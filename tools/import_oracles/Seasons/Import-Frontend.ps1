@@ -1,4 +1,4 @@
-# Title and file menus retain Seasons' palette headers and ordered OAM.
+# title and file menus retain Seasons' palette headers and ordered OAM.
 $seasonDestination = Split-Path $previewDestination -Parent
 $paletteSource = Read-ImportText (Join-Path $Disassembly 'data/seasons/paletteData.s')
 $paletteHeaders = Read-ImportText (Join-Path $Disassembly 'data/seasons/paletteHeaders.s')
@@ -19,7 +19,7 @@ foreach ($name in @('gfx_titlescreen_1','gfx_titlescreen_2','gfx_titlescreen_3',
         'gfx_newfilescreen','gfx_name','gfx_copy','gfx_erase','gfx_secret_thatswrong')) {
     Copy-FrontendAsset $name 'png'
 }
-# The shared file presenter names the four Nayru tiles by their VRAM offset.
+# the shared file presenter names the four Nayru tiles by their VRAM offset.
 Copy-GeneratedFile 'gfx_compressible/seasons/spr_nayru.png' 'menu/spr_nayru_1.png' $seasonDestination
 foreach ($name in @('titlescreen','file_menu_top','file_menu_middle','file_menu_bottom','file_menu_copy',
         'save_menu_middle','save_menu_bottom','file_menu_message_speed','name_entry_top','name_entry_middle','name_entry_bottom',
@@ -93,7 +93,7 @@ Write-GeneratedTable((Join-Path $seasonDestination 'intro/rider_commands.tsv'), 
 
 $hostConnection = Start-AssemblySourceHost 'ROM_SEASONS;REGION_US;SEASONS_ENGINE;BUILD_VANILLA;ENABLE_US_BUGFIXES'
 try {
-    # Conditional bank 3 records must use the selected US assembly.
+    # conditional bank 3 records must use the selected US assembly.
     function Read-AssemblyDataDirectives([string]$path, [string]$label, [string]$directive) {
         $json = Invoke-AssemblySourceHost $hostConnection 'DATA_DIRECTIVES' "$path`0$label`0$directive"
         return @(($json | ConvertFrom-Json) | Where-Object IsActive)

@@ -13,7 +13,7 @@ public sealed partial class ValidationRoot
         {
             var rom=new SomariaRom(_saveData,_random.CaptureState(),_currentRoom,0,0,0);rom.EnableVramDma();
             rom.LoadCutsceneGraphics(0x70,0x30);rom.InitializeBackgroundAnimations(group,direct);
-            // The credits freeze initialized graphics immediately. Direct
+            // the credits freeze initialized graphics immediately. Direct
             // loads retain their queued first writes, which drain later.
             for(int update=0;update<=(direct?20:group==18?35:0);update++)
             {

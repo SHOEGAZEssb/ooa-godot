@@ -18,7 +18,7 @@ internal sealed class SwitchHookHelper(Vector2 position)
     internal void Swap()
     {
         (HookPosition, LinkPosition) = (LinkPosition, HookPosition);
-        // The hook/helper snapshot begins at Z=$0000; only Link's Z low byte
+        // the hook/helper snapshot begins at Z=$0000; only Link's Z low byte
         // survives the lift until the six-byte swap replaces it with this zero.
         LinkZLow = 0;
     }

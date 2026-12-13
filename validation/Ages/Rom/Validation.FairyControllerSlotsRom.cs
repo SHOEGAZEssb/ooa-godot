@@ -36,7 +36,7 @@ public sealed partial class ValidationRoot
             void Step(int count = 1) => StepGameplayUpdates(count, Vector2.Zero, batched: batched, afterUpdate: Compare);
             if (pressure)
             {
-                // Retain twelve actual $84:$02 slots, leaving only $df free.
+                // retain twelve actual $84:$02 slots, leaving only $df free.
                 // Children with var03=2/1 delete in state0 because found=$01.
                 var fillers = AddFairySlotSparkles(native, 12);
                 Step(2);
@@ -97,7 +97,7 @@ public sealed partial class ValidationRoot
                     _runtimeState.ReadField("wDisableScreenTransitions") != native[0xcc91] ||
                     _runtimeState.ReadWramByte(0xcfd1) != native[0xcfd1] || _runtimeState.ReadWramByte(0xcfd2) != native[0xcfd2],
                     "Hidden fairy controls, found bits and signals must follow the original slot walk.");
-                // This bounded fixture omits the native text thread; hold each
+                // this bounded fixture omits the native text thread; hold each
                 // source request for three object updates before closing both.
                 if (native.TextGeneration != generation)
                 {

@@ -55,7 +55,7 @@ public sealed partial class ValidationRoot
                 Step(1);
             }
 
-            // Approach from the open floor below the counter using normal Link collision.
+            // approach from the open floor below the counter using normal Link collision.
             _player.WarpTo(new Vector2(0x48, 0x58));
             StepGameplayUpdates(48, Vector2.Up, ["move_up"], ["move_up"], batched);
             Step(1);
@@ -114,7 +114,7 @@ public sealed partial class ValidationRoot
             while (cooking.CurrentCommandIndex != 28 && returning++ < 600) Step(1);
             FailIf(returning >= 600 || cooking.Jumping || cook.Position != new Vector2(0x48, 0x28),
                 "Cook failed to return to $48,$28 before clearing $3f.");
-            // The successful checkobjectbyteeq and writeobjectbyte each yield.
+            // the successful checkobjectbyteeq and writeobjectbyte each yield.
             Step(40);
             FailIf(_dialogue.IsOpen || cooking.Counter != 1, "Cook skipped the native-return wait 40.");
             Step(1);
@@ -171,7 +171,7 @@ public sealed partial class ValidationRoot
             FailIf(cooking.CurrentCommandIndex != command || cooking.Counter != counter,
                 "interactionRunScript decremented a cook counter while Link was dying.");
             cooking.Cancel();
-            // Death normally replaces the scene. Reset only this fixture's
+            // death normally replaces the scene. Reset only this fixture's
             // death lifecycle before exercising the separate cancellation path.
             foreach (string field in new[] { "_deathPending", "_deathAnimationActive", "_deathSlowFadeRequested" })
                 typeof(Player).GetField(field, System.Reflection.BindingFlags.Instance |

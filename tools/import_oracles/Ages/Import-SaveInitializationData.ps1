@@ -1,5 +1,5 @@
 
-# File creation applies the common writes, then one variant; standard falls
+# file creation applies the common writes, then one variant; standard falls
 # through into the hero defaults before its first terminator.
 $fileInitPath = Join-Path $Disassembly 'code/fileManagement.s'
 $fileInitWram = Read-ImportText (Join-Path $Disassembly 'include/wram.s')

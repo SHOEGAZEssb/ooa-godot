@@ -6,7 +6,7 @@ public partial class ValidationRoot
 {
     private void ValidateInventoryIconFidelity()
     {
-        // Independent clean-US goldens: decode ROM $064000-$0645ff directly,
+        // independent clean-US goldens: decode ROM $064000-$0645ff directly,
         // and decompress $0a4a75/$0a5363/$0a5469 using the vanilla tools/common.py.
         // Hash color indices in image order, without PNG encoding/metadata.
         (string Path, bool Sprite, int Height, string Hash)[] sheets =
@@ -34,7 +34,7 @@ public partial class ValidationRoot
             FailIf(hash != sheet.Hash, $"Clean-US {sheet.Path}: color-index hash {hash}.");
         }
 
-        // The complete eleven tables, in treasureDisplayData2 pointer order;
+        // the complete eleven tables, in treasureDisplayData2 pointer order;
         // this golden comes from ROM $3f:$6d62, including each -7 level bias.
         string[] names = ["standard", "satchel", "sword", "shield", "bracelet",
             "trade", "flute", "shooter", "harp", "tuniNut", "switchHook"];
@@ -73,7 +73,7 @@ public partial class ValidationRoot
                     (sprite < 0x84 ? ((palette - 3) | 1) & 7 : palette),
                 $"loadEquippedItemSpriteData: incorrect $84 boundary for ${sprite:x2}.");
 
-        // Both live A/B renderers must select the small pair; the stored and
+        // both live A/B renderers must select the small pair; the stored and
         // picker OAM retain the large pair. Goldens hash ROM color indices.
         int[] large = [0xa3, 0xa4, 0xa7, 0xa8, 0xab, 0xac];
         ulong[] smallHashes = [0xdb15da9e7ae861a1UL, 0x1b336aec473acf7dUL,
@@ -117,7 +117,7 @@ public partial class ValidationRoot
 
     private void ValidateComposedInventoryHud()
     {
-        // Independent RGB5 screen goldens composed from the clean ROM and
+        // independent RGB5 screen goldens composed from the clean ROM and
         // vanilla updateStatusBar/drawHeartDisplay/@val02 tile addresses.
         // This catches a correct sheet used with incorrect runtime tile IDs.
         string[] expected =

@@ -1,6 +1,7 @@
 
 namespace Oracles;
 
+/// <summary>Resolves placements by room while retaining their implementation classification.</summary>
 public sealed class NpcDatabase
 {
     public string AssetRoot { get; }
@@ -66,6 +67,7 @@ public sealed class NpcDatabase
         }
     }
 
+    /// <summary>A room without placements returns an empty list.</summary>
     public IReadOnlyList<NpcRecord> GetRoomNpcs(int group, int room)
     {
         return _byRoom.ValuesOrEmpty(MakeKey(group, room));
@@ -131,6 +133,7 @@ public sealed class NpcDatabase
 
 internal readonly record struct FamilyNpcRecord(int Stage, int Personality, NpcRecord Record);
 
+/// <summary>Selects the execution owner. Importing a placement alone does not establish support.</summary>
 public enum NpcImplementationClassification
 {
     Unknown = 0,
@@ -140,6 +143,9 @@ public enum NpcImplementationClassification
     DeliberatelyUnsupported
 }
 
+/// <summary>
+/// Placement coordinates are in Y/X order. The implementation classification selects the runtime owner.
+/// </summary>
 public readonly record struct NpcRecord(
     int Group,
     int Room,

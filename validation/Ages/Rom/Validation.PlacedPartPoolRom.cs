@@ -14,7 +14,7 @@ public sealed partial class ValidationRoot
             LoadValidationRoom(test.Group, test.Room);
             var native = new SomariaRom(_saveData, _random.CaptureState(), _currentRoom, 0, 72, 72);
             var frontend = SomariaPrivate<FrontendRom>(native, "_rom");
-            // Admit this room's real enemy pointer through the skip mask;
+            // admit this room's real enemy pointer through the skip mask;
             // execute objectDataOp8 and its original allocator unchanged.
             native[0xcc05] = 2;
             native[0xcd00] = 1;

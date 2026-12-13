@@ -294,7 +294,7 @@ internal sealed class FaroreScriptHost : NpcInteractionCommandHost
             case 2:
                 if (--_rewardTimer != 0) break;
                 _rewardTimer = 60;
-                // Failed allocation retries with the freshly written counter.
+                // failed allocation retries with the freshly written counter.
                 if (Entities.TryCreateInteraction(new InteractionSparkleSpawn(
                     new(0x58, 0x28), 0, Visuals.UpgradeSparkle)) is null) break;
                 _rewardPhase = 3;

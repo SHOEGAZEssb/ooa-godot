@@ -130,7 +130,7 @@ public sealed partial class ValidationRoot
                     }
                     if(rom[address+0x21]==0x7f)dropUpdates++;
                     checks++;
-                    // The real gameplay sword collision runs after the enemy phase.
+                    // the real gameplay sword collision runs after the enemy phase.
                     if(session.Memory.ReadWramByte(address+0x29)==0)rom[address+0x29]=0;
                 }
             }
@@ -303,7 +303,7 @@ public sealed partial class ValidationRoot
                 FailIf(keyX!=0x60,"Link left of$50 in the central interval must select the native right-hand key drop X=$60.");
                 var sleeping=session.Entities.EntityAdapters<SeasonsMakuBubbleRoomEntity>().Single();
                 int departingEnemy=((0xd0+sleeping.Slot)<<8)|0x80;
-                // Leave the dropped key, then exercise native state-zero restoration.
+                // leave the dropped key, then exercise native state-zero restoration.
                 session.DebugTravel(0,0xd8);Step(2);
                 FailIf(session.Memory.ReadWramByte(departingEnemy)!=0,"Room retirement must release the sleeping bubble's live native allocation.");
                 session.DebugTravel(2,0x0b);session.Link.WarpTo(new(80,112));Step(8);

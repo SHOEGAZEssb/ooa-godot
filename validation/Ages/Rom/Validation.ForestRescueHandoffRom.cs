@@ -48,13 +48,13 @@ public sealed partial class ValidationRoot
                 {
                     generation = native.TextGeneration; textHold = 3;
                     int text = native.Word(0xcba2) - 0x400;
-                    // The native text thread expands these companion calls.
+                    // the native text thread expands these companion calls.
                     text = text == 0x1131 ? 0x1133 + (id - 0x0b) * 7
                         : text == 0x1132 ? (linked ? 0x1135 : 0x1134) + (id - 0x0b) * 7 : text;
                     texts.Add(text);
                     FailIf(_dialogue.SourceTextId != text, $"{context}: native TX_{text:x4} was replaced or delayed.");
                 }
-                // Explicit text-thread input; native object/script dispatch
+                // explicit text-thread input; native object/script dispatch
                 // retains every counter and carry boundary between requests.
                 if (textHold != 0 && --textHold == 0) { _dialogue.Close(); native[0xcba0] = 0; }
                 if (native[0xcc4b] == 0) return;

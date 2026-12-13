@@ -12,7 +12,7 @@ public partial class ValidationRoot
                 StepGameplayUpdates(count, move, cane?["attack"]:[], cane?["attack"]:[], batched: batch);
             _saveData.SetRoomFlag(4,0xbc,OracleSaveData.RoomFlagItem,false);
             LoadValidationRoom(4,0xbc);
-            // Isolated final-pressure fixture: pre-position the room's three
+            // isolated final-pressure fixture: pre-position the room's three
             // statues. This does not validate their push routes or progression.
             foreach(int p in new[]{0x46,0x48,0x68})
             {

@@ -1,11 +1,7 @@
 
 namespace Oracles;
 
-/// <summary>
-/// Fixed-update interpreter for importer-generated interaction-script records.
-/// Each command explicitly preserves whether the original handler yielded or
-/// continued dispatching commands in the same update.
-/// </summary>
+/// <summary>Runs imported commands in one update until a handler yields or ends the script.</summary>
 internal sealed class CutsceneCommandRunner(ICutsceneCommandHost host, NativeInteractionState? nativeState = null)
 {
     private IReadOnlyList<CutsceneCommand> _commands = Array.Empty<CutsceneCommand>();
@@ -35,8 +31,7 @@ internal sealed class CutsceneCommandRunner(ICutsceneCommandHost host, NativeInt
         get => nativeState is not null && NativeCounterAddress != 0 ? nativeState[NativeCounterAddress] : _counter;
         private set { if (nativeState is not null && NativeCounterAddress != 0) nativeState[NativeCounterAddress] = value; else _counter = value; }
     }
-    // A native handler can overwrite/decrement the same counter1 used by
-    // a source wait. Keep that alias separate from active motion's counter2.
+    // native handlers and waits share counter1. Active motion owns counter2.
     internal int NativeCounter1
     {
         get => nativeState?[0x46] ?? (UsesCommandCounter1 ? Counter : _nativeCounter1);
@@ -70,9 +65,7 @@ internal sealed class CutsceneCommandRunner(ICutsceneCommandHost host, NativeInt
     internal void SetNativeActorAngle(CutsceneActorId actor, int angle)
     { if (nativeState is not null) nativeState[0x49] = angle; else _angles[actor] = angle & 0xff; }
 
-    // counter2 belongs to a started movement operation, not an ordinary wait
-    // using counter1. On movement's zero update the runner has already yielded
-    // to the next instruction, so this view also reports zero to native tails.
+    // on the final movement update the runner has already advanced, so native tails must see zero.
     public int MovementCounter(CutsceneActorId actor) =>
         _commandUpdates > 0 && (CurrentCommand switch
         {
@@ -81,10 +74,7 @@ internal sealed class CutsceneCommandRunner(ICutsceneCommandHost host, NativeInt
             _ => false
         }) ? Counter : 0;
 
-    /// <summary>
-    /// Seeds motion bytes written by an interaction initializer before its
-    /// script starts. Call only immediately after <see cref="Start"/>.
-    /// </summary>
+    /// <summary>Set initial speed and angle immediately after <see cref="Start"/>.</summary>
     public void SetInitialMotionRegisters(CutsceneActorId actor, int speed, int angle)
     {
         if (!Active || _scriptUpdates != 0)
@@ -96,6 +86,7 @@ internal sealed class CutsceneCommandRunner(ICutsceneCommandHost host, NativeInt
         SetNativeActorAngle(actor, angle);
     }
 
+    /// <summary>Resets both native counters on replacement, as in bank0.interactionSetScript.</summary>
     public void Start(
         IReadOnlyList<CutsceneCommand> commands,
         int firstCommand = 0)
@@ -183,7 +174,6 @@ internal sealed class CutsceneCommandRunner(ICutsceneCommandHost host, NativeInt
         _speedZ = 0;
         _startPosition = Vector2.Zero;
         _startPosition2 = Vector2.Zero;
-        // bank0.interactionSetScript clears both native counters when replacing the script.
         if (nativeState is not null) { nativeState[0x46] = 0; nativeState[0x47] = 0; }
         Counter = 0;
         _nativeCounterPending = false;
@@ -191,6 +181,10 @@ internal sealed class CutsceneCommandRunner(ICutsceneCommandHost host, NativeInt
         Active = true;
     }
 
+    /// <summary>
+    /// Blocked hosts freeze counters. Block retries this command, while Yield resumes at the selected next
+    /// instruction.
+    /// </summary>
     public void AdvanceFrame()
     {
         if (!Active || host.ScriptExecutionBlocked)
@@ -198,8 +192,7 @@ internal sealed class CutsceneCommandRunner(ICutsceneCommandHost host, NativeInt
 
         if (nativeState is not null)
         {
-            // An active wait consumes the same byte in Execute; a native write
-            // before any other opcode is consumed here, as in interactionRunScript.
+            // a wait consumes counter1 in Execute. Decrement here only for other opcodes.
             if (!UsesCommandCounter1 && NativeCounter1 != 0 && --NativeCounter1 != 0) return;
         }
         else if (_nativeCounter1 != 0 && --_nativeCounter1 != 0) return;
@@ -275,8 +268,7 @@ internal sealed class CutsceneCommandRunner(ICutsceneCommandHost host, NativeInt
         host.SetActiveCommandSource(null);
     }
 
-    // Native helpers can write counter1 before yielding; interactionRunScript
-    // decrements it only on eligible, non-text updates before the next opcode.
+    // native helpers may write counter1 before yielding. Only eligible, text-free updates count down.
     internal void WaitForNativeCounter(int frames)
     {
         if (frames <= 0) throw new ArgumentOutOfRangeException(nameof(frames));
@@ -349,7 +341,7 @@ internal sealed class CutsceneCommandRunner(ICutsceneCommandHost host, NativeInt
                 return CommandResult.Yield;
 
             case CutsceneEnterGenericNpcCommand transfer:
-                // The shared ROM routine retains the calling interaction in D.
+                // the shared ROM routine retains the calling interaction in D.
                 _genericNpcActor = transfer.ActorId;
                 _commands = CutsceneCommandCatalog.Load(CutsceneCommandCatalog.GenericNpcPath);
                 _nextInstruction = 0;

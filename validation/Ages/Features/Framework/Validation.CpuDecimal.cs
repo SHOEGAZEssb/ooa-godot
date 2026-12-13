@@ -19,7 +19,7 @@ public sealed partial class ValidationRoot
                 0x27, 0xf5, 0xc1, 0x78, 0xea, 0x00, 0xc2, 0x79, 0xea, 0x01, 0xc2, 0xc9];
             program.CopyTo(memory, 0xc100);
             cpu.RunCall(0xc100);
-            // Independent base-ten oracle for valid packed-BCD operands.
+            // independent base-ten oracle for valid packed-BCD operands.
             int value = subtract ? a - b - carry : a + b + carry;
             int wrapped = (value + 100) % 100;
             int expectedFlags = (subtract ? 0x40 : 0) | (wrapped == 0 ? 0x80 : 0) |

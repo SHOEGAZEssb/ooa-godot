@@ -35,7 +35,7 @@ internal sealed class SeasonsFloodgateRoomEntity(SeasonsGameplaySession session,
             case Key:
                 int flags = session.Save.GetRoomFlags(room.Group, room.Id);
                 if ((flags & (PoolDrained | OracleSaveData.RoomFlagItem)) != PoolDrained)
-                    WriteByte(0x44, 0); // Keep polling in state zero until the pool drains.
+                    WriteByte(0x44, 0); // keep polling in state zero until the pool drains.
                 else
                 {
                     var key = session.Entities.Treasures.GetObject(SeasonsTreasureId.FloodgateKey, 0);

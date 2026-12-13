@@ -1,6 +1,6 @@
 namespace Oracles;
 
-// Reserved ITEM C follows Link and item parents. Its related object retains
+// reserved ITEM C follows Link and item parents. Its related object retains
 // its own native category and update gates.
 internal interface IBraceletChildRoomEntity
 {

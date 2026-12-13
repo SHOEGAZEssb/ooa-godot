@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-// Original checkUseItems (including the parent pass), updateInteractions and
+// original checkUseItems (including the parent pass), updateInteractions and
 // graphics reload, in bank0.updateAllObjects order. The caller supplies Link's
 // ground/input state; this bounded fixture does not execute a timewarp cutscene.
 internal sealed class HarpRom
@@ -66,7 +66,7 @@ internal sealed class HarpRom
 
     internal void InitializePortal()
     {
-        // Canonical room $0:$cd's source-placed INTERAC_TIMEPORTAL_SPAWNER.
+        // canonical room $0:$cd's source-placed INTERAC_TIMEPORTAL_SPAWNER.
         this[0xd040] = 1; this[0xd041] = 0xe1;
         this[0xd04b] = 0x28; this[0xd04d] = 0x68;
         _rom.Call(0x3b36, 0);

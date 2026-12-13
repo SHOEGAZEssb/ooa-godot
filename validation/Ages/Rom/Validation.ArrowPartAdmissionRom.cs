@@ -23,10 +23,10 @@ public sealed partial class ValidationRoot
                 native[0xd084] = 9; native[0xd086] = 2; native[0xd0b0] = (byte)cycles;
                 native[0xd089] = (byte)(int)fields.GetField("_angle", hidden)!.GetValue(enemy)!;
                 native[0xd088] = (byte)(native[0xd089] >> 3);
-                // The first turn update consumes no RNG. Predict the source
+                // the first turn update consumes no RNG. Predict the source
                 // direction gate independently of the imported behavior data.
                 var prediction = new OracleRandom(); prediction.RestoreState(_random.CaptureState());
-                // Uninitialized filler PART$53 draws once each before the
+                // uninitialized filler PART$53 draws once each before the
                 // terminal turn update; later staged turns have no such draws.
                 if (!((BlueEnergyBeadRoomEntity)_entities.PartSlots.Resolve(0)!).Initialized)
                     for (int index = 0; index < 16 - free; index++) prediction.Next();
@@ -74,7 +74,7 @@ public sealed partial class ValidationRoot
                 for (int offset = 0; offset < 64; offset++) native[0xd5c0 + offset] = 0;
                 Step(1);
                 FailIf(_entities.Entities<EnemyArrowProjectile>().Count != 0, "Releasing capacity must not replay a failed arrow.");
-                StageThrow(1); Step(2); // Even route must still suppress shooting.
+                StageThrow(1); Step(2); // even route must still suppress shooting.
                 FailIf(_entities.Entities<EnemyArrowProjectile>().Count != 0, "Failed allocation must retain the every-other-turn arrow gate.");
                 StageThrow(2); Step(2);
                 FailIf(native[0xd5c1] != 0x1a, "The later eligible arrow must reuse the released PART$d5 slot.");

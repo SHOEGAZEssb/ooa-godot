@@ -7,7 +7,7 @@ internal static class GameSelectTitle
     {
         string folder = OracleAssetPack.ForGame(game) + (game == OracleGame.Ages ? "menu/" : "preview/");
         Color[,] palettes = OracleGraphicsData.LoadPalette(folder + "palette_title_bg.bin");
-        // Isolate the name artwork from PALH_03's backdrop and animated flames.
+        // isolate the name artwork from PALH_03's backdrop and animated flames.
         // Subtitle letter shadows use shade $00 in BG palettes $04/$06.
         for (int palette = 0; palette < 8; palette++)
             if (palette is not (4 or 6)) palettes[palette, 0] = Colors.Transparent;

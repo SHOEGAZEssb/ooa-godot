@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-// Allocation-only fixture: all orchestration stays in the validation assembly.
+// allocation-only fixture: all orchestration stays in the validation assembly.
 internal sealed class SmasherSlotValidationEntity(SmasherCharacter actor,
     Action<SmasherCharacter, RoomEntityFrame> dispatch)
     : RoomEntityAdapter<SmasherCharacter>(actor, actor.SetTransitionDrawOffset, NativeObjectPool.Enemy),

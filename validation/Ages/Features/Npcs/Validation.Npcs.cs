@@ -249,7 +249,7 @@ public sealed partial class ValidationRoot
             _dialogue.ShowChoiceMessage(
                 "\\opt()Yes \\opt()No", _player.Position.Y);
             _dialogue.RevealCurrentPageForValidation();
-            // Enter option state 0, initialize its speed-$04 cursor delay,
+            // enter option state 0, initialize its speed-$04 cursor delay,
             // then count all $10 updates before accepting B/A input.
             for (int update = 0; update < 18; update++) _dialogue.AdvanceApplicationUpdate();
         }
@@ -290,7 +290,7 @@ public sealed partial class ValidationRoot
         {
             Input.EndOriginalUpdate();
         }
-        // Confirmation publishes the result but retains text through option
+        // confirmation publishes the result but retains text through option
         // state 3, standard state $0f and its separate $10 closing update.
         Input.BeginOriginalUpdate(new ApplicationInputSnapshot(
             pressed: [], justPressed: [], movement: Vector2.Zero));
@@ -428,12 +428,8 @@ public sealed partial class ValidationRoot
 
     private static void ValidateGeneratedDialogueControlCoverage()
     {
-        // These are raw storage-time substitutions, not commands accepted by
-        // DialogueBox. Registered owner scenarios prove the live replacements.
-        // map/texts.tsv also contains the unselected warp/final-battle bank
-        // records. Cheval's named owner resolves the TX_270b calls before
-        // display; the raw NPC and linked-game rows retain storage-time control
-        // markers for their owning substitution paths.
+        // raw storage markers require owner substitution before DialogueBox. Cheval resolves TX_270b
+        // calls. Map rows also retain unselected warp and final-battle banks.
         var expectedUnresolved = new Dictionary<string, int>(StringComparer.Ordinal)
         {
             ["cutscenes/rafton_text.tsv|\\jump(TX_2709)"] = 1,
@@ -455,7 +451,7 @@ public sealed partial class ValidationRoot
             ["cutscenes/shooting_gallery_result_script.tsv|\\num1"] = 2,
             ["cutscenes/symmetry_commands.tsv|\\secret1"] = 1,
             ["map/texts.tsv|\\call(0xfd)"] = 1,
-            // Named map calls/jumps are now resolved by import. Executed-ROM
+            // named map calls/jumps are now resolved by import. Executed-ROM
             // conditional map text verifies their content and control flow.
             ["objects/bipin_blossom_family.tsv|\\Child"] = 41,
             ["objects/bipin_blossom_family_texts.tsv|\\Child"] = 3,
@@ -482,7 +478,7 @@ public sealed partial class ValidationRoot
             ["cutscenes/wild_tokay_present_commands.tsv|\\secret1"] = 1,
             ["objects/troy_house.tsv|\\call(0xff)"] = 16,
             ["objects/vasu_shop_texts.tsv|\\call(0xfd)"] = 1,
-            // Red Snake substitutes both generated ring-secret lines in TX_301d.
+            // red Snake substitutes both generated ring-secret lines in TX_301d.
             ["objects/vasu_shop_texts.tsv|\\secret1"] = 1,
             ["objects/vasu_shop_texts.tsv|\\secret2"] = 1
         };
@@ -740,7 +736,7 @@ public sealed partial class ValidationRoot
         FailIf(
             villager.CurrentAnimationFrame != 1,
             "The room 0:48 villager did not advance its original 16-frame idle animation.");
-        // The real sign approach now dispatches the NPC before the talk test;
+        // the real sign approach now dispatches the NPC before the talk test;
         // let that original awareness cooldown expire before changing sides.
         villager.UpdateNpc(30.0 / 60.0, _player.Position);
         villager.UpdateNpc(1.0 / 60.0, villager.Position + Vector2.Left * 20.0f);
@@ -1856,7 +1852,7 @@ public sealed partial class ValidationRoot
             void Step(int updates, Action? observe = null) =>
                 StepGameplayUpdates(updates, Vector2.Zero, batched: batched, afterUpdate: observe);
 
-            // Admit the real scroll directly; boundary-input geometry is not
+            // admit the real scroll directly; boundary-input geometry is not
             // under test. boy.s:@initSubid0e skips ball creation only with D7
             // bit 6 set and Veran's room 4:$fc bit 7 clear. Otherwise $95's
             // state0 sets visible80 and returns without running its flight.
@@ -1887,7 +1883,7 @@ public sealed partial class ValidationRoot
                 FailIf(_transitions.ScrollActive || ball is not null && ball.TransitionDrawOffset != Vector2.Zero,
                     "Room 1:49 scroll did not finish and clear the ball's presentation offset.");
 
-                // Neither preload nor scrolling may spend the boy's initial
+                // neither preload nor scrolling may spend the boy's initial
                 // wait 30. Launch installs -$01c0; movement starts next update.
                 Step(29);
                 FailIf(ball is not null && (!ball.Idle || !ball.Visible),
@@ -1902,7 +1898,7 @@ public sealed partial class ValidationRoot
             LoadValidationRoom(1, 0x48);
             _transitions.BeginValidationScroll(_player, Vector2I.Right, 0x49);
             Step(5);
-            // Session teardown cancels the transition and owns actor cleanup.
+            // session teardown cancels the transition and owns actor cleanup.
             ReinitializeGameplayForValidation();
             LoadValidationRoom(1, 0x48);
             Step(2);
@@ -2462,7 +2458,7 @@ public sealed partial class ValidationRoot
                 _transitions.IsTransitioning,
                 "Room 1:76 state 1 warped before Link left the entrance rectangle.");
 
-            // Combined X radius is $10+$06=$16 and collision is strict. At
+            // combined X radius is $10+$06=$16 and collision is strict. At
             // exactly +$16 the interaction arms without triggering.
             _player.WarpTo(new Vector2(
                 record.X + record.ObjectRadiusX + record.LinkRadiusX,
@@ -2542,7 +2538,7 @@ public sealed partial class ValidationRoot
                 save.CommitInventoryChange();
         }
 
-        // Exercise each stock predicate independently of accumulated gameplay
+        // exercise each stock predicate independently of accumulated gameplay
         // validation state.
         OracleSaveData predicateSave = OracleSaveData.CreateStandardGame(OracleGame.Ages);
         SetTreasure(predicateSave, TreasureId.Bombs, value: false);
@@ -2602,7 +2598,7 @@ public sealed partial class ValidationRoot
         stock = database.ResolveStock(predicateSave);
         FailIf(stock[1].Item.SubId != 0x12, "wShieldLevel bits 1+0 did not follow the L1 -> L2 -> L3 chain.");
 
-        // Instantiate the real room and drive the native lift, theft, reject,
+        // instantiate the real room and drive the native lift, theft, reject,
         // and successful recurring-heart purchase paths.
         bool linkedBefore = _saveData.IsLinkedGame;
         bool fluteFlagBefore = _saveData.HasGlobalFlag(database.GlobalCanBuyFlute);
@@ -2719,7 +2715,7 @@ public sealed partial class ValidationRoot
             "Normal B-button input did not return held shop stock at the strict " +
             "Y<$3d/X+-$0d/up-facing boundary.");
 
-        // Full health maps to shopkeeperCantBuy/TX_0e05 and returns the item.
+        // full health maps to shopkeeperCantBuy/TX_0e05 and returns the item.
         _inventory.RefillHealth();
         FailIf(
             !shop.TryInteractPlayer(_player) || !shop.TryInteractNpc(shopkeeper),
@@ -2855,7 +2851,7 @@ public sealed partial class ValidationRoot
             _entities.FindTalkTarget(_player) is not null,
             "Vasu's strict $12 A-sensitive boundary accepted the first outside point.");
 
-        // The snake's state-1 NC branch resets its idle animation every update
+        // the snake's state-1 NC branch resets its idle animation every update
         // outside the strict $18 Manhattan radius, then permits it to emerge
         // and animate when Link enters that radius.
         _player.WarpTo(new Vector2(0x78, 0x70), recordSafe: false);
@@ -2867,7 +2863,7 @@ public sealed partial class ValidationRoot
         StepRoomEventFrames(18);
         FailIf(blue.CurrentAnimationFrame == 0, "Blue Snake did not emerge and animate inside distance $18.");
 
-        // Both books retain their source loops and choices. Subid $00 can
+        // both books retain their source loops and choices. Subid $00 can
         // revisit either topic; subid $01 is a single read/don't-read prompt.
         FailIf(
             !shop.TryInteractNpc(basicsBook) ||
@@ -2896,7 +2892,7 @@ public sealed partial class ValidationRoot
         _dialogue.Close();
         StepRoomEventFrames(1);
 
-        // Red Snake's nonlinked tutorial waits exactly 30 updates between the
+        // red Snake's nonlinked tutorial waits exactly 30 updates between the
         // outer and inner choices, expands the TX_3016 jump, and uses its talk
         // and parameter-terminated retreat animations.
         FailIf(
@@ -2928,7 +2924,7 @@ public sealed partial class ValidationRoot
             shop.HasState || red.CurrentScriptAnimationSource != database.Animation(InteractionId.Vasu, 6),
             "Red Snake did not return to idle when animation $08 set animParameter.");
 
-        // Without a Ring Box, FINISHEDGAME alone must not select the linked
+        // without a Ring Box, FINISHEDGAME alone must not select the linked
         // snake table. The blue fortune then performs the original 16-bit
         // $0200 counter before reporting the absent cable.
         _saveData.SetGlobalFlag(AgesGlobalFlag.FinishedGame);
@@ -2956,7 +2952,7 @@ public sealed partial class ValidationRoot
             "Blue Snake did not complete animation $03 cleanup.");
         _saveData.SetGlobalFlag(AgesGlobalFlag.FinishedGame, value: false);
 
-        // Exercise the ordinary first-time Vasu reward chain through both
+        // exercise the ordinary first-time Vasu reward chain through both
         // mandatory ring menus, including the free appraisal and box move.
         int unappraisedBefore = _inventory.UnappraisedRingCount;
         _sound.ClearPlayRequestAudit();
@@ -3082,7 +3078,7 @@ public sealed partial class ValidationRoot
             _inventory.RingAt(0) != database.RingFriendship,
             "The completed mandatory ring menus did not commit Vasu's flag, bit, and box contents.");
 
-        // Re-entry recreates Vasu. A linked save with bit 0 clear uses the
+        // re-entry recreates Vasu. A linked save with bit 0 clear uses the
         // short TX_303e branch, skips the Friendship Ring, then commits both
         // redundant completion indicators after its Ring Box check.
         _saveData.SetGlobalFlag(database.GlobalObtainedRingBox, value: false);
@@ -3106,7 +3102,7 @@ public sealed partial class ValidationRoot
             _inventory.UnappraisedRingCount != unappraisedBefore,
             "Vasu's linked first-time branch did not commit its flag/bit without another ring.");
 
-        // Ring Box plus linked/completed state selects the linked snake table;
+        // ring Box plus linked/completed state selects the linked snake table;
         // removing both linked predicates returns to the tutorial table.
         blue = _entities.Entities<NpcCharacter>().Single(npc =>
             npc.Record is { Id: InteractionId.Vasu, SubId: 0x01 });
@@ -3125,7 +3121,7 @@ public sealed partial class ValidationRoot
         shop.Cancel();
         _dialogue.Close();
 
-        // With Vasu initialized and no unappraised rings, Appraise reaches
+        // with Vasu initialized and no unappraised rings, Appraise reaches
         // TX_3014; earned special-ring flags are claimed in source priority and grant
         // the concrete ring index before returning to the NPC loop.
         FailIf(!shop.TryInteractNpc(vasu), "Initialized Vasu was no longer talkable.");
@@ -3319,7 +3315,7 @@ public sealed partial class ValidationRoot
         RemoveChild(validationRoot);
         validationRoot.QueueFree();
 
-        // Exercise the reusable ground-treasure interaction before setting
+        // exercise the reusable ground-treasure interaction before setting
         // the story bits. State 0/1 make it collectible on the second update.
         _saveData.WriteWramByte(AgesWramAddress.wEssencesObtained, 0x00);
         _saveData.CommitInventoryChange();
@@ -3371,7 +3367,7 @@ public sealed partial class ValidationRoot
             _entities.Entities<GroundTreasurePickup>().Count != 0,
             "Collected room 1:86 Heart Piece respawned despite room flag $20.");
 
-        // Run the guard's first lane, imported tower scene, same-room return,
+        // run the guard's first lane, imported tower scene, same-room return,
         // and aftermath lane as one continuous flow.
         _saveData.SetRoomFlag(
             group, roomId, OracleSaveData.RoomFlag40, value: false);
@@ -3651,13 +3647,13 @@ public sealed partial class ValidationRoot
         RemoveChild(predicateRoot);
         predicateRoot.QueueFree();
 
-        // Patrol initialization, all five source patterns, counters and motion
+        // patrol initialization, all five source patterns, counters and motion
         // are compared in the full native loop by ValidateBlackTowerPatrolPublicationRom.
 
-        // Blocker lifecycle, shared masks and reachable reversal are compared
+        // blocker lifecycle, shared masks and reachable reversal are compared
         // against the full native loop in ValidateBlackTowerBlockerPublicationRom.
 
-        // Dungeon-stuff $12:$00 exists only for the $ff screen-entry warp. It
+        // dungeon-stuff $12:$00 exists only for the $ff screen-entry warp. It
         // shows TX_020f once and records the live position as the checkpoint.
         var entranceRoot = new Node { Name = "BlackTowerEntranceValidation" };
         AddChild(entranceRoot);
@@ -3668,7 +3664,7 @@ public sealed partial class ValidationRoot
         using var entranceManagerFixture = RoomEntityValidationFixture.ForRoot(
             entranceRoot, new() { SaveData = entranceSave });
         RoomEntityManager entranceManager = entranceManagerFixture.Manager;
-        // Keep the real placed population/slot counts while supplying the
+        // keep the real placed population/slot counts while supplying the
         // entity-owned script lanes now required by its patrolling workers.
         _ = new AgesNpcInteractionScripts(entranceRooms, entranceManager,
             _dialogue, _treasures, new BipinBlossomFamilyStateResolver(new NpcDatabase(AgesGameContent.AssetRoot)),
@@ -3719,7 +3715,7 @@ public sealed partial class ValidationRoot
         RemoveChild(entranceRoot);
         entranceRoot.QueueFree();
 
-        // Run hardhatWorkerSubid00Script through a completely isolated room,
+        // run hardhatWorkerSubid00Script through a completely isolated room,
         // inventory, textbox, and sound sink so the grant cannot affect later scenarios.
         var shovelRoot = new Node { Name = "BlackTowerShovelValidation" };
         var shovelWorldRoot = new Node { Name = "World" };
@@ -4289,7 +4285,7 @@ public sealed partial class ValidationRoot
             "Room 0:7b did not begin with all three room-flag-gated children visible.");
         FailIf(graveyardBoys.Any(npc => npc.Visible),
             "Room 0:7b exposed event-owned children before native initialization.");
-        // This fixture owns only entities. Supply boy.s/boy2.s state zero's
+        // this fixture owns only entities. Supply boy.s/boy2.s state zero's
         // objectSetVisiblec2 before checking restoration of initialized actors.
         foreach (NpcCharacter child in graveyardBoys)
             child.SetFixedDrawPriority(ObjectDrawPriority.BehindLinkZIndex);
@@ -4331,7 +4327,7 @@ public sealed partial class ValidationRoot
                 save.CommitInventoryChange();
         }
 
-        // Restore a coherent immediate-post-intro state before checking all
+        // restore a coherent immediate-post-intro state before checking all
         // placed members of the Impa/Nayru/Zelda story-state family.
         save.SetGlobalFlag(AgesGlobalFlag.FinishedGame, value: false);
         save.SetGlobalFlag(AgesGlobalFlag.SavedNayru, value: false);

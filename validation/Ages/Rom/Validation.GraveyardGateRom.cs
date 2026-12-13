@@ -15,7 +15,7 @@ public sealed partial class ValidationRoot
             !database.IsKeyholeTile(4,0xec),
             "The original six-room Ages keyhole table or collision-set tiles are incomplete.");
 
-        // Keep the distinct singleTileChanges.s reload golden. The native helper
+        // keep the distinct singleTileChanges.s reload golden. The native helper
         // covers actual contact, retained keys, script clocks, collapse and cues.
         _inventory.GiveTreasure(0x42,1);
         _saveData.SetRoomFlag(0,0x5c,0x80);

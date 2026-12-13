@@ -1,6 +1,7 @@
 
 namespace Oracles;
 
+/// <summary>Item transactions mutate the live save. Only explicit save flows write it to disk.</summary>
 public sealed class InventoryState
 {
     public const int InventoryCapacity = 16;
@@ -244,9 +245,11 @@ public sealed class InventoryState
     public int UnappraisedRingCount => CountUnappraisedRings();
     public bool IsRingActive(RingId ring) => ActiveRing == (int)ring;
 
+    /// <summary>Out-of-range dungeon IDs read as zero.</summary>
     public int GetDungeonSmallKeys(int dungeon) =>
         dungeon is >= 0 and < 16 ? _dungeonSmallKeys[dungeon] : 0;
 
+    /// <summary>Invalid IDs and empty key counts fail without notifying observers.</summary>
     public bool TryUseDungeonSmallKey(int dungeon)
     {
         if (dungeon is < 0 or >= 16 || _dungeonSmallKeys[dungeon] == 0)
@@ -362,10 +365,8 @@ public sealed class InventoryState
     }
 
     /// <summary>
-    /// Performs the paid portion of bank 2's ringMenu_unappraisedRings_state1:
-    /// debit the appraisal price, count the appraisal, and reveal the selected
-    /// entry by clearing its $40 unidentified bit. The entry remains in the
-    /// appraisal list until its name and description have both closed.
+    /// Debits and counts appraisal, then clears bit $40. Keep the entry until both name and description
+    /// close.
     /// </summary>
     internal bool TryBeginRingAppraisal(int index, int cost, out int ring)
     {
@@ -381,10 +382,7 @@ public sealed class InventoryState
         return true;
     }
 
-    /// <summary>
-    /// Ports ringMenu_addRingToList: remove the selected appraisal entry,
-    /// register a new ring in wRingsObtained, or issue the duplicate refund.
-    /// </summary>
+    /// <summary>Removes the appraisal entry and registers the ring or refunds a duplicate.</summary>
     internal RingAppraisalResult CompleteRingAppraisal(int index, int duplicateRefund)
     {
         int ring = UnappraisedRingAt(index);
@@ -426,10 +424,7 @@ public sealed class InventoryState
         NotifyChanged();
     }
 
-    /// <summary>
-    /// Implements the ring-list A-button transaction. A ring may occur in at
-    /// most one box slot; selecting it in its current destination removes it.
-    /// </summary>
+    /// <summary>Moves a ring to one box slot. Selecting its current slot removes it.</summary>
     internal bool SetRingBoxSlotFromList(int slot, int ring)
     {
         if (slot < 0 || slot >= RingBoxCapacity)
@@ -608,6 +603,7 @@ public sealed class InventoryState
         return songs.ToArray();
     }
 
+    /// <summary>Selecting the active ring or an empty slot unequips the current ring.</summary>
     public bool EquipRingAt(int index)
     {
         if (index < 0 || index >= RingBoxCapacity) return false;
@@ -622,10 +618,7 @@ public sealed class InventoryState
     public void EquipA(int item) => EquipButton(item, isA: true);
     public void EquipB(int item) => EquipButton(item, isA: false);
 
-    /// <summary>
-    /// Native minigame helpers write wInventoryB/A directly while preserving
-    /// the ordinary storage slots, then restore the saved button bytes.
-    /// </summary>
+    /// <summary>Minigames temporarily replace wInventoryB/A without moving storage items.</summary>
     internal void SetScriptedEquippedItems(int equippedB, int equippedA)
     {
         if (equippedB is < TreasureId.None or >= NumInventoryItems ||
@@ -665,6 +658,7 @@ public sealed class InventoryState
         ActiveRing=ring;NotifyChanged();
     }
 
+    /// <summary>A two-handed sword can displace both equipped items. Invalid storage indices do nothing.</summary>
     public void SwapStorageSlotWithButton(int storageIndex, bool isA)
     {
         if (storageIndex < 0 || storageIndex >= InventoryCapacity)
@@ -723,6 +717,7 @@ public sealed class InventoryState
         _inventoryStorage[slot] = (byte)item;
     }
 
+    /// <summary>Applies the object's grant parameter through the selected treasure behavior.</summary>
     public void GiveTreasure(TreasureObjectRecord treasureObject)
     {
         GiveTreasure(treasureObject.TreasureId, treasureObject.Parameter);
@@ -760,7 +755,7 @@ public sealed class InventoryState
 
         if (treasureObject.TreasureId is >= 0x60 and < 0x68)
         {
-            // The debug toggle explicitly edits upgrade state; the original
+            // the debug toggle explicitly edits upgrade state; the original
             // loseTreasure_helper deliberately leaves this byte alone.
             _runtimeState.SetField("wUpgradesObtained",
                 (byte)(_runtimeState.ReadField("wUpgradesObtained") &
@@ -773,10 +768,8 @@ public sealed class InventoryState
     }
 
     /// <summary>
-    /// Mirrors scriptHelp.loseTreasure and loseTreasure_helper. Related
-    /// variables such as wTradeItem and wSwordLevel intentionally remain
-    /// unchanged after the obtained bit and first matching inventory slot are
-    /// cleared.
+    /// Clears the obtained bit and first matching slot while preserving variables such as wTradeItem and
+    /// wSwordLevel.
     /// </summary>
     internal bool LoseTreasure(int treasure)
     {
@@ -803,11 +796,7 @@ public sealed class InventoryState
         return true;
     }
 
-    /// <summary>
-    /// The original giveRingToLink overrides INTERAC_TREASURE's var34 with
-    /// the concrete ring index before the ordinary TREASURE_RING behavior
-    /// runs. Treasure-object rows keep $ff there as a placeholder.
-    /// </summary>
+    /// <summary>Overrides the TREASURE_RING placeholder $ff in var34 before ordinary treasure dispatch.</summary>
     internal void GiveUnappraisedRing(int ring)
     {
         if (ring is < 0 or >= 0x40)
@@ -833,10 +822,7 @@ public sealed class InventoryState
         return true;
     }
 
-    /// <summary>
-    /// Mirrors decNumBombs: the count is packed BCD and changes only after
-    /// the ITEM_BOMB child has been allocated successfully.
-    /// </summary>
+    /// <summary>Subtracts one packed BCD bomb only after successful ITEM_BOMB allocation.</summary>
     internal bool TryConsumeBomb()
     {
         int count = FromBcd(Bombs);
@@ -858,9 +844,8 @@ public sealed class InventoryState
     }
 
     /// <summary>
-    /// Mirrors direct interaction-script writes to wNumMysterySeeds. The
-    /// obtained-treasure bit is intentionally preserved; Ambi's guard clears
-    /// only the current count before calling giveTreasure with parameter $00.
+    /// Writes wNumMysterySeeds without clearing ownership, including before Ambi's guard grants parameter
+    /// $00.
     /// </summary>
     internal void SetMysterySeedsFromScript(int value)
     {
@@ -875,10 +860,7 @@ public sealed class InventoryState
         ScentSeeds=value; NotifyChanged();
     }
 
-    /// <summary>
-    /// Mirrors the Tokay trading hut's direct BCD subtraction from a seed
-    /// count. The obtained bit remains set when the count reaches zero.
-    /// </summary>
+    /// <summary>Tokay trading subtracts packed BCD seeds and preserves ownership at zero.</summary>
     internal bool TryConsumeSeedsFromScript(int treasure, int amount)
     {
         if (amount < 0)
@@ -906,11 +888,8 @@ public sealed class InventoryState
     }
 
     /// <summary>
-    /// Mirrors the extra work in scriptHelp.tokayGiveItemToLink before the
-    /// stolen Seed Satchel treasure is created: Mystery Seeds are restored,
-    /// every currently obtained seed type is refilled, and the level is
-    /// decremented so the subsequent satchel pickup's Increment behavior
-    /// leaves the original level unchanged.
+    /// Restores Mystery Seeds and refills owned types. The level decrement offsets the stolen satchel
+    /// pickup's increment.
     /// </summary>
     internal void PrepareReturnedTokaySeedSatchel()
     {
@@ -929,10 +908,7 @@ public sealed class InventoryState
         }
     }
 
-    /// <summary>
-    /// Mirrors scriptHelp.tokayGiveBombUpgrade's adjacent wMaxBombs/wNumBombs
-    /// writes. The source adds packed-BCD $20 and fully refills the result.
-    /// </summary>
+    /// <summary>Adds packed BCD $20 to wMaxBombs and refills wNumBombs.</summary>
     internal void IncreaseBombCapacityAndRefill()
     {
         int upgraded = (MaxBombs + 0x20) & 0xff;
@@ -952,7 +928,7 @@ public sealed class InventoryState
 
     internal void ConfiscateBombs()
     {
-        // The helper writes $01, then calls the ordinary packed-BCD decrement.
+        // the helper writes $01, then calls the ordinary packed-BCD decrement.
         Bombs = 1;
         TryConsumeBomb();
     }
@@ -967,9 +943,8 @@ public sealed class InventoryState
     }
 
     /// <summary>
-    /// Mirrors mapleCheckLinkCanDropItem, including its original mistaken
-    /// treasure-index checks and the one-rupee-to-five-rupee output bug.
-    /// Values stored in WRAM remain packed BCD where the source uses DAA.
+    /// Preserves mapleCheckLinkCanDropItem's wrong treasure indices and one-to-five rupee bug. DAA inputs
+    /// stay packed BCD.
     /// </summary>
     internal bool TryTakeMapleDrop(int selectedIndex, out int actualIndex)
     {
@@ -979,7 +954,7 @@ public sealed class InventoryState
         {
             case >= 5 and <= 9:
             {
-                // The bug checks treasure IDs $05-$09 rather than the seed
+                // the bug checks treasure IDs $05-$09 rather than the seed
                 // treasure IDs $20-$24.
                 if (!HasTreasure(selectedIndex))
                     return false;
@@ -1033,7 +1008,7 @@ public sealed class InventoryState
                 if (Rupees <= 0)
                     return false;
                 AddRupeesCore(-1);
-                // The routine writes $0c, so Link loses one rupee but scatters
+                // the routine writes $0c, so Link loses one rupee but scatters
                 // the five-rupee Maple item.
                 actualIndex = 12;
                 changed = true;
@@ -1058,6 +1033,7 @@ public sealed class InventoryState
         NotifyChanged();
     }
 
+    /// <summary>Returns true only when health decreases. Damage is in quarter hearts.</summary>
     public bool ApplyDamage(int quarters)
     {
         if (quarters <= 0 || HealthQuarters <= 0)
@@ -1083,6 +1059,7 @@ public sealed class InventoryState
         return true;
     }
 
+    /// <summary>Restores quarter hearts up to the current maximum.</summary>
     public bool Heal(int quarters)
     {
         if (quarters <= 0)
@@ -1112,7 +1089,7 @@ public sealed class InventoryState
         NotifyChanged();
     }
 
-    // Both games' scriptHelp.oldMan_takeRupees accept a partial payment.
+    // both games' scriptHelp.oldMan_takeRupees accept a partial payment.
     // Only an empty wallet takes the broke branch.
     internal bool TryTakeRupeesUpTo(int amount)
     {
@@ -1195,7 +1172,7 @@ public sealed class InventoryState
         long total = (long)TotalRupeesCollected + amount;
         if (total >= 10000)
         {
-            // Clean-US addDecimalToHlRef writes $63 to BOTH bytes on carry
+            // clean-US addDecimalToHlRef writes $63 to BOTH bytes on carry
             // (not $99 as its source comment claims), leaving packed BCD $6363.
             // The award flag then prevents further lifetime-counter changes.
             TotalRupeesCollected = 6363;
@@ -1240,7 +1217,7 @@ public sealed class InventoryState
                 LoseTreasureCore(removed.Second);
             }
             GiveTreasureCore(treasure, parameter);
-            // The source invokes @giveTreasure once for the extra item;
+            // the source invokes @giveTreasure once for the extra item;
             // it does not recursively apply @extraItemsToAddTable.
             if (_treasures.TryGetExtraItem(treasure, out var extra))
                 GiveTreasureCore(extra.TreasureId, extra.Parameter);
@@ -1686,7 +1663,7 @@ public sealed class InventoryState
             int mostDuplicates = 0;
             for (int ring = 0; ring < duplicates.Length; ring++)
             {
-                // The original updates on ties, choosing the highest ring ID.
+                // the original updates on ties, choosing the highest ring ID.
                 if (duplicates[ring] >= mostDuplicates)
                 {
                     mostDuplicates = duplicates[ring];
@@ -1756,6 +1733,7 @@ public sealed class InventoryState
         ToBcd(value % 100) | ToBcd(value / 100) << 8;
 }
 
+/// <summary>Selects how a treasure parameter changes its target, including packed BCD and dungeon operations.</summary>
 public enum CollectionMode
 {
     None = 0x0,
@@ -1778,6 +1756,7 @@ public enum CollectionMode
 
 internal readonly record struct RingAppraisalResult(int Ring, bool Duplicate, int Refund);
 
+/// <summary>Identifies the save field targeted by a treasure behavior.</summary>
 public enum TreasureVariable
 {
     ShortSecretIndex,

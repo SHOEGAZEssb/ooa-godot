@@ -3,7 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
-    // Navigation fixtures request both native phases together; gameplay keeps
+    // navigation fixtures request both native phases together; gameplay keeps
     // the index pending until its actual destination-load update.
     private bool TryGetResolvedTileWarp(WarpDatabase database, int group, OracleRoomData room, int position, byte tile, out Warp warp)
     {

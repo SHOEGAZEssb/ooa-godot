@@ -2,7 +2,7 @@ using System.IO;
 
 namespace Oracles;
 
-// Original geometry and bank-$07 collision scan, including native effect handlers.
+// original geometry and bank-$07 collision scan, including native effect handlers.
 // The wrapper sets registers/captures flags; the read observer only records dispatch.
 internal sealed class ObjectCollisionRom
 {

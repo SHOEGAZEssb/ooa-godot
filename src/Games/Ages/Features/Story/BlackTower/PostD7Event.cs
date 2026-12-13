@@ -145,7 +145,7 @@ internal sealed class PostD7Event(RoomEventContext context, RemoteMakuSeventhEss
                 Load(5, 0xf1, "linked");
                 context.Transitions.NativeRoomUsesFullScreen = false;
                 context.Hud.ShowStatusBar();
-                // Native playSound retains essence.s state7's wActiveMusic=$00.
+                // native playSound retains essence.s state7's wActiveMusic=$00.
                 context.Sound.PlayNativeSound(SoundId.MusDisaster);
                 context.RoomCamera.Position += new Vector2(_data.Table("linked")[3], 0);
                 context.Transitions.BeginNativeWhiteFade(false);
@@ -166,7 +166,7 @@ internal sealed class PostD7Event(RoomEventContext context, RemoteMakuSeventhEss
             _tower = new BlackTowerExplanationScreen(_towerData, 2);
             context.InterfaceLayer.AddChild(_tower);
             context.Hud.HideStatusBar();
-            // Gfx-register state $09 uses the tower BG on all 144 lines.
+            // graphics state $09 uses the tower BG on all 144 lines.
             // The cleared room HUD strip must not cover the panorama.
             context.Hud.Visible = false;
             context.Transitions.NativeRoomUsesFullScreen = false;
@@ -315,7 +315,7 @@ internal sealed class PostD7Event(RoomEventContext context, RemoteMakuSeventhEss
         foreach (var placement in _data.Placements(scene))
         {
             if (!context.Entities.InteractionSlotAvailable) return;
-            if (placement.Id == 0x8a) continue; // The shared remote owner starts after the global palette gate.
+            if (placement.Id == 0x8a) continue; // the shared remote owner starts after the global palette gate.
             if (placement.Id == 0xdc) context.Entities.AddEntity(new JabuExteriorActorRoomEntity(
                 (byte)placement.SubId, context.Entities.JabuExterior, context.Entities, context.Rooms));
             else if (placement.Id == 0x95) context.Entities.AddEntity(new PostD7BallRoomEntity(context));

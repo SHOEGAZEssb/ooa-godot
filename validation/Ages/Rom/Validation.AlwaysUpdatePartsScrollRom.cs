@@ -17,7 +17,7 @@ public sealed partial class ValidationRoot
             FailIf(_collision.Collides(_player.Position), "PART scroll fixture requires original room $4:$a1 floor.");
             var native = new SomariaRom(_saveData, _random.CaptureState(), _currentRoom, 0, 120, 40);
             byte duration = ending == "expiry" ? (byte)20 : (byte)0xff;
-            // Declared effects isolate their eligibility during a real room
+            // declared effects isolate their eligibility during a real room
             // transition; this is not a natural swirl/Jabu coexistence claim.
             for (int slot = 0; slot < 8; slot++)
             {
@@ -73,7 +73,7 @@ public sealed partial class ValidationRoot
             native.SetOutgoingParts(); native[0xcd00] = 8;
             FailIf(native[0xd0c0] != 0x82 || native[0xd8c0] != 0x82 || native[0xdac0] != 2,
                 "setPartsEnabledTo2 must retain enabled bit7 only on its source owners.");
-            // Incoming room parsing has separate coverage. Start the isolated
+            // incoming room parsing has separate coverage. Start the isolated
             // effect RNG comparison after the real destination preload.
             var seed = _random.CaptureState(); int sourceCalls = native.RandomCalls;
             native[0xff94] = seed.Rng1; native[0xff95] = seed.Rng2;
@@ -83,7 +83,7 @@ public sealed partial class ValidationRoot
                 bool movingBubble=native[0xd9c0]!=0&&native[0xd9c4]>=2;
                 update++; native.AdvanceParts(_entities.FrameCounter);
                 if (!_transitions.ScrollActive) { native.ClearOutgoingParts(); native[0xcd00] = 4; }
-                // Observe the last moving bubble, before its retirement leaves
+                // observe the last moving bubble, before its retirement leaves
                 // a different source movement owner as the final scratch writer.
                 if (_transitions.ScrollActive&&movingBubble)
                 {
@@ -101,7 +101,7 @@ public sealed partial class ValidationRoot
             if (ending == "cancel")
             {
                 LoadValidationRoom(4, 0xa1); native.ClearOutgoingParts();
-                // Debug room replacement clears the entity owner, not the
+                // debug room replacement clears the entity owner, not the
                 // independent transition clock. Check the relevant lifetime.
                 FailIf(originals.Any(entity => slots.IndexOf(entity) >= 0), "Room replacement during scrolling must clear outgoing PART ownership.");
                 Compare(); StepGameplayUpdates(2, Vector2.Zero, batched: batched);

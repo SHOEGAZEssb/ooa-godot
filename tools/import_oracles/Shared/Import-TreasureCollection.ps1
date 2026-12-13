@@ -47,7 +47,7 @@ foreach ($pack in @(
             $rows.Add("$($id.ToString('x2'))`t$variable`t$($mode.ToString('x2'))`t$sound")
         }
         Write-GeneratedTable((Join-Path $pack.Root 'metadata/treasure_behaviours.tsv'), $rows)
-        # Mode $f indexes @seedSatchelCapacities-1 with the live satchel level, including zero.
+        # mode $f indexes @seedSatchelCapacities-1 with the live satchel level, including zero.
         $capacityLabel = 'giveTreasure_body@seedSatchelCapacities'
         $capacities = Read-MenuRomBytes $pack $capacityLabel 3
         $mode = Read-MenuRomBytes $pack 'giveTreasure_body@modef' 19

@@ -1,16 +1,13 @@
 
 namespace Oracles;
 
-/// <summary>
-/// Typed binding for the stable gameplay hierarchy stored in gameplay.tscn.
-/// Original behavior remains in the owning runtime classes; the scene owns
-/// only node lifecycle, parentage, draw order, and fixed presentation values.
-/// </summary>
+/// <summary>Binds gameplay.tscn and fixes its content pack before child preparation or tree entry.</summary>
 public partial class GameplaySceneGraph : Node2D
 {
     [Export] internal OracleGame Game { get; set; } = OracleGame.Ages;
     private OracleGame? _boundGame;
     internal string AssetRoot => OracleAssetPack.ForGame(Game);
+    /// <inheritdoc/>
     public override void _EnterTree() => BindContent();
 
     private void BindContent()
@@ -77,6 +74,7 @@ public partial class GameplaySceneGraph : Node2D
     public DebugObjectSpawnerScreen DebugObjectSpawnerScreen { get; private set; } = null!;
     public ColorRect MenuFade { get; private set; } = null!;
 
+    /// <inheritdoc/>
     public override void _Ready()
     {
         BindNodes();
@@ -125,17 +123,14 @@ public partial class GameplaySceneGraph : Node2D
 
     internal int ApplyHudPlacement(bool bottom, bool nativeRoomUsesFullScreen)
     {
-        // Original full-screen presentations can contain a HUD aperture at y=0.
-        // Keep their imported layouts intact; only rearrange the gameplay field.
+        // full-screen layouts can embed a HUD at y=0. Move only the gameplay field.
         bottom &= !MapScreen.Visible && !InventoryScreen.Visible &&
             !SaveQuitScreen.Visible && !RingMenuScreen.Visible && !SecretListScreen.Visible;
-        // Native sprite projection retains its $10 origin even when the BG
-        // uses all 144 lines. Only the room BG loses the HUD-row displacement.
+        // sprites retain the $10 origin even when the background fills all 144 lines.
         int fieldTop = bottom && !nativeRoomUsesFullScreen ? 0 : OracleRoomData.GameplayScreenTop;
         RoomView.SetNativeFullScreenPresentation(nativeRoomUsesFullScreen);
         Hud.Position = new Vector2(0, bottom ? 128 : 0);
-        // Native events can temporarily own this rectangle as a full-screen
-        // fade. Its captured size/position belong to that owner until release.
+        // a full-screen event fade owns this rectangle until release.
         if (WarpFade.Size.Y == OracleRoomData.ViewportHeight)
             WarpFade.Position = new Vector2(0, fieldTop);
         RoomLoadReveal.Position = new Vector2(0, fieldTop);

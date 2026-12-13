@@ -63,7 +63,7 @@ internal sealed class ShadowHagBossRoomEntity
         {
             return SeedHitResult.None;
         }
-        // Collision mode $4b routes only Ember ($1b) and Scent ($1c) through
+        // collision mode $4b routes only Ember ($1b) and Scent ($1c) through
         // collisionEffect21 / ENEMYDMG_$30. Mystery, Pegasus, and Gale use
         // collisionEffect20 / ENEMYDMG_$44, which consumes their collision
         // without reducing Shadow Hag's health.

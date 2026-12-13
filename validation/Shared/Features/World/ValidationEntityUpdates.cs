@@ -2,7 +2,7 @@ using System.Runtime.CompilerServices;
 
 namespace Oracles;
 
-// Component fixtures supply original-update time explicitly; the production
+// component fixtures supply original-update time explicitly; the production
 // entity dispatcher consumes the main thread's byte without owning its clock.
 internal static class ValidationEntityUpdates
 {
@@ -16,7 +16,7 @@ internal static class ValidationEntityUpdates
         internal ComponentClock(RoomEntityManager entities)
         {
             Save = entities.SaveData ?? OracleSaveData.CreateStandardGame(entities.RuntimeState.Game);
-            // Isolated object fixtures arrange their first native frame directly.
+            // isolated object fixtures arrange their first native frame directly.
             Save.WriteField("wPlaytimeCounter", checked((byte)entities.FrameCounter));
         }
     }

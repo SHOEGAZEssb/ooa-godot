@@ -38,7 +38,7 @@ public sealed partial class ValidationRoot
             StepGameplayUpdates(1, Vector2.Zero, batched: batch);
             FailIf(seed.State != EmberState.Flying || seed.Position != new Vector2(120, 40),
                 "Seed initialization must preserve scratch and source position offsets.");
-            // Source chooses SPEED_0c0 for Satchel and SPEED_300 for shooter.
+            // source chooses SPEED_0c0 for Satchel and SPEED_300 for shooter.
             expected = shooter ? [0, 0, 0, 3] : [0, 0, 0xc0, 0];
             StepGameplayUpdates(2, Vector2.Zero, batched: batch);
             FailIf(seed.PrecisePosition != new Vector2(shooter ? 126 : 121.5f, 40),

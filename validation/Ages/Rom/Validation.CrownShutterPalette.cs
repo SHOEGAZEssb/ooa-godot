@@ -5,7 +5,7 @@ public sealed partial class ValidationRoot
 {
     private void ValidateCrownShutterPalette()
     {
-        // Isolate the actual room4:9d shutter on unchanged floor. Its trigger
+        // isolate the actual room4:9d shutter on unchanged floor. Its trigger
         // producer is a declared input; commands select state2/state3 through
         // the original script, without injecting either animation state.
         (DungeonDoorRoomEntity Door, SomariaRom Rom, OracleRandomState Seed) Prepare()
@@ -147,7 +147,7 @@ public sealed partial class ValidationRoot
                 FailIf(!loaded && (SomariaPrivate<DoorState>(sourceDoor,"_state") != heldState ||
                     SomariaPrivate<int>(sourceDoor,"_counter") != heldCounter),
                     context+": CUTSCENE_03 must omit the entire source object pass, including palette-independent closing.");
-                // Complete incoming enemy AI, preload RNG and rendering are
+                // complete incoming enemy AI, preload RNG and rendering are
                 // outside this bounded reload/palette/shutter comparison.
                 bool DoorCue(int cue) => cue is SoundId.SndDoorClose or SoundId.SndSolvePuzzle;
                 FailIf(!sounds.Requests.Where(DoorCue).SequenceEqual(rom.Sounds.Where(DoorCue)),$"{context}: ordered shutter/solve cues differ: runtime={string.Join(",",sounds.Requests.Where(DoorCue))}, native={string.Join(",",rom.Sounds.Where(DoorCue))}, state={SomariaPrivate<DoorState>(door,"_state")}/${rom[slot+4]:x2}:${rom[slot+5]:x2}, script=${rom.Word(slot+0x18):x4}.");
@@ -181,7 +181,7 @@ public sealed partial class ValidationRoot
             var torches = LightableTorchDatabase.For(AgesGameContent.AssetRoot);
             var fade = new DarkRoomState(_currentRoom,torches);
             _entities.AddEntity(new DarkRoomHandlerRoomEntity(record,_currentRoom,torches,fade));
-            // Declared room-local palette owner: original brightenRoom($00)
+            // declared room-local palette owner: original brightenRoom($00)
             // starts from parameter$f0, at speed$01. PART$08 and INTERAC$1e
             // share its admission signal. Full torch initialization has its
             // own scenarios; this tests the terminal palette/door handoff.

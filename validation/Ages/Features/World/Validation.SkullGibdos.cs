@@ -70,7 +70,7 @@ public sealed partial class ValidationRoot
             target.Position += new Vector2(0.25f, 0.25f);
             if (lethal) target.Health = 1;
             int roomCount = _entities.RoomEnemyCount;
-            // Spawn the actual shooter child in the open approach corridor;
+            // spawn the actual shooter child in the open approach corridor;
             // its post-object collision allocates the part for the next update.
             Vector2 muzzle = target.Position + Vector2.Down * 12;
             _entities.Spawn<EmberSeedEffect>(new EmberSeedSpawn(muzzle - shooter.Offsets[0], Vector2I.Up, ember, 4, SeedLaunchKind.Shooter));

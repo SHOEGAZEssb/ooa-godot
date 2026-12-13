@@ -2,10 +2,7 @@
 namespace Oracles;
 
 /// <summary>
-/// Shared runtime state for INTERAC_BOY $3c:$0e, INTERAC_MALE_VILLAGER
-/// $3a:$0c, INTERAC_PAST_GUY $43:$06, and their INTERAC_BALL $95 in room
-/// 1:49. The original actors synchronize through cfd3, so modeling them as
-/// independent generic NPCs would lose both the catch timing and stone gate.
+/// Room 1:49 actors $3c:$0e, $3a:$0c, $43:$06 and ball $95 share cfd3 for catch timing and the stone gate.
 /// </summary>
 internal sealed class Room149FamilyInteraction(OracleSaveData? save, Room149FamilyDatabase database)
 {
@@ -63,7 +60,7 @@ internal sealed class Room149FamilyInteraction(OracleSaveData? save, Room149Fami
             }
             else
             {
-                // The father's helper writes cfd3=$01 after its 60+30 waits.
+                // the father's helper writes cfd3=$01 after its 60+30 waits.
                 father.ForceNextAnimationFrame();
                 _ballSignal = 1;
                 _fatherPhase = ScriptPhase.SetAnimation;

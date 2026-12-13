@@ -56,7 +56,7 @@ internal sealed class EnemySlotPool
 		if (entity is INativeEnemySlotRoomEntity native) native.BindEnemySlot(index, Resolve);
 	}
 
-	// Releasing enabled/slot ownership and retiring an actor are separate source boundaries.
+	// releasing enabled/slot ownership and retiring an actor are separate source boundaries.
 	internal int Release(IRoomEntity entity)
 	{
 		int index = IndexOf(entity);
@@ -99,7 +99,7 @@ internal sealed class EnemySlotPool
 
 	internal IEnumerable<ObjectSlot> OccupiedSlots()
 	{
-		// Read each physical slot when reached: later births run now, earlier reuse waits.
+		// read each physical slot when reached: later births run now, earlier reuse waits.
 		for (int index = 0; index < Capacity; index++)
 			if (_slots[index].Entity is { } entity) yield return new(entity, index);
 	}

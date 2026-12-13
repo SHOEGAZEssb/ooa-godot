@@ -1,4 +1,4 @@
-# Input dispatch uses six collision profiles in both games; the actor's property
+# input dispatch uses six collision profiles in both games; the actor's property
 # selector is native collision-mode in Ages and room-group in Seasons.
 foreach ($pack in @(
     @{ Name = 'ages'; Bytes = $romBytes; Symbols = $agesSymbols; Root = $destination; Defines = 'ROM_AGES;AGES_ENGINE'; Profiles = 6; Selector = 'wActiveCollisions'; Entries = 115; Pushes = 51 },
@@ -25,7 +25,7 @@ foreach ($pack in @(
             while ($at -lt $end -and $pack.Bytes[$at] -ne 0) {
                 if ($at + 4 -gt $end -or ++$records -gt 256) { throw "${propertyPath}:${label}: unterminated four-byte property stream." }
                 $offset = ($profile * 256 + $pack.Bytes[$at]) * 3
-                # Native lookup takes the first matching row, including fallthrough.
+                # native lookup takes the first matching row, including fallthrough.
                 if ($propertyBytes[$offset] -eq 0xff) {
                     for ($column = 0; $column -lt 3; $column++) { $propertyBytes[$offset + $column] = $pack.Bytes[$at + 1 + $column] }
                 }
@@ -61,7 +61,7 @@ foreach ($pack in @(
                     $somaria.Add("$mode`t$($tile.ToString('x2'))`t$($parameter.ToString('x2'))`t${path}:$local")
                     continue
                 }
-                # The joined input view follows each normal collision
+                # the joined input view follows each normal collision
                 # family's matching property profile. Actor execution retains the
                 # independent native group selector above (Seasons groups4/5 alias).
                 $property = ($mode * 256 + $tile) * 3

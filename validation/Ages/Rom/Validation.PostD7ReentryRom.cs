@@ -5,7 +5,7 @@ public sealed partial class ValidationRoot
 {
     private void ValidatePostD7ReentryRom()
     {
-        // Suppression belongs to room flag$40, independently of Essences.
+        // suppression belongs to room flag$40, independently of Essences.
         foreach(bool allEssences in new[]{false,true})
         {
             ReinitializeGameplayForValidation();

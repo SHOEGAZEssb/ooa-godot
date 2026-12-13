@@ -16,7 +16,7 @@ public sealed partial class ValidationRoot
 
         void CheckLayout(OracleRoomData room, int seed)
         {
-            // Literal writes traced independently from @vine1/@vine2 and
+            // literal writes traced independently from @vine1/@vine2 and
             // @vines1/@vines2, including each edge and the unselected column.
             Dictionary<int, byte> writes = (room.Id, seed) switch
             {
@@ -66,7 +66,7 @@ public sealed partial class ValidationRoot
             FailIf(fresh.ReadWramByte(0xc8f0 + subId) != defaults[subId],
                 $"New file wVinePositions+${subId:x2} must start at ${defaults[subId]:x2} before visiting the past.");
 
-        // Loading preserves the stored bytes. initializeVinePositions is a
+        // loading preserves the stored bytes. initializeVinePositions is a
         // new-file operation, including when a loaded entry happens to be zero.
         fresh.WriteWramByte(0xc8f0, 0);
         fresh.WriteWramByte(address, 0x27);
@@ -112,7 +112,7 @@ public sealed partial class ValidationRoot
             }
         }
 
-        // Reuse cached rooms across both branches, withered ground and a solid
+        // reuse cached rooms across both branches, withered ground and a solid
         // mismatch ($01/$64): only collision-zero terrain receives tile $8c.
         foreach (byte seed in new byte[] { 0x22, 0x27, 0x32, 0x01, 0x22 })
         {
@@ -146,7 +146,7 @@ public sealed partial class ValidationRoot
                 _entities.RuntimeState.ReadWramByte(0xced0) != nativePlacement[0xced0] ||
                 nativePlacement[0xcec1] != 1 || nativePlacement[0xced0] != 0,
                 "Vine sprout placement must reserve declared $00 before resolving its saved position.");
-            // Approach from real clear ground below the sprout, preserving all
+            // approach from real clear ground below the sprout, preserving all
             // source room geometry. No direct UpdatePushAttempt invocation.
             _player.WarpTo(Point(start + 0x10));
             Step(1);
@@ -179,7 +179,7 @@ public sealed partial class ValidationRoot
             FailIf(_entities.Entities<VineSproutRoomEntity>().Single().Position != Point(target),
                 $"Room 1:61 re-entry lost saved position ${target:x2}.");
 
-            // Exercise destination load and room scrolling in the actual
+            // exercise destination load and room scrolling in the actual
             // gameplay scheduler, including several updates per host frame.
             _transitions.ApplyHarpTimeWarp(_player, _player.Position);
             for (int updates = 0; IsTransitioning && updates < 1000; updates += 4) Step(4);

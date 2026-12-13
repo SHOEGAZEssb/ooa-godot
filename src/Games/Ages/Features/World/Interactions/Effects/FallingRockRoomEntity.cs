@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-// Shared INTERAC_FALLING_ROCK $92:$00/$01/$02. The native spawner and its
+// shared INTERAC_FALLING_ROCK $92:$00/$01/$02. The native spawner and its
 // debris retain independent INTERACTION allocations and update eligibility.
 internal sealed class FallingRockRoomEntity : IRoomEntity,IFixedRoomEntity,IRoomEntityLifetime,
     IUpdatesDuringDialogueRoomEntity,IUpdatesDuringRoomEntityFreeze

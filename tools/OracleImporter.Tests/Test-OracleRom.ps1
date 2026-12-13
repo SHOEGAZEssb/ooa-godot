@@ -1,4 +1,4 @@
-# Resolver lifecycle without network access or original game assets.
+# resolver lifecycle without network access or original game assets.
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot '../Resolve-OracleRom.ps1')
 $realBuilder = ${function:Invoke-OracleRomBuild}

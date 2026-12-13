@@ -12,7 +12,7 @@ public sealed partial class ValidationRoot
         {
             ReinitializeGameplayForValidation();
             LoadValidationRoom(4, 0x78); _entities.Clear();
-            // This cart fixture excludes placed gate/sensor producers. Declare
+            // this cart fixture excludes placed gate/sensor producers. Declare
             // their open $1b:$01 track input, independently compared in the
             // gate signal fixture, rather than relying on constructor writes.
             _currentRoom.SetPositionTileAndCollision(new(88,104),0x00,0x0c,0,preserveRenderedTile:true);
@@ -54,7 +54,7 @@ public sealed partial class ValidationRoot
             int jumpScratchVisits = 0;
             if (!bombchu)
             {
-                // No physical ITEMs are equipped in this route. Observe Link
+                // no physical ITEMs are equipped in this route. Observe Link
                 // before the later interaction cart can overwrite movement.
                 var probe = new PartMovementScratchProbe(() =>
                 {
@@ -153,7 +153,7 @@ public sealed partial class ValidationRoot
                 FailIf(!cart.Mounting || rom[slot + 4] != 2, "Four-update reachable push must begin native minecart boarding.");
                 FailIf(_runtimeState.ReadWramByte(0xd100) != 0 || rom[0xd100] != 0,
                     "Boarding must retain its interaction before publishing a separate D1 allocation.");
-                // Source objectCopyPosition writes only yh/xh/zh, retaining
+                // source objectCopyPosition writes only yh/xh/zh, retaining
                 // destination low bytes and unrelated counters through birth.
                 foreach (var retained in new (int Offset, int Value)[] { (0x0a,0x41), (0x0c,0x83), (0x0e,0x57), (0x35,3), (0x3d,0x9b) })
                     _runtimeState.SetWramByte(0xd100 + retained.Offset, rom[0xd100 + retained.Offset] = (byte)retained.Value);

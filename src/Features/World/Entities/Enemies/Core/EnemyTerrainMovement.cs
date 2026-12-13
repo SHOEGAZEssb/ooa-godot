@@ -59,7 +59,7 @@ internal sealed class EnemyTerrainMovement(EnemyCharacter entity, OracleRoomData
     internal static bool ApplyGivenAdjacentWalls(
         ref Vector2 position, int angle, OracleObjectVelocity velocity, EnemyAdjacentWallProbe walls, int statusSpeed)
     {
-        // Velocity comes from B, but hFF8D's thresholds read Enemy.speed.
+        // velocity comes from B, but hFF8D's thresholds read Enemy.speed.
         // Knockback can supply a different velocity without changing that byte.
         bool moved = false;
 

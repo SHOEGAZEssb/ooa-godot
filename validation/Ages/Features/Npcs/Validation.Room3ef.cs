@@ -91,7 +91,7 @@ public sealed partial class ValidationRoot
             FailIf(flash.CurrentAnimationTextureSize != new Vector2I(48, 48) ||
                 flash.CurrentAnimationOffset != new Vector2(-24, -24),
                 "Fairy Powder transformation must initialize the full source $84:$04 circle without clipping its OAM.");
-            // The discarded Octorok's earlier slot is reused by the flash;
+            // the discarded Octorok's earlier slot is reused by the flash;
             // it initializes on the next pass without consuming counter120.
             Step(1);
             FailIf(!flash.Visible || SomariaPrivate<int>(flashOwner, "_value") != 120,

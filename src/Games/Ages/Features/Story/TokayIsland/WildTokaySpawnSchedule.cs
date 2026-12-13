@@ -1,10 +1,7 @@
 
 namespace Oracles;
 
-/// <summary>
-/// Advances the source Wild Tokay var38/var3b pattern state once per
-/// 60-update controller boundary.
-/// </summary>
+/// <summary>Advances the source Wild Tokay var38/var3b pattern state once per 60-update controller boundary.</summary>
 internal sealed class WildTokaySpawnSchedule
 {
     private const int PatternSlots = 4;

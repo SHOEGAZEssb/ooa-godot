@@ -157,7 +157,7 @@ public sealed partial class ValidationRoot
             EnterSeasonsNpcRoom(s, 1, 0xa0);
             app.Step(4, Vector2.Zero);
             var upgrade = s.Entities.EntityAdapters<SubrosianMarketItem>().Single(item => item.ReadByte(0x42) == 1);
-            // The replacement shelf charges both packed-BCD bombs and ore.
+            // the replacement shelf charges both packed-BCD bombs and ore.
             s.Inventory.GiveTreasure(TreasureId.OreChunks, 0x0b);
             s.Inventory.GiveTreasure(TreasureId.Bombs, 0x10);
             int capacity = s.Inventory.MaxBombs;
@@ -350,7 +350,7 @@ public sealed partial class ValidationRoot
             s.Dialogue.Close();
             app.Step(10, Vector2.Zero);
             FailIf(!s.Save.HasGlobalFlag(0x0b) || follower.ReadByte(0x42) != 1, "The second date did not restore following.");
-            // Stage the intervening walk across Subrosia. Keep the date and season inventory live.
+            // stage the intervening walk across Subrosia. Keep the date and season inventory live.
             s.DebugTravel(1, 0x12);
             s.Link.WarpTo(PackedPosition(0x68));
             app.Step(4, Vector2.Zero);
@@ -416,7 +416,7 @@ public sealed partial class ValidationRoot
 
     private static void CheckRosaFooting(SeasonsGameplaySession s, RosaDate follower, bool shoreline)
     {
-        // Stage the same foot position on both sides of the actual scroll.
+        // stage the same foot position on both sides of the actual scroll.
         // bank0._drawObjectTerrainEffects samples packed $65 at (X, Y+5).
         const byte x = 88, y = 100;
         var rom = new FrontendRom(OracleGame.Seasons);
@@ -456,7 +456,7 @@ public sealed partial class ValidationRoot
         s.Link.WarpTo(PackedPosition(0x37));
         app.Step(8, Vector2.Zero);
         WalkThroughPortal(root, false, Vector2.Left, 1, 0x07, 0x57, PackedPosition(0x22));
-        // Stage the walk from the portal to the search controller, preserving all quest flags.
+        // stage the walk from the portal to the search controller, preserving all quest flags.
         s.LoadRoom(0x66, 0, group: 1);
         s.Random.RestoreState(s.Random.CaptureState() with { Rng1 = 1, Rng2 = 0 });
         s.Link.WarpTo(new(72, 72));

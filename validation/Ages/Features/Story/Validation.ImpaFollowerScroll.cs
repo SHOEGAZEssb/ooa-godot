@@ -15,7 +15,7 @@ public sealed partial class ValidationRoot
             owner.Cancel();
             _entities.Clear();
             _saveData.SetRoomFlag(0, 0x6a, 0x40);
-            // Stage the completed encounter's native following handoff. All
+            // stage the completed encounter's native following handoff. All
             // movement and scrolling below use the actual collision/update loop.
             owner.Actor = _entities.Spawn<NpcCharacter>(new CutsceneNpcSpawn(record, "FollowingImpa"));
             owner.Actor.SetSpritePalette(owner.Database.PossessedPalette);

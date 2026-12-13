@@ -44,7 +44,7 @@ public sealed partial class ValidationRoot
             }
         }
 
-        // Cancellation within the same room must still undo active darkening.
+        // cancellation within the same room must still undo active darkening.
         _saveData.SetGlobalFlag(AgesGlobalFlag.TuniNutPlaced, false);
         _inventory.GiveTreasure(TreasureId.TuniNut, 2);
         LoadValidationRoom(5, 0xf6);

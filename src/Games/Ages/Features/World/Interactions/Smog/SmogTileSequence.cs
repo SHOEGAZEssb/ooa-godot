@@ -30,7 +30,7 @@ internal sealed class SmogTileSequence
         Counter = 5;
         if (!Clearing)
         {
-            // The terminator is read on its own fifth update. State7 then
+            // the terminator is read on its own fifth update. State7 then
             // inherits counter1=5; no spawn occurs in this state6 update.
             if (_index == _tiles.Length) { Complete = true; return; }
             var tile = _tiles[_index];

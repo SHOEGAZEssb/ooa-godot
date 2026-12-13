@@ -1,7 +1,6 @@
 namespace Oracles;
 
-// Source symbols retain their clean-US/Ages values. Keep IDs distinct from table indices,
-// masks and counters; byte-oriented asset/state APIs intentionally continue to use integers.
+/// <summary>Clean US music and effect requests share the sound driver's byte namespace.</summary>
 public static class SoundId
 {
     // constants/common/music.s: MUS_ONOX_CASTLE

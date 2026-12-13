@@ -7,7 +7,7 @@ public sealed partial class ValidationRoot
 {
     private static void ValidateSpritePaletteReaders()
     {
-        // Independent pins from data/ages/paletteData.s, including the RGB
+        // independent pins from data/ages/paletteData.s, including the RGB
         // beneath alpha zero. Transparent black and transparent RGB differ.
         Color[] stone = [new(31/31f, 26/31f, 17/31f, 0), new(0, 0, 0),
             new(17/31f, 17/31f, 25/31f), new(27/31f, 27/31f, 31/31f)]; // $44e8

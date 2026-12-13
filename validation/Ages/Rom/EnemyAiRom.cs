@@ -2,7 +2,7 @@ using System.IO;
 
 namespace Oracles;
 
-// Executes bank0.updateEnemies, including its gates, slot walk, common
+// executes bank0.updateEnemies, including its gates, slot walk, common
 // initialization, native handlers and animation streams. Graphics are resident:
 // this fixture does not emulate VRAM uploads, interrupts or hardware timing.
 internal sealed class EnemyAiRom : RomFixture
@@ -15,7 +15,7 @@ internal sealed class EnemyAiRom : RomFixture
         // bank3f.enemyData, loaded via enemyGetObjectGfxIndex $3f:$4337.
         _memory[0xcc08] = _rom.Span[0xfdd4b + 0x08 * 4];
         _memory[0xcc0a] = _rom.Span[0xfdd4b + 0x18 * 4];
-        // Small-room loadRoomCollisions.@blankDataAroundCollisions: bottom
+        // small-room loadRoomCollisions.@blankDataAroundCollisions: bottom
         // and wrapped top rows, right and wrapped left columns are $ff.
         for (int x = 0; x < 16; x++)
             _memory[0xce80 + x] = _memory[0xcef0 + x] = 0xff;

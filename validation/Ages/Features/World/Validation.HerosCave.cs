@@ -4,7 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
-    // Keep each fixture at one mechanism's handoff; enemy combat and the
+    // keep each fixture at one mechanism's handoff; enemy combat and the
     // reused items have their own regressions. No dungeon traversal here.
     private void IsolateHerosCave(Func<IRoomEntity, bool> keep)
     {
@@ -36,7 +36,7 @@ public sealed partial class ValidationRoot
             {
                 FailIf(_currentRoom.GetPackedStorageMetatile((byte)pads[color]) != 0xad + color,
                     "Hero's Cave original target colors/order changed.");
-                // Stage only the cube's published output, then exercise the
+                // stage only the cube's published output, then exercise the
                 // real ordered interaction pass and its downstream tiles.
                 puzzle.CubePosition = pads[color]; puzzle.CubeColor = (color + 1) % 3;
                 Step();
@@ -156,7 +156,7 @@ public sealed partial class ValidationRoot
 
     private void ValidateHerosCavePortals()
     {
-        // Independent minibossPortal.s table, including the two different
+        // independent minibossPortal.s table, including the two different
         // bit7 item gates and packed-position construction operands.
         int[] rooms = [0xc2, 0xc3, 0xc4, 0xc5, 0xc6, 0xc9, 0xce, 0xcf];
         int[] positions = [0x11, 0x2c, 0x11, 0x2c, 0x7a, 0x86, 0x57, 0x91];
@@ -202,7 +202,7 @@ public sealed partial class ValidationRoot
                     "Hero's Cave portal arrival retained transition/control ownership.");
                 Step(4);
                 FailIf(_player.CutsceneControlled, "Hero's Cave arrival overlap immediately retriggered its portal.");
-                // The first four endpoints form two ungated reciprocal pairs.
+                // the first four endpoints form two ungated reciprocal pairs.
                 if (index < 4)
                 {
                     Vector2 destinationPoint = CavePoint(positions[target]);
@@ -229,7 +229,7 @@ public sealed partial class ValidationRoot
                 StepGameplayUpdates(count, move, press ? ["attack"] : [], press ? ["attack"] : [], batched: batch);
             void EnterFromEast()
             {
-                // Begin after the independently covered Small Key door opens.
+                // begin after the independently covered Small Key door opens.
                 _saveData.SetRoomFlag(4, 0xc7, 0x08);
                 _saveData.SetRoomFlag(4, 0xc6, 0x02);
                 LoadValidationRoom(4, 0xc7);
@@ -254,7 +254,7 @@ public sealed partial class ValidationRoot
                 "Incoming Hero's Cave $7e:$01 was deleted as an outgoing enabled$02 object while waiting for its chest.");
             FinishScroll();
             IsolateHerosCave(entity => entity is MinibossPortalRoomEntity or DungeonTriggerChestScriptRoomEntity);
-            // Arrange only the solved eyes; exercise the real chest consumer,
+            // arrange only the solved eyes; exercise the real chest consumer,
             // item flag, text freeze, portal birth and room warp below.
             _player.WarpTo(new(120, 104)); _player.Face(Vector2I.Up);
             FailIf(_collision.Collides(_player.Position), "Hero's Cave chest approach must remain south of its solid statue.");

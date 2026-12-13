@@ -1,4 +1,4 @@
-# Infinite scripts with a native actor tail. Keep source command boundaries;
+# infinite scripts with a native actor tail. Keep source command boundaries;
 # only the initializer's script selection and native helpers live in C#.
 $main = Join-Path $Disassembly 'scripts\ages\scripts.s'
 $helper = Join-Path $Disassembly 'scripts\ages\scriptHelper.s'
@@ -81,7 +81,7 @@ $gfxSource=Read-ImportText (Join-Path $Disassembly 'data\ages\objectGfxHeaders.s
 if($gfxSource -notmatch 'm_ObjectGfxHeader spr_nayru_2, 1'){throw 'Nayru extra graphics header changed.'}
 Write-GeneratedTable((Join-Path $destination 'objects\shared_npc_extra_graphics.tsv'), @("# id`tsprite", "36`tspr_nayru_2"))
 
-# Advance-shop theft uses interaction counter2, not pixel-distance moves.
+# advance-shop theft uses interaction counter2, not pixel-distance moves.
 $shopPath=Join-Path $Disassembly 'scripts\common\commonScripts.s'
 $shopOps=[Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
 foreach($op in @('setspeed','playsound','movedown','moveright','moveleft','moveup','showtextlowindex','setangleandanimation','enableallobjects','scriptend')){[void]$shopOps.Add($op)}

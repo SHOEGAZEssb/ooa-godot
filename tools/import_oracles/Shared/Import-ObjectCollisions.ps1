@@ -1,4 +1,4 @@
-# Native target masks and mode rows belong to the selected pack, not an item.
+# native target masks and mode rows belong to the selected pack, not an item.
 foreach ($pack in @(
     @{ Name = 'ages'; Bytes = $romBytes; Symbols = $agesSymbols; Root = $destination; Defines = 'ROM_AGES;AGES_ENGINE'; Modes = 0x7d; Parts = 0x5a },
     @{ Name = 'seasons'; Bytes = $seasonsRomBytes; Symbols = $seasonsSymbols; Root = (Split-Path $previewDestination -Parent); Defines = 'ROM_SEASONS;SEASONS_ENGINE'; Modes = 0x73; Parts = 0x54 }

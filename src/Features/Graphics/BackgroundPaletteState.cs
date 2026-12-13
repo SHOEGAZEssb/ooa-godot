@@ -2,10 +2,8 @@
 namespace Oracles;
 
 /// <summary>
-/// Owns the eight live GBC background-palette slots used during gameplay.
-/// Palette-header loads replace only their addressed slots, so textbox slot 1
-/// survives textbox close while room and darkening writes remain confined to
-/// slots 2-7.
+/// Palette headers overwrite only addressed slots. Textbox slot 1 survives close and room writes to slots
+/// 2-7.
 /// </summary>
 public sealed class BackgroundPaletteState
 {
@@ -73,7 +71,7 @@ public sealed class BackgroundPaletteState
     {
         if (palettes.GetLength(0) != PaletteCount || palettes.GetLength(1) != ColorsPerPalette)
             throw new ArgumentException("A live BG palette snapshot must contain eight palettes.", nameof(palettes));
-        // Snapshot restoration is one synchronous write. Publish only the
+        // snapshot restoration is one synchronous write. Publish only the
         // complete palette, avoiding a room redraw for every changed slot.
         bool changed = false;
         for (int palette = 0; palette < PaletteCount; palette++)

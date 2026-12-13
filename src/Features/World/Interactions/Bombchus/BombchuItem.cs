@@ -76,7 +76,7 @@ internal partial class BombchuItem : BombEffect
             if (!landed && effect != 0)
             {
                 Hazard(effect);
-                // The wrapper CALLs a water splash, then XOR A clears carry.
+                // the wrapper CALLs a water splash, then XOR A clears carry.
                 // Lava tail-jumps to the splash and retains carry for deletion.
                 if (effect == 4) { Discard(); return; }
             }

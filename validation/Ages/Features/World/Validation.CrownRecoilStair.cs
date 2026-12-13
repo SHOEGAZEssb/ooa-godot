@@ -86,7 +86,7 @@ public sealed partial class ValidationRoot
     private void ValidatePendingDeathWarp(bool batched, int entranceSounds)
     {
         int ordinaryUpdates = 0;
-        // Isolated dispatch probes stand in for already initialized handlers.
+        // isolated dispatch probes stand in for already initialized handlers.
         // One native ENEMY and one ordinary interaction must both be skipped.
         var enemy = new ItemPhaseValidationEntity(() => ordinaryUpdates++);
         var interaction = new ItemPhaseValidationEntity(() => ordinaryUpdates++);
@@ -95,11 +95,8 @@ public sealed partial class ValidationRoot
         _entities.AddEntity(interaction);
         var puff = _entities.Spawn<StationaryDebrisEffect>(new PuzzlePuffSpawn(new(200, 104), SoundId.MusNone));
         var drop = _entities.Spawn<ItemDropEffect>(new ItemDropSpawn(ItemDropDatabase.OneRupee, new(200, 104)));
-        // PART$01 also gets its state0 visit under $1e: top-down initialization
-        // sets speedZ=-$160 and state1, then later initialized visits freeze.
-        // updateItems still initializes state0 under mask$1e, then freezes
-        // state1. ITEM$06 has a nil post handler, so clearing Link's parent
-        // does not delete or advance the independent child here.
+        // mask $1e admits PART$01 state0 (speedZ=-$160) and item state0, then freezes state1. ITEM$06 has
+        // no post handler, so clearing Link's parent leaves the child intact.
         Vector2 boomerangStart = new(200.25f, 104.5f);
         var boomerang = _entities.Spawn<BoomerangItem>(new BoomerangSpawn(boomerangStart, ObjectAngle.Right));
         int slowFades = _sound.PlayRequestsFor(SoundId.SndCtrlSlowFadeOut);
@@ -114,7 +111,7 @@ public sealed partial class ValidationRoot
                 drop.PrecisePosition != new Vector2(200,104) ||
                 boomerang.State != 1 || boomerang.Counter != 40 || boomerang.PrecisePosition != boomerangStart,
                 "Pending warp mask$1e must admit pickup/puff state0, then freeze initialized handlers while enabled-bit7 updates continue without opening text.");
-            // Longer than an ordinary 32+32 stair fade, but shorter than the
+            // longer than an ordinary 32+32 stair fade, but shorter than the
             // four spin loops plus $4c collapsed updates of source state03.
             StepGameplayUpdates(61, Vector2.Zero, batched: batched);
             FailIf(_currentRoom.Id != 0xa3 || !_transitions.AwaitingLinkWarpState ||

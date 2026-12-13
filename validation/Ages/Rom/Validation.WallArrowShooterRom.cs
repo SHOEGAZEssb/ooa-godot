@@ -21,7 +21,7 @@ public sealed partial class ValidationRoot
             foreach (var pair in shooters)
                 FailIf(pair.Entity.Node.Position != new Vector2(columns[pair.Index], 8) || ((WallArrowShooterRoomEntity)pair.Entity).SubId != 2,
                     "Wall shooter source positions $04/$09 and $08/$09/$0a were not preserved.");
-            // Isolate this hazard from the room's Octoroks/Bari and unrelated
+            // isolate this hazard from the room's Octoroks/Bari and unrelated
             // interactions. Keep its admitted source objects and actual walls.
             foreach (var entity in active.Where(entity => entity is not WallArrowShooterRoomEntity).ToArray())
             { active.Remove(entity); free.Invoke(_entities, [entity]); }
@@ -34,7 +34,7 @@ public sealed partial class ValidationRoot
             _player.WarpTo(floor);
             FailIf(_collision.Collides(_player.Position) || !columns.Any(column => System.Math.Abs(column - floor.X) <= 16),
                 "Wall shooter target must be reachable on the room's source floor.");
-            // Late Link damage is covered separately by the shared arrow
+            // late Link damage is covered separately by the shared arrow
             // contact tests. This fixture compares the native PART walk.
             typeof(Player).GetField("_enemyInvincibilityFrames", flags)!.SetValue(_player, 100000f);
             var rom = new EnemyStatusRom(_currentRoom, _saveData, _random.Calls);
@@ -111,10 +111,10 @@ public sealed partial class ValidationRoot
             int previousShots = shots;
             Step(75);
             FailIf(shots <= previousShots, "Wall shooters must continue firing after the first arrows leave or bounce.");
-            // Freeze an initialized shot/counter, then resume the same walk.
+            // freeze an initialized shot/counter, then resume the same walk.
             text = true; Step(5); text = false; Step(12);
 
-            // Incoming state0 can shoot before the scroll starts. Its arrow
+            // incoming state0 can shoot before the scroll starts. Its arrow
             // must initialize in the same native PART walk, then stay frozen.
             _entities.Clear(); _player.WarpTo(floor);
             _entities.BeginScreenTransition(5, _currentRoom, Vector2.Left * _currentRoom.Width, _player);

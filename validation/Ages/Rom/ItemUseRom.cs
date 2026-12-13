@@ -2,7 +2,7 @@ using System.IO;
 
 namespace Oracles;
 
-// Clean-US bank $06 checkUseItems/checkItemUsed/chooseParentItemSlot.
+// clean-US bank $06 checkUseItems/checkItemUsed/chooseParentItemSlot.
 // Allocation stops at the original parent-update boundary: no ROM instruction
 // is replaced. UpdateParents separately executes the original parent pass.
 internal sealed class ItemUseRom : RomFixture
@@ -26,13 +26,13 @@ internal sealed class ItemUseRom : RomFixture
             _memory[0xd200 + i * 0x100] = slots[i].Enabled;
             _memory[0xd201 + i * 0x100] = slots[i].Id;
         }
-        _memory[0xc6cb] = 0xff; // No punching ring.
-        _memory[0xffb5] = 0xa0; // Sound request queue.
+        _memory[0xc6cb] = 0xff; // no punching ring.
+        _memory[0xffb5] = 0xa0; // sound request queue.
     }
     internal int Choose(int item, int usage)
     {
         _caller = [0x0e, (byte)usage, 0x1e, (byte)item, 0xcd, 0x8c, 0x49,
-            0xf5, 0xc1, 0x79, 0xea, 0x00, 0xc0, // Preserve returned flags.
+            0xf5, 0xc1, 0x79, 0xea, 0x00, 0xc0, // preserve returned flags.
             0x7c, 0xea, 0x01, 0xc0, 0xc9];
         _cpu.RunCall(0xc100);
         return (_memory[0xc000] & 0x80) != 0 ? _memory[0xc001] - 0xd0 : -1;

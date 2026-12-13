@@ -1,6 +1,6 @@
 namespace Oracles;
 
-// Both encounters enter Enemy.state $02 via the same reserved ITEM_BRACELET slot.
+// both encounters enter Enemy.state $02 via the same reserved ITEM_BRACELET slot.
 internal abstract partial class CarryableBossCharacter : EnemyCharacter
 {
     internal int State { get; private protected set; }

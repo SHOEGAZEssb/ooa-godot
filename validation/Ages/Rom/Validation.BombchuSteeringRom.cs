@@ -33,7 +33,7 @@ public sealed partial class ValidationRoot
             }
             comparisons++;
         }
-        // Eight corner/axis targets plus near-boundary targets. Inputs are
+        // eight corner/axis targets plus near-boundary targets. Inputs are
         // coordinates; the original relative-angle helper supplies the native
         // answer before its Bombchu caller selects an axis/turn direction.
         Vector2[] targets = [new(72, 32), new(80, 32), new(96, 32), new(112, 32),
@@ -45,7 +45,7 @@ public sealed partial class ValidationRoot
         foreach (int direction in Enumerable.Range(0, 4))
         foreach (Vector2 target in targets)
         {
-            // Vertical side-view steering is reached while climbing; using
+            // vertical side-view steering is reached while climbing; using
             // the normal constructor here declares that existing axis.
             var steering = new BombchuSteering(data, direction, false);
             Initialize(steering);

@@ -17,7 +17,7 @@ public sealed partial class ValidationRoot
             FailIf(_collision.Collides(start) || _currentRoom.GetMetatile(new(136,88)) != 0xdb,
                 "Shutter hook handoff must use unchanged room4:7c floor and its original diamond.");
             var data = new DungeonMechanicDatabase();
-            // Declare the shared trigger shutter at the distant bottom wall.
+            // declare the shared trigger shutter at the distant bottom wall.
             // This isolates ITEM/INTERACTION ordering from room placement.
             var source = data.GetRoomRecords(4,0x9d).Single(row => row.Id == 0x1e);
             var door = new DungeonDoorRoomEntity(_runtimeState, source,_currentRoom,data,() => 0,
@@ -66,7 +66,7 @@ public sealed partial class ValidationRoot
                 "Lift/swap/lowering must freeze the shutter's counter.");
             if (cancel)
             {
-                // Declared parent deletion: original itemCode0aPost detects
+                // declared parent deletion: original itemCode0aPost detects
                 // the missing parent after interactions and clears ccdd.
                 // This is not a damage or room-reload eligibility claim.
                 _entities.SwitchHook.ClearParent(); rom.ClearItemParents(); Step();

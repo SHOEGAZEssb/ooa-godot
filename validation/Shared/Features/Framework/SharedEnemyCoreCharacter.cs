@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-// Exercise record-neutral enemy mechanics without importing a species bundle.
+// exercise record-neutral enemy mechanics without importing a species bundle.
 internal sealed partial class SharedEnemyCoreCharacter : EnemyCharacter
 {
     internal override bool InitializationPending => false;

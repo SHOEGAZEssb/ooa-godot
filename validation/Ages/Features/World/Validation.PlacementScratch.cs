@@ -33,7 +33,7 @@ public sealed partial class ValidationRoot
             reservations.Add(0x11);
             object[] args = [room, 4, reservations, EnemyPlacementContext.Unrestricted, Vector2.Zero];
             bool found = (bool)choose.Invoke(fixture.Manager, args)!;
-            // Dungeon source rejects row0/column0; reserved$11 retries inside
+            // dungeon source rejects row0/column0; reserved$11 retries inside
             // getCandidatePositionForEnemy. First returned candidate is$12.
             FailIf(!found || (Vector2)args[4] != new Vector2(40, 24) ||
                 memory.ReadWramByte(AgesWramAddress.wTmpcec0) != 0x12 || memory.ReadWramByte(0xcec2) != 0x12 ||

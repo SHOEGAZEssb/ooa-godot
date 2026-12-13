@@ -62,7 +62,7 @@ internal sealed partial class SeedShooterEyeStatueRoomEntity : DungeonInteractio
             !RoomEntityManager.ObjectCollisionXYOverlaps(CollisionBounds,hitbox)) return default;
         _pendingHit = true;
         _invincibility = lockout.Value;
-        // Effect $31 changes only the part. The flying seed remains live.
+        // effect $31 changes only the part. The flying seed remains live.
         return new(true,SeedHitResult.None,false);
     }
 

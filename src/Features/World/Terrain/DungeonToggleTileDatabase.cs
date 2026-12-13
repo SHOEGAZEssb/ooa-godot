@@ -65,7 +65,7 @@ internal sealed class DungeonToggleTileDatabase
     internal void Complete(RoomSession rooms, Func<Vector2, bool> debris, long tick)
     {
         OracleRoomData room = rooms.CurrentRoom;
-        // The first pass destroys movable $10 blocks over the lowered pair.
+        // the first pass destroys movable $10 blocks over the lowered pair.
         // setTile may fail when its graphics queue is full; debris still tries.
         for (int position = 0xaf; position >= 0; position--)
         {
@@ -76,7 +76,7 @@ internal sealed class DungeonToggleTileDatabase
             _ = debris(new((position & 15) * 16 + 8, (position >> 4) * 16 + 8));
             room.SetStorageLayoutWithoutGraphics(position, underlying);
         }
-        // Native loop excludes $00 and includes the padding column.
+        // native loop excludes $00 and includes the padding column.
         for (int position = 0xaf; position > 0; position--)
             if (_liveTiles.TryGetValue(room.GetUnderlyingStorageMetatile(position), out var replacement))
             {
@@ -97,7 +97,7 @@ internal sealed class DungeonToggleTileDatabase
         if ((group & 6) == 4)
         {
             room.ApplyMetatileSubstitutions(tiles, tick);
-            // The cached underlying buffer also retains explicit writes from
+            // the cached underlying buffer also retains explicit writes from
             // other systems (colored jump floors, bridges, buttons). Refresh
             // only this substitution's floor cells; do not erase those owners.
             for (int position = 0; position < room.Layout.Length; position++)

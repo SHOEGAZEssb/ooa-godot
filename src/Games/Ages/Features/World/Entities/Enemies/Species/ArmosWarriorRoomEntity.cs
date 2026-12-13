@@ -110,7 +110,7 @@ internal sealed class ArmosWarriorRoomEntity : CombatEnemyRoomEntityAdapter<Armo
     public SeedCollisionResponse ApplySeedCollision(Rect2 hitbox, Vector2 sourcePosition, SeedRecord seed,
         int collisionType, ICollection<RoomEntitySpawn> spawns)
     {
-        // All three native actors leave var3f bit5 clear, so Mystery uses
+        // all three native actors leave var3f bit5 clear, so Mystery uses
         // its selected collision type before reloading the chosen effect.
         if (!Eligible(collisionType, hitbox)) return default;
         int effect = Entity.Data.CollisionEffect(Entity.CollisionMode, collisionType);

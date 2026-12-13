@@ -88,7 +88,7 @@ internal sealed partial class LynelCharacter : EnemyCharacter, ITerrainShadowSou
                 if (!spawnBeam()) { GotoState8(); return; }
                 Counter = _data.LynelState[0].Value + (_random.Next().Value & _data.LynelState[1].Value);
                 Speed = _data.LynelState[3].Value; State = 9;
-                // The run animation is retained until the next direction selection.
+                // the run animation is retained until the next direction selection.
                 AdvanceAnimation();
                 return;
             default: throw new NotSupportedException($"lynel.s ENEMY$0d:${Record.SubId:x2}: state${State:x2}.");
@@ -111,7 +111,7 @@ internal sealed partial class LynelCharacter : EnemyCharacter, ITerrainShadowSou
     internal override bool TryApplyCollisionBump(Rect2 bounds, Vector2 origin, EnemyKnockbackStrength strength)
     {
         if (!base.TryApplyCollisionBump(bounds, origin, strength)) return false;
-        // All three Lynel shield columns set var2a bit7 before recoil starts.
+        // all three Lynel shield columns set var2a bit7 before recoil starts.
         DeferNativeHitStatus();
         return true;
     }

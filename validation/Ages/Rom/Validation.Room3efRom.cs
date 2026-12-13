@@ -123,7 +123,7 @@ public sealed partial class ValidationRoot
             {
                 StepGameplayUpdates(count, Vector2.Zero, batched: batched, afterUpdate: () =>
                 {
-                    // Execute native object code and scripts. This bounded fixture
+                    // execute native object code and scripts. This bounded fixture
                     // controls only textbox lifetime; complete text is compared above.
                     rom[0xcba0] = (byte)(_dialogue.IsOpen ? 1 : 0);
                     rom.AdvanceParts(_entities.FrameCounter);
@@ -161,7 +161,7 @@ public sealed partial class ValidationRoot
             rom = new SomariaRom(_saveData, _random.CaptureState(), _rooms.CurrentRoom, 2, 0x50, 0x68);
             var native = SomariaPrivate<FrontendRom>(rom, "_rom");
             rom[0xc2ef] = 0x1e; rom[0xcc03] = 0;
-            // Enter after the queen's already-compared white fade has finished.
+            // enter after the queen's already-compared white fade has finished.
             clean.BeginFade(); _transitions.CancelNativeWhiteFade(); clean.Begin();
             update = 0;
             void CleanStep(int count) => StepGameplayUpdates(count, Vector2.Zero, batched: batched, afterUpdate: () =>

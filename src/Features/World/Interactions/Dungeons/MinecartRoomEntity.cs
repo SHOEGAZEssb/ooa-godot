@@ -118,7 +118,7 @@ internal sealed partial class MinecartRoomEntity : DungeonInteractionVisualEntit
     public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
     {
         if (Finished) return;
-        // This checked child allocation precedes every state and freeze gate.
+        // this checked child allocation precedes every state and freeze gate.
         if (Read(0x36) == 0 && _owner.TryCreateNativeItem(() => new MinecartCollisionRoomEntity(_runtime, _data)) is not null)
             Write(0x36, 1);
         if (NativeState == RidingState && (_owner.PaletteFadeActiveSource() || _runtime.ReadField("wPaletteThread_mode") != 0 ||
@@ -226,7 +226,7 @@ internal sealed partial class MinecartRoomEntity : DungeonInteractionVisualEntit
         Position = position.Floor();
         AdvanceAnimation();
         PublishNativeAnimation();
-        // Interactions read the current cart through wLinkObjectIndex, but
+        // interactions read the current cart through wLinkObjectIndex, but
         // w1Link keeps its previous sprite coordinates until func_410d.
         player.SetMinecartMainObjectPosition(_precisePosition);
     }
@@ -299,12 +299,8 @@ internal sealed partial class MinecartRoomEntity : DungeonInteractionVisualEntit
         int firstDoor = _data.Constant("minecart-door-up");
         if (nextTile >= firstDoor && nextTile < firstDoor + 4)
         {
-            // minecartCheckCollisions allocates INTERAC_DOOR_CONTROLLER
-            // subid $00. Its state-2 handler performs the audible six-update
-            // interleaved opening; the persistent $0c-$0f controller created
-            // from the layout later closes the track behind the cart.
-            // The special-object pass reserves this interaction before
-            // Link/items run. Failure falls through to @notTrack's reverse.
+            // reserve $00 before Link and items for six-update opening. Failure reverses at @notTrack. The
+            // layout $0c-$0f controller closes behind the cart.
             if (_owner.TryCreateMinecartDoorOpener(nextPacked, nextTile))
                 return false;
         }

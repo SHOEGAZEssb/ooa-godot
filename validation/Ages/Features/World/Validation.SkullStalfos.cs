@@ -19,7 +19,7 @@ public sealed partial class ValidationRoot
         FailIf(record.Health != 4 || record.Palette != 3 || record.SpeedRaw != 20,
             "Blue Stalfos lost its source health $04, palette $03 or SPEED_80.");
         Vector2 origin = new(120, 88);
-        // An open movement fixture isolates the source distance and Z arithmetic.
+        // an open movement fixture isolates the source distance and Z arithmetic.
         var roomData = _world.LoadRoom(4, 0x7e);
         var flags = BindingFlags.Instance | BindingFlags.NonPublic;
         var sounds = new List<int>();
@@ -66,7 +66,7 @@ public sealed partial class ValidationRoot
             var random = new OracleRandom();
             var firing = Create(random);
             firing.UpdateFrame(Vector2.Zero);
-            // Select a source attack roll independently of the runtime decision.
+            // select a source attack roll independently of the runtime decision.
             var probe = new OracleRandom();
             probe.Next();
             int skips = 0;

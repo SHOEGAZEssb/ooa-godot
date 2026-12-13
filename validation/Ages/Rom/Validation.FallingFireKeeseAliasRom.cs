@@ -11,7 +11,7 @@ public sealed partial class ValidationRoot
         FailIf(keeseOwner is null, "Room$7:$01 must retain the native Keese owner in ENEMY$d0.");
         var counter = (INativeEnemyCounter2RoomEntity)keeseOwner!;
         var original = new FrontendRom();
-        // Execute func_553f with the real PART$d0 page for every possible
+        // execute func_553f with the real PART$d0 page for every possible
         // pre-existing ENEMY.counter2. Its returned timer uses the ROM table.
         byte[] caller = [0x16, 0xd0, 0xcd, 0x3f, 0x55, 0xc9];
         for (int index = 0; index < caller.Length; index++) original[0xc100 + index] = caller[index];
@@ -29,7 +29,7 @@ public sealed partial class ValidationRoot
         var keese = (KeeseCharacter)keeseOwner!.Node;
         keese.InitializeStateZero();
         const BindingFlags hidden = BindingFlags.Instance | BindingFlags.NonPublic;
-        // Declare the approach-Keese turn-expiry boundary independently of
+        // declare the approach-Keese turn-expiry boundary independently of
         // room placement. Foreign writes can leave counter2 zero while moving.
         typeof(KeeseCharacter).GetField("<Record>k__BackingField", hidden)!.SetValue(keese, keese.Record with { SubId = 1 });
         typeof(KeeseCharacter).GetField("_state", hidden)!.SetValue(keese, KeeseState.Moving);
@@ -43,7 +43,7 @@ public sealed partial class ValidationRoot
         native[0xd080] = 1; native[0xd081] = 0x32; native[0xd082] = 1;
         native[0xd084] = 9; native[0xd086] = 1; native[0xd0b0] = 2; native[0xd0a9] = 1;
         native[0xd08b] = (byte)keese.Position.Y; native[0xd08d] = (byte)keese.Position.X;
-        native[0xd0a0] = 0x7f; // Declared held animation; no animation pointer fetch on this update.
+        native[0xd0a0] = 0x7f; // declared held animation; no animation pointer fetch on this update.
         StepGameplayUpdates(1, Vector2.Zero, afterUpdate: () => native.AdvanceEnemies(_entities.FrameCounter));
         FailIf(keese.Counter2 != 0xff || keese.Counter2 != native[0xd087] ||
             keese.Counter1 != native[0xd086] || keese.State != KeeseState.Moving,

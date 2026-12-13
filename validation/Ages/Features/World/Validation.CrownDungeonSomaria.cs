@@ -18,7 +18,7 @@ public partial class ValidationRoot
                     frames[frame].Graphic!=(mode==0x26?mountedGraphic[frame]:normalGraphic[frame]+(mode==0x2d?16:0)),
                     $"Somaria mode${mode:x2}/frame{frame} must retain exact source graphic, duration and parameter.");
         }
-        // Test each substitution and priority: raft keeps mode22 even when
+        // test each substitution and priority: raft keeps mode22 even when
         // underwater/mounted; underwater wins over mounted otherwise.
         for(int flags=0;flags<8;flags++)
         {
@@ -35,7 +35,7 @@ public partial class ValidationRoot
                     ()=>{marks++;order.Add("mark");},(point,z)=>{
                         allocations++;order.Add("allocate");
                         FailIf(point!=new Vector2(99,64)||z!=-3,"Somaria allocation must use high Link XY offsets and copy Link Zh.");
-                        return false; // Full slots still delete old block and consume the trigger.
+                        return false; // full slots still delete old block and consume the trigger.
                     });
                 StepItem(true);
                 FailIf(weapon.State!=1||sound!=1||transfer!=1,"Somaria uninitialized weapon must run despite frozen item updates.");
@@ -54,7 +54,7 @@ public partial class ValidationRoot
                 if(mode!=0x26) FailIf(!order.SequenceEqual(new[]{"mark","allocate"})||weapon.State!=2,
                     "Somaria must mark old block before attempted allocation and never retry failure.");
                 parent.Update(); FailIf(parent.Active,"Somaria parent must retire one update after terminal parameter.");
-                // Post runs even while normal item updates are frozen.
+                // post runs even while normal item updates are frozen.
                 weapon.UpdatePost(0,parent.Parameter,new(80,64),1,0,0);
                 FailIf(!weapon.Finished||weapon.Visible,"Somaria post must delete weapon after related parent ID changes.");
             }
@@ -127,7 +127,7 @@ public partial class ValidationRoot
                 }
                 if (mode == 5)
                 {
-                    // Boundary check is before itemBeginThrow's one-pixel
+                    // boundary check is before itemBeginThrow's one-pixel
                     // facing displacement, and must suppress the puff.
                     actor.CopyHeldPosition(new(room.Width,64),0,2,1);
                     actor.Release(ObjectAngle.Right); actor.Update(0,-1,1,12,1);
@@ -214,7 +214,7 @@ public partial class ValidationRoot
         motion.Begin(new(72,54),0,1,0xff,false);
         landed=motion.AdvanceVertical((_,_,_)=>{},out deleted);
         FailIf(!landed || deleted,"Somaria sideview floor must report first contact immediately.");
-        // Sideview Z merges after lateral motion and before vertical motion.
+        // sideview Z merges after lateral motion and before vertical motion.
         _currentRoom.SetPositionTileAndCollision(start,0,0,0);
         motion = new SomariaThrowMotion(_currentRoom,geometry);
         motion.Begin(new(72,64),-14,1,ObjectAngle.Right,false);
@@ -294,7 +294,7 @@ public partial class ValidationRoot
             }
             finally { actor.Free(); }
         }
-        // Replacement during phase-in is deferred: state1 completes placement
+        // replacement during phase-in is deferred: state1 completes placement
         // first, then state3 sees bit5 and removes the tile on its next update.
         foreach (int cause in new[] {0,1,2,3})
         {
@@ -378,7 +378,7 @@ public partial class ValidationRoot
                 $"Somaria phase-in must reach frame3/parameter1 on update9, not update{update}.");
             if (update < 9) visual.AdvancePhase();
         }
-        // The handler consumes parameter1 immediately; no subsequent animation
+        // the handler consumes parameter1 immediately; no subsequent animation
         // update may wrap back into the phase-in frames while awaiting its owner.
         visual.AdvancePhase();
         FailIf(visual.Frame != 3 || visual.Parameter != 1, "Somaria placement signal must remain available to the block owner.");
@@ -387,7 +387,7 @@ public partial class ValidationRoot
         byte[] solid = visual.Texture.GetImage().GetData();
         visual.SetPose(2);
         FailIf(visual.Parameter != 2 || visual.Frame != 0, "Somaria lifted pose must retain parameter2.");
-        // Static OAM is two pixels lower than carried OAM, with identical tile
+        // static OAM is two pixels lower than carried OAM, with identical tile
         // and palette. The composed bitmap is equal; its origin carries Y.
         Vector2 carriedOffset = visual.Offset;
         FailIf(!solid.SequenceEqual(visual.Texture.GetImage().GetData()), "Somaria solid/carried tile colors must agree.");
@@ -405,7 +405,7 @@ public partial class ValidationRoot
                 frames[0].Duration != 127 || frames[0].Parameter != 0,
                 $"Somaria ITEM$04 pose{pose} must preserve native swing graphics/attributes.");
             var animation = new EnemyAnimationPlayer(owner, 1);
-            // Weapon sheet was loaded at $8521: the sheet's first tile is $52.
+            // weapon sheet was loaded at $8521: the sheet's first tile is $52.
             animation.Load(OracleGraphicsCache.LoadImage(AgesGameContent.AssetRoot + $"gfx/{graphic.Sprite}.png"),
                 [graphic.Animation], 0, graphic.OamFlags & 7);
             animation.SetAnimation(0);
@@ -456,7 +456,7 @@ public partial class ValidationRoot
             room.GetUnderlyingMetatile(point)!=0x0c || room.GetMetatile(point)!=0xda ||
             room.GetTerrainInfo(point).Collision!=15 || !room.Texture.GetImage().GetData().SequenceEqual(background),
             "Somaria placement must own raw layout/collision bytes while preserving background mappings and the shared underlying tile.");
-        // A floor-button handler can update the shared buffer while the block
+        // a floor-button handler can update the shared buffer while the block
         // covers it. Removal must reveal that update rather than saved input.
         room.SetUnderlyingMetatile(point,0x0d);
         FailIf(!placement.Remove(0) || placement.InPlace || room.GetMetatile(point)!=0x0d ||

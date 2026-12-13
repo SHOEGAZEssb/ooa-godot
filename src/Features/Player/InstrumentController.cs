@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-// harpFluteParent.s: one playback owner; native Harp effects bind through Ages.
+/// <summary>Shares harpFluteParent.s playback between instruments. Ages binds the Harp's tune effects.</summary>
 public class InstrumentController
 {
     protected readonly RoomSession Rooms;

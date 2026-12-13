@@ -25,7 +25,7 @@ public partial class ValidationRoot
             var randomSeed = _random.CaptureState();
             var rom = new SomariaRom(_saveData,randomSeed,_currentRoom,0,104,56);
             rom.InitializeLinkGameplay(); rom.InitializeLinkWalkingAnimation();
-            // Other room actors remain outside this focused fixture; retain
+            // other room actors remain outside this focused fixture; retain
             // the actual placed controller and its descendant slot order.
             rom[0xd240] = 1; rom[0xd241] = 0x90; rom[0xd242] = 0x12;
             rom[0xd24b] = 24; rom[0xd24d] = 104;
@@ -83,7 +83,7 @@ public partial class ValidationRoot
                     "Repeated missing-key contact must not reopen TX_5109 or start the event.");
                 continue;
             }
-            // Fresh A on the final doubled decrement reaches the tile handler
+            // fresh A on the final doubled decrement reaches the tile handler
             // first. Its carry return prevents allocating the Sword parent.
             FailIf(rom[0xcc6a] != 2 || _keyholes.RemainingPushFrames != 2,
                 "Owned keyhole must reach its final contact update through the original wall.");

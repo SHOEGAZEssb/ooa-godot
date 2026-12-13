@@ -303,9 +303,7 @@ public partial class GroundTreasurePickup : TransitionOffsetNode2D, ITerrainShad
         return true;
     }
 
-    /// <summary>
-    /// Starts presentation for a native helper that already granted the treasure.
-    /// </summary>
+    /// <summary>Starts presentation for a native helper that already granted the treasure.</summary>
     internal void BeginGranted(Player player)
     {
         if (Finished || Held)
@@ -331,7 +329,7 @@ public partial class GroundTreasurePickup : TransitionOffsetNode2D, ITerrainShad
     {
         if (Finished)
             return;
-        // Ordinary state04 restores its own animation on Link's dispatch.
+        // ordinary state04 restores its own animation on Link's dispatch.
         // The sword-spin path instead changes a pose while state08 owns Link.
         if (Record.GrabMode == TreasureGrabMode.SpinSlash)
             player.EndGetItemOneHandPose();
@@ -348,7 +346,7 @@ public partial class GroundTreasurePickup : TransitionOffsetNode2D, ITerrainShad
         }
         Held = false;
         Finished = true;
-        // A room/event owner may finish its retained grant after the entity
+        // a room/event owner may finish its retained grant after the entity
         // manager has retired and freed the presentation node.
         if (!GodotObject.IsInstanceValid(this)) return;
         Visible = false;
@@ -384,6 +382,7 @@ public partial class GroundTreasurePickup : TransitionOffsetNode2D, ITerrainShad
         }
     }
 
+    /// <inheritdoc/>
     public override void _Draw()
     {
         if (!Finished)
@@ -442,10 +441,8 @@ public partial class GroundTreasurePickup : TransitionOffsetNode2D, ITerrainShad
     }
 
     /// <summary>
-    /// INTERAC_TREASURE spawn mode $05. State 1 first remembers its packed
-    /// tile, then the matching successful break launches it in Link's facing
-    /// direction. objectUpdateSpeedZAndBounce halves each impact speed and
-    /// stops once the next bounce would be below one pixel per update.
+    /// Mode $05 remembers the packed tile until a successful break launches the treasure along Link's
+    /// facing. Bounces halve speed until below one pixel per update.
     /// </summary>
     private void UpdateBuriedSpawn(Player player)
     {

@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-// Immutable imported graphics and per-player atlases. Pose selection and all
+// immutable imported graphics and per-player atlases. Pose selection and all
 // gameplay state remain with Player; building a texture has no world inputs.
 internal sealed class PlayerSpriteLibrary(string assetRoot)
 {
@@ -25,7 +25,7 @@ internal sealed class PlayerSpriteLibrary(string assetRoot)
 
     internal void PrepareWalkTexture() => WalkTexture = BuildLinkTexture(damagePalette: false);
 
-    // Build item and alternate-pose atlases only when presented. Their inputs
+    // build item and alternate-pose atlases only when presented. Their inputs
     // are immutable imported graphics; keep the result for this player node.
     private Texture2D? _damageTextureCache;
     internal Texture2D DamageTexture => _damageTextureCache ??= BuildLinkTexture(damagePalette: true);
@@ -235,7 +235,7 @@ internal sealed class PlayerSpriteLibrary(string assetRoot)
             AssetRoot + "gfx/spr_link.png");
         Image output = Image.CreateEmpty(32, 64, false, Image.Format.Rgba8);
 
-        // A finished grab leaves LINK_ANIM_MODE_WALK active. func_4553 adds
+        // a finished grab leaves LINK_ANIM_MODE_WALK active. func_4553 adds
         // held-object variant $08 to its $54/$80 graphics frames, producing
         // the direction-aware $5c-$5f/$88-$8b frames below.
         WriteLinkFrame(output, source, 0, (int)Facing.Up * 16, 0x0040, false, damagePalette);       // $5c, OAM $00
@@ -359,7 +359,7 @@ internal sealed class PlayerSpriteLibrary(string assetRoot)
             AssetRoot + "gfx/spr_link.png");
         Image output = Image.CreateEmpty(32, 64, false, Image.Format.Rgba8);
 
-        // The pushing walking variant adds $10 to LINK_ANIM_MODE_WALK's
+        // the pushing walking variant adds $10 to LINK_ANIM_MODE_WALK's
         // gfx indices, producing frames $64-$67 and $90-$93. The source
         // offsets and compositions below come from specialObjectAnimationData.s.
         WriteLinkFrame(output, source, 0, (int)Facing.Up * 16, 0x0a00, false, damagePalette);       // $64, OAM $00

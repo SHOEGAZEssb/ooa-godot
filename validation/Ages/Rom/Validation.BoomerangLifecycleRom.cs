@@ -8,7 +8,7 @@ public sealed partial class ValidationRoot
 
     private void ValidateBoomerangTerrainRom()
     {
-        // Independent source cases: ordinary solid $2e, overworld passable
+        // independent source cases: ordinary solid $2e, overworld passable
         // $fd, and cliff keys $64/$0a/$0b with signed elevation changes.
         for (int terrain = 1; terrain <= 5; terrain++) ValidateBoomerangGameplayRom(terrain);
     }
@@ -184,7 +184,7 @@ public sealed partial class ValidationRoot
             }
             if (terrain == 6)
             {
-                // Five ordinary native ITEM_BOMB $03 children fill the actual
+                // five ordinary native ITEM_BOMB $03 children fill the actual
                 // dynamic pool. Failed throws must clear both movement bits
                 // and the start signal, then require another button edge.
                 var bombs = new BombDatabase(AgesGameContent.AssetRoot).Data;
@@ -215,7 +215,7 @@ public sealed partial class ValidationRoot
                     FailIf(!_player.RaftRideActive, "Raft Boomerang fixture could not approach and mount through its shore.");
                     Step(24);
                 }
-                // Start just before the cart reaches its dismount boundary,
+                // start just before the cart reaches its dismount boundary,
                 // keeping the eight-update throw parent alive across it.
                 if (minecart && repeat == 0) Step(30);
                 if (airborne)
@@ -237,11 +237,11 @@ public sealed partial class ValidationRoot
                 Step(6);
                 _dialogue.Close(); rom[0xcba0] = 0;
                 Step(6);
-                Step(6, inputAngle: 8); // Homing observes Link's moving target.
+                Step(6, inputAngle: 8); // homing observes Link's moving target.
                 int begin = update;
                 while (_entities.Entities<BoomerangItem>().Count != 0 && update - begin < 180)
                 {
-                    // The hidden state04 still occupies the native cap. A
+                    // the hidden state04 still occupies the native cap. A
                     // failed throw clears its own use/movement/turning bits.
                     bool repress = terrain != 0 && (update - begin) % 2 == 0;
                     Step(1, repress ? button : 0, repress ? button : 0);
@@ -256,7 +256,7 @@ public sealed partial class ValidationRoot
                         $"Boomerang terrain {terrain} did not distinguish an ordinary wall from passable $fd.");
             }
             Step(1, button, button, angle);
-            Step(9); // Eight pose updates, terminal parameter, then state1 clears.
+            Step(9); // eight pose updates, terminal parameter, then state1 clears.
             FailIf(_player.IsUsingBoomerang || _entities.Entities<BoomerangItem>().Count != 1,
                 "Boomerang cancellation fixture did not reach its parent-free flight.");
             _entities.ClearPhysicalPlayerItems(); rom.ClearPhysicalItems();

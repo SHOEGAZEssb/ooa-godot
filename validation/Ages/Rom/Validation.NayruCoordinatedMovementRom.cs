@@ -5,7 +5,7 @@ public sealed partial class ValidationRoot
 {
     private void ValidateNayruCoordinatedMovementRom()
     {
-        // Source movement operands from Nayru/Ralph/Impa scripts and the
+        // source movement operands from Nayru/Ralph/Impa scripts and the
         // ghost var38 table. Counter values are independent of imported
         // synthetic host durations; each original positive counter gives N-1.
         var cases = new[] { (10,"Nayru",10,16,32), (27,"Impa",40,8,32), (29,"Impa",40,0,16),

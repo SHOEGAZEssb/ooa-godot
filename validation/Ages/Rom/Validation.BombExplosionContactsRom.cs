@@ -78,7 +78,7 @@ public sealed partial class ValidationRoot
             }
             var child = _entities.Entities<BombEffect>().Single();
             target.Position = child.Position; target.Health = health; target.InvincibilityCounter = 0;
-            // Declare the fuse boundary; real item update, AI, interactions
+            // declare the fuse boundary; real item update, AI, interactions
             // and post-object collision dispatch still own this update.
             if (bombchu)
                 typeof(BombchuItem).GetField("_counter2", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(child, 1);

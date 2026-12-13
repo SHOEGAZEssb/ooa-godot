@@ -13,7 +13,7 @@ public partial class Player
 
 	internal void StartSomariaAction(AgesPlayerWorld world, Vector2 input, bool primaryInputSuppressed, bool braceletParentAtInput)
 	{
-		// A playing instrument sets wcc95 bit7 before checkUseItems, which
+		// a playing instrument sets wcc95 bit7 before checkUseItems, which
 		// skips both input allocations while continuing existing parents.
 		if (!_inventory.HasTreasure(TreasureId.CaneOfSomaria) || IsCarryingObject || IsUsingHarp || IsUsingBiggoron) return;
 		int current=IsUsingSwitchHook?TreasureId.SwitchHook:

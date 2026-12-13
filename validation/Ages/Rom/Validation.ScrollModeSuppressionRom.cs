@@ -12,7 +12,7 @@ public sealed partial class ValidationRoot
             FailIf(_runtimeState.ReadWramByte(AgesWramAddress.wScrollMode) != 1, "An ordinary initialized room must publish source wScrollMode=$01.");
             _player.WarpTo(position); _player.BeginCutsceneControl(owner: this);
             _runtimeState.SetWramByte(AgesWramAddress.wDisabledObjects, 1);
-            // Suppress transitions separately so the restored boundary pass
+            // suppress transitions separately so the restored boundary pass
             // can be compared without loading a destination room. Source
             // state2 clamps before checking wDisableScreenTransitions.
             _runtimeState.SetWramByte(AgesWramAddress.wDisableScreenTransitions, 1);

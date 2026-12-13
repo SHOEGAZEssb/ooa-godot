@@ -57,7 +57,7 @@ public partial class ValidationRoot
                 FailIf(RandomDiffers(seed, rom[0xff94], rom[0xff95], rom.RandomCalls),
                     "Toggle floor scans and debris must preserve original RNG order.");
             });
-            // Declare the orb publication; native cutscene01 selects the
+            // declare the orb publication; native cutscene01 selects the
             // cutscene after its actual object phases. Orb contact is separate.
             _runtimeState.SetWramByte(AgesGameContent.ToggleBlocksStateAddress,1); rom[0xcdd2] = 1;
             Step(8); FailIf(toggle.Counter != 1,"Toggle queue fixture must stop immediately before wait zero.");
@@ -65,7 +65,7 @@ public partial class ValidationRoot
             {
                 _currentRoom.SetUnderlyingStorageMetatile(packed,0x29);
                 _currentRoom.SetPositionTileAndCollision(new((packed&15)*16+8,(packed>>4)*16+8),0x10,null,(long)_animationTicks);
-                // Declare matching movable blocks and their initial mapping.
+                // declare matching movable blocks and their initial mapping.
                 rom.SetTile((byte)packed,0x10);
             }
             rom.AdvanceTileGraphics(); menu.CopyToggleRoom(_currentRoom);

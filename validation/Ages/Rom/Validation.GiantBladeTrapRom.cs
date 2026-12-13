@@ -12,7 +12,7 @@ public sealed partial class ValidationRoot
             FailIf(traps.Length != 2 || traps[0].Position != new Vector2(0x40, 0x20) ||
                 traps[1].Position != new Vector2(0xb0, 0x90) || _entities.RoomEnemyCount != 3,
                 "Mermaid room $5:$28 must retain three counted Keese followed by two uncounted $2a:$03 traps.");
-            // Retire unrelated Keese before either dispatcher initializes
+            // retire unrelated Keese before either dispatcher initializes
             // them. The trace uses the room's unchanged collision geometry.
             foreach (var keese in _entities.Entities<KeeseCharacter>()) keese.FinishGale();
             var slots = _entities.EnemySlots;

@@ -30,7 +30,7 @@ public sealed partial class ValidationRoot
                 {
                     var held=new EnemyAiSlotReservation();entities.EnemySlots.Bind(held,slot);entities.AddEntity(held);blockers.Add(slot,held);
                     int address=0xd080+slot*256;
-                    native[address]=1;native[address+1]=0x70;native[address+4]=1;native[address+0x29]=1; // Original state1 is a no-op.
+                    native[address]=1;native[address+1]=0x70;native[address+4]=1;native[address+0x29]=1; // original state1 is a no-op.
                 }
                 int update=0;
                 void Compare()

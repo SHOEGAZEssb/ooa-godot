@@ -5,7 +5,7 @@ public sealed partial class ValidationRoot
 {
     private void ValidateMoblinKeepCollapsingFloor()
     {
-        // Independently transcribed from miscellaneous2.s:@listOfTilesToBreak.
+        // independently transcribed from miscellaneous2.s:@listOfTilesToBreak.
         int[] expected = [0x67,0x66,0x65,0x64,0x63,0x62,0x61,0x51,0x41,0x31,0x21,0x11,
             0x12,0x13,0x23,0x33,0x43,0x44,0x45,0x46,0x47,0x48,0x38,0x28,0x18,0x17,0x16];
         static Vector2 Point(int p) => new((p & 15) * 16 + 8, (p >> 4) * 16 + 8);
@@ -39,7 +39,7 @@ public sealed partial class ValidationRoot
             FailIf(trap.State != 3 || trap.Counter != 30 || _entities.PlayerUpdatesFrozen || _player.Position != held ||
                 _entities.EntityAdapters<ExclamationMarkRoomEntity>().Any(),
                 "$dc:$0b must release Link on update 30, after his frozen update.");
-            // Verify the complete mini-script independently of Link's fall.
+            // verify the complete mini-script independently of Link's fall.
             // The actual gameplay handoff to the underground is exercised below.
             void Collapse(int count = 1)
             {
@@ -65,7 +65,7 @@ public sealed partial class ValidationRoot
                 "$dc:$0b must consume its zero terminator and delete after the last seven-update wait.");
             Collapse(40);
             FailIf(_entities.Entities<FallingDownHoleEffect>().Count != 0, "$dc:$0b floor effects must terminate.");
-            // No save flag is written. Re-entry must restore the floor and allow
+            // no save flag is written. Re-entry must restore the floor and allow
             // the same geometry-based activation after completion and cancellation.
             trap = Enter();
             FailIf(expected.Any(p => _currentRoom.GetMetatile(Point(p)) == 0x48), "$dc:$0b re-entry retained transient holes.");
@@ -73,7 +73,7 @@ public sealed partial class ValidationRoot
             FailIf(_entities.PlayerUpdatesFrozen, "$dc:$0b cancellation leaked DISABLE_LINK.");
             trap = Enter();
             FailIf(trap.Counter != 30, "$dc:$0b cancelled visit did not restart its native counter.");
-            // Leave Link where the collision triggered. Tile $31/$21 gives
+            // leave Link where the collision triggered. Tile $31/$21 gives
             // way underneath him; his real hole animation must route to the
             // hardcoded underground, not the dungeon-floor lookup.
             Step(30);
@@ -86,7 +86,7 @@ public sealed partial class ValidationRoot
                 "$dc:$0b underground arrival did not release the transition.");
             LoadValidationRoom(2, 0x9e);
         }
-        // Destination interactions initialize during scrolling, but must not
+        // destination interactions initialize during scrolling, but must not
         // trigger until the incoming room becomes active.
         var destination = _world.LoadRoom(2, 0x9f);
         _player.WarpTo(Point(0x11));

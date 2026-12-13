@@ -1,6 +1,7 @@
 
 namespace Oracles;
 
+/// <summary>Resolves timed tile uploads and distinguishes direct loads from eager initialization.</summary>
 public sealed class OracleAnimationData
 {
 
@@ -35,32 +36,24 @@ public sealed class OracleAnimationData
         ValidateHeaderRanges();
     }
 
+    /// <summary>Returns DMA writes in order. Later uploads replace only overlapping tiles.</summary>
     public int[] GetActiveHeaders(int group, long tick)
     {
         if (group == 0xff || !_groups.TryGetValue(group, out Frame[][]? tracks))
             return Array.Empty<int>();
 
-        // Animation entries are DMA writes into VRAM, not interchangeable
-        // whole frames. Waterfalls in particular alternate writes to three
-        // separate destination ranges; every earlier write remains active
-        // until another header overwrites that range.
         var result = new List<int>();
         foreach (Frame[] track in tracks)
             AppendAppliedHeaders(track, tick, result,(_initialStates[group]&0x80)!=0);
         return result.ToArray();
     }
 
+    /// <summary>Direct loads skip three eager updates and drain at most one prior header per update.</summary>
     public int[] GetActiveHeadersAfterDirectLoad(int group, long completedUpdates)
     {
         if (group == 0xff || !_groups.TryGetValue(group, out Frame[][]? tracks))
             return Array.Empty<int>();
 
-        // introCinematic_inTemple_state0 calls loadAnimationData directly,
-        // bypassing initializeAnimations and its three eager data updates.
-        // The cinematic loop then drains at most one previously queued header
-        // before advancing all four counters. Model that shared FIFO exactly:
-        // a header whose counter expires now cannot reach VRAM until a later
-        // updateAnimationQueue call.
         int[] frameIndices = new int[tracks.Length];
         int[] counters = new int[tracks.Length];
         for (int track = 0; track < tracks.Length; track++)
@@ -91,9 +84,9 @@ public sealed class OracleAnimationData
         return applied.ToArray();
     }
 
+    /// <summary>Reads the most recent matching tile from a shared, read-only sheet.</summary>
     public bool TryGetOverride(int[] activeHeaders, int destinationTile, out Image source, out int sourceTile)
     {
-        // Later DMA writes take precedence where ranges overlap.
         for (int index = activeHeaders.Length - 1; index >= 0; index--)
         {
             int headerIndex = activeHeaders[index];
@@ -139,7 +132,7 @@ public sealed class OracleAnimationData
 
         void AdvanceTicks(long count)
         {
-            // Only counter expiry emits a DMA write. Jump over unchanged
+            // only counter expiry emits a DMA write. Jump over unchanged
             // updates while retaining the exact zero boundary and write order.
             while (count >= counter)
             {
@@ -149,7 +142,7 @@ public sealed class OracleAnimationData
             counter -= (int)count;
         }
 
-        // Once one full cycle has executed, all destination ranges have a
+        // once one full cycle has executed, all destination ranges have a
         // persistent value and subsequent complete cycles can be skipped.
         long remaining = Math.Max(0, tick);
         long firstCycle = Math.Min(remaining, cycleLength);
@@ -241,6 +234,8 @@ public sealed class OracleAnimationData
     }
 }
 
+/// <summary>A tile upload replaces only its destination range. Sheet numbers are one-based.</summary>
 public readonly record struct Header(int Sheet, int DestinationTile, int TileCount, int SourceTile);
 
+/// <summary>Expiry queues a header. The corresponding upload can occur on a later update.</summary>
 public readonly record struct Frame(int Duration, int HeaderIndex);

@@ -163,7 +163,7 @@ internal sealed partial class ShadowHagBoss : EnemyCharacter
                     break;
                 }
                 BeginEmerging();
-                _zFixed &= 255; // Source writes zh only.
+                _zFixed &= 255; // source writes zh only.
                 _counter1 = 0x10;
                 _state = ShadowHagState.IntroEmerging;
                 break;
@@ -484,7 +484,7 @@ internal sealed partial class ShadowHagBoss : EnemyCharacter
 
     private bool LinkLookedAtHag(Player player)
     {
-        // The angle uses hEnemyTargetY/X; facing reads live w1Link.direction.
+        // the angle uses hEnemyTargetY/X; facing reads live w1Link.direction.
         int angleToLink = OracleObjectMovement.Shared.RelativeAngle(
             Position, _linkPosition);
         int expectedDirection = ((angleToLink + 0x14) & ObjectAngle.CardinalMask) >> 3;

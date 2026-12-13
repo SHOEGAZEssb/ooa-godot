@@ -2,7 +2,7 @@ using System.IO;
 
 namespace Oracles;
 
-// Executes clean-US bank1 screenTransitionState3/4/5, including row queues,
+// executes clean-US bank1 screenTransitionState3/4/5, including row queues,
 // unique graphics streams and finishScrollingTransition. VBlank uploads are
 // queued with LCD enabled; hardware transfer time and pixels are not compared.
 internal sealed class ScrollRom
@@ -14,7 +14,7 @@ internal sealed class ScrollRom
         new byte[0x1000], new byte[0x1000], new byte[0x1000], new byte[0x1000]];
     private readonly OracleCpu _cpu;
     private int _bank = 1;
-    // Use unbanked scratch for the native stack while row copies select WRAM3.
+    // use unbanked scratch for the native stack while row copies select WRAM3.
     private readonly byte[] _caller = [0x31, 0xf0, 0xcf, 0xcd, 0x0b, 0x40, 0x31, 0xf0, 0xdf, 0xc9];
     internal ScrollRom(bool large, int direction, int x, int y, int unique = 0, int loadedUnique = 0,
         OracleGame game = OracleGame.Ages)
@@ -26,13 +26,13 @@ internal sealed class ScrollRom
         this[0xff97] = 1; this[0xff40] = 0x80;
         this[game == OracleGame.Ages ? 0xcc2c : 0xcc48] = 0xd0;
         this[game == OracleGame.Ages ? 0xcc39 : 0xcc55] = 0xff;
-        // Keep this phase fixture on the common non-outdoor palette route.
+        // keep this phase fixture on the common non-outdoor palette route.
         // Gameplay regressions independently exercise real room palettes.
         if (game == OracleGame.Seasons) this[0xcc49] = 4;
         this[0xcd00] = 8; this[0xcd01] = (byte)(large ? 0 : 1);
         this[0xcd02] = (byte)direction; this[0xcd04] = 3;
         this[0xcd0a] = (byte)(large ? 15 : 10); this[0xcd0b] = (byte)(large ? 11 : 8);
-        // Native names are transposed: MaxCameraY limits horizontal camera.
+        // native names are transposed: MaxCameraY limits horizontal camera.
         this[0xcd0e] = (byte)(large ? 80 : 0); this[0xcd0f] = (byte)(large ? 48 : 0);
         this[0xcd20] = (byte)unique; this[0xcd28] = (byte)loadedUnique;
         this[0xd000] = 1; this[0xd004] = 1; this[0xd008] = 2;
@@ -48,7 +48,7 @@ internal sealed class ScrollRom
     internal void Update()
     {
         if (this[0xcd04] == 2) throw new InvalidOperationException("Scroll ROM already finished.");
-        // The preceding VBlank consumed the queue. The reference observes
+        // the preceding VBlank consumed the queue. The reference observes
         // gameplay state, not the resulting VRAM image or interrupt timing.
         this[_game == OracleGame.Ages ? 0xffa5 : 0xffa3] = 0;
         _cpu.RunCall(0xc100);

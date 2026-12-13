@@ -112,7 +112,7 @@ internal static class OracleTileRenderer
         }
         int width = columns * 8;
         byte[] pixels = new byte[width * rows * 8 * 4];
-        // Sources and palette snapshots belong to this draw:
+        // sources and palette snapshots belong to this draw:
         // frontend animation can replace tiles or mutate their graphics.
         using Image colors = Image.CreateEmpty(4, palettes.GetLength(0), false, Image.Format.Rgba8);
         for (int palette = 0; palette < palettes.GetLength(0); palette++)
@@ -177,7 +177,7 @@ internal static class OracleTileRenderer
         }
         else
         {
-            // Preserve the original float threshold for non-RGBA8 images;
+            // preserve the original float threshold for non-RGBA8 images;
             // quantizing them first could change a shade at its boundary.
             for (int y = 0; y < height; y++)
             for (int x = 0; x < width; x++)
@@ -287,7 +287,7 @@ internal static class OracleTileRenderer
         bool flipY = (flags & 0x40) != 0;
         OracleImagePixels pixels = OracleGraphicsCache.GetImagePixels(source);
         int columns = pixels.Width / 8;
-        // The hardware OAM tile field is one byte, but callers may add an
+        // the hardware OAM tile field is one byte, but callers may add an
         // imported source-sheet offset before reaching this renderer. Clear
         // only the 8x16 pairing bit so offsets such as spr_link+$1c00 retain
         // their high tile-address bits.

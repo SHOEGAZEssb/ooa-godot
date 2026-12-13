@@ -19,7 +19,7 @@ internal sealed class PirateCaptainEvent(RoomEventContext context)
         if (!ReferenceEquals(actor, ScriptActor)) throw new InvalidOperationException("pirateCaptain.s: missing captain script owner.");
         if (!Context.Rooms.SaveData.IsLinkedGame) Context.Rooms.CurrentRoom.OrTilesetFlags((byte)TilesetFlags.Past);
     }
-    // The room scheduler owns input/cancellation; native entity owns dispatch.
+    // the room scheduler owns input/cancellation; native entity owns dispatch.
     public override void UpdateFrame() { }
     internal void AdvanceInteraction()
     {
@@ -54,7 +54,7 @@ internal sealed class PirateCaptainEvent(RoomEventContext context)
                 break;
             case "loseTreasure, TREASURE_ZORA_SCALE": Context.Inventory.LoseTreasure(TreasureId.ZoraScale); break;
             case "pirateCaptain_warpOut":
-                // Manager dispatches this after the later crew slots. The
+                // manager dispatches this after the later crew slots. The
                 // script continues to set $34 before that room replacement.
                 Context.Entities.OnRoomWarpRequested(PirateShipDatabase.Shared.Warp(
                     Context.Rooms.SaveData.IsLinkedGame ? "linked" : "unlinked", 5, 0xf8));

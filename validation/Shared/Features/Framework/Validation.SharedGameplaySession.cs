@@ -191,7 +191,7 @@ public sealed partial class ValidationRoot
                     app.Step(1,Vector2.Zero,held:[retiringMenu],pressed:[retiringMenu],batched:batched);
                 }
                 FailIf(!engine.Menus.Pause.IsLeased,$"{game}: teardown fixture must retain a real modal lease.");
-                // Scene retirement must dispose the engine even when teardown
+                // scene retirement must dispose the engine even when teardown
                 // bypasses the normal title/quit callback.
                 root._scene.Dialogue.ShowMessage("Retirement dialogue input.",104);
                 FailIf(!root.DialogueOpen,$"{game}: the active application must observe its live dialogue owner.");

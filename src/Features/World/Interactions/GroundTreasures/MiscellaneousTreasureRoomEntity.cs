@@ -55,11 +55,11 @@ internal sealed class MiscellaneousTreasureRoomEntity(
             return;
         if (!_postGrantHandled)
         {
-            // Resume the producer after its $60 child has finished. Following
+            // resume the producer after its $60 child has finished. Following
             // commands execute before wait30's first decrement.
             postGrantCompleted?.Invoke();
             _postGrantHandled = true;
-            // The producer's script visit precedes the $60 child's deletion;
+            // the producer's script visit precedes the $60 child's deletion;
             // its following visit installs wait30 without decrementing it.
             return;
         }

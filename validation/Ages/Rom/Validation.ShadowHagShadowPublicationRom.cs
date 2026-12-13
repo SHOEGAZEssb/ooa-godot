@@ -21,7 +21,7 @@ public sealed partial class ValidationRoot
             InitializeCompletedIntroRoom(4, 0x4a, clearEntities: false);
             var boss=_entities.Entities<ShadowHagBoss>().Single();
             foreach(var entity in _entities.EntityAdapters<IRoomEntity>().Where(e=>!ReferenceEquals(e.Node,boss)).ToArray())_entities.RetireEntity(entity);
-            // Keep the parent present but freeze only ENEMY updates. PARTs
+            // keep the parent present but freeze only ENEMY updates. PARTs
             // still consume the current global Link target in this phase.
             F1Set(boss,"_initialized",true);F1Set(boss,"_introActive",false);F1Set(boss,"_state",ShadowHagState.ShadowsChasing);
             F1Set(boss,"_counter1",150);F1Set(boss,"_counter2",4);boss.Position=new(120,88);
@@ -70,14 +70,14 @@ public sealed partial class ValidationRoot
             if(fractional){actor.Position=new(120.25f,88.5f);native[at+10]=0x80;native[at+12]=0x40;}
             F1Set(actor,"_counter1",1);native[at+6]=1;
             Step(1);FailIf(actor.Angle!=((initialAngle+1)&31),"Exactly opposite PART$41 target must nudge clockwise.");
-            // Change Link while the source parent remains frozen. The target
+            // change Link while the source parent remains frozen. The target
             // publication precedes ENEMY/PART dispatch and is not parent-owned.
             _player.WarpTo(new(120,40));Step(20);
             _dialogue.ShowMessage("Shadow PART hold.",104);native[0xcba0]=1;Step(3);_dialogue.Close();native[0xcba0]=0;
             _runtimeState.SetWramByte(0xcc8a,0x0c);native[0xcc8a]=0x0c;Step(3);_runtimeState.SetWramByte(0xcc8a,4);native[0xcc8a]=4;
             _runtimeState.SetWramByte(0xcd00,8);native[0xcd00]=8;Step(3);_runtimeState.SetWramByte(0xcd00,0);native[0xcd00]=0;
             F1Set(boss,"_state",ShadowHagState.ShadowsConverging);F1Set(boss,"_counter1",255);native[parent+6]=255;
-            // The transition update retains chase movement; subsequent state2
+            // the transition update retains chase movement; subsequent state2
             // homes on the parent's current position and moves on arrival.
             Step(1);boss.Position=new(72,56);native[parent+11]=56;native[parent+13]=72;
             while(!actor.Finished&&updates<250)Step(1);

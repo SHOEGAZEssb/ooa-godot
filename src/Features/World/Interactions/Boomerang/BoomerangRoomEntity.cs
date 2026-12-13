@@ -8,7 +8,7 @@ internal sealed class BoomerangRoomEntity(BoomerangItem item)
     public bool Finished => Entity.Finished;
     public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
     {
-        // Only state4 follows wLinkObjectIndex. Homing targets w1Link even
+        // only state4 follows wLinkObjectIndex. Homing targets w1Link even
         // while a cart/raft owns the mounted object's position.
         bool copying = Entity.State == 4 && Entity.Counter > 1;
         Entity.UpdateFrame(frame.Player.Position,

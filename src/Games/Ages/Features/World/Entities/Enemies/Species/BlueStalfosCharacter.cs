@@ -68,7 +68,7 @@ internal sealed partial class BlueStalfosCharacter : EnemyCharacter, ITerrainSha
             BeginFrame(advanceInvincibility: false, continueDuringHitAndKnockback: true);
             if (State < 8)
             {
-                if (State != 1) return; // Native low-state RET dispatch.
+                if (State != 1) return; // native low-state RET dispatch.
                 if (!_world.CanSpawnChildren()) return;
                 var main = _world.SpawnChild(this, 1, true) ?? throw new InvalidOperationException("$77 checked main allocation failed.");
                 _world.SpawnChild(main, 2, false); _world.SpawnChild(main, 3, false);

@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-// Reuse an existing gameplay/native comparison. Stage before PARTs and observe
+// reuse an existing gameplay/native comparison. Stage before PARTs and observe
 // after INTERACTION-owned event lanes, before later phases reuse these bytes.
 internal sealed class InteractionMovementPublication
 {

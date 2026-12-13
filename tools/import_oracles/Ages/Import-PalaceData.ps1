@@ -1,4 +1,4 @@
-# Shared palace soldiers: import the complete native script, including calls,
+# shared palace soldiers: import the complete native script, including calls,
 # patrol-counter flag writes, and all sixteen source-selected texts.
 $palaceScriptsPath = Join-Path $Disassembly 'scripts\ages\scripts.s'
 function Resolve-PalaceText([int]$id, [Collections.Generic.HashSet[int]]$visited) {
@@ -138,7 +138,7 @@ foreach ($script in $guardScripts) {
 Write-CutsceneGeneratedTable((Join-Path $destination 'objects\ambi_guard_patrols.tsv'), $guardHeaders)
 Write-CutsceneGeneratedTable((Join-Path $destination 'objects\ambi_guard_movement_commands.tsv'), $guardCommands)
 
-# The invisible $6b:$02 trigger and its dynamically allocated $37:$01 actor
+# the invisible $6b:$02 trigger and its dynamically allocated $37:$01 actor
 # share cfc0. Preserve the called jump script and its copied-buffer loop.
 $approachOps = [Collections.Generic.HashSet[string]]::new([string[]]@(
     'jumpifroomflagset','asm15','jumpifmemoryset','setcollisionradii','checkcollidedwithlink_ignorez',

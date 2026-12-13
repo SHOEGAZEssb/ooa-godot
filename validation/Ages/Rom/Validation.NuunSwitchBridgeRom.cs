@@ -85,7 +85,7 @@ public partial class ValidationRoot
             FailIf(sounds.Requests.Count(cue => cue == SoundId.SndSolvePuzzle) != 1,
                 "A completed one-shot switch/bridge must not restart after repeated item input.");
             LoadValidationRoom(0,0x55); LoadValidationRoom(0,0x54);
-            // Room loading reconstructs tiles before the retained placed
+            // room loading reconstructs tiles before the retained placed
             // controller tests flag$40 on its first native dispatch.
             var reload = new SomariaRom(_saveData,_random.CaptureState(),_currentRoom,1,
                 (int)_player.Position.X,(int)_player.Position.Y);

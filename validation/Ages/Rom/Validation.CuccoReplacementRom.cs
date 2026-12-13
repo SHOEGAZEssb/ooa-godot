@@ -24,7 +24,7 @@ public sealed partial class ValidationRoot
             carried.ZFixed = elevated ? -0x580 : 0; carried.SpeedZ = -0x123;
             F1Set(cucco, "_carried", carried);
             var native = F8Native(0x36, 0, parentSlot);
-            F8Parent(native, parentSlot); // Original ordinary Cucco state 0.
+            F8Parent(native, parentSlot); // original ordinary Cucco state 0.
             F8Fill(native, free);
             int at = 0xd080 + parentSlot * 256;
             native.Word(at + 10, 0x4880); native.Word(at + 12, 0x50c0);
@@ -32,7 +32,7 @@ public sealed partial class ValidationRoot
             native[at + 4] = 0x0b; native[at + 0x31] = 0x33;
             native[at + 0x16] = 0x40; native[at + 0x17] = 0xd2;
             native[0xd240] = 1; native[0xd241] = 5; native[0xd242] = 2;
-            // The fixture declares an already-transforming parent rather than
+            // the fixture declares an already-transforming parent rather than
             // replaying its initialization/Mystery Seed history. Start both
             // RNG streams from the same seed at that declared boundary.
             var handoffSeed = _random.CaptureState();
@@ -45,7 +45,7 @@ public sealed partial class ValidationRoot
             FailIf(!ReferenceEquals(_entities.EnemySlots.Resolve(parentSlot), parent) ||
                 _entities.Entities<BabyCuccoCharacter>().Count != 0 || native[at + 1] != 0x36 || native[at + 4] != 0x0b,
                 "Cucco $36 state $0b must retain its slot while the related puff's terminal bit is clear.");
-            native[0xd261] = 0x80; // Original puff animParameter terminal bit.
+            native[0xd261] = 0x80; // original puff animParameter terminal bit.
             Step(1);
             var baby = _entities.Entities<BabyCuccoCharacter>().Single();
             int z = elevated ? -0x600 : 0;

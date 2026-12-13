@@ -177,7 +177,7 @@ public sealed partial class ValidationRoot
             try
             {
                 var session=root._seasonsGameplay!;
-                // Contact grace isolates puzzle reachability from independently validated enemy combat.
+                // contact grace isolates puzzle reachability from independently validated enemy combat.
                 var app=new ApplicationValidationFixture(root,session.Link.ApplyObjectInteractionGrace);
                 session.DebugTravel(4,5);session.Link.WarpTo(new(88,104));
                 app.Step(2,Vector2.Zero,batched:batched);
@@ -261,7 +261,7 @@ public sealed partial class ValidationRoot
                 void Step(int count, Vector2 direction) => app.Step(count, direction, batched: batched, afterUpdate: () =>
                 {
                     elapsed++;
-                    // The native interaction pass receives the same block displacement as the port.
+                    // the native interaction pass receives the same block displacement as the port.
                     // Link's push is driven by ordinary input, and is compared independently in the Ages motion fixture.
                     if (native[slot + 4] == 2 && room.Layout[0x45] == 0xa0 && pushed < 0)
                     {
@@ -295,7 +295,7 @@ public sealed partial class ValidationRoot
 
     private static void CompareSeasonsButtonRelease(SeasonsGameplaySession session)
     {
-        // Isolate the reusable button from the other objects in its later dungeon room.
+        // isolate the reusable button from the other objects in its later dungeon room.
         session.DebugTravel(4, 0x45);
         var room = session.Room;
         var data = NativeObjectStreamDatabase.For(SeasonsGameContent.AssetRoot);
@@ -318,7 +318,7 @@ public sealed partial class ValidationRoot
             {
                 if (tick <= 1)
                 {
-                    // Cover, then uncover the button before its native release countdown.
+                    // cover, then uncover the button before its native release countdown.
                     byte tile = (byte)(tick == 0 ? 0x2a : 0x0d);
                     room.SetPositionTileAndCollision(button.Position, tile, null, 0);
                     native[0xcf95] = tile;

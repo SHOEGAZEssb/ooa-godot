@@ -80,13 +80,13 @@ public sealed partial class ValidationRoot
             _entities.Spawn<KeeseFirePart>(new KeeseFireSpawn(new Vector2(88, 80), 0));
             _entities.Spawn<KeeseFirePart>(new KeeseFireSpawn(new Vector2(104, 80), 0));
             Step();
-            // Fixture: native $64 uses table $e0, probability7 (all bits set)
+            // fixture: native $64 uses table $e0, probability7 (all bits set)
             // and set0 (32 hearts). This isolates replacement from RNG choice.
             var effect = _entities.Spawn<EnemyDeathPuffEffect>(new EnemyDeathPuffSpawn(new Vector2(120.75f, 80.5f),
                 EnemyId: AgesEnemyId.LinkMimic, DecrementsRoomCount: true));
             var effectOwner = _entities.EntityAdapters<DeathPuffRoomEntity>().Single();
             FailIf(slots.RequireIndex(effectOwner) != 3, "Replacement fixture must occupy PART page $d3.");
-            // End the earlier fire at its ordinary timer boundary, leaving a
+            // end the earlier fire at its ordinary timer boundary, leaving a
             // lower free page that objectReplaceWithID must not allocate.
             typeof(KeeseFirePart).GetProperty(nameof(KeeseFirePart.Counter), flags)!.SetValue(first, 1);
             var textSource = _entities.TextActiveSource;

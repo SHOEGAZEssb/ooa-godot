@@ -23,7 +23,7 @@ public sealed partial class ValidationRoot
         }
         try
         {
-            // Native indoor/Subrosia rejection lets every Flute complete independently of animal content.
+            // native indoor/Subrosia rejection lets every Flute complete independently of animal content.
             Load(game==OracleGame.Ages?4:1,game==OracleGame.Ages?0x91:0);
             FailIf((rooms.CurrentRoom.TilesetFlags&0x81)==1,"Flute completion fixture requires an actual native indoor/Subrosia room.");
             var types=TilePropertyDatabase.For(rooms.AssetRoot);

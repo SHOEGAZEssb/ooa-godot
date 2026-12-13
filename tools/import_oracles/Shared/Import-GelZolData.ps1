@@ -1,4 +1,4 @@
-# Common Gel/Zol profiles; enemySetAnimation returns the selected ROM bank in A.
+# common Gel/Zol profiles; enemySetAnimation returns the selected ROM bank in A.
 function Add-GelZolProfile([string]$owner,[string]$table,[int[]]$values,[string]$source) {
     for ($index=0;$index -lt $values.Count;$index++) {
         $rows.Add("$owner`t$table`t$index`t$($values[$index])`t0`t$source+$($index.ToString('x2'))")

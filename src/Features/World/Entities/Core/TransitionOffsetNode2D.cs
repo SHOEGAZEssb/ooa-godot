@@ -43,7 +43,7 @@ public abstract partial class TransitionOffsetNode2D : Node2D
             _shadowRoom.TilesetFlags, TerrainShadowCameraByte,
             _shadowCounter(), _shadowSlot());
 
-    // The transition position helper passes screen yh+$10 in B; the ordinary
+    // the transition position helper passes screen yh+$10 in B; the ordinary
     // helper passes hCameraY. Both are unsigned byte comparisons with $97.
     private int TerrainShadowCameraByte => _shadowTransition()
         ? ((int)_worldToScreen(Position + TransitionDrawOffset).Y + 0x10) & 0xff
@@ -84,7 +84,7 @@ public abstract partial class TransitionOffsetNode2D : Node2D
 
     internal void SetTransitionDrawOffset(Vector2 offset)
     {
-        // Projection mode can change at scroll boundaries with a zero offset.
+        // projection mode can change at scroll boundaries with a zero offset.
         TransitionDrawOffset = offset;
         QueueRedraw();
     }

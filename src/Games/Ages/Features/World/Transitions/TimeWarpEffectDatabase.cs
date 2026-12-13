@@ -135,4 +135,5 @@ public sealed class TimeWarpEffectDatabase
     }
 }
 
+/// <summary>SpeedFixed is the upward displacement per update in 8.8 pixels.</summary>
 public readonly record struct ParticleRecord(int SpeedFixed, int XOffset, int SubId);

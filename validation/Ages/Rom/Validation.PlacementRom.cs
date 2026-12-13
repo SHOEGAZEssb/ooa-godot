@@ -11,7 +11,7 @@ public sealed partial class ValidationRoot
         var memory = OracleRuntimeState.CreateInitialized(OracleGame.Ages);
         random.BindPlacementMemory(memory);
         OracleRandomState initial = random.CaptureState();
-        // Sweep each seed byte independently and together, including zero,
+        // sweep each seed byte independently and together, including zero,
         // carry boundaries and all-ones. Repeat without reseeding to test lifetime.
         for (int value = 0; value < 256; value++)
         foreach (int seed in new[] { value, value << 8, value * 0x101, value | ((255 - value) << 8) })
@@ -34,7 +34,7 @@ public sealed partial class ValidationRoot
                     rom.RandomCalls - beforeCalls != 256 || state.Calls != (repeat + 1) * 256,
                     $"generateRandomBuffer $02:$7823 seed=${seed:x4}, repeat={repeat}, mismatch=${mismatch:x}: " +
                     $"ROM RNG=${rom[0xff95]:x2}{rom[0xff94]:x2}, runtime=${state.Rng2:x2}{state.Rng1:x2}, calls={state.Calls}.");
-                // Two complete cursor cycles prove increment-before-read, wrap,
+                // two complete cursor cycles prove increment-before-read, wrap,
                 // no extra RNG, and preservation of the cursor on regeneration.
                 for (int read = 0; read < 512; read++)
                 {
@@ -94,7 +94,7 @@ public sealed partial class ValidationRoot
                 "Room $6:$2a mixed placement changed the native RNG or its buffered cursor.");
         }
 
-        // Both fixed ENEMY rows use a feature-specific constructor. The original
+        // both fixed ENEMY rows use a feature-specific constructor. The original
         // parser reserves the tile and advances the defeat index before state 0.
         foreach (var (group, roomId) in new[] { (0, 0xac), (4, 0x2b) })
         {
@@ -163,7 +163,7 @@ public sealed partial class ValidationRoot
             int preloadCalls = 0;
             for (int repeat = 0; repeat < 2; repeat++)
             {
-                // Re-entry keeps RNG history and newly defeated index 2. It
+                // re-entry keeps RNG history and newly defeated index 2. It
                 // must regenerate the permutation even if no enemy can spawn.
                 int killed = initialKilled | (repeat == 0 ? 0 : 4);
                 for (int index = 1; index <= 3; index++)
@@ -186,7 +186,7 @@ public sealed partial class ValidationRoot
                     rom[0xcf00 + packed] = tile;
                     rom[0xce00 + packed] = collision;
                 }
-                // Dirty scratch proves full parse clearing, not just a clean
+                // dirty scratch proves full parse clearing, not just a clean
                 // fixture that happens to have the correct zero values.
                 for (int address = 0xcec0; address < 0xcee0; address++)
                 {
@@ -207,7 +207,7 @@ public sealed partial class ValidationRoot
                 rom.ParseRoom();
                 if (occupied != 0)
                 {
-                    // The manager's transition entry includes the first frozen
+                    // the manager's transition entry includes the first frozen
                     // enemy pass after parsing. Execute native state zero for
                     // incoming slots; reserved outgoing slots have no handler.
                     var ai = new EnemyAiRom();
@@ -227,7 +227,7 @@ public sealed partial class ValidationRoot
                     fixture.Manager.LoadRoom(0, room, contexts[contextIndex]);
                 else
                 {
-                    // Exercise the real destination-parse path, which retains
+                    // exercise the real destination-parse path, which retains
                     // outgoing slots. A direct LoadRoom would clear the pool.
                     fixture.Manager.BeginScreenTransition(0, room, Vector2.Zero, contexts[contextIndex], null);
                 }

@@ -3,7 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
-    // Text completion is an external input in these bounded interaction tests.
+    // text completion is an external input in these bounded interaction tests.
     // Native Link selection, object eligibility, handlers and scripts execute;
     // compressed text/pixels are covered by the separate dialogue comparisons.
     private SomariaRom CreateLibraryInteractionRom()
@@ -64,12 +64,12 @@ public sealed partial class ValidationRoot
             FailIf(npc.Visible != ((rom[address+0x1a] & 0x80) != 0) ||
                 npc.Record.Id != 0x80 && npc.ObjectCollisionBounds.Size != new Vector2(rom[address+0x27]*2, rom[address+0x26]*2),
                 $"{context}: ${npc.Record.Id:x2}:${npc.Record.SubId:x2} visibility/hitbox differs.");
-            // The carpenter uses showtextlowindex, not showloadedtext; its
+            // the carpenter uses showtextlowindex, not showloadedtext; its
             // unused low byte and the decoration's nonblocking bounds are
             // implementation details rather than interaction state.
             if (npc.Record.Id is not (0x80 or 0xb4 or 0x9a) && !(npc.Record.Id == 0x52 && npc.Record.SubId < 3))
                 FailIf(npc.TextId != rom.Word(address+0x32), $"{context}: ${npc.Record.Id:x2}:${npc.Record.SubId:x2} loaded text runtime=${npc.TextId:x4}, ROM=${rom.Word(address+0x32):x4}.");
-            // Compare the active native OAM pose and countdown, without a
+            // compare the active native OAM pose and countdown, without a
             // rendered-frame capture or per-glyph image read on every update.
             var animation = OracleGraphicsCache.GetAnimationDefinition(npc.CurrentScriptAnimationSource);
             var frame = animation.Frames[npc.CurrentAnimationFrame];
@@ -132,7 +132,7 @@ public sealed partial class ValidationRoot
                     CompareLibraryInteractionRom(rom, $"Library $5:${room:x2} clean={clean} batch={batch} update={++update}");
                 });
             Step(3);
-            // All nine entry snapshots are compared above. Exercise only one
+            // all nine entry snapshots are compared above. Exercise only one
             // past reader and the two distinct present script lifetimes.
             int[] ids = room == 0xec ? [0x52] : [0x2a, 0x9a];
             foreach (int id in ids)
@@ -154,7 +154,7 @@ public sealed partial class ValidationRoot
                         $"Library $5:${room:x2} {expected} native selected unexpected TX_{text:x4}.");
                     Step(3); CloseLibraryRomText(rom); Step(3);
                 }
-                // Restore the starting world input before the next actor.
+                // restore the starting world input before the next actor.
                 _saveData.SetGlobalFlag(0x30, clean);
                 for (int address=0xc5b0; address<0xcb00; address++) rom[address] = _saveData.ReadWramByte(address);
             }
@@ -192,7 +192,7 @@ public sealed partial class ValidationRoot
             Step(3); CloseLibraryRomText(rom); Step();
             if (!fairy)
             {
-                Step(); // The copied-buffer scriptjump yielded before enableinput.
+                Step(); // the copied-buffer scriptjump yielded before enableinput.
                 FailIf(_player.CutsceneControlled || _inventory.HasTreasure(0x55), "Native book giver must loop without fairy flag $20.");
                 _saveData.SetGlobalFlag(0x20);
                 for(int address=0xc5b0;address<0xcb00;address++)rom[address]=_saveData.ReadWramByte(address);
@@ -204,7 +204,7 @@ public sealed partial class ValidationRoot
             CloseLibraryRomText(rom); Step(32); Step(29);
             FailIf(_inventory.HasTreasure(0x55),"Native book reward occurred before the third wait's zero update.");
             Step();
-            // Observe native treasure allocation/collection and the first
+            // observe native treasure allocation/collection and the first
             // reward text; its presentation is owned by existing treasure tests.
             for(int wait=0;!_dialogue.IsOpen && wait<35;wait++)Step();
             FailIf(!_dialogue.IsOpen || !_inventory.HasTreasure(0x55),"Native $55 reward/text handoff failed.");

@@ -7,7 +7,7 @@ public sealed partial class ValidationRoot
     private void ValidatePegasusGatesRom()
     {
         int fixture = 0;
-        // Independent bits, combined native masks, and nonzero palette bytes;
+        // independent bits, combined native masks, and nonzero palette bytes;
         // no Cartesian product with equipment, directions or host schedules.
         foreach (var gate in new (int Mask, int Palette, int Ring)[] { (0, 0, 0xff), (1, 0, 0xff),
             (2, 0, 0xff), (4, 0, 0xff), (8, 0, 0xff), (0x10, 0, 0xff), (0x20, 0, 0xff),
@@ -44,7 +44,7 @@ public sealed partial class ValidationRoot
             Func<bool> palette = _entities.PaletteFadeActiveSource;
             Func<bool> disabled = _entities.InitializedObjectsDisabledSource;
             bool gated = false;
-            // Existing owner inputs stand for the declared mask publication.
+            // existing owner inputs stand for the declared mask publication.
             // Link state01 reads $81; updateItems reads $90 and palette mode.
             // ITEM $df keeps state zero and bypasses all initialized-item gates.
             _entities.PaletteFadeActiveSource = () => gated && gate.Palette != 0;
@@ -79,14 +79,14 @@ public sealed partial class ValidationRoot
             {
                 SetGate(true); Step(3, true); SetGate(false); Step(); Step(1, true);
                 FailIf(!_seedSatchel.Pegasus.Active, "Fresh eligible Pegasus input must activate after mask release.");
-                // Freeze both initial animation and established cloud slots.
+                // freeze both initial animation and established cloud slots.
                 SetGate(true); Step(8, true); SetGate(false); Step(20);
                 if (instrumentGate) Step(2, instrument: true);
                 SetGate(true); Step(8, true); SetGate(false); Step(3);
                 int remaining = 280;
                 while (rom[0xd500] != 0 && remaining-- > 0) Step();
                 FailIf(rom[0xd500] != 0, "Released Pegasus mask retained the Harp beyond its native completion.");
-                // Source decPegasusSeedCounter retains a pulse from either
+                // source decPegasusSeedCounter retains a pulse from either
                 // decrement, then clears on the exact zero-counter update.
                 _entities.RuntimeState.SetWramByte(AgesWramAddress.wPegasusSeedCounter, 0x11);
                 _entities.RuntimeState.SetWramByte(AgesWramAddress.wPegasusSeedCounter + 1, 0);
@@ -96,7 +96,7 @@ public sealed partial class ValidationRoot
                 Step(gate.Ring == 0x11 ? 16 : 8);
                 FailIf(_seedSatchel.Pegasus.Active, "Pegasus must expire on its capped zero decrement.");
                 Step(4); Step(1, true); Step(4);
-                // A published state $0b request returns from normal Link.
+                // a published state $0b request returns from normal Link.
                 // Initialization clears Pegasus on the following update;
                 // Link's state owns subsequent forced movement itself.
                 _player.RequestNativeForcedMovement(4,0,0);

@@ -43,7 +43,7 @@ internal sealed partial class VeranSpiderwebRoomEntity : EnemyCharacter,IRoomEnt
         if(_hit)
         {
             _hit=false;frame.Player.CopyVeranSpiderGrabPosition(new(Position.X,((int)Position.Y-6)&255),_z>>8);_caught=true;
-            // The status prelude writes counter1 AND counter2, then the
+            // the status prelude writes counter1 AND counter2, then the
             // ordinary state1 tail turns the shot around on this dispatch.
             if(State==1){Counter=Counter2=1;}
         }

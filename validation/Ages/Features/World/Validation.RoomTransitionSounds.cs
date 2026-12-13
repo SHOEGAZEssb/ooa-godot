@@ -29,7 +29,7 @@ public sealed partial class ValidationRoot
                 $"Destination ${destination:x2} replayed source ${source:x2}'s sound or the warp did not finish.");
         }
 
-        // Scripted wWarpTransition2 writes bypass Link's source handler.
+        // scripted wWarpTransition2 writes bypass Link's source handler.
         foreach (int mode in new[] { 0, 1, 2 })
         {
             LoadValidationRoom(0, 0x11);
@@ -44,7 +44,7 @@ public sealed partial class ValidationRoot
                 "A direct cutscene fade ran Link's audible source-transition handler.");
         }
 
-        // Unlisted dungeon stairs own their sound in findWarpSourceAndDest.
+        // unlisted dungeon stairs own their sound in findWarpSourceAndDest.
         LoadValidationRoom(4, 0x35);
         _player.WarpTo(new Vector2(0x38, 0x28), recordSafe: false);
         _sound.ClearPlayRequestAudit();

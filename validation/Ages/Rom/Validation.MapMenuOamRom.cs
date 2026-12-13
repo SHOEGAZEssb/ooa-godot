@@ -29,7 +29,7 @@ public sealed partial class ValidationRoot
 
     private void CompareMapMenuOamRom(MenuRom rom, string context)
     {
-        // Exercise the same pure command builders as _Draw. Painter order is
+        // exercise the same pure command builders as _Draw. Painter order is
         // the reverse of native OAM; rendering calls remain in the screen node.
         const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
         var sprites = (IList)typeof(MapScreen).GetField("_sprites", flags)!.GetValue(_mapScreen)!;

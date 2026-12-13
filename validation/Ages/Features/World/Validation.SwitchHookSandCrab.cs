@@ -21,7 +21,7 @@ public sealed partial class ValidationRoot
             FailIf(crabs.Count != 2 || crabs[0].Position != new Vector2(0x68, 0x58) ||
                 crabs[1].Position != new Vector2(0x88, 0x58),
                 "group5Map4fEnemyObjectData must retain both ordered $1a:$00 placements.");
-            // Keep the reported placement and actual room geometry while
+            // keep the reported placement and actual room geometry while
             // isolating it from the second crab crossing the repeat corridor.
             _entities.Clear();
             FailIf(!_entities.TrySpawnEnemy(0x1a, 0, new(0x68, 0x58),
@@ -30,7 +30,7 @@ public sealed partial class ValidationRoot
             SandCrabCharacter target = crabs[0];
             for (int repetition = 0; repetition < 3; repetition++)
             {
-                // Choose an unobstructed corridor in the actual reported room,
+                // choose an unobstructed corridor in the actual reported room,
                 // outside both native enemy hitboxes. No collision tiles change.
                 Vector2 origin = default;
                 Vector2I facing = default;
@@ -65,7 +65,7 @@ public sealed partial class ValidationRoot
                     "$1a must enter held substate $01 while the next ITEM pass consumes its pending latch.");
                 if (repetition == 2)
                 {
-                    // Parent deletion cancels during the latch, before a helper exists.
+                    // parent deletion cancels during the latch, before a helper exists.
                     _entities.SwitchHook.ClearParent(); Step(); Step();
                     FailIf(!hook.Finished || target.SwitchHookHeld || target.State != SandCrabState.ChoosingDirection ||
                         !target.CollisionEnabled || target.Position != caught || _player.Position != origin,

@@ -1,6 +1,7 @@
 
 namespace Oracles;
 
+/// <summary>Owns the debug editor's pause lease and input while it edits live game state.</summary>
 public sealed class DebugFlagMenuController : IDisposable
 {
     private const string InputAction = "debug_flags";
@@ -80,6 +81,7 @@ public sealed class DebugFlagMenuController : IDisposable
             _companionChanged();
     }
 
+    /// <inheritdoc/>
     public void Dispose()
     {
         if (IsActive) _screen.Close();

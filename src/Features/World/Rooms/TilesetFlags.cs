@@ -1,7 +1,6 @@
 namespace Oracles;
 
-// Source symbols retain their clean-US/Ages values. Keep IDs distinct from table indices,
-// masks and counters; byte-oriented asset/state APIs intentionally continue to use integers.
+/// <summary>Bit masks for combined tileset properties.</summary>
 [System.Flags]
 public enum TilesetFlags
 {

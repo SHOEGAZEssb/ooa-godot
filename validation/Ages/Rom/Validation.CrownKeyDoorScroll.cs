@@ -17,7 +17,7 @@ public sealed partial class ValidationRoot
             FailIf(_currentRoom.IsSolid(start),"Outgoing door requires original room4:b3 adjacent floor.");
             if (phase == 0)
             {
-                // Declared boundary before the object pass. Reachable full-loop
+                // declared boundary before the object pass. Reachable full-loop
                 // allocation is exercised by the two initialized cases below.
                 _keyDoors.UpdatePushAttempt(start,Vector2I.Right,Vector2.Zero);
                 for (int contact = 0; contact < 10; contact++)
@@ -49,7 +49,7 @@ public sealed partial class ValidationRoot
                 "Outgoing door must retain exactly one real key debit and its allocated state.");
             var source = _currentRoom;
             int counter = _keyDoors.OpeningCounter;
-            // Supply another owner's collision-clear boundary; this isolates
+            // supply another owner's collision-clear boundary; this isolates
             // outgoing lifetime, rather than claiming passage through a shut door.
             source.SetPositionTileAndCollision(center,0xa0,null,(long)_animationTicks);
             rom[0xcf8e] = 0xa0; rom[0xce8e] = 0;
@@ -65,7 +65,7 @@ public sealed partial class ValidationRoot
             rom.SetOutgoingInteractions(); rom[0xcd00] = 8;
             FailIf(rom[0xd040] != 2 || rom[0xd240] != 2,"Native scroll marking must retain both outgoing allocations as enabled02.");
             int runtimeSoundStart = sounds.Requests.Count,nativeSoundStart = rom.Sounds.Count;
-            // Incoming allocation/RNG and destination room bytes have their
+            // incoming allocation/RNG and destination room bytes have their
             // own preload comparisons. This composition executes native scroll
             // control and the original outgoing interaction dispatcher/cleanup.
             void Step(int count = 1) => StepGameplayUpdates(count,Vector2.Zero,batched:batch,afterUpdate:() => {

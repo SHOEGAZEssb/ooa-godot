@@ -43,7 +43,7 @@ public sealed partial class ValidationRoot
                 Enumerable.Range(1,3).Any(i=>_runtimeState.ReadWramByte(0xcec0+i)!=(byte)(0xa5+i))||
                 _entities.Entities<NpcCharacter>().Any(actor=>actor.Active&&actor.Name.ToString().StartsWith("Raftwreck",StringComparison.Ordinal)),
                 $"Raftwreck cancellation stage{stage} must retire script/children and release control while retaining the live raft.");
-            // An unfinished room still admits the original controller again.
+            // an unfinished room still admits the original controller again.
             LoadValidationRoom(1,0xa8);
             FailIf(!owner.HasState||!_player.CutsceneControlled,
                 "An unfinished raftwreck must restart on re-entry after cancellation.");

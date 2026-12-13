@@ -2,7 +2,7 @@ namespace Oracles;
 
 internal static class SeasonsValidationRoomEntry
 {
-    // Stage normal re-entry with the scenario's existing season, defeat history and
+    // stage normal re-entry with the scenario's existing season, defeat history and
     // top-left starting tile. Interactive map travel has its own input regression.
     internal static void DebugTravel(this SeasonsGameplaySession session, int group, int room)
     {

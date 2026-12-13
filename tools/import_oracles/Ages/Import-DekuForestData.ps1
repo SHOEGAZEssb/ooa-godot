@@ -1,4 +1,4 @@
-# Past room 1:81 runs roomSpecificCode3 after the Mystery Seeds are obtained.
+# past room 1:81 runs roomSpecificCode3 after the Mystery Seeds are obtained.
 # Until room flag $40 is set it allocates INTERAC_SOLDIER $40:$0a, whose
 # interaction script brings the red soldier in from X=$f0, reacts to Link,
 # speaks TX_590b, and installs the hardcoded warp to room 1:46.
@@ -216,7 +216,7 @@ Write-CutsceneGeneratedTable(
     (Join-Path $destination 'cutscenes\deku_forest_soldier_commands.tsv'),
     $dekuSoldierCommandRows)
 
-# The room 1:81 warp hands control to the palace guards. The retail sequence
+# the room 1:81 warp hands control to the palace guards. The retail sequence
 # then scrolls through rooms 1:46, 1:36, and 1:26, runs four independent
 # scripts in throne room 1:16, and uses Nayru's disableLcdAndLoadRoom path to
 # return to a manually parsed two-guard list in 1:46.
@@ -748,7 +748,7 @@ $sideRows = ConvertTo-CutsceneCommandRows -commands $sideCommands -actor 'Guard'
 Write-CutsceneGeneratedTable(
     (Join-Path $destination 'cutscenes\palace_side_guard_commands.tsv'), $sideRows)
 
-# The post-D6 entry actor is Ralph $37:$09, independent of the Bomb reward.
+# the post-D6 entry actor is Ralph $37:$09, independent of the Bomb reward.
 $palaceRalphPath = Join-Path $Disassembly 'object_code\ages\interactions\ralph.s'
 $palaceRalphSource = Read-ImportText $palaceRalphPath
 if ($palaceRalphSource -notmatch '(?ms)^@initSubid09:.*?GLOBALFLAG_RALPH_ENTERED_AMBIS_PALACE.*?TREASURE_ESSENCE.*?bit 5,a.*?SPEED_200.*?MUS_RALPH.*?setLinkForceStateToState08.*?wScreenTransitionDirection.*?mainScripts\.ralphSubid09Script.*?xor a.*?interactionSetAnimation.*?objectSetVisiblec2' -or

@@ -29,10 +29,10 @@ public sealed partial class ValidationRoot
             native.InitializeLinkGameplay();
             native[0xcc2e] = 0; // wRoomIsLarge: this source room is 10x8.
             native[0xcc05] = 0xff; // bank1.loadingRoomState0 selects parsing/remembered-companion/Maple work.
-            // Execute the original room's whole placed stream. No synthetic $67,
+            // execute the original room's whole placed stream. No synthetic $67,
             // $71 or $73 headers, special-object birth or script cursor is staged.
             native.InitializeRoomInteractions();
-            native[0xff70] = 0; // The following object pass addresses the ordinary WRAM1 object pages.
+            native[0xff70] = 0; // the following object pass addresses the ordinary WRAM1 object pages.
             for (int index = 0; index < placed.Length; index++)
             {
                 var (entity, slot) = placed[index];

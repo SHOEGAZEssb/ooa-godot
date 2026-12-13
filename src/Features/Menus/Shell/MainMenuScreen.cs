@@ -3,6 +3,7 @@ using static Oracles.OracleTileRenderer;
 
 namespace Oracles;
 
+/// <summary>Presents file operations and text entry. The controller owns selection and persistence.</summary>
 public partial class MainMenuScreen : Node2D
 {
 
@@ -99,6 +100,7 @@ public partial class MainMenuScreen : Node2D
     internal bool DeferPreparation { get; set; }
     internal bool ResourcesPrepared { get; private set; }
 
+    /// <inheritdoc/>
     public override void _Ready()
     {
         if (!DeferPreparation)
@@ -149,7 +151,7 @@ public partial class MainMenuScreen : Node2D
         // File-menu palette 6 therefore displays names as white on black.
         _fileFont = BuildFontTexture(_fileBgPalette[6, 0]);
         yield return false;
-        // The name buffer's expanded 2bpp tiles use color 3 for the yellow
+        // the name buffer's expanded 2bpp tiles use color 3 for the yellow
         // field and color 0 for the glyph, opposite the filename strips.
         _nameEntryFont = BuildFontTexture(_fileBgPalette[5, 0]);
         yield return false;
@@ -180,6 +182,7 @@ public partial class MainMenuScreen : Node2D
         ResourcesPrepared = true;
     }
 
+    /// <inheritdoc/>
     public override void _Draw()
     {
         if (CurrentPage == Page.Title)
@@ -477,7 +480,7 @@ public partial class MainMenuScreen : Node2D
             if (_slots[slot] is not OracleSaveData save)
                 continue;
 
-            // Saves created by development builds predating the menu have no
+            // saves created by development builds predating the menu have no
             // encoded name. Keep them visibly selectable without rewriting them.
             string name = save.LinkName.Length > 0 ? save.LinkName : "LINK";
             bool copySource = CurrentPage is Page.CopyDestination or Page.CopyConfirm && slot == _copySource;
@@ -594,7 +597,7 @@ public partial class MainMenuScreen : Node2D
                 selectedCharacter != ' ')
             {
                 var cursorParts = _fileOam["name-character-cursor"];
-                // Tile $2a is a solid sprite-palette-1 color-2 block with its
+                // tile $2a is a solid sprite-palette-1 color-2 block with its
                 // OBJ-priority bit set. The GBC hides it behind the keyboard's
                 // nonzero black pixels, exposing blue only through the color-0
                 // letter. Drawing that glyph in the sprite color reproduces
@@ -747,7 +750,7 @@ public partial class MainMenuScreen : Node2D
     private void DrawOamList(Image source, int tileBase, Color[,] palette, int[,] sprites,
         bool inverted = true)
     {
-        // Lower OAM indices cover higher indices on the Game Boy. Godot gives
+        // lower OAM indices cover higher indices on the Game Boy. Godot gives
         // later canvas draws priority, so submit the source list in reverse.
         int count = sprites.GetLength(0);
         for (int drawIndex = 0; drawIndex < count; drawIndex++)
@@ -1056,6 +1059,7 @@ public partial class MainMenuScreen : Node2D
 
 }
 
+/// <summary>Selects a file-menu presentation independently of the controller's input and fade state.</summary>
 public enum Page
 {
     Title,

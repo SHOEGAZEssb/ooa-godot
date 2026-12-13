@@ -1,9 +1,7 @@
 
 namespace Oracles;
 
-/// <summary>
-/// INTERAC_POE $59:$00 and poeScript in present rooms $0:$7c and $2:$2e.
-/// </summary>
+/// <summary>INTERAC_POE $59:$00 and poeScript in present rooms $0:$7c and $2:$2e.</summary>
 internal sealed class PoeEvent :
     RoomCutsceneCommandHost, IRoomEntryEvent, IUpdatesDuringDialogueRoomEvent, ICutsceneCommandHost
 {
@@ -91,7 +89,7 @@ internal sealed class PoeEvent :
         _precisePosition = _poe.Position;
         _runner.Start(_database.Commands);
 
-        // State 0 loads poeScript, falls through to state 1, runs the script
+        // state 0 loads poeScript, falls through to state 1, runs the script
         // once, then calls npcFaceLinkAndAnimate later in the same update.
         for (int update = 0; update < _record.InitialScriptUpdates; update++)
         {

@@ -66,7 +66,7 @@ foreach ($entry in $fairyNodes) {
     $fairyRows.Add((New-CutsceneCommandRow 'bomb-upgrade-fairy' ($fairyRows.Count-1) $entry.Label $node.Line $op '' $a $b $payload))
 }
 Write-CutsceneGeneratedTable((Join-Path $destination 'cutscenes\bomb_upgrade_fairy_commands.tsv'), $fairyRows)
-# Pin the native arithmetic and side effects; export their operands for runtime use.
+# pin the native arithmetic and side effects; export their operands for runtime use.
 foreach ($pattern in @(
     'ld a,GLOBALFLAG_GOT_BOMB_UPGRADE_FROM_FAIRY\s+call checkGlobalFlag\s+jp nz,interactionDelete',
     'call getThisRoomFlags\s+bit 0,a\s+jp z,interactionDelete',
@@ -125,7 +125,7 @@ Copy-GeneratedFile 'gfx_compressible\ages\spr_moblinflag_bomb_portal.png' 'gfx\s
 $fairyPalette = Read-ImportText (Join-Path $Disassembly 'data\ages\paletteHeaders.s')
 if ($fairyPalette -notmatch 'm_PaletteHeaderStart \$80, PALH_80\s+m_PaletteHeaderSpr 6, 1, (?<palette>\w+)') { throw 'Missing PALH_80 gold bomb palette.' }
 Write-GeneratedBytes((Join-Path $destination 'cutscenes\bomb_upgrade_fairy_gold_palette.bin'), (Read-PaletteBytes $Matches['palette'] 4))
-# The unset relatedObj1 of $83:$02 reads ROM address Object.animParameter ($21).
+# the unset relatedObj1 of $83:$02 reads ROM address Object.animParameter ($21).
 # The clean bank-0 reset-vector byte is $00, so these bombs reveal immediately.
 $fairyBank0 = Read-ImportText (Join-Path $Disassembly 'code\bank0.s')
 if ($fairyBank0 -notmatch '(?s)\.ORGA \$0018\s*;[^\r\n]*\s+push bc\s+ld c,a\s+ld b,\$00\s+add hl,bc\s+add hl,bc\s+pop bc\s+ret\s+\.ORGA \$0038' -or

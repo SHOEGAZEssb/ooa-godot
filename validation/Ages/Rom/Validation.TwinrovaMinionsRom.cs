@@ -45,7 +45,7 @@ public sealed partial class ValidationRoot
             if(id==0x5d)
             {
                 boss.Actor.Health=0;rom[0xd0a9]=0;
-                // Retain the parent's pending-hit branch for this one visit,
+                // retain the parent's pending-hit branch for this one visit,
                 // so the test observes the child's native health-zero gate.
                 boss.Actor.PublishHit(0);rom[0xd0aa]=0x80;
                 Step(1);FailIf(!child.Finished,"Twinrova ice did not retire with its dead parent.");

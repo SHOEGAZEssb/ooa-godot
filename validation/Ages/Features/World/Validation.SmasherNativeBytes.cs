@@ -34,7 +34,7 @@ public sealed partial class ValidationRoot
                 FailIf(ball.Counter1 != 254 || ball.State != 14,
                     "Smasher respawn counter1 must use byte wrapping rather than a negative integer.");
             }
-            // The ball's pickup handler calls ecom_moveTowardPosition directly;
+            // the ball's pickup handler calls ecom_moveTowardPosition directly;
             // it must not call the parent's direction/animation helper.
             foreach (int side in new[] { 1, -1 })
             {

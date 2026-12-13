@@ -2,17 +2,8 @@
 namespace Oracles;
 
 /// <summary>
-/// Imported placements and common constants for PART_ORB $03, PART_SWITCH $05,
-/// INTERAC_EXTENDABLE_BRIDGE $23, rotating seed bouncer PART $33:$0a,
-/// respawnable-bush scanner $c7:$04,
-/// PART_BUTTON $09, the buttons' $20:$00/$21:$17 trigger-chest consumers,
-/// INTERAC_DUNGEON_STUFF $12:$01/$02/$04, INTERAC_PUSHBLOCK_TRIGGER $13:$01, and
-/// shutter-door controller variants $1e:$04-$0b/$10-$17, torch-count translator
-/// $24:$02, and the $c7:$08 lightable-torch scanner. Moonlit Grotto's
-/// INTERAC_DUNGEON_EVENTS $21:$09/$0a/$0c/$0d/$0e, PART_ORB $03, and
-/// PART_GROTTO_CRYSTAL $24 share this
-/// source-ordered dispatch because their switch state and reward are common
-/// dungeon mechanics rather than room-authored exceptions.
+/// Preserves placement order across dungeon triggers, shutters and reward controllers. Moonlit Grotto
+/// events $21:$09/$0a/$0c/$0d/$0e share switch state with PART_ORB $03 and PART_GROTTO_CRYSTAL $24.
 /// </summary>
 internal sealed class DungeonMechanicDatabase : DungeonPuzzleDatabase
 {

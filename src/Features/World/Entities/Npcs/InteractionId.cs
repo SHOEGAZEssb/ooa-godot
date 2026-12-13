@@ -1,7 +1,6 @@
 namespace Oracles;
 
-// Source symbols retain their clean-US/Ages values. Keep IDs distinct from table indices,
-// masks and counters; byte-oriented asset/state APIs intentionally continue to use integers.
+/// <summary>Interaction dispatch IDs. SubIDs select variants within the same handler.</summary>
 public static class InteractionId
 {
     public const int CompanionTutorial = 0xd0;

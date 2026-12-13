@@ -44,7 +44,7 @@ public partial class Player
                 break;
             case TrampolinePhase.Stunned:
                 if (--_roomWarpFallCollapsedCounter != 0) break;
-                // The collapsed pose lasts through the descent. Substate 6
+                // the collapsed pose lasts through the descent. Substate 6
                 // selects the fall animation again on contact with the trampoline.
                 _roomWarpFallSpeedZ = CeilingSpeedZ;
                 _trampolinePhase = TrampolinePhase.Falling;

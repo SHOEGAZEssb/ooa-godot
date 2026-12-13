@@ -55,7 +55,7 @@ internal sealed partial class LynnaShopEvent
 
     private void MarkHiddenPurchase(int subId)
     {
-        // Each hidden-shop purchase script sets the same sold bit that its
+        // each hidden-shop purchase script sets the same sold bit that its
         // shopItemReplacementTable row tests on the next initialization.
         ItemRecord item = _database.Item(subId);
         int mask = item.ReplacementMask;

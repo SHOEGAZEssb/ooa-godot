@@ -156,7 +156,7 @@ internal sealed partial class GiantGhiniBoss : EnemyCharacter
                 if (--_nudgeCounter == 0)
                 {
                     _nudgeCounter = 2;
-                    // The target helper can reverse the live angle and replace
+                    // the target helper can reverse the live angle and replace
                     // this counter. Read that updated angle for the nudge.
                     int targetAngle=TargetAngle(player.Position);
                     _angle=OracleObjectMath.NudgeAngleTowards(_angle,targetAngle);

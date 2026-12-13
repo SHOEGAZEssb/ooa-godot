@@ -13,7 +13,7 @@ public partial class ValidationRoot
         var native = SomariaPrivate<FrontendRom>(rom,"_rom");
         var seed = new SeedSatchelDatabase(AgesGameContent.AssetRoot).Ember;
         var spawns = new List<RoomEntitySpawn>();
-        // Isolate the source collision predicate at declared initialized
+        // isolate the source collision predicate at declared initialized
         // PART/ITEM state. Real item contact, delayed toggle, rail update and
         // reachable repetition use the full gameplay comparison below.
         foreach (int collision in new[] { 0x04,0x0d,0x19,0x1b })

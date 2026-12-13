@@ -11,7 +11,7 @@ public sealed partial class ValidationRoot
         foreach(bool cancelAtKiss in new[]{false,true})
         {
             ReinitializeGameplayForValidation();_saveData.SetLinkedGame(true);_saveData.SetRoomFlag(5,0xf1,0x80);LoadValidationRoom(5,0xf1);
-            // Cutscene room loads retire the rescue actors but retain their
+            // cutscene room loads retire the rescue actors but retain their
             // room event through the $0f -> $0a handoff.
             var rescue=_roomEvents.Get<RoomOfRitesZeldaEvent>();
             FailIf(!rescue.HasState,"Reunion fixture must retain the room $5:$f1 rescue event.");
@@ -25,7 +25,7 @@ public sealed partial class ValidationRoot
             rom[0xcc8a]=0x11;rom[0xc2ef]=0x0f;rom[0xcbc1]=1;
             Vector2 camera=-_transitions.WorldToGameplayScreen(Vector2.Zero);rom[0xffaa]=(byte)camera.Y;rom[0xffac]=(byte)camera.X;
             var owner=_roomEvents.Get<BlackTowerEndingEvent>();owner.BeginRoomOfRitesCollapse();
-            // Stage only the independently traced reunion entry. The collapse
+            // stage only the independently traced reunion entry. The collapse
             // controller and the physical Zelda handoff have their own tests.
             typeof(BlackTowerEndingEvent).GetField("_initialize",BindingFlags.NonPublic|BindingFlags.Instance)!.SetValue(owner,false);
             _runtimeState.SetWramByte(0xcbc1,1);_runtimeState.SetWramByte(0xcbc2,0);

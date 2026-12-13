@@ -6,7 +6,7 @@ public sealed partial class ValidationRoot
     private void ValidateBlackTowerPossessionScrollRom()
     {
         ReinitializeGameplayForValidation();
-        // Unfinished re-entry, then completed-room suppression. Approach the
+        // unfinished re-entry, then completed-room suppression. Approach the
         // actual north exit of $4:fe; do not direct-load the boss room.
         for(int attempt=0;attempt<3;attempt++)
         {
@@ -23,7 +23,7 @@ public sealed partial class ValidationRoot
             rom.InitializeLinkGameplay();rom[AgesWramAddress.wScrollMode]=8;
             var door=_entities.EntityAdapters<DungeonDoorRoomEntity>().Single();
             int doorAt=0xd040+_entities.InteractionSlot(door)*256;
-            // Reserve the already placed shutter's slot. Its separate owner
+            // reserve the already placed shutter's slot. Its separate owner
             // is not part of this bounded native interaction comparison.
             rom[doorAt]=1;rom[doorAt+4]=1;
             int ambiAt=completed?doorAt+256:0xd040+_entities.InteractionSlot(_entities.EntityAdapters<BlackTowerPossessionActor>().Single(actor=>actor.Id==0x4d).Node)*256;

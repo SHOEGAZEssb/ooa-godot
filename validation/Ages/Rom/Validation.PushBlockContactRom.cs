@@ -10,7 +10,7 @@ public sealed partial class ValidationRoot
         for (int y = 0; y < 16; y++)
         for (int x = 0; x < 16; x++)
         {
-            // Original bank06:$433f specialObjectCheckPushingAgainstTile's
+            // original bank06:$433f specialObjectCheckPushingAgainstTile's
             // shared corner gate; fractions do not participate in its checks.
             Vector2 point = new(176+x+255/256f,112+y+0.5f);
             geometry.Word(0xd00a,(int)(point.Y*256));

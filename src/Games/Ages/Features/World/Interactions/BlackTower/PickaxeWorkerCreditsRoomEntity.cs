@@ -37,7 +37,7 @@ internal sealed class PickaxeWorkerCreditsRoomEntity : RoomCutsceneCommandHost,I
         _runner.SetInitialMotionRegisters(new("Actor"),speed,angle);
     }
     private void Animate()
-    {if(!_suppressAnimation)_actor.AdvanceAnimationUpdates(1);} // All source speeds here are below SPEED_100.
+    {if(!_suppressAnimation)_actor.AdvanceAnimationUpdates(1);} // all source speeds here are below SPEED_100.
     private void Run(){Animate();_runner.AdvanceFrame();}
     private void Move()=>MoveActorAtSpeed("Actor",_runner.ActorSpeed(new("Actor")),_runner.ActorAngle(new("Actor")));
     private bool Debris()

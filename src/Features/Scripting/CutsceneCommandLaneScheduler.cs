@@ -49,7 +49,7 @@ internal sealed class CutsceneCommandLaneScheduler(ICutsceneCommandHost host)
 
     public void AdvanceFrame()
     {
-        // Object order is observable in the ROM. Never compact or reorder this
+        // object order is observable in the ROM. Never compact or reorder this
         // list while dispatching an update.
         foreach (Lane lane in _lanes)
         {

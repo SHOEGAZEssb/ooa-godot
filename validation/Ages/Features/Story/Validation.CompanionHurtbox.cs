@@ -26,7 +26,7 @@ public sealed partial class ValidationRoot
             FailIf(!_player.CompanionRideActive || _player.EnemyContactPosition != companion.Node.Position,
                 $"Companion ${id:x2}, direction ${direction:x2}: collision did not follow wLinkObjectIndex=$d1.");
 
-            // A radius-$02 part against the companion's radius-$06 accepts
+            // a radius-$02 part against the companion's radius-$06 accepts
             // companion-minus-part deltas -$08..+$07 on each axis.
             foreach (Vector2 axis in new[] { Vector2.Right, Vector2.Down })
             foreach (int distance in new[] { -9, -8, -7, 7, 8, 9 })
@@ -41,7 +41,7 @@ public sealed partial class ValidationRoot
             AddChild(enemy);
             enemy.Initialize(ResolveOctorok(database, source), _rooms.CurrentRoom,
                 point + Vector2.Down * 8, new OracleRandom());
-            enemy.UpdateFrame(_player.Position); // Admit the source state0 before contact.
+            enemy.UpdateFrame(_player.Position); // admit the source state0 before contact.
             var adapter = new OctorokRoomEntity(enemy,
                 database.EnemyHandlers.ResolveHandler(source).CombatSource(source, killableEnemyIndex: 1), _ => { });
             int health = _player.HealthQuarters;
@@ -53,9 +53,9 @@ public sealed partial class ValidationRoot
             FailIf((_player.PendingContactDamageRaw & 0xff) != 0xfe,
                 $"Companion ${id:x2}: the rider copy did not forward the enemy hit to Link.");
             _player.ResetLinkInvincibility();
-            _runtimeState.SetWramByte(CompanionRuntimeState.DamageToApply, 0); // Isolate the height probes from this hit.
+            _runtimeState.SetWramByte(CompanionRuntimeState.DamageToApply, 0); // isolate the height probes from this hit.
 
-            // Exercise exact Z boundaries without depending on a particular
+            // exercise exact Z boundaries without depending on a particular
             // companion's jump speed or animation cadence.
             Vector2 offset = _player.Position - point;
             _player.WarpTo(_player.Position);

@@ -28,7 +28,7 @@ public sealed partial class ValidationRoot
                 Vector2 start=new(88.25f,directHole?72.5f:64.5f),respawn=new(40,40);
                 player.WarpTo(start);player.Face(Vector2I.Down);player.SetLocalRespawnPosition(respawn,Vector2I.Down);
                 var native=new BraceletRom(room,start,2,activeRing,game:game);native.LoadSave(rooms.SaveData);native.InitializeWalkingAnimation();
-                native[0xd01a]=0xc1; // Declared initialized ordinary Link presentation.
+                native[0xd01a]=0xc1; // declared initialized ordinary Link presentation.
                 native[0xcc21]=40;native[0xcc22]=40;native[0xcc23]=2;
                 var seed=entities.Random.CaptureState();native[0xff94]=seed.Rng1;native[0xff95]=seed.Rng2;
                 var sounds=root._sound.AttachPlayRequestAudit();int updates=0;bool checkVar35=false;
@@ -74,7 +74,7 @@ public sealed partial class ValidationRoot
                 FailIf(native[0xd005]!=(initialized<=1?1:initialized==2?2:5),"The source initializer must select the newly written parameter.");
                 if(initialized==1)FailIf(player.PrecisePosition!=start,
                     "State02 parameter$01 must retain both coordinate bytes rather than centering Link on the tile.");
-                // Substates retain their selected behavior after initialization, even if the union is reused.
+                // substates retain their selected behavior after initialization, even if the union is reused.
                 byte later=(byte)(initialized==0?2:initialized==2?4:0);
                 memory.SetField("wLinkStateParameter",later);native[0xcc51]=later;
                 Step(64);

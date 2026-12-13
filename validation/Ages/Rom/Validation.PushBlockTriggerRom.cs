@@ -6,7 +6,7 @@ public partial class ValidationRoot
     private void ValidatePushBlockTriggerRom()
     {
         int fixture = 0;
-        foreach (int mode in new[] { 0,1,2,3 }) // Original block, changed live input, late count, late puff.
+        foreach (int mode in new[] { 0,1,2,3 }) // original block, changed live input, late count, late puff.
         foreach (bool batch in RomHostSchedules(fixture++))
         {
             ReinitializeGameplayForValidation(); LoadValidationRoom(4,0x0c);
@@ -26,7 +26,7 @@ public partial class ValidationRoot
             int angle = mode == 1 ? 8 : 0;
             _player.WarpTo(start); _player.Face(mode == 1 ? Vector2I.Right : Vector2I.Up);
             FailIf(_collision.Collides(start),"Trigger approach must begin on unchanged room$4:$0c floor.");
-            // Declare camera origin zero in both fixtures so the distant
+            // declare camera origin zero in both fixtures so the distant
             // upper shutter's native visibility gate has the same input.
             _entities.WorldToScreen = static point => point;
             var seed = _random.CaptureState();
@@ -67,7 +67,7 @@ public partial class ValidationRoot
                 "Actual collision approach must push the restored directional block and install a separate 30-update trigger delay.");
             if (mode == 2)
             {
-                // Original objectDataOp6 failure retains its counted slot.
+                // original objectDataOp6 failure retains its counted slot.
                 // Its allocating producer is outside this trigger fixture.
                 _entities.RetainPlacementCount(0); rom[0xcdd1]++;
             }
@@ -78,7 +78,7 @@ public partial class ValidationRoot
                 "The trigger must retain its enemy count through update29 and dialogue.");
             if (mode == 3)
             {
-                // Declare a newly transferred counted death puff immediately
+                // declare a newly transferred counted death puff immediately
                 // before the trigger clears the count. Its enemy producer is
                 // covered elsewhere; native PART$02 owns its later decrement.
                 _entities.Spawn<EnemyDeathPuffEffect>(new EnemyDeathPuffSpawn(new(24,24),

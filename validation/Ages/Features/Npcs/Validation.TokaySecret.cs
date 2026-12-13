@@ -49,7 +49,7 @@ public sealed partial class ValidationRoot
             "Invalid Tokay secret advanced the quest.");
         _secretEntry.Submit(codec.GenerateSecretValues(0x05, _saveData));
         for (int frame = 0; frame < 22; frame++) _secretEntry.Update(1.0 / 60.0);
-        StepGameplayUpdates(1,Vector2.Zero); // Native wait20 initializes after MENU_SECRET returns.
+        StepGameplayUpdates(1,Vector2.Zero); // native wait20 initializes after MENU_SECRET returns.
         FailIf(_secretEntry.IsActive || _gameplayPause.IsLeased || game.Counter != 20,
             "Secret close did not restore ownership and start the post-menu wait.");
         StepGameplayUpdates(19,Vector2.Zero);

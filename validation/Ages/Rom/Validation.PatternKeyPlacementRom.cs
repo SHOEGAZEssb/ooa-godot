@@ -33,7 +33,7 @@ public sealed partial class ValidationRoot
                     rom[address+0xb] != 0x68 || rom[address+0xd] != 0xb8,
                     "Original room$04:$64 must preserve its single controller's physical slot and exact placement.");
             }
-            // Other parsed producers and RNG/slot counts are excluded here;
+            // other parsed producers and RNG/slot counts are excluded here;
             // the native per-controller capacity/retry fixture is separate.
             _entities.AdvanceEntityFrames(1.0/60.0,_player); rom.AdvanceInteractions(_entities.FrameCounter);
             FailIf(CountNative() != 0 || CountSource() != 0,

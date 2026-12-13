@@ -5,12 +5,8 @@ internal sealed partial class AgesRoomEntityFactory
     private void BindDungeonPlacements(AgesRoomPlacements placements, int group, OracleRoomData room,
         EnemyPlacementContext placementContext, IReadOnlyList<DungeonObjectRecord> laterDungeonRecords)
     {
-        // Buttons and trigger-controlled shutters use wActiveTriggers without
-        // depending on the enemy roster. Push triggers require a complete live
-        // wNumEnemies equivalent. Enemy-shutter controllers are retained even
-        // when that count is incomplete so an incoming shutter can perform the
-        // original entry substitution. That crossed route remains open for
-        // safe backtracking; solving and non-entry shutters stay disabled.
+        // wActiveTriggers works independently of the enemy roster. An incomplete wNumEnemies disables push
+        // triggers and enemy shutter solving, but the crossed entry stays open for retreat.
         IReadOnlyList<DungeonMechanicDatabaseRecord> dungeonRecords =
             Resources.DungeonMechanics.GetRoomRecords(group, room.Id);
         LightableTorchState? lightableTorchState = null;

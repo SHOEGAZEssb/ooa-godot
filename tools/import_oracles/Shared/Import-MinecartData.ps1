@@ -1,4 +1,4 @@
-# Both builds use the common $16 interaction / $0a special-object handlers.
+# both builds use the common $16 interaction / $0a special-object handlers.
 $minecartCommon = Read-ImportText (Join-Path $Disassembly 'object_code/common/specialObjects/commonCode.s')
 if ($minecartCommon -notmatch '(?m)^\s*\.db \$60 \$0c ; 0x0a \(Minecart\)\s*$') {
     throw 'SPECIALOBJECT_MINECART native OAM variables changed.'

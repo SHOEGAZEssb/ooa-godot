@@ -8,7 +8,7 @@ public sealed partial class ValidationRoot
         var rom = new ObjectMotionRom();
         OracleObjectMovement movement = OracleObjectMovement.Shared;
         int cases = 0;
-        // Every supported speed/direction and every fractional byte, with high
+        // every supported speed/direction and every fractional byte, with high
         // bytes straddling unsigned and signed boundaries. Complement X's low
         // byte to exercise independent carry chains. Rotate all object slots.
         foreach (int high in new[] { 0x00, 0x7f, 0x80, 0xff })
@@ -32,7 +32,7 @@ public sealed partial class ValidationRoot
                 $"runtime=${actual.YFixed:x4}/${actual.XFixed:x4}.");
             cases++;
         }
-        // Raw, unaligned speed bytes are used by PART $49. Compare their
+        // raw, unaligned speed bytes are used by PART $49. Compare their
         // displacements independently with the ROM, including table row crossings.
         for (int speed = 5; speed <= 0x78; speed++)
         for (int angle = 0; angle < 32; angle++)
@@ -49,7 +49,7 @@ public sealed partial class ValidationRoot
                 $"getPositionOffsetForVelocity $00:$2041 raw speed=${speed:x2}, angle=${angle:x2} diverged.");
             cases++;
         }
-        // Exercise the retained Vector2 overload too: fractions must survive
+        // exercise the retained Vector2 overload too: fractions must survive
         // repeated calls while the displayed position uses only the high byte.
         for (int speed = 0; speed <= 0x78; speed += 5)
         for (int angle = 0; angle < 32; angle++)
@@ -79,7 +79,7 @@ public sealed partial class ValidationRoot
         var rom = new ObjectMotionRom();
         OracleObjectMovement movement = OracleObjectMovement.Shared;
         int cases = 0;
-        // Adjusted $00/$ff corners exhaust every magnitude pair in each sign
+        // adjusted $00/$ff corners exhaust every magnitude pair in each sign
         // quadrant. Interior origins exercise byte translation and the $f8 seam.
         (byte Y, byte X)[] origins = [(0xf8, 0xf8), (0xf8, 0xf7), (0xf7, 0xf8), (0xf7, 0xf7),
             (0, 0), (0x40, 0x50), (0x7f, 0x80), (0xff, 0xff)];
@@ -133,7 +133,7 @@ public sealed partial class ValidationRoot
         foreach (int speed in new[] { -0x8000, -0x301, -1, 0, 1, 0x7f00, 0x7fff })
         foreach (int z in new[] { -0x8000, -0x7fff, -0x301, -0x100, -1, 0, 1, 0x7fff })
             Compare(z, speed, gravity);
-        // Follow launches through the exact landing update and one update
+        // follow launches through the exact landing update and one update
         // afterward. The caller may reset/bounce speed; this routine retains it.
         foreach (int launch in new[] { -1, -0x100, -0x301, -0x600 })
         foreach (int gravity in new[] { 1, 0x0e, 0x20, 0xff })

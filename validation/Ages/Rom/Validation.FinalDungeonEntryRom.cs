@@ -13,7 +13,7 @@ public sealed partial class ValidationRoot
             LoadValidationRoom(5, 0xf4);
             _inventory.EquipA(0); _inventory.EquipB(0);
             _player.WarpTo(new(0x78, 0x58)); _player.Face(Vector2I.Up); _player.Visible = false;
-            // The incoming native warp retains wEnteredWarpPosition=$57;
+            // the incoming native warp retains wEnteredWarpPosition=$57;
             // arrange that arrival guard while isolating this interaction.
             _transitions.DeactivateWarpAtPlayerPosition(_player);
             _runtimeState.SetWramByte(AgesWramAddress.wDisabledObjects, 0x81);

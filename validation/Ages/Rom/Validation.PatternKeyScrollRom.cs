@@ -51,7 +51,7 @@ public sealed partial class ValidationRoot
             _transitions.BeginValidationScroll(_player,selected.Direction,selected.Target);
             rom.SetOutgoingInteractions(); rom.ClearRoomVariables(true);
             rom[0xcc30] = (byte)selected.Target; rom[0xcd00] = 8;
-            // Incoming producers are excluded. Declare their actual physical
+            // incoming producers are excluded. Declare their actual physical
             // occupancy, then their completed floor publication in both views.
             foreach (var pair in _entities.InteractionSlots.OccupiedSlots())
             {

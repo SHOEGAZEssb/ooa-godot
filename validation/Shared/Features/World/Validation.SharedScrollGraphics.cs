@@ -18,7 +18,7 @@ public sealed partial class ValidationRoot
                 bytes.AddRange(upload.Data);
             }
         }
-        // Independent ROM bank $04:$595e pointer walk, decoded by the
+        // independent ROM bank $04:$595e pointer walk, decoded by the
         // disassembly's tools/common.py rather than the importer's decoder.
         FailIf(bytes.Count != 29868 || Convert.ToHexString(SHA256.HashData(bytes.ToArray())) !=
             "C6142119DE6B9B7017A131DB9100EF6B17EAB08F5119CA292D4F7AE29FFCD2CD",

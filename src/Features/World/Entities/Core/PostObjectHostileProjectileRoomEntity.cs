@@ -1,6 +1,6 @@
 namespace Oracles;
 
-// Migrate only projectiles whose post-object handoff is implemented. Other
+// migrate only projectiles whose post-object handoff is implemented. Other
 // hostile PART adapters retain their own contact dispatch boundary.
 internal sealed class PostObjectHostileProjectileRoomEntity<TProjectile>(TProjectile projectile)
     : HostileProjectileRoomEntity<TProjectile>(projectile), IPostObjectLinkContactRoomEntity

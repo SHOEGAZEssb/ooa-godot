@@ -14,7 +14,7 @@ public sealed partial class ValidationRoot
             _player.WarpTo(new(0x78,0x78));
             var owner = _roomEvents.Get<RoomOfRitesBattleEvent>();
             owner.Begin(0x18); StepGameplayUpdates(elapsed,Vector2.Zero,batched:true);
-            // Direct cancellation must clean its own actors and effects before
+            // direct cancellation must clean its own actors and effects before
             // the ordinary room loader clears the rest of the live room.
             owner.Cancel(); owner.Cancel();
             FailIf(owner.HasState || _transitions.NativePaletteFadeActive || !_player.Visible ||

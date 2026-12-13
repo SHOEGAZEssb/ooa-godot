@@ -80,7 +80,7 @@ internal sealed partial class EyesoarActor : EnemyCharacter, ISwitchHookEnemy
         }
         Counter = 60; _zFixed = -0x200; Speed = 0x14;
         if (!IsSpawner) { State = 8; return; }
-        State = 0x15; // Source writes SPEED_80+1 before falling through state1.
+        State = 0x15; // source writes SPEED_80+1 before falling through state1.
         _world.InitializeBossRoom();
         if (!_world.EnemySlotsAvailable(5))
             throw new InvalidOperationException("ENEMY_EYESOAR $7b:$00 state0: five free ENEMY slots required; source would retain invalid state $15.");

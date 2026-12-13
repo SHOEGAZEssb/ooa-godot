@@ -34,7 +34,7 @@ public sealed partial class ValidationRoot
             !rooms.HasRoom(3, 0x83) || rooms.HasRoom(7, 0xff) || rooms.HasRoom(8, 0x00) ||
             rooms.HasRoom(0, -1) || rooms.HasRoom(0, 0x100) || rooms.GetDungeonIndex(0, 0xb6) != -1 || rooms.GetDungeonIndex(1, 0x00) != -1,
             "Room availability and dungeon queries must use the selected content's imported room boundary.");
-        // Native roomPacks: $b6/$a6=$10; $c6=$00. Seasons compares all
+        // native roomPacks: $b6/$a6=$10; $c6=$00. Seasons compares all
         // eight bits and fades even though these records have no high bit.
         FailIf(!rooms.RequiresRoomPackFade(0, 0xb6, 0xc6) ||
             !rooms.RequiresRoomPackFade(0, 0xc6, 0xb6) ||

@@ -274,7 +274,7 @@ internal sealed partial class VireCharacter : EnemyCharacter
                 if (_world.Linked()) { Health = 0; return; }
                 if (FairySpawned == 0)
                 {
-                    FairySpawned = 1; // Allocation failure does not retry.
+                    FairySpawned = 1; // allocation failure does not retry.
                     _world.Part(new ItemDropSpawn(ItemDropDatabase.Fairy,Position.Floor(),Angle:Angle,ZHigh:ZFixed >> 8));
                 }
                 AdvanceAnimation(); ZFixed = unchecked((short)(ZFixed - _data.DepartureZStep));

@@ -96,7 +96,7 @@ public sealed partial class ValidationRoot
                 }
                 else
                 {
-                    // A remembered body reaches var03=4 one update before a
+                    // a remembered body reaches var03=4 one update before a
                     // placed birth. End this host frame at that input boundary.
                     int count = batched ? 3 : 1;
                     if (batched && farewell && remembered && updates == 0) count = 2;
@@ -121,7 +121,7 @@ public sealed partial class ValidationRoot
             _saveData.WriteWramByte(0xc646, 0);
             _saveData.WriteWramByte(0xc648, 0x20); _saveData.CommitInventoryChange();
             LoadValidationRoom(0, 0x6a); StepGameplayUpdates(1, Vector2.Zero); _entities.Clear();
-            // The outgoing no-D1 Ricky controller has a live lane. Its entry
+            // the outgoing no-D1 Ricky controller has a live lane. Its entry
             // cancellation must not retire the later remembered Moosh body.
             FailIf(!_roomEvents.Get<RickyGlovesEvent>().HasState, "Entry cancellation fixture requires the actual waiting $71:$03 lane.");
             if (remembered) CompanionRuntimeState.Remember(_runtimeState, 0x0d, 0, 0x6b, new(56, 72));

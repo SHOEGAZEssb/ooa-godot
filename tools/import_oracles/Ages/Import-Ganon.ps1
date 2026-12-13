@@ -29,7 +29,7 @@ if($values.Count -ne 24){throw 'ganonRevivalCutscene.s: shadow table size change
 $rows.Add("shadows`t$(($values|ForEach-Object {$_.ToString('x2')}) -join ',')`tganonRevivalCutscene.s:@shadowVariables")
 $bank0=Read-ImportText (Join-Path $Disassembly 'code/bank0.s')
 if($bank0 -notmatch '(?s)^\.ORGA \$0000\s*; rst_jumpTable\s*add a\s*pop hl\s*add l\s*ld l,a\s*jr nc,\+') {throw 'Ganon split children: null relatedObj1 state aliases changed ROM $0004.'}
-# Four one-byte instructions precede JR NC (opcode $30) at ROM $0004.
+# four one-byte instructions precede JR NC (opcode $30) at ROM $0004.
 $rows.Add("null-related-state`t30`tcode/bank0.s:rst_jumpTable+4 (JR NC)")
 $effects=@(Read-AssemblyLiteralValues (Join-Path $Disassembly 'data/ages/objectCollisionTable.s') 'objectCollisionTable')
 foreach($mode in @(0x0b,0x7b,6)) {

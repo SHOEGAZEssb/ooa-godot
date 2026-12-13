@@ -35,7 +35,7 @@ public sealed partial class ValidationRoot
             FailIf(platforms.Length != 2 || platforms[0].Position.X != 88 || platforms[1].Position.X != 152 ||
                 platforms[0].Position.Y != platforms[1].Position.Y,
                 "6:68 must instantiate the two a1:01 platforms in source order.");
-            // Combat fixture isolates the platform route from Keese knockback.
+            // combat fixture isolates the platform route from Keese knockback.
             // All bats pass through the combat/death owner before the crossing;
             // Link then uses only ordinary movement and Feather input.
             for (int i = 0; _entities.Entities<KeeseCharacter>().Count != 0 && i < 8; i++)
@@ -59,7 +59,7 @@ public sealed partial class ValidationRoot
             Step(32, Vector2.Down);
             FailIf(_player.Position != new Vector2(24,40) || !_player.SideScrollClimbing,
                 "Link must descend the actual entrance ladder before the first jump.");
-            // Upward jumps retain the preceding angle; establish rightward
+            // upward jumps retain the preceding angle; establish rightward
             // movement before pressing the Feather while climbing.
             Step(move: Vector2.Right);
             Step(move: Vector2.Right, jump: true);
@@ -71,7 +71,7 @@ public sealed partial class ValidationRoot
             Step(10, Vector2.Right);
             Step(move: Vector2.Right, jump: true);
             Step(25, Vector2.Right);
-            // Source airborne momentum persists on release; opposite input
+            // source airborne momentum persists on release; opposite input
             // brakes Link before he falls onto the narrow platform.
             Step(8, Vector2.Left);
             Step(50);

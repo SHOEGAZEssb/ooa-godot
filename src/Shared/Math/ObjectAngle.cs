@@ -1,10 +1,8 @@
 namespace Oracles;
 
-// Source symbols retain their clean-US/Ages values. Keep IDs distinct from table indices,
-// masks and counters; byte-oriented asset/state APIs intentionally continue to use integers.
+/// <summary>Object.angle uses $00-$1f clockwise from up (constants/common/directions.s).</summary>
 public static class ObjectAngle
 {
-    // Object.angle is a clockwise $00-$1f index (constants/common/directions.s).
     public const int FullTurn = 0x20;
     public const int Mask = FullTurn - 1;
     public const int CardinalMask = 0x18;

@@ -1,4 +1,4 @@
-# Shared Satchel/Pegasus code reads graphics and animation pointers from its native pack.
+# shared Satchel/Pegasus code reads graphics and animation pointers from its native pack.
 function Read-NativeItemAnimation($pack, [string]$label, [string[]]$oam, [string]$ending) {
     $frames = [Collections.Generic.List[string]]::new()
     $starts = [Collections.Generic.List[int]]::new()

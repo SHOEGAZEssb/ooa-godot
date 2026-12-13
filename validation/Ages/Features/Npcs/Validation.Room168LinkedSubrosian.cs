@@ -63,7 +63,7 @@ public sealed partial class ValidationRoot
                 StepGameplayUpdates(2, Vector2.Zero, batched: batched);
             }
 
-            // The script pointer and state-zero admission are fixed for this
+            // the script pointer and state-zero admission are fixed for this
             // visit; a save change takes effect only when the room is reloaded.
             _saveData.SetGlobalFlag(AgesGlobalFlag.FinishedGame, stage == 5);
             _saveData.SetGlobalFlag(AgesGlobalFlag.SawTwinrovaBeforeEndgame, stage == 7);

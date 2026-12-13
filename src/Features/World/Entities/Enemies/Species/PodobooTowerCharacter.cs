@@ -66,7 +66,7 @@ internal sealed partial class PodobooTowerCharacter : EnemyCharacter
                 State = 10;
                 Counter = _profile[1].Value;
                 EmergeCounter = _profile[2].Value;
-                // The original falls through to state A on this update.
+                // the original falls through to state A on this update.
                 goto case 10;
             case 10:
                 if ((frameCounter & _profile[4].Value) == 0 && --EmergeCounter == 0)

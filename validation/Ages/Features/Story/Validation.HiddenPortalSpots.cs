@@ -48,7 +48,7 @@ public sealed partial class ValidationRoot
             _entities.Entities<TimePortal>().Any(portal => portal.Active || portal.Visible),
             "$dc:$03 did not reveal only 0:13/$42, set flag $02, play one solve sound, and delete.");
 
-        // Re-entry applies singleTileChanges before interactions initialize.
+        // re-entry applies singleTileChanges before interactions initialize.
         LoadValidationRoom(0, 0x14);
         LoadValidationRoom(0, 0x13);
         _sound.ClearPlayRequestAudit();
@@ -59,7 +59,7 @@ public sealed partial class ValidationRoot
             _sound.PlayRequestsFor(SoundId.SndSolvePuzzle) != 0,
             "Room 0:13 re-entry did not persist only the left marker and silently delete $dc:$03.");
 
-        // The shared handler compares specifically against $3a, not merely
+        // the shared handler compares specifically against $3a, not merely
         // against the former bush. Dug dirt must leave the right flag clear.
         _currentRoom.ReplaceMetatile(right, 0xc5, 0xd2, (long)_animationTicks);
         Step();
@@ -81,7 +81,7 @@ public sealed partial class ValidationRoot
         PlaySelectedHarpSong(validateNoteSides: false);
         FailIf(_entities.Entities<TimePortal>().Any(portal => !portal.Awakening),
             "The revealed 0:13 portals did not both observe Tune of Echoes after the reveal handlers.");
-        _runtimeState.SetField("wLinkPlayingInstrument",0); // Resume the next Link/item/interaction update.
+        _runtimeState.SetField("wLinkPlayingInstrument",0); // resume the next Link/item/interaction update.
         Step();
         FailIf(_entities.Entities<TimePortal>().Any(portal => !portal.Active),
             "Room 0:13's revealed portal markers could not activate after Tune of Echoes.");

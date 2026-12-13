@@ -41,7 +41,7 @@ public sealed partial class ValidationRoot
                 app.Step(1,Vector2.Zero,batched:batched);
                 var native=new BraceletRom(room,player.PrecisePosition,direction,inventory.ActiveRing,2,game);
                 native.LoadSave(rooms.SaveData);native.InitializeWalkingAnimation();
-                // Ice convergence retains angle independently of facing.
+                // ice convergence retains angle independently of facing.
                 native[0xd009]=unchecked((byte)player.NativePlanarAngle);
                 native[0xd010]=unchecked((byte)player.NativePlanarSpeed);
                 native[0xcc2d]=(byte)group;native[0xcc2e]=(byte)(group>=4?1:0);

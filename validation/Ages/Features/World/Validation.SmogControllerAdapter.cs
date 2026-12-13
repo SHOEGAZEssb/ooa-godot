@@ -37,14 +37,14 @@ public partial class ValidationRoot
             Step(7);
             FailIf(entity.Controller.State != 3 || _player.SwitchHookZFixed != (-7 * 256 | 0x5a),
                 "Smog adapter must lift the actual frozen player by seven high-Z bytes, retaining low Z.");
-            Step(1); // Already at phase-zero destination: advance without rewriting fractions.
+            Step(1); // already at phase-zero destination: advance without rewriting fractions.
             Step(7);
             FailIf(entity.Controller.State != 5 || _player.SwitchHookZFixed != 0x5a,
                 "Smog adapter must lower the actual player to zh=$00 through eligible interaction updates.");
             typeof(InventoryState).GetProperty(nameof(InventoryState.MaxHealthQuarters))!.SetValue(_inventory,20);
             typeof(InventoryState).GetProperty(nameof(InventoryState.HealthQuarters))!.SetValue(_inventory,16);
             typeof(SmogEncounterController).GetProperty("State",flags)!.SetValue(entity.Controller,8);
-            // This ambiguous control owner deliberately diagnoses on a native
+            // this ambiguous control owner deliberately diagnoses on a native
             // state query; a changed button must bypass both Link gates.
             _player.BeginCutsceneControl(interruptBracelet: false);
             Step(1);
@@ -70,7 +70,7 @@ public partial class ValidationRoot
             catch (InvalidOperationException) { rejected = true; }
             FailIf(!rejected,"Smog adapter must not retain a player reference outside its active update.");
 
-            // Empty native pages still receive the medium-cloud $47 write.
+            // empty native pages still receive the medium-cloud $47 write.
             // Allocation sets enabled only; puff initialization never clears it.
             _entities.Clear();
             _player.WarpTo(new(8,8));

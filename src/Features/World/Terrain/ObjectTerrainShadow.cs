@@ -17,7 +17,7 @@ internal partial class ObjectTerrainShadow : Node2D
         ZIndex = ObjectDrawPriority.TerrainShadowZIndex;
     }
 
-    // Rendering samples the global update counter, including frozen actors.
+    // rendering samples the global update counter, including frozen actors.
     // Never advance an independent animation clock at the host frame rate.
     public override void _Process(double delta) => QueueRedraw();
 

@@ -60,7 +60,7 @@ public sealed partial class ValidationRoot
             var owner = _entities.EntityAdapters<IRoomEntity>().Single(actor => actor.Node is SubterrorBoss);
             F1Retain(owner);
             var boss = (SubterrorBoss)owner.Node;
-            // Declare the already-underground state boundary, retaining the
+            // declare the already-underground state boundary, retaining the
             // imported miniboss room and real application/ENEMY dispatch.
             // SPEED_80 moving down adds $0080 before the distance gate.
             boss.Position = new(64.25f, 64.5f); boss.Health = 12;

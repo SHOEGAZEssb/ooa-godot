@@ -36,7 +36,7 @@ internal sealed class SharedInteractionDatabase
                     _ => throw row.Invalid(3, "a supported shared interaction") },
                 row.HexByte(4), row.HexByte(5), row.HexByte(6), row.HexByte(7),
                 DungeonObjectData.ParseCondition(row, 8), row.RequiredString(9));
-            // These native suffixes follow the room's NPC prefix. The two
+            // these native suffixes follow the room's NPC prefix. The two
             // standalone statue rows have order 0 and precede any NPC.
             var destination = record.Order != 0 && record.Kind is DungeonObjectKind.LinkStatue or DungeonObjectKind.PortalDecoration or DungeonObjectKind.MoblinFlag or DungeonObjectKind.SavedMonkeys or DungeonObjectKind.FaroreMemory
                 ? _npcTail : _records;

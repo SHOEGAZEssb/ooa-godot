@@ -38,7 +38,7 @@ public sealed partial class ValidationRoot
                 FailIf(!glow.Initialized || !glow.Visible || glow.AnimationFrame != 0 || glow.Z != 0 ||
                     glow.Position != new Vector2(120,40),
                     "Reserved glow state0 must only initialize graphics; its initial copy precedes parent zh=-$10.");
-                // Source glow frames each last2 updates, parameters0/1/0/1.
+                // source glow frames each last2 updates, parameters0/1/0/1.
                 int[] frames = [0,1,1,2,2,3,3,0];
                 bool[] visible = [true,false,false,false,false,true,true,true];
                 for (int i = 0; i < frames.Length; i++)

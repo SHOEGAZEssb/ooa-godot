@@ -9,7 +9,7 @@ public sealed partial class ValidationRoot
     {
         ReinitializeGameplayForValidation(); LoadValidationRoom(4, 0xa1); _entities.Clear();
         _inventory.SetScriptedEquippedItems(0, 0); _player.WarpTo(new(216, 144)); _player.BeginCutsceneControl();
-        // Declared clear geometry isolates capacity, rather than claiming a
+        // declared clear geometry isolates capacity, rather than claiming a
         // natural retail route to a saturated object pool.
         FillValidationRoom(0x0c, width: 15, height: 11);
     }
@@ -107,7 +107,7 @@ public sealed partial class ValidationRoot
                 $"ENEMY${id:x2} must preserve checked ordered allocation before parent deletion: free={free}, parentSlot=${parentSlot:x2}, runtime={children.Length}, native={nativeChildren.Length}.");
             if (id == 0x70)
             {
-                // The real enemy walk also visits newly allocated higher slots.
+                // the real enemy walk also visits newly allocated higher slots.
                 // Lower slots retain state0 until the next walk.
                 foreach(int childSlot in nativeChildren.Where(slot=>slot>parentSlot))F8Parent(native,childSlot);
                 FailIf(RandomDiffers(seed, native[0xff94], native[0xff95], native.RandomCalls),

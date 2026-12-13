@@ -83,7 +83,7 @@ public sealed partial class ValidationRoot
                     "Bee attachment must preserve shared gameplay RNG.");pressed=0;
             }
             StepGameplayUpdates(1,Vector2.Zero,afterUpdate:Compare);
-            // Isolate the projectile's Link handoff from the parent's attack AI.
+            // isolate the projectile's Link handoff from the parent's attack AI.
             _runtimeState.SetWramByte(AgesWramAddress.wDisabledObjects,4);rom[AgesWramAddress.wDisabledObjects]=4;
             _runtimeState.SetWramByte(AgesWramAddress.wMenuDisabled,0);rom[AgesWramAddress.wMenuDisabled]=0;
             var data=boss.Actor.Data;shot=new(_entities,data,boss.Slot,boss.Actor.Position,0);_entities.AddEntity(shot);

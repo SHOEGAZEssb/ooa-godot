@@ -2,7 +2,7 @@ using System.IO;
 
 namespace Oracles;
 
-// Original frontend dispatch and graphics/data routines with LCD held off.
+// original frontend dispatch and graphics/data routines with LCD held off.
 // No interrupts, loading latency or serial partner; private VRAM/WRAM/SRAM.
 internal sealed class FrontendRom
 {
@@ -31,7 +31,7 @@ internal sealed class FrontendRom
     internal byte this[int address] { get => _memory[address]; set => _memory[address] = value; }
     internal int Word(int address) => this[address] | this[address + 1] << 8;
     internal void LoadRoomTileset() => Call(0x3889, 0); // loadTilesetData -> bank $04:$6d7a, then indoor era flags.
-    internal void ApplyRoomTileSubstitutions() => Call(0x5fef, 4); // Complete applyAllTileSubstitutions, including Jabu and native room dispatch.
+    internal void ApplyRoomTileSubstitutions() => Call(0x5fef, 4); // complete applyAllTileSubstitutions, including Jabu and native room dispatch.
     internal void ApplyPollutedWaterTileSubstitutions() => Call(0x6078, 4); // replacePollutionWithWaterIfPollutionFixed, including native replaceTiles scans.
     internal void ApplyJabuTileSubstitutions() => Call(0x61a1, 4); // replaceJabuTilesIfUnderwater, including native replaceTiles scans.
     internal bool CanLinkSurface()
@@ -117,7 +117,7 @@ internal sealed class FrontendRom
 
     internal void AdvanceToggleCutscene()
     {
-        // Execute cutscene02's native caller and handler, stopping at its
+        // execute cutscene02's native caller and handler, stopping at its
         // unconditional object pass. It never dispatches updateMenus, even
         // when the handler changes wCutsceneIndex back to $01.
         _stopAddress = 0x345b; _stopBank = -1;
@@ -162,7 +162,7 @@ internal sealed class FrontendRom
 
     internal void UpdateIntro(int pressed)
     {
-        // The intro thread resumes with SVBK $00 (the fixed object bank).
+        // the intro thread resumes with SVBK $00 (the fixed object bank).
         // $00/$01 address the same RAM, but returning A from wave helpers
         // preserves this register value and feeds the native flash counter.
         this[0xff70] = 0;
@@ -194,12 +194,8 @@ internal sealed class FrontendRom
     {
         _bank = bank;
         this[0xff97] = (byte)bank;
-        // Full-screen native decompression exceeds the ordinary small-call
-        // budget. It remains bounded, without converting CPU cost to updates.
-        // This fixture has no peripheral clock callback. Frequent preludes
-        // stop before their boundary opcode, without exceptions per update.
-        // Ordinary calls need no per-instruction callback; rare frontend
-        // handoffs still stop in Read below.
+        // full-screen decompression needs a larger instruction budget without advancing peripheral time.
+        // Stop frequent preludes before opcode fetch and reserve Read traps for rare frontend handoffs.
         try
         {
             if (_stopAddress >= 0)
@@ -276,7 +272,7 @@ internal sealed class FrontendRom
         { _wram[this[0xff70] & 7][address - 0xd000] = (byte)value; return; }
         if (address == 0xff55 && VramDmaTransfersEnabled)
         {
-            // Optional bounded CGB bus boundary: native queueDmaTransfer's
+            // optional bounded CGB bus boundary: native queueDmaTransfer's
             // LCD-off branch writes these registers. Copy the published
             // bytes immediately, without modeling instruction/LCD timing.
             if ((value & 0x80) != 0)

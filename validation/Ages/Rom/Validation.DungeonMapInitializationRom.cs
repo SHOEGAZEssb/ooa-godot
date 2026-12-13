@@ -7,12 +7,9 @@ public sealed partial class ValidationRoot
     private void RunDungeonMapInitializationRom(bool alternate, bool compareOam = false,
         bool comparePixels = false, bool compareFramePixels = false)
     {
-        // dungeonDataTable: the ordinary $00-$08 dungeons and final $0a.
-        // $0b-$0d have real dungeon-map room tilesets; $0e/$0f use
-        // overworld menus through TILESETFLAG_LARGE_INDOORS. $09 aliases
-        // $00's layout but
-        // no supported room tileset selects it. Linked mode does not choose
-        // layouts: loadTilesetData takes the dungeon nibble from tilesetData.
+        // dungeonDataTable covers $00-$08 and $0a. No supported tileset selects alias $09. $0b-$0d have
+        // maps, while $0e/$0f use TILESETFLAG_LARGE_INDOORS. tilesetData selects the layout even in linked
+        // mode.
         int[] indices = alternate ? [0x0b, 0x0c, 0x0d] : [0, 1, 2, 3, 4, 5, 6, 7, 8, 0x0a];
         int[] floors = alternate ? [2, 2, 1] : [1, 1, 2, 2, 2, 2, 1, 3, 4, 1];
         var database = new DungeonMapDatabase(AgesGameContent.AssetRoot);
@@ -29,7 +26,7 @@ public sealed partial class ValidationRoot
                 $"Dungeon ${index:x2}: floor count differs from independent source header.");
             foreach (int floor in Enumerable.Range(0, expectedFloors))
             {
-                // Select a reachable top-down room on each source floor. The
+                // select a reachable top-down room on each source floor. The
                 // native loader independently finds its first layout occurrence.
                 DungeonCell cell = info.Cells.First(candidate => candidate.Floor == floor && candidate.Room != 0 &&
                     info.TryGetRoom(candidate.Room, out var first) && first.Floor == floor &&
@@ -79,7 +76,7 @@ public sealed partial class ValidationRoot
                         _mapScreen.DisplayedDungeonFloor != rom[0xcc40] - 1 - rom[0xcbb7] ||
                         _mapScreen.DungeonScrollY != rom[0xcbb8] || _mapScreen.IsScrolling != (rom[0xcbce] != 0),
                         $"{context} update={update}: initial or scrolled floor/offset differs.");
-                    // Compare all screen tile commands, including floor names,
+                    // compare all screen tile commands, including floor names,
                     // key digits, hidden/visited/chest/boss rooms and adjacent
                     // floors that intersect the 18-row scrolling window.
                     for (int y = 0; y < 18; y++)
@@ -112,7 +109,7 @@ public sealed partial class ValidationRoot
                 cases++;
             }
         }
-        // All source floors/equipment combinations plus the first layout's
+        // all source floors/equipment combinations plus the first layout's
         // floors repeated with multiple updates in one host frame.
         int expectedCases = alternate ? 42 : 77;
         FailIf(cases != expectedCases, $"Dungeon map initialization expected {expectedCases} source floor/equipment/batch cases, got {cases}.");

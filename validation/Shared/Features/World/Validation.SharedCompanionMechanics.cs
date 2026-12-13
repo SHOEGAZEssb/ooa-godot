@@ -38,7 +38,7 @@ public sealed partial class ValidationRoot
         FailIf(data.VineTop!=(game==OracleGame.Ages?0xd4:0xdd) || data.VineTop!=rom.Span[vines+13] ||
             data.VineMiddle!=rom.Span[vines+9] || data.VineBottom!=rom.Span[vines+5],
             $"{game}: native companion vine IDs must follow the selected ROM, not Ages tile numbers.");
-        // Literal clean-US addresses are independent of the importer symbol resolver.
+        // literal clean-US addresses are independent of the importer symbol resolver.
         int carry=game==OracleGame.Ages?0x1785d:0x17723;
         int cliff=game==OracleGame.Ages?0x14796:0x14771;
         int collision=game==OracleGame.Ages?0x144ae:0x14461;

@@ -99,7 +99,7 @@ public sealed partial class RoomEntityManager
                 {
                     npc.SetStatePosition(position);
                 }
-                // Ordinary state-zero behavior is fully represented by these
+                // ordinary state-zero behavior is fully represented by these
                 // imported visibility, dialogue and position rules. Publish
                 // only after all of them have selected the source pose.
                 if (npc.Record.Implementation == NpcImplementationClassification.OrdinaryGeneric)
@@ -122,7 +122,7 @@ public sealed partial class RoomEntityManager
         AddEntity(next);
         _activeEntities.Remove(next);
         _activeEntities.Insert(index, next);
-        // The live enemy walk has consumed this physical slot's dispatch.
+        // the live enemy walk has consumed this physical slot's dispatch.
         // Its replacement starts state0 next update, without a death outcome.
     }
 
@@ -181,7 +181,7 @@ public sealed partial class RoomEntityManager
 
     internal void RecreateLightableTorches(LightableTorchState state)
     {
-        // Native $90:$07 clears all PART$06 slots before its checked C7
+        // native $90:$07 clears all PART$06 slots before its checked C7
         // interaction allocation. It does not clear wNumTorchesLit.
         foreach (var entity in _activeEntities.OfType<LightableTorchRoomEntity>().ToArray())
         { _activeEntities.Remove(entity); FreeEntity(entity); }

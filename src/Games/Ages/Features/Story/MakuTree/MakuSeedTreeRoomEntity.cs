@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-// The placed $87:$00 becomes subid $06 in its existing native slot.
+// the placed $87:$00 becomes subid $06 in its existing native slot.
 internal sealed class MakuSeedTreeRoomEntity(NpcCharacter actor, MakuSeedEvent owner)
     : NpcCharacterRoomEntityAdapter(actor, actor.SetTransitionDrawOffset), IFixedRoomEntity,
         IRoomEntityLifetime, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,

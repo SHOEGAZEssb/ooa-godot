@@ -6,7 +6,7 @@ public sealed partial class ValidationRoot
     private void CompareTileInfoContactRom()
     {
         int fixture = 0;
-        // Independent original rooms/ages/large/room04xx.bin and handler3:
+        // independent original rooms/ages/large/room04xx.bin and handler3:
         // $56/$14=$1f, $8d/$02=$30, $1b/$1a=$08. Approach on real floor.
         foreach (var row in new[] {
             (Room:0x56,Position:0x14,Tile:0x1f,Start:new Vector2(56,24),Direction:1,Text:0x5105,Mask:0x10),
@@ -123,7 +123,7 @@ public sealed partial class ValidationRoot
                     FailIf(_rooms.TilePushCounter != 10 ||
                         !_player.ApplyEnemyContactDamage(_player.Position + Vector2.Left * 16,1),
                         "Tile contact recoil must begin through the normal accepted-damage gate at countdown10.");
-                    // Shared accepted-contact caller; native Link owns every
+                    // shared accepted-contact caller; native Link owns every
                     // following recoil update, including collision and recovery.
                     // The damage-caller cue lies outside applyDamageToLink.
                     FailIf(sounds.Requests.Count(cue => cue == SoundId.SndDamageLink) != damageCues + 1,
@@ -145,7 +145,7 @@ public sealed partial class ValidationRoot
             for (int wait = 0; _rooms.TilePushCounter != 1 && wait < 48; wait++) Step(angle:direction);
             FailIf(_rooms.TilePushCounter != 1 || _dialogue.IsOpen,
                 $"Tile hint$4:${row.Room:x2} must approach and spend19 contact updates: counter={_rooms.TilePushCounter}, Link={_player.PrecisePosition}, push=${_playerWorld.TilePushingDirection:x2}, nativeXY={rom.Word(0xd00c) / 256f}/{rom.Word(0xd00a) / 256f}, walls=${rom[0xd033]:x2}, text={_dialogue.IsOpen}.");
-            // Declared shared-byte boundaries while actual contact remains
+            // declared shared-byte boundaries while actual contact remains
             // published. No candidate clock may overwrite them on dispatch.
             _rooms.TilePushCounter = rom[0xcc6a] = 0;
             Step(angle:direction);

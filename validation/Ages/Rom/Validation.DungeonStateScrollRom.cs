@@ -14,7 +14,7 @@ public sealed partial class ValidationRoot
         foreach (bool batched in RomHostSchedules(fixture++))
         {
             if (initialized && test.Id == 0x21 && test.Sub != 4) continue;
-            // Place the original handler records on the independently tested
+            // place the original handler records on the independently tested
             // reachable $79 exit. Sealed source rooms have additional door
             // producers outside this current-buffer/eligibility comparison.
             ReinitializeGameplayForValidation(); LoadValidationRoom(4,0x79); _entities.Clear();
@@ -40,7 +40,7 @@ public sealed partial class ValidationRoot
             if (initialized) StepSomariaMotionRom(rom,1,batched);
             _transitions.BeginValidationScroll(_player,exit.Direction,exit.Target);
             rom.SetOutgoingInteractions(); rom.ClearRoomVariables(true); rom[0xcc30] = (byte)exit.Target; rom[0xcd00] = 8;
-            // Incoming parsing/occupancy and Link scroll coordinates are
+            // incoming parsing/occupancy and Link scroll coordinates are
             // declared inputs; execute the retained native physical handlers.
             foreach (var pair in _entities.InteractionSlots.OccupiedSlots())
             {

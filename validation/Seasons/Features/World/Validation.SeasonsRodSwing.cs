@@ -60,7 +60,7 @@ public sealed partial class ValidationRoot
                         var visual = SomariaPrivate<EnemyAnimationPlayer>(weapon!, "_visual");
                         int pose = visual.AnimationIndex;
                         poses.Add(pose);
-                        // Native ITEM$07 OAM pointers are $07:$6668; their cells live in bank $12.
+                        // native ITEM$07 OAM pointers are $07:$6668; their cells live in bank $12.
                         int oam = 0x48000 + (Word(0x1e668 + pose * 2) & 0x3fff);
                         CheckNativeOamTexture(rom, weaponTiles, oam, visual.CurrentTexture, visual.CurrentOffset, 2, false, context);
                         foreach (int offset in new[] { 0x0b, 0x0d, 0x0f, 0x26, 0x27, 0x30 })

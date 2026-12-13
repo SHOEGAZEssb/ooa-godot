@@ -2,11 +2,7 @@ using System.Security.Cryptography;
 
 namespace Oracles;
 
-/// <summary>
-/// Address-independent view of the original banks $39-$3e sound payload.
-/// Pointers retain their Game Boy addresses; this class maps them into the
-/// compact generated bank image imported from the selected game's verified ROM.
-/// </summary>
+/// <summary>Maps original Game Boy pointers into the selected ROM's compact $39-$3e sound banks.</summary>
 public sealed partial class OracleSoundData
 {
     public const int SoundCount = 0xdf;
@@ -36,7 +32,7 @@ public sealed partial class OracleSoundData
         _envelopeDelays = LoadExact(assetRoot + "audio/envelope_delays.bin", 16 * 8);
         _conditionalRoomMusic = seasons ? [] : LoadAgesConditionalRoomMusic();
         _roomFlagMusic = seasons ? [] : LoadAgesRoomFlagMusic();
-        // Executable driver entries and WRAM layout are a clean-US contract.
+        // executable driver entries and WRAM layout are a clean-US contract.
         // Import-AudioData already retains this complete bank from the ROM
         // checked by the import entry point; never execute another revision.
         string digest = Convert.ToHexString(SHA256.HashData(_sound.AsSpan(0, BankSize)));
@@ -47,6 +43,7 @@ public sealed partial class OracleSoundData
                 "code/audio.s: imported sound driver bank $39 differs from the supported clean US ROM.");
     }
 
+    /// <summary>Decodes channels in descriptor order and adds one to the stored priority nibble.</summary>
     public IReadOnlyList<ChannelStart> ChannelsFor(int soundId)
     {
         if ((uint)soundId >= SoundCount)
@@ -71,6 +68,7 @@ public sealed partial class OracleSoundData
             $"Sound ${soundId:x2} channel descriptor did not terminate.");
     }
 
+    /// <summary>Returns the base assignment. Groups $06 and $07 alias $04 and $05.</summary>
     public int RoomMusic(int group, int room)
     {
         if (group is 6 or 7)
@@ -81,6 +79,7 @@ public sealed partial class OracleSoundData
         return _roomMusic[group * 256 + room];
     }
 
+    /// <summary>Applies global and room flag overrides in table order using a save from the same game.</summary>
     public int RoomMusic(int group, int room, OracleSaveData save)
     {
         ArgumentNullException.ThrowIfNull(save);
@@ -105,6 +104,7 @@ public sealed partial class OracleSoundData
         return assignedMusic;
     }
 
+    /// <summary>Offsets are relative to the imported bank image.</summary>
     public int ReadByte(int offset)
     {
         if ((uint)offset >= _sound.Length)
@@ -112,8 +112,10 @@ public sealed partial class OracleSoundData
         return _sound[offset];
     }
 
+    /// <summary>Reads a little-endian word at an image-relative offset.</summary>
     public int ReadWord(int offset) => ReadByte(offset) | (ReadByte(offset + 1) << 8);
 
+    /// <summary>Combines bank $39-$3e with the pointer's low 14 bits to address the imported image.</summary>
     public int PointerOffset(int bank, int pointer)
     {
         if (bank < BaseBank || bank >= BaseBank + BankCount)
@@ -121,6 +123,7 @@ public sealed partial class OracleSoundData
         return (bank - BaseBank) * BankSize + (pointer & 0x3fff);
     }
 
+    /// <summary>Note $0c selects the first entry in the frequency table.</summary>
     public ushort FrequencyRegister(int note)
     {
         int index = note - 0x0c;
@@ -135,6 +138,7 @@ public sealed partial class OracleSoundData
         return (ushort)(_frequencies[index * 2] | (_frequencies[index * 2 + 1] << 8));
     }
 
+    /// <summary>Volume rows $0e and $0f share storage with the signed vibrato offsets.</summary>
     public int EnvelopeAttackFrames(int volume, int envelope)
     {
         if ((uint)volume >= 16 || (uint)envelope >= 8)
@@ -144,6 +148,7 @@ public sealed partial class OracleSoundData
         return _envelopeDelays[volume * 8 + envelope];
     }
 
+    /// <summary>Reads a signed word from the envelope delay table's final eight pairs.</summary>
     public int VibratoOffset(int phase)
     {
         if ((uint)phase >= 8)
@@ -152,6 +157,7 @@ public sealed partial class OracleSoundData
         return (short)(_envelopeDelays[offset] | (_envelopeDelays[offset + 1] << 8));
     }
 
+    /// <summary>Wraps the sample index modulo 32 and normalizes each four-bit sample to [-1, 1].</summary>
     public float WaveSample(int waveform, int sample)
     {
         if ((uint)waveform >= WaveformCount)
@@ -199,6 +205,8 @@ public sealed partial class OracleSoundData
         int Group, int AssignedMusic, int FlagGroup, int FlagRoom, byte ClearFlagMask, int Music, string Source);
 }
 
+/// <summary>Maps a driver note to the noise channel's envelope and frequency bytes.</summary>
 public readonly record struct NoiseRecord(byte Note, byte Envelope, byte Frequency);
 
+/// <summary>Locates a channel program in banked sound data and supplies its allocation priority.</summary>
 public readonly record struct ChannelStart(int Channel, int Priority, int Bank, int Offset);

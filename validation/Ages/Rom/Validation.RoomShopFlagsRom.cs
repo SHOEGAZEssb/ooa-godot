@@ -24,7 +24,7 @@ public sealed partial class ValidationRoot
                     $"Native room graphics lookup${group:x}:${room:x2}: imported shop flags differ from bank$02:$7aaa.");
                 if (expected == 0) continue;
                 shops++;
-                // Execute the original room lookup and price-graphics initializer,
+                // execute the original room lookup and price-graphics initializer,
                 // rather than comparing only against the imported table.
                 var rom = new FrontendRom();
                 rom[0xcc2d] = (byte)group; rom[0xcc30] = (byte)room;
@@ -35,7 +35,7 @@ public sealed partial class ValidationRoot
                     !_playerWorld.InShop,"Native price initialization must set shared wInShop bit1.");
                 foreach (bool scrolling in new[] { false,true })
                 {
-                    // Both source room clears cover $ccd3, including transient
+                    // both source room clears cover $ccd3, including transient
                     // price-update/chest-game bits written by other owners.
                     rom[0xccd3] = 0x86;
                     rom.Call(scrolling ? 0x49c9 : 0x49af,1);
@@ -98,7 +98,7 @@ public sealed partial class ValidationRoot
                 int nativeInvincibility = 0;
                 foreach (byte flags in new byte[] { 0,2 })
                 {
-                    // Bounded native A-sensitive selection, before the keeper's
+                    // bounded native A-sensitive selection, before the keeper's
                     // script. Actual runtime pickup/approach supplies Link's
                     // inputs; source keeperState0 supplies its$06/$14 hitbox.
                     // This checks eligibility, not the shop purchase script.
@@ -109,7 +109,7 @@ public sealed partial class ValidationRoot
                     rom[0xd008] = 3; rom[0xd00b] = (byte)_player.Position.Y;
                     rom[0xd00d] = (byte)_player.Position.X;
                     rom[0xd02b] = unchecked((byte)(sbyte)_player.InvincibilityFrames);
-                    rom[0xccb3] = 0xd2; rom[0xccb4] = 0x71; // Native list stores H then L.
+                    rom[0xccb3] = 0xd2; rom[0xccb4] = 0x71; // native list stores H then L.
                     rom[0xd24b] = 88; rom[0xd24d] = 24;
                     rom[0xd266] = 6; rom[0xd267] = 20;
                     byte[] caller = [0x16,0xd0,0xcd,0x5d,0x1b,0xc9];

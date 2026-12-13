@@ -34,7 +34,7 @@ public partial class ValidationRoot
             }
             finally { actor.Free(); }
         }
-        // Animation continues during sword pauses; shooting and room reset wait
+        // animation continues during sword pauses; shooting and room reset wait
         // behind counter2, including when a firing parameter becomes ready.
         foreach (bool reset in new[] { false, true })
         {

@@ -116,7 +116,7 @@ public sealed partial class RoomEntityManager
             next.PresentationNode?.Free();
             throw new InvalidOperationException("w1Companion $d100: a presentation transfer must preserve native identity.");
         }
-        // The source continues at the same physical slot, retaining all bytes.
+        // the source continues at the same physical slot, retaining all bytes.
         if (previous.PresentationNode is { } oldPresentation && next.PresentationNode is { } nextPresentation)
             nextPresentation.ZIndex = oldPresentation.ZIndex;
         Vector2 offset = previous.PresentationNode is TransitionOffsetNode2D oldDrawable
@@ -238,7 +238,7 @@ public sealed partial class RoomEntityManager
                 _specialObjectOwner = null;
                 if (finished && matches)
                     CompanionRuntimeState.Clear(_runtimeState, CompanionRuntimeState.Read(_runtimeState).Id);
-                // An explicit native overwrite/disable replaces the dispatch at
+                // an explicit native overwrite/disable replaces the dispatch at
                 // this address; retiring its old body must not clear the successor.
                 if (!finished && current.UsesSpecialObjectSlot)
                 {

@@ -19,7 +19,7 @@ public sealed partial class ValidationRoot
         foreach (int jumpUpdates in airborne ? new[] { 1, 15, 29, 0 } : new[] { 0 })
         foreach (bool batched in RomHostSchedules(hostCase1++))
         {
-            // Grounded BCD/capacity variants belong to the lifecycle scenario;
+            // grounded BCD/capacity variants belong to the lifecycle scenario;
             // air handoffs retain each jump phase and each count independently.
             if (airborne && jumpUpdates != 1 && amount != 1) continue;
             var save = OracleSaveData.CreateStandardGame(OracleGame.Ages); save.SetLinkName("Link");
@@ -92,7 +92,7 @@ public sealed partial class ValidationRoot
                 FailIf(!_player.TopDownAirborne, "Existing Pegasus must permit an equipped Feather launch.");
             }
             Step(3, angle: 8); Step(4, angle: 24);
-            Step(1, true); // Active timer rejects another consumption.
+            Step(1, true); // active timer rejects another consumption.
             _dialogue.ShowMessage("Pegasus pause.", _player.Position.Y); rom[0xcba0] = 1;
             Step(8);
             _dialogue.Close(); rom[0xcba0] = 0;

@@ -39,7 +39,7 @@ internal sealed partial class MoonlitGrottoFallingKeyRoomEntity : Node2D,
     {
         if (_itemFlagSet()) Finished = true;
         if (Finished || _activeRoom().GetPackedStorageMetatile((byte)GoalPosition) != GoalTile) return;
-        // Like $09, state0 remains eligible under text/masks/scroll. Read
+        // like $09, state0 remains eligible under text/masks/scroll. Read
         // current flags/layout, and delete only after checked $60 allocation.
         if (_createTreasure(_request)) Finished = true;
     }

@@ -41,7 +41,7 @@ public partial class ValidationRoot
             FailIf(seed.State!=EmberState.Flying || seed.Angle!=1 || seed.BouncesRemaining!=2,
                 "Crown's timed reflector must reflect the real shooter projectile at its asymmetric left boundary.");
             seed.OnCollision(SeedHitResult.Consume);
-            // Vanilla seedItemState1 calls func_50f4 on reflector contact
+            // vanilla seedItemState1 calls func_50f4 on reflector contact
             // without a subid gate. Satchel seeds retain their speed/Z and
             // skip gravity on that update, then resume their normal arc.
             for (int repeat = 0; repeat < 2; repeat++)
@@ -81,7 +81,7 @@ public partial class ValidationRoot
             allocate=true; isolated.UpdateFrame(frame,empty);
             FailIf(!isolated.Initialized || isolated.Counter!=60 || attempts!=5,"Successful child allocation alone may complete parent initialization.");
             isolated.Free();
-            // Isolate incoming-room initialization; no dungeon traversal.
+            // isolate incoming-room initialization; no dungeon traversal.
             LoadValidationRoom(4,0xa6);
             _player.WarpTo(new(56,88));
             _entities.BeginScreenTransition(4,_currentRoom,new(240,0),_player);

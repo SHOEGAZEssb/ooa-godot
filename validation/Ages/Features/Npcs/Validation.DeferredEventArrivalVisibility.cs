@@ -12,7 +12,7 @@ public sealed partial class ValidationRoot
             _saveData.SetRoomFlag(1, 0x79, 0x40);
             _saveData.WriteWramByte(AgesWramAddress.wMooshState, 0);
             LoadValidationRoom(0, 0x7c);
-            // Isolate the native north-scroll boundary, then drive the full
+            // isolate the native north-scroll boundary, then drive the full
             // application loop rather than advancing the event directly.
             _player.WarpTo(new Vector2(0x58, 6));
             _transitions.BeginValidationScroll(_player, Vector2I.Up, 0x6c);
@@ -69,7 +69,7 @@ public sealed partial class ValidationRoot
             });
             FailIf(visibleUpdates != 32 || !_transitions.ScrollActive,
                 "The companion-forest fixture did not observe 32 incoming-scroll updates.");
-            // Cancel a live scroll and re-enter: no unresolved fairy pose may
+            // cancel a live scroll and re-enter: no unresolved fairy pose may
             // survive into another room or suppress the next initialization.
             LoadValidationRoom(0, 0x47);
             FailIf(forest.Flights.Count != 0, "Cancelling the forest scroll retained its fairy actors.");
@@ -93,7 +93,7 @@ public sealed partial class ValidationRoot
             void ObserveThieves()
             {
                 if (_currentRoom.Id != 0xaa || !_transitions.IsTransitioning) return;
-                // The destination load can finish after its object pass. Its
+                // the destination load can finish after its object pass. Its
                 // cleared slots initialize on the next destination update.
                 if (thiefUpdates++ == 0) return;
                 var thieves = _entities.Entities<NpcCharacter>().Where(actor => actor.Record is { Id: 0x48, SubId: < 5 }).ToArray();

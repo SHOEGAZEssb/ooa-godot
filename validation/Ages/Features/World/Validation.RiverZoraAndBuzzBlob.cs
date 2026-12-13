@@ -61,7 +61,7 @@ public partial class ValidationRoot
         blob.UpdateFrame(null);
         FailIf(blob.State != 8 || blobRandom.Calls != 1, "Buzz Blob $18 state 0 must seed var3d with one RNG call.");
         blob.UpdateFrame(null);
-        // Seed $0d37 initializes var3d=$5e; the next multiply produces
+        // seed $0d37 initializes var3d=$5e. The next multiply produces
         // HL=$761a, hence H&$1c=$14 and $30+(L&$30)=$40.
         FailIf(blob.State != 9 || blob.Angle != 0x14 || blob.Counter != 64 || blobRandom.Calls != 2,
             $"Buzz Blob $18 lost high/low RNG masks; angle=${blob.Angle:x2}, counter={blob.Counter}.");
@@ -123,7 +123,7 @@ public partial class ValidationRoot
         FailIf(!adapter.TryInteract(_player) || blobRandom.Calls != beforeTalk ||
             blob.OverlapsLink(_player.Position) && _player.ApplyEnemyContactDamage(blob.Position, 2),
             "Cukeman A-button interaction did not defer text RNG or protect Link from contact.");
-        // State 8 chooses its next movement in this pass as well as selecting text.
+        // state 8 chooses its next movement in this pass as well as selecting text.
         adapter.UpdateFrame(new RoomEntityFrame(_player, 0, false), spawns);
         FailIf(blobRandom.Calls != beforeTalk + 2,
             "Cukeman's enemy pass did not consume text RNG before its next movement RNG.");

@@ -51,7 +51,7 @@ public sealed partial class ValidationRoot
             _scene.ProcessMode = mode;
             FailIf(!GodotObject.IsInstanceIdValid(liveOrphanId),
                 "Session cleanup destroyed an orphan fixture that was not queued for deletion.");
-            // One active native invocation can retain its session until the
+            // one active native invocation can retain its session until the
             // next engine frame. Discarded sessions must not accumulate.
             FailIf(beforeFrames > 1 || afterFrames != 0,
                 "Synchronous validation resets accumulated discarded application sessions.");
@@ -65,7 +65,7 @@ public sealed partial class ValidationRoot
     [MethodImpl(MethodImplOptions.NoInlining)]
     private WeakReference<RoomEventController> ReplaceSessionForLifetimeValidation()
     {
-        // Exercise real retirement: removed room actors are unparented and
+        // exercise real retirement: removed room actors are unparented and
         // queued, so freeing the scene root alone cannot destroy them.
         LoadValidationRoom(4, 0x13);
         _entities.Clear();

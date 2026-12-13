@@ -1,6 +1,7 @@
 
 namespace Oracles;
 
+/// <summary>Controls the development collision override independently of native movement gates.</summary>
 public sealed class DebugCollisionController
 {
     private const string InputAction = "debug_collision";

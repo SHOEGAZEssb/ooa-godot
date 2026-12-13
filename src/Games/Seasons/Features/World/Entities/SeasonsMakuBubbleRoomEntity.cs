@@ -38,7 +38,7 @@ internal sealed partial class SeasonsMakuBubbleRoomEntity : DungeonInteractionVi
     }
     public void ReleaseEnemySlot()
     {
-        // Room retirement clears live objects; enemyDelete already cleared enabled.
+        // room retirement clears live objects; enemyDelete already cleared enabled.
         if(Read(0)!=0)for(int i=0;i<64;i++)Write(i,0);
     }
     private int Read(int offset)=>Memory.ReadWramByte(Address+offset);

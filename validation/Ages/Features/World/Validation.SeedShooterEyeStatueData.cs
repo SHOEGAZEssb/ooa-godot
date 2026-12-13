@@ -9,7 +9,7 @@ public partial class ValidationRoot
             new GeneratedTableSchema("Seed shooter eye statue placements",GeneratedTableKeySemantics.Unique,
                 ["group","room","order","subid","packed-position","active-counter","gfx","enemy-collision-mode","radius-y","radius-x","source"],
                 ["group","room","order"],headerRequired:true));
-        // Independent transcription of all source PART $46 placements. Keep
+        // independent transcription of all source PART $46 placements. Keep
         // the Mermaid's Cave rows too: this is a shared native part.
         (int Room,int Order,int Subid,int Packed)[] expected = [
             (0xba,1,0,0x37),(0xba,2,1,0x65),(0xba,3,2,0x69),

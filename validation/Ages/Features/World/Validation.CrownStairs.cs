@@ -82,7 +82,7 @@ public sealed partial class ValidationRoot
             for (int repeat = 0; repeat < 2; repeat++)
             {
                 LoadValidationRoom(4, 0xae);
-                _entities.Clear(); // Isolate the approach; retain all destination objects.
+                _entities.Clear(); // isolate the approach; retain all destination objects.
                 Vector2 stair = new(88, 88);
                 FailIf(_currentRoom.GetMetatile(stair) != 0x45,
                     "4:$ae stair $55 must retain source tile $45 for the 4:$9f arrival.");
@@ -158,7 +158,7 @@ public sealed partial class ValidationRoot
     private void ValidateCrownStairs()
     {
         _player.ApplicationUpdateOwned = true;
-        // Source room binaries, group4WarpSources/group6WarpDestTable and
+        // source room binaries, group4WarpSources/group6WarpDestTable and
         // dungeon5 floor cells. Explicit passages plus every floor fallback.
         foreach (var route in new (int Room, int Pos, int Tile, int Group, int Dest, int Arrival)[]
         {
@@ -178,7 +178,7 @@ public sealed partial class ValidationRoot
         for (int repeat = 0; repeat < 2; repeat++)
         {
             LoadValidationRoom(4, route.Room);
-            _entities.Clear(); // Isolate the static stair from combat and puzzle controllers.
+            _entities.Clear(); // isolate the static stair from combat and puzzle controllers.
             Vector2 center = new((route.Pos & 15) * 16 + 8, (route.Pos >> 4) * 16 + 8);
             FailIf(_currentRoom.GetMetatile(center) != route.Tile,
                 $"Crown stair4:{route.Room:x2}/${route.Pos:x2} must retain its original tile${route.Tile:x2}.");

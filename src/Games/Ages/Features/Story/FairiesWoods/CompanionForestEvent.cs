@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-// Room-level cancellation resources; each $71 controller owns its native turn.
+// room-level cancellation resources; each $71 controller owns its native turn.
 internal sealed class CompanionForestEvent(RoomEventContext context) : IRoomEvent
 {
     private readonly List<CompanionForestControllerRoomEntity> _controllers = new();

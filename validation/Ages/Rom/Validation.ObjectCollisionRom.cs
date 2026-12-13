@@ -22,7 +22,7 @@ public sealed partial class ValidationRoot
             rom[0xd60b] = (byte)other.Y; rom[0xd60d] = (byte)other.X;
             rom[0xd626] = (byte)b.Y; rom[0xd627] = (byte)b.X;
             bool expected = rom.Call(ObjectCollisionRom.Overlap);
-            // Different low bytes must not change the integer hitbox comparison.
+            // different low bytes must not change the integer hitbox comparison.
             Rect2 boundsA = new(target + Vector2.One * 0.25f - a, a * 2);
             Rect2 boundsB = new(other + Vector2.One * 0.75f - b, b * 2);
             FailIf(RoomEntityManager.ObjectCollisionXYOverlaps(boundsA, boundsB) != expected,

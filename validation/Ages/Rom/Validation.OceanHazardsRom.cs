@@ -12,7 +12,7 @@ public sealed partial class ValidationRoot
             _inventory.GiveTreasure(TreasureId.MermaidSuit, 0);
             _inventory.EquipA(0); _inventory.EquipB(0);
             LoadValidationRoom(2, 0xb6);
-            // The pictured room's original left pollution and right whirlpool.
+            // the pictured room's original left pollution and right whirlpool.
             FailIf(_currentRoom.ActiveCollisions != 4 ||
                 _currentRoom.GetPackedStorageMetatile(0x20) != 0xeb ||
                 _currentRoom.GetPackedStorageMetatile(0x26) != 0xe9 ||

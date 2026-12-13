@@ -41,9 +41,8 @@ public sealed partial class ValidationRoot
             Application.Step(1, Vector2.Zero);
             Application.Step(1, Vector2.Zero, held: ["attack"], pressed: ["attack"]);
 
-            // specialObjects.s:updateGameKeysPressed computes just-pressed
-            // as current & ~previous. Held input has no repeated edge;
-            // release/repress produces a new edge on its owning update.
+            // updateGameKeysPressed uses current & ~previous. A held key needs release before another
+            // edge.
             (long Update, bool Held, bool Edge)[] expected =
             [ (1, true, true), (2, true, false), (3, true, false),
               (4, true, false), (5, false, false), (6, true, true) ];

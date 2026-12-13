@@ -1,4 +1,4 @@
-# Both games dispatch the same transformed special objects, with pack-specific
+# both games dispatch the same transformed special objects, with pack-specific
 # sprite pointers (notably the Subrosian sheet) and native OAM/animation data.
 foreach ($pack in @(
     @{ Name = 'ages'; Bytes = $romBytes; Symbols = $agesSymbols; Root = $destination; Defines = 'ROM_AGES;AGES_ENGINE' },

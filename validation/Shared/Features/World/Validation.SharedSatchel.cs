@@ -24,7 +24,7 @@ public sealed partial class ValidationRoot
         var tiles = (from y in Enumerable.Range(2,4) from x in Enumerable.Range(2,5)
             let point = new Vector2(x * 16 + 8,y * 16 + 8)
             select (Point:point,Tile:room.GetMetatile(point),Collision:room.GetTerrainInfo(point).Collision)).ToArray();
-        // Controlled native floor isolates input/dispatch from unrelated room events.
+        // controlled native floor isolates input/dispatch from unrelated room events.
         foreach (var tile in tiles) room.SetPositionTileAndCollision(tile.Point,(byte)(game == OracleGame.Ages ? 0x3a : 0x04),0,0);
         try
         {
@@ -86,7 +86,7 @@ public sealed partial class ValidationRoot
                     app.Step(count,movement,held:press ? [button] : [],pressed:press ? [button] : [],batched:batched,
                         afterUpdate:() => { native.UpdateLinkItems(entities.FrameCounter,keys); Compare(); });
                 }
-                // Declared native mask input: Link reads $81, initialized
+                // declared native mask input: Link reads $81, initialized
                 // items read $90, while ITEM_DUST remains in state zero.
                 rooms.RuntimeState.SetField("wDisabledObjects",0x90); native[0xcc8a] = 0x90;
                 Step(1,true); Step(2);
@@ -113,7 +113,7 @@ public sealed partial class ValidationRoot
                     int retained = inventory.PegasusSeeds;
                     Step(1,true); Step(3, movement:Vector2.Up);
                     FailIf(inventory.PegasusSeeds != retained,$"{game}: active Pegasus input consumed a second seed.");
-                    // Independent exact expiry boundary, without a long timer wait.
+                    // independent exact expiry boundary, without a long timer wait.
                     rooms.RuntimeState.SetField("wPegasusSeedCounter",3);
                     rooms.RuntimeState.SetField("wPegasusSeedCounter",0,1);
                     native.Word(0xcc6c,3);

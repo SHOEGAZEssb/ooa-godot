@@ -16,7 +16,7 @@ public sealed partial class ValidationRoot
             var parent = _entities.Entities<VireCharacter>().Single();
             FailIf(parent.Position != new Vector2(0x78,0x58) || parent.Health != 0x12 || slots.OccupiedSlots().Single().Index != 0 || _entities.RoomEnemyCount != 1,
                 "Room $5:$12 must admit counted ENEMY$75:$00 with source HP$12 in slot$00 at Y$58/X$78.");
-            // Bound the native enemy walk to the actual admitted miniboss and
+            // bound the native enemy walk to the actual admitted miniboss and
             // its children/effects, keeping the room's collision geometry.
             foreach (var entity in active.Where(entity => entity.Node != parent && entity is not DungeonRewardRoomEntity).ToArray())
             { active.Remove(entity); typeof(RoomEntityManager).GetMethod("FreeEntity",flags)!.Invoke(_entities,[entity]); }
@@ -45,7 +45,7 @@ public sealed partial class ValidationRoot
             var states = new HashSet<int>();
             void Compare()
             {
-                // Text presentation has its own ROM regressions. This fixture
+                // text presentation has its own ROM regressions. This fixture
                 // executes the native showText publisher, freezes while open,
                 // and closes that modal through the application's owner.
                 if (itemRom is not null)
@@ -199,7 +199,7 @@ public sealed partial class ValidationRoot
                 _entities.Entities<VireCharacter>().Count != 3 || _entities.RoomEnemyCount != 1,
                 "Vire must retain one counted main form and allocate two uncounted bat children in native slot order.");
             Step(240);
-            itemRom = null; // The completed Shovel parent no longer owns inputs.
+            itemRom = null; // the completed Shovel parent no longer owns inputs.
             _inventory.GiveTreasure(TreasureId.Sword,1); _inventory.EquipA(TreasureId.Sword);
             var swordSeed = _random.CaptureState();
             swordRom = new SwordRom(SwordDirection(),1,seed:swordSeed.Rng1 | swordSeed.Rng2 << 8);
@@ -263,7 +263,7 @@ public sealed partial class ValidationRoot
                     "Bat lethal damage must clear collision immediately while preserving JUST_HIT before deletion.");
                 if (killed == 0)
                 {
-                    // Cancel after the first accepted contact so the rest of
+                    // cancel after the first accepted contact so the rest of
                     // this swing cannot also strike the surviving child.
                     _player.WarpTo(_player.Position,recordSafe:false);
                     typeof(Player).GetField("_enemyInvincibilityFrames",flags)!.SetValue(_player,100000f);
@@ -279,7 +279,7 @@ public sealed partial class ValidationRoot
                     "Bat NO_HEALTH must delete its native slot, and Vire's HP$01 main form must retain the lethal collision clear.");
                 if (killed == 0)
                 {
-                    // Exercise the hidden parent's stale hitbox with vulnerable
+                    // exercise the hidden parent's stale hitbox with vulnerable
                     // Link on real floor, while the living bat is safely away.
                     Await(() => _entities.Entities<VireCharacter>().Single(actor => !actor.MainForm)
                         .Position.DistanceTo(parent.Position) > 32,500,"surviving bat away from hidden parent");
@@ -321,7 +321,7 @@ public sealed partial class ValidationRoot
             _dialogue.Close(); _entities.LoadRoom(5,_currentRoom);
             FailIf(_entities.Entities<VireCharacter>().Count != 0,"Room $5:$12 flag$80 must suppress Vire on repeat entry.");
         }
-        // Bound content verification to the long introduction and linked
+        // bound content verification to the long introduction and linked
         // farewell: native paging, positioning, colors and slow controls.
         var dialogue = new VireDialogueDatabase(AgesGameContent.AssetRoot);
         RunDialogueRom(0x2f12,dialogue.Text(0x2f12),0,false,false);

@@ -21,7 +21,7 @@ public sealed partial class ValidationRoot
             var slots = _entities.PartSlots;
             FailIf(bushes.Where((bush, index) => !(slots.IndexOf(bush) is var slot && slot >= 0) || slot != index).Any(),
                 "Room$5:$78 bushes must occupy PART slots$00/$01 before boss-created parts.");
-            // Keep both original bush placements; isolate their collision/drop
+            // keep both original bush placements; isolate their collision/drop
             // lifecycle from shutters and the already defeated boss's reward.
             var active = SomariaPrivate<List<IRoomEntity>>(_entities, "_activeEntities");
             var free = typeof(RoomEntityManager).GetMethod("FreeEntity", BindingFlags.Instance | BindingFlags.NonPublic)!;
@@ -72,7 +72,7 @@ public sealed partial class ValidationRoot
                             context + ": PART$05 drop allocation/collection differs.");
                     });
             }
-            // State zero initializes under the native PART disable mask;
+            // state zero initializes under the native PART disable mask;
             // subsequent updates freeze until that category resumes.
             _runtimeState.SetWramByte(AgesWramAddress.wDisabledObjects, 8); rom[0xcc8a] = 8;
             Step(2);

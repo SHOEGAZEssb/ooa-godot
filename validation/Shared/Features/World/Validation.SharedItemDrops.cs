@@ -64,13 +64,13 @@ public sealed partial class ValidationRoot
             $"{context}: PART$01 must initialize before integrating height, enabling collection or emitting a cue.");
         AwaitGround(heart);
         WalkToCollect(heart);
-        Step(16); // The HUD fills four quarters on global four-update boundaries before its cue.
+        Step(16); // the HUD fills four quarters on global four-update boundaries before its cue.
         FailIf(inventory.HealthQuarters != 8 || save.GashaMaturity != maturity + 4 ||
             !inventory.HasTreasure(TreasureId.HeartRefill) || audit.RequestsFor(SoundId.SndGainHeart) != 1,
             $"{context}: real heart collection must use native giveTreasure, including obtained flags and Gasha maturity: " +
             $"health={inventory.HealthQuarters}, maturity={save.GashaMaturity}/{maturity}, obtained={inventory.HasTreasure(TreasureId.HeartRefill)}, cues={string.Join(',',audit.Requests)}.");
         entities.Clear();
-        // A full PART pool still consumes the native probability/item rolls.
+        // a full PART pool still consumes the native probability/item rolls.
         var randomProbe = new OracleRandom(); randomProbe.RestoreState(entities.Random.CaptureState());
         int roll = randomProbe.Next().Value & 63;
         byte[] probability = [0x08,0x10,0x08,0x20,0x80,0x01,0x80,0x10];
@@ -123,7 +123,7 @@ public sealed partial class ValidationRoot
         }
         inventory.SetScriptedActiveRing(originalRing);
 
-        // Shared drop retirement requests its own checked splash, with no
+        // shared drop retirement requests its own checked splash, with no
         // game-specific terrain event subscription.
         player.WarpTo(dry.Value);
         audit.Clear();

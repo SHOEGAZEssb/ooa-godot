@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-// Presentation only: never allocate an actor or run its initialization/AI.
+// presentation only: never allocate an actor or run its initialization/AI.
 internal sealed partial class DebugObjectPreview(string assetRoot)
 {
     private string AssetRoot => assetRoot;
@@ -56,7 +56,7 @@ internal sealed partial class DebugObjectPreview(string assetRoot)
         Image source = EnemyVisualSource.LoadComposite(visual.Sprites, AssetRoot);
         Texture2D? best = null;
         int bestArea = 0;
-        // Hidden/emerging enemies can start with empty OAM. Use the fullest
+        // hidden/emerging enemies can start with empty OAM. Use the fullest
         // imported pose, retaining its cells, flips, palette and source polarity.
         foreach (string animation in visual.Animations)
         {

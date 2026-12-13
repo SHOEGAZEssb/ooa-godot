@@ -50,7 +50,7 @@ public sealed partial class ValidationRoot
                     $"Pincer update{update}: Link movement/contact differs {_player.PrecisePosition}/{rom.Word(0xd00c)/256f},{rom.Word(0xd00a)/256f}.");
             }
             StepGameplayUpdates(4,Vector2.Zero,batched:batch,afterUpdate:()=>Compare());
-            // Enter the native strict distance-$28 gate along the unchanged corridor.
+            // enter the native strict distance-$28 gate along the unchanged corridor.
             StepGameplayUpdates(16,Vector2.Left,MenuRomActions(0x20),batched:batch,afterUpdate:()=>Compare(0x20,24));
             StepGameplayUpdates(120,Vector2.Zero,batched:batch,afterUpdate:()=>Compare());
             StepGameplayUpdates(16,Vector2.Left,MenuRomActions(0x20),batched:batch,afterUpdate:()=>Compare(0x20,24));

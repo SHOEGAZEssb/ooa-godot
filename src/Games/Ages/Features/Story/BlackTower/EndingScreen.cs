@@ -1,8 +1,9 @@
 
 namespace Oracles;
 
-// Stable screen-space presentation. Native event state owns uploads/OAM;
-// palette state and cell rasterization stay in the shared graphics owners.
+/// <summary>
+/// Presents event-owned uploads and OAM in screen space through the shared palette and tile renderers.
+/// </summary>
 public partial class EndingScreen : Control
 {
     private EndingScreenDatabase? _data;
@@ -74,7 +75,7 @@ public partial class EndingScreen : Control
                     if(count>available)throw new InvalidOperationException($"Ending upload {upload.Asset} exceeds its encoded source bytes.");
                     if(upload.Invert)
                     {
-                        // Native encoding applies .properties inversion to BG
+                        // native encoding applies .properties inversion to BG
                         // uploads as well as OBJ uploads. Cached PNGs are immutable.
                         byte[] pixels=image.GetData();
                         for(int at=0;at<pixels.Length;at+=4)for(int channel=0;channel<3;channel++)pixels[at+channel]=(byte)(255-pixels[at+channel]);
@@ -92,7 +93,7 @@ public partial class EndingScreen : Control
                 case "9800":if(upload.Bank==0)Overlay(_map,FileAccess.GetFileAsBytes(path),0);else Overlay(_attributes,FileAccess.GetFileAsBytes(path),0);break;
                 case "9a00":if(upload.Bank==0)Overlay(_map,FileAccess.GetFileAsBytes(path),512);else Overlay(_attributes,FileAccess.GetFileAsBytes(path),512);break;
                 case "9c40":if(upload.Bank==0)Overlay(_windowMap,FileAccess.GetFileAsBytes(path),64);else Overlay(_windowAttributes,FileAccess.GetFileAsBytes(path),64);break;
-                // These are the original WRAM copies of the same native maps.
+                // these are the original WRAM copies of the same native maps.
                 case "w3VramTiles":if(creditsImage)UploadCreditsBuffer(upload,false,0);else Overlay(_map,FileAccess.GetFileAsBytes(path),upload.Offset);break;
                 case "w3VramAttributes":if(creditsImage)UploadCreditsBuffer(upload,false,0x400);else Overlay(_attributes,FileAccess.GetFileAsBytes(path),upload.Offset);break;
                 case "w4TileMap":if(creditsSprites&&profile!="credits-waving")UploadCreditsBuffer(upload,true,0);else _secondMap=Expand(FileAccess.GetFileAsBytes(path));break;
@@ -143,7 +144,9 @@ public partial class EndingScreen : Control
         foreach(var owned in _ownedBackgroundImages)owned.Dispose();_ownedBackgroundImages.Clear();
         _nativeAnimationStart=null;
     }
+    /// <inheritdoc/>
     public override void _ExitTree()=>Release();
+    /// <inheritdoc/>
     public override void _Draw()
     {
         if(_texture is null)return;DrawTexture(_texture,new(-_scrollX,-_scrollY));

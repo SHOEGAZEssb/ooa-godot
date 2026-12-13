@@ -47,7 +47,7 @@ public sealed partial class ValidationRoot
             FailIf(_roomEvents.Get<PoeEvent>().HasState != (expected >= 0),
                 "Poe room 0:7c script did not hand off after scrolling.");
 
-            // Departure must preserve the selected actor, including on a
+            // departure must preserve the selected actor, including on a
             // repeated visit. Source state 1 freezes; room-event cancellation
             // must not act like interactionDelete at the start of the scroll.
             for (int visit = 0; visit < 2; visit++)
@@ -88,13 +88,13 @@ public sealed partial class ValidationRoot
                     "Poe $59 did not restart correctly on scroll re-entry.");
             }
 
-            // Tomb's independent state-0 branch also uses the preload contract.
+            // tomb's independent state-0 branch also uses the preload contract.
             LoadValidationRoom(0, 0x60);
             _entities.BeginScreenTransition(2, _world.LoadRoom(2, 0x2e), new(160, 0), _player);
             var tombActor = _entities.Entities<PoeCharacter>().Single();
             FailIf(tombActor.Visible != (progress && !tomb) || tombActor.Active != (progress && !tomb),
                 $"Poe $59:$00:$01 room 2:2e preload diverged for flags ${bits:x2}.");
-            // A direct room load cancels the pending preload; the next iteration
+            // a direct room load cancels the pending preload; the next iteration
             // must select fresh actors using the new flags.
             LoadValidationRoom(0, 0x60);
         }

@@ -7,7 +7,7 @@ public sealed partial class ValidationRoot
     {
         int fixture = 0;
         foreach (var test in new[] { (Room:0x32,Sub:2),(Room:0x43,Sub:6),(Room:0x3b,Sub:7),(Room:0x2f,Sub:8),(Room:0x42,Sub:4),(Room:0x72,Sub:7),(Room:0x78,Sub:8) })
-        foreach (int gate in new[] { 0,1,2 }) // Normal, text, interaction mask.
+        foreach (int gate in new[] { 0,1,2 }) // normal, text, interaction mask.
         foreach (bool batched in RomHostSchedules(fixture++))
         {
             bool frozen = gate != 0;

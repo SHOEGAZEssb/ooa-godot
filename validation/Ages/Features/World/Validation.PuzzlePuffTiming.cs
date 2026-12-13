@@ -42,7 +42,7 @@ public partial class ValidationRoot
                     odd.Visible != ((expectedFrame & 1) == 1),
                     $"Puff flicker lost global frame/slot parity during {mode} (batch={batch}).");
                 var later = Puff();
-                // Incoming 4:bc allocates its chest in $d4 while the old
+                // incoming 4:bc allocates its chest in $d4 while the old
                 // puffs retain $d2/$d3. Its four buttons use PART slots.
                 int laterSlot = mode == "scroll" ? 5 : 4;
                 FailIf(_entities.InteractionSlot(later) != laterSlot,

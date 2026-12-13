@@ -53,7 +53,7 @@ public sealed partial class ValidationRoot
             Compare();
         }
 
-        // Source placements $be:$00-$03. These rooms also preload ENEMY$54
+        // source placements $be:$00-$03. These rooms also preload ENEMY$54
         // and its invisible PART$0e; initialization must preserve RNG/order.
         int[] targets = [0x15, 0x17, 0x35, 0x37];
         Vector2[] buttons = [new(0x48, 0x38), new(0x88, 0x18), new(0x88, 0x58), new(0x78, 0x58)];
@@ -146,7 +146,7 @@ public sealed partial class ValidationRoot
                 int address = 0xd080 + slot * 256;
                 rom[address] = 2; rom[address + 4] = 8;
             }
-            // Source group5MapceObjectData, including the friendly soldier's
+            // source group5MapceObjectData, including the friendly soldier's
             // occupied slot before its state-zero story gate deletes it.
             const int controller = 0xd240;
             rom[controller] = 1; rom[controller + 1] = 0x6d;

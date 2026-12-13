@@ -2,12 +2,8 @@
 namespace Oracles;
 
 /// <summary>
-/// Implements nextToKeyBlock for imported dungeon tile $1e and nextToKeyDoor
-/// for small-key tiles $70-$73 and boss-key tiles $74-$77. Both paths check
-/// the same key requirement. Dungeon doors record both sides of their layout
-/// adjacency. Doors use the ordinary six-update interleaved-door
-/// frame; key blocks immediately become standard floor and set room flag $80.
-/// Only a small key is consumed.
+/// Key blocks $1e immediately set flag $80 and become floor. Doors $70-$77 record both adjacent rooms and
+/// animate for six updates. Only small keys are consumed.
 /// </summary>
 public partial class DungeonKeyDoorController : Node
 {
@@ -116,6 +112,7 @@ public partial class DungeonKeyDoorController : Node
         TryOpen(center, door);
     }
 
+    /// <inheritdoc/>
     public override void _PhysicsProcess(double delta) => Advance(delta);
 
     internal void Advance(double delta, Player? player = null, bool interactionsDisabled = false)

@@ -36,7 +36,7 @@ public sealed partial class ValidationRoot
                 bomb.SetHeldOffset(fixture.Player, offset);
                 bomb.UpdateFrame(fixture.Player, spawns);
                 rom.Update(true, true);
-                // Isolate the child handler at a declared initial height,
+                // isolate the child handler at a declared initial height,
                 // rather than execute the unrelated parent lift animation.
                 rom[0xd70f] = unchecked((byte)edge.Z);
                 for (int update = 1; update < 116; update++)
@@ -51,7 +51,7 @@ public sealed partial class ValidationRoot
                 fixture.Player.SetScriptedPosition(new(80 + edge.X, 64 + edge.Y));
                 rom[0xd00d] = (byte)(80 + edge.X);
                 rom[0xd00b] = (byte)(64 + edge.Y);
-                rom[0xd024] = 0x80; // Isolated Link is not in a parent's lift.
+                rom[0xd024] = 0x80; // isolated Link is not in a parent's lift.
                 bomb.UpdateFrame(fixture.Player, spawns);
                 rom.Call(7, 0x4872);
                 string context = $"Own-bomb ring=${ring:x2}, offset={edge}";
@@ -61,7 +61,7 @@ public sealed partial class ValidationRoot
                     $"{context}: runtime health/counters={fixture.Player.HealthQuarters}/{fixture.Player.InvincibilityFrames}/{fixture.Player.KnockbackFrames}, ROM={rom[0xc6aa]}/{rom[0xd02b]}/{rom[0xd02d]}.");
                 FailIf(fixture.World.Sounds.Count != 0 || sounds.Any(sound => sound != 0x6f),
                     $"{context}: native own-bomb collision bypasses ordinary Link damage audio.");
-                // Removing grace must not permit a second hit from this blast.
+                // removing grace must not permit a second hit from this blast.
                 fixture.Player.ClearInteractionKnockback(clearInvincibility: true);
                 rom[0xd02a] = rom[0xd02b] = rom[0xd02d] = 0;
                 int health = fixture.Player.HealthQuarters;
@@ -114,11 +114,11 @@ public sealed partial class ValidationRoot
             }
             Step(1, true);
             Step(19);
-            Step(1, true); // In-place drop, then move Link out of the blast.
+            Step(1, true); // in-place drop, then move Link out of the blast.
             Step(9);
             Step(40, movement: Vector2.Down);
             FailIf(_player.Position != new Vector2(72, 113), "Bomb probe fixture must leave the planting area through floor geometry.");
-            rom[0xd00b] = 113; // Explicit surrounding actor input, not a bomb output.
+            rom[0xd00b] = 113; // explicit surrounding actor input, not a bomb output.
             for (int y = 56; y <= 88; y += 16)
             for (int x = 56; x <= 88; x += 16)
             {

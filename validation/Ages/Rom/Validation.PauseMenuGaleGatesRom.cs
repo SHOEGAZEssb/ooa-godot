@@ -59,10 +59,10 @@ public sealed partial class ValidationRoot
             FailIf(!_player.GaleActive || rom[0xcc02] != 1 || rom[0xcc4f] != 7,
                 "Actual outdoor Gale collision must publish wMenuDisabled=$01 and pending Link state $07.");
             _saveData.WriteWramByte(0xc622, 63);
-            Step(1, keys, keys); // Global $40: IntroDone precedes the native Gale mask.
+            Step(1, keys, keys); // global $40: IntroDone precedes the native Gale mask.
             Step(3, held: keys);
             Step(); Step(1, keys, keys);
-            Step(57, held: keys); Step(); Step(1, keys, keys); // Global $80, during ascent.
+            Step(57, held: keys); Step(); Step(1, keys, keys); // global $80, during ascent.
             FailIf(_menuLifecycle.IsActive || !_player.GaleActive || rom[0xcc02] != 1 ||
                 sounds.RequestsFor(0x60) != 0 || sounds.RequestsFor(0x5a) != (introDone ? 0 : 3),
                 "Pending/initialized/ascent Gale must suppress warnings and menus after the native IntroDone error gate.");

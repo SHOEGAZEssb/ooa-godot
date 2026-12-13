@@ -29,7 +29,7 @@ public sealed partial class OracleSaveData
         Array.Fill(save._data, (byte)0xff, UnappraisedRingsOffset, 0x40);
         for (int address = AgesWramAddress.wRingBoxContents; address <= AgesWramAddress.wActiveRing; address++)
             save.WriteWramByte(address, 0xff);
-        // Only the unlinked hero variant receives the unappraised Victory Ring $36.
+        // only the unlinked hero variant receives the unappraised Victory Ring $36.
         if (mode == 2)
         {
             int address = 0xc69a + TreasureId.Ring / 8;

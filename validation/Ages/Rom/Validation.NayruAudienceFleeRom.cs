@@ -48,7 +48,7 @@ public sealed partial class ValidationRoot
                 int at = addresses[name]; var actor = owner.ActorRegistry[name];
                 native[at] = 1; native[at + 1] = (byte)actor.Record.Id;
             }
-            native.AdvanceInteractions(); // Real state-zero graphics/script admission.
+            native.AdvanceInteractions(); // real state-zero graphics/script admission.
             foreach (string name in names)
             {
                 int at = addresses[name]; var point = OracleObjectPosition.FromPixels(owner.ActorRegistry[name].Position);
@@ -56,7 +56,7 @@ public sealed partial class ValidationRoot
                 native[at + 5] = (byte)(name == "Bear" ? 2 : 1);
             }
             native[0xcfd0] = 0x10; _runtimeState.SetWramByte(0xcfd0, 0x10);
-            native.AdvanceInteractions(); // Source signal observation/setup only.
+            native.AdvanceInteractions(); // source signal observation/setup only.
             ((ICutsceneCommandHost)owner).RunNativeHandler("BeginNayruAudienceEscape");
             var fleeing = SomariaPrivate<List<FleeingAudience>>(owner, "_nayruFleeingAudience");
             fleeing.RemoveAll(actor => !names.Contains(actor.Record.Actor));
@@ -77,7 +77,7 @@ public sealed partial class ValidationRoot
             {
                 int[] before = names.Select(name => native.Word(addresses[name] + 10)).ToArray();
                 native[0xcc00] = (byte)_entities.FrameCounter; native.AdvanceInteractions(); visits++;
-                // Declared later-writer boundary: clearing a mask after the
+                // declared later-writer boundary: clearing a mask after the
                 // native walk must not retroactively admit the frozen actors.
                 if (releaseDuringPass) native[0xcc8a] = 1;
                 if (openTextDuringPass) native[0xcba0] = 1;

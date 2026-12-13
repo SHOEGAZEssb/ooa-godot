@@ -1,6 +1,6 @@
 namespace Oracles;
 
-// Native enemy slots are authoritative for the fighter and his independently hit-testable glove.
+// native enemy slots are authoritative for the fighter and his independently hit-testable glove.
 internal abstract partial class SeasonsBoxingEnemy : DungeonInteractionVisualEntity, IRoomEntity, IFixedRoomEntity,
     INativeEnemySlotRoomEntity, IRoomEntityLifetime, ISwordHittableRoomEntity, IMeleeItemCollisionRoomEntity,
     IPostObjectMeleeCollisionRoomEntity, IPostObjectLinkContactRoomEntity, IObjectCollisionHeightRoomEntity,

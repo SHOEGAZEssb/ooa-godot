@@ -21,7 +21,7 @@ public sealed partial class ValidationRoot
             rom.EnableVramDma();var menu=rom.CreateMenuView();menu.LoadHudGraphics();rom.LoadCutsceneGraphics(0x3c,0xc9);
             for(int at=0xd000;at<0xe000;at++)rom[at]=0;
             rom[0xcc01]=1;rom[0xcc03]=1;rom[0xcd17]=0xd0;
-            // Independent $0a entry after reunion's separate $0f regression.
+            // independent $0a entry after reunion's separate $0f regression.
             foreach(var pair in new[]{(0xc2ef,10),(0xcbc1,0),(0xcbc2,0),(0xcbb3,1),(0xcbb4,0)})
             {_runtimeState.SetWramByte(pair.Item1,(byte)pair.Item2);rom[pair.Item1]=(byte)pair.Item2;}
             int update=0,hold=0,fade=0;bool pixels=false;var sounds=_sound.AttachPlayRequestAudit();

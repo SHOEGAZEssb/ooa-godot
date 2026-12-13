@@ -15,7 +15,7 @@ public sealed partial class ValidationRoot
             FailIf(!_interactions.TryInteract(_player) || !_dialogue.IsOpen, "Hardhat must enter TX_1001.");
             _dialogue.Close();
             var hardhat = _interactions.AgesScripts().Hardhat;
-            // The zero visit of wait 30 dispatches $de in this same call.
+            // the zero visit of wait 30 dispatches $de in this same call.
             for (int i = 0; i < 30; i++) hardhat.AdvanceFrame();
             CompareScriptedReward(OracleGame.Ages, _entities, _player, _inventory, hardhat, worker, 0x65e2, 0x15, full);
 
@@ -29,7 +29,7 @@ public sealed partial class ValidationRoot
                 var leader = s.Entities.EntityAdapters<SeasonsDanceRoomEntity>().Single(actor => actor.ReadByte(0x42) == 1);
                 leader.WriteByte(0x44, 5);
                 leader.WriteByte(0x45, 2);
-                app.Step(1, Vector2.Zero); // First win installs danceLeaderScript_boomerang.
+                app.Step(1, Vector2.Zero); // first win installs danceLeaderScript_boomerang.
                 CompareScriptedReward(OracleGame.Seasons, s.Entities, s.Link, s.Inventory, leader.Script!, leader.Npc, 0x6645, 0x06, full);
             }
             finally { root.Free(); }
@@ -58,7 +58,7 @@ public sealed partial class ValidationRoot
         int forceState = _runtimeState.FieldAddress("wLinkForceState");
         rom[objects] = 0x80;
         _runtimeState.SetField("wDisabledObjects", 0x80);
-        // Initial state 0, fifteen visits in mode $06, then one visit with text still active.
+        // initial state 0, fifteen visits in mode $06, then one visit with text still active.
         for (int visit = 0; visit < 17; visit++)
         {
             rom.Call(0x4973, bank: 9, objectPage: page);

@@ -1,4 +1,4 @@
-# Preserve the original sound engine's address space instead of translating
+# preserve the original sound engine's address space instead of translating
 # 223 individual songs and effects into a new sequencing format. Bank $39
 # contains the driver tables and channel descriptors; banks $3a-$3e contain
 # the channel bytecode selected by each sound pointer's relative bank byte.
@@ -11,7 +11,7 @@ $soundBytes = [byte[]]::new($soundBankCount * $soundBankSize)
 [Array]::Copy($romBytes, $soundRomOffset, $soundBytes, 0, $soundBytes.Length)
 Write-GeneratedBytes((Join-Path $soundDestination 'sound_data.bin'), $soundBytes)
 
-# Room music is one byte per room in each of the six gameplay groups. Groups
+# room music is one byte per room in each of the six gameplay groups. Groups
 # 6 and 7 alias groups 4 and 5 in musicAssignmentGroupTable and are normalized
 # by the runtime database.
 $roomMusic = [byte[]]::new(6 * 256)
@@ -25,7 +25,7 @@ for ($group = 0; $group -lt 6; $group++) {
 }
 Write-GeneratedBytes((Join-Path $soundDestination 'room_music.bin'), $roomMusic)
 
-# Room 1:97 runs roomSpecificCode7 after loadScreenMusic has selected the
+# room 1:97 runs roomSpecificCode7 after loadScreenMusic has selected the
 # ordinary past-overworld assignment. While Ralph's post-Rafton event is
 # pending, it replaces wActiveMusic2 with MUS_RALPH before checkPlayRoomMusic.
 $roomSpecificCodeSource = Read-ImportText (
@@ -71,7 +71,7 @@ Write-GeneratedTable(
     (Join-Path $soundDestination 'room_flag_music.tsv'),
     $assignmentMusicRows)
 
-# Expand the source waveform table by its explicit indices. The table's source
+# expand the source waveform table by its explicit indices. The table's source
 # order is intentionally unrelated to the waveform IDs used by duty commands.
 $waveformSource = Read-ImportText (Join-Path $Disassembly 'audio\common\waveforms.s')
 $waveforms = [byte[]]::new(0x2e * 16)
@@ -116,7 +116,7 @@ $vibratoValues = @(Read-AssemblyLiteralValues $audioDriverPath 'vibratoOffsetTab
 if ($envelopeDelayValues.Count -ne 112 -or $vibratoValues.Count -ne 8) {
     throw 'code/audio.s: expected 112 envelope wait bytes and eight signed vibrato words.'
 }
-# Preserve the adjacent tables in the existing 128-byte runtime address space.
+# preserve the adjacent tables in the existing 128-byte runtime address space.
 $envelopeDelays = [byte[]]::new(128)
 for ($delay = 0; $delay -lt 112; $delay++) {
     $envelopeDelays[$delay] = [byte]$envelopeDelayValues[$delay]

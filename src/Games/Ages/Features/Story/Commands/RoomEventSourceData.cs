@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-// Immutable imported definitions only. Event instances, command runners,
+// immutable imported definitions only. Event instances, command runners,
 // save bindings and counters remain owned by each RoomEventController.
 internal sealed class RoomEventSourceData
 {

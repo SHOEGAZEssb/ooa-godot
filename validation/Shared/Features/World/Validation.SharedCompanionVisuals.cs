@@ -32,7 +32,7 @@ public sealed partial class ValidationRoot
                 $"{game}: native mooshState8Substate1 must retain hazard$01, counter$3c and exclamation Z-$20.");
         }
         var biting=OracleGraphicsCache.GetAnimationDefinition(data.Animations[0x14]);
-        // Native three-frame entry loops to frame1 after a full replacement upload.
+        // native three-frame entry loops to frame1 after a full replacement upload.
         FailIf(dimitri && (biting.Frames.Length!=4 || biting.LoopStart!=2),
             $"{game}: Dimitri animation$14 must retain its initial partial-upload pose before the stable two-frame loop.");
         var rom=ValidationRom.LoadCleanUs(game);
@@ -52,7 +52,7 @@ public sealed partial class ValidationRoot
                 !foreignMemory.CaptureState().Wram.AsSpan().SequenceEqual(foreignBefore),
                 "Invalid native animation or a foreign state owner must fail before changing bytes.");
         }
-        // Literal clean-US table addresses, independently of importer symbols/macros.
+        // literal clean-US table addresses, independently of importer symbols/macros.
         int graphics=id==0x0b?(game==OracleGame.Ages?0x1a4eb:0x1a1bc):dimitri?(game==OracleGame.Ages?0x1a7c8:0x1a499):(game==OracleGame.Ages?0x1aa5e:0x1a72f);
         int oamTable=id==0x0b?(game==OracleGame.Ages?0x1a760:0x1a431):dimitri?(game==OracleGame.Ages?0x1a9fc:0x1a6cd):(game==OracleGame.Ages?0x1ac6e:0x1a94b);
         int linkGraphics=game==OracleGame.Ages?0x1a201:0x19ed2;
@@ -124,7 +124,7 @@ public sealed partial class ValidationRoot
                                 restored.CurrentOffset!=animation.CurrentOffset ||
                                 OracleGraphicsCache.PixelHash(restored.CurrentTexture.GetImage())!=OracleGraphicsCache.PixelHash(animation.CurrentTexture.GetImage()),
                                 $"{game}: companion ${id:x2} reconstruction lost its native frame/counter/consumed parameter or retained graphics.");
-                            // Native handlers consume terminal signals before the bytecode can expire.
+                            // native handlers consume terminal signals before the bytecode can expire.
                             if(!terminal || remaining!=1)
                             {
                                 restored.Advance();native.Call(game==OracleGame.Ages?0x2aef:0x2a36,objectPage:0xd1);
@@ -196,7 +196,7 @@ public sealed partial class ValidationRoot
                 int at=tile*16+sy*2;
                 int shade=(vram[at]>>(7-sx)&1)|((vram[at+1]>>(7-sx)&1)<<1);
                 if(shade==0) continue;
-                // Native standard OBJ palettes, expressed as RGB555.
+                // native standard OBJ palettes, expressed as RGB555.
                 int rgb=(nativePalette,shade) switch
                 {
                     (0 or 1 or 2 or 3,1)=>0, (0,2)=>0x22a2, (1,2)=>0x7e03, (2,2)=>0x143f, (3,2)=>0x05ff,

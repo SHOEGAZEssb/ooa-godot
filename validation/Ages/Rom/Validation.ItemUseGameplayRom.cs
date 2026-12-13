@@ -94,7 +94,7 @@ public sealed partial class ValidationRoot
                     _inventory.EquipB(TreasureId.Feather);
                     StepGameplayUpdates(1, Vector2.Zero, ["item"], ["item"], batched);
                     FailIf(_player.IsGroundedForFloorButton, "The item gate fixture must be in a real feather jump.");
-                    rom[0xcc5c] = 1; // Ordinary airborne state, not bit7's prohibition.
+                    rom[0xcc5c] = 1; // ordinary airborne state, not bit7's prohibition.
                     break;
                 case "hurt":
                     FailIf(!_player.ApplyEnemyContactDamage(_player.Position - new Vector2(24, 0), 1),
@@ -121,7 +121,7 @@ public sealed partial class ValidationRoot
                     _dialogue.ShowMessage("Item dispatch pause.", _player.Position.Y);
                     break;
             }
-            // Dialogue freezes Link before checkUseItems. Do not manufacture
+            // dialogue freezes Link before checkUseItems. Do not manufacture
             // a native checkUseItems call that the original caller cannot make.
             _entities.RuntimeState.SetWramByte(AgesWramAddress.wSwordDisabledCounter, 1);
             rom[0xcc59] = 1;

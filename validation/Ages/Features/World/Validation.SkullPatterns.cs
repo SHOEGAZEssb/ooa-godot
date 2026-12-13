@@ -33,7 +33,7 @@ public sealed partial class ValidationRoot
         _inventory.GiveTreasure(TreasureId.Feather, 1);
         _inventory.EquipA(TreasureId.Feather);
 
-        // Complete each native pattern through Feather input on a real clear
+        // complete each native pattern through Feather input on a real clear
         // corridor. Only the other puzzle colors are prepared as a fixture.
         var random = CaptureOracleRandomForValidation();
         foreach (var (room, pattern) in new[] { (0x79, doorPattern), (0x7b, keyPattern) })
@@ -92,7 +92,7 @@ public sealed partial class ValidationRoot
                     $"4:{room:x2} Feather did not land and cycle target ${target:x2}; Link={_player.Position}, tile={_currentRoom.GetMetatile(Point(target)):x2}.");
                 if (room == 0x79)
                 {
-                    // The original $15:$01 landing child occupies a later
+                    // the original $15:$01 landing child occupies a later
                     // slot than $21:$0f. Its write becomes visible next pass.
                     FailIf(_entities.ActiveTriggers != 0 || !_currentRoom.IsSolid(Point(0x50)),
                         "4:79 trigger must precede the later floor-child landing write.");
@@ -129,7 +129,7 @@ public sealed partial class ValidationRoot
             var batched = Run(true);
             FailIf(single != batched, $"4:{room:x2} pattern handoff differed with batched Feather updates.");
         }
-        // The flag is checked on every dispatch, as well as on room parsing.
+        // the flag is checked on every dispatch, as well as on room parsing.
         LoadValidationRoom(4, 0x7b);
         var pending = _entities.Entities<DungeonPatternKeyRoomEntity>().Single();
         _saveData.SetRoomFlag(4, 0x7b, OracleSaveData.RoomFlagItem, true);

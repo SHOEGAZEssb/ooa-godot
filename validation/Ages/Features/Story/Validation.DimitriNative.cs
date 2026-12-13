@@ -48,7 +48,7 @@ public sealed partial class ValidationRoot
         {
             _entities.AdvanceEntityFrames(1.0 / 60.0, _player);
             _entities.AdvanceEntityFrames(1.0 / 60.0, _player);
-            _entities.AdvanceEntityFrames(1.0 / 60.0, _player); // Angle change, wall probe, then cliff gate.
+            _entities.AdvanceEntityFrames(1.0 / 60.0, _player); // angle change, wall probe, then cliff gate.
         }
         finally { Input.EndOriginalUpdate(); }
         FailIf(dimitri.Phase != DimitriPhase.CliffJump || dimitri.Counter != 20,
@@ -130,7 +130,7 @@ public sealed partial class ValidationRoot
         for (int y = 8; y < 128; y += 16)
         for (int x = 8; x < 160; x += 16)
             _rooms.CurrentRoom.SetPositionTileAndCollision(new Vector2(x, y), 0, 0, 0);
-        _runtimeState.SetWramByte(0xd104,1); // Declared initialized state1 for this Bracelet component fixture.
+        _runtimeState.SetWramByte(0xd104,1); // declared initialized state1 for this Bracelet component fixture.
         _runtimeState.SetWramByte(0xd108,2);_runtimeState.SetWramByte(0xd109,2);
         var dimitri = _entities.Spawn<DimitriCompanionRoomEntity>(
             new DimitriCompanionSpawn(new Vector2(72, 56), ObjectDirection.Down, 0, 0x2a));
@@ -180,7 +180,7 @@ public sealed partial class ValidationRoot
         for (int y = 8; y < 128; y += 16)
         for (int x = 8; x < 160; x += 16)
             _rooms.CurrentRoom.SetPositionTileAndCollision(new Vector2(x, y), x >= 88 ? (byte)0xfe : (byte)0, 0, 0);
-        _runtimeState.SetWramByte(0xd104,1); // Declared initialized state1 for this throw/return component fixture.
+        _runtimeState.SetWramByte(0xd104,1); // declared initialized state1 for this throw/return component fixture.
         _runtimeState.SetWramByte(0xd108,2);_runtimeState.SetWramByte(0xd109,2);
         var dimitri = _entities.Spawn<DimitriCompanionRoomEntity>(
             new DimitriCompanionSpawn(new Vector2(72, 56), ObjectDirection.Down, 0, 0x2a));

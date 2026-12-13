@@ -189,11 +189,8 @@ public sealed partial class ValidationRoot
                 $"Spirit's Grave chest 4:{room:x2}/${position:x2} is not {treasure}.");
         }
 
-        // Tile $69 uses breakable-room action $8c: set the left flag in 4:1d
-        // and the opposite right flag in its dungeon-layout neighbor 4:1c.
-        // The linked flags must be committed before SND_SOLVEPUZZLE and before
-        // the Ember child deletes itself, otherwise the exception repeats from
-        // flame counter zero forever and re-entry restores the solid wall.
+        // tile $69 action $8c must persist the left flag in 4:1d and right flag in neighbor 4:1c before
+        // SND_SOLVEPUZZLE and Ember deletion. Otherwise re-entry restores the wall.
         var breakables = new BreakableTileDatabase(AgesGameContent.AssetRoot);
         FailIf(
             !breakables.TryGet(
@@ -239,7 +236,7 @@ public sealed partial class ValidationRoot
             "Room 4:1d re-entry from the left did not apply flag $08's " +
             "persistent $69->$37 wall substitution.");
 
-        // Room 4:1d's right shutter is layout tile $79 without a placed door
+        // room 4:1d's right shutter is layout tile $79 without a placed door
         // controller. replaceShutterForLinkEntering still changes the crossed
         // tile to $a0 during the destination preload, before object parsing.
         Vector2 layoutShutterCenter = new(0xe8, 0x58);
@@ -266,7 +263,7 @@ public sealed partial class ValidationRoot
         _saveData.WriteWramByte(AgesWramAddress.wGashaMaturity, (byte)maturityBeforeWall);
         _saveData.WriteWramByte(0xc660, (byte)(maturityBeforeWall >> 8));
 
-        // Every room in dungeon01 must parse completely. This catches a later
+        // every room in dungeon01 must parse completely. This catches a later
         // sub-ID accidentally being routed through a D1-only enemy handler.
         foreach (int room in dungeonRooms)
             PrepareRoom(room);
@@ -404,7 +401,7 @@ public sealed partial class ValidationRoot
             $"rng={_entities.RandomCalls - chargeRandomCalls}, " +
             $"updates={chargeUpdates}, position={chargingRope.Position}).");
 
-        // Dungeon metatile $16 uses breakable mode $28, whose effect byte
+        // dungeon metatile $16 uses breakable mode $28, whose effect byte
         // creates INTERAC_ROCKDEBRIS $06 at the broken tile center. Its state
         // 0 requests SND_BREAK_ROCK before the 4/4/4/4/terminal animation.
         Vector2 rockCenter = new(0x78, 0x38);
@@ -696,7 +693,7 @@ public sealed partial class ValidationRoot
             "Imported side-scrolling tile flags, active/below sampling, " +
             "8.8 gravity, collision masks, or jump/landing constants diverged.");
 
-        // The left entrance ladder must retain full vertical input instead of
+        // the left entrance ladder must retain full vertical input instead of
         // the ordinary side-view horizontal-only angle adjustment.
         _player.WarpTo(new Vector2(0x28, 0x08), recordSafe: false);
         _sound.ClearPlayRequestAudit();
@@ -710,7 +707,7 @@ public sealed partial class ValidationRoot
             "D1's left side-view ladder did not move Link down exactly one " +
             "pixel per update without starting gravity.");
 
-        // Stepping into empty side-view space initializes speedZ at zero,
+        // stepping into empty side-view space initializes speedZ at zero,
         // applies $24 gravity in 8.8 coordinates, ignores vertical input while
         // airborne, and snaps only the high Y byte to the floor's ninth pixel.
         _player.WarpTo(new Vector2(0x58, 0x48), recordSafe: false);
@@ -763,7 +760,7 @@ public sealed partial class ValidationRoot
             "Side-view ascent did not retain Link's prior angle and speed " +
             "after directional input was released.");
 
-        // Exercise the complete dry route: descend the left ladder, cross the
+        // exercise the complete dry route: descend the left ladder, cross the
         // lower corridor, climb the right ladder through its top tile, and
         // step onto the upper chamber floor beside the Bracelet.
         _player.WarpTo(new Vector2(0x28, 0x08), recordSafe: false);
@@ -790,7 +787,7 @@ public sealed partial class ValidationRoot
             "D1's dry side-scrolling route did not stop beside the Bracelet " +
             $"at $54,$59 (actual={_player.PrecisePosition}).");
 
-        // Side groups never resolve an uncovered edge through the aliased D1
+        // side groups never resolve an uncovered edge through the aliased D1
         // dungeon layout. Only the source edge-warp bit for the left top exit
         // may return to room 4:1b.
         _player.WarpTo(new Vector2(0xc8, 0x05), recordSafe: false);
@@ -817,7 +814,7 @@ public sealed partial class ValidationRoot
         PrepareRoom(0x20);
         ColoredCubeRoomEntity cube =
             _entities.Entities<ColoredCubeRoomEntity>().Single();
-        StepEntities(); // Source state0 publishes color/position and installs solidity.
+        StepEntities(); // source state0 publishes color/position and installs solidity.
         Image cubeImage = cube.CurrentTexture.GetImage();
         bool cubeHasBlue = false;
         bool cubeHasYellow = false;
@@ -895,7 +892,7 @@ public sealed partial class ValidationRoot
             _sound.PlayRequestsFor(SoundId.SndLightTorch) != 1,
             "Room 4:20 cube did not solve at $4a with color $82 and four matching flames.");
 
-        // Leaving clears wRotatingCubeColor with the room session. The new
+        // leaving clears wRotatingCubeColor with the room session. The new
         // flame objects must observe the reinitialized cube before their first
         // drawable frame, not after their first fixed update.
         PrepareRoom(0x1f);
@@ -909,7 +906,7 @@ public sealed partial class ValidationRoot
 
 
 
-        // Native state zero publishes force0b during scrolling preload. The
+        // native state zero publishes force0b during scrolling preload. The
         // first normal Link visit consumes it; the following state0b visit
         // initializes/decrements/moves through the source $16-update counter.
         _saveData.SetRoomFlag(4, 0x18, OracleSaveData.RoomFlag80, false);
@@ -1173,7 +1170,7 @@ public sealed partial class ValidationRoot
         _saveData.SetRoomFlag(4, 0x13, OracleSaveData.RoomFlag80, false);
         _saveData.SetRoomFlag(4, 0x13, OracleSaveData.RoomFlagItem, false);
         _sound.ClearPlayRequestAudit();
-        // Keep this independent boss encounter reproducible when unrelated
+        // keep this independent boss encounter reproducible when unrelated
         // ordinary-enemy checks above gain source-required RNG calls.
         RestoreOracleRandomForValidation(encounterRandom);
         PrepareRoom(0x13);
@@ -1288,7 +1285,7 @@ public sealed partial class ValidationRoot
                 [PuzzlePuffSpawn { Sound: SoundId.SndPoof }],
             "Pumpkin Head's body did not expose its grabbable head with " +
             "the source INTERAC_PUFF/SND_POOF disappearance effect.");
-        // The head and ghost first launch with speed -$120 and separate
+        // the head and ghost first launch with speed -$120 and separate
         // gravities. The head only joins the grabbable buffer after landing.
         for (int frame = 0; frame < 60 && pumpkin.HeadZ < 0; frame++)
             StepEntities();
@@ -1324,14 +1321,14 @@ public sealed partial class ValidationRoot
             "Pumpkin Head's shared Bracelet lift did not finish with its carried pose and SND_PICKUP.");
         StepEntities();
 
-        // Send the first head across the room. The exposed ghost's $5e
+        // send the first head across the room. The exposed ghost's $5e
         // collision row accepts a normal sword strike independently of the
         // thrown-head collision, so this cycle validates the ordinary sword
         // path without accidentally killing the ghost with its head.
         _player.Face(Vector2I.Right);
         StepEntities();
 
-        // State 3 accepts either newly pressed item button. The native entity
+        // state 3 accepts either newly pressed item button. The native entity
         // owns its body flight while the shared parent retains Link's throw.
         FailIf(
             !_playerWorld.UpdateBracelet(
@@ -1403,7 +1400,7 @@ public sealed partial class ValidationRoot
             $"(body={pumpkin.Position}, head={firstHeadLandingPosition}, " +
             $"ghostHealth={pumpkin.GhostHealth}, state={pumpkin.State}).");
 
-        // The ghost owns eight persistent health points. A thrown weight-zero
+        // the ghost owns eight persistent health points. A thrown weight-zero
         // head uses ITEM_BRACELET's three damage, so two more exposure cycles
         // are required after the level-one sword hit above.
         for (int expectedHealth = 3; expectedHealth >= 0; expectedHealth -= 3)
@@ -1530,7 +1527,7 @@ public sealed partial class ValidationRoot
             "Pumpkin Head's terminal boss-explosion frame did not retain the " +
             "enemy count for its complete source duration.");
         int pumpkinDropRandomCalls = _entities.RandomCalls;
-        // Count release, flag, setcoords, spawn, then ROM jump/Link unlock.
+        // count release, flag, setcoords, spawn, then ROM jump/Link unlock.
         StepEntities(5);
         FailIf(
             _entities.Entities<BossDeathExplosionEffect>().Count != 0 ||
@@ -1553,7 +1550,7 @@ public sealed partial class ValidationRoot
             "create the Heart Container without an item drop or RNG consumption " +
             "from its source `$ff no-drop record.");
 
-        // The room-$12 subid-$00 object owns one room count and creates five
+        // the room-$12 subid-$00 object owns one room count and creates five
         // subid-$01 hands. Each hand calls enemyDie_uncounted; only the
         // exhausted spawner decrements that count and marks the placement.
         PrepareRoom(0x12);
@@ -1655,7 +1652,7 @@ public sealed partial class ValidationRoot
             "The Wallmaster spawner recent-defeat mark did not suppress " +
             "room 4:12 on immediate re-entry.");
 
-        // Reload without the transient mark and verify delayed drop, Link
+        // reload without the transient mark and verify delayed drop, Link
         // capture, lift, and dungeon-entry warp.
         PrepareRoom(0x12);
         WallmasterCharacter wallmaster =
@@ -1712,7 +1709,7 @@ public sealed partial class ValidationRoot
             _transitions.IsTransitioning || !_player.Visible,
             "Wallmaster destination transition did not finish.");
 
-        // Exercise the complete INTERAC_ESSENCE sequence last because it
+        // exercise the complete INTERAC_ESSENCE sequence last because it
         // intentionally mutates the live validation inventory's essence bit.
         _saveData.SetRoomFlag(4, 0x11, OracleSaveData.RoomFlagItem, false);
         PrepareRoom(0x11);
@@ -1819,7 +1816,7 @@ public sealed partial class ValidationRoot
         PrepareRoom(0x11);
         DungeonEssence collectedEssence =
             _entities.Entities<DungeonEssence>().Single();
-        StepEntities(); // Native state0 recreates the persistent pedestal.
+        StepEntities(); // native state0 recreates the persistent pedestal.
         FailIf(
             !collectedEssence.Collected ||
             _currentRoom.GetTerrainInfo(new Vector2(0x78, 0x28)).Collision != 0x0f ||
@@ -1827,7 +1824,7 @@ public sealed partial class ValidationRoot
             "Collected D1 Essence re-entry did not retain subid-$01's pedestal " +
             "and packed-position $0f collision while deleting only the essence/glow.");
 
-        // Common subid-$00 species are not owned by D1. Room 4:ed is outside
+        // common subid-$00 species are not owned by D1. Room 4:ed is outside
         // the old 4:10-$25 factory gate and contains six fixed Ropes.
         PrepareRoom(0xed);
         FailIf(
@@ -1835,7 +1832,7 @@ public sealed partial class ValidationRoot
             "Common ENEMY_ROPE $10:$00 did not instantiate outside " +
             "Spirit's Grave in room 4:ed.");
 
-        // Dungeon $0b's room 4:c5 uses the same common Wallmaster handler but
+        // dungeon $0b's room 4:c5 uses the same common Wallmaster handler but
         // dungeonData0b sends Link to $ce, not Spirit's Grave entrance $24.
         FailIf(
             _rooms.DungeonMaps.GetDungeon(1).WallmasterDestinationRoom != 0x24 ||

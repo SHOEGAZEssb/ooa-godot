@@ -81,7 +81,7 @@ internal sealed class FairyHidingMinigameRoomEntity : RoomCutsceneCommandHost,
                         Context.Player.Face(Vector2I.Up);
                         TransferControl();
                     }
-                    // All three allocate, even when the child's state0 will
+                    // all three allocate, even when the child's state0 will
                     // delete it. Failure retries from index2 on the next visit.
                     for (int index = 2; index >= 0; index--)
                         if (!Owner.TrySpawnDiscoveredFairy(index)) return;
@@ -118,7 +118,7 @@ internal sealed class FairyHidingMinigameRoomEntity : RoomCutsceneCommandHost,
                 _hiddenCounter = (_hiddenCounter - 1) & 0xff;
                 if (_hiddenCounter != 0 || !LinkIsVulnerable()) return;
                 BeginMinigameInteraction(); EventResources.ScriptInput.SetScreenTransitionsDisabled(1);
-                State = 2; // Native state1 falls through to the checked reveal allocation.
+                State = 2; // native state1 falls through to the checked reveal allocation.
             }
             if (State == 2)
             {
@@ -210,7 +210,7 @@ internal sealed class FairyHidingMinigameRoomEntity : RoomCutsceneCommandHost,
             else
             {
                 Context.Entities.OnRoomWarpRequested(_data.ReturnWarp with { SourceGroup = _record.Group, SourceRoom = _record.Room });
-                // The full reload owns the remaining native control bytes.
+                // the full reload owns the remaining native control bytes.
                 RelinquishInputControl();
             }
         }

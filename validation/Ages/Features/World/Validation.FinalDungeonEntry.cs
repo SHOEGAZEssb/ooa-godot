@@ -42,7 +42,7 @@ public sealed partial class ValidationRoot
                 _runtimeState.ReadWramByte(AgesWramAddress.wDisabledObjects) != (elapsed == 0 ? 0x81 : 0) ||
                 _runtimeState.ReadWramByte(AgesWramAddress.wMenuDisabled) != (elapsed == 0 ? 0x81 : 0),
                 $"Final dungeon entry cancellation after {elapsed} updates retained resources or changed the committed flag boundary.");
-            // The caller owns the inherited raw mask before state zero runs.
+            // the caller owns the inherited raw mask before state zero runs.
             if (elapsed == 0)
             {
                 _runtimeState.SetWramByte(AgesWramAddress.wDisabledObjects, 0);

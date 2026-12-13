@@ -105,7 +105,7 @@ public sealed partial class ValidationRoot
         FailIf(!wallSeed.Finished, "Shooter wall gale failed to release its item on update $1e.");
         wallSeed.Free();
 
-        // Capture starts on the update after landing, followed by 59 held
+        // capture starts on the update after landing, followed by 59 held
         // updates and the first -2 Z step on counter2's 60th update.
         _player.WarpTo(point);
         var capture = NewSeed(_currentRoom, 0);

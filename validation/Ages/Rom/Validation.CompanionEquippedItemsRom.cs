@@ -17,7 +17,7 @@ public sealed partial class ValidationRoot
             OracleRandomState seed = _random.CaptureState();
             var rom = new SomariaRom(_saveData, seed, _currentRoom, 2, 72, 64)
                 { CompanionDispatchEnabled = true };
-            // Declared initialized mounted boundary from the native fixture:
+            // declared initialized mounted boundary from the native fixture:
             // species animation, rider ID $09 and post-object position copy.
             // Subsequent updates execute both original special-object callers,
             // ordinary Link/item dispatch after dismount, and rider copying.

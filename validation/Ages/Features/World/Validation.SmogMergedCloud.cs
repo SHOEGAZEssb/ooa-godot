@@ -20,7 +20,7 @@ public partial class ValidationRoot
             {
                 for (int tick = 1; tick <= 4; tick++)
                 {
-                    Init(enemies == 2 ? 3 : 2); // Count before expiration must not decide the form.
+                    Init(enemies == 2 ? 3 : 2); // count before expiration must not decide the form.
                     FailIf(actor.State != 0 || actor.Counter2 != 5-tick || actor.Visible || actor.CollisionEnabled ||
                         actor.Position != new Vector2(72,72) || events.Count != 0,
                         "Merged Smog must remain hidden/noncolliding through four countdown updates without choosing a form, writing tiles or consuming RNG.");

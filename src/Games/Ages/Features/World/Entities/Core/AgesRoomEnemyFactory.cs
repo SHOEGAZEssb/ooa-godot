@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-// Constructs the imported enemy handler selected by the ordered room parser or
+// constructs the imported enemy handler selected by the ordered room parser or
 // a native allocation. Slot admission, placement buffers and RNG order belong
 // to the manager and room parser, never to a second placement pass.
 internal sealed class AgesRoomEnemyFactory(RoomEntityManager owner, EnemyDatabase enemies,
@@ -448,13 +448,13 @@ internal sealed class AgesRoomEnemyFactory(RoomEntityManager owner, EnemyDatabas
             return null;
         }
 
-        // Native allocation bypasses parseObjectData and its placement RNG.
+        // native allocation bypasses parseObjectData and its placement RNG.
         // objectLoading.s:decEnemyCounterIfApplicable uses flags bit $02;
         // index $00 also leaves the source room's recent-defeat bits alone.
         var source = handler.StandaloneSource(rooms!.ActiveGroup,room,position,origin);
         if (handler.Handler == EnemyHandlerKind.Wallmaster)
         {
-            // Check room metadata before allocating a node or consuming RNG.
+            // check room metadata before allocating a node or consuming RNG.
             try { _ = ResolveWallmasterDestination(source); }
             catch (InvalidOperationException exception)
             {

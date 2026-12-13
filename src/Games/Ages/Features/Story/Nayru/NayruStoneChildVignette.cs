@@ -64,7 +64,7 @@ internal sealed class NayruStoneChildVignette : RoomCutsceneCommandHost
                     ? _database.StoneSpritePalette : _database.BoySpritePalette);
                 break;
             case 2:
-                // A live script gate returns carry clear even after scriptend;
+                // a live script gate returns carry clear even after scriptend;
                 // boyRunSubid01 still animates on an already admitted pass.
                 if (!_boyEnded || ScriptExecutionBlocked) boy.AdvanceAnimationUpdates(1);
                 break;

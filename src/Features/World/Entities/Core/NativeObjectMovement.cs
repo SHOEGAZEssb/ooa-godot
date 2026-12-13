@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-// Executed bank0 movement helpers. Pure geometry keeps using
+// executed bank0 movement helpers. Pure geometry keeps using
 // OracleObjectMovement; room-owned updates supply their authoritative WRAM.
 internal static class NativeObjectMovement
 {
@@ -49,7 +49,7 @@ internal static class NativeObjectMovement
 
     private static void Write(OracleRuntimeState? memory, int y, int x)
     {
-        if (memory is null) return; // Standalone object fixtures have no room WRAM.
+        if (memory is null) return; // standalone object fixtures have no room WRAM.
         memory.SetField("wTmpcec0", unchecked((byte)y));
         memory.SetField("wTmpcec0", unchecked((byte)(y >> 8)), 1);
         memory.SetField("wTmpcec0", unchecked((byte)x), 2);

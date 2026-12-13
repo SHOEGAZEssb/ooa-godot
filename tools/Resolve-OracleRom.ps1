@@ -1,9 +1,9 @@
-# Shared by import, import verification, validation and CI. Dot-source to use.
+# shared by import, import verification, validation and CI. Dot-source to use.
 $oracleRomToolsRoot = $PSScriptRoot
 
 function Get-OracleRomBuildPins([string]$Game = 'ages') {
     $pinsPath = Join-Path $oracleRomToolsRoot "rom-build/$Game.json"
-    # Release rebuilds may install this resolver into a tag preceding the rename.
+    # release rebuilds may install this resolver into a tag preceding the rename.
     if ($Game -eq 'ages' -and -not [IO.File]::Exists($pinsPath)) {
         $pinsPath = Join-Path $oracleRomToolsRoot 'rom-build/pins.json'
     }
@@ -35,7 +35,7 @@ function Invoke-OracleRomBuild([string]$Stage, $Pins) {
         throw 'ROM build needs Bash. On Windows install MSYS2 with git, make, python, python-yaml, curl and unzip; set OOA_ROM_BUILD_BASH to its usr/bin/bash.exe for a custom installation. Alternatively provide -Rom PATH.'
     }
     $buildScript = (Join-Path $oracleRomToolsRoot 'rom-build/build.sh').Replace('\', '/')
-    # Arguments are passed directly, never interpolated into shell code.
+    # arguments are passed directly, never interpolated into shell code.
     $log = Join-Path $Stage 'build.log'
     Write-Host "ROM build log: $log"
     $writer = [IO.StreamWriter]::new($log, $false, [Text.UTF8Encoding]::new($false))
@@ -84,15 +84,15 @@ function Resolve-OracleRom {
     $sha256 = [Security.Cryptography.SHA256]::Create()
     try { $pinHash = [BitConverter]::ToString($sha256.ComputeHash($pinBytes)).Replace('-', '').ToLowerInvariant() }
     finally { $sha256.Dispose() }
-    # Every pin participates; keep the path short for Windows source checkouts.
+    # every pin participates; keep the path short for Windows source checkouts.
     $cache = Join-Path $cacheRoot ("pins-" + $pinHash.Substring(0, 24))
     [void][IO.Directory]::CreateDirectory($cache)
-    # Separate pin caches may be initialized concurrently.
+    # separate pin caches may be initialized concurrently.
     $ignore = [IO.File]::Open((Join-Path $cacheRoot '.gdignore'),
         [IO.FileMode]::OpenOrCreate, [IO.FileAccess]::Write, [IO.FileShare]::ReadWrite)
     $ignore.Dispose()
     $path = Join-Path $cache "$Game.gbc"
-    # Serialize builders, including verification workers and independent imports.
+    # serialize builders, including verification workers and independent imports.
     # Check the ROM only under the lock so another process cannot replace it mid-read.
     $lock = $null
     $timer = [Diagnostics.Stopwatch]::StartNew()
@@ -130,7 +130,7 @@ function Resolve-OracleRom {
         if (Test-Path -LiteralPath $builtSymbols) {
             Move-Item -LiteralPath $builtSymbols -Destination ([IO.Path]::ChangeExtension($path, '.sym')) -Force
         }
-        # The stage is a fresh child of this exact cache, never a user source tree.
+        # the stage is a fresh child of this exact cache, never a user source tree.
         $resolvedStage = [IO.Path]::GetFullPath($stage)
         $resolvedCache = [IO.Path]::GetFullPath($cache).TrimEnd('\', '/') + [IO.Path]::DirectorySeparatorChar
         if (-not $resolvedStage.StartsWith($resolvedCache, [StringComparison]::OrdinalIgnoreCase)) {

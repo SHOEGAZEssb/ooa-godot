@@ -55,7 +55,7 @@ public sealed partial class ValidationRoot
             StepGameplayUpdates(11, Vector2.Zero, batched: batched);
             int randomCalls = _entities.RandomCalls;
             FailIf(intro.CurrentStage != 10, "Nayru singing did not begin after its 11-update fade.");
-            // The first replay's screen is queued for deletion until this
+            // the first replay's screen is queued for deletion until this
             // host frame ends; inspect the current event-owned screen.
             NayruSingingScreen singing = (NayruSingingScreen)typeof(NayruIntroEvent)
                 .GetField("_nayruSingingScreen", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(intro)!;
@@ -151,7 +151,7 @@ public sealed partial class ValidationRoot
             NpcCharacter boy = intro.ActorRegistry["VignetteBoy"];
             NpcCharacter lady = intro.ActorRegistry["VignetteLady"];
             int previous = 0;
-            // Independently counted from scripts.s: SPEED_100 moves $50/$50/$30,
+            // independently counted from scripts.s: SPEED_100 moves $50/$50/$30,
             // SPEED_040 applyspeed $40, then lady SPEED_280 moves $0e/$0d.
             // Movement initialization and its zero update do not translate.
             foreach ((int frame, float x, int signal) in new[]
@@ -302,7 +302,7 @@ public sealed partial class ValidationRoot
         var commands = new NayruIntroEventDatabase().Commands;
         int first = commands.ToList().FindIndex(command => command is CutsceneNativeYieldCommand { Handler: "BeginNayruSwordGift" });
         intro.CommandRunner.Start(commands, first);
-        // Arrange the already-running aftermath at its gift instruction, then
+        // arrange the already-running aftermath at its gift instruction, then
         // exercise inventory/pose/dialogue/cleanup through the application loop.
         FieldInfo stage = typeof(NayruIntroEvent).GetField("_nayruStage", BindingFlags.Instance | BindingFlags.NonPublic)!;
         stage.SetValue(intro, Enum.ToObject(stage.FieldType, 12));

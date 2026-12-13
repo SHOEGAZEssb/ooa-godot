@@ -22,7 +22,7 @@ public sealed partial class ValidationRoot
                 : _entities.Entities<SparkCharacter>().First();
             IRoomEntity adapter = whisp ? _entities.EntityAdapters<WhispRoomEntity>().First()
                 : _entities.EntityAdapters<SparkRoomEntity>().First();
-            // Only the chosen wall follower should be able to interrupt Link's charge.
+            // only the chosen wall follower should be able to interrupt Link's charge.
             foreach (var (other, _) in _entities.EnemySlots.OccupiedSlots().ToArray())
                 if (other != adapter) _entities.RetireEntity(other);
             void Place(Vector2 point)
@@ -38,7 +38,7 @@ public sealed partial class ValidationRoot
                 StepGameplayUpdates(1, Vector2.Zero, ["attack"], ["attack"]);
                 StepGameplayUpdates(17, Vector2.Zero, ["attack"], batched: batched);
                 FailIf(_player.SwordState != SwordActionState.Held, "Wall-follower melee fixture must reach a held sword.");
-                // Hit the sword's outer edge so normal enemy motion cannot
+                // hit the sword's outer edge so normal enemy motion cannot
                 // immediately damage Link and cancel the resulting poke.
                 Place(_player.GetSwordHitbox().GetCenter() + Vector2.Right * 4);
                 StepGameplayUpdates(1, Vector2.Zero, ["attack"]);
@@ -70,7 +70,7 @@ public sealed partial class ValidationRoot
             }
             FailIf(((IExpertPunchHittableRoomEntity)adapter).ApplyExpertPunch(actor.CollisionBounds, actor.Position, 99, []),
                 "Spark/Whisp mask excludes Expert Punch column$0b.");
-            // Exercise the formerly wrong level-1 spin through the complete
+            // exercise the formerly wrong level-1 spin through the complete
             // player -> post-object melee path, twice and with host batching.
             for (int repeat = 0; repeat < 2; repeat++)
             {

@@ -8,7 +8,7 @@ internal sealed partial class CompanionCreditsRoomEntity
     {
         switch(Substate)
         {
-            // The source's LD L,substate / INC(HL) retains H in ROM after
+            // the source's LD L,substate / INC(HL) retains H in ROM after
             // rst_jumpTable. That ignored ROM write does not increment state.
             case 0:goto case 1;
             case 1:

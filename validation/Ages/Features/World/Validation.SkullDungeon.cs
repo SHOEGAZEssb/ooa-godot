@@ -203,7 +203,7 @@ public sealed partial class ValidationRoot
                 rope.Position != start || !sounds.SequenceEqual(new[] { SoundId.SndFallInHole }),
                 "$10:$01 did not preserve ecom_setZAboveScreen's camera/carry clamp, speedZ=$0100 and falling sound.");
             int fallUpdates = 0;
-            // Source integrates speed before adding $0e gravity: after n
+            // source integrates speed before adding $0e gravity: after n
             // updates the displacement is 256*n + 7*n*(n-1).
             while (initialZ + 256 * fallUpdates + 7 * fallUpdates * (fallUpdates - 1) < 0) fallUpdates++;
             for (int i = 1; i < fallUpdates; i++) rope.UpdateFrame(Vector2.Zero, start + Vector2.Right * 32);
@@ -260,7 +260,7 @@ public sealed partial class ValidationRoot
         FailIf(swords.Any(enemy => enemy.Counter2 != 9),
             "Room 4:8f sword cooldown did not advance once per original update in a batched frame.");
 
-        // Source state $09 stands for exactly eight updates; the subid $01
+        // source state $09 stands for exactly eight updates; the subid $01
         // archer uses the same two RNG calls and alternate-shot gate as $00.
         var random = new OracleRandom();
         var prediction = new OracleRandom();

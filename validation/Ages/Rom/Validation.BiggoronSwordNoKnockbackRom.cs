@@ -28,7 +28,7 @@ public sealed partial class ValidationRoot
             native.Word(address + 0x0a, (int)(target.Position.Y * 256));
             native.Word(address + 0x0c, (int)(target.Position.X * 256));
 
-            // Run native state zero, water search and surfacing independently;
+            // run native state zero, water search and surfacing independently;
             // the source sprite is resident, and neither fixture attacks yet.
             int updates = 0;
             while (target.State != 0x0b && updates++ < 1024)
@@ -44,7 +44,7 @@ public sealed partial class ValidationRoot
             FailIf(!target.CollisionEnabled || native[address + 0x24] != 0x88,
                 "ENEMY$08 must surface before testing ITEMCOLLISION_BIGGORON_SWORD $07.");
 
-            // Declare flat contact geometry after the real water search. This
+            // declare flat contact geometry after the real water search. This
             // isolates collision/status behavior, not a natural bank approach.
             FillValidationRoom(0x0c, width: 10, height: 8);
             native.CopyRoom(_currentRoom);
@@ -62,7 +62,7 @@ public sealed partial class ValidationRoot
 
             void Compare()
             {
-                // Execute the actual native enemy walk and collision scan. The
+                // execute the actual native enemy walk and collision scan. The
                 // source attack pose is the observed production reserved ITEM;
                 // target health/status/animation are never resynchronized.
                 native.AdvanceEnemies(_entities.FrameCounter);
@@ -117,7 +117,7 @@ public sealed partial class ValidationRoot
                 target.InvincibilityCounter != 0 || target.Health != 35,
                 "ENEMY$08 must recover without a repeated hit and allow another completed swing.");
 
-            // A repeated ordinary attack now exercises a lethal hit, including
+            // a repeated ordinary attack now exercises a lethal hit, including
             // the intervening JUST_HIT update before native enemyDie.
             target.Health = native[address + 0x29] = 5;
             Step(1, attack: true);

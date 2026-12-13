@@ -35,7 +35,7 @@ public sealed partial class ValidationRoot
                 FailIf(actor.Active!=(rom[slot]!=0) || actor.Active && actor.TextId!=rom.Word(slot+0x32),
                     $"Ocean NPC ${record.Id:x2}:${record.SubId:x2} room${record.Group:x}:${record.Room:x2} world={world}: port text=${actor.TextId:x4}/active={actor.Active}, ROM=${rom.Word(slot+0x32):x4}/enabled=${rom[slot]:x2}.");
             }
-            // Palace text changes live, ocean text remains selected at entry,
+            // palace text changes live, ocean text remains selected at entry,
             // and deleted attendants stay deleted even after healing the king.
             _saveData.SetGlobalFlag(0x27);_saveData.SetGlobalFlag(0x30);
             for(int address=0xc5b0;address<0xcb00;address++)rom[address]=_saveData.ReadWramByte(address);

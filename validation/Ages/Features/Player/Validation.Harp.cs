@@ -148,7 +148,7 @@ public sealed partial class ValidationRoot
             "INTERAC_TIMEPORTAL at wWarpDestPos.");
 
         int initialPalette = currentsReturn.CurrentPalette;
-        // Resume the real Link/arrival handoff, then eligible portal palette
+        // resume the real Link/arrival handoff, then eligible portal palette
         // visits. A direct entity-only step retains the arrival freeze owner.
         StepGameplayUpdates(4, Vector2.Zero);
         FailIf(
@@ -210,7 +210,7 @@ public sealed partial class ValidationRoot
             "Could not arrange ITEM_HARP on A and ITEM_SWORD on B for " +
             "parent-item exclusion validation.");
 
-        // Establish a deterministic down-facing sword arc before loading the
+        // establish a deterministic down-facing sword arc before loading the
         // canonical overworld enemy room. The completed setup swing cannot
         // affect the target room or its actors.
         _player.StartSwordAttackForValidation(Vector2.Down);

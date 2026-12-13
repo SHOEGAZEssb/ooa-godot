@@ -60,7 +60,7 @@ public sealed partial class ValidationRoot
                 { Step(1, 1); Step(); }
                 FailIf(!_inventory.HasAppraisedRing(selectedRing) || rom[0xc5c0 + selected + removal] != 0xff,
                     $"{context}: appraisal failed to remove entry ${selected + removal:x2}.");
-                // State 3 leaves a hole. State 4 publishes BCD after its
+                // state 3 leaves a hole. State 4 publishes BCD after its
                 // result delay, without changing cursor or page capacity.
                 for (int limit = 0; limit < 500 && rom[0xcbce] != 0; limit++) { Step(1, 1); Step(); }
                 FailIf(rom[0xcbce] != 0 || _inventory.UnappraisedRingCount != count - removal - 1,

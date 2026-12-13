@@ -6,11 +6,9 @@ public sealed partial class ValidationRoot
     private void CompareRingFieldPixelsRom(MenuRom rom, RingMenuMode mode, ref string? previous,
         ref int[]? previousExpectedPixels, string context, bool useVram = false)
     {
-        // Native LCD register-state/interrupt mapping, not the generated ring
-        // maps: List uses rows $10/$11 at the top; both begin their window at
-        // y=$10. Signed BG addressing starts at $48 (List) or $58 (Appraisal).
-        // Optional native LCD-off DMA publishes both retained VRAM maps for
-        // window/BG scroll composition. Text and palette fades remain outside.
+        // use native LCD state. Both windows start at y=$10. List uses top rows $10/$11 and signed BG base
+        // $48 versus Appraisal $58. LCD-off DMA supplies both retained VRAM maps. Text and fades are
+        // separate.
         int startY = mode == RingMenuMode.List ? 0 : 16;
         var snapshot = new List<byte>();
         if (useVram)
@@ -98,7 +96,7 @@ public sealed partial class ValidationRoot
                 }
             }
         }
-        // Reuse only native expectations. Inspect the actual upload image on
+        // reuse only native expectations. Inspect the actual upload image on
         // every update, including changes with unchanged native map/OAM.
         byte[] pixels = actual.GetData();
         for (int y = startY; y < 88; y++)

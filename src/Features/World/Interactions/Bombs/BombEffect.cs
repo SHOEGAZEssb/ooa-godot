@@ -364,6 +364,7 @@ public partial class BombEffect : TransitionOffsetNode2D, ITerrainShadowSource
         }
     }
 
+    /// <inheritdoc/>
     public override void _Draw()
     {
         if (Finished || !Visible)

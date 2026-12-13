@@ -3,7 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
-    // Older object-only fixtures deliberately leave Link's dispatch to the
+    // older object-only fixtures deliberately leave Link's dispatch to the
     // fixture. Request consumption and state04 initialization are two updates.
     private void InitializeGetItemStateForValidation()
     {

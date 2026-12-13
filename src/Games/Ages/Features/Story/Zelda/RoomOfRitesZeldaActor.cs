@@ -108,7 +108,7 @@ internal sealed class RoomOfRitesZeldaActor : RoomCutsceneCommandHost, IRoomEnti
         if(Context.Entities.RoomOfRitesCollapse is not { } begin)throw UnsupportedCommand("CUTSCENE $0f has no ending owner");
         begin();
     }
-    public override void ScriptEnded() { } // Native Zelda remains alive after scriptend.
+    public override void ScriptEnded() { } // native Zelda remains alive after scriptend.
     internal void Cancel()
     {
         _runner.Clear();

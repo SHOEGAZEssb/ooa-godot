@@ -2,7 +2,7 @@ using System.IO;
 
 namespace Oracles;
 
-// Only memory mechanics are shared; each fixture declares its native access policy.
+// only memory mechanics are shared; each fixture declares its native access policy.
 internal abstract class RomFixture
 {
     protected readonly ReadOnlyMemory<byte> _rom;

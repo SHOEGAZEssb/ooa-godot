@@ -48,7 +48,7 @@ public sealed partial class ValidationRoot
             !keyBlock.Source.Contains("nextToKeyBlock", StringComparison.Ordinal),
             "The imported dungeon key-block $1e contract is incomplete.");
 
-        // Past overworld room $dc reuses dungeon door index $73 as ordinary
+        // past overworld room $dc reuses dungeon door index $73 as ordinary
         // scenery at $46. interactableTilesTable dispatches active-collision
         // mode 0 through @overworld, where $73 has no key-door behavior. Its
         // room-flag bit $08 is likewise an overworld flag, not a door flag.

@@ -9,7 +9,7 @@ public sealed partial class ValidationRoot
         foreach(bool batched in new[]{false,true})
         {
             var (actor,rom)=PrepareMountedCompanionRom(0x0b);
-            // Real diagonal companion motion supplies reachable fractional
+            // real diagonal companion motion supplies reachable fractional
             // words; turn while charging without moving the held position.
             StepCompanionRom(actor,rom,6,new(1,1),batched);
             StepCompanionRom(actor,rom,30,Vector2.Zero,batched);

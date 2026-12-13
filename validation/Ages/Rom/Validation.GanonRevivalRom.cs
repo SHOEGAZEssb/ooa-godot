@@ -50,7 +50,7 @@ public sealed partial class ValidationRoot
                             a.ZFixed!=unchecked((short)rom.Word(at+14))||a.Visible!=((rom[at+0x1a]&128)!=0)||a.Health!=rom[at+0x29]||
                             (int)animationCounter.GetValue(a.Animation)! !=rom[at+0x20]||a.AnimationParameter!=rom[at+0x21],
                             $"Ganon revival update{update}: state={a.State}/{rom[at+4]},counter={a.Counter}/{rom[at+6]},counter2={a.Counter2}/{rom[at+7]},visible={a.Visible}/{rom[at+0x1a]:x2},anim={a.AnimationIndex}:{animationCounter.GetValue(a.Animation)}/{rom[at+0x20]}.");
-                        // Compare base OAM pixels after the white fade has
+                        // compare base OAM pixels after the white fade has
                         // restored SPR colors; the following fade affects BG only.
                         if((a.AnimationIndex!=0||rom[0xc4ab] is 0 or 0x0b)&&phases.Add(a.AnimationIndex))
                         {

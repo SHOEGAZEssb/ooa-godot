@@ -47,7 +47,7 @@ internal sealed class CollapsingFloorRoomEntity : RoomEntityAdapter<Node2D>, IFi
             if (_freeSlot())
             {
                 spawns.Add(new ExclamationMarkSpawn(Entity.Position + new Vector2(8, -8), true));
-                // The shared exclamation factory plays the second SND_CLINK.
+                // the shared exclamation factory plays the second SND_CLINK.
             }
             return;
         }

@@ -20,7 +20,7 @@ public sealed partial class ValidationRoot
                     CompanionRuntimeState.Read(_runtimeState);
                 CompanionRuntimeState.Clear(_runtimeState, active.Id);
             }
-            // Each independent on-foot fixture replaces the prior rider too.
+            // each independent on-foot fixture replaces the prior rider too.
             _runtimeState.SetField("wLinkObjectIndex", 0xd0);
             CompanionRuntimeState.ForgetRemembered(_runtimeState);
         }
@@ -145,7 +145,7 @@ public sealed partial class ValidationRoot
             "room 0:6a scroll handoff.");
 
         Configure(prerequisite: true, state: 0, gloves: false);
-        // This later story state is only reachable after the possessed-Impa
+        // this later story state is only reachable after the possessed-Impa
         // encounter. Ricky's higher-priority room controller must not bypass
         // suppression of the completed placed $31:$00 actor.
         _saveData.SetRoomFlag(0, 0x6a, OracleSaveData.RoomFlag40);
@@ -161,7 +161,7 @@ public sealed partial class ValidationRoot
             new Vector2(0x22, 0x33));
         LoadValidationRoom(record.Group, record.Room);
 
-        StepGameplayUpdates(1, Vector2.Zero); // Placed $67 dispatch precedes the first D1 state0 visit.
+        StepGameplayUpdates(1, Vector2.Zero); // placed $67 dispatch precedes the first D1 state0 visit.
         NpcCharacter? stagedRicky = rickyEvent.RickyActor;
         FailIf(
             stagedRicky is null,

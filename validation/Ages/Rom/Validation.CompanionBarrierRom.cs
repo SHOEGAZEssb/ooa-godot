@@ -29,7 +29,7 @@ public sealed partial class ValidationRoot
             for (int address = 0xd100; address < 0xd140; address++) rom[address] = mounted[address];
             rom[0xcc2c] = 0xd1; rom[0xcc96] = 1; rom[0xccaa] = 0xff;
             rom[0xcc21] = rom[0xcc22] = 40; rom[0xcc23] = 2;
-            // Original room stream: tutorial$d0:$00 then barrier$71:$02.
+            // original room stream: tutorial$d0:$00 then barrier$71:$02.
             // Both production owners occupy the original native slots.
             rom[0xd240] = 1; rom[0xd241] = 0xd0; rom[0xd24b] = 0x38; rom[0xd24d] = 0x30;
             rom[0xd340] = 1; rom[0xd341] = 0x71; rom[0xd342] = 2;
@@ -94,7 +94,7 @@ public sealed partial class ValidationRoot
             {
                 FailIf((_saveData.ReadWramByte(0xc649) & 1) == 0,
                     "Source tutorial must finish/set bit0 after dialogue dismissal below its marker.");
-                // Replace the one live SPECIALOBJECT slot while retaining the
+                // replace the one live SPECIALOBJECT slot while retaining the
                 // initialized barrier. Its var30 text index belongs to state0.
                 const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
                 var active = (List<IRoomEntity>)typeof(RoomEntityManager).GetField("_activeEntities",flags)!.GetValue(_entities)!;

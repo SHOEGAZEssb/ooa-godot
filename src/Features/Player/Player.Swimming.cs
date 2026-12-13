@@ -3,10 +3,8 @@ namespace Oracles;
 public partial class Player
 {
 	/// <summary>
-	/// Port of the non-side-view Flippers/Mermaid linkUpdateSwimming states.
-	/// This includes Mermaid Suit impulses and normal-water linkUpdateDiving;
-	/// the transition owner may consume source-placed dive interactions.
-	/// Deep-water tile transitions remain owned by the transition subsystem.
+	/// Handles top-down Flippers and Mermaid Suit motion and diving. Transitions own deep-water tiles and
+	/// placed dive interactions.
 	/// </summary>
 	private bool TryAdvanceTopDownSwimming(
 		Vector2 input,
@@ -28,7 +26,7 @@ public partial class Player
 		ActiveTerrainInfo activeTerrain = terrainBeforeMotion ?? _world.GetActiveTerrain(Position);
 		if (!terrainBeforeMotion.HasValue)
 		{
-			// Landing reapplies linkApplyTileTypes before resuming movement.
+			// landing reapplies linkApplyTileTypes before resuming movement.
 			ApplyTopDownTerrainMotion(activeTerrain.Terrain.Type, NativeAdjacentWalls);
 			Position = OracleObjectMath.ToPixelPosition(_precisePosition);
 		}
@@ -471,7 +469,7 @@ public partial class Player
 		if (movementAllowed && !_world.MovementDisabled)
 		{
 			int inputAngle = AngleForVector(input);
-			// State 2 turns from wLinkAngle BEFORE the Flippers burst's
+			// state 2 turns from wLinkAngle BEFORE the Flippers burst's
 			// eight convergence calls, not from the lagging object angle.
 			UpdateFacingFromSideScrollAngle(inputAngle);
 			_facing = (Facing)((int)_facing | 1);
@@ -547,7 +545,7 @@ public partial class Player
 			_world.PlaySound(swimmingParameters.SwimSound);
 		}
 
-		// The transition update retains the outgoing state's C register:
+		// the transition update retains the outgoing state's C register:
 		// state1 adds +5 when installing state2's $0c counter.
 		int speedStep = _sideScrollSwimBurstState == 1
 			? swimmingParameters.BurstSpeedStep

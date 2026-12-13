@@ -36,7 +36,7 @@ public sealed partial class ValidationRoot
                 native.RandomCalls != 0 || native.Sounds.Count != 0,
                 context + ": room code must preserve RNG and select music without requesting sound.");
 
-            // Literal expectations independently retain partial minimap writes,
+            // literal expectations independently retain partial minimap writes,
             // exact flag polarity, direction gating and zero-only music reset.
             int expectedMusic = room switch
             {
@@ -68,7 +68,7 @@ public sealed partial class ValidationRoot
             ReinitializeGameplayForValidation();
             _saveData.SetGlobalFlag(GlobalFlag.IntroDone);
             _saveData.SetGlobalFlag(AgesGlobalFlag.FinishedGame);
-            // Finished progression includes Vire's source room-$40 gate.
+            // finished progression includes Vire's source room-$40 gate.
             _saveData.SetRoomFlag(4, 0xe6, 0x40);
             _saveData.SetGlobalFlag(AgesGlobalFlag.SavedNayru, false);
             void Step(int count) => StepGameplayUpdates(count, Vector2.Zero, batched: batched);
@@ -90,7 +90,7 @@ public sealed partial class ValidationRoot
                     room == (4, 0xe6) && entryActive != 0x28,
                     $"Room {room.Group:x1}:{room.Id:x2} lost its entry side effect through gameplay (batch={batched}).");
             }
-            // Resource preload and native background-only loads must not run
+            // resource preload and native background-only loads must not run
             // initializeRoom, mark the palace flag, or replace music selection.
             LoadValidationRoom(0, 0x60);
             _saveData.SetRoomFlag(1, 6, 0x10, false);
@@ -103,7 +103,7 @@ public sealed partial class ValidationRoot
                 _saveData.HasRoomFlag(1, 6, 0x10) || _sound.NativeRoomMusic != selected,
                 "Preload/background-only load must bypass room-entry side effects.");
 
-            // Use an actual fade warp, then repeat ordinary entry. Vire's
+            // use an actual fade warp, then repeat ordinary entry. Vire's
             // audible track already matches, but its zero gate still resets
             // and causes one native request for that same track.
             LoadValidationRoom(room.Group, room.Id);
@@ -141,7 +141,7 @@ public sealed partial class ValidationRoot
             int expected = !completed && direction == Vector2I.Right ? 0x35 : 0x03;
             FailIf(IsTransitioning || _sound.NativeRoomMusic != expected || _sound.ActiveMusic != expected,
                 $"Ralph $0:$39 room-pack entry must select ${expected:x2} (direction={direction}, completed={completed}, batch={batched}).");
-            // Cancelling the retained entry event by leaving must let the
+            // cancelling the retained entry event by leaving must let the
             // next room select its own assignment; direct re-entry is not rightward.
             LoadValidationRoom(0, 0x60); LoadValidationRoom(0, 0x39);
             FailIf(_sound.NativeRoomMusic != 0x03,

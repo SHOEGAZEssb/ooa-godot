@@ -71,7 +71,7 @@ public sealed partial class ValidationRoot
                     HostileEnemiesEnabled = true, HostilePartsEnabled = true };
             native.InitializeLinkGameplay(); native[0xcc2e] = 0; native[0xcc05] = 0xff;
             native.InitializeRoomInteractions(); native[0xff70] = 0;
-            // The original parser reserves all four rows before state0 can
+            // the original parser reserves all four rows before state0 can
             // delete $49:$0d, even when its visibility predicate is false.
             var npc = _entities.EntityAdapters<ForestNpcRoomEntity>().Single(entity => entity.Npc.Record.SubId == 0x0d);
             FailIf(_entities.InteractionSlots.RequireIndex(npc) != 4 || !npc.NativeInitializationPending || npc.Npc.Visible,

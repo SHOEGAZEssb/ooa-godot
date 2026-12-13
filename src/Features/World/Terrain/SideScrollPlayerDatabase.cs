@@ -224,6 +224,7 @@ internal readonly record struct SideScrollSwimmingFrame(
     int OamIndex,
     string Oam);
 
+/// <summary>Combinable terrain bits for the active and lower side-view probes.</summary>
 [Flags]
 public enum SideScrollTileType : byte
 {
@@ -236,6 +237,7 @@ public enum SideScrollTileType : byte
     LadderTop = 0x80
 }
 
+/// <summary>Jump speed and gravity use fixed-point units. Animation durations count original updates.</summary>
 public readonly record struct SideScrollPlayerParameters(
     int Gravity,
     int ReducedGravity,
@@ -260,6 +262,7 @@ public readonly record struct SideScrollPlayerParameters(
     int LandSound,
     int[] AnimationPhaseDurations);
 
+/// <summary>The active tile and lower probe can contribute different bits to the combined terrain type.</summary>
 public readonly record struct SideScrollTerrainState(
     byte ActiveTile,
     byte BelowTile,

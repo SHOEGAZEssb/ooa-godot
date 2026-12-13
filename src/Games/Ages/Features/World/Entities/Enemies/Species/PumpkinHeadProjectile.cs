@@ -32,7 +32,7 @@ internal sealed partial class PumpkinHeadProjectile : TransitionOffsetNode2D
         _zHigh = unchecked((sbyte)zHigh);
         _subId = subId;
         _createPart = createPart;
-        Position = position.Floor(); // Fresh objectCopyPosition retains zero lows.
+        Position = position.Floor(); // fresh objectCopyPosition retains zero lows.
         Visible = false;
         Name = "PumpkinHeadProjectile";
         ZIndex = ObjectDrawPriority.InFrontOfLinkZIndex;
@@ -85,7 +85,7 @@ internal sealed partial class PumpkinHeadProjectile : TransitionOffsetNode2D
                     (OracleObjectPosition.HighByte(Position.Y) + origin.First) & 255) + Position - Position.Floor();
                 for (int subId = 2; subId >= 1; subId--)
                 {
-                    // The child receives the root angle, then applies its
+                    // the child receives the root angle, then applies its
                     // own offset when its physical state0 visit is admitted.
                     if (!_createPart(new PumpkinHeadProjectileSpawn(Position.Floor(), _angle, subId))) break;
                 }

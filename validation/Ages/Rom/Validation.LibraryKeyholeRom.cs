@@ -132,7 +132,7 @@ public partial class ValidationRoot
         for (int repeat = 0; repeat < 2; repeat++)
         {
             LoadValidationRoom(group,0xa5); _player.WarpTo(new(72,72));
-            // Original $f8/$2b floor leads left from the keyhole to the
+            // original $f8/$2b floor leads left from the keyhole to the
             // midpoint of the two partial-collision doorway tiles.
             // Past $f8 grass uses SPEED_c0; present $2a/$2b floor uses
             // SPEED_100. Both source routes travel24px to the same midpoint.

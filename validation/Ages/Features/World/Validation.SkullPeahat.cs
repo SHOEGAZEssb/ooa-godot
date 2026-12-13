@@ -82,7 +82,7 @@ public sealed partial class ValidationRoot
             FailIf(_player.Position.X <= approach.Value.X, "Peahat observation must include actual movement through room geometry.");
         }
 
-        // The source has no ecom_checkHazards call: even ground-height
+        // the source has no ecom_checkHazards call: even ground-height
         // acceleration ignores lava/hole tiles while its counter remains live.
         OracleRoomData room = _world.LoadRoom(4, 0x7b);
         Vector2? hazard = null;

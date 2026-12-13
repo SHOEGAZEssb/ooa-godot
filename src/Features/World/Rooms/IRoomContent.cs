@@ -1,5 +1,6 @@
 namespace Oracles;
 
+/// <summary>Supplies game-specific room data. <see cref="RoomSession"/> owns room identity and visits.</summary>
 internal interface IRoomContent
 {
     string AssetRoot { get; }
@@ -15,6 +16,7 @@ internal interface IRoomContent
     bool HasRoom(int group, int room);
     bool RequiresRoomPackFade(int group, int sourceRoom, int targetRoom);
     RoomTexturePublicationScope DeferTexturePublication();
+    /// <summary>Builds a room from live state. Activation and entry initialization are separate calls.</summary>
     OracleRoomData LoadRoom(int group, int room, OracleSaveData save,
         OracleRuntimeState memory, long animationTick, byte toggleState);
     void ActivateRoom(OracleRoomData room);

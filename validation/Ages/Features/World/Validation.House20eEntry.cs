@@ -23,7 +23,7 @@ public sealed partial class ValidationRoot
                 StepGameplayUpdates(3, Vector2.Zero, batched: batched);
                 FailIf(!IsTransitioning || _activeGroup != 2 || _currentRoom.Id != 0x0e,
                     $"House 0:56 doorway did not begin entry to 2:0e: {_activeGroup}:{_currentRoom.Id:x2}, {_player.Position}.");
-                // Destination $03 holds the bottom anchor through the column reveal.
+                // destination $03 holds the bottom anchor through the column reveal.
                 FailIf(_player.Position != new Vector2(0x50, 0x80),
                     $"House 2:0e load retained the source position: {_player.Position}.");
                 StepGameplayUpdates(36, Vector2.Zero, batched: batched);

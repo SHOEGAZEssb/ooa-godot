@@ -1,4 +1,4 @@
-# Room $0:$65: independent copied-buffer Impa script and ROM bird/Zelda scripts.
+# room $0:$65: independent copied-buffer Impa script and ROM bird/Zelda scripts.
 $rescueHelper = Join-Path $Disassembly 'scripts/ages/scriptHelper.s'
 $rescueMain = Join-Path $Disassembly 'scripts/ages/scripts.s'
 $vireNative = Read-ImportText (Join-Path $Disassembly 'object_code/ages/interactions/vire.s')
@@ -87,7 +87,7 @@ foreach ($spec in @(
     }
     Write-CutsceneGeneratedTable((Join-Path $destination "cutscenes/zelda_rescue_$($actor.ToLower())_animations.tsv"),$rows)
 }
-# Native operands are deliberately guarded against source drift; state-zero
+# native operands are deliberately guarded against source drift; state-zero
 # gates and positions are already imported by Import-NpcData.
 $impaNative=Read-ImportText (Join-Path $Disassembly 'object_code/ages/interactions/impaInCutscene.s')
 $birdNative=Read-ImportText (Join-Path $Disassembly 'object_code/ages/interactions/bird.s')
@@ -95,7 +95,7 @@ if($impaNative -notmatch '(?ms)^@init7:.*?ld a,\$81.*?wMenuDisabled.*?wDisabledO
     $birdNative -notmatch '(?ms)^bird_runSubid4:.*?interactionAnimateAsNpc.*?bird_updateGravityAndHopWhenHitGround.*?interactionRunScript.*?cp \$68.*?inc a' -or
     (Resolve-SoundConstant 'SND_JUMP') -ne 0x53){throw 'Room $0:$65 native rescue contract changed.'}
 
-# Placed post-Ganon Zelda. The following native collapse controller is a
+# placed post-Ganon Zelda. The following native collapse controller is a
 # separate unsupported boundary, retained as a source-aware command binding.
 $ritesNative = Read-ImportText (Join-Path $Disassembly 'object_code/ages/interactions/zelda.s')
 $ritesHeaders = Read-ImportText (Join-Path $Disassembly 'data/ages/objectGfxHeaders.s')

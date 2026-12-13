@@ -2,10 +2,8 @@
 namespace Oracles;
 
 /// <summary>
-/// ENEMY_ARROW_MOBLIN $0c, MASKED_MOBLIN $20 and ARROW_SHROUDED_STALFOS $22
-/// use one native handler. It alternates cardinal
-/// SPEED_80 routes with an eight-update stand and fires PART_ENEMY_ARROW $1a
-/// on every other route change when the selected direction faces Link.
+/// Archers $0c/$20/$22 alternate SPEED_80 routes with eight idle updates. Every other turn facing Link
+/// fires PART_ENEMY_ARROW $1a.
 /// </summary>
 internal partial class ArrowMoblinCharacter : EnemyCharacter, ISwitchHookEnemy, ITerrainShadowSource
 {

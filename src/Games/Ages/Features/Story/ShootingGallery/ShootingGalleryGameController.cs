@@ -91,7 +91,7 @@ internal sealed partial class ShootingGalleryGameController
         _session.PendingResult = -1;
         _session.GameComplete = false;
         _state = 1;
-        // State 0 falls directly into state 1 on the controller's creation
+        // state 0 falls directly into state 1 on the controller's creation
         // update, so the freshly written $78 counter is decremented once.
         _counter = _record.InitialDelay - 1;
         _playSound(_record.WhistleSound);

@@ -1,6 +1,7 @@
 
 namespace Oracles;
 
+/// <summary>Indexes Ages room placements and enemy definitions for the selected room's object stream.</summary>
 public sealed class EnemyDatabase
 {
     public string AssetRoot { get; }
@@ -563,6 +564,7 @@ public sealed class EnemyDatabase
 
 }
 
+/// <summary>The perched and flight states have separate left and right animation streams.</summary>
 public readonly record struct CrowRecord(string AssetRoot, int Id, int SubId, string SpriteName, int TileBase, int Palette, int CollisionRadiusY, int CollisionRadiusX, int DamageQuarters, int Health, int SpeedRaw, string PerchedRightAnimation, string PerchedLeftAnimation, string FlightRightAnimation, string FlightLeftAnimation);
 
 

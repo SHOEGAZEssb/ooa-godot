@@ -132,7 +132,7 @@ internal sealed partial class DungeonSwitchRoomEntity : DungeonMechanicRoomEntit
             return TryQueueHit(hitbox, ItemCollisionType.SwordBeam);
         if (collision == RoomEntityItemCollision.ThrownObject)
             TryQueueHit(hitbox, ItemCollisionType.ThrownObject);
-        // Thrown objects use effect26 / LINKDMG1c and remain active.
+        // thrown objects use effect26 / LINKDMG1c and remain active.
         return false;
     }
 
@@ -175,7 +175,7 @@ internal sealed partial class DungeonSwitchRoomEntity : DungeonMechanicRoomEntit
     private bool TryQueueHit(Rect2 hitbox, int itemCollision)
     {
         if (!TryAcceptHit(hitbox, itemCollision)) return false;
-        // The collision pass publishes Part.var2a bit7. Only the following
+        // the collision pass publishes Part.var2a bit7. Only the following
         // eligible partCommon_standardUpdate dispatches switch.s with JUST_HIT.
         _pendingHit = true;
         return true;

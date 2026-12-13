@@ -2,7 +2,7 @@ using System.IO;
 
 namespace Oracles;
 
-// Original tryToBreakTile and decideItemDrop, including native allocations,
+// original tryToBreakTile and decideItemDrop, including native allocations,
 // save writes and the changed-tile queue. WRAM3 keeps its own underlying layout.
 internal sealed class TileBreakRom
 {

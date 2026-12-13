@@ -4,8 +4,7 @@ using System.Threading.Tasks;
 
 namespace Oracles;
 
-// Immutable packaged inputs are retained for the session. Mutable room layouts
-// and palette buffers always receive their own copy.
+// cache immutable pack data for the session. Copy mutable layouts and palettes per consumer.
 internal static class OracleAssetCache
 {
     private static readonly ConcurrentDictionary<string, Lazy<byte[]>> Bytes = new(StringComparer.Ordinal);
@@ -23,7 +22,7 @@ internal static class OracleAssetCache
         }, LazyThreadSafetyMode.ExecutionAndPublication)).Value;
     }
 
-    // Only file I/O and managed data run here; no nodes, images or GPU resources.
+    // only file I/O and managed data run here; no nodes, images or GPU resources.
     internal static string[] Preload(string root, CancellationToken cancellation)
     {
         if (OracleAssetPack.RootFor(root + "preload") != root)

@@ -93,7 +93,7 @@ public sealed partial class ValidationRoot
         Step(15); FailIf(boss.State!=14 || bomb.State!=3,"King Moblin failed to throw after 15 updates.");
         for(int i=0;bomb.State!=4 && i<120;i++) Step();
         FailIf(bomb.State!=4,$"King Moblin thrown bomb did not settle: ${bomb.State:x2}.");
-        // Approach the landed object over real room geometry and lift with equipped A.
+        // approach the landed object over real room geometry and lift with equipped A.
         for(int i=0;i<180 && !_player.IsCarryingObject;i++)
         {
             Vector2 target=bomb.Position+new Vector2(0,12);
@@ -128,7 +128,7 @@ public sealed partial class ValidationRoot
             int flashes=new[]{12,10,9,8,7,6}[hit];
             for(int i=0;i<500 && (bomb.Fuse!=0 || bomb.Flashes<Math.Max(0,flashes-6));i++) Step();
             FailIf(!bomb.Held,$"PART $3f exploded before return {hit}: fuse={bomb.Fuse}, flashes={bomb.Flashes}, Link={_player.Position}.");
-            // Minion bombs now travel through the room. A native hurt update
+            // minion bombs now travel through the room. A native hurt update
             // can reject A; recover before issuing the bracelet throw.
             for(int i=0;i<20 && _player.KnockbackFrames>0;i++) Step();
             _player.Face(Vector2I.Up);
@@ -152,7 +152,7 @@ public sealed partial class ValidationRoot
         Step(); FailIf(boss.State>=18,"King Moblin must consume zero-health JUST_HIT before death.");
         Step(); FailIf(boss.State!=18 || !_entities.PlayerMovementDisabled,"King Moblin death did not lock controls.");
         for(int i=0;i<700 && boss.State!=21;i++) Step();
-        // Either minion writes var33 when it exits. Their independent attack
+        // either minion writes var33 when it exits. Their independent attack
         // phases need not finish the escape on the same update.
         FailIf(boss.State!=21 || boss.Counter!=98 || !boss.EscapeSignal || !boss.Minions.Any(m=>m!.IsDead),
             $"King Moblin minions failed to signal escape: boss=${boss.State:x2}, minions={string.Join(',',boss.Minions.Select(m=>m!.State))}.");
@@ -179,7 +179,7 @@ public sealed partial class ValidationRoot
         Step();
         FailIf(!_dialogue.IsOpen,"Post-defeat warp failed to hand off to TX_2f1b without an extra arrival fade.");
         _dialogue.Close();
-        // Returning directly through the debug loader recreates the source enemy stream;
+        // returning directly through the debug loader recreates the source enemy stream;
         // normal access is removed by the destroyed keep's world layout.
         LoadValidationRoom(2,0xaf); Step();
         FailIf(_player.IsCarryingObject || _entities.PlayerMovementDisabled,"King Moblin room cancellation retained a carried bomb or control restriction.");

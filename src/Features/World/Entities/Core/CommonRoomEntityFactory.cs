@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-// Native content factories delegate common requests here. The manager retains
+// native content factories delegate common requests here. The manager retains
 // allocation, slot order, updates and retirement for both games.
 internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<SwordBeamDatabase>? swordBeamSource = null,
     RoomSession? rooms = null, Action<RickyCompanionRoomEntity,RoomEntityFrame>? rickyScriptedState = null,

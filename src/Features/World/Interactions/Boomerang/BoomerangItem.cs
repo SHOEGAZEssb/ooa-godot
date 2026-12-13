@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-// The dynamic ITEM$06 child outlives the parent throw animation. Returning
+// the dynamic ITEM$06 child outlives the parent throw animation. Returning
 // states ignore terrain and keep their collision enabled until the catch.
 internal partial class BoomerangItem : TransitionOffsetNode2D
 {
@@ -52,7 +52,7 @@ internal partial class BoomerangItem : TransitionOffsetNode2D
         _sound = sound;
         _clink = clink;
         _animation = new(this, 1);
-        // The $84e1 upload maps item tile base$4e to sprite offset zero.
+        // the $84e1 upload maps item tile base$4e to sprite offset zero.
         _animation.Load(OracleGraphicsCache.LoadTwoBitSpriteSheet(AssetRoot + $"metadata/boomerang_gfx_{subId}.bin", 64, 2),
             [_data.Animation], 0, _data.OamFlags & 7);
         Visible = false;
@@ -128,7 +128,7 @@ internal partial class BoomerangItem : TransitionOffsetNode2D
     private void BeginReturn(Vector2 linkPosition)
     {
         int target = OracleObjectMovement.Shared.RelativeAngle(Position, linkPosition);
-        // Native subtraction wraps as a byte, not as a five-bit angle.
+        // native subtraction wraps as a byte, not as a five-bit angle.
         if (Position.X > 0xf0 || Position.Y > 0xf0 || unchecked((byte)(target - Angle + 8)) >= 0x11)
             Angle = target;
         State = 2;

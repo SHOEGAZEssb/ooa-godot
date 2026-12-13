@@ -1,4 +1,4 @@
-# One common species producer; collision tables remain owned by the selected pack.
+# one common species producer; collision tables remain owned by the selected pack.
 function Add-GhiniProfile([string]$owner,[string]$name,[int[]]$values,[string]$source) {
     for ($index=0;$index -lt $values.Count;$index++) {
         $rows.Add("$owner`t$name`t$index`t$($values[$index])`t0`t$source+$($index.ToString('x2'))")

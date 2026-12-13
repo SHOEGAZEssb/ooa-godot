@@ -31,7 +31,7 @@ public sealed partial class ValidationRoot
                 FailIf(!block.IsHeld || !_player.IsCarryingObject || block.Substate != 1 ||
                     _player.BraceletLiftCollisionsDisabled != lifting,
                     "Normal input must establish the requested lifting/carrying phase.");
-                // Inject the collision pass's raw damage result; collision
+                // inject the collision pass's raw damage result; collision
                 // eligibility itself is covered by the live enemy regressions.
                 foreach (int health in new[] { 5, 1 })
                 {

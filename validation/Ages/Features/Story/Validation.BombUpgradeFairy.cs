@@ -10,7 +10,7 @@ public sealed partial class ValidationRoot
         byte Signal() => _entities.RuntimeState.ReadWramByte(AgesWramAddress.wTmpcfc0);
         NpcCharacter[] Effects(int id, int subid) => _entities.Entities<NpcCharacter>()
             .Where(n => n.Active && n.Record.Id == id && n.Record.SubId == subid).ToArray();
-        // These expectations come from scriptHelper.s and text/ages/text.yaml,
+        // these expectations come from scriptHelper.s and text/ages/text.yaml,
         // independently of the imported rows consumed by the event.
         string[] expectedTexts =
         [
@@ -37,7 +37,7 @@ public sealed partial class ValidationRoot
         foreach (Vector2 point in new[] { new Vector2(0x57,0x41), new Vector2(0x79,0x46), new Vector2(0x68,0x40), new Vector2(0x68,0x47) })
             FailIf(data.Contains(point), "$83 accepted a point outside its unsigned trigger rectangle.");
 
-        // Independently decoded from source tile pair $0e and invert:false in
+        // independently decoded from source tile pair $0e and invert:false in
         // spr_moblinflag_bomb_portal.properties, OAM $08,$04,$00,$00, OBJ3 and
         // PALH_80's OBJ6 (paletteData46a8). Var03=0 is gold at x=$5a;
         // var03=1 is silver at x=$76. Both contain 63 opaque pixels.
@@ -88,7 +88,7 @@ public sealed partial class ValidationRoot
         }
         void Approach()
         {
-            // Pass below the sign at tile $57, then walk up the center channel.
+            // pass below the sign at tile $57, then walk up the center channel.
             for (int i = 0; i < 50 && _player.Position.X > 0x68; i++) Step(1, Vector2.Left);
             for (int i = 0; i < 60 && _player.Position.Y > 0x46; i++) Step(1, Vector2.Up);
             FailIf(_player.Position.Y > 0x46 || _player.Position.X > 0x68 || _currentRoom.IsSolid(_player.Position),
@@ -199,7 +199,7 @@ public sealed partial class ValidationRoot
         {
             batched = batch;
             Load(); Start();
-            // All three confirmation returns must preserve $cfd0=0 and both bombs.
+            // all three confirmation returns must preserve $cfd0=0 and both bombs.
             Choose(0); Step(1);
             FailIf(fairy.ScriptCounter != 0, "$83 jumptable_memoryaddress must yield before the selected wait.");
             Step(1); Step(59);
@@ -230,7 +230,7 @@ public sealed partial class ValidationRoot
                 "$83 truthful branch failed its BCD refill, early flag boundary or bomb cleanup.");
             Finish();
             FailIf(!_saveData.HasGlobalFlag(data.GlobalFlag), "$83 did not persist completion after the final wait.");
-            // Repeat the actual action in the same room, then on re-entry.
+            // repeat the actual action in the same room, then on re-entry.
             Approach(); BombEffect repeated = Throw(); Step(65);
             FailIf(!repeated.Finished || fairy.HasState, "$83 replayed its reward without leaving the room.");
             Load(obtained: true, capacity: 0x30);

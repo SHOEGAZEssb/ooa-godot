@@ -132,14 +132,14 @@ public sealed partial class ValidationRoot
                 _dialogue.ShowMessage("Mermaid impulse pause.", _player.Position.Y); rom[0xcba0] = 1;
                 Step(6, direction);
                 _dialogue.Close(); rom[0xcba0] = 0;
-                Step(4, direction); Step(18, direction); // Held direction outlives the impulse.
+                Step(4, direction); Step(18, direction); // held direction outlives the impulse.
                 // SPEED_160=$37 decelerates by $05 on a five-update
                 // cadence, so sixty release updates cover even maximum speed.
                 Step(60);
                 FailIf(_player.TopDownSwimSpeedRaw != 0 || _player.TopDownSwimAngle != 0xff || Field("_topDownMermaidImpulseCounter") != 0xff,
                     "Mermaid held/released direction failed to coast to its source-derived stopped state.");
                 Step(1, (direction + 8) & 0x1f); Step(4, (direction + 12) & 0x1f);
-                Step(60); // Releasing then pressing permits a fresh impulse.
+                Step(60); // releasing then pressing permits a fresh impulse.
             }
         }
         GD.Print($"Validated clean-US Mermaid Suit sea={sea}, two-update entry, direction-edge impulses/holds/turns, diving={diving}, SWIMMERS/ZORA rings, full fixed XY/angle/speed/target/raw counters/animation, dialogue, sound/RNG and repeat through split/batched gameplay.");

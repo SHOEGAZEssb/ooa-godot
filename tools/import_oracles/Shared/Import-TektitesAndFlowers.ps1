@@ -1,4 +1,4 @@
-# Operands from the shared enemy handlers in each compiled game.
+# operands from the shared enemy handlers in each compiled game.
 foreach ($pack in @(
     @{Name='ages'; Bytes=$romBytes; Symbols=$agesSymbols; Root=$destination},
     @{Name='seasons'; Bytes=$seasonsRomBytes; Symbols=$seasonsSymbols; Root=(Split-Path $previewDestination -Parent)}

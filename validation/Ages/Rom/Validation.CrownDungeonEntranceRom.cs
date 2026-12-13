@@ -18,7 +18,7 @@ public sealed partial class ValidationRoot
             StepGameplayUpdates(2,Vector2.Zero);
             FailIf(!entrance.HasState || entrance.BlocksGameplay || Door() != 0xec || _collision.Collides(_player.Position),
                 "Crown$0:$0a must arm its placed controller above a collision-reachable floor.");
-            // Independent roomTileChangesAfterLoad07/import visual goldens.
+            // independent roomTileChangesAfterLoad07/import visual goldens.
             FailIf(_currentRoom.GetBackgroundSubtileForValidation(12,0) != 0x26 ||
                 _currentRoom.GetBackgroundSubtileForValidation(17,3) != 0x27,
                 "Closed Crown facade lost its original BG rectangle.");

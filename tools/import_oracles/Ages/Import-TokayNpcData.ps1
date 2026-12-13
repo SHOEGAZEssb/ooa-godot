@@ -1,10 +1,10 @@
-# Resolve calls, jumps, position commands and unterminated fallthroughs at
+# resolve calls, jumps, position commands and unterminated fallthroughs at
 # the same source boundary as NPC text. TX_0a20 continues into choice TX_0a21.
 $tokayScriptTexts=@{}
 foreach($id in @((0x0a00..0x0a3b)+(0x0a40..0x0a53)+(0x0a60..0x0a6c)+(0x2100..0x2106))) {
     if($allTexts.ContainsKey($id)){$tokayScriptTexts[$id]=Resolve-OceanText $id ([Collections.Generic.HashSet[int]]::new())}
 }
-# The held-item script selects an initialization snapshot once, then either
+# the held-item script selects an initialization snapshot once, then either
 # returns the item or enters one of two ROM-resident generic loops.
 $tokayHolderPath = Join-Path $Disassembly 'scripts/ages/scripts.s'
 $tokayHolderOps = [Collections.Generic.HashSet[string]]::new([string[]]@(
@@ -156,7 +156,7 @@ Write-CutsceneGeneratedTable((Join-Path $destination 'cutscenes/tokay_escape_com
         -animations @{0=(Resolve-NpcAnimation 0x48 0);2=(Resolve-NpcAnimation 0x48 2);3=(Resolve-NpcAnimation 0x48 3)} `
         -texts $tokayScriptTexts -positions $allTextPositions -bindings $tokayEscapeBindings))
 
-# Keep both hungry Tokays as independent ROM-resident scripts. Their shared
+# keep both hungry Tokays as independent ROM-resident scripts. Their shared
 # signals belong to the live companion slot, not a room-event coordinator.
 $tokayDimitriOps=[Collections.Generic.HashSet[string]]::new([string[]]@(
     'disableinput','jumpifmemoryset','setangleandanimation','showtextlowindex','ormemory',
@@ -260,7 +260,7 @@ for($i=0;$i -lt $tokayDimitriPlacements.Count;$i++) {
 }
 Write-CutsceneGeneratedTable((Join-Path $destination 'objects/tokay_dimitri_room.tsv'),$tokayDimitriRoomRows)
 
-# The two Wild Tokay managers remain ROM scripts; preserve every native
+# the two Wild Tokay managers remain ROM scripts; preserve every native
 # yield and expand the embedded generic-NPC loop at its original boundary.
 $wildOps=[Collections.Generic.HashSet[string]]@('initcollisions','jumpifroomflagset','jumpifitemobtained','checkabutton','showtextlowindex','scriptjump','asm15','disableinput','wait','writeobjectbyte','playsound','settextid','jumpifmemoryeq','showloadedtext','jumpiftextoptioneq','setanimation','enableinput','jumpifobjectbyteeq','scriptend','jumpifglobalflagset','rungenericnpclowindex','askforsecret','setglobalflag','giveitem','generatesecret')
 foreach($era in @('past','present')) {

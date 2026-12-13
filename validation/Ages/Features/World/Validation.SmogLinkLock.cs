@@ -26,7 +26,7 @@ public partial class ValidationRoot
             FailIf(_player.Position != linkPosition || cloud.ProjectileCounter != timer - 4 || shot.Position == shotPosition,
                 "Smog setup must hold Link's update while ENEMY and PART updates continue.");
 
-            // Separate death/collision lock must survive enemyBoss_beginBoss.
+            // separate death/collision lock must survive enemyBoss_beginBoss.
             typeof(RoomEntityManager).GetMethod("DisableLinkCollisionsAndMenu",flags)!.Invoke(_entities,null);
             _entities.Spawn<SmogCharacter>(new SmogEnemySpawn(new(104,104),2));
             Step();

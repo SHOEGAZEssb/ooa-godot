@@ -1,7 +1,6 @@
 namespace Oracles;
 
-// Source symbols retain their clean-US/Ages values. Keep IDs distinct from table indices,
-// masks and counters; byte-oriented asset/state APIs intentionally continue to use integers.
+/// <summary>Native special-object dispatch IDs for Link and alternate forms.</summary>
 public static class SpecialObjectId
 {
     // constants/common/specialObjects.s: SPECIALOBJECT_LINK

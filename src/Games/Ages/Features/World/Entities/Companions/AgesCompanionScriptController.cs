@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-// Content services for native Ages animal states; D1 owns their dispatch.
+// content services for native Ages animal states; D1 owns their dispatch.
 internal sealed class AgesCompanionScriptController(RoomEventContext context) : RoomCutsceneCommandHost, IRoomEvent
 {
     private RickyDatabase? _rickyCache;

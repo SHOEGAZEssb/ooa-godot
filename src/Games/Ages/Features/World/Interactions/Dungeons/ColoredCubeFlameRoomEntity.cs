@@ -66,7 +66,7 @@ internal sealed partial class ColoredCubeFlameRoomEntity : DungeonInteractionVis
             return;
         _palette = _puzzle.CubeColor & 0x7f;
         if (advanceAnimation)
-            // Native color changes replace oamFlags, retaining the single
+            // native color changes replace oamFlags, retaining the single
             // animation cursor. Keep palette renderings at the same frame.
             foreach (var palette in _palettes) palette.Advance();
         QueueRedraw();

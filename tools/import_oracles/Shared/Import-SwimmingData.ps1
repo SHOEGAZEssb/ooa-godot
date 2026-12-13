@@ -1,4 +1,4 @@
-# Resolve common swimming through each native build. Mermaid Suit operands
+# resolve common swimming through each native build. Mermaid Suit operands
 # and frames exist only in Ages' configured source.
 foreach ($pack in @(
     @{ Name = 'ages'; Bytes = $romBytes; Symbols = $agesSymbols; Root = $destination; Defines = 'ROM_AGES;AGES_ENGINE' },

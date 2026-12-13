@@ -8,7 +8,7 @@ public sealed partial class ValidationRoot
         foreach (bool batched in new[] { false, true })
         foreach (int free in new[] { 0, 1 })
         {
-            // Native object opcode8 is checked even when its owning event
+            // native object opcode8 is checked even when its owning event
             // retires immediately because ROOMFLAG_ITEM is already set.
             foreach (bool itemFlag in new[] { false, true })
             {

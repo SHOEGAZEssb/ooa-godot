@@ -29,7 +29,7 @@ public partial class ValidationRoot
             bool scrolling = false;
             try
             {
-                // These are collision-handler checks, followed by the real
+                // these are collision-handler checks, followed by the real
                 // application update loop. The boomerang parent/item path is
                 // deliberately not claimed by this regression.
                 var mask = spark ? EnemyBehaviorTables.For(AgesGameContent.AssetRoot).SparkActiveCollisions : EnemyBehaviorTables.For(AgesGameContent.AssetRoot).WhispActiveCollisions;

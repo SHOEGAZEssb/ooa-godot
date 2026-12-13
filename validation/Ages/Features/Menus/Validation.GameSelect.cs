@@ -62,7 +62,7 @@ public sealed partial class ValidationRoot
                     FailIf(logo.GetPixel(62, 70).A != 1 || logo.GetPixel(103, 68).A != 1,
                         "Ages/Seasons lettering and TM shadows must remain opaque over the panorama.");
                 }
-                // Inverted Seasons PNG shades address palette $00 in reverse;
+                // inverted Seasons PNG shades address palette $00 in reverse;
                 // paletteData4470 color $03 is RGB5 ($11,$1c,$00).
                 byte[] backgroundPalette = OracleGraphicsData.ReadBytes(
                     SeasonsGameContent.PreviewRoot + "din_bg_palette.bin", 96);
@@ -154,7 +154,7 @@ public sealed partial class ValidationRoot
                     for (int x = 0; x < 96; x++)
                         FailIf(button.GetPixel(x, y).A != 0, "Options button retained its black backdrop strip above the plank.");
                 }
-                // Use actual anchored controls at several window shapes, with no
+                // use actual anchored controls at several window shapes, with no
                 // gameplay/camera coordinates involved in either panel's bounds.
                 foreach (var size in new[] { new Vector2(480, 270), new Vector2(640, 576), new Vector2(720, 1280) })
                 {

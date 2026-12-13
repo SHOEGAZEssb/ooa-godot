@@ -115,7 +115,7 @@ public sealed partial class ValidationRoot
                 session.Save.SetRoomFlag(0,0x98,0x40); session.Save.SetRoomFlag(0,0x98,0x80,afterEvent);
                 root._scene.Dialogue.Close(); memory.SetField("wcc85",0);
                 session.DebugTravel(0,0x98);
-                // Debug travel deliberately has unrestricted placement. Reparse
+                // debug travel deliberately has unrestricted placement. Reparse
                 // through the real owner with the declared native entry mode.
                 var seed=entities.Random.CaptureState();
                 memory.SetField("wWarpDestPos",0xf0); memory.SetField("wScrollMode",1);

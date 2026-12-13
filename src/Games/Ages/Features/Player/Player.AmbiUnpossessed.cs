@@ -38,7 +38,7 @@ public partial class Player
                 if(OracleObjectMath.UpdateSpeedZ(ref _topDownAirZFixed,ref _topDownAirSpeedZ,0x18))
                 {
                     _ambiState=-1;_ambiExclaim=null;_cutsceneDrawZFixed=0;
-                    // Source changes directly to state08/substate0, rather
+                    // source changes directly to state08/substate0, rather
                     // than requesting it through checkLinkForceState.
                     _forcedState08Phase=2;NativeLinkSubstate=0;return true;
                 }

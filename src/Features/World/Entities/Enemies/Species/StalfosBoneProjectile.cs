@@ -49,7 +49,7 @@ internal partial class StalfosBoneProjectile(OracleRuntimeState movementMemory) 
     {
         if (Finished) return;
         if (State == HostileProjectileState.Initializing)
-            _healthCleared = false; // State-zero part properties overwrite the raw write.
+            _healthCleared = false; // state-zero part properties overwrite the raw write.
         if (_deletePending) { Finish(); return; }
         if (_healthCleared)
         {

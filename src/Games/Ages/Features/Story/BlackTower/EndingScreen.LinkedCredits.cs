@@ -5,7 +5,7 @@ public partial class EndingScreen
 {
     internal void InstallObjectGraphics(NpcRecord record)
     {
-        // Ordinary NPC rendering uses a resident image independently of the
+        // ordinary NPC rendering uses a resident image independently of the
         // ROM's replaceable OBJ cache slots. Use that same canonical slot here.
         var upload=new EndingScreenUpload(record.SpriteName+".png","8000",0,0,true,true,0,512);
         var image=OracleGraphicsCache.LoadImage(AgesGameContent.AssetRoot + $"gfx/{record.SpriteName}.png");

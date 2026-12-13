@@ -107,7 +107,7 @@ foreach ($subid in @(2,4,5,6,7)) {
 }
 Write-GeneratedTable((Join-Path $destination 'objects\patch_visuals.tsv'), $patchVisuals)
 $patchExplosion = $interactionGraphics['86:0']
-# Graphics index $00 retains the permanently loaded common OBJ tiles; it is
+# graphics index $00 retains the permanently loaded common OBJ tiles; it is
 # not entry zero of the dynamically loaded object-graphics table.
 $patchFixedGraphics = Read-ImportText (Join-Path $Disassembly 'data\ages\gfxHeaders.s')
 if (!$patchExplosion -or $patchExplosion.Gfx -ne 0 -or
@@ -126,7 +126,7 @@ foreach ($name in @('TREASURE_OBJECT_TUNI_NUT_01','TREASURE_OBJECT_SWORD_01','TR
     $patchRewardRows += "$name`t$($modeByte -band 7)`t$(($modeByte -band 8) -shr 3)"
 }
 Write-GeneratedTable((Join-Path $destination 'objects\patch_rewards.tsv'), $patchRewardRows)
-# Pin the native paths whose scalar operands are exported below.
+# pin the native paths whose scalar operands are exported below.
 if ($patchNative -notmatch 'ld \(hl\),60' -or
     $patchNative -notmatch '(?s)ld c,\$44.*?ld c,\$4a.*?ld c,\$75.*?ld c,\$78' -or
     $patchNative -notmatch '(?s)@extraBeetlePositions:\s+\.db \$4a \$57 \$75 \$78' -or

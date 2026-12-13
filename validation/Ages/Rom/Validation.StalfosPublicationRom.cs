@@ -29,7 +29,7 @@ public sealed partial class ValidationRoot
                     int bits=EnemyAdjacentWallResolver.Shared.Probe(p,angle,q=>_currentRoom.IsSolidForEnemyMovement(q,holesAreWalls:true)).Bitset;
                     if(terrain==0)return bits==0;
                     if(terrain==1)return bits!=0&&((bits&12)==0||(bits&3)==0);
-                    // Cardinal source octants probe only their moving axis.
+                    // cardinal source octants probe only their moving axis.
                     // Select geometric corners independently of that angle.
                     int nearby=0;for(int direction=0;direction<32;direction+=8)
                         nearby|=EnemyAdjacentWallResolver.Shared.Probe(p,direction,q=>_currentRoom.IsSolidForEnemyMovement(q,holesAreWalls:true)).Bitset;
@@ -146,7 +146,7 @@ public sealed partial class ValidationRoot
             {
                 while(actor.State==StalfosState.Jumping&&updates<60)Step(1);
                 FailIf(actor.State!=StalfosState.Deciding,"Actual item-start dodge must land before another action.");
-                // A subsequent fresh swing must publish another real parent pulse.
+                // a subsequent fresh swing must publish another real parent pulse.
                 _player.WarpTo(link);native.Word(0xd00a,(int)link.Y*256);native.Word(0xd00c,(int)link.X*256);
                 actor.Position=initial;native.Word(at+10,(int)(initial.Y*256));native.Word(at+12,(int)(initial.X*256));
                 Step(1,pressed:true);FailIf(native[at+4]!=11,"A completed dodge must accept a second actual item start.");

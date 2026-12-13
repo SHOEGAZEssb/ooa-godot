@@ -37,7 +37,7 @@ internal sealed class PostD7ActorRoomEntity : CutsceneCommandHost, IRoomEntity, 
         _counter = stoneCounter;
         _actor = NpcCharacter.CreateFromRecord(data.Actor(id, subId, position, context.Rooms.ActiveGroup, context.Rooms.CurrentRoom.Id), AgesGameContent.AssetRoot);
         _actor.SetGraphicsSourceOffset(data.SourceOffset(id, subId));
-        // Native interactionInitGraphics selects one imported animation. Use
+        // native interactionInitGraphics selects one imported animation. Use
         // its complete OAM bounds even before a script changes animation;
         // the ordinary facing compositor clips large effects to 32x32.
         _actor.SetScriptAnimation(_actor.Record.DownAnimation);
@@ -64,7 +64,7 @@ internal sealed class PostD7ActorRoomEntity : CutsceneCommandHost, IRoomEntity, 
                 Position(new(0x48, 0x50));
                 if (_context.Rooms.SaveData.HasRoomFlag(_context.Rooms.ActiveGroup, _context.Rooms.CurrentRoom.Id, 0x80))
                     Finish();
-                // Subid $04 adds zero. getThisRoomFlags redirected HL to
+                // subid $04 adds zero. getThisRoomFlags redirected HL to
                 // room flags, so this leaves the actor's animation phase alone.
                 break;
             case 0x4d:

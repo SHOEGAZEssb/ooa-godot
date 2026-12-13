@@ -16,7 +16,7 @@ public sealed partial class ValidationRoot
             _inventory.GiveTreasure(TreasureId.Shield, 1);
             _inventory.EquipA(primary ? TreasureId.Shield : 0);
             _inventory.EquipB(primary ? 0 : TreasureId.Shield);
-            // Bounded terrain fixture: source water metatile $fa and collision
+            // bounded terrain fixture: source water metatile $fa and collision
             // $10 in a basin approached from a walkable neighboring metatile.
             // Neither runtime nor native Link starts inside the water.
             ConfigureValidationRoomTiles((x, y) =>

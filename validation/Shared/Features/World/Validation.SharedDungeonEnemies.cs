@@ -35,7 +35,7 @@ public sealed partial class ValidationRoot
         native[0xff94] = seed.Rng1;
         native[0xff95] = seed.Rng2;
 
-        // Both $4:56 spawners must be live before either runs. The second
+        // both $4:56 spawners must be live before either runs. The second
         // head can reuse the first spawner's earlier page and miss this pass.
         // Isolate each other species at a fixed placement for motion tests.
         (byte Y, byte X)[] placements = id == EnemyId.Moldorm ? [(0x68, 0x78), (0x58, 0x98)] : [(0x58, 0x78)];
@@ -151,7 +151,7 @@ public sealed partial class ValidationRoot
         }
         else
         {
-            // A zero flight counter wraps through all 256 updates before landing.
+            // a zero flight counter wraps through all 256 updates before landing.
             const int longestFlight = 2 + 127 + 256 + 128;
             Step(id == EnemyId.Peahat ? longestFlight + 1 : 160, Vector2.Zero);
         }

@@ -25,7 +25,7 @@ internal sealed partial class LightableTorchRoomEntity : Node2D,
     public bool UpdatesDuringRoomEntityFreeze => !_initialized;
     internal int PackedPosition { get; }
     internal bool HitPending => _hit;
-    public int CollisionZ => 0; // Native getFreePartSlot clears the torch's Z bytes.
+    public int CollisionZ => 0; // native getFreePartSlot clears the torch's Z bytes.
     internal Rect2 CollisionBounds => new(
         Position - new Vector2(_data.TorchRadiusX, _data.TorchRadiusY),
         new Vector2(_data.TorchRadiusX * 2, _data.TorchRadiusY * 2));

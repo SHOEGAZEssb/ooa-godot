@@ -63,12 +63,12 @@ internal sealed class BusinessScrubRoomEntity
             Texture = bushTexture,
             Centered = true,
             Position = Vector2.Zero,
-            // Subid $80 remains at visible priority $80 while the scrub's
+            // subid $80 remains at visible priority $80 while the scrub's
             // priority changes relative to Link, keeping the bush in front.
             ShowBehindParent = false
         };
         npc.AddChild(_bush);
-        // State zero has selected the hidden scrub frame and initialized its
+        // state zero has selected the hidden scrub frame and initialized its
         // visible $ce:$80 bush child; both are now safe to present.
         npc.ShowInitializedPresentation();
     }

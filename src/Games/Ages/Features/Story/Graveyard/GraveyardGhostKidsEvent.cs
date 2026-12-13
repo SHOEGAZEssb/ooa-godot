@@ -2,10 +2,8 @@
 namespace Oracles;
 
 /// <summary>
-/// Runs INTERAC_BOY $3c:$03/$04 and INTERAC_BOY_2 $3f:$02 in their room-object
-/// order. The original uses three native handlers and three scripts sharing
-/// wTmpcfc0.genericCutscene.cfd1, so this deliberately remains a concurrent
-/// native state machine rather than a flattened command stream.
+/// Actors $3c:$03/$04 and $3f:$02 synchronize through wTmpcfc0.genericCutscene.cfd1. Run their scripts
+/// concurrently in room-object order.
 /// </summary>
 internal sealed class GraveyardGhostKidsEvent : IRoomEntryEvent
 {

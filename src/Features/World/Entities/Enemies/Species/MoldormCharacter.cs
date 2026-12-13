@@ -1,9 +1,7 @@
 
 namespace Oracles;
 
-/// <summary>
-/// ENEMY_MOLDORM $4f:$01 head. Its two linked tails have their own ENEMY slots.
-/// </summary>
+/// <summary>ENEMY_MOLDORM $4f:$01 head. Its two linked tails have their own ENEMY slots.</summary>
 internal partial class MoldormCharacter : EnemyCharacter
 {
     internal override bool InitializationPending => State == 0;
@@ -193,7 +191,7 @@ internal partial class MoldormCharacter : EnemyCharacter
 
     protected override void CompleteKnockbackDeath()
     {
-        KillRelatedParts?.Invoke(this); // Clean-US moldorm.s intentionally targets PART slots, not its tails.
+        KillRelatedParts?.Invoke(this); // clean-US moldorm.s intentionally targets PART slots, not its tails.
         base.CompleteKnockbackDeath();
     }
 

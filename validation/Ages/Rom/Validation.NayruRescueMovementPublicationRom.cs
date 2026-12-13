@@ -39,7 +39,7 @@ public sealed partial class ValidationRoot
                 var context=SomariaPrivate<RoomEventContext>(_roomEvents,"_context");
                 var actor=new NayruRescueActorRoomEntity(context,data,profile.Id,profile.Sub,new(8.25f,8.5f));
                 _entities.AddEntity(actor);
-                // Explicit initialized script boundary; initializer, jump setup
+                // explicit initialized script boundary; initializer, jump setup
                 // and surrounding story signals remain covered by scene tests.
                 F1Set(actor,"<State>k__BackingField",1);
                 F1Set(actor,"<Substate>k__BackingField",profile.Id is 0x3c or 0x3d || profile.Script.EndsWith("ending",StringComparison.Ordinal)?2:0);
@@ -102,7 +102,7 @@ public sealed partial class ValidationRoot
             int at=0xd040+_entities.InteractionSlot(actor.Node)*256;
             native[at]=1;native[at+1]=(byte)id;native[at+2]=(byte)sub;native[at+3]=(byte)(family==0?9:0);
             StepGameplayUpdates(1,Vector2.Zero,afterUpdate:()=>native.UpdateGameplay(0,0,255,_entities.FrameCounter));
-            // Isolate the moving primary. Mirror/linked-sword presentation is
+            // isolate the moving primary. Mirror/linked-sword presentation is
             // checked by existing scene validations, not this shared call.
             F1Retain(actor);
             for(int slot=0;slot<16;slot++){int other=0xd040+slot*256;if(other!=at)native[other]=0;}
@@ -130,7 +130,7 @@ public sealed partial class ValidationRoot
                 int previousX=native.Word(at+12),previousY=native.Word(at+10),previousZ=native.Word(at+14);bool previouslyLive=native[at]!=0;
                 native.UpdateGameplay(0,0,255,_entities.FrameCounter,afterInteractions:()=>{for(int i=0;i<4;i++)expected[i]=native[0xcec0+i];});updates++;
                 if(native[at]!=0&&(previousX!=native.Word(at+12)||previousY!=native.Word(at+10)))movements++;
-                // Departure applies speed before interactionDelete clears the slot.
+                // departure applies speed before interactionDelete clears the slot.
                 if(family==2&&previouslyLive&&native[at]==0)movements++;
                 if(previousZ!=0&&native.Word(at+14)==0)landings++;
                 FailIf(actor.Finished!=(native[at]==0)||!actor.Finished&&(

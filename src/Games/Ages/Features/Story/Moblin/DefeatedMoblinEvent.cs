@@ -30,7 +30,7 @@ internal sealed class DefeatedMoblinEvent : RoomCutsceneCommandHost, IRoomEntryE
     {
         if(!_active)return;
         bool remoteUpdated=false;
-        // Live $d2-$df scan: children in earlier freed slots wait until the
+        // live $d2-$df scan: children in earlier freed slots wait until the
         // next update; later children initialize during this same pass.
         for(int slot=2;slot<16;slot++)
         {

@@ -2,7 +2,7 @@ using System.Buffers;
 
 namespace Oracles;
 
-// A scoped membership snapshot. Each nested scan owns its own rented array,
+// a scoped membership snapshot. Each nested scan owns its own rented array,
 // so callbacks may mutate the live list or enter another collision scan.
 internal readonly ref struct RoomEntitySnapshot
 {

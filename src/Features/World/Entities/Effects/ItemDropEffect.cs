@@ -2,14 +2,9 @@
 namespace Oracles;
 
 /// <summary>
-/// PART_ITEM_DROP ($01). Top-down drops use vertical 8.8 Z motion; shovel
-/// drops additionally copy Link's angle and SPEED_a0 until they finish
-/// bouncing. In side-scrolling rooms ordinary drops skip that bounce state
-/// and apply the same signed 8.8 speed directly to their Y coordinate.
-/// ITEM_DROP_FAIRY uses the global RNG and imported velocity table while
-/// rising and roaming; it enters state 2 as soon as zh crosses $fa instead of
-/// falling back to the ground. Active drops wait for 240 alternating-frame
-/// countdown ticks.
+/// PART_ITEM_DROP ($01) bounces in Z, or moves directly in Y in side view. Shovel drops retain angle and
+/// SPEED_a0 until landing. Fairies use shared RNG and enter state 2 at the $fa height crossing. Expiry
+/// counts 240 alternate frames.
 /// </summary>
 public partial class ItemDropEffect : TransitionOffsetNode2D, ITerrainShadowSource
 {
@@ -253,7 +248,7 @@ public partial class ItemDropEffect : TransitionOffsetNode2D, ITerrainShadowSour
             ZIndex = ObjectDrawPriority.InFrontOfLinkZIndex;
             if (IsSideScrolling())
             {
-                // State 0 increments Part.state twice in a side-scrolling
+                // state 0 increments Part.state twice in a side-scrolling
                 // tileset, enables collision, and starts counter1 immediately.
                 // zh is retained; objectUpdateSpeedZ_sidescroll will apply
                 // speedZ to the object's Y word beginning next update.
@@ -398,6 +393,7 @@ public partial class ItemDropEffect : TransitionOffsetNode2D, ITerrainShadowSour
         }
     }
 
+    /// <inheritdoc/>
     public override void _Draw()
     {
         if (Finished)
@@ -598,7 +594,7 @@ public partial class ItemDropEffect : TransitionOffsetNode2D, ITerrainShadowSour
             return;
         }
 
-        // The $ff boundary result falls through into chooseRandomFairyMovement;
+        // the $ff boundary result falls through into chooseRandomFairyMovement;
         // ordinary solid collisions still jump to objectApplySpeed in state 2.
         if (IsOutsideRoom(Position + FairyFrontOffset()))
             ChooseRandomFairyMovement();

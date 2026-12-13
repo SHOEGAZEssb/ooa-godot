@@ -12,7 +12,7 @@ internal sealed class DebugObjectCatalog
             .OrderBy(handler => handler.Id).ThenBy(handler => handler.SubId)
             .Select(handler => new DebugObjectEntry(handler.Id, handler.SubId,
                 handler.EnemyName.Replace("ENEMY_", "").Replace('_', ' '),
-                // Room-owned native actors remain available to their producers.
+                // room-owned native actors remain available to their producers.
                 handler.SupportsStandaloneConstruction && handler.Handler is not
                     (EnemyHandlerKind.TargetCartCrystal or EnemyHandlerKind.GreatFairy),
                 handler.Source))

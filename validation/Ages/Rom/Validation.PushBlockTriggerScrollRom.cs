@@ -20,7 +20,7 @@ public partial class ValidationRoot
             StepSomariaMotionRom(rom,9,batch,8);
             var data = new DungeonMechanicDatabase();
             var source = data.GetRoomRecords(4,0x0c).Single(row => row.Id == 0x13);
-            // Declare the outgoing controller after the last object pass.
+            // declare the outgoing controller after the last object pass.
             // Original incoming parsing/scroll coordinates have separate
             // comparisons; this fixture isolates the owner's dispatch gates.
             var trigger = new PushBlockTriggerRoomEntity(source,_currentRoom,data,() => _entities.RoomEnemyCount,

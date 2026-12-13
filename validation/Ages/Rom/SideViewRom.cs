@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-// Bounded clean-US Link dispatch followed by the actual ordered interaction
+// bounded clean-US Link dispatch followed by the actual ordered interaction
 // pass. Native terrain, ladder, swim, pit, platform and bubble code executes;
 // the fixture supplies a room, save, RNG and host input, without CPU timing.
 internal sealed class SideViewRom
@@ -75,7 +75,7 @@ internal sealed class SideViewRom
         // code/specialObjects.s: Link consumes the preceding interaction rider
         // before the tail clears it. Climbing is cleared before Link dispatch.
         _rom.UpdateSpecialObjectPrelude();
-        this[0xcc68] = 0; // After the omitted empty companion slot.
+        this[0xcc68] = 0; // after the omitted empty companion slot.
         CallLink(0x49b6);
         CallLink(0x4279);
         this[0xcc96] = this[0xcc98];

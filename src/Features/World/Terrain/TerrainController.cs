@@ -1,6 +1,7 @@
 
 namespace Oracles;
 
+/// <summary>Samples Link's active terrain and delegates jump admission to the selected room rules.</summary>
 public sealed class TerrainController
 {
     private string AssetRoot => _rooms.AssetRoot;
@@ -37,6 +38,7 @@ public sealed class TerrainController
         return GetActiveTerrain(playerPosition).Terrain;
     }
 
+    /// <summary>Samples five pixels below Link's floored position with byte wrap on both axes.</summary>
     public ActiveTerrainInfo GetActiveTerrain(Vector2 playerPosition)
     {
         OracleRoomData room = _rooms.CurrentRoom;
@@ -273,6 +275,7 @@ public sealed class TerrainController
     }
 }
 
+/// <summary>Sample and center use room pixels. PackedPosition uses metatile Y/X nibbles.</summary>
 public readonly record struct ActiveTerrainInfo(
     TerrainInfo Terrain,
     Vector2 SamplePoint,

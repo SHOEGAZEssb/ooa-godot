@@ -26,7 +26,7 @@ internal sealed partial class CompanionBarrierRoomEntity : Node2D,
     public bool Finished { get; private set; }
     internal int State => _state;
     internal CompanionBarrierRecord Record => _record;
-    // Ordered leading placements can join the native pool without assuming
+    // ordered leading placements can join the native pool without assuming
     // allocations for earlier source objects whose owners are still logical.
     public bool UpdatesDuringDialogue => _state == 0;
     public bool UpdatesDuringRoomEntityFreeze => _state == 0;
@@ -82,7 +82,7 @@ internal sealed partial class CompanionBarrierRoomEntity : Node2D,
         if (Finished)
             return;
 
-        // The dispatcher decides eligibility first: initialized barriers
+        // the dispatcher decides eligibility first: initialized barriers
         // remain frozen during text, while pending state0 still reaches this
         // entry gate. IsDying is the existing owner of wLinkDeathTrigger.
         if (frame.Player.IsDying)

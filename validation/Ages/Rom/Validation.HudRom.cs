@@ -6,7 +6,7 @@ public sealed partial class ValidationRoot
 {
     private void ValidateHudRom()
     {
-        // Probe the actual composed tilemap, before rasterization. This private
+        // probe the actual composed tilemap, before rasterization. This private
         // method has no production operation equivalent to reading WRAM tiles.
         var buildMap = typeof(Hud).GetMethod("BuildStatusMap", BindingFlags.Instance | BindingFlags.NonPublic)!;
         foreach (int maximum in new[] { 12, 28, 32, 56, 60, 64 })
@@ -93,7 +93,7 @@ public sealed partial class ValidationRoot
             rom.LoadCommonGraphics(_runtimeState.FrameCounter);
             sounds.Clear();
             rom.ClearSounds();
-            Step(8); // Resume on global phase, after seven frozen updates.
+            Step(8); // resume on global phase, after seven frozen updates.
             _hud.HideStatusBar();
             rom[0xcbe7] = 0xff;
             _inventory.AddRupees(3);

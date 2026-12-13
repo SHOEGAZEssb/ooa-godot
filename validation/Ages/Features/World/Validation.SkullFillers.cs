@@ -24,7 +24,7 @@ public sealed partial class ValidationRoot
             _inventory.GiveTreasure(TreasureId.Sword, 2); _inventory.EquipA(TreasureId.Sword);
             _player.WarpTo(Point(chest+16));
             FailIf(_collision.Collides(_player.Position), "Fill chest must be approached from its original southern floor.");
-            // Declare completed floor writes; the ROM comparison covers filling.
+            // declare completed floor writes; the ROM comparison covers filling.
             // Keep the original chest collection and room re-entry handoff.
             _player.SetBraceletLiftCollisionsDisabled(true);
             for (int wait = 0; wait < 8 && _entities.Entities<EnemyCharacter>().Any(enemy => enemy.Health > 0); wait++)

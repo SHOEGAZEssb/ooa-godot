@@ -8,7 +8,7 @@ public sealed partial class ValidationRoot
         foreach (var type in typeof(IRoomEntity).Assembly.GetTypes().Where(type =>
             type.IsClass && !type.ContainsGenericParameters && typeof(IRoomEntity).IsAssignableFrom(type)))
         {
-            // A subclass property must not silently leave an inherited interface default in use.
+            // a subclass property must not silently leave an inherited interface default in use.
             if (type.GetProperty(nameof(IRoomEntity.NativePool))?.GetMethod is not { } getter) continue;
             var mapping = type.GetInterfaceMap(typeof(IRoomEntity));
             int index = Array.IndexOf(mapping.InterfaceMethods, contract);
@@ -39,7 +39,7 @@ public sealed partial class ValidationRoot
             FailIf(string.Join(',', trace) != "E,P,I,L",
                 "Declared native objects must run in ENEMY/PART/INTERACTION order before logical owners.");
 
-            // A bound source page remains authoritative even for a logical observer.
+            // a bound source page remains authoritative even for a logical observer.
             _entities.Clear(); trace.Clear();
             var bound = new NativeCategoryProbe(NativeObjectPool.None, () => trace.Add("B"));
             _entities.PartSlots.Bind(bound, 3);

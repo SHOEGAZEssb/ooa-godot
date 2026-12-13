@@ -63,7 +63,7 @@ internal sealed partial class WaterTektiteCharacter : EnemyCharacter
                     Speed = _behavior.Speeds[Counter >> 2];
                     var walls = EnemyAdjacentWallResolver.Shared.Probe(Position, Angle, IsWaterWall);
                     _movement.MoveGivenAdjacentWalls(Angle, Speed, walls);
-                    // Only room collision-buffer $ff boundaries turn it around.
+                    // only room collision-buffer $ff boundaries turn it around.
                     Angle = EnemyAdjacentWallResolver.Shared.BounceAngle(Position, Angle,
                         point => point.X < 0 || point.Y < 0 || point.X >= _room.Width || point.Y >= _room.Height);
                 }
@@ -111,7 +111,7 @@ internal sealed partial class WaterTektiteCharacter : EnemyCharacter
 
     private bool IsWaterWall(Vector2I point)
     {
-        // The original probes wrap bytes before forming the 16-byte-stride
+        // the original probes wrap bytes before forming the 16-byte-stride
         // storage position; do not substitute collision or room-boundary tests.
         int packed = (point.Y & 0xf0) | ((point.X & 0xff) >> 4);
         if ((packed & 15) >= _room.WidthInTiles || (packed >> 4) >= _room.HeightInTiles)

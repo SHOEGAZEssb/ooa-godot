@@ -1,4 +1,4 @@
-# Rooms 2:1e and 2:1f Rafton sequence. The left-hand interaction chooses one
+# rooms 2:1e and 2:1f Rafton sequence. The left-hand interaction chooses one
 # of five source behaviours from D2/rope/global/chart state and eventually
 # walks into the right room. The right-hand interaction owns the post-D3
 # Magic Oar trade and ROOMFLAG_ITEM reward persistence.
@@ -294,7 +294,7 @@ foreach ($fallthrough in $raftonFallthroughs) {
             "TX_$($fallthrough.Destination.ToString('x4'))."
     }
 
-    # The source has no $00 terminator. Resolve its final newline command
+    # the source has no $00 terminator. Resolve its final newline command
     # before adjoining the next text so the dialogue parser cannot read the
     # newline escape and the destination's first character as one command.
     $sourceText = $allTexts[$fallthrough.Source]
@@ -592,7 +592,7 @@ Write-CutsceneGeneratedTable(
     ))
 Copy-GeneratedFile 'gfx\common\spr_raft.png' 'gfx\spr_raft.png'
 
-# Native animation cursors retain frame identity across live-slot reconstruction.
+# native animation cursors retain frame identity across live-slot reconstruction.
 $raftNativeFrameRows = [Collections.Generic.List[string]]::new()
 $raftNativeFrameRows.Add("# kind`tanimation`tframe`tnext-pointer`toam-pointer`tsource")
 foreach ($spec in @(
@@ -632,7 +632,7 @@ Write-CutsceneGeneratedTable(
     (Join-Path $destination 'cutscenes/raft_animation_state.tsv'),
     $raftNativeFrameRows)
 
-# Past ocean room $1:$a8 contains INTERAC_RAFTWRECK_CUTSCENE $9b:$00.
+# past ocean room $1:$a8 contains INTERAC_RAFTWRECK_CUTSCENE $9b:$00.
 # The script moves wLinkObjectIndex (the mounted SPECIALOBJECT_RAFT), while
 # native substates own the two lightning-flash waits and the final warp.
 $raftwreckSource = Read-ImportText (
@@ -844,7 +844,7 @@ $lightningFrames = @([regex]::Matches(
     '\.db \$(?<duration>[0-9a-f]{2}) \$[0-9a-f]{2} \$(?<parameter>[0-9a-f]{2})') |
     ForEach-Object { "$($_.Groups['duration'].Value):$($_.Groups['parameter'].Value)" }) -join ','
 
-# Both completed flash substates select $78 in the executed code. The call to
+# both completed flash substates select $78 in the executed code. The call to
 # interactionIncSubstate changes $03->$04 and $05->$06 before `ldi a,(hl)`;
 # neither post-increment value satisfies `cp $03`, so the literal $5a lane is
 # unreachable here.

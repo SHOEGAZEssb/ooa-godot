@@ -35,7 +35,7 @@ public partial class ValidationRoot
                 _player.Position != before || _player.InvincibilityFrames != -11 ||
                 !_player.RejectsOrdinaryScreenTransition,
                 "Linkstate$d must initialize immediately on the forced-state update and cancel parent input.");
-            // Emulate only the enemy's later objectCopyPosition write. The
+            // emulate only the enemy's later objectCopyPosition write. The
             // enemy capture/duration/shield-loss handler is tested separately
             // when registered; this scenario isolates Link's state machine.
             _player.SetScriptedPosition(before + new Vector2(0.75f,0.25f));

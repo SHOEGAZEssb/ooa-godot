@@ -59,7 +59,7 @@ internal sealed partial class VolcanoRock : TransitionOffsetNode2D
                 _animation.SetAnimation(1); Visible = true;
                 break;
             case 1:
-                // Byte test occurs BEFORE integration. Launch only changes Z;
+                // byte test occurs BEFORE integration. Launch only changes Z;
                 // the random angle is consumed even though X/Y stay stationary.
                 if (((((int)Position.Y + Z + 8) & 0xff)) < 0xf8)
                     OracleObjectMath.UpdateSpeedZ(ref _zFixed, ref _speedZ, 0x10);

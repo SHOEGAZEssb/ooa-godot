@@ -11,7 +11,7 @@ public sealed partial class ValidationRoot
             ReinitializeGameplayForValidation(); _saveData.SetGlobalFlag(GlobalFlag.IntroDone, false);
             _saveData.SetRoomFlag(0, 0x39, 0x80, false); LoadValidationRoom(0, 0x39);
             var owner = _roomEvents.Get<NayruIntroEvent>(); var bear = owner.ActorRegistry["Bear"];
-            // Declare the four preceding conversations; approach the remaining
+            // declare the four preceding conversations; approach the remaining
             // bear through this room's actual geometry and central A routing.
             F1Set(owner, "_nayruAudienceMask", 0x0f);
             _player.WarpTo(new(88, 96));
@@ -80,7 +80,7 @@ public sealed partial class ValidationRoot
                 SomariaPrivate<OracleObjectPosition>(owner, "_bearObjectPosition").YFixed != 0x2880,
                 "The original bear conversation must perform31 half-pixel moves, retain$80 low Y, and openTX5703 after the source settle waits.");
             _dialogue.Close(); native[0xcba0] = 0; Step(2, Vector2.Zero);
-            // Repeat the central interaction from the now-open path. No second
+            // repeat the central interaction from the now-open path. No second
             // walk occurs once the source room flag is set.
             Step(18, Vector2.Up, 0x40, 0);
             Step(1, Vector2.Zero, 1, press: true);

@@ -43,7 +43,7 @@ public partial class ValidationRoot
                     _currentRoom.GetTerrainInfo(new(x+1,y+5)).Hazard == HazardType.None)
                     corner = new(x,y);
             FailIf(corner is null, $"Room4:{room:x2} must provide a native upper-only right-wall probe.");
-            if (id == 0x32) corner = new(24,0); // Screen-boundary-only upper X probe.
+            if (id == 0x32) corner = new(24,0); // screen-boundary-only upper X probe.
             for (int repeat = 0; repeat < 2; repeat++)
             {
                 actor.Position = corner!.Value;
@@ -60,7 +60,7 @@ public partial class ValidationRoot
                 }
                 finally { _entities.TextActiveSource = text; }
                 Step(2);
-                // The $0060 corner slide sets hFF8D only below SPEED_140.
+                // the $0060 corner slide sets hFF8D only below SPEED_140.
                 // Resting Keese retains state0's $45 and ends recoil early.
                 bool stopsEarly = actor is KeeseCharacter;
                 FailIf(stopsEarly && ((KeeseCharacter)actor).Speed != 0x45,
@@ -73,7 +73,7 @@ public partial class ValidationRoot
             {
                 typeof(EnemyCharacter).GetProperty("KnockbackCounter",flags)!.SetValue(red,0);
                 red.InvincibilityCounter = 0;
-                // Isolate the two native speed writes without following a
+                // isolate the two native speed writes without following a
                 // room route. Waiting must preserve whichever was last written.
                 var zolState = typeof(ZolCharacter).GetField("_state",flags)!;
                 var zolCounter = typeof(ZolCharacter).GetField("_counter1",flags)!;

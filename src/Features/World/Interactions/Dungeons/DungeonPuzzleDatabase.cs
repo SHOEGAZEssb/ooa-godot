@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-// Shared native push, shutter, button and staircase parameters.
+// shared native push, shutter, button and staircase parameters.
 internal class DungeonPuzzleDatabase
 {
     private readonly string _root;

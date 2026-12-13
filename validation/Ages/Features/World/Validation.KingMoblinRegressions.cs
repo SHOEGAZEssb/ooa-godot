@@ -12,7 +12,7 @@ public sealed partial class ValidationRoot
             void Step(int count=1) => StepGameplayUpdates(count,Vector2.Zero,batched:batch);
             LoadValidationRoom(2,0xaf); _player.WarpTo(new Vector2(24,88)); Step();
             var boss=_entities.Entities<KingMoblinBoss>().Single();
-            // Arrange zero health with a closed source collision gate. The
+            // arrange zero health with a closed source collision gate. The
             // @dead return must prevent even state8's animation/intro dispatch.
             _player.SetBraceletLiftCollisionsDisabled(true);
             boss.Health=0; boss.InvincibilityCounter=3;
@@ -28,7 +28,7 @@ public sealed partial class ValidationRoot
             Step();
             FailIf(boss.State!=0x13 || boss.Position.Y!=11 || _entities.ScreenShakeCounter!=59,
                 "King Moblin death must enter bounce/shake on update seven at Y=$0b.");
-            // Let actual minion attack states observe the shared shake, then
+            // let actual minion attack states observe the shared shake, then
             // inspect their escape hop's source fallthrough, marks and signal.
             // This fixture starts before the fight: initialize each through
             // the same state2 entry written by kingMoblin_stateA.
@@ -73,7 +73,7 @@ public sealed partial class ValidationRoot
                 !_saveData.HasGlobalFlag(AgesGlobalFlag.MoblinsKeepDestroyed),
                 "King Moblin final counter update must request a fade while retaining its outgoing sprite.");
 
-            // Exercise state14's source fallback with no minion escape signal.
+            // exercise state14's source fallback with no minion escape signal.
             // Clearing the collision bit and writing wDisabledObjects happen
             // at @dead, not on every subsequent state dispatch.
             ReinitializeGameplayForValidation();
@@ -107,7 +107,7 @@ public sealed partial class ValidationRoot
         FailIf(!_dialogue.IsOpen,"King Moblin regression could not approach the intro through room 2:af.");
         _dialogue.Close();Step();
 
-        // Independent OAM from partOamData5334a/53353/53856/53877/53898.
+        // independent OAM from partOamData5334a/53353/53856/53877/53898.
         string spark="8,0,12,0;8,8,12,32";
         string[] oam=[spark,"8,0,12,7;8,8,12,39",spark,
             "2,250,12,0;2,2,12,32;2,6,12,0;2,14,12,32;10,250,12,0;10,2,12,32;10,6,12,0;10,14,12,32",
@@ -139,7 +139,7 @@ public sealed partial class ValidationRoot
                 {
                     int age=flightUpdates.GetValueOrDefault(bomb);flightUpdates[bomb]=age+1;
                     if(age==0)launches[bomb.Minion.SubId]++;
-                    // The previous minion Z is -$9a0, but objectTakePosition
+                    // the previous minion Z is -$9a0, but objectTakePosition
                     // copies only zh: the fresh bomb keeps its zero low byte
                     // (-$a00), then adds -$280 and -$260 in its first updates.
                     if(age<2)FailIf(bomb.ZFixed!=(age==0?-0xc80:-0xee0) || bomb.Held || bomb.Position.Y<=8,
@@ -160,7 +160,7 @@ public sealed partial class ValidationRoot
             "King Moblin $7f/$56 must use visible83/c2 so PART $3f/$47 paints above its thrower.");
         foreach(int startX in new[]{0x30,0x70})
         {
-            // Arrange the legitimate off-centre positions reached while
+            // arrange the legitimate off-centre positions reached while
             // chasing returned bombs; let the real bomb expire and dispatch F.
             boss.Position=new Vector2(startX,32);
             bool sawReturn=false,centred=false;float previousX=startX;

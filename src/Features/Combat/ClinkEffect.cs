@@ -1,10 +1,7 @@
 
 namespace Oracles;
 
-/// <summary>
-/// INTERAC_CLINK ($07), spawned for sword contact with a solid tile or an
-/// armored collision target.
-/// </summary>
+/// <summary>INTERAC_CLINK ($07), spawned for sword contact with a solid tile or an armored collision target.</summary>
 public partial class ClinkEffect : Node2D, INativeInteractionTiming
 {
     private const int FrameDuration = 4;
@@ -62,6 +59,7 @@ public partial class ClinkEffect : Node2D, INativeInteractionTiming
         QueueRedraw();
     }
 
+    /// <inheritdoc/>
     public override void _Draw()
     {
         if (!EffectVisible)

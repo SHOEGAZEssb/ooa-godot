@@ -11,7 +11,7 @@ foreach ($pack in @(
         if ([BitConverter]::ToUInt16($directory, 2 * $dungeon) -ne (0x4000 + ($address -band 0x3fff))) {
             throw "$($pack.Name): dungeon $dungeon platform script table pointer changed."
         }
-        # Consecutive dungeon labels can share the same pointer table.
+        # consecutive dungeon labels can share the same pointer table.
         $aliases = @($pack.Symbols.Keys | Where-Object { $_ -match '^movingPlatform_scriptTable@dungeon[0-9a-f]{2}$' -and $pack.Symbols[$_] -eq $address })
         $labels = @(foreach ($alias in $aliases) { $pack.Symbols.Keys | Where-Object { $_ -match ("^" + $alias + '@platform[0-9]+$') } })
         $labels = @($labels | Sort-Object { $pack.Symbols[$_] })

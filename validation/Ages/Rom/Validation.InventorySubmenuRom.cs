@@ -18,7 +18,7 @@ public sealed partial class ValidationRoot
             save.WriteWramByte(AgesWramAddress.wInventoryStorage, (byte)item);
             int flagAddress = AgesWramAddress.wObtainedTreasureFlags + item / 8;
             save.WriteWramByte(flagAddress, (byte)(save.ReadWramByte(flagAddress) | 1 << (item & 7)));
-            // Sparse Ember/Pegasus/Mystery selection must retain original seed
+            // sparse Ember/Pegasus/Mystery selection must retain original seed
             // type IDs; all three songs use the high bits of the same byte.
             save.WriteWramByte(0xc69e, (byte)(item == 0x11 ? 0xe0 : 0x15));
             save.WriteWramByte(AgesWramAddress.wSelectedHarpSong, 1);
@@ -59,14 +59,14 @@ public sealed partial class ValidationRoot
                 });
             }
             Step(1, toA ? 1 : 2);
-            Step(9, 8); // Start cannot close or confirm the expanding panel.
+            Step(9, 8); // start cannot close or confirm the expanding panel.
             Step(16);
             FailIf(!_inventoryScreen.ItemSubmenuReady, "Three-option panel did not finish its bounded expansion.");
-            Step(1, 0x20); // Wrap to the last sparse option.
+            Step(1, 0x20); // wrap to the last sparse option.
             Step(1, 0x10);
             Step(40, held: 0x10);
             Step(1, held: 0x10);
-            Step(1, 8); // Start confirms the selected option; inventory stays open.
+            Step(1, 8); // start confirms the selected option; inventory stays open.
             FailIf(!_inventoryMenu.IsOpen || _inventoryScreen.ItemSubmenuActive,
                 "Submenu Start must equip and return to inventory without releasing pause.");
             if (compareHudPixels) CloseInventoryHudPixelsRom(rom, batched,

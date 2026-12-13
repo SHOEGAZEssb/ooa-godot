@@ -16,7 +16,7 @@ public sealed partial class ValidationRoot
             FailIf(_rooms.CurrentDungeonIndex != 6,"Source tileset$3b selects present Mermaid dungeon$06.");
             var active=SomariaPrivate<List<IRoomEntity>>(_entities,"_activeEntities");
             var free=typeof(RoomEntityManager).GetMethod("FreeEntity",BindingFlags.Instance|BindingFlags.NonPublic)!;
-            // The boss-key puzzle's chest creation is independently checked by
+            // the boss-key puzzle's chest creation is independently checked by
             // MermaidBossKeyRom. Begin this consumer at that completed boundary.
             foreach (var actor in active.Where(actor => actor is not DungeonBossKeyMirrorRoomEntity).ToArray())
             { active.Remove(actor); free.Invoke(_entities,[actor]); }
@@ -50,7 +50,7 @@ public sealed partial class ValidationRoot
                         reward.Visible != ((rom[0xd05a]&0x80) != 0),$"{context}: reserved treasure runtime={reward.Position}/{reward.Visible}, native={rom[0xd04d]},{rom[0xd04b]}/{rom[0xd05a]:x2}.");
             });
             Step(1,0,press:true); Step(36,0);
-            Step(8,0); // Finish the landing and reach both native chest wall probes.
+            Step(8,0); // finish the landing and reach both native chest wall probes.
             FailIf(_player.Position.Y > 43 || _player.Position.Y < 32,$"Original alcove entrance must permit a reachable chest approach: room${roomId:x2}, Link={_player.PrecisePosition}, entrance=${_currentRoom.GetPackedStorageMetatile(0x37):x2}.");
             Step(press:true);
             FailIf(!_interactions.ChestRewardActive || _currentRoom.GetPackedStorageMetatile(0x17) != 0xf0,

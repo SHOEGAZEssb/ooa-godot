@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-// A persistent native $9f allocation supplies slot occupancy and phase observation.
+// a persistent native $9f allocation supplies slot occupancy and phase observation.
 internal sealed class FluteCallPhaseProbe(OracleRuntimeState memory,Action visit) :
     INativeInteractionRoomEntity,IFixedRoomEntity,IRoomEntityLifetime
 {

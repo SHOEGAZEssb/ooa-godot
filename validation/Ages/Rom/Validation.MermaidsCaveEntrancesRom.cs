@@ -41,7 +41,7 @@ public sealed partial class ValidationRoot
                     $"{source} doorway did not enter 5:{destination:x2}: actual {_rooms.ActiveGroup:x}:{_currentRoom.Id:x2}.");
             }
 
-            // Native helper covers contact, keys, clocks, cues and release.
+            // native helper covers contact, keys, clocks, cues and release.
             // Keep distinct source goldens for import visuals and room loading.
             FailIf(!_keyholes.Database.TryGet(group,room,out var record) || record.Treasure != key ||
                 record.SubId != (group == 3 ? 2 : 3) || record.TileBase != 0x12 ||

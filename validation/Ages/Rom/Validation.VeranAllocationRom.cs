@@ -54,12 +54,12 @@ public sealed partial class ValidationRoot
                 {
                     if(_entities.PartSlots.Resolve(slot) is not null)continue;
                     var owner=new EnemyAiSlotReservation(boss.Node);parts.Bind(owner,slot);reservations.Add((owner,slot));
-                    int at=0xd0c0+slot*256;rom[at]=1;rom[at+1]=0x0a;rom[at+4]=1; // Native nil PART.
+                    int at=0xd0c0+slot*256;rom[at]=1;rom[at+1]=0x0a;rom[at+4]=1; // native nil PART.
                 }
                 else if(slot!=0)
                 {
                     enemies.Reserve(slot);reservations.Add((new(boss.Node),slot));
-                    int at=0xd080+slot*256;rom[at]=1;rom[at+1]=0x1f;rom[at+4]=1;rom[at+0x29]=1; // Child-bee stub, no RNG or count ownership.
+                    int at=0xd080+slot*256;rom[at]=1;rom[at+1]=0x1f;rom[at+4]=1;rom[at+0x29]=1; // child-bee stub, no RNG or count ownership.
                 }
             }
             Step(1);
@@ -67,7 +67,7 @@ public sealed partial class ValidationRoot
             foreach(var reservation in reservations)
             {
                 if(partsFull)parts.Release(reservation.Owner);else enemies.Release(reservation.Slot);
-                // Native deletion clears the whole object, not just enabled.
+                // native deletion clears the whole object, not just enabled.
                 int at=(partsFull?0xd0c0:0xd080)+reservation.Slot*256;
                 for(int offset=0;offset<(partsFull?64:128);offset++)rom[at+offset]=0;
             }

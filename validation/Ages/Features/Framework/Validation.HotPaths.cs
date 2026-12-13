@@ -23,7 +23,7 @@ public sealed partial class ValidationRoot
             int zeroAllocationRounds = 0;
             for (int round = 0; round < 4 && zeroAllocationRounds < 2; round++)
             {
-                // Tiered JIT compilation or lazy runtime setup can allocate once
+                // tiered JIT compilation or lazy runtime setup can allocate once
                 // after a short warmup. Repeated query allocations persist here.
                 timer.Restart();
                 long before = GC.GetAllocatedBytesForCurrentThread();
@@ -46,10 +46,8 @@ public sealed partial class ValidationRoot
         foreach (var (group, tracks) in groups)
         {
             int period = tracks.Max(track => track.Sum(frame => frame.Duration));
-            // All supported groups start with bit7 set, so the first update
-            // and the next two explicit forced updates emit source writes.
-            // This reference decrements every counter,
-            // including the zero boundary; production may skip idle updates.
+            // bit 7 forces three initial writes. Count down through zero even when production skips idle
+            // updates.
             foreach (long tick in Enumerable.Range(0, period * 2 + 2).Select(t => (long)t)
                 .Concat(new[] { -1L, 1000000000L }))
             {
@@ -76,7 +74,7 @@ public sealed partial class ValidationRoot
                     $"Animation group ${group:x2} changed its ordered DMA writes at tick {tick}.");
             }
         }
-        // Independent source pins for group $00: duration-3 waterfall first
+        // independent source pins for group $00: duration-3 waterfall first
         // emits headers 0, 24 and 32, then header 1 exactly three updates later.
         FailIf(!animations.GetActiveHeaders(0, 0).Take(3).SequenceEqual(new[] { 0, 24,32 }) ||
             animations.GetActiveHeaders(0, 2)[3] == 1 || animations.GetActiveHeaders(0, 3)[3] != 1,

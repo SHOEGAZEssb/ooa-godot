@@ -11,7 +11,7 @@ public sealed partial class ValidationRoot
             ProfileLynnaFirstEntry();
             return;
         }
-        // Independent, pixel-by-pixel GBC BG reference: signed tile addressing,
+        // independent, pixel-by-pixel GBC BG reference: signed tile addressing,
         if (DisplayServer.GetName() != "headless")
         {
             await ValidateClearTilePresentation();
@@ -33,7 +33,7 @@ public sealed partial class ValidationRoot
                 int shade = Mathf.Clamp(Mathf.RoundToInt((1 - red) * 3), 0, 3);
                 expected.SetPixel(x, y, ExpectedRgba8(room.BackgroundPalettes.Resolve(attribute & 7, shade)));
             }
-            // Inspect the CPU result directly: the dummy rendering backend
+            // inspect the CPU result directly: the dummy rendering backend
             // may retain a prior readback within one synchronous host frame.
             const System.Reflection.BindingFlags flags =
                 System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
@@ -67,7 +67,7 @@ public sealed partial class ValidationRoot
             }
         }
 
-        // Room preparation may change palette, layout, animation and shared
+        // room preparation may change palette, layout, animation and shared
         // VRAM before any view asks for a texture. Verify that the first GPU
         // publication uses their final state against the per-pixel reference.
         const System.Reflection.BindingFlags privateFields =
@@ -119,11 +119,11 @@ public sealed partial class ValidationRoot
                         "Nested presentation preparation delayed logical state or published an intermediate image.");
                 }
                 FailIf(publications != 1, "Prepared palette/layout/VRAM did not publish exactly once.");
-                // The dummy backend caches a prior same-frame GetImage result.
+                // the dummy backend caches a prior same-frame GetImage result.
                 // Keep the CPU reference in headless checks; exercise repeated
                 // texture readback with the real renderer.
                 Verify(prepared, firstPublication: DisplayServer.GetName() != "headless");
-                // Unwinding must publish the accepted state and restore ordinary
+                // unwinding must publish the accepted state and restore ordinary
                 // immediate publication, rather than leaving a stuck scope.
                 try
                 {
@@ -197,7 +197,7 @@ public sealed partial class ValidationRoot
             FailIf(!expected.GetData().SequenceEqual(actual.GetData()),
                 $"Shop digit {digit} palette {palette} differs from the BG tile reference.");
         }
-        // Caller-owned images can change between requests and must not reuse
+        // caller-owned images can change between requests and must not reuse
         // the immutable imported-image snapshot.
         using Image mutable = Image.CreateEmpty(128, 16, false, Image.Format.Rgba8);
         foreach (Color color in new[] { Colors.White, Colors.Black })
@@ -227,7 +227,7 @@ public sealed partial class ValidationRoot
         if (prepareConstructors)
             foreach (bool _ in new GameplayScriptResources().PrepareNativeConstructors()) { }
         GD.Print($"LYNNA_CONSTRUCTORS prepared={prepareConstructors}");
-        // Run before raster/digit fixtures can warm the measured destination.
+        // run before raster/digit fixtures can warm the measured destination.
         // Direct transition entry isolates load work; this is not a movement
         // or collision-geometry regression and does not model Android GPU work.
         GD.Print($"LYNNA_PROFILE fixture=initialized script_retention={Array.IndexOf(OS.GetCmdlineUserArgs(), "--validate-no-script-retention") < 0} renderer={RenderingServer.GetCurrentRenderingMethod()} scope=cpu-not-presented-frame");
@@ -394,7 +394,7 @@ public sealed partial class ValidationRoot
 
     private static void ValidateUnderwaterPaletteInvalidation()
     {
-        // Isolate the native 16-byte row stride: only padding column 15 uses
+        // isolate the native 16-byte row stride: only padding column 15 uses
         // BG1. It becomes visible through the 256-pixel underwater BG buffer.
         using Image source = Image.CreateEmpty(128, 128, false, Image.Format.Rgba8);
         source.Fill(Colors.White);
@@ -457,7 +457,7 @@ public sealed partial class ValidationRoot
         viewport.AddChild(overlay);
         try
         {
-            // Small room, Ages 4:04 and Seasons 4:e7. Composite the two layers
+            // small room, Ages 4:04 and Seasons 4:e7. Composite the two layers
             // so an extra mask in world coordinates can't hide behind the overlay.
             foreach (Vector2 camera in new[] { Vector2.Zero, new Vector2(40, 48), new Vector2(80, 8) })
             foreach (int columns in new[] { 0, 1, 2, 10, 20, 32 })

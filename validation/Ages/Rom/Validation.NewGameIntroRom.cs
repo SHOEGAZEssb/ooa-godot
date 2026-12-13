@@ -43,7 +43,7 @@ public sealed partial class ValidationRoot
             var seed = root._random.CaptureState();
             var sounds = root._sound.AttachPlayRequestAudit();
             var rom = new NewGameIntroRom(save, seed);
-            root.Step(32, batched); // File fade completes and initializes the live file.
+            root.Step(32, batched); // file fade completes and initializes the live file.
             const BindingFlags fields = BindingFlags.Instance | BindingFlags.NonPublic;
             T? Read<T>(string name) where T : class => (T?)typeof(GameRoot).GetField(name, fields)!.GetValue(root);
             var intro = Read<NewGameIntroController>("_newGameIntro")!;
@@ -91,14 +91,14 @@ public sealed partial class ValidationRoot
                         $"{context}: text closing presentation differs.");
                     if (screen.Dialogue.Visible)
                     {
-                        // State $0f restores the RAM map, but its DMA and
+                        // state $0f restores the RAM map, but its DMA and
                         // wTextIsActive clear belong to the next $10 update.
                         FailIf(rom.TextByte(0xd0c0) != 0x10 && screen.Dialogue.VisibleGlyphCount != rom.GlyphCount,
                             $"{context}: glyph count runtime={screen.Dialogue.VisibleGlyphCount}, native={rom.GlyphCount}, text state=${rom.TextByte(0xd0c0):x2}.");
                         FailIf(screen.Dialogue.Position.Y != 80 || rom[0xcbac] != 2 ||
                             screen.Dialogue.CurrentMessage != "Accept our\nquest, hero!" || rom[0xcba4] != 0x16,
                             $"{context}: TX_1213 content/position runtime='{screen.Dialogue.CurrentMessage}'/Y={screen.Dialogue.Position.Y}, native position=${rom[0xcbac]:x2}/index=${rom.Word(0xcba2):x4}.");
-                        // Text dictionary calls replace the live text index.
+                        // text dictionary calls replace the live text index.
                         // Compare the actually expanded native line instead.
                         int textState = rom.TextByte(0xd0c0);
                         string? line = textState is 2 or 3 ? "Accept our" : textState is 4 or 0x0f ? "quest, hero!" : null;
@@ -165,18 +165,18 @@ public sealed partial class ValidationRoot
                 "Pregame graphics-load completion accepted input or advanced the main clock.");
             Compare();
             Step(298, 0xff);
-            Step(1, 0xff); // Original $012c lead-in reaches its separate $3c voice wait.
+            Step(1, 0xff); // original $012c lead-in reaches its separate $3c voice wait.
             Step(59, 0xff);
             FailIf(screen.Dialogue.IsOpen, "TX_1213 opened before 300+60 main updates.");
-            Step(1, 0xff); // Opening input is consumed by standard text state 0.
-            Step(1, 0xff); // State 1 prepares the first line without revealing it.
-            Step(8, held: accelerate ? 3 : 0); // Held A/B alone must not accelerate.
+            Step(1, 0xff); // opening input is consumed by standard text state 0.
+            Step(1, 0xff); // state 1 prepares the first line without revealing it.
+            Step(8, held: accelerate ? 3 : 0); // held A/B alone must not accelerate.
             if (accelerate) { Step(pressed: 1); Step(pressed: 2); Step(pressed: 3); }
             Step(200);
             FailIf(!screen.Dialogue.IsPageComplete || rom.TextByte(0xd0c0) != 0x0f,
                 "TX_1213 did not finish both lines at the selected text speed.");
             Step(pressed: closeButton);
-            Step(pressed: 0xff); // Text state $10 still owns this original update.
+            Step(pressed: 0xff); // text state $10 still owns this original update.
             FailIf(intro.CurrentStage != Stage.Dialogue || screen.Dialogue.IsOpen,
                 "Pregame Link observed text completion before the text thread cleared it.");
             Step(pressed: 0xff);
@@ -191,7 +191,7 @@ public sealed partial class ValidationRoot
             Step(pressed: 0xff);
             FailIf(!live.HasGlobalFlag(AgesGlobalFlag.LinkSummoned), "Pregame completion did not set GLOBALFLAG_3d.");
             Step(pressed: 0xff); // initializeGame observes the flag; no second orb intro.
-            Step(pressed: 0xff); // Arrival graphics and SND_WARP_START.
+            Step(pressed: 0xff); // arrival graphics and SND_WARP_START.
             FailIf(!handoff || live.HasGlobalFlag(AgesGlobalFlag.PregameIntroDone), "Pregame handoff completed arrival early.");
             if (arrival)
             {

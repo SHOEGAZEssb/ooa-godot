@@ -134,7 +134,7 @@ internal sealed class BombUpgradeFairyEvent : RoomCutsceneCommandHost, IRoomEntr
             case "silver":
                 if (effect.State == 1)
                 {
-                    // The source initializes relatedObj2 but reads relatedObj1.
+                    // the source initializes relatedObj2 but reads relatedObj1.
                     // Unset pointer+$21 reads the clean ROM's zero-filled vector gap.
                     actor.SetScriptVisible(true); effect.State = 2; return;
                 }
@@ -176,13 +176,13 @@ internal sealed class BombUpgradeFairyEvent : RoomCutsceneCommandHost, IRoomEntr
         if (binding != "wTmpcfc0.genericCutscene.cfd0") throw UnsupportedCommand($"write {binding}");
         Write(0xcfd0, value);
     }
-    public override void ScriptEnded() { } // Native state 3 consumes the script-end carry.
+    public override void ScriptEnded() { } // native state 3 consumes the script-end carry.
     public override void RunNativeHandler(string handler)
     {
         switch (handler)
         {
             case "bombUpgradeFairy_spawnBombsAroundLink":
-                // The helper decrements B before each allocation: var03=3,2,1,0.
+                // the helper decrements B before each allocation: var03=3,2,1,0.
                 for (int i = Database.Bombs.Length - 1; i >= 0; i--)
                     Spawn("bomb", Context.Player.Position + Database.Bombs[i].Offset, delay: Database.Bombs[i].Delay, variant: i);
                 break;

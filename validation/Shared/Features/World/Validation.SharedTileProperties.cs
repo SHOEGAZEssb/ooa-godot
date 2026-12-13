@@ -5,7 +5,7 @@ public sealed partial class ValidationRoot
 {
     private void ValidateSharedTileProperties()
     {
-        // Clean-US tileTypesTable/hazardCollisionTable pointer streams, not
+        // clean-US tileTypesTable/hazardCollisionTable pointer streams, not
         // counts inferred from the runtime dictionaries (which lose aliases).
         foreach (var expected in new[]
         {

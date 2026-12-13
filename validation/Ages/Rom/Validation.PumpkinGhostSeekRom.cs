@@ -31,7 +31,7 @@ public sealed partial class ValidationRoot
             F1Set(boss,"_ghostVisible",true);F1Set(boss,"_state",BossState.HeadExposed);F1Set(boss,"_exposedPhase",ExposedPhase.GhostSeek);
             if(mode==2)
             {
-                // Declared released-head state02 identity. Its distant arc
+                // declared released-head state02 identity. Its distant arc
                 // cannot hit the ghost; no real Bracelet handoff is claimed.
                 F1Set(boss,"_headThrown",true);F1Set(boss,"_headPosition",new Vector2(200,144));F1Set(boss,"_headZ",-32);
                 F1Set(boss,"_thrownHeadXFixed",200*256);F1Set(boss,"_thrownHeadYFixed",144*256);
@@ -43,7 +43,7 @@ public sealed partial class ValidationRoot
             native.InitializeLinkGameplay();native[0xcd00]=0;native[0xcc8a]=1;native[AgesWramAddress.wWarpsDisabled]=1;
             native[0xcc08]=ValidationRom.LoadCleanUs().Span[0xfdd4b+0x78*4];
             const int at=0xd180;
-            // Declared inactive healthy body retains the source related pointers.
+            // declared inactive healthy body retains the source related pointers.
             // The head is either state02/held or state16/grabbable; no native
             // Bracelet parent is claimed by this handler-boundary fixture.
             native[0xd0a9]=8;native[0xd08b]=80;native[0xd08d]=72;native.Word(0xd098,0xd280);

@@ -6,7 +6,7 @@ internal static class LinkWalkingAnimation
     internal static LinkWalkingAnimationSelection Select(LinkWalkingAnimationInputs input)
     {
         if (input.Underwater) return Found(10, input.WallPush, input.ClimbingVine);
-        // This native RET leaves A=grabState, without writing var34 or direction.
+        // this native RET leaves A=grabState, without writing var34 or direction.
         if ((input.GrabState & 0x40) != 0) return new(input.GrabState, false, false, false);
         int variant = input.GrabState == 0 ? 0 : 2;
         if (input.Minecart) variant++;

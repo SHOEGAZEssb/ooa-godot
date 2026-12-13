@@ -25,7 +25,7 @@ try {
     & $ownershipAudit -Project $project
     & (Join-Path $PSScriptRoot 'OracleImporter.Tests\Test-SourceOwnership.ps1')
 
-    # The test project builds its importer reference once, before any workers.
+    # the test project builds its importer reference once, before any workers.
     & dotnet build $testsProject -t:Rebuild -p:Optimize=true --nologo
     if ($LASTEXITCODE -ne 0) {
         throw "OracleImporter test build exited with code $LASTEXITCODE."
@@ -69,7 +69,7 @@ try {
             -LogDirectory (Join-Path $temporary 'first')
     }
 
-    # Several stages publish this sheet. A deterministic overwrite can still
+    # several stages publish this sheet. A deterministic overwrite can still
     # replace the Seasons Ore Chunk with the left half of an Ages rupee.
     foreach ($game in @('ages', 'seasons')) {
         $sourceSheet = Join-Path $Disassembly "gfx_compressible/$game/spr_common_items.png"

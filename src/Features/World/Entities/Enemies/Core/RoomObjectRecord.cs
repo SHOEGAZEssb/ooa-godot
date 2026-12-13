@@ -1,5 +1,8 @@
 namespace Oracles;
 
+/// <summary>
+/// Preserves placement order and condition masks. A declaration can reserve or produce multiple objects.
+/// </summary>
 public readonly record struct RoomObjectRecord(
     int Group,
     int Room,
@@ -21,6 +24,7 @@ public readonly record struct RoomObjectRecord(
         $"room {Group:x1}:{Room:x2} object[{Order}] {Kind} ${Id:x2}:${SubId:x2}";
 }
 
+/// <summary>Determines how to interpret placement count, coordinates and parameters.</summary>
 public enum RoomObjectKind
 {
     RandomEnemy,

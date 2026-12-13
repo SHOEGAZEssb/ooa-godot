@@ -82,7 +82,7 @@ public sealed partial class ValidationRoot
             }
             void Step(int count)=>StepGameplayUpdates(count,Vector2.Zero,batched:batched,afterUpdate:Compare);
             Step(1);
-            // Declare a long state9 wait to isolate common status from flight.
+            // declare a long state9 wait to isolate common status from flight.
             // The ROM executes the same normal handler and all object phases.
             typeof(VeranChildBeeCharacter).GetProperty("State",BindingFlags.Instance|BindingFlags.NonPublic)!.SetValue(actor,9);
             typeof(VeranChildBeeCharacter).GetProperty("Counter",BindingFlags.Instance|BindingFlags.NonPublic)!.SetValue(actor,200);
@@ -97,7 +97,7 @@ public sealed partial class ValidationRoot
                     parts.Bind(reservation,slot);
                     _entities.AddEntity(reservation);
                     reservations.Add(reservation);
-                    int at=0xd0c0+slot*256;rom[at]=1;rom[at+1]=0x0a;rom[at+4]=1; // Native nil PART, no updates or RNG.
+                    int at=0xd0c0+slot*256;rom[at]=1;rom[at+1]=0x0a;rom[at+4]=1; // native nil PART, no updates or RNG.
                 }
             }
             var spawns=new List<RoomEntitySpawn>();
@@ -119,7 +119,7 @@ public sealed partial class ValidationRoot
             Step(4);
             if(collision==0x1d)
             {
-                // Check initialization, a paused dispatch and the last stun
+                // check initialization, a paused dispatch and the last stun
                 // boundary without spending 480 updates waiting out Pegasus.
                 _dialogue.ShowMessage("Bee stun pause.",_player.Position.Y);rom[0xcba0]=1;Step(2);_dialogue.Close();rom[0xcba0]=0;
                 typeof(VeranChildBeeCharacter).GetField("_stun",BindingFlags.Instance|BindingFlags.NonPublic)!.SetValue(actor,3);rom[0xd0ae]=3;Step(10);

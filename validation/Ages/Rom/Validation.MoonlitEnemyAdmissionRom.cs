@@ -42,7 +42,7 @@ public sealed partial class ValidationRoot
             }
             FillInteractionAdmissionPool(native, interactionFree);
             int observedWatchers = -1, observedSlot = -1;
-            // Observe admission from the next physical slot, before the new
+            // observe admission from the next physical slot, before the new
             // higher-slot watcher can execute its own script. This isolates
             // allocation from the existing small-key script-yield mismatch.
             var prior = InteractionAdmissionPool.OccupiedSlots().First(pair => pair.Index == 3).Entity;

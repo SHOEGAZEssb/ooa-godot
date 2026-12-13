@@ -187,7 +187,7 @@ internal partial class FireKeeseCharacter : EnemyCharacter, ITerrainShadowSource
         {
             if (_room.Layout[tile] != _behavior.TorchTile) continue;
             int candidate = Math.Abs((tile >> 4) - (current >> 4)) + Math.Abs((tile & 15) - (current & 15));
-            if (candidate > distance) continue; // Equal distance selects the later source tile.
+            if (candidate > distance) continue; // equal distance selects the later source tile.
             distance = candidate;
             closest = tile;
         }

@@ -98,7 +98,7 @@ internal sealed class FairiesWoodsEvent : RoomCutsceneCommandHost, IRoomEvent
 
     internal void RequestNativeCutscene(NativeScriptInputControl input)
     {
-        // The departing interaction and main-thread handler share one writer.
+        // the departing interaction and main-thread handler share one writer.
         _inputControl = input;
         _runtime.SetField("wCutsceneTrigger", 0x13);
     }

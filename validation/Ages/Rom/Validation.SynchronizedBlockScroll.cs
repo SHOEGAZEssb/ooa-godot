@@ -27,7 +27,7 @@ public sealed partial class ValidationRoot
             var source = _currentRoom;
             byte primaryTarget = source.Layout[0x47],partnerTarget = source.Layout[0x27];
             Vector2 primaryPoint = _pushBlocks.BlockTopLeft,partnerPoint = partner.BlockTopLeft;
-            // Declare Link's departure boundary on the real south exit floor.
+            // declare Link's departure boundary on the real south exit floor.
             // No route from the moving statue through the room's pits is claimed.
             _player.WarpTo(new(120.25f,156.5f)); _player.Face(Vector2I.Down);
             bool neighbor = _rooms.TryGetNeighbor(Vector2I.Down,out int target);
@@ -46,7 +46,7 @@ public sealed partial class ValidationRoot
                 (_currentRoom.LoadsUniqueGraphicsAfterScroll ? 0x80 : 0);
             var scroll = new ScrollRom(true,2,120*256+64,169*256+128,unique,sourceUnique);
             int soundStart = sounds.Requests.Count,nativeStart = rom.Sounds.Count;
-            // Execute original scroll control and outgoing interaction dispatch.
+            // execute original scroll control and outgoing interaction dispatch.
             // Incoming allocation, enemy/PART AI, preload RNG and pixels have
             // separate comparisons and are excluded from this fixture.
             void Step(int count = 1) => StepGameplayUpdates(count,Vector2.Zero,batched:batch,afterUpdate:() => {

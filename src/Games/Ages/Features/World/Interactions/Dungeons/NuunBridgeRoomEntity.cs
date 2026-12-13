@@ -54,7 +54,7 @@ internal sealed partial class NuunBridgeRoomEntity : DungeonMechanicRoomEntity,
             }
             return;
         }
-        // The native counter branch returns even on the update reaching zero.
+        // the native counter branch returns even on the update reaching zero.
         if (_counter != 0)
         {
             _counter--;

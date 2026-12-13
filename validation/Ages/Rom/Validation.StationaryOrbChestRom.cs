@@ -17,7 +17,7 @@ public partial class ValidationRoot
             FailIf(record is not { Id:3,SubId:0,Order:1,PackedPosition:0x6a } ||
                 chestRecord is not { Id:0x20,SubId:2,Order:2,X:72,Y:88 },
                 "Original room$4:$74 must place PART$03:$00 at$6a before INTERAC$20:$02 at$58/$48.");
-            // Isolate the two puzzle owners from the platform and Keese;
+            // isolate the two puzzle owners from the platform and Keese;
             // retain the original room's floor, holes and solid orb tile.
             var orb = new DungeonOrbRoomEntity(record,data,new DungeonInteractionVisualDatabase(AgesGameContent.AssetRoot).Visual("grotto-orb"),
                 _currentRoom,_runtimeState,() => (long)_animationTicks,_sound.PlaySound);

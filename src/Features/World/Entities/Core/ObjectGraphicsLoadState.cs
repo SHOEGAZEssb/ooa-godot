@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-// Native residency, distinct from Godot's texture cache. A missing header
+// native residency, distinct from Godot's texture cache. A missing header
 // suspends interactionInitGraphics while VBlank transfers its tiles.
 internal sealed class ObjectGraphicsLoadState(OracleRuntimeState memory)
 {

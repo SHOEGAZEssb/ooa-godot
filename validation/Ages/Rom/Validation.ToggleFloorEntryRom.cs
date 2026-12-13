@@ -41,7 +41,7 @@ public partial class ValidationRoot
             var rom = new FrontendRom { VramDmaTransfersEnabled = true };
             rom[0xcc2d] = (byte)group; rom[0xcc30] = 0x9f; rom[0xcc39] = (byte)dungeon;
             rom[0xcc05] = 0xff; rom[0xcd00] = 1; rom[0xcdd2] = state;
-            // Explicit source-handler inputs: four floor types, a supported
+            // explicit source-handler inputs: four floor types, a supported
             // or unsupported dungeon, and the original caller's group gate.
             for (int index = 0; index < originals.Length; index++)
             {

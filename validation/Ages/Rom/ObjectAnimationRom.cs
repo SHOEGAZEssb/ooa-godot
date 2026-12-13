@@ -2,7 +2,7 @@ using System.IO;
 
 namespace Oracles;
 
-// Executes original object animation setters/advancers and their ROM tables.
+// executes original object animation setters/advancers and their ROM tables.
 // Only the register-loading caller is synthetic; no routine or stream is replaced.
 internal sealed class ObjectAnimationRom : RomFixture
 {

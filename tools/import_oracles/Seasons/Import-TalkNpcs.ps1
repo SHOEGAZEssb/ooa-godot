@@ -1,10 +1,10 @@
-# Native table selectors and complete reachable scripts for dialogue-only actors.
+# native table selectors and complete reachable scripts for dialogue-only actors.
 $root = Split-Path $previewDestination -Parent
 $presentation = Read-InteractionPresentation 'seasons'
 $bytes = $seasonsRomBytes
 $nativeConstants=@{}
 foreach($table in @($seasonsGlobalFlagValues,$treasureIds)){foreach($key in $table.Keys){$nativeConstants[$key]=$table[$key]}}
-# Quest IDs above $41 are game-specific. Resolve script treasure operands from the selected catalog.
+# quest IDs above $41 are game-specific. Resolve script treasure operands from the selected catalog.
 foreach ($label in $seasonTreasureObjectRecords.Keys) {
     if ($label -match '^TREASURE_OBJECT_(.+)_00$') {
         $nativeConstants['TREASURE_' + $Matches[1]] = $seasonTreasureObjectRecords[$label].Treasure
@@ -60,7 +60,7 @@ $marketScripts = Npc-Symbol 'table_7994' 0x81
 foreach ($shelf in 0..14) {
     Add-NpcSelector 0x81 $shelf 0 ($marketScripts + 2 * $shelf) 'subrosianShop.s:table_7994'
 }
-# The state-zero tail loads HL with the conversation pointer and jumps to interactionSetScript.
+# the state-zero tail loads HL with the conversation pointer and jumps to interactionSetScript.
 $rickyTail=(Npc-Symbol 'companionScript_subid03@state2' 0x71)-6
 if($bytes[$rickyTail] -ne 0x21 -or $bytes[$rickyTail+3] -ne 0xc3){throw 'Unexpected North Horon Ricky script dispatch.'}
 Add-NpcSelector 0x71 3 0 ($rickyTail+1) 'companionScripts.s:companionScript_subid03'
@@ -124,7 +124,7 @@ foreach ($subid in 0..7) {
 foreach($step in 0..5){Add-NpcSelector 0x6c 1 $step ((Npc-Symbol 'table_6931' 0x6c)+$step*2) 'subrosiansHiding.s:table_6931'}
 Write-GeneratedTable((Join-Path $root 'npcs/selectors.tsv'),$selectors)
 
-# The eight native conditional families contain stage+1 bytes terminated by zero.
+# the eight native conditional families contain stage+1 bytes terminated by zero.
 $visibility=[Collections.Generic.List[string]]::new();$visibility.Add("# id`tsubid`tvar03`talternative`tkind`tgroup`troom`tvalue`texpected-set`tsource")
 function Add-NpcVisibility([int]$id,[int]$subid,[int]$alternative,[string[]]$conditions,[string]$source='object_code/seasons/interactions'){
     foreach($condition in $conditions){
@@ -237,7 +237,7 @@ if ($oldManHelper -notmatch '(?m)^oldMan_takeRupees:\s+ld hl,wNumRupees\s+ldi a,
 }
 
 $paths=@((Join-Path $Disassembly 'scripts/common/commonScripts.s'),(Join-Path $Disassembly 'scripts/seasons/scripts.s'),(Join-Path $Disassembly 'scripts/seasons/scripts2.s'))
-# Only owner $26:$01 is admitted: native state zero proves permanent room flag $40.
+# only owner $26:$01 is admitted: native state zero proves permanent room flag $40.
 $sourceHost = Start-AssemblySourceHost 'ROM_SEASONS;SEASONS_ENGINE;REGION_US;BUILD_VANILLA;ENABLE_US_BUGFIXES'
 try {
     $programRows=@(Read-AssemblyNpcProgramRows $paths @($scripts) @{mittensOwnerScript='jumpifroomflagset $40'} $sourceHost)
@@ -370,7 +370,7 @@ foreach($id in @(0x25,0x26,0x27,0x29,0x2a,0x2d,0x2e,0x30,0x31,0x32,0x33,0x36,0x3
     $lastAnimation=$presentation.Tables["interaction${hex}Animations"].Count-1
     for($subid=0;$subid -lt $records.Count;$subid++){
         if($id -eq 0x71 -and $subid -ne 1){continue} # companionScript_giveFlute selects graphic subid $01.
-        if($id -eq 0xe6 -and $subid -eq 0){continue} # Invisible script controller has no OBJ graphics.
+        if($id -eq 0xe6 -and $subid -eq 0){continue} # invisible script controller has no OBJ graphics.
         if($id -eq 0x84 -and $subid -notin @(0,1,3,7,8)){continue}
         $fields=$records[$subid].Operands;$header=Convert-AssemblyInteger $fields[0];$tile=(Convert-AssemblyInteger $fields[1]) -band 0x7f;$flags=Convert-AssemblyInteger $fields[2]
         $lastAnimation=[Math]::Max($lastAnimation,$flags -band 15)
@@ -396,7 +396,7 @@ foreach($id in @(0x25,0x26,0x27,0x29,0x2a,0x2d,0x2e,0x30,0x31,0x32,0x33,0x36,0x3
         $offset=if($header -ne 0 -and $gfx[$header].Operands.Count -ge 3){$gfx[$header].Operands[2].TrimStart('$')}else{'0000'}
         $visuals.Add("$hex`t$($subid.ToString('x2'))`t$sprite`t$tile`t$(($flags -shr 4) -band 7)`t$($flags -band 15)`t$append`t$offset`tdata/seasons/interactionData.s:`$$hex`t$([int](Get-ImportSpriteSourceGrayscaleInverted $sprite 'seasons'))")
     }
-    # Native indexing continues through adjacent .dw labels (notably $36 animation $04).
+    # native indexing continues through adjacent .dw labels (notably $36 animation $04).
     while($presentation.Tables["interaction${hex}Animations"].Count -le $lastAnimation){
         $table=$seasonsSymbols["interaction${hex}Animations"]
         $target=Npc-Physical (Read-NpcWord ($table+$presentation.Tables["interaction${hex}Animations"].Count*2)) $table

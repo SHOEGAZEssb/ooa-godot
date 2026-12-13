@@ -58,7 +58,7 @@ public sealed partial class ValidationRoot
                 }
                 if (sword)
                 {
-                    // Shared collision input, independent of sword animation timing.
+                    // shared collision input, independent of sword animation timing.
                     // Both targets overlap this same weapon and Link's body.
                     Rect2 bounds = new(new(64, 64), new(24, 24));
                     _entities.ApplySwordHit(bounds, _player.Position, 1, EnemyKnockbackStrength.Normal);
@@ -83,7 +83,7 @@ public sealed partial class ValidationRoot
                     FailIf(shot.ContactFlags != rom[address + 0x2a] || shot.InvincibilityCounter != unchecked((sbyte)rom[address + 0x2b]),
                         $"ROM collision slot=${address:x4}, subid={subid}, update={observed}, reversed={reverse}, batch={batched}: ROM flags/inv=${rom[address + 0x2a]:x2}/${rom[address + 0x2b]:x2}, runtime=${shot.ContactFlags:x2}/{shot.InvincibilityCounter}.");
                 }
-                // The post-object pass publishes damage without changing HP.
+                // the post-object pass publishes damage without changing HP.
                 FailIf(_player.HealthQuarters != beforeHealth ||
                     (_player.PendingContactDamageRaw & 0xff) != rom[0xd025] ||
                     _player.NativeContactSignal != (rom[0xd02a] != 0) ||
@@ -91,7 +91,7 @@ public sealed partial class ValidationRoot
                     $"ROM post-object contact priority differs: subid={subid}, update={observed}, sword={sword}: HP {_player.HealthQuarters}/{beforeHealth}, pending ${_player.PendingContactDamageRaw & 0xff:x2}/${rom[0xd025]:x2}, signal {_player.NativeContactSignal}/${rom[0xd02a]:x2}, inv {_player.InvincibilityFrames}/{unchecked((sbyte)rom[0xd02b])}, recoil {_player.KnockbackFrames}/{rom[0xd02d]}.");
             }
             StepGameplayUpdates(3, Vector2.Zero, batched: batched, afterUpdate: Compare);
-            sword = false; // Cancellation must release the no-op scan suppression.
+            sword = false; // cancellation must release the no-op scan suppression.
             StepGameplayUpdates(2, Vector2.Zero, batched: batched, afterUpdate: Compare);
             if (subid == 1)
                 FailIf(noOpContacts != 6 || damagingContacts != 1,

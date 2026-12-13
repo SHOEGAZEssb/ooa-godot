@@ -43,7 +43,7 @@ public sealed partial class ValidationRoot
                     $"ROM damage ring=${ring:x2}, quarters={quarters}, hit={hit}: ROM health={rom[0xc6aa]}, fraction=${rom[0xd029]:x2}; runtime health={player.HealthQuarters}, dying={player.IsDying}.");
                 cases++;
                 if (player.IsDying) break;
-                // A refill changes real health, not the fractional damage byte.
+                // a refill changes real health, not the fractional damage byte.
                 inventory.RefillHealth();
                 rom[0xc6aa] = 80;
             }
@@ -73,12 +73,12 @@ public sealed partial class ValidationRoot
                         break;
                     case 2:
                         player.WarpTo(new(88, 64));
-                        rom.Call(0x35ba, bank: 0); // Full replacement, not coordinate-only scrolling.
+                        rom.Call(0x35ba, bank: 0); // full replacement, not coordinate-only scrolling.
                         break;
                     case 3:
                         player.BeginScrollingTransition(new(88, 64));
                         player.FinishScrollingTransition(new(96, 64));
-                        break; // Native transition adjusts coordinate bytes; it does not clear Link.
+                        break; // native transition adjusts coordinate bytes; it does not clear Link.
                 }
                 FailIf((player.PendingContactDamageRaw & 0xff) != rom[0xd025] ||
                     player.NativeContactSignal != (rom[0xd02a] != 0) || player.HealthQuarters != health,

@@ -78,7 +78,7 @@ public partial class ValidationRoot
             FailIf(block.SequenceEqual(floor) || blockCollision == floorCollision,
                 "Crown tile fixture must distinguish block$1d and floor$a3 in both collision and graphics.");
             var liveQueue = new ChangedTileQueue();
-            // Five writes to one position: first drain ends on block, while
+            // five writes to one position: first drain ends on block, while
             // the final floor has already become authoritative terrain.
             foreach (byte tile in new byte[] { 0x1d,0xa3,0xa3,0x1d,0xa3 })
                 liveQueue.TryWrite(0x11,tile,write => _currentRoom.SetTileWithoutGraphicsReload(write,0));

@@ -32,7 +32,7 @@ public sealed partial class ValidationRoot
             LoadValidationRoom(4, fire ? 0x8d : 0x6e);
             _entities.RestoreDebugStateAfterRoomParse(entityState);
             EnemyCharacter enemy = fire ? _entities.Entities<FireKeeseCharacter>().Single() : _entities.Entities<GibdoCharacter>()[0];
-            if (lethal) enemy.Health = 2; // Reachable remaining-health precondition; movement and input stay live.
+            if (lethal) enemy.Health = 2; // reachable remaining-health precondition; movement and input stay live.
             Vector2 start = fire ? Enumerable.Range(0, 176).Select(p => new Vector2((p & 15) * 16 + 8, (p >> 4) * 16 + 8))
                 .Where(p => p.X < 240 && !_collision.Collides(p) && _currentRoom.GetTerrainInfo(p).Hazard == HazardType.None &&
                     p.DistanceTo(enemy.Position) >= 20 && p.DistanceTo(enemy.Position) <= 36)
@@ -89,7 +89,7 @@ public sealed partial class ValidationRoot
                 int activationSound = selected switch { 0 or 2 => SoundId.SndLightTorch,
                     1 => SoundId.SndPirateBell, _ => 0x90 /* SND_GALE_SEED */ };
                 int[] expectedSounds = selected is 1 or 2 ? [SoundId.SndDamageEnemy, activationSound] : [activationSound];
-                // Other live room enemies can jump during these two updates.
+                // other live room enemies can jump during these two updates.
                 var seedSounds = sounds.Where(sound => sound != SoundId.SndEnemyJump);
                 FailIf(!seedSounds.SequenceEqual(expectedSounds),
                     $"Native seed sound order fire={fire}, item${item:x2}/{selected}: [{string.Join(',', sounds)}]/[{string.Join(',', expectedSounds)}].");
@@ -111,7 +111,7 @@ public sealed partial class ValidationRoot
                 }
                 else
                 {
-                    // Contacted Ember's retained var2a retires it on
+                    // contacted Ember's retained var2a retires it on
                     // itemAnimation1e818 parameter$80, after two $02 frames.
                     int duration = selected == 0 ? 4 : 50;
                     Step(duration - 1);

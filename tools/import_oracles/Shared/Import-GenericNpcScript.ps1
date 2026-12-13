@@ -1,5 +1,5 @@
 $commonDestination = Join-Path (Split-Path $destination -Parent) 'common'
-# Direct native entry starts at initcollisions. Opcode $97 retains the text
+# direct native entry starts at initcollisions. Opcode $97 retains the text
 # selected by the caller and returns to the generic script on the next visit.
 $genericPath = Join-Path $Disassembly 'scripts/common/commonScripts.s'
 $genericOps = [Collections.Generic.HashSet[string]]@('initcollisions','checkabutton','showloadedtext','scriptjump')

@@ -12,7 +12,7 @@ public sealed partial class ValidationRoot
             ReinitializeGameplayForValidation(); _saveData.SetGlobalFlag(AgesGlobalFlag.TuniNutPlaced, restored); LoadValidationRoom(1, 3);
             _inventory.SetScriptedEquippedItems(0, 0); _player.BeginCutsceneControl();
             var parent = _entities.EntityAdapters<VolcanoRoomEntity>().Single(entity => entity.Node.Name.ToString().Contains("06_"));
-            // Isolate capacity at the $dc:$06 producer boundary. The actual
+            // isolate capacity at the $dc:$06 producer boundary. The actual
             // room's earlier $dc:$13 deletion is exercised separately below.
             foreach (var entity in _entities.EntityAdapters<IRoomEntity>().Where(entity => !ReferenceEquals(entity, parent)).ToArray())
                 _entities.RetireEntity(entity);
@@ -67,7 +67,7 @@ public sealed partial class ValidationRoot
             });
         }
 
-        // Vine allocation/cancellation now runs against the complete native
+        // vine allocation/cancellation now runs against the complete native
         // script in ValidateTokayVineScriptRom.
 
         foreach (bool batched in new[] { false, true })
@@ -90,7 +90,7 @@ public sealed partial class ValidationRoot
             StepGameplayUpdates(1, Vector2.Zero, ["attack"], ["attack"], batched);
             native.AdvanceInteractions(_entities.FrameCounter); // orroomflag yields.
             StepGameplayUpdates(1, Vector2.Zero, batched: batched);
-            native.AdvanceInteractions(_entities.FrameCounter); // Checked spawn also yields.
+            native.AdvanceInteractions(_entities.FrameCounter); // checked spawn also yields.
             var inserted = _entities.Entities<TokayEntranceEyeRoomEntity>().Where(actor => actor.Record.SubId == 6).ToArray();
             var source = NativeAdmissionChildren(native, 0x80, 6);
             FailIf(inserted.Length != free || source.Length != free || parent.State != TokayEyeballSlotState.EyeWait,

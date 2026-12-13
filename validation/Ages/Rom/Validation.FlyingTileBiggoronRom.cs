@@ -58,7 +58,7 @@ public sealed partial class ValidationRoot
                     FailIf(native[0xd084] != 9 || native[0xd0a4] != 0xd2 || native[0xd0a5] != 0x3c ||
                         native[0xd0a6] != 6 || native[0xd0a7] != 6 || native[0xd0a9] != 2,
                         "Original child state $08 must enable identity $52, mode $3c, radii $06/$06 and HP $02.");
-                    // Align the visible rising boundary after both distinct
+                    // align the visible rising boundary after both distinct
                     // state0/state8 visits, then retain native AI.
                     int countBefore = _entities.RoomEnemyCount;
                     int defeatsBefore = _entities.ActiveRoomDefeatBitset;
@@ -124,7 +124,7 @@ public sealed partial class ValidationRoot
                     if (scenario == 3)
                     {
                         typeof(FlyingTileCharacter).GetField("_zFixed", hidden)!.SetValue(tile, -0x0a00);
-                        native.Word(0xd08e, -0x0a00); // Distance 8 from weapon zh=-$02 exceeds source radius $07.
+                        native.Word(0xd08e, -0x0a00); // distance 8 from weapon zh=-$02 exceeds source radius $07.
                     }
                     if (scenario == 4) { tile.InvincibilityCounter = 3; native[0xd0ab] = 3; }
                     Step(1, press: !bomb);

@@ -80,7 +80,7 @@ foreach ($entry in $symmetryNodes) {
         'jumptable_memoryaddress' { $op='jumptablememory'; $payload=$args+'|'+(($entry.Targets | ForEach-Object { Resolve-SymmetryTarget $entry.Root $_ }) -join ',') }
         'scriptjump' {
             $a=Resolve-SymmetryTarget $entry.Root $args
-            # Local targets in these copied $100-byte helper bodies take
+            # local targets in these copied $100-byte helper bodies take
             # scriptCmd_jump's carry-clear relocation return. The expanded
             # genericNpcScript loop is in ROM and keeps its continuing jump.
             if ($entry.Root -in @('symmetryNpcSubid6And7Script','symmetryNpcSubid8And9Script') -and
@@ -148,5 +148,5 @@ Write-GeneratedTable((Join-Path $destination 'objects\tuni_nut_constants.tsv'), 
     "stop-music`t$([Convert]::ToInt32($makuStopSound.Groups['value'].Value,16))", "drop-sound`t$($soundIds['SND_DROPESSENCE'])",
     "solve-sound`t$($soundIds['SND_SOLVEPUZZLE_2'])"))
 
-# Every normalized command row emitted above must conform to the same schema
+# every normalized command row emitted above must conform to the same schema
 # that runtime startup consumes.

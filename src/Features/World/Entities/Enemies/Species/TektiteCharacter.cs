@@ -57,7 +57,7 @@ internal partial class TektiteCharacter : EnemyCharacter, ITerrainShadowSource
             case TektiteState.Waiting:
                 Counter1 = (Counter1 - 1) & 0xff;
                 if (Counter1 != 0) { AdvanceAnimation(); return; }
-                // This random counter1 write is overwritten on landing, but
+                // this random counter1 write is overwritten on landing, but
                 // its global RNG call must still occur before the crouch.
                 Counter1 = (_random.Next().Value & _behavior.WaitMask) + _minimumWait;
                 Counter2 = _behavior.CrouchFrames;

@@ -48,7 +48,7 @@ public sealed partial class ValidationRoot
             native[at+5]=(byte)(form==0?1:0);native[at+6]=(byte)c1;native[at+7]=(byte)count2;native[at+9]=(byte)angle;
             native[at+16]=(byte)(form==0?0x14:0x3c);native[at+0x29]=(byte)actor.Health;native[at+0x1a]=(byte)(form==0?0:0x82);
             native.Word(at+10,(int)(initial.Y*256));native.Word(at+12,(int)(initial.X*256));native.Word(at+14,z);
-            native.Word(at+0x18,0xd0c0); // Declared inactive shadow reference at the intro completion boundary.
+            native.Word(at+0x18,0xd0c0); // declared inactive shadow reference at the intro completion boundary.
             native.SetEnemyAnimation(1,form is 0 or 7?0:form==8?4:angle>>3);
             var observedCapture = new MovementScratchCapture(_runtimeState);int updates=0;
             var before=new PartMovementScratchProbe(()=>

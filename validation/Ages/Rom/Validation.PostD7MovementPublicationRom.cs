@@ -28,7 +28,7 @@ public sealed partial class ValidationRoot
             native[at] = 1; native[at + 1] = (byte)spec.Id; native[at + 2] = (byte)spec.Sub;
             native[at + 11] = 56; native[at + 13] = 72;
             native.UpdateGameplay(0, 0, 0xff, _entities.FrameCounter);
-            // Declare a post-setup motion boundary. Original handlers and
+            // declare a post-setup motion boundary. Original handlers and
             // their category/text guards still own every compared update.
             Vector2 initial = spec.Id == 0x4d ? new(72.25f, 248.5f) : new(8.25f, 56.5f);
             F1Set(actor, "_precise", initial); actor.Node.Position = initial.Floor();

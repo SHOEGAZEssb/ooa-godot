@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-// Independently owned reading scripts. The carpenter alone sets enabled bit
+// independently owned reading scripts. The carpenter alone sets enabled bit
 // $80 and runs the native animation/gravity tail before interactionRunScript.
 internal sealed class LibraryReaderRoomEntity : NpcCharacterRoomEntityAdapter,
     IFixedRoomEntity, IRoomBlocker, IPlayerInteractable, IOrdinaryNpcEntity,

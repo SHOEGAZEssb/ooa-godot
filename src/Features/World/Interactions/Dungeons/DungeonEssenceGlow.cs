@@ -14,7 +14,7 @@ internal sealed partial class DungeonEssenceGlow : TransitionOffsetNode2D,
     internal int Z { get; private set; }
     internal int AnimationFrame => _animation.FrameIndex;
     public Node2D Node => this;
-    // The reserved object's enabled=$81 bypasses text/disabled-state filters.
+    // the reserved object's enabled=$81 bypasses text/disabled-state filters.
     public bool UpdatesDuringDialogue => true;
     public bool UpdatesDuringRoomEntityFreeze => true;
 
@@ -47,7 +47,7 @@ internal sealed partial class DungeonEssenceGlow : TransitionOffsetNode2D,
     {
         if (player.IsDying) return;
         if (!Initialized) { InitializeState(); return; }
-        // Reserved $d1 runs before its dynamic parent, so these are the
+        // reserved $d1 runs before its dynamic parent, so these are the
         // parent's preceding high XYZ bytes, not its next movement result.
         Position = _owner.Position.Floor();
         Z = _owner.DrawZ;

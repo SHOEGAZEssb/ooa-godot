@@ -43,7 +43,7 @@ internal sealed class SeasonsTimedBridgeRoomEntity(RoomEntityManager entities, A
                     ReplaceTile(Data.Positions[_length++], Data.BridgeTile, Data.ExtendTicks);
                     return;
                 }
-                // The final extension interval expires before the hold starts.
+                // the final extension interval expires before the hold starts.
                 // The ROM falls through and decrements the hold on this update.
                 _phase = Phase.Hold;
                 _ticks = Data.HoldTicks;

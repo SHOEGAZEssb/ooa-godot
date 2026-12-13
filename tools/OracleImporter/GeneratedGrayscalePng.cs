@@ -7,6 +7,7 @@ namespace Oracles.Importer;
 /// <summary>Writes opaque, 8-bit grayscale atlases without a platform image API.</summary>
 public static class GeneratedGrayscalePng
 {
+    /// <summary>Expects one byte per pixel in row order, without padding.</summary>
     public static void Write(string path, int width, int height, byte[] pixels)
     {
         ArgumentNullException.ThrowIfNull(pixels);
@@ -14,8 +15,7 @@ public static class GeneratedGrayscalePng
             throw new InvalidDataException($"PNG '{path}': invalid {width}x{height} grayscale buffer ({pixels.Length} bytes).");
 
         using var compressed = new MemoryStream();
-        // Stored DEFLATE blocks avoid platform-dependent compression decisions.
-        // Atlases are small; identical bytes across Windows/Linux take priority.
+        // stored DEFLATE blocks keep atlas bytes identical across platforms.
         using (var zlib = new ZLibStream(compressed, CompressionLevel.NoCompression, leaveOpen: true))
         {
             for (int y = 0; y < height; y++)
@@ -32,7 +32,7 @@ public static class GeneratedGrayscalePng
         header.Clear();
         BinaryPrimitives.WriteInt32BigEndian(header, width);
         BinaryPrimitives.WriteInt32BigEndian(header[4..], height);
-        header[8] = 8; // Bit depth; color type 0 is opaque grayscale.
+        header[8] = 8; // bit depth; color type 0 is opaque grayscale.
         WriteChunk(output, "IHDR", header);
         WriteChunk(output, "IDAT", compressed.ToArray());
         WriteChunk(output, "IEND", ReadOnlySpan<byte>.Empty);

@@ -1,10 +1,7 @@
 
 namespace Oracles;
 
-/// <summary>
-/// Imported INTERAC_CHEVAL metadata, text, and cheval_subid00Script for
-/// past interior room $2:$0f.
-/// </summary>
+/// <summary>Imported INTERAC_CHEVAL metadata, text, and cheval_subid00Script for past interior room $2:$0f.</summary>
 internal sealed class ChevalEventDatabase
 {
     private const string Root = AgesGameContent.AssetRoot + "cutscenes/";

@@ -5,7 +5,7 @@ public sealed partial class ValidationRoot
 {
     private void ValidateZeldaRescueLifecycle()
     {
-        // Independent state-zero gates; the saved bit alone does not create Zelda
+        // independent state-zero gates; the saved bit alone does not create Zelda
         // without Impa's preceding moved flag (native @init7 branch precedence).
         foreach (var gate in new[] { (false, true, false), (true, false, false), (true, true, true) })
         {
@@ -35,7 +35,7 @@ public sealed partial class ValidationRoot
                 _roomEvents.Get<ZeldaRescueEvent>().HasState || _roomEvents.MenusDisabled,
                 "Entering $0:$66 from the left retained deleted $0:$65 rescue actors or event control.");
 
-            // Approach the actual house doorway from the walkable tile below.
+            // approach the actual house doorway from the walkable tile below.
             int door = Enumerable.Range(0, 80).Select(index => (index / 10) * 16 + index % 10).Single(position =>
                 WarpDatabase.For(AgesGameContent.AssetRoot).IsWarpTile(_currentRoom.ActiveCollisions,
                     _currentRoom.GetMetatile(new Vector2((position & 15) * 16 + 8, (position >> 4) * 16 + 8))));

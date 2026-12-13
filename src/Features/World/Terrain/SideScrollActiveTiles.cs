@@ -1,6 +1,6 @@
 namespace Oracles;
 
-// The three bytes published by sidescrollUpdateActiveTile before item parents.
+/// <summary>Published by sidescrollUpdateActiveTile before item parents run.</summary>
 public readonly record struct SideScrollActiveTiles(
     byte ActiveTile,
     SideScrollTileType ActiveType,

@@ -22,7 +22,7 @@ public sealed partial class ValidationRoot
             if(form!=0)
             {
                 minion=new KingMoblinMinion();minion.Initialize(parent,0);minion.Position=new(24,8);
-                // The preceding held-bomb visit can observe this fractional
+                // the preceding held-bomb visit can observe this fractional
                 // minion height on its jump, before the apex releases the bomb.
                 F1Set(minion,"_z",form==1?-0x9a0:0);
             }
@@ -35,7 +35,7 @@ public sealed partial class ValidationRoot
             var adapter=new KingMoblinBombRoomEntity(actor);F1Parts.Bind(adapter,0);_entities.AddEntity(adapter);
             var seed=_random.CaptureState();var native=new SomariaRom(_saveData,seed,_currentRoom,0,16,120);
             native.InitializeLinkGameplay();native[0xcd00]=0;native[0xd024]=0;native[0xcc08]=(byte)(form==0?0xab:0x78);
-            // Declared healthy stationary parent fields isolate the PART's
+            // declared healthy stationary parent fields isolate the PART's
             // complete motion handler. Minion/King AI dispatch is separate.
             native[0xd0a9]=6;native[0xd18b]=8;native[0xd18d]=24;native.Word(0xd18e,form==1?-0x9a0:0);
             const int at=0xd0c0;native[at]=1;native[at+1]=(byte)(form==0?0x3f:0x47);

@@ -82,7 +82,7 @@ internal sealed class MakuSeedEvent : RoomCutsceneCommandHost, IRoomEntryEvent
         if (_runner.Active && !_treeEnded) _runner.AdvanceFrame();
         _tree.AdvanceAnimationUpdates(1);
     }
-    public void UpdateFrame() { } // The native INTERACTION slot dispatches the runner.
+    public void UpdateFrame() { } // the native INTERACTION slot dispatches the runner.
 
     internal void AdvanceBeforeObjects()
     {

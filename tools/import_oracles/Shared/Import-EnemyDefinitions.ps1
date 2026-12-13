@@ -1,4 +1,4 @@
-# Native properties and animation streams, independent of species producers.
+# native properties and animation streams, independent of species producers.
 foreach ($pack in @(
     @{ Name = 'ages'; Bytes = $romBytes; Symbols = $agesSymbols; Root = $destination; Defines = 'ROM_AGES;AGES_ENGINE' },
     @{ Name = 'seasons'; Bytes = $seasonsRomBytes; Symbols = $seasonsSymbols; Root = (Split-Path $previewDestination -Parent); Defines = 'ROM_SEASONS;SEASONS_ENGINE' }
@@ -60,7 +60,7 @@ foreach ($pack in @(
                     if ($sourceRows.Count -eq 0) { continue }
                     $ends = @((Invoke-AssemblySourceHost $connection 'MACRO_INVOCATIONS' "$dataPath`0$alias`0m_EnemySubidDataEnd" | ConvertFrom-Json) | Where-Object IsActive)
                     if ($ends.Count -eq 0) { throw "$($pack.Name): ${label}: aliased subid rows require a native terminator." }
-                    # Unlabelled unused tables may follow the first terminator.
+                    # unlabelled unused tables may follow the first terminator.
                     $endLine = ($ends | Sort-Object Line | Select-Object -First 1).Line
                     $sourceRows = @($sourceRows | Where-Object { $_.Line -lt $endLine })
                     break
@@ -91,7 +91,7 @@ foreach ($pack in @(
                 throw "$($pack.Name): ENEMY `$$hex compiled graphics pointer differs from selected source."
             }
             if($id -in @(0x72,0x78,0x79,0x7a)) {
-                # Extra graphics chains include the child sheet for Mothula.
+                # extra graphics chains include the child sheet for Mothula.
                 $lastIndex = $gfxId + $(switch($id){0x72 {1} 0x7a {2} default {4}})
                 $sprites=@()
                 $stem=$sprite -replace '_1$','_'
@@ -113,17 +113,17 @@ foreach ($pack in @(
             $animationPath = Join-Path $Disassembly "data/$($pack.Name)/enemyAnimations.s"
             $animations = Read-NativeObjectPointerLabels $pack $animationPath "enemy${hex}Animations" $connection
             $oam = Read-NativeObjectPointerLabels $pack $animationPath "enemy${hex}OamDataPointers" $connection
-            if ($id -eq 0x47) { $animations=@($animations[0..7]) } # Eight heading poses, without the boss resting frame.
-            if ($id -eq 0x4e) { $animations=@($animations[0..3]) } # Four cardinal directions.
+            if ($id -eq 0x47) { $animations=@($animations[0..7]) } # eight heading poses, without the boss resting frame.
+            if ($id -eq 0x4e) { $animations=@($animations[0..3]) } # four cardinal directions.
             if ($id -eq 0x51) {
-                # Supported subids $02/$03 retain animation $00. Later pointer
+                # supported subids $02/$03 retain animation $00. Later pointer
                 # rows belong to the distinct, unimplemented $00/$01 handlers.
                 if ($animations.Count -ne 4) { throw "$($pack.Name): native Beetle animation pointer extent changed." }
                 $animations = @($animations[0])
             }
-            if ($id -eq 0x2a) { $animations=@($animations[0]) } # Both wall-following traps retain pose zero.
-            if ($id -in @(0x23,0x25)) { $animations=@($animations | Select-Object -First 2) } # Airborne/landed or closed/open poses.
-            if ($id -eq 0x2e) { $animations=@($animations | Select-Object -First 2) } # Idle and falling Thwimp.
+            if ($id -eq 0x2a) { $animations=@($animations[0]) } # both wall-following traps retain pose zero.
+            if ($id -in @(0x23,0x25)) { $animations=@($animations | Select-Object -First 2) } # airborne/landed or closed/open poses.
+            if ($id -eq 0x2e) { $animations=@($animations | Select-Object -First 2) } # idle and falling Thwimp.
             if ($id -eq 0x5f) { $animations=@($animations[0]) } # Blaino’s glove keeps its initial pose.
             if ($id -eq 0x16) {
                 # Beamos uses the first eight poses of a table aliased by other species.
@@ -142,7 +142,7 @@ foreach ($pack in @(
                 # advancing this stream until it selects animation $00 again.
                 $stop = if($id -eq 0x34 -and $animation -in @(0,3)){1}else{-1}
                 if ($id -eq 0x45) {
-                    # Warning eyes stop at parameter $01. Head directions and body are static.
+                    # warning eyes stop at parameter $01. Head directions and body are static.
                     $stop = if ($animation -eq 0) { 1 } else { 0 }
                 }
                 if ($id -eq 0x3e -and $animation -eq 1) { $stop=255 }
@@ -150,16 +150,16 @@ foreach ($pack in @(
                 # Mothula's $08 attack falls through to the $00 loop when
                 # mothula_updateAnimation leaves Enemy.direction unchanged.
                 if ($id -eq 0x47 -and $animation -eq 8) { $stop=0 }
-                if ($id -eq 0x71 -and $animation -eq 2) { $stop=255 } # Facade closes its eyes and hides.
-                if ($id -eq 0x79 -and ($animation -band 3) -eq 1) { $stop=255 } # Mouth closes after the second fireball.
-                if ($id -eq 0x79 -and ($animation -band 3) -ge 2) { $stop=0 } # Swollen poses are set explicitly and never advanced.
-                if ($id -in @(0x2e,0x2f)) { $stop=0 } # These handlers set poses without calling enemyAnimate.
+                if ($id -eq 0x71 -and $animation -eq 2) { $stop=255 } # facade closes its eyes and hides.
+                if ($id -eq 0x79 -and ($animation -band 3) -eq 1) { $stop=255 } # mouth closes after the second fireball.
+                if ($id -eq 0x79 -and ($animation -band 3) -ge 2) { $stop=0 } # swollen poses are set explicitly and never advanced.
+                if ($id -in @(0x2e,0x2f)) { $stop=0 } # these handlers set poses without calling enemyAnimate.
                 if($id -eq 0x35) {
-                    # Emerging poses stop at parameter1; grabs cross into the
+                    # emerging poses stop at parameter1; grabs cross into the
                     # sink label and both paths stop advancing at parameter3.
                     $stop=if($animation -lt 2){1}elseif($animation -ge 4){3}else{-1}
                 }
-                if($id -eq 0x78 -and $animation -eq 3){$stop=255} # The body changes pose when its renderer publishes $ff.
+                if($id -eq 0x78 -and $animation -eq 3){$stop=255} # the body changes pose when its renderer publishes $ff.
                 (Read-NativeEnemyAnimation $pack $animations[$animation] $oam $false ($id -in @(0x08,0x2d) -and $animation -eq 1) $stop).Encoded
             })
             if ($encoded.Count -ne $(if ($id -eq 0x19) {1} elseif ($id -eq 0x4e) {4} elseif ($id -eq 0x47) {8} elseif ($id -eq 0x4f) {10} elseif ($id -eq 0x7a) {9} elseif ($id -eq 0x72) {7} elseif ($id -eq 0x45) {10} elseif ($id -eq 0x79) {16} elseif ($id -in @(0x2f,0x54,0x78)) {9} elseif ($id -in @(0x13,0x3a,0x2a,0x4d,0x51,0x5f)) { 1 } elseif ($id -in @(0x16,0x35)) { 8 } elseif ($id -eq 0x70) { 5 } elseif ($id -in @(0x0a,0x0c,0x20,0x22)) { 4 } elseif ($id -eq 0x34) { 6 } elseif ($id -in @(0x0e,0x18,0x30,0x43,0x71)) { 3 } else { 2 })) { throw "$($pack.Name): ENEMY `$$hex animation extent changed." }
@@ -168,7 +168,7 @@ foreach ($pack in @(
             foreach ($subid in $spec[1]) {
                 $propertyIndex = $enemyData[$at + 2]; $flags = $enemyData[$at + 3]
                 if ($null -ne $propertyRows) {
-                    # The loader stops at the first cleared continuation bit;
+                    # the loader stops at the first cleared continuation bit;
                     # higher subids reuse that last row rather than following data.
                     $row = 0
                     while ($row -lt $subid -and ($propertyRows[$row * 2] -band 0x80) -ne 0) { $row++ }
@@ -192,7 +192,7 @@ foreach ($pack in @(
             }
         }
         if ($pack.Name -eq 'ages') {
-            # The existing complete Ages producer owns this catalog. Verify its
+            # the existing complete Ages producer owns this catalog. Verify its
             # rows against the independent compiled-pointer decoder before reuse.
             $existing = $commonEnemyRows
             foreach ($row in $rows | Select-Object -Skip 1) {

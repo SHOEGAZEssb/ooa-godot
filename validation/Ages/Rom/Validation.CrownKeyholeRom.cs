@@ -25,7 +25,7 @@ public partial class ValidationRoot
             rom.InitializeLinkGameplay(); rom.InitializeLinkWalkingAnimation();
             rom[0xd240] = 1; rom[0xd241] = 0x90; rom[0xd242] = 0x11;
             rom[0xd24b] = 24; rom[0xd24d] = 120;
-            // The room's second object, $8a:$00/v$07, deletes in state0
+            // the room's second object, $8a:$00/v$07, deletes in state0
             // without Essence5. Execute that native gate before descendants.
             FailIf((_saveData.ReadWramByte(AgesWramAddress.wEssencesObtained) & 0x10) != 0,
                 "Crown entrance fixture requires the pre-Essence5 room-entry branch.");
@@ -93,7 +93,7 @@ public partial class ValidationRoot
                     FailIf(gate.Phase != nativePhase,context + ": opening phase differs.");
                     if (nativePhase != 0 && _currentRoom.GetMetatile(new(120,24)) == 0xec)
                     {
-                        // Native helpers write only these source rectangles;
+                        // native helpers write only these source rectangles;
                         // untouched initial BG bytes are outside this fixture.
                         int firstRow = nativePhase == 1 ? 3 : nativePhase == 2 ? 1 : 0;
                         for (int y = firstRow; y < 4; y++)

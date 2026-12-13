@@ -47,7 +47,7 @@ public sealed partial class ValidationRoot
                 int edge = pressed;
                 StepGameplayUpdates(count, Vector2.Zero, MenuRomActions(held), MenuRomActions(pressed), batched, () =>
                 {
-                    // Two bounded native owners: menu dispatch reads the
+                    // two bounded native owners: menu dispatch reads the
                     // preceding scroll mode before the native cutscene advances.
                     // This publication comes from ScrollRom, not runtime state.
                     menus[0xcd00] = scroll[0xcd00];
@@ -68,7 +68,7 @@ public sealed partial class ValidationRoot
                     }
                 });
             }
-            // Fresh edges alternate with releases through setup, motion and
+            // fresh edges alternate with releases through setup, motion and
             // row cleanup; batched runs also retain each edge for several ticks.
             for (int remaining = total; remaining > 0;)
             {
@@ -95,7 +95,7 @@ public sealed partial class ValidationRoot
             }
             if (lowHealthWarning)
             {
-                menus[0xcbcb] = 0; // Explicit immediate cancellation, matching the runtime close above.
+                menus[0xcbcb] = 0; // explicit immediate cancellation, matching the runtime close above.
                 _saveData.WriteWramByte(0xc622, 191);
                 Step();
                 FailIf(sounds.RequestsFor(0x60) != warningsBefore + (introDone ? 2 : 1),

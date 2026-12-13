@@ -1,10 +1,7 @@
 
 namespace Oracles;
 
-/// <summary>
-/// Routes animal companion attacks through the
-/// imported breakable-tile source masks.
-/// </summary>
+/// <summary>Routes animal companion attacks through the imported breakable-tile source masks.</summary>
 internal sealed class CompanionAttackTileBreaker(
     int group,
     OracleRoomData room,

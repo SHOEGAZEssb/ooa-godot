@@ -77,7 +77,7 @@ public sealed partial class ValidationRoot
                     CompareStonePanelPixelsRom(rom, panels[i], slots[i]);
             if (roomId == 0x8a)
             {
-                // Socket approach is covered separately. Here its persisted
+                // socket approach is covered separately. Here its persisted
                 // four bits are declared inputs to the later stair slot.
                 _saveData.SetRoomFlag(5, roomId, 0x0f); rom[0xca00 + roomId] |= 0x0f;
                 Step();

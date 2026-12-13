@@ -13,7 +13,7 @@ public sealed partial class ValidationRoot
             _player.ApplicationUpdateOwned = true;
             void Step(int count = 1) => StepGameplayUpdates(count, Vector2.Zero, batched: batched);
             var zol = _entities.Entities<ZolCharacter>().First(e => e.Record.SubId == (scenario == 0 ? 0 : 1));
-            // Use this room's actual floor to wake its native green Zol.
+            // use this room's actual floor to wake its native green Zol.
             Vector2 approach = zol.Position + Vector2.Down * 24;
             FailIf(_collision.Collides(approach), "Crown Zol fixture needs an open floor approach.");
             _player.WarpTo(approach);
@@ -33,7 +33,7 @@ public sealed partial class ValidationRoot
             Step(10);
             zol.Position = point + Vector2.Right * 8;
             zol.InvincibilityCounter = 0;
-            if (scenario == 2) zol.Health = 5; // Controlled survivor exercises red split ordering.
+            if (scenario == 2) zol.Health = 5; // controlled survivor exercises red split ordering.
             int health = zol.Health;
             int gels = _entities.Entities<GelCharacter>().Count;
             Step();

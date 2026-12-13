@@ -111,7 +111,7 @@ internal sealed partial class ArmosWarriorActor : EnemyCharacter
         if ((z & 128) == 0) z = 128;
         _zFixed = (sbyte)z * 256;
         for (int subid = 1; subid <= 3; subid++) spawns.Add(new ArmosWarriorChildSpawn(this, subid));
-        Finish(); // The body receives the counted enabled byte; no kill outcome.
+        Finish(); // the body receives the counted enabled byte; no kill outcome.
     }
 
     private void UpdateBody(Player player, ICollection<RoomEntitySpawn> spawns)

@@ -131,7 +131,7 @@ if ($wall -notmatch '(?ms)^func_701d:\s*ld a,\(wDungeonIndex\)\s*cp \$08\s*jp z,
     $wall -notmatch '(?ms)^wallRetraction_dungeon8:.*?@state0:\s*ld a,GFXH_ANCIENT_TOMB_WALL_RETRACTION\s*jp func_701d@func_702f.*?@cbb3_01:\s*ld a,\$(?<shake>[0-9a-f]{2}).*?ld \(hl\),\$(?<interval>[0-9a-f]{2})\s*callab tilesets.generateW3VramTilesAndAttributes\s*ld bc,\$(?<rectangle>[0-9a-f]{4})\s*call func_70f7.*?cp \$(?<steps>[0-9a-f]{2})\s*ret c\s*jr func_7098') {
     throw "${wallPath}: unsupported D8/shared wall-retraction flow."
 }
-# The shared prefix establishes both waits; the D8 branch establishes geometry.
+# the shared prefix establishes both waits; the D8 branch establishes geometry.
 $wallBranch = @('shake','interval','rectangle','steps') | ForEach-Object { $Matches[$_] }
 if ($wall -notmatch '(?ms)^func_701d:.*?@func_702f:.*?ld a,\$(?<initial>[0-9a-f]{2}).*?@cbb3_00:.*?ld \(hl\),\$(?<wait>[0-9a-f]{2})') { throw 'Missing shared wall waits.' }
 $wallValues = @($Matches.initial,$Matches.wait) + $wallBranch

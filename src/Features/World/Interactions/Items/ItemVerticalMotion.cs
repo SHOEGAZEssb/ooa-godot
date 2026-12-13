@@ -30,7 +30,7 @@ internal static class ItemVerticalMotion
             int maximum = collision || (kind & 1) == 0 ? 0x300 : 0x100;
             if (speedZ >= maximum) speedZ = maximum;
         }
-        // The wrapper checks splash transitions even when leaving water.
+        // the wrapper checks splash transitions even when leaving water.
         effect = (kind & 4) != 0 ? 4 : (flags & 0x40) != 0 ? 1 : 0;
         return false;
     }

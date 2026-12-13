@@ -86,7 +86,7 @@ public partial class EndingScreen
             Vector2 position=obj.Project?.Invoke(new(obj.X,obj.Y))??new Vector2(obj.X,obj.Y);
             int y=(part.Y+(int)position.Y)&255,x=(part.X+(int)position.X)&255;
             if(y>=160||x>=168||_objectOam.Count+prefix>=40)continue;
-            // Padding between font uploads aliases saved OAM/ring scratch
+            // padding between font uploads aliases saved OAM/ring scratch
             // memory in the ROM. It is not a glyph. Keep it explicitly unknown
             // rather than inventing those unrelated bytes or rendering them.
             int tile=part.Tile+((part.Flags&8)!=0?0x100:0);

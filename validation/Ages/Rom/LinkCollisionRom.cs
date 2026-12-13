@@ -2,7 +2,7 @@ using System.IO;
 
 namespace Oracles;
 
-// Executes the original bank-$05 wall probes and special-object movement.
+// executes the original bank-$05 wall probes and special-object movement.
 // The wrapper supplies registers and captures AF; no native routine is replaced.
 internal sealed class LinkCollisionRom
 {
@@ -42,8 +42,8 @@ internal sealed class LinkCollisionRom
         for (int bank = 2; bank < 8; bank++) _wram[bank] = new byte[0x1000];
         _memory[game == OracleGame.Ages ? 0xcc2c : 0xcc48] = 0xd0; // wLinkObjectIndex
         _memory[0xff97] = 5;
-        _memory[game == OracleGame.Ages ? 0xffb5 : 0xffb3] = 0xa0; // Empty audio request queue; no audio driver runs.
-        _memory[game == OracleGame.Ages ? 0xc6cb : 0xc6c5] = 0xff; // No equipped ring.
+        _memory[game == OracleGame.Ages ? 0xffb5 : 0xffb3] = 0xa0; // empty audio request queue; no audio driver runs.
+        _memory[game == OracleGame.Ages ? 0xc6cb : 0xc6c5] = 0xff; // no equipped ring.
         _cpu = new OracleCpu(Read, Write, static _ => { },
             (pc, detail) => new InvalidDataException($"Link collision ROM ${_bank:x2}:${pc:x4}: {detail}."));
     }
@@ -83,11 +83,11 @@ internal sealed class LinkCollisionRom
 
     private int Read(int address)
     {
-        // These atomic gameplay calls run at VBlank; LCD-disable waits see LY=$90.
+        // these atomic gameplay calls run at VBlank; LCD-disable waits see LY=$90.
         if (address == 0xff44) return 0x90;
         if (address is >= 0xe000 and < 0xfe00) return Read(address - 0x2000);
         if (address < 0x4000) return _rom.Span[address];
-        // Full room loading also reads compressed graphics and the selected audio bank.
+        // full room loading also reads compressed graphics and the selected audio bank.
         if (address < 0x8000 && _bank is >= 1 and < 0x40)
             return _rom.Span[_bank * 0x4000 + address - 0x4000];
         if (address is >= 0x8000 and < 0xa000) return _vram[_memory[0xff4f] & 1][address - 0x8000];
@@ -119,7 +119,7 @@ internal sealed class LinkCollisionRom
         throw new InvalidDataException($"Link collision ROM ${_bank:x2}:${_cpu.InstructionAddress:x4}: undeclared write ${address:x4}.");
     }
 
-    // Native animation, item cancellation, splash allocation, inventory and
+    // native animation, item cancellation, splash allocation, inventory and
     // respawn routines use WRAM. LCD-off graphics DMA registers are staged;
     // these gameplay fixtures do not render or consume VRAM pixels.
     private static bool Allowed(int address) => address is

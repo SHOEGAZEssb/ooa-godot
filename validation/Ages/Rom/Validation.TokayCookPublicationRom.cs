@@ -20,7 +20,7 @@ public sealed partial class ValidationRoot
             int at=0xd040+_entities.InteractionSlot(cook)*256;
             native[at]=1;native[at+1]=0x48;native[at+2]=5;
             native[at+11]=40;native[at+13]=72;native.AdvanceInteractions();
-            // Declare the script's native-tail activation, then hold TX_0a05.
+            // declare the script's native-tail activation, then hold TX_0a05.
             // Original script dispatch blocks; always-update$48:$05 still
             // executes its six-path native tail under text/masks/scroll.
             cooking.WriteObjectByte("Cook",0x3f,1);native[at+0x3f]=1;

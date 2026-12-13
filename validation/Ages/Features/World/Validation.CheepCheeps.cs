@@ -42,7 +42,7 @@ public partial class ValidationRoot
                     TileBase: 6, Palette: 3, Animations.Length: 2 } ||
                 !record.SourceGrayscaleInverted || record.Sprites.Single() != "spr_fireball_cheepcheep",
                 $"Cheep Cheep $2c:${subid:x2} lost source graphics/combat attributes.");
-            // Exercise coordinate wrap as well as zero/overflow in var03*2.
+            // exercise coordinate wrap as well as zero/overflow in var03*2.
             Vector2 origin = new(4, 250);
             fish.Initialize(record, room, origin, distance, _random);
             int calls = _random.Calls;

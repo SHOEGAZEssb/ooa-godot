@@ -16,7 +16,7 @@ public sealed partial class ValidationRoot
                 FailIf(CompanionMovement.DirectionForAngle(angle, direction) != rom[0xd108],
                     $"ROM companion direction differs for angle=${angle:x2}, previous={direction}.");
             }
-            if (angle == 0xff) continue; // Moving-toward-wall returns Z with A=$ff when idle.
+            if (angle == 0xff) continue; // moving-toward-wall returns Z with A=$ff when idle.
             for (int walls = 0; walls < 256; walls++)
             {
                 rom[0xd109] = (byte)angle; rom[0xd133] = (byte)walls;
@@ -40,7 +40,7 @@ public sealed partial class ValidationRoot
             var positionField = actor.GetType().GetField("_precisePosition", flags)!;
             var probes = actor.GetType().GetMethod(id == 0x0b ? "CalculateAdjacentWallsBitset" : "AdjacentWalls", flags)!;
             rom[0xd101] = (byte)id;
-            // Every collision shape at every in-tile pixel. Extra rows cover
+            // every collision shape at every in-tile pixel. Extra rows cover
             // native vine overrides and Dimitri's $fe/$ff pass-through.
             for (int terrain = 0; terrain < 37; terrain++)
             {

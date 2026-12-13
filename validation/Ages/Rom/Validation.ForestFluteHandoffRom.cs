@@ -64,7 +64,7 @@ public sealed partial class ValidationRoot
                 {
                     generation = native.TextGeneration; textHold = 3;
                     int text = native.Word(0xcba2) - 0x400;
-                    // Native TX_1131/1132 expand companion-specific calls in
+                    // native TX_1131/1132 expand companion-specific calls in
                     // the omitted text thread; the presenter resolves them now.
                     text = text == 0x1131 ? (linked ? 0x1137 : 0x1136) + (id - 0x0b) * 7
                         : text == 0x1132 ? 0x1139 + (id - 0x0b) * 7 : text;
@@ -86,7 +86,7 @@ public sealed partial class ValidationRoot
                             context + ": flute position, palette, native priority or sprite is wrong.");
                     }
                 }
-                // This object-loop fixture holds each native text request for
+                // this object-loop fixture holds each native text request for
                 // three updates; text-thread drawing and dismissal are inputs.
                 if (textHold != 0 && --textHold == 0) { _dialogue.Close(); native[0xcba0] = 0; }
             }

@@ -18,7 +18,7 @@ public sealed partial class ValidationRoot
             _player.WarpTo(start); _player.Face((Vector2I)direction);
             FailIf(_collision.Collides(_player.Position) || _currentRoom.GetTerrainInfo(_player.Position+Vector2.Down*5).Hazard != HazardType.None,
                 $"Block-key approach requires original room$04:$64 geometry beside ${test.Source:x2}.");
-            // Declare only the other two completed goals. This fixture isolates
+            // declare only the other two completed goals. This fixture isolates
             // one real block-to-key handoff, without a room progression test.
             foreach (int goal in new[] { 0x3b,0x59,0x5d })
                 if (goal != test.Goal) _currentRoom.SetPositionTileAndCollision(new((goal&15)*16+8,(goal>>4)*16+8),0x1d,null,0);
@@ -32,7 +32,7 @@ public sealed partial class ValidationRoot
             void Step(int count = 1,int angle = 0xff) => StepGameplayUpdates(count,
                 angle == 0xff ? Vector2.Zero : OracleObjectMath.StrictCardinalVector(angle),batched:batched,afterUpdate:() =>
             {
-                // Camera origin is a declared presentation input; original
+                // camera origin is a declared presentation input; original
                 // block motion, interaction dispatch and Link XY stay live.
                 Vector2 screenOrigin = _entities.ToScreen(Vector2.Zero);
                 rom[0xffaa] = unchecked((byte)-(int)screenOrigin.Y); rom[0xffac] = unchecked((byte)-(int)screenOrigin.X);

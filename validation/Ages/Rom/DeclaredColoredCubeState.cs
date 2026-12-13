@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-// Declared $ccae/$ccad publications isolate INTERAC$14's permission gate.
+// declared $ccae/$ccad publications isolate INTERAC$14's permission gate.
 // The actual cube movement, sensor and flame owners are separate regressions.
 internal sealed class DeclaredColoredCubeState : RoomEntityAdapter<Node2D>, IColoredCubePuzzleStateSource
 {

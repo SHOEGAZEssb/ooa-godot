@@ -47,13 +47,13 @@ public sealed partial class ValidationRoot
             }
             for (int i = 0; i < 33; i++) Write(positions[i % positions.Length], (byte)(i % 2 == 0 ? 0x1d : 0xa3));
             var preloaded = _rooms.GetRoom(location.Item1, location.Item1 == 0 ? 0x34 : 0xbb);
-            Compare(); // Preloading must preserve the active queue and buffers.
+            Compare(); // preloading must preserve the active queue and buffers.
             void AfterUpdate() { rom.Drain(1); Compare(); }
             StepGameplayUpdates(2, Vector2.Zero, batched: batched, afterUpdate: AfterUpdate);
             for (int i = 0; i < 9; i++) Write(0x11, (byte)(i % 2 == 0 ? 0xa3 : 0x1d));
             StepGameplayUpdates(9, Vector2.Zero, batched: batched, afterUpdate: AfterUpdate);
             FailIf(rom.Count != 0, "ROM gameplay queue did not fully drain.");
-            // Native room-load and scroll-entry routines clear both indices.
+            // native room-load and scroll-entry routines clear both indices.
             // Old ring entries remain in RAM but must never replay.
             for (int kind = 0; kind < 3; kind++)
             {

@@ -81,7 +81,7 @@ internal sealed class DekuForestPalaceEvent :
 
     public void ReleaseOutgoingActors(int group, OracleRoomData room)
     {
-        // The northward escort restarts per room, but its outgoing enabled-$02
+        // the northward escort restarts per room, but its outgoing enabled-$02
         // interactions remain frozen and visible for the complete scroll.
         if (HasState && _context.Entities.ScreenTransitionActive)
             Cancel(deactivateActors: false);
@@ -172,7 +172,7 @@ internal sealed class DekuForestPalaceEvent :
 
     public void UpdateSpecialObjectFrame()
     {
-        // Simulated keys belong to Link's SPECIALOBJECT phase, before ITEM,
+        // simulated keys belong to Link's SPECIALOBJECT phase, before ITEM,
         // ENEMY and PART consumers. Text/Link masks suppress movement inside
         // the player owner, while input counters still advance; palettes and
         // incoming scrolls retain their input lane until normal play resumes.
@@ -252,7 +252,7 @@ internal sealed class DekuForestPalaceEvent :
         bool restoreFade =
             _stage == DekuForestPalaceStage.Exit ||
             _stage == DekuForestPalaceStage.Throne && _signal == 0x07;
-        // The soldier's menu/input lane survives the native northward scroll.
+        // the soldier's menu/input lane survives the native northward scroll.
         if (_context.Entities.ScreenTransitionActive) _context.Player.EndCutsceneControl(this);
         else ReleaseInputControl();
 

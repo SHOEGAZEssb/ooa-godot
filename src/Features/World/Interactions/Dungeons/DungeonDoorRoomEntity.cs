@@ -2,12 +2,8 @@
 namespace Oracles;
 
 /// <summary>
-/// Common shutter variants $1e:$04-$0b/$10-$17. Trigger-controlled doors observe one
-/// wActiveTriggers bit; enemy shutters read the live room enemy count. Both
-/// use the original mapping-level interleaving for opening and closing. An
-/// enemy shutter whose full enemy stream is not implemented still handles the
-/// crossed-entry substitution, but leaves that one route open for safe
-/// backtracking instead of trapping Link or falsely solving the room.
+/// Shutters $1e:$04-$0b/$10-$17 read wActiveTriggers or the live enemy count. With incomplete enemy data,
+/// keep the entry open for retreat without solving the room.
 /// </summary>
 internal sealed partial class DungeonDoorRoomEntity : DungeonMechanicRoomEntity,
     IFixedRoomEntity, IRoomEntityLifetime, IBossShutterState,
@@ -48,7 +44,7 @@ internal sealed partial class DungeonDoorRoomEntity : DungeonMechanicRoomEntity,
     internal int PackedPosition => _record.PackedPosition;
     internal bool EnteredThroughThisDoor => _enteredThroughThisDoor;
     internal bool EnemyCompletionSupported => _enemyCompletionSupported;
-    // The native boss gate counts open shutters, not script commands left
+    // the native boss gate counts open shutters, not script commands left
     // to execute on an already closed, initialized non-entry shutter.
     public bool BossIntroReady => _record.SubId < 0x08 ||
         _room.IsSolid(Position) && _state != DoorState.Initialize;
@@ -112,7 +108,7 @@ internal sealed partial class DungeonDoorRoomEntity : DungeonMechanicRoomEntity,
         // AgesWorldData caches mutable room instances, so reproduce either
         // source state explicitly before state 0 runs.
         _precisePosition = Position;
-        // Entry/torch scripts observe the original substituted layout, even
+        // entry/torch scripts observe the original substituted layout, even
         // when another solid tile means their closing animation is skipped.
         if (record.SubId is > 0 and < 0x10) _room.SetPositionTileAndCollision(
             Position,
@@ -125,7 +121,7 @@ internal sealed partial class DungeonDoorRoomEntity : DungeonMechanicRoomEntity,
 
     public void UpdateDuringScreenTransition(RoomEntityFrame frame)
     {
-        // Scroll mode$08 dispatches only state0 (this object has no bit$80).
+        // scroll mode$08 dispatches only state0 (this object has no bit$80).
         // enabled$02 deletion precedes returnIfScrollMode01Unset. Incoming
         // state0 returns there; initialized outgoing objects await bulk clear.
         if (_state == DoorState.Initialize && _isOutgoing(this)) Finished = true;
@@ -136,7 +132,7 @@ internal sealed partial class DungeonDoorRoomEntity : DungeonMechanicRoomEntity,
         // doorController.s runs during the latch ($01), but pauses every
         // state while the Switch Hook lifts, swaps and lowers ($02).
         if (frame.SwitchHookState == 2) return;
-        // Native state2 checks wPaletteThread_mode before either substate.
+        // native state2 checks wPaletteThread_mode before either substate.
         // Closing (state3) and script execution have no palette-thread gate.
         if (_state is DoorState.ReadyToOpen or DoorState.OpeningInterleaved &&
             _paletteFadeActive()) return;
@@ -197,7 +193,7 @@ internal sealed partial class DungeonDoorRoomEntity : DungeonMechanicRoomEntity,
                 return;
 
             case DoorState.CheckEnemiesBeforeClose:
-                // Without the room's complete enemy stream, closing the only
+                // without the room's complete enemy stream, closing the only
                 // crossed route would strand Link behind a puzzle that cannot
                 // be solved. Retain that one substituted floor tile for safe
                 // backtracking; all non-entry shutters remain closed.
@@ -206,7 +202,7 @@ internal sealed partial class DungeonDoorRoomEntity : DungeonMechanicRoomEntity,
                     _state = DoorState.WaitingForEnemies;
                     return;
                 }
-                // The script checks the enemy count only after Link clears the
+                // the script checks the enemy count only after Link clears the
                 // doorway. If it reached zero while the entry shutter was
                 // already open, there is nothing left to close or solve.
                 if (_roomEnemyCount() == 0)
@@ -351,7 +347,7 @@ internal sealed partial class DungeonDoorRoomEntity : DungeonMechanicRoomEntity,
     private bool WaitForCounter2()
     {
         if (Counter2Alias == 0) return false;
-        // The source returns even on 1->0, moving only when still nonzero.
+        // the source returns even on 1->0, moving only when still nonzero.
         Counter2Alias--;
         if (Counter2Alias != 0)
             Position = NativeObjectMovement.ApplySpeed(_movementMemory, ref _precisePosition, _speed, _angle);
@@ -406,14 +402,14 @@ internal sealed partial class DungeonDoorRoomEntity : DungeonMechanicRoomEntity,
             return;
         }
 
-        // The inactive branch tests the entire wRoomCollisions byte.
+        // the inactive branch tests the entire wRoomCollisions byte.
         if (_room.GetTerrainInfo(Position).Collision == 0)
             _state = DoorState.SelectClosing;
     }
 
     private void DecideTorchAction()
     {
-        // Source helper compares equality, including surplus lit torches.
+        // source helper compares equality, including surplus lit torches.
         if (_torchesLit() == _speed) _state = DoorState.BeginTorchDelay;
     }
 

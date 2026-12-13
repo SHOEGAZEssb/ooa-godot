@@ -48,7 +48,7 @@ public sealed partial class ValidationRoot
             var hit = _entities.EntityAdapters<TwinrovaRoomEntity>().Single(t=>t.Actor.Subid==0);
             hit.Actor.Health = 0;hit.Actor.Flags |= 0x40;
             rom[0xd0a9+hit.Slot*256]=0;rom[0xd0b2+hit.Slot*256]|=0x40;
-            // The reflected critical hit was independently verified in the
+            // the reflected critical hit was independently verified in the
             // projectile regression. This fixture begins at its shared signal.
             Step(200);
             while (!_entities.EntityAdapters<MergedTwinrovaRoomEntity>().Any() && update < 600) Step(1);
@@ -57,7 +57,7 @@ public sealed partial class ValidationRoot
                 "Native merge did not replace the split pair with ENEMY $01 within its bounded animation/fade handoff.");
             FailIf(merged!.Actor.Slot!=(reserveLower ? 6 : 1),
                 "twinrova_state10@substate7 must scan only above its own slot, even with earlier slots free.");
-            Step(10); // Source intro text, then eight-update delay; no arena playthrough.
+            Step(10); // source intro text, then eight-update delay; no arena playthrough.
             FailIf(merged!.Actor.State!=9 || merged.Actor.BossHealth!=5 || _entities.RoomEnemyCount!=1,
                 "Merged Twinrova intro must release Link with five seed hits, state$09 and the original room enemy count.");
             _sound.SetRequestObserver(null);

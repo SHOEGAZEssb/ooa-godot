@@ -3,15 +3,13 @@ using static Oracles.OracleTileRenderer;
 
 namespace Oracles;
 
-/// <summary>
-/// Original save actions with an experimental Options entry outside game over.
-/// </summary>
+/// <summary>Original save actions with an experimental Options entry outside game over.</summary>
 public partial class SaveQuitScreen : Node2D
 {
     [Export] public string AssetRoot { get; set; } = string.Empty;
 
     private const int SaveErrorZIndex = 1;
-    // These ten finished backgrounds depend only on packaged graphics, maps,
+    // these ten finished backgrounds depend only on packaged graphics, maps,
     // and palettes. Publish the complete set after staged preparation; never
     // share cursor, options, error, or other live menu state.
     private static readonly Dictionary<string, (Texture2D Standard, Texture2D GameOver, Texture2D[] Options)>
@@ -60,6 +58,7 @@ public partial class SaveQuitScreen : Node2D
     }
 
     private bool _resourcesPrepared;
+    /// <inheritdoc/>
     public override void _Ready()
     {
         foreach (bool _ in PrepareResources()) { }
@@ -189,6 +188,7 @@ public partial class SaveQuitScreen : Node2D
         QueueRedraw();
     }
 
+    /// <inheritdoc/>
     public override void _Draw()
     {
         if (!Visible)

@@ -131,7 +131,7 @@ internal sealed class NayruIntroEvent :
             if (command.Handler == "VeranReaction" && !_linkMotion.ReactionStarted)
             {
                 _linkMotion.StartReaction();
-                return; // Native setup installs counter$16 without moving.
+                return; // native setup installs counter$16 without moving.
             }
             if (command.Handler == "LinkAftermathMotion" && !_linkMotion.AftermathStarted)
                 _linkMotion.StartAftermath();
@@ -206,7 +206,7 @@ internal sealed class NayruIntroEvent :
         _nayruStage = NayruStage.Crowd;
         _counter = 0;
 
-        // The positioned bear $5d:$02 and portal-departure Ralph $37:$0d are
+        // the positioned bear $5d:$02 and portal-departure Ralph $37:$0d are
         // later story variants. $6b:$01 owns the intro actors instead.
         _context.DeactivateNpcs(AgesInteractionId.Bear, 0x02);
         _context.DeactivateNpcs(AgesInteractionId.Ralph, 0x0d);
@@ -325,7 +325,7 @@ internal sealed class NayruIntroEvent :
                 hopping = true;
                 break;
             default:
-                // The rabbit and boy call scriptHelp.turnToFaceLink, whose
+                // the rabbit and boy call scriptHelp.turnToFaceLink, whose
                 // diagonal ties use convertAngleToDirection's clockwise round.
                 Vector2I facing = FacingForTrackedTarget(
                     OracleObjectMath.ToPixelPosition(_player.Position) -
@@ -438,7 +438,7 @@ internal sealed class NayruIntroEvent :
 
     public void UpdateDuringDialogueFrame()
     {
-        // An earlier interaction may open text after this pass was admitted.
+        // an earlier interaction may open text after this pass was admitted.
         // Native fleeing handlers still run; their scripts have separate gates.
         UpdateNayruFleeingAudience();
         if (_nayruVignetteIndex == 2) _stoneChildVignette?.AdvanceFrame();
@@ -496,7 +496,7 @@ internal sealed class NayruIntroEvent :
                 if (_context.DialogueOpen)
                     continue;
 
-                // The bird clears var37 and zh immediately after the textbox;
+                // the bird clears var37 and zh immediately after the textbox;
                 // the other listeners retain their talk pose through the wait.
                 state.WaitingForText = false;
                 state.Counter = state.ResetDelay;
@@ -725,7 +725,7 @@ internal sealed class NayruIntroEvent :
 
     private void BeginNayruAudienceEscape()
     {
-        // Signal $10 advances the boy to substate $02, which returns to the
+        // signal $10 advances the boy to substate $02, which returns to the
         // single interactionAnimate call before applying -$0180/$0020 Z physics.
         _nayruActors["Boy"].SetAnimationRate(1.0f);
         _nayruFleeingAudience.Clear();
@@ -764,7 +764,7 @@ internal sealed class NayruIntroEvent :
                 }
                 else if (fleeing.Delay > 0)
                 {
-                    // Native delay-zero setup skips the wait-hop update.
+                    // native delay-zero setup skips the wait-hop update.
                     if (--fleeing.Delay > 0)
                     {
                         UpdateAudienceJump(fleeing, fleeing.Record.WaitJumpSpeedZ,
@@ -786,7 +786,7 @@ internal sealed class NayruIntroEvent :
                     Observe("BoyEscaped", "Boy");
                 continue;
             }
-            // Monkey/Rabbit restart a hop instead of moving on landing.
+            // monkey/Rabbit restart a hop instead of moving on landing.
             if (fleeing.Record.EscapeJumpSpeedZ != 0 &&
                 UpdateAudienceJump(fleeing, fleeing.Record.EscapeJumpSpeedZ,
                     fleeing.Record.EscapeGravity, fleeing.Record.RepeatEscapeJump) &&
@@ -1043,7 +1043,7 @@ internal sealed class NayruIntroEvent :
             guy.SetAnimationRate(0.0f);
             girl.SetAnimationRate(0.0f);
         }
-        // Villager and femaleVillager call interactionOscillateXRandomly in
+        // villager and femaleVillager call interactionOscillateXRandomly in
         // object order, starting on the update after observing cfd1=$02.
         if (frame is >= 344 and <= 681)
         {
@@ -1437,7 +1437,7 @@ internal sealed class NayruIntroEvent :
 
     private void FinishGhostCharge()
     {
-        // Ghost substate 6 stops updating cfd5/cfd6 after this script ends.
+        // ghost substate 6 stops updating cfd5/cfd6 after this script ends.
         // Link and Ralph continue reading the final cached collision point.
         _nayruUpdateVeranFacingTarget = false;
         _nayruActors.SetAnimation("Nayru", 2);
@@ -1489,7 +1489,7 @@ internal sealed class NayruIntroEvent :
                 state.SwayX += sway[(_entities.FrameCounter >> 3) & 7];
                 state.MinimumSwayX = Math.Min(state.MinimumSwayX, state.SwayX);
                 state.MaximumSwayX = Math.Max(state.MaximumSwayX, state.SwayX);
-                // The original table travels three pixels between its two
+                // the original table travels three pixels between its two
                 // extrema. Which extremum is the initial coordinate depends
                 // on the persistent global frame phase.
                 if (state.MaximumSwayX - state.MinimumSwayX >= 3)
@@ -1502,7 +1502,7 @@ internal sealed class NayruIntroEvent :
         }
         else if (elapsed == 284)
         {
-            // The script clamps the accumulated SPEED_020 result with
+            // the script clamps the accumulated SPEED_020 result with
             // setcoords $28,$78 after applyspeed's initialization, 128
             // translations, and the separate counter-zero update.
             nayru.Position = new Vector2(0x78, 0x28);
@@ -1570,7 +1570,7 @@ internal sealed class NayruIntroEvent :
                 state.PaletteComplete = true;
                 state.PossessedPalette = true;
                 SetNayruPossessionPalette(nayru, possessed: true);
-                // Native substate 2 only runs the script; animation resumes
+                // native substate 2 only runs the script; animation resumes
                 // when the later portal jump enters substate 4.
                 nayru.SetAnimationRate(0);
                 return;
@@ -1748,7 +1748,7 @@ internal sealed class NayruIntroEvent :
                         new Vector2(record.X, record.Y));
                     monkey.SetScriptAnimation(
                         _nayruDatabase.Actor("Monkey").Animation(record.Animation));
-                    // The parent occupies the first slot, then creates var03
+                    // the parent occupies the first slot, then creates var03
                     // $09 through $01. Each initializer consumes two RNG values.
                     int random = _entities.NextRandomValue() & 0x0f;
                     int startupDelay = random == 0 ? 0x100 : random;
@@ -1792,7 +1792,7 @@ internal sealed class NayruIntroEvent :
         // @initSubid02 selects animation $09 before ralphSubid02Script starts.
         ralph.SetScriptAnimation(_nayruDatabase.Actor("AftermathRalph").Animation(9));
         SpawnCollapsedImpa(new Vector2(0x38, 0x68), "AftermathImpaCollapsed");
-        // State $0f issues these back-to-back after restoring room 0:39.
+        // state $0f issues these back-to-back after restoring room 0:39.
         _context.Sound.PlaySound(SoundId.SndCtrlMediumFadeOut);
         _context.Sound.PlaySound(SoundId.MusSadness);
         _player.SetNativeCutsceneCoordinates(0x38, 0x58);
@@ -1838,7 +1838,7 @@ internal sealed class NayruIntroEvent :
             InitialImpaGift;
         _nayruSwordEffect = new ChestTreasureEffect { Name = "NayruSwordGift", ZIndex = ObjectDrawPriority.FixedHighPriorityZIndex };
         _nayruSwordEffect.Initialize(
-            // Treasure grab mode $01 calls objectTakePositionWithOffset with
+            // treasure grab mode $01 calls objectTakePositionWithOffset with
             // b=$f2/c=$fc: 14 pixels above and four pixels left of Link.
             _player.Position + new Vector2(-4, -14),
             _treasures.GetObjectVisual(sword.Graphic));

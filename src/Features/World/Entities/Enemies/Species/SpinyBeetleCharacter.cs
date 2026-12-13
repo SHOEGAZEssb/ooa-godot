@@ -109,7 +109,7 @@ internal partial class SpinyBeetleCharacter : EnemyCharacter
         if (IsDead)
             return;
 
-        // The bush/rock child remains independently active while its parent
+        // the bush/rock child remains independently active while its parent
         // is recoiling, matching the two-object source implementation.
         if (!UsesNativeCover) UpdateCover(player, spawns);
         if (BeginFrame())
@@ -151,7 +151,7 @@ internal partial class SpinyBeetleCharacter : EnemyCharacter
                     return;
 
                 _angle = CardinalAngleToward(player.Position);
-                // The proximity path uniquely refuses to charge upward.
+                // the proximity path uniquely refuses to charge upward.
                 if (_angle == ObjectAngle.Up || HasTopDownWallOrHole(_angle))
                     return;
                 BeginCharge();

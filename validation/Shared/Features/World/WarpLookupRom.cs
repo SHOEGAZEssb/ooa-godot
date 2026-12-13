@@ -2,7 +2,7 @@ using System.IO;
 
 namespace Oracles;
 
-// Executes bank4's source/edge lookup unchanged; room bytes and caller inputs are staged.
+// executes bank4's source/edge lookup unchanged; room bytes and caller inputs are staged.
 internal sealed class WarpLookupRom
 {
     private readonly OracleGame _game;

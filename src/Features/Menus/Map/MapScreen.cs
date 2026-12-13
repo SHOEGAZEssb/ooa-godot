@@ -110,6 +110,7 @@ public partial class MapScreen : Node2D
         5 * 8 + _dungeonLinkCell.Y * 8 - 8);
 
     private bool _resourcesPrepared;
+    /// <inheritdoc/>
     public override void _Ready() => PrepareResources();
 
     internal void PrepareResources()
@@ -238,6 +239,7 @@ public partial class MapScreen : Node2D
         _rooms.BackgroundPalettes.Restore(live);
     }
 
+    /// <summary>Requires debug travel and an existing non-dungeon target. Ignore both outputs on failure.</summary>
     public bool TryGetFastTravelTarget(out int group, out int room)
     {
         group = Mode switch
@@ -364,6 +366,7 @@ public partial class MapScreen : Node2D
     public float SelectedMarkerY => OverworldCellPosition(_cursorRoom).Y;
     internal int TextPosition => (_cursorRoom >> 4) < Geometry.PopupShiftY ? 3 : 0;
 
+    /// <inheritdoc/>
     public override void _Draw()
     {
         if (!Visible || _background == null)
@@ -382,7 +385,7 @@ public partial class MapScreen : Node2D
 
     internal Image ComposeImage()
     {
-        // The headless texture backend can retain the supplied Image. Keep
+        // the headless texture backend can retain the supplied Image. Keep
         // sprite composition from changing the reusable background pixels.
         Image frame = (Image)_background.GetImage().Duplicate();
         _sprites.Clear();
@@ -658,7 +661,7 @@ public partial class MapScreen : Node2D
         if (_galeRooms.Length == 0 && Mode == MapMode.Present)
             foreach (int room in _mapData.JewelRooms(_rooms.SaveData))
                 DrawMapOam("jewel", OverworldCellPosition(room), ((_frameCounter >> 3) & 3) * 2);
-        // Reverse the source's OAM submission order: earlier GBC sprites win.
+        // reverse the source's OAM submission order: earlier GBC sprites win.
         DrawMapOam("cursor", OverworldCellPosition(_cursorRoom));
         if (LocationArrowVisible)
             DrawMapOam("arrow", OverworldCellPosition(_currentMapRoom));
@@ -728,7 +731,7 @@ public partial class MapScreen : Node2D
         {
             if (CanSelectFloor(info, _dungeonFloor - 1)) DrawMapOam("down", Vector2.Zero);
             if (CanSelectFloor(info, _dungeonFloor + 1)) DrawMapOam("up", Vector2.Zero);
-            // Source cursor is fixed even when a different floor is selected.
+            // source cursor is fixed even when a different floor is selected.
             if (!_dungeonFlicker)
                 DrawMapOam("dungeon-cursor", new Vector2(_dungeonLinkCell.X * 8, _dungeonLinkCell.Y * 8));
         }
@@ -982,7 +985,7 @@ public partial class MapScreen : Node2D
         bool flipX = false, bool flipY = false) =>
         _sprites.Add(new MapSprite(tile, palette, position, flipX, flipY));
 
-    // Sprites are queued in painter order (reverse of original OAM order).
+    // sprites are queued in painter order (reverse of original OAM order).
     // The PPU selects at most ten sprites by Y on each scanline, even when
     // a selected sprite is horizontally offscreen or has transparent pixels.
     internal static ushort[] SelectOamScanlines(IReadOnlyList<Vector2> positions)
@@ -1027,6 +1030,7 @@ public partial class MapScreen : Node2D
 
 }
 
+/// <summary>Determines whether cursor positions refer to world rooms, interiors or dungeon cells.</summary>
 public enum MapMode
 {
     Present,

@@ -62,7 +62,7 @@ public sealed partial class ValidationRoot
             "SPECIALOBJECT_RAFT $13 failed its following-update mount or copied Link's fractional bytes.");
         RememberedCompanion remembered = CompanionRuntimeState.ReadRemembered(_entities.RuntimeState);
         Vector2 respawn = _player.LocalRespawnPosition;
-        Step(); // First idle update establishes var3e=$ff, var3f=$04.
+        Step(); // first idle update establishes var3e=$ff, var3f=$04.
 
         InputStep("move_up", "move_right");
         FailIf(raft.Direction != 0, "SPECIALOBJECT_RAFT $13 changed DIR_UP on an up-right diagonal.");
@@ -107,7 +107,7 @@ public sealed partial class ValidationRoot
             _player.OverlapsEnemyCollision(new Rect2(center - Vector2.One, Vector2.One * 2), 7),
             "SPECIALOBJECT_RAFT $13 collision used Link's raised sprite or lost the signed boundary.");
 
-        // One remaining recoil update must still move at SPEED_100; Link must
+        // one remaining recoil update must still move at SPEED_100; Link must
         // neither consume it early nor add ordinary SPEED_140 displacement.
         FailIf(!_player.ApplyEnemyContactDamage(center + Vector2.Left * 20, 1),
             "SPECIALOBJECT_RAFT $13 knockback fixture did not accept damage.");
@@ -142,7 +142,7 @@ public sealed partial class ValidationRoot
             "SPECIALOBJECT_RAFT $13 bomb lifting must immobilize movement while allowing Link to turn.");
         _bomb.Interrupt(_player, discard: true);
 
-        // Animation advances once per special-object pass, despite the later
+        // animation advances once per special-object pass, despite the later
         // interaction pass. Source frames each last $0c updates.
         InputStep("move_up");
         center = OracleObjectMath.ToPixelPosition(raft.PrecisePosition);
@@ -153,7 +153,7 @@ public sealed partial class ValidationRoot
         FailIf(Mathf.FloorToInt(_player.PrecisePosition.Y) != center.Y - 6,
             "SPECIALOBJECT_RAFT $13 bob omitted animation parameter $04 on the zero update.");
 
-        // A collision-$00 landing can still be blocked by the bottom samples
+        // a collision-$00 landing can still be blocked by the bottom samples
         // at y+7. The old y+6 approximation misses the next metatile here.
         Vector2 landing = new(72, 9);
         room.SetPositionTileAndCollision(landing, 0, 0, 0);
@@ -161,13 +161,13 @@ public sealed partial class ValidationRoot
         FailIf(raft.CanDismountAt(landing),
             "SPECIALOBJECT_RAFT $13 omitted calculateAdjacentWallsBitset's y+$07 probes.");
 
-        // Dock above a raft at y=$55. Holding a diagonal while both axes are
+        // dock above a raft at y=$55. Holding a diagonal while both axes are
         // blocked dismounts in the preserved cardinal direction.
         PlaceRaft(new Vector2(72, 85));
         room.SetPositionTileAndCollision(new Vector2(72, 72), 0, 0, 0);
         room.SetPositionTileAndCollision(new Vector2(72, 88), 0xfc, 0x10, 0);
         Step();
-        // Directly supply the source blocked-wall state without changing the
+        // directly supply the source blocked-wall state without changing the
         // actual dock data that calculateAdjacentWallsBitset consumes.
         MethodInfo dismount = typeof(RaftRoomEntity).GetMethod("TryDismount",
             BindingFlags.NonPublic | BindingFlags.Instance)!;
@@ -187,7 +187,7 @@ public sealed partial class ValidationRoot
             "SPECIALOBJECT_RAFT $13 state $02 did not recreate INTERAC_RAFT $e6:$02 on its zero update.");
 
         Step();
-        Step(); // Complete Link's separate 14-update forced walk.
+        Step(); // complete Link's separate 14-update forced walk.
         waiting = _entities.Entities<RaftInteractionRoomEntity>().Single();
         _player.WarpTo(waiting.PrecisePosition + new Vector2(0.75f, -4.75f), recordSafe: false);
         _entities.AdvanceEntityFrames(1.0 / 60.0, _player);
@@ -215,7 +215,7 @@ public sealed partial class ValidationRoot
         FailIf(raft.Visible || raft.PrecisePosition != new Vector2(8.5f, 85.25f),
             "SPECIALOBJECT_RAFT $13 @respawning failed to hide at the local high-byte coordinates.");
         Step(); // State02 initialization.
-        Step(); // First invisible wait decrement.
+        Step(); // first invisible wait decrement.
         FailIf(raft.Visible || !_player.RaftRideActive,
             "func_410d must retain hidden raft presentation before state02 reaches substate3.");
         Step();
@@ -229,7 +229,7 @@ public sealed partial class ValidationRoot
             "INTERAC_RAFTWRECK $9b copied fractional bytes or failed setLinkDirection's two-owner write.");
         raft.CancelRaftwreckControl(_player);
 
-        // Subid $00 falls through to the same flag-$26 gate as subid $01.
+        // subid $00 falls through to the same flag-$26 gate as subid $01.
         CompanionRuntimeState.Clear(_entities.RuntimeState, SpecialObjectId.Raft);
         CompanionRuntimeState.ForgetRemembered(_entities.RuntimeState);
         _saveData.SetGlobalFlag(behavior.ChangedRoomsFlag, false);

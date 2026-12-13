@@ -16,7 +16,7 @@ public partial class ValidationRoot
             var shooters = _entities.Entities<FireballShooterRoomEntity>().ToArray();
             FailIf(shooters.Length != 4 || shooters.Any(s => s.State != 9),
                 "$5:$22 must initialize four ENEMY$50:$81 children before slot reuse.");
-            // Isolate room-clear bookkeeping from combat. Run deletion and
+            // isolate room-clear bookkeeping from combat. Run deletion and
             // the shooter fallthrough through the ordinary gameplay pass.
             foreach (var rope in _entities.Entities<RopeCharacter>()) rope.FinishGale();
             Step(2);
@@ -68,7 +68,7 @@ public partial class ValidationRoot
             var repeated = _entities.Entities<WhispCharacter>().Single();
             FailIf(repeated.Counter1 != 0 || !repeated.Initialized,
                 "$5:$24 repeat entry must see cleared slots after outgoing object cleanup.");
-            // Session replacement cancels the pending scroll. Ordinary room
+            // session replacement cancels the pending scroll. Ordinary room
             // loading must then start with clear native pages and residue.
             ReinitializeGameplayForValidation();
             _player.ApplicationUpdateOwned = true;

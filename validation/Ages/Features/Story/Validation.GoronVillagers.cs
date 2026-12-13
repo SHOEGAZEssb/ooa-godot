@@ -5,7 +5,7 @@ public sealed partial class ValidationRoot
 {
     private void ValidateGoronVillagers()
     {
-        // Independent expectations from scriptHelper.s:goron_determineTextForGenericNpc.
+        // independent expectations from scriptHelper.s:goron_determineTextForGenericNpc.
         int[][] expected = [
             [0xff,0x1e,0x1f,0x20, 0xff,0xff,0x21,0x22, 0xff,0xff,0x23,0x23, 0xff,0xff,0x24,0x24,
              0xff,0x25,0x26,0, 0xff,0x27,0xff,0, 0xff,0xff,0x17,0x18, 0xff,0xff,0x19,0x19],
@@ -52,7 +52,7 @@ public sealed partial class ValidationRoot
         StepGameplayUpdates(1,Vector2.Zero,["attack"],["attack"]);
         for(int i=0;i<8&&!_dialogue.IsOpen;i++) StepGameplayUpdates(1,Vector2.Zero);
         FailIf(!_dialogue.IsOpen,"Goron did not open its dialogue through gameplay A-button routing.");
-        // Some scripts open a follow-up textbox after the first one closes
+        // some scripts open a follow-up textbox after the first one closes
         // (the Big Bang attendant's missing-Goronade branch does this).
         // Finish that exchange before trying to walk up for another talk;
         // directional input cannot dismiss continuation text.
@@ -91,7 +91,7 @@ public sealed partial class ValidationRoot
     private void ValidateGoronTrades()
     {
         ValidateGoronWallLayout();
-        // Before accepting any trade, the guards must preserve the solid staircase.
+        // before accepting any trade, the guards must preserve the solid staircase.
         foreach(var room in new[]{0xfd,0xff})
         {
             LoadValidationRoom(2,room); StepGameplayUpdates(4,Vector2.Zero);
@@ -151,7 +151,7 @@ public sealed partial class ValidationRoot
         FailIf(digger.Actor.Position!=new Vector2(0x68,0x28)||_entities.RuntimeState.ReadWramByte(AgesWramAddress.wTmpcfc0)!=1,
             $"Choosing the left chest did not move the Goron up then right by 16 pixels each: {digger.Actor.Position}, signal {_entities.RuntimeState.ReadWramByte(AgesWramAddress.wTmpcfc0):x2}.");
         TalkGoronFromFloor(digger);
-        // Approach the left chest from real floor after the Goron moves aside.
+        // approach the left chest from real floor after the Goron moves aside.
         Vector2 chestApproach=new(0x48,0x28);
         FailIf(_currentRoom.IsSolid(chestApproach),
             "Goron 2:f7 left chest's southern approach must be real floor.");
@@ -178,7 +178,7 @@ public sealed partial class ValidationRoot
 
     private void ValidateGoronWallLayout()
     {
-        // Independent literals from roomSpecificTileChanges.s:
+        // independent literals from roomSpecificTileChanges.s:
         // tileReplacement_group2Mapf7, including its ITEM-first branch and
         // @wallInsertion. ROOMFLAG $80 alone does not suppress the wall.
         byte[] wall = [0xb9,0xa7,0xa7,0xa7,0xb8,
@@ -190,7 +190,7 @@ public sealed partial class ValidationRoot
             foreach(byte mask in new byte[]{0x20,0x40,0x80})
                 _saveData.SetRoomFlag(2,0xf7,mask,(flags&mask)!=0);
             _runtimeState.SetWramByte(AgesWramAddress.wSeedTreeRefilledBitset,(byte)refill);
-            // Room preparation must resolve the layout before the Goron's
+            // room preparation must resolve the layout before the Goron's
             // first eligible update; it must not write his completion flag.
             OracleRoomData room=_rooms.GetRoom(2,0xf7);
             bool insert=(flags&0x20)==0&&(flags&0xc0)!=0xc0&&
@@ -224,7 +224,7 @@ public sealed partial class ValidationRoot
             FailIf(_saveData.HasRoomFlag(2,0xf7,0x80)!=paid ||
                 (_runtimeState.ReadWramByte(AgesWramAddress.wSeedTreeRefilledBitset)&1)!=(paid?1:0),
                 "Goron 2:f7 changed completion/refill initialization between split and batched gameplay updates.");
-            // Cancel by leaving, then revisit with the refill bit cleared.
+            // cancel by leaving, then revisit with the refill bit cleared.
             LoadValidationRoom(2,0xf6);
             _runtimeState.SetWramByte(AgesWramAddress.wSeedTreeRefilledBitset,0);
             LoadValidationRoom(2,0xf7);

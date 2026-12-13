@@ -100,7 +100,7 @@ public sealed partial class ValidationRoot
             }
             FailIf(!_player.CutsceneControlled || !_player.IsAttacking,
                 $"Walking into the portal with a sword parent must retain that parent on activation: controlled={_player.CutsceneControlled}, sword={_player.IsAttacking}, position={_player.Position}.");
-            // An existing ITEM child remains eligible while state08 clears
+            // an existing ITEM child remains eligible while state08 clears
             // parent items. Keep its trajectory on the room's open floor.
             new SeedSatchelDatabase(AgesGameContent.AssetRoot).TryGet(ItemId.EmberSeed, out var ember);
             var seed = _entities.Spawn<EmberSeedEffect>(new EmberSeedSpawn(
@@ -119,7 +119,7 @@ public sealed partial class ValidationRoot
                 "Portal parent cancellation must preserve the existing shooter child and its ITEM updates.");
         }
 
-        // The overlap helper permits ordinary low jumps, but the signed
+        // the overlap helper permits ordinary low jumps, but the signed
         // [-7,6] Z window must reject passing above the portal at the apex.
         LoadValidationRoom(4, 0x80);
         _inventory.GiveTreasure(TreasureId.Feather, 1);
@@ -145,7 +145,7 @@ public sealed partial class ValidationRoot
         FailIf(!_player.CutsceneControlled || _player.PrecisePosition != new Vector2(120.75f,88.25f),
             "Walking across the inclusive high-byte X=-9 boundary must activate and preserve coordinate fractions.");
 
-        // Boundary fixtures supplement the physical approaches above. Menu
+        // boundary fixtures supplement the physical approaches above. Menu
         // and lift masks must not activate/re-arm a ready portal incorrectly.
         LoadValidationRoom(4, 0x80);
         _player.WarpTo(new Vector2(120,112)); Step();

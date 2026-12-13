@@ -23,7 +23,7 @@ public sealed partial class ValidationRoot
                 if (game == OracleGame.Ages) root.LoadDebugRoom(7, 0x07);
                 else root._seasonsGameplay!.DebugTravel(6, 0x01);
                 entities.Clear(); player.ClearNativeItemParents();
-                Flippers(lava); // Lava must still drown Link with Flippers.
+                Flippers(lava); // lava must still drown Link with Flippers.
                 inventory.EquipA(0); inventory.EquipB(0); inventory.SetScriptedActiveRing(0xff);
                 inventory.SetScriptedHealth(inventory.MaxHealthQuarters); session.StatusBar.SynchronizeHealth();
                 var room = rooms.CurrentRoom;
@@ -89,7 +89,7 @@ public sealed partial class ValidationRoot
                 }
                 else
                 {
-                    Step(2); // Consume force02, then initialize parameter4 without an animation advance.
+                    Step(2); // consume force02, then initialize parameter4 without an animation advance.
                     FailIf(native[0xd004] != 2 || native[0xd005] != 5,
                         "Side-view lava must enter shared state02/substate5 through its deferred parameter4 request.");
                     if (rawMarker) { memory.SetWramByte(0xd021, 0x80); native[0xd021] = 0x80; }

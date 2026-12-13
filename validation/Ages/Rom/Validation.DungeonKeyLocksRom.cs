@@ -93,7 +93,7 @@ public partial class ValidationRoot
                         _entities.Entities<DungeonKeyUseEffect>().Count != 0 || _entities.Entities<StationaryDebrisEffect>().Count != 0,
                         "Repeated missing-key contact must not reopen the hint or allocate key/puff effects.");
                     if (!crown) continue;
-                    // Declare an external treasure grant after the failed
+                    // declare an external treasure grant after the failed
                     // contact, without resetting its shared hint/countdown.
                     // Execute giveTreasure in the native fixture as well.
                     _inventory.GiveTreasure(_treasures.GetObject(boss ?

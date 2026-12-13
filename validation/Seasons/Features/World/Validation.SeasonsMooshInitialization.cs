@@ -92,7 +92,7 @@ public sealed partial class ValidationRoot
                     var producer = new InteractionSlotValidationEntity(puff, _ => memory.SetWramByte(0xd01c, interactionOamFlags!.Value));
                     entities.AddEntity(producer);
                     Write(0xd01b, 8);
-                    // Stage a later interaction writer; func_410d must consume it in this same update.
+                    // stage a later interaction writer; func_410d must consume it in this same update.
                     foreach (byte flagsToCopy in new byte[] { 0x0a, 0x0d, 8 }) { interactionOamFlags = flagsToCopy; Step(); }
                     entities.RetireEntity(producer); interactionOamFlags = null;
                     memory.SetWramByte(0xd01b, previousBackup); memory.SetWramByte(0xd01c, previousFlags);

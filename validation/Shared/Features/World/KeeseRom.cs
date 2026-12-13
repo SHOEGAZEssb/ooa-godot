@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-// Execute both clean-US enemy $32 handlers; no AI, animation or RNG is stubbed.
+// execute both clean-US enemy $32 handlers; no AI, animation or RNG is stubbed.
 internal sealed class KeeseRom
 {
     private readonly LinkCollisionRom _rom;
@@ -36,7 +36,7 @@ internal sealed class KeeseRom
         _rom.Call(game == OracleGame.Ages ? 0x282b : 0x2772,bank:Bank,accumulator:0,objectOffset:0x81);
     }
 
-    // Include enemyStandardUpdate's initialization draw and properties, not
+    // include enemyStandardUpdate's initialization draw and properties, not
     // only the species' state-zero handler.
     internal void Initialize() => _rom.Call(_game == OracleGame.Ages ? 0x2ea5 : 0x2e86,
         bank:0,restoresBank:false);

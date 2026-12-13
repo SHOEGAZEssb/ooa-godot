@@ -2,7 +2,7 @@ using System.Globalization;
 
 namespace Oracles;
 
-// Compiled by both the runtime and importer; no Godot or source-file dependency.
+// compiled by both the runtime and importer; no Godot or source-file dependency.
 internal static class CutsceneFieldShape
 {
     internal static bool IsValid(string shape, string value)

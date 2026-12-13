@@ -65,7 +65,7 @@ public sealed partial class ValidationRoot
             }
             else
             {
-                // Early A edges are ignored during the incoming/outgoing fades and hold.
+                // early A edges are ignored during the incoming/outgoing fades and hold.
                 pressed=1;StepGameplayUpdates(1,Vector2.Zero,["attack"],["attack"],afterUpdate:Compare);pressed=0;
                 bool heldKeyChecked=false;
                 while(update<700&&owner.State!=3)

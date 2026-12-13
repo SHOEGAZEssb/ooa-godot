@@ -22,7 +22,7 @@ public sealed partial class ValidationRoot
             var shooter = SeedShooterRecord.Load(AgesGameContent.AssetRoot);
             foreach (int item in new[] { 0x20, 0x21, 0x22, 0x23, 0x24 })
             {
-                // Shared orb receiver in the enemy-free bridge room; Skull's
+                // shared orb receiver in the enemy-free bridge room; Skull's
                 // live Keese can intercept this otherwise controlled shot.
                 _saveData.SetRoomFlag(2, 0x9e, 0x40, false);
                 _entities.RuntimeState.SetWramByte(AgesGameContent.ToggleBlocksStateAddress, 0);
@@ -31,7 +31,7 @@ public sealed partial class ValidationRoot
                 Step();
                 var orb = _entities.Entities<DungeonOrbRoomEntity>().Single();
                 FailIf(!seeds.TryGet(item, out var record), $"Missing source seed${item:x2}.");
-                // Real ITEM child, with a controlled clear eastern approach.
+                // real ITEM child, with a controlled clear eastern approach.
                 // SPEED_180 moves12->9->6 pixels from the orb; only the second
                 // movement update enters the source collision radii.
                 var seed = _entities.Spawn<EmberSeedEffect>(new EmberSeedSpawn(
@@ -93,7 +93,7 @@ public sealed partial class ValidationRoot
         _player.WarpTo(new Vector2(40,88));
         var orb = _entities.Entities<MovingOrbRoomEntity>().Single();
         Step();
-        // Controlled item allocation isolates the beam/orb collision handoff.
+        // controlled item allocation isolates the beam/orb collision handoff.
         FailIf(!_entities.TrySpawnSwordBeam(orb.Position + Vector2.Down * 16, 0), "Orb beam fixture failed to allocate its real item.");
         var beam = _entities.Entities<SwordBeamEffect>().Single();
         for (int i = 0; !beam.PendingNativeCollision && !beam.Finished && i < 30; i++) Step();

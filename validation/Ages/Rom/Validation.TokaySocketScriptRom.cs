@@ -26,7 +26,7 @@ public sealed partial class ValidationRoot
             int at = 0xd040 + _entities.InteractionSlot(parent) * 256;
             int eyeAt = 0xd040 + _entities.InteractionSlot(eye) * 256;
             native[eyeAt] = 1; native[eyeAt + 1] = 0x80; native[eyeAt + 2] = 5;
-            // Accepted insertion prefix: original push/A selection, initial
+            // accepted insertion prefix: original push/A selection, initial
             // stop-music command and native room parser are not replayed here.
             native[at] = 1; native[at + 1] = 0xc4; native[at + 2] = 4; native[at + 4] = 4;
             native[at + 11] = (byte)parent.Position.Y; native[at + 13] = (byte)parent.Position.X;
@@ -82,7 +82,7 @@ public sealed partial class ValidationRoot
                 {
                     if (pause && age == 247)
                     {
-                        // Declared competing writes isolate enableinput's
+                        // declared competing writes isolate enableinput's
                         // unconditional clear; no natural overlap is claimed.
                         _runtimeState.SetWramByte(AgesWramAddress.wDisabledObjects, 1); native[0xcc8a] = 1;
                         _runtimeState.SetWramByte(AgesWramAddress.wMenuDisabled, 0x40); native[0xcc02] = 0x40;

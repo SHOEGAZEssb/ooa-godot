@@ -18,7 +18,7 @@ public sealed partial class ValidationRoot
             var free = typeof(RoomEntityManager).GetMethod("FreeEntity", BindingFlags.Instance | BindingFlags.NonPublic)!;
             foreach (var entity in active.Where(entity => entity.Node != parent).ToArray()) { active.Remove(entity); free.Invoke(_entities, [entity]); }
             _runtimeState.SetWramByte(AgesWramAddress.wDisabledObjects, 4);
-            // Declare one newly charged ball at a reachable floor point. Its
+            // declare one newly charged ball at a reachable floor point. Its
             // native charge, firing, contact publication and next Link pass
             // remain live while enemy movement alone is frozen.
             FailIf(!_entities.TryCreatePart(new BlueStalfosProjectileSpawn(new(120,160), -256, parent.Slot, 0)),

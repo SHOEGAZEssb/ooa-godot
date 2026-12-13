@@ -73,6 +73,8 @@ internal readonly record struct OctorokBehaviorProfile(
     int PostShotWaitFrames,
     IReadOnlyList<EnemyBehaviorValue> Sources);
 
+/// <summary>Defines rock collision and motion independently of the firing enemy.</summary>
 public readonly record struct OctorokProjectileRecord(string AssetRoot, string SpriteName, int TileBase, int Palette, int CollisionRadiusY, int CollisionRadiusX, int DamageQuarters, int SpeedRaw, string NormalAnimation, string BounceAnimation);
 
+/// <summary>The counter mask applies to a random byte when choosing movement duration.</summary>
 public readonly record struct OctorokRecord(string AssetRoot, int Id, int SubId, string SpriteName, int TileBase, int Palette, int CollisionRadiusY, int CollisionRadiusX, int DamageQuarters, int Health, int SpeedRaw, int CounterMask, string UpAnimation, string RightAnimation, string DownAnimation, string LeftAnimation, int RawDamage);

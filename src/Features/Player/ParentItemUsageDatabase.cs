@@ -44,7 +44,7 @@ internal sealed class ParentItemUsageDatabase
                 if(slots[0].Enabled!=0) return -1;
                 goto case 2;
             case 2:
-                // The source compares IDs even if the enabled byte is zero.
+                // the source compares IDs even if the enabled byte is zero.
                 if(slots[1].Id==id || slots[2].Id==id) return -1;
                 goto case 1;
             case 1: return slots[1].Enabled==0?3:slots[2].Enabled==0?4:-1;

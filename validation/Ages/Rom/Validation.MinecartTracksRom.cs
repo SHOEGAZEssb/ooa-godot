@@ -5,7 +5,7 @@ public sealed partial class ValidationRoot
 {
     private void ValidateMinecartTracksRom()
     {
-        // Independent literals from specialObjects/minecart.s @trackData.
+        // independent literals from specialObjects/minecart.s @trackData.
         // Direction, current tile, next packed-position offset, exit direction,
         // and the three accepted neighbors, in original source order.
         (int Direction, int Tile, int Offset, int Exit, int[] Allowed)[] rows =

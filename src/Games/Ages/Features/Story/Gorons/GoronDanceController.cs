@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-// Native $66:$00 states. Script completion, rather than dialogue closure,
+// native $66:$00 states. Script completion, rather than dialogue closure,
 // transfers control between the command stream and the rhythm game.
 internal sealed class GoronDanceController(GoronCaveScriptHost host)
 {

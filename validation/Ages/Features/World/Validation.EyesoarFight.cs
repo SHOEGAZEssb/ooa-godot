@@ -137,7 +137,7 @@ public sealed partial class ValidationRoot
         int maxHealthBefore = _inventory.MaxHealthQuarters;
         _inventory.ApplyDamage(8);
         _sound.ClearPlayRequestAudit();
-        // Continue from the fight's actual floor position. The boss arena has
+        // continue from the fight's actual floor position. The boss arena has
         // no interior obstacle between Link and its center reward.
         for (int i = 0; !_dialogue.IsOpen && i < 350; i++)
         {

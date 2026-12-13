@@ -5,7 +5,7 @@ public sealed partial class ValidationRoot
 {
     private void ValidateCrownShutterCoverage()
     {
-        // Independent mainData.s transcription supplements the executed
+        // independent mainData.s transcription supplements the executed
         // parser: assert source content/order as well as runtime allocation.
         var placements = new (int Room,int SubId,int Position)[] {
             (0x9d,6,0xa7),(0xa6,7,0x50),(0xb4,0x0b,0x80),(0xb4,8,0x07),
@@ -47,7 +47,7 @@ public sealed partial class ValidationRoot
             }
             FailIf(_currentRoom.TilesetFlags != native[0xcc34] || (native[0xcc34]&0x7e) == 0,
                 $"Crown4:{room:x2} tileset loader must retain the original dungeon Harp restriction.");
-            // Bounded completion-gate comparison. The original parent reaches
+            // bounded completion-gate comparison. The original parent reaches
             // @harp only after its animation terminal bit; full input/playback,
             // notes and caller cleanup are covered by the Harp ROM scenarios.
             // Supply that boundary here, without repeating 259-update songs.
@@ -59,7 +59,7 @@ public sealed partial class ValidationRoot
                 FailIf(_harp.TryStartHarp(_player) <= 0,"Crown completion fixture must begin its selected tune.");
                 native[0xc6b7] = (byte)song; native[0xcc8d] = (byte)song;
                 native[0xd500] = 1; native[0xd501] = 0x11;
-                // Clean-US bank6:4e1a harpFluteParent @harp; HL is the
+                // clean-US bank6:4e1a harpFluteParent @harp; HL is the
                 // selected-song byte returned by @getSelectedSongAddr.
                 byte[] caller = [0x21,0xb7,0xc6,0x16,0xd5,0xcd,0x1a,0x4e,0xc9];
                 for (int index = 0; index < caller.Length; index++) native[0xc100+index] = caller[index];

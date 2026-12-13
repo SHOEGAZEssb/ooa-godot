@@ -5,7 +5,7 @@ public partial class ValidationRoot
 {
     private void CompareToggleFloorScanRom()
     {
-        // The final bare-floor loop excludes$00 and includes padding through$af.
+        // the final bare-floor loop excludes$00 and includes padding through$af.
         (int Position,byte Original,byte Expected,byte Collision)[] cells =
         [(0x00,0x0e,0x0e,0x1e),(0x01,0x0e,0x28,0),(0x02,0x0f,0x29,0),
          (0xae,0x28,0x0e,0x1e),(0xaf,0x29,0x0f,0x1e),(0x2f,0x28,0x0e,0x1e)];

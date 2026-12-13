@@ -24,7 +24,7 @@ public sealed partial class ValidationRoot
                 splashes[0].IsLava != (id == 0x04) || debris.Count != 0 || falling.Count != 0,
                 $"{context}: splash interaction ${id:x2} must start at native position {nativePosition} without debris.");
         else if (id == 0x0f)
-            // Runtime interactions have already advanced in this gameplay
+            // runtime interactions have already advanced in this gameplay
             // update. This bounded ROM fixture stops at their allocation.
             FailIf(falling.Count != 1 || debris.Count != 0 || splashes.Count != 0,
                 $"{context}: falling interaction $0f must replace the child without debris or splash.");
@@ -47,7 +47,7 @@ public sealed partial class ValidationRoot
             _player.Face(airborneWall ? Vector2I.Down : Vector2I.Up);
             rom[0xd008] = (byte)(airborneWall ? 2 : 0);
             StepBraceletRom(rom, 1, batched);
-            // The upward throw lands with its center in floor row $03.
+            // the upward throw lands with its center in floor row $03.
             // Only the native YH+$05 foot probe reaches hazard row $04.
             // The bottom-right quarter of a hazard tile stops a downward
             // throw after its center enters the tile, while Z is negative.

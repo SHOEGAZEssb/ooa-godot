@@ -68,7 +68,7 @@ internal sealed class RalphPortalEvent :
     {
         if (_waitingForScroll)
         {
-            // Destination objects do not update during the entry transition. On
+            // destination objects do not update during the entry transition. On
             // the first object update afterward, the script disables input
             // and installs its 40-frame counter.
             _waitingForScroll = false;

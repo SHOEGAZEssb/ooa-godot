@@ -16,7 +16,7 @@ public sealed partial class ValidationRoot
             var seed=_random.CaptureState();var rom=new SomariaRom(_saveData,seed,_currentRoom,0,0,0)
                 {CompanionDispatchEnabled=true,NativeGameKeysEnabled=true,PostObjectCollisionsEnabled=false};
             rom.InitializeLinkGameplay();rom.EnableVramDma();var menu=rom.CreateMenuView();menu.LoadHudGraphics();menu.LoadRoomGraphics();
-            rom.LoadCutsceneGraphics(0x83,0x0f); // Common OBJ graphics remain resident throughout the normal ending.
+            rom.LoadCutsceneGraphics(0x83,0x0f); // common OBJ graphics remain resident throughout the normal ending.
             for(int address=0xd000;address<0xe000;address++)rom[address]=0;
             rom[0xcc03]=1;rom[0xcd16]=0;rom[0xcd17]=0xd0;
             foreach(var pair in new[]{(0xc2ef,10),(0xcbc1,1),(0xcbc2,0),(0xcfde,1),(0xcbc3,255),(0xcbc4,255),(0xcbc5,255)})

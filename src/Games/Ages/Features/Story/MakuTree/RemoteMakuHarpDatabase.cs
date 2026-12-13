@@ -1,10 +1,7 @@
 
 namespace Oracles;
 
-/// <summary>
-/// Imported INTERAC_REMOTE_MAKU_CUTSCENE $8a:$00/v$02 data for room 0:3a's
-/// post-Harp interaction.
-/// </summary>
+/// <summary>Imported INTERAC_REMOTE_MAKU_CUTSCENE $8a:$00/v$02 data for room 0:3a's post-Harp interaction.</summary>
 internal sealed class RemoteMakuHarpDatabase : RemoteMakuEventDatabase
 {
     internal RemoteMakuHarpDatabase()

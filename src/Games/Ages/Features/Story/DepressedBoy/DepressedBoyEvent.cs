@@ -1,9 +1,7 @@
 
 namespace Oracles;
 
-/// <summary>
-/// INTERAC_BOY $3c:$07 and boySubid07Script in past room $2:$f3.
-/// </summary>
+/// <summary>INTERAC_BOY $3c:$07 and boySubid07Script in past room $2:$f3.</summary>
 internal sealed class DepressedBoyEvent :
     InteractiveInfiniteScriptHost<DepressedBoyCharacter>,
     IRoomEntryEvent, ICutsceneCommandHost
@@ -58,7 +56,7 @@ internal sealed class DepressedBoyEvent :
             _database.Commands,
             _record.InitialScriptUpdates);
 
-        // State 0 calls @initSubid07, falls through to boyState1, runs the
+        // state 0 calls @initSubid07, falls through to boyState1, runs the
         // script once, then runs the native facing/animation tail.
         boy.UpdateDepressedBoy(Context.Player);
     }

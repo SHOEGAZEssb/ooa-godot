@@ -29,7 +29,7 @@ public sealed partial class ValidationRoot
             "var03 branch, item flag, collision radius, or script constants.");
 
         _dialogue.Close();
-        // Give/Lose preserves the behaviour variable, letting the test prove
+        // give/Lose preserves the behaviour variable, letting the test prove
         // TREASURE_CHEVAL_ROPE parameter $00 clears the death-respawn copy.
         _inventory.GiveTreasure(
             record.TreasureId, SpecialObjectId.Moosh);

@@ -29,7 +29,7 @@ public partial class GameRoot
             }
             _newGameIntroScreen.Visible = true;
             BeginPregame(_newGameIntroScreen,() => BeginAgesArrival(save));
-            // Health restoration has already run; dormant scene construction
+            // health restoration has already run; dormant scene construction
             // may now prepare the initialized live file without advancing it.
             if (save.ReadWramByte(AgesWramAddress.wLinkHealth) is > 0 and < 0x80)
                 _gameplayPreparation = InitializeGameplaySteps(save,
@@ -88,7 +88,7 @@ public partial class GameRoot
         InitialRoomLoadKind initialRoomLoadKind) =>
         initialRoomLoadKind switch
         {
-            // The original linkSummonedCutscene state 0 loads the arrival room
+            // the original linkSummonedCutscene state 0 loads the arrival room
             // through its own path and never calls checkDisplayEraOrSeasonInfo.
             InitialRoomLoadKind.LinkSummonedCutscene => false,
             InitialRoomLoadKind.Ordinary =>

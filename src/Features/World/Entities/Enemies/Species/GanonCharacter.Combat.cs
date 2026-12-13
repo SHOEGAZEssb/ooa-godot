@@ -102,7 +102,7 @@ internal sealed partial class GanonCharacter
                 {
                     case 4:
                         if(Dec()!=0)return;Counter=4;Substate=5;RestartAnimation(8+SlashSide);
-                        // Source falls into substate5 on the same visit.
+                        // source falls into substate5 on the same visit.
                         goto case 5;
                     case 5:
                         if(Dec()==0){Counter=16;Substate=6;RestartAnimation(9+SlashSide);return;}

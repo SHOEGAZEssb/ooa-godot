@@ -41,6 +41,7 @@ public partial class NewGameIntroScreen : Node2D
     internal bool ResourcesPrepared { get; private set; }
     internal NewGameIntroRecord Record => _record;
 
+    /// <inheritdoc/>
     public override void _Ready()
     {
         if (!DeferPreparation)
@@ -68,7 +69,7 @@ public partial class NewGameIntroScreen : Node2D
         Dialogue.PrepareResources(AssetRoot);
         AddChild(Dialogue);
         yield return false;
-        // Build every imported OAM cell before the screen is presented. Retain
+        // build every imported OAM cell before the screen is presented. Retain
         // this renderer so file selection and first-draw never recreate them.
         foreach (ObjectSpriteFrame[] animation in new[] { _linkSpin, _linkVanish, _orbDescend, _orbVanish })
         foreach (ObjectSpriteFrame frame in animation)
@@ -103,6 +104,7 @@ public partial class NewGameIntroScreen : Node2D
         QueueRedraw();
     }
 
+    /// <inheritdoc/>
     public override void _Draw()
     {
         if (!ResourcesPrepared) return;
@@ -117,7 +119,7 @@ public partial class NewGameIntroScreen : Node2D
             _renderer.DrawScreenFrame(this, LinkFrame, objectY, objectX);
         }
 
-        // Priority $80 puts both INTERAC_SPARKLE subids over Link's priority
+        // priority $80 puts both INTERAC_SPARKLE subids over Link's priority
         // $81. Their even-update flicker exposes Link on alternating frames,
         // which makes him appear contained within the orb.
         // Initialization sets visible unconditionally. Subid $06 is deleted

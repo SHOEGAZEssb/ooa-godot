@@ -7,7 +7,7 @@ public sealed partial class ValidationRoot
     private void ValidateSkullStunMotion()
     {
         const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
-        // Independent boundary results from bank0.s: signed 16-bit integration,
+        // independent boundary results from bank0.s: signed 16-bit integration,
         // unsigned zh gate, then negate/halve and unsigned comparison to $ff80.
         (int State, int Z, int Speed, int NextZ, int NextSpeed)[] cases = {
             (7, -256, 128, -256, 0),

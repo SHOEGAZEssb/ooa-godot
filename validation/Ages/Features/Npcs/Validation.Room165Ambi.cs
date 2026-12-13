@@ -47,7 +47,7 @@ public sealed partial class ValidationRoot
                 StepGameplayUpdates(2, Vector2.Zero, batched: batched);
             }
 
-            // Keep Link at the reached, collision-valid talk point. Force a
+            // keep Link at the reached, collision-valid talk point. Force a
             // different pose after the native $1d cooldown has expired; the
             // queued script probe must observe this update's new facing.
             StepGameplayUpdates(31, Vector2.Zero, batched: batched);

@@ -33,7 +33,7 @@ internal sealed class SeasonsRemoteMakuRoomEntity(SeasonsGameplaySession session
         if(_hiddenHud)session.Hud.ShowStatusBar();
     }
     public void SetTransitionDrawOffset(Vector2 offset) { }
-    // This controller has no OAM; its native scroll gate defers the script.
+    // this controller has no OAM; its native scroll gate defers the script.
     public ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)=>ScreenTransitionPresentation.Hidden;
     void ISeasonsPaletteUpdate.AdvancePaletteBeforeObjects()
     {
@@ -89,7 +89,7 @@ internal sealed class SeasonsRemoteMakuRoomEntity(SeasonsGameplaySession session
                 session.Rooms.BackgroundPalettes.Restore(_background??throw new InvalidOperationException("Remote Maku has no source palette snapshot."));
                 session.Entities.SetNativeObjectPalette(_previousSprites);return;
             case "fadeinFromWhiteWithDelay, $02":session.Transitions.BeginNativeWhiteFade(false,delay:2);_fading=true;return;
-            case "scriptHelp.seasonsFunc_15_576c":return; // Native helper returns immediately for subid$00.
+            case "scriptHelp.seasonsFunc_15_576c":return; // native helper returns immediately for subid$00.
             default:throw UnsupportedCommand(handler);
         }
     }

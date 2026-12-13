@@ -6,7 +6,7 @@ public sealed partial class ValidationRoot
     private void CompareSideViewSplashCoordinatesRom()
     {
         int fixture = 0;
-        // Stay inside screenTransitionState2's clamped room bounds. The
+        // stay inside screenTransitionState2's clamped room bounds. The
         // upper edge selects room$7:$05's warp after objects; this bounded
         // Link/interaction wrapper does not execute that outer warp dispatch.
         foreach (int y in new[] { 8,56 })

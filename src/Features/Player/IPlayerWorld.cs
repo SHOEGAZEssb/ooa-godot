@@ -1,8 +1,10 @@
 
 namespace Oracles;
 
+/// <summary>Link's world services use room coordinates and one game-key sample per object pass.</summary>
 public interface IPlayerWorld
 {
+    /// <summary>Low playtime byte published by the main thread. Object dispatch does not advance it.</summary>
     int FrameCounter { get; }
     bool IsTransitioning { get; }
     bool RequestDeepWaterDive(Player player, int packedPosition) => false;
@@ -13,6 +15,7 @@ public interface IPlayerWorld
     bool ScreenScrolling { get; }
     bool RoomExitPending => false;
     bool DialogueOpen { get; }
+    /// <summary>Includes native text holds that can outlive a visible textbox.</summary>
     bool NativeTextActive => DialogueOpen;
     bool SwordDisabled { get; }
     bool SwordJinxed => false;
@@ -21,9 +24,10 @@ public interface IPlayerWorld
     bool FeatherBlockedByMagnet => false;
     bool InShop { get; }
     bool MovementDisabled { get; }
+    /// <summary>Suspend Link and parent items without necessarily suspending room interactions.</summary>
     bool PlayerUpdatesFrozen => false;
     bool NativePaletteChanging => false;
-    // A removed Link object skips dispatch; the native object mask gates individual states.
+    /// <summary>A removed Link skips dispatch entirely. The object mask gates individual states.</summary>
     bool LinkDisabled => false;
     byte NativeObjectDisableMask => 0;
     bool RingTransformationsAllowed { get; }
@@ -43,6 +47,7 @@ public interface IPlayerWorld
     void UpdateLinkOnChest() { }
     byte UpdateActiveLinkTile(Vector2 position, bool airborne) => 0;
     void UpdateSideScrollActiveTile(Vector2 position) { }
+    /// <summary>Routes a packed Y/X tile write through the room's changed-tile queue.</summary>
     void SetLinkTerrainTile(byte position, byte tile) =>
         throw new NotSupportedException("commonCode.s Link terrain mutation requires the shared changed-tile queue.");
     void BreakCrackedFloor(byte position, byte tile) =>
@@ -71,15 +76,17 @@ public interface IPlayerWorld
     bool TryInteract(Player player);
     bool TrySecondaryInteract(Player player);
     bool AdmitEquippedItem(Player player, int item) => true;
-    // Return true when the parent consumes this movement update and requests a tile-warp check.
+    /// <summary>True consumes this movement update and requests a tile-warp check.</summary>
     bool HandleGameItemInput(Player player, int item, Vector2 input, bool primaryButton,
         bool primaryInputSuppressed, bool braceletParentAtInput) => false;
+    /// <summary>An existing bomb can be lifted without spending another bomb.</summary>
     bool TryUseBomb(Player player) => false;
     bool UpdateBomb(
         Player player,
         Vector2 movementInput,
         bool itemButtonJustPressed) => false;
     void InterruptBomb(Player player, bool discard) { }
+    /// <summary>True immobilizes Link. On false the parent may still be waiting for wall contact.</summary>
     bool TryUseBracelet(Player player, bool primaryButton);
     bool UpdateBracelet(
         Player player,
@@ -88,12 +95,14 @@ public interface IPlayerWorld
         bool secondaryHeld,
         bool itemButtonJustPressed);
     void InterruptBracelet(Player player, bool discard);
+    /// <summary>Returns Link's hold duration in updates. Zero also covers Pegasus use without immobilization.</summary>
     int TryUseSeedSatchel(Player player);
     PegasusSeedState? Pegasus => null;
     bool SeedShooterActive => false;
     int SeedShooterAngle => 0;
     bool TryBeginSeedShooter(
         Player player, bool primaryButton, Vector2 movementInput) => false;
+    /// <summary>Release can consume ammunition even when the item pool cannot allocate a projectile.</summary>
     bool UpdateSeedShooter(
         Player player, Vector2 movementInput,
         bool primaryHeld, bool secondaryHeld,
@@ -106,6 +115,7 @@ public interface IPlayerWorld
     bool UpdateBoomerangParent(Player player) => false;
     void ClearBoomerangParent() { }
     bool BombchuParentActive => false;
+    /// <summary>Includes a pending parent before initialization makes it active.</summary>
     bool BombchuParentAllocated => false;
     int BombchuParentSlot => 0;
     int BombchuParentGraphic => 0;
@@ -118,6 +128,7 @@ public interface IPlayerWorld
     void UpdateBiggoronParent(bool prohibited) { }
     void CancelBiggoron() { }
     (Texture2D Texture, Vector2 Offset)? BiggoronLinkBody(Player player, bool damagePalette) => null;
+    /// <summary>Cancel parent actions while preserving children with independent native lifetimes.</summary>
     void ClearItemParents(Player player) { }
     int BeginHarp(Player player) => 0;
     int PlayingInstrument => 0;
@@ -128,11 +139,14 @@ public interface IPlayerWorld
     bool DigWithShovel(Vector2 point, Vector2I direction);
     bool ShovelChildActive => false;
     bool Collides(Vector2 playerPosition);
+    /// <summary>Returns the permitted displacement in room pixels.</summary>
     Vector2 ResolveMovement(Vector2 playerPosition, Vector2 movement, bool allowWallSlide);
+    /// <summary>Returns displacement for an encoded speed and angle. Angle bit 7 suppresses movement.</summary>
     Vector2 ResolveNativeMovement(Vector2 position, int speed, int angle, bool allowWallSlide,
         int? adjacentWalls = null) =>
         (angle & 0x80) != 0 ? Vector2.Zero :
           ResolveMovement(position, OracleObjectMovement.Shared.Delta(speed, angle), allowWallSlide);
+    /// <summary>Returns the new precise position after wrapping 8.8 motion without collision checks.</summary>
     Vector2 ApplyNativeUnblockedMovement(Vector2 position,int speed,int angle)=>
         OracleObjectMovement.Shared.ApplySpeed(OracleObjectPosition.FromPixels(position),speed,angle).PrecisePosition;
     bool UpdatePushableBlocks(
@@ -140,7 +154,9 @@ public interface IPlayerWorld
         Vector2I facing,
         Vector2 movementInput);
     int TilePushingDirection { get; set; }
+    /// <summary>Samples Link's foot position, including native byte wrap.</summary>
     ActiveTerrainInfo GetActiveTerrain(Vector2 playerPosition);
+    /// <summary>Uses the supplied object position without applying Link's foot offset.</summary>
     TerrainInfo GetTerrainAtPosition(Vector2 position) => throw new NotSupportedException("Native object-position terrain is not bound.");
     int ActiveRoomGroup => throw new NotSupportedException("Native active room group is not bound.");
     SideScrollTerrainState GetSideScrollTerrain(Vector2 playerPosition);
@@ -159,5 +175,6 @@ public interface IPlayerWorld
             "This player world does not support dungeon warphole descents.");
     void DeactivateWarpAtPlayerPosition(Player player);
     bool CheckTileWarp(Player player);
+    /// <summary>Standalone hosts check here. Application-owned updates sample exits once after interactions.</summary>
     void CheckRoomExit(Player player);
 }

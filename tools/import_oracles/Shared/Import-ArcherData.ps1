@@ -1,4 +1,4 @@
-# Native Moblin route operands and PART_ENEMY_ARROW, selected independently per build.
+# native Moblin route operands and PART_ENEMY_ARROW, selected independently per build.
 foreach ($pack in @(
     @{ Name='ages'; Bytes=$romBytes; Symbols=$agesSymbols; Root=$destination; Defines='ROM_AGES;AGES_ENGINE' },
     @{ Name='seasons'; Bytes=$seasonsRomBytes; Symbols=$seasonsSymbols; Root=(Split-Path $previewDestination -Parent); Defines='ROM_SEASONS;SEASONS_ENGINE' }

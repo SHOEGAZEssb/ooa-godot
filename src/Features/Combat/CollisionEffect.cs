@@ -1,7 +1,6 @@
 namespace Oracles;
 
-// Source symbols retain their clean-US/Ages values. Keep IDs distinct from table indices,
-// masks and counters; byte-oriented asset/state APIs intentionally continue to use integers.
+/// <summary>Collision response codes selected after matching the attacking and defending objects.</summary>
 public static class CollisionEffect
 {
     // constants/common/collisionEffects.s: COLLISIONEFFECT_NONE

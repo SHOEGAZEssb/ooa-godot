@@ -46,7 +46,7 @@ public sealed partial class ValidationRoot
             {
             if(x is 0 or 208 or 255)
             {
-                // Explicit substate1 boundary for wrapped-byte probes. Run
+                // explicit substate1 boundary for wrapped-byte probes. Run
                 // the original readiness initializer, then omit the unrelated
                 // post-object boundary clamp before comparing actual updates.
                 _runtimeState.SetWramByte(0xcd00,1);native[0xcd00]=1;
@@ -54,7 +54,7 @@ public sealed partial class ValidationRoot
             }
             else
             {
-                Seed();Step(2); // Ready-clear substate0 still copies high bytes.
+                Seed();Step(2); // ready-clear substate0 still copies high bytes.
                 _runtimeState.SetWramByte(0xcd00,1);native[0xcd00]=1;Step(1);
             }
             _runtimeState.SetWramByte(0xcd00,0);native[0xcd00]=0;
@@ -73,7 +73,7 @@ public sealed partial class ValidationRoot
             }
             FailIf(moves!=expected||owner.CenterCounter!=0||native[at+5]!=1,
                 "Raftwreck counter1 is a byte, and its final centering move occurs on decrement to zero.");
-            Step(1); // Install script only; no wait command yet.
+            Step(1); // install script only; no wait command yet.
             FailIf(SomariaPrivate<CutsceneCommandRunner>(owner,"_runner").Counter!=0||native[at+6]!=0||native[at+5]!=2,
                 "Raftwreck must install its script without executing the initial wait8 on this update.");
             Step(1);
@@ -84,7 +84,7 @@ public sealed partial class ValidationRoot
             owner.Cancel();
             if(raft is not null)
             {
-                // Cancellation retains the live ride; explicitly dismantle
+                // cancellation retains the live ride; explicitly dismantle
                 // the validation vehicle before clearing its entity owner.
                 _player.EndRaftRide(_player.PrecisePosition,raft.Direction);
                 CompanionRuntimeState.Clear(_runtimeState,0x13);

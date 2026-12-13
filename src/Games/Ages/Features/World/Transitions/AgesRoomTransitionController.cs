@@ -1,6 +1,7 @@
 
 namespace Oracles;
 
+/// <summary>Binds Ages warps and time portals to the session's shared scroll and camera lifecycle.</summary>
 public sealed class AgesRoomTransitionController : RoomTransitionController
 {
     public const int TimeWarpInitializeFrames = 1;
@@ -298,6 +299,7 @@ public sealed class AgesRoomTransitionController : RoomTransitionController
         SetFade(0.0f);
     }
 
+    /// <inheritdoc/>
     public override void UpdateWarp(double delta)
     {
         if (!_warpActive) return;
@@ -308,7 +310,7 @@ public sealed class AgesRoomTransitionController : RoomTransitionController
             {
                 _timeWarpTickAccumulator -= 1.0;
                 AdvanceTimeWarpFrame();
-                // This cutscene rewrites one graphics buffer per vblank. A
+                // this cutscene rewrites one graphics buffer per vblank. A
                 // render/driver hitch (notably the first shader compilation)
                 // must slow the sequence instead of consuming several masks
                 // before another frame can be drawn.
@@ -332,7 +334,7 @@ public sealed class AgesRoomTransitionController : RoomTransitionController
         switch (_timeWarpPhase)
         {
             case TimeWarpPhase.TimeWarpInitialize:
-                // State 0 starts the fast BG-only black fade, leaves OBJ
+                // state 0 starts the fast BG-only black fade, leaves OBJ
                 // palettes untouched, prepares all loaded object graphics for
                 // masking, and hides the status bar.
                 _hud.Visible = false;
@@ -366,7 +368,7 @@ public sealed class AgesRoomTransitionController : RoomTransitionController
                 break;
 
             case TimeWarpPhase.TimeWarpSetup:
-                // State 2 substeps $00/$01 reload the tilemap, then create
+                // state 2 substeps $00/$01 reload the tilemap, then create
                 // INTERAC_TIMEWARP $dd:$00 with counter1=120.
                 if (_timeWarpPhaseFrame >= TimeWarpSetupFrames)
                 {
@@ -411,7 +413,7 @@ public sealed class AgesRoomTransitionController : RoomTransitionController
 
             case TimeWarpPhase.TimeWarpBlackFadeIn:
                 _timeWarpEffect?.AdvanceFrame(_timeWarpGlobalFrame);
-                // Keep the source tilemap fully masked. The original palette
+                // keep the source tilemap fully masked. The original palette
                 // handoff transitions the displayed field from black to white;
                 // exposing the unfaded Godot room between those palette
                 // operations produces a map flash that the hardware path does
@@ -420,7 +422,7 @@ public sealed class AgesRoomTransitionController : RoomTransitionController
                 if (_timeWarpPhaseFrame >= FastPaletteFadeFrames)
                 {
                     SetTimeWarpPhase(TimeWarpPhase.TimeWarpWhiteFadeOut);
-                    // The cutscene observes palette mode 0 on this update and
+                    // the cutscene observes palette mode 0 on this update and
                     // immediately calls fadeoutToWhite. Apply its first step
                     // now so there is no fully neutral source-room frame
                     // between the black and white fades.
@@ -530,7 +532,7 @@ public sealed class AgesRoomTransitionController : RoomTransitionController
                     LoadWarpDestination();
                 break;
         }
-        // Room loading clears wDisabledObjects. During destination Link's
+        // room loading clears wDisabledObjects. During destination Link's
         // substate machine, other objects keep animating and consuming RNG;
         // wMenuDisabled/checkLinkCollisionsEnabled still prevent contact.
         if (TimeWarpActive)

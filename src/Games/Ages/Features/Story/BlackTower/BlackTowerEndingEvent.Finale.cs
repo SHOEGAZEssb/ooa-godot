@@ -37,7 +37,7 @@ internal sealed partial class BlackTowerEndingEvent
                 }
                 else Profile("credits-end",0xa9);
                 Write(0xc486,0);context.Transitions.ResetCamera();
-                // The original overwrites the $f0 store at the SAME address
+                // the original overwrites the $f0 store at the SAME address
                 // with A=0. decCbb3 therefore wraps and waits 256 updates.
                 Write(0xcbb3,0);context.Sound.PlaySound(SoundId.SndCtrlMediumFadeOut);
                 context.Transitions.BeginNativeWhiteFade(false,delay:4);return;

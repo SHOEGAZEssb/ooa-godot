@@ -77,7 +77,7 @@ public sealed partial class ValidationRoot
             Seed(); Step(kind==3 ? 4 : 84);
             _runtimeState.SetWramByte(AgesWramAddress.wDisabledObjects,2); native[0xcc8a]=2; Step(3);
             _runtimeState.SetWramByte(AgesWramAddress.wDisabledObjects,0); native[0xcc8a]=0;
-            // The declared wrap stress disables the post-object boundary
+            // the declared wrap stress disables the post-object boundary
             // pass with mode0. Test raw mode8 admission inside room bounds;
             // changing mode0 would introduce a separate boundary/clamp pass.
             if(!wrap)

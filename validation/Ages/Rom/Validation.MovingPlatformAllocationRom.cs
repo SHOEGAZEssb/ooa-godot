@@ -25,19 +25,19 @@ public partial class ValidationRoot
                 rom[address] = 1; rom[address+1] = 5; rom[address+2] = 0x80;
                 rom[address+0xb] = 144; rom[address+0xd] = 224;
             }
-            // Declare retained outgoing capacity and execute the actual parser
+            // declare retained outgoing capacity and execute the actual parser
             // and incoming state0 pass. Room-edge scrolling is excluded here.
             rom.SetOutgoingInteractions(); rom[0xcc05] = 0xff;
-            // Match this unrestricted entry's preceding tile substitutions,
+            // match this unrestricted entry's preceding tile substitutions,
             // including the layout shutter that consumes room$75's first slot.
             var frontend = SomariaPrivate<FrontendRom>(rom,"_rom");
             rom[0xcd00] = 4; frontend.ApplyRoomTileSubstitutions();
             int available = Enumerable.Range(0xd2,14).Count(page=>rom[page*256+0x40] == 0);
             rom[0xcd00] = 8;
             SomariaPrivate<FrontendRom>(rom,"_rom").Call(0x55b7,0x12);
-            // Include the preloaded Keese and tile producers' common state0
+            // include the preloaded Keese and tile producers' common state0
             // draws; this platform fixture excludes other hostile dispatch.
-            rom[0xcc16]=0x9d; rom[0xcc17]=1; // Resident Keese sheet.
+            rom[0xcc16]=0x9d; rom[0xcc17]=1; // resident Keese sheet.
             var excludedEnemies=Enumerable.Range(0xd0,16).Select(page=>page*256+0x80)
                 .Where(slot=>rom[slot]!=0 && rom[slot+1] is not (0x59 or 0x32))
                 .Select(slot=>(Slot:slot,Enabled:rom[slot])).ToArray();
@@ -48,7 +48,7 @@ public partial class ValidationRoot
             int[] native = Enumerable.Range(0xd2,14).Select(page=>page*256+0x40)
                 .Where(address=>rom[address] != 0 && rom[address+1] == 0x79).ToArray();
             var platforms = _entities.Entities<MovingPlatformRoomEntity>().OrderBy(_entities.InteractionSlot).ToArray();
-            // Independent original mainData.s rows, not imported expectations.
+            // independent original mainData.s rows, not imported expectations.
             (int Sub,int X,int Y)[] expected = room == 0x6c
                 ? [(3,160,88),(8,104,40)] : [(0x1a,168,40),(0x23,104,72),(0x29,104,144)];
             FailIf(platforms.Length != native.Length || platforms.Length != System.Math.Min(available,expected.Length),

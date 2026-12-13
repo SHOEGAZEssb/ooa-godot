@@ -5,6 +5,10 @@ using System.Threading.Tasks;
 
 namespace Oracles;
 
+/// <summary>
+/// Runs registered scenarios in order. Only scenarios using the inherited Ages fixture receive its reset
+/// and cleanup.
+/// </summary>
 public sealed partial class ValidationRoot : GameRoot
 {
     private bool _agesFixtureInitialized;
@@ -24,6 +28,7 @@ public sealed partial class ValidationRoot : GameRoot
     private ValidationCombatEffectAudit _combatEffectAudit = null!;
     private ValidationScriptResources? _scriptResources;
 
+    /// <inheritdoc/>
     public override void _Ready()
     {
         if (OS.GetCmdlineUserArgs().Contains("--profile-startup"))
@@ -52,7 +57,7 @@ public sealed partial class ValidationRoot : GameRoot
 
     private void AddFixtureSound()
     {
-        // Audio fidelity scenarios request their own PCM sinks. Headless gameplay
+        // audio fidelity scenarios request their own PCM sinks. Headless gameplay
         // needs the driver and CGB voices, but has no playback consuming samples.
         var sound = new OracleSoundEngine(enableOutput: DisplayServer.GetName() != "headless") { Name = "SoundEngine" };
         sound.SelectContent(new OracleSoundData(OracleAssetPack.ForGame(OracleGame.Ages)));
@@ -70,11 +75,13 @@ public sealed partial class ValidationRoot : GameRoot
         SetProcess(false);
     }
 
+    /// <inheritdoc/>
     public override void _Input(InputEvent input)
     {
         if (_agesFixtureInitialized) base._Input(input);
     }
 
+    /// <inheritdoc/>
     public override void _Process(double delta)
     {
         if (_startupProfile is not null)
@@ -82,9 +89,7 @@ public sealed partial class ValidationRoot : GameRoot
             AdvanceStartupProfile(delta);
             return;
         }
-        // Scene entry can retain a just-pressed input edge for the remainder
-        // of that real frame. Let it expire without advancing gameplay, since
-        // the suite performs many original-engine updates synchronously.
+        // let scene-entry edges expire without advancing gameplay before synchronous updates begin.
         if (AnyValidationInputJustPressed())
         {
             _neutralInputFrames = 0;
@@ -138,9 +143,7 @@ public sealed partial class ValidationRoot : GameRoot
                 $"executed={_executedValidationCount} skipped={_skippedValidationCount} " +
                 $"registered={_validationOrdinal} failed={_failedValidationCount}");
             ReportRoomEventCleanup();
-            // AudioStreamPlayer.Stop queues its native playback for the
-            // AudioServer mixer/update handoff. Let those engine phases run
-            // before quitting a suite that creates and tears down output.
+            // AudioStreamPlayer.Stop defers playback release. Allow the mixer handoff before quitting.
             if (!string.IsNullOrEmpty(OS.GetEnvironment("OOA_MENU_SCREENSHOT_OUTPUT"))) EnsureAgesFixture();
             if (_agesFixtureInitialized) _scene.ProcessMode = ProcessModeEnum.Disabled;
             if (_failedValidationCount == 0)
@@ -149,9 +152,8 @@ public sealed partial class ValidationRoot : GameRoot
                 await CaptureBootLoadingScreen();
                 await CaptureGameSelectScreens();
             }
-            // Finalize unused managed image/texture readers while Godot is
-            // alive, then let it drain their deferred native references. Do
-            // this once per worker, outside scenario execution and timing.
+            // finalize readers once outside scenario timing while Godot can drain deferred native
+            // references.
             _scriptResources?.Dispose();
             _scriptResources = null;
             ulong playbackId = _agesFixtureInitialized ? ReleaseValidationAudioOutput(_sound) : 0;
@@ -185,7 +187,7 @@ public sealed partial class ValidationRoot : GameRoot
     {
         GC.Collect();
         GC.WaitForPendingFinalizers();
-        // The mixer releases its native reference asynchronously; collect
+        // the mixer releases its native reference asynchronously; collect
         // the managed binding again after that handoff, before quitting.
         var outputShutdown = System.Diagnostics.Stopwatch.StartNew();
         while (instanceIds.Any(id => id != 0 && GodotObject.IsInstanceIdValid(id)) && outputShutdown.Elapsed.TotalSeconds < 2)
@@ -214,9 +216,8 @@ public sealed partial class ValidationRoot : GameRoot
 
     private static void ResetValidationInput()
     {
-        // The runner can be entered through a scene change while an editor or
-        // joypad event is still marked just-pressed for the current frame.
-        // Explicit frame simulations must start from neutral WRAM-style input.
+        // editor and joypad edges can survive scene changes. Start explicit simulations with neutral
+        // input.
         foreach (string action in new[]
         {
             "attack", "item", "move_up", "move_right", "move_down", "move_left",

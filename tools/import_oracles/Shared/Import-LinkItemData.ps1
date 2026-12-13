@@ -1,4 +1,4 @@
-# Native Link/item presentation has common consumers, but different graphics
+# native Link/item presentation has common consumers, but different graphics
 # indices and collision lists. Follow compiled pointers, including fallthrough.
 function Convert-LinkSignedByte([int]$value) {
     if ($value -ge 0x80) { return $value - 0x100 }
@@ -417,7 +417,7 @@ foreach ($pack in @(
             $at = $frame * 3; $graphic = [int]$fall[$at + 1]
             $firstGraphic = if ($pack.Name -eq 'ages') { 0xe4 } else { 0xd8 }
             if ($fall[$at] -ne 4 -or $fall[$at + 2] -ne 0 -or $graphic -ne $firstGraphic + 4 * $frame) { throw "${source}:${fallLabel}: native fall frame $frame changed." }
-            # Ordinary Link's graphics loader adds DIR_DOWN to directional indices.
+            # ordinary Link's graphics loader adds DIR_DOWN to directional indices.
             $graphic += 2; $entry = $entries[$graphic]
             for ($tile = 0; $tile -lt $entry.Size; $tile++) { $vram[$tile] = $entry.Offset / 16 + $tile }
             $parts = @((Read-LinkOam $entry.Oam).Split(';') | ForEach-Object {
@@ -514,7 +514,7 @@ foreach ($pack in @(
             $label = "clinkSoundTable@$list"
             $address = [int]$pack.Symbols[$label]
             if ([BitConverter]::ToUInt16($native, $collision * 2) -ne (($address -band 0x3fff) + 0x4000)) { throw "${source}: unresolved collision list $collision." }
-            # Preserve aliases using the first table entry with this address.
+            # preserve aliases using the first table entry with this address.
             for ($previous = 0; $previous -lt $collision; $previous++) {
                 if ([BitConverter]::ToUInt16($native, $previous * 2) -eq [BitConverter]::ToUInt16($native, $collision * 2)) {
                     $list = $pointers[$previous].Operands[0].TrimStart('@'); break

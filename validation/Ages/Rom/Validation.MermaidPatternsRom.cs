@@ -33,7 +33,7 @@ public sealed partial class ValidationRoot
                 "miscPuzzles source pattern cells/terminator boundaries differ from the independent $90:$01/$03 tables.");
             var active = SomariaPrivate<List<IRoomEntity>>(_entities,"_activeEntities");
             var free = typeof(RoomEntityManager).GetMethod("FreeEntity",flags)!;
-            // Declare the puzzle publishers' inputs. This bounded controller
+            // declare the puzzle publishers' inputs. This bounded controller
             // walk does not replay the cube's rolling route or hook exchanges.
             foreach (var entity in active.Where(entity => entity != chest && entity is not ColoredCubeFloorSensorRoomEntity).ToArray())
             { active.Remove(entity); free.Invoke(_entities,[entity]); }

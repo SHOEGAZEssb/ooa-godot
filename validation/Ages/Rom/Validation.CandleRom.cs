@@ -23,7 +23,7 @@ public sealed partial class ValidationRoot
             var interactions = _entities.InteractionSlots;
             if (!batched)
             {
-                // Declare page$d2 free in this bounded union fixture so the
+                // declare page$d2 free in this bounded union fixture so the
                 // explosion's radius writes address the live third Candle.
                 // The separate Shooter fixture retains every room controller.
                 var reservation = interactions.OccupiedSlots().Single(pair => pair.Index == 2).Entity;
@@ -33,7 +33,7 @@ public sealed partial class ValidationRoot
             }
             var reservedInteractions = interactions.OccupiedSlots().Select(slot => slot.Index).ToArray();
             var interactionReservations = new List<(EnemyAiSlotReservation Owner, int Slot)>();
-            // The bounded Candle walk declares unrelated room controllers
+            // the bounded Candle walk declares unrelated room controllers
             // as occupied pages; their own handlers have separate regressions.
             foreach (int slot in interactions.OccupiedSlots().Select(slot => slot.Index))
             {
@@ -219,7 +219,7 @@ public sealed partial class ValidationRoot
             FailIf(target is null || _collision.Collides(_player.Position), "Candle needs a clear, reachable Ember firing corridor.");
             typeof(Player).GetField("_enemyInvincibilityFrames", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(_player, 100000f);
             int ammunition = _inventory.EmberSeeds, count = _entities.RoomEnemyCount;
-            Step(held: true); Step(); // Actual aiming parent release creates the ITEM$20 child.
+            Step(held: true); Step(); // actual aiming parent release creates the ITEM$20 child.
             guard = 0;
             while (target!.State < 11 && guard++ < 18) Step();
             FailIf(target!.State != 11 || _inventory.EmberSeeds != ammunition - 1 ||

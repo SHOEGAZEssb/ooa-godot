@@ -14,7 +14,7 @@ public sealed partial class ValidationRoot
             _player.WarpTo(new(24, 24));
             void Step(int count = 1) => StepGameplayUpdates(count, Vector2.Zero, batched: batch);
             Step();
-            // Observe the final placed enemy before the post-object warp
+            // observe the final placed enemy before the post-object warp
             // dispatcher can overwrite $cec0 with its own scratch value.
             var moblin = _entities.Entities<ArrowMoblinCharacter>().Last();
             for (int y = 1; y < 10; y++)
@@ -59,7 +59,7 @@ public sealed partial class ValidationRoot
                 dust.Length != (mode == "fast" ? 3 : 0),
                 "Nine recoil ticks must expire low bits; full INTERACTION capacity must drop dust without changing motion.");
             if (mode != "fast") continue;
-            // Decremented counters88/84/80 request dust before movement;
+            // decremented counters88/84/80 request dust before movement;
             // source objectCopyPosition copies high bytes at X64/76/88.
             for (int i = 0; i < 3; i++)
                 FailIf(dust[i].Position != new Vector2(64 + 12 * i, 64) || dust[i].ElapsedUpdates != 9 - 4 * i,

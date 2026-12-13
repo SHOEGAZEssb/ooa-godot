@@ -35,7 +35,7 @@ internal sealed partial class MermaidChangingFloorRoomEntity : Node2D,
     {
         byte toggle = _runtime.ReadWramByte(AgesGameContent.ToggleBlocksStateAddress);
         if (!_initialized) { _initialized = true; _lastToggle = toggle; return; }
-        // Freeze ownership doesn't grant this state1 handler native admission.
+        // freeze ownership doesn't grant this state1 handler native admission.
         if (FreezesInteractions || toggle == _lastToggle) return;
         _lastToggle = toggle;
         _runtime.SetWramByte(AgesWramAddress.wDisabledObjects,0xff);

@@ -64,7 +64,7 @@ internal sealed partial class SmallFairyRoomEntity : DungeonInteractionVisualEnt
                 _carrierId = carrier?.ItemId ?? -1; CollisionZ = 0;
                 ZIndex = ObjectDrawPriority.FixedHighPriorityZIndex;
             }
-            // Unlike ITEM_DROP state3, smallFairy.s uses the Z-aware check.
+            // unlike ITEM_DROP state3, smallFairy.s uses the Z-aware check.
             if (frame.Player.EnemyContactHeightOverlaps(CollisionZ) &&
                 Player.EnemyCollisionOverlaps(frame.Player.ActiveLinkObjectPosition, Bounds)) Collect(frame.Player);
             else if (carrier is { } live && live.ItemId == _carrierId)

@@ -2,10 +2,7 @@ using static Oracles.OracleGraphicsData;
 
 namespace Oracles;
 
-/// <summary>
-/// Reconstructs the normal two-tile Oracle status bar from gfx_hud,
-/// map_hud_normal, and the updateStatusBar_body tile positions.
-/// </summary>
+/// <summary>Builds the two-row status bar from gfx_hud, map_hud_normal and updateStatusBar_body positions.</summary>
 public partial class Hud : Node2D
 {
     private const int MapStride = 32;
@@ -39,6 +36,7 @@ public partial class Hud : Node2D
     private StatusBarCurrencyDatabase? _currency;
     internal StatusBarCurrencyDatabase Currency => _currency ??= new(AssetRoot);
     private byte _loadedCurrencyGraphicsFlags;
+    /// <inheritdoc/>
     public override void _Ready() => PrepareResources();
 
     internal void PrepareResources()
@@ -68,6 +66,7 @@ public partial class Hud : Node2D
         Refresh();
     }
 
+    /// <inheritdoc/>
     public override void _Draw()
     {
         DrawTexture(GetComposedTexture(includeVisibility: true), Vector2.Zero);
@@ -153,10 +152,7 @@ public partial class Hud : Node2D
     }
 
     /// <summary>
-    /// Mirrors hideStatusBar_body after wDontUpdateStatusBar has been set to
-    /// $77: the 20-by-2 status tilemap and attributes are cleared, leaving
-    /// blank tile $00's palette-0 color 2 across the complete status-bar
-    /// strip.
+    /// With wDontUpdateStatusBar=$77, cleared tiles and attributes expose tile $00's palette-0 color 2.
     /// </summary>
     public void HideStatusBar()
     {
@@ -167,9 +163,7 @@ public partial class Hud : Node2D
         QueueRedraw();
     }
 
-    /// <summary>
-    /// Applies the owning palette thread to the cleared status-bar strip.
-    /// </summary>
+    /// <summary>Applies the owning palette thread to the cleared status-bar strip.</summary>
     public void SetHiddenStatusBarFade(Color color, float alpha)
     {
         _hiddenStatusBarFade = new Color(

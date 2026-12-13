@@ -1,4 +1,4 @@
-# Common runtime effects use each game's native interaction/animation pointers.
+# common runtime effects use each game's native interaction/animation pointers.
 $sharedEffectAnimations = @{}
 $floatingSource=Read-ImportText (Join-Path $Disassembly 'object_code/common/interactions/floatingImage.s')
 foreach ($guard in @('call interactionSetAlwaysUpdateBit','ld b,\$03[\s\S]*ld b,\$1d',
@@ -31,7 +31,7 @@ foreach ($pack in @(
     @{ Name = 'seasons'; Bytes = $seasonsRomBytes; Symbols = $seasonsSymbols; Root = (Split-Path $previewDestination -Parent) }
 )) {
     $presentation = Read-InteractionPresentation $pack.Name
-    # The common spinner and its arrow use all four animations from this pack.
+    # the common spinner and its arrow use all four animations from this pack.
     $spinner = Read-MenuRomBytes $pack 'interaction7dSubidData' 9
     $spinnerGfx = if ($pack.Name -eq 'ages') { 0x73 } else { 0x58 }
     $spinnerSprite = if ($pack.Name -eq 'ages') { 'spr_spinner_seedbouncer' } else { 'spr_spinner_trampoline' }
@@ -130,7 +130,7 @@ foreach ($pack in @(
         } elseif ($id -in @(6,12)) {
             $rock.Add("$($id.ToString('x2'))`tspr_common_sprites`t$($spec[1])`t$($spec[2])`t$($cues[$id * 2].ToString('x2'))`t$animation")
         }
-        # Splash/clink currently use fixed common OAM compositions. Their
+        # splash/clink currently use fixed common OAM compositions. Their
         # native streams must match both packs before those consumers share it.
         if ($pack.Name -eq 'ages') { $sharedEffectAnimations[$id] = $animation }
         elseif ($id -in @(3,4,7) -and $animation -ne $sharedEffectAnimations[$id]) {

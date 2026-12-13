@@ -43,4 +43,5 @@ internal sealed class EnemyArrowDatabase
     }
 }
 
+/// <summary>The encoded speed selects motion independently of the directional and bounce animations.</summary>
 public readonly record struct EnemyArrowRecord(string AssetRoot, string SpriteName, int TileBase, int Palette, int DamageQuarters, int SpeedRaw, string UpAnimation, string RightAnimation, string DownAnimation, string LeftAnimation, string BounceAnimation);

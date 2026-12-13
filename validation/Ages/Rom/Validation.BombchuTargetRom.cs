@@ -55,8 +55,8 @@ public sealed partial class ValidationRoot
             Step();
             FailIf(rom[0xd704] != 4 || rom[0xd706] != 10, "Bombchu target wait falls through into chase on its zero update.");
             target.Node.Visible = false; target.Node.Position += new Vector2(16, -16);
-            Step(4); // Visibility is a capture gate, not a retained-target gate.
-            target.Id = 0x32; // A retained target's new ID is not rechecked against bombchuTargets.
+            Step(4); // visibility is a capture gate, not a retained-target gate.
+            target.Id = 0x32; // a retained target's new ID is not rechecked against bombchuTargets.
             Step(4);
             target.Health = 0; Step();
             FailIf(rom[0xd704] != 0xff || rom[0xd720] != 4 || _entities.Entities<BombchuItem>().Single().AnimationCounter != 4,

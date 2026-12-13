@@ -12,7 +12,7 @@ public sealed partial class ValidationRoot
             var palace=_roomEvents.Get<DekuForestPalaceEvent>();var owner=SomariaPrivate<PalaceRalphEvent>(palace,"_ralph");
             var actor=_entities.Entities<NpcCharacter>().Single(n=>n.Record is{Id:0x37,SubId:9});
             _player.WarpTo(new(80,104));_runtimeState.SetWramByte(AgesWramAddress.wWarpsDisabled,1);
-            StepGameplayUpdates(1,Vector2.Zero); // Consume the already requested native state08 setup.
+            StepGameplayUpdates(1,Vector2.Zero); // consume the already requested native state08 setup.
             var native=new SomariaRom(_saveData,_random.CaptureState(),_currentRoom,0,80,104);
             int at=0xd040+_entities.InteractionSlot(actor)*256;
             native[at]=1;native[at+1]=0x37;native[at+2]=9;native[at+11]=120;native[at+13]=80;
@@ -27,7 +27,7 @@ public sealed partial class ValidationRoot
                 new CutsceneWaitCommand(move.Source with{CommandIndex=1,Opcode="wait"},255),
                 new CutsceneEndCommand(move.Source with{CommandIndex=2,Opcode="scriptend"})]);
             runner.SetInitialMotionRegisters("Ralph",0x50,0);runner.AdvanceFrame();actor.AdvanceAnimationUpdates(3);
-            // Declared move-initialization boundary: native moveup installed
+            // declared move-initialization boundary: native moveup installed
             // counter2=$28/animation0, then its handler animated three times.
             native[at+7]=0x28;native[at+9]=0;native[0xffae]=0x40;
             byte[] caller=[0x16,(byte)(at>>8),0xcd,0x58,0x27,0xc9];

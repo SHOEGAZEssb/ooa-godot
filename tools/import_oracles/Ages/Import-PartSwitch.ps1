@@ -17,7 +17,7 @@ if ($code -notmatch '(?ms)^collisionEffect26:\s+ldhl LINKDMG_1c, ENEMYDMG_34\s+j
     $code -notmatch '\.db \$50 \$00 \$00 \$00 ; ENEMYDMG_44') {
     throw 'PART_SWITCH collision effects $20/$26 or signed hit lockout changed.'
 }
-# Stationary and moving orbs share mode03 but have their own active mask.
+# stationary and moving orbs share mode03 but have their own active mask.
 # partCheckCollisions indexes collisionType$83, not the part's ID$0b.
 $orbMask = [regex]::Match($active, '(?m)^\s*dbrev (?<bits>%[01]{8} %[01]{8} %[01]{8} %[01]{8}) ; 0x03\s*$')
 if (-not $orbMask.Success -or $partData -notmatch '(?m)^\s*\.db \$74 \$83 \$44 \$00 \$40 \$1e \$00 \$00 ; \$0b\s*$') {

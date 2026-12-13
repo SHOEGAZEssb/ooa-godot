@@ -67,7 +67,7 @@ foreach($id in 1..6) {
         }
         $rows.Add("$id`t$index`t$(Convert-AssemblyInteger $entry.Operands[0])`t$($keys.ToString('x2'))`t${relative}:$label");$index++
     }
-    # Native streams end in the $ffff counter, retaining last keys.
+    # native streams end in the $ffff counter, retaining last keys.
     $rows.Add("$id`t$index`t$($sentinel[0])`t00`t${relative}:$label")
 }
 Write-GeneratedTable((Join-Path $destination 'cutscenes/black_tower_ending_inputs.tsv'),$rows)
@@ -149,7 +149,7 @@ foreach($spec in @(@(0x4d,1,10),@(0x4d,2,10),@(0x57,1,7),@(0x57,2,7),@(0x88,2,2)
         $sprite='spr_credits_sprites_2'
     }
     if($id -eq 0xb7 -and $subid -eq 0) {
-        # Flags $a0 select OBJ bank1/palette2. Gfx00 performs no upload;
+        # flags $a0 select OBJ bank1/palette2. Gfx00 performs no upload;
         # tile$16 retains GFXH_COMMON_SPRITES, not bank0's GFX04 tree sheet.
         if($gfx.Gfx -ne 0 -or $gfx.TileBase -ne 0 -or $gfx.Flags -ne 0xa0 -or $gfx.DefaultAnimation -ne 0){throw 'kissHeart.s:$b7:$00 retained common-sprites construction changed.'}
         if((Read-ImportText (Join-Path $Disassembly 'data/ages/gfxHeaders.s')) -notmatch '(?ms)^m_GfxHeaderStart \$83, GFXH_COMMON_SPRITES\s+m_GfxHeader spr_common_sprites, \$8001'){throw 'kissHeart.s:$b7:$00 requires the native bank1 common-sprites upload.'}
@@ -322,7 +322,7 @@ foreach($spec in @(@('ambi','ambiSubid01Script_part1','ambiSubid01Script_part2')
     $commands=@(Read-AssemblyCutsceneCommands $main $spec[1] $ops $spec[2]);$bindings=@{}
     foreach($command in $commands) {
         if($command.Opcode -eq 'playsound') {
-            # Resolve both music/control constants from the supported source.
+            # resolve both music/control constants from the supported source.
             $constants=Read-ImportText (Join-Path $Disassembly 'constants/common/music.s')
             $match=[regex]::Match($constants,'(?m)^\s*'+[regex]::Escape($command.Operands)+'\s+db\s*;\s*\$(?<id>[0-9a-f]{2})')
             if(-not $match.Success){$match=[regex]::Match($constants,'(?m)^\.define\s+'+[regex]::Escape($command.Operands)+'\s+\$(?<id>[0-9a-f]{2})')}
@@ -344,7 +344,7 @@ foreach($id in @(0x1d0a,0x3d0e,0x3d0f,0x0563,0x3d09,0x0131,0x281b,0x2829,0x281c,
 }
 Write-GeneratedTable((Join-Path $destination 'cutscenes/black_tower_ending_texts.tsv'),$rows)
 
-# These direct ROM scripts jump backwards outside their named blocks.
+# these direct ROM scripts jump backwards outside their named blocks.
 # Import the target blocks too; retain their indices and direct-jump timing.
 $ops=[Collections.Generic.HashSet[string]]@('checkmemoryeq','wait','setspeed','moveleft','moveright','setanimation','setangle','applyspeed','writeobjectbyte','asm15','scriptjump')
 $symbols=@{'wTmpcfc0.genericCutscene.cfd1'='RestorationSignal';'SPEED_180'=0x3c;'SPEED_200'=0x50;'Interaction.var39'=0x79;'Interaction.var3b'=0x7b}

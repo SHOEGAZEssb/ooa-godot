@@ -166,7 +166,7 @@ public sealed partial class ValidationRoot
         string pushAction = pushDirection == Vector2I.Up ? "move_up" :
             pushDirection == Vector2I.Right ? "move_right" :
             pushDirection == Vector2I.Down ? "move_down" : "move_left";
-        // The callback publishes input; only the actual enemy pass advances
+        // the callback publishes input; only the actual enemy pass advances
         // the source countdown and accepts the push after Link's update.
         StepGameplayUpdates(19, pushDirection, held: [pushAction]);
         FailIf(
@@ -627,10 +627,10 @@ public sealed partial class ValidationRoot
         RosaShovelEvent rosaShovel = _roomEvents.Get<RosaShovelEvent>();
         TokayTradingEvent trading = _roomEvents.Get<TokayTradingEvent>();
 
-        // Seedling script timing, geometry and publication are exercised by
+        // seedling script timing, geometry and publication are exercised by
         // ValidateTokaySeedlingPublicationRom through the gameplay loop.
 
-        // Returned-item predicates and the source held-accessory animation.
+        // returned-item predicates and the source held-accessory animation.
         _saveData.SetRoomFlag(5, 0xca, OracleSaveData.RoomFlag40, value: false);
         _inventory.LoseTreasure(TreasureId.Sword);
         LoadValidationRoom(5, 0xca);
@@ -658,7 +658,7 @@ public sealed partial class ValidationRoot
         _dialogue.Close();
         StepRoomEventFrames(1);
 
-        // The two source-ordered trading-hut items and their ordinary decline
+        // the two source-ordered trading-hut items and their ordinary decline
         // route are driven through the same A-button player path as gameplay.
         _saveData.SetGlobalFlag(shopDatabase.BoughtFeatherFlag, value: false);
         _saveData.SetGlobalFlag(shopDatabase.BoughtBraceletFlag, value: false);
@@ -704,7 +704,7 @@ public sealed partial class ValidationRoot
         _dialogue.Close();
         StepRoomEventFrames(1);
 
-        // Returning an equipped Bracelet through the left Feather offer must
+        // returning an equipped Bracelet through the left Feather offer must
         // update the separate right-hand shovel stock. Every source `$81`
         // object rechecks the shared inventory on the next object update.
         _inventory.GiveTreasure(TreasureId.Bracelet, 1);
@@ -827,7 +827,7 @@ public sealed partial class ValidationRoot
             "The accepted Tokay feather trade did not finish its reward and " +
             "release Link.");
 
-        // Linked visibility swaps the shovel holder for Rosa in room 1:cb.
+        // linked visibility swaps the shovel holder for Rosa in room 1:cb.
         _saveData.SetLinkedGame(false);
         LoadValidationRoom(1, 0xcb);
         FailIf(
@@ -849,6 +849,6 @@ public sealed partial class ValidationRoot
         rosaShovel.Cancel();
         _dialogue.Close();
 
-        // Wild Tokay uses independent native-slot and gameplay regressions.
+        // wild Tokay uses independent native-slot and gameplay regressions.
     }
 }

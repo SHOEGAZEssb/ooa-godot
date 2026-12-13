@@ -19,7 +19,7 @@ public sealed partial class ValidationRoot
                 select point).First();
             _player.WarpTo(floor);
             FailIf(_collision.Collides(_player.Position), $"Wizzrobe room $5:${room:x2} fixture must keep Link on real floor.");
-            // This movement fixture disables the separate late Link scan;
+            // this movement fixture disables the separate late Link scan;
             // native object dispatch and its complete PART walk remain real.
             typeof(Player).GetField("_enemyInvincibilityFrames", flags)!.SetValue(_player, 100000f);
             var slots = _entities.EnemySlots;
@@ -33,7 +33,7 @@ public sealed partial class ValidationRoot
             {
                 var actor = (WizzrobeCharacter)pair.Entity.Node;
                 int address = 0xd080 + pair.Index * 256;
-                // All three source streams use consecutive counted placements;
+                // all three source streams use consecutive counted placements;
                 // their independently traced one-based kill indices are $01..$03.
                 rom[address] = (byte)(((pair.Index + 1) << 4) | 1);
                 rom[address + 1] = 0x40; rom[address + 2] = (byte)actor.Record.SubId;
@@ -115,7 +115,7 @@ public sealed partial class ValidationRoot
                     "Red Wizzrobe JUST_HIT must release its owned reservation before recoil, after text eligibility resumes.");
                 Step(20);
             }
-            // The existing Switch Hook ROM suite owns ITEM/Link exchange.
+            // the existing Switch Hook ROM suite owns ITEM/Link exchange.
             // Here its published enemy inputs exercise $40's distinct return
             // states through the complete object walk, including release fall.
             if (room != 0x86)
@@ -198,7 +198,7 @@ public sealed partial class ValidationRoot
             FailIf(guard >= 100 || _entities.SwitchHook?.ExchangeActive == true || _player.Position != destination || green.Position.Floor() != origin ||
                 green.State != 11 || green.CollisionEnabled,
                 "Actual Wizzrobe exchange must finish, swap reachable positions, release Link, then use green phase-out recovery.");
-            Step(1); // Release the button and permit a second full exchange.
+            Step(1); // release the button and permit a second full exchange.
         }
     }
 }

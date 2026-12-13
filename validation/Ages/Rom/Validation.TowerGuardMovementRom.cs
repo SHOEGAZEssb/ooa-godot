@@ -23,7 +23,7 @@ public sealed partial class ValidationRoot
                 "scriptHelper.s hardhatWorkerSubid02Script must retain SPEED_080/moveright$21.");
             var runner = SomariaPrivate<CutsceneCommandRunner>(owner, "_runner");
             runner.Start(database.Aftermath, index); runner.SetInitialMotionRegisters(move.ActorId, 0x14, 8);
-            runner.AdvanceFrame(); // Declare the post-setup counter2=$21 boundary; setup does not move.
+            runner.AdvanceFrame(); // declare the post-setup counter2=$21 boundary; setup does not move.
             _player.WarpTo(new(40, 104)); _player.BeginCutsceneControl(owner: owner);
             _runtimeState.SetWramByte(AgesWramAddress.wDisabledObjects, 1);
             var native = new SomariaRom(_saveData, _random.CaptureState(), _currentRoom, 0, 40, 104) { CompanionDispatchEnabled = true };

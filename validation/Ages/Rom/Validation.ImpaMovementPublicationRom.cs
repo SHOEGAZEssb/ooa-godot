@@ -58,7 +58,7 @@ public sealed partial class ValidationRoot
 
     private void ValidateImpaScriptPublicationRom()
     {
-        // Original scriptHelper.s commands and incoming speed/angle bytes.
+        // original scriptHelper.s commands and incoming speed/angle bytes.
         foreach (var (stream, line, speed, angle) in new[] { (0, 955, 0x14, 0x10),
             (1, 968, 0x14, 0x18), (1, 972, 0x14, 0x18), (2, 798, 0x0a, 0x10),
             (2, 807, 0x28, 8), (2, 812, 0x28, 0), (2, 821, 0x14, 0) })
@@ -150,7 +150,7 @@ public sealed partial class ValidationRoot
         foreach (bool batched in new[] { false, true })
         {
             var owner = PrepareImpaMovementRoom();
-            // Declared linkCutscene2 state1/substate0 after Impa published02;
+            // declared linkCutscene2 state1/substate0 after Impa published02;
             // her waiting script is outside this bounded Link comparison.
             F1Set(owner, "_stoneStage", StoneStage.LinkSelect); F1Set(owner, "_stoneSignal", 2); F1Set(owner, "_counter", 0);
             _player.WarpTo(initial); F1Set(_player, "_topDownMovementSpeedRaw", speed);

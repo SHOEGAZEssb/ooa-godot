@@ -73,7 +73,7 @@ public sealed partial class ValidationRoot
                 });
                 ending.Cancel();LoadValidationRoom(4,0xd5);continue;
             }
-            // Isolate the controller's terminal deletion from CUTSCENE_09,
+            // isolate the controller's terminal deletion from CUTSCENE_09,
             // whose own gameplay handoff is covered separately.
             _entities.RetireEntity(_entities.PartSlots.Resolve(0)!);rom[0xd0c0]=0;
             _entities.RetireEntity(boss);rom[0xd080]=0;bossPresent=false;

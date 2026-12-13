@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 
 namespace Oracles.Importer;
 
+/// <summary>Indexes one parse in source order. Unfiltered lookups include inactive conditional branches.</summary>
 public sealed class AssemblySourceFile
 {
     private readonly int[] _lineStarts;
@@ -56,6 +57,7 @@ public sealed class AssemblySourceFile
 
     public IReadOnlyDictionary<string, IReadOnlyList<AssemblyNode>> Instructions => _instructions;
 
+    /// <summary>Accepts offsets through the end of the source, including EOF.</summary>
     public SourcePosition PositionAt(int offset)
     {
         if (offset < 0 || offset > Text.Length)
@@ -77,6 +79,8 @@ public sealed class AssemblySourceFile
             ? labels
             : Array.Empty<AssemblyLabel>();
 
+    /// <summary>Requires a single definition across all branches.</summary>
+    /// <exception cref="AssemblySourceException">The label is missing or ambiguous.</exception>
     public AssemblyLabel RequireUniqueLabel(string name)
     {
         IReadOnlyList<AssemblyLabel> labels = GetLabels(name);
@@ -92,6 +96,7 @@ public sealed class AssemblySourceFile
         return labels[0];
     }
 
+    /// <summary>Starts after the label line by default. Including the label starts at its source offset.</summary>
     public string GetLabelBlockText(string name, bool includeLabel = false)
     {
         AssemblyLabel label = RequireUniqueLabel(name);
@@ -107,6 +112,10 @@ public sealed class AssemblySourceFile
         return Text[startOffset..endOffset];
     }
 
+    /// <summary>
+    /// Excludes the defining label. Global blocks include local labels, while local blocks stop at the
+    /// next label.
+    /// </summary>
     public IReadOnlyList<AssemblyNode> GetLabelBlockNodes(string name)
     {
         AssemblyLabel label = RequireUniqueLabel(name);
@@ -117,6 +126,9 @@ public sealed class AssemblySourceFile
             .ToArray();
     }
 
+    /// <summary>
+    /// Only active labels participate in uniqueness and block boundaries. Inactive nodes are omitted.
+    /// </summary>
     public IReadOnlyList<AssemblyNode> GetActiveLabelBlockNodes(string name)
     {
         AssemblyLabel[] labels = GetLabels(name).Where(label => label.IsActive).ToArray();
@@ -129,9 +141,7 @@ public sealed class AssemblySourceFile
             .Where(node => node.IsActive).ToArray();
     }
 
-    // Node offsets retain source order, including several nodes on one line.
-    // Restrict queries before serializing or matching rather than streaming a
-    // complete source file through every PowerShell consumer.
+    /// <summary>Yields nodes starting in [start, end) in source order, including multiple nodes on one line.</summary>
     public IEnumerable<AssemblyNode> GetNodesInRange(int start, int end)
     {
         if (start < 0 || end < start || end > Text.Length)
@@ -150,6 +160,7 @@ public sealed class AssemblySourceFile
             yield return Nodes[index];
     }
 
+    /// <summary>Matches active node code case-insensitively. Occurrences start at zero and a miss returns -1.</summary>
     public int FindSourceLine(int start, int end, string pattern, int occurrence = 0)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(occurrence);
@@ -162,6 +173,7 @@ public sealed class AssemblySourceFile
         return -1;
     }
 
+    /// <summary>Filters active data after resolving the label across all branches.</summary>
     public IReadOnlyList<AssemblyNode> GetDataDirectives(string label)
     {
         return GetLabelBlockNodes(label)
@@ -202,6 +214,7 @@ public sealed class AssemblySourceFile
         name.All(character => character is '+' or '-');
 }
 
+/// <summary>Reports violations of source path, label or range constraints to import stages.</summary>
 public sealed class AssemblySourceException : Exception
 {
     public AssemblySourceException(string message)

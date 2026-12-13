@@ -1,9 +1,7 @@
 
 namespace Oracles;
 
-/// <summary>
-/// Native INTERAC_BUSINESS_SCRUB $ce sale and result dialogue.
-/// </summary>
+/// <summary>Native INTERAC_BUSINESS_SCRUB $ce sale and result dialogue.</summary>
 internal sealed class BusinessScrubEvent(RoomEntityManager entities, InventoryState inventory,
     Action<int> playSound, DialogueBox dialogue,
     Action<int, string, bool, int> showText) : IRoomEvent, IUpdatesDuringDialogueRoomEvent

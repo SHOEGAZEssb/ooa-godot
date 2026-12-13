@@ -50,7 +50,7 @@ public sealed partial class ValidationRoot
         _player.EndCutsceneControl();
         _player.WarpTo(new Vector2(0x48, 0x88));
 
-        // Destination preloading must complete only declared source state-0
+        // destination preloading must complete only declared source state-0
         // presentation work before freezing the incoming entity set. The eye
         // spawner recursively creates six UpdateThisFrame children, while the
         // enabled portal resolves its visibility predicate without beginning
@@ -92,7 +92,7 @@ public sealed partial class ValidationRoot
         save.SetRoomFlag(
             4, 0x18, OracleSaveData.RoomFlag80, value: false);
 
-        // A direct/debug room load retains all three source slots until their
+        // a direct/debug room load retains all three source slots until their
         // first updates. Dungeon-stuff then rejects the non-whiteout entry,
         // the eye spawner creates children in descending packed-position
         // order, and the undefeated miniboss suppresses the portal.
@@ -123,7 +123,7 @@ public sealed partial class ValidationRoot
                 $"Statue eye {index} did not preserve descending spawn order, " +
                 "native slot initialization timing, default direction, or imported OAM.");
         }
-        // Entry slot $d2 was freed before scanner $d3 ran. Its first child
+        // entry slot $d2 was freed before scanner $d3 ran. Its first child
         // reuses $d2 and waits; later children in $d5-$d9 run immediately.
         manager.AdvanceEntityFrames(update, _player);
         FailIf(!eyes[0].Visible || !eyes[0].Initialized || eyes[0].Position != initialEyePositions[0],
@@ -148,7 +148,7 @@ public sealed partial class ValidationRoot
                 $"animation-$04 OAM at aiming direction {direction}.");
         }
 
-        // The whiteout-only handler clears the three dungeon session fields,
+        // the whiteout-only handler clears the three dungeon session fields,
         // applies D1's spinner byte, then shows TX_0201 at strict collision.
         int entryText = 0;
         string entryMessage = string.Empty;
@@ -171,7 +171,7 @@ public sealed partial class ValidationRoot
             runtime.ReadWramByte(AgesGameContent.SpinnerStateAddress) != 0,
             "Room 4:24 dungeon-stuff did not initialize D1 state and show TX_0201.");
 
-        // Bit 7 belongs to the miniboss room ($18), not the entrance. Starting
+        // bit 7 belongs to the miniboss room ($18), not the entrance. Starting
         // on an enabled portal must wait for Link to leave; a fresh contact
         // then pins/spins Link for exactly $30 updates and requests the shared
         // fadeout warp back to $18 at packed position $57.
@@ -325,7 +325,7 @@ public sealed partial class ValidationRoot
         void Step() => _entities.AdvanceEntityFrames(update, _player);
         _entities.WorldToScreen = static position => position;
 
-        // Room 4:08 uses the dungeon-$0d table's $20:$00 script: exact
+        // room 4:08 uses the dungeon-$0d table's $20:$00 script: exact
         // wActiveTriggers == $01, solve cue plus INTERAC_PUFF, wait 15, then
         // TILEINDEX_CHEST at packed $57. updateParts publishes the button
         // before updateInteractions, regardless of placement order.
@@ -493,7 +493,7 @@ public sealed partial class ValidationRoot
         LoadValidationRoom(4, 0x0c);
         room = _currentRoom;
         Vector2 door = new(0x78, 0x08);
-        // The ROM-backed trigger fixture owns approach/countdown/script
+        // the ROM-backed trigger fixture owns approach/countdown/script
         // timing. Keep the distinct Godot mapping-pixel check with a declared
         // completed producer: only the original shutter remains, count zero.
         _entities.Clear();
@@ -579,7 +579,7 @@ public sealed partial class ValidationRoot
         Step();
         Step();
         _player.WarpTo(new Vector2(0x17, 0x58), recordSafe: false);
-        Step(); // Enemy branch and callscript each yield before contact.
+        Step(); // enemy branch and callscript each yield before contact.
         Step();
         Step();
         FailIf(
@@ -589,7 +589,7 @@ public sealed partial class ValidationRoot
             "Room 4:0b closed its left shutter while Link still overlapped the strict 16-pixel boundary.");
         _player.WarpTo(new Vector2(0x18, 0x58), recordSafe: false);
         Step();
-        Step(); // Successful contact check yields before the respawn helper.
+        Step(); // successful contact check yields before the respawn helper.
         FailIf(
             scrollingRoom40b.GetMetatile(scrollingLeftDoor) != 0xa0 ||
             scrollingRoom40b.IsSolid(scrollingLeftDoor) ||
@@ -616,7 +616,7 @@ public sealed partial class ValidationRoot
             _sound.PlayRequestsFor(SoundId.SndDoorClose) != 2,
             "Room 4:0b did not finalize closed left tile $7b and collision on update 6.");
 
-        // Room 4:0b proves the same controller handles multiple orientations
+        // room 4:0b proves the same controller handles multiple orientations
         // and ordinary live combat enemies rather than depending on room 4:0c.
         IReadOnlyList<RoomObjectRecord> room40bObjects =
             new EnemyDatabase(AgesGameContent.AssetRoot).GetRoomObjects(4, 0x0b);
@@ -675,7 +675,7 @@ public sealed partial class ValidationRoot
         Step();
         FailIf(_sound.PlayRequestsFor(SoundId.SndSolvePuzzle) != 2,
             "Room4:0b must play both solve commands after the count-check update.");
-        Step(); // Load wait8.
+        Step(); // load wait8.
         for (int frame = 0; frame < database.SolveWait; frame++)
             Step();
         Step();
@@ -745,7 +745,7 @@ public sealed partial class ValidationRoot
             recentDefeats.WasKilled(1),
             "wEnemiesKilledList did not evict room 4:0b at its original eight-entry ring boundary.");
 
-        // The six room 5:93 Keese carry enemy-object flag $02. The parser
+        // the six room 5:93 Keese carry enemy-object flag $02. The parser
         // immediately subtracts them from wNumEnemies, so they must not hold
         // its right shutter closed even while their combat entities are live.
         LoadValidationRoom(5, 0x93);
@@ -768,7 +768,7 @@ public sealed partial class ValidationRoot
             _sound.PlayRequestsFor(SoundId.SndSolvePuzzle) != 0,
             "Enemy flag $02 incorrectly held room 5:93's shutter in wNumEnemies.");
 
-        // Room 4:06 combines two ordinary Stalfos with a $13:$01 push trigger.
+        // room 4:06 combines two ordinary Stalfos with a $13:$01 push trigger.
         // Entering upward through its down shutter preloads only the crossed
         // door as floor, freezes all destination objects during the scroll,
         // and closes after Link passes the inclusive negative16-pixel edge.
@@ -854,7 +854,7 @@ public sealed partial class ValidationRoot
             _sound.PlayRequestsFor(SoundId.SndDoorClose) != 2,
             "Room 4:06 did not finish the delayed down-shutter close after six updates.");
 
-        // Both Stalfos die to one level-1 sword hit. Their deaths leave the
+        // both Stalfos die to one level-1 sword hit. Their deaths leave the
         // synthetic push-trigger enemy alive, so neither shutter can open
         // until the all-direction source block is moved and its 30-update delay ends.
         _sound.ClearPlayRequestAudit();
@@ -980,7 +980,7 @@ public sealed partial class ValidationRoot
             _entities.Entities<DungeonDoorRoomEntity>().Count != 0,
             "Room 4:06 did not finish opening both solved shutters after six updates.");
 
-        // Exercise the route from 4:07 independently: a leftward scroll must
+        // exercise the route from 4:07 independently: a leftward scroll must
         // substitute and then close 4:06's right shutter, never the down one.
         _entities.ClearRecentEnemyDefeats();
         LoadValidationRoom(4, 0x07);
@@ -1067,11 +1067,8 @@ public sealed partial class ValidationRoot
             _currentRoom.GetMetatile(new Vector2(0x78, 0x08)) != 0x78 ||
             _currentRoom.GetMetatile(new Vector2(0x08, 0x78)) != 0x7b,
             "Room 4:13 did not bind both enemy shutters to Pumpkin Head.");
-        // Room 4:09 is the canonical one-shot button: PART_BUTTON $09:$00 at
-        // $14 sets trigger bit 0 after its state-0 initialization update. Both
-        // $1e:$04/$05 doors reach their trigger check after setup/contact
-        // script yields, request separate solve cues, and then enter their
-        // six-update animation. Releasing Link keeps a one-shot trigger set.
+        // in 4:09, PART_BUTTON $09:$00 at $14 latches bit 0 after setup. Doors $1e:$04/$05 yield before
+        // checking it and each request a solve cue before six animation updates.
         LoadValidationRoom(4, 0x09);
         room = _currentRoom;
         Vector2 oneShotButton = new(0x48, 0x18);
@@ -1103,7 +1100,7 @@ public sealed partial class ValidationRoot
             room.GetMetatile(triggerRightDoor) != 0x79,
             "Room 4:09's one-shot button must latch tile $0d/trigger bit 0 before the interaction pass.");
         _player.WarpTo(new Vector2(0x78, 0x78));
-        for (int frame = 0; frame < 5; frame++) Step(); // Script updates3..7.
+        for (int frame = 0; frame < 5; frame++) Step(); // script updates3..7.
         FailIf(
             _entities.ActiveTriggers != 0x01 ||
             _sound.PlayRequestsFor(SoundId.SndSolvePuzzle) != 2 ||
@@ -1127,7 +1124,7 @@ public sealed partial class ValidationRoot
             _sound.PlayRequestsFor(SoundId.SndDoorClose) != 2,
             "Room 4:09 did not retain its latched trigger and reusable door controllers after opening.");
 
-        // Room 4:22 uses reusable button $80. Its first pressure check rejects
+        // room 4:22 uses reusable button $80. Its first pressure check rejects
         // the falling Link; grounded contact presses it. The summed radius8
         // excludes exactly +8 pixels, and the right shutter closes again.
         LoadValidationRoom(4, 0x22);
@@ -1153,7 +1150,7 @@ public sealed partial class ValidationRoot
                 [{ SubId: 0x80, TriggerBit: 0, Reusable: true, Pressed: true }] ||
             _sound.PlayRequestsFor(SoundId.SndSplash) != 1,
             "Room 4:22's grounded Link did not press reusable bit-0 button $80.");
-        for (int frame = 0; frame < 4; frame++) Step(); // Remaining setup/solve script yields.
+        for (int frame = 0; frame < 4; frame++) Step(); // remaining setup/solve script yields.
         Step();
         Step();
         for (int frame = 0; frame < database.DoorFrameWait; frame++)
@@ -1190,10 +1187,10 @@ public sealed partial class ValidationRoot
             !_player.Visible || _player.Position != reusableDoor ||
             _player.HealthQuarters != healthBeforeDoorRespawn,
             "Room 4:22 must close tile $79 and request parameter-2 respawn without moving or hiding Link yet.");
-        _player._PhysicsProcess(update); // Consume state02 request.
+        _player._PhysicsProcess(update); // consume state02 request.
         FailIf(!_player.Visible || _player.Position != reusableDoor || _player.NativeNormalStateForInteraction,
             "Consuming the shutter request must change state without initializing respawn.");
-        _player._PhysicsProcess(update); // Initialize state02.
+        _player._PhysicsProcess(update); // initialize state02.
         FailIf(_player.Visible || _player.Position != expectedDoorRespawn || _player.FloorDoorRespawnCounter != 2,
             "State02 initialization must copy the local anchor and start the two-update wait.");
         _player._PhysicsProcess(update);
@@ -1204,7 +1201,7 @@ public sealed partial class ValidationRoot
         _player.Heal(2);
         _player.WarpTo(new Vector2(0x78, 0x78));
 
-        // An object above reusable button $80 starts the original $1c release
+        // an object above reusable button $80 starts the original $1c release
         // counter. The pressed tile is revealed when that object leaves and
         // remains active through 27 clear updates, releasing on update 28.
         LoadValidationRoom(4, 0x22);
@@ -1233,7 +1230,7 @@ public sealed partial class ValidationRoot
             room.GetUnderlyingMetatile(reusableButton) != 0x0d ||
             _sound.PlayRequestsFor(SoundId.SndSplash) != 1,
             "Room 4:22 did not preserve an object above its newly pressed reusable button.");
-        // Destination tile $1d is intentionally no longer pushable. Restore
+        // destination tile $1d is intentionally no longer pushable. Restore
         // the underlying tile here to model a removable pot/Somaria block
         // leaving while preserving the real push-controller pressure path.
         room.SetPositionTileAndCollision(
@@ -1253,7 +1250,7 @@ public sealed partial class ValidationRoot
             _sound.PlayRequestsFor(SoundId.SndSplash) != 2,
             "Reusable object pressure did not release on exact update $1c.");
 
-        // Bits 0-2, not bit 7, choose wActiveTriggers. Room 4:16's second
+        // bits 0-2, not bit 7, choose wActiveTriggers. Room 4:16's second
         // one-shot button therefore sets only bit 1.
         LoadValidationRoom(4, 0x16);
         room = _currentRoom;
@@ -1508,7 +1505,7 @@ public sealed partial class ValidationRoot
         _interactions.Update(0.0, _player);
         _inventory.EquipB(TreasureId.Bracelet);
 
-        // Exercise a canonical dungeon pot instead of installing `$10 into a
+        // exercise a canonical dungeon pot instead of installing `$10 into a
         // tileset position that never uses its graphics. INTERAC_PUSHBLOCK
         // reads the explicit metatile mapping before replacing the source.
         Vector2 movingPotCenter = new(
@@ -1529,7 +1526,7 @@ public sealed partial class ValidationRoot
         _playerWorld.UpdatePushableBlocks(linkAboveMovingPot,Vector2I.Down,Vector2.Zero);
         for (int frame = 0; frame < PushBlockController.PushDelayFrames; frame++)
         {
-            _playerWorld.TilePushingDirection = 2; // Declared preceding graphics-pass contact.
+            _playerWorld.TilePushingDirection = 2; // declared preceding graphics-pass contact.
             _playerWorld.UpdatePushableBlocks(
                 linkAboveMovingPot, Vector2I.Down, Vector2.Down);
         }
@@ -1567,7 +1564,7 @@ public sealed partial class ValidationRoot
             $"expected={expectedMovingPotPixelHash:x16}).");
         _pushBlocks.Cancel();
 
-        // Reload before the independent lifting/presentation checks.
+        // reload before the independent lifting/presentation checks.
         LoadValidationRoom(4, 0xce);
 
         Vector2 fixedWallCenter = new(
@@ -1605,7 +1602,7 @@ public sealed partial class ValidationRoot
             _bracelet.State != BraceletState.Idle,
             "Releasing ITEM_BRACELET did not clear the unbreakable wall grab.");
 
-        // Model a moving pot after it has been pushed over the decorated
+        // model a moving pot after it has been pushed over the decorated
         // non-solid `$a1 floor at 4:ce/$2c. breakableTiles.s restores the
         // original room-layout metatile for collision-set-1/2 tile `$10
         // instead of blindly installing the mode's generic `$a0 replacement.
@@ -1639,7 +1636,7 @@ public sealed partial class ValidationRoot
             "original `$a1 ground before the lift " +
             $"(ground={liftGroundPixelHash:x16}, pot={potPixelHash:x16}, " +
             $"tile=${_currentRoom.GetMetatile(liftPoint):x2}).");
-        // The original parent requires both $c0 top-edge wall bits. Link's
+        // the original parent requires both $c0 top-edge wall bits. Link's
         // collision endpoint sits ten pixels below this metatile center.
         _player.WarpTo(new Vector2(liftPoint.X, liftPoint.Y + 10));
         _player.Face(Vector2I.Up);
@@ -1723,7 +1720,7 @@ public sealed partial class ValidationRoot
             _player, Vector2.Zero,
             primaryHeld: false, secondaryHeld: true,
             itemButtonJustPressed: true);
-        // Parent setup precedes the independent physical ITEM C pass. The
+        // parent setup precedes the independent physical ITEM C pass. The
         // weight-0 drop's first gravity update changes speedZ $00 to $1c.
         _entities.AdvanceEntityFrames(1.0 / 60.0, _player);
         FailIf(

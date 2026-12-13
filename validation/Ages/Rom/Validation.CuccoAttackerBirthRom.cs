@@ -7,7 +7,7 @@ public sealed partial class ValidationRoot
     private void CompareCuccoAttackerBirthRom()
     {
         const BindingFlags hidden = BindingFlags.Instance | BindingFlags.NonPublic;
-        // Edge selection and speed selection are independent source tables:
+        // edge selection and speed selection are independent source tables:
         // exercise all four edges, then the eight remaining speed rows.
         foreach (var test in Enumerable.Range(0, 4).Select(edge => (Edge: edge, Hits: 0x10))
             .Concat(Enumerable.Range(1, 8).Select(index => (Edge: 0, Hits: 0x10 + index * 2))))

@@ -1,4 +1,4 @@
-# Placements omitted by the dungeon-specific catalogs still use the global handlers.
+# placements omitted by the dungeon-specific catalogs still use the global handlers.
 $mainPath = Join-Path $Disassembly 'objects/ages/mainData.s'
 $rows = [Collections.Generic.List[string]]::new()
 $rows.Add("# group`troom`torder`tkind`tid`tsubid`ty`tx`tcondition`tsource")
@@ -78,7 +78,7 @@ foreach ($script in @('makuPathScript_spawn30Rupees', 'makuPathScript_keyFallsFr
         (ConvertTo-CutsceneCommandRows $commands 'Watcher' -bindings $bindings))
 }
 
-# Retain each flag operand and output bit instead of inferring adjacent room IDs.
+# retain each flag operand and output bit instead of inferring adjacent room IDs.
 $restorePath = Join-Path $Disassembly 'object_code/ages/interactions/dungeonEvents.s'
 $instructions = @(Read-AssemblyInstructions $restorePath 'interaction21_subid18')
 $rooms = @($instructions | Where-Object Code -Match '^ld l,<ROOM_AGES_4[0-9a-f]{2}$')

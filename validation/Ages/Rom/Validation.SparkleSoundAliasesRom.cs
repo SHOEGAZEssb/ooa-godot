@@ -16,7 +16,7 @@ public sealed partial class ValidationRoot
         }
         SomariaPrivate<FrontendRom>(native, "_rom").Call(0x41f3, 0x39);
         typeof(OracleSoundDriver).GetMethod("Call", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(_sound.Driver, [0x41f3, 0]);
-        // Source table entry[2]=2 times intensity3: active bit4 skips wait.
+        // source table entry[2]=2 times intensity3: active bit4 skips wait.
         int frequency = (active & 0x10) != 0 ? 0x406 : 0x400;
         int counter = (active & 0x10) != 0 ? 3 : 1;
         FailIf(native.Word(0xc01f) != frequency || _sound.Driver.ReadStateWord(0xc01f) != frequency ||

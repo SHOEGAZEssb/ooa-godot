@@ -2,11 +2,7 @@ using System.Collections;
 
 namespace Oracles;
 
-/// <summary>
-/// Groups values by key while preserving both first-key and per-key insertion
-/// order. Generated database loaders retain their schema-specific parsing and
-/// validation; this type only removes their repeated add-or-create plumbing.
-/// </summary>
+/// <summary>Preserves first-key order and insertion order within each key.</summary>
 internal sealed class Lookup<TKey, TValue> :
     IEnumerable<KeyValuePair<TKey, IReadOnlyList<TValue>>>
     where TKey : notnull

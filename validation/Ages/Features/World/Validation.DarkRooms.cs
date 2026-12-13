@@ -66,7 +66,7 @@ public sealed partial class ValidationRoot
             handler.State.Parameter != 0xf0 || handler.State.RenderedOffset != -16,
             "Room 5:ed did not enter fully dark with two unlit source metatiles and ordered controllers.");
 
-        // The handler's state-0 scan runs in the ordinary entity update and
+        // the handler's state-0 scan runs in the ordinary entity update and
         // creates both child parts in packed-address order.
         _entities.AdvanceEntityFrames(1.0 / 60.0, _player);
         List<LightableTorchRoomEntity> torches =
@@ -78,7 +78,7 @@ public sealed partial class ValidationRoot
 
         var noSpawns = new List<RoomEntitySpawn>();
         LightableTorchRoomEntity left = torches[0];
-        // The actual Satchel/Shooter collision and seed lifetime are ROM
+        // the actual Satchel/Shooter collision and seed lifetime are ROM
         // backed. This palette/reward fixture declares their pending hit at
         // the PART boundary, preserving its distinct dark-handler ordering.
         SeedCollisionResponse hit = left.ApplySeedCollision(left.CollisionBounds,left.Position,

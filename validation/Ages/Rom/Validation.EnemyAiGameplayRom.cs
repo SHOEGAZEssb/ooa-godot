@@ -21,7 +21,7 @@ public sealed partial class ValidationRoot
             rom[0xff95] = seed.Rng2;
             if (gate == 4)
             {
-                // Destination parsing advances the shared RNG before state-zero
+                // destination parsing advances the shared RNG before state-zero
                 // preload. Execute that buffer generation independently as well.
                 var placement = new PlacementRom();
                 placement[0xff94] = seed.Rng1;
@@ -52,7 +52,7 @@ public sealed partial class ValidationRoot
             rom[0xcc33] = (byte)room.ActiveCollisions;
             if (gate == 4) rom.Update(); // BeginScreenTransition already ran state-zero preload
             bool frozen = gate != 0;
-            // Feed the manager's existing gate inputs, retaining the actual
+            // feed the manager's existing gate inputs, retaining the actual
             // application scheduler and all gameplay update phases.
             _entities.TextActiveSource = () => gate == 1 && frozen;
             _entities.NonInteractionObjectsDisabledSource = () => gate == 2 && frozen;
@@ -61,7 +61,7 @@ public sealed partial class ValidationRoot
             var reservations = new List<EnemyAiSlotReservation>();
             if (gate == 0)
             {
-                // Occupy all slots until the first fire request. Releasing them
+                // occupy all slots until the first fire request. Releasing them
                 // immediately afterward must not replay the consumed signal.
                 FailIf(parts.OccupiedSlots().Count() != 0, "Enemy AI PART-capacity fixture must start with an empty pool.");
                 for (int slot = 0; slot < 16; slot++)
@@ -120,7 +120,7 @@ public sealed partial class ValidationRoot
                     }
                     update++;
                 }
-                // State zero is eligible under each freeze gate. Initialized
+                // state zero is eligible under each freeze gate. Initialized
                 // objects remain frozen, then resume on the first cleared update.
                 StepGameplayUpdates(16, Vector2.Zero, batched: batched, afterUpdate: CompareUpdate);
                 if (gate == 4) _entities.FinishScreenTransition();

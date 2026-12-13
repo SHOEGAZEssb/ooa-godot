@@ -116,7 +116,7 @@ public sealed partial class ValidationRoot
                 $"Transformed attacks must exercise webs/rush or bee projectiles/children: form={transformed}, attacks={string.Join(',',attacks)}, children={string.Join(',',children.Select(id=>id.ToString("x")))}.");
             if(transformed==1)
             {
-                // Start outside the body, on the arena's real floor, then let
+                // start outside the body, on the arena's real floor, then let
                 // the native web travel, catch Link, return and pound him.
                 for(int wait=0;wait<4000&&!capture;wait++)
                 {

@@ -1,8 +1,7 @@
 
 namespace Oracles;
 
-// bank0.updateAllObjects: native cutscene callers supply their transition and
-// script phases; the special-object, entity and cleanup order has one owner.
+/// <summary>A yield suspends bank0.updateAllObjects until the same interaction resumes.</summary>
 internal sealed class GameplayObjectDispatcher(
     Player player, RoomEntityManager entities, RoomSession rooms, IGameplayObjectPhases phases, Action<double> complete)
 {
@@ -47,6 +46,7 @@ internal sealed class GameplayObjectDispatcher(
         Finish(delta, transitions);
     }
 
+    /// <summary>Reuses game keys and finishes the pending object tail only when interactions complete.</summary>
     internal void Resume(double delta, RoomTransitionController transitions)
     {
         if (!Suspended)
@@ -61,8 +61,7 @@ internal sealed class GameplayObjectDispatcher(
     {
         phases.BeforeObjectTail(delta);
         if (phases.CanSampleRoomExit && !transitions.IsTransitioning) transitions.SampleRoomExit(player);
-        // bank0.updateAllObjects calls bank1.func_4000 after interactions and
-        // before rider copies. A scroll opened during this pass waits one update.
+        // bank1.func_4000 advances only a scroll already active on entry, before rider copies.
         if (phases.ScrollOwnedUpdate) transitions.UpdateScroll(delta);
         entities.SynchronizeCompanionRiderAfterObjects(player);
         entities.UpdateHeldObjectPosition(player);

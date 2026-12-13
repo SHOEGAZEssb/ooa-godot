@@ -50,10 +50,8 @@ internal sealed partial class SwoopBoss : EnemyCharacter
             SwoopState.Bouncing;
 
     /// <summary>
-    /// collisionEffects.s compares Enemy.zh with Link.zh through the strict
-    /// $0e/$07 window before applying the ordinary X/Y radii. Swoop enables
-    /// collision for the complete stomp descent, so omitting this height test
-    /// makes the airborne shadow-sized box damage Link too early.
+    /// Check Enemy.zh against Link.zh in the strict $0e/$07 window before X/Y. Swoop enables collision
+    /// throughout descent.
     /// </summary>
     internal bool OverlapsLinkAtCollisionHeight(Vector2 linkPosition) =>
         RoomEntityManager.ObjectCollisionZOverlaps(
@@ -309,7 +307,7 @@ internal sealed partial class SwoopBoss : EnemyCharacter
             _angle = OracleObjectMovement.Shared.RelativeAngle(
                 Position, player.Position);
         }
-        // The expired turn counter changes this update's movement angle.
+        // the expired turn counter changes this update's movement angle.
         _movement.MoveAtAngle(_angle, Speeds[AngerLevel()], allowHoles: true);
     }
 

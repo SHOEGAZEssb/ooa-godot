@@ -6,7 +6,7 @@ internal sealed class NativeScriptInputControl(OracleRuntimeState memory)
     private ulong? _menuWrite;
     private ulong? _transitionsWrite;
     private ulong? _linkMenuWrite;
-    // A granted treasure can replace the mask while the script still awaits enableinput.
+    // a granted treasure can replace the mask while the script still awaits enableinput.
     internal bool LinkDisabled => _objectsWrite.HasValue &&
         (memory.ReadField("wDisabledObjects") & 0x81) != 0;
 

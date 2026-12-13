@@ -2,10 +2,8 @@
 namespace Oracles;
 
 /// <summary>
-/// ENEMY_CUCCO $36:$00. The ordinary adult Cucco idles on a shared-RNG
-/// 1-in-64 roll, hops along its chosen 32-step angle, can be carried, and
-/// runs away indefinitely after an accepted hit. Sixteen hits enable the
-/// source PART_CUCCO_ATTACKER cadence.
+/// ENEMY_CUCCO $36:$00 uses a 1-in-64 shared RNG roll to idle. A hit starts indefinite flight and the
+/// sixteenth enables PART_CUCCO_ATTACKER.
 /// </summary>
 internal partial class CuccoCharacter : EnemyCharacter, ITerrainShadowSource
 {

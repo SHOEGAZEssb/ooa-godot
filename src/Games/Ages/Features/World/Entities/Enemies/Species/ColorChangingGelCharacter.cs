@@ -93,7 +93,7 @@ internal partial class ColorChangingGelCharacter : EnemyCharacter, ITerrainShado
             {
                 InvincibilityCounter = -_behavior.DeflectionInvincibilityFrames;
                 _sound(SoundId.SndDamageEnemy);
-                // Native signed-counter advancement follows the handler.
+                // native signed-counter advancement follows the handler.
                 AdvanceInvincibilityCounter();
             }
         }

@@ -1,10 +1,7 @@
 
 namespace Oracles;
 
-/// <summary>
-/// The source bytes read by initTextbox and initTextboxStuff. They describe
-/// the displayed scene, which need not contain the live gameplay Link object.
-/// </summary>
+/// <summary>Inputs to initTextbox describe the displayed scene, which can lack a live Link object.</summary>
 internal readonly record struct DialogueScreenContext(
     byte LinkY, byte CameraY, byte ScreenOffsetY, byte ScrollY)
 {

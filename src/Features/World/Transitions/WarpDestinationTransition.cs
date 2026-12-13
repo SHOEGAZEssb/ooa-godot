@@ -1,7 +1,6 @@
 namespace Oracles;
 
-// Source symbols retain their clean-US/Ages values. Keep IDs distinct from table indices,
-// masks and counters; byte-oriented asset/state APIs intentionally continue to use integers.
+/// <summary>Warp arrival behavior is selected independently of the departure effect.</summary>
 public static class WarpDestinationTransition
 {
     // constants/common/transitions.s: TRANSITION_DEST_BASIC

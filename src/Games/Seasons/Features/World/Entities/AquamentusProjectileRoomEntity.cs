@@ -29,7 +29,7 @@ internal sealed partial class AquamentusProjectileRoomEntity : TransitionOffsetN
     internal AquamentusProjectileRoomEntity(AquamentusProjectileSpawn spawn,EnemyProjectileVisualRecord visual,RoomEntityManager world)
     {
         _world=world;_parentSlot=spawn.ParentSlot;SubId=spawn.SubId;Angle=spawn.Angle;_collisions=ObjectCollisionDatabase.For(visual.AssetRoot);
-        // Native PART$40 accepts Link and shield levels 2/3 only.
+        // native PART$40 accepts Link and shield levels 2/3 only.
         if(Enumerable.Range(0,32).Any(type=>_collisions.PartEnabled(NativePartId,type)!=(type is 0 or 2 or 3)))
             throw new NotSupportedException("PART_AQUAMENTUS_PROJECTILE $40: unsupported native partActiveCollisions mask.");
         AssetRoot=visual.AssetRoot;Position=spawn.Position.Floor();Visible=false;

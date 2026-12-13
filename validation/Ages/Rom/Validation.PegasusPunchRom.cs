@@ -38,7 +38,7 @@ public sealed partial class ValidationRoot
             }
             void Equip(bool satchel)
             {
-                // Declared inventory result. checkItemUsed requires BOTH bytes
+                // declared inventory result. checkItemUsed requires BOTH bytes
                 // empty before substituting ITEM_PUNCH for an empty button.
                 if (satchel)
                 {

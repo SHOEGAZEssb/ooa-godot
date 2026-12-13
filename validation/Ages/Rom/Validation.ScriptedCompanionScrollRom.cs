@@ -48,7 +48,7 @@ public sealed partial class ValidationRoot
             { native.UpdateGameplay(0, 0, 0xff, _entities.FrameCounter); updates++; Compare(); });
             var body = _entities.EntityAdapters<ScriptedCompanionRoomEntity>().Single();
             OracleRoomData next = _world.LoadRoom(0, destination);
-            // Supply the same room-boundary input to both callers. Scroll
+            // supply the same room-boundary input to both callers. Scroll
             // motion has separate ROM coverage; this checks native slot life.
             Vector2I direction = id == 0x0b ? Vector2I.Right : Vector2I.Left;
             link = new(id == 0x0b ? 154 : 5, 104);
@@ -66,7 +66,7 @@ public sealed partial class ValidationRoot
             if (flags == 0x20)
             {
                 var normal = _entities.OutgoingEntities<MooshCompanionRoomEntity>().Single();
-                // The first three updates remain in scroll setup states3-5;
+                // the first three updates remain in scroll setup states3-5;
                 // they do not advance the camera by any pixels.
                 FailIf(!body.Npc.IsRetired || !_entities.IsSpecialObjectOwner(normal) ||
                     normal.TransitionDrawOffset != Vector2.Zero || native[0xd104] != 1,

@@ -50,7 +50,7 @@ internal sealed class CarpenterEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
                 Database.Commands, actor, Database.Script(entity.ScriptSubid).Entry,
                 () =>
                 {
-                    // Native slot $01 runs after the boss and before the first
+                    // native slot $01 runs after the boss and before the first
                     // remaining worker, including partial found-bit masks.
                     if (firstWorker) UpdateBlocker();
                     actor.UpdateNative();
@@ -87,7 +87,7 @@ internal sealed class CarpenterEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
     {
         ReleaseInputControl();
         _lanes.Clear();
-        // Outgoing actors retain their exact last picture during scrolling.
+        // outgoing actors retain their exact last picture during scrolling.
         _actors.Clear();
         _blocker = null;
         HasState = false;

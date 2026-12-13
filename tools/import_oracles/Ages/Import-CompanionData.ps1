@@ -1,4 +1,4 @@
-# Room $0:$6c is one source-ordered event assembled from three placed
+# room $0:$6c is one source-ordered event assembled from three placed
 # INTERAC_GHINI_HARASSING_MOOSH lanes, the placed companion controller, and
 # the positionless companion spawner. Import the independently advancing
 # scripts and the special-object Moosh visual instead of inventing one master
@@ -145,7 +145,7 @@ if ($null -eq $ghiniGraphic -or $ghiniGraphic.Gfx -ne 0x90 -or
     throw 'Room 0:6c Ghini or exclamation visual data changed.'
 }
 
-# Resolve Moosh's complete special-object animation set. Graphics rows replace
+# resolve Moosh's complete special-object animation set. Graphics rows replace
 # the first N tiles in the object's virtual OBJ window; null rows retain the
 # preceding frame's tile contents. This is the same hardware contract used by
 # Maple and is required by Moosh's walking, hovering, and charged-stomp frames.
@@ -156,7 +156,7 @@ $specialObjectCommonSource = Read-ImportText (
     Join-Path $Disassembly 'object_code\common\specialObjects\commonCode.s')
 $specialOamPath = Join-Path $Disassembly 'data\ages\specialObjectOamData.s'
 $specialOamNodes = @(Read-AssemblyNodes $specialOamPath)
-# These indices retain source order and duplicate labels. An animation label
+# these indices retain source order and duplicate labels. An animation label
 # is an entry point; it must not truncate frames which cross the next label.
 function New-CompanionAnimationIndex([object[]]$animations, [object[]]$oam) {
     $labels = @{}
@@ -285,7 +285,7 @@ function Resolve-MooshSpecialAnimation([string]$label) {
     $start = @(Get-CompanionAnimationLabels $label)
     if ($start.Count -ne 1) { throw "Could not resolve Moosh animation $label." }
     $loop = @(Get-CompanionNodesInRange $specialAnimationIndex.Loops $start[0].Offset $mooshOamStart -First)
-    # Bit 7 is the handler's terminal signal for falling/stomp sequences.
+    # bit 7 is the handler's terminal signal for falling/stomp sequences.
     $terminal = @(Get-CompanionNodesInRange $specialAnimationIndex.Frames $start[0].Offset $mooshOamStart | Where-Object {
         $_.Operands.Count -eq 3 -and
         ((Convert-AssemblyInteger $_.Operands[2]) -band 0x80) -ne 0
@@ -336,11 +336,8 @@ $mooshAnimations = @($mooshAnimationLabels | ForEach-Object {
 })
 $mooshAnimation = $mooshAnimations[0]
 
-# Link's w1Link graphics index is copied from Moosh's animation parameter.
-# Import every parameter Ricky or Moosh can emit ($00-$32) from
-# SPECIALOBJECT_LINK's riding table. Keep the graphics source byte offset separate from the raw
-# 8-bit OAM tile: folding spr_link+$2100 into tile $210 would wrap to tile $10
-# in the compositor and incorrectly select Link's fall-in-hole graphic.
+# riding parameters $00-$32 select Link graphics. Keep byte offsets separate from 8-bit OAM tiles or
+# spr_link+$2100 wraps from tile $210 to $10 and selects the falling pose.
 $linkGfxStart = $specialAnimationSource.IndexOf(
     'specialObject09GfxPointers:', [StringComparison]::Ordinal)
 $linkGfxEnd = $specialAnimationSource.IndexOf(
@@ -414,7 +411,7 @@ Write-CutsceneGeneratedTable(
 $mooshLinkFrames = [Collections.Generic.List[string]]::new()
 $mooshLinkSourceOffsets = [Collections.Generic.List[string]]::new()
 for ($index = 0; $index -le 0x32; $index++) {
-    # Parameter $32's null graphics row follows $2f in Ricky's down-facing
+    # parameter $32's null graphics row follows $2f in Ricky's down-facing
     # animation. The hardware retains those loaded tiles while switching to
     # OAM $15, so preserve that physical source row explicitly.
     $row = if ($index -eq 0x32) { $linkGfxRows[0x2f] } else { $linkGfxRows[$index] }
@@ -457,7 +454,7 @@ Write-CutsceneGeneratedTable(
     (Join-Path $destination 'cutscenes\moosh_goodbye_event.tsv'),
     $mooshGoodbyeRows)
 
-# Present room 0:6a Ricky glove interaction. The placed companion spawner
+# present room 0:6a Ricky glove interaction. The placed companion spawner
 # installs SPECIALOBJECT_RICKY at a fixed preset before INTERAC_COMPANION_SCRIPTS
 # runs its interactionRunScript stream. Import the complete script graph and
 # Ricky's special-object visuals so production never reads the disassembly.
@@ -713,7 +710,7 @@ function Resolve-CompanionSpecialAnimation(
     if ($startLabel.Count -ne 1) {
         throw "Could not resolve $companionName animation label $label."
     }
-    # Labels are alternate entry points, not stream terminators. In
+    # labels are alternate entry points, not stream terminators. In
     # particular Ricky animation $04 falls through animationData1a60c.
     $loopNodes = @(Get-CompanionNodesInRange $specialAnimationIndex.Loops $startLabel[0].Offset $oamStart -First)
     if ($loopNodes.Count -ne 1) {
@@ -757,16 +754,13 @@ function Resolve-CompanionSpecialAnimation(
         for ($tile = 0; $tile -lt $loadedCount; $tile++) {
             $vramTiles[$tile] = $loadedOffset + $tile
         }
-        # The animation byte selects a physical graphics row. The first byte
+        # the animation byte selects a physical graphics row. The first byte
         # emitted by m_SpecialObjectGfxPointer then selects the OAM layout;
         # those indexes intentionally diverge for several $companionName poses.
         $rawOam = Resolve-MooshOam $oamPointers[$oamIndex]
-        # Resolve each hardware OAM tile through the live VRAM map. Several
-        # $companionName rows load only the first two 8x16 cells and retain the remaining
-        # cells from the preceding row. Rebase that mixed set from its lowest
-        # absolute source tile, rather than assuming every cell belongs to the
-        # latest load. The separate byte offset also keeps hardware-relative
-        # tile values in range for source rows above $0fff.
+        # some $companionName rows replace only two 8x16 cells. Resolve retained cells through live VRAM
+        # and rebase from the lowest source tile. Separate byte offsets keep rows above $0fff
+        # representable.
         $resolvedOam = Resolve-MooshOamTiles $rawOam $vramTiles $label $gfx
         $resolvedBlocks = @($resolvedOam -split ';' | ForEach-Object {
             $fields = $_ -split ','
@@ -823,7 +817,7 @@ foreach ($textId in @(0x2100,0x2101,0x2102,0x2104,0x2106)) {
 }
 Write-CutsceneGeneratedTable((Join-Path $destination 'cutscenes\dimitri_texts.tsv'), $dimitriTexts)
 
-# Companion forest scripts retain every instruction, label and source line.
+# companion forest scripts retain every instruction, label and source line.
 $forestOpcodes = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
 foreach ($op in @('showtext','checkmemoryeq','jumpifmemoryeq','jumpiftextoptioneq','scriptjump','wait','writememory','orroomflag','unsetglobalflag','setglobalflag','enableinput','disableinput','scriptend','asm15','writeobjectbyte','checktext')) { [void]$forestOpcodes.Add($op) }
 $forestSymbols = $globalFlagValues.Clone()
@@ -864,7 +858,7 @@ foreach ($id in @((0x1120..0x1147) + (0x0038..0x003a) + (0x0069..0x006b))) {
         if ($allTextFallthroughIds[$id] -ne $pair[1] -or !$text.EndsWith('\n')) {
             throw "Forest TX_$($id.ToString('x4')) lost its trailing newline/fallthrough."
         }
-        # The unterminated record already supplies the line break. Normalize
+        # the unterminated record already supplies the line break. Normalize
         # that control before joining, without inserting a printable spacer.
         $text = $text.Substring(0, $text.Length - 2) + "`n" + $allTexts[$pair[1]]
     }
@@ -1157,7 +1151,7 @@ function Write-MooshRescueCommands {
             $expanded.Add(@('jumpifmemoryeqyieldonmiss','','01',($start + 2).ToString(),$spec[1]))
             $expanded.Add(@('scriptjump','',$start.ToString(),'',''))
         } elseif ($spec[0] -eq 'ghinicircle') {
-            # The native mover runs before interactionRunScript, including
+            # the native mover runs before interactionRunScript, including
             # during text. Keep the script's actual wait/jump yield loop.
             $actor = $spec[1]
             $start = $expanded.Count

@@ -29,7 +29,7 @@ public sealed partial class ValidationRoot
 
         var origin = placement.Entity.Node.Position;
         var facing = game == OracleGame.Ages ? Vector2I.Left : Vector2I.Right;
-        // Just inside the $28 approach radius. The seed reaches the head one
+        // just inside the $28 approach radius. The seed reaches the head one
         // update before the head reaches Link, so a body hit cannot mask the seed.
         const int throwDistance = 39, extensionAtThrow = 24;
         link.WarpTo(origin - (Vector2)facing * throwDistance);
@@ -40,7 +40,7 @@ public sealed partial class ValidationRoot
         link.Inventory.EquipA(TreasureId.SeedSatchel);
         link.Inventory.EquipB(0);
         var rom = SharedNativeEnemyReference(session.Rooms, link, EnemyId.Pincer);
-        rom[0xcbca] = 0; // Enable the ordinary collision scan.
+        rom[0xcbca] = 0; // enable the ordinary collision scan.
         rom[0xd008] = (byte)CarriedObjectMotion.DirectionIndex(facing);
         rom[0xd009] = (byte)(rom[0xd008] * 8);
         rom.InitializeWalkingAnimation();
@@ -62,7 +62,7 @@ public sealed partial class ValidationRoot
         FailIf(rom[at + 4] != 0x0b || rom[at + 0x33] != extensionAtThrow || !head.CollisionEnabled || link.World.Collides(link.Position),
             $"{context}: expected a reachable throw during extension, state {head.State}/{rom[at + 4]}, extent {head.Extended}/{rom[at + 0x33]}.");
 
-        // The satchel draws once in ITEM $24 state zero. The ROM chooses the live
+        // the satchel draws once in ITEM $24 state zero. The ROM chooses the live
         // collision column now, then changes the item ID on the update after contact.
         var rng = entities.Random.CaptureState() with { Rng1 = roll, Rng2 = 0 };
         entities.Random.RestoreState(rng);
@@ -73,7 +73,7 @@ public sealed partial class ValidationRoot
         const int partBase = 0xd0c0, slotStride = 0x100, partCount = 16;
         if (fullParts)
         {
-            // Inert, non-colliding reservations in both pools. Leave the ROM's
+            // inert, non-colliding reservations in both pools. Leave the ROM's
             // part dispatcher idle so it doesn't run code for these placeholders.
             for (int slot = 0; slot < partCount; slot++)
             {

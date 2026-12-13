@@ -46,7 +46,7 @@ internal sealed class MapleEncounterState(OracleRuntimeState memory)
                 int distance =
                     Math.Abs((int)mapleY - (int)item.Position.Y) +
                     Math.Abs((int)mapleX - (int)item.Position.X);
-                // The source replaces on equal distance, so the later part
+                // the source replaces on equal distance, so the later part
                 // slot wins ties.
                 if (closest is null || distance <= closestDistance)
                 {

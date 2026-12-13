@@ -38,7 +38,7 @@ public partial class ValidationRoot
             Step();
             FailIf(script.Counter != -1 || _sound.PlayRequestsFor(SoundId.SndSolvePuzzle) != 1,
                 "Exact trigger07 must play Solve and yield before the puff and wait.");
-            setTrigger(2,false); // A lost signal does not cancel an already-started script.
+            setTrigger(2,false); // a lost signal does not cancel an already-started script.
             Step(2);
             FailIf(script.Counter != 15,"The puff and wait15 must execute on successive eligible script updates.");
             Step(14);
@@ -47,7 +47,7 @@ public partial class ValidationRoot
             Step();
             FailIf(!script.Finished || _currentRoom.GetMetatile(new(120,88)) != 0xf1,
                 "Crown chest must install tilef1 on the fifteenth update despite lost trigger2.");
-            // Approach the completed chest along its actual south floor.
+            // approach the completed chest along its actual south floor.
             for (int i = 0; _player.Position.Y > 100 && i < 30; i++) Step(move:Vector2.Up);
             FailIf(_currentRoom.IsSolid(_player.Position),"Crown chest approach entered solid geometry.");
             int keys = _inventory.GetDungeonSmallKeys(5);

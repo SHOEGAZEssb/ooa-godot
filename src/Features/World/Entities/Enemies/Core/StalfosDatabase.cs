@@ -36,4 +36,5 @@ internal sealed class StalfosDatabase
     }
 }
 
+/// <summary>Walk and jump animations share one collision profile and encoded speed.</summary>
 public readonly record struct StalfosRecord(string AssetRoot, int Id, int SubId, string SpriteName, int TileBase, int Palette, int CollisionRadiusY, int CollisionRadiusX, int DamageQuarters, int Health, int SpeedRaw, string WalkAnimation, string JumpAnimation);

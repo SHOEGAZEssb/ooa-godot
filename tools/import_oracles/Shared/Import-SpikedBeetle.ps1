@@ -37,7 +37,7 @@ foreach ($pack in @(
     @{Name='ages'; Bytes=$romBytes; Symbols=$agesSymbols; Root=$destination},
     @{Name='seasons'; Bytes=$seasonsRomBytes; Symbols=$seasonsSymbols; Root=(Split-Path $previewDestination -Parent)}
 )) {
-    # The flip and recovery handlers write different collision rows in each game.
+    # the flip and recovery handlers write different collision rows in each game.
     $enemyData = Read-MenuRomBytes $pack 'enemyData' ((0x14 + 1) * 4)
     $flip = Read-MenuRomBytes $pack 'enemyCode14' 70
     $recoil = Read-MenuRomBytes $pack 'enemyCode14@knockback' 26

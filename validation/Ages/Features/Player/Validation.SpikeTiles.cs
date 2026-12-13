@@ -12,7 +12,7 @@ public sealed partial class ValidationRoot
             _entities.Clear();
             _inventory.GiveTreasure(TreasureId.Feather, 1);
             _inventory.EquipA(TreasureId.Feather);
-            // Floor $52 to spike $54 through the actual passable row $05.
+            // floor $52 to spike $54 through the actual passable row $05.
             _player.WarpTo(new(44, 82));
             int health = _player.HealthQuarters;
             StepGameplayUpdates(1, Vector2.Right, ["attack"], ["attack"], batched);

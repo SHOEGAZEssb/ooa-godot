@@ -64,7 +64,7 @@ $partData=@(Read-AssemblyDataDirectives (Join-Path $Disassembly 'data/ages/partD
 foreach($id in @(0x56,0x57,0x58)) {
     $hex=$id.ToString('x2');$data=@($partData[$id].Operands|ForEach-Object {Convert-AssemblyInteger $_})
     $rows.Add("part-$hex`t$(($data|ForEach-Object {$_.ToString('x2')}) -join ',')`tdata/ages/partData.s")
-    if($id -eq 0x57){continue} # Acid pools change terrain; their part has no OAM.
+    if($id -eq 0x57){continue} # acid pools change terrain; their part has no OAM.
     $sprite=$gfxNames[$data[0]];Copy-EnemySprite $sprite
     $sequences=@(foreach($label in $tables["part${hex}Animations"]) {
         $definition=$animations[$label]

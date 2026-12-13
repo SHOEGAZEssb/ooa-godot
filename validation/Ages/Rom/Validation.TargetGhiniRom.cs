@@ -21,7 +21,7 @@ public sealed partial class ValidationRoot
                 "5:9b requires three counted ENEMY$17:$02 from obj_RandomEnemy $64/$17/$02.");
             var rom = new EnemyStatusRom(_currentRoom, _saveData, _random.Calls);
             rom[0xcc08] = 0x90; rom[0xcdd1] = 3; rom[0xcd00] = 1;
-            // Retain $13:$01's synthetic enemy count; reserve only $20:$05,
+            // retain $13:$01's synthetic enemy count; reserve only $20:$05,
             // whose unmodified stair commands are exercised separately.
             foreach (var pair in _entities.InteractionSlots.OccupiedSlots())
             {
@@ -86,7 +86,7 @@ public sealed partial class ValidationRoot
                 1, new List<RoomEntitySpawn>()), "ENEMY$17:$02 must accept native sword recoil.");
             first.DeferNativeHitStatus();
             Step(40);
-            // Source column$17 is collisionEffect22: odd-update stun with no
+            // source column$17 is collisionEffect22: odd-update stun with no
             // JUST_HIT. Supply the result of that actual native collision.
             rom.HitWithSword(ItemCollisionType.L1Boomerang, 0);
             first.ApplyBoomerangStun(120); first.InvincibilityCounter = -16;

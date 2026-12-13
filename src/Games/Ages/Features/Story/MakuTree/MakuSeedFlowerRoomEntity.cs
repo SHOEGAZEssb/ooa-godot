@@ -23,7 +23,7 @@ internal sealed class MakuSeedFlowerRoomEntity : IRoomEntity, IFixedRoomEntity, 
     public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
     {
         if (!_parent.HasTree) { _actor.SetActive(false); return; }
-        // Subid $06 uses direct setanimation commands, which never write
+        // subid $06 uses direct setanimation commands, which never write
         // the tree's var3b. The new parent's cleared var3b stays $00 even
         // while its face uses animation $04 after the reveal.
         _actor.SetScriptAnimation(_data.Flower.UpAnimation);

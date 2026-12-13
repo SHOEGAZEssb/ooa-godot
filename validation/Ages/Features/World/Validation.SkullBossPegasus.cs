@@ -69,7 +69,7 @@ public sealed partial class ValidationRoot
                     {
                         Step();
                     }
-                    // The post-object pass writes the pending hit; ITEM state1
+                    // the post-object pass writes the pending hit; ITEM state1
                     // consumes it on the following update, after scrolling/text gates.
                     if (seed.HasPendingNativeCollision)
                         target = actors.FirstOrDefault(a => a.InvincibilityCounter == 0 &&
@@ -100,7 +100,7 @@ public sealed partial class ValidationRoot
                 $"Single and batched boss Pegasus routes differ: {prior} / {result}.");
             results[armos] = result;
 
-            // Independently exercise every native collision mode and both
+            // independently exercise every native collision mode and both
             // signs of invincibility. These are collision-dispatch fixtures;
             // the shots above cover the actual item/enemy update handoff.
             foreach (var actor in actors)

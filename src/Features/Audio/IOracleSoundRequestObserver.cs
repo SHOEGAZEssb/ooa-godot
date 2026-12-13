@@ -1,9 +1,6 @@
 namespace Oracles;
 
-/// <summary>
-/// Optional operation observer. Production audio owns no request history;
-/// validation may attach a sink when it needs to assert request order.
-/// </summary>
+/// <summary>Observers own request history. Production audio retains none.</summary>
 internal interface IOracleSoundRequestObserver
 {
     void OnSoundRequested(int soundId);

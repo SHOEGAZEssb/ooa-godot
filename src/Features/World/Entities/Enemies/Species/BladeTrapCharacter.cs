@@ -166,7 +166,7 @@ internal partial class BladeTrapCharacter : EnemyCharacter
         {
             position += offset;
             position = new(position.X & 0xff, position.Y & 0xff);
-            // The source reads wRoomCollisions directly, not the quadrant
+            // the source reads wRoomCollisions directly, not the quadrant
             // under Link or the trap. Even a partly solid tile blocks sight.
             if (_room.GetTerrainInfo(position).Collision != 0) return false;
         }

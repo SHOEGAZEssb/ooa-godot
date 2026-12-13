@@ -25,14 +25,14 @@ public partial class ValidationRoot
             rom[0xd0c0] = 1; rom[0xd0c1] = 9; rom[0xd0c2] = 0x80;
             rom[0xd0cb] = 56; rom[0xd0cd] = 72;
             var sounds = _sound.AttachPlayRequestAudit();
-            // Walk to the last floor position outside the asymmetric8-pixel
+            // walk to the last floor position outside the asymmetric8-pixel
             // pressure interval. The following script owner supplies XY/Z.
             StepSomariaMotionRom(rom,24,batch,0);
             FailIf(_player.PrecisePosition != new Vector2(72.25f,64.5f) || button.Pressed || rom[0xd0f0] != 0,
                 "Real floor approach must stop outside the button before the declared scripted height inputs.");
             object owner = new(); _player.BeginCutsceneControl(owner:owner);
             int nativeFrame = _entities.FrameCounter,update = 0;
-            // The declared script owns Link's bytes; execute the original PART
+            // the declared script owns Link's bytes; execute the original PART
             // dispatcher beneath the complete application loop. This comparison
             // excludes the script producer and full new-game fall animation.
             void Position(Vector2 point)

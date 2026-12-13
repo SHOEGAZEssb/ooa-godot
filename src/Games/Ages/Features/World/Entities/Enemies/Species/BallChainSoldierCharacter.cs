@@ -149,7 +149,7 @@ internal partial class BallChainSoldierCharacter : EnemyCharacter, ISwitchHookEn
     internal bool TakeSomariaHit(Vector2 origin, int damage)
     {
         if (!TakeSwordHit(origin, damage)) return false;
-        // Unlike this enemy's sword effect$0b, Somaria effect$2f writes the
+        // unlike this enemy's sword effect$0b, Somaria effect$2f writes the
         // ENEMYDMG_04 counters. Its handler still runs AI without recoil motion.
         var profile = EnemyBehaviorTables.For(AgesGameContent.AssetRoot).EnemySwordDamageProfiles[1];
         InvincibilityCounter = profile.First;

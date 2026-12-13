@@ -53,7 +53,7 @@ internal sealed class SeedTreeRefillData
                 }
                 if (full)
                     SetRefilled(runtime, location.BitIndex);
-                // The source clears the history on every tree-screen visit,
+                // the source clears the history on every tree-screen visit,
                 // including visits made before all eight rooms were recorded.
                 runtime.ClearSeedTreeRefillRooms(index);
                 continue;
@@ -72,7 +72,7 @@ internal sealed class SeedTreeRefillData
                     break;
                 if (remembered != 0)
                     continue;
-                // Only the room byte is stored. Room $00 therefore remains
+                // only the room byte is stored. Room $00 therefore remains
                 // indistinguishable from an empty slot, matching WRAM.
                 runtime.SetSeedTreeRefillRoom(
                     index, slot, (byte)activeRoom);

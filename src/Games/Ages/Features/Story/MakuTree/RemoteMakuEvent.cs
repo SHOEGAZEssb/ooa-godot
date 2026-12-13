@@ -1,12 +1,7 @@
 
 namespace Oracles;
 
-/// <summary>
-/// Shared command host for one INTERAC_REMOTE_MAKU_CUTSCENE $8a placement.
-/// Concrete events own their independent entry predicates and lifecycles; this
-/// type implements the source-shared script, palette, HUD, music, era-selected
-/// map state, and native $62 confetti behavior.
-/// </summary>
+/// <summary>Hosts $8a scripts and native $62 confetti. Each placement owns its entry predicate and lifecycle.</summary>
 internal abstract class RemoteMakuEvent :
     RoomCutsceneCommandHost,
     IRoomEvent,
@@ -85,7 +80,7 @@ internal abstract class RemoteMakuEvent :
     {
         if (_confetti is null)
             return;
-        // Keep $62 motion in room coordinates; only its presentation crosses
+        // keep $62 motion in room coordinates; only its presentation crosses
         // into the physical screen canvas, including the 16-pixel HUD strip.
         _confetti.Position = Context.Transitions.WorldToScreen(Vector2.Zero);
         _confetti.UpdateFrame();
@@ -119,7 +114,7 @@ internal abstract class RemoteMakuEvent :
             Position = Context.Transitions.WorldToScreen(Vector2.Zero)
         };
         _confetti.Initialize(_database, Context.Sound, cameraOrigin);
-        // The script writes wDontUpdateStatusBar=$77: hideStatusBar_body
+        // the script writes wDontUpdateStatusBar=$77: hideStatusBar_body
         // clears the HUD's BG priority attributes as well as its tiles, so
         // the $62 OBJ sprites and $84 sparkle trails can cross the HUD strip.
         Context.InterfaceLayer.AddChild(_confetti);

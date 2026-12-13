@@ -28,7 +28,7 @@ public partial class ValidationRoot
             !_collision.TileBlocksPointForSidePlatform(new(240,24)) ||
             !_collision.TileBlocksPointForSidePlatform(new(24,176)),
             "Crown platform probes must retain native $ff collision borders.");
-        // Native byte comparisons: radiusY=$00 gives the close-test limit
+        // native byte comparisons: radiusY=$00 gives the close-test limit
         // $fd; initialized radiusY=$09 gives $0f. The above-platform limit
         // wraps independently (platform Y=$05 yields $fa).
         foreach (var contact in new[] {
@@ -50,7 +50,7 @@ public partial class ValidationRoot
         }
         LoadValidationRoom(6,0x95);
         _player.WarpTo(new(136,92));
-        // Isolated state0 overlap fixture: clear only the two obstruction
+        // isolated state0 overlap fixture: clear only the two obstruction
         // probes above Link. This asserts contact dispatch, not reachability.
         _currentRoom.SetPositionTileAndCollision(new(133,86),0xa3,0,0);
         _entities.BeginScreenTransition(6,_currentRoom,new(240,0),_player);
@@ -70,7 +70,7 @@ public partial class ValidationRoot
             LoadValidationRoom(6,0x96);
             _player.WarpTo(new(136,5));
             _player.SetScriptedPosition(new(136.5f,5.25f));
-            // Isolate a single edge transition, including the source clamp
+            // isolate a single edge transition, including the source clamp
             // and fractional scrolling arithmetic; no dungeon progression.
             _transitions.BeginValidationScroll(_player,Vector2I.Up,0x95);
             var scrollingPlatform = _entities.Entities<MovingSideScrollPlatformRoomEntity>().Single();

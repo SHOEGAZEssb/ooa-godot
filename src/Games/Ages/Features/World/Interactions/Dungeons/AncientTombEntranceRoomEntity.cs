@@ -46,7 +46,7 @@ internal sealed partial class AncientTombEntranceRoomEntity(
             Counter = data.AncientTombSolveWait;
             State = 2;
             IReadOnlyList<DungeonTilePatternRecord> tiles = data.TilePattern(record.Id, record.SubId);
-            // All four setTile calls precede every allocation. Each failed
+            // all four setTile calls precede every allocation. Each failed
             // getFreeInteractionSlot skips only that puff, without retrying.
             foreach (var tile in tiles)
                 setTile(checked((byte)tile.PackedPosition), checked((byte)tile.Tile));

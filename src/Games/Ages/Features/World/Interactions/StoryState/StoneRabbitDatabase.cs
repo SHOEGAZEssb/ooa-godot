@@ -1,10 +1,7 @@
 
 namespace Oracles;
 
-/// <summary>
-/// Imported native presentation state for the three petrified rabbits in
-/// past room 1:84.
-/// </summary>
+/// <summary>Imported native presentation state for the three petrified rabbits in past room 1:84.</summary>
 internal sealed class StoneRabbitDatabase
 {
     public string AssetRoot { get; }

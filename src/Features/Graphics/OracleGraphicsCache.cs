@@ -1,17 +1,13 @@
 
 namespace Oracles;
 
-/// <summary>
-/// Game-wide cache for imported source graphics and immutable OAM compositions.
-/// Source Images are private shared read-only values; callers must never mutate
-/// an Image returned by this class.
-/// </summary>
+/// <summary>Shares imported graphics and immutable OAM compositions. Treat returned images as read-only.</summary>
 internal static class OracleGraphicsCache
 {
     private static int _applicationOwners;
     private static readonly HashSet<Action> ApplicationCacheReleases = new();
 
-    // Static feature caches register once and participate in every root lifetime.
+    // static feature caches register once and participate in every root lifetime.
     internal static void RegisterApplicationCache(Action clear) => ApplicationCacheReleases.Add(clear);
 
     internal static void ApplicationEnteredTree() => _applicationOwners++;
@@ -64,7 +60,7 @@ internal static class OracleGraphicsCache
             return cached;
         }
 
-        // Imported .png.bin streams bypass texture creation and GPU readback.
+        // imported .png.bin streams bypass texture creation and GPU readback.
         // Never fall back to a remapped GPU resource when packaging is incomplete.
         byte[] encoded = OracleAssetCache.ReadBytes(path + ".bin");
         Image image = new();
@@ -100,10 +96,7 @@ internal static class OracleGraphicsCache
         return texture;
     }
 
-    /// <summary>
-    /// Loads a canonical Game Boy 2bpp sprite stream as 8x16 source cells.
-    /// Each cell contains the two consecutive 8x8 tiles used by OBJ OAM.
-    /// </summary>
+    /// <summary>Pairs consecutive 2bpp tiles into 8x16 OBJ cells.</summary>
     internal static Image LoadTwoBitSpriteSheet(
         string path,
         int expectedByteLength,
@@ -140,7 +133,7 @@ internal static class OracleGraphicsCache
         return image;
     }
 
-    // Mutable native graphics owners decode their own snapshots through the
+    // mutable native graphics owners decode their own snapshots through the
     // same rasterizer; only immutable asset loads enter SourceImages.
     internal static Image DecodeTwoBitSpriteSheet(ReadOnlySpan<byte> bytes,int cellsPerRow=16,bool spriteEncoding=true)
     {
@@ -150,7 +143,7 @@ internal static class OracleGraphicsCache
         int cellRows = (cellCount + cellsPerRow - 1) / cellsPerRow;
         int width = cellsPerRow * 8;
         int height = cellRows * 16;
-        // Decode in managed memory and upload once, avoiding a native call for
+        // decode in managed memory and upload once, avoiding a native call for
         // every pixel. Unused cells in the final row remain opaque black.
         byte[] pixels = new byte[width * height * 4];
         for (int offset = 3; offset < pixels.Length; offset += 4)
@@ -415,7 +408,7 @@ internal static class OracleGraphicsCache
     internal static OracleImagePixels GetImagePixels(Image source)
     {
         ulong id = source.GetInstanceId();
-        // Only cache images this owner loaded or assembled as immutable art.
+        // only cache images this owner loaded or assembled as immutable art.
         // Live VRAM and caller-owned images receive a fresh composition snapshot.
         if (!ImmutableImages.Contains(id)) return new OracleImagePixels(source);
         if (!ImagePixels.TryGetValue(id, out OracleImagePixels? pixels))

@@ -74,7 +74,7 @@ internal sealed class TwinrovaRevealRoomEntity : CutsceneCommandHost, IRoomEntit
             if (_subid == 4) _revealDelay = 30;
             if (_subid == 6) { _substate = 2; _runner.Start(_data.Commands("twinrova-return")); }
             LoadPreset(); Direction(((_angle + 4) & 0x18) >> 3);
-            // Subid $06's preset delays its script by counter1 plus counter2's terminal update.
+            // subid $06's preset delays its script by counter1 plus counter2's terminal update.
             if (_subid == 6) _runner.WaitForNativeCounter(_counter + 1);
             _context.Sound.PlaySound(SoundId.SndBeam2);
             Publish(); _context.Entities.RuntimeState.SetWramByte(0xcfd6, (byte)_actor.Position.X);

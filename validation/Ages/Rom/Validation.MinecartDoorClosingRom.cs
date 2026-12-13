@@ -13,7 +13,7 @@ public partial class ValidationRoot
             _inventory.EquipA(0); _inventory.EquipB(0);
             _player.WarpTo(new(120.25f,136.5f)); _player.Face(Vector2I.Down);
             FailIf(_collision.Collides(_player.Position),"Minecart shutter closure must retain original safe room$4:$9d floor.");
-            // Declared open layout shutter and competing tile-owner boundary.
+            // declared open layout shutter and competing tile-owner boundary.
             // Actual cart creation/riding and Cane placement have separate ROM
             // fixtures; this executes their common INTERAC$1e closing consumer.
             _currentRoom.SetPositionTileAndCollision(new(120,168),0x5e,0,0);
@@ -55,7 +55,7 @@ public partial class ValidationRoot
                     _currentRoom.SetPositionTileAndCollision(door.Position,0xda,0x0f,0);
                     rom[0xcea7] = 0x0f;
                 }
-                // Palette mode gates only opening, including when closing
+                // palette mode gates only opening, including when closing
                 // skips an unrelated solid tile or displaces Somaria$da.
                 _entities.PaletteFadeActiveSource = () => true; rom[0xc4ab] = 1;
                 Step();

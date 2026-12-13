@@ -102,7 +102,7 @@ public sealed partial class ValidationRoot
             "Slate chest must grant exactly one slate and preserve its item flag.");
         CheckPixels("Held Slate");
 
-        // The shared ground-pickup path must retain the same source metadata.
+        // the shared ground-pickup path must retain the same source metadata.
         // Rendering needs no synthetic interaction or alternate room gameplay.
         var request = new GroundTreasureGrantRequest(5, 0x7e, 0, 40, 120,
             "TREASURE_OBJECT_SLATE_00", "Slate sprite regression");

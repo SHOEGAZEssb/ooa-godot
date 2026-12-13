@@ -2,7 +2,7 @@ using System.IO;
 
 namespace Oracles;
 
-// Original clean-US giveTreasure/removeRupeeValue, including bank-$3f
+// original clean-US giveTreasure/removeRupeeValue, including bank-$3f
 // collection modes, extra grants, inventory placement and sound requests.
 internal sealed class TreasureRom : RomFixture
 {
@@ -31,7 +31,7 @@ internal sealed class TreasureRom : RomFixture
         if (_bank != 1 || _memory[0xff97] != 1)
             throw new InvalidDataException("Treasure ROM lost bank restoration.");
     }
-    // Ring overflow counts duplicates in bank-4 w4TmpRingBuffer $d3a0;
+    // ring overflow counts duplicates in bank-4 w4TmpRingBuffer $d3a0;
     // this bounded helper uses no other bank's storage at that address.
     protected override bool RomBankAllowed(int bank) => bank == 0x3f;
 

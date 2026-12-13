@@ -14,7 +14,7 @@ internal sealed partial class BlackTowerEndingEvent
     private void LoadLinkedCreditsScene(int index)
     {
         if(index is <4 or >7)throw new NotSupportedException($"endgameCutscenes.s: linked credits vignette ${index:x2} is not represented.");
-        // Unlike scenes $00..$03, linked scenes retain room identity and
+        // unlike scenes $00..$03, linked scenes retain room identity and
         // cleared gameplay terrain. Their graphics headers supply the map.
         context.Entities.ClearDynamicInteractions();context.Transitions.ResetCamera();
         Screens.ApplyPalette(0x0f,context.Rooms.BackgroundPalettes,context.Entities);

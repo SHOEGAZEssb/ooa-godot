@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-// One world-owned presentation of initializeVramMaps' tile $00 / attribute $80.
+// one world-owned presentation of initializeVramMaps' tile $00 / attribute $80.
 // Signed addressing selects gfx_hud tile 0 at $9000, with live BG palette 0.
 internal sealed class RoomClearTile(Image hud, BackgroundPaletteState palettes)
 {

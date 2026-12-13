@@ -1,9 +1,7 @@
 
 namespace Oracles;
 
-/// <summary>
-/// Original 8.8 enemy Z position and speed integration with a fixed gravity.
-/// </summary>
+/// <summary>Original 8.8 enemy Z position and speed integration with a fixed gravity.</summary>
 internal sealed class EnemyVerticalMotion(Node2D entity, int gravity)
 {
     private int _zFixed;

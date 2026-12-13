@@ -23,7 +23,7 @@ internal sealed class ChangedTileQueue
         _tail = next;
         var write = new ChangedTileWrite(position,tile);
         _entries[_tail] = write;
-        // Logical terrain changes immediately, before its queued graphics.
+        // logical terrain changes immediately, before its queued graphics.
         updateLayoutAndCollision(write);
         return true;
     }

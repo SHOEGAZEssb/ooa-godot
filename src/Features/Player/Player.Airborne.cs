@@ -158,7 +158,7 @@ public partial class Player
 		_topDownJumpSoundPending=true;
 	}
 
-	// Native state01 terrain jumps retain bit $80 until landing and can carry
+	// native state01 terrain jumps retain bit $80 until landing and can carry
 	// the var37/var38 target used by stump entry (ordinary Feather jumps do not).
 	internal void BeginTerrainAirJump(int angle, int speedRaw, int? targetSpeedRaw, int speedZ, Vector2? target, bool cancelItems)
 	{
@@ -210,7 +210,7 @@ public partial class Player
 
 		if (!_topDownAirborne && _enemyKnockbackFrames > 0)
 		{
-			// After @landed, @notInAir returns through func_5631 while recoil
+			// after @landed, @notInAir returns through func_5631 while recoil
 			// remains. Ice retains the knockback angle, without input motion.
 			if (UsesTopDownIcePhysics)
 				_topDownMovementAngle = _enemyKnockbackAngle;
@@ -224,7 +224,7 @@ public partial class Player
 			if (TryAdvanceTopDownSwimming(input, landingAngle, movementStart,
 					attackJustPressed: false, diveJustPressed: false,terrainBeforeMotion:landedTerrain))
 				return;
-			// A landing calls animateLinkStanding inside linkUpdateInAir, then
+			// a landing calls animateLinkStanding inside linkUpdateInAir, then
 			// resumes the ordinary movement path in the same update. Held
 			// movement therefore performs the first WALK decrement immediately.
 			if (_raftRideControlled)
@@ -485,7 +485,7 @@ public partial class Player
 		}
 		_world.CompleteLedgeLanding(this);
 		int landSound = _ledgeLandSound;
-		// State $12 uses the same object angle/speed as ordinary motion.
+		// state $12 uses the same object angle/speed as ordinary motion.
 		// Its landing epilogue retains them; underwater/ice convergence resumes
 		// from the cliff speed rather than the blocked approach's speed.
 		_topDownMovementAngle = AngleForVector(_ledgeDirection);

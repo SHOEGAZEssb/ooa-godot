@@ -1,6 +1,7 @@
 
 namespace Oracles;
 
+/// <summary>Constructs actors and children for one asset pack. The manager owns native slots and retirement.</summary>
 internal interface IRoomEntityFactory
 {
     string AssetRoot { get; }
@@ -19,6 +20,7 @@ internal interface IRoomEntityFactory
         throw new System.NotSupportedException($"{source.Source}: {AssetRoot} has no bound remembered-companion content.");
     IRoomEntity CreateMaple(OracleRoomData room) => throw new System.NotSupportedException(
         $"code/roomInitialization.s:checkAndSpawnMaple: {AssetRoot} has no bound SPECIALOBJECT $0e encounter content.");
+    /// <summary>Enumerate once in source order. Placement can consume the shared RNG and exclusion buffer.</summary>
     IEnumerable<IRoomEntity> CreateRoomEntities(int group, OracleRoomData room, EnemyPlacementContext placement);
     IEnumerable<IRoomEntity> CreateStaticRoomEntities(int group, OracleRoomData room) => [];
     IRoomEntity CreateStaticObject(StaticObjectRecord source, OracleRoomData room) =>

@@ -42,7 +42,7 @@ public sealed partial class ValidationRoot
                 root.LoadDebugRoom(0,0x36);
                 FailIf(memory.ReadField("wRoomStateModifier")!=0,
                     "Ages room0:36 initialization must publish its normal modifier $00 before object conditions.");
-                // Parse again without another initializeRoom. The native parser
+                // parse again without another initializeRoom. The native parser
                 // reads this byte even when it differs from the layout flags.
                 memory.SetField("wRoomStateModifier",modifier); entities.LoadRoom(0,rooms.CurrentRoom);
                 entities.DisableLinkCollisionsAndMenu(); player.BeginCutsceneControl(); player.WarpTo(new(136,24));

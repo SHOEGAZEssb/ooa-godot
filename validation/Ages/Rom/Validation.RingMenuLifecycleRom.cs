@@ -41,7 +41,7 @@ public sealed partial class ValidationRoot
                     if (_ringMenuScreen.Visible && rom[0xcbcc] is 1 or 2 &&
                         (_menuLifecycle.CurrentPhase == Phase.Open || _menuLifecycle.FadeUpdate > 0))
                     {
-                        // Cleared wRingMenu.numPages ($cbb5) stays zero for
+                        // cleared wRingMenu.numPages ($cbb5) stays zero for
                         // an empty appraisal; list initialization writes four.
                         int pages = mode == RingMenuMode.List ? 4 : (count + 15) / 16;
                         FailIf(_ringMenuScreen.PageCount != pages || rom[0xcbb5] != pages,
@@ -53,7 +53,7 @@ public sealed partial class ValidationRoot
             }
             for (int repeat = 0; repeat < 2; repeat++)
             {
-                // Declared entry at Vasu's asm-call handoff. Native scripts,
+                // declared entry at Vasu's asm-call handoff. Native scripts,
                 // conversation reachability and post-menu wait are separate.
                 FailIf(!_ringMenu.Open(mode, () => completions++), context + ": opening rejected.");
                 rom.OpenRingFromVasu((int)mode); openings++;

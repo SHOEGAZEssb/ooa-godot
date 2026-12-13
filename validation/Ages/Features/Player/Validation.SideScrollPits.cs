@@ -40,7 +40,7 @@ public sealed partial class ValidationRoot
                 Step(12, Vector2.Right);
                 FailIf(!_player.SideScrollAirborne || _player.Position.X < 64,
                     "6:97 Link did not walk off the actual left ledge.");
-                // Brake in the gap before the first moving platform at X=$58.
+                // brake in the gap before the first moving platform at X=$58.
                 Step(8, Vector2.Left);
                 Step(16);
                 FailIf(!_player.Visible || _inventory.HealthQuarters != health,

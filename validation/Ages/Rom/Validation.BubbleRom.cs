@@ -166,7 +166,7 @@ public sealed partial class ValidationRoot
         FailIf(status[0xcc59] != (immune ? 0 : 180) ||
             _entities.RuntimeState.ReadWramByte(AgesWramAddress.wSwordDisabledCounter) != status[0xcc59],
             "Bubble next eligible native dispatch must sample Whisp Ring and set the 180-update sword jinx.");
-        target.FinishGale(); // Prevent a second body contact refreshing this countdown.
+        target.FinishGale(); // prevent a second body contact refreshing this countdown.
         var sword = new SwordRom(0, 1);
         sword[0xcc59] = status[0xcc59];
         void CompareTimer() => FailIf(_entities.RuntimeState.ReadWramByte(AgesWramAddress.wSwordDisabledCounter) != sword[0xcc59],

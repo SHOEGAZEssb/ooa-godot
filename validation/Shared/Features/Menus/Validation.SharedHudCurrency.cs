@@ -68,7 +68,7 @@ public sealed partial class ValidationRoot
                     $"{game}: live HUD BCD ${memory.ReadField("wDisplayedRupees",1):x2}{memory.ReadField("wDisplayedRupees"):x2} " +
                     $"!= native ${native[address+1]:x2}{native[address]:x2}; cues {string.Join(',',sounds.Requests)} != {string.Join(',',native.Sounds)}.");
             });
-            // Both typed display and rasterization must observe raw native writes.
+            // both typed display and rasterization must observe raw native writes.
             Money("wDisplayedRupees",312);
             Money("wNumRupees",312);
             app.Step(1,Vector2.Zero,batched:batched);
@@ -114,7 +114,7 @@ public sealed partial class ValidationRoot
                     "Seasons: returning from Subrosia must restore rupees through the common room loader.");
             }
 
-            // Native table, key/large-indoor gates, extra-heart offsets and every icon pixel.
+            // native table, key/large-indoor gates, extra-heart offsets and every icon pixel.
             foreach (int maximum in new[] { 12,60 })
             foreach (byte flags in new byte[] { 0x00,0x08,0x18,0x80,0x88,0x98 })
             {

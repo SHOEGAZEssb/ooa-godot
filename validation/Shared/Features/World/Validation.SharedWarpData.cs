@@ -29,7 +29,7 @@ public sealed partial class ValidationRoot
             for (int mode = 0; mode < 16; mode++)
                 FailIf(Word(dispatch + mode * 2) != pointers[mode] || data.HandlerFor(mode) != handlers[mode],
                     $"{game}: mode 0x{mode:x2} must retain its native pointer/handler, including aliases and game-specific dispatch.");
-            // Clean-US boundaries: last source group ends at $7ede/$7e03;
+            // clean-US boundaries: last source group ends at $7ede/$7e03;
             // destination rows end immediately before warpSourcesTable.
             int sourceCount = ((bank4 + (ages ? 0x3ede : 0x3e03)) - sourceStart) / 4;
             int destinationCount = (sourceTable - destinationStart) / 3;
@@ -100,7 +100,7 @@ public sealed partial class ValidationRoot
             for (int group = 0; group < 8; group++)
             for (int room = 0; room < 256; room++)
             foreach (int position in new[] { 0,0x21,0x44,0xff }) cases.Add((group,room,position));
-            // Add every pointed entry and its neighboring byte keys, without
+            // add every pointed entry and its neighboring byte keys, without
             // using the generated stream to select native expectations.
             for (int group = 0; group < 8; group++)
             {

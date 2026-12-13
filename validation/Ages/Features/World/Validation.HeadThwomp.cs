@@ -90,7 +90,7 @@ public sealed partial class ValidationRoot
             "collision row $06.");
         circular.Free();
 
-        // Mode $06 applies PART $3c's raw damage $f8 as four quarter-hearts.
+        // mode $06 applies PART $3c's raw damage $f8 as four quarter-hearts.
         // Its shield table rejects L1 and destroys the part for L2/L3 with
         // LINKDMG_$20's single SND_CLINK2.
         var contactSave = OracleSaveData.CreateStandardGame(OracleGame.Ages);
@@ -227,7 +227,7 @@ public sealed partial class ValidationRoot
         ironShieldProjectile.Free();
         ironPlayer.Free();
 
-        // Purple-face PART $3b has its own falling visual, consumes exactly
+        // purple-face PART $3b has its own falling visual, consumes exactly
         // one X-position RNG call, and changes to fixed-bank common-sprite
         // impact graphics with the same expanding collision radii as PART $39.
         var boulderRandom = new OracleRandom();
@@ -391,7 +391,7 @@ public sealed partial class ValidationRoot
                 "Head Thwomp did not close $a4, set the local $48/$98 " +
                 "respawn, and request the door and boss sounds on fight start.");
 
-            // Normal state $09 clinks on odd transition heads only.
+            // normal state $09 clinks on odd transition heads only.
             _sound.ClearPlayRequestAudit();
             Step(17);
             FailIf(
@@ -412,7 +412,7 @@ public sealed partial class ValidationRoot
                 _sound.PlayRequestsFor(SoundId.SndClink2) != 1,
                 "Head Thwomp's normal rotation incorrectly clinked on even head 2.");
 
-            // Green: initialize on the update after selection, then create
+            // green: initialize on the update after selection, then create
             // seven PART $39 shots at counter values $e0..$20.
             CatchFace(0, HeadThwompState.Green);
             _sound.ClearPlayRequestAudit();
@@ -461,7 +461,7 @@ public sealed partial class ValidationRoot
                 "The green face did not create exactly seven randomized " +
                 "fireballs and no blue-face beams.");
 
-            // Blue: one RNG call chooses signed turn step, then eight volleys
+            // blue: one RNG call chooses signed turn step, then eight volleys
             // use 8 animated wait updates, 8 animated cooldown updates, and
             // 30 frozen cooldown updates apiece.
             CatchFace(2, HeadThwompState.Blue);
@@ -529,7 +529,7 @@ public sealed partial class ValidationRoot
                 "The blue face did not emit exactly eight SND_BEAM volleys " +
                 "without consuming per-projectile RNG.");
 
-            // Purple: clear all six cells, pound once, and allocate exactly
+            // purple: clear all six cells, pound once, and allocate exactly
             // six source-native PART $3b boulders at 16-update intervals.
             CatchFace(4, HeadThwompState.Purple);
             _player.WarpTo(new Vector2(0x10, 0x70), recordSafe: false);
@@ -557,7 +557,7 @@ public sealed partial class ValidationRoot
                 "The purple face did not rest, rise to Y=$56, and resume.");
             FailIf(
                 head.Position.Y != 0x56 ||
-                // The 60-update two-axis shake consumes two global RNG
+                // the 60-update two-axis shake consumes two global RNG
                 // calls per update; the six boulders add one state-0 call
                 // apiece after that source-owned sequence.
                 _random.Calls != purpleRandomStart + 126 ||

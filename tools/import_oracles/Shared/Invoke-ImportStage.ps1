@@ -24,21 +24,21 @@ function Invoke-ImportStage {
     }
 
     try {
-        # Construct directly: New-Module publishes exported functions into the
+        # construct directly: New-Module publishes exported functions into the
         # caller's session, which would make undeclared helpers reachable again.
         $stage = [Management.Automation.PSModuleInfo]::new({})
         $null = . $stage {
             param($stagePath, $stageValues, $stageHelpers,
                 $stageVariableOutputs, $stageFunctionOutputs)
             $ErrorActionPreference = 'Stop'
-            # Reject unbound variables without changing legacy table/property
+            # reject unbound variables without changing legacy table/property
             # handling. Each stage owns its script scope, including $script:.
             Set-StrictMode -Version 1.0
             foreach ($binding in $stageValues.GetEnumerator()) {
                 Set-Variable -Name $binding.Key -Value $binding.Value -Scope Local
             }
             foreach ($binding in $stageHelpers.GetEnumerator()) {
-                # Keep the original module-bound ScriptBlock: exported helpers
+                # keep the original module-bound ScriptBlock: exported helpers
                 # must retain their owner's private functions and source caches.
                 Set-Item -LiteralPath "Function:$($binding.Key)" -Value $binding.Value
             }

@@ -22,7 +22,7 @@ public sealed partial class ValidationRoot
             foreach (bool bottom in new[] { false, true })
             foreach (bool batched in new[] { false, true })
             foreach (bool past in new[] { false, true })
-            // Completion, cancellation while hidden, cancellation during return fade.
+            // completion, cancellation while hidden, cancellation during return fade.
             foreach (int cancellation in new[] { 0, 1, 2 })
             {
                 RemoteMakuEvent cutscene = past

@@ -41,7 +41,7 @@ public sealed partial class ValidationRoot
         for (int shade = 0; shade < 4; shade++)
             syntheticPalettes[palette, shade] = new Color(
                 (palette * 4 + shade) / 31.0f, shade / 3.0f, palette / 7.0f, shade / 3.0f);
-        syntheticMap[255] = 0xff; // Unmapped cells retain zero RGBA.
+        syntheticMap[255] = 0xff; // unmapped cells retain zero RGBA.
         AssertTilemapParity(syntheticMap, syntheticFlags, syntheticTiles, syntheticPalettes, 32, 8);
         FailIf(!source.GetData().AsSpan().SequenceEqual(rgba), "Tilemap rendering mutated source RGBA bytes.");
 
@@ -50,7 +50,7 @@ public sealed partial class ValidationRoot
         syntheticTiles.MapTile(source, 3, 0, 1);
         AssertTilemapParity(syntheticMap, syntheticFlags, syntheticTiles, syntheticPalettes, 32, 8);
 
-        // Float inputs near half-shade boundaries must not be quantized to
+        // float inputs near half-shade boundaries must not be quantized to
         // RGBA8 before resolving the original rounded shade.
         using Image floatSource = Image.CreateEmpty(8, 8, false, Image.Format.Rgbf);
         for (int y = 0; y < 8; y++)

@@ -20,7 +20,7 @@ public sealed partial class ValidationRoot
             _inventory.SelectSatchelSeeds(2);
             _inventory.EquipA(primary ? TreasureId.SeedSatchel : TreasureId.Shield);
             _inventory.EquipB(primary ? TreasureId.Shield : TreasureId.SeedSatchel);
-            // Controlled ground and scroll-setup boundary. Room parsing, enemy
+            // controlled ground and scroll-setup boundary. Room parsing, enemy
             // consumers and room scripts have their own native comparisons.
             FillValidationRoom(0x2c);
             Vector2I vector = direction switch { 0 => Vector2I.Up, 1 => Vector2I.Right, 2 => Vector2I.Down, _ => Vector2I.Left };
@@ -64,7 +64,7 @@ public sealed partial class ValidationRoot
                         context + ": item/shared RNG differs at the declared room-load boundary.");
                 });
             }
-            // Alternate startup animation and established two-cloud slots
+            // alternate startup animation and established two-cloud slots
             // without multiplying the room/direction/button fixtures.
             Step((direction & 1) == 0 ? 1 : 25, 3, 3);
             var dust = _entities.Entities<PegasusDustRoomEntity>().Single();
@@ -73,7 +73,7 @@ public sealed partial class ValidationRoot
             int loadedUnique = graphics.ForTileset(_currentRoom.TilesetId).Unique |
                 (_currentRoom.LoadsUniqueGraphicsAfterScroll ? 0x80 : 0);
             _transitions.BeginValidationScroll(_player, vector, route.Target);
-            // Destination parsing is outside the bounded native owners above.
+            // destination parsing is outside the bounded native owners above.
             // Remove its consumers while retaining the outgoing ITEM $df.
             const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
             var active = (System.Collections.Generic.List<IRoomEntity>)typeof(RoomEntityManager).GetField("_activeEntities", flags)!.GetValue(_entities)!;

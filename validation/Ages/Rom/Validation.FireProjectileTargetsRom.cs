@@ -9,7 +9,7 @@ public sealed partial class ValidationRoot
         {
             ReinitializeGameplayForValidation();
             LoadValidationRoom(0, 0x33); _entities.Clear();
-            // Bounded source-handler comparison: ordinary clear floor and
+            // bounded source-handler comparison: ordinary clear floor and
             // declared projectile births, with the real Satchel/ITEM phases.
             FillValidationRoom(0xa0, width: 10, height: 8);
             _inventory.GiveTreasure(TreasureId.SeedSatchel, 1);
@@ -72,7 +72,7 @@ public sealed partial class ValidationRoot
                     FailIf(_entities.ActiveScentSeedTarget() is not null || native[0xccd9] != 0,
                         "Both Scent publications must expire before the no-Scent repeat.");
                 }
-                // Both IDs share partCode19/31; subid bit0 selects hFFB2/3
+                // both IDs share partCode19/31; subid bit0 selects hFFB2/3
                 // (Scent-or-Link) instead of hEnemyTargetY/X (always Link).
                 shots = [
                     _entities.Spawn<ZoraFireProjectile>(new ZoraFireSpawn(new(64, 32), 0x19, 1)),
@@ -98,7 +98,7 @@ public sealed partial class ValidationRoot
                 FailIf((shots[0].Angle == shots[1].Angle) != (repeat == 2),
                     "Scent must affect odd-subid fire only; both source branches must return to Link after expiry.");
                 Step(6);
-                // Explicit room-cancellation boundary: retire both physical
+                // explicit room-cancellation boundary: retire both physical
                 // slots and clear their bytes before the next birth/reuse.
                 foreach (var shot in shots) _entities.RetireEntity(_entities.EntityAdapters<IRoomEntity>().Single(entity => entity.Node == shot));
                 shots = [];

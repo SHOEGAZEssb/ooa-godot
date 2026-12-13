@@ -33,7 +33,7 @@ public sealed partial class ValidationRoot
                 rom.AdvanceWarpPalette();
                 if (rom[0xcc4b] != 0)
                 {
-                    // A batched host frame may contain the next main-thread
+                    // a batched host frame may contain the next main-thread
                     // update after publication. cutscene08 consumes the request
                     // here; neither its handler nor Link's source path runs.
                     rom.ApplyRequestedWarp();
@@ -109,7 +109,7 @@ public sealed partial class ValidationRoot
                 }
                 if (hold > 0 && --hold == 0) { _dialogue.Close(); rom[0xcba0] = 0; }
             }
-            // Include the update publishing the warp: func_6733 writes the
+            // include the update publishing the warp: func_6733 writes the
             // destination/request directly without dispatching Link's source
             // handler. The room loader's placement RNG is a separate fixture.
             for (int limit = 0; !IsTransitioning && limit < 1800; limit += 2)

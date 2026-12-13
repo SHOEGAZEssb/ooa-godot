@@ -62,7 +62,7 @@ public sealed partial class ValidationRoot
                 _runtimeState.SetWramByte(0xcd00,8);native[0xcd00]=8;Step(3);_runtimeState.SetWramByte(0xcd00,1);native[0xcd00]=1;
                 if(!fractional)
                 {
-                    // Production initialization and SPEED_100 retain zero
+                    // production initialization and SPEED_100 retain zero
                     // low bytes; only that reachable reset boundary is claimed.
                     _runtimeState.SetWramByte(0xcfd5,1);native[0xcfd5]=1;Step(3);
                     _runtimeState.SetWramByte(0xcfd6,1);native[0xcfd6]=1;Step(1);

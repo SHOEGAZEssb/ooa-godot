@@ -14,7 +14,7 @@ public sealed partial class ValidationRoot
             LoadValidationRoom(4, 0xab);
             _entities.Clear();
             _player.WarpTo(new(120, 136));
-            // Isolate the scan/map/allocation rule from enemy combat. Keep
+            // isolate the scan/map/allocation rule from enemy combat. Keep
             // position$00 hidden: the source loop never examines that byte.
             _currentRoom.SetPositionTileAndCollision(new(120, 24), 0xa0, null, (long)_animationTicks);
             for (int p = 0; p <= 4; p++)

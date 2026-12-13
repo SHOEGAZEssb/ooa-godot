@@ -24,7 +24,7 @@ public sealed partial class ValidationRoot
             OracleRandomState seed = _random.CaptureState();
             if (paired)
             {
-                // Declared shared RNG input makes the two ordered source text
+                // declared shared RNG input makes the two ordered source text
                 // draws distinguishable after the real 256-draw room parse.
                 seed = seed with { Rng1 = 1, Rng2 = 1 };
                 _random.RestoreState(seed);
@@ -44,7 +44,7 @@ public sealed partial class ValidationRoot
             _player.WarpTo(start); _player.Face(Vector2I.Up);
             _runtimeState.SetWramByte(AgesWramAddress.wWarpsDisabled, 1);
             var native = new SomariaRom(_saveData, seed, _currentRoom, 0, (int)start.X, (int)start.Y);
-            native[0xcc05] = 1; // Actual ordered room parse, before any NPC script/RNG visit.
+            native[0xcc05] = 1; // actual ordered room parse, before any NPC script/RNG visit.
             native.InitializeRoomInteractions();
             native.InitializeLinkGameplay();
             native[AgesWramAddress.wWarpsDisabled] = 1;
@@ -52,13 +52,13 @@ public sealed partial class ValidationRoot
             FailIf(native[at] != 1 || native[at + 1] != 0x58 || native[at + 2] != 3 ||
                 native[at + 3] != placement.Pattern || npc.Position != new Vector2(native[at + 13], native[at + 11]),
                 $"Native room $4:{placement.Room:x2} must allocate the same physical $58:$03/v${placement.Pattern:x2} placement.");
-            // Other placed actors retire before their first visit in both fixtures.
+            // other placed actors retire before their first visit in both fixtures.
             var retainedSlots = cohort.Select(actor => 0xd040 + _entities.InteractionSlot(actor.Npc) * 256).ToHashSet();
             for (int slot = 0; slot < 16; slot++)
                 if (!retainedSlots.Contains(0xd040 + slot * 256)) native[0xd040 + slot * 256] = 0;
             if (gate == 4)
             {
-                // Declared retained low bytes, independently staged after placement.
+                // declared retained low bytes, independently staged after placement.
                 npc.Position += new Vector2(.25f, .5f);
                 native[at + 12] = 0x40; native[at + 10] = 0x80;
             }
@@ -198,7 +198,7 @@ public sealed partial class ValidationRoot
                 $"Patrol v${placement.Pattern:x2} did not execute every source direction/counter pair in order.");
             if (placement.Pattern != 4 || gate != 0) continue;
 
-            // Replan a short actual-floor walk as the patroller moves. No
+            // replan a short actual-floor walk as the patroller moves. No
             // teleport or obstacle suppression can establish A reachability.
             for (int bound = 0; bound < 640 && !(npc.CanTalkTo(_player) && native[at + 6] != 0);)
             {
@@ -243,7 +243,7 @@ public sealed partial class ValidationRoot
                 _runtimeState.ReadWramByte(AgesWramAddress.wDisabledObjects) != 0x81,
                 "The queued patrol conversation must show TX_100d with normal Link and shared mask $81.");
             Step(3, Vector2.Zero);
-            Text(false); // Explicit textbox completion; rendering is outside this comparison.
+            Text(false); // explicit textbox completion; rendering is outside this comparison.
             Step(1, Vector2.Zero);
             FailIf(worker.Script.Counter != 30, "Patrol conversation completion must start the source wait-30.");
             Step(29, Vector2.Zero);
@@ -266,9 +266,9 @@ public sealed partial class ValidationRoot
             Step(1, Vector2.Zero);
             FailIf(!_dialogue.IsOpen, "The cancellation fixture must first start another reachable conversation.");
             Text(false);
-            Step(1, Vector2.Zero); // Cancel during the script's real post-text wait-30.
+            Step(1, Vector2.Zero); // cancel during the script's real post-text wait-30.
             var cancelled = worker.Script;
-            LoadValidationRoom(0, 0x60); // Port debug-room cancellation, not a native warp claim.
+            LoadValidationRoom(0, 0x60); // port debug-room cancellation, not a native warp claim.
             FailIf(cancelled.HasState || _runtimeState.ReadWramByte(AgesWramAddress.wDisabledObjects) != 0 ||
                 _runtimeState.ReadWramByte(AgesWramAddress.wMenuDisabled) != 0 || _player.CutsceneControlled,
                 "Patrol cancellation retained its runner or input/menu control.");
@@ -386,7 +386,7 @@ public sealed partial class ValidationRoot
             if (variant is 2 or 6 or 7) Text(true);
             if (variant == 3) Mask(2);
             if (variant == 4) Scroll(8);
-            Step(3, Vector2.Zero); // Fresh state0 is admitted, then initialized objects freeze.
+            Step(3, Vector2.Zero); // fresh state0 is admitted, then initialized objects freeze.
             if (variant is 2 or 6 or 7) Text(false);
             if (variant == 3) Mask(0);
             if (variant == 4) Scroll(0);
@@ -396,7 +396,7 @@ public sealed partial class ValidationRoot
             Step(4, Vector2.Zero);
             if (variant == 5)
             {
-                // Debug-room cancellation is a port boundary, not a native warp claim.
+                // debug-room cancellation is a port boundary, not a native warp claim.
                 var cancelled = blocker.Script!;
                 LoadValidationRoom(0, 0x60);
                 FailIf(cancelled.HasState || _runtimeState.ReadWramByte(AgesWramAddress.wDisabledObjects) != 0 ||
@@ -427,7 +427,7 @@ public sealed partial class ValidationRoot
             }
             if (fractional)
             {
-                // Declared retained-coordinate input, not a room-specific writer:
+                // declared retained-coordinate input, not a room-specific writer:
                 // high-byte restoration occurs once, preserving Link's low byte.
                 _player.SetScriptedCoordinateHigh(false, 155); native[0xd00b] = 155;
                 Step(1, Vector2.Zero);
@@ -459,7 +459,7 @@ public sealed partial class ValidationRoot
                         if (previous.ContainsKey(next) || next.X < 8 || next.Y < 8 ||
                             next.X >= _currentRoom.Width - 8 || next.Y >= _currentRoom.Height - 8 ||
                             _collision.Collides(next) || _entities.BlocksLink(next)) continue;
-                        // Route to conversation around the occupied lane without
+                        // route to conversation around the occupied lane without
                         // entering the opposite lane's native intervention box.
                         int openX = (int)npc.Position.X + (blocker.Direction == 0 ? 0x11 : -0x11);
                         if (avoidOpenSide && next.X - openX is >= -9 and < 9 &&
@@ -490,9 +490,9 @@ public sealed partial class ValidationRoot
             FailIf(!_dialogue.IsOpen || npc.TextId != 0x1441 || _player.CutsceneControlled,
                 "The blocker's reachable A press must show TX_1441 through normal Link and its native interaction slot.");
             Step(3, Vector2.Zero);
-            Text(false); // Declared textbox completion; this fixture does not emulate the text renderer.
+            Text(false); // declared textbox completion; this fixture does not emulate the text renderer.
             Step(5, Vector2.Zero);
-            Step(1, Vector2.Zero, press: true); // The native pressed-A byte survives the post-text wait.
+            Step(1, Vector2.Zero, press: true); // the native pressed-A byte survives the post-text wait.
             FailIf(_dialogue.IsOpen, "A queued second conversation must retain the native post-text wait.");
             Step(6, Vector2.Zero);
             FailIf(!_dialogue.IsOpen, "The blocker must consume the retained A press after its wait and animation yield.");

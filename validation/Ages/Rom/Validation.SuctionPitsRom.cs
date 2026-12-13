@@ -5,7 +5,7 @@ public sealed partial class ValidationRoot
 {
     private void ValidateSuctionPitsRom()
     {
-        // Source-derived literals, independently of the runtime table reader.
+        // source-derived literals, independently of the runtime table reader.
         var data = SuctionPitDatabase.For(AgesGameContent.AssetRoot);
         FailIf(!data.Speeds.SequenceEqual(new[] { 0x3c, 0x32, 0x28, 0x1e, 0x19, 0x14, 0x0f, 0x0a }) ||
             !data.Probes.Take(5).SequenceEqual(new (byte, byte)[] { (0, 0xf7), (10, 0), (0, 9), (0xfd, 0xfb), (0, 0) }),
@@ -28,7 +28,7 @@ public sealed partial class ValidationRoot
             FailIf(_entities.Entities<SuctionPitRoomEntity>().Count != 1 ||
                 _currentRoom.GetPackedStorageMetatile((byte)fixture.Packed) != fixture.Tile,
                 $"Suction room5:{fixture.Room:x2} must allocate PART$2e from its original tile${fixture.Tile:x2} at${fixture.Packed:x2}.");
-            // Isolate this PART and Link while retaining the original geometry.
+            // isolate this PART and Link while retaining the original geometry.
             _entities.Clear();
             var pit = new SuctionPitRoomEntity(_entities);
             _entities.AddEntity(pit);
@@ -42,7 +42,7 @@ public sealed partial class ValidationRoot
                 { HostilePartsEnabled = true };
             rom.Word(0xd00c, (int)(start.X * 256)); rom.Word(0xd00a, (int)(start.Y * 256));
             rom.InitializeLinkGameplay(); rom.InitializeLinkWalkingAnimation();
-            rom[0xd009] = 0; // Full room load clears angle independently of facing.
+            rom[0xd009] = 0; // full room load clears angle independently of facing.
             rom[0xcc21] = (byte)start.Y; rom[0xcc22] = (byte)start.X; rom[0xcc23] = 3;
             rom[0xd0c0] = 1; rom[0xd0c1] = 0x2e;
             var sounds = _sound.AttachPlayRequestAudit();
@@ -76,7 +76,7 @@ public sealed partial class ValidationRoot
             }
             Step(2);
             FailIf(pit.Counter != 0x20 || sawPull, "Suction PART$2e must initialize without pulling and retain $20 away from pits.");
-            // Approach from the real open side, cancel while the weak pull can
+            // approach from the real open side, cancel while the weak pull can
             // still be escaped, then repeat and complete the native handoff.
             for (int wait = 0; !sawPull && wait < 480; wait++) Step(angle: wait % 12 is >= 1 and <= 3 ? 24 : 0xff);
             FailIf(!sawPull || sawCapture, $"Suction room5:{fixture.Room:x2} tile${fixture.Tile:x2}: approach did not reach a cancellable pull: XY={_player.PrecisePosition}, walls=${rom[0xd033]:x2}, speed=${rom[0xd010]:x2}, capture={sawCapture}.");
@@ -111,7 +111,7 @@ public sealed partial class ValidationRoot
             sawCapture = false;
             for (int wait = 0; !sawCapture && wait < 180; wait++) Step(angle: wait % 6 == 0 ? 0xff : 24);
             FailIf(!sawCapture, "Suction pit must remain active after a completed respawn.");
-            // A later interaction's parameter2 write must replace the PART's
+            // a later interaction's parameter2 write must replace the PART's
             // pending parameter0 request, rather than lose to another owner.
             _player.RequestForcedRespawn(); rom[0xcc51] = 2;
             Step(22);

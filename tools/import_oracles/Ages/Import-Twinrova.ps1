@@ -63,7 +63,7 @@ foreach($kind in @('enemy','part')) {
 $definitions=[Collections.Generic.List[string]]::new()
 $definitions.Add("# id`tsubid`tsprites`ttile-base`tpalette`tsource-grayscale-inverted`tradius-y`tradius-x`tdamage-quarters`thealth`tanimations-base64")
 $def=Get-EnemyDefinition 3
-# The source header $33 chains merged art, then all three split-twin sheets.
+# the source header $33 chains merged art, then all three split-twin sheets.
 $sprites=@(0x33..0x36|ForEach-Object {$gfxNames[$_]})
 foreach($sprite in $sprites){Copy-EnemySprite $sprite}
 $encoded=[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($def.Animations -join "`n"))

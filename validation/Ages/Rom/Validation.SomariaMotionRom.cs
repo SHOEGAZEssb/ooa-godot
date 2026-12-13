@@ -38,7 +38,7 @@ public sealed partial class ValidationRoot
         if (pushRoute)
         {
             Vector2 forward = OracleObjectMath.StrictCardinalVector(direction * 8);
-            // Choose four open source floor tiles in the original layout.
+            // choose four open source floor tiles in the original layout.
             // No tile/collision overrides are used to make a push reachable.
             Vector2 offset = direction switch { 0 => new(0, -20), 1 => new(19, 0),
                 2 => new(0, 19), _ => new(-20, 0) };
@@ -191,21 +191,21 @@ public sealed partial class ValidationRoot
                 FailIf(rom[0xcc5a] != 0xc2, "Somaria lift finished before the source 7/4/2 boundary.");
                 Step(1, held: button);
                 FailIf(rom[0xcc5a] != 0x83, "Somaria lift did not release its collision/movement mask on update13.");
-                Step(3, (direction * 8 + 8) & 0x1f); // Carry movement and new facing.
+                Step(3, (direction * 8 + 8) & 0x1f); // carry movement and new facing.
                 Step(1);
                 int releaseDirection = rom[0xd008];
                 Step(1, drop ? 0xff : releaseDirection * 8, button, button);
                 FailIf(rom[0xcc5a] != 0 || rom[rom.Blocks.Single() + 5] != 2,
                     "Somaria must release the same dynamic child on a fresh item edge.");
                 int slot = rom.Blocks.Single();
-                // The collision pass's pending damage is deliberately not
+                // the collision pass's pending damage is deliberately not
                 // consumed by ITEM$18 throw substates, even on landing.
                 _entities.EntityAdapters<SomariaBlockRoomEntity>().Single().Block.DamageToApply = -4;
                 rom[slot + 0x25] = 0xfc;
                 Step(45);
                 FailIf(rom.Blocks.Length != 0 || _player.IsCarryingObject,
                     "Somaria drop/throw failed to retire on first ground contact.");
-                // Return facing toward an open part of the original room;
+                // return facing toward an open part of the original room;
                 // actual movement above changes both runtimes independently.
                 _player.Face((Vector2I)OracleObjectMath.StrictCardinalVector(direction * 8));
                 rom[0xd008] = (byte)direction;
@@ -238,7 +238,7 @@ public sealed partial class ValidationRoot
                     FailIf(_pushBlocks.RemainingPushFrames != rom[0xcc6a],
                         $"Somaria push delay runtime={_pushBlocks.RemainingPushFrames}, ROM={rom[0xcc6a]}, Link={_player.Position}, native pushing=${rom[0xcc65]:x2}, walls=${rom[0xd033]:x2}, flags=${rom[0xd034]:x2}, held=${rom[0xcc29]:x2}.");
                     FailIf(!audit.Requests.SequenceEqual(rom.Sounds), "Somaria push sound order differs.");
-                    // Observe before enemies, then compare the independent
+                    // observe before enemies, then compare the independent
                     // native item pass's vector; no native enemies mutate it.
                     if (observeMovement)
                         for (int index = 0; index < 4; index++)
@@ -272,7 +272,7 @@ public sealed partial class ValidationRoot
             }
             if (direction == 0)
             {
-                // Declared live collision override, applied only beyond the
+                // declared live collision override, applied only beyond the
                 // original four-floor approach. Native dispatch owns the gate.
                 var block = _entities.EntityAdapters<SomariaBlockRoomEntity>().Single().Block;
                 Vector2 destination = block.Position + Vector2.Up * 16;

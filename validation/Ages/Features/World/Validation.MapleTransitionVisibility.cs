@@ -16,7 +16,7 @@ public sealed partial class ValidationRoot
                 LoadValidationRoom(1, 0x5c);
                 FailIf(_entities.MaplePresent() || _saveData.MapleKillCounter != 30,
                     "Room $1:$5c's native bitmap blocks fresh Maple admission.");
-                // Isolate update-mask arbitration with an already-present actor;
+                // isolate update-mask arbitration with an already-present actor;
                 // this fixture does not claim a native spawn on the blocked map.
                 for (int address = 0xd100; address < 0xd140; address++) _runtimeState.SetWramByte(address, 0);
                 CompanionRuntimeState.BeginIdle(_runtimeState, SpecialObjectId.Maple, new(0xb8, 0x18));

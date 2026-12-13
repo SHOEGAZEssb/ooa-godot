@@ -25,7 +25,7 @@ public sealed partial class ValidationRoot
             room.SetPositionTileAndCollision(new(88, 72), tile, 0x10, 0);
             rom[0xcf45] = tile;
             rom[0xce45] = 0x10;
-            // Compare the native +5 high-byte foot probe on both sides of
+            // compare the native +5 high-byte foot probe on both sides of
             // every tile edge, including fractions immediately before carry.
             for (int y = 56; y < 84; y++)
             for (int x = 76; x < 100; x++)
@@ -55,7 +55,7 @@ public sealed partial class ValidationRoot
                 if (rom[0xcc5d] == 0)
                 {
                     rom.Call(LinkCollisionRom.Probe);
-                    // Select speed natively: holes use the grass column and
+                    // select speed natively: holes use the grass column and
                     // suppress Pegasus, rather than an assumed SPEED_100.
                     rom.Call(LinkCollisionRom.StandardSpeed);
                     rom.Call(LinkCollisionRom.Move, rom[0xd010], angle);
@@ -76,7 +76,7 @@ public sealed partial class ValidationRoot
             {
                 StepGameplayUpdates(3, Vector2.Down, batched: batched, afterUpdate: CompareEntry);
                 angle = 0;
-                // Hole movement uses SPEED_0c0 while the pull adds one
+                // hole movement uses SPEED_0c0 while the pull adds one
                 // vertical pixel every four updates. Ten updates escape
                 // this approach, including the first floor terrain update.
                 StepGameplayUpdates(10, Vector2.Up, batched: batched, afterUpdate: CompareEntry);

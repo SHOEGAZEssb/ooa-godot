@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-// Bounded bank2 menu/status dispatch with private CGB memory. LCD/DMA timing
+// bounded bank2 menu/status dispatch with private CGB memory. LCD/DMA timing
 // is outside this comparison; graphics loaders and menu instructions execute
 // from the verified ROM through FrontendRom's declared memory boundary.
 internal sealed class MenuRom
@@ -101,7 +101,7 @@ internal sealed class MenuRom
         this[0xcbe9] = 0xff;
     }
 
-    // Preserve the gameplay ROM's memory at a real item-to-menu handoff.
+    // preserve the gameplay ROM's memory at a real item-to-menu handoff.
     internal MenuRom(FrontendRom rom) => _rom = rom;
 
     internal void CopySave(OracleSaveData save)
@@ -121,7 +121,7 @@ internal sealed class MenuRom
 
     internal void OpenImmediately(int menu, int ringMode = 0, bool gameOver = false)
     {
-        // Explicit initial condition: enter menuSpecificCode at full white.
+        // explicit initial condition: enter menuSpecificCode at full white.
         // saveGraphicsOnEnterMenu_body clears wMenuUnionStart..wMenuUnionEnd
         // before this dispatch, including the dungeon flicker on reopening.
         for (int address = 0xcbb3; address < 0xcbc3; address++) this[address] = 0;

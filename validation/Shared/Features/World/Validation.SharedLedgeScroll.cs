@@ -81,7 +81,7 @@ public sealed partial class ValidationRoot
                     int swordFrame = player.SwordStateFrame;
                     entities.AddEntity(new ItemPhaseValidationEntity(() => incoming++));
                     native.BeginScroll(); native.CopyRoom(rooms.CurrentRoom); native[0xcc30] = (byte)destination;
-                    // The real engine owns scrolling/graphics here. The native
+                    // the real engine owns scrolling/graphics here. The native
                     // fixture verifies Link's wait and the declared coordinate
                     // handoff at completion, not bank1's VRAM row scheduler.
                     int scrollUpdates = 0;

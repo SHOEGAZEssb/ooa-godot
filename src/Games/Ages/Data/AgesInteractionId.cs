@@ -1,6 +1,6 @@
 namespace Oracles;
 
-// Source-specific IDs retain their original values and dispatch domain.
+/// <summary>Interaction dispatch IDs from the Ages table. Interpret subIDs within that game.</summary>
 public static class AgesInteractionId
 {
     // constants/ages/interactions.s: INTERAC_TOGGLE_FLOOR

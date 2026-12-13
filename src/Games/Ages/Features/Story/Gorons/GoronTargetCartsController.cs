@@ -58,7 +58,7 @@ internal sealed class GoronTargetCartsController(GoronCaveScriptHost host)
     internal void End()=>Context.Rooms.SaveData.SetRoomFlag(Context.Rooms.ActiveGroup,Context.Rooms.CurrentRoom.Id,OracleSaveData.RoomFlag80,false);
     internal void Cancel()
     {
-        // The course crosses two rooms. Its saved equipment belongs to the
+        // the course crosses two rooms. Its saved equipment belongs to the
         // WRAM session, and must survive the normal $5:d8 <-> $5:d9 scroll.
         if(Context.Rooms.ActiveGroup==5&&Context.Rooms.CurrentRoom.Id is 0xd8 or 0xd9) return;
         if(!Context.Rooms.SaveData.HasRoomFlag(5,0xd8,OracleSaveData.RoomFlag80)) return;

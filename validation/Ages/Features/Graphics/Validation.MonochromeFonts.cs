@@ -32,7 +32,7 @@ public sealed partial class ValidationRoot
             previous = shared;
         }
 
-        // Exercise the strict red threshold, independently of the artwork's
+        // exercise the strict red threshold, independently of the artwork's
         // binary colors. Green, blue and source alpha must not affect the mask.
         using Image threshold = Image.CreateFromData(4, 1, false, Image.Format.Rgba8,
             new byte[] { 0, 255, 255, 255, 127, 255, 255, 255, 128, 0, 0, 0, 255, 0, 0, 0 });
@@ -42,7 +42,7 @@ public sealed partial class ValidationRoot
             { 255, 255, 255, 0, 255, 255, 255, 0, 255, 255, 255, 255, 255, 255, 255, 255 }),
             "Monochrome font threshold changed at red $7f/$80 or used source alpha.");
 
-        // Opt-in timing keeps routine regressions deterministic and inexpensive.
+        // opt-in timing keeps routine regressions deterministic and inexpensive.
         if (System.Environment.GetEnvironmentVariable("OOA_BENCHMARK_FONTS") == "1")
             BenchmarkMonochromeFonts();
         GD.Print("Validated byte-identical shared dialogue/menu fonts, source immutability, and red $7f/$80 threshold.");
@@ -51,7 +51,7 @@ public sealed partial class ValidationRoot
     private static Texture2D BuildReferenceMonochromeFont(Image source)
     {
         using Image output = Image.CreateEmpty(source.GetWidth(), source.GetHeight(), false, Image.Format.Rgba8);
-        // Previous production path, including its native dimension/pixel calls.
+        // previous production path, including its native dimension/pixel calls.
         for (int y = 0; y < source.GetHeight(); y++)
         for (int x = 0; x < source.GetWidth(); x++)
             output.SetPixel(x, y, source.GetPixel(x, y).R > 0.5f ? Colors.White : Colors.Transparent);
@@ -72,7 +72,7 @@ public sealed partial class ValidationRoot
         long oldBytes = 0, newBytes = 0, hitBytes = 0;
         for (int sample = 0; sample < 7; sample++)
         {
-            // Alternate order to reduce systematic warm-up/order bias.
+            // alternate order to reduce systematic warm-up/order bias.
             if ((sample & 1) == 0)
             {
                 (oldTimes[sample], oldBytes) = MeasureFontOperation(before, 100);

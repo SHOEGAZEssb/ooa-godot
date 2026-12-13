@@ -14,18 +14,18 @@ public sealed partial class ValidationRoot
         static Vector2 Point(int p) => new((p & 15) * 16 + 8, (p >> 4) * 16 + 8);
         Vector2I[] directions = [Vector2I.Up, Vector2I.Right, Vector2I.Down, Vector2I.Left];
         int[] offsets = [-16, 1, 16, -1];
-        // Final parameters $80-$85 in interactionAnimation5a14c..5a260,
+        // final parameters $80-$85 in interactionAnimation5a14c..5a260,
         // resolved through coloredCube.s @animations (U,R,D,L columns).
         int[,] orientations = { { 1, 3, 1, 3 }, { 0, 4, 0, 4 }, { 3, 5, 3, 5 },
             { 2, 0, 2, 0 }, { 5, 1, 5, 1 }, { 4, 2, 4, 2 } };
         int[] colors = [1, 0, 0, 2, 2, 1];
-        // Keep native enemy contact/knockback active during the puzzle route;
+        // keep native enemy contact/knockback active during the puzzle route;
         // equip enough legitimate health to survive the trap-side approach.
         for (int i = 0; i < 11; i++) _inventory.GiveTreasure(TreasureId.HeartContainer, 4);
         _inventory.RefillHealth();
         _inventory.GiveTreasure(TreasureId.Sword, 1);
         _inventory.EquipA(TreasureId.Sword);
-        // Combat pauses can outlast cracked-floor$20. Use native protection
+        // combat pauses can outlast cracked-floor$20. Use native protection
         // for this cube route; shared floor ROM cases cover unprotected breaks.
         _inventory.GiveTreasure(TreasureId.RingBox,1);
         _inventory.GrantAppraisedRingForDebug((int)RingId.Rocs);
@@ -47,7 +47,7 @@ public sealed partial class ValidationRoot
             bool Open(int p) => p >= 0 && p < 0xb0 && (p & 15) < 15 &&
                 (p == initial || _currentRoom.GetTerrainInfo(Point(p)).Collision == 0) &&
                 _currentRoom.GetTerrainInfo(Point(p)).Hazard == HazardType.None;
-            // Plan using only native static collision cells and the source
+            // plan using only native static collision cells and the source
             // orientation transitions. Link must reach the pushing side for
             // every roll; the cube cannot pass through a wall or cracked tile.
             var floor = Enumerable.Range(0, 0xb0).Where(Open).ToHashSet();
@@ -182,7 +182,7 @@ public sealed partial class ValidationRoot
                     _entities.Entities<ColoredCubeFlameRoomEntity>().Count != 4 ||
                     _entities.Entities<ColoredCubeFlameRoomEntity>().Any(flame => !flame.Visible || flame.Palette != 2),
                     "4:90 did not light four blue flames and immediately create its chest in source order.");
-                // Palette replacement must not select a separate animation
+                // palette replacement must not select a separate animation
                 // clock. Native interaction1a only replaces oamFlags.
                 foreach (int color in new[] { 0, 1, 2 })
                 {

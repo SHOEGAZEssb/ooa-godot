@@ -213,7 +213,7 @@ function Read-AssemblyNpcProgramRows {
             $rowIndex++
             $nextOutput=if($at+1 -lt $order.Count){$order[$at+1]}else{-1}
             if($entry.Fallthrough -ge 0 -and $entry.Fallthrough -ne $nextOutput){
-                # A reset before the entry point can fall through across the emitted boundary without yielding.
+                # a reset before the entry point can fall through across the emitted boundary without yielding.
                 $encoded=[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes('node'+$entry.Fallthrough))
                 $rows.Add("$script`t__fallthrough$index`t$rowIndex`t$($entry.Node.Line)`tscriptjump`t$encoded`t`t$($entry.Node.Path)")
                 $rowIndex++

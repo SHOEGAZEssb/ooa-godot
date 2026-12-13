@@ -54,7 +54,7 @@ internal sealed partial class BridgeSpawnerRoomEntity : DungeonMechanicRoomEntit
 
     private void Advance()
     {
-        // State 0 falls through and decrements its newly initialized $08.
+        // state 0 falls through and decrements its newly initialized $08.
         if (Finished) return;
         if (!_initialized) { _initialized = true; _counter = _data.BridgeSpawnerWait; }
         if (--_counter != 0)
@@ -62,7 +62,7 @@ internal sealed partial class BridgeSpawnerRoomEntity : DungeonMechanicRoomEntit
         int tile = _data.BridgeSpawnerTile(_angle, (_remaining & 1) != 0);
         var point = new Vector2((_position & 0x0f) * 16 + 8, (_position >> 4) * 16 + 8);
         _room.SetUnderlyingMetatile(point, (byte)tile);
-        // The underlying buffer is written before setTile, even when the
+        // the underlying buffer is written before setTile, even when the
         // shared changed-tile queue rejects the live CF/CE write.
         if (_setTile((byte)_position,(byte)tile)) _roomTileChanged();
         _playSound(_data.DoorSound);

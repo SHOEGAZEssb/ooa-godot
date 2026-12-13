@@ -155,7 +155,7 @@ public sealed partial class ValidationRoot
             void Shelf(int x) { Walk(new Vector2(76,72)); Walk(new Vector2(x,58)); _player.Face(Vector2I.Up); PressA(); }
 
             _player.WarpTo(new Vector2(80,96));
-            // Independent 8.8 trace: speedZ=-$c0, gravity=$20, speedX=-$80.
+            // independent 8.8 trace: speedZ=-$c0, gravity=$20, speedX=-$80.
             int z = 0, speedZ = -192;
             for (int i = 1; i <= 12; i++)
             {
@@ -201,7 +201,7 @@ public sealed partial class ValidationRoot
             Merchant(); Text(0x0d0b); Close();
             _inventory.AddRupees(300);
 
-            // Re-entry restocks potions; possession gates the purchase, not visibility.
+            // re-entry restocks potions; possession gates the purchase, not visibility.
             LoadValidationRoom(3,0xed);
             _player.WarpTo(new Vector2(80,96));
             potion = _entities.Entities<LynnaShopItem>().Single(i => i.Record.SubId == 7);
@@ -251,7 +251,7 @@ public sealed partial class ValidationRoot
             Shelf(116); Merchant(); _dialogue.SubmitChoiceForValidation(0); Step(2); Text(0x0d06); Close(); Text(0x004b); Close();
             FailIf(!seed.Removed || _inventory.GashaSeeds == 0 || _inventory.Rupees != 399,
                 "Syrup gasha purchase lost its item, cost, or completion.");
-            // Native $47 replacement uses treasure ownership even at zero ammo.
+            // native $47 replacement uses treasure ownership even at zero ammo.
             _inventory.GiveTreasure(TreasureId.Bombchus,0);
             LoadValidationRoom(3,0xed); _player.WarpTo(new Vector2(80,96));
             LynnaShopItem bombchus = _entities.Entities<LynnaShopItem>().Single(i => i.Record.SubId == 0x0b);

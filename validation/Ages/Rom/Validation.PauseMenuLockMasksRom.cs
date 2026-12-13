@@ -56,13 +56,13 @@ public sealed partial class ValidationRoot
                 FailIf(_menuLifecycle.IsActive, "Clearing only wMenuDisabled released the separate collision/menu lock.");
             }
             SetLocks(0);
-            Step(3, held: keys); // Releasing a lock cannot invent another edge.
+            Step(3, held: keys); // releasing a lock cannot invent another edge.
             FailIf(_menuLifecycle.IsActive, "Menu opened from an old held edge after lock release.");
             _saveData.SetGlobalFlag(GlobalFlag.IntroDone);
             rom[0xc6d1] |= 1 << 2; // GLOBALFLAG_INTRO_DONE $0a.
             Step(1, keys, keys);
             FailIf(!_menuLifecycle.IsActive, "A fresh unlocked Start/Select edge did not open its native menu.");
-            SetLocks(locks); // Active dispatch precedes every eligibility gate.
+            SetLocks(locks); // active dispatch precedes every eligibility gate.
             Step(22);
             Step(1, keys == 8 ? 8 : 2, keys == 8 ? 8 : 2);
             Step(22);

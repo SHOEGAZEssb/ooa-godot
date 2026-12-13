@@ -25,7 +25,7 @@ public partial class ValidationRoot
             FailIf(owl.Counter!=24 || sparkle.Position!=owl.Position+new Vector2(-6,-4) ||
                 sparkle.ElapsedUpdates!=1 || sparkle.ZIndex!=9,
                 $"Once slots become free, the next sparkle must use offset(-6,-4), same-update state0 and visible82 priority: counter={owl.Counter}, position={sparkle.Position}, updates={sparkle.ElapsedUpdates}, priority={sparkle.ZIndex}.");
-            // The native sparkle survives scrolling and keeps enabled bit$80.
+            // the native sparkle survives scrolling and keeps enabled bit$80.
             // The outgoing owl itself freezes and cannot emit further children.
             _entities.BeginScreenTransition(4,_world.LoadRoom(4,0xbb),new(240,0),_player);
             Step(8);

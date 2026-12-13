@@ -58,7 +58,7 @@ public sealed partial class ValidationRoot
                 int occupied=0xd040+_entities.InteractionSlot(puff)*256;
                 native[occupied]=1;native[occupied+1]=0;native[occupied+4]=1;native[occupied+0x20]=0xff;
             }
-            // Even under text and DISABLE_INTERACTIONS, state-zero actors
+            // even under text and DISABLE_INTERACTIONS, state-zero actors
             // and their newly allocated accessory initialize once.
             _dialogue.ShowMessage("Tokay state0 hold.",104);native[0xcba0]=1;
             _runtimeState.SetWramByte(0xcc8a,2);native[0xcc8a]=2;
@@ -84,7 +84,7 @@ public sealed partial class ValidationRoot
                 for (int offset=0;offset<0x40;offset++) native[released+offset]=0;
                 _entities.RetireEntity(filler.Entity);
             }
-            // The A-probe geometry is independently exercised by
+            // the A-probe geometry is independently exercised by
             // ValidateTokayItemRecoveryGameplay. Here stage both queued bytes
             // at the original script-slot boundary to isolate native dispatch.
             FailIf(!slot.Script!.TryInteract(new(actor,null),_player),source+": failed to queue A.");

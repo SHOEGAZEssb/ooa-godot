@@ -79,7 +79,7 @@ internal sealed partial class FireballShooterRoomEntity : TransitionOffsetNode2D
             case 9:
                 if (SubId == _data.RoomClearSubId && _roomEnemyCount() == 0)
                 {
-                    // Clean US returns to the caller AFTER enemyDelete has
+                    // clean US returns to the caller AFTER enemyDelete has
                     // cleared XY/counter1. The distance check now uses zero.
                     Delete();
                     RetainsCounter1AfterDeletion = true;

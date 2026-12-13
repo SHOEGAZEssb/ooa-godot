@@ -81,7 +81,7 @@ internal partial class RopeCharacter : EnemyCharacter, ITerrainShadowSource
     {
         if (!_initialized)
         {
-            // Common enemy initialization precedes rope state0. Subid $01
+            // common enemy initialization precedes rope state0. Subid $01
             // stays invisible; its fall-delay RNG belongs to the next state.
             _initialized = true;
             _scentAttraction.Initialize(_random.Next().Value);

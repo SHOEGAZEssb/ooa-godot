@@ -10,7 +10,7 @@ public sealed partial class ValidationRoot
         _inventory.GiveTreasure(TreasureId.Bracelet,1);_inventory.AddRupees(30);_inventory.SetScriptedEquippedItems(TreasureId.Bombs,TreasureId.Sword);
         if(present){_saveData.SetGlobalFlag(data.FinishedGameFlag);_saveData.SetGlobalFlag(data.BeganSecretFlag);}
         LoadValidationRoom(2,present?0xe5:0xde);StepGameplayUpdates(4,Vector2.Zero,batched:batched);
-        // Use a declared shared-RNG input for this focused first-round win;
+        // use a declared shared-RNG input for this focused first-round win;
         // the separate executed-ROM matrix covers every level's full schedule.
         _random.RestoreState(_random.CaptureState() with{Rng1=12,Rng2=3});
         var manager=_entities.Entities<TokayCharacter>().Single(a=>a.Record.SubId==(present?0x19:0x0d));

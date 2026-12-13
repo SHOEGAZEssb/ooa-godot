@@ -7,7 +7,7 @@ public sealed partial class ValidationRoot
 {
     private async Task ValidateSaveMenuBackgroundIsolation()
     {
-        // Pixel hashes captured before sharing resources: ordinary save,
+        // pixel hashes captured before sharing resources: ordinary save,
         // game over, then all eight port-options flag combinations. These
         // guard the optimization's output; source strokes are checked by
         // ValidateSaveOptions independently of these cached textures.
@@ -56,10 +56,10 @@ public sealed partial class ValidationRoot
                     first.BackgroundPixelHash != second.BackgroundPixelHash ||
                     !first.BackgroundIsOpaque || !second.BackgroundIsOpaque,
                     $"Save menu variant {variant} changed pixels between instances.");
-                // Exercise reader disposal before inspecting the shared texture again.
+                // exercise reader disposal before inspecting the shared texture again.
                 FailIf(second.BackgroundPixelHash != hash,
                     $"Save menu variant {variant} lost its pixels after an opacity read.");
-                // The native save maps, graphics and palettes are common source;
+                // the native save maps, graphics and palettes are common source;
                 // the HUD sheets differ but none of their differing cells is used here.
                 FailIf(seasons.BackgroundPixelHash != expected[variant] ||
                     seasonsSecond.BackgroundPixelHash != expected[variant] || !seasons.BackgroundIsOpaque,

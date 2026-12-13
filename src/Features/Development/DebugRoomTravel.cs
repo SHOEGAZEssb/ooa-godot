@@ -1,6 +1,6 @@
 namespace Oracles;
 
-// Map travel stages the destination terrain before touching the current room or live WRAM.
+// map travel stages the destination terrain before touching the current room or live WRAM.
 internal sealed class DebugRoomTravel(GameplaySession session, GameplaySceneGraph scene, RoomCollision collision)
 {
     private RoomSession Rooms => session.Rooms;

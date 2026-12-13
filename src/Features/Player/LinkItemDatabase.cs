@@ -1,11 +1,7 @@
 
 namespace Oracles;
 
-/// <summary>
-/// Typed Link, parent-item presentation, sword geometry, and sword-tile data
-/// imported from the selected clean-US disassembly. Gameplay state machines
-/// remain in their owning controllers.
-/// </summary>
+/// <summary>Binds Link and parent-item graphics, sword geometry and tile data to the selected pack.</summary>
 internal sealed class LinkItemDatabase
 {
     public string AssetRoot { get; }
@@ -151,7 +147,7 @@ internal sealed class LinkItemDatabase
         PhaseAt(frame, Constants.SwingPhaseStarts);
 
     internal int SpinPhase(int frame) =>
-        // The final imported row repeats phase 0; the native animation jumps
+        // the final imported row repeats phase 0; the native animation jumps
         // back to its first row while swordParent's counter remains nonzero.
         PhaseAt(frame % Constants.SpinPhaseStarts[^1], Constants.SpinPhaseStarts);
 

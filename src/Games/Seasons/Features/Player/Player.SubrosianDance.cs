@@ -70,7 +70,7 @@ public partial class Player
                 memory.SetWramByte(0xd004, 2); memory.SetWramByte(0xd037, 0);
                 int packed = ((int)Position.Y & 0xf0) | ((int)Position.X >> 4);
                 var grid = _danceGrid!;
-                // Only the first column contains positions; reject a corrupt off-grid native state.
+                // only the first column contains positions; reject a corrupt off-grid native state.
                 int index;
                 for (index = 0; index < grid.Length && grid[index] != packed; index += 2) { }
                 if (index >= grid.Length) throw new NotSupportedException($"subrosiaDance_nextTileLookup: Link is off grid at ${packed:x2}.");

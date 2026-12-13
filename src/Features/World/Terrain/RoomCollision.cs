@@ -1,6 +1,7 @@
 
 namespace Oracles;
 
+/// <summary>Resolves room-space movement against live tile and object constraints.</summary>
 public sealed class RoomCollision
 {
     private static readonly Vector2[] LinkSamples =
@@ -120,6 +121,7 @@ public sealed class RoomCollision
             room.ReadNativeLayoutByte((byte)room.GetPackedPosition(current),_memory)));
     }
 
+    /// <summary>Returns the allowed displacement, including wall slide when requested.</summary>
     public Vector2 ResolveMovement(Vector2 playerPosition, Vector2 movement, bool allowWallSlide)
     {
         if (movement == Vector2.Zero)
@@ -145,7 +147,7 @@ public sealed class RoomCollision
         if ((angle & 0x80) != 0) return Vector2.Zero;
         if (angle is < 0 or > 31)
             throw new ArgumentOutOfRangeException(nameof(angle), angle, "Link movement requires a source angle $00-$1f or bit7 set.");
-        // Terrain motion consumes the preceding Link wall publication before
+        // terrain motion consumes the preceding Link wall publication before
         // linkState01 refreshes it for ordinary movement and item contacts.
         int walls = adjacentWalls ?? CalculateAdjacentWallsBitset(position);
         if (allowWallSlide && SpecialObjectMovement.TryAdjustCardinalAngle(angle, walls, out int adjustedAngle))
@@ -252,7 +254,7 @@ public sealed class RoomCollision
                 walls |= 1;
         }
 
-        // Intentional original-engine quirk: these are endpoint probes, not a
+        // intentional original-engine quirk: these are endpoint probes, not a
         // continuous outline. At Link y=$3f, room 0:56's four-pixel $1a rail
         // can sit between a side pair and be crossed. Keep this for parity;
         // a future optional collision-polish mode could fill those gaps.
@@ -271,12 +273,8 @@ public sealed class RoomCollision
     private bool CanApplyMovement(Vector2 position)
     {
         OracleRoomData room = _room();
-        // Moving INTERAC$14 blocks clamp Link after objectApplySpeed in the
-        // interaction pass. Rejecting movement against their old position
-        // here adds a one-update lag compared with synchronized partners.
-        // wScrollMode bit0 disables screenTransitionState2's boundary owner.
-        // Native escape input deliberately walks Link beyond the viewport;
-        // objectApplySpeed itself does not clamp him to the room rectangle.
+        // moving INTERAC$14 blocks clamp after objectApplySpeed. Testing stale positions adds a frame of
+        // lag. With wScrollMode bit 0 set, escape scripts may walk beyond the viewport.
         bool nativeBoundsDisabled=(_memory.ReadField("wScrollMode")&1)==0;
         return (nativeBoundsDisabled||position.X >= 0 && position.X < room.Width &&
             position.Y >= 0 && position.Y < room.Height) &&

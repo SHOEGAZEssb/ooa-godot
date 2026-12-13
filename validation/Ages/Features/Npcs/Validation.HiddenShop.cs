@@ -129,7 +129,7 @@ public sealed partial class ValidationRoot
             FailIf(_saveData.ReadWramByte(AgesWramAddress.wBoughtShopItems1) != 3 || _inventory.Rupees != 699,
                 "First hidden Gasha seed did not cost 300 and set bit1.");
 
-            // Source replacements occur at initialization, never immediately on purchase.
+            // source replacements occur at initialization, never immediately on purchase.
             _saveData.WriteWramByte(AgesWramAddress.wBoughtShopItems1,2);
             _saveData.WriteWramByte(AgesWramAddress.wBoughtShopItems2,0x40);
             LoadValidationRoom(2,0x7e);
@@ -213,7 +213,7 @@ public sealed partial class ValidationRoot
             FailIf(_random.Calls != randomCalls+1, "Chest selection must consume one shared RNG call.");
             FailIf(shop.BlocksGameplay || shop.Stage != LynnaShopEventStage.ChestSelection,
                 "Chest-game instructions did not release Link to choose a chest.");
-            // Both choices are reachable through the cleared source floor. The
+            // both choices are reachable through the cleared source floor. The
             // shared signal must not grant normal chest treasure or ROOMFLAG_ITEM.
             Walk(new Vector2(88,54)); _player.Face(Vector2I.Up); PressA();
             FailIf(_saveData.HasRoomFlag(2,0x7e,OracleSaveData.RoomFlagItem) ||
@@ -224,7 +224,7 @@ public sealed partial class ValidationRoot
                 "Source random bit1 must select left chest $25.");
             for (int round=2; round<=5; round++)
             {
-                // Continue past the optional round3/4 payouts to the tier1 prize.
+                // continue past the optional round3/4 payouts to the tier1 prize.
                 Step(32);
                 if (round >= 4) _dialogue.SubmitChoiceForValidation(0);
                 else _dialogue.Close();
@@ -242,7 +242,7 @@ public sealed partial class ValidationRoot
             while(shop.Stage != LynnaShopEventStage.ChestRingText && --guard>0) Step(1);
             Step(1); // checkLinkForceState selects state04, then returns.
             FailIf(_player.IsHoldingItemOneHand, "Ring grant dispatched Link state04 on its force-state update.");
-            Step(1); // The following update initializes the one-handed item pose.
+            Step(1); // the following update initializes the one-handed item pose.
             FailIf(guard==0 || keeper.Position != new Vector2(24,88) ||
                 _inventory.UnappraisedRingCount != ringsBefore+1 ||
                 !_player.IsHoldingItemOneHand ||
@@ -250,7 +250,7 @@ public sealed partial class ValidationRoot
                 $"Round5 reward handoff: guard={guard}, keeper={keeper.Position}, rings={_inventory.UnappraisedRingCount}/{ringsBefore+1}, oneHand={_player.IsHoldingItemOneHand}, twoHands={_player.IsHoldingItemTwoHands}, held={_entities.Entities<GroundTreasurePickup>().Count(t=>t.Held)}, stage={shop.Stage}.");
             Text(0x0054); Close();
             FailIf(shop.HasState || _player.CutsceneControlled, "Ring prize left Link or the shopkeeper locked.");
-            // Repeat after completion, lose, and reject replay.
+            // repeat after completion, lose, and reject replay.
             Walk(new Vector2(64,72)); Merchant(); Text(0x0e0e);
             _dialogue.SubmitChoiceForValidation(0); Step(1);
             guard=300;

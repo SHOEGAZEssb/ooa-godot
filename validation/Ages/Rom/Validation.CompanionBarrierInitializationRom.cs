@@ -6,7 +6,7 @@ public sealed partial class ValidationRoot
     private void CompareCompanionBarrierInitializationRom()
     {
         int fixture = 0;
-        // Permanent/completed/waiting, then death before state0 or after
+        // permanent/completed/waiting, then death before state0 or after
         // actual mounted initialization while text owns the dispatcher.
         foreach (int gate in new[] {0,1,2,3,4})
         foreach (bool batch in RomHostSchedules(gate >= 3 ? 0 : fixture++))
@@ -71,7 +71,7 @@ public sealed partial class ValidationRoot
             _dialogue.ShowGameplayMessage("Barrier initialization",100); rom[0xcba0] = 1;
             if (gate is 3 or 4)
             {
-                // Declare lethal publication, then execute real death handling
+                // declare lethal publication, then execute real death handling
                 // and the original interaction dispatcher on every update.
                 FailIf(!_player.ApplyDamage(_player.HealthQuarters) || !_player.IsDying,
                     "Barrier death input must publish pending lethal damage.");
@@ -89,7 +89,7 @@ public sealed partial class ValidationRoot
                 Step(3);
                 if (gate == 3)
                 {
-                    // Isolated incoming state0 under the same live pending
+                    // isolated incoming state0 under the same live pending
                     // death byte. Destination enemy AI/loading is excluded.
                     _entities.Clear(); rom.SetOutgoingInteractions(); rom.ClearOutgoingInteractions();
                     rom[0xcd00] = 8;

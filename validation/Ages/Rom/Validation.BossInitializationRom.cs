@@ -23,7 +23,7 @@ public sealed partial class ValidationRoot
             FailIf(slot != 0,
                 $"ENEMY${source.Id:x2}: actual placement must bind its native enemy slot before initialization.");
             _inventory.SetScriptedEquippedItems(0,0);
-            // Declared clear floor and frozen state8 isolate the common state0
+            // declared clear floor and frozen state8 isolate the common state0
             // handoff; this is not a boss encounter or a room-approach proof.
             FillValidationRoom(0xa2,width:15,height:11);
             _player.WarpTo(new(16,160)); _player.Face(Vector2I.Down);
@@ -68,14 +68,14 @@ public sealed partial class ValidationRoot
                 FailIf(RandomDiffers(seed,native[0xff94],native[0xff95],native.RandomCalls) ||
                     !sounds.Requests.SequenceEqual(native.Sounds),context+": ordered native RNG/cues differ.");
             }
-            Check(); prepare.Invoke(_entities,[_player]); Check(); // No replay while initialized bodies remain frozen.
+            Check(); prepare.Invoke(_entities,[_player]); Check(); // no replay while initialized bodies remain frozen.
             if (fullParts)
             {
                 foreach (var part in F1Parts.OccupiedSlots().Select(slot => slot.Entity).ToArray()) _entities.RetireEntity(part);
                 for (int index=0;index<16;index++) native[0xd0c0+index*256]=0;
             }
             _runtimeState.SetField("wScrollMode",1); native[_runtimeState.FieldAddress("wScrollMode")]=1;
-            _runtimeState.SetField("wDisabledObjects",4); native[0xcc8a]=4; // Native enemy-category gate; parts still update.
+            _runtimeState.SetField("wDisabledObjects",4); native[0xcc8a]=4; // native enemy-category gate; parts still update.
             native.HostileEnemiesEnabled=true; native.HostilePartsEnabled=true; native.NativeGameKeysEnabled=true;
             StepGameplayUpdates(4,Vector2.Zero,[],[],batched,afterUpdate: () =>
             { native.UpdateGameplay(0,0,0xff,_entities.FrameCounter); Check(); });

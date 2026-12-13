@@ -32,7 +32,7 @@ public sealed partial class ValidationRoot
             var target = _entities.Entities<LikeLikeCharacter>()[0];
             target.BeginPegasusHit();
             StepGameplayUpdates(16, Vector2.Zero, batched: batched);
-            // Stage this room's mobile enemy on the stair, after its stun's
+            // stage this room's mobile enemy on the stair, after its stun's
             // invincibility expires. No tile or collision geometry is changed.
             target.Position = stair;
             FailIf(!_entities.SwitchHook!.CanLiftEnemy(stair), "The real stair must permit enemy exchange.");

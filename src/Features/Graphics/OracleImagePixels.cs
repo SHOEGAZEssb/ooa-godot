@@ -20,7 +20,7 @@ internal sealed class OracleImagePixels
 
     internal Color GetPixel(int x, int y)
     {
-        // Preserve floating/HDR inputs without introducing an RGBA8 conversion.
+        // preserve floating/HDR inputs without introducing an RGBA8 conversion.
         if (_rgba is null) return _source.GetPixel(x, y);
         int offset = (y * Width + x) * 4;
         return new Color(_rgba[offset] / 255f, _rgba[offset + 1] / 255f,

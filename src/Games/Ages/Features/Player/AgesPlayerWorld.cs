@@ -1,6 +1,7 @@
 
 namespace Oracles;
 
+/// <summary>Binds Ages interactions, transitions and script gates to Link's shared world services.</summary>
 public sealed class AgesPlayerWorld : PlayerWorld, IPlayerWorld
 {
     private string AssetRoot => _rooms.AssetRoot;
@@ -19,13 +20,16 @@ public sealed class AgesPlayerWorld : PlayerWorld, IPlayerWorld
     public bool PassesNpcs => _transitions.TimeWarpDestinationActive || _entities.PlayerPassesNpcs;
     public bool InteractionMenusDisabled => _entities.PlayerMenusDisabled || _roomEvents.MenusDisabled;
     public bool DialogueOpen => _interactions.DialogueOpen;
+    /// <inheritdoc/>
     public bool NativeTextActive => _entities.TextActiveSource();
     public bool ItemUsageDisabled => _entities.PlayerItemUsageDisabled;
-    // Room scripts' $81 mask also freezes Link and item parents. Keep their
-    // state intact while interactions (including the key sprite) keep running.
+    /// <summary>
+    /// Room scripts can freeze Link and item parents with $81 while key-sprite interactions continue.
+    /// </summary>
     public bool PlayerUpdatesFrozen => _entities.PlayerUpdatesFrozen || _roomEvents.FreezesNonInteractionObjects;
     public bool NativePaletteChanging => _entities.DoorPaletteFadeActive;
     public bool LinkDisabled => _roomEvents.DisablesLink;
+    /// <summary>An active room event also prevents movement.</summary>
     public override bool MovementDisabled => base.MovementDisabled || _roomEvents.Active;
     public byte NativeObjectDisableMask => _entities.RuntimeState.ReadField("wDisabledObjects");
     public int RaisedFloorOffset
@@ -33,6 +37,7 @@ public sealed class AgesPlayerWorld : PlayerWorld, IPlayerWorld
         get => unchecked((sbyte)_entities.RuntimeState.ReadField("wLinkRaisedFloorOffset"));
         set => _entities.RuntimeState.SetField("wLinkRaisedFloorOffset", unchecked((byte)value));
     }
+    /// <summary>Time travel also suppresses ordinary player contact.</summary>
     public override bool PlayerContactDisabled => _transitions.TimeWarpActive || base.PlayerContactDisabled;
     public bool SeedShooterActive => _seedShooter.ShooterActive;
     public int SeedShooterAngle => _seedShooter.ShooterAngle;
@@ -57,6 +62,9 @@ public sealed class AgesPlayerWorld : PlayerWorld, IPlayerWorld
     public void UpdateSomariaParent() => _entities.Somaria?.UpdateParent();
     public void CancelSomaria() => _entities.Somaria?.Cancel();
     public bool SwitchHookExchangeActive => _entities.SwitchHook?.ExchangeActive == true;
+    /// <summary>
+    /// Starting Somaria can return false. Only a successful Switch Hook start requests the warp check.
+    /// </summary>
     public bool HandleGameItemInput(Player player, int item, Vector2 input, bool primaryButton,
         bool primaryInputSuppressed, bool braceletParentAtInput)
     {
@@ -99,11 +107,13 @@ public sealed class AgesPlayerWorld : PlayerWorld, IPlayerWorld
     public bool TryInteract(Player player) => _interactions.TryInteract(player);
     public bool TrySecondaryInteract(Player player) =>
         _interactions.TrySecondaryInteract(player);
+    /// <summary>Cancels Somaria before the bomb attempt, including unsuccessful attempts.</summary>
     public override bool TryUseBomb(Player player)
     {
         CancelSomaria();
         return base.TryUseBomb(player);
     }
+    /// <summary>Cancels Somaria before the Bracelet attempt, even if the parent cannot start.</summary>
     public override bool TryUseBracelet(Player player, bool primaryButton)
     {
         CancelSomaria();
@@ -116,6 +126,7 @@ public sealed class AgesPlayerWorld : PlayerWorld, IPlayerWorld
         CancelSomaria();
         return _seedShooter.TryBeginShooter(player, primaryButton, movementInput);
     }
+    /// <inheritdoc/>
     public bool UpdateSeedShooter(
         Player player, Vector2 movementInput,
         bool primaryHeld, bool secondaryHeld,
@@ -124,6 +135,7 @@ public sealed class AgesPlayerWorld : PlayerWorld, IPlayerWorld
             player, movementInput, primaryHeld, secondaryHeld,
             directionJustPressed);
     public void InterruptSeedShooter() => _seedShooter.InterruptShooter();
+    /// <summary>Also interrupts the Shooter and clears Switch Hook and Somaria parents.</summary>
     public override void ClearItemParents(Player player)
     {
         base.ClearItemParents(player);
@@ -133,11 +145,11 @@ public sealed class AgesPlayerWorld : PlayerWorld, IPlayerWorld
     }
     protected override bool UpdateNativeTileContact(byte handler,Vector2 position,Vector2I facing,Vector2 input) =>
         _keyholes.UpdatePushAttempt(position,facing,input);
+    /// <summary>Riding an object suppresses the ordinary tile warp check.</summary>
     public override bool CheckTileWarp(Player player) => !RidingObject && base.CheckTileWarp(player);
+    /// <inheritdoc/>
     public void CheckRoomExit(Player player)
     {
-        // The application samples screenTransitionState2 once, after objects.
-        // Standalone player updates retain this route for their host.
         if (!player.ApplicationUpdateOwned)
             _transitions.CheckRoomExit(player);
     }

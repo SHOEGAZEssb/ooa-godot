@@ -188,9 +188,8 @@ internal sealed class ToiletHandEvent :
                 "toiletHandScript initcollisions lost its standard fallback.");
         }
 
-        // Interaction data's two $10 bytes are its OAM tile base and
-        // animation/palette byte, not collision radii. The interaction starts
-        // with zero radii, so scriptCmd_initNpcHitbox installs $06/$06.
+        // the two $10 bytes select OAM tiles and animation/palette. Radii start at zero,
+        // so scriptCmd_initNpcHitbox installs $06/$06.
         RequireScriptActor(actor).SetCollisionRadii(
             _record.CollisionRadiusY,
             _record.CollisionRadiusX);
@@ -202,7 +201,7 @@ internal sealed class ToiletHandEvent :
         switch (handler)
         {
             case "toiletHand_checkVisibility":
-                // The source copies Interaction.visible to wcddb, then
+                // the source copies Interaction.visible to wcddb, then
                 // accidentally tests priority bits 0-2 instead of bit 7.
                 // Priority is retained by HasVisiblePriority after hiding.
                 break;

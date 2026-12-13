@@ -52,7 +52,7 @@ public sealed partial class ValidationRoot
             application.Step(200,Vector2.Zero,batched:batch);
             for(int i=0;i<2;i++)
             {
-                // Start on real floor, then walk into the statue tile. Its
+                // start on real floor, then walk into the statue tile. Its
                 // actor is at Y $10; solidity covers the entire packed $13/$16.
                 Vector2 start=new(i==0?0x38:0x68,0x38);
                 FailIf(_currentRoom.IsSolid(start),"Goron statue approach starts inside solid room geometry.");

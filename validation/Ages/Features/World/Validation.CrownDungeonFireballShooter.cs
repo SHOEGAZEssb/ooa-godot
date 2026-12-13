@@ -7,7 +7,7 @@ public partial class ValidationRoot
     private void ValidateCrownDungeonFireballShooterSourceData()
     {
         var data = CommonEnemyBehavior.Shared.FireballShooter;
-        // Independent transcription of fireballShooter.s, not derived from
+        // independent transcription of fireballShooter.s, not derived from
         // the generated rows consumed by the runtime reader.
         int[] timingOffsets = [0x4e, 0x7e, 0xae, 0xde];
         FailIf(!data.TimingOffsets.Select(value => value.Value).SequenceEqual(timingOffsets) ||
@@ -26,7 +26,7 @@ public partial class ValidationRoot
         var random = new OracleRandom();
         int roomCount = 3;
         bool partAvailable = true;
-        // Independent source layout room0522.bin: tile $09 at $34,$3a,$74,$7a.
+        // independent source layout room0522.bin: tile $09 at $34,$3a,$74,$7a.
         var scanner = new FireballShooterRoomEntity(_world.LoadRoom(5, 0x22),
             new Vector2(0,9), 1, 0, random, count => count <= 4, () => partAvailable, () => roomCount);
         var frame = new RoomEntityFrame(_player, 0, false);
@@ -188,7 +188,7 @@ public partial class ValidationRoot
             var player = new Player(); AddChild(player);
             player.Initialize(new ValidationRingPlayerWorld(),inventory,new Vector2(72,72),new OracleRandom());
             player.Face(Vector2I.Right); player.UpdateShieldForValidation(true,false);
-            // The body's negative summed-radius boundary is inclusive; one
+            // the body's negative summed-radius boundary is inclusive; one
             // pixel farther right still touches the shield's inclusive edge.
             Vector2 shieldEdge = new(player.ShieldCollisionBounds.End.X + 2, player.ShieldCollisionBounds.GetCenter().Y);
             var fire = new ZoraFireProjectile(new(shieldEdge,partId),data,p => p + Vector2.Down*16, _runtimeState);

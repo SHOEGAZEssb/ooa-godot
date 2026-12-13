@@ -27,7 +27,7 @@ public sealed partial class ValidationRoot
                 native[at+11]=(byte)slot.Node.Position.Y;native[at+13]=(byte)slot.Node.Position.X;
             }
             native.AdvanceInteractions();
-            // Stage only the native move-entry inputs. Both implementations
+            // stage only the native move-entry inputs. Both implementations
             // execute the actual move opcode, its counters and continuations.
             native[0xcba0]=0;native[0xd13e]=0x0c;native[0xcc8a]=0x81;native[0xcc02]=0x80;
             CompanionRuntimeState.OrScriptSignals(_runtimeState,0x0c);

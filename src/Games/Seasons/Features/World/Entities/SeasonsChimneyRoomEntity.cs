@@ -30,7 +30,7 @@ internal sealed class SeasonsChimneyRoomEntity(OracleRuntimeState memory, Oracle
         {
             if ((memory.ReadField("wScrollMode") & 1) == 0) return;
             _state[0x44] = 1;
-            // Both native writes touch only wRoomLayout. Keep the roof graphics and collision.
+            // both native writes touch only wRoomLayout. Keep the roof graphics and collision.
             byte collision = room.GetTerrainInfo(_state.Position).Collision;
             room.SetPackedLayoutWithoutGraphics(position, 0x20);
             room.SetPackedTileCollision(position, collision);

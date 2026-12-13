@@ -209,7 +209,7 @@ public partial class ValidationRoot
             "$4b clean-US allocation gate must retry state0 and consume RNG while fewer than4 enemy slots remain.");
         Tick();
         var ball = parts[0];
-        // Clean US $c09b + 7*$50 + angle1*2 contains -251/+49.
+        // clean US $c09b + 7*$50 + angle1*2 contains -251/+49.
         // The final chain link scales by radius2 after the head and links1/2.
         FailIf(movementMemory.ReadWramByte(AgesWramAddress.wTmpcec0) != 0x0a || movementMemory.ReadWramByte(0xcec1) != 0xfe ||
             movementMemory.ReadWramByte(0xcec2) != 0x62 || movementMemory.ReadWramByte(0xcec3) != 0,
@@ -232,9 +232,9 @@ public partial class ValidationRoot
         Tick();
         FailIf(ball.State != 5 || ball.Radius != 18 || ball.ExtensionSpeed != 0x340,
             "PART $2a throw must initialize radius18 and nonstandard16-bit speed$0340.");
-        // Independent transcription of the high-byte-only extension sequence.
+        // independent transcription of the high-byte-only extension sequence.
         int[] radii = [21,24,27];
-        // Source speed drops$20 each update. Check representative boundaries
+        // source speed drops$20 each update. Check representative boundaries
         // directly rather than reproducing the runtime arithmetic as an oracle.
         for (int i = 0; i < 3; i++) { Tick(); FailIf(ball.Radius != radii[i], "$2a initial extension high-byte arithmetic changed."); }
         Tick();

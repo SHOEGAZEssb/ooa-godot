@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-// Shared INTERAC_GAME_COMPLETE_DIALOG $d1. scriptend leaves this invisible
+// shared INTERAC_GAME_COMPLETE_DIALOG $d1. scriptend leaves this invisible
 // interaction allocated until the native ending resets the game.
 internal sealed class GameCompleteDialogRoomEntity : RoomCutsceneCommandHost,
     IRoomEntity,IFixedRoomEntity,IUpdatesDuringDialogueRoomEntity,IUpdatesDuringRoomEntityFreeze

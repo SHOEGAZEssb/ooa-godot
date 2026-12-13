@@ -139,7 +139,7 @@ foreach($node in $objectNodes) {
 if($rows.Count -ne 4){throw 'Room 5:e4/5:c8 podium/decoration placements changed.'}
 Write-CutsceneGeneratedTable((Join-Path $destination 'objects/library_placements.tsv'),$rows)
 
-# Keep the source initialization lifetime separate from per-conversation
+# keep the source initialization lifetime separate from per-conversation
 # script branches. Only carpenter $09 uses the live pollution flag in script.
 $rows=[Collections.Generic.List[string]]::new()
 $rows.Add("# id`tsubid`tradius-y`tradius-x`tinitial-animation`talways-update`tsolid-mark`tbefore-text`tafter-text`tbefore-message`tafter-message")

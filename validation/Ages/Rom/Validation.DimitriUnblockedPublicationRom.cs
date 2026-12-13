@@ -44,7 +44,7 @@ public sealed partial class ValidationRoot
                             });
                         update++; frame++;
                         CompareCompanionMotion(actor, rom, $"Companion${id:x2} publication cliff={cliff}/dir={direction}/visit={update}");
-                        // Observe only the selected unblocked source states;
+                        // observe only the selected unblocked source states;
                         // ground collision movement is a separate contract.
                         if (selected && !text)
                             FailIf(probeVisits != 1 || !observed.SequenceEqual(expected),

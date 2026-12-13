@@ -107,7 +107,7 @@ internal partial class FrontendValidationRoot : GameRoot
 
     internal void CompleteScenePreload()
     {
-        // File-start scenarios stop before destination preparation. Drain the
+        // file-start scenarios stop before destination preparation. Drain the
         // owner's pending resource request before freeing this isolated root.
         const BindingFlags fields = BindingFlags.Instance | BindingFlags.NonPublic;
         var resource = (AgesGameplaySceneResource)typeof(GameRoot)
@@ -123,7 +123,7 @@ internal partial class FrontendValidationRoot : GameRoot
         }
         if (slotOneSave is not null || persistSaveData)
         {
-            // Use the retail checkpoint path with the isolated store above.
+            // use the retail checkpoint path with the isolated store above.
             const BindingFlags fields = BindingFlags.Instance | BindingFlags.NonPublic;
             typeof(GameRoot).GetField("_launchOptions", fields)!.SetValue(this, new LaunchOptions());
             typeof(GameRoot).GetField("_persistSaveData", fields)!.SetValue(this, true);

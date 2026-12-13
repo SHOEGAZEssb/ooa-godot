@@ -3,9 +3,11 @@ namespace Oracles;
 
 internal interface IRoomEnemyOutcomeSource
 {
+    /// <summary>Consume one pending outcome. The manager drains all outcomes before retiring the enemy.</summary>
     bool TryTakeEnemyOutcome(out RoomEnemyOutcome outcome);
 }
 
+/// <summary>Room counts, recent defeats and kill counters can change independently on deletion.</summary>
 internal readonly record struct RoomEnemyOutcome(
     RoomEnemyOutcomeKind Kind,
     bool DecrementsRoomCount,

@@ -118,7 +118,7 @@ public sealed partial class ValidationRoot
                 if (rom[0xdc00] != 0 && rom[0xdc04] == 3)
                     FailIf(CompanionField<CarriedObjectMotion>(actor, "_braceletChildMotion").SpeedRaw != rom[0xdc10],
                         "Dimitri ITEM$16 must retain its native speed byte on a blocked throw.");
-                // The native companion fixture omits idle Link warp queries.
+                // the native companion fixture omits idle Link warp queries.
                 // Observe live child motion, including its first blocked
                 // angle-$ff publication, before those later aliases matter.
                 if (lateralVisit && rom[0xdc00] != 0)
@@ -127,7 +127,7 @@ public sealed partial class ValidationRoot
                             $"Dimitri ITEM$16 update={update}, drop={drop}, direction={direction}, terrain={terrain}, angle=${CompanionField<CarriedObjectMotion>(actor, "_braceletChildMotion").Angle:x2}/${rom[0xdc09]:x2}, speed=${rom[0xdc10]:x2}: shared velocity ${0xcec0 + index:x4} differs: runtime=${observed[index]:x2}, ROM=${rom[0xcec0 + index]:x2}.");
             }, beforeNativeItems: () =>
             {
-                // The companion can change the child's angle/speed before
+                // the companion can change the child's angle/speed before
                 // ITEM C. Use that actual input, not the prior frame's angle.
                 lateralVisit = rom[0xdc00] != 0 && rom[0xdc09] != 0xff;
             });

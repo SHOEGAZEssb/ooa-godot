@@ -53,7 +53,7 @@ public sealed partial class ValidationRoot
             }
             finally { _scene.ProcessMode = mode; }
 
-            // Reusing a binding and clearing it before deletion must detach its
+            // reusing a binding and clearing it before deletion must detach its
             // notification subscription, without releasing another owner's input.
             var next = _entities.Entities<NpcCharacter>().First(npc => npc.Active);
             var nextBinding = new ScriptActorBinding<NpcCharacter>("Child");

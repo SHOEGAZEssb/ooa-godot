@@ -6,7 +6,7 @@ public partial class ValidationRoot
     private void ValidateCrownDungeonBeamosSourceData()
     {
         var data = BeamosDatabase.For(AgesGameContent.AssetRoot).Behavior;
-        // Independent transcription of enemyCode16 and partCode29 operands.
+        // independent transcription of enemyCode16 and partCode29 operands.
         FailIf(data.RotationFrames != 5 || data.CooldownFrames != 40 ||
             data.SoundCounter != 11 || data.ChargeFrames != 20 || data.GlowFrames != 20 ||
             data.TargetAngleWindow != 2 || data.BeamBlinkMask != 1 ||
@@ -40,7 +40,7 @@ public partial class ValidationRoot
         FailIf(random.Calls != 1 || eye.State != 8 || eye.Counter != 5 ||
             !eye.Visible || eye.CollisionEnabled || !room.IsSolid(eye.Position) || room.GetMetatile(eye.Position) != tile,
             "Beamos $16 state0 must consume one RNG value and solidify its existing tile.");
-        // Target to the left cannot match angles $00-$08.
+        // target to the left cannot match angles $00-$08.
         for (int n = 1; n <= 40; n++)
         {
             eye.UpdateFrame(new Vector2(24, 72), spawns);
@@ -52,7 +52,7 @@ public partial class ValidationRoot
             "Beamos $16 must charge on angle $08, then the shared post-handler update decrements glow $14 to $13.");
         for (int n = 1; n <= 20; n++)
         {
-            available = n != 12; // Failed getFreePartSlot consumes this segment.
+            available = n != 12; // failed getFreePartSlot consumes this segment.
             eye.UpdateFrame(new Vector2(24, 72), spawns);
             FailIf(eye.InvincibilityCounter != Math.Max(0, 19 - n),
                 $"$16 post-handler glow boundary at charge update {n} changed.");
@@ -67,7 +67,7 @@ public partial class ValidationRoot
             eye.State != 8 || eye.Counter != 5 || eye.Cooldown != 40 || random.Calls != 1,
             "$16 must preserve source segment alternation, failed allocation and the 40-update cooldown.");
         available = true;
-        // Arrange each target along the exact angle the next update will use.
+        // arrange each target along the exact angle the next update will use.
         for (int n = 1; n <= 40; n++)
         {
             int nextAngle = (eye.Angle + (eye.Counter == 1 ? 1 : 0)) & 31;

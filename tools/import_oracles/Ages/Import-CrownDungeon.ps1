@@ -1,4 +1,4 @@
-# Preserve native boss ENEMY records at their main-stream positions.
+# preserve native boss ENEMY records at their main-stream positions.
 $crownMainPath = Join-Path $Disassembly 'objects/ages/mainData.s'
 $crownEnemyPath = Join-Path $Disassembly 'objects/ages/enemyData.s'
 $crownLabel = 'group4Mapb4ObjectData'
@@ -220,7 +220,7 @@ for ($i = 0; $i -lt 6; $i++) {
 }
 Write-GeneratedTable((Join-Path $destination 'objects/crown_pattern_hint.tsv'),$hintRows)
 
-# Shared dungeon floor toggles. Keep temporary parser state out of the large
+# shared dungeon floor toggles. Keep temporary parser state out of the large
 # dot-sourced importer scope (Windows PowerShell has a variable-count limit).
 & {
     $maskNodes = @(Read-AssemblyMacroInvocations (Join-Path $Disassembly 'data/ages/dungeonsUsingToggleBlocks.s') 'dungeonsUsingToggleBlocks' 'dbrev')

@@ -62,7 +62,7 @@ public sealed partial class ValidationRoot
                         FailIf(_saveData.ReadWramByte(address) != rom[address], $"{context}: rupee grant byte ${address:x4} differs.");
                     FailIf(RandomDiffers(seed, rom[0xff94], rom[0xff95], rom.RandomCalls),
                         context + ": shared RNG differs.");
-                    // Synthetic text supplies only the native freeze gate;
+                    // synthetic text supplies only the native freeze gate;
                     // text printing and the HUD's rupee display run separately.
                     FailIf(!sounds.Requests.Where(id => id is SoundId.SndBoomerang or SoundId.SndSwordBeam)
                         .SequenceEqual(rom.Sounds.Where(id => id is SoundId.SndBoomerang or SoundId.SndSwordBeam)),
@@ -80,7 +80,7 @@ public sealed partial class ValidationRoot
                     _entities.Spawn<BoomerangItem>(new BoomerangSpawn(new(120, 64), ObjectAngle.Left));
                 else
                     _entities.Spawn<SwordBeamEffect>(new SwordBeamSpawn(new(120, 64), ObjectDirection.Left));
-                // Both physical state00 routines initialize from their source
+                // both physical state00 routines initialize from their source
                 // spawn point; the beam applies its own $f3 X offset.
                 rom[0xd700] = 1; rom[0xd701] = sameId ? (byte)6 : (byte)0x27;
                 rom[0xd708] = 3; rom[0xd709] = 24;
@@ -105,7 +105,7 @@ public sealed partial class ValidationRoot
                 _dialogue.ShowMessage("Boomerang attachment pause.", _player.Position.Y); rom[0xcba0] = 1;
                 Step(6);
                 _dialogue.Close(); rom[0xcba0] = 0;
-                if (outcome == 4) ReplaceCarrier(false); // Replacement before state3 caches the slot ID.
+                if (outcome == 4) ReplaceCarrier(false); // replacement before state3 caches the slot ID.
                 Step();
                 FailIf(drop.State != DropState.Attached || drop.Collected,
                     "PARTSTATUS_JUST_HIT did not enter the attachment state on its next eligible update.");

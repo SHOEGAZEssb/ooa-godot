@@ -29,7 +29,7 @@ internal sealed class CrownDungeonEntranceEvent : RoomCutsceneCommandHost, IRoom
         _armed = true;
     }
 
-    // Graphics restoration is independent of entry-event precedence (remote Maku can share this room).
+    // graphics restoration is independent of entry-event precedence (remote Maku can share this room).
     internal void RestoreEntrance(int group, OracleRoomData room)
     {
         if (Matches(group, room)) DrawFrame(room, 0);
@@ -107,7 +107,7 @@ internal sealed class CrownDungeonEntranceEvent : RoomCutsceneCommandHost, IRoom
             var puff = Context.Entities.Spawn<StationaryDebrisEffect>(new PuzzlePuffSpawn(new Vector2(x, 0x20), SoundId.MusNone, Flickers: true));
             puff.UpdateFrame();
         }
-        // Room events follow the entity pass; apply this first shake after
+        // room events follow the entity pass; apply this first shake after
         // the native helper, then let the shared owner advance subsequent updates.
         Context.Entities.UpdateScreenShake();
     }

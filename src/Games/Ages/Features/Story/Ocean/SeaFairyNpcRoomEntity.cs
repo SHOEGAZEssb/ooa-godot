@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-// The original $32 slot owns facing, script execution and its speedZ tail.
+// the original $32 slot owns facing, script execution and its speedZ tail.
 internal sealed class SeaFairyNpcRoomEntity(NpcCharacter actor)
     : NpcCharacterRoomEntityAdapter(actor, actor.SetTransitionDrawOffset),
       IFixedRoomEntity, IRoomBlocker, ITalkTarget, IOrdinaryNpcEntity

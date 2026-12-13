@@ -39,7 +39,7 @@ public sealed partial class ValidationRoot
                 update++;
             }
             StepGameplayUpdates(24, input, batched: batched, afterUpdate: () => Compare(false));
-            // Enter recoil through the normal damage gate, then compare each
+            // enter recoil through the normal damage gate, then compare each
             // update, including the decrement-to-zero movement and release.
             FailIf(!_player.ApplyEnemyContactDamage(_player.EnemyContactPosition + Vector2.Down * 16,
                 0, RingDamageSource.Generic, knockbackFrames: 7, allowZeroDamage: true),

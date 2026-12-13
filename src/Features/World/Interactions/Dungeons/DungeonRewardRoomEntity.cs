@@ -127,7 +127,7 @@ internal sealed partial class DungeonRewardRoomEntity : Node2D,
         }
         if (_record.Kind == DungeonObjectKind.BossReward)
         {
-            // The flag branch runs once. Octogon's JUST_HIT handler sets $80
+            // the flag branch runs once. Octogon's JUST_HIT handler sets $80
             // while its counted death animation is still running; this must
             // not redirect an already waiting checknoenemies command.
             if (_bossScriptStep == 0)
@@ -157,7 +157,7 @@ internal sealed partial class DungeonRewardRoomEntity : Node2D,
         }
         if (_record.Kind == DungeonObjectKind.MinibossReward)
         {
-            // Each of these commands returns with carry clear and yields.
+            // each of these commands returns with carry clear and yields.
             // interactionRunScript continues on the counter1 1->0 update.
             switch (_minibossScriptStep)
             {

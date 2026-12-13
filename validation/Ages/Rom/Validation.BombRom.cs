@@ -135,7 +135,7 @@ public sealed partial class ValidationRoot
             Step(1, true);
             Step(19);
             Step(1, true, drop ? Vector2.Zero : OracleObjectMath.StrictCardinalVector(direction * 8));
-            // Stop before self-hit knockback; own-bomb damage has independent
+            // stop before self-hit knockback; own-bomb damage has independent
             // ROM boundary probes below, rather than feeding runtime movement
             // into the native reference.
             Step(94);
@@ -152,7 +152,7 @@ public sealed partial class ValidationRoot
 
     private void ValidateBombFuseExplosionRom()
     {
-        // Blast remains away from Link: isolate explosion collision geometry
+        // blast remains away from Link: isolate explosion collision geometry
         // and cleanup from Link recoil, which receives separate edge probes.
         int hostCase3 = 0;
         foreach (int ring in new[] { 0xff, 0x0c, 0x30 })
@@ -217,7 +217,7 @@ public sealed partial class ValidationRoot
             Step(140);
             FailIf(_inventory.HealthQuarters != rom[0xc6aa],
                 $"Held bomb explosion ring=${ring:x2}: gameplay self damage differs from ROM.");
-            // A real room replacement clears Link's ownership and all ITEMs.
+            // a real room replacement clears Link's ownership and all ITEMs.
             LoadValidationRoom(4, 0x91);
             rom.Call(0, 0x2c43); // dropLinkHeldItem
             rom.Call(6, 0x4878); // clearAllParentItems_body
@@ -256,9 +256,9 @@ public sealed partial class ValidationRoot
             }
             Step(1, true);
             Step(19);
-            Step(1, true); // Drop, retaining height until its gravity pass.
+            Step(1, true); // drop, retaining height until its gravity pass.
             Step(9);
-            Step(1, true); // Right-facing drop remains below the grab prism.
+            Step(1, true); // right-facing drop remains below the grab prism.
             int expectedAmmo = ring == 0x19 ? 0x08 : 0x09;
             FailIf(_inventory.Bombs != expectedAmmo || rom.BombSlots.Length != (ring == 0x19 ? 2 : 1),
                 "An airborne bomb outside the grab prism must use the one/two-bomb allocation cap instead of being picked up.");
@@ -267,7 +267,7 @@ public sealed partial class ValidationRoot
                 Step(19);
                 Step(1, true);
                 Step(10);
-                // Both drops are now reachable at ground height. Picking one
+                // both drops are now reachable at ground height. Picking one
                 // up must preserve slot order and spend no additional ammo.
             }
             else Step(30);
@@ -283,7 +283,7 @@ public sealed partial class ValidationRoot
             {
                 Step(1, true);
                 Step(9);
-                // Put Link out of both grab prisms through actual floor
+                // put Link out of both grab prisms through actual floor
                 // movement, then test the occupied two-bomb limit.
                 int walk = 0;
                 StepGameplayUpdates(12, Vector2.Down, batched: batched, afterUpdate: () =>

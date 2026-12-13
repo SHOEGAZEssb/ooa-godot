@@ -76,7 +76,7 @@ internal partial class LikeLikeCharacter : EnemyCharacter, ISwitchHookEnemy, ITe
                 Position = EnemyStunMotion.Update(Position, State, frameCounter, ref _stun, ref z, ref _speedZ);
                 ZFixed = z;
             }
-            // The original deliberately checks GLOBAL Link state, not an
+            // the original deliberately checks GLOBAL Link state, not an
             // owner pointer. This precedes common hazard/status dispatch.
             if (player.EnemyGrabActive && (ZFixed >> 8) >= 0 &&
                 _room.GetTerrainInfo(OracleObjectMath.ToPixelPosition(Position) + new Vector2(0,5)).Hazard != HazardType.None)

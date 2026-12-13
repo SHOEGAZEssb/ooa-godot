@@ -17,7 +17,7 @@ public sealed partial class ValidationRoot
             { active.Remove(entity); free.Invoke(_entities, [entity]); }
             FailIf(_entities.Entities<TileFillerRoomEntity>().Count != 1 || _entities.Entities<DungeonPuzzleChestRoomEntity>().Count != 1,
                 "Source room$5:$a6 requires ordered INTERAC$25:$00 and $21:$11 before its enemy pointer.");
-            // Begin this focused puzzle/item handoff with all but the final
+            // begin this focused puzzle/item handoff with all but the final
             // original blue cell painted. The real filler performs the last
             // move; its later source slot creates the chest during that pass.
             for (int position = 0; position < _currentRoom.Layout.Length; position++)
@@ -58,12 +58,12 @@ public sealed partial class ValidationRoot
             for (int walk = 0; _currentRoom.GetPackedStorageMetatile(0x37) != 0xf1 && walk < 64; walk++) Step(angle: 0);
             FailIf(_currentRoom.GetPackedStorageMetatile(0x16) != 0x9e || _currentRoom.GetPackedStorageMetatile(0x37) != 0xf1,
                 "Painting the last original blue cell must advance the yellow endpoint and spawn the Power Glove chest at$37.");
-            // The chest consumer starts outside its solid tile after the
+            // the chest consumer starts outside its solid tile after the
             // independently compared floor-fill completion boundary.
             _player.WarpTo(new(120, 72)); _player.Face(Vector2I.Up);
             rom.Word(0xd00a,72*256); rom.Word(0xd00c,120*256); rom[0xd008] = 0; rom[0xd009] = 0;
             for (int walk = 0; _player.Position.Y > 66 && walk < 64; walk++) Step(angle: 0);
-            Step(12, angle: 0); // Publish both native chest wall probes before A.
+            Step(12, angle: 0); // publish both native chest wall probes before A.
             Step(angle: 0, press: true);
             for (int wait = 0; !_dialogue.IsOpen && wait < 80; wait++) Step();
             FailIf(!_dialogue.IsOpen || _inventory.BraceletLevel != 2 ||

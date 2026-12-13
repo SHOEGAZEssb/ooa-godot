@@ -85,7 +85,7 @@ internal sealed partial class FallingBoulder : TransitionOffsetNode2D
                 {
                     State = 1;
                     Counter = 0xb4;
-                    // The source restores only yh/xh. Fractions, Z and animation survive.
+                    // the source restores only yh/xh. Fractions, Z and animation survive.
                     RestoreHighBytes();
                     Visible = false;
                 }

@@ -41,7 +41,7 @@ public sealed partial class ValidationRoot
             var rom = new SomariaRom(_saveData, _random.CaptureState(), _currentRoom, 1,
                 (int)_player.Position.X, (int)_player.Position.Y);
             rom.InitializeLinkGameplay();
-            // This interior attack uses the room's actual edge collision
+            // this interior attack uses the room's actual edge collision
             // bytes, rather than the helper's declared dungeon edge fences.
             rom.CopyRoom(_currentRoom);
             rom.InitializeLinkWalkingAnimation();
@@ -55,7 +55,7 @@ public sealed partial class ValidationRoot
                     $"cues=[{string.Join(',',sounds.Requests)}]/[{string.Join(',',rom.Sounds)}], RNG={_random.Calls-rng.Calls}/{rom.RandomCalls}; " +
                     $"biggoron={_player.IsUsingBiggoron}, event={_roomEvents.Active}, swordDisabled={_playerWorld.SwordDisabled}, itemsDisabled={_playerWorld.ItemUsageDisabled}, text={_dialogue.IsOpen}.");
             });
-            // Source mode$0d permits L2 ($02), but excludes L1 ($01).
+            // source mode$0d permits L2 ($02), but excludes L1 ($01).
             // Biggoron cuts the source $f2 sign with ordinary Sword level 1.
             FailIf(_inventory.SwordLevel != 1 || _currentRoom.GetMetatile(sign) != 0x3a ||
                 _saveData.ReadWramByte(0xc626) != signs + 1,

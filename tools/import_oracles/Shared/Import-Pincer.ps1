@@ -19,7 +19,7 @@ foreach ($pack in @(
         throw "$($pack.Name): ENEMY_PINCER allocation, extension, cooldown or body instructions changed."
     }
 
-    # Only Ages checks water and allocates INTERAC_SPLASH after tryToBreakTile.
+    # only Ages checks water and allocates INTERAC_SPLASH after tryToBreakTile.
     $length = $pack.Symbols['pincer_head_stateB'] - $pack.Symbols['pincer_head_stateA']
     $emerge = Read-MenuRomBytes $pack 'pincer_head_stateA' $length
     $splashY = 0

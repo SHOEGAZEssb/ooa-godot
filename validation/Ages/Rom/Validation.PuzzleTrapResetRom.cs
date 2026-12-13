@@ -46,7 +46,7 @@ public sealed partial class ValidationRoot
             Vector2 Center(int packed) => new((packed & 15) * 16 + 8, (packed >> 4) * 16 + 8);
             void Publish(int open)
             {
-                // Declare completed block destinations after the real approach.
+                // declare completed block destinations after the real approach.
                 // Native scan order and edge skipping come from the ROM handler.
                 for (int index = 0; index < offsets.Length; index++)
                     _currentRoom.SetPositionTileAndCollision(Center((byte)(0x68 + offsets[index])),
@@ -69,7 +69,7 @@ public sealed partial class ValidationRoot
                     "Either sign of protection must reject an otherwise trapped Link.");
                 Step(29);
             }
-            // Zero layout at a blocked near-up probe skips its open far probe.
+            // zero layout at a blocked near-up probe skips its open far probe.
             _currentRoom.SetPositionTileAndCollision(Center(0x58), 0, 0xff, 0);
             _currentRoom.SetPositionTileAndCollision(Center(0x48), 0xa0, 0, 0);
             rom.CopyRoom(_currentRoom);
@@ -81,7 +81,7 @@ public sealed partial class ValidationRoot
             Step(59, 16);
             FailIf(trap.Counter != 1 || _player.Position != new Vector2(136, 104),
                 "Trap delay must retain Link and its locks through update59 despite movement input.");
-            // Compare the original terminal request. Destination loading runs
+            // compare the original terminal request. Destination loading runs
             // in the port here; native room-load/fade execution is outside this
             // bounded controller fixture and remains source-only coverage.
             StepGameplayUpdates(1, Vector2.Down, batched: batched, afterUpdate: () =>

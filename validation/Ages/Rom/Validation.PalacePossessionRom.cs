@@ -108,7 +108,7 @@ public sealed partial class ValidationRoot
                 int nativeInput=1;
                 void HookCompare()
                 {
-                    // Compare supplies the same ITEM input to the native gameplay pass.
+                    // compare supplies the same ITEM input to the native gameplay pass.
                     int address=0xd080+child.Slot*256;
                     rom[0xcc29]=rom[0xcc2a]=(byte)nativeInput;
                     rom.AdvanceWarpPalette();rom.UpdateGameplay(nativeInput,nativeInput,0xff,++update);nativeInput=0;

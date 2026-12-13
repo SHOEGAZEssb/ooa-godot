@@ -1,6 +1,7 @@
 
 namespace Oracles;
 
+/// <summary>Routes Link's attacks to live object and terrain handlers in the current room.</summary>
 public sealed class CombatController
 {
     private string AssetRoot => _rooms.AssetRoot;

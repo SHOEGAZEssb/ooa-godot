@@ -32,7 +32,7 @@ public sealed partial class ValidationRoot
                 int updates = 0;
                 StepGameplayUpdates(4, Vector2.Zero, batched: batched, afterUpdate: () =>
                 {
-                    cpu.Call(0x4872, bank: 7); // Actual updateItems, including $90/text/palette gates.
+                    cpu.Call(0x4872, bank: 7); // actual updateItems, including $90/text/palette gates.
                     updates++;
                     int expected = (gate.Mask & 0x90) != 0 || gate.Palette ? initial : initial - updates;
                     FailIf(native[at + 6] != expected || Counter() != expected,

@@ -56,7 +56,7 @@ internal sealed partial class FaroreMakeChestRoomEntity(
                 entities.RuntimeState.SetWramByte(FaroreScriptHost.SparkleFlyawayAddress, 1);
                 if (entities.TryCreateInteraction(new FaroreSparkleSpawn(parent.Visuals, InteractionId.Sparkle, 0x0c, Position, Parent: this)) is null)
                 {
-                    // The unchecked relatedObj1 write retains HL=$e040 from
+                    // the unchecked relatedObj1 write retains HL=$e040 from
                     // getFreeInteractionSlot. $e056/$e057 alias sound WRAM.
                     entities.WriteSoundAllocationAlias(0xc056, 0x40);
                     entities.WriteSoundAllocationAlias(0xc057, (byte)(0xd0 + entities.InteractionSlots.RequireIndex(this)));

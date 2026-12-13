@@ -73,7 +73,7 @@ public sealed partial class ValidationRoot
                 for (int slot=0; slot<scenario.Occupied; slot++)
                 {
                     entities.EnemySlots.Bind(null,slot);
-                    // Initialized dummy slots remain frozen; no native handler is replaced.
+                    // initialized dummy slots remain frozen; no native handler is replaced.
                     native[0xd080+slot*256]=1; native[0xd084+slot*256]=8;
                 }
                 string source=$"declared native object stream/{game}/context{context}/terrain{scenario.Terrain}/flags${scenario.Flags:x2}/killed${scenario.Killed:x2}/occupied{scenario.Occupied}/modifier${scenario.Modifier:x2}/mask${scenario.Mask:x2}/batch{batched}";

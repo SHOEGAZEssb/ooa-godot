@@ -86,7 +86,7 @@ internal sealed class PirateShipRoomEntity : NpcCharacterRoomEntityAdapter,
         }
         Vector2 position = NativeObjectMovement.ApplySpeed(_owner.RuntimeState, ref _position, DepartureSpeed,
             _subid == 1 ? ObjectAngle.Left : ObjectAngle.Up);
-        // Source high bytes wrap through $ff while OAM remains partly visible
+        // source high bytes wrap through $ff while OAM remains partly visible
         // above/left of the viewport. Retain native motion in _position.
         Entity.SetStatePosition(new(position.X >= 0xe0 ? position.X - 256 : position.X,
             position.Y >= 0xe0 ? position.Y - 256 : position.Y));

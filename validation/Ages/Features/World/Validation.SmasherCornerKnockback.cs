@@ -16,7 +16,7 @@ public sealed partial class ValidationRoot
             var parent = _entities.Entities<SmasherCharacter>().Single(actor => !actor.IsBall);
             var ball = _entities.Entities<SmasherCharacter>().Single(actor => actor.IsBall);
             ball.Position = new(120, 88);
-            // Source right-facing cumulative probes: center twice, then
+            // source right-facing cumulative probes: center twice, then
             // (x+6,y-1), (x+6,y+5). Find an upper-only wall in original geometry.
             Vector2? corner = null;
             bool Solid(int x, int y) => _currentRoom.IsSolidForEnemyMovement(new(x, y), holesAreWalls: false);

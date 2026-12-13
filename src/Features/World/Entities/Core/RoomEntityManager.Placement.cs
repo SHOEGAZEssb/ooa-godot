@@ -69,7 +69,7 @@ public sealed partial class RoomEntityManager
         return (source.ConditionMask & (1 << modifier)) != 0;
     }
 
-    // Native opcodes $06/$07/$09 share allocation and placement state. The
+    // native opcodes $06/$07/$09 share allocation and placement state. The
     // Stream callers select pointer/event branches; conditions use live room state.
     internal IEnumerable<IRoomEntity> PlaceEnemies(RoomObjectRecord source, OracleRoomData room,
         EnemyPlacementContext placement, EnemyPlacementReservations? reservations = null, Action? onAllocationFailure = null,
@@ -80,7 +80,7 @@ public sealed partial class RoomEntityManager
         if (!RoomObjectConditionMet(source)) yield break;
         reservations ??= new(_runtimeState);
         int count = source.Kind == RoomObjectKind.RandomEnemy ? source.Count : 1;
-        if (count == 0) count = 256; // Op$06 decrements its byte after the first allocation.
+        if (count == 0) count = 256; // op$06 decrements its byte after the first allocation.
         for (int instance = 0; instance < count; instance++)
         {
             int index = source.Kind == RoomObjectKind.ParameterEnemy ? 0 : NextKillableEnemyIndex(source.Flags);
@@ -92,7 +92,7 @@ public sealed partial class RoomEntityManager
             {
                 if (!TryChooseRandomEnemyPosition(room,source.Flags,reservations,placement,out position))
                 {
-                    // The clean US allocator clears enabled on failure but
+                    // the clean US allocator clears enabled on failure but
                     // retains its counted allocation in wNumEnemies.
                     RetainPlacementCount(source.Flags);
                     continue;
@@ -100,11 +100,11 @@ public sealed partial class RoomEntityManager
             }
             else if (source.Kind == RoomObjectKind.FixedEnemy)
                 reservations.Add(room.GetPackedPosition(position));
-            // Op$09 never checks recent defeats or reserves a position.
+            // op$09 never checks recent defeats or reserves a position.
             using var actors = binding?.Create?.Invoke(position, index).GetEnumerator();
             if (actors is not null && !actors.MoveNext()) continue;
             var entity = actors is null ? _factory.CreatePlacedEnemy(source,room,position,instance,index,placement) : actors.Current;
-            // Op$09 calls getFreeEnemySlot_uncounted without changing raw
+            // op$09 calls getFreeEnemySlot_uncounted without changing raw
             // object flags; its later death can still decrement a live count.
             if (source.Kind == RoomObjectKind.ParameterEnemy && entity is IRoomEnemyCounterEntity { CountsAsEnemy:true })
                 _enemyCountOffset--;
@@ -120,7 +120,7 @@ public sealed partial class RoomEntityManager
 
     internal int NextKillableEnemyIndex(int flags)
     {
-        // Flags bit $01 bypasses checkEnemyKilled. Only seven checked objects
+        // flags bit $01 bypasses checkEnemyKilled. Only seven checked objects
         // receive an index in Enemy.enabled, even when later allocation fails.
         int count = _runtimeState.ReadWramByte(EnemyPlacementMemory.KillableCount);
         if ((flags & 1) != 0 || count >= 7) return 0;
@@ -134,7 +134,7 @@ public sealed partial class RoomEntityManager
         _runtimeState.SetWramByte(EnemyPlacementMemory.AttemptsRemaining,0x40);
         while (true)
         {
-            // Boundary/reservation retries consume cursor bytes inside one
+            // boundary/reservation retries consume cursor bytes inside one
             // attempt; entry and terrain rejection consume another attempt.
             byte attempts = unchecked((byte)(_runtimeState.ReadWramByte(EnemyPlacementMemory.AttemptsRemaining)-1));
             _runtimeState.SetWramByte(EnemyPlacementMemory.AttemptsRemaining,attempts);

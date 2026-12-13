@@ -19,7 +19,7 @@ internal sealed class CarpenterScriptHost(CarpenterEvent owner, CarpenterRoomEnt
             throw UnsupportedCommand($"write carpenter byte ${address:x2} = ${value:x2}");
         Departing = true;
         Npc.SetScriptButtonSensitive(false);
-        Runner.Clear(); // Native state $02 supersedes the suspended script.
+        Runner.Clear(); // native state $02 supersedes the suspended script.
     }
 
     internal void UpdateDeparture()

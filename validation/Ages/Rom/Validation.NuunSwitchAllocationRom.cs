@@ -66,7 +66,7 @@ public partial class ValidationRoot
             _dialogue.Close(); rom[0xcba0] = 0; Step(3);
             FailIf(SomariaPrivate<int>(bridge,"_state") != 1,
                 "Freeing PART slots must not retry the failed state0 switch allocation.");
-            // Declare the shared signal independently of the unavailable switch.
+            // declare the shared signal independently of the unavailable switch.
             _runtimeState.SetWramByte(AgesGameContent.SwitchStateAddress,1); rom[0xcdd3] = 1;
             Step();
             byte untouched = _currentRoom.GetMetatile(Point(0x68));

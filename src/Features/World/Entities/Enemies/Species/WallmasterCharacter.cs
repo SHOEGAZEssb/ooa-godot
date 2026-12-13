@@ -66,7 +66,7 @@ internal partial class WallmasterCharacter : EnemyCharacter, ITerrainShadowSourc
             return;
         if (!_initialized)
         {
-            // The subid-$00 spawner installs its 180-update counter in state
+            // the subid-$00 spawner installs its 180-update counter in state
             // 0, then begins decrementing it on the next object update.
             _initialized = true;
             _counter = _behavior.InitialDelayFrames;
@@ -78,7 +78,7 @@ internal partial class WallmasterCharacter : EnemyCharacter, ITerrainShadowSourc
                 _counter--;
                 if (_counter != 0)
                     return;
-                // The subid-$00 spawner always reloads its 120-update delay
+                // the subid-$00 spawner always reloads its 120-update delay
                 // before testing Link's tile. A blocked spawn therefore waits
                 // for the full interval before trying again.
                 _counter = _behavior.RetryDelayFrames;
@@ -199,7 +199,7 @@ internal partial class WallmasterCharacter : EnemyCharacter, ITerrainShadowSourc
         if (!_warpRequested)
             return null;
         _warpRequested = false;
-        // Keep ownership until the room reload removes this hand. Clearing it
+        // keep ownership until the room reload removes this hand. Clearing it
         // here would re-enable collision for the contact pass later in the
         // same update and capture Link a second time.
         return _grabbedPlayer;

@@ -1,10 +1,7 @@
 
 namespace Oracles;
 
-/// <summary>
-/// Imported INTERAC_RALPH $37:$10 metadata and ralphSubid10Script for past
-/// overworld room $1:$79.
-/// </summary>
+/// <summary>Imported INTERAC_RALPH $37:$10 metadata and ralphSubid10Script for past overworld room $1:$79.</summary>
 internal sealed class RalphAfterChevalEventDatabase
 {
     private const string Root = AgesGameContent.AssetRoot + "cutscenes/";

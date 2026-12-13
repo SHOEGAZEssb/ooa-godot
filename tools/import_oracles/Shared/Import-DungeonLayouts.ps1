@@ -1,4 +1,4 @@
-# Both engines use the same floor-cell navigation and eight-byte metadata.
+# both engines use the same floor-cell navigation and eight-byte metadata.
 # Retain aliases/source order and verify the selected clean-US pointer streams.
 foreach ($pack in @(
     @{ Name = 'ages'; Bytes = $romBytes; Symbols = $agesSymbols; Root = $destination; Count = 16 },

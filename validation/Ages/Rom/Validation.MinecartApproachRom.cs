@@ -137,7 +137,7 @@ public sealed partial class ValidationRoot
             FailIf(!cart.Mounting, "A reachable cardinal or diagonal approach must begin native minecart boarding.");
             if (sword)
             {
-                // Air bit 7 skips new A/B allocations but existing parents
+                // air bit 7 skips new A/B allocations but existing parents
                 // still run. Exercise both a fresh edge and its release.
                 Step(3, 0xff, buttons);
                 _dialogue.ShowMessage("Boarding Sword pause.", _player.Position.Y); rom[0xcba0] = 1;

@@ -9,7 +9,7 @@ public sealed partial class ValidationRoot
     private void ValidateSeasonsMenuAssets()
     {
         const string root = SeasonsGameContent.AssetRoot;
-        // Independent fingerprints of the pinned Seasons disassembly's source files.
+        // independent fingerprints of the pinned Seasons disassembly's source files.
         foreach (var asset in new[] {
             ("gfx_titlescreen_1.png","FD5F1EFF377C88B24A4935FC4530EB6FBA709A6DE5D2232059B5FB444214538B"),
             ("map_titlescreen.bin","5DEB3D1029EDFAFBE4281E23EA539EB6395630A0FE4727FBBB4D8D9942411B67"),

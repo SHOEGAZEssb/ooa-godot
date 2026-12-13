@@ -66,12 +66,12 @@ public sealed partial class ValidationRoot
                     memory.ReadWramByte(0xd009) != direction*8,
                     "Boss entry must publish each game's native duration and immediate direction/angle before Link runs.");
                 Check(); Set("wScrollMode",1);
-                Set("wPaletteThread_mode",1); Step(2); // Palette gate precedes request consumption.
+                Set("wPaletteThread_mode",1); Step(2); // palette gate precedes request consumption.
                 Set("wPaletteThread_mode",0); Set("wDisabledObjects",0x81); Step();
                 FailIf(!player.NativeForcedMovementActive || player.PrecisePosition != new Vector2(80.25f,64.5f),
                     "Boss request consumption must select state0b without moving on that update.");
                 Step(4);
-                // A later actor can retarget the selected state's live angle/facing.
+                // a later actor can retarget the selected state's live angle/facing.
                 memory.SetWramByte(0xd009,(byte)(((direction+1)&3)*8)); native[0xd009]=(byte)(((direction+1)&3)*8);
                 memory.SetWramByte(0xd008,(byte)((direction+1)&3)); native[0xd008]=(byte)((direction+1)&3);
                 Set("wDisabledObjects",0x81); Step(3); Set("wDisabledObjects",0);

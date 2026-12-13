@@ -1,7 +1,6 @@
 namespace Oracles;
 
-// Source symbols retain their clean-US/Ages values. Keep IDs distinct from table indices,
-// masks and counters; byte-oriented asset/state APIs intentionally continue to use integers.
+/// <summary>Equipped item codes for parent dispatch. Treasure grants use a separate ID space.</summary>
 public static class ItemId
 {
     // constants/common/items.s: ITEM_NONE

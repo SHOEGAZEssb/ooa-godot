@@ -66,7 +66,7 @@ public sealed partial class ValidationRoot
             ReinitializeGameplayForValidation(); LoadValidationRoom(5, 0xc3);
             var owner = _roomEvents.Get<GoronCaveEvent>();
             foreach (var host in owner.Actors) host.Cancel();
-            // Keep the real event owner enrolled, but isolate this declared
+            // keep the real event owner enrolled, but isolate this declared
             // first-child/pattern0 boundary from its creation/RNG protocol.
             owner.CreateDebris(new(72.25f, 64.5f), punching);
             var rocks = SomariaPrivate<List<GoronRock>>(owner, "_rocks");

@@ -23,7 +23,7 @@ public sealed partial class ValidationRoot
             rom[0xd080]=1;rom[0xd081]=4;rom[0xcdd1]=1;rom[0xcd17]=0xd0;
             rom.AdvanceWarpPalette();rom.UpdateGameplay(0,0,0xff,_entities.FrameCounter+1);rom.AdvanceCameraPosition();rom.AdvanceScreenShake();
             StepGameplayUpdates(1,Vector2.Zero);
-            // Stage one independently traced attack rather than replaying the
+            // stage one independently traced attack rather than replaying the
             // revival for each case. Source choice1's next byte is its zero
             // terminator at $5770; the actual next random choice still runs.
             a.World.ClearPalette();rom[0xc4ab]=0;

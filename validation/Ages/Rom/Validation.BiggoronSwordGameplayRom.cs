@@ -34,7 +34,7 @@ public sealed partial class ValidationRoot
                         weapon.Radius!=new Vector2I(rom[0xd627],rom[0xd626]) || weapon.Damage!=-(sbyte)rom[0xd628],
                         $"{context}: weapon runtime={weapon.State}/{weapon.Sector}/{weapon.Position}/{weapon.ZHigh}/{weapon.Radius}/{weapon.Damage}, native={rom[0xd604]}/{rom[0xd630]}/{rom[0xd60d]},{rom[0xd60b]}/{unchecked((sbyte)rom[0xd60f])}/{rom[0xd627]},{rom[0xd626]}/{-(sbyte)rom[0xd628]}.");
                 FailIf(RandomDiffers(seed, rom[0xff94], rom[0xff95], rom.RandomCalls) ||
-                    // The declared text owner renders the long ring pause;
+                    // the declared text owner renders the long ring pause;
                     // the native fixture executes item dispatch, not that text.
                     !sounds.Requests.Where(id => !(primary && direction == 0) || id != SoundId.SndText)
                         .SequenceEqual(rom.Sounds),$"{context}: RNG={_random.CaptureState().Rng1:x2},{_random.CaptureState().Rng2:x2},{_random.CaptureState().Calls-seed.Calls}/{rom[0xff94]:x2},{rom[0xff95]:x2},{rom.RandomCalls}; cues=[{string.Join(',',sounds.Requests)}]/[{string.Join(',',rom.Sounds)}].");
@@ -45,7 +45,7 @@ public sealed partial class ValidationRoot
                 StepSomariaMotionRom(rom,count,batched,angle,held,edge,Check);
             }
             Step(1,button); Step(4,angle:(direction*8+8)&31);
-            Step(1,button); // Fresh press cannot replace the active $ff parent.
+            Step(1,button); // fresh press cannot replace the active $ff parent.
             _dialogue.ShowMessage("Biggoron clock pause.",_player.Position.Y); rom[0xcba0]=1;
             Step(3);
             if (primary && direction == 0)

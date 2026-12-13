@@ -1,7 +1,6 @@
 namespace Oracles;
 
-// Source symbols with the same clean-US value in both games. Keep IDs distinct from table indices,
-// masks and counters; byte-oriented asset/state APIs intentionally continue to use integers.
+/// <summary>Flag indices shared by both clean US games. Each index selects one bit.</summary>
 public static class GlobalFlag
 {
     // constants/common/globalFlags.s: GLOBALFLAG_1000_ENEMIES_KILLED

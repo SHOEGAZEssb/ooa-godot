@@ -28,7 +28,7 @@ public sealed partial class ValidationRoot
             native[0xd240]=1;native[0xd241]=0x74;native[0xd24b]=0x28;native[0xd24d]=0x48;
             native[0xd340]=1;native[0xd341]=0x71;native[0xd342]=6;
             FailIf(_entities.InteractionSlot(parent.Node)!=2,"$74 must occupy D2 before $71:$06.");
-            // Source object placement writes only enabled/id/subid/YH/XH.
+            // source object placement writes only enabled/id/subid/YH/XH.
             for(int offset=0;offset<64;offset++)FailIf(_runtimeState.ReadWramByte(0xd240+offset)!=native[0xd240+offset],
                 $"$74 placement byte${offset:x2} differs.");
             // objectCreateInteraction copies XYZ highs, retaining the child's low bytes.

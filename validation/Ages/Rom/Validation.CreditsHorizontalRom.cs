@@ -57,7 +57,7 @@ public sealed partial class ValidationRoot
                     for(int offset=0;offset<0x800;offset++)FailIf(defined[offset]&&bytes[offset]!=rom.VramByte(0,0x8000+offset),
                         $"Credits font card${card:x2} update{update} VRAM${0x8000+offset:x4}: port${bytes[offset]:x2}/ROM${rom.VramByte(0,0x8000+offset):x2}.");
                 }
-                // The source compacts wrapped/cullable OBJ parts into $cb00,
+                // the source compacts wrapped/cullable OBJ parts into $cb00,
                 // with a shared forty-cell capacity, in native slot order.
                 FailIf(screen.ObjectOam.Count!=rom[0xff9f]/4,$"Credits OAM count card${card:x2} update{update}: port{screen.ObjectOam.Count}/ROM{rom[0xff9f]/4}.");
                 for(int index=0;index<screen.ObjectOam.Count;index++)
@@ -110,7 +110,7 @@ public sealed partial class ValidationRoot
                     foreach(var filler in fillers)
                     {
                         int at=0xd040+_entities.InteractionSlot(filler)*256;
-                        // Match a completed interaction's deletion, rather
+                        // match a completed interaction's deletion, rather
                         // than leaving the puff's live state in a disabled slot.
                         for(int offset=0;offset<64;offset++)rom[at+offset]=0;
                         _entities.RetireEntity(_entities.EntityAdapters<IRoomEntity>().Single(entity=>entity.Node==filler));
@@ -121,7 +121,7 @@ public sealed partial class ValidationRoot
             FailIf(update>=1800||firstParent==0||firstChild-firstParent!=(mode==2?80:32)||mode==2&&!poolInjected||
                 (card&3)!=0&&(!sawMask||!sawRestored||mode!=1&&maskUploads!=31),
                 $"Credits card${card:x2} must spawn after 32 fade-free updates, preserve all 31 mask uploads and publish $cfdf: update{update}, parent{firstParent}, child{firstChild}, uploads{maskUploads}.");
-            // Follow the native completion once: it chooses the next vignette
+            // follow the native completion once: it chooses the next vignette
             // or staff roll, and begins the fade before any replacement load.
             if(mode!=1)
             {

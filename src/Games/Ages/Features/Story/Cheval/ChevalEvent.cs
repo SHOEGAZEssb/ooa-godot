@@ -1,9 +1,7 @@
 
 namespace Oracles;
 
-/// <summary>
-/// INTERAC_CHEVAL $6a:$00 and cheval_subid00Script in room $2:$0f.
-/// </summary>
+/// <summary>INTERAC_CHEVAL $6a:$00 and cheval_subid00Script in room $2:$0f.</summary>
 internal sealed class ChevalEvent :
     InteractiveInfiniteScriptHost<ChevalCharacter>,
     IRoomEntryEvent,

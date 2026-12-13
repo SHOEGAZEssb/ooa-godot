@@ -21,7 +21,7 @@ public sealed partial class ValidationRoot
                 ()=>false,_entities.DisableLinkCollisionsAndMenu,()=>{},_entities.ToScreen,_entities.InitializeBossRoom);
             F1Set(parent,"_initialized",true);F1Set(parent,"_state",GiantGhiniBossBossState.Moving);
             F1Set(parent,"_angle",24);F1Set(parent,"_targetScreenY",104);F1Set(parent,"_childRespawnCounter",180);F1Set(parent,"_childrenAlive",1);
-            // Declared body collision gate isolates child contact from boss damage;
+            // declared body collision gate isolates child contact from boss damage;
             // body steering, charge and its physical earlier ENEMY slot remain live.
             parent.GaleCollisionDisabled=true;
             var body=new GiantGhiniBossRoomEntity(parent);
@@ -32,7 +32,7 @@ public sealed partial class ValidationRoot
             var seed=_random.CaptureState();var rom=new SomariaRom(_saveData,seed,_currentRoom,3,160,64)
                 {CompanionDispatchEnabled=true,HostileEnemiesEnabled=true,HostilePartsEnabled=true,NativeGameKeysEnabled=true};
             rom.InitializeLinkGameplay();rom.InitializeLinkWalkingAnimation();rom[0xcc08]=0xad;
-            rom[0xcd16]=0;rom[0xcd17]=0xd0; // Actual Link camera-focus pointer.
+            rom[0xcd16]=0;rom[0xcd17]=0xd0; // actual Link camera-focus pointer.
             rom[AgesWramAddress.wWarpsDisabled]=1;rom[AgesWramAddress.wScrollMode]=0;
             Vector2 camera=-_entities.ToScreen(Vector2.Zero);rom[0xffaa]=(byte)camera.Y;rom[0xffac]=(byte)camera.X;
             const int bossAt=0xd080,at=0xd180;
@@ -108,7 +108,7 @@ public sealed partial class ValidationRoot
             _dialogue.ShowMessage("Giant child signal hold.",104);rom[0xcba0]=1;held=0;Step(2,Vector2.Zero);_dialogue.Close();rom[0xcba0]=0;
             FailIf(_entities.PlayerSwordDisabled||_entities.PlayerMovementDisabled,"Frozen child dispatch must leave no restrictions after Link clears their prior publication.");
             held=0x10;angle=8;
-            // A fresh key can store zero after subtraction; the next DEC wraps
+            // a fresh key can store zero after subtraction; the next DEC wraps
             // it to ff. Allow that original extension, already checked explicitly.
             for(int bound=0;bound<512&&child.State==ChildState.Attached;bound+=4)
             {

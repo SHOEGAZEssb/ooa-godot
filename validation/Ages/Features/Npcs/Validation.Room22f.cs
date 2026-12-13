@@ -31,7 +31,7 @@ public sealed partial class ValidationRoot
 
     private void ValidateRoom22fPostman()
     {
-        // Independent source expectations: scriptHelper.s:postmanScript,
+        // independent source expectations: scriptHelper.s:postmanScript,
         // bank0.interactionRunScript/interactionAnimateBasedOnSpeed, and
         // interactionAnimation5a5a6/5a60c (two 16-update frames each).
         List<string>? baseline = null;
@@ -207,7 +207,7 @@ public sealed partial class ValidationRoot
                 !host.InputDisabled || !_dialogue.IsOpen,
                 "Postman reward lost Stationery, room flag $20, held item, text, visibility, or input ownership: " +
                 $"{State()}, held={reward.Held}, object={reward.Record.TreasureObject}, text=${reward.Record.CompletionTextId:x4}.");
-            Step(2); // Force-state selection, then state04's pose initialization.
+            Step(2); // force-state selection, then state04's pose initialization.
             FailIf(!_player.IsHoldingItemTwoHands || reward.Position != _player.Position + Vector2.Up * 14,
                 "Postman reward did not hand off to Link's actual get-item update.");
             _dialogue.Close();
@@ -215,7 +215,7 @@ public sealed partial class ValidationRoot
             FailIf(host.HasState || host.InputDisabled || _player.CutsceneControlled || _player.IsHoldingItemTwoHands ||
                 _entities.Entities<GroundTreasurePickup>().Count != 0,
                 "Postman completion retained a runner, input lease, held pose, or treasure node.");
-            Animation(finalCalls + 2); // Two object updates precede the new treasure setting the room flag; flag suppression and scriptend do not run a tail
+            Animation(finalCalls + 2); // two object updates precede the new treasure setting the room flag; flag suppression and scriptend do not run a tail
             FailIf(motion.Visited.Count!=2||motion.MotionVisits!=84,
                 "Postman must publish exactly28 rightward and56 downward native movements.");
             var localJumps = trace.Entries.Where(e => e.Phase == CutsceneCommandTracePhase.Completed &&
@@ -305,7 +305,7 @@ public sealed partial class ValidationRoot
             bool completed = _saveData.HasRoomFlag(2, 0x2f, 0x20);
             if (batched)
             {
-                // Direct cancellation must release its own resources before
+                // direct cancellation must release its own resources before
                 // any room loader can provide blanket cleanup.
                 host.Cancel();
                 FailIf(host.HasState || host.InputDisabled || postman.ScriptButtonSensitive ||

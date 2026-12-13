@@ -30,7 +30,7 @@ public sealed partial class ValidationRoot
                 if (gate == 1)
                     for (int i = 0; i < 31; i++)
                         FailIf(!_rooms.TrySetTile(0x11,0xa0),"Pending state0 queue fixture must accept31 writes.");
-                // Declare only this owner's outgoing lifetime. Destination
+                // declare only this owner's outgoing lifetime. Destination
                 // parsing/preload is covered separately; no incoming puzzle
                 // controller may run inside the current native object pass.
                 if (gate == 2) _pushBlocks.BeginScreenTransition();
@@ -53,7 +53,7 @@ public sealed partial class ValidationRoot
                         if (gate == 2) { rom[0xcd00] = 8; rom[0xd140] = 2; }
                         else rom[0xcba0] = 1;
                     });
-                    // The scroll case declares only the outgoing block's
+                    // the scroll case declares only the outgoing block's
                     // update gate; destination graphics/preload are outside it.
                     if (gate != 2) rom.AdvanceTileGraphics();
                     string context = $"Pending$14 gate{gate}, batch={batch}, update{++update}";

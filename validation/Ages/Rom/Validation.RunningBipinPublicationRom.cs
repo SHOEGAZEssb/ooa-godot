@@ -17,7 +17,7 @@ public sealed partial class ValidationRoot
             int at=0xd040+_entities.InteractionSlot(actor.Node)*256;
             var native=new SomariaRom(_saveData,_random.CaptureState(),_currentRoom,0,120,104);
             native[at]=1;native[at+1]=0x28;native[at+11]=0x48;native[at+13]=0x48;native.AdvanceInteractions();
-            // Declared initialized patrol boundary; original handler runs its
+            // declared initialized patrol boundary; original handler runs its
             // real script/animation/collision tail, with a noninteractive stub.
             native.Word(at+0x18,0x45ef);
             Vector2 initial=new(x+(fractional?255/256f:0),72+(fractional?.5f:0));

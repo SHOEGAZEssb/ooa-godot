@@ -60,7 +60,7 @@ public sealed partial class ValidationRoot
                         if (intro.Stage == FrontendIntroStage.Temple && intro.State == 6 ||
                             intro.Stage == FrontendIntroStage.PreTitle && intro.State == 3)
                             FailIf(intro.FlashWhite != (rom[0xcbba] == 0), "Frontend white flash differs from native threshold comparison.");
-                        // The menu constructor starts its music at the transfer;
+                        // the menu constructor starts its music at the transfer;
                         // the native thread's initialization is checked below.
                         if (!rom.FileSelectHandoff)
                             FailIf(!sounds.Requests.SequenceEqual(rom.Sounds),
@@ -68,9 +68,9 @@ public sealed partial class ValidationRoot
                     });
                 }
                 Step(1, 8);
-                Step(100, 8); // Start remains blocked during the logo hold.
+                Step(100, 8); // start remains blocked during the logo hold.
                 Step(108);
-                Step(32, 8); // The logo fade blocks Start as well.
+                Step(32, 8); // the logo fade blocks Start as well.
                 FrontendIntroStage target = skipAt ?? FrontendIntroStage.Title;
                 for (int chunk = 0; chunk < 180 && intro.Stage != target; chunk++)
                     Step(32);
@@ -78,7 +78,7 @@ public sealed partial class ValidationRoot
                     $"ROM intro did not reach {target} within 6000 updates.");
                 if (skipAt is not null) Step(1, 8);
                 Step(8);
-                // Exercise the native $0960 countdown, fade, restart dispatch,
+                // exercise the native $0960 countdown, fade, restart dispatch,
                 // and boot again before transferring to file selection.
                 int titleRemaining = root._frontendIntro!.Counter;
                 Step(titleRemaining);
@@ -167,7 +167,7 @@ public sealed partial class ValidationRoot
                         if (expected == Page.EraseConfirm && rom[0xcbb4] == 3)
                             FailIf(screen.EraseHealth != rom.DisplayHearts(rom[0xff9a]),
                                 "Erase countdown differs from native file-display hearts.");
-                        // Stop at restartThisThread. New-game initialization
+                        // stop at restartThisThread. New-game initialization
                         // and its music belong to the destination owner.
                         FailIf(!sounds.Requests.Take(rom.Sounds.Count).SequenceEqual(rom.Sounds) ||
                             !rom.GameplayHandoff && sounds.Requests.Count != rom.Sounds.Count,
@@ -183,45 +183,45 @@ public sealed partial class ValidationRoot
                             rom.SavedByte(slot, address) != rom.SavedByte(slot, address, backup: true),
                             $"Menu slot ${slot:x2}: persisted byte ${address:x4} differs from native primary/backup.");
                 }
-                Press(0xc0); // Up takes priority over Down; wrap to bottom.
-                Press(0x30); // Left before Right.
+                Press(0xc0); // up takes priority over Down; wrap to bottom.
+                Press(0x30); // left before Right.
                 Press(0x10);
-                Press(0x10); // A clamped choice makes no extra sound.
+                Press(0x10); // a clamped choice makes no extra sound.
                 Press(0x40); Press(0x40); Press(0x40);
-                Press(1); // Empty file -> new-file choices.
-                Press(1); // Initialization must consume input.
-                Press(0xc1); // Down before Up/A.
+                Press(1); // empty file -> new-file choices.
+                Press(1); // initialization must consume input.
+                Press(0xc1); // down before Up/A.
                 Press(0x40);
-                Press(0x06); // Back, then repeat the entry.
+                Press(0x06); // back, then repeat the entry.
                 Step(); Press(1); Step(); Press(1); Step();
-                Press(0x11); // Right before A in the name dispatcher.
+                Press(0x11); // right before A in the name dispatcher.
                 Step(39, held: 0x10);
-                Step(1, held: 0x10); // Autofire at $28.
-                Step(8, held: 0x10); // Repeat every four original updates.
+                Step(1, held: 0x10); // autofire at $28.
+                Step(8, held: 0x10); // repeat every four original updates.
                 Press(4); Press(1); Press(2); Press(1);
-                Press(8); Press(8); // Select OK, then commit.
+                Press(8); Press(8); // select OK, then commit.
                 Step(); Step();
                 CompareSave(0);
                 Press(1);
-                Press(0x31); // Right before Left/A.
-                Press(0x15); // Select backs out before movement/A.
+                Press(0x31); // right before Left/A.
+                Press(0x15); // select backs out before movement/A.
                 Press(1);
-                Press(0x20); Press(0x20); Press(0x20); // Clamp at zero.
+                Press(0x20); Press(0x20); Press(0x20); // clamp at zero.
                 Press(0x10); Press(0x10); Press(0x10); Press(0x10); Press(0x10);
-                Press(2); // Cancel and reload to discard unsaved speed.
+                Press(2); // cancel and reload to discard unsaved speed.
                 Press(1); Step();
                 FailIf(root._mainMenuScreen!.TextSpeed != 2, "Canceling message speed persisted unsaved settings.");
                 Press(2);
-                Press(0xc1); // Up to bottom still falls through to A: Copy.
+                Press(0xc1); // up to bottom still falls through to A: Copy.
                 Press(1); Press(0x80); Press(1);
-                Press(0x40); Press(0x80); // Destination skips the source.
+                Press(0x40); Press(0x80); // destination skips the source.
                 Press(1); Press(3); Press(2); // B wins; return to source.
                 Press(1); Press(1); Press(0x10); Press(1);
                 Step(); CompareSave(1);
-                Press(0x40); Press(0x10); Press(1); // Erase.
+                Press(0x40); Press(0x10); Press(1); // erase.
                 Press(1); Press(0x80); Press(0x80); Press(1);
                 Press(3); Press(1); Press(0x10); Press(1);
-                Step(25, pressed: 0xff); // Input is ignored during erase.
+                Step(25, pressed: 0xff); // input is ignored during erase.
                 FailIf(!root.FileSlotExists(1, OracleGame.Ages), "Erase deleted SRAM before its zero-heart completion update.");
                 Step();
                 FailIf(root.FileSlotExists(1, OracleGame.Ages), "Erase completion retained the destination file.");
@@ -229,12 +229,12 @@ public sealed partial class ValidationRoot
                     FailIf(rom.SavedByte(1, address) != 0 || rom.SavedByte(1, address, backup: true) != 0,
                         $"Erase retained native primary/backup byte ${address:x4}.");
                 Step(); CompareSave(0);
-                // Re-enter copy after erase; an empty source must reject A.
+                // re-enter copy after erase; an empty source must reject A.
                 Press(0x40); Press(1); Step(); Press(0x80); Press(0x80); Press(1);
                 FailIf(menu.CurrentPage != Page.CopySource, "An erased copy source was accepted.");
                 Press(0x80); Press(0x80); Press(1); Step();
                 Press(1); Press(0x10); Press(0x10); Press(1);
-                CompareSave(0); // Save the speed before the gameplay fade.
+                CompareSave(0); // save the speed before the gameplay fade.
                 Step(31, pressed: 0xff);
                 FailIf(!menu.IsActive || rom.GameplayHandoff, "File start completed before the palette stop was observed.");
                 Step();

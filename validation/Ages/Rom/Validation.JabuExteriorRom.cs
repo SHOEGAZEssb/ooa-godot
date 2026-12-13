@@ -76,7 +76,7 @@ public sealed partial class ValidationRoot
             LoadValidationRoom(2,0x90);Step(3);FailIf(exterior.Opening,"Jabu opening repeated after completion.");
             _saveData.SetRoomFlag(2,0x90,2,false);LoadValidationRoom(2,0x90);Step(3);exterior.Cancel();
             FailIf(exterior.Opening||_entities.RuntimeState.ReadWramByte(AgesWramAddress.wMenuDisabled)!=0,"Jabu cancellation retained menu/object masks.");
-            // Destination state zero runs during scrolling, then stays frozen.
+            // destination state zero runs during scrolling, then stays frozen.
             // Re-entry after opening must retire $0a before event binding.
             foreach(bool opened in new[]{false,true})
             {

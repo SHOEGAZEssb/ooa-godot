@@ -1,9 +1,7 @@
 
 namespace Oracles;
 
-/// <summary>
-/// Native Link statue $6b:$0e and its finished-game $15 placement.
-/// </summary>
+/// <summary>Native Link statue $6b:$0e and its finished-game $15 placement.</summary>
 internal sealed class MakuLinkStatueRoomEntity
     : NpcCharacterRoomEntityAdapter, IFixedRoomEntity, IRoomBlocker, IRoomEntityLifetime,
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, IScreenTransitionPreloadRoomEntity

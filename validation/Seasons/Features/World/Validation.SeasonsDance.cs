@@ -25,7 +25,7 @@ public sealed partial class ValidationRoot
                 {
                     if (visit != 0) EnterSeasonsDance(s, app, batched);
                     var leader = s.Entities.EntityAdapters<SeasonsDanceRoomEntity>().Single(actor => actor.ReadByte(0x42) == 1);
-                    // Begin on real open floor southeast of the leader, then walk into talk range.
+                    // begin on real open floor southeast of the leader, then walk into talk range.
                     s.Link.WarpTo(new(136, 104)); s.Link.Face(Vector2I.Up);
                     int guard = 0;
                     while (s.Entities.FindTalkTarget(s.Link) != leader.Npc && guard++ < 120) app.Step(1, Vector2.Up);
@@ -102,7 +102,7 @@ public sealed partial class ValidationRoot
                     !saved!.HasTreasure(TreasureId.Boomerang) || saved.ReadField("wNumTimesPlayedSubrosianDance") != 1 ||
                     !saved.HasRoomFlag(3, 0x95, 0x80) || !root.FileSlotSnapshot(0, OracleGame.Seasons).SequenceEqual(disk),
                     "Dance completion must survive explicit serialization and leave disk untouched until an explicit save.");
-                // Cancellation while the native Link handler owns movement must release both owners.
+                // cancellation while the native Link handler owns movement must release both owners.
                 EnterSeasonsDance(s, app, batched);
                 var last = s.Entities.EntityAdapters<SeasonsDanceRoomEntity>().Single(actor => actor.ReadByte(0x42) == 1);
                 last.WriteByte(0x44, 3); last.WriteByte(0x45, 2);

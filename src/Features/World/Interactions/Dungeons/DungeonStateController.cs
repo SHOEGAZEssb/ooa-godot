@@ -1,10 +1,7 @@
 
 namespace Oracles;
 
-/// <summary>
-/// Shared INTERAC_DUNGEON_EVENTS state consumers layered around the
-/// shared rotating-cube state.
-/// </summary>
+/// <summary>Shared INTERAC_DUNGEON_EVENTS state consumers layered around the shared rotating-cube state.</summary>
 internal sealed partial class DungeonStateController : Node2D,
     IRoomEntity, IFixedRoomEntity, IColoredCubePuzzleStateSource,
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
@@ -81,7 +78,7 @@ internal sealed partial class DungeonStateController : Node2D,
 
     private void PublishTrigger(bool active)
     {
-        // Both handlers replace all of wActiveTriggers, not just bit zero.
+        // both handlers replace all of wActiveTriggers, not just bit zero.
         for (int bit = 0; bit < 8; bit++)
             _setTrigger(bit, bit == 0 && active);
     }

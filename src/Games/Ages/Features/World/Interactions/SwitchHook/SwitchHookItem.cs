@@ -68,7 +68,7 @@ internal partial class SwitchHookItem : TransitionOffsetNode2D
     internal void NotifyObjectCollision(Vector2? clinkPosition = null)
     {
         _objectCollisionPending = true;
-        // Collision runs after interactions. INTERAC_CLINK's state0 must
+        // collision runs after interactions. INTERAC_CLINK's state0 must
         // wait for the next interaction pass before becoming visible/audible.
         if (clinkPosition is { } point)
             _controller!.CreateClink(point, initializeOnUpdate: true);
@@ -262,7 +262,7 @@ internal partial class SwitchHookItem : TransitionOffsetNode2D
     private int ChainComponent(float hook, float link, int offset)
     {
         int position = (int)hook >= 0xf8 ? 0 : (int)hook;
-        // Source uses the borrow bit as a signed ninth bit before two shifts.
+        // source uses the borrow bit as a signed ninth bit before two shifts.
         return (((position - (int)link) >> 2) * _chainCounter + (int)link + offset) & 0xff;
     }
     public override void _Draw()

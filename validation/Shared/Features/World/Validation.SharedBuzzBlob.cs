@@ -24,7 +24,7 @@ public sealed partial class ValidationRoot
         link.Inventory.EquipA(TreasureId.Bombs);
         link.Inventory.EquipB(0);
         var rom = SharedNativeEnemyReference(session.Rooms, link, EnemyId.Buzzblob);
-        rom[0xd008] = 1; // Facing right.
+        rom[0xd008] = 1; // facing right.
         rom[0xd009] = 8;
         void Step(int count, bool press = false)
         {
@@ -44,7 +44,7 @@ public sealed partial class ValidationRoot
         link.WarpTo(floor + Vector2.Right * 32);
         rom.Word(0xd00c, (int)link.Position.X * 256);
         var bomb = entities.Entities<BombEffect>().Single();
-        // The last fuse frame ($09) precedes the explosion marker. Stage one
+        // the last fuse frame ($09) precedes the explosion marker. Stage one
         // target just off-center so a wrong recoil angle is observable too.
         for (int wait = 0; wait < 128 && !(bomb.AnimationFrame == 9 && bomb.AnimationCounter == 2); wait++) Step(1);
         FailIf(bomb.State != BombState.Grounded || bomb.AnimationFrame != 9 || bomb.AnimationCounter != 2,

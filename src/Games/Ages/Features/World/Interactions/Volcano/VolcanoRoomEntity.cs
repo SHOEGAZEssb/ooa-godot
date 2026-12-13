@@ -80,7 +80,7 @@ internal sealed class VolcanoRoomEntity : RoomEntityAdapter<Node2D>, IFixedRoomE
         int xOffset = (_random.Next().Value & 15) - 8;
         // getFreePartSlot scans $d0..$df after both RNG calls, even when full.
         if (!_freePartSlot()) return;
-        // Interactions follow the part pass: the new rock starts next update.
+        // interactions follow the part pass: the new rock starts next update.
         spawns.Add(new VolcanoRockSpawn(Entity.Position + new Vector2(xOffset, 0)));
     }
 
@@ -89,7 +89,7 @@ internal sealed class VolcanoRoomEntity : RoomEntityAdapter<Node2D>, IFixedRoomE
         if (Finished || State != 0) return;
         if (_record.SubId == 0x13)
         {
-            // Direct wRoomLayout writes leave the already rendered waterfall intact.
+            // direct wRoomLayout writes leave the already rendered waterfall intact.
             foreach (int position in new[] { 0x14, 0x15, 0x24, 0x25, 0x34, 0x35 })
                 _room.SetPositionTileAndCollision(new((position & 15) * 16 + 8, (position >> 4) * 16 + 8),
                     (byte)_data.Constant("lava-tile"), null, 0, preserveRenderedTile: true);
@@ -102,7 +102,7 @@ internal sealed class VolcanoRoomEntity : RoomEntityAdapter<Node2D>, IFixedRoomE
         if (_record.SubId == 0x06)
         {
             var child = new VolcanoHandlerSpawn(_record with { SubId = 0xb2 });
-            // The checked attempt precedes interactionDelete. Retain this
+            // the checked attempt precedes interactionDelete. Retain this
             // parent's physical slot until the real allocation has completed.
             if (_createInteraction is not null) _createInteraction(child);
             else spawns.Add(child);

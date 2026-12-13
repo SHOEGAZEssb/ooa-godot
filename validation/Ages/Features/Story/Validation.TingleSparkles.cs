@@ -15,7 +15,7 @@ public partial class ValidationRoot
             void Step(int count = 1) => StepGameplayUpdates(count, Vector2.Zero, batched: batched);
             Step();
             var tingle = _entities.Entities<TingleRoomEntity>().Single();
-            // Arrange only the balloon prerequisite; all subsequent actor and
+            // arrange only the balloon prerequisite; all subsequent actor and
             // child timing runs through the actual application update loop.
             FailIf(!_entities.ApplySwordHit(new Rect2(tingle.Npc.Position - new Vector2(4,4), new(8,8)),
                 tingle.Npc.Position, 1, EnemyKnockbackStrength.Normal, itemZ: tingle.CollisionZ),
@@ -38,7 +38,7 @@ public partial class ValidationRoot
                 occupants.Add(occupant);
                 add(occupant);
             }
-            // Finished native owners release allocation before node cleanup.
+            // finished native owners release allocation before node cleanup.
             foreach (var occupant in occupants.TakeLast(capacity)) occupant.Finished = true;
             _sound.WriteNativeAllocationAlias(0xc049, 0);
             int failedAngles = 0;
@@ -91,7 +91,7 @@ public partial class ValidationRoot
             Step(2);
             FailIf(_entities.Entities<InteractionSparkleEffect>().Count != 0,
                 "Room replacement must retire sparkle ownership before the next repeated fixture.");
-            // Cancellation must release an active child as well as a finished
+            // cancellation must release an active child as well as a finished
             // one, without leaking its native slot into the replacement room.
             _entities.Spawn<InteractionSparkleEffect>(new TingleKoolooSparkleSpawn(
                 new(40,40), 0x10, new TingleDatabase().KoolooSparkleVisual));

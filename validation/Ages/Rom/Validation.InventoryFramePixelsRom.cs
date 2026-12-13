@@ -31,7 +31,7 @@ public sealed partial class ValidationRoot
         Span<byte> spriteFlags = stackalloc byte[160];
         for (int y = 0; y < 144; y++)
         {
-            // Decode each selected OBJ row once. Transparent and offscreen
+            // decode each selected OBJ row once. Transparent and offscreen
             // entries still consume one of the first ten scanline slots; an
             // opaque winner blocks later entries even when BG priority hides it.
             spriteOam.Fill(-1);
@@ -77,7 +77,7 @@ public sealed partial class ValidationRoot
                 int sourceY = window ? y - wy : (y + scy) & 0xff;
                 int map = (window ? (lcdc & 0x40) != 0 : (lcdc & 0x08) != 0) ? 0x9c00 : 0x9800;
                 map += sourceY / 8 * 32 + sourceX / 8;
-                // No native execution occurs during a comparison. BG bytes and
+                // no native execution occurs during a comparison. BG bytes and
                 // palettes can be shared across the pixels of this tile row.
                 if (map != previousMap || (sourceY & 7) != previousRow)
                 {
@@ -100,7 +100,7 @@ public sealed partial class ValidationRoot
                     ((pixels[offset + 2] * 31 + 127) / 255) << 10;
                 if (additiveFade.HasValue)
                 {
-                    // Apply the configured scene material to the actual composed
+                    // apply the configured scene material to the actual composed
                     // image. This verifies CPU composition and additive colors;
                     // it does not execute GPU output or PPU publication timing.
                     observed = 0;

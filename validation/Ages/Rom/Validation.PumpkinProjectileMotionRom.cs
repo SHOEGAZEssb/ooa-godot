@@ -23,11 +23,11 @@ public sealed partial class ValidationRoot
             if(entry==2)_currentRoom.SetPositionTileAndCollision(initial,_currentRoom.GetMetatile(initial),0xff,0);
             var root=_entities.Spawn<PumpkinHeadProjectile>(new PumpkinHeadProjectileSpawn(initial,angle,sub,z));
             var rootAdapter=_entities.EntityAdapters<PumpkinHeadProjectileRoomEntity>().Single();F1Parts.Release(rootAdapter); F1Parts.Bind(rootAdapter, slot);
-            if(fractional)root.Position+=new Vector2(.25f,.5f); // Declared retained state0 words after fresh allocation.
+            if(fractional)root.Position+=new Vector2(.25f,.5f); // declared retained state0 words after fresh allocation.
             var seed=_random.CaptureState();var native=new SomariaRom(_saveData,seed,_currentRoom,0,120,144)
                 {HostilePartsEnabled=true,PostObjectCollisionsEnabled=false};
             native.InitializeLinkGameplay();native[0xcd00]=0;native[AgesWramAddress.wWarpsDisabled]=1;
-            native[0xcc08]=0xa6; // Original partData[$42] graphics header.
+            native[0xcc08]=0xa6; // original partData[$42] graphics header.
             int rootAt=0xd0c0+slot*256;native[rootAt]=1;native[rootAt+1]=0x42;native[rootAt+2]=(byte)sub;native[rootAt+9]=(byte)angle;
             native.Word(rootAt+10,(int)(root.Position.Y*256));native.Word(rootAt+12,(int)(root.Position.X*256));native[rootAt+15]=unchecked((byte)z);
             var available=(slot==0?new[]{1,2}:new[]{0,1}).Take(capacity).ToHashSet();

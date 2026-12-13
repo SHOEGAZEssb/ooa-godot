@@ -35,7 +35,7 @@ public sealed partial class ValidationRoot
             _entities.AddEntity(observer);
             StepGameplayUpdates(2, Vector2.Zero, batched: batch);
             FailIf(observations != 2, "Both moving push-block updates must run.");
-            // Each synchronized child owns its movement dispatch and must
+            // each synchronized child owns its movement dispatch and must
             // keep writing even when the reserved parent object is cancelled.
             _pushBlocks.Cancel();
             Stage();

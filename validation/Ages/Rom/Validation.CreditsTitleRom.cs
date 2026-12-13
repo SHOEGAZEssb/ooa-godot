@@ -27,7 +27,7 @@ public sealed partial class ValidationRoot
             rom.LoadCutsceneGraphics(0x2c,0x9e);
             for(int address=0xd000;address<0xd080;address++)rom[address]=0;
             rom[0xcc03]=1;rom[0xcd16]=0;rom[0xcd17]=0xd0;
-            // Enter the actual last flash update, then follow the native09
+            // enter the actual last flash update, then follow the native09
             // closeup -> native0a handoff. These are fixture inputs only.
             foreach(var pair in new[]{(0xc2ef,9),(0xcbc1,1),(0xcbc2,8),(0xcbb3,14),(0xcbba,1),(0xcbc3,255),(0xcbc4,255),(0xcbc5,255)})
             {_runtimeState.SetWramByte(pair.Item1,(byte)pair.Item2);rom[pair.Item1]=(byte)pair.Item2;}

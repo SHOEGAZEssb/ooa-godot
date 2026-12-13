@@ -37,7 +37,7 @@ internal sealed class BladeTrapRoomEntity : CombatEnemyRoomEntityAdapter<BladeTr
     public override void HandleLinkContact(Player player)
     {
         if (!Entity.CollisionEnabled || !player.EnemyContactHeightOverlaps(0)) return;
-        // Collision row $13 uses effect $06 for every shield level. The
+        // collision row $13 uses effect $06 for every shield level. The
         // enemy receives no damage/knockback; Link receives LINKDMG_$14.
         if (player.IsUsingShield && CombatDescriptor.Combat.Intersects(player.ShieldCollisionBounds))
         {

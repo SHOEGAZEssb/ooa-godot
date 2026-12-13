@@ -19,7 +19,7 @@ public sealed partial class ValidationRoot
             {
                 display[0xc48a] = 0x0f; display[0xc48c] = 0xf0;
                 for (int offset = 0; offset < 0x80; offset++) display.SetBankByte(2, 0xdf80 + offset, 0x55);
-                display.Call(entry, 3); // Linked state2 / returning state6 use the same func_6fb0 display tail.
+                display.Call(entry, 3); // linked state2 / returning state6 use the same func_6fb0 display tail.
                 FailIf(display[0xcbe7] != 0xff || display[0xc48a] != 0 || display[0xc48c] != 0,
                     $"Native Maku display entry ${entry:x4} must hide HUD and move the room BG to scanline $00.");
                 for (int offset = 0; offset < 0x80; offset++)

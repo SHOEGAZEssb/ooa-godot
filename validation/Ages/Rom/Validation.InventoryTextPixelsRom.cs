@@ -100,7 +100,7 @@ public sealed partial class ValidationRoot
             if (!questPage) _inventory.GiveTreasure(fixture.Item1, fixture.Item2);
             if (sharedSlots)
             {
-                // Grant the earlier table rows after the winning row. The
+                // grant the earlier table rows after the winning row. The
                 // display's source order, rather than collection order, must
                 // decide the slot's final text key.
                 int[] predecessors = fixture.Item3 switch
@@ -150,7 +150,7 @@ public sealed partial class ValidationRoot
                 for (int shade = 0; shade < 4; shade++)
                     FailIf(rom.HudColor(true, 7, shade) != colors[shade],
                         $"Inventory PALH_0a overwrote retained OBJ7 shade {shade}.");
-            rom.AdvanceText(); // Initialization clears the retained text strip.
+            rom.AdvanceText(); // initialization clears the retained text strip.
             var sounds = _sound.AttachPlayRequestAudit(); rom.ClearSounds();
             int update = 0, states = 0, lastFrameTextState = -1;
             bool replayingText = false;
@@ -166,7 +166,7 @@ public sealed partial class ValidationRoot
                     if (compareFramePixels) rom.PublishHudGraphics();
                     rom.AdvanceText(); edge = 0; update++;
                     if (rom[0xcba1] == 2) states |= 1 << rom.TextState;
-                    // Full-width name replay can shift the staging buffer
+                    // full-width name replay can shift the staging buffer
                     // without uploading it. Compare the published VRAM bytes,
                     // not w7TextGfxBuffer before its next native DMA request.
                     byte[] glyphs = Enumerable.Range(0, 512).Select(offset => rom.MapGfx(1, 0x9200 + offset)).ToArray();
@@ -195,7 +195,7 @@ public sealed partial class ValidationRoot
                     }
                     FailIf(!sounds.Requests.SequenceEqual(rom.Sounds),
                         $"{context} update={update}: ordered text/menu sounds differ.");
-                    // Text-strip pixels still compare every update. During
+                    // text-strip pixels still compare every update. During
                     // long replay, sample complete layers at state boundaries
                     // and character intervals; transitions/input compare fully.
                     if (compareFramePixels && (!replayingText || rom.TextState != lastFrameTextState || update % 8 == 0))
@@ -213,7 +213,7 @@ public sealed partial class ValidationRoot
                 // for ring-box contents and stores ring | $c0 as the text key.
                 int selectedSlot = ringSlots ? 16 + fixture.Item3 % 5 : fixture.Item3;
                 for (int slot = 0; slot < selectedSlot; slot++) { Step(1, 0x10); Step(1); }
-                Step(1); // Page completion itself does not dispatch the slot's text.
+                Step(1); // page completion itself does not dispatch the slot's text.
                 if (ringSlots) FailIf(rom[0xcbd1] != selectedSlot || rom[0xcbbb] != (0xc0 | fixture.Item3) ||
                     _inventoryScreen.ActiveCursor != selectedSlot || _inventoryScreen.ActiveTextKey != (0xc0 | fixture.Item3),
                     context + ": ring slot did not dispatch its native $c0-$ff text key.");
@@ -229,23 +229,23 @@ public sealed partial class ValidationRoot
                 for (int essence = 0; essence < fixture.Item2; essence++) { Step(1, 0x80); Step(1); }
             if (submenuTexts)
             {
-                if (retainedText) Step(43); // Enter with the original item description already scrolling.
-                Step(1, 1); Step(40); // Actual A input, initialization and panel expansion.
+                if (retainedText) Step(43); // enter with the original item description already scrolling.
+                Step(1, 1); Step(40); // actual A input, initialization and panel expansion.
                 int option = fixture.Item1 == 0x11 ? fixture.Item3 - 1 : fixture.Item3;
                 for (int index = 0; index < option; index++) { Step(1, 0x10); Step(1); }
                 Step(2);
-                // Source treasureDisplayData seed keys $32-$36; state 2 adds
+                // source treasureDisplayData seed keys $32-$36; state 2 adds
                 // five for Shooter. Song keys are $42-$44.
                 int textKey = fixture.Item1 == 0x11 ? 0x42 + option :
                     (fixture.Item1 == 0x0f ? 0x37 : 0x32) + option;
                 FailIf(rom[0xcbcd] != 2 || rom[0xcbce] != 2 || rom[0xcbbb] != textKey ||
                     !_inventoryScreen.ItemSubmenuReady || _inventoryScreen.ActiveTextKey != textKey,
                     $"{context}: selected submenu option did not dispatch its native text key, menu=${rom[0xcbcd]:x2}/${rom[0xcbce]:x2}, native=${rom[0xcbbb]:x2}, runtime=${_inventoryScreen.ActiveTextKey:x2}, ready={_inventoryScreen.ItemSubmenuReady}, expected=${textKey:x2}.");
-                states = 0; // Require this option's complete cycle, not earlier item/option text.
+                states = 0; // require this option's complete cycle, not earlier item/option text.
             }
             bool emptyText = passivePage && (fixture.Item1 == 0x41 && fixture.Item2 == 12 ||
                 fixture.Item1 == 0x4c && fixture.Item2 == 1);
-            // All records exercise centering and the exact first scroll. One
+            // all records exercise centering and the exact first scroll. One
             // record per dispatch kind additionally completes the state cycle;
             // essence replay has distinct streams and retains every variant.
             bool replayText = !missingEssences && !emptyText &&
@@ -257,7 +257,7 @@ public sealed partial class ValidationRoot
                 replayingText = true;
                 int began = update;
                 while ((states & 0x1e) != 0x1e && update - began < 1600) Step(8);
-                Step(8); // Cross the next character boundary after entering replay.
+                Step(8); // cross the next character boundary after entering replay.
                 replayingText = false;
             }
             FailIf(replayText && (states & 0x1e) != 0x1e,
@@ -268,11 +268,11 @@ public sealed partial class ValidationRoot
                     for (int essence = 1; essence < 8; essence++) { Step(1, 0x80); Step(43); }
                 if (!essenceReplay && !missingEssences)
                 {
-                    Step(1, 0x10); Step(textUpdates); // Present/past blurb.
-                    Step(1, 0x80); Step(textUpdates); // Source heart-piece count text.
-                    Step(1, 0x80); Step(textUpdates); // Save screen label without activating it.
-                    Step(1, 0x40); Step(3); // Repeated heart-piece selection.
-                    Step(1, 0x20); Step(3); // Return ownership to essences before reopening.
+                    Step(1, 0x10); Step(textUpdates); // present/past blurb.
+                    Step(1, 0x80); Step(textUpdates); // source heart-piece count text.
+                    Step(1, 0x80); Step(textUpdates); // save screen label without activating it.
+                    Step(1, 0x40); Step(3); // repeated heart-piece selection.
+                    Step(1, 0x20); Step(3); // return ownership to essences before reopening.
                 }
                 else { Step(1, 0x80); Step(3); Step(1, 0x40); Step(3); }
             }
@@ -283,16 +283,16 @@ public sealed partial class ValidationRoot
             else if (submenuTexts)
             {
                 Step(1, 0x10); Step(3); Step(1, 0x20); Step(43);
-                Step(1, 8); Step(12); // Start confirms; item swap clears the strip.
+                Step(1, 8); Step(12); // start confirms; item swap clears the strip.
                 FailIf(_inventoryScreen.ItemSubmenuActive || rom[0xcbcd] != 1 ||
                     _inventory.EquippedA != rom[0xc689] || _inventory.StorageItemAt(0) != rom[0xc68a],
                     context + ": submenu confirmation equipment/ownership differs.");
             }
             else
             {
-                Step(1, 0x10); Step(12); // Empty slot clears the complete strip.
-                Step(1, 0x20); Step(3); // Repeated selection resets the source pause.
-                Step(1, 1); Step(12); // Equipping clears text before its next selection.
+                Step(1, 0x10); Step(12); // empty slot clears the complete strip.
+                Step(1, 0x20); Step(3); // repeated selection resets the source pause.
+                Step(1, 1); Step(12); // equipping clears text before its next selection.
             }
             _inventoryMenu.CloseImmediatelyForValidation();
             cases++;

@@ -13,7 +13,7 @@ public sealed partial class ValidationRoot
             !native.CookPaths.Select(path => path.Angle).SequenceEqual(new[] { 0x18, 0x0a, 0x02, 0x14, 0x06, 0x18 }),
             "Tokay native movement tables changed from the clean-US source.");
 
-        // The native catch helper uses inclusive byte-coordinate rectangles,
+        // the native catch helper uses inclusive byte-coordinate rectangles,
         // including corners and high-byte truncation, before movement.
         FailIf(!WildTokayGameEvent.CanParticipantCatch(new Vector2(40, 40), new Vector2(50, 50)) ||
             !WildTokayGameEvent.CanParticipantCatch(new Vector2(40.5f, 40), new Vector2(50.9f, 30)) ||
@@ -46,9 +46,9 @@ public sealed partial class ValidationRoot
         digging.Cancel();
         _dialogue.Close();
 
-        // Linked Rosa escape runs through ValidateTokayEscapePublicationRom.
+        // linked Rosa escape runs through ValidateTokayEscapePublicationRom.
 
-        // Vine proximity, script and reaction are covered by
+        // vine proximity, script and reaction are covered by
         // ValidateTokayVineScriptRom and the admission regression.
 
         // Shield handoffs run through ValidateTokayShieldScriptRom.

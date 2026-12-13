@@ -180,7 +180,7 @@ public sealed partial class ValidationRoot
             SetEnemyStatusByte(enemy, nameof(EnemyCharacter.KnockbackCounter), mode == "normal" ? 9 : 0x89);
             rom[0xd0ac] = (byte)angle;
             rom[0xd0ad] = (byte)(mode == "normal" ? 9 : 0x89);
-            // These are declared post-collision signals, not a substitute for
+            // these are declared post-collision signals, not a substitute for
             // the separate native collision-table/weapon regressions.
             enemy.DeferNativeHitStatus();
             rom[0xd0aa] = 0x80;
@@ -251,7 +251,7 @@ public sealed partial class ValidationRoot
                 byte interactionDefeats = 0;
                 _entities.AddEntity(new ItemPhaseValidationEntity(() =>
                 {
-                    // With no ENEMY registration this logical observer runs
+                    // with no ENEMY registration this logical observer runs
                     // in the real INTERACTION phase, after the PART walk.
                     interactionCount = _entities.RoomEnemyCount;
                     interactionDefeats = _entities.ActiveRoomDefeatBitset;
@@ -277,7 +277,7 @@ public sealed partial class ValidationRoot
                 }
                 void Step(int count = 1) => StepGameplayUpdates(count, Vector2.Zero, batched: batched, afterUpdate: () =>
                 {
-                    // Reuse the same per-update comparisons as live recovery.
+                    // reuse the same per-update comparisons as live recovery.
                     rom.Update(_entities.FrameCounter, _player.Position);
                     OracleRandomState state = _random.CaptureState();
                     FailIf(state.Rng1 != rom[0xff94] || state.Rng2 != rom[0xff95] ||

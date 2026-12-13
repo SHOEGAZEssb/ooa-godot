@@ -1,7 +1,9 @@
 namespace Oracles;
 
+/// <summary>Draws foreground room tiles separately from the background layer.</summary>
 public partial class RoomPriorityView : Node2D
 {
+    /// <inheritdoc/>
     public override void _Ready()
     {
         Material = new ShaderMaterial { Shader = new Shader { Code = """
@@ -13,6 +15,7 @@ public partial class RoomPriorityView : Node2D
             """ } };
     }
 
+    /// <inheritdoc/>
     public override void _Draw()
     {
         var room = GetParent<RoomView>();

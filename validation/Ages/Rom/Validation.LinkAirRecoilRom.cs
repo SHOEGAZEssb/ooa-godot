@@ -56,7 +56,7 @@ public sealed partial class ValidationRoot
                         context + ": recoil/invincibility, health or Heart Ring movement eligibility differs.");
                     FailIf(_saveData.ReadWramByte(0xc65f) != rom[0xc65f] || _saveData.ReadWramByte(0xc660) != rom[0xc660] ||
                         _inventory.HasTreasure(TreasureId.HeartRefill) != ((rom[0xc69f] & 2) != 0), context + ": refill treasure/maturity differs.");
-                    // The declared contact caller and HUD interpolation have
+                    // the declared contact caller and HUD interpolation have
                     // separate fixtures. All ensuing jump/landing cues execute.
                     FailIf(!sounds.Requests.Where(id => id is not (SoundId.SndText or SoundId.SndGainHeart or SoundId.SndDamageLink))
                         .SequenceEqual(rom.Sounds.Where(id => id != SoundId.SndDamageLink)), context + ": movement/item cue order differs.");

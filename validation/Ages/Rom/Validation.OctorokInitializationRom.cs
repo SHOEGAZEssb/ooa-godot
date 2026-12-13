@@ -23,7 +23,7 @@ public sealed partial class ValidationRoot
         {
             ReinitializeGameplayForValidation(); LoadValidationRoom(0, 0x33); _entities.Clear();
             _inventory.SetScriptedEquippedItems(0, 0);
-            // A declared clear floor isolates initialization from terrain AI.
+            // a declared clear floor isolates initialization from terrain AI.
             byte floor = Enumerable.Range(0, _currentRoom.HeightInTiles)
                 .SelectMany(y => Enumerable.Range(0, _currentRoom.WidthInTiles)
                     .Select(x => _currentRoom.GetTerrainInfo(new(x * 16 + 8, y * 16 + 8))))
@@ -51,7 +51,7 @@ public sealed partial class ValidationRoot
                 $"Octorok $09:${sub:x2} construction must remain hidden/state0 without consuming RNG.");
             native[0xd080] = 1; native[0xd081] = 9; native[0xd082] = (byte)sub;
             native.Word(0xd08a, 0x4880); native.Word(0xd08c, 0x5040);
-            // Native seed producer's published target is a declared input;
+            // native seed producer's published target is a declared input;
             // its animation/lifetime is not being compared by this scenario.
             if (lure?.ScentTarget is { } target)
             {
@@ -105,7 +105,7 @@ public sealed partial class ValidationRoot
             }
         }
 
-        // Common initialization precedes ecom_checkHazards. Water/lava
+        // common initialization precedes ecom_checkHazards. Water/lava
         // delete before the species draw; a hole retains state0 and therefore
         // takes the common draw again on the next admitted visit.
         foreach (byte tile in new byte[] { 0xfa, 0xe4, 0xf3 })
@@ -134,7 +134,7 @@ public sealed partial class ValidationRoot
             _entities.Clear();
         }
 
-        // Explicit preload entry: the native state-zero walk executes with
+        // explicit preload entry: the native state-zero walk executes with
         // scroll mode $02. Repeated preload must share the same guarded path.
         foreach (int sub in new[] { 0, 1, 2 })
         {

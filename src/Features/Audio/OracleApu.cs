@@ -2,9 +2,8 @@
 namespace Oracles;
 
 /// <summary>
-/// Four shared CGB voices, clocked even when the sound sequencer is disabled.
-/// Register semantics target CGB-D/E, including its envelope-write behavior.
-/// Timed mixer edges are band-limited before sampling and the CGB HPF.
+/// Four CGB-D/E voices run even with the sequencer off. Mixer edges are band-limited before sampling and
+/// high-pass filtering.
 /// </summary>
 internal sealed class OracleApu
 {
@@ -57,7 +56,7 @@ internal sealed class OracleApu
 
     internal void Write(int address, int value)
     {
-        // Register writes, oscillator edges and frame-sequencer changes are
+        // register writes, oscillator edges and frame-sequencer changes are
         // the only writers of mixer inputs. CPU instruction boundaries alone
         // cannot change the analog level or add a resampler impulse.
         _mixerDirty = true;
@@ -89,7 +88,7 @@ internal sealed class OracleApu
                 voice.DacEnabled = (value & 0x80) != 0;
                 if (!voice.DacEnabled) voice.Enabled = false;
             }
-            // The original driver only writes NR10=$08 (sweep disabled).
+            // the original driver only writes NR10=$08 (sweep disabled).
             else if (index == 0 && value != 8 && value != 0)
                 throw new InvalidOperationException($"code/audio.s wrote unsupported NR10 sweep ${value:x2}.");
         }
@@ -152,7 +151,7 @@ internal sealed class OracleApu
         }
         voice.Timer = Period(index) + (index < 2 ? voice.Timer & 3 : 0);
         if (index == 2)
-            voice.Position = 0; // The previous sample remains latched until sample 1.
+            voice.Position = 0; // the previous sample remains latched until sample 1.
         else
         {
             int envelope = _registers[index * 5 + 2];
@@ -169,7 +168,7 @@ internal sealed class OracleApu
         while (clocks > 0)
         {
             int step = Math.Min(clocks, _divider);
-            // Only a live mixer observes the order of edges between register
+            // only a live mixer observes the order of edges between register
             // accesses and frame-sequencer ticks. Each voice runs independently.
             if (_sampleSink is not null)
             {
@@ -193,7 +192,7 @@ internal sealed class OracleApu
                 voice.Timer -= step;
                 if (voice.Timer > 0) continue;
                 _mixerDirty = true;
-                // The first edge uses the previous countdown. Only subsequent
+                // the first edge uses the previous countdown. Only subsequent
                 // edges use the current period, which a register write can change.
                 int period = Period(i);
                 int edges = voice.Timer == 0 ? 1 : 1 + (-voice.Timer / period);

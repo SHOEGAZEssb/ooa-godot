@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-// Native $95 dispatch around the same ball physics used by ordinary $1:49.
+// native $95 dispatch around the same ball physics used by ordinary $1:49.
 internal sealed class NativeBallRoomEntity(Room149Ball ball,OracleRuntimeState runtime)
     : RoomEntityAdapter<Room149Ball>(ball,ball.SetTransitionDrawOffset, NativeObjectPool.Interaction),IFixedRoomEntity,
         IUpdatesDuringDialogueRoomEntity,IUpdatesDuringRoomEntityFreeze

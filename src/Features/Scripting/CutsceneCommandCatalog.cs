@@ -15,7 +15,7 @@ internal static class CutsceneCommandCatalog
     private static readonly ConcurrentDictionary<string, Lazy<IReadOnlyList<CutsceneCommand>>>
         Cache = new(StringComparer.Ordinal);
 
-    // Commands and nested jump-target lists are immutable source data. Each
+    // commands and nested jump-target lists are immutable source data. Each
     // runner retains its own instruction, counters, call stack and bindings.
     public static IReadOnlyList<CutsceneCommand> Load(string path) =>
         Cache.GetOrAdd(path, static key => new Lazy<IReadOnlyList<CutsceneCommand>>(

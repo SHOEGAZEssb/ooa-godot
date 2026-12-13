@@ -39,7 +39,7 @@ public sealed partial class ValidationRoot
                     afterUpdate:() => native.UpdateLinkItems(entities.FrameCounter,0));
             else
             {
-                // Declared pending reserved child, at the same footprint written
+                // declared pending reserved child, at the same footprint written
                 // by the Satchel parent; the input path itself was exercised above.
                 entities.RetireEntity(entities.Entities<PegasusDustRoomEntity>().Single());
                 entities.RequestPegasusDust(satchel.Pegasus,signal:false);
@@ -49,7 +49,7 @@ public sealed partial class ValidationRoot
             var dust = entities.Entities<PegasusDustRoomEntity>().Single();
             var target = new BurningEnemyValidationTarget();
             var flame = entities.Spawn<BurningEnemyPart>(new BurningEnemySpawn(target));
-            // Controlled related-object bytes isolate PART $12 from species AI.
+            // controlled related-object bytes isolate PART $12 from species AI.
             native[0xd180] = 1; native[0xd181] = (byte)target.BurnTargetId; native[0xd1a9] = (byte)target.BurnHealth;
             native.Word(0xd18a,(int)target.BurnPosition.Y * 256); native.Word(0xd18c,(int)target.BurnPosition.X * 256);
             native.Word(0xd18e,target.BurnZFixed);

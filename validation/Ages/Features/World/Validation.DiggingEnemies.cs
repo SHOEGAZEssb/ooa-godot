@@ -3,7 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
-    // Solve the source RNG arithmetic independently for the next requested A.
+    // solve the source RNG arithmetic independently for the next requested A.
     private static void SetDiggingRoll(OracleRandom random, int value)
     {
         OracleRandomState state = random.CaptureState();
@@ -29,7 +29,7 @@ public sealed partial class ValidationRoot
         var digging = new DiggingEnemyDatabase(AgesGameContent.AssetRoot);
         ItemDropDatabaseVisualRecord visual = drops.GetVisual(0x0f);
 
-        // Use the real $3a ground row (drop table $89) through ShovelController.
+        // use the real $3a ground row (drop table $89) through ShovelController.
         // Only the probability and item-set draws belong to the tile attempt.
         var searchRandom = new OracleRandom();
         OracleRandomState searchState = searchRandom.CaptureState();
@@ -57,7 +57,7 @@ public sealed partial class ValidationRoot
             "Shovel tile transaction resolved the $0f part before its state-0 update.");
         _entities.Clear();
 
-        // Allocation order differs from update order when an existing part is
+        // allocation order differs from update order when an existing part is
         // followed by an enemy. That enemy must consume RNG before the part.
         var pendingDrop = _entities.Spawn<ItemDropEffect>(new ItemDropSpawn(0x0f, point, DugUp: true));
         var producerDrop = _entities.Spawn<ItemDropEffect>(new ItemDropSpawn(0x0f, point));
@@ -78,7 +78,7 @@ public sealed partial class ValidationRoot
             pendingDrop.Finished != (dropRoll.Value < 0xe0),
             "Enemy/part phase order depended on allocation order or consumed a second species roll.");
 
-        // Every possible A proves the threshold and low-bit table without
+        // every possible A proves the threshold and low-bit table without
         // allowing a second random draw to masquerade as species selection.
         _entities.Clear();
         for (int roll = 0; roll < 256; roll++)
@@ -179,7 +179,7 @@ public sealed partial class ValidationRoot
             }
         }
 
-        // Fill the shared enemy pool in a single part pass so no enemy has
+        // fill the shared enemy pool in a single part pass so no enemy has
         // initialized or consumed species RNG before the final allocation.
         _entities.Clear();
         for (int index = 0; index < 16; index++)

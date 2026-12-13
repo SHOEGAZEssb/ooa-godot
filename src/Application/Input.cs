@@ -1,17 +1,13 @@
 
 namespace Oracles;
 
-/// <summary>
-/// Fixed-update input facade. Movement is translated to digital directions
-/// after each action's deadzone. During an update every reader observes the
-/// same immutable sample; other input delegates directly to Godot.
-/// </summary>
+/// <summary>Shares one input snapshot per update. Outside the update, reads fall through to Godot.</summary>
 internal static class Input
 {
     private static ApplicationInputSnapshot? _current;
     private static ulong _originalUpdate;
     private static OracleRuntimeState? _gameplayMemory;
-    // The final chord reads the following func_410d "xor a" opcode in both ROMs.
+    // the final chord reads the following func_410d "xor a" opcode in both ROMs.
     private static readonly byte[] GameKeyAngles =
         [0xff, 0x08, 0x18, 0xff, 0x00, 0x04, 0x1c, 0xff, 0x10, 0x0c, 0x14, 0xff, 0xff, 0xff, 0xff, 0xaf];
     private static readonly string[] GameActions=["attack","item","map","inventory","move_right","move_left","move_up","move_down"];
@@ -46,8 +42,7 @@ internal static class Input
         _gameplayMemory = null;
     }
 
-    // specialObjects.s:updateGameKeysPressed follows menus. Only this pass
-    // advances the session's predecessor; the physical snapshot stays intact.
+    // only updateGameKeysPressed advances game-key history after menus. Physical input stays intact.
     internal static void PublishGameKeys(OracleRuntimeState memory, int? simulatedKeys, bool dying)
     {
         UseGameKeys(memory);
@@ -94,8 +89,7 @@ internal static class Input
         _gameplayMemory is not null && KeyBit(action) is >0 ? (_gameplayMemory.ReadField("wGameKeysPressed")&KeyBit(action))!=0 : _current?.IsPressed(action) ??
         Godot.Input.IsActionPressed(action, exactMatch);
 
-    // The text thread reads wKeysPressed/wKeysJustPressed, independently of
-    // simulated wGameKeys* used by Link and the ordinary object pass.
+    // text reads physical wKeysPressed/wKeysJustPressed even when Link uses simulated wGameKeys*.
     internal static bool IsPhysicalActionPressed(string action)=>
         _current?.IsPressed(action)??Godot.Input.IsActionPressed(action);
     internal static bool IsPhysicalActionJustPressed(string action)=>

@@ -43,7 +43,7 @@ internal sealed class OracleAudioResampler
 
     private static double[][] BuildImpulses()
     {
-        // A fractional-delay, Blackman-windowed sinc. Integrating these
+        // a fractional-delay, Blackman-windowed sinc. Integrating these
         // impulses reconstructs each mixer step, with a fixed ~0.72 ms delay.
         // Box-averaging an APU waveform alone cannot reject frequencies above
         // Nyquist: their aliases are already audible before any later filter.
@@ -62,7 +62,7 @@ internal sealed class OracleAudioResampler
                 double sinc = x == 0 ? 2 * cutoff : Math.Sin(2 * Math.PI * cutoff * x) / (Math.PI * x);
                 sum += impulse[i] = sinc * window;
             }
-            // Preserve DC and the original mixer's relative channel gains.
+            // preserve DC and the original mixer's relative channel gains.
             for (int i = 0; i < Taps; i++) impulse[i] /= sum;
         }
         return phases;

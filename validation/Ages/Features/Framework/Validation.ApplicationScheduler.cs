@@ -66,7 +66,7 @@ public sealed partial class ValidationRoot
         var edge = new ComponentInputEdge();
         FailIf(!edge.Read(true) || edge.Read(true) || edge.Read(false) || !edge.Read(true),
             "Direct component input must consume a host edge once and allow release/repress.");
-        // Snapshot edges are authoritative even if a direct caller observed
+        // snapshot edges are authoritative even if a direct caller observed
         // the preceding edge or an actor skipped updates during dialogue.
         foreach (bool pressed in new[] { true, false, false, true })
         {

@@ -11,7 +11,7 @@ public sealed partial class ValidationRoot
             _saveData.SetRoomFlag(5, 0xf1, 0x80, false);
             LoadValidationRoom(5, 0xf5);
             foreach (var enemy in _entities.EntityAdapters<TwinrovaRoomEntity>().ToArray()) _entities.RetireEntity(enemy);
-            _entities.SetNativeRoomEnemyCount(1); // The split pair's native count survives clearWramBank1.
+            _entities.SetNativeRoomEnemyCount(1); // the split pair's native count survives clearWramBank1.
             _player.WarpTo(new(0x78, 0x78)); _player.Face(Vector2I.Up); _transitions.ResetCamera();
             _inventory.EquipA(0); _inventory.EquipB(0);
             var seed = _random.CaptureState();
@@ -24,7 +24,7 @@ public sealed partial class ValidationRoot
             var owner = _roomEvents.Get<RoomOfRitesBattleEvent>(); owner.Begin(0x18);
             var sounds = _sound.AttachPlayRequestAudit();
             int update = 0; bool sawCalm = false, sawAngry = false, sawRestart = false;
-            // Individual cutscene boundary, not a dungeon playthrough. Retain
+            // individual cutscene boundary, not a dungeon playthrough. Retain
             // the native caller on its terminal update, then finish the fade.
             StepGameplayUpdates(400, Vector2.Zero, batched: batched, afterUpdate: CompareNative);
             while (owner.NativeActive && update < 650)

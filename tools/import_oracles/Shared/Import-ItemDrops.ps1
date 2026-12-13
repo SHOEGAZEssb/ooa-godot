@@ -1,4 +1,4 @@
-# The common drop algorithm selects native tables, including Seasons' Subrosia
+# the common drop algorithm selects native tables, including Seasons' Subrosia
 # remapping. Follow compiled pointers; probability rows deliberately alias.
 foreach ($pack in @(
     @{ Name = 'ages'; Bytes = $romBytes; Symbols = $agesSymbols; Root = $destination },

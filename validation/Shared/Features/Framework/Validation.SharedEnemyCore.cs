@@ -57,7 +57,7 @@ public sealed partial class ValidationRoot
         FailIf(room.ActiveCollisions != 0,"Shared hazard fixture requires the native overworld collision set.");
         try
         {
-            // Both native hazards.s overworld streams put $f3 before water $fe.
+            // both native hazards.s overworld streams put $f3 before water $fe.
             room.SetPositionTileAndCollision(left,0xf3,0,0); room.SetPositionTileAndCollision(right,0xfe,0,0);
             enemy = Spawn(new(79,64),true);
             app.Step(1,Vector2.Zero,batched:batched);

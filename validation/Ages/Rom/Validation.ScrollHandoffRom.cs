@@ -56,7 +56,7 @@ public sealed partial class ValidationRoot
                 enemies[0xce00 + y * 16 + x] = (byte)_currentRoom.GetTerrainInfo(point).Collision;
             }
             enemies[0xcc33] = (byte)_currentRoom.ActiveCollisions;
-            enemies[0xcd00] = 8; enemies.Update(); // Native state-zero preload.
+            enemies[0xcd00] = 8; enemies.Update(); // native state-zero preload.
             var observer = new ScrollEventObserver();
             FieldInfo eventField = typeof(RoomEventController).GetField("_eventsByPriority", flags)!;
             var originalEvents = (IRoomEvent[])eventField.GetValue(_roomEvents)!;
@@ -69,7 +69,7 @@ public sealed partial class ValidationRoot
                     bool frozen = scroll[0xcd04] != 2;
                     enemies[0xcd00] = scroll[0xcd00];
                     enemies[0xcc00] = (byte)_entities.FrameCounter;
-                    enemies.Update(); // Object pass precedes the scroll handler.
+                    enemies.Update(); // object pass precedes the scroll handler.
                     if (frozen) scroll.Update(); else resumed++;
                     foreach (var (entity, slot) in slots.OccupiedSlots())
                     {

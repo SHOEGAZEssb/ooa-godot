@@ -14,7 +14,7 @@ public sealed partial class ValidationRoot
         for (int mode = 0; mode < 6; mode++)
         for (int tile = 0; tile < 256; tile++)
         {
-            // Clean US bank06 interactableTilesTable and bank08 dbrel
+            // clean US bank06 interactableTilesTable and bank08 dbrel
             // pushableTilePropertiesTable are independent of generated data.
             int pointer = 0x43b2 + mode * 2;
             int cursor = Native(6, pointer) | Native(6, pointer + 1) << 8;
@@ -40,7 +40,7 @@ public sealed partial class ValidationRoot
             pointer = 0x452d + mode;
             cursor = pointer + Native(8, pointer);
             while (Native(8, cursor) != 0 && Native(8, cursor) != tile) cursor += 4;
-            // A native lookup miss retains the freshly allocated var32..34
+            // a native lookup miss retains the freshly allocated var32..34
             // zero bytes; it still dispatches INTERAC$14 and moves the block.
             var expectedRow = Native(8, cursor) == 0 ? new PushableTileRecord((byte)parameter, 0, 0, 0) :
                 new PushableTileRecord((byte)parameter, Native(8, cursor + 1), Native(8, cursor + 2), Native(8, cursor + 3));

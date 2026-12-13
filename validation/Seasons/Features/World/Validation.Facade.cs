@@ -32,7 +32,7 @@ public sealed partial class ValidationRoot
             }
             FailIf(facade.Health != 0, $"D2 bombs must defeat Facade. {facade.Health} health remaining.");
             for (int tick = 0; tick < 600 && !session.Save.HasRoomFlag(4, 0x21, 0x80); tick++) app.Step(1, Vector2.Zero);
-            app.Step(28, Vector2.Zero); // The reward script waits before spawning the portal.
+            app.Step(28, Vector2.Zero); // the reward script waits before spawning the portal.
             FailIf(!session.Save.HasRoomFlag(4, 0x21, 0x80) || session.Entities.RoomEnemyCount != 0 ||
                 session.Entities.Entities<FacadeCharacter>().Count != 0 ||
                 session.Entities.EntityAdapters<MinibossPortalRoomEntity>().Count() != 1,
@@ -59,7 +59,7 @@ public sealed partial class ValidationRoot
     private void ValidateSeasonsFacadeAttacksRom()
     {
         var graphics = new LinkCollisionRom(game: OracleGame.Seasons);
-        graphics.Call(0x04e7, bank: 0, accumulator: 0x0f); // Standard OBJ palettes.
+        graphics.Call(0x04e7, bank: 0, accumulator: 0x0f); // standard OBJ palettes.
         // objectGfxHeaderTable[$8a]: decompress spr_facade at tile base zero for comparison.
         graphics.Call(0x064e, speed: 31, angle: 0xea, bank: 0, objectPage: 0x80,
             objectOffset: 0, dataAddress: 0x68cf, restoresBank: false);
@@ -92,7 +92,7 @@ public sealed partial class ValidationRoot
                 {
                     if (facade.State == 9 && facade.Counter == 1)
                     {
-                        // Select a real RNG seed for each branch. The game and retail handler both make the decision.
+                        // select a real RNG seed for each branch. The game and retail handler both make the decision.
                         OracleRandomState seed;
                         int value;
                         do { seed = entities.Random.CaptureState(); value = entities.Random.Next().Value & 3; }

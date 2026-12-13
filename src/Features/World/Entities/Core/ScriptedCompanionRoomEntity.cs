@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-// A native D1 actor can use the NPC presenter without becoming an INTERACTION.
+// a native D1 actor can use the NPC presenter without becoming an INTERACTION.
 internal abstract class ScriptedCompanionRoomEntity(
     NpcCharacter npc, int id, OracleRuntimeState memory, Func<OracleRoomData> currentRoom)
     : RoomEntityAdapter<NpcCharacter>(npc, npc.SetTransitionDrawOffset, NativeObjectPool.None),
@@ -19,7 +19,7 @@ internal abstract class ScriptedCompanionRoomEntity(
         {
             if(!CompanionRuntimeState.IsActive(memory,id))return _birthPosition;
             Vector2 position=CompanionRuntimeState.Read(memory).Position;
-            // A retained native byte position keeps its existing offscreen world projection.
+            // a retained native byte position keeps its existing offscreen world projection.
             if(_birthPosition.X<0 && position.X>=248)position.X-=256;
             if(_birthPosition.Y<0 && position.Y>=248)position.Y-=256;
             return position;

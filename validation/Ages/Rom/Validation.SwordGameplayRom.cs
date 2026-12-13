@@ -85,7 +85,7 @@ public sealed partial class ValidationRoot
             updates = 0;
             Step(1, true, true);
             Step(4, false);
-            // Full room replacement clears parents, then the orphaned weapon
+            // full room replacement clears parents, then the orphaned weapon
             // is retired by its unconditional native post pass.
             LoadValidationRoom(4, 0x91);
             rom.Call(6, 0x4878); // clearAllParentItems_body
@@ -93,7 +93,7 @@ public sealed partial class ValidationRoot
             CompareSwordRom(_player, rom, "Sword room replacement cancellation");
             FailIf(rom[0xd600] != 0 || _player.IsAttacking,
                 "Room replacement must clear the parent and orphaned sword child.");
-            // Beam creation is checked against executed ROM at each update;
+            // beam creation is checked against executed ROM at each update;
             // dialogue sounds and room-load music are unrelated requests.
             FailIf(audit.Requests.Count(id => id == SoundId.SndSwordBeam) != rom.Sounds.Count(id => id == SoundId.SndSwordBeam),
                 "Sword gameplay beam initialization sound count differs from the native child pass.");

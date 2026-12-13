@@ -48,7 +48,7 @@ public sealed partial class ValidationRoot
             Step();
             FailIf(fighter.KnockbackCounter != 9 || blade.KnockbackCounter != 9 || blade.InvincibilityCounter != -9,
                 "A zero-health blade must restore its unchanged recoil9 after the next ENEMY update decrements the parent's copy.");
-            // A live parent's existing invincibility wins over the part copy.
+            // a live parent's existing invincibility wins over the part copy.
             fighter.InvincibilityCounter = 5;
             Step();
             FailIf(fighter.InvincibilityCounter != 4 || blade.InvincibilityCounter != -8 || fighter.KnockbackCounter != 9,

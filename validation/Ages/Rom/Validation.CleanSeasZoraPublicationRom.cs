@@ -60,7 +60,7 @@ public sealed partial class ValidationRoot
                 if(subid>=0x0c&&!moveHold&&native[at+7]>2){moveHold=true;Hold(0);Hold(1);Hold(2);Hold(3);}
                 Step(1);
             }
-            // Source scripts issue $11/$17 counters, both decrement before
+            // source scripts issue $11/$17 counters, both decrement before
             // movement. Native counter actors never apply planar speed.
             FailIf(moves!=(subid>=0x0c?38:0)||airborne==0||!airHold||subid>=0x0c&&!moveHold,
                 "Clean-seas comparison must exercise all source motion and airborne gates.");

@@ -1,10 +1,7 @@
 
 namespace Oracles;
 
-/// <summary>
-/// Native rendering, collision, and direction state for
-/// INTERAC_TOILET_HAND $5b:$00 in room 2:3e.
-/// </summary>
+/// <summary>Native rendering, collision, and direction state for INTERAC_TOILET_HAND $5b:$00 in room 2:3e.</summary>
 internal sealed partial class ToiletHandCharacter : NpcCharacter
 {
     private ToiletHandEventRecord _metadata;

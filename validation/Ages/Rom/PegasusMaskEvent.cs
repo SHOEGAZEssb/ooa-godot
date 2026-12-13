@@ -1,6 +1,6 @@
 namespace Oracles;
 
-// Declared native mask publication through the room-event owner, without a
+// declared native mask publication through the room-event owner, without a
 // cutscene or dialogue replacing the ordinary gameplay object pass.
 internal sealed class PegasusMaskEvent : IRoomEvent
 {

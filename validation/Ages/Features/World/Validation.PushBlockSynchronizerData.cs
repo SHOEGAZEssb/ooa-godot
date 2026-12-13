@@ -5,7 +5,7 @@ public partial class ValidationRoot
     private void ValidatePushBlockSynchronizerData()
     {
         var data = new PushBlockSynchronizerDatabase();
-        // Independent transcription: mainData.s places $bd:$00 immediately
+        // independent transcription: mainData.s places $bd:$00 immediately
         // after $21:$13/$14; neither object contains coordinate operands.
         foreach (int room in new[] { 0x9b,0x9e })
         {

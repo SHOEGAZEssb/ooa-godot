@@ -1,4 +1,4 @@
-# Exercise real stage scopes without reading the ROM or disassembly.
+# exercise real stage scopes without reading the ROM or disassembly.
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot '..\import_oracles\Shared\Invoke-ImportStage.ps1')
 $temporary = Join-Path ([IO.Path]::GetTempPath()) "ooa-stage-tests [0] $([Guid]::NewGuid().ToString('N'))"
@@ -72,7 +72,7 @@ $result = $privateValue
     [IO.File]::WriteAllText((Join-Path $temporary 'source-failure.ps1'), "throw 'fixture.s:0x42: unsupported opcode'")
     Assert-StageFailure (Stage-Contract 'source-failure') 'fixture.s:0x42: unsupported opcode'
 
-    # A separate import gets a new owner and mutable collections. Existing
+    # a separate import gets a new owner and mutable collections. Existing
     # exported helpers must continue to refer to their original owner.
     $again = Run-Stage (Stage-Contract 'producer' -outputs @('shared', 'bytes') -functionOutputs @('Read-Owner'))
     Assert-Stage (-not [object]::ReferenceEquals($values.shared, $again.ExportedVariables['shared'].Value)) 'Separate imports shared mutable stage state.'

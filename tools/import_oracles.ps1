@@ -17,7 +17,7 @@ $Rom = Resolve-OracleRom -Rom $Rom
 $seasonsReference = Resolve-OracleRom -Game seasons -RequireSymbols
 $SeasonsRom = if ($SeasonsRom) { Resolve-OracleRom -Game seasons -Rom $SeasonsRom } else { $seasonsReference }
 $seasonsRomBytes = [IO.File]::ReadAllBytes($SeasonsRom)
-# Native labels are bank scoped; Seasons' interaction and companion can share a name.
+# native labels are bank scoped; Seasons' interaction and companion can share a name.
 function Read-CompiledRomSymbols([string]$path) {
     $symbols=[Collections.Hashtable]::new([StringComparer]::Ordinal)
     foreach($line in [IO.File]::ReadAllLines($path)){

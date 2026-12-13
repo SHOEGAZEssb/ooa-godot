@@ -85,7 +85,7 @@ public sealed partial class ValidationRoot
                 FailIf(_entities.Entities<MermaidChangingFloorWorkerRoomEntity>().Count != 2 || rom[p+6] != 1-activation ||
                     rom[0xcc8a] != 0xff || rom[0xcc02] != 0xff,
                     "The part pass must toggle, allocate both workers and copy the selected source pattern before their same-pass initialization.");
-                // Native workers remain state0: text freezes Link and the orb,
+                // native workers remain state0: text freezes Link and the orb,
                 // while the serpentine tile sweep continues one cell per pass.
                 Vector2 heldPosition = _player.PrecisePosition;
                 _dialogue.ShowGameplayMessage("Pending floor sweep",120); rom[0xcba0] = 1;

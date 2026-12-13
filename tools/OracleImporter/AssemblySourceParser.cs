@@ -224,9 +224,8 @@ internal static partial class AssemblySourceParser
 
         string token = FirstToken(trimmed);
         string operandText = trimmed[token.Length..].Trim();
-        // WLA accepts a comma between a macro name and its first argument
-        // (scripts.s:soldierSubid0dScript uses "writeobjectbyte, ...").
-        // Preserve the original source span while exposing the same macro.
+        // WLA accepts a comma before the first macro operand. Keep it in the source span
+        // (scripts.s:soldierSubid0dScript).
         if (token.EndsWith(',') && IdentifierRegex().IsMatch(token[..^1]) &&
             !Instructions.Contains(token[..^1]))
             token = token[..^1];

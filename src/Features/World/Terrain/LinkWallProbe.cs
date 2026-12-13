@@ -9,7 +9,7 @@ internal sealed class LinkWallProbe
 
     private LinkWallProbe()
     {
-        // This source table was first imported for Switch Hook. The native
+        // this source table was first imported for Switch Hook. The native
         // function is shared by Link placement and enemy capture handlers.
         var table = GeneratedTable.Load(OracleAssetPack.CommonRoot + "metadata/switch_hook_wall_probes.tsv",
             new GeneratedTableSchema("Link raw wall probes", GeneratedTableKeySemantics.Unique,
@@ -42,7 +42,7 @@ internal sealed class LinkWallProbe
         AllSidesBlocked(RawWalls(position, sidescroll, solid));
 
     internal static bool AllSidesBlocked(int rawWalls) =>
-        // The RRA/RL loop rejects any pair with BOTH probes clear. Do not
+        // the RRA/RL loop rejects any pair with BOTH probes clear. Do not
         // apply specialObjectUpdateAdjacentWallsBitset's $db/$ee rewrites.
         (rawWalls & 0xc0) != 0 && (rawWalls & 0x30) != 0 &&
         (rawWalls & 0x0c) != 0 && (rawWalls & 0x03) != 0;

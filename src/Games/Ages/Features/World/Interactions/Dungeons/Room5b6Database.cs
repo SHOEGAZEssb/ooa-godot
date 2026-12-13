@@ -1,10 +1,7 @@
 
 namespace Oracles;
 
-/// <summary>
-/// Source placement and script constants for room 5:b6's $6b:$0b Cheval
-/// Rope interaction.
-/// </summary>
+/// <summary>Source placement and script constants for room 5:b6's $6b:$0b Cheval Rope interaction.</summary>
 internal sealed class Room5b6Database
 {
     private const string Path =

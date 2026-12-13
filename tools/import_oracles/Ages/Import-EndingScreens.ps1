@@ -1,4 +1,4 @@
-# Native $09 fullscreen headers. Every upload is retained, including RAM
+# native $09 fullscreen headers. Every upload is retained, including RAM
 # mirrors, the second tilemap and the credits title window at $9c40.
 $gfxSource='data/ages/gfxHeaders.s'
 $headers=Read-ImportText (Join-Path $Disassembly $gfxSource)
@@ -67,7 +67,7 @@ foreach($id in @('9d','9e','9c','04','05','0f','30','c6','c7','c8','c9','a1','a0
     $body=[regex]::Match($headers,'(?ms)^m_PaletteHeaderStart \$'+$id+', [^\r\n]+\r?\n(?<body>.*?)^\s*m_PaletteHeaderEnd').Groups['body'].Value
     if(-not $body){throw "${paletteSource}: missing `$${id}."}
     if($id -eq 'a7') {
-        # The clean-US TO_BE_CONTINUED palette is inside a !REGION_JP
+        # the clean-US TO_BE_CONTINUED palette is inside a !REGION_JP
         # block whose .endif follows m_PaletteHeaderEnd.
         if($body -notmatch '^\.ifndef REGION_JP\r?\n'){throw "${paletteSource}: PALH_a7 region guard changed."}
         $body=$body -replace '^\.ifndef REGION_JP\r?\n',''
@@ -97,7 +97,7 @@ foreach($id in @(0x1312,0x280b,0x280c)) {
     $rows.Add("$($id.ToString('x4'))`t$([Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($text)))`ttext/ages/text.yaml")
 }
 Write-GeneratedTable((Join-Path $destination 'cutscenes/ending_texts.tsv'),$rows)
-# The horizontal-credit bytecode deliberately reads across @script labels and
+# the horizontal-credit bytecode deliberately reads across @script labels and
 # rewinds by three bytes during name replacement. Retain the contiguous bytes,
 # including the three native bytes beyond the last label (not a fake terminator).
 $creditSource='object_code/common/interactions/creditsTextHorizontal.s'

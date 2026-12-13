@@ -1,4 +1,4 @@
-# Keep the common admission mechanism separate from Maple's content/state machines.
+# keep the common admission mechanism separate from Maple's content/state machines.
 foreach ($pack in @(
     @{ Name='ages'; Bytes=$romBytes; Symbols=$agesSymbols; Root=$destination; Defines='ROM_AGES;AGES_ENGINE' },
     @{ Name='seasons'; Bytes=$seasonsRomBytes; Symbols=$seasonsSymbols; Root=(Split-Path $previewDestination -Parent); Defines='ROM_SEASONS;SEASONS_ENGINE' }

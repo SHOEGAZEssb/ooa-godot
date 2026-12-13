@@ -23,7 +23,7 @@ public sealed partial class ValidationRoot
             _saveData.WriteField("wDimitriState",flags);
             var native=new CompanionRom(0x0c,position,2,_currentRoom);
             native.InitializeRemembered(_player.PrecisePosition,new(40,40),false);
-            // Declared constructed input, with the independent footprint above.
+            // declared constructed input, with the independent footprint above.
             // Original state0 owns all later initialization and animation writes.
             for(int i=0;i<64;i++)native[0xd100+i]=expected[i];
             native[0xc647]=flags;

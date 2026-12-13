@@ -61,7 +61,7 @@ public partial class ValidationRoot
             });
             Step(14,0);
             FailIf(IsTransitioning || _player.Position != new Vector2(120,26),"Actual stair approach must remain outside its source centering window.");
-            // Declare a producer-verified pending PART collision on the same
+            // declare a producer-verified pending PART collision on the same
             // update as Link enters the stair's centering window.
             FailIf(!orb.ApplySwordHit(orb.CollisionBounds,orb.Position,1,EnemyKnockbackStrength.Normal,new List<RoomEntitySpawn>()),
                 "The original orb must admit the staged pending collision.");

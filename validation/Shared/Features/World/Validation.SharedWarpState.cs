@@ -27,7 +27,7 @@ public sealed partial class ValidationRoot
                 rooms.RuntimeState.SetField("wRoomStateModifier",(byte)sourceSeason);
                 bool selectsSeason = native.Apply(group,rooms.CurrentDungeonIndex,0x80 | group | (preserve ? 0x40 : 0),room,0x54);
                 int expected = selectsSeason ? native.ResolveSeason(rooms.SaveData,pack,sourceSeason) : sourceSeason;
-                // The diagnostic source group is deliberately stale; native uses
+                // the diagnostic source group is deliberately stale; native uses
                 // the live room owner at applyWarpDest_b04, not that request copy.
                 transitions.ApplyWarpWithFadeOut(player,new Warp(3,room,0x54,0,0,group,room,0x54,0,0,
                     PreserveDestinationSeason:preserve));
@@ -48,7 +48,7 @@ public sealed partial class ValidationRoot
             {
                 root.LoadDebugRoom(origin,0x39); entities.Clear(); player.WarpTo(new(40,40));
                 byte originalFlags = rooms.RuntimeState.ReadField("wTilesetFlags");
-                byte liveFlags = (byte)(originalFlags ^ 0x80); // Declared live input change after the warp request.
+                byte liveFlags = (byte)(originalFlags ^ 0x80); // declared live input change after the warp request.
                 rooms.RuntimeState.SetField("wcc50",0x55);
                 var age = (AgesRoomTransitionController)transitions;
                 age.ApplyHarpTimeWarp(player,player.Position);
@@ -105,7 +105,7 @@ public sealed partial class ValidationRoot
         rooms.RoomChanged += Loaded;
         try
         {
-            // A staged native source request isolates commit timing; this is
+            // a staged native source request isolates commit timing; this is
             // not a natural doorway-approach or new-content admission claim.
             transitions.ApplyWarpWithFadeOut(player,request);
             app.Step(31,Vector2.Zero,batched:batched);

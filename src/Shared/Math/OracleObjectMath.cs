@@ -1,12 +1,7 @@
 
 namespace Oracles;
 
-/// <summary>
-/// Coordinate, angle, and fixed-point motion operations shared by
-/// original-engine objects. Object angles use 32 clockwise steps with $00
-/// facing up; rendered coordinates use the high byte of the original 8.8
-/// fixed-point position without rounding.
-/// </summary>
+/// <summary>Renders wrapping 8.8 coordinates by taking the high byte without rounding.</summary>
 internal static class OracleObjectMath
 {
     // bank0.objectNudgeAngleTowards chooses +1 on an exact half-turn.
@@ -20,9 +15,8 @@ internal static class OracleObjectMath
         Mathf.Floor(position.X),
         Mathf.Floor(position.Y));
 
-    // bank0.checkObjectsCollidedFromVariables: ADD radii, SUB coordinates,
-    // ADD radius and SLA the comparison width all wrap as unsigned bytes.
-    // The negative boundary is included; the positive boundary is excluded.
+    // checkObjectsCollidedFromVariables wraps radii, coordinate differences and doubled widths as bytes.
+    // The overlap interval is [-radius, radius).
     internal static bool ObjectAxisOverlaps(int coordinateDifference, int firstRadius, int secondRadius)
     {
         int radius = (firstRadius + secondRadius) & 0xff;
@@ -30,9 +24,8 @@ internal static class OracleObjectMath
     }
 
     /// <summary>
-    /// Mirrors objectUpdateSpeedZ_paramC: integrates an object's 8.8 Z
-    /// position, applies gravity only while airborne, and clamps Z to zero on
-    /// landing. Impact speed is retained for caller-specific bounce behavior.
+    /// Integrates 8.8 Z with airborne gravity. Landing clamps Z to zero and preserves impact speed for
+    /// bounces.
     /// </summary>
     public static bool UpdateSpeedZ(ref int zFixed, ref int speedZ, int gravity)
     {
@@ -59,10 +52,7 @@ internal static class OracleObjectMath
         return bounce == 0;
     }
 
-    /// <summary>
-    /// Selects the cardinal octant used by objects that intentionally ignore
-    /// the low three angle bits.
-    /// </summary>
+    /// <summary>Discards the low three angle bits to select a cardinal direction.</summary>
     public static Vector2 CardinalVector(int angle) => (angle & ObjectAngle.CardinalMask) switch
     {
         0x00 => Vector2.Up,
@@ -71,9 +61,7 @@ internal static class OracleObjectMath
         _ => Vector2.Left
     };
 
-    /// <summary>
-    /// Decodes an imported angle that must already be exactly cardinal.
-    /// </summary>
+    /// <summary>Decodes an imported angle that must already be exactly cardinal.</summary>
     public static Vector2 StrictCardinalVector(int angle) => angle switch
     {
         ObjectAngle.Up => Vector2.Up,
@@ -91,10 +79,7 @@ internal static class OracleObjectMath
         ((Mathf.FloorToInt(position.X)+7)&255)<0xaf;
 
     /// <summary>
-    /// Converts the source renderer's byte-relative screen position to the
-    /// signed edge interval produced by Game Boy OAM wrapping. Coordinates
-    /// $f8-$ff are the partially visible -8 through -1 interval; values
-    /// already represented as negative host coordinates remain unchanged.
+    /// OAM wraps $f8-$ff to -8 through -1 at the screen edge. Negative host coordinates pass through.
     /// </summary>
     public static Vector2 NormalizeSourceScreenPosition(Vector2 position) => new(
         NormalizeSourceScreenCoordinate(position.X),

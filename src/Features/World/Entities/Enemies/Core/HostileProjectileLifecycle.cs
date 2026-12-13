@@ -99,7 +99,7 @@ internal sealed class HostileProjectileLifecycle
                     return;
                 }
                 State = HostileProjectileState.Flying;
-                break; // Counter zero falls through to the terrain check.
+                break; // counter zero falls through to the terrain check.
         }
 
         if (!_profile.NativePartBoundary && !WithinVisibleBoundary())

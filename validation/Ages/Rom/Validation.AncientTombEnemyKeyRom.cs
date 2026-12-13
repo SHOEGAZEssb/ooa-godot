@@ -15,7 +15,7 @@ public sealed partial class ValidationRoot
             var enemies = _entities.EnemySlots;
             FailIf(enemies.OccupiedSlots().Count() != 5 || enemies.OccupiedSlots().Any(pair => pair.Entity.Node is not StalfosCharacter),
                 "Source room$5:$98 has five ordered ENEMY_STALFOS $31:$00 placements.");
-            // Freeze initialized enemy movement through its actual mask. The
+            // freeze initialized enemy movement through its actual mask. The
             // fixture declares slot-coordinate writes and deletion, while the
             // original Link, item, enemy initialization and key walks stay live.
             _runtimeState.SetWramByte(AgesWramAddress.wDisabledObjects, 4);
@@ -72,7 +72,7 @@ public sealed partial class ValidationRoot
             SomariaPrivate<List<IRoomEntity>>(_entities, "_activeEntities").Remove(parent);
             typeof(RoomEntityManager).GetMethod("FreeEntity", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(_entities, [parent]);
             for (int offset = 0; offset < 64; offset++) rom[0xd080 + offset] = 0;
-            // Reuse the related slot before its next interaction pass. The key
+            // reuse the related slot before its next interaction pass. The key
             // must follow its current occupant, rather than the deleted node.
             var replacement = _entities.EnemySlots.Resolve(1)!;
             enemies.Release(replacement);
@@ -98,7 +98,7 @@ public sealed partial class ValidationRoot
             LoadValidationRoom(5, 0x98); StepGameplayUpdates(2, Vector2.Zero);
             FailIf(_entities.Entities<EnemyAttachedKeyRoomEntity>().Any(), "Collected enemy key must retire on re-entry.");
         }
-        // The clean US carry bug is independent of the matching enemy in
+        // the clean US carry bug is independent of the matching enemy in
         // slot1: a mismatch in slot0 immediately deletes the attachment.
         ReinitializeGameplayForValidation(); LoadValidationRoom(5, 0x98); _entities.Clear();
         var record = new AncientTombDatabase().GetRoomRecords(5, 0x98).Single();
@@ -137,7 +137,7 @@ public sealed partial class ValidationRoot
             }
             FailIf(_entities.Entities<EnemyAttachedKeyRoomEntity>().Any(),
                 "Room$5:$97 must not contain the incoming INTERAC$77.");
-            // Repeat after completion, then cancel through session teardown
+            // repeat after completion, then cancel through session teardown
             // during preload and enter again with the same item-flag branch.
             for (int entry = 0; entry < 3; entry++)
             {
@@ -147,7 +147,7 @@ public sealed partial class ValidationRoot
                     (int)_player.Position.X, (int)_player.Position.Y);
                 int slot = 0xd040 + (key is null ? 2 : _entities.InteractionSlot(key)) * 256;
                 rom[slot] = 1; rom[slot + 1] = 0x77; rom[slot + 2] = 0x31;
-                // Independent source placements: group5Map98EnemyObjectData
+                // independent source placements: group5Map98EnemyObjectData
                 // starts with ENEMY$31:$00 at Y$48/X$88 in slot $00.
                 rom[0xd080] = 1; rom[0xd081] = 0x31;
                 rom[0xd08b] = 0x48; rom[0xd08d] = 0x88;

@@ -22,7 +22,7 @@ public sealed partial class ValidationRoot
             comparisons++;
             return actual;
         }
-        // Every room search, all group aliases, and every playable tile-sized
+        // every room search, all group aliases, and every playable tile-sized
         // coordinate. Group $04/$05 masks use the large-room row extent.
         for (int group = 0; group < 8; group++)
         for (int room = 0; room < 256; room++)
@@ -36,7 +36,7 @@ public sealed partial class ValidationRoot
                 Compare(group, room, group is 4 or 5 ? 0x40 : 0x41,
                     y * 16 + x, fixedWater, level);
         }
-        // Independent source boundaries, in addition to native comparisons.
+        // independent source boundaries, in addition to native comparisons.
         FailIf(!Compare(3, 0xb0, 0x41, 0x64, false, 0),
             "The clean-US past room $b0 bugfix must permit surfacing at tile $64.");
         FailIf(Compare(2, 0xa1, 0x41, 0x69, false, 0) ||

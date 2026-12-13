@@ -1,4 +1,4 @@
-# Retain source macro boundaries and compare their compressed native encoding.
+# retain source macro boundaries and compare their compressed native encoding.
 foreach ($pack in @(
     @{ Name='ages'; Bytes=$romBytes; Symbols=$agesSymbols; Root=$destination; Defines='ROM_AGES;AGES_ENGINE' },
     @{ Name='seasons'; Bytes=$seasonsRomBytes; Symbols=$seasonsSymbols; Root=(Split-Path $previewDestination -Parent); Defines='ROM_SEASONS;SEASONS_ENGINE' }
@@ -86,7 +86,7 @@ foreach ($pack in @(
                         'obj_End' { $opcode=0xff; $header=$true }
                         'obj_EndPointer' { $opcode=0xfe; $header=$true }
                         'obj_Garbage' {
-                            # Prove these bytes only select empty opcode $7/$8 runs, as parseGivenObjectData does.
+                            # prove these bytes only select empty opcode $7/$8 runs, as parseGivenObjectData does.
                             $ignored = 0
                             while ($ignored -lt $values.Count) {
                                 $emptyOp = $values[$ignored++] -band 15

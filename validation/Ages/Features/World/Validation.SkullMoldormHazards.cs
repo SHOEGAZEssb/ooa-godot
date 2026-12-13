@@ -79,7 +79,7 @@ public sealed partial class ValidationRoot
             Vector2 entry = hole + new Vector2(7, -8);
             FailIf(_currentRoom.GetTerrainInfo(entry + new Vector2(-1, 5)).Hazard != HazardType.Hole,
                 "Moldorm hazard fixture must hit the source y+$05/x-$01 probe.");
-            // Controlled enemy positions isolate the receiving hazard handler;
+            // controlled enemy positions isolate the receiving hazard handler;
             // all allocation, updates, completion and room teardown stay native.
             position.Invoke(head, [floor.Value]);
             foreach (var tail in tails) tail.Position = entry;

@@ -35,7 +35,7 @@ public sealed partial class ValidationRoot
                     "Actual Satchel/ITEM updates must publish matching Scent targets before the Plasmarine charge fixture exists.");
             }
             else PrepareStep();
-            // Declared initialized entries isolate movement and target publication;
+            // declared initialized entries isolate movement and target publication;
             // the existing encounter and Hook tests cover actual state0/room entry.
             _runtimeState.SetWramByte(0xcc8a,1);native[0xcc8a]=1;
             _entities.AddEntity(new ProjectileMotionContactSuppression());
@@ -62,7 +62,7 @@ public sealed partial class ValidationRoot
             var stage=new PartMovementScratchProbe(()=>
             {
                 for(int i=0;i<4;i++)_runtimeState.SetWramByte(0xcec0+i,(byte)(0xa5+i));
-                // Explicit earlier-ENEMY writer after the shared Link sample.
+                // explicit earlier-ENEMY writer after the shared Link sample.
                 if(lateTarget&&boss.State==10&&boss.Counter1==1&&(boss.AnimationParameter&1)!=0)
                 {_player.SetScriptedCoordinateHigh(horizontal:true,200);latePublished=true;}
             });
@@ -101,7 +101,7 @@ public sealed partial class ValidationRoot
             if(form==0)
             {
                 while(boss.State==8&&updates<300)Step(1);
-                // Other declared angles can orbit this target in the original;
+                // other declared angles can orbit this target in the original;
                 // only the actual placed angle$08 is required to arrive.
                 FailIf(variant==8&&boss.State!=9,"The actual Plasmarine intro angle$08 must reach the source target.");Step(2);
             }
@@ -111,8 +111,8 @@ public sealed partial class ValidationRoot
                 FailIf(boss.State!=13||lateTarget&&!latePublished,"Plasmarine must capture its target, decelerate, arrive and enter shock state$0d.");
                 Step(66);FailIf(boss.State!=10,"Plasmarine must finish shock and resume the source wait before another charge.");
             }
-            else if(form==2)Step(5); // Declared zero-speed publication after the last deceleration.
-            else Step(2); // Observe both arrival branches without advancing to projectile creation.
+            else if(form==2)Step(5); // declared zero-speed publication after the last deceleration.
+            else Step(2); // observe both arrival branches without advancing to projectile creation.
             _entities.Clear();_runtimeState.SetWramByte(0xcc8a,0);StepGameplayUpdates(2,Vector2.Zero);
         }
         FailIf(arrivals<4||charges!=16||moves==0,"Plasmarine movement must exercise source intro arrival and all real-Scent/cached-Link charge combinations.");

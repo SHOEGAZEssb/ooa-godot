@@ -7,7 +7,7 @@ $fixture = Join-Path $temporary 'Godot_v4.8-stable_mono_win64_console.exe'
 $fixtureSource = Join-Path $temporary 'fixture.cs'
 $timingProfile = Join-Path $temporary 'timing profile [fixture].tsv'
 $childPidFile = Join-Path $temporary 'child.pid'
-# Explicit fixture input keeps this launcher test independent of ROM builds.
+# explicit fixture input keeps this launcher test independent of ROM builds.
 $fixtureParameters = @{ Godot = $fixture; Rom = (Join-Path $temporary 'reference ROM [US].gbc');
     SeasonsRom = (Join-Path $temporary 'reference Seasons ROM [US].gbc') }
 try {
@@ -169,7 +169,7 @@ public static class ValidationLauncherFixture {
     $compiler = Join-Path $env:WINDIR 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
     & $compiler /nologo /optimize+ /warnaserror+ "/out:$fixture" $fixtureSource
     if ($LASTEXITCODE -ne 0) { throw 'Could not compile the validation launcher fixture.' }
-    # Load the launcher's interop type and exercise a successful focused run.
+    # load the launcher's interop type and exercise a successful focused run.
     & $launcher @fixtureParameters -ValidateOnly ValidateFixture -FailOnEngineDiagnostics -TimeoutSeconds 15
     $listed = @(& $launcher -Godot $fixture -ListValidations -FailOnEngineDiagnostics -TimeoutSeconds 15)
     if (($listed -join ',') -ne 'ValidateFixture,ValidateRomArgument') {
@@ -225,7 +225,7 @@ public static class ValidationLauncherFixture {
             throw "Missing explicit executable did not fail with actionable guidance: $failure"
         }
         $env:PATH = ''
-        # An explicit executable remains usable without PATH discovery.
+        # an explicit executable remains usable without PATH discovery.
         & $launcher @fixtureParameters -ValidateOnly ValidateFixture -TimeoutSeconds 15
         Push-Location -LiteralPath $temporary
         try {
@@ -235,7 +235,7 @@ public static class ValidationLauncherFixture {
         finally { Pop-Location }
         [IO.File]::WriteAllText($discoveryResult, 'preserve previous result')
         $failure = $null
-        # No ROM override: missing Godot must fail before any ROM build or result deletion.
+        # no ROM override: missing Godot must fail before any ROM build or result deletion.
         try { & $launcher -ResultPath $discoveryResult }
         catch { $failure = $_.ToString() }
         if ($null -eq $failure -or -not $failure.Contains([IO.Path]::GetFileName($fixture)) -or
@@ -295,7 +295,7 @@ public static class ValidationLauncherFixture {
             throw 'Explicit timing profile was changed by the launcher.'
         }
     }
-    # The Environment provider removes null values on Core as well. Direct
+    # the Environment provider removes null values on Core as well. Direct
     # SetEnvironmentVariable(name, $null) stores an empty string on modern .NET.
     finally { $env:OOA_TEST_VALIDATION_TIMING_PROFILE = $previousProfileExpectation }
     if ($null -eq $previousProfileExpectation -and
@@ -311,7 +311,7 @@ public static class ValidationLauncherFixture {
         throw "Continued failure lost coverage or counted a failure as passed: $failure"
     }
     $original = [OracleValidation.ErrorMode]::GetErrorMode()
-    # An unrelated pre-existing flag must survive success and failure paths.
+    # an unrelated pre-existing flag must survive success and failure paths.
     $expected = $original -bor 0x8000
     [void][OracleValidation.ErrorMode]::SetErrorMode($expected)
     try {
@@ -423,7 +423,7 @@ public static class ValidationLauncherFixture {
     Write-Host 'Validation launcher tests passed (no CPU/memory limits or forced priority, child cleanup on timeout and normal exit, 8 workers, focused selection, ROM path forwarding, timing snapshot forwarding, explicit skips, continued failure counts, incomplete/unexpected skip rejection, stdout/stderr/engine-log diagnostic rejection, unique logs, crash exit, missing marker, inherited/restored error mode).'
 }
 finally {
-    # Only this test's generated fixture files live here; no recursive deletion.
+    # only this test's generated fixture files live here; no recursive deletion.
     if ([IO.File]::Exists($fixture)) { [IO.File]::Delete($fixture) }
     if ([IO.File]::Exists($fixtureSource)) { [IO.File]::Delete($fixtureSource) }
     if ([IO.File]::Exists($timingProfile)) { [IO.File]::Delete($timingProfile) }

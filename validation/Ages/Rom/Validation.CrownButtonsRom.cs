@@ -10,7 +10,7 @@ public partial class ValidationRoot
         LoadValidationRoom(4,0xbc);
         var data = new DungeonMechanicDatabase();
         var record = data.GetRoomRecords(4,0xbc).Single(r=>r.Id==0x09 && r.SubId==0x80);
-        // Arithmetic-only contact fixtures, not movement/reachability claims.
+        // arithmetic-only contact fixtures, not movement/reachability claims.
         // Expectations come from byte SUB/ADD/SLA/CP in checkObjectsCollidedFromVariables.
         foreach(var test in new (Vector2 Offset,bool Hit)[] {
             (new(-8,0),true),(new(-9,0),false),(new(7,0),true),(new(8,0),false),

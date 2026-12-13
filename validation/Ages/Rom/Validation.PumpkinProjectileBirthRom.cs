@@ -42,7 +42,7 @@ public sealed partial class ValidationRoot
             });
             F1Parts.Bind(probe,0);_entities.AddEntity(probe);
             native[0xd0c0]=1;native[0xd0c1]=0x7f;native[0xd0c4]=1;
-            // Initialized inert reservations are held by mask09. Fresh PART
+            // initialized inert reservations are held by mask09. Fresh PART
             // state0 still runs; its ordered children occupy later free slots.
             for(int slot=free+1;slot<16;slot++)
             {

@@ -22,7 +22,7 @@ public sealed partial class ValidationRoot
             save.SetGlobalFlag(AgesGlobalFlag.PregameIntroDone);
             save.SetGlobalFlag(GlobalFlag.IntroDone);
             InitializeTransientSession(save);
-            // Theft clears obtained bits, retaining upgrade levels. Seed
+            // theft clears obtained bits, retaining upgrade levels. Seed
             // satchel return must restore its original level, not increment it.
             _inventory.GiveTreasure(row.Treasure, 1);
             int satchelLevel = _inventory.SeedSatchelLevel;
@@ -70,7 +70,7 @@ public sealed partial class ValidationRoot
             FailIf(!_dialogue.IsOpen || _runtimeState.ReadWramByte(AgesWramAddress.wDisabledObjects) != 0x81 ||
                 _runtimeState.ReadWramByte(AgesWramAddress.wMenuDisabled) != 0x80 || _inventory.HasTreasure(row.Treasure),
                 source + ": real A input must begin the original held-item conversation.");
-            // Replacing the room before the reward must cancel its control
+            // replacing the room before the reward must cancel its control
             // and leave both the treasure and completion flag untouched.
             _dialogue.Close();
             LoadValidationRoom(row.Group, row.Room);

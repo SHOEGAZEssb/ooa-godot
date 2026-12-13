@@ -68,7 +68,7 @@ internal sealed class MermaidsCaveEntranceEvent : RoomCutsceneCommandHost, IRoom
         else Context.Sound.PlaySound(music);
     }
 
-    // The logical script ends; miscPuzzles_subid12 ignores carry and retains
+    // the logical script ends; miscPuzzles_subid12 ignores carry and retains
     // the physical interaction allocation until the next room load.
     public override void ScriptEnded() { }
 
@@ -76,7 +76,7 @@ internal sealed class MermaidsCaveEntranceEvent : RoomCutsceneCommandHost, IRoom
     {
         if (handler == "KeyholeSignal")
         {
-            // The keyhole owner delivers cfc0 bit 0 through Trigger. The
+            // the keyhole owner delivers cfc0 bit 0 through Trigger. The
             // successful scriptCmd_checkCFC0Bit read clears carry, yielding
             // even though it advances the script pointer (scripting.s).
             if ((Context.Entities.RuntimeState.ReadWramByte(AgesWramAddress.wTmpcfc0) & 1) == 0)

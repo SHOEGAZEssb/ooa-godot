@@ -37,7 +37,7 @@ public partial class ValidationRoot
                 "PART$06 must count/sound/delete regardless of queue capacity; accepted logical writes precede graphics, rejected writes change neither.");
             if(!full)
             {
-                Step(2); // Four graphics entries per update: only the fourth torch remains queued.
+                Step(2); // four graphics entries per update: only the fourth torch remains queued.
                 FailIf(_rooms.PendingTileGraphics!=1 ||
                     positions.Take(3).Where((p,i)=>Graphics(p).SequenceEqual(before[i])).Any() ||
                     !Graphics(positions[3]).SequenceEqual(before[3]),

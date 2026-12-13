@@ -44,7 +44,7 @@ public partial class Player
         if (!_world.NativeTextActive &&
             ((_inventory.RuntimeState.ReadField("wcc50") & 0x80) != 0 || (_inventory.RuntimeState.ReadField("wDisabledObjects")&0x81)==0))
             CancelGetItemState();
-        return true; // Restoring state01 does not also dispatch it this update.
+        return true; // restoring state01 does not also dispatch it this update.
     }
 
     internal void CancelGetItemState()

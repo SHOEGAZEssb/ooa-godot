@@ -55,7 +55,7 @@ internal sealed partial class DungeonPatternKeyRoomEntity : Node2D,
 
     private void Advance()
     {
-        // Only $10 calls interactionDeleteAndRetIfEnabled02. The shared
+        // only $10 calls interactionDeleteAndRetIfEnabled02. The shared
         // $01/$05 handlers read the current room's flags and floor even while
         // retained as outgoing state-$00 objects.
         if ((_record.SubId == 0x10 || _record.Kind == DungeonObjectKind.JabuHookKey) && _isOutgoing(this)) Finished = true;

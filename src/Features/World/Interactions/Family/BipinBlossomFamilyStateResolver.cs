@@ -66,7 +66,7 @@ internal sealed class BipinBlossomFamilyStateResolver
             {
                 continue;
             }
-            // Keep NpcCharacter.BaseRecord on the imported row. The manager
+            // keep NpcCharacter.BaseRecord on the imported row. The manager
             // applies ResolveRecord through the same resolver after all
             // spawned actors have been installed and on every later save
             // refresh.

@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-// Creation shares the manager's authoritative state and named operations.
+// creation shares the manager's authoritative state and named operations.
 // Live providers are sampled by the owner when actors call them, including
 // providers assigned after this factory and those actors were constructed.
 internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
@@ -146,7 +146,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
         CheckLoadPirateShip();
         foreach (var portal in SavedTimePortal(group, room)) yield return portal;
         bool companionSlotActive = CompanionRuntimeState.AnyActive(_runtimeState);
-        // A scrolling native owner survives in the outgoing set. Rebuild only
+        // a scrolling native owner survives in the outgoing set. Rebuild only
         // after that presentation has actually been retired (load/restore).
         bool rebuildCompanion = !owner.ScreenTransitionActive && companionSlotActive && owner.SpecialObjectPresentationAvailable;
         IRoomEntity? companionEntity = null;
@@ -356,7 +356,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
 
         }
 
-        // The original object-pointer and tileset tables alias side-scrolling
+        // the original object-pointer and tileset tables alias side-scrolling
         // groups $06/$07 to dungeon/interior groups $04/$05. Keep ActiveGroup
         // on the RoomSession, but resolve every placed object through the
         // shared source group just as getObjectDataAddress does.
@@ -434,7 +434,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
 
         if (_saveData is not null)
         {
-            // Room 3:9e places its watcher after Impa, Nayru, and Zelda.
+            // room 3:9e places its watcher after Impa, Nayru, and Zelda.
             // Nayru's house binds its watcher alongside its Impa variants.
             if (!Resources.Ricky.Matches(group, room.Id) && (group != Resources.NayruHouse.Record.Group ||
                 room.Id != Resources.NayruHouse.Record.Room))
@@ -468,7 +468,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
             }
         }
 
-        // Rooms 2:ea/2:eb place only the $ac family spawner at this point in
+        // rooms 2:ea/2:eb place only the $ac family spawner at this point in
         // their source object streams. Execute its state writes and expansion
         // here, before any of the spawned actors receive their first update.
         diagnostics?.Mark("before-npcs");
@@ -582,7 +582,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                 {
                     if (npc.Implementation == NpcImplementationClassification.DeliberatelyUnsupported ||
                         Resources.Ricky.Matches(group, room.Id) && npc is { Id: 0x31, SubId: 0 }) continue;
-                    // The rupee old man's selected pose is displaced from his placement coordinates.
+                    // the rupee old man's selected pose is displaced from his placement coordinates.
                     Vector2? position = npc.Id == AgesInteractionId.OldManWithRupees ? null : new(npc.X, npc.Y);
                     placements.Bind(null, npc.Id, npc.SubId, () => CreateNpc(npc), position, npc.Var03);
                 }
@@ -620,7 +620,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                                 or { Id: AgesInteractionId.Ralph, SubId: 0x12 }
                                 or { Id: AgesInteractionId.Nayru, SubId: 0x0c }
                                 or { Id: 0x39, SubId: 2 or 3 },
-                            // Both postgame actors call npcFaceLinkAndAnimate
+                            // both postgame actors call npcFaceLinkAndAnimate
                             // before interactionRunScript consumes the A-button.
                             animateBeforeDialogue: record is { Id: AgesInteractionId.Ambi, SubId: 0x0a }
                                 or { Id: AgesInteractionId.Ralph, SubId: 0x12 },
@@ -709,7 +709,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
 
         if(_saveData is not null&&Resources.TokayDimitri.Matches(group,room.Id))
         {
-            // The complete placed prefix reserves $d2-$d5 before state-zero
+            // the complete placed prefix reserves $d2-$d5 before state-zero
             // $67:$03 may delete. $71:$07 must retain the later physical slot.
             foreach(var placement in Resources.TokayDimitri.Placements.Where(p=>p.Id!=0x48))
             {
@@ -773,7 +773,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
         int? BoundStreamOrder(NativeObjectInstruction instruction)
         {
             if (instruction.Opcode is 1 or 2 && instruction.Id == 0xa1) return 0;
-            // Other main-data interactions have typed construction bindings above.
+            // other main-data interactions have typed construction bindings above.
             return enemies.PlacementOrder(group, room.Id, instruction.Address);
         }
     }
@@ -1769,7 +1769,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
         EnemyPlacementContext placementContext,
         LightableTorchState? lightableTorchState)
     {
-        // These source families are placed INTERACTION records. Test their
+        // these source families are placed INTERACTION records. Test their
         // pool before constructors can write tiles or create linked state.
         if (record.Id is InteractionId.DoorController or AgesInteractionId.TriggerTranslator or InteractionId.CreateObjectAtEachTileIndex && !owner.InteractionSlotAvailable)
             return null;
@@ -1968,7 +1968,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
         }
         if (record.Id == AgesInteractionId.DungeonEvents && record.SubId == 0x17)
         {
-            // No object updates occur between these placed interaction rows;
+            // no object updates occur between these placed interaction rows;
             // a full pool leaves this record unallocated, without retry.
             if (!owner.InteractionSlotAvailable) return null;
             return new RetractableTriggerChestRoomEntity(record,room,Resources.DungeonMechanics,() => owner.ActiveTriggers,
@@ -2999,7 +2999,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                 "INTERAC_MAKU_SPROUT $88:$00 before its conditional statue.");
         }
 
-        // Preserve group1Map38ObjectData order: the sprout is first, then the
+        // preserve group1Map38ObjectData order: the sprout is first, then the
         // conditional $6b:$15 Link statue.
         placements.BindNpc(records[0], () => new MakuSproutRoomEntity(
             NpcCharacter.CreateFromRecord(records[0], AgesGameContent.AssetRoot),
@@ -3060,7 +3060,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
     private NpcRoomEntity BindGenericConversation(NpcRoomEntity slot)
     {
         var record = slot.Npc.BaseRecord;
-        // These placements start linkedGameNpcScript and use the secret handler.
+        // these placements start linkedGameNpcScript and use the secret handler.
         if (record is { Id: AgesInteractionId.FemaleVillager, SubId: 6 } or { Id: AgesInteractionId.OldLady, SubId: 4 or 5 }
             or { Id: AgesInteractionId.Subrosian, SubId: 3 or 4 } or { Id: AgesInteractionId.Goron, SubId: 0x0f }
             or { Id: AgesInteractionId.MasterDiver, SubId: 0 }) return slot;
@@ -3071,14 +3071,14 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
         slot.Script = new GenericNpcScriptHost(slot.Npc, owner, transfer: !direct);
         slot.InitializationTail = record switch
         {
-            // These native dispatchers return after selecting the state-1 script.
+            // these native dispatchers return after selecting the state-1 script.
             { Id: AgesInteractionId.Nayru or AgesInteractionId.Ralph or 0x39 or AgesInteractionId.MaleVillager
                 or AgesInteractionId.FemaleVillager or AgesInteractionId.OldLady or AgesInteractionId.Ambi
                 or AgesInteractionId.ImpaNpc or AgesInteractionId.Zora or AgesInteractionId.Zelda } => NpcInitializationTail.Return,
             // hardhatWorker.s runs its script three times: var03 table, $97, then $eb.
             // The placement already selected the var03 branch.
             { Id: AgesInteractionId.HardhatWorker, SubId: 1 } => NpcInitializationTail.RunScriptTwice,
-            // The red dance NPC spends its second state-0 script call writing oamFlags.
+            // the red dance NPC spends its second state-0 script call writing oamFlags.
             // Its imported pose includes that palette. $97 runs on the next visit.
             { Id: AgesInteractionId.Subrosian, SubId: 2, Var03: 1 } => NpcInitializationTail.Animate,
             { Id: AgesInteractionId.PastGirl or AgesInteractionId.Boy or AgesInteractionId.Boy2 or AgesInteractionId.Soldier
@@ -3129,7 +3129,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                 $"Room 2:{room.Id:x2} must contain shopkeeper $46:${database.ShopkeeperSubId:x2}, got {records.Count} NPC records.");
         }
 
-        // The three $47 placements precede $46:$00 in mainData.s. Stock
+        // the three $47 placements precede $46:$00 in mainData.s. Stock
         // deletion and replacement run from the placement's state0 slot.
         Texture2D[]? priceDigits = null;
         diagnostics?.Mark("stock-selection");
@@ -3387,11 +3387,8 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
 
     private bool StartsActive(PortalRecord record, int group, int room)
     {
-        // timeportalSpawner.s sets bit 7 for subtype $01 until the Maku Tree
-        // is saved and for subtype $02 until the Seed Satchel is obtained.
-        // Bit 7 in object data is already-active unconditionally. Ordinary
-        // subtype $00 portals wait for a fresh Tune of Echoes and must remain
-        // inactive until instrument playback supplies that activation.
+        // bit 7 in object data always activates a portal. timeportalSpawner.s also sets it for $01 until
+        // Maku Tree rescue and $02 until Seed Satchel acquisition. $00 waits for a fresh Tune of Echoes.
         int subId = record.SubId;
         int type = subId & 0x0f;
         if ((subId & 0x80) != 0)
@@ -3473,7 +3470,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
         const string source = "object_code/common/enemies/flyingTile.s:flyingTile_state8";
         EnemyHandlerDescriptor handler = enemies.EnemyHandlers.ResolveHandler(
             spawn.Definition.Id, spawn.Definition.SubId, source);
-        // Both Ages layouts create active children with subid $80.
+        // both Ages layouts create active children with subid $80.
         EnemyCombatSourceDescriptor combatSource = handler.CombatSource(
             spawn.CountsAsEnemy ? 0 : 2, 0, source) with { SubId = 0x80 };
         return new FlyingTileRoomEntity(tile, combatSource);
@@ -3842,7 +3839,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
             if (native.Kind is DungeonObjectKind.GiantGhini or
                 DungeonObjectKind.PumpkinHead)
             {
-                // A completed boss's BeforeEvent record is suppressed by
+                // a completed boss's BeforeEvent record is suppressed by
                 // ROOMFLAG_80. That is still a complete zero-enemy stream:
                 // the original shutter script sees wNumEnemies == 0 and
                 // opens every enemy shutter while the room initializes.

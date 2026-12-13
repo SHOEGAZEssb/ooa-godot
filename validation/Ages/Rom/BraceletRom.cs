@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-// Clean-US shared Bracelet parent, reserved $dc child, native wall probes and
+// clean-US shared Bracelet parent, reserved $dc child, native wall probes and
 // Link movement, late grabbed-position attachment, and item post pass.
 internal sealed class BraceletRom
 {
@@ -133,7 +133,7 @@ internal sealed class BraceletRom
     internal bool RevealFinished => _rom[0xcd04] == 2; // screenTransitionState2
     internal void AdvanceRoomReveal()
     {
-        // Call bank1's screen transition dispatcher after the previous VBlank.
+        // call bank1's screen transition dispatcher after the previous VBlank.
         _rom[_game == OracleGame.Ages ? 0xffa5 : 0xffa3] = 0; // hVBlankFunctionQueueTail
         _rom.Call(0x4000, bank: 1);
     }
@@ -174,7 +174,7 @@ internal sealed class BraceletRom
         AdvancePaletteThread();
         if (ReadNativeByte(0xcc04) == 0x15)
         { SetNativeByte(0xcc04,0); SetNativeByte(0xcc03,0); SetNativeByte(0xc2ef,0x15); }
-        // Its room-load update decompresses the complete native graphics set.
+        // its room-load update decompresses the complete native graphics set.
         if (ReadNativeByte(0xc2ef) == 0x15) _rom.Call(0x4b94,bank:1,stackAddress:0xc2dc,instructionLimit:1000000); // cutscene15@update
     }
     internal void AdvanceSubrosiaLink()
@@ -187,7 +187,7 @@ internal sealed class BraceletRom
     internal int FadingBackgroundColor(int index)=>_rom.BankByte(2,0xdf80+index*2)|(_rom.BankByte(2,0xdf81+index*2)<<8);
     internal void CheckDeclaredItemCollision(int collision,int damage,Vector2 position,int zHigh,byte radius=6,byte itemId=0)
     {
-        // One declared ITEM, then the complete clean-US ENEMY/PART scan.
+        // one declared ITEM, then the complete clean-US ENEMY/PART scan.
         for(int offset=0;offset<64;offset++)_rom[0xd700+offset]=0;
         _rom[0xd701]=itemId;
         _rom[0xd724]=(byte)(0x80|collision);_rom[0xd728]=unchecked((byte)-damage);
@@ -205,7 +205,7 @@ internal sealed class BraceletRom
     internal void RequestGetItemState(byte parameter) { this[0xcc4f] = 4; this[0xcc50] = parameter; }
     private void CallScriptInputCommand(int entry)
     {
-        // Script handlers pop the saved bytecode cursor before returning.
+        // script handlers pop the saved bytecode cursor before returning.
         byte[] caller = [0x21, 0x00, 0xc4, 0xe5, 0xc3, (byte)entry, (byte)(entry >> 8)];
         for (int index = 0; index < caller.Length; index++) _rom[0xc300 + index] = caller[index];
         _rom.Call(0xc300, bank: _game == OracleGame.Ages ? 0x0c : 0x0b);
@@ -254,7 +254,7 @@ internal sealed class BraceletRom
     {
         if (address is <0x4000 or >0xdfff) throw new System.ArgumentOutOfRangeException(nameof(address));
         int entry=_game == OracleGame.Ages ? 0x55d4 : 0x58df;
-        // The wrapper supplies DE only. Original parseGivenObjectData owns
+        // the wrapper supplies DE only. Original parseGivenObjectData owns
         // opcode dispatch, physical allocation, placement and banked calls.
         byte[] caller=[0x11,(byte)address,(byte)(address>>8),0xcd,(byte)entry,(byte)(entry>>8),0xc9];
         for (int index=0; index<caller.Length; index++) this[0xc300+index]=caller[index];
@@ -279,7 +279,7 @@ internal sealed class BraceletRom
         _rom.Call(_game == OracleGame.Ages ? 0x3a9c : 0x3a52,bank:0,angle:position,accumulator:tile);
     internal void AdvanceChangedTiles()
     {
-        // The preceding VBlank consumed commands; retain the gameplay tile queue.
+        // the preceding VBlank consumed commands; retain the gameplay tile queue.
         _rom[_game == OracleGame.Ages ? 0xffa5 : 0xffa3] = 0;
         _rom.Call(_game == OracleGame.Ages ? 0x6c32 : 0x6b25,bank:4);
     }
@@ -308,7 +308,7 @@ internal sealed class BraceletRom
     }
     internal void UpdateLinkItems(int frameCounter, int keys, bool interactions = false, bool parts = false, Action? beforeInteractions = null,bool statusBar=false)
     {
-        // Original dispatcher, including physical key edges, native Link gates,
+        // original dispatcher, including physical key edges, native Link gates,
         // timer, item parents, companion and movement; hostiles use separate fixtures.
         this[0xcc00] = (byte)frameCounter;
         this[0xc481] = (byte)keys;
@@ -339,7 +339,7 @@ internal sealed class BraceletRom
     internal void Call(int bank, int address) => _rom.Call(Entry(bank, address), bank: bank);
     internal void BeginSmasherBallThrow(Vector2 position, int z, int angle)
     {
-        // Declared handoff from parent state3: the related native enemy has
+        // declared handoff from parent state3: the related native enemy has
         // just entered grabbed substate2, and the new physical child starts
         // with zero low position bytes (objectCopyPosition_rawAddress).
         this[0xd080] = 3;
@@ -350,7 +350,7 @@ internal sealed class BraceletRom
         this[0xd0a9] = 5;
         this[0xd0b0] = 0xff;
         Word(0xd098, 0xd180);
-        this[0xd1ab] = 0x40; // Declared invulnerable parent, no boss hit branch.
+        this[0xd1ab] = 0x40; // declared invulnerable parent, no boss hit branch.
         this[0xdc00] = 1;
         this[0xdc01] = 0x16;
         this[0xdc09] = (byte)angle;

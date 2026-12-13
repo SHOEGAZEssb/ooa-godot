@@ -18,7 +18,7 @@ public sealed partial class ValidationRoot
             for (int bit = 0; bit < 8; bit++)
                 if ((essences & (1 << bit)) != 0) _inventory.GiveTreasure(TreasureId.Essence, bit);
             _saveData.SetGlobalFlag(AgesGlobalFlag.Flag0b, completed);
-            // The throne has independent gates: Ambi $00 survives the Bomb
+            // the throne has independent gates: Ambi $00 survives the Bomb
             // flag, whereas Nayru $01 survives D6 but deletes with that flag.
             LoadValidationRoom(1, 0x16);
             int[] throneIds = [0x40, 0x40, 0x4d, 0x36];
@@ -69,7 +69,7 @@ public sealed partial class ValidationRoot
                 $"port {guards.Length}, ROM {expected}.");
             if (essences >= 0x20 || !completed) continue;
 
-            // Walk through the actual center aisle. The top pair move outward
+            // walk through the actual center aisle. The top pair move outward
             // once Link's high Y byte is $60, for applyspeed $10 (15 moves).
             FailIf(_currentRoom.IsSolid(_player.Position), "1:36 approach starts in solid geometry.");
             bool sawTrigger = false;
@@ -82,7 +82,7 @@ public sealed partial class ValidationRoot
                 // counter2=$10 is the setup yield; zero is the terminal
                 // yield. Only $0f..$01 execute objectApplySpeed.
                 if (entry.Counter is <= 0 or >= 0x10 || !moveSources.Contains(entry.Source)) return;
-                // Source order: left then right, fifteen SPEED_100 calls
+                // source order: left then right, fifteen SPEED_100 calls
                 // each. Observe before another host or the warp query runs.
                 AssertMovementPublication(_runtimeState, 0, (publications & 1) == 0 ? -256 : 256,
                     "Palace side guards $40:$03");

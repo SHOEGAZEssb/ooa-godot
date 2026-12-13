@@ -19,7 +19,7 @@ public sealed partial class ValidationRoot
             _entities.Clear();
             _player.ApplicationUpdateOwned = true;
             _player.WarpTo(new(120, 40));
-            // Controlled terrain fixture: source dungeon conveyor tiles $54-$57.
+            // controlled terrain fixture: source dungeon conveyor tiles $54-$57.
             for (int y = 64; y <= 112; y += 16)
             for (int x = 96; x <= 144; x += 16)
                 _currentRoom.SetPositionTileAndCollision(new(x, y), 0xa0, 0, 0);
@@ -50,7 +50,7 @@ public sealed partial class ValidationRoot
             if (gate == 0 && direction == 1)
             {
                 _currentRoom.SetPositionTileAndCollision(drop.Position + new Vector2(0, 5), 0xf3, 0, 0);
-                // The removed PART creates INTERAC$0f before the interaction
+                // the removed PART creates INTERAC$0f before the interaction
                 // pass. Its state0 returns without a movement scratch write;
                 // the next update moves right toward x=$88 at SPEED_060.
                 expected = [0xa5, 0xa5, 0xa5, 0xa5];

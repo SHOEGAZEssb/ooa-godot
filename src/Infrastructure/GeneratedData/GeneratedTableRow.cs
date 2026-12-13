@@ -4,6 +4,7 @@ using System.Text;
 
 namespace Oracles;
 
+/// <summary>Reads zero-based TSV fields and reports conversion errors against the original file and line.</summary>
 internal sealed class GeneratedTableRow
 {
     private readonly string[] _values;

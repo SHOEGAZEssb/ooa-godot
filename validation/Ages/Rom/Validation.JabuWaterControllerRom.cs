@@ -89,15 +89,15 @@ public sealed partial class ValidationRoot
                 Step();
                 FailIf(controller.State != 1 || !_dialogue.IsOpen,"Jabu final shake update must show TX_1208/TX_1209 and release masks.");
                 _dialogue.Close(); rom[0xcba0]=0;
-                Step(2,16); // Walk off the button; publish its falling pressure edge.
+                Step(2,16); // walk off the button; publish its falling pressure edge.
             }
             Approach(buttons[0],0x11); Complete();
-            Approach(buttons[0],0x11); Step(3); // Already-used fill cannot run again.
+            Approach(buttons[0],0x11); Step(3); // already-used fill cannot run again.
             FailIf(controller.State != 1,"Persistent high-nibble fill history must suppress repeated fill.");
             Step(12,16);
             Approach(buttons[1],0x32); Complete();
             Approach(buttons[2],0); Complete();
-            // Leaving the drain after completion must keep water zero.
+            // leaving the drain after completion must keep water zero.
             Step(12,16);
             FailIf(controller.State != 1 || _saveData.ReadWramByte(AgesWramAddress.wJabuWaterLevel) != 0,
                 "Drain release at level zero must remain idle.");

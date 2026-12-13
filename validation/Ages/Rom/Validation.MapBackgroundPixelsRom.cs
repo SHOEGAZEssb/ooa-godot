@@ -41,7 +41,7 @@ public sealed partial class ValidationRoot
                     CompareMapBackgroundPixelsRom(rom, ref background, context);
                 });
                 _mapMenu.CloseImmediatelyForValidation();
-                // Reverse source flags between performances to catch retained
+                // reverse source flags between performances to catch retained
                 // texture state. Visited masking is applied after substitutions.
                 _saveData.SetRoomFlag(0, 0x13, 1, !city);
                 _saveData.SetRoomFlag(1, 0x41, 1, !stone);
@@ -54,7 +54,7 @@ public sealed partial class ValidationRoot
 
     private void CompareMapBackgroundPixelsRom(MenuRom rom, ref Texture2D? previous, string context)
     {
-        // Compare the screen's actual composed background with independent CGB
+        // compare the screen's actual composed background with independent CGB
         // decoding of executed native loaders. Sprites and hardware timing are
         // separate boundaries. Recheck whenever the production texture changes.
         var texture = (Texture2D)typeof(MapScreen).GetField("_background",
@@ -69,7 +69,7 @@ public sealed partial class ValidationRoot
         for (int column = 0; column < 20; column++)
         {
             int tile = rom.MapTile(column, row), attribute = rom.MapAttribute(column, row);
-            // Map menus use signed $8800/$9000 tile addressing; bit 3 selects
+            // map menus use signed $8800/$9000 tile addressing; bit 3 selects
             // the actual CGB VRAM bank, independently of the imported atlas.
             int source = 0x9000 + unchecked((sbyte)tile) * 16;
             int bank = (attribute >> 3) & 1;

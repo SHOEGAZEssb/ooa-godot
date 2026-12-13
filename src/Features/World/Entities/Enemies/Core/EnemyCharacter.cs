@@ -1,12 +1,7 @@
 
 namespace Oracles;
 
-/// <summary>
-/// Record-neutral character mechanics shared by single-body enemies. Species
-/// retain their typed imported records and state machines; this base owns only
-/// animation, health, collision radii, invulnerability, common recoil/hazard
-/// handling, and lifetime state.
-/// </summary>
+/// <summary>Species own their state machines. The base handles health, recoil, hazards and lifetime.</summary>
 public abstract partial class EnemyCharacter : TransitionOffsetNode2D
 {
     // bank0._updateEnemiesIfStateIsZero admits state/substate $00 during
@@ -89,6 +84,7 @@ public abstract partial class EnemyCharacter : TransitionOffsetNode2D
         !_statusPaletteSuppressed && InvincibilityCounter > 0 && (_globalFrameCounter & 4) == 0;
     internal virtual bool CollisionEnabled =>
         !GaleCollisionDisabled && !IsDead && !_pendingKnockbackDeath && !_hazardActive && Visible;
+    /// <summary>Room-space contact region. Overlap alone does not establish damage eligibility.</summary>
     public virtual Rect2 CollisionBounds => new(
         Position - new Vector2(_collisionRadiusX, _collisionRadiusY),
         new Vector2(_collisionRadiusX * 2, _collisionRadiusY * 2));
@@ -243,7 +239,7 @@ public abstract partial class EnemyCharacter : TransitionOffsetNode2D
 
         Vector2 source = OracleObjectMath.ToPixelPosition(sourcePosition);
         Vector2 target = OracleObjectMath.ToPixelPosition(CurrentKnockbackPosition);
-        // The collision pass aims from the struck object toward the item or
+        // the collision pass aims from the struck object toward the item or
         // Link, then writes the opposite angle to Object.knockbackAngle.
         // Even coincident positions follow this path: $18 xor $10 = $08.
         KnockbackAngle =
@@ -311,7 +307,7 @@ public abstract partial class EnemyCharacter : TransitionOffsetNode2D
         EnemyBehaviorPair profile =
             _behavior.EnemySwordDamageProfiles[profileIndex];
 
-        // The source writes $eb/$e6. Its common post-update path increments
+        // the source writes $eb/$e6. Its common post-update path increments
         // negative counters to zero and deliberately does not damage-blink.
         InvincibilityCounter = -profile.First;
         KnockbackCounter = profile.Second;
@@ -354,6 +350,7 @@ public abstract partial class EnemyCharacter : TransitionOffsetNode2D
     internal virtual bool TakeBurnHit(int damage) =>
         !IsDead && CollisionEnabled && ApplyDamage(damage, invincibilityFrames: 0);
 
+    /// <summary>Tests live collision bounds only for an enabled, surviving enemy.</summary>
     public bool OverlapsLink(Vector2 linkPosition) =>
         !IsDead && CollisionEnabled &&
         Player.EnemyCollisionOverlaps(linkPosition, CollisionBounds);
@@ -540,7 +537,7 @@ public abstract partial class EnemyCharacter : TransitionOffsetNode2D
         return true;
     }
 
-    // Species may gate the active hazard handler on another object's var3f.
+    // species may gate the active hazard handler on another object's var3f.
     private protected bool ContinueHazard()
     {
         if (!_hazardActive) return false;
@@ -661,6 +658,7 @@ public abstract partial class EnemyCharacter : TransitionOffsetNode2D
         QueueRedraw();
     }
 
+    /// <inheritdoc/>
     public override void _Draw()
     {
         if (DrawsAnimation)
@@ -763,7 +761,7 @@ public abstract partial class EnemyCharacter : TransitionOffsetNode2D
                 _behavior.EnemyHazards.PullSpeedRaw, angle);
         }
 
-        // The source subtracts three from animCounter (clamped at zero) and
+        // the source subtracts three from animCounter (clamped at zero) and
         // then calls enemyAnimate. Zol and Gel deliberately use the variant
         // that leaves their current frame untouched.
         if (_animateWhileFallingInHole)
@@ -799,7 +797,7 @@ public abstract partial class EnemyCharacter : TransitionOffsetNode2D
             return moved;
         }
 
-        // At SPEED_200 every nonzero source component is at least $63, which
+        // at SPEED_200 every nonzero source component is at least $63, which
         // ecom_applyGivenVelocityGivenAdjacentWalls counts as movement even
         // when the high byte does not change.
         Vector2 movement =

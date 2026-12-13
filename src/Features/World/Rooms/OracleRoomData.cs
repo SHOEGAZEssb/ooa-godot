@@ -1,6 +1,9 @@
 
 namespace Oracles;
 
+/// <summary>
+/// Holds mutable room layout and collision alongside the original layout. World probes use room pixels.
+/// </summary>
 public sealed class OracleRoomData
 {
     internal string AssetRoot { get; init; } = string.Empty;
@@ -198,7 +201,7 @@ public sealed class OracleRoomData
         (WidthInTiles, HeightInTiles, _layoutStride) = layout.Length switch
         {
             80 => (10, 8, 10),
-            // Large-room data keeps the Game Boy's 16-byte wRoomLayout row
+            // large-room data keeps the Game Boy's 16-byte wRoomLayout row
             // stride, but LARGE_ROOM_WIDTH is $0f. The final byte of each row
             // is padding and must never be treated as playable. Underwater
             // SCX waves can expose its pixels beyond the playable boundary.
@@ -210,12 +213,13 @@ public sealed class OracleRoomData
         diagnostics?.Mark("initial-animation");
         _activeAnimationHeaders = activeHeaders;
         _animationSignature = GetAnimationSignature(activeHeaders);
-        // Loading logical room state must not publish an image under the
+        // loading logical room state must not publish an image under the
         // previous room's palette. Presenters acquire textures after palette,
         // persistent-layout and live VRAM preparation at their normal boundary.
         // Once acquired, texture identity and per-update publication stay stable.
     }
 
+    /// <summary>Returns false when the selected headers have the current animation signature.</summary>
     public bool UpdateAnimation(long tick)
     {
         int[] activeHeaders = _animations.GetActiveHeaders(AnimationGroup, tick);
@@ -327,10 +331,8 @@ public sealed class OracleRoomData
     }
 
     /// <summary>
-    /// Mirrors itemMimicBgTile for a lifted metatile. The four current BG
-    /// quarters retain their mapping, flips, animation replacement, and
-    /// active palette, while graphics color 0 becomes transparent as it does
-    /// after that BG palette is copied into OBJ palette 7.
+    /// itemMimicBgTile preserves mapping, flips and animation across all four quarters. OBJ palette 7
+    /// makes BG color 0 transparent.
     /// </summary>
     internal Texture2D BuildMimickedMetatileTexture(Vector2 point)
     {
@@ -534,7 +536,7 @@ public sealed class OracleRoomData
 
         if (collision is >= 0x10 and <= 0x1f)
         {
-            // Port of bank0.s:@specialCollisions for Link. Values $11-$17
+            // port of bank0.s:@specialCollisions for Link. Values $11-$17
             // describe eight two-pixel vertical strips; $18-$1f describe
             // horizontal strips. In particular, stairs ($18) are fully open.
             byte mask = specialCollisionMasks[collision - 0x10];
@@ -559,13 +561,12 @@ public sealed class OracleRoomData
         return Layout[tileY * _layoutStride + tileX];
     }
 
+    /// <summary>Checks coordinates separately because $ff is both a valid tile and the out-of-room sentinel.</summary>
     public TerrainInfo GetTerrainInfo(Vector2 localPoint)
     {
         byte metatile = GetMetatile(localPoint);
         int tileX = Mathf.FloorToInt(localPoint.X / MetatileSize);
         int tileY = Mathf.FloorToInt(localPoint.Y / MetatileSize);
-        // $ff is also a real tile (including waterfall bottoms). Only an
-        // out-of-room coordinate represents the collision-buffer sentinel.
         if (tileX < 0 || tileY < 0 || tileX >= WidthInTiles || tileY >= HeightInTiles)
             return new TerrainInfo(metatile, 0xff, TerrainType.Normal, HazardType.None);
         int layoutIndex = tileY * _layoutStride + tileX;
@@ -588,6 +589,7 @@ public sealed class OracleRoomData
         (packedPosition & 0x0f) * MetatileSize + MetatileSize / 2,
         (packedPosition >> 4) * MetatileSize + MetatileSize / 2);
 
+    /// <summary>Packs room pixels into metatile Y/X nibbles without clamping to room bounds.</summary>
     public int GetPackedPosition(Vector2 localPoint)
     {
         int tileX = Mathf.FloorToInt(localPoint.X / MetatileSize);
@@ -640,6 +642,7 @@ public sealed class OracleRoomData
         return result;
     }
 
+    /// <summary>Reads the original layout before live replacements. Out-of-bounds points return $ff.</summary>
     public byte GetOriginalMetatile(Vector2 localPoint)
     {
         int tileX = Mathf.FloorToInt(localPoint.X / MetatileSize);
@@ -693,7 +696,7 @@ public sealed class OracleRoomData
     }
     internal void SetStorageLayoutWithoutGraphics(int position, byte tile)
     {
-        // A direct WRAM layout write does not update the background mapping.
+        // a direct WRAM layout write does not update the background mapping.
         // Preserve it even if no earlier queued setTile write was accepted.
         if (!_positionMappingOverrides.ContainsKey(position))
             _positionVisualOverrides[position] = GetRenderedMetatile(position);
@@ -791,7 +794,7 @@ public sealed class OracleRoomData
         int index = y * _layoutStride + x;
         bool changed = _positionMappingOverrides.Remove(index);
         changed |= GetRenderedMetatile(index) != write.Tile;
-        // A later queued write may already have changed Layout[index].
+        // a later queued write may already have changed Layout[index].
         // Display this entry's value without reverting logical terrain.
         if (Layout[index] == write.Tile) _positionVisualOverrides.Remove(index);
         else _positionVisualOverrides[index] = write.Tile;
@@ -813,7 +816,7 @@ public sealed class OracleRoomData
             Redraw(animationTick);
     }
 
-    // Apply an ordered initialization batch before publishing its final image.
+    // apply an ordered initialization batch before publishing its final image.
     // Ordinary gameplay writes and the native changed-tile queue retain their
     // individual publication boundaries. Even a partial, rejected batch must
     // leave the already-applied logical and displayed terrain consistent.
@@ -864,11 +867,8 @@ public sealed class OracleRoomData
     }
 
     /// <summary>
-    /// Mirrors setInterleavedTile: render one half-frame assembled from two
-    /// metatile mappings. Callers that separately write wRoomLayout may also
-    /// install tile1; simple-script graphics commands leave that byte intact.
-    /// The existing collision byte is retained until the caller performs the
-    /// final ordinary tile write.
+    /// Interleaves two mappings without changing collision. Only callers that write wRoomLayout install
+    /// tile1 before the final tile write.
     /// </summary>
     internal void SetInterleavedMetatile(
         Vector2 localPoint,
@@ -895,22 +895,22 @@ public sealed class OracleRoomData
         int tile2Offset = tile2 * 8;
         switch (type)
         {
-            // Top uses tile2's bottom half; bottom retains tile1's bottom half.
+            // top uses tile2's bottom half; bottom retains tile1's bottom half.
             case 0:
                 CopyMappingQuarter(mapping, 0, tile2Offset + 2);
                 CopyMappingQuarter(mapping, 1, tile2Offset + 3);
                 break;
-            // Right uses tile2's left half; left retains tile1's left half.
+            // right uses tile2's left half; left retains tile1's left half.
             case 1:
                 CopyMappingQuarter(mapping, 1, tile2Offset);
                 CopyMappingQuarter(mapping, 3, tile2Offset + 2);
                 break;
-            // Bottom uses tile2's top half; top retains tile1's top half.
+            // bottom uses tile2's top half; top retains tile1's top half.
             case 2:
                 CopyMappingQuarter(mapping, 2, tile2Offset);
                 CopyMappingQuarter(mapping, 3, tile2Offset + 1);
                 break;
-            // Left uses tile2's right half; right retains tile1's right half.
+            // left uses tile2's right half; right retains tile1's right half.
             case 3:
                 CopyMappingQuarter(mapping, 0, tile2Offset + 1);
                 CopyMappingQuarter(mapping, 2, tile2Offset + 3);
@@ -1279,7 +1279,7 @@ public sealed class OracleRoomData
 
     private void ReplaceRoomTexture(int[] activeHeaders)
     {
-        // Explicit VRAM writes must remain dirty even when the Image identity
+        // explicit VRAM writes must remain dirty even when the Image identity
         // and palette return to their previous values during preparation.
         if (_texturePublication?.TryDefer(this) == true)
         {
@@ -1323,7 +1323,7 @@ public sealed class OracleRoomData
         RasterTile[] tiles = storageWidth == 0
             ? _renderTiles ??= new RasterTile[tileCount]
             : _underwaterRenderTiles ??= new RasterTile[tileCount];
-        // Read each source once per redraw, including the mutable shared VRAM.
+        // read each source once per redraw, including the mutable shared VRAM.
         // A persistent image cache here would miss transition/scripted writes.
         var sources = _renderSources;
         sources.Clear();
@@ -1366,7 +1366,7 @@ public sealed class OracleRoomData
                 int rasterIndex = (roomY * (outputWidth / 16) + roomX) * 4 + quarter;
                 var rasterTile = new RasterTile(sourcePixels.Snapshot, sourceTile, attributes,
                     _paletteRevisions[attributes & 7]);
-                // Immutable art keeps its snapshot identity. Mutable VRAM gets
+                // immutable art keeps its snapshot identity. Mutable VRAM gets
                 // a fresh snapshot each redraw, preserving in-place uploads.
                 if (tiles[rasterIndex] == rasterTile) continue;
                 tiles[rasterIndex] = rasterTile;
@@ -1414,7 +1414,7 @@ public sealed class OracleRoomData
         for (int shade = 0; shade < 4; shade++)
             changed |= _capturedPalette[palette, shade] != _backgroundPalettes.Resolve(palette, shade);
         if (!changed) return _palettePixels;
-        // Let Godot quantize the 32 colors exactly as Image.SetPixel did.
+        // let Godot quantize the 32 colors exactly as Image.SetPixel did.
         // Full-room composition then stays in managed memory instead of
         // making two native calls for every displayed pixel.
         using Image colors = Image.CreateEmpty(4, 8, false, Image.Format.Rgba8);
@@ -1464,7 +1464,7 @@ public sealed class OracleRoomData
         RedrawForPaletteChange();
     }
 
-    // Capture the actual frozen tile bytes, including animation and scripted
+    // capture the actual frozen tile bytes, including animation and scripted
     // uploads already present when scrolling starts. Never mutate cached art.
     internal Image CaptureLiveGraphics()
     {
@@ -1498,7 +1498,7 @@ public sealed class OracleRoomData
 
     internal void RedrawForPaletteChange()
     {
-        // Explicit graphics publications (including writes into the shared
+        // explicit graphics publications (including writes into the shared
         // scrolling VRAM Image) must redraw even when its identity is stable.
         ReplaceRoomTexture(_activeAnimationHeaders);
         RefreshClearedTilemap();
@@ -1563,7 +1563,7 @@ public sealed class OracleRoomData
     {
         if (_clearedTilemapTexture is null) return;
         if (_texturePublication?.TryDefer(this) == true) return;
-        // The clear map repeats immutable gfx_hud tile $00 with BG palette 0.
+        // the clear map repeats immutable gfx_hud tile $00 with BG palette 0.
         // Scrolling VRAM uploads and writes to BG1-7 cannot change its pixels.
         _clearTile.Refresh();
     }
@@ -1575,7 +1575,7 @@ public sealed class OracleRoomData
 
     private static void ReplaceTextureImage(Texture2D texture, Image image)
     {
-        // Every room mutation produces a complete CPU-composited image. A
+        // every room mutation produces a complete CPU-composited image. A
         // fresh backing upload keeps consecutive palette and animated-tile
         // redraws from retaining stale GPU regions in the embedded renderer.
         using (image) ((ImageTexture)texture).SetImage(image);
@@ -1596,6 +1596,7 @@ public sealed class OracleRoomData
     }
 }
 
+/// <summary>Describes tile behavior independently of the hazard currently applied to Link.</summary>
 public enum TerrainType
 {
     Normal,
@@ -1625,12 +1626,14 @@ public enum TerrainType
     Whirlpool
 }
 
+/// <summary>Preserves the native tile and collision bytes alongside the interpreted terrain and hazard.</summary>
 public readonly record struct TerrainInfo(byte Tile, byte Collision, TerrainType Type, HazardType Hazard)
 {
     internal byte NativeTileType { get; init; }
     internal byte NativeHazardFlags { get; init; }
 }
 
+/// <summary>Selects the hazard response after the terrain probe.</summary>
 public enum HazardType
 {
     None,

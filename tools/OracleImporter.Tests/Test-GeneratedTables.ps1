@@ -10,7 +10,7 @@ $writer = $ast.Find({
         $node.Name -eq 'Write-GeneratedTable'
 }, $true)
 if ($null -eq $writer) { throw 'Shared generated-table writer was not found.' }
-# Exercise the real helper without starting a source host or requiring a ROM.
+# exercise the real helper without starting a source host or requiring a ROM.
 . ([ScriptBlock]::Create($writer.Extent.Text))
 $binaryWriter = $ast.Find({
     param($node)
@@ -29,7 +29,7 @@ try {
     $path = Join-Path $temporary 'nested/table.tsv'
     Write-GeneratedTable($path, @("# header`twide", "a`t`t$([char]0x03a9)", "b`t1"))
     $actual = [Convert]::ToBase64String([IO.File]::ReadAllBytes($path))
-    # Literal independent UTF-8 fixture: tabs, an empty cell, Omega, LF and no BOM.
+    # literal independent UTF-8 fixture: tabs, an empty cell, Omega, LF and no BOM.
     $expected = 'IyBoZWFkZXIJd2lkZQphCQnOqQpiCTEK'
     if ($actual -cne $expected) { throw "Generated table encoding differs: $actual" }
     Write-GeneratedTable($path, @())

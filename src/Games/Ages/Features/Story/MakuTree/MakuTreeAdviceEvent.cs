@@ -19,7 +19,7 @@ internal sealed class MakuTreeAdviceEvent : InteractiveInfiniteScriptHost<NpcCha
 
     public void ReleaseOutgoingActors(int group, OracleRoomData room)
     {
-        // Room-entry cutscenes can claim the destination before CancelAll.
+        // room-entry cutscenes can claim the destination before CancelAll.
         // The old tree and its A-button script belong only to their room.
         if (HasState && !Matches(group, room))
             Cancel();

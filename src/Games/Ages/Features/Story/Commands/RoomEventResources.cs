@@ -80,7 +80,7 @@ internal sealed class RoomEventResources(RoomEventContext context, object owner)
         return choice;
     }
 
-    // Capture once: repeated fade phases must not overwrite the room's
+    // capture once: repeated fade phases must not overwrite the room's
     // presentation with the already-expanded full-screen rectangle.
     public bool CaptureFullScreenFade(int? zIndex = null)
     {
@@ -99,7 +99,7 @@ internal sealed class RoomEventResources(RoomEventContext context, object owner)
         return true;
     }
 
-    // Some native paths explicitly clear to transparent white even when no
+    // some native paths explicitly clear to transparent white even when no
     // rectangle was captured. Their caller owns that write and passes false.
     public void ReleaseFullScreenFade(bool restoreColor = true)
     {

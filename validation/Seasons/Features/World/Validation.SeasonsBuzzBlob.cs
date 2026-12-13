@@ -17,7 +17,7 @@ public sealed partial class ValidationRoot
             rom[slot + 1] = EnemyId.Buzzblob;
             rom.Word(slot + 10, (int)(blob.Position.Y * 256));
             rom.Word(slot + 12, (int)(blob.Position.X * 256));
-            // After initialization this seed selects all four roaming durations and a diagonal.
+            // after initialization this seed selects all four roaming durations and a diagonal.
             var random = session.Entities.Random;
             var seed = random.CaptureState() with { Rng1 = 0x13, Rng2 = 0x12 };
             random.RestoreState(seed);
@@ -109,7 +109,7 @@ public sealed partial class ValidationRoot
             app.Step(24, Vector2.Zero);
             session.Link.WarpTo(blob.Position.Floor() + Vector2.Down * 12);
             session.Link.Face(Vector2I.Up);
-            // Select TX_2f24, whose last line differs between Ages and Seasons.
+            // select TX_2f24, whose last line differs between Ages and Seasons.
             var random = session.Entities.Random;
             random.RestoreState(random.CaptureState() with { Rng1 = 6, Rng2 = 0 });
             app.Step(1, Vector2.Zero, held: ["attack"], pressed: ["attack"]);

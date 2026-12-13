@@ -1,6 +1,7 @@
 
 namespace Oracles;
 
+/// <summary>Routes Seasons-specific item admission and interaction input through the active session.</summary>
 internal sealed class SeasonsPlayerWorld(SeasonsGameplaySession session)
     : PlayerWorld(session.Rooms, session.Transitions, session.Entities, session.Collision, session.Sound,
         () => session.Menus?.Collision.CollisionsDisabled == true, session.Combat, session), IPlayerWorld
@@ -40,6 +41,7 @@ internal sealed class SeasonsPlayerWorld(SeasonsGameplaySession session)
     public bool NativePaletteChanging => session.Fading;
     public bool TryInteract(Player player) => session.TryTalk();
     public bool TrySecondaryInteract(Player player) => session.Interactions.TrySecondaryInteract(player);
+    /// <inheritdoc/>
     public void CheckRoomExit(Player player)
     {
         if (!player.ApplicationUpdateOwned) session.CheckRoomExit();

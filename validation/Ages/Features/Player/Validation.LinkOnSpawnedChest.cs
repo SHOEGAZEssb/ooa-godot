@@ -16,7 +16,7 @@ public partial class ValidationRoot
             LoadValidationRoom(4, 0xba);
             _player.WarpTo(new(120, 120));
             Step();
-            // Walk onto the future chest through the actual south floor.
+            // walk onto the future chest through the actual south floor.
             for (int i = 0; _player.Position.Y > 88 && i < 64; i++) Step(move: Vector2.Up);
             FailIf(_player.Position.Y != 88 || _currentRoom.IsSolid(_player.Position),
                 "$4:$ba Link must reach the future $57 chest on open floor.");
@@ -70,7 +70,7 @@ public partial class ValidationRoot
                 _entities.Entities<DungeonTriggerChestScriptRoomEntity>().Count != 0,
                 "Collected $4:$ba chest must retain persistence without stale collision-escape state.");
         }
-        // Exercise the shared tile rule in another real room, independent of
+        // exercise the shared tile rule in another real room, independent of
         // which script installs $f1. Tile mutations here are fixture inputs.
         foreach (int roomId in new[] { 0xba, 0xbc })
         foreach (Vector2 direction in new[] { Vector2.Up, Vector2.Right, Vector2.Down, Vector2.Left })
@@ -84,7 +84,7 @@ public partial class ValidationRoot
                 $"$4:${roomId:x2} chest fixture must approach $57 on real floor.");
             if (roomId == 0xbc)
             {
-                // Keep this room's retractable chest active through its own
+                // keep this room's retractable chest active through its own
                 // four pressure buttons; otherwise its writer removes $f1.
                 foreach (int packed in new[] { 0x46, 0x48, 0x68 })
                     _currentRoom.SetPositionTileAndCollision(new((packed & 15) * 16 + 8,
@@ -110,10 +110,10 @@ public partial class ValidationRoot
 
         _saveData.SetRoomFlag(4, 0xba, 0x20, false);
         LoadValidationRoom(4, 0xba);
-        _player.WarpTo(chest); // Still ordinary floor; the chest is installed afterward.
+        _player.WarpTo(chest); // still ordinary floor; the chest is installed afterward.
         _rooms.TrySetTile(0x57, 0xf1);
         StepGameplayUpdates(1, Vector2.Zero);
-        // Airborne tile sampling retains $cc99/$cc9a, even over another tile.
+        // airborne tile sampling retains $cc99/$cc9a, even over another tile.
         _collision.UpdateActiveLinkTile(new(120,104),airborne:true);
         _collision.UpdateLinkOnChest();
         FailIf(_runtimeState.ReadWramByte(AgesWramAddress.wActiveTilePos) != 0x57 ||
@@ -131,7 +131,7 @@ public partial class ValidationRoot
             "Departure must restore the replacement floor's collision, not the former chest's.");
         _rooms.TrySetTile(0x57, 0xf1);
         StepGameplayUpdates(1, Vector2.Zero);
-        _rooms.GetRoom(4, 0xbc); // Preload must not clear the outgoing active-tile state.
+        _rooms.GetRoom(4, 0xbc); // preload must not clear the outgoing active-tile state.
         FailIf(_runtimeState.ReadWramByte(AgesWramAddress.wLinkOnChest) != 0x57,
             "Preload must preserve $cc9f until the room actually changes.");
         LoadValidationRoom(4, 0xba);

@@ -21,7 +21,7 @@ public sealed partial class ValidationRoot
             var native = new HarpRom(_saveData, _random.CaptureState(), 4, 0x65, _currentRoom.TilesetFlags, (int)point.X, (int)point.Y);
             var cpu = CompanionField<FrontendRom>(native, "_rom");
             native[0xcdd1] = 2;
-            // Declared initialized receivers isolate the dispatch gate; this
+            // declared initialized receivers isolate the dispatch gate; this
             // comparison does not certify native Pols initialization/RNG.
             for (int index = 0; index < 2; index++)
             {
@@ -35,8 +35,8 @@ public sealed partial class ValidationRoot
             void Compare()
             {
                 native.Update(updates++ == 0 ? 1 : 0, 1, _entities.FrameCounter);
-                cpu.Call(0x2ea5, 0x0d); // Actual updateEnemies, after the original instrument parent.
-                cpu.Call(0x5e58, 0x11); // Death-puff phase retains the count until its terminal animation.
+                cpu.Call(0x2ea5, 0x0d); // actual updateEnemies, after the original instrument parent.
+                cpu.Call(0x5e58, 0x11); // death-puff phase retains the count until its terminal animation.
                 int sourceAlive = Enumerable.Range(0, 2).Count(index => native[0xd080 + index * 256] != 0);
                 FailIf(voices.Count(voice => !voice.IsDead) != sourceAlive ||
                     _runtimeState.ReadWramByte(AgesWramAddress.wDisabledObjects) != native[0xcc8a] || _entities.RoomEnemyCount != native[0xcdd1],

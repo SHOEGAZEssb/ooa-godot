@@ -2,9 +2,8 @@
 namespace Oracles;
 
 /// <summary>
-/// Shared ecom_updateAngleToScentSeed counter. Enemy.var3d is a wrapping byte:
-/// its owner supplies the initial byte and it refreshes the target angle every 16 attraction
-/// updates, while each species retains ownership of movement and exit state.
+/// ecom_updateAngleToScentSeed refreshes aim every 16 attraction updates from the species' wrapping var3d
+/// counter.
 /// </summary>
 internal sealed class ScentSeedAttraction
 {

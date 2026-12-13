@@ -24,9 +24,8 @@ public partial class Player
 	}
 
 	/// <summary>
-	/// Selects LINK_ANIM_MODE_HARP_2 ($1e). The imported frames include the
-	/// first frame entered after the fourth 52-update phrase, which remains
-	/// visible until INTERAC_PLAY_HARP_SONG reaches state 6 on the next update.
+	/// LINK_ANIM_MODE_HARP_2 ($1e) shows one frame after four 52-update phrases before INTERAC_PLAY_HARP_SONG
+	/// enters state 6.
 	/// </summary>
 	internal void BeginHarpPose()
 	{
@@ -150,7 +149,7 @@ public partial class Player
 		if (!RoomEntityManager.ObjectCollisionXYOverlaps(targetBounds, ShieldCollisionBounds))
 			return false;
 
-		// Projectile modes $06/$07 select COLLISIONEFFECT_$1f for shield
+		// projectile modes $06/$07 select COLLISIONEFFECT_$1f for shield
 		// collision types $01-$03. LINKDMG_$20 contributes only SND_CLINK2;
 		// the projectile receives ENEMYDMG_$34 and enters its bounce state.
 		_world.PlaySound(SoundId.SndClink2);
@@ -451,7 +450,7 @@ public partial class Player
 
 	internal void StartSeedSatchelAction()
 	{
-		// Satchel selector2 uses ParentItem3/4; Cane owns ParentItem2.
+		// satchel selector2 uses ParentItem3/4; Cane owns ParentItem2.
 		// Retain the satchel's own single-parent cap during that overlap.
 		if (IsUsingItem && !IsUsingSomaria && !IsUsingBiggoron && !IsUsingRodOfSeasons && !IsUsingBombchu && !IsUsingBoomerang || IsUsingSeedSatchel)
 			return;
@@ -460,7 +459,7 @@ public partial class Player
 		CollectFreeItemParents(slots);
 		int slot = _parentItemUsage.ChooseSlot(TreasureId.SeedSatchel, slots);
 		if (slot < 0) return;
-		// Lower throw parents initialize before the later Satchel parent.
+		// lower throw parents initialize before the later Satchel parent.
 		if (_world.BombchuParentAllocated && _world.BombchuParentSlot < slot)
 			InitializeBombchuParentForUpdate();
 		// parentItemCode_satchel retains Link.direction. Its ordinary seed

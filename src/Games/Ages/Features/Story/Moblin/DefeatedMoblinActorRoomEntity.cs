@@ -1,6 +1,6 @@
 namespace Oracles;
 
-// The event dispatches these live native slots, retaining independent scripts.
+// the event dispatches these live native slots, retaining independent scripts.
 internal sealed class DefeatedMoblinActorRoomEntity(NpcCharacter actor)
     : NpcCharacterRoomEntityAdapter(actor,actor.SetTransitionDrawOffset), IRoomEntityLifetime, IRoomEntityUpdateFreeze
 {

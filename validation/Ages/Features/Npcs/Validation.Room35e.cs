@@ -63,7 +63,7 @@ public sealed partial class ValidationRoot
                     $"{_saveData.ReadWramByte(AgesWramAddress.wShortSecretIndex):x2}"));
             void Approach()
             {
-                // The house's lower floor is open. Walk up through its actual
+                // the house's lower floor is open. Walk up through its actual
                 // geometry until object collision stops Link below the NPC.
                 _player.WarpTo(new Vector2(0x50, 0x68));
                 FailIf(_currentRoom.IsSolid(_player.Position) || _entities.BlocksLink(_player.Position),
@@ -167,7 +167,7 @@ public sealed partial class ValidationRoot
             FailIf(!PlainWords(_dialogue.CurrentMessage).Contains("My brother lives", StringComparison.Ordinal),
                 "3:5e completed extra-text conversation must resume at TX_4d0c on the next A press.");
 
-            // Cancelling after generation preserves the authoritative save flag.
+            // cancelling after generation preserves the authoritative save flag.
             LoadValidationRoom(3, 0x5f);
             _dialogue.Close();
             FailIf(_player.CutsceneControlled || _interactions.AgesScripts().BlocksGameplay ||

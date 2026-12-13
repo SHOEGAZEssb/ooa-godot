@@ -58,7 +58,7 @@ public sealed partial class ValidationRoot
             })
             {
                 for (int offset = 0; offset < 5; offset++) memory.SetWramByte(0xcec0 + offset, 0xa5);
-                // Pure lookup is also used by geometry/rendering. It must not
+                // pure lookup is also used by geometry/rendering. It must not
                 // publish a native getPositionOffsetForVelocity execution.
                 OracleObjectMovement.Shared.Velocity(0x28, ObjectAngle.Up);
                 FailIf(memory.ReadWramByte(AgesWramAddress.wTmpcec0) != 0xa5,
@@ -75,7 +75,7 @@ public sealed partial class ValidationRoot
                     "Blocked ecom movement must write exactly four Y/X velocity bytes, including zero-speed/invalid-angle clearing.");
             }
         }
-        // Clean US SPEED_100 angle4 is -181/+181. Multiplication by $ff
+        // clean US SPEED_100 angle4 is -181/+181. Multiplication by $ff
         // wraps to $4bb5/$b44b; cardinal up wraps -$ff00 to $0100.
         foreach (var sample in new (int Angle, int Y, int X, Vector2I Offset)[]
         {
@@ -97,7 +97,7 @@ public sealed partial class ValidationRoot
     private void ValidateEnemyCornerCharges()
     {
         const double update = 1.0 / 60.0;
-        // Actual room geometry with the source's right-facing probes:
+        // actual room geometry with the source's right-facing probes:
         // center twice, (x+$06,y-$01), (x+$06,y+$05).
         int RightWalls(Vector2 position)
         {
@@ -138,7 +138,7 @@ public sealed partial class ValidationRoot
                 : ((RopeCharacter)enemy).State == RopeState.Charging;
             FailIf(!Charging() || enemy.Position != start,
                 $"ENEMY_${(beetle ? 0x14 : 0x10):x2} did not acquire a rightward charge after state 0.");
-            // Move Link off the locked line before contact, also preventing
+            // move Link off the locked line before contact, also preventing
             // the resting beetle from immediately reacquiring him.
             _player.WarpTo(new Vector2(start.X, start.Y > 64 ? 32 : 96), recordSafe: false);
             int frames = 0;
@@ -176,7 +176,7 @@ public sealed partial class ValidationRoot
             int Remaining() => beetle ? ((SpikedBeetleCharacter)enemy).Counter1 : ((RopeCharacter)enemy).Cooldown;
             FailIf(!batched && Remaining() != (beetle ? 30 : 0x40),
                 "The corner slide did not install the source 30-update rest / $40-update cooldown.");
-            // The batched host call crosses charge movement, the blocked
+            // the batched host call crosses charge movement, the blocked
             // update, and the first eight recovery ticks together.
             if (batched) base._Process((frames + 8) * update);
             else for (int i = 0; i < 8; i++) base._Process(update);
@@ -192,7 +192,7 @@ public sealed partial class ValidationRoot
                     ((SpikedBeetleCharacter)enemy).Speed != 10
                 : Remaining() != 0 || ((RopeCharacter)enemy).State != RopeState.Wandering,
                 "Corner recovery did not complete on the source 30th/$40th update.");
-            // Repeat the charge after recovery with the same real corner.
+            // repeat the charge after recovery with the same real corner.
             enemy.Position = start;
             _player.WarpTo(start + new Vector2(20, 0), recordSafe: false);
             base._Process(update);

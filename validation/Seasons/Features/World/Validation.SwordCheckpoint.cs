@@ -10,7 +10,7 @@ public sealed partial class ValidationRoot
     {
         Vector2? target = null;
         Vector2 far = default;
-        // Native $c4 is the ordinary bush (mode$01, L1 source enabled,
+        // native $c4 is the ordinary bush (mode$01, L1 source enabled,
         // replacement$04, drop table$81). Approach from dry floor on its right.
         for (int room = 0; room < 256 && target is null; room++)
         {
@@ -38,7 +38,7 @@ public sealed partial class ValidationRoot
         FailIf(session.Collision.Collides(session.Link.Position) || session.Link.Position.DistanceTo(target!.Value) > 17,
             "The Seasons Sword regression must reach the bush through its actual collision geometry.");
         var audit = session.Sound.AttachPlayRequestAudit();
-        // Native child setup draws once for the slash cue, then drop table$81
+        // native child setup draws once for the slash cue, then drop table$81
         // uses probability2 and set1. Choose a valid source roll yielding a heart.
         byte[] probability = [0x08,0x10,0x08,0x20,0x80,0x01,0x80,0x10];
         bool found = false;

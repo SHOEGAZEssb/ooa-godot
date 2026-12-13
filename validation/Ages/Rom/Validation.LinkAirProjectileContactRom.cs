@@ -58,7 +58,7 @@ public sealed partial class ValidationRoot
                 Step(4);
                 FailIf((_player.HealthQuarters < health) != (jumpUpdates != 15),
                     "Native PART$19 must hit near-ground Feather air and reject its high arc through the actual post-object pass.");
-                if (jumpUpdates == 15) continue; // Bounded high-air rejection; flight is covered separately.
+                if (jumpUpdates == 15) continue; // bounded high-air rejection; flight is covered separately.
                 for (int wait = 0; (rom[0xcc5c] != 0 || rom[0xd02d] != 0 || rom[0xd02b] != 0 || rom[0xd0c0] != 0) && wait < 40; wait++) Step();
                 FailIf(rom[0xcc5c] != 0 || rom[0xd02d] != 0 || rom[0xd02b] != 0 || rom[0xd0c0] != 0,
                     "Air PART$19 contact must complete before repeated jump/slot reuse.");

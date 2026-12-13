@@ -41,7 +41,7 @@ internal sealed class RememberedCompanionInitializationData
             admission = new(remembered.Id, _interactionId, _interactionSubId, position);
             return true;
         }
-        // The native loader leaves state, fractions and every other slot byte intact.
+        // the native loader leaves state, fractions and every other slot byte intact.
         memory.SetWramByte(0xd101, (byte)remembered.Id);
         memory.SetWramByte(0xd100, 1);
         memory.SetWramByte(0xd10b, (byte)remembered.Y);

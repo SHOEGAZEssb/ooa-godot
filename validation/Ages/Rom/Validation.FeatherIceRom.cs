@@ -28,12 +28,12 @@ public sealed partial class ValidationRoot
         foreach (int groundUpdates in new[] { 1, 13 })
         foreach (bool batched in RomHostSchedules(hostCase2++))
         {
-            // Keep every steering relation on the canonical takeoff, and
+            // keep every steering relation on the canonical takeoff, and
             // every absolute takeoff with released steering. Movement ROM
             // tests independently cover rotation and coordinate arithmetic.
             if (takeoff != 0 && steering != 0xff) continue;
             FeatherRom rom = PrepareFeatherRom(primary, 0.5f);
-            // The fractional warp in PrepareFeatherRom clears velocity.
+            // the fractional warp in PrepareFeatherRom clears velocity.
             // Both loops enter ice from rest and generate their own momentum.
             FillValidationRoom(0x8a);
             rom.CopyRoom(_currentRoom);
@@ -71,7 +71,7 @@ public sealed partial class ValidationRoot
             for (int x = 8; x < _currentRoom.Width; x += 16)
                 _currentRoom.SetPositionTileAndCollision(new(x, y), x >= 136 ? (byte)0x8a : (byte)0xa0, 0, 0);
             rom.CopyRoom(_currentRoom);
-            // Enter ice from normal floor, retaining the previous full speed.
+            // enter ice from normal floor, retaining the previous full speed.
             StepFeatherRom(rom, 18, batched, 8);
             StepFeatherRom(rom, 1, batched, 24, held: true, pressed: true);
             StepFeatherRom(rom, 30, batched, 24);

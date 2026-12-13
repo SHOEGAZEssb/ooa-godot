@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-// Clean US Seasons addresses from the pinned linked symbols. Execute the
+// clean US Seasons addresses from the pinned linked symbols. Execute the
 // whole Link dispatch, including parent allocation, gravity and animation.
 internal sealed class SeasonsFeatherRom
 {

@@ -6,11 +6,11 @@ public sealed partial class ValidationRoot
 {
     private void ValidateEndingSecretRom()
     {
-        // Bounded native states, not a credits playthrough: save, decline,
+        // bounded native states, not a credits playthrough: save, decline,
         // decline/retry/save, cancellation, and the two full-pool signal gates.
         for(int fixture=0;fixture<6;fixture++)
         {
-            // The final construction vignette leaves the background at 1:38
+            // the final construction vignette leaves the background at 1:38
             // and hidden Link at zero. forceLoadRoom never runs room code.
             ReinitializeGameplayForValidation();LoadValidationRoom(1,0x38);_entities.Clear();
             _player.WarpTo(Vector2.Zero,recordSafe:false);
@@ -59,7 +59,7 @@ public sealed partial class ValidationRoot
                         "Ending reset must leave the object pass and enter the application boot owner.");return;
                 }
                 bool hadText=rom[0xcba0]!=0;rom.UpdateCredits(update);
-                // The text thread can follow TX aliases and change wTextIndex;
+                // the text thread can follow TX aliases and change wTextIndex;
                 // compare the original showtext ID before that thread runs.
                 if(!hadText&&rom[0xcba0]!=0)
                     FailIf(_dialogue.SourceTextId!=(rom[0xcba2]|((rom[0xcba3]-4)<<8)),"Completion showtext must retain its original TX_550d/TX_550e ID.");
@@ -143,7 +143,7 @@ public sealed partial class ValidationRoot
                     if(_dialogue.SelectedChoice!=target){Step(keys:0x10);continue;}
                     promptCount++;Step(keys:1);continue;
                 }
-                // Page scrolling and choice delays use ordinary physical A,
+                // page scrolling and choice delays use ordinary physical A,
                 // even though Link's simulated input remains $ff/keys=$00.
                 if(_dialogue.IsOpen)Step(keys:update%3==0?1:0);
                 else Step(owner.State is 5 or 6?4:1,batched:fixture==1);

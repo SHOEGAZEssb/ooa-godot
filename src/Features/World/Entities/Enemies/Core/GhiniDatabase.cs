@@ -2,7 +2,7 @@ using System.Collections.Concurrent;
 
 namespace Oracles;
 
-// Common ENEMY$17 mechanics use the selected pack's authoritative collision tables.
+// common ENEMY$17 mechanics use the selected pack's authoritative collision tables.
 internal sealed class GhiniDatabase
 {
     private static readonly ConcurrentDictionary<string,Lazy<GhiniDatabase>> Packs = new(StringComparer.Ordinal);

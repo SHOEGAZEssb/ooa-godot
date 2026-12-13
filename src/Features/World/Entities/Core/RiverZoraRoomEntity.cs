@@ -30,7 +30,7 @@ internal sealed class RiverZoraRoomEntity : CombatEnemyRoomEntityAdapter<RiverZo
             !hitbox.Intersects(Entity.CollisionBounds)) return SeedHitResult.None;
         if (seedItem == ItemId.EmberSeed)
         {
-            // Motionless collision mode $0f uses collisionEffect34: create a
+            // motionless collision mode $0f uses collisionEffect34: create a
             // free flame and kill immediately, not PART_BURNING_ENEMY's stun.
             base.ApplySwordHit(hitbox, sourcePosition, 0x7f,
                 EnemyKnockbackStrength.Low, spawns);

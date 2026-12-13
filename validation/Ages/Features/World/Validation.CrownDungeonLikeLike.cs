@@ -83,7 +83,7 @@ public partial class ValidationRoot
             LoadValidationRoom(4, 0x9f);
             _player.WarpTo(new(120,8));
             Step(16, Vector2.Down);
-            // Retain room geometry and ordered initialization RNG, then remove
+            // retain room geometry and ordered initialization RNG, then remove
             // unrelated Whisps so their damage cannot restart Link's cooldown
             // while this focused capture/release regression waits in place.
             foreach (var whisp in _entities.Entities<WhispCharacter>()) whisp.FinishGale();
@@ -132,7 +132,7 @@ public partial class ValidationRoot
     private void ValidateCrownDungeonLikeLikeSourceData()
     {
         var data = EnemyBehaviorTables.For(AgesGameContent.AssetRoot).LikeLike;
-        // Independent transcription of likelike.s and linkState0d. Mashing
+        // independent transcription of likelike.s and linkState0d. Mashing
         // avoids shield loss, not the 90-update hold; the zero update skips
         // reading buttons. Release sets native signed invincibility $94.
         FailIf(data.SpeedRaw != 10 || data.AngleMask != 0x18 ||
@@ -181,7 +181,7 @@ public partial class ValidationRoot
         FailIf(enemy.State != 8 || enemy.CollisionEnabled || random.Calls != 1,
             "$24 state0 must consume var3d RNG and leave collision disabled until state8.");
         Tick();
-        // Seed $0d37 yields $27a5 then $761a. Direction uses H, duration L.
+        // seed $0d37 yields $27a5 then $761a. Direction uses H, duration L.
         FailIf(enemy.State != 10 || enemy.Angle != 0x10 || enemy.Counter1 != 0x48 || random.Calls != 2,
             "$24 state8/9 must choose angle H&$18 and duration$38+(L&$30) from one RNG call.");
         for (int i = 0; i < 71; i++) Tick();
@@ -214,7 +214,7 @@ public partial class ValidationRoot
             FailIf(enemy.State != 11 || enemy.Counter2 != 1 || textRequests != 0 ||
                 !_inventory.HasTreasure(TreasureId.Shield),
                 "$24 must hold Link for all90 updates, including when19 presses already protected the shield.");
-            Tick(true); // The release update does NOT count this button press.
+            Tick(true); // the release update does NOT count this button press.
             FailIf(enemy.State != 12 || enemy.Counter2 != 60 || enemy.Counter1 != presses ||
                 enemy.Angle != 0x18 || random.Calls != 3 || textRequests != (presses < 19 ? 1 : 0) ||
                 _inventory.HasTreasure(TreasureId.Shield) != (presses >= 19) ||

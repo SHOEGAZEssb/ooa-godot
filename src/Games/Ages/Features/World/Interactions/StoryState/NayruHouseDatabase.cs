@@ -1,9 +1,7 @@
 
 namespace Oracles;
 
-/// <summary>
-/// Native room contract installed by INTERAC_IMPA_NPC $4f:$00 in room 3:9e.
-/// </summary>
+/// <summary>Native room contract installed by INTERAC_IMPA_NPC $4f:$00 in room 3:9e.</summary>
 internal sealed class NayruHouseDatabase
 {
     public NayruHouseRecord Record { get; }

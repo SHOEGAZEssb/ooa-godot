@@ -45,7 +45,7 @@ public sealed partial class ValidationRoot
                 observedCapture.Samples=0;
             });
             Step(1);
-            // Fresh source allocation has zero low bytes. Declare retained
+            // fresh source allocation has zero low bytes. Declare retained
             // fractional words only after common initialization completes.
             if(fractional)
             {

@@ -14,13 +14,13 @@ public sealed partial class ValidationRoot
         var sounds = new List<int>();
         var spawns = new List<RoomEntitySpawn>();
         bool active = false;
-        // Isolate the decision predicate. Actual PART/INTERACTION publication,
+        // isolate the decision predicate. Actual PART/INTERACTION publication,
         // script yields, completion and repeat are exercised by shutter timing.
         // Original bank$15:$40a0 writes its decision to wTmpcfc0+$01.
         var rom = new FrontendRom();
         byte[] caller = [0x16,0xd2,0xcd,0xa0,0x40,0xc9];
         for (int index = 0; index < caller.Length; index++) rom[0xc100+index] = caller[index];
-        rom[0xd27d] = 1; // Original var3d trigger mask for source parameter0.
+        rom[0xd27d] = 1; // original var3d trigger mask for source parameter0.
         rom[0xd27e] = (byte)source.PackedPosition;
         for (int direction = 0; direction < 4; direction++)
         {
@@ -44,7 +44,7 @@ public sealed partial class ValidationRoot
                     sounds.Clear();
                     rom.Call(0xc100,0x15);
                     door.UpdateFrame(new RoomEntityFrame(_player,0,false),spawns);
-                    // Independently traced directional bytes78..7b, complete
+                    // independently traced directional bytes78..7b, complete
                     // collision-byte zero test, and decision codes0/1/2.
                     int decision = triggered ? tile == 0x78+direction ? 1 : 0 : collision == 0 ? 2 : 0;
                     DoorState expected = decision == 1 ? DoorState.PlayTriggerSolve :

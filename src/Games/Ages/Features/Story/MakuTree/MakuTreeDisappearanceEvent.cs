@@ -55,7 +55,7 @@ internal sealed class MakuTreeDisappearanceEvent : RoomCutsceneCommandHost, IRoo
 
         if (Completed)
         {
-            // The hardcoded same-room warp has now replaced the unswapped
+            // the hardcoded same-room warp has now replaced the unswapped
             // room at full white. Only retire its PALH_8f override here; the
             // original fade operates on the cutscene palette still in RAM.
             ClearEventRoomPalette();
@@ -117,7 +117,7 @@ internal sealed class MakuTreeDisappearanceEvent : RoomCutsceneCommandHost, IRoo
             return;
         }
 
-        // The cutscene handler is outside updateInteractions and keeps its
+        // the cutscene handler is outside updateInteractions and keeps its
         // palette thread alive. INTERAC_MAKU_TREE itself carries enabled bit
         // 7, but Link's simulated-input object remains frozen by the textbox.
         if (_paletteCycling && (_context.Entities.FrameCounter & 0x07) == 0)
@@ -162,7 +162,7 @@ internal sealed class MakuTreeDisappearanceEvent : RoomCutsceneCommandHost, IRoo
     {
         _finishPending = false;
         _paletteCycling = false;
-        // The cutscene handler starts the transition's endless fade effect on
+        // the cutscene handler starts the transition's endless fade effect on
         // the same update that it sets GLOBALFLAG_0c and the hardcoded warp.
         // It does not reload the tileset palette first, so PALH_8f must remain
         // on the unswapped room until the fade reaches white and reloads it.
@@ -172,7 +172,7 @@ internal sealed class MakuTreeDisappearanceEvent : RoomCutsceneCommandHost, IRoo
         // 0. The preceding typed native command has already reproduced the
         // interaction script's incMakuTreeState call.
         _context.Rooms.SaveData.SetGlobalFlag(AgesGlobalFlag.MakuTreeDisappeared);
-        // The cutscene handler sets bit 0 in room 0:38. For overworld rooms,
+        // the cutscene handler sets bit 0 in room 0:38. For overworld rooms,
         // getAdjustedRoomGroup interprets ROOMFLAG_LAYOUTSWAP by loading the
         // corresponding group+2 tileset and layout on re-entry.
         _context.Rooms.SetLayoutSwapped(_record.Group, _record.Room);
@@ -217,7 +217,7 @@ internal sealed class MakuTreeDisappearanceEvent : RoomCutsceneCommandHost, IRoo
         if (gate != PaletteFadeDoneGate)
             throw new InvalidOperationException($"Unknown Maku Tree script gate '{gate}'.");
 
-        // Room events are frozen while the room transition fade is active.
+        // room events are frozen while the room transition fade is active.
         // The first script update after that transition therefore satisfies
         // checkpalettefadedone exactly as the original interaction does.
         return !_context.Transitions.IsTransitioning;

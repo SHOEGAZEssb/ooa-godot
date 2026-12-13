@@ -56,7 +56,7 @@ internal sealed partial class MapleTouchingBookRoomEntity : TransitionOffsetNode
             _speedZ = -0x100;
             State = 1; Visible = frame.Player.Visible; ZIndex = frame.Player.ZIndex;
             _sound(SoundId.SndGainHeart);
-            // Native state0 yields: gravity/planar movement start next visit.
+            // native state0 yields: gravity/planar movement start next visit.
         }
         else if (State == 1)
         {
@@ -114,7 +114,7 @@ internal sealed partial class MapleTouchingBookRoomEntity : TransitionOffsetNode
                 State = 7;
                 return;
             case 7:
-                // Checked createTreasure: retain this state and retry when
+                // checked createTreasure: retain this state and retry when
                 // the shared interaction pool is full. The $60 owner grants.
                 if (!_createOar(player.Position.Floor())) return;
                 _counter = 2;
@@ -136,7 +136,7 @@ internal sealed partial class MapleTouchingBookRoomEntity : TransitionOffsetNode
     {
         Vector2 target = _maple.BookTargetPosition.Floor();
         if (_maple.BookTradeAccepted && PrecisePosition.Floor() == target) return true;
-        // Preserve the source's book-to-Maple angle followed by XOR $10;
+        // preserve the source's book-to-Maple angle followed by XOR $10;
         // reversing the operands can round a boundary into a different angle.
         _maple.SetBookMovementAngle(OracleObjectMovement.Shared.RelativeAngle(PrecisePosition, target) ^ 0x10);
         return false;

@@ -33,7 +33,7 @@ public sealed partial class ValidationRoot
             void NativeHit()
             {
                 rom.ApplyLinkDamage(unchecked((byte)(-2*rom[0xc6aa])));
-                // Resume the native dying handler selected after linkApplyDamage,
+                // resume the native dying handler selected after linkApplyDamage,
                 // avoiding a second health check/damage call through state01.
                 rom[0xd004] = 3; nativeHit = true;
             }

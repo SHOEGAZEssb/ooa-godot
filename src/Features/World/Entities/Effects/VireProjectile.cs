@@ -94,7 +94,7 @@ internal sealed partial class VireProjectile : TransitionOffsetNode2D
         if (SubId == 2 && State == 2)
         {
             if ((_parameter(PuffSlot) & 0x80) == 0 || !_canAllocate(_data.SplitChildren)) return;
-            // Source allocates $18,$13,$0d,$08,$03 in this order; new higher
+            // source allocates $18,$13,$0d,$08,$03 in this order; new higher
             // physical slots initialize in this same PART walk.
             for (int i = _data.SplitAngles.Count - 1; i >= 0; i--)
                 SpawnSibling(2, _data.SplitAngles[i].Value);

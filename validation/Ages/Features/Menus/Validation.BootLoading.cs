@@ -132,7 +132,7 @@ public sealed partial class ValidationRoot
             base._Process(1.0 / 60.0);
             mostStepsPerHost = System.Math.Max(mostStepsPerHost, stepsThisHost);
             longestHostMs = System.Math.Max(longestHostMs, hostTime.Elapsed.TotalMilliseconds);
-            // Allow the I/O worker to progress while this synchronous headless
+            // allow the I/O worker to progress while this synchronous headless
             // scenario pumps artificial host frames much faster than real time.
             System.Threading.Thread.Sleep(1);
             FailIf(screen.Progress < progress || !save.SequenceEqual(_saveData.Serialize()) ||

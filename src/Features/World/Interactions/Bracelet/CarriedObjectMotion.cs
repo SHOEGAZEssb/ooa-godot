@@ -66,7 +66,7 @@ internal struct CarriedObjectMotion
                 ? bracelet.TossSpeedRaw
                 : bracelet.SpeedRaw;
         Direction = releaseDirection;
-        _tilePassage = null; // A release creates a fresh native bracelet child.
+        _tilePassage = null; // a release creates a fresh native bracelet child.
         player.EndCarriedObjectPose();
     }
 
@@ -92,7 +92,7 @@ internal struct CarriedObjectMotion
             if (breakOnCollision) return true;
             Direction = Vector2I.Zero;
         }
-        // A newly blocked nonbreakable object retains its speed byte and
+        // a newly blocked nonbreakable object retains its speed byte and
         // falls through objectApplySpeed with angle $ff (zero publication).
         // Subsequent $ff updates return above without publishing again.
         if ((room.TilesetFlags & (int)TilesetFlags.Sidescroll) == 0 || (Angle & 0x0f) != 0)

@@ -55,7 +55,7 @@ internal sealed partial class DungeonPuzzleChestRoomEntity : Node2D, IRoomEntity
 
     private void Advance()
     {
-        // These handlers remain state $00. updateInteractions admits that
+        // these handlers remain state $00. updateInteractions admits that
         // state during scrolling. All except $12 check enabled$02 and delete
         // the outgoing owner before checking room flags or the puzzle.
         if (_record.SubId != 0x12 && _isOutgoing(this)) Finished = true;

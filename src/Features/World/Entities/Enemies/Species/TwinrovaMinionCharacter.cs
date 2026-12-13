@@ -53,7 +53,7 @@ internal sealed partial class TwinrovaMinionCharacter : EnemyCharacter
             {
                 if(Id==0x5d&&_pending!=0)
                 {
-                    // The shield table's result is overwritten by this helper.
+                    // the shield table's result is overwritten by this helper.
                     if(_pending is 2 or 3)World.Entities.OnSoundRequested(SoundId.SndClink);
                     Angle=OracleObjectMovement.Shared.RelativeAngle(Position.Floor(),(frame.EnemyTarget??frame.Player.Position).Floor())^16;
                 }

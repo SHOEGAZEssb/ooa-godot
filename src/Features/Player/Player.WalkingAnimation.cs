@@ -50,7 +50,7 @@ public partial class Player
 
     internal void PublishNativeWalkAnimation()
     {
-        // This is the one loadLinkAndCompanionAnimationFrame tail publication;
+        // this is the one loadLinkAndCompanionAnimationFrame tail publication;
         // producers never select a texture or retain their own push lifetime.
         _world.TilePushingDirection = 0xff;
         bool parentGraphics = Visible && !CollapsedActive && !_deathAnimationActive && !_roomWarpFallActive && !_newGameSlowFalling &&

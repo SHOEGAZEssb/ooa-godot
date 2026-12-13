@@ -64,7 +64,7 @@ public sealed partial class ValidationRoot
                     bool finished = ordinaryShot?.Finished ?? zoraShot?.Finished ?? true;
                     if (ordinaryShot is not null || zoraShot is not null)
                         FailIf(finished == (rom[0xd0c0] != 0), context + ": deferred PART deletion differs.");
-                    // The native fixture supplies object passes, while the
+                    // the native fixture supplies object passes, while the
                     // status bar/menu warning has its own ROM comparisons.
                     FailIf(!sounds.Requests.Where(id => id is not (SoundId.SndText or SoundId.SndGainHeart or SoundId.SndHeartBeep)).SequenceEqual(rom.Sounds),
                         $"{context}: cue order differs: runtime={string.Join(',', sounds.Requests)}, native={string.Join(',', rom.Sounds)}.");
@@ -99,7 +99,7 @@ public sealed partial class ValidationRoot
                     Step();
                     FailIf(rom[0xd025] == 0 || _player.HealthQuarters != health || !(_player.NativeContactSignal && rom[0xd02a] != 0),
                         $"Actual PART${partId:x2} post-object contact must publish raw damage/counters without changing health or consuming its ring.");
-                    // Declared inventory-equipment boundary between publication
+                    // declared inventory-equipment boundary between publication
                     // and consumption. Source protections were already sampled.
                     if (ring != 0xff)
                     {
@@ -118,7 +118,7 @@ public sealed partial class ValidationRoot
                     frozen = false; restriction.Frozen = false; rom[0xc4ab] = rom[0xcc8a] = 0;
                     _dialogue.Close(); rom[0xcba0] = 0; attack = false;
                     Step();
-                    if (outcome == 1) { Step(16); break; } // Spin handoff; game-over UI has its own fixture.
+                    if (outcome == 1) { Step(16); break; } // spin handoff; game-over UI has its own fixture.
                     for (int wait = 0; (rom[0xd02d] != 0 || rom[0xd02b] != 0 || rom[0xd0c0] != 0 || _player.IsAttacking) && wait < 40; wait++) Step();
                     FailIf(rom[0xd02d] != 0 || rom[0xd02b] != 0 || rom[0xd0c0] != 0 || _player.IsAttacking,
                         "Contact/recoil/part/Sword must finish before bounded repeat and slot reuse.");
@@ -162,7 +162,7 @@ public sealed partial class ValidationRoot
             collision.Call(ObjectCollisionRom.Scan);
             FailIf(collision.Dispatches.Count != 1 || collision.Dispatches[0].Effect != 0x36,
                 "The declared native ENEMY$7c mode$4d contact did not execute collisionEffect36.");
-            // Transfer the executed collision boundary into the Link/shock
+            // transfer the executed collision boundary into the Link/shock
             // fixture; enemy AI is outside this bounded handoff comparison.
             foreach (int address in new[] { 0xd024, 0xd025, 0xd02a, 0xd02b, 0xd02c, 0xd02d, 0xccdb }) rom[address] = collision[address];
             _player.ApplyElectricShock(new(80, 64));

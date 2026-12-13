@@ -11,7 +11,7 @@ public sealed partial class ValidationRoot
             ReinitializeGameplayForValidation();_saveData.SetGlobalFlag(AgesGlobalFlag.TuniNutPlaced,false);
             _inventory.GiveTreasure(TreasureId.TuniNut,2);LoadValidationRoom(5,0xf6);
             var quest=_roomEvents.Get<SymmetryEvent>();var nut=_entities.EntityAdapters<TuniNutRoomEntity>().Single();
-            // Declared substate2 after rise/centering. Fractional words exercise
+            // declared substate2 after rise/centering. Fractional words exercise
             // the helper independently; the integer case is the natural path.
             Vector2 initial=new(120+(fractional?.25f:0),40+(fractional?.5f:0));
             F1Set(nut,"<State>k__BackingField",3);F1Set(nut,"_substate",2);
@@ -25,7 +25,7 @@ public sealed partial class ValidationRoot
             native[at]=1;native[at+1]=0xb1;native[at+4]=3;native[at+5]=2;
             native.Word(at+10,(int)(initial.Y*256));native.Word(at+12,(int)(initial.X*256));native.Word(at+14,0xf000);
             int updates=0,moves=0;byte[] expected=new byte[4],observed=new byte[4];bool armed=false;
-            // The post-object warp/terrain path may reuse$cec0. Observe the
+            // the post-object warp/terrain path may reuse$cec0. Observe the
             // completed helper write before that later caller, not end-of-tick.
             void Capture()
             {

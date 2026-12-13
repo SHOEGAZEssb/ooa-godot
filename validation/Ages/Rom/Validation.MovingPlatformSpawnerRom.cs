@@ -13,7 +13,7 @@ public partial class ValidationRoot
             float startY = branch == 4 ? 40.5f : 56.5f;
             _player.WarpTo(new(200.25f,startY)); _player.Face(Vector2I.Up);
             FailIf(_collision.Collides(_player.Position),"Platform trigger approach must start on original room$4:$16 floor.");
-            // Isolate INTERAC$20:$05 and both actual PART$09 buttons. The
+            // isolate INTERAC$20:$05 and both actual PART$09 buttons. The
             // preceding chest script and trailing shutter producer are excluded.
             var spawner = new SpiritsGraveMovingPlatformSpawner(_entities.TriggerIsActive,_sound.PlaySound,30,
                 _runtimeState,_entities.IsScriptTextActive,_entities.TryCreatePuzzlePuff,_entities.TryCreateMovingPlatform);

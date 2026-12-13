@@ -11,7 +11,7 @@ public sealed partial class ValidationRoot
             ReinitializeGameplayForValidation();
             for (int index=0;index<5;index++) _inventory.GiveTreasure(TreasureId.Essence,index);
             _saveData.SetMakuTreeState(5); _saveData.SetMakuMapTextPresent(0xb7); _saveData.SetMakuMapTextPast(0x5a);
-            _saveData.SetRoomFlag(3,0x0f,0x80); // The source entrance was unlocked before this dungeon.
+            _saveData.SetRoomFlag(3,0x0f,0x80); // the source entrance was unlocked before this dungeon.
             LoadValidationRoom(5,0x37);
             var essence=_entities.Entities<DungeonEssence>().Single();
             var visual=new DungeonInteractionVisualDatabase(AgesGameContent.AssetRoot).Visual("bereft-peak");
@@ -28,7 +28,7 @@ public sealed partial class ValidationRoot
             FailIf(_collision.Collides(_player.Position),"Essence approach must start on original south floor outside the pedestal.");
             var seed=_random.CaptureState();
             var rom=new SomariaRom(_saveData,seed,_currentRoom,0,120,120) {HostilePartsEnabled=true,CompanionDispatchEnabled=true};
-            rom[0xd000]=3; // Retail initialized Link; execute its actual state dispatcher through collection.
+            rom[0xd000]=3; // retail initialized Link; execute its actual state dispatcher through collection.
             rom.InitializeLinkGameplay(); rom.InitializeLinkWalkingAnimation(); rom[0xcc39]=0x0c;
             for (int offset = 0; offset < 64; offset++)
                 _runtimeState.SetWramByte(0xcd80 + offset, rom[0xcd80 + offset] = (byte)(offset * 7 + 3));
@@ -95,7 +95,7 @@ public sealed partial class ValidationRoot
             });
             for (int walk=0;!_dialogue.IsOpen && walk<240;walk++) Step(approach:true);
             FailIf(approachPublications == 0, "Essence approach must exercise the native state2 movement publication.");
-            // Retail primary text bank uses the encoded high index $04.
+            // retail primary text bank uses the encoded high index $04.
             FailIf(!_dialogue.IsOpen || rom[s+4] != 5 || rom[0xcba2] != 0x13 || rom[0xcba3] != 4 ||
                 _inventory.Essences != 0x3f || !_saveData.HasRoomFlag(5,0x37,OracleSaveData.RoomFlagItem),
                 $"Actual floor approach must execute native essence state4, show TX_0013 and grant only bit$20: text={_dialogue.IsOpen}, state={rom[s+4]}, nativeText=${rom[0xcba1]:x2}:${rom[0xcba2]:x2}:${rom[0xcba3]:x2}, inventory=${_inventory.Essences:x2}, flags=${rom[0xca37]:x2}.");
@@ -114,7 +114,7 @@ public sealed partial class ValidationRoot
                 rom[0xcc4b] != 0x83 || rom[0xcc49] != 1 || rom[0xcc35] != 0,
                 "Native essence state7 must publish $83:$0f/$16, respawn-setting transition, delayed fade and music suppression.");
 
-            // Native source warp bytes above establish the endpoint. Continue
+            // native source warp bytes above establish the endpoint. Continue
             // through the shared runtime transition and placed Maku command
             // host; its common past-confetti implementation is reused.
             void RuntimeStep(int count=1) => StepGameplayUpdates(count,Vector2.Zero,batched:batch);

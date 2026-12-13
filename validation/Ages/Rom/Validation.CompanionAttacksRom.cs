@@ -76,7 +76,7 @@ public sealed partial class ValidationRoot
             }
             StepCompanionRom(actor, rom, id == 0x0d ? 60 : 1, Vector2.Zero, batched, attack: true, edge: true, compare: CompareTiles);
             StepCompanionRom(actor, rom, 75, Vector2.Zero, batched, compare: CompareTiles);
-            // The second action must observe the replacements rather than
+            // the second action must observe the replacements rather than
             // replaying the first action's tile or persistent side effects.
             StepCompanionRom(actor, rom, id == 0x0d ? 60 : 1, Vector2.Zero, batched, attack: true, edge: true, compare: CompareTiles);
             StepCompanionRom(actor, rom, 75, Vector2.Zero, batched, compare: CompareTiles);

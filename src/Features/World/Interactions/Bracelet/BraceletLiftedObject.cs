@@ -2,10 +2,8 @@
 namespace Oracles;
 
 /// <summary>
-/// ITEM_BRACELET ($16) child used for a lifted metatile. While held it is a
-/// child of Link and uses updateGrabbedObjectPosition's weight-0 offsets.
-/// Once released, the controller reparents it to world space and advances the
-/// original 8.8 vertical motion.
+/// ITEM_BRACELET ($16) uses Link's weight-0 carry offsets until release reparents the tile to world space
+/// for 8.8 motion.
 /// </summary>
 internal partial class BraceletLiftedObject : Node2D
 {

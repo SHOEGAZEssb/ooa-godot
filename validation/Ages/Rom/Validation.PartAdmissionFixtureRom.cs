@@ -34,7 +34,7 @@ public sealed partial class ValidationRoot
         native[0xd080] = 1; native[0xd081] = (byte)id; native[0xd082] = (byte)subId;
         native[0xd08b] = (byte)start.Y; native[0xd08d] = (byte)start.X;
         native.AdvanceEnemies(_entities.FrameCounter);
-        // Declare an initialized boundary. Common initialization/RNG and
+        // declare an initialized boundary. Common initialization/RNG and
         // roaming before that boundary are not certified by this fixture.
         enemy.Position = start;
         native.Word(0xd08a, (int)start.Y * 256); native.Word(0xd08c, (int)start.X * 256);

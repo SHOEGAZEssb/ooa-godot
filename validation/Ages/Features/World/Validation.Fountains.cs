@@ -73,7 +73,7 @@ public sealed partial class ValidationRoot
                 FailIf(actors[0].AnimationFrame != n / 12 % 4 || actors[1].AnimationFrame != n / 6 % 2,
                     $"Fountain diverged from source animation after {n} state1 updates.");
             }
-            // Re-entry via preload initializes both frames and freezes them
+            // re-entry via preload initializes both frames and freezes them
             // until the room scroll finishes, without editing world positions.
             _entities.BeginScreenTransition(group, _currentRoom, new(160, 0), _player);
             actors = _entities.Entities<FountainDecorationRoomEntity>().OrderBy(a => a.Placement.SubId).ToArray();

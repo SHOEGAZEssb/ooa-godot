@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-// Preserve the original object slots. Only the podium sets enabled bit 7.
+// preserve the original object slots. Only the podium sets enabled bit 7.
 internal sealed class LibraryActorRoomEntity
     : NpcCharacterRoomEntityAdapter,
       IFixedRoomEntity, IRoomBlocker, ITalkTarget, IOrdinaryNpcEntity,
@@ -63,7 +63,7 @@ internal sealed class LibraryActorRoomEntity
             Npc.SetDialogue(0, "", canFace: r.SubId == 0);
             Npc.SetScriptAnimation(_data.Animation(AgesInteractionId.OldMan, 2));
         }
-        // Graphics initialization does not publish visibility. Podiums first
+        // graphics initialization does not publish visibility. Podiums first
         // become visible at their native relative-priority call ($00 only
         // after the book-placement script ends).
         if (r.Id != AgesInteractionId.BookOfSealsPodium)
@@ -83,7 +83,7 @@ internal sealed class LibraryActorRoomEntity
     {
         if (Npc.Record.Id != AgesInteractionId.BookOfSealsPodium) return;
         if (Host is not null) { Host.AdvanceFrame(scrolling: true); return; }
-        // Incoming scripts remain at their preloaded state-zero boundary.
+        // incoming scripts remain at their preloaded state-zero boundary.
         // State one still publishes its pose through the native always bit;
         // spawnAllPodiums cannot allocate until scroll mode $01 resumes.
         if (InitialState == 1)

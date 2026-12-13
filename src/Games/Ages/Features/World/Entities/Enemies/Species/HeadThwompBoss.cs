@@ -159,7 +159,7 @@ internal sealed partial class HeadThwompBoss : EnemyCharacter
                 _spinDelay = 1;
                 _counter = 1;
                 _counter2 = 2;
-                // State $0b substate 1 falls straight through to substate 2
+                // state $0b substate 1 falls straight through to substate 2
                 // on the update where its 60-count reaches zero.
                 UpdateDeceleratingSpin();
                 break;
@@ -270,7 +270,7 @@ internal sealed partial class HeadThwompBoss : EnemyCharacter
         int healthIndex = Mathf.Clamp(Health - 1, 0, 3);
         _direction = (_direction + 1) & 7;
         SetAnimation(_direction);
-        // State $09's inline rotation plays SND_CLINK2 on transitional
+        // state $09's inline rotation plays SND_CLINK2 on transitional
         // odd-numbered heads. The post-bomb helper below deliberately plays
         // it on the even, fully selected heads instead.
         if ((_direction & 1) != 0)
@@ -305,7 +305,7 @@ internal sealed partial class HeadThwompBoss : EnemyCharacter
                     _phase = 1;
                     _counter2 = 6;
                     _counter = 1;
-                    // Substate 2 falls through to substate 3 at this exact
+                    // substate 2 falls through to substate 3 at this exact
                     // boundary instead of waiting for another enemy update.
                     UpdateDeceleratingSpin();
                     return;
@@ -382,7 +382,7 @@ internal sealed partial class HeadThwompBoss : EnemyCharacter
             return;
         }
 
-        // Only substate 1 scans the dynamic item slots for a Bomb. The open
+        // only substate 1 scans the dynamic item slots for a Bomb. The open
         // mouth during substates 2/3 is not another catch window.
         if (_phase == 1 && TryBeginPendingBomb())
             return;

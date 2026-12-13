@@ -5,7 +5,7 @@ public sealed partial class ValidationRoot
 {
     private void CompareFloorPatternKeyRom(bool blockPatterns = false)
     {
-        // Literal $21:$01/$05/$09/$0e/$10 predicates; actual $60 allocation, initialization,
+        // literal $21:$01/$05/$09/$0e/$10 predicates; actual $60 allocation, initialization,
         // wait and falling physics execute in the original interaction pass.
         int fixture = 0;
         (int Room,int Sub,int First,int X,int Y,byte[][] Pattern)[] cases = blockPatterns ?
@@ -16,7 +16,7 @@ public sealed partial class ValidationRoot
             (0x42,0x05,0x2c,0x78,0x58,[[0x49,0x4b,0x69,0x6b],[0x5a],[0x4a,0x59,0x5b,0x6a]])
         ];
         foreach (var test in cases)
-        foreach (int mode in new[] { 0,1,2 }) // Ordinary, full pool, collected.
+        foreach (int mode in new[] { 0,1,2 }) // ordinary, full pool, collected.
         foreach (bool batched in RomHostSchedules(fixture++))
         {
             ReinitializeGameplayForValidation();
@@ -41,7 +41,7 @@ public sealed partial class ValidationRoot
             if (mode == 1)
                 for (int index = 0; index < 13; index++)
                 {
-                    // Actual silent puffs release lower slots through their
+                    // actual silent puffs release lower slots through their
                     // own expiry; the controller must keep retrying until then.
                     _entities.Spawn<StationaryDebrisEffect>(new PuzzlePuffSpawn(new(224,144),SoundId.MusNone));
                     int address = (0xd2+index)*256+0x40;
@@ -82,7 +82,7 @@ public sealed partial class ValidationRoot
             }
             void Step(int count = 1) => StepGameplayUpdates(count,Vector2.Zero,batched:batched,afterUpdate:() =>
             {
-                // Camera positioning is an explicit presentation input; room
+                // camera positioning is an explicit presentation input; room
                 // identity, Link dispatch and object execution are live.
                 Vector2 screenOrigin = _entities.ToScreen(Vector2.Zero);
                 rom[0xffaa] = unchecked((byte)-(int)screenOrigin.Y); rom[0xffac] = unchecked((byte)-(int)screenOrigin.X);

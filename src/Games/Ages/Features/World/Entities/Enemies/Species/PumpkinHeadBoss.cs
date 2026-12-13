@@ -175,7 +175,7 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
         _ghost = BuildAnimation(source, record, _ghostPalette, 0x0a);
         _head = BuildAnimation(source, record, _headPalette, 0x04);
         _drawLayers = new PumpkinHeadDrawLayer[3];
-        // Source allocation order is body, ghost, head; reverse the painting
+        // source allocation order is body, ghost, head; reverse the painting
         // order for equal-priority cells. Each part has its own visible byte.
         for (int part = 2; part >= 0; part--)
         {
@@ -194,7 +194,7 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
         _random.Next(); // enemyStandardUpdate initializes the native subid0 spawner.
         _initialized = true;
         _initializeBossRoom();
-        Visible = false; // The native subid0 spawner has no drawable body.
+        Visible = false; // the native subid0 spawner has no drawable body.
     }
 
     internal void UpdateFrame(
@@ -333,7 +333,7 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
                 }
                 break;
             case BossState.Firing:
-                // Source body wait56 and head wait20 expire together at
+                // source body wait56 and head wait20 expire together at
                 // remaining36; this visit decrements the shared proxy after fire.
                 if (!_projectileFired && _counter == 37)
                 {
@@ -582,7 +582,7 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
                 _bracelet.Gravity);
             SyncThrownHeadPosition();
 
-            // The invisible ITEM_BRACELET proxy copies the head's direction-
+            // the invisible ITEM_BRACELET proxy copies the head's direction-
             // dependent radii, then collision effect $21 applies its three
             // points of damage to the ghost. Z is a separate one-byte strict
             // seven-pixel test; it is never folded into the planar Y value.
@@ -642,7 +642,7 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
             case ExposedPhase.GhostFleeInit:
                 _counter = 60;
                 _ghostSpeedZ = 0;
-                // The source away helper XORs the full angle despite its
+                // the source away helper XORs the full angle despite its
                 // "Cardinal" name, and aims from the ghost's own position.
                 _ghostAngle = OracleObjectMovement.Shared.RelativeAngle(_ghostPosition, linkTarget) ^ ObjectAngle.HalfTurn;
                 _exposedPhase = ExposedPhase.GhostFlee;
@@ -672,7 +672,7 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
                 return false;
 
             case ExposedPhase.GhostWait:
-                // Counter expiry takes precedence over checking head state02.
+                // counter expiry takes precedence over checking head state02.
                 _counter = (_counter - 1) & 0xff;
                 if (_counter == 0)
                 {
@@ -697,7 +697,7 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
                     // State02 includes both held and released/thrown head.
                     if (!_headHeld && !_headThrown)
                         BeginRegeneration();
-                    return false; // Arrival never calls enemyAnimate.
+                    return false; // arrival never calls enemyAnimate.
                 }
                 _ghostAngle = OracleObjectMovement.Shared.RelativeAngle(
                     _ghostPosition, _ghostTarget);
@@ -731,7 +731,7 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
 
     private void UpdateRegeneration(ICollection<RoomEntitySpawn> spawns)
     {
-        // The ghost remains in state0b while hidden, and copies the body
+        // the ghost remains in state0b while hidden, and copies the body
         // before the later head slot advances the regeneration sequence.
         _ghostPosition = CopyPositionHigh(Position, _ghostPosition);
         _ghostZ = BodyZ;
@@ -883,7 +883,7 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
             _stompGhostVisible = true;
             _stompGhostSpeedZ = 0;
             _stompHeadSpeedZ = 0;
-            // Both native follower handlers fall through into their downward
+            // both native follower handlers fall through into their downward
             // state on the apex visit, including its first gravity update.
         }
 
@@ -903,7 +903,7 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
         }
         else if (_headZ >= -18)
         {
-            // The earlier ghost slot observes the preceding head height and
+            // the earlier ghost slot observes the preceding head height and
             // changes state now; its first body copy is the following visit.
             _stompGhostFollowing = true;
             _stompGhostVisible = false;
@@ -936,7 +936,7 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
         int target = -16 << 8;
         if (zFixed < target)
             return false;
-        // The follower handler writes zh=$f0 only. Its own low byte and
+        // the follower handler writes zh=$f0 only. Its own low byte and
         // vertical speed survive until their next explicit source writers.
         zFixed = target | (zFixed & 0xff);
         return true;

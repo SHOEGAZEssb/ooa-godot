@@ -1,6 +1,6 @@
 namespace Oracles;
 
-// Palace Zoras reselect their text in state 1. Ocean Zoras retain the
+// palace Zoras reselect their text in state 1. Ocean Zoras retain the
 // pollution text selected in state 0. Both run the same generic script.
 internal sealed class ZoraNpcRoomEntity(NpcCharacter actor)
     : NpcRoomEntity(actor, initializeStoryOnce: false), IOrdinaryNpcEntity,

@@ -4,15 +4,13 @@ using System.Runtime.Loader;
 
 namespace Oracles;
 
-/// <summary>
-/// Development-only bridge from the production executable to the separately
-/// compiled validation assembly. No validation scenario code lives here.
-/// </summary>
+/// <summary>Loads the separate validation assembly through the development host.</summary>
 public partial class ValidationSceneHost : Node
 {
     private const string ValidationAssemblyName = "oracles.validation.dll";
     private const string ValidationRootType = "Oracles.ValidationRoot";
 
+    /// <inheritdoc/>
     public override void _Ready()
     {
         try

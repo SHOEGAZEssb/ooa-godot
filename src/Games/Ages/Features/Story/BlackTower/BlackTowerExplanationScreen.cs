@@ -58,7 +58,7 @@ internal partial class BlackTowerExplanationScreen : Control
     {
         if (_stage == 2)
         {
-            // The original 32x32 BG map wraps at y=$100. At SCY=0,
+            // the original 32x32 BG map wraps at y=$100. At SCY=0,
             // UNCMP_GFXH_34 replaces its final eight rows with the tower top.
             DrawTexture(_background, new Vector2(0, -_scrollY));
             DrawTexture(_background, new Vector2(0, 256 - _scrollY));

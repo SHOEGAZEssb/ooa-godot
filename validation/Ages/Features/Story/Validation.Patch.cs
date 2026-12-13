@@ -9,7 +9,7 @@ public sealed partial class ValidationRoot
         var patch = _roomEvents.Get<PatchEvent>();
         var trace = new ValidationCutsceneTrace();
         _roomEvents.CommandTraceSink = trace;
-        // Drive the actual application scheduler with explicit original input
+        // drive the actual application scheduler with explicit original input
         // edges; Godot's host-frame justPressed bit persists throughout a
         // synchronous headless scenario, even after ActionRelease.
         string? held = null, edge = null;
@@ -127,7 +127,7 @@ public sealed partial class ValidationRoot
             _player.WarpTo(new Vector2(0x78, 0x68));
             _player.SetScriptedPosition(_player.Position + new Vector2(0.25f, 0.75f));
             FailIf(_currentRoom.IsSolid(_player.Position), "Patch failure setup is inside solid room geometry.");
-            // Leave the switch unpressed. The real moving cart must hit the nut.
+            // leave the switch unpressed. The real moving cart must hit the nut.
             Until(() => patch.State == 5, 1600, "cart collision failure");
             FailIf(_player.CutsceneControlled || _runtimeState.ReadField("wDisabledObjects") != 0x01,
                 "US Patch failure did not write DISABLE_LINK $01.");
@@ -171,7 +171,7 @@ public sealed partial class ValidationRoot
                 "Patch retry did not restore input and stairs.");
             CheckReturnPosition("control release");
             Step(7); CheckReturnPosition("resumed gameplay");
-            // Reach Patch from the script's destination through real NPC collision,
+            // reach Patch from the script's destination through real NPC collision,
             // without a warp hiding a stale gameplay coordinate.
             ApproachAndTalk(reposition: false); Text("Welcome to");
             if (attempt == 0)
@@ -198,7 +198,7 @@ public sealed partial class ValidationRoot
         _player.WarpTo(new Vector2(0x58, 0x48));
         Step();
         FailIf((_entities.ActiveTriggers & 1) == 0, "Patch's actual PART_BUTTON $09:$80 did not activate trigger bit 0.");
-        // Put each spawned enemy on a source hole and let the real hazard,
+        // put each spawned enemy on a source hole and let the real hazard,
         // fall-effect, and interaction passes deliver the four-slot buffer.
         // This isolates victory sequencing from the separately tested sword recoil.
         var hole = Enumerable.Range(0, _currentRoom.WidthInTiles * _currentRoom.HeightInTiles).Select(i => new Vector2((i % _currentRoom.WidthInTiles) * 16 + 8, (i / _currentRoom.WidthInTiles) * 16 + 8))
@@ -220,7 +220,7 @@ public sealed partial class ValidationRoot
         FailIf(Enumerable.Range(0xcfd0, 8).Any(a => _entities.RuntimeState.ReadWramByte(a) != 0), "Talus Peaks $90:$10 did not clear all eight Patch bytes.");
         LoadValidationRoom(3, 0xbe); ApproachAndTalk(); Text("I am Patch"); Choice(1); Close();
 
-        // Both sword levels use the same native eight-beetle manager. Compare
+        // both sword levels use the same native eight-beetle manager. Compare
         // its initial delay under individual updates and one host-frame batch.
         foreach (int swordLevel in new[] { 1, 2 })
         {
@@ -262,7 +262,7 @@ public sealed partial class ValidationRoot
             CheckVictoryHoleEffects(batched: swordLevel == 2);
             Text("Hmm..."); Close(); Text("Here you go."); Close();
             Until(() => _inventory.SwordLevel == swordLevel + 1, 30, "restored sword reward");
-            Step(3); // The treasure requests state04, then Link consumes and initializes it.
+            Step(3); // the treasure requests state04, then Link consumes and initializes it.
             FailIf(!_player.IsHoldingItemOneHand, "Patch's first sword reward lost collect mode $01.");
             bool sawForcedSpin = false;
             afterUpdate = () =>
@@ -293,7 +293,7 @@ public sealed partial class ValidationRoot
             ApproachAndTalk(); Text("There is nothing"); Close();
         }
 
-        // Cancellation is a host room-event operation. It must release owned
+        // cancellation is a host room-event operation. It must release owned
         // visuals/control without inventing a persistent minigame reset.
         _saveData.SetGlobalFlag(AgesGlobalFlag.PatchRepairedEverything, false);
         _inventory.GiveTreasure(TreasureId.TuniNut, 0);

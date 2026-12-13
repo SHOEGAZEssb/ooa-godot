@@ -172,7 +172,7 @@ internal sealed class ImpaIntroEvent :
             npc.Record.Id == _record.InteractionId && npc.Record.SubId == _record.SubId);
         if (Actor is null)
         {
-            // A full placed stream never allocates $31:$00, so it has no
+            // a full placed stream never allocates $31:$00, so it has no
             // native visit from which to start the encounter.
             if (_context.Entities.InteractionSlotAvailable)
                 throw new InvalidOperationException("mainData.s:group0Map6aObjectData lost its placed $31:$00 without interaction-pool pressure.");
@@ -417,7 +417,7 @@ internal sealed class ImpaIntroEvent :
         _stonePushCounter = 0;
         _stoneMoveCounter = 0;
         _waitingNpc.Cancel();
-        // Staged event registration precedes Player.Initialize.
+        // staged event registration precedes Player.Initialize.
         _context.Entities.RuntimeState.SetField("wForceLinkPushAnimation", 0);
         if (_context.Player.IsCutsceneControlOwner(this)) _context.Player.SetCutsceneSpriteFrame(null);
         _context.Player.EndCutsceneControl(this);
@@ -499,7 +499,7 @@ internal sealed class ImpaIntroEvent :
                 _counter--;
                 if (_counter == 0)
                 {
-                    // Later interaction slots observe cfd0=$01 in this pass.
+                    // later interaction slots observe cfd0=$01 in this pass.
                     _encounterSignal = 0x01;
                     _context.Sound.PlaySound(SoundId.SndClink);
                     _stage = ImpaIntroEventStage.WaitingForScript;
@@ -539,7 +539,7 @@ internal sealed class ImpaIntroEvent :
         if (prePushScriptWasActive)
         {
             _stonePrePushRunner.AdvanceFrame();
-            // A completed script returns carry to native substate $0a, which
+            // a completed script returns carry to native substate $0a, which
             // installs rungenericnpc but does not execute substate $0b until
             // the next interaction update.
             if (!_stonePrePushRunner.Active)
@@ -641,7 +641,7 @@ internal sealed class ImpaIntroEvent :
             case StoneStage.SignTextPost:
                 if (CountDown())
                 {
-                    // Native substate $09 publishes after Link's dispatch;
+                    // native substate $09 publishes after Link's dispatch;
                     // linkCutscene2 observes02 on the following update.
                     _stoneSignal = 0x02;
                     _stonePrePushRunner.Start(_database.StonePrePushCommands);
@@ -656,7 +656,7 @@ internal sealed class ImpaIntroEvent :
                 UpdateStonePushAttempt(pushing);
                 break;
             case StoneStage.PushStarted:
-                // On this update the stone reaches substate 1, Link initializes
+                // on this update the stone reaches substate 1, Link initializes
                 // linkCutscene6, and the earlier retained Impa slot observes
                 // cfd0=$06 before loading her response script.
                 _stonePostPushRunner.Start(_database.StonePostPushCommands);
@@ -687,7 +687,7 @@ internal sealed class ImpaIntroEvent :
         _context.Player.BeginCutsceneControl(owner: this);
         _context.Player.Face(RoomEventResources.DirectionToward(_context.Player.Position,
             new Vector2(stone.TargetX, stone.TargetY)));
-        // Substate $01 updates Impa's priority before detecting Link at
+        // substate $01 updates Impa's priority before detecting Link at
         // Y<$58/X<$78. Substates $02-$0a never update it again, so retain that
         // trigger-frame priority while she moves to the stone and Link walks
         // toward her.
@@ -805,7 +805,7 @@ internal sealed class ImpaIntroEvent :
     {
         _context.Player.EndCutsceneControl(this);
         _context.Player.Face(Vector2I.Up);
-        // The completed move-away script is already on animation $01. Setting
+        // the completed move-away script is already on animation $01. Setting
         // impaScript_waitForRockToBeMoved does not reset that animation, and
         // its rungenericnpc command is not executed until substate $0b's next
         // interaction update.
@@ -820,7 +820,7 @@ internal sealed class ImpaIntroEvent :
 
     private void UpdateWaitingImpaAsNpc()
     {
-        // Native substate $0b resolves collision before its script runs.
+        // native substate $0b resolves collision before its script runs.
         var actor = Actor!;
         var radii = actor.ObjectCollisionBounds.Size / 2;
         PreventLinkFromPassing(actor, radii.Y, radii.X);
@@ -882,7 +882,7 @@ internal sealed class ImpaIntroEvent :
         _stonePrecisePosition = StoneActor!.Position;
         _stoneMoveCounter = _stoneRecord.Timing.StoneMoveFrames;
         Actor!.SetDialogue(0, string.Empty, canFace: false);
-        // Substate $0b updates relative priority before observing cfd0=$06;
+        // substate $0b updates relative priority before observing cfd0=$06;
         // substate $0c retains that value throughout the response script.
         Actor.SetFixedDrawPriority(Actor.ZIndex);
         Actor.SetBlocksLink(false);
@@ -892,7 +892,7 @@ internal sealed class ImpaIntroEvent :
         _context.Player.SetNativePushAnimationOverride(1);
         _stoneLinkSubstate = -1;
         _stoneStage = StoneStage.PushStarted;
-        // The later stone slot publishes this on the trigger update. Impa's
+        // the later stone slot publishes this on the trigger update. Impa's
         // earlier slot observes it on the next pass before starting her script.
         _stoneSignal = 0x06;
         _context.Sound.PlaySound(_stoneRecord.Sounds.Push);
@@ -1028,7 +1028,7 @@ internal sealed class ImpaIntroEvent :
                 _counter--;
                 _context.Player.AdvanceCutsceneInput(Vector2I.Up);
                 _context.Transitions.CheckRoomExit(_context.Player);
-                // Beginning the scroll synchronously loads room $6a, which
+                // beginning the scroll synchronously loads room $6a, which
                 // replaces this state with the encounter in the room callback.
                 if (_helpStage != HelpStage.SimulatedInput)
                     return;
@@ -1109,7 +1109,7 @@ internal sealed class ImpaIntroEvent :
             throw new InvalidOperationException(
                 $"The active Impa command stream cannot set menu enabled={enabled}.");
         }
-        // The help phase owns wMenuDisabled until its simulated-input handoff;
+        // the help phase owns wMenuDisabled until its simulated-input handoff;
         // it does not replace Link's special-object ID or cancel his items.
     }
 

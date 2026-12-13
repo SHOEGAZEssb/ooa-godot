@@ -5,7 +5,7 @@ public sealed partial class ValidationRoot
 {
     private void SeedItemDropProducersRom(EnemyStatusRom rom)
     {
-        // Object opcode$fa places invisible ENEMY$59 in the same ordered
+        // object opcode$fa places invisible ENEMY$59 in the same ordered
         // pool as live enemies. Its state0 still consumes the common RNG
         // draw. Seed actual retained producers, including during text/preload.
         var slots=_entities.EnemySlots;

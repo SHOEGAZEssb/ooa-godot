@@ -185,6 +185,7 @@ public partial class MapleEncounter : TransitionOffsetNode2D
         QueueRedraw();
     }
 
+    /// <inheritdoc/>
     public override void _Draw()
     {
         if (Finished)
@@ -599,7 +600,7 @@ public partial class MapleEncounter : TransitionOffsetNode2D
 
     private void UpdateBookExchange(Player player)
     {
-        // The INTERAC$a5 owner drives approach angles and trade states.
+        // the INTERAC$a5 owner drives approach angles and trade states.
         // mapleStateB owns facing/oscillation and its two-visit departure wait.
         if (_substate != 0)
         {
@@ -608,7 +609,7 @@ public partial class MapleEncounter : TransitionOffsetNode2D
             _angle = ObjectAngle.Left;
             _speedRaw = _database.Constant("departure-speed-raw");
             Stage = MapleEncounterStage.BookDeparture;
-            UpdateBookDeparture(player); // Native stateB falls into stateC.
+            UpdateBookDeparture(player); // native stateB falls into stateC.
             return;
         }
         UpdateOscillation();
@@ -736,7 +737,7 @@ public partial class MapleEncounter : TransitionOffsetNode2D
         var spawn = new MapleDroppedItemSpawn(
             _database.Item(index),
             _encounter,
-            0, // Replaced by the authoritative shared PART slot at admission.
+            0, // replaced by the authoritative shared PART slot at admission.
             sourcePosition,
             sourceZFixed,
             UpdateThisFrame: true);
@@ -794,7 +795,7 @@ public partial class MapleEncounter : TransitionOffsetNode2D
             _precisePosition.Y, _precisePosition.X);
         if (target is null)
         {
-            // The selector changes state but preserves relatedObj2. State6
+            // the selector changes state but preserves relatedObj2. State6
             // still moves and checks that retained object's collision, even
             // when its subid bit7 excluded it from target selection.
             Stage = MapleEncounterStage.Outcome;
@@ -836,7 +837,7 @@ public partial class MapleEncounter : TransitionOffsetNode2D
         _path = path;
         if (setPosition)
         {
-            // Source path changes copy only the coordinate high bytes.
+            // source path changes copy only the coordinate high bytes.
             _precisePosition = new Vector2(path.StartX, path.StartY) +
                 (_precisePosition - _precisePosition.Floor());
             Position = OracleObjectMath.ToPixelPosition(_precisePosition);

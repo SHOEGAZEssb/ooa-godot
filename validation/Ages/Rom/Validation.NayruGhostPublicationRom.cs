@@ -21,7 +21,7 @@ public sealed partial class ValidationRoot
             native[at] = 0x81; native[at + 1] = 0x3e; native[at + 4] = 1; native[at + 5] = 7;
             native.Word(at + 10, 0x3080); native.Word(at + 12, 0x5840);
             native[0xcfd0] = 0x17; native[0xcfd2] = 0;
-            // Declared substate7 boundary: the actual native handler installs
+            // declared substate7 boundary: the actual native handler installs
             // part2 and executes setcoords/wait30 in this same slot.
             owner.GhostScript.Start(actor); native.AdvanceInteractions();
             FailIf(owner.GhostScript.PrecisePosition != new Vector2(120.25f, 36.5f) || native[at + 5] != 8,

@@ -34,7 +34,7 @@ public sealed partial class ValidationRoot
         ref int upwardMoves, ref int downwardMoves)
     {
         if (command is null)
-            return; // Native substate 7 may install the lane during this update.
+            return; // native substate 7 may install the lane during this update.
         Vector2 expected = position;
         if (command is CutsceneApplySpeedCommand && commandUpdates > 0 && counter > 1)
         {

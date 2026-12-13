@@ -24,7 +24,7 @@ public partial class ValidationRoot
                 int address = (0xd0+slot)*256+0x40;
                 rom[address] = 1; rom[address+1] = 5; rom[address+2] = 0x80; rom[address+0xb] = 120; rom[address+0xd] = 200;
             }
-            // These source rooms have empty main object streams. Isolate the
+            // these source rooms have empty main object streams. Isolate the
             // room-specific producer, preserving the manager's live pool.
             var factory = _entities.AgesFactory;
             foreach (var candidate in factory.CreateRoomEntities(4,_currentRoom,default))
@@ -54,7 +54,7 @@ public partial class ValidationRoot
                     "Pending spinner must initialize once and its separately allocated later arrow must run in original slot order.");
             });
             Step(3);
-            if (free < 2) Step(32); // Released filler slots cannot retry either failed allocation.
+            if (free < 2) Step(32); // released filler slots cannot retry either failed allocation.
         }
     }
 }

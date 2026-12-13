@@ -13,7 +13,7 @@ public sealed partial class ValidationRoot
             for (int attempt = 0; attempt < 2; attempt++)
             {
                 LoadValidationRoom(0, 0x7a);
-                // Approach through this clear north-facing corridor; reach the
+                // approach through this clear north-facing corridor; reach the
                 // trigger by movement, preserving Link's ordinary state01.
                 _player.WarpTo(new Vector2(0x48, 8));
                 _runtimeState.SetWramByte(AgesWramAddress.wActiveTilePos, 0x04);

@@ -14,7 +14,7 @@ public sealed partial class ValidationRoot
             LoadValidationRoom(0, 0x25); _player.WarpTo(new(120, 104));
             var actors = SomariaPrivate<List<CarpenterScriptHost>>(owner, "_actors");
             CarpenterScriptHost? activeHost = null;
-            // Preserve each existing native callback and scheduler order;
+            // preserve each existing native callback and scheduler order;
             // observe which lane owns a shared subroutine's trace in validation.
             var lanes = (System.Collections.IList)SomariaPrivate<object>(
                 SomariaPrivate<CutsceneCommandLaneScheduler>(owner, "_lanes"), "_lanes");
@@ -100,7 +100,7 @@ public sealed partial class ValidationRoot
             FailIf(movements != 16 || host.Npc.Active || owner.HasState || owner.BlocksGameplay ||
                 _runtimeState.ReadWramByte(AgesWramAddress.wDisabledObjects) != 0 || native[0xcc8a] != 0,
                 "Carpenter must take16 native state2 steps from X=$08 through wrapped$ff..$f8, release control and stop moving after deletion.");
-            // Retain Link's mask for this separate post-retirement boundary,
+            // retain Link's mask for this separate post-retirement boundary,
             // so unrelated newly-enabled Link helpers cannot replace scratch.
             _runtimeState.SetWramByte(AgesWramAddress.wDisabledObjects, 1); native[0xcc8a] = 1;
             Step(2);

@@ -12,7 +12,7 @@ public sealed partial class ValidationRoot
             s.Save.WriteField("wKilledGoldenEnemies", 0x05);
             void CheckRoom(int room, int season, bool defeat = false)
             {
-                // Force a fresh placement even after the golden Moblin dies, so state 0
+                // force a fresh placement even after the golden Moblin dies, so state 0
                 // must consult the persistent defeat bit independently of recent kills.
                 s.Entities.ClearRecentEnemyDefeats();
                 s.LoadRoom(room, season);
@@ -166,7 +166,7 @@ public sealed partial class ValidationRoot
             native.LoadSave(session.Save);
             native.SetNativeByte(0xcc49, 4);
             native.SetNativeByte(0xcc4a, 4);
-            // Execute miscellaneous1.s:d4MinibossRoom in the retail interactions loop.
+            // execute miscellaneous1.s:d4MinibossRoom in the retail interactions loop.
             native.SetNativeByte(0xd240, 1);
             native.SetNativeByte(0xd241, 0x6b);
             native.SetNativeByte(0xd242, 0x1d);
@@ -276,7 +276,7 @@ public sealed partial class ValidationRoot
             var entities = session.Entities;
             FailIf(entities.Entities<RopeCharacter>().Count != 4 || entities.RoomEnemyCount != 4,
                 "The north exit of $4:38 must enter the four-Rope key room.");
-            // Keep the passage and reward physical. Stage the combatants on the original southern floor.
+            // keep the passage and reward physical. Stage the combatants on the original southern floor.
             for (int swing = 0; swing < 6 && entities.Entities<RopeCharacter>().Any(rope => !rope.IsDead); swing++)
             {
                 session.Link.WarpTo(new(120, 152));
@@ -548,7 +548,7 @@ public sealed partial class ValidationRoot
                 .Where(slot => slot.Entity.PresentationNode is MovingPlatformRoomEntity).ToArray();
             (byte Sub, int X, int Y)[] placed = [(0x05, 96, 48), (0x09, 40, 80), (0x15, 112, 128), (0x1b, 144, 104)];
             FailIf(slots.Length != placed.Length, "$4:27 must allocate all four moving platforms from the object stream.");
-            // Hold the Keese while Link rides the first platform. The retail comparison runs the interaction pass.
+            // hold the Keese while Link rides the first platform. The retail comparison runs the interaction pass.
             session.Memory.SetField("wDisabledObjects", 4);
             session.Link.WarpTo(new(96, 43));
             var native = new BraceletRom(session.Room, session.Link.Position, 0, session.Inventory.ActiveRing, game: OracleGame.Seasons);
@@ -665,7 +665,7 @@ public sealed partial class ValidationRoot
             FailIf(session.Entities.Entities<ArrowMoblinCharacter>().Count != 2 ||
                 session.Entities.RoomEnemyCount != 2 || session.Room.Layout[0x5b] == ChestDatabase.ClosedTile,
                 "The Bracelet must wait for both $20:$00 Moblins in $4:2a.");
-            // Stage the two archers on original floor to isolate the Sword, death PART and chest handoff.
+            // stage the two archers on original floor to isolate the Sword, death PART and chest handoff.
             for (int swing = 0; swing < 6 && session.Entities.RoomEnemyCount > 0; swing++)
             {
                 session.Link.WarpTo(new(104, 120));
@@ -742,7 +742,7 @@ public sealed partial class ValidationRoot
             var seed = session.Entities.Random.CaptureState();
             native[0xff94] = seed.Rng1;
             native[0xff95] = seed.Rng2;
-            // Cross from the upper-left empty corner onto the first two rupee tiles.
+            // cross from the upper-left empty corner onto the first two rupee tiles.
             foreach (int packed in new[] { 0x24, 0x25 })
             {
                 for (int tick = 0; tick < 48 && session.Room.Layout[packed] != 0xa0; tick++) app.Step(1, Vector2.Right);

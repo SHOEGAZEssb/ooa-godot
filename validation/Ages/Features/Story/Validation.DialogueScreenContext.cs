@@ -5,7 +5,7 @@ public sealed partial class ValidationRoot
 {
     private void ValidateDialogueScreenContext()
     {
-        // Expected display rows follow initTextbox's byte subtraction and
+        // expected display rows follow initTextbox's byte subtraction and
         // initTextboxStuff's rounded tilemap address minus hardware SCY.
         (DialogueScreenContext Screen, int Y)[] cases =
         [

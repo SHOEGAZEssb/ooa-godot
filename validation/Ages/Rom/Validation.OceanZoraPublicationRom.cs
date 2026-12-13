@@ -75,19 +75,19 @@ public sealed partial class ValidationRoot
             _inventory.SetScriptedEquippedItems(0,0);
             Vector2 initial=new(8.25f,64.5f);int targetX=(8-counter)&255;
             F1Set(owner,"_position",initial);actor.Position=initial.Floor();
-            // Declared original helper inputs. The separate approach fixture
+            // declared original helper inputs. The separate approach fixture
             // proves reachability; wrapped X inputs deliberately isolate byte math.
             _player.WarpTo(new(targetX+0.75f,24));_player.BeginCutsceneControl(owner:owner);
             _runtimeState.SetWramByte(AgesWramAddress.wWarpsDisabled,1);_runtimeState.SetWramByte(0xcd00,0);
             var native=new SomariaRom(_saveData,_random.CaptureState(),_currentRoom,0,targetX,24);
             int at=0xd040+_entities.InteractionSlot(actor)*256;
             native[at]=1;native[at+1]=0xab;native[at+2]=0x10;native[at+11]=64;native[at+13]=8;
-            native.AdvanceInteractions(); // Real state0 admission, before compared script updates.
+            native.AdvanceInteractions(); // real state0 admission, before compared script updates.
             native.Word(at+10,0x4080);native.Word(at+12,0x0840);native[0xcd00]=0;
             int updates=0,moves=0,publications=0;bool held=false,observing=false,openDuringPass=false;byte[] observed=new byte[4];
             _entities.AddEntity(new PartMovementScratchProbe(()=>
             {if(openDuringPass)_dialogue.ShowMessage("Earlier interaction opens text.",_player.Position.Y);}));
-            // Observe completion of the helper's ordered four-byte write.
+            // observe completion of the helper's ordered four-byte write.
             // Left SPEED_100 ends in $cec3=$ff; the later warp query reuses
             // only $cec0. No production trace or alternate movement is used.
             void Observe()
@@ -138,7 +138,7 @@ public sealed partial class ValidationRoot
             ReinitializeGameplayForValidation();_inventory.GiveTreasure(TreasureId.Essence,6);LoadValidationRoom(2,0xa0);
             var owner=_roomEvents.Get<OceanZoraEvent>();var actor=_entities.Entities<NpcCharacter>().Single(n=>n.Record is{Id:0xab,SubId:0x10});
             _inventory.SetScriptedEquippedItems(0,0);
-            // Original automatic Y gate and a one-pixel negative X difference
+            // original automatic Y gate and a one-pixel negative X difference
             // keep the real helper active at its unsigned$ff cancellation boundary.
             _player.WarpTo(new(actor.Position.X+1,24));_player.BeginCutsceneControl(owner:owner);
             _runtimeState.SetWramByte(0xcd00,0);_runtimeState.SetWramByte(AgesWramAddress.wWarpsDisabled,1);

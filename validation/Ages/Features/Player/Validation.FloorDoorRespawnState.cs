@@ -93,7 +93,7 @@ public sealed partial class ValidationRoot
                 _player.RequestForcedRespawn();
                 FailIf(shield ? !_player.IsUsingShield : !_player.IsAttacking,
                     "A respawn request must retain existing item parents.");
-                // Release the button: checkUseItems is skipped on consumption,
+                // release the button: checkUseItems is skipped on consumption,
                 // so even the held shield must retain its preceding value.
                 StepGameplayUpdates(1, Vector2.Zero);
                 FailIf(shield ? !_player.IsUsingShield :

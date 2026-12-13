@@ -1,6 +1,6 @@
 namespace Oracles;
 
-// Selected native linkState0a targets; these are handler identities, not mode bytes.
+// selected native linkState0a targets; these are handler identities, not mode bytes.
 internal enum WarpTransitionHandler
 {
     Standing,

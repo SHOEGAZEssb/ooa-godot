@@ -10,7 +10,7 @@ public sealed partial class ValidationRoot
     {
         if (!CheckTileWarp(_player)) return false;
         FailIf(_transitions.PhaseName != "InstantSource", "Expected a source $04 doorway.");
-        UpdateRoomWarpTransition(3.0 / 60); // Source $0a, loadingRoom, first destination Link visit.
+        UpdateRoomWarpTransition(3.0 / 60); // source $0a, loadingRoom, first destination Link visit.
         return true;
     }
 

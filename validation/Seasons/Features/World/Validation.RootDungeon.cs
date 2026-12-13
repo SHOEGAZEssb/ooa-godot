@@ -12,7 +12,7 @@ public sealed partial class ValidationRoot
                 var session=root._seasonsGameplay!;var app=new ApplicationValidationFixture(root);
                 session.Inventory.GiveTreasure(TreasureId.Sword,1);session.Inventory.EquipA(TreasureId.Sword);
                 session.DebugTravel(4,0x1a);session.Link.WarpTo(new(200,88));
-                // The block room has its own physical regression; stage its
+                // the block room has its own physical regression; stage its
                 // solved count and approach the key room through the real door.
                 app.Step(90,Vector2.Zero,batched:batched);
                 session.Entities.ClearRoomEnemyCount();app.Step(90,Vector2.Zero,batched:batched);
@@ -33,7 +33,7 @@ public sealed partial class ValidationRoot
                     FailIf(session.Entities.RoomEnemyCount>0 && session.Entities.Entities<GroundTreasurePickup>().Count!=0,
                         "The first small key must wait for Stalfos and their counted destruction PARTs.");
                 }
-                // Isolate the Sword/death/key handoff on clear original floor.
+                // isolate the Sword/death/key handoff on clear original floor.
                 for(int swing=0;swing<3&&session.Entities.Entities<StalfosCharacter>().Any(enemy=>!enemy.IsDead);swing++)
                 {
                     session.Link.WarpTo(new(72,136));session.Link.Face(Vector2I.Up);
@@ -58,7 +58,7 @@ public sealed partial class ValidationRoot
                     session.Inventory.GetDungeonSmallKeys(0)!=0 || session.Inventory.GetDungeonSmallKeys(2)!=0,
                     $"Approaching the fallen key through floor must grant only dungeon$01's key and ROOMFLAG_ITEM: Link{session.Link.Position}.");
 
-                // The dungeon item is a separate route. Stage its inventory
+                // the dungeon item is a separate route. Stage its inventory
                 // dependency here to exercise the real satchel -> torch -> door.
                 session.Inventory.GiveTreasure(TreasureId.SeedSatchel,1);
                 session.Inventory.GiveTreasure(TreasureId.EmberSeeds,8);session.Inventory.SelectSatchelSeeds(0);
@@ -68,7 +68,7 @@ public sealed partial class ValidationRoot
                     if(visit!=0)
                     {
                         session.DebugTravel(4,0x1a);session.DebugTravel(4,0x1b);
-                        // Freeze enemy updates while checking the already
+                        // freeze enemy updates while checking the already
                         // collected reward and repeated seed action.
                         session.Memory.SetField("wDisabledObjects",4);
                         app.Step(3,Vector2.Zero,batched:batched);
@@ -125,7 +125,7 @@ public sealed partial class ValidationRoot
                     FailIf(session.Entities.RoomEnemyCount>0 && session.Room.Layout[0x57]==0xf1,
                         "The map chest must wait for counted enemies and their destruction PARTs.");
                 }
-                // Stage combatants on clear original floor after proving room
+                // stage combatants on clear original floor after proving room
                 // construction. This isolates Sword -> death PART -> chest.
                 for(int swing=0;swing<3&&session.Entities.Entities<StalfosCharacter>().Any(enemy=>!enemy.IsDead);swing++)
                 {
@@ -194,7 +194,7 @@ public sealed partial class ValidationRoot
                     for(int update=0;update<100&&room.Layout[0x39]==0x1c;update++)app.Step(1,Vector2.Right,batched:batched);
                     FailIf(room.Layout[0x39]==0x1c,"Pushing east from actual floor must move the $39 block.");
                     int releaseUpdate=0;
-                    // Reserved block movement precedes the interaction walk, so the
+                    // reserved block movement precedes the interaction walk, so the
                     // trigger installs counter1 on the tile-changing update.
                     app.Step(30,Vector2.Zero,batched:batched,afterUpdate:()=>
                     {

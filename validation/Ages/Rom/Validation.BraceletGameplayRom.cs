@@ -5,7 +5,7 @@ public sealed partial class ValidationRoot
 {
     private void RepeatBraceletPickupRom(BraceletRom rom, bool batched, bool primary)
     {
-        // Reinstall the pot after debris has retired, then approach it again.
+        // reinstall the pot after debris has retired, then approach it again.
         // The player never starts inside the solid tile or carried-object box.
         Vector2 center = new(120, 88);
         _currentRoom.SetPositionTileAndCollision(center, 0x10, 0x0f, 0);
@@ -44,7 +44,7 @@ public sealed partial class ValidationRoot
             _dialogue.Close();
             rom[0xcba0] = 0;
             if (finishLift) StepBraceletRom(rom, 20, batched, primary: primary);
-            // The actual room replacement requests discard from the owner.
+            // the actual room replacement requests discard from the owner.
             LoadValidationRoom(4, 0xa8);
             _entities.Clear();
             rom.Call(0, 0x2c43); // dropLinkHeldItem

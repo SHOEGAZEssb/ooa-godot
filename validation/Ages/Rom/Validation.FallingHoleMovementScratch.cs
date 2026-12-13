@@ -20,7 +20,7 @@ public sealed partial class ValidationRoot
             int slot = 0xd000+_entities.InteractionSlot(effect)*256+0x40;
             rom[slot] = 1; rom[slot+1] = 0x0f;
             rom[slot+0xb] = 88; rom[slot+0xd] = (byte)(centered ? 88 : 86);
-            // Observe the interaction phase before later terrain dispatch
+            // observe the interaction phase before later terrain dispatch
             // reuses wTmpcec0. The native fixture ends at the object pass.
             byte[] observed = new byte[4];
             _entities.AddEntity(new ItemPhaseValidationEntity(() => {
@@ -49,7 +49,7 @@ public sealed partial class ValidationRoot
                         new Vector2(rom.Word(slot+0xc)/256f,rom.Word(slot+0xa)/256f) ||
                         effect.CurrentParameter != rom[slot+0x21]),
                     $"INTERAC$0f native movement/animation/deletion differs on update{updates}.");
-                // Source state0 yields; state1 reaches parameter$ff after
+                // source state0 yields; state1 reaches parameter$ff after
                 // 8/12/12 animations and deletes on the following update.
                 if (updates == 33)
                     FailIf(effect.Finished || effect.CurrentParameter != 0xff ||

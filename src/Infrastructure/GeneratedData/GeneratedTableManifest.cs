@@ -6,10 +6,7 @@ using System.Threading;
 
 namespace Oracles;
 
-/// <summary>
-/// Bootstraps and verifies the deterministic generated-table manifest before
-/// any production table is accepted.
-/// </summary>
+/// <summary>Verifies the generated manifest before accepting any production table.</summary>
 internal static class GeneratedTableManifest
 {
     private const int ManifestVersion = 1;

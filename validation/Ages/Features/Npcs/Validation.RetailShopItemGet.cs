@@ -38,7 +38,7 @@ public sealed partial class ValidationRoot
                 void PressA(){StepGameplayUpdates(1,Vector2.Zero,["attack"],["attack"],batched:batched);Step();}
                 Walk(new(80,58));Walk(new(item.ShelfPosition.X,58));_player.Face(Vector2I.Up);PressA();
                 FailIf(!item.Held || !_player.IsCarryingObject,"Retail shop item must be lifted through its actual shelf geometry.");
-                // The vertical$06 radius requires the ten-pixel A probe within16 pixels.
+                // the vertical$06 radius requires the ten-pixel A probe within16 pixels.
                 Vector2I offset=new[]{Vector2I.Up,Vector2I.Right,Vector2I.Left,Vector2I.Down}
                     .First(direction=>!_collision.Collides(keeper.Position+(Vector2)direction*(direction.X==0?14:20)));
                 Walk(new(80,58));Walk(keeper.Position+(Vector2)offset*(offset.X==0?14:20));_player.Face(-offset);PressA();

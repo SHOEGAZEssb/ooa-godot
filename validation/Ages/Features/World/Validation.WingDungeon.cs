@@ -191,7 +191,7 @@ public sealed partial class ValidationRoot
             "wForceIcePhysics lost its source $06 latch while Link was " +
             "airborne.");
 
-        // Moving side platforms call updateLinkPositionGivenVelocity for
+        // moving side platforms call updateLinkPositionGivenVelocity for
         // right/down/left carries, so a blocked Link must not be translated
         // through the wall before the platform's own movement.
         sidePhysicsPlayer.WarpTo(new Vector2(80, 80), recordSafe: false);
@@ -204,7 +204,7 @@ public sealed partial class ValidationRoot
             "updateLinkPositionGivenVelocity.");
         sidePhysicsWorld.BlockMovement = false;
 
-        // The side-view Y coordinate is a 16-bit 8.8 value. A jump above
+        // the side-view Y coordinate is a 16-bit 8.8 value. A jump above
         // y=$00 wraps to $fe, then the source's bottom-boundary landing clamp
         // writes high byte $f9.
         sidePhysicsPlayer.WarpTo(new Vector2(80, 0.2f), recordSafe: false);
@@ -297,7 +297,7 @@ public sealed partial class ValidationRoot
                 $"{treasure}.");
         }
 
-        // Every D2 room must assemble its complete source-ordered native,
+        // every D2 room must assemble its complete source-ordered native,
         // shared-mechanic, ordinary-enemy, and static-object stream.
         foreach (int room in rooms)
         {
@@ -444,7 +444,7 @@ public sealed partial class ValidationRoot
         _random.RestoreState(colorGelRandomState);
         _player.WarpTo(colorGelPlayerPosition, recordSafe: false);
 
-        // Room $42 derives cube input from the toggle floor at $27.
+        // room $42 derives cube input from the toggle floor at $27.
         // ValidatePushBlocks owns the native $14 permission/countdown path.
         PrepareRoom(0x42);
         OracleRoomData coloredBlockRoom = _currentRoom;
@@ -494,7 +494,7 @@ public sealed partial class ValidationRoot
                 Color color = uploadedFeatherRoom.GetPixel(x, y);
                 animatedColors.Add(color);
                 transparentAnimatedPixel |= color.A < 0.99f;
-                // Source group $12 starts with three forced writes. At this
+                // source group $12 starts with three forced writes. At this
                 // lifecycle's tick 34, header $6f is the solid shade-3 phase,
                 // independently pinned by the ROM initialization regression.
                 FailIf(color!=featherRoom.BackgroundPalettes.Resolve(featherRoom.GetBackgroundAttributeForValidation(x/8,y/8)&7,3),
@@ -536,13 +536,9 @@ public sealed partial class ValidationRoot
             "Room 6:28 treated decorative side-view tile $73 as a left " +
             "small-key door after ten continuous push updates.");
 
-        // Room $2f's placed PART_SWITCH $05:$02 is an invisible object at
-        // packed $79. Its 4-by-4 collision radius sits at Z=-$06, toggles the
-        // dungeon bit without reporting ordinary sword contact, and uses the
-        // source ENEMYDMG_34 28-update hit lockout. INTERAC_SWITCH_TILE_TOGGLER
-        // observes that bit at packed $6c. The separate minecart gate watches
-        // bit $10 and changes collision immediately while its 8/8/8 sprite
-        // transition runs to completion.
+        // room $2f's invisible PART_SWITCH $05:$02 at $79 has radius 4 at Z=-$06. ENEMYDMG_34 locks hits
+        // for 28 updates without sword contact. The toggler at $6c observes the dungeon bit. Gate bit $10
+        // changes collision before its 8/8/8 animation ends.
         _entities.RuntimeState.SetWramByte(
             AgesGameContent.SwitchStateAddress, 0x00);
         PrepareRoom(0x2f);
@@ -597,7 +593,7 @@ public sealed partial class ValidationRoot
             $"${_currentRoom.GetTerrainInfo(gateObjectPoint).Collision:x2}).");
 
         Step(); // INTERAC_SWITCH_TILE_TOGGLER state0 samples the initial switch byte.
-        // Item contacts are compared with the ROM in the switch scenario.
+        // item contacts are compared with the ROM in the switch scenario.
         // This fixture declares the publication to isolate room$4:$2f's
         // distinct switch-tile consumer and unrelated minecart gate.
         _entities.RuntimeState.SetWramByte(AgesGameContent.SwitchStateAddress,0x02);
@@ -622,7 +618,7 @@ public sealed partial class ValidationRoot
             "Room 4:2f re-entry did not run replaceSwitchTiles for retained " +
             "bit $02 independently of the clear bit-$10 gate.");
 
-        // Ordinary screen scrolling never runs loadingRoom's wSwitchState
+        // ordinary screen scrolling never runs loadingRoom's wSwitchState
         // clear. Close the actual bit-$10 gate, scroll through its right-hand
         // dungeon neighbor, and ensure destination parsing reconstructs the
         // same closed gate when Link returns.
@@ -666,12 +662,8 @@ public sealed partial class ValidationRoot
         _entities.RuntimeState.SetWramByte(
             AgesGameContent.SwitchStateAddress, 0x00);
 
-        // Room $3b places INTERAC_DUNGEON_EVENTS $21:$07 before its
-        // bit-$20 direction-$02 minecart gate. The stateless event derives
-        // that bit from packed floor tile $79 on its first dispatch, so a
-        // red/yellow floor must clear even a stale retained bit before the
-        // following gate initializes. Exercise that source order both on a
-        // direct parse and on destination preload after leaving the room.
+        // room $3b dispatches $21:$07 before the direction-$02 cart gate. Red/yellow tile $79 must clear
+        // stale bit $20 before gate initialization on direct entry and preload.
         OracleRandomState derivedGateTransitionRandom = _random.CaptureState();
         _entities.RuntimeState.SetWramByte(
             AgesGameContent.SwitchStateAddress, 0x20);
@@ -693,7 +685,7 @@ public sealed partial class ValidationRoot
             "Room 4:3b did not run its ordered red-floor -> bit-$20 -> " +
             "direction-$02 gate initialization before exposing the room.");
 
-        // Native Feather/sensor/gate handoffs run in the colored-floor fixture.
+        // native Feather/sensor/gate handoffs run in the colored-floor fixture.
         // Declare its completed yellow floor for this separate room-persistence check.
         _currentRoom.SetPositionTileAndCollision(floorSwitchPoint, 0xae, null, 0);
         _currentRoom.SetUnderlyingMetatile(floorSwitchPoint, 0xae);
@@ -708,7 +700,7 @@ public sealed partial class ValidationRoot
             "The open 4:3b minecart gate did not retain its clear bit $20 " +
             "while scrolling north to room 4:35.");
 
-        // A shared switch byte may be stale by the time this room is parsed;
+        // a shared switch byte may be stale by the time this room is parsed;
         // $21:$07 is authoritative for its own bit and precedes the gate.
         _entities.RuntimeState.SetWramByte(
             AgesGameContent.SwitchStateAddress, 0x20);
@@ -912,7 +904,7 @@ public sealed partial class ValidationRoot
             minecart.Riding || !_player.MinecartJumpActive,
             "INTERAC_MINECART must allocate the companion after Link's " +
             "26th boarding update without initializing its special object.");
-        // Allocation occurs in the interaction pass, after special objects.
+        // allocation occurs in the interaction pass, after special objects.
         // The next pass initializes SPECIALOBJECT_MINECART before Link.
         Step();
         FailIf(
@@ -926,7 +918,7 @@ public sealed partial class ValidationRoot
             "Minecart boarding lost the exact falling-Z handoff, moving " +
             "animation selection, priority-group ordering, or jump/land sounds.");
 
-        // Native A/B Sword boarding, riding and dismount comparisons cover
+        // native A/B Sword boarding, riding and dismount comparisons cover
         // the item handoff; this fixture retains the original room track loop.
         int rideStartTile = _currentRoom.GetMetatile(minecart.Position);
         int rideStartDirection = minecart.Direction;
@@ -1079,7 +1071,7 @@ public sealed partial class ValidationRoot
             !sawDestinationShutterReopening ||
             !sawReturnShutterClosing ||
             !sawReturnShutterClosed ||
-            // The opener's initialization update and the layout script's
+            // the opener's initialization update and the layout script's
             // command yields put both boundaries of all four lifecycles
             // inside the screen: two opens and two closes, two cues each.
             _sound.PlayRequestsFor(SoundId.SndDoorClose) != 8,
@@ -1119,7 +1111,7 @@ public sealed partial class ValidationRoot
         ResetMinecartsForValidation(
             _entities.RuntimeState, data.Minecarts);
 
-        // Direct development launches of D2's aliased side-view layouts must
+        // direct development launches of D2's aliased side-view layouts must
         // enter source group $06, exactly as their retail staircase warps do.
         // Exercise every D2 edge-warp quadrant rather than only reading the
         // generated records.
@@ -1159,7 +1151,7 @@ public sealed partial class ValidationRoot
             {
                 if (edge.X == 0xa8)
                 {
-                    // The bottom-right route is reached by a circular
+                    // the bottom-right route is reached by a circular
                     // platform after Link's own air handler has clamped him
                     // to y=$a9. updateInteractions carries him across the
                     // boundary, then screenTransitionState2 sees y=$aa.
@@ -1372,7 +1364,7 @@ public sealed partial class ValidationRoot
         Step();
         SwordEnemyCharacter swordEnemy =
             _entities.Entities<SwordEnemyCharacter>()[0];
-        // Collision mode is published by the enemy pass using Link's live
+        // collision mode is published by the enemy pass using Link's live
         // position. Passing a hypothetical source to ApplySwordHit cannot
         // change the already-published guarding mode.
         for (int attempt = 0; attempt < 8; attempt++)
@@ -1479,7 +1471,7 @@ public sealed partial class ValidationRoot
                 (swordEnemy.Angle + 4) & 0x18) * 16.0f;
         int clinksBeforeSpin =
             _sound.PlayRequestsFor(SoundId.SndClink);
-        // This assertion concerns the blade's effect-$00 row. Its rectangle
+        // this assertion concerns the blade's effect-$00 row. Its rectangle
         // can overlap the parent's body after recoil; that body has its own
         // damage row and cannot establish whether the blade ignored a spin.
         var spinBlade = _entities.EntityAdapters<EnemySwordRoomEntity>()
@@ -1516,7 +1508,7 @@ public sealed partial class ValidationRoot
             "Sword Stalfos did not retain ordinary vulnerable body damage " +
             "outside its guarded angle.");
 
-        // Mount after the platform has a nonzero fractional byte. The source
+        // mount after the platform has a nonzero fractional byte. The source
         // copies those fractions to Link once, after which identical 8.8
         // velocities must keep their rendered high-byte offset constant.
         PrepareRoom(0x29);
@@ -1543,7 +1535,7 @@ public sealed partial class ValidationRoot
                 Fraction(movingPlatform.PrecisePosition.Y),
             "Mounting a D2 side platform did not copy both source low " +
             "coordinate bytes to Link.");
-        // The local Step helper advances only room entities, so establish the
+        // the local Step helper advances only room entities, so establish the
         // camera state that the preceding full application updates would
         // already have reached before auditing the post-object sample.
         _transitions.ResetCamera();
@@ -2120,7 +2112,7 @@ public sealed partial class ValidationRoot
             $"maxY={maximumBombDropY}, stable={stableBombDropUpdates}).");
         _random.RestoreState(beforeHeadThwompBombDrop);
 
-        // Exercise the real Bomb entity handoff into Head Thwomp's mouth and
+        // exercise the real Bomb entity handoff into Head Thwomp's mouth and
         // run the complete deceleration into a vulnerable red face.
         PrepareRoom(0x2b);
         _player.WarpTo(new Vector2(0x28, 0x98), recordSafe: false);
@@ -2322,7 +2314,7 @@ public sealed partial class ValidationRoot
             $"maxY={maximumHeartY}, position={droppedHeart.Position}, " +
             $"stable={stableHeartUpdates}).");
 
-        // Run Swoop through shutter closure, the imported TX_2f00 lease, its
+        // run Swoop through shutter closure, the imported TX_2f00 lease, its
         // bounce, and the three-flap miniboss handoff.
         PrepareRoom(0x34);
         SwoopBoss swoop = _entities.Entities<SwoopBoss>().Single();
@@ -2354,7 +2346,7 @@ public sealed partial class ValidationRoot
             "Swoop did not begin the miniboss and restore Link after its " +
             "three 48-update flaps.");
 
-        // At @beginStomp Swoop sets collisionType bit 7 while still airborne.
+        // at @beginStomp Swoop sets collisionType bit 7 while still airborne.
         // collisionEffects.s must reject Link through the signed $0e/$07 Z
         // window before applying the imported $0a/$0a boss radii against
         // Link's $06/$06 radii.
@@ -2364,7 +2356,7 @@ public sealed partial class ValidationRoot
                   DamageQuarters: 2 },
             "Swoop $71 lost its imported $0a/$0a collision radii or " +
             "half-heart contact damage.");
-        // Keep the target off the dormant miniboss portal at $57; touching
+        // keep the target off the dormant miniboss portal at $57; touching
         // that interaction deliberately transfers Link to cutscene control.
         Vector2 swoopBreakTarget = new(0x68, 0x58);
         FailIf(
@@ -2459,11 +2451,8 @@ public sealed partial class ValidationRoot
             _sound.PlayRequestsFor(SoundId.SndDamageLink) != swoopDamageSounds + 1,
             $"Swoop $71 contact must commit its half-heart damage on the next Link update without repeating contact: HP {_player.HealthQuarters}/{swoopContactHealth - 2}, raw=${_player.PendingContactDamageRaw & 0xff:x2}, cues={_sound.PlayRequestsFor(SoundId.SndDamageLink)}/{swoopDamageSounds + 1}.");
 
-        // The $af object-GFX header chains $b0. Animation 2 remains frozen on
-        // OAM frame $06 during descent; the first grounded animate call moves
-        // to frame $08, whose extra tile-$20 cells come from spr_pound. With
-        // the secondary sheet missing, that crush-impact frame is pixel-
-        // identical to the body-only frame even though its timing advances.
+        // $af chains $b0. Descent holds OAM $06 until the first grounded step selects $08 with tile-$20
+        // cells from spr_pound. Missing that sheet hides impact despite correct timing.
         FailIf(
             !swoop.Record.Sprites.SequenceEqual(
                 new[] { "spr_swoop", "spr_pound" }) ||
@@ -2518,11 +2507,8 @@ public sealed partial class ValidationRoot
             "Swoop $71 did not accept the held sword after Enemy.zh entered " +
             "the source item-height window.");
 
-        // state 8 clears wDisabledObjects only after the introductory ascent.
-        // Later grounded hits call swoop_beginFlyingUp directly from state $0b
-        // and never disable Link again. Let LINKDMG_04's independent 15-update
-        // recoil expire, then prove the Swoop-owned movement restriction stays
-        // clear while the boss is making that post-stomp ascent.
+        // only the introductory ascent locks Link. After LINKDMG_04 recoil expires at 15 updates, state
+        // $0b's direct swoop_beginFlyingUp must allow movement.
         Step();
         FailIf(
             swoop.State != SwoopState.FlyingUp ||
@@ -2545,12 +2531,9 @@ public sealed partial class ValidationRoot
             $"movementDisabled={_entities.PlayerMovementDisabled}, " +
             $"state={swoop.State}).");
 
-        // LINK_STATE_RESPAWNING distinguishes Swoop's tile-$48
-        // TILETYPE_WARPHOLE from an ordinary damaging hole. At the animation
-        // marker, initiateFallDownHoleWarp decrements dungeon floor 1 -> 0,
-        // keeps the same dungeon-map cell and packed Link position, and uses
-        // TRANSITION_DEST_FALL ($05). In Ages that arrival always takes the
-        // removed-tile-read bug's collapsed path for exactly 30 updates.
+        // Swoop tile $48 uses LINK_STATE_RESPAWNING. At the marker, TILETYPE_WARPHOLE drops floor 1 to 0
+        // at the same map cell and packed position. Ages' removed-tile read forces 30 collapsed updates on
+        // TRANSITION_DEST_FALL ($05).
         DungeonCell swoopHoleDestination =
             _rooms.DungeonMaps.DungeonHoleDestination(2, 0x34);
         FailIf(

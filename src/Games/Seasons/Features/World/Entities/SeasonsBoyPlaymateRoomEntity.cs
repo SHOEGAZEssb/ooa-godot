@@ -61,7 +61,7 @@ internal sealed class SeasonsBoyPlaymateRoomEntity : NpcCharacterRoomEntityAdapt
                 _speedZ=unchecked((short)(table[index]|table[index+1]<<8));_state=1;return;
             case 1:
                 if(!Gravity()){Move();return;}
-                // The source shifts the positive impact word, then negates it.
+                // the source shifts the positive impact word, then negates it.
                 _speedZ=unchecked((short)-((ushort)_speedZ>>1));
                 if(_speedZ>=-0x60)_state=2;
                 return;

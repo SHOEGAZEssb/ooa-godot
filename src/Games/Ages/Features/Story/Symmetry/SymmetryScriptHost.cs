@@ -26,7 +26,7 @@ internal sealed class SymmetryScriptHost : RoomCutsceneCommandHost, ICutsceneCom
     }
     internal void AdvanceFrame()
     {
-        // Native state $02 observes the shared Tuni Nut slot's signal before
+        // native state $02 observes the shared Tuni Nut slot's signal before
         // interactionRunScript (which itself remains frozen by active text).
         if (_listensForNut && (Context.Entities.RuntimeState.ReadWramByte(AgesWramAddress.wTmpcfc0) & 1) != 0)
         {

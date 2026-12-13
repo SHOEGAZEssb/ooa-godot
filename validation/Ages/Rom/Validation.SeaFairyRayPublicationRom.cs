@@ -13,7 +13,7 @@ public sealed partial class ValidationRoot
             _inventory.SetScriptedEquippedItems(0,0);_player.WarpTo(new(40,104));
             _runtimeState.SetWramByte(AgesWramAddress.wWarpsDisabled,1);
             Vector2 camera=cameraInput?new(24,16):Vector2.Zero;
-            // Explicit camera-origin inputs to the shared gameplay projection;
+            // explicit camera-origin inputs to the shared gameplay projection;
             // this does not pretend to execute the separate scrolling route.
             _entities.WorldToScreen=point=>point-camera;
             Vector2 initial=camera+new Vector2(80.25f,64.5f);

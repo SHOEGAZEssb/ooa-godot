@@ -45,7 +45,7 @@ public sealed partial class ValidationRoot
             FailIf(actor.State != 9, "Unlinked respawn must bounce and become grabbable again.");
             actor.BeginGrab();
             actor.UpdateNormalFrame(Vector2.Zero, 1, _ => true, () => { }, _ => { }, setLinkGrabState: _ => { });
-            // Independent clean-ROM probe: null relatedObj1 reads invincibility
+            // independent clean-ROM probe: null relatedObj1 reads invincibility
             // at$002b, then Enemy offsets at$008b/$008d/$008f/$00a6/$00a7.
             foreach (var (x, y, z, expectedAngle) in new[]
                 { (80,80,-22,-1), (200,100,0,-1), (163,100,-22,-1), (164,100,-22,26), (200,100,-22,29) })

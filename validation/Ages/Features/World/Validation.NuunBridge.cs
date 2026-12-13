@@ -70,7 +70,7 @@ public sealed partial class ValidationRoot
             FailIf(!restored.CurrentRoom.Layout.SequenceEqual(expected.Layout),
                 $"Nuun companion ${companion:x2} terrain did not survive save/reload.");
         }
-        // Exercise the actual F1 item browser and close boundary, without a warp
+        // exercise the actual F1 item browser and close boundary, without a warp
         // or room re-entry masking a stale displayed layout.
         _inventory.GiveTreasure(TreasureId.Flute, 0x0d);
         LoadValidationRoom(0, 0x36);
@@ -102,7 +102,7 @@ public sealed partial class ValidationRoot
         var shooter = SeedShooterRecord.Load(AgesGameContent.AssetRoot);
         var ember = new SeedSatchelDatabase(AgesGameContent.AssetRoot).Ember;
 
-        // An uphill face without an earlier descent must bounce and retain
+        // an uphill face without an earlier descent must bounce and retain
         // the original byte underflow; the cache must not erase that state.
         var testRoom = AgesRoomContent.CreateSession(0, 0x54, () => 0, () => { }, OracleSaveData.CreateStandardGame(OracleGame.Ages)).CurrentRoom;
         var uphill = new EmberSeedEffect();

@@ -1,4 +1,4 @@
-# Native contact data shares handlers; the selected pack supplies collision
+# native contact data shares handlers; the selected pack supplies collision
 # profiles, text control flow and tile substitutions.
 $agesTexts = $allTexts
 $agesFallthrough = $allTextFallthroughIds
@@ -77,7 +77,7 @@ foreach ($pack in @(
         "1e`t42`ta0`t80`t20`t$($soundIds['SND_OPENCHEST'])`t$($soundIds['SND_GETSEED'])`t5102`t$keyBlockText`t$($soundIds['SND_POOF'])`t$dungeonKeyActiveCollisions`tinteractableTiles.s:nextToKeyBlock"
     )
 
-    # Shared showInfoTextForTile masks are intentionally shared between distinct
+    # shared showInfoTextForTile masks are intentionally shared between distinct
     # tile kinds. Preserve source order and formatting through the text resolver.
     function Resolve-TileInfoText([int]$textId,[Collections.Generic.HashSet[int]]$visited) {
         if (-not $allTexts.ContainsKey($textId) -or -not $visited.Add($textId)) {

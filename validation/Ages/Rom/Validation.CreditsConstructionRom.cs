@@ -6,7 +6,7 @@ public sealed partial class ValidationRoot
 {
     private void ValidateCreditsConstructionRom()
     {
-        // Complete individual/batched updates, plus cancellation during impact.
+        // complete individual/batched updates, plus cancellation during impact.
         foreach(int fixture in new[]{0,1,2})
         {
             ReinitializeGameplayForValidation();LoadValidationRoom(1,0x65);_entities.Clear();
@@ -71,7 +71,7 @@ public sealed partial class ValidationRoot
                 if(update==1||justReloaded)
                 {
                     using var image=_endingScreen.BackgroundTexture!.GetImage();
-                    // Fixed tile samples cover both imported top-row overlays.
+                    // fixed tile samples cover both imported top-row overlays.
                     for(int y=0;y<144;y+=8)for(int x=0;x<160;x+=8)
                     {
                         int map=0x9800+y/8*32+x/8,tile=rom.VramByte(0,map),flags=rom.VramByte(1,map),address=0x9000+unchecked((sbyte)tile)*16;

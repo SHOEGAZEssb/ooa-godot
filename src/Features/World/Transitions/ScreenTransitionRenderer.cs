@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-// Both room tilemaps address the same live BG VRAM and palette slots. This
+// both room tilemaps address the same live BG VRAM and palette slots. This
 // owner schedules the original uploads; it never crossfades room textures.
 internal sealed class ScreenTransitionRenderer
 {
@@ -82,7 +82,7 @@ internal sealed class ScreenTransitionRenderer
             }
             _palettes.LoadTileset(colors);
         }
-        // The content binding redraws the active room on a palette write;
+        // the content binding redraws the active room on a palette write;
         // outgoing tiles must use those same slots and the same VRAM writes.
         if ((upload >= 0 && upload < _uploads.Count) ||
             _tick == _paletteCommit || (_smooth is not null && age is > 0 and < 32 && (age & 1) == 0))
@@ -102,7 +102,7 @@ internal sealed class ScreenTransitionRenderer
 
     internal static void ApplyUpload(Image vram, ScreenGraphicsUpload upload)
     {
-        // Both room owners retain this Image. Decode only the uploaded rows,
+        // both room owners retain this Image. Decode only the uploaded rows,
         // then blit their addressed spans without replacing the shared image.
         int startTile = (upload.Address - 0x8800) / 16;
         int firstColumn = startTile % 16;
@@ -140,7 +140,7 @@ internal sealed class ScreenTransitionRenderer
     {
         _palettes.LoadTileset(_destinationColors);
         if (_source != _target) _source.SetLiveGraphics(null, false);
-        // Retain uploaded bytes after scrolling; animation/scripted uploads
+        // retain uploaded bytes after scrolling; animation/scripted uploads
         // resume on the next gameplay update. Full loads replace this buffer.
         _target.SetLiveGraphics(_vram, false);
     }

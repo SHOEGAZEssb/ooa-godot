@@ -69,7 +69,7 @@ internal sealed partial class BlackTowerEndingEvent
                 if(!Decrement(0xcbb3))return;
                 State=5;Write(0xcbb5,0xd0);TwinrovaOam(true);return;
             case 5:
-                // The source emits this OAM before decrementing cbb5.
+                // the source emits this OAM before decrementing cbb5.
                 TwinrovaOam(true);Write(0xcbb5,Read(0xcbb5)-1);if(Read(0xcbb5)!=0xa0)return;
                 Write(0xcbb3,30);Write(AgesWramAddress.wOpenedMenuType,30);State=6;return;
             case 6:

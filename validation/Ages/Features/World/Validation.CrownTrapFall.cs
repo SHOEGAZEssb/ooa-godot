@@ -9,7 +9,7 @@ public sealed partial class ValidationRoot
         foreach (bool batched in new[] { false, true })
         foreach (bool lethal in new[] { false, true })
         {
-            // Death owns its animation across ordinary room loads. Start a
+            // death owns its animation across ordinary room loads. Start a
             // fresh gameplay instance for each terminal-state variant.
             ReinitializeGameplayForValidation();
             ResetValidationInput();
@@ -23,7 +23,7 @@ public sealed partial class ValidationRoot
                 StepGameplayUpdates(1, Vector2.Down);
             FailIf(!_player.IsFallingInHole || _currentRoom.GetPackedPosition(_player.Position) != 0x98,
                 $"Trap fall fixture must enter original pit$98: batch={batched}, lethal={lethal}, position={_player.Position}, health={_inventory.HealthQuarters}, death={_player.DeathAnimationActive}.");
-            // Stage completed blocks above the pit; all other probes are
+            // stage completed blocks above the pit; all other probes are
             // original holes, walls or collision-buffer padding.
             foreach (int p in new[] { 0x88, 0x78 })
                 _currentRoom.SetPositionTileAndCollision(new(136, (p >> 4) * 16 + 8), 0x2c, 0x0f, (long)_animationTicks);
@@ -41,7 +41,7 @@ public sealed partial class ValidationRoot
             StepGameplayUpdates(2, Vector2.Zero, batched: batched);
             FailIf(!_player.IsFallingInHole || _player.SideScrollSquished,
                 "A closing block must not replace state02 with a wall-squish request.");
-            // Restore the original respawn floor before Link returns there.
+            // restore the original respawn floor before Link returns there.
             _currentRoom.SetPositionTileAndCollision(new(136, 136), 0xa0, 0, (long)_animationTicks);
             for (int i = 0; _player.IsFallingInHole && i < 80; i++)
                 StepGameplayUpdates(1, Vector2.Zero);

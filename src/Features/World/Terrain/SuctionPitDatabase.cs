@@ -66,7 +66,7 @@ internal sealed class SuctionPitDatabase
     internal bool TryGetCurrent(int mode, byte tile, out int angle) => _currents.TryGetValue((mode, tile), out angle);
     internal bool ShouldSpawn(OracleRoomData room)
     {
-        // Surface ($00, including mounted objects) and indoor ($01) dispatch
+        // surface ($00, including mounted objects) and indoor ($01) dispatch
         // remain unsupported. Their source rows are retained explicitly, but
         // this owner currently admits the dungeon/underwater branches only.
         if (room.ActiveCollisions is not (2 or 4 or 5)) return false;

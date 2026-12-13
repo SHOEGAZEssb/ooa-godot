@@ -6,6 +6,10 @@ using System.Xml.Linq;
 
 namespace Oracles.Importer;
 
+/// <summary>
+/// Holds the destination lock from input fingerprinting through reuse or regeneration. Dispose to release
+/// it.
+/// </summary>
 public sealed class ImportCache : IDisposable
 {
     private const int Version = 1;
@@ -19,6 +23,8 @@ public sealed class ImportCache : IDisposable
     private readonly FileStream _outputLock;
     private readonly string _inputs;
 
+    /// <summary>Acquires exclusive ownership before hashing inputs.</summary>
+    /// <exception cref="IOException">The output lock cannot be acquired.</exception>
     public ImportCache(string tools, string disassembly, string rom, string destination, string symbols,
         string executionEnvironment = "")
     {
@@ -51,9 +57,11 @@ public sealed class ImportCache : IDisposable
         catch { _outputLock.Dispose(); throw; }
     }
 
+    /// <summary>Diagnostic for the most recent reuse decision.</summary>
     public string Reason { get; private set; } = "no previous complete import";
     public int AssetCount { get; private set; }
 
+    /// <summary>Requires matching input and output hashes. Force bypasses reuse even on a match.</summary>
     public bool TryReuse(bool force)
     {
         if (force) { Reason = "forced complete import"; return false; }
@@ -84,6 +92,8 @@ public sealed class ImportCache : IDisposable
         }
     }
 
+    /// <summary>Publishes cache metadata only after rechecking inputs.</summary>
+    /// <exception cref="InvalidDataException">Inputs changed during import or no assets were produced.</exception>
     public void Complete()
     {
         if (FingerprintInputs() != _inputs)
@@ -105,6 +115,7 @@ public sealed class ImportCache : IDisposable
         AssetCount = assets.Entries.Count;
     }
 
+    /// <inheritdoc/>
     public void Dispose() => _outputLock.Dispose();
 
     private string FingerprintInputs()

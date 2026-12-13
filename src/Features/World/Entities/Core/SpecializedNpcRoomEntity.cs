@@ -1,9 +1,7 @@
 
 namespace Oracles;
 
-/// <summary>
-/// Hosts a placed actor whose interaction is owned by a native controller.
-/// </summary>
+/// <summary>Hosts a placed actor whose interaction is owned by a native controller.</summary>
 internal sealed class SpecializedNpcRoomEntity(NpcCharacter npc)
     : NpcCharacterRoomEntityAdapter(
         RequireSpecializedNative(npc), npc.SetTransitionDrawOffset),

@@ -31,7 +31,7 @@ public sealed partial class ValidationRoot
                 FailIf(((RiverZoraCharacter)target).State != phase || target.CollisionEnabled != eligible,
                     $"River Zora must reach actual source state ${phase:x2} with its corresponding collision gate.");
                 _player.EndCutsceneControl();
-                // Keep the reached state available for repeated weapon use.
+                // keep the reached state available for repeated weapon use.
                 // Source mask $04 freezes ENEMY AI, not the collision scan.
                 _runtimeState.SetWramByte(AgesWramAddress.wDisabledObjects, 4);
             }
@@ -89,7 +89,7 @@ public sealed partial class ValidationRoot
             }
             void AddObserver() => _entities.AddEntity(new PartMovementScratchProbe(() =>
             {
-                // Target post-AI state/pose is a declared boundary. Original
+                // target post-AI state/pose is a declared boundary. Original
                 // Link, item parents/children and collision code execute here.
                 if (!cancelled) CopyTarget(); else native[0xd080] = 0;
                 native[0xcc8a] = _runtimeState.ReadWramByte(AgesWramAddress.wDisabledObjects);
@@ -154,7 +154,7 @@ public sealed partial class ValidationRoot
             {
                 status = new SomariaRom(_saveData, _random.CaptureState(), _currentRoom, 1, 80, 72);
                 status[0xd080] = 1; status[0xd081] = 9; status[0xd082] = (byte)sub;
-                status.AdvanceEnemies(_entities.FrameCounter); // Original properties/animation initialization.
+                status.AdvanceEnemies(_entities.FrameCounter); // original properties/animation initialization.
                 foreach (int offset in Enumerable.Range(0, 0x11).Concat(Enumerable.Range(0x24, 0x0b)).Append(0x3e))
                     status[0xd080 + offset] = native[0xd080 + offset];
                 statusStart = updates;
@@ -202,7 +202,7 @@ public sealed partial class ValidationRoot
                         if (zora && eligible)
                         {
                             _runtimeState.SetWramByte(AgesWramAddress.wDisabledObjects, 0);
-                            Step(); // Let the real enemy update consume JUST_HIT.
+                            Step(); // let the real enemy update consume JUST_HIT.
                             _runtimeState.SetWramByte(AgesWramAddress.wDisabledObjects, 4);
                             FailIf(target.NativeHitPending || ((RiverZoraCharacter)target).State != 0x0b,
                                 "A surfaced River Zora must consume the hit without ending its surfaced state.");

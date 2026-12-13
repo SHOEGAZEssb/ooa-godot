@@ -65,11 +65,11 @@ public sealed partial class ValidationRoot
             FailIf(status.DisplayedHealth != 7 || entities.ReadDisplayedHealth() != 7,
                 $"{game}: raw $cbe4 writes must be immediately visible without advancing status or copying the HUD view.");
             inventory.AddRupees(9); native.LoadSave(rooms.SaveData);
-            Step(24); // Includes coincident money/full-heart cues and the exact global recovery phase.
+            Step(24); // includes coincident money/full-heart cues and the exact global recovery phase.
             FailIf(hud.HealthQuarters != status.DisplayedHealth,
                 $"{game}: the rendered heart model must publish the native status result.");
             StageHealth(inventory.HealthQuarters);
-            hud.HealthQuarters = 0; // Stale presentation must not become the authoritative health value.
+            hud.HealthQuarters = 0; // stale presentation must not become the authoritative health value.
             Step(1);
             FailIf(hud.HealthQuarters != inventory.HealthQuarters,
                 $"{game}: equal target/display bytes must still repair a stale rendered heart model.");

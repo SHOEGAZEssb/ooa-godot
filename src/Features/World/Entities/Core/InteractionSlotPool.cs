@@ -18,7 +18,7 @@ internal sealed class InteractionSlotPool(Func<int> frameCounter) : ObjectSlotPo
             throw new NotSupportedException($"Counter2 write ${value:x2} to INTERACTION page${0xd0 + index:x2} ($47): {target.GetType().Name} does not represent that alias.");
     }
 
-    // A room-pack reload or event-owned role transfer keeps the existing page bytes.
+    // a room-pack reload or event-owned role transfer keeps the existing page bytes.
     internal void RestoreOwner(IRoomEntity entity, int index) => base.Bind(entity, index);
 
     internal override void Bind(IRoomEntity entity, int index)

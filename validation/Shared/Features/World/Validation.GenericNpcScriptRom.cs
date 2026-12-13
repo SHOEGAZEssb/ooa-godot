@@ -21,7 +21,7 @@ public sealed partial class ValidationRoot
         }
         finally { root.Free(); }
 
-        // Execute the actual $c8 in toiletHandScript and mrsRuulScript. Each map
+        // execute the actual $c8 in toiletHandScript and mrsRuulScript. Each map
         // associates the ROM's next PC with its row in the imported program.
         static void Compare(OracleGame game, InventoryState inventory, ICutsceneCommandHost host,
             IReadOnlyList<CutsceneCommand> commands, int entry, Dictionary<int, int> nextRows)
@@ -83,7 +83,7 @@ public sealed partial class ValidationRoot
                     $"{game} $9e/$9d must consume A and present retained TX_{text:x4} in one update.");
                 Tick();
                 FailIf(rom.Word(0xd258) != generic + 3, $"{game} active text must hold the script.");
-                rom[0xcba0] = 0; // Text renderer completion is an input to this interaction-only trace.
+                rom[0xcba0] = 0; // text renderer completion is an input to this interaction-only trace.
                 Tick();
                 FailIf(rom.Word(0xd258) != generic + 1, $"{game} ROM jump must dispatch the A wait on text release.");
             }
@@ -175,7 +175,7 @@ public sealed partial class ValidationRoot
                 rom[address + 0x4b] = 0x40; rom[address + 0x4d] = 0x50;
                 rom[address + 0x66] = rom[address + 0x67] = 6;
             }
-            // Both actors cover Link's probe. Reverse creation order, then
+            // both actors cover Link's probe. Reverse creation order, then
             // free the first entry and reuse that hole while the other survives.
             Register(actors[1]); Register(actors[0]);
             Check(actors[1]);
@@ -191,7 +191,7 @@ public sealed partial class ValidationRoot
                 !ReferenceEquals(entities.FindNpcInteractionTarget(player)?.Npc, actors[0].Npc),
                 $"{game}: Link must skip a selected target when both hitboxes contain the probe.");
 
-            // Fill the table with addresses from another object class: $eb's
+            // fill the table with addresses from another object class: $eb's
             // remove cannot free them. Both interpreters must retry the same PC.
             int list = entities.RuntimeState.FieldAddress("wAButtonSensitiveObjectList");
             int generic = game == OracleGame.Ages ? 0x45f0 : 0x45d9;

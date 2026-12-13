@@ -26,7 +26,7 @@ public sealed partial class ValidationRoot
             _runtimeState.SetWramByte(AgesWramAddress.wScrollMode,0);
             var seed=_random.CaptureState() with {Rng1=test.Value.Rng1,Rng2=test.Value.Rng2};_random.RestoreState(seed);
             Vector2 start=origin+(fractional?new Vector2(.25f,.5f):Vector2.Zero);
-            // Fractional starts are declared retained native words, separate
+            // fractional starts are declared retained native words, separate
             // from the boss's fresh high-byte-only allocation boundary.
             var actor=_entities.Spawn<HeadThwompProjectile>(new HeadThwompProjectileSpawn(start,HeadThwompProjectileKind.Fireball,0,0,RandomizeLaunch:true));
             var native=new SomariaRom(_saveData,seed,_currentRoom,0,16,160);native.InitializeLinkGameplay();native[0xcd00]=0;

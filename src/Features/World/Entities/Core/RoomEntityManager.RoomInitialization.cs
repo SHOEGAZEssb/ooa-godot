@@ -21,7 +21,7 @@ public sealed partial class RoomEntityManager
             return;
         }
         if (!MapleAdmissionData.For(AssetRoot).TryAdmit(group, room.Id, _saveData, _runtimeState)) return;
-        // Native past-world birth can overwrite another ID without clearing its bytes.
+        // native past-world birth can overwrite another ID without clearing its bytes.
         ReconcileSpecialObjectOwner();
         if (_specialObjectOwner is MapleEncounterRoomEntity existing)
         {

@@ -29,7 +29,7 @@ public sealed partial class ValidationRoot
         Vector2 dugPoint = new(0x18, 0x18);
         _currentRoom.ReplaceMetatile(dugPoint, _currentRoom.GetMetatile(dugPoint), 0xd2, 0);
 
-        // The destination tile is changed only after its actual full-room load,
+        // the destination tile is changed only after its actual full-room load,
         // before Link's 30-update arrival timer checks it.
         _saveData.ClearTimePortalLocation();
         _saveData.SetRoomFlag(1, 0x06, 0x10, false);
@@ -66,7 +66,7 @@ public sealed partial class ValidationRoot
         FailIf(_currentRoom.GetMetatile(dugPoint) != 0xd2,
             "Failed timewarp discarded the source room's unsaved dug tile $d2 instead of restoring bank-2 layout.");
 
-        // The room restriction applies to both eras and shows TX_5112 only
+        // the room restriction applies to both eras and shows TX_5112 only
         // after the return arrival, unlike ordinary terrain rejection.
         LoadValidationRoom(0, 0x5b);
         int randomBeforeRestrictedWarp = _entities.RandomCalls;

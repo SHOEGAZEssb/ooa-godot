@@ -10,7 +10,7 @@ public sealed partial class ValidationRoot
         var save = OracleSaveData.CreateStandardGame(OracleGame.Seasons);
         save.WriteField("wInventoryStorage", 0x13);
         save.WriteField("wSlingshotLevel", 1);
-        save.WriteField("wObtainedTreasureFlags", 3, 4); // Native Ember/Scent ownership bits.
+        save.WriteField("wObtainedTreasureFlags", 3, 4); // native Ember/Scent ownership bits.
         save.WriteField("wNumEmberSeeds", 0x23);
         save.WriteField("wNumEmberSeeds", 0x45, 1);
         save.WriteField("wRingBoxLevel", 1);
@@ -29,7 +29,7 @@ public sealed partial class ValidationRoot
                 screen.UpdatePageTransition(13.0 / 60);
                 FailIf(screen.PageTransitionActive, "bank2.s: inventory page scrolling must finish on update $0d.");
             }
-            // Independent RGB5 goldens from source spr_season_symbols.png and
+            // independent RGB5 goldens from source spr_season_symbols.png and
             // the clean ROM's PALH_0a standard palettes, in native glyph order.
             string[] golden = [
                 "502F8DB81624E9E67DA6A0F57A11FF804E5185105CF40A9784780DFBB76C6E6B",
@@ -87,7 +87,7 @@ public sealed partial class ValidationRoot
             context = new(0, 0, 0, 0);
             foreach (bool batched in new[] { false, true })
             {
-                // Keep the equipped Slingshot in storage for the next repeat.
+                // keep the equipped Slingshot in storage for the next repeat.
                 save.WriteField("wInventoryStorage", 0x13);
                 save.WriteField("wInventoryA", 0);
                 save.WriteField("wShooterSelectedSeeds", 0);

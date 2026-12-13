@@ -49,7 +49,7 @@ $oldZoraRows = ConvertTo-CutsceneCommandRows $oldZoraCommands 'OldZora' `
 Write-CutsceneGeneratedTable(
     (Join-Path $destination 'cutscenes\old_zora_commands.tsv'), $oldZoraRows)
 
-# Room 2:e6 Mask Salesman trade. INTERAC_MASK_SALESMAN is a script-owned NPC
+# room 2:e6 Mask Salesman trade. INTERAC_MASK_SALESMAN is a script-owned NPC
 # whose native wrapper runs the script once on its initialization update,
 # enables always-update behavior, then animates after every later script update.
 $maskSalesmanScriptPath = Join-Path $Disassembly 'scripts\ages\scriptHelper.s'
@@ -302,7 +302,7 @@ if ($allTextFallthroughIds[0x2c00] -ne 0x2c01 -or
     !$tokkeyTexts[0x2c00].EndsWith('\n', [StringComparison]::Ordinal)) {
     throw 'Tokkey TX_2c00 must fall through its trailing newline into TX_2c01.'
 }
-# The ROM has no terminator between the introduction and the Echoes hint.
+# the ROM has no terminator between the introduction and the Echoes hint.
 # Materialize the trailing newline before concatenating the successor.
 $tokkeyTexts[0x2c00] = $tokkeyTexts[0x2c00].Substring(0, $tokkeyTexts[0x2c00].Length - 2) +
     "`n" + $tokkeyTexts[0x2c01]
@@ -411,7 +411,7 @@ Write-CutsceneGeneratedTable((Join-Path $destination 'cutscenes\tokkey_event.tsv
         $allTextPositions[0x2c05].ToString()) -join "`t")
 ))
 
-# Room 2:0f Cheval. INTERAC_CHEVAL installs its script during source state 0,
+# room 2:0f Cheval. INTERAC_CHEVAL installs its script during source state 0,
 # then the script initializes asymmetric collision radii and chooses one of
 # two permanent A-button loops from Cheval Rope ownership. Both loops set the
 # talked-to-Cheval global flag only after their textbox command has completed.

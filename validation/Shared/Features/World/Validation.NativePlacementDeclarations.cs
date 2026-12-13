@@ -21,7 +21,7 @@ public sealed partial class ValidationRoot
             };
             return FormattableString.Invariant($"{record.Group}\t{record.Room:x2}\t{record.Order}\t{kind}\t{record.Id:x2}\t{record.SubId:x2}\t{record.Flags:x2}\t{record.Count}\t{Coordinate(record.Y)}\t{Coordinate(record.X)}\t{Coordinate(record.PackedPosition)}\t{record.ConditionMask:x2}\t{record.Var03:x2}");
         }
-        // Captured from the independently source-parsed, ROM-cross-checked pre-migration stream.
+        // captured from the independently source-parsed, ROM-cross-checked pre-migration stream.
         string digest = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
             string.Join('\n', records.Select(Row).OrderBy(row => row, StringComparer.Ordinal)))));
         FailIf(records.Length != 1150 || digest != "FB3B3F46B69D97739495A26B9C1C89AA4BA779955376D1C9C3BF4114310DEACE",

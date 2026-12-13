@@ -70,7 +70,7 @@ public partial class ValidationRoot
         }
         foreach (int subid in new[] { 0, 1 })
         {
-            // Raw collision byte $01 must obstruct the small projectile even
+            // raw collision byte $01 must obstruct the small projectile even
             // when a quadrant-aware Link collision test could pass here.
             room.SetPositionTileAndCollision(new(44,40),0x0c,1,0);
             var shot = new SmogProjectilePart(data, _runtimeState, room,new(40,40),subid);
@@ -122,7 +122,7 @@ public partial class ValidationRoot
 
     private static void ValidateSmogProjectilePixels(SmogProjectilePart shot, int frame)
     {
-        // Independently composed from data/ages/partOamData.s PART$4a's ten
+        // independently composed from data/ages/partOamData.s PART$4a's ten
         // pointer targets and spr_smog_projectiles.png with invert:false.
         // Hash color indices, checking actual RGB against standardSpritePaletteData
         // slots $04 (cloud) and $05 (bolt), including transparent source color 0.

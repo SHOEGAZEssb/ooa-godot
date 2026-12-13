@@ -1,6 +1,6 @@
 namespace Oracles;
 
-// Observes the four WRAM movement bytes at the caller's existing phase probe.
+// observes the four WRAM movement bytes at the caller's existing phase probe.
 // Expected bytes still come from an independently advanced native reference.
 internal sealed class MovementScratchCapture(OracleRuntimeState memory)
 {

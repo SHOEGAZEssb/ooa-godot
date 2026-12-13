@@ -13,7 +13,7 @@ public sealed partial class ValidationRoot
         foreach (var location in largeInterior ? new[] { (Group: 5, Room: 0xb0), (Group: 5, Room: 0xb6),
             (Group: 4, Room: 0xe0), (Group: 4, Room: 0xe6) } : interior ? new[] { (Group: 0, Room: 0x38), (Group: 1, Room: 0x38),
             (Group: 2, Room: 0x4e), (Group: 2, Room: 0x4f) } : new[] { (Group: 0, Room: 0x45), (Group: 1, Room: 0x45) })
-        // Remembered group and room are independent loader inputs. Cover each
+        // remembered group and room are independent loader inputs. Cover each
         // value without replaying their entire product with every portal/link.
         foreach (var remembered in interior
             ? new[] { (Group: 0, Room: 0x00), (Group: 1, Room: 0x45),
@@ -89,9 +89,9 @@ public sealed partial class ValidationRoot
                     rom[0xcbb6] != expectedRoom || rom[0xcbb3] != expectedMode,
                     $"Map initialization ${location.Group:x1}:${location.Room:x2} remembered=${rememberedGroup:x1}:${rememberedRoom:x2} linked={linked}: expected mode/room={expectedMode}/${expectedRoom:x2}, runtime={(int)_mapScreen.Mode}/${_mapScreen.CursorRoom:x2}, native={rom[0xcbb3]}/${rom[0xcbb6]:x2}, flags=${rom[0xcc34]:x2}.");
             }
-            Step(55); // Expansion and both popup-alternation boundaries.
-            Step(1, 0x17); // Direction wins A/B/Select.
-            Step(43, held: 0x10); // Retained repeat bytes, first repeat and interval.
+            Step(55); // expansion and both popup-alternation boundaries.
+            Step(1, 0x17); // direction wins A/B/Select.
+            Step(43, held: 0x10); // retained repeat bytes, first repeat and interval.
             Step(1, 0xf0);
             for (int direction = 0x10; direction <= 0x80; direction <<= 1)
                 for (int count = 0; count < 17; count++) Step(1, direction);
@@ -101,7 +101,7 @@ public sealed partial class ValidationRoot
             rom.OpenImmediately(2);
             sounds.Clear();
             Step();
-            // Unvisited A consumes B/Select but cannot open text or close.
+            // unvisited A consumes B/Select but cannot open text or close.
             int group = _mapScreen.Mode == MapMode.Past ? 1 : 0;
             int unvisited = Enumerable.Range(0, 0x100).First(room =>
                 (room & 15) < 14 && (room >> 4) < 14 && (_saveData.GetRoomFlags(group, room) & 0x10) == 0);

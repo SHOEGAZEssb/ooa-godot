@@ -22,7 +22,7 @@ public sealed partial class ValidationRoot
             if (terrain == 0)
             {
                 FailIf((_currentRoom.TilesetFlags & 0x40) == 0, "Shovel room $2:$90 must retain its underwater flag.");
-                // Isolate checkLinkOnGround from the separate deep-water warp.
+                // isolate checkLinkOnGround from the separate deep-water warp.
                 _currentRoom.SetPositionTileAndCollision(point, 0xa0, 0, 0);
             }
             _player.WarpTo(point);

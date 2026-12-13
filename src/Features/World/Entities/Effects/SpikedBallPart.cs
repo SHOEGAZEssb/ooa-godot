@@ -73,7 +73,7 @@ internal partial class SpikedBallPart : TransitionOffsetNode2D
             UpdatePosition();
             return;
         }
-        // Only rotating/alignment states track every parent signal. A live
+        // only rotating/alignment states track every parent signal. A live
         // throw keeps state4/5 until the parent withdraws its throw signal.
         if (State != 0 && (State < 4 || _soldier.BallSignal != 2))
             State = _soldier.BallSignal == 0 ? 1 : _soldier.BallSignal == 1 ? 2 : 3;
@@ -83,7 +83,7 @@ internal partial class SpikedBallPart : TransitionOffsetNode2D
             case 1: Rotate(_data.SlowRotation); break;
             case 2: Rotate(_data.FastRotation); break;
             case 3:
-                // Source BC=origin, hFF8F/E=target, then XOR$10. Retain
+                // source BC=origin, hFF8F/E=target, then XOR$10. Retain
                 // that order even for coincident positions and byte wraps.
                 int target = OracleObjectMovement.Shared.RelativeAngle(enemyTarget, Origin()) ^ ObjectAngle.HalfTurn;
                 if (((target - 6 - Angle + 1) & _data.AngleMask) >= 3) Rotate(_data.FastRotation);

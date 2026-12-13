@@ -4,7 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
-    // Component fixtures explicitly supply the probe phase that their direct
+    // component fixtures explicitly supply the probe phase that their direct
     // handler calls omit; application-loop fixtures use the actual producer.
     private static void PublishWallProbesForValidation(Player player) =>
         player.Inventory.RuntimeState.SetWramByte(0xd033,

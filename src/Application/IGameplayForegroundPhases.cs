@@ -1,8 +1,10 @@
 
 namespace Oracles;
 
-// Native cutscene callers select reduced updates and their transition phases.
-// The session owns the common clock, menus, object dispatch, status and text.
+/// <summary>
+/// Selects native cutscene phases while the session owns the clock, menus, object dispatch, status and
+/// text.
+/// </summary>
 internal interface IGameplayForegroundPhases
 {
     bool MainThreadRunning => true;

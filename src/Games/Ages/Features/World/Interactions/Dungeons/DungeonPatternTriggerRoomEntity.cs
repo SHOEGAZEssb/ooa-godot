@@ -47,7 +47,7 @@ internal sealed partial class DungeonPatternTriggerRoomEntity : Node2D, IRoomEnt
         if (_isOutgoing(this)) Finished = true;
         if (Finished) return;
         bool matches = DungeonTilePattern.Matches(_room, _firstTile, _patterns);
-        // The native event replaces the entire trigger byte, including bits
+        // the native event replaces the entire trigger byte, including bits
         // published by earlier objects, on every dispatch.
         for (int bit = 0; bit < 8; bit++)
             _setTrigger(bit, bit == 0 && matches);

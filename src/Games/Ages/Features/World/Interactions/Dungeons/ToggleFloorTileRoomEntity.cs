@@ -47,7 +47,7 @@ internal sealed partial class ToggleFloorTileRoomEntity : Node2D, IRoomEntity, I
         if (Finished || ToggleFloorRoomEntity.LinkInAir(player)) return;
         if (ToggleFloorRoomEntity.LinkTilePosition(player) != _takeoffPosition)
         {
-            // No enabled02 or repeat color check: a retained outgoing child
+            // no enabled02 or repeat color check: a retained outgoing child
             // reads/writes the current room, including a replaced source tile.
             OracleRoomData room = _activeRoom();
             byte tile = unchecked((byte)(room.GetPackedStorageMetatile(_tilePosition)+1));

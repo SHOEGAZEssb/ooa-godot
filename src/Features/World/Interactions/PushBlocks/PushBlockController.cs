@@ -1,6 +1,7 @@
 
 namespace Oracles;
 
+/// <summary>Coordinates sustained push input with the active room's moving block.</summary>
 public partial class PushBlockController : Node2D
 {
     public const int PushDelayFrames = 20;
@@ -137,7 +138,7 @@ public partial class PushBlockController : Node2D
         if (_pushCounter != 0)
             return;
 
-        // Bit$40 tests the obtained treasure flag only after the20-update
+        // bit$40 tests the obtained treasure flag only after the20-update
         // contact wait, before one-way rejection/destination allocation.
         if (record.RequiresBracelet && !(BraceletObtainedSource?.Invoke() ?? braceletLevel > 0))
         {
@@ -170,7 +171,7 @@ public partial class PushBlockController : Node2D
         ResetPushCounter();
         if (room.GetMetatile(target) == 0xff || (room.GetTerrainInfo(target).Collision & 0x0f) != 0)
             return;
-        if (_active) return; // Reserved $d1 contention occurs after countdown.
+        if (_active) return; // reserved $d1 contention occurs after countdown.
         // nextToPushableBlock allocates reserved $d1; INTERAC$14 state0
         // owns the later tile read, graphics, sound and shared direction.
         _pendingPosition = position;
@@ -188,6 +189,7 @@ public partial class PushBlockController : Node2D
             _rooms.RuntimeState.SetField("wDisabledObjects",1);
     }
 
+    /// <inheritdoc/>
     public override void _PhysicsProcess(double delta) => Advance(delta);
 
     internal void Advance(double delta, Player? player = null)
@@ -243,6 +245,7 @@ public partial class PushBlockController : Node2D
         QueueRedraw();
     }
 
+    /// <inheritdoc/>
     public override void _Draw()
     {
         if (_active && _blockTexture is not null)
@@ -284,7 +287,7 @@ public partial class PushBlockController : Node2D
             return false;
         }
 
-        // Destination is tested after the contact countdown; rotating-cube
+        // destination is tested after the contact countdown; rotating-cube
         // permission belongs to INTERAC$14 state0 after reserved allocation.
         return true;
     }

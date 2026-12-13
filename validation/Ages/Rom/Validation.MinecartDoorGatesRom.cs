@@ -14,7 +14,7 @@ public partial class ValidationRoot
             _inventory.EquipA(0); _inventory.EquipB(0);
             _player.WarpTo(new(184.25f,88.5f)); _player.Face(Vector2I.Left);
             FailIf(_collision.Collides(_player.Position),"Door gates must retain the original safe room$4:$7c Link floor.");
-            // Declared pending one-shot opener at a distant doorway. Actual
+            // declared pending one-shot opener at a distant doorway. Actual
             // cart allocation/order and subsequent riding are tested above.
             _currentRoom.SetPositionTileAndCollision(new(120,168),0x7c,0x0f,0);
             var door = _entities.Spawn<MinecartShutterRoomEntity>(new MinecartShutterOpenSpawn(0xa7,0x7c));
@@ -94,7 +94,7 @@ public partial class ValidationRoot
                     "Full-queue rejection must retire the opener with interleaved layout but retained collision, without a later retry.");
                 if (queued != 0)
                 {
-                    // Native lethal publication while pending, or during
+                    // native lethal publication while pending, or during
                     // state2, distinguishes incstate from scriptend gates.
                     FailIf(!_rooms.TrySetTile(0xa7,0x7c),"Death opener must receive its declared closed doorway input.");
                     rom.SetTile(0xa7,0x7c);
@@ -136,7 +136,7 @@ public partial class ValidationRoot
                 Step(7); Step(3);
                 FailIf(!door.Finished || _currentRoom.IsSolid(new(120,168)),
                     "Door opening must complete after real Hook ownership releases without a delayed duplicate.");
-                // A retained non-exitable textbox publishes native$80 once
+                // a retained non-exitable textbox publishes native$80 once
                 // printing completes. Its printer has separate ROM coverage;
                 // declare that boundary while executing the actual port owner.
                 _dialogue.ShowGameplayMessageWithFlags(string.Empty,120,0x0b); rom[0xcba0] = 1;

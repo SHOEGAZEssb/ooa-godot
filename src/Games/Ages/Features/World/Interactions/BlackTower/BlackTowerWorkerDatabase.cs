@@ -1,9 +1,7 @@
 
 namespace Oracles;
 
-/// <summary>
-/// Native worker metadata and imported script streams shared by Black Tower interactions.
-/// </summary>
+/// <summary>Native worker metadata and imported script streams shared by Black Tower interactions.</summary>
 internal sealed class BlackTowerWorkerDatabase
 {
 

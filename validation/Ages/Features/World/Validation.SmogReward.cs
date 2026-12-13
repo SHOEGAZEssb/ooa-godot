@@ -25,7 +25,7 @@ public partial class ValidationRoot
                 "Smog reward must wait while its retained enemy count is nonzero.");
             var controller = ((List<IRoomEntity>)typeof(RoomEntityManager).GetField("_activeEntities",flags)!.GetValue(_entities)!)
                 .OfType<SmogEncounterRoomEntity>().Single();
-            // Isolate the terminal controller/reward handoff, not a fight.
+            // isolate the terminal controller/reward handoff, not a fight.
             typeof(SmogEncounterController).GetProperty("State",flags)!.SetValue(controller.Controller,9);
             typeof(SmogEncounterController).GetProperty("Phase",flags)!.SetValue(controller.Controller,3);
             typeof(RoomEntityManager).GetMethod("ReleaseSmogLinkAndMenu",flags)!.Invoke(_entities,null);
@@ -82,7 +82,7 @@ public partial class ValidationRoot
             FailIf(_entities.Entities<GroundTreasurePickup>().Count != 0 || _entities.RoomEnemyCount != 0,
                 "Collected Smog heart and defeated boss must stay absent on re-entry.");
 
-            // Source jumps over checknoenemies when room flag$80 is set.
+            // source jumps over checknoenemies when room flag$80 is set.
             Load(true,false);
             _entities.Spawn<SmogCharacter>(new SmogEnemySpawn(new(56,104),2));
             CollisionLock(); Step(3);
@@ -90,7 +90,7 @@ public partial class ValidationRoot
                 _entities.LinkCollisionsAndMenuDisabled,
                 "Already-cleared boss room must respawn an uncollected heart even with a live enemy count.");
 
-            // Item flag is checked after checknoenemies/orroomflag, and its
+            // item flag is checked after checknoenemies/orroomflag, and its
             // early script end must not execute enableLinkAndMenu.
             Load(false,true); Step(); CollisionLock(); Step();
             FailIf(_saveData.HasRoomFlag(4,0xbf,0x80) || !_entities.LinkCollisionsAndMenuDisabled,

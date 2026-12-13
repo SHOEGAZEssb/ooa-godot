@@ -13,7 +13,7 @@ public sealed partial class ValidationRoot
             var sounds = _sound.AttachPlayRequestAudit(); int update = 0;
             void DestinationCollision(byte value)
             {
-                // Declare another owner's changing collision byte at the
+                // declare another owner's changing collision byte at the
                 // original destination. The contact/acceptance producer runs.
                 _currentRoom.SetPositionTileAndCollision(new(120,72),0xa0,value,(long)_animationTicks);
                 rom[0xcf47] = 0xa0; rom[0xce47] = value;

@@ -1,4 +1,4 @@
-# The supported unlinked opening ends with Impa releasing Link in room $00:$b6.
+# the supported unlinked opening ends with Impa releasing Link in room $00:$b6.
 $seasonDestination = Split-Path $previewDestination -Parent
 $seasonPalettes = Read-ImportText (Join-Path $Disassembly 'data/seasons/paletteData.s')
 $seasonHeaders = Read-ImportText (Join-Path $Disassembly 'data/seasons/paletteHeaders.s')
@@ -75,7 +75,7 @@ function Export-SeasonGfxHeader([string]$label, [bool]$unique = $false) {
     if ($order -eq 0 -and $label -ne 'UNIQUE_GFXH_NONE' -and $body -notmatch '(?m)^\s*m_GfxHeaderEnd\s+PALH_\w+\s*$') { throw "Seasons ${label}: no supported graphics or palette uploads." }
 }
 
-# Overworld navigation and native side-view groups share one world catalog.
+# overworld navigation and native side-view groups share one world catalog.
 $tilesetSource = Read-ImportText (Join-Path $Disassembly 'data/seasons/tilesets.s')
 $roomRows = [Collections.Generic.List[string]]::new()
 $roomRows.Add("# room`tseason`ttileset`tlayout-group`tunique-header`tgraphics-header`tpalette-header`tanimation`tactive-collisions`tflags`tlayout")
@@ -96,7 +96,7 @@ foreach ($group in @(0,1,2,3,4,5,6,7)) {
     # tilesetAssignments.s aliases groups1/2/3, group6/group4 and group7/group5.
     $assignment = if ($group -in @(2,3)) { 1 } elseif ($group -lt 6) { $group } else { $group - 2 }
     $groupTilesets = [IO.File]::ReadAllBytes((Join-Path $Disassembly "rooms/seasons/group${assignment}Tilesets.bin"))
-    # Room geometry is independent of the narrower object/quest bindings.
+    # room geometry is independent of the narrower object/quest bindings.
 foreach ($room in 0..255) {
     $tileset = $groupTilesets[$room] -band 0x7f
     $block = [regex]::Match($tilesetSource, '(?ms)^tileset' + $tileset.ToString('x2') + 'Seasons:\s*(?<body>.*?)(?=^\w+:|\z)')
@@ -145,7 +145,7 @@ foreach ($room in 0..255) {
     }
 }
 }
-# The mapping selector is retained separately from the room identity.
+# the mapping selector is retained separately from the room identity.
 $roomRows[0] += "`tmapping`tpost-scroll-gfx`tgroup`tdungeon`tsource`tsupport"
 Write-GeneratedTable((Join-Path $seasonDestination 'world/rooms.tsv'), $roomRows)
 Copy-GeneratedFile 'rooms/seasons/roomPacks.bin' 'world/room_packs.bin' $seasonDestination
@@ -228,7 +228,7 @@ foreach ($header in @('PALH_0e', 'PALH_0d', 'PALH_0e')) {
 }
 Write-GeneratedBytes((Join-Path $seasonDestination 'metadata/textboxBgPalette1.bin'), $textboxPalettes.ToArray())
 
-# Full text control streams are resolved before presentation, including aliases,
+# full text control streams are resolved before presentation, including aliases,
 # calls, jumps and physical fallthrough to the next YAML record.
 $yaml = Read-ImportText (Join-Path $Disassembly 'text/seasons/text.yaml')
 $rawTexts = @{}; $textOrder = [Collections.Generic.List[int]]::new(); $textEntries = @{}; $fallthroughs = @{}
@@ -289,7 +289,7 @@ foreach ($id in @($rawTexts.Keys | Where-Object { ($_ -ge 0x0200 -and $_ -lt 0x0
     $seasonMapTexts[$id] = Resolve-SeasonText $id ([Collections.Generic.HashSet[int]]::new())
 }
 
-# The driver code is shared; its game-specific song pointers/data are not.
+# the driver code is shared; its game-specific song pointers/data are not.
 Write-GeneratedBytes((Join-Path $seasonDestination 'audio/sound_data.bin'), [byte[]]$seasonsRomBytes[0xe4000..0xfbfff])
 foreach ($name in @('waveforms', 'noise_frequencies', 'frequencies', 'envelope_delays')) {
     Write-GeneratedBytes((Join-Path $seasonDestination "audio/$name.bin"), [IO.File]::ReadAllBytes((Join-Path $destination "audio/$name.bin")))
@@ -303,7 +303,7 @@ foreach ($group in 0..5) {
 }
 Write-GeneratedBytes((Join-Path $seasonDestination 'audio/room_music.bin'), $roomMusic)
 
-# Actors retain the original graphics, complete chained uploads, animation
+# actors retain the original graphics, complete chained uploads, animation
 # parameters, loop anchors and contiguous OAM pointer domains.
 $presentation = Read-InteractionPresentation 'seasons'
 $interactionPath = Join-Path $Disassembly 'data/seasons/interactionData.s'
@@ -368,7 +368,7 @@ Write-GeneratedTable((Join-Path $seasonDestination 'effects/lightning_native.tsv
 Write-GeneratedTable((Join-Path $seasonDestination 'opening/actors.tsv'), $actorRows)
 Write-GeneratedTable((Join-Path $seasonDestination 'opening/animations.tsv'), $animationRows)
 
-# Preserve source object-list order, including the scenery/helper slot.
+# preserve source object-list order, including the scenery/helper slot.
 $placements = [Collections.Generic.List[string]]::new()
 $placements.Add("# index`tid`tsubid`ty`tx`tsource")
 $nodes = @(Read-AssemblyMacroInvocations (Join-Path $Disassembly 'objects/seasons/extraData3.s') 'objectData7e4e' 'obj_Interaction')
@@ -420,7 +420,7 @@ Write-GeneratedTable((Join-Path $seasonDestination 'world/scenery.tsv'), $scener
 $roomFlagTiles = [Collections.Generic.List[string]]::new()
 $roomFlagTiles.Add("# group`troom`tflag-group`tflag-room`tmask`tposition`ttile`twhen-set`tseason`tsource")
 
-# The left cave mouth reads the indoor door's flag. The right mouth uses singleTileChanges.s.
+# the left cave mouth reads the indoor door's flag. The right mouth uses singleTileChanges.s.
 $label = 'tileReplacement_group1Map35'
 $at = $seasonsSymbols[$label]
 if (!$at -or [Convert]::ToHexString($seasonsRomBytes[$at..($at+11)]) -notmatch '^FA(?<room>..)C9E6(?<mask>..)C821(?<position>..)CF36(?<tile>..)C9$') {
@@ -452,7 +452,7 @@ foreach ($group in 2,3) {
     $roomFlagTiles.Add("$group`t$flagRoom`t1`t$flagRoom`t40`t$($Matches.pos.ToLowerInvariant())`t$($Matches.tile.ToLowerInvariant())`t0`t*`ttileReplacement_group2_3Mapb5")
 }
 
-# The four upstream rooms test the keyhole's flag, not their own. Follow the
+# the four upstream rooms test the keyhole's flag, not their own. Follow the
 # ROM's rectangle pointers in call order. Open rooms use their normal layouts.
 function Add-FloodRectangle($roomId, $flagRoomId, $pointerAt, $whenSet, $season, $label) {
     $pointer = [BitConverter]::ToUInt16($seasonsRomBytes, $pointerAt)
@@ -500,7 +500,7 @@ foreach ($season in 0..3) {
 }
 Write-GeneratedTable((Join-Path $seasonDestination 'world/room_flag_tiles.tsv'), $roomFlagTiles)
 
-# Native Link and the pregame orb use the same typed sprite-frame presentation
+# native Link and the pregame orb use the same typed sprite-frame presentation
 # as Ages, resolved from Seasons' own pointer/animation/OAM tables.
 $linkPath = Join-Path $Disassembly 'data/seasons/specialObjectAnimationData.s'
 $linkOamPath = Join-Path $Disassembly 'data/seasons/specialObjectOamData.s'
@@ -573,7 +573,7 @@ $values = @(
     '02,03,04,03,02,00,ff,00', 'ff,ff,ff,00,01,01,01,00', [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($texts[0x0c16])))
 Write-GeneratedTable((Join-Path $seasonDestination 'cutscenes/new_game_intro.tsv'), @($introHeader, ($values -join "`t")))
 
-# Select the Seasons branch for common WRAM and file-management declarations.
+# select the Seasons branch for common WRAM and file-management declarations.
 $seasonHost = Start-AssemblySourceHost 'ROM_SEASONS;REGION_US;SEASONS_ENGINE;BUILD_VANILLA;ENABLE_US_BUGFIXES'
 try {
     function Read-SeasonNodes([string]$path, [string]$command = 'NODES', [string]$label = '', [string]$name = '') {
@@ -628,7 +628,7 @@ finally {
     $seasonHost.Dispose()
 }
 
-# Normalize the opening's real interaction scripts into the existing runner.
+# normalize the opening's real interaction scripts into the existing runner.
 $symbols = @{}
 foreach ($source in @('constants/common/objectSpeeds.s', 'constants/common/music.s', 'constants/common/globalFlags.s')) {
     foreach ($match in [regex]::Matches((Read-ImportText (Join-Path $Disassembly $source)), '(?m)^\s*(?<name>\w+)\s+(?:db|dsb\s+\d+)\s*;\s*(?:\$|0x)(?<value>[0-9a-f]+)')) {

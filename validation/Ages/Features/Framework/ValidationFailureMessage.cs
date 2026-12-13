@@ -2,7 +2,7 @@ using System.Runtime.CompilerServices;
 
 namespace Oracles;
 
-// The compiler skips interpolation expressions entirely for a passing check.
+// the compiler skips interpolation expressions entirely for a passing check.
 // No capturing message factory or formatted diagnostic is allocated per update.
 [InterpolatedStringHandler]
 internal ref struct ValidationFailureMessage

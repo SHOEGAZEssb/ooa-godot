@@ -14,7 +14,7 @@ public sealed partial class ValidationRoot
             void Step(int count) =>
                 StepGameplayUpdates(count, Vector2.Zero, [], [], batched: batch);
             RestoreOracleRandomForValidation(random);
-            // Locate a real floor/lava edge, retaining the room's collision
+            // locate a real floor/lava edge, retaining the room's collision
             // data. The right-facing source probes are (x+6,y-1/y+5).
             Vector2? start = null;
             int roomId = -1;
@@ -55,7 +55,7 @@ public sealed partial class ValidationRoot
             int calls = _random.Calls;
             Step(4);
             int angle = moldorm ? ((MoldormCharacter)enemy).Angle : ((StalfosCharacter)enemy).Angle;
-            // Source SPEED_100 ($28) moves Moldorm 1px; SPEED_80 ($14)
+            // source SPEED_100 ($28) moves Moldorm 1px; SPEED_80 ($14)
             // moves Stalfos 0.5px. Reflection $08->$18 happens before speed.
             Vector2 expected = start.Value - new Vector2(moldorm ? 2 : 0, 0);
             FailIf(angle != 0x18 || enemy.Position != expected || enemy.IsDead || enemy.DiedInHazard,

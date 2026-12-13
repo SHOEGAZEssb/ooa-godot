@@ -13,7 +13,7 @@ public sealed partial class ValidationRoot
         rom[0xcc49] = 0;      // wActiveGroup
         rom[0xcc4c] = roomId; // wActiveRoom
         rom[0xcc4e] = autumn; // wRoomStateModifier
-        // The autumn lilies are submerged until the floodgate opens.
+        // the autumn lilies are submerged until the floodgate opens.
         foreach (bool opened in new[] { false, true })
         {
             session.Save.SetRoomFlag(0, gateRoom, OracleSaveData.RoomFlag80, opened);
@@ -31,7 +31,7 @@ public sealed partial class ValidationRoot
         rom.Call(0x574c, 4);  // initializeAnimations
         rom[0xcd00] = 1;      // wScrollMode: update animations during ordinary play
 
-        // Metatile $fc at (6,2) uses tiles $69/$6a over $79/$7a in BG palette 6.
+        // metatile $fc at (6,2) uses tiles $69/$6a over $79/$7a in BG palette 6.
         // Metatile $fb at (4,5) mirrors the same image horizontally.
         using Image palette = Image.CreateEmpty(4, 1, false, Image.Format.Rgba8);
         for (int shade = 0; shade < 4; shade++)
@@ -55,7 +55,7 @@ public sealed partial class ValidationRoot
         }
 
         CompareLilies();
-        // Two full loops of the four 8-update water frames.
+        // two full loops of the four 8-update water frames.
         new ApplicationValidationFixture(root).Step(64, Vector2.Zero, batched: batched, afterUpdate: () =>
         {
             update++;
@@ -78,7 +78,7 @@ public sealed partial class ValidationRoot
                 session.Link.WarpTo(floor);
                 FailIf(session.Collision.Collides(floor), "Unavailable warp fixture must stand on real floor south of Vasu's doorway.");
                 byte[] disk = root.FileSlotSnapshot(0, OracleGame.Seasons);
-                // Slow fall requires its own sequence. Group $07:$ff uses a custom WRAM renderer.
+                // slow fall requires its own sequence. Group $07:$ff uses a custom WRAM renderer.
                 foreach (var target in new[] { (Group: 3, Room: 0xa3, Position: 4, Mode: WarpDestinationTransition.SlowFall), (Group: 7, Room: 0xff, Position: 0x44, Mode: 4) })
                 for (int attempt = 0; attempt < 2; attempt++)
                 {
@@ -111,7 +111,7 @@ public sealed partial class ValidationRoot
         var rom = ValidationRom.LoadCleanUs(OracleGame.Seasons);
         int Byte(int address) => rom.Span[address];
         int Word(int address) => Byte(address) | Byte(address + 1) << 8;
-        // Native bank $04 tables: counts include duplicate anchors and unused destination records.
+        // native bank $04 tables: counts include duplicate anchors and unused destination records.
         int[] counts = [124, 39, 60, 76, 93, 176, 16, 11];
         var targets = new HashSet<(int Group, int Room)>();
         var root = StartSeasonsAfterImpa(false);
@@ -120,7 +120,7 @@ public sealed partial class ValidationRoot
             var session = root._seasonsGameplay!;
             var world = session.World;
             var warps = WarpDatabase.For(SeasonsGameContent.AssetRoot);
-            session.Memory.SetWramByte(0xc6df, 0); // Native group $2 destination-index growth offset.
+            session.Memory.SetWramByte(0xc6df, 0); // native group $2 destination-index growth offset.
             int total = 0, special = 0;
             for (int group = 0; group < 8; group++)
             {
@@ -160,7 +160,7 @@ public sealed partial class ValidationRoot
             }
             FailIf(total != 595 || targets.Count != 434 || special != 1,
                 $"Seasons: expected $253 native destination records, $1b2 physical rooms and one special arrival; got ${total:x3}, ${targets.Count:x3}, ${special:x2}.");
-            // Construct each actual destination's room entities through the selected-game owner as well as its terrain.
+            // construct each actual destination's room entities through the selected-game owner as well as its terrain.
             foreach (var target in targets)
             for (int season = 0; season < 4; season++)
             {
@@ -173,7 +173,7 @@ public sealed partial class ValidationRoot
             foreach (int room in new[] { 0x78, 0x96 })
             {
                 session.LoadRoom(room, 0, group: 4);
-                // These native streams contain ENEMY $22/$21, not INTERAC remote-Maku/keyhole records.
+                // these native streams contain ENEMY $22/$21, not INTERAC remote-Maku/keyhole records.
                 FailIf(session.Entities.EntityAdapters<SeasonsRemoteMakuRoomEntity>().Any() ||
                     session.Entities.EntityAdapters<SeasonsGnarledKeyholeRoomEntity>().Any(),
                     $"Seasons $4:{room:x2}: enemy IDs must not dispatch through the interaction namespace.");
@@ -193,7 +193,7 @@ public sealed partial class ValidationRoot
         for (int room = 0; room < 256; room++)
         for (int season = 0; season < 4; season++)
         {
-            // Native group6/7 assignments alias group4/5 in bank $04.
+            // native group6/7 assignments alias group4/5 in bank $04.
             int assignment = Byte(0x1154c + (group - 6) * 256 + room);
             int tileset = assignment & 0x7f, header = 0x10c84 + tileset * 8;
             if (Byte(header) == 0xff) header = 0x10000 + (Word(header + 1) & 0x3fff) + season * 8;

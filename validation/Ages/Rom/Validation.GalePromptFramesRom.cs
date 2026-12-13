@@ -16,7 +16,7 @@ public sealed partial class ValidationRoot
             foreach (int kind in new[] { 0, 1, 2 })
             foreach (bool enabled in new[] { false, true })
             {
-                // Independent bank2 mapGetRoomText/table expectations:
+                // independent bank2 mapGetRoomText/table expectations:
                 // Maku advice, dungeon 0/12 entrance, Moblin/Advance Shop.
                 int room = kind == 0 ? 0x38 : kind == 1 ? group == 0 ? 0x48 : 0x3c :
                     group == 0 ? 0x09 : 0x58;
@@ -34,7 +34,7 @@ public sealed partial class ValidationRoot
         foreach (var destination in destinations)
         foreach (bool batched in RomHostSchedules(hostCase1++))
         {
-            // Text speed is owned by the shared printer. Exercise all speeds
+            // text speed is owned by the shared printer. Exercise all speeds
             // on one message; every source/placement branch prints at speed 4.
             if (speed != 4 && destination != destinations[0]) continue;
             var save = OracleSaveData.CreateStandardGame(OracleGame.Ages);
@@ -61,7 +61,7 @@ public sealed partial class ValidationRoot
             if (gale) { _player.BeginGale(); _mapMenu.OpenGale(); }
             else _mapMenu.BeginOpeningForValidation();
             application.Step(22, Vector2.Zero, [], [], batched);
-            // Explicit full-white menu entry. The other Gale scenarios cover
+            // explicit full-white menu entry. The other Gale scenarios cover
             // actual item capture and the original cutscene16 caller handoff.
             int menu = gale ? 5 : 2;
             rom.OpenImmediately(menu);

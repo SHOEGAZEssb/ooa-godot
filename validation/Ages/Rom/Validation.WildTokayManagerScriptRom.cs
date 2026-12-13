@@ -63,7 +63,7 @@ public sealed partial class ValidationRoot
                 Step(1);
                 if(_transitions.NativePaletteFadeActive||i>5&&!_dialogue.IsOpen&&_runtimeState.ReadWramByte(0xcc8a)==0)break;
             }
-            // A full pool leaves scriptend live, retrying $70 without fading.
+            // a full pool leaves scriptend live, retrying $70 without fading.
             if(ending&&free==0)
             {
                 FailIf(_transitions.NativePaletteFadeActive||_entities.EntityAdapters<WildTokayControllerRoomEntity>().Any(),source+": failed $70 allocation must not begin a fade.");

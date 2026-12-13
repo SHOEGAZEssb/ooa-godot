@@ -1,6 +1,6 @@
 namespace Oracles;
 
-// The stream owns order and admission. A room supplies constructors for its selected source rows.
+// the stream owns order and admission. A room supplies constructors for its selected source rows.
 internal sealed class AgesRoomPlacements(NativeObjectStreamDatabase program, int group, int room)
 {
     private Dictionary<int, NativePlacementBinding>? _constructors;

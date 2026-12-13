@@ -16,7 +16,7 @@ public sealed partial class ValidationRoot
             worker.SetScriptAnimation(data.WorkAnimation);
             var parent = new Room148PickaxeWorkerRoomEntity(worker, data, _sound.PlaySound);
             _entities.AddEntity(parent);
-            // Normal source placement is $d2. The declared $df case isolates
+            // normal source placement is $d2. The declared $df case isolates
             // earlier-slot reuse without asserting a retail saturation route.
             InteractionAdmissionPool.Release(parent); InteractionAdmissionPool.Bind(parent, parentSlot);
             StepGameplayUpdates(25, Vector2.Zero, batched: batched);
@@ -35,7 +35,7 @@ public sealed partial class ValidationRoot
                 SomariaPrivate<FrontendRom>(native, "_rom").Call(0xc100, 9);
             }
             SourceStrike();
-            // Advance only source slots above the producer on its birth pass;
+            // advance only source slots above the producer on its birth pass;
             // the low slots have already run. Older puffs are inert setup here.
             var source = NativeAdmissionChildren(native, 0x92, 6);
             if (parentSlot == 2)
@@ -51,10 +51,10 @@ public sealed partial class ValidationRoot
                 FailIf(_entities.InteractionSlot(chips[index]) != (source[index] >> 8) - 0xd0 ||
                     chips[index].StateInitialized != (parentSlot == 2) || chips[index].Angle != (index == 0 ? 0x18 : 0x08),
                     "Pickaxe chips must own native slots, preserve helper order, and defer earlier-slot state 0 until the next pass.");
-            // Existing movement regression covers the independently imported
+            // existing movement regression covers the independently imported
             // fixed-point vectors. This check keeps the allocation/lifetime
             // handoff on the actual application loop and below the next strike.
-            native[parentAt] = 0; // Isolate admitted chip handlers after their producer's attempt.
+            native[parentAt] = 0; // isolate admitted chip handlers after their producer's attempt.
             _runtimeState.SetWramByte(AgesWramAddress.wDisabledObjects, 2); native[0xcc8a] = 2;
             int age = 0;
             StepGameplayUpdates(parentSlot == 2 ? 17 : 18, Vector2.Zero, batched: batched, afterUpdate: () =>

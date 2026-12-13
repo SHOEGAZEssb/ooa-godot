@@ -31,7 +31,7 @@ public partial class ValidationRoot
                     (int)counter.GetValue(portal)! != 0x30 || warp.HasValue ||
                     _sound.PlayRequestsFor(SoundId.SndTeleport)!=1,
                     "Fresh floor contact must pin Link to Crown's portal, acquire control and load counter$30 once.");
-                // Source spins on global frame multiples of4. Let state08
+                // source spins on global frame multiples of4. Let state08
                 // initialize first, then four updates must turn exactly once.
                 Step();
                 Vector2I facing=_player.FacingVector;
@@ -63,7 +63,7 @@ public partial class ValidationRoot
                 for(int i=0;!_player.CutsceneControlled && i<48;i++) Step(movement:Vector2.Up);
                 FailIf(!_player.CutsceneControlled || _sound.PlayRequestsFor(SoundId.SndTeleport)!=2,
                     "Leaving and approaching the destination portal again must permit a fresh use.");
-                // Cancellation removes the owning entity while it holds Link.
+                // cancellation removes the owning entity while it holds Link.
                 _entities.Clear();
                 FailIf(_player.CutsceneControlled,"Removing a spinning portal must release its player control.");
                 LoadValidationRoom(0,0x60);

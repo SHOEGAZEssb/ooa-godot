@@ -25,7 +25,7 @@ internal sealed partial class SomariaWeapon : TransitionOffsetNode2D
         var graphic=graphics.Weapon(0);
         Radius=graphic.InitialRadius; Collision=graphic.InitialCollision; BaseDamage=graphic.Damage;
         _visual=new(this,8);
-        // Weapon graphics are loaded at tile$52 in VRAM, the first tile of
+        // weapon graphics are loaded at tile$52 in VRAM, the first tile of
         // this imported sheet. OAM offsets therefore use local base zero.
         _visual.Load(OracleGraphicsCache.LoadImage(AgesGameContent.AssetRoot + $"gfx/{graphic.Sprite}.png"),
             Enumerable.Range(0,8).Select(i=>graphics.Weapon(i).Animation).ToArray(),0,graphic.OamFlags&7,
@@ -44,7 +44,7 @@ internal sealed partial class SomariaWeapon : TransitionOffsetNode2D
         }
         else if(State==1 && parentParameter==_placement.CreateParameter)
         {
-            State=2; // Allocation failure never retries during this swing.
+            State=2; // allocation failure never retries during this swing.
             markPreviousBlock();
             _=allocateBlock(_placement.CreationPosition(link,direction),(sbyte)(byte)linkZ);
         }

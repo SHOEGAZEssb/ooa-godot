@@ -114,11 +114,8 @@ public sealed class AgesWorldData
         int tileset = tilesetOverride ?? GetTilesetId(dataGroup, room);
         int metadataOffset = tileset * TilesetRecordSize;
         int layoutGroup = layoutGroupOverride ?? _tilesetMetadata[metadataOffset + 1];
-        // ages/loadTilesetData.s:checkTilesetOverride selects tilesets
-        // $0d/$0e/$0f for present room pack $7f. Import verifies that only
-        // their layout groups differ, preserving this layout-only projection.
-        // Ricky keeps the base layout; Dimitri uses $01; every other value
-        // (including an unassigned companion) follows the Moosh branch $03.
+        // checkTilesetOverride changes only layout for $7f tilesets $0d/$0e/$0f. Ricky keeps the base,
+        // Dimitri uses $01 and all others including unassigned use Moosh's $03.
         if (animalCompanion.HasValue && group == 0 && _presentRoomPacks[room] == 0x7f && animalCompanion != 0x0b)
             layoutGroup = animalCompanion == 0x0c ? 1 : 3;
         var key = (group, room, dataGroup, layoutGroup);
@@ -149,7 +146,7 @@ public sealed class AgesWorldData
                 AgesGameContent.AssetRoot + $"gfx/gfx_tileset{tileset:x2}.png");
             _graphics.Add(tileset, graphics);
         }
-        // The importer resolves vanilla shared layout headers into per-tileset
+        // the importer resolves vanilla shared layout headers into per-tileset
         // files. Room-specific palette changes must not mutate this cache.
         if (!_mappings.TryGetValue(tileset, out byte[]? mappings))
         {

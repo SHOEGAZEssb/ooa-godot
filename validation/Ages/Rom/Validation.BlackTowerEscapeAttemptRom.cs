@@ -35,7 +35,7 @@ public sealed partial class ValidationRoot
                     $"ROM={rom[0xcc03]}/{rom[0xcc2d]:x}:{rom[0xcc30]:x2}/{rom[0xcbb4]}/{rom[0xcbb5]}/{rom.Word(0xd00c)/256f},{rom.Word(0xd00a)/256f}/{rom[0xd008]}/{rom[0xd01a]:x2}, LinkState={rom[0xd004]}:{rom[0xd005]}.");
                 foreach(var actor in _entities.EntityAdapters<NayruRescueActorRoomEntity>())
                 {
-                    // Rendering samples terrain even while companions wait
+                    // rendering samples terrain even while companions wait
                     // below the room at Y=$c8 (packed byte $c7).
                     _ = actor.Actor.CurrentTerrainEffect;
                     int at=0xd040+_entities.InteractionSlot(actor.Node)*256;

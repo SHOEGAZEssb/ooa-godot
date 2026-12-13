@@ -2,12 +2,13 @@ using static Oracles.OracleOamCompositor;
 
 namespace Oracles;
 
+/// <summary>Presents an imported actor whose native or event owner can control visibility and updates.</summary>
 public partial class NpcCharacter : TransitionOffsetNode2D, ITerrainShadowSource
 {
     internal event Action<NpcCharacter>? Retired;
     internal bool IsRetired { get; private set; }
 
-    // The entity owner publishes actual deletion, not visibility changes or
+    // the entity owner publishes actual deletion, not visibility changes or
     // transfer into the outgoing scroll set. Subscribers only detach references;
     // script completion and input/fade release remain with their event owners.
     internal void NotifyRetired()
@@ -283,7 +284,7 @@ public partial class NpcCharacter : TransitionOffsetNode2D, ITerrainShadowSource
             !OracleObjectMath.ObjectAxisOverlaps((int)(link.X - obstacle.X), (int)collisionRadiusX, (int)LinkCollisionRadius))
             return false;
 
-        // The assembly resolves the axis with less overlap. Its CP tie falls
+        // the assembly resolves the axis with less overlap. Its CP tie falls
         // through to horizontal resolution.
         float overlapY = radiusY - differenceY;
         float overlapX = radiusX - differenceX;
@@ -455,9 +456,7 @@ public partial class NpcCharacter : TransitionOffsetNode2D, ITerrainShadowSource
         UpdateDrawPriority(player.Position, withTerrainEffects: true);
     }
 
-    /// <summary>
-    /// One original update of interactionAnimateAsNpc.
-    /// </summary>
+    /// <summary>One original update of interactionAnimateAsNpc.</summary>
     internal void AnimateAsNpcOneUpdate(Player player)
     {
         if (!Active)
@@ -516,7 +515,7 @@ public partial class NpcCharacter : TransitionOffsetNode2D, ITerrainShadowSource
                 {
                     _nativeNpcAngle = (int)desired * 8;
                     SetFacingAndRestartAnimation(desired);
-                    // The source loads 30, then falls through to DEC before
+                    // the source loads 30, then falls through to DEC before
                     // storing the counter.
                     _faceCooldownFrames = 29.0;
                 }
@@ -645,7 +644,7 @@ public partial class NpcCharacter : TransitionOffsetNode2D, ITerrainShadowSource
 
     private void RefreshVisibility() => Visible = Active && _scriptVisible && _nativeVisible;
 
-    // Replace the OAM source without reinitializing the actor or resetting its position.
+    // replace the OAM source without reinitializing the actor or resetting its position.
     internal void SetScriptSprite(string sprite, int tileBase, int palette, string encodedAnimation)
     {
         _sourceImage = OracleGraphicsCache.LoadImage(AssetRoot + $"gfx/{sprite}.png");
@@ -704,7 +703,7 @@ public partial class NpcCharacter : TransitionOffsetNode2D, ITerrainShadowSource
 
     internal void SetFacingDirection(Vector2I direction)
     {
-        // Leaving a scripted animation installs a new facing animation even
+        // leaving a scripted animation installs a new facing animation even
         // when the direction itself is unchanged (eg. Goron punching -> down).
         if (_scriptAnimationActive)
         {
@@ -911,7 +910,7 @@ public partial class NpcCharacter : TransitionOffsetNode2D, ITerrainShadowSource
     internal void SetScriptPaletteOverride(Color[]? palette)
     {
         _paletteOverride = palette is null ? null : (Color[])palette.Clone();
-        // Native oamFlags writes can recolor graphics-default frames without
+        // native oamFlags writes can recolor graphics-default frames without
         // a setanimation command (pastGuySubid3Script's stone transition).
         // Keep those facing frames synchronized with the live override too.
         RebuildFacingAnimations();
@@ -933,7 +932,7 @@ public partial class NpcCharacter : TransitionOffsetNode2D, ITerrainShadowSource
 
     internal void AppendScriptGraphics(string spriteName, bool invertExtra = false)
     {
-        // Each loaded-object graphics slot occupies $20 8x8 tiles, or 128
+        // each loaded-object graphics slot occupies $20 8x8 tiles, or 128
         // pixels in the disassembly PNG representation. Short compressed
         // sheets leave the remainder of their VRAM slot blank; the next
         // chained header still begins on the following slot boundary.
@@ -961,13 +960,15 @@ public partial class NpcCharacter : TransitionOffsetNode2D, ITerrainShadowSource
         QueueRedraw();
     }
 
+    /// <inheritdoc/>
     public override void _Process(double delta)
     {
-        // The puddle animation advances with the shared update counter even
+        // the puddle animation advances with the shared update counter even
         // when this NPC's own animation and object updates are frozen.
         if (_terrainEffectsEnabled) QueueRedraw();
     }
 
+    /// <inheritdoc/>
     public override void _Draw()
     {
         if (!_nativeVisible || !Active || !_scriptVisible) return;

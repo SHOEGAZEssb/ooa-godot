@@ -12,7 +12,7 @@ public sealed partial class ValidationRoot
                 var s=root._seasonsGameplay!;var entities=s.Entities;var app=new ApplicationValidationFixture(root);
                 int receivedText=-1;
                 entities.GroundTreasureDialogueRequested+=(_,record,_)=>receivedText=record.TextId;
-                // The paired defeat has its own focused regression.
+                // the paired defeat has its own focused regression.
                 s.Save.SetRoomFlag(4,0x0b,0x80);s.DebugTravel(4,0x0b);s.Link.WarpTo(new(96,88));
                 s.Inventory.EquipA(0);s.Inventory.EquipB(0);
                 void Walk(Vector2 input,Func<bool> arrived,int limit=240)

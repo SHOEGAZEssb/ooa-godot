@@ -1,4 +1,4 @@
-# Wing Dungeon is dungeon index $02 in group $04. Its object stream mixes
+# wing Dungeon is dungeon index $02 in group $04. Its object stream mixes
 # shared dungeon actors with native floor, cube, gate, reward, and boss
 # handlers. Keep the native records in the same source order so the runtime can
 # merge them with the already-imported shared dungeon stream.
@@ -95,7 +95,7 @@ foreach ($expected in @(
     }
 }
 
-# Dungeon $02 dispatches INTERAC_DUNGEON_SCRIPT $20:$03 to a specialized
+# dungeon $02 dispatches INTERAC_DUNGEON_SCRIPT $20:$03 to a specialized
 # boss-death script. Unlike the shared boss reward, it restores the two bottom
 # staircase cells over two createpuff boundaries and then places the Heart
 # Container at $98,$78.
@@ -280,7 +280,7 @@ $switchPairs = [regex]::Matches(
 if ($switchPairs.Count -ne 24) {
     throw "Switch-tile replacement table changed: $($switchPairs.Count) rows."
 }
-# Circular platforms share the side-view contact handler, but their motion
+# circular platforms share the side-view contact handler, but their motion
 # constants come from INTERAC$a4 rather than the $a1 mini-script table.
 $circlePath = Join-Path $Disassembly 'object_code/ages/interactions/circularSidescrollPlatform.s'
 $circleInitial = @(Read-AssemblyInstructions $circlePath '@state0')

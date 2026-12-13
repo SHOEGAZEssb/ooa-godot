@@ -11,7 +11,7 @@ public sealed partial class ValidationRoot
             "Absent timing history must preserve round-robin coverage.");
         var weights = ValidationShardPlanner.ParseWeights(
             ["name\ttotal_ms", "ValidateA\t100", "ValidateB\t90", "ValidateC\t10", "ValidateD\t20", "ValidateRemoved\t99999"], "fixture");
-        // New scenarios use the median of known, currently registered costs;
+        // new scenarios use the median of known, currently registered costs;
         // removed entries cannot inflate the fallback or consume a worker.
         int[] plan = ValidationShardPlanner.Assign(names, 2, weights);
         FailIf(!plan.SequenceEqual(new[] { 0, 1, 0, 0, 1 }) ||

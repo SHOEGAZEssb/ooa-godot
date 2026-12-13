@@ -9,7 +9,7 @@ public partial class ValidationRoot
         ReinitializeGameplayForValidation(); LoadValidationRoom(4,room);
         FailIf(_entities.InteractionSlot(_entities.Entities<PushBlockSynchronizerRoomEntity>().Single()) != 3,
             "Original Crown parser must place $21 before synchronizer$bd in slot$d3.");
-        // Isolate the actual shared $bd/$14 stream. Other room scripts and
+        // isolate the actual shared $bd/$14 stream. Other room scripts and
         // enemy AI are outside this comparison; retain source room geometry.
         _entities.Clear(); _inventory.GiveTreasure(TreasureId.Bracelet,1);
         _inventory.EquipA(0); _inventory.EquipB(0);

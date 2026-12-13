@@ -1,4 +1,4 @@
-# Common flight and loot, with each game's own visuals and dialogue.
+# common flight and loot, with each game's own visuals and dialogue.
 $agesDestination = $destination
 $agesTexts = $allTexts
 foreach ($mapleGame in @('ages', 'seasons')) {
@@ -22,7 +22,7 @@ if ($mapleSource -notmatch '(?ms)^mapleSpawnItemDrops:.*?^mapleShadowPathsTable:
     throw 'Maple encounter sources no longer expose the traced tables.'
 }
 
-# Preserve the source path streams and their exact step ordering.
+# preserve the source path streams and their exact step ordering.
 $maplePaths = @(
     @{ Kind = 'shadow'; Index = 0; Y = 0x10; X = 0xb8; Delay = 2;
        Steps = @(@(0x18,0x64),@(0x10,0x02),@(0x08,0x1e),@(0x10,0x02),@(0x18,0x7a)) },
@@ -106,7 +106,7 @@ Write-GeneratedTable(
     (Join-Path $destination 'objects\maple_paths.tsv'),
     $maplePathRows)
 
-# Resolve all 32 special-object animations. Each graphics pointer replaces the
+# resolve all 32 special-object animations. Each graphics pointer replaces the
 # specified number of 8x8 tiles starting at Maple's first OBJ tile; the other
 # OBJ tiles retain the preceding frame's contents. Resolve that virtual VRAM
 # state per tile before rendering directly from the complete PNG. A

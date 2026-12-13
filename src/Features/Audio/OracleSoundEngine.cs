@@ -5,14 +5,12 @@ namespace Oracles;
 public partial class OracleSoundEngine : Node
 {
     public const int SampleRate = 44100;
-    // Capacity must also accommodate larger device mixer bursts. This is
-    // storage capacity, not how far ahead we fill the playback.
+    // reserve space for mixer bursts independently of the playback target.
     internal const float OutputBufferLengthSeconds = 0.2f;
     private const int OutputLeadFrames = 1024;
     private const int MaximumOutputLeadFrames = SampleRate / 10;
     private const int MaximumQueuedOutputFrames = SampleRate / 15;
-    // Allow two fixed updates of mixer/host phase variation before treating
-    // queued PCM as stale. Trim back to the target only beyond this high mark.
+    // allow two updates of host jitter before trimming stale PCM to the target.
     private const int OutputQueueHeadroomFrames = SampleRate / 30;
     private const int OutputBridgeFrames = 64;
 
@@ -41,18 +39,18 @@ public partial class OracleSoundEngine : Node
     private OracleAudioOutputDiagnostics? _outputDiagnostics;
     internal bool ApplicationUpdateOwned { get; set; }
 
+    /// <summary>Tracks queued music selection even before the driver consumes the request.</summary>
     public int ActiveMusic { get; private set; }
-    // wActiveMusic is a room-selection gate, independent of the song queued
-    // in the driver. Octogon clears it while MUS_BOSS continues playing.
+    /// <summary>Room-selection gate. Octogon clears wActiveMusic while MUS_BOSS keeps playing.</summary>
     internal int NativeActiveMusic { get; private set; } = 0xff;
-    // wActiveMusic2 retains the room's selected song while a boss or script
-    // owns the active song. Native cutscenes restore this byte explicitly.
+    /// <summary>wActiveMusic2 retains the room selection across boss and cutscene overrides.</summary>
     internal int NativeRoomMusic { get; private set; } = 0xff;
     internal void SetNativeRoomMusic(int music) => NativeRoomMusic = music;
     internal void SetNativeActiveMusic(int music) => NativeActiveMusic = music;
     internal void SetNativeMusicSelection(int roomMusic, int activeMusic)
     { NativeRoomMusic = roomMusic; NativeActiveMusic = activeMusic; }
     public bool Disabled => _driver.ReadState(OracleWramLayout.Shared.Value.Require(_data.Game, "wSoundDisabled")) != 0;
+    /// <summary>The last requested level, which may still be pending in the driver.</summary>
     public int MusicVolume => _requestedVolume;
     internal OracleSoundData Data => _data;
     internal OracleSoundDriver Driver => _driver;
@@ -79,12 +77,13 @@ public partial class OracleSoundEngine : Node
         _data = data;
         _allowHeadlessOutput = allowHeadlessOutput;
         _driver = new OracleSoundDriver(data, _apu);
-        // Driver initialization clocks the APU before the first standalone tick.
+        // driver initialization clocks the APU before the first standalone tick.
         _clockOrigin = _apu.Clocks;
         _samples.Clear();
         for (int i = 0; i < 8; i++) _channels[i] = new ChannelState(i, data, _driver);
     }
 
+    /// <inheritdoc/>
     public override void _Ready()
     {
         if (!_enableOutput || (!_allowHeadlessOutput && DisplayServer.GetName() == "headless")) return;
@@ -96,14 +95,15 @@ public partial class OracleSoundEngine : Node
         _outputDiagnostics = OracleAudioOutputDiagnostics.CreateIfEnabled();
     }
 
+    /// <inheritdoc/>
     public override void _ExitTree()
     {
         ReleaseOutput();
         _requestObserver = null;
     }
 
-    // Explicit shutdown may precede tree destruction so the AudioServer can
-    // drain its mixer-owned playback reference while engine phases still run.
+    // release before tree destruction so AudioServer can drain its playback reference while the mixer
+    // still runs.
     internal void ReleaseOutput()
     {
         _player?.Stop();
@@ -124,6 +124,7 @@ public partial class OracleSoundEngine : Node
         _outputDiagnostics = null;
     }
 
+    /// <inheritdoc/>
     public override void _Process(double delta)
     {
         if (_driver is null) return;
@@ -157,6 +158,7 @@ public partial class OracleSoundEngine : Node
         PlayNativeSound(NativeRoomMusic);
     }
 
+    /// <summary>Skips the active selection. Zero requests a stop.</summary>
     public void PlayMusicIfChanged(int music)
     {
         if (music != ActiveMusic) PlaySound(music == 0 ? SoundId.SndCtrlStopMusic : music);
@@ -164,16 +166,14 @@ public partial class OracleSoundEngine : Node
 
     internal void ClearActiveMusic()
     {
-        // essence.s state7 clears wActiveMusic to suppress room selection.
-        // This does not enqueue SNDCTRL_STOPMUSIC or interrupt the driver.
+        // essence.s state7 suppresses room selection without queuing SNDCTRL_STOPMUSIC.
         ActiveMusic = 0;
         NativeActiveMusic = 0;
     }
 
+    /// <summary>Clamps to 0–3. The timer applies the last request before draining wMusicQueue.</summary>
     public void SetMusicVolume(int volume)
     {
-        // bank0.s:setMusicVolume writes hMusicVolume; timerInterrupt applies
-        // its last requested value BEFORE draining wMusicQueue.
         _requestedVolume = Math.Clamp(volume, 0, 3);
         _volumePending = true;
     }
@@ -185,11 +185,12 @@ public partial class OracleSoundEngine : Node
         SetNativeMusicSelection(roomMusic, activeMusic);
     }
 
+    /// <summary>
+    /// Clears requests and track selection but preserves volume, pending volume, fades and disable state.
+    /// </summary>
     public void RestartSound()
     {
         _driver.Stop();
-        // restartSound/enableTimer discard pending requests, retaining the
-        // driver volume, fades, disabled state and pending hMusicVolume write.
         _requestHead = _requestTail = 0;
         ActiveMusic = 0;
         NativeActiveMusic = 0xff;
@@ -208,9 +209,11 @@ public partial class OracleSoundEngine : Node
         _volumePending = true;
     }
 
-    // Native playSound queues a request without writing wActiveMusic.
+    /// <summary>Queues native playSound without writing wActiveMusic.</summary>
     internal void PlayNativeSound(int soundId) => QueueSound(soundId, updateNativeMusic: false);
 
+    /// <summary>Queues a driver request and publishes music selection immediately.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">The ID is outside the sound and control tables.</exception>
     public void PlaySound(int soundId) => QueueSound(soundId, updateNativeMusic: true);
 
     private void QueueSound(int soundId, bool updateNativeMusic)
@@ -221,8 +224,7 @@ public partial class OracleSoundEngine : Node
                 SoundId.SndctrlFastFadein or SoundId.SndctrlMediumFadein or SoundId.SndctrlSlowFadein or SoundId.SndCtrlFastFadeOut or SoundId.SndCtrlMediumFadeOut or SoundId.SndCtrlSlowFadeOut))
             throw new ArgumentOutOfRangeException(nameof(soundId), $"Unsupported original sound ${soundId:x2}.");
         _requestObserver?.OnSoundRequested(soundId);
-        // The original 16-byte ring has no overflow guard. Tail meeting head
-        // means empty, including when exactly 16 requests overwrite the queue.
+        // the unguarded 16-byte ring reads as empty whenever tail meets head, even after 16 writes.
         _requests[_requestTail] = (byte)soundId;
         _requestTail = (_requestTail + 1) & 15;
         if (soundId == SoundId.SndCtrlStopMusic) ActiveMusic = 0;
@@ -235,6 +237,7 @@ public partial class OracleSoundEngine : Node
 
     internal void SetRequestObserver(IOracleSoundRequestObserver? observer) => _requestObserver = observer;
 
+    /// <summary>Advances one original update, including hardware time while the driver is disabled.</summary>
     internal void Tick()
     {
         long diagnosticStart = _outputDiagnostics is null ? 0 : System.Diagnostics.Stopwatch.GetTimestamp();
@@ -249,8 +252,7 @@ public partial class OracleSoundEngine : Node
             _requestHead = (_requestHead + 1) & 15;
         }
         _driver.Update();
-        // Preserve every update's audio when a host frame batches gameplay.
-        // Hardware clocks are independent of driver enable/mute state.
+        // batch every update's audio. The hardware clock runs even while muted or disabled.
         long target = _clockOrigin + ++_updateCount * OracleApu.ClockRate / FixedUpdateClock.UpdatesPerSecond;
         if (_apu.Clocks < target) _apu.AdvanceClocks(checked((int)(target - _apu.Clocks)));
         if (_outputDiagnostics is not null) _outputDiagnostics.ObserveTick(diagnosticStart);
@@ -258,8 +260,7 @@ public partial class OracleSoundEngine : Node
 
     private void QueueSample(Vector2 sample)
     {
-        // Bound latency after a host stall. This is presentation backpressure;
-        // all driver and APU updates still execute, including discarded audio.
+        // trim output latency after stalls without skipping driver or APU updates.
         if (_samples.Count >= SampleRate / 4)
         {
             _samples.Dequeue();
@@ -278,7 +279,7 @@ public partial class OracleSoundEngine : Node
         int skips = _playback.GetSkips();
         bool recovering = skips != _outputSkips;
         _outputSkips = skips;
-        // Learn a larger reserve only when this output device underruns.
+        // learn a larger reserve only when this output device underruns.
         // Bluetooth/mobile mixer bursts and host jitter can exceed the
         // desktop reserve. Never change the driver or APU update clock.
         if (recovering && !starting)
@@ -297,7 +298,7 @@ public partial class OracleSoundEngine : Node
             if (lead > 0) _lastOutputSample = Vector2.Zero;
         }
 
-        // Flush only after the complete host-frame batch. Count BOTH queues
+        // flush only after the complete host-frame batch. Count BOTH queues
         // when bounding latency; retaining 250 ms behind a full native ring
         // delays every subsequent effect even after the host has recovered.
         int target = MaximumQueuedOutputFrames + _outputLeadFrames - OutputLeadFrames;
@@ -312,7 +313,7 @@ public partial class OracleSoundEngine : Node
         }
         if (_outputDiscontinuity || recovering)
         {
-            // Bridge only a presentation discontinuity. Ordinary APU samples
+            // bridge only a presentation discontinuity. Ordinary APU samples
             // and source register transitions pass through unchanged.
             _bridgeStart = _lastOutputSample;
             _bridgeRemaining = OutputBridgeFrames;

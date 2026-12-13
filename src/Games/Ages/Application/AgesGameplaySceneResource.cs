@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-// Resource preparation is independent of gameplay initialization: no nodes,
+// resource preparation is independent of gameplay initialization: no nodes,
 // save bytes, room objects or RNG are advanced by loading the packed scene.
 internal sealed class AgesGameplaySceneResource
 {

@@ -23,7 +23,7 @@ public partial class ValidationRoot
             _inventory.GiveTreasure(TreasureId.Shooter,1); _inventory.EquipA(TreasureId.Shooter);
             _inventory.GiveTreasure(TreasureId.EmberSeeds,5); _inventory.SelectShooterSeeds(0);
             _inventory.GiveTreasure(TreasureId.Feather,1); _inventory.EquipB(TreasureId.Feather);
-            // The orb's island is surrounded by holes and the south wall.
+            // the orb's island is surrounded by holes and the south wall.
             // Jump west from floor$27, then shoot southwest across the holes.
             Vector2 start = new(112.25f,36.5f); _player.WarpTo(start); _player.Face(Vector2I.Left);
             FailIf(_collision.Collides(start),"Orb contact must approach original room$2:$9e floor at tile$27.");

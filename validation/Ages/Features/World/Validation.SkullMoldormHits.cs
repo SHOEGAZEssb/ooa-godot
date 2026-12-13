@@ -18,7 +18,7 @@ public sealed partial class ValidationRoot
                 _player.SetBraceletLiftCollisionsDisabled(true);
                 FailIf(!_entities.TrySpawnEnemy(EnemyId.Moldorm, 0, new Vector2(120, 80), "Moldorm melee initialization window", out string error), error);
                 bool active = true;
-                // The weapon request precedes the ENEMY pass. Its collision
+                // the weapon request precedes the ENEMY pass. Its collision
                 // scan must include head/tails that do not exist yet.
                 _entities.ApplySwordHit(new Rect2(112, 72, 16, 16), _player.Position, 2,
                     EnemyKnockbackStrength.Low, meleeActive: () => active);
@@ -54,7 +54,7 @@ public sealed partial class ValidationRoot
             typeof(InventoryState).GetProperty(nameof(InventoryState.SwordLevel))!.SetValue(_inventory, 1);
             _inventory.EquipA(TreasureId.Sword);
             _inventory.RefillHealth();
-            _inventory.ApplyDamage(4); // Isolate melee from the full-health sword beam.
+            _inventory.ApplyDamage(4); // isolate melee from the full-health sword beam.
             _player.WarpTo(new Vector2(120, 128));
             Step(16, Vector2.Up);
             _player.SetBraceletLiftCollisionsDisabled(true);
@@ -93,7 +93,7 @@ public sealed partial class ValidationRoot
                     "Moldorm must resume its source steering counter on the update after recoil completes.");
                 Step(8);
             }
-            // Isolate the shared shield-collision writer's signed status;
+            // isolate the shared shield-collision writer's signed status;
             // the surrounding sword fight exercises actual player input.
             Vector2 beforeShield = target.Position;
             int shieldHealth = target.Health;

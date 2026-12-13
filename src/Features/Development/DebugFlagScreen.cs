@@ -2,6 +2,7 @@ using System.Text;
 
 namespace Oracles;
 
+/// <summary>Presents editable flag and inventory pages against the current session.</summary>
 public partial class DebugFlagScreen : Control
 {
 
@@ -38,6 +39,7 @@ public partial class DebugFlagScreen : Control
     public int SelectedRoom => _room;
     internal string RenderedText => _text?.Text ?? string.Empty;
 
+    /// <inheritdoc/>
     public override void _Ready()
     {
         Position = new Vector2(0, OracleRoomData.GameplayScreenTop);
@@ -67,6 +69,7 @@ public partial class DebugFlagScreen : Control
         AddChild(_text);
     }
 
+    /// <inheritdoc/>
     public override void _Input(InputEvent @event)
     {
         if (!Visible || @event is not InputEventKey key || !key.Pressed || key.Echo)
@@ -414,6 +417,7 @@ public partial class DebugFlagScreen : Control
     }
 }
 
+/// <summary>Selects the live state edited by the debug flag screen.</summary>
 public enum FlagPage
 {
     Global,

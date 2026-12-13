@@ -1,14 +1,14 @@
 
 namespace Oracles;
 
-// The event binds placed slots; each native actor dispatches its own script.
+// the event binds placed slots; each native actor dispatches its own script.
 internal sealed class ZeldaRescueEvent(RoomEventContext context) : IRoomEntryEvent
 {
     private readonly ZeldaRescueDatabase _data = new();
     private readonly List<ZeldaRescueActor> _actors = new();
     private bool _active, _ownsInput;
     public bool HasState => _active;
-    public bool BlocksGameplay => false; // Raw $81 mask retains Link's native handler.
+    public bool BlocksGameplay => false; // raw $81 mask retains Link's native handler.
     public bool MenusDisabled => _ownsInput;
     public bool Matches(int group, OracleRoomData room) => group == 0 && room.Id == 0x65;
     internal ZeldaRescueActor CreatePlaced(NpcRecord record) => new(context, this, _data, record);

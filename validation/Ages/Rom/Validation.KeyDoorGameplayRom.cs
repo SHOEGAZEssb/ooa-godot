@@ -58,7 +58,7 @@ public partial class ValidationRoot
                     !_rooms.TryGetNeighbor(Vector2I.Right,out int neighbor) ||
                     !_saveData.HasRoomFlag(4,0xb3,0x02) || !_saveData.HasRoomFlag(4,neighbor,0x08),
                     "Native key handoff must spend one key and mark both dungeon-layout door sides.");
-                Step(); // First interleave update, six updates still remain.
+                Step(); // first interleave update, six updates still remain.
                 _dialogue.ShowMessage("Door pause.",120); rom[0xcba0] = 1;
                 Step(3); _dialogue.Close(); rom[0xcba0] = 0;
                 Step(5);

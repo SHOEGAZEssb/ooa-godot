@@ -25,7 +25,7 @@ public sealed partial class ValidationRoot
                 int page = (0xd0 + s.Entities.InteractionSlots.RequireIndex(leader)) << 8;
                 FailIf(native.ReadNativeByte(page + 0x41) != 0x6a || native.ReadNativeByte(page + 0x42) != 1,
                     "Native $6a:$00 must reserve its slot while objectData7e6c allocates the dance leader.");
-                // Declared handoff after the tutorial's white fade: both native Link and leader start state0.
+                // declared handoff after the tutorial's white fade: both native Link and leader start state0.
                 leader.WriteByte(0x44, 4); leader.WriteByte(0x45, 0);
                 native.SetNativeByte(page + 0x44, 4); native.SetNativeByte(page + 0x45, 0);
                 var data = new SeasonsTalkNpcDatabase();
@@ -75,7 +75,7 @@ public sealed partial class ValidationRoot
                 Step(1, 0);
                 if (scenario.Failure == 3)
                 {
-                    // A physical overlap exercises the source's shared collision signal and next-visit loss.
+                    // a physical overlap exercises the source's shared collision signal and next-visit loss.
                     var dancer = s.Entities.EntityAdapters<SeasonsDanceRoomEntity>().First(actor => actor.ReadByte(0x42) == 2);
                     s.Link.SetScriptedPosition(dancer.Npc.Position);
                     native.Word(0xd00c, (int)dancer.Npc.Position.X * 256); native.Word(0xd00a, (int)dancer.Npc.Position.Y * 256);
@@ -91,7 +91,7 @@ public sealed partial class ValidationRoot
                         if (scenario.Failure == 1) move = (move + 1) % 3;
                         keys = move == 0 ? 0x10 : move == 1 ? 0x20 : 1;
                     }
-                    // Neutral demonstration updates can share a host frame; input boundaries retain single visits.
+                    // neutral demonstration updates can share a host frame; input boundaries retain single visits.
                     int batch = batched && keys == 0 && native.ReadNativeByte(page + 0x45) == 2 &&
                         native.ReadNativeByte(page + 0x46) > 4 ? 3 : 1;
                     Step(batch, keys);
@@ -119,7 +119,7 @@ public sealed partial class ValidationRoot
             var native = new BraceletRom(s.Room, s.Link.Position, 2, s.Inventory.ActiveRing, game: OracleGame.Seasons);
             var graphics = new LinkCollisionRom(game: OracleGame.Seasons);
             graphics.Call(0x04e7, bank: 0, accumulator: 0x0f);
-            // Normalize native object-GFX headers $07/$08 to adjacent $20-tile slots at $8000/$8200.
+            // normalize native object-GFX headers $07/$08 to adjacent $20-tile slots at $8000/$8200.
             graphics.Call(0x064e, speed: 31, angle: 0x1a, bank: 0, objectPage: 0x80, objectOffset: 0, dataAddress: 0x6480, restoresBank: false);
             graphics.Call(0x064e, speed: 31, angle: 0x69, bank: 0, objectPage: 0x82, objectOffset: 0, dataAddress: 0x6e78, restoresBank: false);
             const int at = 0xd340;

@@ -96,7 +96,7 @@ public sealed partial class ValidationRoot
                     bool restart=flags==0x80 && !blocked && direction==2;
                     if(restart)
                     {
-                        // A native writer can re-enter parameter0 without replacing the body.
+                        // a native writer can re-enter parameter0 without replacing the body.
                         memory.SetWramByte(0xd103,0);native[0xd103]=0;
                     }
                     memory.SetField("wDisabledObjects",0x20);native[0xcc8a]=0x20;Step(3);

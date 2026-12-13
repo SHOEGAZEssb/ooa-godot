@@ -1,4 +1,4 @@
-# Common ENEMY$0a/$0e and PART$21 data, independently resolved for each game.
+# common ENEMY$0a/$0e and PART$21 data, independently resolved for each game.
 $moblinSource=Read-ImportText (Join-Path $Disassembly 'object_code/common/enemies/boomerangMoblin.s')
 $partSource=Read-ImportText (Join-Path $Disassembly 'object_code/common/parts/moblinBoomerang.s')
 $trapSource=Read-ImportText (Join-Path $Disassembly 'object_code/common/enemies/bladeAndFlameTrap.s')

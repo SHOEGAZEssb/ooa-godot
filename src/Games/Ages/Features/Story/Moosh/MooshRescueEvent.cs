@@ -43,7 +43,7 @@ internal sealed class MooshRescueEvent :
     public bool BlocksGameplay => InputControlHeld;
     public override RoomEventContext Context => _context;
     public bool ScreenTransitionsDisabled => HasState && _context.Entities.RuntimeState.ReadField("wDisableScreenTransitions") != 0;
-    // The source gate reads wLinkObjectIndex == >w1Companion. That remains
+    // the source gate reads wLinkObjectIndex == >w1Companion. That remains
     // true while Moosh is airborne, charging, falling, or recovering too;
     // it is not a test for the grounded riding state alone.
     internal bool CompanionMounted => _context.Entities.RuntimeState.ReadField("wLinkObjectIndex") == 0xd1;
@@ -161,7 +161,7 @@ internal sealed class MooshRescueEvent :
         NpcCharacter? ghini = _context.Entities.Entities<NpcCharacter>().SingleOrDefault(npc =>
             npc.Record.Group == _record.Group && npc.Record.Room == _record.Room &&
             npc.Record.Id == _record.GhiniId && npc.Record.SubId == subId);
-        if (ghini is null) return; // A full source interaction stream skips its remaining placements.
+        if (ghini is null) return; // a full source interaction stream skips its remaining placements.
         ghini.SetScriptDrawOffset(Vector2.Up * 2.0f);
         _actors.Add(name, ghini);
         _positions.Add(
@@ -391,7 +391,7 @@ internal sealed class MooshRescueEvent :
 
     public override void ScriptEnded()
     {
-        // Each placed interaction deletes itself independently. The companion
+        // each placed interaction deletes itself independently. The companion
         // lane has already transferred its actor into w1Companion ownership.
     }
 

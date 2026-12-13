@@ -71,7 +71,7 @@ public sealed partial class ValidationRoot
 
         void PositionClose()
         {
-            // Packed position $68 is in the native proximity table. Fifteen
+            // packed position $68 is in the native proximity table. Fifteen
             // pixels below the hand is outside the combined $06+$06 solid
             // radii while Link's ten-pixel A probe remains inside the hand's
             // strict $06 talk radius.
@@ -139,7 +139,7 @@ public sealed partial class ValidationRoot
             $"command={toiletEvent.CurrentCommandIndex}, " +
             $"counter={toiletEvent.Counter}, always={record.AlwaysUpdate}.");
 
-        // Before the hand has ever emerged, the source's buggy low-priority
+        // before the hand has ever emerged, the source's buggy low-priority
         // test is zero and the object-in-hole script takes its 90-update path.
         _roomEvents.NotifyObjectFellInHole(ObjectFellInHoleKind.PushBlock);
         StepRoomEventFrames(1);
@@ -216,7 +216,7 @@ public sealed partial class ValidationRoot
                 $"idle={idleUpdate}, command={toiletEvent.CurrentCommandIndex}.");
         }
 
-        // Once interactionAnimateAsNpc has written a nonzero priority, the
+        // once interactionAnimateAsNpc has written a nonzero priority, the
         // source's mistaken bit test sends reactions through the fast retreat.
         int explosionRequests =
             _sound.PlayRequestsFor(SoundId.SndExplosion);

@@ -34,7 +34,7 @@ public sealed partial class ValidationRoot
                 for (int x = 0; x < stride; x++)
                     FailIf(actual.Layout[y * stride + x] != rom[0xcf00 + y * 16 + x],
                         $"Jabu {group:x1}:{roomId:x2} water=${waterLevel:x2}, flags=${flags:x2}, tile=${y * 16 + x:x2}: runtime=${actual.Layout[y * stride + x]:x2}, native=${rom[0xcf00 + y * 16 + x]:x2}.");
-                // Independent expectations establish the fill/draw dimensions,
+                // independent expectations establish the fill/draw dimensions,
                 // the lower staircase override, and distinct upper-room content.
                 if (group == 5 && roomId is 0x4c or 0x4d && (waterLevel & 7) != 0)
                 {
@@ -71,7 +71,7 @@ public sealed partial class ValidationRoot
     {
         ReinitializeGameplayForValidation();
         var tiles = new JabuWaterTileDatabase();
-        // Exercise every source pair and neighboring tiles independently from
+        // exercise every source pair and neighboring tiles independently from
         // the real layouts' distribution. The native routine receives the same
         // synthetic floor; expected replacement values are source literals.
         foreach (int water in new[] { 0x20, 0x21, 0x22, 0x80, 0x81, 0x82 })

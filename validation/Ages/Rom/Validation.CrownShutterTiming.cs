@@ -13,7 +13,7 @@ public sealed partial class ValidationRoot
             ReinitializeGameplayForValidation(); LoadValidationRoom(4,0x9d); _entities.Clear();
             _inventory.EquipA(0); _inventory.EquipB(0);
             var data = new DungeonMechanicDatabase();
-            // Declare the shared enemy-shutter variant at this directional
+            // declare the shared enemy-shutter variant at this directional
             // shutter position. Enemy-stream/count publication has separate
             // regressions; this input isolates its original common script.
             var record = data.GetRoomRecords(4,0x9d).Single(row => row.Id == 0x1e) with { SubId = 10 };

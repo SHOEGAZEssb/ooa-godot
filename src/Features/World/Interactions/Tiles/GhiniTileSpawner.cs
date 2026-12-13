@@ -20,7 +20,7 @@ internal sealed class GhiniTileSpawner(RoomSession rooms,RoomEntityManager entit
         byte packed=(byte)room.GetPackedPosition(front);
         byte collision=room.GetTerrainInfo(front).Collision;
         room.SetPackedLayoutWithoutGraphics(packed,0);
-        room.SetPackedTileCollision(packed,collision); // The raw write retains both CE collision and displayed grave.
+        room.SetPackedTileCollision(packed,collision); // the raw write retains both CE collision and displayed grave.
         entities.TryCreateEnemy(new GhiniSpawn(new((packed&15)*16+8,(packed>>4)*16+8),1,
             "GraveGhini","code/interactableTiles.s:nextToGhiniSpawner"));
         return false;

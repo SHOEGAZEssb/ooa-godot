@@ -6,7 +6,7 @@ public sealed partial class ValidationRoot
 {
     private void ValidateCreditsSwordRom()
     {
-        // One bounded vignette, its batched replay, and cancellation during B.
+        // one bounded vignette, its batched replay, and cancellation during B.
         foreach(int fixture in new[]{0,1,2})
         {
             ReinitializeGameplayForValidation();LoadValidationRoom(1,0x65);_entities.Clear();

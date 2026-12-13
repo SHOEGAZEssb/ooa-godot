@@ -20,7 +20,7 @@ public sealed partial class ValidationRoot
             _entities.Spawn<SmogCharacter>(new SmogEnemySpawn(new(120, 104), 3));
             StepGameplayUpdates(large ? 5 : 1, Vector2.Zero, batched: batched);
             setAnimation.Invoke(cloud, [large ? 5 : 1]);
-            // Both source firing animations reach their shot parameter after
+            // both source firing animations reach their shot parameter after
             // 30+15 updates. Fill the pool just before that boundary.
             StepGameplayUpdates(44, Vector2.Zero, batched: batched);
             FailIf(_entities.Entities<SmogProjectilePart>().Count != 0,

@@ -45,7 +45,7 @@ public sealed partial class ValidationRoot
             enemy.Free();
         }
 
-        // Real ordered room streams, without a dungeon progression fixture.
+        // real ordered room streams, without a dungeon progression fixture.
         LoadValidationRoom(4, 0xb0);
         var moblins = _entities.Entities<SwordEnemyCharacter>();
         FailIf(moblins.Count != 2 || !moblins.Select(e => (e.Record.Id, e.Record.SubId, e.Position)).SequenceEqual(new[] {

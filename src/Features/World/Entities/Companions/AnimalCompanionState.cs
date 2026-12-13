@@ -1,6 +1,6 @@
 namespace Oracles;
 
-// Shared entries in the ricky.s, dimitri.s and moosh.s special-object dispatch tables.
+// shared entries in the ricky.s, dimitri.s and moosh.s special-object dispatch tables.
 // The remaining entries belong to each animal's own handler.
 internal static class AnimalCompanionState
 {

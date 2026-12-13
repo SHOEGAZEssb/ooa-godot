@@ -91,7 +91,7 @@ public sealed partial class ValidationRoot
                     _entities.Entities<NpcCharacter>().Any(npc => npc.Record.Id == 0x9f && npc.Active),
                     "Tokkey interrupted the harp, advanced his script/animation, or reacted before ITEM_HARP's 260th update.");
             }
-            // Exercise the actual application scheduler, including Link/item
+            // exercise the actual application scheduler, including Link/item
             // completion before the interaction pass, and batched host frames.
             if (batched)
             {
@@ -169,7 +169,7 @@ public sealed partial class ValidationRoot
         FailIf(tokkey.State != 1 || _saveData.HasRoomFlag(3, 0x8f, 0x40),
             "Tokkey accepted the wrong harp tile or committed his reward early.");
         StopPlaying();
-        Play(new Vector2(0x2b, 0x3d), batched: true); // Any point on source tile $32 qualifies.
+        Play(new Vector2(0x2b, 0x3d), batched: true); // any point on source tile $32 qualifies.
         FailIf(tokkey.State != 2 || tokkey.BlocksGameplay || tokkey.ZFixed != 0 ||
             !_entities.Entities<NpcCharacter>().Any(npc => npc.Record.Id == 0x9f),
             "Tokkey recognition must create the 60-update exclamation and install, but not run, his script.");
@@ -253,10 +253,10 @@ public sealed partial class ValidationRoot
         StepRoomEventFrames(3);
         _player.WarpTo(new Vector2(0x28, 0x38));
         _player.StartHarpActionForValidation();
-        // Keep this phase on explicit samples too: base._Process would capture
+        // keep this phase on explicit samples too: base._Process would capture
         // a stale Godot menu edge from another synchronous validation.
         StepGameplayUpdates(120,Vector2.Zero,batched:batched);
-        StopPlaying(); // Cancelling an item must not publish natural completion.
+        StopPlaying(); // cancelling an item must not publish natural completion.
         StepGameplayUpdates(1,Vector2.Zero);
         FailIf(tokkey.State != 1 || _entities.PlayingInstrumentSource() != 0 || _dialogue.IsOpen,
             "Cancelling Echoes midway through playback falsely triggered Tokkey's lesson.");

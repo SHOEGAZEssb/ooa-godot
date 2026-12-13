@@ -42,7 +42,7 @@ internal sealed class PalaceRalphEvent(RoomEventContext context) :
         Vector2I direction = context.Transitions.ScreenEntryDirection;
         context.Player.Face(direction == Vector2I.Zero ? Vector2I.Up : direction);
         context.Sound.PlayMusicIfChanged(_constants["music"]);
-        // Source state 0 installs the script without executing it.
+        // source state 0 installs the script without executing it.
     }
 
     public void UpdateFrame()

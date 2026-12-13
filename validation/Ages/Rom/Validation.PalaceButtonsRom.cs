@@ -5,7 +5,7 @@ public sealed partial class ValidationRoot
 {
     private void ValidatePalaceButtonsRom()
     {
-        // Source placements and gate directions, independent of the import.
+        // source placements and gate directions, independent of the import.
         int[] rooms = [0x15, 0x17, 0x35, 0x37];
         Vector2[] positions = [new(0x48, 0x38), new(0x88, 0x18), new(0x88, 0x58), new(0x78, 0x58)];
         int[] gates = [0x33, 0x34, 0x35, 0x36];

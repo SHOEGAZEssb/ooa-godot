@@ -40,8 +40,8 @@ public sealed partial class ValidationRoot
             rom[0xd00b] = 68;
             rom[0xd00d] = 24;
             rom.AddNpc(1, 0xce, ages ? 3 : 9, 24, 56);
-            rom.InitializeNpcInteractions(); // State 0 creates the bush and registers the A-button target.
-            rom.InitializeNpcInteractions(); // State 1 emerges when Link is within $20.
+            rom.InitializeNpcInteractions(); // state 0 creates the bush and registers the A-button target.
+            rom.InitializeNpcInteractions(); // state 1 emerges when Link is within $20.
             var sounds = root._sound.AttachPlayRequestAudit();
             int nativeCues = rom.Sounds.Count, tick = 0;
             int wallet = ages ? 0xc6ad : 0xc6a5, stock = ages ? 0xc6af : 0xc6aa;
@@ -66,7 +66,7 @@ public sealed partial class ValidationRoot
             int prompt = ages ? 0x4509 : 0x450d;
             FailIf(Step(true, talk: true) != prompt || text.TextboxFlagsForValidation != 2 || rom[0xcbae] != 2,
                 $"{game}: the Scrub must open non-exitable TX_{prompt:x4}.");
-            // Advance any preceding pages with A, then confirm the default Yes at the option cursor.
+            // advance any preceding pages with A, then confirm the default Yes at the option cursor.
             while (tick < 450 && !(rom[0xcba1] == 1 && rom.State == 2))
                 Step(rom.State == 5 && tick % 2 == 0);
             FailIf(tick >= 450 || !text.ChoiceCursorVisible, $"{game}: offer did not reach its choice cursor.");

@@ -170,7 +170,7 @@ internal partial class PeahatCharacter : EnemyCharacter, ITerrainShadowSource
 
     private void MoveBouncing()
     {
-        // The source uses objectApplySpeed followed by
+        // the source uses objectApplySpeed followed by
         // ecom_bounceOffScreenBoundary. Peahats ignore metatile collision even
         // while their takeoff/landing sprite is at ground height.
         OracleObjectVelocity velocity = MovementVelocity(_speedRaw, _angle);

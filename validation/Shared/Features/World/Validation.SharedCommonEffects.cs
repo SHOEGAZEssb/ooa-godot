@@ -71,7 +71,7 @@ public sealed partial class ValidationRoot
             $"{context}: exhausted INTERACTION pages must reject a splash without a cue.");
         entities.Clear();
 
-        // Approach an existing blocking tile through its actual geometry.
+        // approach an existing blocking tile through its actual geometry.
         var passability = new ItemCliffDatabase(rooms.AssetRoot);
         Vector2? start = null;
         for (int y = 16; y < 112 && start is null; y++)

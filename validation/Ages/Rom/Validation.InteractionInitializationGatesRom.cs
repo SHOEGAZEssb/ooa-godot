@@ -37,7 +37,7 @@ public sealed partial class ValidationRoot
             }
             finally { _entities.TextActiveSource = priorText; _runtimeState.SetWramByte(AgesWramAddress.wDisabledObjects, 0); }
 
-            // Native subid $0c never increments state. Its real first pressure
+            // native subid $0c never increments state. Its real first pressure
             // visit must consume the PART publication in the same object pass.
             ReinitializeGameplayForValidation(); LoadValidationRoom(4, 0x5e);
             _inventory.SetScriptedEquippedItems(0, 0); _player.WarpTo(new(152, 32)); _player.Face(Vector2I.Up);
@@ -52,7 +52,7 @@ public sealed partial class ValidationRoot
                 _runtimeState.ReadWramByte(AgesGameContent.ArmosTriggerAddress) != 1 || native[0xcca2] != 1,
                 "The first real Moonlit pressure action must consume native state-zero $0c immediately, including under $02.");
 
-            // Also sample an already-visited $0c controller under text/$02.
+            // also sample an already-visited $0c controller under text/$02.
             ReinitializeGameplayForValidation(); LoadValidationRoom(4, 0x5e); _player.WarpTo(new(152, 40));
             _inventory.SetScriptedEquippedItems(0, 0); StepGameplayUpdates(2, Vector2.Zero, batched: batched);
             parent = _entities.Entities<MoonlitGrottoArmosEventRoomEntity>().Single();

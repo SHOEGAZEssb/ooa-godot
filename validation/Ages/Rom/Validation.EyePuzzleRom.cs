@@ -51,7 +51,7 @@ public sealed partial class ValidationRoot
                 "Eye maze stopped eyes resumed spinning after the sixty-update boundary.");
         }
 
-        // Native branch matrix is bounded to the transition handler; no maze
+        // native branch matrix is bounded to the transition handler; no maze
         // playthrough or large inventory/input product is needed.
         var native = new FrontendRom();
         Vector2I[] directions = [Vector2I.Up, Vector2I.Right, Vector2I.Down, Vector2I.Left];
@@ -69,7 +69,7 @@ public sealed partial class ValidationRoot
             int ticks=0;while(_transitions.IsTransitioning&&ticks++<180)StepGameplayUpdates(1,Vector2.Zero);
             FailIf(_transitions.IsTransitioning||_currentRoom.Id!=0xf3,"Eye maze normal movement failed self-scroll activation.");
         }
-        // Enter through a real scroll as in normal play, rather than relying
+        // enter through a real scroll as in normal play, rather than relying
         // solely on direct room loads or calls to BeginScroll.
         ReinitializeGameplayForValidation();_saveData.SetRoomFlag(5,0xf4,0x40);LoadValidationRoom(5,0xf4);
         _player.WarpTo(new(0x78,24));

@@ -2,9 +2,7 @@ using System.Globalization;
 
 namespace Oracles;
 
-/// <summary>
-/// Imported room 2:3e Toilet Hand metadata and its two source script streams.
-/// </summary>
+/// <summary>Imported room 2:3e Toilet Hand metadata and its two source script streams.</summary>
 internal sealed class ToiletHandEventDatabase
 {
     public ToiletHandEventRecord Record { get; }

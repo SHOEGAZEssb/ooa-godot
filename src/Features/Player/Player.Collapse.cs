@@ -15,7 +15,7 @@ public partial class Player
     internal void RequestCollapse(int parameter)
     {
         if (parameter is not(0 or 1)) throw new NotSupportedException($"linkState14: collapse parameter${parameter:x2} is not represented.");
-        // Repeated wLinkForceState writes do not restart an active state14.
+        // repeated wLinkForceState writes do not restart an active state14.
         if(!CollapsedActive)_collapseRequested = true;
         _collapseParameter = parameter;
     }
@@ -23,7 +23,7 @@ public partial class Player
     {
         if (_collapseRequested)
         {
-            // Normal Link consumes wLinkForceState and returns. State14's
+            // normal Link consumes wLinkForceState and returns. State14's
             // substate0 runs on the following special-object update.
             _collapseRequested = false; _collapseSubstate = 0; _collapseUpdated = true;
             return true;

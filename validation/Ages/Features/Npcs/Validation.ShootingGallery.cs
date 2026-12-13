@@ -71,7 +71,7 @@ public sealed partial class ValidationRoot
                 "attendant and source-entry script update.");
 
             StepRoomEventFrames(1);
-            // The human attendant is reached from the player side of the
+            // the human attendant is reached from the player side of the
             // counter. The source script's $06,$16 collision radii put Link's
             // center 28 pixels to his left at the exact blocking edge; the
             // A-button point is then 18 pixels away and must use the widened
@@ -286,7 +286,7 @@ public sealed partial class ValidationRoot
                 });
             int negativePacked = database.Target(negativeTarget).PackedPosition;
             Vector2 negativePoint = PointFor(negativePacked);
-            // Declared target-probe boundary; real sword approach/contact is
+            // declared target-probe boundary; real sword approach/contact is
             // covered separately by the original-ROM gameplay comparison.
             ball.Position = negativePoint;
             F1Set(ball,"_precisePosition",negativePoint);
@@ -336,7 +336,7 @@ public sealed partial class ValidationRoot
                 "continuing enabled-bit-7 INTERAC_FALLING_ROCK debris.");
             _dialogue.Close();
 
-            // Finish the remaining pitch travel outside the screen. This
+            // finish the remaining pitch travel outside the screen. This
             // exercises every native delay/layout depletion/result script and
             // the final cleanup/retry path without synthesized player input.
             for (int round = 1; round <= record.Rounds; round++)

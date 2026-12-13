@@ -1,10 +1,12 @@
 
 namespace Oracles;
 
+/// <summary>Projects the current and outgoing room backgrounds without changing gameplay coordinates.</summary>
 public partial class RoomView : Node2D
 {
     private OracleRoomData? _room, _previousRoom;
     private RoomPriorityView? _priorityView;
+    /// <inheritdoc/>
     public override void _Ready() => _priorityView = GetNodeOrNull<RoomPriorityView>("Priority");
     private void RedrawRoom()
     {
@@ -166,6 +168,7 @@ public partial class RoomView : Node2D
     internal float BackgroundFadeAlpha => _backgroundFade.A;
     internal Color BackgroundFadeColor => _backgroundFade;
 
+    /// <inheritdoc/>
     public override void _Draw() => DrawRoom(this, priority: false);
 
     internal void DrawRoom(Node2D canvas, bool priority)
@@ -177,7 +180,7 @@ public partial class RoomView : Node2D
 
         if(_nativeTilemap)
         {
-            // Native fullscreen SCY=$00 includes the rows above the room.
+            // native fullscreen SCY=$00 includes the rows above the room.
             // World coordinates retain the ordinary gameplay-field origin.
             int first=Mathf.Min(144,256-_nativeScrollY);
             canvas.DrawTextureRectRegion(current,new Rect2(0,-OracleRoomData.GameplayScreenTop,160,first),new Rect2(0,_nativeScrollY,160,first));

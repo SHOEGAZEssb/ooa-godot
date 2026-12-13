@@ -69,7 +69,7 @@ public sealed partial class ValidationRoot
     private void ValidateScreenTransitionRendering()
     {
         MeasureScrollPreparationPublications();
-        // The cached-publication probe must not turn the first destination
+        // the cached-publication probe must not turn the first destination
         // in the fidelity checks below into an already-published room.
         ReinitializeGameplayForValidation();
         if (System.Environment.GetEnvironmentVariable("OOA_BENCHMARK_PALETTE_RESTORE") == "1")
@@ -134,7 +134,7 @@ public sealed partial class ValidationRoot
                 }
                 if (tick < total)
                 {
-                    // Unaddressed VRAM retains the source's animation/scripted
+                    // unaddressed VRAM retains the source's animation/scripted
                     // bytes. Each header replaces only $9300/$9500/$9700.
                     using Image vram = target.CaptureLiveGraphics();
                     for (int tile = 0; tile < 256; tile++)
@@ -205,7 +205,7 @@ public sealed partial class ValidationRoot
 
     private void MeasureScrollPreparationPublications()
     {
-        // Retain both textures so counts include outgoing and cached incoming
+        // retain both textures so counts include outgoing and cached incoming
         // publications. This is CPU setup work, not presented-frame latency.
         LoadValidationRoom(0, 0x6b);
         OracleRoomData east = _currentRoom;
@@ -288,7 +288,7 @@ public sealed partial class ValidationRoot
                 ScreenGraphicsUpload upload = uploads[order];
                 FailIf(upload.Address != 0x9300 + order * 0x200 || upload.Tiles != (order == 2 ? 16 : 32),
                     $"uniqueGfxHeader{unique:x2} entry {order} lost its destination or tile count.");
-                // The expanded-tileset patch edits Symmetry's last block.
+                // the expanded-tileset patch edits Symmetry's last block.
                 // Its clean bytes are checked separately below.
                 if (unique == 8 && order == 2) continue;
                 for (int tile = 0; tile < upload.Tiles; tile++)
@@ -327,7 +327,7 @@ public sealed partial class ValidationRoot
             if (upload.Palette >= 0) continue;
             Compare(upload);
         }
-        // Also exercise the first/last VRAM tiles and a partial row crossing.
+        // also exercise the first/last VRAM tiles and a partial row crossing.
         foreach (int address in new[] { 0x8800, 0x88f0, 0x97e0 })
         {
             byte[] bytes = new byte[32];

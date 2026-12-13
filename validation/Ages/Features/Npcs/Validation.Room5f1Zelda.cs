@@ -78,7 +78,7 @@ public sealed partial class ValidationRoot
             void Press() => StepGameplayUpdates(1, Vector2.Zero, ["attack"], ["attack"], batched);
             int Mask() => _entities.RuntimeState.ReadWramByte(AgesWramAddress.wDisabledObjects);
         }
-        // Zero wActiveMusic suppresses the saved cue independently of flag $80.
+        // zero wActiveMusic suppresses the saved cue independently of flag $80.
         ReinitializeGameplayForValidation();
         _saveData.SetRoomFlag(5, 0xf1, 0x80);
         LoadValidationRoom(5, 0xf1);

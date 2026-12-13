@@ -1,4 +1,4 @@
-# Native graphics initialization selects shops independently of their actor streams.
+# native graphics initialization selects shops independently of their actor streams.
 foreach ($pack in @(
     @{ Name = 'ages'; Root = $destination; Bytes = $romBytes; Symbols = $agesSymbols; Rows = 35; Shops = 4; Maximum = 10 },
     @{ Name = 'seasons'; Root = (Split-Path $previewDestination -Parent); Bytes = $seasonsRomBytes; Symbols = $seasonsSymbols; Rows = 46; Shops = 12; Maximum = 15 }

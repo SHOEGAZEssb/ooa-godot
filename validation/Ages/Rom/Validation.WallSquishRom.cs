@@ -71,7 +71,7 @@ public sealed partial class ValidationRoot
                 byte original = _currentRoom.GetMetatile(point);
                 void Close(byte collision)
                 {
-                    // Bounded moving-wall publication, not a complete block puzzle.
+                    // bounded moving-wall publication, not a complete block puzzle.
                     _currentRoom.SetPositionTileAndCollision(point, 0x2e, collision, 0);
                     rom.CopyRoom(_currentRoom);
                 }

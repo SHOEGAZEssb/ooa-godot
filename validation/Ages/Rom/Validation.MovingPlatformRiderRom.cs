@@ -72,7 +72,7 @@ public partial class ValidationRoot
             }
             _dialogue.ShowGameplayMessage("Rider pause",120); rom[0xcba0] = 1;
             Step(3); _dialogue.Close(); rom[0xcba0] = 0; Step();
-            // Text clears the shared rider publication. The first resumed
+            // text clears the shared rider publication. The first resumed
             // Link handler requests lava drowning while still state01, so
             // INTERAC$79 carries once before the forced state is consumed.
             FailIf(!_player.IsDrowning || rom[0xd004] != 1 || !rider.LinkRiding,

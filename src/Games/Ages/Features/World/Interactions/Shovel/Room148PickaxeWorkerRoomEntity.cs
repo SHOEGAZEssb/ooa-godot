@@ -71,7 +71,7 @@ internal sealed class Room148PickaxeWorkerRoomEntity(
             return;
         _talking = false;
         Entity.SetScriptAnimation(record.WorkAnimation);
-        // The script jumps back to animation $02 and then reaches
+        // the script jumps back to animation $02 and then reaches
         // interactionAnimateAsNpc later on this same update.
         Entity.AdvanceAnimationUpdates(1);
     }

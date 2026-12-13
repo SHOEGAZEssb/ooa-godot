@@ -88,7 +88,7 @@ foreach ($pack in @(
                     for ($tile=0; $tile -lt $row.Size; $tile++) { $vram[$tile]=$row.Offset/16+$tile }
                     $previous=$gfx
                 }
-                # A loop can revisit its entry with different retained tiles.
+                # a loop can revisit its entry with different retained tiles.
                 # Cache the complete post-upload state, not just the bytecode offset.
                 $state="$at/$previous/"+($vram -join ',')
                 if ($states.ContainsKey($state)) { $loop=$states[$state]; break }
@@ -112,7 +112,7 @@ foreach ($pack in @(
                 if($cursor -gt 0x7fff){throw "$($pack.Name): ${label}: native animation cursor crosses its ROM bank."}
                 $nativeFrames.Add("$($animal.Id.ToString('x2'))`t$($animationIndex.ToString('x2'))`t$($frames.Count)`t$($cursor.ToString('x4'))`t$($gfx.ToString('x2'))`t${source}:$label")
                 $frames.Add("$metadata@$cells"); $offsets.Add(($base*16).ToString('x')); $starts.Add($at); $at+=3
-                # Native handlers consume Moosh bit7 and Ricky $ff before another animation advance.
+                # native handlers consume Moosh bit7 and Ricky $ff before another animation advance.
                 if (($animal.Id -eq 0x0d -and ($parameter -band 0x80) -ne 0) -or
                     ($animal.Id -eq 0x0b -and $parameter -eq 0xff)) { $loop=0; break }
             }
@@ -129,7 +129,7 @@ foreach ($pack in @(
         $linkFrames=[Collections.Generic.List[string]]::new(); $linkOffsets=[Collections.Generic.List[string]]::new()
         for ($index=0; $index -lt $linkGraphics.Count; $index++) {
             $row=$linkGraphics[$index]
-            # Native parameter$32 follows$2f while keeping its uploaded Link tiles.
+            # native parameter$32 follows$2f while keeping its uploaded Link tiles.
             $upload=if ($index -eq 0x32) { $linkGraphics[0x2f] } else { $row }
             if ($row.Oam -ge $linkOamLabels.Count) { throw "$($pack.Name): riding Link graphics$index has no OAM." }
             $cells=@(foreach ($cell in (Read-CompanionOam $pack $linkOamLabels[$row.Oam])) {

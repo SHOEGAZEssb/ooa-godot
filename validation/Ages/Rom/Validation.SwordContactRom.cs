@@ -11,14 +11,14 @@ public sealed partial class ValidationRoot
         foreach (bool batched in RomHostSchedules(hostCase1++))
         {
             SwordRom rom = PrepareSwordGameplayRom(1);
-            // Isolate the weapon handoff from Link's independently validated
+            // isolate the weapon handoff from Link's independently validated
             // damage owner using its real collision/input eligibility mask.
             _player.SetBraceletLiftCollisionsDisabled(true);
             SmogProjectilePart? target = null;
             var data = new SmogProjectileDatabase();
             int update = 0, accepted = 0, contacts = 0;
             bool pressed = true;
-            // Capture target inputs after its own dispatch. The ROM executes
+            // capture target inputs after its own dispatch. The ROM executes
             // the sword parent/child/post pass and the real collision scan;
             // it retains its weapon contact signal across subsequent updates.
             var observer = new CollisionRomObserver(() =>
@@ -41,7 +41,7 @@ public sealed partial class ValidationRoot
                 rom[0xd0cd] = (byte)target.Position.X;
                 rom[0xd0e6] = (byte)data.Radius.Y;
                 rom[0xd0e7] = (byte)data.Radius.X;
-                // Mirror Link's actual body eligibility, rather than placing
+                // mirror Link's actual body eligibility, rather than placing
                 // him inside a target hitbox to manufacture a weapon contact.
                 rom[0xd024] = 0;
                 rom.Call(7, ObjectCollisionRom.Scan);

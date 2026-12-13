@@ -1,4 +1,4 @@
-# File-menu OAM and Ages frontend presentation. Shared inventory, map and ring
+# file-menu OAM and Ages frontend presentation. Shared inventory, map and ring
 # records have their own per-game producers.
 $menuBank2Path = Join-Path $Disassembly 'code\bank2.s'
 

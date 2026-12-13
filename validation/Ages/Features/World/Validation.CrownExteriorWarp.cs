@@ -7,7 +7,7 @@ public sealed partial class ValidationRoot
     {
         // group4WarpSources:$bb mask04 -> group0 destination04:$0a/$17.
         // warpSource76aa's doorway fallback -> group4 destination06:$bb/$ff.
-        _saveData.SetRoomFlag(0, 0x0a, 0x80); // Entrance already unlocked with Crown Key.
+        _saveData.SetRoomFlag(0, 0x0a, 0x80); // entrance already unlocked with Crown Key.
         for (int repeat = 0; repeat < 2; repeat++)
         {
             _runtimeState.SetWramByte(AgesGameContent.ToggleBlocksStateAddress, 1);
@@ -25,7 +25,7 @@ public sealed partial class ValidationRoot
             for (int i = 0; _transitions.IsTransitioning && i < 160; i++) StepGameplayUpdates(1, Vector2.Zero);
             FailIf(_transitions.IsTransitioning, "Crown exterior arrival must finish.");
             _entities.Clear();
-            // Leave the arrival tile before approaching the unlocked doorway
+            // leave the arrival tile before approaching the unlocked doorway
             // again; wEnteredWarpPosition suppresses an immediate bounce.
             StepGameplayUpdates(16, Vector2.Down);
             FailIf(_transitions.IsTransitioning || _collision.Collides(_player.Position),
@@ -33,7 +33,7 @@ public sealed partial class ValidationRoot
             for (int i = 0; !_transitions.IsTransitioning && i < 40; i++) StepGameplayUpdates(1, Vector2.Up);
             FailIf(!_transitions.IsTransitioning, "The unlocked Crown doorway must accept a repeated normal approach.");
             for (int i = 0; _rooms.ActiveGroup == 0 && i < 160; i++) StepGameplayUpdates(1, Vector2.Zero);
-            StepGameplayUpdates(1, Vector2.Zero); // First destination Link visit applies the $ff entrance.
+            StepGameplayUpdates(1, Vector2.Zero); // first destination Link visit applies the $ff entrance.
             FailIf(_rooms.ActiveGroup != 4 || _rooms.CurrentRoom.Id != 0xbb || _player.Position.X != 120,
                 "Crown's doorway fallback must enter room4:bb at the source center X=$78.");
             for (int i = 0; _transitions.IsTransitioning && i < 160; i++) StepGameplayUpdates(1, Vector2.Zero);

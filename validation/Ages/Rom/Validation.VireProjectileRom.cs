@@ -19,7 +19,7 @@ public sealed partial class ValidationRoot
                 select point).First();
             _player.WarpTo(floor);
             typeof(Player).GetField("_enemyInvincibilityFrames", flags)!.SetValue(_player, 100000f);
-            // This bounded PART regression declares relatedObj1's live health;
+            // this bounded PART regression declares relatedObj1's live health;
             // it does not claim to execute the Vire encounter controller.
             var parent = new ArrowMoblinCharacter();
             parent.Initialize(EnemyDatabase.For(AgesGameContent.AssetRoot).ImportedEnemy(0x0c, 0), _currentRoom, floor, _random);
@@ -103,16 +103,16 @@ public sealed partial class ValidationRoot
                 }
                 list.Clear();
             }
-            // Exercise source arrival checks from both sides of each coordinate.
+            // exercise source arrival checks from both sides of each coordinate.
             Vector2 launchOffset = subid == 2 ? health switch
             { 15 => new(16,20), 9 => new(0,-12), _ => new(-16,4) } : new(-16,4);
             var original = Spawn(floor + launchOffset);
-            Step(3); // Source state0 runs during text, initialized parts freeze.
+            Step(3); // source state0 runs during text, initialized parts freeze.
             FailIf(original.State != 1 || original.Counter1 != (subid == 3 ? 240 : 0), "PART$3a initialization/text admission differs.");
             text = false;
             if (subid == 2 && health == 20 && batched)
             {
-                // Arrival must retry a checked puff allocation, then a checked
+                // arrival must retry a checked puff allocation, then a checked
                 // five-part reservation. Neither retry moves or animates.
                 for (int slot = 2; slot < 16; slot++)
                 {
@@ -124,7 +124,7 @@ public sealed partial class ValidationRoot
                 Step(4); FailIf(original.State != 1, "PART$3a splitting arrival must wait while INTERACTION pool is full.");
                 Release(puffReservations, 0xd040);
                 while (original.State != 2 && guard++ < 100) Step();
-                // Keep the final native slot occupied: the source capacity
+                // keep the final native slot occupied: the source capacity
                 // helper otherwise scans beyond $df when it finds too few
                 // free slots and the last one is free.
                 for (int slot = 4; slot < 16; slot++)
@@ -153,7 +153,7 @@ public sealed partial class ValidationRoot
             Step(20); // finish any collision/expiry puffs before slot reuse.
             FailIf(parts.OccupiedSlots().Select(slot => slot.Entity).Any(entity => entity.Node is VireProjectile) || peak != (subid == 1 ? 2 : subid == 2 ? 6 : 1),
                 $"PART$3a sub${subid:x2} HP${health:x2} batch={batched} must execute its complete source flight/split/expiry lifetime: peak={peak}, remaining={parts.OccupiedSlots().Select(slot => slot.Entity).Count(entity => entity.Node is VireProjectile)}.");
-            // Repopulate the freed slot and publish an overlapping sword hit.
+            // repopulate the freed slot and publish an overlapping sword hit.
             // Its pending signal survives text, then deletes with one puff.
             var repeated = Spawn(floor + launchOffset); Step();
             var target = parts.OccupiedSlots().Single(pair => ReferenceEquals(pair.Entity.Node, repeated));

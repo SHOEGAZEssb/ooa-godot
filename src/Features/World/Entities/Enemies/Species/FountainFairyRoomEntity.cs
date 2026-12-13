@@ -61,7 +61,7 @@ internal sealed partial class FountainFairyRoomEntity : TransitionOffsetNode2D,
 
     public ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)
     {
-        // Only source state 0 runs during incoming-room initialization.
+        // only source state 0 runs during incoming-room initialization.
         InitializeState();
         return ScreenTransitionPresentation.Hidden;
     }
@@ -137,7 +137,7 @@ internal sealed partial class FountainFairyRoomEntity : TransitionOffsetNode2D,
                 frame.Player.RefillHealth();
                 goto case 7;
             case 7:
-                // Source falls through from state 6, including a second sound
+                // source falls through from state 6, including a second sound
                 // request on its zero update when wFrameCounter & $07 is zero.
                 PlayHealingSound(frame.Counter);
                 if (HeartCount != 0) break;

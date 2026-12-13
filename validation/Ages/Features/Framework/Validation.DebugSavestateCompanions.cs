@@ -19,7 +19,7 @@ public sealed partial class ValidationRoot
             if (riding)
             {
                 CompanionRuntimeState.BeginAnimalRide(_runtimeState, _saveData, id, position, 2);
-                // These retained fixtures have already passed native graphics/state-zero initialization.
+                // these retained fixtures have already passed native graphics/state-zero initialization.
                 SpecialObjectOamDatabase.For(AgesGameContent.AssetRoot).InitializeCompanion(_runtimeState);
                 _runtimeState.SetWramByte(0xd11a,0x81);
                 if(id==0x0b)_runtimeState.SetWramByte(0xd139,0x10);

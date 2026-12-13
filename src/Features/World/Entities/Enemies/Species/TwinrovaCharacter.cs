@@ -206,7 +206,7 @@ internal sealed partial class TwinrovaCharacter : EnemyCharacter
         if (index * 2 >= targets.Length) throw new NotSupportedException($"twinrova.s: subid${Subid:x2} pattern${Pattern:x2} waypoint${index:x2} reads beyond its source table.");
         int y = targets[index * 2]; if (y == 0) return false;
         Target = new(targets[index * 2 + 1], y);
-        MoveTowardTarget(); // The source target setter falls through into movement.
+        MoveTowardTarget(); // the source target setter falls through into movement.
         return true;
     }
     private bool MoveTowardTarget()

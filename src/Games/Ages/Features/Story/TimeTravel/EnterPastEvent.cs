@@ -49,7 +49,7 @@ internal sealed class EnterPastEvent :
             _record.SubId,
             "INTERAC_MALE_VILLAGER");
 
-        // The leading jumpifglobalflagset redirects to stubScript, whose
+        // the leading jumpifglobalflagset redirects to stubScript, whose
         // scriptend makes @runSubid0d delete the interaction on re-entry.
         if (Completed)
         {

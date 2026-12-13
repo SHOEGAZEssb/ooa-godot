@@ -25,7 +25,7 @@ public sealed partial class ValidationRoot
                 "Bubble initialization must consume the original shared RNG and select its source speed.");
             FailIf(_random.CaptureState().Calls-seed.Calls!=1||native.RandomCalls!=1,
                 "Bubble initialization must consume exactly one shared RNG draw.");
-            // Declared post-initialization delay/register boundary. Keep the
+            // declared post-initialization delay/register boundary. Keep the
             // real native state1/2/3 dispatch, gravity-free planar and exit logic.
             F1Set(actor,"_speed",speed);F1Set(actor,"_counter",3);F1Set(actor,"_counter2",driftCounter);
             native[at+16]=(byte)speed;native[at+6]=3;native[at+7]=(byte)driftCounter;

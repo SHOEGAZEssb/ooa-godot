@@ -6,7 +6,7 @@ public sealed partial class ValidationRoot
     private void ValidateSwitchHookGibdoExchange()
     {
         var collisions = ObjectCollisionDatabase.For(AgesGameContent.AssetRoot);
-        // Independent readings of objectCollisionTable's $0d column.
+        // independent readings of objectCollisionTable's $0d column.
         FailIf(collisions.Effect(EnemyCollisionMode.Gibdo, ItemCollisionType.SwitchHook) != 0x2e || collisions.Effect(EnemyCollisionMode.Projectile, ItemCollisionType.SwitchHook) != 0 ||
             collisions.Effect(EnemyCollisionMode.BladeTrap, ItemCollisionType.SwitchHook) != 0x1b || collisions.Effect(EnemyCollisionMode.Dormant, ItemCollisionType.SwitchHook) != 0x1c ||
             !collisions.EnemyEnabled(0x12, ItemCollisionType.SwitchHook) || collisions.EnemyEnabled(0x16, ItemCollisionType.SwitchHook) ||
@@ -127,7 +127,7 @@ public sealed partial class ValidationRoot
         }
         FailIf(Run(false) != Run(true), "Batched gameplay updates changed the enemy latch/lift/swap handoff.");
 
-        // A room collision writer can close the space during the latch. The
+        // a room collision writer can close the space during the latch. The
         // release decision reads the live terrain after the animation ends.
         gibdo = Prepare();
         item = Hit(gibdo);
@@ -145,7 +145,7 @@ public sealed partial class ValidationRoot
             _player.Face(Vector2I.Up);
             Step(2);
             var target = _entities.Entities<GibdoCharacter>()[0];
-            // Collision fixture: move the enemy into the open approach; Link
+            // collision fixture: move the enemy into the open approach; Link
             // stays on the same real floor used by the traversal above.
             target.Position = origin.Floor() + Vector2.Up * 10;
             int health = _inventory.HealthQuarters;

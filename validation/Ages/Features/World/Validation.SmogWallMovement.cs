@@ -49,7 +49,7 @@ public partial class ValidationRoot
         }
         foreach (int subid in new[] { 2, 0x82 })
         {
-            byte collision = 1; // Any nonzero raw byte is a wall; no quadrant mask.
+            byte collision = 1; // any nonzero raw byte is a wall; no quadrant mask.
             var move = new SmogWallMovement(data, subid, OracleObjectPosition.FromPixels(new(72,72)), 0, _ => collision, Velocity);
             move.Update(_ => FailIf(true, "Blocked Smog must not respawn."));
             var stopped = move.Position;

@@ -15,7 +15,7 @@ public sealed partial class ValidationRoot
             bool neighbor = _rooms.TryGetNeighbor(Vector2I.Down,out int destination);
             FailIf(_currentRoom.IsSolid(_player.Position) || !neighbor || destination != 0xa2,
                 "Pending block scroll must use original south-exit floor and imported neighbor4:a2.");
-            // Declare the allocation boundary below the original synchronizer's
+            // declare the allocation boundary below the original synchronizer's
             // cursor. Its normal producer is exercised by the gameplay cases;
             // this child has not dispatched state0 when scrolling takes over.
             FailIf(!_entities.TryCreateSynchronizedBlock(0x37,0),"Pending$14 must allocate first-free$d2.");
@@ -36,7 +36,7 @@ public sealed partial class ValidationRoot
             rom[0xd24b] = 54; rom[0xd24d] = 120; rom[0xd270] = 0x37;
             rom.SetOutgoingInteractions(); rom.ClearRoomVariables(scrolling:true); rom[0xcd00] = 8;
             _transitions.BeginValidationScroll(_player,Vector2I.Down,destination);
-            // Declare another tile owner's change after room loading and before
+            // declare another tile owner's change after room loading and before
             // the next interaction pass. State0 reads this current-room byte.
             FailIf(!_rooms.TrySetTile(0x37,tile),"Declared current tile must fit its canonical queue.");
             target.SetUnderlyingStorageMetatile(0x37,0xa0);
@@ -48,7 +48,7 @@ public sealed partial class ValidationRoot
             var scroll = new ScrollRom(true,2,(int)(_player.PrecisePosition.X*256),
                 (int)(_player.PrecisePosition.Y*256),unique,sourceUnique);
             var sounds = _sound.AttachPlayRequestAudit(); int update = 0;
-            // Incoming parser/enemies/PARTs, preload RNG and pixels are outside
+            // incoming parser/enemies/PARTs, preload RNG and pixels are outside
             // this outgoing state0/dispatcher/scroll-control comparison.
             void Step(int count = 1) => StepGameplayUpdates(count,Vector2.Zero,batched:batch,afterUpdate:() => {
                 bool scrolling = scroll[0xcd04] != 2;

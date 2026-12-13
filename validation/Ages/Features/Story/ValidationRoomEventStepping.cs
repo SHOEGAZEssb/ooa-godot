@@ -2,7 +2,7 @@ using System.Runtime.CompilerServices;
 
 namespace Oracles;
 
-// Bulk elapsed-time stepping belongs to the validation harness. Production
+// bulk elapsed-time stepping belongs to the validation harness. Production
 // room events receive one update from the application scheduler.
 internal static class ValidationRoomEventStepping
 {

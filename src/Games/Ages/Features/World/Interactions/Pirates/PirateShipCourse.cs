@@ -39,7 +39,7 @@ internal sealed class PirateShipCourse
         byte x = save.ReadWramByte(AgesWramAddress.wPirateShipX);
         byte room = save.ReadWramByte(AgesWramAddress.wPirateShipRoom);
         byte direction = save.ReadWramByte(AgesWramAddress.wPirateShipAngle);
-        // The tile signal is consumed before the text/instrument movement gate.
+        // the tile signal is consumed before the text/instrument movement gate.
         if ((y & 15) == 8 && (x & 15) == 8)
             runtime.SetWramByte(AgesWramAddress.wPirateShipChangedTile, (byte)((y & 0xf0) | (x >> 4)));
         byte tile = runtime.ReadWramByte(AgesWramAddress.wPirateShipChangedTile);

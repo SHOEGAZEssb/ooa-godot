@@ -18,7 +18,7 @@ public partial class ValidationRoot
         FailIf(pool.FindFree()!=-1 || pool.TryAllocate(new(),0x18,()=>true)!=-1 ||
             pool.FindItem(0x18)!=owners[0] || pool.FindItem(0x18,0xd7)!=owners[3],
             "Somaria must share a full five-slot pool and find old ITEM$18 in slot order.");
-        // Marking an old block for replacement is not itemDelete. The full
+        // marking an old block for replacement is not itemDelete. The full
         // allocator must continue to fail until its later handler retires it.
         FailIf(pool.FindFree()!=-1,"An old-block lookup must not release its slot.");
         live[3]=false; live[1]=false;

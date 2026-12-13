@@ -23,7 +23,7 @@ public sealed partial class ValidationRoot
                 FailIf(s.Inventory.Bombs!=0x10||!s.Save.HasRoomFlag(4,0x10,0x20),
                     "The original $67 chest must grant BOMBS_00's packed-BCD ten Bombs and ROOMFLAG_ITEM.");
                 s.Dialogue.Close();app.Step(80,Vector2.Zero,batched:batched);
-                // The eastern stairs/cart approach has separate coverage.
+                // the eastern stairs/cart approach has separate coverage.
                 // Stage the unchanged upper floor to isolate Bomb -> passage.
                 s.Link.WarpTo(new(120,24));s.Link.Face(Vector2I.Up);s.Inventory.EquipA(TreasureId.Bombs);
                 FailIf(s.Collision.Collides(s.Link.Position)||s.Room.Layout[7]!=0x30,
@@ -41,10 +41,10 @@ public sealed partial class ValidationRoot
                     "The bomb passage must enter $4:0c's original six-trap maze.");
                 for(int tick=0;tick<240&&s.Scrolling;tick++)app.Step(1,Vector2.Zero,batched:batched);
                 s.Memory.SetField("wDisabledObjects",4);s.Inventory.EquipA(0);
-                // Trap AI/contact is verified separately; keep a frozen trap
+                // trap AI/contact is verified separately; keep a frozen trap
                 // from repeatedly knocking Link back in the narrow corridor.
                 entities.DisableLinkCollisionsAndMenu();
-                // Original winding floor; no tile edits, cuts or block teleports.
+                // original winding floor; no tile edits, cuts or block teleports.
                 Walk(Vector2.Up,()=>s.Link.Position.Y<=146);
                 Walk(Vector2.Right,()=>s.Link.Position.X>=136);
                 Walk(Vector2.Up,()=>s.Link.Position.Y<=136);

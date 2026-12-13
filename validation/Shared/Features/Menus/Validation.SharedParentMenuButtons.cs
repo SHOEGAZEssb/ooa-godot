@@ -53,7 +53,7 @@ public sealed partial class ValidationRoot
                         TreasureId.Shooter => player.IsUsingSeedShooter, TreasureId.Boomerang => entities.BoomerangParent.Active,
                         _ => player.CapeParentActive
                     };
-                    // A menu may clear the button byte while retaining the Shield parent until Link runs.
+                    // a menu may clear the button byte while retaining the Shield parent until Link runs.
                     if (item!=TreasureId.Shield || !menus.Lifecycle.IsActive)
                         FailIf(active!=expected,context+": retained parent lifetime differs.");
                     FailIf(player.PrecisePosition!=new Vector2(native.Word(0xd00c)/256f,native.Word(0xd00a)/256f),context+": Link moved differently across menu ownership.");
@@ -63,7 +63,7 @@ public sealed partial class ValidationRoot
                     int edge=keys & ~previousKeys; previousKeys=keys;
                     app.Step(count,Vector2.Zero,held:MenuRomActions(keys),pressed:MenuRomActions(edge),batched:batched,afterUpdate:()=>
                     {
-                        // Native menuStateFadeOutOfMenu calls reassignment after graphics reload,
+                        // native menuStateFadeOutOfMenu calls reassignment after graphics reload,
                         // before room fade-in. Parent/object dispatch remains frozen until closing.
                         if (menus.Lifecycle.CurrentPhase==Phase.ClosingFadeIn && precedingPhase==Phase.ClosingFadeOut)
                         {
@@ -111,7 +111,7 @@ public sealed partial class ValidationRoot
                     for (int guard=0;menus.Map.IsActive && guard<30;guard++) Step(1,newButton);
                     FailIf(menus.Map.IsActive || reassignments!=2,$"{game}: map closing must share the native parent-button handoff.");
                 }
-                // Cancelled lifecycle ownership must never commit another button handoff.
+                // cancelled lifecycle ownership must never commit another button handoff.
                 Step(1,newButton|8);
                 FailIf(!menus.Inventory.IsActive,$"{game}: repeated menu opening did not acquire ownership.");
                 byte[] masks=Enumerable.Range(2,4).Select(slot=>(byte)ParentItemButtons.Read(memory,slot)).ToArray();

@@ -40,7 +40,7 @@ public sealed partial class ValidationRoot
                 {
                     FailIf(!owner.HasState, $"{typeof(T).Name} did not start in ${group:x}:${room:x2}.");
                     StepGameplayUpdates(updates, Vector2.Zero, batched: batched);
-                    // Room replacement retires nodes before event cancellation.
+                    // room replacement retires nodes before event cancellation.
                     // Force the engine deletion boundary that synchronous tests
                     // otherwise omit, so retained hosts see disposed wrappers.
                     _entities.Clear();
@@ -51,7 +51,7 @@ public sealed partial class ValidationRoot
                     FailIf(owner.HasState || owner.BlocksGameplay || owner.MenusDisabled || _player.CutsceneControlled,
                         $"{typeof(T).Name} retained state/control after cancellation.");
 
-                    // A cancelled owner must also leave the next real tile warp
+                    // a cancelled owner must also leave the next real tile warp
                     // usable. Approach $0:$66's house at tile $54 from below.
                     if (!roomLoad) LoadValidationRoom(0, 0x66);
                     _player.WarpTo(new(0x48, 0x68));

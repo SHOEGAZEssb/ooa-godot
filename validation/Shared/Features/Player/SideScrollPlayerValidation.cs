@@ -15,7 +15,7 @@ internal static class SideScrollPlayerValidation
         var world = player.World;
         if (!world.SideScrolling)
             throw new InvalidOperationException("A side-scrolling Link update requires a side-scrolling tileset.");
-        // These geometry-only legacy probes omit the real Link dispatcher.
+        // these geometry-only legacy probes omit the real Link dispatcher.
         // Stage its publication through the same production collision owner.
         if (world is PlayerWorld native)
             ((RoomCollision)Collision.GetValue(native)!).UpdateSideScrollActiveTile(player.PrecisePosition);

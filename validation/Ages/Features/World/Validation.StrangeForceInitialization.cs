@@ -89,7 +89,7 @@ public sealed partial class ValidationRoot
             Step(4);
             FailIf(root._sound.PlayRequestsFor(SoundId.SndWarpStart)!=1 || entities.Random.CaptureState().Calls!=seed.Calls,
                 "Strange Force: repeated always-update visits must not replay initialization or consume RNG.");
-            // Retain a completely occupied outgoing interaction pool. Failed
+            // retain a completely occupied outgoing interaction pool. Failed
             // distortion admission still takes the native early return.
             memory.SetField("wSentBackByStrangeForce",0); memory.SetField("wScrollMode",1);
             StaticObjectState.Clear(memory); entities.LoadRoom(rooms.ActiveGroup,room);

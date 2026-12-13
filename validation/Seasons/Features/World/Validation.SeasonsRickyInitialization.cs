@@ -22,12 +22,12 @@ public sealed partial class ValidationRoot
         }
         void CheckInteractionOverlap(Vector2 linkPosition)
         {
-            // From north of Ricky, his waiting state selects bucket 0, the
+            // from north of Ricky, his waiting state selects bucket 0, the
             // same fixed priority as INTERAC_PUFF ($05) in breakTileDebris.s.
             Vector2 overlap = linkPosition + Vector2.Down * 16;
             player.WarpTo(linkPosition);
             save.WriteField("wRickyState", 0x80);
-            // Allocate the puff first so creation order alone would put Ricky in front.
+            // allocate the puff first so creation order alone would put Ricky in front.
             var puff = entities.Spawn<StationaryDebrisEffect>(new PuzzlePuffSpawn(overlap, SoundId.MusNone));
             entities.Spawn(new RickyCompanionSpawn(overlap, ObjectDirection.Down, 0, rooms.CurrentRoom.Id));
             app.Step(3, Vector2.Zero, batched: batched);
@@ -61,7 +61,7 @@ public sealed partial class ValidationRoot
                 entities.Spawn(new RickyCompanionSpawn(point,2,0,room.Id));
                 var native=new BraceletRom(room,player.PrecisePosition,0,0xff,game:OracleGame.Seasons);
                 native.LoadSave(save);native.InitializeWalkingAnimation();
-                native[0xd01a] = 0xc1; // Ordinary Link after linkState0.
+                native[0xd01a] = 0xc1; // ordinary Link after linkState0.
                 for(int at=0xd100;at<0xd140;at++)native[at]=memory.ReadWramByte(at);
                 var sounds=root._sound.AttachPlayRequestAudit();int updates=0;
                 void Write(int address,byte value){memory.SetWramByte(address,value);native[address]=value;}
@@ -94,7 +94,7 @@ public sealed partial class ValidationRoot
                     FailIf(!player.CompanionRideActive, "The south-side pouch jump must finish in Ricky's riding state.");
                     continue;
                 }
-                // Isolate the special-object update from the North Horon interaction.
+                // isolate the special-object update from the North Horon interaction.
                 Write(0xd103,1);Step(44);
                 FailIf(!player.CompanionRideActive || player.CompanionJumpActive ||
                     entities.Entities<RickyCompanionRoomEntity>().Count!=1,

@@ -16,7 +16,7 @@ public sealed partial class ValidationRoot
     private double _profileLongestFrame;
     private const BindingFlags ProfileFields = BindingFlags.NonPublic | BindingFlags.Instance;
 
-    // Cold-start measurement: deliberately bypass the suite's fully initialized
+    // cold-start measurement: deliberately bypass the suite's fully initialized
     // gameplay fixture, which would warm the very resources being measured.
     private void BeginStartupProfile()
     {
@@ -84,7 +84,7 @@ public sealed partial class ValidationRoot
                 _profileFileLoad = Stopwatch.StartNew();
                 try
                 {
-                    // Select the saved respawn path without reading or writing
+                    // select the saved respawn path without reading or writing
                     // real files. Restore persistence before the profile exits.
                     if (savedGame) persist.SetValue(this, true);
                     typeof(GameRoot).GetMethod("StartSelectedFile", ProfileFields)!.Invoke(this, [0, save]);

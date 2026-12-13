@@ -187,7 +187,7 @@ internal sealed partial class RamrockCharacter : EnemyCharacter, ITerrainShadowS
     private void SeedResume() { Substate = 2; Counter2 = 120; SetAnimation(0); }
     private void UpdateSeed(Vector2 link)
     {
-        // Clean US excludes collisions during setup substates0/1.
+        // clean US excludes collisions during setup substates0/1.
         if (Substate >= 2)
         {
             bool seed = _collisionSignal is >= ItemCollisionType.MysterySeed and <= ItemCollisionType.GaleSeed;

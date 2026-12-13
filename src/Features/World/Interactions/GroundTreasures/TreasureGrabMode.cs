@@ -1,7 +1,6 @@
 namespace Oracles;
 
-// Source symbols retain their clean-US/Ages values. Keep IDs distinct from table indices,
-// masks and counters; byte-oriented asset/state APIs intentionally continue to use integers.
+/// <summary>Treasure pickup rules are independent of how the object appears.</summary>
 public static class TreasureGrabMode
 {
     // constants/common/treasureSpawnModes.s: TREASURE_GRAB_MODE_NO_CHANGE

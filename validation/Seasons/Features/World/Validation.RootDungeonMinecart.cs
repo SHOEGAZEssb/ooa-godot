@@ -10,7 +10,7 @@ public sealed partial class ValidationRoot
             try
             {
                 var s=root._seasonsGameplay!;var app=new ApplicationValidationFixture(root);
-                // Dungeon-entry/static initialization is verified separately.
+                // dungeon-entry/static initialization is verified separately.
                 // Freeze hostiles while isolating this two-room vehicle handoff.
                 StaticObjectState.LoadDungeon(s.Memory,1);s.DebugTravel(4,0x15);
                 s.Memory.SetField("wDisabledObjects",4);s.Inventory.EquipA(0);s.Inventory.EquipB(0);
@@ -60,7 +60,7 @@ public sealed partial class ValidationRoot
                     "Pushing from the original platform must jump aboard D1, delete its static record and allocate independent ITEM$1d.");
                 Step(8);
                 var body=s.Entities.Entities<MinecartRoomEntity>().Single();
-                // Declare a reversed native cart on the same original rail to
+                // declare a reversed native cart on the same original rail to
                 // exercise platform return without a whole-dungeon cart route.
                 ((INativeSpecialObjectRoomEntity)body).NativeSpecialObjectPosition=new(120,24);
                 s.Memory.SetWramByte(0xd108,2);s.Memory.SetWramByte(0xd109,0x10);s.Memory.SetWramByte(0xd130,2);

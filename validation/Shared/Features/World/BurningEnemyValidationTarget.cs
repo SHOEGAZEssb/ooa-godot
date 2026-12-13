@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-// Controlled related-object bytes isolate PART$12 from species AI and collision admission.
+// controlled related-object bytes isolate PART$12 from species AI and collision admission.
 internal sealed class BurningEnemyValidationTarget : IBurningEnemyTarget
 {
     public bool BurnTargetAlive { get; set; } = true;

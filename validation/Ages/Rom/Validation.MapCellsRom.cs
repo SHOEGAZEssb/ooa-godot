@@ -5,7 +5,7 @@ public sealed partial class ValidationRoot
 {
     private void ValidateMapCellsRom()
     {
-        // Each era has 14x14 source text entries. Popup tables are ordered
+        // each era has 14x14 source text entries. Popup tables are ordered
         // searches with duplicate rooms, and conditional types read other
         // rooms/global flags rather than just the selected room's visit bit.
         int hostCase1 = 0;
@@ -54,7 +54,7 @@ public sealed partial class ValidationRoot
                         $"Map ${group:x1}:${_mapScreen.CursorRoom:x2} variant={variant}: native sound order differs.");
                 });
             }
-            // Reach every cell through the real menu's direction handler.
+            // reach every cell through the real menu's direction handler.
             while ((_mapScreen.CursorRoom & 15) != 0) Step(0x20);
             while ((_mapScreen.CursorRoom >> 4) != 0) Step(0x40);
             for (int row = 0; row < 14; row++)
@@ -70,7 +70,7 @@ public sealed partial class ValidationRoot
                         hasText && text.TextId != ((rom[0xcba3] - 4) << 8 | rom[0xcba2]) ||
                         _dialogue.IsOpen != hasText,
                         $"Map ${group:x1}:${room:x2} variant={variant}: area text runtime=${text.TextId:x4}/{hasText}, native=${rom[0xcba3] - 4:x2}{rom[0xcba2]:x2}/{rom[0xcba0] != 0}.");
-                    // This scenario compares dispatch, not the already-tested
+                    // this scenario compares dispatch, not the already-tested
                     // standard text thread. Cancel at the declared text boundary.
                     _dialogue.Close();
                     rom[0xcba0] = rom[0xcbae] = 0;

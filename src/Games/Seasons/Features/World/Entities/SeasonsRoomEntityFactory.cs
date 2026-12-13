@@ -312,7 +312,7 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
         NativePlacementBinding? BindLayoutPart(NativeObjectInstruction source)
         {
             if (source.Opcode != 8 || source.Id == PartId.Switch) return null;
-            // Even a PART without a presenter reserves its tile before the next random enemy.
+            // even a PART without a presenter reserves its tile before the next random enemy.
             GD.Print($"{source.Source}: reserving tile for unbound PART ${source.Id:x2}:${source.SubId:x2}.");
             return new(layoutOrder++, static (_, _) => []);
         }
@@ -331,7 +331,7 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
     private delegate IRoomEntity? NavigationInteraction(SeasonsRoomEntityFactory factory, NativeObjectInstruction source, OracleRoomData room);
     private SeasonsGameplaySession Session => session;
 
-    // Layout-only rooms admit exactly these interactions before allocating a native slot.
+    // layout-only rooms admit exactly these interactions before allocating a native slot.
     private static NavigationInteraction? BindNavigationInteraction(NativeObjectInstruction source, int group) => source switch
     {
         { Id: SeasonsInteractionId.Miscellaneous1, SubId: SeasonsFloodgateKeyholeRoomEntity.Keyhole } =>

@@ -27,7 +27,7 @@ internal sealed class WaterTektiteRoomEntity : CombatEnemyRoomEntityAdapter<Wate
     protected override bool TryApplySwitchHookEffect(int effect, SwitchHookItem hook, Vector2 linkPosition)
     {
         if (effect != CollisionEffect.SwordLowKnockback || !Entity.TakeSwitchHookHit(linkPosition, hook.HitDamage)) return false;
-        // Mode $14 uses effect08/ENEMYDMG_00, rather than a hook exchange.
+        // mode $14 uses effect08/ENEMYDMG_00, rather than a hook exchange.
         // var3e=$01 signals the item while collision remains enabled.
         hook.NotifyObjectCollision();
         CombatDescriptor.RequestSound(SoundId.SndDamageEnemy);

@@ -82,7 +82,7 @@ foreach ($pack in @(
         Write-GeneratedTable((Join-Path $pack.Destination 'map/dungeon_entrances.tsv'), $rows)
         Write-GeneratedBytes((Join-Path $pack.Destination 'map/gasha_rooms.bin'), (Read-MenuRomBytes $pack 'gashaSpotRooms' 16))
 
-        # Decode the room-flag load, rotate direction and substitution operand in mapMenu_state0.
+        # decode the room-flag load, rotate direction and substitution operand in mapMenu_state0.
         $rules = [Collections.Generic.List[string]]::new()
         $rules.Add("# scope`tgroup`troom`tmask`tselector`tsource")
         if ($pack.Name -eq 'ages') {

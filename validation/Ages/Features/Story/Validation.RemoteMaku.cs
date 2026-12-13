@@ -16,7 +16,7 @@ public sealed partial class ValidationRoot
                 StepGameplayUpdates(1, Vector2.Zero);
             FailIf(limit == 0, "Remote Maku 0:8d did not spawn $62:$00.");
             var effect = cutscene.Confetti!;
-            // Independently integrated from makuConfetti.s: second flower starts
+            // independently integrated from makuConfetti.s: second flower starts
             // 50 updates later at ($60,$e8), acceleration $0018, speed bounds
             // $0200/$0100 and constant Y offset $00c0. Check both directions
             // across X=$80, then the first flower's Y=$80 and deletion at $88.
@@ -82,13 +82,13 @@ public sealed partial class ValidationRoot
             for (int frame = 0; frame < 80; frame++)
             {
                 Step(1);
-                // Both source OAM rows begin eight pixels above the anchor.
+                // both source OAM rows begin eight pixels above the anchor.
                 crossedHud |= effect.PiecePositions.Any(position =>
                     (position + effect.Position).Y - 8 is >= 0 and < 16);
             }
             FailIf(!crossedHud, $"$62 sprites never crossed the physical HUD strip (past={past}, batched={batched}).");
 
-            // Camera movement changes only the screen transform. Both normal
+            // camera movement changes only the screen transform. Both normal
             // and textbox updates must refresh it while preserving room motion.
             Vector2 camera = _roomCamera.Position;
             Vector2 presentation = effect.Position;
@@ -402,7 +402,7 @@ public sealed partial class ValidationRoot
                 cutscene.HasState || _roomEvents.Active,
                 "Completed room 0:8d remote Maku event replayed on re-entry.");
 
-            // The same helper adds $10 for INTERAC_REMOTE_MAKU_CUTSCENE in a
+            // the same helper adds $10 for INTERAC_REMOTE_MAKU_CUTSCENE in a
             // linked game, updating both the shown ID and wMakuMapTextPresent.
             SetRoomFlag(false);
             _saveData.SetLinkedGame(true);

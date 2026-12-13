@@ -120,7 +120,7 @@ public partial class ValidationRoot
                 for(int occupied=0;occupied<14-free;occupied++)
                     _entities.Spawn<StationaryDebrisEffect>(new PuzzlePuffSpawn(new(24,24),SoundId.MusNone));
                 _entities.BeginScreenTransition(4,_currentRoom,new(240,0),_player);
-                // Source order is $12:$00, $e2:$01, $7e:$00. Parsing
+                // source order is $12:$00, $e2:$01, $7e:$00. Parsing
                 // allocates all three before state0 can delete the entry.
                 // The scanner reuses that hole but retains its own slot
                 // while attempting children in descending tile order.
@@ -174,7 +174,7 @@ public partial class ValidationRoot
                     _entities.Spawn<StationaryDebrisEffect>(new PuzzlePuffSpawn(new(24,24),SoundId.MusNone));
                 var entrance=_roomEvents.Get<CrownDungeonEntranceEvent>();
                 _sound.ClearPlayRequestAudit();
-                // Exercise only scriptHelp's drawing/allocation helper.
+                // exercise only scriptHelp's drawing/allocation helper.
                 // It attempts X=$60/$70/$80/$90 independently and keeps
                 // the already drawn facade/sound when allocation fails.
                 entrance.RunNativeHandler("Frame1");

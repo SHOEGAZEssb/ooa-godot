@@ -16,7 +16,7 @@ public sealed partial class ValidationRoot
             native.InitializeLinkGameplay();
             var encounter = new MapleEncounterState(_runtimeState);
             var drop = _entities.Spawn<MapleDroppedItem>(new MapleDroppedItemSpawn(new MapleEventDatabase(AgesGameContent.AssetRoot).Item(0), encounter, 0, new(80, 72), 0));
-            // Declare a health0 PARTSTATUS_DEAD reward boundary. Collection
+            // declare a health0 PARTSTATUS_DEAD reward boundary. Collection
             // is remote and must retry checked INTERAC$60 creation, not overlap.
             F1Set(drop, "_state", MapleDroppedItemState.Grounded); F1Set(drop, "_swordCollectionPending", true);
             const int at = 0xd0c0;

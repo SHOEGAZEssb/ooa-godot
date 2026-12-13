@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-// Observes the real host immediately after a script motion call, before a
+// observes the real host immediately after a script motion call, before a
 // different actor or phase can replace its shared temporary bytes. Expected
 // arithmetic and publication execute the clean ROM's objectApplySpeed.
 internal sealed class ScriptMovementPublicationTrace(

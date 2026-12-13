@@ -1,4 +1,4 @@
-# This is the single normalized command contract consumed by the importer,
+# this is the single normalized command contract consumed by the importer,
 # runtime decoder, runner, actor preflight, and validation. Source aliases and
 # byte shapes retain the assembly origin even when one source operation expands
 # into a controller-native runtime command.

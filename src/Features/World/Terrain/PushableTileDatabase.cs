@@ -1,6 +1,7 @@
 
 namespace Oracles;
 
+/// <summary>Resolves source and destination tiles for the native push interaction.</summary>
 public sealed class PushableTileDatabase
 {
     public string AssetRoot { get; }
@@ -68,7 +69,7 @@ public sealed class PushableTileDatabase
         if (profile < 0 || profile >= _propertyProfiles)
             throw new InvalidOperationException($"INTERAC $14: unsupported native property profile ${profile:x2}.");
         int offset = (profile * TileCount + tile) * 3;
-        // Native lookup returns at the zero terminator on a miss, leaving
+        // native lookup returns at the zero terminator on a miss, leaving
         // the newly allocated interaction's var32..var34 bytes zero.
         return _nativeProperties[offset] == 0xff ? default :
             new(0, _nativeProperties[offset], _nativeProperties[offset + 1], _nativeProperties[offset + 2]);
@@ -95,6 +96,7 @@ public sealed class PushableTileDatabase
     }
 }
 
+/// <summary>The interaction parameter packs direction and Bracelet gates alongside the push variant.</summary>
 public readonly record struct PushableTileRecord(byte InteractionParameter, byte SourceReplacement, byte DestinationTile, byte PropertyFlags)
 {
     public bool RequiresBracelet => (InteractionParameter & 0x40) != 0;

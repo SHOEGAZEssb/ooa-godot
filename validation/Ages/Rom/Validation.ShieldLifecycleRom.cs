@@ -29,7 +29,7 @@ public sealed partial class ValidationRoot
                 "Shield fixture must walk through room $4:$91's actual entrance floor.");
             _player.Face((Vector2I)OracleObjectMath.StrictCardinalVector(direction * 8));
             OracleRandomState seed = _random.CaptureState();
-            // This shared item/Link boundary executes the native shield parent
+            // this shared item/Link boundary executes the native shield parent
             // and its callers as well as the Cane tested by its existing owner.
             var rom = new SomariaRom(_saveData, seed, _currentRoom, direction, 120, 112);
             rom.InitializeLinkGameplay();
@@ -78,7 +78,7 @@ public sealed partial class ValidationRoot
                     {
                         Step(1, shield, shield);
                         Step(8, shield);
-                        Step(1, shield | sword, sword); // Opposite Feather.
+                        Step(1, shield | sword, sword); // opposite Feather.
                     }
                     else
                     {
@@ -122,7 +122,7 @@ public sealed partial class ValidationRoot
             Step(60, shield);
             Step(1);
             Step(4);
-            Step(1, shield, shield); // Repeated initialization after release.
+            Step(1, shield, shield); // repeated initialization after release.
             Step(4, shield);
             Step(1);
         }

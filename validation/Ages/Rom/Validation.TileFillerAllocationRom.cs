@@ -12,7 +12,7 @@ public sealed partial class ValidationRoot
             var seed = _random.CaptureState();
             var rom = new SomariaRom(_saveData, seed, _currentRoom, 0, 24, 24);
             rom.InitializeLinkGameplay(); rom.InitializeLinkWalkingAnimation();
-            // Retained initialized ENEMY capacity isolates the interaction
+            // retained initialized ENEMY capacity isolates the interaction
             // parser. Native enemy state0 timing has separate comparisons.
             foreach (int slot in Enumerable.Range(0,16)) _entities.EnemySlots.Reserve(slot);
             for (int slot = 0; slot < 16; slot++)
@@ -27,7 +27,7 @@ public sealed partial class ValidationRoot
                 rom[address] = 2; rom[address+1] = 5; rom[address+4] = 1; rom[address+6] = 60;
                 rom[address+0xb] = 144; rom[address+0xd] = 224;
             }
-            // Execute the original room parser with retained outgoing capacity.
+            // execute the original room parser with retained outgoing capacity.
             // Enemy execution and room-edge scrolling are excluded here.
             var frontend = SomariaPrivate<FrontendRom>(rom, "_rom");
             rom[0xcc05] = 0xff; rom[0xcd00] = 4; frontend.ApplyRoomTileSubstitutions();

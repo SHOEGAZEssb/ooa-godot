@@ -45,7 +45,7 @@ public sealed partial class ValidationRoot
             FailIf((fade.Position, fade.Size, fade.ZIndex, fade.Color) != handedOff,
                 "A later fade cycle reused a stale capture.");
 
-            // Source disableinput may run repeatedly. Cleanup ownership follows
+            // source disableinput may run repeatedly. Cleanup ownership follows
             // the latest writer; an outgoing owner cannot unlock its successor.
             var ralph = _roomEvents.Get<RalphPortalEvent>();
             var arrival = _roomEvents.Get<EnterPastEvent>();

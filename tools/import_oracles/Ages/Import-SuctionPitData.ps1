@@ -8,7 +8,7 @@ function Read-SuctionTable([string]$file, [string]$label, [string]$pointerDirect
         if ($node.Name -ieq $pointerDirective) { $pointers.Add($node.Operands[0]); continue }
         if ($node.Kind -eq 'Data' -and $node.Name -ieq '.db') {
             foreach ($operand in $node.Operands) {
-                # Only the overworld rows use named tile constants.
+                # only the overworld rows use named tile constants.
                 $value = switch ($operand) {
                     'TILEINDEX_POLLUTION' { 0xeb }
                     'TILEINDEX_WHIRLPOOL' { 0xe9 }
@@ -83,7 +83,7 @@ foreach ($mode in 0..5) {
     }
 }
 Write-GeneratedTable((Join-Path $destination 'metadata/sea_effect_currents.tsv'), $rows)
-# Guard the instruction contract whose counters/gates the runtime implements.
+# guard the instruction contract whose counters/gates the runtime implements.
 $source = Read-ImportText $sourcePath
 if ($source -notmatch '(?s)@initialized:.*?sub LINK_STATE_NORMAL\s+ret nz\s+ld \(wDisableScreenTransitions\),a\s+call checkLinkCollisionsEnabled.*?ld \(hl\),\$06.*?@collision2:.*?inc a\s+cp \$03.*?ld a,\$02\s+ld \(wLinkForceState\),a\s+xor a\s+ld \(wLinkStateParameter\),a\s+jp clearAllParentItems' -or
     $source -notmatch '(?s)@func_63d6:\s+ld a,\$ff\s+ld \(wDisableScreenTransitions\),a.*?call partCommon_decCounter1IfNonzero.*?and \$1c\s+rrca\s+rrca.*?cp \$19.*?ld \(hl\),\$00.*?jp updateLinkPositionGivenVelocity' -or

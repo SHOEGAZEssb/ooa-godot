@@ -1,4 +1,4 @@
-# Title and file-select screens use the same split VRAM layout as the original
+# title and file-select screens use the same split VRAM layout as the original
 # GFXH_TITLESCREEN / GFXH_FILE_MENU_* headers. Preserve each source piece at
 # its header destination instead of baking a replacement menu image.
 $gbaSource = Read-ImportText (Join-Path $Disassembly 'code\loadGraphics.s')
@@ -156,7 +156,7 @@ function Read-PaletteBytes(
 ) {
     $labelIndex = $source.IndexOf("${label}:", [StringComparison]::Ordinal)
     if ($labelIndex -lt 0) { throw "Map palette data label not found: $label" }
-    # Header counts can cross adjacent palette labels (PALH_aa reads six
+    # header counts can cross adjacent palette labels (PALH_aa reads six
     # palettes from paletteData4870). Labels do not terminate native bytes.
     $colors = [Collections.Generic.List[Text.RegularExpressions.Match]]::new()
     foreach ($line in $source.Substring($labelIndex).Split("`n")) {
@@ -221,7 +221,7 @@ function Write-FrontendPalette([string]$name, [byte[]]$palette) {
         $palette)
 }
 
-# Reconstruct the affected slots of PALH_01, PALH_90-$94, PALH_96, PALH_9b,
+# reconstruct the affected slots of PALH_01, PALH_90-$94, PALH_96, PALH_9b,
 # and the three PALH_a4-$a6 Link-lightening writes. Unspecified slots remain
 # zero exactly as they do after the intro's cleared palette work buffers.
 $capcomBg = New-FrontendPalette
@@ -301,7 +301,7 @@ $fileMenuSprite46 = Read-PaletteBytes 'paletteData5858' 12
 Write-GeneratedBytes(
     (Join-Path $destination 'menu\palette_file_sprites.bin'), $fileMenuSpritePalette)
 
-# Preserve visible symbols as UTF-8 while retaining commands whose behavior is
+# preserve visible symbols as UTF-8 while retaining commands whose behavior is
 # owned by DialogueBox. In particular, \col and \stop must survive import so
 # the runtime can apply their original inline palette and page-break behavior.
 # \Link is control $0a:$00 and likewise remains symbolic so the textbox reads

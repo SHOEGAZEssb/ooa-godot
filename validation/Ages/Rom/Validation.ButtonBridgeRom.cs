@@ -12,7 +12,7 @@ public partial class ValidationRoot
             ReinitializeGameplayForValidation(); LoadValidationRoom(4,0xad); _entities.Clear();
             _inventory.EquipA(0); _inventory.EquipB(0); _player.WarpTo(new(72.25f,136.5f)); _player.Face(Vector2I.Up);
             FailIf(_collision.Collides(_player.Position),"Bridge approach must begin on original Crown$4:$ad floor.");
-            // Original mainData.s has PART$09:$80 at$74, then INTERAC$90:$19.
+            // original mainData.s has PART$09:$80 at$74, then INTERAC$90:$19.
             // Exclude the following enemy pointer while retaining both owners.
             var bridge = new ButtonBridgeRoomEntity(new CrownDungeonDatabase().ButtonBridge,_currentRoom,
                 () => _entities.ActiveTriggers,(packed,tile) => {
@@ -91,7 +91,7 @@ public partial class ValidationRoot
                     "Original rescan must retry a rejected hole after8 updates and finish five tiles plus its empty scan.");
                 if (branch >= 2)
                 {
-                    // Declare the movable-diamond producer's completed tile.
+                    // declare the movable-diamond producer's completed tile.
                     _currentRoom.SetUnderlyingStorageMetatile(0x59,0xdb);
                     FailIf(!_rooms.TrySetTile(0x59,0xdb),"Diamond handoff must fit the drained queue."); rom.SetTile(0x59,0xdb);
                     rom.CopyRoom(_currentRoom);

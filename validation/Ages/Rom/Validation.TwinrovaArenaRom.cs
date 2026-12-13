@@ -69,7 +69,7 @@ public sealed partial class ValidationRoot
             Step(30);
             FailIf(boss.Actor.State!=0x0c || _runtimeState.ReadWramByte(0xcbca)!=0 || _transitions.NativePaletteFadeActive,
                 "Merged Twinrova must complete the 30-update arena attack delay and release native collision/menu control.");
-            // Exercise the real ice volley before its snowball handoff.
+            // exercise the real ice volley before its snowball handoff.
             bool ice=boss.Actor.Subid==1;
             int attackUpdates=0;bool sawAttack=false,sawPart=false;
             do
@@ -82,7 +82,7 @@ public sealed partial class ValidationRoot
                 "Merged Twinrova first flame/snowball attack did not complete its source positioning/charge/PART handoff.");
             if(!ice)
             {
-                // Its next table entry ($02) is the four-bat attack. Stage
+                // its next table entry ($02) is the four-bat attack. Stage
                 // arrival rather than replaying another movement circuit.
                 Set("State",0x0d);Set("MinimumMovement",0);Set("SwapDisabled",1);
                 boss.Actor.Position=boss.Actor.Target;rom.Word(0xd08c,boss.Actor.Target.X<<8);rom.Word(0xd08a,boss.Actor.Target.Y<<8);
@@ -91,7 +91,7 @@ public sealed partial class ValidationRoot
                 FailIf(boss.Actor.Attack!=1||boss.Actor.State!=0x0c,
                     "Merged Twinrova bat attack did not finish its four checked allocations and 180-update recovery.");
             }
-            // Stage the independently traced timer boundary, avoiding hundreds
+            // stage the independently traced timer boundary, avoiding hundreds
             // of attack updates. The helper runs before the current handler,
             // retries at one while locked, and can enter stateA in that visit.
             boss.Actor.Position=new(0x78,0x48);rom.Word(0xd08c,0x7800);rom.Word(0xd08a,0x4800);

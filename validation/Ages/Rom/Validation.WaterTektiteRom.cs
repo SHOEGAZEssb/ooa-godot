@@ -11,7 +11,7 @@ public sealed partial class ValidationRoot
         {
             ReinitializeGameplayForValidation();
             LoadValidationRoom(5, 0x23);
-            // Source room5:$23 has three placed Water Tektites. Keep its water
+            // source room5:$23 has three placed Water Tektites. Keep its water
             // banks and collision geometry; Link waits on the southern floor.
             _player.WarpTo(new(0x78, 0x98));
             FailIf(_currentRoom.IsSolid(_player.Position), "Water Tektite $5:$23 fixture must stand on reachable floor.");
@@ -20,7 +20,7 @@ public sealed partial class ValidationRoot
             FailIf(enemies.Length != 3 || _entities.RoomEnemyCount != 3,
                 "Water Tektite $5:$23 must construct the three source placements in the counted enemy stream.");
             var rom = new EnemyStatusRom(_currentRoom, _saveData, _random.Calls);
-            // All native graphics are already resident in this bounded fixture.
+            // all native graphics are already resident in this bounded fixture.
             rom[0xcc08] = ValidationRom.LoadCleanUs().Span[0xfdd4b + 0x3a * 4];
             rom[0xcc0a] = ValidationRom.LoadCleanUs().Span[0xfdd4b + 0x19 * 4];
             rom[0xcdd1] = 3;
@@ -66,7 +66,7 @@ public sealed partial class ValidationRoot
                     $"Water Tektite $5:$23 update={update}: shared RNG runtime=${_random.CaptureState().Rng2:x2}{_random.CaptureState().Rng1:x2}/{_random.CaptureState().Calls-seed.Calls}, ROM=${rom[0xff95]:x2}{rom[0xff94]:x2}/{rom.RandomCalls}.");
                 update++;
             }
-            // State zero runs under text; subsequent updates freeze. Exercise
+            // state zero runs under text; subsequent updates freeze. Exercise
             // two complete swim/rest cycles, freeze during movement, then resume.
             StepGameplayUpdates(3, Vector2.Zero, batched: batched, afterUpdate: Compare);
             frozen = false;
@@ -76,7 +76,7 @@ public sealed partial class ValidationRoot
             frozen = false;
             StepGameplayUpdates(80, Vector2.Zero, batched: batched, afterUpdate: Compare);
             FailIf(restUpdates != 48, "Water Tektite $3a swim/rest trace must observe two eight-update pauses per enemy.");
-            // Supply the declared post-collision recoil signal, then use the
+            // supply the declared post-collision recoil signal, then use the
             // real update phases. Water recoil has its own handler rather than
             // ecom_updateKnockback's wall cancellation and high-recoil dust.
             var first = (WaterTektiteCharacter)enemies[0].Entity.Node;
@@ -94,7 +94,7 @@ public sealed partial class ValidationRoot
                     _entities.Entities<KnockbackDustRoomEntity>().Count != 0,
                     "Water Tektite $3a recoil must retain source counter and omit high-recoil dust.");
             }
-            // The common collision table maps boomerang to effect22. Execute
+            // the common collision table maps boomerang to effect22. Execute
             // that native collision, then compare the shared stun/shake walk
             // while the two other swimmers and Whisps keep updating normally.
             FailIf(enemies[0].Index != 0, "Water Tektite $5:$23 source's first enemy must occupy native slot $00.");
@@ -121,7 +121,7 @@ public sealed partial class ValidationRoot
             frozen = false;
             StepGameplayUpdates(242, Vector2.Zero, batched: batched, afterUpdate: Compare);
             FailIf(first.StunCounter != 0, "Water Tektite odd-update stun countdown must complete and resume swimming.");
-            // Incoming state zero consumes common/angle RNG for all five
+            // incoming state zero consumes common/angle RNG for all five
             // objects after the source's 256-byte placement buffer. Later
             // states remain frozen throughout scrolling, then resume normally.
             _entities.Clear();

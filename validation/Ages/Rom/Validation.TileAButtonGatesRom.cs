@@ -13,7 +13,7 @@ public sealed partial class ValidationRoot
             _inventory.GiveTreasure(TreasureId.Bracelet,1);
             _inventory.EquipA(0); _inventory.EquipB(TreasureId.Feather);
             _player.WarpTo(new(88,88)); _player.Face(Vector2I.Up);
-            // Original room$0:$2a sign at$35 and signTextGroupTable TX_2e01.
+            // original room$0:$2a sign at$35 and signTextGroupTable TX_2e01.
             FailIf(_collision.Collides(_player.Position) || _currentRoom.GetMetatile(new(88,56)) != 0xf2,
                 "Sign input gate must approach original tile$35:$f2 through its real southern floor.");
             var seed = _random.CaptureState();
@@ -69,7 +69,7 @@ public sealed partial class ValidationRoot
             FailIf(!_dialogue.IsOpen || rom.TextGeneration != 3,
                 "The first eligible ground update after recoil must read the same reachable sign.");
             Step(3); _dialogue.Close(); rom[0xcba0] = 0;
-            // Cast into the original floor beside the sign and pick up the
+            // cast into the original floor beside the sign and pick up the
             // real ITEM$18 through its collision boundary. No grab-state or
             // carried-object override substitutes for the shared item handoff.
             _player.Face(Vector2I.Right); rom[0xd008] = 1;

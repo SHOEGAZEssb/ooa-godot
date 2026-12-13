@@ -45,28 +45,28 @@ public sealed partial class ValidationRoot
                         $"Ring list update {update}: sound requests differ: {string.Join(',', sounds.Requests)} != ROM {string.Join(',', rom.Sounds)}.");
                 });
             }
-            Step(1, 0x20); // Left at slot 0 is rejected.
+            Step(1, 0x20); // left at slot 0 is rejected.
             Step(1, 0x10);
             Step(1, 1);
-            Step(1, 1); // Insert ring 0.
+            Step(1, 1); // insert ring 0.
             Step(1, 1);
-            Step(1, 1); // Selecting the same ring removes it.
+            Step(1, 1); // selecting the same ring removes it.
             Step(1, 1);
             Step(1, 0x10);
-            Step(1, 3); // A wins A+B on the list.
+            Step(1, 3); // a wins A+B on the list.
             Step(1, 1);
             Step(1, 4);
-            Step(20, 0x10); // One init plus nineteen scroll updates; input blocked.
-            Step(1, 1); // Native consumes this edge restoring the list.
-            Step(1, 1); // Unowned ring clears the destination box slot.
+            Step(20, 0x10); // one init plus nineteen scroll updates; input blocked.
+            Step(1, 1); // native consumes this edge restoring the list.
+            Step(1, 1); // unowned ring clears the destination box slot.
             Step(1, 1);
-            Step(1, 0x20); // Wrap left across a page.
+            Step(1, 0x20); // wrap left across a page.
             Step(20);
-            Step(1, 2); // Cancel is blocked by the post-scroll dispatch.
+            Step(1, 2); // cancel is blocked by the post-scroll dispatch.
             Step(1, 0x80);
             Step(1, 0x40);
-            Step(1, 2); // Cancel selection without changing box contents.
-            Step(1, 0x30); // Right wins a left/right chord in the box.
+            Step(1, 2); // cancel selection without changing box contents.
+            Step(1, 0x30); // right wins a left/right chord in the box.
             Step(44, held: 0x10);
             Step(1, 1);
             Step(1, 0x10);

@@ -58,7 +58,7 @@ public sealed partial class ValidationRoot
         ApproachGoronFromFloor(host); StepGameplayUpdates(1,Vector2.Zero,["attack"],["attack"]);
         AdvanceToBigBangCheckingPrize(host,1200);
         FailIf(!game.Playing||_inventory.Rupees!=90,"Repeat Big Bang game did not charge 10 rupees.");
-        // Follow a settled bomb through the real part/collision/script phases.
+        // follow a settled bomb through the real part/collision/script phases.
         GoronBombRoomEntity? grounded=null;
         for(int i=0;i<400&&grounded is null;i++)
         {
@@ -114,7 +114,7 @@ public sealed partial class ValidationRoot
             void AfterUpdate()
             {
                 foreach(var part in _entities.EntityAdapters<GoronBombRoomEntity>()) observed.Add(part);
-                // Synchronous validations share one host frame. Reproduce the
+                // synchronous validations share one host frame. Reproduce the
                 // engine's end-of-frame destruction only after the manager has
                 // retired and queued the naturally completed PART $49 actor.
                 foreach(var part in observed)
@@ -159,7 +159,7 @@ public sealed partial class ValidationRoot
                 "Room $3:$3e loss retained white/input/bombs, changed the fee/prize, or failed to restore the normal floor and exit.");
             Advance(8);
             traces.Add(string.Join("\n",trace));
-            // The restored attendant must remain reachable through the room's
+            // the restored attendant must remain reachable through the room's
             // floor geometry. Start again, retire more bombs, then cancel.
             ApproachGoronFromFloor(host); StepGameplayUpdates(1,Vector2.Zero,["attack"],["attack"]);
             AdvanceToBigBangCheckingPrize(host,1200);
@@ -177,7 +177,7 @@ public sealed partial class ValidationRoot
     }
     private void ValidateGoronBigBangExplosion()
     {
-        // Independent partAnimation5ba9f and partOamData5334a/53353/
+        // independent partAnimation5ba9f and partOamData5334a/53353/
         // 53856/53877/53898. PART $49 writes flags $0a (bank 1, palette 2)
         // and tile base $0c, then publishes objectSetVisible83.
         string spark="8,0,12,0;8,8,12,32";
@@ -257,7 +257,7 @@ public sealed partial class ValidationRoot
         _saveData.SetGlobalFlag(AgesGlobalFlag.FinishedGame);
         _inventory.GiveTreasure(TreasureId.Shooter,0); _inventory.AddRupees(100);
         LoadValidationRoom(5,0xd8); StepGameplayUpdates(4,Vector2.Zero);
-        // Exercise the same debug-state entry boundary as the reported ride.
+        // exercise the same debug-state entry boundary as the reported ride.
         RestoreDebugSavestate(CaptureDebugSavestate());
         StepGameplayUpdates(4,Vector2.Zero);
         var cave=_roomEvents.Get<GoronCaveEvent>();
@@ -323,7 +323,7 @@ public sealed partial class ValidationRoot
         }
         FailIf(scrollChecks<2,"Target-cart regression did not observe the $5:d8 -> $5:d9 scroll.");
         FailIf(returnScrollChecks<2,"Target-cart regression did not observe the $5:d9 -> $5:d8 return scroll.");
-        // The source route crosses $5:d9 and returns before the right-hand script scores it.
+        // the source route crosses $5:d9 and returns before the right-hand script scores it.
         FailIf(!_dialogue.IsOpen||_rooms.ActiveGroup!=5||_rooms.CurrentRoom.Id!=0xd8,
             $"Target-cart ride did not return to its scoring attendant: {_rooms.ActiveGroup}:{_rooms.CurrentRoom.Id:x2}, Link {_player.Position}.");
         FailIf(_runtimeState.ReadWramByte(0xccd5)!=1||_runtimeState.ReadWramByte(0xcfd5)!=1,
@@ -383,7 +383,7 @@ public sealed partial class ValidationRoot
         FailIf(!_dialogue.IsOpen||!_dialogue.CurrentMessage.Contains("secret")||secretRequests!=1,
             "Completed Troy secret did not display the return secret on repeat interaction.");
         _dialogue.Close(); AdvanceGoronDialogue(3);
-        // The Bombchu grant equips slot A; the later cancellation restores
+        // the Bombchu grant equips slot A; the later cancellation restores
         // the equipment present when that later game started.
         a=_inventory.EquippedA;
         right=cave.Actors.Single(h=>h.Actor.Record.Id==AgesInteractionId.Goron&&h.Actor.Record.Var03==1); TalkGoronFromFloor(right);
@@ -453,7 +453,7 @@ public sealed partial class ValidationRoot
     }
     private void ValidateTargetCartCrystalPreload()
     {
-        // Independent targetCartCrystal.s configuration1/2 and behaviourTable.
+        // independent targetCartCrystal.s configuration1/2 and behaviourTable.
         Vector2[][] positions=[
             [new(0x48,0x18),new(0x68,0x58),new(0x88,0x18),new(0xd8,0x18),new(0xd8,0x58),new(0xd8,0x98),new(0x78,0x98)],
             [new(0x68,0x28),new(0x68,0x58),new(0xb8,0x18),new(0xd8,0x40),new(0xd8,0x80),new(0x90,0x98),new(0x50,0x98)]];

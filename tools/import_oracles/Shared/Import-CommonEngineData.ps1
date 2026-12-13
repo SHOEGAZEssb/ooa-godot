@@ -1,5 +1,5 @@
 $commonDestination = Join-Path (Split-Path $destination -Parent) 'common'
-# These tables come from common assembly. Verify the compiled bytes in both
+# these tables come from common assembly. Verify the compiled bytes in both
 # supported games before publishing one shared runtime copy.
 foreach ($table in @(
     @('objectSpeedTable', 1920, 'metadata/object_speed_vectors.tsv'),
@@ -19,7 +19,7 @@ foreach ($table in @(
     }
     Write-GeneratedBytes((Join-Path $commonDestination $table[2]), [IO.File]::ReadAllBytes((Join-Path $destination $table[2])))
 }
-# The common species handlers have identical movement operands. Collision tables
+# the common species handlers have identical movement operands. Collision tables
 # remain game-specific. Validate Peahat's contiguous frequency/speed/timer tables.
 foreach ($label in 'peahat_updatePosition@animFrequencies','peahat_updatePosition@speedVals','peahat_counter1Vals') {
     if (!$agesSymbols.ContainsKey($label) -or !$seasonsSymbols.ContainsKey($label)) { throw "$label missing." }
@@ -32,5 +32,5 @@ $motion = @($enemyBehaviorRows |
     Where-Object { $_ -match '^#|^(arm-mimic|peahat|moldorm|whisp)\t(state-profile|speeds|animation-frequencies)\t' })
 if ($motion.Count -ne 46) { throw 'Common movement profiles require 45 values.' }
 Write-GeneratedTable((Join-Path $commonDestination 'metadata/enemy_motion.tsv'), $motion)
-# This is the port's normalized command contract, independent of game opcodes.
+# this is the port's normalized command contract, independent of game opcodes.
 Write-GeneratedBytes((Join-Path $commonDestination 'cutscenes/script_command_vocabulary.tsv'), [IO.File]::ReadAllBytes((Join-Path $destination 'cutscenes/script_command_vocabulary.tsv')))

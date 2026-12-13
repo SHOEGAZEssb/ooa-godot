@@ -48,7 +48,7 @@ public partial class ValidationRoot
                         if (rom[0xc2ef] != 2) rom.AdvanceEnemyAndPartCollisions();
                     }
                     CompareSomariaMotionRom(rom,$"Crown orb/toggle update{++update}, full={fullPool}, batch={batch}");
-                    // Selection has not installed counter6 yet. On a repeat,
+                    // selection has not installed counter6 yet. On a repeat,
                     // native$cbb4 still holds the preceding terminal$1e.
                     FailIf(toggle.Active != (rom[0xc2ef] == 2) || toggle.Active &&
                         (toggle.State != rom[0xcc03] || toggle.State > 0 && toggle.Counter != rom[0xcbb4]) ||

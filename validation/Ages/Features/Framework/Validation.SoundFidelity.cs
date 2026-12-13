@@ -6,7 +6,7 @@ public sealed partial class ValidationRoot
 {
     private void ValidateSoundShortEffects()
     {
-        // Independently executed on SameBoy CGB-E, commit 213a12ce93d6:
+        // independently executed on SameBoy CGB-E, commit 213a12ce93d6:
         // trigger with old NRx2, then write new NRx2 without retriggering.
         // These intermediate volumes are absent from the driver WRAM hashes.
         (int oldValue, int newValue, int volume)[] envelopes =
@@ -41,17 +41,14 @@ public sealed partial class ValidationRoot
         FailIf(envelopeApu.Voice(0).Volume != 2,
             "Suppressing the spurious attack must retain the actual SND_TEXT $66 volume-$2 note.");
 
-        // Clean US ROM, actual file-selection Down input in SameBoy CGB-E:
-        // channelCmdff writes NR12=$08 while volume is $1. Hardware exposes
-        // volume $e until func_42ea triggers NR14, 432 double-speed CPU clocks
-        // (216 APU clocks) later. This short release click is original behavior;
-        // a fade or treating both writes as atomic would conceal it.
+        // SameBoy CGB-E file-select Down on clean US ROM. NR12=$08 at volume $1 exposes $e until NR14
+        // triggers 432 double-speed CPU clocks (216 APU clocks) later. Preserve the release click.
         var cursorRelease = new OracleApu();
         cursorRelease.Write(0xff11, 0xd9);
         cursorRelease.Write(0xff12, 0x10);
         cursorRelease.Write(0xff13, 0xa0);
         cursorRelease.Write(0xff14, 0xc7);
-        cursorRelease.AdvanceClocks(384); // Duty position 1 is high.
+        cursorRelease.AdvanceClocks(384); // duty position 1 is high.
         cursorRelease.Write(0xff12, 0x08);
         cursorRelease.AdvanceClocks(216);
         FailIf(cursorRelease.Voice(0).Volume != 14 || cursorRelease.DigitalOutput(0) != 14,
@@ -94,7 +91,7 @@ public sealed partial class ValidationRoot
         double amplitude = 2 * Math.Sqrt(real * real + imaginary * imaginary) / 44100;
         double coefficient = Math.Pow(0.998943, 4194304.0 / 44100);
         double cosine = Math.Cos(2 * Math.PI * 512 / 44100);
-        // The 50% pulse's first Fourier coefficient is 1/pi at this mixer
+        // the 50% pulse's first Fourier coefficient is 1/pi at this mixer
         // gain, followed by the documented discrete CGB high-pass response.
         double expected = Math.Sqrt((2 - 2 * cosine) /
             (1 + coefficient * coefficient - 2 * coefficient * cosine)) / Math.PI;
@@ -183,7 +180,7 @@ public sealed partial class ValidationRoot
             int warmedSkips = -1;
             double[] unevenDeltas = [1.0 / 120, 1.0 / 40, 1.0 / 60, 1.0 / 30, 1.0 / 120];
             double[] jitterDeltas = [1.0 / 120, 1.0 / 120, 0.075, 1.0 / 120, 1.0 / 120];
-            // Target plus two updates of phase headroom; the device reserve
+            // target plus two updates of phase headroom; the device reserve
             // can grow from 1024 to 4410 frames only after an underrun.
             int maximumPending = (mixFrames == 512 && hostRate >= 0 ? 2940 : 6326) + 1470;
             var field = typeof(OracleSoundEngine).GetField("_samples",
@@ -198,7 +195,7 @@ public sealed partial class ValidationRoot
                 sound._Process(0);
                 int nativeAfter = capacity - playback.GetFramesAvailable();
                 if (elapsed > 1) discarded += Math.Max(0, managedBefore - queued.Count - (nativeAfter - nativeBefore));
-                // Include native and managed storage. Capacity alone does not
+                // include native and managed storage. Capacity alone does not
                 // establish latency; the old managed ring retained 250 ms.
                 int pending = capacity - playback.GetFramesAvailable() + queued.Count;
                 FailIf(pending > maximumPending,
@@ -223,7 +220,7 @@ public sealed partial class ValidationRoot
             FailIf(skips != 0 || queued.Count != 0,
                 $"Audio at {hostRate} FPS, {mixFrames}-frame mixer has {skips} mixer underruns or a stale PCM backlog of {queued.Count} samples.");
 
-            // A real host stall lets the mixer drain first, then batches the
+            // a real host stall lets the mixer drain first, then batches the
             // missed game updates. Do not keep playing all that stale PCM.
             double stall = 0.25;
             maximumPending = 7796;
@@ -243,7 +240,7 @@ public sealed partial class ValidationRoot
             playbackField.SetValue(sound, null);
         }
 
-        // Exercise the actual native output join with deliberately opposite
+        // exercise the actual native output join with deliberately opposite
         // DC samples: there are no legitimate waveform edges to hide a click.
         using var joinFixture = new SoundValidationFixture(data, true);
         var joinSound = joinFixture.Sound;
@@ -293,7 +290,7 @@ public sealed partial class ValidationRoot
         sound.Tick();
         FailIf(sound.Channel(0).WaitFrames != 0x17, "MUS_TITLESCREEN $01 first note must start on queue drain.");
 
-        // Fade values are stored after NR50 was written. At update 7 the
+        // fade values are stored after NR50 was written. At update 7 the
         // backing volume is $66, but NR50 is still $77 until update 8.
         sound.PlaySound(SoundId.SndCtrlFastFadeOut);
         for (int i = 0; i < 6; i++) sound.Tick();
@@ -365,7 +362,7 @@ public sealed partial class ValidationRoot
         var sound = fixture.Sound;
         sound.PlaySound(SoundId.MusTitlescreen);
         sound.Tick();
-        sound.PlaySound(SoundId.SndGainHeart); // Three one-update notes, then cmdff.
+        sound.PlaySound(SoundId.SndGainHeart); // three one-update notes, then cmdff.
         for (int i = 0; i < 4; i++) sound.Tick();
         FailIf(sound.Channel(2).Active || !sound.Channel(0).Active ||
             sound.Channel(0).WaitFrames != 0x13 || sound.Apu.Register(0xff12) != 8,
@@ -416,7 +413,7 @@ public sealed partial class ValidationRoot
 
     private void ValidateSoundApuTiming()
     {
-        // These are the original SND_MENU_MOVE register values: cmdf0 $d9
+        // these are the original SND_MENU_MOVE register values: cmdf0 $d9
         // installs duty 3, length 64-$19=39, and NRx4 length enable.
         var apu = new OracleApu();
         apu.Write(0xff11, 0xd9);
@@ -470,7 +467,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated CGB raw note lengths, 64 Hz envelopes, DAC gates, wave latch/digital attenuation and stereo sampling.");
     }
 
-    // Separate contiguous ranges let process shards share the expensive catalog
+    // separate contiguous ranges let process shards share the expensive catalog
     // trace. Together they retain every sound and all 4096 original updates.
     private void ValidateSoundDriverCatalog00To1f() => ValidateSoundDriverCatalogRange(0x00, 0x20);
     private void ValidateSoundDriverCatalog20To3f() => ValidateSoundDriverCatalogRange(0x20, 0x40);
@@ -496,12 +493,9 @@ public sealed partial class ValidationRoot
             sound.PlaySound(id);
             try
             {
-                // Captured independently with PyBoy 2.7.0 executing the clean
-                // US ROM (MD5 C4639CC61C049E5A085526BB6CAC03BB). Each snapshot
-                // follows b39_updateSound: WRAM $c014-$c084, HRAM $ffd8-$fffd.
-                // Zeroed sound RAM; init($39), play(id), 4096 updates. Hashes
-                // include source side effects and 16-bit pitch accumulation,
-                // not just the data consumed by the runtime's next command.
+                // PyBoy 2.7.0, clean US MD5 C4639CC61C049E5A085526BB6CAC03BB. Zero sound RAM, init($39),
+                // play(id), then hash $c014-$c084 and $ffd8-$fffd after each of 4096 b39_updateSound
+                // calls, including pitch accumulation.
                 using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
                 for (int update = 0; update < 4096; update++)
                 {
@@ -543,7 +537,7 @@ public sealed partial class ValidationRoot
         int individualUpdate = 0, batchUpdate = 0;
         void Advance(OracleSoundEngine sound, ref int update)
         {
-            // Same ordering as GameRoot.AdvanceApplicationUpdate: gameplay
+            // same ordering as GameRoot.AdvanceApplicationUpdate: gameplay
             // requests first, audio boundary last; include disable/cancel/reuse.
             switch (update++)
             {
@@ -571,7 +565,7 @@ public sealed partial class ValidationRoot
             FailIf(individual.Driver.ReadState(address) != batched.Driver.ReadState(address) ||
                 individual.Driver.ReadState(address) != silentFixture.Sound.Driver.ReadState(address),
                 $"{game} sound state ${address:x4} depends on host-frame batching or PCM output.");
-        // Inspect the actual queued output, keeping audit access in validation.
+        // inspect the actual queued output, keeping audit access in validation.
         var field = typeof(OracleSoundEngine).GetField("_samples", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
         var left = (Queue<Vector2>)field.GetValue(individual)!;
         var right = (Queue<Vector2>)field.GetValue(batched)!;

@@ -54,7 +54,7 @@ public sealed partial class ValidationRoot
             _statusBar.SynchronizeRupees();
             NpcCharacter npc = Approach();
             OldManRupeesScriptHost host = _interactions.AgesScripts().OldMan;
-            // Start the US interaction at the same reachable talk position.
+            // start the US interaction at the same reachable talk position.
             var rom = new DialogueRom(_saveData);
             rom[0xcc2d] = 2; rom[0xcc30] = 0x4e;
             rom[0xd00b] = (byte)_player.Position.Y;
@@ -72,7 +72,7 @@ public sealed partial class ValidationRoot
             FailIf(_player.Position != heldPosition || _inventory.Rupees != wallet,
                 "Room 2:4e dialogue did not hold Link and defer the payment helper.");
             _dialogue.Close();
-            rom[0xcba0] = 0; // Both scripts resume on the first update after text closes.
+            rom[0xcba0] = 0; // both scripts resume on the first update after text closes.
             rom.InitializeNpcInteractions();
             Step();
             const int rupees = 0xc6ad, paymentResult = 0xd17f, waitCounter = 0xd146;
@@ -93,7 +93,7 @@ public sealed partial class ValidationRoot
                 _dialogue.Close();
                 Step(2);
                 FailIf(_saveData.HasRoomFlag(2, 0x4e, 0x40), "Room 2:4e broke branch set flag $40.");
-                // A newly funded wallet still cannot be charged in this visit.
+                // a newly funded wallet still cannot be charged in this visit.
                 _inventory.AddRupees(250);
             }
             else
@@ -131,7 +131,7 @@ public sealed partial class ValidationRoot
             Approach();
             PressA();
             RequireText(wallet == 0 ? 0x3315 : 0x3316);
-            // Cancellation releases the script's input owner and does not
+            // cancellation releases the script's input owner and does not
             // invent a payment/completion for a still-open first message.
             _dialogue.Close();
             LoadValidationRoom(2, 0x4f);

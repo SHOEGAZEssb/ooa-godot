@@ -21,7 +21,7 @@ public sealed partial class ValidationRoot
             bool primary = (direction & 1) == 0;
             _inventory.EquipA(primary ? TreasureId.Shield : 0);
             _inventory.EquipB(primary ? 0 : TreasureId.Shield);
-            // Bounded flight fixture: a walkable source floor with no terrain
+            // bounded flight fixture: a walkable source floor with no terrain
             // reaction competing with the native post-object shield contact.
             for (int y = 0; y < 8; y++)
             for (int x = 0; x < 10; x++)
@@ -90,13 +90,13 @@ public sealed partial class ValidationRoot
                 _dialogue.Close(); rom[0xcba0] = 0;
             }
             if (interruption == 2) released = true;
-            Step(); // Consume contact even if Link has now released Shield.
+            Step(); // consume contact even if Link has now released Shield.
             Step(31);
             FailIf(rom[part] == 0 || rom[part + 6] != 1, "Projectile disappeared before the final bounce counter update.");
             Step();
             FailIf(rom[part] != 0, "Projectile survived bounce update $20.");
             _dialogue.Close();
-            // Repeat against the same Link, parent and room after deletion;
+            // repeat against the same Link, parent and room after deletion;
             // reuse the native slot without retaining its collision signal.
             released = false;
             StepGameplayUpdates(1, Vector2.Zero, MenuRomActions(button), MenuRomActions(button), batched,

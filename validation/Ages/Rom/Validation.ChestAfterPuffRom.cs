@@ -85,7 +85,7 @@ public partial class ValidationRoot
             {
                 var cancelledRoom = _currentRoom;
                 LoadValidationRoom(4,0xbb); _entities.Clear();
-                // Declare the room-replacement boundary, then execute the
+                // declare the room-replacement boundary, then execute the
                 // original outgoing interaction clear rather than its scripts.
                 rom.SetOutgoingInteractions(); rom.ClearOutgoingInteractions();
                 StepGameplayUpdates(20,Vector2.Zero,batched:batch,afterUpdate:() => {

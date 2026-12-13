@@ -1,4 +1,4 @@
-# The remaining InteractionController-owned interactionRunScript loops.
+# the remaining InteractionController-owned interactionRunScript loops.
 # These command streams retain their source command boundaries while their
 # native presentation, secret generation, and giveitem handoffs stay in
 # dedicated runtime hosts.
@@ -201,7 +201,7 @@ Write-CutsceneGeneratedTable(
     (Join-Path $destination 'cutscenes\linked_game_npc_commands.tsv'),
     $linkedNpcCommandRows)
 
-# Past Bipin's script lives in scriptHelper.s and uses the ordinary Gasha Seed
+# past Bipin's script lives in scriptHelper.s and uses the ordinary Gasha Seed
 # treasure object. Preserve wait 1 followed by checktext as two distinct
 # source commands.
 $pastBipinScriptPath = Join-Path $Disassembly 'scripts\ages\scriptHelper.s'
@@ -492,7 +492,7 @@ foreach ($row in $patrolBodyRows | Select-Object -Skip 1) { $patrolRows.Add($row
 Write-CutsceneGeneratedTable(
     (Join-Path $destination 'cutscenes\black_tower_patrol_commands.tsv'), $patrolRows)
 
-# Room 2:2f's INTERAC_POSTMAN $55:$00 runs postmanScript. Preserve its
+# room 2:2f's INTERAC_POSTMAN $55:$00 runs postmanScript. Preserve its
 # no-clock, declined-trade, and accepted-trade branches, including the
 # Interaction.var3f animation-mode write and cardinal SPEED_200 exit.
 $postmanScriptPath = Join-Path $Disassembly 'scripts\ages\scriptHelper.s'
@@ -570,7 +570,7 @@ if ($postmanStubCommands.Count -ne 1 -or
         'SPEED_200' = Resolve-ObjectSpeed '200'
     } -texts $allTexts -animations $postmanAnimations -yieldOnJump $true `
     -externalTargets @{ 'mainScripts.stubScript' = $postmanCommands.Count }
-# The body lives in wBigBuffer; this conditional external target lives in ROM.
+# the body lives in wBigBuffer; this conditional external target lives in ROM.
 # Keep its source identity, without authoring a second copy of the body.
 $postmanStub = $postmanStubCommands[0]
 $postmanCommandRows.Add((New-CutsceneCommandRow 'postmanScript' `
@@ -580,7 +580,7 @@ Write-CutsceneGeneratedTable(
     (Join-Path $destination 'cutscenes\postman_commands.tsv'),
     $postmanCommandRows)
 
-# Room 2:3e's INTERAC_TOILET_HAND $5b:$00 starts hidden and runs an
+# room 2:3e's INTERAC_TOILET_HAND $5b:$00 starts hidden and runs an
 # autonomous proximity script. Preserve the three packed Link approach
 # positions, terminal animation-parameter waits, Stationery trade, Stink Bag
 # reward, and the native object-fallen-in-hole reaction stream.
@@ -927,7 +927,7 @@ Write-CutsceneGeneratedTable(
     (Join-Path $destination 'cutscenes\toilet_hand_event.tsv'),
     $toiletHandEventRows)
 
-# Rooms 0:7c and 2:2e Poe encounters. All placed INTERAC_POE records use the
+# rooms 0:7c and 2:2e Poe encounters. All placed INTERAC_POE records use the
 # same poeScript; Interaction.var03 selects the first, tomb, or final meeting.
 # The native state-0 visibility predicates are imported with ordinary NPC
 # metadata, but the selected actor becomes script-owned after initialization
@@ -1058,7 +1058,7 @@ if ($roomFlagSource -notmatch '\.define ROOMFLAG_ITEM\s+\$20' -or
     throw 'Poe room flag, trade-item, speed, or sound constants changed.'
 }
 
-# Collapse the recognized asm15/cddb/scriptjump disappearance loop into the
+# collapse the recognized asm15/cddb/scriptjump disappearance loop into the
 # typed flicker command while retaining its source handler line and operands.
 $poeCommandSpecs = @(
     @($poeCommands[0],  'initcollisions', 'Poe', '', '', ''),

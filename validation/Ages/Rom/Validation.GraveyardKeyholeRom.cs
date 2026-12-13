@@ -28,7 +28,7 @@ public partial class ValidationRoot
             var seed = _random.CaptureState();
             var rom = new SomariaRom(_saveData,seed,_currentRoom,0,72,104);
             rom.InitializeLinkGameplay(); rom.InitializeLinkWalkingAnimation();
-            // Execute both original placements, retaining the unmounted
+            // execute both original placements, retaining the unmounted
             // barrier's real allocation before the gate and its descendants.
             rom[0xd240] = 1; rom[0xd241] = 0x71; rom[0xd242] = 5;
             rom[0xd24b] = 0x40; rom[0xd24d] = 0x98;
@@ -42,7 +42,7 @@ public partial class ValidationRoot
                 {
                     rom.UpdateGameplay(0,angle == 0xff ? 0 : 0x40,angle,_entities.FrameCounter);
                     rom[0xc48c] = rom[0xc48d] = 0; // updateGfxRegs2Scroll's unshaken room basis.
-                    camera.UpdateScreenShake(); // Native post-object camera phase, Y then X RNG.
+                    camera.UpdateScreenShake(); // native post-object camera phase, Y then X RNG.
                     string context = $"Graveyard$0:$5c owned={owned}, batch={batch}, update={++update}";
                     CompareKeyholeControlBytesRom(rom,context);
                     CompareSomariaMotionRom(rom,context);
@@ -84,7 +84,7 @@ public partial class ValidationRoot
                             puff.Initialized != (rom[slot+4] != 0) || puff.CurrentParameter != rom[slot+0x21] ||
                             puff.Visible != ((rom[slot+0x1a] & 0x80) != 0),context + ": collapse puff state/XY/animation/visibility differs.");
                     }
-                    // Independent scriptHelper.s birth/phase goldens.
+                    // independent scriptHelper.s birth/phase goldens.
                     if (puffs.Count != 0 && phases == 0)
                     {
                         phases = 1;
@@ -131,7 +131,7 @@ public partial class ValidationRoot
                 sounds.Requests.Count(cue => cue == SoundId.SndSolvePuzzle) != 1 || phases != 2 || randomDraws() != 40,
                 "Graveyard gate must finish its source collapse, retire the key and retain treasure$42.");
             Step(4); Step(4,0);
-            // Re-entry allocates both placed objects again. Only the gate's
+            // re-entry allocates both placed objects again. Only the gate's
             // state0 reads room flag$80 and releases its original$d3 slot.
             LoadValidationRoom(0,0x5c);
             barrier = _entities.Entities<CompanionBarrierRoomEntity>().Single();

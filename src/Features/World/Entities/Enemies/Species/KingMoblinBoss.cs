@@ -60,7 +60,7 @@ internal sealed partial class KingMoblinBoss : EnemyCharacter
                 AdvanceInvincibilityCounter();
                 return;
             }
-            // The native collision-bit clear and disabled-object/menu writes
+            // the native collision-bit clear and disabled-object/menu writes
             // survive state14's timeout back to state0b.
             _deathSequence=true;
             State=0x12; Health=1; _angle=ObjectAngle.Up; Speed=0x78; InvincibilityCounter=0; RestartAnimation(6);

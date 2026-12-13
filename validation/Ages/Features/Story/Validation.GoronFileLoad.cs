@@ -36,7 +36,7 @@ public sealed partial class ValidationRoot
             try
             {
                 root.Initialize(save);
-                // Original logo/title -> file select, using the host input loop.
+                // original logo/title -> file select, using the host input loop.
                 root.Step(241, batched);
                 root.Step(1, batched, "inventory");
                 root.Step(9, batched);
@@ -49,7 +49,7 @@ public sealed partial class ValidationRoot
                 FailIf(root._mainMenu?.CurrentPage != Page.TextSpeed,
                     "Selecting slot 1 did not reach the saved-file text-speed screen.");
                 root.Step(1, batched, "inventory");
-                // The accepting update already advances palette offset $01.
+                // the accepting update already advances palette offset $01.
                 root.Step(MainMenuController.WhiteFadeFrames - 1, batched);
                 FailIf(root._mainMenu is null || root._entities is not null,
                     "Room objects appeared before the file menu's fade completed.");
@@ -87,7 +87,7 @@ public sealed partial class ValidationRoot
                 }
                 CheckPopulation();
                 observations.Add(Snapshot());
-                // Keep observing beyond initialization, including batched host frames.
+                // keep observing beyond initialization, including batched host frames.
                 var application = new ApplicationValidationFixture(root);
                 application.Step(8, Vector2.Zero, batched: batched, afterUpdate: CheckPopulation);
                 observations.Add(Snapshot());

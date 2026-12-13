@@ -48,7 +48,7 @@ public sealed partial class ValidationRoot
                 for (int wait = 0; _entities.SwitchHook!.ExchangeState != 1 && wait < 50; wait++) Step();
                 FailIf(_entities.SwitchHook!.ExchangeState != 1,"Actual diamond contact must enter the original latch state$01.");
                 Step(initializeDuringLift ? 18 : 15);
-                // Declared reserved0 allocation away from the real Hook target.
+                // declared reserved0 allocation away from the real Hook target.
                 // Actual key debit/approach have separate gameplay scenarios;
                 // this fixture isolates the original allocated-handler gate.
                 FailIf(!_rooms.KeyDoors.TryGet(_currentRoom.ActiveCollisions,0x70,out var door),
@@ -76,7 +76,7 @@ public sealed partial class ValidationRoot
                     "Lift/swap/lowering must hold pending state0 and the existing door counter.");
                 if (cancel)
                 {
-                    // Declared parent loss: itemCode0aPost clears exchange
+                    // declared parent loss: itemCode0aPost clears exchange
                     // after the already-frozen INTERACTION pass. No claim
                     // about damage/room-reload cancellation eligibility.
                     _entities.SwitchHook.ClearParent(); rom.ClearItemParents(); Step();

@@ -1,12 +1,7 @@
 
 namespace Oracles;
 
-/// <summary>
-/// Ports bank 2's MENU_RING_APPRAISAL / MENU_RING_LIST state machines. Vasu
-/// owns the surrounding script; this controller owns the modal lifecycle,
-/// ring transactions, text states, cursor/page motion, and the callback made
-/// when closeMenu has completed.
-/// </summary>
+/// <summary>Owns ring transactions and modal input. Vasu's script resumes only after closeMenu completes.</summary>
 internal sealed class RingMenuController : IOracleMenuLifecycleClient
 {
 
@@ -83,7 +78,7 @@ internal sealed class RingMenuController : IOracleMenuLifecycleClient
         if (!_lifecycle.IsOpenFor(this))
         {
             _lifecycle.Update(this, delta);
-            // The palette thread precedes bank2.runRingMenu. Its state 1
+            // the palette thread precedes bank2.runRingMenu. Its state 1
             // dispatch runs on the update that clears the opening fade.
             if (!_lifecycle.IsOpenFor(this)) return;
         }
@@ -309,7 +304,7 @@ internal sealed class RingMenuController : IOracleMenuLifecycleClient
     {
         if (!_screen.SelectingList)
         {
-            // Box text is dispatched before input. A name replacement starts
+            // box text is dispatched before input. A name replacement starts
             // inventory text and a one-update delay; its later description
             // uses the standard non-exitable thread (bank2.updateRingText).
             if (_ringTextDelay != 0) _ringTextDelay--;
@@ -486,7 +481,7 @@ internal sealed class RingMenuController : IOracleMenuLifecycleClient
 
     private void PositionAppraisalDialogue()
     {
-        // Appraisal graphics state $0f keeps the status bar at y=$00-$0f,
+        // appraisal graphics state $0f keeps the status bar at y=$00-$0f,
         // starts w4TileMap at y=$10, and displays textbox position $02's
         // source row 10 at screen y=$60. The generic textbox mapping assumes
         // the ordinary gameplay scanout and therefore needs this menu offset.
@@ -513,7 +508,7 @@ internal sealed class RingMenuController : IOracleMenuLifecycleClient
         _screen.Open(_mode);
         _listResumePending = false;
         if (_mode == RingMenuMode.Appraisal)
-            // State 0 only clears the name strip. The first eligible state-1
+            // state 0 only clears the name strip. The first eligible state-1
             // Browse dispatch opens TX_3004 after the opening fade.
             EnterAppraisalBrowse(showText: false);
         else

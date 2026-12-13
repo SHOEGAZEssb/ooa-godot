@@ -26,7 +26,7 @@ public sealed partial class ValidationRoot
             native[0xd080] = 1; native[0xd081] = (byte)id;
             native[0xd08b] = (byte)start.Y; native[0xd08d] = (byte)start.X;
             native.AdvanceEnemies(_entities.FrameCounter);
-            // This fixture starts at an initialized shooting boundary. Common
+            // this fixture starts at an initialized shooting boundary. Common
             // state-zero initialization/RNG fidelity is a separate contract.
             var initial = _random.CaptureState();
             native[0xff94] = initial.Rng1; native[0xff95] = initial.Rng2;
@@ -39,7 +39,7 @@ public sealed partial class ValidationRoot
             }
             void StageThrow()
             {
-                // Declare the next terminal decision on the same original
+                // declare the next terminal decision on the same original
                 // clear floor; this is not a whole roaming-cycle comparison.
                 enemy.Position = start;
                 native.Word(0xd08a, (int)start.Y * 256); native.Word(0xd08c, (int)start.X * 256);
@@ -100,7 +100,7 @@ public sealed partial class ValidationRoot
             }
             void Step(int count) => StepGameplayUpdates(count, Vector2.Zero, batched: batched, afterUpdate: Compare);
             StageThrow();
-            Step(id == 9 ? 2 : 1); // Includes the update before Octorok's terminal counter.
+            Step(id == 9 ? 2 : 1); // includes the update before Octorok's terminal counter.
             if (free > 0)
                 FailIf(native[0xd0c1 + (16 - free) * 256] != shotId,
                     $"Successful ENEMY${id:x2} throw must allocate the first available PART slot.");
@@ -109,7 +109,7 @@ public sealed partial class ValidationRoot
             {
                 _entities.RetireEntity(_entities.PartSlots.Resolve(5)!);
                 for (int offset = 0; offset < 64; offset++) native[0xd5c0 + offset] = 0;
-                // Capacity release alone must not retry either failed request.
+                // capacity release alone must not retry either failed request.
                 Step(1);
                 StageThrow(); Step(id == 9 ? 2 : 1);
                 FailIf(native[0xd5c1] != shotId,

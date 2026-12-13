@@ -1,11 +1,7 @@
 
 namespace Oracles;
 
-/// <summary>
-/// Converts host presentation time into complete original-engine updates.
-/// Every consumer is advanced from the callback so subsystems cannot catch up
-/// in separate batches.
-/// </summary>
+/// <summary>Runs each 60 Hz update to completion before any subsystem starts the next.</summary>
 internal sealed class ApplicationFixedUpdateScheduler
 {
     private readonly FixedUpdateClock _clock = new();

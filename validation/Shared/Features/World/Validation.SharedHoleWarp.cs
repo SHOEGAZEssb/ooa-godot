@@ -15,7 +15,7 @@ public sealed partial class ValidationRoot
         native.LoadSave(rooms.SaveData);native.InitializeWalkingAnimation();native[0xd01a]=0xc1;
         int room=rooms.CurrentRoom.Id,group=rooms.ActiveGroup,health=player.HealthQuarters;
         var sounds=root._sound.AttachPlayRequestAudit();
-        // Declared live parent at source selection; state$0a owns its later clear.
+        // declared live parent at source selection; state$0a owns its later clear.
         memory.SetWramByte(0xd500,1);memory.SetWramByte(0xd501,TreasureId.Shield);
         native[0xd500]=1;native[0xd501]=TreasureId.Shield;
         int loads=0;

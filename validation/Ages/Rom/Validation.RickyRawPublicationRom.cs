@@ -40,7 +40,7 @@ public sealed partial class ValidationRoot
                 probes=0;Seed();
             });
             Seed();Step(4);
-            // Native counter1 remains authoritative across category/dialogue admission holds.
+            // native counter1 remains authoritative across category/dialogue admission holds.
             _runtimeState.SetWramByte(0xd106,2);rom[0xd106]=2;
             _dialogue.ShowGameplayMessage("Ricky cliff hold.",100);rom[0xcba0]=1;Step(3);_dialogue.Close();rom[0xcba0]=0;
             _runtimeState.SetWramByte(0xcc8a,0x20);rom[0xcc8a]=0x20;Step(3);
@@ -50,7 +50,7 @@ public sealed partial class ValidationRoot
             for(int group=0;group<24;group++)
             {
                 Step(3);
-                // End held directional input at the landing handoff. This
+                // end held directional input at the landing handoff. This
                 // fixture executes companion/rider code, not room scrolling.
                 if(moves>0&&rom[0xd104] is not (2 or 7))input=Vector2.Zero;
             }

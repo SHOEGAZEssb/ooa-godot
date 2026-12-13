@@ -1,6 +1,7 @@
 
 namespace Oracles;
 
+/// <summary>Link contact queues attachment for later enemy dispatch. Contact alone does not establish a hold.</summary>
 public partial class GelCharacter : EnemyCharacter, ITerrainShadowSource
 {
     internal override bool InitializationPending => false;

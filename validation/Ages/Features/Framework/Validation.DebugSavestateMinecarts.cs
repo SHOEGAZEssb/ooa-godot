@@ -9,10 +9,8 @@ public sealed partial class ValidationRoot
         {
             ReinitializeGameplayForValidation();
             LoadValidationRoom(4,0x33);
-            // staticDungeonObjects.s has three ordered D2 carts. Their live
-            // slots can change: INTERAC $16 state0 deletes its related static
-            // slot and saves into the first free slot. Use a reordered live
-            // buffer so the default slot $00 cannot stand in for saved $02.
+            // D2 has three ordered carts. INTERAC $16 state0 reuses the first free slot, so reorder the
+            // buffer to distinguish saved $02 from default $00.
             ResetMinecartsForValidation(_runtimeState,[
                 new(0,0x35,0x68,0xb8,"data/ages/staticDungeonObjects.s:dungeon2StaticObjects"),
                 new(1,0x40,0x58,0xa8,"data/ages/staticDungeonObjects.s:dungeon2StaticObjects"),

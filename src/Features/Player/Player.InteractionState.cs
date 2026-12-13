@@ -33,7 +33,7 @@ public partial class Player
 				RespawnWaiting || RespawnRecovering ||
 				_fallingInHole || _drowning && _topDownDrownPhase >= 2)
 				return false;
-			// These controllers currently combine native request, state and
+			// these controllers currently combine native request, state and
 			// presentation phases. Do not guess their state from groundedness.
 			// A warp request does not change w1Link.state. Object dispatch
 			// owns fade/scroll eligibility; the requesting update can still
@@ -45,7 +45,7 @@ public partial class Player
 				_drowning && !_world.SideScrolling && _topDownDrownPhase == 0 ||
 				_companionRideControlled || _raftRideControlled)
 				throw new NotSupportedException("INTERAC$33 Link state gate reached a control mode whose native state boundary is not represented.");
-			// Pending death/grab/gale/state08 requests do not change state
+			// pending death/grab/gale/state08 requests do not change state
 			// until Link consumes them. Shock, normal item use, knockback,
 			// swimming, jumping and minecart riding are owned by linkState01.
 			// Minecart movement stays in w1Companion; Link can consume a
@@ -59,7 +59,7 @@ public partial class Player
 		try
 		{
 			if (!NativeNormalStateForInteraction) return;
-			// These owners publish wLinkForceState before Link consumes it.
+			// these owners publish wLinkForceState before Link consumes it.
 			if (_enemyGrabRequested || _galePending == 2 || _inventory.RuntimeState.ReadField("wLinkForceState")==8 || _sideScrollSquishPending ||
 				_topDownDrownPhase == 1 || ForcedRespawnRequested || _getItemStatePhase == 1)
 				return;

@@ -107,7 +107,7 @@ public sealed partial class ValidationRoot
             finally { actor.Free(); }
         }
         data.World.LoadRoom(0x98, 0);
-        // Counts from the source PNG cells with invert:false, independently of actors.tsv.
+        // counts from the source PNG cells with invert:false, independently of actors.tsv.
         foreach (var (subid, animation, opaque) in new[] { (2, 3, 104), (3, 6, 100), (0, 0x0e, 400) })
         {
             var actor = data.CreateActor(0x4f, subid, Vector2.Zero);
@@ -148,7 +148,7 @@ public sealed partial class ValidationRoot
                 root.CompleteBootToTitle(false);
                 StartSeasonsFileForValidation(root, batched);
                 var session = root._seasonsGameplay ?? throw new InvalidOperationException("Seasons selection did not start its new game.");
-                // Let Godot publish the new viewport/camera before inspecting
+                // let Godot publish the new viewport/camera before inspecting
                 // canvas transforms during many manually scheduled updates.
                 var preparedFrame=session.FrameCounter;
                 await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
@@ -224,7 +224,7 @@ public sealed partial class ValidationRoot
                                 }
                                 if ((restoredLightningBits & (1 << bit)) == 0)
                                 {
-                                    // The dummy renderer returns the initial upload after ImageTexture.SetImage.
+                                    // the dummy renderer returns the initial upload after ImageTexture.SetImage.
                                     using Image image = DisplayServer.GetName() == "headless"
                                         ? session.Room.RenderBackground() : session.Room.Texture.GetImage();
                                     byte[] pixels = image.GetData();
@@ -367,7 +367,7 @@ public sealed partial class ValidationRoot
                     previousDelay = remaining;
                 }
                 application.Step(3, Vector2.Up, batched: batched, afterUpdate: ObserveBoundaryDelay);
-                // Retained fractions and slow movement can leave an update at
+                // retained fractions and slow movement can leave an update at
                 // YH=$06. Only a subsequent YH<=$05 probe decrements the byte.
                 for (int update = 0; update < 8 && previousDelay != 0; update++)
                     application.Step(1, Vector2.Up, afterUpdate: ObserveBoundaryDelay);

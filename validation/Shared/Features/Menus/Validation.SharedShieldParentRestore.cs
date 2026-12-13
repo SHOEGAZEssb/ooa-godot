@@ -10,7 +10,7 @@ public sealed partial class ValidationRoot
         var player = root._scene.Player;
         var inventory = player.Inventory;
         player.ClearNativeItemParents(); entities.Clear();
-        // Earlier system fixtures mutate terrain; debug reconstruction reloads the source layout.
+        // earlier system fixtures mutate terrain; debug reconstruction reloads the source layout.
         rooms.ReloadCurrentRoomLayout();
         Vector2? dry = null;
         for (int y=24;y<104 && dry is null;y+=16)

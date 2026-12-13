@@ -103,7 +103,7 @@ public sealed partial class ValidationRoot
                 FailIf(!Current().SaveQuitScreen.SaveErrorVisible || !Current().Menus!.Pause.IsLeased ||
                     Current().Menus!.Inventory.LastSaveError != "injected Seasons store failure" || !Disk().SequenceEqual(beforeSave),
                     "A failed Seasons Save and Continue must retain the menu/lease, show the store error and preserve the committed generation.");
-                Press("attack"); // Acknowledges the error without another write.
+                Press("attack"); // acknowledges the error without another write.
                 FailIf(root._saveWriteRequests != 1 || Current().SaveQuitScreen.SaveErrorVisible,
                     "Acknowledging the shared save error must not retry or close the menu.");
                 Press("attack");
@@ -112,7 +112,7 @@ public sealed partial class ValidationRoot
                 FailIf(root._saveWriteRequests != 2 || (Committed().ReadField("wObtainedTreasureFlags") & 0x20) == 0,
                     "Retrying Seasons Save and Continue must commit through the common slot-store boundary.");
 
-                // Walk normally after the menu, then die away from the maintained checkpoint.
+                // walk normally after the menu, then die away from the maintained checkpoint.
                 Vector2 checkpoint = new(0x78, 0x48);
                 app.Step(4, Vector2.Right, batched: batched);
                 FailIf(Current().Link.PrecisePosition == checkpoint,

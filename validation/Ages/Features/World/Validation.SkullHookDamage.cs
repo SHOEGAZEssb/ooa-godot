@@ -30,7 +30,7 @@ public sealed partial class ValidationRoot
             int id = scenario.StartsWith("peahat") ? 0x3e : scenario == "fire" ? 0x39 : scenario == "moldorm" ? 0x4f : 0x34;
             int subid = scenario.StartsWith("red") ? 1 : 0;
             FailIf(!_entities.TrySpawnEnemy(id, subid, new Vector2(120, id == 0x4f ? 96 : 80), "Skull hook collision regression", out string error), error);
-            if (id == 0x4f) Step(); // Native spawner allocates head and two tail ENEMY slots.
+            if (id == 0x4f) Step(); // native spawner allocates head and two tail ENEMY slots.
             EnemyCharacter enemy = id switch
             {
                 0x34 => _entities.Entities<ZolCharacter>().Single(),
@@ -46,12 +46,12 @@ public sealed partial class ValidationRoot
             }
             if (enemy is FireKeeseCharacter fireBat)
             {
-                // First shoot past a native high-flying bat: its Z must exclude the hook.
+                // first shoot past a native high-flying bat: its Z must exclude the hook.
                 Step(fire: true);
                 var highHook = _entities.SwitchHook!.Item!;
                 for (int i = 0; !highHook.Finished && i < 80; i++) Step();
                 FailIf(fireBat.Health != 2 || !highHook.Finished, "Hook must pass beneath Fire Keese at native flight height.");
-                // Isolate the source torch-relighting state, whose Z=-6 permits item collisions.
+                // isolate the source torch-relighting state, whose Z=-6 permits item collisions.
                 fireBat.Position = new Vector2(120, 80);
                 typeof(FireKeeseCharacter).GetField("<ZFixed>k__BackingField", flags)!.SetValue(fireBat, -6 * 256);
                 typeof(FireKeeseCharacter).GetField("<State>k__BackingField", flags)!.SetValue(fireBat, 10);

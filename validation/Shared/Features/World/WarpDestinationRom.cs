@@ -2,7 +2,7 @@ using System.IO;
 
 namespace Oracles;
 
-// Stops at the native room-pack handoff after applyWarpDest_b04's lookup and branch.
+// stops at the native room-pack handoff after applyWarpDest_b04's lookup and branch.
 internal sealed class WarpDestinationRom : RomFixture
 {
     private readonly bool _ages;

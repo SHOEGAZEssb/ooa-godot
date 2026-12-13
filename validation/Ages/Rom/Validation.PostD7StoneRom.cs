@@ -15,7 +15,7 @@ public sealed partial class ValidationRoot
             var rom = new SomariaRom(_saveData, seed, _currentRoom, 2, 120, 72)
                 { HostilePartsEnabled = true };
             rom.InitializeLinkGameplay(); rom[0xcc8a] = rom[0xcc02] = 1;
-            // The invisible warp keeps essence.s state7's room-music gate;
+            // the invisible warp keeps essence.s state7's room-music gate;
             // MUS_DISASTER was queued by the preceding native cutscene.
             _sound.ClearActiveMusic(); _sound.PlayNativeSound(0x21); rom[0xcc35] = 0;
             var sounds = _sound.AttachPlayRequestAudit();

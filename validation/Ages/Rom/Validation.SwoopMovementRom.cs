@@ -16,7 +16,7 @@ public sealed partial class ValidationRoot
             _inventory.SetScriptedEquippedItems(0, 0);
             var owner = _entities.EntityAdapters<IRoomEntity>().Single(entity => entity.Node is SwoopBoss);
             F1Retain(owner); var boss = (SwoopBoss)owner.Node;
-            // Already-active source state and clear floor are explicit inputs.
+            // already-active source state and clear floor are explicit inputs.
             // $a2 also suppresses unrelated stomp debris/tile mutation.
             FillValidationRoom(0xa2);
             Vector2 link = kind == 0 ? test switch { 0 => new(72, 72), 1 => new(96, 96), 2 => new(112, 64), _ => new(120, 80) }

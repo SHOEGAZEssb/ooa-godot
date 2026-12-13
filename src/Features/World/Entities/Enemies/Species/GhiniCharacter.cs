@@ -120,7 +120,7 @@ internal partial class GhiniCharacter : EnemyCharacter
                 }
                 Visible = true; _spawnCollisionEnabled = true;
                 Accelerate();
-                AdvanceAnimation(); // The called gotoStateC tail animates before state8 animates again.
+                AdvanceAnimation(); // the called gotoStateC tail animates before state8 animates again.
                 break;
             case GhiniState.Wandering:
                 Move();

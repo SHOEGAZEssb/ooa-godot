@@ -1,6 +1,6 @@
 namespace Oracles;
 
-// Source-specific IDs retain their original values and dispatch domain.
+/// <summary>Enemy dispatch IDs from the Ages table. Shared handlers can have game-specific IDs.</summary>
 public static class AgesEnemyId
 {
     // constants/ages/enemies.s: ENEMY_RAMROCK_ARMS

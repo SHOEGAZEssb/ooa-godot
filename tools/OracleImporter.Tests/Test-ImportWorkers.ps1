@@ -1,4 +1,4 @@
-# Focused orchestration regression; run independently of the full ROM imports.
+# focused orchestration regression; run independently of the full ROM imports.
 $ErrorActionPreference = 'Stop'
 $workerScript = Join-Path $PSScriptRoot '..\Invoke-ImportWorkers.ps1'
 $temporary = Join-Path ([IO.Path]::GetTempPath()) `

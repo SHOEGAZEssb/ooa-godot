@@ -23,7 +23,7 @@ internal sealed class GroundTreasureRoomEntity(
         memory.SetWramByte(_address+2,checked((byte)treasureId));
         memory.SetWramByte(_address+3,checked((byte)treasureSubId));
         memory.SetWramByte(_address+0x0b,(byte)Entity.Record.Y); memory.SetWramByte(_address+0x0d,(byte)Entity.Record.X);
-        // Placed obj_DoubleValue writes XY only; objectCreateInteraction copies XYZ highs.
+        // placed obj_DoubleValue writes XY only; objectCreateInteraction copies XYZ highs.
         if(zHigh is byte value) memory.SetWramByte(_address+0x0f,value);
         Entity.SetNativeBirthZHigh(memory.ReadWramByte(_address+0x0f));
     }

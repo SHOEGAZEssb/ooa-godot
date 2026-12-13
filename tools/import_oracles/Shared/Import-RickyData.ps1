@@ -1,4 +1,4 @@
-# Common body/item mechanics; Ages' stateA departure is a separate content record.
+# common body/item mechanics; Ages' stateA departure is a separate content record.
 $code=Read-ImportText (Join-Path $Disassembly 'object_code/common/specialObjects/ricky.s')
 foreach ($guard in @(
     '(?s)rickyState5Substate0:.*?ld a,\$10.*?SPEED_c0.*?ld bc,-\$180.*?\$08.*?SPEED_200.*?ld c,\$19',

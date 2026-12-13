@@ -64,7 +64,7 @@ public sealed partial class ValidationRoot
                     "Actual statue contact must allocate, initialize and move once before the clamp checks.");
                 if (item.Room == 0x9e)
                 {
-                    // Original$14 center is tile Y+6; objectApplySpeed moves
+                    // original$14 center is tile Y+6; objectApplySpeed moves
                     // $0080 before objectPreventLinkFromPassing writes only yh.
                     float expectedY = 98-repeat*16+item.Fraction;
                     FailIf(_player.PrecisePosition != new Vector2(120+item.Fraction,expectedY),

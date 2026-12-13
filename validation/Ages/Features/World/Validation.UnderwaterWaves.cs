@@ -5,7 +5,7 @@ public sealed partial class ValidationRoot
 {
     private void ValidateUnderwaterWaves()
     {
-        // Literal source golden for the shared sine table also protects the
+        // literal source golden for the shared sine table also protects the
         // larger amplitudes used by the arrival and time-warp presentations.
         int[] sourceQuarter =
         [
@@ -19,7 +19,7 @@ public sealed partial class ValidationRoot
                 (sourceQuarter[index] == 0 ? 0 : sourceQuarter[index] - 1),
                 $"Imported screen wave coefficient ${index:x2} differs from bank1.s@sineWave.");
 
-        // Independently traced from bank1.s: multiplication high byte with
+        // independently traced from bank1.s: multiplication high byte with
         // amplitude $02 turns indices $0b-$34 into +1 and $4b-$74 into -1.
         for (int index = 0; index < 256; index++)
         {
@@ -64,7 +64,7 @@ public sealed partial class ValidationRoot
             FailIf(_roomView.UnderwaterWavePhase != ((_entities.FrameCounter - 0x10) & 0x7f),
                 "Returning from a menu must use the shared phase.");
 
-            // Use the real application object/scroll passes, including the
+            // use the real application object/scroll passes, including the
             // finisher's frozen destination and the following ordinary update.
             _transitions.BeginValidationScroll(_player, Vector2I.Right, 0x91);
             FailIf(_roomView.UnderwaterWaveActive,

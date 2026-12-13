@@ -19,7 +19,7 @@ public partial class ValidationRoot
             FailIf(!_player.IsCarryingObject || ball.State != 2 || ball.GrabSubstate != 1,
                 "$74 expiration fixture must reach and lift the ball through room collision geometry before the parent takes it.");
             if ((_entities.FrameCounter & 1) != 0) Step(1);
-            // Start immediately before the source's 180th even tick. This
+            // start immediately before the source's 180th even tick. This
             // isolates expiration rather than running a long survival fight.
             typeof(SmasherCharacter).GetProperty("ExpirationCounter",flags)!.SetValue(ball,179);
             Step(1);
@@ -54,7 +54,7 @@ public partial class ValidationRoot
             bool Completed() => _saveData.HasRoomFlag(4,0xb4,0x80);
             Step(2);
             var parent = _entities.Entities<SmasherCharacter>().Single(actor => !actor.IsBall);
-            parent.Health = 0; // Isolate lethal-state handoff; no fight/progression script.
+            parent.Health = 0; // isolate lethal-state handoff; no fight/progression script.
             Step(119);
             FailIf(parent.Counter1 != 1 || _entities.RoomEnemyCount != 1 || Completed() || !_entities.LinkCollisionsAndMenuDisabled,
                 "$74 death update119 must retain its count and keep the room incomplete with Link collision/menu locked.");
@@ -98,7 +98,7 @@ public partial class ValidationRoot
         void Step(Vector2 movement = default) =>
             StepGameplayUpdates(1, movement, [], [], batched: true);
         _saveData.SetRoomFlag(4,0xb4,0x80,false);
-        // Isolate entry from key-door progression: use its already-open flag.
+        // isolate entry from key-door progression: use its already-open flag.
         _saveData.SetRoomFlag(4,0xb3,0x02,true);
         LoadValidationRoom(4,0xb3); _player.WarpTo(new(200,136));
         FailIf(_currentRoom.IsSolid(_player.Position), "$4:$b3 Smasher approach must begin on actual floor.");
@@ -184,7 +184,7 @@ public partial class ValidationRoot
         parent.UpdateInitializationFrame(1, () => { }, () => null);
         ball.UpdateNormalFrame(Vector2.Zero,1,_ => true,() => { },_ => { });
         _player.WarpTo(new(100,88)); _player.Face(Vector2I.Left);
-        // Isolate the collision pass. Live approach/lift timing is covered by
+        // isolate the collision pass. Live approach/lift timing is covered by
         // ValidateCrownDungeonSmasherBraceletLoop, not repeated here.
         FailIf(!ballAdapter.TryUseBracelet(_player,Vector2I.Zero), "$74 collision fixture could not grab its ball.");
         ballAdapter.UpdateFrame(new(_player,1,false),[]);
@@ -347,7 +347,7 @@ public partial class ValidationRoot
             int health = _player.HealthQuarters;
             var db = new EnemyDatabase(AgesGameContent.AssetRoot); var random = new OracleRandom();
             var ball = new SmasherCharacter(); var parent = new SmasherCharacter();
-            // Isolate the ground ball; its linked parent does not run AI and
+            // isolate the ground ball; its linked parent does not run AI and
             // therefore cannot pick it up during this contact check.
             parent.InitializePending(db.ImportedEnemy(AgesEnemyId.Smasher,1), _currentRoom, new(120,88), random, 1);
             var world = new SmasherRoomEnvironment(_ => parent, () => { }, () => { },
@@ -547,7 +547,7 @@ public partial class ValidationRoot
                     actor.InitializePending(db.ImportedEnemy(AgesEnemyId.Smasher,0), room, new(120,88), random, slot);
                     return new SmasherSlotValidationEntity(actor, (self, frame) =>
                     {
-                        if (self.NativeSlot != 2) return; // Other slots only occupy the pool.
+                        if (self.NativeSlot != 2) return; // other slots only occupy the pool.
                         visits.Add(2);
                         if (self.State != 0) return;
                         self.UpdateInitializationFrame(frame.Counter, () => roomInitializations++, () =>
@@ -675,7 +675,7 @@ public partial class ValidationRoot
         foreach (int cancelAfter in new[] { 1, 7, 12 })
         {
             LoadValidationRoom(0,0x60);
-            // Isolate the item-parent lifecycle from the room's enemies.
+            // isolate the item-parent lifecycle from the room's enemies.
             _entities.Clear();
             _player.WarpTo(new(72,40));
             _inventory.GiveTreasure(TreasureId.Bracelet,1);
@@ -684,7 +684,7 @@ public partial class ValidationRoot
                 StepGameplayUpdates(count, Vector2.Zero, [], [], batched: batch);
             void BeginLift()
             {
-                // Fixture starts at the entity-to-bracelet handoff. Pickup
+                // fixture starts at the entity-to-bracelet handoff. Pickup
                 // reachability is separate from cancellation of this parent.
                 _player.BeginCarriedObjectPose();
                 typeof(BraceletController).GetMethod("BeginEntityLift", flags)!.Invoke(_bracelet, [_player, true]);
@@ -692,7 +692,7 @@ public partial class ValidationRoot
             BeginLift(); Step(cancelAfter);
             FailIf(!_player.IsCarryingObject || !_player.BraceletLiftCollisionsDisabled,
                 $"Bracelet cancellation fixture must still be lifting on update{cancelAfter}.");
-            _player.EndCarriedObjectPose(); // Native object expiration clears grab ownership.
+            _player.EndCarriedObjectPose(); // native object expiration clears grab ownership.
             Step(1);
             FailIf(_player.IsCarryingObject || _player.BraceletLiftCollisionsDisabled || _player.BraceletEntityOffset is not null,
                 "Cleared entity grab state must release the bracelet parent on its next application update.");
@@ -803,7 +803,7 @@ public partial class ValidationRoot
                     "$74 ball east of parent must knock parent west and reverse only reserved item C east.");
                 Ball(4);
                 FailIf(parent.Health != 4 || sounds != 1, "$74 parent invincibility must suppress repeated ball damage.");
-                parent.Health = 0; // Isolate lethal knockback priority without a whole fight.
+                parent.Health = 0; // isolate lethal knockback priority without a whole fight.
                 for (int i = 0; i < 16; i++) parent.UpdateNormalFrame(Vector2.Zero, 5+i, _ => true, () => { }, _ => { });
                 FailIf(parent.KnockbackCounter != 0 || parent.InvincibilityCounter != 16 || parent.IsDead ||
                     parent.Position != new Vector2(48,64) || parent.State != 8,
@@ -973,7 +973,7 @@ public partial class ValidationRoot
                 !record.Sprites.SequenceEqual(new[] { "spr_smasher" }) || !record.Animations.SequenceEqual(animations),
                 $"$74:${subid:x2} must retain shared base properties, all four parent poses and ball pose4.");
         }
-        // Independent source operands from object_code/ages/enemies/smasher.s.
+        // independent source operands from object_code/ages/enemies/smasher.s.
         FailIf(data.ExpirationEvenTicks != 180 || data.RespawnFrames != 60 || data.RespawnZ != -32 ||
             data.Gravity != 0x20 || data.WanderFrames != 60 || data.CarryFrames != 30 ||
             data.HopSpeedZ != -0xc0 || data.ThrowJumpSpeedZ != -0x1e0 ||

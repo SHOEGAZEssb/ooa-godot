@@ -20,7 +20,7 @@ public sealed partial class ValidationRoot
                 StepGameplayUpdates(1, Vector2.Zero, batched: batched);
             FailIf(maple.Stage != MapleEncounterStage.Flying || !maple.MainFlight,
                 "Maple $0e must reach its imported main flight before the book allocation comparison.");
-            // Declared collision overlap: compare this producer's allocation
+            // declared collision overlap: compare this producer's allocation
             // boundary, separately from a complete native Maple encounter.
             _player.WarpTo(maple.Position);
             var native = new SomariaRom(_saveData, _random.CaptureState(), _currentRoom, 0, (int)_player.Position.X, (int)_player.Position.Y);
@@ -52,7 +52,7 @@ public sealed partial class ValidationRoot
             _inventory.SetScriptedEquippedItems(0, 0);
             var maple = _entities.Entities<MapleEncounter>().Single();
             F1Retain(_entities.EntityAdapters<MapleEncounterRoomEntity>().Single());
-            // Isolate the book flight from Maple's later private exchange.
+            // isolate the book flight from Maple's later private exchange.
             // The declared companion boundary remains stationary in XY;
             // Link and the book use the real application/native object passes.
             F1Set(maple, "<Stage>k__BackingField", MapleEncounterStage.BookExchange);
@@ -65,7 +65,7 @@ public sealed partial class ValidationRoot
             native[0xd00a] = 0x80; native[0xd00c] = 0x40; native.InitializeLinkGameplay();
             native[0xd100] = 1; native[0xd101] = 0x0e;
             native.Word(0xd10a, 0x5080); native.Word(0xd10c, 0x18c0); native.Word(0xd10e, -0x1880);
-            // This flight comparison declares a stationary native companion.
+            // this flight comparison declares a stationary native companion.
             // Keep the real parent under its common companion mask as well;
             // the independent always-updating book remains admitted.
             _runtimeState.SetWramByte(AgesWramAddress.wDisabledObjects, 0x20); native[0xcc8a] = 0x20;

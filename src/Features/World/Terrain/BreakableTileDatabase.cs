@@ -1,6 +1,7 @@
 
 namespace Oracles;
 
+/// <summary>Combines tile and collision profile with the breaking source before applying a replacement.</summary>
 public sealed class BreakableTileDatabase
 {
     public string AssetRoot { get; }
@@ -117,6 +118,9 @@ public sealed class BreakableTileDatabase
     }
 }
 
+/// <summary>
+/// Distinguishes an unrecognized tile from a recognized break attempt that left the layout unchanged.
+/// </summary>
 public enum BreakableTileBreakStatus
 {
     NotBreakable,
@@ -124,6 +128,7 @@ public enum BreakableTileBreakStatus
     Broken
 }
 
+/// <summary>Retains the original tile and packed position for effects after replacement.</summary>
 public readonly record struct BreakableTileBreak(
     BreakableTileRecord Record,
     byte FormerTile,
@@ -162,8 +167,10 @@ public readonly record struct BreakableTileBreak(
     }
 }
 
+/// <summary>A collision profile and tile select a rule. The source mask then admits individual attacks.</summary>
 public readonly record struct BreakableTileRecord(int ActiveCollisions, int Tile, int Mode, int SourceMask, int Drop, int Effect, int Replacement, int RoomFlagAction, int GashaMaturity)
 {
+    /// <summary>The source is a bit index in the rule's mask.</summary>
     public bool AllowsSource(int source) => (SourceMask & (1 << source)) != 0;
 
     public byte ReplacementFor(OracleRoomData room, Vector2 tilePoint)

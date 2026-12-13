@@ -1,6 +1,9 @@
 
 namespace Oracles;
 
+/// <summary>
+/// A pending hit suppresses movement for that visit while the enemy pass still advances invincibility.
+/// </summary>
 public partial class KeeseCharacter : EnemyCharacter
 {
     internal override bool InitializationPending => !_initialized;

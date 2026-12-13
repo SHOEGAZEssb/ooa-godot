@@ -39,7 +39,7 @@ public sealed partial class ValidationRoot
                 if(seasons)FailIf(entities.Entities<StalfosCharacter>().Count!=4 || entities.RoomEnemyCount!=4 ||
                     entities.EntityAdapters<DungeonDoorRoomEntity>().Count()!=2 || chest.Position!=new Vector2(120,88),
                     "The $4:19 native root must construct four Stalfos, two shutters and its $57 map-chest watcher.");
-                // Isolate the chest's source gate inputs after proving root construction.
+                // isolate the chest's source gate inputs after proving root construction.
                 // Enemy AI/death timing and door scripts have separate ROM fixtures.
                 foreach(var other in entities.EntityAdapters<IRoomEntity>().Where(actor=>!ReferenceEquals(actor,chest)).ToArray())
                     entities.RetireEntity(other);
@@ -49,7 +49,7 @@ public sealed partial class ValidationRoot
                 int address=((0xd0+entities.InteractionSlots.RequireIndex(chest))<<8)|0x40;
                 var native=new BraceletRom(room,player.PrecisePosition,0,seasons?session!.Inventory.ActiveRing:_inventory.ActiveRing,game:game);
                 native.LoadSave(save);
-                // Room identity belongs to RoomSession; these raw WRAM bytes
+                // room identity belongs to RoomSession; these raw WRAM bytes
                 // are inputs for the native reference, not a second port owner.
                 native.SetNativeByte(memory.FieldAddress("wActiveGroup"),(byte)rooms.ActiveGroup);
                 native.SetNativeByte(memory.FieldAddress("wActiveRoom"),(byte)room.Id);
@@ -90,7 +90,7 @@ public sealed partial class ValidationRoot
                 memory.SetField("wDisabledObjects",2);native.SetNativeByte(memory.FieldAddress("wDisabledObjects"),2);Step(3);
                 memory.SetField("wDisabledObjects",0);native.SetNativeByte(memory.FieldAddress("wDisabledObjects"),0);
                 Step(29);FailIf(chest.Counter!=1 || room.Layout[packed]==0xf1,"The chest must remain hidden through wait update29.");
-                // Stage contact while the chest tile is still floor. The
+                // stage contact while the chest tile is still floor. The
                 // final state2 update must separate Link, preserving fractions.
                 var contact=chest.Position+new Vector2(0.25f,8.5f);
                 player.WarpTo(contact);native.Word(0xd00c,(int)(contact.X*256));native.Word(0xd00a,(int)(contact.Y*256));

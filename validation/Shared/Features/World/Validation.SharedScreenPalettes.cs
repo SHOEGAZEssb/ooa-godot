@@ -22,7 +22,7 @@ public sealed partial class ValidationRoot
             bytes.AddRange(colors.Source);
             bytes.AddRange(colors.Destination);
         }
-        // Independent clean-US ROM pointer walk: paletteTransitionSeasonData
+        // independent clean-US ROM pointer walk: paletteTransitionSeasonData
         // at $01:$4845, palette color words in bank $16.
         FailIf(bytes.Count != 4608 || Convert.ToHexString(SHA256.HashData(bytes.ToArray())) !=
                 "C7C69643D7814456CE79D886B48A4126D86B40DA47F787F52A8CB2A776D5868B",

@@ -32,11 +32,11 @@ public sealed partial class ValidationRoot
                 FailIf(_rooms.PendingTileGraphics != ((rom[0xcce0]-rom[0xccdf])&31),
                     context+": original push writes/graphics queue count differs.");
             });
-            Step(); // Publish this room's wall probes/reset contact clock before held input.
+            Step(); // publish this room's wall probes/reset contact clock before held input.
             for (int wait = 0; _pushBlocks.RemainingPushFrames != 1 && wait < 80; wait++) Step(push:true);
             FailIf(_pushBlocks.RemainingPushFrames != 1 || _pushBlocks.Active,
                 "Actual blue-block floor approach must stop one contact update before pushing$35.");
-            // Retain$bd at$d2, fill remaining slots with actual INTERAC$05:$80
+            // retain$bd at$d2, fill remaining slots with actual INTERAC$05:$80
             // effects. The original creation routine and native animation own
             // allocation/deletion; no reflected pool entries or fake timers.
             for (int index = 0; index < 13-free; index++)

@@ -20,7 +20,7 @@ public sealed partial class ValidationRoot
             Enumerable.Range(0, item == 0x11 ? 3 : 5).Where(option => (mask & 1 << option) != 0) : new[] { -1 })
         foreach (bool batched in RomHostSchedules(hostCase++))
         {
-            // Inventory dispatch separately checks both button routes. Rotate
+            // inventory dispatch separately checks both button routes. Rotate
             // the selected button while retaining every slot/mask/option.
             bool toA = ((allPositions ? slot : mask) & 1) != 0;
             var save = OracleSaveData.CreateStandardGame(OracleGame.Ages);
@@ -79,7 +79,7 @@ public sealed partial class ValidationRoot
             }
             else
             {
-                Step(1, 8); // Start is ignored while the panel grows.
+                Step(1, 8); // start is ignored while the panel grows.
                 Step(25);
                 FailIf(!_inventoryScreen.ItemSubmenuReady, context + ": panel failed to finish expansion.");
                 Step(1, 0x20); Step(); Step(1, 0x10); Step();
@@ -87,7 +87,7 @@ public sealed partial class ValidationRoot
                 FailIf(_inventoryScreen.ItemSubmenuActive || !_inventoryMenu.IsOpen ||
                     (toA ? _inventory.EquippedA : _inventory.EquippedB) != item,
                     context + ": Start confirmation failed to equip and retain inventory ownership.");
-                Step(1, button); Step(); // Return the parent to its original storage cell.
+                Step(1, button); Step(); // return the parent to its original storage cell.
                 Step(1, button); Step(26); Step(1, 8); Step(2);
                 FailIf(_inventoryScreen.ItemSubmenuActive || !_inventoryMenu.IsOpen,
                     context + ": repeated panel confirmation failed.");

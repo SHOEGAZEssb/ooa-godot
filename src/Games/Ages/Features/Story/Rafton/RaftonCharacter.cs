@@ -1,9 +1,7 @@
 
 namespace Oracles;
 
-/// <summary>
-/// INTERAC_RAFTON's script-owned directional animation and collision wrapper.
-/// </summary>
+/// <summary>INTERAC_RAFTON's script-owned directional animation and collision wrapper.</summary>
 internal sealed partial class RaftonCharacter : NpcCharacter
 {
     internal void InitializeRafton(

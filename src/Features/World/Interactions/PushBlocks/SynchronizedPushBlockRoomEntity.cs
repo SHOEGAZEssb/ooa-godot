@@ -25,7 +25,7 @@ internal sealed class SynchronizedPushBlockRoomEntity(PushBlockController actor,
             _initialized = true;
             Entity.StartNativeMovement(sourcePosition,angle,braceletLevel());
         }
-        // Native state0 falls through: initialize, move and decrement once.
+        // native state0 falls through: initialize, move and decrement once.
         Entity.Advance(FixedUpdateClock.UpdateDelta,player);
     }
     public ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns) =>

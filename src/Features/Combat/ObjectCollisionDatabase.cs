@@ -102,7 +102,7 @@ internal sealed class ObjectCollisionDatabase
         RoomEntityItemCollision.Bomb => ItemType(ItemId.Bomb),
         RoomEntityItemCollision.ThrownObject => ItemType(ItemId.Bracelet),
         RoomEntityItemCollision.Boomerang => ItemType(ItemId.Boomerang),
-        // Punch, sword beam and seed columns coincide in both itemCollisionTypes tables.
+        // punch, sword beam and seed columns coincide in both itemCollisionTypes tables.
         _ => (int)item
     };
     private static void CheckItem(int item)

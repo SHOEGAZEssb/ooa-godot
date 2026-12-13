@@ -67,7 +67,7 @@ public sealed partial class ValidationRoot
             StepGameplayUpdates(8, Vector2.Zero, batched: batched, afterUpdate: () => Compare());
             if (prerequisite && flags == 0)
             {
-                // Approach from real floor outside Ricky's A-button reach.
+                // approach from real floor outside Ricky's A-button reach.
                 _player.WarpTo(new(80, 82), recordSafe: false); _player.Face(Vector2I.Up);
                 native.Word(0xd00a, 82 * 256); native.Word(0xd00c, 80 * 256); native[0xd008] = native[0xd009] = 0;
                 FailIf(_collision.Collides(_player.Position) || _entities.FindTalkTarget(_player) is not null,

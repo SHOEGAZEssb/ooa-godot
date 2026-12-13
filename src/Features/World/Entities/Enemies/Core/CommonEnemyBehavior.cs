@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-// Published only after both clean builds verify the same native operands.
+// published only after both clean builds verify the same native operands.
 internal sealed class CommonEnemyBehavior
 {
     internal static CommonEnemyBehavior Shared { get; } = new();

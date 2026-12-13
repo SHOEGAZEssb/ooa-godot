@@ -1,9 +1,9 @@
-# Shared background DMA animation format; each game retains its own tracks.
+# shared background DMA animation format; each game retains its own tracks.
 foreach ($game in @('ages', 'seasons')) {
     $gameDestination = if ($game -eq 'ages') { $destination } else { Split-Path $previewDestination -Parent }
     $expectedHeaders = if ($game -eq 'ages') { 112 } else { 98 }
     $lastGroup = if ($game -eq 'ages') { 21 } else { 26 }
-# Expand the animation engine's three linked tables into address-independent
+# expand the animation engine's three linked tables into address-independent
 # records. Destinations are converted from VRAM addresses to the same signed
 # tile indices used by OracleRoomData's 128x128 tileset source images.
 $animationHeaderSource = Read-ImportLines (Join-Path $Disassembly "data\$game\animationGfxHeaders.s")
@@ -114,7 +114,7 @@ Write-GeneratedTable((Join-Path $animationDestination 'groups.tsv'),$states)
 
     foreach ($sheet in 1..3) { Copy-GeneratedFile "gfx/$game/gfx_animations_$sheet.png" "gfx/gfx_animations_$sheet.png" $gameDestination }
     if ($game -eq 'seasons') {
-        # Header $61 reads $0e tiles at gfx_animations_3+$f40: two tiles
+        # header $61 reads $0e tiles at gfx_animations_3+$f40: two tiles
         # beyond that symbol. Preserve the actual adjacent ROM bytes too.
         $pixels = [byte[]]::new(128 * 136)
         for ($tile = 0; $tile -lt 272; $tile++) {

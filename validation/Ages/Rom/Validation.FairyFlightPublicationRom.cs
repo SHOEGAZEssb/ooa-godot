@@ -5,7 +5,7 @@ public sealed partial class ValidationRoot
 {
     private void ValidateFairyFlightPublicationRom()
     {
-        // Source entry presets: ordinary hide/reveal, companion rescue/guide,
+        // source entry presets: ordinary hide/reveal, companion rescue/guide,
         // and the three reward fairies. Controller scripts are isolated here.
         foreach (var (subId, preset) in new[] { (0, 0), (0, 3), (3, 0x0f), (3, 0x14), (4, 0x11), (4, 0x12), (4, 0x13) })
         foreach (bool batched in new[] { false, true })

@@ -31,7 +31,7 @@ internal sealed class LinkSummonedArrival
         link.SetProcess(false);
     }
 
-    // The two room updates following the wave run the normal object dispatcher.
+    // the two room updates following the wave run the normal object dispatcher.
     internal bool Advance()
     {
         if (VisitingRoom) return false;

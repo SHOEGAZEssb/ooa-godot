@@ -25,7 +25,7 @@ public sealed partial class ValidationRoot
             ConfigureValidationRoomTiles((x, y) => (
                     x is 0 or 9 || y is 0 or 7 ? (byte)0xa0 : (byte)tile,
                     x is 0 or 9 || y is 0 or 7 ? (byte)0x0f : (byte)0), width: 10, height: 8);
-            // Partial obstacles require tile-edge sliding without making the
+            // partial obstacles require tile-edge sliding without making the
             // basin escapable. Native probes retain their preceding publication
             // for the terrain step and refresh before input movement.
             for (int y = 2; y < 6; y++)
@@ -63,14 +63,14 @@ public sealed partial class ValidationRoot
                         $"{context}: fixed XY/angle/speed/facing/ground state differs: runtime={_player.PrecisePosition}, native={expected}, velocity={Field("_topDownMovementAngle"):x2}/{Field("_topDownMovementSpeedRaw"):x2} vs {rom[0xd009]:x2}/{rom[0xd010]:x2}.");
                     FailIf(_runtimeState.ReadWramByte(0xd033) != rom[0xd033],
                         context + ": retained wall publication differs across terrain/input movement phases.");
-                    // Native Link observes cba0; this fixture does not execute
+                    // native Link observes cba0; this fixture does not execute
                     // the text renderer that emits the port's pause-message blips.
                     FailIf(!sounds.Requests.Where(id => id != SoundId.SndText).SequenceEqual(rom.Sounds),
                         context + ": gameplay sound request order differs.");
                     FailIf(RandomDiffers(initialRandom, rom[0xff94], rom[0xff95], rom.RandomCalls), context + ": shared RNG differs.");
                 });
             }
-            // Source SPEED_80 is exactly $0080 in the selected cardinal axis;
+            // source SPEED_80 is exactly $0080 in the selected cardinal axis;
             // QUICKSAND_RING rejects the terrain handler before any movement.
             Step();
             Vector2 push = OracleObjectMath.StrictCardinalVector((tile - 0x54) * 8) * 0.5f;

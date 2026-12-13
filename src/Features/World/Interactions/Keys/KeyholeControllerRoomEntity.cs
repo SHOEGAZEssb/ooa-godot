@@ -29,7 +29,7 @@ internal sealed class KeyholeControllerRoomEntity : IRoomEntity,
 
     public void UpdateDuringScreenTransition(RoomEntityFrame frame)
     {
-        // Only miscPuzzles_subid11 tests returnIfScrollMode01Unset before
+        // only miscPuzzles_subid11 tests returnIfScrollMode01Unset before
         // state0. Other handlers admit pending enabled$02 objects too.
         if (_record.Id == 0x90 && _record.SubId == 0x11 || Initialized || Finished) return;
         if (_rooms is null)

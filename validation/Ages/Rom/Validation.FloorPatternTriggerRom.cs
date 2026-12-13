@@ -5,10 +5,10 @@ public sealed partial class ValidationRoot
 {
     private void CompareFloorPatternTriggerRom()
     {
-        // Literal dungeonEvents.s $0f table; floor-change producers are declared.
+        // literal dungeonEvents.s $0f table; floor-change producers are declared.
         byte[][] pattern = [[0x43,0x45,0x64],[0x54,0x63,0x65],[0x44,0x53,0x55]];
         int fixture = 0;
-        foreach (int gate in new[] { 0,1,2 }) // Normal, text, DISABLE_INTERACTIONS.
+        foreach (int gate in new[] { 0,1,2 }) // normal, text, DISABLE_INTERACTIONS.
         foreach (bool batched in RomHostSchedules(fixture++))
         {
             ReinitializeGameplayForValidation(); LoadValidationRoom(4,0x79); _entities.Clear();
@@ -87,7 +87,7 @@ public sealed partial class ValidationRoot
             rom[address] = 1; rom[address+1] = 0x21; rom[address+2] = 0x0f;
             _transitions.BeginValidationScroll(_player,selected.Direction,selected.Target);
             rom.SetOutgoingInteractions(); rom[0xcd00] = 8;
-            // Incoming parser/Link scroll coordinates are excluded. A shared
+            // incoming parser/Link scroll coordinates are excluded. A shared
             // signal published after activation must survive outgoing deletion.
             _entities.SetTrigger(7,true); rom[0xcca0] = 0x80;
             StepGameplayUpdates(1,Vector2.Zero,batched:batched,afterUpdate:() =>

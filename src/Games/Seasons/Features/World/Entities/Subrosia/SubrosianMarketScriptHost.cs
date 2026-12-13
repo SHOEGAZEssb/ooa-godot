@@ -19,6 +19,6 @@ internal sealed class SubrosianMarketScriptHost(SubrosianMarketItem item, Season
         Session.Save.WriteField(purchases, (byte)(Session.Save.ReadField(purchases) | mask));
     }
 
-    // The slot reads var3d on script return, including scriptend inside buyItem.
+    // the slot reads var3d on script return, including scriptend inside buyItem.
     public override void ScriptEnded() { }
 }

@@ -13,7 +13,7 @@ public sealed partial class ValidationRoot
         foreach (bool batched in RomHostSchedules(hostCase1++))
         {
             if (textSpeed != 4 && kind != 0) continue;
-            // First free appraisal, paid new/duplicate, insufficient money,
+            // first free appraisal, paid new/duplicate, insufficient money,
             // and the hundredth appraisal. Native text thread drives the gate.
             var save = OracleSaveData.CreateStandardGame(OracleGame.Ages);
             save.SetTextSpeed(textSpeed);
@@ -35,7 +35,7 @@ public sealed partial class ValidationRoot
             bool completed = false;
             _ringMenu.OpenImmediatelyForValidation(RingMenuMode.Appraisal, () => completed = true);
             rom.OpenImmediately(4);
-            // State 0 clears the inventory name; the first shared gameplay
+            // state 0 clears the inventory name; the first shared gameplay
             // dispatch below opens the appraisal prompt on both sides.
             rom.AdvanceText();
             var sounds = _sound.AttachPlayRequestAudit();
@@ -74,21 +74,21 @@ public sealed partial class ValidationRoot
             Step(60);
             if (kind == 0)
             {
-                Step(1, 2); // First appraisal cannot be canceled without a box.
+                Step(1, 2); // first appraisal cannot be canceled without a box.
                 Step(60);
             }
-            Step(1, 1); // Select the unidentified ring.
-            Step(100); // Let the confirmation cursor become ready.
+            Step(1, 1); // select the unidentified ring.
+            Step(100); // let the confirmation cursor become ready.
             if (otherTextSpeeds)
             {
                 for (int limit = 0; limit < 1000 && !_dialogue.ChoiceCursorVisible; limit++) Step();
                 FailIf(!_dialogue.ChoiceCursorVisible, $"Appraisal kind={kind} speed={textSpeed} choice did not reach its bounded input gate.");
             }
-            Step(1, 1); // Confirm Yes; payment/reveal occurs after text closes.
+            Step(1, 1); // confirm Yes; payment/reveal occurs after text closes.
             Step(40);
             for (int limit = 0; limit < 1000 && _menuLifecycle.CurrentPhase == Phase.Open; limit++)
             {
-                // Repeated edges permit reveal/continuation/close; they cannot
+                // repeated edges permit reveal/continuation/close; they cannot
                 // bypass preparation, option or ordinary text closing updates.
                 Step(1, 1);
                 Step(1);
@@ -105,7 +105,7 @@ public sealed partial class ValidationRoot
                 $"Appraisal kind={kind} did not establish its independently traced payment/refund/count/removal result.");
             if (kind != 0)
             {
-                // Re-entry, No confirmation, and B cancellation retain the
+                // re-entry, No confirmation, and B cancellation retain the
                 // unidentified entry and cannot debit another appraisal fee.
                 if (kind != 3) _inventory.GiveUnappraisedRing(8);
                 rom.CopySave(_saveData);

@@ -55,7 +55,7 @@ internal sealed partial class BlackTowerEndingEvent
                 Screens.ApplyPalette(4,context.Rooms.BackgroundPalettes,context.Entities);
                 context.Transitions.BeginNativeBlackFade(false,delay:6);return;
             case 2:
-                // This counter runs concurrently with the fade, unlike the
+                // this counter runs concurrently with the fade, unlike the
                 // fade-gated byte counter in substate 0.
                 if(!DecrementWord(0xcbb3))return;
                 Write(0xcbc1,1);State=0;Write(0xcfde,context.Rooms.SaveData.IsLinkedGame?4:0);Write(0xcfdf,0);
@@ -118,7 +118,7 @@ internal sealed partial class BlackTowerEndingEvent
                             if(actor.SubId==3){context.Entities.AddEntity(new CreditsCompanionLoaderRoomEntity(context,actor.Position));break;}
                             if(actor.SubId==4){context.Entities.AddEntity(new CreditsLinkLoaderRoomEntity(context.Player,this,actor.Position,BeginCreditsSword));break;}
                             if(actor.SubId!=0x64)throw new NotSupportedException($"Credits SPECIALOBJECT loader $a8:${actor.SubId:x2}.");
-                            // This interaction writes the special-object slot and
+                            // this interaction writes the special-object slot and
                             // deletes itself when the interaction pass reaches it.
                             context.Entities.AddEntity(new CreditsLinkLoaderRoomEntity(context.Player,this,actor.Position));break;
                         case 0x6b:

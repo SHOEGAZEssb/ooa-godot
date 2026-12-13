@@ -75,7 +75,7 @@ internal sealed class BlackTowerBlockingVillagerRoomEntity : BlackTowerNpcRoomEn
         script.Advance(frame.Player);
         if (script.HasState)
         {
-            // One animate call, plus one at SPEED_100 while counter2 != 0.
+            // one animate call, plus one at SPEED_100 while counter2 != 0.
             Entity.AdvanceAnimationUpdates(script.MovementCounter != 0 ? 2 : 1);
             return;
         }

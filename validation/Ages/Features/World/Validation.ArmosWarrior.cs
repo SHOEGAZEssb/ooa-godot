@@ -58,7 +58,7 @@ public sealed partial class ValidationRoot
             int[] childSlots = Enumerable.Range(0,16).Except(reservedEnemies.ReservedSlots()).Take(3).ToArray();
             int randomBefore = _entities.RandomCalls;
             Step();
-            // Source spawns all three children before deleting the spawner.
+            // source spawns all three children before deleting the spawner.
             // updateEnemies only visits child slots above its current cursor
             // in this pass; lower slots freed after scrolling wait one pass.
             FailIf(!_entities.Entities<ArmosWarriorActor>().Select(actor=>actor.State)
@@ -118,7 +118,7 @@ public sealed partial class ValidationRoot
             Vector2 away = (predicted - sword.Position).Normalized();
             Vector2 goal = predicted + away * 40;
             goal = new(Math.Clamp(goal.X, 32, 207), Math.Clamp(goal.Y, 32, 143));
-            // Reposition through the arena center periodically so repeated
+            // reposition through the arena center periodically so repeated
             // throws cannot pin this walking strategy against a wall.
             if (i % 1800 >= 1700) goal = new Vector2(120, 88);
             Vector2 delta = goal - _player.Position;
@@ -146,7 +146,7 @@ public sealed partial class ValidationRoot
         _dialogue.Close();
         _inventory.GiveTreasure(TreasureId.Sword, 1);
         _inventory.EquipA(TreasureId.Sword);
-        _inventory.ApplyDamage(4); // Keep sword beams out of this melee timing regression.
+        _inventory.ApplyDamage(4); // keep sword beams out of this melee timing regression.
         for (int i = 0; !body.Dying && i < 6000; i++)
         {
             Vector2 delta = body.Position - _player.Position;
@@ -154,7 +154,7 @@ public sealed partial class ValidationRoot
             if (delta.Length() <= 26)
                 _player.Face(Math.Abs(delta.X) > Math.Abs(delta.Y) ? new Vector2I(Math.Sign(delta.X), 0) : new Vector2I(0, Math.Sign(delta.Y)));
             int previousHealth = body.Health;
-            // Let each swing finish before chasing and attacking again.
+            // let each swing finish before chasing and attacking again.
             Step(movement: move, fire: delta.Length() <= 26 && !_player.IsAttacking);
             if (body.Health != previousHealth)
             {

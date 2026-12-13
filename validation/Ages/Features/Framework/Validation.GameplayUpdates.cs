@@ -7,7 +7,7 @@ public sealed partial class ValidationRoot
     private ApplicationValidationFixture? _applicationFixture;
     private ApplicationValidationFixture Application => _applicationFixture ??= new(this);
 
-    // Test convenience aliases belong here, rather than on the production host.
+    // test convenience aliases belong here, rather than on the production host.
     private AgesWorldData _world => _rooms.World;
     private OracleRoomData _currentRoom
     {
@@ -45,9 +45,8 @@ public sealed partial class ValidationRoot
         if (clearEntities) _entities.Clear();
     }
 
-    // Observation only: CaptureState also clones the 256-byte placement buffer.
-    // These comparisons never inspect or restore that buffer. Keep reads tied
-    // to the authoritative RNG fields without a reflection lookup per update.
+    // read RNG fields directly to avoid cloning CaptureState's unused 256-byte placement buffer each
+    // update.
     [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_rng1")]
     private static extern ref byte ValidationRng1(OracleRandom owner);
     [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_rng2")]
@@ -60,13 +59,8 @@ public sealed partial class ValidationRoot
 
     private void DrainRetiredValidationNodes()
     {
-        // RoomEntityManager removes retired actors from their parent before
-        // QueueFree. A synchronous matrix can replace hundreds of sessions
-        // without returning to the engine's deletion queue; those orphaned
-        // script instances then root the discarded worlds/controllers.
-        // At this reset boundary their updates and the old scene are finished.
-        // Free only parentless nodes ALREADY queued for deletion. Never touch
-        // live orphan fixtures or change retirement during a gameplay update.
+        // synchronous resets can strand retired actors until Godot drains QueueFree. After teardown, free
+        // only parentless nodes already queued for deletion. Live orphan fixtures must survive.
         ulong[] orphans = ValidationNodeLifetime.OrphanIds();
         int drained = 0;
         foreach (ulong id in orphans)
@@ -80,9 +74,7 @@ public sealed partial class ValidationRoot
             GD.Print($"VALIDATION_DRAIN reset={_validationMemoryResetCount} orphans={orphans.Length} freed={drained}");
     }
 
-    // Feed explicit host samples to the actual application scheduler and
-    // complete gameplay loop. Godot's native just-pressed flags otherwise
-    // persist across synchronous validation calls within one host frame.
+    // supply host samples explicitly because Godot retains just-pressed flags across synchronous updates.
     private void StepGameplayUpdates(int updates, Vector2 movement,
         string[]? held = null, string[]? pressed = null, bool batched = false,
         Action? afterUpdate = null) =>

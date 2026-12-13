@@ -70,7 +70,7 @@ internal partial class MoblinBoomerangProjectile : TransitionOffsetNode2D
         }
         if (!_returning)
         {
-            // State 1 checks the current quarter-tile collision and decrements
+            // state 1 checks the current quarter-tile collision and decrements
             // counter1 before changing speed or applying movement.
             bool blocked = _room.HasSimpleCollision(Position);
             if (!blocked && _counter != 0) _counter--;

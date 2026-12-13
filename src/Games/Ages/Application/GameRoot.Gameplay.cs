@@ -146,7 +146,7 @@ public partial class GameRoot : IGameplayObjectPhases, IGameplayForegroundPhases
         {
             foreach (bool step in _entities.PrepareResources())
                 yield return step;
-            // Stop here until CUTSCENE_PREGAME_INTRO completes. No room
+            // stop here until CUTSCENE_PREGAME_INTRO completes. No room
             // objects exist and no original game update has run in this graph.
             yield return true;
         }
@@ -172,7 +172,7 @@ public partial class GameRoot : IGameplayObjectPhases, IGameplayForegroundPhases
         if (!useSavedSpawn && !useDebugSavestate)
             spawn = FindSpawn();
         _player.Initialize(_playerWorld, _inventory, spawn, _random);
-        // Restore live bytes after Link initialization has cleared its transient parents.
+        // restore live bytes after Link initialization has cleared its transient parents.
         debugSavestate?.RestoreLiveState(_saveData, _runtimeState, _random, _entities);
         if (useSavedSpawn)
         {
@@ -217,7 +217,7 @@ public partial class GameRoot : IGameplayObjectPhases, IGameplayForegroundPhases
         } while (!GameplayPrepared && budget.Elapsed.TotalMilliseconds < BootWorkBudgetMilliseconds);
         if (_loadingSavedGame && GameplayPrepared)
         {
-            // Resource preparation has no original updates. Commit entry and
+            // resource preparation has no original updates. Commit entry and
             // placement once, then let the next application update run play.
             while (_gameplayPreparation.MoveNext()) { }
             _gameplayPreparation.Dispose();
@@ -289,10 +289,10 @@ public partial class GameRoot : IGameplayObjectPhases, IGameplayForegroundPhases
 
     GameplayObjectUpdateMode IGameplayForegroundPhases.BeforeObjects(double delta)
     {
-        // Retain the caller's eligibility even when its handler selects a new
+        // retain the caller's eligibility even when its handler selects a new
         // native stage or an interaction suspends this object pass.
         bool statusBarUpdatesDisabled=_roomEvents.StatusBarUpdatesDisabled;
-        // The shared arrival palette runs before whichever main-thread
+        // the shared arrival palette runs before whichever main-thread
         // handler is selected, including a newly requested native cutscene.
         _objectArrivalPaletteAdvanced = !_roomEvents.DisablesLink && !_player.NativeCutsceneControlled &&
             !_transitions.NativePaletteFadeActive && _transitions.AdvanceStandingArrivalPaletteBeforeObjects(delta);
@@ -325,7 +325,7 @@ public partial class GameRoot : IGameplayObjectPhases, IGameplayForegroundPhases
 
     bool IGameplayObjectPhases.PrepareObjectUpdate(double delta)
     {
-        // A cutscene selected before this pass starts its palette next update.
+        // a cutscene selected before this pass starts its palette next update.
         if (!_objectPass.NativeCutsceneOwnedUpdate && _transitions.AdvanceRoomLoadBeforeObjects(delta))
             return false;
         if (!_objectPass.ArrivalOwnsUpdate && !IsTransitioning && !_objectPass.ToggleOwnedUpdate && !_roomEvents.OwnsGameLogic)
@@ -353,7 +353,7 @@ public partial class GameRoot : IGameplayObjectPhases, IGameplayForegroundPhases
     bool IGameplayObjectPhases.HandleSpecialLinkUpdate() => _objectPass.InitializingArrival;
     void IGameplayObjectPhases.AfterLinkUpdate() => _roomEvents.UpdateSpecialObjects();
 
-    // A native cutscene can still dispatch Link's live state-$0a arrival.
+    // a native cutscene can still dispatch Link's live state-$0a arrival.
     bool IGameplayObjectPhases.AdvanceWarpEffects => !_objectArrivalPaletteAdvanced &&
         (!_objectPass.NativeCutsceneOwnedUpdate ||
          _transitions.LinkArrivalActive && !_roomEvents.DisablesLink && !_player.NativeCutsceneControlled);
@@ -466,7 +466,7 @@ public partial class GameRoot : IGameplayObjectPhases, IGameplayForegroundPhases
             }
         }
 
-        // The camera likewise observes the final post-object Link position.
+        // the camera likewise observes the final post-object Link position.
         // AgesRoomTransitionController.Update still advances active warps and
         // scrolls at its normal point; this inactive-only sample prevents a
         // platform displacement from appearing one application update late.
@@ -582,7 +582,7 @@ public partial class GameRoot : IGameplayObjectPhases, IGameplayForegroundPhases
                 ReleaseGameplayScene(immediate: true);
         }
 
-        // A previous session may have queued roots for the end of the host
+        // a previous session may have queued roots for the end of the host
         // frame. Remove them before constructing the new ownership graph.
         foreach (Node child in GetChildren())
         {
@@ -648,7 +648,7 @@ public partial class GameRoot : IGameplayObjectPhases, IGameplayForegroundPhases
             PlayNayruApproachMusic();
         }
 
-        // All other room assignments are suppressed until an intro
+        // all other room assignments are suppressed until an intro
         // interaction explicitly changes the active track.
     }
 
@@ -685,7 +685,7 @@ public partial class GameRoot : IGameplayObjectPhases, IGameplayForegroundPhases
 
     private PreparedBootData PrepareAgesBootData(string[] images)
     {
-        // These constructors parse immutable managed records only. Scene
+        // these constructors parse immutable managed records only. Scene
         // nodes, images, texture uploads and gameplay stay on the main thread.
         _ = LinkItemDatabase.For(AgesGameContent.AssetRoot);
         _ = SideScrollPlayerDatabase.For(AgesGameContent.AssetRoot);

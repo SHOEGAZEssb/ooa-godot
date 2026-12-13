@@ -1,4 +1,4 @@
-# Shared enemy mechanics must not depend on a game's species or boss bundle.
+# shared enemy mechanics must not depend on a game's species or boss bundle.
 # Check selected source and compiled instruction operands before sharing data.
 $commonEnemyRows = $null
 $shooterPath = Join-Path $Disassembly 'object_code\common\enemies\fireballShooter.s'

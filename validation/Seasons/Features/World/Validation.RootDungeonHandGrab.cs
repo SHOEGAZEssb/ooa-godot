@@ -44,7 +44,7 @@ public sealed partial class ValidationRoot
                         "The source falling arrival must release the hand owner and restore visible Link/warp admission.");
                     s.Dialogue.Close();app.Step(4,Vector2.Zero,batched:batched);
                 }
-                // The same real contact remains usable after either teardown.
+                // the same real contact remains usable after either teardown.
                 s.DebugTravel(4,0x17);s.Link.WarpTo(new(120,88));
                 for(int tick=0;tick<600&&!s.Link.WallmasterGrabPending;tick++)app.Step(1,Vector2.Zero,batched:batched);
                 FailIf(!s.Link.WallmasterGrabPending,"A repeated room visit must construct a fresh four-hand controller and admit another grab.");

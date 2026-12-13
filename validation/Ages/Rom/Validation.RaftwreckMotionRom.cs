@@ -93,7 +93,7 @@ public sealed partial class ValidationRoot
             {
                 var spec=sourceMotion.SingleOrDefault(spec=>spec.Index==source.CommandIndex);
                 return spec.Counter==0?null:(spec.Speed,spec.Angle,owner.PrecisePosition);
-            },comparePositions:false); // Native controller comparison below includes oscillation between moves.
+            },comparePositions:false); // native controller comparison below includes oscillation between moves.
             _roomEvents.CommandTraceSink=trace;
             _runtimeState.SetWramByte(AgesWramAddress.wWarpsDisabled,1);
             var randomStart=_random.CaptureState();
@@ -103,12 +103,12 @@ public sealed partial class ValidationRoot
             {
                 native.InitializeLinkGameplay();native[0xd100]=3;native[0xd101]=0x13;native[0xd108]=3;
                 native.Word(0xd10a,0x7680);native.Word(0xd10c,0x6040);
-                native.UpdateGameplay(0,0,0xff,0); // Original SPECIALOBJECT_RAFT state0.
+                native.UpdateGameplay(0,0,0xff,0); // original SPECIALOBJECT_RAFT state0.
                 native.Word(0xd00a,0x7140);native.Word(0xd00c,0x60c0);
             }
             const int at=0xd240;native[at]=1;native[at+1]=0x9b;native.AdvanceInteractions();
             var soundRequests=_sound.AttachPlayRequestAudit();
-            // Both original controllers reach the installed-script boundary
+            // both original controllers reach the installed-script boundary
             // at centered X$50. Surrounding mounted Link setup is separate.
             if(!complete)
             {

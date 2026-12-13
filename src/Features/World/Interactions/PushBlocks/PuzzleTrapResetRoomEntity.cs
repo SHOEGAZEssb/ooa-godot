@@ -33,7 +33,7 @@ internal sealed partial class PuzzleTrapResetRoomEntity(PuzzleTrapResetRecord da
         if (Counter != 0) return;
         if (State == 2)
         {
-            _locked = false; // Source clears both bytes before requesting the warp.
+            _locked = false; // source clears both bytes before requesting the warp.
             warp(data.Warp);
             return;
         }
@@ -59,7 +59,7 @@ internal sealed partial class PuzzleTrapResetRoomEntity(PuzzleTrapResetRecord da
                 // Retain the actual WRAM byte rather than inventing a wall.
                 if (runtime.ReadWramByte(0xce00 + target) == 0) return false;
                 if ((i & 1) != 0) continue;
-                // Near probes read the corresponding layout-page byte even
+                // near probes read the corresponding layout-page byte even
                 // outside wRoomLayout. $cff0-$cfff belongs to script scratch;
                 // a zero byte skips the far probe, just as a zero edge tile.
                 if (runtime.ReadWramByte(0xcf00 + target) == 0) i++;

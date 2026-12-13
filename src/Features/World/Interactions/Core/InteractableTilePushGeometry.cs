@@ -1,9 +1,7 @@
 
 namespace Oracles;
 
-/// <summary>
-/// Shared Link-to-metatile geometry used by original interactable-tile push handlers.
-/// </summary>
+/// <summary>Shared Link-to-metatile geometry used by original interactable-tile push handlers.</summary>
 internal static class InteractableTilePushGeometry
 {
     public static bool TryGetCardinalInput(Vector2 input, out Vector2I direction)

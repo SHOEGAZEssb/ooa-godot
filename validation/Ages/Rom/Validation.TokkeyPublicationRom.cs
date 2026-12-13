@@ -4,7 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
-    // Independently traced scripts.s desk helpers and scriptHelper.s lesson:
+    // independently traced scripts.s desk helpers and scriptHelper.s lesson:
     // SPEED_180 is retained across both calls to each four-command helper.
     private static readonly (int Line,int Speed,int Angle,int Frames)[] TokkeySourceMoves =
     [
@@ -38,7 +38,7 @@ public sealed partial class ValidationRoot
             runner.Start([command with{Source=command.Source with{CommandIndex=0}},
                 new CutsceneWaitCommand(command.Source with{CommandIndex=1,Opcode="wait"},255)]);
             runner.SetInitialMotionRegisters("Tokkey",move.Speed,move.Angle);runner.AdvanceFrame();
-            // Declare the installed C2 boundary in animation-neutral state4.
+            // declare the installed C2 boundary in animation-neutral state4.
             // Its post-motion native barrier is original stubScript; runtime
             // waits. Only no-motion/C2 is compared after that boundary.
             native[at+4]=4;native[at+6]=0;native[at+7]=(byte)move.Frames;
@@ -81,7 +81,7 @@ public sealed partial class ValidationRoot
             var save=OracleSaveData.CreateStandardGame(OracleGame.Ages);save.SetLinkName("Link");
             save.SetGlobalFlag(AgesGlobalFlag.PregameIntroDone);save.SetGlobalFlag(GlobalFlag.IntroDone);
             InitializeTransientSession(save);
-            // A released host key can remain just-pressed until Godot's next
+            // a released host key can remain just-pressed until Godot's next
             // frame. Explicit original-update samples must ignore that edge.
             Godot.Input.ActionPress("inventory");Godot.Input.ActionRelease("inventory");
             FailIf(!Godot.Input.IsActionJustPressed("inventory"),"Tokkey fixture must exercise a stale host inventory edge.");

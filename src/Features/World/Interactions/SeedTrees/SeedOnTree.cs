@@ -137,7 +137,7 @@ internal partial class SeedOnTree : TransitionOffsetNode2D
         if (_inventory?.HasTreasure(
                 TreasureId.SeedSatchel) != true)
         {
-            // The original clears this part's collision before showing TX_0035.
+            // the original clears this part's collision before showing TX_0035.
             // It stays on the tree and is recreated on the next room parse.
             if (_controller.TryClaimNoSatchelMessage())
             {

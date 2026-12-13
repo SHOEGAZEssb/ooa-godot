@@ -159,7 +159,7 @@ internal sealed partial class MooshCompanionRoomEntity : TransitionOffsetNode2D,
     private ComponentInputEdge _itemEdge;
     private bool _chargePaletteActive;
     private bool _finished;
-    // The native state/substate union also receives writes from scripts and items.
+    // the native state/substate union also receives writes from scripts and items.
     private MooshCompanionPhase _phase
     {
         get => _runtime.SpecialObjectSlotState switch
@@ -561,7 +561,7 @@ internal sealed partial class MooshCompanionRoomEntity : TransitionOffsetNode2D,
         else if (_gravityDelay > 0)
         {
             _gravityDelay--;
-            // State $08 substate $01 writes $0f before calling
+            // state $08 substate $01 writes $0f before calling
             // companionUpdateDirectionAndAnimate, freezing the flutter frame
             // while var39 delays gravity unless the direction changes.
             _animation.SetFrameCounter(0x0f);
@@ -688,7 +688,7 @@ internal sealed partial class MooshCompanionRoomEntity : TransitionOffsetNode2D,
     {
         if (_runtime.ReadWramByte(0xd105) == 0)
         {
-            // The B-button update only changes Moosh to state $06. On the
+            // the B-button update only changes Moosh to state $06. On the
             // following companion pass, substate 0 performs the dismount,
             // saves both respawn anchors, and selects animation $01+direction.
             _runtime.SetWramByte(0xd105, 1);

@@ -11,13 +11,13 @@ public sealed partial class ValidationRoot
             ReinitializeGameplayForValidation();
             _saveData.SetRoomFlag(4,0x90,OracleSaveData.RoomFlagItem,collected);
             LoadValidationRoom(4,0x90); _entities.Clear();
-            // Actual scroll activation clears shared room variables before
+            // actual scroll activation clears shared room variables before
             // parsing. The isolated manager call below does not own that clear.
             _rooms.SetLoadedRoom(4,_currentRoom);
             var seed = _random.CaptureState();
             var rom = new SomariaRom(_saveData,seed,_currentRoom,0,200,136);
             rom.InitializeLinkGameplay(); rom.InitializeLinkWalkingAnimation();
-            // Declare frozen outgoing ENEMY capacity; exclude enemy producers.
+            // declare frozen outgoing ENEMY capacity; exclude enemy producers.
             foreach (int slot in Enumerable.Range(0,16)) _entities.EnemySlots.Reserve(slot);
             for (int slot = 0; slot < 16; slot++)
             {
@@ -44,7 +44,7 @@ public sealed partial class ValidationRoot
             int expectedCount = free-(collected && free >= 3 ? 1 : 0);
             FailIf(actors.Length != native.Length || actors.Length != expectedCount,
                 $"Original cube/chest/flame parser$4:$90, item={collected}, free={free}: actor count={actors.Length}/{native.Length}, expected={expectedCount}.");
-            // Original mainData.s order: cube, sensor, chest, then four flames.
+            // original mainData.s order: cube, sensor, chest, then four flames.
             (int Id,int Sub,int X,int Y)[] rows = [(0x19,0,0x68,0x38),(0x21,3,0x48,0x78),(0x21,0x12,0x48,0x88),
                 (0x1a,0,0x38,0x5e),(0x1a,0,0x58,0x5e),(0x1a,0,0x38,0x7e),(0x1a,0,0x58,0x7e)];
             for (int index = 0; index < actors.Length; index++)

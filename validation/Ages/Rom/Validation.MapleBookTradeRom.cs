@@ -102,7 +102,7 @@ public sealed partial class ValidationRoot
             _player.EndCutsceneControl(); _player.WarpTo(new(80, 80));
             _inventory.GiveTreasure(TreasureId.TradeItem, 8); _saveData.SetMapleState(0x38);
             SomariaPrivate<MapleEncounterState>(maple, "_encounter").ObjectsDisabled = true;
-            // Declare a stationary companion while comparing state7's checked
+            // declare a stationary companion while comparing state7's checked
             // allocation, source slot cursor and the independent $60 owner.
             _runtimeState.SetWramByte(AgesWramAddress.wDisabledObjects, 0x21);
             _runtimeState.SetWramByte(AgesWramAddress.wMenuDisabled, 1);

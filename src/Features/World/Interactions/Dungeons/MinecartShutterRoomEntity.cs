@@ -2,10 +2,8 @@
 namespace Oracles;
 
 /// <summary>
-/// INTERAC_DOOR_CONTROLLER subids $00 and $0c-$0f for layout minecart
-/// shutters $7c-$7f. The one-shot subid $00 opens the door ahead of a moving
-/// cart; the layout directional controller runs its yielding native script,
-/// closes once after the cart clears the doorway, and deletes itself.
+/// For shutters $7c-$7f, subID $00 opens ahead of the cart. The layout's $0c-$0f script closes once after
+/// it passes.
 /// </summary>
 internal sealed partial class MinecartShutterRoomEntity : Node2D,
     IRoomEntity, IFixedRoomEntity, IRoomEntityLifetime,
@@ -77,7 +75,7 @@ internal sealed partial class MinecartShutterRoomEntity : Node2D,
         RoomEntityFrame frame,
         ICollection<RoomEntitySpawn> spawns)
     {
-        // These gates precede the shared INTERAC$1e state dispatcher.
+        // these gates precede the shared INTERAC$1e state dispatcher.
         // Palette mode holds state2 only; closing remains eligible.
         if (frame.SwitchHookState == 2 ||
             _state is MinecartShutterState.ReadyToOpen or MinecartShutterState.OpeningInterleaved && _paletteFadeActive())
@@ -113,7 +111,7 @@ internal sealed partial class MinecartShutterRoomEntity : Node2D,
                 return;
 
             case MinecartShutterState.SelectTrack:
-                // The script's jumptable_memoryaddress also yields. It selects
+                // the script's jumptable_memoryaddress also yields. It selects
                 // this branch once, not again when another opener changes it.
                 _state = IsOpenTrack() ? MinecartShutterState.CallClearanceCheck : MinecartShutterState.WaitingForCartCollision;
                 return;
@@ -167,7 +165,7 @@ internal sealed partial class MinecartShutterRoomEntity : Node2D,
                 return;
 
             case MinecartShutterState.ReadyToClose:
-                // The shared native state3 accepts ITEM$18's solid tile$da
+                // the shared native state3 accepts ITEM$18's solid tile$da
                 // before collision, allowing the shutter to displace it.
                 if (_room.GetMetatile(Position) != 0xda && _room.IsSolid(Position))
                 {

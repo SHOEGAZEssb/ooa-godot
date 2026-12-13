@@ -16,7 +16,7 @@ public sealed partial class ValidationRoot
             for (int repeat = 0; repeat < 2; repeat++)
             {
                 _entities.Clear();
-                // Occupy native part slot 0: encounter item indices 0/1 must
+                // occupy native part slot 0: encounter item indices 0/1 must
                 // use actual pages $d1/$d2, not their encounter-local indices.
                 _entities.Spawn<ItemDropEffect>(new ItemDropSpawn(0x02, new(24, 40)));
                 var encounter = new MapleEncounterState(_runtimeState) { ObjectsDisabled = true };

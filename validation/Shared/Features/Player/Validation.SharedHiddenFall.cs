@@ -54,7 +54,7 @@ public sealed partial class ValidationRoot
             Set("wLinkStateParameter", 0xcc51, 3); Step();
             FailIf(native[0xd005] != 4 || player.PrecisePosition != new Vector2(88.25f, 64.5f) || !player.Visible || player.PatchCollisionsEnabled,
                 "State02 parameter3 must select substate4, preserve coordinate lows and disable collisions without hiding yet.");
-            // The active substate does not re-read the parameter union.
+            // the active substate does not re-read the parameter union.
             Set("wLinkStateParameter", 0xcc51, 2); Step(5);
             object owner = new();
             switch (handoff)
@@ -72,11 +72,11 @@ public sealed partial class ValidationRoot
             Set("wDisabledObjects", 0xcc8a, 0x81);
             if (handoff == 0)
             {
-                // A raw zero counter wraps; a private36-update timer would hide too early.
+                // a raw zero counter wraps; a private36-update timer would hide too early.
                 memory.SetWramByte(0xd020, 0); native[0xd020] = 0; Step(40);
                 FailIf(!player.Visible || native[0xd020] != 0xd8,
                     "Hidden-fall dispatch must consume the live wrapping animation counter.");
-                // A raw marker ends animation on the next visit, without advancing the cursor.
+                // a raw marker ends animation on the next visit, without advancing the cursor.
                 memory.SetWramByte(0xd021, 0x80); native[0xd021] = 0x80; Step(4);
                 FailIf(player.Visible || native[0xd004] != 2 || native[0xd005] != 4,
                     "Completed parameter3 must remain hidden without respawn/damage while no request exists.");

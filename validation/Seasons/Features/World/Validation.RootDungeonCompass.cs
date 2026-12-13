@@ -12,7 +12,7 @@ public sealed partial class ValidationRoot
                 var s=root._seasonsGameplay!;var app=new ApplicationValidationFixture(root);
                 s.DebugTravel(4,0x0e);s.Memory.SetField("wDisabledObjects",4);
                 s.Inventory.EquipA(0);s.Inventory.EquipB(0);
-                // The cart handoff is covered separately. Begin on its real
+                // the cart handoff is covered separately. Begin on its real
                 // landing platform and isolate the raised-floor chest route.
                 s.Link.WarpTo(new(152,134));
                 void Walk(Vector2 input,Func<bool> arrived,int limit)
@@ -34,7 +34,7 @@ public sealed partial class ValidationRoot
                 Walk(Vector2.Down,()=>s.Link.Position.Y>=64,64);
                 Walk(Vector2.Right,()=>s.Link.Position.X>=184,32);
                 s.Link.Face(Vector2I.Up);
-                // This narrow shelf admits the native horizontal wall probes
+                // this narrow shelf admits the native horizontal wall probes
                 // at y/y+5; a full bounding box overlaps the chest above it.
                 FailIf(new[]{new Vector2(-5,0),new Vector2(4,0),new Vector2(-5,5),new Vector2(4,5)}
                     .Any(offset=>s.Room.HasSimpleCollision(s.Link.Position+offset)) || s.Room.Layout[0x3b]!=0xf1,

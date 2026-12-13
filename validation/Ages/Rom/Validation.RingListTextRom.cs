@@ -26,7 +26,7 @@ public sealed partial class ValidationRoot
             if (comparePixels) { rom.LoadHudGraphics(); rom.SaveGraphicsBeforeMenu(); }
             _ringMenu.OpenImmediatelyForValidation(RingMenuMode.List, static () => { });
             rom.OpenImmediately(4, 1);
-            rom.AdvanceText(); // State 0 clears the inventory name line.
+            rom.AdvanceText(); // state 0 clears the inventory name line.
             var sounds = _sound.AttachPlayRequestAudit();
             rom.ClearSounds();
             int update = 0;
@@ -45,7 +45,7 @@ public sealed partial class ValidationRoot
                     if (compareFrames)
                         CompareRingFramePixelsRom(rom, RingMenuMode.List,
                             $"Ring List frame speed={textSpeed} update={update} batch={batched}");
-                    // Inventory mode composes the title before the standard
+                    // inventory mode composes the title before the standard
                     // description thread reuses this WRAM graphics buffer.
                     if (rom[0xcbcd] == 1 && rom[0xcba1] == 2)
                     {
@@ -67,7 +67,7 @@ public sealed partial class ValidationRoot
                         }
                         if (comparePixels)
                         {
-                            // Native inventory text composes all 16 columns
+                            // native inventory text composes all 16 columns
                             // before the description reuses w7's graphics.
                             // Compare the actual renderer upload image here,
                             // with native shades/palette as the expectation.
@@ -118,16 +118,16 @@ public sealed partial class ValidationRoot
                 "Ring $00 lost its source description or non-exitable completion gate.");
             Step(1, 0x10);
             SettleDescription(800);
-            Step(1, 1); // Choosing a box slot does not replace its text yet.
+            Step(1, 1); // choosing a box slot does not replace its text yet.
             Step(1, 0x10);
             SettleDescription(800);
-            Step(1, 0x10); // Unowned ring prints the source's blank description.
+            Step(1, 0x10); // unowned ring prints the source's blank description.
             Step(10);
             FailIf(_dialogue.CurrentMessage != string.Empty || !_dialogue.PrintingComplete,
                 "An unowned list ring must retain the source's completed blank textbox.");
             Step(1, 2); // $ff restores the panel but retains text ownership until replacement.
             Step(10);
-            Step(1, 0x10); // Empty box slot.
+            Step(1, 0x10); // empty box slot.
             Step(10);
             Step(1, 1);
             Step(1, 4);
@@ -137,7 +137,7 @@ public sealed partial class ValidationRoot
             rom.CopySave(_saveData);
             if (compareFrames)
             {
-                // Grants normally occur outside the list. Reopen through its
+                // grants normally occur outside the list. Reopen through its
                 // native initialization, which redraws the newly owned icons.
                 _ringMenu.CloseImmediatelyForValidation();
                 _ringMenu.OpenImmediatelyForValidation(RingMenuMode.List, static () => { });
@@ -148,13 +148,13 @@ public sealed partial class ValidationRoot
             while (_ringMenuScreen.Page != 0) { Step(1, 4); Step(22); }
             for (int ring = 0; ring < 64; ring++)
             {
-                // The fastest scenario covers every description. Slower
+                // the fastest scenario covers every description. Slower
                 // settings settle representative entries across all pages,
                 // while retaining native navigation through every ring.
                 bool settleRing = textSpeed == 4
                     ? ring is 0 or 1 or 7 or 15 or 16 or 31 or 32 or 63
                     : ring is 0 or 63;
-                Step(3); // Preserve every name's first pass, including empty glyphs.
+                Step(3); // preserve every name's first pass, including empty glyphs.
                 if (settleRing) SettleDescription(800);
                 if (otherTextSpeeds && settleRing)
                     FailIf(!_dialogue.PrintingComplete || rom[0xcba0] != 0x80,

@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-// Every callback reaches a live world owner; the adapter reads Link's
+// every callback reaches a live world owner; the adapter reads Link's
 // native-state gates directly from the active Player owner.
 internal sealed record SmogEncounterServices(
     Func<int> RoomFlags, Func<bool> EntryBusy, Func<int> EnemyCount,

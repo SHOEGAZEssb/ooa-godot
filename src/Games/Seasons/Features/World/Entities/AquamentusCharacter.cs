@@ -25,7 +25,7 @@ internal sealed partial class AquamentusCharacter : EnemyCharacter
         private set
         {
             int previous=_zFixed;_zFixed=value;
-            // Height is part of Godot's cached draw commands, even during a held pose.
+            // height is part of Godot's cached draw commands, even during a held pose.
             if((previous>>8)!=(value>>8))QueueRedraw();
         }
     }
@@ -55,7 +55,7 @@ internal sealed partial class AquamentusCharacter : EnemyCharacter
         _birthParent._children[SubId]=this;
         if(SubId==2)
         {
-            // The spawner's plain enemyDelete retains its one count. Its
+            // the spawner's plain enemyDelete retains its one count. Its
             // renderer owns that allocation until PART$04 takes over.
             OwnsRoomCount=_birthParent.OwnsRoomCount;_birthParent.OwnsRoomCount=false;
         }
@@ -93,7 +93,7 @@ internal sealed partial class AquamentusCharacter : EnemyCharacter
         if(hit&&SubId==3)
         {
             var renderer=At(RendererSlot);renderer.InvincibilityCounter=hitInvincibility;
-            renderer.SetStatusPaletteSuppressed(true); // Its earlier visit already published this update's normal OAM flags.
+            renderer.SetStatusPaletteSuppressed(true); // its earlier visit already published this update's normal OAM flags.
         }
         if(State==0)
         {

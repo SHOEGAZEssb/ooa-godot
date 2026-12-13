@@ -26,7 +26,7 @@ public sealed partial class ValidationRoot
             var native = new SomariaRom(_saveData, seed, _currentRoom, 0, 120, 40);
             int[] ids = [0x09, 0x62, 0x52, 0x38, 0x63, 0x33];
             var actors = new IRoomEntity[ids.Length];
-            // Insert in reverse scene order: the actual ENEMY pass must still
+            // insert in reverse scene order: the actual ENEMY pass must still
             // initialize by physical slot, then leave the next draw to $33.
             for (int slot = ids.Length - 1; slot >= 0; slot--)
             {
@@ -56,7 +56,7 @@ public sealed partial class ValidationRoot
             }
         }
 
-        // Focused preload entry controls complement the real gameplay passes
+        // focused preload entry controls complement the real gameplay passes
         // above. They do not claim a complete native room-loading replay.
         foreach (bool batched in new[] { false, true })
         foreach (int id in new[] { 0x38, 0x63 })
@@ -75,7 +75,7 @@ public sealed partial class ValidationRoot
                 if (preloadFirst) preload.PrepareForScreenTransition(spawns);
                 else StepGameplayUpdates(1, Vector2.Zero, batched: batched);
                 native.AdvanceEnemies(_entities.FrameCounter);
-                // Repeated preload and restricted gameplay must not reinitialize.
+                // repeated preload and restricted gameplay must not reinitialize.
                 preload.PrepareForScreenTransition(spawns);
                 _entities.TextActiveSource = () => true; native[0xcba0] = 1;
                 StepGameplayUpdates(2, Vector2.Zero, batched: batched,

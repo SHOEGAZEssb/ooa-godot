@@ -74,19 +74,19 @@ public sealed partial class ValidationRoot
                 });
             }
             Step(1, 3); // B wins A+B; removing two-button Biggoron sword.
-            Step(1, 1); // Re-equip it; native first-empty storage order.
+            Step(1, 1); // re-equip it; native first-empty storage order.
             Step(1, 0x10);
             Step(39, held: 0x10);
             Step(1, held: 0x10);
             Step(12, held: 0x10);
-            Step(1, 0xf0); // Right wins all directions.
+            Step(1, 0xf0); // right wins all directions.
             Step(1, 4);
-            Step(12, 0x10); // Input blocked through the page scroll.
+            Step(12, 0x10); // input blocked through the page scroll.
             Step();
             for (int column = 0; column < 5; column++)
             {
-                Step(1, 0x40); // Up skips nonexistent ring slots at every level.
-                Step(1, 1); // Toggle a ring or an empty slot.
+                Step(1, 0x40); // up skips nonexistent ring slots at every level.
+                Step(1, 1); // toggle a ring or an empty slot.
                 Step(1, 1);
                 Step(1, 0x80);
                 Step(1, 0x12); // B ignored on secondary page; Right still moves.
@@ -102,7 +102,7 @@ public sealed partial class ValidationRoot
             rom.OpenImmediately(1);
             if (compareFramePixels) rom.AdvanceText();
             sounds.Clear();
-            Step(); // Item cursor persists; third-page right cursor resets.
+            Step(); // item cursor persists; third-page right cursor resets.
             Step(1, 4);
             Step(13);
             Step(1, 4);

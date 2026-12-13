@@ -3,7 +3,7 @@ $interactionAnimationPath =
     Join-Path $Disassembly "data\$game\interactionAnimations.s"
 $interactionAnimationSource = Read-ImportText $interactionAnimationPath
 $npcAnimationTables = Read-AssemblyDwTables $interactionAnimationPath 'interaction[0-9a-f]{2}Animations' 'interactionAnimation[0-9a-f]+'
-# Keep the per-label tables as an exported stage result for strict consumers;
+# keep the per-label tables as an exported stage result for strict consumers;
 # the contiguous stream below additionally supports original cross-label offsets.
 $npcOamPointerTables = Read-AssemblyDwTables $interactionAnimationPath 'interaction[0-9a-f]{2}OamDataPointers' 'interactionOamData[0-9a-f]+'
 $interactionAnimationNodes = @(Read-AssemblyNodes $interactionAnimationPath)
@@ -12,7 +12,7 @@ $npcOamPointers = [Collections.Generic.List[string]]::new()
 foreach ($node in $interactionAnimationNodes) {
     if ($node.Kind -eq 'Label' -and
         $node.Name -match '^interaction[0-9a-f]{2}OamDataPointers$') {
-        # These labels are views into one contiguous pointer stream. An
+        # these labels are views into one contiguous pointer stream. An
         # animation may index past the next label; INTERAC_ACCESSORY animation
         # $03 does this to reach its two-cell held-item OAM composition.
         $npcOamPointerStarts[$node.Name] = $npcOamPointers.Count

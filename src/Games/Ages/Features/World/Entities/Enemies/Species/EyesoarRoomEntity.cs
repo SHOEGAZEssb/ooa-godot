@@ -83,7 +83,7 @@ internal sealed class EyesoarRoomEntity : CombatEnemyRoomEntityAdapter<EyesoarAc
     public SeedCollisionResponse ApplySeedCollision(Rect2 hitbox, Vector2 sourcePosition, SeedRecord seed,
         int collisionType, ICollection<RoomEntitySpawn> spawns)
     {
-        // Neither body nor child sets var3f bit5: func_07_47b7 leaves a
+        // neither body nor child sets var3f bit5: func_07_47b7 leaves a
         // Mystery Seed's selected collision type intact, including damage.
         if (!Eligible(collisionType, hitbox)) return default;
         int effect = Entity.Data.CollisionEffect(Entity.CollisionMode, collisionType);

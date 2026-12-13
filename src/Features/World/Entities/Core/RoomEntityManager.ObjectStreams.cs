@@ -26,7 +26,7 @@ public sealed partial class RoomEntityManager
                     using var actors = create(new(instruction.X, instruction.Y), 0).GetEnumerator();
                     if (!actors.MoveNext()) continue;
                     var primary = actors.Current;
-                    // Composite handlers can supply a logical owner without a native adapter.
+                    // composite handlers can supply a logical owner without a native adapter.
                     // The placed instruction still occupies its physical INTERACTION page.
                     if (primary.NativePool == NativeObjectPool.None && primary is not (INativeSpecialObjectRoomEntity or INativeItemRoomEntity) &&
                         primary.PresentationNode is not NpcCharacter { Active: false } && InteractionSlots.IndexOf(primary) < 0)

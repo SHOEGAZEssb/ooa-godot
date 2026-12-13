@@ -22,12 +22,12 @@ public sealed partial class ValidationRoot
         }
         try
         {
-            // Room parsing does not load a dungeon list or repair a consumed buffer.
+            // room parsing does not load a dungeon list or repair a consumed buffer.
             StaticObjectState.Clear(memory);
             entities.LoadRoom(rooms.ActiveGroup, room);
             FailIf(Enumerable.Range(0, data.Slots * 8).Any(offset => memory.ReadWramByte(data.Start + offset) != 0),
                 $"{memory.Game}: ordinary static parsing must preserve an empty buffer.");
-            // A full native pool skips construction; free capacity diagnoses unbound content.
+            // a full native pool skips construction; free capacity diagnoses unbound content.
             StaticObjectState.Write(memory, new(data.Slots - 2, 3, room.Id, 0x7e, 0x5a, 24, 40, "static constructor fixture"));
             entities.RoomInitializing += FillInteractions;
             try { entities.LoadRoom(rooms.ActiveGroup, room); }

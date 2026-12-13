@@ -89,7 +89,7 @@ public sealed partial class ValidationRoot
             {
                 Walk(new(80, _player.Position.Y)); Walk(new(80, bird.Position.Y));
                 Walk(new(bird.Position.X < 80 ? 40 : 120, bird.Position.Y));
-                // Walk the last pixel toward the bird so both owners set facing.
+                // walk the last pixel toward the bird so both owners set facing.
                 Step(1, bird.Position.X < 80 ? Vector2.Left : Vector2.Right);
                 if (bird.Record.SubId == 0)
                 {
@@ -114,10 +114,10 @@ public sealed partial class ValidationRoot
                     if (choice == 1) Step(1, Vector2.Zero, 2);
                     Step(1, Vector2.Zero);
                     Step(1, Vector2.Zero, 1);
-                    Step(3, Vector2.Zero); // Native text remains active until its final update.
+                    Step(3, Vector2.Zero); // native text remains active until its final update.
                     if (choice == 0)
                     {
-                        Step(1, Vector2.Zero); // First script visit initializes wait 30.
+                        Step(1, Vector2.Zero); // first script visit initializes wait 30.
                         FailIf(bird.Script.Counter != 30, "$e3 accepted choice did not initialize wait $1e.");
                         Step(29, Vector2.Zero);
                         FailIf(_dialogue.IsOpen || bird.Script.Counter != 1,

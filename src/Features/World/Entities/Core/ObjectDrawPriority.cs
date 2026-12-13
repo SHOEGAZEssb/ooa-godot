@@ -4,7 +4,7 @@ namespace Oracles;
 internal static class ObjectDrawPriority
 {
     internal const int TerrainShadowZIndex = 7;
-    // Native visible & 3 buckets, ordered ahead of Link within each queue.
+    // native visible & 3 buckets, ordered ahead of Link within each queue.
     internal const int FixedHighPriorityZIndex = 12; // objectSetVisible80
     internal const int InFrontOfLinkZIndex = 11; // objectSetVisible81
     internal const int BehindLinkZIndex = 9; // objectSetVisible82

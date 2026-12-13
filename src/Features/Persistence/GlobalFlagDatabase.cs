@@ -1,6 +1,7 @@
 
 namespace Oracles;
 
+/// <summary>Requires a complete, duplicate-free flag catalog for the selected game.</summary>
 public sealed class GlobalFlagDatabase
 {
     public string AssetRoot { get; }
@@ -47,6 +48,7 @@ public sealed class GlobalFlagDatabase
         return id >= 0 ? id : throw new NotSupportedException($"{AssetRoot}: native global flag '{name}' is not imported.");
     }
 
+    /// <summary>Strips only the leading GLOBALFLAG_ prefix.</summary>
     public string GetShortName(int flag)
     {
         string name = GetName(flag);

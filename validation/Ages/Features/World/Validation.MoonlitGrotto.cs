@@ -49,7 +49,7 @@ public sealed partial class ValidationRoot
         LoadValidationRoom(4, 0x49);
         DungeonEssence essence =
             _entities.Entities<DungeonEssence>().Single();
-        Step(); // Native state0 creates and initializes the later pedestal.
+        Step(); // native state0 creates and initializes the later pedestal.
         FailIf(
             _rooms.CurrentDungeonIndex != 3 ||
             essence.Position != new Vector2(0x78, 0x28) ||
@@ -188,7 +188,7 @@ public sealed partial class ValidationRoot
         {
             for (int index = 0; index < count; index++)
             {
-                // This fixture repeatedly parks Link in the boss's attacks
+                // this fixture repeatedly parks Link in the boss's attacks
                 // to inspect its phases; player death is tested separately.
                 _inventory.RefillHealth();
                 _entities.AdvanceEntityFrames(Update, _player);
@@ -938,7 +938,7 @@ public sealed partial class ValidationRoot
             "$13:$01 did not temporarily replace room 4:4b/$6b with $1d " +
             "and add itself to wNumEnemies before $12:$01 checked the count.");
 
-        Step(); // The head reusing earlier ENEMY slot0 initializes on this pass.
+        Step(); // the head reusing earlier ENEMY slot0 initializes on this pass.
         foreach (MoldormCharacter moldorm in _entities.Entities<MoldormCharacter>())
         {
             FailIf(!moldorm.TakeSwordHit(moldorm.Position, damage: 0x7f),
@@ -1614,7 +1614,7 @@ public sealed partial class ValidationRoot
         FailIf(!orb.IsOn || orb.Palette != 2 || orb.PendingHit || orb.HitLockout != data.SwitchHitLockout - 1 ||
             _sound.PlayRequestsFor(data.SwitchSound) != 1,
             "The next PART update must decrement invincibility, toggle the local palette/bit, and play SND_SWITCH once.");
-        // The interaction creates a state-zero enemy spawner. Its next two
+        // the interaction creates a state-zero enemy spawner. Its next two
         // enemy passes initialize, then scan tiles and initialize later slots.
         Step(2);
         ArmosCharacter armos = _entities.Entities<ArmosCharacter>().Single();
@@ -1707,7 +1707,7 @@ public sealed partial class ValidationRoot
             "ENEMYCOLLISION_ACTIVE_RED_ARMOS $1e did not armor an L1 sword " +
             "hit with ENEMYDMG_34 and a clink.");
 
-        // Declare enemy clearing for this puzzle fixture. Actual Bomb contact
+        // declare enemy clearing for this puzzle fixture. Actual Bomb contact
         // and deferred Armos death run against native code in the ROM fixture.
         armos.InvincibilityCounter = 0;
         armos.TakeDamageWithoutKnockback(armos.Position, 4);
@@ -1725,7 +1725,7 @@ public sealed partial class ValidationRoot
             chest.Counter != 1 ||
             _currentRoom.GetMetatile(Point(0x69)) == data.ChestTile,
             "Room 4:56's Compass chest appeared before wait update 30.");
-        Step(2); // Tile write/incstate, then state2 pushout/scriptend.
+        Step(2); // tile write/incstate, then state2 pushout/scriptend.
         FailIf(
             _entities.Entities<EnemyClearChestRoomEntity>().Count != 0 ||
             _currentRoom.GetMetatile(Point(0x69)) != data.ChestTile,
@@ -1865,7 +1865,7 @@ public sealed partial class ValidationRoot
 
         foreach (ArmosCharacter enemy in armos)
         {
-            // Enemy clearing is an input to the falling-key watcher; Bomb
+            // enemy clearing is an input to the falling-key watcher; Bomb
             // damage/status/death are independently executed against the ROM.
             enemy.TakeDamageWithoutKnockback(enemy.Position, 4);
         }
@@ -1919,7 +1919,7 @@ public sealed partial class ValidationRoot
             "Room 4:5e's landed key did not grant one dungeon-$03 small key " +
             "and set ROOMFLAG_ITEM on contact.");
 
-        // The room has no item-flag tile substitution. Re-entry restores all
+        // the room has no item-flag tile substitution. Re-entry restores all
         // four statues and allows the button event to run again, while the
         // dynamically created $12:$01 script immediately suppresses a second
         // key because stopifitemflagset is its first command.
@@ -2208,7 +2208,7 @@ public sealed partial class ValidationRoot
             "Room 4:58 did not construct its four counted enemies and " +
             "hidden $59 Seed Shooter chest in source order.");
         Step();
-        Step(); // A child allocated into earlier slot0 waits until the next ENEMY pass.
+        Step(); // a child allocated into earlier slot0 waits until the next ENEMY pass.
         FailIf(
             mimics.Any(value => !value.Initialized || !value.Visible) ||
             _entities.Entities<MoldormCharacter>()
@@ -2229,7 +2229,7 @@ public sealed partial class ValidationRoot
         Step();
         FailIf(_entities.RoomEnemyCount!=0 || _entities.Entities<ArmMimicCharacter>().Count!=0 ||
             _entities.Entities<MoldormCharacter>().Count!=0,"Room 4:58 must clear all four source enemies before the chest's gate yields.");
-        Step(3); // Separate source sound/puff/wait commands.
+        Step(3); // separate source sound/puff/wait commands.
         EnemyClearChestRoomEntity chest =
             _entities.Entities<EnemyClearChestRoomEntity>().Single();
         FailIf(
@@ -2246,7 +2246,7 @@ public sealed partial class ValidationRoot
             chest.Counter != 1 ||
             _currentRoom.GetMetatile(Point(0x59)) == mechanics.ChestTile,
             "Room 4:58 created its Seed Shooter chest before wait update 30.");
-        Step(2); // Tile write/incstate, then state2 pushout/scriptend.
+        Step(2); // tile write/incstate, then state2 pushout/scriptend.
         FailIf(
             _entities.Entities<EnemyClearChestRoomEntity>().Count != 0 ||
             _currentRoom.GetMetatile(Point(0x59)) != mechanics.ChestTile,
@@ -2476,7 +2476,7 @@ public sealed partial class ValidationRoot
             !zolsAccepted || _entities.RoomEnemyCount != 0 ||
             _entities.Entities<ZolCharacter>().Count != 0,
             "Room 4:5b did not clear its three red Zols from the live enemy count.");
-        // The later interaction pass observes the final PART count release
+        // the later interaction pass observes the final PART count release
         // in the same update. playsound and wait8 each follow separately.
         FailIf(
             _sound.PlayRequestsFor(mechanics.SolveSound) != 0 ||
@@ -2486,7 +2486,7 @@ public sealed partial class ValidationRoot
         Step();
         FailIf(_sound.PlayRequestsFor(mechanics.SolveSound) != 2,
             "Room4:5b must play both solve commands after checknoenemies yields.");
-        Step(); // Load wait8.
+        Step(); // load wait8.
         Step(mechanics.SolveWait);
         FailIf(
             room.GetMetatile(Point(0x50)) != 0x7b ||
@@ -2506,7 +2506,7 @@ public sealed partial class ValidationRoot
             "Room 4:5b did not finish both enemy shutters on the exact " +
             "six-update interleaving boundary.");
 
-        // Exercise the active tile's remaining source paths independently of
+        // exercise the active tile's remaining source paths independently of
         // the controller cadence: state A aims without moving, state B uses
         // precise SPEED_1c0 movement and breaks at allow-holes wall collision.
         var wallTile = new FlyingTileCharacter();
@@ -2639,7 +2639,7 @@ public sealed partial class ValidationRoot
             room.GetMetatile(Point(0x9b)) != 0x1d,
             "Room 4:64 did not load its enemy-free large-room geometry, " +
             "three one-way source blocks, three goals, and decorative $1d blocks.");
-        // Native comparisons own each directional push and the complete
+        // native comparisons own each directional push and the complete
         // controller/falling path. Keep the remaining collector contract
         // independent of another source-only push/physics reconstruction.
         foreach (int goal in new[] { 0x3b,0x59,0x5d })
@@ -2849,7 +2849,7 @@ public sealed partial class ValidationRoot
             "Room 4:61 did not create its intact mask-$40 crystal, collision " +
             "`$0a, block-goal `$4a:$2a, or fixed drop producer at `$9c.");
 
-        // Completing the room's ordinary push writes tile $2a at $4a. The
+        // completing the room's ordinary push writes tile $2a at $4a. The
         // event then creates TREASURE_SMALL_KEY:$01 at exact Y/X $58/$b8.
         _currentRoom.SetPositionTileAndCollision(
             Point(0x4a), 0x2a, null, (long)_animationTicks);
@@ -2869,7 +2869,7 @@ public sealed partial class ValidationRoot
             "INTERAC_DUNGEON_EVENTS `$21:$0e did not spawn the original " +
             "falling small key after layout `$4a became `$2a.");
 
-        // Preserve this producer's camera contract: world X $b8 is outside
+        // preserve this producer's camera contract: world X $b8 is outside
         // the viewport until the declared camera origin $50 is subtracted.
         // Shared $60 delay and two-bounce physics execute in the ROM regression.
         Step(_entities, _player, 42);
@@ -2932,7 +2932,7 @@ public sealed partial class ValidationRoot
             "The crystal's INTERAC_SARCOPHAGUS `$82:$80 break effect did " +
             "not emit SND_KILLENEMY after its source two-update delay.");
 
-        // Exercise both scripts independently of the live dialogue box so
+        // exercise both scripts independently of the live dialogue box so
         // every exact counter boundary and flag side effect is observable.
         var eventSave = OracleSaveData.CreateStandardGame(OracleGame.Ages);
         var eventRuntime = OracleRuntimeState.CreateInitialized(OracleGame.Ages);

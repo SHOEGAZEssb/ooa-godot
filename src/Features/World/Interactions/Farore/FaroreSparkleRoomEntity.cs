@@ -76,7 +76,7 @@ internal sealed class FaroreSparkleRoomEntity : IRoomEntity, IFixedRoomEntity,
         }
         Vector2I offset = NativeObjectMovement.CircleArcOffset(_entities.RuntimeState,
             _entities.RuntimeState.ReadWramByte(FaroreScriptHost.SparkleRadiusAddress), Angle);
-        // Native writes retain the low bytes accumulated during the outward flight.
+        // native writes retain the low bytes accumulated during the outward flight.
         _position = new((ushort)(((0x78 + offset.Y & 255) << 8) | (_position.YFixed & 255)),
             (ushort)(((0x58 + offset.X & 255) << 8) | (_position.XFixed & 255)));
         _actor.SetStatePosition(_position.PixelPosition);

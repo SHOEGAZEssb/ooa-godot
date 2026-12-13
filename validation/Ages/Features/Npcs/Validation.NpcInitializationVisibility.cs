@@ -5,11 +5,8 @@ public sealed partial class ValidationRoot
 {
     private void ValidateNpcInitializationVisibility()
     {
-        // bank0.s:clearDynamicInteractions/interactionDelete clear Object.visible;
-        // getFreeInteractionSlot only enables the cleared slot. objectQueueDraw
-        // rejects bit 7 clear. interactionInitGraphics/interactionSetAnimation
-        // do not set it. Expectations apply to every imported record, including
-        // family variants, rather than deriving a whitelist from visibility data.
+        // clearDynamicInteractions and interactionDelete clear Object.visible. Allocation and graphics
+        // setup leave bit 7 clear, so objectQueueDraw rejects even family variants until explicitly shown.
         var records = new NpcDatabase(AgesGameContent.AssetRoot).AllRecords;
         var actor = new NpcCharacter();
         var player = new Player { Position = new Vector2(0x50, 0x70) };
@@ -47,7 +44,7 @@ public sealed partial class ValidationRoot
                 FailIf(!actor.Visible, "An explicit script show did not restore the initialized NPC.");
             }
 
-            // A future interaction ID must inherit the rule without an ID list.
+            // a future interaction ID must inherit the rule without an ID list.
             NpcRecord future = records.First() with
             {
                 Id = 0xff, SubId = 0xfe,

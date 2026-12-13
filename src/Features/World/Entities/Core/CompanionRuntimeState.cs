@@ -70,7 +70,7 @@ internal static class CompanionRuntimeState
     internal static void ReplaceCutscene(OracleRuntimeState state,int id,int subid,Vector2 position)
     {
         for(int address=Id;address<0xd140;address++)state.SetWramByte(address,0);
-        // Native replacement retains enabled, rather than allocating again.
+        // native replacement retains enabled, rather than allocating again.
         state.SetWramByte(Id,(byte)id);state.SetWramByte(0xd102,(byte)subid);
         state.SetWramByte(0xd10b,(byte)position.Y);state.SetWramByte(0xd10d,(byte)position.X);
     }
@@ -102,7 +102,7 @@ internal static class CompanionRuntimeState
         Vector2 position,
         int direction)
     {
-        // Retained cart/raft/carry/mount owners survive setObjectsEnabledTo2.
+        // retained cart/raft/carry/mount owners survive setObjectsEnabledTo2.
         state.SetWramByte(Active, 3);
         state.SetWramByte(Id, checked((byte)id));
         Update(state, id, position, direction);

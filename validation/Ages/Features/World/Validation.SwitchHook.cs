@@ -74,7 +74,7 @@ public sealed partial class ValidationRoot
         FailIf(_entities.SwitchHook!.Active || _entities.SwitchHook.Item is not null,
             "Room teardown retained a Switch Hook item or parent.");
 
-        // Isolate source counters and cancellation states from room contacts.
+        // isolate source counters and cancellation states from room contacts.
         var data = new SwitchHookDatabase();
         var sounds = new List<int>();
         var flight = new SwitchHookItem(data, 1, origin, 0, sounds.Add);
@@ -200,7 +200,7 @@ public sealed partial class ValidationRoot
 
     private void ValidateSwitchHookChainPixels(EnemyAnimationPlayer animation)
     {
-        // Independently read spr_common_sprites.png tile pair $16/$17 (x=88,
+        // independently read spr_common_sprites.png tile pair $16/$17 (x=88,
         // y=0): a 4x4 link at cell-local (2,6). itemOamData's (8,4) places
         // it at (14,14) in the centered frame. standardSpritePaletteData $01
         // supplies black and RGB5 ($03,$10,$1f); shade 0 is transparent.

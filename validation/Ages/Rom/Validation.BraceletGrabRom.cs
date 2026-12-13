@@ -51,11 +51,11 @@ public sealed partial class ValidationRoot
             BraceletRom rom = PrepareBraceletRom(primary: primary, underlying: 0xa1);
             StepBraceletRom(rom, 1, batched, held: true, pressed: true, primary: primary);
             StepBraceletRom(rom, 6, batched, 16, held: true, primary: primary);
-            StepBraceletRom(rom, 3, batched, held: true, primary: primary); // Reset pull animation.
+            StepBraceletRom(rom, 3, batched, held: true, primary: primary); // reset pull animation.
             StepBraceletRom(rom, 10, batched, 16, held: true, primary: primary);
             FailIf(_bracelet.State != BraceletState.GrabbingWall || rom.ChildActive,
                 "Changing pull direction must restart the eleven-update tile lift gate.");
-            StepBraceletRom(rom, 1, batched, primary: primary); // Release the assigned button.
+            StepBraceletRom(rom, 1, batched, primary: primary); // release the assigned button.
             FailIf(_bracelet.State != BraceletState.Idle || _currentRoom.GetMetatile(new(120, 88)) != 0x10,
                 "Cancelling a wall pull must preserve pot $10 and release the parent.");
             StepBraceletRom(rom, 1, batched, held: true, pressed: true, primary: primary);

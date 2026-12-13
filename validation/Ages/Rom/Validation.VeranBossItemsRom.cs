@@ -6,7 +6,7 @@ public sealed partial class ValidationRoot
 {
     private void ValidateVeranBossItemsRom()
     {
-        // Each distinct remaining response, without multiplying weapon rows
+        // each distinct remaining response, without multiplying weapon rows
         // by forms/health tiers/schedules. Blocked recoil has its own fixture.
         foreach(var spec in new (bool Fairy,int Mode,int Item,int Effect,bool Masked)[]{
             (true,0x0d,4,0x21,false),(true,0x0d,13,0x1c,false),
@@ -61,7 +61,7 @@ public sealed partial class ValidationRoot
             }
             StepGameplayUpdates(1,Vector2.Zero,afterUpdate:Compare);
             void Set(string name,int value)=>actor.GetType().GetProperty(name,BindingFlags.Instance|BindingFlags.NonPublic)!.SetValue(actor,value);
-            // Native waiting states isolate collision publication, its next
+            // native waiting states isolate collision publication, its next
             // dispatch and invincibility expiry from unrelated attack cycles.
             actor.Health=20;rom[0xd0a9]=20;
             if(spec.Fairy){Set("State",4);Set("StillCounter",90);rom[0xd084]=4;rom[0xd0b8]=90;}
@@ -72,7 +72,7 @@ public sealed partial class ValidationRoot
             }
             Vector2 origin=actor.Position-Vector2.Right;var spawns=new List<RoomEntitySpawn>();
             int itemId=spec.Item switch {0x1a=>ItemId.MysterySeed,0x1b=>ItemId.EmberSeed,0x1c=>ItemId.ScentSeed,0x1e=>ItemId.GaleSeed,_=>0};
-            // Native ITEM$20/$21/$24 damage is $fe; Gale is $ff.
+            // native ITEM$20/$21/$24 damage is $fe; Gale is $ff.
             int damage=itemId is ItemId.EmberSeed or ItemId.ScentSeed or ItemId.MysterySeed?2:1;
             void Hit()
             {
@@ -143,7 +143,7 @@ public sealed partial class ValidationRoot
                     $"Veran fairy{fairyForm} Cane update{update}: Link/health/inv/RNG/sound differs.");
             }
             StepGameplayUpdates(1,Vector2.Zero,afterUpdate:Compare);
-            // Freeze only the initialized enemy, retaining its native collision
+            // freeze only the initialized enemy, retaining its native collision
             // identity while the actual Cane and block owners keep updating.
             actor.Position=new(120,88);rom.Word(0xd08a,88*256);
             _runtimeState.SetWramByte(AgesWramAddress.wDisabledObjects,4);rom[AgesWramAddress.wDisabledObjects]=4;

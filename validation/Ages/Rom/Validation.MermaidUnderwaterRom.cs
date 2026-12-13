@@ -29,7 +29,7 @@ public sealed partial class ValidationRoot
                 .Select(index => index * (holes || water || currents || floors || conveyors ? 8 : 4)))
         foreach (bool batched in RomHostSchedules(hostCase1++))
         {
-            // Hole/water/floor IDs dispatch the same impulse rule. Retain all
+            // hole/water/floor IDs dispatch the same impulse rule. Retain all
             // directions on the first row, then rotate direction across IDs.
             int firstTile = holes ? 0xf3 : water ? 0xfa : floors ? 0xea : tile;
             if ((holes || water || floors) && tile != firstTile && direction / 8 != (tile & 3)) continue;
@@ -63,8 +63,8 @@ public sealed partial class ValidationRoot
             var rom = new SomariaRom(_saveData, initialRandom, _currentRoom, 1, 80, 64);
             rom[0xd00a] = 0x80; rom[0xd00c] = 0x40;
             rom.InitializeLinkGameplay();
-            rom[0xd004] = 0; // Execute native Link initialization, rather than injecting velocity.
-            rom[0xd009] = 0; // Fresh room-load object memory; direction is a separate byte.
+            rom[0xd004] = 0; // execute native Link initialization, rather than injecting velocity.
+            rom[0xd009] = 0; // fresh room-load object memory; direction is a separate byte.
             rom.UpdateGameplay(0, 0, 0xff, _entities.FrameCounter);
             var sounds = _sound.AttachPlayRequestAudit();
             int update = 0, previousDirections = 0, wallStops = 0;
@@ -105,7 +105,7 @@ public sealed partial class ValidationRoot
                     FailIf(RandomDiffers(initialRandom, rom[0xff94], rom[0xff95], rom.RandomCalls), context + ": shared RNG differs.");
                 });
             }
-            // Native room initialization starts with angle $00. Let the
+            // native room initialization starts with angle $00. Let the
             // zero-speed convergence reach the stopped angle before input.
             Step(6);
             for (int repeat = 0; repeat < 2; repeat++)
@@ -123,7 +123,7 @@ public sealed partial class ValidationRoot
                     "Underwater impulse did not stop after a held direction and release.");
                 Step(1, (direction + 8) & 0x1f); Step(4, (direction + 12) & 0x1f); Step(60);
             }
-            // Fresh pulses reach the real solid basin border. Reversal and
+            // fresh pulses reach the real solid basin border. Reversal and
             // release must remain usable after collision, without a reset.
             for (int pulse = 0; pulse < (cliffCoast ? 6 : 32); pulse++)
             {
@@ -132,7 +132,7 @@ public sealed partial class ValidationRoot
             }
             if (cliffCoast)
             {
-                // Release immediately before coasting reaches the $ff wall.
+                // release immediately before coasting reaches the $ff wall.
                 // checkLinkJumpingOffCliff rejects wLinkAngle=$ff even though
                 // both downward wall probes and the previous angle are $10.
                 Step(60);

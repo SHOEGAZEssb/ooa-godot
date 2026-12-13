@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 
 namespace Oracles.Importer;
 
+/// <summary>Retains blanks, comments and unrecognized lines so queries can preserve source order.</summary>
 public enum AssemblyNodeKind
 {
     Blank,
@@ -15,6 +16,9 @@ public enum AssemblyNodeKind
     Unrecognized,
 }
 
+/// <summary>
+/// Retains raw source and conditional activity alongside parsed operands for diagnostics and queries.
+/// </summary>
 public sealed record AssemblyNode(
     AssemblyNodeKind Kind,
     SourceSpan Span,
@@ -26,6 +30,7 @@ public sealed record AssemblyNode(
     bool IsActive,
     string? EnclosingGlobalLabel);
 
+/// <summary>NodeIndex addresses the unfiltered source stream, including inactive branches.</summary>
 public sealed record AssemblyLabel(
     string Name,
     SourceSpan Span,
@@ -33,6 +38,7 @@ public sealed record AssemblyLabel(
     bool IsLocal,
     bool IsActive);
 
+/// <summary>Retains the defining expression for evaluation by the consuming import stage.</summary>
 public sealed record AssemblyConstant(
     string Name,
     string Expression,

@@ -103,7 +103,7 @@ internal sealed partial class ZoraFireProjectile : TransitionOffsetNode2D
     internal void HandleLinkContact(Player player)
     {
         if (State == 0 || Finished || _healthCleared || _pendingCollision || !player.EnemyContactHeightOverlaps(ZHigh)) return;
-        // Both partActiveCollisions rows are $0d: Link, L2 and L3 shield.
+        // both partActiveCollisions rows are $0d: Link, L2 and L3 shield.
         if (player.CanAcceptShieldCollision && player.TryBlockWithShield(CollisionBounds, minimumLevel: 2))
         {
             _pendingCollision = true;

@@ -1,9 +1,6 @@
 namespace Oracles;
 
-/// <summary>
-/// Optional observer for effects created by combat. Spawned nodes remain owned
-/// by the world tree; validation may retain references for focused assertions.
-/// </summary>
+/// <summary>Spawn observers borrow references. The world tree owns the effects.</summary>
 internal interface ICombatEffectObserver
 {
     void OnClinkEffectSpawned(ClinkEffect effect);

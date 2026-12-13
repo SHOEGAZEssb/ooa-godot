@@ -23,7 +23,7 @@ public sealed partial class ValidationRoot
             var rom = new SomariaRom(_saveData,seed,_currentRoom,3,6,88);
             rom.Word(0xd00a,(int)(start.Y*256)); rom.Word(0xd00c,(int)(start.X*256));
             rom.InitializeLinkGameplay(); rom.InitializeLinkWalkingAnimation();
-            // Declare an allocated effect; actual block/hazard creation has
+            // declare an allocated effect; actual block/hazard creation has
             // its original-room gameplay cases. This fixture isolates its
             // shared outgoing owner across a real collision-reached exit.
             var effect = _entities.Spawn<SplashEffect>(new EnemySplashSpawn(new(24.25f,88.5f),

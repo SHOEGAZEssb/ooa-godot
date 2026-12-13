@@ -39,7 +39,7 @@ public partial class ValidationRoot
         Step(10);
         FailIf(writes.Count != 11 || sequence.Counter != 5, "Completed tile sequence must not replay writes or consume the successor's counter.");
 
-        // Isolated stateA: partial collision is a block, only the inner 13x9
+        // isolated stateA: partial collision is a block, only the inner 13x9
         // rectangle is scanned, and a successful removal is revisited next time.
         byte[] collisions = new byte[256];
         collisions[0x11] = 1; collisions[0x2d] = 0x80; collisions[0x9d] = 0xff;
@@ -65,7 +65,7 @@ public partial class ValidationRoot
                 (position & 15) is < 1 or > 13 || (position >> 4) is < 1 or > 9),
             "StateA must finish only after scanning the inner 13x9 area, excluding padding and outer walls.");
         FailIf(puffs[^1] != new Vector2I(216,152), "StateA puff must use room coordinates, including the large room's lower rows.");
-        // Restart discards the previous sequence cursor and remaining wait.
+        // restart discards the previous sequence cursor and remaining wait.
         sequence.BeginGeneration(data.Phases[0],new(0,0)); Step(2);
         sequence.BeginClearing(new(24,20));
         FailIf(sequence.Counter != 5 || sequence.Position != new Vector2I(24,20) || !sequence.Clearing,

@@ -6,7 +6,7 @@ public partial class ValidationRoot
     private void CompareSwitchTileReconstructionRom()
     {
         static Vector2 Point(int packed) => new((packed&15)*16+8,(packed>>4)*16+8);
-        // Independent Ages branch rows, including replacements that have no
+        // independent Ages branch rows, including replacements that have no
         // PART_SWITCH or INTERAC$78 owner at the written position.
         var rows = new (int Room,int Mask,int Position,int Tile)[] {
             (0x2f,2,0x79,0x0b),(0x2f,2,0x6c,0x5a),(0x3b,0x20,0x79,0xaf),

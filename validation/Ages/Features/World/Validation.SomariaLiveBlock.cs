@@ -10,7 +10,7 @@ public partial class ValidationRoot
         {
             LoadValidationRoom(0,0x60); _entities.Clear(); _player.WarpTo(new(72,40));
             Vector2 point=new(72,70);
-            // Isolated placement surface; no room progression or NPC approach.
+            // isolated placement surface; no room progression or NPC approach.
             _currentRoom.SetPositionTileAndCollision(point,0x0c,0,0);
             void Step(int count) =>
                 StepGameplayUpdates(count, Vector2.Zero, [], [], batched: batch);

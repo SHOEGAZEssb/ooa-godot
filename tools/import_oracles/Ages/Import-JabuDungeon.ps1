@@ -1,4 +1,4 @@
-# Dungeon 7's native puzzle placements. Shared doors, buttons, treasures and
+# dungeon 7's native puzzle placements. Shared doors, buttons, treasures and
 # ordinary enemies continue to come from their existing ordered import stages.
 & {
 $mainPath = Join-Path $Disassembly 'objects/ages/mainData.s'
@@ -78,7 +78,7 @@ Write-GeneratedTable((Join-Path $destination 'objects/jabu_dungeon_essence.tsv')
     "6`t2`t90`t45`t0e`tobject_code/common/interactions/essence.s:@essenceWarps"
 ))
 
-# Shared species tables live with the enemy assets. The dungeon placement
+# shared species tables live with the enemy assets. The dungeon placement
 # stage supplies their closure without introducing dungeon-specific handlers.
 foreach ($species in @('anglerFish','plasmarine')) {
     $relative = "object_code/ages/enemies/$species.s"
@@ -143,7 +143,7 @@ foreach ($species in @('anglerFish','plasmarine')) {
     }
     $filename = if ($species -eq 'anglerFish') { 'angler_fish.tsv' } else { 'plasmarine.tsv' }
     if ($species -eq 'anglerFish') {
-        # The antenna replaces the dynamically loaded fish graphics with a
+        # the antenna replaces the dynamically loaded fish graphics with a
         # fixed VRAM-bank-1 sprite. Tile $1e belongs to the common glow sheet.
         $antennaVisual = [regex]::Match($enemySource,
             '(?ms)^anglerFish_antenna:.*?@state8:.*?Enemy\.oamTileIndexBase\s+ld \(hl\),\$(?<tile>[0-9a-f]{2}).*?' +

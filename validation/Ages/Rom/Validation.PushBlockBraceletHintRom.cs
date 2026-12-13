@@ -6,14 +6,14 @@ public partial class ValidationRoot
     private void ComparePushBlockBraceletHintRom()
     {
         var image = ValidationRom.LoadCleanUs(); var data = new TileInfoTextDatabase(AgesGameContent.AssetRoot);
-        // Original bank06:$4315 showInfoTextForTile@data, independent of import.
+        // original bank06:$4315 showInfoTextForTile@data, independent of import.
         for (int index = 0; index < 10; index++)
         {
             int address = 6 * 0x4000 + 0x315 + index * 2;
             int text = 0x5100 | image.Span[address + 1];
             FailIf(data.Get(text).Mask != image.Span[address],$"Native tile hint TX_{text:x4} suppression mask differs.");
         }
-        // Independent text.yaml: $5105 jumps to $5107; unterminated $5106
+        // independent text.yaml: $5105 jumps to $5107; unterminated $5106
         // falls through with a trailing newline command. Neither may truncate.
         FailIf(data.Get(0x5105).Message != "This block has\ncracks in it.\nIt looks like it\ncould be broken!" ||
             data.Get(0x5106).Message != "This wall is\ncracked.\nIt looks like it\ncould be broken!",
@@ -24,7 +24,7 @@ public partial class ValidationRoot
         {
             bool obtained = level >= 0;
             ReinitializeGameplayForValidation(); LoadValidationRoom(4,0xce); _entities.Clear();
-            // Deliberately obtain the treasure with level0: native eligibility
+            // deliberately obtain the treasure with level0: native eligibility
             // reads its flag, while movement speed reads the separate level byte.
             if (obtained) _inventory.GiveTreasure(TreasureId.Bracelet,level);
             _player.WarpTo(new(120,24)); _player.Face(Vector2I.Down);
@@ -82,7 +82,7 @@ public partial class ValidationRoot
             }
             if (!obtained)
             {
-                // Other hints share bits ($5100/$5102), while pot$08 is independent.
+                // other hints share bits ($5100/$5102), while pot$08 is independent.
                 FailIf(_rooms.PrepareTileInfoMessage(0x5100) is null ||
                     _rooms.PrepareTileInfoMessage(0x5102) is not null || _rooms.InformativeTextsShown != 0x0c,
                     "Key-door/key-block hint suppression must share bit$04 without overwriting pot bit$08.");

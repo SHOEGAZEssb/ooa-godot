@@ -70,7 +70,7 @@ public sealed partial class ValidationRoot
                 string[] pressed = burst ? ["attack"] : dive ? ["item"] : [];
                 StepGameplayUpdates(8, input, held: pressed, pressed: pressed, batched: batched, afterUpdate: Compare);
             }
-            // Rotate the current while keeping the same native swim state and momentum.
+            // rotate the current while keeping the same native swim state and momentum.
             foreach (byte tile in new byte[] { 0xe0, 0xe3, 0xe1, 0xe2 })
             {
                 for (int y = 0; y < 8; y++)

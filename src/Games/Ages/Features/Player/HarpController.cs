@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-// Ages' native Harp tune effects bind to the shared Flute/Harp playback owner.
+/// <summary>Binds Ages tune effects to shared Flute and Harp playback.</summary>
 public sealed class HarpController : InstrumentController
 {
     private readonly AgesRoomTransitionController _transitions;

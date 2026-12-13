@@ -20,7 +20,7 @@ public sealed partial class ValidationRoot
 
         void StepRoomEventFrames(int frames, bool advanceLink = true)
         {
-            // The rescue and native D1 handoff require the actual phase order;
+            // the rescue and native D1 handoff require the actual phase order;
             // isolated mount/air checks retain their explicit Link stepping in native order.
             if (rescue.HasState)
             {
@@ -340,7 +340,7 @@ public sealed partial class ValidationRoot
             "The three `$73 scripts did not replace themselves in source order " +
             "with ordinary killable `$17:$00 Ghinis and restore player input.");
 
-        // The last script allocates its enemy after the ENEMY walk. Its source
+        // the last script allocates its enemy after the ENEMY walk. Its source
         // state0 properties/collision become eligible on the following update.
         StepRoomEventFrames(1);
         FailIf(_entities.Entities<GhiniCharacter>().Any(actor=>actor.InitializationPending),
@@ -464,7 +464,7 @@ public sealed partial class ValidationRoot
         }
         _dialogue.RevealCurrentPageForValidation();
 
-        // The close edge belongs to the textbox update. The following held
+        // the close edge belongs to the textbox update. The following held
         // update has no wGameKeysJustPressed edge and must not become either
         // Moosh's jump or Link's equipped Roc's Feather action.
         StepMooshApplicationInput(
@@ -682,7 +682,7 @@ public sealed partial class ValidationRoot
             "Moosh state $06/substate $00 did not copy position, set zh=$f8/" +
             "speedZ=-$01c0, retain enabled $01 with Link page $d0, save both local anchors, or defer SND_JUMP.");
 
-        // This fixture stepped only the companion above. Complete Link's
+        // this fixture stepped only the companion above. Complete Link's
         // same-pass state-0 initialization before its first airborne update.
         _player.AdvanceApplicationUpdate();
         FailIf(_player.TopDownAirZ != -8 || _player.TopDownAirSpeedZ != -0x01c0 ||

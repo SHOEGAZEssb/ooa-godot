@@ -88,12 +88,12 @@ public partial class Player
                 _newGameSlowFalling || _roomWarpFallActive || _roomWarpFallCollapsed ||
                 _cutsceneControlled || GaleActive && _galePending < 2)
                 return false;
-            // Normal Link writes this before its palette/scroll return. Other
+            // normal Link writes this before its palette/scroll return. Other
             // special-object IDs call damage without that state01 publication.
             if (_activeTransformation == 0 && !_companionRideControlled && !_world.LinkDisabled)
                 SetNativePushAnimationOverride(0x80);
             if (_world.NativePaletteChanging || _world.ScreenScrolling && !_companionRideControlled)
-                return true; // Native handler returns before damage, input and parents.
+                return true; // native handler returns before damage, input and parents.
         }
 
         if (_pendingContactDamageRaw != 0)
@@ -134,7 +134,7 @@ public partial class Player
 		ApplyUnmodifiedDamage(damage);
 		if (_inventory.HealthQuarters == 0) _damageAccumulator = 0;
 		else if (hadPotion && !_inventory.HasTreasure(TreasureId.Potion)) _damageAccumulator = 1;
-		// A half-quarter hit can leave displayed health unchanged and still
+		// a half-quarter hit can leave displayed health unchanged and still
 		// trigger sound, invincibility and knockback in the collision caller.
 		return true;
 	}
@@ -165,7 +165,7 @@ public partial class Player
 		int knockbackFrames = EnemyKnockbackFrames,
 		bool allowZeroDamage = false)
 	{
-		// The native collision caller has already checked target XY/Z.
+		// the native collision caller has already checked target XY/Z.
 		// Ordinary Feather air does not disable Link's collision flag.
 		if (_braceletLiftCollisionsDisabled || !PatchCollisionsEnabled ||
 			IsDying || _enemyInvincibilityFrames != 0.0f ||
@@ -206,9 +206,8 @@ public partial class Player
 	}
 
 	/// <summary>
-	/// COLLISIONEFFECT_SHIELD_BUMP writes LINKDMG_$10/$14 directly to Link:
-	/// no health damage, a negative non-flashing invincibility counter, and
-	/// recoil away from the enemy. linkApplyDamage still applies Steadfast.
+	/// SHIELD_BUMP applies LINKDMG_$10/$14 recoil and negative invincibility without health loss or flashing.
+	/// Steadfast still applies.
 	/// </summary>
 	internal void ApplyShieldCollisionRecoil(
 		Vector2 sourcePosition,
@@ -220,7 +219,7 @@ public partial class Player
 			throw new InvalidOperationException(
 				"Link accepted shield recoil while collision-disabled.");
 		}
-		// The shield branch of enemyCheckCollisions supplies wShieldY/X to
+		// the shield branch of enemyCheckCollisions supplies wShieldY/X to
 		// @handleCollision. Recoil is directed toward that contact point,
 		// whose one-pixel sideways offset can change the quantized angle.
 		ApplyCollisionRecoil(sourcePosition, invincibilityFrames, knockbackFrames,ShieldCollisionBounds.GetCenter());
@@ -260,10 +259,7 @@ public partial class Player
 		QueueRedraw();
 	}
 
-	/// <summary>
-	/// Maple writes Link's knockback counter/angle directly without damage,
-	/// invincibility, or Steadfast Ring adjustment.
-	/// </summary>
+	/// <summary>Maple writes recoil directly, bypassing damage, invincibility and Steadfast.</summary>
 	internal bool ApplyMapleKnockback(Vector2 sourcePosition)
 	{
 		if (_braceletLiftCollisionsDisabled || IsDying)
@@ -286,11 +282,7 @@ public partial class Player
 		return true;
 	}
 
-	/// <summary>
-	/// COLLISIONEFFECT_$15-$17 writes Link recoil to ITEM_SWORD. The sword's
-	/// next item update transfers the counter and angle to Link, after Link's
-	/// physics update for that application frame has already completed.
-	/// </summary>
+	/// <summary>COLLISIONEFFECT_$15-$17 stores recoil on ITEM_SWORD for transfer after Link's next physics step.</summary>
 	internal void QueueSwordCollisionKnockback(
 		Vector2 sourcePosition,
 		int frames)
@@ -326,7 +318,7 @@ public partial class Player
 		double delta, bool recoilItemImmobilized, Vector2 recoilMovementStart)
 	{
 		float frameDelta = (float)delta * FixedUpdateClock.UpdatesPerSecond;
-		// The raft already decremented Link's counter and moved itself at
+		// the raft already decremented Link's counter and moved itself at
 		// SPEED_100. Link still runs his own SPEED_140 recoil here; func_410d
 		// replaces his position only after items/interactions have read it.
 		// Preserve that second decrement and the phase-local scratch writes.
@@ -404,7 +396,7 @@ public partial class Player
 	{
 		float frameDelta = (float)delta * FixedUpdateClock.UpdatesPerSecond;
 		float nextCounter = _enemyKnockbackFrames - (_topDownAirborne ? 2 : 1) * frameDelta;
-		// A borrow clears recoil without another step; zero still moves.
+		// a borrow clears recoil without another step; zero still moves.
 		if (nextCounter >= 0)
 			_precisePosition += _world.ResolveNativeMovement(_precisePosition,0x32,
 				_enemyKnockbackAngle,allowWallSlide:true,adjacentWalls:NativeAdjacentWalls) * frameDelta;

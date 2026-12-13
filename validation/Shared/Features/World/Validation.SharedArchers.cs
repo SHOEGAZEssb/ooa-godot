@@ -100,7 +100,7 @@ public sealed partial class ValidationRoot
                             context+": native variant properties differ.");
                     Parts(native,context);
                     foreach (var arrow in entities.Entities<EnemyArrowProjectile>()) if (seen.Add(arrow)) births++;
-                    // Explicit next-update Link input makes eligible natural turns face him.
+                    // explicit next-update Link input makes eligible natural turns face him.
                     if (actor.State==ArrowMoblinState.Turning && actor.Counter==1)
                     {
                         var prediction=new OracleRandom(); prediction.RestoreState(rng);
@@ -130,7 +130,7 @@ public sealed partial class ValidationRoot
                 native[0xd0c0]=1; native[0xd0c1]=0x1a; native[0xd0c2]=(byte)sub; native[0xd0c9]=(byte)angle;
                 native.Word(0xd0ca,72*256); native.Word(0xd0cc,80*256);
                 int updates=0; bool bounced=false;
-                // Arrow code has no Octorok-style camera-boundary kill.
+                // arrow code has no Octorok-style camera-boundary kill.
                 Vector2 camera=new(128,80); entities.WorldToScreen=point=>point-camera;
                 void Step(int count)=>app.Step(count,Vector2.Zero,batched:batched,afterUpdate:()=>
                 {

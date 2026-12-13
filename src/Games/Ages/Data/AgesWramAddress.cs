@@ -1,7 +1,6 @@
 namespace Oracles;
 
-// Source symbols retain their clean-US/Ages values. Keep IDs distinct from table indices,
-// masks and counters; byte-oriented asset/state APIs intentionally continue to use integers.
+/// <summary>Ages WRAM addresses. Aliases refer to the same live bytes.</summary>
 public static class AgesWramAddress
 {
     // include/wram.s: wLinkObjectIndex (distinct from camera focus $cd17).
@@ -179,7 +178,7 @@ public static class AgesWramAddress
     public const int wTuniNutState = 0xc6c2;
     // include/wram.s: wNumSlates
     public const int wNumSlates = 0xc6c3;
-    // Clean US treasureDisplayData1, not hack-base's relocated RAM symbols.
+    // clean US treasureDisplayData1, not hack-base's relocated RAM symbols.
     // $c700 onward belongs exclusively to the present room-flag table.
     // include/wram.s: wSatchelSelectedSeeds
     public const int wSatchelSelectedSeeds = 0xc6c4;

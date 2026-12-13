@@ -106,7 +106,7 @@ public sealed partial class ValidationRoot
                     native.SetNativeByte(memory.FieldAddress(field),memory.ReadField(field));
                 native.SetNativeByte(0xcc51,(byte)session.Sound.NativeActiveMusic);
                 native.SetNativeByte(0xcc62,(byte)session.Sound.NativeRoomMusic);
-                // Native state0 installs its own script pointer; it consumes no RNG or cue.
+                // native state0 installs its own script pointer; it consumes no RNG or cue.
                 native.AdvanceInteractions(entities.FrameCounter);
                 native.LoadUniqueGraphics(0x20);
                 byte[] graphicsBytes=Enumerable.Range(0,512).Select(native.UniqueGraphicsByte).ToArray();
@@ -140,7 +140,7 @@ public sealed partial class ValidationRoot
                         int at=0xd040+entities.InteractionSlots.RequireIndex(stone)*0x100;
                         foreach(int offset in new[]{0x40,0x41,0x42,0x44,0x49,0x4a,0x4b,0x4c,0x4d,0x4e,0x4f,0x50,0x54,0x55,0x5a,0x70})
                             FailIf(memory.ReadWramByte(at+offset-0x40)!=native.ReadNativeByte(at+offset-0x40),$"{context}: stone slot${at>>8:x2} byte${offset:x2} differs.");
-                        // A birth below its producer waits for the next native
+                        // a birth below its producer waits for the next native
                         // visit. Its prepared texture is not initialized OAM.
                         if(native.ReadNativeByte(at+4)==0)
                         {
@@ -161,7 +161,7 @@ public sealed partial class ValidationRoot
                     if(stages.Count==0 || stages[^1].Header!=header)
                     {
                         stages.Add((updates,header));
-                        // The original queues these decompressed bytes for VBlank DMA.
+                        // the original queues these decompressed bytes for VBlank DMA.
                         for(int i=0;i<(header is 0x20 or 4?512:448);i++)graphicsBytes[i]=native.UniqueGraphicsByte(i);
                         using Image graphics=session.Room.CaptureLiveGraphics();
                         for(int tile=0;tile<32;tile++)for(int y=0;y<8;y++)for(int x=0;x<8;x++)
@@ -255,7 +255,7 @@ public sealed partial class ValidationRoot
         int at=(0x12+(pointer>>14))*0x4000+(pointer&0x3fff),count=source.Span[at];
         int width=actual.GetWidth(),height=actual.GetHeight();
         var expected=new Color[width*height];
-        // Decode executed OAM against native-loaded VRAM/palettes, independently of generated PNGs.
+        // decode executed OAM against native-loaded VRAM/palettes, independently of generated PNGs.
         for(int cell=count-1;cell>=0;cell--)
         {
             int row=at+1+cell*4,flags=source.Span[row+3]^native.ReadNativeByte(slot+0x1c);

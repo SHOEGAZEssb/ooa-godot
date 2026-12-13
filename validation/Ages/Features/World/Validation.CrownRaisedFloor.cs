@@ -39,7 +39,7 @@ public sealed partial class ValidationRoot
             _inventory.EquipA(TreasureId.Feather);
             StepGameplayUpdates(1, Vector2.Zero, ["attack"], ["attack"]);
             FailIf(!_player.TopDownAirborne, "Raised-floor retention check must start an actual feather jump.");
-            // Replace all raised tiles after takeoff: airborne Link retains
+            // replace all raised tiles after takeoff: airborne Link retains
             // the old offset until linkUpdateInAir's landing tile dispatch.
             for (int p = 0; p < 0xb0; p++)
             {
@@ -54,7 +54,7 @@ public sealed partial class ValidationRoot
                 StepGameplayUpdates(1, Vector2.Zero);
             FailIf(_player.TopDownAirborne || Offset() != 0,
                 "Landing on lowered floor must clear the shared offset.");
-            // Clean-US $05:$5ef2 uses rst_addAToHl, then compares its
+            // clean-US $05:$5ef2 uses rst_addAToHl, then compares its
             // clobbered A ($1e+index) with $08. Raised Link therefore checks
             // Y strips even for $11, whose ordinary collision checks X.
             _currentRoom.SetPositionTileAndCollision(new(40, 40), 0x28, 0x11, 0);

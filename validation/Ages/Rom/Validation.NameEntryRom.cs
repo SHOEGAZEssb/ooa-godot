@@ -93,16 +93,16 @@ public sealed partial class ValidationRoot
                 FailIf(menu.CurrentPage != Page.FileSelect || menu.Cursor != 0,
                     "Name scenario must approach from initialized file selection.");
                 for (int index = 0; index < slot; index++) Step(pressed: 0x80, held: directions | 0x80);
-                Step(pressed: 1, held: directions | 1); // Select empty slot.
-                Step(pressed: 1, held: directions | 1); // Options initialization consumes A.
-                Step(pressed: 1, held: directions | 1); // New Game.
-                Step(pressed: 0x11, held: directions | 0x11); // Name initialization consumes both A/Right.
+                Step(pressed: 1, held: directions | 1); // select empty slot.
+                Step(pressed: 1, held: directions | 1); // options initialization consumes A.
+                Step(pressed: 1, held: directions | 1); // new Game.
+                Step(pressed: 0x11, held: directions | 0x11); // name initialization consumes both A/Right.
                 FailIf(screen.NameCursor != 0 || screen.NameEntryPosition != 0 || root.FileSlotExists(slot, OracleGame.Ages),
                     "Name initialization accepted input or persisted an unfinished file.");
             }
             void MoveTo(int target)
             {
-                // Approach solely through input, including the grid/lower-row
+                // approach solely through input, including the grid/lower-row
                 // wrapping paths. Every intermediate update is ROM-compared.
                 for (int guard = 0; (rom[0xcbbc] & 0xf0) != (target & 0xf0); guard++)
                 {
@@ -131,8 +131,8 @@ public sealed partial class ValidationRoot
                     "First Start submitted before selecting the source OK option.");
                 Press(withA ? 1 : 8);
                 FailIf(root.FileSlotExists(slot, OracleGame.Ages), "Name confirmation wrote SRAM before the commit dispatch.");
-                Step(pressed: 0xff); // Commit owns the complete update.
-                Step(pressed: 0xff); // File-selection initialization consumes input.
+                Step(pressed: 0xff); // commit owns the complete update.
+                Step(pressed: 0xff); // file-selection initialization consumes input.
                 FailIf(menu.CurrentPage != Page.FileSelect || menu.Cursor != 0 ||
                     root.FileSlotExists(slot, OracleGame.Ages) != (expectedName is not null),
                     "Name completion/cancellation failed to reset file selection or persistence.");
@@ -170,7 +170,7 @@ public sealed partial class ValidationRoot
                         FailIf(!screen.TryGetSelectedNameCharacter(out char actual) || actual != glyph,
                             $"US name cell ${cell:x2} did not select source glyph '{glyph}'.");
                         int position = screen.NameEntryPosition;
-                        Press(1); // Execute the native tilemap-to-character path.
+                        Press(1); // execute the native tilemap-to-character path.
                         FailIf(rom.NameByte(position) != glyph, $"Native name cell ${cell:x2} did not encode '{glyph}'.");
                     }
                     foreach (int option in new[] { 0x50, 0x53, 0x56 })
@@ -187,9 +187,9 @@ public sealed partial class ValidationRoot
                     MoveTo(0); ClearName(); Submit(0, null);
                     break;
                 case 1:
-                    Submit(0, null); // Untouched field cancels without a save.
+                    Submit(0, null); // untouched field cancels without a save.
                     OpenName(2);
-                    MoveTo(0x42); Press(1); Press(1); // Space cells, including all-blank cancellation.
+                    MoveTo(0x42); Press(1); Press(1); // space cells, including all-blank cancellation.
                     Submit(2, null, withA: true);
                     OpenName(1);
                     for (int column = 0; column < 5; column++) { MoveTo(column); Press(1); }
@@ -201,16 +201,16 @@ public sealed partial class ValidationRoot
                     Press(2);
                     FailIf(screen.EnteredName != "ABCD" || screen.NameEntryPosition != 3,
                         "B did not clear the current position before moving left.");
-                    MoveTo(0x50); Press(1); Press(1); Press(1); Press(1); // Left arrow clamps at zero.
-                    MoveTo(0x53); for (int index = 0; index < 6; index++) Press(1); // Right arrow clamps at four.
+                    MoveTo(0x50); Press(1); Press(1); Press(1); Press(1); // left arrow clamps at zero.
+                    MoveTo(0x53); for (int index = 0; index < 6; index++) Press(1); // right arrow clamps at four.
                     MoveTo(4); Press(1);
                     MoveTo(0x50); Press(1); Press(1);
-                    MoveTo(9); Press(1); // Lowercase d overwrites position $02.
+                    MoveTo(9); Press(1); // lowercase d overwrites position $02.
                     Submit(1, "ABdDE", withA: true);
                     OpenName(0);
-                    MoveTo(0x42); Press(1); // Preserve a leading space.
-                    MoveTo(6); Press(1); // Lowercase a.
-                    MoveTo(0x42); Press(1); Press(1); Press(1); // Trim trailing spaces and retain terminator.
+                    MoveTo(0x42); Press(1); // preserve a leading space.
+                    MoveTo(6); Press(1); // lowercase a.
+                    MoveTo(0x42); Press(1); Press(1); Press(1); // trim trailing spaces and retain terminator.
                     Submit(0, " a");
                     break;
                 case 2:
@@ -223,10 +223,10 @@ public sealed partial class ValidationRoot
                     FailIf(screen.NameCursor != 2, "Name repeat ignored its four-update cadence.");
                     Step(1, held: 0x10);
                     Step(256, held: 0x10);
-                    Step(4, pressed: 0x80, held: 0x90); // Shared Right preserves the repeat clock; Down wins.
-                    Step(39, held: 0x20); // Disjoint Left resets the initial delay.
+                    Step(4, pressed: 0x80, held: 0x90); // shared Right preserves the repeat clock; Down wins.
+                    Step(39, held: 0x20); // disjoint Left resets the initial delay.
                     Step(1, held: 0x20);
-                    Step(); // Release resets repeat eligibility.
+                    Step(); // release resets repeat eligibility.
                     Press(0x10); Step(40, held: 0x10);
                     MoveTo(0); ClearName();
                     Press(1); string name = screen.RawEnteredName;
@@ -234,14 +234,14 @@ public sealed partial class ValidationRoot
                     FailIf(screen.RawEnteredName != name, "Held A repeated name insertion.");
                     Press(8); Step(64, held: 8);
                     FailIf(root.FileSlotExists(0, OracleGame.Ages) || rom[0xcbb4] != 1, "Held Start submitted the name twice.");
-                    Press(0x10); // Lower OK -> left arrow; new direction starts its clock.
-                    Step(pressed: 0x20, held: 0x30); // Left back to OK; retain shared Right.
+                    Press(0x10); // lower OK -> left arrow; new direction starts its clock.
+                    Step(pressed: 0x20, held: 0x30); // left back to OK; retain shared Right.
                     Step(37, held: 0x10);
-                    Step(pressed: 8, held: 0x18); // Submit at repeat counter $27, before its first repeat.
+                    Step(pressed: 8, held: 0x18); // submit at repeat counter $27, before its first repeat.
                     Step(held: 0x10); Step(held: 0x10);
                     FailIf(!root.FileSlotExists(0, OracleGame.Ages), "Autofire retention scenario did not commit its first file.");
                     OpenName(1, 0x10);
-                    Step(held: 0x10); // Retained $27 increments to $28 immediately on re-entry.
+                    Step(held: 0x10); // retained $27 increments to $28 immediately on re-entry.
                     FailIf(screen.NameCursor != 1, "Name initialization discarded the native shared autofire history.");
                     ClearName(); Submit(1, null);
                     break;

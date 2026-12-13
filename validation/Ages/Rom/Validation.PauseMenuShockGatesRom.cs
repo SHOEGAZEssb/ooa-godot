@@ -38,7 +38,7 @@ public sealed partial class ValidationRoot
             rom[0xff94] = seed.Rng1; rom[0xff95] = seed.Rng2;
             var sounds = _sound.AttachPlayRequestAudit();
             _player.ApplyElectricShock(position - Vector2.Right * 32);
-            // Declared collisionEffect36 outcome: Green Holy Ring preserves
+            // declared collisionEffect36 outcome: Green Holy Ring preserves
             // health while still publishing the pending shock request.
             rom[0xccdb] = 1;
             int update = 0;

@@ -59,7 +59,7 @@ public sealed partial class ValidationRoot
                     else FailIf(checkpoints[saved++] != value, "Moldorm native head/tail updates diverged under host batching.");
                 }
             }
-            // Defeat the heads through the shared collision owner. Tail deletion
+            // defeat the heads through the shared collision owner. Tail deletion
             // must release four independent counts before the two puffs finish.
             foreach (var head in heads)
                 _entities.EntityAdapters<MoldormRoomEntity>().Single(owner => owner.Node == head)

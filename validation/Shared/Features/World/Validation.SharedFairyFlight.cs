@@ -21,7 +21,7 @@ public sealed partial class ValidationRoot
             native[part]=1;native[part+1]=1;
             native.Word(part+10,(int)(position.Y*256));native.Word(part+12,(int)(position.X*256));
             app.Step(1,Vector2.Zero,batched:batched,afterUpdate:()=>native.UpdateLinkItems(entities.FrameCounter,0,parts:true));
-            // Declared post-bounce handoff, retaining real state-zero initialization and its RNG.
+            // declared post-bounce handoff, retaining real state-zero initialization and its RNG.
             void Stage(string name,object value)=>typeof(ItemDropEffect).GetField(name,BindingFlags.Instance|BindingFlags.NonPublic)!.SetValue(drop,value);
             Stage("_state",DropState.Grounded);Stage("_counter",240);Stage("_fairyMovementCounter",10);
             Stage("_speed",0x28);Stage("_angle",angle);

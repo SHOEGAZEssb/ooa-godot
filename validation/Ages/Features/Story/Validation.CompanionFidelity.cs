@@ -21,7 +21,7 @@ public sealed partial class ValidationRoot
 
     private IRoomEntity SpawnFidelityCompanion(int id, Vector2 position)
     {
-        // These component/handler comparisons start after native state0.
+        // these component/handler comparisons start after native state0.
         _runtimeState.SetWramByte(0xd10a, unchecked((byte)(int)(position.Y * 256)));
         _runtimeState.SetWramByte(0xd10c, unchecked((byte)(int)(position.X * 256)));
         if(id is 0x0c or 0x0d)
@@ -89,7 +89,7 @@ public sealed partial class ValidationRoot
         {
             _entities.AdvanceEntityFrames(1.0 / 60, _player);
             _entities.AdvanceEntityFrames(1.0 / 60, _player);
-            _entities.AdvanceEntityFrames(1.0 / 60, _player); // Cliff gate reads the preceding movement's wall probes.
+            _entities.AdvanceEntityFrames(1.0 / 60, _player); // cliff gate reads the preceding movement's wall probes.
         }
         finally { Input.EndOriginalUpdate(); }
         FailIf(moosh.Phase != MooshCompanionPhase.CliffJump, "Moosh did not enter source state $07 at a downward cliff.");

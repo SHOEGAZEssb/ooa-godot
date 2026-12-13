@@ -10,7 +10,7 @@ public sealed partial class ValidationRoot
             (0x9b, 0x13, 0x54, [0x47,0x48,0x49,0x57,0x59,0x67,0x68,0x69], [0x2c,0x2d,0x2e,0x2c,0x2d,0x2e,0x2c,0x2e]),
             (0x9e, 0x14, 0x47, [0x45,0x49], [0x2a,0x2a]),
             (0xa5, 0x15, 0x53, [0x54,0x62,0x33,0x52,0x44,0x73], [0x2c,0x2c,0x2d,0x2d,0x2e,0x2e]) })
-        foreach (int mode in new[] { 0, 1, 2 }) // Ordinary, full outgoing prefix, collected item.
+        foreach (int mode in new[] { 0, 1, 2 }) // ordinary, full outgoing prefix, collected item.
         foreach (bool batched in RomHostSchedules(fixture++))
         {
             ReinitializeGameplayForValidation();
@@ -34,7 +34,7 @@ public sealed partial class ValidationRoot
             if (mode == 1)
                 for (int slot = 2; slot < 15; slot++)
                 {
-                    // Declare frozen outgoing capacity; prefix behavior is excluded.
+                    // declare frozen outgoing capacity; prefix behavior is excluded.
                     _entities.Spawn<StationaryDebrisEffect>(new PuzzlePuffSpawn(new(224,144), SoundId.MusNone, AlwaysUpdates:false));
                     int address = (0xd0 + slot) * 256 + 0x40;
                     rom[address] = 2; rom[address + 1] = 5; rom[address + 4] = 1; rom[address + 6] = 60;
@@ -120,7 +120,7 @@ public sealed partial class ValidationRoot
                 "Unsolved Crown pattern chest must remain in original state$00.");
             FailIf(!_rooms.TryGetNeighbor(Vector2I.Right, out int target) || target != 0xa6,
                 "Crown chest cancellation must retain original adjacency$4:$a5 -> $4:$a6.");
-            // Native incoming parsing and Link scroll coordinates are covered
+            // native incoming parsing and Link scroll coordinates are covered
             // separately. Compare this outgoing handler's ordered object pass.
             _transitions.BeginValidationScroll(_player, Vector2I.Right, target);
             rom.SetOutgoingInteractions(); rom[0xcd00] = 8;

@@ -315,14 +315,19 @@ public sealed class NayruIntroEventDatabase
     }
 }
 
+/// <summary>Selects a temporary room view for a fixed number of updates.</summary>
 public readonly record struct VignetteRecord(int Index, int Group, int Room, int Duration);
 
+/// <summary>Keeps the stone counter with the actor's initial pose in the vignette.</summary>
 public readonly record struct VignetteMonkeyRecord(int Index, int Y, int X, int StoneCounter, int Animation);
 
+/// <summary>Preserves the script's textbox position alongside the native ID and resolved message.</summary>
 public readonly record struct TextRecord(int Id, int TextboxPosition, string Message);
 
+/// <summary>One singing-screen sprite in hardware Y, X, tile, flags order.</summary>
 public readonly record struct SingingOamRecord(int Y, int X, int Tile, int Flags);
 
+/// <summary>The intro trigger and room completion flags gate different stages of the gathering.</summary>
 public readonly record struct NayruIntroEventRecord(
     int Group,
     int Room,
@@ -353,6 +358,7 @@ public readonly record struct NayruIntroEventRecord(
     int NayruFallSpeedZ,
     int NayruFallGravity);
 
+/// <summary>Encodes the delay and jump parameters separately from the actor's escape angle and speed.</summary>
 public readonly record struct FleeRecord(
     string Actor,
     int Delay,
@@ -370,6 +376,7 @@ public readonly record struct FleeRecord(
     bool ClearEscapeZHigh,
     string InitialEscapeAnimation);
 
+/// <summary>The event spawner supplies placement order and var03 independently of ordinary NPC tables.</summary>
 public readonly record struct ActorRecord(
     int Index,
     int Id,
@@ -386,6 +393,8 @@ public readonly record struct ActorRecord(
     int InitialAnimation,
     string ExtraSprite)
 {
+    /// <summary>Requires a populated animation slot.</summary>
+    /// <exception cref="InvalidOperationException">The index is absent or the entry is empty.</exception>
     public string Animation(int index)
     {
         if (index < 0 || index >= Animations.Length || string.IsNullOrEmpty(Animations[index]))
@@ -393,6 +402,7 @@ public readonly record struct ActorRecord(
         return Animations[index];
     }
 
+    /// <summary>Creates an event-owned actor with the same default animation in every direction.</summary>
     public NpcRecord ToNpcRecord(int group, int room)
     {
         string animation = Animation(DefaultAnimation);

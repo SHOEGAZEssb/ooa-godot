@@ -21,7 +21,7 @@ public sealed partial class ValidationRoot
             }
             else
             {
-                // Native pointer streams include fallthrough from overworld
+                // native pointer streams include fallthrough from overworld
                 // into Subrosia's flags and maturity rows before Maku's $00.
                 Check(0,0xc5,0x02,0x6b1b7,0,0xc0,0xe6,7,30);
                 Check(0,0xc6,0x03,0x6b1b7,0,0xc0,0xe0,7,50);
@@ -57,7 +57,7 @@ public sealed partial class ValidationRoot
         string pack = OracleAssetPack.ForGame(game);
         bool ages = game == OracleGame.Ages;
         var cliffs = new ItemCliffDatabase(pack);
-        // Native itemPassableTiles.s: Ages aliases overworld/underwater and
+        // native itemPassableTiles.s: Ages aliases overworld/underwater and
         // dungeon/five; Seasons aliases overworld/Subrosia and has no Maku list.
         int dungeon = ages ? 2 : 4;
         FailIf(!cliffs.CanPassWithoutElevation(0, 0xfd) ||

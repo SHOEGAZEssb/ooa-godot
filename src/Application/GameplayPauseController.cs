@@ -2,9 +2,7 @@
 namespace Oracles;
 
 /// <summary>
-/// Owns the clone-side equivalent of exclusive menu/input suspension. A lease
-/// restores the exact processing and debug-label state it acquired instead of
-/// blindly enabling Link when an unrelated modal may still own the pause.
+/// A pause lease restores prior processing and debug visibility so closing a menu preserves other pauses.
 /// </summary>
 public sealed class GameplayPauseController : IDisposable
 {
@@ -19,8 +17,7 @@ public sealed class GameplayPauseController : IDisposable
 
     public void SetRoomOverlayEnabled(bool enabled)
     {
-        // A menu edits the visibility restored by its lease, without exposing
-        // the gameplay overlay on top of the modal screen.
+        // change the lease's restore value without showing the overlay above the menu.
         if (_activeLease is { } lease)
             lease.RoomDebugVisible = enabled;
         else
@@ -33,6 +30,7 @@ public sealed class GameplayPauseController : IDisposable
         _roomDebug = roomDebug;
     }
 
+    /// <inheritdoc/>
     public void Dispose()
     {
         if (_disposed) return;

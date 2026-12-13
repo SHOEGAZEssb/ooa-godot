@@ -1,6 +1,6 @@
 namespace Oracles;
 
-// Supported US Seasons content and its isolated persistence boundary.
+// supported US Seasons content and its isolated persistence boundary.
 internal static class SeasonsGameContent
 {
     internal static OracleRuntimeState CreateContentRuntimeState()

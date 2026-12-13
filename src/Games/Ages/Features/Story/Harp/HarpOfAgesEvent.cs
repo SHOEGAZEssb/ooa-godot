@@ -137,7 +137,7 @@ internal sealed class HarpOfAgesEvent :
             case HarpOfAgesEventStage.AwaitingPickup:
                 if (!_harpCollected)
                     return;
-                // The spawner owns an earlier interaction slot than the
+                // the spawner owns an earlier interaction slot than the
                 // treasure it creates, so state 1 observes ROOMFLAG_ITEM on
                 // the update after the treasure's collection handler.
                 _stage = HarpOfAgesEventStage.PickupDelay;
@@ -301,7 +301,7 @@ internal sealed class HarpOfAgesEvent :
                 "HarpOfAgesNayru"));
         _nayru.AppendScriptGraphics(visual.ExtraSprite);
         _nayru.SetScriptAnimation(visual.Animation(2));
-        // The native wrapper calls interactionAnimate itself only after the
+        // the native wrapper calls interactionAnimate itself only after the
         // flicker and only when cfc0 bit 0 is clear.
         _nayru.SetAnimationRate(0.0f);
         _nayru.SetScriptVisible(true);

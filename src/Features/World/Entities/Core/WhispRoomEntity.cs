@@ -65,7 +65,7 @@ internal sealed class WhispRoomEntity
             case CollisionEffect.None: return new(true, SeedHitResult.None, false);
             case CollisionEffect.Effect20: break;
             case CollisionEffect.GaleSeed:
-                // Unlike enemies whose JUST_HIT handler returns, Whisp falls
+                // unlike enemies whose JUST_HIT handler returns, Whisp falls
                 // through to its state5 handler on the next enemy update.
                 TryCatchGale(hitbox, 0, _random);
                 break;

@@ -29,14 +29,14 @@ public sealed partial class ValidationRoot
             _inventory.Changed += Changed;
             void Compare()
             {
-                // Native state2 tests the current Link high bytes before
+                // native state2 tests the current Link high bytes before
                 // gotoState3 grants. Approach from the positive-X side.
                 if (!granted && Math.Floor(_player.Position.X) - 80 < 12)
                 {
                     rom.Give(treasure.TreasureId, treasure.Parameter);
                     granted = true;
                 }
-                // Gameplay also advances playtime/HUD/map state. Compare all
+                // gameplay also advances playtime/HUD/map state. Compare all
                 // inventory, ownership, dungeon and Gasha/rupee-counter bytes.
                 for (int address = 0xc672; address <= 0xc6cb; address++)
                     FailIf(_saveData.ReadWramByte(address) != rom[address],

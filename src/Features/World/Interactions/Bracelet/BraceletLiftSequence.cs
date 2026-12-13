@@ -1,9 +1,7 @@
 
 namespace Oracles;
 
-/// <summary>
-/// Shared ITEM_BRACELET/ITEM_BOMB state-2 pickup animation.
-/// </summary>
+/// <summary>Shared ITEM_BRACELET/ITEM_BOMB state-2 pickup animation.</summary>
 internal static class BraceletLiftSequence
 {
     internal static bool Advance(

@@ -89,7 +89,7 @@ internal sealed partial class MinecartGateRoomEntity : DungeonInteractionVisualE
     {
         AssetRoot = AgesGameContent.AssetRoot;
         if (_initialized) return false;
-        // Native state0 samples the switch after earlier physical objects,
+        // native state0 samples the switch after earlier physical objects,
         // including $21:$07/$08, have published during this same pass.
         _initialized = true;
         _open = SwitchIsClear();
@@ -122,7 +122,7 @@ internal sealed partial class MinecartGateRoomEntity : DungeonInteractionVisualE
 
     private void UpdateDrawPriority(Player player)
     {
-        // Both waiting states and the transition state call
+        // both waiting states and the transition state call
         // objectSetPriorityRelativeToLink using the shared $0b threshold.
         ZIndex = ObjectDrawPriority.RelativeToLink(Position.Y, player.Position.Y);
     }
@@ -153,7 +153,7 @@ internal sealed partial class MinecartGateRoomEntity : DungeonInteractionVisualE
         byte gateCollision = _direction == 0
             ? firstCollision
             : secondCollision;
-        // The source writes both wRoomCollisions bytes before changing the
+        // the source writes both wRoomCollisions bytes before changing the
         // layout tile. Pass the applicable byte again because a null runtime
         // tile write would otherwise discard that explicit override.
         room.SetPositionTileAndCollision(
@@ -161,7 +161,7 @@ internal sealed partial class MinecartGateRoomEntity : DungeonInteractionVisualE
             _open ? (byte)0x00 : (byte)0x5e,
             gateCollision,
             _animationTick(),
-            // The handler writes wRoomLayout directly. The imported gate
+            // the handler writes wRoomLayout directly. The imported gate
             // sprite supplies the visible transition; $00/$5e must never be
             // redrawn as a background metatile.
             preserveRenderedTile: true);

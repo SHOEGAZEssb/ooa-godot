@@ -19,7 +19,7 @@ public sealed partial class ValidationRoot
             FailIf(rom.ZFixed != beforeZ, "Dialogue must freeze the native Feather arc before item dispatch.");
             _dialogue.Close();
             rom[0xcba0] = 0;
-            // Another real button edge while airborne cannot restart the arc.
+            // another real button edge while airborne cannot restart the arc.
             StepFeatherRom(rom, 31 - pauseAfter, batched, held: true, pressed: true, primary: primary);
             FailIf(rom.Airborne, "Resuming Feather after a modal pause must retain its original landing update.");
             StepFeatherRom(rom, 3, batched, held: true, primary: primary);
@@ -51,7 +51,7 @@ public sealed partial class ValidationRoot
         foreach (bool batched in RomHostSchedules(hostCase1++))
         {
             FeatherRom rom = PrepareFeatherRom(primary);
-            // Declared carry ownership isolates the Feather parent gate; the
+            // declared carry ownership isolates the Feather parent gate; the
             // Bracelet suite independently exercises reachable pickup/lifting.
             _player.BeginCarriedObjectPose();
             rom[0xcc5a] = 0x83;

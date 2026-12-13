@@ -80,7 +80,7 @@ public partial class ValidationRoot
             var player = new Player(); AddChild(player);
             player.Initialize(new ValidationRingPlayerWorld(),inventory,new(72,72),new OracleRandom());
             var actor = Create(kind);
-            actor.InvincibilityCounter = -28; // Enemy invincibility must not suppress Link contact.
+            actor.InvincibilityCounter = -28; // enemy invincibility must not suppress Link contact.
             var adapter = new SmogRoomEntity(actor,data,_ => { });
             try
             {

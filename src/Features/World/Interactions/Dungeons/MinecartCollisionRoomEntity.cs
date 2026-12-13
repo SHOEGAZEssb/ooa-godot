@@ -62,7 +62,7 @@ internal sealed class MinecartCollisionRoomEntity(OracleRuntimeState memory, Min
     public void UpdateItemPost()
     {
         if (Finished) return;
-        // The original tests the ID alone, including disabled D1 headers.
+        // the original tests the ID alone, including disabled D1 headers.
         if (memory.ReadWramByte(0xd101) != SpecialObjectId.Minecart)
         { ReleaseNativeItemSlot(); return; }
         for (int offset = 0x0b; offset <= 0x0f; offset += 2)

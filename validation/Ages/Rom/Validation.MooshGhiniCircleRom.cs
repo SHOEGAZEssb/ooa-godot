@@ -5,7 +5,7 @@ public sealed partial class ValidationRoot
 {
     private void ValidateMooshGhiniCircleRom()
     {
-        // Clean-US scripts.s: enter each asm15 helper, then execute the real
+        // clean-US scripts.s: enter each asm15 helper, then execute the real
         // wait1/scriptjump loop. State-zero admission and companion signals
         // are separate boundaries; no imported timing table supplies this oracle.
         var cases = new[] { (0, 0, 0x7592), (1, 0, 0x75b9), (1, 1, 0x75d3), (2, 0, 0x75f5) };
@@ -17,7 +17,7 @@ public sealed partial class ValidationRoot
             _saveData.WriteWramByte(0xc6bf, 2); _saveData.SetRoomFlag(1, 0x79, 0x40, true);
             _saveData.WriteWramByte(0xc648, 0); _inventory.LoseTreasure(0x52);
             LoadValidationRoom(0, 0x6c);
-            StepGameplayUpdates(1, Vector2.Zero, batched: batched); // Complete each placed source state0 before selecting a script cursor.
+            StepGameplayUpdates(1, Vector2.Zero, batched: batched); // complete each placed source state0 before selecting a script cursor.
             var owner = _roomEvents.Get<MooshRescueEvent>();
             string name = $"Ghini{subId}";
             var commands = subId == 0 ? owner.Database.Ghini0 : subId == 1 ? owner.Database.Ghini1 : owner.Database.Ghini2;
@@ -68,7 +68,7 @@ public sealed partial class ValidationRoot
             for (int limit = 0; !_dialogue.IsOpen && limit < 50; limit++) Step(1);
             FailIf(moves != 32 || !_dialogue.IsOpen || native[at + 0x10] != 0,
                 $"Ghini${subId:x2}/circle{circle}/hold{hold}: expected32 moves, text, speed0; actual {moves}/{_dialogue.IsOpen}/${native[at + 0x10]:x2} after{visits} visits.");
-            Step(2); // A completed native circle cannot restart under its own text.
+            Step(2); // a completed native circle cannot restart under its own text.
             owner.Cancel(); _dialogue.Close(); _entities.Clear();
         }
     }

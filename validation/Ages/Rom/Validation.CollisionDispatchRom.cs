@@ -65,7 +65,7 @@ public sealed partial class ValidationRoot
             rom[0xd00b] = rom[0xd00d] = (byte)origin;
             rom[0xd026] = rom[0xd027] = 6;
             rom[0xd0e4] = 0x99; // PART $19 active mask: Link and L2/L3 shield.
-            rom[0xd0e5] = 0; // Real no-op effect allows repeated overlap probes.
+            rom[0xd0e5] = 0; // real no-op effect allows repeated overlap probes.
             rom[0xd0cb] = unchecked((byte)(origin + y));
             rom[0xd0cd] = unchecked((byte)(origin + x));
             rom[0xd0e6] = rom[0xd0e7] = 2;

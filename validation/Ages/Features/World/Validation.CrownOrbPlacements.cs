@@ -23,7 +23,7 @@ public sealed partial class ValidationRoot
         {
             _runtimeState.SetWramByte(AgesGameContent.ToggleBlocksStateAddress, 0);
             LoadValidationRoom(4, test.Room);
-            // Keep the source-placed orb and room geometry, while excluding
+            // keep the source-placed orb and room geometry, while excluding
             // enemy interception from this isolated projectile-consumer check.
             var placement = new DungeonMechanicDatabase().GetRoomRecords(4, test.Room).Single(r => r.Id == 3);
             _entities.Clear();

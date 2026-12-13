@@ -5,7 +5,7 @@ public sealed partial class ValidationRoot
 {
     private void ValidateSomariaHazardsRom()
     {
-        // Exhaust the small lookup directly, then exercise each destructive
+        // exhaust the small lookup directly, then exercise each destructive
         // terrain class through the real equipped Cane and item/object loop.
         var data = new SomariaPlacementDatabase();
         var lookup = new LinkCollisionRom();
@@ -99,7 +99,7 @@ public sealed partial class ValidationRoot
                 Step(12, 8); Step(1, held: button, pressed: button); Step(13, held: button);
                 FailIf(rom[0xcc5a] != 0x83 || _currentRoom.IsSolid(_player.Position),
                     "Hazard throw requires a completed collision-reachable lift.");
-                // Supply only the terrain ahead of the reachable carrier;
+                // supply only the terrain ahead of the reachable carrier;
                 // both gameplay loops still own movement, flight and contact.
                 var changed = Enumerable.Range(1, _currentRoom.HeightInTiles - 2)
                     .SelectMany(y => Enumerable.Range(1, _currentRoom.WidthInTiles - 2)

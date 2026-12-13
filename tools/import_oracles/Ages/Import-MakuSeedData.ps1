@@ -1,4 +1,4 @@
-# Adult Maku Tree state $0e and both CUTSCENE_TWINROVA_REVEAL branches.
+# adult Maku Tree state $0e and both CUTSCENE_TWINROVA_REVEAL branches.
 $treeSource=Read-ImportText (Join-Path $Disassembly 'object_code/ages/interactions/makuTree.s')
 $seedSource=Read-ImportText (Join-Path $Disassembly 'object_code/ages/interactions/makuSeed.s')
 $paletteSource=Read-ImportText (Join-Path $Disassembly 'data/ages/paletteHeaders.s')
@@ -161,7 +161,7 @@ if($misc -notmatch '(?ms)^twinrovaRevealCutsceneHandler:.*?TX_2810.*?checkIsLink
 }
 # @data is local to cutscene_disableLcdLoadRoomResetCamera; select its scope explicitly.
 $roomBlock=[regex]::Match($misc,'(?ms)^cutscene_disableLcdLoadRoomResetCamera:.*?^@data:\s*(?<rows>.*?)(?=^\w+:)').Groups['rows'].Value
-# A symbolic Zelda-room row precedes these entries, so retain original table indices.
+# a symbolic Zelda-room row precedes these entries, so retain original table indices.
 $roomRows=@([regex]::Matches($roomBlock,'dwbe (?<room>\w+)') | ForEach-Object {$_.Groups['room'].Value})
 $objectPath=Join-Path $Disassembly 'objects/ages/extraData3.s'
 $objectSets=@(Read-AssemblyDataDirectives $objectPath 'objectTable2' '.dw' | ForEach-Object {$_.Operands})

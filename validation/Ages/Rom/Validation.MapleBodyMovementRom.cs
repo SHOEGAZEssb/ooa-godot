@@ -10,12 +10,12 @@ public sealed partial class ValidationRoot
         _inventory.SetScriptedEquippedItems(0, 0); _player.WarpTo(new(24, 112)); _player.BeginCutsceneControl();
         var maple = _entities.Entities<MapleEncounter>().Single();
         F1Retain(_entities.EntityAdapters<MapleEncounterRoomEntity>().Single());
-        StepGameplayUpdates(1, Vector2.Zero); // Admit the runtime's source state0.
+        StepGameplayUpdates(1, Vector2.Zero); // admit the runtime's source state0.
         FillValidationRoom(0x2c, width: 10, height: 8);
         var native = new SomariaRom(_saveData, _random.CaptureState(), _currentRoom, 0, 24, 112)
             { CompanionDispatchEnabled = true, HostilePartsEnabled = true, PostObjectCollisionsEnabled = false };
         native.InitializeLinkGameplay(); native.InitializeLinkWalkingAnimation();
-        // Active-state entries below are declared independently of the room
+        // active-state entries below are declared independently of the room
         // loader. Native animation is held unless a source transition resets it.
         native[0xd100] = 1; native[0xd101] = 0x0e; native[0xd120] = 0x7f;
         native[0xd126] = native[0xd127] = 8; native[0xd11a] = 0x80;
@@ -35,7 +35,7 @@ public sealed partial class ValidationRoot
             F1Set(maple, "_counter", 0); F1Set(maple, "_angle", 0); F1Set(maple, "_targetAngle", 0);
             native[0xd104] = 2; native[0xd106] = 1;
             native.Word(0xd10a, 0x4880); native.Word(0xd10c, 0x5040);
-            // A source terminal path record is a declared input. The native
+            // a source terminal path record is a declared input. The native
             // transition selects its following ROM table with the shared RNG.
             native[0xd118] = 0; native[0xd119] = 0xd5; native[0xd500] = 0xff;
             _random.RestoreState(_random.CaptureState() with { Rng1 = (byte)seed, Rng2 = (byte)(seed >> 8) });

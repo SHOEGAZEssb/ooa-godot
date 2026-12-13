@@ -41,7 +41,7 @@ public sealed partial class ValidationRoot
             byte[] expected = Capture(save);
             if (hardware == 1 && test.Item4)
             {
-                // Mask $dc writes group/room/facing/Y/X, preserving season,
+                // mask $dc writes group/room/facing/Y/X, preserving season,
                 // remembered companion ID and the remaining companion buffer.
                 expected[0x7b] = 0; expected[0x7c] = 0xc5;
                 expected[0x7e] = 2; expected[0x7f] = 0x28; expected[0x80] = 0x48;
@@ -95,7 +95,7 @@ public sealed partial class ValidationRoot
             {
                 memory.SetField("wRoomStateModifier", 0x83);
                 CompanionRuntimeState.Remember(memory, 0x0c, 1, 0x97, new(0x68, 0x38));
-                // A carried/standing companion can occupy $d1 while Link still owns $d0.
+                // a carried/standing companion can occupy $d1 while Link still owns $d0.
                 CompanionRuntimeState.Begin(memory, 0x0c, new(0x68, 0x38), 1);
                 memory.SetField("wLinkObjectIndex", 0xd0);
                 player.WarpTo(new(-1.25f, 260.75f)); player.Face(Vector2I.Left);

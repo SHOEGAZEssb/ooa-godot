@@ -120,7 +120,7 @@ public sealed partial class ValidationRoot
                             FailIf(!Enumerable.Range(0xc6b0, 14).Select(_saveData.ReadWramByte).SequenceEqual(ammo) ||
                                 !Enumerable.Range(0xc6b0, 14).Select(address => rom[address]).SequenceEqual(ammo),
                                 context + ": reserved B spent item ammunition.");
-                            // The fixture injects text activity into the ROM;
+                            // the fixture injects text activity into the ROM;
                             // only the runtime renders this literal message.
                             FailIf(!sounds.Requests.Where(id => id != SoundId.SndText).SequenceEqual(
                                 rom.Sounds.Where(id => id != SoundId.SndText)),
@@ -179,7 +179,7 @@ public sealed partial class ValidationRoot
             {
                 for (int repeat = 0; repeat < 3; repeat++)
                 {
-                    // The underlying surfacing mask allows this tile. Native
+                    // the underlying surfacing mask allows this tile. Native
                     // raw TILETYPE_WHIRLPOOL rejects B before that lookup.
                     Step(1, 0x12); Step(6, 0x12); Step(60);
                     FailIf(_transitions.IsTransitioning || captured != -1 || _player.TopDownSwimming || _player.TopDownDiving,
@@ -189,7 +189,7 @@ public sealed partial class ValidationRoot
             }
             Vector2 sourcePosition = _player.PrecisePosition;
             int soundCount = sounds.Requests.Count;
-            Step(1, 0x22); // Travel returns before the newly pressed left-direction impulse.
+            Step(1, 0x22); // travel returns before the newly pressed left-direction impulse.
             FailIf(!_transitions.IsTransitioning || captured != allowedTile || _player.PrecisePosition != sourcePosition ||
                 _warpFade.Color.A != 0 || sounds.Requests.Count != soundCount,
                 $"Surfacing request transition={_transitions.IsTransitioning}, captured=${captured:x2}, XY={_player.PrecisePosition}/{sourcePosition}, fade={_warpFade.Color.A}, sounds={sounds.Requests.Count}/{soundCount}.");

@@ -90,7 +90,7 @@ public sealed partial class ValidationRoot
             var rom = new FrontendRom();
             rom[0xd240] = 1; rom[0xd24b] = 0xf8; rom[0xd24d] = 0x58; rom[0xd25a] = 0x80;
             rom[0xff8a] = 1;
-            // Execute bank0's 16-bit transition projection and capture carry.
+            // execute bank0's 16-bit transition projection and capture carry.
             byte[] caller = [0x21, 0x4b, 0xd2, 0xcd, 0xc1, 0x0f, 0x3e, 0, 0xce, 0, 0xea, 0x20, 0xc1, 0xc9];
             for (int i = 0; i < caller.Length; i++) rom[0xc100 + i] = caller[i];
             void Check()

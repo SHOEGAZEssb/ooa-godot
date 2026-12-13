@@ -9,7 +9,7 @@ public partial class ValidationRoot
         (int Swing, int Block) Effects(int mode) => (data.Effect(mode, ItemCollisionType.Harmless), data.Effect(mode, ItemCollisionType.SomariaBlock));
         (bool Swing, bool Block) Enemy(int id) => (data.EnemyEnabled(id, ItemCollisionType.Harmless), data.EnemyEnabled(id, ItemCollisionType.SomariaBlock));
         (bool Swing, bool Block) Part(int id) => (data.PartEnabled(id, ItemCollisionType.Harmless), data.PartEnabled(id, ItemCollisionType.SomariaBlock));
-        // Independent transcription of objectCollisionTable column $15, ordered
+        // independent transcription of objectCollisionTable column $15, ordered
         // by collision MODE (not enemy ID). Column $12 is zero in every mode.
         int[] effects = (
             "00 00 1c 26 00 00 2f 2f 2d 2d 2d 2d 2d 2d 2d 2d " +

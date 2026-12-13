@@ -79,7 +79,7 @@ public sealed partial class ValidationRoot
             testRoom.Layout[0x56] = testRoom.Layout[0x58] = 0;
             bat.NotifyLinkCollision(); bat.UpdateFrame(origin); bat.UpdateFrame(origin);
             FailIf(bat.State != 13, "An unlit bat without a torch must resume recovery.");
-            testRoom.Layout[175] = 9; // Last stored tile, including the padding column.
+            testRoom.Layout[175] = 9; // last stored tile, including the padding column.
             for (int i = 0; i < 7; i++) bat.UpdateFrame(Vector2.Zero);
             FailIf(bat.State == 8 || bat.ScanPosition != 154, "Unlit Fire Keese scanned more than22 tiles per update.");
             bat.UpdateFrame(Vector2.Zero);

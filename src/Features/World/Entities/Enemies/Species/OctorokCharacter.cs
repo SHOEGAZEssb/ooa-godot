@@ -1,6 +1,7 @@
 
 namespace Oracles;
 
+/// <summary>The first admitted visit initializes movement. Walking and scent response start on later visits.</summary>
 public partial class OctorokCharacter : EnemyCharacter
 {
     internal override bool InitializationPending => _state == OctorokState.Uninitialized;
@@ -157,6 +158,7 @@ public partial class OctorokCharacter : EnemyCharacter
         return false;
     }
 
+    /// <summary>Applies two raw damage units if the target is alive, collidable and vulnerable.</summary>
     public bool TakeSwordHit(Vector2 sourcePosition)
         => TakeSwordHit(sourcePosition, 2);
 
@@ -186,7 +188,7 @@ public partial class OctorokCharacter : EnemyCharacter
         int angle = ObjectAngle.Up)
     {
         _state = state;
-        // This fixture entry declares an already initialized source pose.
+        // this fixture entry declares an already initialized source pose.
         Visible = state != OctorokState.Uninitialized;
         _counter1 = counter1;
         _walkCounter = walkCounter;

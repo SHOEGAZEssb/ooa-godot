@@ -44,7 +44,7 @@ public sealed partial class ValidationRoot
             var seed=_random.CaptureState();var native=new EnemyStatusRom(_currentRoom,_saveData,seed.Calls);
             native[0xff94]=seed.Rng1;native[0xff95]=seed.Rng2;native[0xcc08]=0xad;
             native[0xffaa]=(byte)camera.Y;native[0xffac]=(byte)camera.X;
-            // Declared no-op occupied slots isolate body publication and prevent
+            // declared no-op occupied slots isolate body publication and prevent
             // accidental child allocation from hiding it later in the walk.
             foreach(int slot in Enumerable.Range(0,16).Where(slot=>slot!=1))
             {int held=0xd080+slot*256;native[held]=1;native[held+1]=0x35;native[held+4]=2;native[held+0x29]=17;}

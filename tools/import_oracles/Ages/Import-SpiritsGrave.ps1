@@ -1,4 +1,4 @@
-# Resolve the shared boss and dungeon-interaction graphics closure before the
+# resolve the shared boss and dungeon-interaction graphics closure before the
 # Spirit's Grave placement/constants section below. The generated assets use
 # global enemy/interaction ownership even though this stage also imports D1's
 # first supported placements; runtime code never reads assembly source.
@@ -16,14 +16,14 @@ $dungeonBossSpriteSequences = @{
     0x07 = @($gfxNames[0xce], $gfxNames[0xcf])
     0x11 = @($gfxNames[0xc4])
     0x3f = @($gfxNames[0xad], $gfxNames[0xae])
-    # Shadow Hag's uncounted $42 bugs use the second boss sheet. The boss
+    # shadow Hag's uncounted $42 bugs use the second boss sheet. The boss
     # itself loads both consecutive $c2/$c3 headers.
     0x42 = @($gfxNames[0xc3])
     0x70 = @($gfxNames[0xad], $gfxNames[0xae])
     # Swoop's $af header is followed by the chained $b0 header. Grounded OAM
     # frames use tiles $20-$2c from spr_pound for the expanding impact arcs.
     0x71 = @($gfxNames[0xaf], $gfxNames[0xb0])
-    # Subterror loads the consecutive $b1-$b3 headers. PART_SUBTERROR_DIRT
+    # subterror loads the consecutive $b1-$b3 headers. PART_SUBTERROR_DIRT
     # shares the final header while the enemy animations address the complete
     # live extra-GFX closure.
     0x72 = @($gfxNames[0xb1], $gfxNames[0xb2], $gfxNames[0xb3])
@@ -40,7 +40,7 @@ $dungeonBossSpriteSequences = @{
 $dungeonBossSourceGrayscaleInverted = @{
     0x11 = $true
     0x7b = $true
-    # Giant Ghini's two source sheets use white as color 0, unlike the
+    # giant Ghini's two source sheets use white as color 0, unlike the
     # ordinary black-background enemy sheets.
     0x3f = $false
     0x42 = $true
@@ -152,7 +152,7 @@ Write-GeneratedBytes(
     (Join-Path $destination 'objects\dungeon_head_thwomp_palette.bin'),
     (Read-PaletteBytes 'paletteData4958' 4))
 
-# Resolve native interaction graphics used by the moving platforms, rotating
+# resolve native interaction graphics used by the moving platforms, rotating
 # cube/flames, and the first essence. The cube state machine selects all 30
 # animations in its source table, so retain the complete sequence.
 $dungeonVisualRows = [Collections.Generic.List[string]]::new()
@@ -160,7 +160,7 @@ $dungeonVisualRows.Add(
     '# key`tsprites`ttile-base`tpalette`tsource-grayscale-inverted`tanimations-base64'.Replace(
         '`t', "`t"))
 
-# The broad NPC importer accepts several deliberately shared animation tails.
+# the broad NPC importer accepts several deliberately shared animation tails.
 # These native dungeon objects instead use self-contained records whose final
 # parameter byte has bit 7 set (or an explicit m_AnimationLoop). Read exactly
 # one such record so a cube animation can never absorb the following labels.
@@ -220,7 +220,7 @@ function Resolve-DungeonInteractionAnimation(
     if (-not $terminal -and $frames.Count -eq 1 -and
         $bodyMatch.Groups['body'].Value -match
             '(?m)^\s*\.db\s+\$7f\s+\$[0-9a-f]{2}\s+\$00\s*$') {
-        # Static side-platform animations end after one $7f-duration frame.
+        # static side-platform animations end after one $7f-duration frame.
         $terminal = $true
     }
     if ($frames.Count -eq 0 -or -not $terminal) {
@@ -385,7 +385,7 @@ Add-DungeonInteractionVisual 'platform-09' 0x79 1 @(1)
 foreach ($size in 0..4) {
     Add-DungeonInteractionVisual ('platform-' + $size.ToString('x2')) 0x79 $size @($size)
 }
-# Unlike the ordinary black-background spr_* sheets, spr_colored_cube is
+# unlike the ordinary black-background spr_* sheets, spr_colored_cube is
 # authored black-on-white. Retain that source interpretation so color zero,
 # not the cube drawing, becomes transparent during OAM composition.
 Add-DungeonInteractionVisual 'colored-cube' 0x19 5 (0..29) -sourceGrayscaleInverted $false
@@ -609,7 +609,7 @@ $pumpkinProjectileAnimationData = [Convert]::ToBase64String(
 $dungeonVisualRows.Add(
     "pumpkin-projectile`t$pumpkinProjectileSprite`t30`t2`t1`t$pumpkinProjectileAnimationData")
 
-# Head Thwomp's two native projectiles use the Ages PART $39/$3c tables.
+# head Thwomp's two native projectiles use the Ages PART $39/$3c tables.
 # Resolve both from their own animation and OAM pointer tables instead of
 # borrowing an ordinary enemy frame at runtime. PART $39 changes its graphics
 # bank, tile base, and palette when it enters animation 1, so return the source
@@ -728,7 +728,7 @@ function Get-DungeonPartVisual(
             $metadata = if ($parameter -eq 0) { "$duration" } else { "$duration,$parameter" }
             $frames.Add(
                 "$metadata@$(Resolve-Oam 'data/ages/partOamData.s' $oamLabels[$pointerIndex])")
-            # Most native visuals consumed here only need their first
+            # most native visuals consumed here only need their first
             # parameter-signalled sequence. PART_SUBTERROR_DIRT is different:
             # $83/$82 are visible-frame parameters and its fifth frame writes
             # the terminal zero observed by partCode32.
@@ -812,7 +812,7 @@ if (($headThwompFireballImpactFlags -band 0x08) -eq 0 -or
 }
 Copy-EnemySprite $headThwompFireballImpactSprite
 
-# Purple-face PART_3b starts with object-GFX header $96, then makes the same
+# purple-face PART_3b starts with object-GFX header $96, then makes the same
 # fixed-bank transition as the fireball while selecting common-sprite tile $02.
 $headThwompBoulderPartSource = Read-ImportText (
     Join-Path $Disassembly 'object_code\ages\parts\3b.s')
@@ -989,7 +989,7 @@ Write-GeneratedTable(
     (Join-Path $destination 'objects\dungeon_interaction_visuals.tsv'),
     $dungeonVisualRows)
 
-# Moonlit Grotto's spinner is created by roomSpecificCode rather than its
+# moonlit Grotto's spinner is created by roomSpecificCode rather than its
 # empty object stream. Breaking the dungeon crystals moves the room-$60
 # layout and the same mask-$01 spinner to room $52. Retain that conditional
 # source dispatch as data so runtime code does not invent a room exception.
@@ -1019,7 +1019,7 @@ Write-GeneratedTable(
     (Join-Path $destination 'objects\dungeon_spinners.tsv'),
     $spinnerRows)
 
-# Preserve the native object order. before-event bosses are emitted after the
+# preserve the native object order. before-event bosses are emitted after the
 # ordinary main-room objects and are active only while ROOMFLAG_BIT_80 is clear.
 $expectedSpiritsGraveMainData = @'
 group4Map10ObjectData:
@@ -1042,7 +1042,7 @@ foreach ($required in @(
     }
 }
 
-# Moonlit Grotto room $4d orders its two shutter controllers, dormant portal,
+# moonlit Grotto room $4d orders its two shutter controllers, dormant portal,
 # miniboss-death script, then the BeforeEvent ENEMY_SUBTERROR record. Keep the
 # native reward and enemy rows together so the runtime can merge them into
 # that existing source stream without treating either as an ordinary pointer.

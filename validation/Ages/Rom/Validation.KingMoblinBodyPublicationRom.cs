@@ -14,7 +14,7 @@ public sealed partial class ValidationRoot
             var world=_entities.Entities<KingMoblinBoss>().Single().World;_entities.Clear();
             _inventory.SetScriptedEquippedItems(0,0);_player.WarpTo(new(80,104));
             FailIf(_collision.Collides(_player.Position),"King body comparison must hold Link on the keep's actual clear floor.");
-            // The original category mask holds initialized PARTs while the
+            // the original category mask holds initialized PARTs while the
             // ENEMY body can publish pickup/raise/throw writes into them.
             _runtimeState.SetWramByte(0xcc8a,9);_runtimeState.SetWramByte(AgesWramAddress.wWarpsDisabled,1);
             _runtimeState.SetWramByte(AgesWramAddress.wScrollMode,0);

@@ -34,7 +34,7 @@ public sealed partial class ValidationRoot
     private static void ComparePlacedTektiteOrFlower(RoomSession rooms, RoomEntityManager entities, Player link, int id, int subId,
         Action<int, Action> step)
     {
-        // Keep one actual room placement so unrelated actors cannot consume its RNG.
+        // keep one actual room placement so unrelated actors cannot consume its RNG.
         var target = entities.EnemySlots.OccupiedSlots().First(pair => pair.Entity.Node switch {
             TektiteCharacter t => t.Record.Id == id && t.Record.SubId == subId,
             WaterTektiteCharacter w => w.Record.Id == id,
@@ -86,7 +86,7 @@ public sealed partial class ValidationRoot
                 case GopongaFlowerCharacter f:
                     FailIf(f.State != rom[at + 4] || f.Counter != rom[at + 6],
                         $"{where} update {ticks}: flower state {f.State}/{rom[at + 4]}, counter {f.Counter}/{rom[at + 6]}.");
-                    // Observe the launch, eight-update delay, aim and first movement before Link contact.
+                    // observe the launch, eight-update delay, aim and first movement before Link contact.
                     if (ticks <= 122)
                     {
                         const int part = 0xd0c0;
@@ -108,7 +108,7 @@ public sealed partial class ValidationRoot
             id == EnemyId.GopongaFlower && !fired, $"{where}: expected a complete leap, swim/rest cycle or aimed shot.");
         if (enemy is WaterTektiteCharacter)
         {
-            // Same geometry and collision bytes in both games. Tile $f9 is
+            // same geometry and collision bytes in both games. Tile $f9 is
             // inside the native swim range in Ages and just below it in Seasons.
             Vector2 start = new(72, 72);
             for (int y = 56; y <= 88; y += 16)

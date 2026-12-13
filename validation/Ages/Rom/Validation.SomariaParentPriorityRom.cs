@@ -50,7 +50,7 @@ public sealed partial class ValidationRoot
             void Clear()
             {
                 _entities.ClearPhysicalPlayerItems();
-                // Full replacement also resets the player's remaining parent
+                // full replacement also resets the player's remaining parent
                 // owners. Native clearAllItemsAndPutLinkOnGround owns both.
                 _player.WarpTo(_player.PrecisePosition);
                 rom.ClearPhysicalItems(); Step();
@@ -77,7 +77,7 @@ public sealed partial class ValidationRoot
             if (other is TreasureId.Bombs or TreasureId.Shooter)
             {
                 Clear();
-                // Declared persistent byte: both source state0 handlers reject
+                // declared persistent byte: both source state0 handlers reject
                 // empty ammunition only after A/B have reserved ParentItem2.
                 int address = other == TreasureId.Bombs ? 0xc6b0 : 0xc6b9;
                 if (other == TreasureId.Bombs) while (_inventory.TryConsumeBomb()) { }

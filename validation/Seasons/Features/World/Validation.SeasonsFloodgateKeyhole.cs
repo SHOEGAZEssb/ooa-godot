@@ -50,7 +50,7 @@ public sealed partial class ValidationRoot
                 int textActive = memory.FieldAddress("wTextIsActive");
                 void Step(int count, Vector2 movement = default) => app.Step(count, movement, batched: batched, afterUpdate: () =>
                 {
-                    // Direct interleaved writes precede the ordinary changed-tile queue.
+                    // direct interleaved writes precede the ordinary changed-tile queue.
                     rom.SetNativeByte(vblankTail, 0);
                     rom.UpdateLinkItems(s.FrameCounter, movement == Vector2.Up ? 0x40 : 0, interactions: true);
                     interleavedWrites += CompareFloodgateGraphics(rom, s.Room, rom.ReadNativeByte(vblankTail), updates + 1);
@@ -79,7 +79,7 @@ public sealed partial class ValidationRoot
                             s.Dialogue.IsOpen != (rom.ReadNativeByte(textActive) != 0),
                             $"{context}: missing key must leave the gate closed and waiting, with only the native hint.");
                     }
-                    // Scan both pools so a ROM-only dam cannot escape the comparison.
+                    // scan both pools so a ROM-only dam cannot escape the comparison.
                     const int interactionBase = 0xd040, stride = 0x100, id = 1, subId = 2, counter = 6;
                     for (int slot = 0; slot < ObjectSlotPool.Capacity; slot++)
                     {
@@ -111,7 +111,7 @@ public sealed partial class ValidationRoot
                     FailIf(!s.Dialogue.IsOpen || rom.Word(memory.FieldAddress("wTextIndex")) - dictionaryBias != keyholeHint ||
                         s.Dialogue.CurrentMessage != "Huh? This has a\nkeyhole.",
                         "A push without the Floodgate Key must reach the native TX_5109 refusal.");
-                    // Dismiss the hint in both fixtures, then keep pushing beyond
+                    // dismiss the hint in both fixtures, then keep pushing beyond
                     // the keyed script's two wait 60 commands and dam spawn.
                     s.Dialogue.Close();
                     rom.SetNativeByte(textActive, 0);

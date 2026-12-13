@@ -50,7 +50,7 @@ internal partial class SeedTreeController : TransitionOffsetNode2D
     internal static IRoomEntity Create(SeedTreeDatabase database, SeedTreePlacementRecord record,
         RoomEntityManager owner, OracleRoomData room, Vector2 placement = default)
     {
-        // Both games allocate a counted ENEMY $5a and use plain enemyDelete after harvest.
+        // both games allocate a counted ENEMY $5a and use plain enemyDelete after harvest.
         owner.RetainPlacementCount(0);
         var tree = new SeedTreeController { Name = $"SeedTree_{record.RefillIndex:x2}" };
         return new SeedTreeControllerRoomEntity(tree, (controller, slot) =>
@@ -58,7 +58,7 @@ internal partial class SeedTreeController : TransitionOffsetNode2D
             controller.Initialize(database, record, room, owner.RuntimeState, placement);
             if (!controller.HasActiveSeeds)
             {
-                // In clean US Ages, an exhausted tree calls interactionDelete on the enemy's page.
+                // in clean US Ages, an exhausted tree calls interactionDelete on the enemy's page.
                 if (!controller.Finished) owner.ClearInteractionPage(slot);
                 return;
             }

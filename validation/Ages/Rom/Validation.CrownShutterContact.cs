@@ -12,7 +12,7 @@ public partial class ValidationRoot
         rom[0xffae] = 0x40; // hActiveObjectType: INTERACTION, D=$d2.
         rom[0xd026] = rom[0xd027] = 6;
         int checkedDoors = 0;
-        // Seven original placements and commonScripts directional radii.
+        // seven original placements and commonScripts directional radii.
         // This predicate test supplies byte XY directly; reachable gameplay
         // approaches and script handoffs are checked by shutter timing.
         foreach (int room in new[] { 0x9d,0xa6,0xb4,0xb6,0xbf })

@@ -66,7 +66,7 @@ internal sealed class BlackTowerDoorwayEvent : IRoomEntryEvent
             PointForPackedPosition(_record.ClearPositionB), 0x00, null,
             _context.AnimationTick(), preserveRenderedTile: true);
 
-        // State 0 always increments once and increments a second time when
+        // state 0 always increments once and increments a second time when
         // Link is not touching. A spawn already inside therefore waits for an
         // exit; any other entry starts armed.
         _stage = TouchesLink() ? BlackTowerDoorwayEventStage.WaitForExit : BlackTowerDoorwayEventStage.Armed;

@@ -24,7 +24,7 @@ public sealed partial class ValidationRoot
             var rom = new SomariaRom(_saveData, seed, _currentRoom, 0, 0x68, 0x68)
                 { HostilePartsEnabled = true };
             rom.InitializeLinkGameplay();
-            // Isolate the PART dispatcher from this room's wrong-route tile
+            // isolate the PART dispatcher from this room's wrong-route tile
             // warp. wWarpsDisabled rejects tile warps without gating contacts.
             _runtimeState.SetWramByte(AgesWramAddress.wWarpsDisabled, 1); rom[AgesWramAddress.wWarpsDisabled] = 1;
             for (int index = 0; index < 4; index++)

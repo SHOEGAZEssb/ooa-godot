@@ -28,14 +28,14 @@ public sealed partial class ValidationRoot
             if (lowHealthWarning)
             {
                 _inventory.ApplyDamage(_inventory.HealthQuarters - 1); _statusBar.SynchronizeHealth();
-                _saveData.WriteWramByte(0xc622, 55); // Menu edge lands on global $40.
+                _saveData.WriteWramByte(0xc622, 55); // menu edge lands on global $40.
             }
             _saveData.SetGlobalFlag(AgesGlobalFlag.PregameIntroDone);
             if (introDone) _saveData.SetGlobalFlag(GlobalFlag.IntroDone);
             if (flute)
             {
                 _inventory.GiveTreasure(TreasureId.Flute, 0);
-                _saveData.WriteWramByte(0xc6b5, (byte)song); // Native wFluteIcon $00-$03.
+                _saveData.WriteWramByte(0xc6b5, (byte)song); // native wFluteIcon $00-$03.
             }
             else if (song == 0) _inventory.GiveTreasure(TreasureId.Harp, 0);
             else { EnsureHarpAndSongs(); _inventory.SelectHarpSong(song); }
@@ -54,7 +54,7 @@ public sealed partial class ValidationRoot
                 _currentRoom.TilesetFlags, (int)position.X, (int)position.Y);
             rom[0xcc33] = (byte)_currentRoom.ActiveCollisions;
             var menus = rom.CreateMenuFixture();
-            // Saved-game initialization has already synchronized the HUD.
+            // saved-game initialization has already synchronized the HUD.
             // Inventory graphics reload the native status bar while opening.
             rom[0xcbe4] = rom[0xc6aa];
             rom[0xcbe5] = rom[0xc6ad]; rom[0xcbe6] = rom[0xc6ae];
@@ -138,7 +138,7 @@ public sealed partial class ValidationRoot
                         "The empty Flute's native text must retain its completed $ff instrument signal.");
                     if (naturalTextCompletion)
                     {
-                        // Native text keeps the completed instrument byte for
+                        // native text keeps the completed instrument byte for
                         // printing, the exit press and its separate closing update.
                         while (rom[0xcba0] != 0 && update < 512)
                         {
@@ -151,8 +151,8 @@ public sealed partial class ValidationRoot
                         FailIf(DialogueOpen || rom[0xcba0] != 0 || _harp.PlayingInstrument != 0xff,
                             "Natural Flute text completion must release text while retaining its completed instrument byte.");
                     }
-                    else { _dialogue.Close(); rom[0xcba0] = 0; } // Explicit cancellation boundary.
-                    Step(1, keys, keys); // Menus see the retained byte before normal Link clears it.
+                    else { _dialogue.Close(); rom[0xcba0] = 0; } // explicit cancellation boundary.
+                    Step(1, keys, keys); // menus see the retained byte before normal Link clears it.
                     FailIf(_menuLifecycle.IsActive || _harp.PlayingInstrument != 0,
                         "Canceling Flute text must defer fresh menu eligibility until normal Link clears its instrument byte.");
                     Step(); Step(1, keys, keys);
@@ -167,7 +167,7 @@ public sealed partial class ValidationRoot
             }
             if (completion)
             {
-                // Dungeon flags reject the tune effect after the native
+                // dungeon flags reject the tune effect after the native
                 // animation completes; no portal/timewarp script is supplied.
                 int updatesRemaining = 260 - (int)typeof(Player).GetField("_harpActionUpdate",
                     System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.GetValue(_player)!;

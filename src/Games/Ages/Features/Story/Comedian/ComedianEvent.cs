@@ -1,9 +1,7 @@
 
 namespace Oracles;
 
-/// <summary>
-/// INTERAC_COMEDIAN $65:$00 and comedianScript in present room $0:$56.
-/// </summary>
+/// <summary>INTERAC_COMEDIAN $65:$00 and comedianScript in present room $0:$56.</summary>
 internal sealed class ComedianEvent :
     InteractiveInfiniteScriptHost<ComedianCharacter>,
     IRoomEntryEvent, ICutsceneCommandHost

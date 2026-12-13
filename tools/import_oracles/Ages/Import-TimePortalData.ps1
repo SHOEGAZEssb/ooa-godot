@@ -55,7 +55,7 @@ for ($index = 0; $index -lt $expectedHarpAnimation.Count; $index++) {
 $harpAnimationParameters = @($harpAnimationRows | ForEach-Object {
     $_.Groups['parameter'].Value
 }) -join ','
-# The NZ Harp branch retains mask $80 even when its selected song is zero;
+# the NZ Harp branch retains mask $80 even when its selected song is zero;
 # only an empty Flute switches to $40. State $00 also animates on creation.
 $harpSongFrames = 0
 foreach ($frame in $harpAnimationRows) {
@@ -184,7 +184,7 @@ if ($portalRevealRows.Count -ne 3 -or
 }
 Write-CutsceneGeneratedTable((Join-Path $destination 'objects\portal_reveals.tsv'), $portalRevealRows)
 
-# Direct Tune of Currents/Ages warps create INTERAC_TIMEPORTAL ($de) at the
+# direct Tune of Currents/Ages warps create INTERAC_TIMEPORTAL ($de) at the
 # arrival position. Unlike the placed $e1 spawner, it uses common sprites,
 # remains visible, cycles OBJ palettes, and is restored from wPortalPos when
 # its room is parsed again.
@@ -275,7 +275,7 @@ foreach ($node in Read-AssemblyMacroInvocations $timeWarpCutscenePath '@sentBack
 if ($strangeForceIndex -ne 256) { throw 'Timewarp strange-force table must contain 256 room bits.' }
 if (-not $allTexts.ContainsKey(0x5112)) { throw 'Timewarp TX_5112 was not decoded.' }
 $timeWarpLandingRows += "text`t5112`t$([Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($allTexts[0x5112])))`tlink.s:warpTransition6"
-# Native NPC initialization publishes occupied metatiles independently of
+# native NPC initialization publishes occupied metatiles independently of
 # ordinary Link collision rectangles. Retain handler identity for the owner.
 foreach ($path in Get-ChildItem (Join-Path $Disassembly 'object_code\ages\interactions') -File -Filter '*.s' | Sort-Object Name) {
     $nodes = @(Read-AssemblyNodes $path.FullName)
@@ -339,7 +339,7 @@ if (-not $timeWarpPart.Success -or
     throw 'PART_TIMEWARP_ANIMATION no longer resolves to gfx $6a, tile base $1e, palette $04.'
 }
 
-# The original Object.visible low bits place the circular $dd:$00/$01 object
+# the original Object.visible low bits place the circular $dd:$00/$01 object
 # and $2b particles below Link, while the purple $dd:$03/$04 beam, rising
 # $dd:$02 trail, and its $84:$01 sparkles are drawn in front of him.
 $timeWarpPriorityMatches = @(
@@ -385,7 +385,7 @@ if (-not $particleBlock.Success -or $particleRows.Count -ne 8 -or
     throw 'INTERAC_TIMEWARP particle speed/offset/subid table no longer matches its eight records.'
 }
 
-# State 1 performs six queued graphics-buffer writes for each of eight masks.
+# state 1 performs six queued graphics-buffer writes for each of eight masks.
 # State 2 then owns independent 120 and 60 update counters. Destination
 # transition $06 waits 30, creates the effect, waits 16, and flickers for 30.
 if ($timeWarpCutsceneSource -notmatch '(?ms)^func_03_7244:.*?ld a,\$08\s+ld \(\$cbb7\),a.*?@@cbb3_00:.*?@@cbb3_05:.*?ld a,120.*?ld \(wTmpcbb4\),a.*?ld \(hl\),\$3c' -or

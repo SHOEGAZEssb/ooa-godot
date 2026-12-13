@@ -13,7 +13,7 @@ public sealed partial class ValidationRoot
             (4,4,0),(5,4,0),(6,4,0),(7,4,0),(8,4,0),(9,4,0),(11,4,0),(0x16,4,0),(0x18,4,0),(0x19,4,0)})
         {
             ReinitializeGameplayForValidation();LoadValidationRoom(4,0xfc);_entities.Clear();
-            // Keep the declared camera at zero in both executions; camera
+            // keep the declared camera at zero in both executions; camera
             // following is independent of this enemy/item status matrix.
             _entities.WorldToScreen=static position=>position;
             _inventory.EquipA(0);_inventory.EquipB(0);_player.WarpTo(new(0x78,0x98));

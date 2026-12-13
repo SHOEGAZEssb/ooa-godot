@@ -59,7 +59,7 @@ public sealed partial class ValidationRoot
                 Set(actor,"State",state);Set(actor,"Distance",radius);F1Set(actor,"_zFixed",-512);actor.Visible=true;
                 native[at+4]=(byte)state;native[at+0x30]=(byte)radius;native[at+15]=0xfe;native[at+0x1a]|=128;
             }
-            Step(3); // Common state0 and two hidden wait visits.
+            Step(3); // common state0 and two hidden wait visits.
             foreach(int radius in new[]{0,24,48,255})
             {
                 Flags(0);Child(10,radius);
@@ -76,14 +76,14 @@ public sealed partial class ValidationRoot
             Vector2 destination=new(((int)center.X+offsets[sub].X)&255,((int)center.Y+offsets[sub].Y)&255);
             actor.Position=destination+(fractional?new Vector2(.25f,.5f):Vector2.Zero);
             native.Word(at+12,(int)(actor.Position.X*256));native.Word(at+10,(int)(actor.Position.Y*256));
-            Flags(2);Child(16,24);Step(3); // Reached but waiting: scaled publication still occurs.
+            Flags(2);Child(16,24);Step(3); // reached but waiting: scaled publication still occurs.
             _dialogue.ShowMessage("Eyesoar return hold.",104);native[0xcba0]=1;Step(3);_dialogue.Close();native[0xcba0]=0;
             Flags(0);Step(1);FailIf(actor.State!=14,"Eyesoar arrived child must publish its parent's high ready flag when released.");
             Flags(10);Child(15,24);Set(actor,"Angle",0);native[at+9]=0;
             actor.Position=new(.25f,.5f);native.Word(at+12,0x40);native.Word(at+10,0x80);
             Step(24);_runtimeState.SetWramByte(0xcc8a,4);native[0xcc8a]=4;Step(3);_runtimeState.SetWramByte(0xcc8a,0);native[0xcc8a]=0;
             _runtimeState.SetWramByte(0xcd00,8);native[0xcd00]=8;Step(3);_runtimeState.SetWramByte(0xcd00,0);native[0xcd00]=0;
-            // Keep the center in the playable arena for a reachable return trajectory.
+            // keep the center in the playable arena for a reachable return trajectory.
             body.Position=new(120,88);native.Word(parent+12,120*256);native.Word(parent+10,88*256);
             Flags(2);Step(1);FailIf(actor.State!=16,"Removing scatter bit3 must hand off to return without moving that visit.");
             Flags(0);int remaining=400;while(actor.State==16&&remaining-->0)Step(1);

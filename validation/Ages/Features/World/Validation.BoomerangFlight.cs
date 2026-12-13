@@ -49,7 +49,7 @@ public partial class ValidationRoot
                 FailIf(item.State != 1 || item.Counter != 40 || item.PrecisePosition != new Vector2(56.25f, 80.5f) ||
                     !item.Visible || !item.CollisionEnabled || item.Damage != 2,
                     "Boomerang state0 must initialize without moving or consuming its outward counter.");
-                // Independently executed clean-US ITEM$06 at07:569d: these
+                // independently executed clean-US ITEM$06 at07:569d: these
                 // are update numbers AFTER initialization, with Link(40,80).
                 Step(39);
                 FailIf(item.State != 1 || item.Counter != 1 || item.PrecisePosition != new Vector2(119.625f, 80.5f) ||

@@ -12,7 +12,7 @@ public sealed partial class ValidationRoot
         {
             ReinitializeGameplayForValidation(); LoadValidationRoom(4,0x9d); _entities.Clear();
             _inventory.EquipA(0); _inventory.EquipB(0);
-            // Isolate the actual source record through its factory boundary,
+            // isolate the actual source record through its factory boundary,
             // retaining the factory's late-bound text provider. Other room
             // objects/preload are outside this dispatch-gate comparison.
             var factory = _entities.AgesFactory;
@@ -97,7 +97,7 @@ public sealed partial class ValidationRoot
             {
                 FailIf(!_player.ApplyDamage(_player.HealthQuarters) || !_player.IsDying,"Lethal damage must publish shutter script death gating.");
                 rom.ApplyLinkDamage(unchecked((byte)(-2*rom[0xc6aa])));
-                rom[0xd004] = 3; // Resume the dying handler without applying health damage twice.
+                rom[0xd004] = 3; // resume the dying handler without applying health damage twice.
             }
             void Step(int count = 1) => StepGameplayUpdates(count,Vector2.Zero,batched:batch,afterUpdate:() => {
                 rom.AdvanceDeathPrelude(); rom.UpdateGameplay(0,0,0xff,_entities.FrameCounter); rom.AdvanceTileGraphics();

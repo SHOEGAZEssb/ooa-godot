@@ -36,8 +36,8 @@ public sealed partial class ValidationRoot
             FailIf(!actor.InitializationPending || actor.Visible || _random.Calls != seed.Calls,
                 $"ENEMY${id:x2}:${sub:x2} constructed outside native state-zero dispatch.");
             var native = new SomariaRom(_saveData, seed, _currentRoom, 0, 120, 24);
-            native.InitializeLinkGameplay(); // Includes the native collision-buffer boundary rows/columns.
-            // Declare the resident sheet; execute original properties/AI/RNG without replacements.
+            native.InitializeLinkGameplay(); // includes the native collision-buffer boundary rows/columns.
+            // declare the resident sheet; execute original properties/AI/RNG without replacements.
             native[0xcc0a] = ValidationRom.LoadCleanUs().Span[0xfdd4b + id * 4];
             native[0xd080] = 1; native[0xd081] = (byte)id; native[0xd082] = (byte)sub;
             native[0xd086] = batched ? (byte)0xff : (byte)0;

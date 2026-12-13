@@ -40,7 +40,7 @@ foreach ($spec in @(
             'jumpiftextoptioneq' { $a=$parts[0].Substring(1); $b=[string]$targets[$parts[1]] }
             'orroomflag' { $a=$args.Substring(1) }
             'wait' { $a=$args }
-            # These actors retain ROM script pointers, so scriptCmd_jump's
+            # these actors retain ROM script pointers, so scriptCmd_jump's
             # ROM branch returns carry set and executes its destination now.
             'scriptjump' { $a=[string]$targets[$args] }
             'callscript' { $a=[string]$targets[$args] }
@@ -127,7 +127,7 @@ $visualRows=@("# role`tid`tsubid`tsprite`ttile-base`tpalette`tanimation",
     "potion`t9c`t02`t$($gfxNames[$graphic.Gfx])`t$($graphic.TileBase)`t$($graphic.Palette)`t$animation")
 Write-CutsceneGeneratedTable((Join-Path $destination 'objects\ocean_visuals.tsv'),$visualRows)
 
-# Native background commands use the 32-byte VRAM row stride, not the
+# native background commands use the 32-byte VRAM row stride, not the
 # playable 20-column small-room tilemap. Retain its four complete rows.
 $jabuRows=[Collections.Generic.List[string]]::new()
 $jabuRows.Add("# kind`tkey`tbytes`tsource")

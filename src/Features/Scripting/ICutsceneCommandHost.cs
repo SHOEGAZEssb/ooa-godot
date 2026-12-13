@@ -1,14 +1,17 @@
 
 namespace Oracles;
 
+/// <summary>Binds imported actor and memory references to live state. The runner owns instruction timing.</summary>
 internal interface ICutsceneCommandHost
 {
     bool DialogueOpen { get; }
+    /// <summary>Stops dispatch before any wait or motion counter can advance.</summary>
     bool ScriptExecutionBlocked { get; }
     bool IsLinkedGame { get; }
     int FrameCounter { get; }
     ICutsceneCommandTraceSink? TraceSink { get; }
 
+    /// <summary>Supplies diagnostic context during binding and execution. Clearing the runner passes null.</summary>
     void SetActiveCommandSource(CutsceneCommandSource? source);
     bool HasActorBinding(CutsceneActorId actor);
     void SetInputEnabled(bool enabled);
@@ -45,12 +48,16 @@ internal interface ICutsceneCommandHost
     void CompleteActorTranslation(CutsceneActorId actor);
     void DeleteActor(CutsceneActorId actor);
     void WriteMemory(string binding, int value);
+    /// <summary>The command always yields. Only successful allocation installs the extra wait.</summary>
     bool TrySpawnScriptTreasure(CutsceneGiveItemCommand item);
     void PlaySound(int sound);
     void SetMusic(int music);
     void SetGlobalFlag(int flag);
     void OrRoomFlag(int flag);
     void RunNativeHandler(string handler);
+    /// <summary>
+    /// Visits start at zero. False retries the command next update. True advances the instruction and yields.
+    /// </summary>
     bool UpdateNativeHandler(
         string handler,
         CutsceneActorId? actor,

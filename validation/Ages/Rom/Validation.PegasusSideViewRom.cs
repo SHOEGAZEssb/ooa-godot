@@ -39,7 +39,7 @@ public sealed partial class ValidationRoot
             if (jumpUpdates == 0)
             {
                 Step(1, button); Step(); Step(1, feather);
-                // Declared live expiry boundary, already covered for the full
+                // declared live expiry boundary, already covered for the full
                 // counter duration elsewhere. Air retains its launch speed;
                 // the next ordinary ground update reevaluates Pegasus speed.
                 _entities.RuntimeState.SetWramByte(AgesWramAddress.wPegasusSeedCounter, 0x11);

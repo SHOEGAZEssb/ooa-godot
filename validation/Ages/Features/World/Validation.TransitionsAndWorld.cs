@@ -9,7 +9,7 @@ public sealed partial class ValidationRoot
         LoadValidationRoom(0, 0x11);
         _player.WarpTo(new Vector2(4.75f, 4.25f));
         UpdatePushingStateForValidation(_player,Vector2.Left);
-        // Clear both corner probes so the test exercises axis order, not a pit.
+        // clear both corner probes so the test exercises axis order, not a pit.
         _currentRoom.SetPositionTileAndCollision(new Vector2(6, 11), 0x3a, 0, 0);
         CheckRoomExit(_player);
         FailIf(!_transitions.ScrollActive || _currentRoom.Id != 0x10 ||
@@ -70,7 +70,7 @@ public sealed partial class ValidationRoot
             FailIf(_currentRoom.Id != 0x11 || !Mathf.IsEqualApprox(_warpFade.Color.A, alpha),
                 $"fadeoutToWhiteWithDelay(4) update {tick} expected alpha={alpha} before the room load.");
         }
-        // Carry a batched update through both the load and the fade-in.
+        // carry a batched update through both the load and the fade-in.
         _transitions.UpdateWarp(34.0 / 60.0);
         FailIf(_transitions.IsTransitioning || _currentRoom.Id != 0x12,
             "A batched warp dropped updates at the room-load phase boundary.");
@@ -594,7 +594,7 @@ public sealed partial class ValidationRoot
 
     private void ValidateCaveWarps()
     {
-        // In an unlinked game the $f0 single-tile change covers position $28
+        // in an unlinked game the $f0 single-tile change covers position $28
         // with non-warp metatile $64. Declare the linked-game prerequisite that
         // leaves the underlying cave exposed instead of inheriting it from
         // another case.
@@ -811,7 +811,7 @@ public sealed partial class ValidationRoot
     {
         FailIf(_currentRoom.Id != 0x11, "The transition validation expects startup room 11.");
 
-        // Room 11's top staircase is metatile $d0 at column 4. This position
+        // room 11's top staircase is metatile $d0 at column 4. This position
         // crosses the same collision samples and room-exit code as player input.
         Vector2 exitPosition = new(4 * OracleRoomData.MetatileSize + 8, -2);
         for (float y = _player.Position.Y; y >= exitPosition.Y; y -= 2)
@@ -868,7 +868,7 @@ public sealed partial class ValidationRoot
             "Animated tiles advanced during a room transition.");
 
         Vector2 position = _player.Position;
-        // Wait through setup and any imported pre-scroll unique graphics.
+        // wait through setup and any imported pre-scroll unique graphics.
         for (int update = 0; update < 10 && _player.Position == position; update++)
             UpdateScrollingTransition(1.0 / 60.0);
         Vector2 moved = _player.Position - position;

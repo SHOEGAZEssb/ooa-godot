@@ -19,7 +19,7 @@ public sealed partial class ValidationRoot
             int index = ages ? 0xcc2c : 0xcc48;
             memory.SetWramByte(index, linkPage); native[index] = linkPage;
             if (reload) memory.ClearRoomReloadGlobals(); else memory.ClearScrollEntryGlobals();
-            // Independently located clean-US bank1 clearMemoryOnScreenReload /
+            // independently located clean-US bank1 clearMemoryOnScreenReload /
             // func_49c9. The native call also clears ITEM slots on full reload;
             // this comparison isolates globals and the Link/camera tail.
             native.Call(ages ? reload ? 0x49af : 0x49c9 : reload ? 0x493c : 0x4956, bank: 1);

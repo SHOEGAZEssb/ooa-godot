@@ -24,7 +24,7 @@ public sealed partial class ValidationRoot
             if (terrain == 0)
             {
                 FailIf((_currentRoom.TilesetFlags & 0x40) == 0, "Room $2:$90 must retain its source underwater flag.");
-                // Isolate the tileset eligibility gate from deep-water travel,
+                // isolate the tileset eligibility gate from deep-water travel,
                 // which has its own remaining movement/transition audit.
                 _currentRoom.SetPositionTileAndCollision(point, 0xa0, 0, 0);
             }
@@ -49,7 +49,7 @@ public sealed partial class ValidationRoot
                         $"Shield underwater/swim terrain={terrain} L{level} A={primary} update={update}: raised={_player.IsUsingShield}/${rom[0xcc6f]:x2}, sound runtime={string.Join(',', sounds.Requests)} ROM={string.Join(',', rom.Sounds)}, group/flags=${rom[0xcc2d]:x2}/${rom[0xcc34]:x2}.");
                 });
             }
-            Step(); // Enter the actual side-view water before pressing Shield.
+            Step(); // enter the actual side-view water before pressing Shield.
             if (terrain != 0)
                 FailIf(!_player.SideScrollSwimming || rom[0xcc5d] == 0,
                     "Room $7:$05 did not enter native swimming before the shield gate.");

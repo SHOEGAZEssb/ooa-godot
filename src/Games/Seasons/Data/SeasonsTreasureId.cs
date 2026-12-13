@@ -1,5 +1,6 @@
 namespace Oracles;
 
+/// <summary>Treasure codes from the ROM_SEASONS branch of the grant table.</summary>
 public static class SeasonsTreasureId
 {
     public const int FloodgateKey = 0x43;

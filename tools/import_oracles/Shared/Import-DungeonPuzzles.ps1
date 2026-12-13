@@ -1,4 +1,4 @@
-# Source-owned common dungeon parameters, independent of Ages room catalogs.
+# source-owned common dungeon parameters, independent of Ages room catalogs.
 $doorControllerSource=Read-ImportText (Join-Path $Disassembly 'object_code/common/interactions/doorController.s')
 $commonScriptSource=Read-ImportText (Join-Path $Disassembly 'scripts/common/commonScripts.s')
 $commonScriptHelperSource=Read-ImportText (Join-Path $Disassembly 'scripts/common/scriptHelper.s')
@@ -88,7 +88,7 @@ foreach($pack in @(
         $rows=@()
         foreach ($label in $programs.Keys) {
             $commands=@(Read-AssemblyCutsceneCommands $scriptPath $label $ops $programs[$label])
-            # Keep branch targets local to the program, including shared ROM tails.
+            # keep branch targets local to the program, including shared ROM tails.
             $last=$commands[-1]
             if ($last.Opcode -eq 'scriptjump' -and $tails.ContainsKey($last.Operands)) {
                 $commands+=@(Read-AssemblyCutsceneCommands $scriptPath $last.Operands $ops $tails[$last.Operands])
@@ -227,7 +227,7 @@ foreach($pack in @(
     if(($shutters -join ',') -ne '160,112,160,113,160,114,160,115,160,116,160,117,160,118,160,119,160,120,160,121,160,122,160,123'){
         throw "$($pack.Name): native key/shutter mapping changed."
     }
-    # Native instruction offsets are relative to the selected build's handler labels.
+    # native instruction offsets are relative to the selected build's handler labels.
     $pushTile = Read-DungeonImmediate $pack 'interactionCode13@state0' 17 0x3e 0x1d
     $pushDelay = Read-DungeonImmediate $pack 'interactionCode13@state2' 17 0x3e 0x1e
     $solveSound = Read-DungeonImmediate $pack 'interactionCode12@subid04' 16 0x3e 0x4d

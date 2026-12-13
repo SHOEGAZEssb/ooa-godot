@@ -37,14 +37,14 @@ public partial class ValidationRoot
                 enemy.Position = new(32, 32);
                 enemy.InvincibilityCounter = 127;
             }
-            // Isolate body damage from PART$2a's separately tested deletion.
+            // isolate body damage from PART$2a's separately tested deletion.
             foreach (var part in _entities.Entities<SpikedBallPart>()) part.ClearHealthAndCollision();
             Vector2 point = new(120, 86);
-            // Keep this recoil fixture clear of room walls and hazards.
+            // keep this recoil fixture clear of room walls and hazards.
             for (int y = 72; y <= 104; y += 16)
                 for (int x = 104; x <= 168; x += 16)
                     _currentRoom.SetPositionTileAndCollision(new(x, y), 0x0c, 0, 0);
-            target.Health = 9; // Controlled durability: three source damage-$fc block hits.
+            target.Health = 9; // controlled durability: three source damage-$fc block hits.
             SomariaBlock CreateBlock()
             {
                 FailIf(!_entities.TryCreateSomariaBlock(_player, 4, point, 0), "Combat fixture must allocate ITEM$18.");
@@ -121,7 +121,7 @@ public partial class ValidationRoot
                 enemy.Position = point + new Vector2(8, 0);
                 if (blocking)
                 {
-                    // The source mode writer selects armored mode while
+                    // the source mode writer selects armored mode while
                     // recoil is active, independently of Link's angle.
                     enemy.ApplySwordKnockback(point, EnemyKnockbackStrength.Normal);
                     enemy.UpdateFrame(_player.Position);
@@ -139,7 +139,7 @@ public partial class ValidationRoot
                 enemy.Health = 8;
                 enemy.InvincibilityCounter = 0;
             }
-            // Original room order is Sword Moblin ($fa), then Darknut ($fc).
+            // original room order is Sword Moblin ($fa), then Darknut ($fc).
             // Both may hit the same block: item.var2a does not gate item scans.
             _entities.ResolvePostObjectCollisions(_player);
             FailIf(enemies.Any(enemy => enemy.Health != 4 || enemy.InvincibilityCounter != 21 ||

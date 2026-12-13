@@ -27,14 +27,13 @@ public sealed partial class ValidationRoot
             var sounds=_sound.AttachPlayRequestAudit();
             void Step(int count)=>StepGameplayUpdates(count,Vector2.Zero,batched:batched,afterUpdate:Compare);
             Step(1);_dialogue.Close();rom[0xcba0]=0;
-            // A source waiting state isolates hit publication from attack AI.
+            // a source waiting state isolates hit publication from attack AI.
             Set("State",0x0b);Set("Counter",200);Set("CollisionType",0x81);
             rom[0xd084]=0x0b;rom[0xd086]=200;rom[0xd0a4]=0x81;
             if(critical){Set("BossHealth",1);rom[0xd0b4]=1;}
             FailIf(!new SeedSatchelDatabase(AgesGameContent.AssetRoot).TryGet(seedItem,out var seed),"Missing Twinrova seed fixture.");
             var spawns=new List<RoomEntitySpawn>();
-            // Seeds publish their harmless contact while ordinary health is
-            // intact; they must not reduce the separate five-hit counter.
+            // seed contact must preserve both ordinary health and the separate five-hit counter.
             rom.HitEnemyWithItem(0,(seed.Collision&127),-(sbyte)seed.Damage,seedItem);
             FailIf(!target.ApplySeedCollision(actor.CollisionBounds,actor.Position-Vector2.Right,seed,(seed.Collision&127),spawns).Contact,
                 "Merged Twinrova rejected its source initial seed collision.");
@@ -47,7 +46,7 @@ public sealed partial class ValidationRoot
             Step(2);
             FailIf(actor.Vulnerability!=120 || actor.Health!=20 || actor.CollisionType!=255,
                 "Sword health depletion must restore HP20, open exactly120 updates and select collisionType$ff.");
-            // Pending collisions retain their publication through category
+            // pending collisions retain their publication through category
             // freezes; the invincibility counter also stays frozen there.
             Step(31);
             rom.HitEnemyWithItem(0,(seed.Collision&127),-(sbyte)seed.Damage,seedItem);

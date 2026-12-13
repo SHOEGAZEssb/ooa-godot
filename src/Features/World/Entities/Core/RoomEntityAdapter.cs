@@ -22,10 +22,8 @@ internal abstract class RoomEntityAdapter<T> : IRoomEntity where T : Node2D
 }
 
 /// <summary>
-/// Native adapters compose their source state-zero presentation during
-/// construction; ordinary actors resolve imported predicates in the manager.
-/// Event-owned slots remain hidden until their owner initializes them. Every
-/// adapter reports that presentation through one shared transition contract.
+/// Native adapters prepare presentation during construction. The manager resolves ordinary predicates and
+/// event slots stay hidden until initialized.
 /// </summary>
 internal abstract class NpcCharacterRoomEntityAdapter
     : RoomEntityAdapter<NpcCharacter>,
@@ -39,7 +37,7 @@ internal abstract class NpcCharacterRoomEntityAdapter
 
     internal static void InitializePresentation(NpcCharacter npc)
     {
-        // Native adapters compose their resolved state-zero pose in their
+        // native adapters compose their resolved state-zero pose in their
         // constructor. Deferred event scripts retain the default hidden slot.
         if (npc.Record.Implementation == NpcImplementationClassification.SpecializedNative)
             npc.ShowInitializedPresentation();

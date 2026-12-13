@@ -48,7 +48,7 @@ if ($rows.Count -ne 3 -or $rows[1] -notmatch '^1\t41\t1\t00\t68\t58\t' -or
 }
 Write-GeneratedTable((Join-Path $destination 'objects\water_pushblocks.tsv'), $rows)
 
-# Preserve the actual XOR call order, including @swapRoomLayouts falling
+# preserve the actual XOR call order, including @swapRoomLayouts falling
 # through to @@xor for the sixth present-era room ($052).
 $swap = @((Read-AssemblyNodes $path) | Where-Object { $_.Line -gt
     (@((Read-AssemblyNodes $path) | Where-Object { $_.Code -eq '@swapRoomLayouts:' })[0]).Line })

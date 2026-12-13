@@ -53,7 +53,7 @@ public sealed partial class ValidationRoot
         LoadValidationRoom(0, 0x03);
         CheckEntrance(true);
 
-        // Revisiting the cached ruined room after a debug flag correction
+        // revisiting the cached ruined room after a debug flag correction
         // must restore its original lava tiles, collision and warp gate.
         _saveData.SetRoomFlag(0, 0x03, 1, false);
         LoadValidationRoom(0, 0x03);
@@ -81,9 +81,9 @@ public sealed partial class ValidationRoot
 
             var rom = new DialogueRom(_saveData);
             rom.AddNpc(1, 0xbf, actor.Record.SubId, (int)actor.Position.X, (int)actor.Position.Y);
-            rom.InitializeNpcInteractions(); // Install the script, then let loadscript copy the helper to wBigBuffer.
+            rom.InitializeNpcInteractions(); // install the script, then let loadscript copy the helper to wBigBuffer.
             rom.InitializeNpcInteractions();
-            // Start both interpreters on the actual item check. Limit the search to this
+            // start both interpreters on the actual item check. Limit the search to this
             // helper: loadscript copies 256 bytes, including bytes from the next script.
             const int buffer = 0xc300;
             int pc = Enumerable.Range(buffer, ringBox ? 0x96 : 0x51).Single(p => rom[p] == 0xdf && rom[p + 1] == treasure);
@@ -95,7 +95,7 @@ public sealed partial class ValidationRoot
             {
                 int? opened = rom.AdvanceTalkInteractions(0);
                 runner.AdvanceFrame();
-                // The sister opens text. The brother's rungenericnpclowindex loads
+                // the sister opens text. The brother's rungenericnpclowindex loads
                 // text and transfers to genericNpcScript for a later conversation.
                 bool selected = ringBox ? _dialogue.IsOpen : actor.TextId == textId;
                 bool nativeSelected = ringBox ? opened == textId : rom.Word(0xd158) == 0x45f0 && rom.Word(0xd172) == textId;
@@ -114,7 +114,7 @@ public sealed partial class ValidationRoot
         FailIf(jumps.Length == 0 || jumps.Any(j => !j.Source.Label.StartsWith("symmetryNpcSubid", StringComparison.Ordinal)),
             "Symmetry helper scripts lost their wBigBuffer jump classification.");
         var runner = new CutsceneCommandRunner(new ValidationSymmetryBranchHost());
-        // All imported branches are classified above. Check the interpreter's
+        // all imported branches are classified above. Check the interpreter's
         // yield once: relocation replaces every original target with the same
         // default-deny native command, so repeating it adds no path coverage.
         var branchSource = jumps[0].Source with { CommandIndex = 0 };
@@ -258,7 +258,7 @@ public sealed partial class ValidationRoot
 
     private void ValidateTuniNutPlacement()
     {
-        // Include Link/warp eligibility before sampling interaction admission.
+        // include Link/warp eligibility before sampling interaction admission.
         void StepRoomEventFrames(int frames) => StepGameplayUpdates(frames, Vector2.Zero);
         var quest = _roomEvents.Get<SymmetryEvent>();
         int placedFlag = quest.Database.Constant("placed-flag");
@@ -371,7 +371,7 @@ public sealed partial class ValidationRoot
             AwaitText(0x2d05);
             _dialogue.Close();
             for (int i = 0; i < 150 && !_inventory.HasTreasure(TreasureId.TuniNut); i++) Step(1);
-            Step(1); // The grant precedes the held pose by one treasure visit.
+            Step(1); // the grant precedes the held pose by one treasure visit.
             var reward = _interactions.GroundTreasures.Active;
             InitializeGetItemStateForValidation();
             FailIf(!_inventory.HasTreasure(TreasureId.TuniNut) || _inventory.TuniNutState != 0 ||
@@ -382,7 +382,7 @@ public sealed partial class ValidationRoot
                 $"Symmetry $3:${room:x2} finished the nut handoff before its textbox closed.");
             _dialogue.Close();
             _player.AdvanceApplicationUpdate();
-            Step(3); // Allow the giver to consume its remaining $de delay after text release.
+            Step(3); // allow the giver to consume its remaining $de delay after text release.
             FailIf(_interactions.DialogueOpen || _interactions.GroundTreasures.Active is not null ||
                 !reward.Finished || _player.IsHoldingItemTwoHands || _player.CutsceneControlled || quest.BlocksGameplay,
                 $"Symmetry $3:${room:x2} retained dialogue/input ownership after closing the Tuni Nut $4c:$00 message.");
@@ -464,7 +464,7 @@ public sealed partial class ValidationRoot
         Talk(8, 0x2d15);
         _dialogue.Close();
         Enter(5, 0xf6);
-        // Script selection for returning sisters occurs only after the first A probe.
+        // script selection for returning sisters occurs only after the first A probe.
         FailIf(!quest.TryInteractNpc(Actor(9)), "Returning sister did not accept A.");
         StepRoomEventFrames(8);
         Talk(9, 0x2d12);

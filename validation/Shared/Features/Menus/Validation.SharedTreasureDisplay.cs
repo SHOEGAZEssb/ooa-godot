@@ -9,7 +9,7 @@ public sealed partial class ValidationRoot
         foreach (string pack in new[] { AgesGameContent.AssetRoot, SeasonsGameContent.AssetRoot })
         {
             TreasureDatabase catalog = TreasureDatabase.For(pack);
-            // The suffix-free UPGRADE label is $1904 in Ages, $1901 in Seasons.
+            // the suffix-free UPGRADE label is $1904 in Ages, $1901 in Seasons.
             TreasureObjectRecord satchel = catalog.GetObject("TREASURE_OBJECT_SEED_SATCHEL_UPGRADE");
             TreasureObjectRecord ringBox = catalog.GetObject("TREASURE_OBJECT_RING_BOX_04");
             bool agesPack = pack == AgesGameContent.AssetRoot;
@@ -19,7 +19,7 @@ public sealed partial class ValidationRoot
                 catalog.Objects.Count(record => record.Name == "TREASURE_OBJECT_RING_BOX_04") != 1,
                 "Treasure catalogs must follow native macro-assigned subids and the active ENABLE_US_BUGFIXES ring-box row in both packs.");
         }
-        // Independent clean-US Seasons ROM $3f:$6da1-$714a, in native
+        // independent clean-US Seasons ROM $3f:$6da1-$714a, in native
         // treasureDisplayData2 order. The last pointer aliases sword.
         string[] names = ["standard", "satchel", "slingshot", "hyperSlingshot", "sword", "shield",
             "feather", "boomerang", "tradeItem", "pirateBell", "magnetGlove", "flute"];

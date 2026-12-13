@@ -51,7 +51,7 @@ public sealed partial class ValidationRoot
             }
             int update=0,generation=0,hold=0;bool printingComplete=false;var sounds=_sound.AttachPlayRequestAudit();
             var checkedSprites=new System.Collections.Generic.HashSet<(int,int,int,int)>();
-            // Isolate each cutscene and its immediate handoff. CUTSCENE $20's
+            // isolate each cutscene and its immediate handoff. CUTSCENE $20's
             // other room/Link scenes are separate fixtures below.
             int limit=cutscene==0x12?2200:1400;
             while(update<limit&&owner.HasState&&(cutscene!=0x20||owner.Stage<stop)&&
@@ -94,7 +94,7 @@ public sealed partial class ValidationRoot
                 rom.AdvanceScreenShake();rom.LatchDisplayedObjectPalettes();update++;
                 if(owner.HasState&&(cutscene==0x11&&_runtimeState.ReadWramByte(0xcbb3)>=2||cutscene==0x20&&owner.Stage!=0))
                 {
-                    // The native window registers determine whether a status
+                    // the native window registers determine whether a status
                     // strip exists; hiding its tiles alone is insufficient.
                     bool fullScreen=rom[0xc488]>=144;
                     FailIf(_transitions.NativeRoomUsesFullScreen!=fullScreen||_hud.Visible==fullScreen,
@@ -109,7 +109,7 @@ public sealed partial class ValidationRoot
                 foreach(int address in new[]{0xcc03,0xcbb3,0xcbb4,0xcbb5,0xcbb6,0xcbc1,0xcbc2,0xcfc0,0xcfc6,0xcfd5,0xcfd6,AgesWramAddress.wDisabledObjects,AgesWramAddress.wMenuDisabled})
                     FailIf(_runtimeState.ReadWramByte(address)!=rom[address],
                         $"Linked${cutscene:x2} update{update},byte${address:x4}: port${_runtimeState.ReadWramByte(address):x2}/ROM${rom[address]:x2}, room{_rooms.ActiveGroup:x}:{_currentRoom.Id:x2}.");
-                // This bounded native fixture omits the text thread. The port
+                // this bounded native fixture omits the text thread. The port
                 // still prints/pages through its normal UI; exclude its glyph sounds.
                 FailIf(_rooms.ActiveGroup!=rom[0xcc2d]||_currentRoom.Id!=rom[0xcc30]||
                     RandomDiffers(seed,rom[0xff94],rom[0xff95],rom.RandomCalls)||

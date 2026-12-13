@@ -8,7 +8,7 @@ public sealed partial class ValidationRoot
     private static void CheckSeasonsDrowning(ApplicationValidationFixture app, SeasonsGameplaySession session, bool batched)
     {
         Vector2? dry = null;
-        // Use a native $d4 shoreline and walk across it, rather than inserting
+        // use a native $d4 shoreline and walk across it, rather than inserting
         // Link into water or changing the room's collision bytes.
         for (int room = 0; room < 256 && dry is null; room++)
         {

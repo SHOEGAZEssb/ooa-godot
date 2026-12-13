@@ -9,7 +9,7 @@ public sealed partial class ValidationRoot
         graphics.LoadHudGraphics();
         graphics[0xd081] = 0x07;
         graphics[0xd181] = 0x05;
-        // Execute enemyLoadGraphicsAndProperties with the body followed by
+        // execute enemyLoadGraphicsAndProperties with the body followed by
         // its hands. Header $ce chains $cf; the hands resolve the second slot.
         byte[] caller = [0x16, 0xd0, 0xcd, 0x68, 0x43,
             0x16, 0xd1, 0xcd, 0x68, 0x43,
@@ -33,7 +33,7 @@ public sealed partial class ValidationRoot
         {
             native.Set(index); animation.SetAnimation(index);
             var definition = OracleGraphicsCache.GetAnimationDefinition(record.Animations[index]);
-            // Grabber/shield poses are held by ramrockArms.s without calling
+            // grabber/shield poses are held by ramrockArms.s without calling
             // enemyAnimate. Compare their imported frames without executing
             // beyond those unterminated streams into the following label.
             for (int frame = 0; frame < definition.Frames.Length; frame++)

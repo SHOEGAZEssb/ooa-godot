@@ -35,7 +35,7 @@ public sealed partial class ValidationRoot
                 var actual = animations.Graphic(graphic, 0);
                 FailIf(actual.SourceOffset != (Word(entry + 1) & ~31) - 0x4000 || actual.Oam != encoded,
                     $"{game}: native Link graphic ${graphic:x2} differs from clean-ROM graphics/OAM pointers.");
-                // Fixed graphics below $54 ignore facing; directional graphics add it.
+                // fixed graphics below $54 ignore facing; directional graphics add it.
                 if (graphic < 0x54)
                     FailIf(animations.Graphic(graphic, 3) != actual, $"{game}: fixed graphic ${graphic:x2} must ignore facing.");
                 var frame = sprites.NativeFrame(graphic, 0, false);

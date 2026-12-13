@@ -56,7 +56,7 @@ public sealed partial class ValidationRoot
                 app.Step(1,Vector2.Zero,held:["attack"],pressed:["attack"],batched:batched,afterUpdate:FreezeEnemies);
                 app.Step(40,Vector2.Zero,batched:batched,afterUpdate:FreezeEnemies);
                 FailIf(s.Inventory.UnappraisedRingCount!=rings+1||s.Dialogue.IsOpen,"The opened ring chest must reject a repeated action.");
-                // Frozen hands still participate in the native collision pass.
+                // frozen hands still participate in the native collision pass.
                 entities.DisableLinkCollisionsAndMenu();
                 Walk(Vector2.Down,()=>s.Link.Position.Y>=56);
                 Walk(Vector2.Left,()=>s.Link.Position.X<=24);Walk(Vector2.Down,()=>s.Link.Position.Y>=136);
@@ -93,7 +93,7 @@ public sealed partial class ValidationRoot
                 FailIf(entities.Entities<ItemDropProducer>().Count!=0||entities.RoomEnemyCount!=3||entities.ActiveRoomDefeatBitset!=0x0c,
                     "Both counted $59 fairy producers must mark their source indices and retain their counts through plain enemyDelete.");
                 s.Memory.SetField("wDisabledObjects",4);
-                // The native $f7 pit diagonal blocks a straight north walk
+                // the native $f7 pit diagonal blocks a straight north walk
                 // at X=$c8; go around its eastern tip through column$0d.
                 Walk(Vector2.Right,()=>s.Link.Position.X>=216);
                 Walk(Vector2.Up,()=>s.Link.Position.Y<=56);

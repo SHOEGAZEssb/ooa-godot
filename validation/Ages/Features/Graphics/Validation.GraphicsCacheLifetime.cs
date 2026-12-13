@@ -6,6 +6,7 @@ public sealed partial class ValidationRoot
 {
     private Action? _graphicsCacheExitAudit;
 
+    /// <inheritdoc/>
     public override void _ExitTree()
     {
         base._ExitTree();
@@ -45,7 +46,7 @@ public sealed partial class ValidationRoot
         {
             var nested = new FrontendValidationRoot { _selectedGame = (repeat & 1) == 0 ? OracleGame.Ages : OracleGame.Seasons };
             AddChild(nested);
-            nested.Free(); // The surrounding application still owns the shared cache.
+            nested.Free(); // the surrounding application still owns the shared cache.
             CollectReleasedSessions();
             Image retained = OracleGraphicsCache.LoadImage(path);
             Texture2D retainedFont = OracleGraphicsCache.LoadMonochromeFont(path);
@@ -59,7 +60,7 @@ public sealed partial class ValidationRoot
                 FailIf(CacheCount(entry.Cache) != entry.Count,
                     $"{entry.Name}: a nested root exit cleared another application's feature graphics.");
         }
-        // Observe the real final tree exit, without forging owner counters or
+        // observe the real final tree exit, without forging owner counters or
         // disposing the running validation session to simulate shutdown.
         _graphicsCacheExitAudit = () =>
         {
@@ -101,7 +102,7 @@ public sealed partial class ValidationRoot
                 OracleGraphicsCache.LoadImage(pack + "gfx/gfx_hud.png"), new byte[2048], new Color[6,4],
                 new BackgroundPaletteState(new Color[4], new Color[3,4]), new OracleAnimationData(pack)) { AssetRoot = pack };
             Own(new SideScrollBubbleRoomEntity(Vector2.Zero, room, new OracleRandom(), new OracleRuntimeState(game)));
-            // These four visual catalogs are currently imported only for Ages.
+            // these four visual catalogs are currently imported only for Ages.
             if (game == OracleGame.Ages)
             {
                 _ = LinkSquishDatabase.For(pack);

@@ -30,7 +30,7 @@ internal sealed partial class TimedSparkleRoomEntity : TransitionOffsetNode2D,
             positionedOam: true,
             animationSourceOffsets: [Enumerable.Repeat(spawn.Visual.SourceOffset, frameCount).ToArray()]);
         _animation.SetAnimation(0);
-        // State 0 initializes graphics and objectSetVisible80, then returns
+        // state 0 initializes graphics and objectSetVisible80, then returns
         // without consuming counter1. The event creates this in its script pass.
         ZIndex = ObjectDrawPriority.InFrontOfLinkZIndex;
         Visible = true;

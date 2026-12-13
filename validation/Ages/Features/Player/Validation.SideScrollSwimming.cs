@@ -11,7 +11,7 @@ public sealed partial class ValidationRoot
         _inventory.GiveTreasure(TreasureId.Sword, 0);
         if (mermaid) _inventory.GiveTreasure(TreasureId.MermaidSuit, 0);
         LoadValidationRoom(7, room);
-        // Room 7:05's actual left shaft contains water $1b from (24,8)
+        // room 7:05's actual left shaft contains water $1b from (24,8)
         // through (40,72). The room's right shaft contains a dry ladder.
         _player.WarpTo(new Vector2(40, 56));
         FailIf(_rooms.CurrentRoom.GetMetatile(_player.Position) != 0x1b ||
@@ -137,7 +137,7 @@ public sealed partial class ValidationRoot
         {
             PrepareSwimmingRoom(mermaid: mermaid);
             _player.Face(facing);
-            // Swim through the real collision shaft from well below the edge.
+            // swim through the real collision shaft from well below the edge.
             for (int i = 0; i < 200 && !IsTransitioning; i++)
             {
                 // Mermaid Suit uses strokes on fresh directional edges.
@@ -151,7 +151,7 @@ public sealed partial class ValidationRoot
                 $"Room 7:05 top water exit did not select upward source transition $03 (Mermaid={mermaid}, facing={facing}, position={_player.Position}).");
             float exitX = _player.PrecisePosition.X;
             float exitY = _player.PrecisePosition.Y;
-            // The update that began the warp also runs its first controller tick.
+            // the update that began the warp also runs its first controller tick.
             StepGameplayUpdates(13, Vector2.Zero);
             FailIf(_activeGroup != 7 || _rooms.CurrentRoom.Id != 0x05 ||
                 _player.PrecisePosition.X != exitX || _player.PrecisePosition.Y != exitY - 13,
@@ -200,7 +200,7 @@ public sealed partial class ValidationRoot
         FailIf(bubble.TurnsRemaining != 8 || bubble.Angle != (firstAngle == 1 ? 3 : 0x1d),
             "INTERAC_BUBBLE $91:$00 did not reverse before its fifth angle addition.");
 
-        // Constructor and water deletion consume no RNG. The source only
+        // constructor and water deletion consume no RNG. The source only
         // copies coordinate high bytes and checks hazardCollisionTable first.
         OracleRandom random = new();
         var invalid = new SideScrollBubbleRoomEntity(new Vector2(88.75f, 56.5f), _rooms.CurrentRoom, random, _runtimeState);

@@ -34,7 +34,7 @@ public sealed partial class ValidationRoot
         }
         finally { visualRock.Free(); }
 
-        // Independent bank3 SPEED_140 vectors for angles $0d..$13.
+        // independent bank3 SPEED_140 vectors for angles $0d..$13.
         (int Y, int X)[] vectors = [(266,177), (295,122), (313,62), (320,0),
             (313,-62), (295,-122), (266,-177)];
         foreach (int subId in Enumerable.Range(0, 4))
@@ -112,7 +112,7 @@ public sealed partial class ValidationRoot
 
     private static void ValidateFallingBoulderPixels(Image image, int frame)
     {
-        // Independent SHA-256 fixtures from the disassembly's spr_boulder.png,
+        // independent SHA-256 fixtures from the disassembly's spr_boulder.png,
         // decoded as (255 - grayscale) / 85 per spr_boulder.properties invert:false.
         // standardSpritePaletteData slot $05 supplies these original RGB5 colors.
         string[] hashes = [
@@ -121,7 +121,7 @@ public sealed partial class ValidationRoot
             "b6691fbf253adf3cbd3e6149e2aa31c08ea2c9c6baf87866e3f783d4b17ef330",
             "1b927612fc2d75f0df37417bb91c97a543867927faeafc5b217891b85138e254",
             "e65c4b3ba150e61cc890888cbbe9758ae52afed41f299718eacbc0620a2e0f7d"];
-        // Image's RGBA8 storage truncates RGB5 * 255 / 31.
+        // image's RGBA8 storage truncates RGB5 * 255 / 31.
         uint[] colors = [0, 0xffb431ff, 0xde0000ff, 0x000000ff];
         FailIf(image.GetWidth() != 32 || image.GetHeight() != 32,
             "PART $45/$3b lost its centered 16x16 OAM pair in the 32x32 frame.");
@@ -164,7 +164,7 @@ public sealed partial class ValidationRoot
             _entities.SoundRequested += sounds.Add;
             try
             {
-                // Actual application update path: initialization is separate from delay 1.
+                // actual application update path: initialization is separate from delay 1.
                 base._Process(1.0 / 60);
                 int calls = _entities.RandomCalls;
                 base._Process(44.0 / 60);
@@ -184,7 +184,7 @@ public sealed partial class ValidationRoot
             finally { _entities.SoundRequested -= sounds.Add; }
         }
 
-        // Compare the complete gameplay path with identical save/RNG starts.
+        // compare the complete gameplay path with identical save/RNG starts.
         string? individual = null;
         foreach (bool batched in new[] { false, true })
         {
@@ -205,7 +205,7 @@ public sealed partial class ValidationRoot
             _entities.EnemySlots.Bind(stage, 15);
             _entities.AddEntity(new PartMovementScratchProbe(() =>
             {
-                // Literal bank3 SPEED_140 words, after gravity can choose a new angle.
+                // literal bank3 SPEED_140 words, after gravity can choose a new angle.
                 (int Y, int X)[] vectors = [(266,177), (295,122), (313,62), (320,0),
                     (313,-62), (295,-122), (266,-177)];
                 var velocity = lastMover is null ? (Y: 0, X: 0) : vectors[lastMover.Angle - 0x0d];
@@ -260,7 +260,7 @@ public sealed partial class ValidationRoot
         try
         {
             rock.UpdateFrame(0);
-            // Direct collision boundary fixtures are deliberately separate from room reachability.
+            // direct collision boundary fixtures are deliberately separate from room reachability.
             foreach (int offset in new[] { -11, -10, 9, 10 })
             {
                 var save = OracleSaveData.CreateStandardGame(OracleGame.Ages);

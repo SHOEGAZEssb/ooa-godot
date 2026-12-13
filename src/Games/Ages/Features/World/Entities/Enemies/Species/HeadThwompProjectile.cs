@@ -1,10 +1,7 @@
 
 namespace Oracles;
 
-/// <summary>
-/// PART_HEAD_THWOMP_FIREBALL $39 and
-/// PART_HEAD_THWOMP_CIRCULAR_PROJECTILE $3c.
-/// </summary>
+/// <summary>PART_HEAD_THWOMP_FIREBALL $39 and PART_HEAD_THWOMP_CIRCULAR_PROJECTILE $3c.</summary>
 internal sealed partial class HeadThwompProjectile
     : TransitionOffsetNode2D, IHostileProjectile
 {

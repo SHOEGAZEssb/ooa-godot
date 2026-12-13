@@ -1,9 +1,7 @@
 
 namespace Oracles;
 
-/// <summary>
-/// Retains a placed actor slot for a room event to discover and control.
-/// </summary>
+/// <summary>Retains a placed actor slot for a room event to discover and control.</summary>
 internal sealed class EventOwnedNpcRoomEntity(NpcCharacter npc)
     : NpcCharacterRoomEntityAdapter(
         RequireEventOwned(npc), npc.SetTransitionDrawOffset),
@@ -11,16 +9,16 @@ internal sealed class EventOwnedNpcRoomEntity(NpcCharacter npc)
 {
     private bool _positionInitialized;
     public bool RefreshVisibility { get; private set; } = true;
-    // A native state-zero predicate must not delete an initialized actor when
+    // a native state-zero predicate must not delete an initialized actor when
     // a different live actor later changes the same room/save byte.
     internal void RetainInitializedVisibility() => RefreshVisibility = false;
-    // Imported positions model native state zero, before the event starts
+    // imported positions model native state zero, before the event starts
     // moving its actor. Unrelated WRAM notifications must not restore them.
     public bool RefreshPosition => !_positionInitialized;
     public void CompleteStoryInitialization() => _positionInitialized = true;
     public NpcCharacter Npc => Entity;
     public void Update(double delta, Player player) =>
-        // The event's native handler admits state zero to drawing. Generic
+        // the event's native handler admits state zero to drawing. Generic
         // presentation must not expose a pose before that handler runs.
         Entity.UpdateNpc(delta, player.Position, initializeVisibility: false);
     public bool BlocksLink(Vector2 linkCenter) =>

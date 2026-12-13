@@ -17,7 +17,7 @@ public sealed partial class ValidationRoot
             var actor=_entities.Spawn<BeamosBeamPart>(new BeamosBeamSpawn(initial,angle,sub));
             var adapter=_entities.EntityAdapters<BeamosBeamRoomEntity>().Single();_player.BeginCutsceneControl(owner:actor);
             var native=new SomariaRom(_saveData,_random.CaptureState(),_currentRoom,0,120,40);
-            native.InitializeLinkGameplay(); // Install real right/bottom collision-buffer sentinels.
+            native.InitializeLinkGameplay(); // install real right/bottom collision-buffer sentinels.
             int at=0xd0c0+F1Parts.RequireIndex(adapter)*256;native[at]=1;native[at+1]=0x29;native[at+2]=(byte)sub;native[at+9]=(byte)angle;
             native.Word(at+10,(int)(initial.Y*256));native.Word(at+12,(int)(initial.X*256));
             var observedCapture = new MovementScratchCapture(_runtimeState);int updates=0,moves=0;

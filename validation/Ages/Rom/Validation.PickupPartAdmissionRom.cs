@@ -38,12 +38,12 @@ public sealed partial class ValidationRoot
             bushNative[at + 4] = 1; bushNative[at + 0x29] = 1; bushNative[at + 0x2a] = 0x80;
             bushNative[at + 11] = (byte)bush.Position.Y; bushNative[at + 13] = (byte)bush.Position.X;
             F1Fill(free, bushNative);
-            // A declared published hit isolates the next eligible PART dispatch;
+            // a declared published hit isolates the next eligible PART dispatch;
             // ValidatePlacedRespawnableBushRom separately approaches and repeats
             // sword contact over the original room geometry.
             F1Set(bush, "_hitPending", true);
             StepGameplayUpdates(1, Vector2.Zero, batched: batched);
-            // Keep occupied slots initialized and mask them, but permit the
+            // keep occupied slots initialized and mask them, but permit the
             // hit bush via its enabled high bit, as the source masked walk does.
             bushNative[at] = 0x81;
             F1Birth(bushNative);

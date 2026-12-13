@@ -11,7 +11,7 @@ public partial class ValidationRoot
         {
             ReinitializeGameplayForValidation(); LoadValidationRoom(4,0); _entities.Clear();
             _inventory.EquipA(0); _inventory.EquipB(0);
-            // Declared short rail input, shared with the existing native door
+            // declared short rail input, shared with the existing native door
             // fixtures; complete original-room routes are outside this test.
             for (int y = 0; y < _currentRoom.HeightInTiles; y++)
             for (int x = 0; x < _currentRoom.WidthInTiles; x++)

@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-// Read the two real allocations; fixtures must not retain one presenter across their handoff.
+// read the two real allocations; fixtures must not retain one presenter across their handoff.
 internal sealed class MinecartValidationView(RoomEntityManager entities, Player player, Vector2? waitingPosition = null)
 {
     internal static void PrepareMountedBody(OracleRuntimeState memory, Vector2 position, int direction)
@@ -10,7 +10,7 @@ internal sealed class MinecartValidationView(RoomEntityManager entities, Player 
         memory.SetField("wLinkObjectIndex", 0xd1);
     }
 
-    // These component fixtures start after native state zero; copy that executed
+    // these component fixtures start after native state zero; copy that executed
     // setup rather than keeping a production-only shortcut around initialization.
     internal static void CopyMountedBodyFromRom(RoomEntityManager entities, SomariaRom rom)
     {

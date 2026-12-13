@@ -138,7 +138,7 @@ foreach($spec in @(
         }
     }
     if($spec[0] -eq 'maku') {
-        # The two ++ destinations belong to different forward branches.
+        # the two ++ destinations belong to different forward branches.
         $greeting=@($commands | Where-Object {$_.Opcode -eq 'scriptend'})[0].Index+1
         $bindings['jumpifmemoryeq|wTmpcfc0.genericCutscene.cfd0, $03, ++']=@{Opcode='jumpifmemoryeq';Arg0='03';Arg1=$greeting.ToString();Payload='RescueSignal'}
         $afterUnlinked=@($commands | Where-Object {$_.Operands -eq '<TX_0554'})[0].Index+1

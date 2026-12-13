@@ -43,7 +43,7 @@ public sealed partial class ValidationRoot
             frozen=false;StepGameplayUpdates(100,Vector2.Zero,batched:batched,afterUpdate:Compare);
             var child = _entities.EntityAdapters<SpinyBeetleCoverRoomEntity>().Single();
             var coverActor = _entities.Entities<SpinyBeetleCoverCharacter>().Single();
-            // Strike the outer cover edge: its radius is six, while the
+            // strike the outer cover edge: its radius is six, while the
             // hidden parent has radius three and must remain outside this hit.
             var edge = new Rect2(coverActor.Position.Floor()+new Vector2(4,-6),new Vector2(12,12));
             if(subid==0&&batched)
@@ -79,7 +79,7 @@ public sealed partial class ValidationRoot
                 int wait=0;
                 while(actor.State!=SpinyBeetleState.CoveredWaiting&&wait++<60)
                     StepGameplayUpdates(1,Vector2.Zero,batched:batched);
-                // Stage on clear floor outside the cover, then approach it
+                // stage on clear floor outside the cover, then approach it
                 // through the unchanged room's collision geometry.
                 Vector2 approach = new[] { Vector2.Down,Vector2.Right,Vector2.Left,Vector2.Up }.First(direction =>
                     Enumerable.Range(8,17).All(distance => !_collision.Collides(coverActor.Position-direction*distance)));

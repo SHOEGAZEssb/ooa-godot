@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-// Room-load INTERAC $90:$1b-$1d. The helper occupies its slot even if the
+// room-load INTERAC $90:$1b-$1d. The helper occupies its slot even if the
 // essence/item gate fails; createTreasure failure also deletes it permanently.
 internal sealed partial class MakuGashaRewardRoomEntity(MakuGashaRewardRecord record,
     OracleSaveData save, InventoryState inventory, Action<GroundTreasureGrantRequest> createTreasure) : Node2D,

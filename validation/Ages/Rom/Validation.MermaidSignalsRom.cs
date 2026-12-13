@@ -14,7 +14,7 @@ public sealed partial class ValidationRoot
             var orb=_entities.Entities<DungeonOrbRoomEntity>().Single();
             var active=SomariaPrivate<List<IRoomEntity>>(_entities,"_activeEntities");
             var free=typeof(RoomEntityManager).GetMethod("FreeEntity",BindingFlags.Instance|BindingFlags.NonPublic)!;
-            // Isolate the actual orb/script/bridge handoff; room enemies and
+            // isolate the actual orb/script/bridge handoff; room enemies and
             // arrow shooters have separate combat/placement regressions.
             foreach (var actor in active.Where(actor => actor != script && actor != orb).ToArray())
             { active.Remove(actor); free.Invoke(_entities,[actor]); }
@@ -23,7 +23,7 @@ public sealed partial class ValidationRoot
             _player.WarpTo(new(120,40)); _player.Face(Vector2I.Left);
             FailIf(_collision.Collides(_player.Position) || _currentRoom.GetPackedStorageMetatile(0x26) != 0x11,
                 "Mermaid orb approach must begin on original floor east of the source pot$26.");
-            // Use the existing Bracelet through gameplay to clear the two
+            // use the existing Bracelet through gameplay to clear the two
             // pots on the east approach. Tile-lift parity is covered by the Bracelet regressions;
             // the native bridge fixture begins after this prerequisite.
             _runtimeState.SetWramByte(0xcfc1,0x91); _runtimeState.SetWramByte(0xcfc2,0xd2);
@@ -103,7 +103,7 @@ public sealed partial class ValidationRoot
             }
             try
             {
-                // Other toggle bits must not satisfy checkflagset bit0.
+                // other toggle bits must not satisfy checkflagset bit0.
                 _runtimeState.SetWramByte(AgesGameContent.ToggleBlocksStateAddress,0x80); rom[0xcdd2]=0x80;
                 Step(3);
                 FailIf(script.Finished || _saveData.HasRoomFlag(5,0x38,0x40),"Mermaid bridge must wait for bit0 specifically.");
@@ -128,7 +128,7 @@ public sealed partial class ValidationRoot
                     FailIf(_entities.Entities<BridgeSpawnerRoomEntity>().Count != 0,
                         "Unlike DC:$12, the completed $20 bridge script must not retry a full-pool failure.");
                 }
-                // Execute the original flag-conditioned restoration separately
+                // execute the original flag-conditioned restoration separately
                 // from runtime re-entry, starting from literal source holes.
                 foreach (int p in new[] { 0x39,0x49,0x59,0x69 }) rom[0xcf00+p]=0xf4;
                 rom.ApplyRoomTileSubstitutions();
@@ -212,7 +212,7 @@ public sealed partial class ValidationRoot
                 "Releasing right pressure must clear only trigger2 and close the reusable source shutter.");
             Step(angle:16); Step(cane:true);
             FailIf(!_entities.Somaria!.Active,"The repeated real Cane action must start.");
-            // Object pressure arms a $1c-update release delay. Allow the
+            // object pressure arms a $1c-update release delay. Allow the
             // replacement swing and that existing shared button timer.
             Step(46);
             FailIf(_entities.ActiveTriggers != 0x80,"Replacing the actual Cane block must release button$45 after its source delay and retain unrelated trigger bits.");

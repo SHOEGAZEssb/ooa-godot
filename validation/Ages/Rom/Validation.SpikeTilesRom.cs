@@ -11,7 +11,7 @@ public sealed partial class ValidationRoot
         {
             ReinitializeGameplayForValidation();
             LoadValidationRoom(5, 0x65);
-            _entities.Clear(); // Isolate terrain from the room's Gibdos.
+            _entities.Clear(); // isolate terrain from the room's Gibdos.
             if (ring != 0xff)
             {
                 _inventory.GiveTreasure(TreasureId.RingBox, 1);

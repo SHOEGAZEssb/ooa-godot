@@ -17,7 +17,7 @@ public sealed partial class ValidationRoot
             {
                 int group = spec.Grave ? 0 : 4, room = spec.Grave ? 0x7c : 0x45;
                 LoadValidationRoom(group,room); _entities.Clear(); _roomEvents.Get<PoeEvent>().Cancel();
-                // Keep the original floor/terrain; isolate unrelated room NPCs
+                // keep the original floor/terrain; isolate unrelated room NPCs
                 // and puzzle controllers from these shared block handlers.
                 Vector2 center = spec.Grave ? new(88,40) : new(184,88);
                 Vector2 direction = spec.Grave ? Vector2.Up : Vector2.Down;

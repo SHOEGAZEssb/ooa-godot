@@ -101,7 +101,7 @@ public partial class TimeWarpEffect : Node2D
             ? data.IndoorBeamPalette
             : data.OutdoorBeamPalette;
 
-        // Animations $00/$01/$04 end in a $7f duplicate frame whose $ff
+        // animations $00/$01/$04 end in a $7f duplicate frame whose $ff
         // parameter changes object state immediately. Keep the visible frames
         // and discard that non-waiting sentinel.
         _expand = WithoutTerminal(BuildFrames(
@@ -141,7 +141,7 @@ public partial class TimeWarpEffect : Node2D
     {
         _globalFrame = globalFrame;
         _sourceExpandedThisFrame = false;
-        // Parts run before interactions. A particle allocated by $dd:$00
+        // parts run before interactions. A particle allocated by $dd:$00
         // cannot move until the next part pass.
         UpdateParticles();
         UpdatePrimary();
@@ -156,11 +156,8 @@ public partial class TimeWarpEffect : Node2D
     {
         if (!_source)
             throw new InvalidOperationException("Only the source effect owns INTERAC_TIMEWARP subid $02.");
-        // CUTSCENE_TIMEWARP's independent 120-count timer creates $dd:$02
-        // while the $dd:$00 interaction still has 24 counts left after its
-        // six 4-update expansion frames. Keep the ground and purple child
-        // alive: $dd:$00 will select animation $01 and advance the child into
-        // horizontal-fold animation $04 when its own counter reaches zero.
+        // the 120-count time warp creates $dd:$02 with 24 counts left on $dd:$00. Retain ground and child
+        // until $dd:$00 selects $01 and starts the child's horizontal fold $04.
         _trailPosition = _linkPosition;
         _trailAnimator = new Animator(_trail.Take(3).ToList());
         _trailMoving = false;
@@ -185,6 +182,7 @@ public partial class TimeWarpEffect : Node2D
         QueueFree();
     }
 
+    /// <inheritdoc/>
     public override void _Process(double delta)
     {
         if (!_autoAdvance)
@@ -220,9 +218,10 @@ public partial class TimeWarpEffect : Node2D
         return false;
     }
 
+    /// <inheritdoc/>
     public override void _ExitTree()
     {
-        // Break the layer callbacks explicitly before their native CanvasItems
+        // break the layer callbacks explicitly before their native CanvasItems
         // are released; they otherwise keep this effect reachable until the
         // managed finalizer pass during headless shutdown.
         _backgroundLayer.DrawContents = null;
@@ -277,7 +276,7 @@ public partial class TimeWarpEffect : Node2D
             previousFrame == 0 && _primary.Index == 1)
         {
             _beam = new Animator(_beamIntro);
-            // The newly spawned $dd:$03/$04 child initializes but does not
+            // the newly spawned $dd:$03/$04 child initializes but does not
             // animate until its following object update.
             _skipBeamUpdate = true;
         }
@@ -324,7 +323,7 @@ public partial class TimeWarpEffect : Node2D
 
         _beam = new Animator(_beamContract);
         _beamContracting = true;
-        // The parent advances the child to its contraction state; that child
+        // the parent advances the child to its contraction state; that child
         // selects animation $04 later in the same object pass, leaving its
         // first horizontal-fold frame visible for this update.
         _skipBeamUpdate = true;

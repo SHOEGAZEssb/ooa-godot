@@ -29,7 +29,7 @@ public sealed partial class ValidationRoot
     private void ValidateMapleScreenTransitionLock()
     {
         LoadValidationRoom(1, 0x02);
-        _runtimeState.SetField("wScrollMode", 1); // Native boundary polling is admitted only in mode $01.
+        _runtimeState.SetField("wScrollMode", 1); // native boundary polling is admitted only in mode $01.
         Func<bool> previousDisabledSource =
             _transitions.ScreenTransitionsDisabledSource;
         _transitions.ScreenTransitionsDisabledSource = static () => true;
@@ -422,7 +422,7 @@ public sealed partial class ValidationRoot
             harness.Save.SetMapleKillCounter(30);
             memory.SetField("wcc85", 0x80);
             memory.SetField("wIsMaplePresent", 1);
-            // Entry after reload's range clear, as for a retained scroll flag.
+            // entry after reload's range clear, as for a retained scroll flag.
             var native = new SomariaRom(harness.Save, harness.Manager.Random.CaptureState(),
                 harness.Rooms.CurrentRoom, 2, 80, 80);
             native[0xcc05] = memory.ReadField("wcc05");
@@ -487,7 +487,7 @@ public sealed partial class ValidationRoot
     {
         using var harness = new MapleValidationHarness(
             this, group: 1, room: 0x02);
-        // Isolate Maple's RNG and horizontal shake from $dc:$05's tremors.
+        // isolate Maple's RNG and horizontal shake from $dc:$05's tremors.
         harness.Save.SetGlobalFlag(AgesGlobalFlag.TuniNutPlaced);
         harness.Inventory.GiveTreasure(
             TreasureId.Sword, 1);
@@ -570,9 +570,9 @@ public sealed partial class ValidationRoot
     {
         using var harness = new MapleValidationHarness(
             this, group: 0, room: 0x01);
-        // Exercise reward RNG in isolation; room $0:$01 also contains three
+        // exercise reward RNG in isolation; room $0:$01 also contains three
         // Arrow Darknuts whose native route changes consume the shared RNG.
-        harness.Load(); // Retain the source room-parse RNG before isolating the parts.
+        harness.Load(); // retain the source room-parse RNG before isolating the parts.
         harness.Manager.LoadCutsceneRoom(0, harness.Rooms.CurrentRoom, includeTimePortals: false);
         var database = new MapleEventDatabase(AgesGameContent.AssetRoot);
 
@@ -660,7 +660,7 @@ public sealed partial class ValidationRoot
         MapleDroppedItem item = SpawnGroundedMapleReward(harness, record);
         harness.Player.WarpTo(item.Position, recordSafe: false);
         harness.Step();
-        harness.Step(); // Post-object health0 is consumed on the following PART visit.
+        harness.Step(); // post-object health0 is consumed on the following PART visit.
         FailIf(
             !item.Finished,
             $"Maple reward item ${record.Index:x2} was not collected on grounded contact.");

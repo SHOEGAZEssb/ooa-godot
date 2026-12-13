@@ -1,6 +1,6 @@
 namespace Oracles;
 
-// Bindings for the supported clean-US Ages content; shared algorithms
+// bindings for the supported clean-US Ages content; shared algorithms
 // receive its records without owning another copy of game state.
 internal static class AgesGameContent
 {

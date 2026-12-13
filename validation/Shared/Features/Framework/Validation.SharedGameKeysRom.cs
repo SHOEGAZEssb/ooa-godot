@@ -11,7 +11,7 @@ public sealed partial class ValidationRoot
         {
             var memory = new OracleRuntimeState(game);
             var native = new LinkCollisionRom(game: game);
-            // Clean-US specialObjects.s:updateGameKeysPressed, without replacing
+            // clean-US specialObjects.s:updateGameKeysPressed, without replacing
             // getSimulatedInput. Terminal streams read their live value byte.
             int keysAddress = game == OracleGame.Ages ? 0xcc29 : 0xcc45;
             int deathAddress = game == OracleGame.Ages ? 0xcdd5 : 0xcc34;
@@ -97,7 +97,7 @@ public sealed partial class ValidationRoot
                 FailIf(!rejected, $"{game}: missing simulated-input data must fail with source context.");
             }
             finally { Input.EndOriginalUpdate(); }
-            // Exercise the stream producer across a high-byte borrow, a key change and the terminal hold.
+            // exercise the stream producer across a high-byte borrow, a key change and the terminal hold.
             byte[] stream = [0x01,0x01,0x20, 0x02,0x00,0x40, 0x00,0x80];
             for (int i = 0; i < stream.Length; i++) native[0xc400 + i] = stream[i];
             native[0xc4ab] = 0;

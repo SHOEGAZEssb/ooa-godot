@@ -1,4 +1,4 @@
-# Room $1:$38 is the first Maku Sprout rescue. Its placed sprout creates a
+# room $1:$38 is the first Maku Sprout rescue. Its placed sprout creates a
 # native controller, which in turn creates two scripted Moblin interactions;
 # those actors replace themselves with ordinary masked-Moblin enemies. Keep
 # all four source script lanes distinct so their original object update order
@@ -14,7 +14,7 @@ $makuMoblins = [regex]::Match(
     $makuObjectDataSource,
     '(?ms)^moblinsAttackingMakuSprout:\s*obj_Interaction \$96 \$00 \$(?<y>[0-9a-f]{2}) \$(?<leftx>[0-9a-f]{2})\s*obj_Interaction \$96 \$01 \$[0-9a-f]{2} \$(?<rightx>[0-9a-f]{2})')
 if (-not $makuMoblins.Success) {
-    # Some disassembly revisions keep dynamic lists in mainData.s.
+    # some disassembly revisions keep dynamic lists in mainData.s.
     $makuMoblins = [regex]::Match(
         $makuObjectSource,
         '(?ms)^moblinsAttackingMakuSprout:\s*obj_Interaction \$96 \$00 \$(?<y>[0-9a-f]{2}) \$(?<leftx>[0-9a-f]{2})\s*obj_Interaction \$96 \$01 \$[0-9a-f]{2} \$(?<rightx>[0-9a-f]{2})')

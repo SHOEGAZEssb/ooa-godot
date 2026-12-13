@@ -101,7 +101,7 @@ internal partial class SpikedBeetleCharacter : EnemyCharacter, ITerrainShadowSou
         if (IsDead)
             return;
 
-        // A source collision writes "just hit"; the next enemy update
+        // a source collision writes "just hit"; the next enemy update
         // dispatches that status before the ordinary state.
         if (_pendingFlipHit)
         {

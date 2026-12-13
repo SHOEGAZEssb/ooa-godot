@@ -21,13 +21,13 @@ public sealed partial class ValidationRoot
         var native = new EnemyStatusRom(_currentRoom, _saveData, _random.Calls);
         native[0xcc08] = ValidationRom.LoadCleanUs().Span[0xfdd4b + 0x28 * 4];
         native[0xd080] = 1; native[0xd081] = 0x28; native[0xd082] = 1;
-        native.Update(_entities.FrameCounter, floor); // Original subid-$01 state zero.
+        native.Update(_entities.FrameCounter, floor); // original subid-$01 state zero.
         FailIf(native[0xd084] != 8, "Original Wallmaster hand state zero must enter state $08.");
         int wait = 0;
         while (hand.State != WallmasterState.Falling && wait++ < 512)
             StepGameplayUpdates(1, Vector2.Zero, batched: batched);
         FailIf(hand.State != WallmasterState.Falling, "Actual room $4:$12 spawner must start a falling hand.");
-        // The port merges spawner and hand. Align at the first falling pose;
+        // the port merges spawner and hand. Align at the first falling pose;
         // the original hand's state-$08 body owns the reference identity.
         native.Update(_entities.FrameCounter, floor);
         FailIf(native[0xd0a4] != 0xb5 || native[0xd0a5] != 0x25 ||
@@ -88,7 +88,7 @@ public sealed partial class ValidationRoot
                 Step(2);
                 FailIf(_player.CutsceneControlled || hand.State != WallmasterState.Rising,
                     "The weapon-vulnerable rising hand must not recapture Link.");
-                // Retire an active hand, then repeat through a fresh actual
+                // retire an active hand, then repeat through a fresh actual
                 // room load on the next row instead of retaining its identity.
                 _entities.Clear(); native[0xd080] = 0; Step(2);
                 FailIf(_entities.Entities<WallmasterCharacter>().Count != 0,
@@ -112,7 +112,7 @@ public sealed partial class ValidationRoot
             if (late) Step(29);
             FailIf(native[0xd0a4] != (late ? 0xa8 : 0xb5),
                 "Biggoron control must use the identity written by original Wallmaster AI, never supplied $a9.");
-            // Declared open combat patch/health isolate controller dispatch;
+            // declared open combat patch/health isolate controller dispatch;
             // the preceding identity transition executes independently in ROM.
             byte floor = _currentRoom.GetMetatile(hand.Position);
             for (int y = 8; y < _currentRoom.Height; y += 16)

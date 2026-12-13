@@ -70,7 +70,7 @@ public sealed partial class ValidationRoot
                 FailIf(!s.Link.TrampolineActive || s.Link.Position != center,
                     $"INTERAC $7c in $4:{s.RoomId:x2} must launch Link at {center}, got {s.Link.Position}.");
 
-                // Stage linkState09 immediately after trampoline_bounce copies the
+                // stage linkState09 immediately after trampoline_bounce copies the
                 // trampoline position. Compare through rebound or warp request.
                 const int linkState09 = 0x4fc4;
                 var native = new LinkCollisionRom(game: OracleGame.Seasons);
@@ -81,8 +81,8 @@ public sealed partial class ValidationRoot
                 native[0xcc6b] = (byte)(blocked ? 1 : 0);
                 if (blocked)
                 {
-                    native[0xcf58] = 0x07; // Trampoline pushed right from $57.
-                    native[0xce68] = 0x0f; // Solid south neighbor forces a west rebound.
+                    native[0xcf58] = 0x07; // trampoline pushed right from $57.
+                    native[0xce68] = 0x0f; // solid south neighbor forces a west rebound.
                 }
                 native.Call(linkState09);
                 for (int tick = 1; tick <= 100; tick++)
@@ -175,7 +175,7 @@ public sealed partial class ValidationRoot
                 var app = new ApplicationValidationFixture(root);
                 s.DebugTravel(4, room);
                 s.Link.WarpTo(new(120, 136));
-                // Hold enemies and present the same enemy-count boundary to
+                // hold enemies and present the same enemy-count boundary to
                 // both interpreters. The combat scenarios cover its producer.
                 s.Memory.SetField("wDisabledObjects", 4);
                 var script = s.Entities.InteractionSlots.OccupiedSlots()
@@ -204,7 +204,7 @@ public sealed partial class ValidationRoot
                     bool spawned = room == miniboss ? s.Entities.Entities<MinibossPortal>().Any() :
                         s.Entities.Entities<GroundTreasurePickup>().Any();
                     bool ended = s.Entities.InteractionSlots.Resolve(script.Index) != script.Entity;
-                    // A later interaction can reuse the retired page in this same pass.
+                    // a later interaction can reuse the retired page in this same pass.
                     bool nativeEnded = native[at] == 0 || native[at + 1] != InteractionId.DungeonScript;
                     FailIf(puff != Spawned(InteractionId.Puff) || spawned != Spawned(reward) ||
                         s.Room.Layout[stairs] != native[0xcf00 + stairs] || ended != nativeEnded ||
@@ -380,7 +380,7 @@ public sealed partial class ValidationRoot
                 "Omuai must cast one shared terrain shadow while hopping.");
             FailIf(boss.State != 13, $"Expected Omuai's return jump, got state ${boss.State:x2}.");
 
-            // Enter enemyCode72@normalStatus after @stateC sets speedZ. The
+            // enter enemyCode72@normalStatus after @stateC sets speedZ. The
             // other two slots can change pool availability until @stateD lands.
             const int normalStatus = 0x4a2e, enemyBank = 0x0e, layout = 0xcf00;
             const int state = 0xd084, y = 0xd08a, x = 0xd08c, z = 0xd08e, speedZ = 0xd094;
@@ -391,7 +391,7 @@ public sealed partial class ValidationRoot
             native[state] = 13;
             native[0xd09a] = 0xc1; // objectSetVisiblec1 persists from the lift through @stateD.
             const int getObjectPositionOnScreen = 0x0f50, terrainEffectsSize = 0xff9e, frameCounter = 0xcc00;
-            native[0xd0b5] = 1; // Hit, so skip the extra hops around the pool.
+            native[0xd0b5] = 1; // hit, so skip the extra hops around the pool.
             var start = OracleObjectPosition.FromPixels(boss.Position);
             native.Word(y, start.YFixed);
             native.Word(x, start.XFixed);
@@ -479,7 +479,7 @@ public sealed partial class ValidationRoot
             var s = root._seasonsGameplay!;
             var app = new ApplicationValidationFixture(root);
             s.Inventory.GiveTreasure(TreasureId.Bracelet, 1);
-            // Stage only the approach. INTERAC $20 runs state zero during scroll preload,
+            // stage only the approach. INTERAC $20 runs state zero during scroll preload,
             // then state one retires the one-shot door script.
             void ScrollInto(int source, int destination, Vector2 start, Vector2 direction, bool batched)
             {
@@ -552,7 +552,7 @@ public sealed partial class ValidationRoot
             app.Step(6, Vector2.Zero);
             FailIf(s.Entities.RoomEnemyCount != 4 || s.Room.Layout[0x57] == ChestDatabase.ClosedTile,
                 "The Feather must wait for the four Arm Mimics.");
-            // Stage the actors on the central island. The rotating blade is uncounted.
+            // stage the actors on the central island. The rotating blade is uncounted.
             for (int swing = 0; swing < 8 && s.Entities.RoomEnemyCount > 0; swing++)
             {
                 s.Inventory.RefillHealth();
@@ -612,7 +612,7 @@ public sealed partial class ValidationRoot
                 native[0xffa8] = (byte)camera.Y;
                 native[0xffaa] = (byte)camera.X;
                 int before = boss.State;
-                // Stage the post-collision bytes during flight. $10 still selects
+                // stage the post-collision bytes during flight. $10 still selects
                 // four attackers, while $0e selects six. Real sword contact and
                 // the lethal hit run separately in ValidateSeasonsPoisonMothBoss.
                 if (before == 11 && (attacks == 0 && boss.Health == 26 || attacks == 2 && boss.Health == 16))
@@ -635,7 +635,7 @@ public sealed partial class ValidationRoot
                     boss.Health != native[at + 0x29] || boss.InvincibilityCounter != native[at + 0x2b] ||
                     boss.Animation.RemainingUpdates != native[at + 0x20],
                     $"Mothula update {tick}, state {boss.State}/{native[at + 4]}, position {boss.Position}/{position}, z {boss.ZHigh}/{(sbyte)native[at + 15]}, HP {boss.Health}/{native[at + 0x29]}, animation counter {boss.Animation.RemainingUpdates}/{native[at + 0x20]}.");
-                // Compare drawn heights and alternating palettes even when the
+                // compare drawn heights and alternating palettes even when the
                 // animation stays on one frame. A queued redraw runs between visits.
                 if (boss.Visible && (boss.State == 8 && tick <= 36 || boss.State == 14 && native[at + 6] is >= 70 and < 90 && attacks < 2))
                 {
@@ -751,7 +751,7 @@ public sealed partial class ValidationRoot
             var s = root._seasonsGameplay!;
             var app = new ApplicationValidationFixture(root);
             List<string> errors = [];
-            // Stage room admission independently of traversal. Exercise the
+            // stage room admission independently of traversal. Exercise the
             // original object stream, including deferred Moldorm allocation.
             for (int id = 0x3a; id <= 0x59; id++)
             {

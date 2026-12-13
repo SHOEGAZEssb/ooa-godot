@@ -41,7 +41,7 @@ public sealed partial class ValidationRoot
         if (!placedPortal) _entities.Clear();
         _inventory.EquipA(primary ? TreasureId.Harp : TreasureId.Sword);
         _inventory.EquipB(primary ? TreasureId.Sword : TreasureId.Harp);
-        // Song $00 is the source's empty Harp state before a tune award.
+        // song $00 is the source's empty Harp state before a tune award.
         if (song != 0) _inventory.SelectHarpSong(song);
         var landing = new TimeWarpLandingDatabase();
         Vector2 position = Enumerable.Range(1, _currentRoom.HeightInTiles - 2)
@@ -127,7 +127,7 @@ public sealed partial class ValidationRoot
         FailIf(_player.IsUsingHarp, "Rejected instrument input retried without a new button edge.");
         Step(1);
         Step(1, button, button);
-        // An empty Harp writes instrument $00 and allows pause menus. Its
+        // an empty Harp writes instrument $00 and allows pause menus. Its
         // menu handoff is covered by ValidatePauseMenuHarpGatesRom; keep this
         // playback-only boundary on direction/opposite-item input for song 0.
         Step(1, (song == 0 ? 0xf0 : 0xfc) | (primary ? 2 : 1), button | 0x40, Vector2.Up);
@@ -137,7 +137,7 @@ public sealed partial class ValidationRoot
         FailIf(_player.IsUsingHarp || rom[0xd500] != 0, "Harp retained its parent beyond native completion.");
         if (!DialogueOpen && !IsTransitioning)
         {
-            Step(1); // Clear the completed signal without starting another performance.
+            Step(1); // clear the completed signal without starting another performance.
             Step(1);
             Step(1, button, button);
             Step(259);

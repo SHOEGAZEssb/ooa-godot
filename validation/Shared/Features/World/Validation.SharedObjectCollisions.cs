@@ -41,7 +41,7 @@ public sealed partial class ValidationRoot
                 bool Enabled(int type) => part ? data.PartEnabled(type,item) : data.EnemyEnabled(type,item);
                 FailIf(Enabled(id) != expected || Enabled(id | 0x80) != expected,
                     $"{game}: {(part ? "PART" : "ENEMY")} ${id:x2}, item ${item:x2} native mask.");
-                // Execute the original scan, including type/enable, pending hit,
+                // execute the original scan, including type/enable, pending hit,
                 // invincibility, item-mask and XY/Z gates; the native effect is $00.
                 for (int gate = 0; gate < 5; gate++)
                 {

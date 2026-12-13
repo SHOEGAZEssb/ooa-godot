@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-// Globally dispatched INTERAC_SARCOPHAGUS $82. The room-layout buffer
+// globally dispatched INTERAC_SARCOPHAGUS $82. The room-layout buffer
 // remains authoritative for the two tiles restored on its first held update.
 internal sealed partial class SarcophagusRoomEntity : TransitionOffsetNode2D,
     IRoomEntity, IFixedRoomEntity, IRoomEntityLifetime, INativeBraceletRoomEntity,

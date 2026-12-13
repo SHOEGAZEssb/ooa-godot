@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-// Clean-US parent dispatch, item update and unconditional post pass in original
+// clean-US parent dispatch, item update and unconditional post pass in original
 // object order. Room bytes and Link's ground state are explicit inputs; graphics,
 // block allocation, tile writes/restoration and puff creation execute native code.
 internal sealed class SomariaRom
@@ -66,8 +66,8 @@ internal sealed class SomariaRom
     }
     internal void CheckTileWarps() => _rom.Call(0x60e9,1); // cutscene01, after toggle selection.
     internal void SelectNextActiveRoom() => _rom.Call(0x5f45,1); // getNextActiveRoom, after warp lookup.
-    internal void InitializeRoomSpecificInteractions() => _rom.Call(0x5872,0x12); // Original runRoomSpecificCode/group dispatch.
-    internal void InitializeRoomInteractions() => _rom.Call(0x30fe,1); // Full bank0.initializeRoom, with its original bank-1 caller.
+    internal void InitializeRoomSpecificInteractions() => _rom.Call(0x5872,0x12); // original runRoomSpecificCode/group dispatch.
+    internal void InitializeRoomInteractions() => _rom.Call(0x30fe,1); // full bank0.initializeRoom, with its original bank-1 caller.
     internal void ApplyRoomTileSubstitutions() => _rom.ApplyRoomTileSubstitutions();
     internal void AdvanceWallRetraction() => _rom.Call(0x701d,3); // bank3Cutscenes.func_701d, before objects.
     internal void AdvancePalaceBoot() => _rom.Call(0x6275, 3); // CUTSCENE$14, before objects.
@@ -78,19 +78,19 @@ internal sealed class SomariaRom
     {
         _rom.Call(0x341a,0); // loadScreenMusicAndSetRoomPack also publishes wLoadingRoom.
         _rom.LoadRoomTileset();
-        this[0xff70]=0; // Main-thread object dispatch resumes in the fixed object bank.
+        this[0xff70]=0; // main-thread object dispatch resumes in the fixed object bank.
     }
     internal void ReloadTwinrovaArena(int mode)
     {
         this[0xcca9]=(byte)mode;
-        _rom.Call(0x131f,0); // Full native background/collision reload, retaining object slots.
+        _rom.Call(0x131f,0); // full native background/collision reload, retaining object slots.
         this[0xff70]=0;
     }
-    internal void AdvanceScreenShake() => _rom.Call(0x427d,1); // Original post-object Y/X shake and RNG draws.
+    internal void AdvanceScreenShake() => _rom.Call(0x427d,1); // original post-object Y/X shake and RNG draws.
     internal void AdvanceCameraPosition() => _rom.Call(0x4201, 1); // bank1.updateCameraPosition, after objects.
     internal Godot.Vector2 ObjectSpriteScreenOrigin(int slot)
     {
-        // Execute the original draw projection. Suppress the independent
+        // execute the original draw projection. Suppress the independent
         // terrain-effects publication while querying an actor's screen point.
         byte visible=this[slot+0x1a];this[slot+0x1a]=(byte)(visible&~0x40);
         byte[] caller=[0x21,(byte)(slot+11),(byte)(slot>>8),0xcd,0x82,0x0f,0xc9];
@@ -127,7 +127,7 @@ internal sealed class SomariaRom
     {
         if(this[0xc2ef]==0x0a){_rom.Call(0x5e16,3);return;} // endgameCutsceneHandler_0a@runStates, before func_3539.
         if(this[0xcbc1]==0){_rom.Call(0x545b,3);return;}
-        // Original stage-selector table, not a port/imported timing table.
+        // original stage-selector table, not a port/imported timing table.
         var bytes=ValidationRom.LoadCleanUs().Span;int at=3*0x4000+0x1450;
         int handler=bytes[at]|bytes[at+1]<<8;int offset=3*0x4000+handler-0x4000;
         if(bytes[offset]!=0xcd||bytes[offset+3]!=0xc3||bytes[offset+4]!=0x5b||bytes[offset+5]!=0x34)
@@ -137,7 +137,7 @@ internal sealed class SomariaRom
     internal void UpdateCredits(int frameCounter)
     {
         this[0xcc00]=(byte)frameCounter;
-        _rom.Call(0x3539,0); // Complete native credits object caller, with no post-object collision pass.
+        _rom.Call(0x3539,0); // complete native credits object caller, with no post-object collision pass.
     }
     internal void DrawCutsceneObjects()=>_rom.Call(0x0d9a,0); // bank0.drawAllSprites, after native credits object updates.
     internal void LoadCutsceneGraphics(int graphics,int palette)
@@ -157,7 +157,7 @@ internal sealed class SomariaRom
     internal void AdvanceBackgroundAnimations()=>_rom.Call(0x5906,4); // animations.s:updateAnimations, including original FIFO drain.
     internal void AdvancePostD7()
     {
-        // The original state handlers precede updateAllObjects. Their room,
+        // the original state handlers precede updateAllObjects. Their room,
         // palette and temporary-object loads execute without replacements.
         int entry = this[0xc2ef] switch
         {
@@ -257,20 +257,20 @@ internal sealed class SomariaRom
     internal void AdvanceInteractions(int frameCounter)
     {
         this[0xcc00] = (byte)frameCounter;
-        _rom.Call(0x3b36,0); // Original object pass, before scroll control.
+        _rom.Call(0x3b36,0); // original object pass, before scroll control.
     }
 
     internal void AdvanceParts(int frameCounter)
     {
         this[0xcc00] = (byte)frameCounter;
-        _rom.Call(0x5e58,0x11); // Original updateParts, including modal/scroll masks.
+        _rom.Call(0x5e58,0x11); // original updateParts, including modal/scroll masks.
     }
 
     internal void GeneratePlacementBuffer() => _rom.Call(0x3215, 0);
     internal void AdvanceEnemies(int frameCounter)
     {
         this[0xcc00] = (byte)frameCounter;
-        _rom.Call(0x2ea5, 0x0d); // Original updateEnemies, including scroll state-zero admission.
+        _rom.Call(0x2ea5, 0x0d); // original updateEnemies, including scroll state-zero admission.
     }
 
     internal void SetEnemyAnimation(int slot, int animation)
@@ -282,7 +282,7 @@ internal sealed class SomariaRom
 
     internal void InteractWithFrontTile() => CallLink(0x4000,6);
 
-    // Clean-US bank1 func_49c9 / clearMemoryOnScreenReload. The former
+    // clean-US bank1 func_49c9 / clearMemoryOnScreenReload. The former
     // clears $cc8a..$cce0; the latter starts at $cc5c and also clears items.
     internal void ClearRoomVariables(bool scrolling) => _rom.Call(scrolling ? 0x49c9 : 0x49af,1);
     internal void AdvanceTileGraphics()
@@ -293,7 +293,7 @@ internal sealed class SomariaRom
     }
     internal void SetTile(byte position, byte tile)
     {
-        // Original setTile: supplied A/C, including full-queue rejection.
+        // original setTile: supplied A/C, including full-queue rejection.
         byte[] caller = [0x3e,tile,0x0e,position,0xcd,0x9c,0x3a,0xc9];
         for (int index = 0; index < caller.Length; index++) this[0xc100+index] = caller[index];
         _rom.Call(0xc100,0);
@@ -303,7 +303,7 @@ internal sealed class SomariaRom
     {
         if (slot < 0xd700 || slot > 0xdb00 || (slot & 0xff) != 0)
             throw new ArgumentOutOfRangeException(nameof(slot));
-        // Native itemDelete with the caller's D register pointing at its slot.
+        // native itemDelete with the caller's D register pointing at its slot.
         byte[] caller = [0x16, (byte)(slot >> 8), 0xcd, 0xe2, 0x2c, 0xc9];
         for (int index = 0; index < caller.Length; index++) this[0xc100 + index] = caller[index];
         _rom.Call(0xc100, 7);
@@ -353,7 +353,7 @@ internal sealed class SomariaRom
             Godot.Vector2 point = new(column * 16 + 8, row * 16 + 8);
             this[0xcf00 + packed] = room.GetMetatile(point);
             this[0xce00 + packed] = (byte)room.GetTerrainInfo(point).Collision;
-            // Runtime small-room storage has ten columns; live native WRAM
+            // runtime small-room storage has ten columns; live native WRAM
             // tile buffers always use the sixteen-byte row stride.
             _rom.SetBankByte(3, 0xdf00 + packed, room.GetUnderlyingMetatile(point));
         }
@@ -402,7 +402,7 @@ internal sealed class SomariaRom
         this[0xcc61] &= 0x0f;
         this[0xd02a] = this[0xcc67] = this[0xccd8] = 0;
         if (this[0xcc6b] != 0) this[0xcc6b]--;
-        // Clear only after Link has read the preceding publication. ITEM$18
+        // clear only after Link has read the preceding publication. ITEM$18
         // state3 republishes later in this update, including after a push.
         for (int address = 0xcc74; address < 0xcc84; address++) this[address] = 0;
         afterLink?.Invoke();
@@ -420,19 +420,19 @@ internal sealed class SomariaRom
         afterInteractions?.Invoke();
         if ((this[0xcc5a] & 0x80) != 0) _rom.Call(0x54df, 6);
         if (CompanionDispatchEnabled && (this[0xcc2c] & 1) != 0)
-            CallLink(0x410d); // Native bank0.updateAllObjects post-object rider copy.
-        // This late graphics pass publishes wLinkPushingDirection for the
+            CallLink(0x410d); // native bank0.updateAllObjects post-object rider copy.
+        // this late graphics pass publishes wLinkPushingDirection for the
         // following Link update, using its retained adjacent-wall probes.
         _rom.Call(0x2b25, 0);
         _rom.Call(0x491a, 7);
         if ((HostileEnemiesEnabled || HostilePartsEnabled) && PostObjectCollisionsEnabled && this[0xcba0] == 0)
-            _rom.Call(0x41d1, 7); // Original post-object collision publication.
+            _rom.Call(0x41d1, 7); // original post-object collision publication.
     }
 
     private void CallLink(int address, int bank = 5, int accumulator = 0)
     {
         this[0xffae] = 0; this[0xffaf] = 0xd0;
-        // Supply D/H as updateSpecialObjects does; no native instruction is
+        // supply D/H as updateSpecialObjects does; no native instruction is
         // replaced. FrontendRom keeps the stack in unbanked WRAM.
         byte[] caller = [0x3e, (byte)accumulator, 0x16, 0xd0, 0x62, 0xcd, (byte)address, (byte)(address >> 8), 0xc9];
         for (int index = 0; index < caller.Length; index++) this[0xc100 + index] = caller[index];

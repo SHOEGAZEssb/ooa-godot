@@ -30,7 +30,7 @@ public sealed partial class ValidationRoot
                     (byte)(game == OracleGame.Ages ? 0x3a : 0x04), (byte)(x == 96 ? 15 : 0), 0);
             player.WarpTo(new(72, 72)); player.Face(Vector2I.Right);
             app.Step(1, Vector2.Zero, batched: batched);
-            // A real interaction-slot visit publishes after Link. Observe the
+            // a real interaction-slot visit publishes after Link. Observe the
             // source reset before writing overrides, then consume at the tail.
             entities.AddEntity(new ItemPhaseValidationEntity(() =>
             {
@@ -73,7 +73,7 @@ public sealed partial class ValidationRoot
                 app.Step(1, Vector2.Zero, batched: batched);
                 Require(0, 0xff, "next-pass override expiry");
             }
-            // The shield parent publishes its level, and text retains that
+            // the shield parent publishes its level, and text retains that
             // byte even if inventory is edited while the parent cannot run.
             inventory.GiveTreasure(TreasureId.Shield, 1); inventory.SetScriptedEquippedItems(0, TreasureId.Shield);
             app.Step(1, Vector2.Zero, held: ["attack"], pressed: ["attack"], batched: batched);
@@ -89,7 +89,7 @@ public sealed partial class ValidationRoot
             inventory.SetScriptedEquippedItems(0, 0);
             app.Step(1, Vector2.Zero, batched: batched);
             Require(0, 0xff, "shield release");
-            // Raw aliases must be consumed at this same late boundary; a
+            // raw aliases must be consumed at this same late boundary; a
             // second selection during drawing would observe the later edit.
             shield = 1;
             app.Step(1, Vector2.Zero, batched: batched);

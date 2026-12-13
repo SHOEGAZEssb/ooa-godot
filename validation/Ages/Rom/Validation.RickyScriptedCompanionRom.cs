@@ -32,14 +32,14 @@ public sealed partial class ValidationRoot
             _runtimeState.SetWramByte(0xd10a, fractional ? (byte)0x40 : (byte)0);
             _runtimeState.SetWramByte(0xd10c, fractional ? (byte)0xc0 : (byte)0);
             LoadValidationRoom(0, 0x6a);
-            StepGameplayUpdates(1, Vector2.Zero); // The actual placed $67 birth leaves D1 state0 pending.
+            StepGameplayUpdates(1, Vector2.Zero); // the actual placed $67 birth leaves D1 state0 pending.
             _inventory.EquipA(0); _inventory.EquipB(0);
             _player.WarpTo(fractional ? new(72, 40) : new(112, 88), recordSafe: false);
             FailIf(_collision.Collides(_player.Position), "Ricky D1 fixture requires original room $0:$6a floor.");
             var body = _entities.EntityAdapters<ScriptedCompanionRoomEntity>().Single();
             var npc = body.Npc;
             Vector2 position = fractional ? new(80.75f, 64.25f) : new(80, 64);
-            // Declared post-$67:$02 birth boundary. Native state0, not a
+            // declared post-$67:$02 birth boundary. Native state0, not a
             // fabricated initialized actor, runs alongside actual Link updates.
             var native = new CompanionRom(0x0b, position, 2, _currentRoom);
             native.InitializeRemembered(_player.Position, CompanionRuntimeState.ReadLastAnimalMountPosition(_saveData), false);
@@ -93,7 +93,7 @@ public sealed partial class ValidationRoot
             _runtimeState.SetField("wDisabledObjects", 0x20); native[0xcc8a] = 0x20;
             Step(5); _runtimeState.SetField("wDisabledObjects", 0); native[0xcc8a] = 0;
             Step(65);
-            // Declare the script's var03 request; native force-mount runs on
+            // declare the script's var03 request; native force-mount runs on
             // the following D1 visit and must retain animation and its air arc.
             _runtimeState.SetWramByte(0xd103, 1); native[0xd103] = 1;
             _runtimeState.SetField("wMenuDisabled", 0x80); native[0xcc02] = 0x80;

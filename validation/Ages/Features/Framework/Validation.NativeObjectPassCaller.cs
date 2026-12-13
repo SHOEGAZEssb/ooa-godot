@@ -9,9 +9,8 @@ public sealed partial class ValidationRoot
 
     private void StageDeferredNativeObjectPassCaller()
     {
-        // These native references execute only category handlers. Declare
-        // cutscene02's deferred room-selection caller for pending mode $04;
-        // cutscene01 would consume the request after the measured object pass.
+        // these references run category handlers only. Use cutscene02 for pending $04 because cutscene01
+        // consumes it after the object pass.
         _entities.AddEntity(new PartMovementScratchProbe(() =>
         {
             if ((_runtimeState.ReadField("wScrollMode") & 4) == 0) return;

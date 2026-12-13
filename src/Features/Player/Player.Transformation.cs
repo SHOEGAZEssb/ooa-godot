@@ -89,7 +89,7 @@ public partial class Player
         bool holeImmobilized = (_inventory.RuntimeState.ReadField("wLinkImmobilized") & 0x10) != 0;
         if (_fallingInHole)
         {
-            // Nonzero Link ID publishes forceState02 for the next dispatch.
+            // nonzero Link ID publishes forceState02 for the next dispatch.
             if(_fallInHoleInitializePending)_forcedRespawnPhase=0;
             _fallingInHole=false;
             _inventory.RuntimeState.SetField("wLinkForceState",2);

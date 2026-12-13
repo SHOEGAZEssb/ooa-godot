@@ -13,7 +13,7 @@ public sealed partial class ValidationRoot
             _interactions.ResetChestForTesting(0, 0x49, 0x51);
             _entities.Clear();
             _inventory.EquipA(0); _inventory.EquipB(0);
-            // Stage an additional chest through the real changed-tile owner.
+            // stage an additional chest through the real changed-tile owner.
             // Native getChestData still selects room0:49's $28:$04 contents.
             FailIf(!_rooms.TrySetTile(0x44, ChestDatabase.ClosedTile),
                 "The moved-chest fixture must publish tile $44 through the shared tile queue.");

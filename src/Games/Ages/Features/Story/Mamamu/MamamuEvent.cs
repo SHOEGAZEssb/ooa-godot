@@ -25,7 +25,7 @@ internal sealed class MamamuEvent : InteractiveInfiniteScriptHost<NpcCharacter>,
         StartInfiniteScript(actor, Commands);
         Context.Entities.EntityAdapters<MamamuRoomEntity>().Single().Script = this;
     }
-    // The entity dispatcher samples text once before walking interaction slots.
+    // the entity dispatcher samples text once before walking interaction slots.
     // Mamamu precedes the dog; opening text blocks the dog's script, but its
     // native animation tail still runs on this same pass (bank0:updateInteractions).
     public override void UpdateFrame() { }

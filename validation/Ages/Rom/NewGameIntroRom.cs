@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-// Main-thread game dispatch, original object passes and the following text
+// main-thread game dispatch, original object passes and the following text
 // thread. LCD-off execution drains graphics synchronously; no instruction or
 // interrupt timing is projected onto the port's fixed 60-update clock.
 internal sealed class NewGameIntroRom

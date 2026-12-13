@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Vanilla upstream build, isolated from the importer's pinned submodule.
+# isolate the vanilla build from the importer's pinned submodule.
 set -euo pipefail
 
 stage="$1"
@@ -35,8 +35,7 @@ case "$(uname -s)" in
         exit 1
       }
     done
-    # The linker has its own version number in the WLA-DX release.
-    # Both tools print versions in usage output and may return nonzero.
+    # WLA-DX versions the linker separately. Both tools can exit nonzero after printing usage.
     for tool in wla-gb wlalink; do
       expected_version="$wla_version"
       if [[ "$tool" == wlalink ]]; then expected_version="$link_version"; fi

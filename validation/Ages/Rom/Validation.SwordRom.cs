@@ -69,11 +69,11 @@ public sealed partial class ValidationRoot
                     rom.Update(held || update == 0, pressed: update == 0);
                     if (update != 0) fixture.Player.AdvanceSwordForValidation(1, held);
                     CompareSwordRom(fixture.Player, rom, $"ITEM $05 direction={direction}, ring=${ring:x2}, hold={hold}, update={update}");
-                    // This fixture's beam allocator is a test double; its child
+                    // this fixture's beam allocator is a test double; its child
                     // initialization/sound is exercised in gameplay below.
                     FailIf(!fixture.World.Sounds.SequenceEqual(rom.Sounds.Where(id => id != SoundId.SndSwordBeam)),
                         $"ITEM $05 ring=${ring:x2}, update={update}: sound request order differs.");
-                    // Source boundaries are independent of imported frame constants.
+                    // source boundaries are independent of imported frame constants.
                     if (hold && ring == 0xff && update is 17 or 57 or 58 or 70 or 93)
                     {
                         int state = update switch { 17 or 57 => 2, 58 => 3, 70 => 4, _ => 0 };
@@ -81,7 +81,7 @@ public sealed partial class ValidationRoot
                             $"Native sword boundary update={update}: expected state=${state:x2} and zero-before-underflow charge.");
                     }
                 }
-                // A fresh press after completion must allocate and initialize again.
+                // a fresh press after completion must allocate and initialize again.
                 rom.Update(true, true);
                 fixture.Player.StartSwordAttack();
                 CompareSwordRom(fixture.Player, rom, "ITEM $05 repeat after completion");
@@ -166,7 +166,7 @@ public sealed partial class ValidationRoot
                     rom.Update(button);
                     fixture.Player.AdvanceSwordForValidation(1, button, wall ? Vector2.Up : Vector2.Zero);
                     CompareSwordRom(fixture.Player, rom, $"Sword poke wall={wall}, held={held}, triggerHeld={triggerHeld}, update={i}");
-                    // Stop pressing against the wall after triggering one poke.
+                    // stop pressing against the wall after triggering one poke.
                     rom.MovementKeys = 0;
                     fixture.Player.Inventory.RuntimeState.SetWramByte(0xd033, 0);
                 }

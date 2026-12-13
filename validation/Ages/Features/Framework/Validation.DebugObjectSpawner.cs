@@ -136,7 +136,7 @@ public sealed partial class ValidationRoot
             !_entities.TrySpawnDebugEnemy(EnemyId.Keese, 0, new Vector2(80, 80), out _),
             "Room reload retained debug entities or leaked enemy-slot reservations.");
 
-        // Exercise every advertised standalone enemy variant through its real factory.
+        // exercise every advertised standalone enemy variant through its real factory.
         var catalog = new DebugObjectCatalog(AgesGameContent.AssetRoot);
         foreach (DebugObjectEntry entry in catalog.Enemies.Where(entry => entry.Supported))
         {

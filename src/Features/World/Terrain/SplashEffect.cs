@@ -1,6 +1,9 @@
 
 namespace Oracles;
 
+/// <summary>
+/// Setup reveals the effect and requests sound. The last animation frame survives one terminal update.
+/// </summary>
 public partial class SplashEffect : FixedEffectNode2D
 {
     private const int WaterFrameDuration = 4;
@@ -60,6 +63,7 @@ public partial class SplashEffect : FixedEffectNode2D
         QueueRedraw();
     }
 
+    /// <inheritdoc/>
     public override void _Draw()
     {
         DrawTextureRectRegion(

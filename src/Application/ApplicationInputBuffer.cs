@@ -1,11 +1,7 @@
 
 namespace Oracles;
 
-/// <summary>
-/// Buffers host-frame input until the application scheduler assigns it to an
-/// original update. Held state is sampled for every update; pressed edges are
-/// cleared after the first consumer.
-/// </summary>
+/// <summary>Latches host presses until the first simulation update. Catch-up updates retain only held input.</summary>
 internal sealed class ApplicationInputBuffer
 {
     private static readonly string[] SampledActions =
@@ -38,9 +34,7 @@ internal sealed class ApplicationInputBuffer
         {
             string action = SampledActions[index];
             StringName name = SampledActionNames[index];
-            // Development actions are installed by gameplay-scoped
-            // controllers. Title and file-select frames still use this
-            // application buffer, so an action may legitimately not exist yet.
+            // gameplay debug actions may still be unregistered during title and file selection.
             if (!InputMap.HasAction(name))
                 continue;
             if (Godot.Input.IsActionPressed(name))

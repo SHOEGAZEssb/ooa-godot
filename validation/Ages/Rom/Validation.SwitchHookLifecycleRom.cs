@@ -210,7 +210,7 @@ public sealed partial class ValidationRoot
                     Step(2);
                     FailIf(!_entities.SwitchHook.Item.ChainAllocated,
                         "Flying hook did not retry chain allocation after a dynamic slot became free.");
-                    // Release the remaining capacity occupants before their
+                    // release the remaining capacity occupants before their
                     // fuses introduce an unrelated damage/cancellation path.
                     foreach (var bomb in _entities.Entities<BombEffect>()) bomb.Discard();
                     for (int slot = 0xd800; slot <= 0xdb00; slot += 0x100) rom.DeleteDynamicItem(slot);

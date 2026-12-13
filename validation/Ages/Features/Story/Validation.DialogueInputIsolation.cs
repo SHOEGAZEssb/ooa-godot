@@ -5,7 +5,7 @@ public sealed partial class ValidationRoot
 {
     private void ValidateDialogueClockInputIsolation()
     {
-        // Reproduce serial CI's prior-scenario edge in the same host frame.
+        // reproduce serial CI's prior-scenario edge in the same host frame.
         // code/textbox.s checks wKeysJustPressed A/B before decrementing
         // the character timer, so leaking this edge skips an entire line.
         foreach (string button in new[] { "attack", "item" })
@@ -23,7 +23,7 @@ public sealed partial class ValidationRoot
             FailIf(_dialogue.VisibleGlyphCount != 1,
                 $"Neutral dialogue with a retained {button} edge missed character update 7.");
 
-            // Explicit original-update input must still skip the line. The
+            // explicit original-update input must still skip the line. The
             // fixture isolates ambient input without suppressing gameplay A/B.
             _dialogue.ShowMessage("AB", _player.Position.Y);
             Input.BeginOriginalUpdate(new ApplicationInputSnapshot(

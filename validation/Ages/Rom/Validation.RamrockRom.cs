@@ -38,7 +38,7 @@ public sealed partial class ValidationRoot
                 else
                 {
                     gameplayRom[0xffaa]=(byte)(int)camera.Y; gameplayRom[0xffac]=(byte)(int)camera.X;
-                    gameplayRom[0xd02b]=127; // Same protected-Link fixture as the preceding actor trace.
+                    gameplayRom[0xd02b]=127; // same protected-Link fixture as the preceding actor trace.
                     gameplayRom.UpdateGameplay(inputPressed,inputHeld,inputAngle,_entities.FrameCounter);
                     inputPressed=0;
                     for(int address=0xcc00;address<0xe000;address++) rom[address]=gameplayRom[address];
@@ -86,7 +86,7 @@ public sealed partial class ValidationRoot
                 FailIf(rng.Rng1!=rom[0xff94] || rng.Rng2!=rom[0xff95] || rng.Calls-seed.Calls!=calls,$"Ramrock update{update}: global RNG differs.");
                 if (update==3)
                 {
-                    // Declared closed-shutter input, after proving the intro
+                    // declared closed-shutter input, after proving the intro
                     // waits for the shared entry signal. No boss state is set.
                     SomariaPrivate<BossShutterSignal>(_entities,"_bossShutterSignal").Clear(); rom[0xcc93]=0;
                 }
@@ -96,7 +96,7 @@ public sealed partial class ValidationRoot
             FailIf(!states.Contains(9) || slots.OccupiedSlots().Count()!=3,"Ramrock must finish the source intro and enter fist mode with two counted hands.");
             var boss = _entities.Entities<RamrockCharacter>().Single(a=>a.Record.Id==7);
             int bossSlot = boss.Slot;
-            // Declare the two prior exchanges to focus on the last real fist
+            // declare the two prior exchanges to focus on the last real fist
             // reflection and the phase handoff, rather than replay a fight.
             boss.HitCount=2; rom[0xd080+bossSlot*256+0x35]=2;
             bool reflected=false;
@@ -126,7 +126,7 @@ public sealed partial class ValidationRoot
             var grabber=_entities.Entities<RamrockCharacter>().Single(a=>a.Record.Id==5);
             var bomb=_entities.Spawn<BombEffect>(new BombSpawn(_player,new BombDatabase(AgesGameContent.AssetRoot).Data,5,_=>{}));
             bomb.Throw(_player,Vector2I.Zero,Vector2I.Zero,0,0);
-            // Declare one live grounded ITEM$03 in the source grabber window.
+            // declare one live grounded ITEM$03 in the source grabber window.
             // The gameplay enemy pass performs the consume and phase signal.
             Vector2 bombPosition=grabber.Position.Floor();
             typeof(BombEffect).GetField("_precisePosition",BindingFlags.Instance|BindingFlags.NonPublic)!.SetValue(bomb,bombPosition);

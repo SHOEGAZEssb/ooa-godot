@@ -25,8 +25,8 @@ public sealed partial class ValidationRoot
                 (int)_player.Position.X, (int)_player.Position.Y) { CompanionDispatchEnabled = true };
             rom.InitializeLinkGameplay();
             rom.InitializeLinkWalkingAnimation();
-            rom[0xcd02] = 2; // Native entry direction for $1:$36 -> $1:$46.
-            const int slot = 0xd440; // Isolated native actor; the dispatcher still allocates its effect in slot order.
+            rom[0xcd02] = 2; // native entry direction for $1:$36 -> $1:$46.
+            const int slot = 0xd440; // isolated native actor; the dispatcher still allocates its effect in slot order.
             rom[slot] = 1; rom[slot + 1] = 0x37; rom[slot + 2] = 9;
             rom[slot + 0x0b] = (byte)ralph.Position.Y;
             rom[slot + 0x0d] = (byte)ralph.Position.X;

@@ -704,7 +704,7 @@ public sealed partial class ValidationRoot
         bool lastFairy)
     {
         LoadValidationRoom(record.Group, room);
-        AdvanceFairiesWoodsFrame(); // Source state0 captures the tile before it changes.
+        AdvanceFairiesWoodsFrame(); // source state0 captures the tile before it changes.
         FailIf(
             fairies.Stage != FairiesWoodsStage.HiddenWatch ||
             fairies.HiddenCounter != record.HiddenDelay,
@@ -778,7 +778,7 @@ public sealed partial class ValidationRoot
         int textId)
     {
         LoadValidationRoom(record.Group, record.StartRoom);
-        AdvanceFairiesWoodsFrames(2); // Parent allocation, then discovered actors' script setup.
+        AdvanceFairiesWoodsFrames(2); // parent allocation, then discovered actors' script setup.
         List<NpcCharacter> discovered =
             _entities.Entities<NpcCharacter>().FindAll(npc =>
                 npc.Name.ToString().StartsWith(
@@ -791,7 +791,7 @@ public sealed partial class ValidationRoot
         byte originalFound = _runtimeState.ReadWramByte(record.FoundAddress);
         try
         {
-            // The source chooses its script in state0, retaining TX_1108 even
+            // the source chooses its script in state0, retaining TX_1108 even
             // if the live found count changes before this actor is replaced.
             if (expectedCount == 1) _runtimeState.SetWramByte(record.FoundAddress, 3);
             _player.WarpTo(first.Position + new Vector2(0, 32));
@@ -939,7 +939,7 @@ public sealed partial class ValidationRoot
                 _runtimeState.ReadWramByte(record.ActiveAddress) != native[0xcfd0] ||
                 ((IGameplayForegroundPhases)this).StatusBarUpdatesAllowed || _inventoryMenu.IsActive,
                 $"Fairy global update{updates}: native state/counter/palette/control/dispatch differs (state={fairies.Stage}/{native[stateAddress]}, counter={fairies.CompletionCounter}/{native[counterAddress]}, mode={_transitions.NativePaletteThreadMode:x2}/{native[paletteAddress]:x2}).");
-            // A black probe measures the actual uploaded white offset. Stopping
+            // a black probe measures the actual uploaded white offset. Stopping
             // clears the thread register without uploading a new palette.
             AssertFairyFadeAlpha((palette.DisplayedObjectColor(7, 1) & 31) / 31f,
                 $"native global update{updates}");

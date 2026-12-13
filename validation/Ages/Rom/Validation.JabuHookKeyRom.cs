@@ -61,7 +61,7 @@ public sealed partial class ValidationRoot
             Step(); Step(press: true); Step(90);
             void Exchange(Vector2 start, int direction)
             {
-                // Each bounded approach starts on actual floor, never inside
+                // each bounded approach starts on actual floor, never inside
                 // a diamond or the dividing wall. No puzzle tiles are edited.
                 FailIf(_collision.Collides(start), "Jabu Hook approach must use the original floor geometry.");
                 _player.WarpTo(start); _player.Face((Vector2I)OracleObjectMath.StrictCardinalVector(direction * 8));

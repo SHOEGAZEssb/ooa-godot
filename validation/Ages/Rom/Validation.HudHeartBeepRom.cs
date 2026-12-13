@@ -117,7 +117,7 @@ public sealed partial class ValidationRoot
                     FailIf(_menuLifecycle.IsActive != (rom[0xcbcb] != 0), context + ": menu ownership differs.");
                 });
             }
-            Step(); // Global frame $3f is silent.
+            Step(); // global frame $3f is silent.
             int keys = gate is 3 or 4 ? 12 : 0;
             Step(1, keys, keys); // $40: native cue precedes an accepted menu.
             Step(65, held: keys); // $80: active menu or eligibility gates suppress it.
@@ -126,8 +126,8 @@ public sealed partial class ValidationRoot
                 "Native low-health boundary or global $40-frame cadence changed.");
             if (gate == 4)
             {
-                Step(1, 2, 2); Step(22); // Save/Quit cancel, ordinary pause release.
-                Step(40); // Global $c0 resumes the original warning phase.
+                Step(1, 2, 2); Step(22); // save/Quit cancel, ordinary pause release.
+                Step(40); // global $c0 resumes the original warning phase.
                 FailIf(_menuLifecycle.IsActive || sounds.RequestsFor(0x60) != (health <= (maximum + 3) / 4 ? 2 : 0),
                     "Closing a menu must resume low-health warnings on the retained global phase.");
             }

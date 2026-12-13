@@ -11,7 +11,7 @@ public sealed partial class ValidationRoot
         var data = new StaticDungeonObjectDatabase(AgesGameContent.AssetRoot);
         var runtime = _entities.RuntimeState;
         var records = data.Minecarts(4);
-        // Independently transcribed from dungeon4StaticObjects, including slot order.
+        // independently transcribed from dungeon4StaticObjects, including slot order.
         FailIf(records.Select(r => (r.Slot, r.Room, r.Y, r.X)).ToArray() is not
             [(0, 0x73, 0x58, 0x48), (1, 0x75, 0x58, 0xa8), (2, 0x78, 0x88, 0x78), (3, 0x89, 0x88, 0x48)],
             "Dungeon 4 lost its four source static minecart records or ordering.");
@@ -39,7 +39,7 @@ public sealed partial class ValidationRoot
         _dialogue.Close();
 
         for (int i = 0; i < 11; i++) _inventory.GiveTreasure(TreasureId.HeartContainer, 4);
-        // The room transitions/endpoints follow dungeon04Layout and the native
+        // the room transitions/endpoints follow dungeon04Layout and the native
         // track bytes, not the runtime's track routing table.
         var cases = new[] {
             (Room: 0x73, Platform: 0x55, Move: Vector2.Left, Route: new[] { 0x73, 0x72, 0x73 }, End: 0x54, Blue: false),
@@ -53,7 +53,7 @@ public sealed partial class ValidationRoot
         {
             ResetMinecartsForValidation(runtime, records);
             runtime.SetWramByte(AgesGameContent.SwitchStateAddress, 0);
-            // Set up both source gate inputs. Actual color-puzzle controls
+            // set up both source gate inputs. Actual color-puzzle controls
             // are exercised separately; these cases isolate the rail routes.
             LoadValidationRoom(4, 0x72);
             _currentRoom.SetPositionTileAndCollision(Point(0x8d), c.Blue ? (byte)0xaf : (byte)0xad, null, 0);
@@ -63,10 +63,10 @@ public sealed partial class ValidationRoot
             _inventory.RefillHealth();
             FailIf(_currentRoom.IsSolid(_player.Position) || _currentRoom.GetTerrainInfo(_player.Position).Hazard != HazardType.None,
                 $"4:{c.Room:x2} boarding must approach from its real platform tile.");
-            // Isolate cart handoffs from combat; the native room geometry and
+            // isolate cart handoffs from combat; the native room geometry and
             // mechanisms remain active, including platforms, cube and gates.
             _player.SetBraceletLiftCollisionsDisabled(true);
-            // Complete source state0 writers before declaring the isolated
+            // complete source state0 writers before declaring the isolated
             // solved-color input; cube initialization publishes its own color.
             Step();
             if (c.Room == 0x78 && c.Blue)
@@ -108,7 +108,7 @@ public sealed partial class ValidationRoot
                 }
                 _inventory.RefillHealth();
             }
-            // The destination can contain another parked cart. Select the
+            // the destination can contain another parked cart. Select the
             // expected source endpoint instead of retaining one combined actor.
             cart = new MinecartValidationView(_entities, _player, Point(c.End));
             FailIf(!cart.Dismounting || !route.SequenceEqual(c.Route) || cart.Position != Point(c.End),

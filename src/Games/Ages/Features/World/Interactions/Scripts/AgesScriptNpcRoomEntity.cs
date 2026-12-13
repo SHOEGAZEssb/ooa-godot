@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-// The actor slot owns interactionRunScript and its native animation/collision tail.
+// the actor slot owns interactionRunScript and its native animation/collision tail.
 internal sealed class AgesScriptNpcRoomEntity : NpcRoomEntity
 {
     public override void CompleteStoryInitialization()

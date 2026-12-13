@@ -77,7 +77,7 @@ public sealed partial class ValidationRoot
             FailIf(s.Dialogue.SelectedChoice != choice, "Mrs. Ruul's choice cursor selected the wrong answer.");
             app.Step(1, Vector2.Zero, ["attack"], ["attack"]);
             for (int i = 0; i < 12 && s.Dialogue.IsOpen; i++) Step();
-            // Textbox completion and its selected option are inputs to the native object pass.
+            // textbox completion and its selected option are inputs to the native object pass.
             native[0xcba5] = (byte)choice;
             native[0xcba0] = 0;
         }
@@ -415,7 +415,7 @@ public sealed partial class ValidationRoot
                     EnterSeasonsNpcRoom(session,sample.Group,sample.Room); app.Step(5, Vector2.Zero, batched:batched);
                     var actor = session.Entities.EntityAdapters<NativeNpcRoomEntity>().Single(entity =>
                         !entity.Finished && entity.Npc.Record.Id == sample.Id && entity.Npc.Record.SubId == sample.Subid);
-                    // Approach from a real floor point outside the actor's blocking box.
+                    // approach from a real floor point outside the actor's blocking box.
                     var approaches=new[]{Vector2I.Up,Vector2I.Left,Vector2I.Down,Vector2I.Right}
                         .Select(direction=>(Direction:direction,Radius:(int)(direction.X==0?actor.Npc.LinkBlockingBounds.Size.Y:actor.Npc.LinkBlockingBounds.Size.X)/2))
                         .Where(approach=>Enumerable.Range(approach.Radius+2,5).All(distance=>
@@ -571,7 +571,7 @@ public sealed partial class ValidationRoot
 
     private void ValidateSeasonsTalkNpcBindings()
     {
-        // Positioned source rows in mainData.s, including mutually selected story alternatives.
+        // positioned source rows in mainData.s, including mutually selected story alternatives.
         const string placements="""
             0:4d 3681,3682,3684
             0:5d 3680,3683,8b01,8b02,8b03,8b04,2e00,2e01,2e04
@@ -809,7 +809,7 @@ public sealed partial class ValidationRoot
                 FailIf(fountain.Npc.Position != new Vector2(fountain.ReadByte(0x4d) + 0.25f, fountain.ReadByte(0x4b) + 0.5f) ||
                     ((Node2D)fountain.Npc).Position != fountain.Npc.Position,
                     "Native coordinate-high writes must preserve the existing 8.8 fractions and project them to the node.");
-                // Inject the source's retained signal; normal floor approaches/repeat input are covered by Conversations.
+                // inject the source's retained signal; normal floor approaches/repeat input are covered by Conversations.
                 for (int repeat = 0; repeat < 2; repeat++)
                 {
                     session.Memory.SetWramByte(address + 0x32, 1);

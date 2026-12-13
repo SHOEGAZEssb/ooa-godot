@@ -15,7 +15,7 @@ public sealed partial class ValidationRoot
             if (shield) { _inventory.GiveTreasure(TreasureId.Shield, 3); _inventory.EquipA(TreasureId.Shield); }
             else _inventory.EquipA(0);
             _inventory.EquipB(0);
-            // Declare a child-contact boundary on original clear top-down
+            // declare a child-contact boundary on original clear top-down
             // floor. The actual side-view room's emitters, pool ordering and
             // complete child falls have their separate source-room comparison.
             LoadValidationRoom(0, 0x33); _entities.Clear();

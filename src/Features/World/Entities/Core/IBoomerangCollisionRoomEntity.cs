@@ -6,7 +6,7 @@ internal interface IBoomerangCollisionRoomEntity
     BoomerangCollisionResponse ApplyBoomerangCollision(BoomerangItem item, ICollection<RoomEntitySpawn> spawns);
 }
 
-// An effect$00 contact ends this target's scan without returning the item.
+// an effect$00 contact ends this target's scan without returning the item.
 internal readonly record struct BoomerangCollisionResponse(bool Contact, bool Returns, Vector2? Clink = null)
 {
     internal static Vector2 Midpoint(Vector2 target, Vector2 item)

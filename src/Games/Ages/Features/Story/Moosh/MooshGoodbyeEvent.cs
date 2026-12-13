@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-// Owns Ages farewell content and control resources; D1 owns all native updates.
+// owns Ages farewell content and control resources; D1 owns all native updates.
 internal sealed class MooshGoodbyeEvent(RoomEventContext context) : RoomCutsceneCommandHost, IRoomEvent
 {
     private readonly MooshGoodbyeEventDatabase _database = new();
@@ -36,7 +36,7 @@ internal sealed class MooshGoodbyeEvent(RoomEventContext context) : RoomCutscene
 
     internal void OnRoomLoaded(int group, OracleRoomData room)
     {
-        // The remembered producer precedes placed objects and room-entry
+        // the remembered producer precedes placed objects and room-entry
         // cancellation. Adopt its body only after that cancellation completes.
         Cancel();
         if (_database.Matches(group, room.Id))

@@ -40,7 +40,7 @@ if ($ValidateOnly -or $ListValidations) {
     $Workers = 1
     $totalWorkers = 1
 }
-# Resolve before deleting results, loading interop, or building the reference ROM.
+# resolve before deleting results, loading interop, or building the reference ROM.
 # Literal file handling preserves explicit paths containing wildcard characters.
 if ($Godot -and (Test-Path -LiteralPath $Godot -PathType Leaf -ErrorAction SilentlyContinue)) {
     $Godot = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Godot)
@@ -118,7 +118,7 @@ if (-not $ValidateOnly -and -not $ListValidations) {
         throw "Timing profile does not exist: $profile"
     }
     if ([IO.File]::Exists($profile)) {
-        # All workers consume one immutable snapshot, including when a later
+        # all workers consume one immutable snapshot, including when a later
         # run refreshes the default profile from its completion timings.
         $snapshot = Join-Path $logRoot 'timing-profile.tsv'
         [IO.File]::Copy($profile, $snapshot)
@@ -151,7 +151,7 @@ try {
         $selection = if ($ListValidations) { '--validate-list' }
             elseif ($ValidateOnly) { '--validate-only=' + ($ValidateOnly -join ',') }
             else { "--validate-shard=$globalIndex/$totalWorkers" }
-        # Deferred draw scenarios await host frames. The runner quits when all
+        # deferred draw scenarios await host frames. The runner quits when all
         # assigned scenarios finish; a positive TimeoutSeconds bounds an incomplete run.
         $arguments = (@('--headless', '--path', ('"' + $projectRoot + '"'),
                 '--log-file', ('"' + $engineLog + '"'),
@@ -344,7 +344,7 @@ finally {
     [void][OracleValidation.ErrorMode]::SetErrorMode($previousErrorMode)
     if ($null -ne $job) {
         try { Write-Host ('Validation peak committed memory: {0:N1} MiB.' -f ($job.PeakMemoryBytes / 1MB)) }
-        finally { $job.Dispose() } # Terminates all remaining workers AND descendants.
+        finally { $job.Dispose() } # terminates all remaining workers AND descendants.
     }
     foreach ($worker in $processes) {
         if (-not $worker.Process.HasExited) {

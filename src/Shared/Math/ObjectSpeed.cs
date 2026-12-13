@@ -1,7 +1,6 @@
 namespace Oracles;
 
-// Source symbols retain their clean-US/Ages values. Keep IDs distinct from table indices,
-// masks and counters; byte-oriented asset/state APIs intentionally continue to use integers.
+/// <summary>Encoded speed bytes select signed 8.8 displacement vectors by angle.</summary>
 public static class ObjectSpeed
 {
     // constants/common/objectSpeeds.s: SPEED_0

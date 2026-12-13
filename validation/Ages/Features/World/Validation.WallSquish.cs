@@ -30,7 +30,7 @@ public partial class ValidationRoot
                 _player.SetLocalRespawnPosition(new(136,136));
                 byte original = _currentRoom.GetMetatile(_player.Position);
                 void Collision(byte value) => _currentRoom.SetPositionTileAndCollision(new(136,104),0x2e,value,(long)_animationTicks);
-                // Isolate the wall probe; these writes model a closing tile,
+                // isolate the wall probe; these writes model a closing tile,
                 // not a complete synchronized-block puzzle solution.
                 foreach (byte open in new byte[] { 0x10,0x03,0x0c })
                 {
@@ -65,7 +65,7 @@ public partial class ValidationRoot
                 for (int i = 0; _player.SquishAnimation is { Finished:false } && i < 90; i++) Step();
                 FailIf(_player.SquishAnimation is not { Finished:true },"Detected squish did not complete its animation.");
                 _currentRoom.SetPositionTileAndCollision(new(136,104),original,0,(long)_animationTicks);
-                // Dungeon breakable table: tile$11 -> mode$1b; source$05
+                // dungeon breakable table: tile$11 -> mode$1b; source$05
                 // is allowed, replacement$a0, effect$06, no drop/room flag.
                 // Stage at the local anchor only after the actual approach.
                 _currentRoom.SetPositionTileAndCollision(new(136,136),0x11,0x0f,(long)_animationTicks);
@@ -116,7 +116,7 @@ public partial class ValidationRoot
             for (int i=0;i<13;i++) _playerWorld.UpdateBracelet(_player,Vector2.Zero,false,false,false);
             var held = _bracelet.LiftedObject;
             FailIf(!_bracelet.HoldingTile || held is null,"Squish fixture failed to complete the isolated pot lift.");
-            // Held objects use a local drawing offset; release converts its
+            // held objects use a local drawing offset; release converts its
             // vertical component back to the child's native Z coordinate.
             int heldZ = Mathf.RoundToInt(held!.Position.Y) << 8;
             _player.ForceSideScrollSquish();

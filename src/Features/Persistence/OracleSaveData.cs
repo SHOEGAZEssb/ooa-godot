@@ -4,11 +4,7 @@ using static Oracles.OracleSaveLayout;
 
 namespace Oracles;
 
-/// <summary>
-/// The original $550-byte file image copied between WRAM $c5b0-$caff and
-/// cartridge SRAM. Keeping the original offsets lets gameplay systems share
-/// the same flag and inventory semantics without inventing parallel state.
-/// </summary>
+/// <summary>Live WRAM image at $c5b0-$caff. Inventory and flags share these bytes across explicit saves.</summary>
 public sealed partial class OracleSaveData
 {
     public const int FileSize = 0x550;
@@ -31,6 +27,7 @@ public sealed partial class OracleSaveData
     private int _mutationDepth;
     private bool _mutationDirty;
 
+    /// <summary>Reports in-memory changes. A notification does not imply a disk write.</summary>
     public event Action? Changed;
 
     public int MinimapGroup => ReadField("wMinimapGroup");
@@ -44,6 +41,7 @@ public sealed partial class OracleSaveData
     public int MinimapRoom => ReadField("wMinimapRoom");
     public int MinimapDungeonPosition => ReadField("wMinimapDungeonMapPosition");
     public int MinimapDungeonFloor => ReadField("wMinimapDungeonFloor");
+    /// <summary>Each set bit marks a visited floor in the dungeon.</summary>
     public byte DungeonVisitedFloors(int dungeon) => ReadField("wDungeonVisitedFloors", dungeon);
     public string ChildName => ReadName("wKidName", 6);
     public bool ChildNamed => (ReadField("wc6e2") & 0x01) != 0;
@@ -148,6 +146,7 @@ public sealed partial class OracleSaveData
         return _data[GetRoomFlagTableOffset(group) + room];
     }
 
+    /// <summary>True if any masked bit is set.</summary>
     public bool HasRoomFlag(int group, int room, byte mask) =>
         (GetRoomFlags(group, room) & mask) != 0;
 
@@ -182,6 +181,7 @@ public sealed partial class OracleSaveData
             PublishChange();
     }
 
+    /// <summary>Accepts one to five US letters or spaces after trimming trailing spaces.</summary>
     public void SetLinkName(string name)
     {
         Span<byte> encoded = stackalloc byte[6];
@@ -190,6 +190,7 @@ public sealed partial class OracleSaveData
             PublishChange();
     }
 
+    /// <summary>Derives initial status from the encoded name and sets the named flag and next stage.</summary>
     public void NameChild(string name)
     {
         bool changed = WriteChildName(name);
@@ -224,6 +225,8 @@ public sealed partial class OracleSaveData
         return (byte)(lowNibbleSum % 3 + 1);
     }
 
+    /// <summary>Stores the file menu speed index.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">The index is outside 0–4.</exception>
     public void SetTextSpeed(int speed)
     {
         if (speed is < 0 or > 4)
@@ -240,9 +243,7 @@ public sealed partial class OracleSaveData
             PublishChange();
     }
 
-    /// <summary>
-    /// Mirrors addToGashaMaturity's little-endian add and $ffff saturation.
-    /// </summary>
+    /// <summary>Mirrors addToGashaMaturity's little-endian add and $ffff saturation.</summary>
     public void AddGashaMaturity(int amount)
     {
         if (amount is < 0 or > 0xff)
@@ -403,6 +404,7 @@ public sealed partial class OracleSaveData
             PublishChange();
     }
 
+    /// <summary>Saturates at 999 and stores the low two digits as packed BCD.</summary>
     public void IncrementDeathCount()
     {
         int next = Math.Min(999, DeathCount + 1);
@@ -414,8 +416,7 @@ public sealed partial class OracleSaveData
 
     internal void AdvancePlaytime()
     {
-        // bank0.s:mainThread increments the live four-byte little-endian
-        // counter before game dispatch, including cutscenes and menus.
+        // bank0.mainThread wraps the four-byte little-endian counter without a save notification.
         for (int offset = 0; offset < 4; offset++)
         {
             byte next = unchecked((byte)(ReadField("wPlaytimeCounter", offset) + 1));
@@ -445,6 +446,7 @@ public sealed partial class OracleSaveData
         if (changed) PublishChange();
     }
 
+    /// <summary>Stamps the signature and checksum on a detached copy, leaving live WRAM untouched.</summary>
     public byte[] Serialize()
     {
         byte[] output = (byte[])_data.Clone();
@@ -497,7 +499,7 @@ public sealed partial class OracleSaveData
     {
         if (OracleWramLayout.Shared.Value.Resolve(Game, symbol, offset) is int actual) return WriteWramByte(actual, value);
         if (value != 0) throw new NotSupportedException($"include/wram.s:{symbol} is absent in {Game}.");
-        return false; // The absent game's item level remains explicitly unowned.
+        return false; // the absent game's item level remains explicitly unowned.
     }
 
     internal void ReadFields(string symbol, Span<byte> destination, int offset = 0)
@@ -533,6 +535,7 @@ public sealed partial class OracleSaveData
         return true;
     }
 
+    /// <summary>Coalesces change notifications until the outer scope closes. Writes take effect immediately.</summary>
     internal IDisposable BeginMutation()
     {
         _mutationDepth++;

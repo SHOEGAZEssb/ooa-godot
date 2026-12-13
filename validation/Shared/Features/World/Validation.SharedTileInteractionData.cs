@@ -65,7 +65,7 @@ public sealed partial class ValidationRoot
             }
             FailIf(signIndex != signRows.Count, $"{game}: signs contain extra records beyond the native streams.");
 
-            // Source text goldens independently cover shared suffixes, aliases and page commands.
+            // source text goldens independently cover shared suffixes, aliases and page commands.
             FailIf(!signs.TryGetMessage(0, ages ? 0x2a : 0xd9, ages ? 0x35 : 0x43, out string first) ||
                 first != (ages ? "← Rolling Ridge\n↓ Lynna City" : "Maku Tree Gate\\stop\nShow courage to\ngain passage!"),
                 $"{game}: sign text lost its selected-game content, symbols or page command.");

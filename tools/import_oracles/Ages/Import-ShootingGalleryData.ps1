@@ -1,9 +1,5 @@
-# Present indoor room 2:e9 is the Lynna shooting gallery. INTERAC_SHOOTING_GALLERY
-# $30:$00 owns the typed conversation and cleanup scripts; its dynamically
-# created $30:$03 controller and PART_BALL $38 retain their native state
-# machines. Export the complete script streams and every native table they
-# consume instead of reconstructing layouts, scoring, or reward thresholds in
-# runtime code.
+# in 2:e9, $30:$00 owns conversation and cleanup scripts. The spawned $30:$03 controller and PART_BALL $38
+# use native layout, scoring and reward tables.
 $shootingGalleryScriptPath = Join-Path $Disassembly 'scripts\ages\scripts.s'
 $shootingGalleryHelperPath = Join-Path $Disassembly 'scripts\ages\scriptHelper.s'
 $shootingGalleryNativePath = Join-Path $Disassembly (

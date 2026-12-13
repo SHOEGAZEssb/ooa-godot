@@ -38,7 +38,7 @@ public partial class ValidationRoot
             });
             Spawn("B",3,self => {
                 if (self.Updates != 2) return;
-                Spawn("E",2); // A deleted itself earlier in this pass.
+                Spawn("E",2); // a deleted itself earlier in this pass.
                 Spawn("F",6);
             });
             FailIf(trace.Count != 0,"Allocation must not itself dispatch native interaction state0.");

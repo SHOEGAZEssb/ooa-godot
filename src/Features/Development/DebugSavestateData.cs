@@ -3,11 +3,7 @@ using System.Security.Cryptography;
 
 namespace Oracles;
 
-/// <summary>
-/// Clone-side debug snapshot. This is deliberately separate from the original
-/// SRAM image and includes the reconstructible live state needed to rebuild a
-/// stable gameplay frame.
-/// </summary>
+/// <summary>Captures reconstructible live state for debug restore, independently of cartridge SRAM.</summary>
 internal sealed class DebugSavestateData
 {
     private const int FormatVersion = 5;
@@ -98,7 +94,7 @@ internal sealed class DebugSavestateData
             runtimeState.Game,
             (byte[])runtimeState.Wram.Clone(),
             (byte[])runtimeState.SeedTreeRefillRooms.Clone());
-        // Older F1 slots changed the file without publishing bank1.initializeGame's live copy.
+        // older F1 slots changed the file without publishing bank1.initializeGame's live copy.
         int linked = OracleWramLayout.Shared.Value.Require(runtimeState.Game, "wIsLinkedGame", 0);
         _runtimeState.Wram[linked - OracleRuntimeState.WramStart] = saved!.ReadField("wFileIsLinkedGame");
         _randomState = randomState with

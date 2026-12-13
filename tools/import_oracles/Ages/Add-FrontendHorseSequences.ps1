@@ -2,7 +2,7 @@ $frontendHorseInteractionSource = Read-ImportText `
     $frontendHorseInteractionPath
 $frontendGfxRegisterRows = @(Read-AssemblyDataDirectives `
     $frontendBank0Path 'gfxRegisterStates' '.db')
-# Native dialogue screens retain the hardware SCY byte independently of
+# native dialogue screens retain the hardware SCY byte independently of
 # wScreenOffsetY. In particular, gfx state $09 has no 16-pixel HUD offset.
 $dialogueScreenRows = [Collections.Generic.List[string]]::new()
 $dialogueScreenRows.Add('# state`tscroll-y`tsource')

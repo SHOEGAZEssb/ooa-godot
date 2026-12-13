@@ -123,7 +123,7 @@ internal sealed class RestoredFamilyRoomEntity : RoomCutsceneCommandHost,IRoomEn
     public override bool HasActorBinding(CutsceneActorId actor)=>actor.Value=="Actor";
     public override void InitializeActorCollisionRadii(string actor)=>_actor.SetCollisionRadii(6,6);
     public override void SetActorButtonSensitive(string actor)=>_actor.SetScriptButtonSensitive(true);
-    // Credits call func_3539 without updateInteractionsPost; no collision
+    // credits call func_3539 without updateInteractionsPost; no collision
     // pass can write this interaction's pressed-A byte.
     public override bool TryConsumeActorButton(CutsceneActorId actor)=>false;
     public override int ReadMemory(string binding)=>binding=="RestorationSignal"?Read(0xcfd1):throw UnsupportedCommand(binding);

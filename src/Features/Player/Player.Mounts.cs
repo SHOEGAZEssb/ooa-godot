@@ -12,9 +12,8 @@ public partial class Player
 	}
 
 	/// <summary>
-	/// INTERAC_MINECART and SPECIALOBJECT_MINECART set wLinkInAir=$81,
-	/// SPEED_80, and speedZ=-$01c0 for both boarding and dismounting. Bit 7
-	/// permits the fixed movement through the cart/platform collision.
+	/// Minecart boarding and dismount use SPEED_80 and speedZ=-$01c0. Bit 7 of wLinkInAir=$81 permits
+	/// crossing the cart collision.
 	/// </summary>
 	internal void BeginMinecartJump(
 		Vector2 position,
@@ -24,7 +23,7 @@ public partial class Player
 		if (angle is < 0 or >= OracleObjectSpeedTable.AngleCount)
 			throw new ArgumentOutOfRangeException(nameof(angle));
 
-		// Preserve live parents while the interaction forces the airborne arc.
+		// preserve live parents while the interaction forces the airborne arc.
 		InterruptCarriedItems(discard: true, preserveSeedShooter: true, preserveBoomerang: true);
 		CancelShovelAction();
 		ClearShieldParent();
@@ -133,7 +132,7 @@ public partial class Player
 		_companionRideTexture = linkTexture;
 		_damageCompanionRideTexture = damageLinkTexture;
 		_companionRideTextureOffset = textureOffset;
-		// The same copy writes zh only, never the companion's fractional Z.
+		// the same copy writes zh only, never the companion's fractional Z.
 		_companionRideZFixed = (zFixed & ~0xff) | (_companionRideZFixed & 0xff);
 		_companionRideControlled = true;
 		_facing = (Facing)direction;
@@ -246,7 +245,7 @@ public partial class Player
 		if (_companionJumpAnimationDeferred)
 		{
 			_companionJumpAnimationDeferred = false;
-			// The companion ran first and reset Link to state 0. This
+			// the companion ran first and reset Link to state 0. This
 			// same-pass initialization does not integrate the dismount arc.
 			return false;
 		}

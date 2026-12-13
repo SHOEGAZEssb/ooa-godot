@@ -1,4 +1,4 @@
-# Execute the native ordered graphics/palette headers at import time. The
+# execute the native ordered graphics/palette headers at import time. The
 # resulting VRAM includes real bank selection, compression and omitted padding.
 foreach ($pack in @(
     @{ Name = 'ages'; Bytes = $romBytes; Symbols = $agesSymbols; Destination = $destination; Blurbs = 16 },

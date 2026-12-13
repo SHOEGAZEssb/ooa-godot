@@ -1,6 +1,6 @@
 namespace Oracles;
 
-// Runs the native allocation predicate and complete interaction dispatcher.
+// runs the native allocation predicate and complete interaction dispatcher.
 // Graphics are already resident in slot zero; no graphics routine is replaced.
 internal sealed class RoomInfoRom
 {

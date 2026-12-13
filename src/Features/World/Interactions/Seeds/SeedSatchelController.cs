@@ -32,7 +32,7 @@ public sealed class SeedSatchelController
 
     public int TryUse(Player player)
     {
-        // The selected parent branch rejects these before selecting a seed;
+        // the selected parent branch rejects these before selecting a seed;
         // Pegasus uses the same gate as physical seeds.
         if (_database.RejectsUnderwater && player.World.Underwater ||
             _database.RejectsRaft && _entities.RaftSpecialObjectPresent ||
@@ -43,7 +43,7 @@ public sealed class SeedSatchelController
         if (seedItem == ItemId.PegasusSeed)
         {
             Pegasus.TryUse();
-            return 0; // This branch clears the parent without immobilizing Link.
+            return 0; // this branch clears the parent without immobilizing Link.
         }
         if (_entities.HasActiveSeed(seedItem, SeedLaunchKind.Satchel) ||
             !_inventory.HasSelectedSatchelSeed() || !_entities.DynamicItemSlotAvailable)

@@ -122,7 +122,7 @@ public sealed partial class ValidationRoot
         FailIf(man.CurrentAnimationFrame == animationFrame ||
             script.CurrentCommandIndex != commandDuringText,
             "Dumbbell Man must animate during dialogue while his script waits.");
-        FinishPreamble(false); // Value $05 alone is insufficient without the obtained bit.
+        FinishPreamble(false); // value $05 alone is insufficient without the obtained bit.
         SetTrade(0x04);
         Talk();
         FinishPreamble(false);
@@ -180,7 +180,7 @@ public sealed partial class ValidationRoot
             restored.ReadWramByte(AgesWramAddress.wTradeItem) != 0x06,
             "Room 2:e8 trade state did not survive save serialization.");
         LoadValidationRoom(0, 0x56);
-        SetTrade(0x05); // The room flag takes precedence even if Link holds a Dumbbell again.
+        SetTrade(0x05); // the room flag takes precedence even if Link holds a Dumbbell again.
         LoadValidationRoom(2, 0xe8);
         FailIf(Man().CurrentScriptAnimationSource != record.Animation1 ||
             script.CurrentCommandIndex != 4,
@@ -193,7 +193,7 @@ public sealed partial class ValidationRoot
             "Completed Dumbbell Man awarded a second Mustache.");
         ValidateInteractiveInfiniteScriptCancellation(script, Man(), "Dumbbell Man $51:$00");
 
-        // Cancelling the actual introductory dialogue cannot perform the trade.
+        // cancelling the actual introductory dialogue cannot perform the trade.
         _saveData.SetRoomFlag(2, 0xe8, 0x20, false);
         LoadValidationRoom(2, 0xe8);
         StepRoomEventFrames(2);
@@ -213,7 +213,7 @@ public sealed partial class ValidationRoot
             "Dumbbell Man regression did not execute every imported command with source identity.");
         _roomEvents.CommandTraceSink = null;
 
-        // Compare native animation and wait completion across host frame sizes.
+        // compare native animation and wait completion across host frame sizes.
         (int Command, int Counter, int Frame, bool Dialogue, string Text, bool Input) RunCadence(bool batched)
         {
             LoadValidationRoom(2, 0xe8);

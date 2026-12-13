@@ -48,7 +48,7 @@ public partial class ValidationRoot
                 });
             bool permitted = position == 0 || blue && color == 0x82;
             Step();
-            // Reach contact through native collision geometry, then observe
+            // reach contact through native collision geometry, then observe
             // before/during/exact expiry rather than directly stepping $14.
             for (int wait = 0; _pushBlocks.RemainingPushFrames > 10 && wait < 40; wait++) Step(angle:direction);
             FailIf(_pushBlocks.RemainingPushFrames != 10,"Cube permission must not bypass the contact countdown.");
@@ -64,7 +64,7 @@ public partial class ValidationRoot
             if (!permitted)
             {
                 Step(10,direction);
-                // Changing the caller's shared input halfway through a retry
+                // changing the caller's shared input halfway through a retry
                 // must not restart contact or be latched before state0.
                 if (blue) { cube.CubeColor = 0x82; rom[0xccad] = 0x82; }
                 else { cube.CubePosition = 0; rom[0xccae] = 0; }

@@ -6,7 +6,7 @@ public sealed partial class ValidationRoot
     private void ValidateSavedHealthInitializationRom()
     {
         var rom = new FrontendRom();
-        // All original quarter-heart health byte values, including negative
+        // all original quarter-heart health byte values, including negative
         // underflow, at every legal maximum from three through fourteen hearts.
         for (int maximum = 0x0c; maximum <= 0x38; maximum += 4)
         for (int health = 0; health <= 0xff; health++)
@@ -21,7 +21,7 @@ public sealed partial class ValidationRoot
                 rom[0xcbe4] != rom[0xc6aa],
                 $"Saved health initial=${health:x2}, max=${maximum:x2}: runtime=${save.ReadWramByte(AgesWramAddress.wLinkHealth):x2}, native=${rom[0xc6aa]:x2}/display=${rom[0xcbe4]:x2}.");
         }
-        // Also exercise the real menu's stopped thread and completed Continue,
+        // also exercise the real menu's stopped thread and completed Continue,
         // rather than establishing the application handoff by direct mutation.
         int hostCase1 = 0;
         foreach (int maximum in new[] { 0x0c, 0x14, 0x20, 0x38 })

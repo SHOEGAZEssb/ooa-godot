@@ -39,7 +39,7 @@ internal sealed partial class WallArrowShooterRoomEntity : TransitionOffsetNode2
         int axis = (SubId & 1) == 0 ? OracleObjectPosition.HighByte(Position.X) : OracleObjectPosition.HighByte(Position.Y);
         int targetAxis = (SubId & 1) == 0 ? OracleObjectPosition.HighByte(target.X) : OracleObjectPosition.HighByte(target.Y);
         if (unchecked((byte)(axis - targetAxis + _data.AlignmentRadius)) >= _data.AlignmentWidth) return;
-        // Set before getFreePartSlot. A full pool drops this shot and still
+        // set before getFreePartSlot. A full pool drops this shot and still
         // waits the complete interval; it does not retry on the next update.
         Counter = _data.Interval;
         var offset = _data.SpawnOffsets[SubId];

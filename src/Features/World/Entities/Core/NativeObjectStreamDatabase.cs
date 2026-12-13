@@ -82,7 +82,7 @@ internal sealed class NativeObjectStreamDatabase
         throw new NotSupportedException($"Native object entry {label} is not imported.");
     internal IEnumerable<RoomObjectRecord> RoomObjects() => NativeObjectDeclarations.Read(_instructions, _labels);
 
-    // A main-data ordinal names the command in the room root. Enemy and
+    // a main-data ordinal names the command in the room root. Enemy and
     // shared-object tables can instead describe a child of a pointer command.
     internal NativeObjectInstruction PlacementInstruction(int group, int room, int? order, int id, int subId,
         Vector2? position = null, int? var03 = null)

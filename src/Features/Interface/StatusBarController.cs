@@ -2,10 +2,8 @@
 namespace Oracles;
 
 /// <summary>
-/// Advances runtime status-bar values which deliberately trail their live
-/// inventory values. updateStatusBar_body moves wDisplayedRupees by one BCD
-/// rupee on every original update, while displayed health recovers one quarter
-/// heart every four updates and requests SND_GAINHEART at full-heart boundaries.
+/// Displayed rupees advance by one BCD unit per update. Health recovers a quarter heart every four updates
+/// with SND_GAINHEART at whole hearts.
 /// </summary>
 internal sealed class StatusBarController : IDisposable
 {
@@ -84,7 +82,7 @@ internal sealed class StatusBarController : IDisposable
                 changed = true;
             }
             else if (_hud.Rupees != displayed) { _hud.Rupees = displayed; changed = true; }
-            // Native updateStatusBar_body requests the money cue before
+            // native updateStatusBar_body requests the money cue before
             // advancing health, including coincident full-heart updates.
             changed |= UpdateDisplayedHealth();
         }
@@ -99,11 +97,11 @@ internal sealed class StatusBarController : IDisposable
         // dispatch, before opening input. Use live health and global phase,
         // independently of the trailing displayed heart animation.
         int frame = _frameCounterSource?.Invoke() ?? _frameCounter;
-        // The native ID $01 exclusion is unused by supported Link states.
+        // the native ID $01 exclusion is unused by supported Link states.
         // Mounted Link is ID $09 and still receives this warning.
         if ((frame & 0x3f) != 0) return;
         int doubled = ((_inventory.HealthQuarters - 1) & 0xff) * 2;
-        if (doubled > 0xff) return; // Original first ADD A carry gate.
+        if (doubled > 0xff) return; // original first ADD A carry gate.
         if (((doubled * 2) & 0xff) < _inventory.MaxHealthQuarters)
             _playSound(SoundId.SndHeartBeep);
     }

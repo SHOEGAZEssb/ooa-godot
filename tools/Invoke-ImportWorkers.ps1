@@ -13,7 +13,7 @@ $timer = [Diagnostics.Stopwatch]::StartNew()
 $shell = (Get-Process -Id $PID).Path
 [void][IO.Directory]::CreateDirectory($LogDirectory)
 
-# Encode a PowerShell command with literal arguments; paths may contain spaces,
+# encode a PowerShell command with literal arguments; paths may contain spaces,
 # apostrophes, brackets, or command syntax. No argument is evaluated as code.
 function ConvertTo-WorkerLiteral([string]$value) {
     return "'" + $value.Replace("'", "''") + "'"
@@ -42,7 +42,7 @@ catch {
     exit 1
 }
 '@
-        # Replace tokens in one pass so a token inside a path stays literal.
+        # replace tokens in one pass so a token inside a path stays literal.
         $literals = @{
             IMPORT_SCRIPT = ConvertTo-WorkerLiteral $ImportScript
             DISASSEMBLY_PATH = ConvertTo-WorkerLiteral $Disassembly
@@ -66,7 +66,7 @@ catch {
         $process = [Diagnostics.Process]::new()
         $process.StartInfo = $start
         if (-not $process.Start()) { throw "Could not start import worker $index." }
-        # Drain both pipes asynchronously so verbose failures cannot deadlock.
+        # drain both pipes asynchronously so verbose failures cannot deadlock.
         # Direct file writes also keep bracket characters in log paths literal.
         $processes.Add([pscustomobject]@{
             Process = $process; Index = $index; Out = $stdout; Err = $stderr
@@ -103,12 +103,12 @@ catch {
 finally {
     foreach ($worker in $processes) {
         if (-not $worker.Process.HasExited) {
-            # Stop the source-host child as well as its PowerShell worker.
+            # stop the source-host child as well as its PowerShell worker.
             if ($PSVersionTable.PSEdition -eq 'Core') {
                 $worker.Process.Kill($true)
             }
             else {
-                # A worker can finish between HasExited and taskkill. Native
+                # a worker can finish between HasExited and taskkill. Native
                 # stderr is a terminating error under Windows PowerShell's
                 # Stop preference; retain the original worker failure instead.
                 $stopPreference = $ErrorActionPreference

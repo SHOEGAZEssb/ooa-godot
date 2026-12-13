@@ -47,7 +47,7 @@ public sealed partial class ValidationRoot
                 Step(movement: Vector2.Left);
                 FailIf(parent.Active || _player.PrecisePosition.X != start.X - 1 || item.State != 1,
                     "Update10 releases the parent lock while the independent child keeps flying.");
-                // A new edge cannot allocate a second child or leave Link in
+                // a new edge cannot allocate a second child or leave Link in
                 // a throw pose. Holding the button also never repeats a throw.
                 Step(press: true, movement: Vector2.Right);
                 FailIf(parent.Active || _entities.Entities<BoomerangItem>().Count != 1 ||
@@ -62,7 +62,7 @@ public sealed partial class ValidationRoot
             }
 
             Room(primary);
-            // Fill all five native child slots without replacing the input
+            // fill all five native child slots without replacing the input
             // owner or its allocation method. These beams are isolated filler.
             for (int i = 0; i < 5; i++)
                 _entities.Spawn<SwordBeamEffect>(new SwordBeamSpawn(new(160, 112), ObjectDirection.Right));
@@ -86,7 +86,7 @@ public sealed partial class ValidationRoot
             _entities.ClearPhysicalPlayerItems();
             FailIf(_entities.BoomerangParent.Active || _entities.Entities<BoomerangItem>().Count != 0,
                 "Clearing physical items must release the parent and dynamic child together.");
-            StepGameplayUpdates(1, Vector2.Zero); // Release the textbox's consumed button.
+            StepGameplayUpdates(1, Vector2.Zero); // release the textbox's consumed button.
             Step(press: true);
             FailIf(!_entities.BoomerangParent.Active, "A cancelled throw must allow a fresh input edge.");
             var survivingChild = _entities.Entities<BoomerangItem>().Single();
@@ -121,7 +121,7 @@ public sealed partial class ValidationRoot
                 _entities.UpdateNativeInteractionPass(_player, _entities.FrameCounter);
                 var raftEntity = _entities.Entities<RaftInteractionRoomEntity>().Single();
                 _player.WarpTo(raftEntity.PrecisePosition + new Vector2(4, -4), recordSafe: false);
-                _entities.AdvanceEntityFrames(1.0 / 60.0, _player); // Publish the raft's support before Link's water handler.
+                _entities.AdvanceEntityFrames(1.0 / 60.0, _player); // publish the raft's support before Link's water handler.
                 StepGameplayUpdates(3, Vector2.Zero);
                 FailIf(!_player.RaftRideActive, "The raft fixture must provide a live mounted object owner.");
             }

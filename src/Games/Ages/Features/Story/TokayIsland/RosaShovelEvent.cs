@@ -1,9 +1,7 @@
 
 namespace Oracles;
 
-/// <summary>
-/// rosa_subid00Script for INTERAC_ROSA $68:$00 in linked room $1:$cb.
-/// </summary>
+/// <summary>rosa_subid00Script for INTERAC_ROSA $68:$00 in linked room $1:$cb.</summary>
 internal sealed class RosaShovelEvent : TokayScriptEvent, IRoomEvent
 {
     private RosaShovelStage _stage;

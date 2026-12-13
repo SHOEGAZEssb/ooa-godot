@@ -294,7 +294,7 @@ internal sealed class EnemyAnimationPlayer
         // the same OAM frame. Handlers can observe that counter after a call.
         if (animation.Count == 0)
             return;
-        // Routines such as rope_animate reduce animCounter by three, clamp it
+        // routines such as rope_animate reduce animCounter by three, clamp it
         // at zero, then call enemyAnimate. Crossing a frame boundary discards
         // any excess decrement rather than carrying it into the next frame.
         // The ordinary DEC (HL) path instead wraps an input counter $00 to $ff.

@@ -2,11 +2,8 @@
 namespace Oracles;
 
 /// <summary>
-/// INTERAC_ROCKDEBRIS ($06) and INTERAC_ROCKDEBRIS2 ($0c). State 0
-/// initializes the interaction-specific common-sprite tile base and palette
-/// and requests SND_BREAK_ROCK. Their shared animation 0 spreads four rock
-/// chips over four 4-update frames, exposes its terminal $ff frame for one
-/// update, then deletes on the following update.
+/// Rock debris $06/$0c requests SND_BREAK_ROCK on setup. Four four-update frames precede a single terminal
+/// $ff update.
 /// </summary>
 internal partial class RockDebrisEffect : FixedEffectNode2D
 {

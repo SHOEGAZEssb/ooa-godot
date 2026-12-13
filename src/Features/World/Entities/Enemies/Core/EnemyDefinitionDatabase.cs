@@ -2,7 +2,7 @@ using System.Collections.Concurrent;
 
 namespace Oracles;
 
-// Native properties and animations, independent of species, rooms and story.
+// native properties and animations, independent of species, rooms and story.
 internal sealed class EnemyDefinitionDatabase
 {
     private static readonly ConcurrentDictionary<string, Lazy<EnemyDefinitionDatabase>> Packs = new(StringComparer.Ordinal);

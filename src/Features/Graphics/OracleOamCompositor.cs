@@ -81,7 +81,7 @@ internal static class OracleOamCompositor
         bool sourceGrayscaleInverted,
         int sourceOffset)
     {
-        // Imported NPC animations may suffix their final OAM frame with the
+        // imported NPC animations may suffix their final OAM frame with the
         // nonzero animation-loop target (`~N`). Consumers that render one
         // frame directly do not need that sequence metadata.
         int loopMarker = encodedOam.LastIndexOf('~');
@@ -221,7 +221,7 @@ internal static class OracleOamCompositor
         DrawOamCells(output, source, blocks, tileBase, basePalette, paletteOverride,
             paletteOverrides, sourceGrayscaleInverted, sourceOffset, new Vector2I(minX, minY));
 
-        // The legacy 32x32 compositor drew at (-16,-16). Keep that coordinate
+        // the legacy 32x32 compositor drew at (-16,-16). Keep that coordinate
         // system while allowing large actors such as the Maku Tree to extend
         // above and to either side of the interaction origin.
         using Image image = output.ToImage();
@@ -235,7 +235,7 @@ internal static class OracleOamCompositor
         bool sourceGrayscaleInverted, int sourceOffset, Vector2I origin)
     {
         OracleImagePixels pixels = OracleGraphicsCache.GetImagePixels(source);
-        // Lower OAM indices win when sprites overlap. Compose in reverse so
+        // lower OAM indices win when sprites overlap. Compose in reverse so
         // the first block has the same priority as it does on the Game Boy.
         for (int blockIndex = blocks.Length - 1; blockIndex >= 0; blockIndex--)
         {

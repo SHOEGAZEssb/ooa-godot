@@ -43,7 +43,7 @@ public sealed partial class ValidationRoot
                 int edge = pressed;
                 StepGameplayUpdates(count, Vector2.Zero, MenuRomActions(held), MenuRomActions(pressed), batched, () =>
                 {
-                    // Menus observe pending $ff before standardGameState
+                    // menus observe pending $ff before standardGameState
                     // consumes it into $e7 and advances Link's death state.
                     menus.Update(edge, held, _saveData.ReadWramByte(0xc622));
                     rom.AdvanceDeathPrelude();
@@ -64,7 +64,7 @@ public sealed partial class ValidationRoot
                 });
             }
             Step(1, keys, keys); Step(15, held: keys); Step();
-            // Repeat fresh edges through the complete spin and into collapse,
+            // repeat fresh edges through the complete spin and into collapse,
             // stopping before the separate Game Over menu handoff.
             for (int repeat = 0; repeat < 11; repeat++) { Step(1, keys, keys); Step(15, held: keys); Step(); }
             FailIf(update != 204 || _player.DeathAnimationFrame != 4 || rom[0xcdd6] != 0 ||

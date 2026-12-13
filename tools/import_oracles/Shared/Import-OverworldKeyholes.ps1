@@ -1,4 +1,4 @@
-# The contact mechanism and key sprite are common; entrance scripts remain game content.
+# the contact mechanism and key sprite are common; entrance scripts remain game content.
 $source = Read-ImportText (Join-Path $Disassembly 'code/interactableTiles.s')
 $spriteSource = Read-ImportText (Join-Path $Disassembly 'object_code/common/interactions/overworldKeySprite.s')
 if ($source -notmatch '(?ms)^nextToOverworldKeyhole:.*?getThisRoomFlags\s+and \$80\s+ret nz.*?specialObjectCheckPushingAgainstTile.*?checkFacingBottomOfTile.*?decPushingAgainstTileCounter\s+jr z,\+\s+dec \(hl\)\s+ret nz.*?@roomsWithKeyholesTable.*?checkTreasureObtained\s+jr nc,jumpToShowInfoText.*?SND_OPENCHEST.*?set 7,\(hl\).*?ld hl,\$cfc0\s+set 0,\(hl\).*?createKeySpriteInteraction.*?INTERAC_OVERWORLD_KEY_SPRITE.*?sub TREASURE_FIRST_KEY.*?ld a,\$81\s+ld \(wDisabledObjects\),a\s+ld \(wMenuDisabled\),a' -or

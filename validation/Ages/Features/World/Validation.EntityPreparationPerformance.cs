@@ -33,7 +33,7 @@ public sealed partial class ValidationRoot
         int rng = _random.Calls;
         try
         {
-            // Each source item has an independent target scan. A callback may
+            // each source item has an independent target scan. A callback may
             // remove a target or create a later item, without invalidating the
             // current scan or retroactively entering the outer item snapshot.
             Own(new CollisionPerformanceProbe(1, true));
@@ -47,7 +47,7 @@ public sealed partial class ValidationRoot
                 trace.Add($"{position.X}:A");
                 if (changed) return;
                 changed = true;
-                seeds(true); // Nested scans must not overwrite either outer snapshot.
+                seeds(true); // nested scans must not overwrite either outer snapshot.
                 live.Remove(b);
                 var c = Own(new CollisionPerformanceProbe(3, true));
                 c.Hit = source => trace.Add($"{source.X}:C");

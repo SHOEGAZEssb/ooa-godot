@@ -15,7 +15,7 @@ public sealed partial class ValidationRoot
             var owner=_roomEvents.Get<BlackTowerEndingEvent>();owner.Begin();
             typeof(BlackTowerEndingEvent).GetField("_initialize",BindingFlags.Instance|BindingFlags.NonPublic)!.SetValue(owner,false);
             _runtimeState.SetWramByte(0xcbc2,0x11);
-            // A real dynamic actor survives the palace fade until the native
+            // a real dynamic actor survives the palace fade until the native
             // state-$11 clear, rather than an already-empty pool fixture.
             _entities.AddEntity(new NayruRescueActorRoomEntity(SomariaPrivate<RoomEventContext>(_roomEvents,"_context"),
                 SomariaPrivate<NayruRescueWarpDatabase>(_roomEvents.Get<NayruRescueWarpEvent>(),"_data"),0x36,4,new(0x40,0x48)));
@@ -83,7 +83,7 @@ public sealed partial class ValidationRoot
                     int[] expected=[0x1712,0x2c0b,0x2c0c];
                     FailIf(texts>=3||rom.Word(0xcba2)!=expected[texts]||!_dialogue.IsOpen||_dialogue.TextboxFlagsForValidation!=1,
                         $"Ending fullscreen text{texts} differs from expected source identity/NOCOLORS flags: nativeTX${rom.Word(0xcba2):x4}.");
-                    // Each source message starts with \pos(3), overriding
+                    // each source message starts with \pos(3), overriding
                     // cleared-Link automatic placement; GFX $04 has SCY=$00.
                     FailIf(_dialogue.Position.Y!=96||texts==1&&rom[0xcbb3]!=0xc2,
                         $"Fullscreen text{texts} must retain source position $03/SCY=$00 and the source's E=$c2 post-dialogue counter: Y={_dialogue.Position.Y}, counter=${rom[0xcbb3]:x2}.");

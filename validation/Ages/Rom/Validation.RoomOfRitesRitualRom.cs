@@ -47,7 +47,7 @@ public sealed partial class ValidationRoot
             rom[0xcc8a] = 2; _runtimeState.SetWramByte(AgesWramAddress.wDisabledObjects, 2);
             StepGameplayUpdates(4, Vector2.Zero, batched: batched, afterUpdate: () => Native(false));
             rom[0xcc8a] = 0; _runtimeState.SetWramByte(AgesWramAddress.wDisabledObjects, 0);
-            // Walk the actual center aisle; the trigger fires before Zelda's
+            // walk the actual center aisle; the trigger fires before Zelda's
             // A range. Do not teleport inside the altar or NPC hitbox.
             for (int i = 0; i < 100 && !owner.WarpActive; i++)
                 StepGameplayUpdates(1, Vector2.Up, ["move_up"], ["move_up"], batched: batched, afterUpdate: () => Native(true));

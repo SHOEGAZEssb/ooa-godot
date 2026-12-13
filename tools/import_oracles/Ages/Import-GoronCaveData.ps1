@@ -1,4 +1,4 @@
-# Shared Goron scripts, including global-label fallthrough, anonymous forward
+# shared Goron scripts, including global-label fallthrough, anonymous forward
 # branches, and the scriptHelp copies used by the guards and gallery keepers.
 $goronCommands = [Collections.Generic.List[object]]::new()
 function Resolve-GoronText([int]$id, [Collections.Generic.HashSet[int]]$visited) {
@@ -264,7 +264,7 @@ $hintValues=@([regex]::Matches($hintBlock.Groups['body'].Value,'TREASURE_\w+') |
     $match.Groups[1].Value
 })
 if ($hintValues.Count -ne 7) { throw 'Clairvoyant Goron requires seven treasure entries.' }
-# The eighth comparison always terminates at index eight; its carry is unused.
+# the eighth comparison always terminates at index eight; its carry is unused.
 $rows.Add("bytes`thint-treasures`t$($hintValues -join ',')`t0")
 foreach ($subid in @('0c','0d','0e')) {
     $block=[regex]::Match($helper,'(?ms)^@subid'+$subid+':\s*(?<body>(?:\s*\.db[^\r\n]+\r?\n)+)')

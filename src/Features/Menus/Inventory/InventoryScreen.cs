@@ -3,11 +3,7 @@ using static Oracles.OracleTileRenderer;
 
 namespace Oracles;
 
-/// <summary>
-/// The three Start-menu inventory subscreens. Backgrounds come from the
-/// original GFXH_INVENTORY_SCREEN / GFXH_INVENTORY_SUBSCREEN_* VRAM records;
-/// live item, ring, essence, heart-piece, and era state is layered over them.
-/// </summary>
+/// <summary>Layers live inventory, ring and era state over the three imported Start-menu backgrounds.</summary>
 public partial class InventoryScreen : Node2D
 {
     [Export] public string AssetRoot { get; set; } = string.Empty;
@@ -237,6 +233,7 @@ public partial class InventoryScreen : Node2D
     }
 
     private bool _resourcesPrepared;
+    /// <inheritdoc/>
     public override void _Ready() => PrepareResources();
 
     internal void PrepareResources()
@@ -283,6 +280,7 @@ public partial class InventoryScreen : Node2D
         _inventory.Changed += OnInventoryChanged;
     }
 
+    /// <inheritdoc/>
     public override void _ExitTree()
     {
         if (_inventory is not null)
@@ -415,6 +413,7 @@ public partial class InventoryScreen : Node2D
         return equipped;
     }
 
+    /// <inheritdoc/>
     public override void _Draw()
     {
         if (!Visible || _inventory == null || _treasures == null)
@@ -488,7 +487,7 @@ public partial class InventoryScreen : Node2D
 
     private void DrawFixedStatusAndText(Image output)
     {
-        // Register state $03 fixes the HUD. Its second IRQ selects signed
+        // register state $03 fixes the HUD. Its second IRQ selects signed
         // graphics and map $9800, retaining the middle region's SCX/WINX.
         if (_statusBar is not null)
         {
@@ -553,7 +552,7 @@ public partial class InventoryScreen : Node2D
                 DrawRings(output, drawOffset, drawCursor);
                 if (_inventory.HasTreasure(TreasureId.MakuSeed))
                 {
-                    // Earlier OAM entries win over later ones; the first
+                    // earlier OAM entries win over later ones; the first
                     // two cells are the Maku Seed's foreground mask.
                     for (int index = 0; index < _layouts.InventoryMakuSeed.Count; index++)
                     {
@@ -577,7 +576,7 @@ public partial class InventoryScreen : Node2D
 
     private void DrawPassiveTreasures(Image output, Vector2 drawOffset)
     {
-        // The slot table orders text overwrites, but every obtained row still
+        // the slot table orders text overwrites, but every obtained row still
         // draws. Bomb Flower's upper/lower halves occupy different positions.
         foreach (PassiveTreasureLayout value in _layouts.PassiveTreasures)
         {
@@ -738,7 +737,7 @@ public partial class InventoryScreen : Node2D
                 break;
             case TreasureId.Harp when IsAges:
                 kind = ItemSubmenuKind.HarpSongs;
-                // The source uses the song-bit popcount to size the panel,
+                // the source uses the song-bit popcount to size the panel,
                 // then indexes text/equipment directly as 1..count. Graphics
                 // still enumerate obtained bits in func_02_5a35; only seeds
                 // unpack text/equipment through getSeedTypeInventoryIndex.
@@ -759,7 +758,7 @@ public partial class InventoryScreen : Node2D
         _itemSubmenuIndex = Array.IndexOf(options, selected);
         if (_itemSubmenuIndex < 0)
             _itemSubmenuIndex = 0;
-        // The equip input only selects inventoryMenuState2. Its first update
+        // the equip input only selects inventoryMenuState2. Its first update
         // initializes substate 0 and falls through to draw two columns.
         _itemSubmenuWidth = 0;
         _itemSubmenuHeight = 1;
@@ -1031,7 +1030,7 @@ public partial class InventoryScreen : Node2D
 
     internal Image ComposeInventoryTextImage()
     {
-        // The prepared monochrome font is white with binary alpha; PALH_0a's
+        // the prepared monochrome font is white with binary alpha; PALH_0a's
         // BG1 colors are opaque. Quantize through Godot as SetPixel did, then
         // compose the entire published name/description strip in one upload.
         Image output = Image.CreateEmpty(128, 16, false, Image.Format.Rgba8);
@@ -1285,7 +1284,7 @@ public partial class InventoryScreen : Node2D
         byte[] rgba = new byte[160 * 144 * 4];
         byte[] pixelShades = _backgroundShades[page] = new byte[160 * 144];
         byte[] pixelAttributes = _backgroundAttributes[page] = new byte[160 * 144];
-        // Snapshot sources for this draw only: the bank mappings and published
+        // snapshot sources for this draw only: the bank mappings and published
         // graphics can change when equipment or menu state changes. Decode each
         // source once, then build the image and BG-priority bytes together.
         var sources = new Dictionary<(Image Image, bool SpriteEncoding), (byte[] Shades, int Width)>();
@@ -1399,7 +1398,7 @@ public partial class InventoryScreen : Node2D
     {
         DrawHarpSong(output, _inventory.SelectedHarpSong, position + new Vector2(10, -4));
 
-        // The stored Harp is the inventory's one composite BG/OAM item.
+        // the stored Harp is the inventory's one composite BG/OAM item.
         // Its BG priority tiles mask the nonzero portions of the song sprite.
         DrawVramBackgroundTile(output, 0x1c, 0x84, position, priorityOnly: true);
         DrawVramBackgroundTile(output,
@@ -1619,7 +1618,7 @@ public partial class InventoryScreen : Node2D
         int count = expanding ? _itemSubmenuOptions.Length : _submenuMaskCount;
         int rawY = expanding ? _itemCursor >= 8 ? 0x28 : 0x50 : _submenuMaskY;
         int groups = count >= 4 ? 3 : count >= 3 ? 2 : 1;
-        // The native routine counts backwards through its dbrel table.
+        // the native routine counts backwards through its dbrel table.
         for (int group = groups - 1; group >= 0; group--)
         foreach (MenuOamPart part in _layouts.InventorySubmenuMask(group))
             DrawRawOamTile(output, part.Attributes >> 3 & 1, part.Tile, part.Attributes & 7,
@@ -1668,7 +1667,7 @@ public partial class InventoryScreen : Node2D
                 if (_composedShades[offset] == 0 ||
                     (!sprite.BackgroundPriority && (_composedAttributes[offset] & 0x80) == 0))
                     output.SetPalettePixel(x, y, ResolveSpriteColor(sprite.Palette, shade));
-                break; // First opaque OBJ owns the pixel even when BG masks it.
+                break; // first opaque OBJ owns the pixel even when BG masks it.
             }
         }
     }
@@ -1772,6 +1771,7 @@ public partial class InventoryScreen : Node2D
         Slot(_layouts.InventoryItemSlots[index].TilemapOffset);
 }
 
+/// <summary>The declared order follows the Start menu's page sequence.</summary>
 public enum InventorySubscreen
 {
     Items,

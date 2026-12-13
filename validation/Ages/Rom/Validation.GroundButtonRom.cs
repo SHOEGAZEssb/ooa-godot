@@ -25,7 +25,7 @@ public partial class ValidationRoot
                 StepSomariaMotionRom(rom,1,batch,0);
             FailIf(!source.Pressed || rom[0xd0f0] == 0 || _currentRoom.IsSolid(_player.Position),
                 "Native floor approach must press the button before its preload boundary.");
-            // Declare same-room preload while Link overlaps its real button.
+            // declare same-room preload while Link overlaps its real button.
             // Incoming PART prefix is transcribed from mainData.s; original
             // marking, state0 dispatch and cleanup execute in the ROM. This
             // isolates the owner handoff, not scroll travel or incoming AI.
@@ -172,7 +172,7 @@ public partial class ValidationRoot
                         reusable && (button.Pressed || button.ReleaseCounter != 0),
                         "Walking away must release a reusable Link-held button immediately and retain a deleted one-shot trigger.");
                     if (!reusable) break;
-                    Step(20); // Complete the physical jump before the next ground approach.
+                    Step(20); // complete the physical jump before the next ground approach.
                 }
             }
             LoadValidationRoom(0,0x60); LoadValidationRoom(4,reusable ? 0xbc : 0x08);

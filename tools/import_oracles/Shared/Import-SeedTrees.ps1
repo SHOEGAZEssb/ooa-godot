@@ -1,4 +1,4 @@
-# Both packs use ENEMY $5a and PART $10. Read each game's compiled attributes,
+# both packs use ENEMY $5a and PART $10. Read each game's compiled attributes,
 # species, text and animation. Only the parent's placement rule differs.
 foreach ($pack in @(
     @{ Name='ages'; Root=$destination; Bytes=$romBytes; Symbols=$agesSymbols; Texts=$allTexts },

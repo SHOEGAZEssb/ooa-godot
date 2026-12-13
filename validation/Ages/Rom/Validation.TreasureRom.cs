@@ -13,7 +13,7 @@ public sealed partial class ValidationRoot
     {
         var rom = new TreasureRom();
         int cases = 0;
-        // Original rupee table, including shop prices beyond the drop values.
+        // original rupee table, including shop prices beyond the drop values.
         int[] values = [0, 1, 2, 5, 10, 20, 40, 30, 60, 70, 25, 50, 100, 200, 400, 150, 300, 500, 900, 80, 999];
         for (int current = 0; current <= 999; current++)
         for (int type = 0; type < values.Length; type++)
@@ -74,7 +74,7 @@ public sealed partial class ValidationRoot
         var rom = new TreasureRom();
         int cases = 0;
         for (int dungeon = 0; dungeon < 16; dungeon++)
-        // Native empty-slot search is unbounded. Do not manufacture a full
+        // native empty-slot search is unbounded. Do not manufacture a full
         // bag of unused item IDs that makes it run into the ownership flags.
         foreach (int occupancy in new[] { 0, 1, 2, 17 })
         foreach (var grant in new (int Id, int Parameter)[]

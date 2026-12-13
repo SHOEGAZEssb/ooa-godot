@@ -2,7 +2,7 @@ using System.Reflection;
 
 namespace Oracles;
 
-// Retain class metadata, never instances of gameplay owners. Otherwise freeing
+// retain class metadata, never instances of gameplay owners. Otherwise freeing
 // the last node of a type between synchronous resets can unload its C# Script
 // and repeat native script registration, property/signal dictionaries and their
 // finalization on the next construction. This cache belongs to one worker.

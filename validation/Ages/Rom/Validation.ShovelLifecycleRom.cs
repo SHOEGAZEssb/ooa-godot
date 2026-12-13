@@ -25,7 +25,7 @@ public sealed partial class ValidationRoot
             : new byte[] { 0x01, 0xcb, 0x1c })
         foreach (bool batched in RomHostSchedules(hostCase1++))
         {
-            // Each source tile still digs twice. Direction and button are
+            // each source tile still digs twice. Direction and button are
             // independent dispatch inputs: rotate them across table rows.
             if (allDirtTiles && tile != 0x01 && direction != (tile & 3)) continue;
             ReinitializeGameplayForValidation();
@@ -238,7 +238,7 @@ public sealed partial class ValidationRoot
                 _dialogue.Close(); rom[0xcba0] = 0;
                 Step(20);
                 FailIf(_player.IsUsingShovel, "Shovel did not release its parent after the native animation terminator.");
-                // Independent source literals: dirt $01->$1c, quest dirt
+                // independent source literals: dirt $01->$1c, quest dirt
                 // $cb->$d2 and +50/+1 maturity, or unchanged floor/clink.
                 bool ordinaryDirt = tile == 0x01 || tile is 0xaf or 0xbf ||
                     tile is >= 0x10 and <= 0x1b or >= 0x20 and <= 0x2b or >= 0x30 and <= 0x3b;

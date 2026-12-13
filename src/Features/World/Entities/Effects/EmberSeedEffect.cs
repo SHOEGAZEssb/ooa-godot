@@ -2,10 +2,8 @@
 namespace Oracles;
 
 /// <summary>
-/// Shared Satchel-thrown seed child for ITEM_EMBER_SEED ($20),
-/// ITEM_SCENT_SEED ($21), ITEM_GALE_SEED ($23), and ITEM_MYSTERY_SEED ($24). State and
-/// animation advances happen on original 60 Hz updates, including the
-/// setup-only first update.
+/// Satchel child for Ember ($20), Scent ($21), Gale ($23) and Mystery ($24) seeds. The first update only
+/// initializes.
 /// </summary>
 public partial class EmberSeedEffect : TransitionOffsetNode2D
 {
@@ -218,7 +216,7 @@ public partial class EmberSeedEffect : TransitionOffsetNode2D
             ActivateCollision(response, null, null, spawns, beforeItemUpdate: false);
             return;
         }
-        // The pre-movement collision already executed state1's itemAnimate
+        // the pre-movement collision already executed state1's itemAnimate
         // and transition. State3 begins on the next item dispatch.
         if (_collisionUpdatePending) { _collisionUpdatePending = false; return; }
         if (_state == EmberState.Gale)
@@ -360,14 +358,14 @@ public partial class EmberSeedEffect : TransitionOffsetNode2D
             if (_state != EmberState.Flying)
             {
                 _lastBounceTarget = bounceTarget;
-                // Only seedItemState1 dispatches func_50f4. A live Ember
+                // only seedItemState1 dispatches func_50f4. A live Ember
                 // flame consumes the contact after counter/animation; other
                 // effect states keep their ordinary animation dispatch.
                 if (_state == EmberState.Burning && _burnTarget is null)
                     _retainedHitSignal = true;
                 return;
             }
-            // Vanilla func_50f4 has no subid gate: Satchel seeds reflect too.
+            // vanilla func_50f4 has no subid gate: Satchel seeds reflect too.
             BounceFrom(bounceTarget, spawns);
             _collisionUpdatePending = beforeItemUpdate && _record.SeedItem != ItemId.GaleSeed && _state != EmberState.Flying;
             return;
@@ -386,7 +384,7 @@ public partial class EmberSeedEffect : TransitionOffsetNode2D
         {
             if (_record.SeedItem != ItemId.MysterySeed || _state != EmberState.Flying)
                 throw new InvalidOperationException("seeds.s @mysteryCollidedWithEnemy requires a flying ITEM24.");
-            // The first @seedCollidedWithEnemy animates Mystery, then changes
+            // the first @seedCollidedWithEnemy animates Mystery, then changes
             // Item.id and reloads attributes/animation. Its recursive dispatch
             // animates the selected seed once before entering that effect.
             AdvanceAnimation();
@@ -444,6 +442,7 @@ public partial class EmberSeedEffect : TransitionOffsetNode2D
             Finish();
     }
 
+    /// <inheritdoc/>
     public override void _Draw()
     {
         if (Finished || !Visible)
@@ -680,13 +679,13 @@ public partial class EmberSeedEffect : TransitionOffsetNode2D
                 _precisePosition + new Vector2(0, probeY));
             hitX = ShooterDiagonalTileBlocks(
                 _precisePosition + new Vector2(probeX, 0));
-            // Diagonal probes predict elevation without changing it. The
+            // diagonal probes predict elevation without changing it. The
             // source then commits only the current tile and ignores its Z flag.
             CanPassCurrentShooterTile();
         }
         else
         {
-            // The cardinal branch calls objectCheckTileCollision_allowHoles,
+            // the cardinal branch calls objectCheckTileCollision_allowHoles,
             // which tests the object's current Y/X rather than an edge probe.
             bool hit = _room.IsSolid(_precisePosition) && !CanPassCurrentShooterTile();
             hitX = hit;
@@ -753,7 +752,7 @@ public partial class EmberSeedEffect : TransitionOffsetNode2D
 
     private void ActivateShooterSeed(ICollection<RoomEntitySpawn>? spawns = null)
     {
-        // The wall path retains Ember's collisionType; each other seed's
+        // the wall path retains Ember's collisionType; each other seed's
         // activation handler clears it. Enemy collisions clear it separately.
         // @seedCollidedWithWall performs exactly one itemAnimate call. The
         // moving shooter path itself never animates the seed.

@@ -274,7 +274,7 @@ public sealed partial class ValidationRoot
 
     private void ValidateSideViewPlatformScriptsRom()
     {
-        // Every placed $a1 subid $00-$0e, including 30-update waits and
+        // every placed $a1 subid $00-$0e, including 30-update waits and
         // four-direction scripts, executes its native ROM program. Link waits
         // on each room's actual ladder/floor; source enemies are isolated.
         int hostCase1 = 0;
@@ -286,7 +286,7 @@ public sealed partial class ValidationRoot
             (7, 0xe7, new Vector2(56,105)) })
         foreach (bool batched in RomHostSchedules(hostCase1++))
         {
-            // Independent rows traced from objects/ages/mainData.s, including
+            // independent rows traced from objects/ages/mainData.s, including
             // $7:$e7's preceding $b8 object and hence source order1.
             string expectedRows = (test.Group, test.Room) switch
             {

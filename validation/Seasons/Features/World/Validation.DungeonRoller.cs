@@ -10,7 +10,7 @@ public sealed partial class ValidationRoot
             var s = root._seasonsGameplay!;
             var app = new ApplicationValidationFixture(root);
             s.DebugTravel(4, 0x1f);
-            s.Memory.SetField("wDisabledObjects", 4); // Isolate interactionCode7a from the Keese and Podoboos.
+            s.Memory.SetField("wDisabledObjects", 4); // isolate interactionCode7a from the Keese and Podoboos.
             var rollers = s.Entities.InteractionSlots.OccupiedSlots().Where(e => e.Entity.Node is DungeonRollerRoomEntity).ToArray();
             FailIf(rollers.Length != 2, "The $4:1f object list must allocate two rollers.");
             var roller = (DungeonRollerRoomEntity)rollers[0].Entity.Node;
@@ -31,7 +31,7 @@ public sealed partial class ValidationRoot
                 bool pushing = tick > 0 && !pushed;
                 var previous = roller.Position;
                 app.Step(1, pushing ? Vector2.Right : Vector2.Zero, held: pushing ? ["attack"] : [], pressed: tick == 1 ? ["attack"] : []);
-                // Feed the interaction pass the same approach, after Link and his bracelet parent update.
+                // feed the interaction pass the same approach, after Link and his bracelet parent update.
                 native.Word(0xd00c, (int)((pushing ? previous.X - 11 : s.Link.Position.X) * 256));
                 native.Word(0xd00a, (int)(s.Link.Position.Y * 256));
                 native.SetNativeByte(s.Memory.FieldAddress("wLinkAngle"), pushing ? (byte)8 : (byte)255);

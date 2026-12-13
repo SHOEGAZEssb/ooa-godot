@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-// Native INTERAC_MONKEY $39:$05. Initialization allocates children before
+// native INTERAC_MONKEY $39:$05. Initialization allocates children before
 // its two RNG calls; each child initializes at its own physical slot visit.
 internal sealed class MonkeyRoomEntity : CutsceneCommandHost, IRoomEntity, IFixedRoomEntity,
     IRoomEntityLifetime, IPlayerInteractable, IRoomBlocker, IObjectCollisionHeightRoomEntity,
@@ -36,7 +36,7 @@ internal sealed class MonkeyRoomEntity : CutsceneCommandHost, IRoomEntity, IFixe
         _actor = data.CreateActor(record); _script = new(this);
         _actor.Retired += _ => {
             _script.Clear();
-            // Room cancellation can clear the object mask before retiring its NPCs.
+            // room cancellation can clear the object mask before retiring its NPCs.
             if (_ownsInput && _player is not null && owner.RuntimeState.ReadWramByte(AgesWramAddress.wDisabledObjects) is 0 or 0x81)
                 NativeScriptInputControl.SetEnabled(owner.RuntimeState, _player, true);
         };

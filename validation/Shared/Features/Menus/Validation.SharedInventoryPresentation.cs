@@ -36,7 +36,7 @@ public sealed partial class ValidationRoot
             ring.RingOam("page-arrows")[1].Attributes != 0x24 ||
             ReferenceEquals(ring, RingPresentationDatabase.For(AgesGameContent.AssetRoot)),
             "Shared ring presentation must load Seasons' own ordered OAM without an Ages map or Harp dependency.");
-        // Native loadEquippedItemSpriteData compares $84 in Ages, $86 in
+        // native loadEquippedItemSpriteData compares $84 in Ages, $86 in
         // Seasons; loadItemIconGfx's $a3/+2 Harp branch is Ages-only.
         foreach (int sprite in new[] { 0x83, 0x84, 0x85, 0x86 })
         foreach (int palette in Enumerable.Range(0, 6))

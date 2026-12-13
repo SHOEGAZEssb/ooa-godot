@@ -3,10 +3,8 @@ using System.Globalization;
 namespace Oracles;
 
 /// <summary>
-/// Shared reader for one imported INTERAC_REMOTE_MAKU_CUTSCENE $8a
-/// placement. Concrete databases retain each placement's source identity and
-/// predicate while this type validates the genuinely shared script and native
-/// era-selected confetti contract.
+/// Validates shared $8a scripts and era-specific confetti. Placement databases retain source identity and
+/// entry conditions.
 /// </summary>
 internal abstract class RemoteMakuEventDatabase
 {

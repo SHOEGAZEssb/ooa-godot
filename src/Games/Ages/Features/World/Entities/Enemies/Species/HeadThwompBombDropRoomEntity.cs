@@ -31,7 +31,7 @@ internal sealed class HeadThwompBombDropRoomEntity : RoomEntityAdapter<Node2D>,
     public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
     {
         if (Finished) return;
-        // The source compares the current related page's PART id, so a reused
+        // the source compares the current related page's PART id, so a reused
         // ordinary drop slot is followed; a stale managed object is not retained.
         ItemDropEffect? drop = _drop();
         if (drop is null || drop.Finished) { Finished = true; return; }

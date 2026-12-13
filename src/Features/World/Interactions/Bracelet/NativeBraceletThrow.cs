@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-// Physical ITEM_BRACELET in reserved slot C. Its fractional coordinates are
+// physical ITEM_BRACELET in reserved slot C. Its fractional coordinates are
 // distinct from the related native enemy's high-byte position copies.
 internal sealed class NativeBraceletThrow(OracleRoomData room, int weight,
     Func<bool> relatedHeld, Func<bool> relatedThrowing, Func<Vector2> relatedPosition,
@@ -37,7 +37,7 @@ internal sealed class NativeBraceletThrow(OracleRoomData room, int weight,
             throw new InvalidOperationException("ITEM_BRACELET $16 release requires a held related object.");
         Vector2I step = direction switch { 0 => Vector2I.Up, 1 => Vector2I.Right, 2 => Vector2I.Down, 3 => Vector2I.Left,
             _ => throw new ArgumentOutOfRangeException(nameof(direction)) };
-        // New slot's low bytes start at zero. itemBeginThrow offsets high XY
+        // new slot's low bytes start at zero. itemBeginThrow offsets high XY
         // once in Link's facing direction even for an angle-$ff drop.
         Vector2 position = relatedPosition();
         Position = new((byte)((int)position.X + step.X), (byte)((int)position.Y + step.Y));
@@ -68,7 +68,7 @@ internal sealed class NativeBraceletThrow(OracleRoomData room, int weight,
             var offset = commonThrow.EdgeOffsets[(Angle & ObjectAngle.CardinalMask) >> 3];
             var probe = new Vector2((byte)((int)Position.X + offset.X), (byte)((int)Position.Y + offset.Y));
             if (probe.Y < 0xb0 && room.IsSolid(probe) && !commonThrow.CanPassSolidTile(room, probe)) Angle = 0xff;
-            // A newly blocked throw falls through objectApplySpeed with $ff,
+            // a newly blocked throw falls through objectApplySpeed with $ff,
             // clearing velocity scratch. Later $ff updates return above.
             Position = move(
                 OracleObjectPosition.FromPixels(Position), Speed, Angle).PrecisePosition;

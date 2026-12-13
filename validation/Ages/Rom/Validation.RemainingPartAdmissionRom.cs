@@ -10,7 +10,7 @@ public sealed partial class ValidationRoot
     private PartSlotPool F1Parts => _entities.PartSlots;
     private void F1StageBeforeEnemyProbe(IRoomEntity owner,IRoomEntity probe)
     {
-        // Keep the observer after target sampling and before the composite's
+        // keep the observer after target sampling and before the composite's
         // handler. The native fixture uses its beforeEnemies hook for this
         // no-op observer; it does not claim the full composite slot footprint.
         int slot = F8Enemies.IndexOf(owner);
@@ -27,7 +27,7 @@ public sealed partial class ValidationRoot
     }
     private void F1Fill(int free, SomariaRom native, Action? observePart = null)
     {
-        // Declared no-op occupied slots are high, avoiding the separate source
+        // declared no-op occupied slots are high, avoiding the separate source
         // checkBPartSlotsAvailable out-of-pool scan when its last slot is free.
         foreach (int slot in Enumerable.Range(0, 16).Where(slot => !F1Parts.OccupiedSlots().Select(slot => slot.Index).Contains(slot)).Skip(free).ToArray())
         {
@@ -50,7 +50,7 @@ public sealed partial class ValidationRoot
     }
     private void F1Enemy(SomariaRom native)
     {
-        // Other source helpers use the same scratch caller (for example setTile).
+        // other source helpers use the same scratch caller (for example setTile).
         byte[] caller = [0x16, 0xd0, 0xcd, 0x07, 0x2f, 0xc9];
         for (int i = 0; i < caller.Length; i++) native[0xc100 + i] = caller[i];
         native[0xcc00] = (byte)_entities.FrameCounter;
@@ -174,7 +174,7 @@ public sealed partial class ValidationRoot
             _sound.ClearPlayRequestAudit(); StepGameplayUpdates(1, Vector2.Zero, batched: batched); F1Enemy(native);
             FailIf(F1Count(native, 0x42) != (free == 0 ? 0 : 1) || observed != 16 - free,
                 "Pumpkin Head must admit only the checked primary in its parent dispatch.");
-            // The native ENEMY handler precedes PART; the primary and its
+            // the native ENEMY handler precedes PART; the primary and its
             // later siblings therefore initialize in this same gameplay update.
             F1Birth(native);
             F1Set(boss, "_projectileFired", true); F1Set(boss, "_counter", 10000);
@@ -191,7 +191,7 @@ public sealed partial class ValidationRoot
                 "Failed Pumpkin primary allocation must skip the attack sound.");
             StepGameplayUpdates(2, Vector2.Zero, batched: batched, afterUpdate: () =>
             {
-                // Original initialized projectile updates, with the declared
+                // original initialized projectile updates, with the declared
                 // inert filler reservations excluded from native execution.
                 var held = Enumerable.Range(0, 16).Select(slot => 0xd0c0 + slot * 256)
                     .Where(at => native[at + 1] == 0x7f).Select(at => (At: at, Enabled: native[at])).ToArray();

@@ -47,7 +47,7 @@ public sealed partial class ValidationRoot
 
         void Enter()
         {
-            // Room flag $80 restores the uncovered stairs. Walk in from adjacent floor.
+            // room flag $80 restores the uncovered stairs. Walk in from adjacent floor.
             FailIf(s.Collision.Collides(s.Link.Position) || s.Room.GetPackedStorageMetatile(stairs) != 0xe7,
                 $"{context}: expected open approach and stairs at $0:{exterior:x2}/${stairs:x2}, Link={s.Link.Position}, tile=${s.Room.GetPackedStorageMetatile(stairs):x2}.");
             for (int i = 0; i < 32 && !s.Transitions.IsTransitioning; i++) app.Step(1, approach);
@@ -109,7 +109,7 @@ public sealed partial class ValidationRoot
 
         await Message(demand, true);
         if (wallet == 0) await Message(broke, false);
-        // Allow one HUD update per rupee plus the script wait and flag/input handoff.
+        // allow one HUD update per rupee plus the script wait and flag/input handoff.
         const int paymentWait = 8, handoffUpdates = 2;
         for (int i = 0; i < fee + paymentWait + handoffUpdates && actor.Script!.InputDisabled; i++) Step();
         int balance = Math.Max(0, wallet - fee);
@@ -165,7 +165,7 @@ public sealed partial class ValidationRoot
                 var session = root._seasonsGameplay!;
                 var app = new ApplicationValidationFixture(root);
                 byte[] disk = root.FileSlotSnapshot(0, OracleGame.Seasons);
-                // The native cave is under a burnt tree; room flag $80 restores its stairs.
+                // the native cave is under a burnt tree; room flag $80 restores its stairs.
                 session.Save.SetRoomFlag(0, 0x97, 0x80);
                 session.Inventory.GiveTreasure(TreasureId.Sword, 1);
                 session.Inventory.EquipA(ItemId.Sword);

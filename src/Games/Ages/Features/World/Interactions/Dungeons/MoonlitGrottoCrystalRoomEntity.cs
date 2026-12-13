@@ -2,10 +2,8 @@
 namespace Oracles;
 
 /// <summary>
-/// PART_GROTTO_CRYSTAL $24. Its parameter is one retained wSwitchState bit;
-/// its part-ID collision bitmap accepts sword-family attacks, sword beams,
-/// boomerangs, and seeds, but rejects bombs and thrown objects. The part's own
-/// room flag selects the already-broken frame on later visits.
+/// PART_GROTTO_CRYSTAL $24 owns one wSwitchState bit. Its bitmap accepts swords, beams, boomerangs and
+/// seeds. A room flag restores the broken frame.
 /// </summary>
 internal sealed partial class MoonlitGrottoCrystalRoomEntity : TransitionOffsetNode2D,
     IRoomEntity, IFixedRoomEntity, ISwordHittableRoomEntity,

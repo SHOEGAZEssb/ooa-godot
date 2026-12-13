@@ -86,11 +86,12 @@ public partial class Player
 				: NormalZIndex;
 	}
 
-	// Both the falling sprite and the ceiling-hit pose use Link.zh.
+	// both the falling sprite and the ceiling-hit pose use Link.zh.
 	internal float BodyDrawOffsetY => _world.RaisedFloorOffset + (_roomWarpFallActive
 		? RoomWarpFallZ
 		: _activeTransformation != 0 ? unchecked((sbyte)ObjectZHigh) : _cutsceneDrawZFixed / 256.0f);
 
+	/// <inheritdoc/>
 	public override void _Draw()
 	{
 		if (_world is null) return;
@@ -337,7 +338,7 @@ public partial class Player
 		LinkTerrainEffectFrame? terrainEffect = GetCurrentTerrainEffect();
 		if (terrainEffect is not null)
 		{
-			// The original queues terrain sprites before Link, giving their
+			// the original queues terrain sprites before Link, giving their
 			// lower OAM indices priority where pixels overlap. Godot gives the
 			// later draw priority, so the equivalent composition is drawn last.
 			DrawTexture(terrainEffect.Texture, terrainEffect.Offset);
@@ -424,7 +425,7 @@ public partial class Player
 
 	private void DrawSwordPose()
 	{
-		// Parent-owned pictures were already published at the graphics tail;
+		// parent-owned pictures were already published at the graphics tail;
 		// a retained weapon can also accompany Link's own animation.
 		Vector2 drawOffset = SwordDrawOffset;
 		DrawSword();

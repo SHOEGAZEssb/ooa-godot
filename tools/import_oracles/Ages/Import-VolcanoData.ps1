@@ -1,4 +1,4 @@
-# Native INTERAC_MISCELLANEOUS_2 $dc:$05/$06/$13 and PART_VOLCANO_ROCK $11:$01.
+# native INTERAC_MISCELLANEOUS_2 $dc:$05/$06/$13 and PART_VOLCANO_ROCK $11:$01.
 $misc = Read-ImportText (Join-Path $Disassembly 'object_code\ages\interactions\miscellaneous2.s')
 $handlerPath = Join-Path $Disassembly 'object_code\ages\interactions\volcanoHandler.s'
 $handler = Read-ImportText $handlerPath

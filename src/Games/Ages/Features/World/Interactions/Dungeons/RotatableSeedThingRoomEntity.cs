@@ -161,7 +161,7 @@ internal sealed partial class RotatableSeedThingRoomEntity :
             : SeedHitResult.None;
     }
 
-    // Shooter seeds remain at Z 0. The source child is at Z $f2 (-14), so it
+    // shooter seeds remain at Z 0. The source child is at Z $f2 (-14), so it
     // fails the ordinary +/-7 item overlap and must not extend their target.
     public bool IntersectsSeed(Rect2 hitbox) =>
         SourceCollisionIntersects(hitbox, Position, CollisionRadii);
@@ -171,12 +171,8 @@ internal sealed partial class RotatableSeedThingRoomEntity :
         Vector2 partPosition,
         Vector2 partRadii)
     {
-        // checkObjectsCollidedFromVariables adds the radii in byte arithmetic
-        // before comparing against twice their sum. For item - part, the
-        // accepted interval is [-sum, sum): the upper/left touching edge is a
-        // collision, while the lower/right touching edge is not. Rect2's
-        // symmetric edge exclusion loses the valid approach beside solid
-        // bouncer tiles in rooms such as 4:4e.
+        // byte radii accept item minus part in [-sum, sum). Rect2 drops valid upper and left contacts
+        // beside solid bouncers in 4:4e.
         Vector2 sums = itemBounds.Size / 2 + partRadii;
         Vector2 delta = itemBounds.GetCenter() - partPosition;
         return delta.Y >= -sums.Y && delta.Y < sums.Y &&

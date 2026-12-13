@@ -7,7 +7,7 @@ public sealed partial class ValidationRoot
     {
         void Step(int count = 1, Vector2 move = default, bool held = false, bool press = false) =>
             StepGameplayUpdates(count, move, held ? ["attack"] : [], press ? ["attack"] : [], batched: true);
-        // Independent transcription of leverLavaFiller.s group boundaries.
+        // independent transcription of leverLavaFiller.s group boundaries.
         // Subid $00 deliberately writes $88 twice; do not deduplicate it.
         var cases = new[] {
             (Room: 0x83, Subid: 0, X: 0xd8, Y: 0x10, Sign: 1, Interval: 4, Source: 0x19, SourceCount: 3,
@@ -42,7 +42,7 @@ public sealed partial class ValidationRoot
             FailIf(profile.Behavior != new LeverBehavior(0x40, 0x0a, 5, 1, c.Sign > 0 ? 12 : -13, 16, 0x71, 0x6c) ||
                 !profile.Animation.Contains(c.Sign > 0 ? "8,0,0,0" : "8,0,0,64", StringComparison.Ordinal),
                 "INTERAC_LEVER lost its upward/downward animation, source offsets, speed, length, or sounds.");
-            // Native lever/lava lifecycle is covered by ValidateBraceletLeverRom.
+            // native lever/lava lifecycle is covered by ValidateBraceletLeverRom.
             // Retain independent import goldens, wall gating and room cancellation.
             LoadValidationRoom(4, c.Room);
             _player.WarpTo(new Vector2(c.X, c.Y + 32 * c.Sign));

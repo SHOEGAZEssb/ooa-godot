@@ -12,7 +12,7 @@ public sealed partial class ValidationRoot
                 var s=root._seasonsGameplay!;var app=new ApplicationValidationFixture(root);var entities=s.Entities;
                 s.Inventory.GiveTreasure(TreasureId.Sword,1);s.Inventory.EquipA(TreasureId.Sword);s.Inventory.EquipB(0);
                 s.DebugTravel(4,0x0f);s.Memory.SetField("wDisabledObjects",4);
-                // Boarding has separate native coverage. Start mounted on the
+                // boarding has separate native coverage. Start mounted on the
                 // original western exit rail to isolate this room handoff.
                 Vector2 start=new(24,136);
                 MinecartValidationView.PrepareMountedBody(s.Memory,start,3);
@@ -45,7 +45,7 @@ public sealed partial class ValidationRoot
                     FailIf(entities.RoomEnemyCount>0 && s.Room.Layout[0x50]==0xa0,
                         "The west shutter must wait for both Moblins and the block puzzle.");
                 }
-                // Isolate Sword/death/count ownership on original floor;
+                // isolate Sword/death/count ownership on original floor;
                 // each enemy's motion and projectile have native coverage.
                 for(int swing=0;swing<4&&entities.Entities<BoomerangMoblinCharacter>().Any(enemy=>!enemy.IsDead);swing++)
                 {
@@ -60,7 +60,7 @@ public sealed partial class ValidationRoot
                 FailIf(!countedDeath || entities.RoomEnemyCount!=1 || entities.Entities<BladeTrapCharacter>().Count!=2 ||
                     s.Room.Layout[0x54]!=0x1c || s.Room.Layout[0x50]==0xa0,
                     "Defeating the two Moblins must leave the uncounted traps, restore block$54 and retain the closed west shutter.");
-                // Trap motion is compared separately; freeze that category
+                // trap motion is compared separately; freeze that category
                 // while proving the block -> sentinel -> shutter handoff.
                 s.Memory.SetField("wDisabledObjects",4);
                 s.Link.WarpTo(new(56,104));

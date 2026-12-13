@@ -11,7 +11,7 @@ public partial class ValidationRoot
             "PART $46 typed database lost Crown/shared placements.");
         foreach (var record in crown)
         {
-            int triggers = 0x80; // Other owners' bits must survive.
+            int triggers = 0x80; // other owners' bits must survive.
             var writes = new List<(int Bit,bool Set)>();
             var statue = new SeedShooterEyeStatueState(record.Subid,record.ActiveCounter,(bit,set) =>
             {
@@ -29,7 +29,7 @@ public partial class ValidationRoot
                 "Initialized PART $46 must load $2d then decrement to $2c on the activation update.");
             for (int i = 0; i < 43; i++) statue.Update(false);
             FailIf(!statue.Visible || statue.Counter != 1,"PART $46 must remain active through counter $01.");
-            statue.Update(true); // A new accepted status wins over expiry.
+            statue.Update(true); // a new accepted status wins over expiry.
             FailIf(!statue.Visible || statue.Counter != 0x2c,"PART $46 repeated status must reload before decrementing.");
             for (int i = 0; i < 43; i++) statue.Update(false);
             statue.Update(false);

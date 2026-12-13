@@ -64,19 +64,19 @@ public sealed partial class ValidationRoot
                 if (repeat == 0)
                 {
                     Write(0xd139, 2); Write(0xd13a, 15);
-                    // Freeze admission must preserve the source phase and counters.
+                    // freeze admission must preserve the source phase and counters.
                     memory.SetField("wDisabledObjects", 0x20); native[0xcc8a] = 0x20; Step(3, 1);
                     memory.SetField("wDisabledObjects", 0); native[0xcc8a] = 0;
                 }
                 else
                 {
                     Write(0xd105, 2); Write(0xd13b, 0xff);
-                    Step(2, 1); // Native byte overflow returns to $00/$01; it does not force an early release.
+                    Step(2, 1); // native byte overflow returns to $00/$01; it does not force an early release.
                 }
                 Step(90, 1); Step(65);
                 FailIf(body.Phase != MooshCompanionPhase.Riding, $"{game}: Moosh did not recover from charged stomp.");
             }
-            // A raw native substate/counter write must select the next handler immediately.
+            // a raw native substate/counter write must select the next handler immediately.
             Write(0xd104, 8); Write(0xd105, 5); Write(0xd106, 2);
             Step(3);
             foreach (byte state in new byte[] { 2, 9, 0x0b }) { Write(0xd104, state); Step(2); }

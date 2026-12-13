@@ -13,7 +13,7 @@ foreach ($id in @(
     0xcb, 0xcc, 0xcd, 0xce, 0xd5, 0xd6, 0xe3, 0xe5
 )) { [void]$npcInteractionIds.Add($id) }
 
-# Resolve all text blocks once. This also handles the low-index generic-NPC
+# resolve all text blocks once. This also handles the low-index generic-NPC
 # commands, whose source still spells the complete TX_XXXX symbol.
 $allTexts = @{}
 $allTextPositions = @{}
@@ -45,7 +45,7 @@ foreach ($match in $allTextMatches) {
     $positionMatch = [regex]::Match($rawText, '\\pos\((?<position>\d+)\)')
     if ($positionMatch.Success) { $allTextPositions[$textId] = [int]$positionMatch.Groups['position'].Value }
 }
-# Shared text bodies use a YAML name/index list. Resolve every alias as well;
+# shared text bodies use a YAML name/index list. Resolve every alias as well;
 # cutscene scripts refer to the individual TX_* names even when several IDs
 # intentionally share one body.
 foreach ($match in [regex]::Matches(
@@ -71,7 +71,7 @@ foreach ($match in [regex]::Matches(
     }
 }
 
-# Preserve physical text adjacency for source records that deliberately omit
+# preserve physical text adjacency for source records that deliberately omit
 # their $00 terminator. Consumers still decide whether execution actually
 # reaches the next record; commands such as \jump can redirect first.
 $textEntryHeaders = [Collections.Generic.List[object]]::new()
@@ -116,7 +116,7 @@ for ($index = 0; $index -lt $orderedTextEntryHeaders.Count; $index++) {
     if (($entry.Id -shr 8) -ne ($successor.Id -shr 8)) {
         throw "Unterminated TX_$($entry.Id.ToString('x4')) crosses its text group boundary."
     }
-    # Every name in a shared entry points at the same unterminated stream.
+    # every name in a shared entry points at the same unterminated stream.
     # The successor is the next physical entry, not alias ID + 1.
     $header = ($entrySource -split '    index:', 2)[0]
     foreach ($alias in [regex]::Matches($header, 'TX_(?<id>[0-9a-f]{4})')) {
@@ -125,7 +125,7 @@ for ($index = 0; $index -lt $orderedTextEntryHeaders.Count; $index++) {
 }
 
 
-# Starting a standard file runs CUTSCENE_PREGAME_INTRO ("Accept our quest,
+# starting a standard file runs CUTSCENE_PREGAME_INTRO ("Accept our quest,
 # hero!") and then linkSummonedCutscene before loading the saved room. Export
 # its counters, Link animation records, flags, position, and text rather than
 # duplicating those disassembly values in the runtime controller.
@@ -172,7 +172,7 @@ if (-not $introSummonBlock.Success -or
     $introSummonBlock.Groups['body'].Value -notmatch 'ld a,GLOBALFLAG_PREGAME_INTRO_DONE') {
     throw 'Could not parse linkSummonedCutscene.'
 }
-# The wave counter decreases from $ff to below $80 and then to zero, two
+# the wave counter decreases from $ff to below $80 and then to zero, two
 # units per update: 64 updates per half, or 128 updates total.
 $introSummonFrames = 128
 
@@ -244,7 +244,7 @@ Write-GeneratedTable(
     (Join-Path $destination 'cutscenes\new_game_intro.tsv'),
     $introRows)
 
-# Resolve every OAM part used by Link and both INTERAC_SPARKLE objects in the
+# resolve every OAM part used by Link and both INTERAC_SPARKLE objects in the
 # pregame intro. Object coordinates and OAM offsets retain their original
 # unsigned bytes; the runtime applies the GBC's byte wrapping and hardware
 # sprite origin biases when drawing them.
@@ -325,7 +325,7 @@ function Add-LinkIntroSpriteRows(
 $spinDurations = @(0..($introSpinGraphics.Count - 1) | ForEach-Object { '04' })
 Add-LinkIntroSpriteRows 'link-spin' $spinDurations $introSpinGraphics
 Add-LinkIntroSpriteRows 'link-vanish' $introVanishDurations $introVanishGraphics
-# These scenes retain SPECIALOBJECT_LINK_CUTSCENE $08, not ordinary Link's
+# these scenes retain SPECIALOBJECT_LINK_CUTSCENE $08, not ordinary Link's
 # direction-adjusted graphics. Reuse the same partial-upload/OAM resolver.
 $creditsLinkPointers=@(Read-AssemblyDataDirectives $introAnimationPath 'specialObject08AnimationDataPointers' '.dw'|ForEach-Object {$_.Operands[0]})
 # Link's animation $12 ignores its $ff frame parameter and follows the loop
@@ -335,7 +335,7 @@ $creditsLoops=[Collections.Generic.List[string]]::new();$creditsLoops.Add("# ind
 foreach($index in @(0,1,2,3,6,0x0b,0x0d,0x0f,0x10,0x11,0x12,0x15,0x16)) {
     $definition=$creditsAnimations[$creditsLinkPointers[$index]]
     $frames=@($definition.Frames)
-    # The shield-equipped kiss pose ($11) is a single held source frame.
+    # the shield-equipped kiss pose ($11) is a single held source frame.
     if($frames.Count -lt 1){throw "Cutscene Link animation `$${index}: missing native frames."}
     Add-LinkIntroSpriteRows "link-cutscene-$($index.ToString('x2'))" @($frames|ForEach-Object {$_.Duration.ToString('x2')}) @($frames|ForEach-Object {$_.PointerOffset.ToString('x2')}) $true
     $creditsLoops.Add("$($index.ToString('x2'))`t$($definition.LoopStart)`tdata/ages/specialObjectAnimationData.s:$($creditsLinkPointers[$index])")

@@ -48,7 +48,7 @@ public partial class ValidationRoot
             });
             try
             {
-                // Another writer's bit7: the handler tests the entire byte.
+                // another writer's bit7: the handler tests the entire byte.
                 _runtimeState.SetWramByte(AgesGameContent.ToggleBlocksStateAddress,0x80); rom[0xcdd2] = 0x80;
                 _dialogue.ShowGameplayMessage("Full bridge PART pool",120); rom[0xcba0] = 1;
                 Step(3);

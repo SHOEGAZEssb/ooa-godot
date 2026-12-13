@@ -20,7 +20,7 @@ public sealed partial class ValidationRoot
             InitializeTransientSession(save);
             LoadValidationRoom(0, 0x45);
             _player.WarpTo(new Vector2(80, 88));
-            // Set after initialization: the native Game Over menu sees depleted
+            // set after initialization: the native Game Over menu sees depleted
             // live health; restarting gameplay later restores it independently.
             if (gameOver) save.WriteWramByte(AgesWramAddress.wLinkHealth, 0);
             save.WriteWramByte(0xc622, 0xfe);
@@ -44,7 +44,7 @@ public sealed partial class ValidationRoot
                 int edge = pressed;
                 application.Step(count, Vector2.Zero, MenuRomActions(held ?? pressed), MenuRomActions(pressed), batched, () =>
                 {
-                    // Declared main-thread boundary: it increments this raw
+                    // declared main-thread boundary: it increments this raw
                     // little-endian counter before dispatch, except while stopped.
                     if (!gameOver)
                         for (int address = 0xc622; address < 0xc626; address++)
@@ -60,7 +60,7 @@ public sealed partial class ValidationRoot
                         FailIf(menu.IsActive || !scene.IsQueuedForDeletion() ||
                             rom.ResetHandoff != (_frontendIntro?.Stage == FrontendIntroStage.Title),
                             context + ": application reset/restart handoff differs from ROM.");
-                        return; // Native thread initialization is outside this call.
+                        return; // native thread initialization is outside this call.
                     }
                     Phase expected = rom[0xcbcb] == 0 ? Phase.Closed : rom[0xcbcc] switch
                     {
@@ -89,27 +89,27 @@ public sealed partial class ValidationRoot
                     }
                 });
             }
-            if (gameOver) Step(11, 0x89); // Fade consumes direction/confirmation.
-            Step(1, 0xcf); // Up before Down/B/A/Start, even at cursor zero.
-            Step(1, 0x8b); // Down before B/A/Start.
-            Step(64, held: 0x80); // Save screen has no direction autofire.
-            Step(1, 0xcf); // Up wins the same chord from cursor one.
+            if (gameOver) Step(11, 0x89); // fade consumes direction/confirmation.
+            Step(1, 0xcf); // up before Down/B/A/Start, even at cursor zero.
+            Step(1, 0x8b); // down before B/A/Start.
+            Step(64, held: 0x80); // save screen has no direction autofire.
+            Step(1, 0xcf); // up wins the same chord from cursor one.
             if (gameOver)
             {
                 Step(1, 2); // B ignored.
                 Step(1, 3); // B consumes A without selecting.
-                Step(1, 0x10); // Horizontal directions ignored.
+                Step(1, 0x10); // horizontal directions ignored.
             }
             if (option < 0)
             {
                 if (gameOver) { Step(1, 0x80); Step(1, 0x80); Step(1, 0x8b); Step(1, 0x40); Step(1, 0x40); }
                 else
                 {
-                    Step(1, 3); // Normal B cancels before A.
+                    Step(1, 3); // normal B cancels before A.
                     Step(22);
                     FailIf(menu.SaveRequests != 0 || _saveWriteRequests != 0 || _gameplayPause.IsLeased,
                         "Save/Quit cancellation wrote a file or retained pause.");
-                    // Repeat through actual Start/Select opening, not a direct reset.
+                    // repeat through actual Start/Select opening, not a direct reset.
                     Step(1, 12);
                     Step(22);
                     Step(1, 2);
@@ -118,18 +118,18 @@ public sealed partial class ValidationRoot
                 }
             }
             for (int cursor = 0; cursor < Math.Max(0, option); cursor++) Step(1, 0x80);
-            Step(1, 0x0d); // A/Start confirm; Select is ignored.
+            Step(1, 0x0d); // a/Start confirm; Select is ignored.
             FailIf(menu.SaveRequests != (option > 0 ? 1 : 0) || _saveWriteRequests != (option > 0 ? 1 : 0) ||
                 screen.DelayCounter != 30 || (option > 0) != (written is not null),
                 "Save/Quit did not write exactly once before the $1e-update delay.");
-            Step(29, 0xff); // Selection delay suppresses every input.
+            Step(29, 0xff); // selection delay suppresses every input.
             FailIf(screen.DelayCounter != 1 || scene.IsQueuedForDeletion(),
                 "Save/Quit completed before the thirtieth delayed update.");
             Step();
             if (!gameOver && option != 2) Step(22);
             FailIf(menu.IsActive || pause.IsLeased || _gameplayMenus?.Pause.IsLeased == true,
                 "Save/Quit final handoff retained modal ownership.");
-            // Snapshot stays at the selection update; gameplay resume must not
+            // snapshot stays at the selection update; gameplay resume must not
             // imply another save. File-system generations have separate coverage.
             FailIf(menu.SaveRequests != (option > 0 ? 1 : 0), "Save/Quit repeated its save during closing.");
         }

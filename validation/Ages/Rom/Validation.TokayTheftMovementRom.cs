@@ -27,7 +27,7 @@ public sealed partial class ValidationRoot
                 int at=slots[sub];native[at]=1;native[at+1]=0x48;native[at+2]=(byte)sub;
                 native[at+11]=(byte)source[sub].Y;native[at+13]=(byte)source[sub].X;
             }
-            // Declared original state0 initialization before compared script
+            // declared original state0 initialization before compared script
             // updates. The native Link override is adopted on its next pass.
             native.AdvanceInteractions();owner.UpdateFrame();
             int[] soundIds=[SoundId.SndJump,SoundId.SndLand,SoundId.SndStrike,SoundId.SndUnknown5,SoundId.SndGetItem];

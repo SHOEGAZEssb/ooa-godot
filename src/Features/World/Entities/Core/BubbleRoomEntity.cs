@@ -15,7 +15,7 @@ internal sealed class BubbleRoomEntity : CombatEnemyRoomEntityAdapter<BubbleChar
             EnemyCombatDescriptor.WithContactDamage(source, enemy, 0, enemy.TakeSwordHit,
                 enemy.TakeBurnHit, (_, _) => { }, sound, acceptedHitSound: 0))
     {
-        // The generic imported quarter count encodes raw $00 as 128; the
+        // the generic imported quarter count encodes raw $00 as 128; the
         // actual collision byte adds zero to Link's health. Keep that byte
         // distinction rather than applying a fabricated large contact hit.
         if (enemy.Record.RawDamage != 0)

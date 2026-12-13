@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-// Native Seasons room/tileset data; story composition shares these live palettes.
+// native Seasons room/tileset data; story composition shares these live palettes.
 internal sealed class SeasonsWorldData
 {
     internal const string Root = SeasonsGameContent.AssetRoot;
@@ -58,7 +58,7 @@ internal sealed class SeasonsWorldData
             string unique = row.RequiredString(4);
             if (_graphics.ContainsKey(unique)) continue;
             var native = _transitionGraphics.ForTileset(row.HexByte(2), row.Decimal(1, 0, 3));
-            // Palette-only unique headers need no bitmap upload; LoadRoom publishes their tileset palette.
+            // palette-only unique headers need no bitmap upload; LoadRoom publishes their tileset palette.
             if (_transitionGraphics.Uploads(native.Unique).All(upload => upload.Palette >= 0))
                 _graphics.Add(unique, []);
         }
@@ -151,7 +151,7 @@ internal sealed class SeasonsWorldData
 
     internal void ApplyScenery(OracleRoomData room, OracleSaveData save, long tick)
     {
-        // A different room can own the flag for a water level or a linked entrance.
+        // a different room can own the flag for a water level or a linked entrance.
         foreach (var tile in _roomFlagTiles[(room.Group, room.Id)])
         {
             if (tile.Season is int season && season != room.TilesetStateModifier) continue;

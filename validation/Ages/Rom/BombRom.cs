@@ -2,7 +2,7 @@ using System.IO;
 
 namespace Oracles;
 
-// Clean-US Link item dispatch, grabbed-position handoff, child update and
+// clean-US Link item dispatch, grabbed-position handoff, child update and
 // post pass. Graphics are resident; every called instruction is original.
 internal sealed class BombRom
 {
@@ -31,7 +31,7 @@ internal sealed class BombRom
         this[0xc6b0] = (byte)bombs;
         this[0xc6b1] = 0x10;
         this[0xc6aa] = this[0xc6ab] = 12;
-        this[0xcc08] = (byte)(game == OracleGame.Ages ? 0x78 : 0x5c); // Native itemData: resident common item graphics.
+        this[0xcc08] = (byte)(game == OracleGame.Ages ? 0x78 : 0x5c); // native itemData: resident common item graphics.
         this[0xcc09] = 1;
         this[0xffb5] = 0xa0;
         this[0xff94] = (byte)seed;
@@ -49,13 +49,13 @@ internal sealed class BombRom
             (pc, detail) => new InvalidDataException($"Bomb ROM ${_bank:x2}:${pc:x4}: {detail}."));
     }
 
-    // Keep existing Ages fixture inputs stable; only the wrapper translates
+    // keep existing Ages fixture inputs stable; only the wrapper translates
     // independently traced native fields. CPU reads/writes use actual addresses.
     private int Address(int address) => _game == OracleGame.Ages ? address : address switch
     {
         0xc6aa => 0xc6a2, 0xc6ab => 0xc6a3, // Link health/max.
         0xc6b0 => 0xc6aa, 0xc6b1 => 0xc6ab, // Bombs/max.
-        0xffae => 0xffac, 0xffaf => 0xffad, // Active object type/page.
+        0xffae => 0xffac, 0xffaf => 0xffad, // active object type/page.
         0xffb5 => 0xffb3, // hMusicQueueTail.
         _ => ItemRomFixtureAddress.ForSeasons(address)
     };
@@ -76,7 +76,7 @@ internal sealed class BombRom
             Call(6, 0x48b3); // checkUseItems
             if (moveLink && this[0xcc61] == 0 && Angle < 0x20)
             {
-                // The caller supplies ordinary floor speed. Parent movement
+                // the caller supplies ordinary floor speed. Parent movement
                 // ownership is read from ROM, collision/movement executed.
                 CallLinkMovement(0x5e62); // Link wall probes
                 CallLinkMovement(0x5d9f); // native collision-aware movement
@@ -94,7 +94,7 @@ internal sealed class BombRom
         address = Entry(bank,address);
         _bank = bank;
         this[0xff97] = (byte)bank;
-        // Native tile breaking selects WRAM3, so keep the execution stack
+        // native tile breaking selects WRAM3, so keep the execution stack
         // in unbanked WRAM. The wrapper supplies a call, not replacement code.
         _caller = [0x31, 0xf0, 0xc2, 0xcd, (byte)address, (byte)(address >> 8), 0x31, 0xf0, 0xdf, 0xc9];
         _cpu.RunCall(0xc100);

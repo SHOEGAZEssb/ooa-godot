@@ -1,9 +1,7 @@
 
 namespace Oracles;
 
-/// <summary>
-/// INTERAC_RALPH $37:$03 and ralphSubid03Script after giving Rafton the rope.
-/// </summary>
+/// <summary>INTERAC_RALPH $37:$03 and ralphSubid03Script after giving Rafton the rope.</summary>
 internal sealed class RalphAfterRaftonEvent :
     RoomCutsceneCommandHost,
     IRoomEntryEvent,
@@ -326,7 +324,7 @@ internal sealed class RalphAfterRaftonEvent :
 
     private void UpdatePostTextWait()
     {
-        // This native substate checks live text after ordinary category
+        // this native substate checks live text after ordinary category
         // admission; the later approach/alignment substates do not.
         if (_context.Entities.IsTextActive()) return;
         if (--_counter != 0)

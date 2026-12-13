@@ -7,7 +7,7 @@ public sealed partial class ValidationRoot
     {
         ReinitializeGameplayForValidation();
         int sarcophagi=0,panels=0,sockets=0,keys=0,spinners=0,owls=0,darkRooms=0;
-        // The original contiguous mainData streams are $5:$73..$aa. This is
+        // the original contiguous mainData streams are $5:$73..$aa. This is
         // an admission check, not dungeon progression or 56 mechanic traces.
         for(int room=0x73;room<=0xaa;room++)
         {
@@ -31,7 +31,7 @@ public sealed partial class ValidationRoot
                     $"Ancient Tomb room$5:${room:x2} must initialize its original counted boss stream.");
             }
         }
-        // Independently counted original placements, including all pointers:
+        // independently counted original placements, including all pointers:
         // eleven$82, four$7b, four$db, one$77, two$7d, two PART$13 and one$08.
         FailIf(sarcophagi!=11 || panels!=4 || sockets!=4 || keys!=1 || spinners!=2 || owls!=2 || darkRooms!=1,
             $"D8 native admission closure differs: sarcophagi/panels/sockets/key/spinners/owls/dark={sarcophagi}/{panels}/{sockets}/{keys}/{spinners}/{owls}/{darkRooms}.");

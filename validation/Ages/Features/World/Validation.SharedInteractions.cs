@@ -38,7 +38,7 @@ public sealed partial class ValidationRoot
             var torches = _entities.Entities<LightableTorchRoomEntity>().ToArray();
             FailIf(torches.Length != 0, "The clean-US 4:09 layout contains no tile $08 for its placed scanner.");
             FailIf(_entities.Entities<GroundTreasurePickup>().Count != 0, "Maku Path key must wait for exactly one lit torch.");
-            // This placed source branch has no torch in its clean-US layout.
+            // this placed source branch has no torch in its clean-US layout.
             // Stage its external count; D3 below exercises the actual PART producer.
             torchState.IncrementLitCount();
             Step();
@@ -144,7 +144,7 @@ public sealed partial class ValidationRoot
             {
                 LoadValidationRoom(0, 0x38);
                 FailIf(_entities.Entities<MakuPortalDecorationRoomEntity>().Count != 1, "Maku Tree must allocate its $dc:$14 helper after $87:$00.");
-                // Stage only this native handler's external tile input.
+                // stage only this native handler's external tile input.
                 _currentRoom.SetPositionTileAndCollision(new(0x78,0x58), portal ? (byte)0xdc : (byte)0xf9, null, 0);
                 Step(3);
                 FailIf(_entities.Entities<MakuPortalDecorationRoomEntity>().Count != 0 ||

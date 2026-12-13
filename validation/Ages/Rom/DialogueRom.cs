@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-// Bounded clean-US text thread. Compressed ROM text, dictionary calls,
+// bounded clean-US text thread. Compressed ROM text, dictionary calls,
 // controls, glyph composition and tile mapping execute unchanged instructions.
 // showText's thread-restart outputs are declared when opening directly; NPC
 // comparisons instead let updateInteractions call showText and run its script.

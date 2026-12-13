@@ -1,9 +1,7 @@
 
 namespace Oracles;
 
-/// <summary>
-/// Seed collision target whose source object has meaningful Z placement.
-/// </summary>
+/// <summary>Seed collision target whose source object has meaningful Z placement.</summary>
 internal interface ISeedHeightAwareHittableRoomEntity
 {
     SeedHitResult ApplySeedHitAtHeight(

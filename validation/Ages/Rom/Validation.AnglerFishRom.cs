@@ -74,7 +74,7 @@ public sealed partial class ValidationRoot
             }
             StepGameplayUpdates(360,Vector2.Zero,batched:batch,afterUpdate:Compare);
             FailIf(!new[]{8,9,10,11,12}.All(states.Contains),"Angler ROM trace must cover entry, descent, bouncing and bubble attack.");
-            // Resolve one declared Scent Seed through the native collision
+            // resolve one declared Scent Seed through the native collision
             // table; subsequent deflation and reinflation run in gameplay.
             var main=slots.OccupiedSlots().Single(pair=>pair.Entity.Node==body);
             rom.HitWithSword(ItemCollisionType.ScentSeed,0,main.Index);
@@ -83,7 +83,7 @@ public sealed partial class ValidationRoot
             StepGameplayUpdates(240,Vector2.Zero,batched:batch,afterUpdate:Compare);
             FailIf(!new[]{13,14,15}.All(states.Contains) || body.State is 13 or 14 or 15,
                 $"Scent Seed must complete the native deflation/wait/reinflation states and restore the fight: states={string.Join(',',states)}, state={body.State}, c={body.Counter1}, XY={body.Position}.");
-            // The three-pixel antenna has its own HP. Killing it must kill the
+            // the three-pixel antenna has its own HP. Killing it must kill the
             // body, wait for the counted explosion and release the real ladder.
             var weak=slots.OccupiedSlots().Single(pair=>pair.Entity.Node is AnglerFishCharacter {IsAntenna:true});
             var antenna=(AnglerFishCharacter)weak.Entity.Node;
@@ -123,7 +123,7 @@ public sealed partial class ValidationRoot
             antenna.AnimationIndex!=6 || antenna.Animation.CurrentOffset!=new Vector2(-4,-8) ||
             texture.GetSize()!=new Vector2(8,16),
             "ENEMY$76:$01 glow requires native animation$06, OAM Y$08/X$04/tile$00/flags$00 and positioned 8x16 bounds.");
-        // Independent golden from GFXH_COMMON_SPRITES at $8000/bank 1,
+        // independent golden from GFXH_COMMON_SPRITES at $8000/bank 1,
         // 8x16 tile pair $1e/$1f, with common OBJ palette$05. The fish
         // sheet's tile$1e is a deflated body fragment, not this round glow.
         string[] pixels=["00000000","00000000","00000000","00000000","00000000",

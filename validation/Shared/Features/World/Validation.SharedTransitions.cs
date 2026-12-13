@@ -17,7 +17,7 @@ public sealed partial class ValidationRoot
     }
 
     private const byte CaveEntrancePosition = 0xff;
-    private const int CaveEntranceTransition = 0x13; // Enter screen from below.
+    private const int CaveEntranceTransition = 0x13; // enter screen from below.
     private static Vector2 LargeCaveEntranceCamera(OracleRoomData room, OracleGame game) =>
         LargeRoomArrival(room, game, CaveEntrancePosition, CaveEntranceTransition).RevealCameraOrigin();
 
@@ -51,7 +51,7 @@ public sealed partial class ValidationRoot
                     ? LargeRoomArrival(rooms.CurrentRoom, game, 0x4a, WarpDestinationTransition.DontSetRespawn)
                     : LargeRoomArrival(rooms.CurrentRoom, game, CaveEntrancePosition, CaveEntranceTransition);
                 Vector2 camera = native.RevealCameraOrigin();
-                // Destination initialization, camera reset, then bank1's column setup.
+                // destination initialization, camera reset, then bank1's column setup.
                 app.Step(RoomTransitionController.RoomLoadRevealInitializationFrames, Vector2.Zero, batched: batched);
                 native.AdvanceRoomReveal();
                 FailIf(overlay.LoadedColumns != 0, $"{game} revealed a column before camera setup.");
@@ -97,7 +97,7 @@ public sealed partial class ValidationRoot
                 app.Step(8, Vector2.Zero, batched: batched);
                 void Right(int count) => app.Step(count, Vector2.Right, batched: batched);
 
-                // Both clean US ROMs select tile $45 at (88,75). Offsets below
+                // both clean US ROMs select tile $45 at (88,75). Offsets below
                 // count runGameLogic visits from initiateWarp, including zero.
                 app.Step(25, Vector2.Up, batched: batched);
                 FailIf(!session.Transitions.IsTransitioning || rooms.CurrentRoom.Id != exterior ||
@@ -107,7 +107,7 @@ public sealed partial class ValidationRoot
                 FailIf(rooms.CurrentRoom.Id != exterior || memory.ReadField("wLinkForceState") != 0 ||
                     session.Entities.InitializedInteractionUpdatesAllowed || link.Position != new Vector2(88, 75),
                     $"{game} doorway +1: masked source pass.");
-                // Construction already assigns graphics. Mark the real actor after
+                // construction already assigns graphics. Mark the real actor after
                 // construction; its next update publishes priority relative to Link.
                 NpcCharacter Vasu() => session.Entities.Entities<NpcCharacter>().Single(n => n.Record is { Id: InteractionId.Vasu, SubId: 0 });
                 void MarkVasu() => Vasu().ZIndex = 4095;
@@ -185,7 +185,7 @@ public sealed partial class ValidationRoot
             $"{game}: cancelling an uncommitted fade must resume the current room without replacing its objects.");
         entities.Clear();
         var trees = new GaleTreeWarpDatabase(rooms.AssetRoot);
-        // Clean-US warpTransition5_01 reads the landing tile only in Seasons;
+        // clean-US warpTransition5_01 reads the landing tile only in Seasons;
         // Ages' missing read leaves A=$00 and always takes the collapsed hold.
         FailIf(rooms.CurrentRoom.ActiveCollisions != 0,"Fall landing fixture requires native overworld collision mode $00.");
         transitions.ApplyWarp(player,new Warp(initialGroup,initialRoom,position,0,0,initialGroup,initialRoom,position,0,5));
@@ -206,7 +206,7 @@ public sealed partial class ValidationRoot
         entities.Clear(); player.WarpTo(floor);
         if (game == OracleGame.Seasons)
         {
-            // Controlled native inputs: an off-center chimney tile and live
+            // controlled native inputs: an off-center chimney tile and live
             // invincibility. Ordinary tile centering would reject this point.
             // Use the bound Vasu doorway rather than another group's missing interior.
             root._seasonsGameplay!.DebugTravel(0,0xe8);

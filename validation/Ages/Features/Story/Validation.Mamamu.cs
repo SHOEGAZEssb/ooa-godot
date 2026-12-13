@@ -26,7 +26,7 @@ public sealed partial class ValidationRoot
             }
             void Approach(bool postgame = false)
             {
-                // Entrance floor -> upper aisle -> Mamamu's right side.
+                // entrance floor -> upper aisle -> Mamamu's right side.
                 _player.WarpTo(new Vector2(0x50, 0x68));
                 if (postgame) StepGameplayUpdates(8, Vector2.Left, ["move_left"], ["move_left"], batched);
                 StepGameplayUpdates(76, Vector2.Up, ["move_up"], ["move_up"], batched);
@@ -135,7 +135,7 @@ public sealed partial class ValidationRoot
             FailIf(_inventory.UnappraisedRingCount != rings + 1, "Mamamu repeated her one-time ring reward.");
             trade.Cancel(); trade.Cancel();
             FailIf(trade.HasState || _player.CutsceneControlled, "Mamamu cancellation retained its script/input lease.");
-            // Cancel an unfinished trade before its inventory write.
+            // cancel an unfinished trade before its inventory write.
             _saveData.SetGlobalFlag(AgesGlobalFlag.FinishedGame, false);
             _saveData.SetRoomFlag(2, 0xe7, 0x20, false);
             _inventory.GiveTreasure(TreasureId.TradeItem, 4);

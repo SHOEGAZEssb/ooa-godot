@@ -23,7 +23,7 @@ public sealed partial class ValidationRoot
         static bool SamePayloadExceptPlaytime(byte[] before, OracleSaveData save)
         {
             byte[] after = save.Serialize();
-            // Checksum changes with playtime; all other file payload remains
+            // checksum changes with playtime; all other file payload remains
             // unchanged by host-only resource preparation.
             return Enumerable.Range(0x0a, before.Length - 0x0a)
                 .Where(offset => offset is < 0x72 or > 0x75)
@@ -54,7 +54,7 @@ public sealed partial class ValidationRoot
                         _scene.ProcessMode != ProcessModeEnum.Disabled,
                         "Prepared gameplay became visible or eligible for node updates during the intro.");
             }
-            // Hosts with fewer rendered frames may still be preparing while
+            // hosts with fewer rendered frames may still be preparing while
             // the original dialogue waits for input.
             for (int host = 0; !GameplayPrepared && host < 256; host++)
                 AdvanceGameplayPreparation();
@@ -135,7 +135,7 @@ public sealed partial class ValidationRoot
                     $"New-game return/repeated exit did not finish in room $00:${destination:x2} with boundaries enabled.");
             }
         }
-        // Simulate an intro advanced without any preparation host frames.
+        // simulate an intro advanced without any preparation host frames.
         // Completion must drain the same iterator and enter exactly once.
         ReinitializeGameplayForValidation();
         Invoke("ReleaseGameplayScene", true);
@@ -162,9 +162,8 @@ public sealed partial class ValidationRoot
             !SamePayloadExceptPlaytime(cancelledBytes, cancelled) || cancelled.ReadWramByte(0xc622) != 1,
             "Cancelling partial preparation retained the intro or committed its save state.");
 
-        // Deterministically stop between the new entity manager and event
-        // controller. A time-budgeted host can also end at this boundary;
-        // its old event context belongs to the scene we have already freed.
+        // pause staged loading after manager replacement. The old event controller still references the
+        // freed scene.
         var retiredEntities = _entities;
         var retiredEvents = _roomEvents;
         ValidateRoomEventsBeforeReset();
@@ -178,7 +177,7 @@ public sealed partial class ValidationRoot
             !ReferenceEquals(_roomEvents, retiredEvents) || !retiredEntities.IsDisposed,
             "Partial-preparation cleanup fixture missed the new-entities/old-events boundary.");
         ValidateRoomEventsBeforeReset();
-        // Cancellation also applies after event registration but before Link's
+        // cancellation also applies after event registration but before Link's
         // world/inventory binding permits acquiring successor player control.
         while(ReferenceEquals(_roomEvents,retiredEvents) && preparationSteps++<512 && partial.MoveNext()) { }
         FailIf(ReferenceEquals(_roomEvents,retiredEvents) || _player.World is not null ||
@@ -226,7 +225,7 @@ public sealed partial class ValidationRoot
             finally { persist.SetValue(this, false); }
         }
 
-        // Compare with the original synchronous initialization order, including
+        // compare with the original synchronous initialization order, including
         // native initializeGame's health restore and mainThreadStart's first tick.
         ClearScene();
         var expected = Save();
@@ -284,7 +283,7 @@ public sealed partial class ValidationRoot
         var cancelled = Save();
         Select(cancelled);
         byte[] before = cancelled.Serialize();
-        // Stop after exactly one resource step, independently of CPU speed.
+        // stop after exactly one resource step, independently of CPU speed.
         ((System.Collections.Generic.IEnumerator<bool>)root.GetField("_gameplayPreparation", flags)!.GetValue(this)!).MoveNext();
         ReinitializeGameplayForValidation();
         AdvanceGameplayPreparation();
@@ -315,7 +314,7 @@ public sealed partial class ValidationRoot
             Field(sprites, "_seedShooterTexturesCache") is not null,
             "Gameplay initialization eagerly prepared unused boss/item assets.");
 
-        // Same source-derived spr_sword/OAM pixels asserted by the item
+        // same source-derived spr_sword/OAM pixels asserted by the item
         // regression, now exercised on first access after gameplay startup.
         FailIf(_player.SwordAtlasPixelHash != 0x61e9abb0e1173ec7UL,
             "First-use sword atlas changed the original OAM pixels.");
@@ -340,7 +339,7 @@ public sealed partial class ValidationRoot
                 Field(otherPlayer.Sprites, "_swordTextureCache") is not null,
                 "A different player node must own a fresh, unprepared sprite library.");
         }
-        // This off-tree node has no scene owner to free its native instance.
+        // this off-tree node has no scene owner to free its native instance.
         finally { otherPlayer.Free(); }
         FailIf(!save.SequenceEqual(_saveData.Serialize()) || _random.Calls != rngCalls,
             "Deferred player graphics changed save state or consumed gameplay RNG.");

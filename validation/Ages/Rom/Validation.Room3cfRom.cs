@@ -5,7 +5,7 @@ public sealed partial class ValidationRoot
 {
     private void ValidateRoom3cfRom()
     {
-        // Unlike subid $00, $01 has neither GLOBALFLAG_0b dialogue selection
+        // unlike subid $00, $01 has neither GLOBALFLAG_0b dialogue selection
         // nor GLOBALFLAG_FINISHEDGAME deletion. Exercise each input separately.
         for (int storyCase = 0; storyCase < 3; storyCase++)
         foreach (bool batch in RomHostSchedules(storyCase))
@@ -38,7 +38,7 @@ public sealed partial class ValidationRoot
             int slot = _entities.InteractionSlot(npc);
             int address = 0xd040 + slot * 0x100;
             rom.AddNpc(slot, 0x42, 1, 80, 64);
-            // Leave ROM state zero for the first complete gameplay update:
+            // leave ROM state zero for the first complete gameplay update:
             // initialization falls through to interactionAnimateAsNpc.
             var sounds = _sound.AttachPlayRequestAudit();
             int update = 0, lastHeld = 0, animatedUpdates = 0;
@@ -137,7 +137,7 @@ public sealed partial class ValidationRoot
                     bool pressA = waiting ? (lastHeld & 1) == 0 : update % 4 == 0;
                     Step(batch && !waiting ? 3 : 1, pressA ? 1 : 0);
                 }
-                // The native two-line window waits four times while scrolling
+                // the native two-line window waits four times while scrolling
                 // through the remaining eight lines of this ten-line message.
                 FailIf(rom.Active || pages != 4,
                     $"TX_0f02 must finish all ten source lines and four scroll advances: active={rom.Active}, pages={pages}, state=${rom.State:x2}.");
@@ -160,7 +160,7 @@ public sealed partial class ValidationRoot
                 "Room3:cf re-entry must restore its source conversation independent of story flags$0b/$14.");
             if (storyCase == 0)
             {
-                // Cancellation also retires an unconsumed pressed-A signal.
+                // cancellation also retires an unconsumed pressed-A signal.
                 // Approach through open geometry again before queuing it.
                 _player.WarpTo(new(80, 104)); _player.Face(Vector2I.Up);
                 StepGameplayUpdates(3, Vector2.Zero, batched: batch);

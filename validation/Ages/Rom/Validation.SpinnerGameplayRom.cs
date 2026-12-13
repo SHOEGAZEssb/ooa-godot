@@ -124,7 +124,7 @@ public partial class ValidationRoot
             FailIf(spinner.Phase != SpinnerPhase.Touched,$"Spinner branch{branch}: actual north-floor movement must enter the original touch handoff, Link={_player.PrecisePosition}.");
             for (int wait = 0; spinner.Phase != SpinnerPhase.Waiting && wait < 80; wait++) Step();
             FailIf(spinner.Phase != SpinnerPhase.Waiting || spinner.Red == initialRed,"The first native turn/forced exit must XOR only mask$01.");
-            Step(32); // Original post-use wait, while Link remains outside the hitbox.
+            Step(32); // original post-use wait, while Link remains outside the hitbox.
             for (int walk = 0; spinner.Phase == SpinnerPhase.Waiting && walk < 40; walk++) Step(1,initialRed ? 24 : 8);
             FailIf(spinner.Phase != SpinnerPhase.Touched,"The repeat action must approach through the original west floor.");
             for (int wait = 0; spinner.Phase != SpinnerPhase.Waiting && wait < 80; wait++) Step();

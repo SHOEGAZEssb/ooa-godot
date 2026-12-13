@@ -20,7 +20,7 @@ public sealed partial class ValidationRoot
             F1Set(parent,"_initialized",true);F1Set(parent,"_state",intro?GiantGhiniBossBossState.IntroWait:GiantGhiniBossBossState.Moving);
             F1Set(parent,"_childrenAlive",1);
             var child=new GiantGhiniChild();child.Initialize(data.Enemy(0x3f),parent,_currentRoom,index,_random);
-            // Fresh native allocation copies only the parent's high XY bytes.
+            // fresh native allocation copies only the parent's high XY bytes.
             // A separate declared retained-low variant checks every high-only write.
             if(fractional)child.Position=new(120.25f,88.5f);
             var adapter=new GiantGhiniChildRoomEntity(child,_sound.PlaySound);
@@ -33,7 +33,7 @@ public sealed partial class ValidationRoot
             _entities.EnemySlots.Bind(after,15);_entities.AddEntity(after);
             var seed=_random.CaptureState();var native=new EnemyStatusRom(_currentRoom,_saveData,seed.Calls);
             native[0xff94]=seed.Rng1;native[0xff95]=seed.Rng2;native[0xcc08]=0xad;
-            // Declared healthy, stationary parent fields isolate the complete child
+            // declared healthy, stationary parent fields isolate the complete child
             // handler from body AI. Actual body/contact phase coverage is separate.
             native[0xd084]=(byte)(intro?8:9);native[0xd0a9]=17;native[0xd0b0]=1;
             const int at=0xd180;native[at]=1;native[at+1]=0x3f;native[at+2]=(byte)((intro?0x80:0)|3-index);
@@ -65,14 +65,14 @@ public sealed partial class ValidationRoot
                 else Step(28);
                 FailIf(child.State!=ChildState.Charging,"The child must complete waiting/delay before charging.");
                 Step(19);
-                // Exact common-nudge half turn, independently declared at its
+                // exact common-nudge half turn, independently declared at its
                 // caller boundary; movement still runs before target selection.
                 _player.WarpTo(new(120,88));child.Position=new(120,80);native.Word(at+10,80*256);native.Word(at+12,120*256);
                 F1Set(child,"_angle",0);F1Set(child,"_counter",1);native[at+9]=0;native[at+6]=1;Step(1);
                 FailIf(SomariaPrivate<int>(child,"_angle")!=1,"The original half turn must increment the child angle.");
                 _runtimeState.SetWramByte(0xcc8a,4);native[0xcc8a]=4;Step(3);_runtimeState.SetWramByte(0xcc8a,0);native[0xcc8a]=0;
                 Step(8);
-                // Declare an admitted post-object Link hit. This checks the
+                // declare an admitted post-object Link hit. This checks the
                 // next-handler boundary; it does not replace real collision coverage.
                 _player.WarpTo(child.Position.Floor());child.HandleLinkContact(_player);native[at+0x2a]=0x80;
                 FailIf(child.State!=ChildState.Charging||SomariaPrivate<bool>(parent,"_childRequestsCharge"),

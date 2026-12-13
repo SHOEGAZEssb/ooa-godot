@@ -1,9 +1,5 @@
-# The first present Maku Tree visit is interaction $87 subid $01, selected
-# from room 0:38's $87:$00 object while wMakuTreeState and GLOBALFLAG_0c are
-# both clear. Export its complete simulated-input/script timing, all five tree
-# animations, text, hardcoded destination, initial PALH_8f load, and four
-# cycling background-palette states instead of encoding disassembly-only
-# details in runtime code.
+# room 0:38 selects $87:$01 from $87:$00 only when wMakuTreeState and GLOBALFLAG_0c are clear. Keep
+# simulated input and all five animations synchronized with PALH_8f and four cycling palettes.
 $makuTreeSource = Read-ImportText (
     Join-Path $Disassembly 'object_code\ages\interactions\makuTree.s')
 $makuScriptSource = Read-ImportText (
@@ -57,7 +53,7 @@ if (($makuAnimations | Where-Object { -not $_ }).Count -ne 0) {
     throw 'Could not resolve all five INTERAC_MAKU_TREE animations.'
 }
 
-# The ordinary subid-$00 lanes retain their native mode dispatch and repeat
+# the ordinary subid-$00 lanes retain their native mode dispatch and repeat
 # forever. Export each straight-line mode with its backward A-button branch.
 $adviceModes = @('mode00_justShowText', 'mode01_showTextWithLaugh',
     'mode02_showTwoTexts_frownOnSecond', 'mode04_constantFrownAndShowText',
@@ -269,7 +265,7 @@ Write-CutsceneGeneratedTable(
     (Join-Path $destination 'cutscenes\maku_tree_commands.tsv'),
     $makuCommandRows)
 
-# Immediately after the young Maku Tree is saved, wMakuTreeState=$02 selects
+# immediately after the young Maku Tree is saved, wMakuTreeState=$02 selects
 # the adult-tree script in present room 0:38. Export the complete looping
 # script, including its choice branch and the persistent falling Seed Satchel,
 # rather than reducing the event to a one-shot dialogue/reward.
@@ -470,7 +466,7 @@ $objectMathSource = Read-ImportText (Join-Path $Disassembly 'code\bank0.s')
 if ($objectMathSource -notmatch '(?ms)^objectGetZAboveScreen:.*?ldh a,\(<hCameraY\)\s+sub b\s+sub \$08\s+cp \$80\s+ret nc\s+ld a,\$80\s+ret') {
     throw 'objectGetZAboveScreen no longer uses cameraY-Y-$08 clamped to -$80.'
 }
-# Room 0:38 is one screen tall, so hCameraY is zero. Y=$60 therefore starts
+# room 0:38 is one screen tall, so hCameraY is zero. Y=$60 therefore starts
 # at signed Z -$68, immediately above the screen as the native helper specifies.
 $makuSatchelInitialZ = [Math]::Max(-0x80, -0x60 - 0x08)
 $makuSavedEventRows = @(

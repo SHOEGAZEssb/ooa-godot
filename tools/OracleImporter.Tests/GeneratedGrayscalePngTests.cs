@@ -23,7 +23,7 @@ internal static class GeneratedGrayscalePngTests
             ReadOnlySpan<byte> data = png.AsSpan(offset + 8, length);
             if (type == "IHDR")
             {
-                // Independently specified PNG header: 2x2, 8-bit grayscale,
+                // independently specified PNG header: 2x2, 8-bit grayscale,
                 // standard compression/filter methods, no interlace.
                 Require(data.SequenceEqual(Convert.FromHexString("00000002000000020800000000")),
                     "PNG dimensions, bit depth or color type changed");

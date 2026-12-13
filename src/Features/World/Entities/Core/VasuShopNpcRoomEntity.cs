@@ -2,10 +2,8 @@
 namespace Oracles;
 
 /// <summary>
-/// Native update behavior shared by the five placed actors in Vasu Jewelers.
-/// Vasu uses the original asymmetric solid radius and object-side separation;
-/// snakes restart their hidden idle frame while Link is outside the source's
-/// $18 Manhattan-distance check.
+/// Vasu uses asymmetric separation. Snakes reset to their hidden idle frame outside Link's $18 Manhattan
+/// radius.
 /// </summary>
 internal sealed class VasuShopNpcRoomEntity
     : NpcCharacterRoomEntityAdapter, IVariableRoomEntity, IFixedRoomEntity,

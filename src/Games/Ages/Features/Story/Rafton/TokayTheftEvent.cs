@@ -141,7 +141,7 @@ internal sealed class TokayTheftEvent : IRoomEntryEvent, IUpdatesDuringDialogueR
             _linkNormalPending=false;
             _context.Player.SetCutsceneSpriteFrame(null);
             _context.Player.BeginSimulatedInputControl(this);
-            // The adopted normal ID runs linkState00's setup and returns.
+            // the adopted normal ID runs linkState00's setup and returns.
             // A jump requested by the main thief on the preceding update
             // retains its speedZ/in-air request until state01 runs next.
             return;
@@ -156,7 +156,7 @@ internal sealed class TokayTheftEvent : IRoomEntryEvent, IUpdatesDuringDialogueR
                 _context.Entities.RuntimeState.SetWramByte(AgesWramAddress.wMenuDisabled,1);
             }
         }
-        // Normal linkState01 rejects scroll-mode bits$0e before its air path.
+        // normal linkState01 rejects scroll-mode bits$0e before its air path.
         if ((_context.Entities.RuntimeState.ReadWramByte(0xcd00)&0x0e)==0)
             _context.Player.AdvanceControlledTopDownAir(this);
     }
@@ -294,7 +294,7 @@ internal sealed class TokayTheftEvent : IRoomEntryEvent, IUpdatesDuringDialogueR
         UpdatingThief=null;
         if (completed)
         {
-            // Every placed thief and related accessory has been retired by
+            // every placed thief and related accessory has been retired by
             // this boundary. Release their room-owned nodes before
             // RoomEntityManager frees them so a later room 1:aa Start cannot
             // touch disposed actors.
@@ -306,7 +306,7 @@ internal sealed class TokayTheftEvent : IRoomEntryEvent, IUpdatesDuringDialogueR
     {
         thief.Stage = stage;
         thief.SpeedZ = _database.Record.JumpZFixed;
-        // The source calls the SPECIALOBJECT animation ABI with an
+        // the source calls the SPECIALOBJECT animation ABI with an
         // INTERACTION page. Its actual Interaction.animCounter is forced to
         // one; specialObjectAnimate then touches the page prefix instead.
         thief.ApplyJumpAnimationAbi(_database.JumpAnimation);

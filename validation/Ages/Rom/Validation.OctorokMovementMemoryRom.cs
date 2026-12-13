@@ -25,7 +25,7 @@ public sealed partial class ValidationRoot
             byte[] sentinel = [0xa5, 0x5a, 0xc3, 0x3c];
             byte[] observed = new byte[4];
             byte[] expected = sentinel;
-            // Literal cardinal words from bank3.objectSpeedTable:
+            // literal cardinal words from bank3.objectSpeedTable:
             // SPEED_200=$50, SPEED_40=$05. Bounce reverses the angle.
             int yFlight = angle == 0 ? -0x200 : angle == 0x10 ? 0x200 : 0;
             int xFlight = angle == 8 ? 0x200 : angle == 0x18 ? -0x200 : 0;
@@ -88,13 +88,13 @@ public sealed partial class ValidationRoot
             }
             try
             {
-                Gates(true); Step(1); // State zero still initializes under the native gate.
-                Step(2); // Its now-initialized state waits without movement.
+                Gates(true); Step(1); // state zero still initializes under the native gate.
+                Step(2); // its now-initialized state waits without movement.
                 Gates(false);
                 expected = flight; Step(3);
                 Gates(true); expected = sentinel; Step(2);
                 Gates(false); expected = flight; Step(2);
-                // Declared pending-collision boundary isolates the movement
+                // declared pending-collision boundary isolates the movement
                 // connection from the separate tile/item collision findings.
                 var lifecycle = SomariaPrivate<HostileProjectileLifecycle>(rock, "_lifecycle");
                 F1Set(lifecycle, "<State>k__BackingField", HostileProjectileState.CollisionPending);
@@ -106,10 +106,10 @@ public sealed partial class ValidationRoot
                 Gates(false); expected = bounce; Step(31);
                 FailIf(rock.Counter != 1 || rock.Finished, "PART $18 must retain the final live bounce update.");
                 Gates(true); expected = sentinel; Step(2);
-                Gates(false); Step(2); // Deletion, then no actor and no write.
+                Gates(false); Step(2); // deletion, then no actor and no write.
                 rock = _entities.Spawn<OctorokRockProjectile>(new OctorokRockSpawn(start, angle));
                 NativeBirth(); Step(1);
-                expected = flight; Step(2); // Reused allocation is bound too.
+                expected = flight; Step(2); // reused allocation is bound too.
                 _entities.Clear(); native[part] = 0; cancelled = true; AddProbes();
                 expected = sentinel; Step(2);
             }

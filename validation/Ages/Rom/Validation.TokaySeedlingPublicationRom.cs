@@ -17,7 +17,7 @@ public sealed partial class ValidationRoot
             LoadValidationRoom(1,0xac);
             var slot=_entities.EntityAdapters<TokayNpcRoomEntity>().Single(s=>s.Npc.Record.SubId==0x11);
             var actor=(TokayCharacter)slot.Npc;var script=slot.Script!;F1Retain(slot);
-            // Isolate facing/arithmetic here. Reachability is tested below.
+            // isolate facing/arithmetic here. Reachability is tested below.
             Vector2 link=actor.Position+OracleObjectMath.StrictCardinalVector(angle^0x10)*16;
             _player.WarpTo(link);_player.BeginCutsceneControl(owner:slot);
             var native=new SomariaRom(_saveData,_random.CaptureState(),_currentRoom,0,(int)link.X,(int)link.Y);

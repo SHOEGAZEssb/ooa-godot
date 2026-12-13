@@ -3,7 +3,7 @@ $seasons = $game -eq 'seasons'
 $tableSource = if ($seasons) { 'code/bank3Cutscenes.s' } else { 'ages.s' }
 $triforceSource = if ($seasons) { 'bank3Cutscenes.data_5951' } else { 'bank3f.data_5951' }
 $inputSource = if ($seasons) { $tableSource } else { 'code/ages/cutscenes/bank10.s' }
-# The retail frontend is an application-owned state machine, but its actor
+# the retail frontend is an application-owned state machine, but its actor
 # compositions and ordered sequences are ROM data. Export only the records the
 # selected US dispatch reaches.
 $frontendBank3Path = Join-Path $Disassembly 'code\bank3Cutscenes.s'
@@ -189,7 +189,7 @@ function Read-FrontendSpecialObjectAnimation([string]$label) {
         $loopStart = @($matches | Where-Object { $_.Index -lt $target.Index }).Count
     } elseif (-not $loop.Success -and
         $matches[-1].Groups['parameter'].Value -eq 'ff') {
-        # Terminal special-object frames retain their last loaded graphics.
+        # terminal special-object frames retain their last loaded graphics.
         $loopStart = $matches.Count - 1
     }
     return @{
@@ -451,7 +451,7 @@ $frontendTimingRows = @(
     "title-sound-wait`t16`tcode/bank3Cutscenes.s:introCinematic_preTitlescreen_state1",
     "title-idle`t2400`tcode/bank3Cutscenes.s:intro_titlescreen_state0")
 if ($seasons) {
-    # Read the little-endian wait writes from the compiled Seasons routines.
+    # read the little-endian wait writes from the compiled Seasons routines.
     # LD HL,$cbb3; LD (HL),low; INC HL; LD (HL),high.
     $waits = foreach ($state in 0..1) {
         $label = "introCinematic_ridingHorse_state$state"

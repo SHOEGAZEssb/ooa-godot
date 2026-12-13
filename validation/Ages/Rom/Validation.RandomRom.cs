@@ -14,7 +14,7 @@ public sealed partial class ValidationRoot
         FailIf(!rom.Span.Slice(entry, signature.Length).SequenceEqual(signature),
             "getRandomNumber_noPreserveVars changed at clean-US $00:$0453.");
 
-        // A validation-owned caller records the routine's returned A/H/L at
+        // a validation-owned caller records the routine's returned A/H/L at
         // $c200-$c202. It performs no RNG arithmetic and leaves the seed bytes
         // untouched. This observes registers without runtime test hooks or
         // reflection into the instruction interpreter.
@@ -51,7 +51,7 @@ public sealed partial class ValidationRoot
             memory[rng2] = high;
             resultWrites = 0;
             random.RestoreState(initial with { Rng1 = low, Rng2 = high });
-            cpu.RunCall(caller); // Bounded instruction execution; no hardware clock drives gameplay.
+            cpu.RunCall(caller); // bounded instruction execution; no hardware clock drives gameplay.
             OracleRandomResult actual = random.Next();
             OracleRandomState after = random.CaptureState();
             var expected = new OracleRandomResult(memory[result], memory[result + 1], memory[result + 2]);

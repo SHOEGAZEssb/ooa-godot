@@ -89,7 +89,7 @@ public sealed partial class ValidationRoot
         Talk(0x2306);
         _dialogue.Close();
 
-        // Every proper subset of the returned bits shows only those carpenters.
+        // every proper subset of the returned bits shows only those carpenters.
         foreach (int mask in new[] { 0x04, 0x08, 0x10, 0x0c, 0x14, 0x18 })
         {
             _runtimeState.SetWramByte(data.Constant("found-address"), (byte)mask);
@@ -187,7 +187,7 @@ public sealed partial class ValidationRoot
                 _rooms.CurrentRoom.GetMetatile(new Vector2(x * 16 + 8, 0x68)) != 0x1e,
                 "GLOBALFLAG_SYMMETRY_BRIDGE_BUILT did not reconstruct the completed bridge.");
 
-        // Cancelling a partially played cutscene releases control, without saving completion.
+        // cancelling a partially played cutscene releases control, without saving completion.
         _saveData.SetGlobalFlag(data.Constant("bridge-flag"), false);
         Enter();
         StepRoomEventFrames(3);
@@ -236,7 +236,7 @@ public sealed partial class ValidationRoot
         catch (InvalidOperationException error) { rejected = error.Message.Contains("$9a", StringComparison.Ordinal); }
         FailIf(!rejected, "Carpenter missing-direction diagnostic lost source identity.");
 
-        // No executable movement commands remain in this fixture, and every
+        // no executable movement commands remain in this fixture, and every
         // unrelated command is reversed. Native facing must use graphics data.
         var commands = typeof(CarpenterDatabase).GetField("<Commands>k__BackingField",
             System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
@@ -278,7 +278,7 @@ public sealed partial class ValidationRoot
             }
             finally { npc.Free(); }
         }
-        // Publish a real landed Scent Seed in the item pass; FaceLink must
+        // publish a real landed Scent Seed in the item pass; FaceLink must
         // prefer it even when Link is on the opposite side of the carpenter.
         NpcCharacter actor = _entities.Entities<NpcCharacter>().First(n => n.Record.Id == 0x9a && n.Record.SubId == 0);
         actor.SetStatePosition(new Vector2(80, 88));

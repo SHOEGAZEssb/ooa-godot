@@ -145,7 +145,7 @@ public sealed class MapDataDatabase
             case 0: // Maku Tree advice.
                 return presentation.ResolveMakuAdviceTextId(group);
 
-            case 1: // Dungeon entrance name after entering it once.
+            case 1: // dungeon entrance name after entering it once.
                 int dungeon = (index >> 3) & 0x0f;
                 if (!_dungeonEntrances.TryGetValue(dungeon, out DungeonEntrance entrance))
                     throw new NotSupportedException($"{AssetRoot} code/bank2.s:mapMenu_dungeonEntranceText: unsupported selector ${dungeon:x2}.");
@@ -156,10 +156,10 @@ public sealed class MapDataDatabase
             case 2: // Moblin's Keep / ruins.
                 return (0x0300 | _popup.RuinsText) + (MoblinsKeepDestroyed(save) ? 0 : 1);
 
-            case 3: // Animal companion region.
+            case 3: // animal companion region.
                 return presentation.AnimalCompanionAreaTextId;
 
-            case 4: // Advance Shop text changes after it is visited.
+            case 4: // advance Shop text changes after it is visited.
                 return 0x0300 | (AdvanceShopVisited(rooms) ? _popup.VisitedShopText : _popup.ShopText);
 
             default:
@@ -286,7 +286,7 @@ public sealed class MapDataDatabase
     {
         int maximum = Game == OracleGame.Ages ? 6 : 7;
         if ((uint)selector > maximum) throw new ArgumentOutOfRangeException(nameof(selector));
-        if (!_substitutions.TryGetValue(selector, out List<MapSubstitution>? entries)) return; // Native empty selector $04.
+        if (!_substitutions.TryGetValue(selector, out List<MapSubstitution>? entries)) return; // native empty selector $04.
         foreach (MapSubstitution entry in entries)
         for (int y = 0; y < entry.Height; y++)
         for (int x = 0; x < entry.Width; x++)
@@ -301,6 +301,7 @@ internal readonly record struct DungeonEntrance(int Group, int Room, int Fallbac
 
 internal readonly record struct MapCell(int Text, int Popup);
 
+/// <summary>Retains the source textbox position with the resolved map message.</summary>
 public readonly record struct MapText(int TextId, string Message, int Position);
 internal readonly record struct MapGeometry(int Width, int Height, int StartX, int StartY, int PopupShiftX, int PopupShiftY);
 internal readonly record struct MapSubstitution(int Height, int Width, int Destination, int Source);

@@ -41,7 +41,7 @@ public sealed partial class ValidationRoot
             StepGameplayUpdates(80,Vector2.Zero,batched:batch,afterUpdate:()=>Compare());
             FailIf(!swapped || !released || boss.State!=10 || boss.ColorIndex!=1 || boss.Health!=7 || _player.IsUsingSwitchHook,
                 $"Long Hook must finish Plasmarine's position/color swap, fall to ground, restore state$0a and retain seven HP: swapped={swapped}, released={released}, state/sub={boss.State}/{boss.Substate}, HP/color={boss.Health}/{boss.ColorIndex}, Link={_player.Position}, hook={_entities.SwitchHook?.Item?.State}/{_entities.SwitchHook?.Item?.Position}, using={_player.IsUsingSwitchHook}.");
-            // Face the boss from the exchanged position and repeat after the
+            // face the boss from the exchanged position and repeat after the
             // complete handoff, without changing either collision geometry.
             StepGameplayUpdates(1,Vector2.Down,MenuRomActions(0x80),batched:batch,afterUpdate:()=>Compare(0,0x80,16));
             StepGameplayUpdates(1,Vector2.Zero,MenuRomActions(1),MenuRomActions(1),batch,()=>Compare(1));

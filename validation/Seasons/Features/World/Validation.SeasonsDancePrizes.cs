@@ -18,7 +18,7 @@ public sealed partial class ValidationRoot
                 if (prize.Kind == 4) s.Save.WriteField("wRickyState", 0x20);
                 if (prize.Kind == 5) { s.Save.SetLinkedGame(true); s.Memory.SetField("wIsLinkedGame", 1); }
                 if (prize.Kind == 7) foreach (int ring in new[] { 0x3e, 0x3d, 0x1f, 0x1a }) s.Inventory.GrantAppraisedRingForDebug(ring);
-                // Stage the documented post-win fade boundary; gameplay still owns script/treasure dispatch.
+                // stage the documented post-win fade boundary; gameplay still owns script/treasure dispatch.
                 var leader = s.Entities.EntityAdapters<SeasonsDanceRoomEntity>().Single(actor => actor.ReadByte(0x42) == 1);
                 leader.WriteByte(0x44, 5); leader.WriteByte(0x45, 2);
                 var seed = s.Random.CaptureState();

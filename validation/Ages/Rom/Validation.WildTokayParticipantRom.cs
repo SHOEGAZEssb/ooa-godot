@@ -24,7 +24,7 @@ public sealed partial class ValidationRoot
             FailIf(!meat.TryUseBracelet(_player,Vector2I.Zero)||!meat.TryUseBracelet(_player,Vector2I.Right),"Participant fixture must acquire and release its actual reserved Bracelet owner.");
             meat.UpdateBraceletChild(_player);
             F1Set(meat,"_z",-5*256);F1Set(meat.ReservedThrow!,"<Position>k__BackingField",new Vector2(24+delta,64));
-            // Initialize ITEM C before freezing it so the catch helper sees an independently
+            // initialize ITEM C before freezing it so the catch helper sees an independently
             // supplied rectangle at the inclusive $0a/$0b boundary. Full
             // moving ITEM C and game-loop handoffs are covered separately.
             _runtimeState.SetWramByte(0xcc8a,0x10);_runtimeState.SetWramByte(0xcfda,(byte)(0xd0+_entities.InteractionSlot(meat)));_runtimeState.SetWramByte(0xcfdb,0x45);

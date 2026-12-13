@@ -20,7 +20,7 @@ public partial class ValidationRoot
             FailIf(chest.PackedPosition!=0x57 || _entities.InteractionSlot(chest)<2 ||
                 !_entities.Entities<GroundButtonRoomEntity>().Select(b=>(b.SubId,b.PackedPosition)).SequenceEqual(new[]{(0x80,0x34),(0x81,0x3a),(0x82,0x74),(0x83,0x7a)}),
                 "Crown must place INTERAC$21:$17 at$57 and four source-ordered reusable buttons.");
-            // Isolate the consumer by holding text active and injecting its
+            // isolate the consumer by holding text active and injecting its
             // shared trigger input; this does not assert button reachability.
             var text=_entities.TextActiveSource;
             try

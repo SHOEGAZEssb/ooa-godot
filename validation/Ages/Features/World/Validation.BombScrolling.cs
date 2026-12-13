@@ -25,7 +25,7 @@ public sealed partial class ValidationRoot
                 bomb.State != BombState.Held || _inventory.Bombs != 0x09,
                 "ITEM$03 must complete its original lift before approaching the exit.");
 
-            // Declare a second, unheld child to exercise the complementary
+            // declare a second, unheld child to exercise the complementary
             // enabled=$01 -> $02 cleanup, independent of its creation parent.
             BombEffect unheld = _entities.Spawn<BombEffect>(new BombSpawn(
                 _player, new BombDatabase(AgesGameContent.AssetRoot).Data, 0, _ => { }));
@@ -47,7 +47,7 @@ public sealed partial class ValidationRoot
                 !_player.IsCarryingObject || _inventory.Bombs != 0x09,
                 "First arrival update must reattach the same live ITEM$03 without consuming ammo.");
 
-            // Repeat in the other direction with the same child, through the
+            // repeat in the other direction with the same child, through the
             // destination's real edge. No full room reset may replace it.
             for (int update = 0; !_transitions.ScrollActive && update < 32; update++)
                 StepGameplayUpdates(1, Vector2.Right, batched: batch);

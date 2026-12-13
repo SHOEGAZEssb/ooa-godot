@@ -62,7 +62,7 @@ public sealed partial class ValidationRoot
                 FailIf(rom[0xc5b0 + offset] != expected[offset],
                     $"{context}: loaded WRAM ${0xc5b0 + offset:x4} differs.");
         }
-        // The source checksum adds little-endian words, excludes its own two
+        // the source checksum adds little-endian words, excludes its own two
         // bytes, and retains a 16-bit sum. Independently re-sign bad signatures
         // so they reach the signature gate rather than failing the checksum.
         static void Sign(byte[] bytes)
@@ -75,7 +75,7 @@ public sealed partial class ValidationRoot
         }
         foreach (int slot in new[] { 0, 1, 2 })
         {
-            // Every byte is part of the native verification contract. Rotate
+            // every byte is part of the native verification contract. Rotate
             // bit masks to include both word halves and signature/checksum bytes.
             for (int offset = 0; offset < OracleSaveData.FileSize; offset++)
             {
@@ -99,12 +99,12 @@ public sealed partial class ValidationRoot
                 rom.LoadFile(slot);
                 CheckNativeLive(second, "Native signature rejection");
             }
-            // A checksum collision remains valid in the original; validation
+            // a checksum collision remains valid in the original; validation
             // must not invent semantic rejection for an otherwise intact image.
             byte[] collision = (byte[])first.Clone();
             collision[0x54c]++;
             collision[0x54e]--;
-            collision[0x54f]--; // Borrow: $0000 - 1 is $ffff, not $00ff.
+            collision[0x54f]--; // borrow: $0000 - 1 is $ffff, not $00ff.
             FailIf(!OracleSaveData.TryDeserialize(collision, OracleGame.Ages, out _), "The native additive checksum collision was rejected.");
             Copies(slot, collision, second);
             rom.LoadFile(slot);
@@ -149,7 +149,7 @@ public sealed partial class ValidationRoot
                     FailIf(OracleSaveData.TryDeserialize(nativeResult, OracleGame.Ages, out _) || !rejected,
                         "Both invalid copies must be rejected without inventing a new-save fallback.");
                 }
-                // Filesystem reads select the native valid image without an
+                // filesystem reads select the native valid image without an
                 // implicit explicit-save transaction or state migration.
                 FailIf(!File.ReadAllBytes(path).SequenceEqual(primary) ||
                     !File.ReadAllBytes(path + ".bak").SequenceEqual(backup),

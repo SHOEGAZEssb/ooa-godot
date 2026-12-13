@@ -11,7 +11,7 @@ public sealed partial class ValidationRoot
         {
             ReinitializeGameplayForValidation(); LoadValidationRoom(4, 0xa1); _entities.Clear();
             _inventory.EquipA(0); _inventory.EquipB(0); _player.WarpTo(new(24, 24));
-            // Declare a collision-safe floor to isolate two simultaneous seed
+            // declare a collision-safe floor to isolate two simultaneous seed
             // contacts, not natural retail-room saturation or enemy placement.
             FillValidationRoom(0x0c, width: 15, height: 11);
             var database = EnemyDatabase.For(AgesGameContent.AssetRoot);

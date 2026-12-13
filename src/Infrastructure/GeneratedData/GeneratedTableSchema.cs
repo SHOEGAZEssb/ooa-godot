@@ -4,10 +4,7 @@ using System.Text;
 
 namespace Oracles;
 
-/// <summary>
-/// Declares the complete top-level shape and key contract of one generated TSV.
-/// Nested domain encodings remain owned by their typed database.
-/// </summary>
+/// <summary>Defines one TSV's shape and keys. Typed databases validate nested encodings.</summary>
 internal sealed class GeneratedTableSchema : IEquatable<GeneratedTableSchema>
 {
     private readonly int _hashCode;

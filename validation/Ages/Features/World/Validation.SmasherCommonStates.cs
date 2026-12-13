@@ -24,7 +24,7 @@ public sealed partial class ValidationRoot
             Vector2 ballPosition = ball.Position, parentPosition = parent.Position;
             ball.Counter1 = parent.Counter1 = 37;
             int ballZ = ball.ZFixed, parentZ = parent.ZFixed;
-            // Native commonState jump table: RET, with the even-frame ball
+            // native commonState jump table: RET, with the even-frame ball
             // timer executed before dispatch. Two updates consume one tick.
             Step(2);
             FailIf(ball.State != nativeState || parent.State != nativeState ||

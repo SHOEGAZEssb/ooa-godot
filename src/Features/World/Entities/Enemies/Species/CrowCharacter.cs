@@ -30,6 +30,7 @@ public partial class CrowCharacter : EnemyCharacter, ITerrainShadowSource
 
     public CrowRecord Record { get; private set; }
     internal bool DeletedOutOfBounds { get; private set; }
+    /// <inheritdoc/>
     public override Rect2 CollisionBounds => CollisionEnabled && !IsDead
         ? new Rect2(
             Position - new Vector2(Record.CollisionRadiusX, Record.CollisionRadiusY),

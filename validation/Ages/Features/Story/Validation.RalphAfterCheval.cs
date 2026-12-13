@@ -96,7 +96,7 @@ public sealed partial class ValidationRoot
             $"blocks={roomEvent.BlocksGameplay}, menus={roomEvent.MenusDisabled}, " +
             $"link={_player.CutsceneControlled}).");
 
-        // Source substate 0 calls interactionAnimate both before and after the
+        // source substate 0 calls interactionAnimate both before and after the
         // script. Including state 0's two calls, frame 0 lasts seven ordinary
         // event updates and changes on the next call pair.
         StepRoomEventFrames(5);

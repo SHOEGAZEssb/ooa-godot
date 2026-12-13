@@ -1,10 +1,7 @@
 
 namespace Oracles;
 
-/// <summary>
-/// Original WRAM state outside the serialized $c5b0-$caff file image. These
-/// values live for one gameplay session and are intentionally not saved.
-/// </summary>
+/// <summary>Session WRAM outside the serialized $c5b0-$caff file image.</summary>
 public sealed class OracleRuntimeState
 {
     internal OracleGame Game { get; }
@@ -16,7 +13,7 @@ public sealed class OracleRuntimeState
     internal ulong MenuDisabledWriteVersion { get; private set; }
     internal ulong ScreenTransitionsDisabledWriteVersion { get; private set; }
     internal ulong LinkCollisionsAndMenuDisabledWriteVersion { get; private set; }
-    // Clock ticks do not invalidate NPC story-state bindings.
+    // clock ticks do not invalidate NPC story-state bindings.
     internal byte FrameCounter
     {
         get => _wram[FieldAddress("wFrameCounter") - WramStart];
@@ -101,10 +98,13 @@ public sealed class OracleRuntimeState
         return _wram[address - WramStart];
     }
 
+    /// <summary>
+    /// Even same-value writes to disable gates advance their versions so cancellation can detect later
+    /// owners.
+    /// </summary>
     public void SetWramByte(int address, byte value)
     {
         ValidateAddress(address);
-        // Cancellation must observe later writers even when the byte is unchanged.
         if (address == _objectsDisabledAddress) ObjectsDisabledWriteVersion++;
         if (address == _menuDisabledAddress) MenuDisabledWriteVersion++;
         if (address == _screenTransitionsDisabledAddress) ScreenTransitionsDisabledWriteVersion++;

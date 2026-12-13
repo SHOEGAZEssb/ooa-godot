@@ -7,7 +7,7 @@ public partial class ValidationRoot
     {
         var programs = new MovingPlatformDatabase(AgesGameContent.AssetRoot);
         int fixture = 0;
-        // Six mainData.s placements, plus the distinct dungeon1 programs.
+        // six mainData.s placements, plus the distinct dungeon1 programs.
         foreach (var c in new[] {
             (Room:0x6c,Sub:0x03,X:160,Y:88,Dungeon:4), (Room:0x6c,Sub:0x08,X:104,Y:40,Dungeon:4),
             (Room:0x74,Sub:0x11,X:112,Y:64,Dungeon:4), (Room:0x75,Sub:0x1a,X:168,Y:40,Dungeon:4),
@@ -56,7 +56,7 @@ public partial class ValidationRoot
             var instrument = _entities.PlayingInstrumentSource;
             try
             {
-                // Declare the instrument's publication; its parent/menu is
+                // declare the instrument's publication; its parent/menu is
                 // separately ROM-backed. Waiting remains eligible; moving holds.
                 _entities.PlayingInstrumentSource = () => instrumentPublication; instrumentPublication = 1;
                 Step(8); int counter = platform.Counter; Vector2 point = platform.PrecisePosition;

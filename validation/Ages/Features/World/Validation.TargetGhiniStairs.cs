@@ -33,7 +33,7 @@ public sealed partial class ValidationRoot
             FailIf(script.Step != 1 || _entities.RoomEnemyCount != 4 || _saveData.HasRoomFlag(5, 0x9b, 0x80) ||
                 _currentRoom.GetPackedStorageMetatile(0x18) != initialTile || _sound.PlayRequestsFor(SoundId.SndSolvePuzzle) != 0,
                 $"5:9b idle entry must never satisfy checknoenemies, reveal stairs or play SND_SOLVEPUZZLE: script={script.Step}, count={_entities.RoomEnemyCount}, flags={_saveData.GetRoomFlags(5, 0x9b):x2}, tile={_currentRoom.GetPackedStorageMetatile(0x18):x2}/{initialTile:x2}, cues={_sound.PlayRequestsFor(SoundId.SndSolvePuzzle)}.");
-            // Cancelling the still-waiting script by leaving must not publish
+            // cancelling the still-waiting script by leaving must not publish
             // a delayed completion, and returning must reconstruct the roster.
             LoadValidationRoom(5, 0x9a); Step(4); Enter(); Step(40);
             script = _entities.Entities<DungeonTileScriptRoomEntity>().Single();

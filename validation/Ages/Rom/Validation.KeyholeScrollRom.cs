@@ -11,7 +11,7 @@ public partial class ValidationRoot
         foreach (bool batch in RomHostSchedules(fixture++))
         {
             ReinitializeGameplayForValidation();
-            // Deliberately oppose the source record's room flag and the live
+            // deliberately oppose the source record's room flag and the live
             // destination flag. getThisRoomFlags reads active room identity.
             _saveData.SetRoomFlag(row.Group,row.Room,OracleSaveData.RoomFlag80,!completed);
             _saveData.SetRoomFlag(4,0xa6,OracleSaveData.RoomFlag80,completed);
@@ -25,7 +25,7 @@ public partial class ValidationRoot
             rom.InitializeLinkGameplay(); rom.InitializeLinkWalkingAnimation();
             StepSomariaMotionRom(rom,9,batch,8);
             FailIf(!database.TryGet(row.Group,row.Room,out var source),"Expected one of the original placed keyhole controllers.");
-            // Declare a pending outgoing owner after the final object pass.
+            // declare a pending outgoing owner after the final object pass.
             // Incoming parsing and scroll coordinates have separate coverage.
             var controller = new KeyholeControllerRoomEntity(source,_saveData,_rooms);
             _entities.AddEntity(controller);

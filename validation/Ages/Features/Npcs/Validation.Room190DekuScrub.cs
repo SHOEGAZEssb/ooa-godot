@@ -49,7 +49,7 @@ public sealed partial class ValidationRoot
                 npc.CurrentAnimationOpaquePixels == 0 || !_entities.BlocksLink(npc.Position),
                 "Room 1:90 Deku Scrub $d6:$00 lost linked-only admission, sprite, or collision.");
 
-            // Exact native distance boundary: the source compares the sum of
+            // exact native distance boundary: the source compares the sum of
             // high-byte X/Y differences with $20, excluding equality.
             Vector2 boundary = FindOpenPositionAtManhattanDistance(npc.Position, 0x20);
             _player.WarpTo(boundary);

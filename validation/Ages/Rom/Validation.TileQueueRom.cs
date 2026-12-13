@@ -29,7 +29,7 @@ public sealed partial class ValidationRoot
             }
             rom.Drain((byte)mode); queue.UpdateGraphics((byte)mode, drawn.Add);
             Compare();
-            // Fill after the drain to exercise wrapped allocation and rejection.
+            // fill after the drain to exercise wrapped allocation and rejection.
             for (int i = 0; i < 33; i++)
             {
                 byte tile = (byte)(0x80 + i);

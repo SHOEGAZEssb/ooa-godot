@@ -1,7 +1,6 @@
 namespace Oracles;
 
-// Session bundle of save-independent source tables; immutable catalogs may be
-// shared. No room identity, palette, live tile state, save reference or RNG lives here.
+/// <summary>Shareable immutable tables exclude live room, palette, save and RNG state.</summary>
 public sealed class AgesRoomSessionResources
 {
     internal SingleTileChangeDatabase SingleTileChanges { get; } = new(AgesGameContent.AssetRoot);

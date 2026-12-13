@@ -76,7 +76,7 @@ public sealed partial class ValidationRoot
                 var native = new BraceletRom(s.Room, s.Link.PrecisePosition, ObjectDirection.Down,
                     s.Inventory.ActiveRing, game: OracleGame.Seasons);
                 native.LoadSave(s.Save);
-                // The native fixture begins at object parsing, after room entry
+                // the native fixture begins at object parsing, after room entry
                 // marks the current map visited. Indoor portals flag a different map.
                 if (!entrance.HasValue) initialFlags |= OracleSaveData.RoomFlagVisited;
                 native.SetNativeByte(flags, initialFlags);
@@ -130,7 +130,7 @@ public sealed partial class ValidationRoot
                 s.Save.HasRoomFlag(overworld, garden, discovered) || s.Save.HasRoomFlag(overworld, west, discovered),
                 $"Expected a covered outgoing portal at $0:9a:$33 while scrolling into $0:99, got ${s.RoomId:x2} at {s.Link.Position}.");
 
-            // Stage a reveal only in the outgoing layout after the session has
+            // stage a reveal only in the outgoing layout after the session has
             // switched rooms. The normal scroll dispatcher must run the actor.
             source.SetPositionTileAndCollision(PackedPosition(position), exposed, null, (long)s.AnimationTicks);
             app.Step(1, Vector2.Zero);
@@ -269,7 +269,7 @@ public sealed partial class ValidationRoot
             {
                 var s = root._seasonsGameplay!;
                 s.DebugTravel(0, 0x9a); s.Link.WarpTo(new(104,56));
-                // Stage only the source request: physical portal approach is covered above.
+                // stage only the source request: physical portal approach is covered above.
                 s.Transitions.ApplyWarp(s.Link, new(0,0x9a,0x33,0,8,1,6,0,0,1,DestinationIsIndex:true));
                 new ApplicationValidationFixture(root).Step(updates,Vector2.Zero,batched:batched);
                 FailIf(!s.Link.SubrosiaWarpActive,"Cancellation fixture must retain the pending/source/arrival warp owner.");

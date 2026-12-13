@@ -37,7 +37,7 @@ public sealed partial class ValidationRoot
                 }
             }
 
-            // Exercise the source gate on the real entrance actors, then
+            // exercise the source gate on the real entrance actors, then
             // cancellation/re-entry so stale non-solid actors cannot survive.
             ReinitializeGameplayForValidation();
             _inventory.GiveTreasure(TreasureId.MysterySeeds, 0x20);

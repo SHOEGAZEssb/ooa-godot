@@ -67,7 +67,7 @@ public sealed partial class ValidationRoot
                     var reference = seasons ? new SeasonsFeatherRom(rooms.CurrentRoom,takeoff,level,primary) : null;
                     bool eligible = seasons && level == 2, parent = eligible, gliding = false, airborne = true;
                     int z = 0, speed = -0x1e0, phase = 0, counter = 9, updates = 0;
-                    // Independent source arithmetic: featherParent runs before
+                    // independent source arithmetic: featherParent runs before
                     // linkUpdateInAir, which integrates old speed then gravity.
                     while (airborne && updates < 100)
                     {
@@ -161,7 +161,7 @@ public sealed partial class ValidationRoot
                             string.Join(',',audit.Requests.Select(id => $"${id:x2}")) + " ROM=" +
                             string.Join(',',reference.Sounds.Select(id => $"${id:x2}")));
                     app.Step(2,Vector2.Zero,batched:batched);
-                    // Re-entry and room replacement must clear the retained Cape bits.
+                    // re-entry and room replacement must clear the retained Cape bits.
                     int repeated = 0;
                     app.Step(27,Vector2.Zero,held:[action],pressed:[action],batched:batched,afterUpdate:() =>
                     {
@@ -185,7 +185,7 @@ public sealed partial class ValidationRoot
                     player.WarpTo(takeoff);
                     app.Step(1,Vector2.Zero,batched:batched);
                     var reference = new SeasonsFeatherRom(rooms.CurrentRoom,takeoff,2,true);
-                    // Inject repeated allocation edges to isolate native pool
+                    // inject repeated allocation edges to isolate native pool
                     // saturation, independently of the joypad edge producer.
                     for (int edge = 0; edge < 3; edge++)
                     {

@@ -98,7 +98,7 @@ public sealed partial class ValidationRoot
                 app.Step(1, Vector2.Zero, batched: batched);
                 session.Link.WarpTo(new(80.25f, 80.5f));
                 session.Link.BeginCutsceneControl();
-                // Declared stationary parent isolates INTERAC$94's native states.
+                // declared stationary parent isolates INTERAC$94's native states.
                 session.Memory.SetField("wDisabledObjects", 0x20);
                 var native = new BraceletRom(session.Room, session.Link.PrecisePosition, 2, 0xff, game: OracleGame.Seasons);
                 native.LoadSave(session.Save);

@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-// Each host retains one original interaction slot. The shared bytes live in
+// each host retains one original interaction slot. The shared bytes live in
 // OracleRuntimeState; room cancellation must not clear the WRAM union.
 internal sealed class GoronCaveEvent(RoomEventContext context) : IRoomEvent, IRoomEntryEvent,
     IUpdatesDuringDialogueRoomEvent
@@ -48,7 +48,7 @@ internal sealed class GoronCaveEvent(RoomEventContext context) : IRoomEvent, IRo
     }
     internal void InitializeDuringTransition()
     {
-        // State-zero interactions remain eligible while ordinary updates are
+        // state-zero interactions remain eligible while ordinary updates are
         // frozen. Visit native slots so later-slot children initialize once in
         // this pass too; no initialized script or animation advances here.
         for(int slot=2;slot<16;slot++)

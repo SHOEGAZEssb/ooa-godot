@@ -58,7 +58,7 @@ public sealed partial class ValidationRoot
             FailIf(!entrance.Finished || !_saveData.HasRoomFlag(1, 0x8c, 0x80),
                 "Clean-ROM $dc:$0e comparison must include completion and the following player updates.");
         }
-        // Supplement the gameplay route with bounded original updateInteractions
+        // supplement the gameplay route with bounded original updateInteractions
         // execution for checkLinkVulnerable's independent gate inputs. These
         // fixtures deliberately avoid Link's earlier pass clearing var2a.
         foreach (var gate in new (string Field, object Value, int Address, byte Native, bool Blocked)[]

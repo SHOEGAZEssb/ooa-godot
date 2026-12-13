@@ -28,7 +28,7 @@ public partial class ValidationRoot
             var preloadedController = PlacedController();
             var active = (List<IRoomEntity>)typeof(RoomEntityManager).GetField("_activeEntities",flags)!.GetValue(_entities)!;
             active.Remove(preloadedController); active.Insert(0,preloadedController);
-            // Reproduce the source object-stream relationship: controller
+            // reproduce the source object-stream relationship: controller
             // first, sentinel later. Native dispatch still runs ENEMY first.
             typeof(RoomEntityManager).GetMethod("PrepareIncomingEntitiesForScreenTransition",flags)!.Invoke(_entities,[_player]);
             FailIf(_entities.Entities<SmogCharacter>().Single().State != 8 ||
@@ -44,7 +44,7 @@ public partial class ValidationRoot
             try
             {
                 _entities.TextActiveSource = () => true;
-                signal.Clear(); // Isolate completion of the already-tested shutter signal.
+                signal.Clear(); // isolate completion of the already-tested shutter signal.
                 Step();
                 var intro = _entities.Entities<SmogCharacter>().Single(enemy => enemy.SubId == 0);
                 FailIf(controller.Controller.State != 1 || intro.State != 0 || _entities.RoomEnemyCount != 2,

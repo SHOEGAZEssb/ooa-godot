@@ -24,7 +24,7 @@ public partial class ValidationRoot
             Vector2 center = new((c.Packed&15)*16+8,(c.Packed>>4)*16+8);
             Vector2 inward = c.Sub == 0x11 ? Vector2.Right : Vector2.Down;
             if (entered) _currentRoom.SetPositionTileAndCollision(center,0xa0,0,0);
-            // Declared completed entry substitution. Whole scroll/preload
+            // declared completed entry substitution. Whole scroll/preload
             // has separate ROM coverage; walk out through unchanged floor.
             Vector2 start = center+inward*(entered ? 0 : 16)+new Vector2(0.25f,0.5f);
             _player.WarpTo(start); _player.Face((Vector2I)inward);
@@ -43,7 +43,7 @@ public partial class ValidationRoot
             rom.Word(0xd00a,(int)(start.Y*256)); rom.Word(0xd00c,(int)(start.X*256));
             rom.InitializeLinkGameplay(); rom.InitializeLinkWalkingAnimation();
             rom[0xffac] = (byte)cameraX;
-            if (c.Group == 5) rom[0xd009] = 0; // Full room load resets the underwater convergence angle.
+            if (c.Group == 5) rom[0xd009] = 0; // full room load resets the underwater convergence angle.
             rom[0xd240] = 1; rom[0xd241] = 0x1e; rom[0xd242] = (byte)c.Sub; rom[0xd24b] = (byte)c.Packed;
             rom[0xcc21] = (byte)center.Y; rom[0xcc22] = (byte)center.X;
             rom[0xcc23] = c.Sub == 0x11 ? (byte)1 : (byte)2; rom[0xcfc0] = 0xa4;
@@ -84,17 +84,17 @@ public partial class ValidationRoot
                 });
             }
             Step(3);
-            // Declared same-page Smog $47 write, after native script setup.
+            // declared same-page Smog $47 write, after native script setup.
             // The actual cloud allocation/merge history is a separate fixture.
             _entities.InteractionSlots.WriteCounter2(_entities.InteractionSlot(door.Node), 3);
             rom[0xd247] = 3;
             _dialogue.ShowGameplayMessage("Entrance script pause",120); rom[0xcba0] = 1;
             Step(3); _dialogue.Close(); rom[0xcba0] = 0;
-            Step(3); // Two zero-speed publications, then the no-motion 1->0 yield.
+            Step(3); // two zero-speed publications, then the no-motion 1->0 yield.
             if (c.Group == 5)
                 for (int stroke = 0; !door.Finished && stroke < 16; stroke++)
                 {
-                    Step(4,16); Step(); // Release/repress renews the native Mermaid impulse.
+                    Step(4,16); Step(); // release/repress renews the native Mermaid impulse.
                 }
             else Step(32,8);
             Step(8);

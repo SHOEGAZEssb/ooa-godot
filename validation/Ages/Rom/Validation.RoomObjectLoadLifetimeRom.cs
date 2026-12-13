@@ -51,7 +51,7 @@ public sealed partial class ValidationRoot
                         native[0xd040 + slot * 256] = 1;
                         _entities.Spawn<NpcCharacter>(new CutsceneNpcSpawn(data.CreateSoldierRecord(), $"Occupied${slot:x2}"));
                     }
-                native.Call(0x5872, 0x12); // Actual runRoomSpecificCode group/room dispatch.
+                native.Call(0x5872, 0x12); // actual runRoomSpecificCode group/room dispatch.
                 roomEvent.Start(_rooms.CurrentRoom);
                 bool allocated = seeds && !completed && !full;
                 FailIf(_runtimeState.ReadField("wcc05") != native[0xcc05] ||

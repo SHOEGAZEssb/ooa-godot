@@ -176,7 +176,7 @@ public sealed partial class ValidationRoot
                 _player.WarpTo(new(24, 24));
                 Step(3);
                 var soldier = _entities.Entities<BallChainSoldierCharacter>().Single();
-                soldier.InvincibilityCounter = 127; // Isolate the part from its owner's collision row.
+                soldier.InvincibilityCounter = 127; // isolate the part from its owner's collision row.
                 var head = _entities.Entities<SpikedBallPart>().Single(p => p.SubId == 0);
                 if (full)
                     while (_entities.InteractionSlotAvailable)

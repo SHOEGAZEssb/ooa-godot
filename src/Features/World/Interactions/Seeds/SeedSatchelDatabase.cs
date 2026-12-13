@@ -85,6 +85,7 @@ public sealed class SeedSatchelDatabase
     public SeedRecord Mystery => _records[0x24];
 }
 
+/// <summary>Launch kind determines child motion even when the parent actions share item IDs and graphics.</summary>
 public readonly record struct SeedRecord(string AssetRoot, int ParentItem, int SeedItem, int TreasureId, string Sprite, int TileBase, int Palette, int Collision, int CollisionRadiusY, int CollisionRadiusX, int Damage, int InitialZ, int SpeedZ, int Gravity, int SpeedRaw, Vector2I UpOffset, Vector2I RightOffset, Vector2I DownOffset, Vector2I LeftOffset, int LinkFrames, string FlameSprite, int FlameTileBase, int FlameOamFlags, int FlameCounter, int LandingSound, int FlameSound, string Animation, int CollisionEffectTileBase, int CollisionEffectOamFlags, int CollisionEffectCounter, int CollisionEffectSound, string EffectAnimation, int InitialBounces, int GaleOutdoorsMask, string Source)
 {
     public int FlamePalette => FlameOamFlags & 0x07;

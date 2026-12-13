@@ -63,7 +63,7 @@ public sealed partial class ValidationRoot
             Step();
             FailIf(!seed.Finished || _entities.HasActiveShooterSeed, "The terminal $ff frame must delete the seed and release Shooter ownership.");
 
-            // Shoot the first native 4:6e Gibdo from a clear floor position;
+            // shoot the first native 4:6e Gibdo from a clear floor position;
             // retain its original spawn, movement, RNG, and collision geometry.
             _seedShooter.InterruptShooter();
             LoadValidationRoom(4, 0x6e);
@@ -102,12 +102,12 @@ public sealed partial class ValidationRoot
             seed = _entities.Entities<EmberSeedEffect>().Single(s => !s.Finished);
             FailIf(seed.State != EmberState.Flying || _inventory.PegasusSeeds != 0x17,
                 $"Repeat shot initialization: batch={batch}, state={seed.State}, frame={seed.ElapsedFrames}, seeds={_inventory.PegasusSeeds:x2}, pos={seed.Position}.");
-            // Unsigned source comparison (enemyZ-itemZ+7)<14 accepts
+            // unsigned source comparison (enemyZ-itemZ+7)<14 accepts
             // differences -7..+6. Exercise its lower boundary with XY overlap.
             gibdo.ZFixed = -10 * 256;
             for (int i = 0; seed.Position.Y > gibdo.Position.Y + 4 && i < 20; i++)
             {
-                // Hold this controlled collision-height boundary while the
+                // hold this controlled collision-height boundary while the
                 // real stunned actor now integrates its source gravity.
                 gibdo.ZFixed = -10 * 256;
                 typeof(GibdoCharacter).GetField("_speedZ", flags)!.SetValue(gibdo, 0);

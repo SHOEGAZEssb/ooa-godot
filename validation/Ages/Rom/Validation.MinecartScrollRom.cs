@@ -18,7 +18,7 @@ public partial class ValidationRoot
             LoadValidationRoom(4,c.Room); _entities.Clear();
             _inventory.EquipA(0); _inventory.EquipB(0);
             Vector2 start = new(c.X,c.Y);
-            // Declare a mounted cart on the original edge track. The
+            // declare a mounted cart on the original edge track. The
             // reachable mounting producer has separate native coverage.
             ResetMinecartsForValidation(_runtimeState,[]);
             MinecartValidationView.PrepareMountedBody(_runtimeState, start, c.Direction);
@@ -49,7 +49,7 @@ public partial class ValidationRoot
             int update = 0;
             void Compare(string stage)
             {
-                // World positions may cross zero; native XY wraps in its
+                // world positions may cross zero; native XY wraps in its
                 // unsigned 16-bit fixed-point storage during that same exit.
                 static Vector2 NativePoint(Vector2 point) => new(
                     ((int)(point.X*256)&0xffff)/256f,((int)(point.Y*256)&0xffff)/256f);
@@ -80,7 +80,7 @@ public partial class ValidationRoot
             var scroll = new ScrollRom(true,c.Direction,rom.Word(0xd00c),rom.Word(0xd00a),unique,sourceUnique);
             scroll[0xcc2c] = 0xd1; scroll[0xcc39] = 4;
             for (int address = 0xd000; address < 0xd140; address++) scroll[address] = rom[address];
-            // Execute original incoming substitutions/parser/state0. Enemy
+            // execute original incoming substitutions/parser/state0. Enemy
             // dispatch/pixels are excluded from this companion handoff check.
             rom.SetOutgoingInteractions(); rom.ClearRoomVariables(scrolling:true); rom.CopyRoom(_currentRoom);
             for (int packed = 0; packed < 0xb0; packed++)

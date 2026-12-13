@@ -1,6 +1,7 @@
 
 namespace Oracles;
 
+/// <summary>Reads advice and markers from live save and inventory state belonging to the same game.</summary>
 public sealed class MapPresentationState
 {
     private readonly OracleSaveData _save;
@@ -21,6 +22,7 @@ public sealed class MapPresentationState
     public int AnimalCompanionAreaTextId =>
         MapDataDatabase.For(_inventory.AssetRoot).CompanionAreaText(AnimalCompanion);
 
+    /// <summary>Only Ages groups 0 and 1 can match. Ignore the room output on a miss.</summary>
     public bool TryGetTimePortalRoom(int group, out int room)
     {
         if (group is not (0 or 1)) throw new ArgumentOutOfRangeException(nameof(group));
@@ -28,6 +30,7 @@ public sealed class MapPresentationState
         return _save.Game == OracleGame.Ages && _save.TimePortalGroup == group;
     }
 
+    /// <summary>Progress flags select between introductory text and saved advice for the requested era.</summary>
     public int ResolveMakuAdviceTextId(int group)
     {
         if (group is not (0 or 1)) throw new ArgumentOutOfRangeException(nameof(group));

@@ -48,7 +48,7 @@ public sealed partial class ValidationRoot
                 StepGameplayUpdates(13, Vector2.Zero, batched: batched);
                 FailIf(!_player.IsCarryingObject || _player.BraceletLiftCollisionsDisabled,
                     $"Bracelet bounce fixture failed to lift the reachable Smasher ball: Link={_player.Position}, ball={ball.Position}, state={ball.State}:{ball.GrabSubstate}.");
-                // Carry into open floor before throwing. The later native
+                // carry into open floor before throwing. The later native
                 // enemy wall/rebound handler runs; boss contact is excluded
                 // by the declared parent invincibility below.
                 StepGameplayUpdates(24, Vector2.Right, batched: batched);
@@ -62,7 +62,7 @@ public sealed partial class ValidationRoot
                 int update = 0;
                 void Compare()
                 {
-                    // Execute the original later enemy pass as well: its
+                    // execute the original later enemy pass as well: its
                     // dropped-angle/wall rebound can change reserved C.angle.
                     rom.Update(updateEnemies: true);
                     bool active = adapter.ReservedBraceletChildActive;

@@ -10,7 +10,7 @@ runs:
     - name: Set up .NET 10
       uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
       with:
-        # Exact versions bypass the broken aka.ms download redirect.
+        # pin versions to bypass the aka.ms redirect.
         dotnet-version: 10.0.405
 
     - name: Set up ROM build environment
@@ -31,7 +31,7 @@ runs:
       env:
         OOA_ROM_BUILD_BASH: ${{ steps.msys2.outputs.msys2-location }}/usr/bin/bash.exe
       run: |
-        # Later imports and verification workers must use this prepared MSYS2.
+        # import and verification workers must reuse this MSYS2 installation.
         "OOA_ROM_BUILD_BASH=$env:OOA_ROM_BUILD_BASH" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
         . ./tools/Resolve-OracleRom.ps1
         $rom = Resolve-OracleRom -LockTimeoutSeconds 0

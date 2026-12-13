@@ -140,7 +140,7 @@ public sealed partial class ValidationRoot
         FailIf(!raft.LinkRiding,
             "Room 1:a7 INTERAC_RAFT $e6:$02 could not be remounted.");
 
-        // Source setObjectsEnabledTo2 retains the outgoing enabled03 slot.
+        // source setObjectsEnabledTo2 retains the outgoing enabled03 slot.
         // Exercise actual $1:a6 -> $a7 parsing/scrolling with that live owner.
         LoadValidationRoom(1, 0xa6);
         raft = _entities.Entities<RaftRoomEntity>().Single();
@@ -298,7 +298,7 @@ public sealed partial class ValidationRoot
             samples.Count != 2 || samples.Any(alpha =>
                 !Mathf.IsEqualApprox(alpha,
                     whiteFlashUpdates.Contains(update) ? 1.0f : 0.0f)));
-        // Native counter1 is shared by script waits and the later handler.
+        // native counter1 is shared by script waits and the later handler.
         // The independent ROM comparison checks these boundaries, including
         // the last strike's single debris before its ten-update warp handoff.
         FailIf(

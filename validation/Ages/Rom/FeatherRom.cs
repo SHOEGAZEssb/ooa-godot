@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-// Bounded clean-US Link state dispatch. Parent allocation, terrain, gravity,
+// bounded clean-US Link state dispatch. Parent allocation, terrain, gravity,
 // rising/descending movement and landing execute original instructions.
 internal sealed class FeatherRom
 {

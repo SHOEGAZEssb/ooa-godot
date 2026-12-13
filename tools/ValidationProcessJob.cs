@@ -6,9 +6,10 @@ using Microsoft.Win32.SafeHandles;
 
 namespace OracleValidation
 {
-    // Windows applies the job at process creation, before the console wrapper
-    // can launch Godot. Descendants share its lifetime without CPU or memory caps.
-    // https://devblogs.microsoft.com/oldnewthing/20230209-00/?p=107812
+    /// <summary>
+    /// Closing the Windows job terminates its workers and descendants without imposing CPU or memory
+    /// limits.
+    /// </summary>
     public sealed class ValidationProcessJob : IDisposable
     {
         private readonly SafeFileHandle job;
@@ -20,7 +21,7 @@ namespace OracleValidation
             try
             {
                 var limits = new ExtendedLimits();
-                limits.Basic.LimitFlags = 0x2000; // Kill on close; preserve inherited priority.
+                limits.Basic.LimitFlags = 0x2000; // kill on close; preserve inherited priority.
                 SetInformation(9, limits);
             }
             catch { job.Dispose(); throw; }
@@ -37,6 +38,8 @@ namespace OracleValidation
             }
         }
 
+        /// <summary>Assigns the job before the console wrapper can spawn Godot.</summary>
+        /// <remarks>See <see href="https://devblogs.microsoft.com/oldnewthing/20230209-00/?p=107812">creation attributes</see>.</remarks>
         public WorkerProcess Start(string executable, string arguments, string directory, string stdout, string stderr)
         {
             var security = new SecurityAttributes { Length = Marshal.SizeOf(typeof(SecurityAttributes)), InheritHandle = 1 };
@@ -72,8 +75,6 @@ namespace OracleValidation
                     if (!CreateProcess(executable, new StringBuilder("\"" + executable + "\" " + arguments),
                         IntPtr.Zero, IntPtr.Zero, true, 0x08080000, IntPtr.Zero, directory, ref startup, out created))
                         throw new Win32Exception();
-                    // Retain the creation handle so status remains readable
-                    // even when the worker exits immediately.
                     CloseHandle(created.Thread);
                     return new WorkerProcess(created.Process, created.Id);
                 }
@@ -88,6 +89,7 @@ namespace OracleValidation
             }
         }
 
+        /// <summary>Retains the creation handle so exit status survives immediate termination.</summary>
         public sealed class WorkerProcess : IDisposable
         {
             private readonly SafeFileHandle creationHandle;
@@ -106,6 +108,7 @@ namespace OracleValidation
                     return result == 0;
                 }
             }
+            /// <summary>Read after exit to avoid the Windows STILL_ACTIVE value.</summary>
             public int ExitCode
             {
                 get { uint code; if (!GetExitCodeProcess(creationHandle, out code)) throw new Win32Exception(); return unchecked((int)code); }
@@ -114,9 +117,11 @@ namespace OracleValidation
             {
                 if (WaitForSingleObject(creationHandle, 0xffffffff) == 0xffffffff) throw new Win32Exception();
             }
+            /// <inheritdoc/>
             public void Dispose() { creationHandle.Dispose(); }
         }
 
+        /// <inheritdoc/>
         public void Dispose() { job.Dispose(); }
 
         private void SetInformation<T>(int kind, T value) where T : struct

@@ -29,7 +29,7 @@ internal sealed class CutsceneSpriteRenderer
         int objectY,
         int objectX)
     {
-        // Lower OAM indices cover higher indices, so compose in reverse.
+        // lower OAM indices cover higher indices, so compose in reverse.
         for (int index = frame.Parts.Length - 1; index >= 0; index--)
         {
             ObjectSpritePart part = frame.Parts[index];
@@ -94,7 +94,7 @@ internal sealed class CutsceneSpriteRenderer
         int x,
         int y)
     {
-        // Imported partial-load frames use absolute source tiles, which may
+        // imported partial-load frames use absolute source tiles, which may
         // exceed $ff (the flute starts at $118). Only clear the 8x16 pair bit.
         int cell = sourceOffset / 32 + (tileOffset & ~1) / 2;
         return new Vector2I((cell % 16) * 8 + x, (cell / 16) * 16 + y);

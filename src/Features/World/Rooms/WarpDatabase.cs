@@ -1,6 +1,7 @@
 
 namespace Oracles;
 
+/// <summary>Resolves tile and edge destinations against the selected game's warp tables.</summary>
 public sealed class WarpDatabase
 {
     public string AssetRoot { get; }
@@ -247,10 +248,10 @@ public sealed class WarpDatabase
 internal readonly record struct WarpSourceRecord(int Flags, int Key, int Low, int High, int Pointer, string Source);
 internal readonly record struct WarpDestinationRecord(int Room, int Position, int Parameter, int Transition);
 
-// DirectFadeOut is a direct wWarpTransition2=$03 write, bypassing Link's source handler and cue.
+/// <summary>DirectFadeOut writes wWarpTransition2=$03 directly, bypassing Link's source handler and cue.</summary>
 public readonly record struct Warp(int SourceGroup, int SourceRoom, int SourcePosition, int EdgeMask,
     int SourceTransition, int DestinationGroup, int DestinationRoom, int DestinationPosition,
     int DestinationParameter, int DestinationTransition, bool SourceFallback = false,
     bool DirectFadeOut = false, int SourceParameter = 0, int NativeFadeDelay = 1,
-    bool PreserveDestinationSeason = false, // Native direct wWarpDestGroup bit $40; Ages ignores it.
+    bool PreserveDestinationSeason = false, // native direct wWarpDestGroup bit $40; Ages ignores it.
     bool DestinationIsIndex = false, string? NativeSource = null); // wWarpDestRoom remains an index until applyWarpDest_b04.

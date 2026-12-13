@@ -45,7 +45,7 @@ internal sealed class ZeldaRescueActor : RoomCutsceneCommandHost, IRoomEntity, I
     private void Finish()
     {
         Finished = true;
-        // State-zero interactionDelete may have retired this node before the
+        // state-zero interactionDelete may have retired this node before the
         // room-entry owner cancels its retained script hosts on the next load.
         if (GodotObject.IsInstanceValid(_actor)) _actor.SetActive(false);
     }
@@ -123,7 +123,7 @@ internal sealed class ZeldaRescueActor : RoomCutsceneCommandHost, IRoomEntity, I
             _actor.FaceLinkAndAnimateOneUpdate(Context.Player);
             if (_actor.NativeAngle != previousAngle)
             {
-                // The native helper installs an animation and then animates it
+                // the native helper installs an animation and then animates it
                 // once. Keep the positioned OAM stream selected by that write.
                 SetAnimation(_actor.NativeAngle >> 3);
                 _actor.AdvanceAnimationUpdates(1);

@@ -63,7 +63,7 @@ public partial class BossDeathExplosionEffect : TransitionOffsetNode2D
         _frame++;
         if (_frame >= _animation.Count)
         {
-            // The source terminal record reuses offset $18 with parameter
+            // the source terminal record reuses offset $18 with parameter
             // $ff. It remains visible until state 1 observes that parameter
             // on the following object update.
             _frame = _animation.Count - 1;
@@ -76,6 +76,7 @@ public partial class BossDeathExplosionEffect : TransitionOffsetNode2D
         QueueRedraw();
     }
 
+    /// <inheritdoc/>
     public override void _Draw()
     {
         if (!Finished)

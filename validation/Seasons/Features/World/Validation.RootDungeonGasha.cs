@@ -11,7 +11,7 @@ public sealed partial class ValidationRoot
             {
                 var session = root._seasonsGameplay!;
                 var app = new ApplicationValidationFixture(root);
-                // Return visit after the enemies and pushblock have exposed the stairs in $4:07.
+                // return visit after the enemies and pushblock have exposed the stairs in $4:07.
                 session.Save.SetRoomFlag(4, 7, 0x80);
                 session.DebugTravel(4, 7);
                 session.Link.WarpTo(new(136, 120));

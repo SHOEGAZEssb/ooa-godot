@@ -74,7 +74,7 @@ internal partial class MoldormTailCharacter : EnemyCharacter
         }
         if (State == 0) { InitializeState(); return; }
         AdvanceInvincibilityCounter();
-        if (_justHit) _justHit = false; // Tail JUST_HIT falls through to its ordinary state handler.
+        if (_justHit) _justHit = false; // tail JUST_HIT falls through to its ordinary state handler.
         else if (KnockbackCounter > 0) KnockbackCounter--;
         else if (Health == 0) { Finish(); return; }
         if (State == 9 && parent is null) { Finish(); return; }
@@ -97,7 +97,7 @@ internal partial class MoldormTailCharacter : EnemyCharacter
         Position = new Vector2(
             (OracleObjectPosition.HighByte(Position.X) + (delayed & 15) - 8) & 255,
             (OracleObjectPosition.HighByte(Position.Y) + (delayed >> 4) - 8) & 255)
-            + Position - Position.Floor(); // Native buffer playback writes only high Y/X.
+            + Position - Position.Floor(); // native buffer playback writes only high Y/X.
         QueueRedraw();
     }
 

@@ -51,7 +51,7 @@ internal sealed partial class WizzrobeCharacter : EnemyCharacter, ISwitchHookEne
         else if (Record.SubId == 1)
         {
             State = 8;
-            // Each newly initialized red clears this shared union in native slot order.
+            // each newly initialized red clears this shared union in native slot order.
             for (int i = 0; i < _data.ReservationBytes; i++)
                 _memory.SetField("wWizzrobePositionReservations", 0, i);
         }
@@ -65,7 +65,7 @@ internal sealed partial class WizzrobeCharacter : EnemyCharacter, ISwitchHookEne
     }
     internal bool UpdateFrame(Vector2 target, int frame, out Vector2 projectilePosition)
     {
-        // Blue state8 calls ecom_spawnProjectile before applying its own speed.
+        // blue state8 calls ecom_spawnProjectile before applying its own speed.
         projectilePosition = Position.Floor();
         bool hit = NativeHitPending;
         bool stunned = State != 0 && !hit && !HasActiveKnockback && Health > 0 && _stunCounter != 0;
@@ -167,7 +167,7 @@ internal sealed partial class WizzrobeCharacter : EnemyCharacter, ISwitchHookEne
                 bool fire = (Counter1 & _data.BlueFireMask) == 0;
                 if (!_movement.MoveUsingAdjacentWalls(Angle, Speed, allowHoles: false, topDown: false))
                 { State = 9; _enabled = false; }
-                return fire; // Firing precedes the wall response on this same update.
+                return fire; // firing precedes the wall response on this same update.
             case 9:
                 if (!ChooseSpawnPosition(out var position)) { Flicker(); break; }
                 TargetPosition = position;

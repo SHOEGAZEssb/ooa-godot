@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-// Stationary collision recipient; only the existing mouth-target boundary is
+// stationary collision recipient; only the existing mouth-target boundary is
 // represented here. The native fixture executes the mask/effect dispatcher.
 internal sealed class CompanionMouthProbe(int type, int mode, Vector2 position, bool vulnerable)
     : RoomEntityAdapter<Node2D>(new Node2D { Position = position }, static _ => { }, NativeObjectPool.None), IDimitriMouthTarget

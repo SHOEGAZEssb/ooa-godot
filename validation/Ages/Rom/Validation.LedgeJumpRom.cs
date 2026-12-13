@@ -52,7 +52,7 @@ public sealed partial class ValidationRoot
                             FailIf(_player.LedgeSpeedRaw != rom[0xd010] ||
                                 _player.LedgeSpeedZ != unchecked((short)rom.Word(0xd014)),
                                 context + ": planar/vertical ledge speed differs.");
-                        // The native fixture supplies the text gate, not its renderer.
+                        // the native fixture supplies the text gate, not its renderer.
                         FailIf(!sounds.Requests.Where(id => id != SoundId.SndText).SequenceEqual(rom.Sounds),
                             context + ": jump/land sound order differs.");
                         FailIf(RandomDiffers(initialRandom, rom[0xff94], rom[0xff95], rom.RandomCalls), context + ": shared RNG differs.");

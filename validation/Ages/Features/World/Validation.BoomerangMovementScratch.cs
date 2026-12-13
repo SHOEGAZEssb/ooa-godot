@@ -40,7 +40,7 @@ public sealed partial class ValidationRoot
             FailIf(item.PrecisePosition != new Vector2(75.5f, 80.5f),
                 "Boomerang movement must publish and apply SPEED_1a0 on each update.");
             item.QueueCollision();
-            expected = [0, 0, 0x60, 0xfe]; // Negated SPEED_1a0 on return.
+            expected = [0, 0, 0x60, 0xfe]; // negated SPEED_1a0 on return.
             StepGameplayUpdates(2, Vector2.Zero, batched: batch);
             FailIf(item.State != 3 || item.PrecisePosition != _player.PrecisePosition,
                 "Returning states must write their updated angle's vector on both updates.");

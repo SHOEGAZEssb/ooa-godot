@@ -8,7 +8,7 @@ public sealed partial class ValidationRoot
         LoadValidationRoom(5, 0x4f);
         foreach (int releaseHeight in new[] { 0, -4 })
         {
-            // Bounded native ENEMY walk complements the actual hook gameplay
+            // bounded native ENEMY walk complements the actual hook gameplay
             // regression. Declare an initialized crab, execute the original
             // collision scan, and supply only ITEM-owned XYZ/substate writes.
             var crab = new SandCrabCharacter();

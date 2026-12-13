@@ -32,7 +32,7 @@ public sealed partial class ValidationRoot
             for (int frame = 0; frame < frames; frame++)
             {
                 this.StepRoomEventFrames(1);
-                // Gameplay checks room exits after event-authored movement.
+                // gameplay checks room exits after event-authored movement.
                 // Include that pass so a hidden Link at an edge cannot
                 // silently start a warp during the palace/tower sequence.
                 UpdatePostObjectPlayerState();

@@ -100,7 +100,7 @@ internal sealed class CreditsHorizontalRoomEntity : IRoomEntity,IFixedRoomEntity
     }
     private void LoadRecord()
     {
-        // Zero waits recursively spawn on the same update, before the parent
+        // zero waits recursively spawn on the same update, before the parent
         // inspects the new low byte's $80/$40 control flags.
         for(int depth=0;depth<256;depth++)
         {

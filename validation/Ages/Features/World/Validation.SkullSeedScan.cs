@@ -40,7 +40,7 @@ public sealed partial class ValidationRoot
             var body = _entities.Entities<ArmosWarriorActor>().Single(a => a.SubId == 1);
             var shield = _entities.Entities<ArmosWarriorActor>().Single(a => a.SubId == 2);
             int health = _inventory.HealthQuarters;
-            // Walk into the body's future retreat path, to its left so Link
+            // walk into the body's future retreat path, to its left so Link
             // stays outside the shield's offset box. No actor is repositioned.
             Step(11, Vector2.Left);
             Step(12, Vector2.Up);

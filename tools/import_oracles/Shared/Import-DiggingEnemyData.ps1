@@ -1,4 +1,4 @@
-# Common handlers retain each build's native properties, graphics and collision IDs.
+# common handlers retain each build's native properties, graphics and collision IDs.
 $ropeProfile = @(15,50,15,64,10,112,112,56,256,8,14)
 foreach ($pack in @(
     @{ Name = 'ages'; Bytes = $romBytes; Symbols = $agesSymbols; Root = $destination; Defines = 'ROM_AGES;AGES_ENGINE' },

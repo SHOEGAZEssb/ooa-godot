@@ -170,7 +170,7 @@ internal sealed partial class LeverRoomEntity : NpcCharacter,
             var result = _createConnection!(this);
             if (result == LeverChildAllocation.Full) return;
             _connectionCreated = true;
-            // The ROM exchanges the two objects' roles when the free slot is
+            // the ROM exchanges the two objects' roles when the free slot is
             // earlier. Its new parent has var03=1 and initializes next pass.
             if (result == LeverChildAllocation.EarlierSlot) return;
         }
@@ -223,7 +223,7 @@ internal sealed partial class LeverRoomEntity : NpcCharacter,
         SetStatePosition(NativeObjectMovement.ApplySpeed(_state.Runtime,
             ref _precisePosition, _constants.PullSpeed, _sign > 0 ? ObjectAngle.Up : ObjectAngle.Down));
         int y = Mathf.FloorToInt(Position.Y);
-        // The native helper runs before the retraction cap and also sets bit
+        // the native helper runs before the retraction cap and also sets bit
         // 7/plays OPENCHEST while an upward lever still has its full YHIGH
         // distance during the first three fractional retraction updates.
         WritePullOffset(Math.Abs(y - _baseY));

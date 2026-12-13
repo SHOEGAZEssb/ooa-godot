@@ -7,7 +7,7 @@ public sealed partial class ValidationRoot
     {
         var tiles = new PollutedWaterTileDatabase();
         int comparisons = 0;
-        // Exercise the flag and both outdoor/indoor tileset gates with repeated
+        // exercise the flag and both outdoor/indoor tileset gates with repeated
         // pollution, unchanged neighbors, and the first/last playable positions.
         foreach (var location in new[] { (1, 0xa3), (3, 0xb1), (3, 0xef), (5, 0x4c) })
         foreach (bool clean in new[] { false, true })
@@ -42,7 +42,7 @@ public sealed partial class ValidationRoot
             comparisons++;
         }
 
-        // Ordinary entry, preload and re-entry rebuild cached source layouts.
+        // ordinary entry, preload and re-entry rebuild cached source layouts.
         // These real rooms include surface and underwater seas outside the montage.
         foreach (var location in new[] { (1, 0xa3), (1, 0xa5), (1, 0xd2), (2, 0xb6), (3, 0xb1), (3, 0xb0) })
         {

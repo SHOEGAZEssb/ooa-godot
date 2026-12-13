@@ -91,7 +91,7 @@ public sealed partial class ValidationRoot
                 var banner = entities.Entities<EraOrSeasonInfoDisplay>().Single();
                 FailIf(banner.Stage != EraOrSeasonInfoStage.Initializing || banner.Visible || banner.PixelHash != 0 ||
                     banner.SubId != 0 || entities.InteractionSlot(banner) != native.Slot,"Banner allocation must retain the native pending state and physical slot.");
-                // State zero samples current season, rather than the allocation-time byte.
+                // state zero samples current season, rather than the allocation-time byte.
                 if (!ages && variant != 4)
                 {
                     season = (season + 1) & 3;

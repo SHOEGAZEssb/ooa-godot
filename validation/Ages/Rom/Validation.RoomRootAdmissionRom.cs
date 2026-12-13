@@ -45,7 +45,7 @@ public sealed partial class ValidationRoot
             _entities.RoomInitializing += ReserveInteractions;
             try
             {
-                // Retained allocations and layout controllers both precede
+                // retained allocations and layout controllers both precede
                 // initializeRoom. Only their total occupancy matters here;
                 // the separate shutter regression checks tile-handler ordering.
                 for (int slot = 2; slot < occupied + 2; slot++) native[0xd040 + slot * 256] = 1;

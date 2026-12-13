@@ -126,6 +126,7 @@ public sealed class NpcDialogueRuleDatabase
 
 internal readonly record struct NpcDialogueRuleDatabaseRule(int Var03, NpcStorySelector Kind, int Value, int Linked, int TextId, string Message, string Source);
 
+/// <summary>A matched dialogue rule can override whether the speaker turns toward Link.</summary>
 public readonly record struct NpcDialogueRuleDatabaseDialogue(
     int TextId,
     string Message,

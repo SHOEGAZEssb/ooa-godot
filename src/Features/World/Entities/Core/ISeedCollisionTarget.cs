@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-// The original item ID, collision type and damage are independent: a flying
+// the original item ID, collision type and damage are independent: a flying
 // Mystery Seed changes collisionType while retaining ITEM24's damage byte.
 internal interface ISeedCollisionTarget : ISeedHittableRoomEntity
 {

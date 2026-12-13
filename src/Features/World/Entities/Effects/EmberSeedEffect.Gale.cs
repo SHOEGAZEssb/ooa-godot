@@ -116,7 +116,7 @@ public partial class EmberSeedEffect
                 Finish();
                 return;
             case 3:
-                // Indoors counter2 starts at $00, so this wraps through $ff.
+                // indoors counter2 starts at $00, so this wraps through $ff.
                 _galeCounter2 = (_galeCounter2 - 1) & 0xff;
                 if (_galeCounter2 == 0) Finish();
                 else Visible = !Visible;

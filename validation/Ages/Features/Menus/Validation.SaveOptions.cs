@@ -162,7 +162,7 @@ public sealed partial class ValidationRoot
             "HUD placement must move the complete 160x128 gameplay field and its overlays.");
         Vector2 world = _player.Position;
         Vector2 sourceScreen = _transitions.WorldToGameplayScreen(world);
-        // Synchronous scenarios share one rendered frame. Camera2D's cached
+        // synchronous scenarios share one rendered frame. Camera2D's cached
         // canvas transform need not have caught up; check its projection inputs.
         Vector2 projected = world - _roomCamera.Position + new Vector2(80, 72);
         FailIf(!projected.IsEqualApprox(sourceScreen + new Vector2(0, fieldTop)),
@@ -195,7 +195,7 @@ public sealed partial class ValidationRoot
             settings.Load(path);
             FailIf(settings.HudBottom || settings.RoomOverlayEnabled,
                 "Missing preferences must default to a top HUD and a hidden room overlay.");
-            // Existing installations only have the HUD setting.
+            // existing installations only have the HUD setting.
             using (var legacy = new ConfigFile())
             {
                 legacy.SetValue("display", "hud_bottom", true);
@@ -236,14 +236,14 @@ public sealed partial class ValidationRoot
     {
         using Image image = SaveOptionsBackground();
         ValidateNativeOptionsS(image, 100, 124);
-        // The first O in OPTIONS must preserve the native CONTINUE strokes.
+        // the first O in OPTIONS must preserve the native CONTINUE strokes.
         // Wood remains owned by the panel, avoiding seams between letter cells.
         for (int y = 3; y < 16; y++)
         for (int x = 0; x < 8; x++)
             FailIf((image.GetPixel(54 + x, 120 + y) == Colors.Black) !=
                 (image.GetPixel(56 + x, 48 + y) == Colors.Black),
                 "OPTIONS lost native CONTINUE letter strokes.");
-        // Native capitals use a four-pixel-wide top on the O, then six pixels
+        // native capitals use a four-pixel-wide top on the O, then six pixels
         // on its next row; I advances only four pixels, not eight.
         FailIf(image.GetPixel(57, 124) != Colors.Black ||
             image.GetPixel(56, 125) != Colors.Black ||
@@ -254,7 +254,7 @@ public sealed partial class ValidationRoot
 
     private void ValidateNativeOptionsS(Image image, int left, int top)
     {
-        // Independently transcribed from oracles-disasm's
+        // independently transcribed from oracles-disasm's
         // gfx_compressible/common/gfx_savescreen.png, x=106..111, y=20..30.
         // Include every stroke and blank pixel so a shifted crop cannot pass.
         string[] rows =
@@ -269,7 +269,7 @@ public sealed partial class ValidationRoot
     }
 
     private Image SaveOptionsBackground() =>
-        // The headless texture backend can return the same Image wrapper to
+        // the headless texture backend can return the same Image wrapper to
         // multiple readers. Own a copy so opacity checks cannot dispose it.
         (Image)((Texture2D)typeof(SaveQuitScreen).GetField("_background",
             BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(_saveQuitScreen)!).GetImage().Duplicate();

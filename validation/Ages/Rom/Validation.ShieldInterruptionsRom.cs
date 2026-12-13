@@ -63,7 +63,7 @@ public sealed partial class ValidationRoot
                 Step(3, shield | opposite);
                 _dialogue.Close(); rom[0xcba0] = 0;
                 Step(16, shield | opposite);
-                // A released Shooter shoots; Bracelet releases its wall pull.
+                // a released Shooter shoots; Bracelet releases its wall pull.
                 // Physical Bombs/Boomerangs/blocks may outlive their parent.
                 Step(1, shield);
                 if (item == TreasureId.Bombs) { Step(1, shield | opposite); Step(1, shield); }
@@ -75,7 +75,7 @@ public sealed partial class ValidationRoot
             }
             if (item == TreasureId.Bombs)
             {
-                // With no retained Shield parent, $c2/$83 grab state prevents
+                // with no retained Shield parent, $c2/$83 grab state prevents
                 // allocation. Throwing clears the grab byte later in the
                 // parent pass; allocation resumes on the following update.
                 Step(3, opposite); Step(3, shield | opposite);

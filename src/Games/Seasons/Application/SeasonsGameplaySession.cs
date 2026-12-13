@@ -5,7 +5,7 @@ internal partial class SeasonsGameplaySession : GameplaySceneGraph, IGameplayObj
 {
     internal SeasonsWorldData World { get; private set; } = null!;
     private SeasonsOpeningData? _openingData;
-    // Some original room actors still use these records when revisiting after Impa.
+    // some original room actors still use these records when revisiting after Impa.
     internal SeasonsOpeningData OpeningData => _openingData ??= new(World);
     internal SeasonsOpeningEvent? Opening { get; private set; }
     internal SeasonsOpeningEvent StartOpening(SeasonsOpeningPhase phase) => Opening ??= new(this, phase);
@@ -40,7 +40,7 @@ internal partial class SeasonsGameplaySession : GameplaySceneGraph, IGameplayObj
         Entities.EntityAdapters<SeasonsOpeningActor>().Where(actor => !actor.Finished);
     internal InventoryState Inventory => _session?.Inventory!;
     internal StatusBarController StatusBar => Engine!.StatusBar;
-    // A queued scene retains its own file and entities after its live bindings have been released.
+    // a queued scene retains its own file and entities after its live bindings have been released.
     private GameplaySession? _session;
     private bool _released;
     internal GameplaySession? Engine => _released ? null : _session;

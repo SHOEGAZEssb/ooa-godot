@@ -78,7 +78,7 @@ public sealed partial class ValidationRoot
                 try { root.CaptureDebugSavestate(); }
                 catch (NotSupportedException) { unboundRejected = true; }
                 FailIf(!unboundRejected, $"{game}: an unbound native slot${id:x2} must reject live capture.");
-                // Exercise the wire format independently of live actor reconstruction.
+                // exercise the wire format independently of live actor reconstruction.
                 var wireState = (DebugSavestateData)typeof(DebugSavestateData)
                     .GetConstructors(BindingFlags.Instance | BindingFlags.NonPublic).Single()
                     .Invoke([captured.Group, captured.Room, captured.PlayerPosition, captured.PlayerFacing,
@@ -128,7 +128,7 @@ public sealed partial class ValidationRoot
         FailIf(!wrongOwnerRejected,"Savestate restore must reject a foreign RNG owner before restoring any live bytes.");
         if (game == OracleGame.Ages)
         {
-            // Independent old wire layout: magic, version 1, then group; no game tag.
+            // independent old wire layout: magic, version 1, then group; no game tag.
             byte[] legacyPayload = new byte[encoded.Length - 32 - sizeof(int)];
             encoded.AsSpan(0,12).CopyTo(legacyPayload);
             BinaryPrimitives.WriteInt32LittleEndian(legacyPayload.AsSpan(8,4),1);
@@ -165,7 +165,7 @@ public sealed partial class ValidationRoot
         save.SetGlobalFlag(GlobalFlag.IntroDone,false);
         memory.SetWramByte(0xc123,0x11);
         root._random.Next(); player.WarpTo(new(24,24)); player.Face(Vector2I.Up);
-        // Loading may cancel a modal; it must retire the old lease without a callback.
+        // loading may cancel a modal; it must retire the old lease without a callback.
         Action retiredGameOver=engine.Menus.BeginGameOver;
         root._Input(new InputEventKey { Pressed = true,PhysicalKeycode = Key.Key7 });
         var restoredEngine = root._gameplaySession!;
@@ -230,7 +230,7 @@ public sealed partial class ValidationRoot
         app.Step(1,Vector2.Zero,held:["debug_flags"],pressed:["debug_flags"],batched:batched);
         FailIf(restoredEngine.Menus.Flags.IsActive || restoredEngine.Menus.Pause.IsLeased,
             $"{game}: replacement menus must release their own live pause owner.");
-        // Saving again must address the replacement session, not captured native closures.
+        // saving again must address the replacement session, not captured native closures.
         root._Input(new InputEventKey { Pressed = true,PhysicalKeycode = Key.Key7,ShiftPressed = true });
         FailIf(root.DebugStateWrites != debugWrites + 2,"Shared debug input must capture the replacement session again.");
         root.ClearDebugSavestateStatus();

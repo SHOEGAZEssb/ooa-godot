@@ -1,6 +1,7 @@
 
 namespace Oracles;
 
+/// <summary>GFXH_INVENTORY $08 places three sheets at bank-1 VRAM $8000/$8200/$8400.</summary>
 public static class ItemIconAtlas
 {
 
@@ -36,6 +37,7 @@ public static class ItemIconAtlas
         _ => throw new System.ArgumentOutOfRangeException(nameof(game))
     };
 
+    /// <summary>Maps sprite $80-$af to a sheet and a sheet-relative cell. Other indices return false.</summary>
     public static bool Select(
         int sprite,
         Image itemIcons1,
@@ -44,9 +46,6 @@ public static class ItemIconAtlas
         out Image source,
         out int cell)
     {
-        // GFXH_INVENTORY ($08) loads these three 0x200-byte sheets
-        // contiguously at bank-1 VRAM $8000/$8200/$8400. Display indices
-        // $80-$af therefore select 48 consecutive 8x16 cells.
         return SelectRawCell(sprite is >= 0x80 and <= 0xaf ? sprite - 0x80 : -1,
             itemIcons1, itemIcons2, itemIcons3, out source, out cell);
     }

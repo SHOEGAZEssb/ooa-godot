@@ -5,7 +5,7 @@ public sealed partial class ValidationRoot
 {
     private static void CompareRickyDrawOrder(Node2D ricky, Player link, byte rickyVisible, byte linkVisible, string context)
     {
-        // Earlier OAM entries win: Link ($d0) precedes Ricky ($d1) in the same bucket.
+        // earlier OAM entries win: Link ($d0) precedes Ricky ($d1) in the same bucket.
         bool linkInFront = link.ZIndex > ricky.ZIndex ||
             (link.ZIndex == ricky.ZIndex && link.GetIndex() > ricky.GetIndex());
         FailIf(linkInFront != ((linkVisible & 3) <= (rickyVisible & 3)),
@@ -39,7 +39,7 @@ public sealed partial class ValidationRoot
             _player.WarpTo(position + new Vector2(0, 8));
             var rom = new CompanionRom(id, position, 2, _currentRoom);
             rom.WaitForMount(_player.PrecisePosition);
-            rom[0xd01a] = 0xc1; // Ordinary Link after linkState0.
+            rom[0xd01a] = 0xc1; // ordinary Link after linkState0.
             int saveWrites = _saveWriteRequests;
             int update = 0;
             bool finalized = false;
@@ -156,7 +156,7 @@ public sealed partial class ValidationRoot
                 Vector2.Left, new Vector2(-1, 1), Vector2.Down, new Vector2(1, 1) })
             {
                 Step(5, movement);
-                Step(1, Vector2.Zero); // Reset Ricky's hop countdown; jumps are a separate contract.
+                Step(1, Vector2.Zero); // reset Ricky's hop countdown; jumps are a separate contract.
             }
             _dialogue.ShowGameplayMessage("Companion ROM gate", 100); rom[0xcba0] = 1;
             Step(4, Vector2.Right);

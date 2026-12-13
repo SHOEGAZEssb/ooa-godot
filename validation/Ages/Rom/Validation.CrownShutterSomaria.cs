@@ -73,7 +73,7 @@ public sealed partial class ValidationRoot
                     Step(press:true);
                     for (int wait = 0; !(rom.Blocks.Length == 1 && rom[rom.Blocks[0]+4] == 1) && wait < 40; wait++) Step();
                     FailIf(rom.Blocks.Length != 1 || rom[rom.Blocks[0]+4] != 1,"Real Cane creation must allocate a phasing ITEM$18.");
-                    // Original phase-in is three frames of three updates.
+                    // original phase-in is three frames of three updates.
                     // Release the trigger with three updates remaining: the
                     // script selects closing on the next two updates, then
                     // ITEM$18 places its solid tile before state3 runs.
@@ -86,7 +86,7 @@ public sealed partial class ValidationRoot
                     "Inactive trigger must select native closing before the next INTERACTION update.");
                 if (!somaria)
                 {
-                    // Declared competing tile-owner write in this handoff gap.
+                    // declared competing tile-owner write in this handoff gap.
                     // Both source/runtime canonical setters supply collision.
                     FailIf(!_rooms.TrySetTile(0xa7,0x7b),"Competing solid tile write must fit the shared queue.");
                     rom.SetTile(0xa7,0x7b); Step(); Step(3);

@@ -15,7 +15,7 @@ public sealed partial class ValidationRoot
             if (mermaid) _inventory.GiveTreasure(TreasureId.MermaidSuit, 0);
             _inventory.GiveTreasure(TreasureId.Bombchus, 0x10);
             _inventory.EquipA(primary ? TreasureId.Bombchus : 0); _inventory.EquipB(primary ? 0 : TreasureId.Bombchus);
-            // Declared source water$fa/collision$10 basin with a walkable shore.
+            // declared source water$fa/collision$10 basin with a walkable shore.
             for (int y = 0; y < 8; y++)
             for (int x = 0; x < 10; x++)
             {

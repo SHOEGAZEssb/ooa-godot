@@ -1,9 +1,7 @@
 
 namespace Oracles;
 
-/// <summary>
-/// Composes Ages conversation hosts and binds entity-owned script lanes.
-/// </summary>
+/// <summary>Composes Ages conversation hosts and binds entity-owned script lanes.</summary>
 internal sealed class AgesNpcInteractionScripts : INpcInteractionScripts
 {
     private string AssetRoot { get; }

@@ -32,7 +32,7 @@ internal static class FileMenuPresentation
             assetRoot + $"menu/{middleMap}", 320), 0xa0);
         OracleGraphicsData.Overlay(flags, OracleGraphicsData.ReadBytes(
             assetRoot + $"menu/{middleFlags}", 320), 0xa0);
-        // The save-menu data includes a fourth, off-screen row; only the
+        // the save-menu data includes a fourth, off-screen row; only the
         // first three rows beginning at tilemap offset $1e0 are visible.
         OracleGraphicsData.Overlay(map, OracleGraphicsData.ReadBytes(
             assetRoot + $"menu/{bottomMap}", bottomLength), 0x1e0, 96);

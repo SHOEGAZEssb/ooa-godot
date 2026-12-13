@@ -33,7 +33,7 @@ internal sealed class CompanionNativeAnimationDatabase
                 throw row.Invalid(3,"native ROM cursor and existing graphics row");
             _frames.Add((id,animation,frame),(cursor,graphics));_=row.RequiredString(5);
             var key=(id,animation,cursor,graphics);
-            // Partial uploads can revisit one native cursor with different retained VRAM.
+            // partial uploads can revisit one native cursor with different retained VRAM.
             if(!_nativeFrames.TryAdd(key,frame))_nativeFrames[key]=-1;
         }
     }

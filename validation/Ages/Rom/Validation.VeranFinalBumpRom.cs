@@ -6,7 +6,7 @@ public sealed partial class ValidationRoot
 {
     private void ValidateVeranFinalBumpRom()
     {
-        // Independent source branches: hook on bee, ordinary/Biggoron swords
+        // independent source branches: hook on bee, ordinary/Biggoron swords
         // on armored spider, and wrapped byte geometry. No attack-cycle wait.
         foreach(var spec in new (int Form,int Mode,int Item,bool Wrap)[]{(2,0x6b,13,false),
             (1,0x6c,4,false),(1,0x6c,7,false),(2,0x6b,13,true)})

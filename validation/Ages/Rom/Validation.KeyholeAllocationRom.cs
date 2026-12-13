@@ -52,7 +52,7 @@ public partial class ValidationRoot
             for (int wait = 0; rom[0xcc6a] != 2 && wait < 40; wait++) Step(angle:0);
             FailIf(rom[0xcc6a] != 2 || _collision.Collides(_player.Position),
                 "Key allocation boundary must follow the actual Library floor approach.");
-            // Hold the physical slots only at the allocation boundary. These
+            // hold the physical slots only at the allocation boundary. These
             // ordinary muted puffs retire through their real later updates.
             for (int index = 0; index < 13 - row.Free; index++)
             {
@@ -66,7 +66,7 @@ public partial class ValidationRoot
                 byte value = channel == 2 ? (byte)row.Slide : (byte)(0x60 + channel);
                 _sound.SetNativeChannelPitchSlide(channel,value); rom[0xc03f+channel] = value;
             }
-            // Execute the actual front dispatcher before the audio queue is
+            // execute the actual front dispatcher before the audio queue is
             // drained. This boundary isolates its echo writes; continuation
             // below uses the complete gameplay loop, including normal audio.
             bool returned = _keyholes.UpdatePushAttempt(_player.PrecisePosition,Vector2I.Up,Vector2.Up);

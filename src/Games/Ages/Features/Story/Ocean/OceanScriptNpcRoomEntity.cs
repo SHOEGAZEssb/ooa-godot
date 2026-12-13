@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-// Script and native tails are dispatched by their original interaction owner.
+// script and native tails are dispatched by their original interaction owner.
 internal sealed class OceanScriptNpcRoomEntity(NpcCharacter actor)
     : NpcCharacterRoomEntityAdapter(actor, actor.SetTransitionDrawOffset),
       IFixedRoomEntity, IRoomBlocker, ITalkTarget, IOrdinaryNpcEntity

@@ -1,11 +1,7 @@
 
 namespace Oracles;
 
-/// <summary>
-/// Typed runtime view of bank3.objectSpeedTable. Each record is the exact
-/// signed 8.8 Y/X displacement consumed by objectApplySpeed for one original
-/// speed byte and 32-step angle.
-/// </summary>
+/// <summary>Maps a speed byte and 32-step angle to bank3.objectSpeedTable's signed 8.8 Y/X displacement.</summary>
 internal sealed class OracleObjectSpeedTable
 {
     internal const int SpeedCount = 24;

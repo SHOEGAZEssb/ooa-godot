@@ -20,7 +20,7 @@ internal sealed class DimitriDepartureRoomEntity : INativeInteractionRoomEntity,
     public void UpdateFrame(RoomEntityFrame frame,ICollection<RoomEntitySpawn> spawns)
     {
         if(Finished)return;
-        // Player owns the live death trigger; its raw WRAM alias is not produced yet.
+        // player owns the live death trigger; its raw WRAM alias is not produced yet.
         if(frame.Player.IsDying)
         {Memory.SetField("wDisabledObjects",0);_script.Relinquish();ReleaseNativeInteractionSlot();return;}
         if(Read(4)==0)
@@ -55,6 +55,6 @@ internal sealed class DimitriDepartureRoomEntity : INativeInteractionRoomEntity,
     private int Read(int offset)=>Memory.ReadWramByte(_address+offset);
     private void Write(int offset,int value)=>Memory.SetWramByte(_address+offset,unchecked((byte)value));
     public void SetTransitionDrawOffset(Vector2 offset) { }
-    // No graphics preload. The D1-dependent request belongs to the physical interaction visit.
+    // no graphics preload. The D1-dependent request belongs to the physical interaction visit.
     public ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)=>ScreenTransitionPresentation.Hidden;
 }

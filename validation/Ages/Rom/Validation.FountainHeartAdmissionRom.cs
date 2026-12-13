@@ -29,7 +29,7 @@ public sealed partial class ValidationRoot
                 {
                     for(int i=0;i<4;i++)_runtimeState.SetWramByte(0xcec0+i,(byte)(0xa5+i));
                     cachedTarget=_player.EnemyContactPosition;
-                    // Declared later ENEMY writer: the already-sampled global
+                    // declared later ENEMY writer: the already-sampled global
                     // target must survive a subsequent Link-coordinate write.
                     if(perturbTarget)_player.Position+=new Vector2(0,(_entities.FrameCounter&1)==0?1:-1);
                 });
@@ -44,7 +44,7 @@ public sealed partial class ValidationRoot
                 Vector2 target=publication?cachedTarget:_player.Position;
                 native[0xffb0] = (byte)target.Y; native[0xffb1] = (byte)target.X;
                 native[0xcbe4] = (byte)_entities.ReadDisplayedHealth();
-                // Initialized filler slots are declared no-ops; retain their
+                // initialized filler slots are declared no-ops; retain their
                 // occupancy during allocation, then suppress only their dispatch.
                 var fillers = F1Parts.OccupiedSlots().Where(pair => pair.Entity is ItemPhaseValidationEntity).Select(pair => pair.Index).ToArray();
                 foreach (int slot in fillers) native[0xd0c0 + slot * 256] = 0;

@@ -129,7 +129,7 @@ public sealed partial class ValidationRoot
                 "poeScript did not disable input before opening dialogue.");
         }
 
-        // Pin every combination of the two source $40 predicates and the
+        // pin every combination of the two source $40 predicates and the
         // current room's item bit. State 0 deletes all actors for combinations
         // other than first=(0,0,*) and final=(1,1,0).
         for (int bits = 0; bits < 8; bits++)
@@ -189,7 +189,7 @@ public sealed partial class ValidationRoot
             "Room 0:7c did not preserve INTERAC_POE's two ordered records, " +
             "placement, directional OAM, or one-update script initialization.");
 
-        // Strict script collision is six pixels around Link's ten-pixel probe.
+        // strict script collision is six pixels around Link's ten-pixel probe.
         _player.WarpTo(new Vector2(0x68, 0x48));
         _player.Face(Vector2I.Up);
         FailIf(
@@ -241,7 +241,7 @@ public sealed partial class ValidationRoot
             poeEvent.BlocksGameplay || _player.CutsceneControlled,
             "Poe disappearance did not end script/input exactly at var3e=$00.");
 
-        // With only the overworld $40 bit set, neither source state-0 branch
+        // with only the overworld $40 bit set, neither source state-0 branch
         // survives on re-entry.
         LoadValidationRoom(group, room);
         FailIf(
@@ -342,7 +342,7 @@ public sealed partial class ValidationRoot
                 (originalTombFlags & flag) != 0);
         }
         _roomEvents.CommandTraceSink = null;
-        // This scenario intentionally advances wFrameCounter to validate the
+        // this scenario intentionally advances wFrameCounter to validate the
         // source flicker mask and reloads the room for every state-0 predicate,
         // regenerating the shared placement buffer each time. Restore the
         // harness phase and RNG so later independent enemy trajectories do not
@@ -428,7 +428,7 @@ public sealed partial class ValidationRoot
         PoeCharacter[] Actors() =>
             _entities.Entities<PoeCharacter>().ToArray();
 
-        // The tomb predicate ignores room 0:7c's item bit: var03 $01 survives
+        // the tomb predicate ignores room 0:7c's item bit: var03 $01 survives
         // exactly when the first encounter has set $40 and this room has not.
         for (int bits = 0; bits < 8; bits++)
         {
@@ -482,7 +482,7 @@ public sealed partial class ValidationRoot
             "Room 2:2e did not instantiate its sole INTERAC_POE at " +
             "$20/$50 with native graphics, initialization, and collision.");
 
-        // Strict script collision is six pixels around Link's ten-pixel probe.
+        // strict script collision is six pixels around Link's ten-pixel probe.
         _player.WarpTo(new Vector2(0x50, 0x30));
         _player.Face(Vector2I.Up);
         FailIf(

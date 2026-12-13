@@ -79,7 +79,7 @@ public sealed partial class ValidationRoot
         }
         try
         {
-            // Declared cliff geometry starts on dry floor and is approached
+            // declared cliff geometry starts on dry floor and is approached
             // through native wall probes, never from inside the solid cliff.
             (int Tile,int Angle)[] cliffs = game == OracleGame.Ages ?
                 [(5,16),(6,16),(7,16),(0x0a,24),(0x0b,8),(0x64,16),(0xff,16)] :
@@ -131,7 +131,7 @@ public sealed partial class ValidationRoot
                 FailIf(player.LedgeJumpPhase == LedgeJumpState.None || native[0xd004] != 0x12 || !player.IsAttacking,
                     context + ": held sword must permit cliff takeoff and retain its parent.");
                 int swordFrame = player.SwordStateFrame, nativeCounter = native[0xd206];
-                // Releasing the button while falling cannot reach checkUseItems.
+                // releasing the button while falling cannot reach checkUseItems.
                 Step(4);
                 FailIf(player.SwordStateFrame != swordFrame || native[0xd206] != nativeCounter,
                     context + ": state $12 must freeze the retained sword parent despite button release.");
@@ -205,13 +205,13 @@ public sealed partial class ValidationRoot
                 Prepare(new(48.25f,66.5f),8,"stump-jump cancellation");
                 for (int approach = 0; approach < 64 && native[0xcc5c] == 0; approach++) Step(angle:8);
                 Step(3);
-                // Declared full Link replacement: both fixtures start a fresh
+                // declared full Link replacement: both fixtures start a fresh
                 // object; later updates must not retain the old air target.
                 Prepare(new(24.25f,24.5f),0,"fresh Link after cancelled stump jump");
                 Step(4);
                 FailIf(player.TopDownAirborne || player.PrecisePosition != new Vector2(24.25f,24.5f),
                     "Full Link replacement must cancel stump air motion and its landing target.");
-                // A ledge can land on the solid stump exception; its distinct
+                // a ledge can land on the solid stump exception; its distinct
                 // native centering epilogue must still leave a usable exit.
                 Floor();
                 for (int x = 1; x < 9; x++) room.SetPositionTileAndCollision(new(x * 16 + 8,72),0x54,0x0f,0);

@@ -33,14 +33,14 @@ public sealed partial class ValidationRoot
                 var graphics=new LinkCollisionRom(game:OracleGame.Seasons);
                 graphics.Call(0x04e7,bank:0,accumulator:0x0f);
                 graphics.Call(0x04e7,bank:0,accumulator:0x80);
-                // Normalize the five native extra-GFX slots to tile base $00.
+                // normalize the five native extra-GFX slots to tile base $00.
                 foreach(var (pointer,bank,index) in new[]{(0x44b2,0xab,0),(0x4673,0xab,1),(0x4851,0xab,2),(0x49f7,0xab,3),(0x4b98,0x6b,4)})
                     graphics.Call(0x064e,speed:31,angle:bank,bank:0,objectPage:0x80+index*2,objectOffset:0,dataAddress:pointer,restoresBank:false);
                 var poses=new HashSet<(int SubId,int Animation,int Frame)>();
                 void Compare()
                 {
                     update++;
-                    // Door timing has physical-route coverage. Feed its prior
+                    // door timing has physical-route coverage. Feed its prior
                     // interaction-pass signal into this isolated ENEMY walk.
                     native.SetNativeByte(s.Memory.FieldAddress("wcc93"),signal);
                     native.SetNativeByte(s.Memory.FieldAddress("wTextIsActive"),text);
@@ -91,7 +91,7 @@ public sealed partial class ValidationRoot
                         entities.ScreenShakeCounter!=native[0xcd18]||entities.HorizontalScreenShakeCounter!=native[0xcd19],
                         $"Aquamentus update{update}: shared RNG/count differs: draws{rng.Calls-seed.Calls}/{native.RandomCalls}, RNG${rng.Rng2:x2}{rng.Rng1:x2}/${native[0xff95]:x2}{native[0xff94]:x2}, count{entities.RoomEnemyCount}/{native.ReadNativeByte(s.Memory.FieldAddress("wNumEnemies"))}.");
                     signal=s.Memory.ReadField("wcc93");
-                    // Cutscene-controlled Link deliberately cannot complete
+                    // cutscene-controlled Link deliberately cannot complete
                     // the entry movement; acknowledge the external door gate.
                     if(update==1){s.Memory.SetField("wcc93",0);signal=0;}
                     cameraY=unchecked((byte)-(int)entities.ToScreen(Vector2.Zero).Y);cameraX=unchecked((byte)-(int)entities.ToScreen(Vector2.Zero).X);
@@ -101,7 +101,7 @@ public sealed partial class ValidationRoot
                     if(update==1100)s.Link.WarpTo(new(40,88));
                     if(update>=1100&&!declaredCharge&&actors.Any(actor=>actor.SubId==1&&actor.State==11&&actor.Counter==1))
                     {
-                        // One declared global input exercises the charge gate:
+                        // one declared global input exercises the charge gate:
                         // native next draw $d4 selects bit4 of quarter$01's $31.
                         entities.Random.RestoreState(entities.Random.CaptureState() with{Rng1=0x5e,Rng2=0x27});
                         native[0xff94]=0x5e;native[0xff95]=0x27;s.Link.WarpTo(new(104,88));declaredCharge=true;

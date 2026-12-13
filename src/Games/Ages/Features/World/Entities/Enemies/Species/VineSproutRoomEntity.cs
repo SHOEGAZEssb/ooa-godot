@@ -2,10 +2,8 @@
 namespace Oracles;
 
 /// <summary>
-/// ENEMY_VINE_SPROUT $62. The resting sprout temporarily owns its metatile's
-/// layout/collision entry; a valid 20-update push restores that tile, moves at
-/// SPEED_c0 on the 21 nonzero countdown visits, centers on visit $16, and
-/// stores the new global position.
+/// ENEMY_VINE_SPROUT $62 holds its tile until a 20-update push. Restore it before 21 SPEED_c0 steps, then
+/// center and persist on visit $16.
 /// </summary>
 internal sealed partial class VineSproutRoomEntity : TransitionOffsetNode2D,
     IRoomEntity,
@@ -169,7 +167,7 @@ internal sealed partial class VineSproutRoomEntity : TransitionOffsetNode2D,
             return false;
         }
 
-        // State 1 also leaves the underlying tile restored while Link is
+        // state 1 also leaves the underlying tile restored while Link is
         // already inside the sprout, then reclaims it after he leaves.
         if (OverlapsLink(player.Position))
         {
@@ -236,7 +234,7 @@ internal sealed partial class VineSproutRoomEntity : TransitionOffsetNode2D,
 
     public bool BlocksLink(Vector2 linkCenter)
     {
-        // In state 1 the source writes collision $0f into the occupied tile.
+        // in state 1 the source writes collision $0f into the occupied tile.
         // Let that tile stop Link so his adjacent-wall probe can select the
         // pushing animation. state 4 restores the tile before moving, so only
         // the moving sprout needs entity-owned collision.

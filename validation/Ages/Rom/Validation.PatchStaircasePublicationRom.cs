@@ -28,7 +28,7 @@ public sealed partial class ValidationRoot
             int updates=0,movementUpdates=0,publications=0;bool observing=false;byte[] observed=new byte[4];
             void Observe()
             {
-                // Both cardinal velocities end in X-high zero, unlike the
+                // both cardinal velocities end in X-high zero, unlike the
                 // seeded$a8. Capture all four bytes before later warp reuse.
                 if(!observing||_runtimeState.ReadWramByte(0xcec3)==0xa8)return;
                 for(int i=0;i<4;i++)observed[i]=_runtimeState.ReadWramByte(0xcec0+i);

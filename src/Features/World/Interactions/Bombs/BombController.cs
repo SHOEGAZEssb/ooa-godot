@@ -48,6 +48,7 @@ public sealed class BombController
         _linkItems = LinkItemDatabase.For(rooms.AssetRoot);
     }
 
+    /// <summary>Tries to lift an existing bomb before allocating and charging for a new one.</summary>
     public bool TryUse(Player player)
     {
         if (_state != BombParentState.Idle ||

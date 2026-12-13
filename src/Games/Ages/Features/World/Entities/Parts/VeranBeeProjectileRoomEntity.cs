@@ -69,7 +69,7 @@ internal sealed partial class VeranBeeProjectileRoomEntity : EnemyCharacter,IRoo
         if(!CollisionEnabled||_hit||InvincibilityCounter!=0||!player.EnemyContactHeightOverlaps(CollisionZ))return;
         if(player.CanAcceptShieldCollision&&_data.Active(true,0x58,player.Inventory.ShieldLevel)&&player.TryBlockWithShield(CollisionBounds))
         {
-            // Mode $06 uses effect $1f: LINKDMG_20 has sound but no recoil;
+            // mode $06 uses effect $1f: LINKDMG_20 has sound but no recoil;
             // ENEMYDMG_34 suppresses further PART collisions for $1c updates.
             InvincibilityCounter=-28;return;
         }

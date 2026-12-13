@@ -24,7 +24,7 @@ internal sealed partial class FountainDecorationRoomEntity : TransitionOffsetNod
         _loadPalette=loadPalette;
         Name = $"Fountain_{placement.SubId:x2}";
         Position = placement.Position;
-        // The basin keeps visible83; the stream switches to visible80.
+        // the basin keeps visible83; the stream switches to visible80.
         ZIndex = placement.SubId == 9 ? ObjectDrawPriority.FixedLowPriorityZIndex
             : ObjectDrawPriority.FixedHighPriorityZIndex;
         RuinedPalette = data.UsesRuinedPalette(placement.Group, placement.Room, save);

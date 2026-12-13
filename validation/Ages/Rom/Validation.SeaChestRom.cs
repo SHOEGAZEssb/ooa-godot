@@ -21,7 +21,7 @@ public sealed partial class ValidationRoot
             int address = 0xd040 + slot * 256;
             int subid = roomId == 0xe8 ? 0x15 : 0x16;
             bool ring = roomId == 0xe8 ? linked : !linked;
-            // Independent source expectations: dc:$15/$16 swap the two
+            // independent source expectations: dc:$15/$16 swap the two
             // entries; RING_1e is treasure$2d, subid$1e, parameter$11.
             int treasureId = ring ? 0x2d : 0x34;
             int treasureSubid = ring ? 0x1e : 1;
@@ -33,7 +33,7 @@ public sealed partial class ValidationRoot
             var seed = _random.CaptureState();
             var rom = new SomariaRom(_saveData, seed, _currentRoom, 0, 88, 104);
             rom.InitializeLinkGameplay(); rom.InitializeLinkWalkingAnimation();
-            // The native file-load path copies wFileIsLinkedGame to wIsLinkedGame.
+            // the native file-load path copies wFileIsLinkedGame to wIsLinkedGame.
             rom[0xcc01] = linked ? (byte)1 : (byte)0;
             rom[address] = 1; rom[address + 1] = 0xdc; rom[address + 2] = (byte)subid;
             var sounds = _sound.AttachPlayRequestAudit();
@@ -79,7 +79,7 @@ public sealed partial class ValidationRoot
             FailIf(rom[0xcca3] != treasureId || rom[0xcca4] != treasureSubid || rom[address] != 0 ||
                 _entities.EntityAdapters<ChestContentsRoomEntity>().Any(),
                 "DC:$15/$16 must publish the linked/unlinked source selection once, then delete.");
-            // These ship interiors retain underwater physics: fresh direction
+            // these ship interiors retain underwater physics: fresh direction
             // edges start Mermaid strokes, rather than continuous walking.
             for (int stroke = 0; _player.Position.Y > 72 && stroke < 12; stroke++)
             { Step(); Step(8, 0); }

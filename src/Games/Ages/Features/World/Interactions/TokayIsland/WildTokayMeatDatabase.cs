@@ -1,9 +1,7 @@
 
 namespace Oracles;
 
-/// <summary>
-/// Source-derived INTERAC_TOKAY_MEAT physics, sound, and visual contract.
-/// </summary>
+/// <summary>Source-derived INTERAC_TOKAY_MEAT physics, sound, and visual contract.</summary>
 internal sealed class WildTokayMeatDatabase
 {
     private readonly Dictionary<string, WildTokayMeatConstant> _constants =

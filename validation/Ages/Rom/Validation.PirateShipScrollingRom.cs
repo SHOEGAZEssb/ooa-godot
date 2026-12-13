@@ -28,7 +28,7 @@ public sealed partial class ValidationRoot
             rom[0xcc01] = linked ? (byte)1 : (byte)0;
             rom[0xcd00] = 8;
             rom.InitializeRoomInteractions();
-            // Executed initializeRoom must allocate $c2:$00 in reserved $d1,
+            // executed initializeRoom must allocate $c2:$00 in reserved $d1,
             // before any scrolling object updates or cutscene01 course ticks.
             const int slot = 0xd140;
             FailIf(rom[slot] != 1 || rom[slot + 1] != 0xc2 || rom[slot + 2] != 0 || rom[slot + 4] != 0,
@@ -52,7 +52,7 @@ public sealed partial class ValidationRoot
             Compare();
             StepGameplayUpdates(_transitions.ScrollTotalFrames, Vector2.Zero, batched: batched, afterUpdate: () =>
             {
-                // Destination initialized interactions stay frozen even on
+                // destination initialized interactions stay frozen even on
                 // cutscene00's terminal scroll update. Compare every update.
                 rom.AdvanceInteractions(_entities.FrameCounter);
                 Compare();

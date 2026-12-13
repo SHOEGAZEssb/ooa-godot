@@ -40,7 +40,7 @@ public sealed partial class ValidationRoot
             bulk.AdvanceClocks(clocks);
             silent.AdvanceClocks(clocks);
             CompareSilentApu(bulk, silent);
-            // Instruction-sized fragments, including single-clock calls,
+            // instruction-sized fragments, including single-clock calls,
             // must publish mixer edges at exactly the same sample phase.
             int[] chunks = [1, 2, 3, 4, 7, 31, 97, 256];
             for (int i = 0; clocks > 0; i++)
@@ -72,7 +72,7 @@ public sealed partial class ValidationRoot
         Write(0xff12, 0x20); Write(0xff14, 0x87); Advance(65536);
         Write(0xff1c, 0x60); Write(0xff30, 0xef); Advance(65536);
         Write(0xff22, 0x0b); Write(0xff23, 0x80); Advance(65536);
-        // Length expiration, DAC disconnect/reconnect, and power cycling.
+        // length expiration, DAC disconnect/reconnect, and power cycling.
         Write(0xff16, 0x3f); Write(0xff19, 0xc6); Advance(16384);
         Write(0xff1b, 0xff); Write(0xff1e, 0xc7); Advance(16384);
         Write(0xff12, 0); Write(0xff17, 0); Write(0xff1a, 0); Write(0xff21, 0);
@@ -84,14 +84,14 @@ public sealed partial class ValidationRoot
             "APU mixer PCM changed with instruction-sized clock fragments.");
         string hash = Convert.ToHexString(SHA256.HashData(
             MemoryMarshal.AsBytes(CollectionsMarshal.AsSpan(bulkSamples))));
-        // Captured from the existing mixer before its invalidation cache was
+        // captured from the existing mixer before its invalidation cache was
         // introduced. This checks bit-exact optimization equivalence; it is
         // not a replacement for the independent ROM sound-driver fixtures.
         FailIf(bulkSamples.Count != 4220 ||
             hash != "BF83A8A56426A8175B1F63A08C7A6EE23DABFAC546452FE7855BCFD0AB89038F",
             $"APU mixer changed pre-optimization PCM: {bulkSamples.Count} samples, SHA-256={hash}.");
 
-        // Pulse 1, 75% duty. NR13 changes $7f8 (32 clocks) to $7fd (12 clocks)
+        // pulse 1, 75% duty. NR13 changes $7f8 (32 clocks) to $7fd (12 clocks)
         // without writing the trigger bit in NR14. The running timer must survive.
         const int oldPeriod = 32, newPeriod = 12, elapsed = 11;
         Write(0xff26, 0); Write(0xff26, 0x80);
@@ -111,7 +111,7 @@ public sealed partial class ValidationRoot
         Advance(5 * newPeriod);
         CheckPulse(7, newPeriod, 0);
 
-        // Change back and cross both periods in one silent fast-forward.
+        // change back and cross both periods in one silent fast-forward.
         const int partialPeriod = 5;
         Advance(partialPeriod);
         Write(0xff13, 0xf8);

@@ -74,8 +74,8 @@ public sealed partial class ValidationRoot
             MapleMovementRoom();
             var encounter = new MapleEncounterState(_runtimeState) { ObjectsDisabled = true };
             var drop = _entities.Spawn<MapleDroppedItem>(new MapleDroppedItemSpawn(new MapleEventDatabase(AgesGameContent.AssetRoot).Item(13), encounter, 0, start, height));
-            StepGameplayUpdates(1, Vector2.Zero); // Source state0 is separately checked by scatter.
-            // Declared state4 acquisition: both grounded and airborne parts
+            StepGameplayUpdates(1, Vector2.Zero); // source state0 is separately checked by scatter.
+            // declared state4 acquisition: both grounded and airborne parts
             // can be selected by Maple. Retain deliberately nonzero fractions.
             F1Set(drop, "_precisePosition", start); drop.Position = start.Floor(); F1Set(drop, "_zFixed", height);
             drop.BeginMapleCollection(vehicle, () => new(80, 72));
@@ -134,7 +134,7 @@ public sealed partial class ValidationRoot
             var drop = _entities.Spawn<MapleDroppedItem>(new MapleDroppedItemSpawn(new MapleEventDatabase(AgesGameContent.AssetRoot).Item(13), encounter, 0, new(79, 72), 0));
             F1Set(drop, "_state", MapleDroppedItemState.Grounded); drop.Visible = true;
             drop.BeginMapleCollection(vehicle, () => new(80, 72));
-            // Declare the acquired-item boundary, then run both actual
+            // declare the acquired-item boundary, then run both actual
             // SPECIALOBJECT-before-Link and later PART passes. Animations
             // are held at a declared nonterminal frame in the native actor.
             F1Set(maple, "<Stage>k__BackingField", MapleEncounterStage.Collecting);

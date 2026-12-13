@@ -37,7 +37,7 @@ public sealed partial class ValidationRoot
         var rom = new ItemUseRom();
         var usage = new ParentItemUsageDatabase(AgesGameContent.AssetRoot);
         int cases = 0;
-        // Compare sequential A/B allocation with the runtime's imported input
+        // compare sequential A/B allocation with the runtime's imported input
         // policy and slot allocator. This observes allocation, not parent updates.
         for (int a = 0; a < 32; a++)
         for (int b = 0; b < 32; b++)

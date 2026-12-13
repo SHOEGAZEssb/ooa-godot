@@ -2,10 +2,8 @@
 namespace Oracles;
 
 /// <summary>
-/// INTERAC_GRASSDEBRIS ($00) and INTERAC_REDGRASSDEBRIS ($01). State 0
-/// initializes the common-sprite graphic and requests SND_CUTGRASS. Their
-/// eight four-update OAM frames scatter four grass pieces, then expose the
-/// terminal $ff parameter for one update before deletion.
+/// Grass debris $00/$01 requests SND_CUTGRASS on setup. Eight four-update OAM frames precede one terminal
+/// $ff update.
 /// </summary>
 internal partial class GrassDebrisEffect : TransitionOffsetNode2D, INativeInteractionTiming
 {
@@ -100,7 +98,7 @@ internal partial class GrassDebrisEffect : TransitionOffsetNode2D, INativeIntera
             return;
         }
 
-        // Native interaction pages $d2-$df have the slot index's low parity.
+        // native interaction pages $d2-$df have the slot index's low parity.
         if (Flickers)
             Visible = ((globalFrameCounter ^ _nativeSlot) & 1) == 0;
 

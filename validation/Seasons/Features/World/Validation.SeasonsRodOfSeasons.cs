@@ -72,7 +72,7 @@ public sealed partial class ValidationRoot
 
     private void ValidateSeasonsRodAcquisitionPixels(NpcCharacter rod)
     {
-        // Clean-US spr_item_icons_2 at $1b:7820; $e6:$02 uses tiles $10/$11,
+        // clean-US spr_item_icons_2 at $1b:7820; $e6:$02 uses tiles $10/$11,
         // palette $02 and one OAM cell (Y=$08, X=$04).
         var rom = ValidationRom.LoadCleanUs(OracleGame.Seasons);
         var palettes = new LinkCollisionRom(game:OracleGame.Seasons);

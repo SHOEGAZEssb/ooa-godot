@@ -219,7 +219,7 @@ public sealed partial class ValidationRoot
             (new(100, 100), new(116, 116), 0x0b),
             (new(100, 100), new(84, 116), 0x15),
             (new(100, 100), new(84, 84), 0x1b),
-            // For a maximum delta of 64, the source's four integer
+            // for a maximum delta of 64, the source's four integer
             // thresholds are exactly 16, 32, 48, and 64.
             (new(100, 100), new(164, 84), 0x08),
             (new(100, 100), new(164, 83), 0x07),
@@ -228,14 +228,14 @@ public sealed partial class ValidationRoot
             (new(100, 100), new(164, 52), 0x06),
             (new(100, 100), new(164, 51), 0x05),
             (new(100, 100), new(164, 36), 0x05),
-            // A maximum of nine reaches band 4 after the fourth comparison;
+            // a maximum of nine reaches band 4 after the fourth comparison;
             // eleven misses all four and takes that same fallback band.
             (new(100, 100), new(109, 91), 0x04),
             (new(100, 100), new(111, 89), 0x04),
-            // A maximum below eight makes the integer threshold zero. All
+            // a maximum below eight makes the integer threshold zero. All
             // four comparisons miss, selecting the fifth table entry.
             (new(100, 100), new(107, 94), 0x04),
-            // The source adds eight before unsigned subtraction, moving
+            // the source adds eight before unsigned subtraction, moving
             // the coordinate wrap boundary from $00 to $f8.
             (new(247, 50), new(248, 50), 0x18),
             (new(248, 50), new(249, 50), 0x08),
@@ -342,7 +342,7 @@ public sealed partial class ValidationRoot
         RoomEntityManager preloadManager = preloadFixture.Manager;
         preloadManager.LoadRoom(0, emptyRoom);
         preloadManager.BeginScreenTransition(0, emptyRoom, Vector2.Zero);
-        // Room $0:$00 has two River Zoras. Their state-zero preload consumes
+        // room $0:$00 has two River Zoras. Their state-zero preload consumes
         // two common var3d draws after the second 256-call permutation.
         FailIf(
             preloadRandom.Calls != 514 || preloadRandom.Next() != new OracleRandomResult(0x1f, 0x55, 0x5e),
@@ -570,7 +570,7 @@ public sealed partial class ValidationRoot
             predicateRooms.Load(0, 0x47).GetMetatile(Point(0x36)) != 0xf2,
             "Single-tile predicate $f2 did not follow GLOBALFLAG_FINISHEDGAME.");
 
-        // Current-room set/clear conditions and arbitrary direct writes.
+        // current-room set/clear conditions and arbitrary direct writes.
         room = rooms.Load(0, 0x73);
         byte forestOriginal = room.GetOriginalMetatile(Point(0x73));
         save.SetRoomFlag(0, 0x73, OracleSaveData.RoomFlag80);
@@ -597,7 +597,7 @@ public sealed partial class ValidationRoot
             room.GetMetatile(Point(0x33)) != treeOriginal,
             "Room 0:ac flag $80 did not retain the original planted-tree layout.");
 
-        // Explicit other-room flags.
+        // explicit other-room flags.
         room = rooms.Load(0, 0x0b);
         byte caveOriginal = room.GetOriginalMetatile(Point(0x43));
         FailIf(
@@ -609,7 +609,6 @@ public sealed partial class ValidationRoot
             room.GetMetatile(Point(0x43)) != 0xdd,
             "Room 0:0a flag $40 did not open room 0:0b's imported cave entrance.");
 
-        // Essence conditions.
         room = rooms.Load(5, 0xb9);
         byte elderOriginal = room.GetOriginalMetatile(Point(0x41));
         FailIf(
@@ -623,7 +622,7 @@ public sealed partial class ValidationRoot
             room.GetMetatile(Point(0x55)) != 0xa2,
             "Essence bit 3 did not apply room 5:b9's two imported boulder rows.");
 
-        // Draw rectangles preserve the original height/width ordering.
+        // draw rectangles preserve the original height/width ordering.
         room = rooms.Load(2, 0x90);
         save.SetRoomFlag(2, 0x90, 0x02);
         room = rooms.Load(2, 0x90);
@@ -634,7 +633,7 @@ public sealed partial class ValidationRoot
             room.GetMetatile(Point(0x57)) != 0xbe,
             "Room 2:90 flag $02 did not draw its imported 2x6 Jabu entrance rectangle.");
 
-        // Full-layout copies and ANDed global/current-room conditions.
+        // full-layout copies and ANDed global/current-room conditions.
         save.SetGlobalFlag(AgesGlobalFlag.D3Crystals); // GLOBALFLAG_D3_CRYSTALS
         OracleRoomData sourceRoom = rooms.World.LoadRoom(4, 0x60);
         room = rooms.Load(4, 0x52);
@@ -924,7 +923,7 @@ public sealed partial class ValidationRoot
             "MUS_TITLESCREEN did not execute its original first square/wave/noise commands.");
 
 
-        // Channel 0's first $18 note, second $14 note, and following $10
+        // channel 0's first $18 note, second $14 note, and following $10
         // rest consume 45 sound updates including their command updates.
         for (int update = 0; update < 44; update++)
             sound.Tick();
@@ -1054,7 +1053,7 @@ public sealed partial class ValidationRoot
         ulong generatorId;
         using (AudioStream stream = outputSound.GetChild<AudioStreamPlayer>(0).Stream)
             generatorId = stream.GetInstanceId();
-        // Keep the native playback alive exactly as the asynchronous mixer does.
+        // keep the native playback alive exactly as the asynchronous mixer does.
         ulong playbackId;
         using (Variant retainedPlayback = Variant.From(outputSound.GetChild<AudioStreamPlayer>(0).GetStreamPlayback()))
         {
@@ -1100,9 +1099,8 @@ public sealed partial class ValidationRoot
     private static void ValidateGraphicsCache()
     {
         ValidateBulkPaletteShades();
-        // PALH_97's first OBJ palette is shared by the palace and post-D3
-        // scenes. Preserve both the single-palette transparent black and the
-        // bank loader's original RGB beneath alpha zero, including slot 6.
+        // PALH_97 is shared by palace and post-D3 scenes. Check both transparent black and the bank
+        // loader's retained RGB, including slot 6.
         const string possessedPath =
             AgesGameContent.AssetRoot + "metadata/nayru_possessed_palette.bin";
         Color[] possessed = OracleGraphicsData.LoadPaletteColors(
@@ -1137,9 +1135,8 @@ public sealed partial class ValidationRoot
 
         ValidationGraphicsCacheAudit cacheAudit =
             ValidationGraphicsCacheAudit.Attach();
-        // Clean-ROM $068000-$06a2df contains 279 consecutive 8x16 cells.
-        // Keep the old native pixel compositor as an independent byte-for-byte
-        // reference, including RGBA8 conversion and opaque final-row padding.
+        // compare all 279 cells at $068000-$06a2df against the independent RGBA8 compositor, including
+        // opaque row padding.
         const string linkPath = AgesGameContent.AssetRoot + "gfx/spr_link.2bpp";
         byte[] linkBytes = Godot.FileAccess.GetFileAsBytes(linkPath);
         FailIf(linkBytes.Length != 0x22e0, "Clean-ROM Link graphics extent changed.");
@@ -1193,7 +1190,7 @@ public sealed partial class ValidationRoot
                 $"CPU graphics packaging changed imported PNG pixels for {path}.");
             if (DisplayServer.GetName() != "headless")
             {
-                // Own comparison textures explicitly; don't leave hundreds of
+                // own comparison textures explicitly; don't leave hundreds of
                 // native releases to the managed finalizer during shutdown.
                 using Texture2D original = ResourceLoader.Load<Texture2D>(path,
                     cacheMode: ResourceLoader.CacheMode.Ignore);

@@ -128,7 +128,7 @@ public sealed partial class ValidationRoot
         StepGameplayUpdates(3, Vector2.Zero);
         _dialogue.Close();
         StepGameplayUpdates(1, Vector2.Zero);
-        StepGameplayUpdates(1, Vector2.Zero); // Resume producer and install wait30.
+        StepGameplayUpdates(1, Vector2.Zero); // resume producer and install wait30.
         for (int update = 0;
             update < record.PostGrantWait - 1;
             update++)
@@ -146,7 +146,7 @@ public sealed partial class ValidationRoot
             "Room 2:e3's $6b:$0a did not release input and delete on its " +
             "30-update post-grant boundary.");
 
-        // Keep the pickup suppressed while exercising the ordered enemy
+        // keep the pickup suppressed while exercising the ordered enemy
         // stream. bank0.s:enemyStandardUpdate draws var3d once for each state-0
         // Cucco; each near state-8 Cucco later consumes one shared hop value.
         LoadValidationRoom(record.Group, record.Room);

@@ -122,7 +122,7 @@ public sealed partial class ValidationRoot
         RemoveChild(root);
         root.QueueFree();
 
-        // Exercise the canonical room pair through the live transition and
+        // exercise the canonical room pair through the live transition and
         // InteractionController paths in addition to the isolated data test.
         _saveData.SetGlobalFlag(
             AgesGlobalFlag.FinishedGame, value: false);

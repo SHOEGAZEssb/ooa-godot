@@ -1,9 +1,7 @@
 
 namespace Oracles;
 
-/// <summary>
-/// INTERAC_RALPH $37:$10's script-owned directional animation wrapper.
-/// </summary>
+/// <summary>INTERAC_RALPH $37:$10's script-owned directional animation wrapper.</summary>
 internal sealed partial class RalphAfterChevalCharacter : NpcCharacter
 {
     internal void InitializeRalph(

@@ -41,7 +41,7 @@ internal abstract class CombatEnemyRoomEntityAdapter<T>(
             return hit;
         }
         var strength = CollisionKnockback(collision, effect);
-        // The item owns its fixed damage, independently of Link's sword/rings.
+        // the item owns its fixed damage, independently of Link's sword/rings.
         bool accepted = combatDescriptor.Combat.ApplyDamageAfterCollision(item.Position, item.Damage,
             strength, spawns, combatDescriptor.CountsAsEnemy);
         if (accepted) { item.NotifyTargetFlags(NativeItemReactionFlags); Entity.DeferNativeHitStatus(); }
@@ -60,7 +60,7 @@ internal abstract class CombatEnemyRoomEntityAdapter<T>(
         if (!data.EnemyEnabled(DimitriCollisionType, collision)) return false;
         int effect = data.Effect(DimitriCollisionMode, collision);
         if (effect == CollisionEffect.None) return true;
-        // Explicit species item handlers already own their non-sword Bomb row.
+        // explicit species item handlers already own their non-sword Bomb row.
         if (this is IItemCollisionHittableRoomEntity native)
             return native.ApplyItemCollision(RoomEntityItemCollision.Bomb, bomb.CollisionBounds,
                 bomb.CollisionBounds.GetCenter(), bomb.Damage, spawns);
@@ -219,7 +219,7 @@ internal abstract class CombatEnemyRoomEntityAdapter<T>(
             !RoomEntityManager.ObjectCollisionZOverlaps(CollisionZ, 0, 7) ||
             !RoomEntityManager.ObjectCollisionXYOverlaps(Entity.CollisionBounds,hook.CollisionBounds)) return false;
         int effect = collisions.Effect(DimitriCollisionMode, ItemCollisionType.SwitchHook);
-        // Even a no-op collision returns out of this enemy's collision scan,
+        // even a no-op collision returns out of this enemy's collision scan,
         // so Link contact is skipped for this enemy while later enemies run.
         if (effect == CollisionEffect.None) return true;
         if (effect == CollisionEffect.SwitchHook && Entity.Health > 0 && Entity is ISwitchHookEnemy target)
@@ -244,7 +244,7 @@ internal abstract class CombatEnemyRoomEntityAdapter<T>(
     public virtual bool FreezesDuringSeedBurn => true;
     public Vector2 SeedBurnPosition => Entity.Position;
     protected EnemyCombatDescriptor CombatDescriptor => combatDescriptor;
-    // These members satisfy IBurningEnemyTarget only on adapters which already
+    // these members satisfy IBurningEnemyTarget only on adapters which already
     // opt into that interface. Do not enroll legacy enemies in the native scan.
     public virtual bool BurnTargetAlive => GodotObject.IsInstanceValid(Entity) && !Entity.IsDead;
     public Vector2 BurnPosition => Entity.Position;
@@ -328,9 +328,9 @@ internal abstract class CombatEnemyRoomEntityAdapter<T>(
         switch (effect)
         {
             case 0: return true;
-            case 0x20: return true; // Projectile owner consumes the hit; no enemy status changes.
+            case 0x20: return true; // projectile owner consumes the hit; no enemy status changes.
             case 0x1c:
-                // Both damage rows are$1c: report weapon contact without
+                // both damage rows are$1c: report weapon contact without
                 // health, recoil, invincibility or sound. Species using this
                 // helper must continue their AI on this non-boomerang hit.
                 reportsContact = true;
@@ -376,7 +376,7 @@ internal abstract class CombatEnemyRoomEntityAdapter<T>(
         combatDescriptor.KillableEnemyIndex;
     public int CollisionZ => collisionZ?.Invoke() ?? 0;
     public virtual int DimitriCollisionMode => combatDescriptor.Source?.CollisionMode & 0x7f ?? 0;
-    // Special combat owners without a source collision identity are explicitly
+    // special combat owners without a source collision identity are explicitly
     // excluded until they supply their native type, rather than borrowing $00.
     public virtual int DimitriCollisionType => combatDescriptor.Source?.Id ?? -1;
     public bool TrySwallow(Rect2 hitbox)
@@ -465,13 +465,13 @@ internal abstract class CombatEnemyRoomEntityAdapter<T>(
         if(!Entity.CollisionEnabled || Entity.InvincibilityCounter!=0 || Entity.NativeHitPending ||
             !data.EnemyEnabled(DimitriCollisionType, collisionType) || !combatDescriptor.Combat.Intersects(bounds)) return false;
         int effect=data.Effect(DimitriCollisionMode, collisionType);
-        // Even effect$00 ends this target's scan before its Link contact.
+        // even effect$00 ends this target's scan before its Link contact.
         if(effect==CollisionEffect.None) return true;
         if (effect == CollisionEffect.SwordNoKnockback)
             return ApplyNoKnockbackItemHit(origin, damage);
         var strength = CollisionKnockback(collisionType, effect);
         bool accepted = ApplySwordHit(bounds, origin, damage, strength, spawns);
-        // Common damaging rows publish JUST_HIT for their status owner.
+        // common damaging rows publish JUST_HIT for their status owner.
         // Species-specific responses retain their own signal lifetime.
         if (accepted) Entity.DeferNativeHitStatus();
         return accepted;

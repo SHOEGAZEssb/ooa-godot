@@ -1,6 +1,7 @@
 
 namespace Oracles;
 
+/// <summary>Separates the enemy drop table from the visual selected by a drop subID.</summary>
 public sealed class ItemDropDatabase
 {
     public string AssetRoot { get; }
@@ -121,7 +122,7 @@ public sealed class ItemDropDatabase
         if (saveData?.MinimapGroup == 1) subId = _rules[subId].SubrosiaDrop;
         ItemDropRule rule = _rules[subId];
         if (rule.Mask == 0) return null;
-        // Detached inventories expose obtained flags, not a minimap location.
+        // detached inventories expose obtained flags, not a minimap location.
         int value = saveData?.ReadWramByte(0xc600 | rule.AvailabilityOffset) ??
             (rule.AvailabilityOffset == 8 ? 0xff :
                 subId is >= Bombs and <= MysterySeeds && inventory?.HasTreasure(rule.Treasure) == true ? rule.Mask : 0);
@@ -190,6 +191,7 @@ public sealed class ItemDropDatabase
     }
 }
 
+/// <summary>The drop subID selects presentation separately from the table that awarded it.</summary>
 public readonly record struct ItemDropDatabaseVisualRecord(int SubId, int TileBase, int Palette, string Animation);
 
 internal readonly record struct ItemDropRule(int SubrosiaDrop, int AvailabilityOffset, int Mask,

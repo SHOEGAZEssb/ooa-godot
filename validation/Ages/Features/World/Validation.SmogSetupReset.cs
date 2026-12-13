@@ -18,7 +18,7 @@ public partial class ValidationRoot
             var entity = ((List<IRoomEntity>)typeof(RoomEntityManager).GetField("_activeEntities",flags)!.GetValue(_entities)!)
                 .OfType<SmogEncounterRoomEntity>().Single();
             var controller = entity.Controller;
-            // Begin at the isolated phase-zero generation boundary, after
+            // begin at the isolated phase-zero generation boundary, after
             // intro removal/repositioning. No fight or dungeon traversal.
             typeof(SmogEncounterController).GetProperty("State",flags)!.SetValue(controller,5);
             typeof(SmogEncounterController).GetProperty("SpawnIndex",flags)!.SetValue(controller,0);
@@ -58,7 +58,7 @@ public partial class ValidationRoot
                 {
                     Step(2,Vector2.Up);
                     var terrain = _currentRoom.GetTerrainInfo(_player.Position);
-                    // The handler replaces the button with solid tile$11
+                    // the handler replaces the button with solid tile$11
                     // beneath Link on activation, then freezes and clears it.
                     // Check traversal while state8 still owns the approach.
                     FailIf(controller.State == 8 && _currentRoom.IsSolid(_player.Position),

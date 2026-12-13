@@ -119,7 +119,7 @@ public sealed partial class ValidationRoot
         entities.Dispose();
         worldRoot.Free();
 
-        // This reproduces the Maku Tree checkpoint write after Continue. The
+        // this reproduces the Maku Tree checkpoint write after Continue. The
         // disposed manager must no longer refresh its freed NPC nodes.
         save.SetDeathRespawnPoint(
             group: 0,
@@ -132,7 +132,7 @@ public sealed partial class ValidationRoot
 
     private void ValidateSaveAndQuitToTitle()
     {
-        // The suite runs synchronously in one Godot host frame. Each simulated
+        // the suite runs synchronously in one Godot host frame. Each simulated
         // update must own its input, including neutral updates after an error.
         static void TickSaveMenu(InventoryMenuController menu, string? action = null)
         {
@@ -143,7 +143,7 @@ public sealed partial class ValidationRoot
         }
 
         GameplaySceneGraph gameplayScene = _scene;
-        // Reproduce a released B edge left by an earlier synchronous scenario.
+        // reproduce a released B edge left by an earlier synchronous scenario.
         Input.ActionPress("item");
         Input.ActionRelease("item");
         FailIf(
@@ -244,7 +244,7 @@ public sealed partial class ValidationRoot
         _inventory.AddRupees(-rupeeDelta);
         _saveData.SetGlobalFlag(AgesGlobalFlag.SavedNayru, flagWasSet);
 
-        // Exit an actual application root. Calling this live root's callback
+        // exit an actual application root. Calling this live root's callback
         // directly leaves its tree/resources active after pretending to exit.
         var stoppedSave = OracleSaveData.CreateStandardGame(OracleGame.Ages);
         stoppedSave.SetLinkName("Link");
@@ -651,7 +651,7 @@ public sealed partial class ValidationRoot
             !inventory.HasUpgrade(0) || !inventory.HasTreasure(TreasureId.Id60),
             "Item levels, selected seeds, or transient wUpgradesObtained were not updated.");
 
-        // Clean US Ages has no Boomerang/Feather level byte. Room flags
+        // clean US Ages has no Boomerang/Feather level byte. Room flags
         // must neither receive inventory writes nor be interpreted as levels.
         save.SetRoomFlag(0, 0x00, 0x80);
         inventory.GiveTreasure(Reward(TreasureId.EmberSeeds, 0x01));
@@ -720,7 +720,7 @@ public sealed partial class ValidationRoot
             inventory.GiveTreasure(map);
         }
 
-        // A malformed/non-dungeon reward must not silently mutate dungeon 0.
+        // a malformed/non-dungeon reward must not silently mutate dungeon 0.
         GiveDungeonSet();
         for (int dungeon = 0; dungeon < 16; dungeon++)
         {

@@ -74,7 +74,7 @@ public sealed partial class ValidationRoot
             }
             FailIf(cube.Position != new Vector2(0x78,0x38) || cube.Moving || !blue.Finished || rom[0xcf37] != 0xa0 || rom[0xce37] != 0x0f,
                 "Two actual rolls through original geometry must match the blue pad and preserve the occupying cube's solidity.");
-            // Approach from the right around the original collision cell.
+            // approach from the right around the original collision cell.
             Step(24,Vector2.Right); Step(12,Vector2.Up);
             for (int i = 0; i < 90 && (cube.Position != new Vector2(0x68,0x38) || cube.Moving); i++) Step(1,Vector2.Left);
             FailIf(cube.Position != new Vector2(0x68,0x38) || cube.Moving || rom[0xcf37] != 0xa0 || rom[0xce37] != 0 ||

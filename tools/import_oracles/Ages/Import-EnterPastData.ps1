@@ -1,4 +1,4 @@
-# The first arrival in the past is INTERAC_MALE_VILLAGER ($3a:$0d) in room
+# the first arrival in the past is INTERAC_MALE_VILLAGER ($3a:$0d) in room
 # 1:39. Its leading wait advances while TRANSITION_DEST_TIMEWARP finishes, so
 # export the script counters, jump physics, speeds, path, animations, text,
 # sound, completion flag, and expected arrival overlap as one checked record.
@@ -96,7 +96,7 @@ if (-not $enterPastRightAnimation -or -not $enterPastDownAnimation) {
     throw 'Could not resolve male villager right/down animations $01/$02.'
 }
 
-# Native interactionAnimateBasedOnSpeed doubles at SPEED_100; all script
+# native interactionAnimateBasedOnSpeed doubles at SPEED_100; all script
 # counters, text and movement operands are stored only in the command stream.
 $enterPastEventColumns = @(
     '1', '39', '3a', '0d', $speedMatch.Groups['value'].Value,
@@ -110,7 +110,7 @@ Write-CutsceneGeneratedTable(
     (Join-Path $destination 'cutscenes\enter_past_event.tsv'),
     $enterPastEventRows)
 
-# The second shared-runner slice preserves the active path's actual command
+# the second shared-runner slice preserves the active path's actual command
 # boundaries. jumpAndWaitUntilLanded remains one typed composite command, but
 # retains callscript's setup-only update before beginJump/updateGravity.
 $enterPastBodyStart = $enterPastScriptMatch.Groups['body'].Index

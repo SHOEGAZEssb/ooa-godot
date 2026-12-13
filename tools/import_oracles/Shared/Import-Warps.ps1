@@ -1,4 +1,4 @@
-# Preserve the native ordered byte streams: pointer fallthrough/defaults are control flow.
+# preserve the native ordered byte streams: pointer fallthrough/defaults are control flow.
 foreach ($pack in @(
     @{ Name = 'ages'; Bytes = $romBytes; Symbols = $agesSymbols; Root = $destination; Defines = 'ROM_AGES;AGES_ENGINE' },
     @{ Name = 'seasons'; Bytes = $seasonsRomBytes; Symbols = $seasonsSymbols; Root = (Split-Path $previewDestination -Parent); Defines = 'ROM_SEASONS;SEASONS_ENGINE' }
@@ -66,7 +66,7 @@ foreach ($pack in @(
         for ($index = 0; $index -lt $sourceRecords.Count; $index++) {
             $at = $index * 4; $flags = [int]$sources[$at]; $pointer = -1
             $macro = $sourceRecords[$index]
-            # Every source macro emits one four-byte row; end/default/fallthrough markers only modify flags.
+            # every source macro emits one four-byte row; end/default/fallthrough markers only modify flags.
             if ($macro.Name -eq 'm_WarpListEndNoDefault') {
                 if ($hasEndMarker -ne 1 -or ($sources[$at..($at + 3)] -join ',') -ne '255,0,0,0') { throw "$($pack.Name): ${sourcePath}:$($macro.Line): native no-default marker changed." }
             }

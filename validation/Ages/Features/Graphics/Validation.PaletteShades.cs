@@ -39,7 +39,7 @@ public sealed partial class ValidationRoot
         Check();
         source.SetPixel(0, 0, Colors.White);
         source.SetPixel(255, 0, Colors.Black);
-        Check(); // Snapshots must observe replaced graphics, rather than cache stale bytes.
+        Check(); // snapshots must observe replaced graphics, rather than cache stale bytes.
 
         using Image floating = Image.CreateEmpty(9, 1, false, Image.Format.Rgbaf);
         float[] reds = [-0.1f, 0, 1 / 6f, 0.49999f, 0.5f, 0.50001f, 5 / 6f, 1, 1.1f];

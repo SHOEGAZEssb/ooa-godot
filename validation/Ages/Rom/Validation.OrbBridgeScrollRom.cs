@@ -22,7 +22,7 @@ public partial class ValidationRoot
             rom.InitializeLinkGameplay(); rom.InitializeLinkWalkingAnimation();
             StepSomariaMotionRom(rom,9,batch,8);
             var record = new DungeonMechanicDatabase().GetRoomRecords(2,0x9e).Single(row => row.Id == 0xdc);
-            // Declare this source handler pending after the outgoing object
+            // declare this source handler pending after the outgoing object
             // pass, opposing its source room flag and the live destination.
             var controller = new OrbBridgeControllerRoomEntity(record,_saveData,_runtimeState,_sound.PlaySound,
                 SoundId.SndSolvePuzzle,_rooms,_entities.TryCreateBridgeSpawner);
@@ -31,10 +31,10 @@ public partial class ValidationRoot
             FailIf(!_rooms.TryGetNeighbor(Vector2I.Right,out int target) || target != 0xa6,"Original Crown scroll adjacency must be$a5 -> $a6.");
             _transitions.BeginValidationScroll(_player,Vector2I.Right,target);
             rom.SetOutgoingInteractions(); rom[0xcd00] = 8; rom[0xcc30] = 0xa6;
-            rom[0xc9a6] = (byte)_saveData.GetRoomFlags(4,0xa6); // Destination load's visited bit.
+            rom[0xc9a6] = (byte)_saveData.GetRoomFlags(4,0xa6); // destination load's visited bit.
 
             var slots = _entities.PartSlots;
-            // Incoming parsing has separate coverage. Represent its physical
+            // incoming parsing has separate coverage. Represent its physical
             // PART allocations with initialized inert native reservations.
             foreach (int index in slots.OccupiedSlots().Select(slot => slot.Index))
             {

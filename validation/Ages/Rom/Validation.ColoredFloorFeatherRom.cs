@@ -25,7 +25,7 @@ public sealed partial class ValidationRoot
                 _currentRoom.SetPositionTileAndCollision(new((packed&15)*16+8,(packed>>4)*16+8),(byte)(0xad+color),null,0);
             if (room == 0x3b)
             {
-                // The original direction-$02 gate writes $05/$00 when
+                // the original direction-$02 gate writes $05/$00 when
                 // closed. Include its actual geometry in the approach search;
                 // the native/port state0 below repeats these literal writes.
                 _currentRoom.SetPositionTileAndCollision(new(168,120),_currentRoom.GetMetatile(new(168,120)),0x05,0,preserveRenderedTile:true);
@@ -146,7 +146,7 @@ public sealed partial class ValidationRoot
             _dialogue.Close(); rom[0xcba0] = 0; Step();
             Step(movement:angle,jump:true); Step(14,angle);
             FailIf(!_player.TopDownAirborne,"Floor crossing must use the actual Feather jump.");
-            // Opposite input during descent brakes Link inside the original
+            // opposite input during descent brakes Link inside the original
             // narrow floor strip; releasing input alone retains air momentum.
             if (!wetLanding) Step(4,angle^16);
             for (int wait = 0; _player.TopDownAirborne && wait < 80; wait++) Step();
@@ -186,7 +186,7 @@ public sealed partial class ValidationRoot
             Step(4);
             if (room == 0x71)
             {
-                // Walk off the control tile, then cross it again through the
+                // walk off the control tile, then cross it again through the
                 // same original corridor while the older worker is still live.
                 Step(20,angle);
                 Step(movement:angle^16,jump:true); Step(14,angle^16); Step(4,angle);

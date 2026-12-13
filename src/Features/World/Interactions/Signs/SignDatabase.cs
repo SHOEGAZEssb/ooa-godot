@@ -1,6 +1,7 @@
 
 namespace Oracles;
 
+/// <summary>Resolves sign text in the selected pack's room context.</summary>
 public sealed class SignDatabase
 {
     public string AssetRoot { get; }

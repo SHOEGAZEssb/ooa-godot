@@ -37,9 +37,9 @@ public sealed partial class ValidationRoot
             }
             Compare();
             batched.SetTilesAndCollisions([], 99);
-            // An empty batch must not advance animation or publish an image.
+            // an empty batch must not advance animation or publish an image.
             Compare();
-            // Independent pins: last write wins and null removes the explicit
+            // independent pins: last write wins and null removes the explicit
             // collision override, including the original sixteen-byte stride.
             int last = (sequential.HeightInTiles - 1) * (sequential.Layout.Length / sequential.HeightInTiles) + sequential.WidthInTiles - 1;
             FailIf(batched.Layout[0] != 0xa4 || batched.CaptureStorageCollisions()[0] != batched.GetCollision(0xa4) ||
@@ -52,7 +52,7 @@ public sealed partial class ValidationRoot
             catch (ArgumentOutOfRangeException) { rejected = true; }
             FailIf(!rejected, "A room tile batch must reject the first padding/out-of-room column.");
             Compare();
-            // The ordinary immediate and native queued APIs must still work
+            // the ordinary immediate and native queued APIs must still work
             // after a batch; their intermediate display is intentionally kept.
             foreach (OracleRoomData room in new[] { sequential, batched })
                 room.SetPositionTileAndCollision(new(40, 8), 0xa7, 1, 9, preserveRenderedTile: true);

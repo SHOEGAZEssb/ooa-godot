@@ -118,7 +118,7 @@ public sealed partial class ValidationRoot
                     room.SetPositionTileAndCollision(new(x * 16 + 8, y * 16 + 8), 0, 0, 0);
                 player.WarpTo(new(88.25f, 160.25f));
                 native.CopyRoom(room); native.Word(0xd00a, 0xa040); native.Word(0xd00c, 0x5840);
-                // Isolate this producer: mode $00 retains the request for the
+                // isolate this producer: mode $00 retains the request for the
                 // already separately proven object-tail transition consumer.
                 memory.SetField("wScrollMode", 0); native[0xcd00] = 0;
                 Step(1, Vector2.Zero);
@@ -139,7 +139,7 @@ public sealed partial class ValidationRoot
                 empty.SetPositionTileAndCollision(new(x * 16 + 8, y * 16 + 8), 0, 0, 0);
             player.WarpTo(new(88.25f, 16.5f));
             native.CopyRoom(empty); native.Word(0xd00a, 0x1080); native.Word(0xd00c, 0x5840);
-            // Isolate Link's source fall and presentation from the room exit consumer.
+            // isolate Link's source fall and presentation from the room exit consumer.
             memory.SetField("wScrollMode", 0); native[0xcd00] = 0;
             compareAirPresentation = true;
             Step(151, Vector2.Zero);

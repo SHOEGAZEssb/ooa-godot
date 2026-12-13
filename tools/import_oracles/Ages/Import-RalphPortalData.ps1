@@ -82,7 +82,7 @@ Write-CutsceneGeneratedTable(
     (Join-Path $destination 'cutscenes\ralph_portal_event.tsv'),
     $ralphEventRows)
 
-# Emit the active path as typed command records. Command rows retain the
+# emit the active path as typed command records. Command rows retain the
 # assembly script/label, normalized command index, and physical source line.
 # The recognized flicker loop remains one native-effect command, while its
 # counter byte and frame mask stay explicit operands.

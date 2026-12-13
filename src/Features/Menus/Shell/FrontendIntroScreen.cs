@@ -358,7 +358,7 @@ internal partial class FrontendIntroScreen : Node2D
 
     private void DrawHorseFront()
     {
-        // Gfx state $18 starts with wGfxRegs1.SCX for the clouds, switches
+        // graphics state $18 starts with wGfxRegs1.SCX for the clouds, switches
         // to wGfxRegs2.SCX after the LYC $40 hblank, and starts the
         // SCX-independent priority window at WY $68.
         for (int y = 0; y < HorseFrontWindowY; y++)
@@ -410,7 +410,7 @@ internal partial class FrontendIntroScreen : Node2D
 
     private void DrawHorseFace()
     {
-        // Gfx state $19 begins on the cleared $9c00 map, switches after
+        // graphics state $19 begins on the cleared $9c00 map, switches after
         // wGfxRegs1.LYC to the $9800 face map at SCY $98, then starts the
         // cleared $9c00 priority window at wGfxRegs2.WINY. Only the narrow
         // interval between those two boundaries contains the moving face.
@@ -1009,7 +1009,7 @@ internal partial class FrontendIntroScreen : Node2D
                     continue;
                 }
 
-                // Imported animation destinations use the signed tile-source
+                // imported animation destinations use the signed tile-source
                 // index ($8800-$97ff -> $00-$ff). Convert back to the tile ID
                 // stored in the BG map; m_GfxHeaderAnim writes bank 1.
                 int tileId = destination < 0x80

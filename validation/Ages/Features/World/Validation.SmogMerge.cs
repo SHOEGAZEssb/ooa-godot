@@ -26,7 +26,7 @@ public partial class ValidationRoot
         }
         foreach (int pair in new[] { 0,1,2 })
         {
-            // Pair priority: first/second, first/third, second/third.
+            // pair priority: first/second, first/third, second/third.
             var a = Cloud(new(40,40));
             var b = Cloud(pair == 2 ? new(80,80) : pair == 1 ? new(120,104) : new(42,42),0x82);
             var c = Cloud(pair == 2 ? new(82,82) : new(43,43));
@@ -83,7 +83,7 @@ public partial class ValidationRoot
             FailIf(merged.State != 8 || merged.SubId != 4 || _entities.RoomEnemyCount != 2,
                 "Replacement's fifth initialization must observe the post-deletion count and become large.");
 
-            // Four clouds leave three counted enemies after a merge, selecting
+            // four clouds leave three counted enemies after a merge, selecting
             // medium initialization and its same-page Interaction.counter2 write.
             _entities.Clear();
             for (int i = 0; i < 4; i++)

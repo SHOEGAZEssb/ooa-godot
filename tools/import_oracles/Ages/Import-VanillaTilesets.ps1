@@ -1,4 +1,4 @@
-# Vanilla tilesets share mappings and compose VRAM through main/unique headers.
+# vanilla tilesets share mappings and compose VRAM through main/unique headers.
 # Generate per-tileset assets without requiring hack-base or an assembled ROM.
 function Expand-TransitionGraphics([byte[]]$rom, [int]$address, [int]$tiles, [int]$mode) {
     # decompressGraphics / tools/common.py:decompressGfxData. Header modes
@@ -50,7 +50,7 @@ function Expand-TransitionGraphics([byte[]]$rom, [int]$address, [int]$tiles, [in
     return $output.ToArray()
 }
 
-# Keep this stage's temporary buffers local: Windows PowerShell limits the
+# keep this stage's temporary buffers local: Windows PowerShell limits the
 # number of variables in the shared importer scope.
 function Export-VanillaTilesets {
 function Copy-VanillaGraphicsHeader([int]$pointer, [int]$bankBase, [byte[]]$vram) {
@@ -61,7 +61,7 @@ function Copy-VanillaGraphicsHeader([int]$pointer, [int]$bankBase, [byte[]]$vram
         }
         $entry = $bankBase + $pointer
         $bankMode = $romBytes[$entry]
-        if ($bankMode -eq 0) { break } # Unique header's terminal palette command.
+        if ($bankMode -eq 0) { break } # unique header's terminal palette command.
         $address = ([int]$romBytes[$entry + 3] -shl 8) -bor ($romBytes[$entry + 4] -band 0xf0)
         $tiles = ($romBytes[$entry + 5] -band 0x7f) + 1
         if (($romBytes[$entry + 4] -band 0x0f) -ne 1 -or $address -lt 0x8800 -or $address + $tiles * 16 -gt 0x9800) {
@@ -75,7 +75,7 @@ function Copy-VanillaGraphicsHeader([int]$pointer, [int]$bankBase, [byte[]]$vram
     } while ($more -ne 0)
 }
 
-# Resolve the vanilla source's symbolic header IDs and check every concrete
+# resolve the vanilla source's symbolic header IDs and check every concrete
 # tileset byte against the hash-checked ROM before following ROM addresses.
 $headerIds = @{}
 foreach ($spec in @(@('gfxHeaders.s', 'm_GfxHeaderStart'),
@@ -99,7 +99,7 @@ foreach ($index in 0..(0x67 * 8 - 1)) {
         throw "data/ages/tilesets.s:tilesetData+$($index.ToString('x3')) disagrees with clean US; use the supported vanilla checkout."
     }
 }
-# Runtime layout-only overrides are valid only while every other tileset byte
+# runtime layout-only overrides are valid only while every other tileset byte
 # is identical (Maku saved $22->$24; Nuun companions $0d->$0e/$0f).
 foreach ($pair in @(@(0x22, 0x24), @(0x0d, 0x0e), @(0x0d, 0x0f))) {
     foreach ($field in @(0, 1, 2, 3, 4, 5, 7)) {

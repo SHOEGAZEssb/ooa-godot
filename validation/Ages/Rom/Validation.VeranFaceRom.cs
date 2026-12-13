@@ -13,7 +13,7 @@ public sealed partial class ValidationRoot
             _inventory.EquipA(0);_inventory.EquipB(0);_player.WarpTo(new(0x78,0x78));_player.Face(Vector2I.Down);_transitions.ResetCamera();
             var seed=_random.CaptureState();var rom=new SomariaRom(_saveData,seed,_currentRoom,0,0x78,0x78){CompanionDispatchEnabled=true};
             rom.InitializeLinkGameplay();rom[0xd008]=2;rom[0xd040]=1;rom[0xd041]=0x2d;rom[0xd04b]=0x48;rom[0xd04d]=0x78;
-            rom[0xcc08]=0x62; // Native graphics-header residency, independent of the texture cache.
+            rom[0xcc08]=0x62; // native graphics-header residency, independent of the texture cache.
             rom[0xcd16]=0;rom[0xcd17]=0xd0;Vector2 camera=-_entities.ToScreen(Vector2.Zero);rom[0xffaa]=(byte)camera.Y;rom[0xffac]=(byte)camera.X;
             int update=0,generation=0,hold=0,texts=0;var sounds=_sound.AttachPlayRequestAudit();bool sawVisible=false;
             void Compare()
@@ -47,7 +47,7 @@ public sealed partial class ValidationRoot
                 rom[0xcc47]!=0x84||rom[0xcc48]!=0xd4||rom[0xcc49]!=0x0c||rom[0xcc4a]!=0x67||rom[0xcc4b]!=0||
                 _runtimeState.ReadWramByte(0xcc50)!=0,
                 $"The completed threat must install $84,$d4,$0c,$67,$03, clear wcc50 and start the native fade after its object pass: state={face.State}, texts={texts}, visible={sawVisible}, transition={_transitions.IsTransitioning}, cutscene={rom[0xc2ef]:x2}, warp={rom[0xcc47]:x2},{rom[0xcc48]:x2},{rom[0xcc49]:x2},{rom[0xcc4a]:x2},{rom[0xcc4b]:x2}, cc50={_runtimeState.ReadWramByte(0xcc50):x2}.");
-            // The actual transition must deliver the existing imported boss,
+            // the actual transition must deliver the existing imported boss,
             // with no feature-specific room loader or duplicate enemy spawn.
             for(int wait=0;wait<180&&(_rooms.CurrentRoom.Id!=0xd4||_transitions.IsTransitioning);wait++)StepGameplayUpdates(1,Vector2.Zero);
             FailIf(_rooms.ActiveGroup!=4||_rooms.CurrentRoom.Id!=0xd4||_entities.EntityAdapters<VeranFinalRoomEntity>().Count()!=1,

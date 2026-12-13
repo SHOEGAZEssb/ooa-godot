@@ -86,7 +86,7 @@ public sealed partial class ValidationRoot
             for (int update = 0; update < 4; update++)
             {
                 StepGameplayUpdates(1, Vector2.Zero, batched: batched);
-                // First dynamic item is $d7: opposite to PART page $c0.
+                // first dynamic item is $d7: opposite to PART page $c0.
                 FailIf(bomb.ZFixed != -14 * 256 ||
                     bomb.TerrainShadowDrawn != (_entities.FrameCounter % 2 == 0),
                     "Held ITEM$03 must cast its ground shadow in page $d7's phase.");

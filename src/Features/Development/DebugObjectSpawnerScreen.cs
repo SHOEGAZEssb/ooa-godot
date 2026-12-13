@@ -1,6 +1,7 @@
 
 namespace Oracles;
 
+/// <summary>Displays spawn choices for the selected game pack.</summary>
 public partial class DebugObjectSpawnerScreen : Control
 {
     private DebugObjectCatalog _catalog = null!;
@@ -20,6 +21,7 @@ public partial class DebugObjectSpawnerScreen : Control
     private int Index => IsDrop ? _dropIndex : _enemyIndex;
     internal DebugObjectEntry Selection => Entries[Index];
 
+    /// <inheritdoc/>
     public override void _Ready()
     {
         _text = GetNode<Label>("Text");

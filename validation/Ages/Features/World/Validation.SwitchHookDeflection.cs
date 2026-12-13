@@ -46,7 +46,7 @@ public sealed partial class ValidationRoot
 
             (Vector2 Enemy, int Invincibility, int Recoil, int State) Run(bool batch, bool repeat)
             {
-                // A preceding Spark/trap approach can leave a live Link
+                // a preceding Spark/trap approach can leave a live Link
                 // status after the hook finishes. Isolate each species and
                 // batching run instead of carrying that unrelated status.
                 ReinitializeGameplayForValidation();
@@ -65,7 +65,7 @@ public sealed partial class ValidationRoot
                     enemy = enemies.FirstOrDefault(Approach);
                 }
                 if (enemy is null) throw new InvalidOperationException($"No real hook corridor for ${id:x2} in 4:{room:x2}: " + string.Join(",", enemies.Select(e => e.Position)));
-                Step(); // Native initialization precedes the throw.
+                Step(); // native initialization precedes the throw.
                 int health = enemy.Health;
                 Step(press: true);
                 var hook = _entities.SwitchHook!.Item!;
@@ -82,7 +82,7 @@ public sealed partial class ValidationRoot
                 FailIf(clink is not null && (clink.Visible || clink.ElapsedFrames != 0),
                     "Late collision clink initialized before the next interaction pass.");
                 Vector2 hit = enemy.Position, tip = hook.Position;
-                // Source state1 tests the nonzero collision signal before
+                // source state1 tests the nonzero collision signal before
                 // bit5 cancellation, so a simultaneous cancel still retracts.
                 if (batch) hook.RequestCancellation();
                 Step();
@@ -102,7 +102,7 @@ public sealed partial class ValidationRoot
                     $"${id:x2} lost health or retained recoil after its source boundary.");
                 var result = (enemy.Position, enemy.InvincibilityCounter, enemy.KnockbackCounter, hook.State);
                 while (_player.IsUsingSwitchHook && ticks++ < 160) Step();
-                // The trap keeps charging and may subsequently strike Link.
+                // the trap keeps charging and may subsequently strike Link.
                 // That normal contact recoil is independent of hook exchange.
                 FailIf(_player.IsUsingSwitchHook || _entities.SwitchHook.ExchangeActive,
                     $"${id:x2} deflection failed to return control without exchange.");

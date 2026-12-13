@@ -10,14 +10,14 @@ public sealed partial class ValidationRoot
         foreach (var chest in new (int Room, int Position, bool Rupees)[]
             { (0x99,0x19,true), (0x9e,0x47,false), (0x9f,0x57,false), (0xa3,0x57,false) })
         {
-            // Isolate the $9f reward with the source's lowered blue-floor
+            // isolate the $9f reward with the source's lowered blue-floor
             // state. Room-load substitutions must provide its real approach.
             _runtimeState.SetWramByte(AgesGameContent.ToggleBlocksStateAddress, (byte)(chest.Room == 0x9f ? 1 : 0));
             _saveData.SetRoomFlag(4, chest.Room, 0x20, false);
             LoadValidationRoom(4, chest.Room);
             _entities.Clear();
             Vector2 center = new((chest.Position & 15) * 16 + 8, (chest.Position >> 4) * 16 + 8);
-            // Stage the pattern chest as already created; this check owns
+            // stage the pattern chest as already created; this check owns
             // reward consumption, not block placement or room progression.
             if (chest.Room == 0x9e)
             {

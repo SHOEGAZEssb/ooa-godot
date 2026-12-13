@@ -18,9 +18,9 @@ public partial class ValidationRoot
             var ball = _entities.Entities<SpikedBallPart>().Single(part => part.SubId == 0);
             for (int repeat = 0; repeat < 2; repeat++)
             {
-                // Isolate the part response from the now-supported body hit.
+                // isolate the part response from the now-supported body hit.
                 soldier.InvincibilityCounter = 127;
-                // Isolated collision surface alongside the native orbit. Link
+                // isolated collision surface alongside the native orbit. Link
                 // stays on the entrance floor; this does not test progression.
                 Vector2 point = new SomariaPlacementDatabase().Align(soldier.Position + new Vector2(8, 0));
                 _currentRoom.SetPositionTileAndCollision(point, 0x0c, 0, 0);
@@ -50,7 +50,7 @@ public partial class ValidationRoot
                 FailIf(_entities.EntityAdapters<SomariaBlockRoomEntity>().Any(), "The deleted block must not reappear after collision completion.");
             }
         }
-        // Isolate the collision pass to make competing ITEM slot order and
+        // isolate the collision pass to make competing ITEM slot order and
         // rejection gates observable independently of the ball's orbit.
         foreach (bool seedFirst in new[] { false, true })
         {

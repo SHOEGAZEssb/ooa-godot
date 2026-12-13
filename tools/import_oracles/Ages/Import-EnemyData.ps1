@@ -49,7 +49,7 @@ if ($enemyDataRows.Count -ne 0x80 -or $extraEnemyRows.Count -eq 0) {
     throw 'Enemy data tables are incomplete.'
 }
 
-# Preserve the common side-view terrain-probe stream used by ordinary enemy
+# preserve the common side-view terrain-probe stream used by ordinary enemy
 # movement, screen-boundary reflection, and every common knockback path. Each
 # signed Y/X pair is cumulative: ecom_getAdjacentWallsBitset updates b/c after
 # every probe rather than applying four absolute offsets from the enemy.
@@ -221,7 +221,7 @@ function Resolve-EnemyAnimations(
         }
         $definition = $enemyAnimationFrames[$animationLabel]
         if ($animationIndex -in $fallthroughAnimations) {
-            # Some handlers stop advancing an unterminated animation on a
+            # some handlers stop advancing an unterminated animation on a
             # parameter or keep a held pose. Others execute across its next
             # label. Preserve the latter stream and its interior loop target
             # explicitly, based on the caller's traced native animation use.
@@ -234,7 +234,7 @@ function Resolve-EnemyAnimations(
         foreach ($frame in $definition.Frames) {
             $pointerIndex = [int]($frame.PointerOffset / 2)
             if ($pointerIndex -lt 0 -or $pointerIndex -ge $pointers.Count) {
-                # Some alias animation tables deliberately continue into the
+                # some alias animation tables deliberately continue into the
                 # next enemy's entries. Keep only the prefix addressable by
                 # this enemy's own OAM pointer table.
                 $valid = $false
@@ -792,7 +792,7 @@ $crowDefinitionRows.Add(
 $crowDefinitionRows.Add(
     "41`t01`t$crowSpriteName`t0`t3`t$crowRadiusY`t$crowRadiusX`t$crowDamageQuarters`t$crowHealth`t20`t$($crowAnimations -join "`t")")
 
-# Native instructions own placement; this projection supplies admission metadata only.
+# native instructions own placement; this projection supplies admission metadata only.
 $orderedObjectRows = @(Read-NativePlacementRows $destination)
 if ($orderedObjectRows.Count -ne 1151) {
     throw "Expected 1150 clean-US native placement declarations, got $($orderedObjectRows.Count - 1)."
@@ -819,7 +819,7 @@ Write-GeneratedTable(
 Write-GeneratedTable(
     (Join-Path $destination 'objects\crows.tsv'),
     $crowDefinitionRows)
-# Keep ordered enemy construction capability separate from species data and
+# keep ordered enemy construction capability separate from species data and
 # from the placement opcode. The registry is keyed only by the original enemy
 # ID/subid; each room-object row still owns its source order, count, flags, and
 # fixed/random/parameter placement semantics.
@@ -1303,7 +1303,7 @@ if ($null -eq $bossShadowSpriteSource) {
 Copy-Item -LiteralPath $bossShadowSpriteSource.FullName `
     -Destination (Join-Path $destination "gfx\$bossShadowSprite.png") -Force
 
-# Objects with visible bit 6 set use the fixed terrain-effect shadow, not
+# objects with visible bit 6 set use the fixed terrain-effect shadow, not
 # PART_SHADOW. Its raw OAM selects tile $20 from VRAM bank 1, where the common
 # sprite sheet is loaded at tile zero.
 $terrainEffectSource = Read-ImportText (
@@ -1319,7 +1319,7 @@ Write-GeneratedTable(
         "spr_common_sprites`t0`t0`t$terrainShadowOam`tdata/terrainEffects.s:shadowAnimation"
     ))
 
-# Grounded Link uses the same raw terrain-effect OAM path for grass and
+# grounded Link uses the same raw terrain-effect OAM path for grass and
 # puddles. Ages checks the exact metatile IDs, selects grass frame 0/1 from bit
 # 2 of (xh XOR yh), and selects one of four puddle frames with
 # (wFrameCounter >> 3) & 3.
@@ -1381,7 +1381,7 @@ if (-not $splashSoundMatch.Success) {
 $splashSound = [Convert]::ToInt32(
     $splashSoundMatch.Groups['value'].Value, 16)
 
-# The puddle handler consumes bit 5 from Link's current animation parameter
+# the puddle handler consumes bit 5 from Link's current animation parameter
 # before animateLinkWalking advances the table later in the update. Resolve the
 # exact sound phase from the Ages walking animation instead of approximating it
 # from the visible two-frame pose.
@@ -1506,7 +1506,7 @@ $spikedBallBytes = @((@(Read-AssemblyDataDirectives (Join-Path $Disassembly 'dat
 if (($spikedBallBytes -join ',') -ne '153,116,102,252,64,8,2,0') { throw 'PART_SPIKED_BALL $2a properties changed.' }
 $spikedBallLabels = $zoraPartTables['part2aAnimations']
 $spikedBallOam = $zoraPartPointers['part2aOamDataPointers']
-# The shared table also serves other part IDs. $2a uses pose0 for its head
+# the shared table also serves other part IDs. $2a uses pose0 for its head
 # and pose1 for all three chain links (state0 loads A=1, not the subid).
 if ($spikedBallLabels.Count -lt 2 -or $spikedBallOam.Count -ne 2) { throw 'PART_SPIKED_BALL requires head and chain poses.' }
 for ($index = 0; $index -lt 2; $index++) {
@@ -1629,7 +1629,7 @@ Export-CandleFlameData
 function Export-VireProjectileData {
     $bytes = @((@(Read-AssemblyDataDirectives (Join-Path $Disassembly 'data/ages/partData.s') 'partData' '.db')[0x3a]).Operands | ForEach-Object { Convert-AssemblyInteger $_ })
     if (($bytes -join ',') -ne '142,246,51,252,1,22,4,0') { throw 'PART_VIRE_PROJECTILE $3a properties changed.' }
-    # Animation index 1 falls through the part3a table into part1cAnimations.
+    # animation index 1 falls through the part3a table into part1cAnimations.
     $source = Read-ImportText (Join-Path $Disassembly 'data/ages/partAnimations.s')
     if ($source -notmatch '(?s)part3aAnimations:\s+\.dw partAnimation5b970\s+part1cAnimations:\s+part22Animations:\s+part2dAnimations:\s+\.dw partAnimation5b98c') { throw 'PART$3a animation-table fallthrough changed.' }
     $labels = @($zoraPartTables['part3aAnimations'][0], $zoraPartTables['part1cAnimations'][0])
@@ -1664,12 +1664,12 @@ function Export-DungeonBossPartData {
         $pointers = $zoraPartPointers["part${hex}OamDataPointers"]
         $animationCount = if ($id -in @(0x3d,0x34,0x35,0x4f)) { 5 } else { 2 }
         if ($bytes.Count -ne 8 -or $labels.Count -ne $animationCount) { throw "Dungeon boss PART`$${hex} requires $animationCount base animations and eight property bytes." }
-        # The shared $34/$35 animation table also serves unrelated parts.
+        # the shared $34/$35 animation table also serves unrelated parts.
         # These handlers use only animation$00 (laser) and $00/$01 (glove).
         if ($id -eq 0x34) { $labels = @($labels[0]) }
         if ($id -eq 0x35) { $labels = @($labels[0],$labels[1]) }
         if ($id -eq 0x43) {
-            # A projectile fired during the boss's damage flash copies live
+            # a projectile fired during the boss's damage flash copies live
             # OAM palette$05, producing subid$04. Its animation lookup continues
             # into part26/part48, and OAM offset$06 continues into part44.
             $animationSource = Read-ImportText (Join-Path $Disassembly 'data/ages/partAnimations.s')
@@ -1733,7 +1733,7 @@ function Export-SmogWallData {
 }
 Export-SmogWallData
 function Export-SmogFireTimers {
-    # The clean US image differs from a locally linked ages.gbc/ages.sym.
+    # the clean US image differs from a locally linked ages.gbc/ages.sym.
     # This instruction signature anchors both the routine and its relative table.
     $signature = @(0x1e,0x82,0x1a,0xe6,0x0f,0xd6,0x02,0x21,0xd0,0x73,0xd7,0x7e,0xd7,0x1c,0x1a,
         0xd7,0x7e,0xd7,0xcd,0x3e,0x04,0xe6,0x03,0xd7,0x7e,0x1e,0xb6,0x12,0xc9)
@@ -1805,7 +1805,7 @@ Write-GeneratedTable((Join-Path $destination 'effects\zora_fire.tsv'), @(
     "spr_common_sprites`t$($zoraBytes[5])`t$($zoraBytes[6] -band 7)`t2`t2`t2`t60`t$($zoraFrames -join '|')`tobject_code/common/parts/fireProjectiles.s:partCode19"
 ))
 
-# Export the PART_ITEM_DROP (`$01) visual records. Its subid selects one of the
+# export the PART_ITEM_DROP (`$01) visual records. Its subid selects one of the
 # sixteen sprite-data rows and one of the first sixteen part animations.
 $itemDropPartData = [regex]::Match(
     $partDataSource,
@@ -1857,7 +1857,7 @@ if ($itemDropMovementSource -notmatch
         '(?ms)^objectUpdateSpeedZ_sidescroll:\s+ld b,\$06.*?^objectUpdateSpeedZ_sidescroll_givenYOffset:.*?bit 7,\(hl\)\s+jr nz,@notLanded.*?sub \$04.*?call checkTileCollisionAt_allowHoles\s+ret c.*?add \$07.*?call checkTileCollisionAt_allowHoles\s+ret c.*?^@notLanded:.*?call add16BitRefs.*?ldh a,\(<hFF8B\)\s+add \(hl\)') {
     throw 'objectUpdateSpeedZ_sidescroll no longer uses y+`$06, x-`$04/x+`$03 floor probes before Y/gravity integration.'
 }
-# Every object speed is one of 24 multiples of SPEED_20, and every movement
+# every object speed is one of 24 multiples of SPEED_20, and every movement
 # angle indexes bank3.objectSpeedTable's signed 8.8 Y/X components. Import the
 # complete table once so enemy movement and ITEM_DROP_FAIRY do not reconstruct
 # any row with host floating-point trigonometry. The clean US ROM places the
@@ -1976,7 +1976,7 @@ Write-GeneratedTable(
     (Join-Path $destination 'metadata\object_relative_angles.tsv'),
     $relativeAngleRows)
 
-# Retain the remaining lookup tables used by implemented enemy handlers in one
+# retain the remaining lookup tables used by implemented enemy handlers in one
 # ordered, source-addressed boundary. These tables are indexed directly by
 # state/RNG/direction values in the original code; runtime code must not carry
 # private copies whose order can drift from the disassembly.
@@ -2157,7 +2157,7 @@ $giantGhiniChildOffsets = @(
 if (($giantGhiniChildOffsets -join ',') -ne '0,-24,-24,0,0,24') {
     throw 'Giant Ghini child spawn-offset table changed.'
 }
-# The parent allocates subids 3, 2, 1, so runtime spawn index 0 reads the
+# the parent allocates subids 3, 2, 1, so runtime spawn index 0 reads the
 # source table's final pair, then the middle and first pairs.
 $giantGhiniChildPairs = @(
     ,@($giantGhiniChildOffsets[4], $giantGhiniChildOffsets[5])
@@ -2239,7 +2239,7 @@ if (-not $pumpkinProjectileAngleBlock.Success -or
     ($pumpkinProjectileOrigins -join ',') -ne '-4,0,2,4,4,0,2,-4') {
     throw 'Pumpkin Head projectile angle/origin lookup tables changed.'
 }
-# The source creates the base projectile first, then subids 2 and 1.
+# the source creates the base projectile first, then subids 2 and 1.
 $pumpkinProjectileSpawnAngles = @(
     $pumpkinProjectileAngles[0],
     $pumpkinProjectileAngles[2],
@@ -2268,7 +2268,7 @@ for ($direction = 0; $direction -lt 4; $direction++) {
 Add-EnemyBehaviorPairTable 'pumpkin-head' 'projectile-origin-offsets' `
     $pumpkinProjectileOriginPairs $pumpkinProjectileOriginSources
 
-# State-entry operands are data too: handlers write these speeds, counters,
+# state-entry operands are data too: handlers write these speeds, counters,
 # gravity values, bounds, and radii into object fields, while collisionEffects
 # supplies the common sword response counters. Keep them beside the lookup
 # streams so C# state machines retain control flow without private data copies.
@@ -2403,7 +2403,7 @@ Add-EnemyBehaviorProfile 'crow' 'offscreen-state' @(2,60,240,60,24,0x14,0x05,-6,
     'object_code/common/enemies/crows.s:crow_subid1'
 
 
-# Red initialization calls enemySetAnimation, which returns A=hRomBank.
+# red initialization calls enemySetAnimation, which returns A=hRomBank.
 # Verify the clean-US call sequence before exporting its containing bank as speed.
 $values = @(0x78,0xb7,0x3e,0x1e,0xca,0x64,0x43,0x62,0x2e,0x86,0x36,0x18,
     0x2e,0xa4,0xcb,0xfe,0x3e,0x04,0xcd,0x2b,0x28,0xc3,0x5e,0x43)
@@ -3242,7 +3242,7 @@ Add-EnemyBehaviorProfile 'flying-tile' 'collision-effects' `
     $flyingTileCollisionEffects `
     'data/ages/objectCollisionTable.s:objectCollisionTable+$0780'
 
-# Like Like captures use a deferred Link state, not ordinary contact damage.
+# like Like captures use a deferred Link state, not ordinary contact damage.
 # Keep the source operands available before registering the runtime handler.
 $likeLikePath = Join-Path $Disassembly 'object_code/common/enemies/likelike.s'
 $likeLikeCode = Read-ImportText $likeLikePath
@@ -3304,7 +3304,7 @@ foreach ($pattern in @(
     'ballAndChain_state8:\s+ld c,\$38.*?ld \(hl\),90.*?Enemy.var30\s+inc \(hl\)',
     'ballAndChain_state9:.*?ecom_decCounter1.*?inc \(hl\).*?Enemy.var30\s+inc \(hl\)',
     'ballAndChain_stateA:.*?Enemy.counter1.*?ret nz.*?ld c,\$38.*?ld \(hl\),90',
-    # The pinned source has the vanilla call directly; newer sources wrap it in ENABLE_BUGFIXES.
+    # the pinned source has the vanilla call directly; newer sources wrap it in ENABLE_BUGFIXES.
     'ballAndChain_spawnSpikedBall:.*?ld b,\$04\s+(?:\.ifdef ENABLE_BUGFIXES\s+call checkBPartSlotsAvailable\s+\.else\s+)?call checkBEnemySlotsAvailable\s+(?:\.endif\s+)?ret nz.*?PART_SPIKED_BALL.*?ld e,\$01.*?getFreePartSlot.*?cp \$04'
 )) { if ($ballSoldierSource -notmatch "(?s)$pattern") { throw "Ball & Chain Soldier `$4b source contract changed: $pattern" } }
 foreach ($pattern in @(
@@ -3354,7 +3354,7 @@ if ($smasherDeathSource -notmatch '(?s)enemyBoss_dead:.*?Enemy.counter1\s+ld \(h
     throw 'ENEMY_SMASHER $74 common boss death counter/allocation contract changed.'
 }
 Add-EnemyBehaviorProfile 'smasher' 'death-profile' @([int]$Matches[1]) 'object_code/common/enemies/commonBossCode.s:enemyBoss_dead'
-# A directionless throw copies angle $ff into Smasher's ball. The original
+# a directionless throw copies angle $ff into Smasher's ball. The original
 # RLCA/rounding selects offset $f8, beyond the named 64-byte sideview table.
 # These are executable bytes read as data in the supported clean US ROM.
 $smasherDropOffsets = @(0x7c,0xa0,0x47,0x7d,0xa1,0x4f,0xaf,0xc9)

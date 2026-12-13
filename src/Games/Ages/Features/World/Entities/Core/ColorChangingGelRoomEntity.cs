@@ -56,7 +56,7 @@ internal sealed class ColorChangingGelRoomEntity
             return Entity.TakeMysterySeedHit() ? SeedHitResult.Activate : SeedHitResult.None;
         if (seedItem == ItemId.ScentSeed)
             return Entity.TakeSeedHit(ItemCollisionType.ScentSeed, 2) ? SeedHitResult.Activate : SeedHitResult.None;
-        // Matching-color seeds use effect20/ENEMYDMG44. They activate their
+        // matching-color seeds use effect20/ENEMYDMG44. They activate their
         // own effect without igniting, stunning or damaging the Gel.
         if (Entity.CollisionMode == EnemyBehaviorTables.For(AgesGameContent.AssetRoot).ColorChangingGel.ImmuneCollisionMode &&
             seedItem is >= 0x20 and <= 0x23)

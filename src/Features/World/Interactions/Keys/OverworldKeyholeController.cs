@@ -62,7 +62,7 @@ public partial class OverworldKeyholeController : Node
         if (_released) return false;
         int group = _rooms.ActiveGroup;
         int roomId = _rooms.CurrentRoom.Id;
-        // The opened keyhole handler returns before touching the contact
+        // the opened keyhole handler returns before touching the contact
         // clock, even with neutral input. Ordinary front tiles still reset it.
         if (_rooms.SaveData.HasRoomFlag(group, roomId, _database.Constants.RoomFlag) &&
             TryGetKeyhole(linkPosition, facing, out _, out _))
@@ -79,7 +79,7 @@ public partial class OverworldKeyholeController : Node
         // the shared byte; only a failed pushing gate resets the wait.
         if (facing != Vector2I.Up) return false;
 
-        // Like nextToKeyDoor, nextToOverworldKeyhole decrements the global
+        // like nextToKeyDoor, nextToOverworldKeyhole decrements the global
         // pushing counter twice until it reaches zero.
         int counter = _pushCounter;
         bool expired = PushingAgainstTileCounter.DecrementTwiceToZero(ref counter);
@@ -102,11 +102,11 @@ public partial class OverworldKeyholeController : Node
                 $"{record.Source}: keyhole {group:x}:{roomId:x2} has no associated entrance event handler.");
         }
 
-        // The original checks the named-key treasure flag without calling
+        // the original checks the named-key treasure flag without calling
         // giveTreasure's inverse, so the key remains in inventory.
         _sound.PlaySound(_database.Constants.OpenSound);
         _rooms.SaveData.SetRoomFlag(group, roomId, _database.Constants.RoomFlag);
-        // The room controller reads this shared signal without clearing it.
+        // the room controller reads this shared signal without clearing it.
         OracleRuntimeState memory = _entities.RuntimeState;
         memory.SetField("wTmpcfc0",
             (byte)(memory.ReadField("wTmpcfc0") | 1));
@@ -115,7 +115,7 @@ public partial class OverworldKeyholeController : Node
             _entities.Spawn<OverworldKeyUseEffect>(new OverworldKeyUseSpawn(center,record,_database.Constants));
         else
         {
-            // Native getFreeInteractionSlot leaves HL=$e040 on failure.
+            // native getFreeInteractionSlot leaves HL=$e040 on failure.
             // The unchecked caller changes L to id/subid, then increments
             // $e041 and writes subid/var03 at $e042/$e043. Echo RAM aliases
             // these to audio's channel2/3/4 sweep bytes; no sprite is created.

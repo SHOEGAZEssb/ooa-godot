@@ -67,7 +67,7 @@ internal sealed class NativeMenuPresentation(string assetRoot)
         using Image panel = Image.CreateEmpty(160, 16, false, Image.Format.Rgba8);
         DrawChoice(panel, original, "OPTIONS", 0);
         using Image button = panel.GetRegion(new Rect2I(32, 0, 96, 16));
-        // The save-screen row includes three backdrop pixels above the wood.
+        // the save-screen row includes three backdrop pixels above the wood.
         button.FillRect(new Rect2I(0, 0, 96, 3), Colors.Transparent);
         return ImageTexture.CreateFromImage(button);
     }
@@ -114,7 +114,7 @@ internal sealed class NativeMenuPresentation(string assetRoot)
     private Image ClearOptions(Image original)
     {
         Image output = ClearChoices(original);
-        // Retain the title's native top/bottom edges, replacing only its text.
+        // retain the title's native top/bottom edges, replacing only its text.
         for (int y = 9; y < 23; y++)
         for (int x = 48; x < 112; x++)
             output.SetPixel(x, y, original.GetPixel(112 + x % 8, y));
@@ -131,7 +131,7 @@ internal sealed class NativeMenuPresentation(string assetRoot)
 
     private void DrawChoice(Image output, Image original, string text, int top, int? left = null)
     {
-        // Copy both ends of the actual CONTINUE plank. Only its letter area
+        // copy both ends of the actual CONTINUE plank. Only its letter area
         // needs blank wood; do not repeat a left end-cap across the whole row.
         output.BlitRect(original, new Rect2I(32, 56, 96, 16), new Vector2I(32, top));
         for (int y = 3; y < 16; y++)
@@ -149,7 +149,7 @@ internal sealed class NativeMenuPresentation(string assetRoot)
             var cell = Cell(letter);
             if (letter == ':')
             {
-                // Two two-pixel dots, matching the native capitals' stroke.
+                // two two-pixel dots, matching the native capitals' stroke.
                 for (int y = 0; y < 2; y++)
                 for (int x = 0; x < 2; x++)
                 {
@@ -182,7 +182,7 @@ internal sealed class NativeMenuPresentation(string assetRoot)
                         int inset = Math.Min(y, 10 - y) / 2;
                         ink = x >= inset && x < inset + 2 || x >= 4 - inset && x < 6 - inset;
                     }
-                    // Leave the panel grain continuous instead of pasting
+                    // leave the panel grain continuous instead of pasting
                     // rectangular wood fragments from unrelated letter sheets.
                     if (ink)
                         output.SetPalettePixel(pen + 2 + x, top + 4 + y - (title ? 2 : 0), palette[3, 3]);

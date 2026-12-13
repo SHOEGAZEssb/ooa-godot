@@ -47,7 +47,7 @@ internal sealed class WallRetractionEvent(RoomEventContext context) : IRoomEvent
             if (--Counter == 0) { Phase=1; Counter=Data.SecondWait; }
             return;
         }
-        // The initial wait has scrollMode0. The first rectangle's reloadTileMap
+        // the initial wait has scrollMode0. The first rectangle's reloadTileMap
         // sets scrollMode1, admitting camera/shake updates from that point.
         context.Entities.BeginScreenShake(Data.Shake);
         if (--Counter != 0) return;
@@ -72,7 +72,7 @@ internal sealed class WallRetractionEvent(RoomEventContext context) : IRoomEvent
         if (Data.FinalCollision is byte collision) context.Rooms.CurrentRoom.SetPackedTileCollision(0x5d,collision);
         HasState=false;
     }
-    // The event scheduler's later interaction phase must not advance it twice.
+    // the event scheduler's later interaction phase must not advance it twice.
     public void UpdateFrame() { }
     public void Cancel()
     {

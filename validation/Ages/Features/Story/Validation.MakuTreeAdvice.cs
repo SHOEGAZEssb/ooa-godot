@@ -71,7 +71,7 @@ public sealed partial class ValidationRoot
                 $"Maku approach failed through room $0:38 geometry: {_player.Position}.");
         }
 
-        // Independent makuTree.s state dispatch, including linked endgame mode.
+        // independent makuTree.s state dispatch, including linked endgame mode.
         int[] states = [3,4,5,6,7,8,9,10,11,12,13,15,16];
         int[] modes = [2,0,0,0,4,4,2,0,5,4,0,0,1];
         int[] texts = [0x00,0x03,0x05,0x07,0x09,0x0b,0x0d,0x10,0x12,0x14,0x16,0x18,0x1c];
@@ -107,7 +107,7 @@ public sealed partial class ValidationRoot
             "Saved Maku layout must use group $03 top-right tiles $7e/$11/$7f/$14 (clean-ROM tileset $24).");
         using (Image room = _currentRoom.Texture.GetImage())
         {
-            // Clean ROM reference: this patch uses tree-brown BG palette 2,
+            // clean ROM reference: this patch uses tree-brown BG palette 2,
             // not the pink-flower palette 7 selected by the old $21 metatile.
             Color brown = Color.Color8(173, 148, 49);
             FailIf(room.GetPixel(151, 40) != brown,

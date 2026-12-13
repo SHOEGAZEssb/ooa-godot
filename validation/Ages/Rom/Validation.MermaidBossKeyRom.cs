@@ -23,7 +23,7 @@ public sealed partial class ValidationRoot
             var lever = levers[subid == 6 ? 0 : 1];
             var active = SomariaPrivate<List<IRoomEntity>>(_entities,"_activeEntities");
             var free = typeof(RoomEntityManager).GetMethod("FreeEntity",flags)!;
-            // Retain the actual controller and both lever hitboxes/connections.
+            // retain the actual controller and both lever hitboxes/connections.
             // The door and cross-era key mirror are checked separately.
             foreach (var entity in active.Where(actor => actor != controller && actor is not LeverRoomEntity && actor is not LeverConnectionRoomEntity).ToArray())
             { active.Remove(entity); free.Invoke(_entities,[entity]); }
@@ -37,7 +37,7 @@ public sealed partial class ValidationRoot
                         () => false,() => 0,static (_,_) => { },static () => { },static _ => { },static () => { });
                     _entities.AddEntity(blocker); blockers.Add(blocker);
                 }
-                // Declare a full pool with an earlier occupant. Releasing it
+                // declare a full pool with an earlier occupant. Releasing it
                 // tests the ROM's parent/connection role swap independently.
                 var slots = _entities.InteractionSlots;
                 foreach (var actor in new IRoomEntity[] { controller, levers[0], levers[1] }.Concat(blockers))
@@ -81,7 +81,7 @@ public sealed partial class ValidationRoot
                 StepGameplayUpdates(count,movement,MenuRomActions(keys),MenuRomActions(edge),batch,() =>
                 {
                     rom.UpdateGameplay(edge,keys,angle,_entities.FrameCounter); edge = 0; update++;
-                    rom.CheckTileWarps(); // Same post-object scratch alias as GameRoot.
+                    rom.CheckTileWarps(); // same post-object scratch alias as GameRoot.
                     rom.AdvanceTileGraphics();
                     string context = $"Mermaid boss-key lever${subid:x2}, opened={opened}, pressure={pressure}, batch={batch}, update{update}";
                     Vector2 link = new(rom.Word(0xd00c)/256f,rom.Word(0xd00a)/256f);
@@ -113,7 +113,7 @@ public sealed partial class ValidationRoot
                     foreach (var child in children)
                     {
                         int a = 0xd040+_entities.InteractionSlot(child)*256;
-                        // Uninitialized connections have not copied X yet.
+                        // uninitialized connections have not copied X yet.
                         FailIf(rom[a+2] != 0x80 || rom[a+4] != 0 &&
                             child.Position != new Vector2(rom[a+13],rom[a+11]),$"{context}: native connection slot${a:x4} runtime={child.Position}, native={rom[a+13]},{rom[a+11]}/${rom[a+2]:x2}/${rom[a+4]:x2}.");
                         bool visible = (rom[a+0x1a]&0x80) != 0;
@@ -146,7 +146,7 @@ public sealed partial class ValidationRoot
             }
             void ClearWave()
             {
-                // Declare the counted defeat handoff; combat/death effects are
+                // declare the counted defeat handoff; combat/death effects are
                 // tested separately. This keeps the puzzle test bounded.
                 foreach (var actor in active.Where(actor => actor.Node is EnemyCharacter).ToArray())
                 { active.Remove(actor); free.Invoke(_entities,[actor]); }
@@ -191,7 +191,7 @@ public sealed partial class ValidationRoot
             Step(4,true); _dialogue.Close(); rom[0xcba0] = 0;
             Step(3,true);
             FailIf(controller.State != 2,"A held full lever must wait for all counted enemies.");
-            // Leave one counted Rope: partial defeat cannot retry the chance.
+            // leave one counted Rope: partial defeat cannot retry the chance.
             var survivor = active.First(actor => actor.Node is RopeCharacter);
             foreach (var actor in active.Where(actor => actor.Node is RopeCharacter && actor != survivor).ToArray())
             {
@@ -204,7 +204,7 @@ public sealed partial class ValidationRoot
             FailIf(controller.State != 2,"The last counted Rope must retain the failed-pull wait.");
             ClearWave(); Step(1,true);
             FailIf(controller.State != 1,"Final counted completion returns to waiting without testing chance in the same update.");
-            // Native RNG decides subsequent retries; no seed forcing.
+            // native RNG decides subsequent retries; no seed forcing.
             for (int attempt = 0; !controller.Finished && attempt < 32; attempt++)
             {
                 Step(1,true);

@@ -54,7 +54,7 @@ public sealed partial class ValidationRoot
                 FailIf(!eye.InitializationPending || eye.Visible || eye.AssetRoot != rooms.AssetRoot || entities.Random.Calls != seed.Calls,
                     $"{game}: Beamos must allocate from its selected pack without executing native state zero.");
                 var native = SharedNativeEnemyReference(rooms, player, 0x16);
-                // This AI/part fixture supplies the already-loaded projectile
+                // this AI/part fixture supplies the already-loaded projectile
                 // sheet; native VRAM loading time is outside its object loop.
                 native.SetResidentObjectGraphics(2, game == OracleGame.Ages ? 0xa7 : 0x8f);
                 native[0xff94] = seed.Rng1; native[0xff95] = seed.Rng2;

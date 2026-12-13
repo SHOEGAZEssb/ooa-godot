@@ -2,8 +2,10 @@ using System.Globalization;
 
 namespace Oracles.Importer;
 
+/// <summary>Projects placements through the same object declarations used by the runtime.</summary>
 public static class NativePlacementRows
 {
+    /// <summary>Includes the TSV header. Absent coordinates are written as -1.</summary>
     public static string[] Read(string root)
     {
         static IEnumerable<string[]> Rows(string path, int width)

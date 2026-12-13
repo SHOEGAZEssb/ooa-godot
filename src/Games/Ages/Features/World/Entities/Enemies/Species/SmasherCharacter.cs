@@ -1,13 +1,13 @@
 
 namespace Oracles;
 
-// One native ENEMY slot per instance. The room adapter supplies allocation,
+// one native ENEMY slot per instance. The room adapter supplies allocation,
 // grabbed-state motion and common boss death side effects.
 internal sealed partial class SmasherCharacter : EnemyCharacter, ITerrainShadowSource
 {
     internal override bool InitializationPending => State == 0;
 
-    // Both ball and parent initialize through ecom_setSpeedAndState8AndVisible.
+    // both ball and parent initialize through ecom_setSpeedAndState8AndVisible.
     int? ITerrainShadowSource.TerrainShadowZHigh => ZFixed >> 8;
 
     private readonly SmasherBehaviorProfile _data = EnemyBehaviorTables.For(AgesGameContent.AssetRoot).Smasher;
@@ -65,7 +65,7 @@ internal sealed partial class SmasherCharacter : EnemyCharacter, ITerrainShadowS
         Visible = false;
     }
 
-    // Existing isolated motion fixtures enter after allocation. Live actors
+    // existing isolated motion fixtures enter after allocation. Live actors
     // start with InitializePending and dispatch the native state-zero path.
     internal void InitializeLinked(ImportedEnemyDefinition record, OracleRoomData room,
         Vector2 position, OracleRandom random, SmasherCharacter related)
@@ -90,7 +90,7 @@ internal sealed partial class SmasherCharacter : EnemyCharacter, ITerrainShadowS
         {
             if ((frameCounter & 1) == 0 && ++ExpirationCounter >= _data.ExpirationEvenTicks)
             {
-                // The timer precedes state dispatch: no further room setup or
+                // the timer precedes state dispatch: no further room setup or
                 // parent allocation occurs after expiry. State$0d first tries
                 // a puff and returns on pool exhaustion before reading the link.
                 ExpirationCounter = 0;
@@ -166,7 +166,7 @@ internal sealed partial class SmasherCharacter : EnemyCharacter, ITerrainShadowS
                     (forceDrop ?? throw new InvalidOperationException("smasher_ball_makeLinkDrop requires the held-item owner."))();
                 State = 0x0d;
             }
-            // The common dispatch table maps $01/$03-$07 to RET. Respawn
+            // the common dispatch table maps $01/$03-$07 to RET. Respawn
             // timing runs first and can replace one of these states with $0d.
             if (State < 8 && State != 2) return;
             if (State == 2) UpdateGrabbed(setReservedItemAngle, setLinkGrabState, sound);
@@ -186,7 +186,7 @@ internal sealed partial class SmasherCharacter : EnemyCharacter, ITerrainShadowS
         if (IsBall)
         {
             if (State == 2 && GrabSubstate < 2) forceDrop();
-            createPuff(Position); // Ball deletion is unconditional even when no puff slot exists.
+            createPuff(Position); // ball deletion is unconditional even when no puff slot exists.
             Finish();
             return;
         }
@@ -207,7 +207,7 @@ internal sealed partial class SmasherCharacter : EnemyCharacter, ITerrainShadowS
             Visible = !Visible; // ecom_flickerVisibility toggles bit 7.
             return;
         }
-        Counter1 = 1; // Retry allocation every update without toggling visibility.
+        Counter1 = 1; // retry allocation every update without toggling visibility.
         if (!createExplosion(Position)) return;
         markKilledInRoom();
         restoreRoomMusic();
@@ -257,7 +257,7 @@ internal sealed partial class SmasherCharacter : EnemyCharacter, ITerrainShadowS
                     _related.Health = (byte)(_related.Health - 1);
                     _related.KnockbackAngle = knockbackAngle;
                 }
-                // Null-related writes target mapper addresses $00ab/$00ad/
+                // null-related writes target mapper addresses $00ab/$00ad/
                 // $00a9/$00ac, leaving ROM and stored SRAM bytes unchanged.
                 // They cannot establish invincibility for the next release update.
                 // The native handler changes the controlling ITEM's angle;
@@ -271,7 +271,7 @@ internal sealed partial class SmasherCharacter : EnemyCharacter, ITerrainShadowS
 
     private bool DroppedBallWall(Vector2 point)
     {
-        // Angle $ff reads beyond ecom_sideviewAdjacentWallOffsetTable. Its
+        // angle $ff reads beyond ecom_sideviewAdjacentWallOffsetTable. Its
         // byte-wrapped probes address the entire $ce00 collision page, not
         // an all-solid rectangle outside the playable room. The unused rows
         // include shared movement scratch; read that authoritative owner.
@@ -373,7 +373,7 @@ internal sealed partial class SmasherCharacter : EnemyCharacter, ITerrainShadowS
                 Move(); return;
             case 13:
                 if (!createPuff(Position)) return;
-                // With relatedObj1=0, clean US reads ROM$0004=$30 and writes
+                // with relatedObj1=0, clean US reads ROM$0004=$30 and writes
                 // $0d/$03/$03 to mapper addresses $0004/$009b/$009c. Executed
                 // ROM confirms SRAM is disabled, contents unchanged. Save/file
                 // operations explicitly enable SRAM; no actor/save bytes change.
@@ -399,7 +399,7 @@ internal sealed partial class SmasherCharacter : EnemyCharacter, ITerrainShadowS
     private int FaceTarget(Vector2 target) { Angle = OracleObjectMovement.Shared.RelativeAngle(Position, target); return UpdateDirection(); }
     private int UpdateDirection()
     {
-        // Vertical angle returns A=0 without changing Enemy.direction.
+        // vertical angle returns A=0 without changing Enemy.direction.
         if ((Angle & 15) == 0) return 0;
         return Direction = ((Angle & 16) ^ ObjectAngle.HalfTurn) >> 3;
     }

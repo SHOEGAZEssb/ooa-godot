@@ -109,7 +109,7 @@ public sealed partial class ValidationRoot
                 $"{game}: Bracelet ${tile:x2} completion or native effect cue order differs: runtime={string.Join(',',audit.Requests)}, native={string.Join(',',rom.Sounds)}.");
         }
 
-        // Repeat a reachable pickup after completion, cancel through the room-reset
+        // repeat a reachable pickup after completion, cancel through the room-reset
         // owner, then reuse the same parent for a real thrown-item/target handoff.
         for (int attempt = 0; attempt < 2; attempt++)
         {

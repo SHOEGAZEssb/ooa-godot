@@ -5,7 +5,7 @@ public sealed partial class ValidationRoot
 {
     private void ValidateRoomLoadTileEventsRom()
     {
-        // Execute native layout decoding and the complete substitution caller;
+        // execute native layout decoding and the complete substitution caller;
         // neither reference inputs nor expectations come from the new rules.
         void Compare(int group, int id)
         {
@@ -39,7 +39,7 @@ public sealed partial class ValidationRoot
                 $"Room-load {group:x1}:{id:x2} must preserve switch/sprout state without RNG or cues.");
         }
 
-        // Both polarities, independent bits, unrelated high bits, and cached
+        // both polarities, independent bits, unrelated high bits, and cached
         // return to the initial branch. Include the already-supported TILE-03.
         foreach (byte switches in new byte[] { 0, 1, 2, 3, 0x80, 0x81, 0x82, 0x83, 0 })
         {
@@ -47,7 +47,7 @@ public sealed partial class ValidationRoot
             foreach (int id in new[] { 0x4c, 0x4e, 0xc7 }) Compare(4, id);
         }
 
-        // Check the actual loader -> bridge state-zero handoff. A stale
+        // check the actual loader -> bridge state-zero handoff. A stale
         // layout would initialize the complementary bridge controllers wrong.
         foreach (bool batched in new[] { false, true })
         foreach (byte switches in new byte[] { 0, 3, 0x80 })
@@ -79,7 +79,7 @@ public sealed partial class ValidationRoot
             Compare(0, 0x2c); Compare(0, 0x1c);
         }
 
-        // Stage 2 wins even when stage 1 is also set. Any nonzero linked
+        // stage 2 wins even when stage 1 is also set. Any nonzero linked
         // byte is accepted by checkIsLinkedGame, independently of finished-game.
         foreach (byte linked in new byte[] { 0, 1, 0x80 })
         foreach (int flags in new[] { 0, 1, 2, 3, 0 })
@@ -107,7 +107,7 @@ public sealed partial class ValidationRoot
         void CheckLayout(int id, byte seed)
         {
             OracleRoomData room = _rooms.GetRoom(0, id);
-            // Independent roomSpecificTileChanges.s $19/$1a edge writes,
+            // independent roomSpecificTileChanges.s $19/$1a edge writes,
             // global vine replacements and the tile below the lowest $d6.
             Dictionary<int, byte> writes = seed == 0x17
                 ? id == 0x2c ? new() { [0x06] = 0x5d, [0x07] = 0xd6, [0x08] = 0x60, [0x17] = 0x8d }
@@ -138,7 +138,7 @@ public sealed partial class ValidationRoot
             foreach (byte seed in new byte[] { 0x41, 0x17, 0x27, 0x00, 0x17 })
             { _saveData.WriteWramByte(0xc8f0, seed); CheckLayout(0x2c, seed); CheckLayout(0x1c, seed); }
 
-            // Exercise the original $62:$00 producer, through actual terrain
+            // exercise the original $62:$00 producer, through actual terrain
             // contact, cancellation, completion and a repeat after re-entry.
             _saveData.WriteWramByte(0xc8f0, 0x27);
             LoadValidationRoom(1, 0x2c);

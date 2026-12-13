@@ -38,7 +38,7 @@ internal sealed class StarOreSearch(SeasonsGameplaySession session, SeasonsTalkN
         WriteByte(LastRoom, current.Id);
         if (current.Id == ReadByte(TargetRoom))
         {
-            // Native code records the room before allocation. A full pool waits for re-entry.
+            // native code records the room before allocation. A full pool waits for re-entry.
             var center = OracleRoomData.MetatileCenter(ReadByte(TargetTile));
             var ore = session.Entities.Treasures.GetObject(SeasonsTreasureId.StarOre, 0);
             session.Entities.TryCreateGroundTreasure(GroundTreasureGrantRequest.FromPlacedObject(

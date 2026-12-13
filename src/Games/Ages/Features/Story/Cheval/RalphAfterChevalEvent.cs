@@ -1,9 +1,7 @@
 
 namespace Oracles;
 
-/// <summary>
-/// INTERAC_RALPH $37:$10 and ralphSubid10Script after leaving Cheval's house.
-/// </summary>
+/// <summary>INTERAC_RALPH $37:$10 and ralphSubid10Script after leaving Cheval's house.</summary>
 internal class RalphAfterChevalEvent :
     InteractiveInfiniteScriptHost<RalphAfterChevalCharacter>,
     IRoomEntryEvent,

@@ -63,7 +63,7 @@ public sealed partial class ValidationRoot
                     Step(35,3); Step(1,2); Step(2,2); Step(); Step(30);
                     FailIf(memory.ReadWramByte(0xd500)!=0,"Released Shield must free ParentItem5 before repeated use.");
                 }
-                // Global parent cancellation must retire an instrument as well as a Shield.
+                // global parent cancellation must retire an instrument as well as a Shield.
                 player.ClearNativeItemParents(); native.ClearItemParents();
                 FailIf(Enumerable.Range(0,64).Any(offset=>memory.ReadWramByte(0xd500+offset)!=native[0xd500+offset]),
                     $"{game}: native ParentItem5 cancellation must clear every byte before repeat.");

@@ -12,7 +12,7 @@ public sealed partial class ValidationRoot
             _inventory.GiveTreasure(TreasureId.Flippers,0);
             _inventory.GiveTreasure(TreasureId.MermaidSuit,0);
             _inventory.EquipA(0); _inventory.EquipB(0);
-            // The bridge and boss-key consumers have separate native tests.
+            // the bridge and boss-key consumers have separate native tests.
             // Begin with their completed flags and cross the actual doorway.
             _saveData.SetRoomFlag(5,0x38,0x41); _saveData.SetRoomFlag(5,0x36,4);
             LoadValidationRoom(5,0x38);
@@ -38,7 +38,7 @@ public sealed partial class ValidationRoot
             rom[0xcc39]=0x0c; rom[0xcd00]=8;
             rom[0xd000]=1; rom[0xd004]=1; rom[0xd024]=0x80; rom[0xd029]=0x38;
             rom[0xd026]=rom[0xd027]=6;
-            // Original crossed-shutter substitution opens only the entered
+            // original crossed-shutter substitution opens only the entered
             // south tile before parseObjectData/state0, keeping the east closed.
             rom[0xcfa7]=0xa0; rom[0xcea7]=0;
             var incomingSlots=Enumerable.Range(0,16).Where(slot => !outgoingSlots.Contains(slot)).ToArray();
@@ -96,7 +96,7 @@ public sealed partial class ValidationRoot
                 var camera=-_entities.ToScreen(Vector2.Zero);
                 rom[0xffaa]=unchecked((byte)camera.Y); rom[0xffac]=unchecked((byte)camera.X);
                 rom.Update(_entities.FrameCounter,_player.Position); Compare("entry/shutter");
-                // Native actors sample the actual gameplay Link position;
+                // native actors sample the actual gameplay Link position;
                 // the fixture omits Link's swim/audio dispatch, covered by
                 // MermaidSwimmingRom. Compare the encounter-owned cues here.
                 FailIf(!sounds.Requests.Where(cue => cue is SoundId.SndDoorClose or SoundId.MusBoss or SoundId.SndCtrlStopMusic)

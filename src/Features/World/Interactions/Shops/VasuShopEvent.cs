@@ -2,10 +2,8 @@
 namespace Oracles;
 
 /// <summary>
-/// Native interaction controller for the five actors in Vasu Jewelers. The
-/// ordinary tutorials, rewards, exact linked-script predicate, appraisal/list
-/// menus, ring-secret exchange, and no-cable serial timeout are supported.
-/// The cable transfer remains an explicit Game Link subsystem boundary.
+/// Coordinates Vasu Jewelers scripts, rewards, ring menus and secrets. Serial exchange supports the
+/// no-cable timeout only.
 /// </summary>
 internal sealed class VasuShopEvent(RoomSession rooms, RoomEntityManager entities,
     InventoryState inventory, Player player, DialogueBox dialogue,

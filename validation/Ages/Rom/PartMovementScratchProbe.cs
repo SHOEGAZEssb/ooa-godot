@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-// Validation-only phase boundary: registered ENEMY probes stage scratch;
+// validation-only phase boundary: registered ENEMY probes stage scratch;
 // a logical INTERACTION observes it before later phases reuse WRAM.
 internal sealed class PartMovementScratchProbe(Action observe)
     : RoomEntityAdapter<Node2D>(new Node2D(), static _ => { }, NativeObjectPool.None), IFixedRoomEntity,

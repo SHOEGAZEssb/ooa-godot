@@ -15,7 +15,7 @@ public partial class ValidationRoot
             _inventory.GiveTreasure(TreasureId.EmberSeeds,5); _inventory.SelectSatchelSeeds(0);
             _inventory.SelectShooterSeeds(0);
             _inventory.EquipA(shooter ? TreasureId.Shooter : TreasureId.SeedSatchel); _inventory.EquipB(0);
-            // Use the production factory's shared torch owner and callbacks.
+            // use the production factory's shared torch owner and callbacks.
             // Isolate only the source door and scanner from the room's NPCs,
             // diamond and treasure; this is a bounded PART/item/door handoff.
             var placed = _entities.AgesFactory

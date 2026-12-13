@@ -37,7 +37,7 @@ public sealed partial class ValidationRoot
             }
             void Select(int selection)
             {
-                // Declared picker result; the original global selector belongs
+                // declared picker result; the original global selector belongs
                 // to both buttons and does not replace a retained ITEM$19 parent.
                 _inventory.SelectSatchelSeeds(selection); rom[0xc6c4] = (byte)selection;
             }

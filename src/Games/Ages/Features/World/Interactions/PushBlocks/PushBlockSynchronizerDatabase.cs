@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-// Source placements and search operands for the native $bd dispatcher.
+// source placements and search operands for the native $bd dispatcher.
 internal sealed class PushBlockSynchronizerDatabase
 {
     private readonly Lookup<int, PushBlockSynchronizerRecord> _records = new();

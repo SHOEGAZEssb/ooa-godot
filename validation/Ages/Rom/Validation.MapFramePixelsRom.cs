@@ -43,7 +43,7 @@ public sealed partial class ValidationRoot
                 }
             }
         }
-        // Independently select the first ten native OAM entries by Y, then
+        // independently select the first ten native OAM entries by Y, then
         // resolve the first opaque OBJ pixel before its BG priority check.
         // Offscreen X and transparent pixels still consume scanline slots.
         bool[] occupied = new bool[expected.Length];
@@ -75,7 +75,7 @@ public sealed partial class ValidationRoot
                 }
             }
         }
-        // This is the image _Draw uploads and presents. Native expectations
+        // this is the image _Draw uploads and presents. Native expectations
         // contain no imported atlas, runtime command builder or palette data.
         using Image frame = _mapScreen.ComposeImage();
         byte[] actual = frame.GetData();

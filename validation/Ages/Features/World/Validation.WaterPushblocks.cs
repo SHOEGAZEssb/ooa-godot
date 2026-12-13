@@ -49,7 +49,7 @@ public sealed partial class ValidationRoot
                     $"Room 1:41 $9e:${subid:x2} initialization, solid reservation or presentation failed.");
                 FailIf(_entities.Entities<TimePortal>().Single().Position != new Vector2(0x78, 0x28),
                     "Room 1:41 lost the preceding $e1:$00 portal.");
-                // Walk through the actual dry channel until the first native
+                // walk through the actual dry channel until the first native
                 // collision. Never arrange Link inside the block's hitbox.
                 for (int i = 0; i < 45 && block.Counter == 30; i++) Step(1, push);
                 FailIf(block.Counter != 29 || block.State != 1 ||
@@ -170,7 +170,7 @@ public sealed partial class ValidationRoot
                 FailIf(drop.ElapsedFrames != dropElapsed + 2 || bomb.ElapsedFrames != bombElapsed + 2,
                     "$9e did not resume existing parts/items on the following gameplay updates.");
                 _entities.ClearPhysicalPlayerItems();
-                // Approach again across the now traversable channel. State 4
+                // approach again across the now traversable channel. State 4
                 // remains a solid object until the room is parsed again.
                 for (int i = 0; i < 100; i++) Step(1, push);
                 FailIf(block.State != 4 || Mathf.Abs(_player.Position.X - block.Position.X) != 12,
@@ -195,7 +195,7 @@ public sealed partial class ValidationRoot
         void Step(int count, Vector2 input, string[]? held = null, string[]? pressed = null) =>
             StepGameplayUpdates(count, input, held, pressed, batched);
         LoadValidationRoom(1, 0x41);
-        _player.WarpTo(new Vector2(0x38, 0x68)); // Real shallow-water approach from the wrong side.
+        _player.WarpTo(new Vector2(0x38, 0x68)); // real shallow-water approach from the wrong side.
         Step(1, Vector2.Zero);
         var block = _entities.Entities<WaterPushblockRoomEntity>().Single();
         for (int i = 0; i < 80 && block.Counter == 30; i++) Step(1, Vector2.Right);
@@ -207,14 +207,14 @@ public sealed partial class ValidationRoot
         Step(1, Vector2.Zero);
         FailIf(block.Counter != 30, "$9e wrong-side release did not restore its 30-update counter.");
 
-        // Re-enter on the actual dry side, five pixels above the centerline.
+        // re-enter on the actual dry side, five pixels above the centerline.
         LoadValidationRoom(1, 0x41);
         _player.WarpTo(new Vector2(0x78, 0x63));
         Step(80, Vector2.Left);
         block = _entities.Entities<WaterPushblockRoomEntity>().Single();
         FailIf(block.Counter != 30 || block.State != 1 || _player.Position.Y != 0x63,
             $"$9e off-center approach: state={block.State}, counter={block.Counter}, Link={_player.PrecisePosition}, block={block.Position}.");
-        Step(1, Vector2.Down); // Walk one pixel to the inclusive four-pixel boundary.
+        Step(1, Vector2.Down); // walk one pixel to the inclusive four-pixel boundary.
         Step(1, Vector2.Left);
         FailIf(block.Counter != 29, "$9e rejected the inclusive four-pixel centering boundary.");
         Step(1, Vector2.Left, ["attack"]);
@@ -222,7 +222,7 @@ public sealed partial class ValidationRoot
         Step(1, Vector2.Left, ["item"]);
         FailIf(block.Counter != 30, "$9e counted a push with B held.");
 
-        // Text and the harp freeze ordinary interaction counters. The $e1
+        // text and the harp freeze ordinary interaction counters. The $e1
         // portal still receives the harp signal and activates after completion.
         LoadValidationRoom(1, 0x41);
         _player.WarpTo(new Vector2(0x78, 0x68));

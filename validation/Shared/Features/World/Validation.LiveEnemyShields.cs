@@ -44,7 +44,7 @@ public sealed partial class ValidationRoot
             for (int shield = 1; shield <= 3; shield++)
             {
                 bool enabled = (rom[masks + type * 4] & (1 << shield)) != 0;
-                // Mode $10's three shield effects are all bump responses in both games.
+                // mode $10's three shield effects are all bump responses in both games.
                 FailIf((source.ShieldBumpResponse(shield,0x10,type) is not null) != enabled,
                     $"{game}: live collision type ${type:x2}, shield ${shield:x2} must use its current native active mask.");
             }

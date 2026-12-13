@@ -11,8 +11,10 @@ public partial class EnemyArrowProjectile
     private EnemyAnimationPlayer _animation = null!;
     private HostileProjectileLifecycle _lifecycle = null!;
 
+    /// <inheritdoc/>
     public bool Finished => _lifecycle.Finished;
     bool IHostileProjectile.InitializationPending => State == HostileProjectileState.Initializing;
+    /// <inheritdoc/>
     public Rect2 CollisionBounds => _lifecycle.CollisionBounds;
     internal HostileProjectileState State => _lifecycle.State;
     internal int Angle => _lifecycle.Angle;
@@ -113,6 +115,7 @@ public partial class EnemyArrowProjectile
         DeflectWithSword();
     void ILinkContactEntity.HandleLinkContact(Player player) => _lifecycle.HandleLinkContact(player);
 
+    /// <inheritdoc/>
     public override void _Draw()
     {
         if (!Finished)

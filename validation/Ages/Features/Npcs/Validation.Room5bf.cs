@@ -83,7 +83,7 @@ public sealed partial class ValidationRoot
             "ROOMFLAG_ITEM did not suppress only room 5:bf's $6b:$0c " +
             "flippers interaction on re-entry.");
 
-        // The $6b script falls through from state 0 to its collection check,
+        // the $6b script falls through from state 0 to its collection check,
         // disables input, grants the item, and retains that lease for 30
         // updates after the get-item textbox closes.
         _inventory.LoseTreasure(TreasureId.Flippers);
@@ -124,7 +124,7 @@ public sealed partial class ValidationRoot
             _entities.Entities<GroundTreasurePickup>().Count != 1,
             "Closing the room 5:bf Flippers textbox did not end the held " +
             "treasure while retaining its source 30-update script wait.");
-        StepGameplayUpdates(1, Vector2.Zero); // Producer installs wait30 after its child has retired.
+        StepGameplayUpdates(1, Vector2.Zero); // producer installs wait30 after its child has retired.
         for (int update = 0; update < database.Constants.PostGrantWait - 1; update++)
             StepGameplayUpdates(1, Vector2.Zero);
         FailIf(
@@ -238,7 +238,7 @@ public sealed partial class ValidationRoot
             "Room 5:bf's lever did not begin SPEED_40 self-retraction on the " +
             "update after release.");
 
-        // State 3 falls through to state 1, so the lever is grabbable again
+        // state 3 falls through to state 1, so the lever is grabbable again
         // while retracting.
         FailIf(
             !_playerWorld.TryUseBracelet(_player, primaryButton: false) ||

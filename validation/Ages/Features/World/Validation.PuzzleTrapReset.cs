@@ -26,7 +26,7 @@ public partial class ValidationRoot
             FailIf(initial.State != 1 || initial.Counter != 0,"Trap state0 must only advance state.");
             Step();
             FailIf(initial.Counter != 255,"Initial zero counter must wrap to $ff on the next update.");
-            // At $18 the second upward probe wraps to scratch byte $cef8.
+            // at $18 the second upward probe wraps to scratch byte $cef8.
             // bank3.init clears this tail; placement/wizzrobe/secret writers
             // stop below $cef0. Read the authoritative byte, not padding.
             foreach (int position in new[] { 0x08,0x19,0x1a,0x28,0x38,0x17,0x16 })
@@ -45,7 +45,7 @@ public partial class ValidationRoot
                 FailIf(initial.IsTrapped(0x18), "A later open room probe must still disprove the trap.");
             }
             finally { _entities.RuntimeState.SetWramByte(0xcef8, 0); }
-            // At packed$08 the near-up probe itself wraps to$cef8. If its
+            // at packed$08 the near-up probe itself wraps to$cef8. If its
             // paired script byte$cff8 is zero, source skips far-up$cee8.
             foreach (int position in new[] { 0x09, 0x0a, 0x18, 0x28, 0x07, 0x06 })
                 _currentRoom.SetPositionTileAndCollision(Center(position), 0x2c, 0x0f, (long)_animationTicks);
@@ -84,7 +84,7 @@ public partial class ValidationRoot
                     FailIf(_currentRoom.IsSolid(_player.Position),"Trap test approach entered a solid metatile.");
                 }
                 FailIf(_player.Position != Center(0x68),$"Trap test must approach floor $68 south of the owl; reached {_player.Position}, repeat {repeat}.");
-                // Isolate the trap detector by completing the eight surrounding
+                // isolate the trap detector by completing the eight surrounding
                 // block destinations after Link reaches the real center floor.
                 foreach (byte offset in offsets)
                     _currentRoom.SetPositionTileAndCollision(Center((byte)(0x68+offset)),0x2c,0x0f,(long)_animationTicks);
@@ -106,7 +106,7 @@ public partial class ValidationRoot
                         Step(29);
                     }
                 }
-                // Negative on the first route, positive on the repeated one.
+                // negative on the first route, positive on the repeated one.
                 // Both expire in Link's dispatch immediately before the scan.
                 _player.ApplyInteractionInvincibility(repeat == 1 ? -1 : 1);
                 Step();

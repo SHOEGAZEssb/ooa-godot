@@ -2,17 +2,15 @@
 namespace Oracles;
 
 /// <summary>
-/// INTERAC_DUNGEON_EVENTS $21:$0a/$0c. The orb variant converts toggle bit
-/// $10 into a dynamic chest/Armos pair. The button variant copies the active
-/// trigger byte to the Armos trigger and creates the falling-key watcher
-/// before the shared Armos spawner.
+/// $21:$0a maps bit $10 to a chest/Armos pair. $0c publishes the trigger byte and installs the falling-key
+/// watcher before spawning Armos.
 /// </summary>
 internal sealed partial class MoonlitGrottoArmosEventRoomEntity : Node2D,
     IRoomEntity, IFixedRoomEntity, IRoomEntityLifetime,
     IScreenTransitionPreloadRoomEntity, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
 {
     public NativeObjectPool NativePool => NativeObjectPool.Interaction;
-    // Subid $0c never increments its native state byte, even after a visit.
+    // subid $0c never increments its native state byte, even after a visit.
     public bool UpdatesDuringDialogue => !_initialized || _record.SubId == 0x0c;
     public bool UpdatesDuringRoomEntityFreeze => UpdatesDuringDialogue;
     private readonly DungeonMechanicDatabaseRecord _record;

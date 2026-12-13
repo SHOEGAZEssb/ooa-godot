@@ -5,12 +5,12 @@ public sealed partial class ValidationRoot
 {
     private void CompareCircularPlatformAllocationRom()
     {
-        // Execute the original 6:$2b parser with a retained outgoing prefix.
+        // execute the original 6:$2b parser with a retained outgoing prefix.
         // The preceding INTERAC$20:$03 owns a real slot before all three $a4s.
         foreach (int free in new[] { 0, 1, 2, 3, 4 })
         {
             var rom = PrepareSideViewRom(6, 0x2b, new(24.25f, 8.5f));
-            // Completed-room entry excludes Head Thwomp's enemy dispatch;
+            // completed-room entry excludes Head Thwomp's enemy dispatch;
             // the uncollected reward script and all three platforms still parse.
             _saveData.SetRoomFlag(4, 0x2b, OracleSaveData.RoomFlag80);
             for (int address = 0xc5b0; address < 0xcb00; address++)

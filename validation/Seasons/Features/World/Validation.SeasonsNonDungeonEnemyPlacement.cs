@@ -25,7 +25,7 @@ public sealed partial class ValidationRoot
                 native.GeneratePlacementBuffer();
                 native[0xcc32] = (byte)season;
                 native[0xcd00] = 0;
-                native[0xcc4a] = 0xf0; // Screen warp excludes the south edge.
+                native[0xcc4a] = 0xf0; // screen warp excludes the south edge.
                 for (int address = 0xcec0; address < 0xcee0; address++) native[address] = 0;
                 native.ParseObjectAddress(NativeObjectStreamDatabase.For(s.Rooms.AssetRoot).Root(group, room));
                 string where = $"Seasons ${group:x}:${room:x2}, season ${season:x2}";

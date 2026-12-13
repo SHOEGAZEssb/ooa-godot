@@ -41,7 +41,7 @@ public sealed partial class ValidationRoot
                     source+$" update{updates}: script counter, proximity byte, gravity, flags or raw control differs (cmd{script.CurrentCommandIndex}, counter{script.NativeCounter1}/{native[at+6]}, pressed{script.NativePressedButton}/{native[at+0x31]}, mask{_runtimeState.ReadWramByte(0xcc8a):x2}/{native[0xcc8a]:x2}).");
                 int[] children=Enumerable.Range(2,14).Select(s=>0xd040+s*256).Where(a=>native[a]!=0&&native[a+1]==0x9f).ToArray();
                 var actual=_entities.EntityAdapters<ExclamationMarkRoomEntity>().ToArray();
-                // This isolated ROM pass does not run the text renderer's
+                // this isolated ROM pass does not run the text renderer's
                 // inline/default voices. Compare the native reaction cues.
                 FailIf(actual.Length!=children.Length||!audit.Requests.Where(s=>s==0x50||s==SoundId.SndJump).SequenceEqual(native.Sounds),
                     source+$" update{updates}: checked exclamation count, expiry or reaction cue differs (child{actual.Length}/{children.Length}).");
@@ -56,7 +56,7 @@ public sealed partial class ValidationRoot
             }
             void Step(int count)=>StepGameplayUpdates(count,Vector2.Zero,batched:batched,afterUpdate:Compare);
             Step(3);FailIf(_saveData.HasRoomFlag(0,0xbb,0x40),source+": excluded Manhattan distance$18 must not run the script.");
-            // The original direction return is zero directly above, even
+            // the original direction return is zero directly above, even
             // inside the range. This is a native gate, not an A-button press.
             _player.WarpTo(parent.Position+Vector2.Up*20);Step(2);
             FailIf(_runtimeState.ReadWramByte(0xcc8a)!=0||_saveData.HasRoomFlag(0,0xbb,0x40),source+": direction zero must not trigger the reaction.");

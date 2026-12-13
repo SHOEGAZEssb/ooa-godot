@@ -2,9 +2,7 @@ using Oracles.Importer;
 using System.Globalization;
 using System.Text.RegularExpressions;
 
-// Compile-time runtime symbols are deliberately independent of generated tables.
-// Check their source annotations against the selected game's active assembly nodes, so
-// changing both a caller and its constant cannot accidentally bless a wrong ID.
+/// <summary>Source annotations must directly precede constants for active-symbol verification.</summary>
 internal static class RuntimeSourceSymbolTests
 {
     internal static void CheckGameAddresses(string root)
@@ -104,7 +102,7 @@ internal static class RuntimeSourceSymbolTests
                         values[node.Name] = checked(start + Integer(alias.Groups[2].Value));
                 }
                 if (node.Kind != AssemblyNodeKind.Label || !node.Name.StartsWith('w')) continue;
-                // The disassembly documents Ages first when addresses differ by game.
+                // the disassembly documents Ages first when addresses differ by game.
                 Match address = Regex.Match(node.Comment, @"^\s*\$([cd][0-9a-f]{3})(?:/\$([cd][0-9a-f]{3}))?\b",
                     RegexOptions.IgnoreCase);
                 if (address.Success)
@@ -124,8 +122,7 @@ internal static class RuntimeSourceSymbolTests
             }
             if (node.Kind == AssemblyNodeKind.Constant)
             {
-                // Only a literal .define is needed for these domain symbols.
-                // Aliases/expressions remain unresolved and fail if referenced.
+                // only literal .define values resolve here. Referenced expressions must fail verification.
                 Match define = Regex.Match(code, @"^\.define\s+(\w+)\s+(\$[0-9a-f]+|[0-9]+)$",
                     RegexOptions.IgnoreCase);
                 if (define.Success)

@@ -33,7 +33,7 @@ internal sealed partial class EnemyClearStairsRoomEntity(
         if (enemyCount() != 0) return;
         playSound(data.SolveSound);
         save.SetRoomFlag(record.Group, record.Room, OracleSaveData.RoomFlag80);
-        // Original decrements C from $af until zero, excluding position$00.
+        // original decrements C from $af until zero, excluding position$00.
         for (int packed = 0xaf; packed > 0; packed--)
         {
             Vector2 position = new((packed & 15) * 16 + 8, (packed >> 4) * 16 + 8);

@@ -75,7 +75,7 @@ internal struct CompanionHazard
         // specialObjectSetCoordinatesToRespawnYX resets angle before validation.
         angle = 0xff;
         memory.SetWramByte(0xd109, 0xff);
-        // Native copies replace high bytes; the companion's position lows survive.
+        // native copies replace high bytes; the companion's position lows survive.
         Vector2 fraction=previousPosition-OracleObjectMath.ToPixelPosition(previousPosition);
         Vector2 localRespawn = OracleObjectMath.ToPixelPosition(player.LocalRespawnPosition)+fraction;
         if(memory.Game==OracleGame.Seasons && room.GetMetatile(OracleObjectMath.ToPixelPosition(localRespawn)+new Vector2(0,5))==0x20)

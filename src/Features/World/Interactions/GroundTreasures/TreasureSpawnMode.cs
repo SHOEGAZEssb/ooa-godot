@@ -1,7 +1,6 @@
 namespace Oracles;
 
-// Source symbols retain their clean-US/Ages values. Keep IDs distinct from table indices,
-// masks and counters; byte-oriented asset/state APIs intentionally continue to use integers.
+/// <summary>Treasure appearance modes select initialization before pickup checks.</summary>
 public static class TreasureSpawnMode
 {
     // constants/common/treasureSpawnModes.s: TREASURE_SPAWN_MODE_INSTANT

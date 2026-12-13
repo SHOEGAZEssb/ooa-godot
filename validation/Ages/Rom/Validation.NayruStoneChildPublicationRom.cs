@@ -25,7 +25,7 @@ public sealed partial class ValidationRoot
                 actors[i].Position+=new Vector2(0.25f,0.5f);
                 native.Word(at+10,(int)(actors[i].Position.Y*256));native.Word(at+12,(int)(actors[i].Position.X*256));
             }
-            native.AdvanceInteractions(); // Declared state-zero graphics/script admission.
+            native.AdvanceInteractions(); // declared state-zero graphics/script admission.
             _player.WarpTo(new(40,104));_player.BeginCutsceneControl(owner:owner);
             _runtimeState.SetWramByte(0xcc8a,1);native[0xcc8a]=1;
             _runtimeState.SetWramByte(0xcfdf,0);native[0xcfdf]=0;
@@ -74,7 +74,7 @@ public sealed partial class ValidationRoot
             }
             void LateText()
             {
-                // A declared earlier initialized boy executes a minimal native
+                // a declared earlier initialized boy executes a minimal native
                 // showtext stream. The original category walk admits everyone
                 // first; the two real handlers then read live script text gates.
                 int writer=addresses.Min()-256;
@@ -109,7 +109,7 @@ public sealed partial class ValidationRoot
             stage.SetValue(owner,Enum.ToObject(stage.FieldType,12));
             owner.CommandRunner.Start([new CutsceneWaitFramesCommand(new NayruIntroEventDatabase().Commands[0].Source,2000)]);
             _player.WarpTo(new(40,104));_player.BeginCutsceneControl(owner:owner);
-            // Isolate retired interaction publication from the normal
+            // isolate retired interaction publication from the normal
             // post-object warp query, which reuses $cec0 after control release.
             _runtimeState.SetWramByte(AgesWramAddress.wWarpsDisabled,1);
             StepGameplayUpdates(4,Vector2.Zero,batched:batched);

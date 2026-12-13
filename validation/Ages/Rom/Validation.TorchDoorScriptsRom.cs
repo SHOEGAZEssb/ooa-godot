@@ -22,7 +22,7 @@ public partial class ValidationRoot
                 data.DoorAngle(c.Sub) != 0x10+c.Direction*2 || data.DoorRadiusY(c.Sub) != c.Y ||
                 data.DoorRadiusX(c.Sub) != c.X || data.DoorTorchCount(c.Sub) != c.Required,
                 "Original INTERAC$1e:$14-$17 script profiles and room$4:$ce placement must be imported independently.");
-            // Declared external wNumTorchesLit producer, including surplus
+            // declared external wNumTorchesLit producer, including surplus
             // count. The source room's actual PART/Ember handoff is separate.
             int lit = 0;
             var record = source with { SubId = c.Sub };
@@ -58,7 +58,7 @@ public partial class ValidationRoot
             lit = c.Required; rom[0xcc8f] = (byte)lit; Step(2);
             FailIf(SomariaPrivate<DoorState>(door,"_state") != DoorState.TorchDelay || rom[0xd246] != 30,
                 "Exact torch equality must select the script's separate wait30 command.");
-            // Once selected, the wait does not re-read a later count change.
+            // once selected, the wait does not re-read a later count change.
             lit = 0; rom[0xcc8f] = 0;
             _dialogue.ShowGameplayMessage("Torch wait pause",120); rom[0xcba0] = 1; Step(3);
             FailIf(rom[0xd246] != 30,"Text must hold the script-owned torch delay.");

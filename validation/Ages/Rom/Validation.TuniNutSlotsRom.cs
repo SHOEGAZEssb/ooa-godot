@@ -28,7 +28,7 @@ public sealed partial class ValidationRoot
                     nut.Position != new Vector2(native[0xd24d], native[0xd24b])), "Tuni Nut state0 gate/visibility/position differs.");
             });
             if (gate != 1) continue;
-            // Declare the native centering completion boundary on both sides;
+            // declare the native centering completion boundary on both sides;
             // the following actual update must allocate its own later child.
             F1Set(nut, "<State>k__BackingField", 2); F1Set(nut, "_counter", 1);
             native[0xd244] = 2; native[0xd246] = 1;

@@ -21,7 +21,7 @@ public partial class ValidationRoot
                 synchronizer = _entities.Entities<PushBlockSynchronizerRoomEntity>().Single();
                 FailIf(_entities.InteractionSlot(synchronizer) != 3,
                     "Source $21 precedes $bd at interaction slot$d3 in both Crown rooms.");
-                // Isolate the shared $bd/$14 stream; unrelated puzzle scripts
+                // isolate the shared $bd/$14 stream; unrelated puzzle scripts
                 // and enemies are outside this individual-system comparison.
                 // Both runtimes retain the actual room collision geometry.
                 _entities.Clear();
@@ -55,7 +55,7 @@ public partial class ValidationRoot
             ReinitializeGameplayForValidation(); Prepare(0x9e,0x77,0);
             FailIf(_rooms.BlockPushAngle != 0,"Room reload must clear wBlockPushAngle ($cca6).");
             FailIf(_currentRoom.IsSolid(_player.Position),"4:9e must permit the initial floor approach.");
-            // Independent room049e.bin transcription: statues $37/$57,
+            // independent room049e.bin transcription: statues $37/$57,
             // clear rows $17/$27/$47/$67/$77, wall above at $07.
             FailIf(_currentRoom.GetMetatile(Center(0x37)) != 0x2a || _currentRoom.GetMetatile(Center(0x57)) != 0x2a,
                 "4:9e source statue positions changed.");
@@ -99,7 +99,7 @@ public partial class ValidationRoot
             }
             Prepare(0x9e,0x77,0);
             FailIf(_rooms.BlockPushAngle != 0,"Re-entering the same room must clear the prior push direction.");
-            // A non-solid-to-Link special collision still blocks the $bd raw
+            // a non-solid-to-Link special collision still blocks the $bd raw
             // byte probe. Clearing it while the primary moves permits a retry.
             _currentRoom.SetPositionTileAndCollision(Center(0x27),0xa0,0x10,(long)_animationTicks);
             rom![0xcf27] = 0xa0; rom[0xce27] = 0x10;
@@ -121,7 +121,7 @@ public partial class ValidationRoot
                 "Room departure must cancel both moving blocks; re-entry restores the source statues.");
 
             Prepare(0x9b,0x25,2);
-            Step(); // Publish this room's wall/input state before held contact.
+            Step(); // publish this room's wall/input state before held contact.
             // room049b.bin has blue blocks $35/$43/$56. Pushing $35 down
             // finds $56 before $43; red/yellow blocks must remain unchanged.
             for (int i = 0; !_pushBlocks.Active && i < 80; i++)
@@ -144,7 +144,7 @@ public partial class ValidationRoot
                 FailIf(_currentRoom.GetMetatile(Center(position)) != 0x2d,"Blue synchronization moved a yellow block.");
             FailIf(_rooms.BlockPushAngle != 0x90,"The completed downward push must retain shared angle $90.");
 
-            // Isolate the dynamic INTERAC$14 initialization writer. Its
+            // isolate the dynamic INTERAC$14 initialization writer. Its
             // direction differs from the reserved block's last movement.
             var independent = _pushBlocks.CreateSynchronizedController();
             try

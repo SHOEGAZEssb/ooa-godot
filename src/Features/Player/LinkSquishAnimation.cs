@@ -28,7 +28,7 @@ internal sealed class LinkSquishAnimation(bool vertical, string assetRoot)
             State = 2;
             FlickerCounter = LinkSquishDatabase.For(assetRoot).FlickerCount;
         }
-        // The terminal update reaches BOTH specialObjectAnimate calls.
+        // the terminal update reaches BOTH specialObjectAnimate calls.
         Animate();
         Visible = (frameCounter & 1) == 0;
         if (Visible && --FlickerCounter == 0) Finished = true;

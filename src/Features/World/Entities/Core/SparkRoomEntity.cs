@@ -64,7 +64,7 @@ internal sealed class SparkRoomEntity
     protected override bool TryApplySwitchHookEffect(int effect, SwitchHookItem hook, Vector2 linkPosition)
     {
         if (effect != CollisionEffect.Effect1c) return false;
-        // Spark's JUST_HIT handler ignores $8d and continues normal movement.
+        // spark's JUST_HIT handler ignores $8d and continues normal movement.
         hook.NotifyObjectCollision();
         return true;
     }

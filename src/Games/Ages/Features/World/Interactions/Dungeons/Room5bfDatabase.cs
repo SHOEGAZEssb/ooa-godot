@@ -1,10 +1,7 @@
 
 namespace Oracles;
 
-/// <summary>
-/// Source-ordered placements and native constants for the Mermaid's Cave
-/// flippers room (5:bf).
-/// </summary>
+/// <summary>Source-ordered placements and native constants for the Mermaid's Cave flippers room (5:bf).</summary>
 internal sealed class Room5bfDatabase
 {
     private const string Root = AgesGameContent.AssetRoot + "objects/";

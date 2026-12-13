@@ -150,7 +150,7 @@ public sealed partial class ValidationRoot
             if (outcome is 1 or 2 or 3) { if (outcome == 1) ClearCarrier(); else ReplaceCarrier(outcome == 2); }
             if (outcome == 4) ClearCarrier();
             for (int wait = 0; !drop.Finished && wait < 160; wait++) Step();
-            // The preceding attached visit republishes effect$24. Maple's
+            // the preceding attached visit republishes effect$24. Maple's
             // JUST_HIT branch clears substate, so outcome3 recaches the beam
             // ID on the next visit and follows it back to Link as well.
             FailIf(!drop.Finished || _inventory.Rupees != rupees + (outcome is 0 or 2 or 3 ? 1 : 0),

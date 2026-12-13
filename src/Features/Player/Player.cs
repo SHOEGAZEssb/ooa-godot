@@ -1,6 +1,10 @@
 
 namespace Oracles;
 
+/// <summary>
+/// Advances Link and item parents on the application clock. Movement retains fractional room coordinates
+/// between updates.
+/// </summary>
 public partial class Player : Node2D
 {
 	internal string AssetRoot { get; private set; } = string.Empty;
@@ -227,7 +231,7 @@ public partial class Player : Node2D
 	internal int CapeParentSlotMask => (_capeParents[0].HasValue ? 1 : 0) | (_capeParents[1].HasValue ? 2 : 0);
 	internal bool CapeParentActive => CapeParentSlotMask != 0;
 	private bool _sideScrollReducedGravity;
-	// Shared link.s handlers use the same live substate/counter1 bytes.
+	// shared link.s handlers use the same live substate/counter1 bytes.
 	private byte NativeLinkSubstate
 	{
 		get => _inventory.RuntimeState.ReadWramByte(0xd005);
@@ -381,11 +385,11 @@ public partial class Player : Node2D
 	private int _harpFrame;
 	private int _harpFrameTicks;
 	private bool _harpPoseActive;
-	// Active state02 phases; pending requests live in the native shared byte.
+	// active state02 phases; pending requests live in the native shared byte.
 	private int _forcedRespawnPhase;
 	private bool ForcedRespawnRequested => _inventory.RuntimeState.ReadField("wLinkForceState")==2;
 	private bool _nativeInitializationPending;
-	// A native room load clears w1Link. Re-enabling it dispatches state00
+	// a native room load clears w1Link. Re-enabling it dispatches state00
 	// once before state01 movement, even when text/$81 would block state01.
 	internal void RequestNativeLinkInitialization()=>_nativeInitializationPending=true;
 
@@ -512,7 +516,7 @@ public partial class Player : Node2D
 	internal float KnockbackFrames => _enemyKnockbackFrames;
 	internal bool DamagePaletteActive =>
 		_enemyInvincibilityFrames > 0.0f &&
-		// The rider receives a fresh contact after updateLinkInvincibilityCounter.
+		// the rider receives a fresh contact after updateLinkInvincibilityCounter.
 		!(_companionRideControlled && _nativeContactSignal) &&
 		(_world.FrameCounter & 0x04) == 0;
 	internal bool DeathAnimationActive => _deathAnimationActive;
@@ -802,9 +806,7 @@ public partial class Player : Node2D
 	}
 
 	/// <summary>
-	/// Writes wLinkLocalRespawnY/X without changing wLinkLocalRespawnDir.
-	/// companionRespawn uses this narrower write when its first position is
-	/// invalid and it falls back to wLastAnimalMountPointY/X.
+	/// Writes only wLinkLocalRespawnY/X so companion fallback to wLastAnimalMountPointY/X preserves facing.
 	/// </summary>
 	internal void SetLocalRespawnCoordinates(Vector2 position) =>
 		_lastSafePosition = position;
@@ -904,7 +906,7 @@ public partial class Player : Node2D
 		_facing = facing;
 		_random = random;
 		foreach (bool _ in PrepareInitialPresentation(inventory.AssetRoot)) { }
-		// A later initialization still refreshes presentation as before.
+		// a later initialization still refreshes presentation as before.
 		_initialPresentationPrepared = false;
 		EndNewGameSlowFall();
 		EndRoomWarpFall();
@@ -952,7 +954,7 @@ public partial class Player : Node2D
 		if (!preserveSword)
 			CancelSwordAttack();
 		CancelShovelAction();
-		_shovelChildContactPending = false; // Full room replacement clears physical children.
+		_shovelChildContactPending = false; // full room replacement clears physical children.
 		EndNewGameSlowFall();
 		EndRoomWarpFall();
 		EndHarpPose();
@@ -989,7 +991,7 @@ public partial class Player : Node2D
 		_forcedState08LowPriority = false;
 		SetAlternateTextboxPalettePriority(false);
 		_cutsceneDrawZFixed = 0;
-		// Destination room events are initialized while the room's objects
+		// destination room events are initialized while the room's objects
 		// are parsed, before the transition places Link. Preserve a frame
 		// already selected by that new cutscene owner through WarpTo.
 		if (!_cutsceneControlled)
@@ -1019,7 +1021,7 @@ public partial class Player : Node2D
 			ClearTopDownSwimmingState();
 		if (!preserveTopDownSwimming && !preserveSideScrollSwimming && !preserveLedgeJump)
 			NativeAdjacentWalls = 0;
-		// Full room loading clears Object.angle to $00. Underwater velocity
+		// full room loading clears Object.angle to $00. Underwater velocity
 		// retains that byte until its first convergence or input impulse;
 		// ordinary ground movement overwrites it from wLinkAngle instead.
 		if (_world.Underwater) _topDownMovementAngle = 0;
@@ -1090,9 +1092,7 @@ public partial class Player : Node2D
 	}
 
 	/// <summary>
-	/// Starts TRANSITION_DEST_FALL ($05). Unlike Roc's Feather, the original
-	/// gives Link speedZ=$0020, places him immediately above the gameplay
-	/// field, and owns him through the landing/collapsed sequence.
+	/// TRANSITION_DEST_FALL ($05) takes control above the field at speedZ=$0020 through landing and collapse.
 	/// </summary>
 	internal void BeginRoomWarpFall(int initialZ)
 	{
@@ -1155,7 +1155,7 @@ public partial class Player : Node2D
 					return true;
 				}
 			}
-			// Clean-US Ages omits the tile read, so A=$00 always misses.
+			// clean-US Ages omits the tile read, so A=$00 always misses.
 			_roomWarpFallCollapsed = true;
 			_roomWarpFallCollapsedCounter = RoomWarpFallCollapsedFrames;
 			_world.PlaySound(SoundId.SndSplash);
@@ -1206,20 +1206,16 @@ public partial class Player : Node2D
 		return z >> 8;
 	}
 
+	/// <summary>wScrollMode $08 skips checkUseItems, preserving facing and a raised Shield across release.</summary>
 	public void BeginScrollingTransition(Vector2 position)
 	{
 		_precisePosition = position;
 		Position = OracleObjectMath.ToPixelPosition(position);
-		// transitionUpdateScrollAndLinkPosition changes coordinates only.
-		// Facing also survives conveyor/diagonal entries, independently of
-		// the direction in which the screen itself scrolls.
-		// linkState01 returns before checkUseItems for wScrollMode $08.
-		// Its raised Shield byte and parent both survive, including release
-		// edges consumed while the scroll handler owns Link.
 		_walking = false;
 		QueueRedraw();
 	}
 
+	/// <summary>Retains the logical position and applies screen scroll only to the displayed pixel position.</summary>
 	public void SetScrollingTransitionPosition(Vector2 logicalPosition, Vector2 screenScroll)
 	{
 		_precisePosition = logicalPosition;
@@ -1227,13 +1223,11 @@ public partial class Player : Node2D
 		QueueRedraw();
 	}
 
+	/// <summary>Updates local respawn unless a ledge hop resumes. Carried items, immunity and swimming survive.</summary>
 	public void FinishScrollingTransition(Vector2 position)
 	{
 		bool resumeLedgeJump =
 			_ledgeJumpState == LedgeJumpState.WaitingForScroll;
-		// finishScrollingTransition offsets coordinate high bytes and writes
-		// the local respawn. It does not perform a full warp reset: damage
-		// invincibility, carried items, swimming and parent-item state survive.
 		_precisePosition = position;
 		Position = OracleObjectMath.ToPixelPosition(position);
 		_sideScrollYFixed = Mathf.FloorToInt(position.Y * 256.0f);
@@ -1260,7 +1254,7 @@ public partial class Player : Node2D
 
 	internal void ResetDeathAnimationForRoomLoad()
 	{
-		// Full loading clears Link's native object, but retains the global
+		// full loading clears Link's native object, but retains the global
 		// wLinkDeathTrigger ($cdd5), including its consumed slow-fade request.
 		ClearContactDamage();
 		_deathPending = IsDying;
@@ -1324,11 +1318,10 @@ public partial class Player : Node2D
 		QueueRedraw();
 	}
 
+	/// <summary>Underwater holes act as floor. The raw WarpHole type still allows B travel.</summary>
 	public void TriggerHazard(ActiveTerrainInfo activeTerrain)
 	{
 		HazardType hazard = activeTerrain.Terrain.Hazard;
-		// commonCode.s:@tileType_hole/@tileType_warpHole treat underwater
-		// holes as normal floor. The raw WarpHole type still controls B travel.
 		if (hazard == HazardType.Hole && _world.Underwater)
 		{
 			CancelHolePull();
@@ -1392,6 +1385,7 @@ public partial class Player : Node2D
 		_inventory.AddRupees(amount);
 	}
 
+	/// <inheritdoc/>
 	public override void _PhysicsProcess(double delta)
 	{
 		if (!ApplicationUpdateOwned)
@@ -1403,7 +1397,7 @@ public partial class Player : Node2D
 		if (IsPhysicsProcessing())
 			AdvancePhysics(FixedUpdateClock.UpdateDelta, advanceElectricShock);
 		if (IsProcessing())
-			// Input already ran the new parent's state 0 during physics.
+			// input already ran the new parent's state 0 during physics.
 			// Its animation advances on the next parent pass; the child's
 			// initialization and post-object collision still run this update.
 			AdvanceItems(FixedUpdateClock.UpdateDelta,
@@ -1542,12 +1536,12 @@ public partial class Player : Node2D
 
 		if (IsDying)
 		{
-			// Direct fades reach cutscene03 without asking state03 to consume
+			// direct fades reach cutscene03 without asking state03 to consume
 			// wLinkForceState. Destination state01 waits for the palette.
 			// A merely requested explicit warp does not suspend death.
 			if (_world.DeathUpdatesSuspendedByWarp)
 				return;
-			// The later physical item pass keeps a released Bracelet child
+			// the later physical item pass keeps a released Bracelet child
 			// falling after Link's cancellation/held-item drop.
 			UpdateDeath(delta);
 			// LINK_STATE_DYING does not bypass cutscene01's post-object warp
@@ -1669,12 +1663,8 @@ public partial class Player : Node2D
 
 		if (_companionRideControlled)
 		{
-			// SPECIALOBJECT_LINK_RIDING_ANIMAL owns Link's update while
-			// wLinkObjectIndex points at the companion. The companion reads
-			// A/B itself; ordinary equipped parent items must not turn those
-			// presses into Link sword, feather, shield, or other item poses.
-			// linkRidingAnimal.s still runs linkUpdateKnockback. The later
-			// rider copy restores Link's high coordinates from the animal.
+			// while wLinkObjectIndex selects the companion, it owns A/B. Link still runs knockback before the rider
+			// copy restores his high coordinates.
 			if (_enemyKnockbackFrames > 0)
 				AdvanceTopDownKnockback(delta);
 			_walking = false;
@@ -1698,7 +1688,7 @@ public partial class Player : Node2D
 			!IsUsingSomaria && !_minecartRideControlled && !_raftRideControlled &&
 			_world.TryInteract(this))
 		{
-			// Chest/sign handlers return carry before ordinary Link motion.
+			// chest/sign handlers return carry before ordinary Link motion.
 			// Retained wall probes must not publish a new push on that return.
 			SetNativePushAnimationOverride(0x80);
 			return;
@@ -1727,7 +1717,7 @@ public partial class Player : Node2D
 			Position = OracleObjectMath.ToPixelPosition(_precisePosition);
 		}
 		else _world.UpdateSideScrollActiveTile(_precisePosition);
-		// Native checkUseItems precedes air/swimming dispatch. Some of those
+		// native checkUseItems precedes air/swimming dispatch. Some of those
 		// paths return before the ordinary item-input convenience method.
 		AdvanceSwordJinxForItemUse();
 		if (_enemyKnockbackFrames > 0)
@@ -1818,7 +1808,7 @@ public partial class Player : Node2D
 		{
 			if (_topDownAirborne)
 			{
-				// The final falling update can allocate the raft interaction.
+				// the final falling update can allocate the raft interaction.
 				// Companion state0 does not cancel Link's remaining gravity;
 				// the following Link dispatch still owns landing and sound.
 				UpdateTopDownAirMovement(delta, input, movementAllowed: !IsUsingItem || SwordAllowsMovement, movementStart);
@@ -1995,7 +1985,7 @@ public partial class Player : Node2D
 				}
 				else
 				{
-					// The one-update $80 marker reuses spin frame $02.
+					// the one-update $80 marker reuses spin frame $02.
 					SetDeathFrame(sequenceIndex: 5, frame: 2, duration: 1);
 				}
 				break;
@@ -2067,7 +2057,7 @@ public partial class Player : Node2D
 	internal void RequestState08Control(object owner)
 	{
 		RequestNativeState08Control(owner);
-		_forcedState08LowPriority = true; // Portal writes visible=$82 immediately.
+		_forcedState08LowPriority = true; // portal writes visible=$82 immediately.
 		SetAlternateTextboxPalettePriority(false);
 	}
 	internal void DropHeldItemsForScript() => InterruptCarriedItems(discard: false);
@@ -2121,11 +2111,7 @@ public partial class Player : Node2D
 		QueueRedraw();
 	}
 
-	/// <summary>
-	/// Applies the static Link animation modes written by
-	/// boy_runFunnyJokeCutscene. These are direct wcc50 writes, independent
-	/// of the ordinary held-item pose flags.
-	/// </summary>
+	/// <summary>Applies boy_runFunnyJokeCutscene's direct wcc50 mode independently of held-item poses.</summary>
 	internal void SetScriptedLinkAnimationMode(int? mode)
 	{
 		if (mode is not null and not (0x02 or 0x04 or 0x06 or 0x07 or 0x08 or 0x09 or
@@ -2141,13 +2127,10 @@ public partial class Player : Node2D
 		QueueRedraw();
 	}
 
-	/// <summary>
-	/// Applies a source fixed-point SpecialObject.z offset without moving
-	/// Link's room-space collision position.
-	/// </summary>
+	/// <summary>Offsets SpecialObject.z without moving Link's room-space collision bounds.</summary>
 	internal void SetCutsceneDrawZFixed(int zFixed)
 	{
-		// These script callbacks write SpecialObject.z, not merely a camera
+		// these script callbacks write SpecialObject.z, not merely a camera
 		// offset. Keep the gameplay owner current even for a grounded pose.
 		_topDownAirZFixed = zFixed;
 		if (_cutsceneDrawZFixed == zFixed)
@@ -2185,7 +2168,7 @@ public partial class Player : Node2D
 
 	internal void BeginSwitchHookPose()
 	{
-		// The maximum-priority hook parent excludes the later shield parent.
+		// the maximum-priority hook parent excludes the later shield parent.
 		ClearShieldParent();
 		_walking = false;
 
@@ -2244,7 +2227,7 @@ public partial class Player : Node2D
 		_walking = direction != Vector2I.Zero;
 		if (_walking)
 		{
-			// These callers emulate wSimulatedInput. Preserve the direction
+			// these callers emulate wSimulatedInput. Preserve the direction
 			// as Link's current angle so screenTransitionState2 can authorize
 			// the matching edge transition on the same update.
 			_lastMovementInput = direction;
@@ -2268,13 +2251,8 @@ public partial class Player : Node2D
 		_walking = direction != Vector2I.Zero;
 		if (_walking)
 		{
-			// wSimulatedInput follows Link's ordinary top-down movement path:
-			// objectApplySpeed supplies the exact 8.8 vector, while Link's
-			// terrain handler selects SPEED_c0 on grass/puddles and SPEED_080
-			// on stairs/vines. It also writes Link's angle, which
-			// screenTransitionState2 converts back to direction buttons at a
-			// room edge; retaining an earlier live-input vector here made
-			// scripted room exits depend on whichever validation ran first.
+			// scripted movement uses terrain speed (grass/puddles SPEED_c0, stairs/vines SPEED_080) and 8.8 motion.
+			// Publish Link's angle so screenTransitionState2 reconstructs exit buttons from this step.
 			int speed = GetCutsceneSimulatedInputSpeed(normalSpeed, slowSpeed);
 			_lastMovementInput = OracleObjectMovement.Shared.Direction(angle);
 			Face(direction);
@@ -2299,7 +2277,7 @@ public partial class Player : Node2D
 
 	internal void SetNativeCutsceneCoordinates(byte y, byte x)
 	{
-		// Native yh/xh assignments retain the object's fractional bytes and
+		// native yh/xh assignments retain the object's fractional bytes and
 		// incoming motion registers; they are not room-warp initialization.
 		OracleObjectPosition current = OracleObjectPosition.FromPixels(_precisePosition);
 		_precisePosition = new OracleObjectPosition(
@@ -2354,9 +2332,7 @@ public partial class Player : Node2D
 	}
 
 	/// <summary>
-	/// spinnerScript drops Link's held object on the collision update, one
-	/// interaction update before INTERAC_SPINNER clears every parent item and
-	/// snaps Link to its entry point.
+	/// spinnerScript drops the held object one update before INTERAC_SPINNER clears parents and snaps Link.
 	/// </summary>
 	internal void BeginSpinnerTouch()
 	{
@@ -2401,7 +2377,7 @@ public partial class Player : Node2D
 	{
 		if (exitDirection is < 0 or > 3)
 			throw new ArgumentOutOfRangeException(nameof(exitDirection));
-		// The interaction publishes a request; Link consumes it on its next
+		// the interaction publishes a request; Link consumes it on its next
 		// visit, then owns counter1 and all15 movement updates itself.
 		RequestNativeForcedMovement(0x10, exitDirection * 8, exitDirection);
 
@@ -2417,7 +2393,7 @@ public partial class Player : Node2D
 
 	internal void AdvanceInteractionVelocity(int speed, int angle)
 	{
-		// Native interactions call updateLinkPositionGivenVelocity, which applies
+		// native interactions call updateLinkPositionGivenVelocity, which applies
 		// adjacent-wall masks and cardinal edge sliding before changing Y/X.
 		// The interaction phase consumes Link's retained adjacent-wall byte,
 		// sampled before his input movement; it does not probe his new position.
@@ -2714,7 +2690,7 @@ public partial class Player : Node2D
 		// disabled. Preserve zl and wLinkInAir; this is not a jump/landing.
 		int signedHigh = unchecked((sbyte)coordinate);
 		_topDownAirZFixed = (signedHigh << 8) | (_topDownAirZFixed & 0xff);
-		// Airborne body drawing already applies zh. A suspended grounded
+		// airborne body drawing already applies zh. A suspended grounded
 		// pose needs the presentation offset, without drawing zl fractions.
 		_cutsceneDrawZFixed = _topDownAirborne ? 0 : signedHigh << 8;
 		QueueRedraw();
@@ -2862,7 +2838,7 @@ public partial class Player : Node2D
 		Position = OracleObjectMath.ToPixelPosition(_precisePosition);
 		// State02's objectCenterOnTile also clears both fractional bytes.
 		_holePullCenter = center;
-		// Later writers (eg doorController's parameter2) overwrite this
+		// later writers (eg doorController's parameter2) overwrite this
 		// same request; there is no independent suction state priority.
 		_inventory.RuntimeState.SetField("wLinkForceState",2);
 		_inventory.RuntimeState.SetField("wLinkStateParameter",0);
@@ -2899,6 +2875,7 @@ public partial class Player : Node2D
 		QueueRedraw();
 	}
 
+	/// <inheritdoc/>
 	public override void _Process(double delta)
 	{
 		if (!ApplicationUpdateOwned)
@@ -3112,7 +3089,7 @@ public partial class Player : Node2D
 			return false;
 		}
 
-		// The source rejects wLinkAngle diagonals before comparing Link's
+		// the source rejects wLinkAngle diagonals before comparing Link's
 		// direction with the direction from Link to the cube.
 		bool horizontal = Mathf.Abs(_lastMovementInput.X) > 0.01f;
 		bool vertical = Mathf.Abs(_lastMovementInput.Y) > 0.01f;
@@ -3165,11 +3142,7 @@ public partial class Player : Node2D
 		_facing = FacingForInput(_facing, input);
 	}
 
-	/// <summary>
-	/// The shared Bomb/Bracelet parent stores angle $ff when no direction is
-	/// held. Otherwise it uses w1Link.direction after the current input angle
-	/// has updated Link's cardinal facing.
-	/// </summary>
+	/// <summary>Bomb and Bracelet use angle $ff at rest, otherwise the facing updated from this step's input.</summary>
 	internal Vector2I SelectCarriedObjectReleaseDirection(Vector2 input)
 	{
 		if (input.LengthSquared() <= 0.01f)
@@ -3234,11 +3207,8 @@ public partial class Player : Node2D
 	}
 
 	/// <summary>
-	/// Mirrors linkState01's ordinary non-side-view movement path. The Game
-	/// Boy input supplies one of eight wLinkAngle values; updateLinkSpeed_standard
-	/// selects an original speed byte and specialObjectUpdatePosition applies
-	/// the imported signed 8.8 vector. Godot's normalized input magnitude must
-	/// not become authoritative position state.
+	/// linkState01 uses wLinkAngle and updateLinkSpeed_standard to select signed 8.8 motion. Analog magnitude
+	/// must never scale displacement.
 	/// </summary>
 	private bool AdvanceTopDownInputMovement(
 		Vector2 input,
@@ -3278,7 +3248,7 @@ public partial class Player : Node2D
 				!ApplyTopDownObjectSpeed(_topDownMovementSpeedRaw, _topDownMovementAngle,
 					allowWallSlide: true))
 				_topDownMovementSpeedRaw = 0; // linkUpdateMovement -> linkResetSpeed when blocked.
-			// Released ice momentum uses C=$02, omitting the Heart Ring flag.
+			// released ice momentum uses C=$02, omitting the Heart Ring flag.
 			if (movementAllowed && angle < 0x80)
 				UpdateHeartRingCounter(_precisePosition - beforeInputMovement);
 			if (movementAllowed && angle < 0x80 && !IsUsingItem)
@@ -3540,7 +3510,7 @@ public partial class Player : Node2D
 			memory.SetField("wLinkImmobilized",(byte)(memory.ReadField("wLinkImmobilized") | 0x10));
 		}
 
-		// Port of linkPullIntoHole's visible movement: every fourth frame it
+		// port of linkPullIntoHole's visible movement: every fourth frame it
 		// nudges vertically, the next frame horizontally, then waits two
 		// frames. For the first 16 frames, Link still has partial control;
 		// after that he is immobilized until he reaches the hole center.
@@ -3552,7 +3522,7 @@ public partial class Player : Node2D
 
 		Position = OracleObjectMath.ToPixelPosition(_precisePosition);
 
-		// The ROM checks high-byte nibbles $07..$09 only on movement phases.
+		// the ROM checks high-byte nibbles $07..$09 only on movement phases.
 		if (phase < 2 && ((int)Position.X & 0x0f) is >= 7 and <= 9 &&
 			((int)Position.Y & 0x0f) is >= 7 and <= 9)
 		{
@@ -3628,15 +3598,15 @@ public partial class Player : Node2D
 			UpdateTopDownDrowning();
 			return;
 		}
-		if (_world.NativeTextActive) return; // Normal state01's gate precedes side-view swimming.
+		if (_world.NativeTextActive) return; // normal state01's gate precedes side-view swimming.
 		SetNativePushAnimationOverride(0);
 		_inventory.RuntimeState.SetField("wcc92",0x80);
 		LinkNativeAnimationDatabase.For(AssetRoot).Animate(_inventory.RuntimeState);
 		_instantRespawnCollisionDisabled = true;
 		if ((_inventory.RuntimeState.ReadWramByte(0xd021) & 0x80) != 0)
 		{
-			// Side-view linkUpdateDrowning selects state02, without consuming another request.
-			_sideScrollSwimmingState = 0x0f; // Source copies terminal animParameter$ff to swimming state.
+			// side-view linkUpdateDrowning selects state02, without consuming another request.
+			_sideScrollSwimmingState = 0x0f; // source copies terminal animParameter$ff to swimming state.
 			_inventory.RuntimeState.SetField("wLinkSwimmingState",0xff);
 			_inventory.RuntimeState.SetField("wLinkStateParameter",2);
 			_forcedRespawnPhase=2;NativeLinkSubstate=0;
@@ -3777,7 +3747,7 @@ public partial class Player : Node2D
 		_heartRingDistanceFixed = (_heartRingDistanceFixed + distanceFixed) & 0xffffff;
 		if (_heartRingDistanceFixed < threshold)
 			return;
-		// The native caller skips giveTreasure at full health; otherwise its
+		// the native caller skips giveTreasure at full health; otherwise its
 		// obtained flag and Gasha maturity accompany the health increment.
 		if (_inventory.HealthQuarters < _inventory.MaxHealthQuarters)
 			_inventory.GiveTreasure(TreasureId.HeartRefill, heal);

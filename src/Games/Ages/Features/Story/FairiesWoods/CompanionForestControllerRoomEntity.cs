@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-// Placed $71:$08-$0c owns its script and its slot, including the $0a flute graphic.
+// placed $71:$08-$0c owns its script and its slot, including the $0a flute graphic.
 internal sealed class CompanionForestControllerRoomEntity : RoomCutsceneCommandHost,
     INativeInteractionRoomEntity, IFixedRoomEntity, IRoomEntityLifetime,
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, IScreenTransitionPreloadRoomEntity
@@ -231,6 +231,6 @@ internal sealed class CompanionForestControllerRoomEntity : RoomCutsceneCommandH
     {
         var flight = ForestFairyFlight.TryCreate(Context, _fairies, preset, subId, $"CompanionFairy{subId:x2}_{preset:x2}");
         if (flight is not null) Owner.RegisterFlight(flight);
-        else Context.Entities.WriteSoundAllocationAlias(0xc043, (byte)preset); // Failed HL=$e040; LD L,var03 aliases sound RAM.
+        else Context.Entities.WriteSoundAllocationAlias(0xc043, (byte)preset); // failed HL=$e040; LD L,var03 aliases sound RAM.
     }
 }

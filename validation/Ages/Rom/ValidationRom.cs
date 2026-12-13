@@ -12,7 +12,7 @@ internal static class ValidationRom
     private static readonly Lazy<ReadOnlyMemory<byte>> CleanUs = new(() => LoadVerified(OracleGame.Ages));
     private static readonly Lazy<ReadOnlyMemory<byte>> CleanSeasonsUs = new(() => LoadVerified(OracleGame.Seasons));
 
-    // Each worker verifies its input once. ROM bytes are immutable; every
+    // each worker verifies its input once. ROM bytes are immutable; every
     // execution fixture still owns independent registers and writable memory.
     internal static ReadOnlyMemory<byte> LoadCleanUs(OracleGame game = OracleGame.Ages) =>
         game == OracleGame.Ages ? CleanUs.Value : game == OracleGame.Seasons ? CleanSeasonsUs.Value :

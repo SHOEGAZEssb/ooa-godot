@@ -1,9 +1,7 @@
 
 namespace Oracles;
 
-/// <summary>
-/// Native state carried by room 2:2f's INTERAC_POSTMAN $55:$00.
-/// </summary>
+/// <summary>Native state carried by room 2:2f's INTERAC_POSTMAN $55:$00.</summary>
 internal sealed partial class PostmanCharacter : NpcCharacter
 {
     internal const int Speed200 = 0x50;

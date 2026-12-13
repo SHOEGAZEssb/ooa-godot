@@ -1,9 +1,7 @@
 
 namespace Oracles;
 
-/// <summary>
-/// Common ENEMY_STALFOS $31, including subid $02's dodge and bone attack.
-/// </summary>
+/// <summary>Common ENEMY_STALFOS $31, including subid $02's dodge and bone attack.</summary>
 public partial class StalfosCharacter : EnemyCharacter, ISwitchHookEnemy, ITerrainShadowSource
 {
     internal override bool InitializationPending => _state == StalfosState.Uninitialized;
@@ -92,7 +90,7 @@ public partial class StalfosCharacter : EnemyCharacter, ISwitchHookEnemy, ITerra
             ZIndex = ObjectDrawPriority.InFrontOfLinkZIndex;
             _speedZ = _behavior.JumpSpeedZ;
             _jumpCollision = false;
-            // Despite its name, ecom_updateCardinalAngleAwayFromTarget does
+            // despite its name, ecom_updateCardinalAngleAwayFromTarget does
             // not round: it XORs the full objectGetAngleTowardEnemyTarget.
             _angle = OracleObjectMovement.Shared.RelativeAngle(Position, cachedLinkTarget ?? linkPosition) ^ ObjectAngle.HalfTurn;
             SetAnimation(1);
@@ -119,7 +117,7 @@ public partial class StalfosCharacter : EnemyCharacter, ISwitchHookEnemy, ITerra
                 return false;
 
             case StalfosState.Deciding:
-                // State $08 always consumes this first 1-in-8 attack roll.
+                // state $08 always consumes this first 1-in-8 attack roll.
                 // Subid $00 cannot shoot, so every result falls through to
                 // the shared random-walk selection and its second RNG call.
                 int attackRoll = _random.Next().Value;
@@ -162,9 +160,12 @@ public partial class StalfosCharacter : EnemyCharacter, ISwitchHookEnemy, ITerra
         return false;
     }
 
+    /// <inheritdoc/>
     public bool SwitchHookHeld => GodotObject.IsInstanceValid(this) && !IsDead && !DiedInHazard &&
         _state == StalfosState.SwitchHook && SwitchHookSubstate < 3;
+    /// <inheritdoc/>
     public Vector2 SwitchHookPosition => Position;
+    /// <inheritdoc/>
     public void BeginSwitchHook(Vector2 linkPosition)
     {
         KnockbackCounter = 0;
@@ -172,13 +173,16 @@ public partial class StalfosCharacter : EnemyCharacter, ISwitchHookEnemy, ITerra
         _state = StalfosState.SwitchHook;
         SwitchHookSubstate = 0;
     }
+    /// <inheritdoc/>
     public void CopySwitchHookPosition(Vector2 position, int zHigh)
     {
         Position = position.Floor() + Position - Position.Floor();
         _zFixed = (zHigh << 8) | (_zFixed & 0xff);
         QueueRedraw();
     }
+    /// <inheritdoc/>
     public void SwapSwitchHook() => SwitchHookSubstate = 2;
+    /// <inheritdoc/>
     public void ReleaseSwitchHook()
     {
         if (SwitchHookHeld) SwitchHookSubstate = 3;

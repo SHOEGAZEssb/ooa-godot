@@ -18,10 +18,8 @@ public sealed partial class ValidationRoot
     private void ValidateRoomEventsBeforeReset()
     {
         if (_roomEvents is null || _entities is null || _entities.IsDisposed || !GodotObject.IsInstanceValid(_scene)) return;
-        // Staged preparation can replace the scene/entity manager before it
-        // constructs the new event controller. The old controller still refers
-        // to its already-disposed graph; current _scene validity does not make
-        // those old HUD/player nodes eligible for another cancellation audit.
+        // a valid replacement scene can coexist with the old event controller during staged loading. Skip
+        // cancellation audits against its disposed HUD and player.
         var context=RegisteredRoomEventContext(_roomEvents);
         if (context.Entities.IsDisposed) return;
         CancelAndCheckRoomEvents(RegisteredRoomEvents(_roomEvents).Values.ToArray(),
@@ -44,11 +42,9 @@ public sealed partial class ValidationRoot
         foreach (IRoomEvent owner in events)
             FailIf(HasRoomEventRestrictions(owner) || player.IsCutsceneControlOwner(owner),
                 $"{boundary}: {owner.GetType().Name} retained state, restrictions or owned player control after cancellation.");
-        // Every owner must tolerate a second call, including after a different
-        // owner has acquired control. Do not invoke unrelated item interruption
-        // after those item nodes have already crossed their deletion boundary.
+        // repeat cancellation after ownership changes, but never interrupt retired item nodes.
         object successor = new();
-        // Event registration precedes Player.Initialize during staged startup.
+        // event registration precedes Player.Initialize during staged startup.
         bool initialized=player.World is not null;
         if(initialized)player.BeginCutsceneControl(interruptBracelet: false, owner: successor);
         try
@@ -66,9 +62,8 @@ public sealed partial class ValidationRoot
         _roomEventCleanupBoundaries++;
     }
 
-    // MenusDisabled can publish the shared WRAM byte (LibraryEvent). A
-    // cancellation must not clear another writer's byte just to satisfy a
-    // generic assertion; focused source fixtures verify raw mask ownership.
+    // LibraryEvent publishes MenusDisabled through shared WRAM. Cancellation must preserve subsequent
+    // writes by other owners.
     private static bool HasRoomEventRestrictions(IRoomEvent owner) =>
         owner.HasState || owner.BlocksGameplay || owner.OwnsGameLogic || owner.SkipsObjectUpdate ||
         owner.DisablesLink || owner.ObjectUpdateSuspended || owner.FreezesNonInteractionObjects ||
@@ -78,12 +73,12 @@ public sealed partial class ValidationRoot
     private void ReportRoomEventCleanup() => GD.Print(
         $"VALIDATION_EVENT_CLEANUP boundaries={_roomEventCleanupBoundaries} owners={_roomEventCleanupOwners.Count} active_owners={_roomEventActiveCleanupOwners.Count}");
 
-    // Every scenario tests the current registration, including future owners.
+    // every scenario tests the current registration, including future owners.
     // No second event inventory or catch-and-unlock recovery exists in runtime.
     private async Task ValidateScenarioRoomEventCleanup(string scenario)
     {
         if (_entities.IsDisposed || !GodotObject.IsInstanceValid(_scene)) return;
-        // A few mask fixtures replace dispatch priority; typed registration
+        // a few mask fixtures replace dispatch priority; typed registration
         // still retains every production owner and its original insertion order.
         IRoomEvent[] events = RegisteredRoomEvents(_roomEvents).Values.ToArray();
         FailIf(events.Length == 0 || events.Select(owner => owner.GetType()).Distinct().Count() != events.Length,

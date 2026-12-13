@@ -31,7 +31,7 @@ internal sealed class NativeSimulatedInput(OracleRuntimeState runtime, Action cl
     internal void SetEnabled(int value) => runtime.SetField("wUseSimulatedInput", (byte)value);
     internal int Sample(int paletteMode)
     {
-        // The source returns A=palette mode without touching its counter.
+        // the source returns A=palette mode without touching its counter.
         if (paletteMode != 0) return paletteMode;
         if ((runtime.ReadField("wUseSimulatedInput") & HoldLastKeyMask) == 0)
         {

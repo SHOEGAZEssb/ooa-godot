@@ -14,7 +14,7 @@ public sealed partial class ValidationRoot
             _inventory.GiveTreasure(TreasureId.Flippers,0);
             _inventory.GiveTreasure(TreasureId.MermaidSuit,0);
             _inventory.EquipA(0); _inventory.EquipB(0);
-            // Already entered encounter; fresh intro/shutters are a separate
+            // already entered encounter; fresh intro/shutters are a separate
             // boundary. Keep actual room collision and both native boss forms.
             byte[] shared = [1,(byte)(underwaterBoss ? 1 : 0),0xff,0x28,0x28,0x78,0xff,(byte)(underwaterBoss ? 1 : 0)];
             for (int i = 0; i < shared.Length; i++) _runtimeState.SetWramByte(0xcfd0+i,shared[i]);
@@ -39,7 +39,7 @@ public sealed partial class ValidationRoot
             { HostileEnemiesEnabled = true, HostilePartsEnabled = true };
             rom.InitializeLinkGameplay(); rom.CreateMenuView().LoadDungeon(0x0c);
             rom[0xcc35] = 0; rom[0xcc46] = 0x2e;
-            // A stationary arrived Link retains ANGLE_NONE; native state1 is
+            // a stationary arrived Link retains ANGLE_NONE; native state1 is
             // declared here rather than replaying an unrelated entrance warp.
             rom[0xd009] = 0xff;
             // Somaria's default fixture omits object parsing. This route owns
@@ -104,7 +104,7 @@ public sealed partial class ValidationRoot
                     if (rom[0xcc30] != oldRoom)
                     {
                         loads++; KeepBoss();
-                        // The bounded route omits shutters/reward/static drops
+                        // the bounded route omits shutters/reward/static drops
                         // in both walks; body-generated attacks remain live.
                         for (int i = 0; i < 16; i++)
                         {

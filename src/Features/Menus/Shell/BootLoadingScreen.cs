@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-// Port-only presentation. Actors have no room, interaction, save or audio owner.
+// port-only presentation. Actors have no room, interaction, save or audio owner.
 internal partial class BootLoadingScreen : Node2D
 {
     private const int ActorScale = 4;

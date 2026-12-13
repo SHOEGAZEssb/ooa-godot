@@ -5,7 +5,7 @@ public sealed partial class ValidationRoot
 {
     private void ValidateFaroreMemory()
     {
-        // Isolate the shared book's visibility gate from game-specific room construction.
+        // isolate the shared book's visibility gate from game-specific room construction.
         foreach (OracleGame game in new[] { OracleGame.Ages, OracleGame.Seasons })
         foreach (bool finished in new[] { false, true })
         {
@@ -108,7 +108,7 @@ public sealed partial class ValidationRoot
             }
             using (var image = _secretList.Screen!.Map.GetImage())
             {
-                // Compare rendered pixels with native unsigned VRAM addressing,
+                // compare rendered pixels with native unsigned VRAM addressing,
                 // independently of the runtime's atlas/2bpp conversion.
                 for (int y = 0; y < 256; y++)
                 for (int x = 0; x < 160; x++)

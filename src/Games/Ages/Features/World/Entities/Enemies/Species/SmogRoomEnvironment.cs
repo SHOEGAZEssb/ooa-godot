@@ -54,13 +54,13 @@ internal sealed class SmogRoomEnvironment(RoomEntityManager owner, OracleRoomDat
     {
         if (rooms is null || !ReferenceEquals(rooms.CurrentRoom,room))
             throw new NotSupportedException("smog.s setTile requires the active room's native changed-tile queue.");
-        // Large-cloud initialization ignores setTile's failure result.
+        // large-cloud initialization ignores setTile's failure result.
         if (rooms.TrySetTile((byte)packed,(byte)tile)) owner.OnRoomTileChanged();
     }
 
     internal void WriteFailedProjectile(Vector2 position,int subid)
     {
-        // Failed getFreePartSlot leaves HL=$e0c0, echoing the main stack;
+        // failed getFreePartSlot leaves HL=$e0c0, echoing the main stack;
         // no PART or related-object link is created on Smog's gameplay stack.
         if (subid != 0)
             owner.RuntimeState.SetWramByte(0xc0c2, (byte)(owner.RuntimeState.ReadWramByte(0xc0c2) + 1));

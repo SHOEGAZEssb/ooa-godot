@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-// One interpreter and native continuation per original INTERAC_TOKAY slot.
+// one interpreter and native continuation per original INTERAC_TOKAY slot.
 internal sealed class TokayThiefScriptHost : RoomCutsceneCommandHost
 {
     public override RoomEventContext Context { get; }
@@ -48,7 +48,7 @@ internal sealed class TokayThiefScriptHost : RoomCutsceneCommandHost
 
     internal void AdvanceScript()
     {
-        // Native animation precedes interactionRunScript, including its live
+        // native animation precedes interactionRunScript, including its live
         // text gate. Read the speed left by the previous script update.
         if(!AnimationFrozen)
         {

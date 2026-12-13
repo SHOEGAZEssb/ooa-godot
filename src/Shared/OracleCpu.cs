@@ -40,7 +40,7 @@ internal sealed class OracleCpu
         throw Failure($"exceeded {instructionLimit} instructions");
     }
 
-    // Bounded callers can stop at a declared control-transfer boundary before
+    // bounded callers can stop at a declared control-transfer boundary before
     // fetching its opcode. Keep the ordinary driver loop free of this callback.
     internal void RunCallUntil(int entry, Func<int, bool> stopBeforeInstruction,
         int argument = 0, int instructionLimit = 100000, int stackAddress = 0xdff0)

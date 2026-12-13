@@ -40,7 +40,7 @@ internal sealed class LibraryEvent(RoomEventContext context) : RoomCutsceneComma
         actor.ButtonPressed = true;
         return true;
     }
-    // The native/script handlers run in each entity's actual update slot.
+    // the native/script handlers run in each entity's actual update slot.
     public void UpdateFrame() { }
     internal void BeginBookPathControl()
     {

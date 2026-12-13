@@ -23,7 +23,7 @@ public sealed partial class ValidationRoot
             var rom = new TileBreakRom();
             var replay = new OracleRandom();
             int seed;
-            // Find a native rupee result so the drop cannot consume fairy RNG
+            // find a native rupee result so the drop cannot consume fairy RNG
             // or transform into an enemy during the subsequent gameplay updates.
             for (seed = 0; seed < 0x10000; seed++)
             {

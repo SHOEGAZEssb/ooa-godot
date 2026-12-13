@@ -154,7 +154,7 @@ internal sealed partial class OctogonCharacter : EnemyCharacter
         RadiusY = _data.Shell[index]; RadiusX = _data.Shell[index+1];
         CopyHigh(parent.Position.Floor()+new Vector2(unchecked((sbyte)_data.Shell[index+3]),unchecked((sbyte)_data.Shell[index+2])));
         ZFixed = unchecked((short)((parent.ZFixed&0xff00)|(ZFixed&255)));
-        // The source pops the dispatch return and skips SaveAndOffset.
+        // the source pops the dispatch return and skips SaveAndOffset.
     }
     private void Surface(Vector2 target,Vector2 link,int frame)
     {
@@ -296,7 +296,7 @@ internal sealed partial class OctogonCharacter : EnemyCharacter
         Write(7,0);
         var own = Closest(Position); var player = Closest(link);
         int index = own.Index;
-        // Original compares A, not E: the center-region helper returns X in A.
+        // original compares A, not E: the center-region helper returns X in A.
         if (player.A == index) index = _data.Compensation[index];
         int row = index*4;
         CopyHigh(new(_data.SurfacePositions[row+1],_data.SurfacePositions[row])); TargetIndex = _data.SurfacePositions[row+2];

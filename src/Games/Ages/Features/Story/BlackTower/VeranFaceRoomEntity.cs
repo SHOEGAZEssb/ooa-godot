@@ -49,7 +49,7 @@ internal sealed class VeranFaceRoomEntity : RoomCutsceneCommandHost,IRoomEntity,
     }
     public void OnRetired()
     {
-        // Normal completion intentionally hands the native menu byte to the
+        // normal completion intentionally hands the native menu byte to the
         // boss. An interrupted script has no successor to release that byte.
         if(State==2||!_inputLocked)return;
         var runtime=Context.Entities.RuntimeState;

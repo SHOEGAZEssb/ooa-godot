@@ -1,4 +1,4 @@
-# Parse the active Nayru/Ralph/Ghost script lanes with one source-aware reader.
+# parse the active Nayru/Ralph/Ghost script lanes with one source-aware reader.
 # This is intentionally done before emitting the merged controller stream so a
 # newly introduced opcode fails import at its exact source file, line and label.
 $supportedNayruOpcodes = [Collections.Generic.HashSet[string]]::new(
@@ -25,7 +25,7 @@ foreach ($lane in $nayruLaneSpecs) {
     }
 }
 
-# Preserve the original substate-8 lane and its instruction locations. The
+# preserve the original substate-8 lane and its instruction locations. The
 # native controller supplies $cfd2; this script writes the $cfd0=$1a handshake.
 $nayruGhostCommands = @(Read-AssemblyCutsceneCommands `
     $nayruScriptPath 'ghostVeranSubid1Script_part2' $supportedNayruOpcodes)
@@ -37,7 +37,7 @@ $nayruGhostRows = ConvertTo-CutsceneCommandRows $nayruGhostCommands 'GhostVeran'
 }
 Write-CutsceneGeneratedTable((Join-Path $destination 'cutscenes\nayru_ghost_commands.tsv'), $nayruGhostRows)
 
-# The bear's original movement/conversation tail uses ordinary script counters.
+# the bear's original movement/conversation tail uses ordinary script counters.
 # Import it directly rather than rebuilding its waits in the room controller.
 $bearOpcodes = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
 foreach ($opcode in @('initcollisions', 'jumpifroomflagset', 'checkabutton',
@@ -59,7 +59,7 @@ $bearRows = ConvertTo-CutsceneCommandRows $bearCommands 'Bear' -symbols @{
 }
 Write-CutsceneGeneratedTable((Join-Path $destination 'cutscenes\nayru_bear_commands.tsv'), $bearRows)
 
-# The stone-child vignette has two concurrent scripts. Preserve their native
+# the stone-child vignette has two concurrent scripts. Preserve their native
 # movement counters and signal $03 instead of baking both into elapsed frames.
 foreach ($lane in @(@('boySubid01Script', 'VignetteBoy'), @('oldLadySubid1Script', 'VignetteLady'))) {
     $endLabel = if ($lane[0] -eq 'boySubid01Script') { 'boySubid02Script_afterGotSeedSatchel' } else { '' }
@@ -97,7 +97,7 @@ $nayruGhostRiseSpeed = $nayruGhostRise.Groups['speed'].Value
 $nayruGhostRiseLine = Get-AssemblySourceLine $nayruGhostNative `
     '^\s*jp nz,objectApplySpeed' 'runVeranGhostSubid0/@substate1'
 
-# The intro is a multi-object controller: independent interaction scripts,
+# the intro is a multi-object controller: independent interaction scripts,
 # Link object code, and native palette/room handlers synchronize through cfd0.
 # Export the already validated active-path orchestration as typed records while
 # retaining native handlers only for the non-script object code.
@@ -112,7 +112,7 @@ $nayruRalphLine = Get-AssemblySourceLine `
 $nayruGhostLine = Get-AssemblySourceLine `
     $nayruScriptSource '^ghostVeranSubid1Script_part2:' 'ghostVeranSubid1Script_part2'
 
-# Native Link counters run in the special-object pass, outside script text
+# native Link counters run in the special-object pass, outside script text
 # gates. Keep complete sequences together instead of separate story waits.
 $nayruLinkSource = Read-ImportText (Join-Path $Disassembly 'object_code\ages\specialObjects\linkInCutscene.s')
 $nayruLinkReaction = [regex]::Match($nayruLinkSource,
@@ -237,7 +237,7 @@ $nayruSound = { param([string]$sound)
 & $nayruObjectMove 'GhostVeran' '80' 0x0b 0x50; & $nayruWait 30
 & $nayruText '5602'; & $nayruWait 30; & $nayruNative 'BeginGhostRumble'; & $nayruWait 120
 & $nayruMove 'GhostVeran' 0 10.25 41; & $nayruWait 60
-# Ghost's signal-$13 write continues into applyspeed initialization. Nayru's
+# ghost's signal-$13 write continues into applyspeed initialization. Nayru's
 # earlier slot observes it next update, then yields through speed/angle/init.
 & $nayruNative 'BeginGhostCharge'; & $nayruParallelMove 'GhostVeran' 0 -102 34 'Nayru' 0 -8 32 0 4
 & $nayruNative 'FinishGhostCharge'; & $nayruBlock 'Fade' 32 '' 'out'

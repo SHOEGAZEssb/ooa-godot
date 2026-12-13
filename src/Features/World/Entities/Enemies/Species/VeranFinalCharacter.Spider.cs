@@ -51,7 +51,7 @@ internal sealed partial class VeranFinalCharacter
         bool Within(int distance)=>(((int)link.Y-(int)Position.Y+distance)&255)<distance*2+1&&
             (((int)link.X-(int)Position.X+distance)&255)<distance*2+1;
         int distanceX=((int)link.X-(int)Position.X+0x60)&255;
-        // Source bug: this AND reads the X-distance result, not the saved angle.
+        // source bug: this AND reads the X-distance result, not the saved angle.
         if(Within(0x60)&&(((distanceX&7)-3)&255)<3)Attack=0;
         else if(!Within(0x50)&&(((angle&7)-3)&255)>=3)Attack=1;
         else if(((angle-12)&255)<9)Attack=2;
@@ -113,7 +113,7 @@ internal sealed partial class VeranFinalCharacter
                 LinkPosition(20);player.ApplyVeranSpiderGrabDamage(-10,24);World.Entities.OnSoundRequested(SoundId.SndStrongPound);return;
             case 7:
                 if(Dec1()!=0)return;_collision=true;SpiderRoam(resetAttack:true);
-                // The source falls through into veranFinal_grabbingLink.
+                // the source falls through into veranFinal_grabbingLink.
                 player.ReleaseVeranSpiderGrab();return;
             default:throw Unsupported();
         }

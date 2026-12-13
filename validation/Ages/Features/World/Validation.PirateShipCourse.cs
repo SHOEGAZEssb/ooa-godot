@@ -21,7 +21,7 @@ public sealed partial class ValidationRoot
         FailIf(save.ReadWramByte(0xc6ed) != 0x49,
             "The offscreen pirate ship moved on an odd update.");
         save.WriteWramByte(AgesWramAddress.wPlaytimeCounter, 0);
-        // Source shipDirectionsPast $b6:$34 turns down, but its linked table
+        // source shipDirectionsPast $b6:$34 turns down, but its linked table
         // only turns at $b6:$47. Text pauses displacement, not the turn signal.
         Set(0xb6, 0x38, 0x48, 0);
         course.Update(save, runtime, textActive: true, playingInstrument: false);
@@ -36,7 +36,7 @@ public sealed partial class ValidationRoot
         course.Update(save, runtime, textActive: false, playingInstrument: false);
         FailIf(save.ReadWramByte(0xc6ef) != 2 || save.ReadWramByte(0xc6ed) != 0x49,
             "Present pirate route did not turn before applying its speed.");
-        // Source updatePirateShipRoom wraps each coordinate at its original
+        // source updatePirateShipRoom wraps each coordinate at its original
         // asymmetric offscreen boundary, preserving byte room arithmetic.
         foreach (var edge in new[] {
             (Dir:0,Y:0xf9,X:0x40,Room:0x05,NextY:0x80,NextX:0x40,NextRoom:0xf5),

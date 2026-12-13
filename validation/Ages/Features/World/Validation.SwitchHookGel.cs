@@ -45,7 +45,7 @@ public sealed partial class ValidationRoot
                 var hook = _entities.SwitchHook.Item!;
                 FailIf(ReferenceEquals(hook, firstHook), "Completed Zol hook must permit a new item for its split Gels.");
                 for (int i = 0; gels.All(g => g.Health == 1) && i < 30; i++) Step();
-                // Both +/-4 X children overlap the same native hook. The item
+                // both +/-4 X children overlap the same native hook. The item
                 // retains collision until its next dispatch, so later slots hit too.
                 FailIf(gels.Any(g => g.Health != 0 || g.IsDead || !g.NativeHitPending ||
                         !g.PendingKnockbackDeath || g.CollisionEnabled || g.InvincibilityCounter != 32 || g.KnockbackCounter != 0) ||

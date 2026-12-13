@@ -9,7 +9,7 @@ function Command([int]$index, [string]$label, [string]$opcode, [string]$operands
     [pscustomobject]@{ Path='fixture.s'; Line=10+$index; Script='fixture'; Label=$label
         Index=$index; Opcode=$opcode; Operands=$operands }
 }
-# Parsed-command fixtures deliberately differ from Postman's command count and
+# parsed-command fixtures deliberately differ from Postman's command count and
 # layout. Conditional carry wrappers continue in either execution location.
 foreach ($padding in 0, 3) {
     $commands = @()
@@ -86,7 +86,7 @@ foreach ($case in @(
 }
 Write-Host 'Cutscene normalization fixtures passed (relocation, movement, buffer/ROM/conditional jumps, diagnostics).'
 
-# Cached schema results must preserve case and retain negative results. The
+# cached schema results must preserve case and retain negative results. The
 # actual compiled validator remains the only producer of those results.
 $assemblySourceHost = $null
 $script:scalarRequestCount = 0
@@ -103,7 +103,7 @@ foreach ($repeat in 1..2) {
 Assert-Normalization ($script:scalarRequestCount -eq 2) 'Repeated positive/negative scalar results were not reused.'
 Write-Host 'Scalar-cache fixtures passed (case-sensitive keys and retained positive/negative results).'
 
-# The generic macro occupies four commands; later labels must target the expanded stream.
+# the generic macro occupies four commands; later labels must target the expanded stream.
 $tables = @(
     "# script`tlabel`tindex`tsource-line`topcode`toperands-base64`tjump-targets",
     "fixture`tfirst`t0`t10`tjumptable_objectbyte`tSW50ZXJhY3Rpb24udmFyM2E=`tfirst,second",
@@ -129,7 +129,7 @@ foreach ($actor in 'Family','Farore') {
     Assert-Normalization ($rows[3].Split([char]9)[6] -eq '0') 'NPC macro displaced an external branch target.'
 }
 
-# The books' earlier reset label falls through into their entry without a yield;
+# the books' earlier reset label falls through into their entry without a yield;
 # their explicit scriptjump still yields. Aliases retain the same entry position.
 function Read-AssemblyNodes([string]$path) {
     $line=0

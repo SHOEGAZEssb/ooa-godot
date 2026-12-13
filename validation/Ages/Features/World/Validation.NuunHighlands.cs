@@ -120,7 +120,7 @@ public partial class ValidationRoot
 
         _inventory.AssignAnimalCompanion(0x0c);
         LoadValidationRoom(0, 0x16);
-        StepGameplayUpdates(1, Vector2.Zero); // The first enemy dispatch makes the flowers visible and hittable.
+        StepGameplayUpdates(1, Vector2.Zero); // the first enemy dispatch makes the flowers visible and hittable.
         var edible = _entities.EntityAdapters<GopongaFlowerRoomEntity>().Last();
         var edibleNode = _entities.Entities<GopongaFlowerCharacter>().Last();
         var dimitriData = new DimitriDatabase(AgesGameContent.AssetRoot);
@@ -180,7 +180,7 @@ public partial class ValidationRoot
         }
         ReinitializeGameplayForValidation();
         _inventory.AssignAnimalCompanion(0x0c);
-        // Suppress the already-covered tutorial while testing warp boundaries.
+        // suppress the already-covered tutorial while testing warp boundaries.
         _saveData.WriteWramByte(AgesWramAddress.wCompanionTutorialTextShown, (byte)(_saveData.ReadWramByte(AgesWramAddress.wCompanionTutorialTextShown) | 8));
         LoadValidationRoom(0, 0x37);
         _player.WarpTo(new Vector2(32, 24), recordSafe: false);

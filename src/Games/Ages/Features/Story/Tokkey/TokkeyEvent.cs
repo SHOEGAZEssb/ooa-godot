@@ -67,12 +67,12 @@ internal sealed class TokkeyEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
             UpdateDuringDialogueFrame();
             return;
         }
-        int state = State; // Dispatch is selected before script writes Interaction.state.
+        int state = State; // dispatch is selected before script writes Interaction.state.
         if (state == 1)
         {
             if ((Signal & 1) != 0 && Context.Entities.PlayingInstrumentSource() == 1)
             {
-                // On the completion update, the parent has restored Link's
+                // on the completion update, the parent has restored Link's
                 // collisions while wLinkPlayingInstrument still contains $01.
                 Player link = Context.Player;
                 if (InputControlHeld || link.IsDying || link.GaleActive ||
@@ -200,7 +200,7 @@ internal sealed class TokkeyEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
     {
         switch (handler)
         {
-            case "LoadText:2c01": case "LoadText:2c04": break; // Payload is bound in the expanded genericNpcScript.
+            case "LoadText:2c01": case "LoadText:2c04": break; // payload is bound in the expanded genericNpcScript.
             case "Xor:0": Signal ^= 1; break;
             case "Xor:1": Signal ^= 2; break;
             case "State:01": State = 1; break;

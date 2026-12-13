@@ -3,7 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
-    // Direct native common-helper contracts; body phase handoffs have separate gameplay probes.
+    // direct native common-helper contracts; body phase handoffs have separate gameplay probes.
     private static void CheckSharedCompanionReturns(FrontendValidationRoot root)
     {
         var rooms=root._gameplaySession!.Rooms;
@@ -65,7 +65,7 @@ public sealed partial class ValidationRoot
                 room.SetPositionTileAndCollision(remembered,0,rememberedBlocked?(byte)0x0f:(byte)0,0);
                 var save=OracleSaveData.CreateStandardGame(game);save.SetLastAnimalMountPoint(88,104);
                 var memory=OracleRuntimeState.CreateInitialized(game);
-                // The Seasons $20 path reads retained XY even with an empty remembered ID.
+                // the Seasons $20 path reads retained XY even with an empty remembered ID.
                 CompanionRuntimeState.Remember(memory,0x0c,3,0xfe,remembered);CompanionRuntimeState.ForgetRemembered(memory);
                 player.SetLocalRespawnPosition(local,Vector2I.Left);
                 var native=new BraceletRom(room,new(8,8),1,-1,game:game);native.LoadSave(save);

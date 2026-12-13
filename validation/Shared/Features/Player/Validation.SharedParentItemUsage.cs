@@ -5,7 +5,7 @@ public sealed partial class ValidationRoot
 {
     private void ValidateSharedParentItemUsage()
     {
-        // Independent data/{game}/itemUsageTables.s values. Only NONE, SHIELD
+        // independent data/{game}/itemUsageTables.s values. Only NONE, SHIELD
         // and BRACELET read held input; every other native row reads its edge.
         byte[] seasons = [0x00,0x05,0x03,0x23,0x00,0x63,0x02,0x33,
             0x53,0x00,0x00,0x00,0x73,0x02,0x05,0x00,0x00,0x00,

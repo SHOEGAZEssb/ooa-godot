@@ -1,10 +1,7 @@
 
 namespace Oracles;
 
-/// <summary>
-/// Imported visuals and text used by the linked father/son/observer
-/// interactions in past room $49.
-/// </summary>
+/// <summary>Imported visuals and text used by the linked father/son/observer interactions in past room $49.</summary>
 internal sealed class Room149FamilyDatabase
 {
     private readonly Dictionary<string, Room149FamilyDatabaseVisualRecord> _visuals = new();

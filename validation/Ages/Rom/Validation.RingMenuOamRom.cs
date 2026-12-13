@@ -16,7 +16,7 @@ public sealed partial class ValidationRoot
         foreach (bool batched in RomHostSchedules(hostCase1++))
         {
             var save = OracleSaveData.CreateStandardGame(OracleGame.Ages);
-            save.SetGlobalFlag(8); // Appraisal may exit with B.
+            save.SetGlobalFlag(8); // appraisal may exit with B.
             save.WriteWramByte(AgesWramAddress.wRingBoxLevel, (byte)level);
             InitializeTransientSession(save);
             LoadValidationRoom(0, 0x45);
@@ -56,7 +56,7 @@ public sealed partial class ValidationRoot
                     edge = 0;
                     if (lowHealthWarning) FailIf(sounds.RequestsFor(0x60) != rom.Sounds.Count(sound => sound == 0x60),
                         $"Ring warning {mode} L{level} update={update}: active/closing/resumed native warning count differs.");
-                    if (!_ringMenuScreen.Visible) return; // Saved gameplay OAM takes over at white.
+                    if (!_ringMenuScreen.Visible) return; // saved gameplay OAM takes over at white.
                     if (compareScrollPixels) visitedPages |= 1 << rom[0xcbb6];
                     int nativeCount = (rom[0xff9f] - 0x10) / 4; // hOamTail; first four slots reserved.
                     var parts = _ringMenuScreen.SpriteOam;
@@ -74,25 +74,25 @@ public sealed partial class ValidationRoot
                             $"Ring pixels {mode} L{level} update={update} batch={batched}", compareScrollPixels);
                 });
             }
-            Step(34); // Both cursor flicker boundaries, including byte wrapping.
+            Step(34); // both cursor flicker boundaries, including byte wrapping.
             if (mode == RingMenuMode.List)
             {
-                Step(1, 0x10); // Box OAM uses the position before this input.
+                Step(1, 0x10); // box OAM uses the position before this input.
                 Step(3);
-                Step(1, 1); // A consumes input before list cursor/arrows draw.
+                Step(1, 1); // a consumes input before list cursor/arrows draw.
             }
-            Step(2); // Wrap below while the list cursor is visible.
+            Step(2); // wrap below while the list cursor is visible.
             Step(1, 0x80);
             Step(1, 0x40);
-            Step(1, 0x20); // Left edge wraps across a page.
+            Step(1, 0x20); // left edge wraps across a page.
             Step(22);
-            Step(1, 4); // Select consumes list OAM; box/E survive the scroll.
+            Step(1, 4); // select consumes list OAM; box/E survive the scroll.
             Step(22);
             Step(1, 0x10);
             Step(39, held: 0x10);
             Step(1, held: 0x10);
             Step(8, held: 0x10);
-            Step(260); // List flicker wraps at $ff without resetting a page.
+            Step(260); // list flicker wraps at $ff without resetting a page.
             if (allIcons)
             {
                 for (int page = 0; page < 4; page++) { Step(1, 4); Step(22); }

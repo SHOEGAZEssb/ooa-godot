@@ -22,7 +22,7 @@ public sealed partial class ValidationRoot
             foreach (var enemy in enemies)
             foreach (Vector2I direction in new[] { Vector2I.Down, Vector2I.Up, Vector2I.Right, Vector2I.Left })
             {
-                int distance = rope ? 32 : 48; // Blue Stalfos dodge only inside Manhattan $2c.
+                int distance = rope ? 32 : 48; // blue Stalfos dodge only inside Manhattan $2c.
                 Vector2 origin = enemy.Position + (Vector2)direction * distance;
                 if (origin.X < 12 || origin.X >= _currentRoom.Width - 12 || origin.Y < 12 || origin.Y >= _currentRoom.Height - 12)
                     continue;
@@ -81,7 +81,7 @@ public sealed partial class ValidationRoot
                 "Native hook release returned to the wrong enemy handler.");
             Step();
 
-            // Repeat through the same corridor. Link's facing reverses at swap.
+            // repeat through the same corridor. Link's facing reverses at swap.
             // Other native enemies may hit Link on landing; finish that real
             // recoil before trying another parent item.
             for (int i = 0; _player.KnockbackFrames > 0 && i < 32; i++) Step();
@@ -135,7 +135,7 @@ public sealed partial class ValidationRoot
         }
         FailIf(DamageRope(false) != DamageRope(true), "Batched updates changed Rope hook damage/recoil/death.");
 
-        // State-machine probes complement the real gameplay path above.
+        // state-machine probes complement the real gameplay path above.
         var database = new EnemyDatabase(AgesGameContent.AssetRoot);
         var record = ResolveStalfos(database, RoomEnemyPlacements(database, 4, 0x7e, EnemyId.Stalfos, 2)[0]);
         LoadValidationRoom(4, 0x7e);

@@ -57,7 +57,7 @@ internal sealed class PatchEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
         State = 1;
         if (_upstairs)
         {
-            // State 0 repairs the in-progress inventory bytes even when Patch deletes himself.
+            // state 0 repairs the in-progress inventory bytes even when Patch deletes himself.
             if (Context.Inventory.TuniNutState == 1) Context.Inventory.SetRestorationItemState(TreasureVariable.TuniNutState, 0);
             if (Context.Inventory.TradeItem == 0x0c) Context.Inventory.SetRestorationItemState(TreasureVariable.TradeItem, 0x0b);
             if (Read(0xcfd2) == 1) { _patch.SetActive(false); _patch = null; return; }
@@ -106,7 +106,7 @@ internal sealed class PatchEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
     }
     public void UpdateFrame()
     {
-        // Enemy-created $0f slots follow the manager. Their state-0 writes
+        // enemy-created $0f slots follow the manager. Their state-0 writes
         // become visible to the manager on its next update, including text.
         while (_pendingHoleEvents > 0)
         {
@@ -266,7 +266,7 @@ internal sealed class PatchEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
         if (_managerState == 0) return;
         if (_managerState == 1)
         {
-            // The newly created manager's state 0 does not decrement its delay.
+            // the newly created manager's state 0 does not decrement its delay.
             _managerState = 2; return;
         }
         if (_managerState == 2)
@@ -390,7 +390,7 @@ internal sealed class PatchEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
         State = 0;
     }
     public override bool HasActorBinding(CutsceneActorId actor) => actor.Value == "Patch";
-    public override void ScriptEnded() { } // Carry is consumed by the native state handler above.
+    public override void ScriptEnded() { } // carry is consumed by the native state handler above.
     public override void InitializeActorCollisionRadii(string actor) => _patch!.InitializeCollisionRadii();
     public override void SetActorButtonSensitive(string actor) { _buttonSensitive = true; _patch!.SetScriptButtonSensitive(true); }
     public override bool TryConsumeActorButton(CutsceneActorId actor)

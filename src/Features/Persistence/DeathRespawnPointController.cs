@@ -2,8 +2,7 @@
 namespace Oracles;
 
 /// <summary>
-/// Maintains the original wDeathRespawnBuffer checkpoint. Saving copies this
-/// already-maintained state; it does not snapshot Link's arbitrary position.
+/// Maintains wDeathRespawnBuffer as play advances. Saves copy this checkpoint even when Link has moved.
 /// </summary>
 public sealed class DeathRespawnPointController
 {

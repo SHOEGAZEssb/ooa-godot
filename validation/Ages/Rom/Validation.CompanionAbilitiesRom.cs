@@ -20,7 +20,7 @@ public sealed partial class ValidationRoot
             _ => _entities.Spawn<MooshCompanionRoomEntity>(new MooshCompanionSpawn(p, direction, 0, 0x2a, Riding: true))
         };
         CompanionRuntimeState.BeginAnimalRide(_runtimeState, _saveData, id, p, direction);
-        // The mounted fixture starts after rickyState0 initialized its native hop countdown.
+        // the mounted fixture starts after rickyState0 initialized its native hop countdown.
         if(id==0x0b)_runtimeState.SetWramByte(0xd139,0x10);
         var rom = new CompanionRom(id, p, direction, _currentRoom);
         rom[0xcc21] = 40; rom[0xcc22] = 40; rom[0xcc23] = (byte)direction;
@@ -53,7 +53,7 @@ public sealed partial class ValidationRoot
             ScriptedCompanionRoomEntity => (_runtimeState.ReadWramByte(0xd104), _runtimeState.ReadWramByte(0xd105)),
             _ => (-1, -1)
         };
-        // Substate bytes can survive a state change in the original. Only
+        // substate bytes can survive a state change in the original. Only
         // compare them where the handler actually dispatches on the byte.
         FailIf(state >= 0 && (state != rom[0xd104] ||
             (actor is RickyCompanionRoomEntity || state == 8 || state == 2 && actor is DimitriCompanionRoomEntity) && substate != rom[0xd105]),
@@ -135,7 +135,7 @@ public sealed partial class ValidationRoot
                 StepCompanionRom(rawActor,rawRom,8,Vector2.Right,batched);
             }
             var (actor, rom) = PrepareMountedCompanionRom(0x0b);
-            // Repeated periodic hops, including input changes and idle airborne drift.
+            // repeated periodic hops, including input changes and idle airborne drift.
             foreach (Vector2 movement in new[] { Vector2.Right, Vector2.Left, Vector2.Up, Vector2.Down })
                 StepCompanionRom(actor, rom, 28, movement, batched);
             StepCompanionRom(actor, rom, 30, Vector2.Zero, batched);
@@ -147,7 +147,7 @@ public sealed partial class ValidationRoot
             }
             (actor,rom)=PrepareMountedCompanionRom(0x0b,1);
             StepCompanionRom(actor,rom,3,Vector2.Right,batched);
-            // Script/raw writes must affect the next native direction/animation visit.
+            // script/raw writes must affect the next native direction/animation visit.
             _runtimeState.SetWramByte(0xd108,0);rom[0xd108]=0;
             StepCompanionRom(actor,rom,3,Vector2.Right,batched);
             _runtimeState.SetWramByte(0xd139,0);rom[0xd139]=0;
@@ -253,7 +253,7 @@ public sealed partial class ValidationRoot
             if (!mounted)
             {
                 _entities.Clear();
-                // Clear() retains enabled-$03 across room presentation teardown;
+                // clear() retains enabled-$03 across room presentation teardown;
                 // this independent case instead replaces the mounted native actor.
                 CompanionRuntimeState.Clear(_runtimeState, id);
                 _runtimeState.SetField("wLinkObjectIndex",0xd0);

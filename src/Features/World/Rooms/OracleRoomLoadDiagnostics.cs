@@ -2,7 +2,7 @@ using System.Diagnostics;
 
 namespace Oracles;
 
-// Opt-in device timings only; no gameplay state or scheduling lives here.
+// opt-in device timings only; no gameplay state or scheduling lives here.
 internal sealed class OracleRoomLoadDiagnostics : IDisposable
 {
     private static readonly bool Enabled = OS.IsDebugBuild() &&
@@ -29,7 +29,7 @@ internal sealed class OracleRoomLoadDiagnostics : IDisposable
     {
         long now = Stopwatch.GetTimestamp();
         GD.Print(FormattableString.Invariant($"ROOM_LOAD operation={_operation} room={_group:x1}:{_room:x2} stage={stage} ms={Stopwatch.GetElapsedTime(_previous, now).TotalMilliseconds:F3}"));
-        // Exclude the diagnostic output itself from the following stage.
+        // exclude the diagnostic output itself from the following stage.
         _previous = Stopwatch.GetTimestamp();
     }
 

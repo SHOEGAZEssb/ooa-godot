@@ -131,7 +131,7 @@ public sealed partial class ValidationRoot
                 $"Single/batched seed${item:x2} selection{selected} routes diverged: {prior}/{result}.");
             results[(armos, item, selected)] = result;
 
-            // Source collision rows15/4c/6d: Ember and Scent damage only
+            // source collision rows15/4c/6d: Ember and Scent damage only
             // children. Armos mode44 accepts Scent as effect21. Ember, Scent
             // and Mystery carry damage$fe; selected Pegasus/Gale reload
             // damage$ff only after the collision.
@@ -145,7 +145,7 @@ public sealed partial class ValidationRoot
                 bool child = actor is EyesoarActor { IsChild: true };
                 actor.Health = child ? 4 : 20;
                 actor.InvincibilityCounter = 0;
-                if (!actor.CollisionEnabled) continue; // A killed eye is still in its native respawn delay.
+                if (!actor.CollisionEnabled) continue; // a killed eye is still in its native respawn delay.
                 data.TryGet(item, out var record);
                 ISeedCollisionTarget adapter = actor is EyesoarActor eye ? new EyesoarRoomEntity(eye) :
                     new ArmosWarriorRoomEntity((ArmosWarriorActor)actor);

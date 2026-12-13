@@ -54,7 +54,7 @@ public sealed partial class ValidationRoot
             {
                 bool gliding = airMode == 0x19;
                 inventory.GiveTreasure(TreasureId.Feather, gliding ? 2 : 1);
-                // Native mode$08 keeps an existing Cape upgrade. Waiting for
+                // native mode$08 keeps an existing Cape upgrade. Waiting for
                 // a sword treasure must preserve whichever level was staged.
                 int featherLevel = inventory.FeatherLevel;
                 native.LoadSave(rooms.SaveData);

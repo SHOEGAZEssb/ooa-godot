@@ -1,6 +1,7 @@
 
 namespace Oracles;
 
+/// <summary>Resolves dungeon adjacency through floor cells, including nonconsecutive room IDs.</summary>
 public sealed class DungeonMapDatabase
 {
     public string AssetRoot { get; }
@@ -57,9 +58,7 @@ public sealed class DungeonMapDatabase
     }
 
     /// <summary>
-    /// Ages' warp-source fallback keeps wDungeonMapPosition and changes only
-    /// wDungeonFloor for an unlisted dungeon staircase. Resolve that same map
-    /// cell through the imported floor layouts.
+    /// For unlisted Ages stairs, change only wDungeonFloor and resolve the retained wDungeonMapPosition.
     /// </summary>
     internal DungeonCell DungeonStairDestination(
         int dungeon,
@@ -71,11 +70,7 @@ public sealed class DungeonMapDatabase
             floorDelta,
             "staircase fallback");
 
-    /// <summary>
-    /// Resolves the same dungeon-map cell on an adjacent floor. The original
-    /// uses this shared floor-layout rule both for unlisted staircases and for
-    /// TILETYPE_WARPHOLE descents.
-    /// </summary>
+    /// <summary>Resolves the same map cell on another floor for unlisted stairs and TILETYPE_WARPHOLE.</summary>
     internal DungeonCell DungeonHoleDestination(
         int dungeon,
         int sourceRoom) =>
@@ -175,7 +170,7 @@ public sealed class DungeonMapDatabase
             if (!_dungeonByRoom.TryAdd((group, room), dungeon) &&
                 _dungeonByRoom[(group, room)] != dungeon)
             {
-                // The source includes alternate dungeon layouts that share a
+                // the source includes alternate dungeon layouts that share a
                 // room ID. Callers requiring an unambiguous reverse lookup
                 // must use RoomSession's active tileset dungeon index there.
                 _dungeonByRoom[(group, room)] = -1;
@@ -187,4 +182,5 @@ public sealed class DungeonMapDatabase
     }
 }
 
+/// <summary>Position within a dungeon floor layout, independent of the room's numeric ID.</summary>
 public readonly record struct DungeonCell(int Floor, int X, int Y, int Room, byte Properties);

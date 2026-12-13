@@ -56,7 +56,7 @@ public sealed partial class ValidationRoot
                     $"{game}: Octorok $09:${sub:x2} preview must use its own pack without initialization/RNG.");
                 FailIf(!entities.TrySpawnDebugEnemy(9,sub,new(80,72),out string error),error);
                 var actor = entities.Entities<OctorokCharacter>().Single();
-                // Native retained position bytes are explicit inputs; F4 accepts whole pixels.
+                // native retained position bytes are explicit inputs; F4 accepts whole pixels.
                 actor.Position=new(80.25f,72.5f);
                 FailIf(!actor.InitializationPending || actor.Visible || entities.Random.Calls != seed.Calls ||
                     actor.Record.Health != (sub >= 2 ? 3 : 2) || actor.Record.RawDamage != (sub >= 2 ? 0xfc : 0xfe) ||
@@ -174,7 +174,7 @@ public sealed partial class ValidationRoot
             foreach (Vector2 camera in new[] {new Vector2(96,0),new Vector2(0,96)})
             {
                 Floor();
-                // Camera bytes are fixture inputs; the actual entity binding consumes them.
+                // camera bytes are fixture inputs; the actual entity binding consumes them.
                 entities.WorldToScreen=point=>point-camera;
                 var rock=entities.Spawn<OctorokRockProjectile>(new OctorokRockSpawn(new(80,72),8));
                 var native=SharedNativeEnemyReference(rooms,player,9);

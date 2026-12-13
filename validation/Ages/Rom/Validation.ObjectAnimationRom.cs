@@ -16,7 +16,7 @@ public sealed partial class ValidationRoot
             var rom = new ObjectAnimationRom(kind, id);
             var owner = new Node2D();
             var playback = new EnemyAnimationPlayer(owner, encoded.Length);
-            // Real OAM is checked below, directly against ROM bytes. A blank
+            // real OAM is checked below, directly against ROM bytes. A blank
             // sheet avoids coupling this clock test to species graphics loads.
             using var sheet = Image.CreateEmpty(256, 256, false, Image.Format.Rgba8);
             playback.Load(sheet, encoded, 0, 0);
@@ -56,7 +56,7 @@ public sealed partial class ValidationRoot
                     }
                     Reset();
                     Compare("set");
-                    // Two complete stream lengths revisit interior loops and
+                    // two complete stream lengths revisit interior loops and
                     // single-frame held poses, including flags $01/$70/$80.
                     int length = definition.Frames.Sum(f => f.Duration);
                     for (int tick = 0; tick < length * 2 + 1; tick++)
@@ -64,7 +64,7 @@ public sealed partial class ValidationRoot
                         Advance(1);
                         Compare($"update={tick + 1}");
                     }
-                    // Same-index setters explicitly restart; then mixed-size
+                    // same-index setters explicitly restart; then mixed-size
                     // calls must consume the same number of native updates.
                     Reset(); Compare("same-index reset");
                     foreach (int count in new[] { 1, 7, 32, 129 })

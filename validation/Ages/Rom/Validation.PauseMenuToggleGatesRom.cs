@@ -31,7 +31,7 @@ public sealed partial class ValidationRoot
             FailIf(rom[0xcc39] != 5, "Crown toggle fixture missed native dungeon $05 selection.");
             rom.LoadDungeon(5);
             var toggle = _entities.FloorToggle!;
-            // Declared completed orb publication/selection at the preceding
+            // declared completed orb publication/selection at the preceding
             // cutscene01 tail. The native cutscene caller executes thereafter.
             _runtimeState.SetWramByte(0xcdd2, 1); toggle.CheckAfterObjects();
             FailIf(!toggle.Active, "Toggle source publication did not select its runtime cutscene.");

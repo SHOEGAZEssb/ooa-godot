@@ -12,7 +12,7 @@ public sealed partial class ValidationRoot
             ReinitializeGameplayForValidation();LoadValidationRoom(2,0xe9);
             _roomEvents.Get<ShootingGalleryEvent>().Cancel();_entities.Clear();
             _inventory.GiveTreasure(TreasureId.Sword,1);_inventory.EquipA(TreasureId.Sword);_inventory.EquipB(0);
-            _inventory.ApplyDamage(1); // Retain an ordinary swing without a full-health beam.
+            _inventory.ApplyDamage(1); // retain an ordinary swing without a full-health beam.
             _runtimeState.SetWramByte(AgesWramAddress.wWarpsDisabled,1);_runtimeState.SetWramByte(0xcd00,0);
             _player.WarpTo(new(linkX,104));
             FailIf(_collision.Collides(_player.Position),"Gallery sword fixture must start on actual doorway-side floor.");

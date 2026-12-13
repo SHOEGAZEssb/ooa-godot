@@ -23,7 +23,7 @@ public sealed partial class ValidationRoot
             FailIf(data.FallReadsLandingTile != readsTile || readsTile &&
                 (data.FallTrampolineTile != landingRom.Span[landingAt + 13] || data.FallTrampolineGroupMask != 6 || data.FallTrampolineGroupValue != 4),
                 $"{game}: native warpTransition5_01 tile/trampoline dispatch differs from clean US code.");
-            // Native LINK_ANIM_MODE_22/26 and DIG_2, read independently from
+            // native LINK_ANIM_MODE_22/26 and DIG_2, read independently from
             // the two source pointer tables and their finite frame streams.
             FailIf(data.Constants.SwordSwingFrames != 17 || data.Constants.MinecartSwordSwingFrames != 14 ||
                 data.Constants.ShovelActionFrames != 23 || data.Constants.ShovelDigFrame != 4 ||
@@ -43,7 +43,7 @@ public sealed partial class ValidationRoot
             if (!ages)
             {
                 CheckGraphics("cape",[0xe4,0xe4,0x80]);
-                // Native graphicsHeaderTable and common OAM rows, including
+                // native graphicsHeaderTable and common OAM rows, including
                 // the terminal standing frame rather than a third Cape pose.
                 int[] offsets = [0x18c0,0x1900,0x18e0,0x1900];
                 int[] standing = [0,0xc0,0x200,0xc0];
@@ -102,7 +102,7 @@ public sealed partial class ValidationRoot
                 catch (ArgumentOutOfRangeException) { rejected = true; }
                 FailIf(!rejected, "Seasons must not substitute unrelated graphics for Ages' underwater Sword mode.");
             }
-            // Both native pointer sets select these common spr_link/spr_swords
+            // both native pointer sets select these common spr_link/spr_swords
             // pictures. Reuse independently established pixel goldens, not a
             // second composition from the generated records under test.
             var sprites = new PlayerSpriteLibrary(OracleAssetPack.ForGame(game));
@@ -113,7 +113,7 @@ public sealed partial class ValidationRoot
             CheckPixels(sprites.ShieldLinkTexture, 0xe4598edf4d896e5cUL, "Shield body");
             if (!ages)
             {
-                // Independent goldens from the original common spr_link PNG,
+                // independent goldens from the original common spr_link PNG,
                 // literal native Cape/standing cells and standard palettes 0/5.
                 ulong[][] goldens =
                 [

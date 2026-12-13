@@ -1,4 +1,4 @@
-# Selected Seasons inputs for the shared entry, statue-eye and portal handlers.
+# selected Seasons inputs for the shared entry, statue-eye and portal handlers.
 $pack = @{ Name='seasons'; Bytes=$seasonsRomBytes; Symbols=$seasonsSymbols; Root=(Split-Path $previewDestination -Parent) }
 $entrySource = Read-ImportText (Join-Path $Disassembly 'object_code/common/interactions/dungeonStuff.s')
 $eyeSource = Read-ImportText (Join-Path $Disassembly 'object_code/common/interactions/statueEyeball.s')

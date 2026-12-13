@@ -24,7 +24,7 @@ public partial class ValidationRoot
             }
             _player.SetScriptedCoordinateHigh(false,0x58);
             _player.SetScriptedCoordinateHigh(true,0x78);
-            // Read the authoritative fixed-point position through the existing
+            // read the authoritative fixed-point position through the existing
             // switch-hook accessor's setter counterpart in this fixture.
             var precise = (Vector2)typeof(Player).GetField("_precisePosition",flags)!.GetValue(_player)!;
             FailIf(precise != new Vector2(120.25f,88.75f) || _player.ScriptedZHigh != 0xf9,

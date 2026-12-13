@@ -25,7 +25,7 @@ internal sealed class GeneratedTable
 
     public static GeneratedTable Load(string path, GeneratedTableSchema schema)
     {
-        // Include the entire contract so a cache hit cannot bypass validation.
+        // include the entire contract so a cache hit cannot bypass validation.
         return Cache.GetOrAdd((path, schema), static key => new Lazy<GeneratedTable>(
             () => LoadUncached(key.Path, key.Schema), LazyThreadSafetyMode.ExecutionAndPublication)).Value;
     }

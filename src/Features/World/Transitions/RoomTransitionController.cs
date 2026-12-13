@@ -1,6 +1,7 @@
 
 namespace Oracles;
 
+/// <summary>Owns transfer, scroll and camera state for one session. Disposal abandons unfinished transitions.</summary>
 public class RoomTransitionController : IDisposable
 {
 	private bool _disposed;
@@ -11,15 +12,11 @@ public class RoomTransitionController : IDisposable
 	internal event Action? CommonGraphicsReloadRequested;
 
 	public const float WarpFadeFrames = 32.0f;
-	// fadeoutToWhite advances wPaletteThread_fadeOffset from $00 through $1f.
-	// The 32nd handler update only stops the thread; the visible palette is
-	// already completely white on update 31.
+	/// <summary>White is complete at offset $1f. Update 32 only stops the palette thread.</summary>
 	public const float WarpFadeMaximumOffset = 31.0f;
-	// fadeinFromWhite(ToRoom) starts at $20, displays $1f through
-	// $00 on 32 updates, then stops on the 33rd subtraction's borrow.
+	/// <summary>After showing $1f through $00, fadeinFromWhite stops on the next subtraction's borrow.</summary>
 	public const float WarpFadeInFrames = 33.0f;
-	// applyWarpTransition2 bit 7 calls fadeoutToWhiteWithDelay(4). The palette
-	// offset advances on updates 1,5,...121 and stops when it reaches $20 on 125.
+	/// <summary>Delay 4 advances on updates 1, 5, …, 121 and stops at offset $20 on update 125.</summary>
 	public const float DelayedWarpFadeFrames = 125.0f;
 	public const float WarpLeaveFrames = 16.0f;
 	public const float WarpEnterFrames = 28.0f;
@@ -102,7 +99,7 @@ public class RoomTransitionController : IDisposable
 		static () => false;
 	internal Func<bool> AllScreenTransitionsDisabledSource { get; set; } =
 		static () => false;
-	// Palette-thread lifetime, including its terminal update. A held black
+	// palette-thread lifetime, including its terminal update. A held black
 	// screen or a landing animation after fade-in is not an active fade.
 	private int _nativePaletteDirection, _nativePaletteOffset, _nativePaletteDelay = 1, _nativePaletteCounter = 1;
 	private Color _nativePaletteColor = Colors.White;
@@ -140,7 +137,7 @@ public class RoomTransitionController : IDisposable
 	}
 	internal Vector2? NativeCameraFocus { get; set; }
 	internal bool CutsceneCameraFrozen {get;set;}
-	// Native graphics states with the status window off-screen render the
+	// native graphics states with the status window off-screen render the
 	// room BG at display y=0 while retaining the original OBJ draw origin.
 	internal bool NativeRoomUsesFullScreen {get;set;}
 	internal bool NativePaletteFadeActive => _nativePaletteDirection != 0 || _nativeDarkeningRoom is not null;
@@ -223,7 +220,7 @@ public class RoomTransitionController : IDisposable
 			{var c=colors[palette,shade];colors[palette,shade]=new(Math.Max(0,c.R-offset),Math.Max(0,c.G-offset),Math.Max(0,c.B-offset),c.A);}
 			_nativeBackgroundFadeRoom!.BackgroundPalettes.Restore(colors);
 		}
-		// Black fades use the native negative offset ($e0..$ff). Fade-in
+		// black fades use the native negative offset ($e0..$ff). Fade-in
 		// stops on carry to $00; white fade-in stops below zero instead.
 		bool finished = _nativePaletteColor == Colors.Black
 			? _nativePaletteOffset > 32 || _nativePaletteOffset <= 0
@@ -293,6 +290,7 @@ public class RoomTransitionController : IDisposable
 		if (!_scroll.Active) ResetLoadedScrollGraphics();
 	}
 
+	/// <inheritdoc/>
 	public virtual void Dispose()
 	{
 		if (_disposed) return;
@@ -372,6 +370,10 @@ public class RoomTransitionController : IDisposable
 	private protected virtual void CommitScreenTransition(Vector2I direction) { }
 	private protected virtual void PrepareRoomPackTransition(int targetId) { }
 
+	/// <summary>
+	/// Advances warp effects and scroll together. The gameplay dispatcher separates these phases around
+	/// interactions.
+	/// </summary>
 	public void Update(double delta)
 	{
 		UpdateWarpAndEffects(delta);
@@ -404,7 +406,7 @@ public class RoomTransitionController : IDisposable
 
 	internal bool AdvanceRoomLoadBeforeObjects(double delta)
 	{
-		// Both loadingRoom and the terminal CUTSCENE_03 fade update return
+		// both loadingRoom and the terminal CUTSCENE_03 fade update return
 		// after initializing the room. Destination objects start next tick.
 		if (!_warpActive || ExtendedSequenceActive || _warpPhase is not (WarpPhase.FadeOut or WarpPhase.LoadRoom))
 			return false;
@@ -414,7 +416,7 @@ public class RoomTransitionController : IDisposable
 
 	internal bool AdvanceStandingArrivalPaletteBeforeObjects(double delta)
 	{
-		// The palette thread precedes cutscene01/updateAllObjects. Basic
+		// the palette thread precedes cutscene01/updateAllObjects. Basic
 		// arrivals initialize Link during the fade; its terminal borrow
 		// therefore permits the first normal Link update on this same tick.
 		if (!_warpActive || _warpPhase != WarpPhase.FadeIn || _destinationWalk ||
@@ -502,14 +504,14 @@ public class RoomTransitionController : IDisposable
 		if (deactivatedWarp != 0xff)
 			ClearDeactivatedWarp();
 
-		// Interaction-owned travel remains independent of tile-source lookup.
+		// interaction warps can proceed without a matching source tile.
 		if (hasInteractionWarp)
 		{
 			ApplyWarp(player, interactionWarp);
 			return true;
 		}
 
-		// Unlike func_60e9's earlier wLinkInAir check, checkTileWarps rejects
+		// unlike func_60e9's earlier wLinkInAir check, checkTileWarps rejects
 		// nonzero Link.zh and wLinkGrabState after updating the entered-warp
 		// marker. A later hook/item pass can
 		// change Z after Link's air-state update. Screen edges are separate.
@@ -627,6 +629,7 @@ public class RoomTransitionController : IDisposable
 		(packedPosition >> 4) * OracleRoomData.MetatileSize +
 			OracleRoomData.MetatileSize / 2.0f);
 
+	/// <summary>Samples and commits immediately. The shared object pass can separate those steps.</summary>
 	public void CheckRoomExit(Player player)
 	{
 		SampleRoomExit(player);
@@ -713,6 +716,7 @@ public class RoomTransitionController : IDisposable
 
 
 
+	/// <summary>Pack changes use a faded full reload instead of continuous scrolling.</summary>
 	public void BeginScroll(Player player, Vector2I direction, int targetId)
 	{
 		RequireActive();
@@ -740,7 +744,7 @@ public class RoomTransitionController : IDisposable
 			_scrollDirection = direction;
 			return;
 		}
-		// Coalesce only the synchronous setup's texture publications; the
+		// coalesce only the synchronous setup's texture publications; the
 		// screenTransitionState3-5 graphics schedule remains in UpdateScroll.
 		// palette/VRAM writes, native initialization and RNG keep their order.
 		using var texturePublication = _rooms.DeferTexturePublication();
@@ -815,6 +819,7 @@ public class RoomTransitionController : IDisposable
 		_scrollDirection = Vector2I.Zero;
 	}
 
+	/// <summary>Advance only a scroll active at the start of this object pass.</summary>
 	public void UpdateScroll(double delta)
 	{
 		if (_disposed) return;
@@ -883,6 +888,8 @@ public class RoomTransitionController : IDisposable
 		ResetCamera();
 	}
 
+	/// <summary>Uses the native fade delay.</summary>
+	/// <exception cref="InvalidOperationException">The delay is neither one nor four updates.</exception>
 	public virtual void ApplyWarp(Player player, Warp warp)
 	{
 		if (warp.NativeFadeDelay is not (1 or 4))
@@ -921,7 +928,7 @@ public class RoomTransitionController : IDisposable
 		BeginWarp(player, warp, false, forceFadeOut: true);
 	}
 
-	// A native cutscene can select CUTSCENE_03 after its own palette has
+	// a native cutscene can select CUTSCENE_03 after its own palette has
 	// already reached white. Keep that palette; load on the next update.
 	internal void ApplyWarpAfterNativeFadeOut(Player player, Warp warp)
 	{
@@ -932,7 +939,7 @@ public class RoomTransitionController : IDisposable
 
 	internal void CancelPendingFadeOutWarp(int destinationGroup, int destinationRoom)
 	{
-		// A cancelled room event may still have a source-side fade request.
+		// a cancelled room event may still have a source-side fade request.
 		// The terminal load invokes room-entry cancellation too; that committed
 		// load must retain its arrival transition.
 		if (!_warpActive || ExtendedSequenceActive || _warpPhase != WarpPhase.FadeOut ||
@@ -949,6 +956,7 @@ public class RoomTransitionController : IDisposable
 		SetFade(0);
 	}
 
+	/// <summary>Selects the four-update fade cadence and optionally suppresses destination music.</summary>
 	public void ApplyWarpWithDelayedFadeOut(
 		Player player, Warp warp, bool suppressDestinationMusic = false)
 	{
@@ -956,11 +964,7 @@ public class RoomTransitionController : IDisposable
 			suppressDestinationMusic: suppressDestinationMusic);
 	}
 
-	/// <summary>
-	/// Ports initiateFallDownHoleWarp: decrement the active dungeon floor,
-	/// retain Link's packed position, fade through cutscene $03, and arrive
-	/// with TRANSITION_DEST_FALL ($05).
-	/// </summary>
+	/// <summary>Descends one floor at the same packed position via cutscene $03 and TRANSITION_DEST_FALL ($05).</summary>
 	public void ApplyDungeonHoleWarp(Player player, int packedPosition)
 	{
 		if (_warpActive)
@@ -1094,7 +1098,7 @@ public class RoomTransitionController : IDisposable
 	private protected void RequireOrdinaryHandlers(Warp warp, bool sourceAlreadyHandled)
 	{
 		WarpTransitionHandler source = _warps.HandlerFor(warp.SourceTransition);
-		// A direct CUTSCENE_03 load has already bypassed Link's source handler.
+		// a direct CUTSCENE_03 load has already bypassed Link's source handler.
 		if (!sourceAlreadyHandled && warp.SourceTransition != 0 && source is not
 			(WarpTransitionHandler.FadeOut or WarpTransitionHandler.Walk or WarpTransitionHandler.Instant or WarpTransitionHandler.Hole))
 			throw new NotSupportedException($"{AssetRoot}{_warps.HandlerSource(warp.SourceTransition)}: source mode 0x{warp.SourceTransition:x2} " +
@@ -1241,7 +1245,7 @@ public class RoomTransitionController : IDisposable
 			_entities.RuntimeState.SetField("wLinkForceState", Player.WarpingState);
 		}
 		BeforeDestinationLayout(warp);
-		// Full room loading retains the mounted animal slot. Update its room
+		// full room loading retains the mounted animal slot. Update its room
 		// and packed destination before the factory reconstitutes that slot.
 		if (_entities.PlayerRidingObject && CompanionRuntimeState.AnyActive(_entities.RuntimeState))
 		{
@@ -1261,11 +1265,11 @@ public class RoomTransitionController : IDisposable
 		// entire playfield once in screen space, including actors and priority tiles.
 		if (_roomLoadColumnReveal)
 			_roomLoadReveal.SetReveal(room.ClearedTilemapTexture, 0);
-		// Room-palette darkening belongs to the source room. Time-warp already
+		// room-palette darkening belongs to the source room. Time-warp already
 		// clears it above; ordinary/delayed warps must not carry it into the
 		// destination either (notably after an Essence get sequence).
 		_roomView.ClearBackgroundFade();
-		// Standard warp loading clears wEnemiesKilledList only when the
+		// standard warp loading clears wEnemiesKilledList only when the
 		// destination's wDungeonIndex is $ff. Dungeon-to-dungeon warps retain
 		// the same transient last-eight-room suppression as scrolling.
 		if (_rooms.CurrentDungeonIndex < 0 && _roomPackArrival is null)
@@ -1342,13 +1346,13 @@ public class RoomTransitionController : IDisposable
 				tileY * OracleRoomData.MetatileSize + 8);
 			spawn = shortPosition;
 			_destinationFall = true;
-			// Full loading leaves LINK_STATE_00 and a forced $0a request.
+			// full loading leaves LINK_STATE_00 and a forced $0a request.
 			// linkSetState dispatches warpTransition5_00 immediately when
 			// the first object update consumes that forced state request.
 			_destinationFallInitializationPending = true;
 			_player.WarpTo(spawn);
 			_player.Face(Vector2I.Up); // clearScreenVariablesAndWramBank1.
-			// The cleared Link object stays hidden until linkState00 consumes
+			// the cleared Link object stays hidden until linkState00 consumes
 			// the forced warp state and initializes its airborne presentation.
 			_player.Visible = false;
 		}
@@ -1382,9 +1386,7 @@ public class RoomTransitionController : IDisposable
 	}
 	private protected virtual void PlaceStandingWarpDestination(Vector2 spawn) => _player.WarpTo(spawn);
 
-	/// <summary>
-	/// Called after full room loads; ordinary scrolling retains banner state.
-	/// </summary>
+	/// <summary>Called after full room loads; ordinary scrolling retains banner state.</summary>
 	internal bool CheckDisplayEraInfoAfterFullRoomLoad()
 	{
 		return EraOrSeasonInfoDatabase.For(AssetRoot).TryDisplay(_rooms,_entities);
@@ -1405,7 +1407,7 @@ public class RoomTransitionController : IDisposable
 
 	internal bool TryHandOffStationaryArrivalFade()
 	{
-		// Native destination interactions can replace fadeinFromWhiteToRoom
+		// native destination interactions can replace fadeinFromWhiteToRoom
 		// with their own palette thread. Wait until the first object update
 		// after loading, with Link already placed and no entrance motion.
 		if (!_warpActive || _warpPhase != WarpPhase.FadeIn || _warpFrame == 0 ||
@@ -1442,6 +1444,7 @@ public class RoomTransitionController : IDisposable
 		_entities.RuntimeState.SetField("wEnteredWarpPosition", 0xff);
 	}
 
+	/// <summary>Sample after interaction-owned displacement so the view follows the final player position.</summary>
 	public void UpdateCamera()
 	{
 		if (_disposed) return;
@@ -1491,7 +1494,7 @@ public class RoomTransitionController : IDisposable
 		if (!_camera.IsInsideTree() || !_camera.Enabled || !_camera.IsCurrent()) return;
 		_camera.ForceUpdateScroll();
 	}
-	// Native fullscreen cutscenes write hCameraY/X independently of SCY/SCX.
+	// native fullscreen cutscenes write hCameraY/X independently of SCY/SCX.
 	internal void SetCutsceneCameraOrigin(Vector2 origin)=>SetCameraOrigin(origin);
 
 	private static float MoveCameraComponent(float current, float target)

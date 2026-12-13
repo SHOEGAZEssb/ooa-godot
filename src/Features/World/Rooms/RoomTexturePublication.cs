@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-// Main-thread presentation transaction for a synchronous room preparation.
+// main-thread presentation transaction for a synchronous room preparation.
 // Logical palette/VRAM/layout writes still happen at their original boundaries.
 internal sealed class RoomTexturePublication
 {

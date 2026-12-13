@@ -65,7 +65,7 @@ public sealed class RoomEventController
         var remoteMakuThirdEssence = new RemoteMakuThirdEssenceEvent(_context);
         var remoteMakuSeventhEssence = new RemoteMakuSeventhEssenceEvent(_context);
         yield return false;
-        // Entry precedence is explicit. Construction and typed lookup share this
+        // entry precedence is explicit. Construction and typed lookup share this
         // one registration; A-button routing below has its own source order.
         Func<IRoomEvent>[] factories =
         [
@@ -435,7 +435,7 @@ public sealed class RoomEventController
         set => _context.CommandTraceSink = value;
     }
 
-    // GameRoot's ApplicationFixedUpdateScheduler owns elapsed time.
+    /// <summary>Runs one event update outside the object pass. The application scheduler owns elapsed time.</summary>
     public void UpdateFrame() => UpdateFrame(inObjectPass: false);
 
     internal void UpdateInteractionPhase() => UpdateFrame(inObjectPass: true);
@@ -524,7 +524,7 @@ public sealed class RoomEventController
         Get<FairiesWoodsEvent>().OnRoomLoaded(group, room);
         Get<GraveyardGateEvent>().RetireCompletedControllerOnRoomLoad();
         nayru.RestoreCompletedPortal(group, room);
-        // The placed $31:$00 Impa object shares room $0:$6a with Ricky's
+        // the placed $31:$00 Impa object shares room $0:$6a with Ricky's
         // later $71:$03 controller. Apply Impa's completed-room suppression
         // before a higher-priority room event can claim the entry update.
         impa.SuppressPlacedActorIfCompleted(group, room);

@@ -22,7 +22,7 @@ public sealed partial class ValidationRoot
 
     private void CheckSoundSweepAliasReader(SomariaRom native, int channel, byte sweep)
     {
-        // Restore the measured pre-audio alias boundary: later queued sounds
+        // restore the measured pre-audio alias boundary: later queued sounds
         // may legitimately replace live channel bytes during request drain.
         var soundRam = SomariaPrivate<byte[]>(_sound.Driver, "_ram");
         soundRam[0xc03f + channel] = sweep; native[0xc03f + channel] = sweep;
@@ -52,7 +52,7 @@ public sealed partial class ValidationRoot
                 StepGameplayUpdates(1, Vector2.Zero, ["attack"], ["attack"], batched);
                 StepGameplayUpdates(2, Vector2.Zero, batched: batched);
                 FailIf(companion.Phase != MooshCompanionPhase.Airborne, "Moosh must enter airborne state through mounted jump input.");
-                // Declared water/capacity stress boundary, not a retail flight route.
+                // declared water/capacity stress boundary, not a retail flight route.
                 _currentRoom.SetPositionTileAndCollision(new(72, 69), 0xfe, 0, 0);
             }
             else tingle = PrepareTingleAliasHit(batched);

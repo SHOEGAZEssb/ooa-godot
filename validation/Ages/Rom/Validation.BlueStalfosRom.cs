@@ -116,7 +116,7 @@ public sealed partial class ValidationRoot
                 EnemyKnockbackStrength.Normal,[]),"The repeated baby-ball reflection must remain available after restoration.");
             Step(65);
             FailIf(bat.State!=22 || batEntries!=2,"The repeated reflection must reopen the source bat-damage window.");
-            // Exercise one real damage exchange and the shared death/reward
+            // exercise one real damage exchange and the shared death/reward
             // handoff with declared final HP, rather than replaying 18 hits.
             bat.Health = 1; int batSlot = slots.OccupiedSlots().Single(pair => pair.Entity.Node == bat).Index;
             rom[0xd080 + batSlot * 256 + 0x29] = 1;

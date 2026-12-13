@@ -9,7 +9,7 @@ public sealed partial class ValidationRoot
         var dialogue = new NpcDialogueRuleDatabase(AgesGameContent.AssetRoot);
         var visibility = new NpcVisibilityRuleDatabase(AgesGameContent.AssetRoot);
         var save = OracleSaveData.CreateStandardGame(OracleGame.Ages);
-        // Independent literals from zora.s, including its unreachable state 3.
+        // independent literals from zora.s, including its unreachable state 3.
         int[] palace = [0x3410,0x3413,0x3415,0x3417,0x341a,0x3420,0x3424,0x3425,0x3427,0x3428];
         int[] cleaned = [0x3412,0x3414,0x3416,0x3419,0x341b,0x3422,0x3424,0x3426,0x3427,0x3429];
         foreach (var npc in npcs.AllRecords.Where(n => n.Id == 0xab && n.SubId < 10))
@@ -126,7 +126,7 @@ public sealed partial class ValidationRoot
             PumpUntil(() => !_dialogue.IsOpen); Step(3);
             FailIf(_player.CutsceneControlled, "Refusing King Zora retained the player lock.");
 
-            // Repeat without reloading: the short prompt must accept Yes.
+            // repeat without reloading: the short prompt must accept Yes.
             OpenQuest();
             confirmationUpdates = 0;
             StepGameplayUpdates(2, Vector2.Down, ["attack"], ["attack"], batched, () =>
@@ -150,7 +150,7 @@ public sealed partial class ValidationRoot
             StepGameplayUpdates(4, Vector2.Down, ["move_down"], ["move_down"], batched);
             FailIf(_player.Position.Y <= position.Y, "Link cannot move after King Zora quest completion.");
 
-            // Room cancellation while the choice's $80 result is pending.
+            // room cancellation while the choice's $80 result is pending.
             _inventory.LoseTreasure(TreasureId.LibraryKey);
             LoadValidationRoom(5, 0xab);
             _player.WarpTo(position);

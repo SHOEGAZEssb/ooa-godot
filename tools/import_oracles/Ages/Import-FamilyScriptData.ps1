@@ -1,4 +1,4 @@
-# The family spawner's rows select an actor and a stage, while these source
+# the family spawner's rows select an actor and a stage, while these source
 # streams own its talk loop. Keep source operands and jump-table targets in an
 # explicit imported program so an unknown command cannot disappear silently.
 $familySourcePath = Join-Path $Disassembly 'scripts\ages\scripts.s'
@@ -98,7 +98,7 @@ foreach ($script in $familyNames) {
         ) -join "`t"))
     }
 }
-# Random-tip helpers change only the low text byte. The source-derived ranges
+# random-tip helpers change only the low text byte. The source-derived ranges
 # must be imported even though no explicit showtext command names each ID.
 foreach ($textId in (0x4300..0x4310) + (0x4805..0x480c)) {
     [void]$referencedTexts.Add($textId)
@@ -183,7 +183,7 @@ foreach ($animation in 0..0x18) {
 }
 Write-GeneratedTable((Join-Path $destination 'cutscenes\family_child_animations.tsv'), $childAnimationRows)
 
-# The native state-zero tables select the script by subid or var03. Import the
+# the native state-zero tables select the script by subid or var03. Import the
 # full table order, including childScript00 silent entries, rather than
 # deriving script identity again from the saved growth stage.
 $scriptMapRows = [Collections.Generic.List[string]]::new()

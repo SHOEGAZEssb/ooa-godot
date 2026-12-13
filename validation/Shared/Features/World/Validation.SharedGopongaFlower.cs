@@ -51,8 +51,8 @@ public sealed partial class ValidationRoot
         rom.BeginScroll();
         rom.CopyRoom(rooms.CurrentRoom);
         rom[0xcc30] = (byte)destination;
-        if (game == OracleGame.Ages) rom[0xcc05] = 2; // Enable ordinary object pointers.
-        rom[0xcd02] = 3; // Enter from the east.
+        if (game == OracleGame.Ages) rom[0xcc05] = 2; // enable ordinary object pointers.
+        rom[0xcd02] = 3; // enter from the east.
         rom[0xcc32] = (byte)(game == OracleGame.Ages ? 1 : 2);
         rom.GeneratePlacementBuffer();
         rom.ParseObjectAddress(NativeObjectStreamDatabase.For(rooms.AssetRoot).Root(0, destination));
@@ -67,7 +67,7 @@ public sealed partial class ValidationRoot
         int frame = 0;
         bool fired = false;
         Compare();
-        // The object pass precedes the scroll handler, including on its finishing frame.
+        // the object pass precedes the scroll handler, including on its finishing frame.
         app.Step(session.Transitions.ScrollTotalFrames, Vector2.Zero, batched: batched, afterUpdate: () =>
         {
             frame++;
@@ -139,7 +139,7 @@ public sealed partial class ValidationRoot
         link.WarpTo(origin);
         link.Face(Vector2I.Right);
         link.Inventory.GiveTreasure(TreasureId.Sword, spin ? 1 : 2);
-        link.Inventory.SetScriptedHealth(link.Inventory.MaxHealthQuarters - 4); // Keep the L-2 beam out of the melee check.
+        link.Inventory.SetScriptedHealth(link.Inventory.MaxHealthQuarters - 4); // keep the L-2 beam out of the melee check.
         link.Inventory.EquipA(TreasureId.Sword);
         link.Inventory.EquipB(0);
         var rom = SharedNativeEnemyReference(session.Rooms, link, EnemyId.GopongaFlower);
@@ -210,7 +210,7 @@ public sealed partial class ValidationRoot
                 }
                 else
                 {
-                    // Keep A down. swordParent consumes the contact at the end of
+                    // keep A down. swordParent consumes the contact at the end of
                     // its swing, so this press cannot become a charged sword.
                     for (int wait = 0; wait < 24 && rom[0xd200] != 0; wait++)
                     {

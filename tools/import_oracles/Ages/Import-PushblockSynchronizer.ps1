@@ -1,4 +1,4 @@
-# This stage exports files only; keep its temporary variables out of the shared
+# this stage exports files only; keep its temporary variables out of the shared
 # Windows PowerShell 5.1 import scope (which has a 4096-variable limit).
 & {
 # INTERAC $bd has no position operands; its live position follows each scan match.

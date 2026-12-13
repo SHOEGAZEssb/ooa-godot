@@ -7,7 +7,7 @@ public sealed partial class ValidationRoot
 {
     private void ValidateSharedMap()
     {
-        // Independent clean-US ROM goldens: native $0d/$0e/$0f headers decoded
+        // independent clean-US ROM goldens: native $0d/$0e/$0f headers decoded
         // with disasm tools/common.py, and literal PALH_07/$08/$09 source spans.
         string[] vramHashes = [
             "15A3CBE7AC15CD218A8B8936267D28CEEDEE543918DBDCB00A0F99256679A51A",
@@ -94,7 +94,7 @@ public sealed partial class ValidationRoot
                 for (int group = 0; group < 2; group++)
                 {
                     if (group == 1) screen.CycleDebugPage();
-                    // Read the actual background texture without adding production
+                    // read the actual background texture without adding production
                     // tracing or including blinking cursor/popup OAM in this golden.
                     var texture = (Texture2D)typeof(MapScreen).GetField("_background", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(screen)!;
                     using Image image = texture.GetImage();

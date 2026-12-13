@@ -1,4 +1,4 @@
-# Resolve symbols independently: two aliases at one Ages address can have
+# resolve symbols independently: two aliases at one Ages address can have
 # different Seasons addresses, so numeric interval translation is ambiguous.
 $commonDestination = Join-Path (Split-Path $destination -Parent) 'common'
 $names = [string[]]@(@($agesSymbols.Keys | Where-Object { $_ -cmatch '^w' -and $agesSymbols[$_] -ge 0xc000 -and $agesSymbols[$_] -le 0xdfff }) + @($seasonsSymbols.Keys | Where-Object { $_ -cmatch '^w' -and $seasonsSymbols[$_] -ge 0xc000 -and $seasonsSymbols[$_] -le 0xdfff }) | Select-Object -Unique)

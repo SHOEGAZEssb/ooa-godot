@@ -85,7 +85,7 @@ internal sealed class BlackTowerSeedRoomEntity : IRoomEntity, IFixedRoomEntity, 
                 State = 1; Position(player.Position.Floor() + new Vector2(0, -14));
                 player.RequestState08Control(_owner);
                 Sound(SoundId.SndCtrlStopSfx); Sound(SoundId.SndDropEssence);
-                // The source installs the parent's timer only if its sparkle
+                // the source installs the parent's timer only if its sparkle
                 // allocation succeeds; exhaustion deliberately wraps zero.
                 if (_owner.Spawn(0x84, 4, _precise, counter: 120))
                 { Counter = 120; _actor!.SetFixedDrawPriority(ObjectDrawPriority.FixedLowPriorityZIndex); }

@@ -90,7 +90,7 @@ public sealed partial class ValidationRoot
             for (int slot = 2; slot < 16 - free; slot++)
                 _entities.Spawn<StationaryDebrisEffect>(new PuzzlePuffSpawn(new(200, 120), SoundId.MusNone));
             _runtimeState.SetField("wcc05", 0xff);
-            _runtimeState.SetField("wcc85", 1); // Suppress the enemy pointer, retaining main interactions.
+            _runtimeState.SetField("wcc85", 1); // suppress the enemy pointer, retaining main interactions.
             var random = _random.CaptureState();
             var factory = _entities.AgesFactory;
             foreach (var entity in factory.CreateRoomEntities(6, _currentRoom, EnemyPlacementContext.Unrestricted))

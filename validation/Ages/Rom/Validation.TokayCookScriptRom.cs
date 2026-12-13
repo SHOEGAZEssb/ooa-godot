@@ -28,7 +28,7 @@ public sealed partial class ValidationRoot
                 var puff=new StationaryDebrisEffect();puff.Initialize(AgesGameContent.AssetRoot, new(24,24),SoundId.MusNone);
                 _entities.AddEntity(new InteractionSlotValidationEntity(puff,static _=>{}));
                 int occupied=0xd040+_entities.InteractionSlot(puff)*256;
-                // A state-one museum statue is inert while inPresent=$00.
+                // a state-one museum statue is inert while inPresent=$00.
                 // An uninitialized debris animation eventually expires in
                 // this long six-jump conversation and cannot hold capacity.
                 native[occupied]=1;native[occupied+1]=0x48;native[occupied+2]=0x1b;native[occupied+4]=1;
@@ -47,7 +47,7 @@ public sealed partial class ValidationRoot
                 if(_dialogue.IsOpen)
                 {
                     int text=native.Word(0xcba2)-0x400;
-                    // The get-item textbox belongs to the common treasure
+                    // the get-item textbox belongs to the common treasure
                     // owner; compare the cook's own text at script boundaries.
                     if(text>=0x0a00&&text<=0x0a09)
                     {

@@ -57,7 +57,7 @@ foreach ($line in ($contents.Groups['body'].Value -split '\r?\n')) {
 if ($rewardRows.Count -ne 11) { throw "$rewardPath`: expected 10 Farore rewards." }
 Write-GeneratedTable((Join-Path $destination 'cutscenes\farore_rewards.tsv'), $rewardRows)
 
-# Preserve the actual eight-object stream and the native angle table, rather
+# preserve the actual eight-object stream and the native angle table, rather
 # than inferring construction from a visual circle.
 $chestPath = Join-Path $Disassembly 'object_code/common/interactions/faroreMakeChest.s'
 $chestSource = Read-ImportText $chestPath

@@ -41,7 +41,7 @@ internal sealed class PalacePassageEvent(RoomEventContext context) : IRoomEvent
                 if (Counter != 0) return;
                 Counter = 62;
                 var button = _data.Subid(context.Entities.RuntimeState.ReadWramByte(0xcbbd));
-                // Failed allocation retries after the original counter wraps.
+                // failed allocation retries after the original counter wraps.
                 if (context.Entities.TryCreateSynchronizedBlock(button.GatePosition, button.Angle)) Phase = 1;
                 return;
             case 1:

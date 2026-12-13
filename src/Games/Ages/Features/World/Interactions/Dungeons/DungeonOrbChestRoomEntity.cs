@@ -43,7 +43,7 @@ internal sealed partial class DungeonOrbChestRoomEntity : Node2D, IRoomEntity, I
     }
     public void UpdateDuringScreenTransition(RoomEntityFrame frame)
     {
-        // Pending outgoing state0 reaches interactionDeleteAndRetIfEnabled02;
+        // pending outgoing state0 reaches interactionDeleteAndRetIfEnabled02;
         // initialized ordinary interactions are retained until bulk clearing.
         if (!_initialized) Finished = true;
     }

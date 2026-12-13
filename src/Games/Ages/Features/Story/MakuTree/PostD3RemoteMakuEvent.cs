@@ -49,7 +49,7 @@ internal sealed class PostD3RemoteMakuEvent :
         // Gfx state $02 uses SCY=$f0 below the palace HUD.
         >= PostD3RemoteMakuStage.PalaceFadeIn and <= PostD3RemoteMakuStage.LoadTower =>
             _context.DialogueScreens.ClearedLink(0x02),
-        // Black Tower state 0 clears WRAM bank 1 again, writes
+        // black Tower state 0 clears WRAM bank 1 again, writes
         // wScreenOffsetY=$70, and selects gfx state $09 (SCY=$70).
         >= PostD3RemoteMakuStage.TowerFadeIn and <= PostD3RemoteMakuStage.LoadReturnRoom =>
             _context.DialogueScreens.ClearedLink(0x09, _database.Record.ScreenOffsetY),
@@ -349,7 +349,7 @@ internal sealed class PostD3RemoteMakuEvent :
         _stage = PostD3RemoteMakuStage.Inactive;
         _context.Player.EndCutsceneControl(this);
         _remoteMaku.StartPrepared();
-        // The global cutscene handler reaches updateAllObjects after state 7,
+        // the global cutscene handler reaches updateAllObjects after state 7,
         // so the new interaction runs its first script update in this same
         // 60 Hz update and immediately reasserts the input lock/Maku music.
         _remoteMaku.UpdateFrame();

@@ -28,7 +28,7 @@ public sealed partial class ValidationRoot
                 FailIf(!_inventory.SetRingBoxSlotFromList(0, ring) || !_inventory.EquipRingAt(0),
                     "Deep-water fixture could not equip ZORA_RING $3c.");
             }
-            // A bounded shoreline using the native sea tile/collision bytes.
+            // a bounded shoreline using the native sea tile/collision bytes.
             // Link approaches through walkable geometry; no swimming state is injected.
             ConfigureValidationRoomTiles((x, y) =>
             {
@@ -84,7 +84,7 @@ public sealed partial class ValidationRoot
                     }
                     else
                     {
-                        // Destination Link initializes its basic warp state
+                        // destination Link initializes its basic warp state
                         // through the same native object dispatch, not a write
                         // to its coordinates or timers in the fixture.
                         rom.UpdateGameplay(edge, held, movement == Vector2.Right ? 8 : 0xff, _entities.FrameCounter);
@@ -123,7 +123,7 @@ public sealed partial class ValidationRoot
                         context + ": direct levelDown incorrectly played the stair entrance sound $6e.");
                 });
             }
-            // Establish the shoreline entry and swim to the basin's middle.
+            // establish the shoreline entry and swim to the basin's middle.
             while (!_player.TopDownSwimming && update < 60) Step(1, 0x10);
             FailIf(!_player.TopDownSwimming, "Deep-water shoreline was unreachable.");
             Step(60);
@@ -131,7 +131,7 @@ public sealed partial class ValidationRoot
             while (_player.PrecisePosition.X < 80 && update - began < 180) { Step(); Step(6, 0x10); }
             FailIf(_player.PrecisePosition.X < 80, "Deep-water test area was unreachable.");
             Step(60);
-            // A lock allows B to cancel the dive. Repeating without resetting
+            // a lock allows B to cancel the dive. Repeating without resetting
             // Link checks that cancellation leaves no pending transition behind.
             for (int repeat = 0; repeat < 2; repeat++)
             {
@@ -150,7 +150,7 @@ public sealed partial class ValidationRoot
                 "Active text did not freeze the pending deep-water dive before its next Link dispatch.");
             _dialogue.Close(); rom[0xcba0] = 0;
             Vector2 sourcePosition = _player.PrecisePosition;
-            Step(1, 2); // Held B cannot cancel: levelDown precedes timer/input.
+            Step(1, 2); // held B cannot cancel: levelDown precedes timer/input.
             FailIf(!_transitions.IsTransitioning || captured < 0 || _player.PrecisePosition != sourcePosition ||
                 _player.TopDownDiveCounter != 0x78 || _warpFade.Color.A != 0,
                 "Deep-water handoff advanced movement/timer/fade on its request update.");

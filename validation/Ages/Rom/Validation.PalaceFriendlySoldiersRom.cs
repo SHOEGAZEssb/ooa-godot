@@ -5,7 +5,7 @@ public sealed partial class ValidationRoot
 {
     private void ValidatePalaceFriendlySoldiersRom()
     {
-        // Literal source tables, independent of the imported script/assets.
+        // literal source tables, independent of the imported script/assets.
         int[] texts = [0x5912,0x5913,0x5911,0x5910,0x5913,0x5911,0x5914,0x5913,
             0x5915,0x5913,0x5912,0x5915,0x5913,0x5913,0x5912,0x5914];
         var placements = NpcDatabase.For(AgesGameContent.AssetRoot).AllRecords.Where(npc => npc.Id == 0x40 && npc.SubId == 0x0d).ToArray();
@@ -44,7 +44,7 @@ public sealed partial class ValidationRoot
                 $"Palace friendly soldier v${placement.Var03:x2} did not select its source text/palette.");
         }
 
-        // Stationary actor v$03 at (40,56): walk north through room 1:06's
+        // stationary actor v$03 at (40,56): walk north through room 1:06's
         // actual collision geometry, then repeat A after closing the message.
         foreach (bool batched in new[] { false, true })
         {
@@ -105,7 +105,7 @@ public sealed partial class ValidationRoot
                 FailIf(_runtimeState.ReadWramByte(AgesWramAddress.wDisabledObjects) != 0 ||
                     _runtimeState.ReadWramByte(AgesWramAddress.wMenuDisabled) != 0,
                     "Palace patroller must restore input/menu after its native 30-update pause.");
-                // The native patrol has advanced only a few pixels; approach
+                // the native patrol has advanced only a few pixels; approach
                 // again through collision instead of placing Link in its body.
                 StepGameplayUpdates(4,Vector2.Up,["move_up"],batched:batched,afterUpdate:Compare);
                 FailIf(!actor.CanTalkTo(_player), "5:d4 patroller did not remain reachable after resuming.");

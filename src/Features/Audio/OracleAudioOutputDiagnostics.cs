@@ -28,7 +28,7 @@ internal sealed class OracleAudioOutputDiagnostics
             _maximumFillGap = Math.Max(_maximumFillGap, Stopwatch.GetElapsedTime(_lastFill, now).TotalMilliseconds);
         _lastFill = now;
         _discarded += discarded;
-        // At most one report per second, so reporting underruns cannot turn
+        // at most one report per second, so reporting underruns cannot turn
         // into an unbounded stream of per-frame logging during a stall.
         if (_lastReport != 0 && Stopwatch.GetElapsedTime(_lastReport, now).TotalSeconds < 1) return;
         _lastReport = now;

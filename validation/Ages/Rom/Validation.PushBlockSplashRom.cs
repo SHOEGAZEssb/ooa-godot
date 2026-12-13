@@ -72,7 +72,7 @@ public sealed partial class ValidationRoot
                     "Water/lava completion must retain terrain and delete the block even when its checked splash allocation fails.");
                 _dialogue.ShowGameplayMessage("Splash continues",100); rom[0xcba0] = 1;
                 Step(3); _dialogue.Close(); rom[0xcba0] = 0;
-                // Declare DISABLE_INTERACTIONS $02 after the real block/effect
+                // declare DISABLE_INTERACTIONS $02 after the real block/effect
                 // handoff. The initialized splash's enabled bit$80 bypasses it.
                 var freeze = new CrownEntranceFreeze();
                 _entities.AddEntity(freeze); rom[0xcc8a] = 2;

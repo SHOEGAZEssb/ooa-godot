@@ -1,6 +1,7 @@
 
 namespace Oracles;
 
+/// <summary>Coordinates debug selection and spawning through the active session.</summary>
 public sealed class DebugObjectSpawnerController : IDisposable
 {
     private const string InputAction = "debug_object_spawner";
@@ -30,7 +31,7 @@ public sealed class DebugObjectSpawnerController : IDisposable
         }
     }
 
-    // Returning ownership also consumes the close update, including A/B edges.
+    // returning ownership also consumes the close update, including A/B edges.
     internal bool Update()
     {
         if (Input.IsActionJustPressed(InputAction))
@@ -66,6 +67,7 @@ public sealed class DebugObjectSpawnerController : IDisposable
         _lease = null;
     }
 
+    /// <inheritdoc/>
     public void Dispose() => Close();
 
     internal void SpawnSelection()

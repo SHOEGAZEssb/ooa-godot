@@ -6,7 +6,7 @@ internal sealed partial class TradeNpcCharacter : NpcCharacter
     {
         AssetRoot = AgesGameContent.AssetRoot;
         Initialize(record, AssetRoot);
-        // Both native initializers load animation $00 before their script pose.
+        // both native initializers load animation $00 before their script pose.
         SetScriptAnimation(data.Animation(data.InitialAnimation));
         SetAnimationRate(0.0f);
     }

@@ -65,7 +65,7 @@ internal sealed partial class LynnaShopEvent : IRoomEntryEvent, IUpdatesDuringDi
                 throw new InvalidOperationException("Lynna shop lost its held item.");
             if (CanReturnHeldItem(player, _item))
                 ReturnHeldItem();
-            // The face button belongs to wLinkGrabState while carrying stock;
+            // the face button belongs to wLinkGrabState while carrying stock;
             // consume it even away from the shelf so Link cannot use an item.
             return true;
         }

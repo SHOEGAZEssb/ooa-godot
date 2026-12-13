@@ -21,7 +21,7 @@ public sealed partial class ValidationRoot
             memory.SetWramByte(at, native[at] = 0); memory.SetWramByte(at + 4, native[at + 4] = 0);
             for (int occupied = 0xd7; occupied < page; occupied++) native[occupied << 8] = 1;
             native[0xd100] = 3; native[0xd101] = 0x0a;
-            // Execute the real producer before checking the untouched birth bytes.
+            // execute the real producer before checking the untouched birth bytes.
             native.Call(game == OracleGame.Ages ? 0x57dd : 0x5727, bank:6, objectPage:0xd1);
             var item = new MinecartCollisionRoomEntity(memory, data);
             item.BindNativeItemSlot(page);
@@ -35,7 +35,7 @@ public sealed partial class ValidationRoot
             item.UpdateFrame(frame, new List<RoomEntitySpawn>());
             native.Call(game == OracleGame.Ages ? 0x4872 : 0x485a, bank:7);
             Compare();
-            // Independent source literals, including damage's signed byte.
+            // independent source literals, including damage's signed byte.
             FailIf(memory.ReadWramByte(at) != 3 || memory.ReadWramByte(at + 4) != 1 ||
                 memory.ReadWramByte(at + 0x24) != 0x84 || memory.ReadWramByte(at + 0x26) != 6 ||
                 memory.ReadWramByte(at + 0x27) != 6 || memory.ReadWramByte(at + 0x28) != 0xf8 ||
@@ -133,7 +133,7 @@ public sealed partial class ValidationRoot
             native.Word(0xd08a,0x4880); native.Word(0xd08c,0x5040);
             StepGameplayUpdates(1,Vector2.Zero,batched:batched,
                 afterUpdate:() => native.AdvanceEnemies(_entities.FrameCounter));
-            // Declared health isolates repeated damage from death progression.
+            // declared health isolates repeated damage from death progression.
             actor.Health = 0x20; native[0xd0a9]=0x20;
             _runtimeState.SetWramByte(0xd101,0x0a);
             var item = _entities.TryCreateNativeItem(() => new MinecartCollisionRoomEntity(_runtimeState,
@@ -179,7 +179,7 @@ public sealed partial class ValidationRoot
             native[0xd004]=0; native[0xd009]=0;
             native[0xd100]=3; native[0xd101]=0x0a; native[0xd108]=1; native[0xd109]=8;
             native[0xd10b]=72; native[0xd10d]=88;
-            // Real inert e6:02 parents occupy all fourteen interaction slots.
+            // real inert e6:02 parents occupy all fourteen interaction slots.
             // Initialized handlers freeze under $02; state zero still runs.
             for (int slot=2;slot<16;slot++)
             {

@@ -1,4 +1,4 @@
-# Shared background SCX waves: retain the byte coefficients, rather than
+# shared background SCX waves: retain the byte coefficients, rather than
 # approximating the source's quantized sine with floating-point trigonometry.
 $screenWaveRows = [Collections.Generic.List[string]]::new()
 $screenWaveRows.Add("# order`tcoefficient`tsource")
@@ -22,7 +22,7 @@ if ($screenWaveOrder -ne 32) { throw 'initWaveScrollValues_body@sineWave: expect
 Write-GeneratedTable((Join-Path $destination 'metadata/screen_wave_sine.tsv'), $screenWaveRows)
 
 
-# Pollution replacement is the first substitution pass, before position-specific
+# pollution replacement is the first substitution pass, before position-specific
 # writes. The montage's func_782a uses $3a underwater; ordinary reload uses $3b.
 $pollutionPath = Join-Path $Disassembly 'code\ages\tileSubstitutions.s'
 $pollutionLabel = 'replacePollutionWithWaterIfPollutionFixed'
@@ -74,7 +74,7 @@ if ($commonTileSubstitutionSource -notmatch
 }
 
 
-# Import applyRoomSpecificTileChanges as declarative
+# import applyRoomSpecificTileChanges as declarative
 # conditions and layout operations. The dispatcher is parsed rather than
 # repeating group/room IDs, so shared routines automatically expand to every
 # room that calls them. Live switches, save-backed water levels and vine
@@ -207,7 +207,7 @@ Add-RoomTileChangeRule 'tileReplacement_group4Map1b' `
     'current_room_set:80,wram_mask_eq:c642:0f:0f' `
     'fill:13:03:06:a0|set:25:f1,27:f1,32:a0'
 
-# Current-room flag changes.
+# current-room flag changes.
 Add-RoomTileChangeRule 'tileReplacement_group4Mapc9' 'current_room_set:40' `
     'fill:27:01:04:6d'
 if ($roomTileChangeSource -notmatch '(?ms)^tileReplacement_group4Mapc7:\s*ld hl,wSwitchState\s*bit 0,\(hl\)\s*ret nz\s*ld hl,wRoomLayout \+ \$27\s*ld a,\$6d\s*call set4Bytes\s*ld a,\$f4\s*ld l,\$3d\s*ld \(hl\),a\s*ld l,\$4d\s*ld \(hl\),a\s*ld l,\$5d\s*ld \(hl\),a\s*ld l,\$6d\s*ld \(hl\),a\s*ret') {
@@ -342,7 +342,7 @@ Add-RoomTileChangeRule 'tileReplacement_group2Map9e' 'current_room_set:40' `
 Add-RoomTileChangeRule 'tileReplacement_group4Mapea' 'current_room_set:40' `
     'fill:33:01:03:a3|fill:39:01:03:a3|fill:43:01:03:b7|fill:49:01:03:b7|fill:53:01:03:88|fill:59:01:03:88'
 
-# Global-flag changes.
+# global-flag changes.
 Add-RoomTileChangeRule 'tileReplacement_group4Map60' "global_set:$flagD3Crystals" `
     'fill:34:05:07:a0|set:34:1d,3a:1d,74:1d,7a:1d'
 Add-RoomTileChangeRule 'tileReplacement_group4Map60' `
@@ -362,7 +362,7 @@ Add-RoomTileChangeRule 'tileReplacement_group0Map25' "global_set:$flagSymmetryBr
 Add-RoomTileChangeRule 'tileReplacement_group0Map3a' "global_set:$flagIntroDone" `
     'set:23:ee'
 
-# Flags belonging to another room table.
+# flags belonging to another room table.
 Add-RoomTileChangeRule 'tileReplacement_group0Map0b' 'room_set:0:0a:40' 'set:43:dd'
 Add-RoomTileChangeRule 'tileReplacement_group1Map27' 'room_set:1:15:80' `
     'set:33:3a,43:02'
@@ -375,7 +375,7 @@ Add-RoomTileChangeRule 'tileReplacement_group1Map27' 'room_set:1:37:80' `
 Add-RoomTileChangeRule 'tileReplacement_group0Mapa5' 'room_set:1:a5:80' `
     'set:22:ee,23:ef'
 
-# Room 0:98 retains its diggable dirt only while Ricky has explained the
+# room 0:98 retains its diggable dirt only while Ricky has explained the
 # missing gloves, they have not been returned, and treasure $48 is absent.
 # The source branches to the same $24/$3a write for each failed predicate.
 $rickyGloveTileBlock = [regex]::Match(
@@ -391,7 +391,7 @@ Add-RoomTileChangeRule 'tileReplacement_group0Map98' `
 Add-RoomTileChangeRule 'tileReplacement_group0Map98' `
     'treasure_set:48' 'set:24:3a'
 
-# Rolling Ridge and Tokay Island's past ENEMY_VINE_SPROUT positions are read while the
+# rolling Ridge and Tokay Island's past ENEMY_VINE_SPROUT positions are read while the
 # paired present rooms load. A matching packed position grows the full vine in
 # both vertical rooms. A mismatch in the lower room leaves tile $8c at the
 # live sprout position when the underlying metatile has zero collision.
@@ -477,7 +477,7 @@ foreach ($spec in $talusVineSpecs) {
         "jr z,$($spec.Branch)1", 'ld bc,$0127', 'call getVinePosition', $spec.Miss)) {
         $expected.Add($instruction)
     }
-    # The second-position branch falls through; the first jumps past it.
+    # the second-position branch falls through; the first jumps past it.
     foreach ($branch in @(@{ Id = 2; Writes = $spec.Right }, @{ Id = 1; Writes = $spec.Left })) {
         $expected.Add("$($spec.Branch)$($branch.Id):")
         $previousPosition = -1
@@ -532,7 +532,7 @@ Add-RoomTileChangeRule 'tileReplacement_group0Mape1' 'essence_set:0' 'set:26:dd'
 Add-RoomTileChangeRule 'tileReplacement_group0Mape1' 'essence_set:1' 'set:53:dd'
 Add-RoomTileChangeRule 'tileReplacement_group0Mape2' 'essence_set:2' 'set:54:dd'
 
-# The Goron's wall is inserted before interaction $66:$07 initializes. Item
+# the Goron's wall is inserted before interaction $66:$07 initializes. Item
 # collection takes precedence over both progress flags and the session-local
 # seed-tree refill bit. Preserve the source's five-column, four-row insertion.
 $goronWallLabel = 'tileReplacement_group2Mapf7'
@@ -609,7 +609,7 @@ Add-RoomTileChangeRule $goronWallLabel `
     'current_room_clear:20,current_room_set:40,current_room_clear:80,runtime_mask_eq:cc4d:01:00' `
     $goronWallOperation
 
-# Every flag/essence-backed routine must be imported above.
+# every flag/essence-backed routine must be imported above.
 $flagTileChangeBlocks = [regex]::Matches(
     $roomTileChangeSource,
     '(?ms)^(?<label>tileReplacement_[A-Za-z0-9]+):(?<body>.*?)(?=^tileReplacement_|\z)')
@@ -704,7 +704,7 @@ if ($roomEntryRows.Count -ne 8) {
 }
 Write-GeneratedTable((Join-Path $destination 'metadata/room_entry_effects.tsv'), $roomEntryRows)
 
-# Parse the 103 non-stub tileset records. The runtime needs the room-layout
+# parse the 103 non-stub tileset records. The runtime needs the room-layout
 # group and resolved six-palette block. Shared layouts are expanded by the
 # vanilla-tilesets stage into the runtime's per-tileset asset format.
 $tilesetSource = Read-ImportText (Join-Path $Disassembly "data\ages\tilesets.s")
@@ -876,7 +876,7 @@ Write-GeneratedBytes($metadataPath, $tilesetMetadata)
 
 
 
-# Source graphics initialization owns wInShop, independently of an NPC's
+# source graphics initialization owns wInShop, independently of an NPC's
 # item restrictions. Preserve the physical local-label stream: group$03
 # deliberately falls through into the empty group$04 terminator.
 

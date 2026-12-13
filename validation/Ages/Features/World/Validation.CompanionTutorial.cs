@@ -28,7 +28,7 @@ public sealed partial class ValidationRoot
 
     private static void ValidateSpecialObjectWallMovement()
     {
-        // Independent transcription of bank0.slideAngleTable and
+        // independent transcription of bank0.slideAngleTable and
         // link.s:@bitsToCheck, not the runtime's sector arithmetic.
         int[] slide = [0x80,0x80,1,2,2,2,3,0x24,0x24,0x24,5,6,6,6,7,0x48,
             0x48,0x48,9,10,10,10,11,0x1c,0x1c,0x1c,13,14,14,14,15,0x80];

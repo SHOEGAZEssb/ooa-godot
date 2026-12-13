@@ -16,7 +16,7 @@ public partial class ValidationRoot
                 frames[0].Parameter != 0 || frames[1].Parameter != 0xff || frames[2].Parameter != 0 ||
                 frames[0].Next != 1 || frames[1].Next != 2 || frames[2].Next != 1 || data.FlickerCount != 20,
                 "Link squish lost source animation $2d/$04/$04, terminal parameter or loop target.");
-            // Independent specialObject00GfxPointers/OAM transcription.
+            // independent specialObject00GfxPointers/OAM transcription.
             var shape = OracleOamCompositor.BuildOamTexture(source,vertical ? "8,0,0,0;8,8,0,32" : "0,4,0,0;16,4,2,0",
                 vertical ? 0x3c : 0xce,0);
             var standing = OracleOamCompositor.BuildOamTexture(source,"8,0,0,0;8,8,2,0",0x20,0);
@@ -81,9 +81,7 @@ public partial class ValidationRoot
             for (int i = 0; !live.Finished && i < 40; i++) Step();
             FailIf(!live.Finished || _player.Position != origin,
                 "Finishing squish must select respawning without executing its coordinate copy yet.");
-            // Seed the fields immediately before the source coordinate-copy
-            // dispatch. This checks its writes without constructing an enemy
-            // encounter or requiring dungeon progression.
+            // stage the coordinate-copy dispatch independently of the enemy encounter.
             typeof(Player).GetField("_topDownAirZFixed",flags)!.SetValue(_player,-0x180);
             typeof(Player).GetField("_enemyKnockbackFrames",flags)!.SetValue(_player,7.0f);
             Step();

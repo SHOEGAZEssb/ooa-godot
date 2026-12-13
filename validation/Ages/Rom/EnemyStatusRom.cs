@@ -2,7 +2,7 @@ using System.IO;
 
 namespace Oracles;
 
-// Executes the complete native ENEMY, PART and INTERACTION walks over a
+// executes the complete native ENEMY, PART and INTERACTION walks over a
 // declared room/state. Graphics are resident; hardware access remains an error.
 internal sealed class EnemyStatusRom
 {
@@ -88,7 +88,7 @@ internal sealed class EnemyStatusRom
 
     internal void HitWithSword(int collisionType, int damage, int enemySlot = 0, int itemOffsetX = -1)
     {
-        // Declared overlapping ITEM, then the unmodified bank-$07 scan and
+        // declared overlapping ITEM, then the unmodified bank-$07 scan and
         // collision effect. The wrapper only supplies the caller registers.
         this[0xd724] = (byte)(0x80 | collisionType);
         this[0xd728] = unchecked((byte)-damage);
@@ -123,7 +123,7 @@ internal sealed class EnemyStatusRom
 
     internal void SetEnemyAnimation(int slot, int animation)
     {
-        // Declared state boundaries still execute the original animation setter.
+        // declared state boundaries still execute the original animation setter.
         byte[] caller=[0x16,(byte)(0xd0+slot),0x3e,(byte)animation,0xcd,0x2b,0x28,0xc9];
         caller.CopyTo(_memory,0xc200);Call(0xc200,0);
     }
@@ -157,11 +157,8 @@ internal sealed class EnemyStatusRom
             if(changed)observe();return;
         }
         if (address == 0x2222) { _bank = value; return; }
-        // ramrockGloveFormArm.s: the terminal $82/$92 chain segment returns
-        // from state0func_6956 without getFreePartSlot. HL still points into
-        // the $67xx jump table, so state0func_6992 and the following stores
-        // target cartridge ROM. MBC5 ignores this $6000-$7fff write window.
-        // Restrict that hardware behavior to the traced clean-US tail path.
+        // ramrockGloveFormArm.s terminal $82/$92 skips allocation, leaving HL in the $67xx jump table.
+        // MBC5 ignores state0func_6992 stores in $6000-$7fff. Limit this exception to the traced tail.
         int active = this[0xffaf] * 256 + 0xc0;
         if (_bank == 0x11 && address is >= 0x6700 and <= 0x67ff && this[0xffae] == 0xc0 &&
             this[active + 1] == 0x35 && (this[active + 2] & 0x8f) == 0x82 && this[active + 4] == 1) return;

@@ -2,6 +2,7 @@ using System.Globalization;
 
 namespace Oracles;
 
+/// <summary>Parses Godot user arguments. Explicit game or hexadecimal room selection bypasses the main menu.</summary>
 public sealed class LaunchOptions
 {
     private readonly string[] _arguments;
@@ -19,12 +20,13 @@ public sealed class LaunchOptions
     public bool HasWorldOverride => HasArgument("--group=") || HasArgument("--room=");
     internal bool DirectLaunchRequested => HasWorldOverride || Has("--skip-menu") || HasArgument("--game=");
     public bool ShowMainMenu => !HasValidationFlag() && !DirectLaunchRequested;
+    /// <summary>Matches a complete argument case-insensitively.</summary>
     public bool Has(string flag) => Array.Exists(
         _arguments, argument => argument.Equals(flag, StringComparison.OrdinalIgnoreCase));
 
     private int GetDefaultGroup()
     {
-        // Keep room-only development commands and validation
+        // keep room-only development commands and validation
         // in overworld group 0. The development launch starts at Ancient
         // Tomb's entrance, room $5:$aa.
         return DirectGame == OracleGame.Seasons || HasValidationFlag() || HasArgument("--room=") ? 0 : 5;
@@ -32,7 +34,7 @@ public sealed class LaunchOptions
 
     private int GetDefaultRoom()
     {
-        // Preserve the historical room $11 fallback when a group or a
+        // preserve the historical room $11 fallback when a group or a
         // validation was explicitly requested without a room.
         return DirectGame == OracleGame.Seasons ? 0xb6 : HasValidationFlag() || HasArgument("--group=") ? 0x11 : 0xaa;
     }

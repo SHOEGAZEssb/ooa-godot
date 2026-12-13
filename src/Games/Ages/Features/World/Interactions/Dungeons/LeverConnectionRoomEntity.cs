@@ -53,7 +53,7 @@ internal sealed partial class LeverConnectionRoomEntity : NpcCharacter,
 
     private void Advance()
     {
-        // The child's state0 also calls objectSetVisible83, after graphics
+        // the child's state0 also calls objectSetVisible83, after graphics
         // initialization. Preserve the cleared visibility gate until then.
         if (!_initialized) SetFixedDrawPriority(ObjectDrawPriority.FixedLowPriorityZIndex);
         _initialized = true;

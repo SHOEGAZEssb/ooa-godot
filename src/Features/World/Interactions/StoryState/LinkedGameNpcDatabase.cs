@@ -73,7 +73,7 @@ public sealed partial class LinkedGameNpcDatabase
 
     private Dictionary<(int Group, int Room, int InteractionId, int SubId), LinkedGameNpcDatabaseRecord> LoadNpcRecords()
     {
-        // Secret encoding needs only the selected pack's cipher and symbols, not its quest NPC catalog.
+        // secret encoding needs only the selected pack's cipher and symbols, not its quest NPC catalog.
         var records = new Dictionary<(int, int, int, int), LinkedGameNpcDatabaseRecord>();
         LinkedGameNpcDatabaseRecord Record(int group, int room, int id, int subid) => records[(group, room, id, subid)];
         GeneratedTable table = GeneratedTable.Load(
@@ -308,7 +308,7 @@ public sealed partial class LinkedGameNpcDatabase
             (byte)(save.ReadField("wPlaytimeCounter", 1) & 0x7f);
         if (low == 0 && high == 0)
         {
-            // The hardware source repeatedly reads R_DIV until nonzero. A
+            // the hardware source repeatedly reads R_DIV until nonzero. A
             // monotonic millisecond counter supplies the same intentionally
             // non-deterministic fallback when a synthetic/debug file has no
             // playtime-derived ID yet.
@@ -321,6 +321,7 @@ public sealed partial class LinkedGameNpcDatabase
     }
 }
 
+/// <summary>Keeps full and short secret indices separate for the placed interaction.</summary>
 public readonly record struct LinkedGameNpcDatabaseRecord(
     int Group,
     int Room,

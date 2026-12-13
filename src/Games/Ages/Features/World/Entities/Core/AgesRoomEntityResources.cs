@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-// Session-scoped imported data. Keep first-use caching and staged preparation
+// session-scoped imported data. Keep first-use caching and staged preparation
 // here; placement and actor construction consume the same database instances.
 internal sealed class AgesRoomEntityResources(RoomSession? rooms)
 {
@@ -23,7 +23,7 @@ internal sealed class AgesRoomEntityResources(RoomSession? rooms)
         return recipes;
     });
 
-    // Only immutable imported operands are compiled here. Save gates, native
+    // only immutable imported operands are compiled here. Save gates, native
     // allocation and RNG remain in the factory's original ordered dispatch.
     internal IReadOnlyList<DungeonObjectRecord> LaterDungeonRecords(int group, int room) =>
         LaterDungeonRecipes.Value[group * 256 + room];
@@ -45,7 +45,7 @@ internal sealed class AgesRoomEntityResources(RoomSession? rooms)
         var shared = SharedInteractions.GetRoomRecords(group, room);
         int count = skull.Count + crown.Count + mermaid.Count + jabu.Count + tomb.Count +
             traps.Count + pushes.Count + eyes.Count + finalEntry.Count + ritual.Count + twins.Count + cave.Count + shared.Count;
-        // Most rooms have no rows. Avoid allocating an iterator/closure chain
+        // most rooms have no rows. Avoid allocating an iterator/closure chain
         // for every empty room while preparing the immutable catalog.
         if (count == 0) return Array.Empty<DungeonObjectRecord>();
         var records = new List<DungeonObjectRecord>(count);
@@ -76,7 +76,7 @@ internal sealed class AgesRoomEntityResources(RoomSession? rooms)
     internal static AgesRoomEntityResources CreateSession(RoomSession? rooms)
     {
         if (!PreparedSource.IsValueCreated) return new(rooms);
-        // This catalog contains imported definitions only. Clone the catalog
+        // this catalog contains imported definitions only. Clone the catalog
         // so first-use cache assignments remain session-local; bind maps to
         // the current world, without retaining any session in the source.
         var session = (AgesRoomEntityResources)PreparedSource.Value.MemberwiseClone();
@@ -139,7 +139,7 @@ internal sealed class AgesRoomEntityResources(RoomSession? rooms)
     internal FairiesWoodsDatabase FairiesWoods => _fairiesWoods ??= new();
     private CompanionForestDatabase? _companionForest;
     internal CompanionForestDatabase CompanionForest => _companionForest ??= new();
-    // Factory construction must not parse assets for every later dungeon and
+    // factory construction must not parse assets for every later dungeon and
     // story actor. Resolve each per-session database at its first dispatch;
     // room-wide gates below still resolve their inputs in the original order.
     private VolcanoDatabase? _volcanoData;

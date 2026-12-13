@@ -72,22 +72,13 @@ internal sealed class MakuSproutRescueEvent :
         _stage = MakuSproutRescueEventStage.Running;
         _sproutRunner.Start(_database.Sprout);
 
-        // CUTSCENE_LOADING_ROOM continues updating interactions beneath a
-        // warp fade, so the following setanimation $02 has already selected
-        // the distressed sprout before the destination becomes visible. Our
-        // room-event clock is frozen for the host transition; stage that same
-        // imported visual without consuming the runner's command or wait.
+        // warp fades normally run setanimation $02 under cover. Stage the distressed sprout while the
+        // event clock is frozen without consuming the command or wait.
         _sprout.SetScriptAnimation(_database.FearfulSproutAnimation);
         _sprout.UpdateDrawPriority(_context.Player.Position); // makuSprout.s state 0 falls through interactionAnimateAsNpc
 
-        // INTERAC_MAKU_SPROUT $88:$01 calls interactionRunScript from its
-        // state-0 initializer. That update creates $6b:$04; because the new
-        // controller and its two $96 Moblins occupy later interaction slots,
-        // they also run their state-0 work before the room is presented. Do
-        // this synchronously while a warp destination is still fully faded or
-        // a scrolling destination is still at its first hidden edge. The
-        // controller stops at the newly-installed 60-update wait, so ordinary
-        // event time remains frozen for the rest of the transition.
+        // sprout $88:$01 runs its script in state 0. Later slots $6b:$04 and both $96 Moblins initialize
+        // before reveal. Stop at the new 60-update wait for the rest of the transition.
         UpdateFrame();
     }
 
@@ -104,7 +95,7 @@ internal sealed class MakuSproutRescueEvent :
         if (!HasState)
             return;
 
-        // Object order is sprout -> controller -> its two dynamically-created
+        // object order is sprout -> controller -> its two dynamically-created
         // Moblins -> gate opener. A lane created by an earlier owner therefore
         // receives its first update in this same interaction pass.
         _sproutRunner.AdvanceFrame();

@@ -74,7 +74,7 @@ public sealed partial class ValidationRoot
                     if(!declaredAudio&&entities.EntityAdapters<SeasonsMakuLeafRoomEntity>().Any(leaf=>
                         s.Memory.ReadWramByte(((0xd0+entities.InteractionSlots.RequireIndex(leaf))<<8)|0x7c)==1))
                     {
-                        // Audio updates separately. Declare its live channel
+                        // audio updates separately. Declare its live channel
                         // inputs to exercise the clean-US HL alias's zero branch.
                         s.Sound.WriteNativeAllocationAlias(0xc04d,0);s.Sound.WriteNativeAllocationAlias(0xc07b,1);
                         native.SetNativeByte(0xc04d,0);native.SetNativeByte(0xc07b,1);declaredAudio=true;

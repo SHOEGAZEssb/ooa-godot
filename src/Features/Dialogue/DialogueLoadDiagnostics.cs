@@ -2,7 +2,7 @@ using System.Diagnostics;
 
 namespace Oracles;
 
-// Opt-in CPU attribution. Does not advance text or force a rendered frame.
+// opt-in CPU attribution. Does not advance text or force a rendered frame.
 internal sealed class DialogueLoadDiagnostics : IDisposable
 {
     private readonly string _operation;

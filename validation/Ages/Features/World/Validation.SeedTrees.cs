@@ -273,7 +273,7 @@ public sealed partial class ValidationRoot
             "A satchel-owned seed did not begin its traced knock-off motion.");
 
         collectionManager.AdvanceEntityFrames(1.0 / 60.0, _player);
-        // Declared grounded Link lies directly below the centre nut. The
+        // declared grounded Link lies directly below the centre nut. The
         // missed catch executes SPEED_100 at angle $10 through the PART owner.
         AssertMovementPublication(collectionRuntime, 256, 0, "PART $10 seed flight");
 
@@ -306,7 +306,7 @@ public sealed partial class ValidationRoot
         RemoveChild(collectionRoot);
         collectionRoot.QueueFree();
 
-        // Duplicates do not fill the eight-entry history, and entering the
+        // duplicates do not fill the eight-entry history, and entering the
         // tree screen clears an incomplete history.
         for (int roomId = 1; roomId <= 7; roomId++)
             database.UpdateRefillState(collectionRuntime, 2, roomId);

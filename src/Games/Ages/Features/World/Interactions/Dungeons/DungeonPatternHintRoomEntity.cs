@@ -32,15 +32,15 @@ internal sealed partial class DungeonPatternHintRoomEntity : Node2D, IRoomEntity
     {
         bool active = _triggers() != 0;
         if (active == Showing) return;
-        if (active) Showing = true; // Source increments state before show writes.
+        if (active) Showing = true; // source increments state before show writes.
         foreach (var tile in _tiles)
         {
             _setTile(tile.Position,active ? tile.ShowTile : tile.RestoreTile);
-            // Both setTile and puff allocation may fail independently. The
+            // both setTile and puff allocation may fail independently. The
             // source continues to the next cell regardless of either result.
             _tryPuff(new((tile.Position & 15) * 16 + 8,(tile.Position >> 4) * 16 + 8));
         }
-        if (!active) Showing = false; // Restoration clears state after writes.
+        if (!active) Showing = false; // restoration clears state after writes.
     }
     public void SetTransitionDrawOffset(Vector2 offset) { }
 }

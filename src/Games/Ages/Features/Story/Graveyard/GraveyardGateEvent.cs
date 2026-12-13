@@ -163,7 +163,7 @@ internal sealed class GraveyardGateEvent :
         {
             StationaryDebrisEffect puff = _context.Entities.Spawn<StationaryDebrisEffect>(
                 new PuzzlePuffSpawn(position, SoundId.SndPoof));
-            // The controller precedes its newly allocated puff slots, so each
+            // the controller precedes its newly allocated puff slots, so each
             // puff receives state 0 in this same original interaction pass.
             puff.UpdateFrame();
         }

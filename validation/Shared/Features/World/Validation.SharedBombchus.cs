@@ -17,7 +17,7 @@ public sealed partial class ValidationRoot
         var tiles = (from y in Enumerable.Range(0,room.HeightInTiles) from x in Enumerable.Range(0,room.WidthInTiles)
             let point = new Vector2(x * 16 + 8,y * 16 + 8)
             select (Point:point,Tile:room.GetMetatile(point),Collision:room.GetTerrainInfo(point).Collision)).ToArray();
-        // Declared floor isolates native item dispatch from room content/AI.
+        // declared floor isolates native item dispatch from room content/AI.
         foreach (var tile in tiles) room.SetPositionTileAndCollision(tile.Point,(byte)(game == OracleGame.Ages ? 0x3a : 0x04),0,0);
         try
         {
@@ -34,7 +34,7 @@ public sealed partial class ValidationRoot
                 native[0xcc2d] = (byte)rooms.ActiveGroup; native[0xcc2e] = 0;
                 if (scenario.Target)
                 {
-                    // Declared target fields exercise capture/explosion; enemy
+                    // declared target fields exercise capture/explosion; enemy
                     // AI and explosion damage are separate regressions.
                     var target = new DeclaredBombchuTarget(new(104,64)) { Id = 0x0a };
                     entities.EnemySlots.Bind(target,0); entities.AddEntity(target);
@@ -95,7 +95,7 @@ public sealed partial class ValidationRoot
                 rooms.RuntimeState.SetField("wDisabledObjects",0); native[0xcc8a] = 0;
                 root._scene.Dialogue.ShowMessage("Bombchu pause.",player.Position.Y); native[0xcba0] = 1;
                 Step(3); root._scene.Dialogue.Close(); native[0xcba0] = 0;
-                Step(7); Step(1,true); // Existing child rejects allocation without spending another unit.
+                Step(7); Step(1,true); // existing child rejects allocation without spending another unit.
                 player.ClearNativeItemParents(); native.ClearItemParents();
                 FailIf(entities.Entities<BombchuItem>().Count != 1,$"{game}: parent clearing must retain the independent child.");
                 Step(220);
@@ -105,7 +105,7 @@ public sealed partial class ValidationRoot
                 native.ClearPhysicalItems();
                 Step(2); Step(1,true); Step(2);
             }
-            // Execute the selected clean-ROM child over every target ID. The
+            // execute the selected clean-ROM child over every target ID. The
             // declared enemy fields isolate the mask, not enemy AI or combat.
             var scan = new BraceletRom(room,new(72,64),1,0xff,game:game);
             scan.LoadSave(rooms.SaveData); scan.InitializeWalkingAnimation();

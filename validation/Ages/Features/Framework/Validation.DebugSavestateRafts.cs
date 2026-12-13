@@ -59,7 +59,7 @@ public sealed partial class ValidationRoot
                 FailIf(animation.FrameIndex != 1 || animation.RemainingUpdates != 15,
                     "Restored waiting animation must consume exactly its next native visit.");
             }
-            // Allocation/approach is proved by the native slot fixture. Begin
+            // allocation/approach is proved by the native slot fixture. Begin
             // here at its published-header boundary to isolate reconstruction.
             _entities.Clear();
             CompanionRuntimeState.Begin(_runtimeState, 0x13, new(120.75f, 88.25f), 0);

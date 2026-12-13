@@ -6,7 +6,7 @@ public sealed partial class ValidationRoot
     private void CompareColoredFloorChildrenRom()
     {
         int fixture = 0;
-        foreach (int gate in new[] { 0,1,2,3 }) // Normal, text, interaction mask, full graphics queue.
+        foreach (int gate in new[] { 0,1,2,3 }) // normal, text, interaction mask, full graphics queue.
         foreach (bool batched in RomHostSchedules(fixture++))
         {
             ReinitializeGameplayForValidation(); LoadValidationRoom(4,0x79); _entities.Clear();
@@ -26,7 +26,7 @@ public sealed partial class ValidationRoot
             int indexCase = 0;
             try
             {
-                // A pending child never repeats the parent's colored-tile test.
+                // a pending child never repeats the parent's colored-tile test.
                 foreach (var test in new[] { (Tile:0xad,Next:0xae),(Tile:0xae,Next:0xaf),(Tile:0xaf,Next:0xad),
                     (Tile:0xda,Next:0xad),(Tile:0x00,Next:0x01),(Tile:0xff,Next:0x00) })
                 {
@@ -47,7 +47,7 @@ public sealed partial class ValidationRoot
                     });
                     indexCase++;
                 }
-                // Landing on the captured pre-jump tile cancels without a write.
+                // landing on the captured pre-jump tile cancels without a write.
                 byte landing = ToggleFloorRoomEntity.LinkTilePosition(_player);
                 var cancelled = new ToggleFloorTileRoomEntity(0x43,landing,0xad,() => _entities.ActiveRoom,_rooms.TrySetTile,_entities.OnSoundRequested);
                 _entities.AddEntity(cancelled);

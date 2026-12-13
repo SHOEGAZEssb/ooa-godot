@@ -23,7 +23,7 @@ public sealed partial class ValidationRoot
             }
             void Approach()
             {
-                // Start on the entrance floor, walk above the lower-right wall,
+                // start on the entrance floor, walk above the lower-right wall,
                 // then approach the musician from below.
                 _player.WarpTo(new Vector2(0x50, 0x68));
                 StepGameplayUpdates(16, Vector2.Up, ["move_up"], ["move_up"], batched);
@@ -84,7 +84,7 @@ public sealed partial class ValidationRoot
             Finish();
             FailIf(_inventory.TradeItem != 9 || _saveData.HasRoomFlag(2, 0xf5, 0x20),
                 "Missing Sea Ukulele changed inventory/room flag.");
-            // A stale value without the obtained bit must not qualify.
+            // a stale value without the obtained bit must not qualify.
             _inventory.GiveTreasure(TreasureId.TradeItem, 0x0a);
             _inventory.LoseTreasure(TreasureId.TradeItem);
             Talk(); CheckTradeItem(); Text(0x0b34, "Back in my day,"); Finish();
@@ -107,7 +107,7 @@ public sealed partial class ValidationRoot
                 "Old Zora did not grant $41:$0b and persist room flag $20.");
             Wait30(1); Text(0x0b37, "...What's that?"); Finish();
             Talk(0x0b39, "Ah! What fun!"); Finish();
-            // Room flag takes precedence over the current trade item on re-entry.
+            // room flag takes precedence over the current trade item on re-entry.
             _inventory.GiveTreasure(TreasureId.TradeItem, 0x0a);
             LoadValidationRoom(2, 0xf5);
             zora = _entities.Entities<OldZoraCharacter>().Single();

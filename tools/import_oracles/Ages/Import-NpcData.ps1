@@ -1,4 +1,4 @@
-# Resolve the first dialogue command reached by a script label, following the
+# resolve the first dialogue command reached by a script label, following the
 # common scriptjump indirection used by generic NPCs.
 function Resolve-OceanText([int]$id, [Collections.Generic.HashSet[int]]$visited) {
     return Resolve-DialogueText $id $allTexts $allTextFallthroughIds $allTextPositions $visited
@@ -54,7 +54,7 @@ function Resolve-ScriptTextId([string]$label, [Collections.Generic.HashSet[strin
     return -1
 }
 
-# Map interaction subids to the first script entry in each original script
+# map interaction subids to the first script entry in each original script
 # table. This preserves the important subid-specific dialogue without trying
 # to evaluate story-state branches during import.
 $npcTextBySubid = @{}
@@ -79,7 +79,7 @@ $npcInteractionSourcePaths += Get-ChildItem (Join-Path $Disassembly "object_code
 $npcInteractionSourcePaths += Get-ChildItem (Join-Path $Disassembly "object_code\common\interactions") -File -Filter '*.s'
 foreach ($interactionSourcePath in $npcInteractionSourcePaths) {
     $interactionNodes = @(Read-AssemblyNodes $interactionSourcePath.FullName)
-    # A few large interactions keep only a jpab trampoline in their primary
+    # a few large interactions keep only a jpab trampoline in their primary
     # file and put the implementation in interactionCodeXX_body (for example,
     # monkeyMain.s). Treat that body as the same interaction so its exact
     # subid script references can resolve dialogue too.
@@ -136,7 +136,7 @@ foreach ($interactionSourcePath in $npcInteractionSourcePaths) {
         }
         $tableIndex++
     }
-    # Some interactions select scripts in assembly rather than through a .dw
+    # some interactions select scripts in assembly rather than through a .dw
     # table. Only accept references whose labels identify their subid; never
     # assign an unrelated "first text" to every instance of the interaction.
     foreach ($node in $interactionNodes) {
@@ -167,7 +167,7 @@ foreach ($interactionSourcePath in $npcInteractionSourcePaths) {
     }
 }
 
-# Room 1:83's INTERAC_MISC_MAN $41:$00 uses the first entry in
+# room 1:83's INTERAC_MISC_MAN $41:$00 uses the first entry in
 # miscMan.s:@scriptTable, but the generic table-name heuristic does not infer
 # the subid from the non-subid-qualified manOutsideD2Script label. Pin the
 # complete native initializer and its fixed generic-NPC text explicitly.
@@ -227,7 +227,7 @@ $npcTextBySubid["$([int]0xd6):0"] = 0x4d23
 $npcTextBySubid["$([int]0x3b):6"] = 0x4d19
 $npcTextBySubid["$([int]0xcd):0"] = 0x4d0f
 
-# Parse the interaction graphics table, including pointer-backed subid data.
+# parse the interaction graphics table, including pointer-backed subid data.
 $interactionDataPath = Join-Path $Disassembly "data\ages\interactionData.s"
 $interactionGraphics = @{}
 $interactionPointers = @{}
@@ -255,7 +255,7 @@ foreach ($node in Read-AssemblyMacroInvocations `
     }
 }
 
-# Each subid label begins a view at its current entry. This preserves stacked
+# each subid label begins a view at its current entry. This preserves stacked
 # aliases and aliases embedded partway through a larger table.
 $subidAliases = [Collections.Generic.List[object]]::new()
 $subidEntries = [Collections.Generic.List[object]]::new()
@@ -320,7 +320,7 @@ foreach ($line in Read-ImportLines (Join-Path $Disassembly "data\ages\objectGfxH
     }
 }
 
-# Resolve animation indices through the original pointer tables. Animation
+# resolve animation indices through the original pointer tables. Animation
 # frame byte 1 is a byte offset into the interaction's OAM pointer table (the
 # engine adds it directly before reading a word), not a sprite-sheet column.
 $interactionAnimationPath = Join-Path $Disassembly 'data/ages/interactionAnimations.s'
@@ -399,7 +399,7 @@ function Resolve-PartAnimation([int]$partId, [int]$animationIndex) {
     return Join-NpcAnimationFrames $resolvedFrames $definition.LoopStart
 }
 
-# The shared INTERAC_TREASURE OAM pointer base intentionally indexes through
+# the shared INTERAC_TREASURE OAM pointer base intentionally indexes through
 # the following labeled pointer tables for several common animation frames.
 # Preserve that contiguous ROM layout instead of truncating at the next label.
 $treasureOamPointerBase = @($interactionAnimationNodes | Where-Object {
@@ -437,7 +437,7 @@ function Resolve-TreasureAnimation([int]$animationIndex) {
     return Join-NpcAnimationFrames $resolvedFrames $definition.LoopStart
 }
 
-# The graphics record supplies the animation used before interaction state 0
+# the graphics record supplies the animation used before interaction state 0
 # runs. Interactions which immediately call interactionSetAnimation need that
 # exact initialized index in the runtime record. Parse these overrides from
 # their implementation instead of treating the graphics default as final.
@@ -474,7 +474,7 @@ if ($pastBipinSource -notmatch '(?ms)^@bipin3:.*?ld a,\$09\s+call interactionSet
 $npcInitialAnimationBySubid['40:10'] = 9
 $npcTextBySubid['40:10'] = 0x4311
 
-# Room 2:2f's INTERAC_POSTMAN $55:$00 installs postmanScript, whose first
+# room 2:2f's INTERAC_POSTMAN $55:$00 installs postmanScript, whose first
 # A-button branch opens TX_0b03. The native tail uses npcFaceLinkAndAnimate
 # until the accepted trade changes Interaction.var3f, so retain all four
 # facing animations in the placed NPC record.
@@ -491,7 +491,7 @@ if ($postmanSource -notmatch
 }
 $npcTextBySubid['85:0'] = 0x0b03
 
-# Room 1:75 contains the pre-Black Tower ensemble and two var03-selected
+# room 1:75 contains the pre-Black Tower ensemble and two var03-selected
 # hardhat workers. Pin the initial animation writes performed by the linked
 # Impa/Nayru initializers; their script lanes use all four facing animations.
 $preBlackTowerImpaSource = Read-ImportText (
@@ -527,7 +527,7 @@ if ($vasuSource -notmatch '(?ms)ld e,Interaction\.subid\s+ld a,\(de\)\s+or a\s+j
 $npcInitialAnimationBySubid['137:1'] = 1
 $npcInitialAnimationBySubid['137:6'] = 6
 
-# Room 1:57's female villager overwrites the palette loaded from interaction
+# room 1:57's female villager overwrites the palette loaded from interaction
 # data after interactionInitGraphics. Pin the full initializer and table shape
 # so the ordinary NPC row receives the final OAM palette used for drawing.
 $room157VillagerSource = Read-ImportText (
@@ -546,7 +546,7 @@ $npcPaletteBySubid = @{
     # interactionInitGraphics.
     '67:1' = 3
     '67:2' = 3
-    # The second ring-help book increments the palette loaded by
+    # the second ring-help book increments the palette loaded by
     # interactionInitGraphics before selecting its script.
     '229:1' = 2
     # INTERAC_LINKED_GAME_GHINI overwrites oamFlags with `$02 after
@@ -563,7 +563,7 @@ if ($palaceSoldierSource -notmatch '(?ms)^soldierSubid04:.*?Interaction\.oamFlag
 }
 $npcInitialAnimationBySubid['64:11'] = 1
 
-# Room 1:58's late-story Impa and Nayru select their fixed text in assembly
+# room 1:58's late-story Impa and Nayru select their fixed text in assembly
 # before entering a generic NPC script. Preserve those selections and their
 # directional facing behavior instead of leaving the positioned records at the
 # TX_0000/can-face fallback used for unresolved controllers.
@@ -756,7 +756,7 @@ for ($index = 0; $index -lt 3; $index++) {
 }
 foreach ($subid in @(2,3,4)) { $npcInitialAnimationBySubid["154`:$subid"] = 2 }
 
-# Every visible character row is denied the generic adapter unless its exact
+# every visible character row is denied the generic adapter unless its exact
 # source placement has a traced production owner. This prevents a newly added
 # native or cutscene-only interaction from becoming a solid idle NPC merely
 # because npcInteractionIds supplies graphics for it.
@@ -1019,7 +1019,7 @@ foreach ($key in @('5:c3:66:06:00','5:c3:66:06:01','5:c3:66:05:02',
 [void]$eventOwnedNpcImplementationKeys.Add('3:ed:5f:80:00')
 [void]$eventOwnedNpcImplementationKeys.Add('3:ed:c9:80:00')
 
-# The Mystery Seeds palace scripts share one ordered native event owner.
+# the Mystery Seeds palace scripts share one ordered native event owner.
 # Keep the placed slots available even when their initial story gate deletes
 # an actor; the event resolves soldierCheckBeatD6 and GLOBALFLAG_0b live.
 foreach ($key in @('1:16:40:04:00','1:16:40:06:00',
@@ -1234,7 +1234,7 @@ function New-NpcDataRow(
     return "$group`t$($room.ToString('x2'))`t$($id.ToString('x2'))`t$($subid.ToString('x2'))`t$($y.ToString('x2'))`t$($x.ToString('x2'))`t$($var03.ToString('x2'))`t$($textId.ToString('x4'))`t$spriteName`t$($graphic.TileBase)`t$palette`t$initialAnimation`t$([int]$canFace)`t$upOam`t$rightOam`t$downOam`t$leftOam`t$encoded`t$implementation"
 }
 
-# Room object data is grouped by room label. Positioned interactions are
+# room object data is grouped by room label. Positioned interactions are
 # emitted directly. Unpositioned interactions which derive a visible actor's
 # position from save state are expanded below into mutually exclusive records.
 $birdRows = [Collections.Generic.List[string]]::new()
@@ -1245,7 +1245,7 @@ for ($subid = 0; $subid -lt 10; $subid++) {
     if (-not $allTexts.ContainsKey($textId) -or $birdAnimations.Count -ne 4 -or $birdAnimations.Contains('')) {
         throw "knowItAllBird `$$($subid.ToString('x2')) has missing tutorial text or animation."
     }
-    # These twenty messages have no calls, jumps, or text fallthrough.
+    # these twenty messages have no calls, jumps, or text fallthrough.
     foreach ($id in @($textId, (0x3200 + $subid))) {
         if ($allTexts[$id] -match '\\(call|jump)\(' -or $allTextFallthroughIds.ContainsKey($id)) {
             throw "knowItAllBird TX_$($id.ToString('x4')) needs explicit text control-flow resolution."
@@ -1522,7 +1522,7 @@ $tingleAnimationRows.Add(
 $tingleAnimationRows.Add(
     "sparkle`t$tingleSparkleAnimationIndex`t$tingleSparkleAnimation`tinteractionAnimations.s:interaction84Animations")
 
-# The upgrade's wait has a separate $84:$04 child at Link's captured Y/X.
+# the upgrade's wait has a separate $84:$04 child at Link's captured Y/X.
 $tingleUpgradeHelperSource = Read-ImportText (
     Join-Path $Disassembly 'scripts\ages\scriptHelper.s')
 $tingleGlowGraphic = $interactionGraphics['132:4']
@@ -1749,17 +1749,9 @@ if ($miscMan2Source -notmatch '(?ms)^@subid0:\s+call checkInteractionState\s+jr 
     throw 'Rooms 1:82/1:92/1:93/1:94 ordinary NPC native behavior changed.'
 }
 
-# PART_SWITCH $05, PART_BUTTON $09, the buttons' trigger-chest consumers
-# $20:$00/$21:$17, INTERAC_DUNGEON_STUFF's falling-key/enemy-clear rewards
-# $12:$01/$02, the
-# trigger-controlled and enemy-controlled shutter variants of
-# INTERAC_DOOR_CONTROLLER $1e:$04-$0b, and INTERAC_PUSHBLOCK_TRIGGER $13:$01
-# form reusable dungeon mechanisms around wActiveTriggers and wNumEnemies.
-# Export every supported direct placement in source order; rooms 4:08, 4:09,
-# 4:0b, and 4:0c are the canonical button-chest, button-door, combat-door, and
-# trigger-before-door cases. Spirit's Grave room 4:1e and Wing Dungeon room
-# 4:39 already import their $12:$01 placements through their source-ordered
-# dungeon object tables, so the shared table must not duplicate those owners.
+# preserve source order across switches, buttons, rewards, shutters and push triggers sharing
+# wActiveTriggers and wNumEnemies. Rooms 4:1e and 4:39 already own $12:$01 in their dungeon streams.
+# Duplicates would dispatch those rewards twice.
 $pushblockTriggerSource = Read-ImportText (
     Join-Path $Disassembly 'object_code\common\interactions\pushblockTrigger.s')
 $buttonSource = Read-ImportText (
@@ -2810,7 +2802,7 @@ function Resolve-TokayText(
             (Resolve-TokayText $jumpedId $visited)
     } elseif ($allTextFallthroughIds.ContainsKey($textId)) {
         $successorId = [int]$allTextFallthroughIds[$textId]
-        # An unterminated trailing \n is a complete text command in the ROM.
+        # an unterminated trailing \n is a complete text command in the ROM.
         # Resolve it before adjoining the successor so the runtime command
         # scanner cannot greedily consume the successor's first word.
         if ($message.EndsWith('\n', [StringComparison]::Ordinal)) {
@@ -2944,7 +2936,7 @@ for ($parameter = 0; $parameter -lt 5; $parameter++) {
     ) -join "`t"))
 }
 
-# The scent-seedling plot and southern Crescent Island entrance use the
+# the scent-seedling plot and southern Crescent Island entrance use the
 # room-flag-gated INTERAC_DECORATION `$80 family. Keep their visuals and native
 # sequences separate from the visible Tokay NPC table.
 $pirateSource = Read-ImportText (
@@ -3137,7 +3129,7 @@ if ($null -eq $wildTokayParticipantGraphic -or
     throw 'INTERAC_TOKAY `$48 no longer initializes with downward animation `$02.'
 }
 
-# The two moveleft operands are counter2 values, not pixel distances.
+# the two moveleft operands are counter2 values, not pixel distances.
 # interactionRunScript decrements first, moves only while nonzero, then
 # resumes the script on the following update.
 if ($tokaySource -notmatch '(?ms)^@initSubid0f:.*?^@initSubid10:.*?ld a,SPEED_200\s*ld \(de\),a' -or
@@ -3273,7 +3265,7 @@ foreach ($spec in $tokayHolderSpecs) {
     ) -join "`t"))
 }
 
-# Native Tokay operands and non-NPC children. Runtime never reads assembly.
+# native Tokay operands and non-NPC children. Runtime never reads assembly.
 $tokayNativeRows = [Collections.Generic.List[string]]::new()
 $tokayNativeRows.Add("# key`tvalue`tsource")
 foreach ($speed in @('020', '100', '180', '200', '300')) {
@@ -3331,7 +3323,7 @@ if ($wildTokayPatternRows.Count -ne 81) {
     throw "Expected 80 Wild Tokay random pattern rows, got $($wildTokayPatternRows.Count - 1)."
 }
 
-# Room 2:ee is Vasu Jewelers. Preserve the complete placed object order, the
+# room 2:ee is Vasu Jewelers. Preserve the complete placed object order, the
 # non-Game-Link dialogue graph, and the animations used by Vasu, both snakes,
 # and both help books. Text \call/\jump commands are assembler-time control
 # flow, so flatten them here while the complete TX table is available; inline
@@ -3408,7 +3400,7 @@ function Resolve-ShopText(
 }
 
 
-# Past room 2:5e is the normal Lynna shop. INTERAC_SHOP_ITEM $47 owns the
+# past room 2:5e is the normal Lynna shop. INTERAC_SHOP_ITEM $47 owns the
 # stock substitutions and product graphics while INTERAC_SHOPKEEPER $46 owns
 # the prompts, purchase result, and theft-prevention script. Export every item
 # reachable from this room's three placements so the runtime follows the
@@ -3482,7 +3474,7 @@ if (-not $lynnaShopRoomMatch.Success -or
     throw 'Room 2:5e Lynna shop placement, graphics, predicates, scripts, or companion state changed in the disassembly.'
 }
 
-# Hidden shop $46:$01 shares the retail handler, then switches to state 5
+# hidden shop $46:$01 shares the retail handler, then switches to state 5
 # only on re-entry with wBoughtShopItems1 low nibble complete.
 if ($mainObjectSource -notmatch '(?ms)^group2Map7eObjectData:\s+obj_Interaction \$47 \$00 \$28 \$40\s+obj_Interaction \$47 \$02 \$28 \$60\s+obj_Interaction \$47 \$15 \$28 \$80\s+obj_Interaction \$46 \$01 \$58 \$18\s+obj_End' -or
     $shopItemSource -notmatch '(?ms)TREASURE_RING_BOX.*?wRingBoxLevel.*?dec a.*?ld a,\$14' -or
@@ -3557,7 +3549,7 @@ $lynnaShopDefinitions = @(
     @(0x0f, 0x6b, 100, 0x2d, 0x0e, 0x0e23, 0x0054, 0xc643, 0x02, 0xff, 0),
     @(0x10, 0x6f, 100, 0x00, 0x01, 0x0e25, 0x0054, 0xc643, 0x04, 0xff, 0)
 )
-# Bind every exported price location to the executed Ages table, not the
+# bind every exported price location to the executed Ages table, not the
 # item's shelf coordinates or another product's otherwise identical price.
 $shopPricePositions = @(Read-AssemblyDataDirectives (
     Join-Path $Disassembly 'object_code/common/interactions/shopItem.s') '@itemPricePositions' '.dw' |
@@ -3589,7 +3581,7 @@ foreach ($advance in @(@('0e','TREASURE_GASHA_SEED','\$01','01'), @('0f','TREASU
         throw "Advance shop item `$47:`$$($advance[0]) price, reward or sold-bit source changed."
     }
 }
-# Independently bind the new records to the source table rows and purchase
+# independently bind the new records to the source table rows and purchase
 # scripts. Fail on table changes rather than retaining stale native values.
 $hiddenShopSourceRows = @(
     @('00', 'RUPEEVAL_300', 'TREASURE_RING_BOX', '02', 'wBoughtShopItems1', '01', 'ff', '0058'),
@@ -3618,7 +3610,7 @@ $lynnaShopPlacementBySubId = @{
     0x0b = @(6, 0x28, 0x44)
     0x07 = @(7, 0x28, 0x4c)
     0x08 = @(8, 0x28, 0x74)
-    # Orders 3..5 encode the second shop's three placements; the loader
+    # orders 3..5 encode the second shop's three placements; the loader
     # normalizes these to their room-local $47 object order.
     0x00 = @(3, 0x28, 0x40)
     0x02 = @(4, 0x28, 0x60)
@@ -3742,12 +3734,8 @@ $lynnaShopConstantRows = @(
     "specialobject-dimitri`t12"
 )
 
-# Past room 1:48's pickaxe worker is a native room interaction. Animation $02
-# carries one-update strike parameters which play SND_CLINK and create two
-# INTERAC_FALLING_ROCK $92:$06 dirt chips. Export the worker's script-selected
-# visuals, text, and the debris physics as one typed record. The debris has no
-# object graphics header and sets OAM flag bit 3, so tile $02 comes from the
-# fixed bank-1 spr_common_sprites sheet rather than the worker's dynamic slot.
+# in 1:48, animation $02's one-update strike plays SND_CLINK and spawns two $92:$06 chips. With no
+# graphics header and OAM bit 3 set, tile $02 comes from bank 1 spr_common_sprites.
 $room148ObjectSource = $mainObjectLines -join "`n"
 $room148WorkerSource = Read-ImportText (
     Join-Path $Disassembly 'object_code\ages\interactions\pickaxeWorker.s')
@@ -3840,12 +3828,8 @@ $room148PickaxeRows = @(
     "$room148SpriteName`t$($room148WorkerGraphic.TileBase)`t$($room148WorkerGraphic.Palette)`t$room148WorkAnimation`t$room148TalkAnimation`t$room148DebrisSpriteName`t$($room148DebrisGraphic.TileBase)`t$room148DebrisAnimation`t1b00`t$room148Text`t$([Convert]::ToInt32($room148SoundMatch.Groups['value'].Value, 16))`t2`t4`t14`t$([Convert]::ToInt32($room148SpeedMatch.Groups['value'].Value, 16))`t-192`t24`t8`t24`t$($room148PaletteLoads[0])"
 )
 
-# Dungeon entry handlers, statue-eye spawners, and miniboss portals are shared
-# native interactions. Preserve every direct placement and the source tables
-# which select their dungeon text, initial spinner state, portal destination,
-# graphics, offsets, collision, timing, and sound. This keeps room 4:24 from
-# becoming a one-room reconstruction and lets the runtime merge these records
-# with the existing ordered dungeon-mechanic stream.
+# keep direct dungeon entries, statue-eye spawners and miniboss portals in source order so the runtime can
+# merge them with dungeon mechanisms beyond room 4:24.
 $statueEyeballSource = Read-ImportText (
     Join-Path $Disassembly 'object_code\common\interactions\statueEyeball.s')
 $minibossPortalSource = Read-ImportText (
@@ -4019,7 +4003,7 @@ $dungeonSharedConstantRows = @(
     "portal-destination-parameter`t0"
 )
 
-# The lower Black Tower construction rooms share four native handlers whose
+# the lower Black Tower construction rooms share four native handlers whose
 # behavior is selected by placement var03 and the game-wide RNG. Pin the five
 # complete object streams and export the script tables, extra animation, item
 # visual, text, and timing values used by those handlers. Runtime still uses
@@ -4195,7 +4179,7 @@ $blackTowerConstantsRows = @(
     "speed-100`t40"
 )
 
-# Present indoor room 2:0e contains the stone boy and his grandmother. Both
+# present indoor room 2:0e contains the stone boy and his grandmother. Both
 # placed interactions survive across GLOBALFLAG_SAVED_NAYRU, but their native
 # initializers change position, palette, animation, dialogue, and per-update
 # facing behavior in place. Export both phases instead of approximating them
@@ -4289,12 +4273,8 @@ Write-GeneratedTable(
     (Join-Path $destination 'objects\room20e_npc_states.tsv'),
     $room20eStateRows)
 
-# Past room 1:49's three placed characters are one shared interaction: the
-# father and son play catch through wTmpcfc0.genericCutscene.cfd3 and
-# INTERAC_BALL, while D7's essence bit and D8/Veran's completion room flag
-# select the temporary stone tableau. Export every animation and dialogue
-# selected by those handlers instead of leaving the two manual A-button
-# branches with the generic TX_0000 fallback.
+# in 1:49, father and son share cfd3 and INTERAC_BALL. D7 essence and the D8/Veran room flag select the
+# stone tableau. Preserve manual A-button text for both branches to avoid fallback TX_0000.
 $room149ObjectSource = $mainObjectLines -join "`n"
 $room149BoySource = Read-ImportText (
     Join-Path $Disassembly 'object_code\ages\interactions\boy.s')
@@ -4358,7 +4338,7 @@ foreach ($textId in @(0x1442, 0x1443, 0x1712, 0x251b, 0x251d, 0x251e)) {
     $room149TextRows.Add("$($textId.ToString('x4'))`t$encoded")
 }
 
-# Rooms 2:ea and 2:eb place only INTERAC_BIPIN_BLOSSOM_FAMILY_SPAWNER
+# rooms 2:ea and 2:eb place only INTERAC_BIPIN_BLOSSOM_FAMILY_SPAWNER
 # ($ac). The controller creates Bipin, Blossom, and their child from the shared
 # stage/personality table below. Import all of its results so runtime can select
 # the original family without hard-coding either room's occupants.
@@ -4425,7 +4405,7 @@ $familyBlockRecords = [Collections.Generic.List[object]]::new()
 foreach ($line in ($familySpawnerSource -split '\r?\n')) {
     if ($line -match '^@(?<label>(?:left|right)Stage[0-9](?:_[a-z]+)?):') {
         if ($familyBlockRecords.Count -gt 0) {
-            # A label can point at the terminating byte of the preceding
+            # a label can point at the terminating byte of the preceding
             # record list (for example rightStage0 is leftStage0's `$00).
             foreach ($label in $familyBlockLabels) {
                 $familyBlocks[$label] = @($familyBlockRecords)
@@ -4663,7 +4643,7 @@ Write-GeneratedTable(
     (Join-Path $destination 'objects\nayru_house.tsv'),
     $nayruHouseRows)
 
-# Ordinary NPC scripts can replace their dialogue without replacing the room
+# ordinary NPC scripts can replace their dialogue without replacing the room
 # object. Export the complete getGameProgress_1-indexed tables used by Lynna's
 # present-day villagers so runtime save changes select the original text.
 $npcDialogueRows = [Collections.Generic.List[string]]::new()
@@ -4792,7 +4772,7 @@ Add-NpcGameProgress2DialogueTable 0x3b @(0x03, 0x04) -1 'femaleVillager.s' '@sub
 Add-NpcGameProgress2DialogueTable 0x44 @(0x04) -1 'miscMan2.s' 'pastHoboScriptTable'
 Add-NpcGameProgress2DialogueTable 0x43 @(0x01, 0x02) -1 'pastGuy.s' '@subid1And2ScriptTable'
 
-# The linked Lynna Subrosian installs one of two generic scripts at state zero.
+# the linked Lynna Subrosian installs one of two generic scripts at state zero.
 # getGameProgress_2 state $05 selects TX_1c05, state $07 selects TX_1c07.
 if ($subrosianSource -notmatch '(?ms)^subrosian_subid00:\s+call checkInteractionState\s+jr nz,@state1\s+@state0:\s+call interactionIncState\s+call interactionInitGraphics\s+call objectSetVisiblec2\s+ld a,>TX_1c00\s+call interactionSetHighTextIndex\s+call checkIsLinkedGame\s+jp z,interactionDeleteAndUnmarkSolidPosition\s+callab getGameProgress_2\s+ld a,b\s+cp \$05\s+ld hl,mainScripts\.subrosianInVillageScript_afterGotMakuSeed\s+jr z,@setScript\s+cp \$07\s+jp nz,interactionDeleteAndUnmarkSolidPosition\s+ld hl,mainScripts\.subrosianInVillageScript_postGame\s+@setScript:\s+call interactionSetScript\s+@state1:\s+call interactionRunScript\s+jp npcFaceLinkAndAnimate' -or
     $agesMainScriptSource -notmatch '(?ms)^subrosianInVillageScript_afterGotMakuSeed:\s+rungenericnpclowindex <TX_1c05.*?^subrosianInVillageScript_postGame:\s+rungenericnpclowindex <TX_1c07') {
@@ -4829,7 +4809,7 @@ foreach ($state in 0..3) {
         "45`t01`t*`tgame-progress-2`t$($state.ToString('x2'))`t*`t$($textId.ToString('x4'))`tpastOldLady.s:@subid1ScriptTable`t$encoded")
 }
 
-# Soldier subids $00/$01 both select TX_5901 once GLOBALFLAG_0b is set.
+# soldier subids $00/$01 both select TX_5901 once GLOBALFLAG_0b is set.
 # Their initial TX_5900/TX_5902 remains in each base NPC row.
 if ($agesMainScriptSource -notmatch '(?ms)^soldierSubid00Script:\s+jumpifglobalflagset \$0b, script5df5\s+rungenericnpc TX_5900\s+^script5df5:\s+rungenericnpc TX_5901\s+^soldierSubid01Script:\s+jumpifglobalflagset \$0b, script5dff\s+rungenericnpc TX_5902\s+^script5dff:\s+rungenericnpc TX_5901') {
     throw 'Soldier $40:$00/$01 GLOBALFLAG_0b dialogue selection changed in scripts.s.'
@@ -4845,7 +4825,7 @@ foreach ($soldierSubid in @(0x00, 0x01)) {
         "40`t$($soldierSubid.ToString('x2'))`t*`tglobal-flag`t0b`t*`t5901`tscripts.s:soldierSubid$($soldierSubid.ToString('x2'))Script`t$soldierPostFlagEncoded")
 }
 
-# These scripts switch text, but not behavior, when GLOBALFLAG_0b is set.
+# these scripts switch text, but not behavior, when GLOBALFLAG_0b is set.
 # Their first texts remain immutable base-row data.
 if ($agesMainScriptSource -notmatch '(?ms)^pastHobo2Script:\s+jumpifglobalflagset GLOBALFLAG_0b, \+\s+rungenericnpc TX_1620\s+^\+\s+rungenericnpc TX_1621' -or
     $agesMainScriptSource -notmatch '(?ms)^mustacheManScript:\s+jumpifglobalflagset GLOBALFLAG_0b, \+\+\s+rungenericnpclowindex <TX_0f00\s+^\+\+\s+rungenericnpclowindex <TX_0f01' -or
@@ -5141,7 +5121,7 @@ Write-GeneratedTable(
 Write-GeneratedTable(
     (Join-Path $destination 'objects\linked_secret_symbols.tsv'),
     $linkedSecretSymbolRows)
-# The same bank3 encoder generates the ending's twenty-character transfer secret.
+# the same bank3 encoder generates the ending's twenty-character transfer secret.
 # Preserve its source field order and bit widths instead of a parallel layout.
 $secretWram=Read-ImportText (Join-Path $Disassembly 'include/wram.s')
 $secretRows=[Collections.Generic.List[string]]::new();$secretRows.Add("# stream`tindex`taddress`tbits`tsource")
@@ -5202,7 +5182,7 @@ for($index=0;$index -lt $ringSpacing[0].Operands.Count;$index++) {
 }
 Write-GeneratedTable((Join-Path $destination 'objects/linked_secret_ring_spacing.tsv'),$secretRows)
 
-# State-selected position overrides remain separate from visibility and text.
+# state-selected position overrides remain separate from visibility and text.
 # INTERAC_MISC_MAN_2 $44:$04 moves only in getGameProgress_2 state $06;
 # every other living state uses its object-data position $48,$48.
 $npcPositionRows = @(
@@ -5317,12 +5297,9 @@ if ($groundTreasureRows.Count -ne 9) {
     throw "Expected eight static Heart Piece spawners, got $($groundTreasureRows.Count - 1)."
 }
 
-# INTERAC_RICKYS_GLOVE_SPAWNER $74:$00 creates the ordinary Ricky's Gloves
-# treasure only after Link has heard Ricky's explanation, before the gloves
-# have been returned, and while treasure $48 is absent. TREASURE_OBJECT_
-# RICKY_GLOVES_00 uses spawn mode $05: breaking its remembered dirt tile
-# launches it at SPEED_080 with speedZ=-$100 and gravity $10 until its bounces
-# stop, after which grab mode $01 holds it above Link with one hand.
+# $74:$00 requires Ricky's explanation, no glove return and no treasure $48. Mode $05 remembers the dirt
+# tile until broken, then launches at SPEED_080 with speedZ=-$100 and gravity $10. Grab mode $01 applies
+# after bouncing.
 $rickyGloveSpawnerSource = Read-ImportText (
     Join-Path $Disassembly 'object_code\ages\interactions\rickysGloveSpawner.s')
 $rickyWramSource = Read-ImportText (
@@ -5371,7 +5348,7 @@ Write-GeneratedTable(
     (Join-Path $destination 'objects\ground_treasures.tsv'),
     $groundTreasureRows)
 
-# Room 2:e3 contains the Bombs form of INTERAC_MISCELLANEOUS_1 $6b:$0a.
+# room 2:e3 contains the Bombs form of INTERAC_MISCELLANEOUS_1 $6b:$0a.
 # Its shared script refills wNumBombs from wMaxBombs before giveitem runs,
 # then preserves the same strict collection gate and 30-update input lease as
 # the later Cheval Rope and Flippers forms.
@@ -5426,7 +5403,7 @@ Write-GeneratedTable(
     (Join-Path $destination 'objects\room2e3_interactions.tsv'),
     $room2e3Rows)
 
-# Room 5:b6 contains the Cheval Rope form of INTERAC_MISCELLANEOUS_1
+# room 5:b6 contains the Cheval Rope form of INTERAC_MISCELLANEOUS_1
 # $6b:$0a-$0c. Its shared script loads radii $02,$02 but collects through
 # objectCheckLinkWithinDistance's strict Manhattan c=$0e gate, grants the
 # source treasure, clears the live remembered-companion ID after the held-item
@@ -5480,7 +5457,7 @@ Write-GeneratedTable(
     (Join-Path $destination 'objects\room5b6_interactions.tsv'),
     $room5b6Rows)
 
-# Room 5:bf's ordered object stream is one flippers pickup, two blocks which
+# room 5:bf's ordered object stream is one flippers pickup, two blocks which
 # consume wLever1PullDistance before the lever updates it, then INTERAC_LEVER.
 # The lever creates its graphical connection child during state 0; export that
 # child immediately after its parent so the runtime retains the same update
@@ -5603,12 +5580,8 @@ Write-GeneratedTable(
     $room5bfConstantRows)
 Export-PaletteBlock 'paletteData5958' 4 'objects\room5bf_block_palette.bin'
 
-# PART_DARK_ROOM_HANDLER $08 scans the complete 16-byte-stride large-room
-# layout and creates a permanent PART_LIGHTABLE_TORCH $06 for every unlit
-# torch metatile. INTERAC_MISCELLANEOUS_2 $dc:$00 in room 5:ed precedes that
-# handler and creates the falling Graveyard Key when exactly two torches are
-# lit, unless ROOMFLAG_ITEM already records its collection. Export these
-# placements together so the runtime can retain their source order.
+# in 5:ed, $dc:$00 checks for exactly two lit torches and a clear ROOMFLAG_ITEM before PART $08 creates
+# permanent $06 torches. Keep this order and the full 16-byte layout stride.
 $darkRoomHandlerSource = Read-ImportText (
     Join-Path $Disassembly 'object_code\common\parts\darkRoomHandler.s')
 $lightableTorchSource = Read-ImportText (
@@ -5696,7 +5669,7 @@ Write-GeneratedTable(
     (Join-Path $destination 'objects\dark_room_constants.tsv'),
     $darkRoomConstantRows)
 
-# Present room 0:45 and interior 3:fb form Troy's house pair. The exterior
+# present room 0:45 and interior 3:fb form Troy's house pair. The exterior
 # boy exists only in getGameProgress_1 state $03. Inside, Troy's first talk
 # falls through TX_2c11 into TX_2c12, whose \call($ff) is selected from
 # TX_2c13-$2c22 with one shared-RNG call. Closing that first textbox sets
@@ -5751,7 +5724,7 @@ Write-GeneratedTable(
     (Join-Path $destination 'objects\troy_house.tsv'),
     $troyHouseRows)
 
-# Room interactions frequently delete their placed NPC during state 0 based
+# room interactions frequently delete their placed NPC during state 0 based
 # on global flags or room flags. Export those predicates separately from the
 # visual NPC record. Rules in one alternative are ANDed; alternatives are
 # ORed, which preserves branches such as Mamamu's dog remaining indoors when
@@ -5937,18 +5910,18 @@ Add-NpcCurrentRoomVisibility 0x4d 0x06 -1 0 0x80 $false 'ambi.s:@initSubid06'
 Add-NpcLinkedVisibility 0x4d 0x0a -1 0 $true 'ambi.s:@initSubid0a'
 Add-NpcSpecificRoomVisibility 0x4d 0x0a -1 0 4 0xfc 0x80 $true 'ambi.s:@initSubid0a' 'wGroup4RoomFlags+$fc'
 
-# Bear subid $02 selects mutually exclusive pre/post-game actors through var03.
+# bear subid $02 selects mutually exclusive pre/post-game actors through var03.
 Add-NpcGlobalVisibility 0x5d 0x02 0 0 'GLOBALFLAG_INTRO_DONE' $true 'bear.s:@initSubid02'
 Add-NpcGlobalVisibility 0x5d 0x02 0 0 'GLOBALFLAG_FINISHEDGAME' $false 'bear.s:@initSubid02'
 Add-NpcGlobalVisibility 0x5d 0x02 0 0 'GLOBALFLAG_MAKU_TREE_SAVED' $true 'bear.s:@initSubid02'
 Add-NpcGlobalVisibility 0x5d 0x02 1 0 'GLOBALFLAG_FINISHEDGAME' $true 'bear.s:@var03IsNonzero'
 
-# The two room 0:5a monkeys are available while Impa follows Link, then their
+# the two room 0:5a monkeys are available while Impa follows Link, then their
 # state-0 initializer deletes them once the wider intro is complete.
 Add-NpcGlobalVisibility 0x39 0x02 -1 0 'GLOBALFLAG_INTRO_DONE' $false 'monkeyMain.s:@subid2Init'
 Add-NpcGlobalVisibility 0x39 0x03 -1 0 'GLOBALFLAG_INTRO_DONE' $false 'monkeyMain.s:@subid3Init'
 
-# Monkey subid $07 selects three distinct story phases through var03.
+# monkey subid $07 selects three distinct story phases through var03.
 Add-NpcGlobalVisibility 0x39 0x07 0 0 'GLOBALFLAG_FINISHEDGAME' $false 'monkeyMain.s:@subid7Init_0'
 Add-NpcGlobalVisibility 0x39 0x07 0 0 'GLOBALFLAG_SAVED_NAYRU' $true 'monkeyMain.s:@subid7Init_0'
 Add-NpcGlobalVisibility 0x39 0x07 1 0 'GLOBALFLAG_FINISHEDGAME' $true 'monkeyMain.s:@subid7Init_1'
@@ -5970,7 +5943,7 @@ Add-NpcGameProgress1Visibility 0x3f 0x01 -1 0 0x03 $true 'boy2.s:@subid1'
 Add-NpcCurrentRoomVisibility 0x3f 0x02 -1 0 0x40 $false 'boy2.s:@@state0'
 Add-NpcGlobalVisibility 0xca 0x01 -1 0 'GLOBALFLAG_FINISHEDGAME' $false 'scriptHelper.s:troySubid1Script'
 
-# Forest-fairy phases use global progress plus room $90's entrance-open flag.
+# forest-fairy phases use global progress plus room $90's entrance-open flag.
 foreach ($subid in 5..10) {
     Add-NpcGlobalVisibility 0x49 $subid -1 0 'GLOBALFLAG_WON_FAIRY_HIDING_GAME' $true 'forestFairy.s:forestFairy_subid05-0a'
     Add-NpcGlobalVisibility 0x49 $subid -1 0 'GLOBALFLAG_FOREST_UNSCRAMBLED' $true 'forestFairy.s:forestFairy_subid05-0a'
@@ -5995,7 +5968,7 @@ Add-NpcGlobalVisibility 0x72 0x00 -1 0 'GLOBALFLAG_MOBLINS_KEEP_DESTROYED' $true
 Add-NpcCurrentRoomVisibility 0x72 0x00 -1 0 0x40 $false 'kingMoblinDefeated.s:@subid0State0'
 Add-NpcGlobalVisibility 0x9c 0x00 -1 0 'GLOBALFLAG_KING_ZORA_CURED' $true 'kingZora.s:@subid0State0'
 
-# Save-gated supporting cast whose original state-0 code uses treasure,
+# save-gated supporting cast whose original state-0 code uses treasure,
 # linked-game, essence, or arbitrary save-WRAM checks.
 Add-NpcEssenceVisibility 0x31 0x07 -1 0 0x04 $true 'impaInCutscene.s:@init7' 'wEssencesObtained'
 Add-NpcLinkedVisibility 0x31 0x07 -1 0 $true 'impaInCutscene.s:@init7'
@@ -6024,7 +5997,7 @@ Add-NpcSpecificRoomVisibility 0x58 0x01 1 0 0 0x90 0x40 $false 'bank0.s:getBlack
 Add-NpcSpecificRoomVisibility 0x58 0x01 1 0 0 0xba 0x40 $true 'bank0.s:getBlackTowerProgress' 'wPresentRoomFlags+$ba'
 Add-NpcEssenceVisibility 0x58 0x02 -1 0 0x08 $false 'hardhatWorker.s:@@state0' 'wEssencesObtained'
 
-# The linked Lynna subrosian exists only for getGameProgress_2 states $05 or
+# the linked Lynna subrosian exists only for getGameProgress_2 states $05 or
 # $07. Checking the individual global flags would also admit state $06.
 Add-NpcLinkedVisibility 0x4e 0x00 -1 0 $true 'subrosian.s:subrosian_subid00'
 Add-NpcLinkedVisibility 0x4e 0x02 -1 0 $true 'scripts.s:subrosianAtGoronDanceScript_greenNpc'
@@ -6032,7 +6005,7 @@ Add-NpcGameProgress2Visibility 0x4e 0x00 -1 0 0x05 $true 'subrosian.s:subrosian_
 Add-NpcLinkedVisibility 0x4e 0x00 -1 1 $true 'subrosian.s:subrosian_subid00'
 Add-NpcGameProgress2Visibility 0x4e 0x00 -1 1 0x07 $true 'subrosian.s:subrosian_subid00'
 
-# The fourteen search/bridge carpenter records share one initializer. In an
+# the fourteen search/bridge carpenter records share one initializer. In an
 # unlinked game they exist until the bridge is built; in a linked game Zelda
 # must also have been rescued. Subid $09 deliberately bypasses these gates.
 $carpenterSubids = @(0x00, 0x01, 0x02, 0x03, 0x04,
@@ -6050,7 +6023,7 @@ Add-NpcGlobalVisibility 0x54 0x00 -1 0 'GLOBALFLAG_FINISHEDGAME' $false 'mamamuD
 Add-NpcGlobalVisibility 0x54 0x00 -1 1 'GLOBALFLAG_RETURNED_DOG' $true 'mamamuDog.s:@state0'
 Add-NpcCurrentRoomVisibility 0x54 0x00 -1 2 0x20 $false 'mamamuDog.s:@state0'
 
-# The roaming dog has one placement for each wMamamuDogLocation value. The
+# the roaming dog has one placement for each wMamamuDogLocation value. The
 # sidequest start is stored in present room $e7 flag $80; the selected screen
 # itself is transient WRAM $cde2 and is deliberately not part of the save file.
 foreach ($dogLocation in 0..3) {
@@ -6059,7 +6032,7 @@ foreach ($dogLocation in 0..3) {
     Add-NpcRuntimeEquality 0x54 0x01 $dogLocation 0 0xcde2 $dogLocation $true 'mamamuDog.s:dog_subid01' 'wMamamuDogLocation'
 }
 
-# Mutually exclusive pre/post-bombs and pre/post-game town actors.
+# mutually exclusive pre/post-bombs and pre/post-game town actors.
 Add-NpcGlobalVisibility 0x41 0x00 -1 0 'GLOBALFLAG_FINISHEDGAME' $false 'miscMan.s:@subid0'
 Add-NpcGlobalVisibility 0x41 0x00 -1 0 'GLOBALFLAG_0b' $false 'miscMan.s:@subid0'
 foreach ($miscManSubid in 1..6) {
@@ -6075,7 +6048,7 @@ Add-NpcGameProgress2SetVisibility 0x3a 0x08 -1 @(4, 5, 6, 7) 'villager.s:@initSu
 Add-NpcGameProgress2SetVisibility 0x3b 0x03 -1 @(0, 2, 3, 4, 5, 6, 7) 'femaleVillager.s:@initSubid03'
 Add-NpcGameProgress2Visibility 0x3b 0x04 -1 0 0x01 $true 'femaleVillager.s:@initSubid04'
 
-# The linked-secret old ladies share linkedNpc_checkShouldSpawn. Secret index
+# the linked-secret old ladies share linkedNpc_checkShouldSpawn. Secret index
 # $00 appears after D4; index $09 appears after D2.
 Confirm-NpcVisibilitySource 'oldLady.s:@initSubid4' 'linkedGameNpcScript'
 Confirm-NpcVisibilitySource 'oldLady.s:@initSubid5' 'linkedGameNpcScript'
@@ -6084,7 +6057,7 @@ Add-NpcEssenceVisibility 0x3d 0x04 -1 0 0x08 $true 'scriptHelper.s:@checkd4' '@c
 Add-NpcLinkedVisibility 0x3d 0x05 -1 0 $true 'scriptHelper.s:linkedNpc_checkShouldSpawn'
 Add-NpcEssenceVisibility 0x3d 0x05 -1 0 0x02 $true 'scriptHelper.s:@checkd2_2' '@checkd2_2'
 
-# Room 0:5d's Ghini is secret index `$01: linked files only, after D1.
+# room 0:5d's Ghini is secret index `$01: linked files only, after D1.
 Add-NpcLinkedVisibility 0xcb 0x00 -1 0 $true 'scriptHelper.s:linkedNpc_checkShouldSpawn'
 Add-NpcLinkedVisibility 0x66 0x0f -1 0 $true 'goron.s:goronSubid0f;scriptHelper.s:linkedNpc_checkShouldSpawn'
 Add-NpcLinkedVisibility 0x4e 0x03 -1 0 $true 'subrosian.s:subrosian_subid03;scriptHelper.s:linkedNpc_checkShouldSpawn'
@@ -6094,7 +6067,7 @@ Add-NpcLinkedVisibility 0x4e 0x04 -1 0 $true 'scriptHelper.s:linkedNpc_checkShou
 Add-NpcLinkedVisibility 0xd6 0x00 -1 0 $true 'scriptHelper.s:linkedNpc_checkShouldSpawn'
 Add-NpcEssenceVisibility 0xcb 0x00 -1 0 0x01 $true 'scriptHelper.s:@checkd1' '@checkd1'
 
-# Room 0:83's Great Fairy is secret index `$06: linked files only, after D2.
+# room 0:83's Great Fairy is secret index `$06: linked files only, after D2.
 Add-NpcLinkedVisibility 0xd5 0x00 -1 0 $true 'scriptHelper.s:linkedNpc_checkShouldSpawn'
 Add-NpcEssenceVisibility 0xd5 0x00 -1 0 0x02 $true 'scriptHelper.s:@checkd2' '@checkd2'
 
@@ -6207,7 +6180,7 @@ Add-NpcLinkedVisibility 0xad 0x08 -1 0 $true 'zelda.s:@initSubid08'
 Add-NpcGlobalVisibility 0xad 0x08 -1 0 'GLOBALFLAG_PRE_BLACK_TOWER_CUTSCENE_DONE' $true 'zelda.s:@initSubid08'
 Add-NpcGlobalVisibility 0xad 0x08 -1 0 'GLOBALFLAG_FLAME_OF_DESPAIR_LIT' $false 'zelda.s:@initSubid08'
 
-# The two placed past-guy variants exchange places when GLOBALFLAG_0b changes.
+# the two placed past-guy variants exchange places when GLOBALFLAG_0b changes.
 Add-NpcGlobalVisibility 0x43 0x00 0 0 'GLOBALFLAG_FINISHEDGAME' $false 'pastGuy.s:@subid0'
 Add-NpcGlobalVisibility 0x43 0x00 0 0 'GLOBALFLAG_0b' $false 'pastGuy.s:@subid0'
 Add-NpcGlobalVisibility 0x43 0x00 1 0 'GLOBALFLAG_FINISHEDGAME' $false 'pastGuy.s:@subid0'
@@ -6244,12 +6217,12 @@ Add-NpcGlobalVisibility 0x37 0x11 -1 0 'GLOBALFLAG_FINISHEDGAME' $true 'ralph.s:
 Add-NpcLinkedVisibility 0x37 0x12 -1 0 $true 'ralph.s:@initSubid12'
 Add-NpcSpecificRoomVisibility 0x37 0x12 -1 0 4 0xfc 0x80 $true 'ralph.s:@initSubid12' 'wGroup4RoomFlags + (<ROOM_AGES_4fc)'
 
-# Stone rabbits exist only after D7/Jabu and before room 4:fc records Veran's
+# stone rabbits exist only after D7/Jabu and before room 4:fc records Veran's
 # defeat. Their native state is static push/priority behavior with no script.
 Add-NpcEssenceVisibility 0x4b 0x06 -1 0 0x40 $true 'rabbitMain.s:@initSubid6' 'wEssencesObtained'
 Add-NpcSpecificRoomVisibility 0x4b 0x06 -1 0 4 0xfc 0x80 $false 'rabbitMain.s:@initSubid6' 'wGroup4RoomFlags+$fc'
 
-# Soldier $00/$01 variants swap on GLOBALFLAG_0b; all disappear post-game.
+# soldier $00/$01 variants swap on GLOBALFLAG_0b; all disappear post-game.
 foreach ($soldierSubid in @(0x00, 0x01)) {
     Add-NpcGlobalVisibility 0x40 $soldierSubid 0 0 'GLOBALFLAG_FINISHEDGAME' $false 'soldier.s:soldierSubid00'
     Add-NpcGlobalVisibility 0x40 $soldierSubid 0 0 'GLOBALFLAG_0b' $false 'soldier.s:soldierSubid00'
@@ -6287,7 +6260,7 @@ Write-GeneratedTable(
     (Join-Path $destination 'objects\npc_visibility.tsv'),
     $npcVisibilityRows)
 
-# Initial Nayru cutscene in present room $39. The room contains the unpositioned
+# initial Nayru cutscene in present room $39. The room contains the unpositioned
 # INTERAC_MISCELLANEOUS_1 $6b:$01 controller; it creates the seven actors in
 # objectData.nayruAndAnimalsInIntro while GLOBALFLAG_INTRO_DONE is clear. Export
 # those dynamic actors (plus the ghost/human Veran and aftermath actors) with
@@ -6405,7 +6378,7 @@ Write-GeneratedTable(
     (Join-Path $destination 'cutscenes\nayru_intro_actors.tsv'),
     $nayruActorRows)
 
-# The three visions after TX_5607 are not ordinary loads of these rooms. The
+# the three visions after TX_5607 are not ordinary loads of these rooms. The
 # singing handler indexes objectTable2, runs those interactions until one writes
 # $ff to cfdf, and only then advances to the next room. Export the room order,
 # exact interaction lifetime, and the ten-entry monkey initializer table used by
@@ -6547,7 +6520,7 @@ if ($part27Frames.Count -ne 9 -or $part27Duration -ne 20 -or
 [void]$npcSpriteNames.Add('spr_projectiles_2')
 $nayruEffectRows = @(
     "# name`tsprite`ttile-base`tpalette`tduration`tspeed`tangle`tsway`tvelocity-x-fixed`tvelocity-y-fixed`tanimation",
-    # Subid $01 loads no object graphics header: it reads fixed bank-1 OBJ
+    # subid $01 loads no object graphics header: it reads fixed bank-1 OBJ
     # tile $44 from spr_common_sprites. Object header $45's similarly named
     # Z/bubble/exclamation sheet belongs to the boy and is not this VRAM bank.
     "MusicNote`tspr_common_sprites`t68`t1`t70`t0.375`t3`t1`t$noteVelocityXFixed`t$noteVelocityYFixed`t$nayruMusicNoteAnimation",
@@ -6641,7 +6614,7 @@ Write-GeneratedTable(
     (Join-Path $destination 'cutscenes\nayru_intro_event.tsv'),
     $nayruEventRows)
 
-# The five audience interactions respond independently to controller signal
+# the five audience interactions respond independently to controller signal
 # $10. Preserve their counters, cardinal speeds, jump Z speeds/gravity, repeat
 # rules, and animation selections instead of treating the escape as one tween.
 if ($nayruBearSource -notmatch '(?ms)cp \$10.*?ld \(hl\),40.*?ld \(hl\),\$02.*?SPEED_100.*?ld a,\$01' -or
@@ -6660,7 +6633,7 @@ $nayruFleeRows = @(
     "Boy`t0`t2`t3c`t-384`t32`t0`t0`t0`t0`t1`t2`t0`t0`t",
     "Bird`t30`t1`t28`t-192`t32`t1`t-256`t0`t0`t0`t2`t3`t1`t"
 )
-# Clean-US monkeySubid0State1/@substate2 is $3f:$750b. rst_jumpTable
+# clean-US monkeySubid0State1/@substate2 is $3f:$750b. rst_jumpTable
 # leaves A=$0b; decrement/inc-substate preserve it until set-animation.
 # Index$0b runs beyond the nine Monkey pointers into humanoid pointer2.
 # Keep Monkey's own OAM domain, exactly as interactionSetAnimation does.
@@ -6683,10 +6656,10 @@ Write-GeneratedTable(
     (Join-Path $destination 'cutscenes\nayru_intro_flee.tsv'),
     $nayruFleeRows)
 
-# State 4 blends BG palettes 2-7 into paletteData44a8 before PALH_99 is
+# state 4 blends BG palettes 2-7 into paletteData44a8 before PALH_99 is
 # installed. Export its six exact palettes for the 32-update runtime blend.
 Export-PaletteBlock 'paletteData44a8' 24 'cutscenes\nayru_intro_dark_bg_palette.bin'
-# Following possessed Impa leaves PALH_97's two palettes in OBJ slots 6-7.
+# following possessed Impa leaves PALH_97's two palettes in OBJ slots 6-7.
 # Nayru alternates her ordinary slot 1 with slot 6 while possession takes hold.
 Export-PaletteBlock 'paletteData44d8' 4 'cutscenes\nayru_possessed_sprite_palette.bin'
 # PALH_a2 / PALH_ad install paletteData44e8 in OBJ slot 6 when the
@@ -6731,7 +6704,7 @@ Write-GeneratedTable(
 # Impa switches to the separate collapsed sheet when Veran leaves her body.
 Copy-GeneratedFile 'gfx_compressible\ages\spr_impafainted.png' 'gfx\spr_impafainted.png'
 
-# Copy every sprite sheet referenced by the extracted NPC records. The source
+# copy every sprite sheet referenced by the extracted NPC records. The source
 # keeps common and Ages graphics in separate directories, so search both.
 # INTERAC_DECORATION $80:$09/$0a: positioned fountain layers, not NPCs.
 $fountainRows = [Collections.Generic.List[string]]::new()

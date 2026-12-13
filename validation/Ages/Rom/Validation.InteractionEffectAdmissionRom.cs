@@ -38,7 +38,7 @@ public sealed partial class ValidationRoot
             var native = new SomariaRom(_saveData, seed, _currentRoom, 0, 40, 56);
             native.InitializeLinkGameplay(); native.InitializeLinkWalkingAnimation();
             FillInteractionAdmissionPool(native, free);
-            // Source interval/allocation boundary in link.s, selected by the
+            // source interval/allocation boundary in link.s, selected by the
             // due counter. Native swimming motion is outside this comparison.
             native[0xffae] = 0; native[0xffaf] = 0xd0;
             byte[] caller = [0x16, 0xd0, 0x21, 7, 0xd0, 0xcd, 0xe0, 0x58, 0xc9];
@@ -72,7 +72,7 @@ public sealed partial class ValidationRoot
             _inventory.SetScriptedEquippedItems(0, 0); _player.WarpTo(new(24, 112));
             var actor = _entities.Entities<TingleRoomEntity>().Single();
             var script = _roomEvents.Get<TingleEvent>();
-            // Declare the completed Kooloo script boundary. The existing
+            // declare the completed Kooloo script boundary. The existing
             // Tingle event regression covers the ordinary offer/animation path.
             F1Set(actor, "<KoolooComplete>k__BackingField", true);
             F1Set(script, "_stage", TingleEventStage.UpgradeAnimation);
@@ -87,7 +87,7 @@ public sealed partial class ValidationRoot
             native[parentAt] = 1; native[parentAt + 1] = 0xc8;
             FillInteractionAdmissionPool(native, free);
             CallInteractionAdmissionHelper(native, (byte)(parentAt >> 8), 0x7990, 0x15);
-            // The original source parent has completed its helper. Hide that
+            // the original source parent has completed its helper. Hide that
             // staged parent while executing the real child/filler slot walk.
             native[parentAt] = 0; native.AdvanceInteractions();
             StepGameplayUpdates(1, Vector2.Zero, batched: batched);

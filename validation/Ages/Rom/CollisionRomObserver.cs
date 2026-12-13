@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-// An interaction-phase observer captures inputs after physical object movement,
+// an interaction-phase observer captures inputs after physical object movement,
 // before the actual gameplay collision pass. It owns no gameplay collision rules.
 internal sealed class CollisionRomObserver(Action observe)
     : RoomEntityAdapter<Node2D>(new Node2D(), static _ => { }, NativeObjectPool.None), IFixedRoomEntity

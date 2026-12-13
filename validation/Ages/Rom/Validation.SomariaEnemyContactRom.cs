@@ -18,7 +18,7 @@ public sealed partial class ValidationRoot
             int nativeContacts = 0;
             var observer = new CollisionRomObserver(() =>
             {
-                // The mobile room target's post-AI position and eligibility
+                // the mobile room target's post-AI position and eligibility
                 // are declared inputs. The original scan owns all contact
                 // priority, damage, recoil and invincibility publications.
                 collision.ClearObjects();
@@ -50,7 +50,7 @@ public sealed partial class ValidationRoot
                 collision[enemy + 0x2b] = unchecked((byte)target.InvincibilityCounter);
                 collision[enemy + 0x2c] = (byte)target.KnockbackAngle;
                 collision[enemy + 0x2d] = (byte)target.KnockbackCounter;
-                collision[enemy + 0x3e] = 1; // Common enemy initialization.
+                collision[enemy + 0x3e] = 1; // common enemy initialization.
                 collision[item] = 1; collision[item + 1] = 0x18;
                 collision[item + 0xb] = (byte)child.Position.Y; collision[item + 0xd] = (byte)child.Position.X;
                 collision[item + 0xf] = unchecked((byte)child.ZHigh);
@@ -107,7 +107,7 @@ public sealed partial class ValidationRoot
             int updates = 0;
             while (!block.Finished && target.Health == 9 && updates++ < 80)
             {
-                // Stage the room's mobile Keese on the descending block's
+                // stage the room's mobile Keese on the descending block's
                 // path, after it is low enough for the native Z overlap.
                 if (block.ZHigh >= -7)
                 {

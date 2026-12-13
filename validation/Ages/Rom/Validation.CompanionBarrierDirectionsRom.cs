@@ -7,7 +7,7 @@ public sealed partial class ValidationRoot
     private void CompareCompanionBarrierDirectionsRom()
     {
         var database = new CompanionBarrierDatabase(AgesGameContent.AssetRoot);
-        // Independent mainData.s placements, including the two objects in $6a.
+        // independent mainData.s placements, including the two objects in $6a.
         (int Room,int Order,int Sub,int Y,int X)[] placements = [
             (0x5c,0,5,0x40,0x98),
             (0x6a,2,4,0x08,0x58),(0x6a,3,5,0x40,0x98),
@@ -33,7 +33,7 @@ public sealed partial class ValidationRoot
         foreach (bool batch in RomHostSchedules(fixture++))
         {
             ReinitializeGameplayForValidation();
-            // Native Impa state0 suppresses her completed encounter in $6a;
+            // native Impa state0 suppresses her completed encounter in $6a;
             // keep that independent story script from owning these inputs.
             _saveData.SetRoomFlag(0,0x6a,0x40);
             CompanionRuntimeState.BeginAnimalRide(_runtimeState, _saveData,spec.Id,spec.Start,spec.Direction);

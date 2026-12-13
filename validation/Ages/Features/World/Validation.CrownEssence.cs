@@ -100,7 +100,7 @@ public partial class ValidationRoot
                 death.SetValue(_player,true);
                 try
                 {
-                    // Isolate the native object's wLinkDeathTrigger gate;
+                    // isolate the native object's wLinkDeathTrigger gate;
                     // the death cutscene/respawn route is a separate system.
                     _entities.AdvanceEntityFrames(2.0/60,_player);
                     FailIf(glow.AnimationFrame!=1 || glow.Visible,

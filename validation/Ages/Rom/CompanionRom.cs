@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-// Native bank5 species dispatch, shared collision/movement and the post-object
+// native bank5 species dispatch, shared collision/movement and the post-object
 // func_410d rider synchronization. Animation code executes normally.
 internal sealed class CompanionRom
 {
@@ -80,7 +80,7 @@ internal sealed class CompanionRom
     internal void EnterFromFlute(int direction)
     {
         WaitForMount(new(8, 8));
-        // This fixture starts with a fresh Flute slot, before Ricky's state0 initialization.
+        // this fixture starts with a fresh Flute slot, before Ricky's state0 initialization.
         this[0xd139]=0;
         this[0xd104] = 0x0c; this[0xd103] = 0;
         this[0xd108] = (byte)direction; this[0xd109] = (byte)(direction * 8);
@@ -89,7 +89,7 @@ internal sealed class CompanionRom
     internal void ThrowDimitri(Vector2 heldPosition, int z, Vector2 link, int direction, bool drop)
     {
         WaitForMount(link);
-        this[0xd100] = 3; // Retained until dimitriState2Substate2's first eligible visit.
+        this[0xd100] = 3; // retained until dimitriState2Substate2's first eligible visit.
         this[0xd104] = 2; this[0xd105] = 2; this[0xd13f] = 0xff;
         this[0xd108] = this[0xd008] = (byte)direction;
         Word(0xd10c, (int)(heldPosition.X * 256)); Word(0xd10a, (int)(heldPosition.Y * 256));
@@ -128,7 +128,7 @@ internal sealed class CompanionRom
             _rom.Call(LinkCollisionRom.Move, speed: 0x28, angle: angle);
         }
         afterLink?.Invoke();
-        // Native item slots run after both special objects; later allocations
+        // native item slots run after both special objects; later allocations
         // participate in this same pass. No collision outcomes are fabricated.
         for (int page = 0xd6; page <= 0xdf; page++)
         {
@@ -160,7 +160,7 @@ internal sealed class CompanionRom
             _rom.Call(ObjectCollisionRom.Scan, bank: 7);
             this[0xffae] = 0;
         }
-        _rom.Call(0x2b25, bank: 0); // Native object graphics tail publishes OAM/cache aliases.
+        _rom.Call(0x2b25, bank: 0); // native object graphics tail publishes OAM/cache aliases.
         _rom.Call(0x427d, bank: 1); // updateScreenShake, including shared RNG draws.
     }
 }

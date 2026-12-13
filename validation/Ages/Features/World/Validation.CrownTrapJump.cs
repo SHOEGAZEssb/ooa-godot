@@ -20,7 +20,7 @@ public sealed partial class ValidationRoot
                 StepGameplayUpdates(1, Vector2.Up);
             FailIf(!_player.TopDownAirborne || _currentRoom.GetPackedPosition(_player.Position) != 0x18,
                 "An actual feather jump must reach the original top pit border before scanning.");
-            // Complete two block destinations behind Link after takeoff.
+            // complete two block destinations behind Link after takeoff.
             // All other room probes are original walls or the pit border.
             foreach (int p in new[] { 0x28, 0x38 })
                 _currentRoom.SetPositionTileAndCollision(new(136, (p >> 4) * 16 + 8), 0x2c, 0x0f, (long)_animationTicks);

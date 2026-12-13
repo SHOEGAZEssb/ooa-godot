@@ -1,7 +1,6 @@
 namespace Oracles;
 
-// Source symbols retain their clean-US/Ages values. Keep IDs distinct from table indices,
-// masks and counters; byte-oriented asset/state APIs intentionally continue to use integers.
+/// <summary>Part dispatch IDs are independent of enemy and interaction IDs.</summary>
 public static class PartId
 {
     // constants/common/parts.s: PART_ORB

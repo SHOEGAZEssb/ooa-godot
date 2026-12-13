@@ -106,7 +106,7 @@ internal sealed partial class MinecartInteractionRoomEntity : DungeonInteraction
         {
             case 0:
                 Initialize();
-                goto case 1; // Native state zero falls through to the collision/push handler.
+                goto case 1; // native state zero falls through to the collision/push handler.
             case 1:
                 Player player = frame.Player;
                 int priority = ObjectDrawPriority.RelativeToLink(PrecisePosition.Y,

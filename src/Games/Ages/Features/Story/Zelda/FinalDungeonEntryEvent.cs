@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-// Lifecycle/fade resources for the native entrance interaction. Its timer
+// lifecycle/fade resources for the native entrance interaction. Its timer
 // and Link handoff execute exclusively in the physical $b5 interaction slot.
 internal sealed class FinalDungeonEntryEvent(RoomEventContext context, Func<bool> flash) : IRoomEntryEvent
 {

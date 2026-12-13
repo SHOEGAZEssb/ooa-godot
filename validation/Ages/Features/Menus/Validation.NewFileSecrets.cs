@@ -12,7 +12,7 @@ public sealed partial class ValidationRoot
         {
             var rom = new FrontendRom();
             rom.InitializeMenu();
-            // Bounded fileSelectMode6 commit, with the destination SRAM empty.
+            // bounded fileSelectMode6 commit, with the destination SRAM empty.
             for (int index = 0; index < 32; index++)
                 rom.SetBankByte(4, 0xd7c0 + index, index < symbols.Length && symbols[index] < 64 ? glyphs[symbols[index]] : (byte)0x20);
             rom[0xcbb3] = 6; rom[0xcbb4] = 2;
@@ -50,7 +50,7 @@ public sealed partial class ValidationRoot
                 byte[] wrongType = (byte[])symbols.Clone();
                 int offset = cipher * 4;
                 for (int index = 0; index < 20; index++) wrongType[index] ^= (byte)(codec.XorCipher[offset + index] & (index == 0 ? 7 : 63));
-                wrongType[0] ^= 4; // Type 1 has the same length and body as type 0.
+                wrongType[0] ^= 4; // type 1 has the same length and body as type 0.
                 wrongType[^1] &= 0x30;
                 wrongType[^1] |= (byte)(wrongType.Sum(value => value) & 15);
                 for (int index = 0; index < 20; index++) wrongType[index] ^= (byte)(codec.XorCipher[offset + index] & (index == 0 ? 7 : 63));
@@ -115,19 +115,19 @@ public sealed partial class ValidationRoot
                 {
                     for (int index = 0; index < slot; index++) Step(keys: 0x80);
                     Step(keys: 1); Step(); Step(keys: 0x80); Step(keys: 1);
-                    Step(keys: 1); // Initialization consumes A.
+                    Step(keys: 1); // initialization consumes A.
                     FailIf(screen.EnteredSecret.Length != 20 || screen.SelectedSlot != slot, "New-file secret lost its twenty slots or destination file.");
                 }
                 Open();
-                Step(keys: 8); Step(keys: 8); Step(); // Empty input: error, then $10-update wait.
-                Step(16, keys: 1); Step(keys: 1); // Dismissal consumes A.
+                Step(keys: 8); Step(keys: 8); Step(); // empty input: error, then $10-update wait.
+                Step(16, keys: 1); Step(keys: 1); // dismissal consumes A.
                 Step(keys: 0x80); // OK row wraps to keyboard row zero.
-                Step(6, keys: 1); // Only one A edge in a batched host frame.
+                Step(6, keys: 1); // only one A edge in a batched host frame.
                 for (int index = 0; index < 6; index++) Step(keys: 1);
                 FailIf(screen.NameEntryPosition <= 4, "Game-secret input remained clamped to five letters.");
                 Step(keys: 2); // B clears current position before moving left.
                 for (int index = 0; index < 5; index++) Step(keys: 0x80);
-                // Navigate the actual lower row to BACK and confirm through A.
+                // navigate the actual lower row to BACK and confirm through A.
                 while (screen.NameLowerChoice != 2) Step(keys: 0x10);
                 Step(keys: 1); Step(); Step();
                 FailIf(root.FileSlotExists(slot, OracleGame.Ages), "Cancelling a new-file secret wrote a save.");
@@ -201,7 +201,7 @@ public sealed partial class ValidationRoot
             Tick("inventory"); Tick("inventory"); Tick();
             FailIf(!screen.SaveErrorVisible || stored is not null || menu.CurrentPage != Page.SecretEntry,
                 "Failed new-file secret save lost the input screen or committed a file.");
-            Tick("attack"); // Dismiss the store error; retain the complete entry.
+            Tick("attack"); // dismiss the store error; retain the complete entry.
             FailIf(!screen.EnteredSecret.SequenceEqual(symbols), "Save failure discarded the entered secret.");
             Tick("inventory"); Tick(); Tick();
             FailIf(attempts != 2 || stored?.LinkName != "HERO" || menu.CurrentPage != Page.FileSelect,

@@ -6,7 +6,7 @@ public sealed partial class ValidationRoot
     private void CompareBlueFlameChestRom()
     {
         int fixture = 0;
-        foreach (int mode in new[] { 0, 1, 2, 3, 4 }) // Ordinary, collected, full pool, full queue, ignored color bits.
+        foreach (int mode in new[] { 0, 1, 2, 3, 4 }) // ordinary, collected, full pool, full queue, ignored color bits.
         foreach (bool batched in RomHostSchedules(fixture++))
         {
             ReinitializeGameplayForValidation();
@@ -86,7 +86,7 @@ public sealed partial class ValidationRoot
         foreach (bool batched in RomHostSchedules(fixture++))
         {
             ReinitializeGameplayForValidation(); LoadValidationRoom(4,0x90);
-            // Keep the actual factory's write callback while isolating cube,
+            // keep the actual factory's write callback while isolating cube,
             // enemy and incoming room producers from this handler comparison.
             var writeChest = SomariaPrivate<Action>(_entities.Entities<DungeonPuzzleChestRoomEntity>().Single(),"_queuedWrite");
             _entities.Clear();
@@ -112,7 +112,7 @@ public sealed partial class ValidationRoot
             int slot = (0xd0+_entities.InteractionSlot(chest))*256+0x40;
             rom[slot] = 1; rom[slot+1] = 0x21; rom[slot+2] = 0x12;
             rom[slot+0xb] = (byte)record.Y; rom[slot+0xd] = (byte)record.X;
-            // Declare a completed sensor write after the last outgoing pass.
+            // declare a completed sensor write after the last outgoing pass.
             // Room clearing must supersede it before this pending handler runs.
             cube.CubeColor = 0x82; rom[0xccad] = 0x82;
             _saveData.SetRoomFlag(4,0x8b,OracleSaveData.RoomFlagItem,collectedDestination);
@@ -140,13 +140,13 @@ public sealed partial class ValidationRoot
             }
             cube.CubeColor = destinationColor; rom[0xccad] = (byte)destinationColor;
             bool solved = destinationColor == 0x82 && !collectedDestination;
-            // Incoming parsing and Link scroll coordinates are excluded. The
+            // incoming parsing and Link scroll coordinates are excluded. The
             // actual host loop still exercises this outgoing handler's lifetime.
             void Step(int count = 1) => StepGameplayUpdates(count,Vector2.Zero,batched:batched,afterUpdate:() =>
             {
                 rom.AdvanceInteractions(_entities.FrameCounter);
                 if (!_transitions.ScrollActive) { rom.ClearOutgoingInteractions(); rom[0xcd00] = 1; }
-                // The isolated interaction fixture supplies the completed
+                // the isolated interaction fixture supplies the completed
                 // scroll boundary; native tile-queue work still follows it.
                 rom.AdvanceTileGraphics();
                 bool alive = rom[slot] != 0 && rom[slot+1] == 0x21;

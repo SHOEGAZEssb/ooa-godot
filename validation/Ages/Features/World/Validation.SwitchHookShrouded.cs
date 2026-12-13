@@ -108,7 +108,7 @@ public sealed partial class ValidationRoot
         foreach (bool sword in new[] { false, true })
             FailIf(Run(false, sword) != Run(true, sword), "Batched gameplay changed the Shrouded Stalfos exchange.");
 
-        // Shared state dispatch probes: scent cannot replace held state3, and
+        // shared state dispatch probes: scent cannot replace held state3, and
         // cancellation must preserve the counter/RNG while gravity runs.
         var database = new EnemyDatabase(AgesGameContent.AssetRoot);
         LoadValidationRoom(4, 0x7c);
@@ -138,7 +138,7 @@ public sealed partial class ValidationRoot
         var swordProbe = new SwordEnemyCharacter();
         swordProbe.Initialize(database.ImportedEnemy(EnemyId.SwordShroudedStalfos), _currentRoom, new(120, 104), new OracleRandom());
         swordProbe.UpdateFrame(Vector2.Zero);
-        // Use the original facing sector, which is blocked by the separate blade.
+        // use the original facing sector, which is blocked by the separate blade.
         Vector2 link = swordProbe.Position + (Vector2)(swordProbe.AnimationIndex switch {
             0 => Vector2I.Up, 1 => Vector2I.Right, 2 => Vector2I.Down, _ => Vector2I.Left }) * 32;
         swordProbe.BeginSwitchHook(link);

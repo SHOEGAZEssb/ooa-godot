@@ -6,7 +6,7 @@ public sealed partial class ValidationRoot
 {
     private void ValidateRoom3f7KnowItAllBirds()
     {
-        // Independent expectations from mainData.s and text/ages/text.yaml.
+        // independent expectations from mainData.s and text/ages/text.yaml.
         int[] order = [8, 9, 6, 7, 4, 5, 2, 3, 0, 1];
         int[] palettes = [0, 1, 2, 3, 2, 3, 1, 0, 0, 1];
         string[] topics = ["a hero's skill", "shield tactics", "the Mystical Seeds", "Bombs",
@@ -139,7 +139,7 @@ public sealed partial class ValidationRoot
                 Walk(new Vector2(expectedX == 0x18 ? 40 : 120, bird.Position.Y));
                 Open(bird);
 
-                // Native Z integrates before gravity, with no RNG while talking.
+                // native Z integrates before gravity, with no RNG while talking.
                 int z = bird.ZFixed, speed = bird.SpeedZ;
                 int idleCalls = _entities.RandomCalls;
                 int idleCounter = bird.TurnCounter;
@@ -207,7 +207,7 @@ public sealed partial class ValidationRoot
             else FailIf(!baseline.SequenceEqual(observations),
                 "3:f7 bird script/native/RNG results differ between individual and batched host updates.");
 
-            // Cancel in the accepted-choice wait; room re-entry must recreate all lanes.
+            // cancel in the accepted-choice wait; room re-entry must recreate all lanes.
             var last = birds[^1];
             Open(last);
             _dialogue.SubmitChoiceForValidation(0);

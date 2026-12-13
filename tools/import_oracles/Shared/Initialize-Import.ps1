@@ -141,7 +141,7 @@ if ($hash -ne $cleanUsHash) {
 
 $assemblySourceHost = Start-AssemblySourceHost
 $assemblyTextCache = @{}
-# Resolve tracked text by reference identity without scanning large source strings.
+# resolve tracked text by reference identity without scanning large source strings.
 $assemblyTextPaths = [Runtime.CompilerServices.ConditionalWeakTable[string,string]]::new()
 $assemblyNodeCache = @{}
 $assemblyAnimationCache = @{}
@@ -200,7 +200,7 @@ function Read-ImportLines([string]$path) {
     return $lines
 }
 
-# The supported ROM is the non-Japanese US build. Assembly source still keeps
+# the supported ROM is the non-Japanese US build. Assembly source still keeps
 # both REGION_JP branches, so consumers which parse object rows directly must
 # select the same branch rgbasm does before interpreting those rows.
 function Select-CleanUsAssemblyLines([string[]]$lines) {
@@ -430,7 +430,7 @@ function Read-AssemblyAnimationDefinitions(
             $terminalNodes[$terminalIndex]
         } else { $null }
         $nextLabelIndex = $labelIndex + 1
-        # Native streams use both a suffix (partAnimation...Loop) and a
+        # native streams use both a suffix (partAnimation...Loop) and a
         # prefix (animationLoop19e13) for internal loop anchors. These labels
         # remain independently addressable; neither starts the next stream.
         while ($nextLabelIndex -lt $labels.Count -and
@@ -445,7 +445,7 @@ function Read-AssemblyAnimationDefinitions(
             $usesLoop = $null -ne $loop -and $loop.Offset -lt $nextLabelOffset
             $end = if ($usesLoop) { $loop.Offset } else { $nextLabelOffset }
         } else {
-            # Parameter $ff is a caller signal, not an animation jump. A
+            # parameter $ff is a caller signal, not an animation jump. A
             # following loop in this same animation still controls playback
             # when the caller keeps animating (sparkle $84:$0a does).
             $usesLoop = $null -ne $loop -and

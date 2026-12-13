@@ -19,7 +19,7 @@ public sealed partial class ValidationRoot
                 int slot = holes ? index * 64 / count : index;
                 save.WriteWramByte(0xc5c0 + slot, (byte)(value | 0x40));
             }
-            // A free appraisal can leave a hole with the preceding BCD count.
+            // a free appraisal can leave a hole with the preceding BCD count.
             // The grant helper realigns and republishes that count itself.
             save.WriteWramByte(0xc6cd, 0x64);
             var inventory = new InventoryState(_treasures, save);

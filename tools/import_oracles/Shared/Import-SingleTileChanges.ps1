@@ -1,4 +1,4 @@
-# Ordered room-flag writes precede standard substitutions in both games.
+# ordered room-flag writes precede standard substitutions in both games.
 $singleTileChangeRecords = $null
 foreach ($pack in @(
     @{ Name = 'ages'; Root = $destination; Bytes = $romBytes; Symbols = $agesSymbols; Rows = 56 },

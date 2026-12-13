@@ -1,5 +1,6 @@
 
 namespace Oracles;
+/// <summary>Indexes the same imported floor layout by room ID and by floor coordinates.</summary>
 public sealed class DungeonInfo
 {
     private readonly Dictionary<int, DungeonCell> _roomCells = new();

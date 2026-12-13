@@ -20,7 +20,7 @@ public sealed partial class ValidationRoot
             rom[0xcc69] = (byte)raised;
             room.SetPositionTileAndCollision(new(40, 40), 0x2c, (byte)collision, 0);
             rom[0xce22] = (byte)collision;
-            // Sweep every pixel around all four edges of one metatile. Raw
+            // sweep every pixel around all four edges of one metatile. Raw
             // collision bytes cover every quadrant mask and special pattern.
             for (int y = 24; y < 56; y++)
             for (int x = 24; x < 56; x++)

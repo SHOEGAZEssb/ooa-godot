@@ -1,4 +1,4 @@
-# Native standard substitutions retain their selected profile owner and alias order.
+# native standard substitutions retain their selected profile owner and alias order.
 foreach ($pack in @(
     @{ Name = 'ages'; Root = $destination; Bytes = $romBytes; Symbols = $agesSymbols; Profiles = 6; Rows = 50; Selector = 'wActiveCollisions' },
     @{ Name = 'seasons'; Root = (Split-Path $previewDestination -Parent); Bytes = $seasonsRomBytes; Symbols = $seasonsSymbols; Profiles = 8; Rows = 67; Selector = 'wActiveGroup' }

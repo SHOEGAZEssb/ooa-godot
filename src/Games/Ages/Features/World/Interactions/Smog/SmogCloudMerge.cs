@@ -21,7 +21,7 @@ internal static class SmogCloudMerge
             int highBit = (a.SubId ^ b.SubId) & 0x80;
             int direction = a.WallDirection;
             var position = new Vector2(OracleObjectPosition.HighByte(a.Position.X),OracleObjectPosition.HighByte(a.Position.Y));
-            // Allocation occurs with both old slots still enabled/counted.
+            // allocation occurs with both old slots still enabled/counted.
             // Preserve the source's temporary first-subid write and second
             // deletion marker before allocating the replacement.
             a.SetMergeSubId(highBit);

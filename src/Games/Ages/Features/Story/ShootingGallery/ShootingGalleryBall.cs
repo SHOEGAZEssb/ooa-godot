@@ -129,7 +129,7 @@ internal sealed partial class ShootingGalleryBall : TransitionOffsetNode2D
             return false;
         }
 
-        // Collision writes knockbackAngle; it retains the coordinate low
+        // collision writes knockbackAngle; it retains the coordinate low
         // bytes for the next original objectApplySpeed call.
         _state = ShootingGalleryBallState.DeflectionPending;
         _angle = OracleObjectMovement.Shared.RelativeAngle(

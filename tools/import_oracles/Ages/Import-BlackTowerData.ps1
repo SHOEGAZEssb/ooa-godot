@@ -1,4 +1,4 @@
-# Room 1:75's pre-Black Tower sequence is seven synchronized interaction
+# room 1:75's pre-Black Tower sequence is seven synchronized interaction
 # lanes. Export the original per-actor scripts independently; runtime advances
 # them in placement order and preserves their cfc0/cfd0 gates.
 $preBlackTowerMainScriptPath = Join-Path $Disassembly 'scripts\ages\scripts.s'
@@ -238,7 +238,7 @@ Write-CutsceneGeneratedTable(
     (Join-Path $destination 'cutscenes\pre_black_tower_event.tsv'),
     $preBlackTowerEventRows)
 
-# Room 1:86's guard starts stage 0 of CUTSCENE_BLACK_TOWER_EXPLANATION, then
+# room 1:86's guard starts stage 0 of CUTSCENE_BLACK_TOWER_EXPLANATION, then
 # resumes at @cutsceneAftermath after the cutscene's same-room transition $0c.
 $blackTowerScriptPath = Join-Path $Disassembly 'scripts\ages\scriptHelper.s'
 $blackTowerScriptSource = Read-ImportText $blackTowerScriptPath
@@ -402,12 +402,8 @@ Write-CutsceneGeneratedTable(
     (Join-Path $destination 'cutscenes\black_tower_entrance_event.tsv'),
     $blackTowerEventRows)
 
-# Room $1:$76 contains INTERAC_MISCELLANEOUS_2 $dc:$10 rather than a visible
-# NPC. It opens the two entrance metatiles and arms a collision rectangle that
-# selects one of two hardcoded Black Tower rooms from this room's bit $01.
-# Keep the placement, state-machine inputs, flag predicate, raw warp bytes, and
-# sound tied to their disassembly definitions instead of encoding them in the
-# runtime controller.
+# in $1:$76, invisible $dc:$10 opens two entrance tiles. Contact selects one of two Black Tower warps by
+# room bit $01. Keep both raw destinations with the trigger geometry.
 $towerDoorObjectSource = Read-ImportText (
     Join-Path $Disassembly 'objects\ages\mainData.s')
 $towerDoorPlacement = [regex]::Match(

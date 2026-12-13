@@ -16,7 +16,7 @@ public sealed partial class ValidationRoot
             var native=new SomariaRom(_saveData,_random.CaptureState(),_currentRoom,0,40,104);
             int at=0xd040+_entities.InteractionSlot(actor)*256;
             native[at]=1;native[at+1]=0x59;native[at+3]=1;native[at+11]=32;native[at+13]=80;native.AdvanceInteractions();
-            // State zero actually loads scriptHelp.poeScript into$c300.
+            // state zero actually loads scriptHelp.poeScript into$c300.
             // Start after TX_0b01/wait30/var3f=1, at its original setspeed.
             FailIf(native[0xc32c]!=0x8b||native[0xc32d]!=0x28,
                 "Poe's original copied SPEED_100 command changed at$c32c.");
@@ -58,7 +58,7 @@ public sealed partial class ValidationRoot
                     _dialogue.ShowMessage("Ordinary Poe entry hold.",_player.Position.Y);native[0xcba0]=1;Step(3);_dialogue.Close();native[0xcba0]=0;
                     _runtimeState.SetWramByte(0xcc8a,2);native[0xcc8a]=2;Step(3);_runtimeState.SetWramByte(0xcc8a,0);native[0xcc8a]=0;
                     _runtimeState.SetWramByte(0xcd00,8);native[0xcd00]=8;Step(3);_runtimeState.SetWramByte(0xcd00,1);native[0xcd00]=1;
-                    // Category admission precedes this earlier actor's text.
+                    // category admission precedes this earlier actor's text.
                     // Its native showtext stream and the runtime probe have
                     // the same live script gate; Poe still animates this pass.
                     int earlier=Enumerable.Range(0,16).Select(i=>0xd040+i*256).First(i=>i!=at);
@@ -94,7 +94,7 @@ public sealed partial class ValidationRoot
             native[at]=1;native[at+1]=0x69;native[at+11]=64;native[at+13]=80;native.AdvanceInteractions();
             FailIf(native[at+0x38]!=4||owner.Behaviour!=4||owner.Database.RightCommands.Any(c=>c is CutsceneMoveCommand or CutsceneApplySpeedCommand),
                 "Rafton's departure belongs only to the Island Chart left-room stream.");
-            // Native moveright$40 at0c:$7179 and the real flag26/enable/end
+            // native moveright$40 at0c:$7179 and the real flag26/enable/end
             // tail. No synthetic post-motion wait changes counter1/counter2.
             native.Word(at+0x18,0x7179);native[at+16]=0x28;native.Word(at+10,0x4080);native.Word(at+12,0xf840);
             F1Set(owner,"_precisePosition",new Vector2(248.25f,64.5f));actor.Position=new(248,64);

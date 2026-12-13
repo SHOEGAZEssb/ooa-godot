@@ -16,7 +16,7 @@ public sealed partial class ValidationRoot
                     for(int tick=0;tick<limit&&!arrived();tick++)app.Step(1,input,batched:batched);
                     FailIf(!arrived(),$"The source key-room corridor must remain reachable: room${s.RoomId:x2}, Link{s.Link.Position}, input{input}.");
                 }
-                // The switch's actual Sword producer has native coverage.
+                // the switch's actual Sword producer has native coverage.
                 // Declare its retained bit and a mounted cart on the source rail.
                 s.Memory.SetField("wSwitchState",0x81);s.DebugTravel(4,0x0f);
                 Vector2 start=new(56,120);
@@ -51,7 +51,7 @@ public sealed partial class ValidationRoot
                     entities.Entities<MinecartInteractionRoomEntity>().Single().Position!=new Vector2(40,120),
                     $"The switched rail must dismount on $4:11's original $73 platform: room${s.RoomId:x2}, Link{s.Link.Position}, ride{s.Link.MinecartRideActive}.");
                 FailIf(s.Collision.Collides(s.Link.Position),"The key-room approach must begin on the original cart landing floor.");
-                // Cross the stone corridor through both original stairways;
+                // cross the stone corridor through both original stairways;
                 // cutting the raised floor's corner instead starts a ledge hop.
                 Walk(Vector2.Up,()=>s.Link.Position.Y<=104);
                 Walk(Vector2.Left,()=>s.Link.Position.X<=40);

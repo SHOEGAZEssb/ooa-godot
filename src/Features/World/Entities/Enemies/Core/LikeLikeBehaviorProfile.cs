@@ -17,7 +17,7 @@ internal sealed class LikeLikeBehaviorProfile(
     internal int ShieldEscapePresses => state[5].Value;
     internal int CooldownFrames => state[6].Value;
     internal int ShieldLostText => state[7].Value;
-    // Native signed counter byte: $94 advances towards zero, not down from148.
+    // native signed counter byte: $94 advances towards zero, not down from148.
     internal int ReleaseInvincibility => unchecked((sbyte)release[0].Value);
     internal IReadOnlyList<EnemyBehaviorValue> CollisionEffects => collisions;
     internal IReadOnlyList<EnemyBehaviorValue> ActiveCollisions => activeCollisions;

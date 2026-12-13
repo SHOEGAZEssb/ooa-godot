@@ -31,7 +31,7 @@ public sealed partial class ValidationRoot
             FailIf(guard.Actor.SubId != (attacking ? 0x82 : 8) || guard.DimitriCollisionMode != 0x5a ||
                 guard.DimitriCollisionType != 0x54 || guard.Actor.Health != 10,
                 "Actual tossing/attacking guard initialization must retain source identity $54 and patrol mode $5a/HP $0a.");
-            // Hold initialized enemy/part AI, retaining the original live
+            // hold initialized enemy/part AI, retaining the original live
             // collision scan. This isolates the block handoff from capture.
             _runtimeState.SetWramByte(AgesWramAddress.wDisabledObjects, 0x0c);
             var rom = new SomariaRom(_saveData, _random.CaptureState(), _currentRoom, 0, 88, 96);
@@ -51,7 +51,7 @@ public sealed partial class ValidationRoot
                     rom[0xcba0] = text ? (byte)1 : (byte)0;
                     rom[0xcc8a] = _runtimeState.ReadWramByte(AgesWramAddress.wDisabledObjects);
                     rom.Update(edge, press ? 1 : 0, _entities.FrameCounter); edge = 0;
-                    // Declared post-AI target inputs; native item state and
+                    // declared post-AI target inputs; native item state and
                     // terrain persist independently through actual handlers.
                     rom[enemy + 0xb] = (byte)guard.Actor.Position.Y;
                     rom[enemy + 0xd] = (byte)guard.Actor.Position.X;

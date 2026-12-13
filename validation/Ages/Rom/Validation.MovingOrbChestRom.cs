@@ -16,7 +16,7 @@ public partial class ValidationRoot
             var records = new SkullDungeonDatabase().GetRoomRecords(4,0x92);
             FailIf(records is not [{ Id:0x20,SubId:3,Order:0,X:40,Y:104 },{ Id:0x0b,SubId:0,Order:1,X:128,Y:72,Var03:2 }],
                 "Original room$4:$92 must order INTERAC$20:$03 before PART$0b:$00 with mask$02.");
-            // Isolate the two original puzzle owners from enemy interception.
+            // isolate the two original puzzle owners from enemy interception.
             _entities.Clear();
             var orb = new MovingOrbRoomEntity(records[1],new DungeonInteractionVisualDatabase(AgesGameContent.AssetRoot).Visual("grotto-orb"),
                 _runtimeState,_sound.PlaySound,SoundId.SndSwitch);

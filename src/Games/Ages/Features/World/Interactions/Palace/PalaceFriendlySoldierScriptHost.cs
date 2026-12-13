@@ -52,7 +52,7 @@ internal sealed class PalaceFriendlySoldierScriptHost(NpcCharacter actor, Palace
         }
         switch (handler)
         {
-            case "InitializeMotion": return; // Native SPEED_80; movement below reads the same imported speed table.
+            case "InitializeMotion": return; // native SPEED_80; movement below reads the same imported speed table.
             case "LoadText": actor.SetDialogue(record.TextId, record.Message, true); return;
             case "UnmarkSolid": actor.TimeWarpSolidMarked = false; return;
             case "DecrementCounter":

@@ -100,7 +100,7 @@ public sealed partial class ValidationRoot
         Idle(2);
         FailIf(!rooms.SaveData.IsLinkedGame || rooms.RuntimeState.ReadField("wIsLinkedGame") != 1,
             $"{game}: F1 must publish the linked switch to the file and script memory.");
-        // Older F1 slots could contain a stale live mirror.
+        // older F1 slots could contain a stale live mirror.
         rooms.RuntimeState.SetField("wIsLinkedGame", 0);
         Slot(true); Slot(false);
         var restored = root._gameplaySession!;

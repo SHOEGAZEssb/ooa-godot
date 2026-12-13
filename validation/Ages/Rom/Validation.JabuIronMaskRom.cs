@@ -13,7 +13,7 @@ public sealed partial class ValidationRoot
             var slots=_entities.EnemySlots;
             foreach(var pair in slots.OccupiedSlots().Where(pair=>pair.Entity.Node is not IronMaskCharacter).ToArray())
             {
-                // Isolate the two original placements without invoking an unrelated death/drop path.
+                // isolate the two original placements without invoking an unrelated death/drop path.
                 SomariaPrivate<List<IRoomEntity>>(_entities,"_activeEntities").Remove(pair.Entity);
                 slots.Release(pair.Entity);pair.Entity.Node.Free();
             }

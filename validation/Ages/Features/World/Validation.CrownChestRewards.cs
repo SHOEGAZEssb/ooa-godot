@@ -18,7 +18,7 @@ public sealed partial class ValidationRoot
             _saveData.SetRoomFlag(4, test.Room, OracleSaveData.RoomFlagItem, false);
             LoadValidationRoom(4, test.Room);
             Vector2 point = new((test.Position & 15) * 16 + 8, (test.Position >> 4) * 16 + 8);
-            // Isolate the reward consumer after puzzle completion. Pattern
+            // isolate the reward consumer after puzzle completion. Pattern
             // creation is checked separately by CrownPatternChests.
             if (test.Room is 0x9b or 0xa5)
                 _currentRoom.SetPositionTileAndCollision(point, 0xf1, null, (long)_animationTicks);

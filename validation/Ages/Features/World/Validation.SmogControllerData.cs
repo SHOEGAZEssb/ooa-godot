@@ -8,7 +8,7 @@ public partial class ValidationRoot
         var data = new SmogControllerDatabase();
         FailIf(data.Intro != new SmogEnemySpawn(new(0x78,0x58),0),
             "INTERAC$33 initial index$ff must advance to intro spawn$00 at $58,$78.");
-        // Independently transcribed from smogBoss.s's relative phase lists;
+        // independently transcribed from smogBoss.s's relative phase lists;
         // source order matters because one tile is written every five updates.
         int[][] expectedTiles = [
             [0x110c,0x371d,0x461d,0x471d,0x481d,0x761d,0x771d,0x781d,0x871d],

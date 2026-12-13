@@ -50,14 +50,14 @@ public partial class Player
 		if (_sideScrollSwimmingState != 0)
 		{
 			bool surfacedFromWaterLadder =
-				// Despite its name, sidescrollUpdateActiveTile writes the
+				// despite its name, sidescrollUpdateActiveTile writes the
 				// CURRENT y+$08 probe to wLastActiveTileType.
 				terrain.BelowType ==
 				(SideScrollTileType.Ladder | SideScrollTileType.Water);
 			_sideScrollSwimmingState = 0;
 			if (!surfacedFromWaterLadder)
 			{
-				// The hop writes wLinkInAir=$02 directly, bypassing the
+				// the hop writes wLinkInAir=$02 directly, bypassing the
 				// jump initializer: retain swimming speed and animation.
 				_sideScrollAirborne = true;
 				_airborneLinkAnimationMode = AirborneLinkAnimationMode.SideScrollSwim;
@@ -180,7 +180,7 @@ public partial class Player
 			ResetLinkWalkAnimation();
 		}
 
-		// The ladder-top clamp writes only Link's high Y byte. It prevents an
+		// the ladder-top clamp writes only Link's high Y byte. It prevents an
 		// upward input from crossing the top half of a ladder-top metatile
 		// until Link has reached its source-defined ninth pixel.
 		if (IsUpwardAngle(_sideScrollAngle) &&
@@ -206,7 +206,7 @@ public partial class Player
 			(terrain.ActiveType & SideScrollTileType.Ladder) != 0;
 	}
 
-	// True retains linkUpdateInAir_sidescroll's NZ return into ground movement.
+	// true retains linkUpdateInAir_sidescroll's NZ return into ground movement.
 	private bool AdvanceSideScrollAirborne(
 		Vector2 input,
 		SideScrollActiveTiles terrain,
@@ -439,9 +439,7 @@ public partial class Player
 	}
 
 	/// <summary>
-	/// Exact func_5933 angle/speed convergence used by jumping, ice, and both
-	/// swimming views. The byte counter intentionally executes when it is
-	/// equal to the interval, not one update later.
+	/// func_5933 adjusts angle and speed when the byte counter equals the interval, without an extra update.
 	/// </summary>
 	private void UpdateSideScrollVelocity(int inputAngle, bool inAir)
 	{

@@ -28,7 +28,7 @@ public sealed partial class ValidationRoot
             Vector2 target = new(72, 72);
             room.SetPositionTileAndCollision(target, tile, 0, 0);
             room.SetUnderlyingMetatile(target, floor);
-            // Stay on adjacent dry floor when Seasons replaces the target with a hole.
+            // stay on adjacent dry floor when Seasons replaces the target with a hole.
             Vector2 position = direction switch { 0 => new(72, 80), 1 => new(63, 68), 2 => new(72, 57), _ => new(80, 68) };
             player.WarpTo(position); player.Face((Vector2I)OracleObjectMath.StrictCardinalVector(direction * 8));
             inventory.GiveTreasure(TreasureId.Shovel, 0);
@@ -131,7 +131,7 @@ public sealed partial class ValidationRoot
         foreach (bool physical in new[] { false, true })
         {
             entities.Clear(); player.WarpTo(new(72, 80)); player.Face(Vector2I.Up);
-            // Isolate child cancellation from random soil rewards/enemy content.
+            // isolate child cancellation from random soil rewards/enemy content.
             room.SetPositionTileAndCollision(new(72, 72), 0xa0, 0, 0);
             app.Step(1, Vector2.Zero, held: ["attack"], pressed: ["attack"], batched: batched);
             app.Step(phase, Vector2.Zero, batched: batched);
@@ -163,7 +163,7 @@ public sealed partial class ValidationRoot
             for (int y = 16; y < 112; y += 16)
             for (int x = 16; x < 144; x += 16)
                 rooms.CurrentRoom.SetPositionTileAndCollision(new(x + 8, y + 8), floor, 0, 0);
-            // Isolate contact geometry from random soil rewards/enemy content.
+            // isolate contact geometry from random soil rewards/enemy content.
             rooms.CurrentRoom.SetPositionTileAndCollision(new(72,64),0xa0,0,0);
             player.Inventory.EquipA(TreasureId.Shovel); player.Inventory.EquipB(0);
             FailIf(!entities.TrySpawnDebugEnemy(0x32, 0, new(72, 64), out string error), error);

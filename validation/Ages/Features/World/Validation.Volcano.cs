@@ -60,7 +60,7 @@ public sealed partial class ValidationRoot
                 }
                 FailIf(quietWindows < 3 || silentUpdates < 100,
                     "$dc:$05 did not produce repeated, genuinely silent pauses over 30 seconds.");
-                // Cancellation stops new requests. The existing one-shot must
+                // cancellation stops new requests. The existing one-shot must
                 // finish naturally even when there is no next $dc:$05 entry.
                 sound.PlaySound(data.Constant("rumble"));
                 for (int update = 0; update < 61; update++) sound.Tick();
@@ -216,7 +216,7 @@ public sealed partial class ValidationRoot
         }
         finally { rock.Free(); }
 
-        // An airborne rock must draw at room Y + Z, and only presentation uses
+        // an airborne rock must draw at room Y + Z, and only presentation uses
         // camera offsets. A nonzero camera also participates in source landing arithmetic.
         random = new OracleRandom(); expectedRandom = new OracleRandom();
         expectedRandom.Next(); int value = expectedRandom.Next().Value;

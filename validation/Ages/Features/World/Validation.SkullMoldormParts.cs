@@ -24,14 +24,14 @@ public sealed partial class ValidationRoot
             Step(3);
             var head = _entities.Entities<MoldormCharacter>().Single();
             FailIf(head.Tail1Slot != 2 || head.Tail2Slot != 3, "Moldorm fixture lost source tail pages $d2/$d3.");
-            // The fixture supplies a lethal collision through the shared combat
+            // the fixture supplies a lethal collision through the shared combat
             // owner; normal ENEMY updates run the deferred death and raw writes.
             _entities.EntityAdapters<MoldormRoomEntity>().Single(owner => owner.Node == head)
                 .ApplySwordHit(head.CollisionBounds, head.Position, 0x7f, EnemyKnockbackStrength.Low, pending);
             for (int i = 0; head.KnockbackCounter > (initialized ? 1 : 0) && i < 40; i++) Step();
             FailIf(head.IsDead || head.Health != 0 || head.KnockbackCounter != (initialized ? 1 : 0),
                 "Moldorm death fixture must stop before the native death dispatch.");
-            // Allocate real part owners into the shared PART pool. Slots $d0/$d1
+            // allocate real part owners into the shared PART pool. Slots $d0/$d1
             // are controls; only the two tail-page indices receive the US writes.
             pending.Add(new KeeseFireSpawn(new Vector2(88, 80), 0));
             pending.Add(new KeeseFireSpawn(new Vector2(104, 80), 0));

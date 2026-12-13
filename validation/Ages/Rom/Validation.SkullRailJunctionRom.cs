@@ -22,7 +22,7 @@ public partial class ValidationRoot
             int exit = c.Room == 0x89 ? set ? 1 : 2 : set ? 1 : 2;
             FailIf(_currentRoom.GetMetatile(center) != tile,
                 $"Original Skull junction$4:${c.Room:x2}:${c.Position:x2} must reconstruct tile${tile:x2} from switch${switches:x2}.");
-            // Declare the mounted companion at this original junction.
+            // declare the mounted companion at this original junction.
             // Reachable push/jump/handoff and repeat boarding have separate
             // native coverage; no room geometry is changed in this fixture.
             ResetMinecartsForValidation(_runtimeState,[]);

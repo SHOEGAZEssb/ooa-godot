@@ -40,7 +40,7 @@ internal sealed partial class MovingSideScrollPlatformRoomEntity :
         Name =
             $"MovingSideScrollPlatform_{record.SubId:x2}_{position.X}_{position.Y}";
         ZIndex = ObjectDrawPriority.FixedLowPriorityZIndex;
-        // Directions $01-$03 use 48-pixel OAM layouts. The fixed 32x32
+        // directions $01-$03 use 48-pixel OAM layouts. The fixed 32x32
         // compositor clips their long axis and makes the source collision
         // radii appear oversized, so preserve the complete positioned frame.
         InitializeVisual(

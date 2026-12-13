@@ -12,7 +12,7 @@ public sealed partial class ValidationRoot
             _inventory.SetScriptedEquippedItems(0, 0); _player.WarpTo(new(40, 72)); _player.Face(Vector2I.Up);
             var sprout = _entities.Entities<VineSproutRoomEntity>().Single(); F1Retain(sprout);
             StepGameplayUpdates(1, Vector2.Zero);
-            // Explicit already-initialized resting boundary, with source room
+            // explicit already-initialized resting boundary, with source room
             // geometry and the occupied tile's real saved underlying value.
             var native = new SomariaRom(_saveData, _random.CaptureState(), _currentRoom, 0, 40, 72)
                 { HostileEnemiesEnabled = true };
@@ -40,7 +40,7 @@ public sealed partial class ValidationRoot
                     FailIf(sounds.Requests.Count(id => id == 0x71) != native.Sounds.Count(id => id == 0x71),
                         "Vine push must request its source SND_MOVEBLOCK at acceptance, not on first motion or completion.");
                 });
-            Step(15, up: true); Step(1); // Physical approach, then cancel the partial hold.
+            Step(15, up: true); Step(1); // physical approach, then cancel the partial hold.
             FailIf(sprout.PushCounter != 20 || sprout.Moving, "Vine partial push must reset when Link releases direction.");
             {
                 int priorBirths = births, priorCompletions = completions;
@@ -56,7 +56,7 @@ public sealed partial class ValidationRoot
                 FailIf(completions != priorCompletions + 1, "Vine must complete its exact source countdown and persist its new position.");
                 Step(2);
             }
-            // The next upward destination is solid in this real room. Repeat
+            // the next upward destination is solid in this real room. Repeat
             // the action after completion: both handlers must reject it,
             // preserving position/save bytes and avoiding another move cue.
             Step(60, up: true);

@@ -17,7 +17,7 @@ public sealed partial class ValidationRoot
             FailIf(record.Kind != DungeonObjectKind.OctogonInitializer || record.Id != 0x90 || record.SubId != 0x0f ||
                 record.Order != 1 || record.Predicate != DungeonObjectCondition.Always || initializer.Finished,
                 "Original mainData.s room$5:$38 must admit pending positionless INTERAC$90:$0f at source order$01 without a completion-flag gate.");
-            // Keep the actual admitted initializer and room geometry. Other
+            // keep the actual admitted initializer and room geometry. Other
             // placed enemies/parts are outside this bounded encounter-state walk.
             var active = SomariaPrivate<List<IRoomEntity>>(_entities,"_activeEntities");
             var free = typeof(RoomEntityManager).GetMethod("FreeEntity",flags)!;
@@ -45,7 +45,7 @@ public sealed partial class ValidationRoot
             }
             void AssertInitialState()
             {
-                // Independent original instruction expectations, including
+                // independent original instruction expectations, including
                 // the omitted eighth write. These do not read imported rows.
                 byte[] expected = [0,0,0xff,0x28,0x28,0x78,0xff];
                 for (int index = 0; index < expected.Length; index++)
@@ -70,7 +70,7 @@ public sealed partial class ValidationRoot
             StepGameplayUpdates(3,Vector2.Zero,batched:batched,afterUpdate:() =>
             { rom.Update(_entities.FrameCounter,_player.Position); CompareScratch("after deletion"); });
 
-            // A declared completed underwater body has published these live
+            // a declared completed underwater body has published these live
             // bytes. Room reload/clear operations must preserve the encounter;
             // no disk save or feature-owned copy participates in the handoff.
             byte[] encounter = [1,1,8,0x1e,0x73,0xa6,0x0a,1];
@@ -96,7 +96,7 @@ public sealed partial class ValidationRoot
             { rom.Update(_entities.FrameCounter,_player.Position); CompareScratch("disabled initialized objects"); });
             AssertInitialState(); _entities.InitializedObjectsDisabledSource = () => false;
 
-            // Source state zero also dispatches during scroll preload. Start
+            // source state zero also dispatches during scroll preload. Start
             // from the real room, retain its admitted pools, and compare the
             // native dispatch with wScrollMode$08 instead of event stepping.
             original[0] = 0; // parseObjectData clears $cfc0 before destination state-zero dispatch.
@@ -105,7 +105,7 @@ public sealed partial class ValidationRoot
             KeepInitializer();
             for (int address = 0xd040; address < 0xe000; address += 256) rom[address] = 0;
             rom[nativeSlot] = 1; rom[nativeSlot+1] = 0x90; rom[nativeSlot+2] = 0x0f; rom[0xcd00] = 8;
-            // Destination preload also executes the earlier INTERAC$20:$01
+            // destination preload also executes the earlier INTERAC$20:$01
             // state0 before this isolated initializer can be retained.
             int signalSlot=nativeSlot-0x100;
             rom[signalSlot]=1; rom[signalSlot+1]=0x20; rom[signalSlot+2]=1; rom[0xcc39]=0x0c;

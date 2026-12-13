@@ -88,7 +88,7 @@ internal sealed partial class DimitriCompanionRoomEntity : TransitionOffsetNode2
     private CompanionHazard _hazard;
     private bool _hazardMounted;
     private bool _retired;
-    // Typed phases read the source union, including state writes made by scripts/items.
+    // typed phases read the source union, including state writes made by scripts/items.
     private DimitriPhase _phase
     {
         get=>_retired?DimitriPhase.Finished:_runtime.SpecialObjectSlotState switch
@@ -162,7 +162,7 @@ internal sealed partial class DimitriCompanionRoomEntity : TransitionOffsetNode2
     private Player? _holder;
     public Node2D Node => this;
     public bool Finished => _retired;
-    // Construction may retain an opaque var03. Decode its dispatch only on an eligible visit.
+    // construction may retain an opaque var03. Decode its dispatch only on an eligible visit.
     public bool LinkRiding => _runtime.SpecialObjectSlotState is NativeState.Riding or NativeState.JumpingDownCliff or EatingState ||
         _runtime.SpecialObjectSlotState == CarpenterState && _runtime.ReadWramByte(0xd13c) != 0 ||
         _runtime.SpecialObjectSlotState is NativeState.FallingIntoHazard or NativeState.Dismounted or NativeState.Inactive or NativeState.Scripted &&
@@ -315,7 +315,7 @@ internal sealed partial class DimitriCompanionRoomEntity : TransitionOffsetNode2
                 if (itemPressed)
                 {
                     if (_water == 0) BeginDismount();
-                    break; // The native tail call returns even when water rejects dismounting.
+                    break; // the native tail call returns even when water rejects dismounting.
                 }
                 UpdateMovement(spawns);
                 break;
@@ -524,7 +524,7 @@ internal sealed partial class DimitriCompanionRoomEntity : TransitionOffsetNode2
     {
         Vector2 probe = position + new Vector2(0, 5);
         if (probe.X < 0 || probe.Y < 0 || probe.X >= _room.Width || probe.Y >= _room.Height) return false;
-        // Native Dimitri branches only on hazard $02 (hole); both remaining
+        // native Dimitri branches only on hazard $02 (hole); both remaining
         // hazard codes follow the swimming path.
         return _room.GetMetatile(probe) >= 0xfe || _room.GetTerrainInfo(probe).Hazard is HazardType.Water or HazardType.Lava;
     }
@@ -550,7 +550,7 @@ internal sealed partial class DimitriCompanionRoomEntity : TransitionOffsetNode2
         Vector2 before = _precisePosition;
         if (collide) SpecialObjectMovement.ApplySpeed(_runtime, ref _precisePosition, speed, _angle, _adjacentWalls = AdjacentWalls());
         else NativeObjectMovement.ApplySpeed(_runtime, ref _precisePosition, speed, _angle);
-        // Source coordinates wrap as bytes. Keep the offscreen top/left flute
+        // source coordinates wrap as bytes. Keep the offscreen top/left flute
         // entrance on the negative side of world space until it crosses zero.
         if (_phase == DimitriPhase.FluteEntering)
         {
@@ -733,7 +733,7 @@ internal sealed partial class DimitriCompanionRoomEntity : TransitionOffsetNode2
                 if (!_braceletChildMotion.Bounce(_throwing))
                 {
                     _phase = DimitriPhase.ThrownLanding;
-                    return; // Native release deletes the child without a final position copy.
+                    return; // native release deletes the child without a final position copy.
                 }
             }
             _precisePosition = OracleObjectMath.ToPixelPosition(_braceletChildMotion.GroundPosition) + fraction;

@@ -10,7 +10,7 @@ internal sealed class GoronBombStatueRoomEntity
         NpcCharacter npc, OracleRoomData room, Func<long> animationTick)
         : base(npc, npc.SetTransitionDrawOffset)
     {
-        // No collision-radius initializer runs: retain the cleared object
+        // no collision-radius initializer runs: retain the cleared object
         // radii rather than the ordinary NPC adapter's $06/$06 defaults.
         npc.SetCollisionRadii(0, 0);
         npc.SetAnimationRate(0);

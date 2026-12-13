@@ -3,7 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
-    // Arrangement only: no original-engine update observes the intermediate
+    // arrangement only: no original-engine update observes the intermediate
     // writes. The final room image is published before returning to the test.
     private void FillValidationRoom(byte tile, byte collision = 0, int? width = null, int? height = null) =>
         ConfigureValidationRoomTiles((_, _) => (tile, collision), width, height);

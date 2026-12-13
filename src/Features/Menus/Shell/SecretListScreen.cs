@@ -2,8 +2,7 @@ using System.Text;
 
 namespace Oracles;
 
-// GFXH_SECRET_LIST_MENU uses unsigned tiles and a window at Y=$60.
-// The middle $18..$5f scanlines alone use the scrolling register set.
+/// <summary>GFXH_SECRET_LIST_MENU uses unsigned tiles. Only lines $18-$5f scroll above the window at Y=$60.</summary>
 public sealed partial class SecretListScreen : Node2D
 {
     private string AssetRoot = string.Empty;
@@ -70,6 +69,7 @@ public sealed partial class SecretListScreen : Node2D
             OracleGraphicsData.LoadPalette(AssetRoot + "menu/secret_list_bg.bin", 4, 2), 32, 32);
         QueueRedraw();
     }
+    /// <inheritdoc/>
     public override void _Draw()
     {
         if (_map is null) return;

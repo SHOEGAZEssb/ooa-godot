@@ -1,11 +1,7 @@
 
 namespace Oracles;
 
-/// <summary>
-/// Game-wide owner of the original objectGetRelativeAngle and objectApplySpeed
-/// paths. Positions are unsigned wrapping 8.8 words; callers keep the precise
-/// word between updates and render its high byte.
-/// </summary>
+/// <summary>Keep both bytes of the wrapping 8.8 position between updates. Render only the high byte.</summary>
 internal sealed class OracleObjectMovement
 {
     private const int OctantCount = 8;
@@ -72,10 +68,7 @@ internal sealed class OracleObjectMovement
             velocity.YFixed / 256.0f);
     }
 
-    /// <summary>
-    /// Returns the exact SPEED_100 direction vector. This is useful for source
-    /// geometry whose radius is scaled after the original angle lookup.
-    /// </summary>
+    /// <summary>Returns the SPEED_100 vector before radius scaling.</summary>
     internal Vector2 Direction(int angle) => Delta(0x28, angle);
 
     /// <summary>
@@ -102,11 +95,7 @@ internal sealed class OracleObjectMovement
         return position.Add(velocity.YFixed, velocity.XFixed);
     }
 
-    /// <summary>
-    /// Ports bank0.objectUpdateSpeedZ_sidescroll. Positive speed probes y+$06
-    /// at x-$04 and x+$03 and returns before either position or speed changes
-    /// when a floor is found.
-    /// </summary>
+    /// <summary>On descent, floor contact at y+$06 and x-$04 or x+$03 preserves position and speed.</summary>
     internal bool UpdateSpeedZSidescroll(
         ref OracleObjectPosition position,
         ref int speedZ,
@@ -156,9 +145,8 @@ internal sealed class OracleObjectMovement
             OracleObjectPosition.HighByte(target.X));
 
     /// <summary>
-    /// Exact port of objectGetRelativeAngleWithTempVars. Adding eight before
-    /// each subtraction intentionally moves the unsigned wrap boundary to
-    /// $f8, matching the source's supported on-screen coordinate interval.
+    /// Adding eight before each subtraction moves objectGetRelativeAngleWithTempVars' unsigned wrap
+    /// boundary to $f8.
     /// </summary>
     internal int RelativeAngle(
         byte originY,
@@ -207,9 +195,7 @@ internal sealed class OracleObjectMovement
     }
 }
 
-/// <summary>
-/// An original object's unsigned wrapping Y/X 8.8 coordinate words.
-/// </summary>
+/// <summary>An original object's unsigned wrapping Y/X 8.8 coordinate words.</summary>
 internal readonly record struct OracleObjectPosition(
     ushort YFixed,
     ushort XFixed)

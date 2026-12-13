@@ -5,11 +5,8 @@ public sealed partial class ValidationRoot
 {
     private void ValidateEventNpcArrivalVisibility()
     {
-        // Independent source state-zero writes: plen.s's AnimateAsNpc tail,
-        // cheval.s/rafton.s/patch.s Visiblec2, symmetryNpc.s Visible82 and
-        // mamamuYan.s's npcFaceLinkAndAnimate tail, and carpenter.s Visiblec2.
-        // Native-adapter cases also guard the paths that already work. No
-        // script update is needed to establish visibility before arrival fades.
+        // visibility precedes script execution. plen.s uses AnimateAsNpc, cheval/rafton/patch/carpenter
+        // Visiblec2, symmetryNpc Visible82 and mamamuYan npcFaceLinkAndAnimate.
         foreach (var (group, room, id) in new[]
         {
             (3, 0xf8, 0xcc), (0, 0x25, 0x9a), (2, 0x0f, 0x6a), (2, 0x1e, 0x69),

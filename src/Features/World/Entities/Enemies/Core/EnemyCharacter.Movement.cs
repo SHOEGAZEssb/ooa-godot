@@ -21,7 +21,7 @@ public abstract partial class EnemyCharacter
         (_movementMemory ?? throw new System.InvalidOperationException(
             $"Native enemy read ${address:x4} requires the room's shared WRAM owner.")).ReadWramByte(address);
 
-    // Executed getPositionOffsetForVelocity, distinct from pure geometry and
+    // executed getPositionOffsetForVelocity, distinct from pure geometry and
     // presentation lookups. Standalone character fixtures have no room WRAM.
     internal OracleObjectVelocity MovementVelocity(int speed, int angle) =>
         NativeObjectMovement.Velocity(_movementMemory, speed, angle);

@@ -269,7 +269,7 @@ internal sealed class WingDungeonCollapseEvent : IRoomEntryEvent,
             _record.DustY + yOffset);
         StationaryDebrisEffect puff = _context.Entities.Spawn<StationaryDebrisEffect>(
             new PuzzlePuffSpawn(position, SoundId.SndPoof));
-        // The source emitter precedes its new puff slot in updateAllObjects.
+        // the source emitter precedes its new puff slot in updateAllObjects.
         puff.UpdateFrame();
     }
 

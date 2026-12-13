@@ -3,6 +3,7 @@ using System.Security;
 
 namespace Oracles;
 
+/// <summary>Explicit disk boundary for game-specific file images and their recovery copies.</summary>
 public static class OracleSaveStore
 {
     public const int SlotCount = 3;
@@ -18,6 +19,7 @@ public static class OracleSaveStore
         return OracleSaveData.CreateStandardGame(game);
     }
 
+    /// <summary>Writes one validated image to the primary file and backup, including on first save.</summary>
     public static SaveResult Save(OracleSaveData save, string path) => Save(save, path, writeBackup: true);
 
     internal static SaveResult ReadImport(string path, OracleGame game, out OracleSaveData? save)
@@ -73,6 +75,7 @@ public static class OracleSaveStore
         }
     }
 
+    /// <summary>Tries the backup if the primary is missing or invalid. Returns null when neither copy loads.</summary>
     internal static OracleSaveData? LoadSlot(int slot, OracleGame game)
     {
         string absolutePath = ProjectSettings.GlobalizePath(PathForSlot(slot, game));
@@ -83,6 +86,8 @@ public static class OracleSaveStore
         return null;
     }
 
+    /// <summary>Uses the game associated with the save and a zero-based slot.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">The slot is outside the file menu.</exception>
     public static SaveResult SaveSlot(int slot, OracleSaveData save) =>
         Save(save, PathForSlot(slot, save.Game));
 
@@ -158,7 +163,7 @@ public static class OracleSaveStore
         }
         catch (IOException)
         {
-            // A locked file remains visible in the menu and can be retried.
+            // a locked file remains visible in the menu and can be retried.
         }
         catch (UnauthorizedAccessException)
         {
@@ -173,6 +178,7 @@ public static class OracleSaveStore
 
 }
 
+/// <summary>A failed backup write can leave a valid new primary on disk.</summary>
 public readonly record struct SaveResult(bool Success, string ErrorMessage)
 {
     public static readonly SaveResult Succeeded = new(true, string.Empty);

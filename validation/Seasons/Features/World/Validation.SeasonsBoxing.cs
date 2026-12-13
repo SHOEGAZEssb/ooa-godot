@@ -10,7 +10,7 @@ public sealed partial class ValidationRoot
             var s = root._seasonsGameplay!;
             var app = new ApplicationValidationFixture(root);
             s.DebugTravel(0, 0x78);
-            s.Link.WarpTo(new(104, 68)); // Approach the gym door on tile $36.
+            s.Link.WarpTo(new(104, 68)); // approach the gym door on tile $36.
             for (int i = 0; i < 60 && !s.Transitions.IsTransitioning; i++) app.Step(1, Vector2.Up);
             FailIf(!s.Transitions.IsTransitioning, "Link must enter the gym through the $0:78 doorway.");
             SeasonsBlainoNpc? blaino = null;
@@ -66,7 +66,7 @@ public sealed partial class ValidationRoot
             ring.EnterMatch();
             rom.SetNativeByte(0xcced, 2);
 
-            // Start immediately after each attack selection. Both actors then run through recovery.
+            // start immediately after each attack selection. Both actors then run through recovery.
             Vector2[] starts = [new(80, 24), new(123, 64), new(80, 91), new(36, 64)];
             SeasonsBoxingEnemy[] actors = [fighter, glove];
             int[] traceOffsets = [4,5,6,7,9,10,11,12,13,14,15,0x14,0x15,0x24,0x25,0x26,0x27,0x31,0x32,0x33];
@@ -86,7 +86,7 @@ public sealed partial class ValidationRoot
                 {
                     if (!uppercutHit && facing == 3 && action == 5 && glove.Read(5) == 2)
                     {
-                        // The preceding post-object scan reported Link to the active uppercut.
+                        // the preceding post-object scan reported Link to the active uppercut.
                         Set(glove, 0x2a, 0x80);
                         uppercutHit = true;
                     }
@@ -113,7 +113,7 @@ public sealed partial class ValidationRoot
             }
             FailIf(!uppercutHit, "The uppercut never reached its active hit frames.");
 
-            // Isolate each target and probe both sides of the actual punch's XY and height boundaries.
+            // isolate each target and probe both sides of the actual punch's XY and height boundaries.
             foreach (var actor in actors)
             {
                 var other = actor == fighter ? (SeasonsBoxingEnemy)glove : fighter;
@@ -142,7 +142,7 @@ public sealed partial class ValidationRoot
                 }
             }
 
-            // Leave only the glove enabled and pass grounded Link across its moving hit volume.
+            // leave only the glove enabled and pass grounded Link across its moving hit volume.
             rom[0xcbca] = 0;
             rom[0xd00f] = 0;
             foreach (int mode in new[] { 0x57, 4, 0x58 }) // soft punch, lunge, hard punch
@@ -278,7 +278,7 @@ public sealed partial class ValidationRoot
                 FailIf(rom[0xc680] != 0 || rom[0xc681] != 0 || rom[0xc600 | rom[0xcfdf]] != TreasureId.Shield ||
                     rom[0xc600 | rom[0xcfde]] != TreasureId.Sword, "Blaino must stow B and A in inventory before the bell.");
 
-                // Stage the deciding ring positions or the player's menu swap, then run the native result script.
+                // stage the deciding ring positions or the player's menu swap, then run the native result script.
                 rom[0xd144] = 2; rom[0xd156] = 0x80; rom[0xd157] = 0xd2;
                 rom[0xd28b] = rom[0xd00b] = 0x40;
                 rom[0xd28d] = (byte)(resultText is 0x2306 or 0x230b ? 0x21 : 0x40);
@@ -292,7 +292,7 @@ public sealed partial class ValidationRoot
                 int wait = resultText switch { 0x2308 => 0x64f9, 0x2309 => 0x6502, _ => 0x64d9 };
                 for (int tick = 0; tick < 600 && rom.Word(0xd158) != wait; tick++)
                 {
-                    rom[0xc4ab] = 0; // Supply completed palette fades and dismissed text; decline offered rematches.
+                    rom[0xc4ab] = 0; // supply completed palette fades and dismissed text; decline offered rematches.
                     rom.InitializeNpcInteractions();
                     if (!rom.Active) continue;
                     sawResult |= rom.Word(0xcba2) == resultText + 0x400;
@@ -313,10 +313,10 @@ public sealed partial class ValidationRoot
                 rom[0xcc49] = (byte)s.Rooms.ActiveGroup;
                 rom[0xcc4c] = 0xb4;
                 rom.AddNpc(1, 0x5a, 0, 0x50, 0x40);
-                rom.InitializeNpcInteractions(); // Lobby initcollisions registers the controller once.
-                rom[(rom[0xd179] << 8) | 0x44] = 2; // The opening bell retires the lobby sprite.
+                rom.InitializeNpcInteractions(); // lobby initcollisions registers the controller once.
+                rom[(rom[0xd179] << 8) | 0x44] = 2; // the opening bell retires the lobby sprite.
                 rom.InitializeNpcInteractions();
-                // Resume at the post-fight placement helper, then at the wait after the prize.
+                // resume at the post-fight placement helper, then at the wait after the prize.
                 // Both script entries use the same live interaction and A-button list.
                 rom[0xd144] = rom[0xcced] = 3;
                 rom[0xd158] = 0xaa; rom[0xd159] = 0x64; // $0b:64aa, asm15 blainoScript_setBlainoPosition
@@ -375,7 +375,7 @@ public sealed partial class ValidationRoot
                     Vector2 input = Math.Abs(delta.Y)>5 ? new(0,Math.Sign(delta.Y)) :
                         Math.Abs(delta.X)>18 || s.Link.FacingVector!=(Vector2I)toward ? toward : Vector2.Zero;
                     Step(input,Math.Abs(delta.X)<=23 && Math.Abs(delta.Y)<=10 && (i%2)==0);
-                    // Before the first contact each engine independently advances the body, guard and RNG.
+                    // before the first contact each engine independently advances the body, guard and RNG.
                     if (i<8)
                     {
                         reference.Word(0xd00a,(int)(s.Link.PrecisePosition.Y*256)); reference.Word(0xd00c,(int)(s.Link.PrecisePosition.X*256));

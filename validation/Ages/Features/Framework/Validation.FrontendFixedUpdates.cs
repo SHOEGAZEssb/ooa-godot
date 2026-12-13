@@ -12,7 +12,7 @@ public sealed partial class ValidationRoot
         try
         {
             foreach (var root in new[] { split, batch }) root.Initialize();
-            // Exercise the host entry point: logo initialization must share
+            // exercise the host entry point: logo initialization must share
             // the same fixed scheduler as gameplay and advance sound once.
             for (int update = 0; update < 241; update++) split.AdvanceHost(1.0 / 60.0);
             batch.AdvanceHost(241.0 / 60.0);

@@ -41,7 +41,7 @@ public sealed partial class ValidationRoot
             _entities.TextActiveSource = () => paused;
             void Stage(Vector2 position)
             {
-                // Controlled post-initialization contact pose. Subsequent
+                // controlled post-initialization contact pose. Subsequent
                 // native enemy updates/status are independent, not recopied.
                 target.Position = position;
                 typeof(FireKeeseCharacter).GetProperty(nameof(FireKeeseCharacter.ZFixed), hidden)!.SetValue(target, 0);
@@ -87,7 +87,7 @@ public sealed partial class ValidationRoot
             void StartAttack()
             {
                 if (!bomb) { Stage(new(99, 66)); Step(1, press: true); return; }
-                // The real Bomb parent creates, lifts and throws the child.
+                // the real Bomb parent creates, lifts and throws the child.
                 // Freeze only enemy AI while that independent item setup runs.
                 _runtimeState.SetWramByte(AgesWramAddress.wDisabledObjects, 4);
                 Stage(new(200, 120));

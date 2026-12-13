@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-// The Maku arrival/reward actors retain independent INTERACTION dispatches.
+// the Maku arrival/reward actors retain independent INTERACTION dispatches.
 internal sealed partial class NayruRescueActorRoomEntity : CutsceneCommandHost, IRoomEntity, IFixedRoomEntity,
     IRoomEntityLifetime, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, IPlayerInteractable, IRoomBlocker
 {

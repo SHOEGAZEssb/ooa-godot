@@ -75,7 +75,7 @@ internal sealed partial class MovingPlatformRoomEntity : DungeonInteractionVisua
             Math.Abs(link.Y - Position.Y) < CollisionRadii.Y);
         if (_moving)
         {
-            // Instrument freezes moving substate 1, including its counter.
+            // instrument freezes moving substate 1, including its counter.
             // Substate 0 still decrements its wait and may select a move.
             if (_playingInstrument() != 0) return;
             Position = NativeObjectMovement.ApplySpeed(_movementMemory, ref _precisePosition, _speed, _angle);

@@ -5,7 +5,7 @@ public sealed partial class ValidationRoot
 {
     private void CompareCompanionPlacementCapacityRom()
     {
-        // Execute the original room parser, then the actual destination
+        // execute the original room parser, then the actual destination
         // preload/lifetime boundary. Occupants declare retained capacity;
         // their unrelated handlers are outside this focused comparison.
         foreach (int room in new[] {0x5c,0x89})
@@ -24,7 +24,7 @@ public sealed partial class ValidationRoot
                 native[(0xd0+slot)*256+0x40] = 2;
                 native[(0xd0+slot)*256+0x41] = 5;
             }
-            // Nonadjacent holes prove first-free allocation, rather than a
+            // nonadjacent holes prove first-free allocation, rather than a
             // room-specific offset or a reserved placeholder for a missing row.
             if (free >= 1) { occupants[0].Finished = true; native[0xd240] = 0; }
             if (free == 2) { occupants[^1].Finished = true; native[0xdf40] = 0; }

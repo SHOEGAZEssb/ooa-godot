@@ -22,7 +22,7 @@ public sealed partial class ValidationRoot
             FailIf(_player.PrecisePosition != start+new Vector2(9,0) || _collision.Collides(_player.Position),
                 "Original right-exit approach must retain nine collision-free walking updates.");
             var data = new DungeonMechanicDatabase();
-            // Declare a distant common shutter after the last object pass.
+            // declare a distant common shutter after the last object pass.
             // Its allocating producer is outside this outgoing-owner fixture;
             // pending/initialized state are the inputs at the scroll boundary.
             var source = data.GetRoomRecords(4,0x9d).Single(row => row.Id == 0x1e);
@@ -50,7 +50,7 @@ public sealed partial class ValidationRoot
             var scroll = new ScrollRom(true,1,(int)(_player.PrecisePosition.X*256),(int)(_player.PrecisePosition.Y*256),unique,sourceUnique);
             rom.SetOutgoingInteractions(); rom.ClearRoomVariables(scrolling:true); rom[0xcd00] = 8;
             rom[0xcc30] = 0xa6; rom.CopyRoom(_currentRoom);
-            // Independent mainData.s / extraData1.s interaction prefix. This
+            // independent mainData.s / extraData1.s interaction prefix. This
             // comparison isolates object dispatch/cleanup and scroll control;
             // complete incoming enemy/PART parsing, RNG and pixels are excluded.
             rom[0xd340] = 1; rom[0xd341] = 0x24; rom[0xd342] = 2; rom[0xd34b] = 4; rom[0xd34d] = 1;
@@ -109,7 +109,7 @@ public sealed partial class ValidationRoot
             var native = SomariaPrivate<FrontendRom>(rom,"_rom");
             int linkX = rom.Word(0xd00c),linkY = rom.Word(0xd00a);
             rom.Word(0xd00c,24*256); rom.Word(0xd00a,24*256); rom[0xffae] = 0;
-            byte[] caller = [0x16,0xd0,0xcd,0xc1,0x24,0xc9]; // Original objectCreatePuff/getFreeInteractionSlot.
+            byte[] caller = [0x16,0xd0,0xcd,0xc1,0x24,0xc9]; // original objectCreatePuff/getFreeInteractionSlot.
             for (int index = 0; index < caller.Length; index++) rom[0xc100+index] = caller[index];
             native.Call(0xc100,0); rom.Word(0xd00c,linkX); rom.Word(0xd00a,linkY);
             FailIf(puffSlot != (initialized ? 0xd540 : 0xd240) || rom[puffSlot] == 0 || rom[puffSlot+1] != 5,

@@ -17,7 +17,7 @@ public sealed partial class ValidationRoot
         var native = new BraceletRom(rooms.CurrentRoom,player.Position,0,0xff,game:game);
         native.LoadSave(rooms.SaveData);
         native[0xff94] = random.Rng1; native[0xff95] = random.Rng2;
-        // Stage a cleared lower slot after constructing the higher child.
+        // stage a cleared lower slot after constructing the higher child.
         // Native state-zero RNG follows physical slot order, not birth order.
         var placeholder = entities.Spawn<EmberSeedEffect>(new EmberSeedSpawn(new(72,64),Vector2I.Up,data.Ember,rooms.ActiveGroup));
         var higher = entities.Spawn<EmberSeedEffect>(new EmberSeedSpawn(new(88,64),Vector2I.Up,data.Mystery,rooms.ActiveGroup));

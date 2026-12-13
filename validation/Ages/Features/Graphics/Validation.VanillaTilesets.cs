@@ -6,7 +6,7 @@ public sealed partial class ValidationRoot
 {
     private void ValidateVanillaTilesets()
     {
-        // Independently decoded from the clean-US ROM with upstream common.py,
+        // independently decoded from the clean-US ROM with upstream common.py,
         // gfxHeaderTable $01:$69da and uniqueGfxHeaderTable $04:$5b28.
         foreach ((int id, string expected) in new (int, string)[]
         {
@@ -31,7 +31,7 @@ public sealed partial class ValidationRoot
                 $"Vanilla tileset ${id:x2} main/unique graphics composition differs from clean US.");
         }
 
-        // Hashes of master source layout files, not generated outputs. Layout
+        // hashes of master source layout files, not generated outputs. Layout
         // $20 aliases $1b in tilesetHeaders.s; tileset $34 selects that alias.
         foreach ((string path, string expected) in new (string, string)[]
         {

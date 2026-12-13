@@ -10,7 +10,7 @@ public sealed partial class ValidationRoot
             bool ages = game == OracleGame.Ages;
             var rom = ValidationRom.LoadCleanUs(game);
             var treasures = TreasureDatabase.For(OracleAssetPack.ForGame(game));
-            // Literal clean-US interaction60 tables; independent of importer symbols.
+            // literal clean-US interaction60 tables; independent of importer symbols.
             int data = ages ? 0xfe6db : 0xfe6dc;
             int animations = ages ? 0x59e41 : 0x51719;
             int pointers = ages ? 0x5af04 : 0x5284f;

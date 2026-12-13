@@ -29,7 +29,7 @@ internal sealed class BlackTowerBlockerScriptHost : NpcInteractionCommandHost
     public override void SetActorMovementAnimation(string actor, int angle, string encodedAnimation)
     {
         NpcCharacter npc = RequireActor(actor);
-        npc.SetNativeAngle(angle); // The facing helper reads this same Interaction.angle.
+        npc.SetNativeAngle(angle); // the facing helper reads this same Interaction.angle.
         npc.SetScriptAnimation(encodedAnimation);
     }
     public override void MoveActorAtSpeed(string actor, int speed, int angle)
@@ -50,5 +50,5 @@ internal sealed class BlackTowerBlockerScriptHost : NpcInteractionCommandHost
             default: throw UnsupportedCommand($"run native handler '{handler}'");
         }
     }
-    public override void ScriptEnded() { } // Native substate1 owns completion/reload.
+    public override void ScriptEnded() { } // native substate1 owns completion/reload.
 }

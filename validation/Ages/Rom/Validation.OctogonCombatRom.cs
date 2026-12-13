@@ -13,7 +13,7 @@ public sealed partial class ValidationRoot
             ReinitializeGameplayForValidation();
             _inventory.GiveTreasure(TreasureId.Flippers,0);
             _inventory.GiveTreasure(TreasureId.MermaidSuit,0);
-            // Declared encounter handoff: graphics resident, body alive in
+            // declared encounter handoff: graphics resident, body alive in
             // this layer. Native state-zero initialization still allocates
             // and updates its shell through the actual object walk.
             byte[] shared = [1,(byte)(room == 0x36 ? 0 : 1),0xff,0x28,0x28,0x78,0xff,0];
@@ -33,7 +33,7 @@ public sealed partial class ValidationRoot
             rom[0xcc08] = 0xc8; rom[0xcc0a] = 0xc9; rom[0xcc0c] = 0xca;
             rom[0xcc0e] = 0x8e; rom[0xcc10] = 0xa5;
             rom[0xcc12] = 0x8f; rom[0xcc14] = 0xa7;
-            rom[0xcc39] = 0x0c; // Both boss layers belong to present Mermaid's Cave.
+            rom[0xcc39] = 0x0c; // both boss layers belong to present Mermaid's Cave.
             for (int index = 0; index < shared.Length; index++) rom[0xcfd0+index] = shared[index];
             int p0 = 0xd080+slots.OccupiedSlots().Single().Index*256;
             rom[p0] = 1; rom[p0+1] = 0x7d; rom[p0+2] = (byte)main.Record.SubId;
@@ -90,7 +90,7 @@ public sealed partial class ValidationRoot
                     StepGameplayUpdates(80,Vector2.Left,["move_left"],["move_left"],batched,Compare);
                     StepGameplayUpdates(80,Vector2.Right,["move_right"],["move_right"],batched,Compare);
                 }
-                // Native JUST_HIT accelerates the next phase after ten HP of
+                // native JUST_HIT accelerates the next phase after ten HP of
                 // damage. Resolve the declared sword through its table scan;
                 // the gameplay loop owns the following shell/phase handoff.
                 var body = slots.OccupiedSlots().Single(pair => pair.Entity.Node == main);

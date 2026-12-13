@@ -77,7 +77,7 @@ public sealed partial class ValidationRoot
                     $"Moblin boomerang birth/fraction{fractional}/gate{gate}/update{updates}: beforePART{beforePart}/{expectedBefore}, childXY{actor?.Position}/{native.Word(at+12)/256f},{native.Word(at+10)/256f}; source birth must wait for its physical PART visit.");probes=0;
             });
             Step(1);
-            // Declare the legitimate state9 decision entry, then choose each
+            // declare the legitimate state9 decision entry, then choose each
             // route draw independently so the source accepts this throw.
             F1Set(parent,"_state",BoomerangMoblinCharacterMoblinState.Deciding);native[owner+4]=9;
             var current=_random.CaptureState();var trial=new OracleRandom();bool found=false;

@@ -40,7 +40,7 @@ internal sealed partial class RetractableTriggerChestRoomEntity : DungeonMechani
         bool active = _triggers()==_record.Parameter;
         bool chest = _room.GetMetatile(Position)==_data.ChestTile;
         if(active==chest) return;
-        // Source reads the live w3RoomLayoutBuffer on every retraction. Neither
+        // source reads the live w3RoomLayoutBuffer on every retraction. Neither
         // setTile nor createPuffAt failure cancels the remaining side effects.
         _setTile((byte)PackedPosition,active ? (byte)_data.ChestTile : _room.GetUnderlyingMetatile(Position));
         _ = _puff(Position);

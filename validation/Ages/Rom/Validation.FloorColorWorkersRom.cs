@@ -6,7 +6,7 @@ public sealed partial class ValidationRoot
     private void CompareFloorColorWorkersRom()
     {
         int fixture = 0;
-        foreach (int mode in new[] { 0,1,2,3,4 }) // Ordinary, text, interaction mask, graphics queue, full pool.
+        foreach (int mode in new[] { 0,1,2,3,4 }) // ordinary, text, interaction mask, graphics queue, full pool.
         foreach (bool batched in RomHostSchedules(fixture++))
         {
             ReinitializeGameplayForValidation(); LoadValidationRoom(4,0x71); _entities.Clear();
@@ -65,7 +65,7 @@ public sealed partial class ValidationRoot
                         FailIf(random.PlacementBuffer[index] != rom.FloorPermutation(index) ||
                             _runtimeState.ReadWramByte(AgesWramAddress.wBigBuffer+index) != rom[0xc300+index],
                             $"Floor worker shared buffer differs at ${index:x2}.");
-                // Right-column padding is a real underlying byte, excluded
+                // right-column padding is a real underlying byte, excluded
                 // from the ordinary playable-grid comparison.
                 for (int row = 1; row < 10; row++)
                     FailIf(_currentRoom.GetUnderlyingStorageMetatile(row*16+15) != rom.Underlying(row*16+15),
@@ -117,7 +117,7 @@ public sealed partial class ValidationRoot
                 FailIf(_entities.Entities<FloorColorWorkerRoomEntity>().Count != 0 || rom.RandomCalls != 256,
                     "Update64 must consume all256 entries and delete without additional RNG.");
 
-                // A worker reads current wBigBuffer, and keeps running while
+                // a worker reads current wBigBuffer, and keeps running while
                 // Somaria replaces its control tile. These literal entries
                 // include every range/edge boundary and the accepted padding.
                 Tile(mode == 4 ? 0xaf : 0xae); AddWorker(0x9e); Step();
@@ -127,7 +127,7 @@ public sealed partial class ValidationRoot
                 Tile(0xda); Step(3);
                 FailIf(_entities.Entities<FloorColorWorkerRoomEntity>().Count != 1,"Somaria must preserve the physical worker.");
                 Tile(0xad); Step();
-                // The normal parent may create its new red worker before the
+                // the normal parent may create its new red worker before the
                 // older yellow worker observes the changed tile and deletes.
                 FailIf(_entities.Entities<FloorColorWorkerRoomEntity>().Any(worker => SomariaPrivate<byte>(worker,"_targetTile") == 0x9e),
                     "Changed control color must cancel the older worker in the same interaction pass.");

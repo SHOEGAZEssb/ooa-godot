@@ -45,7 +45,7 @@ internal sealed class SeasonsSokraRoomEntity : NativeNpcRoomEntity
     protected override bool UpdateNativeNpc(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
     {
         var player = frame.Player;
-        // State $01 preserves a different script/animation order for each subid.
+        // state $01 preserves a different script/animation order for each subid.
         if (_source.SubId == 0)
         {
             Script!.AdvanceObjectUpdate(player);

@@ -29,7 +29,7 @@ public sealed partial class ValidationRoot
                 _currentRoom, new RaftDatabase().Behavior, _saveData, _runtimeState, _entities);
             _entities.AddEntity(waiting);
             _entities.UpdateNativeInteractionPass(_player, _entities.FrameCounter);
-            // Both takeoff points are open dry shore. The near point is
+            // both takeoff points are open dry shore. The near point is
             // already inside the inner radius; rising Z must prevent boarding.
             int startY = near ? 83 : 54, startX = near ? 92 : 80;
             _player.WarpTo(new(startX + fraction / 256.0f, startY + 0.5f)); _player.Face(Vector2I.Down);

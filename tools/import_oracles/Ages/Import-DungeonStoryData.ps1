@@ -35,7 +35,7 @@ foreach ($spec in $smogControllerSpecs) {
 }
 Write-GeneratedTable((Join-Path $destination 'objects/smog_controller.tsv'), $smogControllerRows)
 
-# Room 0:5c's INTERAC_MISCELLANEOUS_2 $dc:$01 waits on the signal written by
+# room 0:5c's INTERAC_MISCELLANEOUS_2 $dc:$01 waits on the signal written by
 # nextToOverworldKeyhole, then runs a compact script around two native tile
 # removal helpers. Keep the command boundaries sourced from scripts.s while
 # preserving the helper's ordered ordinary/interleaved writes and puff spawns.
@@ -118,7 +118,7 @@ $graveyardSpecs = @(
     @('scriptend', '', '', '', '')
 )
 for ($index = 0; $index -lt $graveyardSpecs.Count; $index++) {
-    # Its successful signal read clears carry and yields before setmusic.
+    # its successful signal read clears carry and yields before setmusic.
     $sourceCommand = $graveyardParsed[$index]
     $spec = $graveyardSpecs[$index]
     $graveyardCommandRows.Add((New-CutsceneCommandRow `
@@ -188,7 +188,7 @@ foreach ($spec in @(@(0,'@rectToDraw',0x0c,4,6), @(1,'@tiles0',0x6c,1,6), @(2,'@
 }
 Write-CutsceneGeneratedTable((Join-Path $destination 'cutscenes/crown_dungeon_frames.tsv'), $crownFrameRows)
 
-# Both Mermaid's Cave entrances use the same $90:$12 controller. Resolve its
+# both Mermaid's Cave entrances use the same $90:$12 controller. Resolve its
 # explicit jump into the shared key-door tail. This external ROM target sets
 # carry in scriptCmd_jump; only a relocated in-buffer jump yields in Ages.
 if ($crownNativeSource -notmatch '(?ms)^miscPuzzles_subid12:\s+call checkInteractionState\s+jp nz,interactionRunScript\s+call getThisRoomFlags\s+and ROOMFLAG_80\s+jp nz,interactionDelete\s+ld hl,mainScripts\.miscPuzzles_mermaidsCaveDungeonOpeningScript\s+jr miscPuzzles_setScriptAndIncState') {
@@ -247,7 +247,7 @@ foreach ($spec in @(@(1,0x0e), @(3,0x0f))) {
 }
 Write-CutsceneGeneratedTable((Join-Path $destination 'cutscenes/mermaids_cave_entrances.tsv'), $mermaidEntranceRows)
 
-# These keyhole controllers are real, persistent INTERACTION
+# these keyhole controllers are real, persistent INTERACTION
 # allocations even though their scripts have stable application owners.
 # Preserve their actual object order, including Graveyard's preceding $71:$05,
 # instead of compensating for missing owners in the key/puff allocator.
@@ -316,7 +316,7 @@ for ($i = 0; $i -lt $libraryCommands.Count; $i++) {
 }
 Write-CutsceneGeneratedTable((Join-Path $destination 'cutscenes/library_keyhole_commands.tsv'), $libraryRows)
 
-# Present room 0:83's $dc:$02 watches the unique $c3 Bracelet rock. Once
+# present room 0:83's $dc:$02 watches the unique $c3 Bracelet rock. Once
 # Link reaches grab state $83, it runs the native Wing Dungeon collapse,
 # including the 6x6 BG maps and the persistent 3x3 layout/collision rewrite.
 $wingInteractionSource = Read-ImportText (
@@ -418,13 +418,8 @@ Write-CutsceneGeneratedTable(
     (Join-Path $destination 'cutscenes\wing_dungeon_collapse_event.tsv'),
     $wingEventRows)
 
-# INTERAC_REMOTE_MAKU_CUTSCENE preserves sprite palette 0 while the background
-# fades to black, runs the era-selected $62 confetti emitter, reports the next
-# objective through TX_05b0-$05bb (TX_05c0-$05cb in a linked game), then
-# updates the corresponding Maku map/state bytes. Import the supported room
-# 0:8d first-Essence, room 0:83 Wing Dungeon, room 0:3a post-Harp, room 1:83
-# second-Essence, and post-D3 room 0:ba lanes while retaining each native
-# var03 predicate and dynamic-spawn boundary.
+# INTERAC_REMOTE_MAKU_CUTSCENE preserves OBJ palette 0 through blackout. Keep era-specific $62 confetti,
+# TX_05b0-$05bb (linked TX_05c0-$05cb) and map writes behind each placement's var03 and spawn gates.
 $remoteMakuScriptPath = Join-Path $Disassembly 'scripts\ages\scripts.s'
 $remoteMakuScriptSource = Read-ImportText $remoteMakuScriptPath
 $remoteMakuHelperPath = Join-Path $Disassembly 'scripts\ages\scriptHelper.s'
@@ -782,7 +777,7 @@ $remoteMakuCommandSpecs = @(
     @($remoteMakuParsed[27], 'enableinput', '', '', '', ''),
     @($remoteMakuParsed[28], 'scriptend', '', '', '', '')
 )
-# These placements execute the same @present branch. Only @val00/@val01/
+# these placements execute the same @present branch. Only @val00/@val01/
 # @val02/@val04's text selection differs; preserve the shared source order.
 foreach ($variant in @(
     @('first_essence', 0x05b0, 0x05c0),

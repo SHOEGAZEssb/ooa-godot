@@ -40,7 +40,7 @@ internal sealed partial class RoomOfRitesZeldaEvent
                 Write(0xcbb4, 20); Write(0xcbb3, 5); WarpState = 3;
                 goto case 3;
             case 3:
-                // Native state2 falls through here, running interactions twice.
+                // native state2 falls through here, running interactions twice.
                 Interactions(); Wave();
                 if (!Decrement(0xcbb4)) return;
                 Write(0xcbb4, 20); context.Transitions.BeginNativeWhiteFade(true);

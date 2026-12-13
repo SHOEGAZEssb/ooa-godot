@@ -1,5 +1,5 @@
 $ErrorActionPreference = 'Stop'
-# Function signatures carry their parameters outside the body, so retain each
+# function signatures carry their parameters outside the body, so retain each
 # complete definition when loading it into the fixture's script scope.
 $definitions = @(
     @{ Path = 'Shared/Initialize-Import.ps1'; Names = @('Convert-AssemblyInteger') },

@@ -39,7 +39,7 @@ public sealed partial class ValidationRoot
             }
             void PushGrave(AncientTombEntranceRoomEntity entrance, int? freePuffSlots = null)
             {
-                // Approach through the room's actual eastern half-tile aisle.
+                // approach through the room's actual eastern half-tile aisle.
                 Step(10, Vector2.Right);
                 Step(13, Vector2.Down);
                 FailIf(_currentRoom.IsSolid(_player.Position),
@@ -49,7 +49,7 @@ public sealed partial class ValidationRoot
                 {
                     if (!filled && freePuffSlots.HasValue && _pushBlocks.Active && _pushBlocks.BlockTopLeft.X <= 65)
                     {
-                        // Fill immediately before reserved $14 completes. The
+                        // fill immediately before reserved $14 completes. The
                         // earlier logical allocation keeps these slots live
                         // until the placed $dc controller attempts its puffs.
                         for (int slot = 0; slot < 13 - freePuffSlots.Value; slot++)
@@ -132,7 +132,7 @@ public sealed partial class ValidationRoot
             entrance = _entities.Entities<AncientTombEntranceRoomEntity>().Single();
             FailIf(!IsTransitioning || entrance.State != 1 || entrance.Visible,
                 "Scrolling into 1:8c must admit only $dc:$0e state0 and keep its controller hidden.");
-            // Stage a satisfied watched tile after preload so a running state1
+            // stage a satisfied watched tile after preload so a running state1
             // would expose an erroneous destination update during scrolling.
             _rooms.TrySetTile(0x34, 0x02);
             Step(8);

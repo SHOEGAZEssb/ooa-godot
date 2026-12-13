@@ -19,7 +19,7 @@ public sealed partial class ValidationRoot
                 actors = new[] { SomariaPrivate<NpcCharacter>(rescue, "_leftMoblin"), SomariaPrivate<NpcCharacter>(rescue, "_rightMoblin") };
                 SomariaPrivate<CutsceneCommandRunner>(rescue, "_sproutRunner").Clear();
                 SomariaPrivate<CutsceneCommandRunner>(rescue, "_controllerRunner").Clear();
-                // Declared terminal script positions retain the actual event
+                // declared terminal script positions retain the actual event
                 // lanes/commands and application update, without a long rescue.
                 SomariaPrivate<CutsceneCommandRunner>(rescue, "_leftRunner").Start(rescue.Database.MoblinLeft, 18);
                 SomariaPrivate<CutsceneCommandRunner>(rescue, "_rightRunner").Start(rescue.Database.MoblinRight, 19);
@@ -31,7 +31,7 @@ public sealed partial class ValidationRoot
                 _saveData.SetRoomFlag(record.FlagGroup, record.FlagRoom, (byte)record.FlagMask);
                 _saveData.WriteWramByte(record.MooshStateAddress, 0); _inventory.LoseTreasure(record.ChevalRopeTreasure);
                 LoadValidationRoom(0, 0x6c);
-                // Finish each placed actor's state0 before staging only its
+                // finish each placed actor's state0 before staging only its
                 // terminal producer, with the reserved D1 body still pending.
                 StepGameplayUpdates(1, Vector2.Zero, batched: batched);
                 foreach (var body in _entities.EntityAdapters<ScriptedCompanionRoomEntity>().ToArray()) _entities.RetireEntity(body);
@@ -55,7 +55,7 @@ public sealed partial class ValidationRoot
                 int page = 0xd2 + i, at = page * 256 + 0x40;
                 native[at] = 1; native[at + 11] = (byte)actors[i].Position.Y; native[at + 13] = (byte)actors[i].Position.X;
                 native[0xffae] = 0x40; native[0xffaf] = (byte)page;
-                // Execute the actual checked native producer. The script
+                // execute the actual checked native producer. The script
                 // opcode takes its byte-stream pointer from the stack.
                 byte[] caller = maku ? [0x16, (byte)page, 0xcd, 0x92, 0x75, 0xc9] :
                     [0x16, (byte)page, 0x21, 0x00, 0xc2, 0xe5, 0xc3, 0xf4, 0x41];

@@ -15,7 +15,7 @@ internal sealed class VeranAcidPoolRoomEntity(RoomEntityManager owner,VeranFinal
     internal int Counter {get;private set;}
     internal int Packed {get;private set;}
     internal Vector2 Position {get;private set;}=position.Floor();
-    public void ClearHealthAndCollision() {} // Native partCode57 never tests health/status.
+    public void ClearHealthAndCollision() {} // native partCode57 never tests health/status.
     public void SetTransitionDrawOffset(Vector2 offset) {}
     public void UpdateFrame(RoomEntityFrame frame,ICollection<RoomEntitySpawn> spawns)
     {

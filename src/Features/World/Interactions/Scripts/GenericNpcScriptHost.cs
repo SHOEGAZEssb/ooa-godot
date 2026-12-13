@@ -1,6 +1,6 @@
 namespace Oracles;
 
-// Native initialization supplies the text. A direct entry can still have
+// native initialization supplies the text. A direct entry can still have
 // native state-1 writers (palace Zoras). $97 latches its operand on transfer.
 internal sealed class GenericNpcScriptHost : NpcInteractionCommandHost
 {

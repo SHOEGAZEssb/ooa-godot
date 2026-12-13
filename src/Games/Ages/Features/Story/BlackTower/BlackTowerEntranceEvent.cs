@@ -346,7 +346,7 @@ internal sealed class BlackTowerEntranceEvent :
             case "CutsceneStage" when value == 0:
                 return;
             case "CutsceneTrigger" when value == 0x08:
-                // The global cutscene handler runs before updateAllObjects;
+                // the global cutscene handler runs before updateAllObjects;
                 // this interaction write is therefore observed next update.
                 _explanationPending = true;
                 return;

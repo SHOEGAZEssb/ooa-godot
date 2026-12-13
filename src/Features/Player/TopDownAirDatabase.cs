@@ -1,10 +1,7 @@
 
 namespace Oracles;
 
-/// <summary>
-/// Typed runtime view of parentItemCode_feather and the top-down
-/// linkUpdateInAir branch.
-/// </summary>
+/// <summary>Typed runtime view of parentItemCode_feather and the top-down linkUpdateInAir branch.</summary>
 internal sealed class TopDownAirDatabase
 {
     public string AssetRoot { get; }

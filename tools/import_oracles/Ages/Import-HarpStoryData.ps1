@@ -1,9 +1,6 @@
-# Room 3:ae contains INTERAC_HARP_OF_AGES_SPAWNER $b3:$00. It creates the
-# static Harp treasure and its attached $84:$0c sparkle, then hands the
-# post-pickup sequence to the native $36:$07 Nayru wrapper and
-# mainScripts.nayruScript07. Export the wrapper constants and a typed expansion
-# of that script; INTERAC_PLAY_HARP_SONG remains one bounded native command
-# because it drives SPECIALOBJECT_LINK's exact animation state.
+# in 3:ae, $b3:$00 creates the Harp and $84:$0c sparkle. Pickup transfers control to $36:$07 and
+# mainScripts.nayruScript07. Keep INTERAC_PLAY_HARP_SONG native because it drives SPECIALOBJECT_LINK
+# animation.
 $harpSpawnerSource = Read-ImportText (
     Join-Path $Disassembly 'object_code\ages\interactions\harpOfAgesSpawner.s')
 $harpNayruSource = Read-ImportText (

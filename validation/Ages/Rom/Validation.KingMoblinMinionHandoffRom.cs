@@ -31,7 +31,7 @@ public sealed partial class ValidationRoot
             }
             else PrepareStep();
             _player.WarpTo(new(16,120));native.Word(0xd00a,120*256);native.Word(0xd00c,16*256);
-            _runtimeState.SetWramByte(0xcc8a,1);native[0xcc8a]=1; // Declared stationary Link; other object categories remain live.
+            _runtimeState.SetWramByte(0xcc8a,1);native[0xcc8a]=1; // declared stationary Link; other object categories remain live.
             var minion=new KingMoblinMinion();minion.Initialize(parent,0);minion.Position=new(24,8);minion.Visible=true;
             F1Set(minion,"<State>k__BackingField",4);F1Set(minion,"_counter",1);F1Set(minion,"_direction",3);minion.Animation.SetAnimation(2);
             var minionAdapter=new KingMoblinMinionRoomEntity(minion);_entities.EnemySlots.Bind(minionAdapter,1);_entities.AddEntity(minionAdapter);
@@ -46,7 +46,7 @@ public sealed partial class ValidationRoot
             var stage=new PartMovementScratchProbe(()=>
             {
                 for(int i=0;i<4;i++)_runtimeState.SetWramByte(0xcec0+i,(byte)(0xa5+i));
-                // Declared earlier-ENEMY writer after the shared target sample;
+                // declared earlier-ENEMY writer after the shared target sample;
                 // it tests target lifetime, not a naturally placed keep actor.
                 if(lateTarget&&minion.State==5&&SomariaPrivate<int>(minion,"_speedZ")==-0x20)
                     _player.SetScriptedCoordinateHigh(horizontal:true,136);

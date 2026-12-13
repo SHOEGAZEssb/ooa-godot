@@ -46,8 +46,8 @@ public sealed partial class ValidationRoot
                 inventory.GiveTreasure(0x20 + fixture.Parameter, 0);
             if (fixture.Item == 0x11 && fixture.Parameter != 0)
                 inventory.GiveTreasure(0x24 + fixture.Parameter, 0);
-            save.WriteWramByte(0xc6b1, 0x30); // Valid bomb capacity for every count fixture.
-            // Native display inputs: levels, selected seed/song/icon and BCD
+            save.WriteWramByte(0xc6b1, 0x30); // valid bomb capacity for every count fixture.
+            // native display inputs: levels, selected seed/song/icon and BCD
             // quantities. These are fixture initial conditions, not grants.
             if (fixture.Address != 0) save.WriteWramByte(fixture.Address, (byte)fixture.Value);
             if (fixture.Item == 0x19) save.WriteWramByte(0xc6c4, (byte)fixture.Parameter);
@@ -95,12 +95,12 @@ public sealed partial class ValidationRoot
 
     private void CompareHudPixelsRom(Hud hud, MenuRom rom, string context, bool displayImage = false)
     {
-        // Independent fixed-strip composition from native memory. Original
+        // independent fixed-strip composition from native memory. Original
         // routines loaded/decompressed every tile, attribute, palette and OAM
         // command. This is a static CGB layer comparison, not a PPU timing model.
         using Image backgroundBeforeImage = hud.ComposeBackgroundImage();
         byte[] backgroundBefore = backgroundBeforeImage.GetData();
-        // Inspect the actual upload image. The headless texture backend keeps
+        // inspect the actual upload image. The headless texture backend keeps
         // its initial GetImage snapshot after ImageTexture.Update.
         using Image actual = displayImage ? hud.ComposeDisplayImage() : hud.ComposeImage();
         FailIf(actual.GetWidth() != 160 || actual.GetHeight() != 16 || actual.GetFormat() != Image.Format.Rgba8,

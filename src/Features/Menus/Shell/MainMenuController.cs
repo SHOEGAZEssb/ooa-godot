@@ -2,9 +2,8 @@
 namespace Oracles;
 
 /// <summary>
-/// Ports the usable fileSelectMode states: three files, Copy/Erase, standard
-/// game creation, name/secret entry, and message-speed confirmation before play.
-/// Game Link remains unavailable without a serial partner.
+/// Handles file selection, creation, copying, erasure and secret entry. Game Link requires a serial
+/// partner.
 /// </summary>
 public sealed class MainMenuController
 {
@@ -97,7 +96,7 @@ public sealed class MainMenuController
             return;
         }
 
-        // The file thread advances its actor clock before mode initialization.
+        // the file thread advances its actor clock before mode initialization.
         _menuTicks += delta * FixedUpdateClock.UpdatesPerSecond;
         _screen.SetActorFrame((((int)_menuTicks >> 4) & 1) != 0);
 
@@ -190,7 +189,7 @@ public sealed class MainMenuController
 
     private void DispatchInput(int pressed, int held)
     {
-        // These are distinct bank2.s dispatchers, with different priorities.
+        // these are distinct bank2.s dispatchers, with different priorities.
         // Navigation consumes the update even at a clamped endpoint.
         switch (CurrentPage)
         {

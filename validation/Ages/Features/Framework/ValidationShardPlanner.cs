@@ -37,7 +37,7 @@ internal static class ValidationShardPlanner
         double fallback = Math.Max(0.001, known[known.Length / 2]);
         double Cost(int index) => weights.TryGetValue(names[index], out double value) ? Math.Max(0.001, value) : fallback;
         var loads = new double[workers];
-        // Assign long scenarios first, then execute each worker's selections in
+        // assign long scenarios first, then execute each worker's selections in
         // registration order. Equal costs and worker loads have stable ties.
         foreach (int index in Enumerable.Range(0, names.Count).OrderByDescending(Cost).ThenBy(index => index))
         {

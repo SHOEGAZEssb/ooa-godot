@@ -42,7 +42,7 @@ public sealed partial class ValidationRoot
                 {
                     int at=0xd040+_entities.InteractionSlot(actor.Node)*256;
                     FailIf(native[at+1]!=0x48||actor.State!=native[at+4]||actor.Substate!=native[at+5]||actor.Node.Position!=new Vector2(native[at+13],native[at+11]),source+$" update{updates}: source participant birth/order differs (slot{at:x4}, id{native[at+1]:x2}, state{actor.State}/{native[at+4]}, sub{actor.Substate}/{native[at+5]}, position{actor.Node.Position}/{native[at+13]},{native[at+11]}).");
-                    // Isolate the producer for a complete schedule. Participant
+                    // isolate the producer for a complete schedule. Participant
                     // catching/departure is checked separately through its
                     // actual handler, so no missed consumer can end this run.
                     _entities.RetireEntity(actor);for(int i=0;i<0x40;i++)native[at+i]=0;

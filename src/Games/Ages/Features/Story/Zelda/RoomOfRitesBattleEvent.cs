@@ -15,7 +15,7 @@ internal sealed partial class RoomOfRitesBattleEvent(RoomEventContext context) :
     internal int State { get; private set; }
     internal bool NativeActive => Cutscene != 0;
     public bool HasState => NativeActive || _ownsFade || _ganonHudHidden;
-    public bool BlocksGameplay => false; // The native handler still updates normal Link until WRAM1 is cleared.
+    public bool BlocksGameplay => false; // the native handler still updates normal Link until WRAM1 is cleared.
     public bool OwnsGameLogic => NativeActive;
     public bool MenusDisabled => NativeActive;
     public bool AllScreenTransitionsDisabled => NativeActive;
@@ -28,7 +28,7 @@ internal sealed partial class RoomOfRitesBattleEvent(RoomEventContext context) :
     {
         if (cutscene is not(0x18 or 0x19)) throw new NotSupportedException($"bank3Cutscenes.s: CUTSCENE ${cutscene:x2} continuation is not implemented.");
         if (context.Rooms.ActiveGroup != 5) throw new NotSupportedException($"bank3Cutscenes.s: CUTSCENE $18 preserves active group${context.Rooms.ActiveGroup:x2}; only its original group$05 room set is imported.");
-        if (NativeActive) return; // Both twins can publish the same trigger in one enemy pass.
+        if (NativeActive) return; // both twins can publish the same trigger in one enemy pass.
         Cutscene = cutscene; State = 0; _linkCleared = false;
     }
     internal void Fade(bool fadeOut, int delay, int speed=1)

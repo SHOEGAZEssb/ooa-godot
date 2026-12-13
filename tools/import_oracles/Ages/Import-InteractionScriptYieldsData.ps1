@@ -1,4 +1,4 @@
-# Retain source command dispatch boundaries instead of compound runtime waits.
+# retain source command dispatch boundaries instead of compound runtime waits.
 $socketOps = [Collections.Generic.HashSet[string]]::new([string[]]@(
     'orroomflag','spawninteraction','playsound','wait','shakescreen','setcoords',
     'asm15','resetmusic','enableinput','scriptend'))

@@ -1,11 +1,7 @@
 
 namespace Oracles;
 
-/// <summary>
-/// MENU_MAP-specific input and screen behavior. The shared bank-2-style menu
-/// load state, fast palette fade, and gameplay pause are owned by
-/// OracleMenuLifecycle.
-/// </summary>
+/// <summary>Handles map input and presentation within the shared menu fade and pause lifecycle.</summary>
 public sealed partial class MapMenuController : IOracleMenuLifecycleClient
 {
     private string AssetRoot => _screen.AssetRoot;
@@ -120,7 +116,7 @@ public sealed partial class MapMenuController : IOracleMenuLifecycleClient
             _playSound(SoundId.SndMenuMove);
         else if (!_debugFastTravel && Input.IsActionJustPressed("attack"))
         {
-            // A consumes this update even if an unvisited room has no text.
+            // a consumes this update even if an unvisited room has no text.
             if (_screen.TryGetSelectedAreaText(out MapText text))
                 _dialogue.ShowMessage(text.Message,
                     DialogueScreenContext.FullScreen(_screen.SelectedMarkerY),

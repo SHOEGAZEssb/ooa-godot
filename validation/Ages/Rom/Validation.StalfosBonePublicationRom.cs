@@ -26,7 +26,7 @@ public sealed partial class ValidationRoot
                 motion.Call(ObjectMotionRom.RelativeAngle,targetY:(int)p.Y,targetX:(int)p.X);
                 if(motion.Result!=angle)continue;link=p;found=true;break;
             }
-            // Edge observedCapture.Samples can aim outwards only through declared initialized flight.
+            // edge observedCapture.Samples can aim outwards only through declared initialized flight.
             if(form==3){link=floor.OrderBy(p=>p.DistanceSquaredTo(new(120,144))).First();found=true;}
             FailIf(!found,"Bone flight fixture requires a clear source-derived aim for every declared angle.");
             Vector2 lateLink=floor.OrderByDescending(p=>p.DistanceSquaredTo(link)).First();
@@ -55,7 +55,7 @@ public sealed partial class ValidationRoot
             {
                 for(int i=0;i<4;i++)native[0xcec0+i]=(byte)(0xa5+i);
                 int oldState=native[at+4],oldX=native.Word(at+12),oldY=native.Word(at+10);bool alive=native[at]!=0;byte[] expected=new byte[4];
-                // Declared raw hold input is reapplied each update; the native
+                // declared raw hold input is reapplied each update; the native
                 // camera epilogue sets bit7. This does not model a real scroll.
                 if(scrollHeld)native[0xcd00]=8;
                 native.UpdateGameplay(0,0,255,_entities.FrameCounter,beforeInteractions:()=>{for(int i=0;i<4;i++)expected[i]=native[0xcec0+i];},beforeEnemies:()=>
@@ -138,7 +138,7 @@ public sealed partial class ValidationRoot
                     !sounds.Requests.SequenceEqual(native.Sounds),"Bone bounce must retain native RNG and cue consumption.");observedCapture.Samples=0;
             });
             Step(1);
-            // Declared post-initialization words; bounce ignores terrain/screen bounds.
+            // declared post-initialization words; bounce ignores terrain/screen bounds.
             actor.Position=fractional?new(.25f,.5f):Vector2.Zero;
             native.Word(at+10,(int)(actor.Position.Y*256));native.Word(at+12,(int)(actor.Position.X*256));
             F1Set(actor,"<Angle>k__BackingField",angle);native[at+9]=(byte)angle;

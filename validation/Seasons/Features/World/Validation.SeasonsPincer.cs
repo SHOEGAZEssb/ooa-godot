@@ -16,7 +16,7 @@ public sealed partial class ValidationRoot
             FailIf(spawner is null || spawner.Record.SubId != 0 || spawner.Position != new Vector2(0x68, 0x68),
                 "Seasons $0:$c0 object[0] must place ENEMY $45:$00 at YX $68/$68.");
 
-            // Hold Link inside the approach radius and isolate the enemy pass from contact.
+            // hold Link inside the approach radius and isolate the enemy pass from contact.
             s.Link.WarpTo(PackedPosition(0x64));
             s.Link.BeginCutsceneControl(owner: s);
             var rom = SharedNativeEnemyReference(s.Rooms, s.Link, EnemyId.Pincer);

@@ -58,7 +58,7 @@ internal sealed partial class VeranFairyCharacter : EnemyCharacter
         }
         else if(Health==0)
         {
-            // The source loads invincibilityCounter but never tests A: RET
+            // the source loads invincibilityCounter but never tests A: RET
             // NZ retains Z from SUB ENEMYSTATUS_NO_HEALTH and does not wait.
             if(!frame.Player.PatchCollisionsEnabled)return;
             Write(AgesWramAddress.wDisabledObjects,1);Write(AgesWramAddress.wMenuDisabled,1);

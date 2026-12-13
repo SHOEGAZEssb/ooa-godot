@@ -271,13 +271,13 @@ public partial class Player
 			case SwordActionState.Poke:
 				_swordStateFrame++;
 				if (_swordStateFrame <
-					// A wall poke's terminal animation update selects state
+					// a wall poke's terminal animation update selects state
 					// $06; the following parent update returns to held/deletes.
 					_linkItems.Constants.SwordPokeFrames + (_swordPokeReturnsToHeld ? 1 : 0))
 				{
 					if (_swordPokeReturnsToHeld && _swordStateFrame == _linkItems.Constants.SwordPokeFrames)
 					{
-						// Parent state $05 selects child state $06; the live
+						// parent state $05 selects child state $06; the live
 						// child pass reinitializes normal level collision and
 						// base damage before parent state $06 runs next time.
 						_swordPokeCollisionEnabled = true;

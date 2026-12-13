@@ -16,7 +16,7 @@ public sealed partial class ValidationRoot
             _inventory.SetScriptedEquippedItems(0,0);_player.WarpTo(new(16,160));_player.BeginCutsceneControl();
             _entities.DisableLinkCollisionsAndMenu();_runtimeState.SetWramByte(AgesWramAddress.wWarpsDisabled,1);
             _runtimeState.SetWramByte(AgesWramAddress.wScrollMode,0);
-            // Isolate original motion from the separate post-object Link scan.
+            // isolate original motion from the separate post-object Link scan.
             _entities.AddEntity(new ProjectileMotionContactSuppression());
             Vector2 start=origin+(fractional?new Vector2(.25f,.5f):Vector2.Zero);
             var actor=_entities.Spawn<HeadThwompProjectile>(new HeadThwompProjectileSpawn(start,HeadThwompProjectileKind.Circular,angle,turnDelta));
@@ -56,7 +56,7 @@ public sealed partial class ValidationRoot
             Step(1);if(native[at]==0)immediateDeletes++;
             if(origin==new Vector2(120,88)&&angle==0&&fractional)
             {
-                // Declared arithmetic boundary, beyond naturally reached period
+                // declared arithmetic boundary, beyond naturally reached period
                 // values in this room: byte C2 overflow and saturating C1 zero.
                 F1Set(actor,"_counter",0);F1Set(actor,"_turnPeriod",255);F1Set(actor,"_alternateCounter",0);
                 native[at+6]=0;native[at+7]=255;native[at+0x30]=0;Step(2);counterEdges++;

@@ -45,8 +45,8 @@ public sealed partial class ValidationRoot
             }
             try
             {
-                Step(1,Vector2.Zero); // Publish current room walls/input before held contact.
-                // Freeze initialized interaction handlers while Link remains
+                Step(1,Vector2.Zero); // publish current room walls/input before held contact.
+                // freeze initialized interaction handlers while Link remains
                 // eligible, as DISABLE_INTERACTIONS $02 does. Palette would
                 // also freeze Link and cannot establish reserved0 contention.
                 for (int i = 0; !_keyDoors.Opening && i < 30; i++) Step(1, Vector2.Right);

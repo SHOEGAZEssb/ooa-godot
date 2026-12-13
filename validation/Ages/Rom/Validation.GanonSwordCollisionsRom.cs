@@ -33,7 +33,7 @@ public sealed partial class ValidationRoot
             pressed=held=0;StepGameplayUpdates(45,Vector2.Zero,batched:batch,afterUpdate:Compare);
             FailIf(level==2&&actor.Health!=100||level==3&&actor.Health>=100,
                 "Ganon mode$0b must bump an ordinary L2 sword and take damage from an ordinary L3 sword.");
-            // Repeat after the original invincibility/recoil windows expire.
+            // repeat after the original invincibility/recoil windows expire.
             held=0x40;angle=0;
             int approach=0;
             while(_player.Position.Y>attackY&&approach++<50)StepGameplayUpdates(1,Vector2.Up,batched:batch,afterUpdate:Compare);

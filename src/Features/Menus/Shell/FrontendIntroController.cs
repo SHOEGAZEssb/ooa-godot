@@ -2,9 +2,8 @@
 namespace Oracles;
 
 /// <summary>
-/// Ports the clean-US runIntro dispatch: Nintendo/Capcom, all three cinematic
-/// sections, title idle replay, Start skip, sound requests, and shared RNG.
-/// One call to <see cref="AdvanceOneOriginalUpdate"/> is one original update.
+/// Each <see cref="AdvanceOneOriginalUpdate"/> runs one runIntro step, including shared RNG and sound
+/// requests.
 /// </summary>
 internal sealed class FrontendIntroController
 {
@@ -243,7 +242,7 @@ internal sealed class FrontendIntroController
         {
             case 0:
                 _screen.Scene = FrontendIntroScene.HorseFar;
-                // The original clears wOamEnd..$d000, including $cbb7.
+                // the original clears wOamEnd..$d000, including $cbb7.
                 FrameCounter = 0;
                 HorseAnimationClock = 0;
                 Counter = _data.Timing("horse-sunset");
@@ -473,7 +472,7 @@ internal sealed class FrontendIntroController
             }
         }
 
-        // State 9 decrements wIntro.cbb6 before interactions run. On the
+        // state 9 decrements wIntro.cbb6 before interactions run. On the
         // update where it reaches zero, both subids stop applying SPEED_20.
         if (_castleScrollCounter == 0)
             return;
@@ -516,7 +515,7 @@ internal sealed class FrontendIntroController
 
     private void AdvanceInitialHorseObjects()
     {
-        // Subid $06 moves only after the slow palette thread is cleared.
+        // subid $06 moves only after the slow palette thread is cleared.
         if (_fadeDuration != 0)
             return;
         HorseBirdAnimationClock++;
@@ -576,7 +575,7 @@ internal sealed class FrontendIntroController
                 _templeInputIndex = 0;
                 _templeInputRemaining = 0;
                 _templeInputDone = false;
-                // The initialization update already runs updateSpecialObjects
+                // the initialization update already runs updateSpecialObjects
                 // under the active fade. The imported block includes it.
                 Counter = _data.Timing("temple-fade-input-block") - 1;
                 BeginFade(toWhite: false);
@@ -622,7 +621,7 @@ internal sealed class FrontendIntroController
                     break;
                 _flashCounter = 1;
                 FlashWhite = true;
-                TempleWaveClock++; // State 5 falls through to state 6's wave update.
+                TempleWaveClock++; // state 5 falls through to state 6's wave update.
                 State = 6;
                 break;
             case 6:
@@ -727,7 +726,7 @@ internal sealed class FrontendIntroController
     private void AdvanceTriforceSequence()
     {
         if (TriforceState != 1) return;
-        // Center-piece substates in introSpriteTriforceSubid. The first two
+        // center-piece substates in introSpriteTriforceSubid. The first two
         // transitions fall through and decrement the new counter immediately.
         if (_triforceSubstate == 0)
         {
@@ -765,7 +764,7 @@ internal sealed class FrontendIntroController
         if (!TempleLinkVisible) return;
         if (TempleLinkAnimation == 5)
         {
-            // The terminal parameter is observed one update after animation
+            // the terminal parameter is observed one update after animation
             // reaches it; preserve that update's last OAM visibility.
             if (TempleLinkAnimationClock < _data.Timing("temple-link-fall") - 2)
                 TempleLinkAnimationClock++;
@@ -835,7 +834,7 @@ internal sealed class FrontendIntroController
         _playSound(SoundId.SndFairyCutscene);
         Counter = _data.Timing("temple-link-fall");
         TempleLinkAnimation = 5;
-        TempleLinkAnimationClock = -1; // The trailing object dispatch installs frame 0.
+        TempleLinkAnimationClock = -1; // the trailing object dispatch installs frame 0.
         TempleOrbClock = -1;
         TempleOrbVisible = true;
         TempleLinkBlinking = false;
@@ -927,7 +926,7 @@ internal sealed class FrontendIntroController
     {
         _birds.Clear();
         FrontendSequenceValue[] positions = _data.Sequence("bird-position");
-        // The spawn loop decrements B before assigning the subid, so the
+        // the spawn loop decrements B before assigning the subid, so the
         // interaction slots—and therefore updates and RNG calls—are 7..0.
         for (int subid = positions.Length - 1; subid >= 0; subid--)
         {
@@ -1088,10 +1087,10 @@ internal sealed class FrontendIntroController
         _fadeToWhite = toWhite;
         _fadeUpdate = 0;
         _fadeDivisor = divisor;
-        // Delay counter starts at 1, then refills with the divisor. Fade-out
+        // delay counter starts at 1, then refills with the divisor. Fade-out
         // stops at offset $20; fade-in stops on underflow after offset $00.
         _fadeDuration = (_data.Timing("palette-fade") - (toWhite ? 1 : 0)) * divisor + 1;
-        // The palette thread runs later in this same main-loop update.
+        // the palette thread runs later in this same main-loop update.
         SetWhiteFade(toWhite ? 1.0f / 32.0f : 31.0f / 32.0f);
     }
 

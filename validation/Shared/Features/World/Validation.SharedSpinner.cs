@@ -49,7 +49,7 @@ public sealed partial class ValidationRoot
             FailIf(player.NativeObjectVulnerable || native.LinkVulnerable(),
                 $"{game}: checkLinkVulnerable must consume the live movement-lock signal.");
             memory.SetField("wcc95", 0); native.SetNativeByte(memory.FieldAddress("wcc95"), 0);
-            // Arrange an already-published one-quarter contact before the lock.
+            // arrange an already-published one-quarter contact before the lock.
             // Movement suppression cannot postpone state01's damage/palette phase.
             FailIf(!player.ApplyEnemyContactDamage(player.Position - Vector2.Right * 8, 1,
                 RingDamageSource.Generic, invincibilityFrames: 0, knockbackFrames: 0) ||

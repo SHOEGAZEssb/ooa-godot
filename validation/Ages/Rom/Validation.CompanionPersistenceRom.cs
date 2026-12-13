@@ -54,7 +54,7 @@ public sealed partial class ValidationRoot
             });
             FailIf(_entities.EntityAdapters<IRoomEntity>().Any(e => e is IRoomInitializedCompanion), "A remembered companion followed Link into a different room.");
             FailIf(CompanionRuntimeState.ReadRemembered(_runtimeState) != remembered, "Leaving the room changed remembered coordinates.");
-            // Recreate live remembered state from the checkpoint, then use
+            // recreate live remembered state from the checkpoint, then use
             // the native room initializer to establish expected re-entry.
             CompanionRuntimeState.ForgetRemembered(_runtimeState);
             CompanionRuntimeState.RestoreRememberedFromDeathRespawn(_runtimeState, _saveData);
@@ -70,7 +70,7 @@ public sealed partial class ValidationRoot
             FailIf(restored.Length != spawn.Memory[0xd100] || restored.Length != 1 ||
                 restored[0].Node.Position != new Vector2(spawn.Memory[0xd10d], spawn.Memory[0xd10b]),
                 $"Companion ${id:x2} restored a different room position from native loadRememberedCompanion.");
-            // A second entry must still yield exactly one owner.
+            // a second entry must still yield exactly one owner.
             LoadValidationRoom(0, 0x2b); LoadValidationRoom(0, 0x2a);
             FailIf(_entities.EntityAdapters<IRoomEntity>().Count(e => e is IRoomInitializedCompanion) != 1,
                 "Repeated companion re-entry duplicated or lost the slot.");

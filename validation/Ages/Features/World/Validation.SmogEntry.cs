@@ -30,7 +30,7 @@ public partial class ValidationRoot
             StepGameplayUpdates(1, movement, [], [], batched: true);
         for (int y = 0; y < 8; y++) for (int x = 0; x < 10; x++)
             _currentRoom.SetPositionTileAndCollision(new(x * 16 + 8, y * 16 + 8), 0x3a, 0, 0);
-        // Normal Link consumes the force-state request without dispatching.
+        // normal Link consumes the force-state request without dispatching.
         // The next update enters state0b, which falls through to movement:
         // handler updates1-21 move,22 releases.
         for (int cycle = 0; cycle < 2; cycle++)
@@ -61,7 +61,7 @@ public partial class ValidationRoot
             FailIf(_player.Position != start + new Vector2(21,0), "Completed forced entry must remain inert.");
         }
         _saveData.SetRoomFlag(4,0xbf,0x80,false);
-        // Isolate entry from Boss Key acquisition/opening; preserve the real
+        // isolate entry from Boss Key acquisition/opening; preserve the real
         // door's already-open flags on both sides and its actual geometry.
         _saveData.SetRoomFlag(4,0xbe,0x02,true);
         _saveData.SetRoomFlag(4,0xbf,0x08,true);
@@ -103,23 +103,23 @@ public partial class ValidationRoot
         FailIf(moved != 21 || _player.NativeForcedMovementActive,
             "Smog must execute its short forced walk and release Link after scrolling.");
         Vector2 entryEnd = _player.Position;
-        // Contact, respawn helper, count branch and setstate each yield
+        // contact, respawn helper, count branch and setstate each yield
         // before the shutter's six-update close. Link's walk ends first.
         for (int i = 0; _entities.BossEntrySignal != 0 && i < 8; i++) Step();
         FailIf(_player.Position != entryEnd, "Waiting for the entry shutter must not add forced Link movement.");
         FailIf(!countedOpenDoor || _entities.BossEntrySignal != 0,
             "Smog entry shutter must increment cc93 to81, then close and clear both its count and bit7.");
-        Step(); // Enemy dispatch sees the preceding interaction pass's signal.
+        Step(); // enemy dispatch sees the preceding interaction pass's signal.
         var intro = _entities.Entities<SmogCharacter>().Single(enemy => enemy.SubId == 0);
         FailIf(intro.Position != new Vector2(120,88) || _entities.RoomEnemyCount != 2 || !_entities.PlayerUpdatesFrozen,
             "Registered INTERAC$33 must spawn its single intro cloud after shutter completion and keep Link locked.");
         if (intro.State == 0) Step();
         FailIf(intro.State != 8,"The intro cloud must initialize on its first eligible enemy pass after allocation.");
-        // End only the textbox, retaining the real intro and placed sentinel.
+        // end only the textbox, retaining the real intro and placed sentinel.
         // Its 60-update lifetime cannot finish in the isolated three updates below.
         _dialogue.Close();
         int retainedEnemyCount = _entities.RoomEnemyCount;
-        // A later merge can rewrite a still-uninitialized cloud to subid6.
+        // a later merge can rewrite a still-uninitialized cloud to subid6.
         // That repeats room initialization in normal scrollMode1, not the
         // scrolling mode8 captured when the placed sentinel was constructed.
         int stops = 0;

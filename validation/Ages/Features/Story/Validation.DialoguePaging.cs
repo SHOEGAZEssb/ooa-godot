@@ -34,13 +34,13 @@ public sealed partial class ValidationRoot
             {
                 _dialogue.MessageSpeed = 3;
                 _dialogue.ShowMessage("A\nBB\nCCC\nDDDD\\stop()EE", _player.Position.Y);
-                // Resource preparation may be requested again after a session
+                // resource preparation may be requested again after a session
                 // handoff; it must not reset or advance an active source textbox.
                 DialogueBox.PrepareTextProcessing();
                 DialogueBox.PrepareTextProcessing();
                 Vector2 start = _player.Position;
                 int sounds = _sound.PlayRequestsFor(SoundId.SndText2);
-                // Source states 0,1,2,3,4,5 -> 6,7,8,9,a,b,c,d,e,3,4.
+                // source states 0,1,2,3,4,5 -> 6,7,8,9,a,b,c,d,e,3,4.
                 // Clean-US TX_0102 executes the same two-line continuation
                 // at updates $0671-$067c. A single press starts both lines.
                 // The stop press returns to state 0 while retaining the old
@@ -62,20 +62,20 @@ public sealed partial class ValidationRoot
                             update++;
                         });
                 }
-                Step(2, "attack"); // Opening A cannot reveal or dismiss text.
+                Step(2, "attack"); // opening A cannot reveal or dismiss text.
                 Step(1, "item");
                 Step(1, "attack");
                 Step(1, "item");
-                Step(1, "attack"); // One SND_TEXT_2 for both new lines.
+                Step(1, "attack"); // one SND_TEXT_2 for both new lines.
                 Step(3);
                 Step(1, "item");
                 Step(1, "attack");
-                Step(4); // Automatic shift, without an A/B edge or another cue.
+                Step(4); // automatic shift, without an A/B edge or another cue.
                 Step(1, "item");
                 Step(1, "attack");
-                Step(1, "item"); // Stop returns to state 0, then 1.
+                Step(1, "item"); // stop returns to state 0, then 1.
                 Step(2, "attack");
-                Step(1, "item"); // Revealing EE cannot close on the same press.
+                Step(1, "item"); // revealing EE cannot close on the same press.
                 Step(1, "attack");
                 Step(1); // $10 releases text after the object pass.
                 FailIf(_sound.PlayRequestsFor(SoundId.SndText2) != sounds + 2,
@@ -100,7 +100,7 @@ public sealed partial class ValidationRoot
         const string first = "ABCDEFGHIJKLMNOP", second = "QRSTUVWXYZabcdef";
         _dialogue.ShowMessage(first + "\n" + second, _player.Position.Y);
         _dialogue.RevealCurrentPageForValidation();
-        // Independent source atlas addressing: copyTextCharacterGfx copies
+        // independent source atlas addressing: copyTextCharacterGfx copies
         // each ASCII character's consecutive upper/lower 8x8 font cells.
         Image font = OracleGraphicsCache.LoadImage(AgesGameContent.AssetRoot + "gfx/gfx_font.png");
         using Image expected = Image.CreateEmpty(160, 40, false, Image.Format.Rgba8);
@@ -119,7 +119,7 @@ public sealed partial class ValidationRoot
         using (Image actual = _dialogue.ComposeImage())
             FailIf(!System.Linq.Enumerable.SequenceEqual(expected.GetData(), actual.GetData()),
                 "Full dialogue composition differs from the source font, live palette, or textbox boundaries.");
-        // Diagnostic only: no machine-dependent timing assertion. Keep this
+        // diagnostic only: no machine-dependent timing assertion. Keep this
         // workload identical when measuring changes to dialogue composition.
         var timer = System.Diagnostics.Stopwatch.StartNew();
         for (int frame = 0; frame < 256; frame++)
@@ -147,7 +147,7 @@ public sealed partial class ValidationRoot
             canvas.Fill(background);
             using Image expected = Image.CreateEmpty(12, 20, false, Image.Format.Rgba8);
             expected.Fill(ExpectedRgba8(background));
-            // Compare with the original native Image operations, including
+            // compare with the original native Image operations, including
             // clipped glyphs, subrectangles, overlap, alpha and RGBA8 rounding.
             foreach (Vector2I destination in new[] { new Vector2I(-2, -3), new Vector2I(8, 14), new Vector2I(2, 3) })
             {
@@ -172,7 +172,7 @@ public sealed partial class ValidationRoot
             FailIf(!System.Linq.Enumerable.SequenceEqual(expected.GetData(), actual.GetData()),
                 "Dialogue RGBA8 composition changed clipping, modulation, alpha or pixel quantization.");
         }
-        // Trade-item textures may be rebuilt after palette changes. A later
+        // trade-item textures may be rebuilt after palette changes. A later
         // redraw must capture the current image rather than keep stale pixels.
         source.Fill(Colors.Red);
         using ImageTexture replacement = ImageTexture.CreateFromImage(source);

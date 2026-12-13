@@ -22,7 +22,7 @@ public sealed partial class ValidationRoot
             for (int row = 3; row <= 7; row++)
             for (int column = 5; column <= 9; column++)
                 _currentRoom.SetPositionTileAndCollision(new(column * 16 + 8, row * 16 + 8), 0xa0, 0, 0);
-            // A straight north wall gives the native clockwise follower an
+            // a straight north wall gives the native clockwise follower an
             // independently known rightward path throughout both shots.
             for (int column = 5; column <= 9; column++)
                 _currentRoom.SetPositionTileAndCollision(new(column * 16 + 8, 72), 0x2e, 0x0f, 0);

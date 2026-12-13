@@ -4,6 +4,9 @@ using System.Threading.Tasks;
 
 namespace Oracles;
 
+/// <summary>
+/// Schedules frontend and gameplay on one update clock with a shared input buffer, RNG and sound engine.
+/// </summary>
 public partial class GameRoot : Node2D
 {
     private sealed record PreparedBootData(string[] Images, Action Install);
@@ -37,6 +40,7 @@ public partial class GameRoot : Node2D
     private int _activeSaveSlot;
     internal int _saveWriteRequests;
 
+    /// <inheritdoc/>
     public override void _EnterTree()
     {
         OracleGraphicsCache.ApplicationEnteredTree();
@@ -44,6 +48,7 @@ public partial class GameRoot : Node2D
         sound?.SelectContent(new OracleSoundData(OracleAssetPack.ForGame(_selectedGame)));
     }
 
+    /// <inheritdoc/>
     public override void _ExitTree()
     {
         _gameplaySession?.Dispose();
@@ -55,11 +60,12 @@ public partial class GameRoot : Node2D
         _bootCancellation?.Dispose();
         _bootResourceSteps?.Dispose();
         _gameplayPreparation?.Dispose();
-        // Stopping play does not commit the live WRAM-style save image to SRAM.
+        // stopping play must leave uncommitted WRAM changes off disk.
         OracleGraphicsCache.ApplicationExitedTree();
         _gameplayScriptResources.Clear();
     }
 
+    /// <inheritdoc/>
     public override void _Ready()
     {
         _launchOptions = new LaunchOptions();
@@ -103,6 +109,7 @@ public partial class GameRoot : Node2D
         else StartSeasonsGameplay(save, directRoom: (options.StartingGroup, options.StartingRoom));
     }
 
+    /// <inheritdoc/>
     public override void _Input(InputEvent @event)
     {
         if (_gameSelect is not null || _bootLoading is not null || _loadingSavedGame) return;
@@ -157,10 +164,8 @@ public partial class GameRoot : Node2D
         _bootHostFrames = 0;
         _bootCompletedTasks = 0;
         _bootFinishing = false;
-        // Allocate the dormant hierarchy before the first animation frame.
-        // Its resource preparation is staged below; it never enters the tree
-        // or binds a save until selection. First-time script/node registration
-        // must not interrupt the loading animation once it is visible.
+        // allocate before the first loading frame to avoid a registration stall. Defer tree entry and save
+        // binding until selection.
         if (game == OracleGame.Ages)
             AllocateAgesBootHierarchy();
         else
@@ -179,8 +184,7 @@ public partial class GameRoot : Node2D
             return PrepareAgesBootData(images);
         }, cancellation);
         if (game == OracleGame.Ages) _gameplaySceneResource.BeginPreload();
-        // Only retained resources are warmed here. A selected file and its
-        // gameplay owners are still created by their normal later handoff.
+        // warm retained resources only. File selection creates the live session.
         _bootTasks.Enqueue(() => _gameplayScriptResources.Prepare().GetEnumerator());
         _bootTasks.Enqueue(() => PrepareBootSources().GetEnumerator());
         if (game == OracleGame.Seasons)
@@ -221,11 +225,9 @@ public partial class GameRoot : Node2D
     {
         BootLoadingScreen screen = _bootLoading!;
         screen.AdvancePresentation(delta);
-        // Give the vignette a rendered frame before executing resource work.
+        // give the vignette a rendered frame before executing resource work.
         if (++_bootHostFrames < 2) return;
-        // Yield on elapsed work, not on asset count: one tiny image per frame
-        // imposed seconds of idle waiting at 60 Hz. Individual Godot operations
-        // remain atomic, so this is a soft budget checked between operations.
+        // budget elapsed time between atomic Godot calls. Counting assets wastes frames on tiny images.
         long started = Stopwatch.GetTimestamp();
         while (Stopwatch.GetElapsedTime(started).TotalMilliseconds < BootWorkBudgetMilliseconds)
         {
@@ -233,8 +235,7 @@ public partial class GameRoot : Node2D
             {
                 if (_bootResourceSteps.MoveNext())
                 {
-                    // A pending worker yields the frame; independent script
-                    // preparation runs first while that worker reads the pack.
+                    // prepare scripts while the worker reads the pack, then yield if it is still busy.
                     if (_bootResourceSteps.Current) return;
                     continue;
                 }
@@ -262,6 +263,7 @@ public partial class GameRoot : Node2D
     }
 
 
+    /// <inheritdoc/>
     public override void _Process(double delta)
     {
         if (_bootLoading is not null)
@@ -271,8 +273,8 @@ public partial class GameRoot : Node2D
             return;
         }
         _applicationInput.CaptureHostFrame();
-        // Debug speed changes the number of complete original updates, never
-        // their 1/60 delta, input-edge consumption, or subsystem order.
+        // debug speed scales the update count. Each step retains its 1/60 delta, input edges and subsystem
+        // order.
         double elapsed = delta * (_debugFastForward ? 4 : 1);
         _applicationUpdates.Advance(elapsed, AdvanceApplicationUpdate);
         AdvanceGameplayPreparation();
@@ -310,9 +312,7 @@ public partial class GameRoot : Node2D
         UpdateRoomDebugLabel();
     }
 
-    // File-menu and gameplay commits share the same persistence boundary.
-    // Alternative hosts can provide an isolated store without changing save
-    // decisions, restart locations, or the lifetime of the live save image.
+    // file selection and gameplay commit through the same store, including on hosts with isolated saves.
     protected virtual OracleSaveData? LoadFileSlot(int slot) => LoadFileSlot(slot, _selectedGame);
     internal virtual OracleSaveData? LoadFileSlot(int slot, OracleGame game) => OracleSaveStore.LoadSlot(slot, game);
     protected virtual SaveResult StoreFileSlot(int slot, OracleSaveData save) => OracleSaveStore.SaveSlot(slot, save);

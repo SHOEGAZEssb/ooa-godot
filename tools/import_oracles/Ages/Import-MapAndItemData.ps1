@@ -8,7 +8,7 @@ for ($group = 0; $group -lt 8; $group++) {
     $labelIndex = 0
     while ($labelIndex -lt $altWorldLabels.Count -and $altWorldLabels[$labelIndex].Name -ne "roomsInAltWorldGroup$group") { $labelIndex++ }
     $altRows = @()
-    # Adjacent global labels are aliases (groups $00/$01, $04/$06, $05/$07).
+    # adjacent global labels are aliases (groups $00/$01, $04/$06, $05/$07).
     while ($labelIndex -lt $altWorldLabels.Count -and $altRows.Count -eq 0) {
         $altRows = @(Read-AssemblyMacroInvocations $altWorldPath $altWorldLabels[$labelIndex].Name 'dbrev')
         $labelIndex++
@@ -650,7 +650,7 @@ function Read-ItemPassableTiles([string]$name) {
         $itemPassableTiles.Groups[$name].Value,
         '\$(?<value>[0-9a-f]{2})') |
         ForEach-Object { [Convert]::ToInt32($_.Groups['value'].Value, 16) })
-    # The dungeon/five list deliberately falls through to the following
+    # the dungeon/five list deliberately falls through to the following
     # sidescrolling `$00 instead of owning a duplicate terminator.
     if ($name -eq 'dungeons') { return $values }
     if ($values.Count -eq 0 -or $values[-1] -ne 0) {
@@ -704,13 +704,9 @@ $encodedSeedNonBounceTiles = @(
     "5:$($seedNonBounceDungeon -join ',')"
 ) -join ';'
 
-# ITEM_SHOOTER ($0f) holds its parent until the assigned button is released,
-# rotates through eight directions while held, then creates the selected seed
-# with a nonzero subid from the item-use dispatcher. The runtime represents
-# the zero/nonzero distinction with SeedLaunchKind, not a fixed source subid.
-# The child uses SPEED_300 and activates after its third solid bounce.
-# Keep these parent/child boundaries separate from the Satchel rows:
-# the seed item IDs and graphics are shared, but their motion is not.
+# ITEM_SHOOTER $0f rotates while held and launches on release. SeedLaunchKind represents zero versus
+# nonzero subID. Satchel shares IDs and graphics, but shooter children use SPEED_300 and activate after
+# three solid bounces.
 $seedShooterSourceValid =
     $itemIds['ITEM_SHOOTER'] -eq 0x0f -and
     $treasureIds['TREASURE_SHOOTER'] -eq 0x0f -and
@@ -784,13 +780,13 @@ function Read-HexBytes([string]$text) {
 }
 
 
-# The same native macro stream supplies both games' treasure catalogs.
+# the same native macro stream supplies both games' treasure catalogs.
 $catalog = Read-TreasureObjectCatalog 'ages' $romBytes $agesSymbols $allTexts
 $treasureObjectRecords = $catalog.Records
 $treasureObjectSource = $catalog.Source
 Write-GeneratedTable((Join-Path $destination 'metadata/treasure_objects.tsv'), $catalog.Rows)
 
-# Preserve checkTileValidForEnemySpawn's collision-mode-specific exceptions.
+# preserve checkTileValidForEnemySpawn's collision-mode-specific exceptions.
 # The routine rejects every nonzero collision byte first, then consults this
 # table for metatiles which remain forbidden despite having collision $00.
 $enemyUnspawnableSource = Read-ImportLines (
@@ -852,7 +848,7 @@ Write-GeneratedBytes(
     (Join-Path $destination "metadata\enemyUnspawnableTiles.bin"),
     $enemyUnspawnableBytes)
 
-# Chests are interactable $f1 metatiles whose room/position and treasure
+# chests are interactable $f1 metatiles whose room/position and treasure
 # records live in chestData.s. Preserve every record with the resolved
 # TREASURE_OBJECT_* b/c values that will be passed to giveTreasure.
 $rupeeValues = @()
@@ -886,7 +882,7 @@ foreach ($match in [regex]::Matches(
     }
 }
 
-# These native interactions publish a two-byte override one dispatch after
+# these native interactions publish a two-byte override one dispatch after
 # state-zero initialization. Preserve the shared source table and opposite
 # linked-game selectors; the static chestData entries intentionally contain NONE.
 $seaChestSource = Read-ImportText (Join-Path $Disassembly 'object_code/ages/interactions/miscellaneous2.s')

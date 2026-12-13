@@ -1,8 +1,7 @@
 
 namespace Oracles;
 
-// The original close-ups are background maps plus a fixed OAM layer. Only
-// their camera scrolls; the selector loops that pan without running gameplay.
+// loop the close-up camera pan over static background and OAM layers without advancing gameplay.
 internal sealed class GameSelectPanorama
 {
     internal Texture2D Background { get; }

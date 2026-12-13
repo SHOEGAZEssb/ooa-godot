@@ -33,7 +33,7 @@ internal sealed partial class ToggleFloorRoomEntity : Node2D, IRoomEntity, IFixe
         _pendingCount = pendingCount;
         _isOutgoing = isOutgoing;
         Name = "ToggleFloorRoomEntity";
-        // Restore visible colored floors from the room's underlying buffer,
+        // restore visible colored floors from the room's underlying buffer,
         // including an ordinary screen round trip after a Somaria overlay.
         if (room.RestoreUnderlyingMetatileRange((byte)_firstTile,3,animationTick()))
             roomTileChanged();
@@ -74,7 +74,7 @@ internal sealed partial class ToggleFloorRoomEntity : Node2D, IRoomEntity, IFixe
 
     public void UpdateDuringScreenTransition(RoomEntityFrame frame)
     {
-        // An initialized parent has no always-update bit. Only state zero is
+        // an initialized parent has no always-update bit. Only state zero is
         // admitted by the native scroll dispatcher, even before its enabled02 gate.
         if (!_initialized) Initialize();
     }

@@ -22,7 +22,7 @@ internal abstract partial class DungeonMechanicRoomEntity : Node2D, IRoomEntity
 
     public void SetTransitionDrawOffset(Vector2 offset)
     {
-        // These interactions are invisible and mutate the room tilemap only.
+        // these interactions are invisible and mutate the room tilemap only.
         // Destination room entities are frozen until scrolling completes.
     }
 

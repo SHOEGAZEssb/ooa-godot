@@ -11,7 +11,7 @@ public sealed partial class ValidationRoot
         for (int room = 0; room < 256; room++)
         {
             if (!_world.HasRoom(group, room) || _world.GetDungeonIndex(group, room) != 7) continue;
-            // Revisit each variant in reverse order as well: cached room
+            // revisit each variant in reverse order as well: cached room
             // instances must follow the current authoritative save byte.
             foreach (int waterLevel in new[] { 0x20, 0x21, 0x22, 0x82, 0x81, 0x80 })
             {

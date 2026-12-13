@@ -103,7 +103,7 @@ public sealed partial class ValidationRoot
                     FailIf(linkPixels == 0, "The rendered fixture must actually overlap Link with the waterfall.");
                     await CaptureSeasonsOpeningScreen("waterfall-priority", viewport);
 
-                    // Freeze the scene. bank1.screenTransitionState1 publishes [72,80)
+                    // freeze the scene. bank1.screenTransitionState1 publishes [72,80)
                     // first, then [80,88). The second strip must hide both layers.
                     const int center = OracleRoomData.ViewportWidth / 2, columnWidth = 8;
                     using Image clear = session.Room.ClearedTilemapTexture.GetImage();

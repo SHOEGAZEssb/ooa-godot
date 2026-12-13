@@ -2,7 +2,7 @@ using System.Collections.Concurrent;
 
 namespace Oracles;
 
-// Source data for the common enemy $32, independent of other species and story.
+// source data for the common enemy $32, independent of other species and story.
 internal sealed class KeeseDatabase
 {
     internal int InitialSpeedRaw { get; }
@@ -93,6 +93,7 @@ internal sealed class KeeseDatabase
 
 }
 
+/// <summary>Retains raw source damage alongside the quarter-heart value used for contact.</summary>
 public readonly record struct KeeseDefinition(string AssetRoot, int Id, int SubId, string SpriteName, int TileBase, int Palette, int CollisionRadiusY, int CollisionRadiusX, int DamageQuarters, int Health, string IdleAnimation, string FlyAnimation, int RawDamage);
 
 internal readonly record struct KeeseStateBehaviorProfile(

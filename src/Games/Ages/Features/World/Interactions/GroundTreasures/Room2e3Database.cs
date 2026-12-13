@@ -1,10 +1,7 @@
 
 namespace Oracles;
 
-/// <summary>
-/// Source placement and script constants for room 2:e3's $6b:$0a Bombs
-/// recovery interaction.
-/// </summary>
+/// <summary>Source placement and script constants for room 2:e3's $6b:$0a Bombs recovery interaction.</summary>
 internal sealed class Room2e3Database
 {
     private const string Path =

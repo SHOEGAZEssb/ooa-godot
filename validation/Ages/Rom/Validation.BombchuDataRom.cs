@@ -22,7 +22,7 @@ public sealed partial class ValidationRoot
                 var frames = OracleGraphicsCache.GetAnimationDefinition(data.Graphic(animation).Animation).Frames;
                 nativeAnimation.Set(animation); playback.SetAnimation(animation);
                 int start = nativeAnimation.Pointer - 3;
-                // Walking: two complete loops. Explosion: stop exactly when
+                // walking: two complete loops. Explosion: stop exactly when
                 // its native handler would delete; its stream has no loop.
                 int updates = animation < 6 ? 24 : 34;
                 for (int update = 0; update <= updates; update++)
@@ -38,7 +38,7 @@ public sealed partial class ValidationRoot
                 }
                 FailIf(animation == 6 && nativeAnimation.Parameter != 0xff,
                     "ITEM$0d explosion must reach its $ff terminal after exactly 34 animation updates.");
-                // Same-index reset and the counter-zero wrap use the native
+                // same-index reset and the counter-zero wrap use the native
                 // setter/advancer; no long terminal-pose run is needed.
                 nativeAnimation.Set(animation); playback.SetAnimation(animation);
                 nativeAnimation.Counter = 0; playback.SetFrameCounter(0);
@@ -78,7 +78,7 @@ public sealed partial class ValidationRoot
             rom[0xd09a] = (byte)(visible ? 0x80 : 0);
             rom[0xd08b] = rom[item + 0xb]; rom[0xd08d] = rom[item + 0xd];
             rom[0xd0a6] = rom[0xd0a7] = 4;
-            // These are deliberately zero/nonzero: the native target scan
+            // these are deliberately zero/nonzero: the native target scan
             // does not gate on health, Z, collision enable or invincibility.
             rom[0xd0a9] = rom[0xd0a4] = 0;
             rom[0xd08f] = 0xf0; rom[0xd0ab] = 0x40;
@@ -122,7 +122,7 @@ public sealed partial class ValidationRoot
         foreach (bool solid in new[] { false, true })
         {
             rom[0xcc2d] = (byte)(sideGroup ? 6 : 4);
-            // Placement selects by active group, independently of the flag
+            // placement selects by active group, independently of the flag
             // which selects the physical top-down/side-view state machine.
             rom[0xcc34] = (byte)(sideGroup ? 0 : 0x20);
             rom[0xd008] = (byte)direction;
@@ -143,7 +143,7 @@ public sealed partial class ValidationRoot
             explosion[item] = 3; explosion[item + 1] = 0x0d; explosion[item + 4] = 4;
             explosion[item + 7] = (byte)(timed ? 1 : 2);
             explosion[item + 0xb] = 64; explosion[item + 0xd] = 80;
-            explosion.Word(item + 0x18, 0xd080); // Dead target, read by its native slot reference.
+            explosion.Word(item + 0x18, 0xd080); // dead target, read by its native slot reference.
             explosion[item + 0x24] = (byte)graphic.Collision;
             explosion[item + 0x28] = (byte)graphic.RawDamage;
             explosion[item + 0x26] = explosion[item + 0x27] = 6;

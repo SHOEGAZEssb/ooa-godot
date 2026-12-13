@@ -2,7 +2,7 @@ using System.IO;
 
 namespace Oracles;
 
-// Bounded clean-US bank0 calls. The wrapper only loads inputs and captures AF;
+// bounded clean-US bank0 calls. The wrapper only loads inputs and captures AF;
 // all movement arithmetic and table reads execute original ROM instructions.
 internal sealed class ObjectMotionRom
 {
@@ -52,7 +52,7 @@ internal sealed class ObjectMotionRom
             0x3e, (byte)argument, // ld a,argument
             0xcd, (byte)entry, (byte)(entry >> 8),
             0xf5, 0xc1, // push af; pop bc (capture flags without altering them)
-            0x78, 0xea, 0x00, 0xc2, // A -> $c200
+            0x78, 0xea, 0x00, 0xc2, // a -> $c200
             0x79, 0xea, 0x01, 0xc2, // F -> $c201
             0xc9];
         _cpu.RunCall(Caller);
@@ -67,7 +67,7 @@ internal sealed class ObjectMotionRom
     private int Read(int address)
     {
         if (address >= Caller && address < Caller + _caller.Length) return _caller[address - Caller];
-        // Routine bodies, their source tables and the two small called helpers.
+        // routine bodies, their source tables and the two small called helpers.
         bool code = _entry switch
         {
             ApplySpeed => address is >= 0x201d and < 0x208c or >= 0x10 and < 0x15,

@@ -1,4 +1,4 @@
-# Room 0:56 comedian trade. INTERAC_COMEDIAN is a script-owned NPC whose
+# room 0:56 comedian trade. INTERAC_COMEDIAN is a script-owned NPC whose
 # native wrapper initializes the script twice on its first update, then turns
 # horizontally toward Link and animates after every later script update.
 $comedianScriptPath = Join-Path $Disassembly 'scripts\ages\scriptHelper.s'
@@ -147,7 +147,7 @@ Write-CutsceneGeneratedTable(
     (Join-Path $destination 'cutscenes\comedian_event.tsv'),
     $comedianEventRows)
 
-# Room 2:f3 depressed-boy trade. INTERAC_BOY $3c:$07 owns the
+# room 2:f3 depressed-boy trade. INTERAC_BOY $3c:$07 owns the
 # interactionRunScript loop, while its native state handler faces Link except
 # while var3d is nonzero. The accepted Funny Joke branch temporarily replaces
 # Link with linkCutscene5 path $02, then drives the original animation-mode

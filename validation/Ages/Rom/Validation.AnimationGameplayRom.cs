@@ -15,7 +15,7 @@ public sealed partial class ValidationRoot
             LoadValidationRoom(0, 0x66);
             _player.WarpTo(new(24, 112), recordSafe: false);
             var npc = _entities.Entities<NpcCharacter>().Single(n => n.Record.Id == 0x3b);
-            // Establish the ordinary NPC's distant-Link facing before isolating
+            // establish the ordinary NPC's distant-Link facing before isolating
             // its animation clock. femaleVillager's subid1 script calls the
             // shared facing/animation path; Link stays beyond its $28 range.
             StepGameplayUpdates(1, Vector2.Zero);
@@ -43,11 +43,11 @@ public sealed partial class ValidationRoot
             frozen = false;
             StepGameplayUpdates(1, Vector2.Zero, batched: batched, afterUpdate: Compare);
             StepGameplayUpdates(31, Vector2.Zero, batched: batched, afterUpdate: Compare);
-            // Explicit same-animation requests restart even at a frame edge.
+            // explicit same-animation requests restart even at a frame edge.
             npc.SetScriptAnimation(encoded); rom.Set(2);
             StepGameplayUpdates(33, Vector2.Zero, batched: batched, afterUpdate: Compare);
             npc.SetAnimationCounter(0); rom.Counter = 0;
-            // Publish the first decrement ($ff), freeze, then cross the exact
+            // publish the first decrement ($ff), freeze, then cross the exact
             // wrap boundary after resumption through the real application loop.
             StepGameplayUpdates(1, Vector2.Zero, batched: batched, afterUpdate: Compare);
             frozen = true;

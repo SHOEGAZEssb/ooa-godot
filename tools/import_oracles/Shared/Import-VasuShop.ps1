@@ -35,7 +35,7 @@ foreach ($pack in @(
         }
     }
     Write-GeneratedTable((Join-Path $pack.Root 'objects/vasu_shop_animations.tsv'), $animations)
-    # Common vasu.s/commonScripts.s/bank2.s contracts are guarded in the NPC import.
+    # common vasu.s/commonScripts.s/bank2.s contracts are guarded in the NPC import.
     # Resolve file-image addresses from the selected build, never the other game's WRAM comments.
     $values = [ordered]@{
         'group'=$pack.Group; 'room'=$pack.Room; 'textbox-position'=2

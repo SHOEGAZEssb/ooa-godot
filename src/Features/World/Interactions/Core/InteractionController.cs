@@ -1,6 +1,7 @@
 
 namespace Oracles;
 
+/// <summary>Orders player interaction tests and coordinates dialogue and gameplay-owned submenus.</summary>
 public sealed class InteractionController : IDisposable
 {
     private string AssetRoot => _rooms.AssetRoot;
@@ -255,12 +256,13 @@ public sealed class InteractionController : IDisposable
         }
     }
 
+    /// <summary>Object handlers have priority over tile actions. A grab blocks tile actions even in shops.</summary>
     public bool TryInteract(Player player)
     {
         if (_disposed) return false;
         NpcInteractionTarget? target =
             _entities.FindNpcInteractionTarget(player);
-        // Native A-sensitive selection grants invincibility before the
+        // native A-sensitive selection grants invincibility before the
         // selected object's later script runs, including shopkeepers.
         if (target is not null)
         {
@@ -273,7 +275,7 @@ public sealed class InteractionController : IDisposable
         if (_entities.TryInteract(player))
             return true;
 
-        // Tile dispatch rejects wLinkGrabState even in shops, where the
+        // tile dispatch rejects wLinkGrabState even in shops, where the
         // earlier A-sensitive object selection is allowed to accept held stock.
         if (player.GrabStateActive) return false;
         OracleRoomData room = _rooms.CurrentRoom;
@@ -297,6 +299,7 @@ public sealed class InteractionController : IDisposable
         return true;
     }
 
+    /// <summary>Offers input to the NPC router without selecting a target or trying a tile.</summary>
     public bool TrySecondaryInteract(Player player) =>
         !_disposed && _npcInteractionRouter.TryBegin(target: null, player);
 
@@ -388,7 +391,7 @@ public sealed class InteractionController : IDisposable
         runtime.SetField("wcca2", (byte)position);
         _roomView.QueueRedraw();
         _playSound(SoundId.SndOpenChest);
-        // Shop/minigame and script owners consume the opened tile and position;
+        // shop/minigame and script owners consume the opened tile and position;
         // nextToChestTile returns before reading contents or granting a reward.
         if (inShop || scriptedChest != 0) return true;
         if (!_debugChestOverrides.TryGetValue(MakeChestKey(_rooms.ActiveGroup, room.Id, position),
@@ -415,7 +418,7 @@ public sealed class InteractionController : IDisposable
             _rooms.ActiveGroup, room.Id, OracleSaveData.RoomFlagItem);
         runtime.SetField("wChestContentsOverride", 0);
         runtime.SetField("wChestContentsOverride", 0, 1);
-        // Native NONE contents still open the tile/set ROOMFLAG_ITEM, but do
+        // native NONE contents still open the tile/set ROOMFLAG_ITEM, but do
         // not create an INTERAC_TREASURE or acquire the chest input masks.
         if (chest.TreasureId == TreasureId.None) return true;
         _pendingChest = chest;
@@ -616,6 +619,7 @@ public sealed class InteractionController : IDisposable
     private static int MakeChestKey(int group, int room, int position) =>
         (group << 16) | (room << 8) | position;
 
+    /// <inheritdoc/>
     public void Dispose()
     {
         if (_disposed) return;
@@ -634,7 +638,7 @@ public sealed class InteractionController : IDisposable
         if (ReferenceEquals(_entities.GroundTreasureCollectionAllowed,_groundCollection))
             _entities.GroundTreasureCollectionAllowed = _priorGroundCollection;
         if (ReferenceEquals(_entities.TextActiveSource,_textActive)) _entities.TextActiveSource = _priorTextActive;
-        // Retirement discards presentation without executing gameplay completion
+        // retirement discards presentation without executing gameplay completion
         // or cancellation writes against state retained by a replacement session.
         _activeNpcTalkTarget = null; _activeNpcDialoguePending = false;
         ResetGashaInteraction();

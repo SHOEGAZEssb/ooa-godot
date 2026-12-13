@@ -1,12 +1,7 @@
 
 namespace Oracles;
 
-/// <summary>
-/// Central translation of every wActiveRing consumer. Systems call these
-/// policies instead of duplicating numeric ring IDs or modifier arithmetic.
-/// Damage values use the original signed-byte unit: two raw points equal one
-/// quarter-heart.
-/// </summary>
+/// <summary>Centralizes wActiveRing effects. Two signed damage units equal one quarter heart.</summary>
 internal static class RingEffects
 {
     internal static bool Active(InventoryState inventory, RingId ring) =>
@@ -53,7 +48,7 @@ internal static class RingEffects
     {
         int raw = ContactDamageRaw(inventory, quarters, source);
         if (raw == 0) return 0;
-        // These callers use linkApplyDamage directly, bypassing the ordinary
+        // these callers use linkApplyDamage directly, bypassing the ordinary
         // incoming ring modifiers; Protection is handled by linkApplyDamage.
         if (source is RingDamageSource.Hole or RingDamageSource.TerrainHazard or RingDamageSource.OwnBomb or RingDamageSource.Spike)
         {
@@ -85,7 +80,7 @@ internal static class RingEffects
             (int)RingId.ArmorL2 => raw + 2,
             (int)RingId.ArmorL3 => raw + 3,
             (int)RingId.Blue => raw >> 1,
-            // The two ADDs and the final ADD wrap before the signed shifts.
+            // the two ADDs and the final ADD wrap before the signed shifts.
             (int)RingId.Green => -(unchecked((sbyte)(-raw * 3)) >> 2),
             (int)RingId.Cursed => raw * 2,
             (int)RingId.Protection => -8,

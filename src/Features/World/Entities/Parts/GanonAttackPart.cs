@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-// Native PART $50/$52; each child retains its own live PART slot and fractions.
+// native PART $50/$52; each child retains its own live PART slot and fractions.
 internal sealed partial class GanonAttackPart : EnemyCharacter,IRoomEntity,IFixedRoomEntity,IRoomEntityLifetime,
     IPostObjectLinkContactRoomEntity,IPostObjectMeleeCollisionRoomEntity,IPostObjectItemCollisionRoomEntity,
     ILinkSwordStateAwareRoomEntity,ISwordHittableRoomEntity,IObjectCollisionHeightRoomEntity,INativePartHealthRoomEntity,
@@ -49,7 +49,7 @@ internal sealed partial class GanonAttackPart : EnemyCharacter,IRoomEntity,IFixe
         if(Finished)return;
         try
         {
-            // Split children have a zero related pointer in the source. Its
+            // split children have a zero related pointer in the source. Its
             // state read aliases the clean ROM's JR NC opcode at $0004.
             var parent=ParentSlot<0?null:World.Entities.EnemySlots.Resolve(ParentSlot) as GanonRoomEntity;
             int parentState=ParentSlot<0?World.Data.Bytes("null-related-state")[0]:parent?.Actor.State??-1;

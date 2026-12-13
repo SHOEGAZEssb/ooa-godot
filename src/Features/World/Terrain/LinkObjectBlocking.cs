@@ -12,7 +12,7 @@ internal static class LinkObjectBlocking
         float radiusX = collisionRadiusX + 6;
         float differenceY = Mathf.Abs(link.Y - obstacle.Y);
         float differenceX = Mathf.Abs(link.X - obstacle.X);
-        // The unsigned comparison includes -radius and excludes +radius.
+        // the unsigned comparison includes -radius and excludes +radius.
         if (((int)(link.Y - obstacle.Y + radiusY) & 0xff) >= radiusY * 2 ||
             ((int)(link.X - obstacle.X + radiusX) & 0xff) >= radiusX * 2)
             return false;

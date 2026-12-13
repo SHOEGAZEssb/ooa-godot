@@ -1,9 +1,7 @@
 
 namespace Oracles;
 
-/// <summary>
-/// INTERAC_CHEVAL's script-owned animation and collision wrapper.
-/// </summary>
+/// <summary>INTERAC_CHEVAL's script-owned animation and collision wrapper.</summary>
 internal sealed partial class ChevalCharacter : NpcCharacter
 {
     internal void InitializeCheval(

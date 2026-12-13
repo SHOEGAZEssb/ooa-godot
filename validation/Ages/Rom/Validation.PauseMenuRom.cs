@@ -37,7 +37,7 @@ public sealed partial class ValidationRoot
                 application.Step(updates, Vector2.Zero, MenuRomActions(held ?? pressed),
                     MenuRomActions(pressed), batched, () =>
                 {
-                    // Palette thread runs before the resumed menu dispatch;
+                    // palette thread runs before the resumed menu dispatch;
                     // a newly requested fade starts on the following update.
                     if (initialized) rom.AdvancePalette();
                     rom.Update(edge, held ?? pressed, ++update);
@@ -84,7 +84,7 @@ public sealed partial class ValidationRoot
             }
             int open = menu == 1 ? 8 : menu == 2 ? 4 : 12;
             Step(1, open);
-            Step(10, 1); // Opening press cannot also equip or select.
+            Step(10, 1); // opening press cannot also equip or select.
             Step(1);
             Step(10, 1);
             Step(1);
@@ -95,7 +95,7 @@ public sealed partial class ValidationRoot
             Step(1);
             FailIf(_gameplayPause.IsLeased || !_player.IsPhysicsProcessing(),
                 "Menu did not restore gameplay at its native closing boundary.");
-            Step(1, open); // Repeat using retained menu cursor/repeat state.
+            Step(1, open); // repeat using retained menu cursor/repeat state.
             Step(22);
             Step(1, menu == 1 ? 8 : 2);
             Step(22);

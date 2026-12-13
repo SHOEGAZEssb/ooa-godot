@@ -59,7 +59,7 @@ public sealed partial class ValidationRoot
                 actor.Position != position + Vector2.Right || _saveData.ReadWramByte(0xc6ee) != (int)position.X + 1,
                 "Finishing the scroll duplicated the ship or lost the shared even-update course phase.");
 
-            // Return through the other edge with the outgoing $d1 slot retained,
+            // return through the other edge with the outgoing $d1 slot retained,
             // then enter again. Only room initialization recreates the ship.
             _transitions.BeginValidationScroll(_player, Vector2I.Left, 0xd6);
             StepGameplayUpdates(_transitions.ScrollTotalFrames, Vector2.Zero, batched: batched);

@@ -93,7 +93,7 @@ public sealed partial class ValidationRoot
         FailIf(!fairy.Finished || manager.Entities<FountainFairyRoomEntity>().Count != 0,
             "$38 disappearance did not include the state-8 fallthrough decrement.");
 
-        // Re-entry creates a fresh source object; healing never writes a room flag.
+        // re-entry creates a fresh source object; healing never writes a room flag.
         _inventory.ApplyDamage(4);
         fairy = Load(2, 0xdf);
         Appear(fairy);
@@ -170,7 +170,7 @@ public sealed partial class ValidationRoot
             _inventory.ApplyDamage(4);
             manager.RuntimeState.SetField("wDisplayedHearts",0);
             FountainFairyRoomEntity actor = Load(2, 0xdf);
-            // Room loads deliberately preserve the global frame phase. Both
+            // room loads deliberately preserve the global frame phase. Both
             // experiments must start from the same phase for sound comparison.
             manager.RestoreDebugStateAfterRoomParse(
                 manager.CaptureDebugState() with { FrameCounter = 0 });

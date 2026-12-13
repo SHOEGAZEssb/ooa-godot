@@ -5,7 +5,7 @@ public sealed partial class ValidationRoot
 {
     private void ValidateGaleMovementScratch()
     {
-        // Isolate ecom_galeSeedEffect's counter boundary. CrownWhispSeeds
+        // isolate ecom_galeSeedEffect's counter boundary. CrownWhispSeeds
         // separately covers entry, dispatch and deletion in the gameplay loop.
         byte[][] words = [[0xe0, 0xff, 0, 0], [0, 0, 0x20, 0], [0x20, 0, 0, 0], [0, 0, 0xe0, 0xff]];
         for (int direction = 0; direction < 4; direction++)

@@ -29,7 +29,7 @@ public partial class ValidationRoot
             var part = new DungeonSwitchRoomEntity(record,_currentRoom,DungeonSwitchDatabase.For(AgesGameContent.AssetRoot),_entities.RuntimeState,
                 () => (long)_animationTicks,_roomView.QueueRedraw,_sound.PlaySound,_rooms.TrySetTile,_saveData);
             _entities.AddEntity(part);
-            // Both original streams order INTERAC$78 before PART$05.
+            // both original streams order INTERAC$78 before PART$05.
             // Enemy AI and the cart are outside this stationary contact fixture.
             var railRecord = new SkullDungeonDatabase().GetRoomRecords(4,c.Room).Single();
             FailIf(railRecord.Id != 0x78 || railRecord.SubId != c.Mask || railRecord.Y != c.Rail ||
@@ -46,7 +46,7 @@ public partial class ValidationRoot
                 _inventory.GiveTreasure(TreasureId.EmberSeeds,5);
                 _inventory.SelectShooterSeeds(0);
             }
-            if (!item.Beam) _inventory.ApplyDamage(4); // Keep ordinary Sword distinct from its full-health beam.
+            if (!item.Beam) _inventory.ApplyDamage(4); // keep ordinary Sword distinct from its full-health beam.
             Vector2 Point(int p) => new((p & 15)*16+8,(p >> 4)*16+8);
             Vector2 start = Point(c.Start);
             _player.WarpTo(start); _player.Face((Vector2I)OracleObjectMath.StrictCardinalVector(c.Direction*8));
@@ -113,7 +113,7 @@ public partial class ValidationRoot
                         context + ": gameplay cues/shared RNG differs.");
                 });
             bool melee = treasure == TreasureId.Sword && !item.Beam;
-            // Down-facing Sword reaches farther than the north pose. Keep
+            // down-facing Sword reaches farther than the north pose. Keep
             // the beam's room$8f launch on its original floor tile$51 so
             // the sword tip cannot contact PART$05 before its projectile.
             int approach = melee ? 32 : item.Beam && c.Room == 0x8f ? 0 : 16;
@@ -163,7 +163,7 @@ public partial class ValidationRoot
                     "Switch contact must finish its exact lockout/item lifetime with one cue per repeated hit.");
             }
             if (treasure != TreasureId.SwitchHook) continue;
-            // Complete one more real contact, then cancel the next pending
+            // complete one more real contact, then cancel the next pending
             // collision before PART dispatch can undo that completed state.
             Step(pressed:1);
             for (int wait = 0; (rom[0xd0ea]&0x80) == 0 && wait < 40; wait++) Step();
@@ -182,7 +182,7 @@ public partial class ValidationRoot
             FailIf(rom[0xd0c0] != 0 || rom[0xd240] != 0 || rom[0xcdd3] != (0x80|c.Mask),
                 "Original teardown must discard the pending PART/rail objects and retain the completed switch byte.");
             LoadValidationRoom(4,0x91); LoadValidationRoom(4,c.Room);
-            // Bounded reload comparison: execute original substitutions and
+            // bounded reload comparison: execute original substitutions and
             // object parsing, before enemy/cart updates. Full native loading,
             // destination AI and its RNG remain outside this fixture.
             var reload = new FrontendRom();
@@ -191,7 +191,7 @@ public partial class ValidationRoot
             reload[0xcdd3] = (byte)(0x80|c.Mask); reload[0xcd00] = 1;
             reload.LoadRoomTileset();
             for (int p = 0; p < 0xb0; p++) reload[0xcf00+p] = _currentRoom.Layout[p];
-            // Independent original room-layout inputs to the substitution
+            // independent original room-layout inputs to the substitution
             // boundary, rather than supplying its already-restored output.
             reload[0xcf00+c.Switch] = 0x0a; reload[0xcf00+c.Rail] = (byte)c.Off;
             reload.ApplyRoomTileSubstitutions(); reload.Call(0x55b7,0x12);
@@ -202,7 +202,7 @@ public partial class ValidationRoot
             var layoutDoors = _entities.Entities<MinecartShutterRoomEntity>().OrderBy(_entities.InteractionSlot).ToArray();
             int[] nativeDoors = Enumerable.Range(0xd2,14).Select(page => (page<<8)|0x40)
                 .Where(slot => reload[slot] != 0 && reload[slot+1] == 0x1e && reload[slot+2] >= 0x0c).ToArray();
-            // Independent rooms/ages/large/room0489.bin / room048f.bin
+            // independent rooms/ages/large/room0489.bin / room048f.bin
             // transcription catches missing imported door tiles as well.
             int[] sourceDoors = c.Room == 0x89 ? [0xa9,0xa7] : [0xa2,0x09,0x07];
             FailIf(layoutDoors.Length != nativeDoors.Length || nativeDoors.Length != sourceDoors.Length,

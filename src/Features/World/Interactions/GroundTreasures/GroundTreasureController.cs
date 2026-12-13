@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-// The INTERAC_TREASURE slot owns grants, held updates and deletion. This
+// the INTERAC_TREASURE slot owns grants, held updates and deletion. This
 // session service connects its text/heart-container handoff in either game.
 internal sealed class GroundTreasureController : IDisposable
 {
@@ -20,7 +20,7 @@ internal sealed class GroundTreasureController : IDisposable
     {
         get
         {
-            // Deletion happens in the interaction walk, independently of the
+            // deletion happens in the interaction walk, independently of the
             // game's later NPC host. Only the managed dialogue lease retires here.
             if (_active is { Finished: true }) Clear();
             return _active;

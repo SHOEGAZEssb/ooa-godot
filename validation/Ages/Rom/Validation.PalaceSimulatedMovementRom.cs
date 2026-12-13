@@ -14,7 +14,7 @@ public sealed partial class ValidationRoot
             _saveData.SetGlobalFlag(record.EntranceFlag, false); _saveData.SetGlobalFlag(record.CompletionFlag, false);
             LoadValidationRoom(1, record.EntranceRoom);
             var palace = _roomEvents.Get<DekuForestPalaceEvent>();
-            // Declare a running input lane without other interaction scripts.
+            // declare a running input lane without other interaction scripts.
             // This comparison covers the actual event's Link handoff, not the
             // palace's complete multi-room guard/reward choreography.
             SomariaPrivate<CutsceneCommandRunner>(palace, "_singleRunner").Clear();
@@ -36,7 +36,7 @@ public sealed partial class ValidationRoot
             var native = new SomariaRom(_saveData, _random.CaptureState(), _currentRoom, 0, 72, 112) { NativeGameKeysEnabled = true };
             native.InitializeLinkGameplay(); native.InitializeLinkWalkingAnimation();
             native.Word(0xd00a, 0x7080); native.Word(0xd00c, 0x4840);
-            // Original getSimulatedInput consumes this declared RAM stream:
+            // original getSimulatedInput consumes this declared RAM stream:
             // eight up-right visits then sustained up. No lookup is mocked.
             native[0xcbc3] = 1; native.Word(0xcbc4, 0); native[0xcbc6] = 5; native.Word(0xcbc7, 0xc300);
             native.Word(0xc300, 8); native[0xc302] = 0x50; native.Word(0xc303, 0x40); native[0xc305] = 0x40;

@@ -12,7 +12,7 @@ internal sealed partial class BlackTowerEndingEvent
     private void WavingOam()
     {
         int scroll=Read(0xc486);var batches=new List<(string,int,int)>();
-        // The cutscene dispatch precedes the object pass's frame increment.
+        // the cutscene dispatch precedes the object pass's frame increment.
         if(scroll<0x60&&(context.Entities.FrameCounter&1)==0)batches.Add(("oamData_4ed8",-scroll,0));
         batches.Add(("oamData_4f21",0xc7-scroll,0x38));
         if(scroll>=0x60)batches.Add(("oamData_4f56",0xc7-scroll,0x38));

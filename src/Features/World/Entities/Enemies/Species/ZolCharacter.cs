@@ -1,6 +1,7 @@
 
 namespace Oracles;
 
+/// <summary>A red Zol can enter the split state on a hit but die before that state dispatches.</summary>
 public partial class ZolCharacter : EnemyCharacter, ITerrainShadowSource
 {
     internal override bool InitializationPending => _state == ZolState.Uninitialized;
@@ -289,7 +290,7 @@ public partial class ZolCharacter : EnemyCharacter, ITerrainShadowSource
     internal bool TakeSomariaHit(Vector2 sourcePosition, int damage)
     {
         if (!TakeSwordHit(sourcePosition, damage)) return false;
-        // Block column$15 uses ENEMYDMG_04 rather than the sword's
+        // block column$15 uses ENEMYDMG_04 rather than the sword's
         // ENEMYDMG_0c. JUST_HIT still selects the red split state, but its
         // eleven recoil updates precede that state's dispatch (or death).
         ApplySwordKnockback(sourcePosition, EnemyKnockbackStrength.Normal);

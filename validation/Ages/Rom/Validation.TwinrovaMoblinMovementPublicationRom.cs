@@ -40,7 +40,7 @@ public sealed partial class ValidationRoot
             Step(3); _dialogue.Close(); native[0xcba0] = 0;
             for (int limit = 0; native[at + 5] != 2 && limit < 160; limit += 2) Step(2);
             FailIf(native[at + 5] != 2, "Twinrova arrival must exhaust every source preset.");
-            // Declare the post-dialogue departure boundary. Native helper loads
+            // declare the post-dialogue departure boundary. Native helper loads
             // its own preset table; the unrelated dialogue script is isolated.
             SomariaPrivate<CutsceneCommandRunner>(actor, "_runner").Clear();
             F1Set(actor, "_substate", 3); F1Set(actor, "_presetIndex", 0);
@@ -60,7 +60,7 @@ public sealed partial class ValidationRoot
 
     private void ValidateDefeatedMoblinPublicationRom()
     {
-        // Source scripts.s incoming registers; direction helpers change the
+        // source scripts.s incoming registers; direction helpers change the
         // host's object angle while the generic runner can retain an old one.
         var cases = new[] { (0, 0, 7319, 0x3c, 0x10, 0), (2, 0, 7331, 0x14, 0, 0),
             (2, 0, 7334, 0x28, 0, 0), (2, 0, 7337, 0x28, 0x10, 2),

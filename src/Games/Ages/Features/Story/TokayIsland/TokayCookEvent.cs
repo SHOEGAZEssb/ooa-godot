@@ -43,7 +43,7 @@ internal sealed class TokayCookEvent :
         _slot.NativeUpdate=AdvanceObject;
     }
 
-    public override void UpdateFrame() { } // The physical object slot dispatches this lane.
+    public override void UpdateFrame() { } // the physical object slot dispatches this lane.
     private void AdvanceObject()
     {
         AdvanceInfiniteScript();

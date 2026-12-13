@@ -25,13 +25,13 @@ public sealed partial class ValidationRoot
                             select point).First();
             _player.WarpTo(link, recordSafe: false);
             FailIf(_collision.Collides(_player.Position), "Moosh D1 fixture must use original room $0:$6c floor.");
-            StepGameplayUpdates(1, Vector2.Zero, batched: batched); // Actual $67:$00 birth follows the earlier special-object phase.
+            StepGameplayUpdates(1, Vector2.Zero, batched: batched); // actual $67:$00 birth follows the earlier special-object phase.
             foreach (var ghini in _entities.EntityAdapters<MooshRescueGhiniRoomEntity>().ToArray()) _entities.RetireEntity(ghini);
             lanes.Clear(); lanes.StartLane("Moosh", owner.Database.Companion);
             var body = _entities.EntityAdapters<ScriptedCompanionRoomEntity>().Single();
             var npc = body.Npc;
             Vector2 position = fractional ? new(88.75f, 40.25f) : new(88, 40);
-            // Declared post-$67:$00 birth, with $71/Ghini scripts held at the
+            // declared post-$67:$00 birth, with $71/Ghini scripts held at the
             // initial signal gate. Original bank5 Moosh dispatch executes normally.
             var native = new CompanionRom(0x0d, position, 2, _currentRoom);
             native.InitializeRemembered(_player.Position, CompanionRuntimeState.ReadLastAnimalMountPosition(_saveData), false);

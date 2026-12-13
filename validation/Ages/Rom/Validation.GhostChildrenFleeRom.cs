@@ -14,7 +14,7 @@ public sealed partial class ValidationRoot
                 _entities.RetireEntity(entity);
             _player.WarpTo(new(40, 112)); _player.BeginCutsceneControl(owner: owner);
             _runtimeState.SetWramByte(AgesWramAddress.wDisabledObjects, 1); _runtimeState.SetWramByte(AgesWramAddress.wMenuDisabled, 1);
-            // Isolate actor publication from cutscene01's later warp-query
+            // isolate actor publication from cutscene01's later warp-query
             // writer using the same real source gate in both engines.
             _runtimeState.SetWramByte(AgesWramAddress.wWarpsDisabled, 1);
             var native = new SomariaRom(_saveData, _random.CaptureState(), _currentRoom, 0, 40, 112) { CompanionDispatchEnabled = true };
@@ -27,7 +27,7 @@ public sealed partial class ValidationRoot
                 native[at + 2] = (byte)lanes[i].Actor.Record.SubId;
                 native[at + 11] = (byte)lanes[i].Actor.Position.Y; native[at + 13] = (byte)lanes[i].Actor.Position.X;
             }
-            native.AdvanceInteractions(); // Real graphics/script initialization, before declared flee setup.
+            native.AdvanceInteractions(); // real graphics/script initialization, before declared flee setup.
             for (int i = 0; i < lanes.Length; i++)
             {
                 var lane = lanes[i]; int at = addresses[i];
@@ -50,7 +50,7 @@ public sealed partial class ValidationRoot
             {
                 bool[] live = addresses.Select(at => native[at] != 0).ToArray();
                 native.UpdateGameplay(0, 0, 0xff, _entities.FrameCounter); update++;
-                native.CheckTileWarps(); // Source wWarpsDisabled gate preserves actor scratch.
+                native.CheckTileWarps(); // source wWarpsDisabled gate preserves actor scratch.
                 for (int i = 0; i < 4; i++) expected[i] = native[0xcec0 + i];
                 for (int i = 0; i < lanes.Length; i++)
                 {

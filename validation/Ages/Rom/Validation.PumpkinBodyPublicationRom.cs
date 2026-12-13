@@ -57,7 +57,7 @@ public sealed partial class ValidationRoot
                     _player.SetScriptedCoordinateHigh(horizontal:true,200);
             });
             F1StageBeforeEnemyProbe(parent,stage);
-            // The controller now owns a physical ENEMY slot. Stage before its
+            // the controller now owns a physical ENEMY slot. Stage before its
             // visit and observe after the enemy/part passes without overwriting it.
             _entities.AddEntity(new PartMovementScratchProbe(observedCapture.Capture));
             var sounds=_sound.AttachPlayRequestAudit();

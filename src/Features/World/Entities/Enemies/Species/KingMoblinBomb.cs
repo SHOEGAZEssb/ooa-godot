@@ -161,7 +161,7 @@ internal sealed partial class KingMoblinBomb : EnemyCharacter, ITerrainShadowSou
         _terrainEffects=false;
         if(Held) _holder?.EndCarriedObjectPose();
         _holder=null;
-        // Both native handlers write oamFlags=$0a: bit 3 selects the
+        // both native handlers write oamFlags=$0a: bit 3 selects the
         // persistent common-sprites bank, not the common-items bomb sheet.
         var explosion=Boss.World.Throwing;
         var record=Boss.Data.Actor(Small?0x47:0x3f) with {

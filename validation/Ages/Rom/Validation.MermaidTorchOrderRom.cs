@@ -100,7 +100,7 @@ public sealed partial class ValidationRoot
                     if (nativeSteps != steps)
                     {
                         steps=nativeSteps;
-                        // Compare the complete native regenerated map, not the
+                        // compare the complete native regenerated map, not the
                         // imported binary used by the runtime's copy helper.
                         for (int y=0;y<22;y++) for (int x=0;x<30;x++)
                             FailIf(_currentRoom.GetBackgroundSubtileForValidation(x,y) != rom.BackgroundTile(x,y) ||
@@ -135,13 +135,13 @@ public sealed partial class ValidationRoot
             { Step(angle:angle); Step(1,angle,held:true,press:true); Step(5,angle,held:true); Step(55); }
             Step(3);
             FailIf(_entities.Entities<LightableTorchRoomEntity>().Count != 4,"D6's pointer must scan four original torches.");
-            Shoot(0); // Wrong first torch$53, actual Ember shot from the south.
+            Shoot(0); // wrong first torch$53, actual Ember shot from the south.
             FailIf(controller.Step != 0 || controller.LastLitMask != 0 || rom[0xcc8f] != 1 ||
                 _entities.Entities<LightableTorchRoomEntity>().Count != 4 || !sounds.Requests.Contains(SoundId.SndError),
                 "Wrong first torch must reset all four tiles, preserve the cumulative counter and recreate four lightable parts.");
             WalkTo(0x18,0x88); Shoot(0);
             FailIf(controller.Step != 1,"Actual first torch$31 must advance the order once.");
-            // The original pool forbids new item parents while swimming.
+            // the original pool forbids new item parents while swimming.
             // Shoot northeast from dry ground: the east wall reflects the
             // seed northwest to$33, bypassing the still-unlit torch$53.
             WalkTo(0x38,0x88); Shoot(4);

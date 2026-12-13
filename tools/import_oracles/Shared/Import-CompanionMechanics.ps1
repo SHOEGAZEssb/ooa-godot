@@ -1,4 +1,4 @@
-# Common animal mechanics read each configured ROM, independently of story scripts.
+# common animal mechanics read each configured ROM, independently of story scripts.
 foreach ($pack in @(
     @{ Name='ages'; Bytes=$romBytes; Symbols=$agesSymbols; Root=$destination },
     @{ Name='seasons'; Bytes=$seasonsRomBytes; Symbols=$seasonsSymbols; Root=(Split-Path $previewDestination -Parent) }

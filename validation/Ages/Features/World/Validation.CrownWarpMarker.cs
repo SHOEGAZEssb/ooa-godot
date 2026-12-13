@@ -51,7 +51,7 @@ public sealed partial class ValidationRoot
             StepGameplayUpdates(14, Vector2.Down, batched: batched);
             FailIf(!_player.TopDownAirborne || _player.Position != new Vector2(120, 40),
                 "A normal Feather jump must leave the marked stair while still airborne.");
-            // Exercise func_60e9 itself as well as Player's ordinary request
+            // exercise func_60e9 itself as well as Player's ordinary request
             // suppression: the dispatcher must preserve its own guard order.
             _runtimeState.SetWramByte(AgesWramAddress.wTmpcec0, 0x56);
             FailIf(_transitions.CheckTileWarp(_player) || _runtimeState.ReadField("wEnteredWarpPosition") != 0x17,

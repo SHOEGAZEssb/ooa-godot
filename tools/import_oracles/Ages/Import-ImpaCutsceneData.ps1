@@ -1,4 +1,4 @@
-# The first Impa encounter is INTERAC_IMPA_IN_CUTSCENE ($31:$00) in present
+# the first Impa encounter is INTERAC_IMPA_IN_CUTSCENE ($31:$00) in present
 # room $6a. It creates three fake Octoroks from extra object data, replaces
 # Link with linkCutscene1, runs impaScript0, and finally installs Impa as the
 # 16-entry delayed follower. Export every event counter, actor record,
@@ -168,7 +168,7 @@ Write-CutsceneGeneratedTable(
     (Join-Path $destination 'cutscenes\impa_intro_commands.tsv'),
     $impaCommandRows)
 
-# Room 0:59 continues the same retained INTERAC_IMPA_IN_CUTSCENE object.
+# room 0:59 continues the same retained INTERAC_IMPA_IN_CUTSCENE object.
 # Export the complete two-object handshake: Impa subid $00/linkCutscene2,
 # INTERAC_TRIFORCE_STONE ($34:$00), the post-move PART_TRIFORCE_STONE
 # ($5a:$5a), and both Impa scripts on either side of the push.
@@ -538,7 +538,7 @@ Write-CutsceneGeneratedTable(
     (Join-Path $destination 'cutscenes\impa_stone_event.tsv'),
     @("# $stoneHeader", ($stoneColumns -join "`t")))
 
-# The approach, jumps, and linkCutscene2 positioning handshake are native
+# the approach, jumps, and linkCutscene2 positioning handshake are native
 # interaction/special-object code. The retreat after linkCutscene2 writes
 # cfd0=$03 is the actual interaction-script stream; export it without folding
 # those parallel native handlers into event-specific timing stages.
@@ -646,7 +646,7 @@ Export-PaletteBlock 'paletteData4428' 4 'metadata\impa_stone_palette.bin'
 Copy-Item -LiteralPath $impaStoneSpriteSource.FullName -Destination (
     Join-Path $destination 'gfx\spr_triforcestone.png') -Force
 
-# Room $7a's unpositioned INTERAC_MISCELLANEOUS_1 ($6b:$00) owns the
+# room $7a's unpositioned INTERAC_MISCELLANEOUS_1 ($6b:$00) owns the
 # "HELLLLP!!!" edge trigger immediately before the Impa encounter. Export its
 # edge check, textbox gate, post-text counter, simulated input, and separate
 # room flag instead of folding them into room $6a's interaction.
@@ -701,11 +701,8 @@ Write-CutsceneGeneratedTable(
     (Join-Path $destination 'cutscenes\impa_help_event.tsv'),
     $impaHelpRows)
 
-# interaction6b_subid00 is native object code rather than interaction-script
-# bytecode. Export its linear active path through the same typed catalog while
-# retaining the edge predicate and simulated-input playback as native runtime
-# handoffs. In particular, counter1 is installed before TX_0100 and its first
-# decrement occurs on the first object update after the textbox closes.
+# interaction6b_subid00 uses native edge checks and simulated input around the typed sequence. Install
+# counter1 before TX_0100 but decrement only on the first object update after close.
 $impaHelpBodyStart = $impaHelpBlock.Groups['body'].Index
 $impaHelpBodyEnd = $impaHelpBodyStart + $impaHelpBlock.Groups['body'].Length
 $findImpaHelpSourceLine = {

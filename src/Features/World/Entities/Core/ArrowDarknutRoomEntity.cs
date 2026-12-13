@@ -42,7 +42,7 @@ internal sealed class ArrowDarknutRoomEntity(ArrowDarknutCharacter enemy,
             return SeedHitResult.None;
         if (seed == 0x21)
             return Hit(ItemCollisionType.ScentSeed, hitbox, origin, 2, spawns) ? SeedHitResult.Activate : SeedHitResult.None;
-        // Collision row $20 ignores fire; mystery seeds retain the shared effect.
+        // collision row $20 ignores fire; mystery seeds retain the shared effect.
         return seed == 0x24 ? SeedHitResult.Activate : SeedHitResult.None;
     }
 

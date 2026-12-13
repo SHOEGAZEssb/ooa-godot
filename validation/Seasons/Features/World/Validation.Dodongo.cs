@@ -69,7 +69,7 @@ public sealed partial class ValidationRoot
 
     private static void ThrowDodongoOnSpikes(SeasonsGameplaySession s, ApplicationValidationFixture app, DodongoCharacter boss, int lives)
     {
-        // Stand alongside the central spike rectangle, then throw toward its interior.
+        // stand alongside the central spike rectangle, then throw toward its interior.
         Vector2 link = s.Link.Position;
         Vector2 edge = new(Math.Clamp(link.X, 88, 152), Math.Clamp(link.Y, 72, 100));
         Vector2 toSpikes = edge - link;
@@ -144,7 +144,7 @@ public sealed partial class ValidationRoot
             var visits = new HashSet<int>();
             for (int tick = 0; tick < 2400; tick++)
             {
-                // This isolated ENEMY/PART comparison starts inside the room. Supply the
+                // this isolated ENEMY/PART comparison starts inside the room. Supply the
                 // shutter-close signal normally produced by entering from $4:28.
                 if (tick == 1) session.Memory.SetField("wcc93", 0);
                 if (boss.State == 10 && boss.Counter == 1)
@@ -167,7 +167,7 @@ public sealed partial class ValidationRoot
                     boss.Angle != native[at + 9] || boss.Direction != native[at + 8] || boss.Lives != native[at + 0x33] || boss.Position != pos,
                     $"Dodongo update {tick}: state {boss.State}/{native[at + 4]}, counters {boss.Counter},{boss.Counter2}/{native[at + 6]},{native[at + 7]}, angle {boss.Angle}/{native[at + 9]}, direction {boss.Direction}/{native[at + 8]}, lives {boss.Lives}/{native[at + 0x33]}, position {boss.Position}/{pos}.");
                 var shots = entities.PartSlots.OccupiedSlots().Where(entry => entry.Entity.Node is DodongoFireballRoomEntity).ToArray();
-                // The isolated native dispatch omits the bush interaction's PART slots.
+                // the isolated native dispatch omits the bush interaction's PART slots.
                 // Compare every fireball's position and lifetime independently of that allocation offset.
                 var retailShots = Enumerable.Range(0, 16).Select(i => 0xd0c0 + i * 256)
                     .Where(p => native[p] != 0 && native[p + 1] == 0x41).ToArray();

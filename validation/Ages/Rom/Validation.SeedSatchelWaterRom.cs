@@ -25,7 +25,7 @@ public sealed partial class ValidationRoot
             if (terrain == 0)
             {
                 FailIf((_currentRoom.TilesetFlags & 0x40) == 0, "Room $2:$90 must retain TILESETFLAG_UNDERWATER.");
-                // Isolate the room flag from the separate deep-water warp.
+                // isolate the room flag from the separate deep-water warp.
                 _currentRoom.SetPositionTileAndCollision(point, 0xa0, 0, 0);
             }
             _player.WarpTo(point);

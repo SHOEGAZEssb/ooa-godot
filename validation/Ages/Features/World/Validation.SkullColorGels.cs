@@ -84,7 +84,7 @@ public sealed partial class ValidationRoot
         FailIf(spawns.OfType<EnemyDeathPuffSpawn>().Any(), "Dimitri swallowing a Gel must not create the normal hit-death puff.");
         gel.Free();
 
-        // A cardinal hop moves until both high bytes are within +/-1 of its
+        // a cardinal hop moves until both high bytes are within +/-1 of its
         // target. Height integrates -$180 with $30 gravity for17 updates.
         LoadValidationRoom(4, 0x71);
         center = Enumerable.Range(1, 9).SelectMany(y => Enumerable.Range(1, 13).Select(x => new Vector2(x * 16 + 8, y * 16 + 8)))
@@ -246,7 +246,7 @@ public sealed partial class ValidationRoot
             Step(press: true);
             var hook = _entities.SwitchHook!.Item!;
             while (hook.State == 1 && gel.InvincibilityCounter == 0 && !hook.Finished) Step();
-            // Invincibility appears late immediately for damage, one update
+            // invincibility appears late immediately for damage, one update
             // later for a matching-color deflection handled by enemyCode47.
             FailIf(gel.Health != (vulnerable ? 0 : 1) || gel.IsDead ||
                 gel.InvincibilityCounter != (vulnerable ? 32 : -11) || _entities.SwitchHook.ExchangeActive,

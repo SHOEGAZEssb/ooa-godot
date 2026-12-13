@@ -1,10 +1,6 @@
 namespace Oracles;
 
-/// <summary>
-/// Optional observer for successful graphics-cache operations. Cache contents
-/// remain the production source of truth; observation history belongs to the
-/// attached consumer.
-/// </summary>
+/// <summary>Observers record successful cache operations without owning cached graphics.</summary>
 internal interface IOracleGraphicsCacheObserver
 {
     void OnGraphicsCacheOperation(OracleGraphicsCacheObservation observation);

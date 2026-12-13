@@ -107,7 +107,7 @@ public sealed partial class ValidationRoot
                 entities.Entities<Node2D>().Count != 0,
                 "Unimported Seasons enemies must report native source identity without allocating, consuming RNG or selecting Ages content.");
         }
-        // Type -> drops, then Object -> HEART. Exercise the real input owner.
+        // type -> drops, then Object -> HEART. Exercise the real input owner.
         app.Step(1,Vector2.Zero,held:["move_right"],pressed:["move_right"],batched:batched);
         app.Step(1,Vector2.Zero,held:["move_down"],pressed:["move_down"],batched:batched);
         app.Step(1,Vector2.Zero,held:["move_right"],pressed:["move_right"],batched:batched);

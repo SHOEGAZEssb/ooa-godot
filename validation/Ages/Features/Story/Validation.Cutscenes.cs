@@ -238,7 +238,7 @@ public sealed partial class ValidationRoot
         var batchedScreen = new NewGameIntroScreen { AssetRoot = AgesGameContent.AssetRoot, Name = "BatchedNewGameIntroValidation" };
         AddChild(batchedScreen);
         var batched = new NewGameIntroController(batchedScreen, () => { }, _sound);
-        // Crossing the dialogue boundary must still perform one object update
+        // crossing the dialogue boundary must still perform one object update
         // per original tick, including the tick which creates the new orb.
         batched.Update(6.1);
         FailIf(batched.CurrentStage != Stage.Dialogue || !batchedScreen.Dialogue.IsOpen,
@@ -352,7 +352,7 @@ public sealed partial class ValidationRoot
 
         _player.WarpTo(portal.Position, recordSafe: false);
         _player.Face(Vector2I.Left);
-        // Enter from a composite non-neutral pose. The sword previously hid a
+        // enter from a composite non-neutral pose. The sword previously hid a
         // stale pushing flag which became visible as soon as portal entry
         // cancelled the sword.
         _player.SetNativePushAnimationOverride(1);
@@ -367,7 +367,7 @@ public sealed partial class ValidationRoot
             "interactionBeginTimewarp did not delete the portal, center Link in a neutral " +
             "down-facing pose, restart sound, and trigger CUTSCENE_TIMEWARP.");
 
-        // A long rendered frame must still service only state 0. In
+        // a long rendered frame must still service only state 0. In
         // particular, first-use shader compilation cannot collapse the 48
         // graphics-buffer updates into one visible frame.
         _transitions.UpdateWarp(5.0 / 60.0);
@@ -1695,7 +1695,7 @@ public sealed partial class ValidationRoot
             "and fixed priority 3 below follower Impa's relative priority 1/2.");
         FinishActiveScrollingTransitionForValidation();
 
-        // Both triforceStone.s @setSolidTile and partCode5a only write WRAM.
+        // both triforceStone.s @setSolidTile and partCode5a only write WRAM.
         // All background subtiles/attributes across $22-$24 must survive the
         // push and either persistent placement, even where layout becomes $00.
         byte[] StoneBackground() => Enumerable.Range(0, 12).SelectMany(index =>
@@ -1715,7 +1715,7 @@ public sealed partial class ValidationRoot
             "the original only writes layout $00 and collision $0f.");
 
         int approachX = stone.ApproachX - 8;
-        // This event-only fixture positions Link directly instead of running
+        // this event-only fixture positions Link directly instead of running
         // his walking handler. Declare the source entry's retained SPEED_100.
         _player.WarpTo(
             new Vector2(approachX, stone.ApproachY + 0x20), recordSafe: false);
@@ -1951,7 +1951,7 @@ public sealed partial class ValidationRoot
             "The room $59 boundary guard did not clamp Y=$76 and expand TX_010a -> TX_010c.");
         _dialogue.Close();
 
-        // Approach from the stone's left through the normal movement path. The
+        // approach from the stone's left through the normal movement path. The
         // original interaction accepts either horizontal side; this verifies
         // that entity collision leaves Link at the centered pushing distance
         // and that the room event starts counting rightward input there.
@@ -1981,7 +1981,7 @@ public sealed partial class ValidationRoot
             impaEvent.StonePushCounter != timing.PushHoldFrames,
             "The stone push counter did not reset to $14.");
 
-        // Dynamic actors are not room-tile walls, so Link's generic wall-push
+        // dynamic actors are not room-tile walls, so Link's generic wall-push
         // detector is deliberately false here. Drive the actual room-event
         // input path to ensure the interaction observes the held direction.
         UpdatePushingStateForValidation(_player,Vector2.Right);
@@ -2149,7 +2149,7 @@ public sealed partial class ValidationRoot
             "The right-push post-stone script lost a branch decision, counter duration, " +
             "yield boundary, or same-update continuation.");
 
-        // Execute the imported left-push branch independently of room state;
+        // execute the imported left-push branch independently of room state;
         // the right path above covers the complete native stone/Link integration.
         // This second lane proves both jump targets and all skipped commands.
         ValidationImpaPostPushHost leftPostPushHost = new ValidationImpaPostPushHost(linkAngle: 0x18);
@@ -2231,7 +2231,7 @@ public sealed partial class ValidationRoot
         _roomEvents.CommandTraceSink = commandTrace;
         _sound.ClearPlayRequestAudit();
         LoadValidationRoom(0, 0x38);
-        // The event is entered through room position $52 (the open $dc tile),
+        // the event is entered through room position $52 (the open $dc tile),
         // before its simulated right/up approach takes over.
         _player.WarpTo(new Vector2(0x28, 0x58));
         NpcCharacter? makuTree = _npcNodes.Find(npc =>
@@ -2251,7 +2251,7 @@ public sealed partial class ValidationRoot
                 .IsEqualApprox(makuDatabase.BackgroundPalettes[
                     makuRecord.InitialPaletteHeader, palette, shade]);
         }
-        // Metatile $8f at room tile 3,7 selects BG palette 7. Pixel $31,$71
+        // metatile $8f at room tile 3,7 selects BG palette 7. Pixel $31,$71
         // uses its first color, making it a focused check for the gate shown
         // during the unswapped-layout lead-in.
         OracleRoomData unswappedRoom = _currentRoom;
@@ -2505,7 +2505,7 @@ public sealed partial class ValidationRoot
             }
             _entities.AdvanceEntityFrames(1.0 / 60.0, _player);
             _roomEvents.Update(1.0 / 60.0);
-            // This isolated event fixture explicitly supplies the graphics tail.
+            // this isolated event fixture explicitly supplies the graphics tail.
             _player.PublishNativeWalkAnimation();
             _sound.Tick();
         }
@@ -2584,7 +2584,7 @@ public sealed partial class ValidationRoot
         {
             _entities.AdvanceEntityFrames(1.0 / 60.0, _player);
             _roomEvents.Update(1.0 / 60.0);
-            // This isolated event fixture explicitly supplies the graphics tail.
+            // this isolated event fixture explicitly supplies the graphics tail.
             _player.PublishNativeWalkAnimation();
             _sound.Tick();
 
@@ -2803,7 +2803,7 @@ public sealed partial class ValidationRoot
                 "past map-text byte.");
         }
 
-        // This is the reported post-first-Essence state. It is mode $01:
+        // this is the reported post-first-Essence state. It is mode $01:
         // animation $00 at rest, animation $01 while speaking, then the
         // source's one-update wait before returning to animation $00.
         MakuSproutAdviceRecord state3Advice = roomDatabase.GetAdvice(0x03);
@@ -2834,7 +2834,7 @@ public sealed partial class ValidationRoot
             roomRecord.SproutAnimation0,
             "Room 1:38 state $03 Maku Sprout did not restore animation $00.");
 
-        // Mode $00 keeps the distressed pose and changes to base+1 after the
+        // mode $00 keeps the distressed pose and changes to base+1 after the
         // first talk in this room instance.
         MakuSproutAdviceRecord state6Advice = roomDatabase.GetAdvice(0x06);
         adviceSprout = LoadAdviceSprout(0x06, linked: false);
@@ -2860,7 +2860,7 @@ public sealed partial class ValidationRoot
             roomRecord.SproutAnimation2,
             "Room 1:38 state $06 Maku Sprout lost its distressed pose.");
 
-        // Mode $02 also changes to base+1 after the first talk, but remains in
+        // mode $02 also changes to base+1 after the first talk, but remains in
         // ordinary animation $00.
         MakuSproutAdviceRecord state8Advice = roomDatabase.GetAdvice(0x08);
         adviceSprout = LoadAdviceSprout(0x08, linked: false);
@@ -2881,7 +2881,7 @@ public sealed partial class ValidationRoot
             roomRecord.SproutAnimation0,
             "Room 1:38 state $08 Maku Sprout did not retain animation $00.");
 
-        // State $10 has a unique branch: linked games use mode $00 and add
+        // state $10 has a unique branch: linked games use mode $00 and add
         // $20 to TX_058a, producing TX_05aa/TX_05ab.
         MakuSproutAdviceRecord state10Advice = roomDatabase.GetAdvice(0x10);
         adviceSprout = LoadAdviceSprout(0x10, linked: true);
@@ -2902,7 +2902,7 @@ public sealed partial class ValidationRoot
         _dialogue.Close();
         _interactions.Update(0.0, _player);
 
-        // The room's second source object is a silent Link statue which
+        // the room's second source object is a silent Link statue which
         // deletes itself unless GLOBALFLAG_FINISHEDGAME is set.
         _saveData.SetLinkedGame(false);
         _saveData.SetMakuTreeState(0x03);
@@ -3028,7 +3028,7 @@ public sealed partial class ValidationRoot
         FailIf(
             !_interactions.TryInteract(_player),
             "The normal A-button target path could not reach the adult Maku Tree.");
-        // Exercise the helper's lower Link-X band after the real centered
+        // exercise the helper's lower Link-X band after the real centered
         // interaction point has routed A to pressedAButton.
         _player.WarpTo(new Vector2(0x45, 0x4d));
 
@@ -3124,7 +3124,7 @@ public sealed partial class ValidationRoot
         _dialogue.Close();
         StepRoomEventFrames(31);
 
-        // Leave before collecting. Room bit $80 and wMakuTreeSeedSatchelXPosition
+        // leave before collecting. Room bit $80 and wMakuTreeSeedSatchelXPosition
         // must recreate var03=$03 instantly at $58 on the next entry.
         LoadValidationRoom(0, 0x39);
         LoadValidationRoom(group, room);
@@ -3659,7 +3659,7 @@ public sealed partial class ValidationRoot
                 !_entities.BlocksLink(position),
                 $"Dynamically generated Nayru gathering actor {name} has no Link collision.");
         }
-        // The second note is created on phase 45 after effect movement runs. Give it
+        // the second note is created on phase 45 after effect movement runs. Give it
         // 18 movement updates so its rightward SPEED_60 path always exceeds the
         // global-frame sway, regardless of the frame phase established by earlier
         // validation scenarios. The first note remains inside its 70-update life.
@@ -4264,7 +4264,7 @@ public sealed partial class ValidationRoot
             nayruIntro.CurrentStage != 0,
             "Room flag $40 did not restore the opened portal without retriggering the intro.");
 
-        // Leave the cached room in its imported state for the independent portal validation.
+        // leave the cached room in its imported state for the independent portal validation.
         _currentRoom.ReplaceMetatile(portalPoint, 0xd7, 0x3a, (long)_animationTicks);
         _saveData.SetRoomFlag(group, roomId, OracleSaveData.RoomFlag40, value: false);
         _saveData.SetRoomFlag(group, roomId, OracleSaveData.RoomFlag80, value: false);
@@ -4345,7 +4345,7 @@ public sealed partial class ValidationRoot
             "Room 0:39 did not retain Ralph at $28/$18 while entering from the left.");
 
         UpdateRoomWarpTransition(32.0 / 60.0);
-        // Probe only object dispatch while holding the transition clock.
+        // probe only object dispatch while holding the transition clock.
         this.StepRoomEventFrames(1);
         FailIf(
             !ralphEvent.WaitingForScroll || ralphEvent.Counter != 0,

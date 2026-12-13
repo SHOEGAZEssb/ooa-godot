@@ -1,4 +1,4 @@
-# The children in present room 0:7b implement the Spirit's Grave ghost scene
+# the children in present room 0:7b implement the Spirit's Grave ghost scene
 # as three native interaction state machines synchronized through cfd1. Keep
 # this as native event metadata: the scripts run concurrently, and their
 # source-order RNG calls and same-update signal handoffs are observable.

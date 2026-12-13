@@ -61,7 +61,7 @@ public sealed partial class ValidationRoot
                 Step();
                 FailIf(_entities.Entities<BlueEnergyBeadRoomEntity>().Count != 0 || _entities.RuntimeState.ReadWramByte(AgesWramAddress.wDeleteEnergyBeads) != 1,
                     "The shared delete signal must remove all initialized beads under text without clearing itself.");
-                // Fourteen occupied native PART slots leave only two: allocation
+                // fourteen occupied native PART slots leave only two: allocation
                 // stops immediately, retaining descending indices7 and6.
                 for (int i = 0; i < 14; i++) _entities.Spawn(new BlueEnergyBeadSpawn(i & 7, new(120,88), 1));
                 var partial = _entities.CreateEnergySwirl(new(120,88), 0);

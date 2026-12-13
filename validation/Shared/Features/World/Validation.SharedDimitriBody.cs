@@ -87,7 +87,7 @@ public sealed partial class ValidationRoot
                         "Shared Dimitri movement must retain native hazard resets, including the water status surviving a following hole.");
                 }
                 room.SetPositionTileAndCollision(feet,previousTile,previousCollision,0);native.CopyRoom(room);
-                // Declared external state write cancels the pending hole handler before its next visit.
+                // declared external state write cancels the pending hole handler before its next visit.
                 memory.SetWramByte(0xd104,5);native[0xd104]=5;
                 Step();
                 for(int repeat=0;repeat<2;repeat++)
@@ -97,7 +97,7 @@ public sealed partial class ValidationRoot
                     {
                         memory.SetField("wDisabledObjects",0x20);native[0xcc8a]=0x20;Step(3);
                         memory.SetField("wDisabledObjects",0);native[0xcc8a]=0;
-                        // Declared native consumer write: state8/substate1 uses the live counter, not a cached bite phase.
+                        // declared native consumer write: state8/substate1 uses the live counter, not a cached bite phase.
                         memory.SetWramByte(0xd105,1);native[0xd105]=1;
                         memory.SetWramByte(0xd106,2);native[0xd106]=2;
                         memory.SetWramByte(0xd109,0);native[0xd109]=0;
@@ -154,7 +154,7 @@ public sealed partial class ValidationRoot
             memory.SetField("wLinkObjectIndex",0xd0);memory.SetField("wDisabledObjects",0);memory.SetField("wMenuDisabled",0);
             memory.SetField("wDisableScreenTransitions",0);memory.SetField("wWarpsDisabled",0);memory.SetField("wDisableWarpTiles",0);
             rooms.SaveData.WriteField("wDimitriState",oldFlags);rooms.SaveData.WriteField("wAnimalCompanion",(byte)oldAnimal);
-            // Restore the unassigned fixture value too; the gameplay assignment API accepts only $0b-$0d.
+            // restore the unassigned fixture value too; the gameplay assignment API accepts only $0b-$0d.
             typeof(InventoryState).GetProperty(nameof(InventoryState.AnimalCompanion))!.SetValue(inventory,oldAnimal);
             if(game==OracleGame.Ages)rooms.SaveData.SetGlobalFlag(AgesGlobalFlag.SavedCompanionFromForest,forest);
             player.WarpTo(position+new Vector2(0,24));

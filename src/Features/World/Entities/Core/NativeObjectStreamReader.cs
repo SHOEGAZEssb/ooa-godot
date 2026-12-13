@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-// Source: objectLoading.s. This owns control flow, not object construction.
+// source: objectLoading.s. This owns control flow, not object construction.
 internal sealed class NativeObjectStreamReader(NativeObjectStreamDatabase data, OracleRuntimeState memory, Func<byte> roomFlags)
 {
     private NativeObjectInstruction? _current;
@@ -50,7 +50,7 @@ internal sealed class NativeObjectStreamReader(NativeObjectStreamDatabase data, 
                     if (returns.Count!=0) throw new NotSupportedException($"{source}: obj_End would return through a native object pointer.");
                     yield break;
                 case 0xfd:
-                    // The importer proves obj_Garbage selects only empty native opcode $7/$8 runs.
+                    // the importer proves obj_Garbage selects only empty native opcode $7/$8 runs.
                     break;
                 default:
                     _skipRun=false;

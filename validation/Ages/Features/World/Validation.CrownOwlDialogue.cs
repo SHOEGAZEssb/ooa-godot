@@ -28,7 +28,7 @@ public partial class ValidationRoot
                 $"Walking toward Crown's owl must stop below its solid tile: {_player.Position}.");
             for(int attempt=0;attempt<2;attempt++)
             {
-                // Seed inventory uses packed BCD, including the tens borrow.
+                // seed inventory uses packed BCD, including the tens borrow.
                 int seeds=_inventory.MysterySeeds;
                 int remaining=(seeds>>4)*10+(seeds&15)-1;
                 int expectedSeeds=(remaining/10)*16+remaining%10;

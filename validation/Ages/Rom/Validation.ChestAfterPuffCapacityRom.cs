@@ -80,7 +80,7 @@ public partial class ValidationRoot
                 "Failed and successful createpuff both yield before installing wait15.");
             if (freeSlots == 0)
             {
-                // Releasing capacity after the failed command must not cause a
+                // releasing capacity after the failed command must not cause a
                 // retry: scriptCmd_createPuff advanced its source pointer.
                 _entities.RetireEntity(released!);
                 native[releasedAddress] = 0;

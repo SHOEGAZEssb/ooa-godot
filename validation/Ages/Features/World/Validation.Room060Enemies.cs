@@ -55,7 +55,7 @@ public sealed partial class ValidationRoot
             FailIf(enemy.State != TektiteState.Leaping || enemy.SpeedZ != -342 || enemy.Gravity != 14 ||
                 enemy.Angle != 8 || enemy.ZFixed != 0 || enemy.Position != start || random.Calls != 4 ||
                 sounds[^1] != 0x8f, "$30 smallLeap must launch at $feaa/$0e without integrating on launch.");
-            // Independent closed form: z(n)=-342*n+7*n*(n-1), x(n)=32+1.25*n.
+            // independent closed form: z(n)=-342*n+7*n*(n-1), x(n)=32+1.25*n.
             for (int n = 1; n <= 49; n++)
             {
                 shadowFrame = n;
@@ -78,7 +78,7 @@ public sealed partial class ValidationRoot
             enemy.Free();
         }
 
-        // Explicit RNG state: the fourth call is $00, so the big leap wins.
+        // explicit RNG state: the fourth call is $00, so the big leap wins.
         var bigRandom = new OracleRandom();
         bigRandom.RestoreState(bigRandom.CaptureState() with { Rng1 = 0, Rng2 = 0 });
         var big = new TektiteCharacter();
@@ -220,7 +220,7 @@ public sealed partial class ValidationRoot
         FailIf(moblin.KnockbackCounter != 8 || !moblin.SwordBlocking || !blade.CollisionEnabled,
             "$4a recoil must select the blocked mode unconditionally (checkIgnoreCollision returns NZ), retaining its blade.");
 
-        // Direct item dispatch uses the bomb row even when the body is guarding;
+        // direct item dispatch uses the bomb row even when the body is guarding;
         // defeat remains delayed until recoil ends, then its blade retires.
         for (int i = 0; i < 24; i++) base._Process(1.0 / 60.0);
         SwordEnemyRoomEntity body = _entities.EntityAdapters<SwordEnemyRoomEntity>().First();
@@ -231,7 +231,7 @@ public sealed partial class ValidationRoot
         for (int i = 0; i < 40; i++) base._Process(1.0 / 60.0);
         FailIf(!blade.Finished || _entities.EntityAdapters<EnemySwordRoomEntity>().Contains(blade),
             "$1d survived its parent's death or retained a shared part slot.");
-        // Development direct loads deliberately clear recent defeats; use
+        // development direct loads deliberately clear recent defeats; use
         // the ordinary room-object lifetime for this re-entry assertion.
         _entities.LoadRoom(0, _world.LoadRoom(0, 0x50));
         _entities.LoadRoom(0, _world.LoadRoom(0, 0x60));
@@ -269,7 +269,7 @@ public sealed partial class ValidationRoot
         for (int i = 0; i < 180; i++) base._Process(1.0 / 60.0);
         FailIf(_sound.PlayRequestsFor(SoundId.SndEnemyJump) == 0, "Room 0:60 Tektites never reached their source jump sound in gameplay.");
 
-        // Actual room transition preload runs state0, then freezes its state,
+        // actual room transition preload runs state0, then freezes its state,
         // animation, coordinates and shared RNG until the scroll completes.
         LoadValidationRoom(0, 0x50);
         OracleRoomData incoming = _world.LoadRoom(0, 0x60);

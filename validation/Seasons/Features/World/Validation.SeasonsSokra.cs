@@ -33,7 +33,7 @@ public sealed partial class ValidationRoot
                 void Compare()
                 {
                     updates++;
-                    // Declared Link handoff: compare the original interaction
+                    // declared Link handoff: compare the original interaction
                     // dispatcher, while the real application owns Link/text.
                     native.Word(0xd00a,(int)(s.Link.PrecisePosition.Y*256));native.Word(0xd00c,(int)(s.Link.PrecisePosition.X*256));
                     native.AdvanceInteractions(s.FrameCounter);

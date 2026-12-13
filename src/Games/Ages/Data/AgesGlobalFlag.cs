@@ -1,6 +1,6 @@
 namespace Oracles;
 
-// constants/common/globalFlags.s has different catalogs in its ROM_AGES branch.
+/// <summary>Flag indices from the ROM_AGES branch of constants/common/globalFlags.s.</summary>
 public static class AgesGlobalFlag
 {
     // constants/common/globalFlags.s: GLOBALFLAG_RING_SECRET_GENERATED

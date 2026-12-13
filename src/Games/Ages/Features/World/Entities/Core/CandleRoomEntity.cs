@@ -38,7 +38,7 @@ internal sealed class CandleRoomEntity : CombatEnemyRoomEntityAdapter<CandleChar
         {
             case CollisionEffect.None: return true;
             case CollisionEffect.Effect20:
-                // Non-Mystery seeds also publish JUST_HIT through
+                // non-Mystery seeds also publish JUST_HIT through
                 // collisionEffect20's ENEMYDMG_$44 fallthrough. Candle's
                 // handler consumes Ember's $9b on the next eligible update.
                 Entity.NotifySeedConsumed(collision, origin); return true;

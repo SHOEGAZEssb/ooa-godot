@@ -23,13 +23,13 @@ public sealed partial class ValidationRoot
                 tail1.Parent != head || tail2.Parent != tail1,
                 "Moldorm relatedObj1 and head var30/31 must retain the allocated ENEMY page indices.");
 
-            // Isolate the source's recycled-slot edge case: delete the head,
+            // isolate the source's recycled-slot edge case: delete the head,
             // then allocate another enemy into its page before the tail pass.
             // This fixture controls allocation timing; subsequent observations
             // use the ordinary application loop and actual enemy handlers.
             Vector2 replacementPosition = head.Position;
             FailIf(!head.TakeSwordHit(head.Position, 0x7f), "Moldorm head deletion fixture rejected its hit.");
-            _entities.ApplySwordHit(new Rect2(-100, -100, 1, 1)); // Flush the completed owner without advancing tails.
+            _entities.ApplySwordHit(new Rect2(-100, -100, 1, 1)); // flush the completed owner without advancing tails.
             var reserved = _entities.EnemySlots;
             bool occupiedZero = reserved.Reserve(0);
             try

@@ -53,7 +53,7 @@ internal sealed class HoronDogCreditsRoomEntity : RoomCutsceneCommandHost,IRoomE
                 Jump();if(Subid>=3)
                 {
                     Speed=Subid==3?0x3c:0x0a;int word=Word("dog-z",Subid-3);
-                    ZFixed=unchecked((short)(((word&255)<<8)|(word>>8))); // Native stores low table byte into zh.
+                    ZFixed=unchecked((short)(((word&255)<<8)|(word>>8))); // native stores low table byte into zh.
                 }
             }
             else if(Subid==7)

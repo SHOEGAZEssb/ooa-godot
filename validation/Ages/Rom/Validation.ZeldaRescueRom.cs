@@ -17,7 +17,7 @@ public sealed partial class ValidationRoot
             var rom = new SomariaRom(_saveData, _random.CaptureState(), _currentRoom, 0, 0x50, 0x78)
                 { CompanionDispatchEnabled = true };
             rom.InitializeLinkGameplay(); rom.InitializeLinkWalkingAnimation();
-            rom[0xcc01] = 1; // File load copies wFileIsLinkedGame to wIsLinkedGame.
+            rom[0xcc01] = 1; // file load copies wFileIsLinkedGame to wIsLinkedGame.
             var placed = _entities.Entities<NpcCharacter>().Where(n => n.Record.Id is 0x31 or 0x4c).ToArray();
             foreach (var npc in placed)
             {

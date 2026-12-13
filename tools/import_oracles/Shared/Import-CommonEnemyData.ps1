@@ -1,8 +1,8 @@
-# Resolve native pointer streams; common handlers do not borrow another pack's IDs.
+# resolve native pointer streams; common handlers do not borrow another pack's IDs.
 function Read-NativeObjectPointerLabels($pack, [string]$path, [string]$label, $sourceHost) {
     $nodes = @((Invoke-AssemblySourceHost $sourceHost 'DATA_DIRECTIVES' "$path`0$label`0.dw" | ConvertFrom-Json) | Where-Object IsActive)
     if ($nodes.Count -eq 0) {
-        # Consecutive native labels can alias one pointer table. Resolve the
+        # consecutive native labels can alias one pointer table. Resolve the
         # configured source alias at the same compiled address before reading.
         $aliases = @((Invoke-AssemblySourceHost $sourceHost 'NODES' $path | ConvertFrom-Json) | Where-Object {
             $_.IsActive -and $_.Kind -eq 'Label' -and $_.Name -ne $label -and
@@ -127,7 +127,7 @@ foreach ($pack in @(
             '# initial-speed`tsource',
             "$($dispatch[6].ToString('x2'))`tcode/bank0.s:rst_jumpTable;object_code/common/enemies/keese.s:keese_state_uninitialized->ecom_setSpeedAndState8"
         ))
-        # Immediate operands in the selected US enemyCode39 implementation.
+        # immediate operands in the selected US enemyCode39 implementation.
         $fireRows = [Collections.Generic.List[string]]::new()
         $fireRows.Add("# operand`tindex`tbyte`tsource")
         $operands = @(

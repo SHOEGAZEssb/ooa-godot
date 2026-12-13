@@ -1,4 +1,4 @@
-# Room $1:$aa's five INTERAC_TOKAY thieves are the direct destination of the
+# room $1:$aa's five INTERAC_TOKAY thieves are the direct destination of the
 # raftwreck hardcoded warp. Their scripts run in parallel while subid $02
 # removes Link's inventory and owns SPECIALOBJECT_LINK_CUTSCENE $08's
 # linkCutscene7 state.
@@ -52,7 +52,7 @@ Write-CutsceneGeneratedTable(
     (Join-Path $destination 'cutscenes\tokay_theft_event.tsv'),
     $tokayEventRows)
 
-# These are ROM scripts: the main thief's jump into the common block keeps
+# these are ROM scripts: the main thief's jump into the common block keeps
 # dispatching in the same update. Its three extra yielding commands must not
 # be collapsed into the other four actors' timeline.
 $tokayThiefOpcodes = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
@@ -120,7 +120,7 @@ Write-CutsceneGeneratedTable(
     (Join-Path $destination 'cutscenes\tokay_theft_accessories.tsv'),
     $tokayAccessoryRows)
 
-# Fairies' Woods hide-and-seek. INTERAC_FAIRY_HIDING_MINIGAME ($6c) owns
+# fairies' Woods hide-and-seek. INTERAC_FAIRY_HIDING_MINIGAME ($6c) owns
 # three interaction scripts, while INTERAC_FOREST_FAIRY ($49) implements the
 # exact table-driven flight used by both the introduction and each reveal.
 $fairyMinigamePath = Join-Path $Disassembly `

@@ -16,7 +16,7 @@ public sealed partial class ValidationRoot
         int animations = Bank6(ages ? 0x5cb1 : 0x5a21);
         int graphics = Bank6(ages ? 0x59b1 : 0x5739);
         int oams = Bank6(ages ? 0x60a7 : 0x5d9e);
-        // Native @applyGravity operands and shared speed-table rows, rather
+        // native @applyGravity operands and shared speed-table rows, rather
         // than another generated table consumed by the same runtime reader.
         int gravity = 5 * 0x4000 + (ages ? 0x1c34 : 0x1b23);
         int speeds = 5 * 0x4000 + (ages ? 0x1d3b : 0x1c34);

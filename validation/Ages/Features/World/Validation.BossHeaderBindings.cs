@@ -23,7 +23,7 @@ public sealed partial class ValidationRoot
             });
             F1Retain(actor);
             _runtimeState.SetField("wScrollMode",scrolling ? (byte)8 : (byte)1);
-            _runtimeState.SetField("wScreenTransitionDirection",0); // Up's returned angle is0, not1.
+            _runtimeState.SetField("wScreenTransitionDirection",0); // up's returned angle is0, not1.
             _runtimeState.SetField("wLinkForceState",4); _runtimeState.SetField("wLinkStateParameter",0x5a);
             _runtimeState.SetField("wcc93",3); _entities.DisableLinkCollisionsAndMenu();
             _sound.SetNativeActiveMusic(0x31); _sound.ClearPlayRequestAudit(); _player.Face(Vector2I.Down);

@@ -3,10 +3,7 @@ using System.Reflection;
 
 namespace Oracles;
 
-// Godot's first managed node constructor loads its CSharpScript and builds
-// the native script bridge. Retain those resources during staged boot loading.
-// Two measured presenter types also need their native constructor path prepared;
-// detached instances never enter the tree, factory or original object pools.
+// retain CSharpScript resources to warm Godot's native bridge. Only two presenters also need construction.
 internal sealed class GameplayScriptResources
 {
     private readonly Dictionary<string, CSharpScript> _scripts = new(StringComparer.Ordinal);
@@ -34,10 +31,8 @@ internal sealed class GameplayScriptResources
 
     internal IEnumerable<bool> PrepareNativeConstructors()
     {
-        // Audited constructors contain only local field defaults/collections
-        // and Godot's Node2D binding. Do not generalize this to arbitrary actors:
-        // constructors may own source state. Initialize*, _Ready, updates,
-        // callbacks and drawing must never run during resource preparation.
+        // only warm constructors with local defaults. Keep detached nodes out of the tree and object pools
+        // so no gameplay callbacks run.
         foreach (var entry in new (Type Type, Func<Node> Create)[]
         {
             (typeof(LynnaShopItem), static () => new LynnaShopItem()),

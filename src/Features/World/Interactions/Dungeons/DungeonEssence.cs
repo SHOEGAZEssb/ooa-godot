@@ -125,7 +125,7 @@ internal sealed partial class DungeonEssence : TransitionOffsetNode2D,
         switch (_state)
         {
             case MotionState.Waiting:
-                // Native state1 returns before both floating and approach
+                // native state1 returns before both floating and approach
                 // detection on the other three updates.
                 if ((frame.Counter & 3) != 0) break;
                 _floatCounter = (_floatCounter + 1) & 0x0f;
@@ -170,7 +170,7 @@ internal sealed partial class DungeonEssence : TransitionOffsetNode2D,
                 if (--_delay == 0)
                 {
                     _heldBy = frame.Player;
-                    // The room-event callback publishes state04 alongside
+                    // the room-event callback publishes state04 alongside
                     // the textbox; Link applies the pose two dispatches later.
                     // State4 writes only yh/xh; the moving essence keeps
                     // its own fractional bytes rather than copying Link's.

@@ -84,7 +84,7 @@ internal sealed partial class TwinrovaAttackPart : EnemyCharacter,IRoomEntity,IF
             if(!NativePartBoundary.HasTileCollisionOrBoundary(_world.Entities.ActiveRoom,Position))return;
             if(Id==0x4e){DestroySnow();return;}
             Aim(frame);int angle=(Angle-2)&31;
-            // Parent remains occupied during all three checked allocations.
+            // parent remains occupied during all three checked allocations.
             for(int i=0;i<3;i++,angle=(angle+2)&31)
                 if(_world.Entities.PartSlotAvailable)_world.Entities.AddEntity(new TwinrovaAttackPart(_world,0x4c,1,Position,ZFixed,angle));
             _world.Entities.TryCreateVirePuff(Position,CollisionZ,0);Finish();

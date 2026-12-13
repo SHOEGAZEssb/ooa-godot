@@ -49,7 +49,7 @@ public sealed partial class ValidationRoot
                     !sounds.Requests.SequenceEqual(rom.Sounds),"Outgoing energy must preserve native ordered SFX and RNG under the object mask.");
             }
             StepGameplayUpdates(1,Vector2.Zero,afterUpdate:Compare);
-            // Focus on the source death state, retaining a live Link damage
+            // focus on the source death state, retaining a live Link damage
             // counter. Ordinary updates must finish that counter before text.
             actor.Health=1;rom[0xd0a9]=1;
             typeof(VeranFinalCharacter).GetProperty("State",BindingFlags.Instance|BindingFlags.NonPublic)!.SetValue(actor,10);
@@ -60,7 +60,7 @@ public sealed partial class ValidationRoot
             for(int wait=0;wait<20&&actor.Substate!=2;wait++)StepGameplayUpdates(1,Vector2.Zero,afterUpdate:Compare);
             FailIf(!sawText||_entities.Entities<BlueEnergyBeadRoomEntity>().Count!=8||actor.Counter2!=40,
                 "Veran's native post-text death dispatch must allocate eight outgoing beads and arm counter2=40.");
-            // Hold the boss before the independent fade handoff. Source $53
+            // hold the boss before the independent fade handoff. Source $53
             // retains enabled bit7 and keeps updating under this whole mask.
             _runtimeState.SetWramByte(AgesWramAddress.wDisabledObjects,0x89);rom[AgesWramAddress.wDisabledObjects]=0x89;
             StepGameplayUpdates(96,Vector2.Zero,batched:batched,afterUpdate:Compare);

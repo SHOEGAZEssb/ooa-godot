@@ -16,11 +16,11 @@ public sealed partial class ValidationRoot
             Vector2 point = new(120, 104);
             FailIf(_collision.Collides(_player.Position) || _currentRoom.IsSolid(point),
                 "Gel/block fixture requires Crown4:9d's unchanged floor.");
-            // Use the same production spawn as the room's red Zol children.
+            // use the same production spawn as the room's red Zol children.
             var gel = _entities.Spawn<GelCharacter>(new GelSpawn(point + Vector2.Right * 4));
             FailIf(gel.Definition.RawDamage != 0xfc || gel.Health != 1,
                 "enemyData$43 -> extraEnemyData$06 supplies Gel damage$fc and health1.");
-            // A long wait isolates ordinary AI counters from random movement.
+            // a long wait isolates ordinary AI counters from random movement.
             gel.SetStateForValidation(GelState.Waiting, counter1: 50);
             if (survives) gel.Health = 5;
             void Step(int count = 1) => StepGameplayUpdates(count, Vector2.Zero, batched: batched);

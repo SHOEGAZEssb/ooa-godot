@@ -39,10 +39,10 @@ public sealed partial class ValidationRoot
             }
             FailIf(_mapScreen.DisplayedDungeonFloor != 1 || rom[0xcbb7] != 0,
                 "Dungeon $02:$46 must begin on top floor 1, source display index $00.");
-            Step(1, 0x30); // Horizontal keys are consumed but do not scroll.
-            Step(1, 0xc0); // Down takes priority over Up.
-            Step(10, 0x40); // Scrolling blocks a new direction edge.
-            Step(); // Zero update ends the scroll without another pixel.
+            Step(1, 0x30); // horizontal keys are consumed but do not scroll.
+            Step(1, 0xc0); // down takes priority over Up.
+            Step(10, 0x40); // scrolling blocks a new direction edge.
+            Step(); // zero update ends the scroll without another pixel.
             Step(1, 0x40);
             Step(11);
             Step(1, 0x80);

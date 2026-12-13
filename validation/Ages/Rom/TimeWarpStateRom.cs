@@ -1,6 +1,6 @@
 namespace Oracles;
 
-// Native publication and arrival-copy routines, without graphics or object stepping.
+// native publication and arrival-copy routines, without graphics or object stepping.
 internal sealed class TimeWarpStateRom
 {
     private readonly LinkCollisionRom _rom = new(bankedStack:true);

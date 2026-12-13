@@ -50,7 +50,7 @@ public sealed partial class ValidationRoot
                     "The replaced Maple must initialize on its next eligible shared object visit.");
                 app.Step(3, Vector2.Zero, batched: batched);
                 FailIf(maple.Stage != MapleEncounterStage.Flying, "Past Maple must finish the native three-update entry delay after replacement.");
-                // Declare a retained-slot re-admission independently of the ordinary
+                // declare a retained-slot re-admission independently of the ordinary
                 // player exit lock; exercise the real owner and gameplay visits.
                 save.SetMapleKillCounter(30);
                 destination = rooms.Load(1, 0x12);

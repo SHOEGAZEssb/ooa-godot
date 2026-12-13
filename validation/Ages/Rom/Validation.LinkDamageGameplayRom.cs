@@ -60,7 +60,7 @@ public sealed partial class ValidationRoot
             for (int y = 0; y < 8; y++)
             for (int x = 0; x < 10; x++)
             {
-                // A solid perimeter exercises recoil into walls and corner adjustment.
+                // a solid perimeter exercises recoil into walls and corner adjustment.
                 byte collision = (byte)(x is 3 or 6 || y is 2 or 5 ? 0x0f : 0);
                 room.SetPositionTileAndCollision(new(x * 16 + 8, y * 16 + 8), 0x2c, collision, 0);
                 rom[0xcf00 + y * 16 + x] = 0x2c;
@@ -112,7 +112,7 @@ public sealed partial class ValidationRoot
                     FailIf(_player.ApplyEnemyContactDamage(start, 2), "An ineligible repeated contact was accepted.");
                 update++;
             }
-            // Stop lethal traces just after the spin handoff; game-over UI is separate.
+            // stop lethal traces just after the spin handoff; game-over UI is separate.
             StepGameplayUpdates(outcome == 1 ? 18 : 35, Vector2.Zero, batched: batched, afterUpdate: Compare);
             if (outcome != 1)
             {

@@ -92,7 +92,7 @@ internal sealed partial class SomariaBlock : TransitionOffsetNode2D
         Visible = false;
     }
 
-    // Called only after interactableTiles' push geometry/counter/destination
+    // called only after interactableTiles' push geometry/counter/destination
     // checks; the signal persists until successful block placement clears it.
     internal void RequestPush(int direction)
     {
@@ -189,7 +189,7 @@ internal sealed partial class SomariaBlock : TransitionOffsetNode2D
     private void CreateBlock(int group, long tick)
     {
         if (!_placement.CanAppear(group, Position, ZHigh)) { Delete(); return; }
-        // The hazard test follows alignment; a failed hazard placement puffs
+        // the hazard test follows alignment; a failed hazard placement puffs
         // at the aligned position, unlike an earlier wall/height rejection.
         Position = _geometry.Align(Position); _precisePosition = Position;
         if (!_placement.TryCreate(group, Position, ZHigh, tick)) { Delete(); return; }

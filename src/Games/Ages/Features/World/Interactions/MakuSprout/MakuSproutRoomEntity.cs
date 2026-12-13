@@ -1,9 +1,7 @@
 
 namespace Oracles;
 
-/// <summary>
-/// Placed INTERAC_MAKU_SPROUT $88:$00 outside the active rescue script.
-/// </summary>
+/// <summary>Placed INTERAC_MAKU_SPROUT $88:$00 outside the active rescue script.</summary>
 internal sealed class MakuSproutRoomEntity
     : NpcCharacterRoomEntityAdapter, IFixedRoomEntity, IRoomBlocker,
         ITalkTarget, IOrdinaryNpcEntity, INpcTalkLifecycle,
@@ -113,7 +111,7 @@ internal sealed class MakuSproutRoomEntity
         if (_advice is { } advice &&
             advice.Mode(_save.IsLinkedGame) == 1)
         {
-            // The source script waits one update after text closes before
+            // the source script waits one update after text closes before
             // restoring animation $00.
             _happyRestoreUpdates = 1;
         }
@@ -125,7 +123,7 @@ internal sealed class MakuSproutRoomEntity
         int state = _save.MakuTreeState;
         if (state is 1 or 2)
         {
-            // The unsaved rescue event takes ownership immediately after the
+            // the unsaved rescue event takes ownership immediately after the
             // room entity list is parsed. A completed rescue instead resumes
             // the source script's TX_05d5 NPC loop.
             if (_save.HasGlobalFlag(room.SavedFlag))

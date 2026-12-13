@@ -1,7 +1,6 @@
 namespace Oracles;
 
-// Source symbols retain their clean-US/Ages values. Keep IDs distinct from table indices,
-// masks and counters; byte-oriented asset/state APIs intentionally continue to use integers.
+/// <summary>Cardinal directions use $00-$03. <see cref="ObjectAngle"/> uses 32 steps per turn.</summary>
 public static class ObjectDirection
 {
     // constants/common/directions.s: DIR_UP

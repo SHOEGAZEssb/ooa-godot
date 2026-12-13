@@ -24,7 +24,7 @@ internal sealed class DimitriDepartureScriptHost : CutsceneCommandHost
     public override int ReadMemory(string binding)=>binding switch
     {
         "LinkObject"=>_slot.Memory.ReadField("wLinkObjectIndex"),
-        // This source command only tests zero; Link owns the active air mode.
+        // this source command only tests zero; Link owns the active air mode.
         "LinkInAir"=>Player.TopDownAirborne?1:0,
         _=>throw UnsupportedCommand($"read '{binding}'")
     };

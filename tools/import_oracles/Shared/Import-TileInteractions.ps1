@@ -1,4 +1,4 @@
-# Native pointer tables select the executed group streams, including aliases.
+# native pointer tables select the executed group streams, including aliases.
 foreach ($pack in @(
     @{ Name = 'ages'; Bytes = $romBytes; Symbols = $agesSymbols; Root = $destination; Defines = 'ROM_AGES;AGES_ENGINE'; Texts = $allTexts; Treasures = $treasureObjectRecords; Signs = 42; Chests = 133 },
     @{ Name = 'seasons'; Bytes = $seasonsRomBytes; Symbols = $seasonsSymbols; Root = (Split-Path $previewDestination -Parent); Defines = 'ROM_SEASONS;SEASONS_ENGINE'; Texts = $seasonTileInteractionTexts; Treasures = $seasonTreasureObjectRecords; Signs = 56; Chests = 108 }

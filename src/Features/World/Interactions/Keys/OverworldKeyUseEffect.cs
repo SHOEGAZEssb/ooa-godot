@@ -55,7 +55,7 @@ internal partial class OverworldKeyUseEffect : FixedEffectNode2D
         _zFixed = 0;
         _speedZ = 0;
         Finished = false;
-        Visible = false; // Fresh allocation has not run state0 graphics yet.
+        Visible = false; // fresh allocation has not run state0 graphics yet.
         QueueRedraw();
     }
 
@@ -67,7 +67,7 @@ internal partial class OverworldKeyUseEffect : FixedEffectNode2D
         switch (_state)
         {
             case 0:
-                // State 0 initializes speed/graphics and returns without
+                // state 0 initializes speed/graphics and returns without
                 // applying vertical motion.
                 _state = 1;
                 _speedZ = _initialSpeedZ;

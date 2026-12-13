@@ -36,7 +36,7 @@ public sealed partial class ValidationRoot
             {
                 for (int update = 0; update < 1000; update++)
                 {
-                    // Only the enemy walk runs here. Native PART allocation is
+                    // only the enemy walk runs here. Native PART allocation is
                     // observed before the separately tested PART phase.
                     bool blocked = update < 200;
                     for (int slot = 0; slot < 16; slot++)
@@ -205,7 +205,7 @@ public sealed partial class ValidationRoot
                         enemy.Position != new Vector2(rom.Word(0xd08c)/256f,rom.Word(0xd08a)/256f)),
                         $"Lynel collision${collision:x2} update{update}: runtime dead/HP/state/counter/inv/stun/recoil/Z/XY={enemy.IsDead}/{enemy.Health}/{enemy.State}/{enemy.Counter}/{enemy.InvincibilityCounter}/{enemy.StunCounter}/{enemy.KnockbackCounter}/{enemy.ZFixed}/{enemy.Position}; ROM={dead}/{rom[0xd0a9]}/{rom[0xd084]}/{rom[0xd086]}/{rom[0xd0ab]}/{rom[0xd0ae]}/{rom[0xd0ad]}/{rom.Word(0xd08e)}/${rom.Word(0xd08c):x4},${rom.Word(0xd08a):x4}.");
                     if (dead) break;
-                    // Successful shots are checked by ValidateLynelRom. Retire
+                    // successful shots are checked by ValidateLynelRom. Retire
                     // their native actors after dispatch in this status matrix.
                     for (int slot=0;slot<16;slot++) if (rom[0xd0c1+slot*256]==0x1b) rom[0xd0c0+slot*256]=0;
                 }

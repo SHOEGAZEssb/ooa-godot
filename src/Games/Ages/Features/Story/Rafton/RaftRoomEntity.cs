@@ -138,7 +138,7 @@ internal sealed partial class RaftRoomEntity : TransitionOffsetNode2D,
     {
         if (Finished) return;
         _runtime.SetField("wLinkRidingObject", 0xd1);
-        // Only state1 uses this gate; raft does not call companionRetIfInactive.
+        // only state1 uses this gate; raft does not call companionRetIfInactive.
         if (NativeState == RidingState && (_owner.PaletteFadeActiveSource() || _runtime.ReadField("wPaletteThread_mode") != 0 ||
             _owner.IsTextActive() || _runtime.ReadField("wTextIsActive") != 0 ||
             (_runtime.ReadField("wScrollMode") & 0x0e) != 0 || (_runtime.ReadField("wDisabledObjects") & 0x81) != 0)) return;
@@ -320,7 +320,7 @@ internal sealed partial class RaftRoomEntity : TransitionOffsetNode2D,
             throw new InvalidOperationException("Raftwreck does not own this raft.");
         CopyRaftwreckPosition(position);
         _direction = direction;
-        // The cutscene's setLinkDirection writes both wLinkObjectIndex and
+        // the cutscene's setLinkDirection writes both wLinkObjectIndex and
         // w1Link; ordinary func_410d position synchronization does not.
         player.Face(DirectionVector(direction));
     }

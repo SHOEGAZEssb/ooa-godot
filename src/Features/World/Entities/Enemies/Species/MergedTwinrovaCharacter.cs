@@ -83,7 +83,7 @@ internal sealed partial class MergedTwinrovaCharacter : EnemyCharacter
                 if(Vulnerability!=0)return;
                 State=9;Palette=(Subid^1)+1;RestartAnimation(Subid+1);
             }
-            // This helper precedes even state zero. Its byte decrement wraps
+            // this helper precedes even state zero. Its byte decrement wraps
             // on zero, and state zero then installs the initial 210.
             if ((frame.Counter & 3) == 0)
             {

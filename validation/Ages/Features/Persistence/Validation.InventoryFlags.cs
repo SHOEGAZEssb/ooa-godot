@@ -5,7 +5,7 @@ public sealed partial class ValidationRoot
 {
     private void ValidateInventoryFlagIsolation()
     {
-        // Exercise every imported behavior against nonzero neighboring state,
+        // exercise every imported behavior against nonzero neighboring state,
         // including high dungeon bit indices and auxiliary inventory writes.
         for (int treasure = 0; treasure < _treasures.BehaviourCount; treasure++)
         foreach (int parameter in new[] { 0, 1 })

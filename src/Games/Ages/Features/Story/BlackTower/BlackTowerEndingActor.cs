@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-// Native $4d:$01/$02, $40:$08 and the normal-game deletion of $31:$09.
+// native $4d:$01/$02, $40:$08 and the normal-game deletion of $31:$09.
 // Companion $36/$37 dispatch stays in its existing actor owner.
 internal sealed class BlackTowerEndingActor : RoomCutsceneCommandHost, IRoomEntity, IFixedRoomEntity,
     IRoomEntityLifetime, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
@@ -88,7 +88,7 @@ internal sealed class BlackTowerEndingActor : RoomCutsceneCommandHost, IRoomEnti
     }
     public override void ShowText(int id,string message,int? position)=>Context.ShowDialogue(message,position,sourceTextId:id);
     public override void PlaySound(int sound)=>Context.Sound.PlaySound(sound);
-    // Source scriptend leaves these actors visible and animating.
+    // source scriptend leaves these actors visible and animating.
     public override void ScriptEnded()=>_scriptEnded=true;
     public override void MoveActorAtSpeed(string actor,int speed,int angle)=>_actor.Position=NativeObjectMovement.ApplySpeed(Context.Entities.RuntimeState,ref _creditsPrecise,speed,angle);
     public override bool GateOpen(string gate)=>gate=="PaletteDone"?!Context.Transitions.NativePaletteFadeActive:throw UnsupportedCommand(gate);

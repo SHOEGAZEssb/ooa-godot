@@ -20,7 +20,7 @@ public sealed partial class ValidationRoot
         if (game == OracleGame.Seasons) root._seasonsGameplay!.LoadRoom(0xa4, season: winter);
         else root.LoadDebugRoom(0, 0x43);
 
-        // Keep one imported Buzz Blob. Stage a grounded rider and hold the
+        // keep one imported Buzz Blob. Stage a grounded rider and hold the
         // enemy within contact range through the entire recovery interval.
         var placement = entities.EnemySlots.OccupiedSlots().First(slot => slot.Entity.Node is BuzzBlobCharacter);
         foreach (var other in entities.EntityAdapters<IRoomEntity>().Where(e => e != placement.Entity).ToArray())
@@ -45,7 +45,7 @@ public sealed partial class ValidationRoot
         var seed = entities.Random.CaptureState();
         rom[0xff94] = seed.Rng1;
         rom[0xff95] = seed.Rng2;
-        rom[0xcbca] = 0; // Enable the enemy collision pass against the rider.
+        rom[0xcbca] = 0; // enable the enemy collision pass against the rider.
         rom[0xcc2c] = 0xd1;
         rom[0xd001] = 0x09; // SPECIALOBJECT_LINK_RIDING_ANIMAL, state 1
         rom[0xd100] = 3;
@@ -64,7 +64,7 @@ public sealed partial class ValidationRoot
         var app = new ApplicationValidationFixture(root);
         var sounds = root._sound.AttachPlayRequestAudit();
         int initialHealth = link.HealthQuarters;
-        // Contact on update 1, rider copy on 2, HP debit on 3. After $22
+        // contact on update 1, rider copy on 2, HP debit on 3. After $22
         // invincibility updates the next contact is on 36, with HP debit on 38.
         const int secondDamageUpdate = 38, damageSound = 0x5f, damageFlags = 0x0d, chargeFlags = 0x02;
         const int chargeCounter = 0xd13b;
@@ -128,7 +128,7 @@ public sealed partial class ValidationRoot
             const int startJumpUpdate = 34, buttonA = 1, jumpSetupUpdates = 2;
             app.Step(startJumpUpdate - 1, Vector2.Zero, batched: batched, afterUpdate: () => CheckUpdate(0));
             app.Step(jumpSetupUpdates, Vector2.Zero, ["attack"], ["attack"], batched, () => CheckUpdate(buttonA));
-            // Stage mooshState8Substate2 at ground height just before the second
+            // stage mooshState8Substate2 at ground height just before the second
             // contact. Counter 40 still accepts damage. At 41 charge flashing
             // starts and collisions close. Hold A until the damage flash expires.
             const byte charging = 2;
@@ -156,7 +156,7 @@ public sealed partial class ValidationRoot
             MooshCompanionRoomEntity moosh => moosh.CurrentDrawTexture,
             _ => throw new InvalidOperationException(context)
         };
-        // Check the actual body texture. Both charging and taking damage
+        // check the actual body texture. Both charging and taking damage
         // change its pixels, but their standard OBJ shade 2 colors differ.
         const int damageRed = 0x001b, chargeRed = 0x143f;
         using Image image = texture.GetImage();

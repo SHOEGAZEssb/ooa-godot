@@ -14,10 +14,10 @@ public sealed partial class ValidationRoot
             var native=new FrontendRom();native[0xcc2d]=(byte)room.Group;native[0xcc30]=native[0xcc2f]=(byte)room.Id;
             native[0xcc2e]=(byte)(_currentRoom.WidthInTiles==15?1:0);native[0xcd00]=1;
             native[0xcfb7]=native[0xcfc7]=0xf8;
-            native.LoadRoomTileset();native.Call(0x38dc,0); // Native loadRoomLayout and its exact clear range.
+            native.LoadRoomTileset();native.Call(0x38dc,0); // native loadRoomLayout and its exact clear range.
             FailIf(native[0xcfb7]!=0||native[0xcfc7]!=0xf8,"Room load must clear through $cfbf and preserve script byte $cfc7.");
             _runtimeState.SetWramByte(0xcfc7,0xf8);
-            // Grass at the final row ensures an off-room read cannot be
+            // grass at the final row ensures an off-room read cannot be
             // approximated by clamping onto the nearest playable tile.
             Vector2 last=new(120,_currentRoom.Height-8);
             _currentRoom.SetPositionTileAndCollision(last,0xf8,0,0);

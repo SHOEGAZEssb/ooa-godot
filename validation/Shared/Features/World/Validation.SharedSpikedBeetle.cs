@@ -28,7 +28,7 @@ public sealed partial class ValidationRoot
         link.Inventory.EquipB(0);
         int health = link.Inventory.HealthQuarters;
 
-        // Feed one fixed placement to both loaders on a clear approach. Each
+        // feed one fixed placement to both loaders on a clear approach. Each
         // selects its own enemy properties, animation stream and collision row.
         const int distance = 32;
         var point = start + Vector2.Right * distance;
@@ -74,7 +74,7 @@ public sealed partial class ValidationRoot
         FailIf(beetle.State != SpikedBeetleState.Charging || beetle.Position.X >= point.X,
             $"{context}: expected a leftward charge before contact.");
 
-        // Use real shield input in the port. The native reference below starts
+        // use real shield input in the port. The native reference below starts
         // at the corresponding JUST_HIT boundary in enemyCode14.
         for (int i = 0; i < 32 && !beetle.FlipHitPending; i++)
         {

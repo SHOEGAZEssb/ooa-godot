@@ -3,7 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
-    // Data/clock boundary only: native parent and reserved weapon passes run;
+    // data/clock boundary only: native parent and reserved weapon passes run;
     // Link/vehicle movement, damage targets and tile rewards are separate work.
     private void ValidateBiggoronSwordDataRom()
     {
@@ -28,7 +28,7 @@ public sealed partial class ValidationRoot
             var rom=new SomariaRom(_saveData,_random.CaptureState(),_currentRoom,direction,120,112);
             rom[0xc689]=0x0c; rom[0xc688]=0;
             rom[0xd01a]=0x80;
-            // Declared vehicle ownership, not an executed vehicle controller.
+            // declared vehicle ownership, not an executed vehicle controller.
             rom[0xcc2c]=(byte)(mounted?0xd1:0xd0); rom[0xd101]=(byte)(raft?0x13:0);
             var parent=new BiggoronSwordParentAnimation(data,mounted,raft);
             int updates=0,eligible=0,probes=0;
@@ -65,7 +65,7 @@ public sealed partial class ValidationRoot
                 FailIf(link.GraphicsIndex!=rom[0xd032] || link.OamIndex!=bytes.Span[record] ||
                     link.ByteOffset!=sourceOffset || link.Oam!=Oam(rom,0xd000),
                     $"{context}: native Link graphics source/OAM differs: runtime=${link.GraphicsIndex:x2}/${link.ByteOffset:x4}/{link.Oam}, native=${rom[0xd032]:x2}/${sourceOffset:x4}/{Oam(rom,0xd000)}.");
-                // Freeze two actual parent callers while the post pass keeps
+                // freeze two actual parent callers while the post pass keeps
                 // resetting the weapon's inert pose. No long held-input loop.
                 bool frozen=updates is 4 or 5;
                 rom[0xcba0]=(byte)(frozen?1:0);

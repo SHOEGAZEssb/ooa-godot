@@ -40,7 +40,7 @@ public sealed partial class ValidationRoot
                 var rom = new BraceletRom(s.Room, s.Link.Position, 0, 0xff, game: OracleGame.Seasons);
                 rom.LoadSave(s.Save);
                 rom.SetNativeByte(0xcc01, (byte)(linked ? 1 : 0));
-                // The two placed interactions, in object-list order, run through updateInteractions.
+                // the two placed interactions, in object-list order, run through updateInteractions.
                 rom[0xd140] = 1; rom[0xd141] = 0x5f; rom[0xd142] = 1;
                 rom[0xd240] = 1; rom[0xd241] = 0x71; rom[0xd242] = 3;
                 int tick = 0;
@@ -111,7 +111,7 @@ public sealed partial class ValidationRoot
                             "The flute must stay visible while Link reads the reward.");
                         await CaptureSeasonsOpeningScreen("north-horon-ricky-flute", root.GetViewport());
                     }
-                    // Read TX_0038 with A through each text window. The retail
+                    // read TX_0038 with A through each text window. The retail
                     // interaction samples wTextIsActive before the text thread updates.
                     bool advancedPage = false;
                     for (int i = 0; i < 600 && s.Dialogue.IsOpen && s.Dialogue.SourceTextId == 0x0038; i++)
@@ -130,7 +130,7 @@ public sealed partial class ValidationRoot
                         "Ricky must put away the flute before giving directions in TX_2008.");
                     Close();
                 }
-                // The independent special-object fixture covers the mount. Deliver its completion
+                // the independent special-object fixture covers the mount. Deliver its completion
                 // to the ROM script only after it has issued its own force-mount request.
                 for (int i = 0; i < 120 && rom[0xd103] != 1; i++) NativeStep();
                 FailIf(rom[0xd103] != 1, "The original conversation did not request mounting Ricky.");

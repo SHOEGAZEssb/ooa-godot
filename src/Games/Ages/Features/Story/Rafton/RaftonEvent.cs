@@ -97,7 +97,7 @@ internal sealed class RaftonEvent :
             if (!_rightRoom && rafton.Active)
                 AdvanceLeftNativeAnimation(rafton);
         }
-        // The$9f child sets enabled bit7 independently of ordinary Rafton.
+        // the$9f child sets enabled bit7 independently of ordinary Rafton.
         RoomEventResources.UpdateExclamation(ref _exclamation, ref _exclamationFresh, ref _exclamationCounter);
     }
 

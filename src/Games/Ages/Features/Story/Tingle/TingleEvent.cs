@@ -1,9 +1,7 @@
 
 namespace Oracles;
 
-/// <summary>
-/// tingleScript's chart, Seed Satchel, and linked-game secret paths.
-/// </summary>
+/// <summary>tingleScript's chart, Seed Satchel, and linked-game secret paths.</summary>
 internal sealed class TingleEvent : IRoomEvent
 {
     private readonly RoomEventContext _context;

@@ -2,7 +2,7 @@ using System.IO;
 
 namespace Oracles;
 
-// Validation-only execution of the clean-US placement routines and room parser.
+// validation-only execution of the clean-US placement routines and room parser.
 // Banks $02/$12/$15 own placement, object streams and room-pointer lookup.
 internal sealed class PlacementRom
 {
@@ -42,7 +42,7 @@ internal sealed class PlacementRom
     {
         _romBank = bank;
         _memory[0xff97] = (byte)bank;
-        // No replacement of original functions: only call and capture returned A.
+        // no replacement of original functions: only call and capture returned A.
         _caller = [0xcd, (byte)entry, (byte)(entry >> 8), 0xea, 0x00, 0xc2, 0xc9];
         _cpu.RunCall(0xc100);
         if (_romBank != bank || _memory[0xff97] != bank || _wramBank != 1)
@@ -57,7 +57,7 @@ internal sealed class PlacementRom
         if (address >= 0xc100 && address < 0xc100 + _caller.Length) return _caller[address - 0xc100];
         if (IsBankedMemory(address))
             return _wramBank == 4 ? _bank4[address - 0xd000] : _memory[address];
-        // Entry context, recent-defeat history, collisions/layout, placement
+        // entry context, recent-defeat history, collisions/layout, placement
         // scratch and the far-call/RNG HRAM inputs. No hardware is emulated.
         if (address is >= 0xc700 and < 0xcb00 or 0xcc05 or 0xcc2d or 0xcc30 or 0xcc33 or 0xcc4a or 0xcc85 or 0xcd00 or 0xcd02 or
             >= 0xcdc0 and <= 0xcdd1 or >= 0xce00 and <= 0xcfc0 or >= 0xff8b and <= 0xff97)
@@ -95,7 +95,7 @@ internal sealed class PlacementRom
         // OracleCpu owns a bounded test stack starting at $dff0 in each bank.
         if (address is >= 0xdfc0 and <= 0xdff1) return true;
         if (_wramBank == 4) return address is >= 0xd000 and <= 0xd0ff;
-        // Direct main-stream interaction opcodes use $40-$7f; enemy
+        // direct main-stream interaction opcodes use $40-$7f; enemy
         // placement uses $80-$bf. Both retain outgoing enabled=$02 slots.
         return address is >= 0xd000 and < 0xe000 && (address & 0xff) is >= 0x40 and < 0xc0;
     }

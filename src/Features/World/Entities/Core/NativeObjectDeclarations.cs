@@ -2,7 +2,7 @@ using System.IO;
 
 namespace Oracles;
 
-// Admission/coverage metadata is a projection of native instructions, not another placement program.
+// admission/coverage metadata is a projection of native instructions, not another placement program.
 internal static class NativeObjectDeclarations
 {
     internal static IEnumerable<RoomObjectRecord> Read(
@@ -26,7 +26,7 @@ internal static class NativeObjectDeclarations
         for (int room = 0; room < 256; room++)
         {
             int order = 0;
-            // Other main-data bosses and their children belong to their scripted construction bindings.
+            // other main-data bosses and their children belong to their scripted construction bindings.
             foreach (var instruction in Block($"group{group:x1}Map{room:x2}ObjectData"))
                 if (instruction.Opcode == 7 && instruction.Id is 0x02 or 0x62 ||
                     instruction.Opcode == 8 && instruction.Id == 0x59)

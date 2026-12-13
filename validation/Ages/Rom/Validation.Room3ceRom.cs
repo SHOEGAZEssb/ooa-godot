@@ -29,7 +29,7 @@ public sealed partial class ValidationRoot
             int slot = _entities.InteractionSlot(npc);
             int address = 0xd040 + slot * 0x100;
             rom.AddNpc(slot, 0x3b, 8, 80, 64);
-            // Match the port's room-entry initialization with the original
+            // match the port's room-entry initialization with the original
             // state-zero dispatch; subsequent checks use the full gameplay loop.
             FailIf(npc.ScriptButtonSensitive, "Direct room load must leave $3b:$08 unregistered before state zero.");
             _entities.AdvanceEntityFrames(1.0 / 60.0, _player);
@@ -80,7 +80,7 @@ public sealed partial class ValidationRoot
                 {
                     bool lineDone = rom.Text(0xd0d0) >= 16 || rom.Text(0xd400 + rom.Text(0xd0d0)) == 0;
                     bool waiting = rom.State is 5 or 0x0f || (rom.Text(0xd0c1) & 2) != 0 && lineDone;
-                    // Release A between page advances so each press is a real
+                    // release A between page advances so each press is a real
                     // input edge in both the port and the native gameplay loop.
                     bool pressA = waiting ? (lastHeld & 1) == 0 : update % 4 == 0;
                     Step(batch && !waiting ? 3 : 1, pressA ? 1 : 0);
@@ -91,7 +91,7 @@ public sealed partial class ValidationRoot
                 FailIf(_dialogue.BlocksPlayerInput,
                     "TX_0f03 must release its closing input before repeated conversation.");
             }
-            // Room replacement cancels an open ordinary conversation and its
+            // room replacement cancels an open ordinary conversation and its
             // target. Re-entry must create the same source actor and text.
             Step(held: 1); Step(2);
             FailIf(!_dialogue.IsOpen, "Room3:ce cancellation fixture must have an active repeated conversation.");

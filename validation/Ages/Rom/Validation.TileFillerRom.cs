@@ -7,7 +7,7 @@ public sealed partial class ValidationRoot
     {
         int fixture = 0;
         foreach (int room in new[] { 0x87, 0x6f })
-        foreach (int mode in new[] { 2, 0, 1 }) // Full graphics queue, ordinary, full interaction pool.
+        foreach (int mode in new[] { 2, 0, 1 }) // full graphics queue, ordinary, full interaction pool.
         foreach (bool batched in RomHostSchedules(fixture++))
         {
             ReinitializeGameplayForValidation(); LoadValidationRoom(4, room); _entities.Clear();
@@ -26,7 +26,7 @@ public sealed partial class ValidationRoot
             if (mode == 1)
                 for (int slot = 2; slot < 14; slot++)
                 {
-                    // Declare frozen retained capacity; its execution is excluded.
+                    // declare frozen retained capacity; its execution is excluded.
                     _entities.Spawn<StationaryDebrisEffect>(new PuzzlePuffSpawn(new(224,144), SoundId.MusNone, AlwaysUpdates:false));
                     int address = (0xd0+slot)*256+0x40;
                     rom[address] = 2; rom[address+1] = 5; rom[address+4] = 1; rom[address+6] = 60;
@@ -118,7 +118,7 @@ public sealed partial class ValidationRoot
             Step(28);
             FailIf(_entities.Entities<StationaryDebrisEffect>().Count != 0 || chest.Finished,
                 "Initialization puff must expire independently while remaining blue cells block the chest.");
-            // Declare the other completed floor writes after actual movement.
+            // declare the other completed floor writes after actual movement.
             // This isolates findTileInRoom's storage scan, not a full-room walk.
             for (int packed = 0; packed < 0xb0; packed++)
                 if (_currentRoom.Layout[packed] == 0x9f) _currentRoom.Layout[packed] = 0x9d;

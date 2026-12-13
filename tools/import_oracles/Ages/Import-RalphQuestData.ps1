@@ -1,9 +1,6 @@
-# Past room 1:79 Ralph event after talking to Cheval. INTERAC_RALPH $37:$10
-# exists only for the exact house-exit destination $17, after global flag $43,
-# and before room flag $40. Source state 0 installs and immediately runs the
-# script while wDisabledObjects/wMenuDisabled are $81. The two setsubstate $ff
-# commands increment substate 0 -> 1 -> 2; only substate 1 creates silent,
-# flickering INTERAC_PUFF $05:$81 dust every eight global updates.
+# in 1:79, Ralph $37:$10 requires exit $17, global flag $43 and room flag $40 clear. State 0 runs the
+# script under $81 object/menu locks. Two setsubstate $ff increments bracket substate 1, which emits
+# silent $05:$81 dust every eight global updates.
 $ralphAfterChevalScriptPath = Join-Path $Disassembly 'scripts\ages\scriptHelper.s'
 $ralphAfterChevalOpcodes = [Collections.Generic.HashSet[string]]::new(
     [StringComparer]::OrdinalIgnoreCase)
@@ -247,7 +244,7 @@ foreach($c in @($commands)+@($tail)) {
 Write-CutsceneGeneratedTable((Join-Path $destination 'cutscenes\ralph_before_currents_commands.tsv'),$rows)
 }
 
-# Past room 1:97 Ralph event after giving Rafton the Cheval Rope.
+# past room 1:97 Ralph event after giving Rafton the Cheval Rope.
 # INTERAC_RALPH $37:$03 owns an eight-substate native entrance sequence before
 # installing ralphSubid03Script. State 0 does not jump into the state-1 handler,
 # so the first $78 counter decrement occurs on the following object update.

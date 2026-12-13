@@ -82,7 +82,7 @@ internal sealed class RaftwreckEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
     {
         if (!_context.Entities.InitializedInteractionUpdatesAllowed)
         {
-            // Debris$08:$00 has its own always-update bit; ordinary wind
+            // debris$08:$00 has its own always-update bit; ordinary wind
             // and helpers share the frozen INTERACTION category admission.
             AdvanceInteractionEffects();
             return;

@@ -3,7 +3,7 @@ using System.Reflection;
 
 namespace Oracles;
 
-// Executes setTile, setTileInAllBuffers and tilesets.updateChangedTileQueue.
+// executes setTile, setTileInAllBuffers and tilesets.updateChangedTileQueue.
 // Observe the prepared WRAM tilemaps and VBlank commands, not LCD bus timing.
 internal sealed class TileQueueRom
 {
@@ -61,7 +61,7 @@ internal sealed class TileQueueRom
     internal void Drain(byte scrollMode)
     {
         this[0xcd00] = scrollMode;
-        // The previous VBlank consumed its command queue. No native tile
+        // the previous VBlank consumed its command queue. No native tile
         // queue cursor or graphics buffer is cleared at this boundary.
         this[0xffa5] = 0;
         Call(4, 0x6c32);

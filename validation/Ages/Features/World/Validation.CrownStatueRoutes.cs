@@ -5,7 +5,7 @@ public sealed partial class ValidationRoot
 {
     private void ValidateCrownStatueRoutes()
     {
-        // Original room04bc layout: statues $46/$48/$68, buttons $34/$3a/$7a.
+        // original room04bc layout: statues $46/$48/$68, buttons $34/$3a/$7a.
         // interactableTiles $2a:$80 permits all directions without a bracelet;
         // pushableTiles $2a,$a0,$2a,$01 preserves a reusable statue.
         foreach (int route in new[] { 0, 1, 2 })

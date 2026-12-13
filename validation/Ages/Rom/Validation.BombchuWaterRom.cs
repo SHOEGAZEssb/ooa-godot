@@ -22,7 +22,7 @@ public sealed partial class ValidationRoot
             if (terrain == 0)
             {
                 FailIf((_currentRoom.TilesetFlags & 0x40) == 0, "Bombchu room $2:$90 must retain its underwater flag.");
-                // Declare walkable terrain to isolate the room flag from its
+                // declare walkable terrain to isolate the room flag from its
                 // separate deep-water warp. Side-view water remains unmodified.
                 _currentRoom.SetPositionTileAndCollision(point, 0xa0, 0, 0);
             }

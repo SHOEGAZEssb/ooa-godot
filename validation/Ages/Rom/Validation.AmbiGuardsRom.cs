@@ -19,7 +19,7 @@ public sealed partial class ValidationRoot
             LoadValidationRoom(group, room); _inventory.EquipA(0); _inventory.EquipB(0);
             var guards = _entities.EntityAdapters<AmbiGuardRoomEntity>().ToArray();
             if (!batch) placements += guards.Length;
-            // Use the room's actual floor; native sighting parts remain active.
+            // use the room's actual floor; native sighting parts remain active.
             var floor = (from y in Enumerable.Range(1, _currentRoom.HeightInTiles - 2)
                 from x in Enumerable.Range(1, _currentRoom.WidthInTiles - 2)
                 let position = new Vector2(x * 16 + 8, y * 16 + 8)
@@ -87,7 +87,7 @@ public sealed partial class ValidationRoot
                     "Palace capture must finish its warning and restore controls and transitions.");
         }
         FailIf(placements != 26, $"Ambi guard rooms must admit all 26 placed source records, got {placements}.");
-        // Contrast a direct strike, an indirect bomb, and the masked-out
+        // contrast a direct strike, an indirect bomb, and the masked-out
         // boomerang without expanding the placement matrix into item cases.
         foreach(int collision in new[]{4,0x18,0x17})
         {

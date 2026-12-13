@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-// Native slot/lifecycle adapter for the linked miniboss and its ball.
+// native slot/lifecycle adapter for the linked miniboss and its ball.
 internal sealed class SmasherRoomEntity(SmasherCharacter actor, SmasherRoomEnvironment world, bool placed)
     : RoomEntityAdapter<SmasherCharacter>(actor, actor.SetTransitionDrawOffset, NativeObjectPool.Enemy),
         IFixedRoomEntity, IRoomEntityLifetime, IRoomEnemyCounterEntity,
@@ -140,7 +140,7 @@ internal sealed class SmasherRoomEntity(SmasherCharacter actor, SmasherRoomEnvir
         {
             case CollisionEffect.None: return true;
             case CollisionEffect.Effect2d:
-                // Both Smasher modes ($45/$63) destroy Somaria via var2f.
+                // both Smasher modes ($45/$63) destroy Somaria via var2f.
                 // This does not hit/retract the boss or reset its ball timer.
                 block.Flags |= 0x20;
                 return true;
@@ -167,12 +167,12 @@ internal sealed class SmasherRoomEntity(SmasherCharacter actor, SmasherRoomEnvir
         if (!Overlaps(collision, bounds)) return false;
         switch (Effect(collision))
         {
-            case CollisionEffect.None: return true; // Ends this enemy's item scan without a contact flag.
+            case CollisionEffect.None: return true; // ends this enemy's item scan without a contact flag.
             case CollisionEffect.Effect1c:
                 Entity.PublishCollision();
                 MeleeReportsContact = true;
                 return true; // ENEMYDMG_1c only writes var2a; no HP/recoil/invincibility.
-            case CollisionEffect.Effect20: return true; // Consumed projectile; no enemy-side status.
+            case CollisionEffect.Effect20: return true; // consumed projectile; no enemy-side status.
             default: throw new NotSupportedException($"ENEMY_SMASHER $74 mode ${Entity.CollisionMode:x2}, weapon ${collision:x2}: effect ${Effect(collision):x2} is not represented.");
         }
     }
@@ -270,7 +270,7 @@ internal sealed class SmasherRoomEntity(SmasherCharacter actor, SmasherRoomEnvir
         }
         if (Player.EnemyCollisionOverlaps(player.EnemyContactPosition, Entity.CollisionBounds) &&
             player.ApplyEnemyContactDamage(Entity.Position, Entity.DamageQuarters, RingDamageSource.Generic, 34, 15))
-            Entity.PublishCollision(); // Effect$02: LINKDMG_04 and ENEMYDMG_1c.
+            Entity.PublishCollision(); // effect$02: LINKDMG_04 and ENEMYDMG_1c.
     }
 
     public bool TryTakeEnemyOutcome(out RoomEnemyOutcome outcome)

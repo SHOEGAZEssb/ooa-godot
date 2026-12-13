@@ -81,7 +81,7 @@ public sealed partial class ValidationRoot
             FailIf(_dialogue.IsOpen!=duringText,"Departure cancellation fixture must reach its declared native ownership boundary.");
             if(newer)
             {
-                // Identical newer writes also supersede the cancelled script.
+                // identical newer writes also supersede the cancelled script.
                 _runtimeState.SetField("wDisableScreenTransitions",1);
                 if(duringText){_runtimeState.SetField("wDisabledObjects",0x11);_runtimeState.SetField("wMenuDisabled",0x80);}
             }
@@ -157,7 +157,7 @@ public sealed partial class ValidationRoot
             CompanionRuntimeState.BeginAnimalRide(_runtimeState,_saveData,0x0c,landing,direction);
             LoadValidationRoom(0,room);
             var actor=_entities.Entities<DimitriCompanionRoomEntity>().Single();
-            // Declared initialized mounted boundary. Room-state-zero and visual
+            // declared initialized mounted boundary. Room-state-zero and visual
             // initialization are covered separately; all following visits are real.
             actor.RoomInitialization=null;
             var mounted=new CompanionRom(0x0c,landing,direction,_currentRoom);
@@ -167,10 +167,10 @@ public sealed partial class ValidationRoot
             for(int at=0xd000;at<0xd040;at++)native[at]=mounted[at];
             for(int at=0xd100;at<0xd140;at++)native[at]=mounted[at];
             native[0xd13c]=0xff; // companionFinalizeMounting, unlike the generic ROM fixture's nonzero sentinel.
-            // Stage the declared mounted boundary identically; later expectations come from native execution.
+            // stage the declared mounted boundary identically; later expectations come from native execution.
             for(int at=0xd100;at<0xd140;at++)_runtimeState.SetWramByte(at,native[at]);
             native[0xcc2c]=0xd1;native[0xcc96]=1;native[0xccaa]=0xff;
-            // Literal native object prefixes: $74/$71:06, $71:06, $71:01/$71:06.
+            // literal native object prefixes: $74/$71:06, $71:06, $71:01/$71:06.
             int slot=room==0x99?2:3, lane=0xd040+slot*256;
             if(room==0x98){native[0xd240]=1;native[0xd241]=0x74;native[0xd24b]=0x28;native[0xd24d]=0x48;}
             if(room==0xa8){native[0xd240]=1;native[0xd241]=0x71;native[0xd242]=1;}
@@ -211,7 +211,7 @@ public sealed partial class ValidationRoot
                         FailIf(_runtimeState.ReadWramByte(lane+offset)!=native[lane+offset],context+$": facing field${offset:x2} differs.");
                 }
                 if(native[lane]==0)scriptFinished=true;
-                // This fixture executes object code, not text rendering. TX_2104
+                // this fixture executes object code, not text rendering. TX_2104
                 // contains its own $c4 cue; its source token is asserted below.
                 var objectSounds=sounds.Requests.Where(cue=>cue!=SoundId.SndText).ToList();
                 if(textSeen && objectSounds.Count(s=>s==0xc4)>native.Sounds.Count(s=>s==0xc4))objectSounds.Remove(0xc4);
@@ -229,7 +229,7 @@ public sealed partial class ValidationRoot
             FailIf(!textSeen || scriptFinished || _player.CompanionJumpActive,"Departure must wait for Link's actual landing before TX_2104.");
             FailIf(!new AgesDimitriStoryDatabase().Text(0x2104).StartsWith("\\sfx(0xc4)We're here! You\ngo alone now.\nBye!"),
                 "TX_2104 must retain the source's $c4 text cue and mainland farewell.");
-            Step(5); // Text freezes the initialized interaction, retaining masks.
+            Step(5); // text freezes the initialized interaction, retaining masks.
             _dialogue.Close();native[0xcba0]=0;
             Step();
             FailIf(!scriptFinished || _runtimeState.ReadWramByte(0xd103)!=3 || _runtimeState.ReadField("wDisabledObjects")!=0x11,

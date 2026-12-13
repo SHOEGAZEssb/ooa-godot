@@ -239,7 +239,7 @@ internal class NpcInteractionCommandHost : CutsceneCommandHost
 
     protected NpcCharacter RequireActor(string actor) => _binding.Require(actor);
 
-    // Entity-owned lanes bind at room loading and advance only in their object
+    // entity-owned lanes bind at room loading and advance only in their object
     // slot. The other conversation hosts retain their immediate talk boundary.
     internal void BindObject(NpcCharacter npc, int firstCommand = 0)
     {
@@ -294,7 +294,7 @@ internal class NpcInteractionCommandHost : CutsceneCommandHost
         _player = player;
         target.Begin();
         _runner.Start(Commands);
-        // Run initialization through the first checkabutton exactly once.
+        // run initialization through the first checkabutton exactly once.
         _runner.AdvanceFrame();
     }
 

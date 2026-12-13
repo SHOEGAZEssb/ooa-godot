@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-// Native effect publication stays species-owned; item geometry and notifications do not vary.
+// native effect publication stays species-owned; item geometry and notifications do not vary.
 internal abstract class NativeHitEnemyRoomEntity<T>(T entity, Action<Vector2> setTransitionDrawOffset,
     EnemyCombatDescriptor combatDescriptor, Func<int> collisionZ)
     : CombatEnemyRoomEntityAdapter<T>(entity, setTransitionDrawOffset, combatDescriptor, collisionZ: collisionZ),

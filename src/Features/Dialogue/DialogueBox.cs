@@ -2,11 +2,12 @@ using System.Text.RegularExpressions;
 
 namespace Oracles;
 
+/// <summary>Prints screen-space text. Gameplay and menu callers choose who advances and dismisses it.</summary>
 public partial class DialogueBox : Node2D
 {
     internal const int NonExitableFlag = 0x02; // bank0.s:showTextNonExitable
 
-    // Immutable grammar is prepared with the dialogue type during UI loading,
+    // immutable grammar is prepared with the dialogue type during UI loading,
     // rather than parsed through Regex's shared, evictable cache on first talk.
     private static readonly Regex InitialPositionPattern = new(@"^\\pos\(([0-3])\)");
     private static readonly Regex LinkPattern = new(@"\\link", RegexOptions.IgnoreCase);
@@ -18,7 +19,7 @@ public partial class DialogueBox : Node2D
         @"\\(?:stop(?:\(\))?|pos\([^)]*\)|col\([^)]*\)|opt\([^)]*\)|" +
         @"item\([^)]*\)|sfx\([^)]*\)|charsfx\([^)]*\)|" +
         @"slow\([^)]*\)|speed\([^)]*\)|wait\([^)]*\))", RegexOptions.IgnoreCase);
-    // Suppress beforefieldinit: both CoreCLR and Android Mono must prepare the
+    // suppress beforefieldinit: both CoreCLR and Android Mono must prepare the
     // grammar before boot constructs its dormant dialogue nodes, not first talk.
     static DialogueBox() { }
 
@@ -59,7 +60,7 @@ public partial class DialogueBox : Node2D
     // textbox.s:textSpeedData for wTextSpeed values $00-$04.
     private static readonly int[] CharacterDisplayFrames = { 7, 5, 4, 3, 2 };
 
-    // Argumentless controls can be adjoined directly to printable text. Keep
+    // argumentless controls can be adjoined directly to printable text. Keep
     // longest names first so heartpiece is never split as heart + "piece".
     private static readonly string[] AdjacentTextCommandNames =
     {
@@ -146,6 +147,7 @@ public partial class DialogueBox : Node2D
 
     public bool IsOpen => _open;
     internal bool ApplicationUpdateOwned { get; set; }
+    /// <summary>Stays set while the closing input is being consumed, even if the textbox has disappeared.</summary>
     public bool BlocksPlayerInput => _open || _consumeClosingInput;
     public int MessageSpeed
     {
@@ -214,6 +216,7 @@ public partial class DialogueBox : Node2D
     }
     private static bool _textProcessingPrepared;
     private bool _diagnoseFirstDraw;
+    /// <inheritdoc/>
     public override void _Ready() => PrepareResources(AssetRoot);
 
     internal void PrepareResources(string assetRoot)
@@ -236,11 +239,8 @@ public partial class DialogueBox : Node2D
     internal static void PrepareTextProcessing()
     {
         if (_textProcessingPrepared) return;
-        // Regex construction alone does not execute its runner or the managed
-        // parser on Android. Prepare only pure text conversion with local input:
-        // no ShowMessage, name provider, palette, audio, input or live text state.
-        // Discard all output; real messages still resolve save-owned names and
-        // produce fresh segments at their original opening boundary.
+        // warm the Android regex runner and parser on disposable text. Opening live messages must still
+        // resolve save names and create fresh segments.
         using var diagnostics = DialogueLoadDiagnostics.Begin("prepare-text", null);
         const string sample = "\\pos(0)\\col(0)A\\x20B\\heart\\stop()\n\\opt()Yes\\n\\opt()No";
         _ = InitialPositionPattern.Match(sample).Groups[1].Value;
@@ -291,15 +291,15 @@ public partial class DialogueBox : Node2D
         _alternatePalettePriorityChanged = alternatePalettePriorityChanged;
     }
 
+    /// <summary>Uses full-screen coordinates and automatic textbox placement.</summary>
     public void ShowMessage(string message, float linkY)
     {
         ShowMessage(message, linkY, 0);
     }
 
     /// <summary>
-    /// Opens ordinary room dialogue in the display area below the top status
-    /// bar. <paramref name="linkY"/> remains relative to the original 128-pixel
-    /// gameplay field so initTextbox's $48 side-selection boundary is unchanged.
+    /// Opens room text using field-relative <paramref name="linkY"/> for the $48 side threshold, excluding
+    /// the HUD.
     /// </summary>
     internal void ShowGameplayMessage(string message, float linkY, int? sourceTextId = null)
     {
@@ -322,6 +322,7 @@ public partial class DialogueBox : Node2D
         ShowMessageCore(message, GameplayScreen(linkY), textPosition ?? 0, textboxFlags,sourceTextId);
     }
 
+    /// <summary>Uses full-screen coordinates. A zero position requests automatic placement.</summary>
     public void ShowMessage(string message, float linkY, int textPosition)
     {
         ShowMessageCore(message, DialogueScreenContext.FullScreen(linkY), textPosition, textboxFlags: 0);
@@ -360,7 +361,7 @@ public partial class DialogueBox : Node2D
                 $"{string.Join(", ", unresolved)} in " +
                 $"'{message.Replace('\n', ' ')}'.");
         }
-        // Text control $0a:$00 reads wLinkName when the original textbox
+        // text control $0a:$00 reads wLinkName when the original textbox
         // reaches it. Resolve from the provider for each newly opened message
         // so OracleSaveData remains the sole owner of the entered name.
         message = LinkPattern.Replace(message, _ => _linkName());
@@ -388,7 +389,7 @@ public partial class DialogueBox : Node2D
         _backgroundPaletteState?.LoadTextboxPalette(textboxFlags);
         _alternatePalettePriorityChanged(UsesAlternatePalette1);
         diagnostics?.Mark("palette-and-state");
-        // Textbox position $04 starts at w4TileMap row 11. The ring-list LCD
+        // textbox position $04 starts at w4TileMap row 11. The ring-list LCD
         // interrupt replaces its fifth screen row with source row 1, keeping
         // the menu's bottom border visible; only four rows of the textbox are
         // therefore visible on hardware.
@@ -399,7 +400,7 @@ public partial class DialogueBox : Node2D
         _arrowFrameCounter = 0.0;
         _characterFrameAccumulator = 0.0;
         _characterDisplayTimer = CharacterDisplayFrames[_messageSpeed];
-        // Standard text states 0 and 1 upload the panel and prepare the first
+        // standard text states 0 and 1 upload the panel and prepare the first
         // row. Neither runs the character timer nor accepts A/B input.
         _initialTextUpdates = 2;
         _prepareNextLine = false;
@@ -425,7 +426,7 @@ public partial class DialogueBox : Node2D
             1 => 40,
             2 => 80,
             3 => 96,
-            // Ring-list TX_30c1 descriptions begin at w4TileMap+$0160.
+            // ring-list TX_30c1 descriptions begin at w4TileMap+$0160.
             // With the menu's SCY=$f0 split, source row 11 appears at y=104.
             4 => 104,
             5 => 48,
@@ -485,11 +486,7 @@ public partial class DialogueBox : Node2D
         SourceTextId=sourceTextId;
     }
 
-    /// <summary>
-    /// Opens a showItemText2-style message whose lifetime and input belong to
-    /// the surrounding menu. It still uses the ordinary textbox printer but
-    /// A/B and direction input cannot advance or dismiss it.
-    /// </summary>
+    /// <summary>Opens menu-owned showItemText2 text. Ordinary textbox input cannot advance or dismiss it.</summary>
     internal void ShowPassiveMessage(string message, float linkY, int textPosition)
     {
         ShowMessage(message, DialogueScreenContext.FullScreen(linkY), textPosition, textboxFlags: 0x0b);
@@ -560,6 +557,7 @@ public partial class DialogueBox : Node2D
         QueueRedraw();
     }
 
+    /// <inheritdoc/>
     public override void _Process(double delta)
     {
         if (!ApplicationUpdateOwned)
@@ -584,7 +582,7 @@ public partial class DialogueBox : Node2D
 
         if (_choiceClosingUpdates > 0)
         {
-            // Option state 3 returns to standard state $0f; that state
+            // option state 3 returns to standard state $0f; that state
             // restores the tiles, then $10 releases text after object updates.
             if (--_choiceClosingUpdates == 0) Close();
             return;
@@ -606,7 +604,7 @@ public partial class DialogueBox : Node2D
 
         if (_prepareNextLine)
         {
-            // Standard state 3 consumes its own update preparing the lower
+            // standard state 3 consumes its own update preparing the lower
             // row. A/B can expire the delay but cannot display that row yet.
             if (_textSoundCooldownCounter > 0) _textSoundCooldownCounter--;
             if (_textSlowdownTimer > 0) _textSlowdownTimer--;
@@ -674,7 +672,7 @@ public partial class DialogueBox : Node2D
             _nonExitableReady = true;
             return;
         }
-        // Standard text's final @checkShouldExit accepts any pressed key.
+        // standard text's final @checkShouldExit accepts any pressed key.
         // Continuations and option prompts retain their narrower controls.
         bool finalMenuPress = !HasContinuation && !_choiceActive &&
             (Input.IsPhysicalActionJustPressed("inventory") || Input.IsPhysicalActionJustPressed("map"));
@@ -738,7 +736,7 @@ public partial class DialogueBox : Node2D
                 return;
             }
             _closing = true;
-            // The original main loop cannot run Link's interaction code again
+            // the original main loop cannot run Link's interaction code again
             // for the same wKeysJustPressed value. Hold the closing press until
             // both face buttons have been released to preserve that ordering.
             _consumeClosingInput = true;
@@ -749,7 +747,7 @@ public partial class DialogueBox : Node2D
     {
         _scrollStartPresentation?.Dispose();
         _scrollStartPresentation = ComposeImage();
-        // State 5 jumps into state b's code, which increments the CURRENT
+        // state 5 jumps into state b's code, which increments the CURRENT
         // state to 6 (not c). States 6-9/a draw the first new line; a then
         // enters b-c-d-e/3/4 to draw the second without another button press.
         _automaticTextScroll = automaticNextLine;
@@ -761,6 +759,7 @@ public partial class DialogueBox : Node2D
         QueueRedraw();
     }
 
+    /// <inheritdoc/>
     public override void _Draw()
     {
         if (!_open && _retainedPresentation is null)
@@ -789,7 +788,7 @@ public partial class DialogueBox : Node2D
 
         if (_scrollingText)
         {
-            // State b shifts the map and clears its top tile row without
+            // state b shifts the map and clears its top tile row without
             // publishing it. State 6/c publishes that map; 7/d edits it
             // again, and only 8/e publishes the final whole-line position.
             DrawFontLineClipped(output, CurrentLine(1),
@@ -1448,7 +1447,7 @@ public partial class DialogueBox : Node2D
         {
             FinishLine();
             FinishSegment();
-            // A newline after a stop ends the old line. The source can spell it as
+            // a newline after a stop ends the old line. The source can spell it as
             // a line break or as the escape \n. Both encode the ROM's $01.
             if (nextIndex < source.Length && source[nextIndex] == '\n')
                 nextIndex++;
@@ -1514,7 +1513,7 @@ public partial class DialogueBox : Node2D
                 case "diamond": AddGlyph(0x12); break;
                 case "spade": AddGlyph(0x13); break;
                 case "heart": AddGlyph(0x14); break;
-                // Control $0c:$05 stops the current textbox span, draws its
+                // control $0c:$05 stops the current textbox span, draws its
                 // 2x2 quarter-heart map at the current cursor, then holds for
                 // 30 updates before revealing the newly collected quarter.
                 case "heartpiece":

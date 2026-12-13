@@ -34,7 +34,7 @@ internal partial class MoldormSpawnerCharacter : EnemyCharacter
         if (State == 0) { _random.Next(); State = 1; }
         if (!_slots(3)) { Visible = true; return; }
         for (int subid = 1; subid <= 3; subid++) spawns.Add(new MoldormChildSpawn(this, subid));
-        Finish(); // Count transfers to head; tails acquire two additional counts.
+        Finish(); // count transfers to head; tails acquire two additional counts.
     }
 
     internal IRoomEntity CreateChild(int subid)

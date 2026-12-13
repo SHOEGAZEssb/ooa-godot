@@ -27,7 +27,7 @@ public sealed partial class ValidationRoot
             FailIf(IsTransitioning || _player.Position != new Vector2(120, 25),
                 "The native warp lock must allow movement onto the stair without taking it.");
             string button = primary ? "attack" : "item";
-            _player.Face(Vector2I.Down); // Keep a flying hook over the actual approach floor.
+            _player.Face(Vector2I.Down); // keep a flying hook over the actual approach floor.
             bool ItemActive() => item == TreasureId.CaneOfSomaria ? _player.IsUsingSomaria :
                 item == TreasureId.Shooter ? _player.IsUsingSeedShooter : _player.IsUsingSwitchHook;
             if (alreadyActive)

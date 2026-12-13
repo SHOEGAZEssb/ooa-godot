@@ -8,7 +8,7 @@ public sealed partial class ValidationRoot
     private void RegisterValidationMatrix(Action<int, int> run, int domain, int rangeSize)
     {
         string family = run.Method.Name;
-        // Preserve the original exact focused command as one complete-family
+        // preserve the original exact focused command as one complete-family
         // execution. Full runs register disjoint ranges instead of a duplicate.
         if (_validationFilters?.Contains(family) == true)
         {

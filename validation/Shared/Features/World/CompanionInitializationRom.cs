@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-// Calls clean-US companionCheckCanSpawn through a species-style wrapper:
+// calls clean-US companionCheckCanSpawn through a species-style wrapper:
 // its pop/ret skips the wrapper tail when yielding or deleting the object.
 internal sealed class CompanionInitializationRom
 {

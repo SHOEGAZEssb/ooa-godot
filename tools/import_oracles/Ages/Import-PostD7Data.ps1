@@ -1,4 +1,4 @@
-# The seventh essence returns to $2:$90 before CUTSCENE_BLACK_TOWER_COMPLETE.
+# the seventh essence returns to $2:$90 before CUTSCENE_BLACK_TOWER_COMPLETE.
 # Follow the completed tower, Ambi, the stone family, and the dynamic remote
 # Maku handoff. Their temporary placements are absent from the normal NPC map.
 & {
@@ -55,7 +55,7 @@
     $rabbitRows.Add("stone-spawns`t5a,28,b8,1e,40,a8,00,50,c8`trabbitMain.s:spawnNextRabbitThatTurnsToStone@data")
     Write-GeneratedTable((Join-Path $destination 'cutscenes/post_d7_rabbit_tables.tsv'),$rabbitRows)
 
-    # Preserve each temporary object stream, including original placement order.
+    # preserve each temporary object stream, including original placement order.
     $rows.Clear(); $rows.Add("# scene`torder`tid`tsubid`ty`tx`tvar03`tsource")
     foreach ($spec in @(
         @('linked','objects/ages/extraData3.s','objectData776f'),

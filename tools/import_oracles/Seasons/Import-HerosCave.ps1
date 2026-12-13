@@ -1,4 +1,4 @@
-# Native unlinked first-sword content. Shared puzzles remain separate producers.
+# native unlinked first-sword content. Shared puzzles remain separate producers.
 $pack=@{Name='seasons';Bytes=$seasonsRomBytes;Symbols=$seasonsSymbols;Root=(Split-Path $previewDestination -Parent)}
 $source=Read-ImportText (Join-Path $Disassembly 'object_code/seasons/interactions/herosCaveSwordChest.s')
 foreach($guard in @(

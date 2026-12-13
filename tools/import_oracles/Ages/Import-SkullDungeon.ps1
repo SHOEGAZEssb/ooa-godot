@@ -1,4 +1,4 @@
-# Native Skull Dungeon records retain their position in each main object
+# native Skull Dungeon records retain their position in each main object
 # stream so the runtime can merge them with shared doors and entrances.
 $skullRows = [Collections.Generic.List[string]]::new()
 $skullRows.Add("# group`troom`torder`tkind`tid`tsubid`ty`tx`tcondition`tsource`tvar03")
@@ -78,7 +78,7 @@ for ($room = 0x68; $room -le 0x92; $room++) {
             # completed-room entry; only the boss itself uses flag80-clear.
             if ($id -eq 0x20) {
                 $condition = if ($subid -eq 0) { 'flag80-clear' } elseif ($subid -eq 1) { 'item-clear' } else { 'always' }
-                # Orb scripts are unconditional placements. Their one-time
+                # orb scripts are unconditional placements. Their one-time
                 # item gate runs in interactionRunScript after state0 clears.
             }
             $skullRows.Add("4`t$($room.ToString('x2'))`t$order`t$nativeKind`t$($id.ToString('x2'))`t$($subid.ToString('x2'))`t$($y.ToString('x2'))`t$($x.ToString('x2'))`t$condition`tobjects/ages/mainData.s:$label`t00")

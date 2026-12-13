@@ -3,7 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
-    // Start on an open aisle and walk through the real collision geometry.
+    // start on an open aisle and walk through the real collision geometry.
     // This is intentionally local to the actor under test, not a library solver.
     private void ApproachLibraryActor(NpcCharacter actor, bool batched,
         Action<Vector2>? afterUpdate = null, Action? positionArranged = null,
@@ -126,7 +126,7 @@ public sealed partial class ValidationRoot
             }
             _dialogue.Close();
             for (int i=0; (_rooms.ActiveGroup!=5 || _rooms.CurrentRoom.Id!=0xec || _transitions.IsTransitioning) && i<220; i++) Step();
-            // Begin the transition on the first post-text update.
+            // begin the transition on the first post-text update.
             if (_rooms.CurrentRoom.Id==0xe4) { Step(); for(int i=0;_transitions.IsTransitioning&&i<220;i++)Step(); }
             FailIf(_rooms.ActiveGroup!=5 || _rooms.CurrentRoom.Id!=0xec || _transitions.IsTransitioning || _player.CutsceneControlled ||
                 _inventory.HasTreasure(TreasureId.FairyPowder)==obtained,
@@ -200,7 +200,7 @@ public sealed partial class ValidationRoot
                 FailIf(_player.CutsceneControlled||_entities.RuntimeState.ReadWramByte(AgesWramAddress.wDisabledObjects)!=0,
                     "Completed book paths leaked their input/object mask.");
                 if(sub!=0) FailIf(paths[sub-1].Any(p=>_currentRoom.GetPackedStorageMetatile(p)!=0xf4),"Previous book failed to remove its whole path after another book activated.");
-                // An active book shows its directions again without replacing tiles.
+                // an active book shows its directions again without replacing tiles.
                 ApproachLibraryActor(current.Npc,batched);Press();
                 FailIf(!_dialogue.IsOpen||current.Host!.State!=4,"Repeated active-book interaction restarted the path.");
                 _dialogue.Close();Step(2);

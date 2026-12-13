@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-// An occupied native object slot without behavior; other gameplay owners
+// an occupied native object slot without behavior; other gameplay owners
 // continue updating. A supplied actor can expose a declared live parent field.
 internal sealed class EnemyAiSlotReservation : IRoomEntity
 {

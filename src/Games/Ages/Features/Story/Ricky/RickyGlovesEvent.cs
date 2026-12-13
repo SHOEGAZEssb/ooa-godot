@@ -63,7 +63,7 @@ internal sealed class RickyGlovesEvent :
         if (!Context.Entities.SpecialObjectSlotAvailable ||
             !_database.ShouldSpawnPreset(Context.Rooms.ActiveGroup, Context.Rooms.CurrentRoom.Id, Context.Rooms.SaveData)) return;
 
-        // The source spawner clears only wRememberedCompanionId after
+        // the source spawner clears only wRememberedCompanionId after
         // installing Ricky's fixed preset.
         CompanionRuntimeState.InstallPreset(Context.Entities.RuntimeState, Context.Rooms.SaveData, new(_record.RickyX, _record.RickyY));
         if ((Context.Rooms.SaveData.ReadWramByte(_record.RickyStateAddress) & 0xe0) != 0)

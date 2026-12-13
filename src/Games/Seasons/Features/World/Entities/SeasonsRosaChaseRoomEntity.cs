@@ -9,7 +9,7 @@ internal sealed class SeasonsRosaChaseRoomEntity : NativeNpcRoomEntity,
     private readonly NativeObjectInstruction _source;
     private readonly NativeScriptInputControl _control;
     private bool _roomGateOwned;
-    // This handler dispatches on substate, leaving Interaction.state untouched.
+    // this handler dispatches on substate, leaving Interaction.state untouched.
     protected override bool Initialized { get => ReadByte(0x45) != 0; set { } }
     public override bool UpdatesDuringDialogue => true;
     public override bool UpdatesDuringRoomEntityFreeze => true;
@@ -104,7 +104,7 @@ internal sealed class SeasonsRosaChaseRoomEntity : NativeNpcRoomEntity,
             throw new NotSupportedException($"subrosiansHiding.s: spawnHider step ${step:x2} is outside table_67f1.");
         if (!_session.Entities.InteractionSlotAvailable)
         {
-            // Unchecked allocation leaves HL=$e040, aliasing the sound owner's WRAM through echo RAM.
+            // unchecked allocation leaves HL=$e040, aliasing the sound owner's WRAM through echo RAM.
             var owner = _session.Entities;
             owner.WriteSoundAllocationAlias(0xc03f, (byte)(owner.NativeSoundAllocationAliasSource(0xc03f) | 0x80));
             owner.WriteSoundAllocationAlias(0xc040, 0x6c);

@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-// A presentation bound to the one physical w1Companion slot. A vehicle's
+// a presentation bound to the one physical w1Companion slot. A vehicle's
 // allocating interaction retains its own independent lifetime.
 internal interface INativeSpecialObjectRoomEntity : IRoomEntity
 {

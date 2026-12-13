@@ -85,7 +85,7 @@ $visualRows.Add("powder`t26`t00`t$($gfxNames[0x6b])`t12`t1`t0`t$partAnimation`t0
 Write-CutsceneGeneratedTable((Join-Path $destination 'objects\sea_fairy_visuals.tsv'),$visualRows)
 $texts=@("# text-id`tutf8-base64`tsource", "4109`t$([Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes((Resolve-OceanText 0x4109 ([Collections.Generic.HashSet[int]]::new())))))`tgreatFairy.s:subid1")
 Write-CutsceneGeneratedTable((Join-Path $destination 'cutscenes\sea_fairy_text.tsv'),$texts)
-# Preserve ordered native rows, with the guarded source identity above.
+# preserve ordered native rows, with the guarded source identity above.
 $nativeRows=@("# kind`tvalues`tsource",
     "powder-motion`t-6:86:12,-9:84:10,-14:92:14,-11:88:16`tparts/sparkle.s:table_6114",
     "rooms`t1:a5,1:d2,3:b1,3:b0,1:a3`tmiscCutscenes.s:func_03_7619",

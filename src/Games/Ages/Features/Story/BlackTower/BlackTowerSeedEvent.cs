@@ -41,7 +41,7 @@ internal sealed class BlackTowerSeedEvent(RoomEventContext context, System.Actio
     {_resources.CaptureFullScreenFade();context.Transitions.BeginNativeBlackFade(true);}
     internal void BeginLinkedCutscene()
     {
-        // The seed deletes itself after publishing CUTSCENE $11. Transfer
+        // the seed deletes itself after publishing CUTSCENE $11. Transfer
         // the fade without cancelling it or clearing the native masks.
         HasState=false;_ownsMasks=false;_actors.Clear();
         _resources.ReleaseFullScreenFade(restoreColor:false);beginLinkedCutscene();

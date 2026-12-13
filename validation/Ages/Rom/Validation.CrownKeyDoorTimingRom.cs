@@ -24,7 +24,7 @@ public sealed partial class ValidationRoot
             _entities.AddEntity(freeze);
             var oldPalette = _entities.PaletteFadeActiveSource;
             var oldScreen = _entities.WorldToScreen;
-            // Isolate timing with the viewport at this large room's lower-right
+            // isolate timing with the viewport at this large room's lower-right
             // corner. Screen-boundary behavior is checked by CrownKeyDoorEdges.
             _entities.WorldToScreen = position => position - new Vector2(80, 48);
             bool palette = mode == "palette";
@@ -34,7 +34,7 @@ public sealed partial class ValidationRoot
             var rom = new SomariaRom(_saveData,seed,_currentRoom,1,220,136);
             rom.InitializeLinkGameplay(); rom.InitializeLinkWalkingAnimation(); rom[0xcc39] = 5;
             rom[0xffaa] = 48; rom[0xffac] = 80;
-            // Declared post-allocation boundary, independently transcribed
+            // declared post-allocation boundary, independently transcribed
             // from nextToKeyDoor/createKeySpriteInteraction. The separate
             // reachable gameplay fixture below compares the actual key debit.
             rom[0xd040] = 1; rom[0xd041] = 0x1e; rom[0xd04b] = 0x8e; rom[0xd049] = 2;
@@ -77,7 +77,7 @@ public sealed partial class ValidationRoot
                 Release();
                 if (mode == "text")
                 {
-                    // Text blocked incstate even though state0 initialization ran.
+                    // text blocked incstate even though state0 initialization ran.
                     Step(1);
                     FailIf(_currentRoom.GetMetatile(center) != 0x71,
                         "Releasing text must first resume incstate, which yields before animation.");

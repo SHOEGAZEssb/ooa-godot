@@ -138,7 +138,7 @@ internal sealed partial class SmogCharacter : EnemyCharacter
         if (enemyCount == 2)
         {
             _largePosition = _wall!.Position;
-            SubId = 4; // Discards the turn-sense high bit, preserving default radius/mode.
+            SubId = 4; // discards the turn-sense high bit, preserving default radius/mode.
             _wall = null;
             setTile(0x11, 0xa3);
             animation = 4;
@@ -146,7 +146,7 @@ internal sealed partial class SmogCharacter : EnemyCharacter
         }
         else
         {
-            // Clean US $0f:$70fd: ld e,$47; ld a,$3c; ld (de),a.
+            // clean US $0f:$70fd: ld e,$47; ld a,$3c; ld (de),a.
             // Enemy slots and interaction slots share page$d0-$df. This writes
             // the same-page interaction's counter2, not Enemy.counter2 ($87).
             writeSamePageInteractionCounter2(60);
@@ -265,7 +265,7 @@ internal sealed partial class SmogCharacter : EnemyCharacter
         }
         if (Counter1 != 0) Counter1--;
         if (Counter1 != 0) { Visible = !Visible; return; }
-        Counter1 = 1; // Allocation failure retries next update without flicker.
+        Counter1 = 1; // allocation failure retries next update without flicker.
         if (!createExplosion(Position)) return;
         markKilledInRoom();
         restoreRoomMusic(); // ($7c-$08) >= $68.
@@ -306,7 +306,7 @@ internal sealed partial class SmogCharacter : EnemyCharacter
     {
         int collision = ContactFlags & ObjectCollisionFlags.TypeMask;
         if ((ContactFlags & ObjectCollisionFlags.JustHit) != 0 && collision is >= 4 and <= 9) Counter2 = 30;
-        // The native enemy pass clears bit7 after dispatch. This handler only
+        // the native enemy pass clears bit7 after dispatch. This handler only
         // reads it above; retain the low collision ID for subsequent updates.
         ContactFlags &= 0x7f;
         if (Counter2 != 0) Counter2--;
@@ -320,7 +320,7 @@ internal sealed partial class SmogCharacter : EnemyCharacter
         {
             SetAnimation((SubId & 15) * 2 - 4);
             _fireTimer.Reset(SubId, _phase, nextRandom);
-            spawnProjectile(Position); // Source copies position before movement.
+            spawnProjectile(Position); // source copies position before movement.
         }
         if (_fireTimer.Advance()) SetAnimation((SubId & 15) * 2 - 3);
         _wall!.Update(puff);
@@ -328,7 +328,7 @@ internal sealed partial class SmogCharacter : EnemyCharacter
         QueueRedraw();
     }
 
-    // The native room owner controls update eligibility and allocation order.
+    // the native room owner controls update eligibility and allocation order.
     // spawn must preserve source unchecked-allocation diagnostics when full.
     internal void UpdateIntro(bool textActive, Action<int> showText,
         Action<Vector2, int> spawn, Action<Vector2> puff, Action decrementEnemies, Func<int> nextRandom)
@@ -341,7 +341,7 @@ internal sealed partial class SmogCharacter : EnemyCharacter
             SetAnimation(SubId == 0 ? 4 : 0);
             _fireTimer.Reset(SubId, 0, nextRandom);
             State = 8; Visible = true; ZIndex = ObjectDrawPriority.BehindLinkZIndex;
-            return; // Initialization does not fall through into the countdown.
+            return; // initialization does not fall through into the countdown.
         }
         if (State != 8) throw new NotSupportedException($"smog.s intro state${State:x2} is not represented.");
         if (SubId == 0 && textActive) return; // retIfTextIsActive, before animation.

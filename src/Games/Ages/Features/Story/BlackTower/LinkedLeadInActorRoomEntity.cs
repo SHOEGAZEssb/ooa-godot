@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-// Independently allocated actors in linkedGameCutscenes.s. Their scripts
+// independently allocated actors in linkedGameCutscenes.s. Their scripts
 // run in the INTERACTION pass, after the native cutscene's signal writes.
 internal sealed class LinkedLeadInActorRoomEntity : RoomCutsceneCommandHost,IRoomEntity,IFixedRoomEntity,
     IRoomEntityLifetime,IUpdatesDuringDialogueRoomEntity,IUpdatesDuringRoomEntityFreeze

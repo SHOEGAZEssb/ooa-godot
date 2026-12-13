@@ -6,7 +6,7 @@ public sealed partial class ValidationRoot
     private void CompareCircularSidePlatformsRom()
     {
         CompareCircularPlatformAllocationRom();
-        // Original 4:$2b placements follow INTERAC$20:$03. The boss and its
+        // original 4:$2b placements follow INTERAC$20:$03. The boss and its
         // reward producer are isolated; Link and all three $a4 handlers execute.
         var rows = new WingDungeonDatabase().GetRoomRecords(4, 0x2b)
             .Where(row => row.Kind == DungeonObjectKind.CircularSidePlatform).ToArray();
@@ -36,7 +36,7 @@ public sealed partial class ValidationRoot
             bool firstComparison = true;
             void Compare()
             {
-                // The bounded native loop omits Link's warp query, which can
+                // the bounded native loop omits Link's warp query, which can
                 // reuse $cec0 on a frozen update. Compare actual platform
                 // publications; existing state/position checks cover holds.
                 if (firstComparison || _entities.InitializedInteractionUpdatesAllowed)
@@ -69,14 +69,14 @@ public sealed partial class ValidationRoot
                     $"INTERAC$a4:${index:x2} state0 must install its original cardinal arc and seven-update initial counter without movement.");
             StepSideViewRom(rom, 3, batched, afterUpdate: Compare);
             _dialogue.Close(); rom[0xcba0] = 0;
-            // Seven initial updates followed by one complete 32-angle circuit.
+            // seven initial updates followed by one complete 32-angle circuit.
             // Every update compares both object fixed point and actual Link dispatch.
             StepSideViewRom(rom, 7 + 32 * 14, batched, afterUpdate: Compare);
             _dialogue.ShowMessage("Circular platform pause.", _player.Position.Y); rom[0xcba0] = 1;
             StepSideViewRom(rom, 3, batched, afterUpdate: Compare);
             _dialogue.Close(); rom[0xcba0] = 0;
             StepSideViewRom(rom, 8, batched, afterUpdate: Compare);
-            // Descend the original left ladder to its middle ledge, then jump
+            // descend the original left ladder to its middle ledge, then jump
             // across the open field. No platform or collision coordinates move.
             StepSideViewRom(rom, 40, batched, 16, afterUpdate: Compare);
             StepSideViewRom(rom, 24, batched, 8, afterUpdate: Compare);

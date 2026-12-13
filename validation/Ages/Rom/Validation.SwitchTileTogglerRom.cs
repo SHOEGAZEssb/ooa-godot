@@ -28,7 +28,7 @@ public partial class ValidationRoot
             var sounds = _sound.AttachPlayRequestAudit();
             void Publish(byte state)
             {
-                // Declared external switch producer; do not manufacture a
+                // declared external switch producer; do not manufacture a
                 // PART hit or feed the handler's resulting tile to the ROM.
                 _entities.RuntimeState.SetWramByte(AgesGameContent.SwitchStateAddress,state);
                 rom[0xcdd3] = state;

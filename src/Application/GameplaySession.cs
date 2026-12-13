@@ -1,6 +1,7 @@
 
 namespace Oracles;
 
+/// <summary>Owns a live room and entity graph. Scene exit retires its transitions and subscriptions.</summary>
 internal sealed class GameplaySession : IDisposable
 {
     private readonly GameplaySceneGraph _scene;
@@ -158,6 +159,7 @@ internal sealed class GameplaySession : IDisposable
     }
     private void ApplyRequestedWarp(Warp warp)=>Transitions.ApplyWarp(_scene.Player,warp);
 
+    /// <summary>A suspended interaction resumes before the next playtime increment or game-key sample.</summary>
     internal void Advance()
     {
         if (!Active) return;
@@ -172,7 +174,8 @@ internal sealed class GameplaySession : IDisposable
                 DialogueBox? dialogue = _phases.FrameDialogue;
                 if (GodotObject.IsInstanceValid(dialogue)) dialogue!.AdvanceApplicationUpdate();
                 _entities.ProjectNativeNpcPositions();
-                // Preloaded scenes can retain enabled cameras; foreground session ownership selects the active one.
+                // preloaded cameras can stay enabled. Only the foreground session selects the current
+                // camera.
                 if (_scene.RoomCamera.Enabled && !_scene.RoomCamera.IsCurrent()) _scene.RoomCamera.MakeCurrent();
                 _phases.ApplyPresentation(_hudBottom());
             }
@@ -227,7 +230,7 @@ internal sealed class GameplaySession : IDisposable
 
     private void RoomGraphicsLoaded(int group, OracleRoomData room)
     {
-        // Warps reload after cutscene03's status-gate write; scrolling retains VRAM.
+        // warps reload after cutscene03's status-gate write; scrolling retains VRAM.
         if (!_entities.ScreenTransitionActive && _transitions?.IsTransitioning != true) ReloadCommonGraphics();
     }
 

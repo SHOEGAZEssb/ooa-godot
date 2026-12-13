@@ -12,7 +12,7 @@ internal static class SpecialObjectMovement
         if (TryAdjustCardinalAngle(angle, walls, out int adjustedAngle))
         {
             angle = adjustedAngle;
-            walls = 0; // Successful @tileEdgeAdjust clears e before masking.
+            walls = 0; // successful @tileEdgeAdjust clears e before masking.
         }
         int blocked = walls & BitsToCheck(angle);
         Vector2 next = position;

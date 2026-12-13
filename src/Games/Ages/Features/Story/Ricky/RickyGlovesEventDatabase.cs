@@ -1,10 +1,7 @@
 
 namespace Oracles;
 
-/// <summary>
-/// Imported room $0:$6a Ricky spawner, glove script, and special-object
-/// visual data.
-/// </summary>
+/// <summary>Imported room $0:$6a Ricky spawner, glove script, and special-object visual data.</summary>
 internal sealed class RickyGlovesEventDatabase
 {
     private const string Root = AgesGameContent.AssetRoot + "cutscenes/";

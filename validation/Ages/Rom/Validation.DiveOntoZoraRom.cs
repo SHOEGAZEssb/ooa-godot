@@ -12,11 +12,11 @@ public sealed partial class ValidationRoot
             _inventory.GiveTreasure(TreasureId.MermaidSuit, 0);
             _inventory.EquipA(0); _inventory.EquipB(0);
             LoadValidationRoom(1, 0xb1);
-            // Native sea geometry, above the destination $ab:$18 at $3848.
+            // native sea geometry, above the destination $ab:$18 at $3848.
             // The foot tile, not the exact surface XY, sets the dive anchor.
             _player.WarpTo(new(0x48, 0x32)); _player.Face(Vector2I.Up);
             var rom = new SomariaRom(_saveData, _random.CaptureState(), _currentRoom, 0, 0x48, 0x32);
-            rom[0xd009] = 0xff; // Direct-load fixture starts with no retained movement input.
+            rom[0xd009] = 0xff; // direct-load fixture starts with no retained movement input.
             rom[0xcc05] = 1; // initializeRoom admits its placed object stream.
             rom.InitializeLinkGameplay();
             int previousHeld = 0, update = 0;
@@ -73,7 +73,7 @@ public sealed partial class ValidationRoot
             Step(1, 0x20); Step(8, 0x20); Step(20);
             FailIf(_player.Position.X >= escaped.X || _collision.Collides(_player.Position) ||
                 _entities.BlocksLink(_player.Position), "Link must be able to swim away after the Zora separates him.");
-            // Approach again through the actual floor; the resolver must not
+            // approach again through the actual floor; the resolver must not
             // lose solidity or leave a stale collision after its arrival push.
             for (int i = 0; i < 80 && _player.Position.X < 0x3c; i++)
                 StepGameplayUpdates(1, Vector2.Right, ["move_right"], i == 0 ? ["move_right"] : [], batched);
@@ -82,7 +82,7 @@ public sealed partial class ValidationRoot
             FailIf(!zora.CanTalkTo(_player) || _entities.BlocksLink(_player.Position),
                 "Room3:b1 Zora must remain reachable and solid after dive overlap recovery.");
 
-            // Return through real B-button surfacing and repeat the dive in
+            // return through real B-button surfacing and repeat the dive in
             // the same gameplay session, retaining room/actor lifecycle state.
             void RuntimeStep(int count) => StepGameplayUpdates(count, Vector2.Zero, batched: batched);
             StepGameplayUpdates(1, Vector2.Zero, ["item"], ["item"], batched);

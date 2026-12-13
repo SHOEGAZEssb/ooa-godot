@@ -57,7 +57,7 @@ internal sealed partial class FloorColorWorkerRoomEntity : Node2D, IRoomEntity, 
         }
         if (current != _controlTile && current != _somariaTile) { Finished = true; return; }
         for (int count = 0; count < 4 && _index > 0; count++) Convert(room,controller);
-        // The fourth decrement reaches zero on update64; @done converts
+        // the fourth decrement reaches zero on update64; @done converts
         // index0 immediately before deleting in the same dispatch.
         if (_index == 0) { Convert(room,controller); Finished = true; }
     }
@@ -69,7 +69,7 @@ internal sealed partial class FloorColorWorkerRoomEntity : Node2D, IRoomEntity, 
             (position&0xf0) is 0 or 0xa0) return;
         int tile = room.GetPackedStorageMetatile(position);
         if (unchecked((byte)(tile-_firstFloor)) < 3) _setTile(position,_targetTile);
-        // The original accepts right-column padding. Only noncolored tiles
+        // the original accepts right-column padding. Only noncolored tiles
         // write their underlying byte; setTile alone leaves it unchanged.
         else room.SetUnderlyingStorageMetatile(position,_targetTile);
     }

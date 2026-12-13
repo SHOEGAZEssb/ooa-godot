@@ -1,4 +1,4 @@
-# The winter temple uses the shared stationary PART_ORB, with Seasons' own OBJ header.
+# the winter temple uses the shared stationary PART_ORB, with Seasons' own OBJ header.
 $pack=@{Name='seasons';Bytes=$seasonsRomBytes;Symbols=$seasonsSymbols;Root=(Split-Path $previewDestination -Parent)}
 $connection=Start-AssemblySourceHost 'ROM_SEASONS;SEASONS_ENGINE;REGION_US;BUILD_VANILLA;ENABLE_US_BUGFIXES'
 try {

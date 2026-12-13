@@ -5,7 +5,7 @@ public sealed partial class ValidationRoot
 {
     private static Color ReadValidationPixel(Image image, byte[]? rgba, int width, int x, int y)
     {
-        // Generated sprite images are RGBA8. Preserve native GetPixel for any
+        // generated sprite images are RGBA8. Preserve native GetPixel for any
         // other format rather than quantizing float/HDR images or changing the
         // existing comparison tolerance.
         if (rgba is null) return image.GetPixel(x, y);

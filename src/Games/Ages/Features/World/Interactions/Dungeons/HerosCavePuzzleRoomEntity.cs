@@ -46,7 +46,7 @@ internal sealed partial class HerosCavePuzzleRoomEntity : Node2D, IRoomEntity,
         if (_record.SubId == 0x20)
         {
             if (!ItemFlag) _owner.TryCreateGroundTreasure(_treasure);
-            // This producer deletes even when createTreasure has no free slot.
+            // this producer deletes even when createTreasure has no free slot.
             Finished = true;
             return;
         }

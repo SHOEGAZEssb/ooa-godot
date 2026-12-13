@@ -57,7 +57,7 @@ internal sealed partial class GiantBladeTrapCharacter : EnemyCharacter
                 else
                 {
                     State = 10;
-                    // The source rounds only high bytes; retain fractions.
+                    // the source rounds only high bytes; retain fractions.
                     Position = new(RoundHigh(Position.X), RoundHigh(Position.Y));
                     Counter = Behavior.TurnWaitUpdates;
                 }
@@ -89,7 +89,7 @@ internal sealed partial class GiantBladeTrapCharacter : EnemyCharacter
 
     private bool Blocked()
     {
-        // Two raw collision bytes ahead, indexed by angle/2, rather than
+        // two raw collision bytes ahead, indexed by angle/2, rather than
         // quadrant collision or the small trap's generic adjacent probes.
         for (int probe = 0; probe < 2; probe++)
         {

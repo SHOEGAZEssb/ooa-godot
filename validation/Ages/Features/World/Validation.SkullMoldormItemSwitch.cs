@@ -30,7 +30,7 @@ public sealed partial class ValidationRoot
                 .ApplySwordHit(head.CollisionBounds, head.Position, 0x7f, EnemyKnockbackStrength.Low, pending);
             for (int i = 0; head.KnockbackCounter > (initialized ? 1 : 0) && i < 40; i++) Step();
             FailIf(head.IsDead || head.KnockbackCounter != (initialized ? 1 : 0), "Moldorm item/switch fixture missed its pre-death dispatch.");
-            // Allocation fixture: exercise native PART handlers in the two
+            // allocation fixture: exercise native PART handlers in the two
             // tail pages. The imported switch normally belongs to room4:89;
             // its ordinary geometry/hook interactions have a separate test.
             pending.Add(new KeeseFireSpawn(new Vector2(72, 80), 0));
@@ -84,7 +84,7 @@ public sealed partial class ValidationRoot
                 "Room loading must remove the transient affected part while retaining the shared dungeon switch byte.");
         }
 
-        // Isolate @linkCollectedItem's death-trigger guard: ordinary object
+        // isolate @linkCollectedItem's death-trigger guard: ordinary object
         // eligibility can freeze this part while Link dies, so explicitly
         // dispatch the receiving handler after publishing its raw status.
         LoadValidationRoom(4, 0x91);

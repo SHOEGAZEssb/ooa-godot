@@ -50,7 +50,7 @@ public sealed partial class ValidationRoot
                 Step(1);
                 FailIf(key.Counter != 20 || key.Phase != 1 || key.Z != -8,
                     "INTERAC$17 state1 update8 must enter the 20-update Z=$f8 phase.");
-                // Check that text also holds the second timer, then resumes it.
+                // check that text also holds the second timer, then resumes it.
                 _dialogue.ShowMessage("Key timer hold.", 120);
                 Step(3);
                 FailIf(key.Counter != 20, "Key sprite state2 must remain frozen during text.");

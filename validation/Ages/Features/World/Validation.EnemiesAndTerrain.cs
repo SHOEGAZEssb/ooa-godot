@@ -1528,7 +1528,7 @@ public sealed partial class ValidationRoot
             manager.Clear();
         }
 
-        // These advances deliberately make the first shuffled candidate collide
+        // these advances deliberately make the first shuffled candidate collide
         // with a reservation: fixed Zol $43, unsupported enemy $63, and item $1d.
         ValidateRoom(4, 0x9a, 11, 2, 2, 0x39, 0x43);
         ValidateRoom(5, 0xb0, 30, 2, 1, 0x63, 0x75);
@@ -2571,7 +2571,7 @@ public sealed partial class ValidationRoot
 
     private void CheckSpikedBeetleScroll()
     {
-        // Stage the northward handoff. Compare the three existing fixed slots
+        // stage the northward handoff. Compare the three existing fixed slots
         // before any active-room movement can hide a misplaced random draw.
         LoadValidationRoom(4, 0x46);
         _entities.Clear();
@@ -2579,7 +2579,7 @@ public sealed partial class ValidationRoot
         var native = SharedNativeEnemyReference(_rooms, _player, EnemyId.SpikedBeetle);
         native.BeginScroll();
         native.CopyRoom(destination);
-        native[0xcc05] = 2; // Enable ordinary object pointers.
+        native[0xcc05] = 2; // enable ordinary object pointers.
         native[0xcc30] = (byte)destination.Id;
         native.ParseObjectAddress(NativeObjectStreamDatabase.For(_rooms.AssetRoot).Root(4, destination.Id));
         _entities.BeginScreenTransition(4, destination, Vector2.Up * destination.Height, _player);
@@ -2986,7 +2986,7 @@ public sealed partial class ValidationRoot
             "The charge did not accelerate every four updates to the " +
             "SPEED_180 cap without treating counter2 as a timeout.");
 
-        // Keep the spatial fixture open to isolate ecom_decCounter2 beyond
+        // keep the spatial fixture open to isolate ecom_decCounter2 beyond
         // one room's traversal distance. Its 112 remaining ticks reach zero
         // without ending the charge; subsequent ticks must not wrap to $ff.
         for (int frame = 1; frame <= 114; frame++)
@@ -3121,7 +3121,7 @@ public sealed partial class ValidationRoot
             $"got {_entities.Entities<KeeseCharacter>().Count}.");
 
         KeeseCharacter normalKeese = _entities.Entities<KeeseCharacter>()[0];
-        // Keep the target hitbox independent of the room-wide RNG stream.
+        // keep the target hitbox independent of the room-wide RNG stream.
         // Earlier exact-RNG interaction loads may legitimately place another
         // random Keese near the validation's synthetic $30/$30 target.
         for (int index = 1; index < _entities.Entities<KeeseCharacter>().Count; index++)
@@ -3159,7 +3159,7 @@ public sealed partial class ValidationRoot
             Vector2 position, int reflectedAngle) in keeseBoundaryCases)
         {
             var boundaryRandom = new OracleRandom();
-            // State zero consumes the common var3d draw before flight RNG.
+            // state zero consumes the common var3d draw before flight RNG.
             for (int call = 0; call < skippedCalls; call++)
                 boundaryRandom.Next();
             var boundaryKeese = new KeeseCharacter();
@@ -3322,7 +3322,7 @@ public sealed partial class ValidationRoot
                 killSoundsBeforeBurn + 1,
             "PART_BURNING_ENEMY did not resolve Ember damage and enemy death on update 59.");
 
-        // Reproduce the edge case where the moving seed narrowly misses but
+        // reproduce the edge case where the moving seed narrowly misses but
         // its already-landed flame overlaps the enemy on a later collision pass.
         KeeseCharacter edgeKeese = _entities.Entities<KeeseCharacter>().Single();
         edgeKeese.Position = new Vector2(180, 120);
@@ -3453,7 +3453,7 @@ public sealed partial class ValidationRoot
             "SPEED_80/SPEED_c0, two health, and quarter-heart contact damage.");
 
         int redCount = _entities.Entities<OctorokCharacter>().Count;
-        // Room construction retains state0; admit its first dispatch before
+        // room construction retains state0; admit its first dispatch before
         // this direct collision fixture applies a sword to the visible pose.
         red.UpdateFrame(_player.Position);
         FailIf(
@@ -4039,7 +4039,7 @@ public sealed partial class ValidationRoot
             EnemyArrowDatabase.For(AgesGameContent.AssetRoot).Record,
             room,
             arrowMemory,
-            collisionPosition - new Vector2(8, 2), // Native right-facing state-zero offset.
+            collisionPosition - new Vector2(8, 2), // native right-facing state-zero offset.
             angle: ObjectAngle.Right);
         for (int offset = 0; offset < 4; offset++) arrowMemory.SetWramByte(0xcec0 + offset, 0xa5);
 
@@ -4221,7 +4221,7 @@ public sealed partial class ValidationRoot
         LoadValidationRoom(4, 0x1e);
         GhiniCharacter ghini =
             _entities.Entities<GhiniCharacter>().Single();
-        ghini.UpdateFrame(); // Declare source state8 before exercising collision/recoil.
+        ghini.UpdateFrame(); // declare source state8 before exercising collision/recoil.
         (string Axis, Vector2 Position, Vector2 Source, int Angle)[]
             knockbackBoundaryCases =
             [
@@ -4504,7 +4504,7 @@ public sealed partial class ValidationRoot
             octorokRoom,
             shieldPlayer.ShieldCollisionBounds.GetCenter(),
             new OracleRandom());
-        octorok.UpdateFrame(shieldPlayer.Position); // Admit state0 before direct shield contact.
+        octorok.UpdateFrame(shieldPlayer.Position); // admit state0 before direct shield contact.
         var sounds = new List<int>();
         var adapter = new OctorokRoomEntity(
             octorok,
@@ -4599,7 +4599,7 @@ public sealed partial class ValidationRoot
                 room.IsSolidForEnemyMovement(point, holesAreWalls: true);
         }
 
-        // At this room 0:74 edge the side-view knockback probes allow the
+        // at this room 0:74 edge the side-view knockback probes allow the
         // first rightward SPEED_200 update, then stop at x=$7b.80. Both
         // source walking probe variants can move left from that legal rest.
         var wallBumpStart = new Vector2(121.5f, 22);
@@ -5295,7 +5295,7 @@ public sealed partial class ValidationRoot
 
         LoadValidationRoom(4, 0xcc);
         _player.WarpTo(new Vector2(220, 160), recordSafe: false);
-        _entities.AdvanceEntityFrames(1.0 / 60.0, _player); // Native state0 before a collision can reach the red Zol.
+        _entities.AdvanceEntityFrames(1.0 / 60.0, _player); // native state0 before a collision can reach the red Zol.
         ZolCharacter red = _entities.Entities<ZolCharacter>().Find(zol => zol.Record.SubId == 1)!;
         Vector2 splitPosition = red.Position;
         int redRoomCount = _entities.Entities<ZolCharacter>().Count;
@@ -5619,7 +5619,7 @@ public sealed partial class ValidationRoot
             lifecycleRoot, new() { ItemDrops = database });
         RoomEntityManager lifecycleManager = lifecycleFixture.Manager;
         lifecycleManager.LoadRoom(0, _world.LoadRoom(0, 0x00));
-        // This fixture isolates drop RNG from room 0:00's live River Zoras.
+        // this fixture isolates drop RNG from room 0:00's live River Zoras.
         lifecycleManager.Clear();
         _player.WarpTo(new Vector2(140, 120), recordSafe: false);
         for (int defeated = 0; defeated < 5; defeated++)
@@ -5803,7 +5803,7 @@ public sealed partial class ValidationRoot
         bounceDrop.UpdateFrame(_player, 36);
         FailIf(
             bounceDrop.State != DropState.Grounded ||
-            // Executed PART$01 update36 retains speedZ $00b0 when
+            // executed PART$01 update36 retains speedZ $00b0 when
             // objectNegateAndHalveSpeedZ returns before its store.
             bounceDrop.ZFixed != 0 || bounceDrop.SpeedZ != 0xb0 ||
             bounceDrop.Counter != 240 || !bounceDrop.CollisionEnabled,
@@ -6073,7 +6073,7 @@ public sealed partial class ValidationRoot
             });
         RoomEntityManager manager = fixture.Manager;
         manager.LoadRoom(0, _world.LoadRoom(0, 0x00));
-        // Keep the real terrain but isolate the death-puff RNG transaction.
+        // keep the real terrain but isolate the death-puff RNG transaction.
         manager.Clear();
         _player.WarpTo(new Vector2(140, 120), recordSafe: false);
 
@@ -7091,13 +7091,13 @@ public sealed partial class ValidationRoot
         _roomView.SetRoom(_currentRoom);
         RefreshRoomObjects();
 
-        // The left end of bridge metatiles $1d/$1e starts at x=$30. These two
+        // the left end of bridge metatiles $1d/$1e starts at x=$30. These two
         // positions reproduce approaching its upper and lower rails from the
         // west, including the lower corner shown in the reported stuck case.
         ValidateBridgeSlidePath(new Vector2(44, 62), expectUp: true);
         ValidateBridgeSlidePath(new Vector2(44, 92), expectUp: false);
 
-        // A fractional fixed-point remainder is possible when Link walks onto
+        // a fractional fixed-point remainder is possible when Link walks onto
         // the bridge after moving over slower terrain. At y=70.5 the upper
         // rail correctly blocks another upward step, while the original yh
         // coordinate (and therefore the rendered sprite) remains row 70.

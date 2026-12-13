@@ -11,7 +11,7 @@ public sealed partial class ValidationRoot
         _inventory.EquipA(TreasureId.SwitchHook);
         LoadValidationRoom(4, 0x7c);
         Vector2 diamond = new(136, 88), origin = new(184.875f, 88.25f);
-        // Source rooms/ages/large/room047c.bin has $db at packed $58 and
+        // source rooms/ages/large/room047c.bin has $db at packed $58 and
         // unbroken $a0 floor to its right through column $0d.
         FailIf(_currentRoom.GetMetatile(diamond) != 0xdb || _currentRoom.IsSolid(origin),
             "Room 4:7c source diamond $58 or its real approach floor changed.");
@@ -71,7 +71,7 @@ public sealed partial class ValidationRoot
         FailIf(controller.Item is not { Finished: true } || _currentRoom.GetMetatile(diamond) != 0xdb ||
             _currentRoom.GetMetatile(origin) != 0xa0 || _player.Position != origin.Floor(),
             $"Link could not repeat exchange: active={_player.IsUsingSwitchHook}, tile58={_currentRoom.GetMetatile(diamond):x2}, tile5b={_currentRoom.GetMetatile(origin):x2}, Link={_player.Position}, item={controller.Item?.State}/{controller.Item?.Substate}, repeat={repeat}, knockback={_player.KnockbackFrames}.");
-        // Ordinary contact resumes on landing. A nearby Moblin can damage
+        // ordinary contact resumes on landing. A nearby Moblin can damage
         // Link now; its following knockback update must not be mistaken for
         // displacement by the exchange itself.
         Step();
@@ -118,7 +118,7 @@ public sealed partial class ValidationRoot
             BeginDiamond();
             Step(34); // latch18 + lift16, before the swap update.
             Vector2 neighbor = new(200, 88);
-            // Model a tile/collision writer changing the destination while
+            // model a tile/collision writer changing the destination while
             // Link is lifted. Even one solid quadrant rejects the whole tile.
             _currentRoom.SetPositionTileAndCollision(origin, (byte)(placementCase == 2 ? 0xda : 0xa0), 1, 0);
             if (placementCase == 1) _currentRoom.SetPositionTileAndCollision(neighbor, 0xa0, 1, 0);

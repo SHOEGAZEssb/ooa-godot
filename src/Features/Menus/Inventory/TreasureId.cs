@@ -1,7 +1,6 @@
 namespace Oracles;
 
-// Source symbols retain their clean-US/Ages values. Keep IDs distinct from table indices,
-// masks and counters; byte-oriented asset/state APIs intentionally continue to use integers.
+/// <summary>Clean US treasure IDs index grant behavior independently of equipped item IDs.</summary>
 public static class TreasureId
 {
     // constants/common/treasure.s: TREASURE_NONE

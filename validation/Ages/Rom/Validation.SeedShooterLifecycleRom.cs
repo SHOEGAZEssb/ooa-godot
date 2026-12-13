@@ -37,7 +37,7 @@ public sealed partial class ValidationRoot
         foreach (int jumpUpdates in airborne ? new[] { 1, 15, 29 } : new[] { 0 })
         foreach (bool batched in RomHostSchedules(hostCase1++))
         {
-            // Aim/seed have separate dispatch regressions. Ride/jump
+            // aim/seed have separate dispatch regressions. Ride/jump
             // interactions retain each value through orthogonal cases.
             bool canonical = initialAngle == 0 && seedItem == 0x20 && cartDirection == 0 &&
                 jumpUpdates == (airborne ? 1 : 0);
@@ -307,7 +307,7 @@ public sealed partial class ValidationRoot
                     Step(1, true, true, initialAngle * 4);
                     Step(4, true);
                 }
-                // Change the authoritative ammo owner while aiming; state 1
+                // change the authoritative ammo owner while aiming; state 1
                 // must recheck clearSelfIfNoSeeds before angle/button handling.
                 FailIf(!_inventory.TryConsumeSelectedShooterSeed(out int consumed) || consumed != seedItem,
                     "Shooter ammo fixture could not consume its remaining seed.");
@@ -346,7 +346,7 @@ public sealed partial class ValidationRoot
                 Step(12, true, angle: (reflectors ? initialAngle : (initialAngle + 2) & 7) * 4);
                 Step(1, true, angle: (eyes ? 2 : reflectors ? initialAngle : (initialAngle + 4) & 7) * 4, directionEdge: true);
                 FailIf(eyes && _seedShooter.ShooterAngle != 2, "Eye contact must release rightward through the source $37 collision geometry.");
-                Step(); // Release creates the selected projectile.
+                Step(); // release creates the selected projectile.
                 FailIf(_seedShooter.ShooterPostShotCounter != 12, "Shooter release did not begin its twelve-update post-shot wait.");
                 if (cart is not null && repeat == 0)
                 {

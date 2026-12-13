@@ -16,11 +16,11 @@ public sealed partial class ValidationRoot
                 "dungeonData06/08 must publish their original $26/$aa return rooms when their layouts load.");
             var parent = _entities.Entities<FloormasterCharacter>().Single();
             var slots = _entities.EnemySlots;
-            int parentSlot = room == 0x19 ? 6 : 0; // Six ordered ITEM_DROP reservations precede $5:$19's spawner.
+            int parentSlot = room == 0x19 ? 6 : 0; // six ordered ITEM_DROP reservations precede $5:$19's spawner.
             FailIf(parent.Position != new Vector2(room == 0x19 ? 0 : 16, 48) ||
                 slots.OccupiedSlots().Single(pair => pair.Entity.Node == parent).Index != parentSlot,
                 $"Floormaster $5:${room:x2} must reuse its original ordered room placement and encoded YX=$30/$00 or $10; actual XY={parent.Position}, slot={slots.OccupiedSlots().Single(pair => pair.Entity.Node == parent).Index}.");
-            // A focused enemy fixture retains the actual room collision map.
+            // a focused enemy fixture retains the actual room collision map.
             // $5:$19 also runs its ordered red Wizzrobe in slot$07. Keep
             // that neighbor in both object walks and the shared RNG stream.
             Vector2 linkPosition = default;
@@ -145,7 +145,7 @@ public sealed partial class ValidationRoot
         void Step() => StepGameplayUpdates(1, Vector2.Zero, batched: true, afterUpdate: () =>
         {
             rom[0xd009] = (byte)_player.LinkMovementAngle;
-            // Declared camera input follows the original room viewport.
+            // declared camera input follows the original room viewport.
             rom[0xffaa] = (byte)(-(int)_entities.ToScreen(Vector2.Zero).Y);
             rom.Update(_entities.FrameCounter, _player.Position);
             var random = _random.CaptureState();

@@ -11,7 +11,7 @@ public sealed partial class ValidationRoot
 
     private static void ValidateNpcPaletteRebuildOffsets()
     {
-        // Use the actual LINK_ANIM_MODE_SWIM up frames: graphic $d4/$d8,
+        // use the actual LINK_ANIM_MODE_SWIM up frames: graphic $d4/$d8,
         // OAM $10, six interactionAnimate updates per frame.
         const string animation = "6,0@12,0,0,0;12,8,2,0|6,1@12,0,0,0;12,8,2,0";
         NpcRecord record = new NpcDatabase(AgesGameContent.AssetRoot).GetRoomNpcs(0, 0x66).First() with
@@ -36,7 +36,7 @@ public sealed partial class ValidationRoot
                 actor.SetScriptAnimation(animation, [0x0e00, 0x0e40]);
                 actor.AdvanceAnimationUpdates(8);
                 change(actor);
-                // Construct the expected frame independently using a single
+                // construct the expected frame independently using a single
                 // graphics-header offset, with no per-frame offset array.
                 change(reference);
                 reference.SetGraphicsSourceOffset(0x0e40);

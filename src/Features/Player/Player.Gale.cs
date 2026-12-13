@@ -23,7 +23,7 @@ public partial class Player
     internal void BeginGale()
     {
         GaleActive = true;
-        // The next state01 dispatch consumes wLinkForceState and returns;
+        // the next state01 dispatch consumes wLinkForceState and returns;
         // linkState07 substate 0 initializes on the following dispatch.
         _galePending = 2;
         _galeReturning = false;

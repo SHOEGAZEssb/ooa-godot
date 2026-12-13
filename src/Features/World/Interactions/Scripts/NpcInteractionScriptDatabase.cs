@@ -1,9 +1,7 @@
 
 namespace Oracles;
 
-/// <summary>
-/// Typed command streams for entity-backed interactionRunScript loops.
-/// </summary>
+/// <summary>Typed command streams for entity-backed interactionRunScript loops.</summary>
 internal sealed class NpcInteractionScriptDatabase
 {
     public string AssetRoot { get; }
@@ -127,7 +125,7 @@ internal sealed class NpcInteractionScriptDatabase
 
     private void ValidatePostman()
     {
-        // Catalog loading checks schema; Runner.Start checks targets/bindings.
+        // catalog loading checks schema; Runner.Start checks targets/bindings.
         // Guard the supported operation surface without prescribing its layout.
         foreach (CutsceneCommand command in Postman)
         {

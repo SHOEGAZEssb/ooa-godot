@@ -51,7 +51,7 @@ public partial class ValidationRoot
                 _sound.PlayRequestsFor(SoundId.SndSolvePuzzle)!=0 ||
                 _sound.PlayRequestsFor(SoundId.SndDoorClose)!=0,
                 "The next PART pass must light four torches once, delete them, and publish the count before the translator runs.");
-            Step(5); // Door setup resumes at setangle; playsound is script update7.
+            Step(5); // door setup resumes at setangle; playsound is script update7.
             FailIf(_sound.PlayRequestsFor(SoundId.SndSolvePuzzle)!=1,
                 "Torch shutter solve sound must follow its setup, contact and trigger script yields.");
             Step(); // setstate2
@@ -88,7 +88,7 @@ public partial class ValidationRoot
         LoadValidationRoom(4,0xa6);
         var record = new DungeonMechanicDatabase().GetRoomRecords(4,0xa6).Single(r=>r.Id==0xc7 && r.SubId==8);
         var attempts = new List<int>();
-        // The native scan visits padding at column $f and the final storage byte $af.
+        // the native scan visits padding at column $f and the final storage byte $af.
         _currentRoom.Layout[0x0f] = _currentRoom.Layout[0xaf] = 0x08;
         var isolated = new LightableTorchScannerRoomEntity(record,_currentRoom,new LightableTorchState(),LightableTorchDatabase.For(AgesGameContent.AssetRoot),
             (_,p)=>{ attempts.Add(p); return p==0x82; });

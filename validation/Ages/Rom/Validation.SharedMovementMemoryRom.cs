@@ -17,7 +17,7 @@ public sealed partial class ValidationRoot
             ReinitializeGameplayForValidation();
             LoadValidationRoom(kind == 4 ? 6 : 0, kind == 4 ? 0x2b : 0x33); _entities.Clear();
             _inventory.SetScriptedEquippedItems(0, 0); _player.WarpTo(new(24, 24)); _player.BeginCutsceneControl();
-            // Declared safe geometry isolates executed movement and its shared
+            // declared safe geometry isolates executed movement and its shared
             // scratch from unrelated room actors, terrain and Link input.
             FillValidationRoom(0xa0);
             var database = EnemyDatabase.For(AgesGameContent.AssetRoot);
@@ -43,7 +43,7 @@ public sealed partial class ValidationRoot
             }
             else if (kind == 3)
             {
-                // Declare dungeon4/script2, retaining the original source mini-script.
+                // declare dungeon4/script2, retaining the original source mini-script.
                 initial = new(112.25f, 64.5f);
                 actor = new MovingPlatformDatabase(AgesGameContent.AssetRoot).Create(initial, 0x11, 4, _entities);
             }
@@ -151,7 +151,7 @@ public sealed partial class ValidationRoot
                         F1Set(peahat, "_angle", angle); F1Set(peahat, "_speedRaw", 0x28);
                         native[slot + 4] = 0x0a; native[slot + 6] = 5;
                         native[slot + 9] = (byte)angle; native[slot + 0x10] = 0x28;
-                        Step(4); Step(1); // Counter zero stops movement before slowing.
+                        Step(4); Step(1); // counter zero stops movement before slowing.
                         FailIf(!observed.SequenceEqual(sentinel), "Peahat flight completion must not apply speed.");
                         Step(1);
                     }

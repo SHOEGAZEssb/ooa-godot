@@ -62,7 +62,7 @@ public sealed partial class ValidationRoot
                         save.GetRoomFlags(group,id)!=native[fixture.Cave?0xc9f9:0xc808],context+": native approach, tile or room flag differs.");
                     if (fixture.Cave)
                     {
-                        // Outside a dungeon, adding $10 to $f9 would corrupt unrelated room $4:09.
+                        // outside a dungeon, adding $10 to $f9 would corrupt unrelated room $4:09.
                         FailIf(save.GetRoomFlags(4,9)!=native[0xc909] || engine.Keys.Opening!=(native[0xd040]!=0) ||
                             engine.Keys.OpeningCounter!=native[0xd046],context+": non-dungeon flags or door animation differ.");
                     }
@@ -80,7 +80,7 @@ public sealed partial class ValidationRoot
                 {
                     if(fixture.Full && !filled && rooms.TilePushCounter==2)
                     {
-                        // Real muted puffs occupy the pool at the player's checked allocation boundary.
+                        // real muted puffs occupy the pool at the player's checked allocation boundary.
                         while(entities.InteractionSlotAvailable)
                         {
                             var puff=entities.Spawn<StationaryDebrisEffect>(new PuzzlePuffSpawn(new(24,24),SoundId.MusNone));

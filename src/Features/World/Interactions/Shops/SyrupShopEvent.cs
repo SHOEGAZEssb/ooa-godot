@@ -105,7 +105,7 @@ internal sealed class SyrupShopEvent(RoomEventContext context)
         }
         else
         {
-            // These are sampled in state1 before the prompt, in this order.
+            // these are sampled in state1 before the prompt, in this order.
             _enoughRupees = context.Inventory.Rupees >= _held.Record.Price;
             _cannotBuy = _held.Record.SubId switch
             {
@@ -230,7 +230,7 @@ internal sealed class SyrupShopEvent(RoomEventContext context)
     {
         _cuccoState = state;
         _direction = direction;
-        _z = 0; // Native initializer leaves speedZ untouched.
+        _z = 0; // native initializer leaves speedZ untouched.
         _cucco!.SetScriptAnimation(_data.Animation(0xc9, direction > 0 ? 1 : 0));
     }
 

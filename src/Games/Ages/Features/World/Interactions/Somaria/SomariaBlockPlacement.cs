@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-// Owns ITEM18.var32 only. The tile underneath is always the room's shared
+// owns ITEM18.var32 only. The tile underneath is always the room's shared
 // layout buffer, which buttons and other native handlers may change in place.
 internal sealed class SomariaBlockPlacement(OracleRoomData room, SomariaPlacementDatabase data)
 {
@@ -27,7 +27,7 @@ internal sealed class SomariaBlockPlacement(OracleRoomData room, SomariaPlacemen
         if (data.Hazard(room.ActiveCollisions,previous)!=0) return false;
         PackedPosition=room.GetPackedPosition(aligned);
         room.SetUnderlyingMetatile(aligned,previous);
-        // The native code writes layout/collision bytes directly; it does
+        // the native code writes layout/collision bytes directly; it does
         // not replace the background mapping underneath the object sprite.
         room.SetPositionTileAndCollision(aligned,data.Tile,data.Collision,tick,preserveRenderedTile:true);
         return true;

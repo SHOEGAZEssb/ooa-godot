@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 
 namespace Oracles.Importer;
 
+/// <summary>Caches parsed .s files by normalized path for one set of conditional symbols.</summary>
 public sealed class AssemblySourceRepository
 {
     private readonly string _root;
@@ -28,12 +29,16 @@ public sealed class AssemblySourceRepository
 
     public string Root => _root;
 
+    /// <summary>Snapshot in ordinal relative-path order.</summary>
     public IReadOnlyCollection<AssemblySourceFile> LoadedFiles =>
         new ReadOnlyCollection<AssemblySourceFile>(
             _files.Values.OrderBy(file => file.RelativePath, StringComparer.Ordinal).ToArray());
 
+    /// <summary>Counts source reads for parsing. Cache fingerprint reads are independent.</summary>
     public int PhysicalReadCount => _readCounts.Values.Sum();
 
+    /// <summary>Resolves absolute or root-relative paths and reuses the first parse.</summary>
+    /// <exception cref="AssemblySourceException">The path escapes the root or is not an assembly source.</exception>
     public AssemblySourceFile Open(string relativeOrFullPath)
     {
         string fullPath = ResolvePath(relativeOrFullPath);
@@ -50,14 +55,14 @@ public sealed class AssemblySourceRepository
 
     public string GetText(string relativeOrFullPath) => Open(relativeOrFullPath).Text;
 
-    // Cache invalidation treats sources as opaque bytes; parsing still goes
-    // exclusively through Open and its ordered, read-once source model.
+    // fingerprinting hashes raw bytes independently of Open's parsed-file cache.
     internal static string HashSourceFile(string path)
     {
         using FileStream input = File.OpenRead(path);
         return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(input));
     }
 
+    /// <summary>Rejects repeated reads of any tracked source.</summary>
     public void AssertReadOnce()
     {
         string[] repeated = _readCounts

@@ -63,7 +63,7 @@ public sealed partial class ValidationRoot
         var trace = new ValidationCutsceneTrace();
         _roomEvents.CommandTraceSink = trace;
         LoadValidationRoom(group, record.EntranceRoom);
-        // The room $1:$81 soldier's hardcoded destination is packed position
+        // the room $1:$81 soldier's hardcoded destination is packed position
         // $34. Exercise the palace sequence from that retail handoff rather
         // than the validation room's generic spawn point.
         _player.WarpTo(new Vector2(0x48, 0x38), recordSafe: false);

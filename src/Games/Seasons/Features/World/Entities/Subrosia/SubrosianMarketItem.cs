@@ -136,7 +136,7 @@ internal sealed class SubrosianMarketItem : NativeNpcRoomEntity
         if (CurrencyCost > 0)
         {
             int balance = _session.Save.ReadWramByte(CurrencyAddress);
-            // The ROM stores both operands in packed BCD.
+            // the ROM stores both operands in packed BCD.
             const int unitsMask = 0x0f, decimalBorrowCorrection = 6;
             int difference = balance - CurrencyCost;
             if ((balance & unitsMask) < (CurrencyCost & unitsMask)) difference -= decimalBorrowCorrection;

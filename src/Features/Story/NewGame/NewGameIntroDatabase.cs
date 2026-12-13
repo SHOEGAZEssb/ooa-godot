@@ -1,9 +1,7 @@
 
 namespace Oracles;
 
-/// <summary>
-/// Imported CUTSCENE_PREGAME_INTRO and linkSummonedCutscene parameters.
-/// </summary>
+/// <summary>Imported CUTSCENE_PREGAME_INTRO and linkSummonedCutscene parameters.</summary>
 public sealed class NewGameIntroDatabase
 {
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Lazy<NewGameIntroDatabase>> Packs = new(StringComparer.Ordinal);
@@ -106,4 +104,8 @@ public sealed class NewGameIntroDatabase
         .ToArray();
 }
 
+/// <summary>
+/// Waits and animation durations count original updates. Oscillation follows the frame counter's byte
+/// phase.
+/// </summary>
 public readonly record struct NewGameIntroRecord(int InitialWaitFrames, int VoiceWaitFrames, int PostVanishWaitFrames, int SummonFrames, int LinkX, int LinkY, int LinkSummonedFlag, int PregameIntroDoneFlag, int TextPosition, int TextId, int SpinFrameDuration, int[] SpinGraphics, int[] VanishDurations, int[] VanishGraphics, int[] DescendOscillation, int[] HoverOscillation, string Text);

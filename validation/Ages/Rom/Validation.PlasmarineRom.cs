@@ -11,7 +11,7 @@ public sealed partial class ValidationRoot
             ReinitializeGameplayForValidation();LoadValidationRoom(5,0x62);
             _inventory.EquipA(0);_inventory.EquipB(0);_player.WarpTo(new(120,152));
             FailIf(_collision.Collides(_player.Position),"Plasmarine fixture requires original floor in room$5:$62.");
-            // Keep Link protected while this bounded encounter fixture compares
+            // keep Link protected while this bounded encounter fixture compares
             // native enemy/part dispatch. Item exchanges have a separate test.
             typeof(Player).GetField("_enemyInvincibilityFrames",BindingFlags.Instance|BindingFlags.NonPublic)!.SetValue(_player,100000f);
             var slots=_entities.EnemySlots;
@@ -68,7 +68,7 @@ public sealed partial class ValidationRoot
                 FailIf(boss.Health!=before-1,"The opposite-color homing projectile must remove exactly one HP.");
             }
             ReturnShot();
-            // A declared one-HP final round also exercises the source's faster
+            // a declared one-HP final round also exercises the source's faster
             // projectile branch without replaying six identical damage cycles.
             boss.Health=1;rom[bossAddress+0x29]=1;
             ReturnShot();Step(220);

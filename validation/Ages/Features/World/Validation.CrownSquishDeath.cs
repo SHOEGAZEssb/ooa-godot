@@ -15,7 +15,7 @@ public sealed partial class ValidationRoot
             "Lethal crush fixture must approach Crown floor$68 through its actual geometry.");
         var detector = _entities.Entities<WallSquishRoomEntity>().Single();
         FailIf(detector.State != 1, "Crown wall detector must initialize before the lethal hit.");
-        // Model the completed block destination and lethal damage between
+        // model the completed block destination and lethal damage between
         // Link dispatch and INTERACTION dispatch, as in updateAllObjects.
         _currentRoom.SetPositionTileAndCollision(_player.Position, 0x2e, 0x0f, (long)_animationTicks);
         FailIf(!_player.ApplyDamage(_player.MaxHealthQuarters) || !_player.IsDying,

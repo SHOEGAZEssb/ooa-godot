@@ -1,6 +1,6 @@
 namespace Oracles;
 
-// Run link.s:warpTransition7 once per Link update, stopping at its tail calls to playSound.
+// run link.s:warpTransition7 once per Link update, stopping at its tail calls to playSound.
 internal sealed class HollyChimneyRom : RomFixture
 {
     internal HollyChimneyRom() : base("Seasons Holly chimney", 5, OracleGame.Seasons)

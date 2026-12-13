@@ -15,7 +15,7 @@ internal static class ValidationCaseRanges
 
     internal static void SeedTimingWeights(IEnumerable<ValidationScenario> scenarios, Dictionary<string, double> weights)
     {
-        // An existing complete profile names the former unsplit scenario.
+        // an existing complete profile names the former unsplit scenario.
         // Distribute that cost across its new ranges until measured individual
         // costs exist. Explicit range measurements always take precedence.
         foreach (ValidationScenario scenario in scenarios)

@@ -1,6 +1,7 @@
 
 namespace Oracles;
 
+/// <summary>Owns active room identity, visits and minimap state for one content pack and live save.</summary>
 public sealed partial class RoomSession
 {
     private readonly IRoomContent _content;
@@ -89,6 +90,7 @@ public sealed partial class RoomSession
         CurrentRoom.UpdateAnimation(_animationTick());
     }
 
+    /// <summary>Loads room data against live state without changing the active room or recording entry.</summary>
     public OracleRoomData GetRoom(int group, int room)
     {
         OracleRoomData loaded = _content.LoadRoom(group, room, _saveData, _runtimeState,
@@ -100,6 +102,7 @@ public sealed partial class RoomSession
 
     internal byte ToggleState => _toggleState();
     internal IRoomContent Content => _content;
+    /// <summary>Activates and initializes the room, counts entry and publishes RoomChanged.</summary>
     public OracleRoomData Load(int group, int room) => Load(group, room, countAsEntry: true);
     internal OracleRoomData Load(int group, int room, bool countAsEntry)
     {
@@ -133,11 +136,7 @@ public sealed partial class RoomSession
         CurrentRoom.UpdateAnimation(_animationTick());
     }
 
-    /// <summary>
-    /// Implements the cutscene engine's disableLcdAndLoadRoom path. It swaps
-    /// the room backing data without treating the viewed location as a room
-    /// Link entered, so no visit/minimap state or ordinary room scripts change.
-    /// </summary>
+    /// <summary>Swaps the viewed room without visit, minimap or ordinary entry-script effects.</summary>
     public OracleRoomData LoadCutsceneRoom(int group, int room,bool restartAnimations=false)
     {
         ClearScreenTransitionRequest();
@@ -178,9 +177,12 @@ public sealed partial class RoomSession
         _runtimeState.SetField("wLoadedTilesetAnimation", 0xff);
     }
 
+    /// <summary>
+    /// Commits a prepared scroll destination. Suppressing the minimap update still records the visit.
+    /// </summary>
     public void SetLoadedRoom(int group, OracleRoomData room, bool updateMinimap = true)
     {
-        _changedTiles.Clear(); // Scroll-entry func_49c9 clears these indices before loading.
+        _changedTiles.Clear(); // scroll-entry func_49c9 clears these indices before loading.
         _runtimeState.ClearScrollEntryGlobals();
         int previousAnimationGroup = CurrentRoom.AnimationGroup;
         _saveData.AddGashaMaturity(_content.RoomLoadMaturity);
@@ -217,6 +219,7 @@ public sealed partial class RoomSession
         room.UpdateAnimation(_animationTick());
     }
 
+    /// <summary>Changes only the group. The current room and visit history remain untouched.</summary>
     public void SetActiveGroup(int group)
     {
         ActiveGroup = group;
@@ -294,11 +297,16 @@ public sealed partial class RoomSession
         _saveData.SetMinimapLocation(ActiveGroup, CurrentRoom.Id);
     }
 
+    /// <summary>Uses the active group and room, even during a prepared transition.</summary>
     public bool TryGetNeighbor(Vector2I direction, out int room)
     {
         return TryGetNeighbor(ActiveGroup, CurrentRoom.Id, direction, out room);
     }
 
+    /// <summary>
+    /// Uses dungeon floor adjacency or wrapping room-byte arithmetic. Outdoor boundary checks belong to
+    /// scroll admission.
+    /// </summary>
     public bool TryGetNeighbor(
         int group,
         int sourceRoom,

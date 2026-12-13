@@ -99,7 +99,7 @@ public sealed partial class ValidationRoot
             _dialogue.ShowMessage("Floormaster placement hold.",104);native[0xcba0]=1;Step(3);_dialogue.Close();native[0xcba0]=0;
             _runtimeState.SetWramByte(0xcc8a,4);native[0xcc8a]=4;Step(3);_runtimeState.SetWramByte(0xcc8a,0);native[0xcc8a]=0;
             _runtimeState.SetWramByte(0xcd00,8);native[0xcd00]=8;Step(3);_runtimeState.SetWramByte(0xcd00,0);native[0xcd00]=0;
-            // Re-enter the same declared placement boundary; the previous attempt
+            // re-enter the same declared placement boundary; the previous attempt
             // has copied Link's position to the authoritative parent's cache.
             F1Set(actor,"<State>k__BackingField",8);native[at+4]=8;Step(2);
             _entities.Clear();StepGameplayUpdates(2,Vector2.Zero);_entities.EnableLinkCollisionsAndMenu();_player.EndCutsceneControl();

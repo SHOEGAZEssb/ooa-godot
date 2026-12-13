@@ -14,14 +14,14 @@ public sealed partial class ValidationRoot
 
         CompanionRuntimeState.Clear(
             _runtimeState, SpecialObjectId.Ricky);
-        // This is the post-gloves visit; source rickyState0 otherwise selects state $0a.
+        // this is the post-gloves visit; source rickyState0 otherwise selects state $0a.
         _saveData.WriteWramByte(AgesWramAddress.wCompanionStates, 0x20);
         CompanionRuntimeState.Remember(
             _runtimeState,
             SpecialObjectId.Ricky,
             0,
             0x79,
-            // Exercise state $0a from the valid upper-left ledge beside
+            // exercise state $0a from the valid upper-left ledge beside
             // Tingle; the source reads Ricky's live dismount position.
             new Vector2(0x28, 0x38));
         LoadValidationRoom(0, 0x79);
@@ -195,7 +195,7 @@ public sealed partial class ValidationRoot
             "replace fixed airborne priority with Link-relative ordering.");
 
         tingleEntity.StartKooloo();
-        // Native $d0:$01 precedes Tingle and deletes after Ricky crosses its
+        // native $d0:$01 precedes Tingle and deletes after Ricky crosses its
         // threshold. Reusing $d2 is below Tingle's $d3 cursor; $d4/$d5 run now.
         FailIf(!tutorial079.Finished || _entities.InteractionSlots.RequireIndex(tingleEntity) != 3,
             "Room $0:$79 must release tutorial slot $d2 before Tingle's $d3 sparkle allocation.");
@@ -446,7 +446,7 @@ public sealed partial class ValidationRoot
                 $"angle=${transition.Angle:x2}")) +
             $" | finish@{departureUpdates}:{room079Ricky.PrecisePosition}");
 
-        // Isolate the script's unchecked writer after the real conversation proved reachability.
+        // isolate the script's unchecked writer after the real conversation proved reachability.
         typeof(TingleEvent).GetField("_stage",BindingFlags.Instance|BindingFlags.NonPublic)!.SetValue(tingleEvent,TingleEventStage.PostChartWait);
         typeof(TingleEvent).GetField("_counter",BindingFlags.Instance|BindingFlags.NonPublic)!.SetValue(tingleEvent,1);
         try

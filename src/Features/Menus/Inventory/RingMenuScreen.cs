@@ -4,10 +4,7 @@ using static Oracles.OracleTileRenderer;
 namespace Oracles;
 
 /// <summary>
-/// Renderer for bank 2's GFXH_UNAPPRAISED_RING_LIST and
-/// GFXH_APPRAISED_RING_LIST screens. The imported maps remain the authority;
-/// live ring icons, page/number digits, cursors, and C/E markers are layered
-/// at the original tilemap and OAM positions.
+/// Layers live ring icons, page digits, cursors and C/E markers over imported appraisal and list maps.
 /// </summary>
 public partial class RingMenuScreen : Node2D
 {
@@ -87,6 +84,7 @@ public partial class RingMenuScreen : Node2D
     internal Vector2 RingNamePositionForValidation => RingNamePosition(_ringName.Length);
 
     private bool _resourcesPrepared;
+    /// <inheritdoc/>
     public override void _Ready() => PrepareResources();
 
     internal void PrepareResources()
@@ -159,6 +157,7 @@ public partial class RingMenuScreen : Node2D
         _inventory.Changed += OnInventoryChanged;
     }
 
+    /// <inheritdoc/>
     public override void _ExitTree()
     {
         if (_inventory is not null)
@@ -232,10 +231,7 @@ public partial class RingMenuScreen : Node2D
         return _tilemapIndex == 0;
     }
 
-    /// <summary>
-    /// Advances the 8-pixel-per-update bank-2 page scroll. The caller owns
-    /// the separate initialization update which starts SND_OPENMENU.
-    /// </summary>
+    /// <summary>Scrolls eight pixels per update after the caller's separate SND_OPENMENU setup update.</summary>
     internal bool AdvanceAnimation(double delta, out bool transitionCompleted)
     {
         transitionCompleted = false;
@@ -305,11 +301,12 @@ public partial class RingMenuScreen : Node2D
         _ringNumberComparator = comparator;
         _displayedRing = selectedRing;
         QueueRedraw();
-        // This refresh uploads the entire map. Only $9800 replaces the
+        // this refresh uploads the entire map. Only $9800 replaces the
         // ring-list IRQ's fixed description background below line $47.
         return _tilemapIndex == 0;
     }
 
+    /// <inheritdoc/>
     public override void _Draw()
     {
         if (!Visible || _background is null || _inventory is null)
@@ -365,7 +362,7 @@ public partial class RingMenuScreen : Node2D
                 DrawPageCounter(output, _transitionInitialized ? _transitionPage : Page, 0);
                 DrawRingNumber(output);
             }
-            // The scroll request retains the published name. Only the next
+            // the scroll request retains the published name. Only the next
             // state-2 initialization clears it through showItemText2.
             if (Mode == RingMenuMode.List) DrawRingName(output);
             DrawSubmittedSprites(output);
@@ -467,7 +464,7 @@ public partial class RingMenuScreen : Node2D
         output.SetData(160, 144, false, Image.Format.Rgba8, pixels);
     }
 
-    // Capture OAM at the native dispatch boundary. Box markers precede input;
+    // capture OAM at the native dispatch boundary. Box markers precede input;
     // list arrows/cursor follow ordinary list navigation, but not A/B/Select.
     internal void BeginSpriteUpdate(bool scrolling)
     {
@@ -483,7 +480,7 @@ public partial class RingMenuScreen : Node2D
 
     private void DrawSubmittedSprites(Image output)
     {
-        // Earlier OAM slots win pixel priority, so submit painter operations
+        // earlier OAM slots win pixel priority, so submit painter operations
         // in reverse order. This menu never reaches ten sprites on a scanline.
         for (int index = _spriteOam.Count - 1; index >= 0; index--)
         {
@@ -542,7 +539,7 @@ public partial class RingMenuScreen : Node2D
         _listCursorFlickerCounter = (_listCursorFlickerCounter + 1) & 0xff;
         if ((_listCursorFlickerCounter & 0x08) == 0)
         {
-            // A horizontal wrap writes the incoming cursor before drawing
+            // a horizontal wrap writes the incoming cursor before drawing
             // OAM, on the dispatch which selects the page-scroll state.
             int index = PageTransitionActive ? _transitionCursor : ListCursor;
             MenuOamPart cursor = _layouts.RingOam("list-cursor")[0];
@@ -569,7 +566,7 @@ public partial class RingMenuScreen : Node2D
             OracleRoomData.ViewportWidth,
             OracleRoomData.ScreenHeight,
             false, Image.Format.Rgba8);
-        // State $0f displays the ordinary status map in the first 16 lines.
+        // state $0f displays the ordinary status map in the first 16 lines.
         // The global live Hud already occupies that original screen position,
         // so this renderer leaves the aperture transparent and supplies all
         // 16 appraisal rows below it. State $10 replaces those lines with the
@@ -578,7 +575,7 @@ public partial class RingMenuScreen : Node2D
             ? Colors.Transparent
             : _bgPalette[0, 0].TruncateRgba8());
 
-        // Gfx register states $0f/$10 start the window at WY=$10. Once its
+        // graphics states $0f/$10 start the window at WY=$10. Once its
         // first one or two rows have been drawn, the LCD interrupt disables
         // it and SCY=$f0 makes BG row 1/2 continue at screen y=$18/$20. Thus
         // the ordinary w4TileMap begins 16 pixels below the top of the LCD.
@@ -586,7 +583,7 @@ public partial class RingMenuScreen : Node2D
         for (int screenRow = 2; screenRow <= lastScreenRow; screenRow++)
         for (int column = 0; column < ScreenColumns; column++)
         {
-            // The second ring-list interrupt at line $87 selects SCY=$80,
+            // the second ring-list interrupt at line $87 selects SCY=$80,
             // displaying w4TileMap row 1 again on the final scanline row.
             int sourceRow = Mode == RingMenuMode.List && screenRow == 17
                 ? 1
@@ -598,7 +595,7 @@ public partial class RingMenuScreen : Node2D
                 UsesSignedBackgroundTiles(destinationY));
         }
 
-        // In MENU_RING_LIST, BG rows 30-31 display the $0200 tilemap segment
+        // in MENU_RING_LIST, BG rows 30-31 display the $0200 tilemap segment
         // over screen y=$00-$0f before the window begins. It contains the
         // Ring Box and its capacity-dependent slot layout.
         if (Mode == RingMenuMode.List)

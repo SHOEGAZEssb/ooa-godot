@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-// Isolate target dispatch while the real item producers remain pack-specific.
+// isolate target dispatch while the real item producers remain pack-specific.
 internal sealed class BombCollisionValidationEntity(Vector2 position)
     : RoomEntityAdapter<Node2D>(new Node2D(), _ => { }, NativeObjectPool.None), IBombExplosionRoomEntity
 {

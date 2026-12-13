@@ -1,6 +1,6 @@
 namespace Oracles;
 
-// Observes the shared event scheduler without substituting its transition gate.
+// observes the shared event scheduler without substituting its transition gate.
 // This proves dispatch timing, not an individual interaction script's behavior.
 internal sealed class ScrollEventObserver : IRoomEvent
 {

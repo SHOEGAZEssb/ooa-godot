@@ -12,7 +12,7 @@ public sealed partial class ValidationRoot
         for (int address = 0xcfd0; address < 0xcfe0; address++)
             _entities.RuntimeState.SetWramByte(address, 0xff);
         LoadValidationRoom(0, 0x34);
-        StepGameplayUpdates(1, Vector2.Zero); // Native state0 precedes its progress guard.
+        StepGameplayUpdates(1, Vector2.Zero); // native state0 precedes its progress guard.
         FailIf(_inventory.AnimalCompanion != 0x0d || _saveData.ReadWramByte(AgesWramAddress.wAnimalCompanion) != 0x0d ||
             _inventory.HasTreasure(TreasureId.Flute) != hadFlute || _saveData.HasGlobalFlag(AgesGlobalFlag.CanBuyFlute) ||
             _roomEvents.Get<CompanionForestEvent>().HasState,
@@ -22,7 +22,7 @@ public sealed partial class ValidationRoot
                 $"Room 0:34 did not clear forest scratch ${address:x4}.");
 
         var data = new CompanionForestDatabase();
-        // Unterminated source records supply their own newline; their next
+        // unterminated source records supply their own newline; their next
         // record starts at column zero, with no added blank line or space.
         foreach (var boundary in new[] { (0x1137, 6), (0x113e, 9), (0x1145, 9) })
         {
@@ -108,7 +108,7 @@ public sealed partial class ValidationRoot
         bool hadFlute = _inventory.HasTreasure(TreasureId.Flute);
         if (fullQuest) ValidateForestQuestIntroduction();
         LoadValidationRoom(0, 0x81);
-        StepGameplayUpdates(2, Vector2.Zero); // Placed preset birth, then the reserved companion's first visit.
+        StepGameplayUpdates(2, Vector2.Zero); // placed preset birth, then the reserved companion's first visit.
         var animal = _entities.EntityAdapters<ScriptedCompanionRoomEntity>().Single();
         FailIf(((IRoomEntity)animal).Node.Position != new Vector2(0x50, 0x58),
             "Forest companion spawner $67:$04 did not use preset $58/$50.");
@@ -238,7 +238,7 @@ public sealed partial class ValidationRoot
 
     private void ValidateDebugCompanionFlute(int companion, bool primaryButton)
     {
-        // The retail treasure selects an animal but must remain a Strange Flute
+        // the retail treasure selects an animal but must remain a Strange Flute
         // until the quest writes wFluteIcon. F1 intentionally grants the upgrade.
         _inventory.GiveTreasure(TreasureId.Flute, companion);
         FailIf(_saveData.ReadWramByte(AgesWramAddress.wFluteIcon) != 0,
@@ -266,12 +266,12 @@ public sealed partial class ValidationRoot
 
     private void ValidateAwardedCompanionFlute(int companion, bool primaryButton = false)
     {
-        // The quest ends mounted. This isolated call fixture starts with an
+        // the quest ends mounted. This isolated call fixture starts with an
         // empty native slot, rather than retaining its owner across debug loads.
         foreach (int id in new[] { 0x0b, 0x0c, 0x0d }) CompanionRuntimeState.Clear(_runtimeState, id);
         CompanionRuntimeState.ForgetRemembered(_runtimeState);
         LoadValidationRoom(0, 0x2a);
-        // This is an isolated flute/mount fixture. Live Octorok projectiles
+        // this is an isolated flute/mount fixture. Live Octorok projectiles
         // now run in the native PART pass and can knock Link out of the
         // mounting area; settle the room's threats before calling the animal.
         foreach (var enemy in _entities.Entities<EnemyCharacter>()) enemy.FinishGale();
@@ -413,7 +413,7 @@ public sealed partial class ValidationRoot
         StepGameplayUpdates(1, Vector2.Zero);
         FailIf(_roomEvents.Get<CompanionForestEvent>().Flights.Count != 1,
             "Forest introduction did not spawn fairy $49:$03 preset $0f.");
-        // Exercise the native circular flight separately from the text command
+        // exercise the native circular flight separately from the text command
         // stream: $20 angle steps, two updates each, then one signal increment.
         var flight = _roomEvents.Get<CompanionForestEvent>().Flights.Single();
         for (int frame = 0; frame < 500 && flight.Stage != (int)FairyFlightStage.Circle; frame++)

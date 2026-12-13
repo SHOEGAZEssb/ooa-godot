@@ -78,7 +78,7 @@ public sealed partial class ValidationRoot
             ReinitializeGameplayForValidation(); _inventory.EquipA(0); _inventory.EquipB(0);
             _saveData.SetRoomFlag(5, 0xc8, 0x20, false);
             _saveData.SetGlobalFlag(0x20, talked);
-            _saveData.SetGlobalFlag(AgesGlobalFlag.FinishedGame, true); // No postgame deletion gate for $52:$01.
+            _saveData.SetGlobalFlag(AgesGlobalFlag.FinishedGame, true); // no postgame deletion gate for $52:$01.
             _inventory.LoseTreasure(TreasureId.BookOfSeals);
             LoadValidationRoom(5, 0xc8);
             void Step(int count = 1) => StepGameplayUpdates(count, Vector2.Zero, batched: batched);
@@ -106,7 +106,7 @@ public sealed partial class ValidationRoot
                 ApproachLibraryActor(keeper, batched); Press();
                 FailIf(!_dialogue.IsOpen, "Book giver's pre-fairy conversation was not repeatable.");
                 _dialogue.Close(); Step();
-                _saveData.SetGlobalFlag(0x20); // Live script branch; no room reload.
+                _saveData.SetGlobalFlag(0x20); // live script branch; no room reload.
                 ApproachLibraryActor(keeper, batched); Press(); _dialogue.Close(); Step();
             }
             FailIf(host.Counter != 30, "Book giver did not initialize its first wait 30 after the live fairy gate.");
@@ -128,7 +128,7 @@ public sealed partial class ValidationRoot
             ApproachLibraryActor(keeper, batched); Press();
             FailIf(!_dialogue.IsOpen || !_dialogue.CurrentMessage.Replace("\n", " ").Contains("solve the riddle", StringComparison.Ordinal), "Completed book giver did not use TX_330a.");
             _dialogue.Close(); Step(2);
-            _inventory.LoseTreasure(TreasureId.BookOfSeals); // Placing the book must not let the giver duplicate it.
+            _inventory.LoseTreasure(TreasureId.BookOfSeals); // placing the book must not let the giver duplicate it.
             LoadValidationRoom(5, 0xc8); Step(2);
             keeper = _entities.Entities<NpcCharacter>().Single(n => n.Record.Id == 0x52);
             FailIf(_entities.Entities<NpcCharacter>().Single(n => n.Record.Id == 0x80).Active, "Book decoration reappeared after persisted room flag $20.");
@@ -191,7 +191,7 @@ public sealed partial class ValidationRoot
             ReinitializeGameplayForValidation(); _inventory.EquipA(0); _inventory.EquipB(0);
             LoadValidationRoom(5, 0xd0); StepGameplayUpdates(3, Vector2.Zero, batched: batched);
             var readers = _entities.Entities<NpcCharacter>();
-            // Queue A at the real probe, then admit the reduced interaction
+            // queue A at the real probe, then admit the reduced interaction
             // pass. Only carpenter $09 has the source always-update bit.
             foreach (int id in new[] { 0x3b, 0x9a })
             {

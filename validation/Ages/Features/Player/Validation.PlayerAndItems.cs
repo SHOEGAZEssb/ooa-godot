@@ -1880,7 +1880,7 @@ public sealed partial class ValidationRoot
 
     private void ValidateShield()
     {
-        // Independent imported-asset goldens and lowered body-contact.
+        // independent imported-asset goldens and lowered body-contact.
         // Raised lifecycle, scrolling, release/reuse and
         // projectile bounce are owned by the executed Shield ROM scenarios.
         OracleSaveData save = OracleSaveData.CreateStandardGame(OracleGame.Ages);
@@ -2061,7 +2061,7 @@ public sealed partial class ValidationRoot
 
         LoadBushValidationRoom();
         Vector2 linkPosition = new(80, 80);
-        // State 0 consumes one update. Eight moving/gravity updates put this
+        // state 0 consumes one update. Eight moving/gravity updates put this
         // up-facing throw at (80,70), where its flame expires.
         Vector2 flamePoint = new(80, 70);
         _currentRoom.SetPositionTileAndCollision(
@@ -2800,7 +2800,7 @@ public sealed partial class ValidationRoot
         inventory.GiveTreasure(TreasureId.SeedSatchel, 0);
         inventory.GiveTreasure(
             TreasureId.EmberSeeds + 4, 0x20);
-        // New button items occupy B first; move the Satchel into storage so
+        // new button items occupy B first; move the Satchel into storage so
         // the inventory cursor can exercise inventoryMenuState2.
         inventory.SwapStorageSlotWithButton(0, isA: false);
         FailIf(
@@ -2917,7 +2917,7 @@ public sealed partial class ValidationRoot
                 _entities.AdvanceEntityFrames(1.0 / 60.0, _player);
         }
 
-        // This case previously inherited both the sword grant and the
+        // this case previously inherited both the sword grant and the
         // post-intro room state. Declare them before using room 0:6a as the
         // scrolling destination so no story event can take ownership of Link.
         _inventory.GiveTreasure(
@@ -3071,7 +3071,7 @@ public sealed partial class ValidationRoot
             "INTERAC_GRASSDEBRIS did not delete one update after its " +
             "terminal frame without replaying SND_CUTGRASS.");
 
-        // Breakable mode $00 is cuttable grass $f8. Effect bit 4 becomes
+        // breakable mode $00 is cuttable grass $f8. Effect bit 4 becomes
         // subid bit 0 on INTERAC_GRASSDEBRIS and flickers every update.
         _currentRoom.SetPositionTileAndCollision(
             bushPoint, 0xf8, null, (long)_animationTicks);
@@ -3139,7 +3139,7 @@ public sealed partial class ValidationRoot
             "SND_SOLVEPUZZLE, and INTERAC_GRASSDEBRIS $00).");
         StepEntities(34);
 
-        // Complete LINK_ANIM_MODE_22 while preserving the initiating button.
+        // complete LINK_ANIM_MODE_22 while preserving the initiating button.
         // State 6 must re-enable movement but keep turning disabled and expose
         // the fourth normal swordArcData row continuously while charging.
         _player.AdvanceSwordForValidation(9, buttonHeld: true);
@@ -3307,7 +3307,7 @@ public sealed partial class ValidationRoot
             "deleting the sword after update 12.");
         enemyContactPlayer.Free();
 
-        // Bombable wall tiles bypass the poke-only ordinary clink condition.
+        // bombable wall tiles bypass the poke-only ordinary clink condition.
         _currentRoom.SetPositionTileAndCollision(
             bushPoint, 0xc1, null, (long)_animationTicks);
         _sound.ClearPlayRequestAudit();
@@ -3412,7 +3412,7 @@ public sealed partial class ValidationRoot
             swordFirst.SwordState != SwordActionState.Held,
             "Airborne sword rendering setup did not reach the held state.");
 
-        // The Sword parent has already set wLinkTurningDisabled, so the
+        // the Sword parent has already set wLinkTurningDisabled, so the
         // Feather's @startedJump branch skips LINK_ANIM_MODE_JUMP. The WALK
         // animation that was reset to its initial two-update $54 frame keeps
         // advancing even though airborne movement leaves _walking false.
@@ -3599,7 +3599,7 @@ public sealed partial class ValidationRoot
             AdvanceStatusBarUpdates(1);
         FailIf(_hud.HealthQuarters != 12, "Displayed healing did not add a quarter on a divisor-4 update.");
 
-        // Terrain request/recovery has native gameplay coverage. Declare its
+        // terrain request/recovery has native gameplay coverage. Declare its
         // completed half-heart health write to isolate deferred HUD ownership.
         _inventory.ApplyDamage(2);
         FailIf(
@@ -3654,7 +3654,7 @@ public sealed partial class ValidationRoot
             !waterfall.HasAnimationOverride(238, settledWaterfallTick),
             "Waterfall animation did not preserve its three alternating VRAM destination writes.");
 
-        // Room textures are cached independently, but the original engine has
+        // room textures are cached independently, but the original engine has
         // one shared animated-tile VRAM state. Prime 0:56 with a stale phase,
         // then verify that beginning the 0:55 -> 0:56 scroll synchronizes it
         // to the outgoing room before both textures are shown together.

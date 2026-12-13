@@ -20,6 +20,6 @@ internal sealed class RosaDateScriptHost(RosaDate rosa, SeasonsGameplaySession s
         }
     }
 
-    // Both native scripts return to interactionCode31 in this same slot.
+    // both native scripts return to interactionCode31 in this same slot.
     public override void ScriptEnded() { }
 }

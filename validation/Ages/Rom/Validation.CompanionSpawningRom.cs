@@ -10,7 +10,7 @@ public sealed partial class ValidationRoot
         foreach (int id in new[] { 0x0b, 0x0c, 0x0d })
         foreach (bool remembered in new[] { true, false })
         {
-            if (!remembered && subid < 4) continue; // Ordinary presets have their own scenario.
+            if (!remembered && subid < 4) continue; // ordinary presets have their own scenario.
             ReinitializeGameplayForValidation();
             _inventory.AssignAnimalCompanion(id);
             _saveData.WriteWramByte(AgesWramAddress.wCompanionStates, 0x20);
@@ -30,7 +30,7 @@ public sealed partial class ValidationRoot
             native.Memory[0xc638] = native.Memory[0xc639] = 24;
             native.Remembered(); native.Spawn(subid);
             LoadValidationRoom(0, room);
-            // This probe compares only the placed preset's allocation policy;
+            // this probe compares only the placed preset's allocation policy;
             // both sides leave the restored special object's first visit pending.
             if (subid is 0 or 2 or 4 or 5) _entities.UpdateNativeInteractionPass(_player, _entities.FrameCounter);
             var actors = _entities.EntityAdapters<IRoomEntity>().Where(e => e is IRoomInitializedCompanion).ToArray();
@@ -64,7 +64,7 @@ public sealed partial class ValidationRoot
             _player.WarpTo(new(8, 8));
             var rom = new CompanionRom(id, position, 2, _currentRoom);
             rom.InitializeRemembered(_player.Position, new(40, 40), occupied);
-            rom[0xd124] = 0; // Fresh native slot, before state0 sets collisionType.
+            rom[0xd124] = 0; // fresh native slot, before state0 sets collisionType.
             var palette = _entities.PaletteFadeActiveSource;
             try
             {
@@ -292,7 +292,7 @@ public sealed partial class ValidationRoot
         ReinitializeGameplayForValidation(); PrepareCompanionFidelityRoom(); _entities.Clear();
         var data = new FluteDatabase(AgesGameContent.AssetRoot);
         int spawned = 0;
-        // All twenty ordered candidates, both cells in each pair, and ties.
+        // all twenty ordered candidates, both cells in each pair, and ties.
         var candidates = new (int Packed, int Stride)[] { (2,16), (0x62,16), (0x18,1), (0x10,1),
             (3,16), (4,16), (5,16), (6,16), (0x63,16), (0x64,16), (0x65,16), (0x66,16),
             (0x28,1), (0x38,1), (0x48,1), (0x58,1), (0x20,1), (0x30,1), (0x40,1), (0x50,1) };

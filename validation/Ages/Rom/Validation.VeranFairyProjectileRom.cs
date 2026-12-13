@@ -51,7 +51,7 @@ public sealed partial class ValidationRoot
             if(level==0)
             {
                 Step(2);
-                // All physical item columns are masked off for these parts.
+                // all physical item columns are masked off for these parts.
                 // Execute the ROM collision walk independently of imported bits.
                 byte parentCollision=rom[0xd0a4];rom[0xd0a4]&=0x7f;
                 for(int collision=4;collision<32;collision++)
@@ -68,9 +68,9 @@ public sealed partial class ValidationRoot
                     for(int slot=2;slot<16;slot++)
                     {
                         var reservation=new EnemyAiSlotReservation(fairy.Node);interactionSlots.Bind(reservation,slot);reservations.Add(reservation);
-                        int address=0xd040+slot*256;rom[address]=1;rom[address+1]=0x33;rom[address+4]=1; // Source state1 waits for enemy count==1.
+                        int address=0xd040+slot*256;rom[address]=1;rom[address+1]=0x33;rom[address+4]=1; // source state1 waits for enemy count==1.
                     }
-                if(fixture==5)rom[0xcdd1]=2; // Keep the source reservation handlers waiting.
+                if(fixture==5)rom[0xcdd1]=2; // keep the source reservation handlers waiting.
                 parent.Health=0;rom[0xd0a9]=0;Step(1);
                 FailIf(!shot.Finished||_entities.Entities<StationaryDebrisEffect>().Count!=(fixture==4?1:0),"Parent death must delete its projectile and make one checked puff allocation.");
                 foreach(var reservation in reservations)

@@ -20,7 +20,7 @@ concurrency:
 env:
   DOTNET_NOLOGO: 'true'
   DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
-  # The Windows Godot console waits for child processes, including idle build servers.
+  # Godot's Windows console waits for descendants, including idle build servers.
   UseSharedCompilation: 'false'
   MSBUILDDISABLENODEREUSE: '1'
   DOTNET_CLI_USE_MSBUILD_SERVER: '0'
@@ -67,20 +67,19 @@ jobs:
 
       - name: Install release orchestration from the workflow revision
         run: |
-          # A manual rebuild may target a tag whose launcher still throttles workers.
-          # Keep game/validation source at the tag and use this workflow's orchestration.
+          # older tags throttle workers. Use the workflow's launcher with the tag's game and validation sources.
           foreach ($name in @('validate_parallel.ps1', 'ValidationProcessJob.cs', 'Resolve-OracleRom.ps1')) {
               $url = "https://raw.githubusercontent.com/$env:GITHUB_REPOSITORY/$env:GITHUB_WORKFLOW_SHA/tools/$name"
               Invoke-WebRequest -Uri $url -OutFile (Join-Path 'tools' $name)
           }
           Invoke-WebRequest -Uri "https://raw.githubusercontent.com/$env:GITHUB_REPOSITORY/$env:GITHUB_WORKFLOW_SHA/Directory.Build.targets" `
               -OutFile Directory.Build.targets
-          # Historical tags keep their original project and assembly identities.
+          # older tags retain their original project and assembly names.
           $gameBase = if (Test-Path -LiteralPath 'oracles.csproj') { 'oracles' } else { 'oracle-of-ages' }
           "GAME_PROJECT=$gameBase.csproj" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           "VALIDATION_PROJECT=validation/$gameBase.validation.csproj" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           "GAME_ASSEMBLY=$gameBase" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-          # Rebuild earlier tags with the editor and templates their assemblies target.
+          # match editor and templates to the tag's assemblies.
           $project = [xml](Get-Content -Raw "$gameBase.csproj")
           if ($project.Project.Sdk -eq 'Godot.NET.Sdk/4.7.1') {
               @(
@@ -103,7 +102,7 @@ jobs:
           path = Path("export_presets.cfg")
           presets = configparser.ConfigParser(interpolation=None)
           presets.read(path, encoding="utf-8")
-          # Older release tags predate the macOS preset; retain their other presets.
+          # add the missing macOS preset without replacing the tag's other presets.
           current = configparser.ConfigParser(interpolation=None)
           url = f"https://raw.githubusercontent.com/{os.environ['GITHUB_REPOSITORY']}/{os.environ['GITHUB_WORKFLOW_SHA']}/export_presets.cfg"
           with urlopen(url) as source:
@@ -128,7 +127,7 @@ jobs:
       - name: Set up .NET
         uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
         with:
-          # Exact versions bypass the broken aka.ms download redirect.
+          # pin versions to bypass the aka.ms redirect.
           dotnet-version: ${{ env.DOTNET_SDK }}
 
       - name: Select the Android SDK toolchain
@@ -165,12 +164,12 @@ jobs:
         env:
           OOA_ROM_BUILD_BASH: ${{ steps.msys2.outputs.msys2-location }}/usr/bin/bash.exe
         run: |
-          # Later imports and verification workers must use this prepared MSYS2.
+          # import and verification workers must reuse this MSYS2 installation.
           "OOA_ROM_BUILD_BASH=$env:OOA_ROM_BUILD_BASH" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           . ./tools/Resolve-OracleRom.ps1
           $rom = Resolve-OracleRom -LockTimeoutSeconds 0
           "ORACLES_ROM=$rom" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-          # The importer expects this output path; compile its contents as Release.
+          # the importer expects this output path even for Release builds.
           dotnet build tools/OracleImporter/OracleImporter.csproj --configuration Release `
               -t:Rebuild -p:Optimize=true --warnaserror --output "tools/OracleImporter/bin/Debug/$env:BUILD_TFM"
           if ($LASTEXITCODE -ne 0) { throw 'Release importer build failed.' }
@@ -205,7 +204,6 @@ jobs:
           [void][IO.Directory]::CreateDirectory($templateRoot)
           $zip = [IO.Compression.ZipFile]::OpenRead($templateArchive)
           try {
-              # Extract only the targets used here.
               foreach ($name in @('windows_release_x86_64.exe', 'windows_release_x86_64_console.exe',
                       'linux_release.x86_64', 'macos.zip', 'android_release.apk')) {
                   $entry = $zip.GetEntry("templates/$name")
@@ -230,8 +228,7 @@ jobs:
 
       - name: Build Release production and validation assemblies
         run: |
-          # Godot's editor host looks in Debug, regardless of compilation settings.
-          # Stage Release assemblies there so validation needs no Debug build.
+          # Godot's editor resolves assemblies under Debug even for Release validation.
           $hostOutput = '.godot/mono/temp/bin/Debug'
           dotnet build $env:GAME_PROJECT --configuration ExportRelease `
               -t:Rebuild -p:Optimize=true --warnaserror --output $hostOutput
@@ -279,7 +276,7 @@ jobs:
           import os
           from pathlib import Path
 
-          # Generate this from the workflow, since a retried release tag may predate the fix.
+          # generate here so retries of older tags also get the fix.
           launcher = Path(os.environ["RUNNER_TEMP"]) / "export-godot.py"
           launcher.write_text(r'''
           import argparse
@@ -298,8 +295,8 @@ jobs:
           command = [os.environ["GODOT_EDITOR"], "--headless", "--path", ".",
                      "--export-release", args.preset, args.output]
           started = time.monotonic()
-          # Bypass the console wrapper's wait for all descendant processes (Godot #110101).
-          # A regular file also prevents inherited stdout pipes from holding the CI step open.
+          # bypass the wrapper's wait for descendants (Godot #110101). Log to a file so inherited
+          # stdout pipes cannot keep the CI step open.
           with log.open("w", encoding="utf-8") as output:
               with subprocess.Popen(command, stdout=output, stderr=subprocess.STDOUT,
                                     creationflags=subprocess.CREATE_NO_WINDOW) as process:

@@ -20,7 +20,7 @@ public sealed partial class ValidationRoot
             var cells=(from y in Enumerable.Range(1,_currentRoom.HeightInTiles-2) from x in Enumerable.Range(1,_currentRoom.WidthInTiles-2)
                 select new Vector2(x*16+8,y*16+8)).ToArray();
             Vector2 parentPosition=cells.OrderBy(p=>p.DistanceSquaredTo(new(80,64))).First(Clear);
-            if(scenario==5)parentPosition=new(2,parentPosition.Y); // Declared wrapping catch boundary, not a placed enemy.
+            if(scenario==5)parentPosition=new(2,parentPosition.Y); // declared wrapping catch boundary, not a placed enemy.
             if(fractional)parentPosition+=new Vector2(.25f,.5f);
             var data=EnemyDatabase.For(AgesGameContent.AssetRoot);var parent=new BoomerangMoblinCharacter();parent.Initialize(data.ImportedEnemy(0x0a),_currentRoom,parentPosition,_random);
             F1Set(parent,"_initialized",true);F1Set(parent,"_state",BoomerangMoblinCharacterMoblinState.WaitingForBoomerang);
@@ -32,7 +32,7 @@ public sealed partial class ValidationRoot
             if(scenario==1&&fractional)initial+=new Vector2(.5f,.75f);
             if(scenario>=7)
             {
-                // Declared raw collision bytes exercise all four quarters;
+                // declared raw collision bytes exercise all four quarters;
                 // objectCheckSimpleCollision does not use strip masks.
                 Vector2 tile=(parentPosition/16).Floor()*16;
                 initial=tile+(angle switch{0=>new Vector2(4,4),8=>new Vector2(12,4),16=>new Vector2(4,12),_=>new Vector2(12,12)});
@@ -41,7 +41,7 @@ public sealed partial class ValidationRoot
                 _currentRoom.SetPositionTileAndCollision(initial,_currentRoom.GetMetatile(initial),collision,0);
             }
             var actor=new MoblinBoomerangProjectile(parent,_currentRoom,initial,angle,data.MoblinBoomerang,_runtimeState);
-            actor.Position=initial; // Declared retained words after allocation, separate from fresh birth.
+            actor.Position=initial; // declared retained words after allocation, separate from fresh birth.
             var adapter=new MoblinBoomerangRoomEntity(actor);F1Parts.Bind(adapter,0);_entities.AddEntity(adapter);
             var seed=_random.CaptureState();var native=new SomariaRom(_saveData,seed,_currentRoom,0,120,120)
                 {HostileEnemiesEnabled=true,HostilePartsEnabled=true,PostObjectCollisionsEnabled=false};
@@ -104,7 +104,7 @@ public sealed partial class ValidationRoot
             _runtimeState.SetWramByte(0xcd00,8);native[0xcd00]=8;Step(3);_runtimeState.SetWramByte(0xcd00,0);native[0xcd00]=0;
             while(native[at]!=0&&updates<180)Step(1);
             FailIf(!actor.Finished,"Enemy boomerang must complete its original outbound/return/catch path.");
-            // Hold the owner after catch, then allow it to consume the PART's
+            // hold the owner after catch, then allow it to consume the PART's
             // pointer-clear publication on its own subsequent ENEMY visit.
             _runtimeState.SetWramByte(0xcc8a,5);native[0xcc8a]=5;Step(2);_runtimeState.SetWramByte(0xcc8a,1);native[0xcc8a]=1;Step(2);
             FailIf(parent.State==BoomerangMoblinCharacterMoblinState.WaitingForBoomerang,

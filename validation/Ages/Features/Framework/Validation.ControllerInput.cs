@@ -117,7 +117,7 @@ public sealed partial class ValidationRoot
                 ReinitializeGameplayForValidation();
                 ResetValidationInput();
                 LoadValidationRoom(0, 0x11);
-                // Find a collision-free patch in the actual room, including
+                // find a collision-free patch in the actual room, including
                 // every tested destination and Link's collision footprint.
                 Vector2? origin = null;
                 for (int y = 24; y < 104 && origin is null; y += 8)

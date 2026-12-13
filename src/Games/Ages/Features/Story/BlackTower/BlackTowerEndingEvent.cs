@@ -28,7 +28,7 @@ internal sealed partial class BlackTowerEndingEvent(RoomEventContext context,Act
     public bool SuppressesNormalMenuDispatch=>HasState;
     public bool DisablesLink=>HasState&&!_linkEnabled;
     public bool AllScreenTransitionsDisabled=>HasState;
-    // Native cutscene room loads retain the rescue event. The ending owns
+    // native cutscene room loads retain the rescue event. The ending owns
     // its dispatch through CUTSCENE $0f -> $0a and the remaining credits;
     // changing wCutsceneIndex does not return to Zelda's room script.
     public bool OwnsUpdatesOf(IRoomEvent other)=>other is PalacePossessionEvent or RoomOfRitesZeldaEvent or BlackTowerSeedEvent;

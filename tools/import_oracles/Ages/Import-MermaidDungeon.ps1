@@ -1,4 +1,4 @@
-# Native miniboss/reward records retain their main-stream allocation order.
+# native miniboss/reward records retain their main-stream allocation order.
 & {
 $mainPath = Join-Path $Disassembly 'objects/ages/mainData.s'
 $enemyPath = Join-Path $Disassembly 'objects/ages/enemyData.s'
@@ -23,7 +23,7 @@ Write-GeneratedTable((Join-Path $destination 'objects/mermaid_dungeon_essence.ts
     "# index`ttext-id`ttext-position`tmessage-base64`tdestination-group`tdestination-room`tdestination-position`tdestination-transition`tsource",
     "5`t0013`t$essencePosition`t$essenceMessage`t3`t0f`t16`t01`tobject_code/common/interactions/essence.s:@getEssenceTextTable/@essenceWarps"
 ))
-# The shared reward branches once, then waits for the counted death effect.
+# the shared reward branches once, then waits for the counted death effect.
 # Retain command boundaries; spawnitem yields, then the ROM jump continues.
 $rewardSource = (Read-ImportText (Join-Path $Disassembly 'scripts/ages/dungeonScripts.s')) -replace '(?m);[^\r\n]*',''
 if ($rewardSource -notmatch '(?ms)^dungeonScript_bossDeath:\s*jumpifroomflagset \$80, \+\+\s*checknoenemies\s*orroomflag \$80\s*\+\+\s*stopifitemflagset\s*setcoords \$58, \$78\s*spawnHeartContainer:\s*spawnitem TREASURE_HEART_CONTAINER, \$00\s*scriptjump enableLinkAndMenu' -or
@@ -183,7 +183,7 @@ if ($helper -notmatch '(?ms)^mermaidsCave_spawnBridge_room38:\s*call getThisRoom
     $helper -notmatch '(?ms)^spawnBridge:\s*call getFreePartSlot\s*ret nz\s*ld \(hl\),PART_BRIDGE_SPAWNER\s*ld l,Part.counter2\s*ld \(hl\),b\s*ld l,Part.angle\s*ld \(hl\),c\s*ld l,Part.yh\s*ld \(hl\),e\s*ret') {
     throw "${helperPath}: bridge helper lost flag/sound-before-allocation ordering or part fields."
 }
-# A second successful -match overwrites $Matches: capture the profile again.
+# a second successful -match overwrites $Matches: capture the profile again.
 $null=$helper -match '(?ms)^mermaidsCave_spawnBridge_room38:\s*call getThisRoomFlags\s*set (?<bit>[0-7]),\(hl\)\s*ld a,SND_SOLVEPUZZLE\s*call playSound\s*ld bc,\$(?<length>[0-9a-f]{2})(?<angle>[0-9a-f]{2})\s*ld e,\$(?<position>[0-9a-f]{2})\s*jp spawnBridge'
 $bridgeFlag=(1 -shl [int]$Matches.bit).ToString('x2')
 $bridgePosition=$Matches.position; $bridgeLength=$Matches.length; $bridgeAngle=$Matches.angle
@@ -282,7 +282,7 @@ foreach ($node in Read-AssemblyNodes (Join-Path $Disassembly 'data/ages/roomLayo
 }
 if ($scratch.Count -lt 176) { throw 'room0543: incomplete native layout scratch stream.' }
 [IO.File]::WriteAllBytes((Join-Path $destination 'objects/mermaid_wall_layout_scratch.bin'),[byte[]]$scratch.GetRange(0,176).ToArray())
-# The first pull bypasses chance RNG. Each failure clears exactly $20 bytes,
+# the first pull bypasses chance RNG. Each failure clears exactly $20 bytes,
 # regenerates the global permutation, then parses one ordinary random row.
 if ($puzzle -notmatch '(?ms)^miscPuzzles_subid00:.*?@state0:\s*call interactionIncState\s*@state1:\s*ld hl,wLever1PullDistance\s*bit 7,\(hl\)\s*jr nz,\+\s*inc l\s*bit 7,\(hl\)\s*ret z.*?call interactionIncState\s*ld l,Interaction.counter2\s*ld a,\(hl\)\s*or a\s*jr nz,@checkRng\s*ld \(hl\),\$01\s*jr @error\s*@checkRng:\s*call getRandomNumber\s*and \$03\s*jp z,interactionIncState.*?@error:\s*ld a,SND_ERROR\s*call playSound\s*ld a,\(wActiveTilePos\)\s*ld \(wWarpDestPos\),a\s*ld hl,wTmpcec0\s*ld b,\$20\s*call clearMemory\s*callab roomInitialization.generateRandomBuffer\s*ld hl,objectData.objectData78db\s*jp parseGivenObjectData' -or
     $puzzle -notmatch '(?ms)@state2:\s*ld a,\(wNumEnemies\)\s*or a\s*ret nz\s*ld a,\$01\s*ld e,Interaction.state\s*ld \(de\),a\s*ret\s*@state3:\s*ld a,\$01\s*ld \(wActiveTriggers\),a\s*jpab agesInteractionsBank08.spawnChestAndDeleteSelf') {
@@ -335,7 +335,7 @@ if ($puzzle -notmatch '(?ms)^miscPuzzles_subid02:\s*call interactionDeleteAndRet
     throw "${puzzlePath}: cube floor sensor lost its packed-position/color comparison, tile/collision writes or completion sequence."
 }
 Write-GeneratedTable((Join-Path $destination 'objects/mermaid_chest_patterns.tsv'),$patterns)
-# Source copyMemoryReverse uses DE as source and HL as destination, advancing
+# source copyMemoryReverse uses DE as source and HL as destination, advancing
 # both. The two 65-byte streams retain their native order in shared wBigBuffer.
 $floorPath = Join-Path $Disassembly 'ages.s'
 $floorSource = (Read-ImportText $floorPath) -replace '(?m);[^\r\n]*',''

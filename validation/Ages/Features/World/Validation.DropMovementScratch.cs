@@ -36,7 +36,7 @@ public sealed partial class ValidationRoot
             }
             Stage();
             int observations = 0;
-            // Unregistered logical interaction observes after the PART pass.
+            // unregistered logical interaction observes after the PART pass.
             var observer = new ItemPhaseValidationEntity(() =>
             {
                 for (int i = 0; i < 4; i++)
@@ -48,7 +48,7 @@ public sealed partial class ValidationRoot
             StepGameplayUpdates(1, Vector2.Zero, batched: batch);
             if (mode == 2)
             {
-                // Isolate a source-valid fairy velocity after normal RNG setup.
+                // isolate a source-valid fairy velocity after normal RNG setup.
                 typeof(ItemDropEffect).GetField("_angle", flags)!.SetValue(drop, 8);
                 typeof(ItemDropEffect).GetField("_speed", flags)!.SetValue(drop, 0x28);
             }

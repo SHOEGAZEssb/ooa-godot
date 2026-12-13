@@ -64,7 +64,7 @@ internal sealed partial class ShootingGalleryTargetDebris
             return;
         if (!_initialized)
         {
-            // State 0 initializes graphics/counter/angle and returns.
+            // state 0 initializes graphics/counter/angle and returns.
             _initialized = true;
             return;
         }

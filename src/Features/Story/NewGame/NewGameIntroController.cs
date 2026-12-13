@@ -1,6 +1,7 @@
 
 namespace Oracles;
 
+/// <summary>Coordinates pregame graphics loading and Link's arrival before ordinary gameplay.</summary>
 public sealed class NewGameIntroController
 {
     // fadeinFromWhiteWithDelay(2) reaches the visible palette on update 63;
@@ -24,7 +25,7 @@ public sealed class NewGameIntroController
     internal int StageFrame => _stageFrame;
     internal bool GraphicsLoadPending { get; private set; }
     internal int TotalVoiceWaitFrames => _record.InitialWaitFrames + _record.VoiceWaitFrames;
-    // Animation $05 reaches its $ff terminal parameter after the three timed
+    // animation $05 reaches its $ff terminal parameter after the three timed
     // frames, then linkCutsceneB and the cutscene handler each observe that
     // state on the following two updates.
     internal int TotalVanishFrames => _record.VanishDurations[..^1].Sum() + 2;
@@ -43,7 +44,7 @@ public sealed class NewGameIntroController
         _sound = sound;
         _frameCounter = frameCounter;
         _screen.Dialogue.SetSoundPlayer(_sound.PlaySound);
-        // Pregame state $0a starts this cue as it creates Link's blue-orb
+        // pregame state $0a starts this cue as it creates Link's blue-orb
         // descent presentation.
         _sound.PlaySound(SoundId.MusEssenceRoom);
         BuildTimeline();
@@ -141,7 +142,7 @@ public sealed class NewGameIntroController
                 _stageFrame = _record.PostVanishWaitFrames - remaining,
             elapsed: () =>
             {
-                // State $0c stops the cue after the post-vanish $3c hold,
+                // state $0c stops the cue after the post-vanish $3c hold,
                 // before handing off to the silent playable arrival.
                 _sound.PlaySound(SoundId.SndCtrlStopMusic);
                 CurrentStage = Stage.RestartGame;

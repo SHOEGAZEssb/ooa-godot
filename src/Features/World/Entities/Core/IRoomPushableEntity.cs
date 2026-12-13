@@ -1,9 +1,7 @@
 
 namespace Oracles;
 
-/// <summary>
-/// A placed object which consumes Link's resolved cardinal push attempt.
-/// </summary>
+/// <summary>A placed object which consumes Link's resolved cardinal push attempt.</summary>
 internal interface IRoomPushableEntity
 {
     void UpdatePushAttempt(

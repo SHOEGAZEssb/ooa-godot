@@ -103,7 +103,7 @@ public partial class ValidationRoot
                 int previousFrame = enemy.AnimationFrame;
                 if (angle == previousAngle)
                 {
-                    // Pin a nonterminal clock so this checks preservation
+                    // pin a nonterminal clock so this checks preservation
                     // even if the current frame happens to be frame zero.
                     enemy.Animation.SetFrameCounter(2);
                     sawRetainedAnimation = true;

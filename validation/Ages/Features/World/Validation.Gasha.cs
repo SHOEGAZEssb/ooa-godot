@@ -293,7 +293,7 @@ public sealed partial class ValidationRoot
             (_, _) => nutCaught = true,
             sounds.Add, () => roomRedraws++, () => tick);
         harvest.UpdateFrame(_player);
-        // A declared no-catch flight isolates state4's movement publication;
+        // a declared no-catch flight isolates state4's movement publication;
         // this does not certify the original PART $17 sword-to-parent handoff.
         harvestFixture.Manager.AddEntity(new GashaSpotRoomEntity(harvest));
         _player.WarpTo(harvest.Position + new Vector2(0, 11), recordSafe: false);

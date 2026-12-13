@@ -70,7 +70,7 @@ internal sealed class DungeonEssenceEvent(
             case DungeonEssenceEventPhase.Dialogue:
                 if (dialogue.IsOpen)
                     return;
-                // Native state5 only installs the script and clears its
+                // native state5 only installs the script and clears its
                 // counters. State6 starts executing it on the next update.
                 _counter = 0;
                 _phase = DungeonEssenceEventPhase.StartingScript;
@@ -157,7 +157,7 @@ internal sealed class DungeonEssenceEvent(
 
     private void Finish()
     {
-        _input.Relinquish(); // The source keeps both masks through the exit warp.
+        _input.Relinquish(); // the source keeps both masks through the exit warp.
         sound.ClearActiveMusic();
         transitions.ApplyWarpWithDelayedFadeOut(
             player,
@@ -167,7 +167,7 @@ internal sealed class DungeonEssenceEvent(
             // returns while it is zero until the destination script resumes music.
             suppressDestinationMusic: true);
         StaticObjectState.Clear(rooms.RuntimeState); // essence.s state7, after warp/music publication.
-        // The two-hand pose survives the source-room fade and Player.WarpTo
+        // the two-hand pose survives the source-room fade and Player.WarpTo
         // clears it when the destination loads. The source interaction itself
         // is freed there, so retaining it would leave CancelAll holding a
         // disposed Godot object on the next ordinary room change.

@@ -55,7 +55,7 @@ public sealed partial class ValidationRoot
                 byte[] previous = positions.Select(p => room.Layout[p]).ToArray();
                 void Compare()
                 {
-                    // Replay Link's position at the native object boundary. The ROM
+                    // replay Link's position at the native object boundary. The ROM
                     // owns both the PART pressure check and INTERAC $dc:$00.
                     native[0xd00d] = (byte)s.Link.Position.X;
                     native[0xd00b] = (byte)s.Link.Position.Y;
@@ -76,7 +76,7 @@ public sealed partial class ValidationRoot
                         if (room.Layout[p] != previous[i] && room.Layout[p] is bridge or pit) writes++;
                         previous[i] = room.Layout[p];
                     }
-                    // Shallow water also plays the button's splash during Link's movement pass.
+                    // shallow water also plays the button's splash during Link's movement pass.
                     FailIf(sounds.Requests.Count(cue => cue == SoundId.SndPoof) != native.Sounds.Count(cue => cue == SoundId.SndPoof),
                         $"{context}: puff timing differs, port [{string.Join(',',sounds.Requests)}], ROM [{string.Join(',',native.Sounds)}].");
                 }
@@ -96,7 +96,7 @@ public sealed partial class ValidationRoot
                 Step(10, Vector2.Left);
                 FailIf(button.Pressed, "Leaving the button must reset its trigger.");
 
-                // Force func_6744 to fail once in each direction. The short-lived
+                // force func_6744 to fail once in each direction. The short-lived
                 // marks free their slots well before counter1 counts back to zero.
                 const int interactionBase = 0xd040, slotStride = 0x100, state = 4, counter1 = 6;
                 var controller = s.Entities.EntityAdapters<SeasonsTimedBridgeRoomEntity>().Single();

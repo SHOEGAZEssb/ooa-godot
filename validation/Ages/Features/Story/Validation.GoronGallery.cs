@@ -43,7 +43,7 @@ public sealed partial class ValidationRoot
         var previousSession=keeper.Gallery.Session;
         for(int i=0;i<900&&keeper.Gallery.Session==previousSession;i++) AdvanceGoronDialogue(1);
         StepGameplayUpdates(1,Vector2.Zero);
-        // Independent source boundary: scriptHelp cpScore $07 means 100.
+        // independent source boundary: scriptHelp cpScore $07 means 100.
         // Ball scoring is covered separately; start here at its script handoff.
         keeper.Gallery.Session!.Score=100; keeper.Gallery.Session.GameComplete=true;
         AdvanceGoronDialogue(500,1);

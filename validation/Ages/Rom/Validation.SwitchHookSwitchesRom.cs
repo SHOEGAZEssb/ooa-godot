@@ -11,7 +11,7 @@ public sealed partial class ValidationRoot
         CompareNuunSwitchBridgeRom();
         CompareNuunSwitchAllocationRom();
         var collisions = DungeonSwitchDatabase.For(AgesGameContent.AssetRoot);
-        // Independent partActiveCollisions $05 mask/effect goldens remain
+        // independent partActiveCollisions $05 mask/effect goldens remain
         // useful alongside the executed contact and rail handoff checks.
         const string enabled = "00001111111101100000001101111110";
         for (int item = 0; item < 32; item++)

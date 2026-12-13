@@ -20,12 +20,12 @@ public sealed partial class ValidationRoot
         _saveData.SetGlobalFlag(record.PrerequisiteGlobalFlag, true);
         _saveData.WriteWramByte(
             record.RickyStateAddress,
-            // Species motion/scroll checks use a permanent companion. The
+            // species motion/scroll checks use a permanent companion. The
             // source $71 quest barriers delete on state0 when bit7 is set.
             checked((byte)(record.CompleteMask | 0x80)));
         LoadValidationRoom(record.Group, record.Room);
 
-        // Replace the room's waiting owner with this declared riding fixture.
+        // replace the room's waiting owner with this declared riding fixture.
         foreach (var waiting in _entities.Entities<RickyCompanionRoomEntity>().ToArray())
             _entities.RetireEntity(waiting);
         Vector2 mountPosition = new(80, 64);
@@ -53,7 +53,7 @@ public sealed partial class ValidationRoot
             $"live ridden owner (phase={companion.Phase}, " +
             $"ride={_player.CompanionRideActive}, " +
             $"link={_player.PrecisePosition}, ricky={companion.PrecisePosition}).");
-        // This focused harness spawns the post-event riding owner directly;
+        // this focused harness spawns the post-event riding owner directly;
         // release cutscene control that LoadValidationRoom retained from the
         // room-$6a event setup so Player executes its ordinary mounted state.
         _player.EndCutsceneControl();
@@ -287,7 +287,7 @@ public sealed partial class ValidationRoot
         FailIf(
             companion.Phase != RickyCompanionPhase.Riding,
             "Ricky did not return to riding after the grass-break punch.");
-        // Let the stationary state reset var39 before testing a walking frame.
+        // let the stationary state reset var39 before testing a walking frame.
         StepRickyApplicationInput(pressed: [], justPressed: []);
         StepRickyApplicationInput(
             pressed: ["move_right"],
@@ -330,7 +330,7 @@ public sealed partial class ValidationRoot
 
         int rickyJumpSounds = _sound.PlayRequestsFor(record.RickySound);
         StepRickyApplicationInput(pressed: ["move_up"], justPressed: []);
-        StepRickyApplicationInput(pressed: ["move_up"], justPressed: []); // Prior update's adjacent-wall cache.
+        StepRickyApplicationInput(pressed: ["move_up"], justPressed: []); // prior update's adjacent-wall cache.
         FailIf(
             companion.Phase != RickyCompanionPhase.JumpingUpCliff ||
             companion.AnimationIndex != behavior.LongJumpAnimation ||
@@ -463,7 +463,7 @@ public sealed partial class ValidationRoot
         _currentRoom.SetPositionTileAndCollision(
             holeTile, 0xf3, 0xff, (long)_animationTicks);
         int holeJumpSounds = _sound.PlayRequestsFor(record.RickySound);
-        // Walking prepares the arc but only the expired var39 hop countdown
+        // walking prepares the arc but only the expired var39 hop countdown
         // selects substate $02, as exercised by ValidateRickyLongJumpsRom.
         int holeApproachUpdates = companion.HopCounter + 1;
         for (int update = 0; update < holeApproachUpdates; update++)
@@ -549,14 +549,9 @@ public sealed partial class ValidationRoot
                 originalTransitionLock;
         }
 
-        // Begin the periodic hop just inside the right edge, then release the
-        // direction. rickySetJumpSpeed_andcc91 holds scrolling throughout the
-        // airborne and eight-update grounded interval. Once
-        // rickyStopUntilLandedOnGround clears the lock, screenTransitionState2
-        // still requires wLinkAngle to point toward the boundary.
-        // Reuse the transition handoff to construct an exact $.00 fixed-point
-        // coordinate; the ordinary boundary setter intentionally retains the
-        // existing fractional byte.
+        // rickySetJumpSpeed_andcc91 locks scrolling through landing plus eight updates. On release,
+        // screenTransitionState2 still requires outward wLinkAngle. Use transition handoff for exact $.00
+        // because boundary setters preserve fractions.
         companion.BeginScreenTransition(_currentRoom);
         companion.FinishScreenTransition(
             new Vector2(_currentRoom.Width - 20, 64), _player);

@@ -6,7 +6,7 @@ public sealed partial class ValidationRoot
 {
     private void ValidateCreditsVerticalRom()
     {
-        // One isolated roll and its batched replay; one short full-pool/cancel fixture.
+        // one isolated roll and its batched replay; one short full-pool/cancel fixture.
         foreach(int fixture in new[]{0,1,2})
         {
             ReinitializeGameplayForValidation();LoadValidationRoom(1,0x65);_entities.Clear();

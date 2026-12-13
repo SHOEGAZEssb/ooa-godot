@@ -34,7 +34,7 @@ public partial class ValidationRoot
     private void ValidateSmogController()
     {
         var data = new SmogControllerDatabase();
-        // Isolate native handlers without playing through prior phases. These
+        // isolate native handlers without playing through prior phases. These
         // fixture writes stay in validation; production exposes no state setter.
         SmogEncounterController At(int state,int phase = 0,int spawnIndex = 0)
         {

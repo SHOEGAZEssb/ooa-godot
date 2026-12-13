@@ -307,7 +307,7 @@ internal sealed class TokayTradingEvent :
         if (!_refreshShopItemsNextUpdate)
             return;
 
-        // Every tokayShopItem.s:@state1 object checks @checkTransformItem
+        // every tokayShopItem.s:@state1 object checks @checkTransformItem
         // before interactionRunScript. An accepted exchange therefore changes
         // inventory in the selected object's script pass, then every surviving
         // stock object transforms on the following update while reward text is

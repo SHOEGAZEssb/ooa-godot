@@ -5,7 +5,7 @@ public sealed partial class ValidationRoot
 {
     private void ValidateUnderwaterItemsRom()
     {
-        // Native parent state0 gates, independently traced in itemParents:
+        // native parent state0 gates, independently traced in itemParents:
         // isLinkUnderwater: Feather/Bomb/Bombchu/Boomerang/Biggoron/Satchel;
         // checkLinkOnGround: Bracelet/Shovel/Harp/Flute; Shield also checks swim.
         int fixture = 0;
@@ -76,7 +76,7 @@ public sealed partial class ValidationRoot
 
     private void ValidateUnderwaterAllowedItemsRom()
     {
-        // These handlers have underwater animations, not a rejection gate.
+        // these handlers have underwater animations, not a rejection gate.
         // Punch is selected by checkItemUsed only when both buttons are empty.
         int fixture = 0;
         foreach ((int item, int ring) in new[] { (TreasureId.Sword, 0xff),
@@ -138,7 +138,7 @@ public sealed partial class ValidationRoot
             for (int repeat = 0; repeat < 2; repeat++)
             {
                 Step(1, button, button);
-                // Side-view Flippers reserve A for their swim burst. B can
+                // side-view Flippers reserve A for their swim burst. B can
                 // still use Biggoron's sword because var2f bit7 is clear.
                 bool shouldStart = terrain != 1 || !primary;
                 bool active = item == TreasureId.BiggoronSword ? _player.IsUsingBiggoron : _player.NativeItemUseActive;

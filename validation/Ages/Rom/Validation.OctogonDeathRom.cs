@@ -29,7 +29,7 @@ public sealed partial class ValidationRoot
             var slots = _entities.EnemySlots;
             int slot = slots.OccupiedSlots().Single().Index, p = 0xd080+slot*256;
             var rom = new EnemyStatusRom(_currentRoom,_saveData,_random.Calls);
-            // Heart-container graphic subid$3b uses object header$79.
+            // heart-container graphic subid$3b uses object header$79.
             byte[] headers = [0xc8,0xc9,0xca,0x8e,0xa7,0x78,0x79];
             for (int i = 0; i < headers.Length; i++) rom[0xcc08+i*2] = headers[i];
             rom[0xcc39] = 0x0c;
@@ -106,7 +106,7 @@ public sealed partial class ValidationRoot
                 "Octogon and its uncounted shell must delete and its explosion must finish without replaying the encounter.");
             FailIf(_sound.ActiveMusic != 0x18 || _sound.NativeActiveMusic != 0x18 || sounds.RequestsFor(0x18) != 1,
                 "Octogon teardown must restore MUS_MERMAIDS_CAVE ($18) and enable room selection exactly once.");
-            // Re-entry takes the completed-room branch and restores only an
+            // re-entry takes the completed-room branch and restores only an
             // uncollected heart, never either body or a second death effect.
             _entities.LoadRoom(5,_currentRoom);
             FailIf(_entities.Entities<OctogonCharacter>().Any(),"Both-room completion must suppress Octogon on repeat entry.");

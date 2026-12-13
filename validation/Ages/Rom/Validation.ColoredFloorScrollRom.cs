@@ -41,7 +41,7 @@ public sealed partial class ValidationRoot
             rom[0xff94] = seed.Rng1; rom[0xff95] = seed.Rng2;
             rom.SetOutgoingInteractions(); rom.ClearRoomVariables(true);
             rom[0xcc30] = (byte)selected.Target; rom[0xcd00] = 8;
-            // Incoming producers and scroll coordinates are declared inputs.
+            // incoming producers and scroll coordinates are declared inputs.
             // Retained state0 handlers still execute the original dispatcher
             // against the destination's current shared tile buffers.
             foreach (var pair in _entities.InteractionSlots.OccupiedSlots())
@@ -53,7 +53,7 @@ public sealed partial class ValidationRoot
             _currentRoom.SetPositionTileAndCollision(new(56,72),0xad,null,0);
             _currentRoom.SetPositionTileAndCollision(new(120,88),0xae,null,0);
             rom.CopyRoom(_currentRoom);
-            // Neither original owner reads Link's scroll position after the
+            // neither original owner reads Link's scroll position after the
             // child's first dispatch; retain that captured ground input.
             rom.Word(0xd00a,(int)_player.Position.Y*256); rom.Word(0xd00c,(int)_player.Position.X*256);
             var sounds = _sound.AttachPlayRequestAudit(); int cueStart = rom.Sounds.Count;

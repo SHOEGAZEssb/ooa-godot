@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-// These native handlers retain state0: text, object masks and scrolling admit
+// these native handlers retain state0: text, object masks and scrolling admit
 // them. Outgoing deletion must precede sampling the current room's flags.
 internal sealed partial class DungeonRoomFlagMirrorRoomEntity : Node2D, IRoomEntity, IFixedRoomEntity,
     IRoomEntityLifetime, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,

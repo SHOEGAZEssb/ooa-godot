@@ -96,7 +96,7 @@ public sealed partial class ValidationRoot
                     $"{context}: sound requests runtime=[{string.Join(',', sounds.Requests)}], ROM=[{string.Join(',', rom.Sounds)}].");
             });
         }
-        Step(2, 3, 3); // Opening input is ignored; held A/B does not skip text.
+        Step(2, 3, 3); // opening input is ignored; held A/B does not skip text.
         while (rom.Active && update < 3500)
         {
             bool lineDone = rom.Text(0xd0d0) >= 16 || rom.Text(0xd400 + rom.Text(0xd0d0)) == 0;
@@ -158,7 +158,7 @@ public sealed partial class ValidationRoot
                 string[] buttons = pressA ? ["attack"] : [];
                 StepGameplayUpdates(1, Vector2.Zero, buttons, buttons);
                 rom.AdvanceText(pressA ? 1 : 0, pressA ? 1 : 0);
-                // Standard text state 2 prepares the top row in w7LineTextBuffer ($d400).
+                // standard text state 2 prepares the top row in w7LineTextBuffer ($d400).
                 if (rom.State != 2 || rom[0xcba1] != 0 || rom.Text(0xd0d0) != 0) continue;
                 string topRow = new(Enumerable.Range(0, 16).Select(i => rom.Text(0xd400 + i))
                     .TakeWhile(code => code != 0).Select(code => (char)code).ToArray());
@@ -181,7 +181,7 @@ public sealed partial class ValidationRoot
             .Concat(new PoeEventDatabase().Commands)
             .Concat(new DepressedBoyEventDatabase().Commands)
             .OfType<CutsceneShowTextCommand>().ToArray();
-        // These initial $0c:$20/$22 commands come from the clean US text,
+        // these initial $0c:$20/$22 commands come from the clean US text,
         // independently of the import's optional showtext position argument.
         (int Id, int Position)[] forced =
         [
@@ -218,7 +218,7 @@ public sealed partial class ValidationRoot
         foreach (bool batched in RomHostSchedules(hostCase++))
         {
             RunDialogueRom(0x0102, impa.Text, speed, batched, accelerate: true);
-            // All formatting/control streams run at the fastest speed; the
+            // all formatting/control streams run at the fastest speed; the
             // canonical stream independently checks every speed's cadence.
             if (speed != 4) continue;
             RunDialogueRom(0x0103, impa.LinkedText, speed, batched, accelerate: false);
@@ -239,7 +239,7 @@ public sealed partial class ValidationRoot
     private void ValidateDialogueChoicesRom()
     {
         string prompt = NpcDatabase.For(AgesGameContent.AssetRoot).GetRoomNpcs(3, 0xf7).Single(record => record.SubId == 0).Message;
-        // Independent source text for two-row option layouts: text/ages/text.yaml.
+        // independent source text for two-row option layouts: text/ages/text.yaml.
         (int Id, string Text)[] cases =
         [
             (0x3200, prompt),
@@ -309,21 +309,21 @@ public sealed partial class ValidationRoot
                 int limit = update + 1200;
                 while (!ready && update < limit)
                 {
-                    // Presses during option initialization/delay must be ignored.
+                    // presses during option initialization/delay must be ignored.
                     int mask = rom[0xcba1] == 1 ? 0xff : update % 3 == 0 ? 1 : 0;
                     Step(batched && rom[0xcba1] == 1 ? 3 : 1, mask);
                 }
                 FailIf(!ready, $"TX_{entry.Id:x4} never reached choice input.");
-                Step(5, 0); // Holding without an edge never moves or confirms.
+                Step(5, 0); // holding without an edge never moves or confirms.
                 for (int directions = 1; directions < 16; directions++) Step(1, directions << 4);
                 Step(1, 0xfe); // B precedes every direction and Select/Start.
                 Step(1, 0x03); // B also wins over A.
                 Step(1, 0);
                 int selected = rom.Text(0xd0e8);
-                Step(1, 0xfd); // A precedes directions, confirms the selected result.
+                Step(1, 0xfd); // a precedes directions, confirms the selected result.
                 FailIf(!_dialogue.IsOpen || rom[0xcba5] != selected,
                     "Choice confirmation must publish its result while retaining active text.");
-                Step(3, 0xff); // Close input cannot change the result or open menus.
+                Step(3, 0xff); // close input cannot change the result or open menus.
                 FailIf(_dialogue.IsOpen || !_dialogue.TryTakeChoiceResult(out int result) || result != selected ||
                     _dialogue.TryTakeChoiceResult(out _) || _inventoryMenu.IsActive || _mapMenu.IsActive,
                     $"TX_{entry.Id:x4}: result/closing input escaped its owner.");
@@ -344,7 +344,7 @@ public sealed partial class ValidationRoot
             _entities.Clear();
             _scene.ProcessMode = ProcessModeEnum.Disabled;
             Image? published = null;
-            // Dummy headless textures do not expose ImageTexture.Update's
+            // dummy headless textures do not expose ImageTexture.Update's
             // pixels. Capture the composition only when native drawing runs.
             void OnDraw()
             {
@@ -372,7 +372,7 @@ public sealed partial class ValidationRoot
                                     "TX_3401 default option differs from the clean US ROM.");
                         });
                 }
-                // Observe the image published by native deferred _Draw calls,
+                // observe the image published by native deferred _Draw calls,
                 // with gameplay disabled while the host frames drain.
                 async Task FlushDraws()
                 {

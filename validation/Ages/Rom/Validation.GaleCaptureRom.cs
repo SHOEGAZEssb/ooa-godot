@@ -30,7 +30,7 @@ public sealed partial class ValidationRoot
         foreach (bool primary in allDestinations || arrivalMenuProbe != 0 ? new[] { true } : new[] { false, true })
         foreach (int group in new[] { 0, 1 })
         foreach (int direction in allDestinations || arrivalMenuProbe != 0 ? new[] { 0 } : Enumerable.Range(0, 4))
-        // Independent literals from data/ages/treeWarps.s, including the
+        // independent literals from data/ages/treeWarps.s, including the
         // planted present-era entry. Each fixture visits only its target.
         foreach (var destination in allDestinations
             ? group == 0 ? new (int Room, int Position)[] { (0xac, 0x54), (0x13, 0x55), (0x78, 0x55), (0xc1, 0x34) }
@@ -59,7 +59,7 @@ public sealed partial class ValidationRoot
             bool emberTreeArrival = group == 0 && destination.Room == 0x78;
             if (emberTreeArrival)
             {
-                rom[0xcc05] = 0xff; // Normal room parsing, including placed ENEMY $5a:$06.
+                rom[0xcc05] = 0xff; // normal room parsing, including placed ENEMY $5a:$06.
                 rom[0xcc4d] = 0xf0; // initializeSeedTreeRefillData.
                 rom.HostileEnemiesEnabled = rom.HostilePartsEnabled = true;
             }

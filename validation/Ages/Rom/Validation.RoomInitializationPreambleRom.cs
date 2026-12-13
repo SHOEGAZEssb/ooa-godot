@@ -37,7 +37,7 @@ public sealed partial class ValidationRoot
             native[0xcc05] = flags; native[0xcdda] = previousMaple;
             for (int address = 0xd100; address < 0xd140; address++) native[address] = _runtimeState.ReadWramByte(address);
             for (int address = 0xcc24; address <= 0xcc28; address++) native[address] = _runtimeState.ReadWramByte(address);
-            native.InitializeRoomInteractions(); // Original initializeRoom, including its native gate branches and parseObjectData.
+            native.InitializeRoomInteractions(); // original initializeRoom, including its native gate branches and parseObjectData.
             _entities.LoadRoom(0, room);
             bool companion = remembered == -2 || (flags & 4) != 0 && remembered > 0;
             bool maple = (flags & 8) != 0 && !companion && kills == 30;

@@ -1,6 +1,7 @@
 
 namespace Oracles;
 
+/// <summary>An active portal can draw during scroll preload before destination updates resume.</summary>
 public partial class TimePortal : TransitionOffsetNode2D
 {
     internal const float PlacedContactRadius = 8.0f;
@@ -179,10 +180,8 @@ public partial class TimePortal : TransitionOffsetNode2D
     }
 
     /// <summary>
-    /// INTERAC_TIMEPORTAL_SPAWNER state 0 resolves the portal tile and installs
-    /// graphics while scrolling. An already-active portal reaches state 3 and
-    /// is drawable during the incoming transition; dormant spots remain
-    /// intentionally hidden until the Tune of Echoes activation states.
+    /// Portals resolve tiles and graphics during scroll preload. Active portals reach visible state 3
+    /// before arrival. Dormant spots wait for Tune of Echoes.
     /// </summary>
     internal ScreenTransitionPresentation PrepareForScreenTransition()
     {
@@ -206,7 +205,7 @@ public partial class TimePortal : TransitionOffsetNode2D
             _linkWasOutside = true;
             return false;
         }
-        // A return portal is created at Link's arrival position. Its source
+        // a return portal is created at Link's arrival position. Its source
         // state waits for Link to leave before accepting a fresh collision.
         if (!_linkWasOutside)
             return false;
@@ -224,6 +223,7 @@ public partial class TimePortal : TransitionOffsetNode2D
             ((Mathf.FloorToInt(delta.Y) + (int)_contactRadius) & 0xff) < _contactRadius * 2;
     }
 
+    /// <inheritdoc/>
     public override void _Draw()
     {
         if (_frames.Count == 0)

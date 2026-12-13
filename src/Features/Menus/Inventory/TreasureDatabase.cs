@@ -1,6 +1,7 @@
 
 namespace Oracles;
 
+/// <summary>Resolves grants, visuals and display text from one game's treasure tables.</summary>
 public sealed class TreasureDatabase
 {
     public string AssetRoot { get; }
@@ -189,9 +190,11 @@ public sealed class TreasureDatabase
             throw new InvalidOperationException($"{table.Path}: expected {expected} native removal rows.");
     }
 
+    /// <summary>Uses equipment level and seed selection from the same pack's inventory.</summary>
     public DisplayRecord GetButtonDisplay(int itemId, InventoryState inventory)
         => SelectDisplay(itemId, inventory, levelOverride: 0);
 
+    /// <summary>A positive pickup parameter overrides inventory level only for selectors with index bias -1.</summary>
     public DisplayRecord GetTreasureDisplay(int treasureId, int parameter, InventoryState inventory)
         => SelectDisplay(treasureId, inventory, levelOverride: parameter);
 
@@ -222,6 +225,7 @@ public sealed class TreasureDatabase
         return GetDisplay("treasureDisplayData_standard", treasureId);
     }
 
+    /// <summary>Uses only the low byte to select text in bank TX_09.</summary>
     public InventoryTextRecord GetInventoryText(int textLow)
     {
         _ = _textSources.Value;
@@ -231,6 +235,7 @@ public sealed class TreasureDatabase
                 $"Inventory text TX_09{textLow & 0xff:x2} was not imported.");
     }
 
+    /// <summary>Masks off the upper two bits before looking up ring text.</summary>
     public InventoryTextRecord GetRingText(int ring)
     {
         _ = _textSources.Value;
@@ -406,7 +411,7 @@ public sealed class TreasureDatabase
     private static TreasureVariable ParseTreasureVariable(int treasure, string variable, int rawMode) =>
         variable switch
         {
-            // The original giveTreasure redirects a zero variable byte to wShortSecretIndex.
+            // the original giveTreasure redirects a zero variable byte to wShortSecretIndex.
             "$00" => TreasureVariable.ShortSecretIndex,
             "wc608" => TreasureVariable.DummyC608,
             "wAnimalCompanion" => TreasureVariable.AnimalCompanion,
@@ -603,21 +608,25 @@ internal readonly record struct TreasureRemovalRecord(int First, int Second);
 internal readonly record struct InventoryDisplaySelector(int TreasureId, Func<InventoryState, int> Index,
     string Table, int IndexBias, string Source);
 
+/// <summary>Pairs the two icon halves with their independent palettes and text selector.</summary>
 public readonly record struct DisplayRecord(int TreasureId, int LeftSprite, int LeftPalette, int RightSprite, int RightPalette, int ExtraMode, int TextLow)
 {
     public static readonly DisplayRecord Empty = new(Oracles.TreasureId.None, 0, 0, 0, 0, 0xff, 0x00);
     public bool HasIcon => LeftSprite != 0 || RightSprite != 0;
 }
 
+/// <summary>Keeps the encoded mode alongside the decoded operation and target field.</summary>
 public readonly record struct BehaviourRecord(int TreasureId, TreasureVariable Variable, CollectionMode Mode, int RawMode, int Sound);
 
+/// <summary>Keeps name and description IDs distinct even when displayed as one message.</summary>
 public readonly record struct InventoryTextRecord(string Kind, int Index, int NameTextId, int DescriptionTextId, string Message);
 
+/// <summary>Retains the source grayscale convention for palette conversion in the selected pack.</summary>
 public readonly record struct TreasureObjectVisualRecord(string AssetRoot, int Graphic, string Sprite, int TileBase, int Palette, int DefaultAnimation, string Animation, bool SourceGrayscaleInverted);
 
+/// <summary>The ID and subID select a pickup. Its parameter feeds the inventory transaction.</summary>
 public readonly record struct TreasureObjectRecord(string Name, int TreasureId, int SubId, int Parameter, int TextId, int Graphic, string Message)
 {
-    // treasureObjectData.s:m_TreasureSubid b0 retains native spawn/grab modes
-    // and the ROOMFLAG_ITEM bit; synthetic shop records have no native row.
+    /// <summary>Retains m_TreasureSubid spawn, grab and ROOMFLAG_ITEM bits. Synthetic shop rows omit them.</summary>
     public int NativeFlags { get; init; }
 }

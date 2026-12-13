@@ -52,7 +52,7 @@ public sealed partial class ValidationRoot
             Step(1);
             F1Set(actor,"_state",CuccoState.Hopping);F1Set(actor,"_counter2",hops);F1Set(actor,"_angle",angle);
             native[at+4]=9;native[at+7]=(byte)hops;native[at+9]=(byte)angle;
-            // Declared already-hopping boundary: original standing normally selects facing.
+            // declared already-hopping boundary: original standing normally selects facing.
             int facing=(angle&15)==0?0:((angle&16)>>4)^1;
             actor.Animation.SetAnimation(facing);native[at+8]=(byte)facing;native.SetEnemyAnimation(1,facing);
             if(fractional){actor.Position+=new Vector2(.25f,.5f);native[at+10]=0x80;native[at+12]=0x40;}

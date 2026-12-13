@@ -26,7 +26,7 @@ public sealed partial class ValidationRoot
             rom[0xcc08]=ValidationRom.LoadCleanUs().Span[0xfdd4b+0x1c*4];rom[0xcdd1]=2;
             foreach(var (entity,slot) in slots.OccupiedSlots())
             {
-                // The uncounted $15:$00 has flag$01 and consumes no checked index.
+                // the uncounted $15:$00 has flag$01 and consumes no checked index.
                 FailIf(((IronMaskRoomEntity)entity).Source.KillableEnemyIndex!=slot,"$5:$6e mask placements require checked indices$01/$02.");
                 int address=0xd080+slot*256;rom[address]=(byte)(1|(slot<<4));rom[address+1]=0x1c;
                 rom.Word(address+10,(int)entity.Node.Position.Y*256);rom.Word(address+12,(int)entity.Node.Position.X*256);
@@ -60,7 +60,7 @@ public sealed partial class ValidationRoot
             }
             StepGameplayUpdates(1,Vector2.Zero,batched:batch,afterUpdate:()=>Compare(0));
             StepGameplayUpdates(1,Vector2.Zero,MenuRomActions(1),MenuRomActions(1),batch,()=>Compare(1));
-            // Walk away through the original corridor after the exchange, so
+            // walk away through the original corridor after the exchange, so
             // this bounded handoff trace does not become an unrelated combat run.
             StepGameplayUpdates(38,Vector2.Zero,batched:batch,afterUpdate:()=>Compare(0));
             while(_player.IsUsingSwitchHook && update<90)

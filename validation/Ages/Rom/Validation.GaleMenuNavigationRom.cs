@@ -16,7 +16,7 @@ public sealed partial class ValidationRoot
             ReinitializeGameplayForValidation();
             _saveData.SetGlobalFlag(GlobalFlag.IntroDone);
             LoadValidationRoom(group, 0x33); _entities.Clear();
-            // Independent source expectations: data/ages/treeWarps.s. The
+            // independent source expectations: data/ages/treeWarps.s. The
             // present table skips its first entry until room $ac bit 7 is set.
             int[] destinations = group == 0
                 ? planted ? [0xac, 0x13, 0x78, 0xc1] : [0x13, 0x78, 0xc1]

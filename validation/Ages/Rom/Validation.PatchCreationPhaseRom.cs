@@ -3,7 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
-    // Real room approach/cart collision, compared with the clean-US broken-item
+    // real room approach/cart collision, compared with the clean-US broken-item
     // handler and original child dispatch from declared source parent poses.
     private void ValidatePatchCreationPhaseRom()
     {
@@ -52,7 +52,7 @@ public sealed partial class ValidationRoot
             }
             StartGame();
             Until(()=>_entities.Entities<HardhatBeetleCharacter>().Count==4,65,"initial beetles");
-            _runtimeState.SetWramByte(AgesWramAddress.wDisabledObjects,4); // Hold unrelated ENEMY AI; interactions keep their source category.
+            _runtimeState.SetWramByte(AgesWramAddress.wDisabledObjects,4); // hold unrelated ENEMY AI; interactions keep their source category.
             _player.WarpTo(new(120,104));_player.SetScriptedPosition(_player.Position+new Vector2(0.25f,0.75f));
             FailIf(_collision.Collides(_player.Position),"Patch crash observer must occupy actual floor.");
             var broken=_entities.Entities<NpcCharacter>().Single(n=>n.Record.Id==0x94&&n.Record.SubId==(sword?5:4));
@@ -99,7 +99,7 @@ public sealed partial class ValidationRoot
                 FailIf(explosion<=atBroken,"Last-free source child must follow its producer in the ascending native walk.");
                 void ChildPass()
                 {
-                    // Supplied source parent/collision boundary; execute only
+                    // supplied source parent/collision boundary; execute only
                     // the original later child, without uninitialized actor AI.
                     var held=Enumerable.Range(2,14).Select(i=>0xd040+i*256).Where(a=>a!=explosion)
                         .Select(a=>(Address:a,Enabled:rom[a])).ToArray();

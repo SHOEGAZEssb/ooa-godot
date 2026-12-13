@@ -73,7 +73,7 @@ internal sealed partial class LeverLavaFillerRoomEntity : Node2D, IRoomEntity, I
                 if (_lever.PullDistance != 0) return;
                 State = 4;
                 _cursor = 0;
-                // Counter retains counter2 from the final empty drying group.
+                // counter retains counter2 from the final empty drying group.
                 ToggleLavaSource();
                 _playSound(SoundId.SndDoorClose);
                 return;

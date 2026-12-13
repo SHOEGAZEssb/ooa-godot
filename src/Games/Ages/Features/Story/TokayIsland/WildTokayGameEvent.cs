@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-// Room services for the native $48:$0d/$19 managers. Each manager and its
+// room services for the native $48:$0d/$19 managers. Each manager and its
 // $70/$48:$0c/$8c children advance in their own physical interaction slots.
 internal sealed class WildTokayGameEvent : IRoomEvent
 {

@@ -15,7 +15,7 @@ public sealed partial class ValidationRoot
             {
                 LoadValidationRoom(2, 0xfd);
                 StepGameplayUpdates(1, Vector2.Zero);
-                // The open north passage in group2Mapfd leads to group2Maped.
+                // the open north passage in group2Mapfd leads to group2Maped.
                 _player.WarpTo(new Vector2(0x58, 0x18));
                 FailIf(_rooms.CurrentRoom.GetTerrainInfo(_player.Position).Collision != 0,
                     "Room 2:fd dance approach is not floor.");
@@ -33,7 +33,7 @@ public sealed partial class ValidationRoot
                 string Snapshot() => string.Join(";", incoming.Select(n =>
                     $"{n.Position}:{n.CurrentAnimationFrame}:{n.CurrentScriptAnimationSource}"));
                 string frozen = Snapshot();
-                // After setup and some scrolling, the lower dancer row (source
+                // after setup and some scrolling, the lower dancer row (source
                 // yh=$68) must already be inside the viewport before completion.
                 for (int tick = 0; tick < 16; tick += batched ? 4 : 1)
                     StepGameplayUpdates(batched ? 4 : 1, Vector2.Zero, batched: batched);
@@ -163,7 +163,7 @@ public sealed partial class ValidationRoot
         Step(1);
         FailIf(pacing.Actor.Position.X!=121||pacing.MovementCounter!=126,
             "Goron $04 did not begin the return leg on the following update.");
-        // The napping rectangle uses $18 radii plus Link's $06, not the
+        // the napping rectangle uses $18 radii plus Link's $06, not the
         // misleading '12 pixels' comment in scriptHelper.s.
         _player.WarpTo(new Vector2(169,152)); Step(4);
         FailIf(napper.Actor.CurrentScriptAnimationSource!=cave.Database.Animation(0x66,4),
@@ -171,7 +171,7 @@ public sealed partial class ValidationRoot
         StepGameplayUpdates(1,Vector2.Right,["move_right"],["move_right"]); Step(3);
         FailIf(napper.Actor.CurrentScriptAnimationSource==cave.Database.Animation(0x66,4),
             "Goron $05 did not wake at the inclusive negative $1e boundary.");
-        // Approach the pacing actor from the lower floor, correcting X by
+        // approach the pacing actor from the lower floor, correcting X by
         // walking while the actor continues its independent half-pixel pace.
         _player.WarpTo(pacing.Actor.Position+new Vector2(0,24));
         StepGameplayUpdates(12,Vector2.Up,["move_up"],["move_up"]);
@@ -215,7 +215,7 @@ public sealed partial class ValidationRoot
             ReinitializeGameplayForValidation();
             _inventory.GiveTreasure(TreasureId.BombFlower,0);
             LoadValidationRoom(5,0xc3); StepGameplayUpdates(4,Vector2.Zero);
-            // Reach the automatic $66:$06/v$01 gate through the lower floor.
+            // reach the automatic $66:$06/v$01 gate through the lower floor.
             _player.WarpTo(new Vector2(0x78,0x98));
             FailIf(_rooms.CurrentRoom.GetTerrainInfo(_player.Position).Collision!=0,
                 "Room $5:c3 Bomb Flower cancellation approach must start on floor.");

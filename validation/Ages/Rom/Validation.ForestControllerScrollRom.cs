@@ -37,7 +37,7 @@ public sealed partial class ValidationRoot
             }
             StepGameplayUpdates(warm, Vector2.Zero, batched: batched, afterUpdate: () =>
             { native.UpdateGameplay(0, 0, 0xff, _entities.FrameCounter); updates++; Compare(); });
-            // Supply an actual clear left-edge point to both boundary callers.
+            // supply an actual clear left-edge point to both boundary callers.
             int edgeY = Enumerable.Range(8, 112).First(y => !_collision.Collides(new(5, y)));
             _player.WarpTo(new(5, edgeY), recordSafe: false);
             native.Word(0xd00a, edgeY * 256); native.Word(0xd00c, 5 * 256);

@@ -53,7 +53,7 @@ internal sealed class SmogWallMovement
                         if (MissingWallCounter != 0) { GoToState1(); return; }
                         puff(Position.PixelPosition);
                         Direction = _originalDirection;
-                        // Source copies only yh/xh, preserving fractions.
+                        // source copies only yh/xh, preserving fractions.
                         Position = new((ushort)((_originalPosition.Y << 8) | (Position.YFixed & 255)),
                             (ushort)((_originalPosition.X << 8) | (Position.XFixed & 255)));
                         puff(Position.PixelPosition);

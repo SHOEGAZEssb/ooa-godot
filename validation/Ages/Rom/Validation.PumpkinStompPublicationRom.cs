@@ -26,7 +26,7 @@ public sealed partial class ValidationRoot
             F1Set(boss,"_ghostPosition",initial.Floor());F1Set(boss,"_bodyZFixed",0);F1Set(boss,"_headZ",-16);F1Set(boss,"_ghostZ",0);
             if(fractional)
             {
-                // Declared retained follower words, independently of body lows.
+                // declared retained follower words, independently of body lows.
                 F1Set(boss,"_ghostPosition",initial.Floor()+new Vector2(.75f,.25f));
                 F1Set(boss,"_headPosition",initial.Floor()+new Vector2(.5f,.75f));
                 F1Set(boss,"_stompGhostZFixed",0x40);F1Set(boss,"_stompHeadZFixed",-0x1000+0x80);

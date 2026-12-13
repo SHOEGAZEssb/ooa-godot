@@ -31,7 +31,7 @@ internal sealed class ForestFairySecretEvent : InteractiveInfiniteScriptHost<Npc
             ReferenceEquals(entity.Node, actor)).SecretScript = this;
     }
 
-    // The script runs in the fairy's interaction slot, after Link publishes A.
+    // the script runs in the fairy's interaction slot, after Link publishes A.
     public override void UpdateFrame() { }
     internal void AdvanceObjectFrame() => AdvanceInfiniteScript();
 

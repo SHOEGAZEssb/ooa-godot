@@ -9,7 +9,7 @@ public sealed partial class ValidationRoot
         foreach (int used in new[] { 4, 5 })
         foreach (int angle in new[] { 0x00, 0x04, 0x10, 0x1c })
         {
-            // Approach, lift and throw the real fixture pot through the
+            // approach, lift and throw the real fixture pot through the
             // existing independent Bracelet ROM/application comparison.
             var original = PrepareBraceletRom(1);
             StepBraceletRom(original, 1, batched, held: true, pressed: true);
@@ -25,7 +25,7 @@ public sealed partial class ValidationRoot
                 _entities.Spawn<BombEffect>(new BombSpawn(_player, new BombDatabase(AgesGameContent.AssetRoot).Data, 4, _ => { }));
             var native = new SomariaRom(_saveData, _random.CaptureState(), _currentRoom, 1, (int)_player.Position.X, (int)_player.Position.Y);
             native.InitializeLinkGameplay(); native.InitializeLinkWalkingAnimation();
-            // Transfer already-executed original Link/ITEM C bytes, rather
+            // transfer already-executed original Link/ITEM C bytes, rather
             // than synthesizing the thrown-pot state in another frontend.
             for (int index = 0; index < 0x40; index++)
             {

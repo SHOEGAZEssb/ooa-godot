@@ -83,7 +83,7 @@ public sealed partial class ValidationRoot
             {
                 FailIf(!spinners[0].Red || spinners[1].Red,"Raw subid$01 must be replaced by live mask$02, independently of mask$01.");
                 Turn(spinners[0],16,0xa0);
-                // The forced exit ends near the corridor's west edge. Move
+                // the forced exit ends near the corridor's west edge. Move
                 // to its center before walking beside the lower wall.
                 for (int walk=0;_player.PrecisePosition.X<104 && walk<10;walk++) Step(angle:8);
                 for (int walk=0;_player.PrecisePosition.Y<119 && walk<40;walk++)

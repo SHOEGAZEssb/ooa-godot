@@ -46,7 +46,7 @@ internal partial class CheepCheepCharacter : EnemyCharacter
             case 8:
                 State = 9;
                 Angle = Record.SubId == 0 ? ObjectAngle.Left : ObjectAngle.Down;
-                // Both subid state-8 handlers double var03 as an eight-bit add.
+                // both subid state-8 handlers double var03 as an eight-bit add.
                 _travelCounter = (_travelCounter * 2) & 0xff;
                 Counter = _travelCounter;
                 return;
@@ -57,7 +57,7 @@ internal partial class CheepCheepCharacter : EnemyCharacter
                     Counter = _behavior.RestFrames;
                     State = 10;
                 }
-                // The zero-counter update still moves; ordinary swimming has
+                // the zero-counter update still moves; ordinary swimming has
                 // no terrain, boundary, gravity, scent, or RNG calls.
                 Position = ApplyMovementSpeed(
                     ref _precisePosition, _behavior.SpeedRaw, Angle);

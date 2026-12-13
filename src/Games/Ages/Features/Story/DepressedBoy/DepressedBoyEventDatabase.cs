@@ -2,10 +2,7 @@ using System.Globalization;
 
 namespace Oracles;
 
-/// <summary>
-/// Imported INTERAC_BOY $3c:$07 metadata and boySubid07Script command stream
-/// for past room $2:$f3.
-/// </summary>
+/// <summary>Imported INTERAC_BOY $3c:$07 metadata and boySubid07Script command stream for past room $2:$f3.</summary>
 internal sealed class DepressedBoyEventDatabase
 {
     public DepressedBoyEventRecord Record { get; }

@@ -58,7 +58,7 @@ internal sealed partial class WaterPushblockRoomEntity : NpcCharacter,
             record.Y, record.X, 0, 0, record.Sprite, record.TileBase, record.Palette, 0, false,
             record.Animation, record.Animation, record.Animation, record.Animation, string.Empty,
             NpcImplementationClassification.SpecializedNative), AgesGameContent.AssetRoot);
-        SetAnimationRate(0); // The native handler never calls interactionAnimate.
+        SetAnimationRate(0); // the native handler never calls interactionAnimate.
         SetFixedDrawPriority(ObjectDrawPriority.BehindLinkZIndex); // objectSetVisible82
         SetScriptVisible(false);
         _precisePosition = Position;
@@ -97,7 +97,7 @@ internal sealed partial class WaterPushblockRoomEntity : NpcCharacter,
                 InitializeState();
                 return;
             case 1:
-                // Do this at the interaction slot, after Link's attempted movement.
+                // do this at the interaction slot, after Link's attempted movement.
                 // A tile-style pre-movement blocker would hide the source carry.
                 bool collided = PreventPlayerPassing(player);
                 Vector2 delta = player.Position - Position;
@@ -147,7 +147,7 @@ internal sealed partial class WaterPushblockRoomEntity : NpcCharacter,
         bool reverse = _placement.SubId == 1;
         int type = reverse ? 1 : 3;
         Counter = 8;
-        // These are native instructions, not a script stream. Retain source
+        // these are native instructions, not a script stream. Retain source
         // call order even for symmetric visual pairs ($61 then $67).
         switch (Substate)
         {

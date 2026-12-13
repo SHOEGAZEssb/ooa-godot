@@ -25,7 +25,7 @@ public partial class ValidationRoot
                 isOutgoing:_entities.IsOutgoingEntity);
             _entities.AddEntity(door);
             rom[0xd240] = 1; rom[0xd241] = 0x1e; rom[0xd242] = 6; rom[0xd24b] = 0xa7;
-            // Declare the left-button signal while its PART producer is
+            // declare the left-button signal while its PART producer is
             // excluded; let the original shutter script open the exit.
             _entities.SetTrigger(0,true); rom[0xcca0] = 1;
             for (int wait = 0; _currentRoom.IsSolid(door.Position) && wait < 60; wait++)
@@ -37,7 +37,7 @@ public partial class ValidationRoot
             StepSomariaMotionRom(rom,9,batch,16);
             FailIf(_player.PrecisePosition != start+new Vector2(17,9) || _collision.Collides(_player.Position),
                 "Platform script exit approach must traverse the original floor and opened shutter.");
-            // Declare the distant original $20:$05 producer after the last
+            // declare the distant original $20:$05 producer after the last
             // approach object pass. Its trigger producer is excluded here;
             // actual button pressure is covered by the spawner comparison.
             var outgoing = new SpiritsGraveMovingPlatformSpawner(_entities.TriggerIsActive,_sound.PlaySound,30,

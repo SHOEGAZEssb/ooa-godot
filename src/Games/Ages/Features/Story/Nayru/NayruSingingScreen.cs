@@ -31,10 +31,11 @@ public partial class NayruSingingScreen : Control
         QueueRedraw();
     }
 
+    /// <inheritdoc/>
     public override void _Draw()
     {
         DrawTexture(_background, new Vector2(-_scrollX, 0));
-        // Lower OAM indices cover later entries, so draw in reverse order.
+        // lower OAM indices cover later entries, so draw in reverse order.
         for (int index = _database.SingingOam.Count - 1; index >= 0; index--)
         {
             SingingOamRecord oam = _database.SingingOam[index];

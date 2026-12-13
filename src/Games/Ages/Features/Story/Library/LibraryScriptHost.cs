@@ -69,7 +69,7 @@ internal sealed class LibraryScriptHost : RoomCutsceneCommandHost
         if (SubId >= 3)
         {
             _runner.Start(Data.Generic);
-            return; // State zero installs the script without running it.
+            return; // state zero installs the script without running it.
         }
         _runner.Start(SubId == 0 ? Data.Secret : SubId == 1 ? Data.Book : Data.Powder);
         if (!runInitialUpdate) { SetActorButtonSensitive("Library"); return; }
@@ -144,7 +144,7 @@ internal sealed class LibraryScriptHost : RoomCutsceneCommandHost
         _owner.BeginBookPathControl();
         _pathTile = 0xd3; _pathIndex = 0; _counter = 2; State = 3;
     }
-    // The counter decrements as a byte. A queue-full setTile retains the
+    // the counter decrements as a byte. A queue-full setTile retains the
     // pointer, and the terminator takes its own two-update interval.
     private bool ReplacePath()
     {

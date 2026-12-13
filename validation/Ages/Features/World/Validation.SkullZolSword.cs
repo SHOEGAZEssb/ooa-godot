@@ -18,7 +18,7 @@ public sealed partial class ValidationRoot
                 _inventory, scenario == "red-lethal" ? 2 : 1);
             _inventory.EquipA(TreasureId.Sword);
             _inventory.RefillHealth();
-            _inventory.ApplyDamage(4); // Keep the collision attributable to melee, without a full-health sword beam.
+            _inventory.ApplyDamage(4); // keep the collision attributable to melee, without a full-health sword beam.
             _player.WarpTo(new Vector2(120, 128));
             Step(16, Vector2.Up);
             FailIf(_player.Position != new Vector2(120, 112), "Sword approach must walk along the actual D4 entrance floor.");

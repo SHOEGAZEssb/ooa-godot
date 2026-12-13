@@ -90,7 +90,7 @@ internal sealed class VireRoomEntity(VireCharacter actor,VireRoomEnvironment wor
         {
             if (player.CanAcceptShieldCollision)
             {
-                // Only Mirror Shield is enabled: effect$07 publishes enemy
+                // only Mirror Shield is enabled: effect$07 publishes enemy
                 // JUST_HIT and LINKDMG_18's negative invincibility/recoil.
                 if (_data.Effects[3].Value != CollisionEffect.Effect07)
                     throw new NotSupportedException("vire.s: mode$46 Mirror Shield response changed.");
@@ -101,7 +101,7 @@ internal sealed class VireRoomEntity(VireCharacter actor,VireRoomEnvironment wor
         }
         if (!player.NativeObjectVulnerable || !player.EnemyContactHeightOverlaps(CollisionZ) ||
             !Overlaps(ItemCollisionType.Link,new(player.EnemyContactPosition - new Vector2(6,6),new(12,12)),checkInvincibility:false)) return;
-        // Mode$46 Link effect$03 has no enemy-side response. Its ENEMYDMG_08
+        // mode$46 Link effect$03 has no enemy-side response. Its ENEMYDMG_08
         // damages Link with the ordinary raw damage/inv25/recoil7 profile.
         player.ApplyEnemyContactDamage(Entity.Position,Entity.Record.DamageQuarters);
     }

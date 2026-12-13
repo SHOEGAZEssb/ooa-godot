@@ -56,7 +56,7 @@ internal sealed partial class AnglerFishCharacter : EnemyCharacter
             initialSpeed=0xd0+child.Slot;
             if(child.Slot<Slot) {child.SubId=0x80;SubId=1;initialSpeed=1;}
         }
-        // The source tail-calls ecom_setSpeedAndState8 with A still holding
+        // the source tail-calls ecom_setSpeedAndState8 with A still holding
         // the child's page (or the role-swap byte); it does not load zero.
         State=8;Speed=initialSpeed;
     }

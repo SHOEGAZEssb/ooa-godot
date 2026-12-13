@@ -1,4 +1,4 @@
-# Shared native eye maze (Ages bank1.s; statueEyeball.s subids $03/$04).
+# shared native eye maze (Ages bank1.s; statueEyeball.s subids $03/$04).
 $ritesEyeSource = Read-ImportText (Join-Path $Disassembly 'object_code/common/interactions/statueEyeball.s')
 $ritesBank1 = Read-ImportText (Join-Path $Disassembly 'code/bank1.s')
 $ritesWram = Read-ImportText (Join-Path $Disassembly 'include/wram.s')
@@ -64,7 +64,7 @@ if ($flameSource -notmatch '(?ms)call interactionInitGraphics\s+call interaction
     $approachSource -notmatch '(?ms)^@state0:.*?ROOMFLAG_80.*?PALH_ac.*?^@state1:\s+call checkLinkVulnerable.*?SCROLLMODE_08 \| SCROLLMODE_04 \| SCROLLMODE_02.*?cp \$09.*?CUTSCENE_WARP_TO_TWINROVA_FIGHT.*?wMenuDisabled.*?INTERAC_TWINROVA_FLAME.*?res 7,\(hl\)') {
     throw 'twinrovaFlame.s / zeldaApproachTrigger.s ritual initialization or approach contract changed.'
 }
-# Select the Ages rows explicitly; the surrounding table also contains Seasons-only pairs.
+# select the Ages rows explicitly; the surrounding table also contains Seasons-only pairs.
 $positionMatch = [regex]::Match($flameSource, '(?ms)\t\.db \$40 \$a8\s+\.db \$40 \$48\s+\.db \$10 \$78.*?\.endif\s+\.db \$50 \$a8\s+\.db \$50 \$48\s+\.db \$20 \$78\s+\.db \$50 \$a8\s+\.db \$50 \$48\s+\.db \$20 \$78')
 if (!$positionMatch.Success) {throw 'twinrovaFlame.s: Ages positions changed.'}
 $ritualRows = [Collections.Generic.List[string]]::new()

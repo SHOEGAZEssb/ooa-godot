@@ -34,7 +34,7 @@ internal sealed class OracleImageCanvas
     {
         if (!_sources.TryGetValue(texture, out var source))
         {
-            // Texture readback can synchronize the GPU. Read each atlas only
+            // texture readback can synchronize the GPU. Read each atlas only
             // once per redraw and release its native Image immediately.
             using Image image = texture.GetImage();
             if (image.GetFormat() != Image.Format.Rgba8)

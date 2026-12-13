@@ -4,8 +4,8 @@ using System.Threading;
 
 namespace Oracles;
 
-// Schema-neutral tokenization can run during startup I/O. Typed table loads
-// still validate the caller's header, keys, version, hash and record count.
+// startup can tokenize before schema selection. Typed loads must still check header, keys, version, hash
+// and row count.
 internal sealed class GeneratedTableSource
 {
     private static readonly ConcurrentDictionary<string, Lazy<GeneratedTableSource>> Cache = new(StringComparer.Ordinal);

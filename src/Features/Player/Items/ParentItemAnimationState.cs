@@ -18,7 +18,7 @@ internal static class ParentItemAnimationState
     internal static void Clear(OracleRuntimeState memory, int slot, int id)
     {
         int address = Address(slot);
-        // A replaced parent's later cleanup cannot retire its successor.
+        // a replaced parent's later cleanup cannot retire its successor.
         if (memory.ReadWramByte(address | 1) != id) return;
         memory.SetWramByte(address | 1, 0);
         memory.SetWramByte(address | 0x3f, 0);

@@ -10,14 +10,14 @@ public sealed partial class ValidationRoot
         foreach (bool batched in new[] { false, true })
         {
             ReinitializeGameplayForValidation(); LoadValidationRoom(subid == 0 ? 1 : 4, subid == 0 ? 0x48 : 0xe1);
-            // The upper Tower worker has no walkable floor above him; the
+            // the upper Tower worker has no walkable floor above him; the
             // source var03=$01 placement supports both priority observations.
             var worker = _entities.Entities<NpcCharacter>().First(npc => npc.Record.Id == 0x57 && npc.Record.SubId == subid &&
                 (subid == 0 || npc.Record.Var03 == 1));
             IRoomEntity parent = _entities.EntityAdapters<IRoomEntity>().Single(a => ReferenceEquals(a.Node, worker));
             foreach (var other in _entities.EntityAdapters<IRoomEntity>().Where(a => !ReferenceEquals(a, parent)).ToArray())
                 _entities.RetireEntity(other);
-            // Declare the parent in the low source slot so children receive
+            // declare the parent in the low source slot so children receive
             // state zero later in this same interaction walk.
             InteractionAdmissionPool.Release(parent); InteractionAdmissionPool.Bind(parent, 2);
             _inventory.SetScriptedEquippedItems(0, 0);
@@ -47,13 +47,13 @@ public sealed partial class ValidationRoot
                     native[atParent + 2] = (byte)subid; native[atParent + 0x21] = (byte)parameter;
                     native[atParent + 11] = (byte)worker.Position.Y; native[atParent + 13] = (byte)worker.Position.X;
                     native[atParent + 0x1a] = above ? (byte)0x81 : (byte)0x82;
-                    // Original shared worker helper; A=$03 is independent
+                    // original shared worker helper; A=$03 is independent
                     // of the strike parameter, which only chooses the origin.
                     native[0xffae] = 0x40; native[0xffaf] = 0xd2;
                     byte[] caller = [0x16, 0xd2, 0x3e, 3, 0xcd, 0xa4, 0x6a, 0xc9];
                     for (int i = 0; i < caller.Length; i++) native[0xc100 + i] = caller[i];
                     SomariaPrivate<FrontendRom>(native, "_rom").Call(0xc100, 9);
-                    native[atParent] = 0; // Parent animation is a declared input, not replayed here.
+                    native[atParent] = 0; // parent animation is a declared input, not replayed here.
                 }
                 InteractionMovementPublication.Seed(native);
                 native.AdvanceInteractions(_entities.FrameCounter);

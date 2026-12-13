@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-// Declares a source category/identity without running unrelated species AI.
+// declares a source category/identity without running unrelated species AI.
 internal sealed class SpecialObjectSlotValidationEntity(int id, OracleRuntimeState memory, bool credits = false) :
     INativeSpecialObjectRoomEntity, IFixedRoomEntity, IRoomEntityLifetime
 {

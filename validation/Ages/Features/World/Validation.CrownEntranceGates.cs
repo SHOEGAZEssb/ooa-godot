@@ -83,7 +83,7 @@ public partial class ValidationRoot
             manager.Clear(); root.QueueFree();
         }
 
-        // Approach the actual entrance trigger on its room floor, then repeat
+        // approach the actual entrance trigger on its room floor, then repeat
         // the contact after closing the title. This is one room interaction.
         LoadValidationRoom(4,0xbb);
         _entities.LoadRoom(4,_currentRoom,EnemyPlacementContext.FromWarpDestination(0xff));
@@ -94,7 +94,7 @@ public partial class ValidationRoot
             _saveData.RespawnGroup!=4 || _saveData.RespawnRoom!=0xbb,
             "Walking into Crown's entrance trigger must show its title and set the dungeon respawn.");
         _dialogue.Close();
-        // Source rooms/ages/large/room04bb.bin places tile$ee at these
+        // source rooms/ages/large/room04bb.bin places tile$ee at these
         // positions; statueEyeball.s scans descending and retains OAM$04.
         var eyes=_entities.Entities<StatueEyeball>();
         int[] eyeTiles=[0x7a,0x74,0x5a,0x54,0x3a,0x34];

@@ -59,6 +59,10 @@ public sealed class SeedShooterController
         return true;
     }
 
+    /// <summary>
+    /// A held button steers aim. Release attempts a shot and can consume the update even when the parent
+    /// clears.
+    /// </summary>
     public bool UpdateShooter(
         Player player,
         Vector2 movementInput,
@@ -79,7 +83,7 @@ public sealed class SeedShooterController
             return true;
         }
 
-        // Shooter state 1 calls clearSelfIfNoSeeds on every parent update,
+        // shooter state 1 calls clearSelfIfNoSeeds on every parent update,
         // before checking held input or turning the aiming animation.
         if (!_inventory.HasSelectedShooterSeed())
         {
@@ -118,7 +122,7 @@ public sealed class SeedShooterController
             throw new InvalidOperationException(
                 $"{_database.AssetRoot}metadata/seed_satchel.tsv: missing Shooter child ITEM ${seedItem:x2}.");
         }
-        // Unlike Satchel, parentItemCode_shooter does not test the carry flag
+        // unlike Satchel, parentItemCode_shooter does not test the carry flag
         // from itemCreateChildWithID: a full pool still consumes ammo and enters
         // the twelve-update post-shot state, without creating a projectile.
         if (_entities.DynamicItemSlotAvailable)

@@ -12,7 +12,7 @@ public sealed partial class ValidationRoot
             session.DebugTravel(4, 4);
             session.Link.WarpTo(new(120, 88));
             app.Step(2, Vector2.Zero);
-            // Staged ownership. The file, room, inputs and all item updates use ordinary play.
+            // staged ownership. The file, room, inputs and all item updates use ordinary play.
             session.Inventory.GiveTreasure(TreasureId.BiggoronSword, 1);
             var sounds = root._sound.AttachPlayRequestAudit();
             foreach (bool primary in new[] { true, false })
@@ -48,7 +48,7 @@ public sealed partial class ValidationRoot
                     $"Seasons ITEM$0c {button} must swing and retire its reserved weapon.");
             }
 
-            // Away from a stump the Rod retains $31 and ITEM$0c can replace it.
+            // away from a stump the Rod retains $31 and ITEM$0c can replace it.
             session.Inventory.GiveTreasure(TreasureId.RodOfSeasons, 7);
             session.Inventory.EquipA(TreasureId.RodOfSeasons);
             session.Inventory.EquipB(TreasureId.BiggoronSword);

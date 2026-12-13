@@ -58,7 +58,7 @@ public sealed partial class ValidationRoot
                         controller.ReadByte(0x7a) != 1 || s.Memory.ReadWramByte(0xcfc0) != 1,
                         "After Rosa leaves $cb, the retained controller must arm scrolling using the live completion signal.");
                 }
-                // A short actual scroll proves the held controller hands off to a new room's hider.
+                // a short actual scroll proves the held controller hands off to a new room's hider.
                 s.Link.WarpTo(SeasonsRosaNorthApproach(s));
                 int scrollUpdates = 0;
                 while (!s.Scrolling && scrollUpdates++ < 90) app.Step(1, Vector2.Up);
@@ -90,7 +90,7 @@ public sealed partial class ValidationRoot
         var source = new NativeObjectStreamReader(stream, s.Memory, () => 0)
             .Read(stream.Root(0, 0xcb)).First(row => row.Id == 0x6c);
         var controller = s.Entities.TryAllocateInteraction(() => new SeasonsRosaChaseRoomEntity(s, data, source, s.Room))!;
-        // Native cursor after the fourth screen's final departure signal.
+        // native cursor after the fourth screen's final departure signal.
         controller.WriteByte(0x40, 0x83); controller.WriteByte(0x45, 1);
         controller.WriteByte(0x46, 3); controller.WriteByte(0x78, 1); controller.WriteByte(0x79, 0x9b);
         s.Memory.SetField("wcc84", 2); s.Memory.SetField("wcc85", 0x80);

@@ -9,7 +9,7 @@ internal sealed class ApplicationValidationFixture(GameRoot root, Action? update
 
     internal void Capture(string[] held, string[] pressed, Vector2 movement)
     {
-        // Synthetic movement supplies the same D-pad bits as a physical host.
+        // synthetic movement supplies the same D-pad bits as a physical host.
         var keys = new System.Collections.Generic.List<string>(held);
         if (movement.X > 0) keys.Add("move_right");
         if (movement.X < 0) keys.Add("move_left");
@@ -45,7 +45,7 @@ internal sealed class ApplicationValidationFixture(GameRoot root, Action? update
     internal void ResetGameplay()
     {
         OracleSaveData save = OracleSaveData.CreateStandardGame(OracleGame.Ages);
-        // Retail gameplay follows file naming. Individual name scenarios may
+        // retail gameplay follows file naming. Individual name scenarios may
         // override this valid one-to-five-character name after initialization.
         save.SetLinkName("Link");
         root.InitializeTransientSession(save);

@@ -61,7 +61,7 @@ public sealed partial class ValidationRoot
             native[0xd104] = 6; native[0xd109] = native[0xd13d] = (byte)angle; native[0xd110] = 0x50;
             native.Word(0xd10a, 0x4880); native.Word(0xd10c, 0x5040);
             native.Word(0xd10e, -0x800); native.Word(0xd114, 0x40); native[0xd13c] = 22;
-            // Empty PART stream and initial relatedObj2=$0000 are declared.
+            // empty PART stream and initial relatedObj2=$0000 are declared.
             // The original state6 still moves after selecting state9.
             void Step(int count) => StepGameplayUpdates(count, Vector2.Zero, batched: batched, afterUpdate: () =>
             {
@@ -104,7 +104,7 @@ public sealed partial class ValidationRoot
             native[0xd0c0] = 1; native[0xd0c1] = 0x14; native[0xd0c2] = 13; native[0xd0c4] = 4; native[0xd0c5] = 3;
             native[0xd0e9] = 1;
             F1Fill(0, native);
-            // Declared stationary grounded fillers, independently represented
+            // declared stationary grounded fillers, independently represented
             // by safe native state2 handlers rather than unknown part IDs.
             for (int slot = 1; slot < 16; slot++)
             {

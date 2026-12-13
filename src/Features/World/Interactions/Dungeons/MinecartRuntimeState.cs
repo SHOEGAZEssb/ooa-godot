@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-// Minecart projections read the shared static buffer and the independent D1 owner.
+// minecart projections read the shared static buffer and the independent D1 owner.
 internal static class MinecartRuntimeState
 {
     internal static IEnumerable<ActiveMinecart> StationaryInRoom(OracleRuntimeState state, int room) =>

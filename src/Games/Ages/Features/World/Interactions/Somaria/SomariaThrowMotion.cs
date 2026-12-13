@@ -38,13 +38,13 @@ internal sealed class SomariaThrowMotion(OracleRoomData room, SomariaPlacementDa
             Vector2 probe = new((byte)((int)Position.X+offset.X), (byte)((int)Position.Y+offset.Y));
             if (probe.Y < 0xb0 && room.IsSolid(probe) && !_passage.CanPass(room, probe, Angle)) Angle = 0xff;
         }
-        // A newly blocked angle $ff falls through and clears velocity;
+        // a newly blocked angle $ff falls through and clears velocity;
         // an angle already $ff returned above before the collision probe.
         if (!Sideview || (Angle & 15) != 0)
             NativeObjectMovement.ApplySpeed(memory, ref _position, Speed, Angle);
     }
 
-    // Returns true on contact with solid ground. A destructive hazard sets
+    // returns true on contact with solid ground. A destructive hazard sets
     // delete=true instead; sideview water emits a splash but keeps falling.
     internal bool AdvanceVertical(Action<int, Vector2, int> effect, out bool delete)
     {

@@ -20,7 +20,7 @@ public sealed partial class ValidationRoot
             FailIf(_player.Position.Y != 112 || _currentRoom.IsSolid(_player.Position),
                 "Keese hook fixture must approach on the actual entrance floor.");
             Vector2 origin = _player.PrecisePosition;
-            // Native enemy $32:$00, placed on clear floor to isolate its collision
+            // native enemy $32:$00, placed on clear floor to isolate its collision
             // status from room-placement RNG and other moving targets.
             for (int repetition = 0; repetition < 2; repetition++)
             {

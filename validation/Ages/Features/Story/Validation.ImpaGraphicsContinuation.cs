@@ -12,7 +12,7 @@ public sealed partial class ValidationRoot
             _saveData.SetGlobalFlag(GlobalFlag.IntroDone, false);
             _saveData.SetRoomFlag(0, 0x7a, 0x40);
             var impa = _roomEvents.Get<ImpaIntroEvent>();
-            // Executed ROM frames 1350-1353: placement, Impa's $0f
+            // executed ROM frames 1350-1353: placement, Impa's $0f
             // transfer, fake Octorok's $8f transfer, then the same object
             // pass completes. Playtime increments only at its first entry.
             EnterRoom();
@@ -53,7 +53,7 @@ public sealed partial class ValidationRoot
             FailIf(_transitions.IsTransitioning, "Impa $31:$00 entry scroll did not finish.");
             AssertOctorokProjection(Vector2.Zero);
 
-            // Cancel a suspended load, then return. Native graphics residency
+            // cancel a suspended load, then return. Native graphics residency
             // survives room placement; a cached header must not yield again.
             ReinitializeGameplayForValidation();
             _saveData.SetGlobalFlag(AgesGlobalFlag.PregameIntroDone);

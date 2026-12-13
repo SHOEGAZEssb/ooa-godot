@@ -51,7 +51,7 @@ public sealed partial class ValidationRoot
                 reflector = new(record, data, new DungeonInteractionVisualDatabase(AgesGameContent.AssetRoot).Visual("rotatable-seed-thing"),
                     _currentRoom, _runtimeState, () => _entities.FrameCounter, _entities.TryCreateSeedReflectorChild);
                 _entities.AddEntity(reflector);
-                // Independent seeds.s Satchel XY offsets. Start within the
+                // independent seeds.s Satchel XY offsets. Start within the
                 // PART's combined radii at Z=-2, through the real item parent.
                 Vector2[] offsets = [new(0, -4), new(4, 1), new(0, 5), new(-5, 1)];
                 linkPosition = new Vector2(104.25f, 40.5f) - facing * 6 - offsets[direction];

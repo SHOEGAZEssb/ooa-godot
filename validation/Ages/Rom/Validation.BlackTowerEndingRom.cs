@@ -21,7 +21,7 @@ public sealed partial class ValidationRoot
             rom[0xcd16]=0;rom[0xcd17]=0xd0;
             if(farewell)
             {
-                // Independent state-$0f fixture: both restoration vignettes
+                // independent state-$0f fixture: both restoration vignettes
                 // have published completion; the next real gameplay update
                 // loads the final palace actor set and enables normal Link.
                 typeof(BlackTowerEndingEvent).GetField("_initialize",BindingFlags.Instance|BindingFlags.NonPublic)!.SetValue(owner,false);
@@ -100,7 +100,7 @@ public sealed partial class ValidationRoot
             {
                 if(owner.State==8&&!sawTerminalInput)
                 {
-                    // Freeze only interactions while Link's real input stream
+                    // freeze only interactions while Link's real input stream
                     // finishes its 33-down/256-idle/$ffff tail. The scene waits
                     // on Ralph's frozen signal, so no extra progression runs.
                     _runtimeState.SetWramByte(AgesWramAddress.wDisabledObjects,2);rom[AgesWramAddress.wDisabledObjects]=2;

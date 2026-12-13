@@ -65,13 +65,13 @@ public sealed partial class ValidationRoot
                     "Released competing parents exceeded their bounded native lifetime.");
                 if (_dialogue.IsOpen)
                 {
-                    // The instrument owns its empty-Flute/no-effect text.
+                    // the instrument owns its empty-Flute/no-effect text.
                     // Text printing has separate ROM fixtures; declare its
                     // cancellation before testing the next item handoff.
                     _dialogue.Close(); rom[0xcba0] = 0; Step();
                 }
             }
-            // Selector 2 admits the Satchel beside existing lower parents;
+            // selector 2 admits the Satchel beside existing lower parents;
             // the $22 branch clears without replacing their Link animation.
             Step(2, other); Step(3, other | satchel);
             _dialogue.ShowMessage("Pegasus item pause.", _player.Position.Y); rom[0xcba0] = 1;
@@ -79,7 +79,7 @@ public sealed partial class ValidationRoot
             Step(20, other | satchel); Step(1, other); Step(1, other | satchel);
             ReleaseParents(); Step(1, satchel);
             FailIf(!_seedSatchel.Pegasus.Active, $"ITEM${item:x2}: fresh Satchel input must activate after the competing parent releases.");
-            // Once active, neither another parent nor another seed request
+            // once active, neither another parent nor another seed request
             // resets the counter. Dust continues while text freezes Link's timer.
             Step(2, satchel | other); Step(4, other);
             _dialogue.ShowMessage("Pegasus repeat pause.", _player.Position.Y); rom[0xcba0] = 1;

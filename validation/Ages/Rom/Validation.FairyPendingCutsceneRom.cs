@@ -19,7 +19,7 @@ public sealed partial class ValidationRoot
             native.InitializeLinkGameplay();
             native[0xc2ef] = 1; native[0xcfd0] = 1; native[0xcfd1] = 7;
             native[0xd240] = 1; native[0xd241] = 0x6c;
-            // Real $84:$02 effects fill all remaining slots. State0 must keep
+            // real $84:$02 effects fill all remaining slots. State0 must keep
             // publishing its request until their native lifetimes free space.
             AddFairySlotSparkles(native, 13);
             int updates = 0, selections = 0, completions = 0, generation = 0, textHold = 0;
@@ -53,7 +53,7 @@ public sealed partial class ValidationRoot
                 if (completions == 1 && !normal && native[0xc2ef] == 1)
                     FailIf(native[0xcc04] != 0x13 || native[0xcc03] != 5,
                         "Finishing cutscene $13 must leave its queued request for the next ordinary caller.");
-                // The original text thread is outside this fixture. Explicitly
+                // the original text thread is outside this fixture. Explicitly
                 // hold each source textbox for three object passes, then close.
                 if (native.TextGeneration != generation) { generation = native.TextGeneration; textHold = 3; }
                 if (textHold != 0 && --textHold == 0) { _dialogue.Close(); native[0xcba0] = 0; }

@@ -50,7 +50,7 @@ public sealed partial class ValidationRoot
             Step(1);
             for (int cycle = 0; cycle < 2; cycle++)
             {
-                // Declared caller inputs: scripts/ages/scripts.s writes $77;
+                // declared caller inputs: scripts/ages/scripts.s writes $77;
                 // other hide callers use priority $80. The native tail check
                 // clears equipped OAM only when exactly four entries exist.
                 rom[0xcbe7] = (byte)visibility.Flag;
@@ -71,13 +71,13 @@ public sealed partial class ValidationRoot
                 if (cycle == 0) { _inventory.ApplyDamage(4); _inventory.AddRupees(7); }
                 else { _inventory.Heal(4); _inventory.AddRupees(-5); }
                 rom.CopySave(_saveData);
-                Step(7); // Cross playtime wrap while health/money remain pending.
+                Step(7); // cross playtime wrap while health/money remain pending.
                 Step(3);
                 rom.ShowHud();
                 _hud.ShowStatusBar();
                 FailIf(rom[0xcbe7] != 0 || rom[0xcbe9] != 0xff,
                     context + ": show did not publish the deferred complete refresh.");
-                Step(19); // Actual menu/HUD dispatch reloads and resumes global phase.
+                Step(19); // actual menu/HUD dispatch reloads and resumes global phase.
                 FailIf(_statusBar.DisplayedHealth != _inventory.HealthQuarters ||
                     _statusBar.DisplayedRupees != _inventory.Rupees,
                     context + ": resumed caches failed to converge to live inventory.");

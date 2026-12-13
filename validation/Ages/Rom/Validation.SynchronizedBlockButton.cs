@@ -30,7 +30,7 @@ public sealed partial class ValidationRoot
                     "Actual statue contact must start both original synchronized actors.");
             }
             Step();
-            // Reach$35/$55 by two real leftward pushes of source$37/$57.
+            // reach$35/$55 by two real leftward pushes of source$37/$57.
             // No completed movement or source layout is injected.
             for (int push = 0; push < 2; push++)
             {
@@ -49,7 +49,7 @@ public sealed partial class ValidationRoot
                 "Link must walk below the staged statues through unchanged row$06 floor.");
             for (int repeat = 0; repeat < 2; repeat++)
             {
-                // Declare an unpressed button tile under either destination.
+                // declare an unpressed button tile under either destination.
                 // PART pressure/trigger publication is outside this shared$14
                 // height-rule comparison and has separate ROM scenarios.
                 byte button = (byte)((primaryButton ? 0x45 : 0x25)-repeat*0x10);

@@ -1,6 +1,7 @@
 
 namespace Oracles;
 
+/// <summary>Resolves chest contents and positions by group and room, including rooms with multiple entries.</summary>
 public sealed class ChestDatabase
 {
     public string AssetRoot { get; }
@@ -45,7 +46,7 @@ public sealed class ChestDatabase
         }
     }
 
-    // bank0.getChestData compares only the room byte; the first match wins.
+    /// <summary>bank0.getChestData selects the first matching room byte within the group.</summary>
     public bool TryGetRoomChest(int group, int room, out ChestRecord record)
     {
         IReadOnlyList<ChestRecord> records = GetRoomRecords(group, room);
@@ -62,7 +63,7 @@ public sealed class ChestDatabase
         if (!save.HasRoomFlag(group, room.Id, OracleSaveData.RoomFlagItem)) return;
         if (!TryGetRoomChest(group, room.Id, out ChestRecord record))
         {
-            // Missing rows leave E=$ff; wRoomLayout+$ff aliases live script scratch.
+            // missing rows leave E=$ff; wRoomLayout+$ff aliases live script scratch.
             memory.SetWramByte(0xcfff, OpenedTile);
             return;
         }
@@ -73,4 +74,5 @@ public sealed class ChestDatabase
     private static int MakeRoomKey(int group, int room) => (group << 8) | room;
 }
 
+/// <summary>The packed tile identifies the chest. The treasure parameter and displayed amount can differ.</summary>
 public readonly record struct ChestRecord(int Group, int Room, int Position, string TreasureObject, int TreasureId, int SubId, int Parameter, int TextId, int Graphic, int Amount, string Message);

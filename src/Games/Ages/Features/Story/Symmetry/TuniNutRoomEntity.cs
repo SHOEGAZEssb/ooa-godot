@@ -148,7 +148,7 @@ internal sealed partial class TuniNutRoomEntity : TransitionOffsetNode2D, INativ
         _sparkle = context.Entities.TryAllocateInteraction(() => new TuniNutSparkleRoomEntity(context, this, _data.Visual("sparkle")));
         if (_sparkle is null)
         {
-            // Unchecked creation retains HL=$e040; relatedObj1 aliases sound RAM.
+            // unchecked creation retains HL=$e040; relatedObj1 aliases sound RAM.
             context.Entities.WriteSoundAllocationAlias(0xc056, 0x46);
             context.Entities.WriteSoundAllocationAlias(0xc057, (byte)(0xd0 + context.Entities.InteractionSlots.RequireIndex(this)));
         }

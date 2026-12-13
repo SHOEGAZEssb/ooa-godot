@@ -32,16 +32,16 @@ public sealed partial class ValidationRoot
             FailIf(_collision.Collides(start) || _currentRoom.GetTerrainInfo(start).Hazard != HazardType.None,
                 $"D6 wall$5:${room:x2} must have an original safe floor approach to${packed:x2}.");
             FailIf(!_rooms.TryGetNeighbor(direction,out int neighbor),"Bomb wall requires an imported dungeon-map neighbor.");
-            // Prime the destination cache before the flag is published.
+            // prime the destination cache before the flag is published.
             OracleRoomData cachedTarget = _rooms.GetRoom(5,target);
             byte[] targetLayout = cachedTarget.Layout.ToArray();
-            // Independent singleTileChangeGroup5Data rows, rather than a
+            // independent singleTileChangeGroup5Data rows, rather than a
             // search through the imported changes consumed by RoomSession.
             int targetPacked = east ? 0x5e : 0x08;
             FailIf(cachedTarget.GetPackedStorageMetatile((byte)targetPacked) != (east ? 0xb1 : 0xb0),
                 "Unopened present-era passage must retain its original solid wall until its single-tile flag write.");
-            _saveData.SetRoomFlag(5,target,0x10); // Preserve an unrelated visited bit.
-            _saveData.SetRoomFlag(4,target,mask); // Another flags page cannot satisfy it.
+            _saveData.SetRoomFlag(5,target,0x10); // preserve an unrelated visited bit.
+            _saveData.SetRoomFlag(4,target,mask); // another flags page cannot satisfy it.
             _inventory.GiveTreasure(TreasureId.Bombs,0x10); _inventory.EquipA(TreasureId.Bombs); _inventory.EquipB(0);
             var seed = _random.CaptureState();
             var rom = new SomariaRom(_saveData,seed,_currentRoom,angle/8,(int)start.X,(int)start.Y);
@@ -105,7 +105,7 @@ public sealed partial class ValidationRoot
                 _currentRoom.GetPackedStorageMetatile((byte)packed) != opened,
                 "Past re-entry must retire the satisfied mirror and restore its bombed wall.");
         }
-        // Declare only the object's immediate control inputs. Real bomb and
+        // declare only the object's immediate control inputs. Real bomb and
         // room-load publishers are exercised above; these cases isolate the
         // state-zero text/mask admission and enabled02 cancellation priority.
         foreach (bool batch in new[] { false,true })
@@ -134,7 +134,7 @@ public sealed partial class ValidationRoot
             _runtimeState.SetWramByte(AgesWramAddress.wDisabledObjects,0xff); rom[0xcc8a] = 0xff;
             if (outgoing)
             {
-                // The incoming room carries the right bit; the outgoing
+                // the incoming room carries the right bit; the outgoing
                 // owner must delete before following that active-room byte.
                 _saveData.SetRoomFlag(5,0x1d,mask); rom[0xca1d] = mask;
                 var destination = _rooms.GetRoom(5,0x1d);

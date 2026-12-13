@@ -23,13 +23,13 @@ public sealed partial class ValidationRoot
                 _inventory.GiveTreasure(TreasureId.Feather, 1);
                 if (primary) _inventory.EquipB(TreasureId.Feather); else _inventory.EquipA(TreasureId.Feather);
                 for (int address = 0xc600; address < 0xc800; address++) rom[address] = _saveData.ReadWramByte(address);
-                // Parent creation copies all eight direction/XYZ bytes. Keep
+                // parent creation copies all eight direction/XYZ bytes. Keep
                 // fractional source inputs across the later high-byte placement.
                 _player.SetScriptedPosition(_player.PrecisePosition + new Vector2(0.25f, 0.5f));
                 rom.Word(0xd00a, (int)(_player.PrecisePosition.Y * 256)); rom.Word(0xd00c, (int)(_player.PrecisePosition.X * 256));
             }
             rom[0xc6b3] = 0x10; rom.InitializeLinkWalkingAnimation();
-            // The native constructor's facing angle is not the stationary
+            // the native constructor's facing angle is not the stationary
             // angle retained by Link after the real side-view floor approach.
             if (sideview) rom[0xd009] = (byte)_player.SideScrollAngle;
             var sounds = _sound.AttachPlayRequestAudit(); var seed = _random.CaptureState();
@@ -103,13 +103,13 @@ public sealed partial class ValidationRoot
                 FailIf(sideview ? _player.SideScrollAirborne : _player.TopDownAirborne,
                     "Bombchu parent must release and retain the native Feather landing.");
                 _entities.ClearPhysicalPlayerItems(); rom.ClearPhysicalItems(); Step();
-                Step(1, button); Step(3); // Fresh use after landing and explicit cancellation.
+                Step(1, button); Step(3); // fresh use after landing and explicit cancellation.
                 continue;
             }
             Step(1, button); Step(4);
             _dialogue.ShowMessage("Bombchu pause.", _player.Position.Y); rom[0xcba0] = 1;
             Step(3); _dialogue.Close(); rom[0xcba0] = 0;
-            Step(5); Step(1, button); // Active child cap: failed allocation must retain ammo and one-update lock.
+            Step(5); Step(1, button); // active child cap: failed allocation must retain ammo and one-update lock.
             Step(220);
             FailIf(_entities.Entities<BombchuItem>().Count != 0, "Bombchu must finish its bounded fuse/explosion lifetime.");
             Step(1, button); Step(3); _entities.ClearPhysicalPlayerItems(); rom.ClearPhysicalItems();

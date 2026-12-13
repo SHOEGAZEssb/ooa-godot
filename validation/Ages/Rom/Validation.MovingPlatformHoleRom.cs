@@ -12,7 +12,7 @@ public partial class ValidationRoot
             _player.Face(Vector2I.Left); _player.WarpTo(new(72.25f,136.5f));
             FailIf(_collision.Collides(_player.Position) || _currentRoom.GetTerrainInfo(_player.Position).Hazard != HazardType.None,
                 "Hole-platform boarding must launch from original Spirits' Grave$4:$15 east shore.");
-            // Retain the original INTERAC$79:$05 placement. Chest/button
+            // retain the original INTERAC$79:$05 placement. Chest/button
             // consumers are excluded; all Link/item/platform updates are live.
             var platform = _entities.Spawn<MovingPlatformRoomEntity>(new MovingPlatformSpawn(new(48,144),5));
             var seed = _random.CaptureState();

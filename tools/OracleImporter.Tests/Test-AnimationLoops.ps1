@@ -17,7 +17,7 @@ function Node([string]$kind, [string]$name, [int]$offset, [string[]]$operands = 
     [pscustomobject]@{ Kind=$kind; Name=$name; Offset=$offset; Length=8; Operands=$operands }
 }
 function Read-AssemblyNodes([string]$path) {
-    # Parsed-node fixtures: an FF caller signal with a self-looping final
+    # parsed-node fixtures: an FF caller signal with a self-looping final
     # frame, a separate terminal stream, then an unrelated looping stream.
     Node 'Label' 'animationa' 0
     Node 'Data' '.db' 10 @('$09','$04','$00')

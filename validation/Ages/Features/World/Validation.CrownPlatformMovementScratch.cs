@@ -12,7 +12,7 @@ public sealed partial class ValidationRoot
             LoadValidationRoom(6, 0x95);
             _player.WarpTo(new(16, 16));
             _player.BeginCutsceneControl();
-            // Isolate interaction writes from the room's moving enemies.
+            // isolate interaction writes from the room's moving enemies.
             _entities.NonInteractionObjectsDisabledSource = () => true;
             var platform = _entities.Entities<MovingSideScrollPlatformRoomEntity>().Single();
             byte[] expected = [0xff, 0xa5, 0xa5, 0xa5];
@@ -33,7 +33,7 @@ public sealed partial class ValidationRoot
             _entities.AddEntity(observer);
             Stage();
             StepGameplayUpdates(1, Vector2.Zero, batched: batch);
-            // Source script0a: SPEED_080, up to $38, down to $88, repeat.
+            // source script0a: SPEED_080, up to $38, down to $88, repeat.
             expected = [0x80, 0xff, 0, 0];
             StepGameplayUpdates(95, Vector2.Zero, batched: batch);
             FailIf(platform.PrecisePosition != new Vector2(136, 56.5f),

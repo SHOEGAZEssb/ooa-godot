@@ -10,7 +10,7 @@ public sealed partial class ValidationRoot
             var save = OracleSaveData.CreateStandardGame(game);
             var inventory = new InventoryState(TreasureDatabase.For(OracleAssetPack.ForGame(game)), save,
                 () => 1, OracleRuntimeState.CreateInitialized(game));
-            // Clean-US include/wram.s / compiled symbols, independent of typed field resolution.
+            // clean-US include/wram.s / compiled symbols, independent of typed field resolution.
             int health = game == OracleGame.Ages ? 0xc6aa : 0xc6a2;
             int essences = game == OracleGame.Ages ? 0xc6bf : 0xc6bb;
             int keys = game == OracleGame.Ages ? 0xc672 : 0xc66e;

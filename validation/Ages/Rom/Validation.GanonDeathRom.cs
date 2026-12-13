@@ -26,7 +26,7 @@ public sealed partial class ValidationRoot
             _player.WarpTo(new(0x78,0x88));_player.Face(Vector2I.Up);_transitions.ResetCamera();
             rom[0xd004]=1;rom[0xd005]=0;rom.Word(0xd00c,0x7800);rom.Word(0xd00a,0x8800);rom.InitializeLinkWalkingAnimation();
             Vector2 camera=-_transitions.WorldToGameplayScreen(Vector2.Zero);rom[0xffaa]=(byte)camera.Y;rom[0xffac]=(byte)camera.X;
-            // The sword-collision regression covers the physical hit. This
+            // the sword-collision regression covers the physical hit. This
             // fixture starts at its independently traced lethal publication.
             actor.PublishHit(6,100,32);rom.HitEnemyWithItem(0,6,100,ItemId.Sword);
             _player.ClearInteractionKnockback();rom[0xd02d]=0;

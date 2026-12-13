@@ -16,7 +16,7 @@ public sealed partial class ValidationRoot
         byte precedingIndex = memory.ReadWramByte(0xc2ef);
         byte precedingState = memory.ReadField("wCutsceneState");
         byte precedingRequest = memory.ReadField("wCutsceneTrigger");
-        // Keep the fixture's stack away from wThreadStateBuffer; BraceletRom's
+        // keep the fixture's stack away from wThreadStateBuffer; BraceletRom's
         // script wrapper deliberately uses $c2f0 and would overwrite $c2ef.
         var requests = new LinkCollisionRom(game: game);
         try

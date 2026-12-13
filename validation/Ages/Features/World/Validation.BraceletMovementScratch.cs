@@ -22,7 +22,7 @@ public sealed partial class ValidationRoot
             _currentRoom.SetPositionTileAndCollision(new(120, 88), 0x10, 15, 0);
             _player.WarpTo(new(120, 106));
             _player.Face(Vector2I.Up);
-            // Approach the pot on clear floor, then pull and lift normally.
+            // approach the pot on clear floor, then pull and lift normally.
             StepGameplayUpdates(8, Vector2.Up, batched: batch);
             StepGameplayUpdates(1, Vector2.Zero, ["attack"], ["attack"], batch);
             StepGameplayUpdates(11, Vector2.Down, ["attack"], batched: batch);

@@ -89,7 +89,7 @@ public sealed class SingleTileChangeDatabase
     {
         0xf0 => !save.IsLinkedGame,
         0xf1 => save.IsLinkedGame,
-        // The source comment describes this as an unlinked completion row;
+        // the source comment describes this as an unlinked completion row;
         // executed code tests GLOBALFLAG_FINISHEDGAME directly.
         0xf2 => save.HasFinishedGame,
         _ => (save.GetRoomFlags(group, room) & mask) != 0

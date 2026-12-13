@@ -20,7 +20,7 @@ public sealed partial class ValidationRoot
             while (screen.Selection.Id != 0x32 || screen.Selection.SubId != subId) screen.MoveObject(1);
             FailIf(!screen.Selection.Supported || screen.GetNode<TextureRect>("Preview").Texture is null || entities.Random.Calls != calls,
                 "Both native Keese variants must have scoped previews without constructing another actor or consuming RNG.");
-            // Category -> Y; keep the native flyer forty pixels from the safe floor.
+            // category -> Y; keep the native flyer forty pixels from the safe floor.
             for (int field = 0; field < 3; field++) screen.MoveVertical(1);
             int direction = player.Position.Y <= 80 ? 1 : -1;
             for (int step = 0; step < 5; step++) screen.MoveHorizontal(direction);
@@ -170,7 +170,7 @@ public sealed partial class ValidationRoot
         FailIf(actor.Health != 9 || actor.NativeHitPending, "An enabled explosion must not dispatch while the shared debug menu owns pause.");
         app.Step(1,Vector2.Zero,held:["debug_object_spawner"],pressed:["debug_object_spawner"],batched:batched);
         app.Step(1,Vector2.Zero,batched:batched);
-        // Both native Keese Bomb columns select effect $0a / ENEMYDMG_08: $1a invincibility.
+        // both native Keese Bomb columns select effect $0a / ENEMYDMG_08: $1a invincibility.
         FailIf(actor.Health != 7 || !actor.NativeHitPending || actor.InvincibilityCounter != 0x1a,
             $"{root._gameplaySession!.Rooms.SaveData.Game}: native Bomb row must damage Keese once and publish deferred hit/invincibility in the actual post-object scan; got health={actor.Health}, pending={actor.NativeHitPending}, invincibility=${actor.InvincibilityCounter:x2}, position={actor.Position}, explosion={position}.");
         app.Step(1,Vector2.Zero,batched:batched);
@@ -222,7 +222,7 @@ public sealed partial class ValidationRoot
                 $"{rooms.SaveData.Game}: the actual enemy-death outcome must reach the shared session's Maple/lifetime counters exactly once, including uncounted room enemies.");
             Vector2 puffPosition = puff!.Position;
             var random = entities.Random.CaptureState();
-            // Both ROMs: enemy row $32=$ae; probability5 accepts roll$2b;
+            // both ROMs: enemy row $32=$ae; probability5 accepts roll$2b;
             // set$0e index$00 is HEART. Native RNG $04/$0d -> $2b/$27 -> $a0/$75.
             entities.Random.RestoreState(random with { Rng1 = 4,Rng2 = 0x0d });
             int calls = entities.Random.Calls;

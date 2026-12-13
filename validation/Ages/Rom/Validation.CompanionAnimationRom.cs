@@ -22,7 +22,7 @@ public sealed partial class ValidationRoot
                     FailIf(animation.CurrentParameter != rom[0xd121] || CompanionField<int>(animation, "_frameCounter") != rom[0xd120],
                         $"Companion ${id:x2} animation ${index:x2}, update {tick}: native parameter/counter=${rom[0xd121]:x2}/{rom[0xd120]}, runtime=${animation.CurrentParameter:x2}/{CompanionField<int>(animation, "_frameCounter")}.");
                     if (rom[0xd121] == 0xff || id == 0x0d && index >= 0x17 && (rom[0xd121] & 0x80) != 0)
-                        break; // Handler consumes terminal pose and leaves this stream.
+                        break; // handler consumes terminal pose and leaves this stream.
                     animation.Advance();
                     rom.Call(0x2aef, objectPage: 0xd1); // specialObjectAnimate
                 }

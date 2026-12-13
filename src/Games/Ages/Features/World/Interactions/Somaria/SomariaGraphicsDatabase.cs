@@ -24,7 +24,7 @@ internal sealed class SomariaGraphicsDatabase
             var graphic = new SomariaGraphic(row.RequiredString(2), row.HexByte(3), row.HexByte(4),
                 row.HexByte(5), new(row.Decimal(7, 0, 15), row.Decimal(6, 0, 15)),
                 row.HexByte(8), row.HexByte(9), row.RequiredString(10), row.RequiredString(11));
-            // Parse eagerly so malformed OAM cannot remain hidden until item use.
+            // parse eagerly so malformed OAM cannot remain hidden until item use.
             _ = OracleGraphicsCache.GetAnimationDefinition(graphic.Animation);
             (index < 8 ? _weapon : _block)[animation] = graphic;
         }
@@ -36,7 +36,7 @@ internal sealed class SomariaGraphicsDatabase
         : throw new ArgumentOutOfRangeException(nameof(animation));
 }
 
-// Collision attributes describe itemLoadAttributesAndGraphics, before the
+// collision attributes describe itemLoadAttributesAndGraphics, before the
 // block's phase-in handler enables collisions and reduces its radii.
 internal readonly record struct SomariaGraphic(string Sprite, int TileBase, int OamFlags,
     int InitialCollision, Vector2I InitialRadius, int Damage, int Health, string Animation, string Source);

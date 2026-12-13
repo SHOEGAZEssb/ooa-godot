@@ -56,7 +56,7 @@ internal static class StaticObjectState
             Write(memory, new(slot, type, room, memory.ReadWramByte(actorAddress + 1), memory.ReadWramByte(actorAddress + 2),
                 memory.ReadWramByte(actorAddress + 0x0b), memory.ReadWramByte(actorAddress + 0x0d), "bank0.s:objectSaveAsStaticObject"));
             memory.SetWramByte(actorAddress + 0x16, (byte)(at & 0xff)); memory.SetWramByte(actorAddress + 0x17, (byte)(at >> 8));
-            return true; // The final two static bytes retain their previous values.
+            return true; // the final two static bytes retain their previous values.
         }
         return false;
     }
@@ -83,7 +83,7 @@ internal static class StaticObjectState
                 yield return new(slot, type, room, memory.ReadWramByte(at + 2), memory.ReadWramByte(at + 3),
                     memory.ReadWramByte(at + 4), memory.ReadWramByte(at + 5), $"staticObjects.parseStaticObjects:wStaticObjects+${slot * 8:x2}");
             }
-            // Native @end bypasses @noMatch's boundary test, including the final slot.
+            // native @end bypasses @noMatch's boundary test, including the final slot.
             low = (low + 8) & 0xff;
         }
         throw new NotSupportedException("staticObjects.parseStaticObjects: native matching records cycle around the entire $cd page.");

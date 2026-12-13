@@ -17,7 +17,7 @@ public sealed partial class ValidationRoot
 
     private void SeedHeartRingVehicle(SomariaRom rom, int ring)
     {
-        // Declared 24-bit boundary: no full 512/768-pixel playthrough needed.
+        // declared 24-bit boundary: no full 512/768-pixel playthrough needed.
         int value = ((ring == 0x13 ? 2 : 3) << 16) - 1;
         HeartRingDistanceField.SetValue(_player, value);
         rom.Word(0xcc53, value); rom[0xcc55] = (byte)(value >> 16);
@@ -56,13 +56,13 @@ public sealed partial class ValidationRoot
             var seed = _random.CaptureState();
             var rom = new SomariaRom(_saveData, seed, _currentRoom, 1, 72, 64)
                 { CompanionDispatchEnabled = true };
-            // Existing native initialized species/rider boundary. Every later
+            // existing native initialized species/rider boundary. Every later
             // update executes species, real Link dispatch and post-object copy.
             for (int address = 0xd000; address < 0xd040; address++) rom[address] = mounted[address];
             for (int address = 0xd100; address < 0xd140; address++) rom[address] = mounted[address];
             rom[0xcc2c] = 0xd1; rom[0xcc96] = 1; rom[0xccaa] = 0xff;
             rom[0xcc21] = rom[0xcc22] = 40; rom[0xcc23] = 1;
-            // Declared retained Link fractions differ from the companion's.
+            // declared retained Link fractions differ from the companion's.
             typeof(Player).GetField("_precisePosition", BindingFlags.Instance | BindingFlags.NonPublic)!
                 .SetValue(_player, _player.PrecisePosition + new Vector2(0.25f, 0.5f));
             rom[0xd00c] = 0x40; rom[0xd00a] = 0x80;

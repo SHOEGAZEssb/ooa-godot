@@ -45,7 +45,7 @@ public sealed partial class ValidationRoot
             int contacts = 0;
             var observer = new CollisionRomObserver(() =>
             {
-                // Target AI publishes the declared geometry/status inputs.
+                // target AI publishes the declared geometry/status inputs.
                 // The original scan owns ordered weapon versus Link contact,
                 // health, var2a, signed invincibility and recoil publications.
                 native.ClearObjects();
@@ -90,7 +90,7 @@ public sealed partial class ValidationRoot
             var cues = _sound.AttachPlayRequestAudit();
             for (int repeat = 0; repeat < 2; repeat++)
             {
-                // Facing up starts at source arc$02: Y+$02, X+$13.
+                // facing up starts at source arc$02: Y+$02, X+$13.
                 target.Position = _player.Position + new Vector2(19, 2);
                 target.Health = 40; target.InvincibilityCounter = 0;
                 StepGameplayUpdates(1, Vector2.Zero, ["attack"], ["attack"], afterUpdate: Compare);

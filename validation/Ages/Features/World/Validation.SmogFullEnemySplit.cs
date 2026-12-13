@@ -14,7 +14,7 @@ public sealed partial class ValidationRoot
             _entities.Clear();
             _player.WarpTo(new(24, 24));
             var intro = _entities.Spawn<SmogCharacter>(new SmogEnemySpawn(new(72, 72), 0));
-            // Isolate the terminal intro update without navigating its text.
+            // isolate the terminal intro update without navigating its text.
             intro.UpdateIntro(false, _ => { }, (_, _) => { }, _ => { }, () => { }, () => 0);
             typeof(SmogCharacter).GetProperty("Counter2", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(intro, 1);
             var db = new EnemyDatabase(AgesGameContent.AssetRoot);

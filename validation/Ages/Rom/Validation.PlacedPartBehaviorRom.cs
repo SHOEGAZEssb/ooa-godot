@@ -12,7 +12,7 @@ public sealed partial class ValidationRoot
             ReinitializeGameplayForValidation();
             var seed = _random.CaptureState();
             LoadValidationRoom(test.Group, test.Room);
-            // Keep the real placed PARTs while isolating their update/RNG
+            // keep the real placed PARTs while isolating their update/RNG
             // contract from unrelated room interactions and Link behavior.
             var parts = Enumerable.Range(0, 16).Select(_entities.PartSlots.Resolve).Where(entity => entity is not null).ToArray();
             foreach (var entity in _entities.EntityAdapters<IRoomEntity>().Where(entity => !parts.Contains(entity)).ToArray())
@@ -23,7 +23,7 @@ public sealed partial class ValidationRoot
             var frontend = SomariaPrivate<FrontendRom>(native, "_rom");
             native[0xcc05] = 2; native[0xcd00] = 1;
             frontend.Call(0x55b7, 0x12);
-            native[0xd024] = 0; // No declared Link collision during roaming.
+            native[0xd024] = 0; // no declared Link collision during roaming.
             if (freeSlots >= 0)
             {
                 for (int index = 0; index < 14 - freeSlots; index++)
@@ -55,7 +55,7 @@ public sealed partial class ValidationRoot
                             fire.YFixed != native.Word(address + 10) || fire.SpeedYFixed != native.Word(address + 16) ||
                             fire.Visible != ((native[address + 26] & 0x80) != 0),
                             $"PART$23 slot${slot:x2} state/timer/fixed gravity/visibility differs at update {updates}.");
-                        // Independent clean-US OAM pointer table for the
+                        // independent clean-US OAM pointer table for the
                         // three-frame fire loop, including invisible emitters.
                         int table = 0x5bc52 + fire.CurrentFrame * 2;
                         var rom = ValidationRom.LoadCleanUs().Span;
@@ -69,7 +69,7 @@ public sealed partial class ValidationRoot
                             fairy.Angle != native[address + 9] || fairy.CollisionZ != unchecked((sbyte)native[address + 15]) ||
                             fairy.PrecisePosition != new Vector2(native.Word(address + 12) / 256f, native.Word(address + 10) / 256f),
                             $"PART$28 slot${slot:x2} state/timer/angle/fixed XY/Z differs at update {updates}.");
-                        // Clean-US part28OamDataPointers at ROM $5bcb2;
+                        // clean-US part28OamDataPointers at ROM $5bcb2;
                         // both animations are held poses, differing in X flip.
                         int table = 0x5bcb2 + fairy.CurrentAnimation * 2;
                         var rom = ValidationRom.LoadCleanUs().Span;
@@ -84,10 +84,10 @@ public sealed partial class ValidationRoot
             void Step(int count) => StepGameplayUpdates(count, Vector2.Zero, batched: batched, afterUpdate: Compare);
             var orphans = ValidationNodeLifetime.OrphanIds().ToHashSet();
             _dialogue.ShowGameplayMessage("Placed PART initialization gate", 100); native[0xcba0] = 1;
-            Step(1); // State zero is admitted even under text.
-            Step(2); // Initialized handlers now freeze without flight/emission.
+            Step(1); // state zero is admitted even under text.
+            Step(2); // initialized handlers now freeze without flight/emission.
             _dialogue.Close(); native[0xcba0] = 0;
-            Step(1); // First flight selection or child allocation on release.
+            Step(1); // first flight selection or child allocation on release.
             if (freeSlots >= 0)
             {
                 FailIf(_entities.Entities<FallingFireRoomEntity>().Count != 2 + freeSlots ||
@@ -107,7 +107,7 @@ public sealed partial class ValidationRoot
             Step(3);
             _runtimeState.SetWramByte(AgesWramAddress.wDisabledObjects, 0);
             native[AgesWramAddress.wDisabledObjects] = 0;
-            Step(320); // Repeated emission/deletion and multiple bounded flight selections.
+            Step(320); // repeated emission/deletion and multiple bounded flight selections.
             LoadValidationRoom(test.Group, test.Room);
             for (int slot = 0; slot < 2; slot++)
                 FailIf(_runtimeState.ReadWramByte(0xd087 + slot * 0x100) != 0,

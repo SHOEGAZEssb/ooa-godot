@@ -10,11 +10,8 @@ internal enum EnemyPlacementEntryKind
 }
 
 /// <summary>
-/// Inputs consumed by checkPositionValidForEnemySpawn. Ordinary scrolling
-/// excludes the three metatile rows or columns at Link's incoming edge; a
-/// packed warp destination excludes the surrounding 5x5-metatile square.
-/// Scrolling also retains Link's final packed position for the destination
-/// room's replaceShutterForLinkEntering pass.
+/// Spawn exclusion covers three incoming edge rows or columns on scroll and a 5x5 square on warp. Retain
+/// the final packed position for entry shutters.
 /// </summary>
 internal readonly record struct EnemyPlacementContext(
     EnemyPlacementEntryKind Kind,

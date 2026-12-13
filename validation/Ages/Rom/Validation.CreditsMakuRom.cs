@@ -18,7 +18,7 @@ public sealed partial class ValidationRoot
             var seed=_random.CaptureState();var rom=new SomariaRom(_saveData,seed,_currentRoom,0,0,0)
                 {CompanionDispatchEnabled=true,NativeGameKeysEnabled=true,PostObjectCollisionsEnabled=false};
             rom.InitializeLinkGameplay();rom.EnableVramDma();var menu=rom.CreateMenuView();menu.LoadHudGraphics();menu.LoadRoomGraphics();
-            // The preceding fullscreen scene clears WRAM1, including the
+            // the preceding fullscreen scene clears WRAM1, including the
             // disabled Link object's state/animation bytes, not only enabled.
             for(int address=0xd000;address<0xd080;address++)rom[address]=0;
             rom[0xcc03]=1;rom[0xcd16]=0;rom[0xcd17]=0xd0;
@@ -89,7 +89,7 @@ public sealed partial class ValidationRoot
                         foreach(var part in frame.Parts)
                         {
                             int nativeY=bytes[at++],nativeX=bytes[at++],tile=bytes[at++]+rom[0xd01d],flags=bytes[at++]^rom[0xd01c];
-                            // The shared renderer addresses the imported Link
+                            // the shared renderer addresses the imported Link
                             // sheet directly; native VRAM bank1 is resolved here.
                             FailIf(part.Y!=nativeY||part.X!=nativeX||(part.Flags&~8)!=(flags&~8),$"Credits Link OAM update{update} pointer${pointer:x4}: port{part.Y},{part.X},${part.Flags:x2}/ROM{nativeY},{nativeX},${flags:x2} (objectflags${rom[0xd01c]:x2}).");
                             using var image=renderer.CellTexture(frame,part).GetImage();

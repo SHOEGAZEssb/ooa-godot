@@ -183,7 +183,7 @@ internal sealed class GashaSpotDatabase
         SpotRecord spot,
         long animationTick)
     {
-        // Only the clean US Ages handler rewrites wRoomLayout. Seasons retains
+        // only the clean US Ages handler rewrites wRoomLayout. Seasons retains
         // the final VRAM frame and cleared collisions until the room reloads.
         if (spot.ReplacementTile >= 0)
             room.CompleteGashaHarvest(spot.TreeTopLeft, (byte)spot.ReplacementTile, animationTick);

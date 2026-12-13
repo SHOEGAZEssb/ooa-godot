@@ -5,7 +5,7 @@ public sealed partial class ValidationRoot
 {
     private void ApproachRoom3f8Npc(int x, bool batched)
     {
-        // Begin on the house's lower floor, then use the real collision loop.
+        // begin on the house's lower floor, then use the real collision loop.
         _player.WarpTo(new Vector2(x, 0x68));
         FailIf(_rooms.CurrentRoom.IsSolid(_player.Position) || _entities.BlocksLink(_player.Position),
             $"3:f8 approach X=${x:x2} starts in an obstacle.");
@@ -199,7 +199,7 @@ public sealed partial class ValidationRoot
                 // createRingTreasure sets bit 6 on the unappraised ring byte.
                 _inventory.UnappraisedRingAt(rings) != 0x6f,
                 $"Plen must award one unappraised SPIN_RING $2f and set DONE $71: done={_saveData.HasGlobalFlag(GlobalFlag.DonePlenSecret)}, rings={_inventory.UnappraisedRingCount}/{rings}, ring=${_inventory.UnappraisedRingAt(rings):x2}, text={_dialogue.CurrentMessage}.");
-            // The wait was installed in the grant update, then frozen by text.
+            // the wait was installed in the grant update, then frozen by text.
             _dialogue.Close();
             StepGameplayUpdates(29, Vector2.Zero, batched: batched);
             FailIf(_dialogue.IsOpen || !plen.BlocksGameplay,

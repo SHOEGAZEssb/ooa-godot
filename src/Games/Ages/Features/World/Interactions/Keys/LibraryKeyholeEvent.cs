@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-// Original shared miscPuzzles_subid13 dispatch; invisible $90 is allocated
+// original shared miscPuzzles_subid13 dispatch; invisible $90 is allocated
 // by the entity manager, while this owner runs its script and modal lifetime.
 internal sealed class LibraryKeyholeEvent : RoomCutsceneCommandHost, IRoomEntryEvent
 {
@@ -70,7 +70,7 @@ internal sealed class LibraryKeyholeEvent : RoomCutsceneCommandHost, IRoomEntryE
         else Context.Sound.PlaySound(music);
     }
 
-    public override void ScriptEnded() { } // Native $90 ignores carry and retains its physical slot.
+    public override void ScriptEnded() { } // native $90 ignores carry and retains its physical slot.
 
     public override void RunNativeHandler(string handler)
     {

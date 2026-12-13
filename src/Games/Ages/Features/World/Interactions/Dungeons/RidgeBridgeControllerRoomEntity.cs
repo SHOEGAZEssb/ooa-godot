@@ -39,7 +39,7 @@ internal sealed partial class RidgeBridgeControllerRoomEntity : DungeonMechanicR
     {
         if (Finished) return;
         if (!_initialized) { Initialize(); return; }
-        // Parts (including the button) publish wActiveTriggers before this
+        // parts (including the button) publish wActiveTriggers before this
         // interaction. Any bit suffices; allocation failure retries next tick.
         if (_triggers() == 0 || !_freePartSlot()) return;
         spawns.Add(new BridgeSpawnerSpawn(_record.PackedPosition, _record.Parameter,

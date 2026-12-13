@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-// Clean-US roomInitialization.loadRememberedCompanion and interactionCode67.
+// clean-US roomInitialization.loadRememberedCompanion and interactionCode67.
 // The interaction executes its real search, presets, text requests and deletion.
 internal sealed class CompanionSpawnRom
 {

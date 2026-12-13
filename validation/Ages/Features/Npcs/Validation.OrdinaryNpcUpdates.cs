@@ -3,7 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
-    // These owner-level fixtures select through the real router and then run
+    // these owner-level fixtures select through the real router and then run
     // the actor's update slot, where genericNpcScript consumes pressed A.
     // Gameplay/ROM scenarios supply host input through Application instead.
     private static bool SelectOrdinaryNpcAndRunObjectPass(

@@ -1,6 +1,7 @@
 
 namespace Oracles;
 
+/// <summary>Accepts sword deflection before bounce and clears altitude when bouncing.</summary>
 public partial class OctorokRockProjectile
     : TransitionOffsetNode2D, IHostileProjectile, ILinkContactEntity
 {
@@ -8,6 +9,7 @@ public partial class OctorokRockProjectile
     private Texture2D _bounceTexture = null!;
     private HostileProjectileLifecycle _lifecycle = null!;
 
+    /// <inheritdoc/>
     public bool Finished => _lifecycle.Finished;
     bool IHostileProjectile.InitializationPending => State == HostileProjectileState.Initializing;
     internal HostileProjectileState State => _lifecycle.State;
@@ -15,6 +17,7 @@ public partial class OctorokRockProjectile
     internal int Counter => _lifecycle.Counter;
     internal int ZFixed => _lifecycle.ZFixed;
     internal int ElapsedFrames => _lifecycle.ElapsedFrames;
+    /// <inheritdoc/>
     public Rect2 CollisionBounds => _lifecycle.CollisionBounds;
 
     internal void Initialize(
@@ -66,6 +69,7 @@ public partial class OctorokRockProjectile
         DeflectWithSword();
     void ILinkContactEntity.HandleLinkContact(Player player) => _lifecycle.HandleLinkContact(player);
 
+    /// <inheritdoc/>
     public override void _Draw()
     {
         if (Finished)

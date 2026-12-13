@@ -1,10 +1,7 @@
 
 namespace Oracles;
 
-/// <summary>
-/// MENU_INVENTORY and MENU_SAVEQUIT-specific behavior. Their common
-/// wMenuLoadState fade/pause lifecycle is owned by OracleMenuLifecycle.
-/// </summary>
+/// <summary>Handles inventory and save/quit input within the shared menu fade and pause lifecycle.</summary>
 public sealed class InventoryMenuController : IOracleMenuLifecycleClient
 {
 
@@ -172,11 +169,11 @@ public sealed class InventoryMenuController : IOracleMenuLifecycleClient
         {
             bool wasReady = _screen.ItemSubmenuReady;
             _screen.UpdateItemSubmenu(delta);
-            // State 2/substate 1 draws the completed panel and returns;
+            // state 2/substate 1 draws the completed panel and returns;
             // substate 2 cannot consume input until the following update.
             if (!wasReady)
             {
-                // The independent native inventory text thread keeps its
+                // the independent native inventory text thread keeps its
                 // current request scrolling while state 2 expands the panel.
                 _screen.UpdateInventoryText(delta, refreshSelection: false);
                 return;
@@ -187,7 +184,7 @@ public sealed class InventoryMenuController : IOracleMenuLifecycleClient
                 Input.IsActionJustPressed("item"))
             {
                 ConfirmItemSubmenu();
-                _screen.SubmitCursorForUpdate(); // Native confirmation falls through finalizeEquip's cursor draw.
+                _screen.SubmitCursorForUpdate(); // native confirmation falls through finalizeEquip's cursor draw.
                 return;
             }
             int submenuDirections = DirectionInputWithAutofire();
@@ -348,7 +345,7 @@ public sealed class InventoryMenuController : IOracleMenuLifecycleClient
         if (_screen.PageTransitionActive || _screen.ItemSubmenuActive)
             return false;
 
-        // The Select edge selects state 3. Its next dispatch starts the
+        // the Select edge selects state 3. Its next dispatch starts the
         // scroll and requests SND_OPENMENU ($54).
         _screen.BeginNextSubscreen();
         return true;
@@ -540,7 +537,7 @@ public sealed class InventoryMenuController : IOracleMenuLifecycleClient
             // menuStateFadeIntoMenu requests SND_OPENMENU ($54) after the
             // fast fade reaches white, immediately before loading inventory.
             _playSound(SoundId.SndOpenMenu);
-            // The loader's status update precedes runInventoryMenu's tail update.
+            // the loader's status update precedes runInventoryMenu's tail update.
             _loadCommonGraphics();
             _screen.Open();
         }

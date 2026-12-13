@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-// Native INTERAC $6d introduction and $6e rescue actors execute at their
+// native INTERAC $6d introduction and $6e rescue actors execute at their
 // own live INTERACTION slots. cfd0 belongs to the shared WRAM owner.
 internal sealed class PalacePossessionRoomEntity : CutsceneCommandHost, IRoomEntity, IFixedRoomEntity,
     IRoomEntityLifetime, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,

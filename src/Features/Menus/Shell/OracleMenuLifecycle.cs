@@ -1,11 +1,7 @@
 
 namespace Oracles;
 
-/// <summary>
-/// Mirrors bank 2's shared wOpenedMenuType/wMenuLoadState lifecycle. Menu
-/// clients retain their menu-specific code while this class exclusively owns
-/// the fast palette fade and gameplay pause boundary.
-/// </summary>
+/// <summary>Owns the wOpenedMenuType/wMenuLoadState fade and gameplay pause across menu clients.</summary>
 internal sealed class OracleMenuLifecycle : IDisposable
 {
 
@@ -193,7 +189,7 @@ internal sealed class OracleMenuLifecycle : IDisposable
                     break;
 
                 case Phase.Open:
-                    // A long rendered frame may contain both complete 11-update
+                    // a long rendered frame may contain both complete 11-update
                     // fades. Menu-specific input begins on the next rendered
                     // update, matching the ordinary one-update path.
                     return;
@@ -220,7 +216,7 @@ internal sealed class OracleMenuLifecycle : IDisposable
 
     public void Dispose()
     {
-        // Teardown releases ownership without invoking travel, script or save callbacks.
+        // teardown releases ownership without invoking travel, script or save callbacks.
         _owner = null;
         CurrentPhase = Phase.Closed;
         _updates.Reset();

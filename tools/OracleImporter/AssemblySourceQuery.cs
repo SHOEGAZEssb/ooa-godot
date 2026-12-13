@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 
 namespace Oracles.Importer;
 
+/// <summary>Projects source nodes into the PowerShell importer's JSON representation.</summary>
 public static class AssemblySourceQuery
 {
     private static readonly JsonSerializerOptions JsonOptions = new()
@@ -10,6 +11,10 @@ public static class AssemblySourceQuery
         Converters = { new JsonStringEnumConverter() },
     };
 
+    /// <summary>
+    /// Label-scoped queries use active blocks. Unscoped queries retain inactive nodes and match names
+    /// case-insensitively.
+    /// </summary>
     public static IReadOnlyList<AssemblyNodeQueryResult> Select(
         AssemblySourceFile file,
         string command,
@@ -42,6 +47,7 @@ public static class AssemblySourceQuery
         return nodes.Select(ToResult).ToArray();
     }
 
+    /// <summary>Serializes <see cref="Select"/> results with symbolic node kinds.</summary>
     public static string Serialize(
         AssemblySourceFile file,
         string command,
@@ -49,6 +55,7 @@ public static class AssemblySourceQuery
         string? name = null) =>
         JsonSerializer.Serialize(Select(file, command, label, name), JsonOptions);
 
+    /// <summary>Serializes only active nodes starting in the half-open source range.</summary>
     public static string SerializeRange(AssemblySourceFile file, int start, int end) =>
         JsonSerializer.Serialize(file.GetNodesInRange(start, end)
             .Where(node => node.IsActive).Select(ToResult), JsonOptions);
@@ -95,6 +102,7 @@ public static class AssemblySourceQuery
     }
 }
 
+/// <summary>Carries both parsed operands and source coordinates across the JSON boundary.</summary>
 public sealed record AssemblyNodeQueryResult(
     AssemblyNodeKind Kind,
     string Name,

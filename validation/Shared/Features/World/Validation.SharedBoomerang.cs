@@ -75,7 +75,7 @@ public sealed partial class ValidationRoot
                             {
                                 var rom=ValidationRom.LoadCleanUs(game);
                                 var vram=new byte[0x1000];
-                                // Clean-US spr_boomerang uploads and the executed item's live OAM pointer.
+                                // clean-US spr_boomerang uploads and the executed item's live OAM pointer.
                                 rom.Span.Slice((game==OracleGame.Ages?0x6ada0:0x6ad40)+item.SubId*0x40,0x40).CopyTo(vram);
                                 int oam=(game==OracleGame.Ages?0x13:0x12)*0x4000+(native.Word(child+0x1e)&0x3fff);
                                 CheckNativeOamTexture(rom,vram,oam,visual.CurrentTexture,new(-16,-16),native[child+0x1c]&7,false,

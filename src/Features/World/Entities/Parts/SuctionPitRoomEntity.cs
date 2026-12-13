@@ -43,7 +43,7 @@ internal sealed partial class SuctionPitRoomEntity : TransitionOffsetNode2D,
         int y = OracleObjectPosition.HighByte(contactPosition.Y);
         int x = OracleObjectPosition.HighByte(contactPosition.X);
         int linkY = y, linkX = x;
-        // The offsets are cumulative and visited in reverse physical order.
+        // the offsets are cumulative and visited in reverse physical order.
         // Do not replace them with independent probes around the foot tile.
         int probeEnd = player.RaftRideActive ? 10 : 5;
         for (int index = probeEnd - 1; index >= probeEnd - 5; index--)

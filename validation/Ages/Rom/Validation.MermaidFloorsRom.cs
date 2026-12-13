@@ -22,7 +22,7 @@ public sealed partial class ValidationRoot
             { active.Remove(actor); free.Invoke(_entities, [actor]); }
             var changer = _entities.Entities<FloorColorChangerRoomEntity>().Single();
             var toggle = _entities.Entities<ToggleFloorRoomEntity>().Single();
-            // Source layout: red controller$57, surrounding red floor$9d.
+            // source layout: red controller$57, surrounding red floor$9d.
             FailIf(_currentRoom.Layout[0x57] != 0xad || _currentRoom.Layout[0x67] != 0x9d,
                 "Mermaid colored floor lost its original control and southern approach tiles.");
             _player.WarpTo(new(120, 104)); _player.Face(Vector2I.Up);

@@ -42,7 +42,7 @@ internal sealed class EnemySwordRoomEntity : IRoomEntity, IFixedRoomEntity, IRoo
     private void UpdatePart()
     {
         if (Finished) return;
-        if (!_initialized) _healthCleared = false; // Common state-zero property reload.
+        if (!_initialized) _healthCleared = false; // common state-zero property reload.
         else if (_invincibility != 0) _invincibility += _invincibility > 0 ? -1 : 1;
         if (_pendingBumpSource is not null || _healthCleared)
         {
@@ -51,7 +51,7 @@ internal sealed class EnemySwordRoomEntity : IRoomEntity, IFixedRoomEntity, IRoo
             _parent.ApplyBladeBump(_invincibility, _knockbackAngle, _knockback);
             _pendingBumpSource = null;
         }
-        // State 0 goes directly to position setup; subsequent updates check
+        // state 0 goes directly to position setup; subsequent updates check
         // relatedObj1.var30, health, stun and var3f before enabling collision.
         // The part reads parent health and var30; the body's collision-enable
         // bit is not a gate (the Switch Hook clears it while holding the body).
@@ -59,7 +59,7 @@ internal sealed class EnemySwordRoomEntity : IRoomEntity, IFixedRoomEntity, IRoo
         _initialized = true;
         _node.Position = _parent.EnemySwordPosition;
         _bounds = _parent.EnemySwordCollisionBounds;
-        // The part never decrements its knockback byte. Only the parent
+        // the part never decrements its knockback byte. Only the parent
         // advances the copy in its own ENEMY pass.
     }
 

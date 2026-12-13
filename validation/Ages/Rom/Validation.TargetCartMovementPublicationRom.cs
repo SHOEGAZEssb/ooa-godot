@@ -46,7 +46,7 @@ public sealed partial class ValidationRoot
             Seed(); Step(10);
             _dialogue.ShowMessage("Target crystal hold.", _player.Position.Y); native[0xcba0] = 1;
             Step(3); _dialogue.Close(); native[0xcba0] = 0;
-            Step(94); // Exercise both $20 and subsequent $40 counter reversals.
+            Step(94); // exercise both $20 and subsequent $40 counter reversals.
             _runtimeState.SetWramByte(0xcfdf, 1); native[0xcfdf] = 1; Step(3);
             FailIf(configuration != 0 && movements < 100 || crystal.Finished != (subId < 5),
                 "Target crystal fixture must exercise both turns and the source subid<$05 stop distinction.");

@@ -18,7 +18,7 @@ public sealed partial class ValidationRoot
             var rom = new MenuRom(_saveData, _currentRoom);
             rom.EnableVramDmaTransfers(); rom.LoadHudGraphics(); rom.LoadRoomTileset(); rom.LoadRoomGraphics();
             if (mode == 2) rom.LoadDungeon(2);
-            // A previous textbox can replace only BG1. Distinct primary and
+            // a previous textbox can replace only BG1. Distinct primary and
             // mixed vectors expose preserving that slot in the dungeon header
             // and restoring it after the full present/past map replacement.
             int[] retained = [0x001f, 0x03e0, 0x7c00, 0x294a];

@@ -108,7 +108,7 @@ public partial class MapleDroppedItem : TransitionOffsetNode2D, ITerrainShadowSo
         }
         if (_attachmentPending)
         {
-            // Unlike PART_ITEM_DROP, each JUST_HIT visit explicitly clears
+            // unlike PART_ITEM_DROP, each JUST_HIT visit explicitly clears
             // substate, so repeated effect$24 contacts recache the live slot ID.
             _attachmentPending = false; _state = MapleDroppedItemState.Attached; _carrierId = null; _hasCarrierSubid = true;
         }
@@ -155,7 +155,7 @@ public partial class MapleDroppedItem : TransitionOffsetNode2D, ITerrainShadowSo
                 QueueRedraw();
                 return;
             case MapleDroppedItemState.MapleReady:
-                // The companion writes var03 bit7 before Link/ITEM/ENEMY.
+                // the companion writes var03 bit7 before Link/ITEM/ENEMY.
                 // Only this later PART visit performs partDelete, retaining
                 // the physical slot through intermediate checked producers.
                 if (_mapleRetirementRequested) Finish();
@@ -204,7 +204,7 @@ public partial class MapleDroppedItem : TransitionOffsetNode2D, ITerrainShadowSo
         if (_encounter.ObjectsDisabled) return; // @linkCollectedItem retains status while bit0 is set.
         _encounter.LinkScore =
             (_encounter.LinkScore + _record.Value) & 0xff;
-        // Heart Piece createTreasure is checked. Its source score addition
+        // heart Piece createTreasure is checked. Its source score addition
         // precedes admission and repeats on failure; retain this PART to retry.
         if (_collected(_record, player)) Finish();
     }
@@ -270,6 +270,7 @@ public partial class MapleDroppedItem : TransitionOffsetNode2D, ITerrainShadowSo
         QueueRedraw();
     }
 
+    /// <inheritdoc/>
     public override void _Draw()
     {
         if (!Finished)
@@ -304,7 +305,7 @@ public partial class MapleDroppedItem : TransitionOffsetNode2D, ITerrainShadowSo
         if (Position == target)
         {
             _state = MapleDroppedItemState.MapleRising;
-            _speedZ = -0x40; // Arrival retains the item's current Z.
+            _speedZ = -0x40; // arrival retains the item's current Z.
         }
         QueueRedraw();
     }

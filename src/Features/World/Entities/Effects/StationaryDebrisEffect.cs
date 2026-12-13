@@ -2,9 +2,8 @@
 namespace Oracles;
 
 /// <summary>
-/// Stationary INTERAC_PUFF $05 / INTERAC_SNOWDEBRIS $09. State 0 initializes graphics and conditionally requests
-/// its ID-table sound; later updates run animation 0 and delete one update
-/// after its terminal bit-$80 animation parameter becomes active.
+/// INTERAC_PUFF $05 and INTERAC_SNOWDEBRIS $09 request sound at setup and delete one update after
+/// animation bit $80.
 /// </summary>
 internal partial class StationaryDebrisEffect : FixedEffectNode2D, INativeInteractionTiming
 {
@@ -84,7 +83,7 @@ internal partial class StationaryDebrisEffect : FixedEffectNode2D, INativeIntera
             return;
         }
 
-        // Subid bit 0 uses (wFrameCounter XOR the interaction slot page) bit
+        // subid bit 0 uses (wFrameCounter XOR the interaction slot page) bit
         // 0. Neither effect age nor the spawning owner's slot sets this phase.
         if (Flickers)
             Visible = (((_frameCounter ?? throw new InvalidOperationException(

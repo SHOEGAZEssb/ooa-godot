@@ -29,7 +29,7 @@ public sealed partial class ValidationRoot
         Step();FailIf(!_dialogue.IsOpen || _player.Position!=before,"Defeated Moblin TX_2f1b missing after the native wait.");
         var position=king.Actor.Position;Step(9);
         FailIf(king.Actor.Position!=position || _entities.RuntimeState.ReadWramByte(0xcfd0)!=0,"Defeated Moblin must not release or move followers during TX_2f1b.");
-        // Cancelling before the reward leaves the persistent replay gate clear.
+        // cancelling before the reward leaves the persistent replay gate clear.
         _dialogue.Close();LoadValidationRoom(0,0x19);Step();
         FailIf(sequence.HasState || _player.CutsceneControlled || _saveData.HasRoomFlag(0,9,0x40),"Defeated Moblin cancellation leaked controls or completed the message.");
         LoadValidationRoom(0,9);_player.WarpTo(new Vector2(0x58,0x48));

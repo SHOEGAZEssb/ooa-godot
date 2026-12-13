@@ -50,7 +50,7 @@ public sealed partial class ValidationRoot
             rom[0xd100] = 3; rom[0xd101] = 0x0a;
             rom[0xd108] = (byte)direction; rom[0xd109] = (byte)(direction * 8);
             rom[0xd10b] = 72; rom[0xd10d] = 88;
-            // Execute state0 separately: it clears Pegasus before the first
+            // execute state0 separately: it clears Pegasus before the first
             // Link update. The tested activation occurs on an initialized cart.
             rom.UpdateGameplay(0, 0, 0xff, _entities.FrameCounter);
             MinecartValidationView.CopyMountedBodyFromRom(_entities, rom);

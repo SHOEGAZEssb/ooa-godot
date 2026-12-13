@@ -58,7 +58,7 @@ internal sealed partial class StatueEyeball : TransitionOffsetNode2D
         int direction = (angle >> 2) & 0x07;
         SetLookingDirection(direction);
 
-        // Subid $02 keeps interactionInitGraphics' default animation $04.
+        // subid $02 keeps interactionInitGraphics' default animation $04.
         // Direction is represented solely by moving that fixed eye around
         // the tile; selecting animations $00-$07 double-applies the OAM
         // offset and is only correct for subid $00.

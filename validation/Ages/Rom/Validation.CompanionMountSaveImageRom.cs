@@ -6,7 +6,7 @@ public sealed partial class ValidationRoot
 {
     private void CompareCompanionMountSaveImageRom(CompanionRom companion)
     {
-        // Execute fileManagement.saveFile independently after the actual mount
+        // execute fileManagement.saveFile independently after the actual mount
         // loop. Only its shared coordinate bytes are compared here; save menu
         // decisions and saved-game spawn initialization have separate scenarios.
         var native = new FrontendRom();

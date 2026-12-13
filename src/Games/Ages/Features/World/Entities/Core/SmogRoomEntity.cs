@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-// Native room scheduling and allocation use the shared owners; collision
+// native room scheduling and allocation use the shared owners; collision
 // interfaces preserve the post-object item-before-Link scan.
 internal sealed class SmogRoomEntity(SmogCharacter actor, SmogCollisionDatabase data, Action<int> sound, SmogRoomEnvironment? world = null)
     : RoomEntityAdapter<SmogCharacter>(actor, actor.SetTransitionDrawOffset, NativeObjectPool.Enemy),

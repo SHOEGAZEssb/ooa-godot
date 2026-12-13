@@ -164,7 +164,7 @@ internal sealed partial class PincerCharacter : EnemyCharacter,ITerrainShadowSou
                 return;
             case Extend:
                 UpdatePosition();
-                // The limit is exclusive. The hold keeps the last position below it.
+                // the limit is exclusive. The hold keeps the last position below it.
                 if (Extended + _profile.ExtendStep < _profile.ExtendLimit)
                 {
                     Extended += _profile.ExtendStep;

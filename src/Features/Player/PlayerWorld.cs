@@ -1,8 +1,10 @@
 
 namespace Oracles;
 
-// Content bindings supply interactions and transitions; movement and combat
-// share the same room, save, collision and entity owners.
+/// <summary>
+/// Shares room, save, collision and entity owners across movement and combat. Games bind interactions and
+/// transitions.
+/// </summary>
 public abstract class PlayerWorld
 {
     private InteractableTileDatabase? _interactableTilesSourceCache;
@@ -207,7 +209,7 @@ public abstract class PlayerWorld
     }
     public TerrainInfo GetTerrainAtPosition(Vector2 position) => _rooms.CurrentRoom.GetTerrainInfo(position);
     public int ActiveRoomGroup => _rooms.ActiveGroup;
-    // link.s:linkState01 gates normal Link with $81, independently of other categories.
+    /// <summary>linkState01 checks wDisabledObjects mask $81 independently of other categories.</summary>
     public virtual bool MovementDisabled => (_entities.RuntimeState.ReadField("wDisabledObjects") & 0x81) != 0 ||
         _entities.PlayerMovementDisabled;
     public virtual bool PlayerContactDisabled => _entities.PlayerContactDisabled;
@@ -272,7 +274,7 @@ public abstract class PlayerWorld
                 break;
             case 4:
             case 5:
-                // Chest/sign A handling belongs to TryInteract. Without A,
+                // chest/sign A handling belongs to TryInteract. Without A,
                 // these source handlers return without touching $cc6a.
                 break;
             case 6:

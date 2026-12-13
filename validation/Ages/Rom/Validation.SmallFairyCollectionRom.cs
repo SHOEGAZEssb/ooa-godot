@@ -29,7 +29,7 @@ public sealed partial class ValidationRoot
                 var fairy = (SmallFairyRoomEntity)_entities.PartSlots.Resolve(0)!;
                 foreach (var entity in _entities.EntityAdapters<IRoomEntity>().Where(entity => !ReferenceEquals(entity, fairy)).ToArray())
                     _entities.RetireEntity(entity);
-                // Actual source fairy at $45, approached from the original
+                // actual source fairy at $45, approached from the original
                 // floor to its left. No collision geometry is replaced.
                 Vector2 start = new(64, 72);
                 _player.WarpTo(start); _player.Face(Vector2I.Right);
@@ -37,7 +37,7 @@ public sealed partial class ValidationRoot
                 var native = new SomariaRom(_saveData, seed, _currentRoom, 1, 64, 72) { HostilePartsEnabled = true };
                 var frontend = SomariaPrivate<FrontendRom>(native, "_rom");
                 native[0xcc05] = 2; native[0xcd00] = 1; frontend.Call(0x55b7, 0x12);
-                native[0xd1c0] = 0; // Isolate one real placement, retaining its slot/position.
+                native[0xd1c0] = 0; // isolate one real placement, retaining its slot/position.
                 native.InitializeLinkGameplay();
                 int updates = 0;
                 bool attached = false;
@@ -80,7 +80,7 @@ public sealed partial class ValidationRoot
                     $"Small fairy mode={mode}, ring=${ring:x2}, repeat={repeat}, batch={batched}: source completion not reached; " +
                     $"finished={fairy.Finished}, attached={attached}, cancelled={cancelled}, Link={_player.Position}, fairy={fairy.PrecisePosition}.");
                 Step(4);
-                // Finish the carrier before repeating through actual room entry.
+                // finish the carrier before repeating through actual room entry.
                 Step(80);
                 FailIf(_inventory.HealthQuarters != (mode >= 4 ? 4 : ring == 0xff ? 28 : 52),
                     "Small fairy must grant exactly $18/$30 health, or no treasure after carrier cancellation.");

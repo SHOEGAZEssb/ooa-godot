@@ -76,7 +76,7 @@ public sealed partial class ValidationRoot
                 update++;
             }
             void Step(int count) => StepGameplayUpdates(count, Vector2.Zero, batched: batched, afterUpdate: Compare);
-            // State zero is admitted under text. Shock completion falls
+            // state zero is admitted under text. Shock completion falls
             // through animation setup into another timer and angle RNG pair.
             Step(3); frozen = false;
             int initialTimer = parent.Counter2;
@@ -89,7 +89,7 @@ public sealed partial class ValidationRoot
             FailIf(parent.State != 8 || parent.Counter2 is not (60 or 90 or 120 or 150) || parent.CollisionMode != 0x2d,
                 "Bari must restore normal collision and fall through to random timer/angle setup after exactly 60 electric updates.");
             Step(parent.Counter2 + 60);
-            // Execute the native late-collision handler, supply the same
+            // execute the native late-collision handler, supply the same
             // declared sword to the adapter, and run recoil/splitting through
             // ordinary game updates. Keep Link out of the enemy's hitbox.
             var target = slots.OccupiedSlots().Single(pair => pair.Entity.Node == parent).Entity;
@@ -109,7 +109,7 @@ public sealed partial class ValidationRoot
                 slots.OccupiedSlots().Select(occupied => occupied.Index).Order().SequenceEqual(new[] { 1, 2 }) == false || _entities.RoomEnemyCount != 2 ||
                 _entities.ActiveRoomDefeatBitset != 0,
                 "Bari must allocate two counted Biri in slots $01/$02 before deleting its parent, preserving its kill index without recording a defeat.");
-            Step(96); // The small Biri now nudge toward Link and share RNG.
+            Step(96); // the small Biri now nudge toward Link and share RNG.
             var childTarget = slots.OccupiedSlots().First();
             var child = (BariCharacter)childTarget.Entity.Node;
             rom.HitWithSword(ItemCollisionType.L1Sword, 1, childTarget.Index);
@@ -155,7 +155,7 @@ public sealed partial class ValidationRoot
         void Step(int count) => StepGameplayUpdates(count, Vector2.Zero, batched: true,
             afterUpdate: () => rom.Update(_entities.FrameCounter, _player.Position));
         Step(1);
-        // Declared uncounted reservations execute the native ENEMY_00 stub.
+        // declared uncounted reservations execute the native ENEMY_00 stub.
         // Only slot $01 is free when Bari attempts its two child allocations.
         for (int slot = 2; slot < 16; slot++)
         {
@@ -190,7 +190,7 @@ public sealed partial class ValidationRoot
         StepGameplayUpdates(1, Vector2.Zero, batched: batched);
         StepGameplayUpdates(target.Counter2, Vector2.Zero, batched: batched);
         FailIf(target.State != 9, "Bari contact fixture must reach its source electric state.");
-        // Approach through the room's collision geometry, while the source
+        // approach through the room's collision geometry, while the source
         // shock state holds Bari stationary. Mirror only the collision inputs.
         _player.WarpTo(target.Position.Floor() + Vector2.Down * 32);
         FailIf(_collision.Collides(_player.Position) || _player.OverlapsEnemyCollision(target.CollisionBounds, target.ZFixed >> 8),

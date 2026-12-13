@@ -118,7 +118,7 @@ Write-GeneratedTable(
     (Join-Path $destination 'objects\dive_warps.tsv'),
     $specialWarpRows)
 
-# Vanilla omits duplicate room files. Resolve the labels preceding each
+# vanilla omits duplicate room files. Resolve the labels preceding each
 # m_RoomLayoutData declaration into concrete, address-independent assets.
 function Export-RoomLayouts {
     $aliases = [Collections.Generic.List[string]]::new()

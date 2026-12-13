@@ -57,7 +57,7 @@ public sealed partial class ValidationRoot
                 rom[0xd0a9 + parent.Slot * 256] = rom[0xd0a9 + target.Slot * 256] = 1;
             }
             FailIf(shot.State != 2 || rom[partAt + 4] != 2, "Twinrova charge must launch on the thirtieth PART visit, including state-zero fallthrough.");
-            // Arrange a local intercept on real arena floor. Link stays outside
+            // arrange a local intercept on real arena floor. Link stays outside
             // the target's body; the sword then publishes its normal collision.
             int sign = target.Position.X < 120 ? 1 : -1;
             shot.Position = target.Position.Floor() + new Vector2(sign * 14, 0);

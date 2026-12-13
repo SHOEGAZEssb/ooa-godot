@@ -159,7 +159,7 @@ internal sealed class SpikedBeetleRoomEntity
 
         if (!Entity.FlippedCollision)
         {
-            // Normal mode maps bombs to effect $00 and thrown objects to
+            // normal mode maps bombs to effect $00 and thrown objects to
             // effect $1c. Effect $20 consumes a sword beam without health,
             // invincibility, recoil, or a clink.
             return collision == RoomEntityItemCollision.SwordBeam;

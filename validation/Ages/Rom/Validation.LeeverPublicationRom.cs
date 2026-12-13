@@ -43,7 +43,7 @@ public sealed partial class ValidationRoot
             var source=data.EnemyHandlers.ResolveHandler(0x0b,subid,"leever.s:bounded chase")
                 .CombatSource(0,0,"leever.s:bounded chase");
             var adapter=new LeeverRoomEntity(actor,source,_sound.PlaySound);_entities.EnemySlots.Bind(adapter,1);_entities.AddEntity(adapter);
-            // Keep red's first blocked chase update from retargeting away
+            // keep red's first blocked chase update from retargeting away
             // from its declared wall before the native gate is exercised.
             if(subid==1&&scenario==1)
             {

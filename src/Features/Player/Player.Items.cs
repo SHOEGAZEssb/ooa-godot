@@ -53,7 +53,7 @@ public partial class Player
 
 		if (_nativeForcedMovementSelected || _forcedState08Phase != 0)
 		{
-			// Forced walk/state08 skip checkUseItems. Existing ITEM children
+			// forced walk/state08 skip checkUseItems. Existing ITEM children
 			// still advance; a consumed walk request retains its parents until
 			// state0b initialization on the following Link update.
 			return;
@@ -241,7 +241,7 @@ public partial class Player
 			(Input.IsActionJustPressed("attack") &&
 				!primaryItemInputSuppressed) ||
 			Input.IsActionJustPressed("item");
-		// Satchel selector 2 can allocate beside an existing ParentItem2 or
+		// satchel selector 2 can allocate beside an existing ParentItem2 or
 		// Boomerang. Its $22 state0 clears itself without changing Link's
 		// animation or movement locks, so it remains usable during those
 		// actions. Sample allocation eligibility before their parent updates.
@@ -266,7 +266,7 @@ public partial class Player
 			_walking = false;
 
 			Position = OracleObjectMath.ToPixelPosition(_precisePosition);
-			// Item-owned movement does not suppress func_60e9. Releasing
+			// item-owned movement does not suppress func_60e9. Releasing
 			// a held item clears wLinkGrabState before its post-object check.
 			if (checkTileWarps && !_topDownAirborne) _world.CheckTileWarp(this);
 			QueueRedraw();
@@ -304,7 +304,7 @@ public partial class Player
 			_walking = false;
 
 			Position = OracleObjectMath.ToPixelPosition(_precisePosition);
-			// Shooter immobilization only owns movement; func_60e9 still
+			// shooter immobilization only owns movement; func_60e9 still
 			// checks the final standing tile after the object passes.
 			if (checkTileWarps && !_topDownAirborne) _world.CheckTileWarp(this);
 			QueueRedraw();
@@ -403,7 +403,7 @@ public partial class Player
 			}
 			if (_world.ItemUsageDisabled)
 			{
-				// The secondary button can still lift or return shop stock.
+				// the secondary button can still lift or return shop stock.
 			}
 			else if ((!IsUsingItem || IsUsingSomaria) &&
 				!_minecartRideControlled &&

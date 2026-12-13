@@ -1,4 +1,4 @@
-# The global course runs even when INTERAC_PIRATE_SHIP is offscreen.
+# the global course runs even when INTERAC_PIRATE_SHIP is offscreen.
 $shipPath = Join-Path $Disassembly 'code/ages/pirateShip.s'
 $shipRows = [Collections.Generic.List[string]]::new()
 $shipRows.Add("# linked`torder`troom`ttile`tdirection`tsource")

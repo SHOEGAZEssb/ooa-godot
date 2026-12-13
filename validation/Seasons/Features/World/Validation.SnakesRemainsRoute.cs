@@ -50,7 +50,7 @@ public sealed partial class ValidationRoot
         finally { root.Free(); }
     }
 
-    // This driver only sends directional and button input after the entrance.
+    // this driver only sends directional and button input after the entrance.
     // The grid picks waypoints on the current room's real collision map.
     private sealed class SnakesRemainsRoute(SeasonsGameplaySession session, ApplicationValidationFixture app)
     {
@@ -139,7 +139,7 @@ public sealed partial class ValidationRoot
                 MoveTo(160, y);
                 app.Step(1, Vector2.Left);
                 app.Step(1, Vector2.Zero, ["item"], ["item"]);
-                // Follow the archer while cooking the bomb and lead its current patrol.
+                // follow the archer while cooking the bomb and lead its current patrol.
                 for (int tick = 0; tick < 70; tick++)
                 {
                     int lead = archer.State != ArrowMoblinState.Moving ? 0 : archer.Angle switch
@@ -351,7 +351,7 @@ public sealed partial class ValidationRoot
         internal void DefeatFacade()
         {
             EquipB(TreasureId.Bombs);
-            // Walking the empty north wall refills the equipped Heart Ring before waking Facade.
+            // walking the empty north wall refills the equipped Heart Ring before waking Facade.
             RecoverWithHeartRing(new(40, 32), new(200, 32));
             var facade = session.Entities.Entities<FacadeCharacter>().Single();
             MoveTo(120, 64);
@@ -406,7 +406,7 @@ public sealed partial class ValidationRoot
             MoveTo(104, 152);
             Cross(Vector2.Down, 4, 0x27);
             MoveTo(104, 24);
-            // Defend the landing so a Keese cannot knock Link off a moving platform.
+            // defend the landing so a Keese cannot knock Link off a moving platform.
             var bats = session.Entities.Entities<KeeseCharacter>().ToArray();
             for (int tick = 0; tick < 9000 && bats.Any(bat => bat.Health > 0); tick++)
             {

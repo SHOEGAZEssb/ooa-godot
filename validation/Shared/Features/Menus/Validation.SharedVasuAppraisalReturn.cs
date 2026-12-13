@@ -34,7 +34,7 @@ public sealed partial class ValidationRoot
                 FailIf(!menu.IsActive || rooms.RuntimeState.ReadField("wDisabledObjects") != 1 || vasu.Counter != 10,
                     $"{game} Vasu must open the ring menu with mask $01 and arm wait 10.");
 
-                // Both US ROMs: select at +80, confirm at +200, then pulse A every eight updates.
+                // both US ROMs: select at +80, confirm at +200, then pulse A every eight updates.
                 app.Step(79, Vector2.Zero, batched: batched);
                 Step(true, Vector2.Zero);
                 app.Step(119, Vector2.Zero, batched: batched);
@@ -53,7 +53,7 @@ public sealed partial class ValidationRoot
                             $"{game} must reveal Red Ring $07 on the debit update.");
                 }
 
-                // Menu release is +0. Hold Right and tap A on odd updates.
+                // menu release is +0. Hold Right and tap A on odd updates.
                 for (int tick = 1; tick <= 20; tick++)
                 {
                     Step(tick % 2 == 1, Vector2.Right);

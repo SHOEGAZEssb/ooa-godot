@@ -56,7 +56,7 @@ public sealed partial class ValidationRoot
             rom[0xd009] = 0xff; rom.InitializeLinkGameplay();
             if (tile == 0xa0)
             {
-                // Underwater var2f/velocity must come from the original room
+                // underwater var2f/velocity must come from the original room
                 // initialization, rather than an injected Mermaid state.
                 rom[0xd004] = 0; rom[0xd009] = 0;
                 rom.UpdateGameplay(0, 0, 0xff, _entities.FrameCounter);
@@ -65,7 +65,7 @@ public sealed partial class ValidationRoot
             int update = 0, previousHeld = 0;
             void SeedCounter(int value)
             {
-                // Declared counter boundary avoids a 512/768-pixel playthrough.
+                // declared counter boundary avoids a 512/768-pixel playthrough.
                 counter.SetValue(_player, value);
                 rom[0xcc53] = (byte)value; rom[0xcc54] = (byte)(value >> 8); rom[0xcc55] = (byte)(value >> 16);
             }
@@ -109,7 +109,7 @@ public sealed partial class ValidationRoot
             if (tile == 0xa0)
             {
                 Step(6); SeedCounter(threshold - 1);
-                Step(6, angle); Step(12); // Released Mermaid impulses omit C bit2.
+                Step(6, angle); Step(12); // released Mermaid impulses omit C bit2.
                 Step(6, 24); Step(12);
             }
             if (tile == 0x8a)
@@ -117,10 +117,10 @@ public sealed partial class ValidationRoot
                 FailIf(_currentRoom.GetTerrainInfo(_player.Position).Type != TerrainType.Ice,
                     "Heart Ring coasting fixture must use the native dungeon ice tile $8a.");
                 Step(12, angle); SeedCounter(threshold - 1);
-                Step(3); // Ice still moves Link, but released input omits C bit2.
+                Step(3); // ice still moves Link, but released input omits C bit2.
             }
             SeedCounter(threshold - 0x100);
-            Step(2); // Idle retains the counter, including with a different ring.
+            Step(2); // idle retains the counter, including with a different ring.
             if (airborne) Step(1, angle, feather: true);
             Step(3, angle);
             _dialogue.ShowMessage("Heart Ring pause.", _player.Position.Y); rom[0xcba0] = 1;
@@ -134,7 +134,7 @@ public sealed partial class ValidationRoot
             if (tile == 0x2c && ring != (int)RingId.Friendship && angle == 8 && !airborne)
                 for (int repeat = 0; repeat < 2; repeat++)
                 {
-                    // Supply the shared accepted-contact boundary. Link's
+                    // supply the shared accepted-contact boundary. Link's
                     // original handler owns every ensuing recoil update.
                     SeedCounter(threshold - 1);
                     FailIf(!_player.ApplyEnemyContactDamage(_player.Position + Vector2.Left * 16, 1),

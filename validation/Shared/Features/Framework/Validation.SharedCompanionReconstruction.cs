@@ -94,7 +94,7 @@ public sealed partial class ValidationRoot
                 byte[] capturedNative=NativeBytes();ulong capturedPixels=Pixels();int frame=Animation().FrameIndex,counter=Animation().RemainingUpdates;
                 Vector2 position=Body().Node.Position;var seed=root._random.CaptureState();int writes=root._saveWriteRequests;
 
-                // Semantic failures must be rejected before replacing the scene or mutating live owners.
+                // semantic failures must be rejected before replacing the scene or mutating live owners.
                 foreach(int bad in new[]{0,1,2,3,4,5,6,7,8})
                 {
                     var invalid=new OracleRuntimeState(game);invalid.RestoreState(memory.CaptureState());

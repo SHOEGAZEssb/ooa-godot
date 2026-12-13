@@ -99,7 +99,7 @@ internal partial class LeeverCharacter : EnemyCharacter
                 AdvanceAnimation();
                 if (previousFrame != 0 && AnimationFrame == 0)
                 {
-                    // Animation $00 runs into animation $01 in ROM data. The
+                    // animation $00 runs into animation $01 in ROM data. The
                     // imported animation is bounded at its label, so select
                     // the same first walking frame explicitly on the wrap.
                     RestartAnimation(1);

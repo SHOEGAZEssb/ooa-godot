@@ -32,7 +32,7 @@ public sealed partial class ValidationRoot
             FailIf(player.FacingVector != Vector2I.Up || player.PrecisePosition != floor ||
                 !beforeCheckpoint.SequenceEqual(Enumerable.Range(0,6).Select(offset => rooms.SaveData.ReadWramByte(0xc62b + offset))),
                 $"{game}: mode 0x{example.Mode:x2} must not run Link's facing/shift/checkpoint handler during room loading.");
-            // Declared post-load control write tests retaining the live facing,
+            // declared post-load control write tests retaining the live facing,
             // independently of clearWramBank1's initial DIR_UP.
             player.Face(Vector2I.Left);
             rooms.RuntimeState.SetField("wcc50",(byte)example.Parameter);
@@ -52,7 +52,7 @@ public sealed partial class ValidationRoot
             FailIf(!Enumerable.Range(0,6).All(offset => rooms.SaveData.ReadWramByte(0xc62b + offset) == native[0xc62b + offset]),
                 $"{game}: mode 0x{example.Mode:x2} must publish its native checkpoint on the first Link dispatch.");
             if (example.Mode is 1 or 0x0e)
-                player.SetScriptedPosition(player.PrecisePosition + Vector2.Down); // Declared post-initialization actor displacement.
+                player.SetScriptedPosition(player.PrecisePosition + Vector2.Down); // declared post-initialization actor displacement.
             app.Step(32,Vector2.Zero,batched:batched);
             FailIf(transitions.IsTransitioning || probes != 33 ||
                 !Enumerable.Range(0,6).All(offset => rooms.SaveData.ReadWramByte(0xc62b + offset) == native[0xc62b + offset]) ||
@@ -64,7 +64,7 @@ public sealed partial class ValidationRoot
             game == OracleGame.Ages ? (0, 6, "TimeWarp") : (6, 0, "Trampoline"),
             (0,0x0b,"SlowFall"),(8,0,"Subrosia"),(0,2,"FadeOut") })
         {
-            if (game == OracleGame.Seasons && example.Source == 8) continue; // Native round trip has its own ROM regression.
+            if (game == OracleGame.Seasons && example.Source == 8) continue; // native round trip has its own ROM regression.
             entities.Clear(); player.WarpTo(floor);
             root._scene.Dialogue.ShowMessage("Unsupported native sequence boundary.",floor.Y);
             var before = rooms.RuntimeState.CaptureState().Wram;

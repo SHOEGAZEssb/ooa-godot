@@ -110,12 +110,12 @@ public sealed partial class ValidationRoot
                 { CompanionDispatchEnabled = true };
             rom[0xd00a] = 0x80; rom[0xd00c] = 0x40;
             rom.InitializeLinkGameplay(); rom[0xd004] = 0; rom[0xd009] = 0;
-            // The isolated fixture leaves the native interaction pool empty;
+            // the isolated fixture leaves the native interaction pool empty;
             // its first allocatable slot is $d2, as in the shared allocator.
             const int slot = 0xd240;
             rom[slot] = 1; rom[slot + 1] = 0xe6; rom[slot + 2] = 1;
             rom[slot + 0x0b] = 88; rom[slot + 0x0d] = 80;
-            // Room construction has initialized the waiting graphics. Native
+            // room construction has initialized the waiting graphics. Native
             // state zero supplies the same setup before the approach begins.
             rom.UpdateGameplay(0, 0, 0xff, _entities.FrameCounter);
             FailIf(rom[slot + 4] != 1, "Native raft placement must survive flag $26 and initialize its waiting state.");
@@ -282,7 +282,7 @@ public sealed partial class ValidationRoot
                 {
                     byte value = unchecked((byte)(0x35 + offset * 17));
                     if (offset is 0 or 1 or 4 or 0x1a) value = 0;
-                    // Retain a valid pending harmless recoil publication as
+                    // retain a valid pending harmless recoil publication as
                     // well as opaque bytes; arbitrary angle bytes are not a
                     // valid native collision input.
                     if (offset == 0x25) value = 0;
@@ -319,7 +319,7 @@ public sealed partial class ValidationRoot
                     while (_player.RaftRideActive && dismountVisits < 300)
                     {
                         Step(1, 0); dismountVisits++;
-                        // Fresh D1 has var3e=var3f=0. Immediately holding Up
+                        // fresh D1 has var3e=var3f=0. Immediately holding Up
                         // against this shore decrements zero to ff; state0
                         // does not manufacture the usual idle reset to04.
                         if (repeat == 1 && dismountVisits == 1)
@@ -371,7 +371,7 @@ public sealed partial class ValidationRoot
                     _runtimeState.SetField(gate.Field, enabled ? gate.Value : (byte)0);
                     rom[gate.Address] = enabled ? gate.Value : (byte)0;
                 }
-                // Approach from real dry shore. Mounting publishes D1 after
+                // approach from real dry shore. Mounting publishes D1 after
                 // its pass; the following visit must initialize under any gate.
                 for (int approach = 0; !_entities.RaftSpecialObjectPresent && approach < 32; approach++) Step(1, 0x10);
                 FailIf(!_entities.RaftSpecialObjectPresent || _player.RaftRideActive || rom[0xd104] != 0,
@@ -412,7 +412,7 @@ public sealed partial class ValidationRoot
             Step(24);
             if(nativeMovement)
             {
-                // Explicit post-contact boundary; normal raft dispatch owns
+                // explicit post-contact boundary; normal raft dispatch owns
                 // both counter decrements through zero, including text holds.
                 F1Set(_player,"_enemyKnockbackFrames",8f);F1Set(_player,"_enemyKnockbackAngle",direction);
                 rom[0xd02d]=8;rom[0xd02c]=(byte)direction;
@@ -482,7 +482,7 @@ public sealed partial class ValidationRoot
                             "Fresh input must initialize Bombchu once SPECIALOBJECT_RAFT $13 has been deleted.");
                         _entities.ClearPhysicalPlayerItems(); rom.ClearPhysicalItems(); Step();
                     }
-                    // Release Bombchu during shore approach: a fresh shore
+                    // release Bombchu during shore approach: a fresh shore
                     // edge legitimately creates a child before raft allocation.
                     int remountItem = shieldButton | satchelButton;
                     for (int approach = 0; !_player.RaftRideActive && approach < 64; approach++) Step(1, (direction + 16) & 0x1f, remountItem);

@@ -6,7 +6,7 @@ public partial class ValidationRoot
     private void ValidateCrownPatternChests()
     {
         var data = new DungeonChestPatternDatabase();
-        // Independent original dungeonEvents.s tables; native gameplay below
+        // independent original dungeonEvents.s tables; native gameplay below
         // checks every accepted range, rejected boundary and reward side effect.
         foreach (var test in new[] {
             (Sub:0x13, Positions:new[] { 0x47,0x48,0x49,0x57,0x59,0x67,0x68,0x69 },

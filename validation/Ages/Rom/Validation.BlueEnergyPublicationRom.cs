@@ -48,7 +48,7 @@ public sealed partial class ValidationRoot
             _runtimeState.SetWramByte(AgesWramAddress.wDeleteEnergyBeads,1);native[0xcd2d]=1;
             Step(1);
             FailIf(_runtimeState.ReadWramByte(0xcd2d)!=0||native[0xcd2d]!=0,"PART$53 state0 must clear shared deletion before its first delay.");
-            // Explicit retained-low-byte boundary; real restarts below must
+            // explicit retained-low-byte boundary; real restarts below must
             // preserve the fractional result through high-byte-only placement.
             if(fractional)
             {

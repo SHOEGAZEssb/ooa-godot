@@ -18,7 +18,7 @@ public sealed partial class ValidationRoot
             _entities.Clear();
             _player.WarpTo(new(24, 24));
             var actor = _entities.Spawn<SmogCharacter>(new SmogEnemySpawn(new(120, 88), subid == 4 ? 3 : subid));
-            // Stage the native common state directly, isolating its dispatch
+            // stage the native common state directly, isolating its dispatch
             // from the source system that would write the state byte.
             state.SetValue(actor, nativeState);
             subidProperty.SetValue(actor, subid);

@@ -21,7 +21,7 @@ public sealed partial class ValidationRoot
             IRoomEntity actor;
             CompanionRom? initializedRicky=null;
             Vector2 position = id == 0x0b ? new(40, 56) : id == 0x0c ? new(128, 32) : new(56, 72);
-            // These trajectory comparisons start with an already initialized
+            // these trajectory comparisons start with an already initialized
             // source actor, not a fresh state0 birth (covered separately).
             _runtimeState.SetWramByte(0xd104, id == 0x0d ? (byte)0 : (byte)1);
             if (id == 0x0b)
@@ -58,7 +58,7 @@ public sealed partial class ValidationRoot
             FailIf(!_dialogue.IsOpen, $"Companion ${id:x2} departure did not reach its dialogue boundary.");
             _dialogue.Close();
             if(id==0x0c)StepGameplayUpdates(1,Vector2.Zero);
-            // Dialogue/script execution has its own validations. Start the
+            // dialogue/script execution has its own validations. Start the
             // native special object at that same released-text boundary.
             var rom = initializedRicky??new CompanionRom(id, position, 2, _currentRoom);
             rom.WaitForMount(_player.PrecisePosition);
@@ -101,7 +101,7 @@ public sealed partial class ValidationRoot
                 _runtimeState.SetField("wDisabledObjects",1);rom[0xcc8a]=1;
                 probeVisits=0;SeedPublication();
             }
-            // Keep checking after deletion as well: no renewed movement,
+            // keep checking after deletion as well: no renewed movement,
             // sound, mount ownership, or reappearance on subsequent updates.
             while (!Finished() && updates < 360)
             {

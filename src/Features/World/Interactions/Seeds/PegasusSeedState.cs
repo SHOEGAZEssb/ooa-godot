@@ -58,7 +58,7 @@ public sealed class PegasusSeedState
 
     public void AnimateWalking()
     {
-        // The high bit is not consumed here. Each native animation call can
+        // the high bit is not consumed here. Each native animation call can
         // increment ITEM_DUST.subid; its low bit gates allocation in state2.
         if ((RawCounter & 0x8000) == 0) return;
         _entities.RequestPegasusDust(this, signal: true);

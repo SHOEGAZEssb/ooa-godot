@@ -6,7 +6,7 @@ public partial class ValidationRoot
     private void ValidateSmogFireTimer()
     {
         var data = new SmogFireTimerDatabase();
-        // First two rows come from clean-US $0f:$7520/$7643 after the
+        // first two rows come from clean-US $0f:$7520/$7643 after the
         // unsigned $fe/$ff table index. Remaining rows are smog.s named data.
         int[][] expected = [
             [0x3a,0x12,0x1e,0xa9], [0xd7,0x1e,0xb1,0x2a],

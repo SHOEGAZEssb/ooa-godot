@@ -160,7 +160,7 @@ internal sealed partial class RickyCompanionRoomEntity : TransitionOffsetNode2D,
     private bool _screenTransitionsDisabled;
     private bool _finished;
     private CompanionHazard _hazard;
-    // Scripts and items dispatch through this same native state/substate union.
+    // scripts and items dispatch through this same native state/substate union.
     private RickyCompanionPhase _phase
     {
         get => _runtime.SpecialObjectSlotState switch
@@ -491,7 +491,7 @@ internal sealed partial class RickyCompanionRoomEntity : TransitionOffsetNode2D,
             return;
         }
 
-        // State $01 reads the high animParameter bits after
+        // state $01 reads the high animParameter bits after
         // specialObjectAnimate. Parameter $80 starts the small $17 idle hop
         // at -$0100; parameter $40 integrates it with $40 gravity. Advancing
         // the OAM without this Z motion leaves Ricky's airborne frames
@@ -577,7 +577,7 @@ internal sealed partial class RickyCompanionRoomEntity : TransitionOffsetNode2D,
         {
             _angle = angle;
             _hopCounter = _behavior.HopDelay;
-            // The stationary branch calls companionSetAnimation every
+            // the stationary branch calls companionSetAnimation every
             // update, restoring the direction's first ridden pose instead of
             // retaining whichever walking frame happened to be current.
             SetAnimation(_behavior.IdleAnimation + _direction);
@@ -739,7 +739,7 @@ internal sealed partial class RickyCompanionRoomEntity : TransitionOffsetNode2D,
 
         if (_phase == RickyCompanionPhase.Riding)
             StartLongJumpSetup(disableScreenTransitions: true);
-        // The walking branch only prepares the arc. State $05:$02 is
+        // the walking branch only prepares the arc. State $05:$02 is
         // selected by the zero-hop-counter branch, after var39 expires.
         if (periodic) _phase = RickyCompanionPhase.JumpingOverHole;
         _screenTransitionsDisabled = true;
@@ -1045,7 +1045,7 @@ internal sealed partial class RickyCompanionRoomEntity : TransitionOffsetNode2D,
     private void UpdateAwaitingDistance(Player player)
     {
         SetPriorityRelativeToLink(player);
-        // State $06 substate $02 deliberately does not call
+        // state $06 substate $02 deliberately does not call
         // specialObjectAnimate. The $17 idle clock resumes only after Link
         // has moved far enough away and Ricky returns to state $01.
         if (LinkWithinMountDistance(player.PrecisePosition))
@@ -1332,7 +1332,7 @@ internal sealed partial class RickyCompanionRoomEntity : TransitionOffsetNode2D,
         _runtime.SetWramByte(0xd11a, (byte)(0xc0 | ObjectDrawPriority.ToVisibleBucket(priority)));
     }
 
-    // State 3 keeps the priority from takeoff while Link moves into the pouch.
+    // state 3 keeps the priority from takeoff while Link moves into the pouch.
     private void UpdateDrawPriority() =>
         ZIndex = ObjectDrawPriority.FromCompanionVisible(_runtime.ReadWramByte(0xd11a));
 

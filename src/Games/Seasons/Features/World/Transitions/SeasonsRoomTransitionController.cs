@@ -123,7 +123,7 @@ internal sealed partial class SeasonsRoomTransitionController : RoomTransitionCo
 
     private protected override bool CanBeginWarp(Player player, Warp warp, bool sourceAlreadyHandled)
     {
-        // Probe support without committing the index: applyWarpDest still resolves live Maku growth at the load boundary.
+        // probe support without committing the index: applyWarpDest still resolves live Maku growth at the load boundary.
         var destination = _warps.ResolveDestination(warp, _entities.RuntimeState);
         string? reason = _data.UnavailableRoomReason(destination.DestinationGroup, destination.DestinationRoom);
         if (reason is null)

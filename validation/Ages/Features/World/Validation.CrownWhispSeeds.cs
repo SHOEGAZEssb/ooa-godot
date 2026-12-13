@@ -26,7 +26,7 @@ public sealed partial class ValidationRoot
             var projectile = _entities.Spawn<EmberSeedEffect>(new EmberSeedSpawn(
                 actor.Position + Vector2.Down * 8 - shooter.Offsets[0], Vector2I.Up,
                 seed, 4, SeedLaunchKind.Shooter));
-            Step(); // Initialize the seed and resolve Mystery's randomized type.
+            Step(); // initialize the seed and resolve Mystery's randomized type.
             bool gale = projectile.CollisionType == 0x1e;
             for (int i = 0; i < 12 && projectile.CollisionEnabled; i++) Step();
             FailIf(projectile.CollisionEnabled || adapter.IsSeedBurning || actor.Health != health || adapter.GaleCaught != gale,
@@ -53,7 +53,7 @@ public sealed partial class ValidationRoot
             }
         }
 
-        // The raw Mystery column differs from the randomized projectile's
+        // the raw Mystery column differs from the randomized projectile's
         // $1b..$1e columns. Verify its source-defined status in isolation.
         LoadValidationRoom(4, 0x9f);
         StepGameplayUpdates(1, Vector2.Zero);

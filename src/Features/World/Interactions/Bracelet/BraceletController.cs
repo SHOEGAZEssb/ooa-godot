@@ -78,10 +78,8 @@ public sealed class BraceletController
     }
 
     /// <summary>
-    /// Creates the held-input Bracelet parent for the equipped button. A press
-    /// is consumed even when Link is not yet touching a wall; state 0 keeps
-    /// looking until that same button is released.
-    /// Returns whether the initialized parent immobilizes Link this update.
+    /// Consumes the equipped press until release, even away from walls. True means the Bracelet
+    /// immobilizes Link this update.
     /// </summary>
     public bool TryUse(Player player, bool primaryButton)
     {
@@ -153,7 +151,7 @@ public sealed class BraceletController
         switch (_state)
         {
             case BraceletState.Idle:
-                // Non-tile Bracelet objects (for example Pumpkin Head's
+                // non-tile Bracelet objects (for example Pumpkin Head's
                 // exposed head) own their carried state. State 3 of the
                 // original parent checks either newly pressed item button to
                 // release such an object, regardless of which button started
@@ -190,7 +188,7 @@ public sealed class BraceletController
                 bool canHoldLever = !player.TopDownSwimming && !player.SideScrollSwimming &&
                     (!_leverParentReady || assignedButtonHeld && player.KnockbackFrames == 0);
                 Vector2 leverInput = Vector2.Zero;
-                // State 2 first changes to state 5 and loads LIFT_2. State 5
+                // state 2 first changes to state 5 and loads LIFT_2. State 5
                 // advances its 1/40/20 animation only with the counter-direction
                 // held; the interaction consumes animParameter after this phase.
                 if (!_leverParentReady)
@@ -581,7 +579,7 @@ public sealed class BraceletController
             return;
         }
 
-        // Native tile collision reads YH/XH, ignoring the item's low bytes.
+        // native tile collision reads YH/XH, ignoring the item's low bytes.
         Vector2 front = OracleObjectMath.ToPixelPosition(ground) + CarriedObjectMotion.ThrowCollisionOffset(
             _object.ThrowDirection);
         if (_object.ThrowDirection != Vector2I.Zero &&

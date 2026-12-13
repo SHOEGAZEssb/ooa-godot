@@ -2,10 +2,8 @@
 namespace Oracles;
 
 /// <summary>
-/// Executes only the imported US bank $39 sound driver and its banked read
-/// trampoline. WRAM/HRAM belong to this driver; Game Boy peripherals other than
-/// the four sound voices are deliberately unavailable. Unsupported execution
-/// fails with its original bank, address and opcode.
+/// Executes the US bank $39 driver and read trampoline with private WRAM/HRAM and four voices. Unsupported
+/// execution reports bank, address and opcode.
 /// </summary>
 internal sealed class OracleSoundDriver
 {
@@ -59,7 +57,7 @@ internal sealed class OracleSoundDriver
     }
     internal int ReadStateWord(int address) => _ram[address] | (_ram[address + 1] << 8);
 
-    // Public jump entries in code/audio.s, retained in sound_data.bin.
+    // public jump entries in code/audio.s, retained in sound_data.bin.
     internal void Update() => Call(0x4003);
     internal void Play(int id) => Call(0x4006, id);
     internal void Stop() => Call(0x4009);

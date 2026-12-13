@@ -19,7 +19,7 @@ public sealed partial class ValidationRoot
             native[at]=1;native[at+1]=0xd5;native[at+2]=1;native.Word(at+10,0x0880);native.Word(at+12,0x0840);
             StepGameplayUpdates(1,Vector2.Zero,afterUpdate:()=>native.AdvanceInteractions(_entities.FrameCounter));
             F1Retain(actor);for(int slot=0;slot<16;slot++){int other=0xd040+slot*256;if(other!=at)native[other]=0;}
-            // Declare the post-TX_4109 circle boundary. Initialization/flash/rays
+            // declare the post-TX_4109 circle boundary. Initialization/flash/rays
             // retain separate full-scene coverage; this runs the real native tail.
             F1Set(actor,"<State>k__BackingField",1);F1Set(actor,"_counter",0x40);F1Set(actor,"_angleCounter",2);F1Set(actor,"_angle",8);
             native[at+5]=1;native[at+6]=0x40;native[at+7]=2;native[at+9]=8;native[at+16]=0x78;

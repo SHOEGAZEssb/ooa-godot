@@ -28,7 +28,7 @@ public sealed partial class ValidationRoot
             StepGameplayUpdates(1, Vector2.Zero, batched: batched, afterUpdate: Compare);
             if (free < 4)
             {
-                // Release only enough slots to reach the original four-slot
+                // release only enough slots to reach the original four-slot
                 // boundary; a partial group must never have been constructed.
                 for (int slot = free; slot < 4; slot++)
                 {

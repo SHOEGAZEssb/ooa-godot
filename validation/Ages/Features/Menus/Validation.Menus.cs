@@ -835,7 +835,7 @@ public sealed partial class ValidationRoot
             "remaining simulated input");
         FailIf(intro.TempleLinkY != 0x3f || intro.TriforceMotionClock != 4,
             "Link did not stop at Y $3f while Triforce interactions began during the final input records.");
-        // Center: 60+180+60+80 with its two fallthroughs; Link observes the
+        // center: 60+180+60+80 with its two fallthroughs; Link observes the
         // signal next tick, waits 120+180+60, then the handler observes Link.
         ExpectTransition(FrontendIntroStage.Temple, 3, 737, "Triforce and Link signal handoffs");
         FailIf(
@@ -1424,7 +1424,7 @@ public sealed partial class ValidationRoot
     private void ValidateMapScreen()
     {
         int mapFrame = 0;
-        // Synchronous scenarios share one Godot host frame, so released actions
+        // synchronous scenarios share one Godot host frame, so released actions
         // can retain just-pressed edges. Every simulated update owns its input.
         void TickMap()
         {
@@ -1659,8 +1659,7 @@ public sealed partial class ValidationRoot
             _saveData.SetRoomFlag(4, 0x30, oldRoom30Flags);
         _mapScreen.Initialize(_rooms, _inventory);
         LoadValidationRoom(4, 0x09);
-        // Seed the debug browser's start cell explicitly; normal dungeon room
-        // entry now correctly writes wMinimapGroup/wMinimapRoom.
+        // dungeon entry overwrites the debug browser's starting wMinimapGroup/wMinimapRoom.
         _saveData.SetMinimapLocation(1, 0x11);
 
         _mapMenu.OpenDebugImmediatelyForValidation();
@@ -1746,7 +1745,7 @@ public sealed partial class ValidationRoot
 
     private void ValidateInventoryFoundation()
     {
-        // Arrange the story state this validation inspects. The case must not
+        // arrange the story state this validation inspects. The case must not
         // rely on ValidateNayruIntroCutscene having awarded Impa's sword.
         _inventory.GiveTreasure(
             _treasures.GetObject("TREASURE_OBJECT_SWORD_00"));
@@ -1757,7 +1756,7 @@ public sealed partial class ValidationRoot
             "Impa's TREASURE_OBJECT_SWORD_00 gift was not added to the first empty " +
             "inventory slot, wInventoryB.");
 
-        // The menu swap checks below begin from their established sword-on-A
+        // the menu swap checks below begin from their established sword-on-A
         // arrangement; move Impa's B-slot gift there through the normal path.
         _inventory.EquipA(TreasureId.Sword);
 

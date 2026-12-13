@@ -1,6 +1,6 @@
 namespace Oracles;
 
-// Native enabled bit 1 preserves a held allocation through scrolling.
+// native enabled bit 1 preserves a held allocation through scrolling.
 internal interface IScrollPersistentRoomEntity : IRoomEntity
 {
     bool PersistsAcrossScroll { get; }

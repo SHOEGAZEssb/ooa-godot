@@ -70,7 +70,7 @@ internal sealed class ScriptActorBinding<TActor>(string name) where TActor : Npc
     }
 
     public void ClearPendingButton() => ButtonByte = 0;
-    // Some native handlers overwrite pressedAButton before dispatching the
+    // some native handlers overwrite pressedAButton before dispatching the
     // script, including before the script installs A-list sensitivity.
     public void SetNativeButton(bool pressed) => ButtonByte = pressed ? 1 : 0;
 
