@@ -40,6 +40,7 @@ public sealed partial class ValidationRoot
             for (int page = 0xd2; page < 0xe0; page++)
             for (int offset = 0x40; offset < 0x80; offset++)
                 gameplay[page*256+offset] = native[page*256+offset];
+            _entities.AdvanceEntityFrames(FixedUpdateClock.UpdateDelta, _player);
             gameplay.Update(0,0,_entities.FrameCounter);
             int IncomingCount() => _entities.EntityAdapters<KeyholeControllerRoomEntity>().Count() +
                 _entities.Entities<CompanionBarrierRoomEntity>().Count + _entities.Entities<CompanionTutorialRoomEntity>().Count;

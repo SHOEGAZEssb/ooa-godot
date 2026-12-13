@@ -58,7 +58,7 @@ public sealed partial class ValidationRoot
             native[0xcc30] = (byte)destination; native.CopyRoom(next);
             native.InitializeRoomInteractions(); native[0xff70] = 0;
             _transitions.BeginValidationScroll(_player, direction, destination);
-            native.AdvanceInteractions(); Compare();
+            Compare();
             FailIf(!_entities.IsOutgoingEntity(body) || body.Npc.IsRetired || !_entities.IsSpecialObjectOwner(body),
                 "Destination entry cancellation must leave the outgoing native D1 allocation and presenter intact.");
             app.Step(3, Vector2.Zero, batched: batched, afterUpdate: () =>
@@ -84,8 +84,16 @@ public sealed partial class ValidationRoot
                     Compare();
                 });
             FailIf(!completed, "The actual transition controller must finish the outgoing companion's scroll.");
-            FailIf(!body.Npc.IsRetired || _runtimeState.ReadWramByte(0xd100) != 0,
-                "Only scroll completion clears the unretained D1 bytes and retires its presentation.");
+            // The outgoing companion may delete itself before INTERAC $67
+            // checks D1. Cleanup clears enabled $02 but keeps a new $01 owner.
+            var replacement = _entities.EntityAdapters<INativeSpecialObjectRoomEntity>()
+                .SingleOrDefault(entity => _entities.IsSpecialObjectOwner(entity));
+            FailIf(!body.Npc.IsRetired || native[0xd100] is not (0 or 1) ||
+                (replacement is null) != (native[0xd100] == 0) ||
+                replacement is not null && (replacement.NativeSpecialObjectId != native[0xd101] ||
+                    ReferenceEquals(replacement, body)),
+                $"Outgoing ${id:x2}, flags=${flags:x2}, warm={warm}, batch={batched}: retired={body.Npc.IsRetired}, " +
+                $"D1=${native[0xd100]:x2}/${native[0xd101]:x2}, replacement={replacement?.NativeSpecialObjectId:x2}.");
             app.Step(2, Vector2.Zero, batched: batched, afterUpdate: () =>
             { native.UpdateGameplay(0, 0, 0xff, _entities.FrameCounter); updates++; Compare(); });
             LoadValidationRoom(0, source); app.Step(1, Vector2.Zero, batched: batched);

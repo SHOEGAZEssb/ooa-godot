@@ -133,10 +133,9 @@ public sealed partial class ValidationRoot
             var outgoing = AddFairySlotSparkles(native, 14 - free);
             foreach (var filler in outgoing) native[0xd040 + _entities.InteractionSlots.RequireIndex(filler) * 256] = 2;
             native[0xcc2e] = 0; native[0xcc05] = 0xff;
-            native.InitializeRoomInteractions(); native[0xff70] = 0; native[0xcd00] = 2;
+            native.InitializeRoomInteractions(); native[0xff70] = 0; native[0xcd00] = 8;
             _player.WarpTo(new(154, 104), recordSafe: false);
             _transitions.BeginValidationScroll(_player, Vector2I.Right, 0x6b);
-            native.AdvanceInteractions();
             void Compare()
             {
                 var slots = _entities.InteractionSlots;
@@ -155,8 +154,7 @@ public sealed partial class ValidationRoot
                         "The full interaction pool must retain only the original admitted barrier prefix, without retrying a skipped spawner.");
                 }
             }
-            Compare();
-            StepGameplayUpdates(3, Vector2.Zero, batched: batched, afterUpdate: () =>
+            StepGameplayUpdates(4, Vector2.Zero, batched: batched, afterUpdate: () =>
             { native.UpdateGameplay(0, 0, 0xff, _entities.FrameCounter); Compare(); });
             _roomEvents.Get<MooshGoodbyeEvent>().Cancel(); _entities.FinishScreenTransition();
             FailIf((_saveData.ReadWramByte(0xc648) & 0x40) != 0 || _runtimeState.ReadField("wMenuDisabled") != 0,

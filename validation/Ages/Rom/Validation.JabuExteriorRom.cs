@@ -88,6 +88,7 @@ public sealed partial class ValidationRoot
                 nativeScroll[0xd240]=1;nativeScroll[0xd241]=0xdc;nativeScroll[0xd242]=9;
                 nativeScroll[0xd340]=1;nativeScroll[0xd341]=0xdc;nativeScroll[0xd342]=0x0a;
                 _entities.BeginScreenTransition(2,destination,new(-160,0),_player);
+                _entities.AdvanceEntityFrames(FixedUpdateClock.UpdateDelta, _player);
                 nativeScroll.AdvanceInteractions(_entities.FrameCounter);
                 var incoming=_entities.EntityAdapters<JabuExteriorActorRoomEntity>().ToArray();
                 FailIf(incoming.Count(actor=>actor.SubId==0x0a)!=(nativeScroll[0xd340]!=0?1:0)||

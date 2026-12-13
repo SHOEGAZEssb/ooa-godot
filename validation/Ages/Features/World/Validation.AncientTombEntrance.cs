@@ -129,6 +129,7 @@ public sealed partial class ValidationRoot
             LoadValidationRoom(1, 0x8b);
             _player.WarpTo(new(159, 72), recordSafe: false);
             _transitions.BeginValidationScroll(_player, Vector2I.Right, 0x8c);
+            Step();
             entrance = _entities.Entities<AncientTombEntranceRoomEntity>().Single();
             FailIf(!IsTransitioning || entrance.State != 1 || entrance.Visible,
                 "Scrolling into 1:8c must admit only $dc:$0e state0 and keep its controller hidden.");

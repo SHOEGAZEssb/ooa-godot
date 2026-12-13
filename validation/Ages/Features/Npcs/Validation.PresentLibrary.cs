@@ -211,6 +211,7 @@ public sealed partial class ValidationRoot
             }
             LoadValidationRoom(5, 0xc8);
             _entities.BeginScreenTransition(5, _world.LoadRoom(5, 0xd0), new(240, 0), _player);
+            _entities.AdvanceEntityFrames(FixedUpdateClock.UpdateDelta, _player);
             readers = _entities.Entities<NpcCharacter>();
             FailIf(readers.Count != 5 || readers.Any(n => !n.Visible || n.ScriptButtonSensitive), "Room 5:d0 preload ran scripts or exposed unresolved reading poses.");
             FailIf(readers.Take(3).Any(n => n.ObjectCollisionBounds.Size != Vector2.Zero) ||

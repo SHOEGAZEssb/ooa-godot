@@ -24,6 +24,7 @@ public sealed partial class ValidationRoot
                     StepGameplayUpdates(1, Vector2.Up, ["move_up"], ["move_up"]);
                 FailIf(!IsTransitioning || _rooms.CurrentRoom.Id != 0xed,
                     "Room 2:fd north passage failed to scroll to 2:ed.");
+                StepGameplayUpdates(1, Vector2.Zero);
                 var incoming = _entities.Entities<NpcCharacter>().Where(n => n.Record.Id == 0x66).ToArray();
                 FailIf(_player.FacingVector != Vector2I.Up || outgoing.Any(n => !n.Active || !n.Visible) ||
                     incoming.Length != 8 || incoming.Any(n => !n.Active || !n.Visible),

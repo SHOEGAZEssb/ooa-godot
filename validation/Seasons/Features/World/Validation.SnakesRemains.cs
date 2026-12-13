@@ -303,6 +303,7 @@ public sealed partial class ValidationRoot
 
     private void ValidateSeasonsSnakesRemainsTimedKeyRom()
     {
+        foreach (bool batched in new[] { false, true }) CheckTimedKeyScroll(batched);
         var root = StartSeasonsAfterImpa(false);
         try
         {
@@ -338,6 +339,53 @@ public sealed partial class ValidationRoot
             app.Step(45, Vector2.Zero);
             FailIf(!session.Save.HasRoomFlag(4, 0x2d, 0x20) || session.Inventory.GetDungeonSmallKeys(2) != 1,
                 $"After a timeout the chest must grant one D2 key. Link {session.Link.Position}, tile {session.Room.Layout[0x57]:x2}, flag {session.Save.GetRoomFlags(4, 0x2d):x2}, keys {session.Inventory.GetDungeonSmallKeys(2)}.");
+        }
+        finally { root.Free(); }
+    }
+
+    private void CheckTimedKeyScroll(bool batched)
+    {
+        const int group = 4, source = 0x33, destination = 0x2d;
+        const int script = 0xd240, state = script + 4, counter = script + 6;
+        var root = StartSeasonsAfterImpa(false);
+        try
+        {
+            var s = root._seasonsGameplay!;
+            var app = new ApplicationValidationFixture(root);
+            s.DebugTravel(group, source);
+            FailIf(!s.Rooms.TryGetNeighbor(Vector2I.Up, out int neighbor) || neighbor != destination,
+                "D2 timed chest must be north of $4:33.");
+            // Isolate the interaction-only destination from outgoing allocations.
+            s.Entities.Clear();
+            s.Link.WarpTo(new(120, 6));
+            s.Transitions.BeginValidationScroll(s.Link, Vector2I.Up, destination);
+            var native = new BraceletRom(s.Room, s.Link.Position, 0, s.Inventory.ActiveRing, game: OracleGame.Seasons);
+            native.LoadSave(s.Save);
+            native.BeginScroll();
+            native.SetNativeByte(s.Memory.FieldAddress("wActiveGroup"), group);
+            native.SetNativeByte(s.Memory.FieldAddress("wActiveRoom"), destination);
+            native.SetNativeByte(s.Memory.FieldAddress("wDungeonIndex"), 2);
+            native.ParseObjectAddress(NativeObjectStreamDatabase.For(s.Rooms.AssetRoot).Root(group, destination));
+            int tick = 0;
+            void Compare()
+            {
+                FailIf(native[script + 1] != InteractionId.DungeonScript ||
+                    s.Memory.ReadWramByte(script + 1) != native[script + 1] ||
+                    s.Memory.ReadWramByte(state) != native[state] || s.Memory.ReadWramByte(counter) != native[counter],
+                    $"D2 $4:2d INTERAC $20 update {tick}, batch={batched}: state {s.Memory.ReadWramByte(state)}/{native[state]}, " +
+                    $"wait {s.Memory.ReadWramByte(counter)}/{native[counter]}.");
+            }
+            Compare();
+            int scrollUpdates = s.Transitions.ScrollTotalFrames;
+            app.Step(scrollUpdates + 1, Vector2.Zero, batched: batched, afterUpdate: () =>
+            {
+                tick++;
+                if (tick > scrollUpdates) native.SetNativeByte(s.Memory.FieldAddress("wScrollMode"), 1);
+                native.AdvanceInteractions(s.FrameCounter);
+                Compare();
+            });
+            FailIf(s.Transitions.ScrollActive || native[counter] != 239,
+                "The first ordinary update must decrement the 240-update wait exactly once.");
         }
         finally { root.Free(); }
     }

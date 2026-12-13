@@ -30,7 +30,7 @@ public partial class ValidationRoot
             active.Remove(preloadedController); active.Insert(0,preloadedController);
             // reproduce the source object-stream relationship: controller
             // first, sentinel later. Native dispatch still runs ENEMY first.
-            typeof(RoomEntityManager).GetMethod("PrepareIncomingEntitiesForScreenTransition",flags)!.Invoke(_entities,[_player]);
+            _entities.DispatchScrollingObjects(_player);
             FailIf(_entities.Entities<SmogCharacter>().Single().State != 8 ||
                 preloadedController.Controller.State != 0 || preloadedController.Node.Visible ||
                 _entities.BossEntrySignal == 0 || _entities.RoomEnemyCount != 1 || !_entities.PlayerUpdatesFrozen,

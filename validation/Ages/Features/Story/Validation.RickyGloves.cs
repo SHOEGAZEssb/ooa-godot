@@ -115,6 +115,7 @@ public sealed partial class ValidationRoot
                 "right neighbor.");
         }
         _transitions.BeginValidationScroll(_player, Vector2I.Right, scrollTarget);
+        _entities.AdvanceEntityFrames(FixedUpdateClock.UpdateDelta, _player);
         NpcCharacter? incomingRicky = rickyEvent.RickyActor;
         FailIf(
             incomingRicky is null || incomingRicky.Active ||

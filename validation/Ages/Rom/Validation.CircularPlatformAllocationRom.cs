@@ -36,15 +36,18 @@ public sealed partial class ValidationRoot
                 .OrderBy(actor => _entities.InteractionSlot(actor.Node)).ToArray();
             FailIf(native.Length != Math.Min(free, 4) || source.Length != native.Length,
                 $"6:$2b original INTERAC$20/$a4 parser free={free}: native count={native.Length}, runtime count={source.Length}.");
+            _entities.AdvanceEntityFrames(FixedUpdateClock.UpdateDelta, _player);
+            rom[0xcc39] = 2; // wDungeonIndex selects Wing Dungeon's INTERAC $20 table.
+            frontend.Call(0x3b36, 0); // updateInteractions under wScrollMode $08.
             for (int index = 0; index < native.Length; index++)
             {
                 int address = native[index];
                 FailIf(_entities.InteractionSlot(source[index].Node) != (address >> 8) - 0xd0 ||
                     rom[address + 1] != (index == 0 ? 0x20 : 0xa4) ||
                     rom[address + 2] != (index == 0 ? 3 : index - 1),
-                    $"6:$2b free={free}: reward script must consume the first available slot before the source-ordered circular platforms.");
+                    $"6:$2b free={free}: expected script then platforms, got ${rom[address+1]:x2}:${rom[address+2]:x2} at ${address:x4}.");
                 if (source[index] is CircularSideScrollPlatformRoomEntity platform)
-                    FailIf(platform.UpdatesDuringDialogue || platform.Counter != 7 ||
+                    FailIf(platform.UpdatesDuringDialogue || platform.Counter != 7 || platform.Counter != rom[address + 6] ||
                         platform.PrecisePosition != new Vector2[] { new(120, 33), new(173, 86), new(120, 139) }[index - 1],
                         "Incoming INTERAC$a4 must complete state0 preload exactly once without moving.");
             }

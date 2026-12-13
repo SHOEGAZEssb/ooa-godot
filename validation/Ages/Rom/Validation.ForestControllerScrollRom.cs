@@ -42,7 +42,7 @@ public sealed partial class ValidationRoot
             _player.WarpTo(new(5, edgeY), recordSafe: false);
             native.Word(0xd00a, edgeY * 256); native.Word(0xd00c, 5 * 256);
             OracleRoomData next = _world.LoadRoom(0, 0x80);
-            native.ClearRoomVariables(scrolling: true); native.BeginObjectScroll(); native[0xcd00] = 8;
+            native.ClearRoomVariables(scrolling: true); native.BeginObjectScroll();
             native[0xcc30] = 0x80; native.CopyRoom(next);
             native.InitializeRoomInteractions(); native[0xff70] = 0;
             _transitions.BeginValidationScroll(_player, Vector2I.Left, 0x80);

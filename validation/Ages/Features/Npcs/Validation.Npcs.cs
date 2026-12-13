@@ -1861,6 +1861,7 @@ public sealed partial class ValidationRoot
                 LoadValidationRoom(1, 0x48);
                 _player.WarpTo(new Vector2(0x98, 0x68));
                 _transitions.BeginValidationScroll(_player, Vector2I.Right, 0x49);
+                Step(1);
                 Room149Ball? ball = _entities.Entities<Room149Ball>().SingleOrDefault();
                 FailIf((ball is not null) != state.Visible, "The stone branch must skip allocation of INTERAC_BALL $95.");
                 NpcCharacter boy = _entities.Entities<NpcCharacter>().Single(npc => npc.Record.Id == 0x3c);
@@ -1877,7 +1878,7 @@ public sealed partial class ValidationRoot
                 }
                 CheckFrozen();
                 int total = _transitions.ScrollTotalFrames;
-                Step(total - 1, CheckFrozen);
+                Step(total - 2, CheckFrozen);
                 FailIf(!_transitions.ScrollActive, "Room 1:49 scroll finished before its cleanup update.");
                 Step(1, CheckFrozen);
                 FailIf(_transitions.ScrollActive || ball is not null && ball.TransitionDrawOffset != Vector2.Zero,
@@ -3265,6 +3266,7 @@ public sealed partial class ValidationRoot
             Vector2.Left * isolatedHeartRoom.Width;
         isolatedManager.BeginScreenTransition(
             group, isolatedHeartRoom, isolatedHeartIncomingOffset);
+        isolatedManager.AdvanceEntityFrames(FixedUpdateClock.UpdateDelta, _player);
         NpcCharacter isolatedGuard = isolatedManager.Entities<NpcCharacter>().Single(npc =>
             npc.Record is { Id: AgesInteractionId.HardhatWorker, SubId: 0x02 });
         GroundTreasurePickup isolatedHeart =

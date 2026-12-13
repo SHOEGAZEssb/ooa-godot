@@ -143,10 +143,9 @@ public sealed partial class ValidationRoot
             foreach (var filler in outgoing) native[0xd040 + _entities.InteractionSlots.RequireIndex(filler) * 256] = 2;
             native[0xcc2e] = 0; native[0xcc05] = 0xff;
             native.InitializeRoomInteractions(); native[0xff70] = 0;
-            native[0xcd00] = 2;
+            native[0xcd00] = 8;
             _player.WarpTo(new(88, 6), recordSafe: false);
             _transitions.BeginValidationScroll(_player, Vector2I.Up, 0x6c);
-            SomariaPrivate<FrontendRom>(native, "_rom").Call(0x3b36, 0);
             void Compare()
             {
                 var slots = _entities.InteractionSlots;
@@ -173,8 +172,7 @@ public sealed partial class ValidationRoot
                         $"ROM=${native[at]:x2}/${native[at + 1]:x2}:${native[at + 2]:x2}/state{native[at + 4]}.");
                 }
             }
-            Compare();
-            StepGameplayUpdates(3, Vector2.Zero, batched: batched, afterUpdate: () =>
+            StepGameplayUpdates(4, Vector2.Zero, batched: batched, afterUpdate: () =>
             { native.UpdateGameplay(0, 0, 0xff, _entities.FrameCounter); Compare(); });
             _roomEvents.Get<MooshRescueEvent>().Cancel(); _entities.FinishScreenTransition();
         }

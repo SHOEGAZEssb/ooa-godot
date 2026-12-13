@@ -225,6 +225,7 @@ public sealed partial class ValidationRoot
             LoadValidationRoom(3, 0xf8);
             int callsBeforeScroll = _entities.RandomCalls;
             _entities.BeginScreenTransition(3, _world.LoadRoom(3, 0xf7), new Vector2(160, 0), _player);
+            _entities.AdvanceEntityFrames(FixedUpdateClock.UpdateDelta, _player);
             var incoming = _entities.Entities<AgesKnowItAllBirdCharacter>().ToArray();
             CheckDrawOrder(incoming);
             FailIf(incoming.Length != 10 || incoming.Any(b => !b.Initialized || b.TurnCounter != 30),

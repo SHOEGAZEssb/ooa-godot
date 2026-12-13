@@ -257,6 +257,7 @@ public sealed partial class ValidationRoot
             "$9e cancellation committed the layout swap or retained movement/menu ownership.");
 
         _entities.BeginScreenTransition(1, _currentRoom, new Vector2(160, 0));
+        _entities.AdvanceEntityFrames(FixedUpdateClock.UpdateDelta, _player);
         block = _entities.Entities<WaterPushblockRoomEntity>().Single(b => !b.Finished);
         FailIf(!block.Visible || block.State != 1 || block.Counter != 30,
             "$9e scroll preload failed to resolve state 0 and its flag-selected graphics.");

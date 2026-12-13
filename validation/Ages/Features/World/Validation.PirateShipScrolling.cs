@@ -29,13 +29,14 @@ public sealed partial class ValidationRoot
                 "Swimming through $d6's east boundary did not start the actual $d7 scroll.");
             var ship = _entities.EntityAdapters<PirateShipRoomEntity>().SingleOrDefault();
             FailIf(ship is null, "initializeRoom omitted the reserved pirate ship before scrolling preload.");
+            StepGameplayUpdates(1, Vector2.Zero);
             var actor = (NpcCharacter)ship!.Node;
             Vector2 position = new(_saveData.ReadWramByte(0xc6ee), _saveData.ReadWramByte(0xc6ed));
             byte direction = _saveData.ReadWramByte(0xc6ef);
             FailIf(_entities.InteractionSlot(actor) != 1 || ship.State != 1 || !actor.Visible ||
                 actor.Position != position || actor.TransitionDrawOffset != new Vector2(160, 0) ||
                 actor.CurrentAnimationOpaquePixels == 0,
-                "Destination $c2:$00 lacks source state-0 visibility, position, graphics, or reserved $d1 allocation before scrolling.");
+                "Destination $c2:$00 lacks source state-0 visibility, position, graphics, or reserved $d1 allocation on the first scroll update.");
             int animationFrame = actor.CurrentAnimationFrame;
             bool enteredViewport = false;
             void CheckFrozen()
@@ -50,7 +51,7 @@ public sealed partial class ValidationRoot
                 if (_transitions.ScrollActive && actor.Position.X + actor.TransitionDrawOffset.X < 152)
                     enteredViewport = true;
             }
-            StepGameplayUpdates(_transitions.ScrollTotalFrames, Vector2.Right, ["move_right"],
+            StepGameplayUpdates(_transitions.ScrollTotalFrames - 1, Vector2.Right, ["move_right"],
                 batched: batched, afterUpdate: CheckFrozen);
             FailIf(_transitions.ScrollActive || !enteredViewport || actor.TransitionDrawOffset != Vector2.Zero,
                 "Pirate ship did not enter the visible gameplay field before scroll completion.");
@@ -65,10 +66,11 @@ public sealed partial class ValidationRoot
             StepGameplayUpdates(_transitions.ScrollTotalFrames, Vector2.Zero, batched: batched);
             FailIf(_entities.EntityAdapters<PirateShipRoomEntity>().Any(), "Outgoing pirate ship survived scroll cleanup in $d6.");
             _transitions.BeginValidationScroll(_player, Vector2I.Right, 0xd7);
+            StepGameplayUpdates(1, Vector2.Zero);
             ship = _entities.EntityAdapters<PirateShipRoomEntity>().SingleOrDefault();
             FailIf(ship is null || !ship.Node.Visible || ship.State != 1,
                 "Repeating the sea scroll omitted initialized pirate ship presentation.");
-            StepGameplayUpdates(_transitions.ScrollTotalFrames, Vector2.Zero, batched: batched);
+            StepGameplayUpdates(_transitions.ScrollTotalFrames - 1, Vector2.Zero, batched: batched);
         }
         GD.Print("Validated pirate ship initialization before both eras' real sea scrolling, visible/frozen destination presentation, course resumption, outgoing cleanup and repeated entry with split/batched updates.");
     }

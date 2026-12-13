@@ -40,8 +40,7 @@ public sealed partial class ValidationRoot
                 native[_runtimeState.FieldAddress(field)]=_runtimeState.ReadField(field);
             if (fullParts) F1Fill(0,native);
             var seed = _random.CaptureState(); var sounds = _sound.AttachPlayRequestAudit();
-            var prepare = typeof(RoomEntityManager).GetMethod("PrepareIncomingEntitiesForScreenTransition",F1Hidden)!;
-            prepare.Invoke(_entities,[_player]); F1Enemy(native);
+            _entities.DispatchScrollingObjects(_player); F1Enemy(native);
             string context=$"boss-init${source.Id:x2}/batch{batched}/fullParts{fullParts}";
             FailIf(native.RandomCalls != 1 || _random.CaptureState().Calls-seed.Calls != 1 ||
                 _runtimeState.ReadField("wLinkForceState") != 0x0b || _runtimeState.ReadField("wLinkStateParameter") != 0x16 ||
@@ -68,7 +67,7 @@ public sealed partial class ValidationRoot
                 FailIf(RandomDiffers(seed,native[0xff94],native[0xff95],native.RandomCalls) ||
                     !sounds.Requests.SequenceEqual(native.Sounds),context+": ordered native RNG/cues differ.");
             }
-            Check(); prepare.Invoke(_entities,[_player]); Check(); // no replay while initialized bodies remain frozen.
+            Check(); _entities.DispatchScrollingObjects(_player); Check(); // no replay while initialized bodies remain frozen.
             if (fullParts)
             {
                 foreach (var part in F1Parts.OccupiedSlots().Select(slot => slot.Entity).ToArray()) _entities.RetireEntity(part);

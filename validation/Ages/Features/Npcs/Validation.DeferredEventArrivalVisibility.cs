@@ -16,6 +16,7 @@ public sealed partial class ValidationRoot
             // application loop rather than advancing the event directly.
             _player.WarpTo(new Vector2(0x58, 6));
             _transitions.BeginValidationScroll(_player, Vector2I.Up, 0x6c);
+            StepGameplayUpdates(1, Vector2.Zero);
             NpcCharacter[] rescue = _entities.Entities<NpcCharacter>()
                 .Where(actor => actor.Active && actor.Record.Id == 0x73).ToArray();
             var moosh = _entities.EntityAdapters<ScriptedCompanionRoomEntity>().Single();

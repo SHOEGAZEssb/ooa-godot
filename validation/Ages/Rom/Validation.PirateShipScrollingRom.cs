@@ -33,7 +33,6 @@ public sealed partial class ValidationRoot
             const int slot = 0xd140;
             FailIf(rom[slot] != 1 || rom[slot + 1] != 0xc2 || rom[slot + 2] != 0 || rom[slot + 4] != 0,
                 "Clean-US initializeRoom did not allocate uninitialized sailing ship in reserved $d1.");
-            rom.AdvanceInteractions(_entities.FrameCounter);
             var ship = _entities.EntityAdapters<PirateShipRoomEntity>().SingleOrDefault();
             FailIf(ship is null, "Port failed clean-US initializeRoom's pre-scroll ship allocation.");
             var actor = (NpcCharacter)ship!.Node;
@@ -49,7 +48,7 @@ public sealed partial class ValidationRoot
                     _saveData.ReadWramByte(0xc6ef) != rom[0xc6ef],
                     "Pirate ship scrolling visibility/state/pose or frozen global course differs from clean-US initialization/interaction dispatch.");
             }
-            Compare();
+            FailIf(ship.State != rom[slot + 4], "Ship state zero must remain pending at the end of parsing.");
             StepGameplayUpdates(_transitions.ScrollTotalFrames, Vector2.Zero, batched: batched, afterUpdate: () =>
             {
                 // destination initialized interactions stay frozen even on

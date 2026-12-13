@@ -121,6 +121,7 @@ public partial class ValidationRoot
                 for(int occupied=0;occupied<14-free;occupied++)
                     _entities.Spawn<StationaryDebrisEffect>(new PuzzlePuffSpawn(new(24,24),SoundId.MusNone));
                 _entities.BeginScreenTransition(4,_currentRoom,new(240,0),_player);
+                _entities.AdvanceEntityFrames(FixedUpdateClock.UpdateDelta, _player);
                 // source order is $12:$00, $e2:$01, $7e:$00. Parsing
                 // allocates all three before state0 can delete the entry.
                 // The scanner reuses that hole but retains its own slot
@@ -146,6 +147,7 @@ public partial class ValidationRoot
                 for(int occupied=0;occupied<14-free;occupied++)
                     _entities.Spawn<StationaryDebrisEffect>(new PuzzlePuffSpawn(new(24,24),SoundId.MusNone));
                 _entities.BeginScreenTransition(4,_currentRoom,new(240,0),_player);
+                Step(1);
                 // $7f:$00 allocates its pedestal before checking ROOMFLAG_ITEM.
                 // The glow uses reserved $d1, independently of dynamic capacity.
                 FailIf(_entities.Entities<DungeonEssence>().Count!=(free>0?1:0) ||
@@ -163,6 +165,7 @@ public partial class ValidationRoot
             FailIf(_entities.Entities<DungeonEssenceGlow>().Count!=1,
                 "The uncollected Crown Essence must own reserved INTERACTION$d1.");
             _entities.BeginScreenTransition(4,_currentRoom,new(240,0),_player);
+            Step(1);
             FailIf(_entities.Entities<DungeonEssenceGlow>().Count!=1 ||
                 _entities.OutgoingEntities<DungeonEssenceGlow>().Count!=0,
                 "Creating a new Essence glow must overwrite outgoing reserved INTERACTION$d1.");

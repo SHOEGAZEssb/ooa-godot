@@ -251,7 +251,7 @@ internal sealed class SomariaRom
     internal void BeginObjectScroll()
     {
         _rom.Call(0x49d7, 1); // bank1.setObjectsEnabledTo2, including D1.
-        this[0xcd00] = 2;
+        this[0xcd00] = 8; // cutscene01 selects scrolling before initializeRoom.
     }
     internal void FinishObjectScroll() => _rom.Call(0x4a17, 1); // bank1.clearObjectsWithEnabled2.
     internal void AdvanceInteractions(int frameCounter)

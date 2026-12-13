@@ -297,6 +297,7 @@ public sealed partial class ValidationRoot
             LoadValidationRoom(5, 0xec);
             _entities.RuntimeState.SetWramByte(0xcfd0, 0xff);
             _entities.BeginScreenTransition(5, _world.LoadRoom(5, 0xe4), new(240, 0), _player);
+            _entities.AdvanceEntityFrames(FixedUpdateClock.UpdateDelta, _player);
             var incoming = _entities.Entities<NpcCharacter>();
             FailIf(incoming.Single(n => n.Record.Id == 0x52 && n.Record.SubId == 0).Visible != finished ||
                 incoming.Single(n => n.Record.Id == 0x52 && n.Record.SubId == 2).Visible == finished ||
@@ -307,12 +308,14 @@ public sealed partial class ValidationRoot
             LoadValidationRoom(5,0xe4);
             _saveData.SetGlobalFlag(0x30, finished);
             _entities.BeginScreenTransition(5, _world.LoadRoom(5, 0xec), new(240, 0), _player);
+            _entities.AdvanceEntityFrames(FixedUpdateClock.UpdateDelta, _player);
             var readers=_entities.Entities<NpcCharacter>().Where(n=>n.Record.Id==0x52).ToArray();
             FailIf(readers.Length!=4||readers.Any(n=>!n.Visible||n.TextId!=0x3300+(n.Record.SubId-3)*2+(finished?1:0)),
                 "Room 5:ec preload exposed an unresolved library pose or pollution text.");
             LoadValidationRoom(5, 0xec);
             _saveData.SetRoomFlag(5, 0xe4, 0x40);
             _entities.BeginScreenTransition(5, _world.LoadRoom(5, 0xe4), new(240, 0), _player);
+            _entities.AdvanceEntityFrames(FixedUpdateClock.UpdateDelta, _player);
             var book = _entities.Entities<NpcCharacter>().Single(n => n.Record.Id == 0xb4);
             FailIf(book.Visible, "Podium state zero must remain hidden even after book placement.");
             _entities.AdvanceEntityFrames(1.0 / 60.0, _player);

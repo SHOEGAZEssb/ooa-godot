@@ -311,7 +311,11 @@ public sealed partial class ValidationRoot
             var crystals=_entities.EntityAdapters<TargetCartCrystalRoomEntity>().ToArray();
             if(_rooms.CurrentRoom.Id==0xd8)
             {
-                FailIf(crystals.Length!=5||crystals.Any(c=>!c.Node.Visible||c.Node.Position!=sourcePositions[c.SubId]),
+                // INTERAC $66:$09 creates these after the ENEMY pass.
+                if (returnScrollChecks == 0)
+                    FailIf(crystals.Length != 5 || crystals.Any(c => !c.UpdatesDuringDialogue),
+                        "Returning crystals must wait for the next ENEMY pass.");
+                else FailIf(crystals.Length!=5||crystals.Any(c=>!c.Node.Visible||c.Node.Position!=sourcePositions[c.SubId]),
                     "Goron $66:$09 must restore the five unhit ENEMY $63 crystals during the return-scroll initialization.");
                 returnScrollChecks++;
                 continue;

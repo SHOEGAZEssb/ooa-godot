@@ -103,7 +103,7 @@ public partial class ValidationRoot
             Load(true,false);
             var uninitializedReward = _entities.EntityAdapters<DungeonRewardRoomEntity>().Single();
             if (aliasedCounter) uninitializedReward.WriteCounter2Alias(60);
-            typeof(RoomEntityManager).GetMethod("PrepareIncomingEntitiesForScreenTransition",flags)!.Invoke(_entities,[_player]);
+            _entities.DispatchScrollingObjects(_player);
             FailIf(_entities.Entities<GroundTreasurePickup>().Count != 0 || uninitializedReward.Counter2Alias != 0,
                 "State0 preload must clear the inherited counter and yield after setcoords.");
             Step();

@@ -31,6 +31,7 @@ public partial class ValidationRoot
             // isolates the owner handoff, not scroll travel or incoming AI.
             rom.SetOutgoingParts(); rom[0xcd00] = 8;
             _entities.BeginScreenTransition(4,_currentRoom,new(240,0),_player);
+            _entities.AdvanceEntityFrames(FixedUpdateClock.UpdateDelta, _player);
             byte[] positions = [0x34,0x3a,0x74,0x7a];
             for (int index = 0; index < positions.Length; index++)
             {

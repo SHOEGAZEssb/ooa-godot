@@ -1466,6 +1466,7 @@ public sealed partial class ValidationRoot
             "Impa did not turn left on the next interaction pass.");
 
         _transitions.BeginValidationScroll(_player, Vector2I.Left, 0x6a);
+        _entities.AdvanceEntityFrames(FixedUpdateClock.UpdateDelta, _player);
         List<NpcCharacter> returningImpas = _npcNodes.Where(npc =>
             npc.Record.Id == 0x31 && npc.Record.SubId == 0x00).ToList();
         NpcCharacter? returningFollower = impaEvent.Actor;

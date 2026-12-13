@@ -80,7 +80,9 @@ public sealed partial class ValidationRoot
                 rom.InitializeLinkGameplay();
                 int at=0xd040+0x100*_entities.InteractionSlot(actor);
                 rom[at]=1;rom[at+1]=0xad;rom[at+11]=0x42;rom[at+13]=0x78;
-                rom.UpdateGameplay(0,0,0xff,0);
+                StepGameplayUpdates(1, Vector2.Zero);
+                rom[AgesWramAddress.wScrollMode] = 8;
+                rom.AdvanceInteractions(_entities.FrameCounter);
                 string initialPose=SomariaPrivate<string>(actor,"_scriptAnimationSource");
                 // zelda_state0 falls through interactionAnimate/runScript.
                 // The first run yields after setanimation $05. Collision radii

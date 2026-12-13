@@ -209,6 +209,7 @@ public sealed partial class ValidationRoot
                 "right neighbor.");
         }
         _transitions.BeginValidationScroll(_player, Vector2I.Right, target);
+        _entities.AdvanceEntityFrames(FixedUpdateClock.UpdateDelta, _player);
         CompanionTutorialRoomEntity incomingTutorial =
             _entities.Entities<CompanionTutorialRoomEntity>().Single();
         FailIf(

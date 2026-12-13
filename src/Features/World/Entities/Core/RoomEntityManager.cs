@@ -273,8 +273,7 @@ public sealed partial class RoomEntityManager : IDisposable
 	private Warp? _pendingRoomWarp;
 	private OracleRoomData _roomForActiveEntities = null!;
 	private bool _screenTransitionActive;
-	private HashSet<IRoomEntity>? _preparedScrollEntities;
-	private readonly HashSet<IRoomEntity> _initializedThisScrollUpdate = new();
+	private readonly HashSet<IRoomEntity> _scrollInitialized = new();
 	private Vector2 _incomingTransitionDrawOffset;
 	private double _enemyFrameAccumulator;
 	private double _screenTransitionFrameAccumulator;
@@ -853,7 +852,7 @@ public sealed partial class RoomEntityManager : IDisposable
 	}
 	internal void PrepareNativeInteractionsForRoomLoad(Player player)
 	{
-		foreach (var entity in ScreenTransitionUpdateOrder())
+		foreach (var entity in EntitiesForUpdatePhase(2))
 			if (entity is INativeInteractionRoomEntity)
 				PrepareIncomingEntityForScreenTransition(entity, player);
 	}
@@ -908,8 +907,7 @@ public sealed partial class RoomEntityManager : IDisposable
 		_screenTransitionFrameAccumulator = 0.0;
 		_roomForActiveEntities = room;
 		AddRoomEntities(group, room, placementContext);
-		_preparedScrollEntities = null;
-		WalkIncomingEntities(player, parsing: true);
+		_scrollInitialized.Clear();
 		SetScreenTransitionOffsets(Vector2.Zero, incomingOffset);
 	}
 
@@ -950,7 +948,7 @@ public sealed partial class RoomEntityManager : IDisposable
 		foreach (IRoomEntity entity in _activeEntities)
 			entity.SetTransitionDrawOffset(Vector2.Zero);
 		_screenTransitionActive = false;
-		_preparedScrollEntities = null;
+		_scrollInitialized.Clear();
 		_incomingTransitionDrawOffset = Vector2.Zero;
 		EnemySlots.ClearOutgoingReservations();
 		_screenTransitionFrameAccumulator = 0.0;
@@ -2323,7 +2321,7 @@ public sealed partial class RoomEntityManager : IDisposable
 		_pendingSpawns.Clear();
 		_pendingRoomWarp = null;
 		_screenTransitionActive = false;
-		_preparedScrollEntities = null;
+		_scrollInitialized.Clear();
 		_incomingTransitionDrawOffset = Vector2.Zero;
 		_enemyFrameAccumulator = 0.0;
 		_screenTransitionFrameAccumulator = 0.0;
@@ -2950,38 +2948,55 @@ public sealed partial class RoomEntityManager : IDisposable
 		return entity;
 	}
 
-	private IEnumerable<IRoomEntity> EntitiesForUpdatePhase(int phase)
+	private IEnumerable<IRoomEntity> EntitiesForUpdatePhase(int phase, bool scrolling = false)
 	{
-		if (phase is 0 or 1)
-		{
-			foreach (var entity in NativePhaseEntities(phase, includeFinished: phase == 0))
-				yield return entity;
-			// composite ENEMY owners still dispatch before PARTs even while
-			// their separate native actor slots are not yet represented.
-			if (phase == 0)
-				foreach (var entity in _activeEntities.Where(entity => EntityPhase(entity) == 0 &&
-					EnemySlots.IndexOf(entity) < 0).ToArray())
-					yield return entity;
-			yield break;
-		}
-		// updateInteractions walks live slots $d0-$df. A child allocated above
-		// the cursor runs in this pass; a reused lower slot waits until the
-		// next pass. Insertion-order snapshots lose both rules ($bd pushes
-		// allocate ordinary $14 children while traversing this same pool).
-		var logicalOwners = _activeEntities.Where(entity => EntityPhase(entity) == phase &&
-			InteractionSlots.IndexOf(entity) < 0 && !UsesSpecialObjectSlot(entity)).ToArray();
-		foreach (var entity in NativePhaseEntities(phase, includeFinished: false))
-			yield return entity;
-		foreach (var entity in logicalOwners)
-			yield return entity;
-	}
+		// Controllers without physical pages have no native cursor. Preserve
+		// composite enemy setup ahead of incoming pages and the ordinary
+		// interaction snapshot taken before updateInteractions.
+		if (scrolling && phase == 0)
+			foreach (var entity in ScrollAuxiliaries(phase)) yield return entity;
+		var logicalOwners = !scrolling && phase == 2
+			? _activeEntities.Where(entity => EntityPhase(entity) == phase &&
+				InteractionSlots.IndexOf(entity) < 0 && !UsesSpecialObjectSlot(entity)).ToArray()
+			: null;
 
-	private IEnumerable<IRoomEntity> NativePhaseEntities(int phase, bool includeFinished)
-	{
+		// Both modes walk the same live pages, including outgoing occupants.
+		// A later slot can run immediately. A reused lower slot waits a frame.
+		// The ordinary enemy pass also visits finished owners to release slots.
+		bool includeFinished = phase == 0 && !scrolling;
 		for (int slot = 0; slot < ObjectSlotPool.Capacity; slot++)
 		{
 			var entity = NativeSlotAt(phase, slot);
 			if (entity is not null && (includeFinished || entity is not IRoomEntityLifetime { Finished: true }))
+				yield return entity;
+		}
+
+		if (scrolling)
+		{
+			if (phase != 0)
+				foreach (var entity in ScrollAuxiliaries(phase)) yield return entity;
+		}
+		else if (phase == 0)
+		{
+			foreach (var entity in _activeEntities.Where(entity => EntityPhase(entity) == 0 &&
+				EnemySlots.IndexOf(entity) < 0).ToArray())
+				yield return entity;
+		}
+		else if (logicalOwners is not null)
+			foreach (var entity in logicalOwners) yield return entity;
+	}
+
+	private IEnumerable<IRoomEntity> ScrollAuxiliaries(int phase)
+	{
+		// These lists can change during dispatch. A deletion which shifts a
+		// child behind the current index defers it to the next update.
+		for (int index = 0; index < _outgoingEntities.Count + _activeEntities.Count; index++)
+		{
+			var entity = index < _outgoingEntities.Count
+				? _outgoingEntities[index] : _activeEntities[index - _outgoingEntities.Count];
+			if (entity is IRoomEntityLifetime { Finished: true } || UsesSpecialObjectSlot(entity)) continue;
+			if (EnemySlots.IndexOf(entity) < 0 && PartSlots.IndexOf(entity) < 0 &&
+				InteractionSlots.IndexOf(entity) < 0 && EntityPhase(entity) == phase)
 				yield return entity;
 		}
 	}
@@ -3176,89 +3191,40 @@ public sealed partial class RoomEntityManager : IDisposable
 			IScrollPersistentRoomEntity { PersistsAcrossScroll: true } or
 			IPlayerScreenTransitionRoomEntity { ControlsPlayerScreenTransition: true };
 
-	private void PrepareIncomingEntitiesForScreenTransition(Player? player) => WalkIncomingEntities(player, parsing: false);
-
-	private void WalkIncomingEntities(Player? player, bool parsing)
+	// cutscene01 ends with initializeRoom. Only cutscene00's next
+	// updateAllObjects may run incoming state zero, even in an empty enemy pool.
+	internal void DispatchScrollingObjects(Player player)
 	{
-		using var diagnostics = OracleRoomLoadDiagnostics.Begin("state-zero", _roomForActiveEntities.Group, _roomForActiveEntities.Id);
-		// scrolling admits state 0 only. Visit ENEMY, PART, INTERACTION in slot order so observers see
-		// initialized producers regardless of stream order.
-		var prepared = _preparedScrollEntities ?? new HashSet<IRoomEntity>(_activeEntities.Count);
-		_preparedScrollEntities = null;
-		while (HasPending())
+		var frame = new RoomEntityFrame(player, _enemyFrameCounter, false, null);
+		for (int phase = 0; phase < 3; phase++)
 		{
-			for (int phase = 0; phase < 3; phase++)
+			if (phase == 2)
 			{
-				// composite enemies precede the physical ENEMY pages.
-				if (phase == 0)
-				{
-					foreach (var entity in _activeEntities)
-					{
-						if (entity.NativePool != NativeObjectPool.Enemy || EnemySlots.IndexOf(entity) >= 0 ||
-							prepared.Contains(entity) || EntityPhase(entity) != 0) continue;
-						if (!TryPrepare(entity)) return;
-						break;
-					}
-				}
-				for (int slot = 0; slot < ObjectSlotPool.Capacity; slot++)
-				{
-					if (NativeSlotAt(phase, slot) is not { } entity || !_activeEntities.Contains(entity) || EntityPhase(entity) != phase)
-						continue;
-					if (!TryPrepare(entity)) return;
-				}
-
-				if (phase == 0) continue;
-				// auxiliary objects keep their live list position as the cursor.
-				// A deletion that shifts one below it defers that object to the next pass.
-				for (int index = 0; index < _activeEntities.Count; index++)
-				{
-					var entity = _activeEntities[index];
-					if (EntityPhase(entity) != phase ||
-						(phase == 1 ? PartSlots.IndexOf(entity) : InteractionSlots.IndexOf(entity)) >= 0) continue;
-					if (!TryPrepare(entity)) return;
-				}
+				ReservedKeyDoor?.UpdateDuringScreenTransition();
+				ReservedPushBlock?.UpdateDuringScreenTransition(player);
 			}
-
-			// _updateEnemiesIfStateIsZero visits each page once. A child
-			// allocated behind the cursor waits until the next object pass.
-			if (!parsing && HasPending())
+			foreach (var entity in EntitiesForUpdatePhase(phase, scrolling: true))
 			{
-				_preparedScrollEntities = prepared;
-				return;
+				// Effects with only an always-update handler own their first visit too.
+				// A separate initializer consumes the visit, including failed allocations.
+				if (!IsOutgoingEntity(entity) && _scrollInitialized.Add(entity) &&
+					PrepareIncomingEntityForScreenTransition(entity, player)) continue;
+				if (entity is IAlwaysUpdateDuringScreenTransitionRoomEntity always)
+					always.UpdateDuringScreenTransition(frame);
+				else if (entity is INativeInteractionRoomEntity { NativeInitializationPending: true } &&
+					entity is IFixedRoomEntity pending)
+					pending.UpdateFrame(frame, _pendingSpawns);
+				ProcessSpawns();
 			}
-		}
-
-		bool TryPrepare(IRoomEntity entity)
-		{
-			// room parsing is at the tail of cutscene01. Resume here in
-			// cutscene00 before allowing a later slot to take this RNG draw.
-			if (parsing && EnemySlots.IndexOf(entity) >= 0)
-			{
-				_preparedScrollEntities = prepared;
-				return false;
-			}
-			if (prepared.Add(entity))
-			{
-				if (!parsing && entity is IScreenTransitionPreloadRoomEntity and IAlwaysUpdateDuringScreenTransitionRoomEntity)
-					_initializedThisScrollUpdate.Add(entity);
-				PrepareIncomingEntityForScreenTransition(entity, player);
-			}
-			return true;
-		}
-
-		bool HasPending()
-		{
-			foreach (var entity in _activeEntities)
-				if (!prepared.Contains(entity)) return true;
-			return false;
 		}
 	}
 
-	private void PrepareIncomingEntityForScreenTransition(IRoomEntity entity, Player? player)
+	// Returns true when the initial visit was consumed by a dedicated handler.
+	private bool PrepareIncomingEntityForScreenTransition(IRoomEntity entity, Player? player)
 	{
 		// these special objects explicitly retain both state-$00 updates;
 		// UpdateAlwaysEntitiesDuringScreenTransition finishes their admission.
-		if (entity is IRoomInitializedCompanion { RoomInitialization.Pending: true }) return;
+		if (entity is IRoomInitializedCompanion { RoomInitialization.Pending: true }) return true;
 		if (entity is IScreenTransitionPreloadRoomEntity preloader)
 		{
 			ScreenTransitionPresentation presentation =
@@ -3274,10 +3240,10 @@ public sealed partial class RoomEntityManager : IDisposable
 				FreeEntity(entity);
 				ProcessScreenTransitionPreloadSpawns();
 			}
-			return;
+			return true;
 		}
 
-		if (entity.PresentationNode?.Visible != true)
+		if (entity is not IAlwaysUpdateDuringScreenTransitionRoomEntity && entity.PresentationNode?.Visible != true)
 		{
 			throw new InvalidOperationException(
 				$"Incoming room entity {entity.GetType().Name} " +
@@ -3287,6 +3253,7 @@ public sealed partial class RoomEntityManager : IDisposable
 				$"state 0 must resolve its transition presentation " +
 				$"explicitly so it cannot pop in after scrolling.");
 		}
+		return false;
 	}
 
 	private static void ValidateScreenTransitionPresentation(
@@ -3649,25 +3616,7 @@ public sealed partial class RoomEntityManager : IDisposable
 					!_specialObjectsUpdatedBeforePlayer.Contains(entity))
 					AdvanceNativeSpecialObject(entity, frame);
 			UpdateNativeItemsDuringScroll(frame);
-			if (_preparedScrollEntities is not null)
-				PrepareIncomingEntitiesForScreenTransition(player);
-			ReservedKeyDoor?.UpdateDuringScreenTransition();
-			ReservedPushBlock?.UpdateDuringScreenTransition(player);
-			foreach (IRoomEntity entity in ScreenTransitionUpdateOrder())
-			{
-				// A state-zero handler that retries (e.g. Smasher with a full
-				// pool) must not receive a second visit in its first update.
-				if (_initializedThisScrollUpdate.Contains(entity) ||
-					(_preparedScrollEntities is { } visited && EnemySlots.IndexOf(entity) >= 0 &&
-					 !visited.Contains(entity) && !IsOutgoingEntity(entity))) continue;
-				if (entity is IAlwaysUpdateDuringScreenTransitionRoomEntity always)
-					always.UpdateDuringScreenTransition(frame);
-				else if (entity is INativeInteractionRoomEntity { NativeInitializationPending: true } &&
-					entity is IFixedRoomEntity pending)
-					pending.UpdateFrame(frame, _pendingSpawns);
-				ProcessSpawns(frame);
-			}
-			_initializedThisScrollUpdate.Clear();
+			DispatchScrollingObjects(player);
 			RemoveFinishedScreenTransitionEntities(_outgoingEntities);
 			RemoveFinishedScreenTransitionEntities(_activeEntities);
 			_specialObjectsUpdatedBeforePlayer.Clear();
@@ -3697,18 +3646,7 @@ public sealed partial class RoomEntityManager : IDisposable
 		}
 	}
 
-	private IEnumerable<IRoomEntity> ScreenTransitionUpdateOrder()
-	{
-		foreach (IRoomEntity entity in _outgoingEntities.Concat(_activeEntities).Where(entity =>
-			EnemySlots.IndexOf(entity) < 0 && InteractionSlots.IndexOf(entity) < 0 && PartSlots.IndexOf(entity) < 0).ToArray())
-			yield return entity;
-		// the scroll gate changes eligibility, not updateInteractions' live
-		// ascending walk. A chest puff allocated above this cursor must run
-		// state 0 in the same pass; a child below it waits until the next pass.
-		for (int phase = 0; phase < 3; phase++)
-			foreach (var entity in NativePhaseEntities(phase, includeFinished: false))
-				yield return entity;
-	}
+
 
 	private void ClearEntities(List<IRoomEntity> entities)
 	{
@@ -3727,6 +3665,7 @@ public sealed partial class RoomEntityManager : IDisposable
 
 	private void FreeEntity(IRoomEntity entity)
 	{
+		_scrollInitialized.Remove(entity);
 		if (entity is INativeItemRoomEntity nativeItem) nativeItem.ReleaseNativeItemSlot();
 		if (entity is INativeInteractionRoomEntity nativeInteraction)
 			nativeInteraction.ReleaseNativeInteractionSlot();

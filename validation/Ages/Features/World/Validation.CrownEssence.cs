@@ -75,6 +75,13 @@ public partial class ValidationRoot
                 _player.WarpTo(new(120,120));
                 Step(2);
                 _entities.BeginScreenTransition(4,_world.LoadRoom(4,incoming ? 0xb8 : 0xbc),new(240,0),_player);
+                if (incoming)
+                {
+                    Step();
+                    FailIf(_entities.Entities<DungeonEssenceGlow>().Single().Initialized,
+                        "The parent creates the glow after reserved slot $d1 has been visited.");
+                    Step();
+                }
                 var glow=(incoming ? _entities.Entities<DungeonEssenceGlow>() :
                     _entities.OutgoingEntities<DungeonEssenceGlow>()).Single();
                 var parent=(incoming ? _entities.Entities<DungeonEssence>() :

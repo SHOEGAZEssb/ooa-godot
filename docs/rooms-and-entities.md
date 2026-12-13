@@ -142,10 +142,9 @@ spawns and uncounted standalone allocation; it does not perform another
 placement/RNG pass. Native state-zero
 work, including visibility and species initialization draws, runs through the
 same initializer for ordinary visits and transition preload. Room parsing happens
-at the end of the exit update. Physical ENEMY slots wait for the first scrolling
-object update, followed by PART and INTERACTION in native order. A child
-allocated behind the cursor waits until the next update. State zero may
-remain eligible under text while the initialized AI is frozen.
+at the end of the exit update. It allocates the incoming objects and leaves
+their state-zero handlers pending, even in rooms without enemies. State zero
+may remain eligible under text while the initialized AI is frozen.
 Invisible native controllers need no graphics preload. Keep their state-zero
 control and allocation work in the physical slot walk when it depends on
 earlier objects in that same update; resolve their presentation as hidden.
@@ -306,10 +305,13 @@ Legacy collision passes retain a separate membership snapshot for the item
 scan and each item's target scan. Callbacks may change live membership;
 changes reach the next snapshot without invalidating one already in progress.
 Scoped pooled arrays preserve these boundaries and clear references on return.
-Incoming-room state-zero preparation walks the live ENEMY, PART and INTERACTION
-slots in order. A child born above the cursor can initialize on the same pass.
-A child born below it waits for the next preparation pass. Composite enemies
-precede physical ENEMY slots. Auxiliary presenters use their live list order.
+The first scrolling update runs special objects and items before the same
+live ENEMY, PART and INTERACTION slot walk used in ordinary gameplay. Outgoing
+and incoming occupants share that walk. Each slot gets one visit per update,
+including when initialization must retry. A child allocated ahead of the
+cursor can initialize immediately. A child behind it waits until the next
+update. During scrolling, composite enemies precede physical ENEMY slots
+and auxiliary presenters use their live list order.
 Reserved and dynamic interactions share the same slot table across both rooms.
 
 Debug device builds can opt into room-loading timings with

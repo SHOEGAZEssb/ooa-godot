@@ -27,7 +27,6 @@ public sealed partial class ValidationRoot
             rom[trigger] = 1; rom[trigger + 1] = 0x6b; rom[trigger + 2] = 2;
             rom[trigger + 11] = 0x38; rom[trigger + 13] = 0x50;
             rom[0xcd00] = 8;
-            rom.AdvanceInteractions(0);
             void Compare()
             {
                 var incoming = _entities.EntityAdapters<PalaceApproachRoomEntity>().Where(actor => !actor.IsRalph).ToArray();
@@ -37,7 +36,6 @@ public sealed partial class ValidationRoot
                     _entities.RuntimeState.ReadWramByte(AgesWramAddress.wDisabledObjects) != 0 || _dialogue.IsOpen,
                     $"Palace $6b:$02 scroll initialization/freeze differs: Mystery={mystery}, Bombs={bombs}, batch={batch}.");
             }
-            Compare();
             StepGameplayUpdates(_transitions.ScrollTotalFrames, Vector2.Zero, batched: batch, afterUpdate: () =>
             {
                 rom.AdvanceInteractions(1);
@@ -155,8 +153,17 @@ public sealed partial class ValidationRoot
             rom[controller + 11] = 0x4c; rom[controller + 13] = 0x78;
             rom[0xd340] = 1; rom[0xd341] = 0x40; rom[0xd342] = 0x0d; rom[0xd343] = 0x0e;
             rom[0xd34b] = 0x58; rom[0xd34d] = 0x78;
-            rom.AdvanceInteractions(0);
             rom.AdvanceEnemies(0);
+            rom.AdvanceInteractions(0);
+            // The possession controller allocates ENEMY $61 after the enemy cursor.
+            if (progress == 0x18)
+            {
+                var pending = _entities.EntityAdapters<PossessedNayruRoomEntity>().Single();
+                int at = 0xd080 + pending.Slot * 256;
+                FailIf(pending.Slot != 6 || rom[at + 1] != 0x61 || pending.Actor.State != 0 ||
+                    rom[at + 4] != 0 || pending.Node.Visible || (rom[at + 0x1a] & 0x80) != 0,
+                    "Possessed Nayru must wait for the next ENEMY pass.");
+            }
             void Compare()
             {
                 var incoming = _entities.EntityAdapters<PalacePossessionRoomEntity>().ToArray();
@@ -182,7 +189,7 @@ public sealed partial class ValidationRoot
                     _entities.EntityAdapters<VeranProjectileRoomEntity>().Any(),
                     $"Possessed Nayru scroll must retain source RNG and freeze fight effects, flag=${progress:x2}, batch={batch}.");
             }
-            Compare();
+            if (progress != 0x18) Compare();
             StepGameplayUpdates(_transitions.ScrollTotalFrames - 1, Vector2.Zero, batched: batch, afterUpdate: () =>
             {
                 rom.AdvanceEnemies(_entities.FrameCounter); rom.AdvanceInteractions(_entities.FrameCounter);

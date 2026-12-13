@@ -29,6 +29,7 @@ public sealed partial class ValidationRoot
             int ambiAt=completed?doorAt+256:0xd040+_entities.InteractionSlot(_entities.EntityAdapters<BlackTowerPossessionActor>().Single(actor=>actor.Id==0x4d).Node)*256;
             rom[ambiAt]=1;rom[ambiAt+1]=0x4d;rom[ambiAt+2]=6;rom[ambiAt+11]=72;rom[ambiAt+13]=120;
             rom.AdvanceInteractions();
+            StepGameplayUpdates(1, Vector2.Zero);
             void CompareActors()
             {
                 var actors=_entities.EntityAdapters<BlackTowerPossessionActor>().ToArray();

@@ -19,13 +19,17 @@ public sealed partial class ValidationRoot
         var projectiles = BooleanPass("ResolvePlayerProjectileCollisions");
         var bombs = Pass("ResolveBombExplosionCollisions");
         var catches = Pass("ResolveBossBombCatches");
-        var transition = manager.GetMethod("PrepareIncomingEntitiesForScreenTransition", flags)!
-            .CreateDelegate<Action<Player?>>(_entities);
+        var initialized = SomariaPrivate<HashSet<IRoomEntity>>(_entities, "_scrollInitialized");
+        void FirstScrollPass()
+        {
+            initialized.Clear();
+            _entities.DispatchScrollingObjects(_player);
+        }
         var owned = new List<IRoomEntity>();
         T Own<T>(T entity) where T : IRoomEntity { owned.Add(entity); live.Add(entity); return entity; }
         void Reset()
         {
-            live.Clear(); enemies.Clear(); parts.Clear(); interactions.Clear();
+            initialized.Clear(); live.Clear(); enemies.Clear(); parts.Clear(); interactions.Clear();
             foreach (var entity in owned) entity.Node.Free();
             owned.Clear();
         }
@@ -80,10 +84,10 @@ public sealed partial class ValidationRoot
             Add("I", 2, 5, () => { live.Remove(removed!); Add("PL", 1, 0); Add("IL", 2, 2); Add("IH", 2, 6); });
             removed = Add("REMOVED", 2, -1);
             Add("F", 2, -1);
-            transition(null);
+            FirstScrollPass();
             FailIf(string.Join(",", trace) != "E,EH,P,I,IH,F",
                 "Children allocated behind the scroll cursor must wait for the next update.");
-            transition(null);
+            _entities.DispatchScrollingObjects(_player);
             FailIf(string.Join(",", trace) != "E,EH,P,I,IH,F,EL,PL,IL",
                 "Transition preparation changed native phase order, child eligibility or fallback ordering.");
             Reset();
@@ -107,10 +111,10 @@ public sealed partial class ValidationRoot
                 else if (phase == 1) parts.Bind(probe, index - 16);
                 else if (index < 46) interactions.Bind(probe, index - 30);
             }
-            for (int warm = 0; warm < 16; warm++) transition(null);
+            for (int warm = 0; warm < 16; warm++) FirstScrollPass();
             before = GC.GetAllocatedBytesForCurrentThread();
             timer.Restart();
-            for (int repeat = 0; repeat < 256; repeat++) transition(null);
+            for (int repeat = 0; repeat < 256; repeat++) FirstScrollPass();
             timer.Stop();
             GD.Print($"ENTITY_TRANSITIONS passes=256 entities=64 elapsed_ms={timer.Elapsed.TotalMilliseconds:F3} allocated_bytes={GC.GetAllocatedBytesForCurrentThread() - before}");
             FailIf(_random.Calls != rng, "Collision/transition preparation probes consumed gameplay RNG.");

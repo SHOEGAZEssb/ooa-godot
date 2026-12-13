@@ -35,6 +35,7 @@ public sealed partial class ValidationRoot
             rom[0xcc05] = 0xff; rom[0xcd00] = 4; frontend.ApplyRoomTileSubstitutions();
             rom[0xcd00] = 8; frontend.Call(0x55b7,0x12);
             _entities.BeginScreenTransition(4,_currentRoom,Vector2.Zero,_player);
+            _entities.AdvanceEntityFrames(FixedUpdateClock.UpdateDelta, _player);
             rom.AdvanceInteractions(_entities.FrameCounter);
             int[] native = Enumerable.Range(0xd2,14).Select(page => page*256+0x40)
                 .Where(address => rom[address] != 0 && rom[address+1] != 5).ToArray();

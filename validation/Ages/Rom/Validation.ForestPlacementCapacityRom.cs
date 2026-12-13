@@ -46,13 +46,9 @@ public sealed partial class ValidationRoot
                 FailIf(RandomDiffers(seed, native[0xff94], native[0xff95], native.RandomCalls),
                     context + ": complete room parse/initialization consumed different ordered RNG.");
             }
-            // $81 has only interactions. Its initial pass also schedules
-            // the companion, which first runs in the next special-object pass.
-            if (room == 0x81)
-            {
-                native.AdvanceInteractions();
-                Compare();
-            }
+            // initializeRoom has parsed both rooms, but cutscene00 has not yet
+            // run the companion or any of the three physical object pools.
+            Compare();
             StepGameplayUpdates(4, Vector2.Zero, batched: batched, afterUpdate: () =>
             { native.UpdateGameplay(0, 0, 0xff, _entities.FrameCounter); updates++; Compare(); });
         }

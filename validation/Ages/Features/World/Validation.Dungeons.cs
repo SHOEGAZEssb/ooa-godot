@@ -50,19 +50,21 @@ public sealed partial class ValidationRoot
         _player.EndCutsceneControl();
         _player.WarpTo(new Vector2(0x48, 0x88));
 
-        // destination preloading must complete only declared source state-0
-        // presentation work before freezing the incoming entity set. The eye
-        // spawner recursively creates six UpdateThisFrame children, while the
-        // enabled portal resolves its visibility predicate without beginning
-        // contact or animation behavior.
+        // The entry controller releases its earlier slot before the eye
+        // scanner runs. Only the child that reuses it waits another update.
         save.SetRoomFlag(
             4, 0x18, OracleSaveData.RoomFlag80);
         OracleRoomData transitionSource = _world.LoadRoom(4, 0x14);
         manager.LoadRoom(4, transitionSource);
         Vector2 incomingOffset = Vector2.Down * room.Height;
         manager.BeginScreenTransition(4, room, incomingOffset);
+        manager.AdvanceEntityFrames(FixedUpdateClock.UpdateDelta, _player);
         List<StatueEyeball> preloadedEyes =
             manager.Entities<StatueEyeball>();
+        FailIf(preloadedEyes.Count != 6 || preloadedEyes.Count(eye => !eye.Initialized) != 1 ||
+            preloadedEyes.OrderBy(manager.InteractionSlot).First().Initialized,
+            "Only the eye allocated behind the interaction cursor should still be pending.");
+        manager.AdvanceEntityFrames(FixedUpdateClock.UpdateDelta, _player);
         MinibossPortal preloadedPortal =
             manager.Entities<MinibossPortal>().SingleOrDefault() ??
             throw new InvalidOperationException(
@@ -74,7 +76,7 @@ public sealed partial class ValidationRoot
                 eye.TransitionDrawOffset != incomingOffset) ||
             !preloadedPortal.Visible ||
             preloadedPortal.TransitionDrawOffset != incomingOffset,
-            "Room 4:24 did not recursively complete its declared eye/portal " +
+            "Room 4:24 did not finish its eye/portal " +
             "presentation preload before the incoming scroll became visible.");
         Vector2[] frozenEyePositions =
             preloadedEyes.Select(eye => eye.Position).ToArray();

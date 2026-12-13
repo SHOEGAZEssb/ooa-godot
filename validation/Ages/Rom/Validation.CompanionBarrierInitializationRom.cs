@@ -97,6 +97,7 @@ public sealed partial class ValidationRoot
                     rom[0xd340] = 1; rom[0xd341] = 0x71; rom[0xd342] = 2;
                     rom[0xd34b] = 0x6d; rom[0xd34d] = 0x38;
                     _entities.BeginScreenTransition(0,_currentRoom,new(160,0),_player);
+                    _entities.AdvanceEntityFrames(FixedUpdateClock.UpdateDelta, _player);
                     rom.AdvanceInteractions(_entities.FrameCounter);
                     FailIf(_entities.Entities<CompanionBarrierRoomEntity>().Any() || rom[0xd340] != 0,
                         "Incoming barrier state0 must observe retained pending death during native scroll preload.");

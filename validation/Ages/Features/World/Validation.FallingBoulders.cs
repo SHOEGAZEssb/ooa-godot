@@ -235,11 +235,11 @@ public sealed partial class ValidationRoot
 
         LoadValidationRoom(1, 0x43);
         _transitions.BeginValidationScroll(_player, Vector2I.Up, 0x33);
-        UpdateScrollingTransition(8.0 / 60);
+        StepGameplayUpdates(8, Vector2.Zero);
         FailIf(_entities.Entities<FallingBoulder>().Any(r => r.State != 1 || r.Visible || r.Counter != (r.SubId + 1) * 45),
             "Room 1:$33 destination rocks advanced during scrolling preload.");
         for (int update = 0; update < 150 && _transitions.ScrollActive; update++)
-            UpdateScrollingTransition(1.0 / 60);
+            StepGameplayUpdates(1, Vector2.Zero);
         FailIf(_transitions.ScrollActive, "Falling-boulder room scroll did not finish.");
         base._Process(1.0 / 60);
         FailIf(_entities.Entities<FallingBoulder>().Any(r => r.State != 1 || r.Counter != (r.SubId + 1) * 45 - 1),
