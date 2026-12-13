@@ -14,7 +14,7 @@ public sealed partial class ValidationRoot
         {
             ReinitializeGameplayForValidation(); LoadValidationRoom(4, 0x34);
             _inventory.SetScriptedEquippedItems(0, 0);
-            var owner = _entities.EntityAdapters<IRoomEntity>().Single(entity => entity.Node is SwoopBoss);
+            var owner = _entities.EntityAdapters<IRoomEntity>().Single(entity => entity.PresentationNode is SwoopBoss);
             F1Retain(owner); var boss = (SwoopBoss)owner.Node;
             // already-active source state and clear floor are explicit inputs.
             // $a2 also suppresses unrelated stomp debris/tile mutation.

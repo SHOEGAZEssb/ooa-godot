@@ -461,7 +461,7 @@ public sealed partial class ValidationRoot
         PrepareRoom(0x1e);
         FailIf(
             _entities.Entities<GhiniCharacter>().Count != 1 ||
-            _entities.Entities<DungeonRewardRoomEntity>().Count != 1,
+            _entities.Entities<EnemySmallKeyRoomEntity>().Count != 1,
             "Room 4:1e did not create its Ghini and native falling-key reward.");
         GhiniCharacter ghini = _entities.Entities<GhiniCharacter>().Single();
         int ghiniRandomCalls = _entities.RandomCalls;
@@ -618,7 +618,7 @@ public sealed partial class ValidationRoot
             _currentRoom.Group != 6 || _currentRoom.TilesetId != 0x4c ||
             (_currentRoom.TilesetFlags & 0x20) == 0 ||
             _rooms.CurrentDungeonIndex != 1 ||
-            _entities.Entities<DungeonRewardRoomEntity>().Count != 1 ||
+            _entities.EntityAdapters<DungeonScriptRoomEntity>().Count() != 1 ||
             !TryGetResolvedEdgeWarp(warps,
                 6, 0x10, Vector2I.Up, new Vector2(0x28, 0),
                 out Warp braceletReturn) ||
@@ -635,7 +635,8 @@ public sealed partial class ValidationRoot
                 Position: { X: 0x58, Y: 0x58 },
                 Record:
                 {
-                    Group: 4,
+                    // INTERAC $60 resolves the active side room. Groups $06 and $04 share flags.
+                    Group: 6,
                     Room: 0x10,
                     TreasureObject: "TREASURE_OBJECT_BRACELET_00",
                     InventoryWrite:

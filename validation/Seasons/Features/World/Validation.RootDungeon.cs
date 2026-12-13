@@ -24,7 +24,7 @@ public sealed partial class ValidationRoot
                 FailIf(session.RoomId!=0x1b || session.Entities.RoomEnemyCount!=4 ||
                     session.Entities.Entities<StalfosCharacter>().Count!=4 ||
                     session.Entities.EntityAdapters<ItemDropProducerRoomEntity>().Count()!=3 ||
-                    session.Entities.Entities<DungeonRewardRoomEntity>().Count!=1,
+                    session.Entities.Entities<EnemySmallKeyRoomEntity>().Count!=1,
                     "$4:1b must construct four counted Stalfos, three uncounted $59 producers and its falling-key watcher.");
                 bool countedDeath=false;
                 void Observe()
@@ -72,7 +72,7 @@ public sealed partial class ValidationRoot
                         // collected reward and repeated seed action.
                         session.Memory.SetField("wDisabledObjects",4);
                         app.Step(3,Vector2.Zero,batched:batched);
-                        FailIf(session.Entities.Entities<DungeonRewardRoomEntity>().Count!=0 ||
+                        FailIf(session.Entities.Entities<EnemySmallKeyRoomEntity>().Count!=0 ||
                             session.Entities.Entities<GroundTreasurePickup>().Count!=0 || session.Inventory.GetDungeonSmallKeys(1)!=1,
                             "A collected $12:$01 watcher must retire without another key on re-entry.");
                     }

@@ -14,7 +14,7 @@ public sealed partial class ValidationRoot
             FailIf(_collision.Collides(_player.Position), "Ramrock fixture requires the room$5:$78 south floor.");
             var active = SomariaPrivate<List<IRoomEntity>>(_entities,"_activeEntities");
             var free = typeof(RoomEntityManager).GetMethod("FreeEntity",BindingFlags.Instance|BindingFlags.NonPublic)!;
-            foreach (var entity in active.Where(e => e.Node is not RamrockCharacter && e is not DungeonRewardRoomEntity).ToArray())
+            foreach (var entity in active.Where(e => e.PresentationNode is not RamrockCharacter && e is not DungeonScriptRoomEntity).ToArray())
             { active.Remove(entity); free.Invoke(_entities,[entity]); }
             typeof(Player).GetField("_enemyInvincibilityFrames",BindingFlags.Instance|BindingFlags.NonPublic)!.SetValue(_player,100000f);
             var slots = _entities.EnemySlots;
@@ -24,7 +24,7 @@ public sealed partial class ValidationRoot
             var seed = _random.CaptureState(); var rom = new EnemyStatusRom(_currentRoom,_saveData,seed.Calls);
             foreach (var (header,index) in new byte[] {0xce,0xcf,0xa7,0x78,0x8e}.Select((header,index)=>(header,index))) rom[0xcc08+index*2]=header;
             rom[0xcc39]=8; rom[0xcdd1]=1; rom[0xd080]=0x11; rom[0xd081]=7; rom[0xd08b]=0x48; rom[0xd08d]=0x78;
-            var reward = active.OfType<DungeonRewardRoomEntity>().Single(); int rewardSlot=0xd040+_entities.InteractionSlot(reward)*256;
+            var reward = active.OfType<DungeonScriptRoomEntity>().Single(); int rewardSlot=0xd040+_entities.InteractionSlots.RequireIndex(reward)*256;
             rom[rewardSlot]=1; rom[rewardSlot+1]=0x20; rom[rewardSlot+2]=1; rom[rewardSlot+11]=0x58; rom[rewardSlot+13]=0x78;
             rom[0xff94]=seed.Rng1; rom[0xff95]=seed.Rng2;
             int update=0; var states=new HashSet<int>();
@@ -133,7 +133,7 @@ public sealed partial class ValidationRoot
             typeof(BombEffect).GetField("_zFixed",BindingFlags.Instance|BindingFlags.NonPublic)!.SetValue(bomb,0);
             typeof(BombEffect).GetField("_setupPending",BindingFlags.Instance|BindingFlags.NonPublic)!.SetValue(bomb,false);
             bomb.Position=bombPosition;
-            var bombEntity=active.Single(e=>e.Node==bomb); int bombAddress=_entities.DynamicItemSlotOf(bombEntity)*256;
+            var bombEntity=active.Single(e=>e.PresentationNode==bomb); int bombAddress=_entities.DynamicItemSlotOf(bombEntity)*256;
             rom[bombAddress]=1; rom[bombAddress+1]=3; rom[bombAddress+4]=3; rom[bombAddress+9]=0xff;
             rom[bombAddress+11]=(byte)bombPosition.Y; rom[bombAddress+13]=(byte)bombPosition.X;
             rom[bombAddress+0x26]=rom[bombAddress+0x27]=4;

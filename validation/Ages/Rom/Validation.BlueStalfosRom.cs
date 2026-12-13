@@ -13,7 +13,7 @@ public sealed partial class ValidationRoot
             FailIf(_collision.Collides(_player.Position), "Blue Stalfos fixture must start on original south floor in room$5:$82.");
             var active = SomariaPrivate<List<IRoomEntity>>(_entities, "_activeEntities");
             var free = typeof(RoomEntityManager).GetMethod("FreeEntity", BindingFlags.Instance | BindingFlags.NonPublic)!;
-            foreach (var entity in active.Where(e => e.Node is not BlueStalfosCharacter && e is not DungeonRewardRoomEntity).ToArray())
+            foreach (var entity in active.Where(e => e.PresentationNode is not BlueStalfosCharacter && e is not DungeonScriptRoomEntity).ToArray())
             { active.Remove(entity); free.Invoke(_entities, [entity]); }
             typeof(Player).GetField("_enemyInvincibilityFrames", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(_player, 100000f);
             var slots = _entities.EnemySlots;
@@ -25,7 +25,7 @@ public sealed partial class ValidationRoot
             foreach (var (header, index) in new byte[] { 0xb9,0xba,0xbb,0x8e,0xa7,0x78 }.Select((header,index)=>(header,index))) rom[0xcc08 + index * 2] = header;
             rom[0xcc39] = 8; rom[0xcdd1] = 1;
             rom[0xd080] = 0x11; rom[0xd081] = 0x77; rom[0xd08d] = 120;
-            var reward = active.OfType<DungeonRewardRoomEntity>().Single(); int rewardSlot = 0xd040 + _entities.InteractionSlot(reward) * 256;
+            var reward = active.OfType<DungeonScriptRoomEntity>().Single(); int rewardSlot = 0xd040 + _entities.InteractionSlots.RequireIndex(reward) * 256;
             rom[rewardSlot] = 1; rom[rewardSlot + 1] = 0x20; rom[rewardSlot + 2] = 0;
             rom[0xff94] = seed.Rng1; rom[0xff95] = seed.Rng2;
             int update = 0; var states = new HashSet<int>(); int projectiles = 0, batEntries = 0;

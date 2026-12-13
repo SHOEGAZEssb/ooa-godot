@@ -21,10 +21,10 @@ public sealed partial class ValidationRoot
             _player.WarpTo(new(0x78,0x98));
             FailIf(_collision.Collides(_player.Position),"Octogon death fixture must start on the room's reachable lower floor.");
             var body = _entities.Entities<OctogonCharacter>().Single();
-            var reward = _entities.Entities<DungeonRewardRoomEntity>().Single();
+            var reward = _entities.EntityAdapters<DungeonScriptRoomEntity>().Single();
             var active = SomariaPrivate<List<IRoomEntity>>(_entities,"_activeEntities");
             var free = typeof(RoomEntityManager).GetMethod("FreeEntity",flags)!;
-            foreach (var entity in active.Where(entity => entity.Node != body && entity != reward).ToArray())
+            foreach (var entity in active.Where(entity => entity.PresentationNode != body && entity != reward).ToArray())
             { active.Remove(entity); free.Invoke(_entities,[entity]); }
             var slots = _entities.EnemySlots;
             int slot = slots.OccupiedSlots().Single().Index, p = 0xd080+slot*256;
@@ -38,7 +38,7 @@ public sealed partial class ValidationRoot
             for (int i = 0; i < shared.Length; i++) rom[0xcfd0+i] = shared[i];
             rom[p] = 1; rom[p+1] = 0x7d;
             rom[p+11] = (byte)body.Position.Y; rom[p+13] = (byte)body.Position.X;
-            int watcher = 0xd040+_entities.InteractionSlot(reward)*256;
+            int watcher = 0xd040+_entities.InteractionSlots.RequireIndex(reward)*256;
             rom[watcher] = 1; rom[watcher+1] = 0x20;
             rom[watcher+11] = 0x58; rom[watcher+13] = 0x78;
             var seed = _random.CaptureState(); rom[0xff94] = seed.Rng1; rom[0xff95] = seed.Rng2;

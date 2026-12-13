@@ -86,14 +86,6 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
             ()=>owner.SaveData?.HasRoomFlag(room.Group,room.Id,OracleSaveData.RoomFlagItem)==true,
             owner.IsScriptTextActive,owner.OnSoundRequested,()=>SetPuzzleTile(room,(byte)room.GetPackedPosition(new(source.X,source.Y)),ChestDatabase.ClosedTile));
 
-    internal GroundTreasureGrantRequest HeartContainer(NativeObjectInstruction source, OracleRoomData room, Vector2I heart) =>
-        new(room.Group, room.Id, source.Address, heart.Y, heart.X, "TREASURE_OBJECT_HEART_CONTAINER_00", source.Source)
-        {
-            SpawnMode = TreasureSpawnMode.Puff, GrabMode = TreasureGrabMode.TwoHands,
-            SpawnDelayFrames = DungeonRewardDatabase.For(AssetRoot).TreasurePuffWait,
-            ExpectedTreasureId = TreasureId.HeartContainer, ExpectedSubId = 0
-        };
-
     internal IRoomEntity? TryCreateStreamInteraction(NativeObjectInstruction source, OracleRoomData room, EnemyPlacementContext placement,LightableTorchState torches) =>
         source switch
         {
@@ -184,12 +176,11 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
             (position,replacement)=>SetPuzzleTile(room,position,replacement),owner.UpdateBossShutterSignal,
             ()=>owner.DoorPaletteFadeActive,owner.IsScriptTextActive);
 
-    private DungeonRewardRoomEntity CreateEnemySmallKey(NativeObjectInstruction source,OracleRoomData room)
+    private EnemySmallKeyRoomEntity CreateEnemySmallKey(NativeObjectInstruction source,OracleRoomData room)
     {
         var record=new DungeonObjectRecord(room.Group,room.Id,source.Address,DungeonObjectKind.EnemySmallKey,
             source.Id,source.SubId,source.Y,source.X,DungeonObjectCondition.ItemClear,source.Source);
-        return new(record,DungeonRewardDatabase.For(AssetRoot),owner.RuntimeState,owner.SaveData,()=>owner.RoomEnemyCount,
-            FallingSmallKey(record),owner.EnableLinkCollisionsAndMenu,scriptTextActive:owner.IsScriptTextActive);
+        return new(owner, FallingSmallKey(record));
     }
 
     internal static GroundTreasureGrantRequest FallingSmallKey(DungeonObjectRecord record)=>

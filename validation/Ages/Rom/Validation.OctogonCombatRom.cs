@@ -24,7 +24,7 @@ public sealed partial class ValidationRoot
             var main = _entities.Entities<OctogonCharacter>().Single();
             var active = SomariaPrivate<List<IRoomEntity>>(_entities,"_activeEntities");
             var free = typeof(RoomEntityManager).GetMethod("FreeEntity",flags)!;
-            foreach (var entity in active.Where(entity => entity.Node != main).ToArray())
+            foreach (var entity in active.Where(entity => entity.PresentationNode != main).ToArray())
             { active.Remove(entity); free.Invoke(_entities,[entity]); }
             var slots = _entities.EnemySlots;
             var parts = _entities.PartSlots;

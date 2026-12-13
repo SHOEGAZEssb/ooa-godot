@@ -303,7 +303,9 @@ public sealed partial class ValidationRoot
 
     private void ValidateSeasonsSnakesRemainsTimedKeyRom()
     {
-        foreach (bool batched in new[] { false, true }) CheckTimedKeyScroll(batched);
+        foreach (bool batched in new[] { false, true })
+        foreach (bool occupied in new[] { false, true })
+            CheckTimedKeyScroll(batched, occupied);
         var root = StartSeasonsAfterImpa(false);
         try
         {
@@ -343,10 +345,11 @@ public sealed partial class ValidationRoot
         finally { root.Free(); }
     }
 
-    private void CheckTimedKeyScroll(bool batched)
+    private void CheckTimedKeyScroll(bool batched, bool occupied)
     {
         const int group = 4, source = 0x33, destination = 0x2d;
-        const int script = 0xd240, state = script + 4, counter = script + 6;
+        const int first = 0xd240, second = 0xd340, third = 0xd440;
+        int script = occupied ? second : first, state = script + 4, counter = script + 6;
         var root = StartSeasonsAfterImpa(false);
         try
         {
@@ -355,24 +358,43 @@ public sealed partial class ValidationRoot
             s.DebugTravel(group, source);
             FailIf(!s.Rooms.TryGetNeighbor(Vector2I.Up, out int neighbor) || neighbor != destination,
                 "D2 timed chest must be north of $4:33.");
-            // Isolate the interaction-only destination from outgoing allocations.
-            s.Entities.Clear();
-            s.Link.WarpTo(new(120, 6));
-            s.Transitions.BeginValidationScroll(s.Link, Vector2I.Up, destination);
+            s.Link.WarpTo(new(120, 24));
             var native = new BraceletRom(s.Room, s.Link.Position, 0, s.Inventory.ActiveRing, game: OracleGame.Seasons);
             native.LoadSave(s.Save);
+            var streams = NativeObjectStreamDatabase.For(s.Rooms.AssetRoot);
+            if (occupied)
+            {
+                // The scrub allocates its bush in $d4 before the warp-title controller vacates $d3.
+                native.SetNativeByte(s.Memory.FieldAddress("wActiveGroup"), group);
+                native.SetNativeByte(s.Memory.FieldAddress("wActiveRoom"), source);
+                native.SetNativeByte(s.Memory.FieldAddress("wDungeonIndex"), 2);
+                native.SetNativeByte(s.Memory.FieldAddress("wScrollMode"), 1);
+                native.ParseObjectAddress(streams.Root(group, source));
+                native.AdvanceInteractions(s.FrameCounter);
+                app.Step(1, Vector2.Zero);
+                FailIf(native[first + 1] != InteractionId.BusinessScrub || native[first + 2] != 9 || native[second] != 0 ||
+                    native[third + 1] != InteractionId.BusinessScrub || native[third + 2] != 0x80 ||
+                    s.Entities.InteractionSlots.At(2) is not BusinessScrubRoomEntity || s.Entities.InteractionSlots.Resolve(3) != null ||
+                    s.Entities.InteractionSlots.At(4) is not BusinessScrubBushRoomEntity,
+                    "$4:33 must retain INTERAC $ce:$09 and $ce:$80 around the vacated $dc:$0c slot.");
+            }
+            else s.Entities.Clear();
+            s.Link.WarpTo(new(120, 6));
+            s.Transitions.BeginValidationScroll(s.Link, Vector2I.Up, destination);
             native.BeginScroll();
+            native.CopyRoom(s.Room);
             native.SetNativeByte(s.Memory.FieldAddress("wActiveGroup"), group);
             native.SetNativeByte(s.Memory.FieldAddress("wActiveRoom"), destination);
             native.SetNativeByte(s.Memory.FieldAddress("wDungeonIndex"), 2);
-            native.ParseObjectAddress(NativeObjectStreamDatabase.For(s.Rooms.AssetRoot).Root(group, destination));
+            native.ParseObjectAddress(streams.Root(group, destination));
             int tick = 0;
             void Compare()
             {
-                FailIf(native[script + 1] != InteractionId.DungeonScript ||
+                FailIf(s.Entities.InteractionSlots.At((script >> 8) - 0xd0) is not SeasonsDungeonScriptRoomEntity ||
+                    native[script + 1] != InteractionId.DungeonScript ||
                     s.Memory.ReadWramByte(script + 1) != native[script + 1] ||
                     s.Memory.ReadWramByte(state) != native[state] || s.Memory.ReadWramByte(counter) != native[counter],
-                    $"D2 $4:2d INTERAC $20 update {tick}, batch={batched}: state {s.Memory.ReadWramByte(state)}/{native[state]}, " +
+                    $"D2 $4:2d INTERAC $20 at ${script:x4} update {tick}, batch={batched}: state {s.Memory.ReadWramByte(state)}/{native[state]}, " +
                     $"wait {s.Memory.ReadWramByte(counter)}/{native[counter]}.");
             }
             Compare();
@@ -380,7 +402,11 @@ public sealed partial class ValidationRoot
             app.Step(scrollUpdates + 1, Vector2.Zero, batched: batched, afterUpdate: () =>
             {
                 tick++;
-                if (tick > scrollUpdates) native.SetNativeByte(s.Memory.FieldAddress("wScrollMode"), 1);
+                if (tick > scrollUpdates)
+                {
+                    native.FinishScroll();
+                    native.SetNativeByte(s.Memory.FieldAddress("wScrollMode"), 1);
+                }
                 native.AdvanceInteractions(s.FrameCounter);
                 Compare();
             });

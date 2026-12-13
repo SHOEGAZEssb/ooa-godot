@@ -51,7 +51,7 @@ public sealed partial class ValidationRoot
             _entities.AddEntity(new InteractionSlotValidationEntity(observerNode, _ =>
             {
                 Node2D? watcher = orbCase ? _entities.Entities<EnemyClearChestRoomEntity>().SingleOrDefault() :
-                    _entities.Entities<DungeonRewardRoomEntity>().SingleOrDefault();
+                    _entities.Entities<EnemySmallKeyRoomEntity>().SingleOrDefault();
                 observedWatchers = watcher is null ? 0 : 1;
                 observedSlot = watcher is null ? -1 : _entities.InteractionSlot(watcher);
             }));
@@ -71,8 +71,8 @@ public sealed partial class ValidationRoot
                 FailIf(observedSlot != (sourceWatchers.Single() >> 8) - 0xd0,
                     "Moonlit watcher must claim the same lowest available physical interaction slot as the original parser.");
             }
-            DungeonRewardRoomEntity? keyWatcher = !orbCase && interactionFree == 1 && free == 0
-                ? _entities.Entities<DungeonRewardRoomEntity>().Single() : null;
+            EnemySmallKeyRoomEntity? keyWatcher = !orbCase && interactionFree == 1 && free == 0
+                ? _entities.Entities<EnemySmallKeyRoomEntity>().Single() : null;
             if (keyWatcher is not null)
             {
                 FailIf(keyWatcher.Finished || _entities.Entities<GroundTreasurePickup>().Count != 0 ||

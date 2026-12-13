@@ -798,20 +798,12 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
     {
         switch (record.Kind)
         {
-            case DungeonObjectKind.BraceletReward:
-                return CreateDungeonReward(
-                    record, "TREASURE_OBJECT_BRACELET_00", falling: false);
             case DungeonObjectKind.EnemySmallKey:
-                return CreateDungeonReward(
-                    record, "TREASURE_OBJECT_SMALL_KEY_01", falling: true);
+                return CreateEnemySmallKeyReward(CreateFallingSmallKeyRequest(record) with { GrabMode = TreasureGrabMode.TwoHands });
+            case DungeonObjectKind.BraceletReward:
             case DungeonObjectKind.BossReward:
-                return CreateDungeonReward(
-                    record, "TREASURE_OBJECT_HEART_CONTAINER_00", falling: false);
             case DungeonObjectKind.MinibossReward:
-                return new DungeonRewardRoomEntity(
-                    record, DungeonRewardDatabase.For(AssetRoot), _runtimeState, _saveData,
-                    () => owner.RoomEnemyCount, treasure: null,
-                    owner.EnableLinkCollisionsAndMenu, owner.TryCreateMinibossPortal, scriptTextActive: owner.IsScriptTextActive);
+                return CreateDungeonReward(record, room);
             case DungeonObjectKind.MovingPlatform:
                 return _common.CreateMovingPlatform(record.Position, record.SubId,
                     rooms?.GetDungeonIndex(record.Group, record.Room) ?? -1);
@@ -1121,15 +1113,9 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                     Resources.DungeonVisuals.Visual("minecart-gate"), owner.OnSoundRequested,
                     owner.OnRoomTileChanged, _animationTick);
             case DungeonObjectKind.EnemySmallKey:
-                return new DungeonRewardRoomEntity(
-                    record, DungeonRewardDatabase.For(AssetRoot), _runtimeState, _saveData, () => owner.RoomEnemyCount,
-                    CreateFallingSmallKeyRequest(record),
-                    owner.EnableLinkCollisionsAndMenu, scriptTextActive: owner.IsScriptTextActive);
+                return CreateEnemySmallKeyReward(CreateFallingSmallKeyRequest(record));
             case DungeonObjectKind.MinibossReward:
-                return new DungeonRewardRoomEntity(
-                    record, DungeonRewardDatabase.For(AssetRoot), _runtimeState, _saveData,
-                    () => owner.RoomEnemyCount, treasure: null,
-                    owner.EnableLinkCollisionsAndMenu, owner.TryCreateMinibossPortal, scriptTextActive: owner.IsScriptTextActive);
+                return CreateDungeonReward(record, room);
             case DungeonObjectKind.FloorColorChanger:
                 return CreateFloorColorChanger(record);
             case DungeonObjectKind.CircularSidePlatform:
@@ -1176,18 +1162,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                 return new SwoopBossRoomEntity(
                     swoop);
             case DungeonObjectKind.BossReward:
-                DungeonBossRewardScriptDefinition bossReward =
-                    Resources.WingDungeon.BossReward;
-                return new HeadThwompRewardScript(
-                    record,
-                    bossReward,
-                    room,
-                    _saveData,
-                    () => owner.RoomEnemyCount,
-                    CreateDungeonBossRewardRequest(record, bossReward),
-                    owner.EnableLinkCollisionsAndMenu,
-                    owner.OnRoomTileChanged,
-                    _animationTick);
+                return CreateDungeonReward(record, room, wingBoss: true);
             case DungeonObjectKind.Essence:
                 return new DungeonEssence(
                     owner, record,
@@ -1261,19 +1236,8 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                             4, 0x49, -1, 0, 0, 0,
                             0xba, 0x55, 0, WarpDestinationTransition.SetRespawn)));
             case DungeonObjectKind.BossReward:
-                return CreateDungeonReward(
-                    record,
-                    "TREASURE_OBJECT_HEART_CONTAINER_00",
-                    falling: false);
             case DungeonObjectKind.MinibossReward:
-                return new DungeonRewardRoomEntity(
-                    record,
-                    DungeonRewardDatabase.For(AssetRoot),
-                    _runtimeState,
-                    _saveData,
-                    () => owner.RoomEnemyCount,
-                    treasure: null,
-                    owner.EnableLinkCollisionsAndMenu, owner.TryCreateMinibossPortal, scriptTextActive: owner.IsScriptTextActive);
+                return CreateDungeonReward(record, room);
             case DungeonObjectKind.Subterror:
                 ImportedEnemyDefinition definition =
                     Resources.DungeonBosses.Enemy(AgesEnemyId.Subterror);
@@ -1597,22 +1561,6 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
         return new EyesoarRoomEntity(actor);
     }
 
-    private static GroundTreasureGrantRequest CreateDungeonBossRewardRequest(
-        DungeonObjectRecord record,
-        DungeonBossRewardScriptDefinition definition) =>
-        new(
-            record.Group,
-            record.Room,
-            record.Order,
-            definition.RewardY,
-            definition.RewardX,
-            "TREASURE_OBJECT_HEART_CONTAINER_00",
-            definition.Source)
-        {
-            SpawnMode = TreasureSpawnMode.Instant,
-            GrabMode = TreasureGrabMode.TwoHands
-        };
-
     private static bool HasColoredCubeState(
         IReadOnlyList<DungeonObjectRecord> records)
     {
@@ -1632,36 +1580,23 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
         return false;
     }
 
-    private DungeonRewardRoomEntity CreateDungeonReward(
-        DungeonObjectRecord record,
-        string treasureName,
-        bool falling)
+    private Dictionary<string, IReadOnlyList<CutsceneCommand>>? _rewardPrograms;
+
+    private AgesDungeonScriptRoomEntity CreateDungeonReward(
+        DungeonObjectRecord record, OracleRoomData room, bool wingBoss = false)
     {
-        var request = new GroundTreasureGrantRequest(
-            record.Group,
-            record.Room,
-            record.Order,
-            record.Y,
-            record.X,
-            treasureName,
-            record.Source)
+        string label = record.Kind switch
         {
-            SpawnMode = falling ? TreasureSpawnMode.FromScreenTop :
-                record.Kind == DungeonObjectKind.BossReward ? TreasureSpawnMode.Puff : TreasureSpawnMode.Instant,
-            GrabMode = TreasureGrabMode.TwoHands,
-            SpawnDelayFrames = falling ? 40 :
-                record.Kind == DungeonObjectKind.BossReward ? Resources.DungeonInteractions.Constant("treasure-puff-wait") : 0,
-            BounceCount = falling ? 2 : 0,
-            Gravity = falling ? 0x10 : 0,
-            BounceSpeed = falling ? -0xaa : 0,
-            SpawnSound = falling ? SoundId.SndSolvePuzzle : 0,
-            LandingSound = falling ? SoundId.SndDropEssence : 0,
-            InitialZAboveScreen = falling
+            DungeonObjectKind.BraceletReward => "spiritsGraveScript_spawnBracelet",
+            DungeonObjectKind.MinibossReward => "dungeonScript_minibossDeath",
+            DungeonObjectKind.BossReward when wingBoss => "wingDungeonScript_bossDeath",
+            DungeonObjectKind.BossReward => "dungeonScript_bossDeath",
+            _ => throw new NotSupportedException($"{record.Source}: unsupported INTERAC $20 reward {record.Kind}.")
         };
-        return new DungeonRewardRoomEntity(
-            record, DungeonRewardDatabase.For(AssetRoot), _runtimeState, _saveData, () => owner.RoomEnemyCount, request,
-            owner.EnableLinkCollisionsAndMenu, trySpawnTreasure: owner.TryCreateGroundTreasure,
-            scriptTextActive: owner.IsScriptTextActive);
+        _rewardPrograms ??= CutsceneCommandCatalog.LoadPrograms(AssetRoot + "cutscenes/dungeon_scripts.tsv");
+        if (!_rewardPrograms.TryGetValue(label, out var commands))
+            throw new InvalidOperationException($"{record.Source}: missing INTERAC $20:${record.SubId:x2} program {label}.");
+        return new(owner, record, commands, _common, room);
     }
 
     private DungeonEssence CreateLaterDungeonEssence(DungeonObjectRecord record, OracleRoomData room)
@@ -1699,29 +1634,8 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
             SpawnDelayFrames = Resources.DungeonInteractions.Constant("treasure-puff-wait")
         }));
 
-    private DungeonRewardRoomEntity CreateEnemySmallKeyReward(
-        GroundTreasureGrantRequest request)
-    {
-        var record = new DungeonObjectRecord(
-            request.Group,
-            request.Room,
-            request.Order,
-            DungeonObjectKind.EnemySmallKey,
-            InteractionId.DungeonStuff,
-            0x01,
-            request.Y,
-            request.X,
-            DungeonObjectCondition.ItemClear,
-            request.Source);
-        return new DungeonRewardRoomEntity(
-            record,
-            DungeonRewardDatabase.For(AssetRoot),
-            _runtimeState,
-            _saveData,
-            () => owner.RoomEnemyCount,
-            request,
-            owner.EnableLinkCollisionsAndMenu, scriptTextActive: owner.IsScriptTextActive);
-    }
+    private EnemySmallKeyRoomEntity CreateEnemySmallKeyReward(GroundTreasureGrantRequest request) =>
+        new(owner, request);
 
     private GroundTreasureGrantRequest CreatePlacedFallingSmallKeyRequest(
         DungeonMechanicDatabaseRecord record)

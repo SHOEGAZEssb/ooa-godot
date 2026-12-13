@@ -10,7 +10,7 @@ public sealed partial class ValidationRoot
         var memory = OracleRuntimeState.CreateInitialized(OracleGame.Ages);
         var random = new OracleRandom();
         using var fixture = RoomEntityValidationFixture.Attach(this, "PlacementScratch", new()
-        { Random = random, RuntimeState = memory });
+        { Random = random, RuntimeState = memory, SaveData = OracleSaveData.CreateStandardGame(OracleGame.Ages) });
         var choose = typeof(RoomEntityManager).GetMethod("TryChooseRandomEnemyPosition", flags)!;
         var room = _world.LoadRoom(4, 0xa1);
         byte[] identity = Enumerable.Range(0, 256).Select(value => (byte)value).ToArray();

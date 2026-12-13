@@ -14,7 +14,7 @@ public sealed partial class ValidationRoot
         {
             ReinitializeGameplayForValidation(); LoadValidationRoom(4, test.Room);
             _inventory.SetScriptedEquippedItems(0, 0); _player.WarpTo(new(16, 112)); _player.BeginCutsceneControl();
-            var parent = _entities.EntityAdapters<IRoomEntity>().Single(actor => actor.Node.GetType() == test.Type);
+            var parent = _entities.EntityAdapters<IRoomEntity>().Single(actor => actor.PresentationNode?.GetType() == test.Type);
             F1Retain(parent);
             var boss = parent.Node; boss.Position = new(80, 72);
             test.Type.GetField("_initialized", F1Hidden)?.SetValue(boss, true);

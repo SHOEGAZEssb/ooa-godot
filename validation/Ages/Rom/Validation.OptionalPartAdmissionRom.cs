@@ -40,7 +40,7 @@ public sealed partial class ValidationRoot
 
             ReinitializeGameplayForValidation(); LoadValidationRoom(4, 0x4d);
             _inventory.SetScriptedEquippedItems(0, 0); _player.WarpTo(new(16, 112)); _player.BeginCutsceneControl();
-            var subOwner = _entities.EntityAdapters<IRoomEntity>().Single(actor => actor.Node is SubterrorBoss);
+            var subOwner = _entities.EntityAdapters<IRoomEntity>().Single(actor => actor.PresentationNode is SubterrorBoss);
             var sub = (SubterrorBoss)subOwner.Node; F1Retain(subOwner); sub.Position = new(80, 72);
             F1Set(sub, "_initialized", true); F1Set(sub, "_dirtEnabled", true); F1Set(sub, "_dirtCounter", 1); F1Set(sub, "_counter2", 30);
             var dirtNative = F1Native(0x72, 0, 8, sub.Position); dirtNative[0xd0b0] = 7; dirtNative[0xd0b1] = 1; dirtNative[0xd087] = 30;

@@ -170,7 +170,7 @@ public sealed partial class ValidationRoot
         Step(8, Vector2.Right);
         FailIf(_player.Position.X <= heldPosition.X, "Link could not walk after collecting Eyesoar's Heart Container.");
         LoadValidationRoom(4, 0x6b); Step(5);
-        FailIf(_entities.Entities<GroundTreasurePickup>().Count != 0 || _entities.Entities<DungeonRewardRoomEntity>().Count != 0,
+        FailIf(_entities.Entities<GroundTreasurePickup>().Count != 0 || _entities.EntityAdapters<DungeonScriptRoomEntity>().Count() != 0,
             "The heart container's item flag must suppress the completed reward on reentry.");
         if (batch)
         {

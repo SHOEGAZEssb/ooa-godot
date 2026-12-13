@@ -14,7 +14,7 @@ public sealed partial class ValidationRoot
         {
             ReinitializeGameplayForValidation(); LoadValidationRoom(4, 0x4d);
             _inventory.SetScriptedEquippedItems(0, 0); _player.WarpTo(new(24, 112)); _player.BeginCutsceneControl();
-            var owner = _entities.EntityAdapters<IRoomEntity>().Single(actor => actor.Node is SubterrorBoss); F1Retain(owner);
+            var owner = _entities.EntityAdapters<IRoomEntity>().Single(actor => actor.PresentationNode is SubterrorBoss); F1Retain(owner);
             var boss = (SubterrorBoss)owner.Node;
             F1Set(boss, "_initialized", true); F1Set(boss, "_introActive", intro);
             F1Set(boss, "_shuttersClosed", (System.Func<bool>)(() => true));
@@ -57,7 +57,7 @@ public sealed partial class ValidationRoot
             ReinitializeGameplayForValidation(); LoadValidationRoom(4, 0x4d);
             _inventory.SetScriptedEquippedItems(0, 0);
             _player.WarpTo(new(test.X, test.Y)); _player.BeginCutsceneControl();
-            var owner = _entities.EntityAdapters<IRoomEntity>().Single(actor => actor.Node is SubterrorBoss);
+            var owner = _entities.EntityAdapters<IRoomEntity>().Single(actor => actor.PresentationNode is SubterrorBoss);
             F1Retain(owner);
             var boss = (SubterrorBoss)owner.Node;
             // declare the already-underground state boundary, retaining the

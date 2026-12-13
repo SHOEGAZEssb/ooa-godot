@@ -68,48 +68,68 @@ foreach($pack in @(
             poisonMothsLairScript_openEssenceDoorIfBossBeat='dancingDragonScript_spawnStairsToB1'
         }
         foreach ($label in $programs.Keys) { $handlers[$label]='Program' }
-        $scriptPath=Join-Path $Disassembly 'scripts/seasons/dungeonScripts.s'
-        $ops=[Collections.Generic.HashSet[string]]::new([string[]]@(
-            'asm15','checkmemoryeq','wait','scriptjump','stopifroomflag80set','checknoenemies',
-            'orroomflag','createpuff','settilehere','spawninteraction','jumpifroomflagset',
-            'stopifitemflagset','setcoords','spawnitem','writememory','scriptend'))
-        $memory=@{wActiveTriggers='wActiveTriggers'; wDisableLinkCollisionsAndMenu='wDisableLinkCollisionsAndMenu'}
-        $bindings=@{
+        $tails=@{enableLinkAndMenu='dungeonScript_checkActiveTriggersEq01'; spawnHeartContainerHere='poisonMothsLairScript_hallwayTrapRoom'}
+    } else {
+        $programs=[ordered]@{
+            spiritsGraveScript_spawnBracelet='dungeonScript_minibossDeath'
+            dungeonScript_minibossDeath='dungeonScript_bossDeath'
+            dungeonScript_bossDeath='wingDungeonScript_bossDeath'
+            wingDungeonScript_bossDeath='spiritsGraveScript_stairsToBraceletRoom'
+        }
+        $tails=@{spawnHeartContainer='wingDungeonScript_bossDeath'; enableLinkAndMenu='dungeonScript_bossDeath'}
+    }
+    $scriptPath=Join-Path $Disassembly "scripts/$($pack.Name)/dungeonScripts.s"
+    $ops=[Collections.Generic.HashSet[string]]::new([string[]]@(
+        'asm15','checkmemoryeq','wait','scriptjump','stopifroomflag80set','checknoenemies',
+        'orroomflag','createpuff','settilehere','spawninteraction','jumpifroomflagset',
+        'stopifitemflagset','setcoords','spawnitem','writememory','scriptend'))
+    $memory=@{wActiveTriggers='wActiveTriggers'; wDisableLinkCollisionsAndMenu='wDisableLinkCollisionsAndMenu'}
+    $bindings=@{
+        'checknoenemies|'=@{Opcode='gate';Payload='NoEnemies'}
+        'createpuff|'=@{Opcode='nativeyield';Payload='CreatePuff'}
+        'spawninteraction|INTERAC_MINIBOSS_PORTAL, $00, $00, $00'=@{Opcode='nativeyield';Payload='SpawnMinibossPortal'}
+        'spawnitem|TREASURE_HEART_CONTAINER, $00'=@{Opcode='nativeyield';Payload='SpawnHeartContainer'}
+    }
+    if ($pack.Name -eq 'ages') {
+        $bindings['spawnitem|TREASURE_BRACELET, $00']=@{Opcode='nativeyield';Payload='SpawnBracelet'}
+        $bindings['settilehere|$19']=@{Opcode='native';Payload='WriteWingStair'}
+    } else {
+        $bindings+=@{
             'asm15|scriptHelp.D3spawnPitSpreader'=@{Opcode='native';Payload='D3spawnPitSpreader'}
             'asm15|scriptHelp.D3StatuePuzzleCheck'=@{Opcode='native';Payload='D3StatuePuzzleCheck'}
             'asm15|scriptHelp.D3openEssenceDoorIfBossBeat_body'=@{Opcode='native';Payload='D3openEssenceDoorIfBossBeat_body'}
             'asm15|scriptHelp.D3hallToMiniboss_buttonStepped'=@{Opcode='writememory';Payload='PitSpreaderStart';Arg0='01'}
-            'checknoenemies|'=@{Opcode='gate';Payload='NoEnemies'}
-            'createpuff|'=@{Opcode='nativeyield';Payload='CreatePuff'}
             'settilehere|TILEINDEX_INDOOR_UPSTAIRCASE'=@{Opcode='native';Payload='WriteUpstairs'}
             'settilehere|$45'=@{Opcode='native';Payload='WriteDownstairs'}
-            'spawninteraction|INTERAC_MINIBOSS_PORTAL, $00, $00, $00'=@{Opcode='nativeyield';Payload='SpawnMinibossPortal'}
-            'spawnitem|TREASURE_HEART_CONTAINER, $00'=@{Opcode='nativeyield';Payload='SpawnHeartContainer'}
         }
-        $tails=@{enableLinkAndMenu='dungeonScript_checkActiveTriggersEq01'; spawnHeartContainerHere='poisonMothsLairScript_hallwayTrapRoom'}
-        $rows=@()
-        foreach ($label in $programs.Keys) {
-            $commands=@(Read-AssemblyCutsceneCommands $scriptPath $label $ops $programs[$label])
-            # keep branch targets local to the program, including shared ROM tails.
-            $last=$commands[-1]
-            if ($last.Opcode -eq 'scriptjump' -and $tails.ContainsKey($last.Operands)) {
-                $commands+=@(Read-AssemblyCutsceneCommands $scriptPath $last.Operands $ops $tails[$last.Operands])
-            }
-            for ($i=0; $i -lt $commands.Count; $i++) {
-                $commands[$i].Script=$label
-                $commands[$i].Index=$i
-                if ($commands[$i].Opcode -in @('stopifitemflagset','stopifroomflag80set')) {
-                    if ($commands[-1].Opcode -ne 'scriptend') { throw "${label}: missing script terminator." }
-                    $mask=if ($commands[$i].Opcode -eq 'stopifitemflagset') { '20' } else { '80' }
-                    $bindings["$($commands[$i].Opcode)|"]=@{Opcode='jumpifroomflagset';Arg0=$mask;Arg1=[string]($commands.Count-1)}
-                }
-            }
-            $program=ConvertTo-CutsceneCommandRows $commands 'DungeonScript' -symbols $memory -bindings $bindings
-            if ($rows.Count -eq 0) { $rows+=$program[0] }
-            $rows+=$program[1..($program.Count-1)]
+    }
+    $rows=@()
+    foreach ($label in $programs.Keys) {
+        $commands=@(Read-AssemblyCutsceneCommands $scriptPath $label $ops $programs[$label])
+        # keep branch targets local to the program, including shared ROM tails.
+        $appended=@{}
+        while ($commands[-1].Opcode -eq 'scriptjump' -and $tails.ContainsKey($commands[-1].Operands)) {
+            $tail=$commands[-1].Operands
+            if ($appended.ContainsKey($tail)) { throw "${label}: cyclic script tail $tail." }
+            $appended[$tail]=$true
+            $commands+=@(Read-AssemblyCutsceneCommands $scriptPath $tail $ops $tails[$tail])
         }
-        Write-CutsceneGeneratedTable((Join-Path $pack.Root 'cutscenes/dungeon_scripts.tsv'),$rows)
+        for ($i=0; $i -lt $commands.Count; $i++) {
+            $commands[$i].Script=$label
+            $commands[$i].Index=$i
+            if ($commands[$i].Opcode -in @('stopifitemflagset','stopifroomflag80set')) {
+                if ($commands[-1].Opcode -ne 'scriptend') { throw "${label}: missing script terminator." }
+                $mask=if ($commands[$i].Opcode -eq 'stopifitemflagset') { '20' } else { '80' }
+                $bindings["$($commands[$i].Opcode)|"]=@{Opcode='jumpifroomflagset';Arg0=$mask;Arg1=[string]($commands.Count-1)}
+            }
+        }
+        $program=ConvertTo-CutsceneCommandRows $commands 'DungeonScript' -symbols $memory -bindings $bindings
+        if ($rows.Count -eq 0) { $rows+=$program[0] }
+        $rows+=$program[1..($program.Count-1)]
+    }
+    Write-CutsceneGeneratedTable((Join-Path $pack.Root 'cutscenes/dungeon_scripts.tsv'),$rows)
 
+    if ($pack.Name -eq 'seasons') {
         # D3StatuePuzzleCheck compares consecutive tiles with ldi a,(hl) / cp n / ret nz.
         $check=Read-MenuRomBytes $pack 'D3StatuePuzzleCheck' 38
         if ([BitConverter]::ToString($check) -notmatch '^AF-EA-BA-CC-2E-..-26-CF-(2A-FE-..-C0-){6}3E-01-EA-BA-CC-C9$' -or
@@ -160,8 +180,6 @@ foreach($pack in @(
             throw 'Seasons dungeonScript_checkActiveTriggersEq01: unexpected trigger chest script.'
         }
     }
-    $minibossWait=[regex]::Match($rewardSource,'(?ms)^dungeonScript_minibossDeath:\s+stopifroomflag80set\s+checknoenemies\s+orroomflag \$80\s+wait (?<wait>\d+)\s+spawninteraction INTERAC_MINIBOSS_PORTAL, \$00, \$00, \$00')
-    if(-not $minibossWait.Success){throw "$($pack.Name): miniboss reward script changed."}
     $fallingKeyRows=@(Read-AssemblyMacroInvocations (Join-Path $Disassembly "data/$($pack.Name)/treasureObjectData.s") 'treasureObjectData30' 'm_TreasureSubid')
     if(($fallingKeyRows[1].Operands -join ',') -ne '$28,$01,$ff,$42,TREASURE_OBJECT_SMALL_KEY_01') {
         throw "$($pack.Name): falling Small Key must use mode2/no-change grab and ROOMFLAG_ITEM."
@@ -188,7 +206,7 @@ foreach($pack in @(
     $puff=[regex]::Match($treasureSource,'(?ms)^@spawnMode1:.*?ld e,Interaction.counter1\s+ld a,(?<wait>\d+)\s+ld \(de\),a\s+call objectCreatePuff\s+ret nz')
     if(-not $puff.Success){throw 'treasure.s:@spawnMode1 requires its checked puff allocation and native wait.'}
     Write-GeneratedTable((Join-Path $pack.Root 'objects/dungeon_reward_constants.tsv'),@(
-        "# key`tvalue","miniboss-wait`t$($minibossWait.Groups['wait'].Value)","treasure-puff-wait`t$($puff.Groups['wait'].Value)"))
+        "# key`tvalue","treasure-puff-wait`t$($puff.Groups['wait'].Value)"))
     Write-CutsceneGeneratedTable((Join-Path $pack.Root 'cutscenes/enemy_small_key_commands.tsv'),$keyRows)
     [int[]]$enemyStairTiles = Read-MenuRomBytes $pack 'interactionCode12@replacementTiles' 4
     if (($enemyStairTiles -join ',') -ne '70,71,68,69') {

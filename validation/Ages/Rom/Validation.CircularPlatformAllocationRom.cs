@@ -31,9 +31,9 @@ public sealed partial class ValidationRoot
             _entities.BeginScreenTransition(6, _currentRoom, Vector2.Zero, _player);
             int[] native = Enumerable.Range(0xd2, 14).Select(page => page * 256 + 0x40)
                 .Where(address => rom[address] == 1 && rom[address + 1] is 0x20 or 0xa4).ToArray();
-            var source = _entities.Entities<HeadThwompRewardScript>().Cast<IRoomEntity>()
+            var source = _entities.EntityAdapters<DungeonScriptRoomEntity>().Cast<IRoomEntity>()
                 .Concat(_entities.Entities<CircularSideScrollPlatformRoomEntity>())
-                .OrderBy(actor => _entities.InteractionSlot(actor.Node)).ToArray();
+                .OrderBy(actor => _entities.InteractionSlots.RequireIndex(actor)).ToArray();
             FailIf(native.Length != Math.Min(free, 4) || source.Length != native.Length,
                 $"6:$2b original INTERAC$20/$a4 parser free={free}: native count={native.Length}, runtime count={source.Length}.");
             _entities.AdvanceEntityFrames(FixedUpdateClock.UpdateDelta, _player);
@@ -42,7 +42,7 @@ public sealed partial class ValidationRoot
             for (int index = 0; index < native.Length; index++)
             {
                 int address = native[index];
-                FailIf(_entities.InteractionSlot(source[index].Node) != (address >> 8) - 0xd0 ||
+                FailIf(_entities.InteractionSlots.RequireIndex(source[index]) != (address >> 8) - 0xd0 ||
                     rom[address + 1] != (index == 0 ? 0x20 : 0xa4) ||
                     rom[address + 2] != (index == 0 ? 3 : index - 1),
                     $"6:$2b free={free}: expected script then platforms, got ${rom[address+1]:x2}:${rom[address+2]:x2} at ${address:x4}.");

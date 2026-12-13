@@ -334,8 +334,8 @@ public sealed partial class ValidationRoot
         LoadValidationRoom(4, 0x4a);
         _player.WarpTo(new Vector2(0x78, 0x58), recordSafe: false);
         ShadowHagBoss boss = _entities.Entities<ShadowHagBoss>().Single();
-        DungeonRewardRoomEntity reward =
-            _entities.Entities<DungeonRewardRoomEntity>().Single();
+        DungeonScriptRoomEntity reward =
+            _entities.EntityAdapters<DungeonScriptRoomEntity>().Single();
         FailIf(
             boss.Position != new Vector2(0xd8, 0x58) ||
             _entities.RoomEnemyCount != 1 || reward.Finished ||
@@ -594,7 +594,7 @@ public sealed partial class ValidationRoot
         LoadValidationRoom(4, 0x4a);
         FailIf(
             _entities.Entities<ShadowHagBoss>().Count != 0 ||
-            _entities.Entities<DungeonRewardRoomEntity>().Count != 0,
+            _entities.EntityAdapters<DungeonScriptRoomEntity>().Count() != 0,
             "Completed room 4:4a did not suppress its BeforeEvent boss and " +
             "$20:$01 reward after the item flag was persisted.");
 
@@ -703,8 +703,8 @@ public sealed partial class ValidationRoot
         _sound.ClearPlayRequestAudit();
         LoadValidationRoom(4, 0x4d);
         SubterrorBoss boss = _entities.Entities<SubterrorBoss>().Single();
-        DungeonRewardRoomEntity reward =
-            _entities.Entities<DungeonRewardRoomEntity>().Single();
+        DungeonScriptRoomEntity reward =
+            _entities.EntityAdapters<DungeonScriptRoomEntity>().Single();
         FailIf(
             boss.Record is not
                 {
@@ -866,7 +866,7 @@ public sealed partial class ValidationRoot
         LoadValidationRoom(4, 0x4d);
         FailIf(
             _entities.Entities<SubterrorBoss>().Count != 0 ||
-            _entities.Entities<DungeonRewardRoomEntity>().Count != 0,
+            _entities.EntityAdapters<DungeonScriptRoomEntity>().Count() != 0,
             "Completed room 4:4d did not suppress its BeforeEvent boss and " +
             "$20:$00 reward controller on re-entry.");
 
@@ -910,8 +910,8 @@ public sealed partial class ValidationRoot
         OracleRoomData room = _currentRoom;
         PushBlockTriggerRoomEntity trigger =
             _entities.Entities<PushBlockTriggerRoomEntity>().Single();
-        DungeonRewardRoomEntity keyController =
-            _entities.Entities<DungeonRewardRoomEntity>().Single();
+        EnemySmallKeyRoomEntity keyController =
+            _entities.Entities<EnemySmallKeyRoomEntity>().Single();
         bool WatcherPresent() => _entities.Entities<Node2D>().Any(
             node => node.Name == "TileChangeWatcher_2");
         var moldorms = _entities.Entities<MoldormSpawnerCharacter>();
@@ -1001,14 +1001,14 @@ public sealed partial class ValidationRoot
             "source $1e counter's 30th decrement.");
         Step();
         FailIf(_entities.RoomEnemyCount != 0 || _entities.Entities<GroundTreasurePickup>().Count != 0 ||
-            _entities.Entities<DungeonRewardRoomEntity>().Count != 1,
+            _entities.Entities<EnemySmallKeyRoomEntity>().Count != 1,
             "The source zero-enemy command must yield after the synthetic count clears.");
         Step();
         GroundTreasurePickup fallingKey =
             _entities.Entities<GroundTreasurePickup>().Single();
         FailIf(
             _entities.Entities<PushBlockTriggerRoomEntity>().Count != 0 ||
-            _entities.Entities<DungeonRewardRoomEntity>().Count != 1 ||
+            _entities.Entities<EnemySmallKeyRoomEntity>().Count != 1 ||
             _entities.RoomEnemyCount != 0 ||
             fallingKey.Position != new Vector2(0x88, 0x58) ||
             fallingKey.Record.TreasureObject != "TREASURE_OBJECT_SMALL_KEY_01" ||
@@ -1020,7 +1020,7 @@ public sealed partial class ValidationRoot
             "$13:$01 did not clear the synthetic count on update 30 so the " +
             "following $12:$01 slot could create its exact falling small key.");
         Step();
-        FailIf(_entities.Entities<DungeonRewardRoomEntity>().Count != 0,
+        FailIf(_entities.Entities<EnemySmallKeyRoomEntity>().Count != 0,
             "The small-key watcher must retire only on its following scriptend dispatch.");
 
         for (int frame = 0;
@@ -1058,7 +1058,7 @@ public sealed partial class ValidationRoot
         FailIf(
             room.GetMetatile(Point(0x54)) != 0xa0 ||
             room.GetMetatile(Point(0x55)) != data.PushableBlock ||
-            _entities.Entities<DungeonRewardRoomEntity>().Count != 0 ||
+            _entities.Entities<EnemySmallKeyRoomEntity>().Count != 0 ||
             _entities.Entities<GroundTreasurePickup>().Count != 0 ||
             !WatcherPresent(),
             "Room 4:4b re-entry did not apply the flag-$80 single-tile " +
@@ -1828,7 +1828,7 @@ public sealed partial class ValidationRoot
         FailIf(
             _entities.Entities<MoonlitGrottoArmosEventRoomEntity>().Count != 0 ||
             _entities.Entities<ArmosSpawnerRoomEntity>().Count != 0 ||
-            _entities.Entities<DungeonRewardRoomEntity>().Count != 1 ||
+            _entities.Entities<EnemySmallKeyRoomEntity>().Count != 1 ||
             _entities.Entities<GroundTreasurePickup>().Count != 0 ||
             _runtimeState.ReadWramByte(
                 AgesGameContent.ArmosTriggerAddress) != 0x01 ||
@@ -1878,13 +1878,13 @@ public sealed partial class ValidationRoot
             "Room 4:5e retained an enemy count after all four Armos died.");
 
         Step();
-        FailIf(_entities.Entities<GroundTreasurePickup>().Count != 0 || _entities.Entities<DungeonRewardRoomEntity>().Count != 1,
+        FailIf(_entities.Entities<GroundTreasurePickup>().Count != 0 || _entities.Entities<EnemySmallKeyRoomEntity>().Count != 1,
             "Room 4:5e's checknoenemies must yield before the treasure command.");
         Step();
         GroundTreasurePickup fallingKey =
             _entities.Entities<GroundTreasurePickup>().Single();
         FailIf(
-            _entities.Entities<DungeonRewardRoomEntity>().Count != 1 ||
+            _entities.Entities<EnemySmallKeyRoomEntity>().Count != 1 ||
             fallingKey.Position != new Vector2(0x58, 0x58) ||
             fallingKey.Record.TreasureObject != "TREASURE_OBJECT_SMALL_KEY_01" ||
             fallingKey.Record.SpawnMode != 2 || fallingKey.Record.GrabMode != TreasureGrabMode.NoChange ||
@@ -1899,7 +1899,7 @@ public sealed partial class ValidationRoot
         _sound.ClearPlayRequestAudit();
         Step(2);
         FailIf(
-            _entities.Entities<DungeonRewardRoomEntity>().Count != 0 || fallingKey.State != PickupState.Spawning ||
+            _entities.Entities<EnemySmallKeyRoomEntity>().Count != 0 || fallingKey.State != PickupState.Spawning ||
             fallingKey.SpawnSubstate != 1 || fallingKey.SpawnCounter != 40 ||
             fallingKey.Visible ||
             _sound.PlayRequestsFor(SoundId.SndSolvePuzzle) != 1,
@@ -1936,7 +1936,7 @@ public sealed partial class ValidationRoot
         Step();
         Step(2); // ENEMY_ARMOS spawner initialization, then its native slot scan.
         FailIf(
-            _entities.Entities<DungeonRewardRoomEntity>().Count != 0 ||
+            _entities.Entities<EnemySmallKeyRoomEntity>().Count != 0 ||
             _entities.Entities<GroundTreasurePickup>().Count != 0 ||
             _entities.Entities<ArmosCharacter>().Count != 4 ||
             statuePositions.Any(position =>

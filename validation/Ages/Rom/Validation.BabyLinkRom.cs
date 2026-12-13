@@ -16,7 +16,7 @@ public sealed partial class ValidationRoot
             var parent = _entities.Entities<BlueStalfosCharacter>().Single(actor => actor.Record.SubId == 1);
             var active = SomariaPrivate<List<IRoomEntity>>(_entities, "_activeEntities");
             var free = typeof(RoomEntityManager).GetMethod("FreeEntity", BindingFlags.Instance | BindingFlags.NonPublic)!;
-            foreach (var entity in active.Where(entity => entity.Node != parent).ToArray()) { active.Remove(entity); free.Invoke(_entities, [entity]); }
+            foreach (var entity in active.Where(entity => entity.PresentationNode != parent).ToArray()) { active.Remove(entity); free.Invoke(_entities, [entity]); }
             _runtimeState.SetWramByte(AgesWramAddress.wDisabledObjects, 4);
             // declare one newly charged ball at a reachable floor point. Its
             // native charge, firing, contact publication and next Link pass

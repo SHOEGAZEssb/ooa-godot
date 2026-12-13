@@ -20,7 +20,7 @@ public sealed partial class ValidationRoot
         {
             InitializeCompletedIntroRoom(4, 0x4a, clearEntities: false);
             var boss=_entities.Entities<ShadowHagBoss>().Single();
-            foreach(var entity in _entities.EntityAdapters<IRoomEntity>().Where(e=>!ReferenceEquals(e.Node,boss)).ToArray())_entities.RetireEntity(entity);
+            foreach(var entity in _entities.EntityAdapters<IRoomEntity>().Where(e=>!ReferenceEquals(e.PresentationNode,boss)).ToArray())_entities.RetireEntity(entity);
             // keep the parent present but freeze only ENEMY updates. PARTs
             // still consume the current global Link target in this phase.
             F1Set(boss,"_initialized",true);F1Set(boss,"_introActive",false);F1Set(boss,"_state",ShadowHagState.ShadowsChasing);

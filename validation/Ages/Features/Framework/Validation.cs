@@ -1740,6 +1740,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSmogControllerAdapter);
         RunIsolatedValidation(ValidateSmogControllerLive);
         RunIsolatedValidation(ValidateSmogReward);
+        RunIsolatedValidation(ValidateAgesDungeonRewardsRom, requiresRom: true);
         RunIsolatedValidation(ValidateSmogSetupReset);
         RunIsolatedValidation(ValidateCrownPlatforms);
         RunIsolatedValidation(ValidateCrownPlatformMovementScratch);

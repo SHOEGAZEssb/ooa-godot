@@ -1222,7 +1222,6 @@ foreach ($row in @(
     "platform-wait`t8"
     "cube-push-frames`t20"
     "cube-hole-frames`t10"
-    "miniboss-reward-wait`t20"
     "move-block-sound`t127"
 )) {
     $dungeonObjectConstantRows.Add($row)
@@ -1234,7 +1233,7 @@ for ($size = 0; $size -lt $platformRadiusMatches.Count; $size++) {
     $dungeonObjectConstantRows.Add(
         "platform-radius-$size-x`t$([Convert]::ToInt32($radius.Groups['x'].Value, 16))")
 }
-if ($dungeonObjectConstantRows.Count -ne 20 -or
+if ($dungeonObjectConstantRows.Count -ne 19 -or
     -not $dungeonObjectConstantRows.Contains("platform-radius-1-y`t16") -or
     -not $dungeonObjectConstantRows.Contains("platform-radius-1-x`t8") -or
     -not $dungeonObjectConstantRows.Contains("platform-radius-5-y`t16") -or

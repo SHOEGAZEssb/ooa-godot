@@ -18,7 +18,7 @@ public sealed partial class ValidationRoot
                 "Room $5:$12 must admit counted ENEMY$75:$00 with source HP$12 in slot$00 at Y$58/X$78.");
             // bound the native enemy walk to the actual admitted miniboss and
             // its children/effects, keeping the room's collision geometry.
-            foreach (var entity in active.Where(entity => entity.Node != parent && entity is not DungeonRewardRoomEntity).ToArray())
+            foreach (var entity in active.Where(entity => entity.PresentationNode != parent && entity is not DungeonScriptRoomEntity).ToArray())
             { active.Remove(entity); typeof(RoomEntityManager).GetMethod("FreeEntity",flags)!.Invoke(_entities,[entity]); }
             _player.WarpTo(new(0x78,0x88));
             FailIf(_collision.Collides(_player.Position),"Vire approach must start on the source room's reachable south floor.");

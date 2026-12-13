@@ -144,7 +144,7 @@ internal sealed class DungeonInteractionDatabase
 
     private void ValidateContract()
     {
-        if (_constants.Count != 105 ||
+        if (_constants.Count != 104 ||
             _platforms.Count != 15 ||
             Constant("red-toggle-floor") != 0xad ||
             Constant("standard-floor") != 0xa0 ||
@@ -154,7 +154,6 @@ internal sealed class DungeonInteractionDatabase
             Constant("platform-wait") != 8 ||
             Constant("cube-push-frames") != 20 ||
             Constant("cube-hole-frames") != 10 ||
-            Constant("miniboss-reward-wait") != 20 ||
             Constant("move-block-sound") != 0x7f ||
             MovingPlatformCollisionRadii(0x09) != new Vector2(8, 16) ||
             MovingPlatformCollisionRadii(0x05) != new Vector2(16, 16) ||

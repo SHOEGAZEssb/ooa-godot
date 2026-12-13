@@ -96,6 +96,15 @@ internal sealed class DialogueRom
 
     internal void InitializeNpcInteractions() => _rom.Call(_ages ? 0x3b36 : 0x3b0a, 0);
 
+    internal void EnterSeasonsMusicRoom(byte group, byte room)
+    {
+        if (_ages) throw new InvalidOperationException("Expected a Seasons music fixture.");
+        this[0xcc49] = group;
+        this[0xcc4c] = room;
+        _rom.Call(0x328a, 0); // loadScreenMusic
+        _rom.Call(0x5cc4, 1); // checkPlayRoomMusic
+    }
+
     // Link supplies the inputs to bank1's post-object pass. The ROM owns the
     // entire walk history and the follower in interaction slot 1.
     internal (int Index, Godot.Vector2 Position) UpdateLinkFollower(Player link, Godot.Vector2I scrollDirection = default)

@@ -30,9 +30,9 @@ public partial class ValidationRoot
             typeof(SmogEncounterController).GetProperty("Phase",flags)!.SetValue(controller.Controller,3);
             typeof(RoomEntityManager).GetMethod("ReleaseSmogLinkAndMenu",flags)!.Invoke(_entities,null);
             CollisionLock();
-            var reward = _entities.EntityAdapters<DungeonRewardRoomEntity>().Single();
+            var reward = _entities.EntityAdapters<DungeonScriptRoomEntity>().Single();
             if (aliasedCounter)
-                _entities.InteractionSlots.WriteCounter2(_entities.InteractionSlot(reward.Node),60);
+                _entities.InteractionSlots.WriteCounter2(_entities.InteractionSlots.RequireIndex(reward),60);
             Step();
             if (aliasedCounter)
             {
@@ -101,7 +101,7 @@ public partial class ValidationRoot
                 "Zero count must set flag$80 before stopifitemflagset ends without spawning or unlocking.");
 
             Load(true,false);
-            var uninitializedReward = _entities.EntityAdapters<DungeonRewardRoomEntity>().Single();
+            var uninitializedReward = _entities.EntityAdapters<DungeonScriptRoomEntity>().Single();
             if (aliasedCounter) uninitializedReward.WriteCounter2Alias(60);
             _entities.DispatchScrollingObjects(_player);
             FailIf(_entities.Entities<GroundTreasurePickup>().Count != 0 || uninitializedReward.Counter2Alias != 0,

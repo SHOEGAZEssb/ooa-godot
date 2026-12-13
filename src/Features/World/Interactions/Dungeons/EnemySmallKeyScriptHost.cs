@@ -1,16 +1,18 @@
 namespace Oracles;
 
-internal sealed class EnemySmallKeyScriptHost(DungeonRewardRoomEntity owner) : CutsceneCommandHost
+internal sealed class EnemySmallKeyScriptHost(EnemySmallKeyRoomEntity entity, RoomEntityManager owner,
+    GroundTreasureGrantRequest treasure) : CutsceneCommandHost
 {
-    public override bool DialogueOpen => owner.SmallKeyScriptBlocked;
-    public override bool ScriptExecutionBlocked => owner.SmallKeyScriptBlocked;
-    public override bool RoomFlagSet(int flag) => owner.SmallKeyRoomFlagSet(flag);
+    public override bool DialogueOpen => owner.IsScriptTextActive();
+    public override bool ScriptExecutionBlocked => DialogueOpen || entity.PlayerDying;
+    public override bool RoomFlagSet(int flag) =>
+        owner.SaveData?.HasRoomFlag(treasure.Group, treasure.Room, checked((byte)flag)) == true;
     public override bool GateOpen(string gate) => gate == "NoEnemies"
-        ? owner.SmallKeyNoEnemies : throw UnsupportedCommand($"read small-key gate '{gate}'");
+        ? owner.RoomEnemyCount == 0 : throw UnsupportedCommand($"read small-key gate '{gate}'");
     public override void RunNativeHandler(string handler)
     {
         if (handler != "SpawnSmallKey") throw UnsupportedCommand($"run small-key handler '{handler}'");
-        owner.SpawnSmallKeyFromScript();
+        entity.SpawnSmallKey();
     }
-    public override void ScriptEnded() => owner.CompleteSmallKeyScript();
+    public override void ScriptEnded() { }
 }

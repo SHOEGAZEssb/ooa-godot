@@ -284,6 +284,14 @@ public sealed partial class ValidationRoot
             }
             var follower = s.Entities.EntityAdapters<RosaDate>().Single();
             var walk = new DialogueRom(s.Save);
+            const int activeMusic = 0xcc51, roomMusic = 0xcc62;
+            void CompareMusic(byte expected, string phase)
+            {
+                FailIf(walk[activeMusic] != expected || walk[roomMusic] != 0x28 ||
+                    s.Sound.NativeActiveMusic != walk[activeMusic] || s.Sound.NativeRoomMusic != walk[roomMusic],
+                    $"Rosa {phase}: active ${s.Sound.NativeActiveMusic:x2}/${walk[activeMusic]:x2}, " +
+                    $"room ${s.Sound.NativeRoomMusic:x2}/${walk[roomMusic]:x2}.");
+            }
             walk[0xcc49] = 1;
             walk[0xcc4c] = 0x77;
             walk[0xd00b] = (byte)s.Link.Position.Y;
@@ -326,20 +334,32 @@ public sealed partial class ValidationRoot
             CompareRosaPath("scroll reset", Vector2I.Up);
             app.Step(1, Vector2.Up);
             CompareRosaPath("first update after scroll");
+            walk.EnterSeasonsMusicRoom(1, 0x67);
+            walk.InitializeNpcInteractions(); // Clear Rosa's $73 latch north of the beach.
             app.Step(240, Vector2.Zero);
             CheckRosaFooting(s, follower, shoreline: false);
-            FailIf(s.Entities.EntityAdapters<RosaDate>().Single() != follower || !s.Save.HasGlobalFlag(0x0b) ||
-                s.Sound.NativeActiveMusic != 0x27 || s.Sound.NativeRoomMusic != 0x28,
-                "The follower and date music $27 must survive scrolling while $1:67 retains room music $28.");
+            CompareMusic(0x27, "$1:67 date");
+            FailIf(s.Entities.EntityAdapters<RosaDate>().Single() != follower || !s.Save.HasGlobalFlag(0x0b),
+                "The follower must survive scrolling into $1:67.");
             for (int i = 0; i < 80 && !s.Transitions.IsTransitioning; i++) app.Step(1, Vector2.Down);
             for (int i = 0; i < 300 && !s.Dialogue.IsOpen; i++) app.Step(1, Vector2.Zero);
             FailIf(s.RoomId != 0x77 || s.Dialogue.SourceTextId != 0x291a || s.Save.HasGlobalFlag(0x0b) ||
                 !s.Save.HasGlobalFlag(0x0c) || s.Memory.ReadField("wFollowingLinkObject") != 0,
                 $"Rosa farewell: room ${s.RoomId:x2}, text {s.Dialogue.SourceTextId:x4}, state {follower.ReadByte(0x44)}/{follower.ReadByte(0x45)}, position {follower.Npc.Position}.");
+            // Stage the follower at the beach entrance. State 2 owns the farewell and music restore.
+            walk.EnterSeasonsMusicRoom(1, 0x77);
+            walk[0xd14b] = 8;
+            walk[0xd14d] = 0x58;
+            for (int i = 0; i < 120 && !walk.Active; i++) walk.InitializeNpcInteractions();
+            FailIf(!walk.Active || walk.Word(0xcba2) != 0x291a + 0x400, "Rosa's ROM farewell did not reach TX_291a.");
+            CompareMusic(0x27, "$1:77 farewell");
+            walk[0xcba0] = 0;
+            for (int i = 0; i < 120 && walk[0xd142] != 0; i++) walk.InitializeNpcInteractions();
             s.Dialogue.Close();
             app.Step(120, Vector2.Zero);
+            CompareMusic(0x28, "$1:77 after farewell");
             FailIf(s.Entities.EntityAdapters<RosaDate>().Single() != follower || follower.ReadByte(0x42) != 0 ||
-                s.DisabledObjects != 0 || s.Sound.NativeActiveMusic != 0x28 || s.Sound.NativeRoomMusic != 0x28,
+                s.DisabledObjects != 0 || walk[0xd142] != 0,
                 "Rosa must resume her beach script with both music bytes restored to $28.");
             s.Link.WarpTo(follower.Npc.Position + Vector2.Down * 14);
             s.Link.Face(Vector2I.Up);

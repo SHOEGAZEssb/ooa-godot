@@ -14,9 +14,9 @@ public sealed partial class ValidationRoot
             _saveData.SetRoomFlag(4,source.Room,0x80,false); LoadValidationRoom(4,source.Room);
             var owner = _entities.EntityAdapters<IRoomEntity>().Single(entity => source.Id switch
             {
-                0x79 => entity.Node is HeadThwompBoss, 0x71 => entity.Node is SwoopBoss,
-                0x72 => entity.Node is SubterrorBoss, 0x78 => entity.Node is PumpkinHeadBoss,
-                _ => entity.Node is ShadowHagBoss
+                0x79 => entity.PresentationNode is HeadThwompBoss, 0x71 => entity.PresentationNode is SwoopBoss,
+                0x72 => entity.PresentationNode is SubterrorBoss, 0x78 => entity.PresentationNode is PumpkinHeadBoss,
+                _ => entity.PresentationNode is ShadowHagBoss
             });
             F1Retain(owner);
             int slot = F8Enemies.IndexOf(owner);

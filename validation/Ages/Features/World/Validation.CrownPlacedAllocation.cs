@@ -112,7 +112,7 @@ public partial class ValidationRoot
             bool HasPuzzleController() => _entities.EntityAdapters<IRoomEntity>().Any(entity=>entity is
                 PushBlockSynchronizerRoomEntity or WallSquishRoomEntity or ButtonBridgeRoomEntity or PuzzleTrapResetRoomEntity
                 or DungeonPatternHintRoomEntity or DungeonPuzzleChestRoomEntity or DungeonTriggerChestScriptRoomEntity
-                or MovingSideScrollPlatformRoomEntity or SmogEncounterRoomEntity or DungeonRewardRoomEntity);
+                or MovingSideScrollPlatformRoomEntity or SmogEncounterRoomEntity or DungeonScriptRoomEntity or EnemySmallKeyRoomEntity);
             for(int free=0;free<=4;free++)
             {
                 LoadValidationRoom(4,0xbb);

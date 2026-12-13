@@ -211,7 +211,7 @@ public sealed partial class ValidationRoot
         Step();
         FailIf(_entities.LinkCollisionsAndMenuDisabled,"Armos reward must enable Link on the script update after portal allocation.");
         LoadValidationRoom(4, 0x80); Step(8);
-        FailIf(_entities.Entities<ArmosWarriorActor>().Count != 0 || _entities.Entities<DungeonRewardRoomEntity>().Count != 0 ||
+        FailIf(_entities.Entities<ArmosWarriorActor>().Count != 0 || _entities.EntityAdapters<DungeonScriptRoomEntity>().Count() != 0 ||
             _entities.Entities<MinibossPortal>().Count != 1,
             "Completed Armos room did not preserve its portal and suppress spawner/reward on re-entry.");
     }

@@ -323,7 +323,7 @@ public sealed partial class ValidationRoot
                     FailIf(
                         _entities.Entities<CircularSideScrollPlatformRoomEntity>().Count != 3 ||
                         _entities.Entities<HeadThwompBoss>().Count != 1 ||
-                        _entities.Entities<HeadThwompRewardScript>().Count != 1,
+                        _entities.EntityAdapters<DungeonScriptRoomEntity>().Count() != 1,
                         "Room 4:2b did not create three circular platforms, " +
                         "Head Thwomp, and its specialized reward script.");
                     break;
@@ -368,7 +368,7 @@ public sealed partial class ValidationRoot
                 case 0x34:
                     FailIf(
                         _entities.Entities<SwoopBoss>().Count != 1 ||
-                        _entities.Entities<DungeonRewardRoomEntity>().Count != 1,
+                        _entities.EntityAdapters<DungeonScriptRoomEntity>().Count() != 1,
                         "Room 4:34 did not create Swoop and its miniboss reward.");
                     break;
                 case 0x36:
@@ -1864,165 +1864,6 @@ public sealed partial class ValidationRoot
             "the fixed-bank $26/palette-$03 impact frame on solid contact, " +
             "or still rendered the four repeated fireball halves.");
         impactProjectile.Free();
-
-        // wingDungeonScript_bossDeath has two createpuff yield boundaries:
-        // set flag/puff $a4, restore $a4/puff $aa, then restore $aa and spawn
-        // the Heart Container at $98,$78. Exercise it with local save/room
-        // state so this regression cannot dirty any later validation.
-        DungeonBossRewardScriptDefinition headRewardDefinition =
-            data.BossReward;
-        DungeonObjectRecord headRewardRecord = data.GetRoomRecords(4, 0x2b)
-            .Single(record => record.Kind == DungeonObjectKind.BossReward);
-        var headRewardRequest = new GroundTreasureGrantRequest(
-            headRewardRecord.Group,
-            headRewardRecord.Room,
-            headRewardRecord.Order,
-            headRewardDefinition.RewardY,
-            headRewardDefinition.RewardX,
-            "TREASURE_OBJECT_HEART_CONTAINER_00",
-            headRewardDefinition.Source)
-        {
-            SpawnMode = TreasureSpawnMode.Instant,
-            GrabMode = TreasureGrabMode.TwoHands
-        };
-        var headRewardWorld = new AgesWorldData();
-        OracleRoomData headRewardRoom = headRewardWorld.LoadRoom(6, 0x2b);
-        Vector2 leftBossStair =
-            PackedPoint(headRewardDefinition.StairPositions[0]);
-        Vector2 rightBossStair =
-            PackedPoint(headRewardDefinition.StairPositions[1]);
-        FailIf(
-            headRewardDefinition is not
-                {
-                    Group: 4,
-                    Room: 0x2b,
-                    RewardY: 0x98,
-                    RewardX: 0x78,
-                    StairTile: 0x19,
-                    StairPositions: [0xa4, 0xaa]
-                } ||
-            headRewardRoom.GetMetatile(leftBossStair) != 0x19 ||
-            headRewardRoom.GetMetatile(rightBossStair) != 0x3d,
-            "wingDungeonScript_bossDeath did not import Heart Container " +
-            "$98,$78, the initial $a4 stair, and closed $aa wall.");
-
-        // headThwomp_state8 closes $a4 with $3d when the fight starts.
-        headRewardRoom.SetPositionTileAndCollision(
-            leftBossStair, 0x3d, collision: null, animationTick: 0);
-        OracleSaveData headRewardSave = OracleSaveData.CreateStandardGame(OracleGame.Ages);
-        int headRewardEnemies = 1;
-        int headRewardTileChanges = 0;
-        int headRewardLinkEnables = 0;
-        var headRewardSpawns = new List<RoomEntitySpawn>();
-        var headRewardScript = new HeadThwompRewardScript(
-            headRewardRecord,
-            headRewardDefinition,
-            headRewardRoom,
-            headRewardSave,
-            () => headRewardEnemies,
-            headRewardRequest,
-            () => headRewardLinkEnables++,
-            () => headRewardTileChanges++,
-            () => 0);
-        var headRewardFrame = new RoomEntityFrame(
-            _player, _entities.FrameCounter, false);
-        headRewardScript.UpdateFrame(headRewardFrame, headRewardSpawns);
-        FailIf(
-            headRewardSpawns.Count != 0 ||
-            headRewardSave.HasRoomFlag(
-                4, 0x2b, OracleSaveData.RoomFlag80),
-            "Wing Dungeon's boss reward advanced before the boss/explosion " +
-            "released wNumEnemies.");
-
-        headRewardEnemies = 0;
-        headRewardScript.UpdateFrame(headRewardFrame, headRewardSpawns);
-        FailIf(
-            !headRewardSave.HasRoomFlag(
-                4, 0x2b, OracleSaveData.RoomFlag80) ||
-            headRewardRoom.GetMetatile(leftBossStair) != 0x3d ||
-            headRewardTileChanges != 0 ||
-            headRewardSpawns is not
-                [PuzzlePuffSpawn
-                    {
-                        Position: var firstBossPuff,
-                        Sound: SoundId.SndPoof
-                    }] ||
-            firstBossPuff != leftBossStair,
-            "Wing Dungeon's boss reward did not set ROOMFLAG $80 and yield " +
-            "after creating the $a4 staircase puff.");
-
-        headRewardScript.UpdateFrame(headRewardFrame, headRewardSpawns);
-        FailIf(
-            headRewardRoom.GetMetatile(leftBossStair) != 0x19 ||
-            headRewardTileChanges != 1 ||
-            headRewardSpawns.OfType<PuzzlePuffSpawn>().Count() != 2 ||
-            headRewardSpawns.OfType<PuzzlePuffSpawn>().Last().Position !=
-                rightBossStair ||
-            headRewardSpawns.OfType<GroundTreasureGrantSpawn>().Any(),
-            "Wing Dungeon's boss reward did not restore staircase $a4 and " +
-            "yield after creating the $aa puff.");
-
-        headRewardScript.UpdateFrame(headRewardFrame, headRewardSpawns);
-        GroundTreasureGrantSpawn? headContainerSpawn =
-            headRewardSpawns.OfType<GroundTreasureGrantSpawn>()
-                .SingleOrDefault();
-        FailIf(
-            !headRewardScript.Finished ||
-            headRewardRoom.GetMetatile(rightBossStair) != 0x19 ||
-            headRewardTileChanges != 2 ||
-            headRewardLinkEnables != 1 ||
-            headContainerSpawn is not
-                {
-                    Request:
-                    {
-                        Y: 0x98,
-                        X: 0x78,
-                        TreasureObject:
-                            "TREASURE_OBJECT_HEART_CONTAINER_00"
-                    }
-                },
-            "Wing Dungeon's boss reward did not restore staircase $aa and " +
-            "spawn the Heart Container at source coordinates $98,$78.");
-        headRewardScript.Free();
-
-        // ROOMFLAG $80 jumps straight to @spawnHeart on re-entry. It must
-        // neither wait for enemies nor replay either staircase puff.
-        OracleSaveData headRewardReentrySave =
-            OracleSaveData.CreateStandardGame(OracleGame.Ages);
-        headRewardReentrySave.SetRoomFlag(
-            4, 0x2b, OracleSaveData.RoomFlag80);
-        var headRewardReentryRooms = AgesRoomContent.CreateSession(
-            6, 0x2b, () => 0, () => { }, headRewardReentrySave);
-        OracleRoomData headRewardReentryRoom =
-            headRewardReentryRooms.CurrentRoom;
-        int headRewardReentryEnables = 0;
-        int headRewardReentryTileChanges = 0;
-        var headRewardReentrySpawns = new List<RoomEntitySpawn>();
-        var headRewardReentryScript = new HeadThwompRewardScript(
-            headRewardRecord,
-            headRewardDefinition,
-            headRewardReentryRoom,
-            headRewardReentrySave,
-            () => 1,
-            headRewardRequest,
-            () => headRewardReentryEnables++,
-            () => headRewardReentryTileChanges++,
-            () => 0);
-        headRewardReentryScript.UpdateFrame(
-            headRewardFrame, headRewardReentrySpawns);
-        FailIf(
-            !headRewardReentryScript.Finished ||
-            headRewardReentryEnables != 1 ||
-            headRewardReentryTileChanges != 0 ||
-            headRewardReentryRoom.GetMetatile(leftBossStair) != 0x19 ||
-            headRewardReentryRoom.GetMetatile(rightBossStair) != 0x19 ||
-            headRewardReentrySpawns.OfType<PuzzlePuffSpawn>().Any() ||
-            headRewardReentrySpawns.OfType<GroundTreasureGrantSpawn>()
-                .ToArray() is not
-                [{ Request: { Y: 0x98, X: 0x78 } }],
-            "Completed room 4:2b did not immediately restore its uncollected " +
-            "Heart Container without replaying the staircase sequence.");
-        headRewardReentryScript.Free();
 
         // PART_HEAD_THWOMP_BOMB_DROPPER $40 carries the paired Bomb drop out
         // of the face with one shared-RNG launch, then releases it when the

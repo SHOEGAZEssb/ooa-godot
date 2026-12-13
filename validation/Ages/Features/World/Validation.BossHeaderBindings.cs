@@ -15,11 +15,11 @@ public sealed partial class ValidationRoot
             LoadValidationRoom(source.Group,source.Room);
             var actor=_entities.EntityAdapters<IRoomEntity>().Single(entity => source.Id switch
             {
-                0x73 => entity.Node is ArmosWarriorActor, 0x7b => entity.Node is EyesoarActor,
-                0x74 => entity is SmasherRoomEntity, 0x77 => entity.Node is BlueStalfosCharacter,
-                0x07 => entity.Node is RamrockCharacter, 0x75 => entity.Node is VireCharacter,
-                0x76 => entity.Node is AnglerFishCharacter, 0x7e => entity.Node is PlasmarineCharacter,
-                0x7d => entity.Node is OctogonCharacter, _ => entity is SmogRoomEntity
+                0x73 => entity.PresentationNode is ArmosWarriorActor, 0x7b => entity.PresentationNode is EyesoarActor,
+                0x74 => entity is SmasherRoomEntity, 0x77 => entity.PresentationNode is BlueStalfosCharacter,
+                0x07 => entity.PresentationNode is RamrockCharacter, 0x75 => entity.PresentationNode is VireCharacter,
+                0x76 => entity.PresentationNode is AnglerFishCharacter, 0x7e => entity.PresentationNode is PlasmarineCharacter,
+                0x7d => entity.PresentationNode is OctogonCharacter, _ => entity is SmogRoomEntity
             });
             F1Retain(actor);
             _runtimeState.SetField("wScrollMode",scrolling ? (byte)8 : (byte)1);

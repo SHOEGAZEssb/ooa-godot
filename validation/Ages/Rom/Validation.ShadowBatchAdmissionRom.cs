@@ -10,7 +10,7 @@ public sealed partial class ValidationRoot
         {
             ReinitializeGameplayForValidation(); LoadValidationRoom(4, 0x4a);
             _inventory.SetScriptedEquippedItems(0, 0); _player.WarpTo(new(16, 112)); _player.BeginCutsceneControl();
-            var parent = _entities.EntityAdapters<IRoomEntity>().Single(actor => actor.Node is ShadowHagBoss);
+            var parent = _entities.EntityAdapters<IRoomEntity>().Single(actor => actor.PresentationNode is ShadowHagBoss);
             var boss = (ShadowHagBoss)parent.Node; F1Retain(parent);
             F1Set(boss, "_initialized", true); F1Set(boss, "_introActive", false);
             F1Set(boss, "_state", ShadowHagState.GroundEyes); F1Set(boss, "_counter1", 0); F1Set(boss, "_counter2", 0);
