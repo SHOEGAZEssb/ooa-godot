@@ -15,17 +15,26 @@ public sealed partial class ValidationRoot
             int other = game == OracleGame.Ages ? 0xcc40 : 0xcc24;
             byte[] sentinel = [0xa0, 0xa1, 0xa2, 0xa3, 0xa4];
             for (int i = 0; i < sentinel.Length; i++) state.SetWramByte(other + i, sentinel[i]);
-            CompanionRuntimeState.Remember(state, 0x0b, 0, 0x97, new(0x58 + 0.75f, 0x38 + 0.25f));
-            FailIf(!Enumerable.Range(0, 5).Select(i => state.ReadWramByte(first + i))
-                    .SequenceEqual(new byte[] { 0x0b, 0, 0x97, 0x38, 0x58 }) ||
-                !CompanionRuntimeState.TryGetRemembered(state, 0x0b, 0, 0x97, out var position) ||
-                position != new Vector2(0x58, 0x38) ||
-                CompanionRuntimeState.TryGetRemembered(state, 0x0b, 1, 0x97, out _),
-                $"{game}: remembered companion identity/position must use its native live field addresses.");
-            CompanionRuntimeState.ForgetRemembered(state);
-            FailIf(state.ReadWramByte(first) != 0 || state.ReadWramByte(first + 2) != 0x97 ||
-                state.ReadWramByte(first + 3) != 0x38 || state.ReadWramByte(first + 4) != 0x58,
-                $"{game}: forgetting a companion must clear only its native ID byte.");
+            const int group = 0, room = 0x97;
+            foreach (int id in new[] { SpecialObjectId.Ricky, SpecialObjectId.Dimitri, SpecialObjectId.Moosh })
+            {
+                CompanionRuntimeState.Remember(state, id, group, room, new(0x58 + 0.75f, 0x38 + 0.25f));
+                FailIf(!Enumerable.Range(0, 5).Select(i => state.ReadWramByte(first + i))
+                        .SequenceEqual(new byte[] { (byte)id, group, room, 0x38, 0x58 }) ||
+                    !CompanionRuntimeState.TryGetRemembered(state, id, group, room, out var position) ||
+                    position != new Vector2(0x58, 0x38) ||
+                    CompanionRuntimeState.TryGetRemembered(state, id, group + 1, room, out _) ||
+                    CompanionRuntimeState.TryGetRemembered(state, id, group, room + 1, out _) ||
+                    CompanionRuntimeState.TryGetRemembered(state, SpecialObjectId.Raft, group, room, out _),
+                    $"{game}: remembered SPECIALOBJECT ${id:x2} must match its ID, group and room.");
+
+                CompanionRuntimeState.ForgetRemembered(state);
+                FailIf(state.ReadWramByte(first) != 0 || state.ReadWramByte(first + 2) != room ||
+                    state.ReadWramByte(first + 3) != 0x38 || state.ReadWramByte(first + 4) != 0x58 ||
+                    CompanionRuntimeState.TryGetRemembered(state, 0, group, room, out _) ||
+                    CompanionRuntimeState.TryGetRemembered(state, id, group, room, out _),
+                    $"{game}: clearing the ID must invalidate the remembered position while preserving its bytes.");
+            }
             save.WriteWramByte(0xc635, 0x6e);
             save.SetDeathRespawnPoint(2, 0x2d, 3, 1, 0x48, 0x68,
                 new RememberedCompanion(0x0c, 1, 0x2d, 0x58, 0x78), 0xd1);

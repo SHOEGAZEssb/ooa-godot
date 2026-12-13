@@ -13,6 +13,16 @@ public sealed partial class RoomEntityManager
     internal bool SpecialObjectSlotAvailable => SpecialObjectPresentationAvailable &&
         !CompanionRuntimeState.AnyActive(_runtimeState);
 
+    internal ActiveCompanion? GetCompanionForReconstruction()
+    {
+        // A scroll retains the outgoing owner. On reload, reconciling a finished
+        // owner can clear $d100, so check the enabled byte after reconciliation.
+        if (ScreenTransitionActive || !SpecialObjectPresentationAvailable ||
+            !CompanionRuntimeState.AnyActive(_runtimeState))
+            return null;
+        return CompanionRuntimeState.Read(_runtimeState);
+    }
+
     internal bool CanCaptureDebugState
     {
         get
@@ -90,7 +100,7 @@ public sealed partial class RoomEntityManager
     {
         ReconcileSpecialObjectOwner();
         _specialObjectOwner?.RestoreNativePresentation();
-        if (_runtimeState.ReadField("wLinkObjectIndex") == 0xd1 &&
+        if (CompanionRuntimeState.ControlsLink(_runtimeState) &&
             _specialObjectOwner is IPlayerRideableRoomEntity { LinkRiding: true } &&
             _specialObjectOwner is IPlayerForcedMovement rider)
             rider.UpdatePlayerForcedMovement(player);

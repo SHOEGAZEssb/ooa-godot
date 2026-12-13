@@ -278,27 +278,9 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
     {
         using var diagnostics = OracleRoomLoadDiagnostics.Begin("factory", group, room.Id);
         _torches=new();
-        if(!owner.ScreenTransitionActive && owner.SpecialObjectPresentationAvailable &&
-            CompanionRuntimeState.IsActive(session.Memory,SpecialObjectId.Ricky))
-        {
-            var active=CompanionRuntimeState.Read(session.Memory);
-            yield return CreateRicky(new(active.Position,active.Direction,group,room.Id,
-                Riding:session.Memory.ReadField("wLinkObjectIndex")==0xd1),room);
-        }
-        else if(!owner.ScreenTransitionActive && owner.SpecialObjectPresentationAvailable &&
-            CompanionRuntimeState.IsActive(session.Memory,SpecialObjectId.Dimitri))
-        {
-            var active=CompanionRuntimeState.Read(session.Memory);
-            yield return CreateDimitri(new(active.Position,active.Direction,group,room.Id,
-                Riding:session.Memory.ReadField("wLinkObjectIndex")==0xd1),room);
-        }
-        else if(!owner.ScreenTransitionActive && owner.SpecialObjectPresentationAvailable &&
-            CompanionRuntimeState.IsActive(session.Memory,SpecialObjectId.Moosh))
-        {
-            var active=CompanionRuntimeState.Read(session.Memory);
-            yield return CreateMoosh(new(active.Position,active.Direction,group,room.Id,
-                Riding:session.Memory.ReadField("wLinkObjectIndex")==0xd1),room);
-        }
+        if (owner.GetCompanionForReconstruction() is { } active &&
+            _common.ReconstructAnimal(active, group, room.Id) is { } companion)
+            yield return Create(companion, room);
         diagnostics?.Mark("before-npcs");
         var data = NativeObjectStreamDatabase.For(AssetRoot);
         bool declared = _objectRooms.Contains((group, room.Id));

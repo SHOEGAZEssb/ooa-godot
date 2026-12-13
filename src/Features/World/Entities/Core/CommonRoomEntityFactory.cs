@@ -131,6 +131,21 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
             owner.OnSoundRequested,owner.IsOutgoingEntity,owner.RuntimeState);
     }
 
+    internal RoomEntitySpawn? ReconstructAnimal(ActiveCompanion active, int group, int room)
+    {
+        bool riding = CompanionRuntimeState.ControlsLink(owner.RuntimeState);
+        return active.Id switch
+        {
+            SpecialObjectId.Ricky or SpecialObjectId.Dimitri or SpecialObjectId.Moosh
+                when owner.RuntimeState.SpecialObjectSlotState == AnimalCompanionState.Initializing =>
+                new CompanionInitializationSpawn(active.Id, active.Position),
+            SpecialObjectId.Ricky => new RickyCompanionSpawn(active.Position, active.Direction, group, room, Riding: riding),
+            SpecialObjectId.Dimitri => new DimitriCompanionSpawn(active.Position, active.Direction, group, room, Riding: riding),
+            SpecialObjectId.Moosh => new MooshCompanionSpawn(active.Position, active.Direction, group, room, Riding: riding),
+            _ => null // Other users of $d100 have their own room bindings.
+        };
+    }
+
     internal IEnumerable<IRoomEntity> CreateStaticRoomEntities(OracleRoomData room)
     {
         if(!owner.ScreenTransitionActive && owner.SpecialObjectPresentationAvailable &&

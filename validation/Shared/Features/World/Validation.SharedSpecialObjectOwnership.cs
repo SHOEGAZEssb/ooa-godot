@@ -59,7 +59,8 @@ public sealed partial class ValidationRoot
                     "A native barrier write must project into the actual reserved body, retain fractions/script bytes and clear speed.");
 
                 old.Finished = true;
-                FailIf(!entities.SpecialObjectSlotAvailable, "A completed owner must release the native allocation before its list entry is removed.");
+                FailIf(entities.GetCompanionForReconstruction() is not null || !entities.SpecialObjectSlotAvailable,
+                    $"{memory.Game}: a finished owner must release its slot without resurrecting its body.");
                 var successor = new SpecialObjectSlotValidationEntity(0x0b, memory) { NativeSpecialObjectPosition = new(88, 72) };
                 entities.AddEntity(successor);
                 app.Step(2, Vector2.Zero, batched: batched);
@@ -124,7 +125,12 @@ public sealed partial class ValidationRoot
                 var retained = new SpecialObjectSlotValidationEntity(0x0c, memory) { NativeSpecialObjectPosition = new(72, 64) };
                 entities.AddEntity(retained);
                 CompanionRuntimeState.Begin(memory, 0x0c, new(72.75f, 64.25f), 1);
+                FailIf(entities.GetCompanionForReconstruction() is not null,
+                    $"{memory.Game}: an existing owner must prevent a second presentation.");
                 entities.Clear();
+                FailIf(entities.GetCompanionForReconstruction() is not { Id: SpecialObjectId.Dimitri, Direction: 1 } active ||
+                    active.Position != new Vector2(72.75f, 64.25f),
+                    $"{memory.Game}: a retained slot must supply direction and both coordinate fractions on reload.");
                 FailIf(entities.SpecialObjectSlotAvailable || !entities.SpecialObjectPresentationAvailable || memory.ReadWramByte(0xd100) != 3,
                     "Retained memory and a missing presentation must remain distinct from a free native slot.");
                 var restored = new SpecialObjectSlotValidationEntity(0x0c, memory);

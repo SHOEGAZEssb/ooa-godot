@@ -145,54 +145,18 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
         // advancing the global course (which only runs in cutscene01).
         CheckLoadPirateShip();
         foreach (var portal in SavedTimePortal(group, room)) yield return portal;
-        bool companionSlotActive = CompanionRuntimeState.AnyActive(_runtimeState);
-        // a scrolling native owner survives in the outgoing set. Rebuild only
-        // after that presentation has actually been retired (load/restore).
-        bool rebuildCompanion = !owner.ScreenTransitionActive && companionSlotActive && owner.SpecialObjectPresentationAvailable;
-        IRoomEntity? companionEntity = null;
-        if (rebuildCompanion && CompanionRuntimeState.IsActive(_runtimeState, SpecialObjectId.Dimitri))
+        if (owner.GetCompanionForReconstruction() is not { } active)
+            yield break;
+        if (active.Id == SpecialObjectId.Raft && _saveData is not null)
+            yield return Create(new RaftSpawn(active.Position, active.Direction, activeGroup, room.Id), room);
+        else if (_common.ReconstructAnimal(active, activeGroup, room.Id) is { } spawn)
         {
-            ActiveCompanion active = CompanionRuntimeState.Read(_runtimeState);
-            bool riding = _runtimeState.ReadField("wLinkObjectIndex") == 0xd1;
-            IRoomEntity dimitri = _runtimeState.SpecialObjectSlotState == AnimalCompanionState.Initializing ? CompanionScripts.CreateBody(SpecialObjectId.Dimitri, active.Position)
-                : CreateDimitri(new(active.Position, active.Direction, activeGroup, room.Id, Riding: riding), room);
-            companionEntity = dimitri;
+            if (spawn is CompanionInitializationSpawn { Id: SpecialObjectId.Moosh } &&
+                Resources.MooshGoodbye.Matches(activeGroup, room.Id))
+                yield return (MooshGoodbye ?? throw new InvalidOperationException("Moosh native initialization requires its Ages content binding.")).CreateBody(active.Position);
+            else
+                yield return Create(spawn, room);
         }
-        else if (rebuildCompanion && CompanionRuntimeState.IsActive(
-                _runtimeState, SpecialObjectId.Raft))
-        {
-            ActiveCompanion active = CompanionRuntimeState.Read(_runtimeState);
-            if (_saveData is not null)
-            {
-                companionEntity = new RaftRoomEntity(
-                    new RaftSpawn(active.Position, active.Direction,
-                        activeGroup, room.Id),
-                    room, Resources.Raft.Behavior, _saveData, _runtimeState, owner);
-            }
-        }
-        else if (rebuildCompanion && CompanionRuntimeState.IsActive(
-                _runtimeState, SpecialObjectId.Ricky))
-        {
-            ActiveCompanion active = CompanionRuntimeState.Read(_runtimeState);
-            IRoomEntity ricky = _runtimeState.SpecialObjectSlotState == AnimalCompanionState.Initializing ? CompanionScripts.CreateBody(SpecialObjectId.Ricky, active.Position) : _common.CreateRicky(new RickyCompanionSpawn(
-                active.Position, active.Direction, activeGroup, room.Id,
-                Riding: _runtimeState.ReadField("wLinkObjectIndex") == 0xd1), room);
-            companionEntity = ricky;
-        }
-        else if (rebuildCompanion && CompanionRuntimeState.IsActive(
-                _runtimeState, SpecialObjectId.Moosh))
-        {
-            ActiveCompanion active = CompanionRuntimeState.Read(_runtimeState);
-            companionEntity = _runtimeState.SpecialObjectSlotState == AnimalCompanionState.Initializing
-                ? Resources.MooshGoodbye.Matches(activeGroup, room.Id)
-                    ? (MooshGoodbye ?? throw new InvalidOperationException("Moosh native initialization requires its Ages content binding.")).CreateBody(active.Position)
-                    : CompanionScripts.CreateBody(SpecialObjectId.Moosh, active.Position)
-                : CreateMoosh(new MooshCompanionSpawn(
-                active.Position, active.Direction, activeGroup, room.Id,
-                Riding: _runtimeState.ReadField("wLinkObjectIndex") == 0xd1), room);
-        }
-        if (companionEntity is not null)
-            yield return companionEntity;
     }
 
     public IRoomEntity CreateRememberedCompanion(RememberedCompanionAdmission source, OracleRoomData room)

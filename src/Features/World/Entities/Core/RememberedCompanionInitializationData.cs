@@ -33,12 +33,11 @@ internal sealed class RememberedCompanionInitializationData
             throw new ArgumentOutOfRangeException(nameof(group), "Native room identity and tileset flags must come from a supported room.");
         var remembered = CompanionRuntimeState.ReadRemembered(memory);
         admission = default;
-        if (remembered.Id == 0 || remembered.Group != group || remembered.Room != room || CompanionRuntimeState.AnyActive(memory)) return false;
-        Vector2 position = new(remembered.X, remembered.Y);
+        if (!remembered.MatchesRoom(group, room) || CompanionRuntimeState.AnyActive(memory)) return false;
         if (remembered.Id == _interactionCompanionId)
         {
             if ((tilesetFlags & _interactionTilesetMask) == 0) return false;
-            admission = new(remembered.Id, _interactionId, _interactionSubId, position);
+            admission = new(remembered.Id, _interactionId, _interactionSubId, remembered.Position);
             return true;
         }
         // the native loader leaves state, fractions and every other slot byte intact.
@@ -47,7 +46,7 @@ internal sealed class RememberedCompanionInitializationData
         memory.SetWramByte(0xd10b, (byte)remembered.Y);
         memory.SetWramByte(0xd10d, (byte)remembered.X);
         if (_copyMountPoint) save.SetLastAnimalMountPoint((byte)remembered.Y, (byte)remembered.X);
-        admission = new(remembered.Id, -1, 0, position);
+        admission = new(remembered.Id, -1, 0, remembered.Position);
         return true;
     }
 }

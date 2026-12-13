@@ -9,6 +9,7 @@ namespace Oracles;
 internal static class CompanionRuntimeState
 {
     private const int Active = 0xd100;
+    private const byte CompanionObjectIndex = Active >> 8;
     private const int Id = 0xd101;
     // include/structs.s: SpecialObject motion; $02-$05 are subid/var03/state/substate.
     private const int Direction = 0xd108;
@@ -59,6 +60,10 @@ internal static class CompanionRuntimeState
 
     internal static bool AnyActive(OracleRuntimeState state) =>
         state.ReadWramByte(Active) != 0;
+
+    internal static bool ControlsLink(OracleRuntimeState state) =>
+        state.ReadField("wLinkObjectIndex") == CompanionObjectIndex;
+
     internal static int ReadCutsceneId(OracleRuntimeState state)=>state.ReadWramByte(Id);
     internal static int ReadCutsceneSubid(OracleRuntimeState state)=>state.ReadWramByte(0xd102);
     internal static void BeginCutscene(OracleRuntimeState state,int id,int subid,Vector2 position)
@@ -128,7 +133,7 @@ internal static class CompanionRuntimeState
         state.SetWramByte(0xd13d, 0);
         state.SetField("wDisableScreenTransitions", 0);
         SetLastAnimalMountPosition(saveData, position);
-        state.SetField("wLinkObjectIndex", 0xd1);
+        state.SetField("wLinkObjectIndex", CompanionObjectIndex);
     }
 
     internal static void Update(
@@ -277,13 +282,10 @@ internal static class CompanionRuntimeState
         int room,
         out Vector2 position)
     {
-        if (state.ReadField("wRememberedCompanionId") == id &&
-            state.ReadField("wRememberedCompanionGroup") == group &&
-            state.ReadField("wRememberedCompanionRoom") == room)
+        var remembered = ReadRemembered(state);
+        if (remembered.Id == id && remembered.MatchesRoom(group, room))
         {
-            position = new Vector2(
-                state.ReadField("wRememberedCompanionX"),
-                state.ReadField("wRememberedCompanionY"));
+            position = remembered.Position;
             return true;
         }
         position = default;
@@ -343,4 +345,8 @@ internal readonly record struct RememberedCompanion(
     int Group,
     int Room,
     int Y,
-    int X);
+    int X)
+{
+    internal Vector2 Position => new(X, Y);
+    internal bool MatchesRoom(int group, int room) => Id != 0 && Group == group && Room == room;
+}
