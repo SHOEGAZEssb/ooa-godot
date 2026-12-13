@@ -7,7 +7,7 @@ internal partial class PeahatCharacter : EnemyCharacter, ITerrainShadowSource
 
     int? ITerrainShadowSource.TerrainShadowZHigh => ZHigh;
     private PeahatBehaviorProfile? _behaviorSourceCache;
-    private PeahatBehaviorProfile _behavior => _behaviorSourceCache ??= EnemyBehaviorTables.For(AssetRoot).Peahat;
+    private PeahatBehaviorProfile _behavior => _behaviorSourceCache ??= CommonEnemyMotion.Shared.Peahat;
     private OracleRandom _random = null!;
     private OracleRoomData _room = null!;
     private PeahatState _state;
@@ -18,7 +18,8 @@ internal partial class PeahatCharacter : EnemyCharacter, ITerrainShadowSource
     private bool _hookHitPending;
 
     // peahat_updateEnemyCollisionMode runs before this update's Z movement.
-    internal int CollisionMode { get; private set; } = 0x58;
+    private int _flyingMode;
+    internal int CollisionMode { get; private set; }
 
     internal ImportedEnemyDefinition Record { get; private set; }
     internal PeahatState State => _state;
@@ -34,6 +35,7 @@ internal partial class PeahatCharacter : EnemyCharacter, ITerrainShadowSource
         OracleRandom random)
     {
         AssetRoot = record.AssetRoot;
+        CollisionMode = _flyingMode = ObjectCollisionDatabase.For(AssetRoot).EnemyMode(record.Id);
         Record = record;
         _room = room;
         _random = random;
@@ -48,7 +50,7 @@ internal partial class PeahatCharacter : EnemyCharacter, ITerrainShadowSource
         if (_hookHitPending)
         {
             _hookHitPending = false;
-            if (CollisionMode != EnemyCollisionMode.Peahat)
+            if (CollisionMode != _flyingMode)
             {
                 AdvanceInvincibilityCounter();
                 return;
@@ -61,7 +63,7 @@ internal partial class PeahatCharacter : EnemyCharacter, ITerrainShadowSource
             _random.Next(); // enemyStandardUpdate var3d.
             RestartAnimation(0); // enemyLoadGraphicsAndProperties.
         }
-        CollisionMode = _zHigh == 0 ? EnemyCollisionMode.PeahatVulnerable : EnemyCollisionMode.Peahat;
+        CollisionMode = _zHigh == 0 ? EnemyCollisionMode.PeahatVulnerable : _flyingMode;
 
         switch (_state)
         {

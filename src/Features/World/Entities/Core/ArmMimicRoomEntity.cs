@@ -6,8 +6,7 @@ internal sealed class ArmMimicRoomEntity
         IScreenTransitionPreloadRoomEntity, IItemCollisionHittableRoomEntity,
         IExpertPunchHittableRoomEntity
 {
-    private IReadOnlyList<EnemyBehaviorValue>? _collisionEffectsSourceCache;
-    private IReadOnlyList<EnemyBehaviorValue> _collisionEffects => _collisionEffectsSourceCache ??= EnemyBehaviorTables.For(AssetRoot).ArmMimicCollisionEffects;
+
 
     internal ArmMimicRoomEntity(
         ArmMimicCharacter mimic,
@@ -138,13 +137,10 @@ internal sealed class ArmMimicRoomEntity
 
     private void RequireCollisionEffect(int collisionType, int expectedEffect)
     {
-        EnemyBehaviorValue effect = _collisionEffects[collisionType];
-        if (effect.Value != expectedEffect)
-        {
-            throw new InvalidOperationException(
-                $"{effect.Source} maps ENEMYCOLLISION_ARM_MIMIC $39 item " +
-                $"collision ${collisionType:x2} to effect ${effect.Value:x2}; " +
-                $"runtime support requires ${expectedEffect:x2}.");
-        }
+        var table = ObjectCollisionDatabase.For(AssetRoot);
+        int mode = table.EnemyMode(EnemyId.ArmMimic);
+        int effect = table.Effect(mode, collisionType);
+        if (effect != expectedEffect)
+            throw new InvalidOperationException($"{AssetRoot} ArmMimic mode ${mode:x2} item ${collisionType:x2} maps to ${effect:x2}, expected ${expectedEffect:x2}.");
     }
 }

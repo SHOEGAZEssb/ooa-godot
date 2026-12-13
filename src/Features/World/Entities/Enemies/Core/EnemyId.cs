@@ -43,6 +43,8 @@ public static class EnemyId
     public const int Ghini = 0x17;
     // constants/common/enemies.s: ENEMY_BUZZBLOB
     public const int Buzzblob = 0x18;
+    // constants/common/enemies.s: ENEMY_WHISP
+    public const int Whisp = 0x19;
     // constants/common/enemies.s: ENEMY_SAND_CRAB
     public const int SandCrab = 0x1a;
     // constants/common/enemies.s: ENEMY_SPINY_BEETLE

@@ -18,10 +18,18 @@ foreach ($pack in @(
         $gfxPath = Join-Path $Disassembly "data/$($pack.Name)/objectGfxHeaders.s"
         $gfxRows = @((Invoke-AssemblySourceHost $connection 'MACRO_INVOCATIONS' "$gfxPath`0objectGfxHeaderTable`0m_ObjectGfxHeader" | ConvertFrom-Json) | Where-Object IsActive)
         $specs=@(@(0x10,@(0,1,2,3)),@(0x51,$(if ($pack.Name -eq 'seasons') {@(1,2,3)} else {@(2,3)})),@(0x2d,@(0)),@(0x16,@(0)),@(0x0a,@(0)),@(0x0c,$(if ($pack.Name -eq 'seasons') {@(0,1,2)} else {@(0,1)})),@(0x20,@(0,1)),@(0x22,@(0,1)),@(0x17,@(0,1,2)),@(0x34,@(0,1)),@(0x43,@(0)),@(0x08,@(0)))
-        $specs+=,@(0x0e,$(if($pack.Name -eq 'seasons'){@(0,1,2,5)}else{@(0,1,5)}))
+        $specs+=,@(0x0e,$(if($pack.Name -eq 'seasons'){@(0,1,2,3,5)}else{@(0,1,5)}))
+        $specs += ,@(0x14,@(0))
         $specs += ,@(0x18,@(0))
         if ($pack.Name -eq 'seasons') {
             $specs += ,@(0x25,@(0))
+            $specs += ,@(0x19,@(0))
+            $specs += ,@(0x3e,@(0))
+            $specs += ,@(0x4e,@(0))
+            $specs += ,@(0x4f,@(0..3))
+            $specs += ,@(0x72,@(0))
+            $specs += ,@(0x7a,@(0))
+            $specs += ,@(0x47,@(0))
             $specs += ,@(0x30,@(0,1))
             $specs += ,@(0x3a,@(0))
             $specs += ,@(0x45,@(0..4))
@@ -74,22 +82,24 @@ foreach ($pack in @(
                 throw "$($pack.Name): ENEMY `$$hex inline properties differ from configured source."
             }
             $gfxId = $enemyData[$at]; $gfx = $gfxRows[$gfxId]
-            if ($gfx.Operands.Count -ne 1) { throw "$($pack.Name): ENEMY `$$hex has an unsupported composite graphics header." }
+            if ($gfx.Operands.Count -ne 1 -and !($id -eq 0x47 -and $gfx.Operands[1] -eq '1')) { throw "$($pack.Name): ENEMY `$$hex has an unsupported composite graphics header." }
             $sprite = $gfx.Operands[0]
             $sprites=@($sprite)
             $header = Read-MenuRomBytes $pack 'objectGfxHeaderTable' (($gfxId + 1) * 3)
             if (($header[$gfxId * 3] -band 0x3f) -ne [int][Math]::Floor($pack.Symbols[$sprite] / 0x4000) -or
-                (([int]$header[$gfxId * 3 + 1] -shl 8) -bor $header[$gfxId * 3 + 2]) -ne (($pack.Symbols[$sprite] -band 0x3fff) + 0x4000)) {
+                (([int]$header[$gfxId * 3 + 1] -shl 8) -bor $header[$gfxId * 3 + 2]) -ne ((($pack.Symbols[$sprite] -band 0x3fff) + 0x4000) -bor $(if ($id -eq 0x47) {0x8000} else {0}))) {
                 throw "$($pack.Name): ENEMY `$$hex compiled graphics pointer differs from selected source."
             }
-            if($id -in @(0x78,0x79)) {
-                # The native boss loader makes all five consecutive graphics sheets resident.
+            if($id -in @(0x72,0x78,0x79,0x7a)) {
+                # Extra graphics chains include the child sheet for Mothula.
+                $lastIndex = $gfxId + $(switch($id){0x72 {1} 0x7a {2} default {4}})
                 $sprites=@()
                 $stem=$sprite -replace '_1$','_'
-                $headers=Read-MenuRomBytes $pack 'objectGfxHeaderTable' (($gfxId+5)*3)
-                foreach($index in $gfxId..($gfxId+4)) {
+                $headers=Read-MenuRomBytes $pack 'objectGfxHeaderTable' (($lastIndex+1)*3)
+                foreach($index in $gfxId..$lastIndex) {
                     $entry=$gfxRows[$index];$name=$stem+($index-$gfxId+1)
-                    $last=$index -eq $gfxId+4
+                    $last=$index -eq $lastIndex
+                    if ($last -and $id -eq 0x7a) { $name='spr_mothula_child' }
                     if($entry.Operands[0] -cne $name -or $entry.Operands.Count -ne $(if($last){2}else{1}) -or
                         ($last -and $entry.Operands[1] -ne '1') -or
                         ($headers[$index*3]-band 0x3f) -ne [int][Math]::Floor($pack.Symbols[$name]/0x4000) -or
@@ -103,6 +113,8 @@ foreach ($pack in @(
             $animationPath = Join-Path $Disassembly "data/$($pack.Name)/enemyAnimations.s"
             $animations = Read-NativeObjectPointerLabels $pack $animationPath "enemy${hex}Animations" $connection
             $oam = Read-NativeObjectPointerLabels $pack $animationPath "enemy${hex}OamDataPointers" $connection
+            if ($id -eq 0x47) { $animations=@($animations[0..7]) } # Eight heading poses, without the boss resting frame.
+            if ($id -eq 0x4e) { $animations=@($animations[0..3]) } # Four cardinal directions.
             if ($id -eq 0x51) {
                 # Supported subids $02/$03 retain animation $00. Later pointer
                 # rows belong to the distinct, unimplemented $00/$01 handlers.
@@ -133,6 +145,11 @@ foreach ($pack in @(
                     # Warning eyes stop at parameter $01. Head directions and body are static.
                     $stop = if ($animation -eq 0) { 1 } else { 0 }
                 }
+                if ($id -eq 0x3e -and $animation -eq 1) { $stop=255 }
+                if ($id -eq 0x72 -and $animation -in @(1,5)) { $stop=255 }
+                # Mothula's $08 attack falls through to the $00 loop when
+                # mothula_updateAnimation leaves Enemy.direction unchanged.
+                if ($id -eq 0x47 -and $animation -eq 8) { $stop=0 }
                 if ($id -eq 0x71 -and $animation -eq 2) { $stop=255 } # Facade closes its eyes and hides.
                 if ($id -eq 0x79 -and ($animation -band 3) -eq 1) { $stop=255 } # Mouth closes after the second fireball.
                 if ($id -eq 0x79 -and ($animation -band 3) -ge 2) { $stop=0 } # Swollen poses are set explicitly and never advanced.
@@ -145,7 +162,7 @@ foreach ($pack in @(
                 if($id -eq 0x78 -and $animation -eq 3){$stop=255} # The body changes pose when its renderer publishes $ff.
                 (Read-NativeEnemyAnimation $pack $animations[$animation] $oam $false ($id -in @(0x08,0x2d) -and $animation -eq 1) $stop).Encoded
             })
-            if ($encoded.Count -ne $(if ($id -eq 0x45) {10} elseif ($id -eq 0x79) {16} elseif ($id -in @(0x2f,0x54,0x78)) {9} elseif ($id -in @(0x13,0x3a,0x2a,0x4d,0x51,0x5f)) { 1 } elseif ($id -in @(0x16,0x35)) { 8 } elseif ($id -eq 0x70) { 5 } elseif ($id -in @(0x0a,0x0c,0x20,0x22)) { 4 } elseif ($id -eq 0x34) { 6 } elseif ($id -in @(0x0e,0x18,0x30,0x43,0x71)) { 3 } else { 2 })) { throw "$($pack.Name): ENEMY `$$hex animation extent changed." }
+            if ($encoded.Count -ne $(if ($id -eq 0x19) {1} elseif ($id -eq 0x4e) {4} elseif ($id -eq 0x47) {8} elseif ($id -eq 0x4f) {10} elseif ($id -eq 0x7a) {9} elseif ($id -eq 0x72) {7} elseif ($id -eq 0x45) {10} elseif ($id -eq 0x79) {16} elseif ($id -in @(0x2f,0x54,0x78)) {9} elseif ($id -in @(0x13,0x3a,0x2a,0x4d,0x51,0x5f)) { 1 } elseif ($id -in @(0x16,0x35)) { 8 } elseif ($id -eq 0x70) { 5 } elseif ($id -in @(0x0a,0x0c,0x20,0x22)) { 4 } elseif ($id -eq 0x34) { 6 } elseif ($id -in @(0x0e,0x18,0x30,0x43,0x71)) { 3 } else { 2 })) { throw "$($pack.Name): ENEMY `$$hex animation extent changed." }
             $base64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($encoded -join "`n"))
             $inverted = [int](Get-ImportSpriteSourceGrayscaleInverted $sprite)
             foreach ($subid in $spec[1]) {

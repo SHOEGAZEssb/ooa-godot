@@ -27,7 +27,7 @@ internal sealed class AgesRoomEnemyFactory(RoomEntityManager owner, EnemyDatabas
     {
         if (!handler.SupportsOrderedConstruction)
             return null;
-        if (commonFactory.TryCreateEnemy(handler,source,room,position,instance,killableEnemyIndex) is { } common)
+        if (commonFactory.TryCreateEnemy(handler,source,room,position,instance,killableEnemyIndex,placementContext) is { } common)
             return common;
 
         if(handler.Handler==EnemyHandlerKind.TargetCartCrystal)
@@ -272,36 +272,9 @@ internal sealed class AgesRoomEnemyFactory(RoomEntityManager owner, EnemyDatabas
                 lynel.Initialize(lynelRecord, room, position, _random);
                 return new LynelRoomEntity(lynel, combatSource, owner);
 
-            case EnemyHandlerKind.Moldorm:
-                if (!enemies.TryGetImportedEnemyDefinition(
-                    source, out ImportedEnemyDefinition moldormRecord))
-                {
-                    throw MissingEnemyDefinition(handler, source);
-                }
-                var moldorm = new MoldormSpawnerCharacter
-                {
-                    Name = $"Moldorm_{source.Order}_{instance}",
-                    ZIndex = ObjectDrawPriority.BehindLinkZIndex
-                };
-                moldorm.Initialize(moldormRecord, room, position, _random, combatSource,
-                    owner.CanAllocateEnemies, owner.KillMoldormRelatedParts, owner.OnSoundRequested);
-                return new MoldormSpawnerRoomEntity(moldorm);
 
-            case EnemyHandlerKind.Whisp:
-                if (!enemies.TryGetImportedEnemyDefinition(
-                    source, out ImportedEnemyDefinition whispRecord))
-                {
-                    throw MissingEnemyDefinition(handler, source);
-                }
-                var whisp = new WhispCharacter
-                {
-                    Name = $"Whisp_{source.Order}_{instance}",
-                    ZIndex = ObjectDrawPriority.BehindLinkZIndex
-                };
-                whisp.Initialize(whispRecord, room, position, _random);
-                whisp.ConfigureTransformation(owner.TryCreateTransformationPuff, owner.InteractionAnimationParameter, owner.TryCreateSparkFairy);
-                return new WhispRoomEntity(
-                    whisp, combatSource, owner.OnSoundRequested, () => _random.Next().Value);
+
+
 
             case EnemyHandlerKind.SandCrab:
                 if (!enemies.TryGetImportedEnemyDefinition(
@@ -319,20 +292,7 @@ internal sealed class AgesRoomEnemyFactory(RoomEntityManager owner, EnemyDatabas
                 return new SandCrabRoomEntity(
                     sandCrab, combatSource, owner.OnSoundRequested);
 
-            case EnemyHandlerKind.Peahat:
-                if (!enemies.TryGetImportedEnemyDefinition(
-                    source, out ImportedEnemyDefinition peahatRecord))
-                {
-                    throw MissingEnemyDefinition(handler, source);
-                }
-                var peahat = new PeahatCharacter
-                {
-                    Name = $"Peahat_{source.Order}_{instance}",
-                    ZIndex = ObjectDrawPriority.BehindLinkZIndex
-                };
-                peahat.Initialize(peahatRecord, room, position, _random);
-                return new PeahatRoomEntity(
-                    peahat, combatSource, owner.OnSoundRequested);
+
 
 
             case EnemyHandlerKind.Wizzrobe:
@@ -385,27 +345,6 @@ internal sealed class AgesRoomEnemyFactory(RoomEntityManager owner, EnemyDatabas
                 return new SwordEnemyRoomEntity(
                     swordEnemy, combatSource, owner.OnSoundRequested, () => owner.PartSlotAvailable, () => _random.Next().Value);
 
-
-            case EnemyHandlerKind.SpikedBeetle:
-                if (!enemies.TryGetImportedEnemyDefinition(
-                    source, out ImportedEnemyDefinition spikedBeetleRecord))
-                {
-                    throw MissingEnemyDefinition(handler, source);
-                }
-                var spikedBeetle = new SpikedBeetleCharacter
-                {
-                    Name =
-                        $"SpikedBeetle_{source.Order}_{instance}",
-                    ZIndex = ObjectDrawPriority.BehindLinkZIndex
-                };
-                spikedBeetle.Initialize(
-                    spikedBeetleRecord,
-                    room,
-                    position,
-                    _random,
-                    owner.OnSoundRequested);
-                return new SpikedBeetleRoomEntity(
-                    spikedBeetle, combatSource, owner.OnSoundRequested);
 
             case EnemyHandlerKind.SpinyBeetle:
                 if (!enemies.TryGetImportedEnemyDefinition(
@@ -474,28 +413,7 @@ internal sealed class AgesRoomEnemyFactory(RoomEntityManager owner, EnemyDatabas
                         if (source.Id == 0x5f) owner.OnObjectFellInHole(ObjectFellInHoleKind.HarmlessHardhatBeetle);
                     });
 
-            case EnemyHandlerKind.ArmMimic:
-                if (!enemies.TryGetImportedEnemyDefinition(
-                    source, out ImportedEnemyDefinition armMimicRecord))
-                {
-                    throw MissingEnemyDefinition(handler, source);
-                }
-                var armMimic = new ArmMimicCharacter
-                {
-                    Name = $"ArmMimic_{source.Order}_{instance}",
-                    ZIndex = ObjectDrawPriority.BehindLinkZIndex
-                };
-                armMimic.Initialize(
-                    armMimicRecord,
-                    room,
-                    position,
-                    placementContext.Kind is
-                        EnemyPlacementEntryKind.Scrolling or
-                        EnemyPlacementEntryKind.ScreenWarp
-                            ? placementContext.ScrollDirection
-                            : Vector2I.Zero);
-                return new ArmMimicRoomEntity(
-                    armMimic, combatSource, owner.OnSoundRequested);
+
 
             case EnemyHandlerKind.FlyingTile:
                 if (!enemies.TryGetImportedEnemyDefinition(
@@ -545,8 +463,7 @@ internal sealed class AgesRoomEnemyFactory(RoomEntityManager owner, EnemyDatabas
             }
         }
         error = string.Empty;
-        if (commonFactory.TryCreateEnemy(handler,source,room,position,0,0) is { } common)
-            return common;
+
         return CreateOrderedEnemy(handler, source, room, position, 0, 0,
             EnemyPlacementContext.Unrestricted);
     }

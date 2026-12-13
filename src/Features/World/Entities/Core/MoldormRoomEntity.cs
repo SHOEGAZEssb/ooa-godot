@@ -11,8 +11,7 @@ internal sealed class MoldormRoomEntity
     public void BindEnemySlot(int slot, Func<int, IRoomEntity?> resolve) => Entity.BindEnemySlot(slot, resolve);
     public bool UpdatesDuringDialogue => Entity.State == 0;
     public bool UpdatesDuringRoomEntityFreeze => Entity.State == 0;
-    private IReadOnlyList<EnemyBehaviorValue>? _collisionEffectsSourceCache;
-    private IReadOnlyList<EnemyBehaviorValue> _collisionEffects => _collisionEffectsSourceCache ??= EnemyBehaviorTables.For(AssetRoot).MoldormCollisionEffects;
+
 
     internal MoldormRoomEntity(
         MoldormCharacter moldorm,
@@ -127,13 +126,10 @@ internal sealed class MoldormRoomEntity
 
     private void RequireCollisionEffect(int collisionType, int expectedEffect)
     {
-        EnemyBehaviorValue effect = _collisionEffects[collisionType];
-        if (effect.Value != expectedEffect)
-        {
-            throw new InvalidOperationException(
-                $"{effect.Source} maps ENEMYCOLLISION_MOLDORM $3a item " +
-                $"collision ${collisionType:x2} to effect ${effect.Value:x2}; " +
-                $"runtime support requires ${expectedEffect:x2}.");
-        }
+        var table = ObjectCollisionDatabase.For(AssetRoot);
+        int mode = table.EnemyMode(EnemyId.Moldorm);
+        int effect = table.Effect(mode, collisionType);
+        if (effect != expectedEffect)
+            throw new InvalidOperationException($"{AssetRoot} Moldorm mode ${mode:x2} item ${collisionType:x2} maps to ${effect:x2}, expected ${expectedEffect:x2}.");
     }
 }

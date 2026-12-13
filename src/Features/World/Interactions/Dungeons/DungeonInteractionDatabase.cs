@@ -11,8 +11,7 @@ internal sealed class DungeonInteractionDatabase
     public string AssetRoot { get; }
     private readonly Dictionary<string, int> _constants =
         new(StringComparer.Ordinal);
-    private readonly Dictionary<int, MovingSideScrollPlatformRecord> _platforms =
-        new();
+    private readonly Dictionary<int, MovingSideScrollPlatformRecord> _platforms;
 
     internal DungeonInteractionDatabase(string assetRoot)
     {
@@ -24,7 +23,7 @@ internal sealed class DungeonInteractionDatabase
         LoadConstants(
             AssetRoot + "objects/dungeon_object_behavior_constants.tsv",
             "shared dungeon object behavior constants");
-        LoadPlatforms();
+        _platforms = LoadPlatforms(AssetRoot);
         ValidateContract();
     }
 
@@ -85,10 +84,11 @@ internal sealed class DungeonInteractionDatabase
         }
     }
 
-    private void LoadPlatforms()
+    internal static Dictionary<int, MovingSideScrollPlatformRecord> LoadPlatforms(string assetRoot)
     {
+        Dictionary<int, MovingSideScrollPlatformRecord> platforms = [];
         GeneratedTable table = GeneratedTable.Load(
-            AssetRoot + "objects/moving_side_scroll_platforms.tsv",
+            assetRoot + "objects/moving_side_scroll_platforms.tsv",
             new GeneratedTableSchema(
                 "moving side-scroll platform scripts",
                 GeneratedTableKeySemantics.Unique,
@@ -136,9 +136,10 @@ internal sealed class DungeonInteractionDatabase
                 row.UnsignedDecimal(3),
                 row.UnsignedDecimal(4),
                 commands);
-            if (!_platforms.TryAdd(record.SubId, record))
+            if (!platforms.TryAdd(record.SubId, record))
                 throw row.Invalid(0, "a unique side-scroll platform subid");
         }
+        return platforms;
     }
 
     private void ValidateContract()

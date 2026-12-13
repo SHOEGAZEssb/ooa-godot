@@ -1,0 +1,723 @@
+namespace Oracles;
+
+public sealed partial class ValidationRoot
+{
+    private void ValidateSeasonsPoisonMothReturn()
+    {
+        CheckPoisonMothEssenceReturn(false);
+        CheckPoisonMothEssenceReturn(true);
+    }
+
+    private void CheckPoisonMothEssenceReturn(bool linked)
+    {
+        var root = StartSeasonsAfterImpa(false);
+        try
+        {
+            var session = root._seasonsGameplay!;
+            var app = new ApplicationValidationFixture(root);
+            session.Inventory.GiveTreasure(TreasureId.Essence, 0);
+            session.Inventory.GiveTreasure(TreasureId.Essence, 1);
+            session.Save.SetRoomFlag(0, 0x81, 0x80);
+            session.Save.SetLinkedGame(linked);
+            session.Memory.SetField("wIsLinkedGame", (byte)(linked ? 1 : 0));
+            session.DebugTravel(4, 0x40);
+            var essence = session.Entities.Entities<DungeonEssence>().Single();
+            FailIf(essence.EssenceIndex != 2 || essence.ExitWarp is not
+            { SourceGroup: 4, SourceRoom: 0x40, DestinationGroup: 0, DestinationRoom: 0x60, DestinationPosition: 0x25, DestinationTransition: 1 },
+                "Bright Sun must select the third Essence warp.");
+            session.Link.WarpTo(new(120, 88));
+            for (int i = 0; i < 200 && !session.Dialogue.IsOpen; i++) app.Step(1, Vector2.Up);
+            FailIf(!session.Dialogue.IsOpen || session.Dialogue.SourceTextId != 0x0010 ||
+                !session.Dialogue.CurrentMessage.Contains("Bright Sun", StringComparison.Ordinal) ||
+                !session.Save.HasRoomFlag(4, 0x40, 0x20) || session.Inventory.Essences != 7,
+                $"Bright Sun must grant bit 2, keep earlier Essences, and show TX_0010. Text {session.Dialogue.SourceTextId:x4}, bits {session.Inventory.Essences}. ");
+            session.Dialogue.Close();
+            for (int i = 0; i < 1500 && !session.Dialogue.IsOpen; i++) app.Step(1, Vector2.Zero);
+            int advice = linked ? 0x1724 : 0x1709;
+            FailIf(session.Rooms.ActiveGroup != 0 || session.RoomId != 0x60 || !session.Dialogue.IsOpen ||
+                session.Dialogue.SourceTextId != advice || !session.Save.HasRoomFlag(0, 0x60, 0x40),
+                $"Bright Sun must return to $0:60 and play TX_{advice:x4}. Got {session.Rooms.ActiveGroup}:{session.RoomId:x2}, text {session.Dialogue.SourceTextId:x4}.");
+            session.Dialogue.Close();
+            app.Step(180, Vector2.Zero);
+            FailIf(session.DisabledObjects != 0 || session.Hud.StatusBarHidden || session.Fading,
+                "Maku must return control and the HUD after the third Essence.");
+            session.DebugTravel(0, 0x60);
+            app.Step(180, Vector2.Zero);
+            FailIf(session.Dialogue.IsOpen || session.DisabledObjects != 0 || session.Hud.StatusBarHidden,
+                "The Maku cutscene must retire on a third visit to the cleared exterior.");
+        }
+        finally { root.Free(); }
+    }
+
+    private void ValidateSeasonsPoisonMothTrampoline()
+    {
+        var root = StartSeasonsAfterImpa(false);
+        try
+        {
+            var s = root._seasonsGameplay!;
+            var app = new ApplicationValidationFixture(root);
+            s.Inventory.GiveTreasure(TreasureId.Feather, 1);
+            s.Inventory.EquipA(TreasureId.Feather);
+            s.DebugTravel(4, 0x3e);
+            s.Link.WarpTo(new(88, 78));
+            app.Step(6, Vector2.Zero);
+            void CheckLaunch(Vector2 direction, Vector2 center, bool blocked)
+            {
+                int sourceRoom = s.RoomId;
+                app.Step(1, direction, ["attack"], ["attack"]);
+                for (int tick = 0; tick < 60 && !s.Link.TrampolineActive; tick++)
+                    app.Step(1, tick < 17 ? direction : Vector2.Zero);
+                FailIf(!s.Link.TrampolineActive || s.Link.Position != center,
+                    $"INTERAC $7c in $4:{s.RoomId:x2} must launch Link at {center}, got {s.Link.Position}.");
+
+                // Stage linkState09 immediately after trampoline_bounce copies the
+                // trampoline position. Compare through rebound or warp request.
+                const int linkState09 = 0x4fc4;
+                var native = new LinkCollisionRom(game: OracleGame.Seasons);
+                native[0xffad] = 0xd0;
+                native[0xd004] = 9;
+                native[0xd00b] = (byte)center.Y;
+                native[0xd00d] = (byte)center.X;
+                native[0xcc6b] = (byte)(blocked ? 1 : 0);
+                if (blocked)
+                {
+                    native[0xcf58] = 0x07; // Trampoline pushed right from $57.
+                    native[0xce68] = 0x0f; // Solid south neighbor forces a west rebound.
+                }
+                native.Call(linkState09);
+                for (int tick = 1; tick <= 100; tick++)
+                {
+                    // objectGetZAboveScreen samples the moving camera on every visit.
+                    native[0xffa8] = (byte)-s.Transitions.WorldToGameplayScreen(Vector2.Zero).Y;
+                    native.Call(linkState09);
+                    app.Step(1, Vector2.Zero);
+                    int z = (sbyte)native[0xd00f];
+                    FailIf(s.Link.RoomWarpFallZ != z || s.Link.BodyDrawOffsetY != z ||
+                        s.Link.RoomWarpFallCollapsed != (native[0xd005] is 3 or 4),
+                        $"linkState09 update {tick} at {center}, substate ${native[0xd005]:x2}, expected Z {z}, got {s.Link.RoomWarpFallZ}, draw offset {s.Link.BodyDrawOffsetY}.");
+                    if (blocked && native[0xd005] == 6) return;
+                    if (!blocked && native[0xcc67] == 3)
+                    {
+                        FailIf(!s.Transitions.IsTransitioning || z >= 0, "Open ceiling must initiate the warp above the screen.");
+                        for (int fade = 0; fade < 60 && s.RoomId == sourceRoom; fade++)
+                        {
+                            FailIf(s.Link.BodyDrawOffsetY != z, $"Link dropped to Z {s.Link.BodyDrawOffsetY} during fade update {fade}.");
+                            app.Step(1, Vector2.Zero);
+                        }
+                        return;
+                    }
+                }
+                throw new InvalidOperationException($"linkState09 did not reach the expected ceiling outcome at {center}.");
+            }
+
+            CheckLaunch(Vector2.Up, new(88, 56), blocked: false);
+            FailIf(s.RoomId != 0x4d, $"Trampoline $35 must send Link to $4:4d. Got $4:{s.RoomId:x2}.");
+            app.Step(34, Vector2.Right);
+            app.Step(80, Vector2.Zero);
+            FailIf(s.RoomId != 0x4d || s.Transitions.IsTransitioning || s.Link.TrampolineActive || s.Link.ObjectZHigh != 0,
+                $"Warp transition $06 must land Link and return control. Room {s.RoomId:x2}, Link {s.Link.Position}.");
+            s.Link.WarpTo(new(88, 72));
+            for (int tick = 0; tick < 180 && s.RoomId == 0x4d; tick++) app.Step(1, Vector2.Up);
+            app.Step(150, Vector2.Zero);
+            FailIf(s.RoomId != 0x3e || s.Transitions.IsTransitioning || s.Link.TrampolineActive || s.Link.Position.Y <= 64,
+                $"Falling onto the trampoline must rebound onto the adjacent floor. Room {s.RoomId:x2}, Link {s.Link.Position}.");
+            s.DebugTravel(4, 0x3f);
+            s.Link.WarpTo(new(104, 88));
+            app.Step(6, Vector2.Zero);
+            app.Step(64, Vector2.Right);
+            app.Step(12, Vector2.Zero);
+            FailIf(s.Room.Layout[0x57] != 0xa0 || s.Room.Layout[0x58] != 0x07,
+                $"Push must move the trampoline one tile. Link {s.Link.Position}, tiles {s.Room.Layout[0x57]:x2}/{s.Room.Layout[0x58]:x2}.");
+            s.Link.WarpTo(new(114, 88));
+            app.Step(6, Vector2.Zero);
+            CheckLaunch(Vector2.Right, new(136, 88), blocked: true);
+            app.Step(150, Vector2.Zero);
+            FailIf(s.RoomId != 0x3f || s.Link.TrampolineActive || s.Link.Position.X >= 128,
+                $"Blocked ceiling at $58 must rebound toward the vacant $57. Link {s.Link.Position}.");
+
+            // cutscene03 sets SCROLLMODE_01 before enemyBoss_initializeRoom.
+            // Mothula must leave warpTransition6 in control until Link lands.
+            s.DebugTravel(4, 0x43);
+            s.Link.WarpTo(new(120, 110));
+            app.Step(6, Vector2.Zero);
+            CheckLaunch(Vector2.Up, new(120, 88), blocked: false);
+            FailIf(s.RoomId != 0x53, $"Trampoline $4:43 at $57 must lead to Mothula, got $4:{s.RoomId:x2}.");
+            var boss = s.Entities.Entities<MothulaCharacter>().Single();
+            bool sawArrival = false;
+            for (int tick = 0; tick < 90 && s.Transitions.IsTransitioning; tick++)
+            {
+                app.Step(1, Vector2.Right);
+                if (boss.State == 0) continue;
+                sawArrival |= s.Link.RoomWarpFallZ < 0;
+                FailIf(s.Memory.ReadField("wScrollMode") != 1 || s.Memory.ReadField("wLinkForceState") != 0,
+                    $"Mothula entry +{tick} must preserve warpTransition6. Scroll ${s.Memory.ReadField("wScrollMode"):x2}, forced state ${s.Memory.ReadField("wLinkForceState"):x2}.");
+            }
+            FailIf(!sawArrival || s.Transitions.IsTransitioning || s.Link.ObjectZHigh != 0 ||
+                !s.Link.NativeNormalStateForInteraction || s.Link.Position.X <= 120 || s.RoomId != 0x53,
+                $"Expected a steerable landing in Mothula's arena. Room $4:{s.RoomId:x2}, Link {s.Link.Position}.");
+            for (int tick = 0; tick < 140 && boss.State == 8 && s.RoomId == 0x53; tick++)
+                app.Step(1, Vector2.Zero);
+            FailIf(s.RoomId != 0x53 || boss.State != 9,
+                $"Expected Mothula to finish descending. Room $4:{s.RoomId:x2}, Link {s.Link.Position}, boss state ${boss.State:x2}, z {boss.ZHigh}.");
+        }
+        finally { root.Free(); }
+    }
+
+    private void ValidateSeasonsPoisonMothBoss()
+    {
+        var root = StartSeasonsAfterImpa(false);
+        try
+        {
+            var s = root._seasonsGameplay!;
+            var app = new ApplicationValidationFixture(root);
+            s.DebugTravel(4, 0x53);
+            s.Link.WarpTo(new(120, 136));
+            var boss = s.Entities.Entities<MothulaCharacter>().Single();
+            bool attack = false;
+            for (int tick = 0; tick < 2400; tick++)
+            {
+                s.Inventory.RefillHealth();
+                app.Step(1, Vector2.Zero);
+                attack |= s.Entities.Entities<MothulaChildCharacter>().Any() || s.Entities.Entities<MothulaFlameRoomEntity>().Any();
+                if (attack && boss.State == 14) break;
+            }
+            FailIf(!attack, $"Mothula must complete an attack. State {boss.State}, position {boss.Position}, z {boss.ZHigh}.");
+            s.Inventory.GiveTreasure(TreasureId.Sword, 1);
+            s.Inventory.EquipA(TreasureId.Sword);
+            for (int tick = 0; tick < 12000 && boss.Health > 0; tick++)
+            {
+                s.Inventory.RefillHealth();
+                if (boss.State == 14)
+                {
+                    var side = boss.Position.X < 120 ? Vector2.Left : Vector2.Right;
+                    s.Link.WarpTo(boss.Position.Floor() + side * 17);
+                    s.Link.Face((Vector2I)(-side));
+                    app.Step(2, Vector2.Zero);
+                    app.Step(1, Vector2.Zero, ["attack"], ["attack"]);
+                    app.Step(34, Vector2.Zero);
+                    s.Link.WarpTo(new(120, 136));
+                }
+                else app.Step(1, Vector2.Zero);
+                FailIf(s.RoomId != 0x53, $"Link fell out of Mothula's arena to ${s.RoomId:x2} at tick {tick}.");
+            }
+            FailIf(boss.Health != 0, $"Sword hits during Mothula's rest must defeat the boss. Health {boss.Health}, state {boss.State}.");
+            s.Link.WarpTo(new(120, 136));
+            app.Step(420, Vector2.Zero);
+            FailIf(!s.Save.HasRoomFlag(4, 0x53, 0x80) || !s.Save.HasRoomFlag(4, 0x43, 0x80) ||
+                s.Room.Layout[0x14] != 0x45 || s.Entities.RoomEnemyCount != 0,
+                $"Mothula death must open stairs and clear both floors. Count {s.Entities.RoomEnemyCount}, stairs {s.Room.Layout[0x14]:x2}.");
+            var heart = s.Entities.Entities<GroundTreasurePickup>().Single();
+            FailIf(heart.Position != new Vector2(120, 32), $"D3 heart at {heart.Position}.");
+            s.Link.WarpTo(new(120, 44));
+            app.Step(16, Vector2.Up);
+            FailIf(!s.Save.HasRoomFlag(4, 0x53, OracleSaveData.RoomFlagItem), "D3 heart must set its room flag.");
+            if (s.Dialogue.IsOpen) s.Dialogue.Close();
+            app.Step(120, Vector2.Zero);
+            s.DebugTravel(4, 0x53);
+            app.Step(8, Vector2.Zero);
+            FailIf(s.Room.Layout[0x14] != 0x45 || s.Entities.Entities<MothulaCharacter>().Any(),
+                $"Mothula must stay defeated and stairs open. Tile {s.Room.Layout[0x14]:x2}.");
+
+            // PART $42 accepts collision types $02/$03 but not the wooden shield.
+            s.Link.WarpTo(new(88, 88));
+            s.Link.Face(Vector2I.Right);
+            foreach (int level in new[] { 1, 2, 3 })
+            {
+                s.Inventory.GiveTreasure(TreasureDatabase.For(SeasonsGameContent.AssetRoot).GetObject($"TREASURE_OBJECT_SHIELD_0{level - 1}"));
+                s.Inventory.EquipA(TreasureId.Shield);
+                s.Link.UpdateShieldForValidation(attackHeld: true, itemHeld: false);
+                var edge = new Vector2(s.Link.ShieldCollisionBounds.End.X + 2, s.Link.ShieldCollisionBounds.GetCenter().Y);
+                var flame = s.Entities.Spawn<MothulaFlameRoomEntity>(new MothulaFlameSpawn(edge, -6, false, Angle: 4));
+                var frame = new RoomEntityFrame(s.Link, s.Entities.FrameCounter, false);
+                flame.UpdateFrame(frame, []);
+                flame.HandleLinkContact(s.Link);
+                FailIf(flame.Finished, "PART $42 must wait for its next update to delete after contact.");
+                flame.UpdateFrame(frame, []);
+                FailIf(flame.Finished != (level >= 2), $"PART $42 shield level {level} gave the wrong deletion result.");
+                s.Entities.RetireEntity(flame);
+            }
+            s.Link.WarpTo(new(72, 40));
+            for (int tick = 0; tick < 160 && s.RoomId == 0x53; tick++) app.Step(1, Vector2.Up);
+            app.Step(100, Vector2.Zero);
+            FailIf(s.RoomId != 0x43 || s.Room.IsSolid(new(120, 8)),
+                $"Stairs must descend to the open Essence door. Room {s.RoomId:x2}, tile {s.Room.Layout[7]:x2}.");
+            s.Link.WarpTo(new(120, 24));
+            for (int tick = 0; tick < 150 && s.RoomId == 0x43; tick++) app.Step(1, Vector2.Up);
+            FailIf(s.RoomId != 0x40, "Cleared north shutter must admit Link to Bright Sun.");
+        }
+        finally { root.Free(); }
+    }
+
+    private static void EnterOmuaiRoom(SeasonsGameplaySession s)
+    {
+        s.Inventory.GiveTreasure(TreasureId.Bracelet, 1);
+        s.Inventory.GiveTreasure(TreasureId.Sword, 1);
+        s.Inventory.EquipA(TreasureId.Bracelet);
+        s.DebugTravel(4, 0x48);
+        s.Link.WarpTo(new(200, 104));
+    }
+
+    private static void ThrowOmuai(SeasonsGameplaySession s, ApplicationValidationFixture app, OmuaiCharacter boss)
+    {
+        for (int tick = 0; tick < 900 && !boss.Grabbable; tick++)
+        {
+            s.Inventory.RefillHealth();
+            app.Step(1, Vector2.Zero);
+        }
+        if (!boss.Grabbable) throw new InvalidOperationException($"Omuai must surface. States {string.Join(',', s.Entities.Entities<OmuaiCharacter>().Select(o => o.State))}, shutter {s.Memory.ReadField("wcc93")}.");
+        var side = boss.Position.X < 120 ? Vector2.Right : Vector2.Left;
+        s.Link.WarpTo(boss.Position.Floor() + side * 14);
+        s.Link.Face((Vector2I)(-side));
+        app.Step(1, Vector2.Zero);
+        app.Step(1, Vector2.Zero, ["attack"], ["attack"]);
+        app.Step(24, Vector2.Zero);
+        FailIf(!s.Link.IsCarryingObject || boss.State != 2, $"Bracelet must lift Omuai. State {boss.State}, Link {s.Link.Position}, boss {boss.Position}.");
+        app.Step(1, side, ["attack"], ["attack"]);
+        for (int tick = 0; tick < 80 && boss.State == 2; tick++) app.Step(1, Vector2.Zero);
+        FailIf(boss.State != 12, $"Omuai must be exposed after a throw. State {boss.State}, position {boss.Position}.");
+        s.Inventory.EquipA(TreasureId.Sword);
+    }
+
+    private static void SwingAtOmuai(SeasonsGameplaySession s, ApplicationValidationFixture app, OmuaiCharacter boss)
+    {
+        s.Inventory.RefillHealth();
+        var direction = boss.Position.Y < 88 ? Vector2.Down : Vector2.Up;
+        s.Link.WarpTo(boss.Position.Floor() + direction * 16);
+        s.Link.Face((Vector2I)(-direction));
+        app.Step(1, Vector2.Zero);
+        app.Step(1, Vector2.Zero, ["attack"], ["attack"]);
+        app.Step(34, Vector2.Zero);
+    }
+
+    private async System.Threading.Tasks.Task ValidateSeasonsPoisonMothOmuaiReturnRom()
+    {
+        var root = StartSeasonsAfterImpa(false);
+        try
+        {
+            var s = root._seasonsGameplay!;
+            var app = new ApplicationValidationFixture(root);
+            EnterOmuaiRoom(s);
+            var boss = s.Entities.Entities<OmuaiCharacter>().First();
+            ThrowOmuai(s, app, boss);
+            int health = boss.Health;
+            for (int swing = 0; swing < 3 && boss.Health == health; swing++)
+                SwingAtOmuai(s, app, boss);
+            FailIf(boss.Health == health || boss.Health == 0, "Omuai must take a nonlethal sword hit.");
+            s.Link.WarpTo(new(200, 104));
+            var adapter = s.Entities.EntityAdapters<CarryableBossRoomEntity>().Single(a => a.Node == boss);
+            FailIf(s.Entities.EnemySlots.IndexOf(adapter) != 0, "Omuai shadow fixture expects enemy page $d0.");
+            bool sawHopShadow = false;
+            for (int tick = 0; tick < 140 && boss.State == 12; tick++)
+            {
+                // bank0._drawObjectTerrainEffects tests frame XOR object page.
+                bool expectedShadow = boss.ZFixed < 0 && ((s.Entities.FrameCounter ^ 0xd0) & 1) != 0;
+                FailIf(boss.TerrainShadowDrawn != expectedShadow,
+                    $"Omuai hop +{tick} at z{boss.ZFixed} expected shadow {expectedShadow}.");
+                sawHopShadow |= boss.TerrainShadowDrawn;
+                app.Step(1, Vector2.Zero);
+            }
+            FailIf(!sawHopShadow || boss.GetChildren().OfType<ObjectTerrainShadow>().Count() != 1,
+                "Omuai must cast one shared terrain shadow while hopping.");
+            FailIf(boss.State != 13, $"Expected Omuai's return jump, got state ${boss.State:x2}.");
+
+            // Enter enemyCode72@normalStatus after @stateC sets speedZ. The
+            // other two slots can change pool availability until @stateD lands.
+            const int normalStatus = 0x4a2e, enemyBank = 0x0e, layout = 0xcf00;
+            const int state = 0xd084, y = 0xd08a, x = 0xd08c, z = 0xd08e, speedZ = 0xd094;
+            var native = new LinkCollisionRom(game: OracleGame.Seasons);
+            native[0xffac] = 0x80;
+            native[0xffad] = 0xd0;
+            native[0xd081] = SeasonsEnemyId.Omuai;
+            native[state] = 13;
+            native[0xd09a] = 0xc1; // objectSetVisiblec1 persists from the lift through @stateD.
+            const int getObjectPositionOnScreen = 0x0f50, terrainEffectsSize = 0xff9e, frameCounter = 0xcc00;
+            native[0xd0b5] = 1; // Hit, so skip the extra hops around the pool.
+            var start = OracleObjectPosition.FromPixels(boss.Position);
+            native.Word(y, start.YFixed);
+            native.Word(x, start.XFixed);
+            native.Word(z, boss.ZFixed);
+            native.Word(speedZ, -0x180);
+
+            int drawnHeight = boss.ZFixed >> 8;
+            boss.Draw += () => drawnHeight = boss.ZFixed >> 8;
+            bool walked = false, dived = false;
+            for (int tick = 1; tick <= 240 && boss.State != 9; tick++)
+            {
+                if (boss.State == 13)
+                    for (int i = 0; i < s.Room.Layout.Length; i++) native[layout + i] = s.Room.Layout[i];
+                native.Call(normalStatus, bank: enemyBank);
+                app.Step(1, Vector2.Zero);
+                var expected = new OracleObjectPosition((ushort)native.Word(y), (ushort)native.Word(x));
+                int height = (short)native.Word(z);
+                FailIf(boss.State != native[state] || boss.Position != expected.PrecisePosition || boss.ZFixed != height,
+                    $"Omuai return +{tick} expected ${native[state]:x2} {expected.PrecisePosition} z{height}, got ${boss.State:x2} {boss.Position} z{boss.ZFixed}.");
+                native[frameCounter] = (byte)s.Entities.FrameCounter;
+                native[terrainEffectsSize] = 0;
+                native.Call(getObjectPositionOnScreen, dataAddress: y + 1);
+                FailIf(boss.TerrainShadowDrawn != (native[terrainEffectsSize] != 0),
+                    $"Omuai return +{tick} in ${boss.State:x2} disagrees with the ROM shadow queue at z{height}.");
+                walked |= boss.State == 14;
+                dived |= boss.State == 17;
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                FailIf(boss.Visible != (boss.State != 9) || boss.Visible && drawnHeight != (height >> 8),
+                    $"Omuai return +{tick} in ${boss.State:x2} drew z{drawnHeight}, expected {height >> 8}, visible {boss.Visible}.");
+            }
+            FailIf(!walked || !dived || boss.State != 9 || boss.Visible, "Omuai must walk, dive and disappear underwater.");
+        }
+        finally { root.Free(); }
+    }
+
+    private void ValidateSeasonsPoisonMothOmuai()
+    {
+        var root = StartSeasonsAfterImpa(false);
+        try
+        {
+            var s = root._seasonsGameplay!;
+            var app = new ApplicationValidationFixture(root);
+            EnterOmuaiRoom(s);
+            for (int remaining = 3; remaining > 0; remaining--)
+            {
+                var enemies = s.Entities.Entities<OmuaiCharacter>();
+                FailIf(enemies.Count != remaining, $"Expected {remaining} Omuai, got {enemies.Count}.");
+                var boss = enemies.First();
+                for (int attempt = 0; attempt < 6 && boss.Health > 0; attempt++)
+                {
+                    ThrowOmuai(s, app, boss);
+                    for (int swing = 0; swing < 12 && boss.Health > 0 && boss.State is >= 12 and <= 15; swing++)
+                        SwingAtOmuai(s, app, boss);
+                    s.Inventory.EquipA(TreasureId.Bracelet);
+                }
+                FailIf(boss.Health != 0, $"Expected sword damage after lifting Omuai. State {boss.State}, health {boss.Health}, z {boss.ZFixed}, Link {s.Link.Position}.");
+                app.Step(remaining == 1 ? 420 : 60, Vector2.Zero);
+                FailIf(s.Save.HasRoomFlag(4, 0x48, 0x80) != (remaining == 1), "Only the last Omuai can clear the room.");
+            }
+            FailIf(s.Room.Layout[0x9d] != 0x44, $"Expected Omuai stairs at $9d, got {s.Room.Layout[0x9d]:x2}.");
+            void WalkIntoPortal(int destination)
+            {
+                var portal = s.Entities.EntityAdapters<MinibossPortalRoomEntity>().Single().Node;
+                s.Link.WarpTo(portal.Position + new Vector2(0, 20));
+                app.Step(2, Vector2.Zero);
+                for (int tick = 0; tick < 200 && s.RoomId != destination; tick++) app.Step(1, Vector2.Up);
+                FailIf(s.RoomId != destination, $"The miniboss portal must deliver Link to $4:${destination:x2}. Got $4:${s.RoomId:x2} at {s.Link.Position}.");
+                app.Step(150, Vector2.Zero);
+            }
+            WalkIntoPortal(0x4b);
+            if (s.Dialogue.IsOpen) s.Dialogue.Close();
+            WalkIntoPortal(0x48);
+            app.Step(8, Vector2.Zero);
+            FailIf(s.Room.Layout[0x9d] != 0x44 || s.Entities.Entities<OmuaiCharacter>().Any(),
+                $"Omuai stairs must persist. Tile {s.Room.Layout[0x9d]:x2}.");
+        }
+        finally { root.Free(); }
+    }
+
+    private void ValidateSeasonsPoisonMothPuzzles()
+    {
+        var root = StartSeasonsAfterImpa(false);
+        try
+        {
+            var s = root._seasonsGameplay!;
+            var app = new ApplicationValidationFixture(root);
+            s.Inventory.GiveTreasure(TreasureId.Bracelet, 1);
+            // Stage only the approach. INTERAC $20 runs state zero during scroll preload,
+            // including the one-shot door script which can retire on that same update.
+            void ScrollInto(int source, int destination, Vector2 start, Vector2 direction, bool batched)
+            {
+                s.DebugTravel(4, source);
+                s.Link.WarpTo(start);
+                for (int tick = 0; tick < 120 && !s.Scrolling; tick++) app.Step(1, direction);
+                FailIf(!s.Scrolling || s.RoomId != destination,
+                    $"Expected scroll $4:{source:x2} to $4:{destination:x2}. Got ${s.RoomId:x2} at {s.Link.Position}.");
+                for (int tick = 0; tick < 160 && s.Scrolling; tick += 2)
+                    app.Step(2, Vector2.Zero, batched: batched);
+                FailIf(s.Scrolling || s.RoomId != destination,
+                    $"INTERAC $20 must allow the scroll into $4:{destination:x2} to finish.");
+            }
+            ScrollInto(0x42, 0x43, new(216, 136), Vector2.Right, batched: false);
+            FailIf(!s.Room.IsSolid(new(120, 8)) || s.Entities.EntityAdapters<PoisonMothScript>().Any(),
+                "Before Mothula's defeat, INTERAC $20:$04 must retire with the $4:43 north shutter closed.");
+            ScrollInto(0x4a, 0x49, new(24, 104), Vector2.Left, batched: true);
+            s.Link.WarpTo(new(216, 104));
+            app.Step(16, Vector2.Zero);
+            FailIf(s.Room.Layout[0x72] != 0x4e, "The hallway must wait for the $6c button.");
+            app.Step(16, Vector2.Left);
+            app.Step(30, Vector2.Zero);
+            FailIf(s.Room.Layout[0x72] != 0xf4 || s.Room.Layout[0x62] != 0xf4 || s.Room.Layout[0x6b] != 0x4e,
+                $"Expected trap to spread from $72 north first. Tiles {s.Room.Layout[0x72]:x2}, {s.Room.Layout[0x62]:x2}, {s.Room.Layout[0x6b]:x2}, trigger {s.Entities.ActiveTriggers}.");
+            ScrollInto(0x59, 0x58, new(24, 88), Vector2.Left, batched: false);
+            app.Step(6, Vector2.Zero);
+            void Push(int packed, Vector2 direction)
+            {
+                var place = new Vector2((packed & 15) * 16 + 8, (packed & 0xf0) + 8);
+                var statue = s.Room.GetMetatile(place);
+                s.Link.WarpTo(place - direction * 16);
+                app.Step(4, Vector2.Zero);
+                app.Step(32, direction);
+                app.Step(42, Vector2.Zero);
+                FailIf(statue is not (0x2c or 0x2d) || s.Room.GetMetatile(place + direction * 16) != statue,
+                    $"Statue ${statue:x2} at ${packed:x2} must move {direction}. Link {s.Link.Position}, tile {s.Room.GetMetatile(place):x2}.");
+            }
+            Push(0x74, Vector2.Down);
+            Push(0x75, Vector2.Down);
+            Push(0x77, Vector2.Down);
+            Push(0x79, Vector2.Down);
+            Push(0x76, Vector2.Up);
+            Push(0x66, Vector2.Right);
+            Push(0x67, Vector2.Right);
+            Push(0x78, Vector2.Left);
+            Push(0x77, Vector2.Left);
+            Push(0x76, Vector2.Down);
+            Push(0x68, Vector2.Down);
+            FailIf(s.Entities.ActiveTriggers != 0, "Five statues cannot open the shutter.");
+            Push(0x78, Vector2.Down);
+            app.Step(64, Vector2.Zero);
+            FailIf(s.Entities.ActiveTriggers != 1 || s.Room.IsSolid(new(8, 88)),
+                "Matching the statue order must open the west shutter.");
+        }
+        finally { root.Free(); }
+    }
+
+    private void ValidateSeasonsPoisonMothFeather()
+    {
+        var root = StartSeasonsAfterImpa(false);
+        try
+        {
+            var s = root._seasonsGameplay!;
+            var app = new ApplicationValidationFixture(root);
+            s.Inventory.GiveTreasure(TreasureId.Sword, 1);
+            s.Inventory.EquipA(TreasureId.Sword);
+            s.DebugTravel(4, 0x50);
+            app.Step(6, Vector2.Zero);
+            FailIf(s.Entities.RoomEnemyCount != 4 || s.Room.Layout[0x57] == ChestDatabase.ClosedTile,
+                "The Feather must wait for the four Arm Mimics.");
+            // Stage the actors on the central island. The rotating blade is uncounted.
+            for (int swing = 0; swing < 8 && s.Entities.RoomEnemyCount > 0; swing++)
+            {
+                s.Inventory.RefillHealth();
+                s.Link.WarpTo(new(120, 104));
+                s.Link.Face(Vector2I.Up);
+                foreach (var mimic in s.Entities.Entities<ArmMimicCharacter>().Where(enemy => !enemy.IsDead))
+                    mimic.Position = new(120, 88);
+                app.Step(2, Vector2.Zero);
+                app.Step(1, Vector2.Zero, ["attack"], ["attack"]);
+                app.Step(35, Vector2.Zero);
+            }
+            app.Step(60, Vector2.Zero);
+            FailIf(s.Room.Layout[0x57] != ChestDatabase.ClosedTile,
+                $"Expected Feather chest at $57. Count {s.Entities.RoomEnemyCount}, tile {s.Room.Layout[0x57]:x2}.");
+            s.Link.WarpTo(new(120, 104));
+            app.Step(16, Vector2.Up);
+            app.Step(2, Vector2.Zero);
+            app.Step(1, Vector2.Zero, ["attack"], ["attack"]);
+            app.Step(45, Vector2.Zero);
+            FailIf(!s.Inventory.HasTreasure(TreasureId.Feather) || !s.Save.HasRoomFlag(4, 0x50, OracleSaveData.RoomFlagItem),
+                "Opening the $4:50 chest must grant Roc's Feather.");
+        }
+        finally { root.Free(); }
+    }
+
+    private async System.Threading.Tasks.Task ValidateSeasonsPoisonMothFlightRom()
+    {
+        var root = StartSeasonsAfterImpa(false);
+        try
+        {
+            var s = root._seasonsGameplay!;
+            var app = new ApplicationValidationFixture(root);
+            s.DebugTravel(4, 0x53);
+            var boss = s.Entities.Entities<MothulaCharacter>().Single();
+            s.Link.WarpTo(new(120, 144));
+            s.Link.BeginCutsceneControl();
+            var native = SharedNativeEnemyReference(s.Rooms, s.Link, SeasonsEnemyId.Mothula);
+            native.LoadDungeon(3);
+            int at = 0xd080 + s.Entities.EnemySlots.OccupiedSlots().Single(slot => slot.Entity.Node == boss).Index * 256;
+            native[at] = 0x11;
+            native[at + 1] = SeasonsEnemyId.Mothula;
+            native[at + 11] = (byte)boss.Position.Y;
+            native[at + 13] = (byte)boss.Position.X;
+            native.SetNativeByte(s.Memory.FieldAddress("wScrollMode"), 1);
+            native.SetNativeByte(s.Memory.FieldAddress("wNumEnemies"), 1);
+            var seed = s.Entities.Random.CaptureState();
+            native[0xff94] = seed.Rng1;
+            native[0xff95] = seed.Rng2;
+            int attacks = 0, drawnZ = 0;
+            Texture2D? drawnTexture = null;
+            boss.Draw += () => { drawnZ = boss.ZHigh; drawnTexture = boss.CurrentDrawTexture; };
+            var patterns = new HashSet<(int Children, int Flames)>();
+            var heldPose = false;
+            for (int tick = 0; tick < 6500 && attacks < 5; tick++)
+            {
+                var camera = -s.Entities.ToScreen(Vector2.Zero);
+                native[0xffa8] = (byte)camera.Y;
+                native[0xffaa] = (byte)camera.X;
+                int before = boss.State;
+                // Stage the post-collision bytes during flight. $10 still selects
+                // four attackers, while $0e selects six. Real sword contact and
+                // the lethal hit run separately in ValidateSeasonsPoisonMothBoss.
+                if (before == 11 && (attacks == 0 && boss.Health == 26 || attacks == 2 && boss.Health == 16))
+                {
+                    int damage = attacks == 0 ? 10 : 2;
+                    FailIf(!boss.TakeSwordHit(s.Link.Position, damage), "Mothula must accept a nonlethal sword hit.");
+                    boss.DeferNativeHitStatus();
+                    native[at + 0x29] -= (byte)damage;
+                    native[at + 0x2a] = 0x84;
+                    native[at + 0x2b] = 32;
+                }
+                app.Step(1, Vector2.Zero);
+                native.AdvanceEnemies(s.Entities.FrameCounter);
+                native.AdvanceParts();
+                var rng = s.Entities.Random.CaptureState();
+                FailIf(rng.Rng1 != native[0xff94] || rng.Rng2 != native[0xff95] || rng.Calls - seed.Calls != native.RandomCalls,
+                    $"Mothula update {tick} changed RNG consumption. Calls {rng.Calls - seed.Calls}/{native.RandomCalls}.");
+                var position = new Vector2(native.Word(at + 12) / 256f, native.Word(at + 10) / 256f);
+                FailIf(boss.State != native[at + 4] || boss.Position != position || boss.ZHigh != (sbyte)native[at + 15] ||
+                    boss.Health != native[at + 0x29] || boss.InvincibilityCounter != native[at + 0x2b] ||
+                    boss.Animation.RemainingUpdates != native[at + 0x20],
+                    $"Mothula update {tick}, state {boss.State}/{native[at + 4]}, position {boss.Position}/{position}, z {boss.ZHigh}/{(sbyte)native[at + 15]}, HP {boss.Health}/{native[at + 0x29]}, animation counter {boss.Animation.RemainingUpdates}/{native[at + 0x20]}.");
+                // Compare drawn heights and alternating palettes even when the
+                // animation stays on one frame. A queued redraw runs between visits.
+                if (boss.Visible && (boss.State == 8 && tick <= 36 || boss.State == 14 && native[at + 6] is >= 70 and < 90 && attacks < 2))
+                {
+                    await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                    int palette = native[at + 0x1c] & 7;
+                    FailIf(drawnZ != boss.ZHigh || drawnTexture != boss.Animation.CurrentTextureForPalette(palette),
+                        $"Mothula update {tick} expected palette {palette}, height {boss.ZHigh}, drew height {drawnZ}.");
+                }
+                heldPose |= boss.State == 10 && boss.AnimationIndex == 8 && boss.AnimationFrame > 0;
+                var pattern = CompareMothulaSpawns(s.Entities, native, tick);
+                if (before == 14 && boss.State == 15)
+                {
+                    patterns.Add(pattern);
+                    attacks++;
+                }
+            }
+            FailIf(!heldPose || !patterns.SetEquals([(4, 0), (0, 4), (6, 0), (0, 6)]),
+                $"Expected Mothula's attack animation to continue and both attack sizes. Observed {string.Join(", ", patterns)}.");
+        }
+        finally { root.Free(); }
+    }
+
+    private static (int Children, int Flames) CompareMothulaSpawns(RoomEntityManager entities, BraceletRom native, int tick)
+    {
+        int children = 0, flames = 0;
+        Vector2 PositionAt(int address) => new(native.Word(address + 12) / 256f, native.Word(address + 10) / 256f);
+        for (int slot = 0; slot < ObjectSlotPool.Capacity; slot++)
+        {
+            int enemy = 0xd080 + slot * 256, part = 0xd0c0 + slot * 256;
+            var child = entities.EnemySlots.Resolve(slot)?.Node as MothulaChildCharacter;
+            FailIf((child != null) != (native[enemy] != 0 && native[enemy + 1] == 0x47),
+                $"Mothula ENEMY $47 update {tick}, slot {slot} allocation differs.");
+            if (child != null)
+            {
+                children++;
+                FailIf(child.Position != PositionAt(enemy) || child.Animation.RemainingUpdates != native[enemy + 0x20] ||
+                    child.Visible != ((native[enemy + 0x1a] & 0x80) != 0),
+                    $"Mothula child update {tick}, slot {slot}, position {child.Position}/{PositionAt(enemy)}.");
+            }
+            var actor = entities.PartSlots.Resolve(slot)?.Node;
+            int id = native[part] == 0 ? 0 : native[part + 1];
+            FailIf((actor is MothulaFlameRoomEntity) != (id == 0x42) ||
+                (actor is ZoraFireProjectile) != (id == 0x31) || (actor is BossShadowEffect) != (id == 0x07),
+                $"Mothula PART update {tick}, slot {slot}, expected ${id:x2}, got {actor?.GetType().Name}.");
+            int height = (sbyte)native[part + 15];
+            bool visible = (native[part + 0x1a] & 0x80) != 0;
+            switch (actor)
+            {
+                case MothulaFlameRoomEntity flame:
+                    flames++;
+                    FailIf(flame.Position != PositionAt(part) || flame.CollisionZ != height || flame.Visible != visible,
+                        $"PART $42 update {tick}, slot {slot}, flame {flame.Position}/{PositionAt(part)}, z {flame.CollisionZ}/{height}.");
+                    break;
+                case ZoraFireProjectile fire:
+                    FailIf(fire.Position != PositionAt(part).Floor() || fire.ZHigh != height || fire.Visible != visible ||
+                        fire.Angle != native[part + 9] || fire.State != native[part + 4],
+                        $"PART $31 update {tick}, slot {slot}, fireball {fire.Position}/{PositionAt(part)}, angle {fire.Angle}/{native[part + 9]}.");
+                    break;
+                case BossShadowEffect shadow:
+                    FailIf(shadow.Position != PositionAt(part) || shadow.Visible != visible,
+                        $"PART $07 update {tick}, shadow {shadow.Position}/{PositionAt(part)}, visible {shadow.Visible}/{visible}.");
+                    break;
+            }
+        }
+        return (children, flames);
+    }
+
+    private void ValidateSeasonsPoisonMothKeys()
+    {
+        var root = StartSeasonsAfterImpa(false);
+        try
+        {
+            var s = root._seasonsGameplay!;
+            var app = new ApplicationValidationFixture(root);
+            void Open(int room, int packed)
+            {
+                s.DebugTravel(4, room);
+                s.Link.WarpTo(new((packed & 15) * 16 + 8, (packed & 0xf0) + 24));
+                app.Step(16, Vector2.Up);
+                app.Step(2, Vector2.Zero);
+                app.Step(1, Vector2.Zero, ["attack"], ["attack"]);
+                app.Step(45, Vector2.Zero);
+                FailIf(s.Room.Layout[packed] != ChestDatabase.OpenedTile || !s.Save.HasRoomFlag(4, room, OracleSaveData.RoomFlagItem),
+                    $"D3 chest $4:{room:x2} at ${packed:x2} must open. Link {s.Link.Position}, tile {s.Room.Layout[packed]:x2}.");
+                if (s.Dialogue.IsOpen) s.Dialogue.Close();
+                app.Step(100, Vector2.Zero);
+            }
+            Open(0x51, 0x54);
+            Open(0x4d, 0x57);
+            FailIf(!s.Inventory.HasDungeonMap(3) || !s.Inventory.HasDungeonCompass(3), "Expected D3 Map and Compass.");
+            Open(0x4c, 0x68);
+            Open(0x4f, 0x29);
+            FailIf(s.Inventory.GetDungeonSmallKeys(3) != 2, "Both Small Keys must belong to Dungeon 3.");
+            Open(0x46, 0x28);
+            FailIf(!s.Inventory.HasDungeonBossKey(3), "The $4:46 chest must grant the D3 Boss Key.");
+            s.DebugTravel(4, 0x57);
+            s.Link.WarpTo(new(120, 24));
+            for (int tick = 0; tick < 160 && s.RoomId == 0x57; tick++) app.Step(1, Vector2.Up);
+            FailIf(s.RoomId != 0x53, $"Boss Key must open the north door. Link {s.Link.Position}, tile {s.Room.Layout[7]:x2}.");
+            var boss = s.Entities.Entities<MothulaCharacter>().Single();
+            for (int tick = 0; tick < 240 && (s.Scrolling || boss.State < 9); tick++)
+                app.Step(1, s.Scrolling || s.Link.Position.Y > 140 ? Vector2.Up : Vector2.Zero);
+            FailIf(boss.State < 9, $"Mothula must descend after a scrolling entry. State {boss.State}, z {boss.ZHigh}.");
+        }
+        finally { root.Free(); }
+    }
+
+    private void ValidateSeasonsPoisonMothRooms()
+    {
+        var root = StartSeasonsAfterImpa(false);
+        try
+        {
+            var s = root._seasonsGameplay!;
+            var app = new ApplicationValidationFixture(root);
+            List<string> errors = [];
+            // Stage room admission independently of traversal. Exercise the
+            // original object stream, including deferred Moldorm allocation.
+            for (int id = 0x3a; id <= 0x59; id++)
+            {
+                int group = id <= 0x3d ? 6 : 4;
+                try
+                {
+                    s.Entities.ClearRecentEnemyDefeats();
+                    s.DebugTravel(group, id);
+                    s.Link.WarpTo(new(120, 136));
+                    app.Step(4, Vector2.Zero);
+                    FailIf(s.Rooms.CurrentDungeonIndex != 3 || s.RoomId != id,
+                        $"Expected D3, got dungeon {s.Rooms.CurrentDungeonIndex}, room ${s.RoomId:x2}.");
+                    if (group == 6)
+                        FailIf(s.Entities.EntityAdapters<MovingSideScrollPlatformRoomEntity>().Count() !=
+                            (id == 0x3b ? 3 : id == 0x3d ? 2 : 1), "Incorrect INTERAC $a1 count.");
+                    if (id == 0x4a)
+                        FailIf(!s.Entities.Entities<ArmMimicCharacter>().Any() || !s.Entities.Entities<WhispCharacter>().Any(),
+                            "Expected ENEMY $19 and $4e.");
+                    if (id == 0x56)
+                        FailIf(s.Entities.Entities<MoldormCharacter>().Count() != 2 ||
+                            s.Entities.Entities<MoldormTailCharacter>().Count() != 4, "Expected two ENEMY $4f heads and four tails.");
+                    if (id == 0x57)
+                        FailIf(s.Entities.Entities<PeahatCharacter>().Count() != 4, "Expected four ENEMY $3e.");
+                }
+                catch (Exception ex) { errors.Add($"D3 ${group}:{id:x2} {ex.Message}"); }
+            }
+            FailIf(errors.Count != 0, string.Join("\n", errors));
+        }
+        finally { root.Free(); }
+    }
+}

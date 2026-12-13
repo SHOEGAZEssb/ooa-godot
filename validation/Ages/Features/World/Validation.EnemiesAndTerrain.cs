@@ -582,6 +582,7 @@ public sealed partial class ValidationRoot
     private void ValidateEnemyBehaviorTables()
     {
         EnemyBehaviorTables tables = EnemyBehaviorTables.For(AgesGameContent.AssetRoot);
+        var spikedBeetle = SpikedBeetleBehaviorProfile.For(AgesGameContent.AssetRoot);
         var ghini = GhiniDatabase.For(AgesGameContent.AssetRoot).Behavior;
 
         static int[] Values(IReadOnlyList<EnemyBehaviorValue> records) =>
@@ -625,7 +626,7 @@ public sealed partial class ValidationRoot
                 [0, -2, 2]) ||
             !Pairs(tables.PumpkinHeadProjectileOriginOffsets).SequenceEqual(
                 [(-4, 0), (2, 4), (4, 0), (2, -4)]) ||
-            !Values(tables.SpikedBeetleShakeXOffsets).SequenceEqual(
+            !Values(spikedBeetle.ShakeXOffsets).SequenceEqual(
                 [1, -1, -1, 1]) ||
             !Pairs(tables.EnemySwordDamageProfiles).SequenceEqual(
                 [(16, 8), (21, 11), (26, 15), (32, 0)]) ||
@@ -844,24 +845,24 @@ public sealed partial class ValidationRoot
                 [CommonEnemyBehavior.Shared.HardhatSpeed.Value],
                 [15]) ||
             !ProfileMatches(
-                tables.SpikedBeetle.Sources,
+                spikedBeetle.Sources,
                 [
-                    tables.SpikedBeetle.WanderSpeedRaw,
-                    tables.SpikedBeetle.ApproachAxisRadius,
-                    tables.SpikedBeetle.ChargeInitialSpeedRaw,
-                    tables.SpikedBeetle.ChargeAccelerationMask,
-                    tables.SpikedBeetle.ChargeSpeedStepRaw,
-                    tables.SpikedBeetle.ChargeMaximumSpeedRaw,
-                    tables.SpikedBeetle.ChargeCounter,
-                    tables.SpikedBeetle.WallRestFrames,
-                    tables.SpikedBeetle.FlippedWaitFrames,
-                    tables.SpikedBeetle.ShakeThreshold,
-                    tables.SpikedBeetle.Gravity,
-                    tables.SpikedBeetle.InitialSpeedZ,
-                    tables.SpikedBeetle.FlippedRecoilSpeedRaw,
-                    tables.SpikedBeetle.FlipBackSpeedRaw,
-                    tables.SpikedBeetle.LandingApproachAxisRadius,
-                    tables.SpikedBeetle.ArmoredInvincibilityFrames
+                    spikedBeetle.WanderSpeedRaw,
+                    spikedBeetle.ApproachAxisRadius,
+                    spikedBeetle.ChargeInitialSpeedRaw,
+                    spikedBeetle.ChargeAccelerationMask,
+                    spikedBeetle.ChargeSpeedStepRaw,
+                    spikedBeetle.ChargeMaximumSpeedRaw,
+                    spikedBeetle.ChargeCounter,
+                    spikedBeetle.WallRestFrames,
+                    spikedBeetle.FlippedWaitFrames,
+                    spikedBeetle.ShakeThreshold,
+                    spikedBeetle.Gravity,
+                    spikedBeetle.InitialSpeedZ,
+                    spikedBeetle.FlippedRecoilSpeedRaw,
+                    spikedBeetle.FlipBackSpeedRaw,
+                    spikedBeetle.LandingApproachAxisRadius,
+                    spikedBeetle.ArmoredInvincibilityFrames
                 ],
                 [10, 8, 10, 3, 5, 60, 150, 30,
                  180, 60, 24, -384, 35, 30, 16, 28]) ||
@@ -2568,6 +2569,47 @@ public sealed partial class ValidationRoot
             "charge, 60-update reveal, and shared-RNG 40-update exposed wander.");
     }
 
+    private void CheckSpikedBeetleScroll()
+    {
+        // Stage the northward handoff. Compare the three existing fixed slots
+        // before any active-room movement can hide a misplaced random draw.
+        LoadValidationRoom(4, 0x46);
+        _entities.Clear();
+        var destination = _world.LoadRoom(4, 0x44);
+        var native = SharedNativeEnemyReference(_rooms, _player, EnemyId.SpikedBeetle);
+        native.BeginScroll();
+        native.CopyRoom(destination);
+        native[0xcc05] = 2; // Enable ordinary object pointers.
+        native[0xcc30] = (byte)destination.Id;
+        native.ParseObjectAddress(NativeObjectStreamDatabase.For(_rooms.AssetRoot).Root(4, destination.Id));
+        _entities.BeginScreenTransition(4, destination, Vector2.Up * destination.Height, _player);
+        var incoming = _entities.EnemySlots.OccupiedSlots().Where(slot => slot.Entity.Node is SpikedBeetleCharacter).ToArray();
+        FailIf(incoming.Length != 3 || incoming.Any(slot => !((SpikedBeetleCharacter)slot.Entity.Node).InitializationPending),
+            "Ages $4:44 must defer the three beetles' initialization until the first scroll update.");
+        var seed = _entities.Random.CaptureState();
+        native[0xff94] = seed.Rng1;
+        native[0xff95] = seed.Rng2;
+        int calls = native.RandomCalls;
+        for (int tick = 1; tick <= 3; tick++)
+        {
+            _entities.AdvanceEntityFrames(FixedUpdateClock.UpdateDelta, _player);
+            native.AdvanceEnemies(_entities.FrameCounter);
+            var rng = _entities.Random.CaptureState();
+            FailIf(native.RandomCalls - calls != 2 * incoming.Length || rng.Calls - seed.Calls != native.RandomCalls - calls ||
+                rng.Rng1 != native[0xff94] || rng.Rng2 != native[0xff95],
+                $"Ages $4:44 scroll update {tick}: RNG draws {rng.Calls - seed.Calls}/{native.RandomCalls - calls}.");
+            foreach (var (entity, index) in incoming)
+            {
+                var beetle = (SpikedBeetleCharacter)entity.Node;
+                int at = 0xd080 + index * 0x100;
+                FailIf(native[at + 1] != EnemyId.SpikedBeetle || !beetle.Visible || (int)beetle.State != native[at + 4] ||
+                    beetle.Counter1 != native[at + 6] || beetle.Angle != native[at + 9],
+                    $"Ages $4:44 scroll update {tick}: beetle slot ${index:x2} differs from its native preload.");
+            }
+        }
+        _entities.FinishScreenTransition();
+    }
+
     private void ValidateSpikedBeetles()
     {
         const double update = 1.0 / 60.0;
@@ -2636,6 +2678,7 @@ public sealed partial class ValidationRoot
             "ENEMY_SPIKED_BEETLE lost one of its six fixed placements or " +
             "its imported visual, collision, damage, health, or animation data.");
 
+        CheckSpikedBeetleScroll();
         LoadValidationRoom(4, 0x44);
         List<SpikedBeetleCharacter> beetles =
             _entities.Entities<SpikedBeetleCharacter>();
@@ -2663,9 +2706,8 @@ public sealed partial class ValidationRoot
                 enemy.Speed != 10 ||
                 (enemy.Angle & 0x07) != 0 ||
                 enemy.Counter1 is not (0x30 or 0x40 or 0x50 or 0x60)) ||
-            _entities.RandomCalls != initializationRandomCalls + 3,
-            "The room 4:44 Spiked Beetles did not consume one shared RNG call " +
-            "each for angle=`high&$18` and counter=`$30+(low&$30)`.");
+            _entities.RandomCalls != initializationRandomCalls + 2 * beetles.Count,
+            "Each room 4:44 Spiked Beetle must draw once for var3d and once for angle and counter.");
 
         SpikedBeetleCharacter armored = beetles[0];
         int armoredHealth = armored.Health;

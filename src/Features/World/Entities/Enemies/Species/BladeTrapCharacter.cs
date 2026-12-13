@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-/// <summary>ENEMY_BLADE_TRAP $0e:$00/$01/$02/$05: red, center-limited blue/gold and unlimited green.</summary>
+/// <summary>ENEMY_BLADE_TRAP $0e:$00-$03/$05: red, center-limited blue/gold, clockwise and unlimited green.</summary>
 internal partial class BladeTrapCharacter : EnemyCharacter
 {
     internal override bool InitializationPending => State == BladeTrapState.Uninitialized;
@@ -21,8 +21,8 @@ internal partial class BladeTrapCharacter : EnemyCharacter
         Vector2 position, OracleRandom random, Action<int> sound)
     {
         AssetRoot = record.AssetRoot;
-        if (record is not { Id: EnemyId.BladeTrap, SubId: 0 or 1 or 2 or 5 })
-            throw new ArgumentException("Blade trap requires imported $0e:$00/$01/$02/$05.", nameof(record));
+        if (record is not { Id: EnemyId.BladeTrap, SubId: 0 or 1 or 2 or 3 or 5 })
+            throw new ArgumentException("Blade trap requires imported $0e:$00-$03/$05.", nameof(record));
         Record = record;
         _room = room;
         _random = random;
@@ -32,13 +32,32 @@ internal partial class BladeTrapCharacter : EnemyCharacter
         Visible = false;
     }
 
-    internal void UpdateFrame(Vector2 target)
+    private Vector2 _center;
+    private int _radius;
+    internal void UpdateFrame(Vector2 target, int frameCounter = 0)
     {
         if (BeginFrame()) return;
         // enemyCode0e animates before its dispatch, including the waiting and
         // cooldown states. It never calls the common hazard handler.
         AdvanceAnimation();
         if (Record.SubId == 0) { UpdateRed(target); return; }
+        if (Record.SubId == 3)
+        {
+            // bladeTrap_initCircular packs the center into Y and radius into X.
+            if (State == BladeTrapState.Uninitialized)
+            {
+                _random.Next();
+                Angle = _random.Next().Value & 0x1f;
+                int packed = (int)Position.Y;
+                _center = new((packed & 15) * 16 + 8, (packed & 0xf0) + 8);
+                _radius = (int)Position.X;
+                State = BladeTrapState.Waiting;
+                Visible = true;
+            }
+            else if ((frameCounter & 1) == 0) Angle = (Angle + 1) & 0x1f;
+            Position = _center + MovementCircleArcOffset(_radius, Angle) + (Position - Position.Floor());
+            return;
+        }
         switch (State)
         {
             case BladeTrapState.Uninitialized:

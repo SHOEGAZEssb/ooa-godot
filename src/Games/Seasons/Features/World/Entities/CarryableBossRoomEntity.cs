@@ -1,17 +1,23 @@
 namespace Oracles;
 
-internal sealed class DodongoRoomEntity(DodongoCharacter actor, EnemyCombatSourceDescriptor source,
-    RoomEntityManager world, OracleRoomData room, DodongoData data)
-    : CombatEnemyRoomEntityAdapter<DodongoCharacter>(actor, actor.SetTransitionDrawOffset,
+internal sealed class CarryableBossRoomEntity(CarryableBossCharacter actor, EnemyCombatSourceDescriptor source,
+    RoomEntityManager world, OracleRoomData room, BossBraceletData data)
+    : CombatEnemyRoomEntityAdapter<CarryableBossCharacter>(actor, actor.SetTransitionDrawOffset,
         EnemyCombatDescriptor.WithContactDamage(source, actor, EnemyDefinitionDatabase.For(source.AssetRoot).Get(source.Id, source.SubId).DamageQuarters,
-            actor.TakeSwordHit, actor.TakeBurnHit, (_, _) => { }, world.OnSoundRequested, deathPuffAllowed: () => false,
+            actor.TakeSwordHit, actor.TakeBurnHit, actor.AcceptedSwordHit, world.OnSoundRequested, deathPuffAllowed: () => false,
+            acceptedHitSound: SoundId.SndBossDamage,
             completedOutcome: () => RoomEnemyOutcome.BossTeardown(source.KillableEnemyIndex)), collisionZ: () => actor.ZFixed >> 8),
         IFixedRoomEntity, IScreenTransitionPreloadRoomEntity, INativeBraceletRoomEntity, IBraceletChildRoomEntity,
         IReservedBraceletCollisionRoomEntity
 {
+    // omuai.s switches Enemy.enemyCollisionMode on surfacing and landing.
+    private const int OmuaiGrabbableMode = 0x59;
+    public override int DimitriCollisionMode => Entity is OmuaiCharacter { Grabbable: true }
+        ? OmuaiGrabbableMode : base.DimitriCollisionMode;
+
     private Player? _holder;
     private Action<INativeBraceletRoomEntity>? _publish;
-    private readonly NativeBraceletThrow _throw = new(room, 2,
+    private readonly NativeBraceletThrow _throw = new(room, actor.Weight,
         () => actor.State == 2 && actor.Substate < 2, () => actor.State == 2 && actor.Substate == 2,
         () => actor.Position, () => actor.ZFixed, actor.CopyHeld, actor.Release, actor.Land, actor.ApplyMovementSpeed,
         data.Weights, data.Bomb);
@@ -19,10 +25,10 @@ internal sealed class DodongoRoomEntity(DodongoCharacter actor, EnemyCombatSourc
     public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns) =>
         Entity.UpdateFrame(frame, spawns, () => _publish?.Invoke(this), Drop);
     public ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns) =>
-        throw new InvalidOperationException("dodongo.s: room initialization requires Link.");
+        throw new InvalidOperationException("ITEM_BRACELET $16: room initialization requires Link.");
     public ScreenTransitionPresentation PrepareForScreenTransition(Player? player, ICollection<RoomEntitySpawn> spawns)
     {
-        if (player is null) throw new InvalidOperationException("dodongo.s: room initialization requires Link.");
+        if (player is null) throw new InvalidOperationException("ITEM_BRACELET $16: room initialization requires Link.");
         if (Entity.InitializationPending) UpdateFrame(new(player, 0, false), spawns);
         return Entity.Visible ? ScreenTransitionPresentation.Visible : ScreenTransitionPresentation.Hidden;
     }
@@ -50,7 +56,7 @@ internal sealed class DodongoRoomEntity(DodongoCharacter actor, EnemyCombatSourc
             _holder = null;
             return true;
         }
-        if (Entity.State != 13 || player.IsCarryingObject || !player.IsOnGroundForBracelet ||
+        if (!Entity.Grabbable || player.IsCarryingObject || !player.IsOnGroundForBracelet ||
             !data.Grab.Overlaps(new(player.EnemyContactPosition - new Vector2(6,6), new(12,12)),
                 player.EnemyContactZ, facing, Entity.CollisionBounds, CollisionZ, Entity.NativeHitPending)) return false;
         Entity.BeginGrab();

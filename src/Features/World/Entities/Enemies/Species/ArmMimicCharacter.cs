@@ -9,7 +9,7 @@ internal partial class ArmMimicCharacter : EnemyCharacter
 {
     internal override bool InitializationPending => !_initialized;
     private ArmMimicBehaviorProfile? _behaviorSourceCache;
-    private ArmMimicBehaviorProfile _behavior => _behaviorSourceCache ??= EnemyBehaviorTables.For(AssetRoot).ArmMimic;
+    private ArmMimicBehaviorProfile _behavior => _behaviorSourceCache ??= CommonEnemyMotion.Shared.ArmMimic;
     private EnemyTerrainMovement _movement = null!;
     private bool _initialized;
     private Vector2I _preloadLinkFacing;

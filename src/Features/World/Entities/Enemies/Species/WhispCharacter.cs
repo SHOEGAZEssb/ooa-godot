@@ -77,7 +77,7 @@ internal partial class WhispCharacter : EnemyCharacter
         // whisp_state8 calls ecom_bounceOffWalls, then objectApplySpeed; it
         // does not run the adjacent-wall movement helper a second time.
         Position += MovementDelta(
-            EnemyBehaviorTables.For(AssetRoot).Whisp.SpeedRaw,
+            CommonEnemyMotion.Shared.Whisp.SpeedRaw,
             _angle);
         QueueRedraw();
         AdvanceAnimation();

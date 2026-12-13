@@ -54,8 +54,6 @@ internal sealed class EnemyBehaviorTables
         PumpkinHeadProjectileAngleOffsets { get; }
     internal IReadOnlyList<EnemyBehaviorPair>
         PumpkinHeadProjectileOriginOffsets { get; }
-    internal IReadOnlyList<EnemyBehaviorValue>
-        SpikedBeetleShakeXOffsets { get; }
     internal ArmoredSwordAttackerKnockbackProfile
         ArmoredSwordAttackerKnockback { get; }
     internal IReadOnlyList<EnemyBehaviorPair> EnemySwordDamageProfiles => CommonEnemyBehavior.Shared.EnemySwordDamageProfiles;
@@ -105,7 +103,6 @@ internal sealed class EnemyBehaviorTables
     internal MoldormBehaviorProfile Moldorm { get; }
     internal IReadOnlyList<EnemyBehaviorValue> MoldormCollisionEffects { get; }
     internal StalfosBehaviorProfile Stalfos { get; }
-    internal SpikedBeetleBehaviorProfile SpikedBeetle { get; }
     internal SpinyBeetleBehaviorProfile SpinyBeetle { get; }
     internal WallmasterBehaviorProfile Wallmaster { get; }
     internal MoblinBoomerangBehaviorProfile MoblinBoomerang { get; }
@@ -139,40 +136,7 @@ internal sealed class EnemyBehaviorTables
     private EnemyBehaviorTables(string assetRoot)
     {
         _assetRoot = assetRoot;
-        GeneratedTable table = GeneratedTable.Load(
-            assetRoot + "metadata/enemy_behavior_tables.tsv",
-            new GeneratedTableSchema(
-                "enemy behavior lookup tables",
-                GeneratedTableKeySemantics.Grouped,
-                ["owner", "table", "index", "value-a", "value-b", "source"],
-                ["owner", "table"],
-                headerRequired: true));
-
-        var groups = new Dictionary<
-            (string Owner, string Table),
-            List<EnemyBehaviorPair>>();
-        foreach (GeneratedTableRow row in table.Rows)
-        {
-            string owner = row.RequiredString(0);
-            string tableName = row.RequiredString(1);
-            if (!groups.TryGetValue(
-                (owner, tableName), out List<EnemyBehaviorPair>? groupValues))
-            {
-                groupValues = new List<EnemyBehaviorPair>();
-                groups.Add((owner, tableName), groupValues);
-            }
-            int index = row.UnsignedDecimal(2);
-            if (index != groupValues.Count)
-            {
-                throw row.Invalid(
-                    2,
-                    $"contiguous {owner}/{tableName} index {groupValues.Count}");
-            }
-            groupValues.Add(new EnemyBehaviorPair(
-                row.Decimal(3),
-                row.Decimal(4),
-                row.RequiredString(5)));
-        }
+        var groups = ReadGroups(assetRoot + "metadata/enemy_behavior_tables.tsv", out var table);
 
         BoomerangMoblinRouteCounters = TakeValues(
             groups, "boomerang-moblin", "route-counters", 4);
@@ -188,8 +152,6 @@ internal sealed class EnemyBehaviorTables
             groups, "pumpkin-head", "projectile-angle-offsets", 3);
         PumpkinHeadProjectileOriginOffsets = TakePairs(
             groups, "pumpkin-head", "projectile-origin-offsets", 4);
-        SpikedBeetleShakeXOffsets = TakeValues(
-            groups, "spiked-beetle", "shake-x-offsets", 4);
         EnemyBehaviorValue[] armoredAttackerKnockbackValues = TakeValues(
             groups,
             "common-enemy",
@@ -365,57 +327,18 @@ internal sealed class EnemyBehaviorTables
         PolsVoiceCollisionEffects = TakeValues(
             groups, "pols-voice", "collision-effects", 32);
 
-        values = TakeValues(groups, "arm-mimic", "state-profile", 5);
-        ArmMimic = new(
-            values[0].Value,
-            values[1].Value,
-            values[2].Value,
-            values[3].Value,
-            values[4].Value,
-            values);
+        var motion = new CommonEnemyMotion(groups);
+        ArmMimic = motion.ArmMimic;
         ArmMimicCollisionEffects = TakeValues(
             groups, "arm-mimic", "collision-effects", 32);
 
-        values = TakeValues(groups, "moldorm", "state-profile", 10);
-        Moldorm = new(
-            values[0].Value,
-            values[1].Value,
-            values[2].Value,
-            values[3].Value,
-            values[4].Value,
-            values[5].Value,
-            values[6].Value,
-            values[7].Value,
-            values[8].Value,
-            values[9].Value,
-            values);
+        Moldorm = motion.Moldorm;
         MoldormCollisionEffects = TakeValues(
             groups, "moldorm", "collision-effects", 32);
 
         values = TakeValues(groups, "stalfos", "state-profile", 7);
         Stalfos = new(values[0].Value, values[1].Value, values[2].Value,
             values[3].Value, values[4].Value, values[5].Value, values[6].Value, values);
-
-        values = TakeValues(
-            groups, "spiked-beetle", "state-profile", 16);
-        SpikedBeetle = new(
-            values[0].Value,
-            values[1].Value,
-            values[2].Value,
-            values[3].Value,
-            values[4].Value,
-            values[5].Value,
-            values[6].Value,
-            values[7].Value,
-            values[8].Value,
-            values[9].Value,
-            values[10].Value,
-            values[11].Value,
-            values[12].Value,
-            values[13].Value,
-            values[14].Value,
-            values[15].Value,
-            values);
 
         values = TakeValues(
             groups, "spiny-beetle", "state-profile", 10);
@@ -475,8 +398,7 @@ internal sealed class EnemyBehaviorTables
         SparkCollisionEffects = TakeValues(groups, "spark", "collision-effects", 32);
         SparkActiveCollisions = TakeValues(groups, "spark", "active-collisions", 32);
 
-        values = TakeValues(groups, "whisp", "state-profile", 1);
-        Whisp = new(values[0].Value, values);
+        Whisp = motion.Whisp;
         WhispCollisionEffects = TakeValues(groups, "whisp", "collision-effects", 32);
         WhispActiveCollisions = TakeValues(groups, "whisp", "active-collisions", 32);
 
@@ -493,18 +415,7 @@ internal sealed class EnemyBehaviorTables
             values[6].Value,
             values);
 
-        values = TakeValues(groups, "peahat", "state-profile", 12);
-        Peahat = new(
-            values[0].Value,
-            values[1].Value,
-            values[2].Value,
-            values[3].Value,
-            Array.ConvertAll(
-                values[4..],
-                static value => value.Value),
-            values,
-            TakeValues(groups, "peahat", "speeds", 9),
-            TakeValues(groups, "peahat", "animation-frequencies", 8));
+        Peahat = motion.Peahat;
 
         Bubble = new(TakeValues(groups, "bubble", "state-profile", 7),
             TakeValues(groups, "bubble", "collision-effects", 32),
@@ -621,16 +532,57 @@ internal sealed class EnemyBehaviorTables
             TakeValues(groups, "vire", "behaviors", 16), TakeValues(groups, "vire", "spawn-positions", 24),
             TakeValues(groups, "vire", "bat-z", 8), TakeValues(groups, "vire", "bat-offsets", 2),
             TakeValues(groups, "vire", "collision-effects", 32), TakeValues(groups, "vire", "active-collisions", 32));
-        if (table.Rows.Count != 2741 || groups.Count != 0)
+        const int expectedRows = 2721;
+        if (table.Rows.Count != expectedRows || groups.Count != 0)
         {
             throw new InvalidOperationException(
-                $"Enemy behavior table contract expected 2741 rows and no " +
+                $"Enemy behavior table contract expected {expectedRows} rows and no " +
                 $"unclaimed groups; got {table.Rows.Count} rows and " +
                 $"{groups.Count} unclaimed groups.");
         }
     }
 
-    private static EnemyBehaviorValue[] TakeValues(
+    internal static Dictionary<(string Owner, string Table), List<EnemyBehaviorPair>> ReadGroups(
+        string path, out GeneratedTable table)
+    {
+        table = GeneratedTable.Load(
+            path,
+            new GeneratedTableSchema(
+                "enemy behavior lookup tables",
+                GeneratedTableKeySemantics.Grouped,
+                ["owner", "table", "index", "value-a", "value-b", "source"],
+                ["owner", "table"],
+                headerRequired: true));
+
+        var groups = new Dictionary<
+            (string Owner, string Table),
+            List<EnemyBehaviorPair>>();
+        foreach (GeneratedTableRow row in table.Rows)
+        {
+            string owner = row.RequiredString(0);
+            string tableName = row.RequiredString(1);
+            if (!groups.TryGetValue(
+                (owner, tableName), out List<EnemyBehaviorPair>? groupValues))
+            {
+                groupValues = new List<EnemyBehaviorPair>();
+                groups.Add((owner, tableName), groupValues);
+            }
+            int index = row.UnsignedDecimal(2);
+            if (index != groupValues.Count)
+            {
+                throw row.Invalid(
+                    2,
+                    $"contiguous {owner}/{tableName} index {groupValues.Count}");
+            }
+            groupValues.Add(new EnemyBehaviorPair(
+                row.Decimal(3),
+                row.Decimal(4),
+                row.RequiredString(5)));
+        }
+        return groups;
+    }
+
+    internal static EnemyBehaviorValue[] TakeValues(
         Dictionary<(string Owner, string Table), List<EnemyBehaviorPair>> groups,
         string owner,
         string table,
@@ -848,25 +800,6 @@ internal readonly record struct StalfosBehaviorProfile(
     int JumpGravity,
     int JumpSpeedRaw,
     int DodgeDistance,
-    IReadOnlyList<EnemyBehaviorValue> Sources);
-
-internal readonly record struct SpikedBeetleBehaviorProfile(
-    int WanderSpeedRaw,
-    int ApproachAxisRadius,
-    int ChargeInitialSpeedRaw,
-    int ChargeAccelerationMask,
-    int ChargeSpeedStepRaw,
-    int ChargeMaximumSpeedRaw,
-    int ChargeCounter,
-    int WallRestFrames,
-    int FlippedWaitFrames,
-    int ShakeThreshold,
-    int Gravity,
-    int InitialSpeedZ,
-    int FlippedRecoilSpeedRaw,
-    int FlipBackSpeedRaw,
-    int LandingApproachAxisRadius,
-    int ArmoredInvincibilityFrames,
     IReadOnlyList<EnemyBehaviorValue> Sources);
 
 internal readonly record struct ArmoredSwordAttackerKnockbackProfile(

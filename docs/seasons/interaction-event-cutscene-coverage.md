@@ -13,8 +13,8 @@
 
 | Inventory | R | P | M | D | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Interaction IDs `$00-$e7` | 48 | 67 | 110 | 7 | 232 |
-| Expanded placed interaction contexts | 358 | 11 | 666 | 0 | 1035 |
+| Interaction IDs `$00-$e7` | 48 | 69 | 108 | 7 | 232 |
+| Expanded placed interaction contexts | 394 | 10 | 631 | 0 | 1035 |
 
 | Source placement inventory | Count |
 | --- | ---: |
@@ -49,7 +49,7 @@
 | `$0f` | [fallDownHole](../../external/oracles-disasm/object_code/common/interactions/fallDownHole.s) | — | — | — | 6 | P | Falling-hole effect `$00`; dust missing |
 | `$10` | [farore](../../external/oracles-disasm/object_code/common/interactions/farore.s) | `$00` | — | — | 0 | M | — |
 | `$11` | [farore](../../external/oracles-disasm/object_code/common/interactions/farore.s) | — | `$01, $11, $21, $31, $41, $51, $61, $71` | — | 1 | M | — |
-| `$12` | [dungeonStuff](../../external/oracles-disasm/object_code/common/interactions/dungeonStuff.s) | `$00-$02, $04` | — | — | 0 | P | Dungeon entrances `$00`–`$03`, enemy-clear chests and key drops in Gnarled Root and Snake's Remains, Hero's Cave stairs |
+| `$12` | [dungeonStuff](../../external/oracles-disasm/object_code/common/interactions/dungeonStuff.s) | `$00-$02, $04` | — | — | 0 | P | Dungeon entrances `$00`–`$03`, enemy-clear chests in Dungeons 1–3, key drops in Dungeons 1–2 and Hero’s Cave stairs |
 | `$13` | [pushblockTrigger](../../external/oracles-disasm/object_code/common/interactions/pushblockTrigger.s) | `$01` | — | — | 0 | P | Push-block triggers in Hero's Cave, Gnarled Root and Snake's Remains |
 | `$14` | [pushblock](../../external/oracles-disasm/object_code/common/interactions/pushblock.s) | — | — | — | 2 | P | Normal and sliding block tile contacts; scripted sources incomplete |
 | `$15` | [usedRodOfSeasons](../../external/oracles-disasm/object_code/seasons/interactions/usedRodOfSeasons.s) | — | — | — | 1 | R | Rod on stump, season selection and reload |
@@ -61,11 +61,11 @@
 | `$1b` | `interactionDelete` | — | — | — | 0 | D | — |
 | `$1c` | [faroresMemory](../../external/oracles-disasm/object_code/common/interactions/faroresMemory.s) | `$00` | — | — | 0 | M | — |
 | `$1d` | [rupeeRoomRupees](../../external/oracles-disasm/object_code/seasons/interactions/rupeeRoomRupees.s) | `$00-$01` | — | — | 0 | P | Snake's Remains rupee grid `$00` |
-| `$1e` | [doorController](../../external/oracles-disasm/object_code/common/interactions/doorController.s) | `$04-$0b, $10, $12, $14-$15` | `$14` | `$13` | 5 | P | Dungeon-key doors, shutters in Hero's Cave, Gnarled Root and Snake's Remains, and Gnarled Root minecart doors |
+| `$1e` | [doorController](../../external/oracles-disasm/object_code/common/interactions/doorController.s) | `$04-$0b, $10, $12, $14-$15` | `$14` | `$13` | 5 | P | Dungeon-key doors, shutters in Hero’s Cave and Dungeons 1–3, and Gnarled Root minecart doors |
 | `$1f` | [specialWarp](../../external/oracles-disasm/object_code/seasons/interactions/specialWarp.s) | `$00, $02-$0d` | — | — | 0 | P | Holly’s chimney `$00` |
-| `$20` | [dungeonScript](../../external/oracles-disasm/object_code/seasons/interactions/dungeonScript.s) | `$00-$0e` | — | — | 0 | P | Hero's Cave and Gnarled Root key chests, Snake's Remains timed key chest, Dungeon 1–2 boss and miniboss rewards |
+| `$20` | [dungeonScript](../../external/oracles-disasm/object_code/seasons/interactions/dungeonScript.s) | `$00-$0e` | — | — | 0 | P | Hero’s Cave and Gnarled Root key chests, Snake’s Remains timed key chest, Dungeon 1–3 boss and miniboss rewards, Poison Moth’s Lair scripts `$00–$04` |
 | `$21` | [gnarledKeyhole](../../external/oracles-disasm/object_code/seasons/interactions/gnarledKeyhole.s) | `$00` | — | — | 0 | R | Gnarled Root entrance and rising stones |
-| `$22` | [makuCutscenes](../../external/oracles-disasm/object_code/seasons/interactions/makuCutscenes.s) | `$00-$08, $0a` | — | — | 1 | P | Sword gate `$0a` and remote Maku after the first two Essences |
+| `$22` | [makuCutscenes](../../external/oracles-disasm/object_code/seasons/interactions/makuCutscenes.s) | `$00-$08, $0a` | — | — | 1 | P | Sword gate `$0a` and remote Maku after the first three Essences |
 | `$23` | [seasonSpiritsScripts](../../external/oracles-disasm/object_code/seasons/interactions/seasonSpiritsScripts.s) | `$01, $11, $21, $30-$31, $40` | — | — | 0 | R | Temple entry, winter orb bridge, four seasonal rewards and repeat dialogue |
 | `$24` | [miscNpcs](../../external/oracles-disasm/object_code/seasons/interactions/miscNpcs.s) | `$00, $03` | — | — | 1 | M | — |
 | `$25` | [mittensAndOwner](../../external/oracles-disasm/object_code/seasons/interactions/mittensAndOwner.s) | `$00-$01` | — | — | 0 | P | Dialogue and jump response; trade-owner `$26:$00` missing |
@@ -152,13 +152,13 @@
 | `$76` | [sunkenCityBullies](../../external/oracles-disasm/object_code/seasons/interactions/sunkenCityBullies.s) | `$00-$02` | — | — | 0 | M | — |
 | `$77` | [77](../../external/oracles-disasm/object_code/seasons/interactions/77.s) | — | — | — | 1 | R | Opening temple-sinking scenery `$00–$01` |
 | `$78` | [switchTileToggler](../../external/oracles-disasm/object_code/common/interactions/switchTileToggler.s) | `$01-$02, $04, $08, $10` | — | — | 0 | P | Gnarled Root `$4:0f` rail switch, replacement row `$13` |
-| `$79` | [movingPlatform](../../external/oracles-disasm/object_code/common/interactions/movingPlatform.s) | `$00-$01, $05, $08-$09, $10-$11, $13, $15, $18, $1b, $1d, $20, $24-$25, $28, $2b-$2c, $30, $34, $38, $40, $48` | — | — | 0 | P | Snake’s Remains platform scripts `$00–$06` |
-| `$7a` | [roller](../../external/oracles-disasm/object_code/common/interactions/roller.s) | `$00-$02` | — | — | 0 | P | Snake’s Remains rollers |
+| `$79` | [movingPlatform](../../external/oracles-disasm/object_code/common/interactions/movingPlatform.s) | `$00-$01, $05, $08-$09, $10-$11, $13, $15, $18, $1b, $1d, $20, $24-$25, $28, $2b-$2c, $30, $34, $38, $40, $48` | — | — | 0 | P | Snake’s Remains and Poison Moth’s Lair platform scripts |
+| `$7a` | [roller](../../external/oracles-disasm/object_code/common/interactions/roller.s) | `$00-$02` | — | — | 0 | P | Snake’s Remains and Poison Moth’s Lair rollers |
 | `$7b` | [magnetSpinner](../../external/oracles-disasm/object_code/seasons/interactions/magnetSpinner.s) | `$00, $84` | — | — | 0 | M | — |
-| `$7c` | [trampoline](../../external/oracles-disasm/object_code/seasons/interactions/trampoline.s) | `$00-$01` | — | — | 1 | M | — |
+| `$7c` | [trampoline](../../external/oracles-disasm/object_code/seasons/interactions/trampoline.s) | `$00-$01` | — | — | 1 | P | Poison Moth’s Lair `$00` push, ceiling masks, floor travel and rebound |
 | `$7d` | [spinner](../../external/oracles-disasm/object_code/common/interactions/spinner.s) | `$00` | — | — | 1 | R | Dungeon spinners at `$4:26`, `$4:b1` and `$5:6f` |
-| `$7e` | [minibossPortal](../../external/oracles-disasm/object_code/common/interactions/minibossPortal.s) | `$00-$02` | — | `$00` | 3 | P | Gnarled Root `$4:0b` ↔ `$4:15` and Snake’s Remains `$4:21` ↔ `$4:39` plus the entrance side at `$4:4b` |
-| `$7f` | [essence](../../external/oracles-disasm/object_code/common/interactions/essence.s) | `$00` | — | — | 2 | P | Fertile Soil and Gift of Time acquisition and exit warps |
+| `$7e` | [minibossPortal](../../external/oracles-disasm/object_code/common/interactions/minibossPortal.s) | `$00-$02` | — | `$00` | 3 | P | Miniboss portal pairs in Dungeons 1–3 |
+| `$7f` | [essence](../../external/oracles-disasm/object_code/common/interactions/essence.s) | `$00` | — | — | 2 | P | Fertile Soil, Gift of Time and Bright Sun acquisition and exit warps |
 | `$80` | [fickleOldMan](../../external/oracles-disasm/object_code/seasons/interactions/fickleOldMan.s) | `$00-$03` | — | — | 0 | R | Horon-stage old-man dialogue and visibility |
 | `$81` | [subrosianShop](../../external/oracles-disasm/object_code/seasons/interactions/subrosianShop.s) | `$00, $04, $0a, $0c-$0d` | — | — | 0 | R | Market stock, trades and purchase scripts |
 | `$82` | [horonDog](../../external/oracles-disasm/object_code/seasons/interactions/horonDog.s) | — | — | — | 1 | R | Ball-spawned dog |
@@ -192,7 +192,7 @@
 | `$9e` | [samasaDesertGate](../../external/oracles-disasm/object_code/seasons/interactions/samasaDesertGate.s) | `$00` | — | — | 0 | M | — |
 | `$9f` | [exclamationMark](../../external/oracles-disasm/object_code/common/interactions/exclamationMark.s) | — | — | — | 2 | R | Opening, helper and companion-hover exclamation `$00` |
 | `$a0` | [floatingImage](../../external/oracles-disasm/object_code/common/interactions/floatingImage.s) | — | — | — | 1 | P | Music note `$01` and Sokra snore `$00` |
-| `$a1` | [movingSidescrollPlatform](../../external/oracles-disasm/object_code/common/interactions/movingSidescrollPlatform.s) | `$00-$09, $0b-$0f, $13-$14` | — | — | 0 | M | — |
+| `$a1` | [movingSidescrollPlatform](../../external/oracles-disasm/object_code/common/interactions/movingSidescrollPlatform.s) | `$00-$09, $0b-$0f, $13-$14` | — | — | 0 | P | Poison Moth’s Lair side-view platforms `$03–$07`, `$13–$14` |
 | `$a2` | [movingSidescrollConveyor](../../external/oracles-disasm/object_code/common/interactions/movingSidescrollConveyor.s) | `$00-$04` | — | — | 0 | M | — |
 | `$a3` | [disappearingSidescrollPlatform](../../external/oracles-disasm/object_code/seasons/interactions/disappearingSidescrollPlatform.s) | `$00-$02` | — | — | 0 | M | — |
 | `$a4` | [subrosianSmithy](../../external/oracles-disasm/object_code/seasons/interactions/subrosianSmithy.s) | `$00` | — | — | 0 | M | — |
@@ -316,7 +316,7 @@
 | `0:5c` | [M] `$ab:$00/v$00` moblinKeepScenes |
 | `0:5d` | [M] `$71:$02/v$00` companionScripts<br>[M] `$71:$08/v$00` companionScripts<br>[R] `$36:$80/v$00` miscNpcs<br>[R] `$36:$83/v$00` miscNpcs<br>[R] `$8b:$01/v$00` sunkenCityNpcs<br>[R] `$8b:$02/v$00` sunkenCityNpcs<br>[R] `$8b:$03/v$00` sunkenCityNpcs<br>[R] `$8b:$04/v$00` sunkenCityNpcs<br>[R] `$2e:$00/v$00` fickleGirl<br>[R] `$2e:$01/v$00` fickleGirl<br>[R] `$2e:$04/v$00` fickleGirl |
 | `0:5e` | [R] `$3e:$30/v$00` miscBoyNpcs<br>[R] `$3e:$31/v$00` miscBoyNpcs<br>[R] `$3e:$32/v$00` miscBoyNpcs<br>[R] `$3e:$33/v$00` miscBoyNpcs<br>[R] `$3e:$34/v$00` miscBoyNpcs<br>[R] `$8a:$01/v$00` sunkenCityNpcs<br>[R] `$b8:$01/v$00` ambi |
-| `0:60` | [M] `$22:$02/v$00` makuCutscenes |
+| `0:60` | [R] `$22:$02/v$00` makuCutscenes |
 | `0:63` | [M] `$98:$00/v$00` woodenTunnel<br>[M] `$90:$00/v$00` jewelHelper |
 | `0:64` | [R] `$5f:$06/v$00` companionSpawner |
 | `0:66` | [M] `$98:$01/v$00` woodenTunnel<br>[M] `$6b:$1a/v$00` miscellaneous1 |
@@ -561,28 +561,28 @@
 | `4:36` | [R] `$13:$01/v$00` pushblockTrigger<br>[R] `$12:$02/v$00` dungeonStuff |
 | `4:37` | [R] `$7a:$02/v$00` roller<br>[R] `$7a:$02/v$00` roller<br>[R] `$dc:$0c/v$00` miscPuzzles |
 | `4:39` | [R] `$12:$00/v$00` dungeonStuff<br>[R] `$7e:$00/v$00` minibossPortal<br>[R] `$6b:$1d/v$00` miscellaneous1 |
-| `4:3a` | [M] `$a1:$03/v$00` movingSidescrollPlatform |
-| `4:3b` | [M] `$a1:$04/v$00` movingSidescrollPlatform<br>[M] `$a1:$05/v$00` movingSidescrollPlatform<br>[M] `$a1:$06/v$00` movingSidescrollPlatform |
-| `4:3c` | [M] `$a1:$07/v$00` movingSidescrollPlatform |
-| `4:3d` | [M] `$a1:$13/v$00` movingSidescrollPlatform<br>[M] `$a1:$14/v$00` movingSidescrollPlatform |
-| `4:3e` | [M] `$7c:$00/v$00` trampoline |
-| `4:3f` | [M] `$7c:$00/v$00` trampoline |
-| `4:40` | [M] `$7f:$00/v$00` essence |
-| `4:42` | [M] `$79:$09/v$00` movingPlatform |
-| `4:43` | [M] `$7c:$00/v$00` trampoline<br>[M] `$20:$04/v$00` dungeonScript |
-| `4:44` | [M] `$79:$01/v$00` movingPlatform |
-| `4:45` | [M] `$1e:$06/v$00` doorController |
-| `4:47` | [M] `$1e:$08/v$00` doorController |
-| `4:48` | [M] `$1e:$09/v$00` doorController<br>[M] `$20:$02/v$00` dungeonScript<br>[M] `$7e:$00/v$00` minibossPortal |
-| `4:49` | [M] `$20:$00/v$00` dungeonScript |
-| `4:4b` | [R] `$12:$00/v$00` dungeonStuff<br>[R] `$e2:$01/v$00` statueEyeball<br>[P] `$7e:$00/v$00` minibossPortal |
-| `4:4c` | [M] `$7a:$01/v$00` roller<br>[M] `$7a:$01/v$00` roller<br>[M] `$7a:$00/v$00` roller |
-| `4:4e` | [M] `$7a:$00/v$00` roller<br>[M] `$7a:$01/v$00` roller<br>[M] `$7a:$01/v$00` roller<br>[M] `$7a:$00/v$00` roller |
-| `4:50` | [M] `$12:$02/v$00` dungeonStuff |
-| `4:52` | [M] `$79:$11/v$00` movingPlatform |
-| `4:53` | [M] `$1e:$0a/v$00` doorController<br>[M] `$20:$03/v$00` dungeonScript |
-| `4:54` | [M] `$12:$02/v$00` dungeonStuff |
-| `4:58` | [M] `$1e:$07/v$00` doorController<br>[M] `$20:$01/v$00` dungeonScript |
+| `4:3a` | [R] `$a1:$03/v$00` movingSidescrollPlatform |
+| `4:3b` | [R] `$a1:$04/v$00` movingSidescrollPlatform<br>[R] `$a1:$05/v$00` movingSidescrollPlatform<br>[R] `$a1:$06/v$00` movingSidescrollPlatform |
+| `4:3c` | [R] `$a1:$07/v$00` movingSidescrollPlatform |
+| `4:3d` | [R] `$a1:$13/v$00` movingSidescrollPlatform<br>[R] `$a1:$14/v$00` movingSidescrollPlatform |
+| `4:3e` | [R] `$7c:$00/v$00` trampoline |
+| `4:3f` | [R] `$7c:$00/v$00` trampoline |
+| `4:40` | [R] `$7f:$00/v$00` essence |
+| `4:42` | [R] `$79:$09/v$00` movingPlatform |
+| `4:43` | [R] `$7c:$00/v$00` trampoline<br>[R] `$20:$04/v$00` dungeonScript |
+| `4:44` | [R] `$79:$01/v$00` movingPlatform |
+| `4:45` | [R] `$1e:$06/v$00` doorController |
+| `4:47` | [R] `$1e:$08/v$00` doorController |
+| `4:48` | [R] `$1e:$09/v$00` doorController<br>[R] `$20:$02/v$00` dungeonScript<br>[R] `$7e:$00/v$00` minibossPortal |
+| `4:49` | [R] `$20:$00/v$00` dungeonScript |
+| `4:4b` | [R] `$12:$00/v$00` dungeonStuff<br>[R] `$e2:$01/v$00` statueEyeball<br>[R] `$7e:$00/v$00` minibossPortal |
+| `4:4c` | [R] `$7a:$01/v$00` roller<br>[R] `$7a:$01/v$00` roller<br>[R] `$7a:$00/v$00` roller |
+| `4:4e` | [R] `$7a:$00/v$00` roller<br>[R] `$7a:$01/v$00` roller<br>[R] `$7a:$01/v$00` roller<br>[R] `$7a:$00/v$00` roller |
+| `4:50` | [R] `$12:$02/v$00` dungeonStuff |
+| `4:52` | [R] `$79:$11/v$00` movingPlatform |
+| `4:53` | [R] `$1e:$0a/v$00` doorController<br>[R] `$20:$03/v$00` dungeonScript |
+| `4:54` | [R] `$12:$02/v$00` dungeonStuff |
+| `4:58` | [R] `$1e:$07/v$00` doorController<br>[R] `$20:$01/v$00` dungeonScript |
 | `4:5c` | [M] `$a1:$08/v$00` movingSidescrollPlatform<br>[M] `$a1:$09/v$00` movingSidescrollPlatform |
 | `4:5d` | [M] `$a3:$00/v$00` disappearingSidescrollPlatform<br>[M] `$a3:$00/v$00` disappearingSidescrollPlatform<br>[M] `$a3:$00/v$00` disappearingSidescrollPlatform<br>[M] `$a3:$00/v$00` disappearingSidescrollPlatform<br>[M] `$a3:$01/v$00` disappearingSidescrollPlatform<br>[M] `$a3:$01/v$00` disappearingSidescrollPlatform<br>[M] `$a3:$01/v$00` disappearingSidescrollPlatform<br>[M] `$a3:$01/v$00` disappearingSidescrollPlatform<br>[M] `$a3:$02/v$00` disappearingSidescrollPlatform<br>[M] `$a3:$02/v$00` disappearingSidescrollPlatform<br>[M] `$a3:$02/v$00` disappearingSidescrollPlatform<br>[M] `$a3:$02/v$00` disappearingSidescrollPlatform |
 | `4:5e` | [M] `$79:$05/v$00` movingPlatform |

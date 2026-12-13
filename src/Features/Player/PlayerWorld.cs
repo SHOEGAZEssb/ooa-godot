@@ -25,6 +25,8 @@ public abstract class PlayerWorld
     public bool NativeWarpsDisabled => _entities.RuntimeState.ReadField("wWarpsDisabled")!=0;
     public void SetNativeWarpsDisabled(bool disabled) =>
         _entities.RuntimeState.SetField("wWarpsDisabled",disabled?(byte)1:(byte)0);
+    public void BeginFallDownHoleWarp(Player player, int packedPosition) =>
+        _roomTransitions.ApplyDungeonHoleWarp(player, packedPosition);
     public void RequestWallmasterReturn()
     {
         var profile=FloormasterDatabase.For(_rooms.AssetRoot);

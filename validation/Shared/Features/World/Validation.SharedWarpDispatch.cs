@@ -59,7 +59,9 @@ public sealed partial class ValidationRoot
                 example.Mode == 0x0f && player.Visible,
                 $"{game}: completion must preserve native standing/hidden state and must not record a second displaced checkpoint.");
         }
-        foreach (var example in new (int Source,int Arrival,string Handler)[] { (0,6,game == OracleGame.Ages ? "TimeWarp" : "Trampoline"),
+        // Seasons accepts $06 on arrival from a trampoline, but never as a departure.
+        foreach (var example in new (int Source,int Arrival,string Handler)[] {
+            game == OracleGame.Ages ? (0, 6, "TimeWarp") : (6, 0, "Trampoline"),
             (0,0x0b,"SlowFall"),(8,0,"Subrosia"),(0,2,"FadeOut") })
         {
             if (game == OracleGame.Seasons && example.Source == 8) continue; // Native round trip has its own ROM regression.

@@ -52,8 +52,6 @@ public static class EnemyCollisionMode
     public const int Smog = 0x4d;
     // constants/common/enemyCollisionModes.s: ENEMYCOLLISION_KING_MOBLIN
     public const int KingMoblin = 0x50;
-    // constants/common/enemyCollisionModes.s: ENEMYCOLLISION_SPIKED_BEETLE_FLIPPED
-    public const int SpikedBeetleFlipped = 0x51;
     // constants/common/enemyCollisionModes.s: ENEMYCOLLISION_ROCK
     public const int Rock = 0x52;
     // constants/common/enemyCollisionModes.s: ENEMYCOLLISION_STALFOS_BLOCKED_WITH_SWORD

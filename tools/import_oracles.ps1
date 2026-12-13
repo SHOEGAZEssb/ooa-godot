@@ -299,7 +299,7 @@ $stageContracts = @(
     New-ImportStageContract 'enemies' 'Ages/Import-EnemyData.ps1' `
         -inputs @('allTexts', 'allTextPositions', 'allTextFallthroughIds', 'gfxNames', 'paletteHeaderSource') `
         -outputs @(
-            'commonEnemyRows', 'octorokDefinitionRows', 'partAnimationSource', 'partDataSource') `
+            'commonEnemyRows', 'enemyBehaviorRows', 'octorokDefinitionRows', 'partAnimationSource', 'partDataSource') `
         -functionInputs @('Read-PaletteBytes', 'Find-ImportSpriteSource', 'Get-ImportSpriteSourceGrayscaleInverted') `
         -functionOutputs @(
             'Copy-EnemySprite', 'Get-EnemyDefinition', 'Get-EnemySpriteSourceGrayscaleInverted', 'Resolve-Oam')
@@ -456,7 +456,7 @@ $stageContracts = @(
         -functionInputs @('Resolve-NpcAnimation', 'Read-InteractionPresentation', 'Resolve-InteractionPresentation', 'Read-IntroOamParts', 'Format-NpcAnimationFrame', 'Join-NpcAnimationFrames')
     New-ImportStageContract 'seasons-ring-secrets' 'Seasons/Import-RingSecrets.ps1' `
         -inputs @('seasonsRomBytes', 'seasonsSymbols')
-    New-ImportStageContract 'common-engine' 'Shared/Import-CommonEngineData.ps1' -inputs @('agesSymbols', 'seasonsSymbols', 'seasonsRomBytes')
+    New-ImportStageContract 'common-engine' 'Shared/Import-CommonEngineData.ps1' -inputs @('agesSymbols', 'seasonsSymbols', 'seasonsRomBytes', 'enemyBehaviorRows')
     New-ImportStageContract 'wram-fields' 'Shared/Import-WramFields.ps1' -inputs @('agesSymbols', 'seasonsSymbols')
     New-ImportStageContract 'maple-admission' 'Shared/Import-MapleAdmission.ps1' `
         -inputs @('agesSymbols', 'seasonsSymbols', 'seasonsRomBytes') `
@@ -586,6 +586,9 @@ $stageContracts = @(
     New-ImportStageContract 'enemy-definitions' 'Shared/Import-EnemyDefinitions.ps1' `
         -inputs @('agesSymbols', 'seasonsSymbols', 'seasonsRomBytes', 'commonEnemyRows') `
         -functionInputs @('Read-MenuRomBytes', 'Start-AssemblySourceHost', 'Invoke-AssemblySourceHost', 'Find-ImportSpriteSource', 'Get-ImportSpriteSourceGrayscaleInverted', 'Read-NativeObjectPointerLabels', 'Read-NativeEnemyAnimation')
+    New-ImportStageContract 'seasons-poison-moth' 'Seasons/Import-PoisonMoth.ps1' `
+        -inputs @('seasonsSymbols', 'seasonsRomBytes') `
+        -functionInputs @('Read-MenuRomBytes', 'Start-AssemblySourceHost', 'Invoke-AssemblySourceHost', 'Read-NativeObjectPointerLabels', 'Read-NativeEnemyAnimation')
     New-ImportStageContract 'seasons-dodongo' 'Seasons/Import-Dodongo.ps1' `
         -inputs @('seasonsSymbols', 'seasonsRomBytes') `
         -functionInputs @('Read-MenuRomBytes', 'Start-AssemblySourceHost', 'Invoke-AssemblySourceHost', 'Read-NativeObjectPointerLabels', 'Read-NativeEnemyAnimation')
@@ -598,6 +601,8 @@ $stageContracts = @(
     New-ImportStageContract 'owl-statues' 'Shared/Import-OwlStatues.ps1' `
         -inputs @('agesSymbols', 'seasonsSymbols', 'seasonsRomBytes', 'allTexts', 'seasonNpcTexts') `
         -functionInputs @('Read-MenuRomBytes', 'Start-AssemblySourceHost', 'Invoke-AssemblySourceHost', 'Find-ImportSpriteSource', 'Read-NativeObjectPointerLabels', 'Read-NativeEnemyAnimation')
+    New-ImportStageContract 'spiked-beetle' 'Shared/Import-SpikedBeetle.ps1' `
+        -inputs @('agesSymbols', 'seasonsSymbols', 'seasonsRomBytes') -functionInputs @('Read-MenuRomBytes')
     New-ImportStageContract 'pincer' 'Shared/Import-Pincer.ps1' `
         -inputs @('agesSymbols', 'seasonsSymbols', 'seasonsRomBytes') -functionInputs @('Read-MenuRomBytes')
     New-ImportStageContract 'tektites-and-flowers' 'Shared/Import-TektitesAndFlowers.ps1' `

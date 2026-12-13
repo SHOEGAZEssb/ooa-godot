@@ -78,7 +78,7 @@ internal sealed partial class DungeonDoorRoomEntity : DungeonMechanicRoomEntity,
         : base(record, $"DungeonDoor_{record.SubId:x2}_{record.Order}", NativeObjectPool.Interaction)
     {
         _movementMemory = memory;
-        if (record.Id != InteractionId.DoorController || record.SubId is not (>= 0x04 and <= 0x0b or >= 0x10 and <= 0x17))
+        if (record.Id != InteractionId.DoorController || record.SubId is not (0 or >= 0x04 and <= 0x0b or >= 0x10 and <= 0x17))
             throw new ArgumentOutOfRangeException(nameof(record));
         _record = record;
         _room = room;
@@ -91,7 +91,7 @@ internal sealed partial class DungeonDoorRoomEntity : DungeonMechanicRoomEntity,
         _setTile = setTile;
         _enteredThroughThisDoor = DungeonShutterEntry.Matches(
             placementContext,record.PackedPosition,(data.DoorAngle(record.SubId)>>1)&3);
-        _controlledByTrigger = record.SubId <= 0x07;
+        _controlledByTrigger = record.SubId is >= 4 and <= 0x07;
         _closeAfterEntry = record.SubId is >= 0x10 and <= 0x13;
         _controlledByTorches = record.SubId >= 0x14;
         _torchesLit = torchesLit ?? (_controlledByTorches
@@ -114,7 +114,7 @@ internal sealed partial class DungeonDoorRoomEntity : DungeonMechanicRoomEntity,
         _precisePosition = Position;
         // Entry/torch scripts observe the original substituted layout, even
         // when another solid tile means their closing animation is skipped.
-        if (record.SubId < 0x10) _room.SetPositionTileAndCollision(
+        if (record.SubId is > 0 and < 0x10) _room.SetPositionTileAndCollision(
             Position,
             (byte)(_enteredThroughThisDoor
                 ? _data.OpenTile
@@ -144,7 +144,7 @@ internal sealed partial class DungeonDoorRoomEntity : DungeonMechanicRoomEntity,
         {
             Counter2Alias = 0; // interactionSetScript clears both script counters.
             if (_room.GetTerrainInfo(Position).Collision == 0) _shutterSignal?.Invoke(true);
-            _state = DoorState.SetRadii;
+            _state = _record.SubId == 0 ? DoorState.SelectOpening : DoorState.SetRadii;
         }
         // updateInteractions admits state0 even under text/disable masks.
         // interactionRunScript then checks death/text before any command.

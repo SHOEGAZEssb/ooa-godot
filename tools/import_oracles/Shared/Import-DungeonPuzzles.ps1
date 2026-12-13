@@ -57,6 +57,11 @@ foreach($pack in @(
             dungeonScript_end='Unbound'; dungeonScript_checkActiveTriggersEq01='TriggerChest'
             dungeonScript_minibossDeath='MinibossReward'; dungeonScript_bossDeath='BossReward'
             snakesRemainsScript_bossDeath='BossReward'; $timerLabel='DisappearingChest'
+            poisonMothsLairScript_hallwayTrapRoom='HallwayTrap'
+            poisonMothsLairScript_checkStatuePuzzle='StatuePuzzle'
+            poisonMothsLairScript_minibossDeath='MinibossStairs'
+            poisonMothsLairScript_bossDeath='BossStairs'
+            poisonMothsLairScript_openEssenceDoorIfBossBeat='EssenceDoor'
         }
         $targets=@{}
         foreach ($label in $handlers.Keys) {
@@ -64,6 +69,11 @@ foreach($pack in @(
             $code=Read-MenuRomBytes $pack $label 11 'dungeonScript_end'
             $pointer=0x4000 -bor ($pack.Symbols[$label] -band 0x3fff)
             $y=$x='-'
+            if ($handlers[$label] -eq 'BossStairs') {
+                $coords=Read-MenuRomBytes $pack 'poisonMothsLair_coordsForHeartContainer' 4 'dungeonScript_end'
+                if ($coords[1] -ne 0x88) { throw "${label}: expected setcoords for Mothula." }
+                $y='{0:x2}' -f $coords[2]; $x='{0:x2}' -f $coords[3]
+            }
             if ($handlers[$label] -eq 'BossReward') {
                 if ($code[8] -ne 0x88) { throw "${label}: expected setcoords in the heart-container script." }
                 $y='{0:x2}' -f $code[9]; $x='{0:x2}' -f $code[10]
@@ -71,8 +81,8 @@ foreach($pack in @(
             $targets.Add($pointer,"$($handlers[$label])`t$y`t$x`t$label")
         }
         $dispatch=@("# dungeon`tsubid`thandler`theart-y`theart-x`tscript")
-        $tables=Read-MenuRomBytes $pack 'interactionCode20@scriptTable' 8
-        foreach ($dungeon in 0..2) {
+        $tables=Read-MenuRomBytes $pack 'interactionCode20@scriptTable' 10
+        foreach ($dungeon in 0..3) {
             $label="interactionCode20@dungeon$dungeon"
             $start=[BitConverter]::ToUInt16($tables,2*$dungeon)
             $size=[BitConverter]::ToUInt16($tables,2*$dungeon+2)-$start

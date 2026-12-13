@@ -8,7 +8,7 @@ internal partial class MoldormCharacter : EnemyCharacter
 {
     internal override bool InitializationPending => State == 0;
     private MoldormBehaviorProfile? _behaviorSourceCache;
-    private MoldormBehaviorProfile _behavior => _behaviorSourceCache ??= EnemyBehaviorTables.For(AssetRoot).Moldorm;
+    private MoldormBehaviorProfile _behavior => _behaviorSourceCache ??= CommonEnemyMotion.Shared.Moldorm;
     private OracleRoomData _room = null!;
     private OracleRandom _random = null!;
     private Vector2 _preciseHeadPosition;

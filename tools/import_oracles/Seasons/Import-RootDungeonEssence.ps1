@@ -21,7 +21,7 @@ if(($leafGraphics[(0x48*3)..(0x48*3+2)]-join ',') -ne '81,22,0' -or
     ($energyProperties[(0x53*8)..(0x53*8+7)]-join ',') -ne '107,0,0,0,64,0,4,0' -or
     $seasonsSymbols['wDeleteEnergyBeads'] -ne 0xcd2d) {throw 'Seasons Maku leaf/sparkle or PART$53 native properties changed.'}
 $entries=@("# index`ttext-id`ttext-base64`tdestination-group`tdestination-room`tdestination-position`tdestination-transition`tsource")
-for ($i=0; $i -lt 2; $i++) {
+for ($i=0; $i -lt 3; $i++) {
     $textId=[int]$texts[$i]
     if (!$seasonNpcTexts.ContainsKey($textId) -or ($warps[4*$i] -band 0xf8) -ne 0x80) {
         throw "essence.s: unresolved Seasons Essence $i text or exit warp."
@@ -36,7 +36,8 @@ try {
     $headers=@((Invoke-AssemblySourceHost $connection 'MACRO_INVOCATIONS' "$(Join-Path $Disassembly 'data/seasons/objectGfxHeaders.s')`0objectGfxHeaderTable`0m_ObjectGfxHeader"|ConvertFrom-Json)|Where-Object IsActive)
     $rows=@("# key`tsprites`ttile-base`tpalette`tsource-grayscale-inverted`tanimations-base64")
     foreach($spec in @(@('essence-0',0x7f,@($oam[2]),0x62,$oam[0],$oam[1]),
-        @('essence-1',0x7f,@($oam[5]),0x62,$oam[3],$oam[4]),@('pedestal',0x7f,@(0),0x5b,0,4),
+        @('essence-1',0x7f,@($oam[5]),0x62,$oam[3],$oam[4]),@('essence-2',0x7f,@($oam[8]),0x62,$oam[6],$oam[7]),
+        @('pedestal',0x7f,@(0),0x5b,0,4),
         @('glow',0x7f,@(3),0x5b,6,4),@('energy-bead',0x53,(0..15),0x6b,0,4),
         @('maku-leaf',0x48,@(0),0x51,22,0),@('leaf-sparkle',0x84,@(1),0x50,10,0))) {
         $part=$spec[0] -eq 'energy-bead';$kind=if($part){'part'}else{'interaction'}
@@ -102,7 +103,7 @@ for($index=0;$index -lt $parsed.Count;$index++) {
 $ops=[Collections.Generic.HashSet[string]]::new([string[]]@('jumptable_objectbyte','asm15','retscript','jumpifobjectbyteeq','showtext'))
 $branches=@(Read-AssemblyCutsceneCommands $path 'script4e25' $ops 'script4e83')
 $advice=@("# subid`tlinked`ttext-id`ttext-base64")
-foreach($subid in 0,1) {
+foreach($subid in 0,1,2) {
     $label='@outsideDungeon'+($subid+1)
     $branch=@($branches | Where-Object {$_.Label.EndsWith($label) -and $_.Opcode -eq 'asm15'})
     if($branch.Count -ne 1 -or $branch[0].Operands -notmatch '^scriptHelp.seasonsFunc_15_5735, <TX_(17[0-9a-f]{2})$') {

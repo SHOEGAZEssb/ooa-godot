@@ -3,15 +3,14 @@ namespace Oracles;
 
 internal sealed class SpikedBeetleRoomEntity
     : CombatEnemyRoomEntityAdapter<SpikedBeetleCharacter>,
-        IFixedRoomEntity, IShovelHittableRoomEntity,
+        IFixedRoomEntity, IScreenTransitionPreloadRoomEntity, IShovelHittableRoomEntity,
         IItemCollisionHittableRoomEntity,
         ISwordAttackerKnockbackRoomEntity
 {
     private readonly Action<int> _soundRequested;
 
-    // spikedBeetle.s changes enemyCollisionMode while overturned; its
-    // ENEMYCOLLISION_SPIKED_BEETLE_FLIPPED $51 mouth row is not edible.
-    public override int DimitriCollisionMode => Entity.FlippedCollision ? EnemyCollisionMode.SpikedBeetleFlipped : base.DimitriCollisionMode;
+    // enemyCode14 switches to ENEMYCOLLISION_SPIKED_BEETLE_FLIPPED until recovery.
+    public override int DimitriCollisionMode => Entity.FlippedCollision ? Entity.FlippedCollisionMode : base.DimitriCollisionMode;
 
     public SpikedBeetleRoomEntity(
         SpikedBeetleCharacter beetle,
@@ -32,6 +31,14 @@ internal sealed class SpikedBeetleRoomEntity
             collisionZ: () => beetle.ZHigh)
     {
         _soundRequested = soundRequested;
+    }
+
+    public bool RequiresFirstScrollUpdate => Entity.InitializationPending;
+
+    public ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)
+    {
+        Entity.InitializeState();
+        return ScreenTransitionPresentation.Visible;
     }
 
     public void UpdateFrame(

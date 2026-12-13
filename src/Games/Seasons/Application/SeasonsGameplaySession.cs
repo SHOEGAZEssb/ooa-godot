@@ -232,6 +232,12 @@ internal partial class SeasonsGameplaySession : GameplaySceneGraph, IGameplayObj
     bool IGameplayObjectPhases.HandleSpecialLinkUpdate()
     {
         if (Transitions.ScrollActive) return true;
+        if (Link.TrampolineActive && !Transitions.IsTransitioning)
+        {
+            Link.AdvanceTrampoline((int)Transitions.WorldToGameplayScreen(Link.Position).Y, Transitions.LaunchToFloorAbove,
+                frames => Entities.BeginScreenShake(frames));
+            return true;
+        }
         if (Opening?.NativeLink.Active != true) return _arrivalInitializing;
         Opening.NativeLink.AdvanceFrame();
         return true;

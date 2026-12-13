@@ -1,0 +1,57 @@
+namespace Oracles;
+
+internal sealed class CommonEnemyMotion
+{
+    internal static CommonEnemyMotion Shared { get; } = LoadShared();
+    internal ArmMimicBehaviorProfile ArmMimic { get; }
+    internal MoldormBehaviorProfile Moldorm { get; }
+    internal WhispBehaviorProfile Whisp { get; }
+    internal PeahatBehaviorProfile Peahat { get; }
+
+    private static CommonEnemyMotion LoadShared()
+    {
+        var groups = EnemyBehaviorTables.ReadGroups(OracleAssetPack.CommonRoot + "metadata/enemy_motion.tsv", out _);
+        var motion = new CommonEnemyMotion(groups);
+        if (groups.Count != 0) throw new InvalidOperationException("Unclaimed common enemy movement tables.");
+        return motion;
+    }
+
+    internal CommonEnemyMotion(Dictionary<(string Owner, string Table), List<EnemyBehaviorPair>> groups)
+    {
+        var values = EnemyBehaviorTables.TakeValues(groups, "arm-mimic", "state-profile", 5);
+        ArmMimic = new(
+            values[0].Value,
+            values[1].Value,
+            values[2].Value,
+            values[3].Value,
+            values[4].Value,
+            values);
+        values = EnemyBehaviorTables.TakeValues(groups, "moldorm", "state-profile", 10);
+        Moldorm = new(
+            values[0].Value,
+            values[1].Value,
+            values[2].Value,
+            values[3].Value,
+            values[4].Value,
+            values[5].Value,
+            values[6].Value,
+            values[7].Value,
+            values[8].Value,
+            values[9].Value,
+            values);
+        values = EnemyBehaviorTables.TakeValues(groups, "whisp", "state-profile", 1);
+        Whisp = new(values[0].Value, values);
+        values = EnemyBehaviorTables.TakeValues(groups, "peahat", "state-profile", 12);
+        Peahat = new(
+            values[0].Value,
+            values[1].Value,
+            values[2].Value,
+            values[3].Value,
+            Array.ConvertAll(
+                values[4..],
+                static value => value.Value),
+            values,
+            EnemyBehaviorTables.TakeValues(groups, "peahat", "speeds", 9),
+            EnemyBehaviorTables.TakeValues(groups, "peahat", "animation-frequencies", 8));
+    }
+}

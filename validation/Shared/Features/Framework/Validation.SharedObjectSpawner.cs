@@ -24,6 +24,11 @@ public sealed partial class ValidationRoot
             var native = new EnemyHandlerRegistry(rooms.AssetRoot).Handlers.ToArray();
             var preview = new DebugObjectPreview(rooms.AssetRoot);
             foreach (var (id, subId, kind, mode) in new[] {
+                (EnemyId.SpikedBeetle, 0, EnemyHandlerKind.SpikedBeetle, 0x97),
+                (EnemyId.Whisp, 0, EnemyHandlerKind.Whisp, 0x9b),
+                (EnemyId.Peahat, 0, EnemyHandlerKind.Peahat, 0xd5),
+                (EnemyId.ArmMimic, 0, EnemyHandlerKind.ArmMimic, 0xb7),
+                (EnemyId.Moldorm, 0, EnemyHandlerKind.Moldorm, 0xb8),
                 (0x25, 0, EnemyHandlerKind.GopongaFlower, 0xa3), (0x30, 0, EnemyHandlerKind.Tektite, 0x91),
                 (0x30, 1, EnemyHandlerKind.Tektite, 0x91), (0x3a, 0, EnemyHandlerKind.WaterTektite, 0x90),
                 (0x45, 0, EnemyHandlerKind.Pincer, 0x32) })
@@ -34,7 +39,9 @@ public sealed partial class ValidationRoot
                     preview.GetTexture(entry, false) is null,
                     $"Seasons debug enemy ${id:x2}:${subId:x2} requires its native handler, collision mode and preview.");
             }
-            FailIf(native.Length != 163 || native.Count(entry => entry.Classification == EnemyHandlerClassification.Unimplemented) != 96 ||
+            FailIf(native.Length != 164 || native.Count(entry => entry.Classification == EnemyHandlerClassification.Unimplemented) != 89 ||
+                native.Single(entry => entry.Id == SeasonsEnemyId.Omuai) is not { Handler: EnemyHandlerKind.Omuai, CollisionMode: 0x42, SupportsStandaloneConstruction: false } ||
+                native.Single(entry => entry.Id == SeasonsEnemyId.Mothula) is not { Handler: EnemyHandlerKind.Mothula, CollisionMode: 0xca, SupportsStandaloneConstruction: false } ||
                 native.Where(entry => entry.Id == 0x45 && entry.SubId != 0).Any(entry =>
                     entry.Handler != EnemyHandlerKind.Pincer || entry.SupportsStandaloneConstruction) ||
                 native.Where(entry => entry.Classification == EnemyHandlerClassification.Unimplemented)
@@ -54,7 +61,7 @@ public sealed partial class ValidationRoot
                 native.Where(entry=>entry.Id==0x35).Any(entry=>entry.SubId is <0 or >2||entry.Handler!=EnemyHandlerKind.Floormaster||entry.CollisionMode!=0x24||!entry.SupportsStandaloneConstruction) ||
                 native.Where(entry=>entry.Id==0x70).Any(entry=>entry.SubId is not (0 or 1)||entry.Handler!=EnemyHandlerKind.BrotherGoriyas||entry.CollisionMode!=0x41||!entry.SupportsStandaloneConstruction) ||
                 native.Single(entry=>entry.Id==0x0a) is not {Handler:EnemyHandlerKind.BoomerangMoblin,SubId:0,CollisionMode:0x91,SupportsStandaloneConstruction:true} ||
-                native.Where(entry=>entry.Id==0x0e).Any(entry=>entry.SubId is not (0 or 1 or 2 or 5) || entry.Handler!=EnemyHandlerKind.BladeTrap || entry.CollisionMode!=0x93 || !entry.SupportsStandaloneConstruction) ||
+                native.Where(entry=>entry.Id==0x0e).Any(entry=>entry.SubId is not (0 or 1 or 2 or 3 or 5) || entry.Handler!=EnemyHandlerKind.BladeTrap || entry.CollisionMode!=0x93 || !entry.SupportsStandaloneConstruction) ||
                 native.Single(entry => entry.Id == 0x31) is not {Handler:EnemyHandlerKind.Stalfos,SubId:0,CollisionMode:0xa8,SupportsStandaloneConstruction:true} ||
                 native.Single(entry => entry.Id == 0x08) is not {Handler:EnemyHandlerKind.RiverZora,CollisionMode:0x0f,SupportsStandaloneConstruction:true} ||
                 native.Single(entry => entry.Id == EnemyId.Buzzblob) is not { Handler: EnemyHandlerKind.BuzzBlob, CollisionMode: 0x9a, SupportsStandaloneConstruction: true } ||

@@ -11,10 +11,7 @@ internal sealed class DodongoData
     internal int[] ProjectileOffsets { get; }
     internal IReadOnlyDictionary<int, Color[]> Palette { get; }
     internal AnimatedPartDatabase Fireball { get; }
-    internal BraceletGrabGeometry Grab { get; }
-    internal BraceletWeightDatabase Weights { get; }
-    internal BraceletDatabaseRecord Bracelet { get; }
-    internal BombRecord Bomb { get; }
+
 
     internal DodongoData(string root)
     {
@@ -44,9 +41,6 @@ internal sealed class DodongoData
             new Color((value & 31)/31f, ((value >> 5) & 31)/31f, ((value >> 10) & 31)/31f)).ToArray() };
         if (profiles.Count != 0) throw new InvalidOperationException($"{table.Path}: unknown Dodongo profile.");
         Fireball = AnimatedPartDatabase.DodongoFireball(root);
-        Grab = new(root);
-        Weights = new(root);
-        Bracelet = new BraceletDatabase(root).Data;
-        Bomb = new BombDatabase(root).Data;
+
     }
 }

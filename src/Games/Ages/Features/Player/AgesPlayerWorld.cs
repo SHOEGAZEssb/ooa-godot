@@ -133,8 +133,6 @@ public sealed class AgesPlayerWorld : PlayerWorld, IPlayerWorld
     }
     protected override bool UpdateNativeTileContact(byte handler,Vector2 position,Vector2I facing,Vector2 input) =>
         _keyholes.UpdatePushAttempt(position,facing,input);
-    public void BeginFallDownHoleWarp(Player player, int packedPosition) =>
-        _transitions.ApplyDungeonHoleWarp(player, packedPosition);
     public override bool CheckTileWarp(Player player) => !RidingObject && base.CheckTileWarp(player);
     public void CheckRoomExit(Player player)
     {

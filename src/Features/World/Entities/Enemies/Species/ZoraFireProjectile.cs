@@ -12,6 +12,7 @@ internal sealed partial class ZoraFireProjectile : TransitionOffsetNode2D
     private bool _pendingCollision;
     private OracleObjectPosition _position;
     private readonly RingDamageSource _damageSource;
+    internal int ZHigh { get; }
     internal int PartId { get; }
     internal int SubId { get; }
     internal void ClearHealthAndCollision() => _healthCleared = true;
@@ -31,6 +32,8 @@ internal sealed partial class ZoraFireProjectile : TransitionOffsetNode2D
             throw new ArgumentException("Fire projectile and runtime must use the selected native pack.");
         _memory = memory;
         if (spawn.PartId is not (Oracles.PartId.ZoraFire or Oracles.PartId.GopongaProjectile)) throw new ArgumentOutOfRangeException(nameof(spawn), "Expected PART $19 or $31.");
+        Angle = spawn.Angle;
+        ZHigh = spawn.ZHigh;
         PartId = spawn.PartId;
         SubId = spawn.SubId;
         _damageSource = PartId == Oracles.PartId.ZoraFire ? RingDamageSource.ZoraFire : RingDamageSource.Generic;
@@ -79,7 +82,8 @@ internal sealed partial class ZoraFireProjectile : TransitionOffsetNode2D
         if ((frame.Counter & 3) == 0) _palette ^= 7;
         _position = NativeObjectMovement.ApplySpeed(_memory, _position, _data.Speed, Angle);
         Position = _position.PixelPosition;
-        Vector2 screen = _worldToScreen(Position) - Vector2.Down * OracleRoomData.StatusBarHeight;
+        // RoomEntityManager.ToScreen already returns gameplay-field coordinates.
+        Vector2 screen = _worldToScreen(Position);
         if (!OracleObjectMath.IsInsideOriginalScreenBoundary(screen))
         {
             Finished = true;
@@ -93,12 +97,12 @@ internal sealed partial class ZoraFireProjectile : TransitionOffsetNode2D
     public override void _Draw()
     {
         if (!Finished) DrawTexture(_animation.CurrentTextureForPalette(_palette),
-            new Vector2(-16, -16) + TransitionDrawOffset);
+            new Vector2(-16, -16 + ZHigh) + TransitionDrawOffset);
     }
 
     internal void HandleLinkContact(Player player)
     {
-        if (State == 0 || Finished || _healthCleared || _pendingCollision || !player.EnemyContactHeightOverlaps(0)) return;
+        if (State == 0 || Finished || _healthCleared || _pendingCollision || !player.EnemyContactHeightOverlaps(ZHigh)) return;
         // Both partActiveCollisions rows are $0d: Link, L2 and L3 shield.
         if (player.CanAcceptShieldCollision && player.TryBlockWithShield(CollisionBounds, minimumLevel: 2))
         {
@@ -106,7 +110,7 @@ internal sealed partial class ZoraFireProjectile : TransitionOffsetNode2D
             return;
         }
         if (!player.PatchCollisionsEnabled || player.InvincibilityFrames != 0 ||
-            !player.OverlapsEnemyCollision(CollisionBounds)) return;
+            !player.OverlapsEnemyCollision(CollisionBounds, ZHigh)) return;
         if (RingEffects.PreventsDamage(player.Inventory, _damageSource))
             _healthCleared = true; // collisionEffect3c destroys $19 for Blue Holy Ring.
         else if (player.ApplyEnemyContactDamage(Position, _data.Damage, _damageSource))
@@ -114,4 +118,4 @@ internal sealed partial class ZoraFireProjectile : TransitionOffsetNode2D
     }
 }
 
-internal sealed record ZoraFireSpawn(Vector2 Position, int PartId = Oracles.PartId.ZoraFire, int SubId = 0) : RoomEntitySpawn;
+internal sealed record ZoraFireSpawn(Vector2 Position, int PartId = Oracles.PartId.ZoraFire, int SubId = 0, int ZHigh = 0, int Angle = 0) : RoomEntitySpawn;

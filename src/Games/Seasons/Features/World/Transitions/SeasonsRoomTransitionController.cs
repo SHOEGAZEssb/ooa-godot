@@ -5,11 +5,13 @@ internal sealed partial class SeasonsRoomTransitionController : RoomTransitionCo
 {
     private readonly SeasonsWorldData _data;
     private protected override bool IsFallingArrival(WarpTransitionHandler handler) =>
-        handler == WarpTransitionHandler.HollyFall || base.IsFallingArrival(handler);
+        handler is WarpTransitionHandler.HollyFall or WarpTransitionHandler.Trampoline || base.IsFallingArrival(handler);
 
     // link.s:warpTransition7. warpVar1 and warpVar2 alias Link.substate and counter1.
     private protected override bool AdvanceDestinationFall(bool initializing)
     {
+        if (_warps.HandlerFor(_pendingWarp.DestinationTransition) == WarpTransitionHandler.Trampoline)
+            return _player.AdvanceTrampolineArrival(initializing);
         if (_warps.HandlerFor(_pendingWarp.DestinationTransition) != WarpTransitionHandler.HollyFall)
             return base.AdvanceDestinationFall(initializing);
 
@@ -61,6 +63,16 @@ internal sealed partial class SeasonsRoomTransitionController : RoomTransitionCo
                 return true;
             default: throw new InvalidOperationException($"warpTransition7: unexpected Link substate ${state:x2}.");
         }
+    }
+
+    internal void LaunchToFloorAbove()
+    {
+        const int fromTrampoline = 0x06;
+        var room = _rooms.CurrentRoom;
+        int packed = room.GetPackedPosition(_player.Position);
+        var destination = _rooms.DungeonMaps.DungeonStairDestination(_rooms.CurrentDungeonIndex, room.Id, 1);
+        BeginWarp(_player, new Warp(room.Group, room.Id, packed, 0, WarpSourceTransition.FadeOut,
+            room.Group, destination.Room, packed, 0, fromTrampoline, DirectFadeOut:true), false);
     }
 
     internal void BeginSeasonChange(Player player)

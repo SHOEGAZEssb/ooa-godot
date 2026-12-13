@@ -86,6 +86,11 @@ public partial class Player
 				: NormalZIndex;
 	}
 
+	// Both the falling sprite and the ceiling-hit pose use Link.zh.
+	internal float BodyDrawOffsetY => _world.RaisedFloorOffset + (_roomWarpFallActive
+		? RoomWarpFallZ
+		: _activeTransformation != 0 ? unchecked((sbyte)ObjectZHigh) : _cutsceneDrawZFixed / 256.0f);
+
 	public override void _Draw()
 	{
 		if (_world is null) return;
@@ -99,8 +104,7 @@ public partial class Player
 			switch (pass)
 			{
 				case PlayerGroundDrawPass.Body:
-					float bodyZ = _activeTransformation != 0 ? unchecked((sbyte)ObjectZHigh) : _cutsceneDrawZFixed / 256.0f;
-					DrawSetTransform(new Vector2(0, bodyZ + _world.RaisedFloorOffset));
+					DrawSetTransform(new Vector2(0, BodyDrawOffsetY));
 					DrawBody();
 					DrawSetTransform(Vector2.Zero);
 					break;
@@ -143,7 +147,7 @@ public partial class Player
 			_newGameFallRenderer.DrawRelativeFrame(
 				this,
 				_newGameFallFrames[_roomWarpFallFrame],
-				_roomWarpFallZFixed >> 8);
+				z: 0);
 		}
 		else if (_newGameSlowFalling &&
 			_newGameFallRenderer is not null && _newGameFallFrames is not null)

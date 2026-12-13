@@ -1,7 +1,7 @@
 # INTERAC $79 selects a two-byte command stream via dungeon, then subid >> 3.
 foreach ($pack in @(
     @{Name='ages'; Bytes=$romBytes; Symbols=$agesSymbols; Root=$destination; Dungeons=@(0,1,2,3,4)},
-    @{Name='seasons'; Bytes=$seasonsRomBytes; Symbols=$seasonsSymbols; Root=(Split-Path $previewDestination -Parent); Dungeons=@(2)}
+    @{Name='seasons'; Bytes=$seasonsRomBytes; Symbols=$seasonsSymbols; Root=(Split-Path $previewDestination -Parent); Dungeons=@(2,3)}
 )) {
     $scriptRows = @("# dungeon`tscript`tcommands`tsource")
     $directory = Read-MenuRomBytes $pack 'movingPlatform_scriptTable' 18
@@ -15,7 +15,7 @@ foreach ($pack in @(
         $aliases = @($pack.Symbols.Keys | Where-Object { $_ -match '^movingPlatform_scriptTable@dungeon[0-9a-f]{2}$' -and $pack.Symbols[$_] -eq $address })
         $labels = @(foreach ($alias in $aliases) { $pack.Symbols.Keys | Where-Object { $_ -match ("^" + $alias + '@platform[0-9]+$') } })
         $labels = @($labels | Sort-Object { $pack.Symbols[$_] })
-        $expected = if ($pack.Name -eq 'seasons') {7} elseif ($dungeon -lt 2) {2} else {6}
+        $expected = if ($pack.Name -eq 'seasons' -and $dungeon -eq 3) {3} elseif ($pack.Name -eq 'seasons') {7} elseif ($dungeon -lt 2) {2} else {6}
         if ($labels.Count -ne $expected) { throw "${table}: expected $expected platform programs." }
         $pointers = Read-MenuRomBytes $pack $table ($expected * 2)
         for ($index = 0; $index -lt $labels.Count; $index++) {

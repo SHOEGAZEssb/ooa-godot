@@ -2205,7 +2205,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
         KingMoblinBombSpawn bomb => CreateKingMoblinBomb(bomb),
         KingMoblinExplosionSpawn explosion => CreateInteractionExplosion(new InteractionExplosionSpawn(explosion.Position,0,Resources.Patch.ExplosionVisual,Var03:0)),
         EyesoarChildSpawn child => new EyesoarRoomEntity(child.Spawner.CreateChild(child.Index)),
-        MoldormChildSpawn child => child.Spawner.CreateChild(child.SubId),
+
         EyesoarSpawnEffectSpawn effect => new FixedEffectRoomEntityAdapter<EyesoarSpawnEffect>(effect.Effect, NativeObjectPool.Interaction),
         BlueStalfosProjectileSpawn shot => CreateBlueStalfosProjectile(shot, room),
         RamrockPartSpawn part => CreateRamrockPart(part),

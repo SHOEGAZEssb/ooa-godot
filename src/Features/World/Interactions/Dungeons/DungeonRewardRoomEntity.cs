@@ -16,6 +16,8 @@ internal sealed partial class DungeonRewardRoomEntity : Node2D,
     private readonly Action _enableLinkCollisionsAndMenu;
     private readonly Action? _spawnMinibossPortal;
     private readonly Func<GroundTreasureGrantRequest, bool>? _trySpawnTreasure;
+    private readonly Action? _stairsPuff, _placeStairs;
+    private const int BossStairsWait = 60;
     private int _minibossScriptStep;
     private int _bossScriptStep;
     private int _counter = -1;
@@ -46,7 +48,8 @@ internal sealed partial class DungeonRewardRoomEntity : Node2D,
         GroundTreasureGrantRequest? treasure,
         Action enableLinkCollisionsAndMenu, Action? spawnMinibossPortal = null,
         Func<GroundTreasureGrantRequest, bool>? trySpawnTreasure = null,
-        Func<bool>? scriptTextActive = null)
+        Func<bool>? scriptTextActive = null,
+        Action? stairsPuff = null, Action? placeStairs = null)
     {
         _record = record;
         _data = data;
@@ -58,6 +61,8 @@ internal sealed partial class DungeonRewardRoomEntity : Node2D,
         _spawnMinibossPortal = spawnMinibossPortal;
         _trySpawnTreasure = trySpawnTreasure;
         _scriptTextActive = scriptTextActive;
+        _stairsPuff = stairsPuff;
+        _placeStairs = placeStairs;
         if (record.Kind == DungeonObjectKind.EnemySmallKey)
         {
             _smallKeyScript = new(new EnemySmallKeyScriptHost(this));
@@ -140,6 +145,17 @@ internal sealed partial class DungeonRewardRoomEntity : Node2D,
                 case 1: // checknoenemies yields even when the count reaches 0.
                     if (_enemyCount() == 0) _bossScriptStep++;
                     return;
+                case 2 when _placeStairs is not null:
+                    // poisonMothsLairScript_bossDeath. Mothula owns both room flags.
+                    if (_counter < 0) { _counter = BossStairsWait; return; }
+                    if (_counter > 0)
+                    {
+                        if (--_counter == 0) _stairsPuff!();
+                        return;
+                    }
+                    _placeStairs();
+                    _bossScriptStep++;
+                    return;
                 case 2: // orroomflag $80
                     _save?.SetRoomFlag(_record.Group,_record.Room,OracleSaveData.RoomFlag80);
                     _bossScriptStep++; return;
@@ -173,7 +189,19 @@ internal sealed partial class DungeonRewardRoomEntity : Node2D,
                     _minibossScriptStep++; return;
                 case 3: // spawninteraction $7e, then yield even on failure
                     if (--_counter != 0) return;
-                    _spawnMinibossPortal!(); _minibossScriptStep++; return;
+                    if (_placeStairs is not null)
+                    {
+                        _stairsPuff!();
+                        _minibossScriptStep = 5;
+                        return;
+                    }
+                    goto case 6;
+                case 5:
+                    _placeStairs!();
+                    _minibossScriptStep++;
+                    return;
+                case 6:
+                    _spawnMinibossPortal!(); _minibossScriptStep = 4; return;
                 case 4: // writememory wDisableLinkCollisionsAndMenu,$00; scriptend
                     _enableLinkCollisionsAndMenu(); Finished = true; return;
                 default: throw new InvalidOperationException("Invalid miniboss reward script position.");

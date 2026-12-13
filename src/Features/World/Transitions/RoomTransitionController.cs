@@ -342,8 +342,12 @@ public class RoomTransitionController : IDisposable
 		else
 			_deathRespawnPoints.RecordRoomInitialization(
 				PackedPositionCenter(warp.DestinationPosition), facing: 0);
-		// bank1.loadingRoom leaves bit $02 set through destination state0.
-		_entities.RuntimeState.SetField("wScrollMode", 2);
+		// bank1.loadingRoom sets $02 for the column reveal. Faded loads
+		// (cutscene03/05) retain RoomSession.Load's $01 through initializeRoom,
+		// so enemyBoss_initializeRoom does not request a forced entrance walk.
+		const byte columnRevealScrollMode = 0x02;
+		if (_roomLoadColumnReveal)
+			_entities.RuntimeState.SetField("wScrollMode", columnRevealScrollMode);
 		_entities.LoadRoom(
 			_rooms.ActiveGroup, room,
 			EnemyPlacementContext.FromWarpDestination(warp.DestinationPosition),

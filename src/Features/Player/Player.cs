@@ -1123,6 +1123,7 @@ public partial class Player : Node2D
 		if (!_roomWarpFallActive || _newGameFallFrames is null)
 			return true;
 
+		if (_trampolinePhase == TrampolinePhase.Rebound) return AdvanceTrampolineRebound();
 		if (_roomWarpFallCollapsed)
 		{
 			_roomWarpFallCollapsedCounter--;
@@ -1136,14 +1137,7 @@ public partial class Player : Node2D
 		}
 
 		// warpTransition5_01 animates before objectUpdateSpeedZ_paramC.
-		_roomWarpFallFrameTicks--;
-		if (_roomWarpFallFrameTicks <= 0)
-		{
-			_roomWarpFallFrame =
-				(_roomWarpFallFrame + 1) % _newGameFallFrames.Length;
-			_roomWarpFallFrameTicks =
-				_newGameFallFrames[_roomWarpFallFrame].Duration;
-		}
+		AdvanceRoomWarpFallAnimation();
 		if (OracleObjectMath.UpdateSpeedZ(
 				ref _roomWarpFallZFixed,
 				ref _roomWarpFallSpeedZ,
@@ -1154,7 +1148,7 @@ public partial class Player : Node2D
 				var terrain = _world.GetTerrainAtPosition(_precisePosition);
 				if (terrain.Tile == _linkItems.FallTrampolineTile &&
 					(_world.ActiveRoomGroup & _linkItems.FallTrampolineGroupMask) == _linkItems.FallTrampolineGroupValue)
-					throw new NotSupportedException("link.s:warpTransition5_01@trampoline requires bounceLinkOffTrampolineAfterFalling, which is not bound.");
+					return BeginTrampolineRebound();
 				if (terrain.NativeHazardFlags != 0)
 				{
 					EndRoomWarpFall();
@@ -1171,6 +1165,19 @@ public partial class Player : Node2D
 		return false;
 	}
 
+	private void AdvanceRoomWarpFallAnimation()
+	{
+		if (_newGameFallFrames is null) return;
+		_roomWarpFallFrameTicks--;
+		if (_roomWarpFallFrameTicks <= 0)
+		{
+			_roomWarpFallFrame =
+				(_roomWarpFallFrame + 1) % _newGameFallFrames.Length;
+			_roomWarpFallFrameTicks =
+				_newGameFallFrames[_roomWarpFallFrame].Duration;
+		}
+	}
+
 	internal void EndRoomWarpFall()
 	{
 		_roomWarpFallFrame = 0;
@@ -1179,6 +1186,7 @@ public partial class Player : Node2D
 		_roomWarpFallSpeedZ = 0;
 		_roomWarpFallCollapsedCounter = 0;
 		_roomWarpFallActive = false;
+		_trampolinePhase = TrampolinePhase.None;
 		_roomWarpFallCollapsed = false;
 		QueueRedraw();
 	}

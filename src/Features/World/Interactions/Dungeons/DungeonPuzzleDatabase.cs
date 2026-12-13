@@ -36,6 +36,7 @@ internal class DungeonPuzzleDatabase
     internal int EnemyStairTile(int sourceTile) => PuzzleConstant($"enemy-stair-tile-{sourceTile-0x40}");
     internal int DoorAngle(int subId) => subId switch
     {
+        0 => 0x10, // doorOpenerScript with angle ANGLE_DOWN (D3 essence shutter).
         >=0x04 and <=0x0b => 0x10+(subId&3)*2,
         >=0x10 and <=0x17 => PuzzleConstant($"door-angle-{subId:x2}"),
         _ => throw new ArgumentOutOfRangeException(nameof(subId),$"Unsupported INTERAC$1e shutter subid${subId:x2}.")

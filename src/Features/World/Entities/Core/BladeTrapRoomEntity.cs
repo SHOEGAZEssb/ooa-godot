@@ -14,7 +14,7 @@ internal sealed class BladeTrapRoomEntity : CombatEnemyRoomEntityAdapter<BladeTr
             trap.TakeSwordHit, trap.TakeBurnHit, (_, _) => { }, sound, acceptedHitSound: 0)) => _sound = sound;
 
     public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns) =>
-        Entity.UpdateFrame(Entity.Record.SubId == 5 ? frame.LinkTarget ?? frame.Player.EnemyContactPosition : frame.Player.Position);
+        Entity.UpdateFrame(Entity.Record.SubId == 5 ? frame.LinkTarget ?? frame.Player.EnemyContactPosition : frame.Player.Position, frame.Counter);
 
     public bool UpdatesDuringDialogue => Entity.State == BladeTrapState.Uninitialized;
     public bool UpdatesDuringRoomEntityFreeze => Entity.State == BladeTrapState.Uninitialized;

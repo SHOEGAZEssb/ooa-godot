@@ -174,6 +174,8 @@ internal sealed class EnemyHandlerRegistry
         "brother-goriyas" => EnemyHandlerKind.BrotherGoriyas,
         "facade" => EnemyHandlerKind.Facade,
         "dodongo" => EnemyHandlerKind.Dodongo,
+        "omuai" => EnemyHandlerKind.Omuai,
+        "mothula" => EnemyHandlerKind.Mothula,
         "leever" => EnemyHandlerKind.Leever,
         "arrow-moblin" or "masked-moblin" => EnemyHandlerKind.ArrowMoblin,
         "arrow-darknut" => EnemyHandlerKind.ArrowDarknut,
@@ -281,7 +283,9 @@ internal sealed record EnemyHandlerDescriptor(
             EnemyHandlerKind.BabyCucco or EnemyHandlerKind.Cucco);
 
     internal bool CompletesDungeonEnemyCount => SupportsOrderedConstruction;
-    internal bool SupportsStandaloneConstruction => SupportsOrderedConstruction && Handler!=EnemyHandlerKind.Aquamentus &&
+    internal bool SupportsStandaloneConstruction => SupportsOrderedConstruction &&
+        // Omuai reserves large-room pool tiles and Mothula owns both dungeon floors' defeat flags.
+        Handler is not (EnemyHandlerKind.Aquamentus or EnemyHandlerKind.Omuai or EnemyHandlerKind.Mothula) &&
         (Handler != EnemyHandlerKind.Pincer || SubId == PincerCharacter.Spawner) &&
         (SupportsCombatSource || Handler is EnemyHandlerKind.TargetCartCrystal or EnemyHandlerKind.GreatFairy or EnemyHandlerKind.Beamos);
 
@@ -360,6 +364,8 @@ internal enum EnemyHandlerKind
     BrotherGoriyas,
     Facade,
     Dodongo,
+    Omuai,
+    Mothula,
     Leever,
     ArrowMoblin,
     ArrowDarknut,

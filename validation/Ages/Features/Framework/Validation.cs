@@ -485,6 +485,16 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSeasonsMakuGate, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsGnarledKeyholeRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsGnarledEntranceWarp, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsPoisonMothRooms, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsPoisonMothKeys, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsPoisonMothFlightRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsPoisonMothFeather, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsPoisonMothPuzzles, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsPoisonMothOmuai, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsPoisonMothOmuaiReturnRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsPoisonMothBoss, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsPoisonMothTrampoline, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsPoisonMothReturn, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsSnakesRemainsEntranceRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsSnakesRemainsExteriorEnemiesRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsNonDungeonEnemyPlacementRom, requiresRom: true, usesAgesFixture: false);
@@ -620,6 +630,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSharedTektitesAndFlowersRom, requiresRom: true);
         RunIsolatedValidation(ValidateSharedFlowerScrollRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedFlowerSwordRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedSpikedBeetleRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedPincerMysterySeedRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateGiantBladeTrapRom, requiresRom: true);
         RunIsolatedValidation(ValidateBubbleRom, requiresRom: true);
@@ -1545,7 +1556,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateRoom465PolsVoices);
         RunIsolatedValidation(ValidateRoom462Moldorms);
         RunIsolatedValidation(ValidateHardhatAndSpinyBeetles);
-        RunIsolatedValidation(ValidateSpikedBeetles);
+        RunIsolatedValidation(ValidateSpikedBeetles, requiresRom: true);
         RunIsolatedValidation(ValidateKeese);
         RunIsolatedValidation(ValidatePeahat);
         RunIsolatedValidation(ValidateTektiteSourceBehavior);

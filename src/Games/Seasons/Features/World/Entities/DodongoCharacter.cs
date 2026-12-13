@@ -1,23 +1,23 @@
 namespace Oracles;
 
-internal sealed partial class DodongoCharacter : EnemyCharacter
+internal sealed partial class DodongoCharacter : CarryableBossCharacter
 {
+    private const int DropGravity = 0x20;
     private readonly DodongoData _data;
     private readonly RoomEntityManager _world;
     private readonly OracleRoomData _room;
     private bool _collision, _dying;
-    private int _slimming, _lastLinkDirection, _attackIndex, _speed, _z, _speedZ;
-    internal int State { get; private set; }
-    internal int Substate { get; private set; }
+    private int _slimming, _lastLinkDirection, _attackIndex, _speed, _speedZ;
+    internal override bool Grabbable => State == 13;
+    internal override int Weight => 2;
     internal int Angle { get; private set; }
     internal int Direction { get; private set; }
     internal int Counter { get; private set; }
     internal int Counter2 { get; private set; }
     internal int Lives { get; private set; }
-    internal int ZFixed => _z;
+
     internal override bool InitializationPending => State == 0;
     internal override bool CollisionEnabled => _collision && Health > 0 && base.CollisionEnabled;
-    protected override Vector2 AnimationDrawOffset => base.AnimationDrawOffset + Vector2.Down * (_z >> 8);
 
     internal DodongoCharacter(ImportedEnemyDefinition record, Vector2 position, RoomEntityManager world,
         OracleRoomData room, DodongoData data)
@@ -34,7 +34,7 @@ internal sealed partial class DodongoCharacter : EnemyCharacter
     internal override bool TakeSwordHit(Vector2 origin, int damage) => false;
     internal override bool TakeBurnHit(int damage) => false;
 
-    internal void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns, Action publish, Action drop)
+    internal override void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns, Action publish, Action drop)
     {
         if (IsDead || BeginFrame()) return;
         if (Health == 0)
@@ -48,7 +48,7 @@ internal sealed partial class DodongoCharacter : EnemyCharacter
         {
             case 0:
                 _world.Random.Next(); // enemyStandardUpdate.var3d
-                if (!TrySpawnNativePart(new BossShadowSpawn(() => Position, () => _z >> 8, () => !IsDead, 2, 8), spawns)) return;
+                if (!TrySpawnNativePart(new BossShadowSpawn(() => Position, () => ZFixed >> 8, () => !IsDead, 2, 8), spawns)) return;
                 _world.RuntimeState.SetField("wEnemyIDToLoadExtraGfx", SeasonsEnemyId.Dodongo);
                 _world.InitializeBossRoom();
                 Lives = 4;
@@ -155,7 +155,7 @@ internal sealed partial class DodongoCharacter : EnemyCharacter
     }
 
     private bool CanWalk() => _room.GetMetatile((Position.Floor() + _data.WalkProbes[Angle >> 3]).PosMod(256)) is 0xa4 or >= 2 and <= 4;
-    private bool InSpikes() => _z >= 0 && _room.GetMetatile((Position.Floor() + Vector2.Down * 5).PosMod(256)) == 0x60;
+    private bool InSpikes() => ZFixed >= 0 && _room.GetMetatile((Position.Floor() + Vector2.Down * 5).PosMod(256)) == 0x60;
     private void Move() => Position = ApplyMovementSpeed(OracleObjectPosition.FromPixels(Position), _speed, Angle).PrecisePosition;
     private void DoubleAnimate() { AdvanceAnimation(); AdvanceAnimation(); }
     private int Stomp(int frame)
@@ -192,15 +192,7 @@ internal sealed partial class DodongoCharacter : EnemyCharacter
         Counter2 = _slimming < 7 ? _data.Slimming[_slimming] : 8;
         return false;
     }
-    internal void BeginGrab() { State = 2; Substate = 0; }
-    internal void Release(int angle) { Angle = angle; Substate = 2; }
-    internal void Land() => Substate = 3;
-    internal void CopyHeld(Vector2 xy, int z)
-    {
-        Position = xy.Floor() + Position - Position.Floor();
-        _z = (z << 8) | (_z & 255);
-        QueueRedraw();
-    }
+    internal override void Release(int angle) { Angle = angle; base.Release(angle); }
     private void UpdateGrabbed(RoomEntityFrame frame, Action drop)
     {
         int facing = CarriedObjectMotion.DirectionIndex(frame.Player.FacingVector) * 4;
@@ -236,7 +228,7 @@ internal sealed partial class DodongoCharacter : EnemyCharacter
                 if (!InSpikes()) return;
                 break;
             case 3:
-                if (!OracleObjectMath.UpdateSpeedZ(ref _z, ref _speedZ, 0x20)) return;
+                if (!UpdateHeight(ref _speedZ, DropGravity)) return;
                 if (!InSpikes()) { ResetMovement(); return; }
                 break;
             default: throw new InvalidOperationException($"dodongo.s: grab substate ${Substate:x2}.");

@@ -2661,40 +2661,6 @@ Add-EnemyBehaviorProfile 'stalfos' 'state-profile' `
     'object_code/common/enemies/stalfos.s:stalfos_moveInRandomAngle+subid02'
 
 
-$spikedBeetleCodeSource = Read-ImportText (
-    Join-Path $Disassembly 'object_code\common\enemies\spikedBeetle.s')
-if ($spikedBeetleCodeSource -notmatch
-        '(?ms)^@state_uninitialized:.*?call @setRandomAngleAndCounter1.*?' +
-        'ld a,SPEED_40.*?ecom_setSpeedAndState8AndVisible' -or
-    $spikedBeetleCodeSource -notmatch
-        '(?ms)^@state8:.*?ld b,\$08.*?objectCheckCenteredWithLink.*?' +
-        'ecom_applyVelocityForSideviewEnemyNoHoles' -or
-    $spikedBeetleCodeSource -notmatch
-        '(?ms)^@state9:.*?ecom_decCounter2.*?@incSpeed.*?' +
-        'ecom_applyVelocityForSideviewEnemyNoHoles.*?ld \(hl\),30' -or
-    $spikedBeetleCodeSource -notmatch
-        '(?ms)^@stateB:.*?ld \(hl\),SPEED_c0.*?' +
-        'ENEMYCOLLISION_SPIKED_BEETLE.*?inc \(hl\).*?-\$180.*?' +
-        'cp 60.*?and \$06' -or
-    $spikedBeetleCodeSource -notmatch
-        '(?ms)^@stateC:.*?ecom_applyVelocityForSideviewEnemyNoHoles.*?' +
-        'ld c,\$18.*?objectUpdateSpeedZ_paramC.*?ld b,\$10' -or
-    $spikedBeetleCodeSource -notmatch
-        '(?ms)^@setRandomAngleAndCounter1:.*?ldbc \$18,\$30.*?' +
-        'ecom_randomBitwiseAndBCE.*?add c' -or
-    $spikedBeetleCodeSource -notmatch
-        '(?ms)^@chargeLink:.*?ld \(hl\),\$09.*?' +
-        'ld \(hl\),150.*?ld \(hl\),SPEED_40' -or
-    $spikedBeetleCodeSource -notmatch
-        '(?ms)^@incSpeed:.*?and \$03.*?cp SPEED_180.*?' +
-        'add SPEED_20' -or
-    $spikedBeetleCodeSource -notmatch
-        '(?ms)^@knockback:.*?ld c,\$18.*?' +
-        'objectUpdateSpeedZAndBounce.*?ld b,SPEED_e0' -or
-    $spikedBeetleCodeSource -notmatch
-        '(?ms)ENEMYCOLLISION_SPIKED_BEETLE_FLIPPED.*?ld \(hl\),180') {
-    throw 'Spiked Beetle movement, combat, flip, or recovery path changed.'
-}
 if ($enemyCollisionTableSource -notmatch
         '(?ms); ENEMYCOLLISION_SPIKED_BEETLE \(0x18\).*?' +
         '\.db \$02 \$10 \$0f \$0f \$15 \$16 \$16 \$16 \$17 \$16' -or
@@ -2752,25 +2718,6 @@ Add-EnemyBehaviorPairTable `
     'armored-sword-attacker-knockback-frames' `
     $armoredLinkDamagePairs `
     $armoredLinkDamageSources
-$spikedBeetleShakeOffsets = @(
-    Read-EnemyBehaviorValues (
-        Get-AssemblyLabelBody $spikedBeetleCodeSource '@xOscillationOffsets'
-    ) $true)
-if ($spikedBeetleShakeOffsets.Count -ne 4 -or
-    -not [string]::Equals(
-        ($spikedBeetleShakeOffsets -join ','),
-        '1,-1,-1,1',
-        [StringComparison]::Ordinal)) {
-    throw 'Spiked Beetle X-oscillation table changed.'
-}
-Add-EnemyBehaviorValueTable 'spiked-beetle' 'shake-x-offsets' `
-    $spikedBeetleShakeOffsets `
-    'object_code/common/enemies/spikedBeetle.s:@xOscillationOffsets'
-Add-EnemyBehaviorProfile 'spiked-beetle' 'state-profile' `
-    @(0x0a, 8, 0x0a, 3, 0x05, 0x3c, 150, 30,
-      180, 60, 0x18, -0x180, 0x23, 0x1e, 16, 28) `
-    'object_code/common/enemies/spikedBeetle.s:state-entry-operands'
-
 $spinyBeetleCodeSource = Read-ImportText (
     Join-Path $Disassembly 'object_code\common\enemies\spinyBeetle.s')
 $bushOrRockCodeSource = Read-ImportText (
@@ -3581,8 +3528,8 @@ $beamBits = ((@(Read-AssemblyMacroInvocations (Join-Path $Disassembly 'data/ages
 if ($beamBits -notmatch '^[01]{32}$') { throw 'PART$1b active mask malformed.' }
 Add-EnemyBehaviorProfile 'lynel-beam' 'active-collisions' @($beamBits.ToCharArray() | ForEach-Object {[int]::Parse([string]$_)}) 'data/ages/partActiveCollisions.s:PART$1b'
 Add-EnemyBehaviorProfile 'lynel-beam' 'effects' @(0..31 | ForEach-Object {$enemyCollisionTableValues[0x6f*32+$_]}) 'data/ages/objectCollisionTable.s:mode$6f'
-if ($enemyBehaviorRows.Count -ne 2742) {
-    throw "Expected 2741 enemy behavior-table rows, got " +
+if ($enemyBehaviorRows.Count -ne 2722) {
+    throw "Expected 2721 enemy behavior-table rows, got " +
         "$($enemyBehaviorRows.Count - 1)."
 }
 Write-GeneratedTable(

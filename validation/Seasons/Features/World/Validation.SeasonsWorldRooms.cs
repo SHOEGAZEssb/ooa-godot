@@ -78,8 +78,8 @@ public sealed partial class ValidationRoot
                 session.Link.WarpTo(floor);
                 FailIf(session.Collision.Collides(floor), "Unavailable warp fixture must stand on real floor south of Vasu's doorway.");
                 byte[] disk = root.FileSlotSnapshot(0, OracleGame.Seasons);
-                // Custom WRAM renderer and an unbound destination handler.
-                foreach (var target in new[] { (Group: 3, Room: 0xa3, Position: 4, Mode: 6), (Group: 7, Room: 0xff, Position: 0x44, Mode: 4) })
+                // Slow fall requires its own sequence. Group $07:$ff uses a custom WRAM renderer.
+                foreach (var target in new[] { (Group: 3, Room: 0xa3, Position: 4, Mode: WarpDestinationTransition.SlowFall), (Group: 7, Room: 0xff, Position: 0x44, Mode: 4) })
                 for (int attempt = 0; attempt < 2; attempt++)
                 {
                     int rng = session.Random.Calls;

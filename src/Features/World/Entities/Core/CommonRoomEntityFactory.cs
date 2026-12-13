@@ -86,12 +86,14 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
             ()=>owner.SaveData?.HasRoomFlag(room.Group,room.Id,OracleSaveData.RoomFlagItem)==true,
             owner.IsScriptTextActive,owner.OnSoundRequested,()=>SetPuzzleTile(room,(byte)room.GetPackedPosition(new(source.X,source.Y)),ChestDatabase.ClosedTile));
 
-    internal DungeonRewardRoomEntity CreateMinibossReward(NativeObjectInstruction source,OracleRoomData room)=>
+    internal DungeonRewardRoomEntity CreateMinibossReward(NativeObjectInstruction source,OracleRoomData room, byte? stairs = null)=>
         new(new(room.Group,room.Id,source.Address,DungeonObjectKind.MinibossReward,source.Id,source.SubId,source.Y,source.X,
             DungeonObjectCondition.Always,source.Source),DungeonRewardDatabase.For(AssetRoot),owner.RuntimeState,owner.SaveData,()=>owner.RoomEnemyCount,
-            null,owner.EnableLinkCollisionsAndMenu,owner.TryCreateMinibossPortal,scriptTextActive:owner.IsScriptTextActive);
+            null,owner.EnableLinkCollisionsAndMenu,owner.TryCreateMinibossPortal,scriptTextActive:owner.IsScriptTextActive,
+            stairsPuff:()=>owner.TryCreatePuzzlePuff(new(source.X,source.Y)),
+            placeStairs:stairs is byte tile ? ()=>SetPuzzleTile(room,(byte)room.GetPackedPosition(new(source.X,source.Y)),tile) : null);
 
-    internal DungeonRewardRoomEntity CreateBossReward(NativeObjectInstruction source,OracleRoomData room, Vector2I heart)
+    internal DungeonRewardRoomEntity CreateBossReward(NativeObjectInstruction source,OracleRoomData room, Vector2I heart, byte? stairs = null)
     {
         var data=DungeonRewardDatabase.For(AssetRoot);
         var record=new DungeonObjectRecord(room.Group,room.Id,source.Address,DungeonObjectKind.BossReward,
@@ -99,7 +101,9 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
         var treasure=new GroundTreasureGrantRequest(room.Group,room.Id,source.Address,heart.Y,heart.X,"TREASURE_OBJECT_HEART_CONTAINER_00",source.Source)
         {SpawnMode=TreasureSpawnMode.Puff,GrabMode=TreasureGrabMode.TwoHands,SpawnDelayFrames=data.TreasurePuffWait,ExpectedTreasureId=0x2a,ExpectedSubId=0};
         return new(record,data,owner.RuntimeState,owner.SaveData,()=>owner.RoomEnemyCount,treasure,
-            owner.EnableLinkCollisionsAndMenu,trySpawnTreasure:owner.TryCreateGroundTreasure,scriptTextActive:owner.IsScriptTextActive);
+            owner.EnableLinkCollisionsAndMenu,trySpawnTreasure:owner.TryCreateGroundTreasure,scriptTextActive:owner.IsScriptTextActive,
+            stairsPuff:()=>owner.TryCreatePuzzlePuff(new(source.X,source.Y)),
+            placeStairs:stairs is byte tile ? ()=>SetPuzzleTile(room,(byte)room.GetPackedPosition(new(source.X,source.Y)),tile) : null);
     }
 
     internal IRoomEntity? TryCreateStreamInteraction(NativeObjectInstruction source, OracleRoomData room, EnemyPlacementContext placement,LightableTorchState torches) =>
@@ -129,7 +133,7 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
                 StreamMechanic(source,room,source.Y),room,torches,LightableTorchDatabase.For(AssetRoot),owner.TryCreateLightableTorch),
             {Id:InteractionId.CreateObjectAtEachTileIndex,SubId:4,Y:0x0f} =>
                 new RespawnableBushScannerRoomEntity(StreamMechanic(source,room,source.Y),room),
-            { Id:InteractionId.DoorController, SubId:>=4 and <=0x0b or >=0x14 and <=0x17 } => new DungeonDoorRoomEntity(
+            { Id:InteractionId.DoorController, SubId:0 or >=4 and <=0x0b or >=0x14 and <=0x17 } => new DungeonDoorRoomEntity(
                 owner.RuntimeState, StreamMechanic(source,room,source.Y),room,Puzzles,()=>owner.RoomEnemyCount,owner.TriggerIsActive,
                 owner.ToScreen,owner.AnimationTick,owner.OnSoundRequested,placement,true,
                 (position,tile)=>SetPuzzleTile(room,position,tile),owner.UpdateBossShutterSignal,
@@ -329,6 +333,7 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
         SwordBeamSpawn beam => CreateBeam(beam,room),
         SwordBeamClinkSpawn clink => CreateClink(clink.Position,true,0,"SwordBeamClink",false),
         SwordWallClinkSpawn clink => CreateClink(clink.Position,clink.Flickers,clink.ZHigh,"SwordWallClink",clink.Flickers),
+        MoldormChildSpawn child => child.Spawner.CreateChild(child.SubId),
         EnemyClinkSpawn clink => CreateEnemyClink(clink),
         ItemDropSpawn drop => CreateDrop(drop, room),
         FallingDownHoleSpawn hole => CreateHole(hole),
@@ -472,9 +477,63 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
     }
 
     internal IRoomEntity? TryCreateEnemy(EnemyHandlerDescriptor handler, RoomObjectRecord source,
-        OracleRoomData room, Vector2 position, int instance, int killableEnemyIndex)
+        OracleRoomData room, Vector2 position, int instance, int killableEnemyIndex, EnemyPlacementContext placementContext)
     {
         if (!handler.SupportsOrderedConstruction) return null;
+        if (handler.Handler is EnemyHandlerKind.ArmMimic or EnemyHandlerKind.Whisp or EnemyHandlerKind.Peahat or EnemyHandlerKind.Moldorm)
+        {
+            var record = EnemyDefinitionDatabase.For(AssetRoot).Get(source.Id, source.SubId);
+            var combatSource = handler.CombatSource(source, killableEnemyIndex);
+            string name = $"{handler.Handler}_{source.Order}_{instance}";
+            switch (handler.Handler)
+            {
+                case EnemyHandlerKind.Whisp:
+                    var whisp = new WhispCharacter
+                    {
+                        Name = name,
+                        ZIndex = ObjectDrawPriority.BehindLinkZIndex
+                    };
+                    whisp.Initialize(record, room, position, owner.Random);
+                    whisp.ConfigureTransformation(owner.TryCreateTransformationPuff, owner.InteractionAnimationParameter, owner.TryCreateSparkFairy);
+                    return new WhispRoomEntity(
+                        whisp, combatSource, owner.OnSoundRequested, () => owner.Random.Next().Value);
+                case EnemyHandlerKind.Moldorm:
+                    var moldorm = new MoldormSpawnerCharacter
+                    {
+                        Name = name,
+                        ZIndex = ObjectDrawPriority.BehindLinkZIndex
+                    };
+                    moldorm.Initialize(record, room, position, owner.Random, combatSource,
+                        owner.CanAllocateEnemies, owner.KillMoldormRelatedParts, owner.OnSoundRequested);
+                    return new MoldormSpawnerRoomEntity(moldorm);
+                case EnemyHandlerKind.Peahat:
+                    var peahat = new PeahatCharacter
+                    {
+                        Name = name,
+                        ZIndex = ObjectDrawPriority.BehindLinkZIndex
+                    };
+                    peahat.Initialize(record, room, position, owner.Random);
+                    return new PeahatRoomEntity(
+                        peahat, combatSource, owner.OnSoundRequested);
+                case EnemyHandlerKind.ArmMimic:
+                    var armMimic = new ArmMimicCharacter
+                    {
+                        Name = name,
+                        ZIndex = ObjectDrawPriority.BehindLinkZIndex
+                    };
+                    armMimic.Initialize(
+                        record,
+                        room,
+                        position,
+                        placementContext.Kind is
+                            EnemyPlacementEntryKind.Scrolling or
+                            EnemyPlacementEntryKind.ScreenWarp
+                                ? placementContext.ScrollDirection
+                                : Vector2I.Zero);
+                    return new ArmMimicRoomEntity(
+                        armMimic, combatSource, owner.OnSoundRequested);
+            }
+        }
         if (handler.Handler == EnemyHandlerKind.Thwomp)
         {
             var actor = new ThwompCharacter(EnemyDefinitionDatabase.For(AssetRoot).Get(source.Id,source.SubId), room, owner, position);
@@ -567,7 +626,8 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
         }
         if (handler.Handler == EnemyHandlerKind.Pincer)
             return CreatePincer(room, position, handler.CombatSource(source, killableEnemyIndex));
-        if (handler.Handler is EnemyHandlerKind.Tektite or EnemyHandlerKind.WaterTektite or EnemyHandlerKind.GopongaFlower)
+        if (handler.Handler is EnemyHandlerKind.Tektite or EnemyHandlerKind.WaterTektite or
+            EnemyHandlerKind.GopongaFlower or EnemyHandlerKind.SpikedBeetle)
             return CreateNativeEnemy(handler.CombatSource(source, killableEnemyIndex), room, position,
                 $"{handler.Handler}_{source.Order}_{instance}");
         if (handler.Handler == EnemyHandlerKind.BuzzBlob)
@@ -580,14 +640,14 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
             return CreateNativeEnemy(handler.CombatSource(source,killableEnemyIndex),room,position,
                 $"Enemy_{source.Id:x2}_{source.SubId:x2}_{source.Order}_{instance}");
         if (handler.Handler != EnemyHandlerKind.Keese) return null;
-        if (!KeeseDatabase.For(AssetRoot).TryGetDefinition(source,out var record))
+        if (!KeeseDatabase.For(AssetRoot).TryGetDefinition(source,out var keeseRecord))
             throw new InvalidOperationException($"{source.Source}: {handler.Source} requires a native Keese definition.");
         var character = new KeeseCharacter
         {
             Name = $"Keese_{source.SubId:x2}_{source.Order}_{instance}",
             ZIndex = ObjectDrawPriority.BehindLinkZIndex
         };
-        character.Initialize(record,room,position,owner.Random);
+        character.Initialize(keeseRecord,room,position,owner.Random);
         return new KeeseRoomEntity(character,handler.CombatSource(source,killableEnemyIndex),owner.OnSoundRequested);
     }
 
@@ -623,6 +683,10 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
             source.Id == EnemyId.PodobooTower ? 0 : source.SubId) with { SubId = source.SubId };
         switch (source.Id)
         {
+            case EnemyId.SpikedBeetle:
+                var spikedBeetle = new SpikedBeetleCharacter { Name = name, ZIndex = ObjectDrawPriority.BehindLinkZIndex };
+                spikedBeetle.Initialize(record, room, position, owner.Random, owner.OnSoundRequested);
+                return new SpikedBeetleRoomEntity(spikedBeetle, source, owner.OnSoundRequested);
             case EnemyId.Tektite:
                 var tektite = new TektiteCharacter { Name = name, ZIndex = ObjectDrawPriority.BehindLinkZIndex };
                 tektite.Initialize(record, room, position, owner.Random, owner.OnSoundRequested);

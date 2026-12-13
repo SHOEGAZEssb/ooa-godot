@@ -11,12 +11,8 @@ internal partial class SpikedBeetleCharacter : EnemyCharacter, ITerrainShadowSou
     internal override bool InitializationPending => _state == SpikedBeetleState.Uninitialized;
 
     int? ITerrainShadowSource.TerrainShadowZHigh => ZHigh;
-    private SpikedBeetleBehaviorProfile? _behaviorSourceCache;
-    private SpikedBeetleBehaviorProfile _behavior => _behaviorSourceCache ??= EnemyBehaviorTables.For(AssetRoot).SpikedBeetle;
-    private ArmoredSwordAttackerKnockbackProfile? _attackerKnockbackSourceCache;
-    private ArmoredSwordAttackerKnockbackProfile _attackerKnockback => _attackerKnockbackSourceCache ??= EnemyBehaviorTables.For(AssetRoot).ArmoredSwordAttackerKnockback;
-    private System.Collections.Generic.IReadOnlyList<EnemyBehaviorValue>? _shakeXOffsetsSourceCache;
-    private System.Collections.Generic.IReadOnlyList<EnemyBehaviorValue> _shakeXOffsets => _shakeXOffsetsSourceCache ??= EnemyBehaviorTables.For(AssetRoot).SpikedBeetleShakeXOffsets;
+    private SpikedBeetleBehaviorProfile Behavior { get; set; } = null!;
+    internal int FlippedCollisionMode => Behavior.FlippedMode;
     private OracleRandom _random = null!;
     private EnemyTerrainMovement _movement = null!;
     private Action<int> _soundRequested = null!;
@@ -51,14 +47,8 @@ internal partial class SpikedBeetleCharacter : EnemyCharacter, ITerrainShadowSou
     internal bool FlippedRebound => _flippedRebound;
     internal bool FlipHitPending => _pendingFlipHit;
 
-    internal int ArmoredAttackerKnockbackFrames(
-        EnemyKnockbackStrength strength) => strength switch
-        {
-            EnemyKnockbackStrength.Low => _attackerKnockback.LowFrames,
-            EnemyKnockbackStrength.Normal => _attackerKnockback.NormalFrames,
-            EnemyKnockbackStrength.High => _attackerKnockback.HighFrames,
-            _ => 0
-        };
+    internal int ArmoredAttackerKnockbackFrames(EnemyKnockbackStrength strength) =>
+        strength == EnemyKnockbackStrength.None ? 0 : CommonEnemyBehavior.Shared.ArmoredSwordRecoil[(int)strength - 1].Value;
 
     protected override Vector2 AnimationDrawOffset =>
         new(-16, -16 + ZHigh);
@@ -71,6 +61,7 @@ internal partial class SpikedBeetleCharacter : EnemyCharacter, ITerrainShadowSou
         Action<int> soundRequested)
     {
         AssetRoot = record.AssetRoot;
+        Behavior = SpikedBeetleBehaviorProfile.For(AssetRoot);
         Record = record;
         InitializeEnemy(
             position,
@@ -94,6 +85,15 @@ internal partial class SpikedBeetleCharacter : EnemyCharacter, ITerrainShadowSou
             EnemyKnockbackMotion.Terrain,
             checksHazards: true);
         ConfigureHazards(room, zPosition: () => ZHigh);
+    }
+
+    internal void InitializeState()
+    {
+        if (!InitializationPending) return;
+        _random.Next(); // enemyStandardUpdate seeds var3d before enemyCode14.
+        SetRandomAngleAndCounter();
+        _speed = Behavior.WanderSpeedRaw;
+        _state = SpikedBeetleState.Wandering;
     }
 
     internal void UpdateFrame(Vector2 linkPosition)
@@ -133,14 +133,12 @@ internal partial class SpikedBeetleCharacter : EnemyCharacter, ITerrainShadowSou
         switch (_state)
         {
             case SpikedBeetleState.Uninitialized:
-                SetRandomAngleAndCounter();
-                _speed = _behavior.WanderSpeedRaw;
-                _state = SpikedBeetleState.Wandering;
+                InitializeState();
                 return;
 
             case SpikedBeetleState.Wandering:
                 if (IsCenteredWithLink(
-                    linkPosition, _behavior.ApproachAxisRadius))
+                    linkPosition, Behavior.ApproachAxisRadius))
                 {
                     BeginCharge(linkPosition);
                     return;
@@ -165,10 +163,10 @@ internal partial class SpikedBeetleCharacter : EnemyCharacter, ITerrainShadowSou
                 // unconditional byte decrement. Zero is not a charge timeout.
                 if (_counter2 != 0)
                     _counter2--;
-                if ((_counter2 & _behavior.ChargeAccelerationMask) == 0 &&
-                    _speed < _behavior.ChargeMaximumSpeedRaw)
+                if ((_counter2 & Behavior.ChargeAccelerationMask) == 0 &&
+                    _speed < Behavior.ChargeMaximumSpeedRaw)
                 {
-                    _speed += _behavior.ChargeSpeedStepRaw;
+                    _speed += Behavior.ChargeSpeedStepRaw;
                 }
                 if (_movement.MoveUsingAdjacentWalls(
                     _angle,
@@ -181,12 +179,12 @@ internal partial class SpikedBeetleCharacter : EnemyCharacter, ITerrainShadowSou
                 }
 
                 _state = SpikedBeetleState.Resting;
-                _counter1 = _behavior.WallRestFrames;
+                _counter1 = Behavior.WallRestFrames;
                 return;
 
             case SpikedBeetleState.Resting:
                 if (IsCenteredWithLink(
-                    linkPosition, _behavior.ApproachAxisRadius))
+                    linkPosition, Behavior.ApproachAxisRadius))
                 {
                     BeginCharge(linkPosition);
                     return;
@@ -199,7 +197,7 @@ internal partial class SpikedBeetleCharacter : EnemyCharacter, ITerrainShadowSou
                 }
 
                 _state = SpikedBeetleState.Wandering;
-                _speed = _behavior.WanderSpeedRaw;
+                _speed = Behavior.WanderSpeedRaw;
                 SetRandomAngleAndCounter();
                 return;
 
@@ -210,11 +208,11 @@ internal partial class SpikedBeetleCharacter : EnemyCharacter, ITerrainShadowSou
                     BeginFlipBack();
                     return;
                 }
-                if (_counter1 < _behavior.ShakeThreshold)
+                if (_counter1 < Behavior.ShakeThreshold)
                 {
                     int offsetIndex = (_counter1 & 0x06) >> 1;
                     Position += Vector2.Right *
-                        _shakeXOffsets[offsetIndex].Value;
+                        Behavior.ShakeXOffsets[offsetIndex].Value;
                 }
                 AdvanceAnimation();
                 return;
@@ -229,7 +227,7 @@ internal partial class SpikedBeetleCharacter : EnemyCharacter, ITerrainShadowSou
                 if (!OracleObjectMath.UpdateSpeedZ(
                     ref _zFixed,
                     ref _speedZ,
-                    _behavior.Gravity))
+                    Behavior.Gravity))
                 {
                     QueueRedraw();
                     return;
@@ -237,13 +235,13 @@ internal partial class SpikedBeetleCharacter : EnemyCharacter, ITerrainShadowSou
 
                 _state = SpikedBeetleState.Wandering;
                 if (IsCenteredWithLink(
-                    linkPosition, _behavior.LandingApproachAxisRadius))
+                    linkPosition, Behavior.LandingApproachAxisRadius))
                 {
                     BeginCharge(linkPosition);
                 }
                 else
                 {
-                    _speed = _behavior.WanderSpeedRaw;
+                    _speed = Behavior.WanderSpeedRaw;
                 }
                 QueueRedraw();
                 return;
@@ -272,7 +270,7 @@ internal partial class SpikedBeetleCharacter : EnemyCharacter, ITerrainShadowSou
         if (_flippedCollision)
             return base.TakeSwordHit(sourcePosition, damage);
         return AcceptArmoredSwordHit(
-            _behavior.ArmoredInvincibilityFrames);
+            Behavior.ArmoredInvincibilityFrames);
     }
 
     internal override bool TakeBurnHit(int damage) =>
@@ -295,9 +293,9 @@ internal partial class SpikedBeetleCharacter : EnemyCharacter, ITerrainShadowSou
         _flippedRebound = true;
         _flippedCollision = true;
         _state = SpikedBeetleState.Flipped;
-        _counter1 = _behavior.FlippedWaitFrames;
+        _counter1 = Behavior.FlippedWaitFrames;
         _zFixed = 0;
-        _speedZ = _behavior.InitialSpeedZ;
+        _speedZ = Behavior.InitialSpeedZ;
         _angle = KnockbackAngle ^ ObjectAngle.HalfTurn;
         SetAnimation(1);
         _soundRequested(SoundId.SndBombLand);
@@ -309,7 +307,7 @@ internal partial class SpikedBeetleCharacter : EnemyCharacter, ITerrainShadowSou
         bool landed = OracleObjectMath.UpdateSpeedZ(
             ref _zFixed,
             ref _speedZ,
-            _behavior.Gravity);
+            Behavior.Gravity);
         bool stopped = false;
         if (landed)
         {
@@ -327,7 +325,7 @@ internal partial class SpikedBeetleCharacter : EnemyCharacter, ITerrainShadowSou
         KnockbackCounter = stopped ? 0 : 1;
         _movement.MoveUsingAdjacentWalls(
             KnockbackAngle,
-            _behavior.FlippedRecoilSpeedRaw,
+            Behavior.FlippedRecoilSpeedRaw,
             allowHoles: true,
             topDown: false);
         QueueRedraw();
@@ -336,12 +334,12 @@ internal partial class SpikedBeetleCharacter : EnemyCharacter, ITerrainShadowSou
     private void BeginFlipBack()
     {
         _state = SpikedBeetleState.FlippingBack;
-        _speed = _behavior.FlipBackSpeedRaw;
+        _speed = Behavior.FlipBackSpeedRaw;
         _flippedCollision = false;
         _flippedRebound = false;
         Position += Vector2.Right;
         _zFixed = 0;
-        _speedZ = _behavior.InitialSpeedZ;
+        _speedZ = Behavior.InitialSpeedZ;
         SetAnimation(0);
         QueueRedraw();
     }
@@ -359,8 +357,8 @@ internal partial class SpikedBeetleCharacter : EnemyCharacter, ITerrainShadowSou
             OracleObjectMath.ToPixelPosition(Position),
             OracleObjectMath.ToPixelPosition(linkPosition)) + 4) & ObjectAngle.CardinalMask;
         _state = SpikedBeetleState.Charging;
-        _counter2 = _behavior.ChargeCounter;
-        _speed = _behavior.ChargeInitialSpeedRaw;
+        _counter2 = Behavior.ChargeCounter;
+        _speed = Behavior.ChargeInitialSpeedRaw;
     }
 
     private bool IsCenteredWithLink(Vector2 linkPosition, int radius)
