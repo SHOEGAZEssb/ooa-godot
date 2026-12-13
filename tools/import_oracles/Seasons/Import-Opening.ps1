@@ -417,9 +417,20 @@ if (!$hollyDoor -or [Convert]::ToHexString($seasonsRomBytes[$hollyDoor..($hollyD
 $scenery.Add("7f`tseason-tile`t0$($Matches.position.ToLowerInvariant())`t$($Matches.tile.ToLowerInvariant())`t$($Matches.season)`tcode/seasons/roomSpecificTileChanges.s:tileReplacement_group0Map7f")
 Write-GeneratedTable((Join-Path $seasonDestination 'world/scenery.tsv'), $scenery)
 
+$roomFlagTiles = [Collections.Generic.List[string]]::new()
+$roomFlagTiles.Add("# group`troom`tflag-group`tflag-room`tmask`tposition`ttile`twhen-set`tseason`tsource")
+
+# The left cave mouth reads the indoor door's flag. The right mouth uses singleTileChanges.s.
+$label = 'tileReplacement_group1Map35'
+$at = $seasonsSymbols[$label]
+if (!$at -or [Convert]::ToHexString($seasonsRomBytes[$at..($at+11)]) -notmatch '^FA(?<room>..)C9E6(?<mask>..)C821(?<position>..)CF36(?<tile>..)C9$') {
+    throw "${label}: expected a group 4 room flag test and one conditional layout write."
+}
+$roomFlagTiles.Add(("1`t35`t4`t{0}`t{1}`t{2}`t{3}`t1`t*`t{4}" -f
+    $Matches.room.ToLowerInvariant(), $Matches.mask.ToLowerInvariant(),
+    $Matches.position.ToLowerInvariant(), $Matches.tile.ToLowerInvariant(), $label))
+
 # roomSpecificTileChanges.s applies these initial layout writes while house bit 6 is clear.
-$floodTiles = [Collections.Generic.List[string]]::new()
-$floodTiles.Add("# group`troom`tflag-group`tflag-room`tmask`tposition`ttile`twhen-set`tseason`tsource")
 $outside = $seasonsSymbols['tileReplacement_group0Map62']
 $inside = $seasonsSymbols['tileReplacement_group2_3Mapb5']
 $rect = $seasonsSymbols['tileReplacement_group0Map62@rect']
@@ -431,14 +442,14 @@ $waterPosition = $Matches.pos.ToLowerInvariant()
 $waterTile = $Matches.tile.ToLowerInvariant()
 $origin, $height, $width, $puddle = $seasonsRomBytes[$rect..($rect+3)]
 foreach ($y in 0..($height-1)) { foreach ($x in 0..($width-1)) {
-    $floodTiles.Add(("0`t62`t1`t{0}`t40`t{1:x2}`t{2:x2}`t0`t*`ttileReplacement_group0Map62" -f $flagRoom,($origin+16*$y+$x),$puddle))
+    $roomFlagTiles.Add(("0`t62`t1`t{0}`t40`t{1:x2}`t{2:x2}`t0`t*`ttileReplacement_group0Map62" -f $flagRoom,($origin+16*$y+$x),$puddle))
 }}
-$floodTiles.Add("0`t62`t1`t$flagRoom`t40`t$waterPosition`t$waterTile`t0`t*`ttileReplacement_group0Map62")
+$roomFlagTiles.Add("0`t62`t1`t$flagRoom`t40`t$waterPosition`t$waterTile`t0`t*`ttileReplacement_group0Map62")
 if ([Convert]::ToHexString($seasonsRomBytes[$inside..($inside+11)]) -notmatch '^CD....CB76C021(?<pos>..)CF36(?<tile>..)C9$') {
     throw 'Unexpected floodgate interior flag predicate or puddle layout.'
 }
 foreach ($group in 2,3) {
-    $floodTiles.Add("$group`t$flagRoom`t1`t$flagRoom`t40`t$($Matches.pos.ToLowerInvariant())`t$($Matches.tile.ToLowerInvariant())`t0`t*`ttileReplacement_group2_3Mapb5")
+    $roomFlagTiles.Add("$group`t$flagRoom`t1`t$flagRoom`t40`t$($Matches.pos.ToLowerInvariant())`t$($Matches.tile.ToLowerInvariant())`t0`t*`ttileReplacement_group2_3Mapb5")
 }
 
 # The four upstream rooms test the keyhole's flag, not their own. Follow the
@@ -454,7 +465,7 @@ function Add-FloodRectangle($roomId, $flagRoomId, $pointerAt, $whenSet, $season,
     for ($y=0; $y -lt $height; $y++) {
         for ($x=0; $x -lt $width; $x++) {
             $position = $origin + 16*$y + $x
-            $floodTiles.Add(("0`t{0:x2}`t0`t{1:x2}`t80`t{2:x2}`t{3:x2}`t{4}`t{5}`t{6}" -f
+            $roomFlagTiles.Add(("0`t{0:x2}`t0`t{1:x2}`t80`t{2:x2}`t{3:x2}`t{4}`t{5}`t{6}" -f
                 $roomId,$flagRoomId,$position,$tile,$whenSet,$season,$label))
         }
     }
@@ -487,7 +498,7 @@ foreach ($season in 0..3) {
         Add-FloodRectangle $keyholeRoom $keyholeRoom ($at+24) 1 $season "$label@rect2"
     }
 }
-Write-GeneratedTable((Join-Path $seasonDestination 'world/room_flag_tiles.tsv'), $floodTiles)
+Write-GeneratedTable((Join-Path $seasonDestination 'world/room_flag_tiles.tsv'), $roomFlagTiles)
 
 # Native Link and the pregame orb use the same typed sprite-frame presentation
 # as Ages, resolved from Seasons' own pointer/animation/OAM tables.

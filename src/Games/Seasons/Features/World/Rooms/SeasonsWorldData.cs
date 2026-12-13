@@ -151,7 +151,7 @@ internal sealed class SeasonsWorldData
 
     internal void ApplyScenery(OracleRoomData room, OracleSaveData save, long tick)
     {
-        // A flag in one room can control the water level across several screens.
+        // A different room can own the flag for a water level or a linked entrance.
         foreach (var tile in _roomFlagTiles[(room.Group, room.Id)])
         {
             if (tile.Season is int season && season != room.TilesetStateModifier) continue;

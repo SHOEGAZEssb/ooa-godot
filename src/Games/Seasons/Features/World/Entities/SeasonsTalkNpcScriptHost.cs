@@ -39,15 +39,20 @@ internal class SeasonsTalkNpcScriptHost : NpcInteractionCommandHost
     }
     public override void WriteMemory(string binding,int value)
     {
-        if(binding=="wTextIsActive"&&value==1){Dialogue.ResumeNativeText();return;}
+        if(binding is "wTextIsActive" or "$cba0" && value==1){Dialogue.ResumeNativeText();return;}
         if(binding!="$ccea")throw UnsupportedCommand($"write {binding}");
         Session.Memory.SetWramByte(0xccea,checked((byte)value));
     }
     public override void ShowText(int textId, string message)
         =>ShowNativeText(textId,message,false);
     public override void PlaySound(int sound) => Session.Sound.PlaySound(sound);
+    public override void SetActorMovementAnimation(string actor, int angle, string encodedAnimation) =>
+        Owner.SetAnimation(angle / (ObjectAngle.FullTurn / 4));
+    protected virtual int? TextNumber => null;
     private void ShowNativeText(int textId,string message,bool nonExitable)
     {
+        if (message.Contains("\\num1", StringComparison.Ordinal) && TextNumber is int value)
+            message = message.Replace("\\num1", value.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal);
         int? position=Owner.Npc.Record.Id==0xe5?2:null;
         int flags=(position.HasValue?8:0)|(nonExitable?2:0);
         ShowNpcText(textId, message, flags, position);

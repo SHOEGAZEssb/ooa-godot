@@ -159,7 +159,10 @@ foreach ($pack in @(
         Write-GeneratedTable((Join-Path $pack.Root 'effects/burning_enemy.tsv'),@(
             '# sprite`ttile-base`tpalette`tframes`tgravity`tanimation`tsource',
             "spr_common_sprites`t$([int]$partData[0x12 * 8 + 5])`t$($partData[0x12 * 8 + 6] -band 7)`t59`t16`t$burnAnimation`tobject_code/common/parts/flame.s:partCode12;data/$($pack.Name)/partAnimations.s:part12Animations/$partOamAlias"))
-        foreach ($sprite in @('spr_common_items','spr_common_sprites')) { Copy-Item -LiteralPath (Find-ImportSpriteSource $sprite).FullName -Destination (Join-Path $pack.Root "gfx/$sprite.png") -Force }
+        foreach ($sprite in @('spr_common_items','spr_common_sprites')) {
+            $spriteSource = Find-ImportSpriteSource $sprite $pack.Name
+            Copy-Item -LiteralPath $spriteSource.FullName -Destination (Join-Path $pack.Root "gfx/$sprite.png") -Force
+        }
     }
     finally { [void](Invoke-AssemblySourceHost $connection 'QUIT' ''); $connection.WaitForExit(); $connection.Dispose() }
 }

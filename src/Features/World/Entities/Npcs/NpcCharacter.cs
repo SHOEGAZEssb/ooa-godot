@@ -645,6 +645,16 @@ public partial class NpcCharacter : TransitionOffsetNode2D, ITerrainShadowSource
 
     private void RefreshVisibility() => Visible = Active && _scriptVisible && _nativeVisible;
 
+    // Replace the OAM source without reinitializing the actor or resetting its position.
+    internal void SetScriptSprite(string sprite, int tileBase, int palette, string encodedAnimation)
+    {
+        _sourceImage = OracleGraphicsCache.LoadImage(AssetRoot + $"gfx/{sprite}.png");
+        _graphicsSourceOffset = 0;
+        Record = Record with { SpriteName = sprite, TileBase = tileBase, Palette = palette };
+        RebuildFacingAnimations();
+        SetScriptAnimation(encodedAnimation);
+    }
+
     internal void SetScriptAnimation(string encodedAnimation) =>
         SetScriptAnimation(encodedAnimation, frameSourceOffsets: null);
 

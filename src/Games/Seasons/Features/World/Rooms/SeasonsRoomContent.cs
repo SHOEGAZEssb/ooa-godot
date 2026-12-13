@@ -31,6 +31,7 @@ internal sealed class SeasonsRoomContent(SeasonsWorldData data) : IRoomContent
     public BackgroundPaletteState BackgroundPalettes => data.Palettes;
     public DungeonMapDatabase DungeonMaps => _maps ??= DungeonMapDatabase.For(AssetRoot);
     public DungeonKeyDoorDatabase KeyDoors => _keyDoors ??= new(AssetRoot);
+    public bool CanUnlockWithoutKey(OracleSaveData save) => save.HasGlobalFlag(SeasonsGlobalFlag.DatingRosa);
     // bank1.s:checkWarpsTopDown adds $05 before admitting the next room.
     public int RoomLoadMaturity => GashaSpotDatabase.For(AssetRoot).RoomLoadMaturity;
     public bool HasRoom(int group, int room) => data.HasRoom(group,room);

@@ -69,6 +69,16 @@ try {
             -LogDirectory (Join-Path $temporary 'first')
     }
 
+    # Several stages publish this sheet. A deterministic overwrite can still
+    # replace the Seasons Ore Chunk with the left half of an Ages rupee.
+    foreach ($game in @('ages', 'seasons')) {
+        $sourceSheet = Join-Path $Disassembly "gfx_compressible/$game/spr_common_items.png"
+        $importedSheet = Join-Path $assetRoot "$game/gfx/spr_common_items.png"
+        if ((Get-FileHash -LiteralPath $sourceSheet).Hash -ne (Get-FileHash -LiteralPath $importedSheet).Hash) {
+            throw "$game/gfx/spr_common_items.png differs from its game's source sheet."
+        }
+    }
+
     & dotnet $importerHostPath manifest $assetRoot $firstManifest
     if ($LASTEXITCODE -ne 0) {
         throw "First generated-asset manifest exited with code $LASTEXITCODE."

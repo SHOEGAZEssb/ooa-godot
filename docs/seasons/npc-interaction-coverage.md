@@ -4,10 +4,10 @@
 
 | Status | Records | Meaning |
 | --- | --- | --- |
-| **I** | 213 | Implemented for this record; traced production path and named regression. |
+| **I** | 214 | Implemented for this record; traced production path and named regression. |
 | **P** | 4 | Partial; a native branch, dependency or verification is missing. |
 | **D** | 0 | Deliberately suppressed in production. |
-| **M** | 89 | No production route for this placement. |
+| **M** | 88 | No production route for this placement. |
 | **Total** | **306** | 150 rooms and 265 unique ID/subid keys |
 
 ## Implementation classifications
@@ -15,10 +15,10 @@
 | Classification | Positioned/state-derived rows | Family variants | Total |
 | --- | ---: | ---: | ---: |
 | Ordinary NPC adapter | 32 | 0 | 32 |
-| Specialized native interaction | 174 | 0 | 174 |
+| Specialized native interaction | 175 | 0 | 175 |
 | Event-owned actor | 11 | 0 | 11 |
 | Deliberately unsupported | 0 | 0 | 0 |
-| No production owner | 89 | 72 | 161 |
+| No production owner | 88 | 72 | 160 |
 | **Total** | **306** | **72** | **378** |
 
 ## Bipin and Blossom family variants
@@ -108,7 +108,7 @@
 | `1:74` | [M] `$41:$0b/v$00` piratian<br>[M] `$40:$0d/v$00` piratian<br>[M] `$40:$0e/v$00` piratian |
 | `1:75` | [I] `$30:$09/v$00` subrosian |
 | `1:76` | [I] `$30:$06/v$00` subrosian |
-| `1:77` | [M] `$31:$00/v$00` datingRosaEvent |
+| `1:77` | [I] `$31:$00/v$00` datingRosaEvent |
 | `1:7b` | [I] `$87:$00/v$00` makuTree<br>[I] `$9d:$03/v$00` impa<br>[I] `$44:$08/v$00` zelda |
 | `1:80` | [M] `$2f:$80/v$00` miscNpcs |
 | `1:82` | [I] `$9d:$01/v$00` impa<br>[M] `$44:$09/v$00` zelda |

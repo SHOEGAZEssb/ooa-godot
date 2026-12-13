@@ -10,6 +10,7 @@ internal interface IRoomContent
     BackgroundPaletteState BackgroundPalettes { get; }
     DungeonMapDatabase? DungeonMaps { get; }
     DungeonKeyDoorDatabase? KeyDoors { get; }
+    bool CanUnlockWithoutKey(OracleSaveData save) => false;
     int RoomLoadMaturity { get; }
     bool HasRoom(int group, int room);
     bool RequiresRoomPackFade(int group, int sourceRoom, int targetRoom);

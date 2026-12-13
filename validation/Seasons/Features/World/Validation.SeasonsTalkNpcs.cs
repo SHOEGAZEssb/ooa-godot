@@ -623,6 +623,7 @@ public sealed partial class ValidationRoot
             1:72 4009
             1:75 3009
             1:76 3006
+            1:77 3100
             1:82 9d01
             1:84 2a08,2a09,2a06,2a07,2a04,2a05,2a02,2a03,2a00,2a01
             1:85 c200
@@ -674,7 +675,8 @@ public sealed partial class ValidationRoot
                     if(group==0&&room==0xe9)session.Save.SetRoomFlag(0,0x71,0x40,false);
                     EnterSeasonsNpcRoom(session,group,room);app.Step(6,Vector2.Zero);
                     foreach(var actor in session.Entities.EntityAdapters<NativeNpcRoomEntity>().Where(actor=>!actor.Finished &&
-                        actor is not (SeasonsMakuTreeRoomEntity or SeasonsPortalSpawnerRoomEntity or SeasonsTempleFallenTextRoomEntity)))
+                        actor is not (SeasonsMakuTreeRoomEntity or SeasonsPortalSpawnerRoomEntity or SeasonsTempleFallenTextRoomEntity
+                            or StarOreSearch or SubrosianMarketItem)))
                     {
                         string record=$"{actor.Npc.Record.Id:x2}{actor.Npc.Record.SubId:x2}";
                         FailIf(!row[1].Split(',').Contains(record),$"Unexpected Seasons talk-only source row {row[0]} ${record}.");
@@ -689,7 +691,7 @@ public sealed partial class ValidationRoot
             }
             var missing=rows.SelectMany(row=>row[1].Split(',').Select(record=>row[0]+" "+record)).Where(key=>!seen.Contains(key)).ToArray();
             FailIf(missing.Length!=0,$"Seasons talk-only rows never constructed under their story predicates: {string.Join(',',missing)}.");
-            FailIf(seen.Count!=155,$"Expected 155 positioned Seasons NPC script records, got {seen.Count}.");
+            FailIf(seen.Count!=156,$"Expected 156 positioned Seasons NPC script records, got {seen.Count}.");
         }
         finally{root.Free();}
     }

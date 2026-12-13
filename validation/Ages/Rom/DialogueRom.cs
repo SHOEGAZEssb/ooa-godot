@@ -96,6 +96,8 @@ internal sealed class DialogueRom
 
     internal void InitializeNpcInteractions() => _rom.Call(_ages ? 0x3b36 : 0x3b0a, 0);
 
+    internal void UpdateLinkFollower() => _rom.Call(_ages ? 0x494d : 0x48da, 1); // checkUpdateFollowingLinkObject
+
     internal void UpdateStatusBar()
     {
         this[0xff70] = 0;

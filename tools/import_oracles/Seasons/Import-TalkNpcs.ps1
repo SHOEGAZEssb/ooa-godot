@@ -44,6 +44,8 @@ foreach($entry in @(@(0,'hollyScript_enteredNormally'), @(1,'hollyScript_entered
     $selectors.Add("70`t00`t$($entry[0])`t$($entry[1])`tobject_code/seasons/interactions/holly.s:interactionCode70")
 }
 [void]$scripts.Add('subrosianScript_templeFallenText')
+[void]$scripts.Add('rosaScript_goOnDate')
+[void]$scripts.Add('rosaScript_dateEnded')
 foreach($name in @('dancecLeaderScript_promptToStartDancing','danceLeaderScript_promptForTutorial',
     'danceLeaderScript_boomerang','danceLeaderScript_giveFlute','danceLeaderScript_gashaSeed',
     'danceLeaderScript_giveOreChunks','danceLeaderScript_itemGiven','danceLeaderScript_showLoadedText')){[void]$scripts.Add($name)}
@@ -53,6 +55,10 @@ function Add-NpcSelector([int]$id,[int]$variant,[int]$state,[int]$address,[strin
     $name = $scriptAddress[$target]
     [void]$scripts.Add($name)
     $selectors.Add("$($id.ToString('x2'))`t$($variant.ToString('x2'))`t$state`t$name`t$source")
+}
+$marketScripts = Npc-Symbol 'table_7994' 0x81
+foreach ($shelf in 0..14) {
+    Add-NpcSelector 0x81 $shelf 0 ($marketScripts + 2 * $shelf) 'subrosianShop.s:table_7994'
 }
 # The state-zero tail loads HL with the conversation pointer and jumps to interactionSetScript.
 $rickyTail=(Npc-Symbol 'companionScript_subid03@state2' 0x71)-6
@@ -195,11 +201,19 @@ Write-GeneratedTable((Join-Path $root 'objects/npc_visibility.tsv'),$visibility)
 $texts=[Collections.Generic.List[string]]::new();$texts.Add("# id`tmessage-base64`tsource")
 $tutorialTextAddress=Npc-Symbol 'interactionCoded0@tutorialTextToShow' 0xd0
 $rickyTutorialTexts=@((Read-NpcWord $tutorialTextAddress),(Read-NpcWord ($tutorialTextAddress+2)))
-foreach($id in @((0x0100..0x0115)+(0x1700..0x1739)+(0x3200..0x3213)+$rickyTutorialTexts+@(0x0609,0x3300,0x3301,0x3302,0x3700,0x3019,0x301a,0x3020,0x3025,0x3026,0x303d))){
+$marketMessages = Npc-Symbol 'interactionCode81@table_78b1' 0x81
+$marketTexts = @($bytes[$marketMessages..($marketMessages+14)] | Where-Object { $_ -ne 0 } | ForEach-Object { [int]$_ } | Sort-Object -Unique)
+foreach($id in @((0x0100..0x0115)+(0x1700..0x1739)+(0x3200..0x3213)+$rickyTutorialTexts+$marketTexts+(0x2b00..0x2b12)+@(0x0609,0x3300,0x3301,0x3302,0x3700,0x3019,0x301a,0x3020,0x3025,0x3026,0x303d))){
+    if (!$seasonNpcTexts.ContainsKey($id)) { throw ('Missing NPC text TX_{0:x4}.' -f $id) }
     $texts.Add("$($id.ToString('x4'))`t$([Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($seasonNpcTexts[$id])))`ttext/seasons/text.yaml")
 }
 Write-GeneratedTable((Join-Path $root 'npcs/texts.tsv'),$texts)
 $tables=[Collections.Generic.List[string]]::new();$tables.Add("# name`tbytes`tsource")
+$dig = Npc-Symbol 'interactionCode60@m5State1' 0x60
+$bounce = Npc-Symbol 'interactionCode60@m5State2' 0x60
+if ([Convert]::ToHexString($bytes[$dig..($bounce+7)]) -notmatch '0100FFCD.{4}2E4534FA08D0CB370F2E49772E503614C3.{4}CD.{4}D4.{4}0E10$') {
+    throw 'treasure.s: buried treasure launch speed, facing or bounce gravity changed.'
+}
 $tutorialFlagAddress=Npc-Symbol 'interactionCoded0@flagNumbers' 0xd0
 foreach($i in 0..1){
     $values=@($bytes[$tutorialTextAddress+2*$i],$bytes[$tutorialTextAddress+2*$i+1],$bytes[$tutorialFlagAddress+$i])
@@ -273,8 +287,9 @@ foreach($row in $programRows | Select-Object -Skip 1){
         'checkpalettefadedone'{$binding=@{Opcode='gate';Payload='PaletteDone'}}
         'settileat'{$binding=@{Opcode='native';Payload=($op+' '+$operands)}}
         'ormemory'{
-            if($operands -ne 'wRickyState, $10'){throw "Unexpected Seasons NPC ormemory $operands."}
-            $binding=@{Opcode='native';Payload='remember-ricky-conversation'}
+            if($operands -eq 'wRickyState, $10'){$binding=@{Opcode='native';Payload='remember-ricky-conversation'}}
+            elseif($p[0] -eq 'wBoughtSubrosianShopItems'){$binding=@{Opcode='native';Payload=('market-purchase '+$p[1])}}
+            else {throw "Unexpected Seasons NPC ormemory $operands."}
         }
         'setstate'{$binding=@{Opcode='writeobjectbyte';Actor='Self';Arg0='44';Arg1=$p[0].TrimStart('$')}}
         'resetmusic'{$binding=@{Opcode='setmusic';Arg0='ff'}}
@@ -347,7 +362,7 @@ $animationLabels=@{}
 foreach($name in @($presentation.Definitions.Keys | Sort-Object)){
     if($seasonsSymbols.ContainsKey($name)){$animationLabels[$seasonsSymbols[$name]]=$name}
 }
-foreach($id in @(0x25,0x26,0x27,0x29,0x2a,0x2d,0x2e,0x30,0x32,0x33,0x36,0x37,0x38,0x39,0x3b,0x3c,0x3d,0x3e,0x40,0x42,0x44,0x4b,0x4c,0x4e,0x50,0x53,0x6a,0x6b,0x6c,0x6f,0x70,0x71,0x72,0x80,0x82,0x83,0x84,0x87,0x89,0x8a,0x8b,0x8d,0x8e,0x93,0x99,0x9c,0x9d,0xa5,0xb1,0xb8,0xc2,0xc8,0xc9,0xd6,0xe1,0xe5,0xe6)){
+foreach($id in @(0x25,0x26,0x27,0x29,0x2a,0x2d,0x2e,0x30,0x31,0x32,0x33,0x36,0x37,0x38,0x39,0x3b,0x3c,0x3d,0x3e,0x40,0x42,0x44,0x4b,0x4c,0x4e,0x50,0x53,0x6a,0x6b,0x6c,0x6f,0x70,0x71,0x72,0x80,0x81,0x82,0x83,0x84,0x87,0x89,0x8a,0x8b,0x8d,0x8e,0x93,0x99,0x9c,0x9d,0xa5,0xb1,0xb8,0xc2,0xc8,0xc9,0xd6,0xe1,0xe5,0xe6)){
     $hex=$id.ToString('x2')
     $entry=@(Read-AssemblyMacroInvocations $dataPath '' 'm_InteractionData' | Where-Object Comment -eq "`$$hex")
     if($entry.Count -ne 1){throw "NPC `$$hex has no unique graphics data."}
@@ -401,6 +416,13 @@ Write-GeneratedTable((Join-Path $root 'npcs/animations.tsv'),$animations)
 
 # INTERAC$21 and its $4b children retain the native table bytes and order.
 foreach($spec in @(@('gnarled-positions','table_5482',9,0x21),
+    @('star-ore-locations','interactionCode31@subid2@table_62d3',8,0x31),
+    @('rosa-beach','interactionCode31@subid1@group1',4,0x31),
+    @('rosa-houses','interactionCode31@subid1@group3',4,0x31),
+    @('rosa-cave','interactionCode31@subid1@group4',2,0x31),
+    @('market-prices','interactionCode81@table_779e',60,0x81),
+    @('market-rewards','interactionCode81@table_77da',30,0x81),
+    @('market-messages','interactionCode81@table_78b1',15,0x81),
     @('gnarled-closed-collisions','table_548b',9,0x21),@('gnarled-open-collisions','table_5494',9,0x21),
     @('gnarled-counters','interactionCode21@table_542d',10,0x21),@('gnarled-graphics','table_54a9',5,0x21),
     @('gnarled-stone-subids','table_54e4',4,0x21),@('gnarled-stone-speed-z','interactionCode4b@table_7260',8,0x4b),

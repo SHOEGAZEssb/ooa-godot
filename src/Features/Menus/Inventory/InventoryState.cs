@@ -1122,6 +1122,14 @@ public sealed class InventoryState
         return true;
     }
 
+    internal void SpendOreChunks(int amount)
+    {
+        if (amount < 0 || amount > OreChunks) throw new ArgumentOutOfRangeException(nameof(amount));
+        if (amount == 0) return;
+        SetVariable(TreasureVariable.OreChunks, OreChunks - amount);
+        NotifyChanged();
+    }
+
     public void AddRupees(int amount)
     {
         using (_saveData.BeginMutation())

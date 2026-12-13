@@ -16,6 +16,8 @@ internal readonly record struct GroundTreasureGrantRequest(
     string Source)
 {
     internal int SpawnMode { get; init; }
+    // treasure.s @m5State1 and @m5State2, verified against the Seasons ROM at import.
+    private const int BuriedLaunchSpeedZ = -0x100, BuriedGravity = 0x10;
     internal static GroundTreasureGrantRequest FromPlacedObject(OracleRoomData room, NativeObjectInstruction source, TreasureObjectRecord treasure) =>
         new(room.Group, room.Id, source.Address, source.Y, source.X, treasure.Name, source.Source)
         {
@@ -128,7 +130,7 @@ internal readonly record struct GroundTreasureGrantRequest(
             SpawnDelayFrames,
             InitialZPixels,
             BounceCount,
-            Gravity,
+            SpawnMode == TreasureSpawnMode.Buried ? BuriedGravity : Gravity,
             BounceSpeed,
             SpawnSound,
             LandingSound,
@@ -143,6 +145,8 @@ internal readonly record struct GroundTreasureGrantRequest(
             DialogueTiming,
             CompletionOwner,
             TextboxPosition,
+            BuriedInitialSpeedZ: SpawnMode == TreasureSpawnMode.Buried ? BuriedLaunchSpeedZ : 0,
+            BuriedMoveSpeed: SpawnMode == TreasureSpawnMode.Buried ? ObjectSpeed.Speed80 : 0,
             SourceGrayscaleInverted: visual.SourceGrayscaleInverted);
     }
 }

@@ -196,7 +196,6 @@ public partial class BombEffect : TransitionOffsetNode2D, ITerrainShadowSource
     {
         _group = group;
         _room = room;
-        SetTerrainShadowRoom(room);
     }
 
     internal void Throw(

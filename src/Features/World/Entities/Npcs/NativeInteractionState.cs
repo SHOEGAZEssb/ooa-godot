@@ -6,6 +6,7 @@ internal sealed class NativeInteractionState(OracleRuntimeState memory, int slot
 {
     private readonly int _page = slot is >= 0 and < 16 ? (0xd0 + slot) << 8 :
         throw new ArgumentOutOfRangeException(nameof(slot));
+    internal byte Page => (byte)(_page >> 8);
     internal int this[int offset]
     {
         get => memory.ReadWramByte(Address(offset));

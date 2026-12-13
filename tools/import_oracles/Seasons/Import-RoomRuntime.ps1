@@ -10,7 +10,8 @@ foreach ($room in @(0x8d, 0x8e, 0x97, 0x98, 0xa7, 0xb6, 0xb5, 0xb4, 0xc4, 0xc3, 
     } elseif ($nodes[-1].Name -ne 'obj_End') { throw "${label}: missing object-stream terminator." }
     $rows.Add("0`t$($room.ToString('x2'))`tobjects/seasons/mainData.s:$label")
 }
-foreach ($room in @((0x02..0x08) + (0x0a..0x1c) + (0x1f..0x25) + (0x27..0x39))) {
+# Poison Moth's Lair starts with the shared dungeon entrance, eye scanner and portal.
+foreach ($room in @((0x02..0x08) + (0x0a..0x1c) + (0x1f..0x25) + (0x27..0x39) + 0x4b)) {
     $label = 'group4Map' + $room.ToString('x2') + 'ObjectData'
     $nodes = @(Read-AssemblyMacroInvocations $path $label)
     if ($nodes.Count -eq 0) {

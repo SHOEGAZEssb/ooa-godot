@@ -57,6 +57,7 @@ public sealed partial class RoomSession
     internal OracleRuntimeState RuntimeState => _runtimeState;
     internal DungeonKeyDoorDatabase KeyDoors => _content.KeyDoors ??
         throw new NotSupportedException($"{AssetRoot}: dungeon key doors are not bound.");
+    internal bool CanUnlockWithoutKey => _content.CanUnlockWithoutKey(_saveData);
     public int ActiveGroup { get; private set; }
     public OracleRoomData CurrentRoom { get; private set; }
     public int CurrentDungeonIndex => _content.GetDungeonIndex(ActiveGroup, CurrentRoom.Id);

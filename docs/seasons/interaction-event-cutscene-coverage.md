@@ -13,8 +13,8 @@
 
 | Inventory | R | P | M | D | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Interaction IDs `$00-$e7` | 46 | 67 | 112 | 7 | 232 |
-| Expanded placed interaction contexts | 349 | 10 | 676 | 0 | 1035 |
+| Interaction IDs `$00-$e7` | 48 | 67 | 110 | 7 | 232 |
+| Expanded placed interaction contexts | 358 | 11 | 666 | 0 | 1035 |
 
 | Source placement inventory | Count |
 | --- | ---: |
@@ -49,7 +49,7 @@
 | `$0f` | [fallDownHole](../../external/oracles-disasm/object_code/common/interactions/fallDownHole.s) | — | — | — | 6 | P | Falling-hole effect `$00`; dust missing |
 | `$10` | [farore](../../external/oracles-disasm/object_code/common/interactions/farore.s) | `$00` | — | — | 0 | M | — |
 | `$11` | [farore](../../external/oracles-disasm/object_code/common/interactions/farore.s) | — | `$01, $11, $21, $31, $41, $51, $61, $71` | — | 1 | M | — |
-| `$12` | [dungeonStuff](../../external/oracles-disasm/object_code/common/interactions/dungeonStuff.s) | `$00-$02, $04` | — | — | 0 | P | Dungeon entrances `$00`–`$02`, enemy-clear chests and key drops in Gnarled Root and Snake's Remains, Hero's Cave stairs |
+| `$12` | [dungeonStuff](../../external/oracles-disasm/object_code/common/interactions/dungeonStuff.s) | `$00-$02, $04` | — | — | 0 | P | Dungeon entrances `$00`–`$03`, enemy-clear chests and key drops in Gnarled Root and Snake's Remains, Hero's Cave stairs |
 | `$13` | [pushblockTrigger](../../external/oracles-disasm/object_code/common/interactions/pushblockTrigger.s) | `$01` | — | — | 0 | P | Push-block triggers in Hero's Cave, Gnarled Root and Snake's Remains |
 | `$14` | [pushblock](../../external/oracles-disasm/object_code/common/interactions/pushblock.s) | — | — | — | 2 | P | Normal and sliding block tile contacts; scripted sources incomplete |
 | `$15` | [usedRodOfSeasons](../../external/oracles-disasm/object_code/seasons/interactions/usedRodOfSeasons.s) | — | — | — | 1 | R | Rod on stump, season selection and reload |
@@ -80,7 +80,7 @@
 | `$2e` | [fickleGirl](../../external/oracles-disasm/object_code/seasons/interactions/fickleGirl.s) | `$00-$04` | — | — | 0 | R | Sunken-stage dialogue, wand `$8e` and bubbles (PART `$32`) |
 | `$2f` | [miscNpcs](../../external/oracles-disasm/object_code/seasons/interactions/miscNpcs.s) | `$80` | — | — | 0 | M | — |
 | `$30` | [subrosian](../../external/oracles-disasm/object_code/seasons/interactions/subrosian.s) | `$00, $02-$0f, $12-$13, $15-$26` | — | — | 1 | P | Temple assistant `$00` and talk `$02–$0f/$14–$24`; other quests and signs missing |
-| `$31` | [datingRosaEvent](../../external/oracles-disasm/object_code/seasons/interactions/datingRosaEvent.s) | `$00, $02` | — | — | 2 | M | — |
+| `$31` | [datingRosaEvent](../../external/oracles-disasm/object_code/seasons/interactions/datingRosaEvent.s) | `$00, $02` | — | — | 2 | R | Star Ore search, Ribbon trade, following and date endings |
 | `$32` | [subrosianWithBuckets](../../external/oracles-disasm/object_code/seasons/interactions/subrosianWithBuckets.s) | `$00-$05` | — | — | 0 | R | Bucket Subrosian dialogue and room-layout changes |
 | `$33` | [miscNpcs](../../external/oracles-disasm/object_code/seasons/interactions/miscNpcs.s) | `$80-$85` | — | — | 1 | P | Speaking bathers `$80/$83`; silent variants missing |
 | `$34` | [subrosianSmiths](../../external/oracles-disasm/object_code/seasons/interactions/subrosianSmiths.s) | `$00-$01` | — | — | 0 | M | — |
@@ -157,10 +157,10 @@
 | `$7b` | [magnetSpinner](../../external/oracles-disasm/object_code/seasons/interactions/magnetSpinner.s) | `$00, $84` | — | — | 0 | M | — |
 | `$7c` | [trampoline](../../external/oracles-disasm/object_code/seasons/interactions/trampoline.s) | `$00-$01` | — | — | 1 | M | — |
 | `$7d` | [spinner](../../external/oracles-disasm/object_code/common/interactions/spinner.s) | `$00` | — | — | 1 | R | Dungeon spinners at `$4:26`, `$4:b1` and `$5:6f` |
-| `$7e` | [minibossPortal](../../external/oracles-disasm/object_code/common/interactions/minibossPortal.s) | `$00-$02` | — | `$00` | 3 | P | Gnarled Root `$4:0b` ↔ `$4:15` and Snake’s Remains `$4:21` ↔ `$4:39` |
+| `$7e` | [minibossPortal](../../external/oracles-disasm/object_code/common/interactions/minibossPortal.s) | `$00-$02` | — | `$00` | 3 | P | Gnarled Root `$4:0b` ↔ `$4:15` and Snake’s Remains `$4:21` ↔ `$4:39` plus the entrance side at `$4:4b` |
 | `$7f` | [essence](../../external/oracles-disasm/object_code/common/interactions/essence.s) | `$00` | — | — | 2 | P | Fertile Soil and Gift of Time acquisition and exit warps |
 | `$80` | [fickleOldMan](../../external/oracles-disasm/object_code/seasons/interactions/fickleOldMan.s) | `$00-$03` | — | — | 0 | R | Horon-stage old-man dialogue and visibility |
-| `$81` | [subrosianShop](../../external/oracles-disasm/object_code/seasons/interactions/subrosianShop.s) | `$00, $04, $0a, $0c-$0d` | — | — | 0 | M | — |
+| `$81` | [subrosianShop](../../external/oracles-disasm/object_code/seasons/interactions/subrosianShop.s) | `$00, $04, $0a, $0c-$0d` | — | — | 0 | R | Market stock, trades and purchase scripts |
 | `$82` | [horonDog](../../external/oracles-disasm/object_code/seasons/interactions/horonDog.s) | — | — | — | 1 | R | Ball-spawned dog |
 | `$83` | [ballThrownToDog](../../external/oracles-disasm/object_code/seasons/interactions/ballThrownToDog.s) | — | — | — | 1 | R | Boy-spawned ball and dog, bounce and return |
 | `$84` | [sparkle](../../external/oracles-disasm/object_code/seasons/interactions/sparkle.s) | — | — | — | 19 | P | Temple and first-Essence sparkles, falling seed sparkles `$03` and glow `$08` |
@@ -257,7 +257,7 @@
 | `$df` | [nayruRalphCredits](../../external/oracles-disasm/object_code/common/interactions/nayruRalphCredits.s) | — | `$00-$01` | — | 0 | M | — |
 | `$e0` | [eraOrSeasonInfo](../../external/oracles-disasm/object_code/common/interactions/eraOrSeasonInfo.s) | — | — | — | 1 | P | Ordinary room-load banner; placed and other event sources incomplete |
 | `$e1` | [portalSpawner](../../external/oracles-disasm/object_code/seasons/interactions/portalSpawner.s) | `$00-$01` | — | — | 1 | P | Overworld, Subrosia and indoor portals `$00` |
-| `$e2` | [statueEyeball](../../external/oracles-disasm/object_code/common/interactions/statueEyeball.s) | `$00-$01, $03` | — | — | 1 | P | Gnarled entrance scanner `$01` and children `$02` |
+| `$e2` | [statueEyeball](../../external/oracles-disasm/object_code/common/interactions/statueEyeball.s) | `$00-$01, $03` | — | — | 1 | P | Gnarled Root and Poison Moth’s Lair entrance scanner `$01` and children `$02` |
 | `$e3` | [vire](../../external/oracles-disasm/object_code/seasons/interactions/vire.s) | — | — | — | 0 | M | — |
 | `$e4` | [linkedHerosCaveOldMan](../../external/oracles-disasm/object_code/seasons/interactions/linkedHerosCaveOldMan.s) | `$00` | — | — | 0 | M | — |
 | `$e5` | [ringHelpBook](../../external/oracles-disasm/object_code/common/interactions/ringHelpBook.s) | `$00-$01` | — | — | 0 | R | Ring help books, choices and repeat dialogue |
@@ -464,7 +464,7 @@
 | `1:5d` | [R] `$87:$00/v$00` makuTree<br>[R] `$9d:$03/v$00` impa<br>[R] `$44:$08/v$00` zelda |
 | `1:5e` | [R] `$87:$00/v$00` makuTree<br>[M] `$e1:$01/v$00` portalSpawner |
 | `1:65` | [R] `$30:$07/v$00` subrosian |
-| `1:66` | [R] `$30:$08/v$00` subrosian<br>[M] `$31:$02/v$00` datingRosaEvent |
+| `1:66` | [R] `$30:$08/v$00` subrosian<br>[R] `$31:$02/v$00` datingRosaEvent |
 | `1:67` | [R] `$30:$24/v$00` subrosian |
 | `1:69` | [R] `$6f:$00/v$00` bombFlower<br>[M] `$30:$25/v$00` subrosian |
 | `1:6a` | [M] `$51:$01/v$00` smallVolcano |
@@ -472,7 +472,7 @@
 | `1:74` | [M] `$41:$0b/v$00` piratian<br>[M] `$40:$0d/v$00` piratian<br>[M] `$40:$0e/v$00` piratian |
 | `1:75` | [R] `$30:$09/v$00` subrosian |
 | `1:76` | [R] `$30:$06/v$00` subrosian |
-| `1:77` | [M] `$31:$00/v$00` datingRosaEvent |
+| `1:77` | [R] `$31:$00/v$00` datingRosaEvent |
 | `1:7b` | [R] `$87:$00/v$00` makuTree<br>[R] `$9d:$03/v$00` impa<br>[R] `$44:$08/v$00` zelda |
 | `1:80` | [M] `$2f:$80/v$00` miscNpcs |
 | `1:82` | [R] `$9d:$01/v$00` impa<br>[M] `$44:$09/v$00` zelda |
@@ -500,7 +500,7 @@
 | `1:9d` | [R] `$8a:$00/v$00` sunkenCityNpcs<br>[R] `$8a:$02/v$00` sunkenCityNpcs<br>[R] `$8a:$03/v$00` sunkenCityNpcs |
 | `1:9e` | [R] `$30:$02/v$00` subrosian<br>[R] `$30:$03/v$00` subrosian |
 | `1:9f` | [R] `$39:$00/v$00` miscNpcs<br>[R] `$39:$01/v$00` miscNpcs<br>[R] `$39:$02/v$00` miscNpcs<br>[R] `$39:$03/v$00` miscNpcs<br>[R] `$39:$04/v$00` miscNpcs |
-| `1:a0` | [R] `$30:$0c/v$00` subrosian<br>[M] `$81:$00/v$00` subrosianShop<br>[M] `$81:$04/v$00` subrosianShop<br>[M] `$81:$0a/v$00` subrosianShop<br>[M] `$81:$0c/v$00` subrosianShop<br>[M] `$81:$0d/v$00` subrosianShop |
+| `1:a0` | [R] `$30:$0c/v$00` subrosian<br>[R] `$81:$00/v$00` subrosianShop<br>[R] `$81:$04/v$00` subrosianShop<br>[R] `$81:$0a/v$00` subrosianShop<br>[R] `$81:$0c/v$00` subrosianShop<br>[R] `$81:$0d/v$00` subrosianShop |
 | `1:a1` | [R] `$30:$0d/v$00` subrosian<br>[M] `$6b:$19/v$00` miscellaneous1 |
 | `1:a3` | [R] `$70:$00/v$00` holly<br>[M] `$db:$02/v$00` linkedSecredGivers |
 | `1:a4` | [M] `$2c:$00/v$00` miscNpcs |
@@ -575,7 +575,7 @@
 | `4:47` | [M] `$1e:$08/v$00` doorController |
 | `4:48` | [M] `$1e:$09/v$00` doorController<br>[M] `$20:$02/v$00` dungeonScript<br>[M] `$7e:$00/v$00` minibossPortal |
 | `4:49` | [M] `$20:$00/v$00` dungeonScript |
-| `4:4b` | [M] `$12:$00/v$00` dungeonStuff<br>[M] `$e2:$01/v$00` statueEyeball<br>[M] `$7e:$00/v$00` minibossPortal |
+| `4:4b` | [R] `$12:$00/v$00` dungeonStuff<br>[R] `$e2:$01/v$00` statueEyeball<br>[P] `$7e:$00/v$00` minibossPortal |
 | `4:4c` | [M] `$7a:$01/v$00` roller<br>[M] `$7a:$01/v$00` roller<br>[M] `$7a:$00/v$00` roller |
 | `4:4e` | [M] `$7a:$00/v$00` roller<br>[M] `$7a:$01/v$00` roller<br>[M] `$7a:$01/v$00` roller<br>[M] `$7a:$00/v$00` roller |
 | `4:50` | [M] `$12:$02/v$00` dungeonStuff |

@@ -90,9 +90,16 @@ internal partial class SeasonsGameplaySession : GameplaySceneGraph, IGameplayObj
         Entities.RoomInitialized += (group,room) =>
         {
             if (!Transitions.IsTransitioning) return;
-            Sound.SelectRoomMusic(group, room.Id, Save);
+            SelectRoomMusic(group, room.Id);
             if (!Transitions.SuppressesDestinationMusic) Sound.CheckPlayRoomMusic();
         };
+    }
+
+    private void SelectRoomMusic(int group, int room)
+    {
+        Sound.SelectRoomMusic(group, room, Save);
+        if (Sound.NativeRoomMusic == SeasonsSoundId.MusSubrosia && Save.HasGlobalFlag(SeasonsGlobalFlag.DatingRosa))
+            Sound.SetNativeRoomMusic(SeasonsSoundId.MusRosaDate);
     }
 
     internal void EnterFile(FileEntryRoute entry, Action<NewGameIntroScreen,Action> beginPregame, DebugSavestateData? debugSavestate, bool direct = false)
@@ -138,7 +145,7 @@ internal partial class SeasonsGameplaySession : GameplaySceneGraph, IGameplayObj
                 Link.Face(debugSavestate.PlayerFacing);
             }
             Transitions.ResetCamera();
-            Sound.SelectRoomMusic(startingGroup, startingRoom, Save); Sound.CheckPlayRoomMusic();
+            SelectRoomMusic(startingGroup, startingRoom); Sound.CheckPlayRoomMusic();
             Link.Show(); RoomView.Show();
             if(debugSavestate is null)Hud.ShowStatusBar();else Hud.RestoreStatusBarPresentation();
             return;

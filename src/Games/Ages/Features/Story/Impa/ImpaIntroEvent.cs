@@ -22,7 +22,7 @@ internal sealed class ImpaIntroEvent :
     private readonly CutsceneCommandRunner _stonePrePushRunner;
     private readonly CutsceneCommandRunner _stonePostPushRunner;
     private readonly List<FakeOctorokState> _fakeOctoroks = new();
-    private readonly LinkPathEntry[] _linkPath = new LinkPathEntry[16];
+    private readonly LinkWalkPath _linkPath = new();
     private OracleRoomData? _followRoom;
     private ImpaIntroEventStage _stage;
     private HelpStage _helpStage;
@@ -32,7 +32,6 @@ internal sealed class ImpaIntroEvent :
     private StoneStage _stoneStage;
     private Vector2 _precisePosition;
     private Vector2 _stonePrecisePosition;
-    private int _linkPathIndex;
     private int _counter;
     private int _stonePushCounter;
     private int _stoneMoveCounter;
@@ -364,13 +363,7 @@ internal sealed class ImpaIntroEvent :
         // so retire the superseded outgoing rendering copy immediately.
         outgoing.SetActive(false);
         Actor = incoming;
-        for (int index = 0; index < _linkPath.Length; index++)
-        {
-            _linkPath[index] = _linkPath[index] with
-            {
-                Position = _linkPath[index].Position + offset
-            };
-        }
+        _linkPath.Translate(offset);
         _resetFollowerAfterScroll = true;
         _followerScrollDirection = _context.Transitions.ScrollDirection;
         _followRoom = room;
@@ -1393,12 +1386,7 @@ internal sealed class ImpaIntroEvent :
         _followerDirection = _context.Player.FacingVector;
         _followerLastPosition = Actor.Position;
         Actor.UpdateDrawPriority(_context.Player.Position);
-        LinkPathEntry initial = new(
-            _context.Player.FacingVector,
-            OracleObjectMath.ToPixelPosition(_context.Player.Position));
-        for (int index = 0; index < _linkPath.Length; index++)
-            _linkPath[index] = initial;
-        _linkPathIndex = 0;
+        _linkPath.Reset(_context.Player.FacingVector, _context.Player.Position);
         _followRoom = _context.Rooms.CurrentRoom;
         _stage = ImpaIntroEventStage.Following;
         _followingLinkObjectActive = true;
@@ -1415,16 +1403,7 @@ internal sealed class ImpaIntroEvent :
             Actor.AdvanceAnimationUpdates(2);
         _followerLastPosition = Actor.Position;
         Actor.UpdateDrawPriority(_context.Player.Position);
-        LinkPathEntry current = new(
-            _context.Player.FacingVector,
-            OracleObjectMath.ToPixelPosition(linkPosition));
-        LinkPathEntry indexed = _linkPath[_linkPathIndex];
-        if (indexed == current)
-            return;
-
-        _linkPathIndex = (_linkPathIndex + 1) & 0x0f;
-        LinkPathEntry old = _linkPath[_linkPathIndex];
-        _linkPath[_linkPathIndex] = current;
+        if (!_linkPath.Advance(_context.Player.FacingVector, linkPosition, out var old)) return;
         SetImpaCoordinateHigh(old.Position);
         _followerDirection = old.Direction;
     }
@@ -1458,22 +1437,8 @@ internal sealed class ImpaIntroEvent :
                 $"Following Impa expected scroll direction {_followerScrollDirection}, got {direction}.");
         }
 
-        // resetFollowingLinkObjectPosition rebuilds w2LinkWalkPath backwards
-        // from entry $0f so the follower begins exactly 16 pixels outside the
-        // destination edge, as if Link had just walked in from that edge.
-        Vector2I movementOffset = direction == Vector2I.Up ? Vector2I.Down
-            : direction == Vector2I.Right ? Vector2I.Left
-            : direction == Vector2I.Down ? Vector2I.Up
-            : Vector2I.Right;
-        Vector2 position = OracleObjectMath.ToPixelPosition(_context.Player.Position);
-        for (int index = _linkPath.Length - 1; index >= 0; index--)
-        {
-            position += movementOffset;
-            _linkPath[index] = new LinkPathEntry(direction, position);
-        }
-        Actor!.Position = position;
+        Actor!.Position = _linkPath.ResetAfterScroll(direction, _context.Player.Position);
         Actor.UpdateDrawPriority(_context.Player.Position);
-        _linkPathIndex = 0x0f;
         _resetFollowerAfterScroll = false;
     }
 
@@ -1530,7 +1495,6 @@ internal enum StoneStage
     PostPushScript
 }
 
-internal readonly record struct LinkPathEntry(Vector2I Direction, Vector2 Position);
 
 internal enum ImpaIntroEventStage
 {

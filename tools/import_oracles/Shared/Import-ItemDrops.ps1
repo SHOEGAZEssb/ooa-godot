@@ -68,6 +68,6 @@ foreach ($pack in @(
         $rows.Add("$id`t$tile`t$palette`t127@$cells")
     }
     Write-GeneratedTable((Join-Path $pack.Root 'effects/item_drops.tsv'),$rows)
-    $source = Find-ImportSpriteSource 'spr_common_items'
+    $source = Find-ImportSpriteSource 'spr_common_items' $pack.Name
     Copy-Item -LiteralPath $source.FullName -Destination (Join-Path $pack.Root 'gfx/spr_common_items.png') -Force
 }

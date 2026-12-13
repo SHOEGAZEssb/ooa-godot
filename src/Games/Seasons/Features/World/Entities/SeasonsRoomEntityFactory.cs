@@ -96,7 +96,13 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
     public IEnumerable<bool> PrepareResources() => [];
     public IEnumerable<IRoomEntity> CreateRoomLoadEntities(int group,OracleRoomData room,EnemyPlacementContext placement)=>
         _common.CreateMinecartShutterControllers(room,placement);
-    public IEnumerable<IRoomEntity> CreateStaticRoomEntities(int group,OracleRoomData room)=>_common.CreateStaticRoomEntities(room);
+    public IEnumerable<IRoomEntity> CreateStaticRoomEntities(int group, OracleRoomData room)
+    {
+        foreach (var actor in _common.CreateStaticRoomEntities(room)) yield return actor;
+        if (session.Save.HasGlobalFlag(SeasonsGlobalFlag.DatingRosa) &&
+            RosaDate.RestoreFollower(session, TalkNpcs, room) is { } follower)
+            yield return follower;
+    }
     public IRoomEntity CreateStaticObject(StaticObjectRecord source,OracleRoomData room)=>_common.CreateStaticObject(source,room);
     public void RefreshState(IEnumerable<IRoomEntity> entities)
     {
@@ -324,6 +330,12 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
             static (factory, row, _) => new SeasonsFloodgateKeyholeRoomEntity(factory.Session, factory.TalkNpcs, row),
         { Id: SeasonsInteractionId.Miscellaneous1, SubId: SeasonsFloodgateRoomEntity.Keeper or SeasonsFloodgateRoomEntity.Drain or SeasonsFloodgateRoomEntity.Key } =>
             static (factory, row, room) => new SeasonsFloodgateRoomEntity(factory.Session, factory.TalkNpcs, row, room),
+        { Id: SeasonsInteractionId.DatingRosa, SubId: 2 } =>
+            static (factory, row, room) => new StarOreSearch(factory.Session, factory.TalkNpcs, row, room),
+        { Id: SeasonsInteractionId.DatingRosa, SubId: 0 } =>
+            static (factory, row, room) => new RosaDate(factory.Session, factory.TalkNpcs, row, room),
+        { Id: SeasonsInteractionId.SubrosianShop } =>
+            static (factory, row, room) => new SubrosianMarketItem(factory.Session, factory.TalkNpcs, row, room),
         { Id: SeasonsInteractionId.SpecialWarp, SubId: 0 } =>
             static (factory, row, room) => new SeasonsChimneyRoomEntity(factory.Session.Memory, room, row),
         { Id: SeasonsInteractionId.PortalSpawner, SubId: 0 } =>
@@ -417,7 +429,7 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
                 owner.ParseNativeObjectStream("objectData7e96", placement);
                 return state;
             }),
-            {Id:InteractionId.DungeonStuff,SubId:0} when session.Rooms.CurrentDungeonIndex is >= 0 and <= 2=>
+            {Id:InteractionId.DungeonStuff,SubId:0} when session.Rooms.CurrentDungeonIndex >= 0 =>
                 new DungeonEntranceRoomEntity(new(source.X,source.Y),DungeonEntrances.Entry(session.Rooms.CurrentDungeonIndex),
                     DungeonEntrances.EntryMinimumY,DungeonEntrances.EntryRadius,session.Memory,
                     placement.Kind==EnemyPlacementEntryKind.ScreenWarp,

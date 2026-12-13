@@ -4,8 +4,6 @@ namespace Oracles;
 // code/interactableTiles.s:nextToSubrosiaKeydoor uses Rosa's live date flag.
 internal sealed class SubrosiaKeyDoorController(RoomSession rooms,RoomEntityManager entities,OracleSoundEngine sound)
 {
-    private readonly int _datingRosa = new GlobalFlagDatabase(rooms.AssetRoot).GetId("GLOBALFLAG_DATING_ROSA");
-
     internal bool UpdatePushAttempt(Vector2 position,Vector2I facing,Vector2 input)
     {
         Vector2 front=position+InteractableTilePushGeometry.FrontTileOffset(facing);
@@ -23,7 +21,7 @@ internal sealed class SubrosiaKeyDoorController(RoomSession rooms,RoomEntityMana
         bool expired=PushingAgainstTileCounter.DecrementTwiceToZero(ref counter);
         rooms.TilePushCounter=(byte)counter;
         if(!expired)return false;
-        if(!rooms.SaveData.HasGlobalFlag(_datingRosa))
+        if (!rooms.CanUnlockWithoutKey)
         {
             entities.RequiredReservedPushBlock.RequestTileInfo(0x5109);
             return entities.TextActiveSource();

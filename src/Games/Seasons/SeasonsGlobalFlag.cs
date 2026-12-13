@@ -3,6 +3,9 @@ namespace Oracles;
 // constants/common/globalFlags.s, ROM_SEASONS branch.
 internal static class SeasonsGlobalFlag
 {
+    internal const int DatingRosa = 0x0b;
+    internal const int DatedRosa = 0x0c;
+    internal const int StarOreFound = 0x0e;
     internal const int PiratesLeftForShip = 0x13;
     internal const int MoblinsKeepDestroyed = 0x16;
     internal const int GnarledKeyGiven = 0x18;

@@ -4,8 +4,8 @@ namespace Oracles;
 /// <summary>
 /// Implements nextToKeyBlock for imported dungeon tile $1e and nextToKeyDoor
 /// for small-key tiles $70-$73 and boss-key tiles $74-$77. Both paths check
-/// the active dungeon's corresponding key. Doors record both sides of the
-/// dungeon-layout adjacency and use the ordinary six-update interleaved-door
+/// the same key requirement. Dungeon doors record both sides of their layout
+/// adjacency. Doors use the ordinary six-update interleaved-door
 /// frame; key blocks immediately become standard floor and set room flag $80.
 /// Only a small key is consumed.
 /// </summary>
@@ -225,12 +225,21 @@ public partial class DungeonKeyDoorController : Node
         return tile != 0xff;
     }
 
+    // interactableTiles.s:checkAndDecKeyCount tests the free unlock before
+    // wDungeonIndex. A locked cave exit can therefore open outside a dungeon.
+    private bool CheckAndUseKey(bool bossKey)
+    {
+        if (_rooms.CanUnlockWithoutKey) return true;
+        int dungeon = _rooms.CurrentDungeonIndex;
+        if (dungeon < 0) return false;
+        return bossKey ? _inventory.HasDungeonBossKey(dungeon) : _inventory.TryUseDungeonSmallKey(dungeon);
+    }
+
     private void TryOpenKeyBlock(
         Vector2 center,
         DungeonKeyBlockDatabaseRecord keyBlock)
     {
-        int dungeon = _rooms.CurrentDungeonIndex;
-        if (!_inventory.TryUseDungeonSmallKey(dungeon))
+        if (!CheckAndUseKey(bossKey: false))
         {
             if (_rooms.PrepareTileInfoMessage(keyBlock.NoKeyTextId) is { } message)
                 MessageRequested?.Invoke(message);
@@ -258,11 +267,7 @@ public partial class DungeonKeyDoorController : Node
         Vector2 center,
         DungeonKeyDoorDatabaseRecord door)
     {
-        int dungeon = _rooms.CurrentDungeonIndex;
-        bool hasKey = door.UsesBossKey
-            ? _inventory.HasDungeonBossKey(dungeon)
-            : _inventory.TryUseDungeonSmallKey(dungeon);
-        if (!hasKey)
+        if (!CheckAndUseKey(door.UsesBossKey))
         {
             if (_rooms.PrepareTileInfoMessage(door.NoKeyTextId) is { } message)
                 MessageRequested?.Invoke(message);
@@ -280,15 +285,20 @@ public partial class DungeonKeyDoorController : Node
 
         int group = _rooms.ActiveGroup;
         int room = _rooms.CurrentRoom.Id;
-        if (!_rooms.TryGetNeighbor(door.Direction, out int neighbor))
+        // bank0.setRoomFlagsForUnlockedKeyDoor only writes the current flag
+        // outside a dungeon. A warp exit has no adjacent dungeon cell.
+        int? oppositeRoom = null;
+        if (_rooms.CurrentDungeonIndex >= 0)
         {
-            throw new InvalidOperationException(
-                $"Dungeon-key door ${door.ClosedTile:x2} in room {group:x1}:{room:x2} " +
-                "has no matching dungeon-layout neighbor.");
+            if (!_rooms.TryGetNeighbor(door.Direction, out int neighbor))
+                throw new InvalidOperationException(
+                    $"Dungeon-key door ${door.ClosedTile:x2} in room {group:x1}:{room:x2} " +
+                    "has no matching dungeon-layout neighbor.");
+            oppositeRoom = neighbor;
         }
-
         _rooms.SaveData.SetRoomFlag(group, room, door.RoomFlag);
-        _rooms.SaveData.SetRoomFlag(group, neighbor, door.OppositeRoomFlag);
+        if (oppositeRoom is int otherSide)
+            _rooms.SaveData.SetRoomFlag(group, otherSide, door.OppositeRoomFlag);
         TryCreateKeySprite(center, door.KeyGraphic);
 
         _doorCenter = center;

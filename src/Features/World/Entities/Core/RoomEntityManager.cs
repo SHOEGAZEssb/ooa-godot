@@ -827,10 +827,20 @@ public sealed partial class RoomEntityManager : IDisposable
         foreach (var slot in retained)
         {
             InteractionSlots.RestoreOwner(slot.Entity, slot.Index);
-            _activeEntities.Add(slot.Entity);
-            if (slot.Entity is IScrollPersistentRoomEntity persistent) persistent.EnterRoom(room);
+            AdoptRetainedEntity(slot.Entity);
         }
         AddRoomEntities(group, room, placementContext);
+    }
+
+    private void AdoptRetainedEntity(IRoomEntity entity)
+    {
+        _activeEntities.Add(entity);
+        // Retained slots bypass AddEntity. Their terrain effects must still
+        // sample the new wRoomLayout when drawing resumes.
+        if (entity.PresentationNode is TransitionOffsetNode2D drawable and ITerrainShadowSource)
+            drawable.SetTerrainShadowRoom(_roomForActiveEntities);
+        if (entity is IScrollPersistentRoomEntity persistent)
+            persistent.EnterRoom(_roomForActiveEntities);
     }
 
     internal void RebindCutsceneBackground(OracleRoomData room)
@@ -929,11 +939,7 @@ public sealed partial class RoomEntityManager : IDisposable
                 continue;
             }
             _outgoingEntities.RemoveAt(index);
-            _activeEntities.Add(entity);
-            if (entity is BombRoomEntity heldBomb)
-                heldBomb.Bomb.SetRoom(_roomForActiveEntities.Group, _roomForActiveEntities);
-            if (entity is IScrollPersistentRoomEntity persistent)
-                persistent.EnterRoom(_roomForActiveEntities);
+            AdoptRetainedEntity(entity);
         }
         ClearEntities(_outgoingEntities);
         CompanionRuntimeState.ClearMarkedForRoomDeletion(_runtimeState);
@@ -3159,7 +3165,7 @@ public sealed partial class RoomEntityManager : IDisposable
 
     // enabled=$03 retains the ordinary byte projection and survives scrolling.
     private static bool PersistsAcrossScroll(IRoomEntity entity) =>
-        entity is BombRoomEntity { Bomb.State: BombState.Held } or PegasusDustRoomEntity or
+        entity is PegasusDustRoomEntity or
             IScrollPersistentRoomEntity { PersistsAcrossScroll: true } or
             IPlayerScreenTransitionRoomEntity { ControlsPlayerScreenTransition: true };
 

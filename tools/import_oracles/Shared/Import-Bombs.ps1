@@ -77,7 +77,10 @@ foreach ($pack in @(
             "03`t03`tspr_common_items`t10`t04`t$($pack.Column.ToString('x2'))`t4`t4`t4`tspr_common_sprites`t0c`t0a`t$($soundIds['SND_PICKUP'].ToString('x2'))`t$($soundIds['SND_THROW'].ToString('x2'))`t$($soundIds['SND_BOMB_LAND'].ToString('x2'))`t$($soundIds['SND_EXPLOSION'].ToString('x2'))`t$([int]$weights[0])`t$([int]$weights[1] - 256)`t$($weights[2].ToString('x2'))`t$($weights[3].ToString('x2'))`t14`t$([int]$lift[0] + [int]$creation[0])`t$([int]$creation[3])`t$([int]$creation[6])`t$([int]$throw[0])`t$edges`t$bounce`t$probes`t$fuse`t$explosion`t$([int]$creation[0])`t$($pack.HazardGroup.ToString('x2'))`t$($pack.HazardRoom.ToString('x2'))`t$($signal.ToString('x4'))`tobject_code/common/items/bombs.s:itemCode03;data/$($pack.Name)/itemData.s;data/$($pack.Name)/specialObjectAnimationData.s:$creationLabel"
         )
         Write-GeneratedTable((Join-Path $pack.Root 'metadata/bomb.tsv'),$rows)
-        foreach ($sprite in @('spr_common_items','spr_common_sprites')) { Copy-Item -LiteralPath (Find-ImportSpriteSource $sprite).FullName -Destination (Join-Path $pack.Root "gfx/$sprite.png") -Force }
+        foreach ($sprite in @('spr_common_items','spr_common_sprites')) {
+            $spriteSource = Find-ImportSpriteSource $sprite $pack.Name
+            Copy-Item -LiteralPath $spriteSource.FullName -Destination (Join-Path $pack.Root "gfx/$sprite.png") -Force
+        }
 
     }
     finally { [void](Invoke-AssemblySourceHost $connection 'QUIT' ''); $connection.WaitForExit(); $connection.Dispose() }

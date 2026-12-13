@@ -4,9 +4,12 @@ namespace Oracles;
 internal sealed class BombRoomEntity(BombEffect bomb)
     : RoomEntityAdapter<BombEffect>(
         bomb, bomb.SetTransitionDrawOffset, NativeObjectPool.None),
-        IFixedRoomEntity, IBombExplosionRoomEntity, IRoomEntityLifetime, IHeldObjectPositionRoomEntity
+        IFixedRoomEntity, IBombExplosionRoomEntity, IRoomEntityLifetime, IHeldObjectPositionRoomEntity,
+        IScrollPersistentRoomEntity
 {
     internal BombEffect Bomb => Entity;
+    public bool PersistsAcrossScroll => Entity.State == BombState.Held;
+    public void EnterRoom(OracleRoomData room) => Entity.SetRoom(room.Group, room);
     public bool Finished => Entity.Finished;
     public bool CollisionEnabled => Entity.ExplosionCollisionEnabled;
     public Rect2 CollisionBounds => Entity.ExplosionBounds;

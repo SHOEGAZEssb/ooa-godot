@@ -5,8 +5,7 @@ internal sealed class SeasonsBoxingScriptHost(SeasonsBoxingRoomEntity owner, Sea
 {
     internal void BeginFightResult() => ReplaceObjectScript(NpcData.Program("blainoFightDoneScript"));
     private int Price => TreasureDatabase.For(SeasonsGameContent.AssetRoot).RupeeValue(Owner.ReadByte(0x78));
-    public override void ShowText(int id, string message) =>
-        base.ShowText(id, message.Replace("\\num1", Price.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal));
+    protected override int? TextNumber => Price;
     public override void ScriptEnded() { if (Owner.ReadByte(0x44)==1) owner.EnterMatch(); }
     public override bool GateOpen(string gate) => gate=="PaletteDone" ? !Session.Transitions.NativePaletteFadeActive : base.GateOpen(gate);
     public override int ReadMemory(string binding) => binding=="$ccec" ? Session.Memory.ReadWramByte(0xccec) : base.ReadMemory(binding);
