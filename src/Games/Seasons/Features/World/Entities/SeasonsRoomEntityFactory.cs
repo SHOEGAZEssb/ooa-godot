@@ -10,6 +10,7 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
     private readonly CommonRoomEntityFactory _common = new(owner, rooms: rooms,
         rickyScriptedState: (body, frame) => SeasonsRickyDeparture.Update(body, frame.Player, session));
     private LightableTorchState _torches=new();
+    private Lazy<Texture2D[]>? _shopDigits;
     private BrotherGoriyaDatabase? _brotherGoriyas;
     private FacadeData? _facade;
     private FacadeData Facade => _facade ??= new(AssetRoot);
@@ -278,6 +279,7 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
     {
         using var diagnostics = OracleRoomLoadDiagnostics.Begin("factory", group, room.Id);
         _torches=new();
+        _shopDigits = null;
         if (owner.GetCompanionForReconstruction() is { } active &&
             _common.ReconstructAnimal(active, group, room.Id) is { } companion)
             yield return Create(companion, room);
@@ -316,6 +318,11 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
     // layout-only rooms admit exactly these interactions before allocating a native slot.
     private static NavigationInteraction? BindNavigationInteraction(NativeObjectInstruction source, int group) => source switch
     {
+        { Id: InteractionId.Shopkeeper, SubId: 0 } =>
+            static (factory, row, room) => new HoronShopkeeper(factory.Session, factory.TalkNpcs, row, room),
+        { Id: InteractionId.ShopItem, SubId: HoronShopItem.Hearts or HoronShopItem.Shield or HoronShopItem.Bombs } =>
+            static (factory, row, room) => new HoronShopItem(factory.Session, factory.TalkNpcs, row, room,
+                factory._shopDigits ??= new(() => ShopItem.BuildPriceDigitTextures(room))),
         { Id: SeasonsInteractionId.Miscellaneous1, SubId: SeasonsFloodgateKeyholeRoomEntity.Keyhole } =>
             static (factory, row, _) => new SeasonsFloodgateKeyholeRoomEntity(factory.Session, factory.TalkNpcs, row),
         { Id: SeasonsInteractionId.Miscellaneous1, SubId: SeasonsFloodgateRoomEntity.Keeper or SeasonsFloodgateRoomEntity.Drain or SeasonsFloodgateRoomEntity.Key } =>
@@ -485,6 +492,8 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
             int address=((0xd0+slot)<<8)|0x40;
             if(memory.ReadWramByte(address)==0)continue;
             int id=memory.ReadWramByte(address+1),subid=memory.ReadWramByte(address+2);
+            if (id is InteractionId.Shopkeeper or InteractionId.ShopItem)
+                throw new NotSupportedException($"shopkeeper.s: INTERAC${id:x2}:${subid:x2} slot${slot:x2} held stock and script cursor cannot be reconstructed.");
             if(id==0x6a)throw new NotSupportedException($"danceHallMinigame.s: INTERAC$6a:${subid:x2} slot${slot:x2} has no transient script/dance reconstruction.");
             if(id==0x6c)throw new NotSupportedException($"subrosiansHiding.s: INTERAC$6c:${subid:x2} slot${slot:x2} chase cursors and detection rays cannot be reconstructed.");
             // shortcut: restore the script cursor and entrance graphics before admitting active captures.

@@ -18,7 +18,7 @@ internal sealed partial class LynnaShopEvent : IRoomEntryEvent, IUpdatesDuringDi
     private LynnaShopDatabase _database => _context.Rooms.ActiveGroup == 3 && _context.Rooms.CurrentRoom.Id == 0xfe
         ? _advanceDatabase : _context.Rooms.CurrentRoom.Id == _hiddenDatabase.Room
         ? _hiddenDatabase : _normalDatabase;
-    private LynnaShopItem? _item;
+    private ShopItem? _item;
     private NpcCharacter? _shopkeeper;
     private LynnaShopEventStage _stage;
     private int _counter;
@@ -72,8 +72,8 @@ internal sealed partial class LynnaShopEvent : IRoomEntryEvent, IUpdatesDuringDi
         if (_stage != LynnaShopEventStage.Inactive)
             return true;
 
-        LynnaShopItem? candidate = null;
-        foreach (LynnaShopItem item in _context.Entities.Entities<LynnaShopItem>())
+        ShopItem? candidate = null;
+        foreach (ShopItem item in _context.Entities.Entities<ShopItem>())
         {
             if (!item.CanPickup(
                 player, _database.ItemCollisionRadius,
@@ -339,7 +339,7 @@ internal sealed partial class LynnaShopEvent : IRoomEntryEvent, IUpdatesDuringDi
         _cannotBuy = false;
     }
 
-    private bool CanReturnHeldItem(Player player, LynnaShopItem item) =>
+    private bool CanReturnHeldItem(Player player, ShopItem item) =>
         player.FacingVector == Vector2I.Up &&
         player.Position.Y < _database.SelectionLinkYLimit &&
         player.Position.X > item.ShelfPosition.X - _database.SelectionXRadius &&
@@ -347,7 +347,7 @@ internal sealed partial class LynnaShopEvent : IRoomEntryEvent, IUpdatesDuringDi
 
     private bool HasAvailableStock()
     {
-        foreach (LynnaShopItem item in _context.Entities.Entities<LynnaShopItem>())
+        foreach (ShopItem item in _context.Entities.Entities<ShopItem>())
             if (item.Initialized && !item.Removed)
                 return true;
         return false;

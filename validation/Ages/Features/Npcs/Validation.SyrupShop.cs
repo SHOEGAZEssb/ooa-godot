@@ -126,7 +126,7 @@ public sealed partial class ValidationRoot
             SyrupShopEvent shop = _roomEvents.Get<SyrupShopEvent>();
             NpcCharacter syrup = _entities.Entities<NpcCharacter>().Single(n => n.Record.Id == 0x5f);
             NpcCharacter cucco = _entities.Entities<NpcCharacter>().Single(n => n.Record.Id == 0xc9);
-            LynnaShopItem potion = _entities.Entities<LynnaShopItem>().Single(i => i.Record.SubId == 7);
+            ShopItem potion = _entities.Entities<ShopItem>().Single(i => i.Record.SubId == 7);
             FailIf(syrup.Position != new Vector2(32,40) || cucco.Position != new Vector2(120,104),
                 "3:ed lost $5f:$80/$c9:$80 native placements.");
             void Step(int n) => StepGameplayUpdates(n, Vector2.Zero, batched: batched);
@@ -204,7 +204,7 @@ public sealed partial class ValidationRoot
             // re-entry restocks potions; possession gates the purchase, not visibility.
             LoadValidationRoom(3,0xed);
             _player.WarpTo(new Vector2(80,96));
-            potion = _entities.Entities<LynnaShopItem>().Single(i => i.Record.SubId == 7);
+            potion = _entities.Entities<ShopItem>().Single(i => i.Record.SubId == 7);
             Shelf(76); Merchant(); _dialogue.SubmitChoiceForValidation(0); Step(2); Text(0x0d04); Close();
             FailIf(_inventory.Rupees != 699 || potion.Held, "Duplicate potion purchase ignored the native capacity check.");
             _inventory.AddRupees(-_inventory.Rupees);
@@ -213,7 +213,7 @@ public sealed partial class ValidationRoot
             _inventory.AddRupees(699);
 
             Shelf(116);
-            LynnaShopItem seed = _entities.Entities<LynnaShopItem>().Single(i => i.Record.SubId == 8);
+            ShopItem seed = _entities.Entities<ShopItem>().Single(i => i.Record.SubId == 8);
             FailIf(!seed.Held, "Syrup's gasha shelf was unreachable.");
             Walk(new Vector2(80,104));
             FailIf(shop.CuccoState != 1 || _player.CutsceneControlled,
@@ -254,7 +254,7 @@ public sealed partial class ValidationRoot
             // native $47 replacement uses treasure ownership even at zero ammo.
             _inventory.GiveTreasure(TreasureId.Bombchus,0);
             LoadValidationRoom(3,0xed); _player.WarpTo(new Vector2(80,96));
-            LynnaShopItem bombchus = _entities.Entities<LynnaShopItem>().Single(i => i.Record.SubId == 0x0b);
+            ShopItem bombchus = _entities.Entities<ShopItem>().Single(i => i.Record.SubId == 0x0b);
             Shelf(68); Merchant(); Text(0x0d0a);
             _dialogue.SubmitChoiceForValidation(0); Step(2); Text(0x0d0c); Close(); Text(0x0032); Close();
             FailIf(_inventory.Bombchus != 5 || _inventory.Rupees != 299 || !bombchus.Removed,

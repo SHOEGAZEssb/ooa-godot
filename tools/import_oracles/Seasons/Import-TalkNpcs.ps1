@@ -34,6 +34,10 @@ foreach($script in ($smelterScripts+$secretScripts)){[void]$scripts.Add($script)
 [void]$scripts.Add('script710b')
 [void]$scripts.Add('makuTreeScript_gateHit')
 [void]$scripts.Add('gnarledKeyholeScript')
+foreach ($name in 'shopkeeperScript_notOpenYet','shopkeeperScript_lynnaShopWelcome','shopkeeperScript_boughtEverything',
+    'shopkeeperScript_purchaseItem','shopkeeperScript_blockLinkAccess','shopkeeperSubid2Script_stopLink') {
+    [void]$scripts.Add($name)
+}
 foreach ($entry in @(@(0,'floodgateKeeperScript'), @(1,'floodgateSwitchScript'),
     @(2,'floodgateKeyholeScript_keyEntered'), @(4,'floodgateKeyScript_keeperNoticesKey'))) {
     [void]$scripts.Add($entry[1])
@@ -201,9 +205,23 @@ Write-GeneratedTable((Join-Path $root 'objects/npc_visibility.tsv'),$visibility)
 $texts=[Collections.Generic.List[string]]::new();$texts.Add("# id`tmessage-base64`tsource")
 $tutorialTextAddress=Npc-Symbol 'interactionCoded0@tutorialTextToShow' 0xd0
 $rickyTutorialTexts=@((Read-NpcWord $tutorialTextAddress),(Read-NpcWord ($tutorialTextAddress+2)))
+# textbox.s: command $08/$0f dispatches on wcbad after the non-exitable choice.
+$shopContinuation = $seasonsSymbols['extraTextIndices@index0f']
+if (!$shopContinuation -or [Convert]::ToHexString($bytes[$shopContinuation..($shopContinuation+5)]) -ne 'ADCBFF0605FF') {
+    throw 'Seasons shop choice continuation no longer selects TX_0e06/TX_0e05 from wcbad.'
+}
+$shopMessages = Npc-Symbol 'shopItemTextTable' 0x47
+$shopTexts = @(0x0e02,0x0e03,0x0e04,0x0e05,0x0e1b,0x0e1d,0x0e29,0x0e2a)
+foreach ($subid in 1,3,4,0x0d,0x11,0x12,0x13) { $shopTexts += [int]$bytes[$shopMessages+$subid] }
+foreach ($id in $shopTexts) {
+    if ($id -ge 0x0e00 -and $id -ne 0x0e05) {
+        if (!$seasonNpcTexts[$id].Contains('\opt()OK')) { throw ('Invalid shop choice TX_{0:x4}.' -f $id) }
+        $seasonNpcTexts[$id] = $seasonNpcTexts[$id].Replace('\cmd8(0x0f)', '')
+    }
+}
 $marketMessages = Npc-Symbol 'interactionCode81@table_78b1' 0x81
 $marketTexts = @($bytes[$marketMessages..($marketMessages+14)] | Where-Object { $_ -ne 0 } | ForEach-Object { [int]$_ } | Sort-Object -Unique)
-foreach($id in @((0x0100..0x0115)+(0x1700..0x1739)+(0x3200..0x3213)+$rickyTutorialTexts+$marketTexts+(0x2b00..0x2b12)+@(0x0609,0x3300,0x3301,0x3302,0x3700,0x3019,0x301a,0x3020,0x3025,0x3026,0x303d))){
+foreach($id in @((0x0100..0x0115)+(0x1700..0x1739)+(0x3200..0x3213)+$rickyTutorialTexts+@(($marketTexts+$shopTexts) | Sort-Object -Unique)+(0x2b00..0x2b12)+@(0x0609,0x3300,0x3301,0x3302,0x3700,0x3019,0x301a,0x3020,0x3025,0x3026,0x303d))){
     if (!$seasonNpcTexts.ContainsKey($id)) { throw ('Missing NPC text TX_{0:x4}.' -f $id) }
     $texts.Add("$($id.ToString('x4'))`t$([Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($seasonNpcTexts[$id])))`ttext/seasons/text.yaml")
 }
@@ -288,6 +306,7 @@ foreach($row in $programRows | Select-Object -Skip 1){
         'settileat'{$binding=@{Opcode='native';Payload=($op+' '+$operands)}}
         'ormemory'{
             if($operands -eq 'wRickyState, $10'){$binding=@{Opcode='native';Payload='remember-ricky-conversation'}}
+            elseif($p[0] -in @('wBoughtShopItems1','wBoughtShopItems2','wRickyState')){$binding=@{Opcode='native';Payload=('shop-purchase '+$operands)}}
             elseif($p[0] -eq 'wBoughtSubrosianShopItems'){$binding=@{Opcode='native';Payload=('market-purchase '+$p[1])}}
             else {throw "Unexpected Seasons NPC ormemory $operands."}
         }
@@ -313,7 +332,7 @@ foreach($row in $programRows | Select-Object -Skip 1){
         {$_ -in @('jumpifmemoryeq','writememory','checkmemoryeq','checkobjectbyteeq')}{$symbols[$p[0]]=$p[0]}
         'jumpifmemoryset'{$memoryBindings[$p[0]+','+$p[1]]='mask:'+$p[0]+':'+$p[1].TrimStart('$')}
         'writeobjectbyte'{
-            $offset=switch($p[0]){'Interaction.var37' {'77'} 'Interaction.pressedAButton' {'71'} default {$p[0].TrimStart('$')}}
+            $offset=switch($p[0]){'Interaction.var37' {'77'} 'Interaction.var3a' {'7a'} 'Interaction.pressedAButton' {'71'} default {$p[0].TrimStart('$')}}
             $binding=@{Opcode='writeobjectbyte';Actor='Self';Arg0=$offset;Arg1=$p[1].TrimStart('$')}
         }
         'incstate'{$binding=@{Opcode='nativeyield';Payload='incstate'}}
@@ -362,7 +381,7 @@ $animationLabels=@{}
 foreach($name in @($presentation.Definitions.Keys | Sort-Object)){
     if($seasonsSymbols.ContainsKey($name)){$animationLabels[$seasonsSymbols[$name]]=$name}
 }
-foreach($id in @(0x25,0x26,0x27,0x29,0x2a,0x2d,0x2e,0x30,0x31,0x32,0x33,0x36,0x37,0x38,0x39,0x3b,0x3c,0x3d,0x3e,0x40,0x42,0x44,0x4b,0x4c,0x4e,0x50,0x53,0x6a,0x6b,0x6c,0x6f,0x70,0x71,0x72,0x80,0x81,0x82,0x83,0x84,0x87,0x89,0x8a,0x8b,0x8d,0x8e,0x93,0x99,0x9c,0x9d,0xa5,0xb1,0xb8,0xc2,0xc8,0xc9,0xd6,0xe1,0xe5,0xe6)){
+foreach($id in @(0x25,0x26,0x27,0x29,0x2a,0x2d,0x2e,0x30,0x31,0x32,0x33,0x36,0x37,0x38,0x39,0x3b,0x3c,0x3d,0x3e,0x40,0x42,0x44,0x46,0x47,0x4b,0x4c,0x4e,0x50,0x53,0x6a,0x6b,0x6c,0x6f,0x70,0x71,0x72,0x80,0x81,0x82,0x83,0x84,0x87,0x89,0x8a,0x8b,0x8d,0x8e,0x93,0x99,0x9c,0x9d,0xa5,0xb1,0xb8,0xc2,0xc8,0xc9,0xd6,0xe1,0xe5,0xe6)){
     $hex=$id.ToString('x2')
     $entry=@(Read-AssemblyMacroInvocations $dataPath '' 'm_InteractionData' | Where-Object Comment -eq "`$$hex")
     if($entry.Count -ne 1){throw "NPC `$$hex has no unique graphics data."}
@@ -414,6 +433,14 @@ foreach($id in @(0x25,0x26,0x27,0x29,0x2a,0x2d,0x2e,0x30,0x31,0x32,0x33,0x36,0x3
 Write-GeneratedTable((Join-Path $root 'npcs/visuals.tsv'),$visuals)
 Write-GeneratedTable((Join-Path $root 'npcs/animations.tsv'),$animations)
 
+# INTERAC_SHOP_ITEM uses the final subid after replacement for all four lookups.
+foreach ($spec in @(@('shop-price-positions','shopItemGetTilesForRupeeDisplay@itemPricePositions',40),
+    @('shop-prices','shopItemPrices',20),@('shop-rewards','shopItemTreasureToGive',40),
+    @('shop-replacements','shopItemReplacementTable',80),@('shop-messages','shopItemTextTable',20))) {
+    $address = Npc-Symbol $spec[1] 0x47
+    $values = @($bytes[$address..($address+$spec[2]-1)] | ForEach-Object { $_.ToString('x2') })
+    $tables.Add("$($spec[0])`t$($values -join ',')`tobject_code/common/interactions/shopItem.s:$($spec[1])")
+}
 # INTERAC$21 and its $4b children retain the native table bytes and order.
 foreach($spec in @(@('gnarled-positions','table_5482',9,0x21),
     @('star-ore-locations','interactionCode31@subid2@table_62d3',8,0x31),

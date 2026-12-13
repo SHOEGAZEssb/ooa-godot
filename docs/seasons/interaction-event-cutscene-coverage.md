@@ -13,8 +13,8 @@
 
 | Inventory | R | P | M | D | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Interaction IDs `$00-$e7` | 48 | 69 | 108 | 7 | 232 |
-| Expanded placed interaction contexts | 394 | 10 | 631 | 0 | 1035 |
+| Interaction IDs `$00-$e7` | 48 | 71 | 106 | 7 | 232 |
+| Expanded placed interaction contexts | 398 | 10 | 627 | 0 | 1035 |
 
 | Source placement inventory | Count |
 | --- | ---: |
@@ -101,8 +101,8 @@
 | `$43` | [syrup](../../external/oracles-disasm/object_code/common/interactions/syrup.s) | `$80` | `$80` | — | 0 | M | — |
 | `$44` | [zelda](../../external/oracles-disasm/object_code/seasons/interactions/zelda.s) | `$00, $08-$09` | `$00-$01, $05` | — | 6 | P | Maku canopy `$08` linked blessing, refill and repeat dialogue |
 | `$45` | [talon](../../external/oracles-disasm/object_code/seasons/interactions/talon.s) | `$00` | — | `$01` | 1 | M | — |
-| `$46` | [shopkeeper](../../external/oracles-disasm/object_code/common/interactions/shopkeeper.s) | `$00-$02` | — | — | 0 | M | — |
-| `$47` | [shopItem](../../external/oracles-disasm/object_code/common/interactions/shopItem.s) | `$00-$05, $0e-$10` | — | `$07-$08, $0b` | 4 | M | — |
+| `$46` | [shopkeeper](../../external/oracles-disasm/object_code/common/interactions/shopkeeper.s) | `$00-$02` | — | — | 0 | P | Horon Shop `$00` |
+| `$47` | [shopItem](../../external/oracles-disasm/object_code/common/interactions/shopItem.s) | `$00-$05, $0e-$10` | — | `$07-$08, $0b` | 4 | P | Horon Shop `$01, $03-$04` and replacements |
 | `$48` | [makuLeaf](../../external/oracles-disasm/object_code/seasons/interactions/makuLeaf.s) | — | — | `$00` | 3 | P | First-Essence Maku leaves and sparkles, var03 `$00` |
 | `$49` | [syrupCucco](../../external/oracles-disasm/object_code/common/interactions/syrupCucco.s) | `$80` | — | — | 0 | M | — |
 | `$4a` | [introSprites1](../../external/oracles-disasm/object_code/common/interactions/introSprites1.s) | — | — | — | 5 | P | Attract temple Triforce, glow and tree branches |
@@ -504,7 +504,7 @@
 | `1:a1` | [R] `$30:$0d/v$00` subrosian<br>[M] `$6b:$19/v$00` miscellaneous1 |
 | `1:a3` | [R] `$70:$00/v$00` holly<br>[M] `$db:$02/v$00` linkedSecredGivers |
 | `1:a4` | [M] `$2c:$00/v$00` miscNpcs |
-| `1:a6` | [M] `$47:$01/v$00` shopItem<br>[M] `$47:$03/v$00` shopItem<br>[M] `$47:$04/v$00` shopItem<br>[M] `$46:$00/v$00` shopkeeper |
+| `1:a6` | [R] `$47:$01/v$00` shopItem<br>[R] `$47:$03/v$00` shopItem<br>[R] `$47:$04/v$00` shopItem<br>[R] `$46:$00/v$00` shopkeeper |
 | `1:a8` | [R] `$e1:$00/v$00` portalSpawner |
 | `1:a9` | [M] `$30:$26/v$00` subrosian |
 | `1:aa` | [M] `$95:$00/v$00` kingMoblin |

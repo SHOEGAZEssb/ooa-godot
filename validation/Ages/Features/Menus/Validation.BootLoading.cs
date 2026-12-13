@@ -17,14 +17,14 @@ public sealed partial class ValidationRoot
                 "Preparing native script resources retained a node or changed live save/RNG state.");
         var preparedScripts = (Dictionary<string, CSharpScript>)typeof(GameplayScriptResources)
             .GetField("_scripts", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(scriptResources)!;
-        const string shopScript = "res://src/Games/Ages/Features/World/Interactions/LynnaShop/LynnaShopItem.cs";
+        const string shopScript = "res://src/Features/World/Interactions/Shops/ShopItem.cs";
         FailIf(!preparedScripts.TryGetValue(shopScript, out CSharpScript? preparedShop) ||
             !preparedShop.CanInstantiate(), "Boot preparation omitted the native $47 shop item script.");
         FailIf(scriptResources.Prepare().Any() || !ReferenceEquals(preparedScripts[shopScript], preparedShop),
             "Repeated boot script preparation discarded or reloaded retained script resources.");
         var constructors = (HashSet<System.Type>)typeof(GameplayScriptResources)
             .GetField("_preparedConstructors", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(scriptResources)!;
-        FailIf(!constructors.SetEquals(new[] { typeof(LynnaShopItem), typeof(TimePortal) }),
+        FailIf(!constructors.SetEquals(new[] { typeof(ShopItem), typeof(TimePortal) }),
             "Constructor preparation must be limited to the two audited detached presenter types.");
         scriptResources.Clear();
         FailIf(preparedScripts.Count != 0 || constructors.Count != 0,

@@ -2512,16 +2512,16 @@ public sealed partial class ValidationRoot
             if (Array.IndexOf(OS.GetCmdlineUserArgs(), "--preload-native-script") >= 0)
             {
                 var loadTimer = System.Diagnostics.Stopwatch.StartNew();
-                var script = ResourceLoader.Load<CSharpScript>("res://src/Games/Ages/Features/World/Interactions/LynnaShop/LynnaShopItem.cs");
+                var script = ResourceLoader.Load<CSharpScript>("res://src/Features/World/Interactions/Shops/ShopItem.cs");
                 loadTimer.Stop();
                 GD.Print($"NATIVE_SCRIPT_LOAD ms={loadTimer.Elapsed.TotalMilliseconds:F3} valid={script is not null}");
             }
             for (int pass = 1; pass <= 2; pass++)
             {
                 var constructorTimer = System.Diagnostics.Stopwatch.StartNew();
-                var dormant = new LynnaShopItem();
+                var dormant = new ShopItem();
                 constructorTimer.Stop();
-                GD.Print($"NATIVE_CONSTRUCTOR type=LynnaShopItem pass={pass} ms={constructorTimer.Elapsed.TotalMilliseconds:F3}");
+                GD.Print($"NATIVE_CONSTRUCTOR type=ShopItem pass={pass} ms={constructorTimer.Elapsed.TotalMilliseconds:F3}");
                 dormant.Free();
             }
         }
@@ -2621,10 +2621,10 @@ public sealed partial class ValidationRoot
         StepGameplayUpdates(1, Vector2.Zero);
 
         LynnaShopEvent shop = _roomEvents.Get<LynnaShopEvent>();
-        List<LynnaShopItem> products = _entities.Entities<LynnaShopItem>();
+        List<ShopItem> products = _entities.Entities<ShopItem>();
         const System.Reflection.BindingFlags digitFlags =
             System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
-        var digitField = typeof(LynnaShopItem).GetField("_digitTextures", digitFlags)!;
+        var digitField = typeof(ShopItem).GetField("_digitTextures", digitFlags)!;
         FailIf(products.Count == 0 || products.Any(item =>
                 !ReferenceEquals(digitField.GetValue(products[0]), digitField.GetValue(item))),
             "Room 2:5e stock did not share one room-entry BG price digit set.");
@@ -2658,7 +2658,7 @@ public sealed partial class ValidationRoot
         _dialogue.Close();
         StepRoomEventFrames(1);
 
-        LynnaShopItem hearts = products[0];
+        ShopItem hearts = products[0];
         _player.WarpTo(hearts.ShelfPosition + Vector2.Down * 20, recordSafe: false);
         _player.Face(Vector2I.Up);
         FailIf(
@@ -2767,7 +2767,7 @@ public sealed partial class ValidationRoot
         LoadValidationRoom(0, 0x68);
         LoadValidationRoom(group, roomId);
         StepGameplayUpdates(1, Vector2.Zero);
-        List<LynnaShopItem> returnedProducts = _entities.Entities<LynnaShopItem>();
+        List<ShopItem> returnedProducts = _entities.Entities<ShopItem>();
         FailIf(returnedProducts.Count == 0 || returnedProducts.Any(item =>
                 ReferenceEquals(initialDigits, digitField.GetValue(item)) ||
                 !ReferenceEquals(digitField.GetValue(returnedProducts[0]), digitField.GetValue(item))),

@@ -14,7 +14,7 @@ public sealed partial class ValidationRoot
             {
                 LoadValidationRoom(2,0x5e);StepGameplayUpdates(1,Vector2.Zero,batched:batched);
                 var shop=_roomEvents.Get<LynnaShopEvent>();
-                var item=_entities.Entities<LynnaShopItem>().Single(stock=>stock.Record.SubId==1);
+                var item=_entities.Entities<ShopItem>().Single(stock=>stock.Record.SubId==1);
                 var keeper=_entities.Entities<NpcCharacter>().Single(npc=>npc.Record.Id==0x46);
                 _inventory.SetScriptedHealth(Math.Max(1,_inventory.MaxHealthQuarters-4));
                 _statusBar.SynchronizeHealth();_inventory.AddRupees(999-_inventory.Rupees);

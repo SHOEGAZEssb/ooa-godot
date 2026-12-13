@@ -44,6 +44,8 @@ public static class InteractionId
     public const int Child = 0x35;
     // constants/common/interactions.s: INTERAC_SHOPKEEPER
     public const int Shopkeeper = 0x46;
+    // constants/common/interactions.s: INTERAC_SHOP_ITEM
+    public const int ShopItem = 0x47;
     // constants/common/interactions.s: INTERAC_TREASURE
     public const int Treasure = 0x60;
     // constants/common/interactions.s: INTERAC_SWITCH_TILE_TOGGLER

@@ -26,7 +26,7 @@ public sealed partial class ValidationRoot
             NpcCharacter keeper = _entities.Entities<NpcCharacter>().Single(n => n.Record.Id == 0x46);
             FailIf(keeper.CurrentScriptAnimationSource != database.Animation(0x46, 1),
                 "Hidden shopkeeper $46:$01 must retain graphics-default animation $01 on entry.");
-            var stock = _entities.Entities<LynnaShopItem>();
+            var stock = _entities.Entities<ShopItem>();
             FailIf(!stock.Select(i => i.Record.SubId).SequenceEqual(new[] { 0, 2, 0x15 }) ||
                 !stock.Select(i => i.Position).SequenceEqual(new[] {
                     new Vector2(64,40), new Vector2(96,40), new Vector2(128,40) }) ||
@@ -134,7 +134,7 @@ public sealed partial class ValidationRoot
             _saveData.WriteWramByte(AgesWramAddress.wBoughtShopItems2,0x40);
             LoadValidationRoom(2,0x7e);
             StepGameplayUpdates(1, Vector2.Zero, batched: batched);
-            FailIf(!_entities.Entities<LynnaShopItem>().Select(i=>i.Record.SubId)
+            FailIf(!_entities.Entities<ShopItem>().Select(i=>i.Record.SubId)
                 .SequenceEqual(new[]{0x14,6,5}),
                 "$2:$7e re-entry must select L3 ring box, second Gasha seed, tier3 ring.");
             _player.WarpTo(new Vector2(64,104));
@@ -184,7 +184,7 @@ public sealed partial class ValidationRoot
             LoadValidationRoom(2,0x7e);
             StepGameplayUpdates(1, Vector2.Zero, batched: batched);
             keeper = _entities.Entities<NpcCharacter>().Single(n=>n.Record.Id==0x46);
-            FailIf(!shop.ChestGame || _entities.Entities<LynnaShopItem>().Count != 0 ||
+            FailIf(!shop.ChestGame || _entities.Entities<ShopItem>().Count != 0 ||
                 _rooms.CurrentRoom.GetMetatile(new Vector2(88,40)) != 0xf1 ||
                 _rooms.CurrentRoom.GetMetatile(new Vector2(120,40)) != 0xf1,
                 "Hidden shop did not switch to two chest tiles at source positions $25/$27 on re-entry.");

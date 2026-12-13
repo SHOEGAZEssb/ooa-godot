@@ -429,6 +429,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSeasonsTempleRoutes, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsRodSelectionRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsVasuShopDoorway, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsHoronShop, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedDoorwayHandoff, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedLargeRoomRevealRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsTickTockDoorway, usesAgesFixture: false);

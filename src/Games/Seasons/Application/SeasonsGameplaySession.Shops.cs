@@ -6,7 +6,16 @@ internal partial class SeasonsGameplaySession : INpcInteractionScripts
     private BusinessScrubEvent _businessScrub = null!;
     bool INpcInteractionScripts.BlocksGameplay => Vasu.BlocksGameplay || _businessScrub.BlocksGameplay;
     IReadOnlyList<NpcInteractionHandler> INpcInteractionScripts.Handlers =>
-        [NpcInteractionHandler.ForNpc("businessScrub.s", (target, _) => _businessScrub.TryInteractNpc(target.Npc)), .. Vasu.Handlers];
+        [NpcInteractionHandler.ForNpc("businessScrub.s", (target, _) => _businessScrub.TryInteractNpc(target.Npc)),
+            .. Vasu.Handlers, NpcInteractionHandler.ForPlayer("shopItem.s", TryGrabShopItem)];
+
+    private bool TryGrabShopItem(Player player)
+    {
+        if (!Rooms.InShop) return false;
+        foreach (var item in Entities.EntityAdapters<HoronShopItem>())
+            if (item.TryGrab(player)) return true;
+        return false;
+    }
     void INpcInteractionScripts.Update(double delta)
     {
         Vasu.UpdateFrame();

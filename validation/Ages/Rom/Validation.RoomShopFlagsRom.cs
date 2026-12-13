@@ -66,7 +66,7 @@ public sealed partial class ValidationRoot
             LoadValidationRoom(2,0x7e);
             StepGameplayUpdates(1,Vector2.Zero,batched:batch);
             _inventory.EquipA(0); _inventory.EquipB(0);
-            var stock = _entities.Entities<LynnaShopItem>().Single(item => item.Record.SubId == 0);
+            var stock = _entities.Entities<ShopItem>().Single(item => item.Record.SubId == 0);
             var keeper = _entities.Entities<NpcCharacter>().Single(npc => npc.Record.Id == 0x46);
             FailIf(stock.Position != new Vector2(64,40) || keeper.Position != new Vector2(24,88),
                 "Shop carry gate requires source$2:$7e stock$47:$00 and keeper$46:$01 placements.");

@@ -404,7 +404,7 @@ public sealed partial class ValidationRoot
                 _roomEvents.CommandTraceSink=motion;
             }
             FailIf(keeper.Record.SubId!=2||keeper.Position!=new Vector2(0x28,0x48)||keeper.ObjectCollisionBounds.Size!=new Vector2(40,12),"Advance shopkeeper lost subid $02, source position or $06/$14 collision.");
-            var stock=_entities.Entities<LynnaShopItem>();
+            var stock=_entities.Entities<ShopItem>();
             // shopItem.s:@itemPricePositions indexes $0e/$0f/$10 to
             // w3VramTiles+$67/$6b/$6f: separate 100-rupee displays.
             FailIf(!stock.Select(s=>s.PricePosition).SequenceEqual(new[] {
@@ -483,7 +483,7 @@ public sealed partial class ValidationRoot
             FailIf(_entities.Entities<NpcCharacter>().Single(n=>n.Record.Id==0x46)
                 .CurrentScriptAnimationSource!=data.Animation(0x46,1),
                 "Advance shopkeeper $46:$02 lost its right-facing entry pose on re-entry.");
-            FailIf(_entities.Entities<LynnaShopItem>().Count!=0,"Advance shop restocked sold items on re-entry.");
+            FailIf(_entities.Entities<ShopItem>().Count!=0,"Advance shop restocked sold items on re-entry.");
             _player.WarpTo(new(80,104));Merchant();
             FailIf(!_dialogue.IsOpen||!PlainWords(_dialogue.CurrentMessage).Contains("closing shop",StringComparison.Ordinal),"Advance shop did not select TX_0e26 after selling everything.");
         }

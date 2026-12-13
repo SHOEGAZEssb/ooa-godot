@@ -1,8 +1,8 @@
 
 namespace Oracles;
 
-internal sealed class LynnaShopItemRoomEntity(LynnaShopItem item, OracleRuntimeState? memory = null, Func<bool>? initialize = null)
-    : RoomEntityAdapter<LynnaShopItem>(item, item.SetTransitionDrawOffset, NativeObjectPool.Interaction),
+internal sealed class LynnaShopItemRoomEntity(ShopItem item, OracleRuntimeState? memory = null, Func<bool>? initialize = null)
+    : RoomEntityAdapter<ShopItem>(item, item.SetTransitionDrawOffset, NativeObjectPool.Interaction),
         INativeInteractionRoomEntity, IFixedRoomEntity, IRoomEntityLifetime,
         IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, IScreenTransitionPreloadRoomEntity
 {

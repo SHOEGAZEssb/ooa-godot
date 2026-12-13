@@ -35,7 +35,7 @@ internal sealed class GameplayScriptResources
         // so no gameplay callbacks run.
         foreach (var entry in new (Type Type, Func<Node> Create)[]
         {
-            (typeof(LynnaShopItem), static () => new LynnaShopItem()),
+            (typeof(ShopItem), static () => new ShopItem()),
             (typeof(TimePortal), static () => new TimePortal())
         })
         {

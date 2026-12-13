@@ -4,10 +4,10 @@
 
 | Status | Records | Meaning |
 | --- | --- | --- |
-| **I** | 214 | Implemented for this record; traced production path and named regression. |
+| **I** | 215 | Implemented for this record; traced production path and named regression. |
 | **P** | 4 | Partial; a native branch, dependency or verification is missing. |
 | **D** | 0 | Deliberately suppressed in production. |
-| **M** | 88 | No production route for this placement. |
+| **M** | 87 | No production route for this placement. |
 | **Total** | **306** | 150 rooms and 265 unique ID/subid keys |
 
 ## Implementation classifications
@@ -15,10 +15,10 @@
 | Classification | Positioned/state-derived rows | Family variants | Total |
 | --- | ---: | ---: | ---: |
 | Ordinary NPC adapter | 32 | 0 | 32 |
-| Specialized native interaction | 175 | 0 | 175 |
+| Specialized native interaction | 176 | 0 | 176 |
 | Event-owned actor | 11 | 0 | 11 |
 | Deliberately unsupported | 0 | 0 | 0 |
-| No production owner | 88 | 72 | 160 |
+| No production owner | 87 | 72 | 159 |
 | **Total** | **306** | **72** | **378** |
 
 ## Bipin and Blossom family variants
@@ -136,7 +136,7 @@
 | `1:a1` | [I] `$30:$0d/v$00` subrosian |
 | `1:a3` | [I] `$70:$00/v$00` holly<br>[M] `$db:$02/v$00` linkedSecredGivers |
 | `1:a4` | [M] `$2c:$00/v$00` miscNpcs |
-| `1:a6` | [M] `$46:$00/v$00` shopkeeper |
+| `1:a6` | [I] `$46:$00/v$00` shopkeeper |
 | `1:a9` | [M] `$30:$26/v$00` subrosian |
 | `1:aa` | [M] `$95:$00/v$00` kingMoblin |
 | `1:ad` | [M] `$d5:$00/v$00` greatFairy |

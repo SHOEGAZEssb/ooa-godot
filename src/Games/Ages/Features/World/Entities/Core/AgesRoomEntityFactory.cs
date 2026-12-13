@@ -3016,7 +3016,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
 
         LynnaShopItemRoomEntity CreateItem(ItemRecord placement)
         {
-            var item = new LynnaShopItem
+            var item = new ShopItem
             {
                 Name = $"ShopItem_{placement.Order}_{placement.SubId:x2}", Visible = false,
                 ZIndex = ObjectDrawPriority.FixedLowPriorityZIndex
@@ -3028,7 +3028,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                 StockRecord? selected = database.ResolveStock(_saveData).Where(stock => stock.Order == placement.Order)
                     .Select(stock => (StockRecord?)stock).SingleOrDefault();
                 if (selected is not { } stock) return false;
-                priceDigits ??= LynnaShopItem.BuildPriceDigitTextures(room);
+                priceDigits ??= ShopItem.BuildPriceDigitTextures(room);
                 item.Name = $"ShopItem_{stock.Order}_{stock.Item.SubId:x2}";
                 item.Initialize(stock, room, priceDigits);
                 item.Visible = true;

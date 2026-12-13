@@ -109,6 +109,25 @@ internal sealed class SeasonsTalkNpcDatabase
         }
     }
     internal byte[] NativeTable(string name) => _nativeTables[name];
+
+    internal ItemRecord ShopItem(int subId, TreasureDatabase treasures)
+    {
+        const int savePage = 0xc600, tilePage = 0xd8, pairSize = 2, replacementSize = 4;
+        var visual = _visuals[(InteractionId.ShopItem, subId)];
+        var positions = NativeTable("shop-price-positions");
+        var rewards = NativeTable("shop-rewards");
+        var replacement = NativeTable("shop-replacements");
+        int pair = subId * pairSize, row = subId * replacementSize;
+        if (positions[pair + 1] != tilePage || !visual.Boolean01(9) || visual.HexWord(7) != 0)
+            throw new NotSupportedException($"shopItem.s: unsupported price or graphics bank for $47:${subId:x2}.");
+        int animation = visual.UnsignedDecimal(5);
+        // The native stream owns placement and shopkeeperScript_purchaseItem selects the prompt.
+        return new(subId, -1, 0, 0, positions[pair], treasures.RupeeValue(NativeTable("shop-prices")[subId]),
+            rewards[pair], rewards[pair + 1], 0, NativeTable("shop-messages")[subId],
+            visual.RequiredString(2), visual.UnsignedDecimal(3), visual.UnsignedDecimal(4), animation,
+            Animation(InteractionId.ShopItem, animation), savePage | replacement[row], replacement[row + 1],
+            replacement[row + 2], unchecked((sbyte)replacement[row + 3]));
+    }
     internal DungeonInteractionVisual BubbleVisual
     {
         get

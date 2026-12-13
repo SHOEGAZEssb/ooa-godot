@@ -9,7 +9,7 @@ internal sealed class SyrupShopEvent(RoomEventContext context)
     private readonly LynnaShopDatabase _data = new(syrup: true);
     private NpcCharacter? _syrup;
     private NpcCharacter? _cucco;
-    private LynnaShopItem? _held;
+    private ShopItem? _held;
     private SyrupShopStage _stage;
     private int _cuccoState = 1;
     private int _direction = -1;
@@ -59,9 +59,9 @@ internal sealed class SyrupShopEvent(RoomEventContext context)
         foreach (var stock in _data.ResolveStock(context.Entities.SaveData))
         {
             if (!context.Entities.InteractionSlotAvailable) break;
-            var item = new LynnaShopItem { Name = $"SyrupStock_{stock.Order}_{stock.Item.SubId:x2}",
+            var item = new ShopItem { Name = $"SyrupStock_{stock.Order}_{stock.Item.SubId:x2}",
                 ZIndex = ObjectDrawPriority.FixedLowPriorityZIndex };
-            priceDigits ??= LynnaShopItem.BuildPriceDigitTextures(room);
+            priceDigits ??= ShopItem.BuildPriceDigitTextures(room);
             item.Initialize(stock, room, priceDigits);
             context.Entities.AddEntity(new LynnaShopItemRoomEntity(item));
         }
@@ -81,7 +81,7 @@ internal sealed class SyrupShopEvent(RoomEventContext context)
                 ReturnItem();
             return true;
         }
-        foreach (LynnaShopItem item in context.Entities.Entities<LynnaShopItem>().OrderBy(i => i.Order))
+        foreach (ShopItem item in context.Entities.Entities<ShopItem>().OrderBy(i => i.Order))
         {
             if (!item.CanPickup(player, _data.ItemCollisionRadius, _data.LinkCollisionRadius,
                 _data.GrabNegativePointOffset, _data.GrabPositivePointOffset)) continue;
@@ -100,7 +100,7 @@ internal sealed class SyrupShopEvent(RoomEventContext context)
         Input.SetDisabledObjects(0x81); // syrup.s state1.
         if (_held is null)
         {
-            Show(context.Entities.Entities<LynnaShopItem>().Any(i => !i.Removed) ? 0x0d00 : 0x0d0b);
+            Show(context.Entities.Entities<ShopItem>().Any(i => !i.Removed) ? 0x0d00 : 0x0d0b);
             _stage = SyrupShopStage.Talk;
         }
         else

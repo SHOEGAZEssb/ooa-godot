@@ -5,10 +5,10 @@ namespace Oracles;
 /// Liftable INTERAC_SHOP_ITEM $47 product with its source OAM animation and
 /// background-tile price display.
 /// </summary>
-internal partial class LynnaShopItem : TransitionOffsetNode2D
+internal partial class ShopItem : TransitionOffsetNode2D
 {
 
-    private readonly List<LynnaShopItemFrame> _frames = new();
+    private readonly List<ShopItemFrame> _frames = new();
     private Texture2D[] _digitTextures = Array.Empty<Texture2D>();
     private int _frame;
     private Vector2 _shelfPosition;
@@ -46,7 +46,7 @@ internal partial class LynnaShopItem : TransitionOffsetNode2D
         Place(stock);
 
         Image source = OracleGraphicsCache.LoadImage(
-            AgesGameContent.AssetRoot + $"gfx/{Record.Sprite}.png");
+            AssetRoot + $"gfx/{Record.Sprite}.png");
         diagnostics?.Mark("source");
         AnimationDefinition animation =
             OracleGraphicsCache.GetAnimationDefinition(Record.Animation);
@@ -59,11 +59,11 @@ internal partial class LynnaShopItem : TransitionOffsetNode2D
                     Record.TileBase, Record.Palette,
                     paletteOverride: null,
                     sourceGrayscaleInverted: true);
-            _frames.Add(new LynnaShopItemFrame(texture, offset, sourceFrame.Duration));
+            _frames.Add(new ShopItemFrame(texture, offset, sourceFrame.Duration));
         }
         if (_frames.Count == 0)
             throw new InvalidOperationException(
-                $"Lynna shop item $47:${Record.SubId:x2} has no animation frames.");
+                $"{AssetRoot}: shop item $47:${Record.SubId:x2} has no animation frames.");
         diagnostics?.Mark("frames");
         _digitTextures = digitTextures;
         QueueRedraw();
@@ -77,12 +77,15 @@ internal partial class LynnaShopItem : TransitionOffsetNode2D
         // source's price tile base $30 addresses this sheet's tile $10, not
         // gfx_hud tile $00.
         Image inventoryHud = OracleGraphicsCache.LoadImage(
-            AgesGameContent.AssetRoot + "inventory/gfx_inventory_hud_1.png");
+            room.AssetRoot + "inventory/gfx_inventory_hud_1.png");
         diagnostics?.Mark("source");
+        // shopItemGetTilesForRupeeDisplay selects the background attribute per game.
+        const int seasonsPalette = 3, agesPalette = 6;
+        int palette = OracleAssetPack.GameFor(room.AssetRoot) == OracleGame.Seasons ? seasonsPalette : agesPalette;
         var textures = new Texture2D[10];
         for (int digit = 0; digit < textures.Length; digit++)
             textures[digit] = room.BuildBackgroundTileTexture(
-                inventoryHud, 0x10 + digit, rawPalette: 6);
+                inventoryHud, 0x10 + digit, rawPalette: palette);
         diagnostics?.Mark("raster-upload");
         return textures;
     }
@@ -180,7 +183,7 @@ internal partial class LynnaShopItem : TransitionOffsetNode2D
     {
         if (Removed)
             return;
-        LynnaShopItemFrame frame = _frames[_frame];
+        ShopItemFrame frame = _frames[_frame];
         DrawTexture(frame.Texture, frame.Offset + TransitionDrawOffset);
         if (Held || Purchasing)
             return;
@@ -230,4 +233,8 @@ internal partial class LynnaShopItem : TransitionOffsetNode2D
     }
 }
 
-internal sealed record LynnaShopItemFrame(Texture2D Texture, Vector2 Offset, int Duration);
+internal sealed record ShopItemFrame(Texture2D Texture, Vector2 Offset, int Duration);
+
+internal readonly record struct StockRecord(ItemRecord Item, int Order, int Y, int X);
+
+internal readonly record struct ItemRecord(int SubId, int Order, int Y, int X, int PriceTile, int Price, int TreasureId, int Parameter, int PromptTextId, int ItemTextId, string Sprite, int TileBase, int Palette, int AnimationIndex, string Animation, int ReplacementAddress, int ReplacementMask, int ReplacementSubId, int ReplacementXOffset);
