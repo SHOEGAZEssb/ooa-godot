@@ -90,16 +90,18 @@ internal partial class SeasonsGameplaySession : GameplaySceneGraph, IGameplayObj
         Entities.RoomInitialized += (group,room) =>
         {
             if (!Transitions.IsTransitioning) return;
-            SelectRoomMusic(group, room.Id);
-            if (!Transitions.SuppressesDestinationMusic) Sound.CheckPlayRoomMusic();
+            Sound.SelectRoomMusic(group, room.Id, Save);
+            if (!Transitions.SuppressesDestinationMusic) CheckPlayRoomMusic();
         };
     }
 
-    private void SelectRoomMusic(int group, int room)
+    private void CheckPlayRoomMusic()
     {
-        Sound.SelectRoomMusic(group, room, Save);
+        // bank1.checkPlayRoomMusic jumps to @setMusic before the zero gate.
+        // Leave wActiveMusic2 intact for scriptCmd_setMusic $ff.
         if (Sound.NativeRoomMusic == SeasonsSoundId.MusSubrosia && Save.HasGlobalFlag(SeasonsGlobalFlag.DatingRosa))
-            Sound.SetNativeRoomMusic(SeasonsSoundId.MusRosaDate);
+            Sound.PlayNativeMusicIfChanged(SeasonsSoundId.MusRosaDate);
+        else Sound.CheckPlayRoomMusic();
     }
 
     internal void EnterFile(FileEntryRoute entry, Action<NewGameIntroScreen,Action> beginPregame, DebugSavestateData? debugSavestate, bool direct = false)
@@ -145,7 +147,8 @@ internal partial class SeasonsGameplaySession : GameplaySceneGraph, IGameplayObj
                 Link.Face(debugSavestate.PlayerFacing);
             }
             Transitions.ResetCamera();
-            SelectRoomMusic(startingGroup, startingRoom); Sound.CheckPlayRoomMusic();
+            Sound.SelectRoomMusic(startingGroup, startingRoom, Save);
+            CheckPlayRoomMusic();
             Link.Show(); RoomView.Show();
             if(debugSavestate is null)Hud.ShowStatusBar();else Hud.RestoreStatusBarPresentation();
             return;

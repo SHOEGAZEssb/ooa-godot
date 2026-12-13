@@ -459,11 +459,9 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
         var entry = scripts.Resolve(session.Rooms.CurrentDungeonIndex, source);
         return entry.Kind switch
         {
-            SeasonsDungeonScriptDispatch.Handler.Program or SeasonsDungeonScriptDispatch.Handler.DisappearingChest =>
+            SeasonsDungeonScriptDispatch.Handler.Program =>
                 new SeasonsDungeonScriptRoomEntity(owner, rooms, source, room, scripts, entry, _common, _torches),
             SeasonsDungeonScriptDispatch.Handler.TriggerChest => _common.CreateTriggerChest(source, room),
-            SeasonsDungeonScriptDispatch.Handler.MinibossReward => _common.CreateMinibossReward(source, room),
-            SeasonsDungeonScriptDispatch.Handler.BossReward => _common.CreateBossReward(source, room, entry.Heart),
             _ => throw new NotSupportedException($"{source.Source}: INTERAC $20:${source.SubId:x2} script {entry.Script} is unbound.")
         };
     }

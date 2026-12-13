@@ -55,10 +55,12 @@ foreach($pack in @(
         $timerLabel='snakesRemainsScript_timerForChestDisappearing'
         $handlers=@{
             dungeonScript_end='Unbound'; dungeonScript_checkActiveTriggersEq01='TriggerChest'
-            dungeonScript_minibossDeath='MinibossReward'; dungeonScript_bossDeath='BossReward'
-            snakesRemainsScript_bossDeath='BossReward'; $timerLabel='DisappearingChest'
+            $timerLabel='Program'
         }
         $programs=[ordered]@{
+            dungeonScript_minibossDeath='dungeonScript_checkActiveTriggersEq01'
+            dungeonScript_bossDeath=$timerLabel
+            snakesRemainsScript_bossDeath='poisonMothsLairScript_hallwayTrapRoom'
             poisonMothsLairScript_hallwayTrapRoom='poisonMothsLairScript_checkStatuePuzzle'
             poisonMothsLairScript_checkStatuePuzzle='poisonMothsLairScript_minibossDeath'
             poisonMothsLairScript_minibossDeath='poisonMothsLairScript_bossDeath'
@@ -106,7 +108,7 @@ foreach($pack in @(
             if ($rows.Count -eq 0) { $rows+=$program[0] }
             $rows+=$program[1..($program.Count-1)]
         }
-        Write-CutsceneGeneratedTable((Join-Path $pack.Root 'cutscenes/poison_moth.tsv'),$rows)
+        Write-CutsceneGeneratedTable((Join-Path $pack.Root 'cutscenes/dungeon_scripts.tsv'),$rows)
 
         # D3StatuePuzzleCheck compares consecutive tiles with ldi a,(hl) / cp n / ret nz.
         $check=Read-MenuRomBytes $pack 'D3StatuePuzzleCheck' 38
@@ -122,17 +124,11 @@ foreach($pack in @(
         $targets=@{}
         foreach ($label in $handlers.Keys) {
             # interactionSetScript uses the mainScripts bank for every pointer.
-            $code=Read-MenuRomBytes $pack $label 11 'dungeonScript_end'
+            [void](Read-MenuRomBytes $pack $label 1 'dungeonScript_end')
             $pointer=0x4000 -bor ($pack.Symbols[$label] -band 0x3fff)
-            $y=$x='-'
-
-            if ($handlers[$label] -eq 'BossReward') {
-                if ($code[8] -ne 0x88) { throw "${label}: expected setcoords in the heart-container script." }
-                $y='{0:x2}' -f $code[9]; $x='{0:x2}' -f $code[10]
-            }
-            $targets.Add($pointer,"$($handlers[$label])`t$y`t$x`t$label")
+            $targets.Add($pointer,"$($handlers[$label])`t$label")
         }
-        $dispatch=@("# dungeon`tsubid`thandler`theart-y`theart-x`tscript")
+        $dispatch=@("# dungeon`tsubid`thandler`tscript")
         $tables=Read-MenuRomBytes $pack 'interactionCode20@scriptTable' 10
         foreach ($dungeon in 0..3) {
             $label="interactionCode20@dungeon$dungeon"

@@ -87,6 +87,7 @@ public sealed partial class ValidationRoot
             const int buttonSlot = 0xd240;
             rom[buttonSlot] = 1; rom[buttonSlot + 1] = 0xbe; rom[buttonSlot + 2] = (byte)index;
             rom[buttonSlot + 11] = (byte)buttons[index].Y; rom[buttonSlot + 13] = (byte)buttons[index].X;
+            StepGameplayUpdates(1, Vector2.Zero);
             rom.AdvanceEnemies(0); rom.AdvanceParts(0); rom.AdvanceInteractions(0);
             void Compare()
             {
@@ -109,7 +110,7 @@ public sealed partial class ValidationRoot
                     "Palace scroll preload lost PART$0e initialization, slot order or shared RNG.");
             }
             Compare();
-            StepGameplayUpdates(_transitions.ScrollTotalFrames, Vector2.Zero, batched: batch, afterUpdate: () =>
+            StepGameplayUpdates(_transitions.ScrollTotalFrames - 1, Vector2.Zero, batched: batch, afterUpdate: () =>
             {
                 rom.AdvanceEnemies(1); rom.AdvanceParts(1); rom.AdvanceInteractions(1);
                 Compare();
@@ -135,6 +136,7 @@ public sealed partial class ValidationRoot
             _player.WarpTo(new(edgeX, 0));
             var seed = _random.CaptureState();
             _transitions.BeginValidationScroll(_player, Vector2I.Up, 0xce);
+            StepGameplayUpdates(1, Vector2.Zero);
             FailIf(!_transitions.ScrollActive, "Possessed Nayru fixture must enter $5:$ce through scrolling.");
             var rom = new SomariaRom(_saveData, seed, _currentRoom, 0, edgeX, 6);
             rom[0xcd00] = 8; rom[0xcd02] = 0; rom[0xcc08] = 0xd0;
@@ -181,7 +183,7 @@ public sealed partial class ValidationRoot
                     $"Possessed Nayru scroll must retain source RNG and freeze fight effects, flag=${progress:x2}, batch={batch}.");
             }
             Compare();
-            StepGameplayUpdates(_transitions.ScrollTotalFrames, Vector2.Zero, batched: batch, afterUpdate: () =>
+            StepGameplayUpdates(_transitions.ScrollTotalFrames - 1, Vector2.Zero, batched: batch, afterUpdate: () =>
             {
                 rom.AdvanceEnemies(_entities.FrameCounter); rom.AdvanceInteractions(_entities.FrameCounter);
                 Compare();

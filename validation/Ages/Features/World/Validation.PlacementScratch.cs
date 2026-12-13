@@ -93,6 +93,7 @@ public sealed partial class ValidationRoot
         FailIf(fixture.Manager.Entities<ZolCharacter>().Count != 0 || fixture.Manager.RoomEnemyCount != 3,
             "4:b2 exhaustion must leave the fixed Beamos and two failed counted Zols.");
         fixture.Manager.BeginScreenTransition(4, _world.LoadRoom(4, 0xb4), Vector2.Zero);
+        fixture.Manager.AdvanceEntityFrames(FixedUpdateClock.UpdateDelta, _player);
         var smashers = fixture.Manager.Entities<SmasherCharacter>().OrderBy(actor => actor.NativeSlot).ToArray();
         FailIf(smashers.Length != 2 || smashers[0].NativeSlot != 1 || smashers[0].NativeSubId != 0 ||
             smashers[1].NativeSlot != 2 || smashers[1].NativeSubId != 1,

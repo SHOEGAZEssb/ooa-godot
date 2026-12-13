@@ -25,6 +25,7 @@ public sealed partial class ValidationRoot
         FailIf(_entities.Entities<LynelCharacter>().Count != 0 || _entities.Entities<ArrowDarknutCharacter>().Count != 0,
             "Room1:$7c itself has no enemy placements.");
         _entities.BeginScreenTransition(1,_world.LoadRoom(1,0x7b),Vector2.Left*160,_player);
+        _entities.AdvanceEntityFrames(FixedUpdateClock.UpdateDelta, _player);
         var incoming = _entities.Entities<LynelCharacter>().Single();
         FailIf(incoming.InitializationPending || !incoming.Visible || incoming.State != 9,
             "Scrolling preload must dispatch Lynel state zero with the live Link target.");

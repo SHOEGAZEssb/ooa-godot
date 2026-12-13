@@ -105,6 +105,7 @@ public sealed partial class ValidationRoot
             1,
             rooms.CurrentRoom,
             Vector2.Right * rooms.CurrentRoom.Width);
+        manager.AdvanceEntityFrames(FixedUpdateClock.UpdateDelta, _player);
         man = manager.Entities<NpcCharacter>().Single();
         producers = manager.Entities<ItemDropProducer>();
         FailIf(

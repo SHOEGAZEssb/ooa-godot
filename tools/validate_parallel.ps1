@@ -171,6 +171,7 @@ try {
     $executed = 0
     $skipped = 0
     $failedScenarios = 0
+    $aborted = [Collections.Generic.List[string]]::new()
     $registered = $null
     $workerResults = [Collections.Generic.List[object]]::new()
     $timings = [Collections.Generic.Dictionary[string, double]]::new([StringComparer]::Ordinal)
@@ -208,7 +209,34 @@ try {
         $pattern = "(?m)^VALIDATION_COMPLETE shard=$($worker.Index)/$totalWorkers executed=(\d+) skipped=(\d+) registered=(\d+)(?: failed=(\d+))?\r?$"
         if ($output -notmatch $pattern) {
             $failed = $true
-            Write-Host "Worker $($worker.Index) failed (exit $($worker.Process.ExitCode))."
+            # A fail-fast exception or process crash can prevent VALIDATION_COMPLETE.
+            # Continued failures have timings too, so count each named outcome only once.
+            $passedNames = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+            $failedNames = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+            $running = $null
+            foreach ($line in ($output -split '\r?\n')) {
+                if ($line -match '^VALIDATION_SCHEDULING mode=\S+ registered=(\d+)$' -and $null -eq $registered) {
+                    $registered = [int]$Matches[1]
+                }
+                if ($line -match '^VALIDATION_STARTED name=(\S+)$') { $running = $Matches[1] }
+                if ($line -match '^VALIDATION_SKIPPED name=\S+ reason=') { $skipped++ }
+                if ($line -match '^VALIDATION_FAILED name=(\S+)$') {
+                    [void]$failedNames.Add($Matches[1])
+                    $running = $null
+                }
+                if ($line -match '^VALIDATION_TIMING name=(\S+) setup_ms=\S+ total_ms=\S+$') {
+                    [void]$passedNames.Add($Matches[1])
+                    $running = $null
+                }
+            }
+            $passedNames.ExceptWith($failedNames)
+            $executed += $passedNames.Count
+            $failedScenarios += $failedNames.Count
+            $reason = "worker $($worker.Index) aborted (exit $($worker.Process.ExitCode))"
+            if ($failedNames.Count) { $reason += " failed $($failedNames -join ', ')" }
+            if ($running) { $reason += " during $running" }
+            $aborted.Add($reason)
+            Write-Host $reason
             Write-Host $output
             Get-Content -LiteralPath $worker.Err | Write-Host
             continue
@@ -262,7 +290,7 @@ try {
     $expected = if ($ValidateOnly) {
         [Collections.Generic.HashSet[string]]::new($ValidateOnly, [StringComparer]::Ordinal).Count
     } elseif ($PartitionCount -gt 1) { $timings.Count } else { $registered }
-    if ($PartitionCount -eq 1 -and -not $ValidateOnly -and -not $SkipRomValidation -and -not $TimingProfile -and -not $DisableScriptRetention -and
+    if ($aborted.Count -eq 0 -and $PartitionCount -eq 1 -and -not $ValidateOnly -and -not $SkipRomValidation -and -not $TimingProfile -and -not $DisableScriptRetention -and
         $executed + $failedScenarios -eq $registered -and $timings.Count -eq $registered) {
         $lines = [Collections.Generic.List[string]]::new()
         $lines.Add("name`ttotal_ms")
@@ -273,8 +301,10 @@ try {
         [IO.File]::WriteAllLines($defaultTimingProfile, $lines, [Text.UTF8Encoding]::new($false))
     }
     if ($failed -or $executed + $skipped + $failedScenarios -ne $expected) {
+        if ($null -eq $registered) { $registered = 'unknown' }
         Write-Host ("Validation elapsed: {0:N1}s with {1} workers; {2} passed, {3} skipped, {4} failed, {5} registered." -f $timer.Elapsed.TotalSeconds, $Workers, $executed, $skipped, $failedScenarios, $registered)
-        throw "Parallel validation incomplete: $executed passed, $skipped skipped, $failedScenarios failed, $registered registered. Logs: $logRoot"
+        $details = if ($aborted.Count) { " $($aborted -join '. ')." } else { '' }
+        throw "Parallel validation incomplete: $executed passed, $skipped skipped, $failedScenarios failed, $registered registered.$details Logs: $logRoot"
     }
     foreach ($family in ($matrixCases.Values | Group-Object Family | Sort-Object Name)) {
         $ranges = @($family.Group | Sort-Object First)

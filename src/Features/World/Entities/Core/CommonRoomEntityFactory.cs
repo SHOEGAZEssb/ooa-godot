@@ -86,11 +86,6 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
             ()=>owner.SaveData?.HasRoomFlag(room.Group,room.Id,OracleSaveData.RoomFlagItem)==true,
             owner.IsScriptTextActive,owner.OnSoundRequested,()=>SetPuzzleTile(room,(byte)room.GetPackedPosition(new(source.X,source.Y)),ChestDatabase.ClosedTile));
 
-    internal DungeonRewardRoomEntity CreateMinibossReward(NativeObjectInstruction source,OracleRoomData room)=>
-        new(new(room.Group,room.Id,source.Address,DungeonObjectKind.MinibossReward,source.Id,source.SubId,source.Y,source.X,
-            DungeonObjectCondition.Always,source.Source),DungeonRewardDatabase.For(AssetRoot),owner.RuntimeState,owner.SaveData,()=>owner.RoomEnemyCount,
-            null,owner.EnableLinkCollisionsAndMenu,owner.TryCreateMinibossPortal,scriptTextActive:owner.IsScriptTextActive);
-
     internal GroundTreasureGrantRequest HeartContainer(NativeObjectInstruction source, OracleRoomData room, Vector2I heart) =>
         new(room.Group, room.Id, source.Address, heart.Y, heart.X, "TREASURE_OBJECT_HEART_CONTAINER_00", source.Source)
         {
@@ -98,15 +93,6 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
             SpawnDelayFrames = DungeonRewardDatabase.For(AssetRoot).TreasurePuffWait,
             ExpectedTreasureId = TreasureId.HeartContainer, ExpectedSubId = 0
         };
-
-    internal DungeonRewardRoomEntity CreateBossReward(NativeObjectInstruction source,OracleRoomData room, Vector2I heart)
-    {
-        var record=new DungeonObjectRecord(room.Group,room.Id,source.Address,DungeonObjectKind.BossReward,
-            source.Id,source.SubId,heart.Y,heart.X,DungeonObjectCondition.Always,source.Source);
-        return new(record,DungeonRewardDatabase.For(AssetRoot),owner.RuntimeState,owner.SaveData,()=>owner.RoomEnemyCount,
-            HeartContainer(source,room,heart),owner.EnableLinkCollisionsAndMenu,
-            trySpawnTreasure:owner.TryCreateGroundTreasure,scriptTextActive:owner.IsScriptTextActive);
-    }
 
     internal IRoomEntity? TryCreateStreamInteraction(NativeObjectInstruction source, OracleRoomData room, EnemyPlacementContext placement,LightableTorchState torches) =>
         source switch

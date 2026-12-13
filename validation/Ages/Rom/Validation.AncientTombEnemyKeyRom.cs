@@ -142,6 +142,7 @@ public sealed partial class ValidationRoot
             for (int entry = 0; entry < 3; entry++)
             {
                 Enter(Vector2.Right, 0x98);
+                StepGameplayUpdates(1, Vector2.Zero);
                 var key = _entities.Entities<EnemyAttachedKeyRoomEntity>().SingleOrDefault();
                 var rom = new SomariaRom(_saveData, _random.CaptureState(), _currentRoom, 0,
                     (int)_player.Position.X, (int)_player.Position.Y);
@@ -174,7 +175,7 @@ public sealed partial class ValidationRoot
                     _player.WarpTo(new(_currentRoom.Width - 24, y));
                     continue;
                 }
-                StepGameplayUpdates(_transitions.ScrollTotalFrames, Vector2.Zero, batched: batch, afterUpdate: () =>
+                StepGameplayUpdates(_transitions.ScrollTotalFrames - 1, Vector2.Zero, batched: batch, afterUpdate: () =>
                 {
                     rom.AdvanceInteractions(1);
                     Compare();

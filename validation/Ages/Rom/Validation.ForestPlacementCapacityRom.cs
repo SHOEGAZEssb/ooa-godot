@@ -33,7 +33,6 @@ public sealed partial class ValidationRoot
             native.InitializeRoomInteractions(); native[0xff70] = 0; native[0xcd00] = 8;
             _player.WarpTo(new(154, 104), recordSafe: false);
             _transitions.BeginValidationScroll(_player, Vector2I.Right, room);
-            native.AdvanceEnemies(_entities.FrameCounter); native.AdvanceParts(_entities.FrameCounter); native.AdvanceInteractions();
             int updates = 0;
             void Compare()
             {
@@ -47,8 +46,14 @@ public sealed partial class ValidationRoot
                 FailIf(RandomDiffers(seed, native[0xff94], native[0xff95], native.RandomCalls),
                     context + ": complete room parse/initialization consumed different ordered RNG.");
             }
-            Compare();
-            StepGameplayUpdates(3, Vector2.Zero, batched: batched, afterUpdate: () =>
+            // $81 has only interactions. Its initial pass also schedules
+            // the companion, which first runs in the next special-object pass.
+            if (room == 0x81)
+            {
+                native.AdvanceInteractions();
+                Compare();
+            }
+            StepGameplayUpdates(4, Vector2.Zero, batched: batched, afterUpdate: () =>
             { native.UpdateGameplay(0, 0, 0xff, _entities.FrameCounter); updates++; Compare(); });
         }
     }

@@ -303,10 +303,11 @@ public sealed partial class ValidationRoot
         int scrollChecks=0, returnScrollChecks=0;
         for(int i=0;i<2600&&!_dialogue.IsOpen;i++)
         {
+            bool wasScrolling = _transitions.ScrollActive;
             StepGameplayUpdates(1,Vector2.Zero);
             arrivingCart ??= _entities.Entities<MinecartRoomEntity>().SingleOrDefault();
             ValidateOnlyArrivingTargetCart(arrivingCart);
-            if(!IsTransitioning) continue;
+            if(!wasScrolling || !_transitions.ScrollActive) continue;
             var crystals=_entities.EntityAdapters<TargetCartCrystalRoomEntity>().ToArray();
             if(_rooms.CurrentRoom.Id==0xd8)
             {
@@ -465,6 +466,7 @@ public sealed partial class ValidationRoot
             _entities.RuntimeState.SetWramByte(0xcfd4,(byte)configuration);
             var room=_rooms.CurrentRoom;
             _entities.BeginScreenTransition(5,room,Vector2.Up*room.Height);
+            _entities.AdvanceEntityFrames(FixedUpdateClock.UpdateDelta, _player);
             FailIf(_entities.TrySpawnDebugEnemy(AgesEnemyId.TargetCartCrystal,0,new Vector2(8,8),out _),
                 "Debug spawning must remain disabled during scrolling even though native state-zero spawns are eligible.");
             var crystals=_entities.EntityAdapters<TargetCartCrystalRoomEntity>().ToArray();

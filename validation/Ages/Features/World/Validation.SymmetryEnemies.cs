@@ -41,6 +41,7 @@ public partial class ValidationRoot
             OracleRoomData incoming = _rooms.GetRoom(0,room);
             _rooms.SetLoadedRoom(0,incoming,updateMinimap:false);
             _entities.BeginScreenTransition(0,incoming,Vector2.Right * 160);
+            _entities.AdvanceEntityFrames(FixedUpdateClock.UpdateDelta, _player);
         }
         Preload(0x02);
         var incomingTowers = _entities.Entities<PodobooTowerCharacter>();

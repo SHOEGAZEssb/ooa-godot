@@ -342,6 +342,8 @@ public sealed partial class ValidationRoot
         RoomEntityManager preloadManager = preloadFixture.Manager;
         preloadManager.LoadRoom(0, emptyRoom);
         preloadManager.BeginScreenTransition(0, emptyRoom, Vector2.Zero);
+        FailIf(preloadRandom.Calls != 512, "Room parsing must stop after the placement buffer.");
+        preloadManager.AdvanceEntityFrames(FixedUpdateClock.UpdateDelta, _player);
         // room $0:$00 has two River Zoras. Their state-zero preload consumes
         // two common var3d draws after the second 256-call permutation.
         FailIf(

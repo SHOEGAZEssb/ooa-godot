@@ -32,8 +32,6 @@ internal sealed class ArmMimicRoomEntity
             frame.Player.LinkMovementAngle,
             frame.Player.FacingVector);
 
-    public bool RequiresFirstScrollUpdate => Entity.InitializationPending;
-
     public ScreenTransitionPresentation PrepareForScreenTransition(
         ICollection<RoomEntitySpawn> spawns) =>
         Entity.PrepareForScreenTransition();

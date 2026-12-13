@@ -127,6 +127,7 @@ public sealed partial class ValidationRoot
             LoadValidationRoom(5, 0x35);
             _entities.Clear();
             _entities.BeginScreenTransition(5, _currentRoom, Vector2.Left * _currentRoom.Width, _player);
+            _entities.AdvanceEntityFrames(FixedUpdateClock.UpdateDelta, _player);
             var incoming = _entities.Entities<BariCharacter>().Single();
             var position = incoming.Position; long calls = _random.Calls;
             FailIf(incoming.State != 8 || !incoming.Visible, "Bari state zero must initialize during scroll preload.");

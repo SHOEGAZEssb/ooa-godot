@@ -183,6 +183,7 @@ public sealed partial class ValidationRoot
         noSatchelManager.LoadRoom(0, rooms.GetRoom(0, 0x00));
         Vector2 incomingOffset = Vector2.Left * room.Width;
         noSatchelManager.BeginScreenTransition(0, room, incomingOffset);
+        noSatchelManager.AdvanceEntityFrames(FixedUpdateClock.UpdateDelta, _player);
 
         List<SeedOnTree> perched = noSatchelManager.Entities<SeedOnTree>();
         Vector2[] expectedPositions =

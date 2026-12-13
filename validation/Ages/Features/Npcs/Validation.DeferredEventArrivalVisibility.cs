@@ -55,6 +55,7 @@ public sealed partial class ValidationRoot
             LoadValidationRoom(0, 0x62);
             _player.WarpTo(new Vector2(154, 0x48));
             _transitions.BeginValidationScroll(_player, Vector2I.Right, 0x63);
+            StepGameplayUpdates(1, Vector2.Zero);
             var forest = _roomEvents.Get<CompanionForestEvent>();
             FailIf(forest.Flights.Count != 3, "Room $00:$63 did not create its three reward fairies.");
             var poses = forest.Flights.Select(flight => (flight.XFixed, flight.YFixed, flight.Counter1, flight.Counter2)).ToArray();

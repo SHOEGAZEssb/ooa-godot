@@ -82,6 +82,7 @@ public sealed partial class ValidationRoot
 
             _entities.Clear();
             _entities.BeginScreenTransition(5, _currentRoom, Vector2.Left * _currentRoom.Width, _player);
+            _entities.AdvanceEntityFrames(FixedUpdateClock.UpdateDelta, _player);
             var incoming = _entities.Entities<GiantBladeTrapCharacter>().ToArray();
             FailIf(incoming.Length != 2 || incoming.Any(trap => !trap.Visible || trap.State != 8),
                 "$5:$28 incoming giant traps must complete state zero while preloaded.");

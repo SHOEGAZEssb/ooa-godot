@@ -289,6 +289,7 @@ public sealed partial class ValidationRoot : GameRoot
             return;
         }
 
+        GD.Print($"VALIDATION_STARTED name={name}");
         _executedValidationCount++;
         _executingValidationName = name;
         long started = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -322,6 +323,7 @@ public sealed partial class ValidationRoot : GameRoot
         }
         catch (Exception exception)
         {
+            GD.Print($"VALIDATION_FAILED name={name}");
             if (_continueOnFailure)
             {
                 _executedValidationCount--;
@@ -486,6 +488,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSeasonsPoisonMothRooms, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsPoisonMothKeys, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsPoisonMothFlightRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsEarlyDungeonRewardsRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsPoisonMothRewardsRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsPoisonMothFeather, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsPoisonMothPuzzles, usesAgesFixture: false);
@@ -635,6 +638,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSharedPeahatRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedArmMimicRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedArmMimicScrollRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedEnemyScrollOrderRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedPincerMysterySeedRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateGiantBladeTrapRom, requiresRom: true);
         RunIsolatedValidation(ValidateBubbleRom, requiresRom: true);

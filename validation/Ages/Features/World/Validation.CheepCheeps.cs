@@ -91,6 +91,7 @@ public partial class ValidationRoot
 
         LoadValidationRoom(7, 0x09);
         _entities.BeginScreenTransition(7, room, Vector2.Right * 160);
+        _entities.AdvanceEntityFrames(FixedUpdateClock.UpdateDelta, _player);
         CheepCheepCharacter incoming = _entities.Entities<CheepCheepCharacter>().Single();
         int randomCalls = _random.Calls;
         for (int update = 0; update < 8; update++) _entities.AdvanceEntityFrames(1.0 / 60, _player);

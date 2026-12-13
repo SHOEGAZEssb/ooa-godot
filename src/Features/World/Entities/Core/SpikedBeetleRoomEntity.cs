@@ -33,8 +33,6 @@ internal sealed class SpikedBeetleRoomEntity
         _soundRequested = soundRequested;
     }
 
-    public bool RequiresFirstScrollUpdate => Entity.InitializationPending;
-
     public ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)
     {
         Entity.InitializeState();

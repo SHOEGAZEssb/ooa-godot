@@ -432,6 +432,7 @@ public sealed partial class ValidationRoot
             1,
             pastRoom,
             Vector2.Left * pastRoom.Width);
+        _entities.AdvanceEntityFrames(FixedUpdateClock.UpdateDelta, _player);
         LeeverCharacter incomingLeever =
             _entities.Entities<LeeverCharacter>().Single();
         FailIf(

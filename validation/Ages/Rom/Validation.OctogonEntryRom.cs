@@ -54,6 +54,7 @@ public sealed partial class ValidationRoot
             rom[0xd340]=1; rom[0xd341]=0x1e; rom[0xd342]=9; rom[0xd34b]=0x5e;
             rom[0xd440]=1; rom[0xd441]=0x20; rom[0xd44b]=0x58; rom[0xd44d]=0x78;
             for(int walk=0;!IsTransitioning && walk<80;walk++) StepGameplayUpdates(1,Vector2.Up,batched:batch);
+            StepGameplayUpdates(1, Vector2.Zero);
             FailIf(!IsTransitioning || _entities.Entities<OctogonCharacter>().Count != 2,
                 "Walking through the opened boss door must preload Octogon's fresh body and shell.");
             var sounds=_sound.AttachPlayRequestAudit();

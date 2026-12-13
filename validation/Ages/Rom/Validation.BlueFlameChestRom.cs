@@ -123,6 +123,13 @@ public sealed partial class ValidationRoot
             _transitions.BeginValidationScroll(_player,Vector2I.Up,target);
             rom.SetOutgoingInteractions(); rom.ClearRoomVariables(true);
             rom.CopyRoom(_currentRoom); rom[0xcc30] = 0x8b; rom[0xcd00] = 8;
+            // group4Map8bEnemyObjectData takes its state-zero draws before the chest.
+            rom[0xd080] = 1; rom[0xd081] = EnemyId.ArrowShroudedStalfos;
+            rom[0xd08b] = 0x18; rom[0xd08d] = 0x98;
+            rom[0xd180] = 1; rom[0xd181] = EnemyId.ArrowShroudedStalfos;
+            rom[0xd18b] = 0x28; rom[0xd18d] = 0xc8;
+            rom[0xd280] = 1; rom[0xd281] = EnemyId.Zol; rom[0xd282] = 1;
+            rom[0xd28b] = 0x68; rom[0xd28d] = 0x48;
             foreach (var pair in _entities.InteractionSlots.OccupiedSlots())
             {
                 if (ReferenceEquals(pair.Entity,chest)) continue;
@@ -144,6 +151,7 @@ public sealed partial class ValidationRoot
             // actual host loop still exercises this outgoing handler's lifetime.
             void Step(int count = 1) => StepGameplayUpdates(count,Vector2.Zero,batched:batched,afterUpdate:() =>
             {
+                rom.AdvanceEnemies(_entities.FrameCounter);
                 rom.AdvanceInteractions(_entities.FrameCounter);
                 if (!_transitions.ScrollActive) { rom.ClearOutgoingInteractions(); rom[0xcd00] = 1; }
                 // the isolated interaction fixture supplies the completed

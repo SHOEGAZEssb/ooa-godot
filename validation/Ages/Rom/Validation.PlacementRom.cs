@@ -207,8 +207,8 @@ public sealed partial class ValidationRoot
                 rom.ParseRoom();
                 if (occupied != 0)
                 {
-                    // the manager's transition entry includes the first frozen
-                    // enemy pass after parsing. Execute native state zero for
+                    // Compare the first scrolling object pass after parsing.
+                    // Execute native state zero for
                     // incoming slots; reserved outgoing slots have no handler.
                     var ai = new EnemyAiRom();
                     ai[0xff94] = rom[0xff94];
@@ -230,6 +230,7 @@ public sealed partial class ValidationRoot
                     // exercise the real destination-parse path, which retains
                     // outgoing slots. A direct LoadRoom would clear the pool.
                     fixture.Manager.BeginScreenTransition(0, room, Vector2.Zero, contexts[contextIndex], null);
+                    fixture.Manager.AdvanceEntityFrames(FixedUpdateClock.UpdateDelta, _player);
                 }
                 string context = $"room $0:$33 seed=${seed:x4}, entry={contextIndex}, terrain={terrain}, killed=${killed:x2}, occupied=${occupied:x4}, repeat={repeat}";
                 OracleRandomState after = random.CaptureState();

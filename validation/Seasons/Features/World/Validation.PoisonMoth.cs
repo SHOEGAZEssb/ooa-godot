@@ -163,9 +163,18 @@ public sealed partial class ValidationRoot
         finally { root.Free(); }
     }
 
-    private void ValidateSeasonsPoisonMothRewardsRom()
+    private void ValidateSeasonsPoisonMothRewardsRom() => CheckSeasonsDungeonRewardsRom(3, 0x48, 0x53);
+
+    private void ValidateSeasonsEarlyDungeonRewardsRom()
     {
-        const int miniboss = 0x48, boss = 0x53, portal = 0x7e;
+        CheckSeasonsDungeonRewardsRom(1, 0x0b, 0x12);
+        CheckSeasonsDungeonRewardsRom(2, 0x21, 0x29);
+    }
+
+    private void CheckSeasonsDungeonRewardsRom(int dungeon, int miniboss, int boss)
+    {
+        const int portal = 0x7e, group4Flags = 0xc900;
+        bool hasStairs = dungeon == 3;
         foreach (int room in new[] { miniboss, boss })
         {
             var root = StartSeasonsAfterImpa(false);
@@ -174,7 +183,7 @@ public sealed partial class ValidationRoot
                 var s = root._seasonsGameplay!;
                 var app = new ApplicationValidationFixture(root);
                 s.DebugTravel(4, room);
-                s.Link.WarpTo(new(120, 136));
+                s.Link.WarpTo(hasStairs ? new(120, 136) : new(56, 88));
                 // hold enemies and present the same enemy-count boundary to
                 // both interpreters. The combat scenarios cover its producer.
                 s.Memory.SetField("wDisabledObjects", 4);
@@ -185,7 +194,7 @@ public sealed partial class ValidationRoot
                 int reward = room == miniboss ? portal : InteractionId.Treasure;
                 var native = new BraceletRom(s.Room, s.Link.Position, 0, 0xff, game: OracleGame.Seasons);
                 native.LoadSave(s.Save);
-                native.LoadDungeon(3);
+                native.LoadDungeon(dungeon);
                 native.SetNativeByte(s.Memory.FieldAddress("wActiveGroup"), 4);
                 native.SetNativeByte(s.Memory.FieldAddress("wActiveRoom"), (byte)room);
                 native.SetNativeByte(s.Memory.FieldAddress("wScrollMode"), 1);
@@ -206,18 +215,44 @@ public sealed partial class ValidationRoot
                     bool ended = s.Entities.InteractionSlots.Resolve(script.Index) != script.Entity;
                     // a later interaction can reuse the retired page in this same pass.
                     bool nativeEnded = native[at] == 0 || native[at + 1] != InteractionId.DungeonScript;
+                    int flags = s.Save.GetRoomFlags(4, room);
                     FailIf(puff != Spawned(InteractionId.Puff) || spawned != Spawned(reward) ||
-                        s.Room.Layout[stairs] != native[0xcf00 + stairs] || ended != nativeEnded ||
+                        flags != native[group4Flags + room] || ended != nativeEnded ||
+                        hasStairs && s.Room.Layout[stairs] != native[0xcf00 + stairs] ||
                         !ended && s.Memory.ReadWramByte(at + 6) != native[at + 6],
                         $"INTERAC $20 in $4:{room:x2} tick {tick}: puff {puff}/{Spawned(InteractionId.Puff)}, " +
-                        $"reward {spawned}/{Spawned(reward)}, stairs ${s.Room.Layout[stairs]:x2}/${native[0xcf00 + stairs]:x2}, " +
+                        $"flags ${flags:x2}/${native[group4Flags + room]:x2}, reward {spawned}/{Spawned(reward)}, stairs ${s.Room.Layout[stairs]:x2}/${native[0xcf00 + stairs]:x2}, " +
                         $"wait {s.Memory.ReadWramByte(at + 6)}/{native[at + 6]}, ended {ended}/{nativeEnded}, page ${native[at + 1]:x2}.");
                     puffSeen |= puff;
                     rewardSeen |= spawned;
                     if (ended) break;
                 }
-                FailIf(!puffSeen || !rewardSeen || s.Entities.InteractionSlots.Resolve(script.Index) == script.Entity,
-                    $"INTERAC $20 in $4:{room:x2} must create a puff and reward, then retire.");
+                FailIf(hasStairs && !puffSeen || !rewardSeen || s.Entities.InteractionSlots.Resolve(script.Index) == script.Entity,
+                    $"INTERAC $20 in $4:{room:x2} must create its reward and retire (puff={puffSeen}).");
+                if (hasStairs) continue;
+                FailIf(!s.Save.HasRoomFlag(4, room, OracleSaveData.RoomFlag80), $"Uncleared room $4:{room:x2}.");
+                Reload();
+                if (room == miniboss)
+                {
+                    FailIf(s.Entities.Entities<MinibossPortal>().Count != 1,
+                        $"Expected one persistent miniboss portal in $4:{room:x2}.");
+                    continue;
+                }
+                var heart = s.Entities.Entities<GroundTreasurePickup>().Single();
+                FailIf(heart.Position != new Vector2(0x78, dungeon == 1 ? 0x58 : 0x88),
+                    $"Uncollected heart in $4:{room:x2} returned at {heart.Position}.");
+                s.Save.SetRoomFlag(4, room, OracleSaveData.RoomFlagItem);
+                Reload();
+                FailIf(s.Entities.Entities<GroundTreasurePickup>().Any(), $"Collected heart respawned in $4:{room:x2}.");
+
+                void Reload()
+                {
+                    s.DebugTravel(4, room);
+                    s.Link.WarpTo(new(56, 88));
+                    app.Step(40, Vector2.Zero);
+                    FailIf(s.Entities.EntityAdapters<SeasonsDungeonScriptRoomEntity>().Any(),
+                        $"INTERAC $20 did not retire on re-entry to $4:{room:x2}.");
+                }
             }
             finally { root.Free(); }
         }

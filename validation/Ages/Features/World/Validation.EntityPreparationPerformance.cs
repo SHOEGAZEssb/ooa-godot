@@ -81,6 +81,9 @@ public sealed partial class ValidationRoot
             removed = Add("REMOVED", 2, -1);
             Add("F", 2, -1);
             transition(null);
+            FailIf(string.Join(",", trace) != "E,EH,P,I,IH,F",
+                "Children allocated behind the scroll cursor must wait for the next update.");
+            transition(null);
             FailIf(string.Join(",", trace) != "E,EH,P,I,IH,F,EL,PL,IL",
                 "Transition preparation changed native phase order, child eligibility or fallback ordering.");
             Reset();

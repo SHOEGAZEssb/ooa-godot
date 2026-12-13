@@ -91,8 +91,6 @@ internal sealed class WhispRoomEntity
         ICollection<RoomEntitySpawn> spawns) =>
         Entity.UpdateFrame();
 
-    public bool RequiresFirstScrollUpdate => Entity.InitializationPending;
-
     public ScreenTransitionPresentation PrepareForScreenTransition(
         ICollection<RoomEntitySpawn> spawns)
     {

@@ -156,6 +156,7 @@ public sealed partial class ValidationRoot
                 _rooms.TryGetNeighbor(direction, out int sourceRoom);
                 LoadValidationRoom(fixture.Group, sourceRoom);
                 _transitions.BeginValidationScroll(_player, -direction, fixture.Room);
+                StepGameplayUpdates(1, Vector2.Zero);
                 var gels = _entities.Entities<ColorChangingGelCharacter>().ToArray();
                 FailIf(gels.Length != fixture.Count, $"{fixture.Group}:{fixture.Room:x2} lost its source Gel count.");
                 foreach (var gel in gels)
@@ -168,7 +169,7 @@ public sealed partial class ValidationRoot
                     adapter.PrepareForScreenTransition(new List<RoomEntitySpawn>());
                 FailIf(_random.Calls != calls || !gels.Select(State).SequenceEqual(frozen), "Initialized Gel preload must be idempotent.");
                 void CheckFrozen() => FailIf(!gels.Select(State).SequenceEqual(frozen), "Gel advanced during scrolling.");
-                int total = _transitions.ScrollTotalFrames;
+                int total = _transitions.ScrollTotalFrames - 1;
                 if (batched) Step(total, CheckFrozen);
                 else for (int i = 0; i < total; i++) Step(1, CheckFrozen);
                 FailIf(_transitions.ScrollActive || gels.Any(g => g.TransitionDrawOffset != Vector2.Zero), "Gel scroll did not finish.");

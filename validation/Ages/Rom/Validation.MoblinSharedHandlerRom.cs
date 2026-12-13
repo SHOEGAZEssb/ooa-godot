@@ -126,7 +126,6 @@ public sealed partial class ValidationRoot
                     $"Crown $4:$ab Moblin slot${slot:x2} preload/freeze/arrival differs from clean US.");
             }
         }
-        Compare();
         StepGameplayUpdates(24, Vector2.Zero, batched: batched, afterUpdate: Compare);
         _entities.FinishScreenTransition(); native[0xcd00] = 1;
         StepGameplayUpdates(1, Vector2.Zero, batched: batched, afterUpdate: Compare);

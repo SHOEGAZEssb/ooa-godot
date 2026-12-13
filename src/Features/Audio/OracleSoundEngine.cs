@@ -150,9 +150,14 @@ public partial class OracleSoundEngine : Node
 
     internal void CheckPlayRoomMusic()
     {
-        if (NativeActiveMusic == 0 || NativeActiveMusic == NativeRoomMusic) return;
-        NativeActiveMusic = NativeRoomMusic;
-        PlayNativeSound(NativeRoomMusic);
+        if (NativeActiveMusic != 0) PlayNativeMusicIfChanged(NativeRoomMusic);
+    }
+
+    internal void PlayNativeMusicIfChanged(int music)
+    {
+        if (NativeActiveMusic == music) return;
+        NativeActiveMusic = music;
+        PlayNativeSound(music);
     }
 
     /// <summary>Skips the active selection. Zero requests a stop.</summary>

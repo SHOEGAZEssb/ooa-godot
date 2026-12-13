@@ -98,6 +98,19 @@ public static class ValidationLauncherFixture {
             Console.Error.WriteLine("fixture native failure");
             Environment.FailFast("fixture deliberate crash");
         }
+        if (selected == "ValidateAbortedWorker" || selected == "ValidateInterruptedWorker" || selected == "ValidateContinuedAbort") {
+            Console.WriteLine("VALIDATION_SCHEDULING mode=round-robin registered=8");
+            Console.WriteLine("VALIDATION_TIMING name=ValidateEarlier setup_ms=0 total_ms=1.500");
+            Console.WriteLine("VALIDATION_SKIPPED name=ValidateExcluded reason=rom-required");
+            if (selected == "ValidateContinuedAbort") {
+                Console.WriteLine("VALIDATION_STARTED name=ValidateFirstFailure");
+                Console.WriteLine("VALIDATION_FAILED name=ValidateFirstFailure");
+                Console.WriteLine("VALIDATION_TIMING name=ValidateFirstFailure setup_ms=0 total_ms=2.500");
+            }
+            Console.WriteLine("VALIDATION_STARTED name=ValidateBroken");
+            if (selected == "ValidateAbortedWorker") Console.WriteLine("VALIDATION_FAILED name=ValidateBroken");
+            return 1;
+        }
         if (selected == "ValidateMissingMarker") return 0;
         if (selected == "ValidateMemoryProfileArgument" && !profileMemory) return 104;
         if (selected == "ValidateScriptRetentionArgument" && !disableScriptRetention) return 105;
@@ -310,6 +323,17 @@ public static class ValidationLauncherFixture {
     if ($null -eq $failure -or -not $failure.Contains('7 passed, 0 skipped, 1 failed, 8 registered')) {
         throw "Continued failure lost coverage or counted a failure as passed: $failure"
     }
+    foreach ($case in @('ValidateAbortedWorker', 'ValidateInterruptedWorker', 'ValidateContinuedAbort')) {
+        $failure = $null
+        try { & $launcher @fixtureParameters -ValidateOnly $case -TimeoutSeconds 15 }
+        catch { $failure = $_.ToString() }
+        $count = if ($case -eq 'ValidateInterruptedWorker') { 0 } else { 1 }
+        if (!$failure -or !$failure.Contains("1 passed, 1 skipped, $count failed, 8 registered") -or
+            !$failure.Contains('worker 1 aborted') -or !$failure.Contains('ValidateBroken') -or
+            ($case -eq 'ValidateContinuedAbort' -and !$failure.Contains('failed ValidateFirstFailure during ValidateBroken'))) {
+            throw "$case lost the worker progress or scenario name: $failure"
+        }
+    }
     $original = [OracleValidation.ErrorMode]::GetErrorMode()
     # an unrelated pre-existing flag must survive success and failure paths.
     $expected = $original -bor 0x8000
@@ -420,7 +444,7 @@ public static class ValidationLauncherFixture {
         [IO.Directory]::Delete($reports, $false)
     }
     Write-Host 'Distributed validation tests passed (global shard IDs, exact coverage, missing/duplicate reports/workers/scenarios, skips, failures, mismatched registration/profile, incomplete timings).'
-    Write-Host 'Validation launcher tests passed (no CPU/memory limits or forced priority, child cleanup on timeout and normal exit, 8 workers, focused selection, ROM path forwarding, timing snapshot forwarding, explicit skips, continued failure counts, incomplete/unexpected skip rejection, stdout/stderr/engine-log diagnostic rejection, unique logs, crash exit, missing marker, inherited/restored error mode).'
+    Write-Host 'Validation launcher tests passed (no CPU/memory limits or forced priority, child cleanup on timeout and normal exit, 8 workers, focused selection, ROM path forwarding, timing snapshot forwarding, explicit skips, continued failure counts, aborted worker counts and scenario names, incomplete/unexpected skip rejection, stdout/stderr/engine-log diagnostic rejection, unique logs, crash exit, missing marker, inherited/restored error mode).'
 }
 finally {
     # only this test's generated fixture files live here; no recursive deletion.

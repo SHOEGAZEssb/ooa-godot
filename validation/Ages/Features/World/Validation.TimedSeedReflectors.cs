@@ -85,6 +85,7 @@ public partial class ValidationRoot
             LoadValidationRoom(4,0xa6);
             _player.WarpTo(new(56,88));
             _entities.BeginScreenTransition(4,_currentRoom,new(240,0),_player);
+            _entities.AdvanceEntityFrames(FixedUpdateClock.UpdateDelta, _player);
             parents = _entities.Entities<RotatableSeedThingRoomEntity>().OrderBy(p=>p.Position.Y).ToArray();
             children = _entities.Entities<SeedReflectorChildRoomEntity>().OrderBy(p=>p.Position.Y).ToArray();
             FailIf(parents.Length!=2 || children.Length!=2 ||

@@ -375,6 +375,7 @@ public sealed partial class ValidationRoot
                 for (int update = 0; update < 4 && !session.Scrolling; update++) application.Step(1, Vector2.Up);
                 FailIf(!session.Scrolling || session.RoomId != 0xa6,
                     "Same-pack north exits must use ordinary vertical scrolling after the opening.");
+                application.Step(1, Vector2.Zero);
                 int scrollingRng = session.Random.Calls;
                 bool scrollFinished = false;
                 application.Step(39, Vector2.Zero, batched: batched, afterUpdate: () =>

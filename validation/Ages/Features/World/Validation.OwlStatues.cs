@@ -126,6 +126,7 @@ public sealed partial class ValidationRoot
         manager.LoadRoom(1, outgoing);
         Vector2 incomingOffset = Vector2.Right * room.Width;
         manager.BeginScreenTransition(1, room, incomingOffset);
+        manager.AdvanceEntityFrames(FixedUpdateClock.UpdateDelta, _player);
         OwlStatueRoomEntity owl =
             manager.Entities<OwlStatueRoomEntity>().Single();
         FailIf(

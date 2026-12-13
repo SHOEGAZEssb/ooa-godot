@@ -106,6 +106,7 @@ public partial class ValidationRoot
         {
             fixture.Manager.LoadRoom(4, _world.LoadRoom(4, 0xb2));
             fixture.Manager.BeginScreenTransition(4, _world.LoadRoom(4, 0xa4), Vector2.Right * 160);
+            fixture.Manager.AdvanceEntityFrames(FixedUpdateClock.UpdateDelta, _player);
             var incoming = fixture.Manager.Entities<BeamosCharacter>();
             FailIf(incoming.Count != 2 || incoming.Any(x => x.State != 8 || x.Counter != 5 || !x.Visible),
                 "$4:$a4 Beamos state0 must finish before incoming-room presentation.");

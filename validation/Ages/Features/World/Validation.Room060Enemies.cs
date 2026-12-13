@@ -274,6 +274,7 @@ public sealed partial class ValidationRoot
         LoadValidationRoom(0, 0x50);
         OracleRoomData incoming = _world.LoadRoom(0, 0x60);
         _entities.BeginScreenTransition(0, incoming, Vector2.Down * 128);
+        _entities.AdvanceEntityFrames(FixedUpdateClock.UpdateDelta, _player);
         tektites = _entities.Entities<TektiteCharacter>();
         var frozen = tektites.Select(e => (e.Position, e.Counter1, e.AnimationFrame)).ToArray();
         calls = _entities.RandomCalls;

@@ -255,6 +255,7 @@ public sealed partial class ValidationRoot
         Vector2 incomingOffset = Vector2.Left * transitionDestination.Width;
         _entities.BeginScreenTransition(
             4, transitionDestination, incomingOffset);
+        _entities.AdvanceEntityFrames(FixedUpdateClock.UpdateDelta, _player);
         ShadowHagBoss preloadedBoss =
             _entities.Entities<ShadowHagBoss>().Single();
         FailIf(
@@ -680,6 +681,7 @@ public sealed partial class ValidationRoot
         Vector2 incomingOffset = Vector2.Left * transitionDestination.Width;
         _entities.BeginScreenTransition(
             4, transitionDestination, incomingOffset);
+        _entities.AdvanceEntityFrames(FixedUpdateClock.UpdateDelta, _player);
         SubterrorBoss preloadedBoss =
             _entities.Entities<SubterrorBoss>().Single();
         FailIf(
@@ -1533,8 +1535,11 @@ public sealed partial class ValidationRoot
         Vector2 incomingOffset = Vector2.Left * transitionDestination.Width;
         _entities.BeginScreenTransition(
             4, transitionDestination, incomingOffset);
+        _entities.AdvanceEntityFrames(FixedUpdateClock.UpdateDelta, _player);
         DungeonOrbRoomEntity preloadedOrb =
             _entities.Entities<DungeonOrbRoomEntity>().Single();
+        FailIf(preloadedOrb.Visible, "INTERAC $21 creates the orb after the PART pass.");
+        _entities.AdvanceEntityFrames(FixedUpdateClock.UpdateDelta, _player);
         MoonlitGrottoArmosEventRoomEntity preloadedEvent =
             _entities.Entities<MoonlitGrottoArmosEventRoomEntity>().Single();
         FailIf(

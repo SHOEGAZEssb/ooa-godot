@@ -91,7 +91,8 @@ public sealed partial class ValidationRoot
                  frame < 180 && _transitions.IsTransitioning;
                  frame++)
             {
-                _transitions.Update(update);
+                if (_transitions.ScrollActive) StepGameplayUpdates(1, Vector2.Zero);
+                else _transitions.Update(update);
             }
             FailIf(
                 _transitions.IsTransitioning,
@@ -1295,12 +1296,13 @@ public sealed partial class ValidationRoot
             $"right edge (position={_player.Position}).");
 
         // ENEMY_SPARK state 0 resolves visibility and its initial wall angle
-        // while the destination room is parsed. Ordinary Spark movement still
+        // on the first scrolling object pass. Ordinary Spark movement still
         // remains frozen for the duration of the scrolling transition.
         PrepareRoom(0x35);
         OracleRoomData sparkRoom = _world.LoadRoom(4, 0x36);
         _entities.BeginScreenTransition(
             4, sparkRoom, Vector2.Right * sparkRoom.Width);
+        Step(1);
         List<SparkCharacter> incomingSparks =
             _entities.Entities<SparkCharacter>();
         Vector2[] preloadedSparkPositions =

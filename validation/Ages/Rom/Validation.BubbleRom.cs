@@ -69,6 +69,7 @@ public sealed partial class ValidationRoot
             StepGameplayUpdates(8, Vector2.Zero, batched: batched, afterUpdate: Compare);
             _entities.Clear();
             _entities.BeginScreenTransition(5, _currentRoom, Vector2.Left * _currentRoom.Width, _player);
+            _entities.AdvanceEntityFrames(FixedUpdateClock.UpdateDelta, _player);
             var incoming = _entities.Entities<BubbleCharacter>().ToArray();
             var positions = incoming.Select(enemy => enemy.Position).ToArray();
             long calls = _random.Calls;

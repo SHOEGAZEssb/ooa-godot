@@ -45,6 +45,7 @@ public partial class ValidationRoot
             frontend.Call(0x2ea5,0x0d);
             foreach (var enemy in excludedEnemies) rom[enemy.Slot]=enemy.Enabled;
             _entities.BeginScreenTransition(4,_currentRoom,Vector2.Zero,_player);
+            _entities.AdvanceEntityFrames(FixedUpdateClock.UpdateDelta, _player);
             int[] native = Enumerable.Range(0xd2,14).Select(page=>page*256+0x40)
                 .Where(address=>rom[address] != 0 && rom[address+1] == 0x79).ToArray();
             var platforms = _entities.Entities<MovingPlatformRoomEntity>().OrderBy(_entities.InteractionSlot).ToArray();

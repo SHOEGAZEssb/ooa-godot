@@ -129,6 +129,7 @@ public sealed partial class ValidationRoot
                 !_rooms.TryGetNeighbor(Vector2I.Left, out int target) || target != 0x34,
                 "Suction scroll fixture requires original room5:35's open west edge and imported room5:34 neighbor.");
             _transitions.BeginValidationScroll(_player, Vector2I.Left, 0x34);
+            StepGameplayUpdates(1, Vector2.Zero);
             var incoming = _entities.Entities<SuctionPitRoomEntity>().Single();
             FailIf(incoming.State != 1 || incoming.Counter != 0x20,
                 "Incoming PART$2e must initialize before the scrolling destination is exposed.");

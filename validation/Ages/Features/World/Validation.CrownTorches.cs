@@ -69,10 +69,14 @@ public partial class ValidationRoot
             _player.WarpTo(new(56,88));
             var outgoingTranslator = _entities.Entities<TorchTriggerTranslatorRoomEntity>().Single();
             _entities.BeginScreenTransition(4,_currentRoom,new(240,0),_player);
+            _entities.AdvanceEntityFrames(FixedUpdateClock.UpdateDelta, _player);
             torches = _entities.Entities<LightableTorchRoomEntity>().ToArray();
-            FailIf(torches.Length!=4 || torches.Any(t=>!t.Initialized || t.Visible) ||
+            FailIf(torches.Length!=4 || torches.Any(t=>t.Initialized) ||
                 _entities.Entities<LightableTorchScannerRoomEntity>().Count!=0,
-                "Destination preload must run the scanner and initialize its invisible torch children.");
+                "The scanner creates its children after the PART pass.");
+            _entities.AdvanceEntityFrames(FixedUpdateClock.UpdateDelta, _player);
+            FailIf(torches.Any(t=>!t.Initialized || t.Visible),
+                "The next PART pass must initialize all four invisible torches.");
             setTrigger(0,true);
             setTrigger(5,true);
             Step();

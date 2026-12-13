@@ -114,10 +114,11 @@ public sealed partial class ValidationRoot
             // freeze an initialized shot/counter, then resume the same walk.
             text = true; Step(5); text = false; Step(12);
 
-            // incoming state0 can shoot before the scroll starts. Its arrow
+            // Incoming state0 can shoot on the first scroll update. Its arrow
             // must initialize in the same native PART walk, then stay frozen.
             _entities.Clear(); _player.WarpTo(floor);
             _entities.BeginScreenTransition(5, _currentRoom, Vector2.Left * _currentRoom.Width, _player);
+            _entities.AdvanceEntityFrames(FixedUpdateClock.UpdateDelta, _player);
             shooters = parts.OccupiedSlots().Where(pair => pair.Entity is WallArrowShooterRoomEntity).ToArray();
             foreach (var entity in active.Where(entity => entity is not WallArrowShooterRoomEntity && entity.Node is not EnemyArrowProjectile).ToArray())
             { active.Remove(entity); free.Invoke(_entities, [entity]); }
@@ -136,7 +137,7 @@ public sealed partial class ValidationRoot
             var incomingArrows = parts.OccupiedSlots().Select(slot => slot.Entity).Select(entity => entity.Node).OfType<EnemyArrowProjectile>()
                 .Select(arrow => (Arrow: arrow, arrow.Position, arrow.Counter)).ToArray();
             FailIf(incomingArrows.Length == 0 || incomingArrows.Any(pair => pair.Arrow.NativeState != 1 || pair.Counter != 8),
-                "Wall shooter preload must complete the arrow's state0 with counter8 before scrolling.");
+                "Wall shooter preload must complete the arrow's state0 with counter8 on the first scroll update.");
             StepGameplayUpdates(4, Vector2.Zero, batched: batched);
             FailIf(parts.OccupiedSlots().Count() != preload || shooters.Where((pair, i) => ((WallArrowShooterRoomEntity)pair.Entity).Counter != snapshot[i]).Any() ||
                 incomingArrows.Any(pair => pair.Arrow.Position != pair.Position || pair.Arrow.Counter != pair.Counter),

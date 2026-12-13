@@ -329,7 +329,8 @@ public sealed partial class ValidationRoot
             app.Step(240, Vector2.Zero);
             CheckRosaFooting(s, follower, shoreline: false);
             FailIf(s.Entities.EntityAdapters<RosaDate>().Single() != follower || !s.Save.HasGlobalFlag(0x0b) ||
-                s.Sound.NativeActiveMusic != 0x27, "The same follower and date music must survive scrolling off the beach.");
+                s.Sound.NativeActiveMusic != 0x27 || s.Sound.NativeRoomMusic != 0x28,
+                "The follower and date music $27 must survive scrolling while $1:67 retains room music $28.");
             for (int i = 0; i < 80 && !s.Transitions.IsTransitioning; i++) app.Step(1, Vector2.Down);
             for (int i = 0; i < 300 && !s.Dialogue.IsOpen; i++) app.Step(1, Vector2.Zero);
             FailIf(s.RoomId != 0x77 || s.Dialogue.SourceTextId != 0x291a || s.Save.HasGlobalFlag(0x0b) ||
@@ -338,7 +339,8 @@ public sealed partial class ValidationRoot
             s.Dialogue.Close();
             app.Step(120, Vector2.Zero);
             FailIf(s.Entities.EntityAdapters<RosaDate>().Single() != follower || follower.ReadByte(0x42) != 0 ||
-                s.DisabledObjects != 0 || s.Sound.NativeActiveMusic != 0x28, "Rosa must walk back and resume her beach script.");
+                s.DisabledObjects != 0 || s.Sound.NativeActiveMusic != 0x28 || s.Sound.NativeRoomMusic != 0x28,
+                "Rosa must resume her beach script with both music bytes restored to $28.");
             s.Link.WarpTo(follower.Npc.Position + Vector2.Down * 14);
             s.Link.Face(Vector2I.Up);
             app.Step(1, Vector2.Zero, ["attack"], ["attack"]);

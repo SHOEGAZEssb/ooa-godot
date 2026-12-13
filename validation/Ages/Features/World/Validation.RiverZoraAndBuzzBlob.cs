@@ -160,6 +160,7 @@ public partial class ValidationRoot
             _entities.Entities<RiverZoraCharacter>().Count != 2,
             "Room 0:43 re-entry retained a transient Cukeman form or lost its source Zoras.");
         _entities.BeginScreenTransition(0, _world.LoadRoom(0, 0x43), Vector2.Left * 160);
+        _entities.AdvanceEntityFrames(FixedUpdateClock.UpdateDelta, _player);
         int transitionRng = _entities.RandomCalls;
         _entities.AdvanceEntityFrames(1.0, _player);
         FailIf(_entities.Entities<RiverZoraCharacter>().Any(enemy => enemy.State != 9 || enemy.Visible) ||

@@ -132,6 +132,7 @@ public sealed partial class ValidationRoot
 
             int beforeScroll = _random.Calls;
             _entities.BeginScreenTransition(5, _currentRoom, new(240, 0), _player);
+            _entities.AdvanceEntityFrames(FixedUpdateClock.UpdateDelta, _player);
             var incoming = _entities.Entities<TargetGhiniCharacter>().ToArray();
             FailIf(incoming.Length != 3 || _random.Calls - beforeScroll != 259 ||
                 incoming.Any(e => e.State != 8 || e.Speed != 0x14 || e.Counter != 0 || e.ZFixed != -0x200 || !e.Visible),

@@ -102,6 +102,7 @@ public sealed partial class ValidationRoot
             original[0] = 0; // parseObjectData clears $cfc0 before destination state-zero dispatch.
             SeedScratch();
             _entities.BeginScreenTransition(5,_currentRoom,Vector2.Left*_currentRoom.Width,_player);
+            _entities.AdvanceEntityFrames(FixedUpdateClock.UpdateDelta, _player);
             KeepInitializer();
             for (int address = 0xd040; address < 0xe000; address += 256) rom[address] = 0;
             rom[nativeSlot] = 1; rom[nativeSlot+1] = 0x90; rom[nativeSlot+2] = 0x0f; rom[0xcd00] = 8;

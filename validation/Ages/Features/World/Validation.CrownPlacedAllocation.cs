@@ -45,6 +45,7 @@ public partial class ValidationRoot
                 for(int occupied=0;occupied<14-free;occupied++)
                     _entities.Spawn<StationaryDebrisEffect>(new PuzzlePuffSpawn(new(24,24),SoundId.MusNone));
                 _entities.BeginScreenTransition(4,_currentRoom,new(240,0),_player);
+                _entities.AdvanceEntityFrames(FixedUpdateClock.UpdateDelta, _player);
                 FailIf(_entities.Entities<TorchTriggerTranslatorRoomEntity>().Count!=(free>=1?1:0) ||
                     _entities.Entities<DungeonDoorRoomEntity>().Count!=(free>=2?1:0) ||
                     _entities.Entities<LightableTorchRoomEntity>().Count!=(free>=3?4:0) ||

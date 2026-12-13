@@ -54,6 +54,7 @@ public partial class ValidationRoot
         // probes above Link. This asserts contact dispatch, not reachability.
         _currentRoom.SetPositionTileAndCollision(new(133,86),0xa3,0,0);
         _entities.BeginScreenTransition(6,_currentRoom,new(240,0),_player);
+        _entities.AdvanceEntityFrames(FixedUpdateClock.UpdateDelta, _player);
         var incoming = _entities.Entities<MovingSideScrollPlatformRoomEntity>().Single();
         FailIf(incoming.UpdatesDuringDialogue || incoming.LinkRiding ||
             incoming.PrecisePosition != new Vector2(136,104) || _player.Position != new Vector2(136,89),
@@ -74,11 +75,13 @@ public partial class ValidationRoot
             // and fractional scrolling arithmetic; no dungeon progression.
             _transitions.BeginValidationScroll(_player,Vector2I.Up,0x95);
             var scrollingPlatform = _entities.Entities<MovingSideScrollPlatformRoomEntity>().Single();
-            FailIf(_player.PrecisePosition != new Vector2(136.5f,6.25f) || scrollingPlatform.UpdatesDuringDialogue,
-                "Crown scroll must retain low coordinate bytes and initialize destination $a1 before scrolling.");
+            FailIf(_player.PrecisePosition != new Vector2(136.5f,6.25f),
+                "Crown scroll must retain low coordinate bytes.");
             Application.Capture([],[],Vector2.Zero);
-            if (batch) Application.Advance(4.0 / 60.0);
-            else for (int i = 0; i < 4; i++) Application.Advance(1.0 / 60.0);
+            Application.Advance(FixedUpdateClock.UpdateDelta);
+            FailIf(scrollingPlatform.UpdatesDuringDialogue, "The first scroll update must initialize destination $a1.");
+            if (batch) Application.Advance(3.0 / 60.0);
+            else for (int i = 0; i < 3; i++) Application.Advance(FixedUpdateClock.UpdateDelta);
             for (int i = 0; _transitions.ScrollActive && i < 200; i++)
             {
                 FailIf(scrollingPlatform.PrecisePosition != new Vector2(136,104),"Crown destination platform moved during scrolling.");

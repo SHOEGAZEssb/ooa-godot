@@ -913,6 +913,7 @@ public sealed partial class ValidationRoot
         PrepareRoom(0x17);
         _player.WarpTo(new Vector2(_currentRoom.Width - 6, 0x58));
         _transitions.BeginValidationScroll(_player, Vector2I.Right, 0x18);
+        StepGameplayUpdates(1, Vector2.Zero);
         OracleRoomData scrollingMinibossRoom = _world.LoadRoom(4, 0x18);
         FailIf(_runtimeState.ReadField("wLinkForceState") != 0x0b ||
             _runtimeState.ReadField("wLinkStateParameter") != 0x16 ||

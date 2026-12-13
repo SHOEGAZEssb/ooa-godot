@@ -73,14 +73,22 @@ public sealed partial class ValidationRoot
             native.SetOutgoingParts(); native[0xcd00] = 8;
             FailIf(native[0xd0c0] != 0x82 || native[0xd8c0] != 0x82 || native[0xdac0] != 2,
                 "setPartsEnabledTo2 must retain enabled bit7 only on its source owners.");
-            // incoming room parsing has separate coverage. Start the isolated
-            // effect RNG comparison after the real destination preload.
+            // group4Mapa0EnemyObjectData. State zero consumes the shared
+            // stream before the outgoing PART pass on the first update.
+            native.CopyRoom(_currentRoom);
+            native[0xcc30] = (byte)target;
+            native[0xd080] = 1; native[0xd081] = EnemyId.BallAndChainSoldier;
+            native[0xd08b] = 0x58; native[0xd08d] = 0x78;
+            var position = _entities.Entities<LikeLikeCharacter>().Single().Position;
+            native[0xd180] = 1; native[0xd181] = EnemyId.LikeLike;
+            native[0xd18b] = (byte)position.Y; native[0xd18d] = (byte)position.X;
             var seed = _random.CaptureState(); int sourceCalls = native.RandomCalls;
             native[0xff94] = seed.Rng1; native[0xff95] = seed.Rng2;
             int update = 0;
             void Step(int count) => StepGameplayUpdates(count, Vector2.Zero, batched: batched, afterUpdate: () =>
             {
                 bool movingBubble=native[0xd9c0]!=0&&native[0xd9c4]>=2;
+                if (update == 0) native.AdvanceEnemies(_entities.FrameCounter);
                 update++; native.AdvanceParts(_entities.FrameCounter);
                 if (!_transitions.ScrollActive) { native.ClearOutgoingParts(); native[0xcd00] = 4; }
                 // observe the last moving bubble, before its retirement leaves

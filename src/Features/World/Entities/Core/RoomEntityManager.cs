@@ -274,6 +274,7 @@ public sealed partial class RoomEntityManager : IDisposable
 	private OracleRoomData _roomForActiveEntities = null!;
 	private bool _screenTransitionActive;
 	private HashSet<IRoomEntity>? _preparedScrollEntities;
+	private readonly HashSet<IRoomEntity> _initializedThisScrollUpdate = new();
 	private Vector2 _incomingTransitionDrawOffset;
 	private double _enemyFrameAccumulator;
 	private double _screenTransitionFrameAccumulator;
@@ -908,7 +909,7 @@ public sealed partial class RoomEntityManager : IDisposable
 		_roomForActiveEntities = room;
 		AddRoomEntities(group, room, placementContext);
 		_preparedScrollEntities = null;
-		PrepareIncomingEntitiesForScreenTransition(player);
+		WalkIncomingEntities(player, parsing: true);
 		SetScreenTransitionOffsets(Vector2.Zero, incomingOffset);
 	}
 
@@ -3175,12 +3176,13 @@ public sealed partial class RoomEntityManager : IDisposable
 			IScrollPersistentRoomEntity { PersistsAcrossScroll: true } or
 			IPlayerScreenTransitionRoomEntity { ControlsPlayerScreenTransition: true };
 
-	private void PrepareIncomingEntitiesForScreenTransition(Player? player)
+	private void PrepareIncomingEntitiesForScreenTransition(Player? player) => WalkIncomingEntities(player, parsing: false);
+
+	private void WalkIncomingEntities(Player? player, bool parsing)
 	{
 		using var diagnostics = OracleRoomLoadDiagnostics.Begin("state-zero", _roomForActiveEntities.Group, _roomForActiveEntities.Id);
 		// scrolling admits state 0 only. Visit ENEMY, PART, INTERACTION in slot order so observers see
 		// initialized producers regardless of stream order.
-		bool onScrollUpdate = _preparedScrollEntities is not null;
 		var prepared = _preparedScrollEntities ?? new HashSet<IRoomEntity>(_activeEntities.Count);
 		_preparedScrollEntities = null;
 		while (HasPending())
@@ -3219,7 +3221,7 @@ public sealed partial class RoomEntityManager : IDisposable
 
 			// _updateEnemiesIfStateIsZero visits each page once. A child
 			// allocated behind the cursor waits until the next object pass.
-			if (onScrollUpdate && HasPending())
+			if (!parsing && HasPending())
 			{
 				_preparedScrollEntities = prepared;
 				return;
@@ -3230,12 +3232,17 @@ public sealed partial class RoomEntityManager : IDisposable
 		{
 			// room parsing is at the tail of cutscene01. Resume here in
 			// cutscene00 before allowing a later slot to take this RNG draw.
-			if (!onScrollUpdate && entity is IScreenTransitionPreloadRoomEntity { RequiresFirstScrollUpdate: true })
+			if (parsing && EnemySlots.IndexOf(entity) >= 0)
 			{
 				_preparedScrollEntities = prepared;
 				return false;
 			}
-			if (prepared.Add(entity)) PrepareIncomingEntityForScreenTransition(entity, player);
+			if (prepared.Add(entity))
+			{
+				if (!parsing && entity is IScreenTransitionPreloadRoomEntity and IAlwaysUpdateDuringScreenTransitionRoomEntity)
+					_initializedThisScrollUpdate.Add(entity);
+				PrepareIncomingEntityForScreenTransition(entity, player);
+			}
 			return true;
 		}
 
@@ -3648,6 +3655,11 @@ public sealed partial class RoomEntityManager : IDisposable
 			ReservedPushBlock?.UpdateDuringScreenTransition(player);
 			foreach (IRoomEntity entity in ScreenTransitionUpdateOrder())
 			{
+				// A state-zero handler that retries (e.g. Smasher with a full
+				// pool) must not receive a second visit in its first update.
+				if (_initializedThisScrollUpdate.Contains(entity) ||
+					(_preparedScrollEntities is { } visited && EnemySlots.IndexOf(entity) >= 0 &&
+					 !visited.Contains(entity) && !IsOutgoingEntity(entity))) continue;
 				if (entity is IAlwaysUpdateDuringScreenTransitionRoomEntity always)
 					always.UpdateDuringScreenTransition(frame);
 				else if (entity is INativeInteractionRoomEntity { NativeInitializationPending: true } &&
@@ -3655,6 +3667,7 @@ public sealed partial class RoomEntityManager : IDisposable
 					pending.UpdateFrame(frame, _pendingSpawns);
 				ProcessSpawns(frame);
 			}
+			_initializedThisScrollUpdate.Clear();
 			RemoveFinishedScreenTransitionEntities(_outgoingEntities);
 			RemoveFinishedScreenTransitionEntities(_activeEntities);
 			_specialObjectsUpdatedBeforePlayer.Clear();

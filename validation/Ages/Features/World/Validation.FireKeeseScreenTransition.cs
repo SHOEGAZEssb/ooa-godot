@@ -45,6 +45,7 @@ public sealed partial class ValidationRoot
                 string[] outgoingState = outgoing.Select(State).ToArray();
                 var outgoingSlots = slots.OccupiedSlots().ToArray();
                 _transitions.BeginValidationScroll(_player, route.Direction, route.Target);
+                StepGameplayUpdates(1, Vector2.Zero);
                 var incomingSlots = slots.OccupiedSlots().Where(pair => !outgoingSlots.Any(old => old.Entity==pair.Entity)).ToArray();
                 int[] expectedSlots = Enumerable.Range(0,16).Except(outgoingSlots.Select(pair=>pair.Index))
                     .Take(incomingSlots.Length).ToArray();
@@ -69,7 +70,7 @@ public sealed partial class ValidationRoot
                 FailIf(_random.Calls != calls || !bats.Select(State).SequenceEqual(frozen),
                     "Repeated Fire Keese preload consumed RNG or advanced flight.");
 
-                int total = _transitions.ScrollTotalFrames;
+                int total = _transitions.ScrollTotalFrames - 1;
                 void CheckFrozen()
                 {
                     FailIf(!bats.Select(State).SequenceEqual(frozen),
