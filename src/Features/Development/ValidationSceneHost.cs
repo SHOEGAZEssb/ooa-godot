@@ -10,7 +10,6 @@ public partial class ValidationSceneHost : Node
     private const string ValidationAssemblyName = "oracles.validation.dll";
     private const string ValidationRootType = "Oracles.ValidationRoot";
 
-    /// <inheritdoc/>
     public override void _Ready()
     {
         try

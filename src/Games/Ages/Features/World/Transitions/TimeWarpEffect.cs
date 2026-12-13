@@ -182,7 +182,6 @@ public partial class TimeWarpEffect : Node2D
         QueueFree();
     }
 
-    /// <inheritdoc/>
     public override void _Process(double delta)
     {
         if (!_autoAdvance)
@@ -218,7 +217,6 @@ public partial class TimeWarpEffect : Node2D
         return false;
     }
 
-    /// <inheritdoc/>
     public override void _ExitTree()
     {
         // break the layer callbacks explicitly before their native CanvasItems

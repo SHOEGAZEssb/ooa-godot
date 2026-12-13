@@ -59,7 +59,6 @@ public partial class ClinkEffect : Node2D, INativeInteractionTiming
         QueueRedraw();
     }
 
-    /// <inheritdoc/>
     public override void _Draw()
     {
         if (!EffectVisible)

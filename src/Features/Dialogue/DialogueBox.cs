@@ -216,7 +216,6 @@ public partial class DialogueBox : Node2D
     }
     private static bool _textProcessingPrepared;
     private bool _diagnoseFirstDraw;
-    /// <inheritdoc/>
     public override void _Ready() => PrepareResources(AssetRoot);
 
     internal void PrepareResources(string assetRoot)
@@ -557,7 +556,6 @@ public partial class DialogueBox : Node2D
         QueueRedraw();
     }
 
-    /// <inheritdoc/>
     public override void _Process(double delta)
     {
         if (!ApplicationUpdateOwned)
@@ -759,7 +757,6 @@ public partial class DialogueBox : Node2D
         QueueRedraw();
     }
 
-    /// <inheritdoc/>
     public override void _Draw()
     {
         if (!_open && _retainedPresentation is null)

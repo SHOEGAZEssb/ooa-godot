@@ -189,7 +189,6 @@ public partial class PushBlockController : Node2D
             _rooms.RuntimeState.SetField("wDisabledObjects",1);
     }
 
-    /// <inheritdoc/>
     public override void _PhysicsProcess(double delta) => Advance(delta);
 
     internal void Advance(double delta, Player? player = null)
@@ -245,7 +244,6 @@ public partial class PushBlockController : Node2D
         QueueRedraw();
     }
 
-    /// <inheritdoc/>
     public override void _Draw()
     {
         if (_active && _blockTexture is not null)

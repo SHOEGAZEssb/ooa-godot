@@ -393,7 +393,6 @@ public partial class ItemDropEffect : TransitionOffsetNode2D, ITerrainShadowSour
         }
     }
 
-    /// <inheritdoc/>
     public override void _Draw()
     {
         if (Finished)

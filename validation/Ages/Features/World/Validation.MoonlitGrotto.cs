@@ -2143,6 +2143,9 @@ public sealed partial class ValidationRoot
             incomingOffset,
             Vector2I.Right,
             entryPackedPosition: 0x55, player: _player);
+        // The second Moldorm reuses an earlier ENEMY page, so it
+        // initializes one pass later than its tails.
+        _entities.AdvanceEntityFrames(2 * FixedUpdateClock.UpdateDelta, _player);
         List<ArmMimicCharacter> incomingMimics =
             _entities.Entities<ArmMimicCharacter>();
         List<MoldormCharacter> incomingMoldorms =

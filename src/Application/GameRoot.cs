@@ -40,7 +40,6 @@ public partial class GameRoot : Node2D
     private int _activeSaveSlot;
     internal int _saveWriteRequests;
 
-    /// <inheritdoc/>
     public override void _EnterTree()
     {
         OracleGraphicsCache.ApplicationEnteredTree();
@@ -48,7 +47,6 @@ public partial class GameRoot : Node2D
         sound?.SelectContent(new OracleSoundData(OracleAssetPack.ForGame(_selectedGame)));
     }
 
-    /// <inheritdoc/>
     public override void _ExitTree()
     {
         _gameplaySession?.Dispose();
@@ -65,7 +63,6 @@ public partial class GameRoot : Node2D
         _gameplayScriptResources.Clear();
     }
 
-    /// <inheritdoc/>
     public override void _Ready()
     {
         _launchOptions = new LaunchOptions();
@@ -109,7 +106,6 @@ public partial class GameRoot : Node2D
         else StartSeasonsGameplay(save, directRoom: (options.StartingGroup, options.StartingRoom));
     }
 
-    /// <inheritdoc/>
     public override void _Input(InputEvent @event)
     {
         if (_gameSelect is not null || _bootLoading is not null || _loadingSavedGame) return;
@@ -263,7 +259,6 @@ public partial class GameRoot : Node2D
     }
 
 
-    /// <inheritdoc/>
     public override void _Process(double delta)
     {
         if (_bootLoading is not null)

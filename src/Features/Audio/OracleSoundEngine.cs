@@ -83,7 +83,6 @@ public partial class OracleSoundEngine : Node
         for (int i = 0; i < 8; i++) _channels[i] = new ChannelState(i, data, _driver);
     }
 
-    /// <inheritdoc/>
     public override void _Ready()
     {
         if (!_enableOutput || (!_allowHeadlessOutput && DisplayServer.GetName() == "headless")) return;
@@ -95,7 +94,6 @@ public partial class OracleSoundEngine : Node
         _outputDiagnostics = OracleAudioOutputDiagnostics.CreateIfEnabled();
     }
 
-    /// <inheritdoc/>
     public override void _ExitTree()
     {
         ReleaseOutput();
@@ -124,7 +122,6 @@ public partial class OracleSoundEngine : Node
         _outputDiagnostics = null;
     }
 
-    /// <inheritdoc/>
     public override void _Process(double delta)
     {
         if (_driver is null) return;

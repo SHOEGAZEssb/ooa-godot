@@ -31,7 +31,6 @@ public partial class NayruSingingScreen : Control
         QueueRedraw();
     }
 
-    /// <inheritdoc/>
     public override void _Draw()
     {
         DrawTexture(_background, new Vector2(-_scrollX, 0));

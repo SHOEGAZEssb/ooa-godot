@@ -117,11 +117,9 @@ namespace OracleValidation
             {
                 if (WaitForSingleObject(creationHandle, 0xffffffff) == 0xffffffff) throw new Win32Exception();
             }
-            /// <inheritdoc/>
             public void Dispose() { creationHandle.Dispose(); }
         }
 
-        /// <inheritdoc/>
         public void Dispose() { job.Dispose(); }
 
         private void SetInformation<T>(int kind, T value) where T : struct

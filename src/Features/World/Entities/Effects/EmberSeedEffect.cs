@@ -442,7 +442,6 @@ public partial class EmberSeedEffect : TransitionOffsetNode2D
             Finish();
     }
 
-    /// <inheritdoc/>
     public override void _Draw()
     {
         if (Finished || !Visible)

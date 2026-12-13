@@ -7,6 +7,115 @@ public sealed partial class ValidationRoot
     private void ValidateSharedPeahatRom() => CompareDungeonEnemy(EnemyId.Peahat);
     private void ValidateSharedArmMimicRom() => CompareDungeonEnemy(EnemyId.ArmMimic);
 
+    private void ValidateSharedArmMimicScrollRom()
+    {
+        foreach (var game in new[] { OracleGame.Seasons, OracleGame.Ages })
+            WithGameplayCheckpoint(game, (root, batched) => CheckArmMimicScroll(root, game, batched));
+    }
+
+    private static void CheckArmMimicScroll(FrontendValidationRoot root, OracleGame game, bool batched)
+    {
+        bool ages = game == OracleGame.Ages;
+        if (ages) root.LoadDebugRoom(4, 0x59);
+        else root._seasonsGameplay!.DebugTravel(4, 0x49);
+        var session = root._gameplaySession!;
+        var rooms = session.Rooms;
+        var entities = session.Entities;
+        var link = root._scene.Player;
+        var direction = ages ? Vector2I.Left : Vector2I.Right;
+        int destination = ages ? 0x58 : 0x4a;
+        string context = $"{game} $4:{destination:x2} Arm Mimic scroll, batched={batched}";
+        FailIf(!rooms.TryGetNeighbor(direction, out int neighbor) || neighbor != destination,
+            $"{context}: unexpected floor neighbor ${neighbor:x2}.");
+
+        // Isolate incoming slots. Use the actual dungeon object pointers and
+        // seed before generating the placement buffer in either implementation.
+        entities.Clear();
+        link.WarpTo(ages ? new(6, 88) : new(234, 104));
+        link.Face(direction);
+        var native = SharedNativeEnemyReference(rooms, link, EnemyId.ArmMimic);
+        int properties = ages ? 0xfdd4b : 0xfdd71;
+        int other = ages ? EnemyId.Moldorm : EnemyId.Whisp;
+        native.SetResidentObjectGraphics(2, ValidationRom.LoadCleanUs(game).Span[properties + other * 4]);
+        var seed = entities.Random.CaptureState() with { Rng1 = 0x15, Rng2 = 0x13 };
+        entities.Random.RestoreState(seed);
+        native[0xff94] = seed.Rng1;
+        native[0xff95] = seed.Rng2;
+        session.Transitions.BeginValidationScroll(link, direction, destination);
+        native.BeginScroll();
+        native.CopyRoom(rooms.CurrentRoom);
+        native[0xcc30] = (byte)destination;
+        native[0xcc39] = 3;
+        if (ages) native[0xcc05] = 2; // Enable ordinary object pointers.
+        native[0xcd02] = native[0xd008] = (byte)CarriedObjectMotion.DirectionIndex(direction);
+        native.GeneratePlacementBuffer();
+        native.ParseObjectAddress(NativeObjectStreamDatabase.For(rooms.AssetRoot).Root(4, destination));
+        int beforePreload = native.RandomCalls;
+        int tick = 0;
+        Compare();
+        new ApplicationValidationFixture(root).Step(3, Vector2.Zero, batched: batched, afterUpdate: () =>
+        {
+            tick++;
+            native.AdvanceEnemies(entities.FrameCounter);
+            Compare();
+        });
+
+        void Compare()
+        {
+            var rng = entities.Random.CaptureState();
+            FailIf(!session.Transitions.ScrollActive || rng.Calls - seed.Calls != native.RandomCalls ||
+                rng.Rng1 != native[0xff94] || rng.Rng2 != native[0xff95],
+                $"{context} update {tick}: RNG draws {rng.Calls - seed.Calls}/{native.RandomCalls}, " +
+                $"bytes ${rng.Rng1:x2},${rng.Rng2:x2}/${native[0xff94]:x2},${native[0xff95]:x2}.");
+            int mimics = 0, others = 0;
+            for (int slot = 0; slot < EnemySlotPool.Capacity; slot++)
+            {
+                int at = 0xd080 + slot * 256;
+                var actor = entities.EnemySlots.Resolve(slot)?.Node;
+                string where = $"{context} update {tick} slot ${slot:x2}";
+                FailIf((actor is null) != (native[at] == 0), $"{where}: allocation differs.");
+                if (actor is null) continue;
+                int state = native[at + 4];
+                var position = new Vector2(native[at + 13], native[at + 11]);
+                FailIf(actor.Position != position, $"{where}: position {actor.Position}/{position}.");
+                switch (actor)
+                {
+                    case ArmMimicCharacter mimic:
+                        mimics++;
+                        FailIf(native[at + 1] != EnemyId.ArmMimic || mimic.Initialized != (state == 8) ||
+                            mimic.Visible != mimic.Initialized || mimic.Direction != native[at + 0x30],
+                            $"{where}: mimic state {state}, direction {mimic.Direction}/{native[at + 0x30]}.");
+                        break;
+                    case WhispCharacter whisp:
+                        // In Seasons the Whisp takes var3d and its angle before
+                        // the three mimics. An early mimic draw changes the angle.
+                        others++;
+                        FailIf(native[at + 1] != EnemyId.Whisp || whisp.Initialized != (state == 8) ||
+                            whisp.Angle != native[at + 9], $"{where}: Whisp angle {whisp.Angle}/{native[at + 9]}.");
+                        break;
+                    case MoldormSpawnerCharacter spawner:
+                        others++;
+                        FailIf(native[at + 1] != EnemyId.Moldorm || spawner.State != state, $"{where}: Moldorm spawner state {state}.");
+                        break;
+                    case MoldormCharacter head:
+                        others++;
+                        FailIf(native[at + 2] != 1 || head.State != state, $"{where}: Moldorm head state {head.State}/{state}.");
+                        break;
+                    case MoldormTailCharacter tail:
+                        FailIf(tail.SubId != native[at + 2] || tail.State != state, $"{where}: Moldorm tail state {tail.State}/{state}.");
+                        break;
+                    default: throw new InvalidOperationException($"{where}: unexpected {actor.GetType().Name}.");
+                }
+            }
+            // Ages takes two mimic draws, two spawner draws and five child
+            // draws. The second head reuses an earlier page on update two.
+            int expected = tick == 0 ? 0 : !ages ? 5 : tick == 1 ? 9 : 10;
+            FailIf(mimics != (ages ? 2 : 3) || others != (ages ? 2 : 1) || native.RandomCalls - beforePreload != expected,
+                $"{context} update {tick}: {mimics} mimics, {others} other enemies, " +
+                $"expected {expected} initialization draws, got {native.RandomCalls - beforePreload}.");
+        }
+    }
+
     private void CompareDungeonEnemy(byte id)
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })

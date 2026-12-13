@@ -81,7 +81,6 @@ public sealed class DebugFlagMenuController : IDisposable
             _companionChanged();
     }
 
-    /// <inheritdoc/>
     public void Dispose()
     {
         if (IsActive) _screen.Close();

@@ -290,7 +290,6 @@ public class RoomTransitionController : IDisposable
 		if (!_scroll.Active) ResetLoadedScrollGraphics();
 	}
 
-	/// <inheritdoc/>
 	public virtual void Dispose()
 	{
 		if (_disposed) return;

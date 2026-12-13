@@ -1385,7 +1385,6 @@ public partial class Player : Node2D
 		_inventory.AddRupees(amount);
 	}
 
-	/// <inheritdoc/>
 	public override void _PhysicsProcess(double delta)
 	{
 		if (!ApplicationUpdateOwned)
@@ -2875,7 +2874,6 @@ public partial class Player : Node2D
 		QueueRedraw();
 	}
 
-	/// <inheritdoc/>
 	public override void _Process(double delta)
 	{
 		if (!ApplicationUpdateOwned)

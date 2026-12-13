@@ -32,6 +32,7 @@ public partial class ValidationRoot
                 "$5:$23 must preserve source enemy order before the $5:$24 handoff.");
             var beforeEntryRandom = _random.CaptureState();
             _transitions.BeginValidationScroll(_player, Vector2I.Right, 0x24);
+            Step(1); // Visit the incoming enemy slots before inspecting inherited counters.
             var whisp = _entities.Entities<WhispCharacter>().Single();
             var swimmers = _entities.Entities<WaterTektiteCharacter>().ToArray();
             var producer = _entities.EnemySlots.Resolve(8)?.Node as ItemDropProducer;
@@ -65,6 +66,7 @@ public partial class ValidationRoot
             _transitions.BeginValidationScroll(_player, Vector2I.Left, 0x23);
             FinishScroll();
             _transitions.BeginValidationScroll(_player, Vector2I.Right, 0x24);
+            Step(1);
             var repeated = _entities.Entities<WhispCharacter>().Single();
             FailIf(repeated.Counter1 != 0 || !repeated.Initialized,
                 "$5:$24 repeat entry must see cleared slots after outgoing object cleanup.");

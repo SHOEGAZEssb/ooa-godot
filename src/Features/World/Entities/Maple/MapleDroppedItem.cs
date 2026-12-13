@@ -270,7 +270,6 @@ public partial class MapleDroppedItem : TransitionOffsetNode2D, ITerrainShadowSo
         QueueRedraw();
     }
 
-    /// <inheritdoc/>
     public override void _Draw()
     {
         if (!Finished)

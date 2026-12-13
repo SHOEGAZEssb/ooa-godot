@@ -127,6 +127,7 @@ public sealed partial class ValidationRoot
             _entities.Clear();
             long calls = _random.Calls;
             _entities.BeginScreenTransition(5, _currentRoom, Vector2.Left * _currentRoom.Width, _player);
+            StepGameplayUpdates(1, Vector2.Zero, batched: batched); // Includes both Whisps' state-zero draws.
             var incoming = _entities.Entities<WaterTektiteCharacter>().ToArray();
             FailIf(incoming.Length != 3 || _random.Calls - calls != 266 ||
                 incoming.Any(enemy => !enemy.Visible || enemy.State != 8 || enemy.Counter != 64),

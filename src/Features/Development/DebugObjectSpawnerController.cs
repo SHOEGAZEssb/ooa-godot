@@ -67,7 +67,6 @@ public sealed class DebugObjectSpawnerController : IDisposable
         _lease = null;
     }
 
-    /// <inheritdoc/>
     public void Dispose() => Close();
 
     internal void SpawnSelection()

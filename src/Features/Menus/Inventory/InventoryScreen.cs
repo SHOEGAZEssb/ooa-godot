@@ -233,7 +233,6 @@ public partial class InventoryScreen : Node2D
     }
 
     private bool _resourcesPrepared;
-    /// <inheritdoc/>
     public override void _Ready() => PrepareResources();
 
     internal void PrepareResources()
@@ -280,7 +279,6 @@ public partial class InventoryScreen : Node2D
         _inventory.Changed += OnInventoryChanged;
     }
 
-    /// <inheritdoc/>
     public override void _ExitTree()
     {
         if (_inventory is not null)
@@ -413,7 +411,6 @@ public partial class InventoryScreen : Node2D
         return equipped;
     }
 
-    /// <inheritdoc/>
     public override void _Draw()
     {
         if (!Visible || _inventory == null || _treasures == null)

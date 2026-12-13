@@ -7,7 +7,6 @@ public partial class GameplaySceneGraph : Node2D
     [Export] internal OracleGame Game { get; set; } = OracleGame.Ages;
     private OracleGame? _boundGame;
     internal string AssetRoot => OracleAssetPack.ForGame(Game);
-    /// <inheritdoc/>
     public override void _EnterTree() => BindContent();
 
     private void BindContent()
@@ -74,7 +73,6 @@ public partial class GameplaySceneGraph : Node2D
     public DebugObjectSpawnerScreen DebugObjectSpawnerScreen { get; private set; } = null!;
     public ColorRect MenuFade { get; private set; } = null!;
 
-    /// <inheritdoc/>
     public override void _Ready()
     {
         BindNodes();

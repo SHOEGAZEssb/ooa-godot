@@ -1331,6 +1331,7 @@ public sealed partial class ValidationRoot
         OracleRoomData whispRoom = _world.LoadRoom(4, 0x2c);
         _entities.BeginScreenTransition(
             4, whispRoom, Vector2.Left * whispRoom.Width);
+        Step(1); // First scrolling object pass initializes the Whisps.
         List<WhispCharacter> incomingWhisps =
             _entities.Entities<WhispCharacter>();
         Vector2[] preloadedWhispPositions =

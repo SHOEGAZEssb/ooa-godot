@@ -41,7 +41,6 @@ public partial class NewGameIntroScreen : Node2D
     internal bool ResourcesPrepared { get; private set; }
     internal NewGameIntroRecord Record => _record;
 
-    /// <inheritdoc/>
     public override void _Ready()
     {
         if (!DeferPreparation)
@@ -104,7 +103,6 @@ public partial class NewGameIntroScreen : Node2D
         QueueRedraw();
     }
 
-    /// <inheritdoc/>
     public override void _Draw()
     {
         if (!ResourcesPrepared) return;

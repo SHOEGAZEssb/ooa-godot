@@ -36,7 +36,6 @@ public partial class Hud : Node2D
     private StatusBarCurrencyDatabase? _currency;
     internal StatusBarCurrencyDatabase Currency => _currency ??= new(AssetRoot);
     private byte _loadedCurrencyGraphicsFlags;
-    /// <inheritdoc/>
     public override void _Ready() => PrepareResources();
 
     internal void PrepareResources()
@@ -66,7 +65,6 @@ public partial class Hud : Node2D
         Refresh();
     }
 
-    /// <inheritdoc/>
     public override void _Draw()
     {
         DrawTexture(GetComposedTexture(includeVisibility: true), Vector2.Zero);

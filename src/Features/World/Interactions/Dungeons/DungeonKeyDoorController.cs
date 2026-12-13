@@ -112,7 +112,6 @@ public partial class DungeonKeyDoorController : Node
         TryOpen(center, door);
     }
 
-    /// <inheritdoc/>
     public override void _PhysicsProcess(double delta) => Advance(delta);
 
     internal void Advance(double delta, Player? player = null, bool interactionsDisabled = false)

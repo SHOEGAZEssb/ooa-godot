@@ -102,7 +102,6 @@ public partial class SwordBeamEffect : TransitionOffsetNode2D
     internal void OnEnemyCollision(ICollection<RoomEntitySpawn> spawns) =>
         Collide(spawns);
 
-    /// <inheritdoc/>
     public override void _Draw()
     {
         if (!Finished && Visible)

@@ -110,7 +110,6 @@ public partial class MapScreen : Node2D
         5 * 8 + _dungeonLinkCell.Y * 8 - 8);
 
     private bool _resourcesPrepared;
-    /// <inheritdoc/>
     public override void _Ready() => PrepareResources();
 
     internal void PrepareResources()
@@ -366,7 +365,6 @@ public partial class MapScreen : Node2D
     public float SelectedMarkerY => OverworldCellPosition(_cursorRoom).Y;
     internal int TextPosition => (_cursorRoom >> 4) < Geometry.PopupShiftY ? 3 : 0;
 
-    /// <inheritdoc/>
     public override void _Draw()
     {
         if (!Visible || _background == null)

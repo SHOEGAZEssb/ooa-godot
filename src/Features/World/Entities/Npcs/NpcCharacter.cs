@@ -960,7 +960,6 @@ public partial class NpcCharacter : TransitionOffsetNode2D, ITerrainShadowSource
         QueueRedraw();
     }
 
-    /// <inheritdoc/>
     public override void _Process(double delta)
     {
         // the puddle animation advances with the shared update counter even
@@ -968,7 +967,6 @@ public partial class NpcCharacter : TransitionOffsetNode2D, ITerrainShadowSource
         if (_terrainEffectsEnabled) QueueRedraw();
     }
 
-    /// <inheritdoc/>
     public override void _Draw()
     {
         if (!_nativeVisible || !Active || !_scriptVisible) return;

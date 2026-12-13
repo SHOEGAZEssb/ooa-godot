@@ -115,7 +115,6 @@ public sealed class ImportCache : IDisposable
         AssetCount = assets.Entries.Count;
     }
 
-    /// <inheritdoc/>
     public void Dispose() => _outputLock.Dispose();
 
     private string FingerprintInputs()

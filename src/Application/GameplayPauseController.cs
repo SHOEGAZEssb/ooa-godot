@@ -30,7 +30,6 @@ public sealed class GameplayPauseController : IDisposable
         _roomDebug = roomDebug;
     }
 
-    /// <inheritdoc/>
     public void Dispose()
     {
         if (_disposed) return;

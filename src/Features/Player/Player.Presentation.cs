@@ -91,7 +91,6 @@ public partial class Player
 		? RoomWarpFallZ
 		: _activeTransformation != 0 ? unchecked((sbyte)ObjectZHigh) : _cutsceneDrawZFixed / 256.0f);
 
-	/// <inheritdoc/>
 	public override void _Draw()
 	{
 		if (_world is null) return;

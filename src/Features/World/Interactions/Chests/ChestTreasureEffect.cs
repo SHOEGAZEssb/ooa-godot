@@ -55,7 +55,6 @@ public partial class ChestTreasureEffect : Node2D
         QueueRedraw();
     }
 
-    /// <inheritdoc/>
     public override void _Draw()
     {
         DrawTexture(_texture, _textureOffset);

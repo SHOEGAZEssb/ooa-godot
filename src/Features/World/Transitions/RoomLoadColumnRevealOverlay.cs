@@ -45,7 +45,6 @@ public partial class RoomLoadColumnRevealOverlay : Control
         QueueRedraw();
     }
 
-    /// <inheritdoc/>
     public override void _Draw()
     {
         if (_clearedTilemap is null)

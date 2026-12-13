@@ -144,9 +144,7 @@ public partial class EndingScreen : Control
         foreach(var owned in _ownedBackgroundImages)owned.Dispose();_ownedBackgroundImages.Clear();
         _nativeAnimationStart=null;
     }
-    /// <inheritdoc/>
     public override void _ExitTree()=>Release();
-    /// <inheritdoc/>
     public override void _Draw()
     {
         if(_texture is null)return;DrawTexture(_texture,new(-_scrollX,-_scrollY));

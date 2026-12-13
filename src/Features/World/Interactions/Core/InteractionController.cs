@@ -619,7 +619,6 @@ public sealed class InteractionController : IDisposable
     private static int MakeChestKey(int group, int room, int position) =>
         (group << 16) | (room << 8) | position;
 
-    /// <inheritdoc/>
     public void Dispose()
     {
         if (_disposed) return;

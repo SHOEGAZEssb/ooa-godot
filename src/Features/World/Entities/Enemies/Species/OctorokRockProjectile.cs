@@ -69,7 +69,6 @@ public partial class OctorokRockProjectile
         DeflectWithSword();
     void ILinkContactEntity.HandleLinkContact(Player player) => _lifecycle.HandleLinkContact(player);
 
-    /// <inheritdoc/>
     public override void _Draw()
     {
         if (Finished)

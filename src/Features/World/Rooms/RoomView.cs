@@ -6,7 +6,6 @@ public partial class RoomView : Node2D
 {
     private OracleRoomData? _room, _previousRoom;
     private RoomPriorityView? _priorityView;
-    /// <inheritdoc/>
     public override void _Ready() => _priorityView = GetNodeOrNull<RoomPriorityView>("Priority");
     private void RedrawRoom()
     {
@@ -168,7 +167,6 @@ public partial class RoomView : Node2D
     internal float BackgroundFadeAlpha => _backgroundFade.A;
     internal Color BackgroundFadeColor => _backgroundFade;
 
-    /// <inheritdoc/>
     public override void _Draw() => DrawRoom(this, priority: false);
 
     internal void DrawRoom(Node2D canvas, bool priority)

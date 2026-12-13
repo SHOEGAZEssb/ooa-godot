@@ -6,7 +6,6 @@ public sealed partial class ValidationRoot
 {
     private Action? _graphicsCacheExitAudit;
 
-    /// <inheritdoc/>
     public override void _ExitTree()
     {
         base._ExitTree();

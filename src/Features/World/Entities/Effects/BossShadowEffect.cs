@@ -97,7 +97,6 @@ public partial class BossShadowEffect : TransitionOffsetNode2D
         return animationIndices[size * 4 + heightBand];
     }
 
-    /// <inheritdoc/>
     public override void _Draw()
     {
         if (!Finished)

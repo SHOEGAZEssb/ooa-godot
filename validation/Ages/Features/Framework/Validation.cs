@@ -28,7 +28,6 @@ public sealed partial class ValidationRoot : GameRoot
     private ValidationCombatEffectAudit _combatEffectAudit = null!;
     private ValidationScriptResources? _scriptResources;
 
-    /// <inheritdoc/>
     public override void _Ready()
     {
         if (OS.GetCmdlineUserArgs().Contains("--profile-startup"))
@@ -75,13 +74,11 @@ public sealed partial class ValidationRoot : GameRoot
         SetProcess(false);
     }
 
-    /// <inheritdoc/>
     public override void _Input(InputEvent input)
     {
         if (_agesFixtureInitialized) base._Input(input);
     }
 
-    /// <inheritdoc/>
     public override void _Process(double delta)
     {
         if (_startupProfile is not null)
@@ -637,6 +634,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSharedWhispRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedPeahatRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedArmMimicRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedArmMimicScrollRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedPincerMysterySeedRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateGiantBladeTrapRom, requiresRom: true);
         RunIsolatedValidation(ValidateBubbleRom, requiresRom: true);

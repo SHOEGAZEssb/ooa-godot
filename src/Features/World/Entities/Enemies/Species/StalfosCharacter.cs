@@ -160,12 +160,9 @@ public partial class StalfosCharacter : EnemyCharacter, ISwitchHookEnemy, ITerra
         return false;
     }
 
-    /// <inheritdoc/>
     public bool SwitchHookHeld => GodotObject.IsInstanceValid(this) && !IsDead && !DiedInHazard &&
         _state == StalfosState.SwitchHook && SwitchHookSubstate < 3;
-    /// <inheritdoc/>
     public Vector2 SwitchHookPosition => Position;
-    /// <inheritdoc/>
     public void BeginSwitchHook(Vector2 linkPosition)
     {
         KnockbackCounter = 0;
@@ -180,9 +177,7 @@ public partial class StalfosCharacter : EnemyCharacter, ISwitchHookEnemy, ITerra
         _zFixed = (zHigh << 8) | (_zFixed & 0xff);
         QueueRedraw();
     }
-    /// <inheritdoc/>
     public void SwapSwitchHook() => SwitchHookSubstate = 2;
-    /// <inheritdoc/>
     public void ReleaseSwitchHook()
     {
         if (SwitchHookHeld) SwitchHookSubstate = 3;

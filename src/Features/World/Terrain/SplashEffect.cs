@@ -63,7 +63,6 @@ public partial class SplashEffect : FixedEffectNode2D
         QueueRedraw();
     }
 
-    /// <inheritdoc/>
     public override void _Draw()
     {
         DrawTextureRectRegion(

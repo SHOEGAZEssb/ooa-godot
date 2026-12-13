@@ -84,7 +84,6 @@ public partial class RingMenuScreen : Node2D
     internal Vector2 RingNamePositionForValidation => RingNamePosition(_ringName.Length);
 
     private bool _resourcesPrepared;
-    /// <inheritdoc/>
     public override void _Ready() => PrepareResources();
 
     internal void PrepareResources()
@@ -157,7 +156,6 @@ public partial class RingMenuScreen : Node2D
         _inventory.Changed += OnInventoryChanged;
     }
 
-    /// <inheritdoc/>
     public override void _ExitTree()
     {
         if (_inventory is not null)
@@ -306,7 +304,6 @@ public partial class RingMenuScreen : Node2D
         return _tilemapIndex == 0;
     }
 
-    /// <inheritdoc/>
     public override void _Draw()
     {
         if (!Visible || _background is null || _inventory is null)

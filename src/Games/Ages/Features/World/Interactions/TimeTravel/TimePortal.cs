@@ -223,7 +223,6 @@ public partial class TimePortal : TransitionOffsetNode2D
             ((Mathf.FloorToInt(delta.Y) + (int)_contactRadius) & 0xff) < _contactRadius * 2;
     }
 
-    /// <inheritdoc/>
     public override void _Draw()
     {
         if (_frames.Count == 0)

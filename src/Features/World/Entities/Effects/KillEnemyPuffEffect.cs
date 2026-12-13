@@ -73,7 +73,6 @@ public partial class KillEnemyPuffEffect : TransitionOffsetNode2D
         QueueRedraw();
     }
 
-    /// <inheritdoc/>
     public override void _Draw()
     {
         if (!Finished && _animation.Count > 0)

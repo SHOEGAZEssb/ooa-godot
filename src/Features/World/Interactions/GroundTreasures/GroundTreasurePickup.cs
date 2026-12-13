@@ -382,7 +382,6 @@ public partial class GroundTreasurePickup : TransitionOffsetNode2D, ITerrainShad
         }
     }
 
-    /// <inheritdoc/>
     public override void _Draw()
     {
         if (!Finished)

@@ -273,7 +273,7 @@ public sealed partial class RoomEntityManager : IDisposable
 	private Warp? _pendingRoomWarp;
 	private OracleRoomData _roomForActiveEntities = null!;
 	private bool _screenTransitionActive;
-	private HashSet<IRoomEntity>? _preparedBeforeFirstScrollUpdate;
+	private HashSet<IRoomEntity>? _preparedScrollEntities;
 	private Vector2 _incomingTransitionDrawOffset;
 	private double _enemyFrameAccumulator;
 	private double _screenTransitionFrameAccumulator;
@@ -779,7 +779,6 @@ public sealed partial class RoomEntityManager : IDisposable
 	internal Vector2? MountedRaftPosition => _activeEntities.OfType<RaftRoomEntity>()
 		.FirstOrDefault(raft => raft.LinkRiding)?.PrecisePosition;
 
-	/// <inheritdoc/>
 	public void Dispose()
 	{
 		if (_disposed)
@@ -908,7 +907,7 @@ public sealed partial class RoomEntityManager : IDisposable
 		_screenTransitionFrameAccumulator = 0.0;
 		_roomForActiveEntities = room;
 		AddRoomEntities(group, room, placementContext);
-		_preparedBeforeFirstScrollUpdate = null;
+		_preparedScrollEntities = null;
 		PrepareIncomingEntitiesForScreenTransition(player);
 		SetScreenTransitionOffsets(Vector2.Zero, incomingOffset);
 	}
@@ -950,7 +949,7 @@ public sealed partial class RoomEntityManager : IDisposable
 		foreach (IRoomEntity entity in _activeEntities)
 			entity.SetTransitionDrawOffset(Vector2.Zero);
 		_screenTransitionActive = false;
-		_preparedBeforeFirstScrollUpdate = null;
+		_preparedScrollEntities = null;
 		_incomingTransitionDrawOffset = Vector2.Zero;
 		EnemySlots.ClearOutgoingReservations();
 		_screenTransitionFrameAccumulator = 0.0;
@@ -2323,7 +2322,7 @@ public sealed partial class RoomEntityManager : IDisposable
 		_pendingSpawns.Clear();
 		_pendingRoomWarp = null;
 		_screenTransitionActive = false;
-		_preparedBeforeFirstScrollUpdate = null;
+		_preparedScrollEntities = null;
 		_incomingTransitionDrawOffset = Vector2.Zero;
 		_enemyFrameAccumulator = 0.0;
 		_screenTransitionFrameAccumulator = 0.0;
@@ -3181,9 +3180,9 @@ public sealed partial class RoomEntityManager : IDisposable
 		using var diagnostics = OracleRoomLoadDiagnostics.Begin("state-zero", _roomForActiveEntities.Group, _roomForActiveEntities.Id);
 		// scrolling admits state 0 only. Visit ENEMY, PART, INTERACTION in slot order so observers see
 		// initialized producers regardless of stream order.
-		bool firstScrollUpdate = _preparedBeforeFirstScrollUpdate is not null;
-		var prepared = _preparedBeforeFirstScrollUpdate ?? new HashSet<IRoomEntity>(_activeEntities.Count);
-		_preparedBeforeFirstScrollUpdate = null;
+		bool onScrollUpdate = _preparedScrollEntities is not null;
+		var prepared = _preparedScrollEntities ?? new HashSet<IRoomEntity>(_activeEntities.Count);
+		_preparedScrollEntities = null;
 		while (HasPending())
 		{
 			for (int phase = 0; phase < 3; phase++)
@@ -3217,15 +3216,23 @@ public sealed partial class RoomEntityManager : IDisposable
 					if (!TryPrepare(entity)) return;
 				}
 			}
+
+			// _updateEnemiesIfStateIsZero visits each page once. A child
+			// allocated behind the cursor waits until the next object pass.
+			if (onScrollUpdate && HasPending())
+			{
+				_preparedScrollEntities = prepared;
+				return;
+			}
 		}
 
 		bool TryPrepare(IRoomEntity entity)
 		{
 			// room parsing is at the tail of cutscene01. Resume here in
 			// cutscene00 before allowing a later slot to take this RNG draw.
-			if (!firstScrollUpdate && entity is IScreenTransitionPreloadRoomEntity { RequiresFirstScrollUpdate: true })
+			if (!onScrollUpdate && entity is IScreenTransitionPreloadRoomEntity { RequiresFirstScrollUpdate: true })
 			{
-				_preparedBeforeFirstScrollUpdate = prepared;
+				_preparedScrollEntities = prepared;
 				return false;
 			}
 			if (prepared.Add(entity)) PrepareIncomingEntityForScreenTransition(entity, player);
@@ -3635,7 +3642,7 @@ public sealed partial class RoomEntityManager : IDisposable
 					!_specialObjectsUpdatedBeforePlayer.Contains(entity))
 					AdvanceNativeSpecialObject(entity, frame);
 			UpdateNativeItemsDuringScroll(frame);
-			if (_preparedBeforeFirstScrollUpdate is not null)
+			if (_preparedScrollEntities is not null)
 				PrepareIncomingEntitiesForScreenTransition(player);
 			ReservedKeyDoor?.UpdateDuringScreenTransition();
 			ReservedPushBlock?.UpdateDuringScreenTransition(player);

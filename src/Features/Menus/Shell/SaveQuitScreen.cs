@@ -58,7 +58,6 @@ public partial class SaveQuitScreen : Node2D
     }
 
     private bool _resourcesPrepared;
-    /// <inheritdoc/>
     public override void _Ready()
     {
         foreach (bool _ in PrepareResources()) { }
@@ -188,7 +187,6 @@ public partial class SaveQuitScreen : Node2D
         QueueRedraw();
     }
 
-    /// <inheritdoc/>
     public override void _Draw()
     {
         if (!Visible)

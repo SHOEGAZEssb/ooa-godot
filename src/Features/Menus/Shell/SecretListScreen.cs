@@ -69,7 +69,6 @@ public sealed partial class SecretListScreen : Node2D
             OracleGraphicsData.LoadPalette(AssetRoot + "menu/secret_list_bg.bin", 4, 2), 32, 32);
         QueueRedraw();
     }
-    /// <inheritdoc/>
     public override void _Draw()
     {
         if (_map is null) return;

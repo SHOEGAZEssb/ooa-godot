@@ -100,7 +100,6 @@ public partial class MainMenuScreen : Node2D
     internal bool DeferPreparation { get; set; }
     internal bool ResourcesPrepared { get; private set; }
 
-    /// <inheritdoc/>
     public override void _Ready()
     {
         if (!DeferPreparation)
@@ -182,7 +181,6 @@ public partial class MainMenuScreen : Node2D
         ResourcesPrepared = true;
     }
 
-    /// <inheritdoc/>
     public override void _Draw()
     {
         if (CurrentPage == Page.Title)
