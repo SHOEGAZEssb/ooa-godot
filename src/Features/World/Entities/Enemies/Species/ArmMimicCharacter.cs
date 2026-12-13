@@ -16,7 +16,7 @@ internal partial class ArmMimicCharacter : EnemyCharacter
     private int _angle;
     private int _direction;
     private OracleRuntimeState? _nativeMemory;
-    private OracleRandom? _nativeRandom;
+    private OracleRandom _nativeRandom = null!;
 
     internal ImportedEnemyDefinition Record { get; private set; }
     internal bool Initialized => _initialized;
@@ -28,9 +28,10 @@ internal partial class ArmMimicCharacter : EnemyCharacter
         ImportedEnemyDefinition record,
         OracleRoomData room,
         Vector2 position,
+        OracleRandom nativeRandom,
         Vector2I preloadLinkFacing = default,
         System.Collections.Generic.IReadOnlyDictionary<int,Color[]>? paletteOverrides=null,
-        OracleRuntimeState? nativeMemory=null,OracleRandom? nativeRandom=null)
+        OracleRuntimeState? nativeMemory=null)
     {
         AssetRoot = record.AssetRoot;
         if (record.Animations.Length != 4)
@@ -42,7 +43,7 @@ internal partial class ArmMimicCharacter : EnemyCharacter
 
         Record = record;
         _nativeMemory=nativeMemory;_nativeRandom=nativeRandom;
-        if(record.Id==0x64&&(nativeMemory is null||nativeRandom is null))
+        if(record.Id==0x64 && nativeMemory is null)
             throw new System.ArgumentException("linkMimic.s: ENEMY $64 requires live object masks and the shared RNG.");
         _initialized = false;
         _preloadLinkFacing = preloadLinkFacing;
@@ -73,7 +74,6 @@ internal partial class ArmMimicCharacter : EnemyCharacter
             _behavior.DirectionMask;
         if (!_initialized)
         {
-            if(Record.Id==0x64)_nativeRandom!.Next();
             InitializePresentation(linkFacing);
             return;
         }
@@ -123,6 +123,9 @@ internal partial class ArmMimicCharacter : EnemyCharacter
 
     private void InitializePresentation(Vector2I linkFacing)
     {
+        // bank0.enemyStandardUpdate writes var3d before either mimic's state 0,
+        // including the initialization pass for a scrolling destination.
+        _nativeRandom.Next();
         _initialized = true;
         _direction =
             (DirectionIndex(linkFacing) + _behavior.ReverseDirectionOffset) &

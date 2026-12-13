@@ -163,6 +163,66 @@ public sealed partial class ValidationRoot
         finally { root.Free(); }
     }
 
+    private void ValidateSeasonsPoisonMothRewardsRom()
+    {
+        const int miniboss = 0x48, boss = 0x53, portal = 0x7e;
+        foreach (int room in new[] { miniboss, boss })
+        {
+            var root = StartSeasonsAfterImpa(false);
+            try
+            {
+                var s = root._seasonsGameplay!;
+                var app = new ApplicationValidationFixture(root);
+                s.DebugTravel(4, room);
+                s.Link.WarpTo(new(120, 136));
+                // Hold enemies and present the same enemy-count boundary to
+                // both interpreters. The combat scenarios cover its producer.
+                s.Memory.SetField("wDisabledObjects", 4);
+                var script = s.Entities.InteractionSlots.OccupiedSlots()
+                    .Single(slot => slot.Entity is SeasonsDungeonScriptRoomEntity);
+                int at = 0xd040 + script.Index * 256;
+                int stairs = room == miniboss ? 0x9d : 0x14;
+                int reward = room == miniboss ? portal : InteractionId.Treasure;
+                var native = new BraceletRom(s.Room, s.Link.Position, 0, 0xff, game: OracleGame.Seasons);
+                native.LoadSave(s.Save);
+                native.LoadDungeon(3);
+                native.SetNativeByte(s.Memory.FieldAddress("wActiveGroup"), 4);
+                native.SetNativeByte(s.Memory.FieldAddress("wActiveRoom"), (byte)room);
+                native.SetNativeByte(s.Memory.FieldAddress("wScrollMode"), 1);
+                foreach (int offset in new[] { 0, 1, 2, 11, 13 })
+                    native[at + offset] = s.Memory.ReadWramByte(at + offset);
+                bool Spawned(int id) => Enumerable.Range(2, ObjectSlotPool.Capacity - 2)
+                    .Any(i => native[0xd040 + i * 256] != 0 && native[0xd041 + i * 256] == id);
+                bool puffSeen = false, rewardSeen = false;
+                for (int tick = 0; tick < 80; tick++)
+                {
+                    if (tick == 3) s.Entities.SetNativeRoomEnemyCount(0);
+                    native.SetNativeByte(s.Memory.FieldAddress("wNumEnemies"), (byte)s.Entities.RoomEnemyCount);
+                    native.AdvanceInteractions(s.FrameCounter);
+                    app.Step(1, Vector2.Zero);
+                    bool puff = s.Entities.Entities<StationaryDebrisEffect>().Any();
+                    bool spawned = room == miniboss ? s.Entities.Entities<MinibossPortal>().Any() :
+                        s.Entities.Entities<GroundTreasurePickup>().Any();
+                    bool ended = s.Entities.InteractionSlots.Resolve(script.Index) != script.Entity;
+                    // A later interaction can reuse the retired page in this same pass.
+                    bool nativeEnded = native[at] == 0 || native[at + 1] != InteractionId.DungeonScript;
+                    FailIf(puff != Spawned(InteractionId.Puff) || spawned != Spawned(reward) ||
+                        s.Room.Layout[stairs] != native[0xcf00 + stairs] || ended != nativeEnded ||
+                        !ended && s.Memory.ReadWramByte(at + 6) != native[at + 6],
+                        $"INTERAC $20 in $4:{room:x2} tick {tick}: puff {puff}/{Spawned(InteractionId.Puff)}, " +
+                        $"reward {spawned}/{Spawned(reward)}, stairs ${s.Room.Layout[stairs]:x2}/${native[0xcf00 + stairs]:x2}, " +
+                        $"wait {s.Memory.ReadWramByte(at + 6)}/{native[at + 6]}, ended {ended}/{nativeEnded}, page ${native[at + 1]:x2}.");
+                    puffSeen |= puff;
+                    rewardSeen |= spawned;
+                    if (ended) break;
+                }
+                FailIf(!puffSeen || !rewardSeen || s.Entities.InteractionSlots.Resolve(script.Index) == script.Entity,
+                    $"INTERAC $20 in $4:{room:x2} must create a puff and reward, then retire.");
+            }
+            finally { root.Free(); }
+        }
+    }
+
     private void ValidateSeasonsPoisonMothBoss()
     {
         var root = StartSeasonsAfterImpa(false);
@@ -420,7 +480,7 @@ public sealed partial class ValidationRoot
             var app = new ApplicationValidationFixture(root);
             s.Inventory.GiveTreasure(TreasureId.Bracelet, 1);
             // Stage only the approach. INTERAC $20 runs state zero during scroll preload,
-            // including the one-shot door script which can retire on that same update.
+            // then state one retires the one-shot door script.
             void ScrollInto(int source, int destination, Vector2 start, Vector2 direction, bool batched)
             {
                 s.DebugTravel(4, source);
@@ -434,7 +494,9 @@ public sealed partial class ValidationRoot
                     $"INTERAC $20 must allow the scroll into $4:{destination:x2} to finish.");
             }
             ScrollInto(0x42, 0x43, new(216, 136), Vector2.Right, batched: false);
-            FailIf(!s.Room.IsSolid(new(120, 8)) || s.Entities.EntityAdapters<PoisonMothScript>().Any(),
+            // state0 leaves scriptend in the slot until the first state1 dispatch.
+            app.Step(1, Vector2.Zero);
+            FailIf(!s.Room.IsSolid(new(120, 8)) || s.Entities.EntityAdapters<SeasonsDungeonScriptRoomEntity>().Any(),
                 "Before Mothula's defeat, INTERAC $20:$04 must retire with the $4:43 north shutter closed.");
             ScrollInto(0x4a, 0x49, new(24, 104), Vector2.Left, batched: true);
             s.Link.WarpTo(new(216, 104));

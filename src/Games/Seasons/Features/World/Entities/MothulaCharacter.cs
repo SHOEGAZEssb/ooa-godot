@@ -3,6 +3,8 @@ namespace Oracles;
 // ENEMY $7a, object_code/seasons/enemies/mothula.s
 internal sealed partial class MothulaCharacter : EnemyCharacter
 {
+    internal const int BossRoom = 0x53;
+    private const int BelowBoss = 0x43;
     private const int TargetTolerance = 4, AimDelay = 6, AccelerationDelay = 10, ShotDelay = 80,
         StartWait = 60, InitialTurn = 14, RestFrames = 120, FlashFrames = 90, AttackFrames = 30,
         LowHealth = 16, NormalPalette = 6, AttackPose = 8, DropGravity = 4;
@@ -40,8 +42,8 @@ internal sealed partial class MothulaCharacter : EnemyCharacter
         if (IsDead || BeginFrame(continueDuringHitAndKnockback: true) && !_deathReady) return;
         if (_deathReady)
         {
-            _world.SaveData!.SetRoomFlag(4, PoisonMothScript.BossRoom, OracleSaveData.RoomFlag80);
-            _world.SaveData.SetRoomFlag(4, PoisonMothScript.BelowBoss, OracleSaveData.RoomFlag80);
+            _world.SaveData!.SetRoomFlag(4, BossRoom, OracleSaveData.RoomFlag80);
+            _world.SaveData.SetRoomFlag(4, BelowBoss, OracleSaveData.RoomFlag80);
             _counter = AdvanceBossDeath(_world, SeasonsEnemyId.Mothula, ref _dying, _counter, spawns);
             return;
         }

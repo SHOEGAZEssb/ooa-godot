@@ -2580,6 +2580,8 @@ public sealed partial class RoomEntityManager : IDisposable
 		return (_activeTriggers & (1 << bit)) != 0;
 	}
 
+	internal void WriteActiveTriggers(byte value) => _activeTriggers = value;
+
 	internal void SetTrigger(int bit, bool active)
 	{
 		if (bit is < 0 or > 7)

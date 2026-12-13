@@ -455,19 +455,15 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
 
     private IRoomEntity CreateDungeonScript(NativeObjectInstruction source, OracleRoomData room)
     {
-        var entry = (_dungeonScripts ??= new(AssetRoot)).Resolve(session.Rooms.CurrentDungeonIndex, source);
+        var scripts = _dungeonScripts ??= new(AssetRoot);
+        var entry = scripts.Resolve(session.Rooms.CurrentDungeonIndex, source);
         return entry.Kind switch
         {
-            SeasonsDungeonScriptDispatch.Handler.MinibossStairs => _common.CreateMinibossReward(source, room, PoisonMothScript.Upstairs),
-            SeasonsDungeonScriptDispatch.Handler.BossStairs => _common.CreateBossReward(source, room, entry.Heart, PoisonMothScript.Downstairs),
-            SeasonsDungeonScriptDispatch.Handler.StatuePuzzle or SeasonsDungeonScriptDispatch.Handler.HallwayTrap or
-                SeasonsDungeonScriptDispatch.Handler.EssenceDoor => new PoisonMothScript(owner, rooms, room, entry.Kind, () =>
-                    _common.TryCreateStreamInteraction(source with { Id = InteractionId.DoorController, SubId = 0, Y = PoisonMothScript.EssenceDoorPosition, X = 0 },
-                        room, default, _torches)!),
+            SeasonsDungeonScriptDispatch.Handler.Program or SeasonsDungeonScriptDispatch.Handler.DisappearingChest =>
+                new SeasonsDungeonScriptRoomEntity(owner, rooms, source, room, scripts, entry, _common, _torches),
             SeasonsDungeonScriptDispatch.Handler.TriggerChest => _common.CreateTriggerChest(source, room),
             SeasonsDungeonScriptDispatch.Handler.MinibossReward => _common.CreateMinibossReward(source, room),
             SeasonsDungeonScriptDispatch.Handler.BossReward => _common.CreateBossReward(source, room, entry.Heart),
-            SeasonsDungeonScriptDispatch.Handler.DisappearingChest => new DisappearingChestRoomEntity(owner, rooms, source, room),
             _ => throw new NotSupportedException($"{source.Source}: INTERAC $20:${source.SubId:x2} script {entry.Script} is unbound.")
         };
     }

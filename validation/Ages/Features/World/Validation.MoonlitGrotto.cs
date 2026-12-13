@@ -2016,7 +2016,7 @@ public sealed partial class ValidationRoot
 
         OracleRoomData movementRoom = _world.LoadRoom(4, 0x58);
         var movementMimic = new ArmMimicCharacter();
-        movementMimic.Initialize(definition, movementRoom, Point(0x45));
+        movementMimic.Initialize(definition, movementRoom, Point(0x45), _random);
         movementMimic.UpdateFrame(0xff, Vector2I.Up);
         FailIf(
             !movementMimic.Initialized || !movementMimic.Visible ||
@@ -2058,7 +2058,7 @@ public sealed partial class ValidationRoot
         ArmMimicRoomEntity Combatant(out ArmMimicCharacter mimic)
         {
             mimic = new ArmMimicCharacter();
-            mimic.Initialize(definition, movementRoom, Point(0x45));
+            mimic.Initialize(definition, movementRoom, Point(0x45), _random);
             mimic.UpdateFrame(0xff, Vector2I.Up);
             return new ArmMimicRoomEntity(
                 mimic,

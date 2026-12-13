@@ -57,23 +57,75 @@ foreach($pack in @(
             dungeonScript_end='Unbound'; dungeonScript_checkActiveTriggersEq01='TriggerChest'
             dungeonScript_minibossDeath='MinibossReward'; dungeonScript_bossDeath='BossReward'
             snakesRemainsScript_bossDeath='BossReward'; $timerLabel='DisappearingChest'
-            poisonMothsLairScript_hallwayTrapRoom='HallwayTrap'
-            poisonMothsLairScript_checkStatuePuzzle='StatuePuzzle'
-            poisonMothsLairScript_minibossDeath='MinibossStairs'
-            poisonMothsLairScript_bossDeath='BossStairs'
-            poisonMothsLairScript_openEssenceDoorIfBossBeat='EssenceDoor'
         }
+        $programs=[ordered]@{
+            poisonMothsLairScript_hallwayTrapRoom='poisonMothsLairScript_checkStatuePuzzle'
+            poisonMothsLairScript_checkStatuePuzzle='poisonMothsLairScript_minibossDeath'
+            poisonMothsLairScript_minibossDeath='poisonMothsLairScript_bossDeath'
+            poisonMothsLairScript_bossDeath='poisonMothsLairScript_openEssenceDoorIfBossBeat'
+            poisonMothsLairScript_openEssenceDoorIfBossBeat='dancingDragonScript_spawnStairsToB1'
+        }
+        foreach ($label in $programs.Keys) { $handlers[$label]='Program' }
+        $scriptPath=Join-Path $Disassembly 'scripts/seasons/dungeonScripts.s'
+        $ops=[Collections.Generic.HashSet[string]]::new([string[]]@(
+            'asm15','checkmemoryeq','wait','scriptjump','stopifroomflag80set','checknoenemies',
+            'orroomflag','createpuff','settilehere','spawninteraction','jumpifroomflagset',
+            'stopifitemflagset','setcoords','spawnitem','writememory','scriptend'))
+        $memory=@{wActiveTriggers='wActiveTriggers'; wDisableLinkCollisionsAndMenu='wDisableLinkCollisionsAndMenu'}
+        $bindings=@{
+            'asm15|scriptHelp.D3spawnPitSpreader'=@{Opcode='native';Payload='D3spawnPitSpreader'}
+            'asm15|scriptHelp.D3StatuePuzzleCheck'=@{Opcode='native';Payload='D3StatuePuzzleCheck'}
+            'asm15|scriptHelp.D3openEssenceDoorIfBossBeat_body'=@{Opcode='native';Payload='D3openEssenceDoorIfBossBeat_body'}
+            'asm15|scriptHelp.D3hallToMiniboss_buttonStepped'=@{Opcode='writememory';Payload='PitSpreaderStart';Arg0='01'}
+            'checknoenemies|'=@{Opcode='gate';Payload='NoEnemies'}
+            'createpuff|'=@{Opcode='nativeyield';Payload='CreatePuff'}
+            'settilehere|TILEINDEX_INDOOR_UPSTAIRCASE'=@{Opcode='native';Payload='WriteUpstairs'}
+            'settilehere|$45'=@{Opcode='native';Payload='WriteDownstairs'}
+            'spawninteraction|INTERAC_MINIBOSS_PORTAL, $00, $00, $00'=@{Opcode='nativeyield';Payload='SpawnMinibossPortal'}
+            'spawnitem|TREASURE_HEART_CONTAINER, $00'=@{Opcode='nativeyield';Payload='SpawnHeartContainer'}
+        }
+        $tails=@{enableLinkAndMenu='dungeonScript_checkActiveTriggersEq01'; spawnHeartContainerHere='poisonMothsLairScript_hallwayTrapRoom'}
+        $rows=@()
+        foreach ($label in $programs.Keys) {
+            $commands=@(Read-AssemblyCutsceneCommands $scriptPath $label $ops $programs[$label])
+            # Keep branch targets local to the program, including shared ROM tails.
+            $last=$commands[-1]
+            if ($last.Opcode -eq 'scriptjump' -and $tails.ContainsKey($last.Operands)) {
+                $commands+=@(Read-AssemblyCutsceneCommands $scriptPath $last.Operands $ops $tails[$last.Operands])
+            }
+            for ($i=0; $i -lt $commands.Count; $i++) {
+                $commands[$i].Script=$label
+                $commands[$i].Index=$i
+                if ($commands[$i].Opcode -in @('stopifitemflagset','stopifroomflag80set')) {
+                    if ($commands[-1].Opcode -ne 'scriptend') { throw "${label}: missing script terminator." }
+                    $mask=if ($commands[$i].Opcode -eq 'stopifitemflagset') { '20' } else { '80' }
+                    $bindings["$($commands[$i].Opcode)|"]=@{Opcode='jumpifroomflagset';Arg0=$mask;Arg1=[string]($commands.Count-1)}
+                }
+            }
+            $program=ConvertTo-CutsceneCommandRows $commands 'DungeonScript' -symbols $memory -bindings $bindings
+            if ($rows.Count -eq 0) { $rows+=$program[0] }
+            $rows+=$program[1..($program.Count-1)]
+        }
+        Write-CutsceneGeneratedTable((Join-Path $pack.Root 'cutscenes/poison_moth.tsv'),$rows)
+
+        # D3StatuePuzzleCheck compares consecutive tiles with ldi a,(hl) / cp n / ret nz.
+        $check=Read-MenuRomBytes $pack 'D3StatuePuzzleCheck' 38
+        if ([BitConverter]::ToString($check) -notmatch '^AF-EA-BA-CC-2E-..-26-CF-(2A-FE-..-C0-){6}3E-01-EA-BA-CC-C9$' -or
+            [BitConverter]::ToString((Read-MenuRomBytes $pack 'D3hallToMiniboss_buttonStepped' 6)) -ne '3E-01-EA-BF-CC-C9' -or
+            [BitConverter]::ToString((Read-MenuRomBytes $pack 'D3spawnPitSpreader' 6)) -notmatch '^01-72-00-C3-' -or
+            [BitConverter]::ToString((Read-MenuRomBytes $pack 'D3openEssenceDoorIfBossBeat_body' 24)) -notmatch '^FA-59-CC-47-0E-53-0A-CB-7F-C8-CD-..-..-36-1E-2E-49-36-10-2E-4B-36-07-C9$') {
+            throw 'Seasons INTERAC $20: unrecognized D3 script helper operands.'
+        }
+        $statues=@("# position`ttile")
+        for ($i=0; $i -lt 6; $i++) { $statues+=("{0:x2}`t{1:x2}" -f ($check[5]+$i),$check[10+4*$i]) }
+        Write-GeneratedTable((Join-Path $pack.Root 'objects/poison_moth_statues.tsv'),$statues)
         $targets=@{}
         foreach ($label in $handlers.Keys) {
             # interactionSetScript uses the mainScripts bank for every pointer.
             $code=Read-MenuRomBytes $pack $label 11 'dungeonScript_end'
             $pointer=0x4000 -bor ($pack.Symbols[$label] -band 0x3fff)
             $y=$x='-'
-            if ($handlers[$label] -eq 'BossStairs') {
-                $coords=Read-MenuRomBytes $pack 'poisonMothsLair_coordsForHeartContainer' 4 'dungeonScript_end'
-                if ($coords[1] -ne 0x88) { throw "${label}: expected setcoords for Mothula." }
-                $y='{0:x2}' -f $coords[2]; $x='{0:x2}' -f $coords[3]
-            }
+
             if ($handlers[$label] -eq 'BossReward') {
                 if ($code[8] -ne 0x88) { throw "${label}: expected setcoords in the heart-container script." }
                 $y='{0:x2}' -f $code[9]; $x='{0:x2}' -f $code[10]

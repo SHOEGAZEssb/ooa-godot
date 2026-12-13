@@ -488,6 +488,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSeasonsPoisonMothRooms, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsPoisonMothKeys, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsPoisonMothFlightRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsPoisonMothRewardsRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsPoisonMothFeather, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsPoisonMothPuzzles, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsPoisonMothOmuai, usesAgesFixture: false);
@@ -631,6 +632,10 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSharedFlowerScrollRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedFlowerSwordRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedSpikedBeetleRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedMoldormRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedWhispRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedPeahatRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedArmMimicRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedPincerMysterySeedRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateGiantBladeTrapRom, requiresRom: true);
         RunIsolatedValidation(ValidateBubbleRom, requiresRom: true);
