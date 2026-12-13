@@ -96,7 +96,22 @@ internal sealed class DialogueRom
 
     internal void InitializeNpcInteractions() => _rom.Call(_ages ? 0x3b36 : 0x3b0a, 0);
 
-    internal void UpdateLinkFollower() => _rom.Call(_ages ? 0x494d : 0x48da, 1); // checkUpdateFollowingLinkObject
+    // Link supplies the inputs to bank1's post-object pass. The ROM owns the
+    // entire walk history and the follower in interaction slot 1.
+    internal (int Index, Godot.Vector2 Position) UpdateLinkFollower(Player link, Godot.Vector2I scrollDirection = default)
+    {
+        this[0xd008] = (byte)CarriedObjectMotion.DirectionIndex(link.FacingVector);
+        this[0xd00b] = (byte)link.Position.Y;
+        this[0xd00d] = (byte)link.Position.X;
+        if (scrollDirection == Godot.Vector2I.Zero)
+            _rom.Call(_ages ? 0x494d : 0x48da, 1); // checkUpdateFollowingLinkObject
+        else
+        {
+            this[0xcd02] = (byte)CarriedObjectMotion.DirectionIndex(scrollDirection);
+            _rom.Call(_ages ? 0x44a6 : 0x4477, 1); // resetFollowingLinkObjectPosition
+        }
+        return (this[_ages ? 0xcce6 : 0xccfc], new(this[0xd14d], this[0xd14b]));
+    }
 
     internal void UpdateStatusBar()
     {

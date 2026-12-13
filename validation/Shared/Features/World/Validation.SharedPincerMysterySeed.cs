@@ -9,10 +9,13 @@ public sealed partial class ValidationRoot
             {
                 for (byte roll = 0; roll < 4; roll++)
                     ComparePincerMysterySeed(root, game, batched, roll);
+                const byte emberRoll = 0;
+                ComparePincerMysterySeed(root, game, batched, emberRoll, fullParts: true);
             });
     }
 
-    private static void ComparePincerMysterySeed(FrontendValidationRoot root, OracleGame game, bool batched, byte roll)
+    private static void ComparePincerMysterySeed(FrontendValidationRoot root, OracleGame game, bool batched,
+        byte roll, bool fullParts = false)
     {
         if (game == OracleGame.Ages) root.LoadDebugRoom(5, 0x57);
         else root._seasonsGameplay!.LoadRoom(0xc0, season: 0);
@@ -47,7 +50,7 @@ public sealed partial class ValidationRoot
         rom[spawner + 1] = 0x45;
         rom.Word(spawner + 10, (int)origin.Y * 256);
         rom.Word(spawner + 12, (int)origin.X * 256);
-        string context = $"{game} Pincer Mystery Seed roll {roll}, batched={batched}";
+        string context = $"{game} Pincer Mystery Seed roll {roll}, full parts={fullParts}, batched={batched}";
         for (int tick = 0; tick < 80; tick++)
         {
             app.Step(1, Vector2.Zero);
@@ -67,14 +70,30 @@ public sealed partial class ValidationRoot
         rom[0xff95] = rng.Rng2;
         int calls = rom.RandomCalls;
         const int item = 0xd700;
-        int update = 0, contact = 0, resolved = 0, retired = 0;
+        const int partBase = 0xd0c0, slotStride = 0x100, partCount = 16;
+        if (fullParts)
+        {
+            // Inert, non-colliding reservations in both pools. Leave the ROM's
+            // part dispatcher idle so it doesn't run code for these placeholders.
+            for (int slot = 0; slot < partCount; slot++)
+            {
+                entities.AddEntity(new NativeCategoryProbe(NativeObjectPool.Part));
+                rom[partBase + slot * slotStride] = 1;
+            }
+        }
+        int update = 0, contact = 0, resolved = 0, retired = 0, stunExpired = 0;
+        int initialHealth = head.Health, healthAfterHit = initialHealth;
         var sounds = root._sound.AttachPlayRequestAudit();
         rom.ClearSounds();
         void Compare()
         {
             update++;
             rom.UpdateLinkItems(entities.FrameCounter, update == 1 ? 1 : 0,
-                beforeInteractions: () => { rom.AdvanceEnemies(entities.FrameCounter); rom.AdvanceParts(); });
+                beforeInteractions: () =>
+                {
+                    rom.AdvanceEnemies(entities.FrameCounter);
+                    if (!fullParts) rom.AdvanceParts();
+                });
             rom.CheckEnemyAndPartCollisions();
             string where = $"{context} update {update}";
             FailIf((link.PendingContactDamageRaw & 0xff) != rom[0xd025] || !sounds.Requests.SequenceEqual(rom.Sounds),
@@ -108,13 +127,33 @@ public sealed partial class ValidationRoot
                 $"{where}: HP {head.Health}/{rom[at + 0x29]}, hit {head.NativeHitPending}/{hit}, " +
                 $"invincibility {head.InvincibilityCounter}/{(sbyte)rom[at + 0x2b]}, stun {head.StunCounter}/{rom[at + 0x2e]}, " +
                 $"state {head.State}/{rom[at + 4]}, counter {head.Counter1}/{rom[at + 6]}, extent {head.Extended}/{rom[at + 0x33]}.");
+            if (fullParts && contact != 0)
+            {
+                FailIf(entities.PartSlotAvailable || entities.Entities<BurningEnemyPart>().Any() ||
+                    Enumerable.Range(0, partCount).Any(slot => rom[partBase + slot * slotStride] != 1 ||
+                        rom[partBase + slot * slotStride + 1] != 0),
+                    $"{where}: a flame displaced an occupied PART slot.");
+                if (contact == update)
+                {
+                    healthAfterHit = head.Health;
+                    FailIf(head.Health >= initialHealth || head.StunCounter == 0,
+                        $"{where}: expected damage and stun even without a free PART slot.");
+                }
+                FailIf(head.Health != healthAfterHit, $"{where}: HP changed without a flame or another hit.");
+                if (head.StunCounter == 0 && stunExpired == 0) stunExpired = update;
+            }
             FailIf(entities.Random.Calls - rng.Calls != rom.RandomCalls - calls ||
                 ValidationRng1(entities.Random) != rom[0xff94] || ValidationRng2(entities.Random) != rom[0xff95],
                 $"{where}: shared RNG diverged.");
         }
         app.Step(1, Vector2.Zero, ["attack"], ["attack"], batched, Compare);
-        // Include PART $12's 59-update lifetime and the first post-burn head updates.
-        app.Step(70, Vector2.Zero, batched: batched, afterUpdate: Compare);
+        // PART $12 normally ends the burn after 59 updates. Without it,
+        // enemyStandardUpdate decrements the full stun only on odd frames.
+        const int flameWindow = 70, stunTicks = 90, updatesPerTick = 2, throwAndRecovery = 10;
+        int window = fullParts ? stunTicks * updatesPerTick + throwAndRecovery : flameWindow;
+        app.Step(window, Vector2.Zero, batched: batched, afterUpdate: Compare);
+        FailIf(fullParts && (stunExpired <= retired || stunExpired >= update),
+            $"{context}: missing natural stun expiry and recovery after seed retirement ({retired}/{stunExpired}).");
         FailIf(contact == 0 || resolved != contact + 1 || retired <= resolved,
             $"{context}: expected contact, next-update conversion and deletion, observed {contact}/{resolved}/{retired}.");
     }

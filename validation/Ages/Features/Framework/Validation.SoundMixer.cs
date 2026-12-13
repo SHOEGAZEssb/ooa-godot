@@ -90,5 +90,43 @@ public sealed partial class ValidationRoot
         FailIf(bulkSamples.Count != 4220 ||
             hash != "BF83A8A56426A8175B1F63A08C7A6EE23DABFAC546452FE7855BCFD0AB89038F",
             $"APU mixer changed pre-optimization PCM: {bulkSamples.Count} samples, SHA-256={hash}.");
+
+        // Pulse 1, 75% duty. NR13 changes $7f8 (32 clocks) to $7fd (12 clocks)
+        // without writing the trigger bit in NR14. The running timer must survive.
+        const int oldPeriod = 32, newPeriod = 12, elapsed = 11;
+        Write(0xff26, 0); Write(0xff26, 0x80);
+        Write(0xff11, 0xc0); Write(0xff12, 0xf0);
+        Write(0xff13, 0xf8); Write(0xff14, 0x87);
+        Advance(elapsed);
+        Write(0xff13, 0xfd);
+        CheckPulse(0, oldPeriod - elapsed, 0);
+        Advance(oldPeriod - elapsed - 1);
+        CheckPulse(0, 1, 0);
+        Advance(1);
+        CheckPulse(1, newPeriod, 15);
+        Advance(newPeriod - 1);
+        CheckPulse(1, 1, 15);
+        Advance(1);
+        CheckPulse(2, newPeriod, 15);
+        Advance(5 * newPeriod);
+        CheckPulse(7, newPeriod, 0);
+
+        // Change back and cross both periods in one silent fast-forward.
+        const int partialPeriod = 5;
+        Advance(partialPeriod);
+        Write(0xff13, 0xf8);
+        Advance(newPeriod - partialPeriod + 2 * oldPeriod);
+        CheckPulse(2, oldPeriod, 15);
+
+        void CheckPulse(int position, int remaining, int output)
+        {
+            foreach (var apu in new[] { bulk, split, silent })
+            {
+                var pulse = apu.Voice(0);
+                FailIf(pulse.Position != position || pulse.Timer != remaining || apu.DigitalOutput(0) != output,
+                    $"Pulse after NR13 write, clock {apu.Clocks}: phase {pulse.Position}/{position}, " +
+                    $"timer {pulse.Timer}/{remaining}, output {apu.DigitalOutput(0)}/{output}.");
+            }
+        }
     }
 }

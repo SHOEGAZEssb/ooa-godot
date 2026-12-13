@@ -184,8 +184,52 @@ public sealed partial class ValidationRoot
                 s.Inventory.MaxBombs != capacity + 0x20 || s.Inventory.Bombs != s.Inventory.MaxBombs ||
                 s.DisabledObjects != 0 || s.Link.IsHoldingItemTwoHands,
                 $"Bomb upgrade: TX_{s.Dialogue.SourceTextId:x4}, {s.Inventory.OreChunks} ore, {s.Inventory.Bombs:x2}/{s.Inventory.MaxBombs:x2} bombs.");
+            s.Dialogue.Close();
+            app.Step(8, Vector2.Zero);
+            CheckMarketRestocking(s, app);
         }
         finally { root.Free(); }
+    }
+
+    private static void CheckMarketRestocking(SeasonsGameplaySession s, ApplicationValidationFixture app)
+    {
+        const int membersCard = 0x0d, oreChunks = 0x0e, fiveOre = 0x03;
+        s.Save.WriteField("wEssencesObtained", 0x03);
+        Reenter("before third Essence", oreChunks);
+        s.Save.WriteField("wEssencesObtained", 0x07);
+        Reenter("after third Essence", membersCard);
+
+        s.Inventory.GiveTreasure(TreasureId.OreChunks, fiveOre);
+        s.Link.WarpTo(new(54, 104));
+        s.Link.Face(Vector2I.Left);
+        app.Step(1, Vector2.Zero, ["attack"], ["attack"]);
+        app.Step(5, Vector2.Zero);
+        FailIf(s.Dialogue.SourceTextId != 0x2b10, $"Expected Member's Card offer, got TX_{s.Dialogue.SourceTextId:x4}.");
+        ChooseRosaOption(s, app, 0);
+        app.Step(32, Vector2.Zero);
+        FailIf(!s.Inventory.HasTreasure(SeasonsTreasureId.MembersCard) || s.Inventory.OreChunks != 0,
+            "The Member's Card purchase must spend five Ore Chunks and grant the card.");
+        s.Dialogue.Close();
+        app.Step(8, Vector2.Zero);
+        Reenter("after Member's Card purchase", oreChunks);
+
+        void Reenter(string phase, int lastShelf)
+        {
+            // group1Mapa0ObjectData supplies the initial sub-IDs. Let the native
+            // shop interactions select replacements from the pre-entry save.
+            int[] shelves = [0, 4, 0x0a, 0x0c, membersCard];
+            var native = new DialogueRom(s.Save);
+            native[0xcc49] = 3;
+            native[0xcc4c] = 0xa0;
+            for (int i = 0; i < shelves.Length; i++)
+                native.AddNpc(i + 1, 0x81, shelves[i], 40, 40 + 16 * i);
+            native.InitializeNpcInteractions();
+            int[] expected = Enumerable.Range(1, shelves.Length).Select(slot => (int)native[0xd042 + slot * 0x100]).ToArray();
+            EnterMarketDoorway(s, app);
+            int[] actual = s.Entities.EntityAdapters<SubrosianMarketItem>().Select(item => item.ReadByte(0x42)).ToArray();
+            FailIf(expected[^1] != lastShelf || !actual.SequenceEqual(expected),
+                $"Market {phase}: stock [{string.Join(',', actual)}], ROM [{string.Join(',', expected)}].");
+        }
     }
 
     private void ValidateSeasonsRosaDateRom()
@@ -246,19 +290,24 @@ public sealed partial class ValidationRoot
             walk[0xd00d] = (byte)s.Link.Position.X;
             walk.AddNpc(1, 0x31, 1, 72, 72);
             walk.InitializeNpcInteractions();
+            void CompareRosaPath(string phase, Vector2I scrollDirection = default)
+            {
+                var expected = walk.UpdateLinkFollower(s.Link, scrollDirection);
+                int index = s.Memory.ReadField("wLinkPathIndex");
+                FailIf(follower.Npc.Position != expected.Position || index != expected.Index ||
+                    (scrollDirection == Vector2I.Zero && follower.ReadByte(0x48) != walk[0xd148]),
+                    $"Rosa {phase}: path {index}/{expected.Index}, position {follower.Npc.Position}/{expected.Position}.");
+            }
             for (int i = 0; i < 32; i++)
             {
+                if (i == 10) s.Link.Face(Vector2I.Right);
                 var input = i is 10 or 11 ? Vector2.Zero : Vector2.Up;
                 app.Step(1, input);
                 // Link's coordinates are inputs to the native post-object path walk.
                 walk[0xd00b] = (byte)s.Link.Position.Y;
                 walk[0xd00d] = (byte)s.Link.Position.X;
                 walk.InitializeNpcInteractions();
-                walk.UpdateLinkFollower();
-                var expected = new Vector2(walk[0xd14d], walk[0xd14b]);
-                FailIf(follower.Npc.Position != expected || follower.ReadByte(0x48) != walk[0xd148] ||
-                    s.Memory.ReadField("wLinkPathIndex") != walk[0xccfc],
-                    $"Rosa step {i}: expected {expected} at index {walk[0xccfc]}, got {follower.Npc.Position} at {s.Memory.ReadField("wLinkPathIndex")}.");
+                CompareRosaPath($"step {i}");
             }
             void WalkThroughDoor(Vector2 direction, int group, int room)
             {
@@ -269,7 +318,15 @@ public sealed partial class ValidationRoot
             }
             void WalkUpTo(int group, int room) => WalkThroughDoor(Vector2.Up, group, room);
             CheckRosaFooting(s, follower, shoreline: true);
-            WalkUpTo(1, 0x67);
+            for (int i = 0; i < 120 && !s.Transitions.ScrollActive; i++) app.Step(1, Vector2.Up);
+            FailIf(!s.Transitions.ScrollActive, "Rosa never reached the north beach scroll.");
+            for (int i = 0; i < 120 && s.Transitions.ScrollActive; i++) app.Step(1, Vector2.Zero);
+            FailIf(s.Transitions.ScrollActive || s.Rooms.ActiveGroup != 1 || s.RoomId != 0x67,
+                "Rosa did not finish scrolling into $1:67.");
+            CompareRosaPath("scroll reset", Vector2I.Up);
+            app.Step(1, Vector2.Up);
+            CompareRosaPath("first update after scroll");
+            app.Step(240, Vector2.Zero);
             CheckRosaFooting(s, follower, shoreline: false);
             FailIf(s.Entities.EntityAdapters<RosaDate>().Single() != follower || !s.Save.HasGlobalFlag(0x0b) ||
                 s.Sound.NativeActiveMusic != 0x27, "The same follower and date music must survive scrolling off the beach.");
@@ -405,12 +462,7 @@ public sealed partial class ValidationRoot
         s.Link.WarpTo(new(72, 72));
         app.Step(5, Vector2.Zero);
         CollectBeachOre(s, app);
-        s.DebugTravel(1, 0x45);
-        s.Link.WarpTo(PackedPosition(0x52));
-        for (int i = 0; i < 50 && !s.Transitions.IsTransitioning; i++) app.Step(1, Vector2.Up);
-        app.Step(240, Vector2.Zero);
-        FailIf(s.Rooms.ActiveGroup != 3 || s.RoomId != 0xa0,
-            $"Market doorway from $1:45 led to ${s.Rooms.ActiveGroup}:${s.RoomId:x2} at {s.Link.Position}.");
+        EnterMarketDoorway(s, app);
         s.Link.WarpTo(new(54, 40));
         s.Link.Face(Vector2I.Left);
         app.Step(1, Vector2.Zero, ["attack"], ["attack"]);
@@ -421,5 +473,15 @@ public sealed partial class ValidationRoot
             "The market must trade the dug-up Star Ore for a Ribbon.");
         s.Dialogue.Close();
         app.Step(8, Vector2.Zero);
+    }
+
+    private static void EnterMarketDoorway(SeasonsGameplaySession s, ApplicationValidationFixture app)
+    {
+        s.DebugTravel(1, 0x45);
+        s.Link.WarpTo(PackedPosition(0x52));
+        for (int i = 0; i < 50 && !s.Transitions.IsTransitioning; i++) app.Step(1, Vector2.Up);
+        app.Step(240, Vector2.Zero);
+        FailIf(s.Rooms.ActiveGroup != 3 || s.RoomId != 0xa0,
+            $"Market doorway from $1:45 led to ${s.Rooms.ActiveGroup}:${s.RoomId:x2} at {s.Link.Position}.");
     }
 }
