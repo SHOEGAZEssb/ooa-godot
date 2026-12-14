@@ -344,6 +344,8 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
             static (factory, row, room) => new SeasonsChimneyRoomEntity(factory.Session.Memory, room, row),
         { Id: SeasonsInteractionId.Miscellaneous2, SubId: SeasonsToggleBlocksResetRoomEntity.SubId } =>
             static (factory, _, _) => new SeasonsToggleBlocksResetRoomEntity(factory.Session.Memory),
+        { Id: SeasonsInteractionId.Miscellaneous1, SubId: SeasonsStaticTreasureRoomEntity.HeartPiece } =>
+            static (factory, row, room) => new SeasonsStaticTreasureRoomEntity(row, room, factory.Session.Entities),
         { Id: SeasonsInteractionId.Miscellaneous1, SubId: SeasonsHoronPortalBridge.SubId } =>
             static (factory, _, room) => new SeasonsHoronPortalBridge(factory.Session, room),
         { Id: SeasonsInteractionId.PortalSpawner, SubId: 0 } =>

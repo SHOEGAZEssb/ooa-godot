@@ -3245,6 +3245,9 @@ public sealed partial class ValidationRoot
             heartDialogueSounds.Count(sound => sound == SoundId.SndText2) != 1,
             "The inline Heart Piece control did not fill/reset/sound on update 30.");
         heartDialogue.AdvanceOrClose();
+        FailIf(heartAcceptedEvents != 0, "The inline heart must not skip the following text.");
+        heartDialogue.RevealCurrentPageForValidation();
+        heartDialogue.AdvanceOrClose();
         FailIf(
             heartAcceptedEvents != 1 ||
             heartDialogueInventory.MaxHealthQuarters != maxHealthBeforeCompletion + 4 ||

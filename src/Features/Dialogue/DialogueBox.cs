@@ -115,7 +115,9 @@ public partial class DialogueBox : Node2D
     private int _heartPieceDisplayCount;
     private int _heartPieceLine = -1;
     private int _heartPieceColumn = -1;
-    private bool _heartPieceSetComplete;
+    // w7d0ef survives the inline heart's stop command through the last page.
+    private enum HeartPieceResult { None, Refill, Container }
+    private HeartPieceResult _heartPieceResult;
     private bool _open;
     private bool _consumeClosingInput;
     private bool _closing;
@@ -144,6 +146,7 @@ public partial class DialogueBox : Node2D
 
     internal event Action? HeartPieceSetFilled;
     internal event Action? HeartPieceSetAccepted;
+    internal event Action? HeartPieceRefillRequested;
 
     public bool IsOpen => _open;
     internal bool ApplicationUpdateOwned { get; set; }
@@ -680,7 +683,8 @@ public partial class DialogueBox : Node2D
              !Input.IsPhysicalActionJustPressed("move_up") && !Input.IsPhysicalActionJustPressed("move_down")))
             return;
 
-        if (HasContinuation && !Input.IsPhysicalActionJustPressed("attack") &&
+        if ((HasContinuation || _heartPieceResult == HeartPieceResult.Container) &&
+            !Input.IsPhysicalActionJustPressed("attack") &&
             !Input.IsPhysicalActionJustPressed("item"))
             return;
 
@@ -694,13 +698,6 @@ public partial class DialogueBox : Node2D
 
         if (_heartPieceTimer > 0)
             return;
-        if (_heartPieceSetComplete)
-        {
-            _heartPieceSetComplete = false;
-            HeartPieceSetAccepted?.Invoke();
-            return;
-        }
-
         if (!IsPageComplete)
         {
             RevealCurrentLine();
@@ -732,6 +729,19 @@ public partial class DialogueBox : Node2D
             {
                 SubmitChoice(_selectedChoice);
                 return;
+            }
+            // standardTextStatef replaces the final message for a full set.
+            // Other pieces grant a refill just before the closing update.
+            if (_heartPieceResult == HeartPieceResult.Container)
+            {
+                _heartPieceResult = HeartPieceResult.None;
+                HeartPieceSetAccepted?.Invoke();
+                return;
+            }
+            if (_heartPieceResult == HeartPieceResult.Refill)
+            {
+                _heartPieceResult = HeartPieceResult.None;
+                HeartPieceRefillRequested?.Invoke();
             }
             _closing = true;
             // the original main loop cannot run Link's interaction code again
@@ -1043,7 +1053,7 @@ public partial class DialogueBox : Node2D
             _characterDisplayTimer = CharacterDisplayFrames[_messageSpeed];
             // func_5296 consumes the skip flag before accepting a later
             // press at a stop command. It cannot also clear the textbox.
-            if (IsPageComplete && !HasAnotherLine && HasContinuation)
+            if (IsPageComplete && !HasAnotherLine && HasContinuation && _heartPieceTimer == 0)
                 _skipToLineEnd = false;
             if (_prepareNextLine) break;
         }
@@ -1095,7 +1105,7 @@ public partial class DialogueBox : Node2D
         _pendingSegmentAdvance = false;
         _segmentIndex++;
         _firstLineIndex = 0;
-        ResetHeartPieceDisplay();
+        ResetHeartPieceDisplay(clearResult: false);
         ResetCharacterDisplay(0);
     }
 
@@ -1160,12 +1170,15 @@ public partial class DialogueBox : Node2D
         int pieces = Math.Clamp(_heartPieceCount(), 0, 4);
         _heartPieceDisplayCount = pieces;
         _playSound(SoundId.SndText2);
-        if (pieces == 4)
-        {
-            _heartPieceSetComplete = true;
-            HeartPieceSetFilled?.Invoke();
-        }
+        _heartPieceResult = pieces == 4 ? HeartPieceResult.Container : HeartPieceResult.Refill;
+        if (pieces == 4) HeartPieceSetFilled?.Invoke();
         _arrowFrameCounter = 0.0;
+        // func_5296 consumes the skip bit only after func_53eb finishes.
+        if (_skipToLineEnd && HasContinuation)
+        {
+            _skipToLineEnd = false;
+            return true;
+        }
         return false;
     }
 
@@ -1179,7 +1192,6 @@ public partial class DialogueBox : Node2D
         _heartPieceDisplayCount = pieces - 1;
         _heartPieceTimer = 30;
         _heartPieceTickAccumulator = 0.0;
-        _heartPieceSetComplete = false;
         _arrowFrameCounter = 0.0;
     }
 
@@ -1200,14 +1212,14 @@ public partial class DialogueBox : Node2D
         }
     }
 
-    private void ResetHeartPieceDisplay()
+    private void ResetHeartPieceDisplay(bool clearResult = true)
     {
         _heartPieceTickAccumulator = 0.0;
         _heartPieceTimer = 0;
         _heartPieceDisplayCount = 0;
         _heartPieceLine = -1;
         _heartPieceColumn = -1;
-        _heartPieceSetComplete = false;
+        if (clearResult) _heartPieceResult = HeartPieceResult.None;
     }
 
     private void UpdateTextScroll(double delta)

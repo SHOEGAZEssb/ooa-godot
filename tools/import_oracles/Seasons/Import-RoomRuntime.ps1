@@ -129,19 +129,37 @@ foreach($entry in @(@(0,0x2e),@(1,0xbb))) {
 }
 Write-GeneratedTable((Join-Path $seasonDestination 'objects/rupee_rooms.tsv'),$grids)
 
-$helper=$seasonsSymbols['misc1_spawnTreasureBCifRoomFlagBit5NotSet']
+# The fourth Piece of Heart switches text inside the textbox handler, outside treasureObjectData.
+$completion = $seasonsSymbols['updateTextbox@standardTextStatef'] + 18
+if ($seasonsRomBytes[$completion] -ne 0x3e -or
+    ($seasonsRomBytes[($completion+2)..($completion+11)] -join ',') -ne '234,162,203,62,0,198,4,234,163,203') {
+    throw 'textbox.s: expected the fourth Piece of Heart to set wTextIndex to a group $00 message.'
+}
+$completionId = [int]$seasonsRomBytes[$completion+1]
+if ([string]::IsNullOrWhiteSpace($seasonTreasureTexts[$completionId])) {
+    throw ('textbox.s: missing fourth Piece of Heart text TX_{0:x4}.' -f $completionId)
+}
+$completionMessage = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($seasonTreasureTexts[$completionId]))
+
+$helper = $seasonsSymbols['misc1_spawnTreasureBCifRoomFlagBit5NotSet']
+$dispatch = $seasonsSymbols['interactionCode6b'] + 4
 $staticTreasures = [Collections.Generic.List[string]]::new()
-$staticTreasures.Add("# subid`ttreasure`ttreasure-subid`tsource")
-foreach ($producer in @(@('1f','sidescrollingStaticGashaSeed'), @('20','sidescrollingStaticSeedSatchel'))) {
+$staticTreasures.Add("# subid`ttreasure`ttreasure-subid`tcompletion-text-id`tcompletion-message-base64`tsource")
+foreach ($producer in @(@(0x0a,'staticHeartPiece'), @(0x1f,'sidescrollingStaticGashaSeed'), @(0x20,'sidescrollingStaticSeedSatchel'))) {
     $subId, $label = $producer
     $address = $seasonsSymbols[$label]
-    if ($null -eq $address -or $null -eq $helper -or $seasonsRomBytes[$address] -ne 1 -or
-        ($seasonsRomBytes[($address+3)..($address+5)] -join ',') -ne
-            ('195,'+($helper -band 255)+','+(0x40 -bor (($helper -shr 8)-band 0x3f)))) {
+    $heartPiece = $label -eq 'staticHeartPiece'
+    $target = if ($heartPiece) { $address+3 } elseif ($seasonsRomBytes[$address+3] -eq 0xc3) {
+        ($address -band 0xffffc000) + ([BitConverter]::ToUInt16($seasonsRomBytes,$address+4) - 0x4000)
+    }
+    if ($null -eq $address -or $null -eq $helper -or $seasonsRomBytes[$address] -ne 1 -or $target -ne $helper -or
+        [BitConverter]::ToUInt16($seasonsRomBytes,$dispatch+2*$subId) -ne (0x4000 -bor ($address -band 0x3fff))) {
         throw "miscellaneous1.s:${label}: expected ld bc,treasure followed by the ROOMFLAG_ITEM-checked allocator."
     }
-    $staticTreasures.Add(("{0}`t{1:x2}`t{2:x2}`tobject_code/seasons/interactions/miscellaneous1.s:{3}" -f
-        $subId, $seasonsRomBytes[$address+2], $seasonsRomBytes[$address+1], $label))
+    $textId = if ($heartPiece) { $completionId } else { 0 }
+    $message = if ($heartPiece) { $completionMessage } else { '' }
+    $staticTreasures.Add(("{0:x2}`t{1:x2}`t{2:x2}`t{3:x4}`t{4}`tobject_code/seasons/interactions/miscellaneous1.s:{5}" -f
+        $subId, $seasonsRomBytes[$address+2], $seasonsRomBytes[$address+1], $textId, $message, $label))
 }
 Write-GeneratedTable((Join-Path $seasonDestination 'objects/static_treasures.tsv'), $staticTreasures)
 

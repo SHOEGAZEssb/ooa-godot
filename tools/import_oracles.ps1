@@ -450,7 +450,7 @@ $stageContracts = @(
         -inputs @('allTexts', 'allTextPositions', 'allTextFallthroughIds', 'treasureIds', 'seasonNpcTexts', 'cutsceneCommandHeader') `
         -functionInputs @('ConvertTo-NpcProgramRows', 'Write-CutsceneGeneratedTable', 'Read-AssemblyCutsceneCommands', 'Read-ImportText', 'Resolve-OceanText', 'Read-InteractionPresentation', 'Resolve-InteractionPresentation', 'Read-IntroOamParts', 'Format-NpcAnimationFrame', 'Join-NpcAnimationFrames')
     New-ImportStageContract 'seasons-room-runtime' 'Seasons/Import-RoomRuntime.ps1' `
-        -inputs @('seasonsRomBytes', 'seasonsSymbols')
+        -inputs @('seasonsRomBytes', 'seasonsSymbols', 'seasonTreasureTexts')
     New-ImportStageContract 'seasons-rod' 'Seasons/Import-RodOfSeasons.ps1' `
         -inputs @('seasonsRomBytes', 'seasonsSymbols', 'seasonsGlobalFlagValues', 'treasureIds', 'seasonNpcTexts', 'seasonTreasureTexts', 'cutsceneCommandHeader') `
         -functionInputs @('Read-AssemblyNpcProgramRows', 'ConvertTo-NpcProgramRows', 'Write-CutsceneGeneratedTable')

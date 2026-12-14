@@ -6,7 +6,7 @@ public sealed partial class ValidationRoot
 
     private void ValidateSeasonsGashaProducerRom() => CompareSeasonsStaticTreasureProducer(1, 0, 0x1f, 0x34, 72, 136);
 
-    private void CompareSeasonsStaticTreasureProducer(int room, int dungeon, byte subId, byte treasureId, byte y, byte x)
+    private void CompareSeasonsStaticTreasureProducer(int room, int dungeon, byte subId, byte treasureId, byte y, byte x, int group = 6)
     {
         foreach(bool batched in new[]{false,true})
         foreach(bool collected in new[]{false,true})
@@ -16,16 +16,29 @@ public sealed partial class ValidationRoot
             try
             {
                 var s=root._seasonsGameplay!;var entities=s.Entities;var app=new ApplicationValidationFixture(root);
-                if(collected)s.Save.SetRoomFlag(6,room,0x20);
-                s.DebugTravel(6,room);s.Link.WarpTo(new(40,136));s.Inventory.EquipA(0);s.Inventory.EquipB(0);
+                s.Save.SetRoomFlag(group, room, OracleSaveData.RoomFlagItem, collected);
+                s.DebugTravel(group, room);
+                s.Link.WarpTo(group == 6 ? new(40, 136) : new(40, 88));
+                s.Inventory.EquipA(0);s.Inventory.EquipB(0);
                 var producer=entities.EntityAdapters<SeasonsStaticTreasureRoomEntity>().Single();
                 int parentSlot=entities.InteractionSlots.RequireIndex(producer),parentAt=0xd040+parentSlot*256;
                 var seed=entities.Random.CaptureState();var native=new BraceletRom(s.Room,s.Link.Position,2,0xff,game:OracleGame.Seasons);
                 native.LoadSave(s.Save);native.SetResidentObjectGraphics(1,0x5f);
-                foreach(var field in new[]{("wActiveGroup",6),("wActiveRoom",room),("wDungeonIndex",dungeon),("wScrollMode",1),("wDisabledObjects",2)})
+                foreach(var field in new[]{("wActiveGroup",group),("wActiveRoom",room),("wDungeonIndex",dungeon),("wScrollMode",1),("wDisabledObjects",2)})
                     native.SetNativeByte(s.Memory.FieldAddress(field.Item1),(byte)field.Item2);
                 native[0xff94]=seed.Rng1;native[0xff95]=seed.Rng2;
-                native[parentAt]=1;native[parentAt+1]=0x6b;native[parentAt+2]=subId;native[parentAt+11]=y;native[parentAt+13]=x;
+                if (group == 0)
+                {
+                    // $d8 also allocates $8a:$04 before the producer can request a child.
+                    native.ParseObjectAddress(NativeObjectStreamDatabase.For(s.Rooms.AssetRoot).Root(group, room));
+                    FailIf(native[parentAt+1] != 0x6b || native[parentAt+2] != subId ||
+                        native[parentAt+11] != y || native[parentAt+13] != x,
+                        $"Seasons ${group:x}:${room:x2} static treasure placement or slot differs.");
+                }
+                else
+                {
+                    native[parentAt]=1;native[parentAt+1]=0x6b;native[parentAt+2]=subId;native[parentAt+11]=y;native[parentAt+13]=x;
+                }
                 var fillers=new List<IRoomEntity>();
                 if(full)
                     while(entities.InteractionSlotAvailable)
@@ -68,7 +81,7 @@ public sealed partial class ValidationRoot
                     $"An obtained item or failed allocation must remain absent after capacity is released for $6b:${subId:x2}.");
                 s.DebugTravel(4,0x0a);
                 FailIf(entities.Entities<GroundTreasurePickup>().Count!=0||s.Link.IsHoldingItemTwoHands,
-                    "Room replacement must retire an uncollected side-view treasure without granting or retaining its presentation.");
+                    "Room replacement must retire an uncollected static treasure without granting or retaining its presentation.");
             }
             finally {root.Free();}
         }

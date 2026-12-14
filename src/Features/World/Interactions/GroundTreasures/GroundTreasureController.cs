@@ -37,6 +37,7 @@ internal sealed class GroundTreasureController : IDisposable
         dialogue.SetHeartPieceCountProvider(() => inventory.HeartPieces);
         dialogue.HeartPieceSetFilled += HeartPieceSetFilled;
         dialogue.HeartPieceSetAccepted += HeartPieceSetAccepted;
+        dialogue.HeartPieceRefillRequested += RefillAfterHeartPiece;
         rooms.RoomChanged += RoomChanged;
         entities.GroundTreasureCollected += Collected;
         entities.GroundTreasureDialogueRequested += ShowDialogue;
@@ -61,6 +62,12 @@ internal sealed class GroundTreasureController : IDisposable
             treasure.Record.TextboxFlags, treasure.Record.TextboxPosition, sourceTextId: record.TextId);
     }
 
+    private void RefillAfterHeartPiece()
+    {
+        const int fullRefillQuarters = 0x40;
+        _inventory.GiveTreasure(TreasureId.HeartRefill, fullRefillQuarters);
+    }
+
     private void HeartPieceSetFilled()
     {
         if (Active is not null && _completesHeartContainer && !_showingHeartContainer)
@@ -72,7 +79,8 @@ internal sealed class GroundTreasureController : IDisposable
         if (Active is not { } treasure || !_completesHeartContainer || _showingHeartContainer) return;
         _inventory.GiveCompletedHeartContainer(_treasures.GetObject("TREASURE_OBJECT_HEART_CONTAINER_00"));
         _playSound(SoundId.SndFilledHeartContainer);
-        _dialogue.ShowGameplayMessage(treasure.Record.CompletionMessage, _worldToScreen(_player!.Position).Y);
+        _dialogue.ShowGameplayMessage(treasure.Record.CompletionMessage, _worldToScreen(_player!.Position).Y,
+            sourceTextId: treasure.Record.CompletionTextId);
         _showingHeartContainer = true;
     }
 
@@ -95,6 +103,7 @@ internal sealed class GroundTreasureController : IDisposable
         _disposed = true;
         _dialogue.HeartPieceSetFilled -= HeartPieceSetFilled;
         _dialogue.HeartPieceSetAccepted -= HeartPieceSetAccepted;
+        _dialogue.HeartPieceRefillRequested -= RefillAfterHeartPiece;
         _rooms.RoomChanged -= RoomChanged;
         _entities.GroundTreasureCollected -= Collected;
         _entities.GroundTreasureDialogueRequested -= ShowDialogue;
