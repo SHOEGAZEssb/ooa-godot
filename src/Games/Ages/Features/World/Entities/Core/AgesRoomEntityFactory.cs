@@ -53,7 +53,6 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
     internal AgesRoomEnemyFactory EnemyFactory { get; }
 
     private readonly BipinBlossomFamilyStateResolver _familyState;
-    private FamilyChildMotionDatabase? _childMotion;
     private readonly ItemDropDatabase _itemDrops;
     private readonly OracleRandom _random;
     private readonly OracleSaveData? _saveData;
@@ -2671,9 +2670,6 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
             return new AgesTroyHouseRoomEntity(
                 npc, Resources.TroyHouse, _saveData, _random);
         }
-        if (record is { Id: InteractionId.Bipin, SubId: 0x00 })
-            return new RunningBipinRoomEntity(
-                npc, _familyState.RunningBipin, _runtimeState);
         if (record is { Id: InteractionId.Bipin, SubId: 0x0a })
             return new PastBipinRoomEntity(npc);
         if (record is { Group: 5, Room: 0xcf, Id: InteractionId.Farore, SubId: 0 })
@@ -2700,14 +2696,11 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
         {
             return new SpecializedNpcRoomEntity(npc);
         }
-        if (record.Group == 2 &&
-            record.Room is 0xea or 0xeb &&
+        if (record is { Id: InteractionId.Bipin, SubId: 0 } ||
+            record.Group == 2 && record.Room is 0xea or 0xeb &&
             record.Id is InteractionId.Bipin or InteractionId.Blossom or InteractionId.Child)
         {
-            if (record.Id == InteractionId.Child)
-                return new FamilyChildRoomEntity(npc,
-                    _childMotion ??= new FamilyChildMotionDatabase(AssetRoot), owner);
-            return new FamilyNpcRoomEntity(npc);
+            return owner.FamilyActors.Create(npc);
         }
 
         throw new InvalidOperationException(

@@ -20,7 +20,7 @@ public sealed partial class ValidationRoot
                 session.DebugTravel(3, 0xac); session.Link.WarpTo(new(80, 96));
                 app.Step(2, Vector2.Zero, batched: batched);
                 FailIf(session.Entities.EntityAdapters<SeasonsRodAcquisitionRoomEntity>().Count() != 1 ||
-                    session.Entities.EntityAdapters<SeasonsTempleDecorationRoomEntity>().Count() != 4,
+                    session.Entities.EntityAdapters<SeasonsStaticDecoration>().Count() != 4,
                     "Seasons $3:ac must construct the source $4c:$0a-$0d statues and $e6:$00 controller in order.");
                 for (int update = 0; update < 50 && session.DisabledObjects == 0; update++) app.Step(1, Vector2.Up);
                 FailIf(session.DisabledObjects != 0x81 || session.Inventory.HasTreasure(TreasureId.RodOfSeasons),

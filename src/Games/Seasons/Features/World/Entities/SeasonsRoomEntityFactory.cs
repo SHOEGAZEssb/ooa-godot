@@ -368,8 +368,10 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
             static (factory, row, room) => new SeasonsRodAcquisitionRoomEntity(factory.Session, factory.TalkNpcs, factory.Rod, row, room),
         { Id: SeasonsInteractionId.GetRodOfSeasons } =>
             static (factory, row, _) => factory.CreateOpeningActor(row),
-        { Id: SeasonsInteractionId.MiscStaticObjects, SubId: >= 0x0a and <= 0x0d } =>
-            static (factory, row, room) => new SeasonsTempleDecorationRoomEntity(factory.Session, factory.TalkNpcs, row, room),
+        { Id: InteractionId.BipinBlossomFamilySpawner, SubId: 0 or 1 } =>
+            static (factory, row, room) => new SeasonsFamilySpawner(factory.Session, factory.TalkNpcs, row, room),
+        { Id: SeasonsInteractionId.MiscStaticObjects, SubId: SeasonsStaticDecoration.FamilyHouse or >= 0x0a and <= 0x0d } =>
+            static (factory, row, room) => new SeasonsStaticDecoration(factory.Session, factory.TalkNpcs, row, room),
         { Id: SeasonsInteractionId.GnarledKeyhole } =>
             static (factory, row, _) => new SeasonsGnarledKeyholeRoomEntity(factory.Session, factory.TalkNpcs, row),
         { Id: SeasonsInteractionId.MakuCutscenes, SubId: 0 or 1 or 2 } =>
@@ -492,6 +494,8 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
             int address=((0xd0+slot)<<8)|0x40;
             if(memory.ReadWramByte(address)==0)continue;
             int id=memory.ReadWramByte(address+1),subid=memory.ReadWramByte(address+2);
+            if (id is InteractionId.BipinBlossomFamilySpawner or InteractionId.Bipin or InteractionId.Blossom or InteractionId.Child)
+                throw new NotSupportedException($"bipinBlossomFamilySpawner.s: INTERAC${id:x2}:${subid:x2} slot${slot:x2} family script and movement cursors cannot be reconstructed.");
             if (id is InteractionId.Shopkeeper or InteractionId.ShopItem)
                 throw new NotSupportedException($"shopkeeper.s: INTERAC${id:x2}:${subid:x2} slot${slot:x2} held stock and script cursor cannot be reconstructed.");
             if(id==0x6a)throw new NotSupportedException($"danceHallMinigame.s: INTERAC$6a:${subid:x2} slot${slot:x2} has no transient script/dance reconstruction.");

@@ -15,18 +15,18 @@
 | Classification | Positioned/state-derived rows | Family variants | Total |
 | --- | ---: | ---: | ---: |
 | Ordinary NPC adapter | 32 | 0 | 32 |
-| Specialized native interaction | 176 | 0 | 176 |
+| Specialized native interaction | 176 | 72 | 248 |
 | Event-owned actor | 11 | 0 | 11 |
 | Deliberately unsupported | 0 | 0 | 0 |
-| No production owner | 87 | 72 | 159 |
+| No production owner | 87 | 0 | 87 |
 | **Total** | **306** | **72** | **378** |
 
 ## Bipin and Blossom family variants
 
 | Room | Conditional variants | Actors | Status |
 | --- | --- | --- | --- |
-| `1:92` | 38 | Bipin `$28`, Blossom `$2b`, child `$35` | M |
-| `1:93` | 34 | Bipin `$28`, Blossom `$2b`, child `$35` | M |
+| `1:92` | 38 | Bipin `$28`, Blossom `$2b`, child `$35` | I |
+| `1:93` | 34 | Bipin `$28`, Blossom `$2b`, child `$35` | I |
 
 ## Room inventory
 

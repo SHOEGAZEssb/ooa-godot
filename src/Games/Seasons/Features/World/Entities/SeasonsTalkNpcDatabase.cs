@@ -6,6 +6,10 @@ namespace Oracles;
 internal sealed class SeasonsTalkNpcDatabase
 {
     private const string Root = SeasonsGameContent.AssetRoot;
+    internal readonly record struct FamilyPlacement(int Id, int SubId, int Var03, int Y, int X, int Animation);
+    private readonly Lookup<(int Side, FamilyVariant Variant), FamilyPlacement> _family = new();
+    internal IReadOnlyList<FamilyPlacement> Family(int side, FamilyVariant variant) =>
+        _family.ValuesOrEmpty((side, variant));
     private readonly Dictionary<(int Id, int Variant, int State), string> _selectors = [];
     private readonly NpcVisibilityRuleDatabase _visibility = new(Root);
     private readonly Dictionary<(int Id, int Subid), GeneratedTableRow> _visuals = [];
@@ -16,6 +20,12 @@ internal sealed class SeasonsTalkNpcDatabase
 
     internal SeasonsTalkNpcDatabase()
     {
+        foreach (var row in Table("family_placements", ["side", "stage", "personality", "id", "subid", "var03", "y", "x", "animation"]).Rows)
+        {
+            var variant = new FamilyVariant(row.UnsignedDecimal(1), row.Decimal(2));
+            _family.Add((row.Decimal(0, 0, 1), variant),
+                new(row.HexByte(3), row.HexByte(4), row.HexByte(5), row.HexByte(6), row.HexByte(7), row.UnsignedDecimal(8)));
+        }
         foreach (var row in Table("texts", ["id", "message-base64", "source"]).Rows)
         { _ = row.RequiredString(2); _texts.Add(row.HexWord(0), row.Base64Utf8(1)); }
         foreach (var command in _scripts.Values.SelectMany(commands => commands))

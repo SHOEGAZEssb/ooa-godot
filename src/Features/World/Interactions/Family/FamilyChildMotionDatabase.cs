@@ -45,7 +45,8 @@ internal sealed class FamilyChildMotionDatabase
                 ["animation", "encoded-data"], ["animation"], headerRequired: true));
         foreach (GeneratedTableRow row in animations.Rows)
             _animations.Add(row.HexByte(0), row.Base64Utf8(1));
-        if (_animations.Count != 0x19)
+        const int agesAnimations = 0x19, seasonsAnimations = 0x18;
+        if (_animations.Count != (OracleAssetPack.GameFor(assetRoot) == OracleGame.Seasons ? seasonsAnimations : agesAnimations))
             throw new InvalidOperationException("INTERAC_CHILD animation table length changed.");
     }
 

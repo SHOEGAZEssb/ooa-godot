@@ -60,6 +60,8 @@ public static class InteractionId
     public const int Vasu = 0x89;
     // constants/common/interactions.s: INTERAC_EXCLAMATION_MARK
     public const int ExclamationMark = 0x9f;
+    // constants/common/interactions.s: INTERAC_BIPIN_BLOSSOM_FAMILY_SPAWNER
+    public const int BipinBlossomFamilySpawner = 0xac;
     // constants/common/interactions.s: INTERAC_CREATE_OBJECT_AT_EACH_TILEINDEX
     public const int CreateObjectAtEachTileIndex = 0xc7;
     // constants/common/interactions.s: INTERAC_BUSINESS_SCRUB

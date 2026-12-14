@@ -10,7 +10,6 @@ internal sealed class BipinBlossomFamilyInteractionDatabase
     public string AssetRoot { get; }
 
     private readonly Dictionary<int, string> _texts = new();
-    internal RunningBipinRecord RunningBipin { get; }
 
     public BipinBlossomFamilyInteractionDatabase(string assetRoot)
     {
@@ -33,9 +32,12 @@ internal sealed class BipinBlossomFamilyInteractionDatabase
         if (_texts.Count != 8)
             throw new InvalidOperationException(
                 $"Expected eight Bipin/Blossom interaction texts, got {_texts.Count}.");
+    }
 
+    internal static RunningBipinRecord LoadRunningBipin(string assetRoot)
+    {
         GeneratedTable runningBipin = GeneratedTable.Load(
-            AssetRoot + "objects/running_bipin.tsv",
+            assetRoot + "objects/running_bipin.tsv",
             new GeneratedTableSchema(
                 "Running Bipin",
                 GeneratedTableKeySemantics.Ordered,
@@ -47,7 +49,7 @@ internal sealed class BipinBlossomFamilyInteractionDatabase
                 ],
                 headerRequired: true));
         GeneratedTableRow runningRow = runningBipin.SingleRow();
-        RunningBipin = new RunningBipinRecord(
+        var record = new RunningBipinRecord(
             runningRow.HexByte(0),
             runningRow.HexByte(1),
             runningRow.HexByte(2),
@@ -58,15 +60,16 @@ internal sealed class BipinBlossomFamilyInteractionDatabase
             runningRow.RequiredString(7),
             runningRow.RequiredString(8),
             runningRow.RequiredString(9));
-        if (RunningBipin.SpeedRaw == ObjectSpeed.Speed0 ||
-            RunningBipin.InitialAngle >= 0x20 ||
-            RunningBipin.SpanX == 0 ||
-            RunningBipin.ReverseAngleXor >= 0x20 ||
-            RunningBipin.AnimationToggleXor == 0)
+        if (record.SpeedRaw == ObjectSpeed.Speed0 ||
+            record.InitialAngle >= 0x20 ||
+            record.SpanX == 0 ||
+            record.ReverseAngleXor >= 0x20 ||
+            record.AnimationToggleXor == 0)
         {
             throw new InvalidOperationException(
-                $"Malformed Running Bipin record from {RunningBipin.Source}.");
+                $"Malformed Running Bipin record from {record.Source}.");
         }
+        return record;
     }
 
     public Dialogue Text(

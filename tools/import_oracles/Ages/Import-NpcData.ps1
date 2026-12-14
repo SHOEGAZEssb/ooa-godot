@@ -4338,13 +4338,6 @@ foreach ($textId in @(0x1442, 0x1443, 0x1712, 0x251b, 0x251d, 0x251e)) {
     $room149TextRows.Add("$($textId.ToString('x4'))`t$encoded")
 }
 
-# rooms 2:ea and 2:eb place only INTERAC_BIPIN_BLOSSOM_FAMILY_SPAWNER
-# ($ac). The controller creates Bipin, Blossom, and their child from the shared
-# stage/personality table below. Import all of its results so runtime can select
-# the original family without hard-coding either room's occupants.
-$familySpawnerSourcePath = Join-Path $Disassembly `
-    'object_code\common\interactions\bipinBlossomFamilySpawner.s'
-$familySpawnerSource = Read-ImportText $familySpawnerSourcePath
 $mainObjectSource = $mainObjectLines -join "`n"
 $interactionConstantSource = Read-ImportText (
     Join-Path $Disassembly 'constants\common\interactions.s')
@@ -4361,88 +4354,11 @@ foreach ($constant in $familyInteractionIds.GetEnumerator()) {
         throw "$($constant.Key) no longer resolves to interaction `$$expected."
     }
 }
-$runningBipinMatch = [regex]::Match(
-    $pastBipinSource,
-    '(?ms)^@bipin0:\s+ld h,d\s+ld l,Interaction\.speed\s+ld \(hl\),(?<speed>SPEED_[0-9]+)\s+ld l,Interaction\.angle\s+ld \(hl\),\$(?<angle>[0-9a-f]{2}).*?ld l,Interaction\.var3a\s+ld a,\$(?<animation>[0-9a-f]{2}).*?^@updateSpeed:\s+call objectApplySpeed\s+ld e,Interaction\.xh\s+ld a,\(de\)\s+sub \$(?<minimum>[0-9a-f]{2})\s+cp \$(?<span>[0-9a-f]{2})\s+ret c.*?ld l,Interaction\.angle\s+ld a,\(hl\)\s+xor \$(?<angleXor>[0-9a-f]{2}).*?ld l,Interaction\.var3a\s+ld a,\(hl\)\s+xor \$(?<animationXor>[0-9a-f]{2})')
-if (-not $runningBipinMatch.Success) {
-    throw 'Could not resolve Running Bipin $28:$00 native movement inputs from bipin.s.'
-}
-$runningBipinSpeedName = $runningBipinMatch.Groups['speed'].Value
-$runningBipinSpeedMatch = [regex]::Match(
-    $objectSpeedSource,
-    "(?m)^\s*$([regex]::Escape($runningBipinSpeedName))\s+dsb\s+\d+\s*;\s*0x(?<value>[0-9a-f]{2})")
-if (-not $runningBipinSpeedMatch.Success) {
-    throw "Could not resolve Running Bipin object speed $runningBipinSpeedName."
-}
-$runningBipinInitialAnimation =
-    [Convert]::ToInt32($runningBipinMatch.Groups['animation'].Value, 16)
-$runningBipinAnimationXor =
-    [Convert]::ToInt32($runningBipinMatch.Groups['animationXor'].Value, 16)
-$runningBipinAlternateAnimation =
-    $runningBipinInitialAnimation -bxor $runningBipinAnimationXor
-$runningBipinInitialAnimationData =
-    Resolve-NpcAnimation 0x28 $runningBipinInitialAnimation
-$runningBipinAlternateAnimationData =
-    Resolve-NpcAnimation 0x28 $runningBipinAlternateAnimation
-if (-not $runningBipinInitialAnimationData -or
-    -not $runningBipinAlternateAnimationData) {
-    throw 'Could not resolve Running Bipin $28:$00 toggle animations.'
-}
-$runningBipinRows = @(
-    "# speed-raw`tinitial-angle`tminimum-x`tspan-x`treverse-angle-xor`tinitial-animation`tanimation-toggle-xor`tinitial-animation-data`talternate-animation-data`tsource",
-    "$($runningBipinSpeedMatch.Groups['value'].Value)`t$($runningBipinMatch.Groups['angle'].Value)`t$($runningBipinMatch.Groups['minimum'].Value)`t$($runningBipinMatch.Groups['span'].Value)`t$($runningBipinMatch.Groups['angleXor'].Value)`t$($runningBipinMatch.Groups['animation'].Value)`t$($runningBipinMatch.Groups['animationXor'].Value)`t$runningBipinInitialAnimationData`t$runningBipinAlternateAnimationData`tobject_code/common/interactions/bipin.s:@bipin0;@updateSpeed"
-)
 if ($mainObjectSource -notmatch
         '(?ms)^group2MapeaObjectData:.*?obj_Interaction\s+\$ac\s+\$00\s+\$58\s+\$38' -or
     $mainObjectSource -notmatch
         '(?ms)^group2MapebObjectData:.*?obj_Interaction\s+\$ac\s+\$01\s+\$58\s+\$38') {
     throw 'Rooms 2:ea/2:eb no longer place the left/right family spawner $ac.'
-}
-
-$familyBlocks = @{}
-$familyBlockLabels = [Collections.Generic.List[string]]::new()
-$familyBlockRecords = [Collections.Generic.List[object]]::new()
-foreach ($line in ($familySpawnerSource -split '\r?\n')) {
-    if ($line -match '^@(?<label>(?:left|right)Stage[0-9](?:_[a-z]+)?):') {
-        if ($familyBlockRecords.Count -gt 0) {
-            # a label can point at the terminating byte of the preceding
-            # record list (for example rightStage0 is leftStage0's `$00).
-            foreach ($label in $familyBlockLabels) {
-                $familyBlocks[$label] = @($familyBlockRecords)
-            }
-            $familyBlockLabels.Clear()
-            $familyBlockRecords.Clear()
-        }
-        $familyBlockLabels.Add($Matches['label'])
-        continue
-    }
-    if ($familyBlockLabels.Count -eq 0) { continue }
-    if ($line -match '^\s*\.db\s+\$00') {
-        foreach ($label in $familyBlockLabels) {
-            $familyBlocks[$label] = @($familyBlockRecords)
-        }
-        $familyBlockLabels.Clear()
-        $familyBlockRecords.Clear()
-        continue
-    }
-    if ($line -notmatch
-        '^\s*\.db\s+(?<id>INTERAC_[A-Z_]+)\s+\$(?<subid>[0-9a-f]{2})\s+\$(?<var03>[0-9a-f]{2})\s+\$(?<y>[0-9a-f]{2})\s+\$(?<x>[0-9a-f]{2})') {
-        continue
-    }
-    $idName = $Matches['id']
-    if (-not $familyInteractionIds.ContainsKey($idName)) {
-        throw "Family spawn table references unsupported $idName."
-    }
-    $familyBlockRecords.Add(@{
-        Id = [int]$familyInteractionIds[$idName]
-        Subid = [Convert]::ToInt32($Matches['subid'], 16)
-        Var03 = [Convert]::ToInt32($Matches['var03'], 16)
-        Y = [Convert]::ToInt32($Matches['y'], 16)
-        X = [Convert]::ToInt32($Matches['x'], 16)
-    })
-}
-if ($familyBlockLabels.Count -ne 0 -or $familyBlockRecords.Count -ne 0) {
-    throw 'The final family spawn block was not terminated by $00.'
 }
 
 $bipinTextIds = @(
@@ -4487,66 +4403,48 @@ foreach ($textId in @($bipinTextIds + $childTextIds + $familyInteractionTextIds 
 
 $familyRows = [Collections.Generic.List[string]]::new()
 $familyRows.Add("# group`troom`tstage`tpersonality`tid`tsubid`ty`tx`tvar03`ttext-id`tsprite`ttile-base`tpalette`tdefault-animation`tcan-face`tup-animation`tright-animation`tdown-animation`tleft-animation`tutf8-base64`timplementation")
-$familyPersonalities = @{
-    hyperactive = 0; shy = 1; curious = 2
-    slacker = 0; warrior = 1; arborist = 2; singer = 3
-}
-foreach ($entry in ($familyBlocks.GetEnumerator() | Sort-Object Name)) {
-    if ($entry.Key -notmatch
-        '^(?<house>left|right)Stage(?<stage>[0-9])(?:_(?<personality>[a-z]+))?$') {
-        throw "Malformed family spawn label $($entry.Key)."
-    }
-    $room = if ($Matches['house'] -eq 'left') { 0xea } else { 0xeb }
-    $stage = [int]$Matches['stage']
-    $personality = if ($Matches['personality']) {
-        [int]$familyPersonalities[$Matches['personality']]
+foreach ($actor in $familyPlacements['ages']) {
+    $room = 0xea + $actor.Side
+    $stage = $actor.Stage
+    $personality = $actor.Personality
+    $initialAnimation = $actor.InitialAnimation
+    $id = [int]$actor.Id
+    $subid = [int]$actor.Subid
+    $var03 = [int]$actor.Var03
+    if ($id -eq 0x28) {
+        $textId = $bipinTextIds[$subid]
+    } elseif ($id -eq 0x2b) {
+        $textOptions = $blossomTextIds[$subid]
+        $textIndex = if ($subid -ge 6) { $var03 } else { 0 }
+        if ($textIndex -ge $textOptions.Count) {
+            throw "Blossom `$2b:`$$($subid.ToString('x2')) has invalid var03 `$$($var03.ToString('x2'))."
+        }
+        $textId = $textOptions[$textIndex]
     } else {
-        -1
+        if ($var03 -ge $childTextIds.Count) {
+            throw "Child `$35 var03 `$$($var03.ToString('x2')) has no script text mapping."
+        }
+        $textId = $childTextIds[$var03]
     }
-    foreach ($actor in $entry.Value) {
-        $id = [int]$actor.Id
-        $subid = [int]$actor.Subid
-        $var03 = [int]$actor.Var03
-        if ($id -eq 0x28) {
-            $textId = $bipinTextIds[$subid]
-            $initialAnimation = if ($subid -eq 0) { 4 } elseif ($subid -eq 5) { 2 } else { 3 }
-        } elseif ($id -eq 0x2b) {
-            $textOptions = $blossomTextIds[$subid]
-            $textIndex = if ($subid -ge 6) { $var03 } else { 0 }
-            if ($textIndex -ge $textOptions.Count) {
-                throw "Blossom `$2b:`$$($subid.ToString('x2')) has invalid var03 `$$($var03.ToString('x2'))."
-            }
-            $textId = $textOptions[$textIndex]
-            $initialAnimation = if ($subid -in @(0, 1, 3)) { 0 } else { 4 }
-        } else {
-            if ($var03 -ge $childTextIds.Count) {
-                throw "Child `$35 var03 `$$($var03.ToString('x2')) has no script text mapping."
-            }
-            $textId = $childTextIds[$var03]
-            $childAnimationBases = @(0, 2, 5, 8, 11, 17, 21, 23)
-            $initialAnimation = $childAnimationBases[$subid]
-            if ($subid -eq 5) { $initialAnimation += 3 }
-        }
-        $npcRow = New-NpcDataRow 2 $room $id $subid `
-            ([int]$actor.Y) ([int]$actor.X) $var03 $textId $initialAnimation 0 `
-            'specialized-native'
-        if (-not $npcRow) {
-            throw "Could not resolve family actor `$$($id.ToString('x2')):`$$($subid.ToString('x2'))."
-        }
-        $npcColumns = $npcRow -split "`t"
-        if ($id -eq 0x28 -and $subid -eq 0) {
-            # @updateSpeed flips var3a between animations $04/$05 whenever
-            # running Bipin crosses X $28/$58. Preserve the second sequence
-            # in the otherwise-unused right-facing record field.
-            $alternateAnimation = Resolve-NpcAnimation 0x28 5
-            if (-not $alternateAnimation) {
-                throw 'Could not resolve running Bipin animation $05.'
-            }
-            $npcColumns[14] = $alternateAnimation
-        }
-        $familyRows.Add(
-            "$($npcColumns[0])`t$($npcColumns[1])`t$stage`t$personality`t$($npcColumns[2..($npcColumns.Count - 1)] -join "`t")")
+    $npcRow = New-NpcDataRow 2 $room $id $subid `
+        ([int]$actor.Y) ([int]$actor.X) $var03 $textId $initialAnimation 0 `
+        'specialized-native'
+    if (-not $npcRow) {
+        throw "Could not resolve family actor `$$($id.ToString('x2')):`$$($subid.ToString('x2'))."
     }
+    $npcColumns = $npcRow -split "`t"
+    if ($id -eq 0x28 -and $subid -eq 0) {
+        # @updateSpeed flips var3a between animations $04/$05 whenever
+        # running Bipin crosses X $28/$58. Preserve the second sequence
+        # in the otherwise-unused right-facing record field.
+        $alternateAnimation = Resolve-NpcAnimation 0x28 5
+        if (-not $alternateAnimation) {
+            throw 'Could not resolve running Bipin animation $05.'
+        }
+        $npcColumns[14] = $alternateAnimation
+    }
+    $familyRows.Add(
+        "$($npcColumns[0])`t$($npcColumns[1])`t$stage`t$personality`t$($npcColumns[2..($npcColumns.Count - 1)] -join "`t")")
 }
 if ($familyRows.Count -ne 73) {
     throw "Expected 72 state-selected Bipin/Blossom family actors, parsed $($familyRows.Count - 1)."
@@ -6861,10 +6759,6 @@ $familyTextPath = Join-Path $destination "objects\bipin_blossom_family_texts.tsv
 Write-GeneratedTable(
     $familyTextPath,
     $familyTextRows)
-$runningBipinPath = Join-Path $destination "objects\running_bipin.tsv"
-Write-GeneratedTable(
-    $runningBipinPath,
-    $runningBipinRows)
 $room148PickaxePath = Join-Path $destination "objects\room148_pickaxe.tsv"
 Write-GeneratedTable(
     $room148PickaxePath,

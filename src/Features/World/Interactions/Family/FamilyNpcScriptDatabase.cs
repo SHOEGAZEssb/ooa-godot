@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-/// <summary>The imported Ages household talk programs and their text chains.</summary>
+/// <summary>The imported household talk programs and their text chains.</summary>
 internal sealed class FamilyNpcScriptDatabase
 {
     public string AssetRoot { get; }
@@ -44,9 +44,12 @@ internal sealed class FamilyNpcScriptDatabase
                 ["id", "index", "script"], ["id", "index"], headerRequired: true));
         foreach (GeneratedTableRow row in actorScripts.Rows)
             _actorScripts.Add((row.HexByte(0), row.HexByte(1)), row.RequiredString(2));
-        if (_actorScripts.Count != 50)
+        // The last Bipin entry is the past-era actor, exclusive to Ages.
+        const int commonSlots = 49;
+        int expected = OracleAssetPack.GameFor(assetRoot) == OracleGame.Seasons ? commonSlots : commonSlots + 1;
+        if (_actorScripts.Count != expected)
             throw new InvalidOperationException(
-                $"Expected 50 native family script slots, got {_actorScripts.Count}.");
+                $"Expected {expected} native family script slots, got {_actorScripts.Count}.");
     }
 
     internal IReadOnlyList<CutsceneCommand> Script(NpcRecord record)

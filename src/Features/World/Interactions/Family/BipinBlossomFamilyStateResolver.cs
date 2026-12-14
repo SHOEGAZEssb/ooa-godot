@@ -1,6 +1,8 @@
 
 namespace Oracles;
 
+internal readonly record struct FamilyVariant(int Stage, int Personality);
+
 /// <summary>
 /// Owns the live WRAM interpretation of INTERAC_BIPIN_BLOSSOM_FAMILY_SPAWNER
 /// $ac. NpcDatabase remains a read-only view of the generated actor tables.
@@ -9,13 +11,11 @@ internal sealed class BipinBlossomFamilyStateResolver
 {
     private string AssetRoot => _npcs.AssetRoot;
 
-    private const int AgesRefillMask = 0x02;
+    private const int AgesRefillMask = 0x02, SeasonsRefillMask = 0x01;
 
     private readonly NpcDatabase _npcs;
     private BipinBlossomFamilyInteractionDatabase? _interactionsSourceCache;
     private BipinBlossomFamilyInteractionDatabase _interactions => _interactionsSourceCache ??= new(AssetRoot);
-
-    internal RunningBipinRecord RunningBipin => _interactions.RunningBipin;
 
     internal BipinBlossomFamilyStateResolver(NpcDatabase npcs)
     {
@@ -23,10 +23,26 @@ internal sealed class BipinBlossomFamilyStateResolver
     }
 
     /// <summary>
-    /// Executes the family spawner at its room-object slot: conditionally
-    /// advances the child, selects and resolves the spawned actor list, then
-    /// clears Ages seed-tree refill bit 1.
+    /// Resolve $ac at the game's spawn point, before testing available slots.
+    /// Stages $00-$03 have one list and ignore wChildPersonality.
     /// </summary>
+    internal static FamilyVariant? SelectVariant(OracleSaveData? save, OracleRuntimeState runtime)
+    {
+        const int firstPersonalityStage = 4, adultStage = 7, lastStage = 9;
+        const int youngPersonalities = 3, adultPersonalities = 4, anyPersonality = -1;
+        if (save is null) return new(0, anyPersonality);
+        if (save.HasFinishedGame) return null;
+
+        AdvanceStage(save, runtime);
+        int stage = save.ReadField("wChildStage");
+        if (stage < firstPersonalityStage) return new(stage, anyPersonality);
+        int personality = save.ReadField("wChildPersonality");
+        if (stage > lastStage || personality >= (stage < adultStage ? youngPersonalities : adultPersonalities))
+            throw new NotSupportedException(
+                $"{save.Game} bipinBlossomFamilySpawner.s $ac: invalid stage ${stage:x2}, personality ${personality:x2}.");
+        return new(stage, personality);
+    }
+
     internal IReadOnlyList<NpcRecord> ResolveRoomNpcs(
         int group,
         int room,
@@ -39,30 +55,13 @@ internal sealed class BipinBlossomFamilyStateResolver
         {
             return placed;
         }
-        if (save is not null &&
-            save.HasGlobalFlag(AgesGlobalFlag.FinishedGame))
-        {
-            return placed;
-        }
-
-        if (save is not null)
-            AdvanceStage(save, runtime);
-        int stage = save is null
-            ? 0
-            : Math.Clamp(
-                (int)save.ReadField("wChildStage"),
-                0,
-                9);
-        int personality = stage < 4 || save is null
-            ? -1
-            : save.ReadField("wChildPersonality");
+        if (SelectVariant(save, runtime) is not { } variant) return placed;
 
         var result = new List<NpcRecord>(placed.Count + family.Count);
         result.AddRange(placed);
         foreach (FamilyNpcRecord candidate in family)
         {
-            if (candidate.Stage != stage ||
-                candidate.Personality != personality)
+            if (candidate.Variant != variant)
             {
                 continue;
             }
@@ -149,7 +148,8 @@ internal sealed class BipinBlossomFamilyStateResolver
     {
         int refillBits = runtime.ReadField(
             "wSeedTreeRefilledBitset");
-        if ((refillBits & AgesRefillMask) == 0)
+        int refillMask = save.Game == OracleGame.Seasons ? SeasonsRefillMask : AgesRefillMask;
+        if ((refillBits & refillMask) == 0)
             return;
 
         int nextStage = save.ReadField(
@@ -161,8 +161,10 @@ internal sealed class BipinBlossomFamilyStateResolver
             4 or 9 => 6,
             _ => 0
         };
-        int essenceCount = CountBits(
-            save.ReadField("wEssencesObtained"));
+        // childSetVar38ToNumEssencesObtained uses checkTreasureObtained in both games.
+        int essenceCount = save.HasTreasure(TreasureId.Essence)
+            ? System.Numerics.BitOperations.PopCount(save.ReadField("wEssencesObtained"))
+            : 0;
         bool saveChanged = false;
         if (nextStage is >= 0 and <= 9 &&
             essenceCount >= requiredEssences)
@@ -190,7 +192,7 @@ internal sealed class BipinBlossomFamilyStateResolver
 
         runtime.SetField(
             "wSeedTreeRefilledBitset",
-            (byte)(refillBits & ~AgesRefillMask));
+            (byte)(refillBits & ~refillMask));
         if (saveChanged)
             save.CommitInventoryChange();
     }
@@ -229,15 +231,4 @@ internal sealed class BipinBlossomFamilyStateResolver
             2 => 3,
             _ => 0
         };
-
-    private static int CountBits(int value)
-    {
-        int count = 0;
-        while (value != 0)
-        {
-            count += value & 1;
-            value >>= 1;
-        }
-        return count;
-    }
 }

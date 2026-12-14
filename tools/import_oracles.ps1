@@ -123,9 +123,12 @@ $stageContracts = @(
         -functionOutputs @('Read-HexBytes')
     New-ImportStageContract 'interaction-presentation' 'Shared/Read-InteractionPresentation.ps1' `
         -functionOutputs @('Read-InteractionPresentation', 'Resolve-InteractionPresentation', 'Format-NpcAnimationFrame', 'Join-NpcAnimationFrames')
+    New-ImportStageContract 'family-placements' 'Shared/Import-FamilyPlacements.ps1' `
+        -inputs @('agesSymbols', 'seasonsSymbols', 'seasonsRomBytes') `
+        -outputs @('familyPlacements')
     New-ImportStageContract 'npcs' 'Ages/Import-NpcData.ps1' `
         -inputs @(
-            'allTextFallthroughIds', 'allTextPositions', 'allTexts',
+            'allTextFallthroughIds', 'allTextPositions', 'allTexts', 'familyPlacements',
             'globalFlagValues',
             'npcInteractionIds', 'objectGfxHeaderSource', 'paletteHeaderSource',
             'singleTileChangeRecords', 'soundIds', 'tilesetRecordSize',
@@ -217,9 +220,6 @@ $stageContracts = @(
     New-ImportStageContract 'cutscene-npc-scripts' 'Ages/Import-NpcScriptData.ps1' `
         -inputs @('allTexts', 'cutsceneCommandHeader', 'mainObjectSource', 'roomFlagSource', 'tradeItemSource', 'treasureObjectRecords') `
         -functionInputs @('ConvertTo-CutsceneCommandRows', 'New-CutsceneCommandRow', 'Read-AssemblyCutsceneCommands', 'Resolve-NpcAnimation', 'Resolve-OceanText', 'Resolve-ObjectSpeed', 'Write-CutsceneGeneratedTable')
-    New-ImportStageContract 'family-scripts' 'Ages/Import-FamilyScriptData.ps1' `
-        -inputs @('allTexts', 'allTextPositions', 'allTextFallthroughIds', 'treasureIds') `
-        -functionInputs @('ConvertTo-NpcProgramRows', 'Write-CutsceneGeneratedTable', 'Read-AssemblyCutsceneCommands', 'Read-ImportText', 'Resolve-OceanText', 'Resolve-NpcAnimation')
     New-ImportStageContract 'farore' 'Ages/Import-FaroreData.ps1' `
         -inputs @('allTexts', 'allTextPositions', 'allTextFallthroughIds', 'interactionGraphics', 'gfxNames') `
         -functionInputs @('ConvertTo-NpcProgramRows', 'Write-CutsceneGeneratedTable', 'Read-AssemblyNpcProgramRows', 'Read-ImportText', 'Resolve-OceanText', 'Resolve-NpcAnimation', 'Find-ImportSpriteSource', 'Resolve-InteractionGraphics')
@@ -444,8 +444,11 @@ $stageContracts = @(
         -outputs @('seasonTreasureObjectRecords') `
         -functionInputs @('Read-TreasureObjectCatalog', 'Start-AssemblySourceHost', 'Invoke-AssemblySourceHost')
     New-ImportStageContract 'seasons-talk-npcs' 'Seasons/Import-TalkNpcs.ps1' `
-        -inputs @('seasonsRomBytes', 'seasonsSymbols', 'seasonsGlobalFlagValues', 'treasureIds', 'seasonTreasureObjectRecords', 'seasonNpcTexts', 'cutsceneCommandHeader') `
+        -inputs @('familyPlacements', 'seasonsRomBytes', 'seasonsSymbols', 'seasonsGlobalFlagValues', 'treasureIds', 'seasonTreasureObjectRecords', 'seasonNpcTexts', 'cutsceneCommandHeader') `
         -functionInputs @('Start-AssemblySourceHost', 'Invoke-AssemblySourceHost', 'Read-InteractionPresentation', 'Resolve-InteractionPresentation', 'Read-IntroOamParts', 'Format-NpcAnimationFrame', 'Join-NpcAnimationFrames', 'Find-ImportSpriteSource', 'Get-ImportSpriteSourceGrayscaleInverted', 'Read-AssemblyNpcProgramRows', 'ConvertTo-NpcProgramRows', 'Write-CutsceneGeneratedTable')
+    New-ImportStageContract 'family-scripts' 'Shared/Import-FamilyScriptData.ps1' `
+        -inputs @('allTexts', 'allTextPositions', 'allTextFallthroughIds', 'treasureIds', 'seasonNpcTexts', 'cutsceneCommandHeader') `
+        -functionInputs @('ConvertTo-NpcProgramRows', 'Write-CutsceneGeneratedTable', 'Read-AssemblyCutsceneCommands', 'Read-ImportText', 'Resolve-OceanText', 'Read-InteractionPresentation', 'Resolve-InteractionPresentation', 'Read-IntroOamParts', 'Format-NpcAnimationFrame', 'Join-NpcAnimationFrames')
     New-ImportStageContract 'seasons-room-runtime' 'Seasons/Import-RoomRuntime.ps1' `
         -inputs @('seasonsRomBytes', 'seasonsSymbols')
     New-ImportStageContract 'seasons-rod' 'Seasons/Import-RodOfSeasons.ps1' `

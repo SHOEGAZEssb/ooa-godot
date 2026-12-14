@@ -1,7 +1,50 @@
+function Resolve-FamilyText([int]$id) {
+    if ($game -eq 'ages') { return Resolve-OceanText $id ([Collections.Generic.HashSet[int]]::new()) }
+    return $seasonNpcTexts[$id]
+}
+
+$pastBipinSource = Read-ImportText (Join-Path $Disassembly 'object_code/common/interactions/bipin.s')
+$objectSpeedSource = Read-ImportText (Join-Path $Disassembly 'constants/common/objectSpeeds.s')
+foreach ($game in 'ages','seasons') {
+$root = if ($game -eq 'ages') { $destination } else { Split-Path $previewDestination -Parent }
+$presentation = Read-InteractionPresentation $game
+$runningBipinMatch = [regex]::Match(
+    $pastBipinSource,
+    '(?ms)^@bipin0:\s+ld h,d\s+ld l,Interaction\.speed\s+ld \(hl\),(?<speed>SPEED_[0-9]+)\s+ld l,Interaction\.angle\s+ld \(hl\),\$(?<angle>[0-9a-f]{2}).*?ld l,Interaction\.var3a\s+ld a,\$(?<animation>[0-9a-f]{2}).*?^@updateSpeed:\s+call objectApplySpeed\s+ld e,Interaction\.xh\s+ld a,\(de\)\s+sub \$(?<minimum>[0-9a-f]{2})\s+cp \$(?<span>[0-9a-f]{2})\s+ret c.*?ld l,Interaction\.angle\s+ld a,\(hl\)\s+xor \$(?<angleXor>[0-9a-f]{2}).*?ld l,Interaction\.var3a\s+ld a,\(hl\)\s+xor \$(?<animationXor>[0-9a-f]{2})')
+if (-not $runningBipinMatch.Success) {
+    throw 'Could not resolve Running Bipin $28:$00 native movement inputs from bipin.s.'
+}
+$runningBipinSpeedName = $runningBipinMatch.Groups['speed'].Value
+$runningBipinSpeedMatch = [regex]::Match(
+    $objectSpeedSource,
+    "(?m)^\s*$([regex]::Escape($runningBipinSpeedName))\s+dsb\s+\d+\s*;\s*0x(?<value>[0-9a-f]{2})")
+if (-not $runningBipinSpeedMatch.Success) {
+    throw "Could not resolve Running Bipin object speed $runningBipinSpeedName."
+}
+$runningBipinInitialAnimation =
+    [Convert]::ToInt32($runningBipinMatch.Groups['animation'].Value, 16)
+$runningBipinAnimationXor =
+    [Convert]::ToInt32($runningBipinMatch.Groups['animationXor'].Value, 16)
+$runningBipinAlternateAnimation =
+    $runningBipinInitialAnimation -bxor $runningBipinAnimationXor
+$runningBipinInitialAnimationData =
+    Resolve-InteractionPresentation $presentation 0x28 $runningBipinInitialAnimation
+$runningBipinAlternateAnimationData =
+    Resolve-InteractionPresentation $presentation 0x28 $runningBipinAlternateAnimation
+if (-not $runningBipinInitialAnimationData -or
+    -not $runningBipinAlternateAnimationData) {
+    throw 'Could not resolve Running Bipin $28:$00 toggle animations.'
+}
+$runningBipinRows = @(
+    "# speed-raw`tinitial-angle`tminimum-x`tspan-x`treverse-angle-xor`tinitial-animation`tanimation-toggle-xor`tinitial-animation-data`talternate-animation-data`tsource",
+    "$($runningBipinSpeedMatch.Groups['value'].Value)`t$($runningBipinMatch.Groups['angle'].Value)`t$($runningBipinMatch.Groups['minimum'].Value)`t$($runningBipinMatch.Groups['span'].Value)`t$($runningBipinMatch.Groups['angleXor'].Value)`t$($runningBipinMatch.Groups['animation'].Value)`t$($runningBipinMatch.Groups['animationXor'].Value)`t$runningBipinInitialAnimationData`t$runningBipinAlternateAnimationData`tobject_code/common/interactions/bipin.s:@bipin0;@updateSpeed"
+)
+Write-GeneratedTable((Join-Path $root 'objects/running_bipin.tsv'), $runningBipinRows)
+
 # the family spawner's rows select an actor and a stage, while these source
 # streams own its talk loop. Keep source operands and jump-table targets in an
 # explicit imported program so an unknown command cannot disappear silently.
-$familySourcePath = Join-Path $Disassembly 'scripts\ages\scripts.s'
+$familySourcePath = Join-Path $Disassembly "scripts/$game/scripts.s"
 $familySourceLines = @((Read-ImportText $familySourcePath) -split '\r?\n')
 $familyOpcodes = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
 foreach ($name in @(
@@ -106,27 +149,27 @@ foreach ($textId in (0x4300..0x4310) + (0x4805..0x480c)) {
 $familyTextRows = [Collections.Generic.List[string]]::new()
 $familyTextRows.Add("# text-id`tutf8-base64")
 foreach ($textId in @($referencedTexts | Sort-Object)) {
-    if (-not $allTexts.ContainsKey($textId)) {
+    $resolved = Resolve-FamilyText $textId
+    if (!$resolved) {
         throw "$familySourcePath`: missing family TX_$($textId.ToString('x4'))."
     }
-    $resolved = Resolve-OceanText $textId ([Collections.Generic.HashSet[int]]::new())
     $encoded = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($resolved))
     $familyTextRows.Add("$($textId.ToString('x4'))`t$encoded")
 }
-Write-GeneratedTable((Join-Path $destination 'cutscenes\family_npc_texts.tsv'), $familyTextRows)
+Write-GeneratedTable((Join-Path $root 'cutscenes\family_npc_texts.tsv'), $familyTextRows)
 $animationRows = [Collections.Generic.List[string]]::new()
 $animationRows.Add("# animation`tencoded-data")
 foreach ($animation in @(2, 3)) {
     $encoded = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes(
-        (Resolve-NpcAnimation 0x28 $animation)))
+        (Resolve-InteractionPresentation $presentation 0x28 $animation)))
     $animationRows.Add("$($animation.ToString('x2'))`t$encoded")
 }
-Write-GeneratedTable((Join-Path $destination 'cutscenes\family_npc_animations.tsv'), $animationRows)
+Write-GeneratedTable((Join-Path $root 'cutscenes\family_npc_animations.tsv'), $animationRows)
 $programTexts = @{}
-foreach ($id in $referencedTexts) { $programTexts[$id] = Resolve-OceanText $id ([Collections.Generic.HashSet[int]]::new()) }
-$programAnimations = @{ 2=(Resolve-NpcAnimation 0x28 2); 3=(Resolve-NpcAnimation 0x28 3) }
+foreach ($id in $referencedTexts) { $programTexts[$id] = Resolve-FamilyText $id }
+$programAnimations = @{ 2=(Resolve-InteractionPresentation $presentation 0x28 2); 3=(Resolve-InteractionPresentation $presentation 0x28 3) }
 $normalized = @(ConvertTo-NpcProgramRows @($familyRows) 'Family' $programTexts $programAnimations $treasureIds)
-Write-CutsceneGeneratedTable((Join-Path $destination 'cutscenes\family_npc_scripts.tsv'), $normalized)
+Write-CutsceneGeneratedTable((Join-Path $root 'cutscenes\family_npc_scripts.tsv'), $normalized)
 
 # child.s supplies the moving child's animation bases, patrol waypoints and
 # four-direction hyperactive turn cycle. Preserve their source order.
@@ -173,15 +216,16 @@ for ($list = 0; $list -lt $expectedWaypointCounts.Count; $list++) {
         $motionRows.Add("waypoint$list`t$($motionRows.Count)`t$($position.Groups['y'].Value)`t$($position.Groups['x'].Value)")
     }
 }
-Write-GeneratedTable((Join-Path $destination 'cutscenes\family_child_motion.tsv'), $motionRows)
+Write-GeneratedTable((Join-Path $root 'cutscenes\family_child_motion.tsv'), $motionRows)
 $childAnimationRows = [Collections.Generic.List[string]]::new()
 $childAnimationRows.Add("# animation`tencoded-data")
-foreach ($animation in 0..0x18) {
+$lastAnimation = if ($game -eq 'ages') { 0x18 } else { 0x17 }
+foreach ($animation in 0..$lastAnimation) {
     $encoded = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes(
-        (Resolve-NpcAnimation 0x35 $animation)))
+        (Resolve-InteractionPresentation $presentation 0x35 $animation)))
     $childAnimationRows.Add("$($animation.ToString('x2'))`t$encoded")
 }
-Write-GeneratedTable((Join-Path $destination 'cutscenes\family_child_animations.tsv'), $childAnimationRows)
+Write-GeneratedTable((Join-Path $root 'cutscenes\family_child_animations.tsv'), $childAnimationRows)
 
 # the native state-zero tables select the script by subid or var03. Import the
 # full table order, including childScript00 silent entries, rather than
@@ -193,6 +237,11 @@ foreach ($entry in @(
     @(0x2b, 'object_code\common\interactions\blossom.s', '@scriptTable:', 10),
     @(0x35, 'object_code\common\interactions\child.s', 'childScriptTable:', 29))) {
     $actorSource = Read-ImportText (Join-Path $Disassembly $entry[1])
+    if ($game -eq 'seasons' -and $entry[0] -eq 0x28) {
+        # The eleventh Bipin script is the past-era Ages actor.
+        $actorSource = $actorSource -replace '(?ms)^\.ifdef ROM_AGES\s+.*?^\.endif', ''
+        $entry[3] = 10
+    }
     $label = [string]$entry[2]
     $start = $actorSource.IndexOf($label, [StringComparison]::Ordinal)
     if ($start -lt 0) { throw "Family actor script table $label missing from $($entry[1])." }
@@ -212,4 +261,5 @@ foreach ($entry in @(
         $scriptMapRows.Add("$(([int]$entry[0]).ToString('x2'))`t$($index.ToString('x2'))`t$($names[$index])")
     }
 }
-Write-GeneratedTable((Join-Path $destination 'cutscenes\family_actor_scripts.tsv'), $scriptMapRows)
+Write-GeneratedTable((Join-Path $root 'cutscenes\family_actor_scripts.tsv'), $scriptMapRows)
+}

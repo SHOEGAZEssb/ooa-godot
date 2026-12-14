@@ -2,9 +2,7 @@
 namespace Oracles;
 
 /// <summary>INTERAC_CHILD $35 native movement before its stage talk script.</summary>
-internal sealed class FamilyChildRoomEntity : NpcCharacterRoomEntityAdapter,
-    IFixedRoomEntity, IRoomBlocker, ITalkTarget,
-    IOrdinaryNpcEntity
+internal sealed class FamilyChildRoomEntity : FamilyActorRoomEntity
 {
     private readonly FamilyChildMotionDatabase _data;
     private readonly RoomEntityManager _entities;
@@ -22,15 +20,11 @@ internal sealed class FamilyChildRoomEntity : NpcCharacterRoomEntityAdapter,
     private int _curiousDelay;
     private int _zFixed;
     private int _speedZ;
-    private bool _initialized;
     private readonly int _solidity;
-
-    internal FamilyNpcScriptHost? Script { get; set; }
-    public NpcCharacter Npc => Entity;
 
     internal FamilyChildRoomEntity(NpcCharacter npc, FamilyChildMotionDatabase data,
         RoomEntityManager entities)
-        : base(npc, npc.SetTransitionDrawOffset)
+        : base(npc)
     {
         _data = data;
         _entities = entities;
@@ -69,17 +63,10 @@ internal sealed class FamilyChildRoomEntity : NpcCharacterRoomEntityAdapter,
         if (_solidity != 0) npc.SetBlocksLink(false);
     }
 
-    public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
-    {
-        if (!Entity.Active) return;
-        if (!_initialized)
-        {
-            _initialized = true;
-            Entity.ShowInitializedPresentation();
-            UpdateSolidity(frame.Player);
-            return; // child.s state $00 has no interactionRunScript call.
-        }
+    protected override void InitializeActor(Player player) => UpdateSolidity(player);
 
+    protected override void AdvanceActor(RoomEntityFrame frame)
+    {
         bool runScript = true;
         switch (_mode)
         {
@@ -247,8 +234,4 @@ internal sealed class FamilyChildRoomEntity : NpcCharacterRoomEntityAdapter,
         }
         Entity.UpdateDrawPriority(player.Position, withTerrainEffects: true);
     }
-
-    public bool BlocksLink(Vector2 center) => Entity.BlocksLinkCenter(center);
-    public NpcCharacter? FindTalkTarget(Player player) =>
-        Entity.CanTalkTo(player) ? Entity : null;
 }

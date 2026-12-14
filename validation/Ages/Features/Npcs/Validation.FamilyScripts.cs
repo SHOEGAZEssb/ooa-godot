@@ -157,7 +157,7 @@ public sealed partial class ValidationRoot
                 "Slacker's same-room response charged again.");
             _dialogue.Close();
 
-            _saveData.WriteWramByte(AgesWramAddress.wEssencesObtained, 0x3f);
+            SetFamilyEssences(_saveData, 0x3f);
             _entities.RuntimeState.SetWramByte(AgesWramAddress.wSeedTreeRefilledBitset, 2);
             LoadValidationRoom(2, 0xea);
             Step(3);
@@ -434,7 +434,7 @@ public sealed partial class ValidationRoot
                 "Warrior's daily-training answer did not set response $00/bit $05/stage $09.");
             _dialogue.Close(); Step(31);
 
-            _saveData.WriteWramByte(AgesWramAddress.wEssencesObtained, 0x3f);
+            SetFamilyEssences(_saveData, 0x3f);
             _entities.RuntimeState.SetWramByte(AgesWramAddress.wSeedTreeRefilledBitset, 2);
             LoadValidationRoom(2, 0xea);
             Step(3);
@@ -521,7 +521,7 @@ public sealed partial class ValidationRoot
                 "Singer stage-$08 did not show TX_4602 on repeat.");
             _dialogue.Close();
 
-            _saveData.WriteWramByte(AgesWramAddress.wEssencesObtained, 0x3f);
+            SetFamilyEssences(_saveData, 0x3f);
             _entities.RuntimeState.SetWramByte(AgesWramAddress.wSeedTreeRefilledBitset, 2);
             LoadValidationRoom(2, 0xea);
             Step(3);

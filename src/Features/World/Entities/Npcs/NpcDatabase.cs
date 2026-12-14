@@ -58,10 +58,8 @@ public sealed class NpcDatabase
         {
             NpcRecord record = ParseNpcRecord(row, selectorColumns: 2);
             _allRecords.Add(record);
-            FamilyNpcRecord familyRecord = new FamilyNpcRecord(
-                row.UnsignedDecimal(2),
-                row.Decimal(3),
-                record);
+            var familyRecord = new FamilyNpcRecord(
+                new(row.UnsignedDecimal(2), row.Decimal(3)), record);
             _familyByRoom.Add(
                 MakeKey(record.Group, record.Room), familyRecord);
         }
@@ -131,7 +129,7 @@ public sealed class NpcDatabase
     }
 }
 
-internal readonly record struct FamilyNpcRecord(int Stage, int Personality, NpcRecord Record);
+internal readonly record struct FamilyNpcRecord(FamilyVariant Variant, NpcRecord Record);
 
 /// <summary>Selects the execution owner. Importing a placement alone does not establish support.</summary>
 public enum NpcImplementationClassification

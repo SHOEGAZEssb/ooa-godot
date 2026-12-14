@@ -430,6 +430,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSeasonsRodSelectionRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsVasuShopDoorway, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsHoronShop, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsFamily, usesAgesFixture: false, requiresRom: true);
         RunIsolatedValidation(ValidateSharedDoorwayHandoff, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedLargeRoomRevealRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsTickTockDoorway, usesAgesFixture: false);
@@ -1359,6 +1360,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateLowerBlackTowerInteractions);
         RunIsolatedValidation(ValidateNpcFlagVisibility);
         RunIsolatedValidation(ValidateRunningBipinPublicationRom, requiresRom: true);
+        RunIsolatedValidation(ValidateAgesFamilyPlacementsRom, requiresRom: true);
         RunIsolatedValidation(ValidateGraveyardGhostKidsCutscene);
         RunIsolatedValidation(ValidateBipinBlossomNaming);
         RunIsolatedValidation(ValidateFamilyNpcScripts);

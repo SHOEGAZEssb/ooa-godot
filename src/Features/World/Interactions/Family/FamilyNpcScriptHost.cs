@@ -53,7 +53,7 @@ internal sealed class FamilyNpcScriptHost : NpcInteractionCommandHost
         _ = _data.Text(textId);
         string resolved = BipinBlossomFamilyInteractionDatabase.SubstituteChildName(
             message, _save);
-        ShowDialogue(resolved, resolved.Contains("\\opt()", StringComparison.Ordinal));
+        ShowNpcText(textId, resolved, 0, ScriptActor.TextPosition);
     }
 
     public override void SetActorTextId(string actor, int textId, string message)

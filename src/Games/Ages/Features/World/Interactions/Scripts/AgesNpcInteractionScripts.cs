@@ -22,8 +22,6 @@ internal sealed class AgesNpcInteractionScripts : INpcInteractionScripts
     private readonly List<BlackTowerPatrolScriptHost> _patrollers = new();
     private AgesNpcScriptDatabase? _sharedDataSourceCache;
     private AgesNpcScriptDatabase _sharedData => _sharedDataSourceCache ??= new(AssetRoot);
-    private FamilyNpcScriptDatabase? _familyDataSourceCache;
-    private FamilyNpcScriptDatabase _familyData => _familyDataSourceCache ??= new(AssetRoot);
     private readonly List<FamilyNpcScriptHost> _familyHosts = new();
     private FaroreScriptDatabase? _faroreDataSourceCache;
     private FaroreScriptDatabase _faroreData => _faroreDataSourceCache ??= new(AssetRoot);
@@ -109,12 +107,6 @@ internal sealed class AgesNpcInteractionScripts : INpcInteractionScripts
             NpcInteractionHandler.ForNpc(
                 "bipinScript3",
                 _pastBipin.TryInteract),
-            NpcInteractionHandler.ForNpc("bipin/blossom/child family scripts", (target, player) =>
-            {
-                foreach (FamilyNpcScriptHost host in _familyHosts)
-                    if (host.TryInteract(target, player)) return true;
-                return false;
-            }),
             NpcInteractionHandler.ForNpc("commonScripts.s:faroreScript", (target, player) =>
                 _farore?.TryInteract(target, player) == true),
             NpcInteractionHandler.ForNpc("commonScripts.s:faroresMemoryScript", (target, player) =>
@@ -148,29 +140,12 @@ internal sealed class AgesNpcInteractionScripts : INpcInteractionScripts
             }
             foreach (FamilyNpcScriptHost host in _familyHosts) host.Cancel();
             _familyHosts.Clear();
-            foreach (FamilyNpcRoomEntity slot in entities.EntityAdapters<FamilyNpcRoomEntity>())
+            foreach (var actor in entities.EntityAdapters<FamilyActorRoomEntity>())
             {
-                if (!_familyData.HasScript(slot.Npc.Record)) continue;
-                var host = new FamilyNpcScriptHost(slot.Npc, _familyData, rooms,
-                    entities, dialogue, inventory, treasures, () => OpenKidName?.Invoke() == true);
-                slot.Script = host;
-                _familyHosts.Add(host);
-            }
-            foreach (FamilyChildRoomEntity slot in entities.EntityAdapters<FamilyChildRoomEntity>())
-            {
-                if (!_familyData.HasScript(slot.Npc.Record)) continue;
-                var host = new FamilyNpcScriptHost(slot.Npc, _familyData, rooms,
-                    entities, dialogue, inventory, treasures, () => OpenKidName?.Invoke() == true);
-                slot.Script = host;
-                _familyHosts.Add(host);
-            }
-            foreach (RunningBipinRoomEntity slot in entities.EntityAdapters<RunningBipinRoomEntity>())
-            {
-                if (slot.Npc.Record.Group != 2 || slot.Npc.Record.Room != 0xea) continue;
-                var host = new FamilyNpcScriptHost(slot.Npc, _familyData, rooms,
-                    entities, dialogue, inventory, treasures, () => OpenKidName?.Invoke() == true);
-                slot.Script = host;
-                _familyHosts.Add(host);
+                if (actor.Npc.Record is not { Group: 2, Room: 0xea or 0xeb }) continue;
+                if (entities.FamilyActors.BindScript(actor, rooms, dialogue, inventory,
+                    () => OpenKidName?.Invoke() == true) is { } host)
+                    _familyHosts.Add(host);
             }
             foreach(var host in _dimitriRescue)host.Cancel();_dimitriRescue.Clear();
             foreach(var slot in entities.EntityAdapters<DimitriRescueScriptRoomEntity>())

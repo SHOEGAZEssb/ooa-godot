@@ -563,6 +563,8 @@ public sealed partial class RoomEntityManager : IDisposable
 	internal OracleSaveData? SaveData => _saveData;
 	internal InventoryState? Inventory => _inventory;
 	internal TreasureDatabase Treasures => _treasures;
+	private FamilyActorFactory? _familyActors;
+	internal FamilyActorFactory FamilyActors => _familyActors ??= new(this);
 	internal Func<long> AnimationTick => _animationTick;
 	internal MovingPlatformRidingState PlatformRiding => _platformRiding;
 

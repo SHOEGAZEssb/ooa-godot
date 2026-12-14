@@ -886,7 +886,6 @@ public sealed partial class ValidationRoot
             "hardhatWorkerSubid03Script",
             "linkedGameNpcScript",
             "bipinScript3",
-            "bipin/blossom/child family scripts",
             "commonScripts.s:faroreScript",
             "commonScripts.s:faroresMemoryScript",
             "hardhatWorkerSubid00Script",
@@ -3929,7 +3928,7 @@ public sealed partial class ValidationRoot
             validationRoot, new() { Npcs = npcs, SaveData = save });
         RoomEntityManager manager = fixture.Manager;
         RunningBipinRecord runningBipin =
-            manager.FamilyStateResolver.RunningBipin;
+            manager.FamilyActors.RunningBipin;
         FailIf(
             runningBipin is not
             {
@@ -4187,7 +4186,7 @@ public sealed partial class ValidationRoot
             AgesWramAddress.wChildPersonality, 0x02);
         familySaveChanged |= save.WriteWramByte(
             AgesWramAddress.wChildStatus, 0x0e);
-        familySaveChanged |= save.WriteWramByte(AgesWramAddress.wEssencesObtained, 0x01);
+        familySaveChanged |= SetFamilyEssences(save, 0x01);
         if (familySaveChanged)
             save.CommitInventoryChange();
         manager.RuntimeState.SetWramByte(
@@ -4229,7 +4228,7 @@ public sealed partial class ValidationRoot
             "The family spawner did not reject stage $07 with one Essence " +
             "while still clearing Ages seed-tree refill bit 1.");
 
-        familySaveChanged = save.WriteWramByte(AgesWramAddress.wEssencesObtained, 0x03);
+        familySaveChanged = SetFamilyEssences(save, 0x03);
         if (familySaveChanged)
             save.CommitInventoryChange();
         familySaveNotifications = 0;
@@ -4265,7 +4264,7 @@ public sealed partial class ValidationRoot
             AgesWramAddress.wChildPersonality, 0x00);
         familySaveChanged |= save.WriteWramByte(
             AgesWramAddress.wChildStatus, 0x00);
-        familySaveChanged |= save.WriteWramByte(AgesWramAddress.wEssencesObtained, 0x00);
+        familySaveChanged |= SetFamilyEssences(save, 0x00);
         if (familySaveChanged)
             save.CommitInventoryChange();
 
