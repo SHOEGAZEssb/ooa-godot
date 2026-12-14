@@ -56,7 +56,7 @@ internal sealed class SeasonsTalkNpcDatabase
         new($"Seasons NPC {name}", GeneratedTableKeySemantics.Ordered, columns, headerRequired: true));
 
     internal static bool UsesMiscNpcHandler(int id) => id is SeasonsInteractionId.MrsRuul or SeasonsInteractionId.MrWrite
-        or 0x2d or 0x33 or 0x36 or 0x37 or 0x38 or 0x39 or 0x3c or 0x3d;
+        or 0x2d or 0x33 or 0x36 or 0x37 or 0x38 or 0x39 or 0x3c or 0x3d or SeasonsInteractionId.TickTock;
 
     internal static bool Supports(int id, int subid) => id switch
     {
@@ -72,6 +72,7 @@ internal sealed class SeasonsTalkNpcDatabase
         0x26 => subid==1,
         SeasonsInteractionId.Holly => subid == 0,
         SeasonsInteractionId.MrsRuul or SeasonsInteractionId.MrWrite => subid == 0,
+        SeasonsInteractionId.TickTock => subid == 0x80,
         SeasonsInteractionId.LinkedFountainLady => subid == 0,
         0x27 => subid is >= 0 and <= 2,
         0xe5 => subid is 0 or 1,

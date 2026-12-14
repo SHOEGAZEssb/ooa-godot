@@ -13,8 +13,8 @@
 
 | Inventory | R | P | M | D | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Interaction IDs `$00-$e7` | 54 | 72 | 99 | 7 | 232 |
-| Expanded placed interaction contexts | 419 | 10 | 606 | 0 | 1035 |
+| Interaction IDs `$00-$e7` | 55 | 72 | 98 | 7 | 232 |
+| Expanded placed interaction contexts | 420 | 10 | 605 | 0 | 1035 |
 
 | Source placement inventory | Count |
 | --- | ---: |
@@ -94,7 +94,7 @@
 | `$3c` | [miscNpcs](../../external/oracles-disasm/object_code/seasons/interactions/miscNpcs.s) | `$80` | — | — | 0 | R | Horon-stage farmer dialogue |
 | `$3d` | [miscNpcs](../../external/oracles-disasm/object_code/seasons/interactions/miscNpcs.s) | `$80` | — | — | 0 | R | Horon-stage fountain dialogue, including linked text |
 | `$3e` | [miscBoyNpcs](../../external/oracles-disasm/object_code/seasons/interactions/miscBoyNpcs.s) | `$00-$04, $10-$13, $20, $30-$34` | — | — | 0 | P | Horon/Sunken dialogue, ball/dog and flower signal; spring-flower Link launch missing |
-| `$3f` | [miscNpcs](../../external/oracles-disasm/object_code/seasons/interactions/miscNpcs.s) | `$80` | — | — | 0 | M | — |
+| `$3f` | [miscNpcs](../../external/oracles-disasm/object_code/seasons/interactions/miscNpcs.s) | `$80` | — | — | 0 | R | Tick Tock’s Wooden Bird for Engine Grease trade |
 | `$40` | [piratian](../../external/oracles-disasm/object_code/seasons/interactions/piratian.s) | `$01-$0a, $0d-$0e` | — | — | 1 | P | Sailor `$07` bomb-upgrade secret and roof pirate `$09` departure |
 | `$41` | [piratian](../../external/oracles-disasm/object_code/seasons/interactions/piratian.s) | `$00, $0b` | — | — | 0 | M | — |
 | `$42` | [pirateHouseSubrosian](../../external/oracles-disasm/object_code/seasons/interactions/pirateHouseSubrosian.s) | `$00-$01` | — | — | 0 | R | Pirate-house dialogue before/after departure |
@@ -476,7 +476,7 @@
 | `1:7b` | [R] `$87:$00/v$00` makuTree<br>[R] `$9d:$03/v$00` impa<br>[R] `$44:$08/v$00` zelda |
 | `1:80` | [M] `$2f:$80/v$00` miscNpcs |
 | `1:82` | [R] `$9d:$01/v$00` impa<br>[M] `$44:$09/v$00` zelda |
-| `1:83` | [M] `$3f:$80/v$00` miscNpcs |
+| `1:83` | [R] `$3f:$80/v$00` miscNpcs |
 | `1:84` | [R] `$2a:$08/v$00` bird<br>[R] `$2a:$09/v$00` bird<br>[R] `$2a:$06/v$00` bird<br>[R] `$2a:$07/v$00` bird<br>[R] `$2a:$04/v$00` bird<br>[R] `$2a:$05/v$00` bird<br>[R] `$2a:$02/v$00` bird<br>[R] `$2a:$03/v$00` bird<br>[R] `$2a:$00/v$00` bird<br>[R] `$2a:$01/v$00` bird |
 | `1:85` | [R] `$c2:$00/v$00` mayorsHouseUnlinkedGirl<br>[M] `$24:$03/v$00` miscNpcs |
 | `1:86` | [M] `$24:$00/v$00` miscNpcs |

@@ -4,21 +4,21 @@
 
 | Status | Records | Meaning |
 | --- | --- | --- |
-| **I** | 219 | Implemented for this record; traced production path and named regression. |
+| **I** | 220 | Implemented for this record; traced production path and named regression. |
 | **P** | 4 | Partial; a native branch, dependency or verification is missing. |
 | **D** | 0 | Deliberately suppressed in production. |
-| **M** | 83 | No production route for this placement. |
+| **M** | 82 | No production route for this placement. |
 | **Total** | **306** | 150 rooms and 265 unique ID/subid keys |
 
 ## Implementation classifications
 
 | Classification | Positioned/state-derived rows | Family variants | Total |
 | --- | ---: | ---: | ---: |
-| Ordinary NPC adapter | 33 | 0 | 33 |
+| Ordinary NPC adapter | 34 | 0 | 34 |
 | Specialized native interaction | 179 | 72 | 251 |
 | Event-owned actor | 11 | 0 | 11 |
 | Deliberately unsupported | 0 | 0 | 0 |
-| No production owner | 83 | 0 | 83 |
+| No production owner | 82 | 0 | 82 |
 | **Total** | **306** | **72** | **378** |
 
 ## Bipin and Blossom family variants
@@ -112,7 +112,7 @@
 | `1:7b` | [I] `$87:$00/v$00` makuTree<br>[I] `$9d:$03/v$00` impa<br>[I] `$44:$08/v$00` zelda |
 | `1:80` | [M] `$2f:$80/v$00` miscNpcs |
 | `1:82` | [I] `$9d:$01/v$00` impa<br>[M] `$44:$09/v$00` zelda |
-| `1:83` | [M] `$3f:$80/v$00` miscNpcs |
+| `1:83` | [I] `$3f:$80/v$00` miscNpcs |
 | `1:84` | [I] `$2a:$08/v$00` bird<br>[I] `$2a:$09/v$00` bird<br>[I] `$2a:$06/v$00` bird<br>[I] `$2a:$07/v$00` bird<br>[I] `$2a:$04/v$00` bird<br>[I] `$2a:$05/v$00` bird<br>[I] `$2a:$02/v$00` bird<br>[I] `$2a:$03/v$00` bird<br>[I] `$2a:$00/v$00` bird<br>[I] `$2a:$01/v$00` bird |
 | `1:85` | [I] `$c2:$00/v$00` mayorsHouseUnlinkedGirl<br>[M] `$24:$03/v$00` miscNpcs |
 | `1:86` | [M] `$24:$00/v$00` miscNpcs |
