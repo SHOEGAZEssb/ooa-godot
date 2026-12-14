@@ -63,13 +63,20 @@ public sealed partial class ValidationRoot
 
     private void ValidateSymmetryItemBranchesRom()
     {
-        foreach (bool ringBox in new[] { false, true })
-        foreach (bool owned in new[] { false, true })
+        foreach (var (treasure, parameter) in new (int Treasure, int? Parameter)[]
+        {
+            (TreasureId.TuniNut, null), (TreasureId.TuniNut, 0),
+            (TreasureId.RingBox, null), (TreasureId.RingBox, 1), (TreasureId.RingBox, 2)
+        })
         {
             ReinitializeGameplayForValidation();
-            int treasure = ringBox ? TreasureId.RingBox : TreasureId.TuniNut;
-            if (owned) _inventory.GiveTreasure(treasure, ringBox ? 1 : 0);
-            else _inventory.LoseTreasure(treasure);
+            bool ringBox = treasure == TreasureId.RingBox;
+            bool owned = parameter.HasValue;
+            _inventory.LoseTreasure(treasure);
+            if (parameter is int value) _inventory.GiveTreasure(treasure, value);
+            int level = parameter.GetValueOrDefault();
+            FailIf(ringBox && (_inventory.RingBoxLevel != level || _inventory.HasTreasure(treasure) != owned),
+                $"Symmetry $5:$f6 expected starting Ring Box level {level}, got {_inventory.RingBoxLevel}.");
             LoadValidationRoom(ringBox ? 5 : 3, ringBox ? 0xf6 : 0x6e);
             var actor = _entities.Entities<NpcCharacter>().Single(n => n.Record.Id == 0xbf && n.Record.SubId == (ringBox ? 8 : 6));
             var quest = _roomEvents.Get<SymmetryEvent>();
@@ -104,6 +111,51 @@ public sealed partial class ValidationRoot
                     $"Symmetry $bf:${actor.Record.SubId:x2}, item ${treasure:x2} owned={owned}, visit {visit}: " +
                     $"expected TX_{textId:x4} on visit 2, port={selected}, ROM={nativeSelected} (PC ${rom.Word(0xd158):x4}).");
             }
+            if (!ringBox) continue;
+
+            // Supply textbox dismissal to both scripts. Only the owned branch opens
+            // TX_2d29 before @determineLevelToGive writes the capacity and calls giveitem.
+            const int handBack = 0x2d29, boxReward = 0x0034, number = AgesWramAddress.wTextNumberSubstitution;
+            const byte unwritten = 0xff;
+            const int promptLimit = 180;
+            for (int offset = 0; offset < 2; offset++)
+            {
+                rom[number + offset] = unwritten;
+                _runtimeState.SetWramByte(number + offset, unwritten);
+            }
+            _dialogue.Close();
+            rom[AgesWramAddress.wTextIsActive] = 0;
+            bool awaitingHandBack = owned;
+            bool rewarded = false;
+            for (int update = 1; update <= promptLimit; update++)
+            {
+                int? opened = rom.AdvanceTalkInteractions(0);
+                runner.AdvanceFrame();
+                _entities.AdvanceEntityFrames(1.0 / 60.0, _player);
+                string at = $"Symmetry $5:$f6 $bf:$08 Ring Box level {level}, update {update}";
+                int low = _runtimeState.ReadWramByte(number);
+                int high = _runtimeState.ReadWramByte(number + 1);
+                FailIf(low != rom[number] || high != rom[number + 1],
+                    $"{at} wTextNumberSubstitution port ${low:x2} ${high:x2}, ROM ${rom[number]:x2} ${rom[number + 1]:x2}.");
+                FailIf(_dialogue.IsOpen != opened.HasValue,
+                    $"{at} port dialogue={_dialogue.IsOpen}, ROM TX_{opened:x4} (PC ${rom.Word(0xd158):x4}).");
+                if (opened is null) continue;
+                if (awaitingHandBack)
+                {
+                    var prompt = commands.OfType<CutsceneShowTextCommand>().First(c => c.TextId == handBack);
+                    FailIf(opened != handBack || _dialogue.CurrentMessage != DialogueBox.PlainText(prompt.Message),
+                        $"{at} expected TX_{handBack:x4}, ROM TX_{opened:x4}, port '{_dialogue.CurrentMessage}'.");
+                    awaitingHandBack = false;
+                    _dialogue.Close();
+                    rom[AgesWramAddress.wTextIsActive] = 0;
+                    continue;
+                }
+                FailIf(opened != boxReward || _dialogue.SourceTextId != opened || low == unwritten || high == unwritten,
+                    $"{at} expected TX_{boxReward:x4} with both capacity bytes written, got TX_{_dialogue.SourceTextId:x4}/TX_{opened:x4} and ${low:x2} ${high:x2}.");
+                rewarded = true;
+                break;
+            }
+            FailIf(!rewarded, $"Symmetry $5:$f6 Ring Box level {level} never reached TX_{boxReward:x4}.");
         }
     }
 
