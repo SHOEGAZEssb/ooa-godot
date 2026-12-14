@@ -106,13 +106,7 @@ public sealed partial class ValidationRoot
             void CompareUpdate(bool held)
             {
                 tick++;
-                rom.UpdateLinkItems(entities.FrameCounter, held ? 1 : 0, interactions: true, beforeInteractions: () =>
-                {
-                    rom.SetEnemyTargetToLinkPosition();
-                    rom.AdvanceEnemies(entities.FrameCounter);
-                    rom.AdvanceParts();
-                });
-                rom.CheckEnemyAndPartCollisions();
+                rom.UpdateCombatFrame(entities.FrameCounter, held ? 1 : 0, interactions: true);
 
                 string at = $"$ca cursor {cursor} ENEMY ${enemyId:x2} PART ${partId:x2} shield {shieldLevel} batch {batched} update {tick}";
                 var random = entities.Random.CaptureState();

@@ -227,8 +227,19 @@ internal sealed class BraceletRom
     }
     internal void FinishScroll() => _rom.Call(_game == OracleGame.Ages ? 0x4a17 : 0x49a4,bank:1);
     internal void AdvanceScreenBoundary() => _rom.Call(0x4105,bank:1);
-    internal void SetEnemyTargetToLinkPosition() =>
-        _rom.Call(_game == OracleGame.Ages ? 0x3616 : 0x359c, bank: 0);
+    // bank0.updateAllObjects runs enemies and parts after items, before interactions.
+    // cutscene01 checks their collisions after the weapon's post-update.
+    internal void UpdateCombatFrame(int frameCounter, int keys, bool interactions = false)
+    {
+        UpdateLinkItems(frameCounter, keys, interactions: interactions, beforeInteractions: () =>
+        {
+            _rom.Call(_game == OracleGame.Ages ? 0x3616 : 0x359c, bank: 0); // setEnemyTargetToLinkPosition
+            AdvanceEnemies(frameCounter);
+            AdvanceParts();
+        });
+        CheckEnemyAndPartCollisions();
+    }
+
     internal void AdvanceEnemies(int frameCounter)
     {
         this[0xcc00] = (byte)frameCounter;

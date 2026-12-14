@@ -411,10 +411,10 @@ public partial class Player
 	private void ApplySwordContactRingDamage()
 	{
 		if (!_doubleEdgedDamagePending) return;
-		// swordParent.s applies $f8 (four quarter-hearts) once after the first
-		// accepted enemy contact, and clears var3a so later overlap frames do
-		// not hurt Link again. The health >= $05 check occurs at swing start.
-		ApplyUnmodifiedDamage(4);
+		// swordParent.s @enemyContact adds var3a ($f8) to w1Link.damageToApply.
+		// Link consumes the byte on his next damage update, after the swing ends.
+		const int doubleEdgedDamageRaw = -8;
+		_pendingContactDamageRaw = unchecked((sbyte)(_pendingContactDamageRaw + doubleEdgedDamageRaw));
 		_doubleEdgedDamagePending = false;
 	}
 
