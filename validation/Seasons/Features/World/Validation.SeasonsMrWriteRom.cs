@@ -92,6 +92,8 @@ public sealed partial class ValidationRoot
                 if (hintDrawOffset is int offset)
                 {
                     var random = s.Entities.Random.CaptureState();
+                    FailIf(npc.ReadByte(0x72) != rom[0xd272] || npc.ReadByte(0x73) != rom[0xd273],
+                        $"{at} hint text word ${npc.Npc.TextId:x4}/${rom.Word(0xd272):x4}.");
                     FailIf(random.Calls - offset != rom.RandomCalls || random.Rng1 != rom[0xff94] || random.Rng2 != rom[0xff95],
                         $"{at} hint RNG differs after {random.Calls - offset}/{rom.RandomCalls} draws.");
                 }

@@ -38,6 +38,7 @@ internal interface ICutsceneCommandHost
     void SetActorCoordinates(string actor, int y, int x);
     void SetActorZ(string actor, int zFixed);
     void SetActorVisible(string actor, bool visible);
+    OracleRandom ScriptRandom { get; }
     void WriteObjectByte(string actor, int address, int value);
     Vector2 GetActorPosition(CutsceneActorId actor);
     void SetActorPosition(

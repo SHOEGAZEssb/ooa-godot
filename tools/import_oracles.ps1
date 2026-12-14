@@ -153,7 +153,7 @@ $stageContracts = @(
     New-ImportStageContract 'cutscene-normalization' 'Shared/Convert-CutsceneCommands.ps1' `
         -inputs @('cutsceneCommandHeader') `
         -functionInputs @('New-CutsceneCommandRow', 'Read-AssemblyNpcProgramRows') `
-        -functionOutputs @('ConvertTo-CutsceneCommandRows', 'ConvertTo-NpcProgramRows', 'Resolve-CutscenePredicateOpcode')
+        -functionOutputs @('ConvertTo-CutsceneCommandRows', 'ConvertTo-NpcProgramRows', 'Resolve-CutscenePredicateOpcode', 'Resolve-CutsceneRandomBits')
     New-ImportStageContract 'generic-npc-script' 'Shared/Import-GenericNpcScript.ps1' `
         -inputs @('cutsceneCommandHeader', 'generatedCutsceneCommandStreams') `
         -functionInputs @('Read-AssemblyCutsceneCommands', 'ConvertTo-CutsceneCommandRows', 'Get-AssemblySourceLine', 'New-CutsceneCommandRow', 'Write-CutsceneGeneratedTable')
@@ -240,7 +240,7 @@ $stageContracts = @(
         -functionInputs @('ConvertTo-CutsceneCommandPayload', 'ConvertTo-CutsceneCommandRows', 'New-CutsceneCommandRow', 'Read-AssemblyCutsceneCommands', 'Resolve-NpcAnimation', 'Resolve-ObjectSpeed', 'Write-CutsceneGeneratedTable')
     New-ImportStageContract 'cutscene-goron-cave' 'Ages/Import-GoronCaveData.ps1' `
         -inputs @('allTexts', 'allTextPositions', 'allTextFallthroughIds', 'gfxNames', 'interactionGraphics', 'treasureObjectRecords') `
-        -functionInputs @('New-CutsceneCommandRow', 'Resolve-NpcAnimation', 'Write-CutsceneGeneratedTable')
+        -functionInputs @('New-CutsceneCommandRow', 'Resolve-CutsceneRandomBits', 'Resolve-NpcAnimation', 'Write-CutsceneGeneratedTable')
     New-ImportStageContract 'cutscene-ralph-quests' 'Ages/Import-RalphQuestData.ps1' `
         -inputs @('allTexts', 'cutsceneCommandHeader', 'gfxNames', 'interactionGraphics', 'mainObjectSource', 'musicConstantSource') `
         -functionInputs @('ConvertTo-CutsceneCommandPayload', 'New-CutsceneCommandRow', 'Read-AssemblyCutsceneCommands', 'Resolve-NpcAnimation', 'Resolve-ObjectSpeed', 'Resolve-SoundConstant', 'Write-CutsceneGeneratedTable')

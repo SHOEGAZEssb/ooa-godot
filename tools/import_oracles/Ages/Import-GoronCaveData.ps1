@@ -104,7 +104,10 @@ foreach ($c in $goronCommands) {
         'setcoords' { $actor='Goron'; $a=$p[0].Substring(1); $b=$p[1].Substring(1) }
         'writeobjectbyte' { $op='nativeyield'; $payload='Write:'+ $c.Args }
         'writememory' { $payload=$p[0]; $a=switch($p[1]) { 'LINK_ANIM_MODE_COLLAPSED' {'02'} 'LINK_ANIM_MODE_DANCELEFT' {'08'} default {$p[1].Substring(1)} } }
-        'getrandombits' { $op='nativeyield'; $payload='Random:'+ $c.Args }
+        'getrandombits' {
+            $bytes = Resolve-CutsceneRandomBits $p "Goron $($c.Scope):$($c.Line):"
+            $actor='Goron'; $a=$bytes.Arg0; $b=$bytes.Arg1
+        }
         'setangle' { $op='nativeyield'; $payload='Angle:'+$p[0].Substring(1) }
         'setspeed' { $op='nativeyield'; $speedByte=switch($p[0]) { 'SPEED_080' {'14'} 'SPEED_100' {'28'} 'SPEED_200' {'50'} default { throw "Unknown Goron speed $($p[0])." } }; $payload='Speed:'+$speedByte }
         'applyspeed' { $op='nativeblock'; $actor='Goron'; $a=([Convert]::ToInt32($p[0].Substring(1),16)).ToString(); $payload='ApplySpeed' }

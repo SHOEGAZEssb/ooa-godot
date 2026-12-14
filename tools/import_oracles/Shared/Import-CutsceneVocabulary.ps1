@@ -49,6 +49,7 @@ $cutsceneVocabularyRows = @(
     "move`tmoveup|moveright|movedown|moveleft`t2`tCutsceneMoveCommand`trequired`thex`thex`trequired`tblock|yield`tActorId`tactor-animation|actor-movement`tRun a cardinal actor movement command.",
     "jump`tcallscript:jumpAndWaitUntilLanded`truntime`tCutsceneJumpCommand`trequired`tdecimal`thex`thex`tblock|yield`tActorId`tactor-z|sound`tRun the typed jump-and-land subscript.",
     "writeobjectbyte`twriteobjectbyte`t3`tCutsceneWriteObjectByteCommand`trequired`thex`thex`tnone`tyield`tActorId`tactor-object-write`tWrite an Interaction byte.",
+    "getrandombits`tgetrandombits`t3`tCutsceneGetRandomBitsCommand`trequired`thex`thex`tnone`tyield`tActorId`trandom|actor-object-write`tMask one shared RNG draw and write an Interaction byte.",
     "writememory`twritememory`t4`tCutsceneWriteMemoryCommand`tnone`thex`tnone`trequired`tcontinue`t-`tmemory-write`tWrite one WRAM byte and continue.",
     "giveitem`tgiveitem`t3`tCutsceneGiveItemCommand`tnone`thex`thex`tnone`tyield`t-`titem-give`tCreate a treasure for immediate collection.",
     "playsound`tscriptCmd_playsound`t2`tCutscenePlaySoundCommand`tnone`thex`tnone`tnone`tyield`t-`tsound`tQueue a sound effect.",

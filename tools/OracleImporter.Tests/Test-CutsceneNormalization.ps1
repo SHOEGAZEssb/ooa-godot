@@ -9,6 +9,18 @@ function Command([int]$index, [string]$label, [string]$opcode, [string]$operands
     [pscustomobject]@{ Path='fixture.s'; Line=10+$index; Script='fixture'; Label=$label
         Index=$index; Opcode=$opcode; Operands=$operands }
 }
+foreach ($destination in 'Interaction.textID', '$72', 'Interaction.var3d') {
+    $expected = if ($destination -eq 'Interaction.var3d') { '7d' } else { '72' }
+    $rows = @(ConvertTo-CutsceneCommandRows @((Command 0 'root' 'getrandombits' ($destination + ', $a5'))) 'Actor')
+    Assert-Normalization (($rows[1].Split([char]9)[4..7] -join ',') -eq "getrandombits,Actor,$expected,a5") 'Lost getrandombits destination or mask.'
+}
+foreach ($invalid in '$72', '$72, $100', 'Interaction.unknown, $01', '$72, $07, $00') {
+    $rejected = $false
+    try { ConvertTo-CutsceneCommandRows @((Command 0 'root' 'getrandombits' $invalid)) 'Actor' }
+    catch { $rejected = $_.Exception.Message -like 'fixture.s:10:*getrandombits*' }
+    Assert-Normalization $rejected "Expected a source-aware getrandombits error for '$invalid'."
+}
+
 # parsed-command fixtures deliberately differ from Postman's command count and
 # layout. Conditional carry wrappers continue in either execution location.
 foreach ($padding in 0, 3) {

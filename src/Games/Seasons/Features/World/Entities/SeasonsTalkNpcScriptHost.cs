@@ -72,9 +72,6 @@ internal class SeasonsTalkNpcScriptHost : NpcInteractionCommandHost
         switch (fields[0])
         {
             case "setcounter1": Owner.WriteByte(0x46,Hex(args[0]));return;
-            case "getrandombits":
-                Owner.WriteByte(Hex(args[0]), Entities.NextRandomValue() & Hex(args[1]));
-                return;
             case "nonexitabletext":
                 int text=Hex(args[0]);ShowNativeText(text,Owner.Text(text),true);return;
             case "setanimationfromangle": Owner.SetAnimation((ActorAngle(new("Self")) >> 3) & 3); return;

@@ -7,6 +7,20 @@ function Resolve-CutscenePredicateOpcode([string]$nativeOpcode) {
     }
 }
 
+function Resolve-CutsceneRandomBits([string[]]$operands, [string]$where) {
+    # script_commands.s $93 stores the low address byte, then an immediate mask.
+    if ($operands.Count -ne 2 -or $operands[1] -notmatch '^\$[0-9a-f]{2}$') {
+        throw "$where getrandombits expects a destination and a byte mask."
+    }
+    $address = switch -Regex ($operands[0]) {
+        '^Interaction\.textID$' { '72' }
+        '^Interaction\.var3d$' { '7d' }
+        '^\$[4-7][0-9a-f]$' { $operands[0].Substring(1) }
+        default { throw "$where unsupported getrandombits destination '$($operands[0])'." }
+    }
+    return @{ Arg0=$address; Arg1=$operands[1].Substring(1) }
+}
+
 function ConvertTo-NpcProgramRows {
     param([string[]]$sourceRows, [string]$actor, [hashtable]$texts, [hashtable]$animations = @{}, [hashtable]$symbols = @{},
         [hashtable]$sourceBindings=@{}, [hashtable]$memoryBindings=@{}, [bool]$yieldOnJump=$false,
@@ -69,7 +83,12 @@ function ConvertTo-NpcProgramRows {
                     $opcode = if ($c.Opcode -ne 'jumprandom' -and $yieldOnMemoryJumpTable) { 'jumptablememoryyield' } else { 'jumptablememory' }
                     $binding=@{Opcode=$opcode;Payload=($selector+'|'+($indices -join ','))}
                 }
-                { $_ -in @('asm15','writeobjectbyte','getrandombits','addobjectbyte') } {
+                { $_ -in @('asm15','writeobjectbyte','addobjectbyte') } {
+                    if ($actor -eq 'Family' -and $c.Opcode -eq 'writeobjectbyte' -and
+                        $c.Operands -match '^Interaction\.textID\+1,\s*>TX_([0-9a-f]{2})[0-9a-f]{2}$') {
+                        $binding=@{Opcode='writeobjectbyte';Actor=$actor;Arg0='73';Arg1=$Matches[1]}
+                        break
+                    }
                     $payload = if ($actor -eq 'Family') { $c.Opcode+' '+$c.Operands } else { $c.Operands }
                     $binding=@{Opcode='native';Payload=$payload}
                 }
@@ -234,6 +253,10 @@ function ConvertTo-CutsceneCommandRows {
                     if (-not $animations.ContainsKey($direction)) { throw "$where unbound movement animation $direction." }
                     $opcode = 'move'; $arg0 = ($direction * 8).ToString('x2')
                     $arg1 = (& $number $operands[0]).ToString('x2'); $payload = $animations[$direction]
+                }
+                'getrandombits' {
+                    $bytes = Resolve-CutsceneRandomBits $operands $where
+                    $commandActor = $actor; $arg0 = $bytes.Arg0; $arg1 = $bytes.Arg1
                 }
                 { $_ -in @('giveitem','writeobjectbyte') } {
                     & $arity 2

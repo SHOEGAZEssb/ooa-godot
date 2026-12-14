@@ -566,6 +566,13 @@ internal sealed class CutsceneCommandRunner(ICutsceneCommandHost host, NativeInt
                 _jumpActor = null;
                 return CommandResult.Yield;
 
+            case CutsceneGetRandomBitsCommand random:
+                // scriptCmd_getRandomBits ($93) ends with AND, clearing carry even for a zero result.
+                int bits = host.ScriptRandom.Next().Value & random.Mask;
+                if (nativeState is null) _objectBytes[(random.Actor, random.Address)] = bits;
+                host.WriteObjectByte(random.Actor, random.Address, bits);
+                return CommandResult.Yield;
+
             case CutsceneWriteObjectByteCommand write:
                 if (nativeState is null) _objectBytes[(write.Actor, write.Address)] = write.Value;
                 host.WriteObjectByte(write.Actor, write.Address, write.Value);

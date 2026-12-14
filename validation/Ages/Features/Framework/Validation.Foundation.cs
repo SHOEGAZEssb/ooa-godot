@@ -385,7 +385,8 @@ public sealed partial class ValidationRoot
         IReadOnlyList<CutsceneCommandSchemaEntry> entries =
             CutsceneCommandSchema.Entries;
         FailIf(
-            entries.Count != 61 ||
+            entries.Count != 62 ||
+            entries.Count(entry => entry.CommandType == typeof(CutsceneGetRandomBitsCommand)) != 1 ||
             entries.Count(entry => entry.CommandType == typeof(CutsceneEnterGenericNpcCommand)) != 1 ||
             entries.Select(entry => entry.CommandType)
                 .Distinct()
@@ -397,7 +398,7 @@ public sealed partial class ValidationRoot
             entries.Count(entry =>
                 entry.CommandType == typeof(CutsceneCheckTextCommand)) != 1,
             "The cutscene command schema no longer declares exactly one entry " +
-            "for each of the 61 typed command records.");
+            "for each of the 62 typed command records.");
 
         var source = new CutsceneCommandSource(
             "validation/command-schema.tsv",

@@ -199,6 +199,8 @@ internal static class CutsceneCommandCatalog
                 Decimal(path, physicalLine, "arg0", arg0),
                 Hex(path, physicalLine, "arg1", arg1),
                 Hex(path, physicalLine, "payload", payload)),
+            "getrandombits" => new CutsceneGetRandomBitsCommand(
+                source, Required(path, physicalLine, "actor", actor), row.HexByte(6), row.HexByte(7)),
             "writeobjectbyte" => new CutsceneWriteObjectByteCommand(
                 source,
                 Required(path, physicalLine, "actor", actor),
@@ -923,6 +925,16 @@ internal sealed record CutsceneGiveItemCommand(
     : CutsceneCommand(Source)
 {
     internal const int SuccessDelay = 3;
+}
+
+internal sealed record CutsceneGetRandomBitsCommand(
+    CutsceneCommandSource Source,
+    string Actor,
+    int Address,
+    int Mask)
+    : CutsceneCommand(Source)
+{
+    public CutsceneActorId ActorId { get; } = new(Actor);
 }
 
 internal sealed record CutsceneWriteObjectByteCommand(

@@ -13,8 +13,10 @@ internal sealed class FamilyNpcScriptHost : NpcInteractionCommandHost
     private int _var3a;
     private int _var3b;
     private int _var3c;
-    private int _loadedTextId;
+    private const int TextIdOffset = 0x72;
+    private int _unboundTextId;
     private readonly Func<bool> _openNameEntry;
+    internal int LoadedTextId => _npc.NativeState?.Word(TextIdOffset) ?? _unboundTextId;
 
     internal FamilyNpcScriptHost(NpcCharacter npc, FamilyNpcScriptDatabase data,
         RoomSession rooms, RoomEntityManager entities, DialogueBox dialogue,
@@ -59,11 +61,21 @@ internal sealed class FamilyNpcScriptHost : NpcInteractionCommandHost
     public override void SetActorTextId(string actor, int textId, string message)
     {
         base.SetActorTextId(actor, textId, message);
-        _loadedTextId = textId;
+        if (_npc.NativeState is null) _unboundTextId = textId;
+    }
+
+    public override void WriteObjectByte(string actor, int address, int value)
+    {
+        _ = RequireActor(actor);
+        if (address != TextIdOffset && address != TextIdOffset + 1)
+            throw UnsupportedCommand($"write family byte ${address:x2}");
+        if (_npc.NativeState is { } state) state[address] = value;
+        else if (address == TextIdOffset) _unboundTextId = (_unboundTextId & 0xff00) | value;
+        else _unboundTextId = (_unboundTextId & 0xff) | (value << 8);
     }
 
     public override void ShowLoadedText() =>
-        ShowText(_loadedTextId, _data.Text(_loadedTextId));
+        ShowText(LoadedTextId, _data.Text(LoadedTextId));
 
     public override void SetActorAnimation(string actor, int animation,
         string encodedAnimation)
@@ -98,23 +110,13 @@ internal sealed class FamilyNpcScriptHost : NpcInteractionCommandHost
         {
             case "asm15": RunAsm(args); break;
             case "writeobjectbyte":
-                if (args.Length != 2) throw UnsupportedCommand(handler);
-                if (args[0] == "Interaction.var3a") _var3a = Hex(args[1]);
-                else if (args[0] == "Interaction.textID+1")
-                    _loadedTextId = (_loadedTextId & 0xff) | (TextByte(args[1]) << 8);
-                else throw UnsupportedCommand(handler);
-                break;
-            case "getrandombits":
-                if (args.Length != 2 || args[0] != "Interaction.textID")
-                    throw UnsupportedCommand(handler);
-                _loadedTextId = (_loadedTextId & 0xff00) |
-                    (Entities.NextRandomValue() & Hex(args[1]));
+                if (args.Length != 2 || args[0] != "Interaction.var3a") throw UnsupportedCommand(handler);
+                _var3a = Hex(args[1]);
                 break;
             case "addobjectbyte":
                 if (args.Length != 2 || args[0] != "Interaction.textID")
                     throw UnsupportedCommand(handler);
-                _loadedTextId = (_loadedTextId & 0xff00) |
-                    ((_loadedTextId + TextByte(args[1])) & 0xff);
+                WriteObjectByte("Family", TextIdOffset, (LoadedTextId + TextByte(args[1])) & 0xff);
                 break;
             default: throw UnsupportedCommand(handler);
         }

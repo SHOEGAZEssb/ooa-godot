@@ -121,6 +121,11 @@ a second generic "dialogue is open" check must not override it. Object-category
 eligibility remains separate, so this does not unfreeze initialized ordinary
 NPCs that the native object dispatcher still skips.
 
+For `getrandombits` ($93), the runner draws once from the room RNG, applies the
+immediate mask, and writes the result through the actor's byte binding. The
+command yields even when the result is zero. The next eligible interpreter
+call can consume that byte.
+
 When a native script operation writes counter1, the host can preload the
 runner's native counter. It decrements only on eligible script updates and
 resumes dispatch on its zero update. In both games, `giveitem` ($de) consumes

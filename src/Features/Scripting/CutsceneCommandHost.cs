@@ -75,6 +75,7 @@ internal abstract class CutsceneCommandHost : ICutsceneCommandHost
         throw UnsupportedCommand($"set actor '{actor}' Z");
     public virtual void SetActorVisible(string actor, bool visible) =>
         throw UnsupportedCommand($"set actor '{actor}' visible={visible}");
+    public virtual OracleRandom ScriptRandom => throw UnsupportedCommand("access the room RNG");
     public virtual void WriteObjectByte(string actor, int address, int value) =>
         throw UnsupportedCommand($"write actor '{actor}'.${address:x2}=${value:x2}");
     public virtual Vector2 GetActorPosition(CutsceneActorId actor) =>

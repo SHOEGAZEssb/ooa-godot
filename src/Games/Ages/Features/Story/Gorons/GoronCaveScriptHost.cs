@@ -175,6 +175,13 @@ internal sealed class GoronCaveScriptHost : RoomCutsceneCommandHost
         }
     }
     public override bool HasActorBinding(CutsceneActorId actor) => actor.Value == "Goron";
+    public override void WriteObjectByte(string actor, int address, int value)
+    {
+        const int var3d = 0x7d;
+        if (actor != "Goron" || address != var3d)
+            throw UnsupportedCommand($"write {actor} byte ${address:x2}");
+        _var3d = value;
+    }
     public override void SetInputEnabled(bool enabled)
     {
         base.SetInputEnabled(enabled);
@@ -334,9 +341,6 @@ internal sealed class GoronCaveScriptHost : RoomCutsceneCommandHost
                 int hits=Wram.ReadWramByte(0xcfde); Wram.SetWramByte(AgesWramAddress.wTextNumberSubstitution,(byte)((hits/10)*16+hits%10)); Wram.SetWramByte(0xcba9,0); return;
             case "goron_targetCarts_checkHitAllTargets": _zero=Wram.ReadWramByte(0xcfde)==12; return;
             case "goron_targetCarts_checkHit9OrMoreTargets": _carry=Wram.ReadWramByte(0xcfde)>=9; return;
-            case "Random:Interaction.var3d":
-                if(arg!=1) throw UnsupportedCommand(handler);
-                _var3d=Context.Entities.NextRandomValue()&arg; return;
             case "goron_bigBang_spawnPrize":
                 int prize=RoomFlagSet(0x20)?new[]{1,1,1,2,2,2,2,2,2,2,2,2,2,3,3,4}[Context.Entities.NextRandomValue()&15]:0;
                 if(prize==4) prize+=Context.Entities.NextRandomValue()&1;

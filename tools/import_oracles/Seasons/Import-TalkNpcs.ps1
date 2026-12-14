@@ -338,7 +338,6 @@ foreach($row in $programRows | Select-Object -Skip 1){
         'setsubstate'{$binding=@{Opcode='nativeyield';Payload=($op+' '+$operands)}}
         'spawninteraction'{$binding=@{Opcode='nativeyield';Payload=($op+' '+$operands)}}
         'setcounter1'{$binding=@{Opcode='nativeyield';Payload=($op+' '+$operands)}}
-        'getrandombits'{$binding=@{Opcode='nativeyield';Payload=($op+' '+$operands)}}
         {$_ -in @('setangleandanimation','settilehere')}{$binding=@{Opcode='native';Payload=($op+' '+$operands)}}
         'checkflagset'{$binding=@{Opcode='gate';Payload=('flagset '+$operands)}}
         'checkpalettefadedone'{$binding=@{Opcode='gate';Payload='PaletteDone'}}
