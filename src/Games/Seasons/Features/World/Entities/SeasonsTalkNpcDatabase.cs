@@ -71,6 +71,7 @@ internal sealed class SeasonsTalkNpcDatabase
         0x26 => subid==1,
         SeasonsInteractionId.Holly => subid == 0,
         SeasonsInteractionId.MrsRuul => subid == 0,
+        SeasonsInteractionId.LinkedFountainLady => subid == 0,
         0x27 => subid is >= 0 and <= 2,
         0xe5 => subid is 0 or 1,
         0x8d => subid is >= 0 and <= 3,

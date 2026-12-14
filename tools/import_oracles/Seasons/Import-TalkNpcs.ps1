@@ -34,6 +34,13 @@ foreach($script in ($smelterScripts+$secretScripts)){[void]$scripts.Add($script)
 [void]$scripts.Add('script710b')
 [void]$scripts.Add('makuTreeScript_gateHit')
 [void]$scripts.Add('gnarledKeyholeScript')
+$fountain = Npc-Symbol 'interactionCoded8@state0' 0xd8
+if ([Convert]::ToHexString($bytes[$fountain..($fountain+29)]) -notmatch '^CD....CA....3E18CD....CA....CD....CD....2E7E360121(?<script>....)CD....$' -or
+    (Npc-Physical (Read-NpcWord ($fountain+25)) $scriptBankBase) -ne $seasonsSymbols['linkedGameNpcScript']) {
+    throw 'linkedFountainLady.s: expected linked and Gnarled Key gates, Fairy secret $01 and linkedGameNpcScript.'
+}
+[void]$scripts.Add('linkedGameNpcScript')
+$selectors.Add("d8`t00`t0`tlinkedGameNpcScript`tobject_code/seasons/interactions/linkedFountainLady.s")
 foreach ($name in 'shopkeeperScript_notOpenYet','shopkeeperScript_lynnaShopWelcome','shopkeeperScript_boughtEverything',
     'shopkeeperScript_purchaseItem','shopkeeperScript_blockLinkAccess','shopkeeperSubid2Script_stopLink') {
     [void]$scripts.Add($name)
@@ -201,6 +208,7 @@ foreach($spec in @(@(0,@('treasure/-/-/40/0')),@(0,@('essence/-/-/fc/0')),
     $alternative++
 }
 Add-NpcVisibility 0xb8 4 0 @("$linked/1",'global/-/-/13/1') 'ambi.s:func_740a'
+Add-NpcVisibility 0xd8 0 0 @("$linked/1",'global/-/-/18/1') 'linkedFountainLady.s:interactionCoded8@state0'
 Write-GeneratedTable((Join-Path $root 'objects/npc_visibility.tsv'),$visibility)
 $texts=[Collections.Generic.List[string]]::new();$texts.Add("# id`tmessage-base64`tsource")
 $tutorialTextAddress=Npc-Symbol 'interactionCoded0@tutorialTextToShow' 0xd0
@@ -221,7 +229,7 @@ foreach ($id in $shopTexts) {
 }
 $marketMessages = Npc-Symbol 'interactionCode81@table_78b1' 0x81
 $marketTexts = @($bytes[$marketMessages..($marketMessages+14)] | Where-Object { $_ -ne 0 } | ForEach-Object { [int]$_ } | Sort-Object -Unique)
-foreach($id in @((0x0100..0x0115)+(0x1700..0x1739)+(0x3200..0x3213)+$rickyTutorialTexts+@(($marketTexts+$shopTexts) | Sort-Object -Unique)+(0x2b00..0x2b12)+@(0x0609,0x3300,0x3301,0x3302,0x3700,0x3019,0x301a,0x3020,0x3025,0x3026,0x303d))){
+foreach($id in @((0x0100..0x0115)+(0x1700..0x1739)+(0x5306..0x530b)+(0x3200..0x3213)+$rickyTutorialTexts+@(($marketTexts+$shopTexts) | Sort-Object -Unique)+(0x2b00..0x2b12)+@(0x0609,0x3300,0x3301,0x3302,0x3700,0x3019,0x301a,0x3020,0x3025,0x3026,0x303d))){
     if (!$seasonNpcTexts.ContainsKey($id)) { throw ('Missing NPC text TX_{0:x4}.' -f $id) }
     $texts.Add("$($id.ToString('x4'))`t$([Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($seasonNpcTexts[$id])))`ttext/seasons/text.yaml")
 }
@@ -389,7 +397,7 @@ $animationLabels=@{}
 foreach($name in @($presentation.Definitions.Keys | Sort-Object)){
     if($seasonsSymbols.ContainsKey($name)){$animationLabels[$seasonsSymbols[$name]]=$name}
 }
-foreach($id in @(0x25,0x26,0x27,0x28,0x29,0x2a,0x2b,0x2d,0x2e,0x30,0x31,0x32,0x33,0x35,0x36,0x37,0x38,0x39,0x3b,0x3c,0x3d,0x3e,0x40,0x42,0x44,0x46,0x47,0x4b,0x4c,0x4e,0x50,0x53,0x6a,0x6b,0x6c,0x6f,0x70,0x71,0x72,0x80,0x81,0x82,0x83,0x84,0x87,0x89,0x8a,0x8b,0x8d,0x8e,0x93,0x99,0x9c,0x9d,0xa5,0xb1,0xb8,0xc2,0xc8,0xc9,0xd6,0xe1,0xe5,0xe6)){
+foreach($id in @(0x25,0x26,0x27,0x28,0x29,0x2a,0x2b,0x2d,0x2e,0x30,0x31,0x32,0x33,0x35,0x36,0x37,0x38,0x39,0x3b,0x3c,0x3d,0x3e,0x40,0x42,0x44,0x46,0x47,0x4b,0x4c,0x4e,0x50,0x53,0x6a,0x6b,0x6c,0x6f,0x70,0x71,0x72,0x80,0x81,0x82,0x83,0x84,0x87,0x89,0x8a,0x8b,0x8d,0x8e,0x93,0x99,0x9c,0x9d,0xa5,0xb1,0xb8,0xc2,0xc8,0xc9,0xd6,0xd8,0xe1,0xe5,0xe6)){
     $hex=$id.ToString('x2')
     $entry=@(Read-AssemblyMacroInvocations $dataPath '' 'm_InteractionData' | Where-Object Comment -eq "`$$hex")
     if($entry.Count -ne 1){throw "NPC `$$hex has no unique graphics data."}

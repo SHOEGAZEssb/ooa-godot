@@ -374,7 +374,8 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
             static (factory, row, _) => factory.CreateOpeningActor(row),
         { Id: InteractionId.BipinBlossomFamilySpawner, SubId: 0 or 1 } =>
             static (factory, row, room) => new SeasonsFamilySpawner(factory.Session, factory.TalkNpcs, row, room),
-        { Id: SeasonsInteractionId.MiscStaticObjects, SubId: SeasonsStaticDecoration.FamilyHouse or >= 0x0a and <= 0x0d } =>
+        { Id: SeasonsInteractionId.MiscStaticObjects, SubId: SeasonsStaticDecoration.FamilyHouse or
+            SeasonsStaticDecoration.FountainBase or SeasonsStaticDecoration.FountainSpray or >= 0x0a and <= 0x0d } =>
             static (factory, row, room) => new SeasonsStaticDecoration(factory.Session, factory.TalkNpcs, row, room),
         { Id: SeasonsInteractionId.GnarledKeyhole } =>
             static (factory, row, _) => new SeasonsGnarledKeyholeRoomEntity(factory.Session, factory.TalkNpcs, row),

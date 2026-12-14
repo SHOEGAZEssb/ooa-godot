@@ -13,8 +13,8 @@
 
 | Inventory | R | P | M | D | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Interaction IDs `$00-$e7` | 51 | 72 | 102 | 7 | 232 |
-| Expanded placed interaction contexts | 405 | 10 | 620 | 0 | 1035 |
+| Interaction IDs `$00-$e7` | 52 | 72 | 101 | 7 | 232 |
+| Expanded placed interaction contexts | 408 | 10 | 617 | 0 | 1035 |
 
 | Source placement inventory | Count |
 | --- | ---: |
@@ -107,7 +107,7 @@
 | `$49` | [syrupCucco](../../external/oracles-disasm/object_code/common/interactions/syrupCucco.s) | `$80` | — | — | 0 | M | — |
 | `$4a` | [introSprites1](../../external/oracles-disasm/object_code/common/interactions/introSprites1.s) | — | — | — | 5 | P | Attract temple Triforce, glow and tree branches |
 | `$4b` | [d1RisingStones](../../external/oracles-disasm/object_code/seasons/interactions/d1RisingStones.s) | — | — | — | 2 | P | Gnarled entrance dust and stones `$00/$01`; `$02` producer missing |
-| `$4c` | [miscStatusObjects](../../external/oracles-disasm/object_code/seasons/interactions/miscStatusObjects.s) | `$00-$03, $07-$0d` | `$07-$08` | `$09` | 2 | P | Family house `$01` and Rod room statues `$0a–$0d` |
+| `$4c` | [miscStatusObjects](../../external/oracles-disasm/object_code/seasons/interactions/miscStatusObjects.s) | `$00-$03, $07-$0d` | `$07-$08` | `$09` | 2 | P | Family house `$01`, fountain layers `$07–$08` and Rod room statues `$0a–$0d` |
 | `$4d` | [pirateSkull](../../external/oracles-disasm/object_code/seasons/interactions/pirateSkull.s) | `$00-$01` | — | — | 2 | M | — |
 | `$4e` | [dinDancingEvent](../../external/oracles-disasm/object_code/seasons/interactions/dinDancingEvent.s) | `$0a-$0b` | `$00-$06, $08-$09` | — | 1 | P | Standard opening `$00–$07/$0b` and finished-game dialogue `$0a` |
 | `$4f` | [dinImprisonedEvent](../../external/oracles-disasm/object_code/seasons/interactions/dinImprisonedEvent.s) | — | — | — | 6 | R | Imprisonment `$00–$04` and post-Maku Seed taunt `$05` |
@@ -247,7 +247,7 @@
 | `$d5` | [greatFairy](../../external/oracles-disasm/object_code/seasons/interactions/greatFairy.s) | `$00-$01` | — | — | 0 | M | — |
 | `$d6` | [dekuScrub](../../external/oracles-disasm/object_code/seasons/interactions/dekuScrub.s) | `$00-$02` | — | — | 0 | R | Three companion-cave Scrubs, password and satchel upgrade |
 | `$d7` | [d7](../../external/oracles-disasm/object_code/seasons/interactions/d7.s) | — | — | — | 0 | D | — |
-| `$d8` | [linkedFountainLady](../../external/oracles-disasm/object_code/seasons/interactions/linkedFountainLady.s) | `$00` | — | — | 0 | M | — |
+| `$d8` | [linkedFountainLady](../../external/oracles-disasm/object_code/seasons/interactions/linkedFountainLady.s) | `$00` | — | — | 0 | R | Linked game after Gnarled Key, Fairy secret |
 | `$d9` | [faroreGiveItem](../../external/oracles-disasm/object_code/common/interactions/faroreGiveItem.s) | — | — | — | 1 | M | — |
 | `$da` | [zeldaApproachTrigger](../../external/oracles-disasm/object_code/common/interactions/zeldaApproachTrigger.s) | `$00` | — | — | 0 | M | — |
 | `$db` | [linkedSecredGivers](../../external/oracles-disasm/object_code/seasons/interactions/linkedSecredGivers.s) | `$00-$02` | — | — | 0 | M | — |
@@ -387,7 +387,7 @@
 | `0:e2` | [M] `$74:$04/v$00` 74<br>[M] `$b2:$02/v$00` shipPiratian<br>[R] `$b1:$10/v$00` shipPiratian |
 | `0:e4` | [M] `$90:$02/v$00` jewelHelper |
 | `0:e6` | [R] `$2d:$82/v$00` miscNpcs |
-| `0:e7` | [R] `$3d:$80/v$00` miscNpcs<br>[M] `$d8:$00/v$00` linkedFountainLady<br>[M] `$4c:$07/v$00` miscStatusObjects<br>[M] `$4c:$08/v$00` miscStatusObjects |
+| `0:e7` | [R] `$3d:$80/v$00` miscNpcs<br>[R] `$d8:$00/v$00` linkedFountainLady<br>[R] `$4c:$07/v$00` miscStatusObjects<br>[R] `$4c:$08/v$00` miscStatusObjects |
 | `0:e9` | [R] `$27:$00/v$00` sokra<br>[R] `$37:$83/v$00` miscNpcs<br>[R] `$80:$01/v$00` fickleOldMan<br>[M] `$6b:$0b/v$00` miscellaneous1<br>[M] `$6b:$0b/v$00` miscellaneous1<br>[R] `$3e:$00/v$00` miscBoyNpcs<br>[R] `$3e:$01/v$00` miscBoyNpcs<br>[R] `$3e:$03/v$00` miscBoyNpcs<br>[R] `$3e:$12/v$00` miscBoyNpcs<br>[R] `$3e:$13/v$00` miscBoyNpcs<br>[M] `$c4:$00/v$00` zeldaVillagersRoom |
 | `0:ea` | [M] `$98:$00/v$00` woodenTunnel |
 | `0:ec` | [M] `$c7:$bc/v$00` createObjectAtEachTileindex |

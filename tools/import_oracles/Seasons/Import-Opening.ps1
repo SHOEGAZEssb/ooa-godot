@@ -216,6 +216,10 @@ Write-GeneratedTable((Join-Path $seasonDestination 'effects/link_terrain_effects
 $seedHeader = Read-SeasonHeader $seasonHeaders 'PALH_SEASONS_ab' 'PaletteHeader'
 if ($seedHeader -notmatch 'm_PaletteHeaderSpr\s+7,\s*1,\s*(\w+)') { throw 'Maku Seed palette header $ab lost its sprite slot.' }
 Write-GeneratedBytes((Join-Path $seasonDestination 'npcs/maku-seed-palette.bin'), [byte[]](Read-PaletteBytes $Matches[1] 4 $seasonPalettes))
+if ((Read-SeasonHeader $seasonHeaders 'PALH_SEASONS_9b' 'PaletteHeader') -notmatch 'm_PaletteHeaderSpr\s+6,\s*1,\s*(\w+)') {
+    throw 'miscStatusObjects.s: fountain palette header $9b lost OBJ palette 6.'
+}
+Write-GeneratedBytes((Join-Path $seasonDestination 'npcs/fountain-palette.bin'), [byte[]](Read-PaletteBytes $Matches[1] 4 $seasonPalettes))
 if ((Read-SeasonHeader $seasonHeaders 'PALH_SEASONS_86' 'PaletteHeader') -notmatch 'm_PaletteHeaderSpr\s+6,\s*1,\s*\$deb0') {
     throw 'Deku Scrub palette header $86 must copy base tileset BG palette 6 to OBJ palette 6.'
 }

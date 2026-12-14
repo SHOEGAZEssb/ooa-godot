@@ -4,10 +4,10 @@
 
 | Status | Records | Meaning |
 | --- | --- | --- |
-| **I** | 215 | Implemented for this record; traced production path and named regression. |
+| **I** | 216 | Implemented for this record; traced production path and named regression. |
 | **P** | 4 | Partial; a native branch, dependency or verification is missing. |
 | **D** | 0 | Deliberately suppressed in production. |
-| **M** | 87 | No production route for this placement. |
+| **M** | 86 | No production route for this placement. |
 | **Total** | **306** | 150 rooms and 265 unique ID/subid keys |
 
 ## Implementation classifications
@@ -15,10 +15,10 @@
 | Classification | Positioned/state-derived rows | Family variants | Total |
 | --- | ---: | ---: | ---: |
 | Ordinary NPC adapter | 32 | 0 | 32 |
-| Specialized native interaction | 176 | 72 | 248 |
+| Specialized native interaction | 177 | 72 | 249 |
 | Event-owned actor | 11 | 0 | 11 |
 | Deliberately unsupported | 0 | 0 | 0 |
-| No production owner | 87 | 0 | 87 |
+| No production owner | 86 | 0 | 86 |
 | **Total** | **306** | **72** | **378** |
 
 ## Bipin and Blossom family variants
@@ -60,7 +60,7 @@
 | `0:da` | [M] `$58:$00/v$00` guruguru<br>[M] `$bc:$04/v$00` bc_bd_be |
 | `0:e2` | [I] `$b1:$10/v$00` shipPiratian |
 | `0:e6` | [I] `$2d:$82/v$00` miscNpcs (ordinary) |
-| `0:e7` | [I] `$3d:$80/v$00` miscNpcs (ordinary)<br>[M] `$d8:$00/v$00` linkedFountainLady |
+| `0:e7` | [I] `$3d:$80/v$00` miscNpcs (ordinary)<br>[I] `$d8:$00/v$00` linkedFountainLady |
 | `0:e9` | [I] `$27:$00/v$00` sokra<br>[I] `$37:$83/v$00` miscNpcs (ordinary)<br>[I] `$80:$01/v$00` fickleOldMan<br>[I] `$3e:$00/v$00` miscBoyNpcs<br>[I] `$3e:$01/v$00` miscBoyNpcs<br>[I] `$3e:$03/v$00` miscBoyNpcs<br>[I] `$3e:$12/v$00` miscBoyNpcs<br>[I] `$3e:$13/v$00` miscBoyNpcs |
 | `0:f2` | [I] `$b1:$11/v$00` shipPiratian |
 | `0:f6` | [I] `$3e:$02/v$00` miscBoyNpcs |

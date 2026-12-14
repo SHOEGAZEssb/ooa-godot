@@ -77,9 +77,15 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
         _selectedState = _source.Id == 0x3e ? SeasonsNpcStoryState.HoronStage(_session.Save,_session.Memory) : 0;
         Entity.SetScriptVisible(true);
         Entity.ZIndex=id==0xb8?ObjectDrawPriority.FixedHighPriorityZIndex:ObjectDrawPriority.BehindLinkZIndex;
-        Script = _source is { Id: 0x40, SubId: 7 }
+        Script = _source is { Id: 0x40, SubId: 7 } or { Id: SeasonsInteractionId.LinkedFountainLady }
             ? new SeasonsUpgradeSecretScriptHost(this, _session, _data, selected.Script)
             : new SeasonsTalkNpcScriptHost(this, _session, _data, selected.Script);
+        if (id == SeasonsInteractionId.LinkedFountainLady)
+        {
+            const int fairySecret = 1;
+            WriteByte(SeasonsUpgradeSecretScriptHost.SecretIndex, fairySecret);
+            return true; // linkedFountainLady.s falls through to the script and interactionAnimateAsNpc.
+        }
         if (id == SeasonsInteractionId.Holly)
         {
             WriteByte(0x5a, 0xc2);
