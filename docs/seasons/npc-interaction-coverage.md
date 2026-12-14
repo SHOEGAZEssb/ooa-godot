@@ -4,10 +4,10 @@
 
 | Status | Records | Meaning |
 | --- | --- | --- |
-| **I** | 217 | Implemented for this record; traced production path and named regression. |
+| **I** | 218 | Implemented for this record; traced production path and named regression. |
 | **P** | 4 | Partial; a native branch, dependency or verification is missing. |
 | **D** | 0 | Deliberately suppressed in production. |
-| **M** | 85 | No production route for this placement. |
+| **M** | 84 | No production route for this placement. |
 | **Total** | **306** | 150 rooms and 265 unique ID/subid keys |
 
 ## Implementation classifications
@@ -15,10 +15,10 @@
 | Classification | Positioned/state-derived rows | Family variants | Total |
 | --- | ---: | ---: | ---: |
 | Ordinary NPC adapter | 33 | 0 | 33 |
-| Specialized native interaction | 177 | 72 | 249 |
+| Specialized native interaction | 178 | 72 | 250 |
 | Event-owned actor | 11 | 0 | 11 |
 | Deliberately unsupported | 0 | 0 | 0 |
-| No production owner | 85 | 0 | 85 |
+| No production owner | 84 | 0 | 84 |
 | **Total** | **306** | **72** | **378** |
 
 ## Bipin and Blossom family variants
@@ -159,7 +159,7 @@
 | `5:02` | [M] `$99:$01/v$00` oldManWithRupees |
 | `5:03` | [I] `$99:$02/v$00` oldManWithRupees |
 | `5:04` | [M] `$99:$03/v$00` oldManWithRupees |
-| `5:05` | [M] `$99:$04/v$00` oldManWithRupees |
+| `5:05` | [I] `$99:$04/v$00` oldManWithRupees |
 | `5:06` | [I] `$99:$05/v$00` oldManWithRupees |
 | `5:07` | [I] `$99:$06/v$00` oldManWithRupees |
 | `5:08` | [I] `$99:$07/v$00` oldManWithRupees |

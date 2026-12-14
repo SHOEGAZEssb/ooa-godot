@@ -4,20 +4,21 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
-    private readonly record struct DoorRepairCave(byte Room, byte SubId, byte Exterior, byte Stairs,
-        Vector2 Approach, int Fee);
+    private readonly record struct OldManCave(byte Room, byte SubId, byte Exterior, byte Stairs,
+        Vector2 Approach, int RupeeChange);
 
     private async Task ValidateSeasonsOldManPaymentRom()
     {
         // warpSources.s, warpDestinations.s and scriptHelper.s:oldMan_rupeeValues.
-        DoorRepairCave[] caves =
+        OldManCave[] caves =
         [
-            new(0x06, 0x05, 0x02, 0x18, Vector2.Up, 200),
-            new(0x07, 0x06, 0x8f, 0x32, Vector2.Up, 50),
-            new(0x08, 0x07, 0xa4, 0x56, Vector2.Right, 100)
+            new(0x05, 0x04, 0xf9, 0x62, Vector2.Down, 100),
+            new(0x06, 0x05, 0x02, 0x18, Vector2.Up, -200),
+            new(0x07, 0x06, 0x8f, 0x32, Vector2.Up, -50),
+            new(0x08, 0x07, 0xa4, 0x56, Vector2.Right, -100)
         ];
         foreach (var cave in caves)
-        foreach (int wallet in new[] { 0, 1, cave.Fee, 245 })
+        foreach (int wallet in cave.RupeeChange > 0 ? new[] { 0, 245, 950, 999 } : new[] { 0, 1, -cave.RupeeChange, 245 })
         foreach (bool batched in new[] { false, true })
         {
             var root = StartSeasonsAfterImpa(batched);
@@ -26,20 +27,40 @@ public sealed partial class ValidationRoot
         }
     }
 
-    private async Task CheckOldManPayment(FrontendValidationRoot root, bool batched, DoorRepairCave cave, int wallet)
+    private async Task CheckOldManPayment(FrontendValidationRoot root, bool batched, OldManCave cave, int wallet)
     {
         var s = root._seasonsGameplay!;
         var app = new ApplicationValidationFixture(root);
         var disk = root.FileSlotSnapshot(0, OracleGame.Seasons);
-        var (room, subId, exterior, stairs, approach, fee) = cave;
-        const int demand = 0x1f00, repeat = 0x1f01, broke = 0x1f02;
+        var (room, subId, exterior, stairs, approach, change) = cave;
+        bool gift = change > 0, completes = gift || wallet > 0;
+        const int demand = 0x1f00, paid = 0x1f01, broke = 0x1f02, offer = 0x1f03, claimed = 0x1f07;
+        int repeat = gift ? claimed : paid;
         const int walletAddress = 0xc6a5, displayed = 0xcbe6, group5Flags = 0xca00, paymentResult = 0x7f;
         int flags = group5Flags + room;
         string context = $"Seasons $5:{room:x2} INTERAC $99:${subId:x2}, wallet {wallet}, batched={batched}";
         Vector2 entrance = PackedPosition(stairs);
-        s.Save.SetRoomFlag(0, exterior, OracleSaveData.RoomFlag80);
+        s.Save.SetRoomFlag(0, exterior, OracleSaveData.RoomFlag80, !gift);
         s.DebugTravel(0, exterior);
         s.Link.WarpTo(entrance - approach * OracleRoomData.MetatileSize);
+        if (gift)
+        {
+            // $0:$f9 warpSource762b selects destination $8e only at the tree on $62.
+            FailIf(s.Room.GetPackedStorageMetatile(stairs) != 0xcb, $"{context}: missing burnable tree at $62.");
+            s.Inventory.GiveTreasure(TreasureId.SeedSatchel, 1);
+            s.Inventory.GiveTreasure(TreasureId.EmberSeeds, 8);
+            s.Inventory.SelectSatchelSeeds(0);
+            s.Inventory.EquipA(TreasureId.SeedSatchel);
+            s.Inventory.EquipB(0);
+            s.Link.Face(Vector2I.Down);
+            app.Step(1, Vector2.Zero, ["attack"], ["attack"]);
+            // The satchel child must land and finish burning before the tile breaks.
+            for (int i = 0; i < 120 && s.Entities.Entities<EmberSeedEffect>().Count != 0; i++)
+                app.Step(1, Vector2.Zero);
+            FailIf(!s.Save.HasRoomFlag(0, exterior, OracleSaveData.RoomFlag80),
+                $"{context}: expected stairs at $62 and flag $80 after the Ember Seed, got tile ${s.Room.GetPackedStorageMetatile(stairs):x2}, " +
+                $"seeds ${s.Inventory.EmberSeeds:x2}, Link {s.Link.Position}.");
+        }
         s.Inventory.AddRupees(wallet - s.Inventory.Rupees);
         s.StatusBar.SynchronizeRupees();
         s.Save.SetTextSpeed(4);
@@ -72,7 +93,7 @@ public sealed partial class ValidationRoot
         rom.AddNpc(1, 0x99, subId, 0, 0);
         for (int i = 0; i < 8; i++) rom.InitializeNpcInteractions();
         FailIf(!actor.Npc.Visible || actor.Npc.Position != new Vector2(rom[0xd14d], rom[0xd14b]) ||
-            actor.Npc.Record.SubId != rom[0xd142], $"{context}: placement differs from ROM initialization.");
+            actor.Npc.Record.SubId != rom[0xd142] || actor.ReadByte(0x73) != rom[0xd173], $"{context}: placement differs from ROM initialization.");
 
         int tick = 0;
         int? Step(bool press = false, bool talk = false)
@@ -88,6 +109,9 @@ public sealed partial class ValidationRoot
             FailIf(s.Save.ReadWramByte(walletAddress) != rom[walletAddress] || s.Save.ReadWramByte(walletAddress + 1) != rom[walletAddress + 1] ||
                 s.Memory.ReadField("wDisplayedRupees") != rom[displayed] || s.Memory.ReadField("wDisplayedRupees", 1) != rom[displayed + 1],
                 $"{context} +{tick}: wallet {s.Inventory.Rupees}/BCD${rom.Word(walletAddress):x4}, HUD {s.StatusBar.DisplayedRupees}/BCD${rom.Word(displayed):x4}.");
+            const int total = 0xc627; // wTotalRupeesCollected includes the full award even at the wallet cap.
+            FailIf(s.Save.ReadWramByte(total) != rom[total] || s.Save.ReadWramByte(total + 1) != rom[total + 1],
+                $"{context} +{tick}: total collected {s.Inventory.TotalRupeesCollected}/BCD${rom.Word(total):x4}.");
             FailIf(actor.ReadByte(paymentResult) != rom[0xd17f] || s.Save.GetRoomFlags(5, room) != rom[flags],
                 $"{context} +{tick}: var3f {actor.ReadByte(paymentResult)}/{rom[0xd17f]}, flags ${s.Save.GetRoomFlags(5, room):x2}/${rom[flags]:x2}.");
             return opened;
@@ -107,15 +131,15 @@ public sealed partial class ValidationRoot
             FailIf(s.Dialogue.IsOpen, $"{context}: TX_{text:x4} did not close.");
         }
 
-        await Message(demand, true);
-        if (wallet == 0) await Message(broke, false);
+        await Message(gift ? offer : demand, true);
+        if (!completes) await Message(broke, false);
         // allow one HUD update per rupee plus the script wait and flag/input handoff.
         const int paymentWait = 8, handoffUpdates = 2;
-        for (int i = 0; i < fee + paymentWait + handoffUpdates && actor.Script!.InputDisabled; i++) Step();
-        int balance = Math.Max(0, wallet - fee);
+        for (int i = 0; i < Math.Abs(change) + paymentWait + handoffUpdates && actor.Script!.InputDisabled; i++) Step();
+        int balance = Math.Clamp(wallet + change, 0, 999);
         FailIf(actor.Script!.InputDisabled || s.Inventory.Rupees != balance ||
-            s.Save.HasRoomFlag(5, room, OracleSaveData.RoomFlag40) != (wallet != 0),
-            $"{context}: expected balance {balance}, flag $40 only on payment and restored input.");
+            s.Save.HasRoomFlag(5, room, OracleSaveData.RoomFlag40) != completes,
+            $"{context}: expected balance {balance}, flag $40 on completion and restored input.");
         Step();
         await Message(repeat, true);
         Step();
@@ -126,9 +150,9 @@ public sealed partial class ValidationRoot
         Enter();
         app.Step(1, Vector2.Zero, ["attack"], ["attack"]);
         app.Step(4, Vector2.Zero, batched: batched);
-        FailIf(!s.Dialogue.IsOpen || s.Dialogue.SourceTextId != (wallet == 0 ? demand : repeat) ||
+        FailIf(!s.Dialogue.IsOpen || s.Dialogue.SourceTextId != (completes ? repeat : demand) ||
             s.Inventory.Rupees != balance || !root.FileSlotSnapshot(0, OracleGame.Seasons).SequenceEqual(disk),
-            $"{context}: re-entry must retry only an empty wallet and leave the file slot unchanged.");
+            $"{context}: re-entry must retry only an unpaid fee and leave the file slot unchanged.");
     }
 
     private static NativeNpcRoomEntity CaveOldMan(SeasonsGameplaySession session) =>

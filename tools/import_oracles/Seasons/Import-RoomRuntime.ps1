@@ -66,7 +66,7 @@ if (($nodes.Name -join ',') -ne 'obj_Interaction,obj_Part,obj_Pointer,obj_End' -
     throw "${label}: expected the timed bridge, pressure button and owl statue."
 }
 $rows.Add("4`te7`tobjects/seasons/mainData.s:$label")
-foreach ($room in @('03','06','07','08')) {
+foreach ($room in @('03','05','06','07','08')) {
     $label = "group5Map${room}ObjectData"
     $nodes = @(Read-AssemblyMacroInvocations $path $label)
     if ($nodes.Count -ne 3 -or $nodes[0].Name -ne 'obj_Interaction' -or
