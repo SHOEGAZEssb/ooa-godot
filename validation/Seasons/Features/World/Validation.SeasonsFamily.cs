@@ -48,7 +48,7 @@ public sealed partial class ValidationRoot
             var blossom = Actor(0x2b);
             Talk(blossom, 0x4400);
             s.Dialogue.Close();
-            Step(23);
+            Step(44);
             var menu = s.Menus!.KidName;
             FailIf(!menu.IsActive || menu.Screen is null || blossom.Script!.Counter != 30,
                 "Blossom must open MENU_KIDNAME and suspend her 30-update wait.");

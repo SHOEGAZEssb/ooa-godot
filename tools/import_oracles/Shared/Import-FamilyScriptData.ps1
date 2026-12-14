@@ -168,7 +168,9 @@ Write-GeneratedTable((Join-Path $root 'cutscenes\family_npc_animations.tsv'), $a
 $programTexts = @{}
 foreach ($id in $referencedTexts) { $programTexts[$id] = Resolve-FamilyText $id }
 $programAnimations = @{ 2=(Resolve-InteractionPresentation $presentation 0x28 2); 3=(Resolve-InteractionPresentation $presentation 0x28 3) }
-$normalized = @(ConvertTo-NpcProgramRows @($familyRows) 'Family' $programTexts $programAnimations $treasureIds)
+# Both address and object tables return through scriptFunc_jump. The target
+# runs on the following interaction update, including Blossom's name result.
+$normalized = @(ConvertTo-NpcProgramRows @($familyRows) 'Family' $programTexts $programAnimations $treasureIds -yieldOnMemoryJumpTable $true)
 Write-CutsceneGeneratedTable((Join-Path $root 'cutscenes\family_npc_scripts.tsv'), $normalized)
 
 # child.s supplies the moving child's animation bases, patrol waypoints and

@@ -39,14 +39,14 @@ public sealed partial class ValidationRoot
             ReturnFromMenu();
             FailIf(!_dialogue.ChoiceActive || !_dialogue.CurrentMessage.Contains("Pip", StringComparison.Ordinal),
                 "blossomScript0 must read result0 and show TX_4407 with its live candidate.");
-            _dialogue.SubmitChoiceForValidation(1); Step();
+            _dialogue.SubmitChoiceForValidation(1); Step(2);
             FailIf(!menu.IsActive || script.Counter != 30 || _saveData.ChildNamed,
                 "TX_4407 No must reopen MENU_KIDNAME and arm its native30-update wait.");
-            Step(22);
+            Step(43);
             FailIf(menu.Screen is not { EnteredName: "Pip", NameEntryPosition: 0 },
                 "Reopening MENU_KIDNAME must copy wKidName and reset the text-entry cursor to0.");
             Submit(); ReturnFromMenu();
-            _dialogue.SubmitChoiceForValidation(0); Step();
+            _dialogue.SubmitChoiceForValidation(0); Step(2);
             // P=$50, i=$69, p=$70: low nibbles sum9, status=(9%3)+1.
             FailIf(!_saveData.ChildNamed || _saveData.ReadField("wChildStatus") != 1 ||
                 _saveData.ReadField("wChildStage") != 0 || _saveData.ReadField("wNextChildStage") != 1 || script.Counter != 30,
@@ -105,7 +105,7 @@ public sealed partial class ValidationRoot
                 _dialogue.Close(); Step();
                 FailIf(!menu.IsActive || script.Counter != 30 || menu.Screen is not null,
                     "Blossom must request the shared menu and arm wait30 before its opening fade.");
-                Step(22);
+                Step(43);
                 FailIf(menu.Screen is null || script.Counter != 30 || _dialogue.IsOpen,
                     "Both menu fades must freeze the actor and retain the armed30-update wait.");
             }
@@ -122,6 +122,8 @@ public sealed partial class ValidationRoot
                 FailIf(menu.IsActive || script.Counter != 30, "The closing menu update must not also advance Blossom's wait.");
                 Step(29);
                 FailIf(_dialogue.IsOpen || script.Counter != 1, "Blossom resumed before its native post-menu wait boundary.");
+                Step();
+                FailIf(_dialogue.IsOpen, "The result jump must yield before the selected text.");
                 Step();
             }
             void Type(char character)

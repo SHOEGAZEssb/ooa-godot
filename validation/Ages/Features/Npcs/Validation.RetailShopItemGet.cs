@@ -42,9 +42,10 @@ public sealed partial class ValidationRoot
                 Vector2I offset=new[]{Vector2I.Up,Vector2I.Right,Vector2I.Left,Vector2I.Down}
                     .First(direction=>!_collision.Collides(keeper.Position+(Vector2)direction*(direction.X==0?14:20)));
                 Walk(new(80,58));Walk(keeper.Position+(Vector2)offset*(offset.X==0?14:20));_player.Face(-offset);PressA();
+                Step(2); // product table dispatch, then showtextnonexitable
                 FailIf(shop.Stage!=LynnaShopEventStage.PurchasePrompt || !_dialogue.IsOpen,
                     $"Retail keeper must offer the lifted product through the actual A-button interaction: Link{_player.Position}/{_player.FacingVector}, keeper{keeper.Position}, stage{shop.Stage}, held{item.Held}, text{_dialogue.CurrentMessage}.");
-                _dialogue.SubmitChoiceForValidation(0);Step(3);
+                _dialogue.SubmitChoiceForValidation(0);Step(5);
                 FailIf(shop.Stage!=LynnaShopEventStage.ItemText || !item.Purchasing || !_player.IsHoldingItemTwoHands ||
                     _inventory.Rupees!=989 || _runtimeState.ReadField("wDisabledObjects")!=0x81 || _runtimeState.ReadField("wMenuDisabled")!=0x80,
                     "All shopItemState3 purchases must enter state04/$01 behind native object/menu masks, including ordinary retail stock.");

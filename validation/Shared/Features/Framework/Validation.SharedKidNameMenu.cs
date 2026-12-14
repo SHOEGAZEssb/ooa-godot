@@ -18,7 +18,7 @@ public sealed partial class ValidationRoot
         save.CommitInventoryChange();
         Vector2 position = player.PrecisePosition;
         FailIf(!menu.Open(), $"{save.Game}: MENU_KIDNAME must use the active session's common lifecycle.");
-        Step(22);
+        Step(43);
         FailIf(menu.Screen is not { NameCursor: 0, NameEntryPosition: 0, EnteredName.Length: 0 } ||
             menu.Screen.AssetRoot != engine.Rooms.AssetRoot || !engine.Menus.Pause.IsLeased,
             $"{save.Game}: native kid-name entry must use the selected pack and zero both cursors.");

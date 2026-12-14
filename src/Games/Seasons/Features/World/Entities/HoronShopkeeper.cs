@@ -150,23 +150,7 @@ internal sealed class HoronShopkeeper : NativeNpcRoomEntity, IPlayerRestriction
         var item = stock.Single(slot => slot.Page == page).Item.Record;
         WriteByte(ItemPage, page);
         WriteByte(Product, item.SubId);
-        byte tooExpensive = (byte)(inventory.Rupees < item.Price ? 1 : 0);
-        _session.Memory.SetField("wShopHaveEnoughRupees", tooExpensive);
-        _session.Memory.SetField("wcbad", tooExpensive);
-        static byte Bcd(int value) => (byte)((value / 10 % 10 << 4) | value % 10);
-        _session.Memory.SetField("wTextNumberSubstitution", Bcd(item.Price));
-        _session.Memory.SetField("wTextNumberSubstitution", Bcd(item.Price / 100), 1);
-        bool full = item.SubId switch
-        {
-            HoronShopItem.Hearts => inventory.HealthQuarters == inventory.MaxHealthQuarters,
-            HoronShopItem.Bombs => inventory.Bombs == inventory.MaxBombs,
-            HoronShopItem.Shield or HoronShopItem.IronShield or HoronShopItem.MirrorShield =>
-                inventory.HasTreasure(TreasureId.Shield),
-            HoronShopItem.Flute => inventory.HasTreasure(TreasureId.Flute),
-            HoronShopItem.GashaSeed => false,
-            _ => throw new NotSupportedException($"shopkeeper.s: cannot sell $47:${item.SubId:x2}.")
-        };
-        WriteByte(AlreadyOwned, full ? 1 : 0);
+        WriteByte(AlreadyOwned, ShopRules.PreparePurchase(_session.Memory, inventory, item) ? 1 : 0);
         Load("shopkeeperScript_purchaseItem");
     }
 

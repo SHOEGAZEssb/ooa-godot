@@ -46,9 +46,14 @@ internal sealed partial class LynnaShopEvent : IRoomEntryEvent, IUpdatesDuringDi
     }
 
     public bool HasState => _stage != LynnaShopEventStage.Inactive;
-    public bool BlocksGameplay => _stage==LynnaShopEventStage.ItemText
-        ? _purchaseInput.LinkDisabled : HasState && _stage is not
-            (LynnaShopEventStage.Holding or LynnaShopEventStage.ChestSelection);
+    public bool BlocksGameplay => _stage switch
+    {
+        LynnaShopEventStage.Inactive or LynnaShopEventStage.Holding or
+            LynnaShopEventStage.ChestSelection => false,
+        LynnaShopEventStage.ItemText or LynnaShopEventStage.DropRejected or
+            LynnaShopEventStage.Restock => _purchaseInput.LinkDisabled,
+        _ => true
+    };
     public bool FreezesNonInteractionObjects => _stage!=LynnaShopEventStage.ItemText && BlocksGameplay;
     public bool MenusDisabled => _stage!=LynnaShopEventStage.ItemText && BlocksGameplay;
     internal LynnaShopEventStage Stage => _stage;
@@ -122,9 +127,15 @@ internal sealed partial class LynnaShopEvent : IRoomEntryEvent, IUpdatesDuringDi
                 _stage = LynnaShopEventStage.PurchaseRejected;
                 return true;
             }
-            _cannotBuy = !_database.Hidden && CannotBuy(_item.Record);
-            ShowChoice(_item.Record.PromptTextId, _item.Record.Price);
-            _stage = LynnaShopEventStage.PurchasePrompt;
+            if (_database.ShopkeeperSubId == 0)
+            {
+                _stage = LynnaShopEventStage.CounterPress;
+            }
+            else
+            {
+                ShowChoice(_item.Record.PromptTextId, _item.Record.Price);
+                _stage = LynnaShopEventStage.PurchasePrompt;
+            }
         }
         else
         {
@@ -155,14 +166,58 @@ internal sealed partial class LynnaShopEvent : IRoomEntryEvent, IUpdatesDuringDi
                     FinishShopkeeperTalk();
                 break;
 
-            case LynnaShopEventStage.PurchasePrompt:
-                if (DialogueClosed())
-                    ResolvePurchase(TakeChoice());
+            // The interaction pass follows Link's A-button probe. State 1 turns
+            // and locks Link, state 2 loads the script, then the product table yields.
+            case LynnaShopEventStage.CounterPress:
+                _purchaseInput.SetDisabledObjects(ShopFreeze);
+                _stage = LynnaShopEventStage.LoadOffer;
                 break;
-
+            case LynnaShopEventStage.LoadOffer:
+                _cannotBuy = ShopRules.PreparePurchase(ShopMemory, _context.Inventory, _item!.Record);
+                _stage = LynnaShopEventStage.SelectOffer;
+                break;
+            case LynnaShopEventStage.SelectOffer:
+                _stage = LynnaShopEventStage.ShowOffer;
+                break;
+            case LynnaShopEventStage.ShowOffer:
+                ShowChoice(_item!.Record.PromptTextId, _item.Record.Price, DialogueBox.NonExitableFlag);
+                _stage = LynnaShopEventStage.PurchasePrompt;
+                break;
+            case LynnaShopEventStage.PurchasePrompt when _database.ShopkeeperSubId != 0:
+                if (TakeChoice() != 0) ReturnHeldItem();
+                else if (_context.Inventory.Rupees < _item!.Record.Price)
+                {
+                    ShowText(0x0e06);
+                    _stage = LynnaShopEventStage.PurchaseRejected;
+                }
+                else CompleteSale();
+                break;
+            case LynnaShopEventStage.PurchasePrompt:
+            case LynnaShopEventStage.CheckPrice:
+            case LynnaShopEventStage.CheckCapacity:
+                AdvanceCheckout();
+                break;
+            case LynnaShopEventStage.NotEnoughRupees:
+                // shopkeeperCancelPurchase writes var3a, then enableallobjects yields.
+                _stage = LynnaShopEventStage.UnlockRejected;
+                break;
+            case LynnaShopEventStage.UnlockRejected:
+                _purchaseInput.SetDisabledObjects(0);
+                _stage = LynnaShopEventStage.DropRejected;
+                break;
+            case LynnaShopEventStage.DropRejected:
             case LynnaShopEventStage.PurchaseRejected:
-                if (DialogueClosed())
-                    ReturnHeldItem();
+                if (_database.ShopkeeperSubId != 0) ReturnHeldItem();
+                else
+                {
+                    _purchaseInput.SetDisabledObjects(0);
+                    _item!.BeginPurchase(_context.Player);
+                    _stage = LynnaShopEventStage.Restock;
+                }
+                break;
+            case LynnaShopEventStage.Restock:
+                // $47 precedes $46 in the object list, so state 4 runs a visit later.
+                ReturnHeldItem();
                 break;
 
             case LynnaShopEventStage.ItemText:
@@ -229,32 +284,56 @@ internal sealed partial class LynnaShopEvent : IRoomEntryEvent, IUpdatesDuringDi
         _context.Player.EndCutsceneControl(this);
     }
 
-    private void ResolvePurchase(int choice)
+    private const byte ShopFreeze = 0x81;
+
+    public void UpdateDuringDialogueFrame()
+    {
+        UpdateChestPrizeVisual();
+        if (_context.Dialogue.AllowsNativeScriptCommands && _database.ShopkeeperSubId == 0)
+            AdvanceCheckout();
+    }
+
+    private void AdvanceCheckout()
+    {
+        switch (_stage)
+        {
+            case LynnaShopEventStage.PurchasePrompt:
+                if (TakeChoice() != 0)
+                {
+                    _context.Dialogue.ResumeNativeText();
+                    _stage = LynnaShopEventStage.PurchaseRejected;
+                }
+                else _stage = LynnaShopEventStage.CheckPrice;
+                break;
+            case LynnaShopEventStage.CheckPrice:
+                if (ShopMemory.ReadField("wShopHaveEnoughRupees") != 0)
+                {
+                    ShowText(0x0e06);
+                    _stage = LynnaShopEventStage.NotEnoughRupees;
+                }
+                else _stage = LynnaShopEventStage.CheckCapacity;
+                break;
+            case LynnaShopEventStage.CheckCapacity:
+                if (_cannotBuy)
+                {
+                    const byte alreadyOwned = 2;
+                    ShopMemory.SetField("wcbad", alreadyOwned);
+                    ShowText(0x0e05);
+                    _stage = LynnaShopEventStage.PurchaseRejected;
+                }
+                else CompleteSale();
+                break;
+        }
+    }
+
+    private void CompleteSale()
     {
         if (_item is null)
             throw new InvalidOperationException("Lynna shop purchase has no product.");
-        if (choice != 0)
-        {
-            ReturnHeldItem();
-            return;
-        }
-        if (_cannotBuy)
-        {
-            ShowText(0x0e05);
-            _stage = LynnaShopEventStage.PurchaseRejected;
-            return;
-        }
-        if (_context.Inventory.Rupees < _item.Record.Price)
-        {
-            ShowText(0x0e06);
-            _stage = LynnaShopEventStage.PurchaseRejected;
-            return;
-        }
-
-        // ConfirmPurchase disables menus; shopkeeperState4 publishes$81
+        // ConfirmPurchase disables menus. shopkeeperState4 publishes $81
         // before shopItemState3 grants the treasure and requests state04.
-        _purchaseInput.SetMenuEnabled(_context.Player,false);
-        _purchaseInput.SetDisabledObjects(0x81);
+        _purchaseInput.SetMenuEnabled(_context.Player, false);
+        _purchaseInput.SetDisabledObjects(ShopFreeze);
         _item.BeginPurchase(_context.Player);
         ItemRecord item = _item.Record;
         _completesHeartContainer = item.TreasureId == TreasureId.HeartPiece && _context.Inventory.HeartPieces == 3;
@@ -283,20 +362,6 @@ internal sealed partial class LynnaShopEvent : IRoomEntryEvent, IUpdatesDuringDi
         _stage = LynnaShopEventStage.ItemText;
         _context.Player.RequestGetItemState(0x01);
     }
-
-    private bool CannotBuy(ItemRecord item) => item.SubId switch
-    {
-        0x01 => _context.Inventory.HealthQuarters ==
-            _context.Inventory.MaxHealthQuarters,
-        0x04 => _context.Inventory.Bombs == _context.Inventory.MaxBombs,
-        0x03 or 0x11 or 0x12 =>
-            _context.Inventory.HasTreasure(TreasureId.Shield),
-        0x0d => _context.Inventory.HasTreasure(TreasureId.Flute),
-        0x13 => false,
-        0x0e or 0x0f or 0x10 => false,
-        _ => throw new InvalidOperationException(
-            $"Unsupported normal-shop stock $47:${item.SubId:x2}.")
-    };
 
     private void SetBoughtItems1Mask(int mask)
     {
@@ -440,13 +505,13 @@ internal sealed partial class LynnaShopEvent : IRoomEntryEvent, IUpdatesDuringDi
         EventResources.RequireDialogueChoice("Lynna shop prompt closed without a text-option result.");
 
     private void ShowText(int textId) =>
-        _context.ShowDialogue(_database.Text(textId), _database.TextboxPosition);
+        _context.ShowDialogue(_database.Text(textId), _database.TextboxPosition, sourceTextId: textId);
 
-    private void ShowChoice(int textId, int price) =>
+    private void ShowChoice(int textId, int price, int flags = 0) =>
         _context.ShowChoiceDialogue(
             _database.Text(textId).Replace(
                 "\\num1", price.ToString(), StringComparison.Ordinal),
-            textboxPosition: _database.TextboxPosition);
+            textboxPosition: _database.TextboxPosition, textboxFlags: flags, sourceTextId: textId);
 }
 
 internal enum LynnaShopEventStage
@@ -454,7 +519,8 @@ internal enum LynnaShopEventStage
     Inactive,
     Holding,
     ShopkeeperText,
-    PurchasePrompt,
+    CounterPress, LoadOffer, SelectOffer, ShowOffer, PurchasePrompt,
+    CheckPrice, CheckCapacity, NotEnoughRupees, UnlockRejected, DropRejected, Restock,
     PurchaseRejected,
     ItemText,
     TheftDown,

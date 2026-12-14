@@ -19,7 +19,6 @@ internal sealed partial class LynnaShopEvent
     internal int ChestWait => _chestWait;
     internal bool ChestGame => _chestGame;
 
-    public void UpdateDuringDialogueFrame() => UpdateChestPrizeVisual();
 
     private void UpdateChestPrizeVisual()
     {

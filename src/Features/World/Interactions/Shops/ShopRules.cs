@@ -1,0 +1,52 @@
+namespace Oracles;
+
+// shopItem.s follows the replacement table *after* each game's stock gates.
+// shopkeeper.s checks capacity separately from the price comparison.
+internal static class ShopRules
+{
+    internal const int Hearts = 1, Shield = 3, Bombs = 4, Flute = 0x0d,
+        IronShield = 0x11, MirrorShield = 0x12, GashaSeed = 0x13;
+
+    internal static StockRecord? ResolveStock(OracleSaveData? save, int subId, int order,
+        int y, int x, Func<int, ItemRecord> lookup)
+    {
+        const int unavailable = 0x80;
+        var visited = new HashSet<int>();
+        while ((subId & unavailable) == 0)
+        {
+            if (!visited.Add(subId))
+                throw new InvalidOperationException($"shopItem.s: replacement cycle at $47:${subId:x2}.");
+            var item = lookup(subId);
+            if (save is null || item.ReplacementMask == 0 ||
+                (save.ReadWramByte(item.ReplacementAddress) & item.ReplacementMask) == 0)
+                return new(item, order, y, x);
+            x = unchecked((byte)(x + item.ReplacementXOffset));
+            subId = item.ReplacementSubId;
+        }
+        return null;
+    }
+
+    // shopkeeperState2 publishes the price and both refusal predicates before
+    // starting the purchase script. The rupee check has priority over capacity.
+    internal static bool PreparePurchase(OracleRuntimeState memory, InventoryState inventory, ItemRecord item)
+    {
+        byte insufficient = (byte)(inventory.Rupees < item.Price ? 1 : 0);
+        memory.SetField("wShopHaveEnoughRupees", insufficient);
+        memory.SetField("wcbad", insufficient);
+        static byte Bcd(int value) => (byte)((value / 10 % 10 << 4) | value % 10);
+        memory.SetField("wTextNumberSubstitution", Bcd(item.Price));
+        memory.SetField("wTextNumberSubstitution", Bcd(item.Price / 100), 1);
+        return AlreadyOwned(inventory, item.SubId);
+    }
+
+    // shopkeeperCheckLinkHasItemAlready only runs for keeper $46:$00.
+    private static bool AlreadyOwned(InventoryState inventory, int subId) => subId switch
+    {
+        Hearts => inventory.HealthQuarters == inventory.MaxHealthQuarters,
+        Bombs => inventory.Bombs == inventory.MaxBombs,
+        Shield or IronShield or MirrorShield => inventory.HasTreasure(TreasureId.Shield),
+        Flute => inventory.HasTreasure(TreasureId.Flute),
+        GashaSeed => false,
+        _ => throw new NotSupportedException($"shopkeeper.s: unsupported normal stock $47:${subId:x2}.")
+    };
+}

@@ -2716,24 +2716,26 @@ public sealed partial class ValidationRoot
             "Y<$3d/X+-$0d/up-facing boundary.");
 
         // full health maps to shopkeeperCantBuy/TX_0e05 and returns the item.
+        int rupeesBefore = _inventory.Rupees;
+        _inventory.AddRupees(20);
         _inventory.RefillHealth();
         FailIf(
             !shop.TryInteractPlayer(_player) || !shop.TryInteractNpc(shopkeeper),
             "Could not lift and present the heart stock.");
+        StepRoomEventFrames(4);
         _dialogue.SubmitChoiceForValidation(0);
-        StepRoomEventFrames(1);
+        StepRoomEventFrames(3);
         FailIf(
             shop.Stage != LynnaShopEventStage.PurchaseRejected ||
             !_dialogue.CurrentMessage.StartsWith("You have it.", StringComparison.Ordinal),
             "Full-health 3-Hearts purchase did not select shopkeeperCantBuy TX_0e05.");
         _dialogue.Close();
-        StepRoomEventFrames(1);
+        StepRoomEventFrames(2);
         FailIf(
             shop.HasState || hearts.Held || _player.IsCarryingObject,
             "Rejected shop stock did not return to its shelf.");
 
-        int rupeesBefore = _inventory.Rupees;
-        _inventory.AddRupees(200);
+        _inventory.AddRupees(180);
         _inventory.ApplyDamage(12);
         int damagedHealth = _inventory.HealthQuarters;
         _player.WarpTo(hearts.ShelfPosition + Vector2.Down * 16, recordSafe: false);
@@ -2741,13 +2743,14 @@ public sealed partial class ValidationRoot
         FailIf(
             !shop.TryInteractPlayer(_player) || !shop.TryInteractNpc(shopkeeper),
             "Could not retry the heart purchase.");
+        StepRoomEventFrames(4);
         FailIf(
             !_dialogue.CurrentMessage.Contains("10 Rupees", StringComparison.Ordinal) ||
             _dialogue.CurrentMessage.Contains("\\num1", StringComparison.Ordinal),
             "TX_0e02 did not substitute the imported 10-Rupee price.");
         int purchaseRupees = _inventory.Rupees;
         _dialogue.SubmitChoiceForValidation(0);
-        StepRoomEventFrames(1);
+        StepRoomEventFrames(3);
         FailIf(
             shop.Stage != LynnaShopEventStage.ItemText ||
             _inventory.Rupees != purchaseRupees - 10 ||

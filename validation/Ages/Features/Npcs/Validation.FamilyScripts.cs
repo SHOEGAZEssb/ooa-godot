@@ -36,6 +36,7 @@ public sealed partial class ValidationRoot
                     "lend us some", StringComparison.OrdinalIgnoreCase),
                 "Blossom's reachable first talk did not show TX_440b Yes/No.");
             _dialogue.SubmitChoiceForValidation(1);
+            Step(); // jumptable_memoryaddress selects the target and yields.
             Step(30);
             FailIf(_dialogue.IsOpen,
                 "Blossom's No response appeared before the source wait 30 completed.");
@@ -51,12 +52,14 @@ public sealed partial class ValidationRoot
             Press();
             Step();
             _dialogue.SubmitChoiceForValidation(0);
+            Step(); // jumptable_memoryaddress selects the target and yields.
             Step(31);
             FailIf(!_dialogue.ChoiceActive ||
                 !DialogueBox.PlainText(_dialogue.CurrentMessage).Contains(
                     "150", StringComparison.Ordinal),
                 "Blossom's Yes path did not show TX_440c's four payments.");
             _dialogue.SubmitChoiceForValidation(1);
+            Step(); // jumptable_memoryaddress selects the target and yields.
             Step(2);
             FailIf(_inventory.Rupees != 150 ||
                 _saveData.ReadWramByte(AgesWramAddress.wChildStatus) != 7 ||
@@ -132,12 +135,14 @@ public sealed partial class ValidationRoot
                     "contribution", StringComparison.OrdinalIgnoreCase),
                 "Child $35 stage $08 did not show TX_4b01's request.");
             _dialogue.SubmitChoiceForValidation(0);
+            Step(); // jumptable_memoryaddress selects the target and yields.
             Step(31);
             FailIf(!_dialogue.ChoiceActive ||
                 !DialogueBox.PlainText(_dialogue.CurrentMessage).Contains(
                     "50", StringComparison.Ordinal),
                 "Slacker's Yes branch did not show TX_4b02's four payments.");
             _dialogue.SubmitChoiceForValidation(1);
+            Step(); // jumptable_memoryaddress selects the target and yields.
             Step(30);
             FailIf(_inventory.Rupees != 50 ||
                 _saveData.ReadWramByte(AgesWramAddress.wChildStage8Response) != 1 ||
@@ -177,6 +182,7 @@ public sealed partial class ValidationRoot
             FailIf((_saveData.ReadWramByte(AgesWramAddress.wc6e2) & 0x40) == 0,
                 "Closing TX_4b0a did not set child reward bit $06.");
             Step(30);
+            Step(); // wChildStage8Response selects the reward after the wait.
             FailIf(_inventory.Rupees != 250 ||
                 !DialogueBox.PlainText(_dialogue.CurrentMessage).Contains(
                     "200", StringComparison.Ordinal),
@@ -362,6 +368,7 @@ public sealed partial class ValidationRoot
                     "hyperactive", StringComparison.OrdinalIgnoreCase),
                 "Blossom stage-$06 did not reach TX_4419's childhood question.");
             _dialogue.SubmitChoiceForValidation(0);
+            Step(); // jumptable_memoryaddress selects the target and yields.
             Step(30);
             FailIf(_dialogue.IsOpen ||
                 _saveData.ReadWramByte(AgesWramAddress.wChildStatus) != 5,
@@ -425,6 +432,7 @@ public sealed partial class ValidationRoot
                     "Training daily", StringComparison.OrdinalIgnoreCase),
                 "Warrior stage-$08 did not show TX_4a01 from a moving floor approach.");
             _dialogue.SubmitChoiceForValidation(0);
+            Step(); // jumptable_memoryaddress selects the target and yields.
             Step(31);
             FailIf(_saveData.ReadWramByte(AgesWramAddress.wChildStage8Response) != 0 ||
                 (_saveData.ReadWramByte(AgesWramAddress.wc6e2) & 0x20) == 0 ||
@@ -455,6 +463,7 @@ public sealed partial class ValidationRoot
                 _inventory.Rupees != rupees,
                 "Warrior stage-$09 skipped TX_4a07 or granted before the first wait 30.");
             _dialogue.Close(); Step(31);
+            Step(); // wChildStage8Response selects the reward after the wait.
             FailIf(_inventory.Rupees != rupees + 100 ||
                 (_saveData.ReadWramByte(AgesWramAddress.wc6e2) & 0x40) == 0 ||
                 !DialogueBox.PlainText(_dialogue.CurrentMessage).Contains(
@@ -538,6 +547,7 @@ public sealed partial class ValidationRoot
                     "listen", StringComparison.OrdinalIgnoreCase),
                 "Singer stage-$09 did not offer TX_4603.");
             _dialogue.SubmitChoiceForValidation(1);
+            Step(); // jumptable_memoryaddress selects the target and yields.
             Step(31);
             FailIf(_inventory.HealthQuarters != 4 ||
                 _sound.PlayRequestsFor(0x4a) != 0 ||
@@ -548,6 +558,7 @@ public sealed partial class ValidationRoot
             ApproachLibraryActor(child, batched);
             Press(); Step();
             _dialogue.SubmitChoiceForValidation(0);
+            Step(); // jumptable_memoryaddress selects the target and yields.
             Step();
             FailIf(_inventory.HealthQuarters != _inventory.MaxHealthQuarters ||
                 _sound.PlayRequestsFor(0x4a) != 1,

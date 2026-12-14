@@ -80,7 +80,7 @@ internal sealed class LynnaShopDatabase
         var stock = new List<StockRecord>(_placements.Count);
         foreach (ItemRecord placement in _placements)
         {
-            if (placement.SubId == 0x04 &&
+            if (placement.SubId == ShopRules.Bombs &&
                 save is not null && !save.HasTreasure(TreasureId.Bombs))
             {
                 continue;
@@ -90,32 +90,12 @@ internal sealed class LynnaShopDatabase
             if (subId == 0 && save?.HasTreasure(TreasureId.RingBox) == true &&
                 save.ReadWramByte(AgesWramAddress.wRingBoxLevel) != 1)
                 subId = 0x14;
-            if (subId == 0x03 && save?.IsLinkedGame == true)
-                subId = 0x13;
+            if (subId == ShopRules.Shield && save?.IsLinkedGame == true)
+                subId = ShopRules.GashaSeed;
 
-            int x = placement.X;
-            var visited = new HashSet<int>();
-            while (true)
+            if (ShopRules.ResolveStock(save, subId, placement.Order, placement.Y, placement.X, Item) is { } item)
             {
-                if (!visited.Add(subId))
-                {
-                    throw new InvalidOperationException(
-                        $"Lynna shop replacement chain loops at $47:${subId:x2}.");
-                }
-                ItemRecord current = Item(subId);
-                bool replace = save is not null && current.ReplacementMask != 0 &&
-                    (save.ReadWramByte(current.ReplacementAddress) &
-                        current.ReplacementMask) != 0;
-                if (!replace)
-                {
-                    stock.Add(new StockRecord(
-                        current, placement.Order, placement.Y, x));
-                    break;
-                }
-                if (current.ReplacementSubId == 0xff)
-                    break;
-                x += current.ReplacementXOffset;
-                subId = current.ReplacementSubId;
+                stock.Add(item);
             }
         }
         return stock;

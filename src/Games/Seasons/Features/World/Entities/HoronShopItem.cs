@@ -5,8 +5,6 @@ internal sealed class HoronShopItem : RoomEntityAdapter<ShopItem>, INativeIntera
     IFixedRoomEntity, IRoomEntityLifetime, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
     IScreenTransitionPreloadRoomEntity
 {
-    internal const int Hearts = 1, Shield = 3, Bombs = 4, Flute = 0x0d, IronShield = 0x11,
-        MirrorShield = 0x12, GashaSeed = 0x13;
     private const int Enabled = 0x40, Id = 0x41, SubId = 0x42, State = 0x44, Substate = 0x45,
         VisibleFlags = 0x5a, RadiusY = 0x66, RadiusX = 0x67, ShelfY = 0x70, ShelfX = 0x71;
     private const int OnShelf = 1, Carried = 2, Purchase = 3, Return = 4, Received = 5;
@@ -67,7 +65,7 @@ internal sealed class HoronShopItem : RoomEntityAdapter<ShopItem>, INativeIntera
     private void Initialize()
     {
         const int shopLoaded = 2, secondEssence = 2, rickyFlute = 0x20, fluteStock = 8,
-            hasBombchus = 0x10, noBombchus = 0x20, unavailable = 0x80;
+            hasBombchus = 0x10, noBombchus = 0x20;
         if ((_session.Memory.ReadField("wInShop") & shopLoaded) == 0) return;
         var inventory = _session.Inventory;
         if (!inventory.HasTreasure(TreasureId.Sword)) { Finished = true; return; }
@@ -80,27 +78,21 @@ internal sealed class HoronShopItem : RoomEntityAdapter<ShopItem>, INativeIntera
         flags |= inventory.HasTreasure(TreasureId.Bombchus) ? hasBombchus : noBombchus;
         save.WriteField("wBoughtShopItems2", (byte)flags);
 
-        int id = linked && _source.SubId == Shield ? GashaSeed : _source.SubId;
-        int x = _source.X;
-        var visited = new HashSet<int>();
-        ItemRecord item;
-        while (true)
+        int id = linked && _source.SubId == ShopRules.Shield ? ShopRules.GashaSeed : _source.SubId;
+        if (ShopRules.ResolveStock(save, id, Page, _source.Y, _source.X,
+            subId => _data.ShopItem(subId, _session.Entities.Treasures)) is not { } stock)
         {
-            if (!visited.Add(id)) throw new InvalidOperationException($"shopItem.s: cycle at $47:${id:x2}.");
-            item = _data.ShopItem(id, _session.Entities.Treasures);
-            if ((save.ReadWramByte(item.ReplacementAddress) & item.ReplacementMask) == 0) break;
-            id = item.ReplacementSubId;
-            if ((id & unavailable) != 0) { Finished = true; return; }
-            x += item.ReplacementXOffset;
+            Finished = true;
+            return;
         }
-        _state[SubId] = id;
+        _state[SubId] = stock.Item.SubId;
         _state[State] = OnShelf;
         _state[RadiusX] = _state[RadiusY] = ItemRadius;
         _state[ShelfY] = _source.Y;
-        _state[ShelfX] = x;
-        _state.Position = new(x, _source.Y);
+        _state[ShelfX] = stock.X;
+        _state.Position = new(stock.X, stock.Y);
         _state[VisibleFlags] = ShelfPriority;
-        Entity.Initialize(new(item, Page, _source.Y, x), _room, _digits.Value);
+        Entity.Initialize(stock, _room, _digits.Value);
         Entity.Visible = true;
         UpdatePrice(clear: false);
     }

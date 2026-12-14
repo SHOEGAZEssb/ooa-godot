@@ -157,7 +157,7 @@ internal sealed class OracleMenuLifecycle : IDisposable
                         break;
                     client.OpenAtWhite();
                     CurrentPhase = Phase.OpeningFadeIn;
-                    _fade.Begin(Direction.FromWhite);
+                    _fade.Begin(Direction.FromWhite, client.OpeningFadeInUpdates);
                     break;
 
                 case Phase.OpeningFadeIn:

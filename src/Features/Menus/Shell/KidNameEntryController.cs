@@ -10,6 +10,9 @@ internal sealed class KidNameEntryController(
     private bool _submitted;
 
     public string MenuName => "MENU_KIDNAME";
+    // runKidNameEntryMenu@mode0 uses fadeinFromWhite, speed $01 from $20.
+    // Mode 1 accepts input on the next palette pass when subtraction underflows.
+    public int OpeningFadeInUpdates => 0x20;
     internal bool IsActive => lifecycle.IsOwnedBy(this);
     internal MainMenuScreen? Screen => _screen;
 

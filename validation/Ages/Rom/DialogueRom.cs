@@ -128,6 +128,17 @@ internal sealed class DialogueRom
         _rom.Call(_ages ? 0x518d : 0x5173, 2); // bank2.updateStatusBar_body
     }
 
+    internal void AdvanceKidNameMenu(byte keys)
+    {
+        this[0xcc00]++;
+        this[0xff70] = 2;
+        _rom.Call(_ages ? 0x56e3 : 0x554f, 1); // paletteFadeHandler
+        this[0xc481] = this[0xc482] = keys;
+        this[0xff70] = 0;
+        _rom.Call(_ages ? 0x5019 : 0x4fda, 2); // b2_updateMenus@updateMenu
+        this[0xff70] = 0;
+    }
+
     internal int? AdvanceTalkInteractions(int pressed, bool talk = false)
     {
         this[0xcc00]++;

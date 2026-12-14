@@ -320,7 +320,7 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
     {
         { Id: InteractionId.Shopkeeper, SubId: 0 } =>
             static (factory, row, room) => new HoronShopkeeper(factory.Session, factory.TalkNpcs, row, room),
-        { Id: InteractionId.ShopItem, SubId: HoronShopItem.Hearts or HoronShopItem.Shield or HoronShopItem.Bombs } =>
+        { Id: InteractionId.ShopItem, SubId: ShopRules.Hearts or ShopRules.Shield or ShopRules.Bombs } =>
             static (factory, row, room) => new HoronShopItem(factory.Session, factory.TalkNpcs, row, room,
                 factory._shopDigits ??= new(() => ShopItem.BuildPriceDigitTextures(room))),
         { Id: SeasonsInteractionId.Miscellaneous1, SubId: SeasonsFloodgateKeyholeRoomEntity.Keyhole } =>

@@ -6,6 +6,7 @@ internal interface IOracleMenuLifecycleClient
 {
     string MenuName { get; }
     bool CompletesClosingAtWhite => false;
+    int OpeningFadeInUpdates => OracleMenuLifecycle.FastFadeUpdates;
     int ClosingFadeUpdates => OracleMenuLifecycle.FastFadeUpdates;
     void OpenAtWhite();
     void CloseAtWhite();
