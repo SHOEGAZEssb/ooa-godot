@@ -30,8 +30,9 @@ internal sealed class EnemySwordRoomEntity : IRoomEntity, IFixedRoomEntity, IRoo
     { _parent = parent; _soundRequested = soundRequested; _parentCollisionAllowed = parentCollisionAllowed; }
 
     public Node2D Node => _node;
-    public bool Finished => !GodotObject.IsInstanceValid(_parent) || _parent.IsDead;
-    internal bool CollisionEnabled => _enabled && !Finished;
+    public bool Finished { get; private set; }
+    private bool ParentGone => !GodotObject.IsInstanceValid(_parent) || _parent.IsDead;
+    internal bool CollisionEnabled => _enabled && !ParentGone;
     internal int InvincibilityCounter => _invincibility;
     internal int KnockbackCounter => _knockback;
     internal int KnockbackAngle => _knockbackAngle;
@@ -43,7 +44,13 @@ internal sealed class EnemySwordRoomEntity : IRoomEntity, IFixedRoomEntity, IRoo
 
     private void UpdatePart()
     {
-        if (Finished) return;
+        // enemyDie allocates PART_ENEMY_DESTROYED while the blade still owns
+        // its slot. Only partCode1d checks the missing parent and deletes it.
+        if (ParentGone)
+        {
+            Finished = true;
+            return;
+        }
         if (!_initialized) _healthCleared = false; // common state-zero property reload.
         else if (_invincibility != 0) _invincibility += _invincibility > 0 ? -1 : 1;
         if (_pendingBumpSource is not null || _healthCleared)

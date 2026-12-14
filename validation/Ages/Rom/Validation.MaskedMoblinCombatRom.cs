@@ -91,6 +91,8 @@ public sealed partial class ValidationRoot
             var part = _entities.PartSlots.Resolve(0) as EnemySwordRoomEntity;
             FailIf((part != null) != (rom[blade] != 0) || (_entities.EnemySlots.Resolve(0) != null) != (rom[moblin] != 0),
                 $"{at} body or blade lifetime differs.");
+            if (rom[moblin] == 0)
+                CompareSwordEnemyDeathSlots(rom, _entities, maskedMoblin, at);
             if (part != null)
             {
                 FailIf(rom[blade + id] != enemySword || part.Node.Position != Position(blade) ||

@@ -5,20 +5,20 @@ public sealed partial class ValidationRoot
     private void ValidateSeasonsTroyCombatRom()
     {
         // troy.s:table_7a3d. Use both Darknuts and the first of each projectile producer.
-        int caseIndex = 0;
+        foreach (var (cursor, doubleEdged) in new[] { (6, true), (7, false), (7, true) })
+        foreach (bool batched in BothRomHostSchedules)
+            ReplayTroyCombat(cursor, 0x48, 0x1d, 0, doubleEdged, batched);
+
         foreach (var (cursor, enemy, part, shieldLevels) in new (int, int, int, int[])[]
         {
-            (6, 0x48, 0x1d, [0]), // guard
-            (7, 0x48, 0x1d, [0]), // rear
             (8, 0x40, 0x1f, [0, 1, 2]), // Wizzrobe, iron shield or better
             (10, 0x0d, 0x1b, [0, 2, 3]) // Lynel, mirror shield only
         })
         foreach (int level in shieldLevels)
-        foreach (bool batched in RomHostSchedules(caseIndex++))
-            ReplayTroyCombat(cursor, enemy, part, level, batched);
+            ReplayTroyCombat(cursor, enemy, part, level, doubleEdged: false, batched: false);
     }
 
-    private void ReplayTroyCombat(int cursor, int enemyId, int partId, int shieldLevel, bool batched)
+    private void ReplayTroyCombat(int cursor, int enemyId, int partId, int shieldLevel, bool doubleEdged, bool batched)
     {
         const int group = 5, room = 0x0f, troy = 0xd200, enemy = 0xd080, part = 0xd0c0;
         const int rng1 = 0xff94, rng2 = 0xff95, count = 0xcc30, health = 0xc6a2;
@@ -26,7 +26,10 @@ public sealed partial class ValidationRoot
         const int contact = 0x2a, hitMask = 0x80, cameraY = 0xffa8, cameraX = 0xffaa;
         const int disableLinkCollisions = 0xcbca, scrollMode = 0xcd00;
         const int firstDarknut = 6, initialUpdates = 3, maxWait = 600, maxContactWait = 20;
+        const int damageToApply = 0x25, pendingPenalty = 0xf8, penaltyQuarters = 4;
+        const int swingFrames = 17, swingEnd = swingFrames + 1, followUpUpdates = 2;
         bool melee = partId == sword, block = cursor == firstDarknut;
+        bool chargePenalty = doubleEdged && !block;
         bool guarded = shieldLevel >= (partId == beam ? 3 : 2);
         var root = StartSeasonsAfterImpa(batched);
         try
@@ -37,7 +40,7 @@ public sealed partial class ValidationRoot
             var player = s.Link;
             s.Save.SetGlobalFlag(SeasonsGlobalFlag.FinishedGame);
             s.Inventory.GiveTreasure(TreasureId.Sword, 1);
-            if (block) s.Save.WriteField("wActiveRing", (byte)RingId.DoubleEdged);
+            if (doubleEdged) s.Save.WriteField("wActiveRing", (byte)RingId.DoubleEdged);
             if (shieldLevel != 0) s.Inventory.GiveTreasure(TreasureId.Shield, (byte)shieldLevel);
             s.Inventory.EquipA(shieldLevel == 0 ? TreasureId.Sword : TreasureId.Shield);
             s.Inventory.EquipB(0);
@@ -76,7 +79,7 @@ public sealed partial class ValidationRoot
             rom[cameraY] = (byte)camera.Y;
             rom[cameraX] = (byte)camera.X;
             int calls = rom.RandomCalls;
-            int tick = 0, spawned = 0, hit = 0;
+            int tick = 0, spawned = 0, hit = 0, swingUpdate = 0;
             int initialHealth = player.HealthQuarters;
             Vector2 Position(int at) => new(rom.Word(at + 12) / 256f, rom.Word(at + 10) / 256f);
             Rect2 Bounds(int at)
@@ -108,13 +111,42 @@ public sealed partial class ValidationRoot
                 tick++;
                 rom.UpdateCombatFrame(entities.FrameCounter, held ? 1 : 0, interactions: true);
 
-                string at = $"$ca cursor {cursor} ENEMY ${enemyId:x2} PART ${partId:x2} shield {shieldLevel} batch {batched} update {tick}";
+                string at = $"$ca cursor {cursor} ENEMY ${enemyId:x2} PART ${partId:x2} shield {shieldLevel} Double-Edged {doubleEdged} batch {batched} update {tick}";
+                if (melee)
+                    FailIf((byte)player.PendingSwordContact != rom[weapon + contact],
+                        $"{at} weapon contact ${(byte)player.PendingSwordContact:x2}/${rom[weapon + contact]:x2}.");
+                if (melee && held)
+                {
+                    // swordParent.s @enemyContact adds var3a to Link's damage byte after
+                    // updateLinkDamageTaken. Only the next Link update consumes it.
+                    swingUpdate++;
+                    int pending = chargePenalty && swingUpdate == swingEnd ? pendingPenalty : 0;
+                    int expectedHealth = initialHealth - (chargePenalty && swingUpdate > swingEnd ? penaltyQuarters : 0);
+                    FailIf(player.IsAttacking != (rom[weapon] != 0) || player.IsAttacking != (swingUpdate < swingEnd) ||
+                        rom[link + damageToApply] != pending || rom.ReadNativeByte(health) != expectedHealth,
+                        $"{at} A+{swingUpdate} sword {player.IsAttacking}/{rom[weapon]} " +
+                        $"ROM pending ${rom[link + damageToApply]:x2} expected ${pending:x2}, HP {rom.ReadNativeByte(health)} expected {expectedHealth}.");
+                }
                 var random = entities.Random.CaptureState();
                 FailIf(random.Rng1 != rom[rng1] || random.Rng2 != rom[rng2] || random.Calls - seed.Calls != rom.RandomCalls - calls,
                     $"{at} RNG {random.Rng1:x2}{random.Rng2:x2}/{rom[rng1]:x2}{rom[rng2]:x2} draws {random.Calls-seed.Calls}/{rom.RandomCalls-calls}.");
-                FailIf(entities.RoomEnemyCount != rom.ReadNativeByte(count) || rom[enemy + 1] != enemyId ||
-                    entities.EnemySlots.Resolve(0) == null, $"{at} enemy allocation/count.");
-                var body = (EnemyCharacter)entities.EnemySlots.Resolve(0)!.Node;
+                FailIf(player.HealthQuarters != rom.ReadNativeByte(health) || (player.PendingContactDamageRaw & 255) != rom[link + damageToApply] ||
+                    player.InvincibilityFrames != rom[link + 0x2b] || player.KnockbackFrames != rom[link + 0x2d],
+                    $"{at} Link HP {player.HealthQuarters}/{rom.ReadNativeByte(health)} pending {player.PendingContactDamageRaw}/{(sbyte)rom[link + damageToApply]} " +
+                    $"inv {player.InvincibilityFrames}/{rom[link+0x2b]} recoil {player.KnockbackFrames}/{rom[link+0x2d]}.");
+                var slot = entities.EnemySlots.Resolve(0);
+                FailIf(entities.RoomEnemyCount != rom.ReadNativeByte(count) || (slot != null) != (rom[enemy] != 0),
+                    $"{at} enemy count {entities.RoomEnemyCount}/{rom.ReadNativeByte(count)}, slot occupied {slot != null}/{rom[enemy]}.");
+                // The boosted rear hit kills the second Darknut before the swing ends.
+                // Keep comparing Link and the latched weapon contact after the blade disappears.
+                if (slot == null)
+                {
+                    FailIf(!chargePenalty || hit == 0, $"{at} unexpected enemy removal.");
+                    CompareSwordEnemyDeathSlots(rom, entities, enemyId, at);
+                    return;
+                }
+                FailIf(rom[enemy + 1] != enemyId, $"{at} unexpected enemy ${rom[enemy + 1]:x2}.");
+                var body = (EnemyCharacter)slot.Node;
                 var (state, counter, angle) = body switch
                 {
                     SwordEnemyCharacter d => ((int)d.State, d.Counter1, d.Angle),
@@ -160,11 +192,9 @@ public sealed partial class ValidationRoot
                         hit = tick;
                         FailIf(rom[weapon + contact] != (block ? 4 : 1), $"{at} expected a sword contact.");
                     }
-                    FailIf((byte)player.PendingSwordContact != rom[weapon + contact] ||
-                        blade.KnockbackCounter != 0 && blade.KnockbackAngle != rom[part + 0x2c] ||
+                    FailIf(blade.KnockbackCounter != 0 && blade.KnockbackAngle != rom[part + 0x2c] ||
                         darknut.KnockbackCounter != 0 && darknut.KnockbackAngle != rom[enemy + 0x2c],
-                        $"{at} weapon contact ${(byte)player.PendingSwordContact:x2}/${rom[weapon+contact]:x2}, " +
-                        $"recoil angles blade {blade.KnockbackAngle}/{rom[part+0x2c]} body {darknut.KnockbackAngle}/{rom[enemy+0x2c]}.");
+                        $"{at} recoil angles blade {blade.KnockbackAngle}/{rom[part+0x2c]} body {darknut.KnockbackAngle}/{rom[enemy+0x2c]}.");
                 }
                 else if (present)
                 {
@@ -190,10 +220,6 @@ public sealed partial class ValidationRoot
                     if (child.Node is LynelBeamRoomEntity boltEntity)
                         FailIf(boltEntity.Palette != (rom[part + 0x1c] & 7), $"{at} Lynel beam palette.");
                 }
-                FailIf(player.HealthQuarters != rom.ReadNativeByte(health) || (player.PendingContactDamageRaw & 255) != rom[link + 0x25] ||
-                    player.InvincibilityFrames != rom[link + 0x2b] || player.KnockbackFrames != rom[link + 0x2d],
-                    $"{at} Link HP {player.HealthQuarters}/{rom.ReadNativeByte(health)} pending {player.PendingContactDamageRaw}/{(sbyte)rom[link+0x25]} " +
-                    $"inv {player.InvincibilityFrames}/{rom[link+0x2b]} recoil {player.KnockbackFrames}/{rom[link+0x2d]}.");
             }
 
             Step(3);
@@ -218,10 +244,9 @@ public sealed partial class ValidationRoot
             if (melee)
             {
                 FailIf(block ? rom[enemy + 0x29] != 6 || rom[part + 0x2d] != 9 || player.KnockbackFrames == 0
-                    : rom[enemy + 0x29] != 7 || rom[enemy + 0x2d] == 0, "Missing Darknut block or rear sword damage.");
-                for (int i = 0; i < maxContactWait && rom[weapon] != 0; i++) Step(hold: true);
-                FailIf(player.IsAttacking || rom[weapon] != 0 || player.HealthQuarters != initialHealth,
-                    "Swing contact must cancel the held sword without charging Double-Edged for a block.");
+                    : rom[enemy + 0x29] != (doubleEdged ? 0 : 7) || rom[enemy + 0x2d] == 0,
+                    $"Missing Darknut block or rear sword damage at cursor {cursor}, Double-Edged {doubleEdged}, HP {rom[enemy + 0x29]}.");
+                Step(swingEnd + followUpUpdates - swingUpdate, hold: true);
             }
             else FailIf(rom[part] != 0 || (player.HealthQuarters == initialHealth) != guarded,
                 $"Expected PART ${partId:x2} deletion and shield level {shieldLevel} guarded={guarded}.");
