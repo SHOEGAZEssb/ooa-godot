@@ -153,19 +153,25 @@ internal sealed class DialogueRom
         }
         int generation = _rom.TextGeneration;
         InitializeNpcInteractions();
+        return AdvanceInteractionText(generation, pressed, pressed);
+    }
+
+    private int? AdvanceInteractionText(int generation, int pressed, int held)
+    {
         int? opened = null;
         if (generation != _rom.TextGeneration)
         {
             opened = Word(0xcba2) - 0x400;
             _initialized = false;
         }
-        AdvanceText(pressed, pressed);
+        AdvanceText(pressed, held);
         return opened;
     }
 
-    internal void AdvanceGameplay(int pressed, int held, int angle, int frameCounter)
+    internal int? AdvanceGameplay(int pressed, int held, int angle, int frameCounter)
     {
         RequireAgesGameplay();
+        int generation = _rom.TextGeneration;
         this[0xff70] = 0;
         this[0xcc00] = (byte)frameCounter;
         this[0xcc29] = (byte)held; this[0xcc2a] = (byte)pressed; this[0xcc2b] = (byte)angle;
@@ -179,7 +185,7 @@ internal sealed class DialogueRom
         _rom.Call(0x3b36, 0); // native bird dispatch AND interactionRunScript.
         _rom.Call(0x2b25, 0);
         _rom.Call(0x491a, 7);
-        AdvanceText(pressed, held);
+        return AdvanceInteractionText(generation, pressed, held);
     }
 
     private void RequireAgesGameplay()

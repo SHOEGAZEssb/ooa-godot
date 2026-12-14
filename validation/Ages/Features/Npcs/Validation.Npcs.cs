@@ -2750,7 +2750,10 @@ public sealed partial class ValidationRoot
             "TX_0e02 did not substitute the imported 10-Rupee price.");
         int purchaseRupees = _inventory.Rupees;
         _dialogue.SubmitChoiceForValidation(0);
-        StepRoomEventFrames(3);
+        StepRoomEventFrames(5);
+        FailIf(_inventory.Rupees != purchaseRupees || _inventory.HealthQuarters != damagedHealth,
+            "$46:$00 must leave the wallet and health unchanged until $47:$01 runs state 3.");
+        StepRoomEventFrames(1);
         FailIf(
             shop.Stage != LynnaShopEventStage.ItemText ||
             _inventory.Rupees != purchaseRupees - 10 ||

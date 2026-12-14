@@ -190,12 +190,31 @@ internal sealed partial class LynnaShopEvent : IRoomEntryEvent, IUpdatesDuringDi
                     ShowText(0x0e06);
                     _stage = LynnaShopEventStage.PurchaseRejected;
                 }
-                else CompleteSale();
+                else
+                {
+                    BeginSale();
+                    _purchaseInput.SetDisabledObjects(ShopFreeze);
+                    GrantPurchase();
+                }
                 break;
             case LynnaShopEventStage.PurchasePrompt:
             case LynnaShopEventStage.CheckPrice:
             case LynnaShopEventStage.CheckCapacity:
                 AdvanceCheckout();
+                break;
+            case LynnaShopEventStage.ConfirmSale:
+                // Once the retained option has closed, disablemenu drops Link's
+                // grab. retscript yields before the caller's scriptend.
+                BeginSale();
+                _stage = LynnaShopEventStage.FinishSaleScript;
+                break;
+            case LynnaShopEventStage.FinishSaleScript:
+                // shopkeeperState4 selects state 3 after $47's turn this pass.
+                _purchaseInput.SetDisabledObjects(ShopFreeze);
+                _stage = LynnaShopEventStage.GrantPurchase;
+                break;
+            case LynnaShopEventStage.GrantPurchase:
+                GrantPurchase();
                 break;
             case LynnaShopEventStage.NotEnoughRupees:
                 // shopkeeperCancelPurchase writes var3a, then enableallobjects yields.
@@ -321,21 +340,26 @@ internal sealed partial class LynnaShopEvent : IRoomEntryEvent, IUpdatesDuringDi
                     ShowText(0x0e05);
                     _stage = LynnaShopEventStage.PurchaseRejected;
                 }
-                else CompleteSale();
+                else
+                {
+                    _context.Dialogue.ResumeNativeText();
+                    _stage = LynnaShopEventStage.ConfirmSale;
+                }
                 break;
         }
     }
 
-    private void CompleteSale()
+    private void BeginSale()
     {
         if (_item is null)
             throw new InvalidOperationException("Lynna shop purchase has no product.");
-        // ConfirmPurchase disables menus. shopkeeperState4 publishes $81
-        // before shopItemState3 grants the treasure and requests state04.
         _purchaseInput.SetMenuEnabled(_context.Player, false);
-        _purchaseInput.SetDisabledObjects(ShopFreeze);
         _item.BeginPurchase(_context.Player);
-        ItemRecord item = _item.Record;
+    }
+
+    private void GrantPurchase()
+    {
+        ItemRecord item = _item!.Record;
         _completesHeartContainer = item.TreasureId == TreasureId.HeartPiece && _context.Inventory.HeartPieces == 3;
         _context.Inventory.AddRupees(-item.Price);
         TreasureObjectRecord treasure = new TreasureObjectRecord(
@@ -358,7 +382,7 @@ internal sealed partial class LynnaShopEvent : IRoomEntryEvent, IUpdatesDuringDi
         int sound = _context.Treasures.GetBehaviour(item.TreasureId == TreasureId.None ? TreasureId.Ring : item.TreasureId).Sound;
         if (sound != SoundId.MusNone)
             _context.Sound.PlaySound(sound);
-        _context.ShowDialogue(treasure.Message, _database.TextboxPosition);
+        _context.ShowDialogue(treasure.Message, _database.TextboxPosition, sourceTextId: item.ItemTextId);
         _stage = LynnaShopEventStage.ItemText;
         _context.Player.RequestGetItemState(0x01);
     }
@@ -520,7 +544,8 @@ internal enum LynnaShopEventStage
     Holding,
     ShopkeeperText,
     CounterPress, LoadOffer, SelectOffer, ShowOffer, PurchasePrompt,
-    CheckPrice, CheckCapacity, NotEnoughRupees, UnlockRejected, DropRejected, Restock,
+    CheckPrice, CheckCapacity, ConfirmSale, FinishSaleScript, GrantPurchase,
+    NotEnoughRupees, UnlockRejected, DropRejected, Restock,
     PurchaseRejected,
     ItemText,
     TheftDown,

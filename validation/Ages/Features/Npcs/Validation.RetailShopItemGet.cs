@@ -45,7 +45,15 @@ public sealed partial class ValidationRoot
                 Step(2); // product table dispatch, then showtextnonexitable
                 FailIf(shop.Stage!=LynnaShopEventStage.PurchasePrompt || !_dialogue.IsOpen,
                     $"Retail keeper must offer the lifted product through the actual A-button interaction: Link{_player.Position}/{_player.FacingVector}, keeper{keeper.Position}, stage{shop.Stage}, held{item.Held}, text{_dialogue.CurrentMessage}.");
+                // This helper closes the option immediately, bypassing its three closing updates.
                 _dialogue.SubmitChoiceForValidation(0);Step(5);
+                FailIf(item.Held || !item.Purchasing || _inventory.Rupees != 999 || _dialogue.IsOpen,
+                    "$46 must release $47:$01 before its next visit takes payment.");
+                Step();
+                FailIf(_inventory.Rupees != 989 || _dialogue.SourceTextId != 0x004c ||
+                    _runtimeState.ReadField("wLinkForceState") != 4 || _player.IsHoldingItemTwoHands,
+                    "$47:$01 must pay and request state04 on the same visit as TX_004c.");
+                Step(2);
                 FailIf(shop.Stage!=LynnaShopEventStage.ItemText || !item.Purchasing || !_player.IsHoldingItemTwoHands ||
                     _inventory.Rupees!=989 || _runtimeState.ReadField("wDisabledObjects")!=0x81 || _runtimeState.ReadField("wMenuDisabled")!=0x80,
                     "All shopItemState3 purchases must enter state04/$01 behind native object/menu masks, including ordinary retail stock.");

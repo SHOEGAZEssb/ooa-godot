@@ -15,7 +15,7 @@ public sealed partial class ValidationRoot
         }
         finally { root.Free(); }
 
-        static void CompareShop(GameRoot root)
+        void CompareShop(GameRoot root)
         {
             var save = root._saveData;
             bool ages = save.Game == OracleGame.Ages;
@@ -28,9 +28,11 @@ public sealed partial class ValidationRoot
             text.MessageSpeed = 4;
             app.Step(6, Vector2.Zero);
             // Include the overlap to exercise the script's price-before-capacity order.
-            foreach (var (full, rupees) in new[] { (true, 20), (false, 0), (true, 0) })
+            foreach (var (full, rupees) in new[] { (true, 20), (false, 0), (true, 0), (false, 20) })
             {
-                bool expectContinuation = rupees != 0;
+                bool purchase = !full && rupees != 0;
+                if (purchase && !ages) continue;
+                bool expectContinuation = full && rupees != 0;
                 inventory.RefillHealth();
                 if (!full) inventory.ApplyDamage(4);
                 inventory.AddRupees(rupees - inventory.Rupees);
@@ -46,6 +48,8 @@ public sealed partial class ValidationRoot
                 link.Face(ages ? Vector2I.Right : Vector2I.Left);
                 app.Step(1, Vector2.Zero);
                 var rom = new DialogueRom(save);
+                if (purchase)
+                    rom.InitializeGameplay(_currentRoom, _random.CaptureState(), x, y);
                 rom[memory.FieldAddress("wActiveGroup")] = ages ? (byte)2 : (byte)3;
                 rom[memory.FieldAddress("wActiveRoom")] = ages ? (byte)0x5e : (byte)0xa6;
                 rom[memory.FieldAddress("wInShop")] = 2;
@@ -65,19 +69,27 @@ public sealed partial class ValidationRoot
                 rom[memory.FieldAddress("wLinkGrabState")] = 0x83;
                 rom.InitializeNpcInteractions();
                 int tick = 0;
-                bool prompt = false, refusal = false;
+                bool prompt = false, refusal = false, itemText = false;
                 int disabled = memory.FieldAddress("wDisabledObjects");
                 int grab = memory.FieldAddress("wLinkGrabState");
                 int wallet = memory.FieldAddress("wNumRupees");
+                int force = memory.FieldAddress("wLinkForceState");
+                int previous = 0;
                 void Step(bool press = false, bool talk = false)
                 {
                     tick++;
                     string[] keys = press ? ["attack"] : [];
-                    app.Step(1, Vector2.Zero, keys, keys);
-                    var opened = rom.AdvanceTalkInteractions(press ? 1 : 0, talk);
+                    // Hold Down through dismissal to probe the first movable state01 update.
+                    int held = (press ? 1 : 0) | (itemText ? 0x80 : 0);
+                    app.Step(1, itemText ? Vector2.Down : Vector2.Zero, keys, keys);
+                    var opened = purchase
+                        ? rom.AdvanceGameplay(held & ~previous, held, itemText ? 16 : 0xff, tick)
+                        : rom.AdvanceTalkInteractions(press ? 1 : 0, talk);
+                    previous = held;
                     int active = text.IsOpen ? text.PrintingComplete ? 0x80 : 1 : 0;
                     string at = $"{save.Game} $46:$00 full={full}, rupees={rupees}, update {tick}";
                     if (opened == 0x0e02) prompt = true;
+                    if (opened == 0x004c) itemText = true;
                     // TX_0e06 starts a fresh thread. TX_0e05 is selected by
                     // textOptionCode@state03 using command $08/$0f and wcbad.
                     bool continuation = rom[0xcba1] == 1 && rom.State == 4;
@@ -87,24 +99,51 @@ public sealed partial class ValidationRoot
                         FailIf(continuation != expectContinuation || continuation && (rom[0xcbad] != 2 || rom.Word(0xcba2) != 0x1205),
                             $"{at}: unexpected native continuation TX_{rom.Word(0xcba2)-0x400:x4}.");
                     }
-                    int expectedText = refusal ? (expectContinuation ? 0x0e05 : 0x0e06) : 0x0e02;
+                    int expectedText = itemText ? 0x004c : refusal ? (expectContinuation ? 0x0e05 : 0x0e06) : 0x0e02;
                     bool carried = rom[grab] != 0;
                     bool onShelf = rom[0xd244] == 1;
+                    if (purchase)
+                    {
+                        int health = rom[AgesWramAddress.wLinkHealth];
+                        Vector2 position = new(rom.Word(0xd00c) / 256f, rom.Word(0xd00a) / 256f);
+                        FailIf(inventory.HealthQuarters != health || item.Removed != (rom[0xd240] == 0) ||
+                            memory.ReadField("wLinkForceState") != rom[force] ||
+                            link.NativeNormalStateForInteraction != (rom[0xd004] == 1) ||
+                            link.IsHoldingItemTwoHands != (rom[0xd004] == 4 && rom[0xd005] == 1) ||
+                            link.PrecisePosition != position,
+                            $"{at}: $47:$01 health {inventory.HealthQuarters}/{health}, removed {item.Removed}/{rom[0xd240] == 0}, " +
+                            $"force {memory.ReadField("wLinkForceState")}/{rom[force]}, normal {link.NativeNormalStateForInteraction}, " +
+                            $"two hands {link.IsHoldingItemTwoHands}, native state ${rom[0xd004]:x2}:${rom[0xd005]:x2}, XY {link.PrecisePosition}/{position}.");
+                    }
+                    // The last option cursor survives the return to standard text state $0f.
+                    bool cursor = rom[0xcba1] == 1 && rom.State == 2 ||
+                        purchase && !itemText && rom[0xcba1] == 0 && rom.State == 0x0f && rom.Active;
                     FailIf(active != rom[0xcba0] || rom.Active && text.SourceTextId != expectedText ||
-                        (rom[0xcba1] == 1 && rom.State == 2) != (text.ChoiceCursorVisible && active == 1) ||
+                        cursor != (text.ChoiceCursorVisible && active == 1) ||
                         memory.ReadField("wDisabledObjects") != rom[disabled] || memory.ReadField("wMenuDisabled") != rom[0xcc02] ||
                         tick >= 2 && memory.ReadField("wcbad") != rom[0xcbad] ||
                         item.Held != carried || link.IsCarryingObject != carried ||
-                        (item.Position == item.ShelfPosition) != onShelf || item.Position.X != rom[0xd24d] ||
+                        !item.Removed && ((item.Position == item.ShelfPosition) != onShelf || item.Position.X != rom[0xd24d]) ||
                         save.ReadWramByte(wallet) != rom[wallet] || save.ReadWramByte(wallet + 1) != rom[wallet + 1],
                         $"{at}: textbox ${active:x2}/${rom[0xcba0]:x2} TX_{text.SourceTextId:x4}/{expectedText:x4}, " +
                         $"cursor {text.ChoiceCursorVisible}/{rom[0xcba1]}:{rom.State}, lock ${memory.ReadField("wDisabledObjects"):x2}/${rom[disabled]:x2}, " +
+                        $"wallet BCD ${save.ReadWramByte(wallet + 1):x2}{save.ReadWramByte(wallet):x2}/${rom.Word(wallet):x4}, " +
                         $"held {item.Held}/{carried}, XY {item.Position}, native X {rom[0xd24d]} state ${rom[0xd244]:x2}.");
                 }
                 Step(true, true);
                 while (tick < 150 && !(rom[0xcba1] == 1 && rom.State == 2)) Step(tick % 4 == 0);
                 FailIf(tick >= 150, $"{save.Game} no native shop cursor.");
                 Step(true);
+                if (purchase)
+                {
+                    while (tick < 220 && rom.Word(0xd00a) == y * 256)
+                        Step(rom.State == 0x0f && tick % 4 == 0);
+                    FailIf(!prompt || refusal || !itemText || rom.Active || rom[disabled] != 0 || rom[0xcc02] != 0 ||
+                        !item.Removed || inventory.Rupees != rupees - 10 || inventory.HealthQuarters != inventory.MaxHealthQuarters ||
+                        !link.NativeNormalStateForInteraction || link.PrecisePosition.Y <= y,
+                        $"Ages $2:$5e $47:$01: expected TX_004c, 10 rupees spent, full health and movement by update {tick}.");
+                    continue;
+                }
                 while (tick < 220 && (rom.Active || rom[0xd244] != 1))
                     Step(rom.State == 0x0f && tick % 4 == 0);
                 Step();
