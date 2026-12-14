@@ -5,7 +5,8 @@ param(
     [Parameter(Mandatory)][string[]]$OutputDirectories,
     [Parameter(Mandatory)][string]$LogDirectory,
     [switch]$SerialReference,
-    [ValidateRange(0, 86400)][int]$TimeoutSeconds = 600
+    [ValidateRange(0, 86400)][int]$TimeoutSeconds = 600,
+    [switch]$RequireParallel
 )
 
 $ErrorActionPreference = 'Stop'
@@ -30,6 +31,7 @@ function Save-ImportWorkerLogs($worker) {
 
 try {
     for ($index = 0; $index -lt $OutputDirectories.Count; $index++) {
+        $reference = $SerialReference -and $index -eq $OutputDirectories.Count - 1
         $command = @'
 $ErrorActionPreference = 'Stop'
 $timer = [Diagnostics.Stopwatch]::StartNew()
@@ -45,7 +47,7 @@ catch {
 '@
         # replace tokens in one pass so a token inside a path stays literal.
         $literals = @{
-            STAGE_OPTIONS = if ($SerialReference -and $index -eq $OutputDirectories.Count - 1) { '-Workers 1' } else { '' }
+            STAGE_OPTIONS = if ($reference) { '-Workers 1' } elseif ($RequireParallel) { '-Workers 2' } else { '' }
             IMPORT_SCRIPT = ConvertTo-WorkerLiteral $ImportScript
             DISASSEMBLY_PATH = ConvertTo-WorkerLiteral $Disassembly
             ROM_PATH = ConvertTo-WorkerLiteral $Rom
@@ -72,6 +74,7 @@ catch {
         # Direct file writes also keep bracket characters in log paths literal.
         $processes.Add([pscustomobject]@{
             Process = $process; Index = $index; Out = $stdout; Err = $stderr
+            ExpectedScheduler = if ($reference) { 'serial' } else { 'parallel' }
             OutputTask = $process.StandardOutput.ReadToEndAsync()
             ErrorTask = $process.StandardError.ReadToEndAsync()
             Logged = $false
@@ -99,7 +102,14 @@ catch {
     }
 
     foreach ($worker in $processes) {
-        Write-Host ([IO.File]::ReadAllText($worker.Out).TrimEnd())
+        $outputLines = [IO.File]::ReadAllLines($worker.Out)
+        Write-Host (($outputLines -join [Environment]::NewLine).TrimEnd())
+        if ($RequireParallel) {
+            $reports = @($outputLines -clike 'IMPORT_SCHEDULER=*')
+            if ($reports.Count -ne 1 -or $reports[0] -cne "IMPORT_SCHEDULER=$($worker.ExpectedScheduler)") {
+                throw "Import worker $($worker.Index) expected one $($worker.ExpectedScheduler) scheduler report, got $($reports.Count) [$($reports -join ', ')]. Logs: $LogDirectory"
+            }
+        }
     }
 }
 finally {

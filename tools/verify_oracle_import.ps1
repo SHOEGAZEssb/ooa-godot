@@ -2,10 +2,14 @@ param(
     [string]$Disassembly = (Join-Path $PSScriptRoot '..\external\oracles-disasm'),
     [string]$Rom,
     [ValidateRange(1, 2)][int]$Workers = 2,
-    [ValidateRange(0, 86400)][int]$TimeoutSeconds = 600
+    [ValidateRange(0, 86400)][int]$TimeoutSeconds = 600,
+    [switch]$RequireParallel
 )
 
 $ErrorActionPreference = 'Stop'
+if ($RequireParallel -and [Environment]::Version.Major -lt 10) {
+    throw "Parallel verification requires PowerShell running on .NET 10 or later. This shell runs on .NET $([Environment]::Version)."
+}
 $project = Split-Path $PSScriptRoot -Parent
 . (Join-Path $PSScriptRoot 'Resolve-OracleRom.ps1')
 $Rom = Resolve-OracleRom -Rom $Rom
@@ -56,6 +60,7 @@ try {
         Disassembly = $Disassembly
         Rom = $Rom
         TimeoutSeconds = $TimeoutSeconds
+        RequireParallel = $RequireParallel
     }
     Write-Host "Running import verification with $Workers worker(s). Logs: $temporary"
     if ($Workers -eq 2) {

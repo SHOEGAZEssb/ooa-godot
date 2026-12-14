@@ -777,8 +777,10 @@ try {
             if ($Workers -gt 1 -and $null -ne $importValues.workspace) {
                 . (Join-Path $importModuleRoot 'Shared/Invoke-ParallelImport.ps1')
                 $parallel = @($stageContracts | Where-Object Name -NotIn @('cpu-graphics','manifest'))
-                Invoke-ParallelImport $parallel $stage $importValues $Workers
-                $parallelStages = $parallel.Count
+                $parallelStages = Invoke-ParallelImport $parallel $stage $importValues $Workers
+                if ($parallelStages -ne $parallel.Count) {
+                    throw "Parallel scheduler completed $parallelStages of $($parallel.Count) stages."
+                }
             }
         }
     }
@@ -817,6 +819,10 @@ finally {
 Write-Host ('Import completed in {0:F3}s ({1}).' -f $importTimer.Elapsed.TotalSeconds,
     $(if ($importCacheReused) { 'verified cache reuse' } else { "$($stageModules.Count + $parallelStages) stages executed" }))
 if ($importCacheReused) { return }
+# Verification reads this completion record from each worker's own stdout.
+# The requested worker count alone cannot distinguish the serial fallback.
+$scheduler = if ($parallelStages -gt 0) { 'parallel' } else { 'serial' }
+Write-Host "IMPORT_SCHEDULER=$scheduler"
 Write-Host "Validated clean US ROM: $($importValues.hash)"
 & {
     $assemblySourceParts = $assemblySourceStats.Split("`t")

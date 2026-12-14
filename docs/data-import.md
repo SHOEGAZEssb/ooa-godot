@@ -222,6 +222,11 @@ writes to a fresh temporary directory. Each process owns its source cache.
 Existing non-generated files in `assets/oracle/` must not be present (Godot
 `.import` metadata is ignored), since they would fail parity with a fresh import.
 Use `-Workers 1` to check two consecutive imports into `assets/oracle/` instead.
+CI passes `-RequireParallel` to the verifier. This requires PowerShell running
+on .NET 10 or later and requests two stage workers for the first import and
+one for the reference. Each process must report its actual scheduler exactly
+once before the verifier accepts byte parity. This check also applies when
+the two imports run consecutively.
 `-TimeoutSeconds` defaults to 600 per worker batch; zero disables the deadline,
 as used in CI. ROM cache-lock waits likewise accept `-LockTimeoutSeconds 0`.
 Failures retain logs and

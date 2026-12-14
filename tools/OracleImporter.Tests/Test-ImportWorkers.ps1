@@ -45,6 +45,14 @@ if ($mode -eq 'parallel') {
     }
 }
 [IO.File]::AppendAllText((Join-Path $OutputDirectory 'completed.txt'), "pass`n")
+switch ($mode) {
+    'missing' { return }
+    'duplicate' { Write-Host 'IMPORT_SCHEDULER=parallel' }
+    'fallback' { Write-Host 'IMPORT_SCHEDULER=serial'; return }
+    'wrong-reference' { Write-Host 'IMPORT_SCHEDULER=parallel'; return }
+}
+if ($Workers -gt 1) { Write-Host 'IMPORT_SCHEDULER=parallel' }
+else { Write-Host 'IMPORT_SCHEDULER=serial' }
 '@
     [IO.File]::WriteAllText($fixture, $fixtureSource)
     $literalPath = 'source '' [0] $(throw "path was evaluated") IMPORT_SCRIPT'
@@ -59,13 +67,14 @@ if ($mode -eq 'parallel') {
         [void][IO.Directory]::CreateDirectory($root)
         [IO.File]::WriteAllText((Join-Path $root 'mode.txt'), 'parallel')
     }
-    & $workerScript @parameters -SerialReference -OutputDirectories $roots `
+    & $workerScript @parameters -RequireParallel -SerialReference -OutputDirectories $roots `
         -LogDirectory (Join-Path $temporary 'parallel-logs') -TimeoutSeconds 20 6>$null
     foreach ($root in $roots) {
         Assert-WorkerTest ([IO.File]::Exists((Join-Path $root 'completed.txt'))) `
             'A concurrent worker did not complete.'
         $arguments = Import-Clixml -LiteralPath (Join-Path $root 'arguments.xml')
-        Assert-WorkerTest (($arguments.Workers -eq 1) -eq ($root -eq $roots[-1])) 'Only the reference worker should force serial stage order.'
+        $expectedWorkers = if ($root -eq $roots[-1]) { 1 } else { 2 }
+        Assert-WorkerTest ($arguments.Workers -eq $expectedWorkers) "Expected $expectedWorkers stage workers for $root."
         Assert-WorkerTest ($arguments.Disassembly -ceq $literalPath -and $arguments.Rom -ceq $literalPath) `
             'Worker arguments were not preserved literally.'
     }
@@ -79,6 +88,21 @@ if ($mode -eq 'parallel') {
     }
     Assert-WorkerTest ([IO.File]::ReadAllLines((Join-Path $serialRoot 'completed.txt')).Count -eq 2) `
         'Consecutive workers did not reuse the same output directory.'
+
+    # A successful exit and identical assets cannot prove which scheduler ran.
+    # Exercise each role in a separate invocation, as in verification with -Workers 1.
+    foreach ($mode in 'fallback', 'wrong-reference', 'missing', 'duplicate') {
+        [IO.File]::WriteAllText((Join-Path $serialRoot 'mode.txt'), $mode)
+        $reference = $mode -eq 'wrong-reference'
+        $expected = if ($reference) { 'serial' } else { 'parallel' }
+        $rejected = $false
+        try {
+            & $workerScript @parameters -RequireParallel -SerialReference:$reference -OutputDirectories @($serialRoot) `
+                -LogDirectory (Join-Path $temporary "$mode-logs") 6>$null
+        }
+        catch { $rejected = $_.ToString().Contains("expected one $expected scheduler report") }
+        Assert-WorkerTest $rejected "Verification accepted the '$mode' scheduler fixture."
+    }
 
     [IO.File]::WriteAllText((Join-Path $serialRoot 'mode.txt'), 'fail')
     $rejected = $false
@@ -102,7 +126,7 @@ if ($mode -eq 'parallel') {
         Assert-WorkerTest ($null -eq (Get-Process -Id $processId -ErrorAction SilentlyContinue)) `
             "Timeout left $name process $processId running."
     }
-    Write-Host 'Import worker tests passed (concurrency, literal paths, consecutive imports, failure, process-tree timeout).'
+    Write-Host 'Import worker tests passed (scheduler reports, concurrency, literal paths, consecutive imports, failure, process-tree timeout).'
     $succeeded = $true
 }
 finally {

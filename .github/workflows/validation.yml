@@ -59,7 +59,7 @@ jobs:
         uses: ./.github/actions/prepare-validation
       - name: Verify importer and deterministic generated assets
         shell: pwsh
-        run: '& ./tools/verify_oracle_import.ps1 -Rom $env:ORACLES_ROM -TimeoutSeconds 0'
+        run: '& ./tools/verify_oracle_import.ps1 -Rom $env:ORACLES_ROM -TimeoutSeconds 0 -RequireParallel'
       - name: Test validation orchestration
         shell: pwsh
         run: '& ./tools/Test-ValidationLauncher.ps1'

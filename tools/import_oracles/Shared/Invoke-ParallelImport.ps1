@@ -119,6 +119,7 @@ function Invoke-ParallelImport($contracts, $initial, $values, $workerCount) {
         $job.Priority = -($height * $jobs.Count + $job.Consumers.Count)
         if (!$job.Remaining) { $ready.Enqueue($job, $job.Priority) }
     }
+    $completed = 0
     $pool = [runspacefactory]::CreateRunspacePool(1, $workerCount)
     $running = [Collections.Generic.List[object]]::new()
     $run = {
@@ -166,6 +167,7 @@ function Invoke-ParallelImport($contracts, $initial, $values, $workerCount) {
             try { $result = $work.Shell.EndInvoke($work.Pending)[0] }
             catch { throw "$($job.Contract.Name): $($_.Exception.Message) $($_.Exception.InnerException.ErrorRecord.ScriptStackTrace)" }
             finally { $work.Shell.Dispose() }
+            $completed++
             if ($Profile) { Write-Host ('Import stage {0}: {1:F3}s' -f $job.Contract.Name, $result.Seconds) }
             $job.Streams = $result.Streams
             foreach ($entry in $result.Outputs.GetEnumerator()) { $values[$entry.Key] = $entry.Value }
@@ -180,4 +182,5 @@ function Invoke-ParallelImport($contracts, $initial, $values, $workerCount) {
         foreach ($work in $running) { $work.Shell.Stop(); $work.Shell.Dispose() }
         $pool.Dispose()
     }
+    return $completed
 }
