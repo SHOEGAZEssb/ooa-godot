@@ -65,7 +65,7 @@ public sealed partial class ValidationRoot
         {
             foreach (var entry in caches)
                 FailIf(CacheCount(entry.Cache) != 0, $"{entry.Name}: last application exit retained graphics.");
-            foreach (string field in new[] { "SourceImages", "MonochromeFonts", "OamCells", "OamFrames", "CompositeImages" })
+            foreach (string field in new[] { "SourceImages", "MonochromeFonts", "FontPixels", "OamCells", "OamFrames", "CompositeImages" })
             {
                 object cache = typeof(OracleGraphicsCache).GetField(field, BindingFlags.NonPublic | BindingFlags.Static)!.GetValue(null)!;
                 FailIf(CacheCount(cache) != 0, $"OracleGraphicsCache.{field}: last application exit retained graphics.");

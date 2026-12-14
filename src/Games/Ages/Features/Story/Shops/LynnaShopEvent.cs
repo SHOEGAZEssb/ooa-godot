@@ -12,9 +12,9 @@ internal sealed partial class LynnaShopEvent : IRoomEntryEvent, IUpdatesDuringDi
     private readonly NativeScriptInputControl _purchaseInput;
     private RoomEventResources? _resources;
     private RoomEventResources EventResources => _resources ??= new(_context, this);
-    private readonly LynnaShopDatabase _normalDatabase = new();
-    private readonly LynnaShopDatabase _hiddenDatabase = new(hidden: true);
-    private readonly LynnaShopDatabase _advanceDatabase = new(advance: true);
+    private readonly LynnaShopDatabase _normalDatabase = RoomEventSourceData.Shared.LynnaShop;
+    private readonly LynnaShopDatabase _hiddenDatabase = RoomEventSourceData.Shared.HiddenShop;
+    private readonly LynnaShopDatabase _advanceDatabase = RoomEventSourceData.Shared.AdvanceShop;
     private LynnaShopDatabase _database => _context.Rooms.ActiveGroup == 3 && _context.Rooms.CurrentRoom.Id == 0xfe
         ? _advanceDatabase : _context.Rooms.CurrentRoom.Id == _hiddenDatabase.Room
         ? _hiddenDatabase : _normalDatabase;

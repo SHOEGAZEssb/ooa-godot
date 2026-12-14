@@ -12,6 +12,13 @@ internal sealed class RoomEventSourceData
     internal OceanInteractionDatabase Ocean { get; } = new();
     internal TokayShopDatabase TokayShop { get; } = new();
     internal WildTokayGameDatabase WildTokay { get; } = new();
+    internal RickyGlovesEventDatabase Ricky { get; } = new();
+    internal MooshRescueEventDatabase Moosh { get; } = new();
+    internal MooshGoodbyeEventDatabase MooshGoodbye { get; } = new();
+    internal LynnaShopDatabase LynnaShop { get; } = new();
+    internal LynnaShopDatabase HiddenShop { get; } = new(hidden: true);
+    internal LynnaShopDatabase AdvanceShop { get; } = new(advance: true);
+    internal LynnaShopDatabase SyrupShop { get; } = new(syrup: true);
     internal RemoteMakuFirstEssenceDatabase MakuFirst { get; } = new();
     internal RemoteMakuSecondEssenceDatabase MakuSecond { get; } = new();
     internal RemoteMakuThirdEssenceDatabase MakuThird { get; } = new();

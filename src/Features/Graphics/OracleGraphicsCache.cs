@@ -23,6 +23,9 @@ internal static class OracleGraphicsCache
         new(StringComparer.Ordinal);
     private static readonly Dictionary<string, Texture2D> MonochromeFonts =
         new(StringComparer.Ordinal);
+    // Keep the exact RGBA8 upload for software composition. Only the immutable
+    // imported fonts qualify. Mutable textures still require a fresh readback.
+    private static readonly Dictionary<Texture2D, (byte[] Pixels, int Width)> FontPixels = new();
     private static readonly Dictionary<CompositeKey, Image> CompositeImages = new();
     private static readonly Dictionary<ulong, ulong> ImageHashes = new();
     private static readonly HashSet<ulong> ImmutableImages = new();
@@ -91,9 +94,19 @@ internal static class OracleGraphicsCache
             return cached;
 
         Image source = LoadImage(path);
-        Texture2D texture = OracleTileRenderer.BuildMonochromeFontTexture(source);
+        Texture2D texture = OracleTileRenderer.BuildMonochromeFontTexture(source, out byte[] pixels);
+        FontPixels.Add(texture, (pixels, source.GetWidth()));
         MonochromeFonts.Add(path, texture);
         return texture;
+    }
+
+    internal static bool TryGetFontPixels(Texture2D texture, out (byte[] Pixels, int Width) pixels) =>
+        FontPixels.TryGetValue(texture, out pixels);
+
+    internal static (byte[] Pixels, int Stride) LoadFontPixels(string path)
+    {
+        var font = FontPixels[LoadMonochromeFont(path)];
+        return (font.Pixels, font.Width * 4);
     }
 
     /// <summary>Pairs consecutive 2bpp tiles into 8x16 OBJ cells.</summary>
@@ -425,6 +438,7 @@ internal static class OracleGraphicsCache
         ImagePixels.Clear();
         ImmutableImages.Clear();
         MonochromeFonts.Clear();
+        FontPixels.Clear();
         OamCells.Clear();
         OamFrames.Clear();
         AnimationDefinitions.Clear();

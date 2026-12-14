@@ -13,7 +13,7 @@ internal sealed class RickyGlovesEvent :
 {
     private const string Ricky = "Ricky";
 
-    private readonly RickyGlovesEventDatabase _database = new();
+    private readonly RickyGlovesEventDatabase _database = RoomEventSourceData.Shared.Ricky;
     private readonly RickyGlovesEventRecord _record;
     private NpcCharacter? _placedActor;
     private ScriptedCompanionRoomEntity? _scriptedCompanion;

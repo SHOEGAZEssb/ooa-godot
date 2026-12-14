@@ -4,8 +4,8 @@ namespace Oracles;
 // owns Ages farewell content and control resources; D1 owns all native updates.
 internal sealed class MooshGoodbyeEvent(RoomEventContext context) : RoomCutsceneCommandHost, IRoomEvent
 {
-    private readonly MooshGoodbyeEventDatabase _database = new();
-    private readonly MooshDatabase _moosh = new(AgesGameContent.AssetRoot);
+    private readonly MooshGoodbyeEventDatabase _database = RoomEventSourceData.Shared.MooshGoodbye;
+    private readonly MooshDatabase _moosh = RoomEventSourceData.Shared.Moosh.Body;
     private AgesMooshScriptedCompanionRoomEntity? _body;
     public override RoomEventContext Context => context;
     public bool HasState => _body is { Finished: false } && context.Entities.IsSpecialObjectOwner(_body);

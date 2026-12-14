@@ -526,7 +526,7 @@ public partial class GameRoot : IGameplayObjectPhases, IGameplayForegroundPhases
     /// Releases frontend and gameplay resources and starts an in-memory
     /// session from the supplied save with fresh runtime state and RNG.
     /// </summary>
-    internal void InitializeTransientSession(OracleSaveData save)
+    internal void InitializeTransientSession(OracleSaveData save, AgesRoomSessionResources? resources = null)
     {
         _nativeResetRequested=false;
         _bootLoading?.End();
@@ -607,6 +607,7 @@ public partial class GameRoot : IGameplayObjectPhases, IGameplayForegroundPhases
         _sound.SetMusicVolume(3);
 
         _random = new OracleRandom();
+        _preparedRoomResources = resources;
         InitializeGameplay(save);
     }
 

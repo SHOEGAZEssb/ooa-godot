@@ -36,10 +36,13 @@ internal sealed class OracleImageCanvas
         {
             // texture readback can synchronize the GPU. Read each atlas only
             // once per redraw and release its native Image immediately.
-            using Image image = texture.GetImage();
-            if (image.GetFormat() != Image.Format.Rgba8)
-                throw new InvalidOperationException("RGBA composition requires an RGBA8 source texture.");
-            source = (image.GetData(), image.GetWidth());
+            if (!OracleGraphicsCache.TryGetFontPixels(texture, out source))
+            {
+                using Image image = texture.GetImage();
+                if (image.GetFormat() != Image.Format.Rgba8)
+                    throw new InvalidOperationException("RGBA composition requires an RGBA8 source texture.");
+                source = (image.GetData(), image.GetWidth());
+            }
             _sources.Add(texture, source);
         }
         for (int y = 0; y < (int)target.Size.Y; y++)
@@ -52,6 +55,11 @@ internal sealed class OracleImageCanvas
                 (int)sourceRectangle.Position.X + x) * 4;
             Color ink = ReadPixel(source.Pixels, offset) * modulation;
             if (ink.A == 0) continue;
+            if (ink.A == 1)
+            {
+                SetPixel(destinationX, destinationY, ink);
+                continue;
+            }
             Color background = ReadPixel(_pixels, (destinationY * _width + destinationX) * 4);
             float alpha = ink.A + background.A * (1 - ink.A);
             SetPixel(destinationX, destinationY, new Color(

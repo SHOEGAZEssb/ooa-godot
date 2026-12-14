@@ -6,14 +6,14 @@ internal sealed class OracleCpu
 {
     private readonly Func<int, int> _read;
     private readonly Action<int, int> _write;
-    private readonly Action<int> _clock;
+    private readonly Action<int>? _clock;
     private readonly Func<int, string, Exception> _failure;
     private int _a, _f, _b, _c, _d, _e, _h, _l, _sp, _pc;
     private int _instructionAddress;
     private long _cycles;
     private const int Z = 0x80, N = 0x40, H = 0x20, C = 0x10;
 
-    internal OracleCpu(Func<int, int> read, Action<int, int> write, Action<int> clock,
+    internal OracleCpu(Func<int, int> read, Action<int, int> write, Action<int>? clock,
         Func<int, string, Exception> failure)
     {
         _read = read; _write = write; _clock = clock; _failure = failure;
@@ -63,7 +63,9 @@ internal sealed class OracleCpu
     }
 
     private Exception Failure(string detail) => _failure(_instructionAddress, detail);
-    private void Clock(int cycles) { _cycles += cycles; _clock(cycles); }
+    // Atomic ROM probes have no peripheral clock. Keep the same bus timing
+    // checks even when there is no peripheral to notify.
+    private void Clock(int cycles) { _cycles += cycles; _clock?.Invoke(cycles); }
     private int Read(int address) { Clock(4); return _read(address & 0xffff); }
     private void Write(int address, int value) { Clock(4); _write(address & 0xffff, value & 255); }
     private int BC { get => (_b << 8) | _c; set { _b = value >> 8; _c = value & 255; } }

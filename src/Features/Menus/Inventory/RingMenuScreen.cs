@@ -28,7 +28,6 @@ public partial class RingMenuScreen : Node2D
     private byte[] _ringMap = null!;
     private byte[] _fontPixels = null!;
     private int _fontStride;
-    private Texture2D _fontTexture = null!;
     private Color[,] _bgPalette = null!;
     private Color[,] _spritePalette = null!;
     private OracleVramSource[] _appraisalUnsignedBank0 = null!;
@@ -98,12 +97,7 @@ public partial class RingMenuScreen : Node2D
         _ringTiles = LoadPng(AssetRoot + "inventory/gfx_rings.png");
         _inventoryHud2 = LoadPng(
             AssetRoot + "inventory/gfx_inventory_hud_2.png");
-        _fontTexture = OracleTileRenderer.BuildMonochromeFontTexture(AssetRoot + "gfx/gfx_font.png");
-        using (Image font = _fontTexture.GetImage())
-        {
-            _fontPixels = font.GetData();
-            _fontStride = font.GetWidth() * 4;
-        }
+        (_fontPixels, _fontStride) = OracleGraphicsCache.LoadFontPixels(AssetRoot + "gfx/gfx_font.png");
         _emptyTextTiles = Image.CreateEmpty(128, 16, false, Image.Format.Rgba8);
         _emptyTextTiles.Fill(Colors.Black);
         _ringMap = ReadBytes(AssetRoot + "inventory/map_rings.bin", 68 * 8);
@@ -332,20 +326,10 @@ public partial class RingMenuScreen : Node2D
                 int travel = _transitionFrame * PageScrollPixelsPerUpdate;
                 int firstLine = Mode == RingMenuMode.List ? 32 : 24;
                 int lastLine = Mode == RingMenuMode.List ? 72 : 88;
-                for (int y = firstLine; y < lastLine; y++)
-                for (int x = 0; x < 160; x++)
-                {
-                    // ringMenu_state2 moves BG by 8 and WX through $9f..$07.
-                    // WX's hardware bias puts the incoming edge at 152,
-                    // while the window wins over the underlying BG page.
-                    bool window = x >= (_transitionDirection > 0 ? 152 - travel : travel);
-                    Image source = _transitionDirection > 0
-                        ? (window ? incoming : current) : (window ? current : incoming);
-                    int sourceX = _transitionDirection > 0
-                        ? (window ? x - (152 - travel) : x + travel)
-                        : (window ? x - travel : x + 152 - travel);
-                    output.SetPixel(x, y, source.GetPixel(sourceX, y));
-                }
+                if (_transitionDirection > 0)
+                    BlitMenuScroll(output, current, incoming, MenuScrollWidth - travel, firstLine, lastLine);
+                else
+                    BlitMenuScroll(output, incoming, current, travel, firstLine, lastLine);
             }
             else
             {

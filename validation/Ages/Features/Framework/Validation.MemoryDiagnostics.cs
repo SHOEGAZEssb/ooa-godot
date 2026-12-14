@@ -76,6 +76,7 @@ public sealed partial class ValidationRoot
         var previousSave = _saveData;
         var previousRandom = _random;
         var previousEntities = _entities;
+        var resources = previousEntities.AgesFactory.Resources;
         ReinitializeGameplayForValidation();
         FailIf(ReferenceEquals(previousRooms, _rooms) ||
             ReferenceEquals(previousRooms.World, _rooms.World) ||
@@ -86,6 +87,13 @@ public sealed partial class ValidationRoot
             ReferenceEquals(previousEntities, _entities),
             "Session replacement reused live rooms, world, runtime, inventory, save, RNG or entities.");
         var factory = _entities.AgesFactory;
+        FailIf(ReferenceEquals(resources, factory.Resources) ||
+            !ReferenceEquals(resources.DungeonBosses, factory.Resources.DungeonBosses) ||
+            !ReferenceEquals(resources.LynnaShop, factory.Resources.LynnaShop) ||
+            !ReferenceEquals(resources.Moosh, factory.Resources.Moosh) ||
+            !ReferenceEquals(resources.Ricky, factory.Resources.Ricky) ||
+            !ReferenceEquals(previousRooms.KeyDoors, _rooms.KeyDoors),
+            "Fresh sessions must own separate catalogs while retaining immutable room and entity definitions.");
         FailIf(!ReferenceEquals(_treasures, TreasureDatabase.For(AgesGameContent.AssetRoot)) ||
             !ReferenceEquals(SomariaPrivate<EnemyDatabase>(factory, "enemies"), EnemyDatabase.For(AgesGameContent.AssetRoot)) ||
             !ReferenceEquals(SomariaPrivate<NpcDatabase>(_entities.FamilyStateResolver, "_npcs"), NpcDatabase.For(AgesGameContent.AssetRoot)),

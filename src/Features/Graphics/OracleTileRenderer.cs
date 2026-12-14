@@ -4,34 +4,43 @@ namespace Oracles;
 /// <summary>Shared 8x8 background and 8x16 OAM tile addressing/rendering.</summary>
 internal static class OracleTileRenderer
 {
+    // Both menu scrolls use an SCX-shifted background up to the window
+    // edge, followed by the window's first column. WX runs from $9f to $07.
+    internal const int MenuScrollWidth = 0x9f - 0x07;
+    internal static void BlitMenuScroll(Image output, Image background, Image window,
+        int windowEdge, int firstLine, int endLine)
+    {
+        int height = endLine - firstLine;
+        if (windowEdge > 0)
+            output.BlitRect(background, new Rect2I(MenuScrollWidth - windowEdge, firstLine, windowEdge, height),
+                new Vector2I(0, firstLine));
+        output.BlitRect(window, new Rect2I(0, firstLine, OracleRoomData.ViewportWidth - windowEdge, height),
+            new Vector2I(windowEdge, firstLine));
+    }
+
     public static bool TrySelectVramTile(
-        IReadOnlyList<OracleVramSource> sources,
+        ReadOnlySpan<OracleVramSource> sources,
         int tile,
         out OracleVramSource selected,
         out int sourceTile)
     {
-        OracleVramSource? match = null;
-        foreach (OracleVramSource candidate in sources)
+        // Later uploads overwrite earlier tiles in the same bank.
+        for (int index = sources.Length - 1; index >= 0; index--)
         {
-            if (tile >= candidate.FirstTile &&
-                tile < candidate.FirstTile + candidate.TileCount)
-            {
-                match = candidate;
-            }
+            ref readonly var candidate = ref sources[index];
+            int relative = tile - candidate.FirstTile;
+            if ((uint)relative >= candidate.TileCount) continue;
+            selected = candidate;
+            sourceTile = relative;
+            return true;
         }
-        if (match is not OracleVramSource result)
-        {
-            selected = default;
-            sourceTile = 0;
-            return false;
-        }
-        selected = result;
-        sourceTile = tile - result.FirstTile;
-        return true;
+        selected = default;
+        sourceTile = 0;
+        return false;
     }
 
     public static bool TryGetVramPixel(
-        IReadOnlyList<OracleVramSource> sources,
+        ReadOnlySpan<OracleVramSource> sources,
         int tile,
         int x,
         int y,
@@ -45,9 +54,8 @@ internal static class OracleTileRenderer
             spriteEncoding = false;
             return false;
         }
-        Vector2I origin = SourceTileOrigin(
-            source.Image, sourceTile, source.Interleaved);
-        pixel = source.Image.GetPixel(origin.X + x, origin.Y + y);
+        Vector2I origin = SourceTileOrigin(source.Pixels.Width, sourceTile, source.Interleaved);
+        pixel = source.Pixels.GetPixel(origin.X + x, origin.Y + y);
         spriteEncoding = source.SpriteEncoding;
         return true;
     }
@@ -61,26 +69,30 @@ internal static class OracleTileRenderer
         // gfx_font_start is gfx_font-$e0 because m_GfxDataSimple omits the
         // PNG's first fourteen blank cells from the ROM. The PNG retains them.
         Image font=OracleGraphicsCache.LoadImage(assetRoot + "gfx/gfx_font.png");
-        byte[] pixels=font.GetData(),output=new byte[characters.Length*32];
+        OracleImagePixels fontPixels = OracleGraphicsCache.GetImagePixels(font);
+        byte[] pixels=fontPixels.RgbaPixels!,output=new byte[characters.Length*32];
         for(int index=0;index<characters.Length;index++)
         {
             int character=characters[index]<0x0e?0x20:characters[index];
-            var origin=SourceTileOrigin(font,character*2,interleaved:true);
+            var origin=SourceTileOrigin(fontPixels.Width,character*2,interleaved:true);
             for(int y=0;y<16;y++)
             {
-                byte row=0;for(int x=0;x<8;x++)if(pixels[((origin.Y+y)*font.GetWidth()+origin.X+x)*4]<128)row|=(byte)(0x80>>x);
+                byte row=0;for(int x=0;x<8;x++)if(pixels[((origin.Y+y)*fontPixels.Width+origin.X+x)*4]<128)row|=(byte)(0x80>>x);
                 output[index*32+y*2]=output[index*32+y*2+1]=(byte)(row^fontXor);
             }
         }
         return output;
     }
 
-    internal static Texture2D BuildMonochromeFontTexture(Image source)
+    internal static Texture2D BuildMonochromeFontTexture(Image source) =>
+        BuildMonochromeFontTexture(source, out _);
+
+    internal static Texture2D BuildMonochromeFontTexture(Image source, out byte[] pixels)
     {
         if (source.GetFormat() != Image.Format.Rgba8)
             throw new ArgumentException("Monochrome fonts require an RGBA8 source image.", nameof(source));
         // GetData returns a copy: preserve the shared source and upload once.
-        byte[] pixels = source.GetData();
+        pixels = source.GetData();
         for (int offset = 0; offset < pixels.Length; offset += 4)
         {
             byte value = pixels[offset] > 127 ? (byte)255 : (byte)0;
@@ -308,12 +320,12 @@ internal static class OracleTileRenderer
         return ImageTexture.CreateFromImage(image);
     }
 
-    internal static Vector2I SourceTileOrigin(
-        Image source,
-        int sourceTile,
-        bool interleaved)
+    internal static Vector2I SourceTileOrigin(Image source, int sourceTile, bool interleaved) =>
+        SourceTileOrigin(source.GetWidth(), sourceTile, interleaved);
+
+    internal static Vector2I SourceTileOrigin(int width, int sourceTile, bool interleaved)
     {
-        int columns = source.GetWidth() / 8;
+        int columns = width / 8;
         if (!interleaved)
             return new Vector2I(sourceTile % columns * 8, sourceTile / columns * 8);
         int cell = sourceTile / 2;
@@ -329,8 +341,10 @@ internal readonly record struct OracleVramSource(
     bool Interleaved,
     bool SpriteEncoding = false)
 {
-    internal int TileCount =>
-        Image.GetWidth() / 8 * (Image.GetHeight() / 8);
+    // Inventory and ring banks bind fixed uploaded sheets, including the
+    // already filled blank text sheet. Live room VRAM uses OracleVramTileMap.
+    internal OracleImagePixels Pixels { get; } = OracleGraphicsCache.GetImagePixels(Image);
+    internal int TileCount => Pixels.Width / 8 * (Pixels.Height / 8);
 }
 
 internal sealed class OracleVramTileMap

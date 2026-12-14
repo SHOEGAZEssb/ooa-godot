@@ -17,7 +17,7 @@ internal abstract class RomFixture
         _source = source;
         _bank = bank;
         _rom = ValidationRom.LoadCleanUs(game);
-        _cpu = new OracleCpu(Read, Write, static _ => { },
+        _cpu = new OracleCpu(Read, Write, clock: null,
             (pc, detail) => new InvalidDataException($"{source} ROM ${_bank:x2}:${pc:x4}: {detail}."));
     }
 

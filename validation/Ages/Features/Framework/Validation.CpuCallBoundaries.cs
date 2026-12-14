@@ -34,6 +34,15 @@ public sealed partial class ValidationRoot
         FailIf(clocks != 40 || boundedClocks != clocks || !reads.SequenceEqual(boundedReads),
             "Ordinary return and a bounded call without a matching instruction must retain identical bus accesses and cycles.");
 
+        reads.Clear();
+        memory[0xc200] = 0;
+        var atomic = new OracleCpu(address => { reads.Add(address); return memory[address]; },
+            (address, value) => memory[address] = (byte)value, clock: null,
+            (pc, detail) => new InvalidOperationException($"Atomic CPU ${pc:x4}: {detail}"));
+        atomic.RunCall(0xc100);
+        FailIf(memory[0xc200] != 0x42 || !reads.SequenceEqual(boundedReads),
+            "An atomic probe without peripherals must still execute the same bus accesses.");
+
         // JP $c100. A nonmatching boundary cannot bypass the instruction limit.
         memory[0xc100] = 0xc3; memory[0xc101] = 0x00; memory[0xc102] = 0xc1;
         bool limited = false;

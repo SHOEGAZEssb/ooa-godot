@@ -11,6 +11,7 @@ internal sealed class MooshRescueEventDatabase
 
     internal MooshRescueEventRecord Record { get; }
     private readonly MooshDatabase _body = new(AgesGameContent.AssetRoot);
+    internal MooshDatabase Body => _body;
     internal CompanionVisualDatabase Visual => _body.Visual;
     internal IReadOnlyList<CutsceneCommand> Ghini0 { get; }
     internal IReadOnlyList<CutsceneCommand> Ghini1 { get; }

@@ -67,6 +67,9 @@ public sealed partial class ValidationRoot : GameRoot
     private void EnsureAgesFixture()
     {
         if (_agesFixtureInitialized) return;
+        // Transient sessions bypass file selection. Prepare the same read-only
+        // catalog as normal boot before constructing any of their factories.
+        AgesRoomEntityResources.PrepareSources();
         AddFixtureSound();
         base._Ready();
         _agesFixtureInitialized = true;

@@ -16,7 +16,7 @@ internal sealed class MooshRescueEvent :
     private const string Moosh = "Moosh";
 
     private readonly RoomEventContext _context;
-    private readonly MooshRescueEventDatabase _database = new();
+    private readonly MooshRescueEventDatabase _database = RoomEventSourceData.Shared.Moosh;
     private readonly MooshRescueEventRecord _record;
     private readonly CutsceneCommandLaneScheduler _lanes;
     private readonly Dictionary<string, NpcCharacter> _actors =

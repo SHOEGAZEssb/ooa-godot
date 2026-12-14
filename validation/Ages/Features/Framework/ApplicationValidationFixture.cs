@@ -4,6 +4,9 @@ namespace Oracles;
 /// <summary>Drives the real application loop with explicit host samples.</summary>
 internal sealed class ApplicationValidationFixture(GameRoot root, Action? updateObserver = null)
 {
+    // Share only the boot tables. The toggle tiles hold an Image, so the
+    // resource owner must not outlive the application hosting this fixture.
+    private AgesRoomSessionResources? _roomResources;
     internal long UpdateCount => root.ApplicationUpdates.UpdateCount;
     internal double Remainder => root.ApplicationUpdates.Remainder;
 
@@ -48,6 +51,6 @@ internal sealed class ApplicationValidationFixture(GameRoot root, Action? update
         // retail gameplay follows file naming. Individual name scenarios may
         // override this valid one-to-five-character name after initialization.
         save.SetLinkName("Link");
-        root.InitializeTransientSession(save);
+        root.InitializeTransientSession(save, _roomResources ??= new());
     }
 }

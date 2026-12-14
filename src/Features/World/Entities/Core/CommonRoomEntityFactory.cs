@@ -14,7 +14,6 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
     private ZoraFireDatabase? _zoraFire;
     private AnimatedPartDatabase? _beamosBeam;
     private VolcanoRockData? _volcanoRock;
-    private TreasureDatabase? _treasures;
     private DimitriDatabase? _dimitri;
     private MooshDatabase? _moosh;
     private ExclamationMarkDatabase? _exclamation;
@@ -325,7 +324,7 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
         ExclamationMarkSpawn mark => CreateExclamation(mark,room),
         MooshHoverExclamationSpawn mark => CreateMooshHoverExclamation(mark,room),
         GroundTreasureRecordSpawn treasure => CreateGroundTreasure(treasure,room),
-        GroundTreasureGrantSpawn treasure => CreateGroundTreasure(new(treasure.Request.Resolve(_treasures ??=new(AssetRoot)),treasure.ZHigh),room,hideUntilFirstUpdate:true),
+        GroundTreasureGrantSpawn treasure => CreateGroundTreasure(new(treasure.Request.Resolve(TreasureDatabase.For(AssetRoot)),treasure.ZHigh),room,hideUntilFirstUpdate:true),
         GelSpawn gel => CreateNativeEnemy(new(AssetRoot,EnemyId.Gel,0,
             ObjectCollisionDatabase.For(AssetRoot).EnemyMode(EnemyId.Gel),0,gel.KillableEnemyIndex,"zol.s:split"),room,gel.Position,gel.Name),
         GrassDebrisSpawn grass => CreateGrass(grass),
@@ -446,7 +445,7 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
         var treasure=new GroundTreasurePickup {Name=$"GroundTreasure_{spawn.Record.Order}",ZIndex=ObjectDrawPriority.FixedHighPriorityZIndex};
         treasure.Initialize(owner.RuntimeState, AssetRoot,spawn.Record,owner.OnSoundRequested,owner.ToScreen,room,owner.TryCreatePuzzlePuff);
         if(hideUntilFirstUpdate)treasure.Visible=false;
-        var item = (_treasures ??= new(AssetRoot)).GetObject(spawn.Record.TreasureObject);
+        var item = TreasureDatabase.For(AssetRoot).GetObject(spawn.Record.TreasureObject);
         return new GroundTreasureRoomEntity(treasure, owner.RuntimeState, item.TreasureId, item.SubId,
             spawn.ZHigh, owner.CanCollectGroundTreasure, owner.OnGroundTreasureCollected);
     }

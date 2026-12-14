@@ -8,6 +8,7 @@ internal sealed class RickyGlovesEventDatabase
 
     internal RickyGlovesEventRecord Record { get; }
     private readonly RickyDatabase _body = new(AgesGameContent.AssetRoot);
+    internal RickyDatabase Body => _body;
     internal CompanionVisualDatabase Visual => _body.Visual;
     internal RickyCompanionBehaviorRecord Behavior => _body.Behavior;
     internal IReadOnlyList<CutsceneCommand> Commands { get; }

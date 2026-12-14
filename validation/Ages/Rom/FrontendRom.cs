@@ -156,7 +156,7 @@ internal sealed class FrontendRom
         this[0xff4d] = 0x80; // initialized double-speed CGB
         this[ages ? 0xcc2c : 0xcc48] = 0xd0;
         this[0xcd25] = 0xff;
-        _cpu = new OracleCpu(Read, Write, static _ => { },
+        _cpu = new OracleCpu(Read, Write, clock: null,
             (pc, detail) => new InvalidDataException($"Frontend ROM ${_bank:x2}:${pc:x4}: {detail}."));
     }
 
@@ -211,6 +211,9 @@ internal sealed class FrontendRom
 
     private int Read(int address)
     {
+        // All four instruction handoffs are in bank zero. A switchable-bank
+        // fetch cannot trigger them, even when an entry switches ROM banks.
+        if (address is >= 0x4000 and < 0x8000) return _rom.Span[_bank * 0x4000 + address - 0x4000];
         // CGB echo RAM aliases $c000-$ddff, including the selected bank's
         // $d000-$ddff region. Native allocation failures can retain HL=$e040.
         if (address is >= 0xe000 and <= 0xfdff) return Read(address - 0x2000);
@@ -244,7 +247,6 @@ internal sealed class FrontendRom
             throw new OperationCanceledException();
         }
         if (address < 0x4000) return _rom.Span[address];
-        if (address < 0x8000) return _rom.Span[_bank * 0x4000 + address - 0x4000];
         if (address < 0xa000) return _vram[this[0xff4f] & 1][address - 0x8000];
         if (address < 0xc000) return _sram[address - 0xa000];
         if (address is >= 0xd000 and < 0xe000 && (this[0xff70] & 7) > 1)

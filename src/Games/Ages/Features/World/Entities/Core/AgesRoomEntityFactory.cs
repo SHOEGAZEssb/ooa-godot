@@ -506,7 +506,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
         }
         else if (group == 3 && room.Id == 0xed)
         {
-            var database = new LynnaShopDatabase(syrup: true);
+            var database = RoomEventSourceData.Shared.SyrupShop;
             foreach (NpcRecord record in roomNpcs)
             {
                 RequireNpcImplementation(record, NpcImplementationClassification.EventOwned);
@@ -2980,7 +2980,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
         IReadOnlyList<NpcRecord> records)
     {
         using var diagnostics = OracleRoomLoadDiagnostics.Begin("shop-stock", room.Group, room.Id);
-        LynnaShopDatabase database = room.Id == 0xfe ? new(advance: true) : room.Id == Resources.HiddenShop.Room ? Resources.HiddenShop : Resources.LynnaShop;
+        LynnaShopDatabase database = room.Id == 0xfe ? RoomEventSourceData.Shared.AdvanceShop : room.Id == Resources.HiddenShop.Room ? Resources.HiddenShop : Resources.LynnaShop;
         diagnostics?.Mark("database");
         if (records.Count != 1 || records[0].Id != InteractionId.Shopkeeper ||
             records[0].SubId != database.ShopkeeperSubId)

@@ -44,7 +44,7 @@ internal sealed class LinkCollisionRom
         _memory[0xff97] = 5;
         _memory[game == OracleGame.Ages ? 0xffb5 : 0xffb3] = 0xa0; // empty audio request queue; no audio driver runs.
         _memory[game == OracleGame.Ages ? 0xc6cb : 0xc6c5] = 0xff; // no equipped ring.
-        _cpu = new OracleCpu(Read, Write, static _ => { },
+        _cpu = new OracleCpu(Read, Write, clock: null,
             (pc, detail) => new InvalidDataException($"Link collision ROM ${_bank:x2}:${pc:x4}: {detail}."));
     }
 

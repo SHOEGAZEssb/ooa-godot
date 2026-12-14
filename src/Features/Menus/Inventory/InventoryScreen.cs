@@ -35,7 +35,6 @@ public partial class InventoryScreen : Node2D
     private Image _itemIcons3 = null!;
     private byte[] _fontPixels = null!;
     private int _fontStride;
-    private Texture2D _fontTexture = null!;
     private ImageTexture? _composedTexture;
     private OracleVramSource[] _bank0Sources = null!;
     private OracleVramSource[] _bank1Sources = null!;
@@ -245,12 +244,7 @@ public partial class InventoryScreen : Node2D
         _equippedItemIcons1 = LoadPng(AssetRoot + "gfx/spr_item_icons_1.png");
         _itemIcons2 = LoadPng(AssetRoot + "gfx/spr_item_icons_2.png");
         _itemIcons3 = LoadPng(AssetRoot + "gfx/spr_item_icons_3.png");
-        _fontTexture = OracleTileRenderer.BuildMonochromeFontTexture(AssetRoot + "gfx/gfx_font.png");
-        using (Image font = _fontTexture.GetImage())
-        {
-            _fontPixels = font.GetData();
-            _fontStride = font.GetWidth() * 4;
-        }
+        (_fontPixels, _fontStride) = OracleGraphicsCache.LoadFontPixels(AssetRoot + "gfx/gfx_font.png");
         _ringMap = ReadBytes(AssetRoot + "inventory/map_rings.bin", 68 * 8);
         _bgPalette = LoadPalette(AssetRoot + "inventory/palette_bg.bin", 8, 0);
         _spritePalette = ItemIconAtlas.LoadStandardSpritePalettes(AssetRoot);
@@ -434,7 +428,7 @@ public partial class InventoryScreen : Node2D
             DrawSubscreen(output, _subscreen, new Vector2(-pixels, 0), drawCursor: false);
             if (!PageTransitionPending)
                 DrawSubscreen(output, _nextSubscreen,
-                    new Vector2(Math.Max(0, 152 - pixels), 0), drawCursor: false);
+                    new Vector2(Math.Max(0, MenuScrollWidth - pixels), 0), drawCursor: false);
             DrawFixedStatusAndText(output);
             DrawSubmittedSprites(output);
             return output;
@@ -455,14 +449,15 @@ public partial class InventoryScreen : Node2D
     {
         output.BlitRect(background.GetImage(), source, destination);
         int page = Array.IndexOf(_backgrounds, background);
-        for (int y = 0; y < source.Size.Y; y++)
-        for (int x = 0; x < source.Size.X; x++)
+        int left = Math.Max(0, -destination.X);
+        int width = Math.Min(source.Size.X, OracleRoomData.ViewportWidth - destination.X) - left;
+        if (width <= 0) return;
+        for (int y = Math.Max(0, -destination.Y); y < source.Size.Y && destination.Y + y < OracleRoomData.ScreenHeight; y++)
         {
-            int dx = destination.X + x, dy = destination.Y + y;
-            if ((uint)dx >= 160 || (uint)dy >= 144) continue;
-            int from = (source.Position.Y + y) * 160 + source.Position.X + x, to = dy * 160 + dx;
-            _composedShades[to] = _backgroundShades[page][from];
-            _composedAttributes[to] = _backgroundAttributes[page][from];
+            int from = (source.Position.Y + y) * OracleRoomData.ViewportWidth + source.Position.X + left;
+            int to = (destination.Y + y) * OracleRoomData.ViewportWidth + destination.X + left;
+            _backgroundShades[page].AsSpan(from, width).CopyTo(_composedShades.AsSpan(to));
+            _backgroundAttributes[page].AsSpan(from, width).CopyTo(_composedAttributes.AsSpan(to));
         }
     }
 
@@ -497,10 +492,7 @@ public partial class InventoryScreen : Node2D
         if (_pageScrollFrame > 0)
         {
             int travel = _pageScrollFrame * (int)PageScrollPixelsPerUpdate;
-            int windowEdge = 152 - travel;
-            for (int y = 118; y < OracleRoomData.ScreenHeight; y++)
-            for (int x = 0; x < OracleRoomData.ViewportWidth; x++)
-                output.SetPixel(x, y, footer.GetPixel(x >= windowEdge ? x - windowEdge : x + travel, y));
+            BlitMenuScroll(output, footer, footer, MenuScrollWidth - travel, 118, OracleRoomData.ScreenHeight);
         }
         else output.BlitRect(footer, new Rect2I(0, 118, 160, 26), new Vector2I(0, 118));
         DrawInventoryText(output, Vector2.Zero);
@@ -1627,44 +1619,34 @@ public partial class InventoryScreen : Node2D
     {
         _drawSprites.Sort(static (a, b) => a.Order != b.Order
             ? a.Order.CompareTo(b.Order) : a.Sequence.CompareTo(b.Sequence));
-        Span<int> selected = stackalloc int[10];
-        var rowSources = new Image?[10];
-        Span<Vector2I> rowOrigins = stackalloc Vector2I[10];
-        Span<bool> rowSpriteEncoding = stackalloc bool[10];
+        const int scanlineLimit = 10;
+        Span<bool> claimed = stackalloc bool[OracleRoomData.ViewportWidth];
         for (int y = 0; y < 144; y++)
         {
+            claimed.Clear();
             int count = 0;
-            for (int sprite = 0; sprite < _drawSprites.Count && count < 10; sprite++)
-                if ((uint)(y - _drawSprites[sprite].Y) < 16) selected[count++] = sprite;
-            for (int index = 0; index < count; index++)
+            foreach (InventoryDrawSprite sprite in _drawSprites)
             {
-                InventoryDrawSprite sprite = _drawSprites[selected[index]];
                 int localY = y - sprite.Y;
-                rowSources[index] = null;
-                if (!TrySelectVramTile(sprite.Bank, (sprite.Tile & 0xfe) + localY / 8,
-                    out Image source, out int sourceTile, out bool interleaved, out bool spriteEncoding)) continue;
-                rowSources[index] = source;
-                Vector2I origin = SourceTileOrigin(source, sourceTile, interleaved);
-                rowOrigins[index] = new Vector2I(origin.X, origin.Y + (localY & 7));
-                rowSpriteEncoding[index] = spriteEncoding;
-            }
-            for (int x = 0; x < 160; x++)
-            for (int index = 0; index < count; index++)
-            {
-                InventoryDrawSprite sprite = _drawSprites[selected[index]];
-                int localX = x - sprite.X;
-                if ((uint)localX >= 8) continue;
-                if (sprite.FlipX) localX = 7 - localX;
-                Image? source = rowSources[index];
-                if (source is null) continue;
-                Vector2I origin = rowOrigins[index];
-                int shade = PaletteShade(source.GetPixel(origin.X + localX, origin.Y), rowSpriteEncoding[index]);
-                if (shade == 0) continue;
-                int offset = y * 160 + x;
-                if (_composedShades[offset] == 0 ||
-                    (!sprite.BackgroundPriority && (_composedAttributes[offset] & 0x80) == 0))
-                    output.SetPalettePixel(x, y, ResolveSpriteColor(sprite.Palette, shade));
-                break; // first opaque OBJ owns the pixel even when BG masks it.
+                if ((uint)localY >= 16) continue;
+                // Offscreen and transparent entries still consume a scanline slot.
+                if (++count > scanlineLimit) break;
+                if (!OracleTileRenderer.TrySelectVramTile(sprite.Bank == 0 ? _bank0Sources : _bank1Sources,
+                    (sprite.Tile & 0xfe) + localY / 8, out var source, out int tile)) continue;
+                Vector2I origin = SourceTileOrigin(source.Pixels.Width, tile, source.Interleaved);
+                for (int x = Math.Max(0, sprite.X); x < Math.Min(sprite.X + 8, claimed.Length); x++)
+                {
+                    if (claimed[x]) continue;
+                    int localX = x - sprite.X;
+                    if (sprite.FlipX) localX = 7 - localX;
+                    int shade = PaletteShade(source.Pixels.GetPixel(origin.X + localX, origin.Y + (localY & 7)), source.SpriteEncoding);
+                    if (shade == 0) continue;
+                    claimed[x] = true; // first opaque OBJ owns the pixel even when BG masks it.
+                    int offset = y * OracleRoomData.ViewportWidth + x;
+                    if (_composedShades[offset] == 0 ||
+                        (!sprite.BackgroundPriority && (_composedAttributes[offset] & 0x80) == 0))
+                        output.SetPalettePixel(x, y, ResolveSpriteColor(sprite.Palette, shade));
+                }
             }
         }
     }
@@ -1703,25 +1685,17 @@ public partial class InventoryScreen : Node2D
         Vector2 position,
         bool priorityOnly = false)
     {
+        OracleImagePixels pixels = OracleGraphicsCache.GetImagePixels(_hudTiles);
+        Vector2I origin = SourceTileOrigin(pixels.Width, tile, interleaved: false);
         for (int y = 0; y < 8; y++)
         for (int x = 0; x < 8; x++)
         {
-            Color color = HudBackgroundTileColor(tile, x, y);
-            int shade = TwoBitShade(_hudTiles.GetPixel(
-                tile % (_hudTiles.GetWidth() / 8) * 8 + x,
-                tile / (_hudTiles.GetWidth() / 8) * 8 + y));
+            int shade = TwoBitShade(pixels.GetPixel(origin.X + x, origin.Y + y));
             if (!priorityOnly || shade != 0)
             {
-                SetBackgroundPixel(output, position + new Vector2(x, y), color, shade, 0x80);
+                SetBackgroundPixel(output, position + new Vector2(x, y), _bgPalette[0, shade], shade, 0x80);
             }
         }
-    }
-
-    private Color HudBackgroundTileColor(int tile, int x, int y)
-    {
-        int columns = _hudTiles.GetWidth() / 8;
-        Color pixel = _hudTiles.GetPixel(tile % columns * 8 + x, tile / columns * 8 + y);
-        return _bgPalette[0, TwoBitShade(pixel)];
     }
 
     private bool TryGetVramPixel(int bank, int tile, int x, int y,

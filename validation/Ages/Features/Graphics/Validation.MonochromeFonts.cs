@@ -10,7 +10,9 @@ public sealed partial class ValidationRoot
         foreach (string path in new[]
         {
             AgesGameContent.AssetRoot + "gfx/gfx_font.png",
-            AgesGameContent.AssetRoot + "gfx/gfx_font_jp.png"
+            AgesGameContent.AssetRoot + "gfx/gfx_font_jp.png",
+            SeasonsGameContent.AssetRoot + "gfx/gfx_font.png",
+            SeasonsGameContent.AssetRoot + "gfx/gfx_font_jp.png"
         })
         {
             Image source = OracleGraphicsCache.LoadImage(path);
@@ -21,6 +23,12 @@ public sealed partial class ValidationRoot
             using Image expected = reference.GetImage();
             using Image actual = converted.GetImage();
             using Image cached = shared.GetImage();
+            var font = OracleGraphicsCache.LoadFontPixels(path);
+            FailIf(!OracleGraphicsCache.TryGetFontPixels(shared, out var atlas) ||
+                !ReferenceEquals(font.Pixels, atlas.Pixels) || font.Stride != source.GetWidth() * 4 ||
+                atlas.Width != source.GetWidth() || !font.Pixels.AsSpan().SequenceEqual(cached.GetData()) ||
+                OracleGraphicsCache.TryGetFontPixels(converted, out _),
+                $"Only shared font uploads should reuse their original RGBA8 pixels for {path}.");
             FailIf(actual.GetWidth() != source.GetWidth() || actual.GetHeight() != source.GetHeight() ||
                 !actual.GetData().AsSpan().SequenceEqual(expected.GetData()) ||
                 !cached.GetData().AsSpan().SequenceEqual(expected.GetData()) ||

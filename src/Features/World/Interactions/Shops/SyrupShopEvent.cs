@@ -6,7 +6,7 @@ namespace Oracles;
 internal sealed class SyrupShopEvent(RoomEventContext context)
     : IRoomEntryEvent, IUpdatesDuringDialogueRoomEvent
 {
-    private readonly LynnaShopDatabase _data = new(syrup: true);
+    private readonly LynnaShopDatabase _data = RoomEventSourceData.Shared.SyrupShop;
     private NpcCharacter? _syrup;
     private NpcCharacter? _cucco;
     private ShopItem? _held;
