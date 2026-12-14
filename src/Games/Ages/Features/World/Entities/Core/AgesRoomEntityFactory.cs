@@ -2037,12 +2037,6 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
         FaroreRewardSpawn faroreReward => new FaroreRewardRoomEntity(faroreReward.Parent),
         FaroreMakeChestSpawn faroreChest => new FaroreMakeChestRoomEntity(faroreChest.Parent, owner),
         FaroreSparkleSpawn faroreSparkle => new FaroreSparkleRoomEntity(faroreSparkle, owner),
-        BridgeSpawnerSpawn bridge => new BridgeSpawnerRoomEntity(bridge, room,
-            Resources.DungeonMechanics, owner.OnRoomTileChanged, owner.OnSoundRequested,(position,tile) => {
-                if (rooms is null || !ReferenceEquals(rooms.CurrentRoom,room))
-                    throw new InvalidOperationException("PART$0c setTile requires its active room session.");
-                return rooms.TrySetTile(position,tile);
-            }),
         VolcanoHandlerSpawn volcano => CreateVolcanoController(volcano.Placement, room),
         MaskedMoblinSpawn moblin => CreateMaskedMoblin(moblin, room),
         ArmosSpawn armos => CreateArmos(armos, room),

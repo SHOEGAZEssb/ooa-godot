@@ -420,6 +420,34 @@ Write-GeneratedTable((Join-Path $seasonDestination 'world/scenery.tsv'), $scener
 $roomFlagTiles = [Collections.Generic.List[string]]::new()
 $roomFlagTiles.Add("# group`troom`tflag-group`tflag-room`tmask`tposition`ttile`twhen-set`tseason`tsource")
 
+# Horon's indoor portal has two independent PART $0c requests. On return
+# the layout handler writes complete tiles even if a part could not spawn.
+$label = 'horonVillagePortalBridgeSpawner'
+$at = $seasonsSymbols[$label]
+if (!$at -or [Convert]::ToHexString($seasonsRomBytes[$at..($at+69)]) -notmatch
+    '^CD....200FAFEA32CCCD....E640C2....CD....FA32CCB7C8CD....CBF63E4DCD....0147001E08CD....0114011E06CD....C3....CD....C0360C2EC7732EC9702ECB71C9$') {
+    throw "${label}: expected the switch reset, flag `$40 gate and ordered north/east PART requests."
+}
+$requests = @("# position`tangle`thalf-steps")
+foreach ($offset in 36,44) {
+    $requests += ("{0:x2}`t{1}`t{2}" -f $seasonsRomBytes[$at+$offset],$seasonsRomBytes[$at+$offset+1],$seasonsRomBytes[$at+$offset+3])
+}
+Write-GeneratedTable((Join-Path $seasonDestination 'objects/horon_portal_bridge.tsv'), $requests)
+$label = 'tileReplacement_group2_3Mapab'
+$at = $seasonsSymbols[$label]
+if (!$at -or [Convert]::ToHexString($seasonsRomBytes[$at..($at+28)]) -notmatch
+    '^CD....E640C82114CF3E6D2222773E6A2E47772E37772E27772E1777C9$') {
+    throw "${label}: expected three horizontal and four vertical bridge tiles."
+}
+foreach ($group in 2,3) {
+    foreach ($i in 0..2) {
+        $roomFlagTiles.Add(("{0}`tab`t1`tab`t40`t{1:x2}`t{2:x2}`t1`t*`t{3}" -f $group,($seasonsRomBytes[$at+7]+$i),$seasonsRomBytes[$at+10],$label))
+    }
+    foreach ($offset in 17,20,23,26) {
+        $roomFlagTiles.Add(("{0}`tab`t1`tab`t40`t{1:x2}`t{2:x2}`t1`t*`t{3}" -f $group,$seasonsRomBytes[$at+$offset],$seasonsRomBytes[$at+15],$label))
+    }
+}
+
 # the left cave mouth reads the indoor door's flag. The right mouth uses singleTileChanges.s.
 $label = 'tileReplacement_group1Map35'
 $at = $seasonsSymbols[$label]

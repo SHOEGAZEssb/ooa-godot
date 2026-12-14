@@ -274,6 +274,8 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
 
     internal IRoomEntity? TryCreate(RoomEntitySpawn spawn, OracleRoomData room) => spawn switch
     {
+        BridgeSpawnerSpawn bridge => new BridgeSpawnerRoomEntity(bridge, room, Puzzles,
+            owner.OnRoomTileChanged, owner.OnSoundRequested, (position, tile) => RequireActiveRoom(room).TrySetTile(position, tile)),
         OwlStatueSparkleSpawn sparkle => CreateInteractionSparkle(sparkle.Position, 0, sparkle.Visual, sparkle.SubId),
         InteractionSparkleSpawn sparkle => CreateInteractionSparkle(sparkle.Position, sparkle.SourceAngle, sparkle.Visual, sparkle.Subid),
         MovingPlatformSpawn platform => CreateMovingPlatform(platform.Position, platform.SubId, RequireActiveRoom(room).CurrentDungeonIndex),

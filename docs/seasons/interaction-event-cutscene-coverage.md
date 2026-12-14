@@ -14,7 +14,7 @@
 | Inventory | R | P | M | D | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Interaction IDs `$00-$e7` | 51 | 72 | 102 | 7 | 232 |
-| Expanded placed interaction contexts | 402 | 10 | 623 | 0 | 1035 |
+| Expanded placed interaction contexts | 405 | 10 | 620 | 0 | 1035 |
 
 | Source placement inventory | Count |
 | --- | ---: |
@@ -138,7 +138,7 @@
 | `$68` | [swordShieldMazeGrabbableIce](../../external/oracles-disasm/object_code/seasons/interactions/swordShieldMazeGrabbableIce.s) | `$00` | — | — | 0 | M | — |
 | `$69` | [swordShieldMazeFreezingLavaEvent](../../external/oracles-disasm/object_code/seasons/interactions/swordShieldMazeFreezingLavaEvent.s) | `$00` | — | — | 4 | M | — |
 | `$6a` | [danceHallMinigame](../../external/oracles-disasm/object_code/seasons/interactions/danceHallMinigame.s) | `$00` | `$01-$02` | `$03` | 1 | R | Dance spawner, leader, dancers, tutorial and prizes |
-| `$6b` | [miscellaneous1](../../external/oracles-disasm/object_code/seasons/interactions/miscellaneous1.s) | `$00-$13, $15, $17-$24, $26` | — | `$14, $16` | 3 | P | Floodgate keeper, drain, keyhole, key and dam `$00/$01/$02/$04/$14`, side-view Gasha Seed `$1f`, Satchel `$20`, script owner `$26`, and dungeon torch gate `$1d` |
+| `$6b` | [miscellaneous1](../../external/oracles-disasm/object_code/seasons/interactions/miscellaneous1.s) | `$00-$13, $15, $17-$24, $26` | — | `$14, $16` | 3 | P | Floodgate keeper, drain, keyhole, key and dam `$00/$01/$02/$04/$14`, Horon portal bridge `$17`, side-view Gasha Seed `$1f`, Satchel `$20`, script owner `$26`, and dungeon torch gate `$1d` |
 | `$6c` | [subrosiansHiding](../../external/oracles-disasm/object_code/seasons/interactions/subrosiansHiding.s) | `$00` | — | — | 1 | R | Overworld chase, both patrol patterns, detection and portal |
 | `$6d` | [subrosiansHiding](../../external/oracles-disasm/object_code/seasons/interactions/subrosiansHiding.s) | `$00` | — | — | 2 | M | — |
 | `$6e` | [stealingFeather](../../external/oracles-disasm/object_code/seasons/interactions/stealingFeather.s) | `$01-$02` | — | — | 1 | M | — |
@@ -251,7 +251,7 @@
 | `$d9` | [faroreGiveItem](../../external/oracles-disasm/object_code/common/interactions/faroreGiveItem.s) | — | — | — | 1 | M | — |
 | `$da` | [zeldaApproachTrigger](../../external/oracles-disasm/object_code/common/interactions/zeldaApproachTrigger.s) | `$00` | — | — | 0 | M | — |
 | `$db` | [linkedSecredGivers](../../external/oracles-disasm/object_code/seasons/interactions/linkedSecredGivers.s) | `$00-$02` | — | — | 0 | M | — |
-| `$dc` | [miscPuzzles](../../external/oracles-disasm/object_code/seasons/interactions/miscPuzzles.s) | `$00-$0f` | — | — | 1 | P | Timed bridge `$00`, unlinked `$0:d4` deletion paths `$01/$02`, Snake’s Remains warp title `$0c` |
+| `$dc` | [miscPuzzles](../../external/oracles-disasm/object_code/seasons/interactions/miscPuzzles.s) | `$00-$0f` | — | — | 1 | P | Timed bridge `$00`, unlinked `$0:d4` deletion paths `$01/$02`, toggle block reset `$0b`, Snake’s Remains warp title `$0c` |
 | `$dd` | [goldenBeastOldMan](../../external/oracles-disasm/object_code/seasons/interactions/goldenBeastOldMan.s) | `$00` | — | — | 0 | M | — |
 | `$de` | [makuSeedAndEssences](../../external/oracles-disasm/object_code/seasons/interactions/makuSeedAndEssences.s) | — | — | — | 2 | M | — |
 | `$df` | [nayruRalphCredits](../../external/oracles-disasm/object_code/common/interactions/nayruRalphCredits.s) | — | `$00-$01` | — | 0 | M | — |
@@ -398,7 +398,7 @@
 | `0:f2` | [M] `$74:$07/v$00` 74<br>[R] `$b1:$11/v$00` shipPiratian |
 | `0:f4` | [M] `$90:$03/v$00` jewelHelper |
 | `0:f6` | [R] `$3e:$02/v$00` miscBoyNpcs |
-| `0:f7` | [R] `$80:$00/v$00` fickleOldMan<br>[R] `$80:$03/v$00` fickleOldMan<br>[R] `$37:$85/v$00` miscNpcs<br>[M] `$dc:$0b/v$00` miscPuzzles |
+| `0:f7` | [R] `$80:$00/v$00` fickleOldMan<br>[R] `$80:$03/v$00` fickleOldMan<br>[R] `$37:$85/v$00` miscNpcs<br>[R] `$dc:$0b/v$00` miscPuzzles |
 | `0:f8` | [R] `$37:$82/v$00` miscNpcs |
 | `0:fa` | [M] `$98:$01/v$00` woodenTunnel |
 | `0:fb` | [R] `$b8:$02/v$00` ambi |
@@ -468,7 +468,7 @@
 | `1:67` | [R] `$30:$24/v$00` subrosian |
 | `1:69` | [R] `$6f:$00/v$00` bombFlower<br>[M] `$30:$25/v$00` subrosian |
 | `1:6a` | [M] `$51:$01/v$00` smallVolcano |
-| `1:72` | [R] `$e1:$00/v$00` portalSpawner<br>[R] `$40:$09/v$00` piratian<br>[M] `$dc:$0b/v$00` miscPuzzles |
+| `1:72` | [R] `$e1:$00/v$00` portalSpawner<br>[R] `$40:$09/v$00` piratian<br>[R] `$dc:$0b/v$00` miscPuzzles |
 | `1:74` | [M] `$41:$0b/v$00` piratian<br>[M] `$40:$0d/v$00` piratian<br>[M] `$40:$0e/v$00` piratian |
 | `1:75` | [R] `$30:$09/v$00` subrosian |
 | `1:76` | [R] `$30:$06/v$00` subrosian |
@@ -508,7 +508,7 @@
 | `1:a8` | [R] `$e1:$00/v$00` portalSpawner |
 | `1:a9` | [M] `$30:$26/v$00` subrosian |
 | `1:aa` | [M] `$95:$00/v$00` kingMoblin |
-| `1:ab` | [R] `$e1:$00/v$00` portalSpawner<br>[M] `$6b:$17/v$00` miscellaneous1 |
+| `1:ab` | [R] `$e1:$00/v$00` portalSpawner<br>[R] `$6b:$17/v$00` miscellaneous1 |
 | `1:ac` | [R] `$4c:$0a/v$00` miscStatusObjects<br>[R] `$4c:$0b/v$00` miscStatusObjects<br>[R] `$4c:$0d/v$00` miscStatusObjects<br>[R] `$4c:$0c/v$00` miscStatusObjects<br>[R] `$e6:$00/v$00` getRodOfSeasons |
 | `1:ad` | [M] `$d5:$00/v$00` greatFairy |
 | `1:af` | [M] `$47:$0e/v$00` shopItem<br>[M] `$47:$0f/v$00` shopItem<br>[M] `$47:$10/v$00` shopItem<br>[M] `$46:$02/v$00` shopkeeper<br>[R] `$37:$86/v$00` miscNpcs |

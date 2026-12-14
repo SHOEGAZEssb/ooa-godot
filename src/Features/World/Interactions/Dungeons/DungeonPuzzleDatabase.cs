@@ -17,6 +17,23 @@ internal class DungeonPuzzleDatabase
     internal int DoorFrameWait => PuzzleConstant("door-frame-wait");
     internal int OpenTile => PuzzleConstant("open-tile");
     internal int DoorSound => PuzzleConstant("door-sound");
+    internal readonly record struct BridgeDirection(int HalfTile, int FullTile, int Step, int WaitUpdates);
+    private BridgeDirection[]? _bridgeDirections;
+    internal BridgeDirection Bridge(int angle) => (_bridgeDirections ??= LoadBridgeDirections())[angle];
+
+    private BridgeDirection[] LoadBridgeDirections()
+    {
+        var table = GeneratedTable.Load(_root + "objects/bridge_spawner.tsv",
+            new("PART $0c", GeneratedTableKeySemantics.Ordered,
+                ["angle", "half", "full", "step", "wait"], headerRequired: true));
+        if (table.Rows.Count != 4) throw new InvalidOperationException($"{table.Path}: expected four bridge directions.");
+        return table.Rows.Select((row, angle) =>
+        {
+            if (row.Decimal(0) != angle) throw row.Invalid(0, "PART $0c direction order");
+            return new BridgeDirection(row.HexByte(1), row.HexByte(2), row.HexByte(3), row.Decimal(4, 1, byte.MaxValue));
+        }).ToArray();
+    }
+
     internal int DoorTorchWait => PuzzleConstant("door-torch-wait");
     internal int DoorEntryScratchMask => PuzzleConstant("door-entry-scratch-mask");
     internal int ButtonTile => PuzzleConstant("button-tile");

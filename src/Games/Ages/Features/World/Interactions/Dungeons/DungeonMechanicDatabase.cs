@@ -19,11 +19,6 @@ internal sealed class DungeonMechanicDatabase : DungeonPuzzleDatabase
     internal int AncientTombGraveTile => Constant("ancient-tomb-grave-tile");
     internal int AncientTombSolveWait => Constant("ancient-tomb-solve-wait");
     internal int BridgeStepWait => Constant("bridge-step-wait");
-    internal int BridgeSpawnerWait => Constant("bridge-spawner-wait");
-    internal int BridgeSpawnerHalfTile => Constant("bridge-spawner-half-tile");
-    internal int BridgeSpawnerFullTile => Constant("bridge-spawner-full-tile");
-    internal int BridgeSpawnerTile(int angle, bool full) => Constant($"bridge-spawner-tile-{angle * 2 + (full ? 1 : 0)}");
-    internal int BridgeSpawnerStep(int angle) => Constant($"bridge-spawner-step-{angle}");
     internal int RidgeBridgeAngle(int subId) => Constant($"ridge-bridge-angle-{subId:x2}");
     internal int BridgeFirstTile => Constant("bridge-first-tile");
     internal int BridgeTileCount => Constant("bridge-tile-count");
@@ -205,14 +200,12 @@ internal sealed class DungeonMechanicDatabase : DungeonPuzzleDatabase
         IReadOnlyList<DungeonMechanicDatabaseRecord> room7a = GetRoomRecords(4, 0x7a);
         IReadOnlyList<DungeonTilePatternRecord> room64Pattern =
             TilePattern(AgesInteractionId.DungeonEvents, 0x09);
-        if (RecordCount != 244 || _constants.Count != 64 || _texts.Count != 2 ||
+        if (RecordCount != 244 || _constants.Count != 49 || _texts.Count != 2 ||
             Constant("ancient-tomb-grave-tile") != 0x02 || Constant("ancient-tomb-solve-wait") != 45 ||
             GetRoomRecords(1, 0x8c) is not [{ Id: AgesInteractionId.Miscellaneous2, SubId: 0x0e, Order: 0, PackedPosition: 0x34 }] ||
             TilePattern(AgesInteractionId.Miscellaneous2, 0x0e).Count != 4 ||
             DoorTorchWait != 30 || DoorEntryScratchMask != 1 ||
             OverworldSwitchOnTile != 0x9e ||
-            BridgeSpawnerWait != 8 || BridgeSpawnerHalfTile != 0x6e ||
-            BridgeSpawnerFullTile != 0x6d ||
             room08.Count != 2 ||
             room08[0] != new DungeonMechanicDatabaseRecord(
                 4, 0x08, 0, InteractionId.DungeonScript, 0x00, 0x57, 0x01,

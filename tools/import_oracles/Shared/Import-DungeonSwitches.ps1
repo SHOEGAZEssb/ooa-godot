@@ -1,6 +1,10 @@
 # PART$05, INTERAC$78 and their pre-object room-entry writes share wSwitchState.
 $code=Read-ImportText (Join-Path $Disassembly 'code/collisionEffects.s')
 $switchSource=Read-ImportText (Join-Path $Disassembly 'object_code/common/parts/switch.s')
+$bridgeSource = Read-ImportText (Join-Path $Disassembly 'object_code/common/parts/bridgeSpawner.s')
+if ($bridgeSource -notmatch '(?s)call z,@state0.*?call partCommon_decCounter1IfNonzero.*?rrca.*?setTileInRoomLayoutBuffer.*?call setTile.*?SND_DOORCLOSE.*?ld \(hl\),\$08.*?dec \(hl\).*?jp z,partDelete.*?rrca.*?ret c') {
+    throw 'common/parts/bridgeSpawner.s: PART $0c tile write, sound or counter order changed.'
+}
 $height=[regex]::Match($switchSource,'(?ms)^@state0:.*?ld l,Part.zh\s+ld \(hl\),\$(?<height>[0-9a-f]{2})')
 if(-not $height.Success -or
     $code -notmatch '(?ms)^collisionEffect26:\s+ldhl LINKDMG_1c, ENEMYDMG_34\s+jr applyDamageToBothObjects' -or
@@ -61,4 +65,16 @@ foreach($pack in @(
     }
     if($rows.Count -ne $(if($pack.Name -eq 'ages'){13}else{19})){throw "$($pack.Name): switch-entry table extent changed."}
     Write-GeneratedTable((Join-Path $pack.Root 'metadata/switch_tile_replacements.tsv'),$rows)
+
+    # PART_BRIDGE_SPAWNER follows the switch pass. Keep the four half/full
+    # pairs in the same angle order as the packed-position deltas.
+    $bridge = Read-MenuRomBytes $pack 'partCode0c@tileValues' 20
+    if ([Convert]::ToHexString($bridge) -ne '6B6A6E6D6C6A6F6DF00110FF626B342EC63608C9') {
+        throw "$($pack.Name): partCode0c tile pairs, direction steps or state-zero delay changed."
+    }
+    $rows = @("# angle`thalf`tfull`tstep`twait")
+    foreach ($angle in 0..3) {
+        $rows += ("{0}`t{1:x2}`t{2:x2}`t{3:x2}`t{4}" -f $angle,$bridge[2*$angle],$bridge[2*$angle+1],$bridge[8+$angle],$bridge[18])
+    }
+    Write-GeneratedTable((Join-Path $pack.Root 'objects/bridge_spawner.tsv'),$rows)
 }

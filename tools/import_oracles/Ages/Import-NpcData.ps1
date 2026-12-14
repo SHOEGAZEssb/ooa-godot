@@ -1951,8 +1951,6 @@ $extendableBridgeSource = Read-ImportText (
     Join-Path $Disassembly 'object_code\ages\interactions\extendableBridge.s')
 $caveBridgeSource = Read-ImportText (
     Join-Path $Disassembly 'object_code\ages\interactions\miscellaneous2.s')
-$bridgeSpawnerSource = Read-ImportText (
-    Join-Path $Disassembly 'object_code\common\parts\bridgeSpawner.s')
 $caveBridgeTileSource = Read-ImportText (
     Join-Path $Disassembly 'code\ages\roomSpecificTileChanges.s')
 if ($caveBridgeTileSource -notmatch
@@ -1963,9 +1961,8 @@ if ($caveBridgeTileSource -notmatch
 }
 $caveBridgeMatch = [regex]::Match($caveBridgeSource,
     '(?ms)^interactiondc_subid12:\s+call getThisRoomFlags\s+and \$40\s+jp nz,interactionDelete\s+ld a,\(wToggleBlocksState\)\s+or a\s+ret z\s+call getFreePartSlot\s+ret nz\s+ld \(hl\),PART_BRIDGE_SPAWNER\s+ld l,Part.counter2\s+ld \(hl\),\$(?<count>[0-9a-f]{2})\s+ld l,Part.angle\s+ld \(hl\),\$01\s+ld l,Part.yh\s+ld \(hl\),\$(?<position>[0-9a-f]{2})\s+call getThisRoomFlags\s+set 6,\(hl\)\s+ld a,SND_SOLVEPUZZLE\s+call playSound\s+jp interactionDelete')
-if (-not $caveBridgeMatch.Success -or $bridgeSpawnerSource -notmatch
-    '(?s)call z,@state0.*?call partCommon_decCounter1IfNonzero.*?rrca.*?setTileInRoomLayoutBuffer.*?call setTile.*?SND_DOORCLOSE.*?ld \(hl\),\$08.*?dec \(hl\).*?jp z,partDelete.*?rrca.*?ret c.*?@tileValues:.*?TILEINDEX_HORIZONTAL_BRIDGE_LEFT,\s+TILEINDEX_HORIZONTAL_BRIDGE.*?@directionVals:\s+\.db \$f0 \$01 \$10 \$ff.*?@state0:.*?ld \(hl\),\$08') {
-    throw 'miscellaneous2.s:interactiondc_subid12 / common/parts/bridgeSpawner.s native contract changed.'
+if (-not $caveBridgeMatch.Success) {
+    throw 'miscellaneous2.s:interactiondc_subid12 bridge spawn contract changed.'
 }
 $caveBridgeCount = [Convert]::ToInt32($caveBridgeMatch.Groups['count'].Value, 16)
 $caveBridgePosition = [Convert]::ToInt32($caveBridgeMatch.Groups['position'].Value, 16)
@@ -1998,9 +1995,8 @@ if (($ancientTombPositions -join ',') -ne '4,5,20,21' -or $ancientTombWait -ne 4
 }
 $ridgeBridgeMatch = [regex]::Match($caveBridgeSource,
     '(?ms)^interactiondc_subid0C:\s+interactiondc_subid0D:\s+call checkInteractionState\s+jr z,@state0\s+@state1:\s+ld a,\(wActiveTriggers\)\s+or a\s+ret z.*?sub \$0c\s+ld bc,\$(?<pastCount>[0-9a-f]{2})(?<pastAngle>[0-9a-f]{2})\s+ld e,\$(?<pastPosition>[0-9a-f]{2})\s+jr z,\+\+\s+ld bc,\$(?<presentCount>[0-9a-f]{2})(?<presentAngle>[0-9a-f]{2})\s+ld e,\$(?<presentPosition>[0-9a-f]{2})\s+\+\+\s+call getFreePartSlot\s+ret nz\s+ld \(hl\),PART_BRIDGE_SPAWNER\s+ld l,Part.counter2\s+ld \(hl\),b\s+ld l,Part.angle\s+ld \(hl\),c\s+ld l,Part.yh\s+ld \(hl\),e\s+call getThisRoomFlags\s+set 7,\(hl\)\s+ld a,SND_SOLVEPUZZLE\s+call playSound\s+jp interactionDelete\s+@state0:\s+call getThisRoomFlags\s+and \$80\s+jp nz,interactionDelete\s+jp interactionIncState')
-if (-not $ridgeBridgeMatch.Success -or
-    $bridgeSpawnerSource -notmatch '(?s)@tileValues:\s+\.db TILEINDEX_VERTICAL_BRIDGE_DOWN,\s+TILEINDEX_VERTICAL_BRIDGE\s+\.db TILEINDEX_HORIZONTAL_BRIDGE_LEFT,\s+TILEINDEX_HORIZONTAL_BRIDGE\s+\.db TILEINDEX_VERTICAL_BRIDGE_UP,\s+TILEINDEX_VERTICAL_BRIDGE\s+\.db TILEINDEX_HORIZONTAL_BRIDGE_RIGHT,\s+TILEINDEX_HORIZONTAL_BRIDGE') {
-    throw 'miscellaneous2.s:$dc:$0c/$0d or bridgeSpawner.s directional table changed.'
+if (-not $ridgeBridgeMatch.Success) {
+    throw 'miscellaneous2.s:$dc:$0c/$0d bridge spawn contract changed.'
 }
 $ridgeBridgeVariants = @{}
 foreach ($variant in @(@('0c', 'past'), @('0d', 'present'))) {
@@ -2009,15 +2005,6 @@ foreach ($variant in @(@('0c', 'past'), @('0d', 'present'))) {
         Count=$ridgeBridgeMatch.Groups[$variant[1]+'Count'].Value
         Angle=[Convert]::ToInt32($ridgeBridgeMatch.Groups[$variant[1]+'Angle'].Value,16)
     }
-}
-$bridgeTileNames = @('VERTICAL_BRIDGE_DOWN', 'VERTICAL_BRIDGE', 'HORIZONTAL_BRIDGE_LEFT', 'HORIZONTAL_BRIDGE',
-    'VERTICAL_BRIDGE_UP', 'VERTICAL_BRIDGE', 'HORIZONTAL_BRIDGE_RIGHT', 'HORIZONTAL_BRIDGE')
-$bridgeDirectionalConstants = @()
-for ($i=0; $i -lt $bridgeTileNames.Count; $i++) {
-    if ($tileIndexSource -notmatch ('(?m)^\.define TILEINDEX_' + $bridgeTileNames[$i] + '\s+\$(?<tile>[0-9a-f]{2})\b')) {
-        throw "Missing bridge tile constant TILEINDEX_$($bridgeTileNames[$i])."
-    }
-    $bridgeDirectionalConstants += "bridge-spawner-tile-$i`t$([Convert]::ToInt32($Matches.tile,16))"
 }
 $rotatableSeedThingSource = Read-ImportText (
     Join-Path $Disassembly 'object_code\ages\parts\rotatableSeedThing.s')
@@ -2491,14 +2478,6 @@ if ($dungeonEventTilePatternRows.Count -ne 58 -or
 
 $dungeonMechanicConstantRows = @(
     "# key`tvalue"
-    "bridge-spawner-wait`t8"
-    "bridge-spawner-half-tile`t110"
-    "bridge-spawner-full-tile`t109"
-    $bridgeDirectionalConstants
-    "bridge-spawner-step-0`t240"
-    "bridge-spawner-step-1`t1"
-    "bridge-spawner-step-2`t16"
-    "bridge-spawner-step-3`t255"
     "ridge-bridge-angle-0c`t$($ridgeBridgeVariants['0c'].Angle)"
     "ridge-bridge-angle-0d`t$($ridgeBridgeVariants['0d'].Angle)"
     "ancient-tomb-grave-tile`t$ancientTombGraveTile"
