@@ -3,6 +3,7 @@ namespace Oracles;
 
 internal sealed class SwordEnemyRoomEntity : CombatEnemyRoomEntityAdapter<SwordEnemyCharacter>,
     IFixedRoomEntity, IScreenTransitionPreloadRoomEntity, ILinkSwordStateAwareRoomEntity,
+    IPostObjectMeleeCollisionRoomEntity, IPostObjectLinkContactRoomEntity,
     IItemCollisionHittableRoomEntity, ISeedCollisionTarget, IBurningEnemyTarget, ISomariaBlockCollisionRoomEntity, IBoomerangCollisionRoomEntity
 {
     private readonly Func<bool> _freePartSlot;
@@ -17,6 +18,7 @@ internal sealed class SwordEnemyRoomEntity : CombatEnemyRoomEntityAdapter<SwordE
                 soundRequested), collisionZ: () => enemy.ZFixed >> 8)
     { _freePartSlot = freePartSlot; _random = random; }
 
+    public bool MeleeReportsContact => true;
     public override int DimitriCollisionMode => Entity.CollisionMode;
     public bool ApplySomariaBlockCollision(SomariaBlock block, ICollection<RoomEntitySpawn> spawns) =>
         ApplySomariaBlockCollision(block, Entity.Record.RawDamage, Entity.NativeHitPending, spawns);
@@ -45,9 +47,13 @@ internal sealed class SwordEnemyRoomEntity : CombatEnemyRoomEntityAdapter<SwordE
     { _swordCollision = itemCollisionType??SwordCollision.Type(state,swordLevel); }
 
     public override bool ApplySwordHit(Rect2 hitbox, Vector2 sourcePosition, int damage,
-        EnemyKnockbackStrength strength, ICollection<RoomEntitySpawn> spawns) =>
-        ApplyDamageCollision(_swordCollision,
-            hitbox, sourcePosition, damage, spawns);
+        EnemyKnockbackStrength strength, ICollection<RoomEntitySpawn> spawns)
+    {
+        if (Entity.NativeHitPending || !ApplyDamageCollision(_swordCollision, hitbox, sourcePosition, damage, spawns))
+            return false;
+        Entity.DeferNativeHitStatus();
+        return true;
+    }
 
     public bool ApplyItemCollision(RoomEntityItemCollision collision, Rect2 hitbox,
         Vector2 sourcePosition, int damage, ICollection<RoomEntitySpawn> spawns) =>

@@ -227,6 +227,8 @@ internal sealed class BraceletRom
     }
     internal void FinishScroll() => _rom.Call(_game == OracleGame.Ages ? 0x4a17 : 0x49a4,bank:1);
     internal void AdvanceScreenBoundary() => _rom.Call(0x4105,bank:1);
+    internal void SetEnemyTargetToLinkPosition() =>
+        _rom.Call(_game == OracleGame.Ages ? 0x3616 : 0x359c, bank: 0);
     internal void AdvanceEnemies(int frameCounter)
     {
         this[0xcc00] = (byte)frameCounter;

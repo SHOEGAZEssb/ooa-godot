@@ -315,7 +315,7 @@ public partial class Player : Node2D
 	private bool _swordPokeReturnsToHeld;
 	private bool _doubleEdgedDamagePending;
 	private bool _swordPokeCollisionEnabled;
-	private bool _pendingSwordEnemyContact;
+	internal SwordContactFlags PendingSwordContact { get; private set; }
 	private int _heartRingDistanceFixed;
 	private int _activeTransformation;
 	private int _transformationFrame;

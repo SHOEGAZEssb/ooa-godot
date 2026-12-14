@@ -99,7 +99,7 @@ public partial class Player
 	{
 		ParentItemAnimationState.Clear(_inventory.RuntimeState, 2, TreasureId.Sword);
 		_swordChildInitializationPending = false;
-		_pendingSwordEnemyContact = false;
+		PendingSwordContact = SwordContactFlags.None;
 		_forcedSwordParentInitializing = false;
 		_inventory.RuntimeState.SetField("wcc63", 0);
 		bool changed = IsAttacking;
@@ -168,16 +168,16 @@ public partial class Player
 			CancelSwordAttack();
 			return;
 		}
-		bool previousContact = _pendingSwordEnemyContact;
-		_pendingSwordEnemyContact = false;
-		if (previousContact)
+		var previousContact = PendingSwordContact;
+		PendingSwordContact = SwordContactFlags.None;
+		if (previousContact != SwordContactFlags.None)
 		{
 			// ITEM_SWORD.var2a survives the child updates. A swung sword
 			// consumes its enemy contact in swordParent state 6 at the end
 			// of the swing, including the one-shot Double-Edged penalty.
 			if (_swordState == SwordActionState.Swing)
-				_pendingSwordEnemyContact = true;
-			else
+				PendingSwordContact = previousContact;
+			else if ((previousContact & SwordContactFlags.Enemy) != 0)
 				ApplySwordContactRingDamage();
 			if (_swordState == SwordActionState.Poke && _swordPokeReturnsToHeld &&
 				_swordStateFrame >= _linkItems.Constants.SwordPokeFrames)
@@ -210,9 +210,9 @@ public partial class Player
 					// swordParent state 6 deletes the sword when Link's main
 					// object is the minecart or raft. The swing is usable,
 					// but cannot be held or charged during the ride.
-					if (_pendingSwordEnemyContact || !buttonHeld || _minecartRideControlled || _raftRideControlled)
+					if (PendingSwordContact != SwordContactFlags.None || !buttonHeld || _minecartRideControlled || _raftRideControlled)
 					{
-						if (_pendingSwordEnemyContact) ApplySwordContactRingDamage();
+						if ((PendingSwordContact & SwordContactFlags.Enemy) != 0) ApplySwordContactRingDamage();
 						CancelSwordAttack();
 						return;
 					}
@@ -406,7 +406,7 @@ public partial class Player
 		return true;
 	}
 
-	internal void QueueSwordEnemyContact() => _pendingSwordEnemyContact = true;
+	internal void QueueSwordEnemyContact(SwordContactFlags flags = SwordContactFlags.Enemy) => PendingSwordContact |= flags;
 
 	private void ApplySwordContactRingDamage()
 	{

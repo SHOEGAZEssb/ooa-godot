@@ -4,11 +4,13 @@ namespace Oracles;
 /// <summary>Invisible PART_ENEMY_SWORD $1d. Its position and collision lifetime
 /// belong to the part pass, after its parent's enemy pass.</summary>
 internal sealed class EnemySwordRoomEntity : IRoomEntity, IFixedRoomEntity, IRoomEntityLifetime,
-    ISwordHittableRoomEntity, ILinkSwordStateAwareRoomEntity, ISwordAttackerKnockbackRoomEntity,
-    ILinkContactEntity, IItemCollisionHittableRoomEntity, IScreenTransitionPreloadRoomEntity,
+    ISwordHittableRoomEntity, IPostObjectMeleeCollisionRoomEntity, ILinkSwordStateAwareRoomEntity, ISwordAttackerKnockbackRoomEntity,
+    IPostObjectLinkContactRoomEntity, IItemCollisionHittableRoomEntity, IScreenTransitionPreloadRoomEntity,
     INativePartHealthRoomEntity
 {
     public NativeObjectPool NativePool => NativeObjectPool.Part;
+    public bool MeleeReportsContact => true;
+    public SwordContactFlags MeleeContactFlags => SwordContactFlags.EnemySword;
     private readonly SwordEnemyCharacter _parent;
     private readonly Action<int> _soundRequested;
     private readonly Func<bool> _parentCollisionAllowed;

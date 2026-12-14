@@ -101,6 +101,18 @@ public sealed partial class ValidationRoot
         GD.Print("Validated Tektite $30:$00-$02 properties, initialization RNG, crouch/ready boundaries, both exact arcs and landing waits.");
     }
 
+    // Inject the weapon geometry while retaining the real post-object collision pass.
+    private bool StrikeSwordEnemy(Rect2 bounds, Vector2 origin, int damage, SwordActionState state, int level,
+        List<SwordAttackerKnockback>? recoil = null)
+    {
+        SwordContactFlags contact = SwordContactFlags.None;
+        _entities.ApplySwordHit(bounds, origin, damage, EnemyKnockbackStrength.Low, collectItemDrops: true,
+            attackerKnockback: response => recoil?.Add(response), swordState: state, swordLevel: level,
+            deferredContact: flags => contact |= flags);
+        _entities.ResolvePostObjectCollisions(_player);
+        return contact != SwordContactFlags.None;
+    }
+
     private void ValidateSwordMaskedMoblinSourceBehavior()
     {
         var database = new EnemyDatabase(AgesGameContent.AssetRoot);
@@ -208,8 +220,7 @@ public sealed partial class ValidationRoot
         FailIf(!moblin.SwordBlocking || !blade.CollisionEnabled, "$4a:$00 never published a guarded body and enabled blade.");
         var recoil = new List<SwordAttackerKnockback>();
         int moblinHealth = moblin.Health;
-        FailIf(!_entities.ApplySwordHit(blade.CollisionBounds, _player.Position, 1, EnemyKnockbackStrength.Low,
-                true, recoil.Add, swordState: SwordActionState.Swing, swordLevel: 1) ||
+        FailIf(!StrikeSwordEnemy(blade.CollisionBounds, _player.Position, 1, SwordActionState.Swing, 1, recoil) ||
             recoil is not [{ Frames: 8 }] || blade.InvincibilityCounter != -11 ||
             moblin.KnockbackCounter != 0 || moblin.Health != moblinHealth,
             "$1d blocked hit must write part -11 invincibility and Link recoil8 before transferring anything to $4a.");

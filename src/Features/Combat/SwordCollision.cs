@@ -1,6 +1,11 @@
 
 namespace Oracles;
 
+// swordParent.s @state6 ends the swing on any Item.var2a bit, but only
+// bit 0 charges the Double-Edged Ring penalty. PART_ENEMY_SWORD sets bit 2.
+[Flags]
+internal enum SwordContactFlags : byte { None = 0, Enemy = 1, EnemySword = 4 }
+
 internal static class SwordCollision
 {
     private const int SwordLevelCollisionOffset = ItemCollisionType.L1Sword - 1;

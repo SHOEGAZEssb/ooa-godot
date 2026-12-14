@@ -1582,7 +1582,7 @@ public sealed partial class RoomEntityManager : IDisposable
 		SwordActionState swordState = SwordActionState.Swing,
 		int swordLevel = 1,
 		int itemZ = -2,
-		Action? deferredContact = null,
+		Action<SwordContactFlags>? deferredContact = null,
 		Func<bool>? meleeActive = null,int? itemCollisionType=null,bool deferAll=false)
 	{
 		bool hit = false;
@@ -1618,7 +1618,8 @@ public sealed partial class RoomEntityManager : IDisposable
 			{
 				if (entity is IRoomEntityLifetime { Finished: true } ||
 					meleeActive?.Invoke() == false || !ApplyHit(entity)) return false;
-				if (entity is IPostObjectMeleeCollisionRoomEntity { MeleeReportsContact:true }) deferredContact?.Invoke();
+				if (entity is IPostObjectMeleeCollisionRoomEntity { MeleeReportsContact: true } target)
+					deferredContact?.Invoke(target.MeleeContactFlags);
 				return true;
 			};
 		};

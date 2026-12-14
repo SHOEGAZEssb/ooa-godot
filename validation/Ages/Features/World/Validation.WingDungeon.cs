@@ -1385,36 +1385,12 @@ public sealed partial class ValidationRoot
         int swordEnemyHealth = swordEnemy.Health;
         var attackerRecoil = new List<SwordAttackerKnockback>();
         _sound.ClearPlayRequestAudit();
-        bool firstBladeHit = _entities.ApplySwordHit(
-            bladeHitbox,
-            blockingSource,
-            damage: 2,
-            knockbackStrength: EnemyKnockbackStrength.Low,
-            collectItemDrops: true,
-            attackerKnockback: attackerRecoil.Add,
-            swordState: SwordActionState.Swing,
-            swordLevel: 1);
-        bool repeatedBladeHit = _entities.ApplySwordHit(
-            bladeHitbox,
-            blockingSource,
-            damage: 2,
-            knockbackStrength: EnemyKnockbackStrength.Low,
-            collectItemDrops: true,
-            attackerKnockback: attackerRecoil.Add,
-            swordState: SwordActionState.Swing,
-            swordLevel: 1);
+        bool firstBladeHit = StrikeSwordEnemy(bladeHitbox, blockingSource, 2, SwordActionState.Swing, 1, attackerRecoil);
+        bool repeatedBladeHit = StrikeSwordEnemy(bladeHitbox, blockingSource, 2, SwordActionState.Swing, 1, attackerRecoil);
         Rect2 bodyOnlyHitbox = new(
             swordEnemy.Position - Vector2.One,
             Vector2.One * 2.0f);
-        bool blockedBodyHit = _entities.ApplySwordHit(
-            bodyOnlyHitbox,
-            blockingSource,
-            damage: 2,
-            knockbackStrength: EnemyKnockbackStrength.Low,
-            collectItemDrops: true,
-            attackerKnockback: attackerRecoil.Add,
-            swordState: SwordActionState.Swing,
-            swordLevel: 1);
+        bool blockedBodyHit = StrikeSwordEnemy(bodyOnlyHitbox, blockingSource, 2, SwordActionState.Swing, 1, attackerRecoil);
         FailIf(
             !firstBladeHit ||
             repeatedBladeHit ||
@@ -1437,15 +1413,7 @@ public sealed partial class ValidationRoot
                 (swordEnemy.Angle + 4) & 0x18) * 16.0f;
         attackerRecoil.Clear();
         FailIf(
-            _entities.ApplySwordHit(
-                swordEnemy.EnemySwordCollisionBounds,
-                blockingSource,
-                damage: 2,
-                knockbackStrength: EnemyKnockbackStrength.Low,
-                collectItemDrops: true,
-                attackerKnockback: attackerRecoil.Add,
-                swordState: SwordActionState.Swing,
-                swordLevel: 1) ||
+            StrikeSwordEnemy(swordEnemy.EnemySwordCollisionBounds, blockingSource, 2, SwordActionState.Swing, 1, attackerRecoil) ||
             attackerRecoil.Count != 0 ||
             _sound.PlayRequestsFor(SoundId.SndClink) != 1,
             "PART_ENEMY_SWORD accepted a second contact when Link's " +
@@ -1456,15 +1424,7 @@ public sealed partial class ValidationRoot
             OracleObjectMath.CardinalVector(
                 (swordEnemy.Angle + 4) & 0x18) * 16.0f;
         FailIf(
-            !_entities.ApplySwordHit(
-                swordEnemy.EnemySwordCollisionBounds,
-                blockingSource,
-                damage: 2,
-                knockbackStrength: EnemyKnockbackStrength.Low,
-                collectItemDrops: true,
-                attackerKnockback: attackerRecoil.Add,
-                swordState: SwordActionState.Held,
-                swordLevel: 2) ||
+            !StrikeSwordEnemy(swordEnemy.EnemySwordCollisionBounds, blockingSource, 2, SwordActionState.Held, 2, attackerRecoil) ||
             attackerRecoil is not [{ Frames: 6 }],
             "A held Noble Sword did not use PART_ENEMY_SWORD's " +
             "LINKDMG_$34 six-update recoil.");
@@ -1499,14 +1459,7 @@ public sealed partial class ValidationRoot
         Step();
         swordEnemyHealth = swordEnemy.Health;
         FailIf(
-            !_entities.ApplySwordHit(
-                swordEnemy.CollisionBounds,
-                rearSource,
-                damage: 1,
-                knockbackStrength: EnemyKnockbackStrength.Low,
-                collectItemDrops: true,
-                swordState: SwordActionState.Swing,
-                swordLevel: 1) ||
+            !StrikeSwordEnemy(swordEnemy.CollisionBounds, rearSource, 1, SwordActionState.Swing, 1) ||
             swordEnemy.Health != swordEnemyHealth - 1,
             "Sword Stalfos did not retain ordinary vulnerable body damage " +
             "outside its guarded angle.");
