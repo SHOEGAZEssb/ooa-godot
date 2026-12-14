@@ -24,6 +24,18 @@ internal sealed class DialogueRom
     internal int Word(int address) => _rom.Word(address);
     internal int State => Text(0xd0c0);
     internal bool Active => this[0xcba0] != 0;
+    internal bool WaitingForInput
+    {
+        get
+        {
+            const int textMode = 0xcba1, flags = 0xd0c1, column = 0xd0d0, lineBuffer = 0xd400;
+            const int choiceMode = 1, choosing = 2, pageWait = 5, endWait = 0x0f, stop = 2, lineLength = 16;
+            if (!Active) return false;
+            if (this[textMode] == choiceMode) return State == choosing;
+            bool lineDone = Text(column) >= lineLength || Text(lineBuffer + Text(column)) == 0;
+            return State is pageWait or endWait || (Text(flags) & stop) != 0 && lineDone;
+        }
+    }
     internal int GlyphCount => Enumerable.Range(0, 0xc0)
         .Count(offset => Text(0xd000 + offset) is >= 0x40 and < 0x80 && (Text(0xd000 + offset) & 1) == 0);
 

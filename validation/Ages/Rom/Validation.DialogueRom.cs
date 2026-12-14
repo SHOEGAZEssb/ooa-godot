@@ -99,8 +99,7 @@ public sealed partial class ValidationRoot
         Step(2, 3, 3); // opening input is ignored; held A/B does not skip text.
         while (rom.Active && update < 3500)
         {
-            bool lineDone = rom.Text(0xd0d0) >= 16 || rom.Text(0xd400 + rom.Text(0xd0d0)) == 0;
-            bool waiting = rom[0xcba1]==1 ? rom.State==2 : rom.State is 5 or 0x0f || (rom.Text(0xd0c1) & 2) != 0 && lineDone;
+            bool waiting = rom.WaitingForInput;
             Step(batched && !waiting && !accelerate ? 4 : 1,
                 waiting ? 1 : accelerate && update % 5 == 0 ? 2 : 0, held: 3);
         }

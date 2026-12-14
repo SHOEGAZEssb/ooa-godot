@@ -47,10 +47,8 @@ internal sealed class LinkedGameNpcScriptHost : NpcInteractionCommandHost
 
     public override void ShowLoadedText()
     {
-        bool choice = _loaded.Id == _record.OfferTextId ||
-            _loaded.Id == _record.ExplanationTextId ||
-            _loaded.Id == _record.SecretTextId;
-        ShowDialogue(LinkedSecretDialogue.InsertSecret(_loaded.Message, _secret), choice, _nextInitialChoice);
+        ShowNpcText(_loaded.Id, LinkedSecretDialogue.InsertSecret(_loaded.Message, _secret),
+            0, ScriptActor.TextPosition, _nextInitialChoice);
         _nextInitialChoice = 0;
     }
 
@@ -78,6 +76,7 @@ internal sealed class LinkedGameNpcScriptHost : NpcInteractionCommandHost
 
     protected override void ResetHostState()
     {
+        base.ResetHostState();
         _record = default;
         _loaded = default;
         _secret = string.Empty;

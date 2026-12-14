@@ -198,12 +198,12 @@ internal class NpcInteractionCommandHost : CutsceneCommandHost
     public override void SetGlobalFlag(int flag) => Rooms.SaveData.SetGlobalFlag(flag);
     public override void ShowText(int textId, string message)
         => ShowNpcText(textId, message, 0, null);
-    protected void ShowNpcText(int textId, string message, int flags, int? position)
+    protected void ShowNpcText(int textId, string message, int flags, int? position, int initialChoice = 0)
     {
         _shownText = textId;
         float y = Entities.WorldToScreen(ScriptPlayer.Position).Y;
         if (message.Contains("\\opt(", StringComparison.Ordinal))
-            Dialogue.ShowGameplayChoiceMessage(message, y, textPosition: position, textboxFlags: flags, sourceTextId: textId);
+            Dialogue.ShowGameplayChoiceMessage(message, y, initialChoice, position, flags, sourceTextId: textId);
         else Dialogue.ShowGameplayMessageWithFlags(message, y, flags, textPosition: position, sourceTextId: textId);
     }
     public override void ShowLoadedText() => ShowText(ScriptActor.TextId, _native?.Text(ScriptActor.TextId) ?? ScriptActor.Message);
