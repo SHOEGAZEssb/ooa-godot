@@ -89,7 +89,9 @@ function ConvertTo-NpcProgramRows {
             }
             if($c.Label.StartsWith('__fallthrough')){$binding=@{Opcode='scriptjump';Arg0=[string]$targets[$c.Operands]}}
             $key=$c.Opcode+'|'+$c.Operands
-            if($sourceBindings.ContainsKey($key)){$binding=$sourceBindings[$key]}
+            $scriptKey=$c.Script+'|'+$key
+            if($sourceBindings.ContainsKey($scriptKey)){$binding=$sourceBindings[$scriptKey]}
+            elseif($sourceBindings.ContainsKey($key)){$binding=$sourceBindings[$key]}
             if ($null -ne $binding) { $bindings[$c.Index.ToString()+'|'+$c.Opcode+'|'+$c.Operands]=$binding }
         }
         $positions = @{}

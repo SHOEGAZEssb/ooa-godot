@@ -195,9 +195,13 @@ public sealed partial class LinkedGameNpcDatabase
             $"{group:x1}:{room:x2} ${interactionId:x2}:${subId:x2}.");
     }
 
-    internal string GenerateSecret(
-        LinkedGameNpcDatabaseRecord record,
-        OracleSaveData save) => GenerateSecret(record.ShortSecretIndex, save);
+    // Both linkedNpc_generateSecret helpers publish the flag before writing
+    // wShortSecretIndex. Return secrets use GenerateSecret directly.
+    internal string BeginSecret(LinkedSecretDialogue dialogue, OracleSaveData save)
+    {
+        save.SetGlobalFlag(dialogue.BeganFlag);
+        return GenerateSecret(dialogue.ShortSecretIndex, save);
+    }
 
     internal string GenerateSecret(int shortSecretIndex, OracleSaveData save)
     {
@@ -341,4 +345,10 @@ public readonly record struct LinkedGameNpcDatabaseRecord(
     string ExplanationMessage,
     string SecretMessage,
     string FinalMessage,
-    string Source);
+    string Source)
+{
+    internal LinkedSecretDialogue Dialogue => new(BeganFlag, ShortSecretIndex,
+        new(OfferTextId, OfferMessage), new(RefusalTextId, RefusalMessage),
+        new(ExplanationTextId, ExplanationMessage), new(SecretTextId, SecretMessage),
+        new(FinalTextId, FinalMessage));
+}

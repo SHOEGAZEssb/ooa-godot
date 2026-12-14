@@ -9,6 +9,7 @@ public sealed partial class ValidationRoot
         const int scrollMode = 0xcd00, scrolling = 8, fountainCycle = 48;
         const int fairyFlags = 0xc6d6, fairyMask = 0x20, shortSecretIndex = 0xc6e6;
         const int layerBase = 4, layerSpray = 5, maxWait = 30;
+        const int palette = 6, dirtySprites = 0xffa5, sprayShade = 3;
         const int yes = 0, no = 1;
         var root = StartSeasonsAfterImpa(false);
         try
@@ -62,6 +63,15 @@ public sealed partial class ValidationRoot
                     app.Step(1, Vector2.Zero, keys, keys);
                     int? opened = rom.AdvanceTalkInteractions(talk ? 1 : 0, talk);
                     string at = $"Seasons $0:$e7 linked={linked}, key={key}, begun={begun}, update {tick}";
+                    // $4c:$07 runs loadPaletteHeader($9b) on the first interaction pass.
+                    if (tick == 1)
+                        FailIf((rom[dirtySprites] & (1 << palette)) == 0, $"{at} ROM did not publish OBJ palette 6.");
+                    for (int shade = 0; shade < 4; shade++)
+                    {
+                        Color expected = rom.SpritePaletteColor(palette, shade);
+                        Color actual = s.World.SpritePalettes[palette, shade];
+                        FailIf(actual != expected, $"{at} OBJ palette 6 shade {shade} {actual}/{expected}.");
+                    }
                     for (int slot = layerBase; slot <= layerSpray; slot++)
                     {
                         int addr = 0xd000 + slot * 0x100;
@@ -69,6 +79,14 @@ public sealed partial class ValidationRoot
                             ?? throw new InvalidOperationException($"{at} missing fountain slot {slot}.");
                         var npc = layer.Npc;
                         int visible = rom[addr + 0x5a];
+                        // The spray uses only shade 3. Check both actors' composed textures
+                        // because each captured its own palette before the header was loaded.
+                        FailIf(npc.Record.Palette != palette || (rom[addr + 0x5c] & 7) != palette,
+                            $"{at} $4c:${npc.Record.SubId:x2} expected OBJ palette 6.");
+                        if (tick == 1 || walkIn && s.Transitions.ScrollActive)
+                            for (int shade = slot == layerBase ? 1 : sprayShade; shade < 4; shade++)
+                                FailIf(!npc.CurrentAnimationUsesColor(rom.SpritePaletteColor(palette, shade)),
+                                    $"{at} $4c:${npc.Record.SubId:x2} missing OBJ palette 6 shade {shade}.");
                         FailIf(layer.ReadByte(0x40) != rom[addr + 0x40] || npc.Record.SubId != rom[addr + 0x42] ||
                             npc.Position != new Vector2(rom[addr + 0x4d], rom[addr + 0x4b]) ||
                             layer.ReadByte(0x5a) != visible || npc.Visible != ((visible & 0x80) != 0) ||

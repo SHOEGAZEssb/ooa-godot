@@ -281,6 +281,21 @@ try {
     $sourceHost.Dispose()
 }
 $bindings=@{};$memoryBindings=@{};$symbols=@{}
+# Retain one command per source instruction. Only this script adds $04/$01 to
+# the offer to select refusal/explanation. Its sixth text is the repeat prompt.
+$linkedHelpers = @{
+    'asm15|scriptHelp.linkedNpc_checkSecretBegun' = 'linkedNpc_checkSecretBegun'
+    'asm15|scriptHelp.linkedNpc_initHighTextIndex, $00' = 'linkedNpc_selectOffer'
+    'addobjectbyte|Interaction.textID, $04' = 'linkedNpc_selectRefusal'
+    'addobjectbyte|Interaction.textID, $01' = 'linkedNpc_selectExplanation'
+    'asm15|scriptHelp.linkedNpc_initHighTextIndex, $05' = 'linkedNpc_selectRepeatExplanation'
+    'asm15|scriptHelp.linkedNpc_generateSecret' = 'linkedNpc_generateSecret'
+    'asm15|scriptHelp.linkedNpc_calcLowTextIndex, <TX_5302' = 'linkedNpc_selectSecret'
+    'asm15|scriptHelp.linkedNpc_calcLowTextIndex, <TX_5303' = 'linkedNpc_selectFinal'
+}
+foreach ($key in $linkedHelpers.Keys) {
+    $bindings['linkedGameNpcScript|'+$key] = @{Opcode='native';Payload=$linkedHelpers[$key]}
+}
 # getTextAddress adds four dictionary groups before indexing the US text table.
 # The keeper reads past group $24's last entry into the first pointer in group $25.
 $textTable = $seasonsSymbols['textTableENG']

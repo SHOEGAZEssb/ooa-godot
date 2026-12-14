@@ -7,8 +7,7 @@ internal sealed class LinkedGameNpcScriptHost : NpcInteractionCommandHost
     private const string HasExtraTextBinding = "LinkedNpcHasExtraText";
     private readonly LinkedGameNpcDatabase _database;
     private LinkedGameNpcDatabaseRecord _record;
-    private int _loadedTextId;
-    private string _loadedMessage = string.Empty;
+    private LinkedSecretText _loaded;
     private string _secret = string.Empty;
     private int _nextInitialChoice;
 
@@ -48,14 +47,10 @@ internal sealed class LinkedGameNpcScriptHost : NpcInteractionCommandHost
 
     public override void ShowLoadedText()
     {
-        bool choice = _loadedTextId == _record.OfferTextId ||
-            _loadedTextId == _record.ExplanationTextId ||
-            _loadedTextId == _record.SecretTextId;
-        string message = _loadedMessage.Replace(
-            "\\secret1",
-            _secret,
-            StringComparison.OrdinalIgnoreCase);
-        ShowDialogue(message, choice, _nextInitialChoice);
+        bool choice = _loaded.Id == _record.OfferTextId ||
+            _loaded.Id == _record.ExplanationTextId ||
+            _loaded.Id == _record.SecretTextId;
+        ShowDialogue(LinkedSecretDialogue.InsertSecret(_loaded.Message, _secret), choice, _nextInitialChoice);
         _nextInitialChoice = 0;
     }
 
@@ -66,28 +61,12 @@ internal sealed class LinkedGameNpcScriptHost : NpcInteractionCommandHost
             case "linkedNpc_initHighTextIndex":
             case "linkedNpc_checkHasExtraTextBox":
                 return;
-            case "linkedNpc_selectOffer":
-                Select(_record.OfferTextId, _record.OfferMessage);
-                return;
-            case "linkedNpc_selectRefusal":
-                Select(_record.RefusalTextId, _record.RefusalMessage);
-                return;
-            case "linkedNpc_selectExplanation":
-                Select(_record.ExplanationTextId, _record.ExplanationMessage);
-                return;
             case "linkedNpc_generateSecret":
-                Rooms.SaveData.SetGlobalFlag(_record.BeganFlag);
-                _secret = _database.GenerateSecret(_record, Rooms.SaveData);
-                return;
-            case "linkedNpc_selectSecret":
-                Select(_record.SecretTextId, _record.SecretMessage);
-                return;
-            case "linkedNpc_selectFinal":
-                Select(_record.FinalTextId, _record.FinalMessage);
+                _secret = _database.BeginSecret(_record.Dialogue, Rooms.SaveData);
                 return;
             default:
-                throw new InvalidOperationException(
-                    $"Unknown linkedGameNpcScript native handler '{handler}'.");
+                _loaded = _record.Dialogue.Select(handler);
+                return;
         }
     }
 
@@ -100,15 +79,8 @@ internal sealed class LinkedGameNpcScriptHost : NpcInteractionCommandHost
     protected override void ResetHostState()
     {
         _record = default;
-        _loadedTextId = 0;
-        _loadedMessage = string.Empty;
+        _loaded = default;
         _secret = string.Empty;
         _nextInitialChoice = 0;
-    }
-
-    private void Select(int textId, string message)
-    {
-        _loadedTextId = textId;
-        _loadedMessage = message;
     }
 }

@@ -12,6 +12,13 @@ internal sealed class DialogueRom
     private bool _initialized;
     internal byte this[int address] { get => _rom[address]; set => _rom[address] = value; }
     internal byte Text(int address) => _rom.BankByte(7, address);
+    internal Color SpritePaletteColor(int palette, int shade)
+    {
+        const int paletteBank = 2, tilesetSprites = 0xdec0, paletteBytes = 8, colorBytes = 2;
+        int address = tilesetSprites + palette * paletteBytes + shade * colorBytes;
+        int rgb = _rom.BankByte(paletteBank, address) | _rom.BankByte(paletteBank, address + 1) << 8;
+        return new((rgb & 31) / 31f, ((rgb >> 5) & 31) / 31f, ((rgb >> 10) & 31) / 31f);
+    }
     internal IReadOnlyList<int> Sounds => _rom.Sounds;
     internal int RandomCalls => _rom.RandomCalls;
     internal int Word(int address) => _rom.Word(address);

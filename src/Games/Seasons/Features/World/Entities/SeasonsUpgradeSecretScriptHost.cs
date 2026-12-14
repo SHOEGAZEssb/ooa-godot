@@ -5,8 +5,7 @@ internal sealed class SeasonsUpgradeSecretScriptHost(NativeNpcRoomEntity owner, 
 {
     internal const int SecretIndex = 0x7e;
     private const int SecretBegun = 0x7f;
-    private int LinkedSecret => Owner.ReadByte(SecretIndex);
-    private int BegunFlag => SeasonsGlobalFlag.FirstSeasonsBeganSecret + LinkedSecret;
+    private LinkedSecretDialogue LinkedDialogue => NpcData.LinkedDialogue(Owner.ReadByte(SecretIndex));
     private string _secret = string.Empty;
 
     public override int ReadMemory(string binding) => binding switch
@@ -18,14 +17,7 @@ internal sealed class SeasonsUpgradeSecretScriptHost(NativeNpcRoomEntity owner, 
     };
 
     public override void ShowText(int id, string message) =>
-        base.ShowText(id, message.Replace("\\secret1", _secret, StringComparison.OrdinalIgnoreCase));
-
-    private void SetLinkedText(int offset)
-    {
-        const int firstText = 0x5300, textsPerSecret = 6;
-        int id = firstText + LinkedSecret * textsPerSecret + offset;
-        Owner.Npc.SetDialogue(id, Owner.Text(id), Owner.Npc.Record.CanFace);
-    }
+        base.ShowText(id, LinkedSecretDialogue.InsertSecret(message, _secret));
 
     public override void RunNativeHandler(string handler)
     {
@@ -46,24 +38,15 @@ internal sealed class SeasonsUpgradeSecretScriptHost(NativeNpcRoomEntity owner, 
         }
         switch (handler)
         {
-            case "asm15 scriptHelp.linkedNpc_checkSecretBegun":
-                if (Session.Save.HasGlobalFlag(BegunFlag)) Owner.WriteByte(SecretBegun, 1);
+            case "linkedNpc_checkSecretBegun":
+                if (Session.Save.HasGlobalFlag(LinkedDialogue.BeganFlag)) Owner.WriteByte(SecretBegun, 1);
                 return;
-            case "asm15 scriptHelp.linkedNpc_initHighTextIndex, $00":
-                SetLinkedText(0);
+            case "linkedNpc_generateSecret":
+                _secret = Session.SecretEntry.BeginLinkedSecret(LinkedDialogue);
                 return;
-            case "asm15 scriptHelp.linkedNpc_initHighTextIndex, $05":
-                SetLinkedText(5);
-                return;
-            case "asm15 scriptHelp.linkedNpc_calcLowTextIndex, <TX_5302":
-                SetLinkedText(2);
-                return;
-            case "asm15 scriptHelp.linkedNpc_calcLowTextIndex, <TX_5303":
-                SetLinkedText(3);
-                return;
-            case "asm15 scriptHelp.linkedNpc_generateSecret":
-                Session.Save.SetGlobalFlag(BegunFlag);
-                _secret = Session.SecretEntry.GenerateShortSecret(LinkedSecret);
+            case var selector when selector.StartsWith("linkedNpc_select", StringComparison.Ordinal):
+                var text = LinkedDialogue.Select(selector);
+                Owner.Npc.SetDialogue(text.Id, text.Message, Owner.Npc.Record.CanFace);
                 return;
             case "asm15 scriptHelp.unluckySailor_checkHave777OreChunks":
                 Owner.WriteByte(0x79, Session.Inventory.OreChunks == 777 ? 1 : 0);

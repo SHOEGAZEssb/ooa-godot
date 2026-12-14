@@ -102,6 +102,16 @@ internal sealed class SeasonsTalkNpcDatabase
     internal string Animation(int id, int index) => _animations.TryGetValue((id, index), out var animation) ? animation :
         throw new NotSupportedException($"data/seasons/interactionAnimations.s: NPC ${id:x2} has no animation ${index:x2}.");
     internal string Text(int id) => _texts[id];
+    internal LinkedSecretDialogue LinkedDialogue(int index)
+    {
+        // Seasons linkedNpc_calcLowTextIndex uses six consecutive texts per
+        // secret. The refusal follows the final message in this table.
+        const int firstText = 0x5300, textsPerSecret = 6;
+        int offer = firstText + index * textsPerSecret;
+        LinkedSecretText At(int offset) => new(offer + offset, Text(offer + offset));
+        return new(FirstSeasonsBeganSecret + index, index, Offer: At(0), Refusal: At(4),
+            Explanation: At(1), Secret: At(2), Final: At(3), RepeatExplanation: At(5));
+    }
     internal IReadOnlyList<CutsceneCommand> Program(string name) => _scripts[name];
     internal IReadOnlyList<CutsceneCommand> Program(int id, int variant, int state) => _scripts[_selectors[(id, variant, state)]];
     internal NpcCharacter CreateMakuActor(NativeObjectInstruction source, OracleRoomData room, Color[,] palettes) =>

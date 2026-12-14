@@ -26,6 +26,7 @@ internal sealed class SecretEntryController(
     internal MainMenuScreen? Screen => _screen;
 
     internal string GenerateShortSecret(int index) => _secrets.GenerateSecret(index, save);
+    internal string BeginLinkedSecret(LinkedSecretDialogue dialogue) => _secrets.BeginSecret(dialogue, save);
 
     internal bool Open(int expectedIndex, Action<bool> completion)
     {
