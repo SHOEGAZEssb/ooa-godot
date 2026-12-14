@@ -18,5 +18,7 @@ internal static class SeasonsGlobalFlag
     internal const int FinishedGame = 0x28;
     internal const int SeasonAlwaysSpring = 0x30;
     internal const int RingSecretGenerated = 0x31;
+    internal const int BeganClockShopSecret = 0x50;
+    internal const int DoneClockShopSecret = 0x5a;
     internal const int FirstSeasonsBeganSecret = 0x64;
 }

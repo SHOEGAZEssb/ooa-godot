@@ -13,8 +13,8 @@
 
 | Inventory | R | P | M | D | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Interaction IDs `$00-$e7` | 53 | 72 | 100 | 7 | 232 |
-| Expanded placed interaction contexts | 417 | 10 | 608 | 0 | 1035 |
+| Interaction IDs `$00-$e7` | 54 | 72 | 99 | 7 | 232 |
+| Expanded placed interaction contexts | 419 | 10 | 606 | 0 | 1035 |
 
 | Source placement inventory | Count |
 | --- | ---: |
@@ -138,7 +138,7 @@
 | `$68` | [swordShieldMazeGrabbableIce](../../external/oracles-disasm/object_code/seasons/interactions/swordShieldMazeGrabbableIce.s) | `$00` | — | — | 0 | M | — |
 | `$69` | [swordShieldMazeFreezingLavaEvent](../../external/oracles-disasm/object_code/seasons/interactions/swordShieldMazeFreezingLavaEvent.s) | `$00` | — | — | 4 | M | — |
 | `$6a` | [danceHallMinigame](../../external/oracles-disasm/object_code/seasons/interactions/danceHallMinigame.s) | `$00` | `$01-$02` | `$03` | 1 | R | Dance spawner, leader, dancers, tutorial and prizes |
-| `$6b` | [miscellaneous1](../../external/oracles-disasm/object_code/seasons/interactions/miscellaneous1.s) | `$00-$13, $15, $17-$24, $26` | — | `$14, $16` | 3 | P | Floodgate keeper, drain, keyhole, key and dam `$00/$01/$02/$04/$14`, static Piece of Heart `$0a`, Horon portal bridge `$17`, side-view Gasha Seed `$1f`, Satchel `$20`, script owner `$26`, and dungeon torch gate `$1d` |
+| `$6b` | [miscellaneous1](../../external/oracles-disasm/object_code/seasons/interactions/miscellaneous1.s) | `$00-$13, $15, $17-$24, $26` | — | `$14, $16` | 3 | P | Floodgate keeper, drain, keyhole, key and dam `$00/$01/$02/$04/$14`, static Piece of Heart `$0a`, Horon portal bridge `$17`, Tick Tock secret entrance `$1b`, side-view Gasha Seed `$1f`, Satchel `$20`, script owner `$26`, and dungeon torch gate `$1d` |
 | `$6c` | [subrosiansHiding](../../external/oracles-disasm/object_code/seasons/interactions/subrosiansHiding.s) | `$00` | — | — | 1 | R | Overworld chase, both patrol patterns, detection and portal |
 | `$6d` | [subrosiansHiding](../../external/oracles-disasm/object_code/seasons/interactions/subrosiansHiding.s) | `$00` | — | — | 2 | M | — |
 | `$6e` | [stealingFeather](../../external/oracles-disasm/object_code/seasons/interactions/stealingFeather.s) | `$01-$02` | — | — | 1 | M | — |
@@ -233,7 +233,7 @@
 | `$c7` | [createObjectAtEachTileindex](../../external/oracles-disasm/object_code/common/interactions/createObjectAtEachTileindex.s) | `$04, $08, $bc` | `$a0` | — | 0 | P | Permanent torch scanner `$08` and replenishing bomb bushes `$04` |
 | `$c8` | [boomerangSubrosian](../../external/oracles-disasm/object_code/seasons/interactions/boomerangSubrosian.s) | `$00` | — | — | 0 | R | Boomerang Subrosian dialogue and returning child `$c9` |
 | `$c9` | [boomerang](../../external/oracles-disasm/object_code/seasons/interactions/boomerang.s) | — | — | — | 1 | R | Thrown boomerang and return to parent |
-| `$ca` | [troy](../../external/oracles-disasm/object_code/seasons/interactions/troy.s) | `$00` | — | — | 0 | M | — |
+| `$ca` | [troy](../../external/oracles-disasm/object_code/seasons/interactions/troy.s) | `$00` | — | — | 0 | R | Clock Shop secret, timed enemy challenge and sword upgrade |
 | `$cb` | [linkedGameGhini](../../external/oracles-disasm/object_code/seasons/interactions/linkedGameGhini.s) | `$00, $03` | — | — | 1 | M | — |
 | `$cc` | [goldenCaveSubrosian](../../external/oracles-disasm/object_code/seasons/interactions/goldenCaveSubrosian.s) | `$00` | — | — | 0 | M | — |
 | `$cd` | [linkedMasterDiver](../../external/oracles-disasm/object_code/seasons/interactions/linkedMasterDiver.s) | `$00-$02` | — | — | 0 | M | — |
@@ -375,7 +375,7 @@
 | `0:d1` | [R] `$6b:$0a/v$00` miscellaneous1 |
 | `0:d4` | [P] `$dc:$01/v$00` miscPuzzles<br>[P] `$dc:$02/v$00` miscPuzzles |
 | `0:d6` | [R] `$37:$80/v$00` miscNpcs<br>[R] `$2d:$81/v$00` miscNpcs<br>[R] `$2d:$83/v$00` miscNpcs<br>[R] `$2d:$85/v$00` miscNpcs<br>[R] `$3e:$04/v$00` miscBoyNpcs<br>[R] `$3e:$11/v$00` miscBoyNpcs<br>[R] `$a5:$08/v$00` din<br>[R] `$4e:$0a/v$00` dinDancingEvent |
-| `0:d7` | [M] `$6b:$1b/v$00` miscellaneous1 |
+| `0:d7` | [R] `$6b:$1b/v$00` miscellaneous1 |
 | `0:d8` | [R] `$6b:$0a/v$00` miscellaneous1<br>[R] `$8a:$04/v$00` sunkenCityNpcs |
 | `0:d9` | [R] `$22:$0a/v$00` makuCutscenes<br>[R] `$2d:$84/v$00` miscNpcs<br>[R] `$37:$84/v$00` miscNpcs |
 | `0:da` | [M] `$4c:$00/v$00` miscStatusObjects<br>[M] `$58:$00/v$00` guruguru<br>[M] `$bc:$04/v$00` bc_bd_be |
@@ -679,7 +679,7 @@
 | `5:0c` | [R] `$d6:$02/v$00` dekuScrub |
 | `5:0d` | [M] `$1f:$07/v$00` specialWarp<br>[R] `$d6:$01/v$00` dekuScrub |
 | `5:0e` | [M] `$79:$08/v$00` movingPlatform<br>[M] `$79:$10/v$00` movingPlatform<br>[M] `$79:$08/v$00` movingPlatform |
-| `5:0f` | [M] `$ca:$00/v$00` troy |
+| `5:0f` | [R] `$ca:$00/v$00` troy |
 | `5:11` | [M] `$dd:$00/v$00` goldenBeastOldMan |
 | `5:12` | [M] `$90:$06/v$00` jewelHelper<br>[M] `$90:$07/v$00` jewelHelper |
 | `5:20` | [M] `$e1:$01/v$00` portalSpawner<br>[M] `$7b:$00/v$00` magnetSpinner<br>[M] `$7b:$00/v$00` magnetSpinner<br>[M] `$7b:$00/v$00` magnetSpinner<br>[M] `$7b:$00/v$00` magnetSpinner<br>[M] `$7b:$00/v$00` magnetSpinner<br>[M] `$7b:$00/v$00` magnetSpinner |

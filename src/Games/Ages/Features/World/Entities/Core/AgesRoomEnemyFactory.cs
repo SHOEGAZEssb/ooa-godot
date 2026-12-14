@@ -265,12 +265,6 @@ internal sealed class AgesRoomEnemyFactory(RoomEntityManager owner, EnemyDatabas
                 darknut.Initialize(darknutRecord, room, position, _random);
                 return new ArrowDarknutRoomEntity(darknut, combatSource, owner.OnSoundRequested);
 
-            case EnemyHandlerKind.Lynel:
-                if (!enemies.TryGetImportedEnemyDefinition(source, out ImportedEnemyDefinition lynelRecord))
-                    throw MissingEnemyDefinition(handler, source);
-                var lynel = new LynelCharacter { Name = $"Lynel_{source.Order}_{instance}", ZIndex = ObjectDrawPriority.BehindLinkZIndex };
-                lynel.Initialize(lynelRecord, room, position, _random);
-                return new LynelRoomEntity(lynel, combatSource, owner);
 
 
 
@@ -295,12 +289,6 @@ internal sealed class AgesRoomEnemyFactory(RoomEntityManager owner, EnemyDatabas
 
 
 
-            case EnemyHandlerKind.Wizzrobe:
-                var wizzrobe = new WizzrobeCharacter { Name = $"Wizzrobe_{source.Order}_{instance}" };
-                wizzrobe.Initialize(enemies.ImportedEnemy(source.Id, source.SubId), room, position, _random,
-                    _runtimeState, () => -owner.ToScreen(Vector2.Zero));
-                return new WizzrobeRoomEntity(wizzrobe, combatSource, owner.OnSoundRequested,
-                    () => _random.Next().Value, () => owner.PartSlotAvailable);
 
             case EnemyHandlerKind.Bubble:
                 var bubble = new BubbleCharacter { Name = $"Bubble_{source.Order}_{instance}" };
@@ -328,22 +316,6 @@ internal sealed class AgesRoomEnemyFactory(RoomEntityManager owner, EnemyDatabas
                 return new ColorChangingGelRoomEntity(
                     colorGel, combatSource, owner.OnSoundRequested);
 
-            case EnemyHandlerKind.SwordEnemy:
-                if (!enemies.TryGetImportedEnemyDefinition(
-                    source, out ImportedEnemyDefinition swordEnemyRecord))
-                {
-                    throw MissingEnemyDefinition(handler, source);
-                }
-                var swordEnemy = new SwordEnemyCharacter
-                {
-                    Name =
-                        $"SwordEnemy_{source.Id:x2}_{source.Order}_{instance}",
-                    ZIndex = ObjectDrawPriority.BehindLinkZIndex
-                };
-                swordEnemy.Initialize(
-                    swordEnemyRecord, room, position, _random);
-                return new SwordEnemyRoomEntity(
-                    swordEnemy, combatSource, owner.OnSoundRequested, () => owner.PartSlotAvailable, () => _random.Next().Value);
 
 
             case EnemyHandlerKind.SpinyBeetle:

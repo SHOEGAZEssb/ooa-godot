@@ -4,10 +4,10 @@
 
 | Status | Records | Meaning |
 | --- | --- | --- |
-| **I** | 218 | Implemented for this record; traced production path and named regression. |
+| **I** | 219 | Implemented for this record; traced production path and named regression. |
 | **P** | 4 | Partial; a native branch, dependency or verification is missing. |
 | **D** | 0 | Deliberately suppressed in production. |
-| **M** | 84 | No production route for this placement. |
+| **M** | 83 | No production route for this placement. |
 | **Total** | **306** | 150 rooms and 265 unique ID/subid keys |
 
 ## Implementation classifications
@@ -15,10 +15,10 @@
 | Classification | Positioned/state-derived rows | Family variants | Total |
 | --- | ---: | ---: | ---: |
 | Ordinary NPC adapter | 33 | 0 | 33 |
-| Specialized native interaction | 178 | 72 | 250 |
+| Specialized native interaction | 179 | 72 | 251 |
 | Event-owned actor | 11 | 0 | 11 |
 | Deliberately unsupported | 0 | 0 | 0 |
-| No production owner | 84 | 0 | 84 |
+| No production owner | 83 | 0 | 83 |
 | **Total** | **306** | **72** | **378** |
 
 ## Bipin and Blossom family variants
@@ -166,7 +166,7 @@
 | `5:0b` | [I] `$d6:$00/v$00` dekuScrub |
 | `5:0c` | [I] `$d6:$02/v$00` dekuScrub |
 | `5:0d` | [I] `$d6:$01/v$00` dekuScrub |
-| `5:0f` | [M] `$ca:$00/v$00` troy |
+| `5:0f` | [I] `$ca:$00/v$00` troy |
 | `5:11` | [M] `$dd:$00/v$00` goldenBeastOldMan |
 | `5:27` | [M] `$e4:$00/v$00` linkedHerosCaveOldMan |
 | `5:30` | [I] `$38:$00/v$00` miscNpcs (ordinary) |

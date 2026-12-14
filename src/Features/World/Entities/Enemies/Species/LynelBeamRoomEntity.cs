@@ -7,8 +7,8 @@ internal sealed partial class LynelBeamRoomEntity : TransitionOffsetNode2D, IRoo
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, INativePartHealthRoomEntity, IObjectCollisionHeightRoomEntity
 {
     public NativeObjectPool NativePool => NativeObjectPool.Part;
-    private EnemyBehaviorTables? _dataSourceCache;
-    private EnemyBehaviorTables _data => _dataSourceCache ??= EnemyBehaviorTables.For(AssetRoot);
+    private EnemyWeaponTables? _dataSourceCache;
+    private EnemyWeaponTables _data => _dataSourceCache ??= EnemyWeaponTables.For(AssetRoot);
     private readonly EnemyAnimationPlayer _animation;
     private readonly RoomEntityManager _owner;
     private bool _hit, _collisionEnabled = true;

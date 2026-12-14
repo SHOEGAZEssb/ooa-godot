@@ -1,6 +1,6 @@
 namespace Oracles;
 
-internal sealed class SeasonsUpgradeSecretScriptHost(NativeNpcRoomEntity owner, SeasonsGameplaySession session,
+internal class SeasonsUpgradeSecretScriptHost(NativeNpcRoomEntity owner, SeasonsGameplaySession session,
     SeasonsTalkNpcDatabase data, IReadOnlyList<CutsceneCommand> commands) : SeasonsTalkNpcScriptHost(owner, session, data, commands)
 {
     internal const int SecretIndex = 0x7e;

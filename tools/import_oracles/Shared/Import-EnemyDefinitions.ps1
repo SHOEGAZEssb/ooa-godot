@@ -22,6 +22,9 @@ foreach ($pack in @(
         $specs += ,@(0x14,@(0))
         $specs += ,@(0x18,@(0))
         if ($pack.Name -eq 'seasons') {
+            $specs += ,@(0x0d,@(0,1))
+            $specs += ,@(0x40,@(1,2))
+            $specs += ,@(0x48,@(0,1))
             $specs += ,@(0x25,@(0))
             $specs += ,@(0x19,@(0))
             $specs += ,@(0x3e,@(0))
@@ -34,6 +37,24 @@ foreach ($pack in @(
             $specs += ,@(0x30,@(0,1))
             $specs += ,@(0x3a,@(0))
             $specs += ,@(0x45,@(0..4))
+            # The Lynel beam and Wizzrobe shot use the parent's sheet with their own part OAM.
+            $partPath = Join-Path $Disassembly 'data/seasons/partAnimations.s'
+            $parts = Read-MenuRomBytes $pack 'partData' (0x20 * 8)
+            foreach ($shot in @(@(0x1b,'lynel_beam'),@(0x1f,'wizzrobe_projectile'))) {
+                $part, $file = $shot
+                $prefix = 'part{0:x2}' -f $part
+                $poses = Read-NativeObjectPointerLabels $pack $partPath ($prefix+'Animations') $connection
+                $cells = Read-NativeObjectPointerLabels $pack $partPath ($prefix+'OamDataPointers') $connection
+                $offset = $part * 8
+                $sheet = $gfxRows[$parts[$offset]].Operands[0]
+                $inversion = [int](Get-ImportSpriteSourceGrayscaleInverted $sheet)
+                $shots = @("# animation-index`tsprite`ttile-base`tpalette`tsource-grayscale-inverted`tanimation`tsource")
+                foreach ($index in 0..3) {
+                    $frame = Read-NativeEnemyAnimation $pack $poses[$index] $cells $false $false 0
+                    $shots += "$index`t$sheet`t$($parts[$offset+5])`t$($parts[$offset+6] -band 7)`t$inversion`t$($frame.Encoded)`tdata/seasons/partAnimations.s:$($poses[$index])"
+                }
+                Write-GeneratedTable((Join-Path $pack.Root "effects/$file.tsv"),$shots)
+            }
         }
         $specs+=,@(0x35,@(0,1,2))
         if ($pack.Name -eq 'seasons') { $specs+=,@(0x71,@(0)); $specs+=,@(0x13,@(0)); $specs+=,@(0x23,@(0)); $specs+=,@(0x4d,@(0)); $specs+=,@(0x2a,@(2,3)) }
@@ -116,6 +137,7 @@ foreach ($pack in @(
             $oam = Read-NativeObjectPointerLabels $pack $animationPath "enemy${hex}OamDataPointers" $connection
             if ($id -eq 0x47) { $animations=@($animations[0..7]) } # eight heading poses, without the boss resting frame.
             if ($id -eq 0x4e) { $animations=@($animations[0..3]) } # four cardinal directions.
+            if ($id -eq 0x48) { $animations=@($animations[0..3]) } # Darknut cardinal movement.
             if ($id -eq 0x51) {
                 # supported subids $02/$03 retain animation $00. Later pointer
                 # rows belong to the distinct, unimplemented $00/$01 handlers.
@@ -163,7 +185,7 @@ foreach ($pack in @(
                 if($id -eq 0x78 -and $animation -eq 3){$stop=255} # the body changes pose when its renderer publishes $ff.
                 (Read-NativeEnemyAnimation $pack $animations[$animation] $oam $false ($id -in @(0x08,0x2d) -and $animation -eq 1) $stop).Encoded
             })
-            if ($encoded.Count -ne $(if ($id -eq 0x19) {1} elseif ($id -eq 0x4e) {4} elseif ($id -eq 0x47) {8} elseif ($id -eq 0x4f) {10} elseif ($id -eq 0x7a) {9} elseif ($id -eq 0x72) {7} elseif ($id -eq 0x45) {10} elseif ($id -eq 0x79) {16} elseif ($id -in @(0x2f,0x54,0x78)) {9} elseif ($id -in @(0x13,0x3a,0x2a,0x4d,0x51,0x5f)) { 1 } elseif ($id -in @(0x16,0x35)) { 8 } elseif ($id -eq 0x70) { 5 } elseif ($id -in @(0x0a,0x0c,0x20,0x22)) { 4 } elseif ($id -eq 0x34) { 6 } elseif ($id -in @(0x0e,0x18,0x30,0x43,0x71)) { 3 } else { 2 })) { throw "$($pack.Name): ENEMY `$$hex animation extent changed." }
+            if ($encoded.Count -ne $(if ($id -eq 0x40) {5} elseif ($id -eq 0x19) {1} elseif ($id -in @(0x4e,0x48)) {4} elseif ($id -in @(0x0d,0x47)) {8} elseif ($id -eq 0x4f) {10} elseif ($id -eq 0x7a) {9} elseif ($id -eq 0x72) {7} elseif ($id -eq 0x45) {10} elseif ($id -eq 0x79) {16} elseif ($id -in @(0x2f,0x54,0x78)) {9} elseif ($id -in @(0x13,0x3a,0x2a,0x4d,0x51,0x5f)) { 1 } elseif ($id -in @(0x16,0x35)) { 8 } elseif ($id -eq 0x70) { 5 } elseif ($id -in @(0x0a,0x0c,0x20,0x22)) { 4 } elseif ($id -eq 0x34) { 6 } elseif ($id -in @(0x0e,0x18,0x30,0x43,0x71)) { 3 } else { 2 })) { throw "$($pack.Name): ENEMY `$$hex animation extent changed." }
             $base64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($encoded -join "`n"))
             $inverted = [int](Get-ImportSpriteSourceGrayscaleInverted $sprite)
             foreach ($subid in $spec[1]) {

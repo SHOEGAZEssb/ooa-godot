@@ -30,6 +30,7 @@ $selectors.Add("# id`tvariant`tstate`tscript`tsource")
 $scripts = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
 $smelterScripts=@('zeldaScript_blessingBeforeFightingOnox','impaScript_gotMakuSeedDidntSeeZeldaKidnapped','blainoScript','blainoFightDoneScript','headSmelterAtTempleScript','headSmelterAtTempleScript_hideFromBomb','bombflower_unblockAutumnTemple')
 $secretScripts=@('unluckySailorScript','dekuScrubScript_notFinishedGame','dekuScrubScript_beginningSecret','dekuScrubScript_gaveSecret','dekuScrubScript_doneSecret')
+$secretScripts+=@('troyScript_beginningSecret','troyScript_beganSecret','troyScript_gameBegun','troyScript_doneSecret')
 foreach($script in ($smelterScripts+$secretScripts)){[void]$scripts.Add($script)}
 [void]$scripts.Add('script710b')
 [void]$scripts.Add('makuTreeScript_gateHit')
@@ -209,6 +210,7 @@ foreach($spec in @(@(0,@('treasure/-/-/40/0')),@(0,@('essence/-/-/fc/0')),
 }
 Add-NpcVisibility 0xb8 4 0 @("$linked/1",'global/-/-/13/1') 'ambi.s:func_740a'
 Add-NpcVisibility 0xd8 0 0 @("$linked/1",'global/-/-/18/1') 'linkedFountainLady.s:interactionCoded8@state0'
+Add-NpcVisibility 0xca 0 0 @('global/-/-/28/1') 'troy.s:interactionCodeca@state0'
 Write-GeneratedTable((Join-Path $root 'objects/npc_visibility.tsv'),$visibility)
 $texts=[Collections.Generic.List[string]]::new();$texts.Add("# id`tmessage-base64`tsource")
 $tutorialTextAddress=Npc-Symbol 'interactionCoded0@tutorialTextToShow' 0xd0
@@ -333,6 +335,7 @@ foreach($row in $programRows | Select-Object -Skip 1){
     $fields=$row.Split([char]9);$op=$fields[4];$operands=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($fields[5]))
     $p=@($operands -split ',\s*');$binding=$null
     switch($op){
+        'createpuff'{$binding=@{Opcode='nativeyield';Payload='CreatePuff'}}
         'checkheartdisplayupdated'{$binding=@{Opcode='gate';Payload='HeartDisplayUpdated'}}
         'checkrupeedisplayupdated'{$binding=@{Opcode='checkrupeedisplayupdated'}}
         'setsubstate'{$binding=@{Opcode='nativeyield';Payload=($op+' '+$operands)}}
@@ -370,7 +373,7 @@ foreach($row in $programRows | Select-Object -Skip 1){
         {$_ -in @('jumpifmemoryeq','writememory','checkmemoryeq','checkobjectbyteeq')}{$symbols[$p[0]]=$p[0]}
         'jumpifmemoryset'{$memoryBindings[$p[0]+','+$p[1]]='mask:'+$p[0]+':'+$p[1].TrimStart('$')}
         'writeobjectbyte'{
-            $offset=switch($p[0]){'Interaction.var37' {'77'} 'Interaction.var3a' {'7a'} 'Interaction.pressedAButton' {'71'} default {$p[0].TrimStart('$')}}
+            $offset=switch($p[0]){'Interaction.var31' {'71'} 'Interaction.var37' {'77'} 'Interaction.var3a' {'7a'} 'Interaction.pressedAButton' {'71'} default {$p[0].TrimStart('$')}}
             $binding=@{Opcode='writeobjectbyte';Actor='Self';Arg0=$offset;Arg1=$p[1].TrimStart('$')}
         }
         'incstate'{$binding=@{Opcode='nativeyield';Payload='incstate'}}
@@ -385,6 +388,9 @@ foreach($row in $programRows | Select-Object -Skip 1){
         }
         'giveitem'{
             if($operands -eq 'ITEM_SWORD, $03'){$binding=@{Opcode='nativeyield';Payload='gate-sword-grant'}}
+            elseif($p[0] -eq 'TREASURE_SWORD' -and $p[1] -in @('$01','$02','$04','$05')){
+                if (!$seasonTreasureObjectRecords.ContainsKey('TREASURE_OBJECT_SWORD_' + $p[1].Substring(1))) { throw "Missing sword reward $operands." }
+            }
             elseif($p[0] -eq 'TREASURE_TRADEITEM'){
                 $objectName = 'TREASURE_OBJECT_TRADEITEM_{0:x2}' -f (Convert-AssemblyInteger $p[1])
                 if (!$seasonTreasureObjectRecords.ContainsKey($objectName)) { throw "Seasons NPC: unknown trade reward $operands." }
@@ -419,7 +425,7 @@ $animationLabels=@{}
 foreach($name in @($presentation.Definitions.Keys | Sort-Object)){
     if($seasonsSymbols.ContainsKey($name)){$animationLabels[$seasonsSymbols[$name]]=$name}
 }
-foreach($id in @(0x25,0x26,0x27,0x28,0x29,0x2a,0x2b,0x2c,0x2d,0x2e,0x30,0x31,0x32,0x33,0x35,0x36,0x37,0x38,0x39,0x3b,0x3c,0x3d,0x3e,0x40,0x42,0x44,0x46,0x47,0x4b,0x4c,0x4e,0x50,0x53,0x6a,0x6b,0x6c,0x6f,0x70,0x71,0x72,0x80,0x81,0x82,0x83,0x84,0x87,0x89,0x8a,0x8b,0x8d,0x8e,0x93,0x99,0x9c,0x9d,0xa5,0xb1,0xb8,0xc2,0xc8,0xc9,0xd6,0xd8,0xe1,0xe5,0xe6)){
+foreach($id in @(0x25,0x26,0x27,0x28,0x29,0x2a,0x2b,0x2c,0x2d,0x2e,0x30,0x31,0x32,0x33,0x35,0x36,0x37,0x38,0x39,0x3b,0x3c,0x3d,0x3e,0x40,0x42,0x44,0x46,0x47,0x4b,0x4c,0x4e,0x50,0x53,0x6a,0x6b,0x6c,0x6f,0x70,0x71,0x72,0x80,0x81,0x82,0x83,0x84,0x87,0x89,0x8a,0x8b,0x8d,0x8e,0x93,0x99,0x9c,0x9d,0xa5,0xb1,0xb8,0xc2,0xc8,0xc9,0xca,0xd6,0xd8,0xe1,0xe5,0xe6)){
     $hex=$id.ToString('x2')
     $entry=@(Read-AssemblyMacroInvocations $dataPath '' 'm_InteractionData' | Where-Object Comment -eq "`$$hex")
     if($entry.Count -ne 1){throw "NPC `$$hex has no unique graphics data."}
@@ -481,6 +487,8 @@ foreach ($spec in @(@('shop-price-positions','shopItemGetTilesForRupeeDisplay@it
 }
 # INTERAC$21 and its $4b children retain the native table bytes and order.
 foreach($spec in @(@('gnarled-positions','table_5482',9,0x21),
+    @('troy-waves','table_7a3d',12,0xca),@('troy-enemies','table_7a76',16,0xca),
+    @('troy-positions','table_7a86',8,0xca),
     @('star-ore-locations','interactionCode31@subid2@table_62d3',8,0x31),
     @('rosa-beach','interactionCode31@subid1@group1',4,0x31),
     @('rosa-houses','interactionCode31@subid1@group3',4,0x31),

@@ -4,8 +4,8 @@ namespace Oracles;
 // object_code/common/enemies/lynel.s, ENEMY_LYNEL $0d:$00/$01.
 internal sealed partial class LynelCharacter : EnemyCharacter, ITerrainShadowSource
 {
-    private EnemyBehaviorTables? _dataSourceCache;
-    private EnemyBehaviorTables _data => _dataSourceCache ??= EnemyBehaviorTables.For(AssetRoot);
+    private EnemyWeaponTables? _dataSourceCache;
+    private EnemyWeaponTables _data => _dataSourceCache ??= EnemyWeaponTables.For(AssetRoot);
     private ScentSeedAttraction? _scentCache;
     private ScentSeedAttraction _scent => _scentCache ??= new();
     private OracleRandom _random = null!;

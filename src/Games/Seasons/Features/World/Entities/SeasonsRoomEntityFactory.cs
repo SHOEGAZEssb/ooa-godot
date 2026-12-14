@@ -348,6 +348,8 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
             static (factory, row, room) => new SeasonsStaticTreasureRoomEntity(row, room, factory.Session.Entities),
         { Id: SeasonsInteractionId.Miscellaneous1, SubId: SeasonsHoronPortalBridge.SubId } =>
             static (factory, _, room) => new SeasonsHoronPortalBridge(factory.Session, room),
+        { Id: SeasonsInteractionId.Miscellaneous1, SubId: SeasonsTickTockEntrance.SubId } =>
+            static (factory, row, room) => new SeasonsTickTockEntrance(factory.Session, room, row),
         { Id: SeasonsInteractionId.PortalSpawner, SubId: 0 } =>
             static (factory, row, room) => new SeasonsPortalSpawnerRoomEntity(factory.Session, factory.TalkNpcs, row, room),
         { Id: SeasonsInteractionId.BlainoScript, SubId: 0 } =>
@@ -365,6 +367,8 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
             static (factory, row, room) => new SeasonsRickyConversation(factory.Session, factory.TalkNpcs, row, room),
         { Id: InteractionId.CompanionTutorial, SubId: 0 or 1 } =>
             static (factory, row, room) => factory.CreateRickyTutorial(row, room),
+        { Id: SeasonsInteractionId.Troy, SubId: 0 } =>
+            static (factory, row, room) => new SeasonsTroyRoomEntity(factory.Session, factory.TalkNpcs, row, room, factory._common),
         { Id: SeasonsInteractionId.DekuScrub, SubId: <= 2 } =>
             static (factory, row, room) => new SeasonsDekuScrubRoomEntity(factory.Session, factory.TalkNpcs, row, room),
         { Id: InteractionId.GashaSpot } =>

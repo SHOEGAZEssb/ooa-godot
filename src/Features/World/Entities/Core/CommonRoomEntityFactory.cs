@@ -305,6 +305,11 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
         EraOrSeasonInfoSpawn => CreateRoomInfo(),
         DungeonKeyUseSpawn key => CreateDungeonKeyUse(key),
         OverworldKeyUseSpawn key => CreateOverworldKeyUse(key),
+        EnemySwordSpawn sword => new EnemySwordRoomEntity(sword.Parent, sword.SoundRequested, sword.ParentCollisionAllowed),
+        WizzrobeProjectileSpawn shot => new WizzrobeProjectileRoomEntity(
+            new WizzrobeProjectile(EnemyWeaponTables.For(AssetRoot).WizzrobeProjectile, room, owner.RuntimeState,
+                shot.Position, shot.Angle, shot.ZHigh), () => -owner.ToScreen(Vector2.Zero), owner.OnSoundRequested),
+        LynelBeamSpawn shot => new LynelBeamRoomEntity(EnemyWeaponTables.For(AssetRoot).LynelBeam, shot, owner),
         GhiniSpawn ghini => CreateNativeEnemy(new(AssetRoot,EnemyId.Ghini,ghini.SubId,
             ObjectCollisionDatabase.For(AssetRoot).EnemyMode(EnemyId.Ghini),0,0,ghini.Source),room,ghini.Position,ghini.Name),
         RickyCompanionSpawn ricky => CreateRicky(ricky,room),
@@ -600,12 +605,9 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
             stalfos.Initialize(StalfosDatabase.For(AssetRoot).Get(0),room,position,owner.Random,owner.OnSoundRequested);
             return new StalfosRoomEntity(stalfos,handler.CombatSource(source,killableEnemyIndex),owner.OnSoundRequested,()=>owner.PartSlotAvailable);
         }
-        if (handler.Handler == EnemyHandlerKind.ArrowMoblin)
-        {
-            var moblin = new ArrowMoblinCharacter { Name = $"Archer_{source.Id:x2}_{source.SubId:x2}_{source.Order}_{instance}", ZIndex = ObjectDrawPriority.BehindLinkZIndex };
-            moblin.Initialize(EnemyDefinitionDatabase.For(AssetRoot).Get(source.Id,source.SubId), room, position, owner.Random);
-            return new ArrowMoblinRoomEntity(moblin,handler.CombatSource(source,killableEnemyIndex),owner.OnSoundRequested,owner);
-        }
+        if (handler.Handler is EnemyHandlerKind.ArrowMoblin or EnemyHandlerKind.SwordEnemy or EnemyHandlerKind.Lynel or EnemyHandlerKind.Wizzrobe)
+            return CreateNativeEnemy(handler.CombatSource(source, killableEnemyIndex), room, position,
+                $"{handler.Handler}_{source.Id:x2}_{source.Order}_{instance}");
         if (handler.Handler == EnemyHandlerKind.Octorok)
         {
             if (!OctorokDatabase.For(AssetRoot).TryGetDefinition(source, out var octorokRecord))
@@ -674,7 +676,7 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
         return new EnemyArrowRoomEntity(arrow);
     }
 
-    private IRoomEntity CreateNativeEnemy(EnemyCombatSourceDescriptor source, OracleRoomData room, Vector2 position, string name)
+    internal IRoomEntity CreateNativeEnemy(EnemyCombatSourceDescriptor source, OracleRoomData room, Vector2 position, string name)
     {
         var record = EnemyDefinitionDatabase.For(AssetRoot).Get(source.Id,
             source.Id == EnemyId.PodobooTower ? 0 : source.SubId) with { SubId = source.SubId };
@@ -729,6 +731,29 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
                 return source.SubId==1
                     ? new SpawnGhiniRoomEntity(ghini,source,owner.OnSoundRequested,()=>owner.Random.Next().Value,()=>owner.PartSlotAvailable)
                     : new GhiniRoomEntity(ghini,source,owner.OnSoundRequested);
+            case EnemyId.ArrowMoblin:
+            case EnemyId.MaskedMoblin:
+            case EnemyId.ArrowShroudedStalfos:
+                var moblin = new ArrowMoblinCharacter { Name = name, ZIndex = ObjectDrawPriority.BehindLinkZIndex };
+                moblin.Initialize(record, room, position, owner.Random);
+                return new ArrowMoblinRoomEntity(moblin, source, owner.OnSoundRequested, owner);
+            case EnemyId.Lynel:
+                var lynel = new LynelCharacter { Name = name, ZIndex = ObjectDrawPriority.BehindLinkZIndex };
+                lynel.Initialize(record, room, position, owner.Random);
+                return new LynelRoomEntity(lynel, source, owner);
+            case EnemyId.Wizzrobe:
+                var wizzrobe = new WizzrobeCharacter { Name = name };
+                wizzrobe.Initialize(record, room, position, owner.Random, owner.RuntimeState, () => -owner.ToScreen(Vector2.Zero));
+                return new WizzrobeRoomEntity(wizzrobe, source, owner.OnSoundRequested,
+                    () => owner.Random.Next().Value, () => owner.PartSlotAvailable);
+            case EnemyId.SwordMoblin:
+            case EnemyId.SwordDarknut:
+            case EnemyId.SwordShroudedStalfos:
+            case EnemyId.SwordMaskedMoblin:
+                var swordsman = new SwordEnemyCharacter { Name = name, ZIndex = ObjectDrawPriority.BehindLinkZIndex };
+                swordsman.Initialize(record, room, position, owner.Random);
+                return new SwordEnemyRoomEntity(swordsman, source, owner.OnSoundRequested,
+                    () => owner.PartSlotAvailable, () => owner.Random.Next().Value);
             case EnemyId.Rope:
                 var rope = new RopeCharacter { Name = name, ZIndex = ObjectDrawPriority.BehindLinkZIndex };
                 rope.Initialize(record,room,position,owner.Random,owner.OnSoundRequested,
@@ -791,7 +816,7 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
             if (breakables.TryBreak(room, BreakableTileDatabase.SourceShovel, point, owner.SaveData, room.Group,
                 owner.AnimationTick, null, out var tile) == BreakableTileBreakStatus.Broken)
             {
-                tile.ApplyCommonEffects(owner.OnSoundRequested, owner.SpawnBreakableDrop);
+                tile.ApplyCommonEffects(owner.OnSoundRequested, owner.SpawnBreakableDrop, owner.RuntimeState);
                 if (BreakableTileEffectSpawn.Create(room, point, tile.Record.Effect) is { } effect) spawns.Add(effect);
                 owner.OnRoomTileChanged();
             }

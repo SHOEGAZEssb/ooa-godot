@@ -10,8 +10,8 @@ internal sealed class LynelRoomEntity(LynelCharacter enemy, EnemyCombatSourceDes
         IFixedRoomEntity, IScreenTransitionPreloadRoomEntity, ILinkSwordStateAwareRoomEntity, IItemCollisionHittableRoomEntity,
         IExpertPunchHittableRoomEntity, ISeedCollisionTarget, IBurningEnemyTarget, ISomariaBlockCollisionRoomEntity, IBoomerangCollisionRoomEntity
 {
-    private EnemyBehaviorTables? _dataSourceCache;
-    private EnemyBehaviorTables _data => _dataSourceCache ??= EnemyBehaviorTables.For(AssetRoot);
+    private EnemyWeaponTables? _dataSourceCache;
+    private EnemyWeaponTables _data => _dataSourceCache ??= EnemyWeaponTables.For(AssetRoot);
     private int _swordCollision = ItemCollisionType.L1Sword;
     protected override bool Stunned => Entity.StunCounter != 0;
     public override void HandleLinkContact(Player player)

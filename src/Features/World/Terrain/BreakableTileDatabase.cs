@@ -143,11 +143,16 @@ public readonly record struct BreakableTileBreak(
     /// </summary>
     public void ApplyCommonEffects(
         Action<int> playSound,
-        Action<int, Vector2> spawnDrop)
+        Action<int, Vector2> spawnDrop,
+        OracleRuntimeState? memory = null)
     {
         if ((Record.Effect & 0x40) != 0)
             playSound(SoundId.SndSolvePuzzle);
-        if (Record.Drop != 0)
+        // breakableTiles.s consumes the marked position before deciding the
+        // drop. The caller still creates debris and completes the dig.
+        if (memory is not null && memory.ReadField("wccaa") == PackedPosition)
+            memory.SetField("wccaa", 0xff);
+        else if (Record.Drop != 0)
             spawnDrop(Record.Drop, TileCenter);
     }
 

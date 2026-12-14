@@ -7,7 +7,7 @@ internal sealed class WizzrobeProjectileRoomEntity(WizzrobeProjectile projectile
         IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, INativePartHealthRoomEntity
 {
     private WizzrobeBehaviorProfile? _dataSourceCache;
-    private WizzrobeBehaviorProfile _data => _dataSourceCache ??= EnemyBehaviorTables.For(AssetRoot).Wizzrobe;
+    private WizzrobeBehaviorProfile _data => _dataSourceCache ??= EnemyWeaponTables.For(AssetRoot).Wizzrobe;
     public bool Finished => Entity.Finished;
     public int CollisionZ => Entity.ZHigh;
     public bool UpdatesDuringDialogue => Entity.State == 0;

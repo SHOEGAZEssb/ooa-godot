@@ -21,8 +21,7 @@ public sealed class EnemyDatabase
     public int RoomObjectRecordCount { get; }
     public OctorokProjectileRecord OctorokProjectile => OctorokDatabase.For(AssetRoot).Projectile;
     internal EnemyProjectileVisualRecord MoblinBoomerang { get; }
-    internal EnemyProjectileVisualRecord WizzrobeProjectile { get; }
-    internal EnemyProjectileVisualRecord LynelBeam { get; }
+    internal EnemyProjectileVisualRecord LynelBeam => EnemyWeaponTables.For(AssetRoot).LynelBeam;
     internal EnemyProjectileVisualRecord CandleFlame { get; }
     internal EnemyProjectileVisualRecord VireProjectile { get; }
     internal IReadOnlyDictionary<int, Color[]> ColorChangingGelPalettes =>
@@ -184,39 +183,6 @@ public sealed class EnemyDatabase
                 "Imported common-enemy contract is incomplete.");
         }
 
-        var beamPoses = GeneratedTable.Load(AssetRoot + "effects/lynel_beam.tsv",
-            new GeneratedTableSchema("PART_LYNEL_BEAM $1b", GeneratedTableKeySemantics.Unique,
-                ["animation-index", "sprite", "tile-base", "palette", "source-grayscale-inverted", "animation", "source"],
-                ["animation-index"], headerRequired: true));
-        if (beamPoses.Rows.Count != 4) throw new InvalidOperationException("PART$1b requires four directional poses.");
-        var firstBeam = beamPoses.Rows[0];
-        string[] beamAnimations = new string[4];
-        for (int i = 0; i < 4; i++)
-        {
-            var row = beamPoses.Rows[i];
-            if (row.UnsignedDecimal(0) != i || row.RequiredString(1) != firstBeam.RequiredString(1) ||
-                row.UnsignedDecimal(2) != 26 || row.UnsignedDecimal(3) != 5 || row.Boolean01(4) != firstBeam.Boolean01(4))
-                throw row.Invalid(0, "ordered PART$1b directional pose with source graphics");
-            beamAnimations[i] = row.RequiredString(5);
-        }
-        LynelBeam = new(AssetRoot, [firstBeam.RequiredString(1)], 26, 5, firstBeam.Boolean01(4), beamAnimations);
-        var wizzrobePoses = GeneratedTable.Load(AssetRoot + "effects/wizzrobe_projectile.tsv",
-            new GeneratedTableSchema("PART_WIZZROBE_PROJECTILE $1f", GeneratedTableKeySemantics.Unique,
-                ["animation-index", "sprite", "tile-base", "palette", "source-grayscale-inverted", "animation", "source"],
-                ["animation-index"], headerRequired: true));
-        if (wizzrobePoses.Rows.Count != 4) throw new InvalidOperationException("PART$1f requires four directional poses.");
-        var firstPose = wizzrobePoses.Rows[0];
-        string[] poses = new string[4];
-        for (int i = 0; i < poses.Length; i++)
-        {
-            var pose = wizzrobePoses.Rows[i];
-            if (pose.UnsignedDecimal(0) != i || pose.RequiredString(1) != firstPose.RequiredString(1) ||
-                pose.UnsignedDecimal(2) != firstPose.UnsignedDecimal(2) || pose.UnsignedDecimal(3) != firstPose.UnsignedDecimal(3) ||
-                pose.Boolean01(4) != firstPose.Boolean01(4)) throw pose.Invalid(0, "ordered PART$1f directional pose with matching graphics");
-            poses[i] = pose.RequiredString(5);
-        }
-        WizzrobeProjectile = new(AssetRoot, [firstPose.RequiredString(1)], firstPose.UnsignedDecimal(2),
-            firstPose.UnsignedDecimal(3), firstPose.Boolean01(4), poses);
         var candleFlame = GeneratedTable.Load(AssetRoot + "effects/candle_flame.tsv",
             new GeneratedTableSchema("PART_CANDLE_FLAME $36", GeneratedTableKeySemantics.Unique,
                 ["animation-index", "sprite", "tile-base", "palette", "source-grayscale-inverted", "animation", "source"],
@@ -566,10 +532,3 @@ public sealed class EnemyDatabase
 
 /// <summary>The perched and flight states have separate left and right animation streams.</summary>
 public readonly record struct CrowRecord(string AssetRoot, int Id, int SubId, string SpriteName, int TileBase, int Palette, int CollisionRadiusY, int CollisionRadiusX, int DamageQuarters, int Health, int SpeedRaw, string PerchedRightAnimation, string PerchedLeftAnimation, string FlightRightAnimation, string FlightLeftAnimation);
-
-
-
-
-
-
-internal readonly record struct EnemyProjectileVisualRecord(string AssetRoot, string[] Sprites, int TileBase, int Palette, bool SourceGrayscaleInverted, string[] Animations);

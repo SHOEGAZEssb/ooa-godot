@@ -967,20 +967,20 @@ public sealed partial class ValidationRoot
                 ],
                 [127, 128, 5, 30, 180, 180, 210, 210, 240, 240, 0, 0]) ||
             !ProfileMatches(
-                tables.SwordEnemy.Sources,
+                tables.Weapons.SwordEnemy.Sources,
                 [
-                    tables.SwordEnemy.WanderSpeedRaw,
-                    tables.SwordEnemy.ChaseSpeedRaw,
-                    tables.SwordEnemy.ChasePrepareFrames,
-                    tables.SwordEnemy.ChaseFrames,
-                    tables.SwordEnemy.ChaseRadius,
-                    tables.SwordEnemy.RouteCounterBase,
-                    tables.SwordEnemy.RouteCounterMask,
-                    tables.SwordEnemy.TowardLinkMask,
-                    tables.SwordEnemy.TurnIntervalMask,
-                    tables.SwordEnemy.CooldownFrames[0],
-                    tables.SwordEnemy.CooldownFrames[1],
-                    tables.SwordEnemy.CooldownFrames[2]
+                    tables.Weapons.SwordEnemy.WanderSpeedRaw,
+                    tables.Weapons.SwordEnemy.ChaseSpeedRaw,
+                    tables.Weapons.SwordEnemy.ChasePrepareFrames,
+                    tables.Weapons.SwordEnemy.ChaseFrames,
+                    tables.Weapons.SwordEnemy.ChaseRadius,
+                    tables.Weapons.SwordEnemy.RouteCounterBase,
+                    tables.Weapons.SwordEnemy.RouteCounterMask,
+                    tables.Weapons.SwordEnemy.TowardLinkMask,
+                    tables.Weapons.SwordEnemy.TurnIntervalMask,
+                    tables.Weapons.SwordEnemy.CooldownFrames[0],
+                    tables.Weapons.SwordEnemy.CooldownFrames[1],
+                    tables.Weapons.SwordEnemy.CooldownFrames[2]
                 ],
                 [20, 25, 16, 96, 40, 80, 63, 7, 3, 20, 16, 12]) ||
             !ProfileMatches(

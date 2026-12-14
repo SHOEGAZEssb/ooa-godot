@@ -7,17 +7,11 @@ internal sealed class SeasonsBoxingScriptHost(SeasonsBoxingRoomEntity owner, Sea
     private int Price => TreasureDatabase.For(SeasonsGameContent.AssetRoot).RupeeValue(Owner.ReadByte(0x78));
     protected override int? TextNumber => Price;
     public override void ScriptEnded() { if (Owner.ReadByte(0x44)==1) owner.EnterMatch(); }
-    public override bool GateOpen(string gate) => gate=="PaletteDone" ? !Session.Transitions.NativePaletteFadeActive : base.GateOpen(gate);
     public override int ReadMemory(string binding) => binding=="$ccec" ? Session.Memory.ReadWramByte(0xccec) : base.ReadMemory(binding);
     public override void WriteMemory(string binding,int value)
     { if(binding=="$cced") Session.Memory.SetWramByte(0xcced,(byte)value); else base.WriteMemory(binding,value); }
     public override void InitializeActorCollisionRadii(string actor)
     { base.InitializeActorCollisionRadii(actor); Owner.Npc.SetBlocksLink(false); }
-    public override void SetMusic(int music)
-    {
-        if(music==0xff) music=Session.Sound.NativeRoomMusic;
-        Session.Sound.SetNativeActiveMusic(music); Session.Sound.PlayNativeSound(music);
-    }
     public override void RunNativeHandler(string handler)
     {
         switch(handler)

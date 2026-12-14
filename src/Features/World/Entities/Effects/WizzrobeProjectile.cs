@@ -5,7 +5,7 @@ namespace Oracles;
 internal sealed partial class WizzrobeProjectile : TransitionOffsetNode2D
 {
     private WizzrobeBehaviorProfile? _dataSourceCache;
-    private WizzrobeBehaviorProfile _data => _dataSourceCache ??= EnemyBehaviorTables.For(AssetRoot).Wizzrobe;
+    private WizzrobeBehaviorProfile _data => _dataSourceCache ??= EnemyWeaponTables.For(AssetRoot).Wizzrobe;
     private readonly OracleRoomData _room;
     private readonly OracleRuntimeState _memory;
     private readonly EnemyAnimationPlayer _animation;

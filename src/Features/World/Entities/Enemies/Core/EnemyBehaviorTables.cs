@@ -20,21 +20,12 @@ internal sealed class EnemyBehaviorTables
         return Packs.GetOrAdd(assetRoot, static root => new Lazy<EnemyBehaviorTables>(
             () => new EnemyBehaviorTables(root), LazyThreadSafetyMode.ExecutionAndPublication)).Value;
     }
-    internal IReadOnlyList<EnemyBehaviorValue> LynelState { get; }
-    internal IReadOnlyList<EnemyBehaviorValue> LynelTurnMasks { get; }
-    internal IReadOnlyList<EnemyBehaviorValue> LynelActiveCollisions { get; }
-    internal IReadOnlyList<EnemyBehaviorValue> LynelEffects { get; }
-    internal IReadOnlyList<EnemyBehaviorValue> LynelBeamData { get; }
-    internal IReadOnlyList<EnemyBehaviorValue> LynelBeamState { get; }
-    internal IReadOnlyList<EnemyBehaviorValue> LynelBeamOffsets { get; }
-    internal IReadOnlyList<EnemyBehaviorValue> LynelBeamActiveCollisions { get; }
-    internal IReadOnlyList<EnemyBehaviorValue> LynelBeamEffects { get; }
+    internal EnemyWeaponTables Weapons { get; }
     internal IReadOnlyList<EnemyBehaviorValue> Gibdo { get; }
     internal LikeLikeBehaviorProfile LikeLike { get; }
     internal BallChainBehaviorProfile BallChain { get; }
     internal SmasherBehaviorProfile Smasher { get; }
     internal BariBehaviorProfile Bari { get; }
-    internal WizzrobeBehaviorProfile Wizzrobe { get; }
     internal CandleBehaviorProfile Candle { get; }
     internal VireProjectileProfile VireProjectile { get; }
     internal WallArrowShooterProfile WallArrowShooter { get; }
@@ -116,17 +107,7 @@ internal sealed class EnemyBehaviorTables
     internal ThwompBehaviorProfile Thwomp { get; }
     internal CheepCheepBehaviorProfile CheepCheep { get; }
     internal PeahatBehaviorProfile Peahat { get; }
-    internal SwordEnemyBehaviorProfile SwordEnemy { get; }
-    internal IReadOnlyList<EnemyBehaviorValue> SwordDarknutChase { get; }
-    internal IReadOnlyList<EnemyBehaviorValue> SwordEnemyActiveCollisions { get; }
-    private readonly Dictionary<int, IReadOnlyList<EnemyBehaviorValue>> _swordEnemyCollisions = new();
-    internal int SwordEnemyCollisionEffect(int mode, int collision) => _swordEnemyCollisions[mode][collision].Value;
     internal BubbleBehaviorProfile Bubble { get; }
-    internal IReadOnlyList<EnemyBehaviorValue> SwordEnemyAngleAnimations { get; }
-    internal IReadOnlyList<EnemyBehaviorValue> SwordEnemyBlockingBits { get; }
-    internal IReadOnlyList<EnemyBehaviorValue> EnemySwordOffsets { get; }
-    internal IReadOnlyList<EnemyBehaviorValue> EnemySwordRadii { get; }
-    internal IReadOnlyList<EnemyBehaviorValue> EnemySwordCollisionEffects { get; }
     internal ColorChangingGelBehaviorProfile ColorChangingGel { get; }
     internal FlyingTileBehaviorProfile FlyingTile { get; }
     internal IReadOnlyList<EnemyBehaviorValue> FlyingTileCollisionEffects { get; }
@@ -279,15 +260,7 @@ internal sealed class EnemyBehaviorTables
         IronMaskCollisionMask = TakeValues(groups,"iron-mask","collision-mask",32);
         IronMaskMaskedEffects = TakeValues(groups,"iron-mask","effects-1d",32);
         IronMaskUnmaskedEffects = TakeValues(groups,"iron-mask","effects-53",32);
-        LynelState = TakeValues(groups,"lynel","state",7);
-        LynelTurnMasks = TakeValues(groups,"lynel","turn-masks",3);
-        LynelActiveCollisions = TakeValues(groups,"lynel","active-collisions",32);
-        LynelEffects = TakeValues(groups,"lynel","effects",32);
-        LynelBeamData = TakeValues(groups,"lynel-beam","part-data",8);
-        LynelBeamState = TakeValues(groups,"lynel-beam","state",4);
-        LynelBeamOffsets = TakeValues(groups,"lynel-beam","offsets",16);
-        LynelBeamActiveCollisions = TakeValues(groups,"lynel-beam","active-collisions",32);
-        LynelBeamEffects = TakeValues(groups,"lynel-beam","effects",32);
+        Weapons = new(groups, OracleGame.Ages);
         Gibdo = TakeValues(groups, "gibdo", "state-profile", 7);
         KeeseFireCollisionEffects = TakeValues(groups, "keese-fire", "collision-effects", 32);
         GibdoCollisionEffects = TakeValues(groups, "gibdo", "collision-effects", 32);
@@ -420,30 +393,6 @@ internal sealed class EnemyBehaviorTables
         Bubble = new(TakeValues(groups, "bubble", "state-profile", 7),
             TakeValues(groups, "bubble", "collision-effects", 32),
             TakeValues(groups, "bubble", "active-collisions", 32));
-        SwordEnemyAngleAnimations = TakeValues(groups, "sword-enemy", "angle-to-animation", 32);
-        SwordEnemyBlockingBits = TakeValues(groups, "sword-enemy", "blocking-angle-bits", 16);
-        SwordDarknutChase = TakeValues(groups, "sword-enemy", "darknut-chase", 2);
-        SwordEnemyActiveCollisions = TakeValues(groups, "sword-enemy", "active-collisions", 32);
-        foreach (int mode in new[] { 0x11, 0x20, 0x55, 0x56 })
-            _swordEnemyCollisions.Add(mode, TakeValues(groups, "sword-enemy", $"collision-{mode:x2}", 32));
-        EnemySwordOffsets = TakeValues(groups, "enemy-sword", "offsets", 16);
-        EnemySwordRadii = TakeValues(groups, "enemy-sword", "radii", 4);
-        EnemySwordCollisionEffects = TakeValues(groups, "enemy-sword", "collision-effects", 32);
-        values = TakeValues(groups, "sword-enemy", "state-profile", 12);
-        SwordEnemy = new(
-            values[0].Value,
-            values[1].Value,
-            values[2].Value,
-            values[3].Value,
-            values[4].Value,
-            values[5].Value,
-            values[6].Value,
-            values[7].Value,
-            values[8].Value,
-            Array.ConvertAll(
-                values[9..],
-                static value => value.Value),
-            values);
 
         values = TakeValues(
             groups, "color-changing-gel", "state-profile", 6);
@@ -515,12 +464,6 @@ internal sealed class EnemyBehaviorTables
         Candle = new(TakeValues(groups, "candle", "state-profile", 12),
             TakeValues(groups, "candle", "collision-effects", 32), TakeValues(groups, "candle", "explosion-collision-effects", 32),
             TakeValues(groups, "candle", "active-collisions", 32), TakeValues(groups, "candle", "flame-part-data", 8));
-        Wizzrobe = new(TakeValues(groups, "wizzrobe", "state-profile", 30),
-            TakeValues(groups, "wizzrobe", "hook-recovery", 6),
-            TakeValues(groups, "wizzrobe", "collision-effects", 32), TakeValues(groups, "wizzrobe", "active-collisions", 32),
-            TakeValues(groups, "wizzrobe", "seed-status-2c", 4), TakeValues(groups, "wizzrobe", "seed-status-38", 4),
-            TakeValues(groups, "wizzrobe-projectile", "part-data", 8), TakeValues(groups, "wizzrobe-projectile", "state-profile", 2),
-            TakeValues(groups, "wizzrobe-projectile", "collision-effects", 32), TakeValues(groups, "wizzrobe-projectile", "active-collisions", 32));
         VireProjectile = new(TakeValues(groups, "vire-projectile", "part-data", 8),
             TakeValues(groups, "vire-projectile", "state-profile", 8), TakeValues(groups, "vire-projectile", "speeds", 9),
             TakeValues(groups, "vire-projectile", "split-angles", 5), TakeValues(groups, "vire-projectile", "collision-effects", 32),

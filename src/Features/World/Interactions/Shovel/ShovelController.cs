@@ -111,8 +111,8 @@ public sealed class ShovelController
         _entities.NotifyTileDug(result.PackedPosition);
         result.ApplyCommonEffects(
             _playSound,
-            (drop, position) =>
-                _entities.SpawnBreakableDrop(drop, position, direction));
+            (drop, position) => _entities.SpawnBreakableDrop(drop, position, direction),
+            _rooms.RuntimeState);
 
         if ((record.Effect & 0x1f) == 0x0a)
             _entities.Spawn<ShovelDebrisEffect>(new ShovelDebrisSpawn(result.TileCenter, direction));

@@ -7,7 +7,7 @@ internal sealed class WizzrobeRoomEntity : CombatEnemyRoomEntityAdapter<Wizzrobe
     IBoomerangCollisionRoomEntity, ISomariaBlockCollisionRoomEntity, ISeedCollisionTarget, IBurningEnemyTarget, IGaleSeedTarget
 {
     private WizzrobeBehaviorProfile? _dataSourceCache;
-    private WizzrobeBehaviorProfile _data => _dataSourceCache ??= EnemyBehaviorTables.For(AssetRoot).Wizzrobe;
+    private WizzrobeBehaviorProfile _data => _dataSourceCache ??= EnemyWeaponTables.For(AssetRoot).Wizzrobe;
     private readonly Func<byte> _random;
     private readonly Func<bool> _freePart;
     private bool _galeReservationPending;

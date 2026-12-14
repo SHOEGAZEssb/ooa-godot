@@ -6,8 +6,9 @@ internal partial class SwordEnemyCharacter : EnemyCharacter, ISwitchHookEnemy, I
     internal override bool InitializationPending => _state == SwordEnemyState.Uninitialized;
 
     int? ITerrainShadowSource.TerrainShadowZHigh => ZFixed >> 8;
-    private SwordEnemyBehaviorProfile? _behaviorSourceCache;
-    private SwordEnemyBehaviorProfile _behavior => _behaviorSourceCache ??= EnemyBehaviorTables.For(AssetRoot).SwordEnemy;
+    private EnemyWeaponTables? _tables;
+    private EnemyWeaponTables Tables => _tables ??= EnemyWeaponTables.For(AssetRoot);
+    private SwordEnemyBehaviorProfile _behavior => Tables.SwordEnemy;
     private OracleRandom _random = null!;
     private OracleRoomData _room = null!;
     private EnemyTerrainMovement _movement = null!;
@@ -28,10 +29,10 @@ internal partial class SwordEnemyCharacter : EnemyCharacter, ISwitchHookEnemy, I
     internal override void ApplyBoomerangStun(int updates) => _stunCounter = updates;
     internal bool BurnKilled { get; private set; }
     internal bool IsDarknut => Record.Id == EnemyId.SwordDarknut;
-    internal int CollisionMode => SwordBlocking ? (IsDarknut ? EnemyCollisionMode.DarknutBlockedWithSword : EnemyCollisionMode.StalfosBlockedWithSword)
-        : IsDarknut ? EnemyCollisionMode.Darknut : EnemyCollisionMode.BurnableEnemy;
-    private int ChaseSpeed => IsDarknut ? EnemyBehaviorTables.For(AssetRoot).SwordDarknutChase[0].Value : _behavior.ChaseSpeedRaw;
-    private int TurnIntervalMask => IsDarknut ? EnemyBehaviorTables.For(AssetRoot).SwordDarknutChase[1].Value : _behavior.TurnIntervalMask;
+    internal int CollisionMode => SwordBlocking ? (IsDarknut ? Tables.BlockedDarknutMode : EnemyCollisionMode.StalfosBlockedWithSword)
+        : IsDarknut ? Tables.DarknutMode : EnemyCollisionMode.BurnableEnemy;
+    private int ChaseSpeed => IsDarknut ? Tables.SwordDarknutChase[0].Value : _behavior.ChaseSpeedRaw;
+    private int TurnIntervalMask => IsDarknut ? Tables.SwordDarknutChase[1].Value : _behavior.TurnIntervalMask;
     internal int SwitchHookSubstate { get; private set; }
     internal override bool CollisionEnabled => base.CollisionEnabled && !_emberCollisionDisabled && _state != SwordEnemyState.SwitchHook;
     protected override Vector2 AnimationDrawOffset => base.AnimationDrawOffset + Vector2.Down * (_zFixed >> 8);
@@ -49,7 +50,7 @@ internal partial class SwordEnemyCharacter : EnemyCharacter, ISwitchHookEnemy, I
         {
             int direction = ((_angle + 4) & ObjectAngle.CardinalMask) >> 3;
             int frame = AnimationParameter & 1;
-            var offsets = EnemyBehaviorTables.For(AssetRoot).EnemySwordOffsets;
+            var offsets = Tables.EnemySwordOffsets;
             int index = direction * 4 + frame * 2;
             Vector2 position = OracleObjectMath.ToPixelPosition(Position);
             return new Vector2(((int)position.X + offsets[index + 1].Value) & 0xff,
@@ -61,7 +62,7 @@ internal partial class SwordEnemyCharacter : EnemyCharacter, ISwitchHookEnemy, I
         get
         {
             int direction = ((_angle + 4) & ObjectAngle.CardinalMask) >> 3;
-            var radii = EnemyBehaviorTables.For(AssetRoot).EnemySwordRadii;
+            var radii = Tables.EnemySwordRadii;
             int index = (direction & 1) * 2;
             Vector2 radius = new(radii[index + 1].Value, radii[index].Value);
             return new Rect2(
@@ -250,7 +251,7 @@ internal partial class SwordEnemyCharacter : EnemyCharacter, ISwitchHookEnemy, I
         if (KnockbackCounter != 0) return true;
         int sourceAngle = OracleObjectMovement.Shared.RelativeAngle(
             Position, sourcePosition);
-        int bits = EnemyBehaviorTables.For(AssetRoot).SwordEnemyBlockingBits[
+        int bits = Tables.SwordEnemyBlockingBits[
             AnimationIndex * 4 + (sourceAngle >> 3)].Value;
         return (bits & (1 << (sourceAngle & 7))) != 0;
     }

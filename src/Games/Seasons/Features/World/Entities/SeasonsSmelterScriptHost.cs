@@ -5,8 +5,6 @@ internal sealed class SeasonsSmelterScriptHost(NativeNpcRoomEntity owner, Season
 {
     internal bool Fading { get; private set; }
 
-    public override bool GateOpen(string gate) => gate == "PaletteDone"
-        ? !Session.Transitions.NativePaletteFadeActive : base.GateOpen(gate);
 
     public override int ReadMemory(string binding) => binding.StartsWith("cfc0bit", StringComparison.Ordinal)
         ? (Session.Memory.ReadWramByte(0xcfc0) >> int.Parse(binding[7..])) & 1 : base.ReadMemory(binding);

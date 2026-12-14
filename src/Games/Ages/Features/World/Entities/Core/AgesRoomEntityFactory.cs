@@ -2059,7 +2059,6 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
         EnemySmallKeyRewardSpawn key => CreateEnemySmallKeyReward(key.Request),
         StalfosBoneSpawn bone => CreateStalfosBone(bone, room),
         KeeseFireSpawn fire => CreateKeeseFire(fire),
-        EnemySwordSpawn sword => new EnemySwordRoomEntity(sword.Parent, sword.SoundRequested, sword.ParentCollisionAllowed),
         SpikedBallSpawn ball => new SpikedBallRoomEntity(ball.Part, ball.Sound),
         FountainFairyHeartSpawn heart => heart.Owner.CreateHeart(_runtimeState),
         LibraryPodiumSpawn podium => podium.Owner.CreatePodium(podium.SubId),
@@ -2115,10 +2114,6 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
         VireProjectileSpawn shot => new VireProjectileRoomEntity(new VireProjectile(enemies.VireProjectile,
             room, _runtimeState, shot, owner.ReadNativeEnemyHealth, owner.TryCreateVireProjectile, owner.PartSlots.CanAllocate,
             owner.TryCreateTransformationPuff, owner.InteractionAnimationParameter, owner.TryCreatePuzzlePuff), owner.OnSoundRequested),
-        WizzrobeProjectileSpawn shot => new WizzrobeProjectileRoomEntity(
-            new WizzrobeProjectile(enemies.WizzrobeProjectile, room, _runtimeState,
-                shot.Position, shot.Angle, shot.ZHigh), () => -owner.ToScreen(Vector2.Zero), owner.OnSoundRequested),
-        LynelBeamSpawn shot => new LynelBeamRoomEntity(enemies.LynelBeam, shot, owner),
         StatueEyeballSpawn eye => CreateStatueEyeball(eye),
         GiantGhiniChildSpawn child => CreateGiantGhiniChild(child, room),
         ShadowHagBugSpawn bug => CreateShadowHagBug(bug),

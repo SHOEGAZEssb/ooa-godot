@@ -92,7 +92,7 @@ internal sealed class SeasonsTalkNpcDatabase
         int last = _visuals.Keys.Where(key => key.Id == source.Id).Max(key => key.Subid);
         bool faces = UsesMiscNpcHandler(source.Id) ? (source.SubId & 0x80) == 0 :
             source.Id is 0x25 or 0x30 or 0x42 or 0x3b or 0x6a or SeasonsInteractionId.DatingRosa or
-                SeasonsInteractionId.Holly or SeasonsInteractionId.OldManWithRupees or 0x9d or 0xb1 or 0xb8;
+                SeasonsInteractionId.Troy or SeasonsInteractionId.Holly or SeasonsInteractionId.OldManWithRupees or 0x9d or 0xb1 or 0xb8;
         var npc = SeasonsNpcPresentation.CreateActor(_visuals[(source.Id, Math.Min(graphicsSubid, last))], source.Id, source.SubId,
             new(source.X, source.Y), index => Animation(source.Id, index + facingAnimationOffset), palettes, room.Group, room.Id, faces,presenter,
             UsesMiscNpcHandler(source.Id) ? NpcImplementationClassification.OrdinaryGeneric : NpcImplementationClassification.SpecializedNative, source.Var03);
@@ -160,6 +160,9 @@ internal sealed class SeasonsTalkNpcDatabase
         }
     }
 
+    internal bool ShouldShow(NpcRecord npc, OracleSaveData save, OracleRuntimeState memory) =>
+        _visibility.ShouldShow(npc, save, memory);
+
     internal (bool Visible, IReadOnlyList<CutsceneCommand> Script) Select(NpcRecord npc, OracleSaveData save, OracleRuntimeState memory)
     {
         int id=npc.Id, subid=npc.SubId&0x7f, variant=0, state=0;
@@ -181,6 +184,6 @@ internal sealed class SeasonsTalkNpcDatabase
         else if(id==0x9d)
             state=subid==5?11:memory.ReadField("wIsLinkedGame")!=0&&save.HasGlobalFlag(ZeldaKidnappedSeen)?12:
                 BitOperations.Log2((uint)(save.HasTreasure(TreasureId.Essence)?save.ReadField("wEssencesObtained"):TreasureId.Essence));
-        return (_visibility.ShouldShow(npc,save,memory),_scripts[_selectors[(id,variant,state)]]);
+        return (ShouldShow(npc,save,memory),_scripts[_selectors[(id,variant,state)]]);
     }
 }

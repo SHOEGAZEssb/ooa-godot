@@ -11,8 +11,18 @@ internal class SeasonsTalkNpcScriptHost : NpcInteractionCommandHost
         SeasonsTalkNpcDatabase data, IReadOnlyList<CutsceneCommand> commands, LightableTorchState? torches = null)
         : base(owner, session.Rooms, session.Entities, session.Dialogue, commands)
     { Owner = owner; Session = session; NpcData = data; _torches = torches; }
-    public override bool GateOpen(string gate) => gate == "RupeeDisplayUpdated"
-        ? Session.StatusBar.DisplayedRupees == Session.Inventory.Rupees : base.GateOpen(gate);
+    public override bool GateOpen(string gate) => gate switch
+    {
+        "RupeeDisplayUpdated" => Session.StatusBar.DisplayedRupees == Session.Inventory.Rupees,
+        "PaletteDone" => !Session.Transitions.NativePaletteFadeActive,
+        _ => base.GateOpen(gate)
+    };
+    public override void SetMusic(int music)
+    {
+        if (music == 0xff) music = Session.Sound.NativeRoomMusic;
+        Session.Sound.SetNativeActiveMusic(music);
+        Session.Sound.PlayNativeSound(music);
+    }
     private int OldManRupeeParameter
     {
         get

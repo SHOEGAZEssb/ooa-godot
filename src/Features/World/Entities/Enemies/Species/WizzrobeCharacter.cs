@@ -5,7 +5,7 @@ namespace Oracles;
 internal sealed partial class WizzrobeCharacter : EnemyCharacter, ISwitchHookEnemy, ITerrainShadowSource
 {
     private WizzrobeBehaviorProfile? _dataSourceCache;
-    private WizzrobeBehaviorProfile _data => _dataSourceCache ??= EnemyBehaviorTables.For(AssetRoot).Wizzrobe;
+    private WizzrobeBehaviorProfile _data => _dataSourceCache ??= EnemyWeaponTables.For(AssetRoot).Wizzrobe;
     private OracleRandom _random = null!;
     private OracleRuntimeState _memory = null!;
     private OracleRoomData _room = null!;
