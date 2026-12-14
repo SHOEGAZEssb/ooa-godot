@@ -11,7 +11,7 @@ foreach ($pack in @(
         $entries = [Collections.Generic.List[object]]::new()
         $inTable = $false
         $terminated = $false
-        foreach ($node in @((Invoke-AssemblySourceHost $connection 'NODES' $path | ConvertFrom-Json) | Where-Object IsActive)) {
+        foreach ($node in @(Invoke-AssemblySourceHost $connection 'NODES' $path)) {
             if (-not $inTable) {
                 if ($node.Kind -eq 'Label' -and $node.Name -eq 'interaction60SubidData') { $inTable = $true }
                 continue
@@ -32,7 +32,7 @@ foreach ($pack in @(
             }
         }
         $gfxPath = Join-Path $Disassembly "data/$($pack.Name)/objectGfxHeaders.s"
-        $headers = @((Invoke-AssemblySourceHost $connection 'MACRO_INVOCATIONS' "$gfxPath`0objectGfxHeaderTable`0m_ObjectGfxHeader" | ConvertFrom-Json) | Where-Object IsActive)
+        $headers = @(Invoke-AssemblySourceHost $connection 'MACRO_INVOCATIONS' "$gfxPath`0objectGfxHeaderTable`0m_ObjectGfxHeader")
         $headerBytes = Read-MenuRomBytes $pack 'objectGfxHeaderTable' ($headers.Count * 3)
         $presentation = Read-InteractionPresentation $pack.Name
         $animationLabels = $presentation.Tables['interaction60Animations']
@@ -82,12 +82,11 @@ foreach ($pack in @(
             $inverted = [int](Get-ImportSpriteSourceGrayscaleInverted $sprite $pack.Name)
             $rows.Add("$($graphic.ToString('x2'))`t$sprite`t$($tile.ToString('x2'))`t$($palette.ToString('x2'))`t$($animationIndex.ToString('x2'))`t$animation`t$inverted")
             $spriteSource = Find-ImportSpriteSource $sprite $pack.Name
-            Copy-Item -LiteralPath $spriteSource.FullName -Destination (Join-Path $pack.Root "gfx/$sprite.png") -Force
+            Copy-GeneratedAsset -LiteralPath $spriteSource.FullName -Destination (Join-Path $pack.Root "gfx/$sprite.png")
         }
         Write-GeneratedTable((Join-Path $pack.Root 'metadata/treasure_object_visuals.tsv'), $rows)
     }
     finally {
         [void](Invoke-AssemblySourceHost $connection 'QUIT' '')
-        $connection.WaitForExit(); $connection.Dispose()
     }
 }

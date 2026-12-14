@@ -72,7 +72,7 @@ $sprite = @(Get-ChildItem $Disassembly -Directory -Filter 'gfx*' | ForEach-Objec
     Get-ChildItem $_.FullName -Recurse -File -Filter 'spr_pirateship.png'
 })
 if ($sprite.Count -ne 1) { throw 'Expected one pirate ship sprite sheet.' }
-Copy-Item -LiteralPath $sprite[0].FullName -Destination (Join-Path $destination 'gfx/spr_pirateship.png') -Force
+Copy-GeneratedAsset -LiteralPath $sprite[0].FullName -Destination (Join-Path $destination 'gfx/spr_pirateship.png')
 
 $placementRows = [Collections.Generic.List[string]]::new()
 $placementRows.Add("# group`troom`torder`tsubid`ty`tx`tsource")

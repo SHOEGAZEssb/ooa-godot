@@ -86,6 +86,29 @@ internal static class Program
                             (importCache ?? throw new InvalidDataException("Import cache session not started.")).Complete();
                             WriteSuccess(string.Empty, utf8);
                             break;
+                        case "CPU_GRAPHICS":
+                            ImportGraphics.PublishCpuGraphics(payload);
+                            WriteSuccess(string.Empty, utf8);
+                            break;
+                        case "TABLE_MANIFEST":
+                            GeneratedAssetManifest.PublishTableManifest(payload);
+                            WriteSuccess(string.Empty, utf8);
+                            break;
+                        case "EXPAND_GRAPHICS":
+                        {
+                            var fields = payload.Split('\0');
+                            byte[] bytes = ImportGraphics.ExpandGraphics(Convert.FromBase64String(fields[2]), 0,
+                                int.Parse(fields[0], CultureInfo.InvariantCulture), int.Parse(fields[1], CultureInfo.InvariantCulture));
+                            WriteSuccess(Convert.ToBase64String(bytes), utf8);
+                            break;
+                        }
+                        case "TILESET":
+                        {
+                            var fields = payload.Split('\0');
+                            ImportGraphics.WriteTileset(fields[0], Convert.FromBase64String(fields[1]));
+                            WriteSuccess(string.Empty, utf8);
+                            break;
+                        }
                         case "PNG_GRAYSCALE":
                         {
                             string[] fields = payload.Split('\0');
@@ -98,15 +121,10 @@ internal static class Program
                             WriteSuccess(string.Empty, utf8);
                             break;
                         }
-                        case "CUTSCENE_SCALAR":
-                        {
-                            int delimiter = payload.IndexOf('\0');
-                            if (delimiter < 0)
-                                throw new InvalidDataException("CUTSCENE_SCALAR requires shape and value.");
-                            WriteSuccess(Oracles.CutsceneFieldShape.IsValid(
-                                payload[..delimiter], payload[(delimiter + 1)..]) ? "1" : "0", utf8);
+                        case "CUTSCENE_STREAMS":
+                            CutsceneStreamValidator.Validate(payload);
+                            WriteSuccess(string.Empty, utf8);
                             break;
-                        }
                         case "TEXT":
                             WriteSuccess(repository.GetText(payload), utf8);
                             break;

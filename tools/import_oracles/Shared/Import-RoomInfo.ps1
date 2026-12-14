@@ -6,7 +6,7 @@ foreach ($pack in @(
     $connection = Start-AssemblySourceHost "$($pack.Defines);REGION_US;BUILD_VANILLA;ENABLE_US_BUGFIXES"
     try {
         $path = Join-Path $Disassembly 'object_code/common/interactions/eraOrSeasonInfo.s'
-        $nodes = @((Invoke-AssemblySourceHost $connection 'LABEL_NODES' "$path`0interactionCodee0`0" | ConvertFrom-Json) | Where-Object { $_.IsActive -and $_.Kind -in @('Instruction','MacroInvocation') })
+        $nodes = @((Invoke-AssemblySourceHost $connection 'LABEL_NODES' "$path`0interactionCodee0`0") | Where-Object { $_.Kind -in @('Instruction','MacroInvocation') })
         $code = $nodes.Code -join "`n"
         foreach ($guard in @('ld \(de\),a\s+ld a,', 'call interactionInitGraphics\s+call interactionSetAlwaysUpdateBit',
             'ld l,Interaction.yh\s+ld \(hl\),\$0a\s+ld l,Interaction.xh\s+ld \(hl\),\$b0',
@@ -15,7 +15,7 @@ foreach ($pack in @(
             if ($code -notmatch $guard) { throw "$($pack.Name): eraOrSeasonInfo.s motion/state-zero contract changed ($guard)." }
         }
         $displayPath = Join-Path $Disassembly 'code/bank1.s'
-        $display = @((Invoke-AssemblySourceHost $connection 'LABEL_NODES' "$displayPath`0checkDisplayEraOrSeasonInfo`0" | ConvertFrom-Json) | Where-Object { $_.IsActive -and $_.Kind -in @('Instruction','MacroInvocation') }).Code -join "`n"
+        $display = @((Invoke-AssemblySourceHost $connection 'LABEL_NODES' "$displayPath`0checkDisplayEraOrSeasonInfo`0") | Where-Object { $_.Kind -in @('Instruction','MacroInvocation') }).Code -join "`n"
         if ($display -notmatch 'call getFreeInteractionSlot\s+ret nz\s+ld \(hl\),INTERAC_ERA_OR_SEASON_INFO') { throw "$($pack.Name): native banner allocation changed." }
         $displayBytes = Read-MenuRomBytes $pack 'checkDisplayEraOrSeasonInfo' 2
         if ($displayBytes[0] -ne 0x3e) { throw "$($pack.Name): banner suppression flag operand changed." }
@@ -38,7 +38,7 @@ foreach ($pack in @(
         Write-GeneratedTable((Join-Path $pack.Root 'metadata/era_info.tsv'),$profile)
         $graphics = Read-MenuRomBytes $pack 'interactione0SubidData' ($pack.Count * 3)
         $headerPath = Join-Path $Disassembly "data/$($pack.Name)/objectGfxHeaders.s"
-        $headers = @((Invoke-AssemblySourceHost $connection 'MACRO_INVOCATIONS' "$headerPath`0`0" | ConvertFrom-Json) | Where-Object { $_.IsActive -and $_.Name -eq 'm_ObjectGfxHeader' })
+        $headers = @((Invoke-AssemblySourceHost $connection 'MACRO_INVOCATIONS' "$headerPath`0`0") | Where-Object { $_.Name -eq 'm_ObjectGfxHeader' })
         $presentation = Read-InteractionPresentation $pack.Name
         $rows = [Collections.Generic.List[string]]::new()
         $rows.Add('# subid`tsprite`ttile-base`tpalette`tanimation`tstart-y`tstart-x`tenter-step`ttarget-x`thold-updates`texit-step`texit-updates`tsource')
@@ -49,10 +49,10 @@ foreach ($pack in @(
             $animation = Resolve-InteractionPresentation $presentation 0xe0 ($flags -band 15)
             if ($animation -ne '127@8,248,0,0;8,0,2,0;8,8,4,0;8,16,6,0') { throw "$($pack.Name): native banner OAM/animation changed." }
             $sourceSprite = Find-ImportSpriteSource $sprite
-            Copy-Item -LiteralPath $sourceSprite.FullName -Destination (Join-Path $pack.Root "gfx/$sprite.png") -Force
+            Copy-GeneratedAsset -LiteralPath $sourceSprite.FullName -Destination (Join-Path $pack.Root "gfx/$sprite.png")
             $rows.Add("$($subid.ToString('x2'))`t$sprite`t$($tile.ToString('x2'))`t$($flags -shr 4)`t$animation`t0a`tb0`t4`t10`t40`t6`t6`tdata/$($pack.Name)/interactionData.s:interactione0SubidData;object_code/common/interactions/eraOrSeasonInfo.s")
         }
         Write-GeneratedTable((Join-Path $pack.Root 'effects/era_info.tsv'),$rows)
     }
-    finally { [void](Invoke-AssemblySourceHost $connection 'QUIT' ''); $connection.WaitForExit(); $connection.Dispose() }
+    finally { [void](Invoke-AssemblySourceHost $connection 'QUIT' '') }
 }

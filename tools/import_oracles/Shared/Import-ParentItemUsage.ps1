@@ -10,7 +10,7 @@ foreach ($pack in @(
             @('linkItemAnimationTable', 'parent_item_animation_flags.tsv', "# item-id`tflags`tsource")
         )) {
             $path = Join-Path $Disassembly $source
-            $nodes = @((Invoke-AssemblySourceHost $connection 'DATA_DIRECTIVES' "$path`0$($spec[0])`0.db" | ConvertFrom-Json) | Where-Object IsActive)
+            $nodes = @(Invoke-AssemblySourceHost $connection 'DATA_DIRECTIVES' "$path`0$($spec[0])`0.db")
             if ($nodes.Count -ne 32) { throw "${source}:$($spec[0]): expected 32 native item rows." }
             $bytes = Read-MenuRomBytes $pack $spec[0] 64
             $rows = [Collections.Generic.List[string]]::new(); $rows.Add($spec[2])
@@ -37,6 +37,5 @@ foreach ($pack in @(
         }
     } finally {
         [void](Invoke-AssemblySourceHost $connection 'QUIT' '')
-        $connection.WaitForExit(); $connection.Dispose()
     }
 }

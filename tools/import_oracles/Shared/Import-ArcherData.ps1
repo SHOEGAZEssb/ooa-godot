@@ -6,7 +6,7 @@ foreach ($pack in @(
     $connection = Start-AssemblySourceHost "$($pack.Defines);REGION_US;BUILD_VANILLA;ENABLE_US_BUGFIXES"
     try {
         $moblinPath = Join-Path $Disassembly 'object_code/common/enemies/moblinsAndShroudedStalfos.s'
-        $code = (@((Invoke-AssemblySourceHost $connection 'NODES' $moblinPath | ConvertFrom-Json) | Where-Object { $_.IsActive } | ForEach-Object Code)) -join "`n"
+        $code = (@((Invoke-AssemblySourceHost $connection 'NODES' $moblinPath) | Where-Object { $_.IsActive } | ForEach-Object Code)) -join "`n"
         if ($code -notmatch 'enemyCode0c:\s+enemyCode20:\s+enemyCode22:' -or
             $code -notmatch 'call ecom_setRandomCardinalAngle\s+call arrowDarknut_setState8WithRandomAngleAndCounter\s+jr arrowDarknut_fireArrowEveryOtherTime') {
             throw "$($pack.Name): native Moblin dispatch aliases or route order changed."
@@ -33,7 +33,7 @@ foreach ($pack in @(
             throw "$($pack.Name): compiled PART`$1a properties, speed or launch delay changed."
         }
         $gfxPath = Join-Path $Disassembly "data/$($pack.Name)/objectGfxHeaders.s"
-        $gfx = @((Invoke-AssemblySourceHost $connection 'MACRO_INVOCATIONS' "$gfxPath`0objectGfxHeaderTable`0m_ObjectGfxHeader" | ConvertFrom-Json) | Where-Object IsActive)[$part[0]]
+        $gfx = @(Invoke-AssemblySourceHost $connection 'MACRO_INVOCATIONS' "$gfxPath`0objectGfxHeaderTable`0m_ObjectGfxHeader")[$part[0]]
         if ($gfx.Operands.Count -ne 1) { throw "$($pack.Name): PART`$1a requires its native single graphics sheet." }
         $sprite = $gfx.Operands[0]; $at = $part[0] * 3
         $headers = Read-MenuRomBytes $pack 'objectGfxHeaderTable' ($at + 3)
@@ -48,7 +48,7 @@ foreach ($pack in @(
             '# sprite`ttile-base`tpalette`tdamage-quarters`tspeed-raw`tup-animation`tright-animation`tdown-animation`tleft-animation`tbounce-animation',
             "$sprite`t$($part[5])`t$($part[6] -band 7)`t$((256-$part[3])/2)`t$($normal[6])`t$($poses -join "`t")"
         ))
-        Copy-Item -LiteralPath (Find-ImportSpriteSource $sprite).FullName -Destination (Join-Path $pack.Root "gfx/$sprite.png") -Force
+        Copy-GeneratedAsset -LiteralPath (Find-ImportSpriteSource $sprite).FullName -Destination (Join-Path $pack.Root "gfx/$sprite.png")
         $directions = Read-MenuRomBytes $pack 'partCommon_setPositionOffsetAndRadiusFromAngle@data' 16
         if (($directions -join ',') -ne '248,251,6,3,2,8,3,6,8,5,6,3,2,248,3,6') { throw "$($pack.Name): PART`$1a native offset/radius rows changed." }
         $rows = [Collections.Generic.List[string]]::new(); $rows.Add('# table`tindex`tfirst`tsecond`tsource')
@@ -65,5 +65,5 @@ foreach ($pack in @(
         $rows.Add("launch-radii`t0`t$($part[2] -shr 4)`t$($part[2] -band 15)`tdata/$($pack.Name)/partData.s:partData+`$00d2")
         Write-GeneratedTable((Join-Path $pack.Root 'metadata/enemy_arrow_behavior.tsv'),$rows)
     }
-    finally { [void](Invoke-AssemblySourceHost $connection 'QUIT' ''); $connection.WaitForExit(); $connection.Dispose() }
+    finally { [void](Invoke-AssemblySourceHost $connection 'QUIT' '') }
 }

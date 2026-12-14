@@ -1,7 +1,6 @@
-function Read-InteractionPresentation([string]$game) {
+function Build-InteractionPresentation([string]$game) {
 $interactionAnimationPath =
     Join-Path $Disassembly "data\$game\interactionAnimations.s"
-$interactionAnimationSource = Read-ImportText $interactionAnimationPath
 $npcAnimationTables = Read-AssemblyDwTables $interactionAnimationPath 'interaction[0-9a-f]{2}Animations' 'interactionAnimation[0-9a-f]+'
 # keep the per-label tables as an exported stage result for strict consumers;
 # the contiguous stream below additionally supports original cross-label offsets.
@@ -36,7 +35,7 @@ foreach ($node in $interactionOamNodes) {
     $label = $node.EnclosingGlobalLabel
     if ($node.Kind -ne 'Data' -or $node.Name -ine '.db' -or
         $label -notmatch '^interactionOamData[0-9a-f]+$') { continue }
-    if (-not $oamDataByLabel.ContainsKey($label)) {
+    if ($null -eq $oamDataByLabel[$label]) {
         $oamDataByLabel[$label] = [Collections.Generic.List[object]]::new()
     }
     $oamDataByLabel[$label].Add($node)
@@ -48,15 +47,18 @@ foreach ($label in $oamDataByLabel.Keys) {
     $blocks = [Collections.Generic.List[string]]::new()
     for ($index = 1; $index -le $count -and $index -lt $dataLines.Count; $index++) {
         if ($dataLines[$index].Operands.Count -lt 4) { continue }
-        $blocks.Add(($dataLines[$index].Operands |
-            Select-Object -First 4 | ForEach-Object {
-            Convert-AssemblyInteger $_
-        }) -join ',')
+        $blocks.Add((Convert-AssemblyOamCell $dataLines[$index]))
     }
     $npcOamBlocks[$label] = $blocks -join ';'
 }
 
     return @{ Tables=$npcAnimationTables; OamTables=$npcOamPointerTables; Starts=$npcOamPointerStarts; Pointers=$npcOamPointers; Definitions=$npcAnimationDefinitions; Blocks=$npcOamBlocks }
+}
+
+# All consumers use the same immutable pointer streams and parsed OAM.
+$presentations = @{ ages = Build-InteractionPresentation 'ages'; seasons = Build-InteractionPresentation 'seasons' }
+function Read-InteractionPresentation([ValidateSet('ages', 'seasons')][string]$game) {
+    return $presentations[$game]
 }
 
 function Format-NpcAnimationFrame($frame, [string]$oam) {
@@ -76,12 +78,12 @@ function Resolve-InteractionPresentation($data, [int]$interactionId, [int]$anima
     $tableHex = if ($animationTableId -lt 0) { $hex } else { $animationTableId.ToString('x2') }
     $animationKey = "interaction${tableHex}Animations"
     $pointerKey = "interaction${hex}OamDataPointers"
-    if (-not $data.Tables.ContainsKey($animationKey) -or
-        -not $data.Starts.ContainsKey($pointerKey)) { return '' }
+    if ($null -eq $data.Tables[$animationKey] -or
+        $null -eq $data.Starts[$pointerKey]) { return '' }
     $animations = $data.Tables[$animationKey]
     if ($animationIndex -lt 0 -or $animationIndex -ge $animations.Count) { return '' }
     $animationLabel = $animations[$animationIndex]
-    if (-not $data.Definitions.ContainsKey($animationLabel)) { return '' }
+    if ($null -eq $data.Definitions[$animationLabel]) { return '' }
     $definition = $data.Definitions[$animationLabel]
     $pointerStart = $data.Starts[$pointerKey]
     $resolvedFrames = [Collections.Generic.List[string]]::new()
@@ -91,7 +93,7 @@ function Resolve-InteractionPresentation($data, [int]$interactionId, [int]$anima
         if ($pointerIndex -lt 0 -or
             $absolutePointerIndex -ge $data.Pointers.Count) { continue }
         $oamLabel = $data.Pointers[$absolutePointerIndex]
-        $oam = if ($data.Blocks.ContainsKey($oamLabel)) { $data.Blocks[$oamLabel] } else { '' }
+        $oam = if ($null -ne $data.Blocks[$oamLabel]) { $data.Blocks[$oamLabel] } else { '' }
         $resolvedFrames.Add((Format-NpcAnimationFrame $frame $oam))
     }
     return Join-NpcAnimationFrames $resolvedFrames $definition.LoopStart

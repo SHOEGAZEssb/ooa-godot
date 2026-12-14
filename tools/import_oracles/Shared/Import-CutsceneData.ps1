@@ -18,7 +18,7 @@ function Find-CutsceneCommandSourceLine {
 }
 function ConvertTo-CutsceneCommandPayload {
     param([string]$value)
-    if ([string]::IsNullOrEmpty($value)) { return '' }
+    if (!$value) { return '' }
     return [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($value))
 }
 function New-CutsceneCommandRow {
@@ -33,7 +33,7 @@ function New-CutsceneCommandRow {
         [string]$arg1,
         [string]$payload)
     return @(
-        $script, $label, $index.ToString(), $line.ToString(),
+        $script, $label, $index, $line,
         $opcode, $actor, $arg0, $arg1,
         (ConvertTo-CutsceneCommandPayload $payload)
     ) -join "`t"
@@ -42,7 +42,6 @@ function New-CutsceneCommandRow {
 $cutsceneCommandHeader =
     "# script`tlabel`tindex`tsource-line`topcode`tactor`targ0`targ1`tpayload-base64"
 $generatedCutsceneCommandStreams = [Collections.Generic.List[object]]::new()
-$cutsceneScalarCache = [Collections.Generic.Dictionary[string,bool]]::new([StringComparer]::Ordinal)
 
 function Write-CutsceneGeneratedTable([object[]]$arguments) {
     if ($arguments.Count -lt 2) {
@@ -51,125 +50,54 @@ function Write-CutsceneGeneratedTable([object[]]$arguments) {
             "$($MyInvocation.ScriptName):$($MyInvocation.ScriptLineNumber)."
     }
     $path = [string]$arguments[0]
-    $rows = [Collections.Generic.List[string]]::new()
-    foreach ($value in $arguments[1..($arguments.Count - 1)]) {
-        foreach ($row in $value) {
-            $rows.Add([string]$row)
-        }
-    }
+    $rows = @(foreach ($value in $arguments[1..($arguments.Count - 1)]) {
+        foreach ($row in $value) { [string]$row }
+    })
     if ($rows.Count -gt 0 -and $rows[0] -eq $cutsceneCommandHeader) {
-        $generatedCutsceneCommandStreams.Add([pscustomobject]@{
+        $stream = [pscustomobject]@{
             Path = $path
             Rows = @($rows)
-        })
+        }
+        $generatedCutsceneCommandStreams.Add($stream)
     }
     Write-GeneratedTable($path, $rows)
 }
 
-function Test-CutsceneSchemaScalar {
-    param([string]$shape, [string]$value)
-    $key = $shape + [char]0 + $value
-    if (-not $cutsceneScalarCache.ContainsKey($key)) {
-        $cutsceneScalarCache[$key] = (Invoke-AssemblySourceHost $assemblySourceHost 'CUTSCENE_SCALAR' $key) -eq '1'
-    }
-    return $cutsceneScalarCache[$key]
-}
-
-function Test-GeneratedCutsceneCommandStreams {
-    param(
-        [object[]]$tables,
-        [hashtable]$schemas
-    )
-
-    $commandStreamCount = 0
-    $commandRowCount = 0
-    $utf8 = [Text.UTF8Encoding]::new($false, $true)
-    foreach ($table in $tables) {
-        $path = [string]$table.Path
-        $lines = @($table.Rows)
-        if ($lines.Count -eq 0 -or $lines[0] -ne $cutsceneCommandHeader) {
-            throw "$path was registered as a cutscene command stream without " +
-                'the normalized command header.'
-        }
-        $commandStreamCount++
-        for ($lineIndex = 1; $lineIndex -lt $lines.Count; $lineIndex++) {
-            if ([string]::IsNullOrWhiteSpace($lines[$lineIndex])) {
-                continue
-            }
-            $columns = $lines[$lineIndex].Split([char]"`t")
-            if ($columns.Count -ne 9) {
-                throw "$($path):$($lineIndex + 1): cutscene command row " +
-                    "has $($columns.Count) columns instead of 9."
-            }
-            $opcode = $columns[4]
-            if (-not $schemas.ContainsKey($opcode)) {
-                throw "$($path):$($lineIndex + 1): emitted cutscene " +
-                    "opcode '$opcode' has no command schema entry."
-            }
-            try {
-                $payload = $utf8.GetString(
-                    [Convert]::FromBase64String($columns[8]))
-            }
-            catch {
-                throw "$($path):$($lineIndex + 1): emitted cutscene " +
-                    "opcode '$opcode' has invalid UTF-8 base64 payload: $_"
-            }
-            $schema = $schemas[$opcode]
-            $fields = @(
-                @('actor', $schema.ActorShape, $columns[5]),
-                @('arg0', $schema.Arg0Shape, $columns[6]),
-                @('arg1', $schema.Arg1Shape, $columns[7]),
-                @('payload', $schema.PayloadShape, $payload)
-            )
-            foreach ($field in $fields) {
-                if (-not (Test-CutsceneSchemaScalar $field[1] $field[2])) {
-                    $shown = if ($field[2].Length -eq 0) {
-                        '<empty>'
-                    } else {
-                        $field[2].Replace(([char]0).ToString(), '\0')
-                    }
-                    throw "$($path):$($lineIndex + 1): emitted opcode " +
-                        "'$opcode' field '$($field[0])' has '$shown'; expected " +
-                        "schema shape '$($field[1])'."
-                }
-            }
-            $commandRowCount++
-        }
-    }
-    if ($commandStreamCount -eq 0 -or $commandRowCount -eq 0) {
-        throw 'No in-memory cutscene command streams were available for schema validation.'
-    }
+function Test-GeneratedCutsceneCommandStreams([object[]]$tables, [hashtable]$schemas) {
+    $request = @{ Header = $cutsceneCommandHeader; Tables = $tables; Schemas = $schemas }
+    $json = ConvertTo-Json -InputObject $request -Depth 6 -Compress
+    [void](Invoke-AssemblySourceHost $assemblySourceHost 'CUTSCENE_STREAMS' $json)
 }
 
 function Read-AssemblyNpcProgramRows {
-    param([string[]]$paths,[string[]]$scripts,[hashtable]$takenBranches=@{},[Diagnostics.Process]$sourceHost)
+    param([string[]]$paths,[string[]]$scripts,[hashtable]$takenBranches=@{},$sourceHost)
     $operations=[Collections.Generic.List[object]]::new();$labels=@{};$anonymous=@{}
     foreach($path in $paths){
         $nodes = if ($sourceHost) {
-            (Invoke-AssemblySourceHost $sourceHost 'NODES' $path | ConvertFrom-Json) | Where-Object IsActive
+            Invoke-AssemblySourceHost $sourceHost 'NODES' $path
         } else { Read-AssemblyNodes $path }
         foreach($node in $nodes){
         if($node.Kind -eq 'Label'){
             $name=$node.Name
             if($name -match '^[+-]+$'){
                 $key=$node.Path+'|'+$name
-                if(!$anonymous.ContainsKey($key)){$anonymous[$key]=[Collections.Generic.List[int]]::new()}
+                if($null -eq $anonymous[$key]){$anonymous[$key]=[Collections.Generic.List[int]]::new()}
                 $anonymous[$key].Add($operations.Count)
             }else{
-                if($name.StartsWith('@')){$name=$node.EnclosingGlobalLabel+$name}
+                if($name -like '@*'){$name=$node.EnclosingGlobalLabel+$name}
                 $labels[$name]=$operations.Count
             }
         }elseif($node.Kind -in @('MacroInvocation','Instruction','Data')){$operations.Add($node)}
     }}
     function Resolve-ProgramTarget([string]$name,[object]$node,[int]$index){
         $name=$name.Replace('mainScripts.','').Replace('scripts2.','')
-        if($name.StartsWith('@')){$name=$node.EnclosingGlobalLabel+$name}
+        if($name -like '@*'){$name=$node.EnclosingGlobalLabel+$name}
         if($name -match '^[+-]+$'){
             $found=@($anonymous[$node.Path+'|'+$name] | Where-Object {if($name[0] -eq '+'){$_ -gt $index}else{$_ -le $index}})
             if($found.Count -eq 0){throw "$($node.Path):$($node.Line): missing anonymous label $name."}
             return $(if($name[0] -eq '+'){$found[0]}else{$found[-1]})
         }
-        if(!$labels.ContainsKey($name)){throw "$($node.Path):$($node.Line): missing script label $name."}
+        if($null -eq $labels[$name]){throw "$($node.Path):$($node.Line): missing script label $name."}
         return [int]$labels[$name]
     }
     $rows=[Collections.Generic.List[string]]::new()
@@ -184,15 +112,15 @@ function Read-AssemblyNpcProgramRows {
             $node=$operations[$index];$op=$node.Name.ToLowerInvariant();$parts=@($node.Operands);$targets=@();$next=$index+1;$fallthrough=-1
             if($op -eq 'loadscript'){$op='scriptjump'}
             if($op -eq 'stopifroomflag80set'){$op='jumpifroomflagset';$parts=@('$80','stubScript')}
-            $taken=$takenBranches.ContainsKey($script) -and $takenBranches[$script] -eq ($op+' '+$parts[0])
-            if($op -in @('scriptjump','callscript') -or $op.StartsWith('jumpif')){
+            $taken=$null -ne $takenBranches[$script] -and $takenBranches[$script] -eq ($op+' '+$parts[0])
+            if($op -in @('scriptjump','callscript') -or $op -like 'jumpif*'){
                 $targets+=Resolve-ProgramTarget $parts[-1] $node $index
                 $parts[-1]='node'+$targets[-1]
             }
             if($op -eq 'jumprandom'){
                 foreach($target in $parts){$targets+=Resolve-ProgramTarget $target $node $index}
                 if($targets.Count -ne 2){throw "$($node.Path):$($node.Line): jumprandom requires two targets."}
-            }elseif($op.StartsWith('jumptable_')){
+            }elseif($op -like 'jumptable_*'){
                 while($next -lt $operations.Count -and $operations[$next].Name -eq '.dw'){
                     foreach($target in $operations[$next].Operands){$targets+=Resolve-ProgramTarget $target $node $index};$next++
                 }
@@ -208,7 +136,7 @@ function Read-AssemblyNpcProgramRows {
         for($at=0;$at -lt $order.Count;$at++){
             $index=$order[$at];$entry=$graph[$index]
             $encoded=[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($entry.Operands))
-            $targets=(@($entry.Targets | ForEach-Object {'node'+$_}) -join ',')
+            $targets=(@(foreach ($target in $entry.Targets) { 'node'+$target }) -join ',')
             $rows.Add("$script`tnode$index`t$rowIndex`t$($entry.Node.Line)`t$($entry.Op)`t$encoded`t$targets`t$($entry.Node.Path)")
             $rowIndex++
             $nextOutput=if($at+1 -lt $order.Count){$order[$at+1]}else{-1}

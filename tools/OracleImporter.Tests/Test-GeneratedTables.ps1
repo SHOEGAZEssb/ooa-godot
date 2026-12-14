@@ -24,6 +24,14 @@ $copier = $ast.Find({
         $node.Name -eq 'Copy-GeneratedFile'
 }, $true)
 . ([ScriptBlock]::Create($copier.Extent.Text))
+$workspace = $null
+foreach ($helper in 'Write-AssetBytes', 'Copy-GeneratedAsset') {
+    $definition = $ast.Find({
+        param($node)
+        $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $helper
+    }, $true)
+    . ([ScriptBlock]::Create($definition.Extent.Text))
+}
 $temporary = Join-Path ([IO.Path]::GetTempPath()) ('ooa-table-test-' + [Guid]::NewGuid().ToString('N'))
 try {
     $path = Join-Path $temporary 'nested/table.tsv'

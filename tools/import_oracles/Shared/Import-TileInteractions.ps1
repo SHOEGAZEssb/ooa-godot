@@ -10,7 +10,7 @@ foreach ($pack in @(
             @{ File = 'chestData'; Table = 'chestDataGroupTable'; Prefix = 'chestGroup'; Kind = 'chests'; Width = 4; End = 255; Count = $pack.Chests; Header = '# group`troom`tposition`ttreasure-object`ttreasure-id`tsubid`tparameter`ttext-id`tgraphic`tamount`tutf8-base64' }
         )) {
             $path = Join-Path $Disassembly "data/$($pack.Name)/$($spec.File).s"
-            $nodes = @((Invoke-AssemblySourceHost $connection 'NODES' $path | ConvertFrom-Json) | Where-Object IsActive)
+            $nodes = @(Invoke-AssemblySourceHost $connection 'NODES' $path)
             $pointerNodes = @($nodes | Where-Object { $_.Kind -eq 'Data' -and $_.Name -eq '.dw' -and $_.EnclosingGlobalLabel -eq $spec.Table })
             $pointers = Read-MenuRomBytes $pack $spec.Table 16
             if ($pointerNodes.Count -ne 8) { throw "${path}: expected eight native group pointers." }
@@ -84,7 +84,7 @@ foreach ($pack in @(
         }
 
         $sourcePath = Join-Path $Disassembly 'code/interactableTiles.s'
-        $source = @((Invoke-AssemblySourceHost $connection 'NODES' $sourcePath | ConvertFrom-Json) | Where-Object { $_.IsActive -and $_.Kind -eq 'Instruction' })
+        $source = @((Invoke-AssemblySourceHost $connection 'NODES' $sourcePath) | Where-Object { $_.Kind -eq 'Instruction' })
         $fallbacks = [Collections.Generic.List[string]]::new()
         $fallbacks.Add('# kind`ttext-id`ttreasure-object`ttreasure-id`tsubid`tparameter`tgraphic`tamount`tmessage-base64`tsource'.Replace('`t', "`t"))
         foreach ($fallback in @(
@@ -117,6 +117,5 @@ foreach ($pack in @(
         Write-GeneratedTable((Join-Path $pack.Root 'objects/tile_interaction_fallbacks.tsv'), $fallbacks)
     } finally {
         [void](Invoke-AssemblySourceHost $connection 'QUIT' '')
-        $connection.WaitForExit(); $connection.Dispose()
     }
 }

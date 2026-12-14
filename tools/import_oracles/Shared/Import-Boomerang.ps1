@@ -50,5 +50,5 @@ foreach ($pack in @(
         }
         Write-GeneratedTable((Join-Path $pack.Root 'metadata/boomerang.tsv'), $rows)
     }
-    finally { [void](Invoke-AssemblySourceHost $connection 'QUIT' ''); $connection.WaitForExit(); $connection.Dispose() }
+    finally { [void](Invoke-AssemblySourceHost $connection 'QUIT' '') }
 }

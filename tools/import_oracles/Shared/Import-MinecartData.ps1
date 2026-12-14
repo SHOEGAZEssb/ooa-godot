@@ -37,7 +37,7 @@ foreach ($minecartPack in @(
     if($cartSprite -ne 'spr_dungeon_sprites' -or $tileBase -ne 0 -or $palette -ne 4) {
         throw "$($minecartPack.Name): INTERAC$16 graphics must share the mounted cart's source sheet and palette."
     }
-    Copy-Item -LiteralPath (Find-ImportSpriteSource $cartSprite).FullName -Destination (Join-Path $minecartPack.Root "gfx/$cartSprite.png") -Force
+    Copy-GeneratedAsset -LiteralPath (Find-ImportSpriteSource $cartSprite).FullName -Destination (Join-Path $minecartPack.Root "gfx/$cartSprite.png")
     $minecartBehavior = [Collections.Generic.List[string]]::new()
     $minecartBehavior.Add('# name`tvalue`tsource')
     foreach ($entry in $minecartTiles.GetEnumerator()) {

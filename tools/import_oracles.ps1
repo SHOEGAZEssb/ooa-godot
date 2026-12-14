@@ -5,6 +5,7 @@ param(
     [string]$OutputDirectory = (Join-Path $PSScriptRoot '..\assets\oracle'),
     [switch]$SkipBuild,
     [switch]$Force,
+    [ValidateRange(1, 32)][int]$Workers = [Math]::Min(4, [Environment]::ProcessorCount),
     [switch]$Profile
 )
 
@@ -32,9 +33,8 @@ function Read-CompiledRomSymbols([string]$path) {
     }
     return $symbols
 }
-$agesSymbols=Read-CompiledRomSymbols ([IO.Path]::ChangeExtension((Resolve-OracleRom -Game ages -RequireSymbols),'.sym'))
-$seasonsSymbols=Read-CompiledRomSymbols ([IO.Path]::ChangeExtension($seasonsReference,'.sym'))
-if ($seasonsSymbols['wLinkHealth'] -ne 0xc6a2 -or $seasonsSymbols['wGlobalFlags'] -ne 0xc6ca) { throw 'Seasons build symbols do not match the supported WRAM layout.' }
+$agesSymbolPath = [IO.Path]::ChangeExtension((Resolve-OracleRom -Game ages -RequireSymbols),'.sym')
+$seasonsSymbolPath = [IO.Path]::ChangeExtension($seasonsReference,'.sym')
 
 class ImportStageContract {
     [string]$Name
@@ -81,7 +81,7 @@ function New-ImportStageContract(
 . (Join-Path $importModuleRoot 'Ages/SourceConfiguration.ps1')
 
 $stageContracts = @(
-    New-ImportStageContract 'vanilla-tilesets' 'Ages/Import-VanillaTilesets.ps1' `
+    New-ImportStageContract 'vanilla-tilesets' 'Ages/Import-VanillaTilesets.ps1' -inputs @('assemblySourceHost') -functionInputs @('Invoke-AssemblySourceHost') `
         -functionOutputs @('Expand-TransitionGraphics')
     New-ImportStageContract 'global-flags' 'Shared/Import-GlobalFlags.ps1' `
         -outputs @('globalFlagValues', 'seasonsGlobalFlagValues') `
@@ -423,10 +423,12 @@ $stageContracts = @(
     New-ImportStageContract 'game-select' 'Seasons/Import-PreviewAssets.ps1' `
         -functionInputs @('Read-PaletteBytes', 'Get-ImportSpriteSourceGrayscaleInverted')
     New-ImportStageContract 'background-animations' 'Shared/Import-BackgroundAnimations.ps1' -inputs @('seasonsRomBytes', 'seasonsSymbols')
+    New-ImportStageContract 'seasons-dialogue' 'Seasons/Import-Dialogue.ps1' `
+        -outputs @('seasonOpeningTexts', 'seasonInventoryTexts', 'seasonMapTexts', 'seasonTreasureTexts', 'seasonTileInteractionTexts', 'seasonFluteTexts', 'seasonNpcTexts') `
+        -functionInputs @('Normalize-DialogueText')
     New-ImportStageContract 'seasons-opening' 'Seasons/Import-Opening.ps1' `
-        -inputs @('seasonsRomBytes', 'seasonsSymbols') `
-        -outputs @('seasonInventoryTexts', 'seasonMapTexts', 'seasonTreasureTexts', 'seasonTileInteractionTexts', 'seasonFluteTexts', 'seasonNpcTexts') `
-        -functionInputs @('Start-AssemblySourceHost', 'Invoke-AssemblySourceHost', 'Read-PaletteBytes', 'Normalize-DialogueText', 'Read-AssemblyCutsceneCommands', 'ConvertTo-CutsceneCommandRows', 'Read-InteractionPresentation', 'Resolve-InteractionPresentation', 'Read-IntroOamParts', 'Format-NpcAnimationFrame', 'Join-NpcAnimationFrames', 'Get-ImportSpriteSourceGrayscaleInverted')
+        -inputs @('seasonsRomBytes', 'seasonsSymbols', 'seasonOpeningTexts') `
+        -functionInputs @('Start-AssemblySourceHost', 'Invoke-AssemblySourceHost', 'Read-PaletteBytes', 'Read-AssemblyCutsceneCommands', 'ConvertTo-CutsceneCommandRows', 'Read-InteractionPresentation', 'Resolve-InteractionPresentation', 'Read-IntroOamParts', 'Format-NpcAnimationFrame', 'Join-NpcAnimationFrames', 'Get-ImportSpriteSourceGrayscaleInverted')
     New-ImportStageContract 'seasons-frontend' 'Seasons/Import-Frontend.ps1' `
         -inputs @('seasonsSymbols', 'seasonsRomBytes') `
         -functionInputs @('Read-AssemblyCutsceneCommands', 'ConvertTo-CutsceneCommandRows', 'Get-MenuLocalData', 'Start-AssemblySourceHost', 'Invoke-AssemblySourceHost', 'Read-PaletteBytes')
@@ -682,15 +684,15 @@ $stageContracts = @(
     New-ImportStageContract 'screen-transition-graphics' 'Shared/Import-ScreenTransitionGraphics.ps1' `
         -inputs @('agesSymbols', 'seasonsSymbols', 'seasonsRomBytes') `
         -functionInputs @('Expand-TransitionGraphics')
-    New-ImportStageContract 'cpu-graphics' 'Shared/Import-CpuGraphics.ps1'
-    New-ImportStageContract 'manifest' 'Shared/Write-GeneratedTableManifest.ps1'
+    New-ImportStageContract 'cpu-graphics' 'Shared/Import-CpuGraphics.ps1' -inputs @('assemblySourceHost') -functionInputs @('Invoke-AssemblySourceHost')
+    New-ImportStageContract 'manifest' 'Shared/Write-GeneratedTableManifest.ps1' -inputs @('assemblySourceHost') -functionInputs @('Invoke-AssemblySourceHost')
 )
 
 $commonStageInputs = @('destination', 'previewDestination', 'Disassembly', 'romBytes')
 $commonStageFunctionInputs = @(
     'Read-NativePlacementRows',
     'Resolve-DialogueText',
-    'Convert-AssemblyInteger', 'Copy-GeneratedFile', 'Get-AssemblyLabelBody',
+    'Convert-AssemblyInteger', 'Convert-AssemblyOamCell', 'Copy-GeneratedAsset', 'Copy-GeneratedFile', 'Get-AssemblyLabelBody',
     'Find-AssemblySourceLine', 'Read-AssemblyNodeRange',
     'Read-AssemblyAnimationDefinitions', 'Read-AssemblyConstants',
     'Read-AssemblyDataDirectives',
@@ -700,7 +702,7 @@ $commonStageFunctionInputs = @(
     'Read-AssemblyInstructions', 'Read-AssemblyLiteralValues',
     'Read-ImportLines', 'Read-ImportText', 'Select-CleanUsAssemblyLines',
     'Resolve-AssemblySourceTextPath', 'Write-GeneratedBytes', 'Write-GeneratedGrayscalePng',
-    'Write-GeneratedTable')
+    'Write-GeneratedTable', 'Write-GeneratedBatch')
 . (Join-Path $importModuleRoot 'Shared/Invoke-ImportStage.ps1')
 
 $importSucceeded = $false
@@ -708,9 +710,7 @@ $assemblySourceStats = ''
 $assemblySourceHost = $null
 $importCacheReused = $false
 $importValues = @{
-    agesSymbols = $agesSymbols
     seasonsRomBytes = $seasonsRomBytes
-    seasonsSymbols = $seasonsSymbols
     importRoot = $importRoot
     Disassembly = $Disassembly
     Rom = $Rom
@@ -722,10 +722,12 @@ $importFunctions = @{}
 $stageModules = [Collections.Generic.List[Management.Automation.PSModuleInfo]]::new()
 $initializeContract = New-ImportStageContract 'initialize' 'Shared/Initialize-Import.ps1' `
     -inputs @('importRoot', 'Disassembly', 'Rom', 'OutputDirectory', 'SkipBuild', 'assemblySymbols') `
-    -outputs @('assetRoot', 'destination', 'previewDestination', 'romBytes', 'hash', 'assemblySourceHost') `
+    -outputs @('assetRoot', 'destination', 'previewDestination', 'romBytes', 'hash', 'assemblySourceHost', 'workspace') `
     -functionOutputs (@($commonStageFunctionInputs) + @('Start-AssemblySourceHost', 'Invoke-AssemblySourceHost', 'Find-ImportSpriteSource', 'Get-ImportSpriteSourceGrayscaleInverted'))
 try {
+    $parallelStages = 0
     foreach ($contract in @($initializeContract) + @($stageContracts)) {
+        if ($parallelStages -and $contract.Name -notin @('cpu-graphics','manifest')) { continue }
         $arguments = @{
             Contract = $contract
             StageRoot = $importModuleRoot
@@ -762,6 +764,22 @@ try {
                 break
             }
             Write-Host "Generating complete import: $($cacheFields[1])."
+            if ($null -ne $importValues.workspace) {
+                $importValues.agesSymbols = $importValues.workspace.ReadSymbols($agesSymbolPath)
+                $importValues.seasonsSymbols = $importValues.workspace.ReadSymbols($seasonsSymbolPath)
+            } else {
+                $importValues.agesSymbols = Read-CompiledRomSymbols $agesSymbolPath
+                $importValues.seasonsSymbols = Read-CompiledRomSymbols $seasonsSymbolPath
+            }
+            if ($importValues.seasonsSymbols['wLinkHealth'] -ne 0xc6a2 -or $importValues.seasonsSymbols['wGlobalFlags'] -ne 0xc6ca) {
+                throw 'Seasons build symbols do not match the supported WRAM layout.'
+            }
+            if ($Workers -gt 1 -and $null -ne $importValues.workspace) {
+                . (Join-Path $importModuleRoot 'Shared/Invoke-ParallelImport.ps1')
+                $parallel = @($stageContracts | Where-Object Name -NotIn @('cpu-graphics','manifest'))
+                Invoke-ParallelImport $parallel $stage $importValues $Workers
+                $parallelStages = $parallel.Count
+            }
         }
     }
     $assemblySourceStats = & $importFunctions['Invoke-AssemblySourceHost'] `
@@ -797,7 +815,7 @@ finally {
 }
 
 Write-Host ('Import completed in {0:F3}s ({1}).' -f $importTimer.Elapsed.TotalSeconds,
-    $(if ($importCacheReused) { 'verified cache reuse' } else { "$($stageModules.Count) stages executed" }))
+    $(if ($importCacheReused) { 'verified cache reuse' } else { "$($stageModules.Count + $parallelStages) stages executed" }))
 if ($importCacheReused) { return }
 Write-Host "Validated clean US ROM: $($importValues.hash)"
 & {

@@ -6,7 +6,7 @@ foreach ($pack in @(
     $connection=Start-AssemblySourceHost "$($pack.Defines);REGION_US;BUILD_VANILLA;ENABLE_US_BUGFIXES"
     try {
         $path=Join-Path $Disassembly 'code/roomInitialization.s'
-        $body=@((Invoke-AssemblySourceHost $connection 'LABEL_NODES' "$path`0checkAndSpawnMaple`0" | ConvertFrom-Json) | Where-Object { $_.IsActive -and $_.Kind -eq 'Instruction' }).Code -join "`n"
+        $body=@((Invoke-AssemblySourceHost $connection 'LABEL_NODES' "$path`0checkAndSpawnMaple`0") | Where-Object { $_.Kind -eq 'Instruction' }).Code -join "`n"
         if ($body -notmatch '^xor a\s+ld \(wIsMaplePresent\),a\s+ld a,\(wcc85\)\s+or a\s+ret nz' -or
             $body -notmatch 'ld a,\(w1Companion.enabled\)\s+or a\s+ret nz\s+ld a,\(wAnimalCompanion\)' -or
             $body -notmatch 'ld a,MAPLES_RING\s+call cpActiveRing\s+ld e,30\s+jr nz,\+\s+srl e' -or
@@ -77,5 +77,5 @@ foreach ($pack in @(
         }
         Write-GeneratedTable((Join-Path $pack.Root 'metadata/maple_location_selectors.tsv'),$selectors)
     }
-    finally { [void](Invoke-AssemblySourceHost $connection 'QUIT' ''); $connection.WaitForExit(); $connection.Dispose() }
+    finally { [void](Invoke-AssemblySourceHost $connection 'QUIT' '') }
 }

@@ -9,7 +9,7 @@ try {
     $props=Read-MenuRomBytes $pack 'partData' (0x2f*8)
     $part=$props[(0x2e*8)..(0x2f*8-1)]
     $gfxPath=Join-Path $Disassembly 'data/seasons/objectGfxHeaders.s'
-    $headers=@((Invoke-AssemblySourceHost $connection 'MACRO_INVOCATIONS' "$gfxPath`0objectGfxHeaderTable`0m_ObjectGfxHeader" | ConvertFrom-Json) | Where-Object IsActive)
+    $headers=@(Invoke-AssemblySourceHost $connection 'MACRO_INVOCATIONS' "$gfxPath`0objectGfxHeaderTable`0m_ObjectGfxHeader")
     $sprite=$headers[$part[0]].Operands[0]
     if ($poses.Count -ne 1 -or $sprite -ne 'spr_projectiles_3') {throw 'PART_FACADE_HOLE_MAKER $2e: invalid animation or graphics source.'}
     $pose=(Read-NativeEnemyAnimation $pack $poses[0] $oam $false $true).Encoded
@@ -17,4 +17,4 @@ try {
         "$($attacks -join ',')`t$sprite`t$($part[5])`t$($part[6] -band 7)`t$pose`tfacade.s:facade_attack_table;facadeHoleMaker.s:partCode2e")
     Write-GeneratedTable((Join-Path $pack.Root 'metadata/facade.tsv'),$rows)
 }
-finally { [void](Invoke-AssemblySourceHost $connection 'QUIT' ''); $connection.WaitForExit(); $connection.Dispose() }
+finally { [void](Invoke-AssemblySourceHost $connection 'QUIT' '') }

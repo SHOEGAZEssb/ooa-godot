@@ -33,7 +33,7 @@ for ($i=0; $i -lt 3; $i++) {
 Write-GeneratedTable((Join-Path $pack.Root 'objects/dungeon_essences.tsv'),$entries)
 $connection=Start-AssemblySourceHost 'ROM_SEASONS;SEASONS_ENGINE;REGION_US;BUILD_VANILLA;ENABLE_US_BUGFIXES'
 try {
-    $headers=@((Invoke-AssemblySourceHost $connection 'MACRO_INVOCATIONS' "$(Join-Path $Disassembly 'data/seasons/objectGfxHeaders.s')`0objectGfxHeaderTable`0m_ObjectGfxHeader"|ConvertFrom-Json)|Where-Object IsActive)
+    $headers=@(Invoke-AssemblySourceHost $connection 'MACRO_INVOCATIONS' "$(Join-Path $Disassembly 'data/seasons/objectGfxHeaders.s')`0objectGfxHeaderTable`0m_ObjectGfxHeader")
     $rows=@("# key`tsprites`ttile-base`tpalette`tsource-grayscale-inverted`tanimations-base64")
     foreach($spec in @(@('essence-0',0x7f,@($oam[2]),0x62,$oam[0],$oam[1]),
         @('essence-1',0x7f,@($oam[5]),0x62,$oam[3],$oam[4]),@('essence-2',0x7f,@($oam[8]),0x62,$oam[6],$oam[7]),
@@ -47,11 +47,11 @@ try {
         $poses=Read-NativeObjectPointerLabels $pack $path ($prefix+'OamDataPointers') $connection
         $encoded=@(foreach($index in $spec[2]){(Read-NativeEnemyAnimation $pack $animations[$index] $poses $false ($part -or $spec[0] -eq 'leaf-sparkle')).Encoded}) -join "`n"
         $sprite=$headers[$spec[3]].Operands[0]
-        Copy-Item -LiteralPath (Find-ImportSpriteSource $sprite $pack.Name).FullName -Destination (Join-Path $pack.Root "gfx/$sprite.png") -Force
+        Copy-GeneratedAsset -LiteralPath (Find-ImportSpriteSource $sprite $pack.Name).FullName -Destination (Join-Path $pack.Root "gfx/$sprite.png")
         $rows+="$($spec[0])`t$sprite`t$($spec[4])`t$($spec[5])`t$([int](Get-ImportSpriteSourceGrayscaleInverted $sprite $pack.Name))`t$([Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($encoded)))"
     }
     Write-GeneratedTable((Join-Path $pack.Root 'objects/root_dungeon_essence_visuals.tsv'),$rows)
-} finally {[void](Invoke-AssemblySourceHost $connection 'QUIT' '');$connection.WaitForExit();$connection.Dispose()}
+} finally {[void](Invoke-AssemblySourceHost $connection 'QUIT' '')}
 $energy=Read-ImportText (Join-Path $Disassembly 'object_code/common/parts/blueEnergyBead.s')
 if($energy -notmatch 'ld \(hl\),\$78' -or $energy -notmatch 'and \$07' -or
     $energy -notmatch 'ld a,\$38\s+jp objectSetPositionInCircleArc') {throw 'PART_BLUE_ENERGY_BEAD $53 constants changed.'}

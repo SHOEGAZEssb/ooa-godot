@@ -643,8 +643,8 @@ Write-CutsceneGeneratedTable(
     $impaRockMovedCommandRows)
 
 Export-PaletteBlock 'paletteData4428' 4 'metadata\impa_stone_palette.bin'
-Copy-Item -LiteralPath $impaStoneSpriteSource.FullName -Destination (
-    Join-Path $destination 'gfx\spr_triforcestone.png') -Force
+Copy-GeneratedAsset -LiteralPath $impaStoneSpriteSource.FullName -Destination (
+    Join-Path $destination 'gfx\spr_triforcestone.png')
 
 # room $7a's unpositioned INTERAC_MISCELLANEOUS_1 ($6b:$00) owns the
 # "HELLLLP!!!" edge trigger immediately before the Impa encounter. Export its
@@ -849,5 +849,5 @@ $impaFakeSpriteSource = Get-ChildItem $Disassembly -Directory -Filter 'gfx*' |
 if ($null -eq $impaFakeSpriteSource) {
     throw "Fake Octorok sprite not found: $impaFakeSprite.png"
 }
-Copy-Item -LiteralPath $impaFakeSpriteSource.FullName -Destination (
-    Join-Path $destination "gfx\$impaFakeSprite.png") -Force
+Copy-GeneratedAsset -LiteralPath $impaFakeSpriteSource.FullName -Destination (
+    Join-Path $destination "gfx\$impaFakeSprite.png")

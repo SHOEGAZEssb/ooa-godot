@@ -13,7 +13,7 @@ foreach ($pack in @(
     try {
         $source = "data/$($pack.Name)/specialObjectAnimationData.s"
         $path = Join-Path $Disassembly $source
-        $macros = @((Invoke-AssemblySourceHost $connection 'MACRO_INVOCATIONS' "$path`0`0m_SpecialObjectGfxPointer" | ConvertFrom-Json) |
+        $macros = @((Invoke-AssemblySourceHost $connection 'MACRO_INVOCATIONS' "$path`0`0m_SpecialObjectGfxPointer") |
             Where-Object { $_.IsActive -and $_.EnclosingGlobalLabel -eq 'specialObject08GfxPointers' })
         $gfx = Read-MenuRomBytes $pack 'specialObject00GfxPointers' ($macros.Count * 3)
         if ($macros.Count -ne $(if ($pack.Name -eq 'ages') { 256 } else { 248 })) {
@@ -34,7 +34,7 @@ foreach ($pack in @(
             }
             $entries += @{ Oam = $oam; Offset = $offset; Size = $size }
         }
-        $linkOamLabels = @((Invoke-AssemblySourceHost $connection 'DATA_DIRECTIVES' "$path`0specialObject09OamDataPointers`0.dw" | ConvertFrom-Json) | Where-Object IsActive)
+        $linkOamLabels = @(Invoke-AssemblySourceHost $connection 'DATA_DIRECTIVES' "$path`0specialObject09OamDataPointers`0.dw")
         if ($linkOamLabels.Count -ne 48) { throw "${source}: expected 48 Link OAM pointers." }
         function Read-LinkOam([int]$index) {
             if ($index -lt 0 -or $index -ge 48) { throw "${source}: invalid Link OAM index `$$($index.ToString('x2'))." }
@@ -60,7 +60,7 @@ foreach ($pack in @(
             $nativeGraphics.Add("$($index.ToString('x2'))`t$($entry.Offset.ToString('x4'))`t$($entry.Size)`t$oam`t${source}:specialObject00GfxPointers/specialObject00OamDataPointers")
         }
         Write-GeneratedTable((Join-Path $pack.Root 'metadata/link_native_graphics.tsv'), $nativeGraphics)
-        $animationPointers = @((Invoke-AssemblySourceHost $connection 'DATA_DIRECTIVES' "$path`0specialObject09AnimationDataPointers`0.dw" | ConvertFrom-Json) | Where-Object IsActive)
+        $animationPointers = @(Invoke-AssemblySourceHost $connection 'DATA_DIRECTIVES' "$path`0specialObject09AnimationDataPointers`0.dw")
         if ($animationPointers.Count -ne 56) { throw "${source}: expected 56 native Link animation modes." }
         $nativePointers = Read-MenuRomBytes $pack 'specialObject00AnimationDataPointers' 112
         for ($index = 0; $index -lt 56; $index++) {
@@ -123,7 +123,7 @@ foreach ($pack in @(
         }
         function Read-LinkAirInstructions([string]$relative, [string]$label) {
             $nativePath = Join-Path $Disassembly $relative
-            return (@((Invoke-AssemblySourceHost $connection 'LABEL_NODES' "$nativePath`0$label`0" | ConvertFrom-Json) |
+            return (@((Invoke-AssemblySourceHost $connection 'LABEL_NODES' "$nativePath`0$label`0") |
                 Where-Object { $_.IsActive -and $_.Kind -eq 'Instruction' } | ForEach-Object Code) -join "`n")
         }
         $airCode = Read-LinkAirInstructions 'object_code/common/specialObjects/link.s' 'linkUpdateInAir'
@@ -165,7 +165,7 @@ foreach ($pack in @(
         }
         Write-GeneratedTable((Join-Path $pack.Root 'metadata/top_down_air_constants.tsv'),$airRows)
         $linkPath = Join-Path $Disassembly 'object_code/common/specialObjects/link.s'
-        $linkNodes = @((Invoke-AssemblySourceHost $connection 'NODES' $linkPath | ConvertFrom-Json) |
+        $linkNodes = @((Invoke-AssemblySourceHost $connection 'NODES' $linkPath) |
             Where-Object { $_.IsActive -and $_.Kind -eq 'Instruction' })
         $sideAir = ($linkNodes | Where-Object EnclosingGlobalLabel -eq 'linkUpdateInAir_sidescroll').Code -join "`n"
         $sideState = ($linkNodes | Where-Object EnclosingGlobalLabel -eq 'linkState01_sidescroll').Code -join "`n"
@@ -224,7 +224,7 @@ foreach ($pack in @(
             throw "${source}: native Sword, cart or Shovel timing/parameter contract changed."
         }
         $swordPath = Join-Path $Disassembly 'object_code/common/itemParents/swordParent.s'
-        $swordNodes = @((Invoke-AssemblySourceHost $connection 'NODES' $swordPath | ConvertFrom-Json) | Where-Object IsActive)
+        $swordNodes = @(Invoke-AssemblySourceHost $connection 'NODES' $swordPath)
         $swordCode = ($swordNodes | Where-Object { $_.Kind -eq 'Instruction' } | ForEach-Object Code) -join "`n"
         if ($swordCode -notmatch 'ld l,Item.counter1\s+ld \(hl\),\$28' -or
             $swordCode -notmatch 'ld a,\$05' -or $swordCode -notmatch 'ld a,\$09' -or
@@ -232,7 +232,7 @@ foreach ($pack in @(
             throw 'swordParent.s: native charge/poke/spin control contract changed.'
         }
         $collisionPath = Join-Path $Disassembly 'code/collisionEffects.s'
-        $collision = @((Invoke-AssemblySourceHost $connection 'LABEL_NODES' "$collisionPath`0collisionEffect1f`0" | ConvertFrom-Json) |
+        $collision = @((Invoke-AssemblySourceHost $connection 'LABEL_NODES' "$collisionPath`0collisionEffect1f`0") |
             Where-Object { $_.IsActive -and $_.Name -eq 'ldhl' })
         if ($collision.Count -ne 1 -or ($collision[0].Operands -join ',') -ne 'LINKDMG_20,ENEMYDMG_34') {
             throw 'collisionEffects.s: native Shield response binding changed.'
@@ -270,8 +270,8 @@ foreach ($pack in @(
 
         $itemPath = Join-Path $Disassembly 'data/itemAnimations.s'
         # item0cAnimations aliases the table whose directives follow item27Animations.
-        $poses = @((Invoke-AssemblySourceHost $connection 'DATA_DIRECTIVES' "$itemPath`0item27Animations`0.dw" | ConvertFrom-Json) | Where-Object IsActive)
-        $oams = @((Invoke-AssemblySourceHost $connection 'DATA_DIRECTIVES' "$itemPath`0item0cOamDataPointers`0.dw" | ConvertFrom-Json) | Where-Object IsActive)
+        $poses = @(Invoke-AssemblySourceHost $connection 'DATA_DIRECTIVES' "$itemPath`0item27Animations`0.dw")
+        $oams = @(Invoke-AssemblySourceHost $connection 'DATA_DIRECTIVES' "$itemPath`0item0cOamDataPointers`0.dw")
         $posePointers = Read-MenuRomBytes $pack 'item0cAnimations' 16
         $oamPointers = Read-MenuRomBytes $pack 'item0cOamDataPointers' 16
         $upload = Read-MenuRomBytes $pack 'uncmpGfxHeader1b' 6
@@ -485,7 +485,7 @@ foreach ($pack in @(
         for ($index = 0; $index -lt 8; $index++) { $presentation.Add("sound`t$index`t0`t$($sounds[$index].ToString('x2'))`t0`t0`t0`tobject_code/common/items/sword.s:@swordSounds") }
         $oamPointers = Read-MenuRomBytes $pack 'item05OamDataPointers' 16
         $itemAnimationsPath = Join-Path $Disassembly 'data/itemAnimations.s'
-        $swordOamLabels = @((Invoke-AssemblySourceHost $connection 'DATA_DIRECTIVES' "$itemAnimationsPath`0item07OamDataPointers`0.dw" | ConvertFrom-Json) | Where-Object IsActive)
+        $swordOamLabels = @(Invoke-AssemblySourceHost $connection 'DATA_DIRECTIVES' "$itemAnimationsPath`0item07OamDataPointers`0.dw")
         if ($swordOamLabels.Count -ne 8) { throw 'data/itemAnimations.s: expected eight native Sword OAM pointers.' }
         for ($animation = 0; $animation -lt 8; $animation++) {
             $label = $swordOamLabels[$animation].Operands[0]
@@ -506,7 +506,7 @@ foreach ($pack in @(
         $clinks.Add('# collision-set`tkind`tlist-id`torder`ttile`tterminal`tsource')
         $source = "data/$($pack.Name)/tile_properties/clinkSounds.s"
         $path = Join-Path $Disassembly $source
-        $pointers = @((Invoke-AssemblySourceHost $connection 'DATA_DIRECTIVES' "$path`0clinkSoundTable`0.dw" | ConvertFrom-Json) | Where-Object IsActive)
+        $pointers = @(Invoke-AssemblySourceHost $connection 'DATA_DIRECTIVES' "$path`0clinkSoundTable`0.dw")
         if ($pointers.Count -ne 6) { throw "${source}: expected six clink collision sets." }
         $native = Read-MenuRomBytes $pack 'clinkSoundTable' 12
         for ($collision = 0; $collision -lt 6; $collision++) {
@@ -536,6 +536,5 @@ foreach ($pack in @(
         Write-GeneratedTable((Join-Path $pack.Root 'metadata/sword_clink_tiles.tsv'), $clinks)
     } finally {
         [void](Invoke-AssemblySourceHost $connection 'QUIT' '')
-        $connection.WaitForExit(); $connection.Dispose()
     }
 }

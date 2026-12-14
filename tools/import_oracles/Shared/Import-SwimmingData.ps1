@@ -9,7 +9,7 @@ foreach ($pack in @(
         $linkPath = Join-Path $Disassembly 'object_code/common/specialObjects/link.s'
         $code = @{}
         foreach ($label in @('overworldSwimmingState1','linkSetSwimmingSpeed','linkUpdateFlippersSpeed','linkUpdateDiving')) {
-            $code[$label] = @((Invoke-AssemblySourceHost $connection 'LABEL_NODES' "$linkPath`0$label`0" | ConvertFrom-Json) |
+            $code[$label] = @((Invoke-AssemblySourceHost $connection 'LABEL_NODES' "$linkPath`0$label`0") |
                 Where-Object { $_.IsActive -and $_.Kind -in @('Instruction','MacroInvocation') }).Code -join "`n"
         }
         foreach ($guard in @(
@@ -24,10 +24,10 @@ foreach ($pack in @(
         if ($speeds[5] -ne 0x3e -or $speeds[6] -ne 0x23 -or $speeds[9] -ne 0x3e -or $speeds[10] -ne 0x14) { throw "$($pack.Name): compiled Flippers speed operands changed." }
         $source = "data/$($pack.Name)/specialObjectAnimationData.s"
         $path = Join-Path $Disassembly $source
-        $macros = @((Invoke-AssemblySourceHost $connection 'MACRO_INVOCATIONS' "$path`0`0m_SpecialObjectGfxPointer" | ConvertFrom-Json) |
+        $macros = @((Invoke-AssemblySourceHost $connection 'MACRO_INVOCATIONS' "$path`0`0m_SpecialObjectGfxPointer") |
             Where-Object { $_.IsActive -and $_.EnclosingGlobalLabel -eq 'specialObject08GfxPointers' })
-        $animations = @((Invoke-AssemblySourceHost $connection 'DATA_DIRECTIVES' "$path`0specialObject09AnimationDataPointers`0.dw" | ConvertFrom-Json) | Where-Object IsActive)
-        $oams = @((Invoke-AssemblySourceHost $connection 'DATA_DIRECTIVES' "$path`0specialObject09OamDataPointers`0.dw" | ConvertFrom-Json) | Where-Object IsActive)
+        $animations = @(Invoke-AssemblySourceHost $connection 'DATA_DIRECTIVES' "$path`0specialObject09AnimationDataPointers`0.dw")
+        $oams = @(Invoke-AssemblySourceHost $connection 'DATA_DIRECTIVES' "$path`0specialObject09OamDataPointers`0.dw")
         if ($macros.Count -ne $(if ($pack.Name -eq 'ages') { 256 } else { 248 }) -or $animations.Count -ne 56 -or $oams.Count -ne 48) {
             throw "${source}: native Link graphics, animation or OAM table extent changed."
         }
@@ -89,7 +89,7 @@ foreach ($pack in @(
             $impulse = Read-MenuRomBytes $pack 'linkUpdateVelocity@directionButtonPressed' 14
             $speed = Read-MenuRomBytes $pack 'linkUpdateVelocity@mermaidSuit' 16
             $table = Read-MenuRomBytes $pack 'updateLinkSpeed_withParam@speedTable' 32
-            $velocity = @((Invoke-AssemblySourceHost $connection 'NODES' $linkPath | ConvertFrom-Json) |
+            $velocity = @((Invoke-AssemblySourceHost $connection 'NODES' $linkPath) |
                 Where-Object { $_.IsActive -and $_.Kind -eq 'Instruction' -and $_.EnclosingGlobalLabel -eq 'linkUpdateVelocity' }).Code -join "`n"
             if ($code['overworldSwimmingState1'] -notmatch 'ld l,SpecialObject.var2f\s+bit 6,\(hl\)' -or
                 $velocity -notmatch 'ld c,\$98\s+call updateLinkSpeed_withParam' -or
@@ -111,6 +111,5 @@ foreach ($pack in @(
         }
     } finally {
         [void](Invoke-AssemblySourceHost $connection 'QUIT' '')
-        $connection.WaitForExit(); $connection.Dispose()
     }
 }

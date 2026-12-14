@@ -12,8 +12,8 @@ foreach ($scriptSourcePath in $scriptSources) {
     $fileBodies = @{}
     foreach ($node in Read-AssemblyNodes $scriptSourcePath) {
         $label = [string]$node.EnclosingGlobalLabel
-        if ([string]::IsNullOrEmpty($label)) { continue }
-        if (-not $fileBodies.ContainsKey($label)) {
+        if (!$label) { continue }
+        if ($null -eq $fileBodies[$label]) {
             $fileBodies[$label] = [Collections.Generic.List[object]]::new()
         }
         $fileBodies[$label].Add($node)
@@ -366,10 +366,7 @@ foreach ($label in $partOamDataByLabel.Keys) {
     $blocks = [Collections.Generic.List[string]]::new()
     for ($index = 1; $index -le $count -and $index -lt $dataLines.Count; $index++) {
         if ($dataLines[$index].Operands.Count -lt 4) { continue }
-        $blocks.Add(($dataLines[$index].Operands |
-            Select-Object -First 4 | ForEach-Object {
-            Convert-AssemblyInteger $_
-        }) -join ',')
+        $blocks.Add((Convert-AssemblyOamCell $dataLines[$index]))
     }
     $partOamBlocks[$label] = $blocks -join ';'
 }
@@ -6647,7 +6644,7 @@ foreach ($spriteName in $npcSpriteNames) {
         Select-Object -First 1
     if ($null -eq $sourceSprite) { throw "NPC sprite not found in disassembly: $spriteName.png" }
     $targetSprite = Join-Path $destination "gfx\$spriteName.png"
-    Copy-Item -LiteralPath $sourceSprite.FullName -Destination $targetSprite -Force
+    Copy-GeneratedAsset -LiteralPath $sourceSprite.FullName -Destination $targetSprite
 }
 $npcPath = Join-Path $destination "objects\npcs.tsv"
 Write-GeneratedTable($npcPath, $npcRows)

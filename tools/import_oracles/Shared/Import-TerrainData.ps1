@@ -12,7 +12,7 @@ foreach ($pack in @(
     try {
         $commonPath = Join-Path $Disassembly 'object_code/common/specialObjects/commonCode.s'
         $floorLabel = 'linkApplyTileTypes@tileType_crackedFloor'
-        $floorCode = @((Invoke-AssemblySourceHost $connection 'LABEL_NODES' "$commonPath`0@tileType_crackedFloor`0" | ConvertFrom-Json) |
+        $floorCode = @((Invoke-AssemblySourceHost $connection 'LABEL_NODES' "$commonPath`0@tileType_crackedFloor`0") |
             Where-Object Kind -eq 'Instruction').Code -join "`n"
         if ($floorCode -notmatch '(?s)ld a,ROCS_RING\s+call cpActiveRing\s+jr z,@tileType_normal.*?cp 32\s+jr c,@notSwimming.*?ld c,a\s+ld a,TILEINDEX_HOLE\s+call breakCrackedFloor\s+xor a\s+ld \(wStandingOnTileCounter\),a') {
             throw "$($pack.Name): commonCode.s:$floorLabel native cracked-floor contract changed."
@@ -22,7 +22,7 @@ foreach ($pack in @(
             throw "$($pack.Name): compiled cracked-floor threshold/tile operands changed."
         }
         $breakPath = Join-Path $Disassembly 'code/bank0.s'
-        $breakCode = @((Invoke-AssemblySourceHost $connection 'LABEL_NODES' "$breakPath`0breakCrackedFloor`0" | ConvertFrom-Json) |
+        $breakCode = @((Invoke-AssemblySourceHost $connection 'LABEL_NODES' "$breakPath`0breakCrackedFloor`0") |
             Where-Object Kind -eq 'Instruction').Code -join "`n"
         if ($breakCode -notmatch '(?s)push bc\s+call setTile\s+pop bc\s+ld a,SND_RUMBLE\s+call playSound\s+call getFreeInteractionSlot\s+ret nz\s+ld \(hl\),INTERAC_FALLDOWNHOLE.*?ld \(hl\),\$80.*?jp setShortPosition_paramC') {
             throw "$($pack.Name): bank0.s:breakCrackedFloor native ordering/allocation contract changed."
@@ -41,7 +41,7 @@ foreach ($pack in @(
             if ($ice[3] -ne 0xfe -or $ice[4] -ne 0x20 -or $ice[11] -ne 0x3e -or $ice[12] -ne 0xfd) {
                 throw 'Seasons commonCode.s: compiled cracked-ice threshold/water operands changed.'
             }
-            $iceCode = @((Invoke-AssemblySourceHost $connection 'LABEL_NODES' "$commonPath`0@tileType_cracked_ice`0" | ConvertFrom-Json) |
+            $iceCode = @((Invoke-AssemblySourceHost $connection 'LABEL_NODES' "$commonPath`0@tileType_cracked_ice`0") |
                 Where-Object Kind -eq 'Instruction').Code -join "`n"
             if ($iceCode -notmatch '(?s)cp \$20\s+jr c,@tileType_ice.*?ld c,a\s+ld a,\$fd\s+call setTile\s*$') {
                 throw 'Seasons commonCode.s: cracked ice must fall through to swimming without another effect.'
@@ -50,7 +50,7 @@ foreach ($pack in @(
         } elseif ($ice[0] -ne 0xc9) { throw 'Ages commonCode.s: cracked-ice handler must return.' }
         Write-GeneratedTable((Join-Path $pack.Root 'metadata/link_floor_break.tsv'),$rows)
         $path = Join-Path $Disassembly "data/$($pack.Name)/tile_properties/breakableTiles.s"
-        $modes = @((Invoke-AssemblySourceHost $connection 'MACRO_INVOCATIONS' "$path`0breakableTileModes`0m_BreakableTileData" | ConvertFrom-Json) | Where-Object IsActive)
+        $modes = @(Invoke-AssemblySourceHost $connection 'MACRO_INVOCATIONS' "$path`0breakableTileModes`0m_BreakableTileData")
         if ($modes.Count -ne $(if ($pack.Name -eq 'ages') { 51 } else { 48 })) { throw "${path}: unsupported native breakable mode count $($modes.Count)." }
         $native = Read-MenuRomBytes $pack 'breakableTileModes' ($modes.Count * 5)
         $definitions = @()
@@ -150,7 +150,7 @@ foreach ($pack in @(
         for ($index = 0; $index -lt 11; $index++) { $rows.Add("$($index + 1)`t$($speeds[$index].ToString('x2'))") }
         Write-GeneratedTable((Join-Path $pack.Root 'metadata/ledge_jump_speeds.tsv'), $rows)
         $linkPath = Join-Path $Disassembly 'object_code/common/specialObjects/link.s'
-        $instructions = @((Invoke-AssemblySourceHost $connection 'NODES' $linkPath | ConvertFrom-Json) | Where-Object { $_.IsActive -and $_.Kind -eq 'Instruction' })
+        $instructions = @((Invoke-AssemblySourceHost $connection 'NODES' $linkPath) | Where-Object { $_.Kind -eq 'Instruction' })
         $code = ($instructions | ForEach-Object Code) -join "`n"
         foreach ($guard in @('ld bc,-\$1c0', 'ld c,\$20\s+call objectUpdateSpeedZ_paramC', 'ldi a,\(hl\)\s+add \$05', 'cp \$0b', 'ld \(hl\),\$ff')) {
             if ($code -notmatch $guard) { throw "${linkPath}: native ledge physics/scan contract changed ($guard)." }
@@ -181,6 +181,5 @@ foreach ($pack in @(
         }
     } finally {
         [void](Invoke-AssemblySourceHost $connection 'QUIT' '')
-        $connection.WaitForExit(); $connection.Dispose()
     }
 }

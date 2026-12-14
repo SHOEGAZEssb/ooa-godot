@@ -95,18 +95,15 @@ $hostConnection = Start-AssemblySourceHost 'ROM_SEASONS;REGION_US;SEASONS_ENGINE
 try {
     # conditional bank 3 records must use the selected US assembly.
     function Read-AssemblyDataDirectives([string]$path, [string]$label, [string]$directive) {
-        $json = Invoke-AssemblySourceHost $hostConnection 'DATA_DIRECTIVES' "$path`0$label`0$directive"
-        return @(($json | ConvertFrom-Json) | Where-Object IsActive)
+        return Invoke-AssemblySourceHost $hostConnection 'DATA_DIRECTIVES' "$path`0$label`0$directive"
     }
     function Read-AssemblyMacroInvocations([string]$path, [string]$label, [string]$macro) {
-        $json = Invoke-AssemblySourceHost $hostConnection 'MACRO_INVOCATIONS' "$path`0$label`0$macro"
-        return @(($json | ConvertFrom-Json) | Where-Object IsActive)
+        return Invoke-AssemblySourceHost $hostConnection 'MACRO_INVOCATIONS' "$path`0$label`0$macro"
     }
     & (Join-Path $PSScriptRoot '../Shared/Import-FrontendCinematic.ps1') 'seasons' $seasonDestination
     function Read-FrontendOam([string]$path, [string]$global, [string]$local = '') {
         $full = Join-Path $Disassembly $path
-        $json = Invoke-AssemblySourceHost $hostConnection 'LABEL_NODES' "$full`0$global`0"
-        $nodes = @(($json | ConvertFrom-Json) | Where-Object IsActive)
+        $nodes = @(Invoke-AssemblySourceHost $hostConnection 'LABEL_NODES' "$full`0$global`0")
         if ($local) {
             $start = -1
             for ($index=0; $index -lt $nodes.Count; $index++) {
@@ -154,5 +151,4 @@ try {
     Write-GeneratedTable((Join-Path $seasonDestination 'menu/title_oam.tsv'), $titleRows)
 } finally {
     [void](Invoke-AssemblySourceHost $hostConnection 'QUIT' '')
-    $hostConnection.WaitForExit(); $hostConnection.Dispose()
 }

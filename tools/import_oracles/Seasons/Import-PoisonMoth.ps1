@@ -28,4 +28,4 @@ try {
     }
     Write-GeneratedTable((Join-Path $pack.Root 'effects/mothula_flame.tsv'),$rows)
 }
-finally { [void](Invoke-AssemblySourceHost $connection 'QUIT' ''); $connection.WaitForExit(); $connection.Dispose() }
+finally { [void](Invoke-AssemblySourceHost $connection 'QUIT' '') }

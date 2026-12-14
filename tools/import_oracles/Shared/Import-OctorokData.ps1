@@ -6,7 +6,7 @@ foreach ($pack in @(
     $connection = Start-AssemblySourceHost "$($pack.Defines);REGION_US;BUILD_VANILLA;ENABLE_US_BUGFIXES"
     try {
         $path = Join-Path $Disassembly 'object_code/common/enemies/octorok.s'
-        $code = (@((Invoke-AssemblySourceHost $connection 'NODES' $path | ConvertFrom-Json) |
+        $code = (@((Invoke-AssemblySourceHost $connection 'NODES' $path) |
             Where-Object { $_.IsActive -and $_.Kind -eq 'Instruction' } | ForEach-Object Code)) -join "`n"
         foreach ($guard in @('rrca\s+ld a,SPEED_80\s+jr nc,\+\s+ld a,SPEED_c0',
             'ld b,PART_OCTOROK_PROJECTILE\s+call ecom_spawnProjectile\s+ret nz\s+ld a,SND_THROW',
@@ -46,7 +46,7 @@ foreach ($pack in @(
             throw "$($pack.Name): native Octorok radii, damage or health changed."
         }
         $gfxPath = Join-Path $Disassembly "data/$($pack.Name)/objectGfxHeaders.s"
-        $gfx = @((Invoke-AssemblySourceHost $connection 'MACRO_INVOCATIONS' "$gfxPath`0objectGfxHeaderTable`0m_ObjectGfxHeader" | ConvertFrom-Json) | Where-Object IsActive)[$data[0]]
+        $gfx = @(Invoke-AssemblySourceHost $connection 'MACRO_INVOCATIONS' "$gfxPath`0objectGfxHeaderTable`0m_ObjectGfxHeader")[$data[0]]
         if ($gfx.Operands.Count -ne 1) { throw "$($pack.Name): Octorok requires its native single sprite sheet." }
         $sprite = $gfx.Operands[0]
         $headers = Read-MenuRomBytes $pack 'objectGfxHeaderTable' (($data[0] + 1) * 3); $at = $data[0] * 3
@@ -69,7 +69,7 @@ foreach ($pack in @(
             throw 'Ages Octorok definitions differ from the independent compiled-pointer decoder.'
         }
         Write-GeneratedTable((Join-Path $pack.Root 'objects/octoroks.tsv'),$rows)
-        Copy-Item -LiteralPath (Find-ImportSpriteSource $sprite).FullName -Destination (Join-Path $pack.Root "gfx/$sprite.png") -Force
+        Copy-GeneratedAsset -LiteralPath (Find-ImportSpriteSource $sprite).FullName -Destination (Join-Path $pack.Root "gfx/$sprite.png")
 
         $part = (Read-MenuRomBytes $pack 'partData' (0x19*8))[(0x18*8)..(0x19*8-1)]
         $entry = Read-MenuRomBytes $pack 'partCode18@state0' 10
@@ -78,7 +78,7 @@ foreach ($pack in @(
             ($entry[0..6] -join ',') -ne '98,107,52,46,208,54,80' -or
             ($bounceEntry -join ',') -ne '62,3,18,175,195') { throw "$($pack.Name): native PART18 graphics/properties, flight speed or bounce animation changed." }
         $partPath = Join-Path $Disassembly 'object_code/common/parts/octorokProjectile.s'
-        $code = (@((Invoke-AssemblySourceHost $connection 'NODES' $partPath | ConvertFrom-Json) |
+        $code = (@((Invoke-AssemblySourceHost $connection 'NODES' $partPath) |
             Where-Object { $_.IsActive -and $_.Kind -eq 'Instruction' } | ForEach-Object Code)) -join "`n"
         if ($code -notmatch 'call objectCheckWithinScreenBoundary[\s\S]*call partCommon_checkTileCollisionOrOutOfBounds[\s\S]*jp objectApplySpeed' -or
             $code -notmatch 'ld a,\$03\s+ld \(de\),a\s+xor a\s+jp partCommon_bounceWhenCollisionsEnabled') { throw "$($pack.Name): native PART18 flight/bounce dispatch changed." }
@@ -95,5 +95,5 @@ foreach ($pack in @(
             "$sprite`t$($part[5])`t$($part[6] -band 7)`t$($part[2] -shr 4)`t$($part[2] -band 15)`t$((256-$part[3])/2)`t$($entry[6])`t$normal`t$bounce"
         ))
     }
-    finally { [void](Invoke-AssemblySourceHost $connection 'QUIT' ''); $connection.WaitForExit(); $connection.Dispose() }
+    finally { [void](Invoke-AssemblySourceHost $connection 'QUIT' '') }
 }

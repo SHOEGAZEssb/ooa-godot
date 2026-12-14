@@ -8,8 +8,7 @@ foreach ($pack in @(
     try {
         function Read-InventoryNodes([string]$path, [string]$label, [string]$directive) {
             $full = Join-Path $Disassembly $path
-            $json = Invoke-AssemblySourceHost $hostConnection 'DATA_DIRECTIVES' "$full`0$label`0$directive"
-            return @(($json | ConvertFrom-Json) | Where-Object IsActive)
+            return Invoke-AssemblySourceHost $hostConnection 'DATA_DIRECTIVES' "$full`0$label`0$directive"
         }
         $source = "data/$($pack.Name)/treasureDisplayData.s"
         $pointers = @(Read-InventoryNodes $source 'treasureDisplayData2' '.dw')
@@ -187,6 +186,5 @@ foreach ($pack in @(
     }
     finally {
         [void](Invoke-AssemblySourceHost $hostConnection 'QUIT' '')
-        $hostConnection.WaitForExit(); $hostConnection.Dispose()
     }
 }

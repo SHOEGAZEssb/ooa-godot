@@ -22,6 +22,13 @@ foreach ($pack in @(
     $connection = Start-AssemblySourceHost "$($pack.Defines);REGION_US;BUILD_VANILLA;ENABLE_US_BUGFIXES"
     try {
         $path = Join-Path $Disassembly 'object_code/common/enemies/commonCode.s'
+        # Index bank-qualified labels once, retaining every compiled copy.
+        $copiesByLabel = [hashtable]::new([StringComparer]::Ordinal)
+        foreach ($symbol in ($pack.Symbols.Keys -clike 'bank:??:ecom_*')) {
+            $name = $symbol.Substring('bank:00:'.Length)
+            if (!$copiesByLabel.ContainsKey($name)) { $copiesByLabel[$name] = [Collections.Generic.List[string]]::new() }
+            $copiesByLabel[$name].Add($symbol)
+        }
         foreach ($spec in @(
             @('ecom_updateKnockback_common','ld b,SPEED_200[\s\S]*ld b,SPEED_300'),
             @('ecom_checkHazardsCommon','ld bc,\$05ff[\s\S]*ld bc,\$0501[\s\S]*ld \(hl\),60'),
@@ -31,7 +38,7 @@ foreach ($pack in @(
             @('ecom_updateCardinalAngleTowardTarget','add \$04[\s\S]*and \$18'),
             @('ecom_updateAnimationFromAngle','cp \$04[\s\S]*sub \(hl\)[\s\S]*cp \$07[\s\S]*sub \$03[\s\S]*cp \$02')
         )) {
-            $nodes = @((Invoke-AssemblySourceHost $connection 'LABEL_NODES' "$path`0$($spec[0])`0" | ConvertFrom-Json) | Where-Object { $_.IsActive -and $_.Kind -eq 'Instruction' })
+            $nodes = @((Invoke-AssemblySourceHost $connection 'LABEL_NODES' "$path`0$($spec[0])`0") | Where-Object { $_.Kind -eq 'Instruction' })
             if (($nodes.Code -join "`n") -notmatch $spec[1]) { throw "$($pack.Name): commonCode.s:$($spec[0]) native enemy contract changed." }
         }
         foreach ($spec in @(
@@ -47,9 +54,7 @@ foreach ($pack in @(
             @('ecom_updateCardinalAngleTowardTarget',3,[byte[]]@(0xc6,4,0xe6,0x18))
         )) {
             # commonCode.s is assembled into every enemy bank; prove each copy.
-            $copies=@(foreach ($symbol in $pack.Symbols.Keys) {
-                if ($symbol.StartsWith('bank:',[StringComparison]::Ordinal) -and $symbol.EndsWith(':'+$spec[0],[StringComparison]::Ordinal)) { $symbol }
-            })
+            $copies = $copiesByLabel[$spec[0]]
             if($copies.Count -eq 0){throw "$($pack.Name): missing compiled enemy common-code copies for $($spec[0])."}
             foreach($copy in $copies){
                 $bytes = Read-MenuRomBytes $pack $copy ($spec[1] + $spec[2].Length)
@@ -62,7 +67,7 @@ foreach ($pack in @(
         if (($damage -join ',') -ne '241,16,8,0,241,21,11,0,241,26,15,0,241,32,0,0') { throw "$($pack.Name): native collisionEffects.s sword response rows changed." }
         $rows = [Collections.Generic.List[string]]::new()
         $rows.Add("# profile`tindex`tvalue-a`tvalue-b`tsource")
-        $angleCopies=@($pack.Symbols.Keys|Where-Object { $_.StartsWith('bank:',[StringComparison]::Ordinal) -and $_.EndsWith(':ecom_updateAnimationFromAngle@angleToAnimIndex',[StringComparison]::Ordinal) })
+        $angleCopies = $copiesByLabel['ecom_updateAnimationFromAngle@angleToAnimIndex']
         if($angleCopies.Count -eq 0){throw "$($pack.Name): missing common enemy angle-animation tables."}
         $armoredHit=Read-MenuRomBytes $pack 'applyDamageToLink@damageTypeTable' 28
         for($index=0;$index -lt 3;$index++) {
@@ -90,7 +95,7 @@ foreach ($pack in @(
             }
         }
         $partPath = Join-Path $Disassembly 'object_code/common/parts/commonCode.s'
-        $partCode = (@((Invoke-AssemblySourceHost $connection 'NODES' $partPath | ConvertFrom-Json) |
+        $partCode = (@((Invoke-AssemblySourceHost $connection 'NODES' $partPath) |
             Where-Object { $_.IsActive -and $_.Kind -eq 'Instruction' } | ForEach-Object Code)) -join "`n"
         if ($partCode -notmatch 'ld bc,-\$e0[\s\S]*ld \(hl\),\$20[\s\S]*ld \(hl\),SPEED_40' -or
             $partCode -notmatch 'ld c,\$0e\s+call objectUpdateSpeedZ') { throw "$($pack.Name): native common projectile bounce changed." }
@@ -167,7 +172,6 @@ foreach ($pack in @(
     }
     finally {
         [void](Invoke-AssemblySourceHost $connection 'QUIT' '')
-        $connection.WaitForExit(); $connection.Dispose()
     }
 }
 Write-GeneratedTable((Join-Path (Split-Path $destination -Parent) 'common/metadata/enemy_common_behavior.tsv'),$commonEnemyRows)

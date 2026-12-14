@@ -7,7 +7,7 @@ foreach ($pack in @(
     try {
         function Read-MapNodes([string]$path, [string]$label, [string]$query = 'DATA_DIRECTIVES') {
             $full = Join-Path $Disassembly $path
-            return @((Invoke-AssemblySourceHost $hostConnection $query "$full`0$label`0" | ConvertFrom-Json) | Where-Object IsActive)
+            return @(Invoke-AssemblySourceHost $hostConnection $query "$full`0$label`0")
         }
         $geometry = [Collections.Generic.List[string]]::new()
         $geometry.Add("# group`twidth`theight`tstart-x`tstart-y`tpopup-shift-x`tpopup-shift-y`tsource")
@@ -172,6 +172,5 @@ foreach ($pack in @(
         Write-GeneratedTable((Join-Path $pack.Destination 'menu/dungeon_floor_list.tsv'), $rows)
     } finally {
         [void](Invoke-AssemblySourceHost $hostConnection 'QUIT' '')
-        $hostConnection.WaitForExit(); $hostConnection.Dispose()
     }
 }

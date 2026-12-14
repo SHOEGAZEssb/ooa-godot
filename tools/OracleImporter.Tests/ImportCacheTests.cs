@@ -38,6 +38,10 @@ internal static class ImportCacheTests
         using (ImportCache cache = Open()) Assert(!cache.TryReuse(true), "forced import reused cached outputs");
         File.WriteAllText(Path.Combine(output, "fixture.png.import"), "Godot metadata");
         Assert(Reuse(), "Godot metadata invalidated generated assets");
+        string invalidText = Path.Combine(output, "broken.tsv");
+        File.WriteAllBytes(invalidText, [0xff]);
+        Assert(!Reuse(), "invalid UTF-8 output was reused");
+        File.Delete(invalidText);
         DateTime timestamp = File.GetLastWriteTimeUtc(source);
         File.WriteAllText(source, "root:\n.db $02\n");
         File.SetLastWriteTimeUtc(source, timestamp);

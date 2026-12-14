@@ -6,7 +6,7 @@ foreach ($pack in @(
     $connection = Start-AssemblySourceHost "$($pack.Defines);REGION_US;BUILD_VANILLA;ENABLE_US_BUGFIXES"
     try {
         $path = Join-Path $Disassembly 'object_code/common/items/commonBombAndBraceletCode.s'
-        $selected = @((Invoke-AssemblySourceHost $connection 'DATA_DIRECTIVES' "$path`0itemWeights`0.db" | ConvertFrom-Json) | Where-Object IsActive)
+        $selected = @(Invoke-AssemblySourceHost $connection 'DATA_DIRECTIVES' "$path`0itemWeights`0.db")
         if ($selected.Count -ne 6 -or @($selected | Where-Object { $_.Operands.Count -ne 4 }).Count -ne 0) { throw "$($pack.Name): native itemWeights must contain six four-byte records." }
         $bytes = Read-MenuRomBytes $pack 'itemWeights' 24
         $rows = [Collections.Generic.List[string]]::new(); $rows.Add("# weight`tgravity`tinitial-speed-z`tspeed-raw`ttoss-speed-raw`tsource")
@@ -16,7 +16,7 @@ foreach ($pack in @(
         }
         Write-GeneratedTable((Join-Path $pack.Root 'metadata/bracelet_weights.tsv'),$rows)
         $path = Join-Path $Disassembly 'object_code/common/itemParents/commonCode.s'
-        $selected = @((Invoke-AssemblySourceHost $connection 'DATA_DIRECTIVES' "$path`0@liftedObjectPositions`0.db" | ConvertFrom-Json) | Where-Object IsActive)
+        $selected = @(Invoke-AssemblySourceHost $connection 'DATA_DIRECTIVES' "$path`0@liftedObjectPositions`0.db")
         if ($selected.Count -ne 20 -or @($selected | Where-Object { $_.Operands.Count -ne 8 }).Count -ne 0) { throw "$($pack.Name): native held positions require five weights, four frames and four Z/X pairs." }
         $bytes = Read-MenuRomBytes $pack 'updateGrabbedObjectPosition@liftedObjectPositions' 160
         $rows = [Collections.Generic.List[string]]::new(); $rows.Add("# weight`tframe`tdirection`tz`tx`tsource")
@@ -40,10 +40,10 @@ foreach ($pack in @(
         }
         $path = Join-Path $Disassembly 'code/bank0.s'
         foreach ($spec in @(@('_getLinkPositionPlusDirectionOffset','sub \$03'),@('_checkCollisionWithHAndD','bit 7,\(hl\)[\s\S]*add \$07[\s\S]*cp \$0e'))) {
-            $selected = @((Invoke-AssemblySourceHost $connection 'LABEL_NODES' "$path`0$($spec[0])`0" | ConvertFrom-Json) | Where-Object { $_.IsActive -and $_.Kind -eq 'Instruction' })
+            $selected = @((Invoke-AssemblySourceHost $connection 'LABEL_NODES' "$path`0$($spec[0])`0") | Where-Object { $_.Kind -eq 'Instruction' })
             if (($selected.Code -join "`n") -notmatch $spec[1]) { throw "$($pack.Name): native carried-object pickup geometry changed." }
         }
         Write-GeneratedTable((Join-Path $pack.Root 'metadata/bracelet_grab_geometry.tsv'),$rows)
     }
-    finally { [void](Invoke-AssemblySourceHost $connection 'QUIT' ''); $connection.WaitForExit(); $connection.Dispose() }
+    finally { [void](Invoke-AssemblySourceHost $connection 'QUIT' '') }
 }

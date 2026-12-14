@@ -96,9 +96,9 @@ foreach($pack in @(
         if($animations.Count -ne 1 -or $oam.Count -ne 4){throw "$($pack.Name): PART$21 animation/OAM extent changed."}
         $animation=Read-NativeEnemyAnimation $pack $animations[0] $oam $false
         if($animation.Durations.Count -ne 4){throw "$($pack.Name): PART$21 requires four spinning frames."}
-        $headers=@((Invoke-AssemblySourceHost $connection 'MACRO_INVOCATIONS' "$(Join-Path $Disassembly "data/$($pack.Name)/objectGfxHeaders.s")`0objectGfxHeaderTable`0m_ObjectGfxHeader"|ConvertFrom-Json)|Where-Object IsActive)
+        $headers=@(Invoke-AssemblySourceHost $connection 'MACRO_INVOCATIONS' "$(Join-Path $Disassembly "data/$($pack.Name)/objectGfxHeaders.s")`0objectGfxHeaderTable`0m_ObjectGfxHeader")
         $sprite=$headers[[int]$part[$partAt]].Operands[0]
-        Copy-Item -LiteralPath (Find-ImportSpriteSource $sprite).FullName -Destination (Join-Path $pack.Root "gfx/$sprite.png") -Force
+        Copy-GeneratedAsset -LiteralPath (Find-ImportSpriteSource $sprite).FullName -Destination (Join-Path $pack.Root "gfx/$sprite.png")
         $encoded=[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($animation.Encoded))
         $inverted=[int](Get-ImportSpriteSourceGrayscaleInverted $sprite)
         Write-GeneratedTable((Join-Path $pack.Root 'effects/moblin_boomerang.tsv'),@(
@@ -106,5 +106,5 @@ foreach($pack in @(
             "$sprite`t$($part[$partAt+5])`t$($part[$partAt+6]-band 7)`t$inverted`t$encoded"
         ))
     }
-    finally{[void](Invoke-AssemblySourceHost $connection 'QUIT' '');$connection.WaitForExit();$connection.Dispose()}
+    finally{[void](Invoke-AssemblySourceHost $connection 'QUIT' '')}
 }

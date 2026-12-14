@@ -17,14 +17,14 @@ try {
     $oam=Read-NativeObjectPointerLabels $pack $path 'part38OamDataPointers' $connection
     if($animations.Count -ne 1 -or $oam.Count -ne 4){throw 'Seasons PART$38 requires one animation/four OAM rows.'}
     $animation=Read-NativeEnemyAnimation $pack $animations[0] $oam $false
-    $headers=@((Invoke-AssemblySourceHost $connection 'MACRO_INVOCATIONS' "$(Join-Path $Disassembly 'data/seasons/objectGfxHeaders.s')`0objectGfxHeaderTable`0m_ObjectGfxHeader"|ConvertFrom-Json)|Where-Object IsActive)
+    $headers=@(Invoke-AssemblySourceHost $connection 'MACRO_INVOCATIONS' "$(Join-Path $Disassembly 'data/seasons/objectGfxHeaders.s')`0objectGfxHeaderTable`0m_ObjectGfxHeader")
     $sprite=$headers[[int]$part[$at]].Operands[0]
-    Copy-Item -LiteralPath (Find-ImportSpriteSource $sprite).FullName -Destination (Join-Path $pack.Root "gfx/$sprite.png") -Force
+    Copy-GeneratedAsset -LiteralPath (Find-ImportSpriteSource $sprite).FullName -Destination (Join-Path $pack.Root "gfx/$sprite.png")
     $encoded=[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($animation.Encoded))
     Write-GeneratedTable((Join-Path $pack.Root 'effects/brother_goriya_boomerang.tsv'),@(
         "# sprites`ttile-base`tpalette`tsource-grayscale-inverted`tanimations-base64",
         "$sprite`t$($part[$at+5])`t$($part[$at+6]-band 7)`t$([int](Get-ImportSpriteSourceGrayscaleInverted $sprite))`t$encoded"))
-} finally {[void](Invoke-AssemblySourceHost $connection 'QUIT' '');$connection.WaitForExit();$connection.Dispose()}
+} finally {[void](Invoke-AssemblySourceHost $connection 'QUIT' '')}
 if(-not $seasonNpcTexts.ContainsKey(0x2f00)){throw 'Brother Goriya TX_2f00 is unresolved.'}
 Write-GeneratedTable((Join-Path $pack.Root 'objects/brother_goriya_text.tsv'),@(
     "# id`tmessage-base64`tsource",

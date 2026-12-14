@@ -8,8 +8,8 @@ foreach ($pack in @(
     try {
         $source = "data/$($pack.Name)/specialObjectAnimationData.s"
         $path = Join-Path $Disassembly $source
-        $macros = @((Invoke-AssemblySourceHost $connection 'MACRO_INVOCATIONS' "$path`0`0m_SpecialObjectGfxPointer" | ConvertFrom-Json) | Where-Object IsActive)
-        $oamNodes = @((Invoke-AssemblySourceHost $connection 'DATA_DIRECTIVES' "$path`0specialObject09OamDataPointers`0.dw" | ConvertFrom-Json) | Where-Object IsActive)
+        $macros = @(Invoke-AssemblySourceHost $connection 'MACRO_INVOCATIONS' "$path`0`0m_SpecialObjectGfxPointer")
+        $oamNodes = @(Invoke-AssemblySourceHost $connection 'DATA_DIRECTIVES' "$path`0specialObject09OamDataPointers`0.dw")
         $oamPointers = Read-MenuRomBytes $pack 'specialObject03OamDataPointers' 12
         $ringBytes = Read-MenuRomBytes $pack 'getTransformedLinkID@ringToID' 11
         if (($ringBytes -join ',') -ne '42,5,43,6,44,7,45,3,46,4,0') { throw "$($pack.Name): native transformation ring dispatch changed." }
@@ -30,7 +30,7 @@ foreach ($pack in @(
             $native = Read-MenuRomBytes $pack $label 24
             $animationTable = "specialObject0${id}AnimationDataPointers"
             $animationOwner = if ($id -eq 2) { $animationTable } else { 'specialObject07AnimationDataPointers' }
-            $animationNodes = @((Invoke-AssemblySourceHost $connection 'DATA_DIRECTIVES' "$path`0$animationOwner`0.dw" | ConvertFrom-Json) | Where-Object IsActive)
+            $animationNodes = @(Invoke-AssemblySourceHost $connection 'DATA_DIRECTIVES' "$path`0$animationOwner`0.dw")
             if ($animationNodes.Count -ne 1 -or $animationNodes[0].Operands.Count -ne 1) { throw "${source}:${animationTable}: missing native animation pointer." }
             $animationLabel = $animationNodes[0].Operands[0]
             $animationPointer = Read-MenuRomBytes $pack $animationTable 2
@@ -62,7 +62,7 @@ foreach ($pack in @(
                     if ($spriteFile) { break }
                 }
                 if (-not $spriteFile) { throw "${source}:${label}: missing native $($pack.Name)/common sprite $sprite." }
-                Copy-Item -LiteralPath $spriteFile -Destination (Join-Path $pack.Root "gfx/$sprite.png") -Force
+                Copy-GeneratedAsset -LiteralPath $spriteFile -Destination (Join-Path $pack.Root "gfx/$sprite.png")
             }
             if ($id -eq 2) {
                 Write-GeneratedTable((Join-Path $pack.Root 'metadata/baby_link.tsv'),@(
@@ -77,6 +77,5 @@ foreach ($pack in @(
             $baby -notmatch '(?ms)^@state1:.*?wLinkForceState.*?wPaletteThread_mode.*?wScrollMode.*?updateLinkDamageTaken.*?wLinkDeathTrigger.*?retIfTextIsActive.*?wDisabledObjects.*?and \$81.*?decPegasusSeedCounter.*?decHlRef16WithCap.*?@disableTransformationForBaby.*?updateLinkSpeed_standard.*?srl \(hl\)') { throw 'transformedLink.s: native baby lifetime, gates or speed changed.' }
     } finally {
         [void](Invoke-AssemblySourceHost $connection 'QUIT' '')
-        $connection.WaitForExit(); $connection.Dispose()
     }
 }

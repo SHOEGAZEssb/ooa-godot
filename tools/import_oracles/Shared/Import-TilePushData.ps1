@@ -8,7 +8,7 @@ foreach ($pack in @(
     try {
         $propertyPath = "data/$($pack.Name)/tile_properties/pushableTiles.s"
         $symbol = 'pushableTilePropertiesTable'
-        $nodes = @((Invoke-AssemblySourceHost $connection 'NODES' (Join-Path $Disassembly $propertyPath) | ConvertFrom-Json) | Where-Object IsActive)
+        $nodes = @(Invoke-AssemblySourceHost $connection 'NODES' (Join-Path $Disassembly $propertyPath))
         $pointers = @($nodes | Where-Object { $_.EnclosingGlobalLabel -eq $symbol -and $_.Name -eq 'dbrel' })
         if ($pointers.Count -ne $pack.Profiles) { throw "${propertyPath}: expected$($pack.Profiles) relative property pointers, got$($pointers.Count)." }
         $header = Read-MenuRomBytes $pack $symbol $pack.Profiles
@@ -83,6 +83,5 @@ foreach ($pack in @(
     }
     finally {
         [void](Invoke-AssemblySourceHost $connection 'QUIT' '')
-        $connection.WaitForExit(); $connection.Dispose()
     }
 }

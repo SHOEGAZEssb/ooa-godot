@@ -115,8 +115,10 @@ tables. Each producer resolves the assets for its own game.
 Each stage declares its variable and helper inputs and outputs and runs in its
 own PowerShell module scope. The runner supplies only declared inputs and common
 helpers, rejects unbound variables, and publishes only declared outputs. Exported
-helpers retain their owner's private state and helper functions; shared input
-collections retain their identity and original mutation order. A stage cannot
+helpers retain their owner's private bindings and functions in each worker.
+Treat exported input collections as immutable. Clone a table before extending
+it for one consumer. Declare dependencies on generated files in
+`Shared/Invoke-ParallelImport.ps1` alongside the scheduler. A stage cannot
 consume another stage's locals merely because it ran earlier. Put new data in the
 stage that owns the source domain; add a stage only when it has a distinct
 ownership boundary.
@@ -215,8 +217,8 @@ this complete stream, separately from its existing declaration-bounded records.
 
 The verification script runs ownership checks and importer tests, builds the
 importer once, then checks byte parity using two concurrent import processes.
-One refreshes `assets/oracle/`; the other writes to a fresh temporary directory.
-Stages remain ordered within each process, with separate source hosts and caches.
+The default schedule refreshes `assets/oracle/`. A serial reference import
+writes to a fresh temporary directory. Each process owns its source cache.
 Existing non-generated files in `assets/oracle/` must not be present (Godot
 `.import` metadata is ignored), since they would fail parity with a fresh import.
 Use `-Workers 1` to check two consecutive imports into `assets/oracle/` instead.
@@ -230,6 +232,14 @@ when the optimized Debug importer host has already been built. Normal imports
 still build the host and write to `assets/oracle/` by default. `-Profile` prints
 individual stage and cache-check timings; every successful invocation reports
 its total time and whether it generated assets or reused a verified import.
+
+On PowerShell running .NET 10 or later, the importer schedules independent
+stages on up to four workers by default. Use `import_oracles.ps1 -Workers 1`
+for declaration order. Older shells run serially through the .NET source host.
+The verifier's `-Workers` parameter controls the number of import processes.
+Parallel imports merge cutscene streams in declaration order. If multiple
+stages publish the same path, the last declared producer wins. Use the
+shared generated-file writers for all such paths. Stage timings overlap.
 
 Unchanged imports can reuse a completed result recorded under
 `.cache/oracle-import/`. Reuse requires matching content hashes for the ROM,

@@ -5,7 +5,7 @@ $connection = Start-AssemblySourceHost 'ROM_SEASONS;SEASONS_ENGINE;REGION_US;BUI
 try {
     $definitions = @{}
     foreach ($relative in @('constants/common/enemies.s','constants/seasons/enemies.s')) {
-        $nodes = @((Invoke-AssemblySourceHost $connection 'NODES' (Join-Path $Disassembly $relative) | ConvertFrom-Json) | Where-Object IsActive)
+        $nodes = @(Invoke-AssemblySourceHost $connection 'NODES' (Join-Path $Disassembly $relative))
         foreach ($node in $nodes | Where-Object { $_.Kind -eq 'Constant' -and $_.Name -cmatch '^ENEMY_' }) {
             if ($node.Operands.Count -ne 1) { throw "${relative}: unsupported native enemy constant $($node.Code)." }
             $id = Convert-AssemblyInteger $node.Operands[0]
@@ -14,9 +14,9 @@ try {
         }
     }
     $dispatchPath = Join-Path $Disassembly 'data/enemyCodeTable.s'
-    $dispatch = @((Invoke-AssemblySourceHost $connection 'DATA_DIRECTIVES' "$dispatchPath`0enemyCodeTable`0.dw" | ConvertFrom-Json) | Where-Object IsActive)
+    $dispatch = @(Invoke-AssemblySourceHost $connection 'DATA_DIRECTIVES' "$dispatchPath`0enemyCodeTable`0.dw")
     $dataPath = Join-Path $Disassembly 'data/seasons/enemyData.s'
-    $data = @((Invoke-AssemblySourceHost $connection 'MACRO_INVOCATIONS' "$dataPath`0enemyData`0m_EnemyData" | ConvertFrom-Json) | Where-Object IsActive)
+    $data = @(Invoke-AssemblySourceHost $connection 'MACRO_INVOCATIONS' "$dataPath`0enemyData`0m_EnemyData")
     if ($definitions.Count -ne 128 -or $dispatch.Count -ne 128 -or $data.Count -ne 128) { throw "Seasons requires all `$80 native enemy constants, dispatch pointers and data rows (got $($definitions.Count)/$($dispatch.Count)/$($data.Count))." }
     $pointers = Read-MenuRomBytes $pack 'enemyCodeTable' 256
     $nativeData = Read-MenuRomBytes $pack 'enemyData' 512
@@ -65,5 +65,4 @@ try {
 }
 finally {
     [void](Invoke-AssemblySourceHost $connection 'QUIT' '')
-    $connection.WaitForExit(); $connection.Dispose()
 }

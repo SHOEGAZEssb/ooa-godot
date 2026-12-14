@@ -333,8 +333,8 @@ $bookSource = Get-ChildItem $Disassembly -Directory -Filter 'gfx*' |
         Get-ChildItem $_.FullName -Recurse -File -Filter "$bookSprite.png"
     } | Select-Object -First 1
 if ($null -eq $bookSource) { throw "Touching Book sprite not found: $bookSprite.png" }
-Copy-Item -LiteralPath $bookSource.FullName `
-    -Destination (Join-Path $destination "gfx\$bookSprite.png") -Force
+Copy-GeneratedAsset -LiteralPath $bookSource.FullName `
+    -Destination (Join-Path $destination "gfx\$bookSprite.png")
 $mapleBookRows = @(
     "# sprite`ttile-base`tpalette`tanimation`tsource",
     "$bookSprite`t$($bookGraphic.TileBase)`t$($bookGraphic.Palette)`t$bookAnimation`tinteractionData.s:interactiona5SubidData"

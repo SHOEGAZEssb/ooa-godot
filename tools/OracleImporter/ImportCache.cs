@@ -85,7 +85,9 @@ public sealed class ImportCache : IDisposable
             Reason = "all input and output hashes match";
             return true;
         }
-        catch (Exception exception) when (exception is IOException or JsonException or DecoderFallbackException)
+        catch (Exception exception) when (exception is IOException or JsonException or DecoderFallbackException ||
+            exception is AggregateException failures && failures.Flatten().InnerExceptions.All(
+                error => error is IOException or DecoderFallbackException))
         {
             Reason = "cache or outputs need regeneration";
             return false;

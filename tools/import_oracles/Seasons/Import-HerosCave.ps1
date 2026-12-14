@@ -40,7 +40,7 @@ if(($header[$gfx*3] -band 0x3f) -ne ($address -shr 14) -or
     (([int]$header[$gfx*3+1] -shl 8) -bor $header[$gfx*3+2]) -ne (($address -band 0x3fff)+0x4000)){
     throw 'Hero sword selected graphics pointer differs from native source.'
 }
-Copy-Item -LiteralPath (Find-ImportSpriteSource $sprite).FullName -Destination (Join-Path $pack.Root "gfx/$sprite.png") -Force
+Copy-GeneratedAsset -LiteralPath (Find-ImportSpriteSource $sprite).FullName -Destination (Join-Path $pack.Root "gfx/$sprite.png")
 $presentation=Read-InteractionPresentation 'seasons'
 $animation=Resolve-InteractionPresentation $presentation 0xc6 0
 $sourceOffset=if($headers[$gfx].Operands.Count -ge 3){$headers[$gfx].Operands[2].TrimStart('$')}else{'0000'}

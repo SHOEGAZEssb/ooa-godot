@@ -30,16 +30,16 @@ public sealed class GeneratedAssetManifest
         if (!Directory.Exists(fullRoot))
             throw new DirectoryNotFoundException($"Generated asset root was not found: {fullRoot}");
 
-        var entries = new List<GeneratedAssetEntry>();
-        foreach (string file in Directory
-            .EnumerateFiles(fullRoot, "*", SearchOption.AllDirectories)
-            .OrderBy(path => Path.GetRelativePath(fullRoot, path).Replace('\\', '/'), StringComparer.Ordinal))
+        string[] paths = Directory.EnumerateFiles(fullRoot, "*", SearchOption.AllDirectories)
+            .Where(file => !Path.GetExtension(file).Equals(".import", StringComparison.OrdinalIgnoreCase))
+            .Select(file => Path.GetRelativePath(fullRoot, file).Replace('\\', '/'))
+            .Order(StringComparer.Ordinal).ToArray();
+        var entries = new GeneratedAssetEntry[paths.Length];
+        Parallel.For(0, paths.Length, i =>
         {
-            if (string.Equals(Path.GetExtension(file), ".import", StringComparison.OrdinalIgnoreCase))
-                continue;
-
+            string relative = paths[i];
+            string file = Path.Combine(fullRoot, relative);
             byte[] bytes = File.ReadAllBytes(file);
-            string relative = Path.GetRelativePath(fullRoot, file).Replace('\\', '/');
             int? recordCount = null;
             string keyHash = string.Empty;
             if (string.Equals(Path.GetExtension(file), ".tsv", StringComparison.OrdinalIgnoreCase))
@@ -60,13 +60,13 @@ public sealed class GeneratedAssetManifest
                 keyHash = Hash(Encoding.UTF8.GetBytes(keys));
             }
 
-            entries.Add(new GeneratedAssetEntry(
+            entries[i] = new GeneratedAssetEntry(
                 relative,
                 bytes.LongLength,
                 Hash(bytes),
                 recordCount,
-                keyHash));
-        }
+                keyHash);
+        });
         return new GeneratedAssetManifest(new ReadOnlyCollection<GeneratedAssetEntry>(entries));
     }
 
@@ -118,4 +118,23 @@ public sealed class GeneratedAssetManifest
 
     private static string Hash(byte[] bytes) =>
         Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
+
+    public static void PublishTableManifest(string root)
+    {
+        const string manifest = "generated_tables.manifest.tsv";
+        var paths = Directory.EnumerateFiles(root, "*.tsv", SearchOption.AllDirectories)
+            .Select(path => Path.GetRelativePath(root, path).Replace('\\', '/'))
+            .Where(relative => relative != manifest).Order(StringComparer.Ordinal).ToArray();
+        string[] rows = new string[paths.Length];
+        Parallel.For(0, paths.Length, i =>
+        {
+            byte[] bytes = File.ReadAllBytes(Path.Combine(root, paths[i]));
+            int count = 0;
+            foreach (var line in Encoding.UTF8.GetString(bytes).AsSpan().EnumerateLines())
+                if (!line.IsWhiteSpace() && line[0] != '#') count++;
+            rows[i] = $"{paths[i]}\t1\t{count}\t{Convert.ToHexStringLower(SHA256.HashData(bytes))}\n";
+        });
+        File.WriteAllText(Path.Combine(root, manifest),
+            "# manifest-version\t1\n# path\tschema-version\trecord-count\tsha256\n" + string.Concat(rows));
+    }
 }

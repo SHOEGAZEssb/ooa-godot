@@ -21,7 +21,7 @@ foreach ($pack in @(
         $enemyPath = Join-Path $Disassembly 'object_code/common/enemies/beamos.s'
         $beamPath = Join-Path $Disassembly 'object_code/common/parts/beam.s'
         foreach ($spec in @(@($enemyPath,'enemyCode16'),@($beamPath,'partCode29'))) {
-            $code = (@((Invoke-AssemblySourceHost $connection 'NODES' $spec[0] | ConvertFrom-Json) |
+            $code = (@((Invoke-AssemblySourceHost $connection 'NODES' $spec[0]) |
                 Where-Object { $_.IsActive -and $_.Kind -eq 'Instruction' } | ForEach-Object Code)) -join "`n"
             $guards = if ($spec[1] -eq 'enemyCode16') {
                 @('call @updateAngle\s+call ecom_decCounter2\s+ret nz','call ecom_spawnProjectile\s+ret nz','jp objectMakeTileSolid')
@@ -62,7 +62,7 @@ foreach ($pack in @(
             throw "$($pack.Name): PART_BEAM `$29 native properties, Link or L3-shield collision contract changed."
         }
         $gfxPath = Join-Path $Disassembly "data/$($pack.Name)/objectGfxHeaders.s"
-        $gfx = @((Invoke-AssemblySourceHost $connection 'MACRO_INVOCATIONS' "$gfxPath`0objectGfxHeaderTable`0m_ObjectGfxHeader" | ConvertFrom-Json) | Where-Object IsActive)[$part[0]]
+        $gfx = @(Invoke-AssemblySourceHost $connection 'MACRO_INVOCATIONS' "$gfxPath`0objectGfxHeaderTable`0m_ObjectGfxHeader")[$part[0]]
         if ($gfx.Operands.Count -ne 1 -or $gfx.Operands[0] -ne 'spr_projectiles_3') { throw "$($pack.Name): PART_BEAM `$29 native sprite header changed." }
         $sprite = $gfx.Operands[0]
         $headers = Read-MenuRomBytes $pack 'objectGfxHeaderTable' (($part[0] + 1) * 3)
@@ -83,7 +83,7 @@ foreach ($pack in @(
             $rows.Add("$index`t$sprite`t$($part[5])`t$($part[6] -band 7)`t$($part[2] -shr 4)`t$($part[2] -band 15)`t$((256 - $part[3]) / 2)`t$($animation.Encoded)`tdata/$($pack.Name)/partAnimations.s:$($animations[$index])")
         }
         Write-GeneratedTable((Join-Path $pack.Root 'effects/beamos_beam.tsv'),$rows)
-        Copy-Item -LiteralPath (Find-ImportSpriteSource $sprite).FullName -Destination (Join-Path $pack.Root "gfx/$sprite.png") -Force
+        Copy-GeneratedAsset -LiteralPath (Find-ImportSpriteSource $sprite).FullName -Destination (Join-Path $pack.Root "gfx/$sprite.png")
     }
-    finally { [void](Invoke-AssemblySourceHost $connection 'QUIT' ''); $connection.WaitForExit(); $connection.Dispose() }
+    finally { [void](Invoke-AssemblySourceHost $connection 'QUIT' '') }
 }

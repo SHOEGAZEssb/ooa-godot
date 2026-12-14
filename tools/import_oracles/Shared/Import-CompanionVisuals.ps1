@@ -1,6 +1,6 @@
 function Read-CompanionGraphicsRows($pack,$macros,[string]$label,[string]$sprite) {
     $rows=@($macros | Where-Object {
-        $pack.Symbols.ContainsKey($_.EnclosingGlobalLabel) -and
+        $null -ne $pack.Symbols[$_.EnclosingGlobalLabel] -and
         $pack.Symbols[$_.EnclosingGlobalLabel] -eq $pack.Symbols[$label]
     })
     if ($rows.Count -eq 0) { throw "$($pack.Name): ${label}: missing native graphics rows, including aliases." }
@@ -11,7 +11,7 @@ function Read-CompanionGraphicsRows($pack,$macros,[string]$label,[string]$sprite
         $offset=0; $size=0; $word=0
         if ($operands.Count -eq 4 -and $operands[1] -eq $sprite) {
             $offset=Convert-AssemblyInteger $operands[2]; $size=Convert-AssemblyInteger $operands[3]
-            $bank=[int][Math]::Floor($pack.Symbols[$sprite]/0x4000)-[int][Math]::Floor($pack.Symbols['gfxDataBank1a']/0x4000)
+            $bank=($pack.Symbols[$sprite] -shr 14) - ($pack.Symbols['gfxDataBank1a'] -shr 14)
             if ($bank -notin @(0,1) -or ($offset -band 0x1f) -ne 0 -or $size -lt 2 -or $size -gt 0x1e -or ($size -band 1) -ne 0) {
                 throw "$($pack.Name): ${label}: invalid native graphics range at row$index."
             }
@@ -45,7 +45,7 @@ foreach ($pack in @(
         $nativeFrames.Add('# id`tanimation`tframe`tcursor`tgfx`tsource')
         $nativeGraphics=[Collections.Generic.List[string]]::new()
         $nativeGraphics.Add('# id`tgfx`toam-address`tsource')
-        $macros=@((Invoke-AssemblySourceHost $connection 'MACRO_INVOCATIONS' "$path`0`0m_SpecialObjectGfxPointer" | ConvertFrom-Json) | Where-Object IsActive)
+        $macros=@(Invoke-AssemblySourceHost $connection 'MACRO_INVOCATIONS' "$path`0`0m_SpecialObjectGfxPointer")
         foreach ($animal in @(
             @{ Name='ricky'; Id=0x0b; Palette=3; Graphics=52; Animations=37 },
             @{ Name='dimitri'; Id=0x0c; Palette=2; Graphics=54; Animations=40 },
@@ -68,7 +68,7 @@ foreach ($pack in @(
         $animationIndex=0
         foreach ($label in $animations) {
             $frames=[Collections.Generic.List[string]]::new(); $offsets=[Collections.Generic.List[string]]::new(); $starts=[Collections.Generic.List[int]]::new()
-            $vram=[int[]]::new(256); for ($tile=0; $tile -lt 256; $tile++) { $vram[$tile]=-1 }
+            $vram=[int[]](@(-1) * 256)
             $at=0; $loop=-1; $previous=-1; $states=@{}
             for ($visit=0; $visit -lt 256; $visit++) {
                 $bytes=Read-MenuRomBytes $pack $label ($at+1); $duration=[int]$bytes[$at]
@@ -91,16 +91,17 @@ foreach ($pack in @(
                 # a loop can revisit its entry with different retained tiles.
                 # Cache the complete post-upload state, not just the bytecode offset.
                 $state="$at/$previous/"+($vram -join ',')
-                if ($states.ContainsKey($state)) { $loop=$states[$state]; break }
+                if ($null -ne $states[$state]) { $loop=$states[$state]; break }
                 $states[$state]=$frames.Count
+                $base = [int]::MaxValue
                 $parts=@(foreach ($cell in $oam[$row.Oam]) {
                     $tile=$cell[2]
                     if ($tile -ge 255 -or $vram[$tile] -lt 0 -or $vram[$tile+1] -ne $vram[$tile]+1) {
                         throw "$($pack.Name): ${label}: graphics row$gfx references unresolved VRAM tile$tile."
                     }
+                    if ($vram[$tile] -lt $base) { $base = $vram[$tile] }
                     ,([int[]]@($cell[0],$cell[1],$vram[$tile],$cell[3]))
                 })
-                $base=[int]($parts | ForEach-Object { $_[2] } | Measure-Object -Minimum).Minimum
                 if (($base -band 1) -ne 0) { throw "$($pack.Name): ${label}: odd sprite source base$base." }
                 $cells=@(foreach ($cell in $parts) {
                     $relative=$cell[2]-$base
@@ -149,5 +150,5 @@ foreach ($pack in @(
         Write-GeneratedTable((Join-Path $pack.Root 'metadata/companion_native_animation.tsv'),$nativeFrames)
         Write-GeneratedTable((Join-Path $pack.Root 'metadata/companion_native_graphics.tsv'),$nativeGraphics)
     }
-    finally { [void](Invoke-AssemblySourceHost $connection 'QUIT' ''); $connection.WaitForExit(); $connection.Dispose() }
+    finally { [void](Invoke-AssemblySourceHost $connection 'QUIT' '') }
 }

@@ -135,7 +135,7 @@ Write-CutsceneGeneratedTable((Join-Path $destination 'cutscenes\maku_tree_flower
 $flowerSource = Get-ChildItem $Disassembly -Directory -Filter 'gfx*' |
     ForEach-Object { Get-ChildItem $_.FullName -Recurse -File -Filter "$flowerSprite.png" } | Select-Object -First 1
 if (-not $flowerSource) { throw "Missing Maku flower graphics $flowerSprite." }
-Copy-Item -LiteralPath $flowerSource.FullName -Destination (Join-Path $destination "gfx\$flowerSprite.png") -Force
+Copy-GeneratedAsset -LiteralPath $flowerSource.FullName -Destination (Join-Path $destination "gfx\$flowerSprite.png")
 # interactionLoadExtraGraphics follows object graphics header $04 until the
 # stop bit on $05, appending the second 16-tile sheet after the first.
 $makuGfxIndex = $interactionGraphics['135:0'].Gfx
@@ -150,8 +150,8 @@ $makuExtraSource = Get-ChildItem $Disassembly -Directory -Filter 'gfx*' |
     ForEach-Object { Get-ChildItem $_.FullName -Recurse -File -Filter "$makuExtraSprite.png" } |
     Select-Object -First 1
 if ($null -eq $makuExtraSource) { throw "Maku Tree extra sprite not found: $makuExtraSprite.png" }
-Copy-Item -LiteralPath $makuExtraSource.FullName -Destination (
-    Join-Path $destination "gfx\$makuExtraSprite.png") -Force
+Copy-GeneratedAsset -LiteralPath $makuExtraSource.FullName -Destination (
+    Join-Path $destination "gfx\$makuExtraSprite.png")
 foreach ($textId in @(0x0564, 0x0540, 0x0541)) {
     if (-not $allTexts.ContainsKey($textId)) {
         throw "Could not resolve Maku Tree cutscene text TX_$($textId.ToString('x4'))."

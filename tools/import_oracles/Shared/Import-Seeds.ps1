@@ -65,12 +65,12 @@ foreach ($pack in @(
     $connection = Start-AssemblySourceHost "$($pack.Defines);REGION_US;BUILD_VANILLA;ENABLE_US_BUGFIXES"
     try {
         $seedPath = Join-Path $Disassembly 'object_code/common/items/seeds.s'
-        $code = @((Invoke-AssemblySourceHost $connection 'NODES' $seedPath | ConvertFrom-Json) | Where-Object { $_.IsActive -and $_.Kind -eq 'Instruction' }).Code -join "`n"
+        $code = @((Invoke-AssemblySourceHost $connection 'NODES' $seedPath) | Where-Object { $_.Kind -eq 'Instruction' }).Code -join "`n"
         foreach ($guard in @('ld bc,\$ffe0\s+call objectSetSpeedZ','ld a,SPEED_c0','ld c,\$1c\s+call itemUpdateThrowingVerticallyAndCheckHazards','add \$f8\s+ld \(hl\),a\s+ld l,Item.angle\s+ld \(hl\),\$ff','call getRandomNumber_noPreserveVars\s+and \$03','ld a,BREAKABLETILESOURCE_EMBER_SEED\s+call itemTryToBreakTile')) {
             if ($code -notmatch $guard) { throw "$($pack.Name): seeds.s: native seed motion/effect contract changed ($guard)." }
         }
         if (($code -match 'ld l,Item.var34\s+ld \(hl\),\$03') -ne ($pack.Bounces -eq 3)) { throw "$($pack.Name): seeds.s: native initial bounce byte changed." }
-        $galeCode = @((Invoke-AssemblySourceHost $connection 'LABEL_NODES' "$seedPath`0galeSeedTryToWarpLink`0" | ConvertFrom-Json) | Where-Object { $_.IsActive -and $_.Kind -eq 'Instruction' }).Code -join "`n"
+        $galeCode = @((Invoke-AssemblySourceHost $connection 'LABEL_NODES' "$seedPath`0galeSeedTryToWarpLink`0") | Where-Object { $_.Kind -eq 'Instruction' }).Code -join "`n"
         $galeHelper = if ($pack.Name -eq 'ages') { 'checkLinkVulnerableAndIDZero' } else { 'checkLinkID0AndControlNormal' }
         if ($galeCode -notmatch "call $galeHelper" -or
             ($pack.Name -eq 'seasons' -and $pack.Symbols['checkLinkVulnerableAndIDZero'] -ne $pack.Symbols['checkLinkVulnerable'])) { throw "$($pack.Name): Gale's native Link identity/vulnerability helper changed." }
@@ -78,7 +78,7 @@ foreach ($pack in @(
             elseif ($galeCode -match 'ld a,\(wTilesetFlags\)\s+dec a\s+jr nz,@setSubstate3') { 0xff }
             else { throw "$($pack.Name): galeSeedTryToWarpLink: unsupported native outdoors predicate." }
         $parentPath = Join-Path $Disassembly 'object_code/common/itemParents/seedsParent.s'
-        $parent = @((Invoke-AssemblySourceHost $connection 'LABEL_NODES' "$parentPath`0parentItemCode_satchel`0" | ConvertFrom-Json) | Where-Object { $_.IsActive -and $_.Kind -eq 'Instruction' }).Code -join "`n"
+        $parent = @((Invoke-AssemblySourceHost $connection 'LABEL_NODES' "$parentPath`0parentItemCode_satchel`0") | Where-Object { $_.Kind -eq 'Instruction' }).Code -join "`n"
         foreach ($guard in @('call itemCreateChildWithID[\s\S]*jp c,clearParentItem[\s\S]*jp decNumActiveSeeds','ld a,\$03\s+ldd \(hl\),a\s+ld \(hl\),\$c0','ld hl,w1ReservedItemF\s+ld a,\$03\s+ldi \(hl\),a\s+ld \(hl\),ITEM_DUST','ld a,\(wLinkSwimmingState\)')) {
             if ($parent -notmatch $guard) { throw "$($pack.Name): seedsParent.s: Satchel allocation/consumption contract changed ($guard)." }
         }
@@ -89,7 +89,7 @@ foreach ($pack in @(
             '# rejects-underwater`trejects-raft`tsource',
             "$rejectsUnderwater`t$rejectsRaft`tobject_code/common/itemParents/seedsParent.s:parentItemCode_satchel@state0"))
         $timerPath = Join-Path $Disassembly 'code/bank0.s'
-        $timer = @((Invoke-AssemblySourceHost $connection 'LABEL_NODES' "$timerPath`0decPegasusSeedCounter`0" | ConvertFrom-Json) | Where-Object { $_.IsActive -and $_.Kind -eq 'Instruction' }).Code -join "`n"
+        $timer = @((Invoke-AssemblySourceHost $connection 'LABEL_NODES' "$timerPath`0decPegasusSeedCounter`0") | Where-Object { $_.Kind -eq 'Instruction' }).Code -join "`n"
         if ($timer -notmatch 'res 7,\(hl\)[\s\S]*ld c,\$07[\s\S]*PEGASUS_RING[\s\S]*ld c,\$0f[\s\S]*decHlRef16WithCap[\s\S]*decHlRef16WithCap[\s\S]*or b') { throw "$($pack.Name): native Pegasus decrement/pulse contract changed." }
         $data = Read-MenuRomBytes $pack 'itemData' (0x25 * 3)
         $attrs = Read-MenuRomBytes $pack 'itemAttributes' (0x25 * 4)
@@ -99,7 +99,7 @@ foreach ($pack in @(
         $speeds = Read-MenuRomBytes $pack 'updateLinkSpeed_withParam@speedTable' 8
         if (($speeds -join ',') -ne '40,0,30,20,40,45,30,60' -or ($data[(0x1a * 3)..(0x1a * 3 + 2)] -join ',') -ne '0,22,11') { throw "$($pack.Name): native Pegasus terrain speed/dust graphics changed." }
         $path = Join-Path $Disassembly "data/$($pack.Name)/objectGfxHeaders.s"
-        $headers = @((Invoke-AssemblySourceHost $connection 'MACRO_INVOCATIONS' "$path`0objectGfxHeaderTable`0m_ObjectGfxHeader" | ConvertFrom-Json) | Where-Object IsActive)
+        $headers = @(Invoke-AssemblySourceHost $connection 'MACRO_INVOCATIONS' "$path`0objectGfxHeaderTable`0m_ObjectGfxHeader")
         $gfx = Read-MenuRomBytes $pack 'objectGfxHeaderTable' (($pack.Gfx + 1) * 3)
         if ($headers[$pack.Gfx].Operands.Count -ne 1 -or $headers[$pack.Gfx].Operands[0] -ne 'spr_common_items' -or
             ($gfx[$pack.Gfx * 3] -band 0x3f) -ne [int][Math]::Floor($pack.Symbols['spr_common_items'] / 0x4000) -or
@@ -154,15 +154,15 @@ foreach ($pack in @(
         $burnAnimation = Read-NativeItemAnimation $pack $partAnimations[0] $partOam 'loop'
         if ($burnAnimation.Split('|').Count -ne 6 -or $burnAnimation -notmatch '~3$') { throw "$($pack.Name): PART_BURNING_ENEMY `$12 native fallthrough/loop changed." }
         $path = Join-Path $Disassembly 'object_code/common/parts/flame.s'
-        $burnCode = @((Invoke-AssemblySourceHost $connection 'NODES' $path | ConvertFrom-Json) | Where-Object { $_.IsActive -and $_.Kind -eq 'Instruction' }).Code -join "`n"
+        $burnCode = @((Invoke-AssemblySourceHost $connection 'NODES' $path) | Where-Object { $_.Kind -eq 'Instruction' }).Code -join "`n"
         if ($burnCode -notmatch 'Object.id[\s\S]*cp \(hl\)[\s\S]*jr nz,@delete[\s\S]*ld c,\$10[\s\S]*objectUpdateSpeedZAndBounce[\s\S]*ld \(hl\),59[\s\S]*Enemy.health[\s\S]*ld \(hl\),\$01') { throw "$($pack.Name): flame.s: native burning target/gravity/counter/health contract changed." }
         Write-GeneratedTable((Join-Path $pack.Root 'effects/burning_enemy.tsv'),@(
             '# sprite`ttile-base`tpalette`tframes`tgravity`tanimation`tsource',
             "spr_common_sprites`t$([int]$partData[0x12 * 8 + 5])`t$($partData[0x12 * 8 + 6] -band 7)`t59`t16`t$burnAnimation`tobject_code/common/parts/flame.s:partCode12;data/$($pack.Name)/partAnimations.s:part12Animations/$partOamAlias"))
         foreach ($sprite in @('spr_common_items','spr_common_sprites')) {
             $spriteSource = Find-ImportSpriteSource $sprite $pack.Name
-            Copy-Item -LiteralPath $spriteSource.FullName -Destination (Join-Path $pack.Root "gfx/$sprite.png") -Force
+            Copy-GeneratedAsset -LiteralPath $spriteSource.FullName -Destination (Join-Path $pack.Root "gfx/$sprite.png")
         }
     }
-    finally { [void](Invoke-AssemblySourceHost $connection 'QUIT' ''); $connection.WaitForExit(); $connection.Dispose() }
+    finally { [void](Invoke-AssemblySourceHost $connection 'QUIT' '') }
 }

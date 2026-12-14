@@ -9,14 +9,14 @@ foreach ($pack in @(
         $rows = [Collections.Generic.List[string]]::new()
         $rows.Add('# id`tsubid`tsprites`ttile-base`tpalette`tsource-grayscale-inverted`tradius-y`tradius-x`tdamage-quarters`thealth`tanimations-base64`traw-damage')
         $dataPath = Join-Path $Disassembly "data/$($pack.Name)/enemyData.s"
-        $dataRows = @((Invoke-AssemblySourceHost $connection 'MACRO_INVOCATIONS' "$dataPath`0enemyData`0m_EnemyData" | ConvertFrom-Json) | Where-Object IsActive)
-        $extraRows = @((Invoke-AssemblySourceHost $connection 'DATA_DIRECTIVES' "$dataPath`0extraEnemyData`0.db" | ConvertFrom-Json) | Where-Object IsActive)
+        $dataRows = @(Invoke-AssemblySourceHost $connection 'MACRO_INVOCATIONS' "$dataPath`0enemyData`0m_EnemyData")
+        $extraRows = @(Invoke-AssemblySourceHost $connection 'DATA_DIRECTIVES' "$dataPath`0extraEnemyData`0.db")
         if ($dataRows.Count -ne 128 -or $extraRows.Count -eq 0 -or @($extraRows | Where-Object { $_.Operands.Count -ne 4 }).Count -ne 0) {
             throw "$($pack.Name): invalid native enemy property-table extent."
         }
         $extra = Read-MenuRomBytes $pack 'extraEnemyData' ($extraRows.Count * 4)
         $gfxPath = Join-Path $Disassembly "data/$($pack.Name)/objectGfxHeaders.s"
-        $gfxRows = @((Invoke-AssemblySourceHost $connection 'MACRO_INVOCATIONS' "$gfxPath`0objectGfxHeaderTable`0m_ObjectGfxHeader" | ConvertFrom-Json) | Where-Object IsActive)
+        $gfxRows = @(Invoke-AssemblySourceHost $connection 'MACRO_INVOCATIONS' "$gfxPath`0objectGfxHeaderTable`0m_ObjectGfxHeader")
         $specs=@(@(0x10,@(0,1,2,3)),@(0x51,$(if ($pack.Name -eq 'seasons') {@(1,2,3)} else {@(2,3)})),@(0x2d,@(0)),@(0x16,@(0)),@(0x0a,@(0)),@(0x0c,$(if ($pack.Name -eq 'seasons') {@(0,1,2)} else {@(0,1)})),@(0x20,@(0,1)),@(0x22,@(0,1)),@(0x17,@(0,1,2)),@(0x34,@(0,1)),@(0x43,@(0)),@(0x08,@(0)))
         $specs+=,@(0x0e,$(if($pack.Name -eq 'seasons'){@(0,1,2,3,5)}else{@(0,1,5)}))
         $specs += ,@(0x14,@(0))
@@ -60,6 +60,7 @@ foreach ($pack in @(
         if ($pack.Name -eq 'seasons') { $specs+=,@(0x71,@(0)); $specs+=,@(0x13,@(0)); $specs+=,@(0x23,@(0)); $specs+=,@(0x4d,@(0)); $specs+=,@(0x2a,@(2,3)) }
         if ($pack.Name -eq 'seasons') { $specs+=,@(0x79,@(0));$specs+=,@(0x54,@(0));$specs+=,@(0x5f,@(0));$specs+=,@(0x31,@(0));$specs+=,@(0x70,@(0,1));$specs+=,@(0x78,@(0,1,2,3)) }
         if ($pack.Name -eq 'seasons') { $specs+=,@(0x2e,@(0)); $specs+=,@(0x2f,@(0)) }
+        $subidLabels = $pack.Symbols.Keys -match '^enemy[0-9a-f]{2}SubidData$'
         foreach ($spec in $specs) {
             $id = $spec[0]; $hex = $id.ToString('x2'); $at = $id * 4
             $nativeRow = $dataRows[$id]
@@ -77,10 +78,10 @@ foreach ($pack in @(
                     throw "$($pack.Name): ENEMY `$$hex subid pointer differs from configured source."
                 }
                 $sourceRows = @()
-                foreach ($alias in @($pack.Symbols.Keys | Where-Object { $_ -match '^enemy[0-9a-f]{2}SubidData$' -and $pack.Symbols[$_] -eq $pack.Symbols[$label] })) {
-                    $sourceRows = @((Invoke-AssemblySourceHost $connection 'MACRO_INVOCATIONS' "$dataPath`0$alias`0m_EnemySubidData" | ConvertFrom-Json) | Where-Object IsActive)
+                foreach ($alias in @($subidLabels | Where-Object { $pack.Symbols[$_] -eq $pack.Symbols[$label] })) {
+                    $sourceRows = @(Invoke-AssemblySourceHost $connection 'MACRO_INVOCATIONS' "$dataPath`0$alias`0m_EnemySubidData")
                     if ($sourceRows.Count -eq 0) { continue }
-                    $ends = @((Invoke-AssemblySourceHost $connection 'MACRO_INVOCATIONS' "$dataPath`0$alias`0m_EnemySubidDataEnd" | ConvertFrom-Json) | Where-Object IsActive)
+                    $ends = @(Invoke-AssemblySourceHost $connection 'MACRO_INVOCATIONS' "$dataPath`0$alias`0m_EnemySubidDataEnd")
                     if ($ends.Count -eq 0) { throw "$($pack.Name): ${label}: aliased subid rows require a native terminator." }
                     # unlabelled unused tables may follow the first terminator.
                     $endLine = ($ends | Sort-Object Line | Select-Object -First 1).Line
@@ -211,7 +212,7 @@ foreach ($pack in @(
             }
             foreach($sheet in $sprites) {
                 if((Get-ImportSpriteSourceGrayscaleInverted $sheet) -ne $inverted) {throw "$sheet uses a different grayscale convention within ENEMY`$$hex."}
-                Copy-Item -LiteralPath (Find-ImportSpriteSource $sheet).FullName -Destination (Join-Path $pack.Root "gfx/$sheet.png") -Force
+                Copy-GeneratedAsset -LiteralPath (Find-ImportSpriteSource $sheet).FullName -Destination (Join-Path $pack.Root "gfx/$sheet.png")
             }
         }
         if ($pack.Name -eq 'ages') {
@@ -242,5 +243,5 @@ foreach ($pack in @(
         Write-GeneratedTable((Join-Path $pack.Root 'metadata/stalfos_behavior.tsv'),$stalfosRows)
 
     }
-    finally { [void](Invoke-AssemblySourceHost $connection 'QUIT' ''); $connection.WaitForExit(); $connection.Dispose() }
+    finally { [void](Invoke-AssemblySourceHost $connection 'QUIT' '') }
 }

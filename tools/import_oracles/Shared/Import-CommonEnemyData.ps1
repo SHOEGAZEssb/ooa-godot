@@ -1,25 +1,25 @@
 # resolve native pointer streams; common handlers do not borrow another pack's IDs.
 function Read-NativeObjectPointerLabels($pack, [string]$path, [string]$label, $sourceHost) {
-    $nodes = @((Invoke-AssemblySourceHost $sourceHost 'DATA_DIRECTIVES' "$path`0$label`0.dw" | ConvertFrom-Json) | Where-Object IsActive)
+    $nodes = @(Invoke-AssemblySourceHost $sourceHost 'DATA_DIRECTIVES' "$path`0$label`0.dw")
     if ($nodes.Count -eq 0) {
         # consecutive native labels can alias one pointer table. Resolve the
         # configured source alias at the same compiled address before reading.
-        $aliases = @((Invoke-AssemblySourceHost $sourceHost 'NODES' $path | ConvertFrom-Json) | Where-Object {
-            $_.IsActive -and $_.Kind -eq 'Label' -and $_.Name -ne $label -and
+        $aliases = @((Invoke-AssemblySourceHost $sourceHost 'NODES' $path) | Where-Object {
+            $_.Kind -eq 'Label' -and $_.Name -ne $label -and
             $pack.Symbols.ContainsKey($_.Name) -and $pack.Symbols[$_.Name] -eq $pack.Symbols[$label]
         })
         foreach ($alias in $aliases) {
-            $nodes = @((Invoke-AssemblySourceHost $sourceHost 'DATA_DIRECTIVES' "$path`0$($alias.Name)`0.dw" | ConvertFrom-Json) | Where-Object IsActive)
+            $nodes = @(Invoke-AssemblySourceHost $sourceHost 'DATA_DIRECTIVES' "$path`0$($alias.Name)`0.dw")
             if ($nodes.Count -gt 0) { break }
         }
         if ($nodes.Count -eq 0) { throw "$($pack.Name): ${path}:${label}: empty native pointer stream, including configured aliases." }
     }
     $bytes = Read-MenuRomBytes $pack $label ($nodes.Count * 2)
-    $labels = foreach ($node in $nodes) {
+    $labels = for ($index = 0; $index -lt $nodes.Count; $index++) {
+        $node = $nodes[$index]
         if ($node.Operands.Count -ne 1) { throw "${path}:${label}: unsupported pointer row." }
         $target = $node.Operands[0]
-        $index = [Array]::IndexOf($nodes,$node)
-        if (-not $pack.Symbols.ContainsKey($target) -or
+        if ($null -eq $pack.Symbols[$target] -or
             [BitConverter]::ToUInt16($bytes,$index * 2) -ne (($pack.Symbols[$target] -band 0x3fff) + 0x4000)) { throw "$($pack.Name): ${label}: unresolved native pointer $target." }
         $target
     }
@@ -56,7 +56,7 @@ function Read-NativeEnemyAnimation($pack, [string]$label, [string[]]$oamLabels, 
         $count = [int](Read-MenuRomBytes $pack $oamLabel 1)[0]
         if ($count -lt 1 -or $count -gt 40) { throw "$($pack.Name): ${oamLabel}: OAM extent exceeds the native forty-sprite buffer." }
         $oam = Read-MenuRomBytes $pack $oamLabel (1 + 4 * $count)
-        $cells = @(for ($cell = 0; $cell -lt $count; $cell++) { @($oam[(1 + $cell * 4)..(4 + $cell * 4)] | ForEach-Object { [int]$_ }) -join ',' }) -join ';'
+        $cells = @(for ($cell = 0; $cell -lt $count; $cell++) { ($oam[(1 + $cell * 4)..(4 + $cell * 4)]) -join ',' }) -join ';'
         $metadata = if ($parameter -eq 0) { "$duration" } else { "$duration,$parameter" }
         $starts.Add($offset); $frames.Add("$metadata@$cells"); $durations.Add($duration)
         if (($stopAfterParameterFF -and $parameter -eq 0xff) -or $parameter -eq $stopAfterParameter) {
@@ -81,7 +81,7 @@ foreach ($pack in @(
         $at = ($pack.Mode -band 0x7f) * 32
         if (($collision[($at + 4)..($at + 6)] -join ',') -ne '8,9,9') { throw "$($pack.Name): native Keese sword responses changed." }
         $gfxPath = Join-Path $Disassembly "data/$($pack.Name)/objectGfxHeaders.s"
-        $gfx = @((Invoke-AssemblySourceHost $connection 'MACRO_INVOCATIONS' "$gfxPath`0objectGfxHeaderTable`0m_ObjectGfxHeader" | ConvertFrom-Json) | Where-Object IsActive)[$pack.Gfx]
+        $gfx = @(Invoke-AssemblySourceHost $connection 'MACRO_INVOCATIONS' "$gfxPath`0objectGfxHeaderTable`0m_ObjectGfxHeader")[$pack.Gfx]
         if ($gfx.Operands.Count -ne 1 -or $gfx.Operands[0] -ne 'spr_keese_firekeese_unknownbeams') { throw "$($pack.Name): native Keese graphics header changed." }
         $sprite = $gfx.Operands[0]
         $headers = Read-MenuRomBytes $pack 'objectGfxHeaderTable' (($pack.Gfx + 1) * 3)
@@ -100,13 +100,13 @@ foreach ($pack in @(
         foreach ($subid in @('00','01')) { $rows.Add("32`t$subid`t$sprite`t0`t0`t4`t6`t2`t1`t$($idle.Encoded)`t$($flight.Encoded)`tfc") }
         Write-GeneratedTable((Join-Path $pack.Root 'objects/keese.tsv'),$rows)
         $sourceSprite = Find-ImportSpriteSource $sprite
-        Copy-Item -LiteralPath $sourceSprite.FullName -Destination (Join-Path $pack.Root "gfx/$sprite.png") -Force
+        Copy-GeneratedAsset -LiteralPath $sourceSprite.FullName -Destination (Join-Path $pack.Root "gfx/$sprite.png")
 
         $speeds = Read-MenuRomBytes $pack 'keese_updateDeceleration@speeds' 8
         $masks = Read-MenuRomBytes $pack 'keese_updateDeceleration@bits' 8
         if (($speeds -join ',') -ne '30,20,10,10,5,5,5,5' -or ($masks -join ',') -ne '0,0,1,1,3,3,7,0') { throw "$($pack.Name): native Keese deceleration tables changed." }
         $codePath = Join-Path $Disassembly 'object_code/common/enemies/keese.s'
-        $code = (@((Invoke-AssemblySourceHost $connection 'NODES' $codePath | ConvertFrom-Json) | Where-Object { $_.IsActive -and $_.Kind -eq 'Instruction' } | ForEach-Object Code) -join "`n")
+        $code = (@((Invoke-AssemblySourceHost $connection 'NODES' $codePath) | Where-Object { $_.Kind -eq 'Instruction' } | ForEach-Object Code) -join "`n")
         foreach ($guard in @('ld bc,\$1f3f','ld \(hl\),SPEED_c0','ld a,\$c0','cp \$68','ld a,\$7f','and \$7f','add \$20','ld c,\$31','ld \(hl\),SPEED_100','ld \(hl\),12','ld \(hl\),\$20','ld \(hl\),\$02','and \$03','call getRandomNumber_noPreserveVars')) {
             if ($code -notmatch $guard) { throw "$($pack.Name): native Keese state operand changed ($guard)." }
         }
@@ -119,7 +119,7 @@ foreach ($pack in @(
             $entry[0] -ne 0xcd -or $entry[3] -ne 0xcd -or $entry[6] -ne 0xc3) {
             throw "$($pack.Name): native Keese state-zero jump-table accumulator contract changed."
         }
-        $entryInstructions = @((Invoke-AssemblySourceHost $connection 'LABEL_NODES' "$codePath`0keese_state_uninitialized`0" | ConvertFrom-Json) | Where-Object { $_.IsActive -and $_.Kind -eq 'Instruction' })
+        $entryInstructions = @((Invoke-AssemblySourceHost $connection 'LABEL_NODES' "$codePath`0keese_state_uninitialized`0") | Where-Object { $_.Kind -eq 'Instruction' })
         if (($entryInstructions.Code -join "`n") -cne "call ecom_setSpeedAndState8`ncall keese_initializeSubid`njp objectSetVisible82") {
             throw "$($pack.Name): Keese state zero no longer passes rst_jumpTable's accumulator to speed."
         }
@@ -187,6 +187,6 @@ foreach ($pack in @(
         if (($part[16..23] -join ',') -ne '0,0,0,0,64,12,10,0') { throw "$($pack.Name): native PART_ENEMY_DESTROYED graphics data changed." }
         Write-GeneratedTable((Join-Path $pack.Root 'effects/enemy_death_puff.tsv'),@("# tile-base`tpalette-a`tpalette-b`tnormal-animation`thigh-knockback-animation","12`t2`t3`t$($normal.Encoded)`t$($high.Encoded)"))
     }
-    finally { [void](Invoke-AssemblySourceHost $connection 'QUIT' ''); $connection.WaitForExit(); $connection.Dispose() }
+    finally { [void](Invoke-AssemblySourceHost $connection 'QUIT' '') }
 }
 Write-GeneratedTable((Join-Path (Split-Path $destination -Parent) 'common/metadata/keese_behavior.tsv'),$commonKeeseRows)

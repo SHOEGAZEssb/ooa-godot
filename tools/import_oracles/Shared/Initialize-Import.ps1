@@ -7,20 +7,22 @@ $destination = Join-Path $assetRoot 'ages'
 $previewDestination = Join-Path $assetRoot 'seasons/preview'
 
 $spriteSourceIndex = @{}
-function Find-ImportSpriteSource([string]$name, [ValidateSet('', 'ages', 'seasons')][string]$game = '') {
-    if ($spriteSourceIndex.Count -eq 0) {
-        foreach ($directory in Get-ChildItem $Disassembly -Directory -Filter 'gfx*') {
-            foreach ($source in Get-ChildItem $directory.FullName -Recurse -File -Filter '*.png') {
-                if (-not $spriteSourceIndex.ContainsKey($source.BaseName)) {
-                    $spriteSourceIndex[$source.BaseName] = $source
-                }
-                $segments = [IO.Path]::GetRelativePath($Disassembly, $source.FullName) -split '[\\/]'
-                $pack = if ($segments -contains 'ages') { 'ages' } elseif ($segments -contains 'seasons') { 'seasons' } else { 'common' }
-                $key = "$pack/$($source.BaseName)"
-                if (-not $spriteSourceIndex.ContainsKey($key)) { $spriteSourceIndex[$key] = $source }
+function Initialize-ImportSpriteIndex {
+    foreach ($directory in Get-ChildItem $Disassembly -Directory -Filter 'gfx*') {
+        foreach ($source in Get-ChildItem $directory.FullName -Recurse -File -Filter '*.png') {
+            if (-not $spriteSourceIndex.ContainsKey($source.BaseName)) {
+                $spriteSourceIndex[$source.BaseName] = $source
             }
+            $segments = [IO.Path]::GetRelativePath($Disassembly, $source.FullName) -split '[\\/]'
+            $pack = if ($segments -contains 'ages') { 'ages' } elseif ($segments -contains 'seasons') { 'seasons' } else { 'common' }
+            $key = "$pack/$($source.BaseName)"
+            if (-not $spriteSourceIndex.ContainsKey($key)) { $spriteSourceIndex[$key] = $source }
         }
     }
+}
+
+function Find-ImportSpriteSource([string]$name, [ValidateSet('', 'ages', 'seasons')][string]$game = '') {
+    if ($spriteSourceIndex.Count -eq 0) { Initialize-ImportSpriteIndex }
     $key = if ($game -eq '') { $name } elseif ($spriteSourceIndex.ContainsKey("$game/$name")) { "$game/$name" } else { "common/$name" }
     if (-not $spriteSourceIndex.ContainsKey($key)) { throw "Sprite not found: $game/$name.png" }
     return $spriteSourceIndex[$key]
@@ -65,7 +67,10 @@ if (-not (Test-Path -LiteralPath $importerHost -PathType Leaf)) {
     throw "Importer source host build did not produce: $importerHost"
 }
 
-function Start-AssemblySourceHost([string]$symbols = $assemblySymbols) {
+function Start-AssemblySourceHost([string]$symbols = $assemblySymbols, [switch]$Coordinator) {
+    # The coordinator owns the output lock and runs on the target .NET runtime.
+    # Secondary clients use the same parsed repository for identical symbol sets.
+    if (!$Coordinator -and $null -ne $workspace) { return $symbols }
     $start = [Diagnostics.ProcessStartInfo]::new()
     $start.FileName = 'dotnet'
     $start.Arguments = "`"$importerHost`" serve"
@@ -95,10 +100,34 @@ function Start-AssemblySourceHost([string]$symbols = $assemblySymbols) {
 }
 
 function Invoke-AssemblySourceHost(
-    [Diagnostics.Process]$HostProcess,
+    $HostProcess,
     [string]$Command,
     [string]$Payload = ''
 ) {
+    $query = $Command -in @('NODES','LABEL_NODES','LABELS','DATA_DIRECTIVES','MACRO_INVOCATIONS','INSTRUCTIONS','CONSTANTS')
+    if ($null -ne $workspace) {
+        $symbols = if ($HostProcess -is [string]) { $HostProcess } else { $assemblySymbols }
+        if ($query) { return $workspace.Nodes($symbols, $Command, $Payload) }
+        switch ($Command) {
+            'TEXT' { return $workspace.Text($symbols, $Payload) }
+            'LABEL' { $fields = $Payload.Split([char]0); return $workspace.Label($symbols, $fields[0], $fields[1]) }
+            'ASSERT' { return $workspace.AssertReadOnce() }
+            'QUIT' { if ($HostProcess -is [string]) { return } }
+        }
+    }
+    # The legacy JSON transport and coordinator both use paired request/reply lines.
+    [Threading.Monitor]::Enter($HostProcess)
+    try { $value = Send-AssemblyRequest $HostProcess $Command $Payload }
+    finally { [Threading.Monitor]::Exit($HostProcess) }
+    if ($query) { return ($value | ConvertFrom-Json) | Where-Object IsActive }
+    if ($Command -eq 'QUIT' -and $HostProcess -ne $assemblySourceHost) {
+        $HostProcess.WaitForExit()
+        $HostProcess.Dispose()
+    }
+    return $value
+}
+
+function Send-AssemblyRequest($HostProcess, $Command, $Payload) {
     if ($HostProcess.HasExited) {
         throw "Importer source host exited with code $($HostProcess.ExitCode): " +
             $HostProcess.StandardError.ReadToEnd()
@@ -139,7 +168,16 @@ if ($hash -ne $cleanUsHash) {
     throw "ROM hash $hash is not the supported clean US Oracle of Ages hash $cleanUsHash."
 }
 
-$assemblySourceHost = Start-AssemblySourceHost
+$stageOrdinal = 0
+$workspace = $null
+# Load from bytes so an interactive PowerShell session never locks the next build.
+# Windows PowerShell and older pwsh versions use the source host's JSON transport.
+if ([Environment]::Version.Major -ge 10) {
+    $assembly = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes($importerHost))
+    $workspace = [Activator]::CreateInstance($assembly.GetType('Oracles.Importer.ImportWorkspace', $true),
+        [object[]]@((Resolve-Path -LiteralPath $Disassembly).Path))
+}
+$assemblySourceHost = Start-AssemblySourceHost -Coordinator
 $assemblyTextCache = @{}
 # resolve tracked text by reference identity without scanning large source strings.
 $assemblyTextPaths = [Runtime.CompilerServices.ConditionalWeakTable[string,string]]::new()
@@ -154,12 +192,14 @@ function Find-AssemblySourceLine(
     [string]$path, [int]$start, [int]$end, [string]$pattern, [int]$occurrence = 0
 ) {
     $fullPath = Resolve-ImportReadPath $path
+    if ($null -ne $workspace) { return $workspace.FindLine($assemblySymbols, $fullPath, $start, $end, $pattern, $occurrence) }
     return [int](Invoke-AssemblySourceHost $assemblySourceHost 'SOURCE_LINE' (
         "$fullPath`0$start`0$end`0$pattern`0$occurrence"))
 }
 
 function Read-AssemblyNodeRange([string]$path, [int]$start, [int]$end) {
     $fullPath = Resolve-ImportReadPath $path
+    if ($null -ne $workspace) { return $workspace.Range($assemblySymbols, $fullPath, $start, $end) }
     $json = Invoke-AssemblySourceHost $assemblySourceHost 'NODE_RANGE' "$fullPath`0$start`0$end"
     return @($json | ConvertFrom-Json)
 }
@@ -178,7 +218,8 @@ function Read-ImportText([string]$path) {
             $assemblyTextCache[$fullPath] = Invoke-AssemblySourceHost `
                 $assemblySourceHost 'TEXT' $fullPath
             $existingPath = $null
-            if (-not $assemblyTextPaths.TryGetValue($assemblyTextCache[$fullPath], [ref]$existingPath)) {
+            if ($null -ne $workspace) { [void]$assemblyTextPaths.TryAdd($assemblyTextCache[$fullPath], $fullPath) }
+            elseif (-not $assemblyTextPaths.TryGetValue($assemblyTextCache[$fullPath], [ref]$existingPath)) {
                 $assemblyTextPaths.Add($assemblyTextCache[$fullPath], $fullPath)
             }
         }
@@ -276,10 +317,8 @@ function Read-AssemblyNodeQuery(
     }
     $key = "$command`0$fullPath`0$label`0$name"
     if (-not $assemblyNodeCache.ContainsKey($key)) {
-        $json = Invoke-AssemblySourceHost `
-            $assemblySourceHost $command "$fullPath`0$label`0$name"
-        $parsed = $json | ConvertFrom-Json
-        $assemblyNodeCache[$key] = [object[]]@($parsed | Where-Object IsActive)
+        $assemblyNodeCache[$key] = @(Invoke-AssemblySourceHost `
+            $assemblySourceHost $command "$fullPath`0$label`0$name")
     }
     return @($assemblyNodeCache[$key])
 }
@@ -343,17 +382,15 @@ function Get-AssemblyLabelBody([string]$source, [string]$label) {
 }
 
 function Convert-AssemblyInteger([string]$value) {
+    # Use PowerShell's native numeric conversion on the common literal forms.
+    if ($value -match '^\$[0-9a-f]{1,4}$') { return [int]($value -replace '^\$', '0x') }
     $trimmed = $value.Trim()
     if ($trimmed -match '^(?<sign>-?)\$(?<value>[0-9a-f]+)$') {
         $number = [Convert]::ToInt32($Matches['value'], 16)
         return $(if ($Matches['sign']) { -$number } else { $number })
     }
-    if ($trimmed -match '^%(?<value>[01]+)$') {
-        return [Convert]::ToInt32($Matches['value'], 2)
-    }
-    if ($trimmed -match '^-?[0-9]+$') {
-        return [Convert]::ToInt32($trimmed, 10)
-    }
+    if ($trimmed -match '^%(?<value>[01]+)$') { return [Convert]::ToInt32($Matches['value'], 2) }
+    if ($trimmed -match '^-?[0-9]+$') { return [Convert]::ToInt32($trimmed, 10) }
     throw "Assembly operand is not an integer literal: '$value'."
 }
 
@@ -371,7 +408,19 @@ function Read-AssemblyLiteralValues(
     return @($values)
 }
 
+function Convert-AssemblyOamCell($node) {
+    $parts = $node.LiteralBytes
+    if ($null -eq $parts -or $parts.Count -ne 4) {
+        $parts = foreach ($operand in $node.Operands[0..3]) { Convert-AssemblyInteger $operand }
+    }
+    return $parts -join ','
+}
+
 function Convert-AssemblyAnimationFrame($node) {
+    $bytes = $node.LiteralBytes
+    if ($null -ne $bytes) {
+        return @{ Duration = $bytes[0]; PointerOffset = $bytes[1]; Parameter = $bytes[2] }
+    }
     return @{
         Duration = Convert-AssemblyInteger $node.Operands[0]
         PointerOffset = Convert-AssemblyInteger $node.Operands[1]
@@ -390,17 +439,21 @@ function Read-AssemblyAnimationDefinitions(
         return $assemblyAnimationCache[$cacheKey]
     }
     $nodes = @(Read-AssemblyNodes $path)
-    $labels = @($nodes | Where-Object {
-        $_.Kind -eq 'Label' -and $_.Name -match "^$labelPattern`$"
-    })
-    $frameNodes = @($nodes | Where-Object {
-        $_.Kind -eq 'Data' -and $_.Name -ieq '.db' -and
-        $_.Operands.Count -ge 3
-    })
-    $loopNodes = @($nodes | Where-Object {
-        $_.Kind -eq 'MacroInvocation' -and $_.Name -eq 'm_AnimationLoop'
-    })
-    $terminalNodes = @($frameNodes | Where-Object { $_.Operands[2] -ieq '$ff' })
+    $labels = [Collections.Generic.List[object]]::new()
+    $frameNodes = [Collections.Generic.List[object]]::new()
+    $loopNodes = [Collections.Generic.List[object]]::new()
+    $terminalNodes = [Collections.Generic.List[object]]::new()
+    $labelRegex = "^$labelPattern`$"
+    foreach ($node in $nodes) {
+        if ($node.Kind -eq 'Label' -and $node.Name -match $labelRegex) {
+            $labels.Add($node)
+        } elseif ($node.Kind -eq 'Data' -and $node.Name -ieq '.db' -and $node.Operands.Count -ge 3) {
+            $frameNodes.Add($node)
+            if ($node.Operands[2] -ieq '$ff') { $terminalNodes.Add($node) }
+        } elseif ($node.Kind -eq 'MacroInvocation' -and $node.Name -eq 'm_AnimationLoop') {
+            $loopNodes.Add($node)
+        }
+    }
     $labelsByName = @{}
     $frameIndexByLabel = @{}
     $frameIndex = 0
@@ -498,25 +551,20 @@ function Write-GeneratedTable([object[]]$arguments) {
             "$($MyInvocation.ScriptName):$($MyInvocation.ScriptLineNumber)."
     }
     $path = [string]$arguments[0]
-    $rows = [Collections.Generic.List[string]]::new()
-    foreach ($value in $arguments[1..($arguments.Count - 1)]) {
-        foreach ($row in $value) {
-            $rows.Add([string]$row)
-        }
-    }
-    $parent = Split-Path $path -Parent
-    if (-not [string]::IsNullOrEmpty($parent)) {
-        [IO.Directory]::CreateDirectory($parent) | Out-Null
-    }
-    [IO.File]::WriteAllText(
-        $path,
-        $(if ($rows.Count -eq 0) { '' } else { ($rows -join "`n") + "`n" }),
-        [Text.UTF8Encoding]::new($false))
+    $rows = @(foreach ($value in $arguments[1..($arguments.Count - 1)]) {
+        foreach ($row in $value) { [string]$row }
+    })
+    $text = if ($rows.Count -eq 0) { '' } else { ($rows -join "`n") + "`n" }
+    Write-AssetBytes $path ([Text.Encoding]::UTF8.GetBytes($text))
 }
 
 function Write-GeneratedGrayscalePng(
     [string]$path, [int]$width, [int]$height, [byte[]]$pixels
 ) {
+    if ($null -ne $workspace) {
+        $workspace.WritePng($stageOrdinal, $path, $width, $height, $pixels)
+        return
+    }
     [void](Invoke-AssemblySourceHost $assemblySourceHost 'PNG_GRAYSCALE' (
         "$path`0$width`0$height`0$([Convert]::ToBase64String($pixels))"))
 }
@@ -538,10 +586,18 @@ function Write-GeneratedBytes([object[]]$arguments) {
             }
         }
     }
-    $parent = Split-Path $path -Parent
-    if (-not [string]::IsNullOrEmpty($parent)) {
-        [IO.Directory]::CreateDirectory($parent) | Out-Null
-    }
+    Write-AssetBytes $path $bytes
+}
+
+function Write-GeneratedBatch([Collections.Generic.Dictionary[string,byte[]]]$files) {
+    if ($null -ne $workspace) { $workspace.WriteBatch($stageOrdinal, $files); return }
+    foreach ($entry in $files.GetEnumerator()) { Write-AssetBytes $entry.Key $entry.Value }
+}
+
+function Write-AssetBytes([string]$path, [byte[]]$bytes) {
+    if ($null -ne $workspace) { $workspace.Write($stageOrdinal, $path, $bytes); return }
+    $parent = [IO.Path]::GetDirectoryName($path)
+    if ($parent -and ![IO.Directory]::Exists($parent)) { [void][IO.Directory]::CreateDirectory($parent) }
     [IO.File]::WriteAllBytes($path, $bytes)
 }
 
@@ -582,11 +638,18 @@ function Read-AssemblyDwTables(
 
 function Copy-GeneratedFile([string]$relativeSource, [string]$relativeDestination,
         [string]$outputRoot = $destination) {
-    $source = Join-Path $Disassembly $relativeSource
-    $target = Join-Path $outputRoot $relativeDestination
+    $source = [IO.Path]::Combine($Disassembly, ($relativeSource -replace '\\', '/'))
+    $target = [IO.Path]::Combine($outputRoot, ($relativeDestination -replace '\\', '/'))
+    Copy-GeneratedAsset $source $target
+}
+
+function Copy-GeneratedAsset([string]$literalPath, [string]$destination) {
+    $source = $literalPath
+    $target = $destination
     if (-not [IO.File]::Exists($source)) {
         throw "Disassembly asset not found: $source"
     }
+    if ($null -ne $workspace) { $workspace.Write($stageOrdinal, $target, [IO.File]::ReadAllBytes($source)); return }
     [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($target))
     if ([IO.File]::Exists($target)) {
         $attributes = [IO.File]::GetAttributes($target)

@@ -56,7 +56,7 @@ foreach ($id in @(0xe2,0x7e)) {
     if (($id -eq 0xe2 -and ($gfx -ne 0x72 -or $tile -ne 0x1e -or $flags -ne 4)) -or
         ($id -eq 0x7e -and ($gfx -ne 0 -or $tile -ne 0x16 -or $flags -ne 0xa0))) { throw "Seasons INTERAC`$$($id.ToString('x2')) graphics contract changed." }
     $animation=Resolve-InteractionPresentation $presentation $id ($flags -band 15)
-    Copy-Item -LiteralPath (Find-ImportSpriteSource $sprite).FullName -Destination (Join-Path $pack.Root "gfx/$sprite.png") -Force
+    Copy-GeneratedAsset -LiteralPath (Find-ImportSpriteSource $sprite).FullName -Destination (Join-Path $pack.Root "gfx/$sprite.png")
     if ($id -eq 0xe2) {
         for ($direction=0;$direction -lt 8;$direction++) {
             $visuals+="eye`t$direction`t$sprite`t$tile`t0`t$animation`t$($offsets[$direction*2])`t$($offsets[$direction*2+1])"

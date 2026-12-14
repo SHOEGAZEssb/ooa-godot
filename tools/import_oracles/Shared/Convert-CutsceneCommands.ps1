@@ -31,7 +31,7 @@ function ConvertTo-NpcProgramRows {
         $name = $fields[0]
         if (-not $programs.Contains($name)) { $programs[$name] = [Collections.Generic.List[object]]::new() }
         $programs[$name].Add([pscustomobject]@{ Path=$(if($fields.Length -gt 7){$fields[7]}else{$name}); Script=$name; Label=$fields[1]; Line=[int]$fields[3]
-            Opcode=$fields[4]; Operands=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($fields[5])); JumpTargets=$fields[6] })
+            Index=0; Opcode=$fields[4]; Operands=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($fields[5])); JumpTargets=$fields[6] })
     }
     $result = [Collections.Generic.List[string]]::new()
     $result.Add($cutsceneCommandHeader)
@@ -45,12 +45,12 @@ function ConvertTo-NpcProgramRows {
                 $expanded.Add([pscustomobject]@{ Path=$command.Path; Script=$command.Script; Label=$command.Label
                     Line=$command.Line; Index=$expanded.Count; Opcode='entergenericnpc'; Operands=''; JumpTargets='' })
             } else {
-                $command | Add-Member Index $expanded.Count
+                $command.Index = $expanded.Count
                 $expanded.Add($command)
             }
         }
         $targets = @{}
-        foreach ($c in $expanded) { if (-not $targets.ContainsKey($c.Label)) { $targets[$c.Label]=$c.Index } }
+        foreach ($c in $expanded) { if ($null -eq $targets[$c.Label]) { $targets[$c.Label]=$c.Index } }
         $bindings = @{}
         foreach ($c in $expanded) {
             $parts = @($c.Operands -split ',\s*')
@@ -106,12 +106,12 @@ function ConvertTo-NpcProgramRows {
                     $binding=@{Opcode='nativeyield';Payload=('ClearCfc0Bit'+$c.Operands)}
                 }
             }
-            if($c.Label.StartsWith('__fallthrough')){$binding=@{Opcode='scriptjump';Arg0=[string]$targets[$c.Operands]}}
+            if($c.Label -like '__fallthrough*'){$binding=@{Opcode='scriptjump';Arg0=[string]$targets[$c.Operands]}}
             $key=$c.Opcode+'|'+$c.Operands
             $scriptKey=$c.Script+'|'+$key
-            if($sourceBindings.ContainsKey($scriptKey)){$binding=$sourceBindings[$scriptKey]}
-            elseif($sourceBindings.ContainsKey($key)){$binding=$sourceBindings[$key]}
-            if ($null -ne $binding) { $bindings[$c.Index.ToString()+'|'+$c.Opcode+'|'+$c.Operands]=$binding }
+            if($null -ne $sourceBindings[$scriptKey]){$binding=$sourceBindings[$scriptKey]}
+            elseif($null -ne $sourceBindings[$key]){$binding=$sourceBindings[$key]}
+            if ($null -ne $binding) { $bindings[[string]$c.Index+'|'+$c.Opcode+'|'+$c.Operands]=$binding }
         }
         $positions = @{}
         if ($actor -eq 'Farore') { foreach ($id in $texts.Keys) { $positions[$id]=2 } }
@@ -136,7 +136,7 @@ function ConvertTo-CutsceneCommandRows {
         [hashtable]$branchBindings = @{})
     $targets = @{}
     foreach ($command in $commands) {
-        if (-not $targets.ContainsKey($command.Label)) {
+        if ($null -eq $targets[$command.Label]) {
             $targets[$command.Label] = $command.Index
         }
     }
@@ -145,8 +145,8 @@ function ConvertTo-CutsceneCommandRows {
     foreach ($command in $commands) {
         $where = "$($command.Path):$($command.Line): $($command.Script)/$($command.Label)"
         $operands = @()
-        if (-not [string]::IsNullOrWhiteSpace($command.Operands)) {
-            $operands = @($command.Operands.Split(',') | ForEach-Object { $_.Trim() })
+        if ($command.Operands -match '\S') {
+            $operands = @(($command.Operands -split ',') -replace '^\s+|\s+$', '')
         }
         $number = {
             param([string]$operand)
@@ -171,8 +171,8 @@ function ConvertTo-CutsceneCommandRows {
         $commandActor = ''; $arg0 = ''; $arg1 = ''; $payload = ''
         $bindingKey = "$opcode|$($command.Operands)"
         $instructionKey = "$($command.Index)|$bindingKey"
-        if ($bindings.ContainsKey($instructionKey)) { $bindingKey = $instructionKey }
-        if ($bindings.ContainsKey($bindingKey)) {
+        if ($null -ne $bindings[$instructionKey]) { $bindingKey = $instructionKey }
+        if ($null -ne $bindings[$bindingKey]) {
             $binding = $bindings[$bindingKey]
             foreach ($key in $binding.Keys) {
                 if ($key -notin @('Opcode', 'Actor', 'Arg0', 'Arg1', 'Payload')) {

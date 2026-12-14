@@ -25,5 +25,5 @@ foreach ($pack in @(
         for ($i=0; $i -lt $radii.Count; $i+=2) { $rows+="$i`t$($radii[$i])`t$($radii[$i+1])" }
         Write-GeneratedTable((Join-Path $pack.Root 'effects/volcano_radii.tsv'), $rows)
     }
-    finally { [void](Invoke-AssemblySourceHost $connection 'QUIT' ''); $connection.WaitForExit(); $connection.Dispose() }
+    finally { [void](Invoke-AssemblySourceHost $connection 'QUIT' '') }
 }

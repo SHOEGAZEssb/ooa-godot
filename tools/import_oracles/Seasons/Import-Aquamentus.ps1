@@ -49,7 +49,7 @@ if(($part[(0x40*8)..(0x40*8+7)]-join ',') -ne '167,134,34,252,1,24,2,0' -or
 $connection=Start-AssemblySourceHost 'ROM_SEASONS;SEASONS_ENGINE;REGION_US;BUILD_VANILLA;ENABLE_US_BUGFIXES'
 try {
     $path=Join-Path $Disassembly 'data/seasons/partAnimations.s'
-    $headers=@((Invoke-AssemblySourceHost $connection 'MACRO_INVOCATIONS' "$(Join-Path $Disassembly 'data/seasons/objectGfxHeaders.s')`0objectGfxHeaderTable`0m_ObjectGfxHeader"|ConvertFrom-Json)|Where-Object IsActive)
+    $headers=@(Invoke-AssemblySourceHost $connection 'MACRO_INVOCATIONS' "$(Join-Path $Disassembly 'data/seasons/objectGfxHeaders.s')`0objectGfxHeaderTable`0m_ObjectGfxHeader")
     $animations=Read-NativeObjectPointerLabels $pack $path 'part40Animations' $connection
     $oam=Read-NativeObjectPointerLabels $pack $path 'part40OamDataPointers' $connection
     $animation=Read-NativeEnemyAnimation $pack $animations[0] $oam $false
@@ -66,8 +66,8 @@ try {
         $Matches.oam
     })
     $sprite=$headers[0x8f].Operands[0]
-    Copy-Item -LiteralPath (Find-ImportSpriteSource $sprite).FullName -Destination (Join-Path $pack.Root "gfx/$sprite.png") -Force
+    Copy-GeneratedAsset -LiteralPath (Find-ImportSpriteSource $sprite).FullName -Destination (Join-Path $pack.Root "gfx/$sprite.png")
     Write-GeneratedTable((Join-Path $pack.Root 'effects/boss_shadow.tsv'),@(
         "# sprite`ttile-base`tpalette`tanimation-0`tanimation-1`tanimation-2`tanimation-3",
         "$sprite`t0`t0`t$($frames -join "`t")"))
-} finally {[void](Invoke-AssemblySourceHost $connection 'QUIT' '');$connection.WaitForExit();$connection.Dispose()}
+} finally {[void](Invoke-AssemblySourceHost $connection 'QUIT' '')}

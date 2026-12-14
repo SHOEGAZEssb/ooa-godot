@@ -24,7 +24,7 @@ foreach ($pack in @(
         if ($data[10] -ne 0x10 -or $data[11] -ne 4 -or $attrs[12] -ne $pack.Column -or $attrs[13] -ne 0x44 -or $attrs[14] -ne 0xfc) { throw "$($pack.Name): native ITEM_BOMB graphics/attributes changed." }
         $gfxIndex = [int]$data[9]
         $path = Join-Path $Disassembly "data/$($pack.Name)/objectGfxHeaders.s"
-        $headers = @((Invoke-AssemblySourceHost $connection 'MACRO_INVOCATIONS' "$path`0objectGfxHeaderTable`0m_ObjectGfxHeader" | ConvertFrom-Json) | Where-Object IsActive)
+        $headers = @(Invoke-AssemblySourceHost $connection 'MACRO_INVOCATIONS' "$path`0objectGfxHeaderTable`0m_ObjectGfxHeader")
         if ($headers[$gfxIndex].Operands.Count -ne 1 -or $headers[$gfxIndex].Operands[0] -ne 'spr_common_items') { throw "$($pack.Name): Bomb uses an unsupported native graphics stream." }
         $gfx = Read-MenuRomBytes $pack 'objectGfxHeaderTable' (($gfxIndex + 1) * 3)
         if (($gfx[$gfxIndex * 3] -band 0x3f) -ne [int][Math]::Floor($pack.Symbols['spr_common_items'] / 0x4000) -or
@@ -47,7 +47,7 @@ foreach ($pack in @(
         $probes = @(for ($probe = 0; $probe -lt 9; $probe++) { @(for ($coordinate = 0; $coordinate -lt 3; $coordinate++) { $value = [int]$probeBytes[$probe * 3 + $coordinate]; if ($value -ge 128) { $value -= 256 }; $value }) -join ',' }) -join ';'
         if ($edges -ne '-3,0;0,3;7,0;0,-3' -or $probes -ne '-8,-13,-13;-8,12,-13;-8,12,12;-8,-13,12;-12,0,-13;-12,12,0;-12,0,12;-12,-13,0;-14,0,0') { throw "$($pack.Name): native Bomb edge/explosion probe order changed." }
         $path = Join-Path $Disassembly "data/$($pack.Name)/specialObjectAnimationData.s"
-        $pointers = @((Invoke-AssemblySourceHost $connection 'DATA_DIRECTIVES' "$path`0specialObject09AnimationDataPointers`0.dw" | ConvertFrom-Json) | Where-Object IsActive)
+        $pointers = @(Invoke-AssemblySourceHost $connection 'DATA_DIRECTIVES' "$path`0specialObject09AnimationDataPointers`0.dw")
         $nativePointers = Read-MenuRomBytes $pack 'specialObject00AnimationDataPointers' 112
         if ($pointers.Count -ne 56) { throw "$($pack.Name): Bomb Link animation pointer extent changed." }
         foreach ($index in @(0x12,0x15,0x16)) {
@@ -62,7 +62,7 @@ foreach ($pack in @(
             $pack.Symbols[$liftLabel] + 3 -ne $pack.Symbols[$creationLabel] -or $lift[0] -ne 3 -or $lift[1] -ne $creation[1] -or $lift[2] -ne 0 -or
             $throw[0] -ne 8 -or ($throw[5] -band 0x80) -eq 0) { throw "$($pack.Name): native Bomb lift/throw markers or fallthrough changed." }
         $path = Join-Path $Disassembly 'object_code/common/items/bombs.s'
-        $nodes = @((Invoke-AssemblySourceHost $connection 'NODES' $path | ConvertFrom-Json) | Where-Object { $_.IsActive -and $_.Kind -eq 'Instruction' })
+        $nodes = @((Invoke-AssemblySourceHost $connection 'NODES' $path) | Where-Object { $_.Kind -eq 'Instruction' })
         $code = $nodes.Code -join "`n"
         foreach ($guard in @('ld a,PEACE_RING','ld a,BLAST_RING','ld a,\$0a','ld \(hl\),\$0c','ld \(hl\),\$08','ld a,SND_EXPLOSION')) {
             if ($code -notmatch $guard) { throw "$($pack.Name): native Bomb instruction contract changed ($guard)." }
@@ -79,9 +79,9 @@ foreach ($pack in @(
         Write-GeneratedTable((Join-Path $pack.Root 'metadata/bomb.tsv'),$rows)
         foreach ($sprite in @('spr_common_items','spr_common_sprites')) {
             $spriteSource = Find-ImportSpriteSource $sprite $pack.Name
-            Copy-Item -LiteralPath $spriteSource.FullName -Destination (Join-Path $pack.Root "gfx/$sprite.png") -Force
+            Copy-GeneratedAsset -LiteralPath $spriteSource.FullName -Destination (Join-Path $pack.Root "gfx/$sprite.png")
         }
 
     }
-    finally { [void](Invoke-AssemblySourceHost $connection 'QUIT' ''); $connection.WaitForExit(); $connection.Dispose() }
+    finally { [void](Invoke-AssemblySourceHost $connection 'QUIT' '') }
 }

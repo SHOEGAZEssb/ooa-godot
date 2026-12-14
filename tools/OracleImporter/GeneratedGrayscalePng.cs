@@ -10,6 +10,13 @@ public static class GeneratedGrayscalePng
     /// <summary>Expects one byte per pixel in row order, without padding.</summary>
     public static void Write(string path, int width, int height, byte[] pixels)
     {
+        byte[] png = Encode(path, width, height, pixels);
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
+        File.WriteAllBytes(path, png);
+    }
+
+    internal static byte[] Encode(string path, int width, int height, byte[] pixels)
+    {
         ArgumentNullException.ThrowIfNull(pixels);
         if (width <= 0 || height <= 0 || pixels.LongLength != (long)width * height)
             throw new InvalidDataException($"PNG '{path}': invalid {width}x{height} grayscale buffer ({pixels.Length} bytes).");
@@ -25,8 +32,7 @@ public static class GeneratedGrayscalePng
             }
         }
 
-        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
-        using var output = File.Create(path);
+        using var output = new MemoryStream();
         output.Write(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 });
         Span<byte> header = stackalloc byte[13];
         header.Clear();
@@ -36,6 +42,7 @@ public static class GeneratedGrayscalePng
         WriteChunk(output, "IHDR", header);
         WriteChunk(output, "IDAT", compressed.ToArray());
         WriteChunk(output, "IEND", ReadOnlySpan<byte>.Empty);
+        return output.ToArray();
     }
 
     private static void WriteChunk(Stream output, string type, ReadOnlySpan<byte> data)

@@ -60,7 +60,7 @@ try {
     Write-Host "Running import verification with $Workers worker(s). Logs: $temporary"
     if ($Workers -eq 2) {
         $secondRoot = Join-Path $temporary 'assets'
-        & $workerScript @workerParameters -OutputDirectories @($assetRoot, $secondRoot) `
+        & $workerScript @workerParameters -SerialReference -OutputDirectories @($assetRoot, $secondRoot) `
             -LogDirectory (Join-Path $temporary 'parallel')
     }
     else {
@@ -85,7 +85,7 @@ try {
     }
 
     if ($Workers -eq 1) {
-        & $workerScript @workerParameters -OutputDirectories @($assetRoot) `
+        & $workerScript @workerParameters -SerialReference -OutputDirectories @($assetRoot) `
             -LogDirectory (Join-Path $temporary 'second')
     }
     & dotnet $importerHostPath manifest $secondRoot $secondManifest

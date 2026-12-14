@@ -21,7 +21,9 @@ function Read-SeasonHeader([string]$source, [string]$label, [string]$macro) {
     if (-not $match.Success) { throw "data/seasons: missing $macro $label." }
     return $match.Groups['body'].Value
 }
-function Export-SeasonPalette([string[]]$headers, [string]$path) {
+$paletteFiles = [Collections.Generic.Dictionary[string,byte[]]]::new([StringComparer]::Ordinal)
+$palettesByHeaders = @{}
+function Get-SeasonPalette([string[]]$headers) {
     $background = [byte[]]::new(96)
     $sprites = [byte[]]::new(96)
     foreach ($header in $headers) {
@@ -35,8 +37,14 @@ function Export-SeasonPalette([string[]]$headers, [string]$path) {
             [Array]::Copy($bytes, 0, $target, $first * 12, $bytes.Length)
         }
     }
-    Write-GeneratedBytes((Join-Path $seasonDestination "$path-bg.bin"), $background)
-    Write-GeneratedBytes((Join-Path $seasonDestination "$path-spr.bin"), $sprites)
+    return @{ Background = $background; Sprites = $sprites }
+}
+function Export-SeasonPalette([string[]]$headers, [string]$path) {
+    $key = $headers -join '|'
+    if (!$palettesByHeaders.ContainsKey($key)) { $palettesByHeaders[$key] = Get-SeasonPalette $headers }
+    $paletteBytes = $palettesByHeaders[$key]
+    $paletteFiles[[IO.Path]::Combine($seasonDestination, "$path-bg.bin")] = $paletteBytes.Background
+    $paletteFiles[[IO.Path]::Combine($seasonDestination, "$path-spr.bin")] = $paletteBytes.Sprites
 }
 $graphicsRows = [Collections.Generic.List[string]]::new()
 $graphicsRows.Add("# header`torder`tasset`taddress`tsource-offset`ttile-count")
@@ -92,58 +100,96 @@ foreach ($node in Read-AssemblyNodes (Join-Path $Disassembly 'data/seasons/roomL
 $exportedHeaders = [Collections.Generic.HashSet[string]]::new()
 $unsupportedHeaders = @{}
 $mappingSources = @{}
+$tilesetFields = @{}
+$copiedLayouts = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+$records = @{}
+$roomRoot = [IO.Path]::Combine($seasonDestination, 'world/rooms')
+$roomIds = foreach ($room in 0..255) { '{0:x2}' -f $room }
 foreach ($group in @(0,1,2,3,4,5,6,7)) {
     # tilesetAssignments.s aliases groups1/2/3, group6/group4 and group7/group5.
     $assignment = if ($group -in @(2,3)) { 1 } elseif ($group -lt 6) { $group } else { $group - 2 }
     $groupTilesets = [IO.File]::ReadAllBytes((Join-Path $Disassembly "rooms/seasons/group${assignment}Tilesets.bin"))
     # room geometry is independent of the narrower object/quest bindings.
-foreach ($room in 0..255) {
-    $tileset = $groupTilesets[$room] -band 0x7f
-    $block = [regex]::Match($tilesetSource, '(?ms)^tileset' + $tileset.ToString('x2') + 'Seasons:\s*(?<body>.*?)(?=^\w+:|\z)')
-    if (-not $block.Success) {
-        $block = [regex]::Match($tilesetSource, '(?ms)^\s*; 0x' + $tileset.ToString('x2') + '\s*\r?\n(?<body>.*?)(?=^\s*; 0x|^tileset\w+:|\z)')
-    }
-    if (-not $block.Success) { throw "Seasons room $($room.ToString('x2')): missing tileset $($tileset.ToString('x2'))." }
-    $fields = @([regex]::Matches(($block.Groups['body'].Value -replace '(?m);[^\r\n]*',''), '\.db\s+([^\r\n]+)') | ForEach-Object { $_.Groups[1].Value.Split(',').Trim() })
-    if ($fields.Count -eq 8) { $fields = @($fields * 4) }
-    if ($fields.Count -ne 32) { throw "Seasons tileset ${tileset}: expected one or four eight-byte records." }
-    foreach ($season in 0..3) {
-        $record = $fields[($season * 8)..($season * 8 + 7)]
-        if ($group -ge 6 -and ((Convert-AssemblyInteger $record[1]) -band 0x20) -eq 0) { continue }
-        $layoutGroup = Convert-AssemblyInteger $record[6]
-        $layoutId = 'room0' + $layoutGroup.ToString('x1') + $room.ToString('x2')
-        if (-not $roomAliases.ContainsKey($layoutId)) { throw "Seasons $layoutId has no resolved layout source." }
-        $size = if ($layoutGroup -lt 5) { 'small' } else { 'large' }
-        Copy-GeneratedFile "rooms/seasons/$size/$($roomAliases[$layoutId]).bin" "world/rooms/$layoutId.bin" $seasonDestination
-        foreach ($header in @($record[2], $record[3])) {
-            if ($exportedHeaders.Add($header)) {
-                $body = Read-SeasonHeader $(if ($header.StartsWith('UNIQUE_')) { $seasonUnique } else { $seasonGfx }) $header $(if ($header.StartsWith('UNIQUE_')) { 'UniqueGfxHeader' } else { 'GfxHeader' })
-                $custom = @([regex]::Matches($body,'(?m)^\s*m_GfxHeader\s+\w+,\s*(?<destination>w6\w+)') | ForEach-Object { $_.Groups['destination'].Value })
-                if ($custom.Count -gt 0) {
-                    $unsupportedHeaders[$header] = "data/seasons/gfxHeaders.s:${header}: custom WRAM renderer destinations $($custom -join ',') are not implemented"
-                } else { Export-SeasonGfxHeader $header ($header.StartsWith('UNIQUE_')) }
+    foreach ($room in 0..255) {
+        $roomId = $roomIds[$room]
+        $tileset = $groupTilesets[$room] -band 0x7f
+        if ($null -eq $tilesetFields[$tileset]) {
+            $block = [regex]::Match($tilesetSource, '(?ms)^tileset' + $tileset.ToString('x2') + 'Seasons:\s*(?<body>.*?)(?=^\w+:|\z)')
+            if (-not $block.Success) {
+                $block = [regex]::Match($tilesetSource, '(?ms)^\s*; 0x' + $tileset.ToString('x2') + '\s*\r?\n(?<body>.*?)(?=^\s*; 0x|^tileset\w+:|\z)')
             }
+            if (-not $block.Success) { throw "Seasons room $($room.ToString('x2')): missing tileset $($tileset.ToString('x2'))." }
+            $fields = @([regex]::Matches(($block.Groups['body'].Value -replace '(?m);[^\r\n]*',''), '\.db\s+([^\r\n]+)') | ForEach-Object { $_.Groups[1].Value.Split(',').Trim() })
+            if ($fields.Count -eq 8) { $fields = @($fields * 4) }
+            if ($fields.Count -ne 32) { throw "Seasons tileset ${tileset}: expected one or four eight-byte records." }
+            $tilesetFields[$tileset] = $fields
         }
-        Export-SeasonPalette @('PALH_0f', $record[4]) "world/rooms/$layoutId-$season"
-        $mapping = (Convert-AssemblyInteger $record[5]).ToString('x2')
-        if (-not $mappingSources.ContainsKey($mapping)) {
-            $layoutHeaders = @(Read-AssemblyMacroInvocations (Join-Path $Disassembly 'data/seasons/tilesetHeaders.s') "tilesetLayoutGroup$mapping" 'm_TilesetLayoutHeader')
-            if ($layoutHeaders.Count -ne 2) { throw "Seasons layout $mapping must resolve mapping and collision headers." }
-            $mappingSources[$mapping] = @($layoutHeaders[0].Operands[1], $layoutHeaders[1].Operands[1])
+        $fields = $tilesetFields[$tileset]
+        foreach ($season in 0..3) {
+            $key = $tileset * 4 + $season
+            if ($null -eq $records[$key]) {
+                $record = $fields[($season * 8)..($season * 8 + 7)]
+                $sideView = ((Convert-AssemblyInteger $record[1]) -band 0x20) -ne 0
+                if ($group -ge 6 -and !$sideView) { continue }
+                $layoutGroup = Convert-AssemblyInteger $record[6]
+                foreach ($header in @($record[2], $record[3])) {
+                    if ($exportedHeaders.Add($header)) {
+                        $body = Read-SeasonHeader $(if ($header.StartsWith('UNIQUE_')) { $seasonUnique } else { $seasonGfx }) $header $(if ($header.StartsWith('UNIQUE_')) { 'UniqueGfxHeader' } else { 'GfxHeader' })
+                        $custom = @([regex]::Matches($body,'(?m)^\s*m_GfxHeader\s+\w+,\s*(?<destination>w6\w+)') | ForEach-Object { $_.Groups['destination'].Value })
+                        if ($custom.Count -gt 0) {
+                            $unsupportedHeaders[$header] = "data/seasons/gfxHeaders.s:${header}: custom WRAM renderer destinations $($custom -join ',') are not implemented"
+                        } else { Export-SeasonGfxHeader $header ($header.StartsWith('UNIQUE_')) }
+                    }
+                }
+                $paletteKey = $record[4]
+                if (!$palettesByHeaders.ContainsKey($paletteKey)) {
+                    $palettesByHeaders[$paletteKey] = Get-SeasonPalette @('PALH_0f', $paletteKey)
+                }
+                $mapping = (Convert-AssemblyInteger $record[5]).ToString('x2')
+                if (-not $mappingSources.ContainsKey($mapping)) {
+                    $layoutHeaders = @(Read-AssemblyMacroInvocations (Join-Path $Disassembly 'data/seasons/tilesetHeaders.s') "tilesetLayoutGroup$mapping" 'm_TilesetLayoutHeader')
+                    if ($layoutHeaders.Count -ne 2) { throw "Seasons layout $mapping must resolve mapping and collision headers." }
+                    $mappingSources[$mapping] = @($layoutHeaders[0].Operands[1], $layoutHeaders[1].Operands[1])
+                    Copy-GeneratedFile "tileset_layouts/seasons/$($mappingSources[$mapping][0]).bin" "world/rooms/mappings-$mapping.bin" $seasonDestination
+                    Copy-GeneratedFile "tileset_layouts/seasons/$($mappingSources[$mapping][1]).bin" "world/rooms/collisions-$mapping.bin" $seasonDestination
+                }
+                $activeCollisions = (Convert-AssemblyInteger $record[0]) -shr 4
+                $dungeon = (Convert-AssemblyInteger $record[0]) -band 15
+                if ($dungeon -eq 15) { $dungeon = 255 }
+                $unsupported = @(foreach ($header in $record[2], $record[3]) {
+                    if ($unsupportedHeaders.ContainsKey($header)) { $unsupportedHeaders[$header] }
+                })
+                $records[$key] = @{
+                    SideView = $sideView
+                    LayoutGroup = $layoutGroup
+                    Prefix = "room0$('{0:x1}' -f $layoutGroup)"
+                    Palette = $palettesByHeaders[$paletteKey]
+                    Mapping = $mapping
+                    Dungeon = $dungeon.ToString('x2')
+                    Unsupported = $unsupported
+                    Fields = @($season, $tileset.ToString('x2'), $layoutGroup, $record[2], $record[3],
+                        $record[4], $record[7].TrimStart('$'), $activeCollisions.ToString('x2'), $record[1].TrimStart('$')) -join "`t"
+                }
+            }
+            $data = $records[$key]
+            if ($group -ge 6 -and !$data.SideView) { continue }
+            $layoutId = $data.Prefix + $roomId
+            if ($copiedLayouts.Add($layoutId)) {
+                if (!$roomAliases.ContainsKey($layoutId)) { throw "Seasons $layoutId has no resolved layout source." }
+                $size = if ($data.LayoutGroup -lt 5) { 'small' } else { 'large' }
+                Copy-GeneratedFile "rooms/seasons/$size/$($roomAliases[$layoutId]).bin" "world/rooms/$layoutId.bin" $seasonDestination
+            }
+            $paletteFiles["$roomRoot/$layoutId-$season-bg.bin"] = $data.Palette.Background
+            $paletteFiles["$roomRoot/$layoutId-$season-spr.bin"] = $data.Palette.Sprites
+            $unsupported = $data.Unsupported
+            if (($group -lt 4) -ne ($data.LayoutGroup -lt 5)) {
+                $unsupported += "data/seasons/tilesetAssignments.s: group $group room `$$roomId selects incompatible layout group $($data.LayoutGroup)"
+            }
+            $support = if ($unsupported.Count -eq 0) { 'navigation' } else { $unsupported -join '; ' }
+            $roomRows.Add((@($roomId, $data.Fields, $layoutId, $data.Mapping, ($groupTilesets[$room] -shr 7), $group,
+                $data.Dungeon, "data/seasons/tilesetAssignments.s:group${group}Tilesets/tileset`$$($roomIds[$tileset])", $support) -join "`t"))
         }
-        Copy-GeneratedFile "tileset_layouts/seasons/$($mappingSources[$mapping][0]).bin" "world/rooms/mappings-$mapping.bin" $seasonDestination
-        Copy-GeneratedFile "tileset_layouts/seasons/$($mappingSources[$mapping][1]).bin" "world/rooms/collisions-$mapping.bin" $seasonDestination
-        $activeCollisions = (Convert-AssemblyInteger $record[0]) -shr 4
-        $dungeon = (Convert-AssemblyInteger $record[0]) -band 15
-        if ($dungeon -eq 15) { $dungeon = 255 }
-        $unsupported = @($record[2],$record[3] | Where-Object { $unsupportedHeaders.ContainsKey($_) } | ForEach-Object { $unsupportedHeaders[$_] })
-        if (($group -lt 4) -ne ($layoutGroup -lt 5)) {
-            $unsupported += "data/seasons/tilesetAssignments.s: group $group room `$$($room.ToString('x2')) selects incompatible layout group $layoutGroup"
-        }
-        $support = if ($unsupported.Count -eq 0) { 'navigation' } else { $unsupported -join '; ' }
-        $roomRows.Add((@($room.ToString('x2'), $season, $tileset.ToString('x2'), $layoutGroup, $record[2], $record[3], $record[4], $record[7].TrimStart('$'), $activeCollisions.ToString('x2'), $record[1].TrimStart('$'), $layoutId, $mapping, ($groupTilesets[$room] -shr 7),$group,$dungeon.ToString('x2'),"data/seasons/tilesetAssignments.s:group${group}Tilesets/tileset`$$($tileset.ToString('x2'))",$support) -join "`t"))
     }
-}
 }
 # the mapping selector is retained separately from the room identity.
 $roomRows[0] += "`tmapping`tpost-scroll-gfx`tgroup`tdungeon`tsource`tsupport"
@@ -163,6 +209,7 @@ foreach ($palette in @('PALH_SEASONS_97', 'PALH_SEASONS_98', 'PALH_TILESET_ONOX_
     Export-SeasonPalette $headers "opening/$palette"
 }
 $castleLightning = [Collections.Generic.List[string]]::new()
+Write-GeneratedBatch $paletteFiles
 foreach ($spec in @(@('onox-flash','screenFlashingData@data1'),@('din-height','objectOscillateZ_body@zOffsets'))) {
     $start = $seasonsSymbols[$spec[1]]
     if (!$start) { throw "Missing Seasons cutscene table $($spec[1])." }
@@ -232,66 +279,7 @@ foreach ($header in @('PALH_0e', 'PALH_0d', 'PALH_0e')) {
 }
 Write-GeneratedBytes((Join-Path $seasonDestination 'metadata/textboxBgPalette1.bin'), $textboxPalettes.ToArray())
 
-# full text control streams are resolved before presentation, including aliases,
-# calls, jumps and physical fallthrough to the next YAML record.
-$yaml = Read-ImportText (Join-Path $Disassembly 'text/seasons/text.yaml')
-$rawTexts = @{}; $textOrder = [Collections.Generic.List[int]]::new(); $textEntries = @{}; $fallthroughs = @{}
-foreach ($entry in [regex]::Matches($yaml, '(?ms)^  - name:(?<names>[^\r\n]*\r?\n(?:    - TX_[0-9a-f]{4}\r?\n)*)(?<rest>.*?)(?=^  - name:|\z)')) {
-    $names = @([regex]::Matches($entry.Groups['names'].Value, 'TX_([0-9a-f]{4})') | ForEach-Object { [Convert]::ToInt32($_.Groups[1].Value, 16) })
-    $body = [regex]::Match($entry.Groups['rest'].Value, '(?ms)^    text: \|(?:\d+)?-\r?\n(?<body>(?:      [^\r\n]*(?:\r?\n|\z))+)')
-    $raw = if ($body.Success) { (($body.Groups['body'].Value.TrimEnd("`r", "`n") -split '\r?\n') | ForEach-Object { $_.Substring(6) }) -join "`n" } else { '' }
-    foreach ($id in $names) {
-        $rawTexts[$id] = $raw
-        $textEntries[$id] = $textOrder.Count
-        $fallthroughs[$id] = $entry.Groups['rest'].Value -match '(?m)^    null_terminator: False\s*$'
-    }
-    if ($names.Count -gt 0) { $textOrder.Add($names[0]) }
-}
-$seasonTextFallthroughIds = @{}
-foreach ($id in $rawTexts.Keys) {
-    if (-not $fallthroughs[$id]) { continue }
-    $next = $textEntries[$id] + 1
-    if ($next -ge $textOrder.Count) { throw "Seasons TX_$($id.ToString('x4')) falls outside the text table." }
-    $seasonTextFallthroughIds[$id] = $textOrder[$next]
-}
-function Resolve-SeasonText([int]$id, [Collections.Generic.HashSet[int]]$visiting) {
-    $message = Resolve-DialogueText $id $rawTexts $seasonTextFallthroughIds @{} $visiting $false 'text/seasons/text.yaml'
-    return Normalize-DialogueText $message -preservePosition $true
-}
-$texts = @{}; $textRows = [Collections.Generic.List[string]]::new(); $textRows.Add("# id`tmessage-base64`tsource")
-foreach ($id in @((0x0c00..0x0c18) + @(0x1719,0x171a) + (0x1e00..0x1e06) + (0x2500..0x2505))) {
-    if (-not $rawTexts.ContainsKey($id)) { continue }
-    $texts[$id] = Resolve-SeasonText $id ([Collections.Generic.HashSet[int]]::new())
-    $textRows.Add("$($id.ToString('x4'))`t$([Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($texts[$id])))`ttext/seasons/text.yaml:TX_$($id.ToString('x4'))")
-}
-Write-GeneratedTable((Join-Path $seasonDestination 'opening/text.tsv'), $textRows)
-
-$seasonTreasureTexts = @{}
-$seasonNpcTexts = @{}
-foreach ($id in @($rawTexts.Keys | Sort-Object)) {
-    $seasonNpcTexts[$id] = Resolve-SeasonText $id ([Collections.Generic.HashSet[int]]::new())
-}
-$seasonFluteTexts = @{}
-foreach ($id in @(0x510c,0x510f)) {
-    $seasonFluteTexts[$id] = Resolve-SeasonText $id ([Collections.Generic.HashSet[int]]::new())
-}
-foreach ($id in @($rawTexts.Keys | Where-Object { $_ -lt 0x100 })) {
-    $seasonTreasureTexts[$id] = Resolve-SeasonText $id ([Collections.Generic.HashSet[int]]::new())
-}
-
-$seasonTileInteractionTexts = @{}
-foreach ($id in @($rawTexts.Keys | Where-Object { ($_ -ge 0x2e00 -and $_ -lt 0x2f00) -or ($_ -ge 0x5100 -and $_ -le 0x510a) -or $_ -in @(0x510d, 0x510e, 0x0901) })) {
-    $seasonTileInteractionTexts[$id] = Resolve-SeasonText $id ([Collections.Generic.HashSet[int]]::new())
-}
-
-$seasonInventoryTexts = @{}
-foreach ($id in @($rawTexts.Keys | Where-Object { ($_ -ge 0x0900 -and $_ -lt 0x0a00) -or ($_ -ge 0x3040 -and $_ -lt 0x30c0) })) {
-    $seasonInventoryTexts[$id] = Resolve-SeasonText $id ([Collections.Generic.HashSet[int]]::new())
-}
-$seasonMapTexts = @{}
-foreach ($id in @($rawTexts.Keys | Where-Object { ($_ -ge 0x0200 -and $_ -lt 0x0400) -or ($_ -ge 0x1700 -and $_ -lt 0x1800) })) {
-    $seasonMapTexts[$id] = Resolve-SeasonText $id ([Collections.Generic.HashSet[int]]::new())
-}
+$texts = $seasonOpeningTexts
 
 # the driver code is shared; its game-specific song pointers/data are not.
 Write-GeneratedBytes((Join-Path $seasonDestination 'audio/sound_data.bin'), [byte[]]$seasonsRomBytes[0xe4000..0xfbfff])
@@ -553,32 +541,45 @@ $linkPointers = @(Read-AssemblyDataDirectives $linkPath 'specialObject08Animatio
 $linkDefinitions = Read-AssemblyAnimationDefinitions $linkPath 'animation(?:Data|Loop)[A-Za-z0-9_]+' $false
 $linkRows = [Collections.Generic.List[string]]::new(); $linkRows.Add("# kind`tindex`tduration`tsource-offset`tbase-palette`toam-parts")
 $linkLoopRows = [Collections.Generic.List[string]]::new(); $linkLoopRows.Add("# animation`tloop-start`tparameters`tsource")
+$uploads = @{}
+$emptyVram = [int[]](@(-1) * 256)
 foreach ($animation in 0..($linkPointers.Count - 1)) {
     $definition = $linkDefinitions[$linkPointers[$animation]]
     if ($null -eq $definition) { throw "Seasons Link animation $animation has no resolved stream." }
     foreach ($direction in 0..3) {
-    $vram = [int[]]::new(256); for ($tile = 0; $tile -lt 256; $tile++) { $vram[$tile] = -1 }
-    $index = 0
-    foreach ($frame in $definition.Frames) {
-        $pointer = $frame.PointerOffset + $(if ($frame.PointerOffset -ge 0x40) { $direction } else { 0 })
-        $gfx = $linkGfx[$pointer]
-        $sourceTile = (Convert-AssemblyInteger $gfx.Operands[2]) / 16
-        $count = Convert-AssemblyInteger $gfx.Operands[3]
-        foreach ($tile in 0..($count - 1)) { $vram[$tile] = $sourceTile + $tile }
-        $parts = Read-IntroOamParts $linkOamPath $linkOam[(Convert-AssemblyInteger $gfx.Operands[0])]
-        $parts = (@($parts.Split(';') | ForEach-Object {
-            $fields = $_.Split(','); $tile = [Convert]::ToInt32($fields[2], 16) -band 0xfe
-            if ($vram[$tile] -lt 0 -or $vram[$tile + 1] -ne $vram[$tile] + 1) { throw "Seasons Link $animation frame $index references an unresolved partial tile upload." }
-            "$($fields[0]),$($fields[1]),$($vram[$tile].ToString('x2')),$($fields[3])"
-        }) -join ';')
+        $vram = $emptyVram.Clone()
+        $index = 0
         $kind = 'link-native-' + $animation.ToString('x2') + '-' + $direction
-        $linkRows.Add("$kind`t$index`t$($frame.Duration)`t0000`t0`t$parts")
-        if ($direction -eq 0 -and $animation -in @(8, 5)) {
-            $kind = if ($animation -eq 8) { 'link-spin' } else { 'link-vanish' }
+        foreach ($frame in $definition.Frames) {
+            $pointer = $frame.PointerOffset + $(if ($frame.PointerOffset -ge 0x40) { $direction } else { 0 })
+            if ($null -eq $uploads[$pointer]) {
+                $gfx = $linkGfx[$pointer]
+                $oamLabel = $linkOam[(Convert-AssemblyInteger $gfx.Operands[0])]
+                $cells = foreach ($part in (Read-IntroOamParts $linkOamPath $oamLabel).Split(';')) {
+                    $fields = $part.Split(',')
+                    @{ Tile = [Convert]::ToInt32($fields[2], 16) -band 0xfe; Position = "$($fields[0]),$($fields[1])"; Flags = $fields[3] }
+                }
+                $uploads[$pointer] = @{
+                    Source = (Convert-AssemblyInteger $gfx.Operands[2]) / 16
+                    Count = Convert-AssemblyInteger $gfx.Operands[3]
+                    Cells = $cells
+                }
+            }
+            # A partial upload retains previous tiles for this animation and direction.
+            $upload = $uploads[$pointer]
+            for ($tile = 0; $tile -lt $upload.Count; $tile++) { $vram[$tile] = $upload.Source + $tile }
+            $parts = @(foreach ($cell in $upload.Cells) {
+                $tile = $cell.Tile
+                if ($vram[$tile] -lt 0 -or $vram[$tile + 1] -ne $vram[$tile] + 1) { throw "Seasons Link $animation frame $index references an unresolved partial tile upload." }
+                '{0},{1:x2},{2}' -f $cell.Position, $vram[$tile], $cell.Flags
+            }) -join ';'
             $linkRows.Add("$kind`t$index`t$($frame.Duration)`t0000`t0`t$parts")
+            if ($direction -eq 0 -and $animation -in @(8, 5)) {
+                $alias = if ($animation -eq 8) { 'link-spin' } else { 'link-vanish' }
+                $linkRows.Add("$alias`t$index`t$($frame.Duration)`t0000`t0`t$parts")
+            }
+            $index++
         }
-        $index++
-    }
     }
     $parameters = ($definition.Frames | ForEach-Object { $_.Parameter.ToString('x2') }) -join ','
     $linkLoopRows.Add("$($animation.ToString('x2'))`t$($definition.LoopStart)`t$parameters`tdata/seasons/specialObjectAnimationData.s:$($linkPointers[$animation])")
@@ -621,8 +622,7 @@ $seasonHost = Start-AssemblySourceHost 'ROM_SEASONS;REGION_US;SEASONS_ENGINE;BUI
 try {
     function Read-SeasonNodes([string]$path, [string]$command = 'NODES', [string]$label = '', [string]$name = '') {
         $fullPath = Join-Path $Disassembly $path
-        $json = Invoke-AssemblySourceHost $seasonHost $command "$fullPath`0$label`0$name"
-        return @(($json | ConvertFrom-Json) | Where-Object IsActive)
+        return Invoke-AssemblySourceHost $seasonHost $command "$fullPath`0$label`0$name"
     }
     $registers = @(Read-SeasonNodes 'code/bank0.s' 'DATA_DIRECTIVES' 'gfxRegisterStates' '.db' | ForEach-Object { $_.Operands | ForEach-Object { (Convert-AssemblyInteger $_).ToString('x2') } })
     if ($registers.Count -ne 23 * 12) { throw 'Seasons gfxRegisterStates: expected $17 pairs of six hardware register bytes.' }
@@ -667,8 +667,6 @@ try {
 }
 finally {
     [void](Invoke-AssemblySourceHost $seasonHost 'QUIT' '')
-    $seasonHost.WaitForExit()
-    $seasonHost.Dispose()
 }
 
 # normalize the opening's real interaction scripts into the existing runner.

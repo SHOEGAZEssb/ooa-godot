@@ -1,53 +1,11 @@
 # vanilla tilesets share mappings and compose VRAM through main/unique headers.
 # Generate per-tileset assets without requiring hack-base or an assembled ROM.
 function Expand-TransitionGraphics([byte[]]$rom, [int]$address, [int]$tiles, [int]$mode) {
-    # decompressGraphics / tools/common.py:decompressGfxData. Header modes
-    # select raw bytes, short/long dictionary references, or common-byte masks.
-    $output = [Collections.Generic.List[byte]]::new()
-    $length = $tiles * 16
-    if ($mode -eq 0) { return [byte[]]$rom[$address..($address + $length - 1)] }
-    if ($mode -eq 2) {
-        foreach ($tile in 1..$tiles) {
-            $mask1 = $rom[$address++]; $mask2 = $rom[$address++]
-            if (($mask1 -bor $mask2) -eq 0) {
-                foreach ($i in 1..16) { $output.Add($rom[$address++]) }
-            } else {
-                $common = $rom[$address++]
-                foreach ($mask in @($mask1, $mask2)) {
-                    foreach ($bit in 7..0) {
-                        if (($mask -band (1 -shl $bit)) -ne 0) { $output.Add($common) }
-                        else { $output.Add($rom[$address++]) }
-                    }
-                }
-            }
-        }
-    } elseif ($mode -eq 1 -or $mode -eq 3) {
-        while ($output.Count -lt $length) {
-            $flags = $rom[$address++]
-            foreach ($bit in 7..0) {
-                if ($output.Count -ge $length) { break }
-                if (($flags -band (1 -shl $bit)) -eq 0) { $output.Add($rom[$address++]); continue }
-                $first = $rom[$address++]
-                if ($mode -eq 1) {
-                    $distance = ($first -band 0x1f) + 1
-                    $count = ($first -shr 5) + 1
-                    if (($first -band 0xe0) -eq 0) { $count = $rom[$address++] }
-                } else {
-                    $second = $rom[$address++]
-                    $distance = $first + (([int]$second -band 7) -shl 8) + 1
-                    $count = ($second -shr 3) + 2
-                    if (($second -band 0xf8) -eq 0) { $count = $rom[$address++] }
-                }
-                if ($count -eq 0) { $count = 256 }
-                foreach ($i in 1..$count) {
-                    $index = $output.Count - $distance
-                    $output.Add($(if ($index -lt 0) { 0 } else { $output[$index] }))
-                }
-            }
-        }
-    } else { throw "Unsupported decompressGraphics mode $mode." }
-    if ($output.Count -ne $length) { throw 'Unique graphics decompression length mismatch.' }
-    return $output.ToArray()
+    # A token uses at most three bytes plus a shared flag byte per output byte.
+    $count = [Math]::Min($rom.Length - $address, 4 * $tiles * 16)
+    $source = [Convert]::ToBase64String($rom, $address, $count)
+    $encoded = Invoke-AssemblySourceHost $assemblySourceHost 'EXPAND_GRAPHICS' "$tiles`0$mode`0$source"
+    return ,([Convert]::FromBase64String($encoded))
 }
 
 # keep this stage's temporary buffers local: Windows PowerShell limits the
@@ -132,20 +90,8 @@ foreach ($id in 0..0x66) {
     if ($unique -ne 0) {
         Copy-VanillaGraphicsHeader ([BitConverter]::ToUInt16($romBytes, 0x11b28 + $unique * 2)) 0xc000 $vram
     }
-    $pixels = [byte[]]::new(128 * 128)
-    foreach ($tile in 0..255) {
-        foreach ($y in 0..7) {
-            $low = $vram[$tile * 16 + $y * 2]; $high = $vram[$tile * 16 + $y * 2 + 1]
-            foreach ($x in 0..7) {
-                $shade = (($low -shr (7 - $x)) -band 1) -bor ((($high -shr (7 - $x)) -band 1) -shl 1)
-                $value = (3 - $shade) * 85
-                $pixelX = ($tile % 16) * 8 + $x
-                $pixelY = [int][Math]::Floor($tile / 16) * 8 + $y
-                $pixels[$pixelY * 128 + $pixelX] = $value
-            }
-        }
-    }
-    Write-GeneratedGrayscalePng (Join-Path $destination "gfx/gfx_tileset${hex}.png") 128 128 $pixels
+    $path = Join-Path $destination "gfx/gfx_tileset${hex}.png"
+    [void](Invoke-AssemblySourceHost $assemblySourceHost 'TILESET' "$path`0$([Convert]::ToBase64String($vram))")
 }
 }
 Export-VanillaTilesets

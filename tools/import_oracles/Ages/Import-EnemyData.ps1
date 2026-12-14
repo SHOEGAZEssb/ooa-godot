@@ -170,23 +170,25 @@ Write-GeneratedTable(
     (Join-Path $destination 'metadata\enemy_bounce_angles.tsv'),
     $bounceAngleRows)
 
+$enemyOamCache = @{}
 function Resolve-Oam([string]$path, [string]$label) {
+    $key = "$path`0$label"
+    if ($null -ne $enemyOamCache[$key]) { return $enemyOamCache[$key] }
     $rows = @(Read-AssemblyDataDirectives $path $label '.db')
     if ($rows.Count -eq 0 -or $rows[0].Operands.Count -eq 0) {
         throw "OAM count missing for $label."
     }
     $count = Convert-AssemblyInteger $rows[0].Operands[0]
-    $parts = @($rows | Select-Object -Skip 1 | Where-Object {
-        $_.Operands.Count -ge 4
-    } | ForEach-Object {
-        (($_.Operands | Select-Object -First 4 | ForEach-Object {
-            Convert-AssemblyInteger $_
-        }) -join ',')
+    $parts = @(for ($index = 1; $index -lt $rows.Count; $index++) {
+        $row = $rows[$index]
+        if ($row.Operands.Count -lt 4) { continue }
+        Convert-AssemblyOamCell $row
     })
     if ($parts.Count -ne $count) {
         throw "$label declares $count OAM parts but contains $($parts.Count)."
     }
-    return $parts -join ';'
+    $enemyOamCache[$key] = $parts -join ';'
+    return $enemyOamCache[$key]
 }
 
 $enemyAnimationPath = Join-Path $Disassembly "data\ages\enemyAnimations.s"
@@ -326,8 +328,8 @@ function Find-EnemySpriteSource([string]$name) {
 
 function Copy-EnemySprite([string]$name) {
     $source = Find-EnemySpriteSource $name
-    Copy-Item -LiteralPath $source.FullName `
-        -Destination (Join-Path $destination "gfx\$name.png") -Force
+    Copy-GeneratedAsset -LiteralPath $source.FullName `
+        -Destination (Join-Path $destination "gfx\$name.png")
 }
 
 function Get-EnemySpriteSourceGrayscaleInverted([string]$name) {
@@ -447,78 +449,30 @@ foreach ($spec in $commonEnemySpecs) {
         "$($id.ToString('x2'))`t$($subid.ToString('x2'))`t$($sprites -join ',')`t$($definition.TileBase)`t$($definition.Palette)`t$sourceGrayscaleInverted`t$($definition.RadiusY)`t$($definition.RadiusX)`t$($definition.Damage)`t$($definition.Health)`t$animations`t$($definition.RawDamage.ToString('x2'))")
 }
 if ($commonEnemyRows.Count -ne 106 -or
-    -not ($commonEnemyRows | Where-Object {
-        $_ -match '^20\t00\tspr_moblin_ghini\t0\t2\t1\t6\t6\t2\t2\t'
-    }) -or
-    -not ($commonEnemyRows | Where-Object {
-        $_ -match '^20\t01\tspr_moblin_ghini\t0\t1\t1\t6\t6\t2\t3\t'
-    }) -or
-    ($commonEnemyRows | Where-Object {
-        $_ -match '^74\t0[01]\tspr_smasher\t0\t3\t1\t6\t6\t2\t5\t'
-    }).Count -ne 2 -or
-    -not ($commonEnemyRows | Where-Object {
-        $_ -match '^24\t00\tspr_ballandchain_likelike\t12\t3\t1\t6\t6\t2\t5\t'
-    }) -or
-    -not ($commonEnemyRows | Where-Object {
-        $_ -match '^0a\t00\tspr_moblin\t0\t2\t1\t6\t6\t2\t3\t'
-    }) -or
-    -not ($commonEnemyRows | Where-Object {
-        $_ -match '^0c\t00\tspr_moblin\t0\t2\t1\t6\t6\t2\t3\t'
-    }) -or
-    -not ($commonEnemyRows | Where-Object {
-        $_ -match '^0b\t00\tspr_octorok_leever_tektite_zora\t14\t2\t1\t6\t6\t2\t3\t'
-    }) -or
-    -not ($commonEnemyRows | Where-Object {
-        $_ -match '^10\t00\tspr_gibdo_stalfos_rope_whisp_spark_bubble_beetle\t12\t0\t1\t6\t6\t2\t2\t'
-    }) -or
-    -not ($commonEnemyRows | Where-Object {
-        $_ -match '^14\t00\tspr_polsvoice_hardhatbeetle_spikedbeetle_beamon\t8\t1\t1\t6\t6\t2\t2\t'
-    }) -or
-    -not ($commonEnemyRows | Where-Object {
-        $_ -match '^17\t00\tspr_moblin_ghini\t22\t2\t1\t6\t6\t2\t10\t'
-    }) -or
-    -not ($commonEnemyRows | Where-Object {
-        $_ -match '^1d\t00\tspr_pincer_pokey_armos\t18\t0\t1\t7\t7\t4\t4\t'
-    }) -or
-    -not ($commonEnemyRows | Where-Object {
-        $_ -match '^4e\t00\tspr_armmimic_spikedroller_bari_biri\t0\t3\t1\t6\t6\t4\t5\t'
-    }) -or
-    -not ($commonEnemyRows | Where-Object {
-        $_ -match '^1b\t01\tspr_crab_fish_goponga_beetle\t24\t2\t1\t6\t6\t2\t2\t'
-    }) -or
-    -not ($commonEnemyRows | Where-Object {
-        $_ -match '^1a\t00\tspr_crab_fish_goponga_beetle\t0\t3\t1\t6\t6\t2\t2\t'
-    }) -or
-    -not ($commonEnemyRows | Where-Object {
-        $_ -match '^23\t00\tspr_polsvoice_hardhatbeetle_spikedbeetle_beamon\t0\t3\t1\t6\t6\t2\t3\t'
-    }) -or
-    -not ($commonEnemyRows | Where-Object {
-        $_ -match '^28\t00\tspr_ironmask\t24\t2\t1\t6\t6\t2\t5\t'
-    }) -or
-    -not ($commonEnemyRows | Where-Object {
-        $_ -match '^33\t00\tspr_chickens_dog_forestfairy_other\t14\t3\t1\t6\t6\t0\t127\t'
-    }) -or
-    -not ($commonEnemyRows | Where-Object {
-        $_ -match '^36\t00\tspr_chickens_dog_forestfairy_other\t0\t2\t1\t6\t6\t0\t32\t'
-    }) -or
-    -not ($commonEnemyRows | Where-Object {
-        $_ -match '^3b\t00\tspr_giantcucco\t0\t2\t1\t7\t12\t2\t2\t'
-    }) -or
-    -not ($commonEnemyRows | Where-Object {
-        $_ -match '^2f\t00\tspr_thwomps\t0\t4\t0\t15\t12\t4\t127\t'
-    }) -or
-    -not ($commonEnemyRows | Where-Object {
-        $_ -match '^4d\t00\tspr_polsvoice_hardhatbeetle_spikedbeetle_beamon\t4\t3\t1\t6\t6\t2\t4\t'
-    }) -or
-    -not ($commonEnemyRows | Where-Object {
-        $_ -match '^4f\t00\tspr_zol_peahat_watertektite_moldorm_gel\t14\t0\t1\t6\t6\t2\t8\t'
-    }) -or
-    ($commonEnemyRows | Where-Object {
-        $_ -match '^52\t0[02]\tspr_shroudedstalfos_tile_candle\t22\t5\t1\t6\t6\t2\t2\t'
-    }).Count -ne 2 -or
-    ($commonEnemyRows | Where-Object {
-        $_ -match '^(13|19|22|2f|3e|47|49|4a)\t'
-    }).Count -ne 11
+    -not ($commonEnemyRows -match '^20\t00\tspr_moblin_ghini\t0\t2\t1\t6\t6\t2\t2\t') -or
+    -not ($commonEnemyRows -match '^20\t01\tspr_moblin_ghini\t0\t1\t1\t6\t6\t2\t3\t') -or
+    ($commonEnemyRows -match '^74\t0[01]\tspr_smasher\t0\t3\t1\t6\t6\t2\t5\t').Count -ne 2 -or
+    -not ($commonEnemyRows -match '^24\t00\tspr_ballandchain_likelike\t12\t3\t1\t6\t6\t2\t5\t') -or
+    -not ($commonEnemyRows -match '^0a\t00\tspr_moblin\t0\t2\t1\t6\t6\t2\t3\t') -or
+    -not ($commonEnemyRows -match '^0c\t00\tspr_moblin\t0\t2\t1\t6\t6\t2\t3\t') -or
+    -not ($commonEnemyRows -match '^0b\t00\tspr_octorok_leever_tektite_zora\t14\t2\t1\t6\t6\t2\t3\t') -or
+    -not ($commonEnemyRows -match '^10\t00\tspr_gibdo_stalfos_rope_whisp_spark_bubble_beetle\t12\t0\t1\t6\t6\t2\t2\t') -or
+    -not ($commonEnemyRows -match '^14\t00\tspr_polsvoice_hardhatbeetle_spikedbeetle_beamon\t8\t1\t1\t6\t6\t2\t2\t') -or
+    -not ($commonEnemyRows -match '^17\t00\tspr_moblin_ghini\t22\t2\t1\t6\t6\t2\t10\t') -or
+    -not ($commonEnemyRows -match '^1d\t00\tspr_pincer_pokey_armos\t18\t0\t1\t7\t7\t4\t4\t') -or
+    -not ($commonEnemyRows -match '^4e\t00\tspr_armmimic_spikedroller_bari_biri\t0\t3\t1\t6\t6\t4\t5\t') -or
+    -not ($commonEnemyRows -match '^1b\t01\tspr_crab_fish_goponga_beetle\t24\t2\t1\t6\t6\t2\t2\t') -or
+    -not ($commonEnemyRows -match '^1a\t00\tspr_crab_fish_goponga_beetle\t0\t3\t1\t6\t6\t2\t2\t') -or
+    -not ($commonEnemyRows -match '^23\t00\tspr_polsvoice_hardhatbeetle_spikedbeetle_beamon\t0\t3\t1\t6\t6\t2\t3\t') -or
+    -not ($commonEnemyRows -match '^28\t00\tspr_ironmask\t24\t2\t1\t6\t6\t2\t5\t') -or
+    -not ($commonEnemyRows -match '^33\t00\tspr_chickens_dog_forestfairy_other\t14\t3\t1\t6\t6\t0\t127\t') -or
+    -not ($commonEnemyRows -match '^36\t00\tspr_chickens_dog_forestfairy_other\t0\t2\t1\t6\t6\t0\t32\t') -or
+    -not ($commonEnemyRows -match '^3b\t00\tspr_giantcucco\t0\t2\t1\t7\t12\t2\t2\t') -or
+    -not ($commonEnemyRows -match '^2f\t00\tspr_thwomps\t0\t4\t0\t15\t12\t4\t127\t') -or
+    -not ($commonEnemyRows -match '^4d\t00\tspr_polsvoice_hardhatbeetle_spikedbeetle_beamon\t4\t3\t1\t6\t6\t2\t4\t') -or
+    -not ($commonEnemyRows -match '^4f\t00\tspr_zol_peahat_watertektite_moldorm_gel\t14\t0\t1\t6\t6\t2\t8\t') -or
+    ($commonEnemyRows -match '^52\t0[02]\tspr_shroudedstalfos_tile_candle\t22\t5\t1\t6\t6\t2\t2\t').Count -ne 2 -or
+    ($commonEnemyRows -match '^(13|19|22|2f|3e|47|49|4a)\t').Count -ne 11
     ) {
     throw "Common enemy definitions no longer match the traced records:`n$($commonEnemyRows -join "`n")"
 }
@@ -646,7 +600,7 @@ $keeseSourceSprite = Get-ChildItem $Disassembly -Directory -Filter 'gfx*' |
     ForEach-Object { Get-ChildItem $_.FullName -Recurse -File -Filter "$keeseSpriteName.png" } |
     Select-Object -First 1
 if ($null -eq $keeseSourceSprite) { throw "Keese sprite not found in disassembly: $keeseSpriteName.png" }
-Copy-Item -LiteralPath $keeseSourceSprite.FullName -Destination (Join-Path $destination "gfx\$keeseSpriteName.png") -Force
+Copy-GeneratedAsset -LiteralPath $keeseSourceSprite.FullName -Destination (Join-Path $destination "gfx\$keeseSpriteName.png")
 # Octoroks (`$09) use both random-position and fixed-position enemy opcodes.
 # Ages room data instantiates subids `$00, `$01, and `$02: normal red, fast
 # red, and blue. Export one definition per supported subid with its resolved
@@ -690,7 +644,7 @@ $octorokSourceSprite = Get-ChildItem $Disassembly -Directory -Filter 'gfx*' |
     ForEach-Object { Get-ChildItem $_.FullName -Recurse -File -Filter "$octorokSpriteName.png" } |
     Select-Object -First 1
 if ($null -eq $octorokSourceSprite) { throw "Octorok sprite not found: $octorokSpriteName.png" }
-Copy-Item -LiteralPath $octorokSourceSprite.FullName -Destination (Join-Path $destination "gfx\$octorokSpriteName.png") -Force
+Copy-GeneratedAsset -LiteralPath $octorokSourceSprite.FullName -Destination (Join-Path $destination "gfx\$octorokSpriteName.png")
 $octorokDefinitionRows = [Collections.Generic.List[string]]::new()
 $octorokDefinitionRows.Add(
     "# id`tsubid`tsprite`ttile-base`tpalette`tradius-y`tradius-x`tdamage-quarters`thealth`tspeed-raw`tcounter-mask`tup-animation`tright-animation`tdown-animation`tleft-animation`traw-damage")
@@ -732,7 +686,7 @@ $stalfosSourceSprite = Get-ChildItem $Disassembly -Directory -Filter 'gfx*' |
     ForEach-Object { Get-ChildItem $_.FullName -Recurse -File -Filter "$stalfosSpriteName.png" } |
     Select-Object -First 1
 if ($null -eq $stalfosSourceSprite) { throw "Stalfos sprite not found: $stalfosSpriteName.png" }
-Copy-Item -LiteralPath $stalfosSourceSprite.FullName -Destination (Join-Path $destination "gfx\$stalfosSpriteName.png") -Force
+Copy-GeneratedAsset -LiteralPath $stalfosSourceSprite.FullName -Destination (Join-Path $destination "gfx\$stalfosSpriteName.png")
 $stalfosDefinitionRows = [Collections.Generic.List[string]]::new()
 $stalfosDefinitionRows.Add(
     "# id`tsubid`tsprite`ttile-base`tpalette`tradius-y`tradius-x`tdamage-quarters`thealth`tspeed-raw`twalk-animation`tjump-animation")
@@ -783,7 +737,7 @@ $crowSourceSprite = Get-ChildItem $Disassembly -Directory -Filter 'gfx*' |
     ForEach-Object { Get-ChildItem $_.FullName -Recurse -File -Filter "$crowSpriteName.png" } |
     Select-Object -First 1
 if ($null -eq $crowSourceSprite) { throw "Crow sprite not found: $crowSpriteName.png" }
-Copy-Item -LiteralPath $crowSourceSprite.FullName -Destination (Join-Path $destination "gfx\$crowSpriteName.png") -Force
+Copy-GeneratedAsset -LiteralPath $crowSourceSprite.FullName -Destination (Join-Path $destination "gfx\$crowSpriteName.png")
 $crowDefinitionRows = [Collections.Generic.List[string]]::new()
 $crowDefinitionRows.Add(
     "# id`tsubid`tsprite`ttile-base`tpalette`tradius-y`tradius-x`tdamage-quarters`thealth`tspeed-raw`tperched-right`tperched-left`tflight-right`tflight-left")
@@ -1300,8 +1254,8 @@ $bossShadowSpriteSource = Get-ChildItem $Disassembly -Directory -Filter 'gfx*' |
 if ($null -eq $bossShadowSpriteSource) {
     throw "PART_SHADOW sprite not found: $bossShadowSprite.png"
 }
-Copy-Item -LiteralPath $bossShadowSpriteSource.FullName `
-    -Destination (Join-Path $destination "gfx\$bossShadowSprite.png") -Force
+Copy-GeneratedAsset -LiteralPath $bossShadowSpriteSource.FullName `
+    -Destination (Join-Path $destination "gfx\$bossShadowSprite.png")
 
 # objects with visible bit 6 set use the fixed terrain-effect shadow, not
 # PART_SHADOW. Its raw OAM selects tile $20 from VRAM bank 1, where the common

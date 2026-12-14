@@ -13,12 +13,12 @@ function Assert-WorkerTest([bool]$condition, [string]$message) {
 try {
     $fixture = Join-Path $temporary 'fixture.ps1'
     $fixtureSource = @'
-param([string]$Disassembly, [string]$Rom, [string]$OutputDirectory, [switch]$SkipBuild, [switch]$Force)
+param([string]$Disassembly, [string]$Rom, [string]$OutputDirectory, [switch]$SkipBuild, [switch]$Force, [int]$Workers)
 $ErrorActionPreference = 'Stop'
 if (-not $SkipBuild) { throw 'Worker attempted to build.' }
 if (-not $Force) { throw 'Verification worker did not force complete generation.' }
 [void][IO.Directory]::CreateDirectory($OutputDirectory)
-@{ Disassembly = $Disassembly; Rom = $Rom } |
+@{ Disassembly = $Disassembly; Rom = $Rom; Workers = $Workers } |
     Export-Clixml -LiteralPath (Join-Path $OutputDirectory 'arguments.xml')
 $mode = [IO.File]::ReadAllText((Join-Path $OutputDirectory 'mode.txt'))
 if ($mode -eq 'fail') { throw 'fixture source-aware failure: fixture.s:1:1' }
@@ -59,12 +59,13 @@ if ($mode -eq 'parallel') {
         [void][IO.Directory]::CreateDirectory($root)
         [IO.File]::WriteAllText((Join-Path $root 'mode.txt'), 'parallel')
     }
-    & $workerScript @parameters -OutputDirectories $roots `
+    & $workerScript @parameters -SerialReference -OutputDirectories $roots `
         -LogDirectory (Join-Path $temporary 'parallel-logs') -TimeoutSeconds 20 6>$null
     foreach ($root in $roots) {
         Assert-WorkerTest ([IO.File]::Exists((Join-Path $root 'completed.txt'))) `
             'A concurrent worker did not complete.'
         $arguments = Import-Clixml -LiteralPath (Join-Path $root 'arguments.xml')
+        Assert-WorkerTest (($arguments.Workers -eq 1) -eq ($root -eq $roots[-1])) 'Only the reference worker should force serial stage order.'
         Assert-WorkerTest ($arguments.Disassembly -ceq $literalPath -and $arguments.Rom -ceq $literalPath) `
             'Worker arguments were not preserved literally.'
     }

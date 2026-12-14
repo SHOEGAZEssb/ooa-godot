@@ -6,7 +6,7 @@ foreach ($pack in @(
     $connection=Start-AssemblySourceHost "$($pack.Defines);REGION_US;BUILD_VANILLA;ENABLE_US_BUGFIXES"
     try {
         $gfxPath=Join-Path $Disassembly "data/$($pack.Name)/objectGfxHeaders.s"
-        $headers=@((Invoke-AssemblySourceHost $connection 'MACRO_INVOCATIONS' "$gfxPath`0objectGfxHeaderTable`0m_ObjectGfxHeader" | ConvertFrom-Json) | Where-Object IsActive)
+        $headers=@(Invoke-AssemblySourceHost $connection 'MACRO_INVOCATIONS' "$gfxPath`0objectGfxHeaderTable`0m_ObjectGfxHeader")
         $parts=Read-MenuRomBytes $pack 'partData' (0x14*8)
         $part=$parts[(0x13*8)..(0x14*8-1)]
         $sprite=$headers[$part[0]].Operands[0]
@@ -27,7 +27,7 @@ foreach ($pack in @(
         $sparkSprite=$headers[$sparkData[3*$sparkSub]].Operands[0]
         $sparkFlags=$sparkData[3*$sparkSub+2]
         foreach ($sheet in @($sprite,$sparkSprite)) {
-            Copy-Item -LiteralPath (Find-ImportSpriteSource $sheet $pack.Name).FullName -Destination (Join-Path $pack.Root "gfx/$sheet.png") -Force
+            Copy-GeneratedAsset -LiteralPath (Find-ImportSpriteSource $sheet $pack.Name).FullName -Destination (Join-Path $pack.Root "gfx/$sheet.png")
         }
         $path=Join-Path $Disassembly "data/$($pack.Name)/partAnimations.s"
         $poses=Read-NativeObjectPointerLabels $pack $path 'part13Animations' $connection
@@ -58,5 +58,5 @@ foreach ($pack in @(
         }
         Write-GeneratedTable((Join-Path $pack.Root 'objects/owl_statues.tsv'),$rows)
     }
-    finally { [void](Invoke-AssemblySourceHost $connection 'QUIT' ''); $connection.WaitForExit(); $connection.Dispose() }
+    finally { [void](Invoke-AssemblySourceHost $connection 'QUIT' '') }
 }

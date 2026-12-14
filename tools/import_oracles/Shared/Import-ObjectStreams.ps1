@@ -5,6 +5,7 @@ foreach ($pack in @(
 )) {
     $connection = Start-AssemblySourceHost "$($pack.Defines);REGION_US;BUILD_VANILLA;ENABLE_US_BUGFIXES"
     try {
+        $hex = @(foreach ($byte in 0..255) { '{0:x2}' -f $byte })
         $bank = [int][Math]::Floor($pack.Symbols['parseObjectData'] / 0x4000)
         $rows = [Collections.Generic.List[string]]::new()
         $rows.Add('# address`tnext`topcode`theader`tflags`tid`tsubid`ty`tx`tposition`tvar03`ttarget`tmask`tsource')
@@ -17,14 +18,14 @@ foreach ($pack in @(
             $path = Join-Path $Disassembly $relative
             if (-not (Test-Path -LiteralPath $path)) { continue }
             $cursor = -1
-            foreach ($node in @((Invoke-AssemblySourceHost $connection 'NODES' $path | ConvertFrom-Json) | Where-Object IsActive)) {
+            foreach ($node in @(Invoke-AssemblySourceHost $connection 'NODES' $path)) {
                 if ($node.Kind -eq 'Label') {
                     $labelName=if ($node.Name.StartsWith('@')) { "$($node.EnclosingGlobalLabel)$($node.Name)" } else { $node.Name }
-                    if (-not $pack.Symbols.ContainsKey($labelName)) { throw "$relative missing compiled label $labelName." }
+                    if ($null -eq $pack.Symbols[$labelName]) { throw "$relative missing compiled label $labelName." }
                     $physical = $pack.Symbols[$labelName]
-                    if ([int][Math]::Floor($physical / 0x4000) -ne $bank) { throw "$relative label $($node.Name) escaped its object bank." }
+                    if (($physical -shr 14) -ne $bank) { throw "$relative label $($node.Name) escaped its object bank." }
                     $cursor = ($physical -band 0x3fff) + 0x4000
-                    $labels.Add("$labelName`t$($cursor.ToString('x4'))`t$relative`:$labelName")
+                    $labels.Add("$labelName`t$('{0:x4}' -f $cursor)`t$relative`:$labelName")
                     continue
                 }
                 if ($node.Kind -eq 'Data') {
@@ -36,19 +37,22 @@ foreach ($pack in @(
                 $source = "$relative`:$($node.Line):$($node.EnclosingGlobalLabel)"
                 if ($cursor -lt 0x4000) { throw "$source has no native address." }
                 $values = @(); $opcode = -1; $flags = 0; $id = 0; $subid = 0; $y = 0; $x = 0; $position = 0; $var03 = 0; $target = 0; $mask = 0xff
-                $header = $false; $encoded = [Collections.Generic.List[byte]]::new()
+                $header = $false
                 if ($node.Name -in @('obj_Pointer','obj_BeforeEvent','obj_AfterEvent')) {
                     $targetName=$node.Operands[0]
                     if ($targetName.StartsWith('@')) { $targetName="$($node.EnclosingGlobalLabel)$targetName" }
-                    if ($node.Operands.Count -ne 1 -or -not $pack.Symbols.ContainsKey($targetName)) { throw "$source invalid pointer $targetName." }
+                    if ($node.Operands.Count -ne 1 -or $null -eq $pack.Symbols[$targetName]) { throw "$source invalid pointer $targetName." }
                     $physical = $pack.Symbols[$targetName]
-                    if ([int][Math]::Floor($physical / 0x4000) -ne $bank) { throw "$source has a cross-bank pointer." }
+                    if (($physical -shr 14) -ne $bank) { throw "$source has a cross-bank pointer." }
                     $target = ($physical -band 0x3fff) + 0x4000
                     $opcode = @{ obj_Pointer=3; obj_BeforeEvent=4; obj_AfterEvent=5 }[$node.Name]
                     $header = $opcode -ne 5 -or $last -ne 5
                     $values = @(($target -band 0xff),($target -shr 8))
                 } else {
-                    $values = @($node.Operands | ForEach-Object { Convert-AssemblyInteger $_ })
+                    $values = $node.LiteralBytes
+                    if ($null -eq $values) {
+                        $values = @(foreach ($operand in $node.Operands) { Convert-AssemblyInteger $operand })
+                    }
                     switch ($node.Name) {
                         'obj_Condition' { $opcode=0; $mask=$values[0]; $header=$last -ne 0 }
                         'obj_Interaction' {
@@ -102,18 +106,23 @@ foreach ($pack in @(
                     }
                 }
                 if ($opcode -in @(0,3,4,5) -and -not $header) { throw "$source has unsupported compressed control flow." }
-                if ($header) { $encoded.Add($(if ($opcode -ge 0xfe) { $opcode } else { 0xf0 -bor $opcode })) }
-                foreach ($value in $values) {
+                $encoded = if ($header) {
+                    if ($opcode -ge 0xfe) { $opcode } else { 0xf0 -bor $opcode }
+                    $values
+                } else { $values }
+                $offset = $bank * 0x4000 + $cursor - 0x4000
+                $index = 0
+                foreach ($value in $encoded) {
                     if ($value -lt 0 -or $value -gt 255) { throw "$source operand is not a byte: $value." }
-                    $encoded.Add([byte]$value)
-                }
-                for ($index=0; $index -lt $encoded.Count; $index++) {
-                    if ($pack.Bytes[$bank*0x4000+$cursor-0x4000+$index] -ne $encoded[$index]) { throw "$source compressed encoding differs at byte $index, native address `$$(($cursor+$index).ToString('x4'))." }
+                    if ($pack.Bytes[$offset + $index] -ne $value) { throw "$source compressed encoding differs at byte $index, native address `$$(($cursor+$index).ToString('x4'))." }
+                    $index++
                 }
                 if (-not $addresses.Add($cursor)) { throw "$source duplicate instruction address." }
-                $next=$cursor+$encoded.Count
+                $next=$cursor+$index
                 if ($opcode -eq 9) { $flags=$values[0] }
-                $fields=@($cursor.ToString('x4'),$next.ToString('x4'),$opcode.ToString('x2'),[int]$header,$flags.ToString('x2'),$id.ToString('x2'),$subid.ToString('x2'),$y.ToString('x2'),$x.ToString('x2'),$position.ToString('x2'),$var03.ToString('x2'),$target.ToString('x4'),$mask.ToString('x2'),$source)
+                $fields=@(('{0:x4}' -f $cursor), ('{0:x4}' -f $next), $hex[$opcode], [int]$header,
+                    $hex[$flags], $hex[$id], $hex[$subid], $hex[$y], $hex[$x], $hex[$position], $hex[$var03],
+                    ('{0:x4}' -f $target), $hex[$mask], $source)
                 $rows.Add($fields -join "`t")
                 $cursor=$next
                 if ($opcode -in @(0xfe,0xff)) { $last=17 } elseif ($opcode -ne 0xfd) { $last=$opcode }
@@ -123,29 +132,29 @@ foreach ($pack in @(
         Write-GeneratedTable((Join-Path $pack.Root 'objects/room_object_labels.tsv'),$labels)
         $roots=[Collections.Generic.List[string]]::new(); $roots.Add('# group`troom`taddress`tsource')
         $path=Join-Path $Disassembly "objects/$($pack.Name)/pointers.s"
-        $groups=@((Invoke-AssemblySourceHost $connection 'DATA_DIRECTIVES' "$path`0objectDataGroupTable`0.dw" | ConvertFrom-Json) | Where-Object IsActive)
+        $groups=@(Invoke-AssemblySourceHost $connection 'DATA_DIRECTIVES' "$path`0objectDataGroupTable`0.dw")
         if ($groups.Count -ne 8) { throw "$path must declare eight group pointers." }
         for ($group=0; $group -lt 8; $group++) {
             $table=$groups[$group].Operands[0]
             $tableAddress=($pack.Symbols[$table] -band 0x3fff)+0x4000
             if ([BitConverter]::ToUInt16($pack.Bytes,$pack.Symbols['objectDataGroupTable']+$group*2) -ne $tableAddress) { throw "$path group$group selector differs from compiled source." }
-            $entries=@((Invoke-AssemblySourceHost $connection 'DATA_DIRECTIVES' "$path`0$table`0.dw" | ConvertFrom-Json) | Where-Object IsActive)
+            $entries=@(Invoke-AssemblySourceHost $connection 'DATA_DIRECTIVES' "$path`0$table`0.dw")
             if ($entries.Count -ne 256) { throw "$path $table must declare256 room pointers." }
             for ($room=0; $room -lt 256; $room++) {
                 $label=$entries[$room].Operands[0]; $target=($pack.Symbols[$label] -band 0x3fff)+0x4000
                 $at=$pack.Symbols[$table]+$room*2
                 if ([BitConverter]::ToUInt16($pack.Bytes,$at) -ne $target -or -not $addresses.Contains($target)) { throw "$path $table room$room has invalid compiled source target $label." }
-                $roots.Add("$group`t$($room.ToString('x2'))`t$($target.ToString('x4'))`tobjects/$($pack.Name)/pointers.s:$table`:$label")
+                $roots.Add("$group`t$($hex[$room])`t$('{0:x4}' -f $target)`tobjects/$($pack.Name)/pointers.s:$table`:$label")
             }
         }
         Write-GeneratedTable((Join-Path $pack.Root 'objects/room_object_roots.tsv'),$roots)
         $gatePath=Join-Path $Disassembly 'code/objectLoading.s'
-        $gate=@((Invoke-AssemblySourceHost $connection 'LABEL_NODES' "$gatePath`0checkSkipPointer`0" | ConvertFrom-Json) | Where-Object { $_.IsActive -and $_.Kind -eq 'Instruction' }).Code -join "`n"
+        $gate=@((Invoke-AssemblySourceHost $connection 'LABEL_NODES' "$gatePath`0checkSkipPointer`0") | Where-Object { $_.Kind -eq 'Instruction' }).Code -join "`n"
         $loadMask=if ($gate -match '^ld a,\(wcc05\)\s+bit 1,a\s+ret z') { 2 } else { 0 }
         if ($loadMask -ne $(if ($pack.Name -eq 'ages') { 2 } else { 0 })) { throw "$($pack.Name) native pointer gate changed." }
         $bank1Path=Join-Path $Disassembly 'code/bank1.s'
-        $initialize=@((Invoke-AssemblySourceHost $connection 'LABEL_NODES' "$bank1Path`0initializeGame`0" | ConvertFrom-Json) | Where-Object { $_.IsActive -and $_.Kind -eq 'Instruction' }).Code -join "`n"
-        $complete=@((Invoke-AssemblySourceHost $connection 'LABEL_NODES' "$bank1Path`0cutscene00`0" | ConvertFrom-Json) | Where-Object { $_.IsActive -and $_.Kind -eq 'Instruction' }).Code -join "`n"
+        $initialize=@((Invoke-AssemblySourceHost $connection 'LABEL_NODES' "$bank1Path`0initializeGame`0") | Where-Object { $_.Kind -eq 'Instruction' }).Code -join "`n"
+        $complete=@((Invoke-AssemblySourceHost $connection 'LABEL_NODES' "$bank1Path`0cutscene00`0") | Where-Object { $_.Kind -eq 'Instruction' }).Code -join "`n"
         $initialFlags=0; $restoreMask=0
         if ($loadMask -ne 0) {
             if ($initialize -notmatch 'ld a,\$ff\s+ld \(wActiveMusic\),a\s+ld \(wcc05\),a' -or
@@ -158,7 +167,7 @@ foreach ($pack in @(
             throw 'Seasons unexpectedly acquired Ages object-load flags.'
         }
         $roomInitPath=Join-Path $Disassembly 'code/bank0.s'
-        $roomInit=@((Invoke-AssemblySourceHost $connection 'LABEL_NODES' "$roomInitPath`0initializeRoom`0" | ConvertFrom-Json) | Where-Object { $_.IsActive -and $_.Kind -in @('Instruction','MacroInvocation') }).Code -join "`n"
+        $roomInit=@((Invoke-AssemblySourceHost $connection 'LABEL_NODES' "$roomInitPath`0initializeRoom`0") | Where-Object { $_.Kind -in @('Instruction','MacroInvocation') }).Code -join "`n"
         $rootMask=0; $rememberedMask=0; $mapleMask=0
         if ($loadMask -ne 0) {
             if ($roomInit -notmatch 'ld a,\(wcc05\)\s+bit 0,a\s+call nz,objectData.parseObjectData' -or
@@ -177,5 +186,5 @@ foreach ($pack in @(
         }
         Write-GeneratedTable((Join-Path $pack.Root 'metadata/object_stream_policy.tsv'),@('# pointer-load-mask`tinitial-load-flags`trestore-load-mask`troot-load-mask`tremembered-companion-load-mask`tmaple-load-mask`tsource',"$($loadMask.ToString('x2'))`t$($initialFlags.ToString('x2'))`t$($restoreMask.ToString('x2'))`t$($rootMask.ToString('x2'))`t$($rememberedMask.ToString('x2'))`t$($mapleMask.ToString('x2'))`tcode/objectLoading.s:checkSkipPointer;code/bank1.s:initializeGame,cutscene00;code/bank0.s:initializeRoom"))
     }
-    finally { [void](Invoke-AssemblySourceHost $connection 'QUIT' ''); $connection.WaitForExit(); $connection.Dispose() }
+    finally { [void](Invoke-AssemblySourceHost $connection 'QUIT' '') }
 }

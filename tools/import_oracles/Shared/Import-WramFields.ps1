@@ -1,7 +1,13 @@
 # resolve symbols independently: two aliases at one Ages address can have
 # different Seasons addresses, so numeric interval translation is ambiguous.
 $commonDestination = Join-Path (Split-Path $destination -Parent) 'common'
-$names = [string[]]@(@($agesSymbols.Keys | Where-Object { $_ -cmatch '^w' -and $agesSymbols[$_] -ge 0xc000 -and $agesSymbols[$_] -le 0xdfff }) + @($seasonsSymbols.Keys | Where-Object { $_ -cmatch '^w' -and $seasonsSymbols[$_] -ge 0xc000 -and $seasonsSymbols[$_] -le 0xdfff }) | Select-Object -Unique)
+$fields = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+foreach ($symbols in $agesSymbols, $seasonsSymbols) {
+    foreach ($name in ($symbols.Keys -clike 'w*')) {
+        if ($symbols[$name] -ge 0xc000 -and $symbols[$name] -le 0xdfff) { [void]$fields.Add($name) }
+    }
+}
+$names = [string[]]@($fields)
 [Array]::Sort($names, [StringComparer]::Ordinal)
 $rows = [Collections.Generic.List[string]]::new()
 $rows.Add("# symbol`tages-address`tseasons-address`tsource")

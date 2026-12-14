@@ -4,19 +4,17 @@
 function Read-MenuRomBytes($pack, [string]$label, [int]$count, [string]$bankOwner = '') {
     $key=$label
     if($bankOwner -ne ''){
-        if(-not $pack.Symbols.ContainsKey($bankOwner) -or $pack.Symbols.ContainsKey("ambiguous:$bankOwner")){
+        if($null -eq $pack.Symbols[$bankOwner] -or $null -ne $pack.Symbols["ambiguous:$bankOwner"]){
             throw "$($pack.Name) ${label}: missing or ambiguous bank owner '$bankOwner'."
         }
-        $bank=[int][Math]::Floor($pack.Symbols[$bankOwner]/0x4000)
+        $bank=($pack.Symbols[$bankOwner] -shr 14)
         $key='bank:{0:x2}:{1}' -f $bank,$label
-    }elseif($pack.Symbols.ContainsKey("ambiguous:$label")){
-        throw "$($pack.Name) ${label}: ambiguous compiled symbol; supply its source bank owner."
     }
-    if (-not $pack.Symbols.ContainsKey($key)) { throw "$($pack.Name) ${label}: missing compiled symbol '$key'." }
-    if($pack.Symbols.ContainsKey("ambiguous:$key")){throw "$($pack.Name) ${label}: ambiguous compiled symbol '$key' in the requested source bank."}
+    if ($null -eq $pack.Symbols[$key]) { throw "$($pack.Name) ${label}: missing compiled symbol '$key'." }
+    if($null -ne $pack.Symbols["ambiguous:$key"]){throw "$($pack.Name) ${label}: ambiguous compiled symbol '$key' in the requested source bank."}
     $start = [int]$pack.Symbols[$key]
     if ($count -le 0 -or $start + $count -gt $pack.Bytes.Length -or
-        [int][Math]::Floor($start / 0x4000) -ne [int][Math]::Floor(($start + $count - 1) / 0x4000)) {
+        ($start -shr 14) -ne (($start + $count - 1) -shr 14)) {
         throw "$($pack.Name) ${label}: invalid table extent $count."
     }
     return ,([byte[]]$pack.Bytes[$start..($start + $count - 1)])

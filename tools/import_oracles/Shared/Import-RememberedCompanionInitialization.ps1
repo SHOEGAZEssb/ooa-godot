@@ -5,7 +5,7 @@ foreach ($pack in @(
     $connection=Start-AssemblySourceHost "$($pack.Defines);REGION_US;BUILD_VANILLA;ENABLE_US_BUGFIXES"
     try {
         $path=Join-Path $Disassembly 'code/roomInitialization.s'
-        $body=@((Invoke-AssemblySourceHost $connection 'LABEL_NODES' "$path`0loadRememberedCompanion`0" | ConvertFrom-Json) | Where-Object { $_.IsActive -and $_.Kind -eq 'Instruction' }).Code -join "`n"
+        $body=@((Invoke-AssemblySourceHost $connection 'LABEL_NODES' "$path`0loadRememberedCompanion`0") | Where-Object { $_.Kind -eq 'Instruction' }).Code -join "`n"
         if ($body -notmatch '^ld hl,wRememberedCompanionId\s+ldi a,\(hl\)\s+or a\s+ret z\s+ld c,a\s+ld a,\(wActiveGroup\)\s+cp \(hl\)\s+ret nz\s+inc l\s+ld a,\(wActiveRoom\)\s+cp \(hl\)\s+ret nz\s+ld a,\(w1Companion.enabled\)\s+or a\s+ret nz\s+ld a,c' -or
             $body -notmatch 'ld \(w1Companion.id\),a\s+ld a,\$01\s+ld \(w1Companion.enabled\),a\s+inc l') {
             throw "$($pack.Name): remembered companion admission/header write order changed."
@@ -36,5 +36,5 @@ foreach ($pack in @(
             "$copyMount`t$specialCode`t$($interaction.ToString('x2'))`t$($subid.ToString('x2'))`t$($mask.ToString('x2'))`tcode/roomInitialization.s:loadRememberedCompanion"
         ))
     }
-    finally { [void](Invoke-AssemblySourceHost $connection 'QUIT' ''); $connection.WaitForExit(); $connection.Dispose() }
+    finally { [void](Invoke-AssemblySourceHost $connection 'QUIT' '') }
 }

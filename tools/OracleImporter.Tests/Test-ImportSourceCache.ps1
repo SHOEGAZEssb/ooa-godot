@@ -1,7 +1,7 @@
 $ErrorActionPreference = 'Stop'
 $initialize = Join-Path $PSScriptRoot '../import_oracles/Shared/Initialize-Import.ps1'
 $ast = [Management.Automation.Language.Parser]::ParseFile($initialize, [ref]$null, [ref]$null)
-foreach ($name in 'Read-ImportText', 'Resolve-ImportReadPath', 'Resolve-AssemblySourceTextPath', 'Get-AssemblyLabelBody', 'Find-ImportSpriteSource') {
+foreach ($name in 'Read-ImportText', 'Resolve-ImportReadPath', 'Resolve-AssemblySourceTextPath', 'Get-AssemblyLabelBody', 'Initialize-ImportSpriteIndex', 'Find-ImportSpriteSource') {
     $definition = $ast.Find({
         param($node)
         $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $name

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -6,11 +7,6 @@ namespace Oracles.Importer;
 /// <summary>Projects source nodes into the PowerShell importer's JSON representation.</summary>
 public static class AssemblySourceQuery
 {
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        Converters = { new JsonStringEnumConverter() },
-    };
-
     /// <summary>
     /// Label-scoped queries use active blocks. Unscoped queries retain inactive nodes and match names
     /// case-insensitively.
@@ -53,12 +49,14 @@ public static class AssemblySourceQuery
         string command,
         string? label = null,
         string? name = null) =>
-        JsonSerializer.Serialize(Select(file, command, label, name), JsonOptions);
+        JsonSerializer.Serialize(Select(file, command, label, name));
 
     /// <summary>Serializes only active nodes starting in the half-open source range.</summary>
     public static string SerializeRange(AssemblySourceFile file, int start, int end) =>
-        JsonSerializer.Serialize(file.GetNodesInRange(start, end)
-            .Where(node => node.IsActive).Select(ToResult), JsonOptions);
+        JsonSerializer.Serialize(SelectRange(file, start, end));
+
+    public static IEnumerable<AssemblyNodeQueryResult> SelectRange(AssemblySourceFile file, int start, int end) =>
+        file.GetNodesInRange(start, end).Where(node => node.IsActive).Select(ToResult);
 
     private static IEnumerable<AssemblyNode> Scope(
         AssemblySourceFile file,
@@ -85,7 +83,7 @@ public static class AssemblySourceQuery
         if (node.Kind == AssemblyNodeKind.MacroInvocation && operandText.StartsWith(','))
             operandText = operandText[1..].TrimStart();
         return new AssemblyNodeQueryResult(
-            node.Kind,
+            node.Kind.ToString(),
             node.Name,
             node.Operands,
             operandText,
@@ -104,7 +102,7 @@ public static class AssemblySourceQuery
 
 /// <summary>Carries both parsed operands and source coordinates across the JSON boundary.</summary>
 public sealed record AssemblyNodeQueryResult(
-    AssemblyNodeKind Kind,
+    string Kind,
     string Name,
     IReadOnlyList<string> Operands,
     string OperandText,
@@ -117,4 +115,25 @@ public sealed record AssemblyNodeQueryResult(
     int Line,
     int Column,
     int Offset,
-    int Length);
+    int Length)
+{
+    // Data and object macros frequently contain only hex byte literals. Keep
+    // expression handling in the caller when a row contains anything else.
+    [JsonIgnore]
+    public int[]? LiteralBytes
+    {
+        get
+        {
+            var bytes = new int[Operands.Count];
+            for (int i = 0; i < bytes.Length; i++)
+            {
+                string operand = Operands[i];
+                if (operand.Length is not (2 or 3) || operand[0] != '$' ||
+                    !int.TryParse(operand.AsSpan(1), NumberStyles.AllowHexSpecifier,
+                        CultureInfo.InvariantCulture, out bytes[i]))
+                    return null;
+            }
+            return bytes;
+        }
+    }
+}

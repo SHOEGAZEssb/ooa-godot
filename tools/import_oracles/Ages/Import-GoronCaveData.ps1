@@ -16,12 +16,11 @@ foreach ($range in @(
     @('scripts/ages/scriptHelper.s', 'troySubid0Script', 'troySubid1Script'),
     @('scripts/ages/scriptHelper.s', 'goronElderScript_subid00_body', 'cloakedTwinrova_subid00Script_body'))) {
     $path = Join-Path $Disassembly $range[0]
-    $nodes = @(Read-AssemblyNodes $path)
-    $start = @($nodes | Where-Object { $_.Kind -eq 'Label' -and $_.Name -eq $range[1] })[0].Offset
-    $end = @($nodes | Where-Object { $_.Kind -eq 'Label' -and $_.Name -eq $range[2] })[0].Offset
+    $start = @(Read-AssemblyLabels $path $range[1])[0].Offset
+    $end = @(Read-AssemblyLabels $path $range[2])[0].Offset
     $scope = ''; $label = ''; $copied = $range[0] -eq 'scripts/ages/scriptHelper.s'
     $activeBranch=$true; $branches=[Collections.Generic.Stack[bool]]::new()
-    foreach ($node in $nodes | Where-Object { $_.Offset -ge $start -and $_.Offset -lt $end }) {
+    foreach ($node in Read-AssemblyNodeRange $path $start $end) {
         if($node.Name -in @('.ifdef','.ifndef')) {
             if($node.OperandText -ne 'REGION_JP'){throw "Unknown Goron script conditional $($node.OperandText)."}
             $branches.Push($activeBranch); $activeBranch=$activeBranch -and $node.Name -eq '.ifndef'; continue

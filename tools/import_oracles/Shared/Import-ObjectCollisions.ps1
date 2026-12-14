@@ -6,7 +6,7 @@ foreach ($pack in @(
     $connection = Start-AssemblySourceHost "$($pack.Defines);REGION_US;BUILD_VANILLA;ENABLE_US_BUGFIXES"
     try {
         $path = "data/$($pack.Name)/objectCollisionTable.s"
-        $nodes = @((Invoke-AssemblySourceHost $connection 'DATA_DIRECTIVES' "$(Join-Path $Disassembly $path)`0objectCollisionTable`0.db" | ConvertFrom-Json) | Where-Object IsActive)
+        $nodes = @(Invoke-AssemblySourceHost $connection 'DATA_DIRECTIVES' "$(Join-Path $Disassembly $path)`0objectCollisionTable`0.db")
         $values = @($nodes | ForEach-Object { $_.Operands } | ForEach-Object {
             if ($_ -notmatch '^\$[0-9a-f]{2}$') { throw "${path}: unsupported collision operand $_." }
             [Convert]::ToByte($_.Substring(1),16)
@@ -21,7 +21,7 @@ foreach ($pack in @(
         Write-GeneratedTable((Join-Path $pack.Root 'metadata/object_collision_effects.tsv'),$rows)
         foreach ($kind in @('enemy','part')) {
             $path = "data/$($pack.Name)/${kind}ActiveCollisions.s"; $label = "${kind}ActiveCollisions"
-            $nodes = @((Invoke-AssemblySourceHost $connection 'MACRO_INVOCATIONS' "$(Join-Path $Disassembly $path)`0$label`0dbrev" | ConvertFrom-Json) | Where-Object IsActive)
+            $nodes = @(Invoke-AssemblySourceHost $connection 'MACRO_INVOCATIONS' "$(Join-Path $Disassembly $path)`0$label`0dbrev")
             $count = if ($kind -eq 'enemy') { 128 } else { $pack.Parts }
             $bytes = Read-MenuRomBytes $pack $label ($count * 4)
             if ($nodes.Count -ne $count) { throw "${path}: expected `$$(($count).ToString('x2')) native masks." }
@@ -57,7 +57,7 @@ foreach ($pack in @(
         $status = Read-MenuRomBytes $pack 'applyDamageToEnemyOrPart@damageTypeTable' 0x2c
         if (($status[0x24..0x2b] -join ',') -ne '41,240,0,120,96,236,0,0') { throw "$($pack.Name): native Boomerang damage status changed." }
     }
-    finally { [void](Invoke-AssemblySourceHost $connection 'QUIT' ''); $connection.WaitForExit(); $connection.Dispose() }
+    finally { [void](Invoke-AssemblySourceHost $connection 'QUIT' '') }
 }
 Write-GeneratedTable((Join-Path (Split-Path $destination -Parent) 'common/metadata/boomerang_status.tsv'),@(
     "# damage-type`tflags`tinvincibility`tknockback`tstun`tsource",

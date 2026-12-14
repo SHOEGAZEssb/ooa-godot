@@ -15,5 +15,5 @@ foreach($pack in @(
         if($animation.Durations.Count -ne 13 -or ($animation.Durations|Measure-Object -Sum).Sum -ne 78){throw "$($pack.Name): PART`$04 requires thirteen frames/78 updates."}
         Write-GeneratedTable((Join-Path $pack.Root 'effects/boss_death_explosion.tsv'),@(
             "# tile-base`tpalette`tanimation","12`t2`t$($animation.Encoded)"))
-    } finally {[void](Invoke-AssemblySourceHost $connection 'QUIT' '');$connection.WaitForExit();$connection.Dispose()}
+    } finally {[void](Invoke-AssemblySourceHost $connection 'QUIT' '')}
 }

@@ -6,7 +6,7 @@ foreach ($pack in @(
     $connection = Start-AssemblySourceHost "$($pack.Defines);REGION_US;BUILD_VANILLA;ENABLE_US_BUGFIXES"
     try {
         $linkPath = Join-Path $Disassembly 'object_code/common/specialObjects/link.s'
-        $dispatch = @((Invoke-AssemblySourceHost $connection 'DATA_DIRECTIVES' "$linkPath`0linkState0a`0.dw" | ConvertFrom-Json) | Where-Object IsActive)
+        $dispatch = @(Invoke-AssemblySourceHost $connection 'DATA_DIRECTIVES' "$linkPath`0linkState0a`0.dw")
         $dispatchBytes = Read-MenuRomBytes $pack 'linkState0a' 38
         if ($dispatch.Count -ne 16 -or ($dispatchBytes[@(0,3,4,5)] -join ',') -ne '250,230,15,199') { throw "$($pack.Name): linkState0a native mode dispatch changed." }
         $handlers = @{
@@ -26,8 +26,8 @@ foreach ($pack in @(
         Write-GeneratedTable((Join-Path $pack.Root 'metadata/warp_handlers.tsv'),$handlerRows)
         $sourcePath = "data/$($pack.Name)/warpSources.s"
         $destPath = "data/$($pack.Name)/warpDestinations.s"
-        $sourceMacros = @((Invoke-AssemblySourceHost $connection 'MACRO_INVOCATIONS' "$(Join-Path $Disassembly $sourcePath)`0`0" | ConvertFrom-Json) | Where-Object IsActive)
-        $destMacros = @((Invoke-AssemblySourceHost $connection 'MACRO_INVOCATIONS' "$(Join-Path $Disassembly $destPath)`0`0" | ConvertFrom-Json) | Where-Object IsActive)
+        $sourceMacros = @(Invoke-AssemblySourceHost $connection 'MACRO_INVOCATIONS' "$(Join-Path $Disassembly $sourcePath)`0`0")
+        $destMacros = @(Invoke-AssemblySourceHost $connection 'MACRO_INVOCATIONS' "$(Join-Path $Disassembly $destPath)`0`0")
         if (@($sourceMacros | Where-Object { $_.Name -notin @('m_StandardWarp','m_PointerWarp','m_PositionWarp','m_WarpListEndNoDefault','m_WarpListEndWithDefault','m_WarpListFallThrough') }).Count -ne 0 -or
             @($destMacros | Where-Object { $_.Name -ne 'm_WarpDest' }).Count -ne 0) { throw "$($pack.Name): unsupported native warp macro." }
         $sourceRecords = @($sourceMacros | Where-Object { $_.Name -in @('m_StandardWarp','m_PointerWarp','m_PositionWarp','m_WarpListEndNoDefault') })
@@ -37,12 +37,12 @@ foreach ($pack in @(
         $sourcePointers = Read-MenuRomBytes $pack 'warpSourcesTable' 16
         $destPointers = Read-MenuRomBytes $pack 'warpDestTable' 16
         $path = Join-Path $Disassembly 'code/bank4.s'
-        $lookup = @((Invoke-AssemblySourceHost $connection 'LABEL_NODES' "$path`0findWarpSourceAndDest`0" | ConvertFrom-Json) | Where-Object { $_.IsActive -and $_.Kind -in @('Instruction','MacroInvocation') }).Code -join "`n"
+        $lookup = @((Invoke-AssemblySourceHost $connection 'LABEL_NODES' "$path`0findWarpSourceAndDest`0") | Where-Object { $_.Kind -in @('Instruction','MacroInvocation') }).Code -join "`n"
         $hasEndMarker = [int]($lookup -match 'cp \$ff\s+jr z,@warpSourceNotFound')
         foreach ($guard in @('bit 7,a\s+jr nz,@foundWarpSource','bit 6,a\s+jr nz,@pointerWarp','ldh a,\(<hFF8D\)\s+ld b,a\s+jr @nextWarpSource')) {
             if ($lookup -notmatch $guard) { throw "$($pack.Name): native warp source/default/pointer lookup changed ($guard)." }
         }
-        $apply = @((Invoke-AssemblySourceHost $connection 'LABEL_NODES' "$path`0applyWarpDest_b04`0" | ConvertFrom-Json) | Where-Object { $_.IsActive -and $_.Kind -in @('Instruction','MacroInvocation') }).Code -join "`n"
+        $apply = @((Invoke-AssemblySourceHost $connection 'LABEL_NODES' "$path`0applyWarpDest_b04`0") | Where-Object { $_.Kind -in @('Instruction','MacroInvocation') }).Code -join "`n"
         $biasGroup = -1; $biasAddress = 0
         if ($pack.Name -eq 'seasons') {
             if ($apply -notmatch 'and \$0f\s+cp \$02[\s\S]*ld a,\(wc6e5\)\s+add b') { throw 'Seasons applyWarpDest_b04: native Maku-growth destination offset changed.' }
@@ -118,5 +118,5 @@ foreach ($pack in @(
         }
         Write-GeneratedTable((Join-Path $pack.Root 'metadata/warp_facing.tsv'),$facing)
     }
-    finally { [void](Invoke-AssemblySourceHost $connection 'QUIT' ''); $connection.WaitForExit(); $connection.Dispose() }
+    finally { [void](Invoke-AssemblySourceHost $connection 'QUIT' '') }
 }

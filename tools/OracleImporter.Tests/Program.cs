@@ -8,6 +8,8 @@ Directory.CreateDirectory(temporaryRoot);
 try
 {
     RunSourceModelTests(temporaryRoot);
+    RunCutsceneStreamTests();
+    Oracles.Importer.Tests.ImportWorkspaceTests.Run(temporaryRoot);
     Oracles.Importer.Tests.AssemblySourceRangeTests.Run(temporaryRoot);
     Oracles.Importer.Tests.ConfiguredLabelScopeTests.Run(temporaryRoot);
     Oracles.Importer.Tests.ImportCacheTests.Run(temporaryRoot);
@@ -285,4 +287,27 @@ static void Assert(bool condition, string message)
 {
     if (!condition)
         throw new InvalidOperationException(message);
+}
+
+static void RunCutsceneStreamTests()
+{
+    static void Check(string shape, string value)
+    {
+        var schema = new { ActorShape = "required", Arg0Shape = "none", Arg1Shape = "none", PayloadShape = shape };
+        var rows = new[] { "# header", $"script\tlabel\t0\t10\ttest\tActor\t\t\t{value}" };
+        CutsceneStreamValidator.Validate(System.Text.Json.JsonSerializer.Serialize(new
+        {
+            Header = rows[0], Schemas = new { test = schema }, Tables = new[] { new { Path = "commands.tsv", Rows = rows } }
+        }));
+    }
+    Check("text-variants", "YQBi");
+    foreach (var (shape, value) in new[] { ("TEXT-VARIANTS", "YQBi"), ("text-variants", "YQ=="), ("optional", "/w=="), ("none", "?") })
+    {
+        try { Check(shape, value); }
+        catch (InvalidDataException ex) when (ex.Message.Contains("commands.tsv:2:") && ex.Message.Contains("'test'"))
+        {
+            continue;
+        }
+        throw new InvalidDataException($"Cutscene validation accepted {shape} payload '{value}'.");
+    }
 }

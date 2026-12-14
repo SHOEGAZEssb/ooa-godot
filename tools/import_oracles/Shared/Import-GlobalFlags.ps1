@@ -7,8 +7,7 @@ foreach ($pack in @(
     $connection = Start-AssemblySourceHost "$($pack.Defines);REGION_US;BUILD_VANILLA;ENABLE_US_BUGFIXES"
     try {
         $path = Join-Path $Disassembly 'constants/common/globalFlags.s'
-        $json = Invoke-AssemblySourceHost $connection 'NODES' $path
-        $nodes = @(($json | ConvertFrom-Json) | Where-Object IsActive)
+        $nodes = @(Invoke-AssemblySourceHost $connection 'NODES' $path)
         $inside = $false; $ended = $false; $value = 0
         $rows = [Collections.Generic.List[string]]::new()
         foreach ($node in $nodes) {
@@ -33,6 +32,5 @@ foreach ($pack in @(
     }
     finally {
         [void](Invoke-AssemblySourceHost $connection 'QUIT' '')
-        $connection.WaitForExit(); $connection.Dispose()
     }
 }

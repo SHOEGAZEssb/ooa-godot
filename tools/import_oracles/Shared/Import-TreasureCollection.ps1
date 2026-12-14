@@ -9,7 +9,7 @@ foreach ($pack in @(
             $path = Join-Path $Disassembly $source
             if ($label.Contains('@')) {
                 $scope, $local = $label.Split('@', 2)
-                $nodes = @((Invoke-AssemblySourceHost $connection 'NODES' $path | ConvertFrom-Json) | Where-Object IsActive)
+                $nodes = @(Invoke-AssemblySourceHost $connection 'NODES' $path)
                 $starts = @(for ($index = 0; $index -lt $nodes.Count; $index++) {
                     if ($nodes[$index].Kind -eq 'Label' -and $nodes[$index].Name -eq "@$local" -and
                         $nodes[$index].EnclosingGlobalLabel -eq $scope) { $index }
@@ -21,7 +21,7 @@ foreach ($pack in @(
                     if ($node.Kind -eq 'Data' -and $node.Name -eq $directive) { $node }
                 })
             }
-            return @((Invoke-AssemblySourceHost $connection 'DATA_DIRECTIVES' "$path`0$label`0$directive" | ConvertFrom-Json) | Where-Object IsActive)
+            return @(Invoke-AssemblySourceHost $connection 'DATA_DIRECTIVES' "$path`0$label`0$directive")
         }
         $source = "data/$($pack.Name)/treasureCollectionBehaviours.s"
         $nodes = @(Read-CollectionNodes $source 'treasureCollectionBehaviourTable')
@@ -107,6 +107,5 @@ foreach ($pack in @(
         Write-GeneratedTable((Join-Path $pack.Root 'metadata/rupee_values.tsv'), $rows)
     } finally {
         [void](Invoke-AssemblySourceHost $connection 'QUIT' '')
-        $connection.WaitForExit(); $connection.Dispose()
     }
 }

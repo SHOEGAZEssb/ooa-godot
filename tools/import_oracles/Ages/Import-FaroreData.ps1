@@ -86,7 +86,7 @@ foreach ($spec in @(@(0x11,1), @(0x84,0), @(0x84,0x0c))) {
     if ($null -eq $graphic) { throw "$chestPath`: missing graphics `$${id}:`$${subid}." }
     $sprite=$gfxNames[$graphic.Gfx]
     $spriteSource = Find-ImportSpriteSource $sprite
-    Copy-Item -LiteralPath $spriteSource.FullName -Destination (Join-Path $destination "gfx/$sprite.png") -Force
+    Copy-GeneratedAsset -LiteralPath $spriteSource.FullName -Destination (Join-Path $destination "gfx/$sprite.png")
     $offset=0
     if ($graphic.Gfx -eq 0x3a) {
         $header=Read-ImportText (Join-Path $Disassembly 'data/ages/objectGfxHeaders.s')

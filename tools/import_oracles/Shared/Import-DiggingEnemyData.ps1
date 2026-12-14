@@ -8,7 +8,7 @@ foreach ($pack in @(
     try {
         $enemyData = Read-MenuRomBytes $pack 'enemyData' 512
         $zoraPath=Join-Path $Disassembly 'object_code/common/enemies/riverZora.s'
-        $zoraCode=(@((Invoke-AssemblySourceHost $connection 'NODES' $zoraPath | ConvertFrom-Json) | Where-Object {
+        $zoraCode=(@((Invoke-AssemblySourceHost $connection 'NODES' $zoraPath) | Where-Object {
             $_.IsActive -and $_.Kind -eq 'Instruction'
         } | ForEach-Object Code) -join "`n")
         foreach($guard in @('cp \(SCREEN_WIDTH<<4\)-8','res 7,a','ld \(hl\),48','and \$1f\s+add \$18')) {
@@ -22,7 +22,7 @@ foreach ($pack in @(
             "152`t127`t48`t31`t24`t$($water[4])`t$($water[6])`tobject_code/common/enemies/riverZora.s;code/bank0.s:checkTileAtPositionIsWater"))
         $selection = Read-MenuRomBytes $pack 'itemDrop_spawnEnemy@enemiesToSpawn' 8
         $path = Join-Path $Disassembly 'object_code/common/parts/itemDrop.s'
-        $code = (@((Invoke-AssemblySourceHost $connection 'NODES' $path | ConvertFrom-Json) | Where-Object {
+        $code = (@((Invoke-AssemblySourceHost $connection 'NODES' $path) | Where-Object {
             $_.IsActive -and $_.Kind -eq 'Instruction' -and $_.EnclosingGlobalLabel -eq 'itemDrop_spawnEnemy'
         } | ForEach-Object Code) -join "`n")
         if ($code -notmatch 'ld c,a\s+ld a,\(wDiggingUpEnemiesForbidden\)\s+or a\s+jr nz,@delete' -or
@@ -47,7 +47,7 @@ foreach ($pack in @(
         ))
 
         $ropePath = Join-Path $Disassembly 'object_code/common/enemies/rope.s'
-        $rope = (@((Invoke-AssemblySourceHost $connection 'NODES' $ropePath | ConvertFrom-Json) | Where-Object { $_.IsActive -and $_.Kind -in @('Instruction','MacroInvocation') } | ForEach-Object Code) -join "`n")
+        $rope = (@((Invoke-AssemblySourceHost $connection 'NODES' $ropePath) | Where-Object { $_.Kind -in @('Instruction','MacroInvocation') } | ForEach-Object Code) -join "`n")
         foreach ($guard in @('ld a,SPEED_60','ld b,\$0a','ld \(hl\),SPEED_140','ld \(hl\),\$40','and \$38\s+inc a','ld c,\$08\s+jp ecom_setZAboveScreen','ld c,\$0e','ldbc \$18,\$70','add \$70')) {
             if ($rope -notmatch $guard) { throw "$($pack.Name): native Rope state operand changed ($guard)." }
         }
@@ -57,7 +57,7 @@ foreach ($pack in @(
 
         $radii = Read-MenuRomBytes $pack 'enemyCode2d@data' 15
         $path = Join-Path $Disassembly 'object_code/common/enemies/podobooTower.s'
-        $code = (@((Invoke-AssemblySourceHost $connection 'NODES' $path | ConvertFrom-Json) | Where-Object { $_.IsActive -and $_.Kind -eq 'Instruction' } | ForEach-Object Code) -join "`n")
+        $code = (@((Invoke-AssemblySourceHost $connection 'NODES' $path) | Where-Object { $_.Kind -eq 'Instruction' } | ForEach-Object Code) -join "`n")
         $counts = @([regex]::Matches($code,'ld \(hl\),(60|150|180)\b') | ForEach-Object { $_.Groups[1].Value })
         if (($counts -join ',') -ne '60,150,180,150,60,180,60' -or $code -notmatch 'cp \$b4' -or
             $code -notmatch 'ld a,\(wFrameCounter\)\s+and \$03') { throw "$($pack.Name): native Podoboo Tower counter or projectile gate changed." }
@@ -87,5 +87,5 @@ foreach ($pack in @(
             Write-GeneratedTable((Join-Path $pack.Root 'effects/zora_fire.tsv'),@('# sprite`ttile-base`tpalette`tradius-y`tradius-x`tdamage-quarters`tspeed-raw`tanimation`tsource',$row))
         }
     }
-    finally { [void](Invoke-AssemblySourceHost $connection 'QUIT' ''); $connection.WaitForExit(); $connection.Dispose() }
+    finally { [void](Invoke-AssemblySourceHost $connection 'QUIT' '') }
 }

@@ -5,9 +5,9 @@ function Read-TreasureObjectCatalog([string]$game, [byte[]]$bytes, $symbols, $te
     $hostConnection = Start-AssemblySourceHost "$defines;REGION_US;BUILD_VANILLA;ENABLE_US_BUGFIXES"
     try {
         $constants = Join-Path $Disassembly 'constants/common/treasure.s'
-        $enumNodes = (Invoke-AssemblySourceHost $hostConnection 'NODES' $constants | ConvertFrom-Json)
+        $enumNodes = (Invoke-AssemblySourceHost $hostConnection 'NODES' $constants)
         $ids = @{}; $value = 0; $inside = $false
-        foreach ($node in $enumNodes | Where-Object IsActive) {
+        foreach ($node in $enumNodes) {
             if ($node.Name -ieq '.enum') { $inside = $true; continue }
             if ($node.Name -ieq '.ende') { $inside = $false; continue }
             if (-not $inside -or $node.Kind -in @('Blank', 'Comment', 'Directive')) { continue }
@@ -18,11 +18,10 @@ function Read-TreasureObjectCatalog([string]$game, [byte[]]$bytes, $symbols, $te
         }
         if ($value -ne 0x68) { throw "$game treasure.s: incomplete treasure enum." }
         $path = Join-Path $Disassembly "data/$game/treasureObjectData.s"
-        $nodes = (Invoke-AssemblySourceHost $hostConnection 'MACRO_INVOCATIONS' "$path`0`0" | ConvertFrom-Json)
-        $activeSource = @($nodes | Where-Object IsActive | ForEach-Object RawText)
+        $nodes = (Invoke-AssemblySourceHost $hostConnection 'MACRO_INVOCATIONS' "$path`0`0")
+        $activeSource = @($nodes.RawText)
     } finally {
         [void](Invoke-AssemblySourceHost $hostConnection 'QUIT' '')
-        $hostConnection.WaitForExit(); $hostConnection.Dispose()
     }
     $rows = [Collections.Generic.List[string]]::new()
     $rows.Add("# treasure-object`ttreasure-id`tsubid`tparameter`ttext-id`tgraphic`tmessage-base64`tflags")

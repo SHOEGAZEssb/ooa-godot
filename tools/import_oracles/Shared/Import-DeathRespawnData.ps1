@@ -7,7 +7,7 @@ foreach ($pack in @(
     $connection = Start-AssemblySourceHost "$($pack.Defines);REGION_US;BUILD_VANILLA;ENABLE_US_BUGFIXES"
     try {
         $path = Join-Path $Disassembly 'code/bank0.s'
-        $initialization = @((Invoke-AssemblySourceHost $connection 'LABEL_NODES' "$path`0initializeRoom`0" | ConvertFrom-Json) | Where-Object IsActive)
+        $initialization = @(Invoke-AssemblySourceHost $connection 'LABEL_NODES' "$path`0initializeRoom`0")
         $roomCode = @($initialization | Where-Object { $_.OperandText -eq 'roomSpecificCode.runRoomSpecificCode' })
         if ($roomCode.Count -ne $(if ($pack.Name -eq 'ages') { 1 } else { 0 })) {
             throw "$($pack.Name) bank0.initializeRoom: native room-specific checkpoint dispatch changed."
@@ -16,8 +16,7 @@ foreach ($pack in @(
         Write-GeneratedTable((Join-Path $pack.Root 'metadata/continuous_death_respawn_rooms.tsv'), $checkpointRooms)
         function Read-RespawnNodes([string]$command, [string]$label, [string]$name = '') {
             $path = Join-Path $Disassembly 'code/bank1.s'
-            $json = Invoke-AssemblySourceHost $connection $command "$path`0$label`0$name"
-            return @(($json | ConvertFrom-Json) | Where-Object IsActive)
+            return Invoke-AssemblySourceHost $connection $command "$path`0$label`0$name"
         }
         $instructions = @(Read-RespawnNodes 'INSTRUCTIONS' 'initializeGame')
         $comparisons = @($instructions | Where-Object { $_.Name -eq 'ld' -and $_.OperandText -match '^bc,\s*\$[0-9a-f]{4}$' })
@@ -71,6 +70,5 @@ foreach ($pack in @(
     }
     finally {
         [void](Invoke-AssemblySourceHost $connection 'QUIT' '')
-        $connection.WaitForExit(); $connection.Dispose()
     }
 }

@@ -173,6 +173,6 @@ for($i=0;$i -lt 2;$i++) {
     $visualRows.Add("$i`t$sprite`t$($data[5])`t$($data[6] -band 7)`t$($frame.Duration),$($frame.Parameter)@$($cells -join ';')")
 }
 if(!(Test-Path (Join-Path $destination "gfx/$sprite.png"))) {
-    Copy-Item (Join-Path $Disassembly "gfx_compressible/ages/$sprite.png") (Join-Path $destination "gfx/$sprite.png")
+    Copy-GeneratedAsset (Join-Path $Disassembly "gfx_compressible/ages/$sprite.png") (Join-Path $destination "gfx/$sprite.png")
 }
 Write-CutsceneGeneratedTable((Join-Path $destination 'objects/jabu_bubbles.tsv'),$visualRows)

@@ -4,6 +4,7 @@ param(
     [Parameter(Mandatory)][string]$Rom,
     [Parameter(Mandatory)][string[]]$OutputDirectories,
     [Parameter(Mandatory)][string]$LogDirectory,
+    [switch]$SerialReference,
     [ValidateRange(0, 86400)][int]$TimeoutSeconds = 600
 )
 
@@ -33,7 +34,7 @@ try {
 $ErrorActionPreference = 'Stop'
 $timer = [Diagnostics.Stopwatch]::StartNew()
 try {
-    & IMPORT_SCRIPT -Disassembly DISASSEMBLY_PATH -Rom ROM_PATH -OutputDirectory OUTPUT_PATH -SkipBuild -Force
+    & IMPORT_SCRIPT -Disassembly DISASSEMBLY_PATH -Rom ROM_PATH -OutputDirectory OUTPUT_PATH -SkipBuild -Force STAGE_OPTIONS
     Write-Host ('Import worker completed in {0:N2}s.' -f $timer.Elapsed.TotalSeconds)
     exit 0
 }
@@ -44,13 +45,14 @@ catch {
 '@
         # replace tokens in one pass so a token inside a path stays literal.
         $literals = @{
+            STAGE_OPTIONS = if ($SerialReference -and $index -eq $OutputDirectories.Count - 1) { '-Workers 1' } else { '' }
             IMPORT_SCRIPT = ConvertTo-WorkerLiteral $ImportScript
             DISASSEMBLY_PATH = ConvertTo-WorkerLiteral $Disassembly
             ROM_PATH = ConvertTo-WorkerLiteral $Rom
             OUTPUT_PATH = ConvertTo-WorkerLiteral $OutputDirectories[$index]
         }
         $command = [regex]::Replace($command,
-            'IMPORT_SCRIPT|DISASSEMBLY_PATH|ROM_PATH|OUTPUT_PATH',
+            'IMPORT_SCRIPT|DISASSEMBLY_PATH|ROM_PATH|OUTPUT_PATH|STAGE_OPTIONS',
             [Text.RegularExpressions.MatchEvaluator]{ param($match) $literals[$match.Value] })
         $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($command))
         $stdout = Join-Path $LogDirectory "$index.stdout.log"

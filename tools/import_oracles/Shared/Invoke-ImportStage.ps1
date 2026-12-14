@@ -35,7 +35,7 @@ function Invoke-ImportStage {
             # handling. Each stage owns its script scope, including $script:.
             Set-StrictMode -Version 1.0
             foreach ($binding in $stageValues.GetEnumerator()) {
-                Set-Variable -Name $binding.Key -Value $binding.Value -Scope Local
+                $ExecutionContext.SessionState.PSVariable.Set($binding.Key, $binding.Value)
             }
             foreach ($binding in $stageHelpers.GetEnumerator()) {
                 # keep the original module-bound ScriptBlock: exported helpers

@@ -4,6 +4,7 @@ foreach ($pack in @(
     @{Name='seasons'; Bytes=$seasonsRomBytes; Symbols=$seasonsSymbols; Root=(Split-Path $previewDestination -Parent); Dungeons=@(2,3)}
 )) {
     $scriptRows = @("# dungeon`tscript`tcommands`tsource")
+    $platformSymbols = $pack.Symbols.Keys -match '^movingPlatform_scriptTable@dungeon'
     $directory = Read-MenuRomBytes $pack 'movingPlatform_scriptTable' 18
     foreach ($dungeon in $pack.Dungeons) {
         $table = 'movingPlatform_scriptTable@dungeon' + $dungeon.ToString('x2')
@@ -12,8 +13,8 @@ foreach ($pack in @(
             throw "$($pack.Name): dungeon $dungeon platform script table pointer changed."
         }
         # consecutive dungeon labels can share the same pointer table.
-        $aliases = @($pack.Symbols.Keys | Where-Object { $_ -match '^movingPlatform_scriptTable@dungeon[0-9a-f]{2}$' -and $pack.Symbols[$_] -eq $address })
-        $labels = @(foreach ($alias in $aliases) { $pack.Symbols.Keys | Where-Object { $_ -match ("^" + $alias + '@platform[0-9]+$') } })
+        $aliases = @($platformSymbols | Where-Object { $_ -match '^movingPlatform_scriptTable@dungeon[0-9a-f]{2}$' -and $pack.Symbols[$_] -eq $address })
+        $labels = @(foreach ($alias in $aliases) { $platformSymbols | Where-Object { $_ -match ("^" + $alias + '@platform[0-9]+$') } })
         $labels = @($labels | Sort-Object { $pack.Symbols[$_] })
         $expected = if ($pack.Name -eq 'seasons' -and $dungeon -eq 3) {3} elseif ($pack.Name -eq 'seasons') {7} elseif ($dungeon -lt 2) {2} else {6}
         if ($labels.Count -ne $expected) { throw "${table}: expected $expected platform programs." }
@@ -45,7 +46,7 @@ foreach ($pack in @(
     $connection = Start-AssemblySourceHost ("ROM_" + $pack.Name.ToUpperInvariant() + ";" + $pack.Name.ToUpperInvariant() + "_ENGINE;REGION_US;BUILD_VANILLA;ENABLE_US_BUGFIXES")
     try {
         $gfxPath = Join-Path $Disassembly "data/$($pack.Name)/objectGfxHeaders.s"
-        $headers = @((Invoke-AssemblySourceHost $connection 'MACRO_INVOCATIONS' "$gfxPath`0objectGfxHeaderTable`0m_ObjectGfxHeader" | ConvertFrom-Json) | Where-Object IsActive)
+        $headers = @(Invoke-AssemblySourceHost $connection 'MACRO_INVOCATIONS' "$gfxPath`0objectGfxHeaderTable`0m_ObjectGfxHeader")
         $path = Join-Path $Disassembly "data/$($pack.Name)/interactionAnimations.s"
         $poses = Read-NativeObjectPointerLabels $pack $path 'interaction79Animations' $connection
         $oam = Read-NativeObjectPointerLabels $pack $path 'interaction79OamDataPointers' $connection
@@ -60,10 +61,10 @@ foreach ($pack in @(
             $flags = $records[$at + 2]
             $pose = Read-NativeEnemyAnimation $pack $poses[$flags -band 15] $oam $false
             $encoded = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($pose.Encoded))
-            Copy-Item -LiteralPath (Find-ImportSpriteSource $sprite $pack.Name).FullName -Destination (Join-Path $pack.Root "gfx/$sprite.png") -Force
+            Copy-GeneratedAsset -LiteralPath (Find-ImportSpriteSource $sprite $pack.Name).FullName -Destination (Join-Path $pack.Root "gfx/$sprite.png")
             $rows += "$size`t$($radii[2*$size + 1])`t$($radii[2*$size])`t$($init[25])`t$sprite`t$($records[$at + 1] -band 127)`t$(($flags -shr 4) -band 7)`t$([int](Get-ImportSpriteSourceGrayscaleInverted $sprite $pack.Name))`t$encoded"
         }
         Write-GeneratedTable((Join-Path $pack.Root 'objects/moving_platform_sizes.tsv'), $rows)
     }
-    finally { [void](Invoke-AssemblySourceHost $connection 'QUIT' ''); $connection.WaitForExit(); $connection.Dispose() }
+    finally { [void](Invoke-AssemblySourceHost $connection 'QUIT' '') }
 }

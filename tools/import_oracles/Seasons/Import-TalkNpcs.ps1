@@ -1,6 +1,10 @@
 # native table selectors and complete reachable scripts for dialogue-only actors.
 $root = Split-Path $previewDestination -Parent
-$presentation = Read-InteractionPresentation 'seasons'
+# The shop's text continuation belongs only to this normalized program.
+$seasonNpcTexts = $seasonNpcTexts.Clone()
+# Only this stage extends animation tables through adjacent labels.
+$presentation = (Read-InteractionPresentation 'seasons').Clone()
+$presentation.Tables = $presentation.Tables.Clone()
 $bytes = $seasonsRomBytes
 $nativeConstants=@{}
 foreach($table in @($seasonsGlobalFlagValues,$treasureIds)){foreach($key in $table.Keys){$nativeConstants[$key]=$table[$key]}}
@@ -22,7 +26,7 @@ function Npc-Symbol([string]$name,[int]$id){
 $scriptAddress = @{}
 $scriptBankBase=$seasonsSymbols['fickleLadyScript_text1'] -band (-bnot 0x3fff)
 $scriptPrefix='bank:{0:x2}:' -f ([int]($scriptBankBase/0x4000))
-foreach ($name in @($seasonsSymbols.Keys | Sort-Object)) {
+foreach ($name in @(($seasonsSymbols.Keys -clike ($scriptPrefix + '*')) | Sort-Object)) {
     if ($name.StartsWith($scriptPrefix)) { $scriptAddress[$seasonsSymbols[$name]] = $name.Substring($scriptPrefix.Length) }
 }
 $selectors = [Collections.Generic.List[string]]::new()
@@ -297,8 +301,6 @@ try {
     $programRows=@(Read-AssemblyNpcProgramRows $paths @($scripts) @{mittensOwnerScript='jumpifroomflagset $40'} $sourceHost)
 } finally {
     [void](Invoke-AssemblySourceHost $sourceHost 'QUIT' '')
-    $sourceHost.WaitForExit()
-    $sourceHost.Dispose()
 }
 $bindings=@{};$memoryBindings=@{};$symbols=@{}
 # mayorsScript has no high text page. scriptFunc_getTextIndex reads the
@@ -450,13 +452,18 @@ $visuals=[Collections.Generic.List[string]]::new();$visuals.Add("# id`tsubid`tsp
 $animations=[Collections.Generic.List[string]]::new();$animations.Add("# id`tindex`tframes`tsource")
 $dataPath=Join-Path $Disassembly 'data/seasons/interactionData.s'
 $gfx=@(Read-AssemblyMacroInvocations (Join-Path $Disassembly 'data/seasons/objectGfxHeaders.s') '' 'm_ObjectGfxHeader')
+$graphicsById = @{}
+foreach ($node in Read-AssemblyMacroInvocations $dataPath '' 'm_InteractionData') {
+    $graphicsById[$node.Comment] += @($node)
+}
+$npcSheets = @{}
 $animationLabels=@{}
 foreach($name in @($presentation.Definitions.Keys | Sort-Object)){
     if($seasonsSymbols.ContainsKey($name)){$animationLabels[$seasonsSymbols[$name]]=$name}
 }
 foreach($id in @(0x24,0x25,0x26,0x27,0x28,0x29,0x2a,0x2b,0x2c,0x2d,0x2e,0x30,0x31,0x32,0x33,0x35,0x36,0x37,0x38,0x39,0x3b,0x3c,0x3d,0x3e,0x3f,0x40,0x42,0x44,0x46,0x47,0x4b,0x4c,0x4e,0x50,0x53,0x6a,0x6b,0x6c,0x6f,0x70,0x71,0x72,0x80,0x81,0x82,0x83,0x84,0x87,0x89,0x8a,0x8b,0x8d,0x8e,0x93,0x99,0x9c,0x9d,0xa5,0xb1,0xb8,0xc2,0xc8,0xc9,0xca,0xd6,0xd8,0xe1,0xe5,0xe6)){
     $hex=$id.ToString('x2')
-    $entry=@(Read-AssemblyMacroInvocations $dataPath '' 'm_InteractionData' | Where-Object Comment -eq "`$$hex")
+    $entry=$graphicsById["`$$hex"]
     if($entry.Count -ne 1){throw "NPC `$$hex has no unique graphics data."}
     $records=@(if($entry[0].Operands[0].StartsWith('$')){$entry}else{Read-AssemblyMacroInvocations $dataPath $entry[0].Operands[0] 'm_InteractionSubidData'})
     $lastAnimation=$presentation.Tables["interaction${hex}Animations"].Count-1
@@ -470,8 +477,11 @@ foreach($id in @(0x24,0x25,0x26,0x27,0x28,0x29,0x2a,0x2b,0x2c,0x2d,0x2e,0x30,0x3
         $sprite=if($header -ne 0){$gfx[$header].Operands[0]}
             elseif(($flags -band 0x80) -ne 0){'spr_common_sprites'}
             else{throw "data/seasons/interactionData.s:`$$hex subid`$$($subid.ToString('x2')): unbound resident bank0 OBJ graphics."}
-        $relative=[IO.Path]::GetRelativePath($Disassembly,(Find-ImportSpriteSource $sprite 'seasons').FullName)
-        Copy-GeneratedFile $relative "gfx/$sprite.png" $root
+        if ($null -eq $npcSheets[$sprite]) {
+            $sheet = Find-ImportSpriteSource $sprite 'seasons'
+            Copy-GeneratedAsset $sheet.FullName (Join-Path $root "gfx/$sprite.png")
+            $npcSheets[$sprite] = [int](Get-ImportSpriteSourceGrayscaleInverted $sprite 'seasons')
+        }
         $append=''
         if($sprite -in @('spr_din_1','spr_subrosian')){
             # Subrosian animation $04 ends on tiles $30/$32 from object-GFX header $08.
@@ -486,7 +496,7 @@ foreach($id in @(0x24,0x25,0x26,0x27,0x28,0x29,0x2a,0x2b,0x2c,0x2d,0x2e,0x30,0x3
             }) -join ','
         }
         $offset=if($header -ne 0 -and $gfx[$header].Operands.Count -ge 3){$gfx[$header].Operands[2].TrimStart('$')}else{'0000'}
-        $visuals.Add("$hex`t$($subid.ToString('x2'))`t$sprite`t$tile`t$(($flags -shr 4) -band 7)`t$($flags -band 15)`t$append`t$offset`tdata/seasons/interactionData.s:`$$hex`t$([int](Get-ImportSpriteSourceGrayscaleInverted $sprite 'seasons'))")
+        $visuals.Add("$hex`t$($subid.ToString('x2'))`t$sprite`t$tile`t$(($flags -shr 4) -band 7)`t$($flags -band 15)`t$append`t$offset`tdata/seasons/interactionData.s:`$$hex`t$($npcSheets[$sprite])")
     }
     # native indexing continues through adjacent .dw labels (notably $36 animation $04).
     while($presentation.Tables["interaction${hex}Animations"].Count -le $lastAnimation){

@@ -32,15 +32,9 @@ $allTextMatches = [regex]::Matches(
     '(?ms)^  - name: TX_(?<id>[0-9a-f]{4})\r?\n    index: 0x[0-9a-f]{2}\r?\n    text: \|(?:\d+)?-\r?\n(?<body>(?:      [^\r\n]*(?:\r?\n|\z))+)'
 )
 foreach ($match in $allTextMatches) {
-    $lines = $match.Groups['body'].Value -split '\r?\n' | ForEach-Object {
-        if ($_.Length -ge 6) { $_.Substring(6) } else { '' }
-    }
-    while ($lines.Count -gt 0 -and $lines[-1] -eq '') {
-        $lines = $lines[0..($lines.Count - 2)]
-    }
+    $rawText = [regex]::Replace($match.Groups['body'].Value, '(?m)^      |\r', '').TrimEnd("`n")
     $textId = [Convert]::ToInt32($match.Groups['id'].Value, 16)
     $allTextIdsByName["TX_$($match.Groups['id'].Value)"] = $textId
-    $rawText = $lines -join "`n"
     $allTexts[$textId] = Normalize-DialogueText $rawText
     $positionMatch = [regex]::Match($rawText, '\\pos\((?<position>\d+)\)')
     if ($positionMatch.Success) { $allTextPositions[$textId] = [int]$positionMatch.Groups['position'].Value }
@@ -54,13 +48,7 @@ foreach ($match in [regex]::Matches(
     '    index:\r?\n(?:    - 0x[0-9a-f]{2}\r?\n)+    text: ' +
     '\|(?:\d+)?-\r?\n(?<body>(?:      [^\r\n]*(?:\r?\n|\z))+)' )
 ) {
-    $lines = $match.Groups['body'].Value -split '\r?\n' | ForEach-Object {
-        if ($_.Length -ge 6) { $_.Substring(6) } else { '' }
-    }
-    while ($lines.Count -gt 0 -and $lines[-1] -eq '') {
-        $lines = $lines[0..($lines.Count - 2)]
-    }
-    $rawText = $lines -join "`n"
+    $rawText = [regex]::Replace($match.Groups['body'].Value, '(?m)^      |\r', '').TrimEnd("`n")
     $message = Normalize-DialogueText $rawText
     $positionMatch = [regex]::Match($rawText, '\\pos\((?<position>\d+)\)')
     foreach ($name in [regex]::Matches($match.Groups['names'].Value, 'TX_(?<id>[0-9a-f]{4})')) {
@@ -256,17 +244,21 @@ $interactionOamPath = Join-Path $Disassembly 'data\ages\interactionOamData.s'
 $objectGfxHeaderPath = Join-Path $Disassembly 'data\ages\objectGfxHeaders.s'
 $objectGfxHeaderSource = Read-ImportText $objectGfxHeaderPath
 
+$introOamCache = @{}
 function Read-IntroOamParts([string]$path, [string]$label) {
+    $key = "$path`0$label"
+    if ($null -ne $introOamCache[$key]) { return $introOamCache[$key] }
     $rows = @(Read-AssemblyDataDirectives $path $label '.db')
     if ($rows.Count -eq 0) { throw "Could not parse intro OAM record $label." }
     $count = Convert-AssemblyInteger $rows[0].Operands[0]
-    $parts = @($rows | Select-Object -Skip 1 -First $count)
-    if ($parts.Count -ne $count) {
-        throw "Intro OAM record $label declares $count parts but contains $($parts.Count)."
+    if ($rows.Count -le $count) {
+        throw "Intro OAM record $label declares $count parts but contains $($rows.Count - 1)."
     }
-    return ($parts | ForEach-Object {
-        (($_.Operands | Select-Object -First 4) -replace '^\$', '') -join ','
-    }) -join ';'
+    $parts = @(for ($i = 1; $i -le $count; $i++) {
+        ($rows[$i].Operands[0..3] -replace '^\$', '') -join ','
+    })
+    $introOamCache[$key] = $parts -join ';'
+    return $introOamCache[$key]
 }
 
 $specialGfxRows = @(Read-AssemblyMacroInvocations `
