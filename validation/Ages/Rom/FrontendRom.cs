@@ -7,6 +7,7 @@ namespace Oracles;
 internal sealed class FrontendRom
 {
     private readonly ReadOnlyMemory<byte> _rom;
+    internal OracleGame Game { get; }
     private readonly int _stubThreadStart, _restartThisThread;
     private readonly byte[] _memory = new byte[0x10000];
     private readonly byte[][] _wram = new byte[8][];
@@ -45,6 +46,7 @@ internal sealed class FrontendRom
     }
     internal byte BankByte(int bank, int address) => _wram[bank][address - 0xd000];
     internal byte VramByte(int bank, int address) => _vram[bank][address - 0x8000];
+    internal void SetVramByte(int bank, int address, byte value) => _vram[bank][address - 0x8000] = value;
     private readonly int[] _displayedObjectColors = new int[32];
     internal int DisplayedObjectColor(int palette,int shade)=>_displayedObjectColors[palette*4+shade];
     internal void LatchDisplayedObjectPalettes()
@@ -63,7 +65,10 @@ internal sealed class FrontendRom
     {
         // GFXH_HUD and PALH_0f load the original HUD tiles, background 0
         // and standard item sprite palettes. LCD remains off in this fixture.
-        byte[] caller = [0x3e, 0x20, 0xcd, 0x26, 0x06, 0x3e, 0x0f, 0xcd, 0x0b, 0x05, 0xc9];
+        int loadGfxHeader = Game == OracleGame.Seasons ? 0x0602 : 0x0626;
+        int loadPaletteHeader = Game == OracleGame.Seasons ? 0x04e7 : 0x050b;
+        byte[] caller = [0x3e, 0x20, 0xcd, (byte)loadGfxHeader, (byte)(loadGfxHeader >> 8),
+            0x3e, 0x0f, 0xcd, (byte)loadPaletteHeader, (byte)(loadPaletteHeader >> 8), 0xc9];
         for (int index = 0; index < caller.Length; index++) this[0xc100 + index] = caller[index];
         Call(0xc100, 0);
         this[0xff70] = 0;
@@ -143,6 +148,7 @@ internal sealed class FrontendRom
 
     internal FrontendRom(OracleGame game = OracleGame.Ages)
     {
+        Game = game;
         _rom = ValidationRom.LoadCleanUs(game);
         bool ages = game == OracleGame.Ages;
         _stubThreadStart = ages ? 0x08e2 : 0x08be;

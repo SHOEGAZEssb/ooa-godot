@@ -7,6 +7,8 @@ namespace Oracles;
 internal sealed class MenuRom
 {
     private readonly FrontendRom _rom;
+    private bool Seasons => _rom.Game == OracleGame.Seasons;
+    internal int OamTail => this[Seasons ? 0xff9d : 0xff9f]; // include/hram.s:hOamTail
     private int _textGeneration;
     internal byte this[int address] { get => _rom[address]; set => _rom[address] = value; }
     internal byte Tile(int offset) => _rom.BankByte(4, 0xd240 + offset);
@@ -60,10 +62,10 @@ internal sealed class MenuRom
     }
     internal void EnableVramDmaTransfers() => _rom.VramDmaTransfersEnabled = true;
     internal int VramDmaTransfers => _rom.VramDmaTransfers;
-    internal void PublishHudGraphics() => _rom.Call(0x1a71, 0); // mainThread tail: checkReloadStatusBarGraphics.
+    internal void PublishHudGraphics() => _rom.Call(Seasons ? 0x1a37 : 0x1a71, 0); // checkReloadStatusBarGraphics
     internal void HideHud() => _rom.Call(0x4f2c, 2); // hideStatusBar_body, including native graphics and OAM clearing.
     internal void ShowHud() => _rom.Call(0x4f64, 2); // showStatusBar_body publishes the deferred refresh request.
-    internal void SaveGraphicsBeforeMenu() => _rom.Call(0x5077, 2); // saveGraphicsOnEnterMenu_body, including native palette/OAM capture.
+    internal void SaveGraphicsBeforeMenu() => _rom.Call(Seasons ? 0x5038 : 0x5077, 2); // saveGraphicsOnEnterMenu_body
     internal void AdvanceToggleCutscene() => _rom.AdvanceToggleCutscene();
     internal void CopyToggleRoom(OracleRoomData room)
     {
@@ -77,6 +79,7 @@ internal sealed class MenuRom
     internal byte MapTile(int x, int y) => _rom.BankByte(4, 0xd000 + y * 32 + x);
     internal byte MapAttribute(int x, int y) => _rom.BankByte(4, 0xd400 + y * 32 + x);
     internal byte MapGfx(int bank, int address) => _rom.VramByte(bank, address);
+    internal void SetMapAttribute(int address, byte value) => _rom.SetVramByte(1, address, value);
     internal byte SecretText(int index) => _rom.BankByte(7, 0xd460 + index);
     internal IReadOnlyList<int> Sounds => _rom.Sounds;
     internal int RandomCalls => _rom.RandomCalls;
@@ -87,18 +90,21 @@ internal sealed class MenuRom
 
     internal MenuRom(OracleSaveData save, OracleRoomData room)
     {
-        _rom = new();
+        _rom = new(save.Game);
         _rom.StopAtReset = true;
         CopySave(save);
-        this[0xcc2d] = (byte)room.Group;
-        this[0xcc30] = (byte)room.Id;
-        this[0xcc34] = room.TilesetFlags;
-        this[0xcc39] = 0xff;
+        this[Seasons ? 0xcc49 : 0xcc2d] = (byte)room.Group;
+        this[Seasons ? 0xcc4c : 0xcc30] = (byte)room.Id;
+        this[Seasons ? 0xcc50 : 0xcc34] = room.TilesetFlags;
+        this[Seasons ? 0xcc55 : 0xcc39] = 0xff;
         this[0xcd00] = 1;
-        this[0xcbe4] = this[0xc6aa];
-        this[0xcbe5] = this[0xc6ad];
-        this[0xcbe6] = this[0xc6ae];
-        this[0xcbe9] = 0xff;
+        this[0xcbe4] = this[Seasons ? 0xc6a2 : 0xc6aa]; // wDisplayedHearts
+        int rupees = Seasons ? 0xc6a5 : 0xc6ad;
+        int displayed = Seasons ? 0xcbe6 : 0xcbe5;
+        if (Seasons) this[0xcbe5] = (byte)rupees; // wDisplayedMoneyAddress, overworld
+        this[displayed] = this[rupees];
+        this[displayed + 1] = this[rupees + 1];
+        this[Seasons ? 0xcbea : 0xcbe9] = 0xff; // wStatusBarNeedsRefresh
     }
 
     // preserve the gameplay ROM's memory at a real item-to-menu handoff.
@@ -141,7 +147,7 @@ internal sealed class MenuRom
         this[0xc482] = (byte)pressed;
         this[0xc481] = (byte)held;
         this[0xcc00] = (byte)frame;
-        _rom.Call(0x4fcf, 2); // bank2.b2_updateMenus, including native callers.
+        _rom.Call(Seasons ? 0x4f90 : 0x4fcf, 2); // bank2.b2_updateMenus
     }
 
     internal void AdvancePalette() => _rom.AdvancePalette();
@@ -156,10 +162,10 @@ internal sealed class MenuRom
         if (this[0xcba0] == 0) return;
         if (_textGeneration != _rom.TextGeneration)
         {
-            _rom.Call(0x4af7, 0x3f); // initTextbox at the native thread restart.
+            _rom.Call(Seasons ? 0x4b26 : 0x4af7, 0x3f); // initTextbox at the native thread restart.
             _textGeneration = _rom.TextGeneration;
         }
-        _rom.Call(0x4b1f, 0x3f); // updateTextbox after menus, as in mainThread.
+        _rom.Call(Seasons ? 0x4b4e : 0x4b1f, 0x3f); // updateTextbox after menus, as in mainThread.
         this[0xff70] = 0;
     }
 

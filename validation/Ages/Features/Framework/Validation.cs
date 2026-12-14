@@ -589,6 +589,8 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSeasonsFrontend, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedFrontendFileEntry, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsMenuAssets, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsInventoryFramesRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsRingFramesRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsOpeningFlow, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsPersistence, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsSavedEntranceWarp, usesAgesFixture: false);

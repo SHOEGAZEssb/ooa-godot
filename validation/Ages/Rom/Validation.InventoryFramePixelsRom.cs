@@ -9,7 +9,10 @@ public sealed partial class ValidationRoot
         CompareMenuFramePixelsRom(rom, frame, context);
     }
 
-    private void CompareMenuFramePixelsRom(MenuRom rom, Image frame, string context,
+    [Flags]
+    private enum MenuPixelCoverage { None = 0, VisibleObject = 1, BackgroundPriority = 2, HudPriority = 4 }
+
+    private MenuPixelCoverage CompareMenuFramePixelsRom(MenuRom rom, Image frame, string context,
         RingMenuMode? ringMode = null, float? additiveFade = null)
     {
         // bank0.s gfx register state $03: VBlank publishes GfxRegs1; the
@@ -17,7 +20,8 @@ public sealed partial class ValidationRoot
         // Consume executed native VRAM/OAM, including LCD-off DMA publication.
         // This describes the source scanline mapping, not instruction/PPU timing.
         byte[] pixels = frame.GetData();
-        int oamCount = Math.Min(40, rom[0xff9f] / 4);
+        int oamCount = Math.Min(40, rom.OamTail / 4);
+        var coverage = MenuPixelCoverage.None;
         Span<int> colors = stackalloc int[64];
         for (int sprite = 0; sprite < 2; sprite++)
         for (int palette = 0; palette < 8; palette++)
@@ -92,8 +96,19 @@ public sealed partial class ValidationRoot
                 int shade = (lowBg >> (7 - localX) & 1) | (highBg >> (7 - localX) & 1) << 1;
                 int expected = colors[(flags & 7) * 4 + shade];
                 int winningSprite = spriteOam[x], winningShade = winningSprite < 0 ? 0 : spriteShades[x];
-                if (winningSprite >= 0 && (shade == 0 || ((flags | spriteFlags[x]) & 0x80) == 0))
-                    expected = colors[32 + (spriteFlags[x] & 7) * 4 + winningShade];
+                if (winningSprite >= 0)
+                {
+                    int spriteColor = colors[32 + (spriteFlags[x] & 7) * 4 + winningShade];
+                    bool hidden = shade != 0 && ((flags | spriteFlags[x]) & 0x80) != 0;
+                    // Count only overlaps where choosing the wrong layer changes the observed color.
+                    if (spriteColor != expected)
+                    {
+                        if (!hidden && y >= OracleRoomData.StatusBarHeight) coverage |= MenuPixelCoverage.VisibleObject;
+                        if (hidden && (flags & 0x80) != 0 && (spriteFlags[x] & 0x80) == 0)
+                            coverage |= y < OracleRoomData.StatusBarHeight ? MenuPixelCoverage.HudPriority : MenuPixelCoverage.BackgroundPriority;
+                    }
+                    if (!hidden) expected = spriteColor;
+                }
                 int offset = (y * 160 + x) * 4;
                 int observed = (pixels[offset] * 31 + 127) / 255 |
                     ((pixels[offset + 1] * 31 + 127) / 255) << 5 |
@@ -112,20 +127,25 @@ public sealed partial class ValidationRoot
                     $"{context}: pixel ({x},{y}) runtime=${observed:x4}, native=${expected:x4}, tile=${tile:x2}/flags=${flags:x2}, BG shade={shade} base=${rom.HudColor(false, flags & 7, shade):x4}, fade={additiveFade}, menu=${rom[0xcbcd]:x2}/${rom[0xcbce]:x2}, OBJ={(winningSprite < 0 ? "none" : $"${rom[winningSprite + 2]:x2}/${rom[winningSprite + 3]:x2} shade={winningShade}")}.");
             }
         }
+        return coverage;
     }
 
     private void CompareRingFramePixelsRom(MenuRom rom, RingMenuMode mode, string context,
-        float? additiveFade = null)
+        float? additiveFade = null) =>
+        CompareRingFramePixelsRom(rom, mode, context, _ringMenuScreen, _hud, _dialogue, additiveFade);
+
+    private void CompareRingFramePixelsRom(MenuRom rom, RingMenuMode mode, string context,
+        RingMenuScreen screen, Hud status, DialogueBox dialogue, float? additiveFade = null)
     {
-        using Image frame = _ringMenuScreen.ComposeImage();
+        using Image frame = screen.ComposeImage();
         if (mode == RingMenuMode.Appraisal)
         {
-            using Image hud = _hud.ComposeImage();
+            using Image hud = status.ComposeImage();
             frame.BlitRect(hud, new Rect2I(0, 0, 160, 16), Vector2I.Zero);
         }
-        using Image panel = _dialogue.ComposeImage();
+        using Image panel = dialogue.ComposeImage();
         frame.BlendRect(panel, new Rect2I(0, 0, panel.GetWidth(), panel.GetHeight()),
-            new Vector2I((int)_dialogue.Position.X, (int)_dialogue.Position.Y));
+            new Vector2I((int)dialogue.Position.X, (int)dialogue.Position.Y));
         CompareMenuFramePixelsRom(rom, frame, context, mode, additiveFade);
     }
 }
