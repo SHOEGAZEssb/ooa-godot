@@ -4,21 +4,21 @@
 
 | Status | Records | Meaning |
 | --- | --- | --- |
-| **I** | 220 | Implemented for this record; traced production path and named regression. |
+| **I** | 222 | Implemented for this record; traced production path and named regression. |
 | **P** | 4 | Partial; a native branch, dependency or verification is missing. |
 | **D** | 0 | Deliberately suppressed in production. |
-| **M** | 82 | No production route for this placement. |
+| **M** | 80 | No production route for this placement. |
 | **Total** | **306** | 150 rooms and 265 unique ID/subid keys |
 
 ## Implementation classifications
 
 | Classification | Positioned/state-derived rows | Family variants | Total |
 | --- | ---: | ---: | ---: |
-| Ordinary NPC adapter | 34 | 0 | 34 |
+| Ordinary NPC adapter | 36 | 0 | 36 |
 | Specialized native interaction | 179 | 72 | 251 |
 | Event-owned actor | 11 | 0 | 11 |
 | Deliberately unsupported | 0 | 0 | 0 |
-| No production owner | 82 | 0 | 82 |
+| No production owner | 80 | 0 | 80 |
 | **Total** | **306** | **72** | **378** |
 
 ## Bipin and Blossom family variants
@@ -114,8 +114,8 @@
 | `1:82` | [I] `$9d:$01/v$00` impa<br>[M] `$44:$09/v$00` zelda |
 | `1:83` | [I] `$3f:$80/v$00` miscNpcs |
 | `1:84` | [I] `$2a:$08/v$00` bird<br>[I] `$2a:$09/v$00` bird<br>[I] `$2a:$06/v$00` bird<br>[I] `$2a:$07/v$00` bird<br>[I] `$2a:$04/v$00` bird<br>[I] `$2a:$05/v$00` bird<br>[I] `$2a:$02/v$00` bird<br>[I] `$2a:$03/v$00` bird<br>[I] `$2a:$00/v$00` bird<br>[I] `$2a:$01/v$00` bird |
-| `1:85` | [I] `$c2:$00/v$00` mayorsHouseUnlinkedGirl<br>[M] `$24:$03/v$00` miscNpcs |
-| `1:86` | [M] `$24:$00/v$00` miscNpcs |
+| `1:85` | [I] `$c2:$00/v$00` mayorsHouseUnlinkedGirl<br>[I] `$24:$03/v$00` miscNpcs |
+| `1:86` | [I] `$24:$00/v$00` miscNpcs |
 | `1:88` | [M] `$cb:$03/v$00` linkedGameGhini |
 | `1:8a` | [M] `$41:$00/v$00` piratian<br>[M] `$40:$01/v$00` piratian<br>[M] `$40:$02/v$00` piratian<br>[M] `$40:$03/v$00` piratian<br>[M] `$40:$04/v$00` piratian<br>[M] `$40:$05/v$00` piratian<br>[M] `$40:$06/v$00` piratian<br>[I] `$42:$01/v$00` pirateHouseSubrosian<br>[I] `$b8:$04/v$00` ambi |
 | `1:8b` | [I] `$40:$07/v$00` piratian<br>[M] `$40:$08/v$00` piratian<br>[I] `$42:$00/v$00` pirateHouseSubrosian |

@@ -116,9 +116,7 @@ internal sealed class SymmetryScriptHost : RoomCutsceneCommandHost, ICutsceneCom
                 Context.Entities.RuntimeState.SetWramByte(0xcfc1, (byte)state);
                 break;
             case "symmetryNpc_getUpgradeCapacityForText":
-                int capacity = !Context.Inventory.HasTreasure(TreasureId.RingBox) || Context.Inventory.RingBoxLevel == 1 ? 3 : 5;
-                Context.Entities.RuntimeState.SetWramByte(AgesWramAddress.wTextNumberSubstitution, (byte)capacity);
-                Context.Entities.RuntimeState.SetWramByte(0xcba9, 0);
+                Context.Inventory.WriteRingBoxUpgradeCapacityForText();
                 break;
             case "AskSecret":
                 _secretPending = true;

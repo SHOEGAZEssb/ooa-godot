@@ -202,7 +202,16 @@ public sealed class InventoryState
         get => FromBcdWord(ReadWord("wTotalRupeesCollected"));
         private set => WriteWord("wTotalRupeesCollected", ToBcdWord(value));
     }
-    public int RingBoxCapacity => RingBoxLevel switch { 1 => 1, 2 => 3, >= 3 => 5, _ => 0 };
+    public int RingBoxCapacity => RingBoxSlots(RingBoxLevel);
+    private static byte RingBoxSlots(int level) => level switch { 1 => 1, 2 => 3, >= 3 => 5, _ => 0 };
+
+    internal void WriteRingBoxUpgradeCapacityForText()
+    {
+        // Ages also calls this before the first box. Seasons checks ownership in the script.
+        int nextLevel = !HasTreasure(TreasureId.RingBox) || RingBoxLevel == 1 ? 2 : 3;
+        _runtimeState.SetField("wTextNumberSubstitution", RingBoxSlots(nextLevel));
+        _runtimeState.SetField("wTextNumberSubstitution", 0, 1);
+    }
     public int AnimalCompanion
     {
         get => _saveData.ReadField("wAnimalCompanion");

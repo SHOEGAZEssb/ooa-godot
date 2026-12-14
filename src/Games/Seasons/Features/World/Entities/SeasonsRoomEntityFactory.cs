@@ -63,7 +63,9 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
                     ? source.Id == 0x37 && subid == 6 ? 11 : SeasonsNpcStoryState.HoronStage(session.Save, session.Memory) : subid);
                 owner.Npc.SetCollisionRadii(0, 0);
                 owner.Npc.SetScriptVisible(true);
-                owner.Script = new SeasonsTalkNpcScriptHost(owner, session, data, selected.Script, _torches);
+                owner.Script = source is { Id: SeasonsInteractionId.MayorsHouseNpc, SubId: 3 }
+                    ? new SeasonsUpgradeSecretScriptHost(owner, session, data, selected.Script)
+                    : new SeasonsTalkNpcScriptHost(owner, session, data, selected.Script, _torches);
                 if (source.Id == SeasonsInteractionId.MrWrite)
                 {
                     // mrWrite_spawnLightableTorch makes one optional allocation on the state-zero visit.

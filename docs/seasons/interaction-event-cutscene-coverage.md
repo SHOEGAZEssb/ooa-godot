@@ -13,8 +13,8 @@
 
 | Inventory | R | P | M | D | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Interaction IDs `$00-$e7` | 55 | 72 | 98 | 7 | 232 |
-| Expanded placed interaction contexts | 420 | 10 | 605 | 0 | 1035 |
+| Interaction IDs `$00-$e7` | 56 | 72 | 97 | 7 | 232 |
+| Expanded placed interaction contexts | 422 | 10 | 603 | 0 | 1035 |
 
 | Source placement inventory | Count |
 | --- | ---: |
@@ -67,7 +67,7 @@
 | `$21` | [gnarledKeyhole](../../external/oracles-disasm/object_code/seasons/interactions/gnarledKeyhole.s) | `$00` | — | — | 0 | R | Gnarled Root entrance and rising stones |
 | `$22` | [makuCutscenes](../../external/oracles-disasm/object_code/seasons/interactions/makuCutscenes.s) | `$00-$08, $0a` | — | — | 1 | P | Sword gate `$0a` and remote Maku after the first three Essences |
 | `$23` | [seasonSpiritsScripts](../../external/oracles-disasm/object_code/seasons/interactions/seasonSpiritsScripts.s) | `$01, $11, $21, $30-$31, $40` | — | — | 0 | R | Temple entry, winter orb bridge, four seasonal rewards and repeat dialogue |
-| `$24` | [miscNpcs](../../external/oracles-disasm/object_code/seasons/interactions/miscNpcs.s) | `$00, $03` | — | — | 1 | M | — |
+| `$24` | [miscNpcs](../../external/oracles-disasm/object_code/seasons/interactions/miscNpcs.s) | `$00, $03` | — | — | 1 | R | Mayor’s Gasha Seed and Ruul secret Ring Box upgrade |
 | `$25` | [mittensAndOwner](../../external/oracles-disasm/object_code/seasons/interactions/mittensAndOwner.s) | `$00-$01` | — | — | 0 | P | Dialogue and jump response; trade-owner `$26:$00` missing |
 | `$26` | [mittensAndOwner](../../external/oracles-disasm/object_code/seasons/interactions/mittensAndOwner.s) | `$00-$01` | — | — | 1 | P | Post-trade dialogue `$01`; trade sequence `$00` missing |
 | `$27` | [sokra](../../external/oracles-disasm/object_code/seasons/interactions/sokra.s) | `$00-$02` | — | — | 0 | R | Village, autumn portal, summer hint and departure |
@@ -478,8 +478,8 @@
 | `1:82` | [R] `$9d:$01/v$00` impa<br>[M] `$44:$09/v$00` zelda |
 | `1:83` | [R] `$3f:$80/v$00` miscNpcs |
 | `1:84` | [R] `$2a:$08/v$00` bird<br>[R] `$2a:$09/v$00` bird<br>[R] `$2a:$06/v$00` bird<br>[R] `$2a:$07/v$00` bird<br>[R] `$2a:$04/v$00` bird<br>[R] `$2a:$05/v$00` bird<br>[R] `$2a:$02/v$00` bird<br>[R] `$2a:$03/v$00` bird<br>[R] `$2a:$00/v$00` bird<br>[R] `$2a:$01/v$00` bird |
-| `1:85` | [R] `$c2:$00/v$00` mayorsHouseUnlinkedGirl<br>[M] `$24:$03/v$00` miscNpcs |
-| `1:86` | [M] `$24:$00/v$00` miscNpcs |
+| `1:85` | [R] `$c2:$00/v$00` mayorsHouseUnlinkedGirl<br>[R] `$24:$03/v$00` miscNpcs |
+| `1:86` | [R] `$24:$00/v$00` miscNpcs |
 | `1:87` | [M] `$6b:$19/v$00` miscellaneous1 |
 | `1:88` | [M] `$cb:$03/v$00` linkedGameGhini |
 | `1:8a` | [M] `$41:$00/v$00` piratian<br>[M] `$40:$01/v$00` piratian<br>[M] `$40:$02/v$00` piratian<br>[M] `$40:$03/v$00` piratian<br>[M] `$40:$04/v$00` piratian<br>[M] `$40:$05/v$00` piratian<br>[M] `$40:$06/v$00` piratian<br>[R] `$42:$01/v$00` pirateHouseSubrosian<br>[R] `$b8:$04/v$00` ambi |

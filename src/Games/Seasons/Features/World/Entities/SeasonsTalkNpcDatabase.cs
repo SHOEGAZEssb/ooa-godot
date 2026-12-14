@@ -56,10 +56,12 @@ internal sealed class SeasonsTalkNpcDatabase
         new($"Seasons NPC {name}", GeneratedTableKeySemantics.Ordered, columns, headerRequired: true));
 
     internal static bool UsesMiscNpcHandler(int id) => id is SeasonsInteractionId.MrsRuul or SeasonsInteractionId.MrWrite
+        or SeasonsInteractionId.MayorsHouseNpc
         or 0x2d or 0x33 or 0x36 or 0x37 or 0x38 or 0x39 or 0x3c or 0x3d or SeasonsInteractionId.TickTock;
 
     internal static bool Supports(int id, int subid) => id switch
     {
+        SeasonsInteractionId.MayorsHouseNpc => subid is 0 or 3,
         0x2d or 0x37 or 0x3c or 0x3d or 0x36 or 0x38 or 0x39 or 0x80 or 0x8a or 0x8b or 0x42 or 0xc2 => true,
         0x33 => (subid & 0x7f) is 0 or 3,
         0x30 => subid is 0 or >= 2 and <= 0x0f or >= 0x14 and <= 0x24,
@@ -176,7 +178,7 @@ internal sealed class SeasonsTalkNpcDatabase
             state=variant==3?SeasonsNpcStoryState.SunkenStage(save):SeasonsNpcStoryState.HoronStage(save,memory);
         }
         else if(id is 0x2e or 0x36 or 0x39 or 0x8a or 0x8b)state=SeasonsNpcStoryState.SunkenStage(save);
-        else if(id is 0x8d or 0x42 or 0xe5 or 0x33 or 0x32)state=subid;
+        else if(id is SeasonsInteractionId.MayorsHouseNpc or 0x8d or 0x42 or 0xe5 or 0x33 or 0x32)state=subid;
         else if(id is 0x27 or 0x30 or SeasonsInteractionId.OldManWithRupees or 0xb1 or 0xb8)variant=npc.SubId;
         else if(id==0x40 && subid==7)variant=7;
         else if(id==SeasonsInteractionId.Holly)state=memory.ReadField("wWarpDestPos")==0x04?1:0;

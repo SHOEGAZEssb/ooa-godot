@@ -36,6 +36,7 @@ internal sealed class BraceletRom
     };
     internal byte this[int address] { get => _rom[Address(address)]; set => _rom[Address(address)] = value; }
     internal byte ReadNativeByte(int address) => _rom[address];
+    internal byte Text(int address) => _rom.BankByte(7, address);
     internal void LoadTileMappings(byte[] mappings)
     {
         const int mappingBase = 0xd000, mappingBank = 3;

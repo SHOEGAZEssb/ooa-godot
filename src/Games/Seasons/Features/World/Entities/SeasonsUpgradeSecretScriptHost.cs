@@ -11,6 +11,7 @@ internal class SeasonsUpgradeSecretScriptHost(NativeNpcRoomEntity owner, Seasons
     public override int ReadMemory(string binding) => binding switch
     {
         "wTextInputResult" or "$cca3" => Session.Memory.ReadField("wTextInputResult"),
+        "wTextNumberSubstitution" => Session.Memory.ReadField(binding),
         "Interaction.var38" => Owner.ReadByte(0x78),
         "Interaction.var3f" => Owner.ReadByte(SecretBegun),
         _ => base.ReadMemory(binding)
@@ -25,7 +26,11 @@ internal class SeasonsUpgradeSecretScriptHost(NativeNpcRoomEntity owner, Seasons
         if (fields[0] == "askforsecret")
         {
             int index = Convert.ToInt32(fields[1], 16);
-            Session.Memory.SetField("wSecretInputType", (byte)index);
+            // scriptCmd_showPasswordScreen marks a five-symbol code. openSecretInputMenu
+            // starts with the cancelled result until the menu accepts the code.
+            const int shortSecret = 0x80;
+            Session.Memory.SetField("wSecretInputType", (byte)(shortSecret | index));
+            Session.Memory.SetField("wTextInputResult", 1);
             if (!Session.SecretEntry.Open(index, accepted =>
                 Session.Memory.SetField("wTextInputResult", (byte)(accepted ? 0 : 1))))
                 throw new InvalidOperationException($"Seasons askforsecret ${index:x2} could not open MENU_SECRET.");
@@ -38,6 +43,9 @@ internal class SeasonsUpgradeSecretScriptHost(NativeNpcRoomEntity owner, Seasons
         }
         switch (handler)
         {
+            case "asm15 scriptHelp.getNextRingboxLevel":
+                Session.Inventory.WriteRingBoxUpgradeCapacityForText();
+                return;
             case "linkedNpc_checkSecretBegun":
                 if (Session.Save.HasGlobalFlag(LinkedDialogue.BeganFlag)) Owner.WriteByte(SecretBegun, 1);
                 return;

@@ -80,6 +80,10 @@ $departureTail=(Npc-Symbol 'companionScript_subid01' 0x71)-6
 if($bytes[$departureTail] -ne 0x21 -or $bytes[$departureTail+3] -ne 0xc3){throw 'Unexpected Spool Swamp Ricky script dispatch.'}
 Add-NpcSelector 0x71 0 0 ($departureTail+1) 'companionScripts.s:companionScript_subid00'
 $misc = $seasonsSymbols['miscNPC_scriptTable']
+$mayorTable = Npc-Physical (Read-NpcWord $misc) $misc
+foreach ($subid in 0,3) {
+    Add-NpcSelector 0x24 0 $subid ($mayorTable + 2 * $subid) 'miscNpcs.s:miscNPC_scriptTable@mayorsHouseScripts'
+}
 foreach ($id in @(0x29,0x2c,0x2d,0x33,0x36,0x37,0x38,0x39,0x3c,0x3d,0x3f)) {
     $table = Npc-Physical (Read-NpcWord ($misc+($id-0x24)*2)) $misc
     $count = if ($id -in @(0x2d,0x3c,0x3d)) {11} elseif ($id -eq 0x37) {12} elseif ($id -eq 0x33) {4} elseif ($id -in @(0x36,0x39)) {5} else {1}
@@ -196,6 +200,13 @@ Add-NpcVisibility 0x27 1 0 @('global/-/-/28/0') 'sokra.s'
 Add-NpcVisibility 0x2a 0x0b 0 @('global/-/-/22/1','global/-/-/23/0') 'bird.s'
 Add-NpcVisibility 0x9d 5 0 @('global/-/-/28/0','global/-/-/22/1','global/-/-/23/0') 'impa.s'
 $linked="runtime-equals/-/$($seasonsSymbols['wIsLinkedGame'].ToString('x4'))/01"
+# miscNpcs.s:checkMayorsHouseNPCshouldBeSeen. In a linked game only the
+# interval between the villagers and kidnapping scenes hides the mayor.
+$mayorGate = 'miscNpcs.s:checkMayorsHouseNPCshouldBeSeen'
+Add-NpcVisibility 0x24 0 0 @("$linked/0",'global/-/-/28/0') $mayorGate
+Add-NpcVisibility 0x24 0 1 @("$linked/1",'global/-/-/1e/0') $mayorGate
+Add-NpcVisibility 0x24 0 2 @("$linked/1",'global/-/-/1f/1') $mayorGate
+Add-NpcVisibility 0x24 3 0 @("$linked/0",'global/-/-/28/1') $mayorGate
 $normalImpa=@(@('global/-/-/22/0'),@('global/-/-/23/1'))
 $impaLinked=@(@("$linked/0"),@("$linked/1",'global/-/-/19/0','global/-/-/1e/0'),@("$linked/1",'global/-/-/19/1','global/-/-/1f/1'))
 $alternative=0
@@ -290,6 +301,20 @@ try {
     $sourceHost.Dispose()
 }
 $bindings=@{};$memoryBindings=@{};$symbols=@{}
+# mayorsScript has no high text page. scriptFunc_getTextIndex reads the
+# apparent scriptend ($00) after showtextlowindex $31 as part of TX_3100.
+# The following absolute jump returns to enableinput, as on the reward path.
+$mayor = $seasonsSymbols['mayorsScript']
+$repeat = Npc-Physical (Read-NpcWord ($mayor + 6)) $mayor
+$loop = $mayor + 1
+if ($bytes[$mayor] -ne 0xeb -or $bytes[$loop] -ne 0xbe -or
+    [Convert]::ToHexString($bytes[($mayor+4)..($mayor+5)]) -ne 'B020' -or
+    [Convert]::ToHexString($bytes[$repeat..($repeat+2)]) -ne '983100' -or
+    (Npc-Physical (([int]$bytes[$repeat+3] -shl 8) -bor $bytes[$repeat+4]) $mayor) -ne $loop) {
+    throw 'scripts/seasons/scripts.s: mayorsScript repeat text or return jump changed.'
+}
+$bindings['mayorsScript|showtextlowindex|$31'] = @{Opcode='showtext';Arg0='3100';Payload=$seasonNpcTexts[0x3100]}
+$bindings['mayorsScript|scriptend|'] = @{Opcode='scriptjump';Arg0='1'}
 # Retain one command per source instruction. Only this script adds $04/$01 to
 # the offer to select refusal/explanation. Its sixth text is the repeat prompt.
 $linkedHelpers = @{
@@ -391,6 +416,10 @@ foreach($row in $programRows | Select-Object -Skip 1){
             elseif($p[0] -eq 'TREASURE_SWORD' -and $p[1] -in @('$01','$02','$04','$05')){
                 if (!$seasonTreasureObjectRecords.ContainsKey('TREASURE_OBJECT_SWORD_' + $p[1].Substring(1))) { throw "Missing sword reward $operands." }
             }
+            elseif($operands -in @('TREASURE_GASHA_SEED, $04','TREASURE_RING_BOX, $01','TREASURE_RING_BOX, $02','TREASURE_RING_BOX, $03')){
+                $objectName = 'TREASURE_OBJECT_' + $p[0].Substring('TREASURE_'.Length) + '_' + $p[1].Substring(1)
+                if (!$seasonTreasureObjectRecords.ContainsKey($objectName)) { throw "Missing mayor's house reward $operands." }
+            }
             elseif($p[0] -eq 'TREASURE_TRADEITEM'){
                 $objectName = 'TREASURE_OBJECT_TRADEITEM_{0:x2}' -f (Convert-AssemblyInteger $p[1])
                 if (!$seasonTreasureObjectRecords.ContainsKey($objectName)) { throw "Seasons NPC: unknown trade reward $operands." }
@@ -425,7 +454,7 @@ $animationLabels=@{}
 foreach($name in @($presentation.Definitions.Keys | Sort-Object)){
     if($seasonsSymbols.ContainsKey($name)){$animationLabels[$seasonsSymbols[$name]]=$name}
 }
-foreach($id in @(0x25,0x26,0x27,0x28,0x29,0x2a,0x2b,0x2c,0x2d,0x2e,0x30,0x31,0x32,0x33,0x35,0x36,0x37,0x38,0x39,0x3b,0x3c,0x3d,0x3e,0x3f,0x40,0x42,0x44,0x46,0x47,0x4b,0x4c,0x4e,0x50,0x53,0x6a,0x6b,0x6c,0x6f,0x70,0x71,0x72,0x80,0x81,0x82,0x83,0x84,0x87,0x89,0x8a,0x8b,0x8d,0x8e,0x93,0x99,0x9c,0x9d,0xa5,0xb1,0xb8,0xc2,0xc8,0xc9,0xca,0xd6,0xd8,0xe1,0xe5,0xe6)){
+foreach($id in @(0x24,0x25,0x26,0x27,0x28,0x29,0x2a,0x2b,0x2c,0x2d,0x2e,0x30,0x31,0x32,0x33,0x35,0x36,0x37,0x38,0x39,0x3b,0x3c,0x3d,0x3e,0x3f,0x40,0x42,0x44,0x46,0x47,0x4b,0x4c,0x4e,0x50,0x53,0x6a,0x6b,0x6c,0x6f,0x70,0x71,0x72,0x80,0x81,0x82,0x83,0x84,0x87,0x89,0x8a,0x8b,0x8d,0x8e,0x93,0x99,0x9c,0x9d,0xa5,0xb1,0xb8,0xc2,0xc8,0xc9,0xca,0xd6,0xd8,0xe1,0xe5,0xe6)){
     $hex=$id.ToString('x2')
     $entry=@(Read-AssemblyMacroInvocations $dataPath '' 'm_InteractionData' | Where-Object Comment -eq "`$$hex")
     if($entry.Count -ne 1){throw "NPC `$$hex has no unique graphics data."}

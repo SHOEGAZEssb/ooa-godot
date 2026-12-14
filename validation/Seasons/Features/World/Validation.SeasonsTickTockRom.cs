@@ -102,16 +102,7 @@ public sealed partial class ValidationRoot
             FailIf(actor.Npc.Record.CanFace || !actor.Npc.ScriptButtonSensitive || actor.ReadByte(var03) != fixedFacing,
                 "Tick Tock must keep the original $80 facing flag and register for A-button input.");
 
-            // Load the native interactionData and objectGfxHeaderTable entries at
-            // $3f:6424 and $3f:5afb, normalizing the sheet to VRAM tile zero.
-            const int recordSize = 3, properties = 0xfe424 + recordSize * id, gfxHeaders = 0xfdafb;
-            const int paletteLoader = 0x04e7, npcPalettes = 0x0f, decompress = 0x064e, tileCount = 32, vramPage = 0x80;
-            var bytes = ValidationRom.LoadCleanUs(OracleGame.Seasons).Span;
-            int gfx = gfxHeaders + recordSize * bytes[properties];
-            var graphics = new LinkCollisionRom(game: OracleGame.Seasons);
-            graphics.Call(paletteLoader, bank: 0, accumulator: npcPalettes);
-            graphics.Call(decompress, speed: tileCount - 1, angle: bytes[gfx], bank: 0, objectPage: vramPage,
-                objectOffset: 0, dataAddress: (bytes[gfx + 1] << 8) | bytes[gfx + 2], restoresBank: false);
+            var (graphics, tileBase) = LoadSeasonsNpcGraphics(id);
             var frames = SomariaPrivate<List<NpcCharacterAnimationFrame>>(actor.Npc, "_scriptAnimation");
             foreach (int pose in new[] { 0, 1 })
             {
@@ -119,7 +110,7 @@ public sealed partial class ValidationRoot
                 FailIf(actor.Npc.CurrentAnimationFrame != pose || actor.Npc.CurrentAnimationCounter != rom[page + animationCounter],
                     $"Tick Tock expected pose {pose}, got {actor.Npc.CurrentAnimationFrame}.");
                 CompareSeasonsInteractionPixels(rom, graphics, frames[pose].Texture, frames[pose].Offset, interaction,
-                    $"Seasons $3f:$80 pose {pose}", tileBase: bytes[properties + 1]);
+                    $"Seasons $3f:$80 pose {pose}", tileBase);
             }
 
             Step(talk: true);

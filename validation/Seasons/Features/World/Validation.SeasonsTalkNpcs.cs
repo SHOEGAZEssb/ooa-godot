@@ -3,6 +3,22 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private static (LinkCollisionRom Graphics, int TileBase) LoadSeasonsNpcGraphics(int id)
+    {
+        // Load the native interactionData and objectGfxHeaderTable entries at
+        // $3f:6424 and $3f:5afb, normalizing the sheet to VRAM tile zero.
+        const int recordSize = 3, graphicsTable = 0xfe424, gfxHeaders = 0xfdafb;
+        int properties = graphicsTable + recordSize * id;
+        const int paletteLoader = 0x04e7, npcPalettes = 0x0f, decompress = 0x064e, tileCount = 32, vramPage = 0x80;
+        var bytes = ValidationRom.LoadCleanUs(OracleGame.Seasons).Span;
+        int gfx = gfxHeaders + recordSize * bytes[properties];
+        var graphics = new LinkCollisionRom(game: OracleGame.Seasons);
+        graphics.Call(paletteLoader, bank: 0, accumulator: npcPalettes);
+        graphics.Call(decompress, speed: tileCount - 1, angle: bytes[gfx], bank: 0, objectPage: vramPage,
+            objectOffset: 0, dataAddress: (bytes[gfx + 1] << 8) | bytes[gfx + 2], restoresBank: false);
+        return (graphics, bytes[properties + 1]);
+    }
+
     private void ValidateSeasonsMrsRuulRom()
     {
         foreach (bool linked in new[] { false, true })
@@ -627,7 +643,8 @@ public sealed partial class ValidationRoot
             1:82 9d01
             1:83 3f80
             1:84 2a08,2a09,2a06,2a07,2a04,2a05,2a02,2a03,2a00,2a01
-            1:85 c200
+            1:85 c200,2403
+            1:86 2400
             1:8a 4201,b804
             1:8b 4200,4007
             1:8e 3004,3005
@@ -684,7 +701,7 @@ public sealed partial class ValidationRoot
                         string record=$"{actor.Npc.Record.Id:x2}{actor.Npc.Record.SubId:x2}";
                         FailIf(!row[1].Split(',').Contains(record),$"Unexpected Seasons talk-only source row {row[0]} ${record}.");
                         seen.Add(row[0]+" "+record);
-                        bool ordinary = actor.Npc.Record.Id is 0x29 or 0x2c or 0x2d or 0x33 or 0x36 or 0x37 or 0x38 or 0x39 or 0x3c or 0x3d or 0x3f;
+                        bool ordinary = actor.Npc.Record.Id is 0x24 or 0x29 or 0x2c or 0x2d or 0x33 or 0x36 or 0x37 or 0x38 or 0x39 or 0x3c or 0x3d or 0x3f;
                         FailIf(ordinary && (actor.GetType() != typeof(NativeNpcRoomEntity) ||
                             actor.Npc.Record.Implementation != NpcImplementationClassification.OrdinaryGeneric),
                             $"Seasons {row[0]} ${record}: miscNPC source family requires the common handler and imported script.");
@@ -694,7 +711,7 @@ public sealed partial class ValidationRoot
             }
             var missing=rows.SelectMany(row=>row[1].Split(',').Select(record=>row[0]+" "+record)).Where(key=>!seen.Contains(key)).ToArray();
             FailIf(missing.Length!=0,$"Seasons talk-only rows never constructed under their story predicates: {string.Join(',',missing)}.");
-            FailIf(seen.Count!=159,$"Expected 159 positioned Seasons NPC script records, got {seen.Count}.");
+            FailIf(seen.Count!=161,$"Expected 161 positioned Seasons NPC script records, got {seen.Count}.");
         }
         finally{root.Free();}
     }
