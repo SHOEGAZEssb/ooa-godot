@@ -13,8 +13,8 @@
 
 | Inventory | R | P | M | D | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Interaction IDs `$00-$e7` | 52 | 72 | 101 | 7 | 232 |
-| Expanded placed interaction contexts | 408 | 10 | 617 | 0 | 1035 |
+| Interaction IDs `$00-$e7` | 53 | 72 | 100 | 7 | 232 |
+| Expanded placed interaction contexts | 409 | 10 | 616 | 0 | 1035 |
 
 | Source placement inventory | Count |
 | --- | ---: |
@@ -75,7 +75,7 @@
 | `$29` | [miscNpcs](../../external/oracles-disasm/object_code/seasons/interactions/miscNpcs.s) | `$00` | — | — | 0 | R | Mrs. Ruul’s doll for Iron Pot trade |
 | `$2a` | [bird](../../external/oracles-disasm/object_code/seasons/interactions/bird.s) | `$00-$09, $0b` | — | — | 1 | P | Know-It-All `$00–$09` and panic `$0b`; Impa event `$0a` missing |
 | `$2b` | [blossom](../../external/oracles-disasm/object_code/common/interactions/blossom.s) | — | — | — | 25 | R | Family spawner `$ac` |
-| `$2c` | [miscNpcs](../../external/oracles-disasm/object_code/seasons/interactions/miscNpcs.s) | `$00` | — | — | 1 | M | — |
+| `$2c` | [miscNpcs](../../external/oracles-disasm/object_code/seasons/interactions/miscNpcs.s) | `$00` | — | — | 1 | R | Torch, Cuccodex and hints |
 | `$2d` | [miscNpcs](../../external/oracles-disasm/object_code/seasons/interactions/miscNpcs.s) | `$80-$86` | — | — | 1 | R | Horon-stage dialogue and visibility |
 | `$2e` | [fickleGirl](../../external/oracles-disasm/object_code/seasons/interactions/fickleGirl.s) | `$00-$04` | — | — | 0 | R | Sunken-stage dialogue, wand `$8e` and bubbles (PART `$32`) |
 | `$2f` | [miscNpcs](../../external/oracles-disasm/object_code/seasons/interactions/miscNpcs.s) | `$80` | — | — | 0 | M | — |
@@ -503,7 +503,7 @@
 | `1:a0` | [R] `$30:$0c/v$00` subrosian<br>[R] `$81:$00/v$00` subrosianShop<br>[R] `$81:$04/v$00` subrosianShop<br>[R] `$81:$0a/v$00` subrosianShop<br>[R] `$81:$0c/v$00` subrosianShop<br>[R] `$81:$0d/v$00` subrosianShop |
 | `1:a1` | [R] `$30:$0d/v$00` subrosian<br>[M] `$6b:$19/v$00` miscellaneous1 |
 | `1:a3` | [R] `$70:$00/v$00` holly<br>[M] `$db:$02/v$00` linkedSecredGivers |
-| `1:a4` | [M] `$2c:$00/v$00` miscNpcs |
+| `1:a4` | [R] `$2c:$00/v$00` miscNpcs |
 | `1:a6` | [R] `$47:$01/v$00` shopItem<br>[R] `$47:$03/v$00` shopItem<br>[R] `$47:$04/v$00` shopItem<br>[R] `$46:$00/v$00` shopkeeper |
 | `1:a8` | [R] `$e1:$00/v$00` portalSpawner |
 | `1:a9` | [M] `$30:$26/v$00` subrosian |

@@ -63,7 +63,14 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
                     ? source.Id == 0x37 && subid == 6 ? 11 : SeasonsNpcStoryState.HoronStage(session.Save, session.Memory) : subid);
                 owner.Npc.SetCollisionRadii(0, 0);
                 owner.Npc.SetScriptVisible(true);
-                owner.Script = new SeasonsTalkNpcScriptHost(owner, session, data, selected.Script);
+                owner.Script = new SeasonsTalkNpcScriptHost(owner, session, data, selected.Script, _torches);
+                if (source.Id == SeasonsInteractionId.MrWrite)
+                {
+                    // mrWrite_spawnLightableTorch makes one optional allocation on the state-zero visit.
+                    var torch = data.NativeTable("mr-write-torch");
+                    if (!session.Save.HasRoomFlag(room.Group, room.Id, torch[0]))
+                        session.Entities.TryCreateLightableTorch(_torches, torch[1]);
+                }
                 if (source.Id == 0x38)
                 {
                     int dungeon = Math.Max(0, session.Rooms.CurrentDungeonIndex - 1);

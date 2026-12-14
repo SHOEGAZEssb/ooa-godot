@@ -6,9 +6,11 @@ internal class SeasonsTalkNpcScriptHost : NpcInteractionCommandHost
     protected readonly NativeNpcRoomEntity Owner;
     protected readonly SeasonsGameplaySession Session;
     protected readonly SeasonsTalkNpcDatabase NpcData;
+    private readonly LightableTorchState? _torches;
     internal SeasonsTalkNpcScriptHost(NativeNpcRoomEntity owner, SeasonsGameplaySession session,
-        SeasonsTalkNpcDatabase data, IReadOnlyList<CutsceneCommand> commands) : base(owner, session.Rooms, session.Entities, session.Dialogue, commands)
-    { Owner = owner; Session = session; NpcData = data; }
+        SeasonsTalkNpcDatabase data, IReadOnlyList<CutsceneCommand> commands, LightableTorchState? torches = null)
+        : base(owner, session.Rooms, session.Entities, session.Dialogue, commands)
+    { Owner = owner; Session = session; NpcData = data; _torches = torches; }
     public override bool GateOpen(string gate) => gate == "RupeeDisplayUpdated"
         ? Session.StatusBar.DisplayedRupees == Session.Inventory.Rupees : base.GateOpen(gate);
     private int OldManRupeeParameter
@@ -24,6 +26,7 @@ internal class SeasonsTalkNpcScriptHost : NpcInteractionCommandHost
     public override int ReadMemory(string binding)
     {
         if(binding.Length==3 && binding[0]=='$')return Owner.ReadByte(Hex(binding));
+        if (binding == "wNumTorchesLit" && _torches != null) return _torches.LitCount;
         if (binding == "wIsLinkedGame") return IsLinkedGame ? 1 : 0;
         if (binding == "wRoomStateModifier") return Session.Memory.ReadField(binding);
         if (binding is "$cfc0" or "$ccea") return Session.Memory.ReadWramByte(Hex(binding));
@@ -69,6 +72,9 @@ internal class SeasonsTalkNpcScriptHost : NpcInteractionCommandHost
         switch (fields[0])
         {
             case "setcounter1": Owner.WriteByte(0x46,Hex(args[0]));return;
+            case "getrandombits":
+                Owner.WriteByte(Hex(args[0]), Entities.NextRandomValue() & Hex(args[1]));
+                return;
             case "nonexitabletext":
                 int text=Hex(args[0]);ShowNativeText(text,Owner.Text(text),true);return;
             case "setanimationfromangle": Owner.SetAnimation((ActorAngle(new("Self")) >> 3) & 3); return;

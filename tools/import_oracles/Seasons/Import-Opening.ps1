@@ -424,6 +424,17 @@ Write-GeneratedTable((Join-Path $seasonDestination 'world/scenery.tsv'), $scener
 $roomFlagTiles = [Collections.Generic.List[string]]::new()
 $roomFlagTiles.Add("# group`troom`tflag-group`tflag-room`tmask`tposition`ttile`twhen-set`tseason`tsource")
 
+# Mr. Write's house restores the lit tile before the NPC checks the same flag.
+$label = 'tileReplacement_group2_3Mapa4'
+$at = $seasonsSymbols[$label]
+if (!$at -or [Convert]::ToHexString($seasonsRomBytes[$at..($at+11)]) -notmatch '^CD....E640C82136CF3609C9$') {
+    throw "${label}: expected the room flag `$40 replacement with TILEINDEX_LIT_TORCH."
+}
+foreach ($group in 2,3) {
+    $roomFlagTiles.Add(("{0}`ta4`t1`ta4`t{1:x2}`t{2:x2}`t{3:x2}`t1`t*`t{4}" -f
+        $group,$seasonsRomBytes[$at+4],$seasonsRomBytes[$at+7],$seasonsRomBytes[$at+10],$label))
+}
+
 # Horon's indoor portal has two independent PART $0c requests. On return
 # the layout handler writes complete tiles even if a part could not spawn.
 $label = 'horonVillagePortalBridgeSpawner'

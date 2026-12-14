@@ -79,7 +79,7 @@ $departureTail=(Npc-Symbol 'companionScript_subid01' 0x71)-6
 if($bytes[$departureTail] -ne 0x21 -or $bytes[$departureTail+3] -ne 0xc3){throw 'Unexpected Spool Swamp Ricky script dispatch.'}
 Add-NpcSelector 0x71 0 0 ($departureTail+1) 'companionScripts.s:companionScript_subid00'
 $misc = $seasonsSymbols['miscNPC_scriptTable']
-foreach ($id in @(0x29,0x2d,0x33,0x36,0x37,0x38,0x39,0x3c,0x3d)) {
+foreach ($id in @(0x29,0x2c,0x2d,0x33,0x36,0x37,0x38,0x39,0x3c,0x3d)) {
     $table = Npc-Physical (Read-NpcWord ($misc+($id-0x24)*2)) $misc
     $count = if ($id -in @(0x2d,0x3c,0x3d)) {11} elseif ($id -eq 0x37) {12} elseif ($id -eq 0x33) {4} elseif ($id -in @(0x36,0x39)) {5} else {1}
     foreach ($state in 0..($count-1)) { Add-NpcSelector $id 0 $state ($table+$state*2) 'miscNpcs.s:miscNPC_scriptTable' }
@@ -229,7 +229,7 @@ foreach ($id in $shopTexts) {
 }
 $marketMessages = Npc-Symbol 'interactionCode81@table_78b1' 0x81
 $marketTexts = @($bytes[$marketMessages..($marketMessages+14)] | Where-Object { $_ -ne 0 } | ForEach-Object { [int]$_ } | Sort-Object -Unique)
-foreach($id in @((0x0100..0x0115)+(0x1700..0x1739)+(0x5306..0x530b)+(0x3200..0x3213)+$rickyTutorialTexts+@(($marketTexts+$shopTexts) | Sort-Object -Unique)+(0x2b00..0x2b12)+@(0x0609,0x3300,0x3301,0x3302,0x3700,0x3019,0x301a,0x3020,0x3025,0x3026,0x303d))){
+foreach($id in @((0x0100..0x0115)+(0x0b02..0x0b11)+(0x1700..0x1739)+(0x5306..0x530b)+(0x3200..0x3213)+$rickyTutorialTexts+@(($marketTexts+$shopTexts) | Sort-Object -Unique)+(0x2b00..0x2b12)+@(0x0609,0x3300,0x3301,0x3302,0x3700,0x3019,0x301a,0x3020,0x3025,0x3026,0x303d))){
     if (!$seasonNpcTexts.ContainsKey($id)) { throw ('Missing NPC text TX_{0:x4}.' -f $id) }
     $texts.Add("$($id.ToString('x4'))`t$([Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($seasonNpcTexts[$id])))`ttext/seasons/text.yaml")
 }
@@ -243,6 +243,13 @@ foreach ($actor in $familyPlacements['seasons']) {
 }
 Write-GeneratedTable((Join-Path $root 'npcs/family_placements.tsv'), $placements)
 $tables=[Collections.Generic.List[string]]::new();$tables.Add("# name`tbytes`tsource")
+$torch = Npc-Symbol 'mrWrite_spawnLightableTorch' 0x2c
+# Room flag mask, then PART_LIGHTABLE_TORCH's centered Y/X operands.
+if ([Convert]::ToHexString($bytes[$torch..($torch+27)]) -notmatch '^CD....E6402803C3....CD....200A36062ECB36.82ECD36.8C3....$') {
+    throw 'miscNpcs.s: unexpected Mr. Write torch gate, part allocation or position.'
+}
+$torchPosition = ($bytes[$torch+20] -band 0xf0) -bor ($bytes[$torch+24] -shr 4)
+$tables.Add(("mr-write-torch`t{0:x2},{1:x2}`tmiscNpcs.s:mrWrite_spawnLightableTorch" -f $bytes[$torch+4],$torchPosition))
 $dig = Npc-Symbol 'interactionCode60@m5State1' 0x60
 $bounce = Npc-Symbol 'interactionCode60@m5State2' 0x60
 if ([Convert]::ToHexString($bytes[$dig..($bounce+7)]) -notmatch '0100FFCD.{4}2E4534FA08D0CB370F2E49772E503614C3.{4}CD.{4}D4.{4}0E10$') {
@@ -331,6 +338,7 @@ foreach($row in $programRows | Select-Object -Skip 1){
         'setsubstate'{$binding=@{Opcode='nativeyield';Payload=($op+' '+$operands)}}
         'spawninteraction'{$binding=@{Opcode='nativeyield';Payload=($op+' '+$operands)}}
         'setcounter1'{$binding=@{Opcode='nativeyield';Payload=($op+' '+$operands)}}
+        'getrandombits'{$binding=@{Opcode='nativeyield';Payload=($op+' '+$operands)}}
         {$_ -in @('setangleandanimation','settilehere')}{$binding=@{Opcode='native';Payload=($op+' '+$operands)}}
         'checkflagset'{$binding=@{Opcode='gate';Payload=('flagset '+$operands)}}
         'checkpalettefadedone'{$binding=@{Opcode='gate';Payload='PaletteDone'}}
@@ -412,7 +420,7 @@ $animationLabels=@{}
 foreach($name in @($presentation.Definitions.Keys | Sort-Object)){
     if($seasonsSymbols.ContainsKey($name)){$animationLabels[$seasonsSymbols[$name]]=$name}
 }
-foreach($id in @(0x25,0x26,0x27,0x28,0x29,0x2a,0x2b,0x2d,0x2e,0x30,0x31,0x32,0x33,0x35,0x36,0x37,0x38,0x39,0x3b,0x3c,0x3d,0x3e,0x40,0x42,0x44,0x46,0x47,0x4b,0x4c,0x4e,0x50,0x53,0x6a,0x6b,0x6c,0x6f,0x70,0x71,0x72,0x80,0x81,0x82,0x83,0x84,0x87,0x89,0x8a,0x8b,0x8d,0x8e,0x93,0x99,0x9c,0x9d,0xa5,0xb1,0xb8,0xc2,0xc8,0xc9,0xd6,0xd8,0xe1,0xe5,0xe6)){
+foreach($id in @(0x25,0x26,0x27,0x28,0x29,0x2a,0x2b,0x2c,0x2d,0x2e,0x30,0x31,0x32,0x33,0x35,0x36,0x37,0x38,0x39,0x3b,0x3c,0x3d,0x3e,0x40,0x42,0x44,0x46,0x47,0x4b,0x4c,0x4e,0x50,0x53,0x6a,0x6b,0x6c,0x6f,0x70,0x71,0x72,0x80,0x81,0x82,0x83,0x84,0x87,0x89,0x8a,0x8b,0x8d,0x8e,0x93,0x99,0x9c,0x9d,0xa5,0xb1,0xb8,0xc2,0xc8,0xc9,0xd6,0xd8,0xe1,0xe5,0xe6)){
     $hex=$id.ToString('x2')
     $entry=@(Read-AssemblyMacroInvocations $dataPath '' 'm_InteractionData' | Where-Object Comment -eq "`$$hex")
     if($entry.Count -ne 1){throw "NPC `$$hex has no unique graphics data."}
