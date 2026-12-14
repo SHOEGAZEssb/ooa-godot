@@ -3,7 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
-    private static (LinkCollisionRom Graphics, int TileBase) LoadSeasonsNpcGraphics(int id)
+    private static (LinkCollisionRom Graphics, int TileBase) LoadSeasonsNpcGraphics(int id, int subId = 0)
     {
         // Load the native interactionData and objectGfxHeaderTable entries at
         // $3f:6424 and $3f:5afb, normalizing the sheet to VRAM tile zero.
@@ -11,12 +11,18 @@ public sealed partial class ValidationRoot
         int properties = graphicsTable + recordSize * id;
         const int paletteLoader = 0x04e7, npcPalettes = 0x0f, decompress = 0x064e, tileCount = 32, vramPage = 0x80;
         var bytes = ValidationRom.LoadCleanUs(OracleGame.Seasons).Span;
+        const int pointerMarker = 0x80, bankSize = 0x4000;
+        if (bytes[properties + 1] == pointerMarker)
+        {
+            int pointer = bytes[properties] | bytes[properties + 2] << 8;
+            properties = graphicsTable / bankSize * bankSize + pointer % bankSize + subId * recordSize;
+        }
         int gfx = gfxHeaders + recordSize * bytes[properties];
         var graphics = new LinkCollisionRom(game: OracleGame.Seasons);
         graphics.Call(paletteLoader, bank: 0, accumulator: npcPalettes);
         graphics.Call(decompress, speed: tileCount - 1, angle: bytes[gfx], bank: 0, objectPage: vramPage,
             objectOffset: 0, dataAddress: (bytes[gfx + 1] << 8) | bytes[gfx + 2], restoresBank: false);
-        return (graphics, bytes[properties + 1]);
+        return (graphics, bytes[properties + 1] & ~pointerMarker);
     }
 
     private void ValidateSeasonsMrsRuulRom()
@@ -604,7 +610,7 @@ public sealed partial class ValidationRoot
             0:e2 b110
             0:e6 2d82
             0:e7 3d80,d800
-            0:e9 2700,3783,8001,3e00,3e01,3e03,3e12,3e13
+            0:e9 2700,3783,8001,3e00,3e01,3e03,3e12,3e13,4407,9d02,bc01,be01,bd01,bc02,be02,bd02
             0:f2 b111
             0:f6 3e02
             0:f7 8000,8003,3785
@@ -711,7 +717,7 @@ public sealed partial class ValidationRoot
             }
             var missing=rows.SelectMany(row=>row[1].Split(',').Select(record=>row[0]+" "+record)).Where(key=>!seen.Contains(key)).ToArray();
             FailIf(missing.Length!=0,$"Seasons talk-only rows never constructed under their story predicates: {string.Join(',',missing)}.");
-            FailIf(seen.Count!=161,$"Expected 161 positioned Seasons NPC script records, got {seen.Count}.");
+            FailIf(seen.Count!=169,$"Expected 169 positioned and state-derived Seasons NPC script records, got {seen.Count}.");
         }
         finally{root.Free();}
     }

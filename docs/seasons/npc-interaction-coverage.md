@@ -4,22 +4,22 @@
 
 | Status | Records | Meaning |
 | --- | --- | --- |
-| **I** | 222 | Implemented for this record; traced production path and named regression. |
+| **I** | 230 | Implemented for this record; traced production path and named regression. |
 | **P** | 4 | Partial; a native branch, dependency or verification is missing. |
 | **D** | 0 | Deliberately suppressed in production. |
 | **M** | 80 | No production route for this placement. |
-| **Total** | **306** | 150 rooms and 265 unique ID/subid keys |
+| **Total** | **314** | 150 rooms and 273 unique ID/subid keys |
 
 ## Implementation classifications
 
 | Classification | Positioned/state-derived rows | Family variants | Total |
 | --- | ---: | ---: | ---: |
 | Ordinary NPC adapter | 36 | 0 | 36 |
-| Specialized native interaction | 179 | 72 | 251 |
+| Specialized native interaction | 187 | 72 | 259 |
 | Event-owned actor | 11 | 0 | 11 |
 | Deliberately unsupported | 0 | 0 | 0 |
 | No production owner | 80 | 0 | 80 |
-| **Total** | **306** | **72** | **378** |
+| **Total** | **314** | **72** | **386** |
 
 ## Bipin and Blossom family variants
 
@@ -61,7 +61,7 @@
 | `0:e2` | [I] `$b1:$10/v$00` shipPiratian |
 | `0:e6` | [I] `$2d:$82/v$00` miscNpcs (ordinary) |
 | `0:e7` | [I] `$3d:$80/v$00` miscNpcs (ordinary)<br>[I] `$d8:$00/v$00` linkedFountainLady |
-| `0:e9` | [I] `$27:$00/v$00` sokra<br>[I] `$37:$83/v$00` miscNpcs (ordinary)<br>[I] `$80:$01/v$00` fickleOldMan<br>[I] `$3e:$00/v$00` miscBoyNpcs<br>[I] `$3e:$01/v$00` miscBoyNpcs<br>[I] `$3e:$03/v$00` miscBoyNpcs<br>[I] `$3e:$12/v$00` miscBoyNpcs<br>[I] `$3e:$13/v$00` miscBoyNpcs |
+| `0:e9` | [I] `$27:$00/v$00` sokra<br>[I] `$37:$83/v$00` miscNpcs (ordinary)<br>[I] `$80:$01/v$00` fickleOldMan<br>[I] `$3e:$00/v$00` miscBoyNpcs<br>[I] `$3e:$01/v$00` miscBoyNpcs<br>[I] `$3e:$03/v$00` miscBoyNpcs<br>[I] `$3e:$12/v$00` miscBoyNpcs<br>[I] `$3e:$13/v$00` miscBoyNpcs<br>[I] `$44:$07/v$00` zelda<br>[I] `$9d:$02/v$00` impa<br>[I] `$bc:$01/v$00` bc_bd_be<br>[I] `$be:$01/v$00` bc_bd_be<br>[I] `$bd:$01/v$00` bc_bd_be<br>[I] `$bc:$02/v$00` bc_bd_be<br>[I] `$be:$02/v$00` bc_bd_be<br>[I] `$bd:$02/v$00` bc_bd_be |
 | `0:f2` | [I] `$b1:$11/v$00` shipPiratian |
 | `0:f6` | [I] `$3e:$02/v$00` miscBoyNpcs |
 | `0:f7` | [I] `$80:$00/v$00` fickleOldMan<br>[I] `$80:$03/v$00` fickleOldMan<br>[I] `$37:$85/v$00` miscNpcs (ordinary) |

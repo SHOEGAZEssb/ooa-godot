@@ -94,6 +94,7 @@ internal sealed class SeasonsTalkNpcDatabase
             source.Id == 0x3e ? source.SubId >> 4 : source.Id == 0x3b ? source.SubId & 15 : source.SubId & 0x7f;
         int last = _visuals.Keys.Where(key => key.Id == source.Id).Max(key => key.Subid);
         bool faces = UsesMiscNpcHandler(source.Id) ? (source.SubId & 0x80) == 0 :
+            source is { Id: SeasonsInteractionId.Zelda, SubId: 7 } ||
             source.Id is 0x25 or 0x30 or 0x42 or 0x3b or 0x6a or SeasonsInteractionId.DatingRosa or
                 SeasonsInteractionId.Troy or SeasonsInteractionId.Holly or SeasonsInteractionId.OldManWithRupees or 0x9d or 0xb1 or 0xb8;
         var npc = SeasonsNpcPresentation.CreateActor(_visuals[(source.Id, Math.Min(graphicsSubid, last))], source.Id, source.SubId,

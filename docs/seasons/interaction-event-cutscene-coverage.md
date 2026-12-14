@@ -13,8 +13,8 @@
 
 | Inventory | R | P | M | D | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Interaction IDs `$00-$e7` | 56 | 72 | 97 | 7 | 232 |
-| Expanded placed interaction contexts | 422 | 10 | 603 | 0 | 1035 |
+| Interaction IDs `$00-$e7` | 57 | 75 | 93 | 7 | 232 |
+| Expanded placed interaction contexts | 431 | 10 | 594 | 0 | 1035 |
 
 | Source placement inventory | Count |
 | --- | ---: |
@@ -99,7 +99,7 @@
 | `$41` | [piratian](../../external/oracles-disasm/object_code/seasons/interactions/piratian.s) | `$00, $0b` | — | — | 0 | M | — |
 | `$42` | [pirateHouseSubrosian](../../external/oracles-disasm/object_code/seasons/interactions/pirateHouseSubrosian.s) | `$00-$01` | — | — | 0 | R | Pirate-house dialogue before/after departure |
 | `$43` | [syrup](../../external/oracles-disasm/object_code/common/interactions/syrup.s) | `$80` | `$80` | — | 0 | M | — |
-| `$44` | [zelda](../../external/oracles-disasm/object_code/seasons/interactions/zelda.s) | `$00, $08-$09` | `$00-$01, $05` | — | 6 | P | Maku canopy `$08` linked blessing, refill and repeat dialogue |
+| `$44` | [zelda](../../external/oracles-disasm/object_code/seasons/interactions/zelda.s) | `$00, $08-$09` | `$00-$01, $05` | — | 6 | P | Horon square `$07` and Maku canopy `$08` linked blessing, refill and repeat dialogue |
 | `$45` | [talon](../../external/oracles-disasm/object_code/seasons/interactions/talon.s) | `$00` | — | `$01` | 1 | M | — |
 | `$46` | [shopkeeper](../../external/oracles-disasm/object_code/common/interactions/shopkeeper.s) | `$00-$02` | — | — | 0 | P | Horon Shop `$00` |
 | `$47` | [shopItem](../../external/oracles-disasm/object_code/common/interactions/shopItem.s) | `$00-$05, $0e-$10` | — | `$07-$08, $0b` | 4 | P | Horon Shop `$01, $03-$04` and replacements |
@@ -138,7 +138,7 @@
 | `$68` | [swordShieldMazeGrabbableIce](../../external/oracles-disasm/object_code/seasons/interactions/swordShieldMazeGrabbableIce.s) | `$00` | — | — | 0 | M | — |
 | `$69` | [swordShieldMazeFreezingLavaEvent](../../external/oracles-disasm/object_code/seasons/interactions/swordShieldMazeFreezingLavaEvent.s) | `$00` | — | — | 4 | M | — |
 | `$6a` | [danceHallMinigame](../../external/oracles-disasm/object_code/seasons/interactions/danceHallMinigame.s) | `$00` | `$01-$02` | `$03` | 1 | R | Dance spawner, leader, dancers, tutorial and prizes |
-| `$6b` | [miscellaneous1](../../external/oracles-disasm/object_code/seasons/interactions/miscellaneous1.s) | `$00-$13, $15, $17-$24, $26` | — | `$14, $16` | 3 | P | Floodgate keeper, drain, keyhole, key and dam `$00/$01/$02/$04/$14`, static Piece of Heart `$0a`, Horon portal bridge `$17`, Tick Tock secret entrance `$1b`, side-view Gasha Seed `$1f`, Satchel `$20`, script owner `$26`, and dungeon torch gate `$1d` |
+| `$6b` | [miscellaneous1](../../external/oracles-disasm/object_code/seasons/interactions/miscellaneous1.s) | `$00-$13, $15, $17-$24, $26` | — | `$14, $16` | 3 | P | Floodgate keeper, drain, keyhole, key and dam `$00/$01/$02/$04/$14`, static Piece of Heart `$0a`, permanently removable objects `$0b`, Horon portal bridge `$17`, Tick Tock secret entrance `$1b`, side-view Gasha Seed `$1f`, Satchel `$20`, script owner `$26`, and dungeon torch gate `$1d` |
 | `$6c` | [subrosiansHiding](../../external/oracles-disasm/object_code/seasons/interactions/subrosiansHiding.s) | `$00` | — | — | 1 | R | Overworld chase, both patrol patterns, detection and portal |
 | `$6d` | [subrosiansHiding](../../external/oracles-disasm/object_code/seasons/interactions/subrosiansHiding.s) | `$00` | — | — | 2 | M | — |
 | `$6e` | [stealingFeather](../../external/oracles-disasm/object_code/seasons/interactions/stealingFeather.s) | `$01-$02` | — | — | 1 | M | — |
@@ -188,7 +188,7 @@
 | `$9a` | [9a](../../external/oracles-disasm/object_code/seasons/interactions/9a.s) | `$02` | — | — | 2 | M | — |
 | `$9b` | [9b](../../external/oracles-disasm/object_code/seasons/interactions/9b.s) | — | `$00` | — | 0 | M | — |
 | `$9c` | [springBloomFlower](../../external/oracles-disasm/object_code/seasons/interactions/springBloomFlower.s) | `$00` | `$00` | — | 0 | P | Spring flower states `$01/$05–$07`; Link launch `$02–$04` missing |
-| `$9d` | [impa](../../external/oracles-disasm/object_code/seasons/interactions/impa.s) | `$00-$01, $03-$05` | — | — | 1 | P | Opening `$00`, advice `$01`, Maku visitor `$03`, deletion gates `$04` and panic `$05`; linked intro missing |
+| `$9d` | [impa](../../external/oracles-disasm/object_code/seasons/interactions/impa.s) | `$00-$01, $03-$05` | — | — | 1 | P | Opening `$00`, advice `$01`, Horon square `$02`, Maku visitor `$03`, deletion gates `$04` and panic `$05`; linked intro missing |
 | `$9e` | [samasaDesertGate](../../external/oracles-disasm/object_code/seasons/interactions/samasaDesertGate.s) | `$00` | — | — | 0 | M | — |
 | `$9f` | [exclamationMark](../../external/oracles-disasm/object_code/common/interactions/exclamationMark.s) | — | — | — | 2 | R | Opening, helper and companion-hover exclamation `$00` |
 | `$a0` | [floatingImage](../../external/oracles-disasm/object_code/common/interactions/floatingImage.s) | — | — | — | 1 | P | Music note `$01` and Sokra snore `$00` |
@@ -219,15 +219,15 @@
 | `$b9` | [horonDogCredits](../../external/oracles-disasm/object_code/common/interactions/horonDogCredits.s) | — | `$00-$07` | — | 0 | M | — |
 | `$ba` | [ba](../../external/oracles-disasm/object_code/seasons/interactions/ba.s) | — | — | `$01` | 4 | M | — |
 | `$bb` | [bb](../../external/oracles-disasm/object_code/seasons/interactions/bb.s) | — | `$01-$02` | — | 2 | M | — |
-| `$bc` | [bc_bd_be](../../external/oracles-disasm/object_code/seasons/interactions/bc_bd_be.s) | `$04` | `$03` | — | 4 | M | — |
-| `$bd` | [bc_bd_be](../../external/oracles-disasm/object_code/seasons/interactions/bc_bd_be.s) | — | — | — | 4 | M | — |
-| `$be` | [bc_bd_be](../../external/oracles-disasm/object_code/seasons/interactions/bc_bd_be.s) | — | — | — | 4 | M | — |
+| `$bc` | [bc_bd_be](../../external/oracles-disasm/object_code/seasons/interactions/bc_bd_be.s) | `$04` | `$03` | — | 4 | P | Horon square `$01-$02` |
+| `$bd` | [bc_bd_be](../../external/oracles-disasm/object_code/seasons/interactions/bc_bd_be.s) | — | — | — | 4 | P | Horon square `$01-$02` |
+| `$be` | [bc_bd_be](../../external/oracles-disasm/object_code/seasons/interactions/bc_bd_be.s) | — | — | — | 4 | P | Horon square `$01-$02` |
 | `$bf` | [bf](../../external/oracles-disasm/object_code/seasons/interactions/bf.s) | — | — | — | 1 | M | — |
 | `$c0` | [banana](../../external/oracles-disasm/object_code/common/interactions/banana.s) | — | — | — | 1 | M | — |
 | `$c1` | [c1](../../external/oracles-disasm/object_code/common/interactions/c1.s) | — | `$00` | — | 0 | M | — |
 | `$c2` | [mayorsHouseUnlinkedGirl](../../external/oracles-disasm/object_code/seasons/interactions/mayorsHouseUnlinkedGirl.s) | `$00` | — | — | 0 | R | Mayor-house dialogue, including finished-game text |
 | `$c3` | [zeldaKidnappedRoom](../../external/oracles-disasm/object_code/seasons/interactions/zeldaKidnappedRoom.s) | `$00` | — | — | 0 | M | — |
-| `$c4` | [zeldaVillagersRoom](../../external/oracles-disasm/object_code/seasons/interactions/zeldaVillagersRoom.s) | `$00` | — | — | 0 | M | — |
+| `$c4` | [zeldaVillagersRoom](../../external/oracles-disasm/object_code/seasons/interactions/zeldaVillagersRoom.s) | `$00` | — | — | 0 | R | Linked Horon square groups |
 | `$c5` | [d4HolesFloortrapRoom](../../external/oracles-disasm/object_code/seasons/interactions/d4HolesFloortrapRoom.s) | `$00` | — | — | 0 | M | — |
 | `$c6` | [herosCaveSwordChest](../../external/oracles-disasm/object_code/seasons/interactions/herosCaveSwordChest.s) | `$00` | — | — | 0 | R | Unlinked Hero's Cave sword chest and return warp |
 | `$c7` | [createObjectAtEachTileindex](../../external/oracles-disasm/object_code/common/interactions/createObjectAtEachTileindex.s) | `$04, $08, $bc` | `$a0` | — | 0 | P | Permanent torch scanner `$08` and replenishing bomb bushes `$04` |
@@ -388,7 +388,7 @@
 | `0:e4` | [M] `$90:$02/v$00` jewelHelper |
 | `0:e6` | [R] `$2d:$82/v$00` miscNpcs |
 | `0:e7` | [R] `$3d:$80/v$00` miscNpcs<br>[R] `$d8:$00/v$00` linkedFountainLady<br>[R] `$4c:$07/v$00` miscStatusObjects<br>[R] `$4c:$08/v$00` miscStatusObjects |
-| `0:e9` | [R] `$27:$00/v$00` sokra<br>[R] `$37:$83/v$00` miscNpcs<br>[R] `$80:$01/v$00` fickleOldMan<br>[M] `$6b:$0b/v$00` miscellaneous1<br>[M] `$6b:$0b/v$00` miscellaneous1<br>[R] `$3e:$00/v$00` miscBoyNpcs<br>[R] `$3e:$01/v$00` miscBoyNpcs<br>[R] `$3e:$03/v$00` miscBoyNpcs<br>[R] `$3e:$12/v$00` miscBoyNpcs<br>[R] `$3e:$13/v$00` miscBoyNpcs<br>[M] `$c4:$00/v$00` zeldaVillagersRoom |
+| `0:e9` | [R] `$27:$00/v$00` sokra<br>[R] `$37:$83/v$00` miscNpcs<br>[R] `$80:$01/v$00` fickleOldMan<br>[R] `$6b:$0b/v$00` miscellaneous1<br>[R] `$6b:$0b/v$00` miscellaneous1<br>[R] `$3e:$00/v$00` miscBoyNpcs<br>[R] `$3e:$01/v$00` miscBoyNpcs<br>[R] `$3e:$03/v$00` miscBoyNpcs<br>[R] `$3e:$12/v$00` miscBoyNpcs<br>[R] `$3e:$13/v$00` miscBoyNpcs<br>[R] `$c4:$00/v$00` zeldaVillagersRoom |
 | `0:ea` | [M] `$98:$00/v$00` woodenTunnel |
 | `0:ec` | [M] `$c7:$bc/v$00` createObjectAtEachTileindex |
 | `0:ed` | [M] `$c7:$bc/v$00` createObjectAtEachTileindex |
@@ -414,7 +414,7 @@
 | `1:0c` | [R] `$87:$00/v$00` makuTree<br>[R] `$9d:$03/v$00` impa<br>[R] `$44:$08/v$00` zelda |
 | `1:10` | [M] `$51:$00/v$00` smallVolcano |
 | `1:11` | [R] `$32:$01/v$00` subrosianWithBuckets |
-| `1:13` | [R] `$e1:$00/v$00` portalSpawner<br>[M] `$6b:$0b/v$00` miscellaneous1 |
+| `1:13` | [R] `$e1:$00/v$00` portalSpawner<br>[R] `$6b:$0b/v$00` miscellaneous1 |
 | `1:14` | [R] `$33:$83/v$00` miscNpcs<br>[M] `$33:$84/v$00` miscNpcs<br>[M] `$33:$85/v$00` miscNpcs |
 | `1:15` | [R] `$30:$19/v$00` subrosian |
 | `1:17` | [R] `$32:$02/v$00` subrosianWithBuckets |
@@ -442,11 +442,11 @@
 | `1:3e` | [M] `$4c:$02/v$00` miscStatusObjects<br>[M] `$4c:$03/v$00` miscStatusObjects<br>[M] `$4c:$03/v$00` miscStatusObjects |
 | `1:40` | [M] `$6b:$18/v$00` miscellaneous1 |
 | `1:41` | [R] `$30:$1f/v$00` subrosian |
-| `1:42` | [M] `$6b:$09/v$00` miscellaneous1<br>[R] `$30:$20/v$00` subrosian<br>[M] `$6b:$0b/v$00` miscellaneous1<br>[M] `$51:$00/v$00` smallVolcano |
+| `1:42` | [M] `$6b:$09/v$00` miscellaneous1<br>[R] `$30:$20/v$00` subrosian<br>[R] `$6b:$0b/v$00` miscellaneous1<br>[M] `$51:$00/v$00` smallVolcano |
 | `1:43` | [R] `$30:$0e/v$00` subrosian |
-| `1:44` | [M] `$6b:$0b/v$00` miscellaneous1 |
+| `1:44` | [R] `$6b:$0b/v$00` miscellaneous1 |
 | `1:47` | [M] `$6b:$09/v$00` miscellaneous1<br>[R] `$32:$05/v$00` subrosianWithBuckets |
-| `1:48` | [M] `$6b:$0b/v$00` miscellaneous1 |
+| `1:48` | [R] `$6b:$0b/v$00` miscellaneous1 |
 | `1:4a` | [R] `$e1:$00/v$00` portalSpawner |
 | `1:4b` | [M] `$4c:$02/v$00` miscStatusObjects<br>[M] `$4c:$03/v$00` miscStatusObjects |
 | `1:4c` | [M] `$4c:$02/v$00` miscStatusObjects<br>[M] `$4c:$03/v$00` miscStatusObjects |
@@ -456,7 +456,7 @@
 | `1:52` | [M] `$6e:$02/v$00` stealingFeather<br>[R] `$30:$21/v$00` subrosian |
 | `1:53` | [R] `$e1:$00/v$00` portalSpawner<br>[M] `$6e:$01/v$00` stealingFeather |
 | `1:54` | [R] `$30:$0f/v$00` subrosian |
-| `1:55` | [R] `$30:$22/v$00` subrosian<br>[M] `$6b:$0b/v$00` miscellaneous1<br>[M] `$6b:$0b/v$00` miscellaneous1 |
+| `1:55` | [R] `$30:$22/v$00` subrosian<br>[R] `$6b:$0b/v$00` miscellaneous1<br>[R] `$6b:$0b/v$00` miscellaneous1 |
 | `1:56` | [R] `$30:$0a/v$00` subrosian<br>[R] `$30:$0b/v$00` subrosian |
 | `1:57` | [M] `$6b:$09/v$00` miscellaneous1<br>[R] `$e1:$00/v$00` portalSpawner<br>[M] `$51:$01/v$00` smallVolcano |
 | `1:5b` | [R] `$87:$00/v$00` makuTree<br>[R] `$9d:$03/v$00` impa<br>[R] `$44:$08/v$00` zelda |

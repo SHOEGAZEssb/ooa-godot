@@ -52,6 +52,7 @@ internal sealed class BraceletRom
         return _rom[0xc200];
     }
     internal void SetNativeByte(int address, byte value) => _rom[address] = value;
+    internal void ApplySeasonsSingleTileChanges() => _rom.Call(0x5fda, bank: 4);
     internal int Word(int address) => this[address] | this[address + 1] << 8;
     internal void Word(int address, int value) { this[address] = unchecked((byte)value); this[address + 1] = unchecked((byte)(value >> 8)); }
     internal byte Underlying(int offset) => _rom.BankByte(3, 0xdf00 + offset);

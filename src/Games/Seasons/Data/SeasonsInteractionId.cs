@@ -27,6 +27,10 @@ internal static class SeasonsInteractionId
     internal const byte SpringbloomFlower = 0x9c;
     internal const byte Impa = 0x9d;
     internal const byte Din = 0xa5;
+    internal const byte ZeldaVillagerBc = 0xbc;
+    internal const byte ZeldaVillagerBd = 0xbd;
+    internal const byte ZeldaVillagerBe = 0xbe;
+    internal const byte ZeldaVillagersRoom = 0xc4;
     internal const byte Troy = 0xca;
     internal const byte DekuScrub = 0xd6;
     internal const byte LinkedFountainLady = 0xd8;
