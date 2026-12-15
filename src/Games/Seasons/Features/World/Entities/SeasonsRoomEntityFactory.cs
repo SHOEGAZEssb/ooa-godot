@@ -424,6 +424,8 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
         { Id: SeasonsInteractionId.Impa, SubId: 3 } or { Id: SeasonsInteractionId.Zelda, SubId: 8 } when group == 2 =>
             static (factory, row, room) => factory.Session.Memory.ReadField("wIsLinkedGame") != 0
                 ? new SeasonsMakuVisitor(factory.Session, factory.TalkNpcs, row, room) : new SeasonsUnlinkedInteractionRoomEntity(factory.Session.Memory, row),
+        { Id: SeasonsInteractionId.WoodenTunnel, SubId: >= 0 and <= 3 } =>
+            static (factory, row, room) => new SeasonsWoodenTunnelRoomEntity(factory.Session, factory.TalkNpcs, row, room),
         { Id: SeasonsInteractionId.SpringbloomFlower, Opcode: 1 or 2 } =>
             static (factory, row, room) => new SeasonsNpcSpringBloomRoomEntity(factory.Session, factory.TalkNpcs, row, room),
         _ when SeasonsTalkNpcDatabase.Supports(source.Id, source.SubId) =>

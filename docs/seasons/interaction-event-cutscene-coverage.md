@@ -13,8 +13,8 @@
 
 | Inventory | R | P | M | D | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Interaction IDs `$00-$e7` | 61 | 72 | 92 | 7 | 232 |
-| Expanded placed interaction contexts | 439 | 4 | 592 | 0 | 1035 |
+| Interaction IDs `$00-$e7` | 62 | 72 | 91 | 7 | 232 |
+| Expanded placed interaction contexts | 447 | 4 | 584 | 0 | 1035 |
 
 | Source placement inventory | Count |
 | --- | ---: |
@@ -183,7 +183,7 @@
 | `$95` | [kingMoblin](../../external/oracles-disasm/object_code/seasons/interactions/kingMoblin.s) | `$00` | — | — | 4 | M | — |
 | `$96` | [moblin](../../external/oracles-disasm/object_code/seasons/interactions/moblin.s) | — | `$00` | — | 10 | M | — |
 | `$97` | [97](../../external/oracles-disasm/object_code/seasons/interactions/97.s) | — | — | — | 1 | M | — |
-| `$98` | [woodenTunnel](../../external/oracles-disasm/object_code/common/interactions/woodenTunnel.s) | `$00-$03` | — | — | 0 | M | — |
+| `$98` | [woodenTunnel](../../external/oracles-disasm/object_code/common/interactions/woodenTunnel.s) | `$00-$03` | — | — | 0 | R | Four orientations and conditional tunnel collision |
 | `$99` | [oldManWithRupees](../../external/oracles-disasm/object_code/seasons/interactions/oldManWithRupees.s) | `$00-$07` | — | — | 0 | P | Rupee gifts `$02`, `$04` at `$5:03`, `$5:05`, door repair payments `$05-$07` at `$5:06-$5:08` |
 | `$9a` | [9a](../../external/oracles-disasm/object_code/seasons/interactions/9a.s) | `$02` | — | — | 2 | M | — |
 | `$9b` | [9b](../../external/oracles-disasm/object_code/seasons/interactions/9b.s) | — | `$00` | — | 0 | M | — |
@@ -301,8 +301,8 @@
 | `0:3d` | [M] `$1f:$08/v$00` specialWarp |
 | `0:3f` | [R] `$b6:$05/v$00` gashaSpot |
 | `0:42` | [M] `$6b:$07/v$00` miscellaneous1<br>[M] `$6b:$07/v$00` miscellaneous1 |
-| `0:44` | [M] `$98:$03/v$00` woodenTunnel<br>[R] `$b6:$04/v$00` gashaSpot |
-| `0:45` | [M] `$98:$02/v$00` woodenTunnel |
+| `0:44` | [R] `$98:$03/v$00` woodenTunnel<br>[R] `$b6:$04/v$00` gashaSpot |
+| `0:45` | [R] `$98:$02/v$00` woodenTunnel |
 | `0:4b` | [M] `$74:$0c/v$00` 74 |
 | `0:4d` | [R] `$36:$81/v$00` miscNpcs<br>[R] `$36:$82/v$00` miscNpcs<br>[R] `$36:$84/v$00` miscNpcs<br>[M] `$1f:$09/v$00` specialWarp |
 | `0:4e` | [M] `$d0:$03/v$00` companionTutorial |
@@ -310,21 +310,21 @@
 | `0:52` | [M] `$6b:$06/v$00` miscellaneous1 |
 | `0:53` | [R] `$9c:$00/v$00` springBloomFlower |
 | `0:54` | [R] `$5f:$01/v$00` companionSpawner<br>[R] `$71:$03/v$00` companionScripts |
-| `0:56` | [M] `$6b:$11/v$00` miscellaneous1<br>[M] `$98:$00/v$00` woodenTunnel |
+| `0:56` | [M] `$6b:$11/v$00` miscellaneous1<br>[R] `$98:$00/v$00` woodenTunnel |
 | `0:5a` | [M] `$1f:$04/v$00` specialWarp (season mask `$04`) |
 | `0:5b` | [M] `$ab:$02/v$00` moblinKeepScenes<br>[M] `$db:$00/v$00` linkedSecredGivers |
 | `0:5c` | [M] `$ab:$00/v$00` moblinKeepScenes |
 | `0:5d` | [M] `$71:$02/v$00` companionScripts<br>[M] `$71:$08/v$00` companionScripts<br>[R] `$36:$80/v$00` miscNpcs<br>[R] `$36:$83/v$00` miscNpcs<br>[R] `$8b:$01/v$00` sunkenCityNpcs<br>[R] `$8b:$02/v$00` sunkenCityNpcs<br>[R] `$8b:$03/v$00` sunkenCityNpcs<br>[R] `$8b:$04/v$00` sunkenCityNpcs<br>[R] `$2e:$00/v$00` fickleGirl<br>[R] `$2e:$01/v$00` fickleGirl<br>[R] `$2e:$04/v$00` fickleGirl |
 | `0:5e` | [R] `$3e:$30/v$00` miscBoyNpcs<br>[R] `$3e:$31/v$00` miscBoyNpcs<br>[R] `$3e:$32/v$00` miscBoyNpcs<br>[R] `$3e:$33/v$00` miscBoyNpcs<br>[R] `$3e:$34/v$00` miscBoyNpcs<br>[R] `$8a:$01/v$00` sunkenCityNpcs<br>[R] `$b8:$01/v$00` ambi |
 | `0:60` | [R] `$22:$02/v$00` makuCutscenes |
-| `0:63` | [M] `$98:$00/v$00` woodenTunnel<br>[M] `$90:$00/v$00` jewelHelper |
+| `0:63` | [R] `$98:$00/v$00` woodenTunnel<br>[M] `$90:$00/v$00` jewelHelper |
 | `0:64` | [R] `$5f:$06/v$00` companionSpawner |
-| `0:66` | [M] `$98:$01/v$00` woodenTunnel<br>[M] `$6b:$1a/v$00` miscellaneous1 |
+| `0:66` | [R] `$98:$01/v$00` woodenTunnel<br>[M] `$6b:$1a/v$00` miscellaneous1 |
 | `0:6d` | [R] `$2e:$02/v$00` fickleGirl<br>[R] `$2e:$03/v$00` fickleGirl<br>[M] `$5f:$04/v$00` companionSpawner<br>[M] `$71:$05/v$00` companionScripts<br>[M] `$76:$00/v$00` sunkenCityBullies<br>[M] `$76:$01/v$00` sunkenCityBullies<br>[M] `$76:$02/v$00` sunkenCityBullies |
 | `0:6e` | [M] `$1f:$0d/v$00` specialWarp<br>[R] `$3e:$31/v$00` miscBoyNpcs |
 | `0:6f` | [M] `$9a:$02/v$00` 9a<br>[M] `$71:$07/v$00` companionScripts |
 | `0:71` | [R] `$27:$02/v$00` sokra |
-| `0:73` | [M] `$98:$01/v$00` woodenTunnel |
+| `0:73` | [R] `$98:$01/v$00` woodenTunnel |
 | `0:74` | [R] `$d0:$00/v$00` companionTutorial |
 | `0:75` | [R] `$b6:$06/v$00` gashaSpot |
 | `0:77` | [M] `$c3:$00/v$00` zeldaKidnappedRoom |
@@ -389,7 +389,7 @@
 | `0:e6` | [R] `$2d:$82/v$00` miscNpcs |
 | `0:e7` | [R] `$3d:$80/v$00` miscNpcs<br>[R] `$d8:$00/v$00` linkedFountainLady<br>[R] `$4c:$07/v$00` miscStatusObjects<br>[R] `$4c:$08/v$00` miscStatusObjects |
 | `0:e9` | [R] `$27:$00/v$00` sokra<br>[R] `$37:$83/v$00` miscNpcs<br>[R] `$80:$01/v$00` fickleOldMan<br>[R] `$6b:$0b/v$00` miscellaneous1<br>[R] `$6b:$0b/v$00` miscellaneous1<br>[R] `$3e:$00/v$00` miscBoyNpcs<br>[R] `$3e:$01/v$00` miscBoyNpcs<br>[R] `$3e:$03/v$00` miscBoyNpcs<br>[R] `$3e:$12/v$00` miscBoyNpcs<br>[R] `$3e:$13/v$00` miscBoyNpcs<br>[R] `$c4:$00/v$00` zeldaVillagersRoom |
-| `0:ea` | [M] `$98:$00/v$00` woodenTunnel |
+| `0:ea` | [R] `$98:$00/v$00` woodenTunnel |
 | `0:ec` | [M] `$c7:$bc/v$00` createObjectAtEachTileindex |
 | `0:ed` | [M] `$c7:$bc/v$00` createObjectAtEachTileindex |
 | `0:ee` | [M] `$74:$02/v$00` 74<br>[M] `$6b:$15/v$00` miscellaneous1 |
@@ -400,7 +400,7 @@
 | `0:f6` | [R] `$3e:$02/v$00` miscBoyNpcs |
 | `0:f7` | [R] `$80:$00/v$00` fickleOldMan<br>[R] `$80:$03/v$00` fickleOldMan<br>[R] `$37:$85/v$00` miscNpcs<br>[R] `$dc:$0b/v$00` miscPuzzles |
 | `0:f8` | [R] `$37:$82/v$00` miscNpcs |
-| `0:fa` | [M] `$98:$01/v$00` woodenTunnel |
+| `0:fa` | [R] `$98:$01/v$00` woodenTunnel |
 | `0:fb` | [R] `$b8:$02/v$00` ambi |
 | `0:fc` | [M] `$9e:$00/v$00` samasaDesertGate<br>[M] `$40:$0a/v$00` piratian |
 | `0:fd` | [M] `$5e:$05/v$00` quicksand<br>[M] `$c7:$bc/v$00` createObjectAtEachTileindex |
