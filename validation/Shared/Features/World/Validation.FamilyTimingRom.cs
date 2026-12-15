@@ -2,6 +2,101 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void ValidateFamilyRefillsRom()
+    {
+        const byte warrior = 1, stage = 9, oneHeart = 1, fullRefill = 2, initialHealth = 4;
+        const int heartFlag = 0x02, heartFlagOffset = 5, rewardFlag = 0x40;
+        const int opening = 0x4a06, thanks = 0x4a07, singleText = 0x0051, refillText = 0x0053, followup = 0x4a08;
+        const int textActive = 0xcba0, textIndex = 0xcba2, textOffset = 0x400, timeout = 80;
+        const int up = 0x40, attack = 1, approach = 10;
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+        foreach (bool batched in BothRomHostSchedules)
+        {
+            var root = new FrontendValidationRoot();
+            AddChild(root);
+            try
+            {
+                EnterGameplayCheckpoint(root, game, batched);
+                bool ages = game == OracleGame.Ages;
+                byte group = ages ? (byte)2 : (byte)3, room = ages ? (byte)0xea : (byte)0x92;
+                int health = ages ? 0xc6aa : 0xc6a2, obtained = ages ? 0xc69f : 0xc697;
+                int maturity = ages ? 0xc65f : 0xc65c, familyFlags = ages ? 0xc6e2 : 0xc6dc;
+                var save = root._saveData;
+                var player = root._scene.Player;
+                var inventory = player.Inventory;
+                var dialogue = root._scene.Dialogue;
+                var app = new ApplicationValidationFixture(root);
+                foreach (byte response in new[] { oneHeart, fullRefill })
+                {
+                    save.WriteField("wChildStage", stage);
+                    save.WriteField("wNextChildStage", stage);
+                    save.WriteField("wChildPersonality", warrior);
+                    save.WriteField("wChildStage8Response", response);
+                    save.WriteField("wc6e2", 0);
+                    save.WriteField("wObtainedTreasureFlags",
+                        (byte)(save.ReadField("wObtainedTreasureFlags", heartFlagOffset) & ~heartFlag), heartFlagOffset);
+                    inventory.SetScriptedHealth(initialHealth);
+                    root._statusBar.SynchronizeHealth();
+                    if (ages) root.LoadDebugRoom(group, room);
+                    else root._seasonsGameplay!.LoadRoom(room, 0, group: group);
+                    // Walk north to the moving warrior in the west half of the house.
+                    player.WarpTo(new(58, 95));
+                    player.Face(Vector2I.Up);
+                    var rooms = root._rooms;
+                    var rom = new BraceletRom(rooms.CurrentRoom, player.Position, ObjectDirection.Up, inventory.ActiveRing, game: game);
+                    rom.LoadSave(save);
+                    rom.InitializeWalkingAnimation();
+                    rom[0xcc2d] = group;
+                    rom[0xcd00] = 1;
+                    rom.ParseObjectAddress(NativeObjectStreamDatabase.For(rooms.AssetRoot).Root(group, room));
+                    int update = 0, before = save.GashaMaturity;
+                    string context = $"{game} $35 warrior response ${response:x2}, batched={batched}";
+                    Step(approach, up);
+                    Step(keys: attack);
+                    Text(opening);
+                    Text(thanks);
+                    Text(response == oneHeart ? singleText : refillText);
+                    Text(followup);
+                    Step();
+                    int amount = response == oneHeart ? 4 : 0x40;
+                    FailIf(inventory.HealthQuarters != Math.Min(inventory.MaxHealthQuarters, initialHealth + amount) ||
+                        !inventory.HasTreasure(TreasureId.HeartRefill) || save.GashaMaturity != before + amount ||
+                        (save.ReadField("wc6e2") & rewardFlag) == 0, $"{context}: missing or repeated heart reward.");
+
+                    void Step(int count = 1, int keys = 0)
+                    {
+                        string[] buttons = keys == attack ? ["attack"] : [];
+                        app.Step(count, keys == up ? Vector2.Up : Vector2.Zero, buttons, buttons, batched, () =>
+                        {
+                            rom.UpdateLinkItems(root._entities.FrameCounter, keys, interactions: true);
+                            update++;
+                            bool flag = (rom.ReadNativeByte(obtained) & heartFlag) != 0;
+                            int gasha = rom.ReadNativeByte(maturity) | (rom.ReadNativeByte(maturity + 1) << 8);
+                            int text = rom.ReadNativeByte(textActive) == 0 ? 0 : rom.Word(textIndex) - textOffset;
+                            FailIf(inventory.HealthQuarters != rom.ReadNativeByte(health) ||
+                                inventory.HasTreasure(TreasureId.HeartRefill) != flag || save.GashaMaturity != gasha ||
+                                save.ReadField("wc6e2") != rom.ReadNativeByte(familyFlags) ||
+                                (dialogue.IsOpen ? dialogue.SourceTextId : 0) != text,
+                                $"{context} update {update}: health {inventory.HealthQuarters}/{rom.ReadNativeByte(health)}, " +
+                                $"obtained {inventory.HasTreasure(TreasureId.HeartRefill)}/{flag}, maturity {save.GashaMaturity}/{gasha}, " +
+                                $"family flags {save.ReadField("wc6e2")}/{rom.ReadNativeByte(familyFlags)}, TX_{dialogue.SourceTextId:x4}/TX_{text:x4}.");
+                        });
+                    }
+
+                    void Text(int expected)
+                    {
+                        for (int i = 0; i < timeout && !dialogue.IsOpen; i++) Step();
+                        FailIf(!dialogue.IsOpen || dialogue.SourceTextId != expected, $"{context}: expected TX_{expected:x4} at {player.Position}.");
+                        // Stage dismissal only. Both interaction scripts own their waits and reward.
+                        dialogue.Close();
+                        rom.SetNativeByte(textActive, 0);
+                    }
+                }
+            }
+            finally { root.Free(); }
+        }
+    }
+
     private void ValidateFamilyTimingRom()
     {
         ReinitializeGameplayForValidation();

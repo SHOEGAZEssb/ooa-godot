@@ -43,11 +43,6 @@ internal sealed class SeasonsSmelterScriptHost(NativeNpcRoomEntity owner, Season
                 Owner.WriteByte(0x49, angle);
                 Owner.SetAnimation(angle >> 3);
                 return;
-            case "spawninteraction" when args[0] == "INTERAC_BOMB_FLOWER" && Hex(args[1]) == 1:
-                var source = new NativeObjectInstruction(0, 0, 2, false, 0, 0x6f, 1, Hex(args[2]), Hex(args[3]),
-                    0, 0, 0, 0, "scripts2.s:headSmelterScript_blowUpRocks");
-                Session.Entities.TryAllocateInteraction(() => new SeasonsBombFlowerRoomEntity(Session, NpcData, source, Session.Room));
-                return;
             case "ShakeScreen120": Session.Entities.BeginScreenShake(120); return;
             case "settilehere" when args[0] == "TILEINDEX_DUG_HOLE":
                 Session.Rooms.TrySetTile((byte)Session.Room.GetPackedPosition(Owner.Npc.Position), 0xe1);

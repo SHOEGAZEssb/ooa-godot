@@ -8,8 +8,9 @@ internal sealed class SeasonsTradeItemRoomEntity : NativeNpcRoomEntity
     internal const int Fish = 6;
     private readonly OracleRuntimeState _memory;
 
-    internal SeasonsTradeItemRoomEntity(SeasonsGameplaySession session, SeasonsTalkNpcDatabase data, NativeObjectInstruction source)
-        : base(data.Create(source, session.Room, session.World.SpritePalettes), session.Memory, session.Link,
+    internal SeasonsTradeItemRoomEntity(SeasonsGameplaySession session, SeasonsTalkNpcDatabase data,
+        NativeObjectInstruction source, OracleRoomData room)
+        : base(data.Create(source, room, session.World.SpritePalettes), session.Memory, session.Link,
             index => data.Animation(source.Id, index), data.Text)
     {
         _memory = session.Memory;

@@ -74,6 +74,22 @@ internal class NpcInteractionCommandHost : CutsceneCommandHost
         DialogueOpen && !Dialogue.AllowsNativeScriptCommands || _player?.IsDying == true;
     public override bool IsLinkedGame => Rooms.SaveData.IsLinkedGame;
     public override int? ObtainedTradeItem => ScriptPlayer.Inventory.ObtainedTradeItem;
+
+    // Both scriptHelper.s routines load C themselves. giveTreasure records the
+    // obtained bit and credits the entire grant toward Gasha maturity.
+    protected bool TryGiveChildHeartReward(string helper)
+    {
+        int quarters = helper switch
+        {
+            "scriptHelp.child_giveOneHeart" => 4,
+            "scriptHelp.child_giveHeartRefill" => 0x40,
+            _ => 0
+        };
+        if (quarters == 0) return false;
+        ScriptPlayer.Inventory.GiveTreasure(TreasureId.HeartRefill, quarters);
+        return true;
+    }
+
     public override int FrameCounter => Entities.FrameCounter;
     public override ICutsceneCommandTraceSink? TraceSink => _traceSink;
     protected CutsceneCommand? CurrentCommand => _runner.CurrentCommand;

@@ -97,6 +97,9 @@ internal sealed class ScreenBoundaryController
         // angle, overworld boundary, and hazard checks.
         if (owner?.BypassesScreenTransitionInputGate == true)
             return true;
+        // bank1 checks wcc92 before the airborne shortcut, even on a launch.
+        const int blockTransition = 0x80;
+        if ((_state.ReadField("wcc92") & blockTransition) != 0) return false;
         // screenTransitionState2 jumps straight to @startTransition on
         // wLinkInAir bit 7, even with no direction held during a launch.
         if (AirborneTransition) return true;

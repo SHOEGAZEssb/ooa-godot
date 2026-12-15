@@ -3,6 +3,64 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void ValidateAirborneBoundaryRom()
+    {
+        const byte highBit = 0x80, idle = 2, requested = 4, scrolling = 3, initialDirection = 2;
+        const int mode = 0xcd00, direction = 0xcd02, state = 0xcd04, delay = 0xcd15;
+        const int boundaryX = 0xcd0c, boundaryY = 0xcd0d, linkY = 0xd00a;
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+        {
+            var root = new FrontendValidationRoot();
+            AddChild(root);
+            try
+            {
+                EnterGameplayCheckpoint(root, game, false);
+                bool ages = game == OracleGame.Ages;
+                if (ages) root.LoadDebugRoom(0, 0x33);
+                else root._seasonsGameplay!.DebugTravel(0, 0xc9);
+                var room = root._rooms.CurrentRoom;
+                var memory = root._runtimeState;
+                var player = root._scene.Player;
+                var transitions = root._gameplaySession!.Transitions;
+                int inAir = ages ? 0xcc5c : 0xcc77, terrain = ages ? 0xcc92 : 0xccac;
+                // Stage the object-tail inputs after updateSpecialObjects clears wcc92.
+                // Retry the same north edge on the delay's last tick, while blocked,
+                // then with only the airborne bit set and no outward input.
+                Vector2 edge = new(80, 4.5f);
+                var rom = new BraceletRom(room, edge, ObjectDirection.Down, player.Inventory.ActiveRing, game: game);
+                rom[boundaryX] = (byte)(room.Width - 6);
+                rom[boundaryY] = (byte)(room.Height - 7);
+                memory.SetField("wScrollMode", rom[mode] = 1);
+                memory.SetField("wScreenTransitionState", rom[state] = idle);
+                memory.SetField("wScreenTransitionDirection", rom[direction] = initialDirection);
+                memory.SetField("wScreenTransitionDelay", rom[delay] = 1);
+                foreach (byte block in new byte[] { highBit, highBit, 0 })
+                {
+                    player.WarpTo(edge);
+                    player.Face(Vector2I.Down);
+                    rom.Word(linkY, (int)(edge.Y * 256));
+                    memory.SetField("wLinkInAir", highBit);
+                    memory.SetField("wcc92", block);
+                    rom.SetNativeByte(inAir, highBit);
+                    rom.SetNativeByte(terrain, block);
+                    transitions.SampleRoomExit(player);
+                    rom.AdvanceScreenBoundary();
+                    bool crossed = block == 0;
+                    FailIf(rom[mode] != (crossed ? requested : 1) || rom[state] != (crossed ? scrolling : idle) ||
+                        rom[direction] != (crossed ? ObjectDirection.Up : initialDirection) || rom[delay] != 0 ||
+                        memory.ReadField("wScreenTransitionDelay") != rom[delay] || transitions.RoomExitPending != crossed ||
+                        memory.ReadField("wScrollMode") != rom[mode] || memory.ReadField("wScreenTransitionState") != rom[state] ||
+                        memory.ReadField("wScreenTransitionDirection") != rom[direction] ||
+                        (int)(player.PrecisePosition.Y * 256) != rom.Word(linkY),
+                        $"{game} airborne north edge wcc92=${block:x2}: pending {transitions.RoomExitPending}, " +
+                        $"mode {memory.ReadField("wScrollMode")}/{rom[mode]}, delay {memory.ReadField("wScreenTransitionDelay")}/{rom[delay]}, " +
+                        $"Y {player.PrecisePosition.Y}/{rom.Word(linkY)/256f}.");
+                }
+            }
+            finally { root.Free(); }
+        }
+    }
+
     private static void CheckSharedForcedTransitions(FrontendValidationRoot root, bool batched)
     {
         var rooms = root._gameplaySession!.Rooms;

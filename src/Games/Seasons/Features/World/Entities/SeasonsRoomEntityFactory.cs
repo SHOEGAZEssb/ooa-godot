@@ -1,6 +1,9 @@
 
 namespace Oracles;
 
+internal sealed record SeasonsScriptInteractionSpawn(string Symbol, int SubId, int Y, int X, CutsceneCommandSource Source)
+    : RoomEntitySpawn;
+
 internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, RoomEntityManager owner, RoomSession rooms) : IRoomEntityFactory
 {
     public string AssetRoot => SeasonsGameContent.AssetRoot;
@@ -134,6 +137,7 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
         ?CreateDimitri(dimitri,room):spawn is MooshCompanionSpawn moosh
         ?CreateMoosh(moosh,room):_common.TryCreate(spawn,room) ?? (spawn switch
     {
+        SeasonsScriptInteractionSpawn interaction => CreateScriptInteraction(interaction, room),
         AquamentusSpawn child=>CreateAquamentus(new(AssetRoot,SeasonsEnemyId.Aquamentus,child.SubId,0xc8,2,0,
             "object_code/seasons/enemies/aquamentus.s:aquamentus_state_spawner"),room,child.Parent.Position.Floor(),child.Parent),
         AquamentusProjectileSpawn projectile=>new AquamentusProjectileRoomEntity(projectile,AquamentusDatabase.For(AssetRoot).Projectile,owner),
@@ -152,6 +156,21 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
             Essences.Visual("energy-bead"),owner.Random,owner.RuntimeState,bead.Outgoing),
         _ => throw new NotSupportedException($"Seasons room ${room.Group:x1}:{room.Id:x2}: unbound spawn {spawn.GetType().Name}.")
     });
+
+    private IRoomEntity CreateScriptInteraction(SeasonsScriptInteractionSpawn spawn, OracleRoomData room)
+    {
+        const int positionedInteraction = 2;
+        NativeObjectInstruction Placed(int id) => new(0, 0, positionedInteraction, false, 0,
+            id, spawn.SubId, spawn.Y, spawn.X, 0, 0, 0, 0, spawn.Source.ToString());
+        return (spawn.Symbol, spawn.SubId) switch
+        {
+            ("INTERAC_TRADE_ITEM", SeasonsTradeItemRoomEntity.Fish) =>
+                new SeasonsTradeItemRoomEntity(session, TalkNpcs, Placed(SeasonsInteractionId.TradeItem), room),
+            ("INTERAC_BOMB_FLOWER", 1) =>
+                new SeasonsBombFlowerRoomEntity(session, TalkNpcs, Placed(SeasonsInteractionId.BombFlower), room),
+            _ => throw new NotSupportedException($"{spawn.Source}: unsupported {spawn.Symbol}:${spawn.SubId:x2}.")
+        };
+    }
 
     private static IRoomEntity CreateLeafSparkle(SeasonsMakuLeafSparkleSpawn spawn)
     {

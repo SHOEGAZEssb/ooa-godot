@@ -125,6 +125,7 @@ internal sealed class FamilyNpcScriptHost : NpcInteractionCommandHost
     private void RunAsm(string[] args)
     {
         string name = args[0];
+        if (TryGiveChildHeartReward(name)) return;
         int value = args.Length > 1 ? RupeeOrHex(args[1]) : 0;
         switch (name)
         {
@@ -175,12 +176,6 @@ internal sealed class FamilyNpcScriptHost : NpcInteractionCommandHost
                 break;
             case "scriptHelp.child_giveRupees":
                 _inventory.GiveTreasure(TreasureId.Rupees, value);
-                break;
-            case "scriptHelp.child_giveOneHeart":
-                _inventory.Heal(4);
-                break;
-            case "scriptHelp.child_giveHeartRefill":
-                _inventory.Heal(0x40);
                 break;
             case "refillSeedSatchel":
                 _inventory.RefillSeedSatchel();

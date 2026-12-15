@@ -35,6 +35,15 @@ public sealed partial class ValidationRoot
             session.Inventory.GiveTreasure(TreasureId.BombFlower, 0);
             Talk();
             WaitForText(0x2708);
+            // The chief and assistant occupy $d2/$d3. The later $d4 slot gets
+            // its state-zero visit in the same pass as spawninteraction.
+            const int childSlot = 4, state = 0x44, timeout = 240;
+            var slots = session.Entities.InteractionSlots;
+            for (int tick = 0; tick < timeout && slots.Resolve(childSlot) == null; tick++) app.Step(1, Vector2.Zero);
+            FailIf(slots.Resolve(childSlot) is not SeasonsBombFlowerRoomEntity flower ||
+                flower.Npc.Record is not { Id: 0x6f, SubId: 1, Y: 0x38, X: 0x38 } ||
+                flower.ReadByte(state) != 1 || !flower.Npc.Visible,
+                "Head Smelter must initialize $6f:$01 at ($38,$38) in slot $d4 on its spawn update.");
             WaitForText(0x2709);
             FailIf(session.Inventory.HasTreasure(TreasureId.BombFlower) || session.Inventory.HasTreasure(TreasureId.BombFlowerLowerHalf) ||
                 !session.Save.HasRoomFlag(1, 0x0a, 0x80) || !session.Save.HasGlobalFlag(0x0d),

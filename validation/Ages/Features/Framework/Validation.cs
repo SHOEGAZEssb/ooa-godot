@@ -398,6 +398,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSeasonsLinkedImpaDebugAdmissionRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedDebugCommands, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedGameplaySession, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateAirborneBoundaryRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateStrangeForceInitializationCheckpoint, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSubrosiaKeyDoorCheckpoint, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsOverworldKeyholesCheckpoint, requiresRom: true, usesAgesFixture: false);
@@ -537,6 +538,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateBusinessScrubSalesRom, requiresRom: true);
         RunIsolatedValidation(ValidateSeasonsDragonflyScrollRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateFamilyTimingRom, requiresRom: true);
+        RunIsolatedValidation(ValidateFamilyRefillsRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateGetRandomBitsRom, requiresRom: true);
         RunIsolatedValidation(ValidateGoronRandomLayoutRom, requiresRom: true);
         RunIsolatedValidation(ValidateShopCheckoutRom, requiresRom: true);

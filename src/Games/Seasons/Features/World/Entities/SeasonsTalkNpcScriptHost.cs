@@ -87,12 +87,9 @@ internal class SeasonsTalkNpcScriptHost : NpcInteractionCommandHost
         string[] args = fields.Length == 1 ? [] : fields[1].Split(',', StringSplitOptions.TrimEntries);
         switch (fields[0])
         {
-            case "spawninteraction" when args[0] == "INTERAC_TRADE_ITEM" && Hex(args[1]) == SeasonsTradeItemRoomEntity.Fish:
-                const int positionedInteraction = 2;
-                var source = new NativeObjectInstruction(0, 0, positionedInteraction, false, 0,
-                    SeasonsInteractionId.TradeItem, Hex(args[1]), Hex(args[2]), Hex(args[3]),
-                    0, 0, 0, 0, "scripts/seasons/scripts.s:mittensOwnerScript");
-                Session.Entities.TryAllocateInteraction(() => new SeasonsTradeItemRoomEntity(Session, NpcData, source));
+            case "spawninteraction" when args.Length == 4 && CurrentCommand is { } command:
+                Session.Entities.TryCreateInteraction(new SeasonsScriptInteractionSpawn(
+                    args[0], Hex(args[1]), Hex(args[2]), Hex(args[3]), command.Source));
                 return;
             case "signal-mittens":
                 const int signal = SeasonsTalkNpcRoomEntity.MittensSignal;
@@ -113,16 +110,13 @@ internal class SeasonsTalkNpcScriptHost : NpcInteractionCommandHost
                 native.SetSpeedZ(args[0].StartsWith('-') ? -Hex(args[0][1..]) : Hex(args[0])); return;
             case "stopifroomflag80set": if (RoomFlagSet(0x80)) Owner.Delete(); return;
             case "asm15":
+                if (TryGiveChildHeartReward(args[0])) return;
                 switch (args[0])
                 {
                     case "scriptHelp.zelda_checkIfLinkFullyHealed":
                         const int fullyHealed = 0x7f; // Interaction.var3f is only written on equality.
                         if (Session.Inventory.HealthQuarters == Session.Inventory.MaxHealthQuarters)
                             Owner.WriteByte(fullyHealed, 1);
-                        return;
-                    case "scriptHelp.child_giveHeartRefill":
-                        const int refillQuarters = 0x40;
-                        Session.Inventory.GiveTreasure(TreasureId.HeartRefill, refillQuarters);
                         return;
                     case "scriptHelp.oldMan_giveRupees":
                         Session.Inventory.GiveTreasure(TreasureId.Rupees, OldManRupeeParameter);
