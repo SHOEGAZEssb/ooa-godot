@@ -612,6 +612,9 @@ $stageContracts = @(
         -inputs @('agesSymbols', 'seasonsSymbols', 'seasonsRomBytes') -functionInputs @('Read-MenuRomBytes')
     New-ImportStageContract 'tektites-and-flowers' 'Shared/Import-TektitesAndFlowers.ps1' `
         -inputs @('agesSymbols', 'seasonsSymbols', 'seasonsRomBytes') -functionInputs @('Read-MenuRomBytes')
+    New-ImportStageContract 'like-like-data' 'Shared/Import-LikeLikeData.ps1' `
+        -inputs @('agesSymbols', 'seasonsSymbols', 'seasonsRomBytes', 'allTexts', 'seasonNpcTexts') `
+        -functionInputs @('Read-MenuRomBytes')
     New-ImportStageContract 'buzzblob-data' 'Shared/Import-BuzzBlobData.ps1' `
         -inputs @('agesSymbols', 'seasonsSymbols', 'seasonsRomBytes', 'allTexts', 'seasonNpcTexts') `
         -functionInputs @('Read-MenuRomBytes', 'Read-PaletteBytes')

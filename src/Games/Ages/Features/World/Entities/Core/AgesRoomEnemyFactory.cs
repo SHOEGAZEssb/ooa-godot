@@ -212,12 +212,6 @@ internal sealed class AgesRoomEnemyFactory(RoomEntityManager owner, EnemyDatabas
             case EnemyHandlerKind.IronMask:
                 return CreateIronMask(enemies.ImportedEnemy(source.Id,source.SubId),room,position,combatSource);
 
-            case EnemyHandlerKind.LikeLike:
-                var likeLike = new LikeLikeCharacter { Name = $"LikeLike_{source.Order}_{instance}" };
-                likeLike.Initialize(enemies.ImportedEnemy(source.Id, source.SubId), room, position, _random);
-                return new LikeLikeRoomEntity(likeLike, combatSource, owner.OnSoundRequested, () => owner.PartSlotAvailable,
-                    () => _random.Next().Value, () => owner.OnRoomEntityDialogueRequested(0x510b, enemies.LikeLikeShieldText, likeLike.Position));
-
             case EnemyHandlerKind.BallChainSoldier:
                 var soldier = new BallChainSoldierCharacter { Name = $"BallChain_{source.Order}_{instance}" };
                 soldier.Initialize(enemies.ImportedEnemy(source.Id, source.SubId), room, position, _random);

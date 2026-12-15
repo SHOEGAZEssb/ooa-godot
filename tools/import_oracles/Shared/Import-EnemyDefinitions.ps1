@@ -21,6 +21,7 @@ foreach ($pack in @(
         $specs+=,@(0x0e,$(if($pack.Name -eq 'seasons'){@(0,1,2,3,5)}else{@(0,1,5)}))
         $specs += ,@(0x14,@(0))
         $specs += ,@(0x18,@(0))
+        $specs += ,@(0x24,@(0))
         $specs += ,@(0x4a,@(0,1))
         if ($pack.Name -eq 'seasons') {
             $specs += ,@(0x0d,@(0,1))

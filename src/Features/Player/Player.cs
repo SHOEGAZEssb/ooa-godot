@@ -27,7 +27,7 @@ public partial class Player : Node2D
 			_minecartRideControlled || _raftRideControlled ||
 			_world.NativeWarpsDisabled || _enemyGrabRequested) return false;
 		_enemyGrabRequested = true;
-		var damage = EnemyBehaviorTables.For(AssetRoot).LikeLike.LinkDamage;
+		var damage = LikeLikeBehaviorProfile.For(AssetRoot).LinkDamage;
 		_enemyInvincibilityFrames = unchecked((sbyte)damage[1].Value);
 		// LINKDMG_2c plays damage audio without subtracting any health.
 		_world.PlaySound(SoundId.SndDamageLink);
@@ -76,7 +76,7 @@ public partial class Player : Node2D
 		else if (_enemyGrabSubstate == 3) AdvanceGrabRelease();
 		else if (_enemyGrabSubstate == 4)
 		{
-			_enemyInvincibilityFrames = EnemyBehaviorTables.For(AssetRoot).LikeLike.ReleaseInvincibility;
+			_enemyInvincibilityFrames = LikeLikeBehaviorProfile.For(AssetRoot).ReleaseInvincibility;
 			_world.SetNativeWarpsDisabled(false);
 			_enemyGrabSubstate = -1;
 			_walking = false;

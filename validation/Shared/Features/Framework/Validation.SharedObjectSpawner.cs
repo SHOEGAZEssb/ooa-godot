@@ -25,6 +25,7 @@ public sealed partial class ValidationRoot
             var preview = new DebugObjectPreview(rooms.AssetRoot);
             foreach (var (id, subId, kind, mode) in new[] {
                 (EnemyId.SpikedBeetle, 0, EnemyHandlerKind.SpikedBeetle, 0x97),
+                (EnemyId.LikeLike, 0, EnemyHandlerKind.LikeLike, 0x22),
                 (EnemyId.Whisp, 0, EnemyHandlerKind.Whisp, 0x9b),
                 (EnemyId.Peahat, 0, EnemyHandlerKind.Peahat, 0xd5),
                 (EnemyId.ArmMimic, 0, EnemyHandlerKind.ArmMimic, 0xb7),
@@ -40,7 +41,7 @@ public sealed partial class ValidationRoot
                     preview.GetTexture(entry, false) is null,
                     $"Seasons debug enemy ${id:x2}:${subId:x2} requires its native handler, collision mode and preview.");
             }
-            FailIf(native.Length != 166 || native.Count(entry => entry.Classification == EnemyHandlerClassification.Unimplemented) != 87 ||
+            FailIf(native.Length != 166 || native.Count(entry => entry.Classification == EnemyHandlerClassification.Unimplemented) != 86 ||
                 native.Where(entry => entry.Id == 0x53).Any(entry => entry.SubId is not (0 or 2) ||
                     entry.Handler != EnemyHandlerKind.Dragonfly || entry.CollisionMode != 0x02 || entry.SupportsCombatSource) ||
                 native.Single(entry => entry.Id == SeasonsEnemyId.Omuai) is not { Handler: EnemyHandlerKind.Omuai, CollisionMode: 0x42, SupportsStandaloneConstruction: false } ||

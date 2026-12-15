@@ -390,11 +390,6 @@ $commonEnemySpecs = @(
     # moldorm_state1 allocates three separately initialized ENEMY objects.
     @(0x4f, 0x01), @(0x4f, 0x02), @(0x4f, 0x03)
 )
-$likeLikeTexts = [Collections.Generic.List[string]]::new()
-$likeLikeTexts.Add("# text-id`ttext-base64`tsource")
-if (-not $allTexts.ContainsKey(0x510b)) { throw 'ENEMY_LIKE_LIKE $24 requires shield-loss text TX_510b.' }
-$likeLikeTexts.Add("510b`t$([Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($allTexts[0x510b])))`tobject_code/common/enemies/likelike.s:likelike_stateB")
-Write-GeneratedTable((Join-Path $destination 'objects\like_like_text.tsv'), $likeLikeTexts)
 if (-not $allTexts.ContainsKey(0x2f26)) { throw 'Smog intro requires TX_2f26.' }
 if ($allTextFallthroughIds.ContainsKey(0x2f26)) { throw 'Smog TX_2f26 unexpectedly falls through to another text stream.' }
 $smogIntroText = $allTexts[0x2f26]
@@ -3196,60 +3191,6 @@ Add-EnemyBehaviorProfile 'flying-tile' 'collision-effects' `
     $flyingTileCollisionEffects `
     'data/ages/objectCollisionTable.s:objectCollisionTable+$0780'
 
-# like Like captures use a deferred Link state, not ordinary contact damage.
-# Keep the source operands available before registering the runtime handler.
-$likeLikePath = Join-Path $Disassembly 'object_code/common/enemies/likelike.s'
-$likeLikeCode = Read-ImportText $likeLikePath
-$likeLikeWalk = [regex]::Match($likeLikeCode,
-    '(?ms)^likelike_state9:.*?ldbc \$(?<angle>[0-9a-f]+),\$(?<duration>[0-9a-f]+)\s+call ecom_randomBitwiseAndBCE.*?ld a,\$(?<base>[0-9a-f]+)\s+add c')
-$likeLikeCapture = [regex]::Match($likeLikeCode,
-    '(?ms)cp \$80\|ITEMCOLLISION_LINK\s+ret nz.*?callab bank5.checkPositionSurroundedByWalls\s+rl b\s+jp c,likelike_releaseLink.*?ld \(hl\),\$00[^\r\n]*\s+inc l\s+ld \(hl\),(?<hold>[0-9]+).*?res 7,\(hl\).*?call objectCopyPosition.*?res 7,\(hl\)')
-$likeLikeRelease = [regex]::Match($likeLikeCode,
-    '(?ms)^likelike_stateB:\s+call ecom_decCounter2\s+jr z,@releaseLink.*?ld a,\(wGameKeysJustPressed\).*?inc \(hl\).*?^@releaseLink:\s+ld \(hl\),(?<cooldown>[0-9]+).*?cp (?<presses>[0-9]+)\s+jr nc,\+\+.*?call checkTreasureObtained\s+jr nc,\+\+.*?call loseTreasure\s+ld bc,TX_(?<text>[0-9a-f]+)\s+call showText.*?call getRandomNumber_noPreserveVars\s+and \$18')
-$likeLikeLinkCode = Read-ImportText (Join-Path $Disassembly 'object_code/common/specialObjects/link.s')
-$likeLikeLinkRelease = [regex]::Match($likeLikeLinkCode,
-    '(?ms)^linkState0d:.*?^@substate0:.*?ld \(wWarpsDisabled\),a.*?jp linkCancelAllItemUsage.*?^@substate4:\s+ld h,d\s+ld l,SpecialObject.invincibilityCounter\s+ld \(hl\),\$(?<invincibility>[0-9a-f]+)\s+\+\+\s+xor a\s+ld \(wWarpsDisabled\),a\s+jp initLinkStateAndAnimateStanding')
-if (-not $likeLikeWalk.Success -or -not $likeLikeCapture.Success -or
-    -not $likeLikeRelease.Success -or -not $likeLikeLinkRelease.Success -or
-    $likeLikeCode -notmatch '(?ms)^likelike_state_uninitialized:.*?ld a,SPEED_40\s+jp ecom_setSpeedAndState8' -or
-    $likeLikeCode -notmatch '(?ms)^likelike_stateA:\s+call ecom_decCounter1\s+jr nz,@move.*?dec \(hl\).*?@move:\s+call ecom_applyVelocityForSideviewEnemyNoHoles\s+jr z,@newDirection' -or
-    $likeLikeCode -notmatch '(?ms)^likelike_stateC:\s+call ecom_decCounter2\s+jr nz,\+\+.*?sub \$03.*?set 7,\(hl\).*?call ecom_applyVelocityForSideviewEnemyNoHoles\s+jr nz,likelike_animate.*?call getRandomNumber_noPreserveVars\s+and \$18' -or
-    $enemyCollisionModes[0x24] -ne 0x22) {
-    throw 'ENEMY_LIKE_LIKE $24: capture, motion, release or Link state $0d source contract changed.'
-}
-Add-EnemyBehaviorProfile 'like-like' 'state-profile' @(
-    10, # SPEED_40, the native speed index (not a pixel displacement).
-    [Convert]::ToInt32($likeLikeWalk.Groups['angle'].Value, 16),
-    [Convert]::ToInt32($likeLikeWalk.Groups['duration'].Value, 16),
-    [Convert]::ToInt32($likeLikeWalk.Groups['base'].Value, 16),
-    [int]$likeLikeCapture.Groups['hold'].Value,
-    [int]$likeLikeRelease.Groups['presses'].Value,
-    [int]$likeLikeRelease.Groups['cooldown'].Value,
-    [Convert]::ToInt32($likeLikeRelease.Groups['text'].Value, 16)
-) 'object_code/common/enemies/likelike.s:enemyCode24'
-Add-EnemyBehaviorProfile 'like-like' 'link-release' @(
-    [Convert]::ToInt32($likeLikeLinkRelease.Groups['invincibility'].Value, 16)
-) 'object_code/common/specialObjects/link.s:linkState0d/@substate4'
-Add-EnemyBehaviorProfile 'like-like' 'collision-effects' @(0..31 | ForEach-Object {
-    $enemyCollisionTableValues[0x22 * 32 + $_]
-}) 'data/ages/objectCollisionTable.s:objectCollisionTable+$0440'
-$likeLikeBits = ($seedActiveRows[0x24].Operands -join '').Replace('%', '')
-if ($likeLikeBits -notmatch '^[01]{32}$') { throw 'ENEMY_LIKE_LIKE $24 collision mask is malformed.' }
-Add-EnemyBehaviorProfile 'like-like' 'active-collisions' @($likeLikeBits.ToCharArray() | ForEach-Object {
-    [int]::Parse([string]$_)
-}) 'data/ages/enemyActiveCollisions.s:enemyActiveCollisions+$0090'
-$likeLikeCollisionCode = Read-ImportText (Join-Path $Disassembly 'code/collisionEffects.s')
-if ($likeLikeCollisionCode -notmatch '(?ms)^collisionEffect3a:.*?Enemy.knockbackCounter.*?ret nz.*?^collisionEffect3d:.*?w1Link.id.*?ret nz.*?wWarpsDisabled.*?ret nz.*?LINK_STATE_GRABBED.*?wLinkForceState.*?ldhl LINKDMG_2c, ENEMYDMG_1c') {
-    throw 'Like Like contact no longer defers LINK_STATE_GRABBED through LINKDMG_2c/ENEMYDMG_1c.'
-}
-foreach ($damage in @('LINKDMG_2c', 'ENEMYDMG_1c')) {
-    $row = [regex]::Match($likeLikeCollisionCode, "(?m)^\s*\.db (?<bytes>[^;\r\n]+); $damage\s*$")
-    if (-not $row.Success) { throw "Missing Like Like contact damage profile $damage." }
-    $values = @($row.Groups['bytes'].Value.Trim() -split '\s+' | ForEach-Object { Convert-AssemblyInteger $_ })
-    if ($values.Count -ne 4) { throw "Malformed Like Like damage profile $damage." }
-    Add-EnemyBehaviorProfile 'like-like' $damage.ToLowerInvariant() $values "code/collisionEffects.s:$damage"
-}
-
 $ballSoldierSource = Read-ImportText (Join-Path $Disassembly 'object_code/common/enemies/ballAndChainSoldier.s')
 $spikedBallSource = Read-ImportText (Join-Path $Disassembly 'object_code/common/parts/spikedBall.s')
 if ($enemyCollisionModes[0x4b] -ne 0xb7) { throw 'Ball & Chain Soldier collision mode must remain $b7.' }
@@ -3482,8 +3423,8 @@ $beamBits = ((@(Read-AssemblyMacroInvocations (Join-Path $Disassembly 'data/ages
 if ($beamBits -notmatch '^[01]{32}$') { throw 'PART$1b active mask malformed.' }
 Add-EnemyBehaviorProfile 'lynel-beam' 'active-collisions' @($beamBits.ToCharArray() | ForEach-Object {[int]::Parse([string]$_)}) 'data/ages/partActiveCollisions.s:PART$1b'
 Add-EnemyBehaviorProfile 'lynel-beam' 'effects' @(0..31 | ForEach-Object {$enemyCollisionTableValues[0x6f*32+$_]}) 'data/ages/objectCollisionTable.s:mode$6f'
-if ($enemyBehaviorRows.Count -ne 2722) {
-    throw "Expected 2721 enemy behavior-table rows, got " +
+if ($enemyBehaviorRows.Count -ne 2641) {
+    throw "Expected 2640 enemy behavior-table rows, got " +
         "$($enemyBehaviorRows.Count - 1)."
 }
 Write-GeneratedTable(

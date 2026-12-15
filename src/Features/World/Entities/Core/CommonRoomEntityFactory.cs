@@ -625,7 +625,7 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
         if (handler.Handler == EnemyHandlerKind.Pincer)
             return CreatePincer(room, position, handler.CombatSource(source, killableEnemyIndex));
         if (handler.Handler is EnemyHandlerKind.Tektite or EnemyHandlerKind.WaterTektite or
-            EnemyHandlerKind.GopongaFlower or EnemyHandlerKind.SpikedBeetle)
+            EnemyHandlerKind.GopongaFlower or EnemyHandlerKind.SpikedBeetle or EnemyHandlerKind.LikeLike)
             return CreateNativeEnemy(handler.CombatSource(source, killableEnemyIndex), room, position,
                 $"{handler.Handler}_{source.Order}_{instance}");
         if (handler.Handler == EnemyHandlerKind.BuzzBlob)
@@ -697,6 +697,12 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
                 var flower = new GopongaFlowerCharacter { Name = name, ZIndex = ObjectDrawPriority.FixedLowPriorityZIndex };
                 flower.Initialize(record, position, owner.Random);
                 return new GopongaFlowerRoomEntity(flower, source, owner.OnSoundRequested);
+            case EnemyId.LikeLike:
+                var likeLike = new LikeLikeCharacter { Name = name };
+                likeLike.Initialize(record, room, position, owner.Random);
+                return new LikeLikeRoomEntity(likeLike, source, owner.OnSoundRequested, () => owner.PartSlotAvailable,
+                    () => owner.Random.Next().Value, () => owner.OnRoomEntityDialogueRequested(
+                        likeLike.Behavior.ShieldLostText, likeLike.Behavior.ShieldText, likeLike.Position));
             case EnemyId.Buzzblob:
                 var blob = new BuzzBlobCharacter { Name = name, ZIndex = ObjectDrawPriority.BehindLinkZIndex };
                 blob.Initialize(record, room, position, owner.Random);

@@ -28,7 +28,6 @@ public sealed class EnemyDatabase
         _colorChangingGelPalettes;
     internal EnemyHandlerRegistry EnemyHandlers { get; }
     internal VineSproutDatabase VineSprouts { get; } = new();
-    internal string LikeLikeShieldText { get; }
     internal string SmogIntroText { get; }
 
     public EnemyDatabase(string assetRoot)
@@ -45,13 +44,6 @@ public sealed class EnemyDatabase
         if (smogText.Rows.Count != 1 || smogText.Rows[0].HexWord(0) != 0x2f26)
             throw new InvalidOperationException("smog_state_uninitialized requires TX_2f26.");
         SmogIntroText = smogText.Rows[0].Base64Utf8(1);
-        var likeLikeText = GeneratedTable.Load(AssetRoot + "objects/like_like_text.tsv",
-            new GeneratedTableSchema("Like Like shield loss", GeneratedTableKeySemantics.Unique,
-                ["text-id", "text-base64", "source"], ["text-id"], headerRequired: true));
-        if (likeLikeText.Rows.Count != 1 || likeLikeText.Rows[0].HexWord(0) != 0x510b)
-            throw new InvalidOperationException("likelike_stateB requires TX_510b.");
-        LikeLikeShieldText = likeLikeText.Rows[0].Base64Utf8(1);
-        _ = likeLikeText.Rows[0].RequiredString(2);
         GeneratedTable table;
         if (_importedDefinitions.Count != 105 ||
             ImportedEnemy(EnemyId.LikeLike) is not

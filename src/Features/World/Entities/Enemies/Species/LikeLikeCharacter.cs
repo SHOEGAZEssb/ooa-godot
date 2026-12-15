@@ -6,8 +6,7 @@ internal partial class LikeLikeCharacter : EnemyCharacter, ISwitchHookEnemy, ITe
     internal override bool InitializationPending => State == 0;
 
     int? ITerrainShadowSource.TerrainShadowZHigh => ZFixed >> 8;
-    private LikeLikeBehaviorProfile? _dataSourceCache;
-    private LikeLikeBehaviorProfile _data => _dataSourceCache ??= EnemyBehaviorTables.For(AssetRoot).LikeLike;
+    internal LikeLikeBehaviorProfile Behavior { get; private set; } = null!;
     private OracleRandom _random = null!;
     private OracleRoomData _room = null!;
     private EnemyTerrainMovement _movement = null!;
@@ -35,11 +34,12 @@ internal partial class LikeLikeCharacter : EnemyCharacter, ISwitchHookEnemy, ITe
         AssetRoot = record.AssetRoot;
         if (record.Id != EnemyId.LikeLike || record.SubId != 0)
             throw new NotSupportedException($"likelike.s: ordinary handler requires $24:$00, got ${record.Id:x2}:${record.SubId:x2}.");
+        Behavior = LikeLikeBehaviorProfile.For(AssetRoot);
         Record = record; _room = room; _random = random;
         InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record), positionedOam: true);
         _movement = new(this, room);
         ConfigureSwordKnockback(room, EnemyKnockbackMotion.Terrain, checksHazards: true,
-            nativeSpeed: () => _data.SpeedRaw);
+            nativeSpeed: () => Behavior.SpeedRaw);
         ConfigureHazards(room, zPosition: () => ZFixed);
         Visible = false;
     }
@@ -88,7 +88,7 @@ internal partial class LikeLikeCharacter : EnemyCharacter, ISwitchHookEnemy, ITe
                 _capturePending = false;
                 if (LinkWallProbe.Shared.SurroundedByWalls(Position, (_room.TilesetFlags & (int)TilesetFlags.Sidescroll) != 0, _room.IsSolid))
                 { ReleaseLink(player); return; }
-                State = 11; Counter1 = 0; Counter2 = _data.HoldFrames;
+                State = 11; Counter1 = 0; Counter2 = Behavior.HoldFrames;
                 _enabled = false;
                 player.CopyLikeLikePosition(Position);
                 RestartAnimation(1);
@@ -116,13 +116,13 @@ internal partial class LikeLikeCharacter : EnemyCharacter, ISwitchHookEnemy, ITe
                     goto case 9;
                 case 9:
                     var roll = _random.Next();
-                    Angle = roll.High & _data.AngleMask;
-                    Counter1 = _data.DurationBase + (roll.Low & _data.DurationMask);
+                    Angle = roll.High & Behavior.AngleMask;
+                    Counter1 = Behavior.DurationBase + (roll.Low & Behavior.DurationMask);
                     State = 10;
                     break;
                 case 10:
                     Counter1 = (Counter1 - 1) & 0xff;
-                    if (Counter1 == 0 || !_movement.MoveAtAngle(Angle, _data.SpeedRaw, allowHoles: false)) State = 9;
+                    if (Counter1 == 0 || !_movement.MoveAtAngle(Angle, Behavior.SpeedRaw, allowHoles: false)) State = 9;
                     break;
                 case 11:
                     if (--Counter2 != 0)
@@ -130,20 +130,20 @@ internal partial class LikeLikeCharacter : EnemyCharacter, ISwitchHookEnemy, ITe
                         if (buttonPressed) Counter1 = (Counter1 + 1) & 0xff;
                         break;
                     }
-                    Counter2 = _data.CooldownFrames; State = 12;
-                    if (Counter1 < _data.ShieldEscapePresses && player.Inventory.HasTreasure(TreasureId.Shield))
+                    Counter2 = Behavior.CooldownFrames; State = 12;
+                    if (Counter1 < Behavior.ShieldEscapePresses && player.Inventory.HasTreasure(TreasureId.Shield))
                     {
                         player.Inventory.LoseTreasure(TreasureId.Shield);
                         shieldLost();
                     }
-                    Angle = _random.Next().Value & _data.AngleMask;
+                    Angle = _random.Next().Value & Behavior.AngleMask;
                     ZIndex = ObjectDrawPriority.BehindLinkZIndex;
                     ReleaseLink(player);
                     return;
                 case 12:
                     if (--Counter2 == 0) { State = 9; _enabled = true; }
-                    else if (!_movement.MoveAtAngle(Angle, _data.SpeedRaw, allowHoles: false))
-                        Angle = _random.Next().Value & _data.AngleMask;
+                    else if (!_movement.MoveAtAngle(Angle, Behavior.SpeedRaw, allowHoles: false))
+                        Angle = _random.Next().Value & Behavior.AngleMask;
                     break;
                 default: throw new NotSupportedException($"likelike.s:$24:$00 state ${State:x2} is not represented.");
             }

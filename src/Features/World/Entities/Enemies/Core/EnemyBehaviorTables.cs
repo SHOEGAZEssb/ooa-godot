@@ -22,7 +22,6 @@ internal sealed class EnemyBehaviorTables
     }
     internal EnemyWeaponTables Weapons { get; }
     internal IReadOnlyList<EnemyBehaviorValue> Gibdo { get; }
-    internal LikeLikeBehaviorProfile LikeLike { get; }
     internal BallChainBehaviorProfile BallChain { get; }
     internal SmasherBehaviorProfile Smasher { get; }
     internal BariBehaviorProfile Bari { get; }
@@ -430,14 +429,6 @@ internal sealed class EnemyBehaviorTables
         FlyingTileCollisionEffects = TakeValues(
             groups, "flying-tile", "collision-effects", 32);
 
-        LikeLike = new(
-            TakeValues(groups, "like-like", "state-profile", 8),
-            TakeValues(groups, "like-like", "link-release", 1),
-            TakeValues(groups, "like-like", "collision-effects", 32),
-            TakeValues(groups, "like-like", "active-collisions", 32),
-            TakeValues(groups, "like-like", "linkdmg_2c", 4),
-            TakeValues(groups, "like-like", "enemydmg_1c", 4));
-
         BallChain = new(
             TakeValues(groups, "ball-chain", "state-profile", 14),
             TakeValues(groups, "spiked-ball", "part-data", 8),
@@ -475,7 +466,7 @@ internal sealed class EnemyBehaviorTables
             TakeValues(groups, "vire", "behaviors", 16), TakeValues(groups, "vire", "spawn-positions", 24),
             TakeValues(groups, "vire", "bat-z", 8), TakeValues(groups, "vire", "bat-offsets", 2),
             TakeValues(groups, "vire", "collision-effects", 32), TakeValues(groups, "vire", "active-collisions", 32));
-        const int expectedRows = 2721;
+        const int expectedRows = 2640;
         if (table.Rows.Count != expectedRows || groups.Count != 0)
         {
             throw new InvalidOperationException(
