@@ -75,6 +75,7 @@ internal sealed class SeasonsTalkNpcDatabase
         SeasonsInteractionId.MrsRuul or SeasonsInteractionId.MrWrite => subid == 0,
         SeasonsInteractionId.TickTock => subid == 0x80,
         SeasonsInteractionId.LinkedFountainLady => subid == 0,
+        SeasonsInteractionId.ZeldaVillagerBc => subid == 4,
         SeasonsInteractionId.Zelda => subid == 9,
         0x27 => subid is >= 0 and <= 2,
         0xe5 => subid is 0 or 1,
@@ -94,7 +95,7 @@ internal sealed class SeasonsTalkNpcDatabase
             source.Id == 0x3e ? source.SubId >> 4 : source.Id == 0x3b ? source.SubId & 15 : source.SubId & 0x7f;
         int last = _visuals.Keys.Where(key => key.Id == source.Id).Max(key => key.Subid);
         bool faces = UsesMiscNpcHandler(source.Id) ? (source.SubId & 0x80) == 0 :
-            source is { Id: SeasonsInteractionId.Zelda, SubId: 7 or 9 } ||
+            source is { Id: SeasonsInteractionId.Zelda, SubId: 7 or 9 } or { Id: SeasonsInteractionId.ZeldaVillagerBc, SubId: 4 } ||
             source.Id is SeasonsInteractionId.Mittens or 0x30 or 0x42 or 0x3b or 0x6a or SeasonsInteractionId.DatingRosa or
                 SeasonsInteractionId.Troy or SeasonsInteractionId.Holly or SeasonsInteractionId.OldManWithRupees or 0x9d or 0xb1 or 0xb8;
         var npc = SeasonsNpcPresentation.CreateActor(_visuals[(source.Id, Math.Min(graphicsSubid, last))], source.Id, source.SubId,
@@ -180,7 +181,7 @@ internal sealed class SeasonsTalkNpcDatabase
         }
         else if(id is 0x2e or 0x36 or 0x39 or 0x8a or 0x8b)state=SeasonsNpcStoryState.SunkenStage(save);
         else if(id is SeasonsInteractionId.MayorsHouseNpc or 0x8d or 0x42 or 0xe5 or 0x33 or 0x32)state=subid;
-        else if(id is 0x27 or 0x30 or SeasonsInteractionId.Zelda or SeasonsInteractionId.OldManWithRupees or 0xb1 or 0xb8)variant=npc.SubId;
+        else if(id is 0x27 or 0x30 or SeasonsInteractionId.Zelda or SeasonsInteractionId.ZeldaVillagerBc or SeasonsInteractionId.OldManWithRupees or 0xb1 or 0xb8)variant=npc.SubId;
         else if(id==0x40 && subid==7)variant=7;
         else if(id==SeasonsInteractionId.Holly)state=memory.ReadField("wWarpDestPos")==0x04?1:0;
         else if(id==0x2a && subid==0x0b)variant=0x0b;

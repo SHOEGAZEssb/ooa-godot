@@ -78,16 +78,19 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
         _selectedState = _source.Id == 0x3e ? SeasonsNpcStoryState.HoronStage(_session.Save,_session.Memory) : 0;
         Entity.SetScriptVisible(true);
         Entity.ZIndex=id==0xb8?ObjectDrawPriority.FixedHighPriorityZIndex:ObjectDrawPriority.BehindLinkZIndex;
-        Script = _source is { Id: 0x40, SubId: 7 } or { Id: SeasonsInteractionId.LinkedFountainLady }
+        bool linkedNpc = id is SeasonsInteractionId.LinkedFountainLady or SeasonsInteractionId.ZeldaVillagerBc;
+        Script = linkedNpc || _source is { Id: 0x40, SubId: 7 }
             ? new SeasonsUpgradeSecretScriptHost(this, _session, _data, selected.Script)
             : new SeasonsTalkNpcScriptHost(this, _session, _data, selected.Script);
         // zelda.s @subid9 falls through to @faceLinkAndRunScript on the first visit.
         if (id == SeasonsInteractionId.Zelda) return true;
-        if (id == SeasonsInteractionId.LinkedFountainLady)
+        if (linkedNpc)
         {
-            const int fairySecret = 1;
-            WriteByte(SeasonsUpgradeSecretScriptHost.SecretIndex, fairySecret);
-            return true; // linkedFountainLady.s falls through to the script and interactionAnimateAsNpc.
+            const int fairySecret = 1, pupilSecret = 2, essenceGate = 0x78;
+            bool pupil = id == SeasonsInteractionId.ZeldaVillagerBc;
+            if (pupil) WriteByte(essenceGate, 1); // bc_bd_be.s:func_78ce succeeded.
+            WriteByte(SeasonsUpgradeSecretScriptHost.SecretIndex, pupil ? pupilSecret : fairySecret);
+            return true; // Both actors run linkedGameNpcScript on their initialization visit.
         }
         if (id == SeasonsInteractionId.Holly)
         {

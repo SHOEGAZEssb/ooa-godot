@@ -46,6 +46,7 @@ if ([Convert]::ToHexString($bytes[$fountain..($fountain+29)]) -notmatch '^CD....
 }
 [void]$scripts.Add('linkedGameNpcScript')
 $selectors.Add("d8`t00`t0`tlinkedGameNpcScript`tobject_code/seasons/interactions/linkedFountainLady.s")
+$selectors.Add("bc`t04`t0`tlinkedGameNpcScript`tobject_code/seasons/interactions/bc_bd_be.s")
 foreach ($name in 'shopkeeperScript_notOpenYet','shopkeeperScript_lynnaShopWelcome','shopkeeperScript_boughtEverything',
     'shopkeeperScript_purchaseItem','shopkeeperScript_blockLinkAccess','shopkeeperSubid2Script_stopLink') {
     [void]$scripts.Add($name)
@@ -116,7 +117,7 @@ foreach ($subid in 0x10..0x16) {
     Add-NpcSelector 0xb1 $subid 0 ((Npc-Symbol 'table_6f4b' 0xb1)+$subid*2) 'shipPiratian.s:table_6f4b'
 }
 foreach($spec in @(@(0xc2,'mayorsHouseGirlScript'),@(0x40,'piratianRoofScript'),@(0xa5,'dinScript_subid8Init'),@(0x4e,'troupeScript_inHoronVillage'),
-    @(0x25,'mittensScript'),@(0x26,'mittensOwnerScript'))) {
+    @(0x25,'mittensScript'),@(0x26,'mittensOwnerScript'),@(0x58,'guruGuruScript'))) {
     [void]$scripts.Add($spec[1]);$selectors.Add("$($spec[0].ToString('x2'))`t00`t0`t$($spec[1])`tscripts/seasons/scripts.s:$($spec[1])")
 }
 foreach($spec in @(@(0,'sokraScript_inVillage'),@(1,'sokraScript_easternSuburbsPortal'),@(2,'sokraScript_needSummerForD3'))){
@@ -241,6 +242,10 @@ foreach($spec in @(@(0,@('treasure/-/-/40/0')),@(0,@('essence/-/-/fc/0')),
 }
 Add-NpcVisibility 0xb8 4 0 @("$linked/1",'global/-/-/13/1') 'ambi.s:func_740a'
 Add-NpcVisibility 0xd8 0 0 @("$linked/1",'global/-/-/18/1') 'linkedFountainLady.s:interactionCoded8@state0'
+# bc_bd_be.s:func_78ce compares the obtained Essence byte with $07, not a population count.
+$pupilGate = @("$linked/1",'treasure/-/-/40/1')
+Add-NpcVisibility 0xbc 4 0 ($pupilGate + 'essence/-/-/f8/1') 'bc_bd_be.s:func_78ce'
+Add-NpcVisibility 0xbc 4 1 ($pupilGate + @('essence/-/-/01/1','essence/-/-/02/1','essence/-/-/04/1')) 'bc_bd_be.s:func_78ce'
 Add-NpcVisibility 0xca 0 0 @('global/-/-/28/1') 'troy.s:interactionCodeca@state0'
 Write-GeneratedTable((Join-Path $root 'objects/npc_visibility.tsv'),$visibility)
 $texts=[Collections.Generic.List[string]]::new();$texts.Add("# id`tmessage-base64`tsource")
@@ -262,7 +267,7 @@ foreach ($id in $shopTexts) {
 }
 $marketMessages = Npc-Symbol 'interactionCode81@table_78b1' 0x81
 $marketTexts = @($bytes[$marketMessages..($marketMessages+14)] | Where-Object { $_ -ne 0 } | ForEach-Object { [int]$_ } | Sort-Object -Unique)
-foreach($id in @((0x0100..0x0115)+(0x0b02..0x0b11)+(0x1700..0x1739)+(0x5306..0x530b)+(0x3200..0x3213)+$rickyTutorialTexts+@(($marketTexts+$shopTexts) | Sort-Object -Unique)+(0x2b00..0x2b12)+@(0x0609,0x3300,0x3301,0x3302,0x3700,0x3019,0x301a,0x3020,0x3025,0x3026,0x303d))){
+foreach($id in @((0x0100..0x0115)+(0x0b02..0x0b11)+(0x1700..0x1739)+(0x5306..0x5311)+(0x3200..0x3213)+$rickyTutorialTexts+@(($marketTexts+$shopTexts) | Sort-Object -Unique)+(0x2b00..0x2b12)+@(0x0609,0x3300,0x3301,0x3302,0x3700,0x3019,0x301a,0x3020,0x3025,0x3026,0x303d))){
     if (!$seasonNpcTexts.ContainsKey($id)) { throw ('Missing NPC text TX_{0:x4}.' -f $id) }
     $texts.Add("$($id.ToString('x4'))`t$([Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($seasonNpcTexts[$id])))`ttext/seasons/text.yaml")
 }
@@ -486,7 +491,7 @@ $animationLabels=@{}
 foreach($name in @($presentation.Definitions.Keys | Sort-Object)){
     if($seasonsSymbols.ContainsKey($name)){$animationLabels[$seasonsSymbols[$name]]=$name}
 }
-foreach($id in @(0x24,0x25,0x26,0x27,0x28,0x29,0x2a,0x2b,0x2c,0x2d,0x2e,0x30,0x31,0x32,0x33,0x35,0x36,0x37,0x38,0x39,0x3b,0x3c,0x3d,0x3e,0x3f,0x40,0x42,0x44,0x46,0x47,0x4b,0x4c,0x4e,0x50,0x53,0x5d,0x6a,0x6b,0x6c,0x6f,0x70,0x71,0x72,0x80,0x81,0x82,0x83,0x84,0x87,0x89,0x8a,0x8b,0x8d,0x8e,0x93,0x98,0x99,0x9c,0x9d,0xa5,0xb1,0xb8,0xbc,0xbd,0xbe,0xc2,0xc8,0xc9,0xca,0xd6,0xd8,0xe1,0xe5,0xe6)){
+foreach($id in @(0x24,0x25,0x26,0x27,0x28,0x29,0x2a,0x2b,0x2c,0x2d,0x2e,0x30,0x31,0x32,0x33,0x35,0x36,0x37,0x38,0x39,0x3b,0x3c,0x3d,0x3e,0x3f,0x40,0x42,0x44,0x46,0x47,0x4b,0x4c,0x4e,0x50,0x53,0x58,0x5d,0x6a,0x6b,0x6c,0x6f,0x70,0x71,0x72,0x80,0x81,0x82,0x83,0x84,0x87,0x89,0x8a,0x8b,0x8d,0x8e,0x93,0x98,0x99,0x9c,0x9d,0xa5,0xb1,0xb8,0xbc,0xbd,0xbe,0xc2,0xc8,0xc9,0xca,0xd6,0xd8,0xe1,0xe5,0xe6)){
     $hex=$id.ToString('x2')
     $entry=$graphicsById["`$$hex"]
     if($entry.Count -ne 1){throw "NPC `$$hex has no unique graphics data."}

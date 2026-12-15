@@ -2,15 +2,16 @@ namespace Oracles;
 
 internal sealed class SeasonsStaticDecoration : NativeNpcRoomEntity, IAlwaysUpdateDuringScreenTransitionRoomEntity
 {
-    internal const int FamilyHouse = 1, FountainBase = 7, FountainSpray = 8;
+    internal const int Windmill = 0, FamilyHouse = 1, FountainBase = 7, FountainSpray = 8;
     private const int VisibleByte = 0x5a, Foreground = 0x80;
     private readonly SeasonsGameplaySession _session;
     private bool Fountain => Npc.Record.SubId is FountainBase or FountainSpray;
-    public override bool UpdatesDuringDialogue => Fountain;
-    public override bool UpdatesDuringRoomEntityFreeze => Fountain;
+    private bool AlwaysUpdate => Fountain || Npc.Record.SubId == Windmill;
+    public override bool UpdatesDuringDialogue => AlwaysUpdate;
+    public override bool UpdatesDuringRoomEntityFreeze => AlwaysUpdate;
     public void UpdateDuringScreenTransition(RoomEntityFrame frame)
     {
-        if (Fountain) UpdateFrame(frame, []);
+        if (AlwaysUpdate) UpdateFrame(frame, []);
     }
 
     internal SeasonsStaticDecoration(SeasonsGameplaySession session, SeasonsTalkNpcDatabase data,
@@ -24,9 +25,9 @@ internal sealed class SeasonsStaticDecoration : NativeNpcRoomEntity, IAlwaysUpda
     protected override bool InitializeNpc(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
     {
         const int enabled = 0x40, alwaysUpdate = 0x81, behindLink = 0x82, lowPriority = 0x83;
+        if (AlwaysUpdate) WriteByte(enabled, alwaysUpdate);
         if (Fountain)
         {
-            WriteByte(enabled, alwaysUpdate);
             // Both actors were constructed before $07 loads PALH_SEASONS_9b.
             var palettes = _session.World.SpritePalettes;
             if (Npc.Record.SubId == FountainBase)
@@ -40,7 +41,7 @@ internal sealed class SeasonsStaticDecoration : NativeNpcRoomEntity, IAlwaysUpda
         int flags = Npc.Record.SubId switch
         {
             FamilyHouse or FountainBase => behindLink,
-            FountainSpray => Foreground,
+            Windmill or FountainSpray => Foreground,
             _ => lowPriority
         };
         WriteByte(VisibleByte, flags);
@@ -50,6 +51,11 @@ internal sealed class SeasonsStaticDecoration : NativeNpcRoomEntity, IAlwaysUpda
     }
     protected override bool UpdateNativeNpc(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
     {
+        // miscStatusObjects.s @subid0 shortens only a fresh frame, before the decrement.
+        const int slowFrame = 0x10, fastFrame = 2;
+        if (Npc.Record.SubId == Windmill && Npc.CurrentAnimationCounter == slowFrame &&
+            _session.Save.HasRoomFlag(Npc.Record.Group, Npc.Record.Room, OracleSaveData.RoomFlag40))
+            Npc.SetAnimationCounter(fastFrame);
         Npc.AdvanceAnimationUpdates(1);
         if (Npc.Record.SubId == FountainSpray)
         {

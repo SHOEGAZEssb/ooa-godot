@@ -4,10 +4,10 @@
 
 | Status | Records | Meaning |
 | --- | --- | --- |
-| **I** | 234 | Implemented for this record; traced production path and named regression. |
+| **I** | 236 | Implemented for this record; traced production path and named regression. |
 | **P** | 2 | Partial; a native branch, dependency or verification is missing. |
 | **D** | 0 | Deliberately suppressed in production. |
-| **M** | 78 | No production route for this placement. |
+| **M** | 76 | No production route for this placement. |
 | **Total** | **314** | 150 rooms and 273 unique ID/subid keys |
 
 ## Implementation classifications
@@ -15,10 +15,10 @@
 | Classification | Positioned/state-derived rows | Family variants | Total |
 | --- | ---: | ---: | ---: |
 | Ordinary NPC adapter | 36 | 0 | 36 |
-| Specialized native interaction | 189 | 72 | 261 |
+| Specialized native interaction | 191 | 72 | 263 |
 | Event-owned actor | 11 | 0 | 11 |
 | Deliberately unsupported | 0 | 0 | 0 |
-| No production owner | 78 | 0 | 78 |
+| No production owner | 76 | 0 | 76 |
 | **Total** | **314** | **72** | **386** |
 
 ## Bipin and Blossom family variants
@@ -57,7 +57,7 @@
 | `0:d6` | [I] `$37:$80/v$00` miscNpcs (ordinary)<br>[I] `$2d:$81/v$00` miscNpcs (ordinary)<br>[I] `$2d:$83/v$00` miscNpcs (ordinary)<br>[I] `$2d:$85/v$00` miscNpcs (ordinary)<br>[I] `$3e:$04/v$00` miscBoyNpcs<br>[I] `$3e:$11/v$00` miscBoyNpcs<br>[I] `$a5:$08/v$00` din<br>[I] `$4e:$0a/v$00` dinDancingEvent |
 | `0:d8` | [I] `$8a:$04/v$00` sunkenCityNpcs |
 | `0:d9` | [I] `$2d:$84/v$00` miscNpcs (ordinary)<br>[I] `$37:$84/v$00` miscNpcs (ordinary) |
-| `0:da` | [M] `$58:$00/v$00` guruguru<br>[M] `$bc:$04/v$00` bc_bd_be |
+| `0:da` | [I] `$58:$00/v$00` guruguru<br>[I] `$bc:$04/v$00` bc_bd_be |
 | `0:e2` | [I] `$b1:$10/v$00` shipPiratian |
 | `0:e6` | [I] `$2d:$82/v$00` miscNpcs (ordinary) |
 | `0:e7` | [I] `$3d:$80/v$00` miscNpcs (ordinary)<br>[I] `$d8:$00/v$00` linkedFountainLady |
