@@ -70,8 +70,7 @@ internal sealed class SeasonsTalkNpcDatabase
         0x40 => subid is 7 or 9,
         SeasonsInteractionId.Din => subid == 8,
         0x4e => subid == 0x0a,
-        0x25 => subid is 0 or 1,
-        0x26 => subid==1,
+        SeasonsInteractionId.Mittens or SeasonsInteractionId.MittensOwner => subid is 0 or 1,
         SeasonsInteractionId.Holly => subid == 0,
         SeasonsInteractionId.MrsRuul or SeasonsInteractionId.MrWrite => subid == 0,
         SeasonsInteractionId.TickTock => subid == 0x80,
@@ -96,7 +95,7 @@ internal sealed class SeasonsTalkNpcDatabase
         int last = _visuals.Keys.Where(key => key.Id == source.Id).Max(key => key.Subid);
         bool faces = UsesMiscNpcHandler(source.Id) ? (source.SubId & 0x80) == 0 :
             source is { Id: SeasonsInteractionId.Zelda, SubId: 7 or 9 } ||
-            source.Id is 0x25 or 0x30 or 0x42 or 0x3b or 0x6a or SeasonsInteractionId.DatingRosa or
+            source.Id is SeasonsInteractionId.Mittens or 0x30 or 0x42 or 0x3b or 0x6a or SeasonsInteractionId.DatingRosa or
                 SeasonsInteractionId.Troy or SeasonsInteractionId.Holly or SeasonsInteractionId.OldManWithRupees or 0x9d or 0xb1 or 0xb8;
         var npc = SeasonsNpcPresentation.CreateActor(_visuals[(source.Id, Math.Min(graphicsSubid, last))], source.Id, source.SubId,
             new(source.X, source.Y), index => Animation(source.Id, index + facingAnimationOffset), palettes, room.Group, room.Id, faces,presenter,

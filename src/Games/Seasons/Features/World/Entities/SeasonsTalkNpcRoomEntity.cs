@@ -34,14 +34,15 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
     }
     internal void SetSpeedZ(int value) => Npc.NativeState!.SetWord(0x54, value);
 
-    private void AdvanceScriptedJump(int gravity)
+    private bool AdvanceScriptedJump(int gravity)
     {
         var state = Npc.NativeState!;
         int z = (short)state.Word(0x4e), speed = (short)state.Word(0x54);
-        OracleObjectMath.UpdateSpeedZ(ref z, ref speed, gravity);
+        bool landed = OracleObjectMath.UpdateSpeedZ(ref z, ref speed, gravity);
         state.SetWord(0x4e, z);
         state.SetWord(0x54, speed);
         Entity.SetScriptDrawOffset(new(0, z >> 8));
+        return landed;
     }
     protected override void ObjectByteWritten(int offset, int value)
     {
@@ -98,8 +99,15 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
             Entity.SetBasePalette(Entity.Record.Palette+_source.SubId);
             Script.InitializeActorCollisionRadii("Self");Script.SetActorButtonSensitive("Self");return false;
         }
-        if(_source.Id is 0x25 or 0x26)
-        {WriteByte(0x44,_source.Id==0x26?2:1);SetAnimation(2);Entity.AnimateAsNpcOneUpdate(frame.Player);return false;}
+        if (id is SeasonsInteractionId.Mittens or SeasonsInteractionId.MittensOwner)
+        {
+            const int state = 0x44, ownerState = 2, calling = 0, resting = 2;
+            bool owner = id == SeasonsInteractionId.MittensOwner;
+            if (owner) WriteByte(state, ownerState);
+            SetAnimation(owner && _source.SubId == 0 ? calling : resting);
+            Entity.AnimateAsNpcOneUpdate(frame.Player);
+            return false;
+        }
         if (_source.Id == 0x2a)
         {
             ((KnowItAllBirdCharacter)Entity).InitializeNative();return false;
@@ -167,7 +175,7 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
         }
         if (Entity is KnowItAllBirdCharacter bird) { bird.UpdateBird(frame.Player); return true; }
         if(_source.Id==0xe5){Script?.AdvanceObjectUpdate(frame.Player);Entity.UpdateDrawPriority(frame.Player.Position,withTerrainEffects:true);return true;}
-        if(_source.Id==0x25){UpdateMittens(frame.Player);return true;}
+        if (_source.Id == SeasonsInteractionId.Mittens) { UpdateMittens(frame.Player); return true; }
         if (_source.Id == 0x2e) { UpdateFickleGirl(frame.Player,true);return true; }
         if (_source.Id == 0xc8) { UpdateBoomerangSubrosian(frame.Player);return true; }
         if (_source.Id == 0x4e) {UpdateTroupe(frame.Player);return true;}
@@ -241,25 +249,47 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
         Entity.AdvanceAnimationUpdates(1);Script?.AdvanceObjectUpdate(player);
         Entity.PushPlayerAwayAndUpdateDrawPriority(player);
     }
+    internal const int MittensSignal = 0xcceb;
+
     private void UpdateMittens(Player player)
     {
+        const int phase = 0x78, counter = 0x79, angle = 0x49, speed = 0x50;
+        const int right = 8, horizontalSpeed = 0x28, initialSpeedZ = -0x200, gravity = 0x28;
+        const int crouchUpdates = 4, crouch = 7, jump = 8, resting = 2;
         Script?.AdvanceObjectUpdate(player);
-        if(_session.Memory.ReadWramByte(0xcceb)==0){Entity.FaceLinkAndAnimateOneUpdate(player);return;}
-        switch(ReadByte(0x78))
+        if (_session.Memory.ReadWramByte(MittensSignal) == 0) { Entity.FaceLinkAndAnimateOneUpdate(player); return; }
+        switch (ReadByte(phase))
         {
             case 0:
-                WriteByte(0x78,1);WriteByte(0x49,8);WriteByte(0x50,0x28);_speedZ=-0x200;WriteByte(0x79,4);SetAnimation(7);break;
+                WriteByte(phase, 1);
+                WriteByte(angle, right);
+                WriteByte(speed, horizontalSpeed);
+                SetSpeedZ(initialSpeedZ);
+                WriteByte(counter, crouchUpdates);
+                SetAnimation(crouch);
+                break;
             case 1:
-                WriteByte(0x79,ReadByte(0x79)-1);
-                if(ReadByte(0x79)==0){WriteByte(0x78,2);WriteByte(0x79,4);SetAnimation(8);_session.Sound.PlaySound(SoundId.SndJump);}break;
+                WriteByte(counter, ReadByte(counter) - 1);
+                if (ReadByte(counter) != 0) break;
+                WriteByte(phase, 2);
+                SetAnimation(jump);
+                _session.Sound.PlaySound(SoundId.SndJump);
+                break;
             case 2:
-                if(!OracleObjectMath.UpdateSpeedZ(ref _z,ref _speedZ,0x28)){Move(ReadByte(0x50),ReadByte(0x49));break;}
-                WriteByte(0x78,3);WriteByte(0x79,4);SetAnimation(7);_session.Sound.PlaySound(SoundId.SndGainHeart);break;
+                if (!AdvanceScriptedJump(gravity)) { Move(ReadByte(speed), ReadByte(angle)); break; }
+                WriteByte(phase, 3);
+                WriteByte(counter, crouchUpdates);
+                SetAnimation(crouch);
+                _session.Sound.PlaySound(SoundId.SndGainHeart);
+                break;
             case 3:
-                WriteByte(0x79,ReadByte(0x79)-1);
-                if(ReadByte(0x79)==0){_session.Memory.SetWramByte(0xcceb,0);SetAnimation(2);}break;
+                WriteByte(counter, ReadByte(counter) - 1);
+                if (ReadByte(counter) != 0) break;
+                _session.Memory.SetWramByte(MittensSignal, 0);
+                SetAnimation(resting);
+                break;
         }
-        Entity.SetScriptDrawOffset(new(0,unchecked((sbyte)(_z>>8))));Entity.AnimateAsNpcOneUpdate(player);
+        Entity.AnimateAsNpcOneUpdate(player);
     }
     private void UpdateBoomerangSubrosian(Player player)
     {

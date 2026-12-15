@@ -13,8 +13,8 @@
 
 | Inventory | R | P | M | D | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Interaction IDs `$00-$e7` | 59 | 73 | 93 | 7 | 232 |
-| Expanded placed interaction contexts | 438 | 4 | 593 | 0 | 1035 |
+| Interaction IDs `$00-$e7` | 61 | 72 | 92 | 7 | 232 |
+| Expanded placed interaction contexts | 439 | 4 | 592 | 0 | 1035 |
 
 | Source placement inventory | Count |
 | --- | ---: |
@@ -68,8 +68,8 @@
 | `$22` | [makuCutscenes](../../external/oracles-disasm/object_code/seasons/interactions/makuCutscenes.s) | `$00-$08, $0a` | — | — | 1 | P | Sword gate `$0a` and remote Maku after the first three Essences |
 | `$23` | [seasonSpiritsScripts](../../external/oracles-disasm/object_code/seasons/interactions/seasonSpiritsScripts.s) | `$01, $11, $21, $30-$31, $40` | — | — | 0 | R | Temple entry, winter orb bridge, four seasonal rewards and repeat dialogue |
 | `$24` | [miscNpcs](../../external/oracles-disasm/object_code/seasons/interactions/miscNpcs.s) | `$00, $03` | — | — | 1 | R | Mayor’s Gasha Seed and Ruul secret Ring Box upgrade |
-| `$25` | [mittensAndOwner](../../external/oracles-disasm/object_code/seasons/interactions/mittensAndOwner.s) | `$00-$01` | — | — | 0 | P | Dialogue and jump response; trade-owner `$26:$00` missing |
-| `$26` | [mittensAndOwner](../../external/oracles-disasm/object_code/seasons/interactions/mittensAndOwner.s) | `$00-$01` | — | — | 1 | P | Post-trade dialogue `$01`; trade sequence `$00` missing |
+| `$25` | [mittensAndOwner](../../external/oracles-disasm/object_code/seasons/interactions/mittensAndOwner.s) | `$00-$01` | — | — | 0 | R | Dialogue and jump response |
+| `$26` | [mittensAndOwner](../../external/oracles-disasm/object_code/seasons/interactions/mittensAndOwner.s) | `$00-$01` | — | — | 1 | R | Fish trade and post-trade dialogue |
 | `$27` | [sokra](../../external/oracles-disasm/object_code/seasons/interactions/sokra.s) | `$00-$02` | — | — | 0 | R | Village, autumn portal, summer hint and departure |
 | `$28` | [bipin](../../external/oracles-disasm/object_code/common/interactions/bipin.s) | — | — | — | 23 | R | Family spawner `$ac` |
 | `$29` | [miscNpcs](../../external/oracles-disasm/object_code/seasons/interactions/miscNpcs.s) | `$00` | — | — | 0 | R | Mrs. Ruul’s doll for Iron Pot trade |
@@ -124,7 +124,7 @@
 | `$5a` | [blainoScript](../../external/oracles-disasm/object_code/seasons/interactions/blainoScript.s) | `$00` | — | — | 0 | R | Boxing admission, rematch, gloves and repeat purse |
 | `$5b` | [lostWoodsDekuScrub](../../external/oracles-disasm/object_code/seasons/interactions/lostWoodsDekuScrub.s) | `$80` | — | — | 0 | M | — |
 | `$5c` | [lavaSoupSubrosian](../../external/oracles-disasm/object_code/seasons/interactions/lavaSoupSubrosian.s) | `$00` | — | — | 0 | M | — |
-| `$5d` | [tradeItem](../../external/oracles-disasm/object_code/seasons/interactions/tradeItem.s) | — | — | `$06-$08` | 3 | M | — |
+| `$5d` | [tradeItem](../../external/oracles-disasm/object_code/seasons/interactions/tradeItem.s) | — | — | `$06-$08` | 3 | P | Fish `$06` only |
 | `$5e` | [quicksand](../../external/oracles-disasm/object_code/seasons/interactions/quicksand.s) | `$00-$05` | — | — | 1 | M | — |
 | `$5f` | [companionSpawner](../../external/oracles-disasm/object_code/common/interactions/companionSpawner.s) | `$01-$06` | — | — | 1 | P | North Horon Ricky preset `$01`, departure flag `$06`, and flute caller `$80` for all three companions |
 | `$60` | [treasure](../../external/oracles-disasm/object_code/common/interactions/treasure.s) | — | — | — | 17 | P | Dynamically created treasure; placed and other native sources incomplete |
@@ -355,7 +355,7 @@
 | `0:b0` | [R] `$e1:$00/v$00` portalSpawner |
 | `0:b1` | [R] `$6b:$0a/v$00` miscellaneous1 |
 | `0:b6` | [R] `$9d:$00/v$00` impa<br>[P] `$9d:$04/v$00` impa |
-| `0:b7` | [M] `$26:$00/v$00` mittensAndOwner<br>[R] `$26:$01/v$00` mittensAndOwner<br>[R] `$25:$00/v$00` mittensAndOwner<br>[R] `$25:$01/v$00` mittensAndOwner |
+| `0:b7` | [R] `$26:$00/v$00` mittensAndOwner<br>[R] `$26:$01/v$00` mittensAndOwner<br>[R] `$25:$00/v$00` mittensAndOwner<br>[R] `$25:$01/v$00` mittensAndOwner |
 | `0:b9` | [R] `$e1:$00/v$00` portalSpawner |
 | `0:bd` | [M] `$5e:$00/v$00` quicksand<br>[M] `$5e:$01/v$00` quicksand<br>[M] `$c7:$bc/v$00` createObjectAtEachTileindex |
 | `0:be` | [M] `$5e:$00/v$00` quicksand<br>[M] `$c7:$bc/v$00` createObjectAtEachTileindex |

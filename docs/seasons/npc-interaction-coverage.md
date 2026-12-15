@@ -4,10 +4,10 @@
 
 | Status | Records | Meaning |
 | --- | --- | --- |
-| **I** | 232 | Implemented for this record; traced production path and named regression. |
-| **P** | 3 | Partial; a native branch, dependency or verification is missing. |
+| **I** | 234 | Implemented for this record; traced production path and named regression. |
+| **P** | 2 | Partial; a native branch, dependency or verification is missing. |
 | **D** | 0 | Deliberately suppressed in production. |
-| **M** | 79 | No production route for this placement. |
+| **M** | 78 | No production route for this placement. |
 | **Total** | **314** | 150 rooms and 273 unique ID/subid keys |
 
 ## Implementation classifications
@@ -15,10 +15,10 @@
 | Classification | Positioned/state-derived rows | Family variants | Total |
 | --- | ---: | ---: | ---: |
 | Ordinary NPC adapter | 36 | 0 | 36 |
-| Specialized native interaction | 188 | 72 | 260 |
+| Specialized native interaction | 189 | 72 | 261 |
 | Event-owned actor | 11 | 0 | 11 |
 | Deliberately unsupported | 0 | 0 | 0 |
-| No production owner | 79 | 0 | 79 |
+| No production owner | 78 | 0 | 78 |
 | **Total** | **314** | **72** | **386** |
 
 ## Bipin and Blossom family variants
@@ -50,7 +50,7 @@
 | `0:9b` | [I] `$27:$01/v$00` sokra |
 | `0:a7` | [I] `$a5:$09/v$00` din |
 | `0:b6` | [I] `$9d:$00/v$00` impa<br>[P] `$9d:$04/v$00` impa (linked activation incomplete) |
-| `0:b7` | [M] `$26:$00/v$00` mittensAndOwner<br>[I] `$26:$01/v$00` mittensAndOwner<br>[P] `$25:$00/v$00` mittensAndOwner (trade-owner producer missing)<br>[I] `$25:$01/v$00` mittensAndOwner |
+| `0:b7` | [I] `$26:$00/v$00` mittensAndOwner<br>[I] `$26:$01/v$00` mittensAndOwner<br>[I] `$25:$00/v$00` mittensAndOwner<br>[I] `$25:$01/v$00` mittensAndOwner |
 | `0:bf` | [M] `$4d:$00/v$00` pirateSkull |
 | `0:c5` | [I] `$3c:$80/v$00` miscNpcs (ordinary)<br>[I] `$3e:$10/v$00` miscBoyNpcs |
 | `0:c6` | [I] `$3e:$20/v$00` miscBoyNpcs<br>[I] `$2d:$80/v$00` miscNpcs (ordinary)<br>[I] `$2d:$86/v$00` miscNpcs (ordinary)<br>[I] `$37:$81/v$00` miscNpcs (ordinary)<br>[I] `$80:$02/v$00` fickleOldMan<br>[I] `$9d:$05/v$00` impa<br>[I] `$2a:$0b/v$00` bird |

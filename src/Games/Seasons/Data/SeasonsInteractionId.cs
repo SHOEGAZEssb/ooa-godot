@@ -8,6 +8,8 @@ internal static class SeasonsInteractionId
     internal const byte MakuCutscenes = 0x22;
     internal const byte SeasonSpiritsScripts = 0x23;
     internal const byte MayorsHouseNpc = 0x24;
+    internal const byte Mittens = 0x25;
+    internal const byte MittensOwner = 0x26;
     internal const byte MrsRuul = 0x29;
     internal const byte MrWrite = 0x2c;
     internal const byte DatingRosa = 0x31;
@@ -16,6 +18,7 @@ internal static class SeasonsInteractionId
     internal const byte MiscStaticObjects = 0x4c;
     internal const byte HeadSmelter = 0x53;
     internal const byte BlainoScript = 0x5a;
+    internal const byte TradeItem = 0x5d;
     internal const byte CompanionSpawner = 0x5f;
     internal const byte Miscellaneous1 = 0x6b;
     internal const byte BombFlower = 0x6f;

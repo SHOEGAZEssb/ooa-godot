@@ -203,8 +203,8 @@ foreach($id in @(0x2e,0x36,0x39,0x3e,0x8a,0x8b,0x8d)){
 foreach($subid in 0..1){
     Add-NpcVisibility 0x42 $subid 0 @("global/-/-/13/$subid") 'pirateHouseSubrosian.s'
     Add-NpcVisibility 0x25 $subid 0 @("current-room/-/-/40/$subid") 'mittensAndOwner.s'
+    Add-NpcVisibility 0x26 $subid 0 @("current-room/-/-/40/$subid") 'mittensAndOwner.s'
 }
-Add-NpcVisibility 0x26 1 0 @('current-room/-/-/40/1') 'mittensAndOwner.s'
 Add-NpcVisibility 0x40 9 0 @('global/-/-/13/0') 'piratian.s'
 $zeldaGate = Npc-Symbol 'zelda_state0@subid9' 0x44
 if ([Convert]::ToHexString($bytes[$zeldaGate..($zeldaGate+15)]) -notmatch '^3E(..)CD(....)CA(....)3E(..)CD\2C2\3$') {
@@ -319,10 +319,9 @@ if ($oldManHelper -notmatch '(?m)^oldMan_takeRupees:\s+ld hl,wNumRupees\s+ldi a,
 }
 
 $paths=@((Join-Path $Disassembly 'scripts/common/commonScripts.s'),(Join-Path $Disassembly 'scripts/seasons/scripts.s'),(Join-Path $Disassembly 'scripts/seasons/scripts2.s'))
-# only owner $26:$01 is admitted: native state zero proves permanent room flag $40.
 $sourceHost = Start-AssemblySourceHost 'ROM_SEASONS;SEASONS_ENGINE;REGION_US;BUILD_VANILLA;ENABLE_US_BUGFIXES'
 try {
-    $programRows=@(Read-AssemblyNpcProgramRows $paths @($scripts) @{mittensOwnerScript='jumpifroomflagset $40'} $sourceHost)
+    $programRows=@(Read-AssemblyNpcProgramRows $paths @($scripts) @{} $sourceHost)
 } finally {
     [void](Invoke-AssemblySourceHost $sourceHost 'QUIT' '')
 }
@@ -399,6 +398,7 @@ foreach($row in $programRows | Select-Object -Skip 1){
         'settileat'{$binding=@{Opcode='native';Payload=($op+' '+$operands)}}
         'ormemory'{
             if($operands -eq 'wRickyState, $10'){$binding=@{Opcode='native';Payload='remember-ricky-conversation'}}
+            elseif($operands -eq '$cceb, $01'){$binding=@{Opcode='native';Payload='signal-mittens'}}
             elseif($p[0] -in @('wBoughtShopItems1','wBoughtShopItems2','wRickyState')){$binding=@{Opcode='native';Payload=('shop-purchase '+$operands)}}
             elseif($p[0] -eq 'wBoughtSubrosianShopItems'){$binding=@{Opcode='native';Payload=('market-purchase '+$p[1])}}
             else {throw "Unexpected Seasons NPC ormemory $operands."}
@@ -486,13 +486,14 @@ $animationLabels=@{}
 foreach($name in @($presentation.Definitions.Keys | Sort-Object)){
     if($seasonsSymbols.ContainsKey($name)){$animationLabels[$seasonsSymbols[$name]]=$name}
 }
-foreach($id in @(0x24,0x25,0x26,0x27,0x28,0x29,0x2a,0x2b,0x2c,0x2d,0x2e,0x30,0x31,0x32,0x33,0x35,0x36,0x37,0x38,0x39,0x3b,0x3c,0x3d,0x3e,0x3f,0x40,0x42,0x44,0x46,0x47,0x4b,0x4c,0x4e,0x50,0x53,0x6a,0x6b,0x6c,0x6f,0x70,0x71,0x72,0x80,0x81,0x82,0x83,0x84,0x87,0x89,0x8a,0x8b,0x8d,0x8e,0x93,0x99,0x9c,0x9d,0xa5,0xb1,0xb8,0xbc,0xbd,0xbe,0xc2,0xc8,0xc9,0xca,0xd6,0xd8,0xe1,0xe5,0xe6)){
+foreach($id in @(0x24,0x25,0x26,0x27,0x28,0x29,0x2a,0x2b,0x2c,0x2d,0x2e,0x30,0x31,0x32,0x33,0x35,0x36,0x37,0x38,0x39,0x3b,0x3c,0x3d,0x3e,0x3f,0x40,0x42,0x44,0x46,0x47,0x4b,0x4c,0x4e,0x50,0x53,0x5d,0x6a,0x6b,0x6c,0x6f,0x70,0x71,0x72,0x80,0x81,0x82,0x83,0x84,0x87,0x89,0x8a,0x8b,0x8d,0x8e,0x93,0x99,0x9c,0x9d,0xa5,0xb1,0xb8,0xbc,0xbd,0xbe,0xc2,0xc8,0xc9,0xca,0xd6,0xd8,0xe1,0xe5,0xe6)){
     $hex=$id.ToString('x2')
     $entry=$graphicsById["`$$hex"]
     if($entry.Count -ne 1){throw "NPC `$$hex has no unique graphics data."}
     $records=@(if($entry[0].Operands[0].StartsWith('$')){$entry}else{Read-AssemblyMacroInvocations $dataPath $entry[0].Operands[0] 'm_InteractionSubidData'})
     $lastAnimation=$presentation.Tables["interaction${hex}Animations"].Count-1
     for($subid=0;$subid -lt $records.Count;$subid++){
+        if($id -eq 0x5d -and $subid -ne 6){continue} # mittensOwnerScript displays the fish.
         if($id -eq 0x71 -and $subid -ne 1){continue} # companionScript_giveFlute selects graphic subid $01.
         if($id -eq 0xe6 -and $subid -eq 0){continue} # invisible script controller has no OBJ graphics.
         if($id -eq 0x84 -and $subid -notin @(0,1,3,7,8)){continue}

@@ -54,6 +54,11 @@ internal class SeasonsTalkNpcScriptHost : NpcInteractionCommandHost
     public override void WriteMemory(string binding,int value)
     {
         if(binding is "wTextIsActive" or "$cba0" && value==1){Dialogue.ResumeNativeText();return;}
+        if (binding == "$cfde")
+        {
+            Session.Memory.SetWramByte(SeasonsTradeItemRoomEntity.RemovalFlags, checked((byte)value));
+            return;
+        }
         if(binding!="$ccea")throw UnsupportedCommand($"write {binding}");
         Session.Memory.SetWramByte(0xccea,checked((byte)value));
     }
@@ -82,6 +87,17 @@ internal class SeasonsTalkNpcScriptHost : NpcInteractionCommandHost
         string[] args = fields.Length == 1 ? [] : fields[1].Split(',', StringSplitOptions.TrimEntries);
         switch (fields[0])
         {
+            case "spawninteraction" when args[0] == "INTERAC_TRADE_ITEM" && Hex(args[1]) == SeasonsTradeItemRoomEntity.Fish:
+                const int positionedInteraction = 2;
+                var source = new NativeObjectInstruction(0, 0, positionedInteraction, false, 0,
+                    SeasonsInteractionId.TradeItem, Hex(args[1]), Hex(args[2]), Hex(args[3]),
+                    0, 0, 0, 0, "scripts/seasons/scripts.s:mittensOwnerScript");
+                Session.Entities.TryAllocateInteraction(() => new SeasonsTradeItemRoomEntity(Session, NpcData, source));
+                return;
+            case "signal-mittens":
+                const int signal = SeasonsTalkNpcRoomEntity.MittensSignal;
+                Session.Memory.SetWramByte(signal, (byte)(Session.Memory.ReadWramByte(signal) | 1));
+                return;
             case "setcounter1": Owner.WriteByte(0x46,Hex(args[0]));return;
             case "nonexitabletext":
                 int text=Hex(args[0]);ShowNativeText(text,Owner.Text(text),true);return;

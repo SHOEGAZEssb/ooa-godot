@@ -601,7 +601,7 @@ public sealed partial class ValidationRoot
             0:6d 2e02,2e03
             0:6e 3e31
             0:71 2702
-            0:b7 2500,2501,2601
+            0:b7 2600,2601,2500,2501
             0:c5 3c80,3e10
             0:c6 3e20,2d80,2d86,3781,8002,9d05,2a0b
             0:d6 3780,2d81,2d83,2d85,3e04,3e11,a508,4e0a
@@ -718,7 +718,7 @@ public sealed partial class ValidationRoot
             }
             var missing=rows.SelectMany(row=>row[1].Split(',').Select(record=>row[0]+" "+record)).Where(key=>!seen.Contains(key)).ToArray();
             FailIf(missing.Length!=0,$"Seasons talk-only rows never constructed under their story predicates: {string.Join(',',missing)}.");
-            FailIf(seen.Count!=170,$"Expected 170 positioned and state-derived Seasons NPC script records, got {seen.Count}.");
+            FailIf(seen.Count!=171,$"Expected 171 positioned and state-derived Seasons NPC script records, got {seen.Count}.");
         }
         finally{root.Free();}
     }
@@ -753,14 +753,9 @@ public sealed partial class ValidationRoot
                 {
                     session.Save.SetRoomFlag(0,0xb7,0x40,rescued);EnterSeasonsNpcRoom(session,0,0xb7);Step(5);
                     var cat=Actors().Single(actor=>actor.Npc.Record.Id==0x25);
-                    FailIf(cat.Npc.Record.SubId!=(rescued?1:0)||Actors().Any(actor=>actor.Npc.Record.Id==0x26)!=rescued,
-                        "Mittens and the post-trade owner must select their original room-flag $40 placements.");
-                    if(!rescued)
-                    {
-                        session.Memory.SetWramByte(0xcceb,1);Step(40);
-                        FailIf(cat.ReadByte(0x78)!=3||session.Memory.ReadWramByte(0xcceb)!=0,
-                            "Mittens must consume the shared quest signal, complete its native jump and clear $cceb.");
-                    }
+                    var owner=Actors().Single(actor=>actor.Npc.Record.Id==0x26);
+                    FailIf(cat.Npc.Record.SubId!=(rescued?1:0)||owner.Npc.Record.SubId!=cat.Npc.Record.SubId,
+                        "Mittens and the owner must select the same room-flag $40 placements.");
                 }
                 EnterSeasonsNpcRoom(session,1,0x91);Step(5);
                 void ReadyChoice()
