@@ -306,7 +306,11 @@ public partial class Player
 		int angle = _pendingSwordKnockbackAngle;
 		_pendingSwordKnockbackFrames = 0;
 		_pendingSwordKnockbackAngle = 0;
+		TransferItemKnockback(frames, angle);
+	}
 
+	internal void TransferItemKnockback(int frames, int angle)
+	{
 		// itemTransferKnockbackToLink preserves a longer live counter but
 		// always replaces Link's knockback angle.
 		if (frames >= _enemyKnockbackFrames)

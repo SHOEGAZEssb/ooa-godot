@@ -29,6 +29,7 @@ public sealed partial class ValidationRoot
                 (EnemyId.Peahat, 0, EnemyHandlerKind.Peahat, 0xd5),
                 (EnemyId.ArmMimic, 0, EnemyHandlerKind.ArmMimic, 0xb7),
                 (EnemyId.Moldorm, 0, EnemyHandlerKind.Moldorm, 0xb8),
+                (0x4a, 0, EnemyHandlerKind.SwordEnemy, 0xb4), (0x4a, 1, EnemyHandlerKind.SwordEnemy, 0xb4),
                 (0x25, 0, EnemyHandlerKind.GopongaFlower, 0xa3), (0x30, 0, EnemyHandlerKind.Tektite, 0x91),
                 (0x30, 1, EnemyHandlerKind.Tektite, 0x91), (0x3a, 0, EnemyHandlerKind.WaterTektite, 0x90),
                 (0x45, 0, EnemyHandlerKind.Pincer, 0x32) })
@@ -39,7 +40,7 @@ public sealed partial class ValidationRoot
                     preview.GetTexture(entry, false) is null,
                     $"Seasons debug enemy ${id:x2}:${subId:x2} requires its native handler, collision mode and preview.");
             }
-            FailIf(native.Length != 165 || native.Count(entry => entry.Classification == EnemyHandlerClassification.Unimplemented) != 88 ||
+            FailIf(native.Length != 166 || native.Count(entry => entry.Classification == EnemyHandlerClassification.Unimplemented) != 87 ||
                 native.Where(entry => entry.Id == 0x53).Any(entry => entry.SubId is not (0 or 2) ||
                     entry.Handler != EnemyHandlerKind.Dragonfly || entry.CollisionMode != 0x02 || entry.SupportsCombatSource) ||
                 native.Single(entry => entry.Id == SeasonsEnemyId.Omuai) is not { Handler: EnemyHandlerKind.Omuai, CollisionMode: 0x42, SupportsStandaloneConstruction: false } ||

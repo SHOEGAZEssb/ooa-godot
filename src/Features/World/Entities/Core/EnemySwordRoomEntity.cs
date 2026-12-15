@@ -24,6 +24,8 @@ internal sealed class EnemySwordRoomEntity : IRoomEntity, IFixedRoomEntity, IRoo
     private int _pendingRecoil;
     private Vector2? _pendingBumpSource;
     private int _swordCollision=ItemCollisionType.L1Sword;
+    // collisionEffects.s: ENEMYDMG_10 and LINKDMG_10
+    private const int BumpInvincibility = -16, BumpFrames = 8, AttackerBumpFrames = 11;
     private Rect2 _bounds;
 
     internal EnemySwordRoomEntity(SwordEnemyCharacter parent, Action<int> soundRequested, Func<bool> parentCollisionAllowed)
@@ -83,9 +85,17 @@ internal sealed class EnemySwordRoomEntity : IRoomEntity, IFixedRoomEntity, IRoo
     {
         if (!CollisionEnabled || _invincibility != 0 || !_bounds.Intersects(hitbox)) return false;
         int collision = _swordCollision;
+        if (!ObjectCollisionDatabase.For(_parent.AssetRoot).PartEnabled(PartId.EnemySword, collision)) return false;
         int effect = EnemyWeaponTables.For(_parent.AssetRoot).EnemySwordCollisionEffects[collision].Value;
         if (effect == CollisionEffect.None) return false;
-        if (effect == CollisionEffect.BumpWithClinkHighKnockback)
+        if (effect == CollisionEffect.ShieldBumpWithClink)
+        {
+            _invincibility = BumpInvincibility;
+            _knockback = BumpFrames;
+            _pendingRecoil = AttackerBumpFrames;
+            _soundRequested(SoundId.SndBombLand);
+        }
+        else if (effect == CollisionEffect.BumpWithClinkHighKnockback)
         {
             _invincibility = -26;
             _knockback = 15;
@@ -100,7 +110,7 @@ internal sealed class EnemySwordRoomEntity : IRoomEntity, IFixedRoomEntity, IRoo
         PublishBump(sourcePosition);
         Vector2 midpoint = OracleObjectMath.ToPixelPosition(
             (_node.Position + OracleObjectMath.ToPixelPosition(hitbox.GetCenter())) / 2);
-        spawns.Add(new EnemyClinkSpawn(midpoint));
+        spawns.Add(new EnemyClinkSpawn(midpoint, InitializeOnUpdate: effect == CollisionEffect.ShieldBumpWithClink));
         return true;
     }
 
@@ -122,10 +132,10 @@ internal sealed class EnemySwordRoomEntity : IRoomEntity, IFixedRoomEntity, IRoo
         {
             if (!player.CanAcceptShieldCollision) return;
             bool level1 = player.Inventory.ShieldLevel == 1;
-            _invincibility = -(level1 ? 21 : 16);
-            _knockback = level1 ? 11 : 8;
+            _invincibility = level1 ? -21 : BumpInvincibility;
+            _knockback = level1 ? 11 : BumpFrames;
             PublishBump(player.ShieldCollisionBounds.GetCenter());
-            player.ApplyShieldCollisionRecoil(_node.Position, level1 ? 15 : 8, level1 ? 19 : 11);
+            player.ApplyShieldCollisionRecoil(_node.Position, level1 ? 15 : 8, level1 ? 19 : AttackerBumpFrames);
             _soundRequested(SoundId.SndClink);
             return;
         }

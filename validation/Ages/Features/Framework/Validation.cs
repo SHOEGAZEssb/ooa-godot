@@ -441,6 +441,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSeasonsTickTockEntranceRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsTroyRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsTroyCombatRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsSwordMaskedMoblinRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsHollyChimney, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsHollyShovel, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsVasuTutorial, usesAgesFixture: false);

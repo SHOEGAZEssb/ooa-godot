@@ -18,6 +18,7 @@ internal sealed class EnemyWeaponTables
     internal EnemyProjectileVisualRecord WizzrobeProjectile { get; }
     internal EnemyProjectileVisualRecord LynelBeam { get; }
     internal int DarknutMode { get; }
+    internal int BlockedStalfosMode { get; }
     internal int BlockedDarknutMode { get; }
     internal IReadOnlyList<EnemyBehaviorValue> LynelState { get; }
     internal IReadOnlyList<EnemyBehaviorValue> LynelTurnMasks { get; }
@@ -42,8 +43,9 @@ internal sealed class EnemyWeaponTables
 
     internal EnemyWeaponTables(Dictionary<(string Owner, string Table), List<EnemyBehaviorPair>> groups, OracleGame game)
     {
-        const int seasonsDarknut = 0x1f, seasonsBlockedDarknut = 0x53;
+        const int seasonsDarknut = 0x1f, seasonsBlockedStalfos = 0x52, seasonsBlockedDarknut = 0x53;
         DarknutMode = game == OracleGame.Seasons ? seasonsDarknut : EnemyCollisionMode.Darknut;
+        BlockedStalfosMode = game == OracleGame.Seasons ? seasonsBlockedStalfos : EnemyCollisionMode.StalfosBlockedWithSword;
         BlockedDarknutMode = game == OracleGame.Seasons ? seasonsBlockedDarknut : EnemyCollisionMode.DarknutBlockedWithSword;
         LynelState = TakeValues(groups,"lynel","state",7);
         LynelTurnMasks = TakeValues(groups,"lynel","turn-masks",3);
@@ -58,8 +60,7 @@ internal sealed class EnemyWeaponTables
         SwordEnemyBlockingBits = TakeValues(groups, "sword-enemy", "blocking-angle-bits", 16);
         SwordDarknutChase = TakeValues(groups, "sword-enemy", "darknut-chase", 2);
         SwordEnemyActiveCollisions = TakeValues(groups, "sword-enemy", "active-collisions", 32);
-        int[] modes = game == OracleGame.Seasons ? [DarknutMode, BlockedDarknutMode]
-            : [EnemyCollisionMode.BurnableEnemy, DarknutMode, EnemyCollisionMode.StalfosBlockedWithSword, BlockedDarknutMode];
+        int[] modes = [EnemyCollisionMode.BurnableEnemy, DarknutMode, BlockedStalfosMode, BlockedDarknutMode];
         foreach (int mode in modes)
             _swordEnemyCollisions.Add(mode, TakeValues(groups, "sword-enemy", $"collision-{mode:x2}", 32));
         EnemySwordOffsets = TakeValues(groups, "enemy-sword", "offsets", 16);

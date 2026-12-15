@@ -29,7 +29,7 @@ internal partial class SwordEnemyCharacter : EnemyCharacter, ISwitchHookEnemy, I
     internal override void ApplyBoomerangStun(int updates) => _stunCounter = updates;
     internal bool BurnKilled { get; private set; }
     internal bool IsDarknut => Record.Id == EnemyId.SwordDarknut;
-    internal int CollisionMode => SwordBlocking ? (IsDarknut ? Tables.BlockedDarknutMode : EnemyCollisionMode.StalfosBlockedWithSword)
+    internal int CollisionMode => SwordBlocking ? (IsDarknut ? Tables.BlockedDarknutMode : Tables.BlockedStalfosMode)
         : IsDarknut ? Tables.DarknutMode : EnemyCollisionMode.BurnableEnemy;
     private int ChaseSpeed => IsDarknut ? Tables.SwordDarknutChase[0].Value : _behavior.ChaseSpeedRaw;
     private int TurnIntervalMask => IsDarknut ? Tables.SwordDarknutChase[1].Value : _behavior.TurnIntervalMask;

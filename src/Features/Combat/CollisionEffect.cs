@@ -39,6 +39,8 @@ public static class CollisionEffect
     public const int Effect16 = 0x16;
     // constants/common/collisionEffects.s: COLLISIONEFFECT_17
     public const int Effect17 = 0x17;
+    // constants/common/collisionEffects.s: COLLISIONEFFECT_SHIELD_BUMP_WITH_CLINK
+    public const int ShieldBumpWithClink = 0x18;
     // constants/common/collisionEffects.s: COLLISIONEFFECT_1b
     public const int Effect1b = 0x1b;
     // constants/common/collisionEffects.s: COLLISIONEFFECT_1e

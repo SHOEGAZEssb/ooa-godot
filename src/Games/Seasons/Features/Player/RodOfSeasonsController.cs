@@ -46,7 +46,8 @@ internal sealed class RodOfSeasonsController(SeasonsGameplaySession session)
         session.Entities.ApplySwordHit(weapon.Bounds, session.Link.Position,
             RingEffects.SwordDamageFromBase(session.Inventory, (_data ??= new()).Damage), EnemyKnockbackStrength.Normal,
             collectItemDrops: true, itemZ: weapon.ZHigh, meleeActive: () => Active && _weapon == weapon,
-            itemCollisionType: 0x0c, deferAll: true);
+            itemCollisionType: weapon.CollisionType, deferAll: true,
+            deferredContact: weapon.RecordContact, attackerKnockback: weapon.RecordRecoil);
     }
     internal void ClearParent()
     {

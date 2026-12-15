@@ -9,6 +9,18 @@ internal sealed partial class RodOfSeasonsWeapon : TransitionOffsetNode2D
     internal bool Finished { get; private set; }
     internal bool Initializing => Memory.ReadWramByte(0xd604) == 0;
     internal int ZHigh => unchecked((sbyte)Memory.ReadWramByte(0xd60f));
+    internal int CollisionType => Read(0x24) & 0x7f;
+    internal void RecordContact(SwordContactFlags flags) => Write(0x2a, Read(0x2a) | (byte)flags);
+
+    // collisionEffects.s: LINKDMG_10 writes the reserved item before the next itemCode07 pass.
+    internal void RecordRecoil(SwordAttackerKnockback response)
+    {
+        const int bumpInvincibility = -8;
+        Write(0x2b, bumpInvincibility);
+        Write(0x2c, OracleObjectMovement.Shared.RelativeAngle(response.SourcePosition, _session.Link.Position));
+        Write(0x2d, response.Frames);
+    }
+
     internal Rect2 Bounds => new(Position - new Vector2(Read(0x27), Read(0x26)), new Vector2(Read(0x27), Read(0x26)) * 2);
     internal RodOfSeasonsWeapon(SeasonsGameplaySession session, RodOfSeasonsDatabase data)
     {
@@ -26,6 +38,12 @@ internal sealed partial class RodOfSeasonsWeapon : TransitionOffsetNode2D
     }
     internal void UpdateFrame()
     {
+        int frames = Read(0x2d);
+        if (frames != 0)
+        {
+            Write(0x2d, 0);
+            _session.Link.TransferItemKnockback(frames, Read(0x2c));
+        }
         if (Initializing)
         {
             Write(4, 1); Write(0, 3); Write(6, 0x10); Write(0x1a, 0x82);

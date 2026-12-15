@@ -64,6 +64,8 @@ internal sealed class SwordEnemyRoomEntity : CombatEnemyRoomEntityAdapter<SwordE
     {
         int effect = EnemyWeaponTables.For(AssetRoot).SwordEnemyCollisionEffect(Entity.CollisionMode, collision);
         if (effect == CollisionEffect.None) return false;
+        if (effect == CollisionEffect.Bump)
+            return Entity.TryApplyCollisionBump(hitbox, origin, EnemyKnockbackStrength.Normal);
         var strength = CollisionKnockback(collision, effect);
         return base.ApplySwordHit(hitbox, origin, damage, strength, spawns);
     }
