@@ -2920,7 +2920,7 @@ public sealed partial class RoomEntityManager : IDisposable
 		if (spawn is AllocatedPartUpdateSpawn birth) return birth.Entity;
 		if (spawn is PuzzlePuffSpawn puff) return TryCreatePuzzlePuffSpawn(puff);
 		if (spawn is Room148DebrisSpawn or TokayEntranceEyeSpawn or VolcanoHandlerSpawn or ShootingGalleryTargetDebrisSpawn or
-			FallingDownHoleSpawn or EnemySplashSpawn or ExclamationMarkSpawn)
+			FallingDownHoleSpawn or EnemySplashSpawn or ExclamationMarkSpawn or EnemyClinkSpawn)
 			return TryCreateInteractionEntity(spawn);
 		// ecom_spawnEnemyWithSubid01 and object opcode7 retain the parent
 		// allocation during the attempt. A failed checked request creates no
@@ -3489,11 +3489,8 @@ public sealed partial class RoomEntityManager : IDisposable
 				_roomForActiveEntities));
 	}
 
-	internal void TryCreateItemCollisionClink(Vector2 position, int zHigh)
-	{
-		if (!InteractionSlotAvailable) return;
-		AddEntity(_factory.Create(new EnemyClinkSpawn(position, InitializeOnUpdate: true, zHigh), _roomForActiveEntities));
-	}
+	internal void TryCreateItemCollisionClink(Vector2 position, int zHigh) =>
+		TryCreateInteractionEntity(new EnemyClinkSpawn(position, InitializeOnUpdate: true, zHigh));
 
 	internal bool TryCreateOwlSparkle(OwlStatueSparkleSpawn spawn)
 	{

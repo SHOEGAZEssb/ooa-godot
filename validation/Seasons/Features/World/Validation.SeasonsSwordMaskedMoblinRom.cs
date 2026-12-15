@@ -17,7 +17,7 @@ public sealed partial class ValidationRoot
             objectOffset: 0, dataAddress: 0x4b60, restoresBank: false);
 
         foreach (bool batched in BothRomHostSchedules)
-        foreach (bool block in new[] { true, false })
+        foreach (var (block, full) in new[] { (true, false), (false, false), (true, true) })
         {
             var root = StartSeasonsAfterImpa(batched);
             try
@@ -33,6 +33,7 @@ public sealed partial class ValidationRoot
                 // winter excludes the separate $24 group in $1c. Return to $cc with fresh slots.
                 foreach (var (room, rod) in new[] { (fixedRoom, false), (randomRoom, false), (fixedRoom, true) })
                 {
+                    if (full && !rod) continue;
                     s.Inventory.EquipA(rod ? TreasureId.RodOfSeasons : TreasureId.Sword);
                     bool random = room == randomRoom;
                     int subId = random ? 0 : 1, season = random ? winter : 0;
@@ -50,7 +51,7 @@ public sealed partial class ValidationRoot
                     rom[0xcc4a] = warpPosition;
                     rom.GeneratePlacementBuffer();
                     rom.ParseObjectAddress(NativeObjectStreamDatabase.For(s.Rooms.AssetRoot).Root(0, room));
-                    string context = $"Seasons $0:${room:x2} $4a:${subId:x2} rod={rod} block={block} batch={batched}";
+                    string context = $"Seasons $0:${room:x2} $4a:${subId:x2} rod={rod} block={block} full={full} batch={batched}";
                     Vector2 Position(int at) => new(rom.Word(at + 12) / 256f, rom.Word(at + 10) / 256f);
                     var actor = entities.EnemySlots.Resolve(0)?.Node as SwordEnemyCharacter ??
                         throw new System.InvalidOperationException($"{context} expected a sword Masked Moblin in slot zero.");
@@ -154,12 +155,28 @@ public sealed partial class ValidationRoot
                                 (rom[(block ? part : body) + contact] & active) == 0,
                                 $"{at} unexpected sword contact ${rom[weapon + contact]:x2}.");
                         }
+                        if (rod && block && update > 0)
+                        {
+                            const int rodRecoil = 11, bladeRecoil = 8;
+                            CheckBlockedClink(entities, rom, full, update, hit, at);
+                            if (update == hit)
+                                FailIf(rom[weapon + recoil] != rodRecoil || rom[part + recoil] != bladeRecoil ||
+                                    s.Link.KnockbackFrames != 0 || s.Sound.PlayRequestsFor(SoundId.SndBombLand) != 1,
+                                    $"{at} missing Rod and blade bump on contact.");
+                            if (hit > 0 && update == hit + 1)
+                                FailIf(rom[weapon + recoil] != 0 || s.Link.KnockbackFrames != rodRecoil ||
+                                    actor.KnockbackCounter != bladeRecoil || s.Sound.PlayRequestsFor(SoundId.SndClink) != (full ? 0 : 1),
+                                    $"{at} incorrect recoil transfer or clink cue.");
+                        }
                     }
 
                     app.Step(setup, Vector2.Zero, batched: batched, afterUpdate: Compare);
                     if (random) continue;
                     FailIf(actor.SwordBlocking != block, $"{context} failed to select the intended guard.");
+                    if (full) FillClinkSlots(entities, address => rom[address], (address, value) => rom[address] = value);
                     app.Step(swingEnd + 1, Vector2.Zero, ["attack"], ["attack"], batched, Compare);
+                    FailIf(full && (!entities.InteractionSlotAvailable || s.Sound.PlayRequestsFor(SoundId.SndClink) != 0),
+                        $"{context} expected released interaction slots and no delayed clink.");
                     FailIf(hit <= 0 || actor.Health != (block || rod ? 3 : 1) ||
                         s.Link.IsAttacking || s.Link.IsUsingRodOfSeasons,
                         $"{context} contact update {hit}, HP {actor.Health} or swing lifetime differs.");

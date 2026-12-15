@@ -172,8 +172,18 @@ public sealed partial class ValidationRoot
                         context + ": flight/clink sound order differs.");
                 });
             }
-            for (int repeat = 0; repeat < (water ? 1 : 2); repeat++)
+            int ordinaryThrows = water ? 1 : 2;
+            bool testFullPool = terrain == 1 && primary && direction == 0;
+            for (int repeat = 0; repeat < ordinaryThrows + (testFullPool ? 1 : 0); repeat++)
             {
+                bool full = repeat == ordinaryThrows;
+                int clinks = sounds.Requests.Count(id => id == SoundId.SndClink);
+                if (full)
+                {
+                    FailIf(clinks == 0, "Ages ITEM $0a must clink on the $2e wall with space available.");
+                    // INTERAC $9f counter1=$ff stays live through the pause and retraction.
+                    FillClinkSlots(_entities, address => rom[address], (address, value) => rom[address] = value, byte.MaxValue);
+                }
                 liftStarted = swapEntered = loweringStarted = -1;
                 if (airborne)
                 {
@@ -222,6 +232,10 @@ public sealed partial class ValidationRoot
                 while (_player.IsUsingSwitchHook && update - started < 160) Step(3);
                 FailIf(_player.IsUsingSwitchHook || _entities.SwitchHook.Item is not { Finished: true },
                     "Switch Hook failed to retract, delete its chain and release its parent.");
+                if (full)
+                    FailIf(_entities.InteractionSlotAvailable || _entities.Entities<ClinkEffect>().Count != 0 ||
+                        sounds.Requests.Count(id => id == SoundId.SndClink) != clinks,
+                        "Ages ITEM $0a must retract from the wall without a clink when INTERACTION slots are full.");
                 if (exchange) FailIf(liftStarted < 0 || swapEntered < 0,
                     "Switch Hook fixture did not complete a native tile exchange.");
                 Step(4);

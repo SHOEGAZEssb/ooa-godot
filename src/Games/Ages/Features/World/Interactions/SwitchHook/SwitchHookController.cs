@@ -57,7 +57,7 @@ internal sealed class SwitchHookController(Node worldRoot, RoomSession rooms, Ro
         Player.ClearInteractionKnockback(clearInvincibility: true);
     }
     internal void CreateClink(Vector2 point, bool initializeOnUpdate = false) =>
-        entities.Spawn(new EnemyClinkSpawn(point, initializeOnUpdate));
+        entities.TryCreateInteractionEntity(new EnemyClinkSpawn(point, initializeOnUpdate));
     internal bool CanLiftEnemy(Vector2 position) => !pushBlockActive() &&
         !LinkWallProbe.Shared.SurroundedByWalls(position,
             (rooms.CurrentRoom.TilesetFlags & (int)TilesetFlags.Sidescroll) != 0, rooms.CurrentRoom.IsSolid);

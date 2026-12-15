@@ -4,12 +4,12 @@ public sealed partial class ValidationRoot
 {
     private void ValidateMaskedMoblinCombatRom()
     {
-        foreach (bool block in new[] { true, false })
+        foreach (var (block, full) in new[] { (true, false), (false, false), (true, true) })
         foreach (bool batched in BothRomHostSchedules)
-            ReplayMaskedMoblinSwing(block, batched);
+            ReplayMaskedMoblinSwing(block, batched, full);
     }
 
-    private void ReplayMaskedMoblinSwing(bool block, bool batched)
+    private void ReplayMaskedMoblinSwing(bool block, bool batched, bool full)
     {
         const int room = 0x60, maskedMoblin = 0x4a, enemySword = 0x1d, spawnX = 0x48, spawnY = 0x28;
         const int blockDistance = 25, rearDistance = 16, moblinHealth = 2;
@@ -69,10 +69,11 @@ public sealed partial class ValidationRoot
         {
             update++;
             bool held = update > 0;
-            rom.UpdateCombatFrame(_entities.FrameCounter, held ? attack : 0);
-            string at = $"Ages $0:$60 $4a:$00 block={block} batch={batched} A+{update}";
+            rom.UpdateCombatFrame(_entities.FrameCounter, held ? attack : 0, interactions: full);
+            string at = $"Ages $0:$60 $4a:$00 block={block} full={full} batch={batched} A+{update}";
             int flags = rom[weapon + contact];
             if (flags != 0 && contacted < 0) contacted = update;
+            if (block && held) CheckBlockedClink(_entities, rom, full, update, contacted, at);
             if (held && rom[parent] == 0 && ended < 0) ended = update;
             if (rom[health] != initialHealth && debited < 0) debited = update;
             FailIf((byte)_player.PendingSwordContact != flags || _player.IsAttacking != (rom[parent] != 0) ||
@@ -128,7 +129,11 @@ public sealed partial class ValidationRoot
         StepGameplayUpdates(setupUpdates, Vector2.Zero, batched: batched, afterUpdate: Compare);
         FailIf(enemy.SwordBlocking != block || RandomDiffers(seed, rom[rng1], rom[rng2], rom.RandomCalls),
             "Ages $4a:$00 failed to select the intended guard angle with the native RNG.");
+        if (full) FillClinkSlots(_entities, address => rom[address], (address, value) => rom[address] = value);
+        var sounds = _sound.AttachPlayRequestAudit();
         StepGameplayUpdates(damageUpdate + 1, Vector2.Zero, ["attack"], ["attack"], batched, Compare);
+        FailIf(full && (!_entities.InteractionSlotAvailable || sounds.Requests.Contains(SoundId.SndClink) ||
+            rom.Sounds.Contains(SoundId.SndClink)), "Ages $4a:$00 expected released interaction slots and no delayed clink.");
         FailIf(contacted <= 0 || ended != swingEnd || debited != (block ? -1 : damageUpdate) ||
             _player.HealthQuarters != initialHealth - (block ? 0 : penalty),
             $"Ages $4a:$00 block={block} first contact {contacted}, swing end {ended}, health debit {debited}.");
