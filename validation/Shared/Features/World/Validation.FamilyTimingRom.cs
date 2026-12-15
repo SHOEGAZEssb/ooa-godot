@@ -4,7 +4,7 @@ public sealed partial class ValidationRoot
 {
     private void ValidateFamilyRefillsRom()
     {
-        const byte warrior = 1, stage = 9, oneHeart = 1, fullRefill = 2, initialHealth = 4;
+        const byte warrior = 1, stage = 9, oneHeart = 1, fullRefill = 2, injuredHealth = 4;
         const int heartFlag = 0x02, heartFlagOffset = 5, rewardFlag = 0x40;
         const int opening = 0x4a06, thanks = 0x4a07, singleText = 0x0051, refillText = 0x0053, followup = 0x4a08;
         const int textActive = 0xcba0, textIndex = 0xcba2, textOffset = 0x400, timeout = 80;
@@ -27,7 +27,11 @@ public sealed partial class ValidationRoot
                 var dialogue = root._scene.Dialogue;
                 var app = new ApplicationValidationFixture(root);
                 foreach (byte response in new[] { oneHeart, fullRefill })
+                foreach (bool fullHealth in new[] { false, true })
                 {
+                    int initialHealth = fullHealth ? inventory.MaxHealthQuarters : injuredHealth;
+                    int amount = response == oneHeart ? 4 : 0x40;
+                    string context = $"{game} $35 warrior response ${response:x2}, initial HP {initialHealth}, batched={batched}";
                     save.WriteField("wChildStage", stage);
                     save.WriteField("wNextChildStage", stage);
                     save.WriteField("wChildPersonality", warrior);
@@ -50,7 +54,8 @@ public sealed partial class ValidationRoot
                     rom[0xcd00] = 1;
                     rom.ParseObjectAddress(NativeObjectStreamDatabase.For(rooms.AssetRoot).Root(group, room));
                     int update = 0, before = save.GashaMaturity;
-                    string context = $"{game} $35 warrior response ${response:x2}, batched={batched}";
+                    FailIf(inventory.HealthQuarters != initialHealth || inventory.HasTreasure(TreasureId.HeartRefill),
+                        $"{context}: expected starting health and a clear heart refill flag.");
                     Step(approach, up);
                     Step(keys: attack);
                     Text(opening);
@@ -58,10 +63,14 @@ public sealed partial class ValidationRoot
                     Text(response == oneHeart ? singleText : refillText);
                     Text(followup);
                     Step();
-                    int amount = response == oneHeart ? 4 : 0x40;
-                    FailIf(inventory.HealthQuarters != Math.Min(inventory.MaxHealthQuarters, initialHealth + amount) ||
+                    // giveTreasure credits the entire grant even when HP cannot increase.
+                    int expectedHealth = Math.Min(inventory.MaxHealthQuarters, initialHealth + amount);
+                    FailIf(inventory.HealthQuarters != expectedHealth ||
                         !inventory.HasTreasure(TreasureId.HeartRefill) || save.GashaMaturity != before + amount ||
-                        (save.ReadField("wc6e2") & rewardFlag) == 0, $"{context}: missing or repeated heart reward.");
+                        (save.ReadField("wc6e2") & rewardFlag) == 0,
+                        $"{context}: expected {expectedHealth} HP, both reward flags and +{amount} maturity, " +
+                        $"got {inventory.HealthQuarters} HP, obtained={inventory.HasTreasure(TreasureId.HeartRefill)}, " +
+                        $"family flags ${save.ReadField("wc6e2"):x2}, maturity delta {save.GashaMaturity - before}.");
 
                     void Step(int count = 1, int keys = 0)
                     {
@@ -73,6 +82,8 @@ public sealed partial class ValidationRoot
                             bool flag = (rom.ReadNativeByte(obtained) & heartFlag) != 0;
                             int gasha = rom.ReadNativeByte(maturity) | (rom.ReadNativeByte(maturity + 1) << 8);
                             int text = rom.ReadNativeByte(textActive) == 0 ? 0 : rom.Word(textIndex) - textOffset;
+                            FailIf(fullHealth && inventory.HealthQuarters != initialHealth,
+                                $"{context} update {update}: full HP changed to {inventory.HealthQuarters}.");
                             FailIf(inventory.HealthQuarters != rom.ReadNativeByte(health) ||
                                 inventory.HasTreasure(TreasureId.HeartRefill) != flag || save.GashaMaturity != gasha ||
                                 save.ReadField("wc6e2") != rom.ReadNativeByte(familyFlags) ||
