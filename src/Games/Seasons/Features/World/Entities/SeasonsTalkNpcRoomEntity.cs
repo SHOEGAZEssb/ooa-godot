@@ -80,6 +80,8 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
         Script = _source is { Id: 0x40, SubId: 7 } or { Id: SeasonsInteractionId.LinkedFountainLady }
             ? new SeasonsUpgradeSecretScriptHost(this, _session, _data, selected.Script)
             : new SeasonsTalkNpcScriptHost(this, _session, _data, selected.Script);
+        // zelda.s @subid9 falls through to @faceLinkAndRunScript on the first visit.
+        if (id == SeasonsInteractionId.Zelda) return true;
         if (id == SeasonsInteractionId.LinkedFountainLady)
         {
             const int fairySecret = 1;

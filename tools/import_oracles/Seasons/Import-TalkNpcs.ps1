@@ -137,7 +137,9 @@ foreach($healed in 0..1){
 }
 foreach($subid in @(0,1,2,4)){Add-NpcSelector 0xb8 $subid 0 ((Npc-Symbol 'table_7432' 0xb8)+$subid*2) 'ambi.s:table_7432'}
 foreach($state in @((0..7)+@(11,12))){Add-NpcSelector 0x9d 0 $state ((Npc-Symbol 'table_5ec8' 0x9d)+$state*2) 'impa.s:table_5ec8'}
-Add-NpcSelector 0x44 7 0 ((Npc-Symbol 'table_6ea3' 0x44)+7*2) 'zelda.s:table_6ea3'
+foreach ($subid in 7,9) {
+    Add-NpcSelector 0x44 $subid 0 ((Npc-Symbol 'table_6ea3' 0x44)+$subid*2) 'zelda.s:table_6ea3'
+}
 Add-NpcSelector 0x9d 2 0 ((Npc-Symbol 'table_5ec8' 0x9d)+8*2) 'impa.s:table_5ec8'
 foreach ($id in 0xbc..0xbe) {
     $label = $id.ToString('x2') + 'Scripts'
@@ -204,6 +206,11 @@ foreach($subid in 0..1){
 }
 Add-NpcVisibility 0x26 1 0 @('current-room/-/-/40/1') 'mittensAndOwner.s'
 Add-NpcVisibility 0x40 9 0 @('global/-/-/13/0') 'piratian.s'
+$zeldaGate = Npc-Symbol 'zelda_state0@subid9' 0x44
+if ([Convert]::ToHexString($bytes[$zeldaGate..($zeldaGate+15)]) -notmatch '^3E(..)CD(....)CA(....)3E(..)CD\2C2\3$') {
+    throw 'zelda.s @subid9: expected global flag checks with delete on clear, then delete on set.'
+}
+Add-NpcVisibility 0x44 9 0 @("global/-/-/$($Matches[1])/1","global/-/-/$($Matches[4])/0") 'zelda.s:zelda_state0@subid9'
 Add-NpcVisibility 0xa5 8 0 @('global/-/-/28/1') 'din.s'
 Add-NpcVisibility 0x4e 0x0a 0 @('global/-/-/28/1') 'dinDancingEvent.s'
 Add-NpcVisibility 0x27 2 0 @('global/-/-/28/0',"wram/-/$($seasonsSymbols['wObtainedSeasons'].ToString('x4'))/02/0") 'sokra.s'
@@ -380,7 +387,8 @@ foreach($row in $programRows | Select-Object -Skip 1){
     $p=@($operands -split ',\s*');$binding=$null
     switch($op){
         'createpuff'{$binding=@{Opcode='nativeyield';Payload='CreatePuff'}}
-        'checkheartdisplayupdated'{$binding=@{Opcode='gate';Payload='HeartDisplayUpdated'}}
+        # scriptCmd_checkHeartDisplayUpdated sets carry on equality, continuing in this update.
+        'checkheartdisplayupdated'{$binding=@{Opcode='gatecontinue';Payload='HeartDisplayUpdated'}}
         'checkrupeedisplayupdated'{$binding=@{Opcode='checkrupeedisplayupdated'}}
         'setsubstate'{$binding=@{Opcode='nativeyield';Payload=($op+' '+$operands)}}
         'spawninteraction'{$binding=@{Opcode='nativeyield';Payload=($op+' '+$operands)}}

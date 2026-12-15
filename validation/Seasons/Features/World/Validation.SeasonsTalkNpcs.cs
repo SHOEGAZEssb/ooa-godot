@@ -646,7 +646,7 @@ public sealed partial class ValidationRoot
             1:75 3009
             1:76 3006
             1:77 3100
-            1:82 9d01
+            1:82 9d01,4409
             1:83 3f80
             1:84 2a08,2a09,2a06,2a07,2a04,2a05,2a02,2a03,2a00,2a01
             1:85 c200,2403
@@ -694,6 +694,7 @@ public sealed partial class ValidationRoot
                 if(stage==6)session.Save.SetGlobalFlag(SeasonsGlobalFlag.GnarledKeyGiven);
                 session.Save.SetGlobalFlag(0x13,stage>=5&&stage!=9&&stage<11);session.Save.SetGlobalFlag(0x16,stage==12);
                 session.Save.SetGlobalFlag(0x22,stage==8);
+                session.Save.SetGlobalFlag(SeasonsGlobalFlag.ZeldaSavedFromVire, stage == 11);
                 session.Save.SetRoomFlag(0,0xb7,0x40,stage>=1);
                 foreach(var row in rows)
                 {
@@ -717,7 +718,7 @@ public sealed partial class ValidationRoot
             }
             var missing=rows.SelectMany(row=>row[1].Split(',').Select(record=>row[0]+" "+record)).Where(key=>!seen.Contains(key)).ToArray();
             FailIf(missing.Length!=0,$"Seasons talk-only rows never constructed under their story predicates: {string.Join(',',missing)}.");
-            FailIf(seen.Count!=169,$"Expected 169 positioned and state-derived Seasons NPC script records, got {seen.Count}.");
+            FailIf(seen.Count!=170,$"Expected 170 positioned and state-derived Seasons NPC script records, got {seen.Count}.");
         }
         finally{root.Free();}
     }

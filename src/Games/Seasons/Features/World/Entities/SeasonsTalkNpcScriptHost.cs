@@ -14,6 +14,7 @@ internal class SeasonsTalkNpcScriptHost : NpcInteractionCommandHost
     public override bool GateOpen(string gate) => gate switch
     {
         "RupeeDisplayUpdated" => Session.StatusBar.DisplayedRupees == Session.Inventory.Rupees,
+        "HeartDisplayUpdated" => Session.StatusBar.DisplayedHealth == Session.Inventory.HealthQuarters,
         "PaletteDone" => !Session.Transitions.NativePaletteFadeActive,
         _ => base.GateOpen(gate)
     };
@@ -98,6 +99,15 @@ internal class SeasonsTalkNpcScriptHost : NpcInteractionCommandHost
             case "asm15":
                 switch (args[0])
                 {
+                    case "scriptHelp.zelda_checkIfLinkFullyHealed":
+                        const int fullyHealed = 0x7f; // Interaction.var3f is only written on equality.
+                        if (Session.Inventory.HealthQuarters == Session.Inventory.MaxHealthQuarters)
+                            Owner.WriteByte(fullyHealed, 1);
+                        return;
+                    case "scriptHelp.child_giveHeartRefill":
+                        const int refillQuarters = 0x40;
+                        Session.Inventory.GiveTreasure(TreasureId.HeartRefill, refillQuarters);
+                        return;
                     case "scriptHelp.oldMan_giveRupees":
                         Session.Inventory.GiveTreasure(TreasureId.Rupees, OldManRupeeParameter);
                         return;
