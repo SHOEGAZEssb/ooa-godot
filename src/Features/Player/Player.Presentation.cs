@@ -89,6 +89,7 @@ public partial class Player
 	// both the falling sprite and the ceiling-hit pose use Link.zh.
 	internal float BodyDrawOffsetY => _world.RaisedFloorOffset + (_roomWarpFallActive
 		? RoomWarpFallZ
+		: SpringLaunchActive ? TopDownAirZ
 		: _activeTransformation != 0 ? unchecked((sbyte)ObjectZHigh) : _cutsceneDrawZFixed / 256.0f);
 
 	public override void _Draw()

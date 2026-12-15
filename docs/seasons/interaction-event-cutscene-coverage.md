@@ -13,8 +13,8 @@
 
 | Inventory | R | P | M | D | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Interaction IDs `$00-$e7` | 57 | 75 | 93 | 7 | 232 |
-| Expanded placed interaction contexts | 431 | 10 | 594 | 0 | 1035 |
+| Interaction IDs `$00-$e7` | 59 | 73 | 93 | 7 | 232 |
+| Expanded placed interaction contexts | 437 | 4 | 594 | 0 | 1035 |
 
 | Source placement inventory | Count |
 | --- | ---: |
@@ -93,7 +93,7 @@
 | `$3b` | [goron](../../external/oracles-disasm/object_code/seasons/interactions/goron.s) | `$02, $07, $11, $13-$16, $20` | — | — | 0 | P | Cold/healed dialogue and ordinary, popping and pacing Gorons; ring upgrade and secrets missing |
 | `$3c` | [miscNpcs](../../external/oracles-disasm/object_code/seasons/interactions/miscNpcs.s) | `$80` | — | — | 0 | R | Horon-stage farmer dialogue |
 | `$3d` | [miscNpcs](../../external/oracles-disasm/object_code/seasons/interactions/miscNpcs.s) | `$80` | — | — | 0 | R | Horon-stage fountain dialogue, including linked text |
-| `$3e` | [miscBoyNpcs](../../external/oracles-disasm/object_code/seasons/interactions/miscBoyNpcs.s) | `$00-$04, $10-$13, $20, $30-$34` | — | — | 0 | P | Horon/Sunken dialogue, ball/dog and flower signal; spring-flower Link launch missing |
+| `$3e` | [miscBoyNpcs](../../external/oracles-disasm/object_code/seasons/interactions/miscBoyNpcs.s) | `$00-$04, $10-$13, $20, $30-$34` | — | — | 0 | R | Horon/Sunken dialogue, ball/dog and flower signal |
 | `$3f` | [miscNpcs](../../external/oracles-disasm/object_code/seasons/interactions/miscNpcs.s) | `$80` | — | — | 0 | R | Tick Tock’s Wooden Bird for Engine Grease trade |
 | `$40` | [piratian](../../external/oracles-disasm/object_code/seasons/interactions/piratian.s) | `$01-$0a, $0d-$0e` | — | — | 1 | P | Sailor `$07` bomb-upgrade secret and roof pirate `$09` departure |
 | `$41` | [piratian](../../external/oracles-disasm/object_code/seasons/interactions/piratian.s) | `$00, $0b` | — | — | 0 | M | — |
@@ -187,7 +187,7 @@
 | `$99` | [oldManWithRupees](../../external/oracles-disasm/object_code/seasons/interactions/oldManWithRupees.s) | `$00-$07` | — | — | 0 | P | Rupee gifts `$02`, `$04` at `$5:03`, `$5:05`, door repair payments `$05-$07` at `$5:06-$5:08` |
 | `$9a` | [9a](../../external/oracles-disasm/object_code/seasons/interactions/9a.s) | `$02` | — | — | 2 | M | — |
 | `$9b` | [9b](../../external/oracles-disasm/object_code/seasons/interactions/9b.s) | — | `$00` | — | 0 | M | — |
-| `$9c` | [springBloomFlower](../../external/oracles-disasm/object_code/seasons/interactions/springBloomFlower.s) | `$00` | `$00` | — | 0 | P | Spring flower states `$01/$05–$07`; Link launch `$02–$04` missing |
+| `$9c` | [springBloomFlower](../../external/oracles-disasm/object_code/seasons/interactions/springBloomFlower.s) | `$00` | `$00` | — | 0 | R | Spring-only boy and Link launch sequences |
 | `$9d` | [impa](../../external/oracles-disasm/object_code/seasons/interactions/impa.s) | `$00-$01, $03-$05` | — | — | 1 | P | Opening `$00`, advice `$01`, Horon square `$02`, Maku visitor `$03`, deletion gates `$04` and panic `$05`; linked intro missing |
 | `$9e` | [samasaDesertGate](../../external/oracles-disasm/object_code/seasons/interactions/samasaDesertGate.s) | `$00` | — | — | 0 | M | — |
 | `$9f` | [exclamationMark](../../external/oracles-disasm/object_code/common/interactions/exclamationMark.s) | — | — | — | 2 | R | Opening, helper and companion-hover exclamation `$00` |
@@ -275,7 +275,7 @@
 | `0:0c` | [M] `$8c:$00/v$00` flyingRooster |
 | `0:0d` | [M] `$6b:$03/v$00` miscellaneous1 |
 | `0:0f` | [M] `$6b:$21/v$00` miscellaneous1 |
-| `0:11` | [P] `$9c:$00/v$00` springBloomFlower |
+| `0:11` | [R] `$9c:$00/v$00` springBloomFlower |
 | `0:14` | [M] `$dc:$0e/v$00` miscPuzzles |
 | `0:15` | [M] `$dc:$0e/v$00` miscPuzzles |
 | `0:17` | [M] `$dc:$0e/v$00` miscPuzzles |
@@ -290,7 +290,7 @@
 | `0:26` | [M] `$dc:$0e/v$00` miscPuzzles |
 | `0:27` | [M] `$dc:$0e/v$00` miscPuzzles |
 | `0:2a` | [M] `$d0:$05/v$00` companionTutorial |
-| `0:2b` | [P] `$9c:$00/v$00` springBloomFlower |
+| `0:2b` | [R] `$9c:$00/v$00` springBloomFlower |
 | `0:2d` | [R] `$6b:$0a/v$00` miscellaneous1 |
 | `0:2e` | [M] `$1f:$02/v$00` specialWarp<br>[M] `$1f:$03/v$00` specialWarp |
 | `0:2f` | [M] `$ce:$06/v$00` businessScrub<br>[M] `$5f:$05/v$00` companionSpawner<br>[M] `$71:$06/v$00` companionScripts |
@@ -308,7 +308,7 @@
 | `0:4e` | [M] `$d0:$03/v$00` companionTutorial |
 | `0:4f` | [M] `$d0:$03/v$00` companionTutorial |
 | `0:52` | [M] `$6b:$06/v$00` miscellaneous1 |
-| `0:53` | [P] `$9c:$00/v$00` springBloomFlower |
+| `0:53` | [R] `$9c:$00/v$00` springBloomFlower |
 | `0:54` | [R] `$5f:$01/v$00` companionSpawner<br>[R] `$71:$03/v$00` companionScripts |
 | `0:56` | [M] `$6b:$11/v$00` miscellaneous1<br>[M] `$98:$00/v$00` woodenTunnel |
 | `0:5a` | [M] `$1f:$04/v$00` specialWarp (season mask `$04`) |
@@ -328,7 +328,7 @@
 | `0:74` | [R] `$d0:$00/v$00` companionTutorial |
 | `0:75` | [R] `$b6:$06/v$00` gashaSpot |
 | `0:77` | [M] `$c3:$00/v$00` zeldaKidnappedRoom |
-| `0:7c` | [P] `$9c:$00/v$00` springBloomFlower |
+| `0:7c` | [R] `$9c:$00/v$00` springBloomFlower |
 | `0:7f` | [R] `$1f:$00/v$00` specialWarp<br>[R] `$70:$01/v$00` holly |
 | `0:80` | [R] `$b6:$07/v$00` gashaSpot<br>[M] `$ce:$00/v$00` businessScrub |
 | `0:81` | [R] `$6b:$02/v$00` miscellaneous1 |
@@ -363,11 +363,11 @@
 | `0:c0` | [R] `$b6:$0c/v$00` gashaSpot |
 | `0:c2` | [M] `$d0:$02/v$00` companionTutorial<br>[M] `$d0:$05/v$00` companionTutorial |
 | `0:c5` | [R] `$3c:$80/v$00` miscNpcs<br>[R] `$3e:$10/v$00` miscBoyNpcs |
-| `0:c6` | [P] `$9c:$00/v$00` springBloomFlower<br>[R] `$3e:$20/v$00` miscBoyNpcs<br>[R] `$2d:$80/v$00` miscNpcs<br>[R] `$2d:$86/v$00` miscNpcs<br>[R] `$37:$81/v$00` miscNpcs<br>[R] `$80:$02/v$00` fickleOldMan<br>[R] `$9d:$05/v$00` impa<br>[R] `$2a:$0b/v$00` bird |
+| `0:c6` | [R] `$9c:$00/v$00` springBloomFlower<br>[R] `$3e:$20/v$00` miscBoyNpcs<br>[R] `$2d:$80/v$00` miscNpcs<br>[R] `$2d:$86/v$00` miscNpcs<br>[R] `$37:$81/v$00` miscNpcs<br>[R] `$80:$02/v$00` fickleOldMan<br>[R] `$9d:$05/v$00` impa<br>[R] `$2a:$0b/v$00` bird |
 | `0:c8` | [R] `$b6:$0f/v$00` gashaSpot |
 | `0:c9` | [M] `$59:$00/v$00` lostWoodsSword |
 | `0:cb` | [R] `$6c:$00/v$00` subrosiansHiding |
-| `0:cc` | [P] `$9c:$00/v$00` springBloomFlower |
+| `0:cc` | [R] `$9c:$00/v$00` springBloomFlower |
 | `0:cd` | [M] `$5e:$00/v$00` quicksand<br>[M] `$5e:$00/v$00` quicksand<br>[M] `$5e:$00/v$00` quicksand<br>[M] `$c7:$bc/v$00` createObjectAtEachTileindex |
 | `0:ce` | [M] `$5e:$00/v$00` quicksand<br>[M] `$5e:$00/v$00` quicksand<br>[M] `$5e:$00/v$00` quicksand |
 | `0:cf` | [M] `$5e:$00/v$00` quicksand<br>[M] `$5e:$00/v$00` quicksand |

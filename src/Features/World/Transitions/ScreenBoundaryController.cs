@@ -41,7 +41,7 @@ internal sealed class ScreenBoundaryController
         if (OracleAssetPack.GameFor(room.AssetRoot) != _state.Game)
             throw new ArgumentException("A screen boundary must use its selected game state and room.");
         if (_state.ReadField("wScrollMode") == 0) return;
-        if (player.DelaysOrdinaryScreenTransition)
+        if (player.DelaysOrdinaryScreenTransition && !AirborneTransition)
             Delay = 4;
 
         int requested = _state.ReadField("wScreenTransitionDirection");
@@ -72,6 +72,8 @@ internal sealed class ScreenBoundaryController
         if (direction != Vector2I.Zero) Request(direction);
     }
 
+    private bool AirborneTransition => (_state.ReadField("wLinkInAir") & 0x80) != 0;
+
     private bool CheckOrdinaryScreenBoundary(
         Player player, IPlayerScreenTransitionRoomEntity? owner,
         OracleRoomData room, Vector2I direction)
@@ -95,6 +97,9 @@ internal sealed class ScreenBoundaryController
         // angle, overworld boundary, and hazard checks.
         if (owner?.BypassesScreenTransitionInputGate == true)
             return true;
+        // screenTransitionState2 jumps straight to @startTransition on
+        // wLinkInAir bit 7, even with no direction held during a launch.
+        if (AirborneTransition) return true;
         if (player.RejectsOrdinaryScreenTransition ||
             (!player.ScreenTransitionTerrainMotion &&
              !player.IsMovingTowardScreenEdge(direction)))

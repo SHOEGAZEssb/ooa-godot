@@ -1,62 +1,150 @@
-
 namespace Oracles;
 
-// springBloomFlower.s states $01/$05-$07 are the boy's independent native consumer.
 internal sealed class SeasonsNpcSpringBloomRoomEntity : NpcCharacterRoomEntityAdapter,
-    IFixedRoomEntity, INativeInteractionRoomEntity, IRoomEntityLifetime
+    IFixedRoomEntity, INativeInteractionRoomEntity, IRoomEntityLifetime,
+    IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, IAlwaysUpdateDuringScreenTransitionRoomEntity
 {
+    internal const int SignalAddress = 0xccc3;
+    private const byte HoldMask = 0x83, LinkIndex = 0xd0, StandingAnimation = 0x10;
+    private const int ReleasePose = 6, Marker = 0xff;
     private readonly SeasonsGameplaySession _session;
     private readonly SeasonsTalkNpcDatabase _data;
-    private bool _initialized, _reportedLink;
-    private int _state;
+    internal int State { get; private set; }
     public bool Finished { get; private set; }
-    public bool NativeInitializationPending => !_initialized;
+    public bool NativeInitializationPending => State == 0 && !Finished;
+    public bool UpdatesDuringDialogue => State is 3 or 4;
+    public bool UpdatesDuringRoomEntityFreeze => UpdatesDuringDialogue;
+
     internal SeasonsNpcSpringBloomRoomEntity(SeasonsGameplaySession session, SeasonsTalkNpcDatabase data,
         NativeObjectInstruction source, OracleRoomData room)
-        : this(session,data,data.Create(source,room,session.World.SpritePalettes)) { }
+        : this(session, data, data.Create(source, room, session.World.SpritePalettes)) { }
+
     private SeasonsNpcSpringBloomRoomEntity(SeasonsGameplaySession session, SeasonsTalkNpcDatabase data, NpcCharacter npc)
-        : base(npc,npc.SetTransitionDrawOffset) { _session=session;_data=data; }
-    private void Animation(int index) => Entity.SetScriptAnimation(_data.Animation(0x9c,index));
-    public void UpdateFrame(RoomEntityFrame frame,ICollection<RoomEntitySpawn> spawns)
+        : base(npc, npc.SetTransitionDrawOffset) { _session = session; _data = data; }
+
+    private void Animation(int index) => Entity.SetScriptAnimation(_data.Animation(SeasonsInteractionId.SpringbloomFlower, index));
+    private void ShowBehind() => Entity.SetFixedDrawPriority(ObjectDrawPriority.FixedLowPriorityZIndex);
+    private bool Touching(Player player) =>
+        RoomEntityManager.ObjectCollisionZOverlaps(player.EnemyContactZ, 0, 7) &&
+        Player.EnemyCollisionOverlaps(player.EnemyContactPosition, Entity.ObjectCollisionBounds);
+
+    public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns) => Advance(frame.Player);
+    public void UpdateDuringScreenTransition(RoomEntityFrame frame)
     {
-        if(!_initialized)
+        if (UpdatesDuringRoomEntityFreeze) Advance(frame.Player);
+    }
+
+    private void Advance(Player player)
+    {
+        var memory = _session.Memory;
+        if (State == 0)
         {
-            _initialized=true;
-            if(_session.Memory.ReadField("wRoomStateModifier")!=0){Finished=true;Entity.SetActive(false);return;}
-            _state=1;Entity.SetScriptVisible(true);Entity.SetFixedDrawPriority(ObjectDrawPriority.FixedLowPriorityZIndex);
+            if (memory.ReadField("wRoomStateModifier") != 0)
+            {
+                Finished = true;
+                Entity.SetActive(false);
+                return;
+            }
+            State = 1;
+            Entity.SetScriptVisible(true);
+            ShowBehind();
         }
-        switch(_state)
+        if (State == 1)
         {
-            case 1:
-                if(_session.Memory.ReadWramByte(0xccc3)!=0){_state=5;Animation(1);return;}
-                if(!_reportedLink && frame.Player.OverlapsMinibossPortal(Entity.ObjectCollisionBounds))
+            if (memory.ReadWramByte(SignalAddress) != 0) State = 5;
+            else
+            {
+                if (memory.ReadField("wWarpsDisabled") != 0 ||
+                    (memory.ReadField("wLinkObjectIndex") & 1) != 0 || !Touching(player)) return;
+                State = 2;
+                memory.SetWramByte(SignalAddress, 2);
+            }
+            Animation(1);
+            return;
+        }
+
+        if (State == 3) memory.SetField("wcc50", StandingAnimation);
+        Entity.AdvanceAnimationUpdates(1);
+        int parameter = Entity.CurrentAnimationParameter;
+        switch (State)
+        {
+            case 2:
+                if (parameter == 0) return;
+                // springBloomFlower.s rechecks control and overlap only at the closing marker.
+                if (memory.ReadField("wLinkObjectIndex") != LinkIndex || player.ActiveTransformation != 0 ||
+                    !player.NativeObjectVulnerable || !player.NativeInteractionCollisionsEnabled || !Touching(player))
                 {
-                    // shortcut: Link launch stays inactive until native Link state $06 is bound.
-                    _reportedLink=true;
-                    GD.Print("springBloomFlower.s: INTERAC$9c Link-launch states $02-$04 require LINK_STATE$06; player activation remains unsupported.");
+                    ResetFlower();
+                    return;
                 }
+                State = 3;
+                player.ClearNativeItemParents();
+                player.DropHeldItemsForScript();
+                player.ResetLinkInvincibility();
+                _session.DisabledObjects = HoldMask;
+                memory.SetField("wWarpsDisabled", HoldMask);
+                player.RequestNativeState08Control(this);
+                ApplyPose(player, 0);
+                player.SetScriptedCoordinateHigh(true, (int)Entity.Position.X);
+                player.SetScriptedZHigh(0);
+                _session.Sound.PlaySound(SoundId.SndBombLand);
+                Animation(2);
+                return;
+            case 3:
+                if (parameter == 0) return;
+                ApplyPose(player, parameter == Marker ? ReleasePose : parameter + 1);
+                if (parameter != Marker) return;
+                _session.DisabledObjects = 0;
+                State = 4;
+                memory.SetField("wLinkForceState", Player.SpringLaunchState);
+                ShowBehind();
+                return;
+            case 4:
+            case 7:
+                if (parameter == Marker) ResetFlower();
                 return;
             case 5:
-                Entity.AdvanceAnimationUpdates(1);
-                if(Entity.CurrentAnimationParameter==0)return;
-                _session.Sound.PlaySound(SoundId.SndBombLand);_state=6;Animation(2);return;
-            case 6:
-                Entity.AdvanceAnimationUpdates(1);
-                int parameter=Entity.CurrentAnimationParameter;
-                if(parameter==0xff){_session.Memory.SetWramByte(0xccc3,0);_state=7;Entity.SetFixedDrawPriority(ObjectDrawPriority.FixedLowPriorityZIndex);return;}
-                _session.Memory.SetWramByte(0xccc3,(byte)parameter);
-                if(parameter>=2)Entity.SetFixedDrawPriority(ObjectDrawPriority.BehindLinkZIndex);
+                if (parameter == 0) return;
+                _session.Sound.PlaySound(SoundId.SndBombLand);
+                State = 6;
+                Animation(2);
                 return;
-            case 7:
-                Entity.AdvanceAnimationUpdates(1);
-                if(Entity.CurrentAnimationParameter!=0xff)return;
-                _state=1;_session.Memory.SetWramByte(0xccc3,0);Animation(0);return;
+            case 6:
+                if (parameter == Marker)
+                {
+                    Entity.ConsumeAnimationParameter();
+                    memory.SetWramByte(SignalAddress, 0);
+                    ShowBehind();
+                    State = 7;
+                    return;
+                }
+                memory.SetWramByte(SignalAddress, (byte)parameter);
+                if (parameter >= 2) Entity.SetFixedDrawPriority(ObjectDrawPriority.BehindLinkZIndex);
+                return;
         }
     }
+
+    private void ApplyPose(Player player, int pose)
+    {
+        // func_5cf2 consumes each animation parameter once, preserving Link.yl.
+        var poses = _data.NativeTable("spring-flower-poses");
+        int offset = pose * 2;
+        Entity.ConsumeAnimationParameter();
+        player.SetScriptedCoordinateHigh(false, (int)Entity.Position.Y + unchecked((sbyte)poses[offset]));
+        Entity.SetFixedDrawPriority(ObjectDrawPriority.FromVisible(poses[offset + 1]));
+    }
+
+    private void ResetFlower()
+    {
+        State = 1;
+        _session.Memory.SetWramByte(SignalAddress, 0);
+        ShowBehind();
+        Animation(0);
+    }
+
     public override ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)
     {
-        bool visible=_session.Memory.ReadField("wRoomStateModifier")==0;
-        Entity.SetScriptVisible(visible);
-        return visible?ScreenTransitionPresentation.Visible:ScreenTransitionPresentation.Hidden;
+        if (NativeInitializationPending) Advance(_session.Link);
+        return Finished ? ScreenTransitionPresentation.Hidden : ScreenTransitionPresentation.Visible;
     }
 }

@@ -207,6 +207,7 @@ public abstract class PlayerWorld
         ApplyLandedTileHit(player.PrecisePosition);
         _terrain.ApplyLedgeLandingPlacement(player);
     }
+    public bool IsSolidAtPosition(Vector2 position) => _rooms.CurrentRoom.IsSolid(position);
     public TerrainInfo GetTerrainAtPosition(Vector2 position) => _rooms.CurrentRoom.GetTerrainInfo(position);
     public int ActiveRoomGroup => _rooms.ActiveGroup;
     /// <summary>linkState01 checks wDisabledObjects mask $81 independently of other categories.</summary>

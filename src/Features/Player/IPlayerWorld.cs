@@ -157,6 +157,7 @@ public interface IPlayerWorld
     /// <summary>Samples Link's foot position, including native byte wrap.</summary>
     ActiveTerrainInfo GetActiveTerrain(Vector2 playerPosition);
     /// <summary>Uses the supplied object position without applying Link's foot offset.</summary>
+    bool IsSolidAtPosition(Vector2 position) => throw new NotSupportedException("Native object-position collision is not bound.");
     TerrainInfo GetTerrainAtPosition(Vector2 position) => throw new NotSupportedException("Native object-position terrain is not bound.");
     int ActiveRoomGroup => throw new NotSupportedException("Native active room group is not bound.");
     SideScrollTerrainState GetSideScrollTerrain(Vector2 playerPosition);

@@ -551,7 +551,8 @@ public partial class Player : Node2D
 		!TopDownDiving && !SideScrollDrowningCollisionsDisabled && !IsUsingHarp;
 	// checkLinkCollisionsEnabled has no Z test for an ordinary feather jump.
 	internal bool PatchCollisionsEnabled => !_enemyGrabCollisionDisabled && !IsDying && !GaleActive && !_world.PlayerContactDisabled &&
-		!ElectricShockActive && !NativeMovementSuppressed && _ledgeJumpState == LedgeJumpState.None && !TopDownDiving &&
+		!ElectricShockActive && !NativeMovementSuppressed && (_inventory.RuntimeState.ReadField("wLinkInAir") & 0x80) == 0 &&
+		_ledgeJumpState == LedgeJumpState.None && !TopDownDiving &&
 		!SideScrollDrowningCollisionsDisabled && !IsUsingHarp && !_braceletLiftCollisionsDisabled &&
 		_squishAnimation is not { State: > 0 } && !_instantRespawnCollisionDisabled;
 	// bombUpgradeFairy.s checks Link.zh==0 before checkLinkVulnerable.
@@ -634,7 +635,7 @@ public partial class Player : Node2D
 		NativeNormalStateForInteraction;
 	internal bool CompanionMountInterrupted => IsCarryingObject || _braceletLiftCollisionsDisabled ||
 		_deathAnimationActive || EnemyGrabActive || WallmasterGrabActive || _fallingInHole || _drowning && _topDownDrownPhase >= 2 ||
-		_getItemStatePhase >= 2 || _forcedRespawnPhase >= 2 || _forcedState08Phase >= 2;
+		_getItemStatePhase >= 2 || _forcedRespawnPhase >= 2 || _forcedState08Phase >= 2 || SpringLaunchActive;
 	internal bool CanAcceptShieldCollision =>
 		IsUsingShield && PatchCollisionsEnabled &&
 		!_braceletLiftCollisionsDisabled && !IsDying &&
@@ -1004,6 +1005,8 @@ public partial class Player : Node2D
 		_braceletActionPose = null;
 		_braceletLiftCollisionsDisabled = false;
 		CancelNativeForcedMovement();
+		if (SpringLaunchActive || _inventory.RuntimeState.ReadField("wLinkForceState") == SpringLaunchState)
+			EndSpringLaunch();
 		if (preserveSideScrollSwimming)
 		{
 			// finishScrollingTransition adjusts Link's coordinate bytes but
@@ -1477,6 +1480,7 @@ public partial class Player : Node2D
 		// parents. A selected edge remains $04 while a toggle owns cutscene02.
 		if(AdvanceNativeRespawnState())return;
 		if (AdvanceNativeForcedMovement()) return;
+		if (SpringLaunchActive) { AdvanceSpringLaunch(); return; }
 		if(_forcedState08Phase>=2){AdvanceState08Control();return;}
 		if (_world.RoomExitPending)
 		{

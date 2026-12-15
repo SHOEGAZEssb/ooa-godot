@@ -142,7 +142,7 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
                     _source with {Id=0x83,SubId=0,X=(_source.X-3)&255}));
                 WriteByte(0x76, (_session.Random.Next().Value & 0x3f) + 0x78);
             }
-            else if (_source.SubId >> 4 == 2 && _session.Memory.ReadField("wRoomStateModifier") == 0)
+            else if (IsRunningSpringBoy)
             { WriteByte(0x49,8); WriteByte(0x50,0x28); WriteByte(0x4b,0x62); WriteByte(0x4d,0x28); SetAnimation(6); }
             return false;
         }
@@ -196,7 +196,7 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
             { WriteByte(0x76,(_session.Random.Next().Value&0x3f)+0x78); WriteByte(0x45,0); SetAnimation(8); }
             Script?.AdvanceObjectUpdate(frame.Player); Entity.PushPlayerAwayAndUpdateDrawPriority(frame.Player); return true;
         }
-        if (_source.Id == 0x3e && _source.SubId >> 4 == 2 && _session.Memory.ReadField("wRoomStateModifier") == 0)
+        if (IsRunningSpringBoy)
         { UpdateSpringBoy(frame.Player); return true; }
         if (_source.Id == 0x3e && _source.SubId >> 4 == 1 && _selectedState >= 2)
         {
@@ -293,6 +293,11 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
         else {CreateBubble(1);count=(_session.Random.Next().Value&3)-2;if(count<0)return;count++;}
         for(int index=0;index<count;index++)if(!CreateBubble(0))return;
     }
+    // miscBoyNpcs.s var03_02 uses the generic script's collision radii to
+    // pause the runner. Link must be able to walk clear after he lands.
+    private bool IsRunningSpringBoy => _source.Id == 0x3e && _source.SubId >> 4 == 2 &&
+        _session.Memory.ReadField("wRoomStateModifier") == 0;
+
     private void UpdateSpringBoy(Player player)
     {
         int state=ReadByte(0x45);
@@ -317,8 +322,8 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
                 { Advance();WriteByte(0x76,6);WriteByte(0x49,8); }
                 Run(true);return;
             case 1:
-                if(_session.Memory.ReadWramByte(0xccc3)!=0)return;
-                _session.Memory.SetWramByte(0xccc3,1);Advance();return;
+                if(_session.Memory.ReadWramByte(SeasonsNpcSpringBloomRoomEntity.SignalAddress)!=0)return;
+                _session.Memory.SetWramByte(SeasonsNpcSpringBloomRoomEntity.SignalAddress,1);Advance();return;
             case 2:
                 if(!OracleObjectMath.UpdateSpeedZ(ref _z,ref _speedZ,0x20)){MoveBoy();break;}
                 Advance();WriteByte(0x76,0x28);
@@ -326,7 +331,7 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
             case 3:
                 if(Wait(0x76))return;Advance();SetAnimation(5);return;
             case 4:
-                int high=_session.Memory.ReadWramByte(0xccc3);_z=unchecked((short)((_z&255)|(high<<8)));
+                int high=_session.Memory.ReadWramByte(SeasonsNpcSpringBloomRoomEntity.SignalAddress);_z=unchecked((short)((_z&255)|(high<<8)));
                 if(high==0)
                 { Advance();_speedZ=-0x2c0;_z=unchecked((short)((_z&255)|0xf600));WriteByte(0x50,0x28);WriteByte(0x49,0);_session.Sound.PlaySound(SoundId.SndJump); }
                 break;
@@ -375,5 +380,5 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
         Entity.PushPlayerAwayAndUpdateDrawPriority(player);
     }
     public override bool BlocksLink(Vector2 center) =>
-        Entity is not KnowItAllBirdCharacter {Talking:true} && base.BlocksLink(center);
+        !IsRunningSpringBoy && Entity is not KnowItAllBirdCharacter {Talking:true} && base.BlocksLink(center);
 }

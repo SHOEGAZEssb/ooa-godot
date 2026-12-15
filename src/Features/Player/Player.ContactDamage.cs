@@ -81,7 +81,7 @@ public partial class Player
         {
             if (_deathPending || _deathAnimationActive || _getItemStatePhase >= 2 ||
                 _forcedRespawnPhase >= 2 || _forcedState08Phase >= 2 ||
-                _nativeForcedMovementSelected ||
+                _nativeForcedMovementSelected || SpringLaunchActive ||
                 _ledgeJumpState != LedgeJumpState.None || _squishAnimation is not null ||
                 RespawnWaiting || RespawnRecovering ||
                 _fallingInHole || _drowning && _topDownDrownPhase >= 2 ||

@@ -294,7 +294,7 @@ foreach($i in 0..1){
     $values=@($bytes[$tutorialTextAddress+2*$i],$bytes[$tutorialTextAddress+2*$i+1],$bytes[$tutorialFlagAddress+$i])
     $tables.Add("ricky-tutorial-$i`t$(($values | ForEach-Object {$_.ToString('x2')}) -join ',')`tcompanionTutorial.s:@tutorialTextToShow/@flagNumbers")
 }
-foreach($spec in @(@('companion-presets','interactionCode5f@presetCompanionData',24,0x5f),@('ball-speeds','table_7b59',8,0x83),@('bubble-speeds','partCode32@table_68b9',4,-1),@('piratian-counters','table_6c09',32,0x40),@('deku-companions','interactionCoded6@table_7f74',3,0xd6),@('maku-seed-sparkle-offsets','interactionCode93@table_5328',16,0x93),@('deku-full-counts','table_65cf',3,-1),@('old-man-rupee-values','oldMan_rupeeValues',8,-1))){
+foreach($spec in @(@('spring-flower-poses','table_5d08',16,0x9c),@('companion-presets','interactionCode5f@presetCompanionData',24,0x5f),@('ball-speeds','table_7b59',8,0x83),@('bubble-speeds','partCode32@table_68b9',4,-1),@('piratian-counters','table_6c09',32,0x40),@('deku-companions','interactionCoded6@table_7f74',3,0xd6),@('maku-seed-sparkle-offsets','interactionCode93@table_5328',16,0x93),@('deku-full-counts','table_65cf',3,-1),@('old-man-rupee-values','oldMan_rupeeValues',8,-1))){
     $address=if($spec[3] -ge 0){Npc-Symbol $spec[1] $spec[3]}else{$seasonsSymbols[$spec[1]]}
     if(!$address){throw "Missing Seasons native NPC table $($spec[1])."}
     $values=@($bytes[$address..($address+$spec[2]-1)] | ForEach-Object {$_.ToString('x2')})
