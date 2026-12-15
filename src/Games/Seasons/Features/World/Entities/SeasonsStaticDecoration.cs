@@ -51,10 +51,10 @@ internal sealed class SeasonsStaticDecoration : NativeNpcRoomEntity, IAlwaysUpda
     }
     protected override bool UpdateNativeNpc(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
     {
-        // miscStatusObjects.s @subid0 shortens only a fresh frame, before the decrement.
+        // getThisRoomFlags already sees the destination while the outgoing blades still animate.
         const int slowFrame = 0x10, fastFrame = 2;
         if (Npc.Record.SubId == Windmill && Npc.CurrentAnimationCounter == slowFrame &&
-            _session.Save.HasRoomFlag(Npc.Record.Group, Npc.Record.Room, OracleSaveData.RoomFlag40))
+            _session.Save.HasRoomFlag(_session.Rooms.ActiveGroup, _session.RoomId, OracleSaveData.RoomFlag40))
             Npc.SetAnimationCounter(fastFrame);
         Npc.AdvanceAnimationUpdates(1);
         if (Npc.Record.SubId == FountainSpray)

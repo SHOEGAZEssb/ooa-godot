@@ -9,7 +9,7 @@ public sealed partial class ValidationRoot
 
     private void ReplayWindmill(bool batched)
     {
-        const byte group = 0, room = 0xda, traded = 0x40, grease = 0x0a, phonograph = 0x0b;
+        const byte group = 0, room = 0xda, south = 0xea, traded = 0x40, grease = 0x0a, phonograph = 0x0b;
         const int roomFlags = 0xc7da, tradeFlags = 0xc69a, tradeMask = 2, tradeItem = 0xc6bc;
         const int activeGroup = 0xcc49, activeRoom = 0xcc4c, scrollMode = 0xcd00, linkedGame = 0xcc01;
         const int disabled = 0xcca4, menu = 0xcc02, textActive = 0xcba0, textIndex = 0xcba2, textOffset = 0x400, option = 0xcba5;
@@ -42,6 +42,7 @@ public sealed partial class ValidationRoot
             Talk(request);
             Step(settle);
             FailIf(s.DisabledObjects != 0 || s.Inventory.ObtainedTradeItem != null, "$58 missing-grease branch did not release Link.");
+            ScrollOut(destinationFast: true);
             s.Inventory.GiveTreasure(TreasureId.TradeItem, grease);
             Enter();
             Talk(request);
@@ -58,6 +59,7 @@ public sealed partial class ValidationRoot
                 "$58 expected Phonograph, room flag $40 and restored input.");
             Talk(repeat);
             Step(settle);
+            ScrollOut(destinationFast: false);
             ScrollIn();
             Enter(fromBelow: true);
             Talk(repeat);
@@ -92,7 +94,7 @@ public sealed partial class ValidationRoot
             void ScrollIn()
             {
                 // Leave the outgoing slots empty so the incoming stream starts at $d240.
-                const int south = 0xea, scrolling = 8;
+                const int scrolling = 8;
                 s.LoadRoom(south, 0, spawn: false);
                 s.Link.WarpTo(new(40, 6));
                 s.Link.Face(Vector2I.Up);
@@ -101,6 +103,67 @@ public sealed partial class ValidationRoot
                 LoadStream(0, scrolling);
                 Step(s.Transitions.ScrollTotalFrames, scrolling: true);
                 FailIf(s.Scrolling, "$da windmill scroll did not finish.");
+            }
+
+            void ScrollOut(bool destinationFast)
+            {
+                const int southFlags = 0xc7ea, linkY = 0xd00a, boundaryX = 0xcd0c, boundaryY = 0xcd0d;
+                const int edgeX = 40, edgeY = 121, maxX = 154, down = 0x80, direction = 0xcd02;
+                const int phase = 0xcd04, done = 2, normal = 1, freshFrame = 16, tunnelTile = 0x74, collisions = 0xce00;
+                var windmill = (SeasonsStaticDecoration)slots.Resolve(millSlot)!;
+                var graphics = new ScreenTransitionGraphicsDatabase(s.Rooms.AssetRoot);
+                int Unique(OracleRoomData data) => graphics.ForTileset(data.TilesetId, data.TilesetStateModifier).Unique |
+                    (data.LoadsUniqueGraphicsAfterScroll ? 0x80 : 0);
+                int outgoing = Unique(s.Room);
+                string at = $"Seasons $da -> $ea windmill, destination $40={destinationFast}";
+                // retain the actual pre/post-trade actors. Stage only the opposite destination flag and edge position.
+                s.Save.SetRoomFlag(group, south, traded, destinationFast);
+                rom.SetNativeByte(southFlags, (byte)((rom.ReadNativeByte(southFlags) & ~traded) | (destinationFast ? traded : 0)));
+                s.Link.WarpTo(new(edgeX, edgeY));
+                rom.Word(linkX, edgeX << 8);
+                rom.Word(linkY, edgeY << 8);
+                rom[boundaryX] = maxX;
+                rom[boundaryY] = edgeY;
+                // make the edge update load a fresh frame, so the first scroll pass samples the new flag.
+                for (int wait = 0; wait < freshFrame && rom[mill + animation] != 1; wait++) Step();
+                app.Step(1, Vector2.Down);
+                rom.UpdateLinkItems(s.FrameCounter, down, interactions: true);
+                rom.AdvanceScreenBoundary();
+                rom.SelectNextActiveRoom();
+                FailIf(!s.Transitions.ScrollActive || s.Room.Id != south || rom.ReadNativeByte(activeRoom) != south ||
+                    (rom.ReadNativeByte(roomFlags) & traded) == (rom.ReadNativeByte(southFlags) & traded) ||
+                    rom[mill + animation] != freshFrame || windmill.Npc.CurrentAnimationCounter != freshFrame,
+                    $"{at} expected opposite room flags and a fresh frame at the crossing.");
+                var scroll = new ScrollRom(false, rom[direction], rom.Word(linkX), rom.Word(linkY),
+                    Unique(s.Room), outgoing, OracleGame.Seasons);
+                rom.BeginScroll();
+                rom.ParseObjectAddress(NativeObjectStreamDatabase.For(s.Rooms.AssetRoot).Root(group, south));
+                int update = 0;
+                app.Step(s.Transitions.ScrollTotalFrames, Vector2.Zero, batched: batched, afterUpdate: () =>
+                {
+                    update++;
+                    rom.AdvanceInteractions(s.FrameCounter);
+                    scroll.Update();
+                    FailIf(s.Transitions.ScrollActive != (scroll[phase] != done), $"{at} scroll phase on update {update}.");
+                    if (scroll[phase] == done)
+                    {
+                        rom.FinishScroll();
+                        return;
+                    }
+                    var npc = windmill.Npc;
+                    FailIf(!s.Entities.IsOutgoingEntity(windmill) || slots.Resolve(millSlot) != windmill ||
+                        !npc.Visible || update == 1 && (npc.Position + npc.TransitionDrawOffset).Y < 0 ||
+                        npc.CurrentAnimationCounter != rom[mill + animation],
+                        $"{at} update {update} blade counter {npc.CurrentAnimationCounter}/ROM {rom[mill + animation]}.");
+                    Pixels(windmill, mill, blades);
+                });
+                FailIf(s.Scrolling || !windmill.Finished || rom[mill + enabled] != 0, $"{at} outgoing blades survived arrival.");
+                rom.SetNativeByte(scrollMode, normal);
+                app.Step(1, Vector2.Zero);
+                rom.AdvanceInteractions(s.FrameCounter);
+                var tile = OracleRoomData.MetatileCenter(tunnelTile);
+                FailIf(slots.Resolve(millSlot) == windmill || s.Room.GetTerrainInfo(tile).Collision != rom[collisions + tunnelTile],
+                    $"{at} first normal $ea update retained the blades or missed the tunnel collision.");
             }
 
             void LoadStream(byte linkFlag, byte mode)

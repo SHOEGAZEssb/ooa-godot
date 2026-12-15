@@ -222,6 +222,7 @@ internal sealed class BraceletRom
         _rom.Call(0xc300, bank: 0);
         return (_rom[0xc212], _rom[0xc210], _rom[0xc211]);
     }
+    internal void SelectNextActiveRoom() => _rom.Call(_game == OracleGame.Ages ? 0x5f45 : 0x5d8b, bank: 1);
     internal void BeginScroll()
     {
         _rom.Call(_game == OracleGame.Ages ? 0x49d7 : 0x4964,bank:1);
