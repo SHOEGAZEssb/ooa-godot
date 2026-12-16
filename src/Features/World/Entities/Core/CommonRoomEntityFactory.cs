@@ -9,6 +9,8 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
 {
     private string AssetRoot => owner.AssetRoot;
     private SwordBeamDatabase? _swordBeam;
+    private BraceletDatabase? _bracelet;
+    private BombDatabase? _bomb;
     private BreakableTileDatabase? _breakables;
     private PincerBehaviorProfile? _pincer;
     private ZoraFireDatabase? _zoraFire;
@@ -567,6 +569,8 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
             trap.Initialize(EnemyDefinitionDatabase.For(AssetRoot).Get(source.Id, source.SubId), room, position, owner.Random);
             return new GiantBladeTrapRoomEntity(trap, handler.CombatSource(source, killableEnemyIndex), owner.OnSoundRequested);
         }
+        if (handler.Handler == EnemyHandlerKind.SpinyBeetle)
+            return CreateSpinyBeetle(source, room, position, instance, handler.CombatSource(source, killableEnemyIndex));
         if (handler.Handler==EnemyHandlerKind.HardhatBeetle && source.Id==EnemyId.HardhatBeetle)
         {
             var beetle=new HardhatBeetleCharacter {Name=$"HardhatBeetle_{source.Order}_{instance}",ZIndex=ObjectDrawPriority.BehindLinkZIndex};
@@ -930,6 +934,24 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
         puff.Initialize(AssetRoot, spawn.Position, spawn.Sound, spawn.Flickers, owner.OnSoundRequested,
             spawn.ZHigh, spawn.AlwaysUpdates);
         return new StationaryDebrisRoomEntity(puff);
+    }
+
+    private SpinyBeetleRoomEntity CreateSpinyBeetle(RoomObjectRecord source, OracleRoomData room,
+        Vector2 position, int instance, EnemyCombatSourceDescriptor combatSource)
+    {
+        var record = EnemyDefinitionDatabase.For(AssetRoot).Get(source.Id, source.SubId);
+        var bracelet = (_bracelet ??= new(AssetRoot)).Data;
+        var bomb = (_bomb ??= new(AssetRoot)).Data;
+        var beetle = new SpinyBeetleCharacter
+        {
+            Name = $"SpinyBeetle_{source.SubId:x2}_{source.Order}_{instance}",
+            ZIndex = ObjectDrawPriority.FixedLowPriorityZIndex
+        };
+        beetle.Initialize(record, room, position, owner.Random,
+            parent => owner.TryAllocateEnemy(_ => new SpinyBeetleCoverRoomEntity(
+                new SpinyBeetleCoverCharacter(parent, owner.Random, room, bracelet, bomb, owner.ApplyThrownObjectHit),
+                owner.OnSoundRequested, () => owner.PartSlotAvailable)) is not null);
+        return new SpinyBeetleRoomEntity(beetle, combatSource, owner.OnSoundRequested);
     }
 
     private IRoomEntity CreateBomb(BombSpawn spawn, OracleRoomData room)

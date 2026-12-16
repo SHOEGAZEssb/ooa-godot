@@ -13,7 +13,8 @@ public sealed partial class ValidationRoot
                 (0, 0x77, 0, 4), (0, 0x69, 1, 3), (0, 0x69, 3, 0), (0, 0x76, 0, 2), (0, 0xeb, 0, 2), (0, 0xe0, 0, 1),
                 (0, 0xa2, 1, 8), (0, 0xa2, 3, 3), (0, 0x26, 0, 4), (0, 0xb3, 0, 3),
                 (0, 0xc0, 0, 1), (0, 0xc1, 0, 2), (0, 0xc2, 0, 1), (0, 0x41, 0, 3), (0, 0x41, 1, 0),
-                (1, 0x68, 0, 2), (5, 0xb7, 0, 4), (5, 0xbb, 0, 4),
+                (0, 0x68, 0, 3), (0, 0x62, 0, 1),
+                (1, 0x68, 0, 2), (5, 0xb7, 0, 5), (5, 0xbb, 0, 4),
                 (0, 0xc5, 0, 2), (0, 0xc5, 1, 2), (0, 0xc5, 2, 2), (0, 0xd6, 2, 3), (0, 0xd6, 3, 3) })
             {
                 s.Entities.ClearRecentEnemyDefeats();
@@ -54,7 +55,9 @@ public sealed partial class ValidationRoot
                         0x3a => actor is WaterTektiteCharacter,
                         0x45 => actor is PincerCharacter,
                         0x53 => actor is DragonflyCharacter { InitializationPending: true, Visible: false },
-                        0x1b when actor is null => false,
+                        0x1b => actor is SpinyBeetleCharacter { InitializationPending: true } beetle &&
+                            beetle.Record.SubId == native[at + 2],
+                        0x3e => actor is PeahatCharacter,
                         _ => throw new InvalidOperationException($"{where}: unexpected ENEMY ${native[at + 1]:x2} or actor {actor}.")
                     };
                     if (!implemented) continue;

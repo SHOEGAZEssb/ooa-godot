@@ -3,13 +3,19 @@ namespace Oracles;
 
 internal sealed class SpinyBeetleRoomEntity
     : CombatEnemyRoomEntityAdapter<SpinyBeetleCharacter>,
-        IFixedRoomEntity, IBraceletInteractableRoomEntity
+        IFixedRoomEntity, IScreenTransitionPreloadRoomEntity
 {
     private readonly Action<int> _soundRequested;
     // spinyBeetle.s uses ENEMY_BEAMOS's active-collision mask under a rock.
-    public override int DimitriCollisionType => Entity.CoverProtects && Entity.Record.SubId >= 2 ? 0x16 : base.DimitriCollisionType;
+    public override int DimitriCollisionType => Entity.ProtectedByRock ? EnemyId.Beamos : base.DimitriCollisionType;
     protected override int GaleCollisionMode => Entity.CoverProtects
-        ? Entity.Record.SubId < 2 ? EnemyCollisionMode.Bush : EnemyCollisionMode.Rock : base.GaleCollisionMode;
+        ? Entity.CoverData.Mode : base.GaleCollisionMode;
+
+    public ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)
+    {
+        Entity.InitializeState();
+        return ScreenTransitionPresentation.Visible;
+    }
 
     public SpinyBeetleRoomEntity(
         SpinyBeetleCharacter beetle,
@@ -24,7 +30,7 @@ internal sealed class SpinyBeetleRoomEntity
                 beetle.Record.DamageQuarters,
                 beetle.TakeSwordHit,
                 beetle.TakeBurnHit,
-                beetle.ApplyAcceptedSwordResponse,
+                beetle.ApplySwordKnockback,
                 soundRequested,
                 acceptedHitSound: 0))
     {
@@ -36,7 +42,7 @@ internal sealed class SpinyBeetleRoomEntity
     public void UpdateFrame(
         RoomEntityFrame frame,
         ICollection<RoomEntitySpawn> spawns) =>
-        Entity.UpdateFrame(frame.Player, spawns);
+        Entity.UpdateFrame(frame.Player);
 
     public override void HandleLinkContact(Player player)
     {
@@ -64,31 +70,6 @@ internal sealed class SpinyBeetleRoomEntity
             CancelSeedBurn();
         if (hit && !struckCover)
             _soundRequested(SoundId.SndDamageEnemy);
-        SpawnCoverDebris(spawns);
         return hit;
-    }
-
-    public override void CompleteSeedBurn(
-        ICollection<RoomEntitySpawn> spawns)
-    {
-        base.CompleteSeedBurn(spawns);
-        SpawnCoverDebris(spawns);
-    }
-
-    public bool TryUseBracelet(
-        Player player,
-        Vector2I releaseDirection)
-    {
-        if (Entity.UsesNativeCover) return false;
-        bool used = Entity.TryUseBracelet(player, releaseDirection);
-        if (used && Entity.CoverHeld && SeedBurning)
-            CancelSeedBurn();
-        return used;
-    }
-
-    private void SpawnCoverDebris(ICollection<RoomEntitySpawn> spawns)
-    {
-        if (Entity.TakeCoverDebris(out Vector2 position))
-            spawns.Add(new GrassDebrisSpawn(position));
     }
 }

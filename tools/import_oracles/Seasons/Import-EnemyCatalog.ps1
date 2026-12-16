@@ -41,7 +41,7 @@ try {
         if (($mode -band 0x7f) -ge 0x73) { throw "Seasons enemy `$$($id.ToString('x2')) collision mode is outside objectCollisionTable." }
         $definition = $definitions[$id]
         $source = "$($definition.Source);data/enemyCodeTable.s:enemyCodeTable+`$$((2 * $id).ToString('x4'))->${target};data/seasons/enemyData.s:enemyData+`$$((4 * $id).ToString('x4'))"
-        $subids = switch ($id) { 0x45 { @(0..4) }; 0x30 { @(0,1) }; 0x2a { @(2,3) }; 0x50 { @(0,1) }; 0x78 { @(0,1,2,3) }; 0x35 { @(0,1,2) }; 0x70 { @(0,1) }; 0x0e { @(0,1,2,3,5) }; 0x0c { @(0,1,2) }; 0x20 { @(0,1) }; 0x22 { @(0,1) }; 0x09 { @(0,1,2,3) }; 0x10 { @(0,1,2,3) }; 0x17 { @(0,1,2) }; 0x34 { @(0,1) }; 0x4a { @(0,1) }; 0x32 { @(0,1) }; 0x53 { @(0,2) }; 0x51 { @(0,1,2,3) }; 0x2d { @(0,2,3) }; default { @(0) } }
+        $subids = switch ($id) { 0x1b { @(0,1,3) }; 0x45 { @(0..4) }; 0x30 { @(0,1) }; 0x2a { @(2,3) }; 0x50 { @(0,1) }; 0x78 { @(0,1,2,3) }; 0x35 { @(0,1,2) }; 0x70 { @(0,1) }; 0x0e { @(0,1,2,3,5) }; 0x0c { @(0,1,2) }; 0x20 { @(0,1) }; 0x22 { @(0,1) }; 0x09 { @(0,1,2,3) }; 0x10 { @(0,1,2,3) }; 0x17 { @(0,1,2) }; 0x34 { @(0,1) }; 0x4a { @(0,1) }; 0x32 { @(0,1) }; 0x53 { @(0,2) }; 0x51 { @(0,1,2,3) }; 0x2d { @(0,2,3) }; default { @(0) } }
         foreach ($subid in $subids) {
             $handler = switch ($id) {
                 0x24 { 'like-like' }
@@ -49,6 +49,7 @@ try {
                 0x37 { 'butterfly' }
                 0x53 { 'dragonfly' }
                 0x14 { 'spiked-beetle' }
+                0x1b { 'spiny-beetle' }
                 0x19 { 'whisp' }
                 0x3e { 'peahat' }
                 0x4e { 'arm-mimic' }

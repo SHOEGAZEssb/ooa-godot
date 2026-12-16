@@ -2697,22 +2697,6 @@ if ($spinyBeetleCodeSource -notmatch
 Add-EnemyBehaviorProfile 'spiny-beetle' 'state-profile' `
     @(0x23, 3, 0x0c, 0x38, 30, 60, 6, 40, 0x20, -4) `
     'object_code/common/enemies/spinyBeetle.s:state-entry-operands'
-if ($bushOrRockCodeSource -notmatch '(?ms)^@collisionAndTileData:.*?ENEMYCOLLISION_BUSH, TILEINDEX_OVERWORLD_BUSH_1.*?ENEMYCOLLISION_BUSH, TILEINDEX_DUNGEON_BUSH.*?ENEMYCOLLISION_ROCK, TILEINDEX_DUNGEON_POT.*?ENEMYCOLLISION_ROCK, TILEINDEX_OVERWORLD_ROCK') {
-    throw 'bushOrRock.s: cover collision/tile variants changed.'
-}
-Add-EnemyBehaviorProfile 'spiny-beetle' 'cover-tiles' @(0xc5,0x20,0x10,0xc0) `
-    'object_code/common/enemies/bushOrRock.s:@collisionAndTileData;constants/common/tileIndices.s'
-$coverDefinition = Get-EnemyDefinition 0x58 0
-Add-EnemyBehaviorProfile 'spiny-beetle' 'cover-attributes' @(0x58,$coverDefinition.Health,$coverDefinition.RadiusY,$coverDefinition.RadiusX,$coverDefinition.Damage,$coverDefinition.RawDamage) `
-    'data/ages/enemyData.s:enemyData+$0160'
-foreach ($mode in @(0x40,0x52)) {
-    Add-EnemyBehaviorProfile 'spiny-beetle' "cover-effects-$($mode.ToString('x2'))" `
-        @(0..31 | ForEach-Object { $enemyCollisionTableValues[$mode * 32 + $_] }) `
-        "data/ages/objectCollisionTable.s:objectCollisionTable+$((32 * $mode).ToString('x4'))"
-}
-$coverActiveBits = ($seedActiveRows[0x58].Operands -join '').Replace('%','')
-Add-EnemyBehaviorProfile 'spiny-beetle' 'cover-active-collisions' @($coverActiveBits.ToCharArray() | ForEach-Object { [int]::Parse([string]$_) }) `
-    'data/ages/enemyActiveCollisions.s:enemyActiveCollisions+$0160'
 
 $wallmasterCodeSource = Read-ImportText (
     Join-Path $Disassembly 'object_code\common\enemies\wallmaster.s')
@@ -3423,8 +3407,8 @@ $beamBits = ((@(Read-AssemblyMacroInvocations (Join-Path $Disassembly 'data/ages
 if ($beamBits -notmatch '^[01]{32}$') { throw 'PART$1b active mask malformed.' }
 Add-EnemyBehaviorProfile 'lynel-beam' 'active-collisions' @($beamBits.ToCharArray() | ForEach-Object {[int]::Parse([string]$_)}) 'data/ages/partActiveCollisions.s:PART$1b'
 Add-EnemyBehaviorProfile 'lynel-beam' 'effects' @(0..31 | ForEach-Object {$enemyCollisionTableValues[0x6f*32+$_]}) 'data/ages/objectCollisionTable.s:mode$6f'
-if ($enemyBehaviorRows.Count -ne 2641) {
-    throw "Expected 2640 enemy behavior-table rows, got " +
+if ($enemyBehaviorRows.Count -ne 2535) {
+    throw "Expected 2534 enemy behavior-table rows, got " +
         "$($enemyBehaviorRows.Count - 1)."
 }
 Write-GeneratedTable(

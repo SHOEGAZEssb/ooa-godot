@@ -2,21 +2,16 @@
 namespace Oracles;
 
 /// <summary>
-/// ENEMY_SPINY_BEETLE $1b:$01 and its uncounted ENEMY_BUSH_OR_ROCK child.
-/// The child mimics dungeon metatile $20, protects the hidden parent, and can
-/// be destroyed or lifted before the exposed Beetle enters its random walk.
+/// ENEMY_SPINY_BEETLE $1b waits under a bush or rock and charges when Link lines up.
 /// </summary>
 internal partial class SpinyBeetleCharacter : EnemyCharacter
 {
     internal override bool InitializationPending => _state == SpinyBeetleState.Uninitialized;
-    private SpinyBeetleBehaviorProfile? _behaviorSourceCache;
-    private SpinyBeetleBehaviorProfile _behavior => _behaviorSourceCache ??= EnemyBehaviorTables.For(AssetRoot).SpinyBeetle;
+    private static SpinyBeetleBehaviorProfile Behavior => CommonEnemyMotion.Shared.SpinyBeetle;
+    internal SpinyBeetleCoverData CoverData { get; private set; }
     private OracleRandom _random = null!;
     private OracleRoomData _room = null!;
     private EnemyTerrainMovement _movement = null!;
-    private BraceletDatabaseRecord _bracelet;
-    private BombRecord _throwing = null!;
-    private Action<Rect2, int, int, int> _applyThrownObjectHit = null!;
     private Texture2D _coverTexture = null!;
     private SpinyBeetleState _state;
     private int _counter1;
@@ -24,18 +19,10 @@ internal partial class SpinyBeetleCharacter : EnemyCharacter
     private int _angle;
     private bool _parentVisible;
     private bool _coverProtects;
-    private bool _coverVisualActive;
-    private bool _coverHeld;
-    private bool _coverThrown;
     private bool _linkContactPending;
-    private bool _coverDebrisPending;
-    private bool _swordRemovedCover;
-    private Vector2 _coverDrawOffset;
-    private CarriedObjectMotion _coverMotion;
-    private Func<SpinyBeetleCharacter, bool>? _createCover;
-    internal bool UsesNativeCover => Record.SubId is 0 or 3;
+    private Func<SpinyBeetleCharacter, bool> _createCover = null!;
     internal Texture2D CoverTexture => _coverTexture;
-    internal int CoverZ => _coverHeld || _coverThrown ? _coverMotion.ZFixed >> 8 : (int)_coverDrawOffset.Y;
+    internal int CoverZ => _state == SpinyBeetleState.CoveredCharging ? Behavior.ChargeCoverZ : 0;
 
     internal ImportedEnemyDefinition Record { get; private set; }
     internal SpinyBeetleState State => _state;
@@ -43,36 +30,15 @@ internal partial class SpinyBeetleCharacter : EnemyCharacter
     internal int Angle => _angle;
     internal bool ParentVisible => _parentVisible;
     internal bool CoverProtects => _coverProtects;
-    internal bool CoverVisualActive => _coverVisualActive;
-    internal bool CoverHeld => _coverHeld;
-    internal bool CoverThrown => _coverThrown;
-    internal Vector2I CoverThrowDirection => _coverMotion.Direction;
-    internal Vector2 CoverDrawOffset => _coverDrawOffset;
     internal ulong CoverTextureHash =>
         OracleGraphicsCache.PixelHash(_coverTexture.GetImage());
-
-    public override Rect2 CollisionBounds
-    {
-        get
-        {
-            if (!_coverProtects || UsesNativeCover)
-                return base.CollisionBounds;
-            int radius = Record.RadiusX;
-            return new Rect2(
-                Position - Vector2.One * radius,
-                Vector2.One * radius * 2);
-        }
-    }
 
     internal void Initialize(
         ImportedEnemyDefinition record,
         OracleRoomData room,
         Vector2 position,
         OracleRandom random,
-        BraceletDatabaseRecord bracelet,
-        BombRecord throwing,
-        Action<Rect2, int, int, int> applyThrownObjectHit,
-        Func<SpinyBeetleCharacter, bool>? createCover = null)
+        Func<SpinyBeetleCharacter, bool> createCover)
     {
         AssetRoot = record.AssetRoot;
         Record = record;
@@ -82,19 +48,14 @@ internal partial class SpinyBeetleCharacter : EnemyCharacter
         _room = room;
         _random = random;
         _movement = new EnemyTerrainMovement(this, room);
-        _bracelet = bracelet;
-        _throwing = throwing;
-        _coverMotion = new CarriedObjectMotion(position);
-        _applyThrownObjectHit = applyThrownObjectHit;
         _createCover = createCover;
-        _coverTexture = room.BuildMimickedMetatileTexture(
-            (byte)EnemyBehaviorTables.For(AssetRoot).SpinyCoverTiles[record.SubId].Value);
+        CoverData = SpinyBeetleCoverData.For(AssetRoot, record.SubId);
+        _coverTexture = room.BuildMimickedMetatileTexture(CoverData.Tile);
         _coverProtects = true;
-        _coverVisualActive = true;
         _parentVisible = false;
         SetCollisionRadii(
-            _behavior.CoveredCollisionRadius,
-            _behavior.CoveredCollisionRadius);
+            Behavior.CoveredCollisionRadius,
+            Behavior.CoveredCollisionRadius);
         ConfigureSwordKnockback(
             room,
             EnemyKnockbackMotion.Terrain,
@@ -102,29 +63,25 @@ internal partial class SpinyBeetleCharacter : EnemyCharacter
         QueueRedraw();
     }
 
-    internal void UpdateFrame(
-        Player player,
-        ICollection<RoomEntitySpawn> spawns)
+    internal void InitializeState()
     {
-        if (IsDead)
-            return;
+        if (!InitializationPending) return;
+        // enemyStandardUpdate repeats while state 0 retries its child allocation.
+        _random.Next();
+        if (!_createCover(this)) return;
+        _state = SpinyBeetleState.CoveredWaiting;
+    }
 
-        // the bush/rock child remains independently active while its parent
-        // is recoiling, matching the two-object source implementation.
-        if (!UsesNativeCover) UpdateCover(player, spawns);
-        if (BeginFrame())
+    internal void UpdateFrame(Player player)
+    {
+        if (IsDead || BeginFrame())
             return;
         if (CheckHazards())
             return;
 
-        if (_state == SpinyBeetleState.Uninitialized)
+        if (InitializationPending)
         {
-            if (UsesNativeCover)
-            {
-                _random.Next(); // enemyStandardUpdate repeats while state0 retries its child allocation.
-                if (_createCover is null || !_createCover(this)) return;
-            }
-            _state = SpinyBeetleState.CoveredWaiting;
+            InitializeState();
             return;
         }
         if (!_coverProtects &&
@@ -161,7 +118,7 @@ internal partial class SpinyBeetleCharacter : EnemyCharacter
                 if (--_counter1 == 0 ||
                     !_movement.MoveUsingAdjacentWalls(
                         _angle,
-                        _behavior.SpeedRaw,
+                        Behavior.SpeedRaw,
                         allowHoles: false,
                         topDown: true))
                 {
@@ -184,14 +141,14 @@ internal partial class SpinyBeetleCharacter : EnemyCharacter
             case SpinyBeetleState.ExposedWandering:
                 if (--_counter1 == 0)
                 {
-                    _counter1 = _behavior.WanderCounter;
+                    _counter1 = Behavior.WanderCounter;
                     _angle = _random.Next().Value & 0x1c;
                 }
                 else
                 {
                     _movement.MoveUsingAdjacentWalls(
                         _angle,
-                        _behavior.SpeedRaw,
+                        Behavior.SpeedRaw,
                         allowHoles: false,
                         topDown: false);
                 }
@@ -210,232 +167,51 @@ internal partial class SpinyBeetleCharacter : EnemyCharacter
         }
     }
 
-    internal override bool TakeSwordHit(Vector2 sourcePosition, int damage)
-    {
-        if (UsesNativeCover && Record.SubId >= 2 && _coverProtects) return false;
-        if (!UsesNativeCover && _coverProtects && _coverVisualActive)
-        {
-            RemoveProtectiveCover(createDebris: true);
-            _swordRemovedCover = true;
-            return true;
-        }
-        return base.TakeSwordHit(sourcePosition, damage);
-    }
+    internal override bool TakeSwordHit(Vector2 sourcePosition, int damage) =>
+        !ProtectedByRock && base.TakeSwordHit(sourcePosition, damage);
 
-    internal override bool TakeBurnHit(int damage)
-    {
-        if (UsesNativeCover && Record.SubId >= 2 && _coverProtects) return false;
-        if (!UsesNativeCover && _coverProtects && _coverVisualActive)
-        {
-            RemoveProtectiveCover(createDebris: true);
-            return true;
-        }
-        return base.TakeBurnHit(damage);
-    }
+    internal override bool TakeBurnHit(int damage) =>
+        !ProtectedByRock && base.TakeBurnHit(damage);
 
-    internal bool TakeCoverDebris(out Vector2 position)
-    {
-        if (!_coverDebrisPending)
-        {
-            position = default;
-            return false;
-        }
-        _coverDebrisPending = false;
-        position = Position;
-        return true;
-    }
-
-    internal void ApplyAcceptedSwordResponse(
-        Vector2 sourcePosition,
-        EnemyKnockbackStrength strength)
-    {
-        if (_swordRemovedCover)
-        {
-            _swordRemovedCover = false;
-            return;
-        }
-        ApplySwordKnockback(sourcePosition, strength);
-    }
-
-    internal bool TryUseBracelet(
-        Player player,
-        Vector2I releaseDirection)
-    {
-        if (_coverHeld)
-        {
-            ThrowCover(player, releaseDirection);
-            return true;
-        }
-        if (!_coverProtects || !_coverVisualActive || _coverThrown ||
-            player.IsCarryingObject || player.CutsceneControlled)
-        {
-            return false;
-        }
-
-        Vector2 point =
-            player.Position + (Vector2)player.FacingVector * 6.0f;
-        Vector2 delta = Position - point;
-        if (Mathf.Abs(delta.X) >= 13 || Mathf.Abs(delta.Y) >= 13)
-            return false;
-
-        _coverHeld = true;
-        _coverProtects = false;
-        _parentVisible = true;
-        player.BeginCarriedObjectPose();
-        UpdateHeldCover(player);
-        QueueRedraw();
-        return true;
-    }
+    internal bool ProtectedByRock => _coverProtects && Record.SubId >= 2;
 
     public override void _Draw()
     {
-        if (IsDead || !Visible)
-            return;
-        if (_parentVisible)
+        if (!IsDead && Visible && _parentVisible)
             DrawCurrentAnimation();
-        if (!UsesNativeCover && _coverVisualActive)
-        {
-            DrawTexture(
-                _coverTexture,
-                _coverDrawOffset + new Vector2(-8, -8) +
-                    TransitionDrawOffset);
-        }
     }
 
     private void BeginCharge()
     {
         _state = SpinyBeetleState.CoveredCharging;
-        _counter1 = _behavior.ChargeFrames;
+        _counter1 = Behavior.ChargeFrames;
         _parentVisible = true;
-        _coverDrawOffset = Vector2.Down * _behavior.ChargeCoverZ;
         QueueRedraw();
     }
 
     private void EndCharge()
     {
         _state = SpinyBeetleState.CoveredWaiting;
-        _counter2 = _behavior.RestFrames;
+        _counter2 = Behavior.RestFrames;
         _parentVisible = false;
-        _coverDrawOffset = Vector2.Zero;
         QueueRedraw();
     }
 
     private void BeginExposedWait()
     {
         _state = SpinyBeetleState.ExposedWaiting;
-        _counter1 = _behavior.RevealFrames;
+        _counter1 = Behavior.RevealFrames;
         _parentVisible = true;
         SetCollisionRadii(
-            _behavior.ExposedCollisionRadius,
-            _behavior.ExposedCollisionRadius);
+            Behavior.ExposedCollisionRadius,
+            Behavior.ExposedCollisionRadius);
         QueueRedraw();
     }
 
-    private void RemoveProtectiveCover(bool createDebris)
+    internal void DetachCover()
     {
         _coverProtects = false;
-        _coverVisualActive = false;
         _parentVisible = true;
-        _coverHeld = false;
-        _coverThrown = false;
-        _coverDebrisPending |= createDebris;
-        QueueRedraw();
-    }
-
-    internal void DetachNativeCover() { _coverProtects = false; _parentVisible = true; }
-    internal void DeleteNativeCover() => RemoveProtectiveCover(createDebris: false);
-
-    private void UpdateCover(
-        Player player,
-        ICollection<RoomEntitySpawn> spawns)
-    {
-        if (_coverHeld)
-            UpdateHeldCover(player);
-        else if (_coverThrown)
-            UpdateThrownCover(spawns);
-    }
-
-    private void UpdateHeldCover(Player player)
-    {
-        _coverMotion.Hold(player);
-        Vector2 world = _coverMotion.GroundPosition +
-            Vector2.Down * (_coverMotion.ZFixed >> 8);
-        _coverDrawOffset = world - Position;
-        QueueRedraw();
-    }
-
-    private void ThrowCover(
-        Player player,
-        Vector2I releaseDirection)
-    {
-        _coverHeld = false;
-        _coverThrown = true;
-        _coverMotion.Release(player, releaseDirection, _bracelet);
-        SyncThrownCoverDrawOffset();
-    }
-
-    private void UpdateThrownCover(ICollection<RoomEntitySpawn> spawns)
-    {
-        Vector2 ground =
-            OracleObjectMath.ToPixelPosition(_coverMotion.GroundPosition);
-        if (ground.X < 0 || ground.X >= _room.Width ||
-            ground.Y < 0 || ground.Y >= _room.Height)
-        {
-            DeleteThrownCover();
-            return;
-        }
-
-        if (_coverMotion.AdvanceHorizontal(
-                _throwing, _room, ApplyMovementSpeed, breakOnCollision: true))
-        {
-            BreakThrownCover(ground, spawns);
-            return;
-        }
-        if (_coverMotion.AdvanceVertical(_bracelet))
-        {
-            BreakThrownCover(
-                OracleObjectMath.ToPixelPosition(_coverMotion.GroundPosition),
-                spawns);
-            return;
-        }
-
-        SyncThrownCoverDrawOffset();
-        Vector2 center =
-            OracleObjectMath.ToPixelPosition(_coverMotion.GroundPosition);
-        _applyThrownObjectHit(
-            CarriedObjectMotion.CollisionBounds(center, _bracelet),
-            _coverMotion.ZFixed >> 8,
-            _bracelet.CollisionZRadius,
-            _bracelet.Damage);
-    }
-
-    private void BreakThrownCover(
-        Vector2 position,
-        ICollection<RoomEntitySpawn> spawns)
-    {
-        HazardType hazard = _room.GetTerrainInfo(position).Hazard;
-        if (hazard is HazardType.Water or HazardType.Lava)
-            spawns.Add(new EnemySplashSpawn(position, hazard));
-        else if (hazard == HazardType.Hole)
-            spawns.Add(new FallingDownHoleSpawn(position));
-        else
-            spawns.Add(new GrassDebrisSpawn(position));
-        DeleteThrownCover();
-    }
-
-    private void DeleteThrownCover()
-    {
-        _coverThrown = false;
-        _coverVisualActive = false;
-        QueueRedraw();
-    }
-
-    private void SyncThrownCoverDrawOffset()
-    {
-        Vector2 ground =
-            OracleObjectMath.ToPixelPosition(_coverMotion.GroundPosition);
-        _coverDrawOffset =
-            ground + Vector2.Down * (_coverMotion.ZFixed >> 8) - Position;
         QueueRedraw();
     }
 
@@ -444,9 +220,9 @@ internal partial class SpinyBeetleCharacter : EnemyCharacter
         Vector2 beetle = OracleObjectMath.ToPixelPosition(Position);
         Vector2 link = OracleObjectMath.ToPixelPosition(linkPosition);
         return Mathf.Abs(link.X - beetle.X) <=
-                _behavior.ApproachAxisRadius ||
+                Behavior.ApproachAxisRadius ||
             Mathf.Abs(link.Y - beetle.Y) <=
-                _behavior.ApproachAxisRadius;
+                Behavior.ApproachAxisRadius;
     }
 
     private int CardinalAngleToward(Vector2 target) =>

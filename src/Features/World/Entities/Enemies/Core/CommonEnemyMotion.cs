@@ -7,6 +7,7 @@ internal sealed class CommonEnemyMotion
     internal MoldormBehaviorProfile Moldorm { get; }
     internal WhispBehaviorProfile Whisp { get; }
     internal PeahatBehaviorProfile Peahat { get; }
+    internal SpinyBeetleBehaviorProfile SpinyBeetle { get; }
 
     private static CommonEnemyMotion LoadShared()
     {
@@ -53,5 +54,18 @@ internal sealed class CommonEnemyMotion
             values,
             EnemyBehaviorTables.TakeValues(groups, "peahat", "speeds", 9),
             EnemyBehaviorTables.TakeValues(groups, "peahat", "animation-frequencies", 8));
+        values = EnemyBehaviorTables.TakeValues(groups, "spiny-beetle", "state-profile", 10);
+        SpinyBeetle = new(
+            values[0].Value,
+            values[1].Value,
+            values[2].Value,
+            values[3].Value,
+            values[4].Value,
+            values[5].Value,
+            values[6].Value,
+            values[7].Value,
+            values[8].Value,
+            values[9].Value,
+            values);
     }
 }

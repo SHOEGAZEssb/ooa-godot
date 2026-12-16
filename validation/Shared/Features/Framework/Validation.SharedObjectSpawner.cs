@@ -25,6 +25,9 @@ public sealed partial class ValidationRoot
             var preview = new DebugObjectPreview(rooms.AssetRoot);
             foreach (var (id, subId, kind, mode) in new[] {
                 (EnemyId.SpikedBeetle, 0, EnemyHandlerKind.SpikedBeetle, 0x97),
+                (EnemyId.SpinyBeetle, 0, EnemyHandlerKind.SpinyBeetle, 0x90),
+                (EnemyId.SpinyBeetle, 1, EnemyHandlerKind.SpinyBeetle, 0x90),
+                (EnemyId.SpinyBeetle, 3, EnemyHandlerKind.SpinyBeetle, 0x90),
                 (EnemyId.LikeLike, 0, EnemyHandlerKind.LikeLike, 0x22),
                 (EnemyId.Whisp, 0, EnemyHandlerKind.Whisp, 0x9b),
                 (EnemyId.Peahat, 0, EnemyHandlerKind.Peahat, 0xd5),
@@ -41,7 +44,7 @@ public sealed partial class ValidationRoot
                     preview.GetTexture(entry, false) is null,
                     $"Seasons debug enemy ${id:x2}:${subId:x2} requires its native handler, collision mode and preview.");
             }
-            FailIf(native.Length != 166 || native.Count(entry => entry.Classification == EnemyHandlerClassification.Unimplemented) != 85 ||
+            FailIf(native.Length != 168 || native.Count(entry => entry.Classification == EnemyHandlerClassification.Unimplemented) != 84 ||
                 native.Single(entry => entry.Id == 0x37) is not { SubId: 0, Handler: EnemyHandlerKind.Butterfly,
                     CollisionMode: 0, SupportsOrderedConstruction: true, SupportsCombatSource: false, SupportsStandaloneConstruction: false } ||
                 native.Where(entry => entry.Id == 0x53).Any(entry => entry.SubId is not (0 or 2) ||

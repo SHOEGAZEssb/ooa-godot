@@ -27,7 +27,7 @@ public sealed partial class ValidationRoot
         bool ages = game == OracleGame.Ages;
         int count = ages ? 1 : 2;
         bool active = ages || modifier == 0;
-        int firstSlot = scroll ? 3 : 0;
+        int firstSlot = scroll ? 4 : 0;
         var session = root._gameplaySession!;
         var rooms = session.Rooms;
         var entities = session.Entities;
@@ -46,7 +46,8 @@ public sealed partial class ValidationRoot
             link.Face(Vector2I.Down);
             app.Step(1, Vector2.Zero);
             FailIf(link.World.Collides(link.Position) || entities.EnemySlots.ReservedCount != firstSlot ||
-                entities.Entities<PeahatCharacter>().Count != 2, "Seasons $0:$68 requires an open south exit and three outgoing slots.");
+                entities.EnemySlots.Resolve(3) is not SpinyBeetleCoverRoomEntity ||
+                entities.Entities<PeahatCharacter>().Count != 2, "Seasons $0:$68 requires an open south exit and four outgoing slots.");
         }
         else root._seasonsGameplay!.LoadRoom(destination, modifier, spawn: false);
         var room = rooms.CurrentRoom;
@@ -80,12 +81,12 @@ public sealed partial class ValidationRoot
         else if (scroll)
         {
             // stage only the occupied outgoing slots at setObjectsEnabledTo2.
-            // $68 declares a Spiny Beetle and two Peahats before the crossing.
+            // the beetle allocates its cover after both Peahats on the first update.
             for (int slot = 0; slot < firstSlot; slot++)
             {
                 int address = first + stride * slot;
                 rom[address] = 1;
-                rom[address + 1] = (byte)(slot == 0 ? 0x1b : 0x3e);
+                rom[address + 1] = (byte)(slot switch { 0 => 0x1b, 3 => 0x58, _ => 0x3e });
                 rom[address + 4] = 8;
             }
             for (int step = 0; step < 8 && !session.Transitions.ScrollActive; step++)

@@ -542,6 +542,8 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateBusinessScrubSalesRom, requiresRom: true);
         RunIsolatedValidation(ValidateSeasonsDragonflyScrollRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedButterflyRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedSpinyBeetleRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateDungeonSpinyBeetleRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateFamilyTimingRom, requiresRom: true);
         RunIsolatedValidation(ValidateFamilyRefillsRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateGetRandomBitsRom, requiresRom: true);

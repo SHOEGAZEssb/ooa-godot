@@ -1,0 +1,147 @@
+namespace Oracles;
+
+public sealed partial class ValidationRoot
+{
+    private void ValidateSharedSpinyBeetleRom()
+    {
+        foreach (var game in new[] { OracleGame.Seasons, OracleGame.Ages })
+            WithGameplayCheckpoint(game, (root, batched) => CheckSpinyArrival(root, game, batched));
+    }
+
+    private static void CheckSpinyArrival(FrontendValidationRoot root, OracleGame game, bool batched)
+    {
+        bool ages = game == OracleGame.Ages;
+        byte destination = ages ? (byte)0x2c : (byte)0x68;
+        int outgoing = ages ? 0 : 2;
+        int counted = ages ? 1 : 3;
+        const int first = 0xd080, stride = 0x100;
+        int parent = first + outgoing * stride, child = parent + counted * stride;
+        string context = $"{game} $0:${destination:x2} ENEMY $1b/$58, batch={batched}";
+        var session = root._gameplaySession!;
+        var rooms = session.Rooms;
+        var entities = session.Entities;
+        var link = root._scene.Player;
+        var app = new ApplicationValidationFixture(root);
+        if (ages) root.LoadDebugRoom(0, 0x2d);
+        else root._seasonsGameplay!.LoadRoom(0x78, season: 0);
+        var source = rooms.CurrentRoom;
+        var edge = ages ? new Vector2(6, 56) : new Vector2(24, 6);
+        var direction = ages ? Vector2I.Left : Vector2I.Up;
+        byte facing = (byte)(ages ? 3 : 0);
+        link.WarpTo(edge);
+        link.Face(direction);
+        app.Step(1, Vector2.Zero);
+        FailIf(entities.EnemySlots.ReservedCount != outgoing || entities.Entities<ButterflyCharacter>().Count != outgoing,
+            $"{context}: unexpected outgoing slots at {edge}.");
+        var seed = entities.Random.CaptureState() with { Rng1 = 0x37, Rng2 = 0x0d };
+        entities.Random.RestoreState(seed);
+        var rom = SharedNativeEnemyReference(rooms, link, 0x1b);
+        rom[0xff94] = seed.Rng1;
+        rom[0xff95] = seed.Rng2;
+        if (!ages) rom.SetResidentObjectGraphics(2, ValidationRom.LoadCleanUs(game).Span[0xfdd71 + 0x3e * 4]);
+        // the two spring butterflies take one final flight update before setObjectsEnabledTo2.
+        for (int slot = 0; slot < outgoing; slot++)
+        {
+            int at = first + slot * stride;
+            rom[at] = 1;
+            rom[at + 1] = 0x37;
+            rom[at + 4] = 1;
+            rom[at + 0x20] = 2;
+        }
+        rom[0xcd00] = 1;
+        rom.AdvanceEnemies(entities.FrameCounter + 1);
+        app.Step(1, direction);
+        var room = rooms.CurrentRoom;
+        FailIf(!session.Transitions.ScrollActive || room.Id != destination,
+            $"{context}: exit from {edge} failed at {link.Position}.");
+        var headers = new ScreenTransitionGraphicsDatabase(rooms.AssetRoot);
+        int Unique(OracleRoomData data) => headers.ForTileset(data.TilesetId, data.TilesetStateModifier).Unique |
+            (data.LoadsUniqueGraphicsAfterScroll ? 0x80 : 0);
+        var scroll = new ScrollRom(false, facing, (int)edge.X << 8, (int)edge.Y << 8, Unique(room), Unique(source), game);
+        rom.BeginScroll();
+        rom.CopyRoom(room);
+        var mappings = SomariaPrivate<byte[]>(room, "_mappings");
+        rom.LoadTileMappings(mappings);
+        rom[0xcc30] = destination;
+        if (ages) rom[0xcc05] = 2;
+        rom[0xcd02] = rom[0xd008] = facing;
+        rom[0xcc32] = (byte)(ages ? 1 : 0);
+        rom.GeneratePlacementBuffer();
+        rom.ParseObjectAddress(NativeObjectStreamDatabase.For(rooms.AssetRoot).Root(0, destination));
+        var beetle = entities.Entities<SpinyBeetleCharacter>().Single();
+        int tick = 0;
+        bool charged = false, stopped = false;
+        Vector2 Position(int at) => new(rom.Word(at + 12) / 256f, rom.Word(at + 10) / 256f);
+        void Compare()
+        {
+            string at = $"{context} update {tick}";
+            var rng = entities.Random.CaptureState();
+            FailIf(entities.RoomEnemyCount != counted || rom[0xcdd1] != counted ||
+                rng.Calls - seed.Calls != rom.RandomCalls || rng.Rng1 != rom[0xff94] || rng.Rng2 != rom[0xff95],
+                $"{at}: count {entities.RoomEnemyCount}/{rom[0xcdd1]}, RNG draws {rng.Calls - seed.Calls}/{rom.RandomCalls}.");
+            FailIf(entities.EnemySlots.At(outgoing)?.PresentationNode != beetle || rom[parent + 1] != 0x1b ||
+                beetle.Record.SubId != rom[parent + 2] || (int)beetle.State != rom[parent + 4] ||
+                beetle.Counter1 != rom[parent + 6] || beetle.Angle != rom[parent + 9] ||
+                beetle.Position != Position(parent) || beetle.ParentVisible != ((rom[parent + 0x1a] & 128) != 0),
+                $"{at}: parent state {beetle.State}/{rom[parent + 4]}, angle {beetle.Angle}/{rom[parent + 9]}, " +
+                $"counter {beetle.Counter1}/{rom[parent + 6]}, XY {beetle.Position}/{Position(parent)}.");
+            var cover = entities.EnemySlots.At(outgoing + counted)?.PresentationNode as SpinyBeetleCoverCharacter;
+            FailIf((cover != null) != (rom[child] != 0) || (cover != null) != (tick > 0),
+                $"{at}: cover slot ${child:x4} allocation differs.");
+            if (cover == null) return;
+            FailIf(cover.Parent != beetle || rom[child + 1] != 0x58 || rom[child + 2] != beetle.Record.SubId ||
+                rom[child + 0x17] != parent >> 8 || rom[parent + 0x19] != child >> 8 ||
+                cover.InitializationPending || rom[child + 4] != 8 || cover.Visible != ((rom[child + 0x1a] & 128) != 0) ||
+                cover.Position != Position(child) || cover.ZHigh != unchecked((sbyte)rom[child + 15]) ||
+                cover.Health != rom[child + 0x29] || beetle.CoverData.Mode != rom[child + 0x25],
+                $"{at}: cover state {rom[child + 4]}, XY {cover.Position}/{Position(child)}, " +
+                $"Z {cover.ZHigh}/{unchecked((sbyte)rom[child + 15])}, mode {beetle.CoverData.Mode:x2}/{rom[child + 0x25]:x2}.");
+            if (tick == 1)
+            {
+                byte tile = ages ? (byte)0xc0 : (byte)0xc4;
+                using var image = room.BuildMimickedMetatileTexture(tile).GetImage();
+                FailIf(rom[child + 0x1d] != mappings[tile * 8] || beetle.CoverTextureHash != OracleGraphicsCache.PixelHash(image),
+                    $"{at}: incorrect mimicked tile ${tile:x2}.");
+            }
+            charged |= beetle.State == SpinyBeetleState.CoveredCharging;
+            stopped |= charged && beetle.State == SpinyBeetleState.CoveredWaiting;
+            for (int slot = outgoing + 1; slot < outgoing + counted; slot++)
+            {
+                var peahat = (PeahatCharacter)entities.EnemySlots.At(slot)!.PresentationNode!;
+                int address = first + stride * slot;
+                FailIf((int)peahat.State != rom[address + 4] || peahat.Counter != rom[address + 6],
+                    $"{at}: Peahat slot {slot} state {peahat.State}/{rom[address + 4]}, timer {peahat.Counter}/{rom[address + 6]}.");
+            }
+        }
+        void Step(int frames) => app.Step(frames, Vector2.Zero, batched: batched, afterUpdate: () =>
+        {
+            tick++;
+            rom.AdvanceEnemies(entities.FrameCounter);
+            if (scroll[0xcd04] != 2)
+            {
+                scroll.Update();
+                FailIf(session.Transitions.ScrollActive != (scroll[0xcd04] != 2), $"{context}: scroll phase on update {tick}.");
+                if (scroll[0xcd04] == 2)
+                {
+                    rom.FinishScroll();
+                    rom[0xcd00] = scroll[0xcd00];
+                }
+            }
+            Compare();
+        });
+        Compare();
+        Step(session.Transitions.ScrollTotalFrames);
+        FailIf(session.Transitions.ScrollActive || charged, $"{context}: expected a hidden parent throughout the scroll.");
+        // stage the same horizontal target for the first normal enemy pass.
+        var target = ages ? new Vector2(120, 72) : new Vector2(24, 88);
+        link.WarpTo(target);
+        link.BeginCutsceneControl();
+        entities.DisableLinkCollisionsAndMenu();
+        int address = ages ? 0xffb0 : 0xffae;
+        rom[0xd00b] = rom[address] = rom[address + 2] = (byte)target.Y;
+        rom[0xd00d] = rom[address + 1] = rom[address + 3] = (byte)target.X;
+        Step(58);
+        FailIf(!stopped,
+            $"{context}: expected a charge and return to hiding.");
+    }
+}

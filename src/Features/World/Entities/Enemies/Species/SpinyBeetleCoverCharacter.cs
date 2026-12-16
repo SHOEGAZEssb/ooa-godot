@@ -21,8 +21,10 @@ internal sealed partial class SpinyBeetleCoverCharacter : EnemyCharacter, ISwitc
     private int _hookSubstate, _hookZ, _hookSpeedZ;
     internal override bool InitializationPending => !_initialized;
     internal bool Rock => Parent.Record.SubId >= 2;
-    internal bool Grabbable => _initialized && !_detached && !IsDead;
+    internal bool Grabbable => _initialized && !_detached && !_held && !IsDead;
     internal bool Held => _held;
+    internal bool Thrown => _thrown;
+    internal Vector2I ThrowDirection => _motion.Direction;
     internal void EnterRoom(OracleRoomData room) => _room = room;
     internal int ZHigh => SwitchHookHeld ? _hookZ >> 8 : _held || _thrown ? _motion.ZFixed >> 8 : ZFixed >> 8;
     internal override bool CollisionEnabled => _initialized && !IsDead && Health > 0 &&
@@ -36,15 +38,33 @@ internal sealed partial class SpinyBeetleCoverCharacter : EnemyCharacter, ISwitc
         Parent = parent; _random = random;
         _texture = parent.CoverTexture; _room = room; _bracelet = bracelet; _throwing = throwing;
         _applyThrownHit = applyThrownHit; _motion = new(parent.Position.Floor());
-        var data = EnemyBehaviorTables.For(AssetRoot).SpinyCoverAttributes;
-        InitializeEnemy(parent.Position.Floor(), EnemyCharacterConfiguration.FromImported(parent.Record with
-        { Id = data[0].Value, Health = data[1].Value, RadiusY = data[2].Value, RadiusX = data[3].Value }));
+        // both enemies share an extraEnemyData row, checked during import.
+        InitializeEnemy(parent.Position.Floor(), EnemyCharacterConfiguration.FromImported(
+            parent.Record with { Id = EnemyId.BushOrRock }));
         Visible = false;
+    }
+
+    internal void InitializeState(Player? player)
+    {
+        if (_initialized) return;
+        _random.Next();
+        _initialized = true;
+        Visible = true;
+        FollowParent(player);
+    }
+
+    private void FollowParent(Player? player)
+    {
+        Position = Parent.Position.Floor();
+        ZFixed = (Parent.CoverZ << 8) | (ZFixed & 255);
+        if (player is not null)
+            ZIndex = ObjectDrawPriority.RelativeToLink(Position.Y, player.Position.Y, ZHigh);
+        QueueRedraw();
     }
 
     internal void UpdateFrame(Player player, int frame, ICollection<RoomEntitySpawn> spawns)
     {
-        if (!_initialized) { _random.Next(); _initialized = true; Visible = true; }
+        if (!_initialized) { InitializeState(player); return; }
         if (!_detached && Parent.IsDead) { Finish(); return; }
         bool justHit = NativeHitPending;
         bool stunned = !justHit && Health > 0 && _stunCounter != 0;
@@ -65,7 +85,13 @@ internal sealed partial class SpinyBeetleCoverCharacter : EnemyCharacter, ISwitc
             else if (_hookSubstate == 3 && OracleObjectMath.UpdateSpeedZ(ref _hookZ, ref _hookSpeedZ, 0x20)) Destroy(spawns);
             QueueRedraw(); return;
         }
-        if (_held) UpdateHeldPosition(player);
+        if (_held)
+        {
+            // state_grabbed substate 0 clears the reference on the child's slot visit.
+            // a parent in an earlier slot has already taken its covered update.
+            if (!_detached) Detach();
+            UpdateHeldPosition(player);
+        }
         else if (_thrown)
         {
             if (Position.X < 0 || Position.X >= _room.Width || Position.Y < 0 || Position.Y >= _room.Height)
@@ -82,7 +108,7 @@ internal sealed partial class SpinyBeetleCoverCharacter : EnemyCharacter, ISwitc
             Position = _motion.GroundPosition;
             _applyThrownHit(CarriedObjectMotion.CollisionBounds(Position.Floor(),_bracelet),ZHigh,_bracelet.CollisionZRadius,_bracelet.Damage);
         }
-        else { Position = Parent.Position.Floor(); ZFixed = (Parent.CoverZ << 8) | (ZFixed & 255); }
+        else { FollowParent(player); return; }
         ZIndex = _held ? ObjectDrawPriority.InFrontOfLinkZIndex : ObjectDrawPriority.RelativeToLink(Position.Y,player.Position.Y,ZHigh);
         QueueRedraw();
     }
@@ -91,7 +117,7 @@ internal sealed partial class SpinyBeetleCoverCharacter : EnemyCharacter, ISwitc
     {
         if (!CollisionEnabled || Rock || InvincibilityCounter != 0) return false;
         Health = System.Math.Max(0, Health - damage);
-        InvincibilityCounter = EnemyBehaviorTables.For(AssetRoot).EnemySwordDamageProfiles[3].First;
+        InvincibilityCounter = CommonEnemyBehavior.Shared.EnemySwordDamageProfiles[3].First;
         DeferNativeHitStatus(); return true;
     }
     internal void BeginBurn(int damage)
@@ -104,11 +130,16 @@ internal sealed partial class SpinyBeetleCoverCharacter : EnemyCharacter, ISwitc
     internal void ReleaseBurn() { InvincibilityCounter = 0; _stunCounter = 1; }
     private void Destroy(ICollection<RoomEntitySpawn> spawns)
     {
-        if (!Parent.IsDead && GodotObject.IsInstanceValid(Parent)) Parent.DeleteNativeCover();
+        if (!_detached && GodotObject.IsInstanceValid(Parent) && !Parent.IsDead) Detach();
         if (Rock) spawns.Add(new RockDebrisSpawn(Position)); else spawns.Add(new GrassDebrisSpawn(Position));
         Finish();
     }
-    private void Detach() { if (!_detached) { _detached = true; Parent.DetachNativeCover(); } }
+    private void Detach()
+    {
+        if (_detached) return;
+        _detached = true;
+        Parent.DetachCover();
+    }
     internal void UpdateHeldPosition(Player player)
     {
         if (!_held) return;
@@ -123,7 +154,8 @@ internal sealed partial class SpinyBeetleCoverCharacter : EnemyCharacter, ISwitc
         if (!_initialized || _detached || IsDead || player.IsCarryingObject || player.CutsceneControlled) return false;
         Vector2 delta = Position - (player.Position + (Vector2)player.FacingVector * 6);
         if (Mathf.Abs(delta.X) >= 13 || Mathf.Abs(delta.Y) >= 13) return false;
-        Detach(); _held = true; player.BeginCarriedObjectPose(); _motion.Hold(player); Position = _motion.GroundPosition;
+        _held = true;
+        player.BeginCarriedObjectPose();
         return true;
     }
     public override void _Draw()

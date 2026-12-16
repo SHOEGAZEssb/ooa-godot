@@ -5,16 +5,16 @@ public sealed partial class ValidationRoot
 {
     private void ValidateSpinyVariantsRom()
     {
-        foreach (int subid in new[] { 0, 3 })
+        foreach (int subid in new[] { 0, 1, 3 })
         foreach (bool batched in new[] { false,true })
         {
-            int group=subid==0?1:0, room=subid==0?0x70:0x1a;
+            int group = subid switch { 0 => 1, 1 => 5, _ => 0 };
+            int room = subid switch { 0 => 0x70, 1 => 0xb5, _ => 0x1a };
             InitializeCompletedIntroRoom(group,room);
             var data=EnemyDatabase.For(AgesGameContent.AssetRoot);
             var row=data.GetRoomObjects(group,room).First(r=>r.Id==0x1b&&r.SubId==subid);
             var actor=new SpinyBeetleCharacter();
             actor.Initialize(data.ImportedEnemy(0x1b,subid),_currentRoom,new(row.X,row.Y),_random,
-                new BraceletDatabase(AgesGameContent.AssetRoot).Data,new BombDatabase(AgesGameContent.AssetRoot).Data,_entities.ApplyThrownObjectHit,
                 parent=>_entities.TryAllocateEnemy(_=>new SpinyBeetleCoverRoomEntity(new(parent,_random,_currentRoom,
                     new BraceletDatabase(AgesGameContent.AssetRoot).Data,new BombDatabase(AgesGameContent.AssetRoot).Data,_entities.ApplyThrownObjectHit),_sound.PlaySound,()=>_entities.PartSlotAvailable)) is not null);
             var adapter=new SpinyBeetleRoomEntity(actor,data.EnemyHandlers.ResolveHandler(row).CombatSource(row,0),_sound.PlaySound);
@@ -46,13 +46,13 @@ public sealed partial class ValidationRoot
             // strike the outer cover edge: its radius is six, while the
             // hidden parent has radius three and must remain outside this hit.
             var edge = new Rect2(coverActor.Position.Floor()+new Vector2(4,-6),new Vector2(12,12));
-            if(subid==0&&batched)
+            if (subid < 2 && batched)
             {
                 rom[0xd701]=ItemId.EmberSeed;rom.HitWithSword(ItemCollisionType.EmberSeed,2,enemySlot:1,itemOffsetX:10);
                 new SeedSatchelDatabase(AgesGameContent.AssetRoot).TryGet(ItemId.EmberSeed,out var ember);
                 var spawns=new System.Collections.Generic.List<RoomEntitySpawn>();
                 FailIf(!child.ApplySeedCollision(edge,coverActor.Position+Vector2.Right*10,ember,ItemCollisionType.EmberSeed,spawns).Contact,
-                    "$58:$00 must accept the native Ember burn and checked PART$12 allocation.");
+                    $"$58:${subid:x2} must accept the native Ember burn and checked PART$12 allocation.");
                 foreach(var spawn in spawns)_entities.TryCreatePart(spawn);
                 StepGameplayUpdates(65,Vector2.Zero,batched:batched,afterUpdate:Compare);
             }
@@ -63,8 +63,8 @@ public sealed partial class ValidationRoot
                     coverActor.Position+Vector2.Right*10,3,new System.Collections.Generic.List<RoomEntitySpawn>());
                 StepGameplayUpdates(5,Vector2.Zero,batched:batched,afterUpdate:Compare);
             }
-            FailIf(subid==0&&actor.CoverProtects||subid==3&&!actor.CoverProtects,
-                "Sword must destroy only the $00 bush; the $03 rock protects its parent.");
+            FailIf(actor.CoverProtects != (subid == 3),
+                "Sword and Ember hits must destroy the $00/$01 bushes and leave the $03 rock intact.");
             if (subid==3)
             {
                 rom[0xd701]=ItemId.EmberSeed;rom.HitWithSword(ItemCollisionType.EmberSeed,2,enemySlot:1,itemOffsetX:10);
@@ -107,7 +107,6 @@ public sealed partial class ValidationRoot
         var sourceRow=database.GetRoomObjects(1,0x70).Single(row=>row.Id==0x1b);
         var pending=new SpinyBeetleCharacter();
         pending.Initialize(database.ImportedEnemy(0x1b,0),_currentRoom,new(sourceRow.X,sourceRow.Y),_random,
-            new BraceletDatabase(AgesGameContent.AssetRoot).Data,new BombDatabase(AgesGameContent.AssetRoot).Data,_entities.ApplyThrownObjectHit,
             parent=>_entities.TryAllocateEnemy(_=>new SpinyBeetleCoverRoomEntity(new(parent,_random,_currentRoom,
                 new BraceletDatabase(AgesGameContent.AssetRoot).Data,new BombDatabase(AgesGameContent.AssetRoot).Data,_entities.ApplyThrownObjectHit),_sound.PlaySound,()=>_entities.PartSlotAvailable)) is not null);
         var pendingAdapter=new SpinyBeetleRoomEntity(pending,database.EnemyHandlers.ResolveHandler(sourceRow).CombatSource(sourceRow,0),_sound.PlaySound);
@@ -128,6 +127,6 @@ public sealed partial class ValidationRoot
         FailIf(pending.State!=SpinyBeetleState.CoveredWaiting||_entities.EnemySlots.Resolve(1) is not SpinyBeetleCoverRoomEntity||_random.Calls!=calls+2,
             "$1b must allocate its uncounted cover in the released physical slot; both parent and later child initialize in this update.");
         _entities.EnableLinkCollisionsAndMenu();_player.EndCutsceneControl();
-        GD.Print("Validated Spiny Beetle $1b:$00/$03 independent $58 cover slots, exact full-pool retry/RNG, charge/wait boundaries, freezes, bush destruction and gameplay rock lift/throw.");
+        GD.Print("Validated Spiny Beetle $1b:$00/$01/$03 independent $58 cover slots, exact full-pool retry/RNG, charge/wait boundaries, freezes, bush destruction and gameplay rock lift/throw.");
     }
 }

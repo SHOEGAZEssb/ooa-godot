@@ -312,32 +312,6 @@ internal sealed class AgesRoomEnemyFactory(RoomEntityManager owner, EnemyDatabas
 
 
 
-            case EnemyHandlerKind.SpinyBeetle:
-                if (!enemies.TryGetImportedEnemyDefinition(
-                    source, out ImportedEnemyDefinition spinyBeetleRecord))
-                {
-                    throw MissingEnemyDefinition(handler, source);
-                }
-                var spinyBeetle = new SpinyBeetleCharacter
-                {
-                    Name =
-                        $"SpinyBeetle_{source.SubId:x2}_{source.Order}_{instance}",
-                    ZIndex = ObjectDrawPriority.FixedLowPriorityZIndex
-                };
-                spinyBeetle.Initialize(
-                    spinyBeetleRecord,
-                    room,
-                    position,
-                    _random,
-                    resources.Bracelet.Data,
-                    resources.Bomb.Data,
-                    owner.ApplyThrownObjectHit,
-                    parent => owner.TryAllocateEnemy(_ => new SpinyBeetleCoverRoomEntity(
-                        new SpinyBeetleCoverCharacter(parent, _random, room, resources.Bracelet.Data,
-                            resources.Bomb.Data, owner.ApplyThrownObjectHit), owner.OnSoundRequested, () => owner.PartSlotAvailable)) is not null);
-                return new SpinyBeetleRoomEntity(
-                    spinyBeetle, combatSource, owner.OnSoundRequested);
-
             case EnemyHandlerKind.Wallmaster:
                 if (!enemies.TryGetImportedEnemyDefinition(
                     source, out ImportedEnemyDefinition wallmasterRecord))

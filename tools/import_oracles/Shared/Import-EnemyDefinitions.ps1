@@ -15,12 +15,28 @@ foreach ($pack in @(
             throw "$($pack.Name): invalid native enemy property-table extent."
         }
         $extra = Read-MenuRomBytes $pack 'extraEnemyData' ($extraRows.Count * 4)
+        # enemyCode58 mimics a metatile and shares the parent's extraEnemyData row.
+        $covers = Read-MenuRomBytes $pack 'enemyCode58@collisionAndTileData' 8
+        $expected = if ($pack.Name -eq 'ages') { '40-C5-40-20-52-10-52-C0' } else { '3E-C4-3E-20-4F-10-4F-C0' }
+        if ([BitConverter]::ToString($covers) -ne $expected -or
+            $enemyData[0x58 * 4 + 2] -ne $enemyData[0x1b * 4 + 2] -or $enemyData[0x1b * 4 + 2] -ne 0x0a -or
+            [BitConverter]::ToString((Read-MenuRomBytes $pack 'enemyCode58@zVals' 4)) -ne '00-FC-F8-F4' -or
+            [BitConverter]::ToString((Read-MenuRomBytes $pack 'enemyCode58@debrisTypes' 4)) -ne '00-00-06-06') {
+            throw "$($pack.Name): ENEMY `$1b/`$58 cover properties, tile, mode, height or debris changed."
+        }
+        $coverRows = @("# subid`tmode`ttile`tsource")
+        foreach ($variant in 0..3) {
+            $coverRows += ("{0:x2}`t{1:x2}`t{2:x2}`tobject_code/common/enemies/bushOrRock.s:enemyCode58@collisionAndTileData+{3:x2}" -f
+                $variant, $covers[2*$variant], $covers[2*$variant+1], (2*$variant))
+        }
+        Write-GeneratedTable((Join-Path $pack.Root 'metadata/spiny_beetle_covers.tsv'), $coverRows)
         $gfxPath = Join-Path $Disassembly "data/$($pack.Name)/objectGfxHeaders.s"
         $gfxRows = @(Invoke-AssemblySourceHost $connection 'MACRO_INVOCATIONS' "$gfxPath`0objectGfxHeaderTable`0m_ObjectGfxHeader")
         $specs=@(@(0x10,@(0,1,2,3)),@(0x51,$(if ($pack.Name -eq 'seasons') {@(1,2,3)} else {@(2,3)})),@(0x2d,@(0)),@(0x16,@(0)),@(0x0a,@(0)),@(0x0c,$(if ($pack.Name -eq 'seasons') {@(0,1,2)} else {@(0,1)})),@(0x20,@(0,1)),@(0x22,@(0,1)),@(0x17,@(0,1,2)),@(0x34,@(0,1)),@(0x43,@(0)),@(0x08,@(0)))
         $specs+=,@(0x0e,$(if($pack.Name -eq 'seasons'){@(0,1,2,3,5)}else{@(0,1,5)}))
         $specs += ,@(0x14,@(0))
         $specs += ,@(0x18,@(0))
+        $specs += ,@(0x1b,@(0,1,3))
         $specs += ,@(0x24,@(0))
         $specs += ,@(0x37,@(0))
         $specs += ,@(0x4a,@(0,1))
@@ -189,7 +205,7 @@ foreach ($pack in @(
                 if($id -eq 0x78 -and $animation -eq 3){$stop=255} # the body changes pose when its renderer publishes $ff.
                 (Read-NativeEnemyAnimation $pack $animations[$animation] $oam $false ($id -in @(0x08,0x2d) -and $animation -eq 1) $stop).Encoded
             })
-            if ($encoded.Count -ne $(if ($id -eq 0x40) {5} elseif ($id -eq 0x19) {1} elseif ($id -in @(0x4e,0x48)) {4} elseif ($id -in @(0x0d,0x47)) {8} elseif ($id -eq 0x4f) {10} elseif ($id -eq 0x7a) {9} elseif ($id -eq 0x72) {7} elseif ($id -eq 0x45) {10} elseif ($id -eq 0x79) {16} elseif ($id -in @(0x2f,0x54,0x78)) {9} elseif ($id -in @(0x13,0x37,0x3a,0x2a,0x4d,0x51,0x5f)) { 1 } elseif ($id -in @(0x16,0x35)) { 8 } elseif ($id -eq 0x70) { 5 } elseif ($id -in @(0x0a,0x0c,0x20,0x22,0x4a)) { 4 } elseif ($id -eq 0x34) { 6 } elseif ($id -in @(0x0e,0x18,0x30,0x43,0x71)) { 3 } else { 2 })) { throw "$($pack.Name): ENEMY `$$hex animation extent changed." }
+            if ($encoded.Count -ne $(if ($id -eq 0x40) {5} elseif ($id -eq 0x19) {1} elseif ($id -in @(0x4e,0x48)) {4} elseif ($id -in @(0x0d,0x47)) {8} elseif ($id -eq 0x4f) {10} elseif ($id -eq 0x7a) {9} elseif ($id -eq 0x72) {7} elseif ($id -eq 0x45) {10} elseif ($id -eq 0x79) {16} elseif ($id -in @(0x2f,0x54,0x78)) {9} elseif ($id -in @(0x13,0x1b,0x37,0x3a,0x2a,0x4d,0x51,0x5f)) { 1 } elseif ($id -in @(0x16,0x35)) { 8 } elseif ($id -eq 0x70) { 5 } elseif ($id -in @(0x0a,0x0c,0x20,0x22,0x4a)) { 4 } elseif ($id -eq 0x34) { 6 } elseif ($id -in @(0x0e,0x18,0x30,0x43,0x71)) { 3 } else { 2 })) { throw "$($pack.Name): ENEMY `$$hex animation extent changed." }
             $base64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($encoded -join "`n"))
             $inverted = [int](Get-ImportSpriteSourceGrayscaleInverted $sprite)
             foreach ($subid in $spec[1]) {

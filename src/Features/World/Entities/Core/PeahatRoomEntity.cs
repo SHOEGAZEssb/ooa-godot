@@ -2,7 +2,7 @@
 namespace Oracles;
 
 internal sealed class PeahatRoomEntity
-    : CombatEnemyRoomEntityAdapter<PeahatCharacter>, IFixedRoomEntity
+    : CombatEnemyRoomEntityAdapter<PeahatCharacter>, IFixedRoomEntity, IScreenTransitionPreloadRoomEntity
 {
     internal PeahatRoomEntity(
         PeahatCharacter peahat,
@@ -23,6 +23,12 @@ internal sealed class PeahatRoomEntity
     { }
 
     public override int DimitriCollisionMode => Entity.CollisionMode;
+
+    public ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)
+    {
+        if (Entity.InitializationPending) Entity.UpdateFrame();
+        return ScreenTransitionPresentation.Visible;
+    }
 
     protected override bool TryApplySwitchHookEffect(int effect, SwitchHookItem hook, Vector2 linkPosition)
     {

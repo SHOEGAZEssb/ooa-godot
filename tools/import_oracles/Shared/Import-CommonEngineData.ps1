@@ -29,8 +29,8 @@ foreach ($label in 'peahat_updatePosition@animFrequencies','peahat_updatePositio
     }
 }
 $motion = @($enemyBehaviorRows |
-    Where-Object { $_ -match '^#|^(arm-mimic|peahat|moldorm|whisp)\t(state-profile|speeds|animation-frequencies)\t' })
-if ($motion.Count -ne 46) { throw 'Common movement profiles require 45 values.' }
+    Where-Object { $_ -match '^#|^(arm-mimic|peahat|moldorm|whisp|spiny-beetle)\t(state-profile|speeds|animation-frequencies)\t' })
+if ($motion.Count -ne 56) { throw 'Common movement profiles require 55 values.' }
 Write-GeneratedTable((Join-Path $commonDestination 'metadata/enemy_motion.tsv'), $motion)
 # preserve shared movement operands and decode Seasons collision modes, masks and PART data.
 $effects = @{

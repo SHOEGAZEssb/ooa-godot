@@ -2368,7 +2368,7 @@ public sealed partial class ValidationRoot
             spiny.State != SpinyBeetleState.Uninitialized ||
             spiny.ParentVisible ||
             !spiny.CoverProtects ||
-            !spiny.CoverVisualActive ||
+            _entities.Entities<SpinyBeetleCoverCharacter>().Count != 0 ||
             spiny.CoverTextureHash != OracleGraphicsCache.PixelHash(
                 _currentRoom.BuildMimickedMetatileTexture(0x20).GetImage()),
             "Room 5:b5 did not construct its hidden Spiny Beetle under an " +
@@ -2391,7 +2391,7 @@ public sealed partial class ValidationRoot
             spiny.Counter1 != 56 ||
             spiny.Angle != 0x08 ||
             !spiny.ParentVisible ||
-            spiny.CoverDrawOffset != new Vector2(0, -4),
+            _entities.Entities<SpinyBeetleCoverCharacter>().Single().ZHigh != -4,
             "The covered Spiny Beetle did not begin its source-aligned " +
             "56-update cardinal charge with the bush four pixels high.");
         Vector2 spinyChargeStart = spiny.Position;
@@ -2420,13 +2420,19 @@ public sealed partial class ValidationRoot
             _sound.PlayRequestsFor(SoundId.SndDamageEnemy);
         int spinyCutSounds =
             _sound.PlayRequestsFor(SoundId.SndCutGrass);
+        // the outer three pixels belong only to the independently collidable bush.
+        var bush = _entities.Entities<SpinyBeetleCoverCharacter>().Single();
+        _entities.ApplySwordHit(new Rect2(bush.Position + new Vector2(4, -6), new Vector2(12, 12)),
+            bush.Position + Vector2.Right * 10);
+        _entities.ResolvePostObjectCollisions(_player);
+        _entities.AdvanceEntityFrames(update, _player);
+        FailIf(!spiny.CoverProtects || bush.Health != 0 || bush.IsDead,
+            "The dungeon bush must complete JUST_HIT before its destruction pass.");
+        _entities.AdvanceEntityFrames(update, _player);
         FailIf(
-            !_entities.ApplySwordHit(
-                spiny.CollisionBounds.Grow(0.25f),
-                spiny.Position + Vector2.Left * 16) ||
             spiny.Health != spinyHealth ||
             spiny.CoverProtects ||
-            spiny.CoverVisualActive ||
+            _entities.Entities<SpinyBeetleCoverCharacter>().Count != 0 ||
             !spiny.ParentVisible ||
             spiny.KnockbackCounter != 0 ||
             _entities.Entities<GrassDebrisEffect>().Count != 1 ||
@@ -2445,16 +2451,15 @@ public sealed partial class ValidationRoot
             "The uncovered Spiny Beetle did not enter its visible " +
             "60-update reveal wait with radius 6 and one cut-grass sound.");
 
-        var directSpawns = new List<RoomEntitySpawn>();
         for (int frame = 0; frame < 60; frame++)
-            spiny.UpdateFrame(_player, directSpawns);
+            spiny.UpdateFrame(_player);
         FailIf(
             spiny.State != SpinyBeetleState.ExposedWandering ||
             spiny.Counter1 != 1,
             "The exposed Spiny Beetle did not retain all 60 reveal updates " +
             "before entering state B with counter 1.");
         int randomCalls = _entities.RandomCalls;
-        spiny.UpdateFrame(_player, directSpawns);
+        spiny.UpdateFrame(_player);
         FailIf(
             spiny.State != SpinyBeetleState.ExposedWandering ||
             spiny.Counter1 != 40 ||
@@ -2469,23 +2474,25 @@ public sealed partial class ValidationRoot
         foreach (KeeseCharacter keese in
             _entities.Entities<KeeseCharacter>())
         {
-            keese.Position = new Vector2(24, 24);
+            keese.Position = new Vector2(200, 136);
         }
         _entities.Entities<ZolCharacter>().Single().Position =
-            new Vector2(48, 24);
+            new Vector2(168, 136);
         _player.WarpTo(new Vector2(-100, -100), recordSafe: false);
         _entities.AdvanceEntityFrames(update, _player);
         SeedRecord emberRecord = new SeedSatchelDatabase(AgesGameContent.AssetRoot).Ember;
-        EmberSeedEffect bushFlame = _entities.Spawn<EmberSeedEffect>(
-            new EmberSeedSpawn(
-                spiny.Position - emberRecord.RightOffset,
-                Vector2I.Right,
-                emberRecord,
-                4));
+        var muzzle = spiny.Position + Vector2.Right * (emberRecord.CollisionRadiusX + 4);
+        var shooter = SeedShooterRecord.Load(AgesGameContent.AssetRoot);
+        var emberShot = _entities.Spawn<EmberSeedEffect>(new EmberSeedSpawn(
+            muzzle - shooter.Offsets[0], Vector2I.Up, emberRecord, 5, SeedLaunchKind.Shooter));
         _entities.AdvanceEntityFrames(update, _player);
+        _entities.ResolvePostObjectCollisions(_player);
+        FailIf(!emberShot.HasPendingNativeCollision,
+            $"Ember shot at {emberShot.Position} missed the edge of the bush at {spiny.Position}.");
+        _entities.AdvanceEntityFrames(update, _player);
+        var bushFlame = _entities.Entities<BurningEnemyPart>().Single();
         FailIf(
-            bushFlame.State != EmberState.Burning ||
-            bushFlame.FlameCounter != 59 ||
+            bushFlame.Counter != 58 ||
             !spiny.CoverProtects ||
             spiny.State != SpinyBeetleState.CoveredWaiting,
             "An Ember Seed did not attach its 59-update burning part to " +
@@ -2495,28 +2502,31 @@ public sealed partial class ValidationRoot
             recordSafe: false);
         _entities.AdvanceEntityFrames(update, _player);
         FailIf(
-            bushFlame.FlameCounter != 58 ||
+            bushFlame.Counter != 57 ||
             spiny.State != SpinyBeetleState.CoveredCharging ||
             !spiny.CoverProtects,
             "Burning the child bush incorrectly froze the Spiny Beetle parent.");
         _player.WarpTo(new Vector2(-100, -100), recordSafe: false);
-        for (int frame = 0; frame < 57; frame++)
+        for (int frame = 0; frame < 56; frame++)
             _entities.AdvanceEntityFrames(update, _player);
         FailIf(
-            bushFlame.FlameCounter != 1 || !spiny.CoverProtects,
+            bushFlame.Counter != 1 || !spiny.CoverProtects,
             "The burning dungeon bush ended before source counter 1.");
         int emberHealth = spiny.Health;
         _entities.AdvanceEntityFrames(update, _player);
         FailIf(
-            _entities.Entities<EmberSeedEffect>().Count != 0 ||
-            spiny.CoverProtects || spiny.CoverVisualActive ||
+            _entities.Entities<BurningEnemyPart>().Count != 0 || !spiny.CoverProtects,
+            "The flame must release the bush before the next enemy pass.");
+        _entities.AdvanceEntityFrames(update, _player);
+        FailIf(spiny.CoverProtects || _entities.Entities<SpinyBeetleCoverCharacter>().Count != 0 ||
             spiny.Health != emberHealth ||
-            _entities.Entities<GrassDebrisEffect>().Count != 1 ||
+            _entities.Entities<GrassDebrisEffect>().Count != 1,
+            "The completed Ember burn must remove only the bush and create grass debris.");
+        _entities.AdvanceEntityFrames(update, _player);
+        FailIf(
             spiny.State != SpinyBeetleState.ExposedWaiting ||
             spiny.Counter1 != 60,
-            "The completed Ember burn did not remove only the protective " +
-            "bush, create grass debris, and enter its 60-update wait in the " +
-            "following enemy pass.");
+            "The parent must start its 60-update wait on the following enemy pass.");
 
         LoadValidationRoom(5, 0xb5);
         spiny = _entities.Entities<SpinyBeetleCharacter>().Single();
@@ -2524,38 +2534,43 @@ public sealed partial class ValidationRoot
         foreach (KeeseCharacter keese in
             _entities.Entities<KeeseCharacter>())
         {
-            keese.Position = new Vector2(24, 24);
+            keese.Position = new Vector2(200, 136);
         }
         _entities.Entities<ZolCharacter>().Single().Position =
-            new Vector2(48, 24);
+            new Vector2(168, 136);
         _player.WarpTo(new Vector2(-100, -100), recordSafe: false);
         _entities.AdvanceEntityFrames(update, _player);
         _player.WarpTo(
             spiny.Position - Vector2.Right * 6,
             recordSafe: false);
         _player.Face(Vector2I.Right);
+        bush = _entities.Entities<SpinyBeetleCoverCharacter>().Single();
+        FailIf(_entities.TryUseBracelet(_player, Vector2I.Zero),
+            "State 0 must not publish the bush to the grabbable object buffer.");
+        _entities.AdvanceEntityFrames(update, _player);
         FailIf(
             !_entities.TryUseBracelet(_player, Vector2I.Zero) ||
-            !spiny.CoverHeld || spiny.CoverProtects ||
-            !spiny.ParentVisible || !_player.IsCarryingObject,
-            "The Power Bracelet did not detach and hold the Spiny Beetle's " +
-            "dungeon-bush child.");
+            !bush.Held || !spiny.CoverProtects || !_player.IsCarryingObject,
+            "The Bracelet must grab the bush before its first held slot visit.");
+        _entities.AdvanceEntityFrames(update, _player);
+        FailIf(spiny.CoverProtects || !spiny.ParentVisible || spiny.State == SpinyBeetleState.ExposedWaiting,
+            "The held bush must reveal the parent after its covered update.");
         _entities.AdvanceEntityFrames(update, _player);
         FailIf(
             spiny.State != SpinyBeetleState.ExposedWaiting ||
             spiny.Counter1 != 60 ||
             !_entities.TryUseBracelet(_player, Vector2I.Zero) ||
-            spiny.CoverHeld || !spiny.CoverThrown ||
-            spiny.CoverThrowDirection != Vector2I.Zero ||
+            bush.Held || !bush.Thrown ||
+            bush.ThrowDirection != Vector2I.Zero ||
             _player.IsCarryingObject,
             "The lifted Spiny cover did not reveal the parent or enter its " +
             "angle-$ff in-place drop state.");
         _player.WarpTo(new Vector2(-100, -100), recordSafe: false);
         int thrownUpdates = 0;
-        while (spiny.CoverThrown && thrownUpdates++ < 120)
+        while (_entities.Entities<SpinyBeetleCoverCharacter>().Count != 0 && thrownUpdates++ < 120)
             _entities.AdvanceEntityFrames(update, _player);
         FailIf(
-            spiny.CoverThrown || spiny.CoverVisualActive ||
+            _entities.Entities<SpinyBeetleCoverCharacter>().Count != 0 ||
             thrownUpdates > 120 ||
             _entities.Entities<GrassDebrisEffect>().Count != 1,
             "The thrown Spiny cover did not follow its imported weight-0 " +

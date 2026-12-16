@@ -62,11 +62,6 @@ internal sealed class EnemyBehaviorTables
     internal IReadOnlyList<EnemyBehaviorValue> OffscreenCrowState { get; }
     internal IReadOnlyList<EnemyBehaviorValue> OffscreenCrowSpawns { get; }
     internal IReadOnlyList<EnemyBehaviorValue> OffscreenCrowSpeeds { get; }
-    internal IReadOnlyList<EnemyBehaviorValue> SpinyCoverTiles { get; }
-    internal IReadOnlyList<EnemyBehaviorValue> SpinyCoverAttributes { get; }
-    internal IReadOnlyList<EnemyBehaviorValue> SpinyBushEffects { get; }
-    internal IReadOnlyList<EnemyBehaviorValue> SpinyRockEffects { get; }
-    internal IReadOnlyList<EnemyBehaviorValue> SpinyCoverActiveCollisions { get; }
     internal IReadOnlyList<EnemyBehaviorValue> GreenBladeTrap { get; }
     internal GelBehaviorProfile Gel => GelZolDatabase.For(_assetRoot).Gel;
     internal ZolBehaviorProfile Zol => GelZolDatabase.For(_assetRoot).Zol;
@@ -213,11 +208,6 @@ internal sealed class EnemyBehaviorTables
         OffscreenCrowState = TakeValues(groups, "crow", "offscreen-state", 10);
         OffscreenCrowSpawns = TakeValues(groups, "crow", "offscreen-spawns", 16);
         OffscreenCrowSpeeds = TakeValues(groups, "crow", "offscreen-speeds", 8);
-        SpinyCoverTiles = TakeValues(groups, "spiny-beetle", "cover-tiles", 4);
-        SpinyCoverAttributes = TakeValues(groups, "spiny-beetle", "cover-attributes", 6);
-        SpinyBushEffects = TakeValues(groups, "spiny-beetle", "cover-effects-40", 32);
-        SpinyRockEffects = TakeValues(groups, "spiny-beetle", "cover-effects-52", 32);
-        SpinyCoverActiveCollisions = TakeValues(groups, "spiny-beetle", "cover-active-collisions", 32);
         GreenBladeTrap = TakeValues(groups, "blade-trap", "green-state-profile", 4);
 
         ArrowDarknutDirectionMask = TakeValues(groups, "arrow-darknut", "direction-mask", 1);
@@ -312,20 +302,7 @@ internal sealed class EnemyBehaviorTables
         Stalfos = new(values[0].Value, values[1].Value, values[2].Value,
             values[3].Value, values[4].Value, values[5].Value, values[6].Value, values);
 
-        values = TakeValues(
-            groups, "spiny-beetle", "state-profile", 10);
-        SpinyBeetle = new(
-            values[0].Value,
-            values[1].Value,
-            values[2].Value,
-            values[3].Value,
-            values[4].Value,
-            values[5].Value,
-            values[6].Value,
-            values[7].Value,
-            values[8].Value,
-            values[9].Value,
-            values);
+        SpinyBeetle = motion.SpinyBeetle;
 
         values = TakeValues(groups, "wallmaster", "state-profile", 10);
         Wallmaster = new(
@@ -466,7 +443,7 @@ internal sealed class EnemyBehaviorTables
             TakeValues(groups, "vire", "behaviors", 16), TakeValues(groups, "vire", "spawn-positions", 24),
             TakeValues(groups, "vire", "bat-z", 8), TakeValues(groups, "vire", "bat-offsets", 2),
             TakeValues(groups, "vire", "collision-effects", 32), TakeValues(groups, "vire", "active-collisions", 32));
-        const int expectedRows = 2640;
+        const int expectedRows = 2534;
         if (table.Rows.Count != expectedRows || groups.Count != 0)
         {
             throw new InvalidOperationException(
