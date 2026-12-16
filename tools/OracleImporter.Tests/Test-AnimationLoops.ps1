@@ -51,6 +51,12 @@ foreach ($bounded in $false,$true) {
     if ($definitions.animationc.Frames.Count -ne 1 -or $definitions.animationc.LoopStart -ne 0) {
         throw 'An ordinary full-animation loop changed.'
     }
+    $continuous = Read-AssemblyAnimationDefinitions 'fixture.s' 'animation[a-f]+(?:Loop)?' $bounded -continuePastParameterFF @('animationb')
+    if ($continuous.animationb.Frames.Count -ne 2 -or $continuous.animationb.LoopStart -ne 1 -or
+        $continuous.animationb.Frames[0].Parameter -ne 255 -or $continuous.animationb.Frames[1].PointerOffset -ne 14 -or
+        $definitions.animationb.Frames.Count -ne 1) {
+        throw 'A caller continuing through parameter $ff lost its idle loop or changed the cached terminal stream.'
+    }
     $definitions = Read-AssemblyAnimationDefinitions 'fixture.s' 'animation(?:Data|Loop)[0-9a-f]+' $bounded
     if ($definitions.animationData1000.Frames.Count -ne 3 -or $definitions.animationData1000.LoopStart -ne 1 -or
         $definitions.animationLoop1003.Frames.Count -ne 2 -or $definitions.animationLoop1003.LoopStart -ne 0 -or

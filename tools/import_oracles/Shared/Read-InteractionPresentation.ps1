@@ -23,8 +23,11 @@ foreach ($node in $interactionAnimationNodes) {
         $npcOamPointers.Add($node.Operands[0])
     }
 }
+# both dekuScrub.s handlers keep calling interactionAnimateAsNpc after the
+# $ff frame. Animations $01/$03 fall through to the raised/hidden idle loops.
+$scrub = $npcAnimationTables['interactiond6Animations']
 $npcAnimationDefinitions = Read-AssemblyAnimationDefinitions `
-    $interactionAnimationPath 'interactionAnimation[0-9a-f]+(?:Loop)?'
+    $interactionAnimationPath 'interactionAnimation[0-9a-f]+(?:Loop)?' -continuePastParameterFF @($scrub[1], $scrub[3])
 
 $npcOamBlocks = @{}
 $interactionOamPath =

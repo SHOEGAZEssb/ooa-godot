@@ -431,10 +431,11 @@ function Convert-AssemblyAnimationFrame($node) {
 function Read-AssemblyAnimationDefinitions(
     [string]$path,
     [string]$labelPattern,
-    [bool]$stopAtNextAnimation = $false
+    [bool]$stopAtNextAnimation = $false,
+    [string[]]$continuePastParameterFF = @()
 ) {
     $cacheKey =
-        "$(Resolve-ImportReadPath $path)`0$labelPattern`0$stopAtNextAnimation"
+        "$(Resolve-ImportReadPath $path)`0$labelPattern`0$stopAtNextAnimation`0$($continuePastParameterFF -join ',')"
     if ($assemblyAnimationCache.ContainsKey($cacheKey)) {
         return $assemblyAnimationCache[$cacheKey]
     }
@@ -494,7 +495,15 @@ function Read-AssemblyAnimationDefinitions(
         $nextLabelOffset = if ($nextLabelIndex -lt $labels.Count) {
             $labels[$nextLabelIndex].Offset
         } else { [int]::MaxValue }
-        if ($stopAtNextAnimation) {
+        if ($label.Name -in $continuePastParameterFF) {
+            # this caller keeps animating through the signal and into the next labeled loop.
+            if ($null -eq $loop -or $null -eq $terminal -or $terminal.Offset -ge $nextLabelOffset -or
+                $loop.Offset -lt $nextLabelOffset) {
+                throw "$($label.Name): expected parameter `$ff followed by an adjacent animation loop."
+            }
+            $usesLoop = $true
+            $end = $loop.Offset
+        } elseif ($stopAtNextAnimation) {
             $usesLoop = $null -ne $loop -and $loop.Offset -lt $nextLabelOffset
             $end = if ($usesLoop) { $loop.Offset } else { $nextLabelOffset }
         } else {
