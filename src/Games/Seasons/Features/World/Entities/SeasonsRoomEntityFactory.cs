@@ -15,6 +15,8 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
     private LightableTorchState _torches=new();
     private Lazy<Texture2D[]>? _shopDigits;
     private BrotherGoriyaDatabase? _brotherGoriyas;
+    private MoblinCannonData? _cannons;
+    private MoblinCannonData Cannons => _cannons ??= new(AssetRoot);
     private FacadeData? _facade;
     private FacadeData Facade => _facade ??= new(AssetRoot);
     private PoisonMothData? _poisonMoth;
@@ -138,6 +140,7 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
         ?CreateMoosh(moosh,room):_common.TryCreate(spawn,room) ?? (spawn switch
     {
         SeasonsScriptInteractionSpawn interaction => CreateScriptInteraction(interaction, room),
+        CannonBombSpawn bomb => new CannonBombRoomEntity(bomb, Cannons, owner),
         AquamentusSpawn child=>CreateAquamentus(new(AssetRoot,SeasonsEnemyId.Aquamentus,child.SubId,0xc8,2,0,
             "object_code/seasons/enemies/aquamentus.s:aquamentus_state_spawner"),room,child.Parent.Position.Floor(),child.Parent),
         AquamentusProjectileSpawn projectile=>new AquamentusProjectileRoomEntity(projectile,AquamentusDatabase.For(AssetRoot).Projectile,owner),
@@ -323,7 +326,7 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
 
         NativePlacementBinding? BindLayoutPart(NativeObjectInstruction source)
         {
-            if (source.Opcode != 8 || source.Id == PartId.Switch) return null;
+            if (source.Opcode != 8 || BoundExteriorPart(source.Id)) return null;
             // even a PART without a presenter reserves its tile before the next random enemy.
             GD.Print($"{source.Source}: reserving tile for unbound PART ${source.Id:x2}:${source.SubId:x2}.");
             return new(layoutOrder++, static (_, _) => []);
@@ -331,7 +334,8 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
 
         int? BoundLayoutOrder(NativeObjectInstruction source)
         {
-            if (exteriorLayout && (source.Opcode is 6 or 7 or 10 || source is { Opcode: 9, Flags: 1 } or { Opcode: 8, Id: PartId.Switch }))
+            if (exteriorLayout && (source.Opcode is 6 or 7 or 10 || source is { Opcode: 9, Flags: 1 } ||
+                source.Opcode == 8 && BoundExteriorPart(source.Id)))
                 return layoutOrder++;
             if (source is { Opcode: 7, Id: 0x5a }) return 0;
             if (source.IsInteraction && BindNavigationInteraction(source, group) is not null) return 0;
@@ -525,8 +529,13 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
         return new VasuShopNpcRoomEntity(npc, session.Vasu.Database);
     }
 
+    private static bool BoundExteriorPart(int id) => id is PartId.Switch or MoblinCannonRoomEntity.PartId;
+
     public IRoomEntity CreatePlacedPart(RoomObjectRecord source,OracleRoomData room)
     {
+        if (source is { Kind: RoomObjectKind.ReservingPart, Id: MoblinCannonRoomEntity.PartId })
+            return new MoblinCannonRoomEntity(source, Cannons, owner, session.Save,
+                (position, tile) => _common.SetPuzzleTile(room, position, tile));
         if (source is {Id:0x08, SubId:0} && _torches is DarkRoomState dark)
             return new DarkRoomHandlerRoomEntity(new(source.Group, source.Room, source.Order,
                 DarkRoomDatabaseObjectKind.Handler, source.Id, source.SubId, -1, -1, source.PackedPosition, 0, "-", source.Source),

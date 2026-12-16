@@ -2070,7 +2070,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
         DefeatedMoblinActorSpawn actor => new DefeatedMoblinActorRoomEntity(NpcCharacter.CreateFromRecord(actor.Record, AgesGameContent.AssetRoot)),
         KingMoblinMinionSpawn child => CreateKingMoblinMinion(child),
         KingMoblinBombSpawn bomb => CreateKingMoblinBomb(bomb),
-        KingMoblinExplosionSpawn explosion => CreateInteractionExplosion(new InteractionExplosionSpawn(explosion.Position,0,Resources.Patch.ExplosionVisual,Var03:0)),
+        KingMoblinExplosionSpawn explosion => _common.CreateInteractionExplosion(new InteractionExplosionSpawn(explosion.Position,0,Resources.Patch.ExplosionVisual,Var03:0)),
         EyesoarChildSpawn child => new EyesoarRoomEntity(child.Spawner.CreateChild(child.Index)),
 
         EyesoarSpawnEffectSpawn effect => new FixedEffectRoomEntityAdapter<EyesoarSpawnEffect>(effect.Effect, NativeObjectPool.Interaction),
@@ -2087,10 +2087,8 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
         GoronCaveNpcSpawn goron => new GoronCaveRoomEntity(NpcCharacter.CreateFromRecord(goron.Record, AgesGameContent.AssetRoot), goron.Interactive),
         GoronBombSpawn bomb => new GoronBombRoomEntity(NpcCharacter.CreateFromRecord(bomb.Owner.Database.BombRecord, AgesGameContent.AssetRoot),bomb.Owner,bomb.SubId),
         TargetCartDebrisSpawn debris => new TargetCartDebrisRoomEntity(NpcCharacter.CreateFromRecord(debris.Record, AgesGameContent.AssetRoot),debris.Position,debris.Direction,_runtimeState),
-        InteractionExplosionSpawn explosion =>
-            CreateInteractionExplosion(explosion),
         TingleBalloonExplosionSpawn explosion =>
-            CreateInteractionExplosion(new(explosion.Position, explosion.ZOffset, explosion.Visual)),
+            _common.CreateInteractionExplosion(new(explosion.Position, explosion.ZOffset, explosion.Visual)),
         WildTokayMeatSpawn => CreateWildTokayMeat(),
         TokayEntranceEyeSpawn eye =>
             new TokayEntranceEyeRoomEntity(eye.Record),
@@ -3343,25 +3341,6 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
         debris.Initialize(_runtimeState, Resources.Room148.Record, spawn);
         return new AlwaysUpdateFixedEffectRoomEntityAdapter<Room148PickaxeDebris>(
             debris, NativeObjectPool.Interaction);
-    }
-
-    private IRoomEntity CreateInteractionExplosion(
-        InteractionExplosionSpawn spawn)
-    {
-        var explosion = new InteractionExplosionEffect
-        {
-            Name = "InteractionExplosion",
-            // var03 bit 0 selects objectSetVisible81 or objectSetVisible82.
-            ZIndex = (spawn.Var03 & 1) != 0
-                ? ObjectDrawPriority.InFrontOfLinkZIndex : ObjectDrawPriority.BehindLinkZIndex
-        };
-        explosion.Initialize(
-            spawn.Position,
-            spawn.ZOffset,
-            spawn.Visual,
-            owner.OnSoundRequested);
-        return new FixedEffectRoomEntityAdapter<
-            InteractionExplosionEffect>(explosion, NativeObjectPool.Interaction);
     }
 
     private IRoomEntity CreateDungeonSwitch(DungeonMechanicDatabaseRecord record,OracleRoomData room) =>

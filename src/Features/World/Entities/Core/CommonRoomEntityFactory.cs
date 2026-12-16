@@ -275,6 +275,7 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
 
     internal IRoomEntity? TryCreate(RoomEntitySpawn spawn, OracleRoomData room) => spawn switch
     {
+        InteractionExplosionSpawn explosion => CreateInteractionExplosion(explosion),
         BridgeSpawnerSpawn bridge => new BridgeSpawnerRoomEntity(bridge, room, Puzzles,
             owner.OnRoomTileChanged, owner.OnSoundRequested, (position, tile) => RequireActiveRoom(room).TrySetTile(position, tile)),
         OwlStatueSparkleSpawn sparkle => CreateInteractionSparkle(sparkle.Position, 0, sparkle.Visual, sparkle.SubId),
@@ -930,6 +931,19 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
         var puff=new KillEnemyPuffEffect {Name="KillEnemyPuff",ZIndex=ObjectDrawPriority.FixedHighPriorityZIndex};
         puff.Initialize(AssetRoot,spawn.Position,()=>owner.OnSoundRequested(SoundId.SndKillEnemy),spawn.ZHigh);
         return new KillPuffRoomEntity(puff);
+    }
+
+    internal IRoomEntity CreateInteractionExplosion(InteractionExplosionSpawn spawn)
+    {
+        var explosion = new InteractionExplosionEffect
+        {
+            Name = "InteractionExplosion",
+            // var03 bit 0 selects objectSetVisible81 or objectSetVisible82.
+            ZIndex = (spawn.Var03 & 1) != 0
+                ? ObjectDrawPriority.InFrontOfLinkZIndex : ObjectDrawPriority.BehindLinkZIndex
+        };
+        explosion.Initialize(spawn.Position, spawn.ZOffset, spawn.Visual, owner.OnSoundRequested);
+        return new FixedEffectRoomEntityAdapter<InteractionExplosionEffect>(explosion, NativeObjectPool.Interaction);
     }
 
     private IRoomEntity CreatePuff(PuzzlePuffSpawn spawn)

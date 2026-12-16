@@ -82,7 +82,39 @@ foreach ($pack in @(
             $specs += ,@(0x45,@(0..4))
             # The Lynel beam and Wizzrobe shot use the parent's sheet with their own part OAM.
             $partPath = Join-Path $Disassembly 'data/seasons/partAnimations.s'
-            $parts = Read-MenuRomBytes $pack 'partData' (0x20 * 8)
+            $parts = Read-MenuRomBytes $pack 'partData' (0x40 * 8)
+            # King Moblin's exterior cannons. Only Seasons dispatches PART $2d here.
+            $mask = Read-MenuRomBytes $pack 'partActiveCollisions' (0x2e * 4)
+            $effects = Read-MenuRomBytes $pack 'objectCollisionTable' (3 * 32)
+            if (($mask[(0x2d*4)..(0x2e*4-1)] -join ',') -ne '0,0,128,0' -or
+                $parts[0x2d*8+1] -ne 0x82 -or $effects[2*32+0x17] -ne 0x1c -or $parts[0x3f*8+1] -ne 0x6d) {
+                throw 'Seasons PART $2d/$3f bomb-only notification or disabled projectile collision changed.'
+            }
+            $visuals = @("# actor`tsprite`ttile-base`tpalette`tinverted`tradius-y`tradius-x`tdamage-quarters`tanimations-base64`tsource")
+            foreach ($part in 0x2d,0x3f) {
+                $prefix = 'part{0:x2}' -f $part
+                $poses = Read-NativeObjectPointerLabels $pack $partPath ($prefix+'Animations') $connection
+                $cells = Read-NativeObjectPointerLabels $pack $partPath ($prefix+'OamDataPointers') $connection
+                $offset = $part * 8
+                $sheet = $gfxRows[$parts[$offset]].Operands[0]
+                Copy-GeneratedAsset -LiteralPath (Find-ImportSpriteSource $sheet $pack.Name).FullName -Destination (Join-Path $pack.Root "gfx/$sheet.png")
+                $inversion = [int](Get-ImportSpriteSourceGrayscaleInverted $sheet $pack.Name)
+                $sequences = foreach ($index in 0..($poses.Count-1)) {
+                    (Read-NativeEnemyAnimation $pack $poses[$index] $cells $false ($part -eq 0x3f -and $index -eq 1)).Encoded
+                }
+                $encoded = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($sequences -join "`n"))
+                $visuals += "$prefix`t$sheet`t$($parts[$offset+5])`t$($parts[$offset+6] -band 7)`t$inversion`t$($parts[$offset+2] -shr 4)`t$($parts[$offset+2] -band 15)`t$(((256-$parts[$offset+3]) -band 255)/2)`t$encoded`tdata/seasons/partAnimations.s:${prefix}Animations"
+            }
+            $explosionPath = Join-Path $Disassembly 'data/seasons/interactionAnimations.s'
+            $poses = Read-NativeObjectPointerLabels $pack $explosionPath 'interaction56Animations' $connection
+            $cells = Read-NativeObjectPointerLabels $pack $explosionPath 'interaction56OamDataPointers' $connection
+            $gfx = Read-MenuRomBytes $pack 'interactionData' (0x57*3)
+            if (($gfx[-3..-1] -join ',') -ne '0,12,160') { throw 'Seasons INTERAC_EXPLOSION $56 graphics changed.' }
+            $sequence = (Read-NativeEnemyAnimation $pack $poses[0] $cells $false $true).Encoded
+            $encoded = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($sequence))
+            $visuals += "interaction56`tspr_common_sprites`t$($gfx[-2])`t$(($gfx[-1] -shr 4) -band 7)`t1`t0`t0`t0`t$encoded`tdata/seasons/interactionAnimations.s:interaction56Animations"
+            Write-GeneratedTable((Join-Path $pack.Root 'effects/moblin_cannon.tsv'),$visuals)
+            Write-GeneratedBytes((Join-Path $pack.Root 'effects/moblin_cannon_offsets.bin'),(Read-MenuRomBytes $pack 'table_67f0' 8))
             foreach ($shot in @(@(0x1b,'lynel_beam'),@(0x1f,'wizzrobe_projectile'))) {
                 $part, $file = $shot
                 $prefix = 'part{0:x2}' -f $part
