@@ -44,7 +44,10 @@ public sealed partial class ValidationRoot
                     preview.GetTexture(entry, false) is null,
                     $"Seasons debug enemy ${id:x2}:${subId:x2} requires its native handler, collision mode and preview.");
             }
-            FailIf(native.Length != 168 || native.Count(entry => entry.Classification == EnemyHandlerClassification.Unimplemented) != 84 ||
+            FailIf(native.Length != 168 || native.Count(entry => entry.Classification == EnemyHandlerClassification.Unimplemented) != 83 ||
+                native.Single(entry => entry.Id == 0x38) is not { SubId: 0, Handler: EnemyHandlerKind.GreatFairy,
+                    CollisionMode: 0, SupportsOrderedConstruction: true, SupportsCombatSource: false, SupportsStandaloneConstruction: true } ||
+                catalog.Enemies.Single(entry => entry.Id == 0x38 && entry.SubId == 0).Supported ||
                 native.Single(entry => entry.Id == 0x37) is not { SubId: 0, Handler: EnemyHandlerKind.Butterfly,
                     CollisionMode: 0, SupportsOrderedConstruction: true, SupportsCombatSource: false, SupportsStandaloneConstruction: false } ||
                 native.Where(entry => entry.Id == 0x53).Any(entry => entry.SubId is not (0 or 2) ||

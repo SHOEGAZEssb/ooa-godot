@@ -158,8 +158,6 @@ internal sealed class AgesRoomEntityResources(RoomSession? rooms)
     internal DungeonChestPatternDatabase ChestPatterns => _chestPatternsData ??= new();
     private AnimatedPartDatabase? _spikedBallData;
     internal AnimatedPartDatabase SpikedBall => _spikedBallData ??= AnimatedPartDatabase.SpikedBall(AgesGameContent.AssetRoot);
-    private FountainFairyDatabase? _fountainFairiesData;
-    internal FountainFairyDatabase FountainFairies => _fountainFairiesData ??= new(AgesGameContent.AssetRoot);
     private WaterfallWarpDatabase? _waterfallWarpsData;
     internal WaterfallWarpDatabase WaterfallWarps => _waterfallWarpsData ??= new(AgesGameContent.AssetRoot);
     private WaterPushblockDatabase? _waterPushblocksData;
@@ -350,7 +348,7 @@ internal sealed class AgesRoomEntityResources(RoomSession? rooms)
         yield return false;
         _ = SpikedBall;
         yield return false;
-        _ = FountainFairies;
+        _ = FountainFairyDatabase.For(AgesGameContent.AssetRoot);
         yield return false;
         _ = WaterfallWarps;
         yield return false;

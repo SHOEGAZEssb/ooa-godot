@@ -589,7 +589,7 @@ $stageContracts = @(
         -inputs @('agesSymbols', 'seasonsSymbols', 'seasonsRomBytes') `
         -functionInputs @('Read-MenuRomBytes', 'Start-AssemblySourceHost', 'Invoke-AssemblySourceHost', 'Read-NativeObjectPointerLabels')
     New-ImportStageContract 'enemy-definitions' 'Shared/Import-EnemyDefinitions.ps1' `
-        -inputs @('agesSymbols', 'seasonsSymbols', 'seasonsRomBytes', 'commonEnemyRows') `
+        -inputs @('agesSymbols', 'seasonsSymbols', 'seasonsRomBytes', 'commonEnemyRows', 'allTexts', 'seasonNpcTexts') `
         -functionInputs @('Read-MenuRomBytes', 'Start-AssemblySourceHost', 'Invoke-AssemblySourceHost', 'Find-ImportSpriteSource', 'Get-ImportSpriteSourceGrayscaleInverted', 'Read-NativeObjectPointerLabels', 'Read-NativeEnemyAnimation')
     New-ImportStageContract 'seasons-poison-moth' 'Seasons/Import-PoisonMoth.ps1' `
         -inputs @('seasonsSymbols', 'seasonsRomBytes') `

@@ -1,28 +1,30 @@
 
 namespace Oracles;
 
-/// <summary>Common enemyCode38, shared by all five Ages fairy fountains.</summary>
+/// <summary>ENEMY_GREAT_FAIRY $38, the noncombat fountain encounter.</summary>
 internal sealed partial class FountainFairyRoomEntity : TransitionOffsetNode2D,
-    IRoomEntity, IFixedRoomEntity, IRoomEntityLifetime, IPlayerRestriction,
+    IRoomEntity, IFixedRoomEntity, IRoomEntityLifetime, IRoomEnemyCounterEntity, IPlayerRestriction,
     IScreenTransitionPreloadRoomEntity, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
 {
     public bool UpdatesDuringDialogue => State == 0;
     public bool UpdatesDuringRoomEntityFreeze => State == 0;
     private readonly FountainFairyDatabase _database;
     private readonly EnemyAnimationPlayer _animation;
-    private readonly Action<int> _sound;
-    private readonly Action<int, string, Vector2> _dialogue;
-    private readonly Action _music;
-    private readonly Func<int> _displayedHealth;
-    private readonly Func<RoomEntitySpawn, bool> _createPart;
-    private readonly OracleRandom _random;
-    private StationaryDebrisEffect? _puff;
+    private const int AppearancePuffSubId = 0x02;
+    private const int PuffCompleteMask = 0x80;
+    private const byte DisableLinkAndCompanion = 0x21;
+    private const byte DisableMenu = 0x80;
+    private const int FullRefillQuarters = 0x40; // constants/common/other.s: MAX_LINK_HEALTH
+    private readonly RoomEntityManager _world;
+    private readonly int _flags;
+    private int _puffSlot;
     private Player? _controlledPlayer;
     private int _counter;
     private int _remainingHearts;
     private byte _floatCounter;
 
     public Node2D Node => this;
+    public bool CountsAsEnemy => !Finished && (_flags & EnemyCombatSourceDescriptor.Uncounted) == 0;
     public bool Finished { get; private set; }
     internal int State { get; private set; }
     internal int Height { get; private set; } = -16;
@@ -35,25 +37,19 @@ internal sealed partial class FountainFairyRoomEntity : TransitionOffsetNode2D,
     public bool DisablesCompanion => DisablesSword;
 
     internal FountainFairyRoomEntity(ImportedEnemyDefinition visual,
-        FountainFairyDatabase database, Vector2 position, Action<int> sound,
-        Action<int, string, Vector2> dialogue, Action music, Func<int> displayedHealth,
-        Func<RoomEntitySpawn, bool> createPart, OracleRandom random)
+        FountainFairyDatabase database, Vector2 position, RoomEntityManager world, int flags)
     {
         AssetRoot = visual.AssetRoot;
         _database = database;
-        _sound = sound;
-        _dialogue = dialogue;
-        _music = music;
-        _displayedHealth = displayedHealth;
-        _createPart = createPart;
-        _random = random;
+        _world = world;
+        _flags = flags;
         Position = position;
         Name = "FountainFairy_38_00";
         Visible = false;
         _animation = new EnemyAnimationPlayer(this, visual.Animations.Length);
         _animation.Load(EnemyVisualSource.LoadComposite(visual.Sprites, visual.AssetRoot),
             visual.Animations, visual.TileBase, visual.Palette,
-            sourceGrayscaleInverted: visual.SourceGrayscaleInverted);
+            sourceGrayscaleInverted: visual.SourceGrayscaleInverted, positionedOam: true);
         _animation.SetAnimation(0);
     }
 
@@ -69,7 +65,7 @@ internal sealed partial class FountainFairyRoomEntity : TransitionOffsetNode2D,
     private void InitializeState()
     {
         if (State != 0) return;
-        _random.Next(); // bank0.s: enemyStandardUpdate initializes var3d before enemyCode38.
+        _world.Random.Next(); // bank0.s: enemyStandardUpdate initializes var3d before enemyCode38.
         State = 1;
     }
 
@@ -82,29 +78,29 @@ internal sealed partial class FountainFairyRoomEntity : TransitionOffsetNode2D,
                 InitializeState();
                 return;
             case 1:
-                _puff = new StationaryDebrisEffect { Name = "FountainFairyPuff_05_02" };
-                _puff.Initialize(AssetRoot, Position + new Vector2(0, Height), SoundId.SndPoof,
-                    playSound: _sound);
-                spawns.Add(new FountainFairyPuffSpawn(_puff));
+                // greatFairy_createPuff retries before changing state or starting music.
+                _puffSlot = _world.TryCreateVirePuff(Position, Height, AppearancePuffSubId);
+                if (_puffSlot < 0) return;
                 _counter = 0x11;
                 State = 2;
-                _music();
+                _world.SetNativeActiveMusic(SoundId.MusFairyFountain);
                 return;
             case 2:
-                if (_puff is null || (_puff.CurrentParameter & 0x80) == 0) return;
-                _puff = null;
+                if ((_world.InteractionAnimationParameter(_puffSlot) & PuffCompleteMask) == 0) return;
                 State = 3;
                 goto case 3;
             case 3:
-                if (LinkApproached(frame.Player))
+                if (frame.Player.NativeObjectVulnerable && LinkApproached(frame.LinkTarget ?? frame.Player.EnemyContactPosition))
                 {
                     _controlledPlayer = frame.Player;
-                    frame.Player.BeginCutsceneControl();
+                    _world.RuntimeState.SetField("wMenuDisabled", DisableMenu);
+                    _world.RuntimeState.SetField("wDisabledObjects", DisableLinkAndCompanion);
+                    frame.Player.BeginCutsceneControl(owner: this);
                     bool full = frame.Player.HealthQuarters == frame.Player.MaxHealthQuarters;
                     State = full ? 8 : 4;
                     if (full) _counter = 30;
                     int text = full ? 0x4105 : 0x4100;
-                    _dialogue(text, _database.Text(text), frame.Player.Position);
+                    _world.OnRoomEntityDialogueRequested(text, _database.Text(text), frame.Player.Position);
                 }
                 break;
             case 4:
@@ -126,7 +122,7 @@ internal sealed partial class FountainFairyRoomEntity : TransitionOffsetNode2D,
                     {
                         // greatFairy.s increments var31 only after the checked
                         // PART$30 allocation succeeds; the cadence still advances.
-                        if (_createPart(new FountainFairyHeartSpawn(this))) HeartCount++;
+                        if (_world.TryCreatePart(new FountainFairyHeartSpawn(this))) HeartCount++;
                     }
                 }
                 break;
@@ -134,7 +130,7 @@ internal sealed partial class FountainFairyRoomEntity : TransitionOffsetNode2D,
                 PlayHealingSound(frame.Counter);
                 if (--_counter != 0) break;
                 State = 7;
-                frame.Player.RefillHealth();
+                frame.Player.Inventory.GiveTreasure(TreasureId.HeartRefill, FullRefillQuarters);
                 goto case 7;
             case 7:
                 // source falls through from state 6, including a second sound
@@ -149,12 +145,13 @@ internal sealed partial class FountainFairyRoomEntity : TransitionOffsetNode2D,
                 _counter = 60;
                 State = 9;
                 ReleasePlayer();
-                _sound(SoundId.SndFairyCutscene);
+                _world.OnSoundRequested(SoundId.SndFairyCutscene);
                 goto case 9;
             case 9:
                 if (--_counter == 0)
                 {
                     Finished = true;
+                    _world.RetainPlacementCount(_flags); // plain enemyDelete leaves wNumEnemies intact.
                     Visible = false;
                     return;
                 }
@@ -166,12 +163,9 @@ internal sealed partial class FountainFairyRoomEntity : TransitionOffsetNode2D,
         if (State == 9 && (_counter & 1) == 0) Visible = false;
     }
 
-    private bool LinkApproached(Player player) =>
-        player.AcceptsRoomEntityContact && player.InvincibilityFrames <= 0 &&
-        !player.IsDying && !player.IsDrowning && !player.IsFallingInHole &&
-        player.KnockbackFrames <= 0 && !player.CutsceneControlled &&
-        (((int)player.Position.Y - (int)Position.Y - 0x10) & 0xff) < 0x21 &&
-        (((int)player.Position.X - (int)Position.X + 0x18) & 0xff) < 0x31;
+    private bool LinkApproached(Vector2 target) =>
+        (((int)target.Y - (int)Position.Y - 0x10) & 0xff) < 0x21 &&
+        (((int)target.X - (int)Position.X + 0x18) & 0xff) < 0x31;
 
     private void Animate(Player player)
     {
@@ -191,15 +185,18 @@ internal sealed partial class FountainFairyRoomEntity : TransitionOffsetNode2D,
 
     private void PlayHealingSound(int counter)
     {
-        if ((counter & 7) == 0) _sound(SoundId.SndFairyHeal); // SND_FAIRY_HEAL
+        if ((counter & 7) == 0) _world.OnSoundRequested(SoundId.SndFairyHeal);
     }
 
-    internal FountainFairyHeartRoomEntity CreateHeart(OracleRuntimeState memory) => new(this, _database, _displayedHealth, memory);
+    internal FountainFairyHeartRoomEntity CreateHeart() => new(this, _database, _world.ReadDisplayedHealth, _world.RuntimeState);
     internal void HeartFinished() => HeartCount--;
 
     private void ReleasePlayer()
     {
-        _controlledPlayer?.EndCutsceneControl();
+        if (_controlledPlayer is null) return;
+        _world.RuntimeState.SetField("wDisabledObjects", 0);
+        _world.RuntimeState.SetField("wMenuDisabled", 0);
+        _controlledPlayer.EndCutsceneControl(this);
         _controlledPlayer = null;
     }
 
@@ -213,4 +210,3 @@ internal sealed partial class FountainFairyRoomEntity : TransitionOffsetNode2D,
 }
 
 internal sealed record FountainFairyHeartSpawn(FountainFairyRoomEntity Owner) : RoomEntitySpawn;
-internal sealed record FountainFairyPuffSpawn(StationaryDebrisEffect Effect) : RoomEntitySpawn;

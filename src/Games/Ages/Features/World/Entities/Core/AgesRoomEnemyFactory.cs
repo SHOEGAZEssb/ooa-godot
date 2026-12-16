@@ -41,13 +41,6 @@ internal sealed class AgesRoomEnemyFactory(RoomEntityManager owner, EnemyDatabas
             return new TargetCartCrystalRoomEntity(actor,source.SubId,_runtimeState,new GoronCaveDatabase(),owner.OnSoundRequested,_random);
         }
 
-        if (handler.Handler == EnemyHandlerKind.GreatFairy)
-        {
-            return new FountainFairyRoomEntity(enemies.ImportedEnemy(EnemyId.GreatFairy),
-                resources.FountainFairies, position, owner.OnSoundRequested, owner.OnRoomEntityDialogueRequested,
-                () => owner.OnSoundRequested(SoundId.MusFairyFountain), owner.ReadDisplayedHealth, owner.TryCreatePart, _random);
-        }
-
         if (handler.Handler == EnemyHandlerKind.VineSprout)
         {
             if (_saveData is null)

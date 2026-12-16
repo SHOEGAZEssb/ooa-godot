@@ -14,6 +14,8 @@ public sealed partial class ValidationRoot
         bool textOpen = false;
         manager.RuntimeState.SetField("wDisplayedHearts",0);
         manager.SoundRequested += sounds.Add;
+        int music = 0;
+        manager.NativeActiveMusicWritten += id => music = id;
         manager.RoomEntityDialogueRequested += (id, text, position) =>
         {
             FailIf(string.IsNullOrWhiteSpace(text), $"Great Fairy TX_{id:x4} is empty.");
@@ -55,12 +57,13 @@ public sealed partial class ValidationRoot
         _inventory.RefillHealth();
         FountainFairyRoomEntity fairy = Load(2, 0xdf);
         sounds.Clear();
+        music = 0;
         Tick();
-        FailIf(fairy.State != 1 || sounds.Count != 0, "$38 state 0 must only initialize Z/state.");
+        FailIf(fairy.State != 1 || music != 0 || sounds.Count != 0, "$38 state 0 must only initialize Z/state.");
         Tick();
         StationaryDebrisEffect puff = manager.Entities<StationaryDebrisEffect>().Single();
-        FailIf(fairy.State != 2 || puff.Position != new Vector2(0x50, 0x28) ||
-            puff.ElapsedUpdates != 1 || !sounds.SequenceEqual(new[] { 0x0f, 0x98 }),
+        FailIf(fairy.State != 2 || puff.Position != new Vector2(0x50, 0x38) || puff.ZHigh != -16 || puff.AlwaysUpdates ||
+            puff.ElapsedUpdates != 1 || music != 0x0f || !sounds.SequenceEqual(new[] { 0x98 }),
             "$38 state 1 lost fountain music, puff position, sound, or same-pass interaction update.");
         Appear(fairy);
         foreach (Vector2 delta in new[] { new Vector2(-25, 16), new Vector2(25, 16),

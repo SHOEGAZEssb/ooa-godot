@@ -3,6 +3,9 @@ namespace Oracles;
 
 internal sealed class FountainFairyDatabase
 {
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, FountainFairyDatabase> Packs = new();
+    internal static FountainFairyDatabase For(string assetRoot) => Packs.GetOrAdd(assetRoot, static root => new(root));
+
     public string AssetRoot { get; }
 
     private readonly Dictionary<int, string> _texts = new();
@@ -12,7 +15,7 @@ internal sealed class FountainFairyDatabase
     internal bool HeartInverted { get; }
     internal string HeartAnimation { get; }
 
-    internal FountainFairyDatabase(string assetRoot)
+    private FountainFairyDatabase(string assetRoot)
     {
         AssetRoot = assetRoot;
 

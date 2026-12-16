@@ -34,8 +34,8 @@ public sealed partial class ValidationRoot
             {
                 0x1d => new ArmosSpawnerRoomEntity(_currentRoom, 2, 0x0c, _random, _entities.CanAllocateEnemies),
                 0x33 => Baby(),
-                0x38 => new FountainFairyRoomEntity(database.ImportedEnemy(0x38), new FountainFairyDatabase(AgesGameContent.AssetRoot), new(80, 72),
-                    _sound.PlaySound, (_, _, _) => { }, () => { }, () => _player.HealthQuarters, _entities.TryCreatePart, _random),
+                0x38 => new FountainFairyRoomEntity(database.ImportedEnemy(0x38), FountainFairyDatabase.For(AgesGameContent.AssetRoot), new(80, 72),
+                    _entities, 0),
                 0x50 => new FireballShooterRoomEntity(_currentRoom, new(80, 72), 0x80, 0, _random,
                     _entities.CanAllocateEnemies, () => _entities.PartSlotAvailable, () => _entities.RoomEnemyCount),
                 0x52 => new FlyingTileSpawnerRoomEntity(0, database.ImportedEnemy(0x52), false, _random),

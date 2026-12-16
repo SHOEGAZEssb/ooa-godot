@@ -1,3 +1,26 @@
+# ENEMY_GREAT_FAIRY $38 is a shared fountain actor, despite its enemy dispatch.
+# Preserve source text and PART_GREAT_FAIRY_HEART $30 graphics independently
+# of INTERAC_GREAT_FAIRY $d5 (the linked-game and sea-cleaning cutscenes).
+$fountainSource = Read-ImportText (Join-Path $Disassembly 'object_code\common\enemies\greatFairy.s')
+$fountainHeartSource = Read-ImportText (Join-Path $Disassembly 'object_code\common\parts\greatFairyHeart.s')
+foreach ($pattern in @(
+    'greatFairy_state_uninitialized:.*?Enemy.zh\s+ld \(hl\),\$f0',
+    'greatFairy_state1:.*?greatFairy_createPuff.*?Enemy.counter1\s+ld \(hl\),\$11.*?MUS_FAIRY_FOUNTAIN',
+    'greatFairy_state2:.*?Object.animParameter.*?bit 7,\(hl\).*?greatFairy_state3:',
+    'greatFairy_state3:.*?\$80.*?wMenuDisabled.*?DISABLE_COMPANION\|DISABLE_LINK.*?wDisabledObjects.*?wLinkHealth.*?\$04.*?TX_4100.*?ld a,30.*?\$08.*?TX_4105',
+    'greatFairy_state4:.*?\$0c.*?\$09.*?greatFairy_state5:.*?\$0c.*?greatFairy_spawnCirclingHeart.*?ld \(hl\),30',
+    'greatFairy_state6:.*?ecom_decCounter1.*?TREASURE_HEART_REFILL.*?MAX_LINK_HEALTH.*?greatFairy_state7:.*?Enemy.var31.*?ld \(hl\),30',
+    'greatFairy_state8:.*?ecom_decCounter1.*?ld \(hl\),60.*?wDisabledObjects.*?wMenuDisabled.*?SND_FAIRYCUTSCENE.*?greatFairy_state9:.*?ecom_decCounter1.*?enemyDelete.*?bit 0,\(hl\)',
+    'greatFairy_checkLinkApproached:.*?checkLinkVulnerable.*?sub \$10\s+cp \$21.*?add \$18\s+cp \$31',
+    'greatFairy_updateZPosition:.*?dec \(hl\).*?and \$07.*?and \$18.*?sub \$02.*?bit 5,\(hl\).*?cpl\s+inc a.*?sub \$10',
+    'greatFairy_playSoundEvery8Frames:.*?and \$07.*?SND_FAIRY_HEAL'
+)) {
+    if ($fountainSource -notmatch "(?s)$pattern") { throw "greatFairy.s: source state contract changed: $pattern" }
+}
+if ($fountainHeartSource -notmatch '(?s)ld \(hl\),\$03.*?ld a,\$20.*?objectSetPositionInCircleArc.*?partCommon_decCounter1IfNonzero.*?ld \(hl\),\$03.*?dec a\s+and \$1f.*?wLinkMaxHealth.*?wDisplayedHearts.*?ld a,\$31.*?dec \(hl\).*?partDelete') {
+    throw 'greatFairyHeart.s: orbit, counter, or displayed-health gate changed.'
+}
+
 # native properties and animation streams, independent of species producers.
 foreach ($pack in @(
     @{ Name = 'ages'; Bytes = $romBytes; Symbols = $agesSymbols; Root = $destination; Defines = 'ROM_AGES;AGES_ENGINE' },
@@ -39,6 +62,7 @@ foreach ($pack in @(
         $specs += ,@(0x1b,@(0,1,3))
         $specs += ,@(0x24,@(0))
         $specs += ,@(0x37,@(0))
+        $specs += ,@(0x38,@(0))
         $specs += ,@(0x4a,@(0,1))
         if ($pack.Name -eq 'seasons') {
             $specs += ,@(0x0d,@(0,1))
@@ -158,6 +182,8 @@ foreach ($pack in @(
             if ($id -eq 0x47) { $animations=@($animations[0..7]) } # eight heading poses, without the boss resting frame.
             if ($id -eq 0x4e) { $animations=@($animations[0..3]) } # four cardinal directions.
             if ($id -eq 0x48) { $animations=@($animations[0..3]) } # Darknut cardinal movement.
+            # Great Fairy uses only pose zero of the table shared with Beetle.
+            if ($id -eq 0x38) { $animations = @($animations[0]) }
             if ($id -eq 0x51) {
                 # supported subids $02/$03 retain animation $00. Later pointer
                 # rows belong to the distinct, unimplemented $00/$01 handlers.
@@ -205,7 +231,7 @@ foreach ($pack in @(
                 if($id -eq 0x78 -and $animation -eq 3){$stop=255} # the body changes pose when its renderer publishes $ff.
                 (Read-NativeEnemyAnimation $pack $animations[$animation] $oam $false ($id -in @(0x08,0x2d) -and $animation -eq 1) $stop).Encoded
             })
-            if ($encoded.Count -ne $(if ($id -eq 0x40) {5} elseif ($id -eq 0x19) {1} elseif ($id -in @(0x4e,0x48)) {4} elseif ($id -in @(0x0d,0x47)) {8} elseif ($id -eq 0x4f) {10} elseif ($id -eq 0x7a) {9} elseif ($id -eq 0x72) {7} elseif ($id -eq 0x45) {10} elseif ($id -eq 0x79) {16} elseif ($id -in @(0x2f,0x54,0x78)) {9} elseif ($id -in @(0x13,0x1b,0x37,0x3a,0x2a,0x4d,0x51,0x5f)) { 1 } elseif ($id -in @(0x16,0x35)) { 8 } elseif ($id -eq 0x70) { 5 } elseif ($id -in @(0x0a,0x0c,0x20,0x22,0x4a)) { 4 } elseif ($id -eq 0x34) { 6 } elseif ($id -in @(0x0e,0x18,0x30,0x43,0x71)) { 3 } else { 2 })) { throw "$($pack.Name): ENEMY `$$hex animation extent changed." }
+            if ($encoded.Count -ne $(if ($id -eq 0x40) {5} elseif ($id -eq 0x19) {1} elseif ($id -in @(0x4e,0x48)) {4} elseif ($id -in @(0x0d,0x47)) {8} elseif ($id -eq 0x4f) {10} elseif ($id -eq 0x7a) {9} elseif ($id -eq 0x72) {7} elseif ($id -eq 0x45) {10} elseif ($id -eq 0x79) {16} elseif ($id -in @(0x2f,0x54,0x78)) {9} elseif ($id -in @(0x13,0x1b,0x37,0x38,0x3a,0x2a,0x4d,0x51,0x5f)) { 1 } elseif ($id -in @(0x16,0x35)) { 8 } elseif ($id -eq 0x70) { 5 } elseif ($id -in @(0x0a,0x0c,0x20,0x22,0x4a)) { 4 } elseif ($id -eq 0x34) { 6 } elseif ($id -in @(0x0e,0x18,0x30,0x43,0x71)) { 3 } else { 2 })) { throw "$($pack.Name): ENEMY `$$hex animation extent changed." }
             $base64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($encoded -join "`n"))
             $inverted = [int](Get-ImportSpriteSourceGrayscaleInverted $sprite)
             foreach ($subid in $spec[1]) {
@@ -246,6 +272,34 @@ foreach ($pack in @(
                 }
             }
         } else { Write-GeneratedTable((Join-Path $pack.Root 'objects/common_enemies.tsv'),$rows) }
+
+        $texts = if ($pack.Name -eq 'ages') { $allTexts } else { $seasonNpcTexts }
+        $fountainTexts = [Collections.Generic.List[string]]::new()
+        $fountainTexts.Add("# text-id`ttext-base64`tsource")
+        foreach ($textId in @(0x4100, 0x4105)) {
+            if (-not $texts.ContainsKey($textId)) { throw "Missing Great Fairy text $textId." }
+            $fountainTexts.Add("$($textId.ToString('x4'))`t$([Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($texts[$textId])))`tgreatFairy.s:greatFairy_state3")
+        }
+        Write-GeneratedTable((Join-Path $pack.Root 'objects\great_fairy_text.tsv'), $fountainTexts)
+        $partData = Read-MenuRomBytes $pack 'partData' (0x31 * 8)
+        $heartBytes = $partData[(0x30 * 8)..(0x31 * 8 - 1)]
+        $heartSprite = $gfxRows[$heartBytes[0]].Operands[0]
+        if ($heartSprite -cne 'spr_common_items' -or ($heartBytes[1..7] -join ',') -ne '0,0,0,1,2,5,0') {
+            throw "$($pack.Name): PART_GREAT_FAIRY_HEART `$30 data changed."
+        }
+        $partPath = Join-Path $Disassembly "data/$($pack.Name)/partAnimations.s"
+        $poses = Read-NativeObjectPointerLabels $pack $partPath 'part30Animations' $connection
+        $cells = Read-NativeObjectPointerLabels $pack $partPath 'part30OamDataPointers' $connection
+        if (((Read-MenuRomBytes $pack $poses[0] 3) -join ',') -ne '127,0,0') {
+            throw "$($pack.Name): Great Fairy heart initial OAM frame changed."
+        }
+        $heartAnimation = (Read-NativeEnemyAnimation $pack $poses[0] $cells $false $false 0).Encoded
+        Copy-GeneratedAsset -LiteralPath (Find-ImportSpriteSource $heartSprite $pack.Name).FullName -Destination (Join-Path $pack.Root "gfx/$heartSprite.png")
+        $heartInverted = [int](Get-ImportSpriteSourceGrayscaleInverted $heartSprite $pack.Name)
+        Write-GeneratedTable((Join-Path $pack.Root 'effects\great_fairy_heart.tsv'), @(
+            "# sprite`ttile-base`tpalette`tinverted`tanimation`tsource"
+            "$heartSprite`t$($heartBytes[5])`t$($heartBytes[6])`t$heartInverted`t$heartAnimation`tpartData.s:PART_GREAT_FAIRY_HEART"
+        ))
 
         $stalfosSource=Read-ImportText (Join-Path $Disassembly 'object_code/common/enemies/stalfos.s')
         if ($stalfosSource -notmatch '(?s)stalfos_moveInRandomAngle:.*?ld e,\$30\s+ld bc,\$1f0f.*?SPEED_80.*?ld a,\$20' -or

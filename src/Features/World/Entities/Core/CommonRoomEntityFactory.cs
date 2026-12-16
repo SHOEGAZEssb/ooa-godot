@@ -354,6 +354,7 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
         OctorokRockSpawn rock => CreateRock(rock, room),
         EnemyArrowSpawn arrow => CreateArrow(arrow, room),
         PuzzlePuffSpawn puff => CreatePuff(puff),
+        FountainFairyHeartSpawn heart => heart.Owner.CreateHeart(),
         KillEnemyPuffSpawn puff => CreateKillPuff(puff),
         SnowDebrisSpawn snow => CreateSnow(snow),
         ShovelDebrisSpawn shovel => CreateShovelDebris(shovel),
@@ -482,6 +483,9 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
         OracleRoomData room, Vector2 position, int instance, int killableEnemyIndex, EnemyPlacementContext placementContext)
     {
         if (!handler.SupportsOrderedConstruction) return null;
+        if (handler.Handler == EnemyHandlerKind.GreatFairy)
+            return new FountainFairyRoomEntity(EnemyDefinitionDatabase.For(AssetRoot).Get(source.Id, source.SubId),
+                FountainFairyDatabase.For(AssetRoot), position, owner, source.Flags);
         if (handler.Handler is EnemyHandlerKind.ArmMimic or EnemyHandlerKind.Whisp or EnemyHandlerKind.Peahat or EnemyHandlerKind.Moldorm)
         {
             var record = EnemyDefinitionDatabase.For(AssetRoot).Get(source.Id, source.SubId);
