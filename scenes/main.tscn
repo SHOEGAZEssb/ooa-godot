@@ -1,19 +1,21 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene format=3 uid="uid://ga8bufoljv0n"]
 
-[ext_resource path="res://src/Application/GameRoot.cs" type="Script" id="1_game"]
-[ext_resource path="res://src/Features/Audio/OracleSoundEngine.cs" type="Script" id="2_sound"]
-[ext_resource path="res://scenes/launcher/boot_loading.tscn" type="PackedScene" id="3_loading"]
-[ext_resource path="res://scenes/launcher/game_select.tscn" type="PackedScene" id="4_select"]
+[ext_resource type="Script" uid="uid://dwcc2acjdcpla" path="res://src/Application/GameRoot.cs" id="1_game"]
+[ext_resource type="Script" uid="uid://8tebjo6vyhr2" path="res://src/Features/Audio/OracleSoundEngine.cs" id="2_sound"]
+[ext_resource type="PackedScene" path="res://scenes/launcher/boot_loading.tscn" id="3_loading"]
+[ext_resource type="PackedScene" path="res://scenes/launcher/game_select.tscn" id="4_select"]
 
-[node name="OracleOfAges" type="Node2D"]
+[node name="OracleOfAges" type="Node2D" unique_id=201526036]
 script = ExtResource("1_game")
 
-[node name="SoundEngine" type="Node" parent="."]
+[node name="SoundEngine" type="Node" parent="." unique_id=529671377]
 unique_name_in_owner = true
 script = ExtResource("2_sound")
 
-[node name="BootLoading" parent="." instance=ExtResource("3_loading")]
+[node name="BootLoading" parent="." unique_id=798648833 instance=ExtResource("3_loading")]
 unique_name_in_owner = true
 
-[node name="GameSelect" parent="." instance=ExtResource("4_select")]
+[node name="GameSelect" parent="." unique_id=1712517028 instance=ExtResource("4_select")]
 unique_name_in_owner = true
+layout_mode = 3
+anchors_preset = 0
