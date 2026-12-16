@@ -82,6 +82,8 @@ public static class EnemyId
     public const int Zol = 0x34;
     // constants/common/enemies.s: ENEMY_CUCCO
     public const int Cucco = 0x36;
+    // constants/common/enemies.s: ENEMY_BUTTERFLY
+    public const int Butterfly = 0x37;
     // constants/common/enemies.s: ENEMY_GREAT_FAIRY
     public const int GreatFairy = 0x38;
     // constants/common/enemies.s: ENEMY_FIRE_KEESE

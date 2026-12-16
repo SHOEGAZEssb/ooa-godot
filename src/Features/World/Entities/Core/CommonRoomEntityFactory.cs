@@ -615,6 +615,12 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
             octorok.Initialize(octorokRecord, room, position, owner.Random);
             return new OctorokRoomEntity(octorok, handler.CombatSource(source,killableEnemyIndex), owner.OnSoundRequested);
         }
+        if (handler.Handler == EnemyHandlerKind.Butterfly)
+        {
+            var actor = new ButterflyCharacter(EnemyDefinitionDatabase.For(AssetRoot).Get(source.Id, source.SubId),
+                room, position, owner.Random) { Name = $"Butterfly_{source.Order}_{instance}" };
+            return new ButterflyRoomEntity(actor, owner, source.Flags);
+        }
         if (handler.Handler == EnemyHandlerKind.Beamos)
         {
             var beamos = new BeamosCharacter { Name = $"Beamos_16_{source.Order}_{instance}", ZIndex = ObjectDrawPriority.BehindLinkZIndex };

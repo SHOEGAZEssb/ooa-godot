@@ -183,6 +183,7 @@ internal sealed class EnemyHandlerRegistry
         "podoboo-tower" => EnemyHandlerKind.PodobooTower,
         "rope" => EnemyHandlerKind.Rope,
         "beetle" => EnemyHandlerKind.Beetle,
+        "butterfly" => EnemyHandlerKind.Butterfly,
         "dragonfly" => EnemyHandlerKind.Dragonfly,
         "blade-trap" => EnemyHandlerKind.BladeTrap,
         "iron-mask" => EnemyHandlerKind.IronMask,
@@ -281,7 +282,7 @@ internal sealed record EnemyHandlerDescriptor(
     internal bool SupportsCombatSource =>
         Classification is (EnemyHandlerClassification.OrderedImplemented or EnemyHandlerClassification.DynamicSpecial) &&
         Handler is not (EnemyHandlerKind.FireballShooter or EnemyHandlerKind.Beamos or EnemyHandlerKind.VineSprout or EnemyHandlerKind.GreatFairy or EnemyHandlerKind.TargetCartCrystal or
-            EnemyHandlerKind.BabyCucco or EnemyHandlerKind.Cucco or EnemyHandlerKind.Dragonfly);
+            EnemyHandlerKind.BabyCucco or EnemyHandlerKind.Cucco or EnemyHandlerKind.Butterfly or EnemyHandlerKind.Dragonfly);
 
     internal bool CompletesDungeonEnemyCount => SupportsOrderedConstruction;
     internal bool SupportsStandaloneConstruction => SupportsOrderedConstruction &&
@@ -356,6 +357,7 @@ internal enum EnemyHandlerKind
     AmbiGuard,
     KingMoblin,
     Beetle,
+    Butterfly,
     Dragonfly,
     None,
     Octorok,

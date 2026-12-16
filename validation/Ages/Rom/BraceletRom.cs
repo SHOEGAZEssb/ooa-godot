@@ -248,6 +248,17 @@ internal sealed class BraceletRom
         this[0xcc00] = (byte)frameCounter;
         _rom.Call(_game == OracleGame.Ages ? 0x2ea5 : 0x2e86,bank:0,restoresBank:false);
     }
+
+    // isolate one ordinary _getObjectPositionOnScreen call using the live slot and frame.
+    internal bool QueuesTerrainShadow(int slotAddress)
+    {
+        const int yHigh = 0x0b, buffer = 0xc4c0, entryBytes = 4, shadowAnimation = 0x4000;
+        int usedSize = _game == OracleGame.Ages ? 0xffa0 : 0xff9e;
+        _rom[usedSize] = 0;
+        _rom.Call(_game == OracleGame.Ages ? 0x0f82 : 0x0f50, bank: 0, dataAddress: slotAddress + yHigh);
+        return _rom[usedSize] == entryBytes && _rom.Word(buffer + 2) == shadowAnimation;
+    }
+
     internal void AdvanceInteractions(int frameCounter)
     {
         this[0xcc00] = (byte)frameCounter;

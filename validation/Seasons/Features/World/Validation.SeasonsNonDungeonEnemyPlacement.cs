@@ -78,6 +78,7 @@ public sealed partial class ValidationRoot
     {
         int subId = s.Room.Id == 0xc5 ? 0 : 2;
         string where = $"Seasons $0:${s.Room.Id:x2} ENEMY $53:${subId:x2} season ${season:x2}";
+        bool sawShadow = false;
         // Isolate the enemy pass from village NPCs. State zero still runs with enemies frozen.
         s.Link.BeginCutsceneControl();
         s.DisabledObjects = native[0xcc8a] = 0x06;
@@ -98,6 +99,10 @@ public sealed partial class ValidationRoot
                 FailIf(s.Entities.EnemySlots.IsReserved(slot) != (native[at] != 0) || (actor != null) != (season == 2),
                     $"{context}: only autumn retains an occupied slot after dragonfly_state0.");
                 if (actor is null) continue;
+                bool shadow = native.QueuesTerrainShadow(at);
+                sawShadow |= shadow;
+                FailIf(actor.TerrainShadowDrawn != shadow,
+                    $"{context}: dragonfly shadow {actor.TerrainShadowDrawn}/{shadow}.");
                 var position = new Vector2(native.Word(at + 12) / 256f, native.Word(at + 10) / 256f);
                 FailIf((int)actor.State != native[at + 4] || actor.Counter != native[at + 6] ||
                     actor.Angle != native[at + 9] || actor.Speed != native[at + 16] || actor.Position != position,
@@ -133,6 +138,7 @@ public sealed partial class ValidationRoot
         app.Step(3, Vector2.Zero, batched: batched, afterUpdate: Compare);
         s.DisabledObjects = native[0xcc8a] = 0x02;
         if (season == 2) app.Step(450, Vector2.Zero, batched: batched, afterUpdate: Compare);
+        FailIf(sawShadow != (season == 2), $"{where}: expected dragonfly shadows only in autumn.");
         s.DisabledObjects = 0;
         s.Link.EndCutsceneControl();
     }

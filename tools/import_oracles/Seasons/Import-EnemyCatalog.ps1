@@ -46,6 +46,7 @@ try {
             $handler = switch ($id) {
                 0x24 { 'like-like' }
                 0x4a { 'sword-enemy' }
+                0x37 { 'butterfly' }
                 0x53 { 'dragonfly' }
                 0x14 { 'spiked-beetle' }
                 0x19 { 'whisp' }
