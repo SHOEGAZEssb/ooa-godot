@@ -167,7 +167,7 @@ internal sealed class SeasonsDanceRoomEntity : NativeNpcRoomEntity, ISeasonsPale
             case 0: if (!_session.Dialogue.IsOpen) { Substate = 1; Fade(true); } return;
             case 1:
                 if (_session.Transitions.NativePaletteFadeActive) return;
-                player.SetDanceLinkId(0); player.SetScriptedCoordinateHigh(false, 0x30); player.SetScriptedCoordinateHigh(true, 0x48);
+                player.RequestSeasonsLinkId(0); player.SetScriptedCoordinateHigh(false, 0x30); player.SetScriptedCoordinateHigh(true, 0x48);
                 player.Face(Vector2I.Down); Substate = 2; _control.SetDisabledObjects(0x81);
                 _control.SetLinkCollisionsAndMenuDisabled(0x81); _session.Save.AddGashaMaturity(0x1e); Fade(false); return;
             case 2:
@@ -194,14 +194,7 @@ internal sealed class SeasonsDanceRoomEntity : NativeNpcRoomEntity, ISeasonsPale
         {
             int ring = rings[(first + index) & 3];
             if (_session.Inventory.HasAppraisedRing(ring)) continue;
-            if (_session.Entities.InteractionSlotAvailable)
-            {
-                var item = _session.Entities.Treasures.GetObject(TreasureId.Ring, 0);
-                _session.Entities.SpawnGroundTreasure(new(_session.Rooms.ActiveGroup, _session.RoomId, 0,
-                    (int)_session.Link.Position.Y, (int)_session.Link.Position.X, item.Name, "danceHallMinigame.s: giveRingToLink")
-                { GrabMode = item.NativeFlags & 7, RoomFlagTiming = GroundTreasureRoomFlagTiming.Never,
-                    InventoryWrite = GroundTreasureInventoryWrite.UnappraisedRing, InventoryParameter = ring });
-            }
+            SeasonsRingReward.Spawn(_session, ring, "danceHallMinigame.s: giveRingToLink");
             return true;
         }
         return false;

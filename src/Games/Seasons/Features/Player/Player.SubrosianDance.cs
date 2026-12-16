@@ -9,13 +9,7 @@ public partial class Player
     internal void RequestSubrosianDance(byte[] grid, byte[] animations)
     {
         _danceGrid = grid; _danceAnimations = animations;
-        SetDanceLinkId(1);
-    }
-    internal void SetDanceLinkId(int id)
-    {
-        var memory = _inventory.RuntimeState;
-        memory.SetField("wLinkIDOverride", (byte)(0x80 | id));
-        for (int offset = 2; offset <= 5; offset++) memory.SetWramByte(0xd000 + offset, 0);
+        RequestSeasonsLinkId(1);
     }
     internal void CancelSubrosianDance()
     {
@@ -35,14 +29,6 @@ public partial class Player
     private bool AdvanceSubrosianDance()
     {
         var memory = _inventory.RuntimeState;
-        if (memory.Game != OracleGame.Seasons) return false;
-        int requested = memory.ReadField("wLinkIDOverride");
-        if (requested is 0x80 or 0x81)
-        {
-            memory.SetField("wLinkIDOverride", 0); memory.SetWramByte(0xd001, (byte)(requested & 0x7f));
-            if (requested == 0x80)
-            { _nativeInitializationPending = true; _danceGrid = _danceAnimations = null; ResetLinkWalkAnimation(); return false; }
-        }
         if (!SubrosianDanceActive) return false;
         int state = memory.ReadWramByte(0xd004);
         if (state == 0)

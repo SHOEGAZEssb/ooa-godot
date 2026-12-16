@@ -2600,12 +2600,16 @@ public sealed partial class ValidationRoot
             if (!killedFirst && moblins.Count == 2 && !moblins[0].InitializationPending)
             {
                 ArrowMoblinCharacter moblin = moblins[0];
-                killedFirst = _entities.ApplySwordHit(moblin.CollisionBounds.Grow(1), moblin.Position);
+                _entities.ApplySwordHit(moblin.CollisionBounds.Grow(1), moblin.Position);
+                _entities.ResolvePostObjectCollisions(_player);
+                killedFirst = moblin.Health == 0;
             }
             if (sawOneEnemyText && !killedSecond && moblins.Count == 1)
             {
                 ArrowMoblinCharacter moblin = moblins[0];
-                killedSecond = _entities.ApplySwordHit(moblin.CollisionBounds.Grow(1), moblin.Position);
+                _entities.ApplySwordHit(moblin.CollisionBounds.Grow(1), moblin.Position);
+                _entities.ResolvePostObjectCollisions(_player);
+                killedSecond = moblin.Health == 0;
             }
 
             if (_dialogue.IsOpen)

@@ -421,6 +421,8 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
             static (factory, row, _) => new SeasonsRemoteMakuRoomEntity(factory.Session, factory.Essences, row),
         { Id: SeasonsInteractionId.MakuCutscenes, SubId: 0x0a } => CreateMakuTree,
         { Id: SeasonsInteractionId.MakuTree, SubId: 0 } when group == 2 => CreateMakuTree,
+        { Id: SeasonsInteractionId.ZeldaKidnappedRoom, SubId: 0 } =>
+            static (factory, row, room) => new SeasonsZeldaRescueRoom(factory.Session, factory.TalkNpcs, room, row),
         { Id: SeasonsInteractionId.ZeldaVillagersRoom, SubId: 0 } =>
             static (factory, row, room) => new SeasonsZeldaVillagersRoom(factory.Session, factory.TalkNpcs, room, row),
         { Id: SeasonsInteractionId.Impa, SubId: 3 } or { Id: SeasonsInteractionId.Zelda, SubId: 8 } when group == 2 =>

@@ -3,7 +3,8 @@ namespace Oracles;
 
 internal sealed class ArrowMoblinRoomEntity
     : CombatEnemyRoomEntityAdapter<ArrowMoblinCharacter>, IFixedRoomEntity, ISomariaBlockCollisionRoomEntity,
-      IBoomerangCollisionRoomEntity, IScreenTransitionPreloadRoomEntity, INativeEnemyCounter1RoomEntity
+      IBoomerangCollisionRoomEntity, IScreenTransitionPreloadRoomEntity, INativeEnemyCounter1RoomEntity,
+      IPostObjectMeleeCollisionRoomEntity
 {
     private const byte GoldenMoblinBit = 0x02;
     private readonly RoomEntityManager? _owner;
@@ -32,6 +33,18 @@ internal sealed class ArrowMoblinRoomEntity
         _owner = owner;
         if (moblin.Record.SubId == 2)
             _goldenSave = owner?.SaveData ?? throw new InvalidOperationException("ENEMY $0c:$02 requires the active save.");
+    }
+
+    public bool MeleeReportsContact => true;
+
+    public override bool ApplySwordHit(Rect2 hitbox, Vector2 sourcePosition, int damage,
+        EnemyKnockbackStrength strength, ICollection<RoomEntitySpawn> spawns)
+    {
+        if (Entity.NativeHitPending || !base.ApplySwordHit(hitbox, sourcePosition, damage, strength, spawns))
+            return false;
+        // enemyCode20 returns on JUST_HIT before the first recoil update.
+        Entity.DeferNativeHitStatus();
+        return true;
     }
 
     public override bool TryTakeEnemyOutcome(out RoomEnemyOutcome outcome)

@@ -5,6 +5,19 @@ public sealed partial class RoomEntityManager
 {
     private EnemySpawnTileDatabase? _enemySpawnTiles;
 
+    // scriptHelper.s calls getFreeEnemySlot, then objectCopyPosition. The child
+    // counts until its death puff finishes, without a room-list defeat bit.
+    internal bool TrySpawnCountedEnemy(int id, int subId, Vector2 position, string source)
+    {
+        var room = ActiveRoom;
+        var record = new RoomObjectRecord(room.Group, room.Id, 0, RoomObjectKind.FixedEnemy, id, subId,
+            Flags: 0, Count: 1, Y: (int)position.Y, X: (int)position.X, PackedPosition: 0, ConditionMask: 0xff)
+            { SourceOverride = source };
+        return TryAllocateEnemy(slot => _factory.CreatePlacedEnemy(record, room, position, slot, 0,
+            EnemyPlacementContext.Unrestricted) ??
+            throw new NotSupportedException($"{source}: no counted ENEMY ${id:x2}:${subId:x2}.")) != null;
+    }
+
     internal IEnumerable<IRoomEntity> PlaceRoomObject(RoomObjectRecord source, OracleRoomData room,
         EnemyPlacementContext placement, EnemyPlacementReservations? reservations=null, Action? onAllocationFailure=null,
         NativePlacementBinding? binding=null)

@@ -530,8 +530,8 @@ internal sealed class MakuSproutRescueEvent :
         Vector2 position = actor.Position;
         actor.SetActive(false);
         actor = null;
-        _context.Entities.TryCreateEnemy(
-            new MaskedMoblinSpawn(position));
+        _context.Entities.TrySpawnCountedEnemy(EnemyId.MaskedMoblin, 0, position,
+            "scripts/ages/scriptHelper.s:moblin_spawnEnemyHere");
     }
 
 }

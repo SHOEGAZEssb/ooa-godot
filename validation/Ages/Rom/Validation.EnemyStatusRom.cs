@@ -261,7 +261,6 @@ public sealed partial class ValidationRoot
                 Vector2 source = enemy.Position.Floor() + Vector2.Left;
                 FailIf(!owner.ApplySwordHit(enemy.CollisionBounds, source, 0x7f, strength, pending),
                     "Shared Moblin combat owner rejected the declared lethal collision.");
-                enemy.DeferNativeHitStatus();
                 rom.HitWithSword(strength == EnemyKnockbackStrength.Low ? 4 : strength == EnemyKnockbackStrength.Normal ? 5 : 8, 0x7f);
                 FailIf(enemy.Health != 0 || enemy.CollisionEnabled || rom[0xd0a9] != 0 ||
                     (rom[0xd0a4] & 0x80) != 0 || enemy.KnockbackCounter != rom[0xd0ad] ||

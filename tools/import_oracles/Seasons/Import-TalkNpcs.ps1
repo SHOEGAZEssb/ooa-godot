@@ -39,6 +39,9 @@ foreach($script in ($smelterScripts+$secretScripts)){[void]$scripts.Add($script)
 [void]$scripts.Add('script710b')
 [void]$scripts.Add('makuTreeScript_gateHit')
 [void]$scripts.Add('gnarledKeyholeScript')
+foreach ($name in 'ZeldaBeingKidnappedScript','script73d8','script5fee','script7443','script7456','script7469','zeldaNPCScript_ba_subid3') {
+    [void]$scripts.Add($name)
+}
 $fountain = Npc-Symbol 'interactionCoded8@state0' 0xd8
 if ([Convert]::ToHexString($bytes[$fountain..($fountain+29)]) -notmatch '^CD....CA....3E18CD....CA....CD....CD....2E7E360121(?<script>....)CD....$' -or
     (Npc-Physical (Read-NpcWord ($fountain+25)) $scriptBankBase) -ne $seasonsSymbols['linkedGameNpcScript']) {
@@ -281,6 +284,17 @@ foreach ($actor in $familyPlacements['seasons']) {
 }
 Write-GeneratedTable((Join-Path $root 'npcs/family_placements.tsv'), $placements)
 $tables=[Collections.Generic.List[string]]::new();$tables.Add("# name`tbytes`tsource")
+# INTERAC $c3 uses the request and rescue flags without a separate linked check.
+$rescueGate = Npc-Symbol 'interactionCodec3@state0' 0xc3
+if ([Convert]::ToHexString($bytes[$rescueGate..($rescueGate+20)]) -notmatch '^CD....201B3E(..)CD(....)CA(....)3E(..)CD\2C2\3$' -or
+    $bytes[$rescueGate+6] -ne $nativeConstants['GLOBALFLAG_IMPA_ASKED_TO_SAVE_ZELDA'] -or
+    $bytes[$rescueGate+14] -ne $nativeConstants['GLOBALFLAG_ZELDA_SAVED_FROM_VIRE']) {
+    throw 'zeldaKidnappedRoom.s: expected request and rescue flag checks.'
+}
+$spawnCode=$seasonsSymbols['moblin_spawnMaskedMoblin']
+if ([Convert]::ToHexString($bytes[$spawnCode..($spawnCode+20)]) -notmatch '^CD....C036202C3601C3....CD....C0364AC3....$') {
+    throw 'scriptHelper.s: unexpected masked Moblin helper operands.'
+}
 $groups = Npc-Symbol 'zeldaVillagersRoom_interactionsTableLookup' 0xc4
 foreach ($group in 0..1) {
     $address = Npc-Physical (Read-NpcWord ($groups+2*$group)) $groups
@@ -439,8 +453,9 @@ foreach($row in $programRows | Select-Object -Skip 1){
             $binding=@{Opcode='nativeyield';Payload='ShakeScreen120'}
         }
         'setmusic'{
-            if($operands -notin @('SNDCTRL_STOPMUSIC','MUS_MAKU_TREE','MUS_MINIBOSS')){throw "Seasons NPC: unknown setmusic $operands."}
-            $music=$symbols[$operands]
+            if ($operands -in @('$2d','$39')) { $music=Convert-AssemblyInteger $operands }
+            elseif ($operands -in @('SNDCTRL_STOPMUSIC','MUS_MAKU_TREE','MUS_MINIBOSS')) { $music=$symbols[$operands] }
+            else {throw "Seasons NPC: unknown setmusic $operands."}
             $binding=@{Opcode='setmusic';Arg0=$music.ToString('x2')}
         }
         'giveitem'{
@@ -475,6 +490,7 @@ foreach($row in $programRows | Select-Object -Skip 1){
 }
 $animations=@{};foreach($i in 0..15){$animations[$i]=[string]$i}
 # Seasons scriptCmd_jump continues at the target. Its jump-table opcodes return through scriptFunc_jump.
+$bindings['checknoenemies|']=@{Opcode='gate';Payload='NoEnemies'}
 $commands=@(ConvertTo-NpcProgramRows $programRows 'Self' $seasonNpcTexts $animations $symbols -sourceBindings $bindings -memoryBindings $memoryBindings -yieldOnMemoryJumpTable $true)
 Write-CutsceneGeneratedTable((Join-Path $root 'npcs/commands.tsv'),$commands)
 
@@ -491,13 +507,14 @@ $animationLabels=@{}
 foreach($name in @($presentation.Definitions.Keys | Sort-Object)){
     if($seasonsSymbols.ContainsKey($name)){$animationLabels[$seasonsSymbols[$name]]=$name}
 }
-foreach($id in @(0x24,0x25,0x26,0x27,0x28,0x29,0x2a,0x2b,0x2c,0x2d,0x2e,0x30,0x31,0x32,0x33,0x35,0x36,0x37,0x38,0x39,0x3b,0x3c,0x3d,0x3e,0x3f,0x40,0x42,0x44,0x46,0x47,0x4b,0x4c,0x4e,0x50,0x53,0x58,0x5d,0x6a,0x6b,0x6c,0x6f,0x70,0x71,0x72,0x80,0x81,0x82,0x83,0x84,0x87,0x89,0x8a,0x8b,0x8d,0x8e,0x93,0x98,0x99,0x9c,0x9d,0xa5,0xb1,0xb8,0xbc,0xbd,0xbe,0xc2,0xc8,0xc9,0xca,0xd6,0xd8,0xe1,0xe5,0xe6)){
+foreach($id in @(0x24,0x25,0x26,0x27,0x28,0x29,0x2a,0x2b,0x2c,0x2d,0x2e,0x30,0x31,0x32,0x33,0x35,0x36,0x37,0x38,0x39,0x3b,0x3c,0x3d,0x3e,0x3f,0x40,0x42,0x44,0x46,0x47,0x4b,0x4c,0x4e,0x50,0x53,0x58,0x5d,0x6a,0x6b,0x6c,0x6f,0x70,0x71,0x72,0x80,0x81,0x82,0x83,0x84,0x87,0x89,0x8a,0x8b,0x8d,0x8e,0x93,0x95,0x96,0x98,0x99,0x9c,0x9d,0xa5,0xb1,0xb8,0xba,0xbc,0xbd,0xbe,0xc2,0xc8,0xc9,0xca,0xd6,0xd8,0xe1,0xe5,0xe6)){
     $hex=$id.ToString('x2')
     $entry=$graphicsById["`$$hex"]
     if($entry.Count -ne 1){throw "NPC `$$hex has no unique graphics data."}
     $records=@(if($entry[0].Operands[0].StartsWith('$')){$entry}else{Read-AssemblyMacroInvocations $dataPath $entry[0].Operands[0] 'm_InteractionSubidData'})
     $lastAnimation=$presentation.Tables["interaction${hex}Animations"].Count-1
     for($subid=0;$subid -lt $records.Count;$subid++){
+        if($id -eq 0x95 -and $subid -ne 5){continue} # $c3 selects King Moblin's extra graphics.
         if($id -eq 0x5d -and $subid -ne 6){continue} # mittensOwnerScript displays the fish.
         if($id -eq 0x71 -and $subid -ne 1){continue} # companionScript_giveFlute selects graphic subid $01.
         if($id -eq 0xe6 -and $subid -eq 0){continue} # invisible script controller has no OBJ graphics.
@@ -557,6 +574,14 @@ foreach ($spec in @(@('shop-price-positions','shopItemGetTilesForRupeeDisplay@it
 }
 # INTERAC$21 and its $4b children retain the native table bytes and order.
 foreach($spec in @(@('gnarled-positions','table_5482',9,0x21),
+    @('rescue-king','zeldaKidnapped_kingMoblinData',5,-1),
+    @('rescue-zelda','zeldaKidnapped_zeldaData',5,-1),
+    @('rescue-impa','zeldaKidnapped_impaData',5,-1),
+    @('rescue-moblins','zeldaKidnapped_moblinData',20,-1),
+    @('rescue-poses','interactionCode96@table_5630',8,0x96),
+    @('rescue-destination','checkCloseToY48X50@destination',2,-1),
+    @('rescue-directions','angleToDirectionTable',32,-1),
+    @('rescue-link-animation','specialObject08AnimationDataPointers',2,-1),
     @('troy-waves','table_7a3d',12,0xca),@('troy-enemies','table_7a76',16,0xca),
     @('troy-positions','table_7a86',8,0xca),
     @('star-ore-locations','interactionCode31@subid2@table_62d3',8,0x31),

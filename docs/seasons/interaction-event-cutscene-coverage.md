@@ -13,8 +13,8 @@
 
 | Inventory | R | P | M | D | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Interaction IDs `$00-$e7` | 63 | 72 | 90 | 7 | 232 |
-| Expanded placed interaction contexts | 450 | 4 | 581 | 0 | 1035 |
+| Interaction IDs `$00-$e7` | 64 | 75 | 86 | 7 | 232 |
+| Expanded placed interaction contexts | 451 | 4 | 580 | 0 | 1035 |
 
 | Source placement inventory | Count |
 | --- | ---: |
@@ -99,7 +99,7 @@
 | `$41` | [piratian](../../external/oracles-disasm/object_code/seasons/interactions/piratian.s) | `$00, $0b` | — | — | 0 | M | — |
 | `$42` | [pirateHouseSubrosian](../../external/oracles-disasm/object_code/seasons/interactions/pirateHouseSubrosian.s) | `$00-$01` | — | — | 0 | R | Pirate-house dialogue before/after departure |
 | `$43` | [syrup](../../external/oracles-disasm/object_code/common/interactions/syrup.s) | `$80` | `$80` | — | 0 | M | — |
-| `$44` | [zelda](../../external/oracles-disasm/object_code/seasons/interactions/zelda.s) | `$00, $08-$09` | `$00-$01, $05` | — | 6 | P | Horon square `$07`, Maku canopy blessing `$08` and post-rescue healing `$09` |
+| `$44` | [zelda](../../external/oracles-disasm/object_code/seasons/interactions/zelda.s) | `$00, $08-$09` | `$00-$01, $05` | — | 6 | P | Rescue `$06`, Horon square `$07`, Maku canopy blessing `$08` and post-rescue healing `$09` |
 | `$45` | [talon](../../external/oracles-disasm/object_code/seasons/interactions/talon.s) | `$00` | — | `$01` | 1 | M | — |
 | `$46` | [shopkeeper](../../external/oracles-disasm/object_code/common/interactions/shopkeeper.s) | `$00-$02` | — | — | 0 | P | Horon Shop `$00` |
 | `$47` | [shopItem](../../external/oracles-disasm/object_code/common/interactions/shopItem.s) | `$00-$05, $0e-$10` | — | `$07-$08, $0b` | 4 | P | Horon Shop `$01, $03-$04` and replacements |
@@ -180,8 +180,8 @@
 | `$92` | [jewel](../../external/oracles-disasm/object_code/seasons/interactions/jewel.s) | — | — | — | 1 | M | — |
 | `$93` | [makuSeed](../../external/oracles-disasm/object_code/seasons/interactions/makuSeed.s) | `$00` | — | — | 1 | P | Falling seed `$01`; placed `$00` missing |
 | `$94` | [ghastlyDoll](../../external/oracles-disasm/object_code/seasons/interactions/ghastlyDoll.s) | — | — | — | 1 | R | Lon Lon Egg to Ghastly Doll trade |
-| `$95` | [kingMoblin](../../external/oracles-disasm/object_code/seasons/interactions/kingMoblin.s) | `$00` | — | — | 4 | M | — |
-| `$96` | [moblin](../../external/oracles-disasm/object_code/seasons/interactions/moblin.s) | — | `$00` | — | 10 | M | — |
+| `$95` | [kingMoblin](../../external/oracles-disasm/object_code/seasons/interactions/kingMoblin.s) | `$00` | — | — | 4 | P | Rescue `$05` |
+| `$96` | [moblin](../../external/oracles-disasm/object_code/seasons/interactions/moblin.s) | — | `$00` | — | 10 | P | Rescue `$05-$06` and masked Moblin handoff |
 | `$97` | [97](../../external/oracles-disasm/object_code/seasons/interactions/97.s) | — | — | — | 1 | M | — |
 | `$98` | [woodenTunnel](../../external/oracles-disasm/object_code/common/interactions/woodenTunnel.s) | `$00-$03` | — | — | 0 | R | Four orientations and conditional tunnel collision |
 | `$99` | [oldManWithRupees](../../external/oracles-disasm/object_code/seasons/interactions/oldManWithRupees.s) | `$00-$07` | — | — | 0 | P | Rupee gifts `$02`, `$04` at `$5:03`, `$5:05`, door repair payments `$05-$07` at `$5:06-$5:08` |
@@ -217,7 +217,7 @@
 | `$b7` | [kissHeart](../../external/oracles-disasm/object_code/common/interactions/kissHeart.s) | — | — | — | 1 | M | — |
 | `$b8` | [ambi](../../external/oracles-disasm/object_code/seasons/interactions/ambi.s) | `$00-$02, $04` | — | — | 1 | P | Linked dialogue `$00–$02/$04`; house entry `$03` missing |
 | `$b9` | [horonDogCredits](../../external/oracles-disasm/object_code/common/interactions/horonDogCredits.s) | — | `$00-$07` | — | 0 | M | — |
-| `$ba` | [ba](../../external/oracles-disasm/object_code/seasons/interactions/ba.s) | — | — | `$01` | 4 | M | — |
+| `$ba` | [ba](../../external/oracles-disasm/object_code/seasons/interactions/ba.s) | — | — | `$01` | 4 | P | Impa `$03` in the rescue |
 | `$bb` | [bb](../../external/oracles-disasm/object_code/seasons/interactions/bb.s) | — | `$01-$02` | — | 2 | M | — |
 | `$bc` | [bc_bd_be](../../external/oracles-disasm/object_code/seasons/interactions/bc_bd_be.s) | `$04` | `$03` | — | 4 | P | Horon square `$01-$02`, linked secret `$04` |
 | `$bd` | [bc_bd_be](../../external/oracles-disasm/object_code/seasons/interactions/bc_bd_be.s) | — | — | — | 4 | P | Horon square `$01-$02` |
@@ -226,7 +226,7 @@
 | `$c0` | [banana](../../external/oracles-disasm/object_code/common/interactions/banana.s) | — | — | — | 1 | M | — |
 | `$c1` | [c1](../../external/oracles-disasm/object_code/common/interactions/c1.s) | — | `$00` | — | 0 | M | — |
 | `$c2` | [mayorsHouseUnlinkedGirl](../../external/oracles-disasm/object_code/seasons/interactions/mayorsHouseUnlinkedGirl.s) | `$00` | — | — | 0 | R | Mayor-house dialogue, including finished-game text |
-| `$c3` | [zeldaKidnappedRoom](../../external/oracles-disasm/object_code/seasons/interactions/zeldaKidnappedRoom.s) | `$00` | — | — | 0 | M | — |
+| `$c3` | [zeldaKidnappedRoom](../../external/oracles-disasm/object_code/seasons/interactions/zeldaKidnappedRoom.s) | `$00` | — | — | 0 | R | Room `$0:$77` from Impa’s request through the Blue Joy Ring reward |
 | `$c4` | [zeldaVillagersRoom](../../external/oracles-disasm/object_code/seasons/interactions/zeldaVillagersRoom.s) | `$00` | — | — | 0 | R | Linked Horon square groups |
 | `$c5` | [d4HolesFloortrapRoom](../../external/oracles-disasm/object_code/seasons/interactions/d4HolesFloortrapRoom.s) | `$00` | — | — | 0 | M | — |
 | `$c6` | [herosCaveSwordChest](../../external/oracles-disasm/object_code/seasons/interactions/herosCaveSwordChest.s) | `$00` | — | — | 0 | R | Unlinked Hero's Cave sword chest and return warp |
@@ -327,7 +327,7 @@
 | `0:73` | [R] `$98:$01/v$00` woodenTunnel |
 | `0:74` | [R] `$d0:$00/v$00` companionTutorial |
 | `0:75` | [R] `$b6:$06/v$00` gashaSpot |
-| `0:77` | [M] `$c3:$00/v$00` zeldaKidnappedRoom |
+| `0:77` | [R] `$c3:$00/v$00` zeldaKidnappedRoom |
 | `0:7c` | [R] `$9c:$00/v$00` springBloomFlower |
 | `0:7f` | [R] `$1f:$00/v$00` specialWarp<br>[R] `$70:$01/v$00` holly |
 | `0:80` | [R] `$b6:$07/v$00` gashaSpot<br>[M] `$ce:$00/v$00` businessScrub |
@@ -816,6 +816,7 @@
 | Link `$08:$01` | Dance and tornado | R |
 | Link `$01` | Subrosian dance input, movement, spin and collapse | R |
 | Link `$08:$02` | Collapsed wake-up | R |
+| Link `$08:$08` | Walk to Zelda after the Moblin battle | R |
 | Link `$08:$0a` | Pregame summons | R |
 | Interaction `$a5:$09` | Din discovers Link | R |
 | Interaction `$4e:$00-$07,$0b` | Standard troupe, dance and tornado | R |
@@ -837,4 +838,5 @@
 
 | Scope | Verification status |
 | --- | --- |
+| `$0:$77` | `ValidateSeasonsZeldaRescueRom` stages the request and both enemy defeat orders. It compares enemy counts through a final sword hit, dialogue, Link’s walk animation, the Blue Joy Ring and return of control. |
 | Exhaustive clean US ROM comparison | Unverified |

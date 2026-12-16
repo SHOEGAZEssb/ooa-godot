@@ -2038,7 +2038,6 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
         FaroreMakeChestSpawn faroreChest => new FaroreMakeChestRoomEntity(faroreChest.Parent, owner),
         FaroreSparkleSpawn faroreSparkle => new FaroreSparkleRoomEntity(faroreSparkle, owner),
         VolcanoHandlerSpawn volcano => CreateVolcanoController(volcano.Placement, room),
-        MaskedMoblinSpawn moblin => CreateMaskedMoblin(moblin, room),
         ArmosSpawn armos => CreateArmos(armos, room),
         FlyingTileSpawn tile => CreateFlyingTile(tile, room),
         ArmosSpawnerSpawn spawner => new ArmosSpawnerRoomEntity(
@@ -3269,30 +3268,6 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
         };
     }
 
-    private IRoomEntity CreateMaskedMoblin(
-        MaskedMoblinSpawn spawn, OracleRoomData room)
-    {
-        var moblin = new ArrowMoblinCharacter
-        {
-            Name = "MaskedMoblin",
-            ZIndex = ObjectDrawPriority.BehindLinkZIndex
-        };
-        moblin.Initialize(EnemyDefinitionDatabase.For(room.AssetRoot).Get(EnemyId.MaskedMoblin),
-            room, spawn.Position, _random);
-        EnemyHandlerDescriptor handler = enemies.EnemyHandlers.ResolveHandler(
-            EnemyId.MaskedMoblin,
-            0,
-            "scripts/ages/scriptHelper.s:moblin_spawnEnemyHere");
-        return new ArrowMoblinRoomEntity(
-            moblin,
-            handler.CombatSource(
-                objectFlags: 0,
-                killableEnemyIndex: 0,
-                source:
-                    "scripts/ages/scriptHelper.s:moblin_spawnEnemyHere"),
-            owner.OnSoundRequested);
-    }
-
     private IRoomEntity CreateArmos(ArmosSpawn spawn, OracleRoomData room)
     {
         var armos = new ArmosCharacter
@@ -3823,9 +3798,6 @@ internal sealed record HeadThwompBoulderSpawn()
     : RoomEntitySpawn(UpdateThisFrame: true);
 
 internal sealed record HeadThwompBombDropSpawn(Vector2 Position)
-    : RoomEntitySpawn(UpdateThisFrame: true);
-
-internal sealed record MaskedMoblinSpawn(Vector2 Position)
     : RoomEntitySpawn(UpdateThisFrame: true);
 
 internal sealed record ArmosSpawn(Vector2 Position, int ReplacementTile)

@@ -2927,7 +2927,7 @@ public sealed partial class RoomEntityManager : IDisposable
 		// node and never becomes a logical interaction-phase enemy.
 		if (spawn is GelSpawn or FlyingTileSpawn or ArmosSpawnerSpawn or ArmosSpawn or
 			BariChildSpawn or GiantGhiniChildSpawn or ShadowHagBugSpawn or FireballShooterChildSpawn or
-			MaskedMoblinSpawn or GhiniSpawn or EnemySlotSpawn)
+			GhiniSpawn or EnemySlotSpawn)
 			return TryCreateEnemyEntity(spawn);
 		if (spawn is HeadThwompBombDropSpawn bomb)
 		{

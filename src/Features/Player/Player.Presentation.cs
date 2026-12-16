@@ -177,7 +177,7 @@ public partial class Player
 				_harpFrames[_harpFrame],
 				z: 0);
 		}
-		else if (SubrosianDanceActive)
+		else if (SubrosianDanceActive || ZeldaRescueWalkActive)
 		{
 			var frame = NativeLinkBodyFrame;
 			DrawTexture(frame.Texture, frame.Offset);

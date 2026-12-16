@@ -1451,7 +1451,7 @@ public partial class Player : Node2D
 	private void AdvanceLinkPhysics(double delta, bool advanceElectricShock)
 	{
 		_ringUpdatedInPhysics = false;
-		if (AdvanceSubrosianDance()) return;
+		if (AdvanceSeasonsSpecialObject()) return;
 		if(AdvanceCreditsLink())return;
 		if(_nativeInitializationPending&&!_world.LinkDisabled)
 		{
