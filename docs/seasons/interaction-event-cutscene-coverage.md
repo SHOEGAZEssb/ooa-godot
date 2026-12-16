@@ -13,8 +13,8 @@
 
 | Inventory | R | P | M | D | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Interaction IDs `$00-$e7` | 64 | 75 | 86 | 7 | 232 |
-| Expanded placed interaction contexts | 451 | 4 | 580 | 0 | 1035 |
+| Interaction IDs `$00-$e7` | 64 | 76 | 85 | 7 | 232 |
+| Expanded placed interaction contexts | 452 | 4 | 579 | 0 | 1035 |
 
 | Source placement inventory | Count |
 | --- | ---: |
@@ -147,7 +147,7 @@
 | `$71` | [companionScripts](../../external/oracles-disasm/object_code/seasons/interactions/companionScripts.s) | `$00-$09` | — | — | 0 | P | Temporary Ricky departure `$00`; glove conversation and mount `$03` |
 | `$72` | [blaino](../../external/oracles-disasm/object_code/seasons/interactions/blaino.s) | — | `$01` | — | 1 | P | Boxing stand-in `$00`; cutscene `$01` missing |
 | `$73` | [animalMoblinBullies](../../external/oracles-disasm/object_code/seasons/interactions/animalMoblinBullies.s) | `$00-$02` | — | `$03-$05` | 3 | M | — |
-| `$74` | [74](../../external/oracles-disasm/object_code/seasons/interactions/74.s) | `$02, $04, $07, $0c` | `$00-$01, $03, $05-$06, $08-$09` | — | 1 | M | — |
+| `$74` | [74](../../external/oracles-disasm/object_code/seasons/interactions/74.s) | `$02, $04, $07, $0c` | `$00-$01, $03, $05-$06, $08-$09` | — | 1 | P | Moblin’s Keep flag `$0c` implemented. Pirate ship variants `$00-$0b` missing. |
 | `$75` | [75](../../external/oracles-disasm/object_code/seasons/interactions/75.s) | — | — | — | 2 | R | Approaching rider and two castle actors |
 | `$76` | [sunkenCityBullies](../../external/oracles-disasm/object_code/seasons/interactions/sunkenCityBullies.s) | `$00-$02` | — | — | 0 | M | — |
 | `$77` | [77](../../external/oracles-disasm/object_code/seasons/interactions/77.s) | — | — | — | 1 | R | Opening temple-sinking scenery `$00–$01` |
@@ -303,7 +303,7 @@
 | `0:42` | [M] `$6b:$07/v$00` miscellaneous1<br>[M] `$6b:$07/v$00` miscellaneous1 |
 | `0:44` | [R] `$98:$03/v$00` woodenTunnel<br>[R] `$b6:$04/v$00` gashaSpot |
 | `0:45` | [R] `$98:$02/v$00` woodenTunnel |
-| `0:4b` | [M] `$74:$0c/v$00` 74 |
+| `0:4b` | [R] `$74:$0c/v$00` Moblin’s Keep flag |
 | `0:4d` | [R] `$36:$81/v$00` miscNpcs<br>[R] `$36:$82/v$00` miscNpcs<br>[R] `$36:$84/v$00` miscNpcs<br>[M] `$1f:$09/v$00` specialWarp |
 | `0:4e` | [M] `$d0:$03/v$00` companionTutorial |
 | `0:4f` | [M] `$d0:$03/v$00` companionTutorial |
@@ -838,5 +838,6 @@
 
 | Scope | Verification status |
 | --- | --- |
+| `$0:$4b` | `ValidateSharedMoblinFlagRom` compares flag pixels, timing, priority and the destruction check against both ROMs. Seasons also covers palette header `$57` and scrolling between `$4b` and `$4c`. |
 | `$0:$77` | `ValidateSeasonsZeldaRescueRom` stages the request and both enemy defeat orders. It compares enemy counts through a final sword hit, dialogue, Link’s walk animation, the Blue Joy Ring and return of control. |
 | Exhaustive clean US ROM comparison | Unverified |

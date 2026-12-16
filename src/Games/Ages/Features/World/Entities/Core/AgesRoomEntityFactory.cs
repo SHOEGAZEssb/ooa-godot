@@ -940,8 +940,8 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                     owner.LoadNativeObjectPaletteSlots(6, colors);
                     return owner.NativeObjectPalettes![6];
                 }),
-            DungeonObjectKind.MoblinFlag => new DecorationRoomEntity(record, Resources.SharedInteractions.MoblinFlag,
-                () => _saveData.HasGlobalFlag(AgesGlobalFlag.MoblinsKeepDestroyed)),
+            DungeonObjectKind.MoblinFlag => _common.CreateMoblinFlag(record.Position, record.SubId,
+                ObjectDrawPriority.FixedLowPriorityZIndex, () => _saveData.HasGlobalFlag(AgesGlobalFlag.MoblinsKeepDestroyed)),
             DungeonObjectKind.PortalDecoration => new MakuPortalDecorationRoomEntity(record, room,
                 () => owner.TryCreatePortalDecoration(record)),
             DungeonObjectKind.SavedMonkeys => CreateSavedMonkey(record),

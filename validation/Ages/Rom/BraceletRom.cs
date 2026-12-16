@@ -186,6 +186,7 @@ internal sealed class BraceletRom
         _rom.Call(0x4c55,bank:5,stackAddress:0xc2dc); // warpTransition8
     }
     internal void LoadPaletteHeader(int header)=>_rom.Call(_game==OracleGame.Ages?0x050b:0x04e7,bank:0,accumulator:header);
+    internal byte PaletteByte(int address) => _rom.BankByte(2, address);
     internal int FadingBackgroundColor(int index)=>_rom.BankByte(2,0xdf80+index*2)|(_rom.BankByte(2,0xdf81+index*2)<<8);
     internal void CheckDeclaredItemCollision(int collision,int damage,Vector2 position,int zHigh,byte radius=6,byte itemId=0)
     {

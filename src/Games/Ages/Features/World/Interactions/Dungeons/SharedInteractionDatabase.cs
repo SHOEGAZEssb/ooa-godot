@@ -5,7 +5,6 @@ internal sealed class SharedInteractionDatabase
 {
     private readonly Lookup<int, DungeonObjectRecord> _records = new();
     internal IReadOnlyList<(int Room, byte Flag, int Bit)> CrystalFlags { get; }
-    internal DungeonInteractionVisual MoblinFlag { get; }
     internal Color[,] PresentStatuePalette { get; } = OracleGraphicsData.LoadPalette(
         AgesGameContent.AssetRoot + "objects/maku_statue_present_palette.bin", 1);
     private readonly Lookup<int, DungeonObjectRecord> _npcTail = new();
@@ -49,11 +48,6 @@ internal sealed class SharedInteractionDatabase
         foreach (var row in table.Rows) flags.Add((row.HexByte(0), (byte)row.HexByte(1), row.Decimal(2, 0, 7)));
         if (flags.Count != 4) throw new InvalidOperationException("INTERAC $21:$18 requires four crystal-room flags.");
         CrystalFlags = flags.AsReadOnly();
-        var visual = GeneratedTable.Load(AgesGameContent.AssetRoot + "objects/moblin_flag_decoration.tsv",
-            new GeneratedTableSchema("King Moblin flag decoration $80:$01", GeneratedTableKeySemantics.Unique,
-                ["sprite", "tile-base", "palette", "source-grayscale-inverted", "animation", "source"], ["sprite"], headerRequired: true)).SingleRow();
-        MoblinFlag = new(AgesGameContent.AssetRoot, "decoration-01", [visual.RequiredString(0)], visual.UnsignedDecimal(1),
-            visual.Decimal(2, 0, 7), visual.Boolean01(3), [visual.RequiredString(4)]);
         table = GeneratedTable.Load(AgesGameContent.AssetRoot + "objects/maku_gasha_rewards.tsv",
             new GeneratedTableSchema("room-load Maku Tree Gasha rewards", GeneratedTableKeySemantics.Unique,
                 ["group", "room", "subid", "essence-mask", "position", "source"], ["group", "room"], headerRequired: true));

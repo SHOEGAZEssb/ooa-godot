@@ -545,6 +545,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateDekuScrubAnimationRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsDragonflyScrollRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedButterflyRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedMoblinFlagRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedFountainFairyRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedSpinyBeetleRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSpinyRockRevealRom, requiresRom: true, usesAgesFixture: false);

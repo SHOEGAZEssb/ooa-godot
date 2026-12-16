@@ -1,8 +1,8 @@
 
 namespace Oracles;
 
-// decoration.s:$80:$00: state zero shows visible83 and returns; only
-// subsequent eligible interaction updates animate the imported sprite.
+// ages/decoration.s and seasons/74.s show the first pose on state zero.
+// only subsequent eligible interaction updates advance the animation.
 internal sealed partial class DecorationRoomEntity : DungeonInteractionVisualEntity,
     IRoomEntity, IFixedRoomEntity, IScreenTransitionPreloadRoomEntity,
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, IRoomEntityLifetime
@@ -10,17 +10,23 @@ internal sealed partial class DecorationRoomEntity : DungeonInteractionVisualEnt
     public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private bool _initialized;
     private readonly Func<bool>? _deleteOnInit;
+    private readonly Action? _loadPalette;
+    internal int RemainingUpdates => AnimationCounter;
     public bool Finished { get; private set; }
     public Node2D Node => this;
     public bool UpdatesDuringDialogue => !_initialized;
     public bool UpdatesDuringRoomEntityFreeze => !_initialized;
-    internal DecorationRoomEntity(DungeonObjectRecord record, DungeonInteractionVisual visual, Func<bool>? deleteOnInit = null)
+    internal DecorationRoomEntity(DungeonObjectRecord record, DungeonInteractionVisual visual)
+        : this(record.Position, record.SubId, visual, ObjectDrawPriority.FixedLowPriorityZIndex) { }
+
+    internal DecorationRoomEntity(Vector2 position, int subId, DungeonInteractionVisual visual, int priority,
+        Func<bool>? deleteOnInit = null, Action? loadPalette = null)
     {
-        AssetRoot = visual.AssetRoot;
         _deleteOnInit = deleteOnInit;
-        Name = $"Decoration_{record.SubId:x2}";
-        InitializeVisual(visual, record.Position, positionedOam: true);
-        ZIndex = ObjectDrawPriority.FixedLowPriorityZIndex;
+        _loadPalette = loadPalette;
+        Name = $"Decoration_{subId:x2}";
+        InitializeVisual(visual, position, positionedOam: true);
+        ZIndex = priority;
         Visible = false;
     }
     public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
@@ -36,8 +42,11 @@ internal sealed partial class DecorationRoomEntity : DungeonInteractionVisualEnt
     }
     private void Initialize()
     {
-        AssetRoot = AgesGameContent.AssetRoot;
-        _initialized = true; Finished = _deleteOnInit?.Invoke() == true; Visible = !Finished;
+        _initialized = true;
+        Finished = _deleteOnInit?.Invoke() == true;
+        if (Finished) return;
+        _loadPalette?.Invoke();
+        Visible = true;
     }
     void IRoomEntity.SetTransitionDrawOffset(Vector2 offset) => SetTransitionDrawOffset(offset);
 }

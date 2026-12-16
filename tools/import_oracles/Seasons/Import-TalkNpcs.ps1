@@ -564,6 +564,29 @@ foreach($id in @(0x24,0x25,0x26,0x27,0x28,0x29,0x2a,0x2b,0x2c,0x2d,0x2e,0x30,0x3
 Write-GeneratedTable((Join-Path $root 'npcs/visuals.tsv'),$visuals)
 Write-GeneratedTable((Join-Path $root 'npcs/animations.tsv'),$animations)
 
+# INTERAC $74:$0c uses the flag sheet and animation, not the ship graphics from $00-$0b.
+$flagEntry = $seasonsSymbols['interactionData'] + 3 * 0x74
+$flagTable = $seasonsSymbols['interaction74SubidData']
+$flagRow = $flagTable + 3 * 0x0c
+$flagPalette = $seasonsSymbols['paletteHeader57']
+$flagPointer = ([int]$bytes[$flagEntry+2] -shl 8) -bor $bytes[$flagEntry]
+if ($bytes[$flagEntry+1] -ne 0x80 -or (Npc-Physical $flagPointer $flagEntry) -ne $flagTable -or
+    ($bytes[$flagRow..($flagRow+2)] -join ',') -ne '83,128,86' -or
+    ($bytes[$flagPalette..($flagPalette+2)] -join ',') -ne '112,160,222') {
+    throw 'Seasons INTERAC $74:$0c graphics or PALH_57 (BG4 to OBJ6) changed.'
+}
+$flagSprite = $gfx[$bytes[$flagRow]].Operands[0]
+$flagFlags = $bytes[$flagRow+2]
+$flagAnimation = Resolve-InteractionPresentation $presentation 0x74 ($flagFlags -band 15)
+if (!$flagAnimation -or $flagAnimation -match '@(?:\||$)') { throw 'Seasons INTERAC $74:$0c has unresolved OAM.' }
+if (!$npcSheets.ContainsKey($flagSprite)) {
+    Copy-GeneratedAsset (Find-ImportSpriteSource $flagSprite 'seasons').FullName (Join-Path $root "gfx/$flagSprite.png")
+    $npcSheets[$flagSprite] = [int](Get-ImportSpriteSourceGrayscaleInverted $flagSprite 'seasons')
+}
+Write-GeneratedTable((Join-Path $root 'objects/moblin_flag_decoration.tsv'), @(
+    "# sprite`ttile-base`tpalette`tsource-grayscale-inverted`tanimation`tsource",
+    "$flagSprite`t$($bytes[$flagRow+1] -band 0x7f)`t$($flagFlags -shr 4)`t$($npcSheets[$flagSprite])`t$flagAnimation`tobject_code/seasons/interactions/74.s:@subidC;interaction74SubidData"))
+
 # INTERAC_SHOP_ITEM uses the final subid after replacement for all four lookups.
 foreach ($spec in @(@('shop-price-positions','shopItemGetTilesForRupeeDisplay@itemPricePositions',40),
     @('shop-prices','shopItemPrices',20),@('shop-rewards','shopItemTreasureToGive',40),

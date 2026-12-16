@@ -23,6 +23,7 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
     private LedgeJumpDatabase? _ledgeJumps;
     private DungeonSpinnerVisualDatabase? _spinner;
     private DungeonInteractionVisual? _roller;
+    private DungeonInteractionVisual? _moblinFlag;
     private MovingPlatformDatabase? _platforms;
     private OwlStatueDatabase? _owls;
     internal IRoomEntity CreateOwlStatue(RoomObjectRecord source, OracleRoomData room) =>
@@ -35,6 +36,21 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
     private DungeonEntranceInteractionDatabase? _dungeonEntrances;
     private DungeonEntranceInteractionDatabase DungeonEntrances => _dungeonEntrances ??= new(AssetRoot);
     private DungeonPuzzleDatabase Puzzles => _puzzles ??= new(AssetRoot);
+
+    internal DecorationRoomEntity CreateMoblinFlag(Vector2 position, int subId, int priority,
+        Func<bool> keepDestroyed, Action? loadPalette = null)
+    {
+        if (_moblinFlag is null)
+        {
+            var row = GeneratedTable.Load(AssetRoot + "objects/moblin_flag_decoration.tsv",
+                new("Moblin flag (Ages $80:$01, Seasons $74:$0c)", GeneratedTableKeySemantics.Unique,
+                    ["sprite", "tile-base", "palette", "source-grayscale-inverted", "animation", "source"],
+                    ["sprite"], headerRequired: true)).SingleRow();
+            _moblinFlag = new(AssetRoot, "moblin-flag", [row.RequiredString(0)], row.UnsignedDecimal(1),
+                row.Decimal(2, 0, 7), row.Boolean01(3), [row.RequiredString(4)]);
+        }
+        return new(position, subId, _moblinFlag.Value, priority, keepDestroyed, loadPalette);
+    }
 
     internal IRoomEntity CreateMaple(OracleRoomData room)
     {

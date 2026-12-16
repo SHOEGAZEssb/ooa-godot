@@ -347,9 +347,23 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
     private delegate IRoomEntity? NavigationInteraction(SeasonsRoomEntityFactory factory, NativeObjectInstruction source, OracleRoomData room);
     private SeasonsGameplaySession Session => session;
 
+    private const int MoblinFlagSubId = 0x0c;
+    private DecorationRoomEntity CreateMoblinFlag(NativeObjectInstruction source, OracleRoomData room) =>
+        _common.CreateMoblinFlag(new(source.X, source.Y), source.SubId, ObjectDrawPriority.FixedHighPriorityZIndex,
+            () => session.Save.HasGlobalFlag(SeasonsGlobalFlag.MoblinsKeepDestroyed), () =>
+            {
+                // PALH_57 copies w2TilesetBgPalettes[4] ($dea0) to OBJ6, even though the flag uses OBJ5.
+                const int background = 4, sprite = 6;
+                var palettes = session.World.SpritePalettes;
+                for (int shade = 0; shade < palettes.GetLength(1); shade++)
+                    palettes[sprite, shade] = room.TilesetPaletteColor(background, shade);
+            });
+
     // layout-only rooms admit exactly these interactions before allocating a native slot.
     private static NavigationInteraction? BindNavigationInteraction(NativeObjectInstruction source, int group) => source switch
     {
+        { Id: SeasonsInteractionId.ShipAndFlag, SubId: MoblinFlagSubId } =>
+            static (factory, row, room) => factory.CreateMoblinFlag(row, room),
         { Id: InteractionId.Shopkeeper, SubId: 0 } =>
             static (factory, row, room) => new HoronShopkeeper(factory.Session, factory.TalkNpcs, row, room),
         { Id: InteractionId.ShopItem, SubId: ShopRules.Hearts or ShopRules.Shield or ShopRules.Bombs } =>
