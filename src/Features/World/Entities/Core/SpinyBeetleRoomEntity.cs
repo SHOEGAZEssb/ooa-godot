@@ -8,7 +8,7 @@ internal sealed class SpinyBeetleRoomEntity
     private readonly Action<int> _soundRequested;
     // spinyBeetle.s uses ENEMY_BEAMOS's active-collision mask under a rock.
     public override int DimitriCollisionType => Entity.ProtectedByRock ? EnemyId.Beamos : base.DimitriCollisionType;
-    protected override int GaleCollisionMode => Entity.CoverProtects
+    protected override int GaleCollisionMode => Entity.CoverProtects || Entity.ProtectedByRock
         ? Entity.CoverData.Mode : base.GaleCollisionMode;
 
     public ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)

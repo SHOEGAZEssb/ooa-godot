@@ -8,6 +8,89 @@ public sealed partial class ValidationRoot
             WithGameplayCheckpoint(game, (root, batched) => CheckSpinyArrival(root, game, batched));
     }
 
+    private void ValidateSpinyRockRevealRom()
+    {
+        foreach (var game in new[] { OracleGame.Seasons, OracleGame.Ages })
+        foreach (int frozen in new[] { 0, 2 })
+            WithGameplayCheckpoint(game, (root, batched) => CheckRockReveal(root, game, batched, frozen));
+    }
+
+    private static void CheckRockReveal(FrontendValidationRoot root, OracleGame game, bool batched, int frozen)
+    {
+        const int parent = 0xd080, rock = 0xd180, type = 0x24, radius = 0x26, health = 0x29, hit = 0x2a;
+        const byte disableEnemies = 0x04;
+        bool ages = game == OracleGame.Ages;
+        int roomId = ages ? 0x2c : 0x62;
+        Vector2 point = ages ? new(88, 72) : new(40, 56);
+        string context = $"{game} $0:${roomId:x2} ENEMY $1b:$03, frozen={frozen}, batch={batched}";
+        var session = root._gameplaySession!;
+        var rooms = session.Rooms;
+        var entities = session.Entities;
+        var link = root._scene.Player;
+        var app = new ApplicationValidationFixture(root);
+        if (ages) root.LoadDebugRoom(0, roomId);
+        else root._seasonsGameplay!.LoadRoom(roomId, season: 0);
+        link.Inventory.GiveTreasure(TreasureId.Bracelet, 1);
+        link.Inventory.EquipA(TreasureId.Bracelet);
+        link.Inventory.EquipB(0);
+        link.WarpTo(point + (ages ? Vector2.Right : Vector2.Left) * 16);
+        link.Face(ages ? Vector2I.Left : Vector2I.Right);
+        FailIf(link.World.Collides(link.Position), $"{context}: blocked approach at {link.Position}.");
+        var rom = SharedNativeEnemyReference(rooms, link, EnemyId.SpinyBeetle);
+        rom.LoadTileMappings(SomariaPrivate<byte[]>(rooms.CurrentRoom, "_mappings"));
+        if (ages) rom[0xcc05] = 2;
+        rom.ParseObjectAddress(NativeObjectStreamDatabase.For(rooms.AssetRoot).Root(0, roomId));
+        rom[0xcd00] = 1;
+        rom[0xcbca] = 0;
+        rom[0xd008] = (byte)(ages ? 3 : 1);
+        rom[0xd009] = (byte)(rom[0xd008] * 8);
+        rom.InitializeWalkingAnimation();
+        var beetle = entities.Entities<SpinyBeetleCharacter>().Single();
+        var adapter = entities.EntityAdapters<SpinyBeetleRoomEntity>().Single();
+        void Step(int frames, bool lift = false) => app.Step(frames, Vector2.Zero, lift ? ["attack"] : [],
+            lift ? ["attack"] : [], batched, () => rom.UpdateCombatFrame(entities.FrameCounter, lift ? 1 : 0));
+
+        Step(2);
+        FailIf(entities.EnemySlots.At(0) != adapter || entities.EnemySlots.At(1)?.PresentationNode is not SpinyBeetleCoverCharacter ||
+            rom[parent + 1] != 0x1b || rom[rock + 1] != 0x58 || rom[parent + 0x19] != rock >> 8 ||
+            adapter.DimitriCollisionType != EnemyId.Beamos || rom[parent + type] != (ObjectCollisionFlags.Enabled | EnemyId.Beamos),
+            $"{context}: expected the protected parent before its rock.");
+        Step(1, lift: true);
+        FailIf(!link.IsCarryingObject || !beetle.ParentVisible || beetle.CoverProtects ||
+            rom[rock + 4] != 2 || rom[parent + 0x19] != 0 || (rom[parent + 0x1a] & 0x80) == 0,
+            $"{context}: the later rock slot must detach and show the parent on pickup.");
+
+        void CheckCollision(bool exposed)
+        {
+            // declare a nonlethal sword overlap after the object visits in both engines.
+            rom.CheckDeclaredItemCollision(ItemCollisionType.L1Sword, 1, point, -2);
+            entities.ApplySwordHit(new Rect2(point - new Vector2(6, 6), new Vector2(12, 12)), point, 1,
+                EnemyKnockbackStrength.Low, itemCollisionType: ItemCollisionType.L1Sword, deferAll: true);
+            entities.ResolvePostObjectCollisions(link);
+            int expected = exposed ? EnemyId.SpinyBeetle : EnemyId.Beamos;
+            FailIf(adapter.DimitriCollisionType != expected || rom[parent + type] != (ObjectCollisionFlags.Enabled | expected) ||
+                (int)beetle.State != rom[parent + 4] || beetle.CollisionBounds.Size != Vector2.One * (2 * rom[parent + radius]) ||
+                beetle.Health != rom[parent + health] || beetle.Health != (exposed ? 1 : 2) ||
+                beetle.NativeHitPending != exposed || beetle.NativeHitPending != ((rom[parent + hit] & ObjectCollisionFlags.JustHit) != 0),
+                $"{context}: exposed={exposed}, state {beetle.State}/{rom[parent + 4]}, type ${adapter.DimitriCollisionType:x2}/${rom[parent + type]:x2}, " +
+                $"HP {beetle.Health}/{rom[parent + health]}, pending {beetle.NativeHitPending}/${rom[parent + hit]:x2}.");
+        }
+        CheckCollision(false);
+        if (frozen > 0)
+        {
+            rooms.RuntimeState.SetField("wDisabledObjects", rom[0xcc8a] = disableEnemies);
+            Step(frozen);
+            CheckCollision(false);
+            rooms.RuntimeState.SetField("wDisabledObjects", rom[0xcc8a] = 0);
+        }
+        Step(1);
+        CheckCollision(true);
+        Step(1);
+        FailIf(beetle.State != SpinyBeetleState.ExposedWaiting || beetle.Counter1 != rom[parent + 6] ||
+            beetle.NativeHitPending || (rom[parent + hit] & ObjectCollisionFlags.JustHit) != 0,
+            $"{context}: the following parent update must consume JUST_HIT.");
+    }
+
     private static void CheckSpinyArrival(FrontendValidationRoot root, OracleGame game, bool batched)
     {
         bool ages = game == OracleGame.Ages;

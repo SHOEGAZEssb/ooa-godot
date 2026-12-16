@@ -30,6 +30,10 @@ internal partial class SpinyBeetleCharacter : EnemyCharacter
     internal int Angle => _angle;
     internal bool ParentVisible => _parentVisible;
     internal bool CoverProtects => _coverProtects;
+    private bool InCoveredState => _state is SpinyBeetleState.CoveredWaiting or SpinyBeetleState.CoveredCharging;
+    // $58 can detach after this slot ran. Only $1b's @checkBushOrRockGone
+    // restores the normal collision mask and radii on the next eligible visit.
+    internal bool ProtectedByRock => Record.SubId >= 2 && InCoveredState;
     internal ulong CoverTextureHash =>
         OracleGraphicsCache.PixelHash(_coverTexture.GetImage());
 
@@ -84,9 +88,7 @@ internal partial class SpinyBeetleCharacter : EnemyCharacter
             InitializeState();
             return;
         }
-        if (!_coverProtects &&
-            _state is SpinyBeetleState.CoveredWaiting or
-                SpinyBeetleState.CoveredCharging)
+        if (!_coverProtects && InCoveredState)
         {
             BeginExposedWait();
             return;
@@ -172,8 +174,6 @@ internal partial class SpinyBeetleCharacter : EnemyCharacter
 
     internal override bool TakeBurnHit(int damage) =>
         !ProtectedByRock && base.TakeBurnHit(damage);
-
-    internal bool ProtectedByRock => _coverProtects && Record.SubId >= 2;
 
     public override void _Draw()
     {
