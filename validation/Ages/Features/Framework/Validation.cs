@@ -1431,6 +1431,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateInitialNayruPossessionCounters);
         RunIsolatedValidation(ValidateMakuTreeDisappearanceCutscene);
         RunIsolatedValidation(ValidateMakuSproutRescueCutscene);
+        RunIsolatedValidation(ValidateMakuSproutRescueRom, requiresRom: true);
         RunIsolatedValidation(ValidateRoom05bCompanionTutorial, requiresRom: true);
         RunIsolatedValidation(ValidateRooms079And089Interactions);
         RunIsolatedValidation(ValidateRoom025Carpenters);

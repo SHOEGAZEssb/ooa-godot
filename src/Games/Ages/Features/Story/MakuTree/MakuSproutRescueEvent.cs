@@ -25,11 +25,12 @@ internal sealed class MakuSproutRescueEvent :
     private int _cutsceneState;
     private int _moblinSync;
     private bool _buttonSensitive;
+    private bool _reusesStatueSlot;
     private bool _screenTransitionsDisabled;
-    private bool _playerMoveComplete;
+    private enum LinkApproach { Idle, Moving, Returning }
+    private LinkApproach _approach;
     private bool _controllerEnded;
     private bool _gateActive;
-    private bool _gateOpen;
     private int _gatePhase;
     private int _gateCounter;
     private byte _closedGateTile;
@@ -46,7 +47,7 @@ internal sealed class MakuSproutRescueEvent :
     }
 
     public bool HasState => _stage is MakuSproutRescueEventStage.Running or MakuSproutRescueEventStage.NpcLoop;
-    public bool BlocksGameplay => HasState && EventResources.InputLocked;
+    public bool BlocksGameplay => HasState && InputControlHeld;
     public bool ScreenTransitionsDisabled => _screenTransitionsDisabled;
     internal MakuSproutRescueEventStage Stage => _stage;
     internal int CutsceneState => _cutsceneState;
@@ -70,6 +71,8 @@ internal sealed class MakuSproutRescueEvent :
         _objectPositions["Sprout"] =
             OracleObjectMovement.Shared.PositionFromPixels(_sprout.Position);
         _stage = MakuSproutRescueEventStage.Running;
+        // $6b:$15 releases its slot before $6b:$04 loads the Moblins unless the statue remains.
+        _reusesStatueSlot = !_context.Entities.EntityAdapters<MakuLinkStatueRoomEntity>().Any();
         _sproutRunner.Start(_database.Sprout);
 
         // warp fades normally run setanimation $02 under cover. Stage the distressed sprout while the
@@ -77,8 +80,7 @@ internal sealed class MakuSproutRescueEvent :
         _sprout.SetScriptAnimation(_database.FearfulSproutAnimation);
         _sprout.UpdateDrawPriority(_context.Player.Position); // makuSprout.s state 0 falls through interactionAnimateAsNpc
 
-        // sprout $88:$01 runs its script in state 0. Later slots $6b:$04 and both $96 Moblins initialize
-        // before reveal. Stop at the new 60-update wait for the rest of the transition.
+        // sprout $88:$01 runs its script in state 0. Only later slots can run on their birth update.
         UpdateFrame();
     }
 
@@ -95,12 +97,18 @@ internal sealed class MakuSproutRescueEvent :
         if (!HasState)
             return;
 
-        // object order is sprout -> controller -> its two dynamically-created
-        // Moblins -> gate opener. A lane created by an earlier owner therefore
-        // receives its first update in this same interaction pass.
+        // Link's special object runs before the controller tests w1Link.id.
+        if (_approach != LinkApproach.Idle) MoveLinkToMaku();
         _sproutRunner.AdvanceFrame();
+        // $96:$00 and later the gate opener reuse the earlier statue slot.
+        // the first Moblin therefore observes $09 on the following pass.
+        if (_reusesStatueSlot)
+        {
+            _leftRunner.AdvanceFrame();
+            if (_gateActive) UpdateGateOpening();
+        }
         _controllerRunner.AdvanceFrame();
-        _leftRunner.AdvanceFrame();
+        if (!_reusesStatueSlot) _leftRunner.AdvanceFrame();
         _rightRunner.AdvanceFrame();
 
         _leftMoblin?.PreventPlayerPassing(_context.Player);
@@ -108,7 +116,7 @@ internal sealed class MakuSproutRescueEvent :
         _leftMoblin?.UpdateDrawPriority(_context.Player.Position);
         _rightMoblin?.UpdateDrawPriority(_context.Player.Position);
 
-        if (_gateActive)
+        if (!_reusesStatueSlot && _gateActive)
             UpdateGateOpening();
         UpdateScreenShake();
 
@@ -126,8 +134,7 @@ internal sealed class MakuSproutRescueEvent :
         _controllerRunner.Clear();
         _leftRunner.Clear();
         _rightRunner.Clear();
-        if (EventResources.InputLocked)
-            _context.Player.EndCutsceneControl(this);
+        ReleaseInputControl();
         _context.RoomCamera.Offset = Vector2.Zero;
         _sprout = null;
         _leftMoblin = null;
@@ -138,14 +145,12 @@ internal sealed class MakuSproutRescueEvent :
         _moblinSync = 0;
         _buttonSensitive = false;
         _screenTransitionsDisabled = false;
-        _playerMoveComplete = false;
+        _approach = LinkApproach.Idle;
         _controllerEnded = false;
         _gateActive = false;
-        _gateOpen = false;
         _gatePhase = 0;
         _gateCounter = 0;
         _shakeCounter = 0;
-        _context.Player.EndCutsceneControl(this);
     }
 
     private void ConfigureSavedSprout(NpcCharacter sprout)
@@ -211,7 +216,6 @@ internal sealed class MakuSproutRescueEvent :
                 _context.Rooms.SaveData.SetRoomFlag(
                     _record.Group, _record.Room, (byte)_record.RoomFlag);
                 _gateActive = false;
-                _gateOpen = true;
                 _gatePhase = 4;
                 break;
         }
@@ -271,29 +275,24 @@ internal sealed class MakuSproutRescueEvent :
     bool ICutsceneCommandHost.HasActorBinding(CutsceneActorId actor) =>
         actor.Value is "Sprout" or "MoblinLeft" or "MoblinRight";
 
-    void ICutsceneCommandHost.SetInputEnabled(bool enabled)
-    {
-        if (enabled)
-            _context.Player.EndCutsceneControl(this);
-        else
-            _context.Player.BeginCutsceneControl(owner: this);
-    }
+    public override bool RoomFlagSet(int flag) =>
+        _context.Rooms.SaveData.HasRoomFlag(_record.Group, _record.Room, (byte)flag);
 
-    bool ICutsceneCommandHost.MemoryEquals(string binding, int value) =>
+    public override int ReadMemory(string binding) =>
         binding switch
         {
-            "CutsceneState" => _cutsceneState == value,
-            "MoblinSync" => _moblinSync == value,
-            "RoomEnemyCount" => _context.Entities.RoomEnemyCount == value,
-            "PlayerMoveComplete" => (_playerMoveComplete ? 1 : 0) == value,
-            "RoomGateOpen" => (_gateOpen ? 1 : 0) == value,
-            _ => throw UnsupportedCommand($"read '{binding}'=${value:x2}")
+            "CutsceneState" => _cutsceneState,
+            "MoblinSync" => _moblinSync,
+            "RoomEnemyCount" => _context.Entities.RoomEnemyCount,
+            "PlayerMoveComplete" => _approach == LinkApproach.Idle ? 1 : 0,
+            "LinkInsideRoom" => _context.Player.Position is { X: >= 0x14 and < 0x98, Y: >= 0x22 and < 0x76 } ? 1 : 0,
+            _ => base.ReadMemory(binding)
         };
 
     void ICutsceneCommandHost.ShowText(int textId, string message) =>
         _context.ShowDialogue(
             message,
-            textId == 0x05d4 ? _record.FinalTextPosition : null);
+            textId == 0x05d4 ? _record.FinalTextPosition : null, sourceTextId: textId);
 
     void ICutsceneCommandHost.SetActorAnimation(
         string actor, int animation, string encodedAnimation) =>
@@ -399,7 +398,11 @@ internal sealed class MakuSproutRescueEvent :
                 _context.Sound.PlaySound(SoundId.MusDisaster);
                 break;
             case "SetLinkUp":
-                _context.Player.AdvanceCutsceneMovement(Vector2.Zero, Vector2I.Up);
+                _context.Player.Face(Vector2I.Up);
+                break;
+            case "MoveLinkToPosition":
+                _context.Player.BeginCutsceneControl(owner: this);
+                _approach = LinkApproach.Moving;
                 break;
             case "WriteMakuMapText":
                 _context.Rooms.SaveData.SetMakuMapTextPast(_record.MapTextLow);
@@ -461,20 +464,11 @@ internal sealed class MakuSproutRescueEvent :
     {
         switch (handler)
         {
-            case "WaitForAtMostOneEnemy":
-                return _context.Entities.RoomEnemyCount <= 1;
             case "WaitForLinkCollision":
                 return Mathf.Abs(_context.Player.Position.Y - _record.ControllerY) <
                         _record.TriggerRadiusY + 6 &&
                     Mathf.Abs(_context.Player.Position.X - _record.ControllerX) <
                         _record.TriggerRadiusX + 6;
-            case "MoveLinkToPosition":
-                return MoveLinkToMaku(commandUpdate);
-            case "WaitForScreenEdge":
-            {
-                Vector2 p = _context.Player.Position;
-                return p.X < 0x14 || p.X >= 0x98 || p.Y < 0x22 || p.Y >= 0x76;
-            }
             default:
                 throw UnsupportedCommand($"update native handler '{handler}'");
         }
@@ -488,13 +482,13 @@ internal sealed class MakuSproutRescueEvent :
             _controllerEnded = true;
     }
 
-    private bool MoveLinkToMaku(int commandUpdate)
+    private void MoveLinkToMaku()
     {
-        if (commandUpdate == 0)
+        if (_approach == LinkApproach.Returning)
         {
-            _playerMoveComplete = false;
-            _context.Player.BeginCutsceneControl(owner: this);
-            return false;
+            _context.Player.EndCutsceneControl(this);
+            _approach = LinkApproach.Idle;
+            return;
         }
         Vector2 position = _context.Player.Position;
         Vector2 movement;
@@ -515,12 +509,10 @@ internal sealed class MakuSproutRescueEvent :
             // zero-distance Y=$38 waypoint before seeing $ff. That waypoint
             // deliberately changes Link's direction to DIR_UP.
             _context.Player.AdvanceCutsceneMovement(Vector2.Zero, Vector2I.Up);
-            _context.Player.EndCutsceneControl(this);
-            _playerMoveComplete = true;
-            return true;
+            _approach = LinkApproach.Returning;
+            return;
         }
         _context.Player.AdvanceCutsceneMovement(movement, direction);
-        return false;
     }
 
     private void SpawnMaskedMoblin(ref NpcCharacter? actor)

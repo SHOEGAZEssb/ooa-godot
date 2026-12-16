@@ -2565,13 +2565,17 @@ public sealed partial class ValidationRoot
             initialSprout is null || initialLeft is null || initialRight is null ||
             database.FearfulSproutAnimation == sproutActor.DownAnimation ||
             initialSprout.CurrentScriptAnimationSource != database.FearfulSproutAnimation ||
-            initialLeft.CurrentScriptAnimationSource != leftActor.LeftAnimation ||
+            initialLeft.CurrentScriptAnimationSource == leftActor.LeftAnimation ||
             initialRight.CurrentScriptAnimationSource != rightActor.RightAnimation ||
-            !_player.CutsceneControlled || !rescue.ScreenTransitionsDisabled ||
+            !rescue.BlocksGameplay || !rescue.ScreenTransitionsDisabled ||
             rescue.CutsceneState != 0 ||
             _entities.Entities<ArrowMoblinCharacter>().Any(enemy => enemy.Record.Id == EnemyId.MaskedMoblin),
             "Room 1:38 exposed its ordinary sprout frame before the rescue's " +
             "state-0 sprout/controller/Moblin initialization completed.");
+
+        StepGameplayUpdates(1, Vector2.Zero);
+        FailIf(initialLeft!.CurrentScriptAnimationSource != leftActor.LeftAnimation,
+            "Room 1:38 earlier Moblin slot must initialize on the next visit.");
 
         bool movedToTrigger = false;
         bool killedFirst = false;
@@ -2614,39 +2618,14 @@ public sealed partial class ValidationRoot
 
             if (_dialogue.IsOpen)
             {
-                CutsceneCommandTraceEntry? textStart = trace.Entries.LastOrDefault(
-                    entry => entry.Phase == CutsceneCommandTracePhase.Started &&
-                        entry.Source.Opcode == "showtext");
-                if (textStart.HasValue)
+                if (_dialogue.SourceTextId is int textId)
                 {
-                    int command = textStart.Value.Source.CommandIndex;
-                    int textId = command switch
-                    {
-                        11 => 0x1202,
-                        16 => 0x05d0,
-                        27 => 0x1203,
-                        36 => 0x05d1,
-                        39 => 0x05d2,
-                        54 => 0x05d3,
-                        60 => 0x05d6,
-                        68 => 0x05d4,
-                        _ => 0
-                    };
-                    if (textId != 0)
-                    {
-                        textIds.Add(textId);
-                        sawOneEnemyText |= textId == 0x05d1;
-                        if (textId == 0x05d3)
-                        {
-                            sawUpFacingMakuDialogue =
-                                _player.FacingVector == Vector2I.Up;
-                        }
-                        if (textId == 0x05d4)
-                        {
-                            sawBottomExitDialogue =
-                                _dialogue.Position.Y == 96;
-                        }
-                    }
+                    textIds.Add(textId);
+                    sawOneEnemyText |= textId == 0x05d1;
+                    if (textId == 0x05d3)
+                        sawUpFacingMakuDialogue = _player.FacingVector == Vector2I.Up;
+                    if (textId == 0x05d4)
+                        sawBottomExitDialogue = _dialogue.Position.Y == 96;
                 }
                 _dialogue.Close();
             }

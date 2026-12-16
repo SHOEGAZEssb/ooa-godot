@@ -486,3 +486,4 @@
 | --- | --- | --- |
 | PROOF-01 | Allocation failure: Zelda rescue `$ad:$06`, Twinrova reveal `$87:$06`, Room of Rites slot aliases, Ganon shadow | Open |
 | PROOF-02 | Exhaustive branch and lifecycle fidelity for R entries | Open |
+| PROOF-03 | Maku Sprout rescue `$1:$38` from the wait after `TX_1203` through return of control and screen transitions | `ValidateMakuSproutRescueRom` compares scripted Moblin allocation, two sword hits, death effects, room counts, dialogue and gate timing against the Ages ROM. A separate statue fixture checks allocation order. |

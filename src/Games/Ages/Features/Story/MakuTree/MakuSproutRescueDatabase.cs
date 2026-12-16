@@ -97,13 +97,13 @@ internal sealed class MakuSproutRescueDatabase
               GateCounter: 30, ShakeCounter: 6, FinalTextPosition: 2,
               PostTextId: 0x05d5 } ||
             Actors.Count != 3 ||
-            Sprout.Count != 19 || Controller.Count != 71 ||
+            Sprout.Count != 18 || Controller.Count != 73 ||
             MoblinLeft.Count != 21 || MoblinRight.Count != 22 ||
             Sprout[0] is not CutsceneNativeYieldCommand { Handler: "SpawnController" } ||
             FearfulSproutAnimation == Actors["Sprout"].DownAnimation ||
-            Controller[56] is not CutsceneNativeYieldCommand { Handler: "SpawnGateOpening" } ||
-            Controller[59] is not CutsceneSetGlobalFlagCommand { Flag: AgesGlobalFlag.MakuGivesAdviceFromPastMap } ||
-            Controller[62] is not CutsceneSetGlobalFlagCommand { Flag: AgesGlobalFlag.MakuTreeSaved } ||
+            Controller[55] is not CutsceneNativeYieldCommand { Handler: "SpawnGateOpening" } ||
+            Controller[60] is not CutsceneSetGlobalFlagCommand { Flag: AgesGlobalFlag.MakuGivesAdviceFromPastMap } ||
+            Controller[63] is not CutsceneSetGlobalFlagCommand { Flag: AgesGlobalFlag.MakuTreeSaved } ||
             MoblinLeft[18] is not CutsceneNativeCommand { Handler: "SpawnMaskedMoblinLeft" } ||
             MoblinRight[19] is not CutsceneNativeCommand { Handler: "SpawnMaskedMoblinRight" })
         {
