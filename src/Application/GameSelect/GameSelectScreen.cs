@@ -159,5 +159,3 @@ internal partial class GameSelectScreen : Control
         End();
     }
 }
-
-internal enum OracleGame { Ages, Seasons }

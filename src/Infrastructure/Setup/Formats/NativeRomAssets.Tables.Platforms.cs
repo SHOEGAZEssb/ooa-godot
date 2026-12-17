@@ -1,0 +1,136 @@
+using System;
+using System.Linq;
+using System.Text;
+
+namespace Oracles.Importer;
+
+internal sealed partial class NativeRomAssets
+{
+    private void ReadPlatforms()
+    {
+        var rows = new StringBuilder("# name`tvalue`tsource\n");
+        void Value(string name, int value, string source) => rows.Append($"{name}\t{value:x2}\t{source}\n");
+        const string tracks = "minecartCheckCollisions@trackData", mount = "interactionCode16@state0",
+            cart = "specialObjectCode_minecart@state0", display = "specialObjectSetOamVariables@data";
+        void Tile(string name, int value) =>
+            Value(name, value, "constants/common/tileIndices.s:TILEINDEX_" + name.Replace('-', '_').ToUpperInvariant());
+        Tile("track-tl", Operand(tracks, 5));
+        Tile("track-br", Operand(tracks, 8));
+        Tile("track-bl", Operand(tracks, 13));
+        Tile("track-tr", Operand(tracks, 10));
+        Tile("track-horizontal", Operand(tracks, 16));
+        Tile("track-vertical", Operand(tracks, 0));
+        Tile("minecart-platform", Operand(mount, 16));
+        Tile("minecart-door-up", Operand("minecartCheckCollisions", 0xb9));
+        Value("minecart-speed", Operand(cart, 15), "object_code/common:" + cart);
+        Value("minecart-mount-push", Operand(mount, 14), "object_code/common:" + mount);
+        const string oam = "object_code/common/specialObjects/commonCode.s:specialObjectSetOamVariables[0a]";
+        Value("mounted-tile-base", Operand(display, 20), oam);
+        Value("mounted-oam-flags", Operand(display, 21), oam);
+        // Seasons ends the scan when adding a slot wraps the low address byte.
+        const string freeSlot = "findFreeStaticObjectSlot";
+        int slots = _ages ? Operand(freeSlot, 4) : (256 - Operand(freeSlot, 1)) / Operand(freeSlot, 7);
+        Value("static-slots", slots, "include/wram.s:wStaticObjects;code/bank0.s:findFreeStaticObjectSlot");
+        string[] labels = ["type", "radii", "damage", "health"];
+        for (int i = 0; i < labels.Length; i++)
+            Value("collision-" + labels[i], Operand("itemAttributes", 0x1d * 4 + i), $"data/{_game}/itemAttributes.s:itemAttributes[1d]");
+        Table("objects/minecart_behavior", rows.ToString());
+        rows.Clear().Append("# direction`torder`ttile`toffset`tlinked0`tlinked1`tlinked2`tsource\n");
+        for (int d = 0; d < 4; d++)
+        for (int j = 0; j < 3; j++)
+        {
+            int offset = d * 16 + j * 5;
+            rows.Append($"{d}\t{j}\t");
+            for (int i = 0; i < 5; i++) rows.Append($"{Operand(tracks, offset + i):x2}\t");
+            rows.Append($"object_code/common/specialObjects/minecart.s:{tracks}+{offset:x2}\n");
+        }
+        Table("objects/minecart_tracks", rows.ToString());
+
+        rows.Clear().Append("# dungeon\tscript\tcommands\tsource\n");
+        const string directory = "movingPlatform_scriptTable";
+        for (int dungeon = _ages ? 0 : 2; dungeon <= (_ages ? 4 : 3); dungeon++)
+        {
+            int programs = Pointer(_symbols[directory], dungeon);
+            int count = _ages ? dungeon < 2 ? 2 : 6 : dungeon == 2 ? 7 : 3;
+            int alias = _ages ? dungeon < 2 ? 1 : 4 : dungeon == 2 ? 5 : 3;
+            for (int index = 0; index < count; index++)
+            {
+                string number = index.ToString(!_ages && dungeon == 3 ? "d2" : "d");
+                string source = $"data/{_game}/movingPlatformScriptTable.s:{directory}@dungeon{alias:x2}@platform{number}";
+                rows.Append($"{dungeon:x2}\t{index:x2}\t");
+                int p = Pointer(programs, index);
+                for (int offset = 0; ; offset += 2)
+                {
+                    if (offset >= 128) throw new System.IO.InvalidDataException($"Missing loop in {source}.");
+                    int op = _rom[p + offset], arg = _rom[p + offset + 1];
+                    if (op == 4)
+                    {
+                        int target = offset + 1 + (sbyte)arg;
+                        if (target < 0 || target >= offset || (target & 1) != 0)
+                            throw new System.IO.InvalidDataException($"Invalid loop in {source} at ${offset:x2}.");
+                        arg = target / 2;
+                    }
+                    else if (op is not (0 or 3 or 8 or 9 or 10 or 11))
+                        throw new System.IO.InvalidDataException($"Unknown {source} opcode ${op:x2}.");
+                    if (offset != 0) rows.Append(',');
+                    rows.Append($"{op:x2}:{arg:x2}");
+                    if (op == 4) break;
+                }
+                rows.Append($"\t{source}\n");
+            }
+        }
+        Table("objects/moving_platform_scripts", rows.ToString());
+
+        rows.Clear().Append("# subid\tspeed\tdirection\tradius-y\tradius-x\tcommands\n");
+        int[] subids = _ages ? Enumerable.Range(0, 15).ToArray() : [3, 4, 5, 6, 7, 0x13, 0x14];
+        string[] moves = ["up", "right", "down", "left", "wait"];
+        foreach (int subid in subids)
+        {
+            int p = Pointer(_symbols["movingSidescrollPlatformScriptTable"], subid);
+            int radius = _symbols["interactionCodea1@collisionRadii"] + _rom[p + 1] * 2;
+            rows.Append($"{subid:x2}\t{_rom[p]}\t{_rom[p + 1]}\t{_rom[radius]}\t{_rom[radius + 1]}\t");
+            for (int i = p + 2; _rom[i] != 0; i += 2)
+            {
+                if ((i / BankSize != p / BankSize) || _rom[i] > moves.Length)
+                    throw new System.IO.InvalidDataException($"Invalid {_game} side-scroll platform ${subid:x2} command at ${i:x}.");
+                if (i > p + 2) rows.Append(',');
+                rows.Append($"{moves[_rom[i] - 1]}:{_rom[i + 1]:x2}");
+            }
+            rows.Append('\n');
+        }
+        Table("objects/moving_side_scroll_platforms", rows.ToString());
+
+        if (!_ages)
+        {
+            int check = _symbols["D3StatuePuzzleCheck"];
+            rows.Clear().Append("# position\ttile\n");
+            for (int i = 0; i < 6; i++)
+                rows.Append($"{_rom[check + 5] + i:x2}\t{_rom[check + 10 + i * 4]:x2}\n");
+            Table("objects/poison_moth_statues", rows.ToString());
+            return;
+        }
+
+        string Pose(int index)
+        {
+            int frame = Pointer(_symbols["interaction61Animations"], index);
+            int pointers = _symbols["interaction61OamDataPointers"];
+            int bank = _symbols["interactionOamData50205"] & ~BankMask;
+            int cells = bank + (Word(pointers + _rom[frame + 1]) & BankMask);
+            return $"{_rom[frame]}@" + string.Join(';', Enumerable.Range(0, _rom[cells])
+                .Select(i => string.Join(',', _rom.AsSpan(cells + 1 + i * 4, 4).ToArray())));
+        }
+        string connections = string.Join('^', Enumerable.Range(2, 5).Select(Pose));
+        rows.Clear().Append("# subid\tsprite\ttile-base\tpalette\tanimation\tconnections\tlength\tspeed\tradius-y\tradius-x\tlink-y-offset\tconnection-step\tmove-sound\tfull-sound\tsource\n");
+        int header = _symbols["interactionData"] + 0x61 * 3;
+        int lever = _symbols["interactionCode61"];
+        foreach (int subid in new[] { 0x30, 0x31, 0x06, 0x46 })
+        {
+            int d = subid & 1;
+            int length = Operand("interactionCode61@leverLengths", subid >> 4 & 3);
+            rows.Append($"{subid:x2}\tspr_dungeon_sprites\t{_rom[header + 1]:x2}\t{_rom[header + 2] >> 4:x2}\t{Pose(d)}\t{connections}\t");
+            rows.Append($"{length:x2}\t{_rom[lever + 0xca]:x2}\t{_rom[lever + 0x46]:x2}\t{_rom[lever + 0x49]:x2}\t{_rom[lever + 0x73 + d * 4]:x2}\t");
+            rows.Append($"{_rom[lever + 0x17f]:x2}\t{_rom[lever + 0x102]:x2}\t{_rom[lever + 0x1bc]:x2}\tobject_code/ages/interactions/lever.s:interactionCode61\n");
+        }
+        Table("objects/dungeon_levers", rows.ToString());
+    }
+}

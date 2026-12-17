@@ -9,6 +9,11 @@ internal static class Program
     {
         try
         {
+            if (args.Length == 8 && args[0] == "offline")
+            {
+                OfflineCompiler.Build(args[1], args[2], args[3], args[4], args[5], args[6], args[7]);
+                return 0;
+            }
             if (args.Length == 1 &&
                 string.Equals(args[0], "serve", StringComparison.OrdinalIgnoreCase))
             {
@@ -23,7 +28,7 @@ internal static class Program
             }
 
             Console.Error.WriteLine(
-                "Usage: Oracles.Importer serve | manifest <asset-root> <output.tsv>");
+                "Usage: Oracles.Importer serve | manifest <asset-root> <output.tsv> | offline <asset-root> <ages> <seasons> <output> <source> <ages.sym> <seasons.sym>");
             return 2;
         }
         catch (Exception exception)

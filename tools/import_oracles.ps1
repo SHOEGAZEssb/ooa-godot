@@ -4,6 +4,7 @@ param(
     [string]$SeasonsRom,
     [string]$OutputDirectory = (Join-Path $PSScriptRoot '..\assets\oracle'),
     [switch]$SkipBuild,
+    [switch]$RequireNative,
     [switch]$Force,
     [ValidateRange(1, 32)][int]$Workers = [Math]::Min(4, [Environment]::ProcessorCount),
     [switch]$Profile
@@ -192,6 +193,7 @@ $stageContracts = @(
         -inputs @('allTexts', 'globalFlagValues', 'gfxNames', 'interactionGraphics', 'cutsceneCommandHeader') `
         -functionInputs @('ConvertTo-CutsceneCommandRows', 'New-CutsceneCommandRow', 'Read-AssemblyCutsceneCommands', 'Resolve-NpcAnimation', 'Resolve-PalaceText', 'Resolve-SoundConstant', 'Write-CutsceneGeneratedTable')
     New-ImportStageContract 'cutscene-vocabulary' 'Shared/Import-CutsceneVocabulary.ps1' `
+        -inputs @('cutsceneVocabularyRows') `
         -outputs @('cutsceneCommandSchemas') `
         -functionInputs @('Write-CutsceneGeneratedTable')
     New-ImportStageContract 'cutscene-nayru' 'Ages/Import-NayruCutsceneData.ps1' `
@@ -725,7 +727,7 @@ $importFunctions = @{}
 $stageModules = [Collections.Generic.List[Management.Automation.PSModuleInfo]]::new()
 $initializeContract = New-ImportStageContract 'initialize' 'Shared/Initialize-Import.ps1' `
     -inputs @('importRoot', 'Disassembly', 'Rom', 'OutputDirectory', 'SkipBuild', 'assemblySymbols') `
-    -outputs @('assetRoot', 'destination', 'previewDestination', 'romBytes', 'hash', 'assemblySourceHost', 'workspace') `
+    -outputs @('assetRoot', 'destination', 'previewDestination', 'romBytes', 'hash', 'assemblySourceHost', 'workspace', 'cutsceneVocabularyRows') `
     -functionOutputs (@($commonStageFunctionInputs) + @('Start-AssemblySourceHost', 'Invoke-AssemblySourceHost', 'Find-ImportSpriteSource', 'Get-ImportSpriteSourceGrayscaleInverted'))
 try {
     $parallelStages = 0
@@ -817,6 +819,19 @@ finally {
     foreach ($stage in $stageModules) {
         Remove-Module -ModuleInfo $stage -Force
     }
+}
+
+# only the project import owns the export input. Isolated verification roots stay self-contained.
+$projectAssets = [IO.Path]::GetFullPath((Join-Path $importRoot '../assets'))
+if ($importValues.assetRoot.TrimEnd('/','\') -eq (Join-Path $projectAssets 'oracle')) {
+    $compiler = Join-Path $importRoot 'OracleImporter/bin/Debug/net10.0/Oracles.Importer.dll'
+    & dotnet $compiler offline $importValues.assetRoot $Rom $SeasonsRom (Join-Path $projectAssets 'offline.contract') `
+        $Disassembly $agesSymbolPath $seasonsSymbolPath
+    if ($LASTEXITCODE -ne 0) { throw 'Offline import compilation failed.' }
+    # retire the generated sidecar from pre-contract installations after a successful upgrade.
+    [IO.File]::Delete((Join-Path $projectAssets 'offline.recipe'))
+} elseif ($RequireNative) {
+    throw '-RequireNative needs the project output directory.'
 }
 
 Write-Host ('Import completed in {0:F3}s ({1}).' -f $importTimer.Elapsed.TotalSeconds,

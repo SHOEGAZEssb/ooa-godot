@@ -1,0 +1,83 @@
+using System;
+using System.Globalization;
+using System.IO;
+using static Oracles.Importer.NativeSymbols;
+
+namespace Oracles.Importer;
+
+internal sealed partial class NativeRomAssets
+{
+    // the opening timeline projects concurrent actor scripts and the Link state machine
+    // onto the shared interpreter. Native effects keep the timing of the port's host.
+    private (string Operation, string Parameter, string Body) IntroCommand(ScriptSite site, int step)
+    {
+        int at = site.Offset;
+        int Read(int offset) => _rom[at + offset];
+        string Dec(int n) => n.ToString(CultureInfo.InvariantCulture);
+        (string, string, string) Wait(int frames) => ("waitframes", Dec(frames), "");
+        (string, string, string) Block(int frames, string detail = "") =>
+            ("nativeblock", Dec(frames), site.Handler + (detail.Length == 0 ? "" : "\0" + detail));
+        string Parameters(params int[] offsets) => string.Join(',', Array.ConvertAll(offsets, p => Dec(Read(p))));
+        int op = Read(0);
+        if (site.Host == Receiver.Intro)
+        {
+            return step switch
+            {
+                71 => Wait(Read(25)),
+                78 => ("playsound", Read(34).ToString("x2"), ""),
+                118 => Wait(2), // the lightning actor signals on its second update.
+                135 => Wait(Read(10)),
+                137 or 139 => Wait(Read(5)),
+                138 => ("dialogue", Word(at + 10).ToString("x4"), ""),
+                209 => ("dialogue", Read(2).ToString("x4"), ""),
+                _ => op switch
+                {
+                    0 => ("scriptend", "", ""),
+                    0x8f => ("setanimation", Read(1).ToString("x2"), ""),
+                    0x98 or 0x9f => ("dialogue", BigWord(at + 1).ToString("x4"), ""),
+                    0xe3 => ("playsound", Read(1).ToString("x2"), ""),
+                    0xd7 => Wait(Read(1)),
+                    >= 0xf0 and <= 0xfc => Wait(DelayFrames[op - 0xf0]),
+                    _ => throw new InvalidDataException($"Unsupported intro step {step}, opcode {op:x2} at {at:x}.")
+                }
+            };
+        }
+
+        switch (site.Handler)
+        {
+            case "ObjectMovement":
+                int direction = op == 0x89 ? -1 : op - 0xec;
+                int angle = direction == -1 ? Read(1) : direction * 8;
+                int frames = Read(site.Size - 1);
+                return Block(frames + 1, $"{_rom[site.Group + 1]},{angle},{direction},1,1,1");
+            case "GhostFlight":
+                return Block(Read(2) * 2 + 1, $"{_rom[site.Group + 1]},{Read(-3)},-1,2,1,0");
+            case "ParallelObjectMovement":
+                int ghost = Read(1), nayru = _rom[site.Group + 5] + 4;
+                return Block(Math.Max(ghost, nayru),
+                    $"GhostVeran;{ghost};{Read(-7)},{Read(-5)},-1,1,1,0|Nayru;{nayru};{_rom[site.Group + 1]},{_rom[site.Group + 3]},-1,1,1,4");
+            case "GhostInitialRise":
+                return Block(Read(6), Read(14).ToString("x2"));
+            case "VeranReaction":
+                return Block(DelayFrames[_rom[site.Group] - 0xf0] + 1, Parameters(16, 12, 20, 43, 54, 50));
+            case "LinkAftermathMotion":
+                return Block(Read(14) + Read(21) + Read(38) + Read(47), Parameters(14, 25, 27, 21, 38, 49, 47, 60, 65, 75));
+            case "Flicker":
+                return Block(step == 133 ? DelayFrames[op - 0xf0] : Read(25), step == 79 ? "PlaySwordObtained" : "");
+            case "Fade":
+                const int paletteFrames = 32;
+                return step switch
+                {
+                    1 => Block(11, "in"),
+                    97 => Block(1 + paletteFrames * Read(13), "in"),
+                    142 or 146 or 150 or 154 => Block(paletteFrames, "in"),
+                    _ => Block(paletteFrames, "out")
+                };
+            case "RoomPalette": return Block(32);
+            case "Jump" or "PortalFlight" or "WaitForGhostAppearance" or "WaitForPossessionRecovery" or
+                "WaitForGhostDeparture" or "WaitForVignetteCompletion" or "WaitForImpaRecovery":
+                return Block(1);
+            default: throw new InvalidDataException($"Unsupported intro callback {site.Handler}.");
+        }
+    }
+}

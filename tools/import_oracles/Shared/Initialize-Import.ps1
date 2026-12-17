@@ -5,6 +5,7 @@ $assetRoot = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPS
     $OutputDirectory)
 $destination = Join-Path $assetRoot 'ages'
 $previewDestination = Join-Path $assetRoot 'seasons/preview'
+$cutsceneVocabularyRows = [IO.File]::ReadAllLines((Join-Path $PSScriptRoot 'CommandVocabulary.tsv'))
 
 $spriteSourceIndex = @{}
 function Initialize-ImportSpriteIndex {

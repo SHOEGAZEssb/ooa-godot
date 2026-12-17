@@ -121,7 +121,7 @@ public sealed class GeneratedAssetManifest
 
     public static void PublishTableManifest(string root)
     {
-        const string manifest = "generated_tables.manifest.tsv";
+        const string manifest = OfflineImport.TableManifest;
         var paths = Directory.EnumerateFiles(root, "*.tsv", SearchOption.AllDirectories)
             .Select(path => Path.GetRelativePath(root, path).Replace('\\', '/'))
             .Where(relative => relative != manifest).Order(StringComparer.Ordinal).ToArray();
@@ -129,12 +129,8 @@ public sealed class GeneratedAssetManifest
         Parallel.For(0, paths.Length, i =>
         {
             byte[] bytes = File.ReadAllBytes(Path.Combine(root, paths[i]));
-            int count = 0;
-            foreach (var line in Encoding.UTF8.GetString(bytes).AsSpan().EnumerateLines())
-                if (!line.IsWhiteSpace() && line[0] != '#') count++;
-            rows[i] = $"{paths[i]}\t1\t{count}\t{Convert.ToHexStringLower(SHA256.HashData(bytes))}\n";
+            rows[i] = OfflineImport.ManifestRow(paths[i], bytes);
         });
-        File.WriteAllText(Path.Combine(root, manifest),
-            "# manifest-version\t1\n# path\tschema-version\trecord-count\tsha256\n" + string.Concat(rows));
+        File.WriteAllText(Path.Combine(root, manifest), OfflineImport.ManifestHeader + string.Concat(rows));
     }
 }

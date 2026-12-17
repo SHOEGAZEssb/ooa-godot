@@ -15,17 +15,22 @@ if(-not $height.Success -or
 }
 $tiles=@{}
 foreach($constant in Read-AssemblyConstants (Join-Path $Disassembly 'constants/common/tileIndices.s')) {
-    if($constant.Name -in @('TILEINDEX_DUNGEON_SWITCH_OFF','TILEINDEX_DUNGEON_SWITCH_ON','TILEINDEX_OVERWORLD_SWITCH_ON')) {
+    if($constant.Name -in @('TILEINDEX_DUNGEON_SWITCH_OFF','TILEINDEX_DUNGEON_SWITCH_ON')) {
         $tiles[$constant.Name]=Convert-AssemblyInteger $constant.Operands[0]
     }
 }
 $sounds=Read-ImportText (Join-Path $Disassembly 'constants/common/music.s')
-if($tiles.Count -ne 3 -or $sounds -notmatch '(?m)^\s*SND_SWITCH\s+db\s+; \$7e') {throw 'Missing common switch tile/sound constants.'}
+if($tiles.Count -ne 2 -or $sounds -notmatch '(?m)^\s*SND_SWITCH\s+db\s+; \$7e') {throw 'Missing common switch tile/sound constants.'}
 foreach($pack in @(
     @{Name='ages';Bytes=$romBytes;Symbols=$agesSymbols;Root=$destination},
     @{Name='seasons';Bytes=$seasonsRomBytes;Symbols=$seasonsSymbols;Root=(Split-Path $previewDestination -Parent)}
 )) {
     $part=Read-MenuRomBytes $pack 'partData' 48
+    # the overworld tile is conditional in tileIndices.s. Read the selected ld a,n operand.
+    $flip=Read-MenuRomBytes $pack 'partCode05@flipOverworldSwitch' 2
+    if ($flip[0] -ne 0x3e -or $flip[1] -ne $(if ($pack.Name -eq 'ages') { 0x9f } else { 0xb0 })) {
+        throw "$($pack.Name): PART`$05 overworld switch operand changed."
+    }
     if(($part[40..47]-join ',') -ne '0,131,68,255,64,8,0,0') {throw "$($pack.Name): PART$05 properties changed."}
     $active=Read-ImportText (Join-Path $Disassembly "data/$($pack.Name)/partActiveCollisions.s")
     $mask=[regex]::Match($active,'(?m)^\s*dbrev (?<bits>%[01]{8} %[01]{8} %[01]{8} %[01]{8}) ; 0x05\s*$')
@@ -44,7 +49,7 @@ foreach($pack in @(
     Write-GeneratedTable((Join-Path $pack.Root 'objects/part_switch_behavior.tsv'),@(
         "# key`tvalue","radius-y`t$($part[42]-shr 4)","radius-x`t$($part[42]-band 15)","collision-z`t$z",
         "off-tile`t$($tiles['TILEINDEX_DUNGEON_SWITCH_OFF'])","on-tile`t$($tiles['TILEINDEX_DUNGEON_SWITCH_ON'])",
-        "overworld-on-tile`t$($tiles['TILEINDEX_OVERWORLD_SWITCH_ON'])","sound`t126"
+        "overworld-on-tile`t$($flip[1])","sound`t126"
     ))
     $pairs=Read-MenuRomBytes $pack 'interactionCode78@tileReplacement' 48
     $rows=@("# index`toff`ton")

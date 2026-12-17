@@ -7,7 +7,17 @@ The project aims to reproduce the supported clean US game exactly. ROM behavior
 and `oracles-disasm` are the authority for data, timing, coordinates, object
 order, RNG, collision, animation, audio, transitions, and state.
 
-## Requirements
+## Playing a private offline build
+
+Keep builds private pending [release review](docs/development.md#release-automation).
+The app uses a build-specific index to read both games from your ROMs.
+
+Select both uncompressed US Game Boy Color ROMs on first launch. The app
+prepares both games locally. Keeping private copies for later updates is
+optional and off by default. Launch with `-- --setup` to change this choice.
+See [offline setup](docs/development.md#offline-setup) for storage and repair.
+
+## Development requirements
 
 - Godot 4.8 with .NET support, with its executable directory on `PATH`
 - .NET 10 SDK and PowerShell (PowerShell 7 on Linux)
@@ -50,9 +60,10 @@ Use path overrides when needed. An explicit `-Rom` bypasses ROM building:
 On Linux, run `pwsh -NoProfile -File tools/import_oracles.ps1`. The same
 `-Rom` and `-Disassembly` options accept native Linux paths.
 
-Generated files are written to `assets/oracle/ages/` and
-`assets/oracle/seasons/`, with a table manifest for each game pack.
-Change the importer and regenerate them; never edit generated files directly.
+Generated files are written to `assets/oracle/{ages,seasons,common}/`, with a
+table manifest for each pack. The project import also builds the
+[offline setup files](docs/data-import.md#offline-import).
+Change the importer and regenerate them. Never edit generated files directly.
 
 Launch the game selector:
 

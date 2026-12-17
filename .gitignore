@@ -5,6 +5,8 @@
 /.cache/
 *.gbc
 /assets/oracle/
+/assets/offline.recipe
+/assets/offline.contract
 /.vs/ORACLE-OF-AGES
 /validation/bin
 /validation/obj

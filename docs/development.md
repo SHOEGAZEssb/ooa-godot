@@ -98,13 +98,37 @@ or one exact registered method:
 
 See [Validation](validation.md) for scenario isolation and handoff checks.
 
+## Offline setup
+
+The editor and validation workers use prepared project packs. To exercise
+the setup scene from a checkout, run
+`Godot_v4.8-stable_mono_win64_console.exe --path . -- --setup`.
+Exports always check installed data first, including direct room starts.
+Use a clean export to test the absence of project content.
+
+Select both clean US ROMs and choose **Import both games**. Setup works
+offline. The default remembers paths. **Keep copies** stores both original
+files unencrypted under `user://content/` instead. To remove retained copies,
+launch with `-- --setup`, turn off the switch and complete the import again.
+Deleting `user://content/` with the app closed resets setup and removes all
+local copies. Saves live outside that directory.
+
+The installed ZIP's SHA-256 identifies the required content independently
+of engine version. Compatible content can launch without access to the ROMs.
+If verification fails, setup rechecks both inputs and imports automatically
+when possible. A moved file or lost permission requires a new selection.
+Setup stages a new generation and switches `active.json` only after verifying
+the pack and any copies. An interrupted write can leave inactive files.
+
 ## Desktop export
 
 The `Windows` and `Linux` presets target x86-64 and write to
 `builds/windows/` and `builds/linux/`. The `macOS` preset writes a universal
 Apple Silicon/Intel ZIP to `builds/macos/`. Install the matching Godot .NET export
-templates for each platform. The presets package the generated `.bin`, `.tsv`,
-and `.2bpp` runtime inputs explicitly, alongside imported graphics.
+templates for each platform. Run `tools/import_oracles.ps1` before exporting.
+All presets exclude the reference packs and include the
+[offline contract](data-import.md#offline-import). Keep builds private until
+the bindings and export have passed [release review](#release-automation).
 
 After building with optimization and running validation, export with:
 
@@ -151,19 +175,24 @@ The Android preset excludes C# debug symbols. The publish target in
 the shared `.so` runtime libraries remain included. This happens before APK
 assembly and signing, so no signed archive needs modification.
 
-The preset includes generated `.bin`, `.tsv`, and `.2bpp` files explicitly;
-Godot's resource export alone does not include these runtime inputs. Imported
-graphics are exported as Godot resources. Regenerate assets before exporting
-only when their source inputs or importer have changed.
-
 On Android, use the gamepad or keyboard bindings under [Controls](#controls).
 
 ## Release automation
 
 Publishing a GitHub release (including a prerelease) runs
 [Release builds](../.github/workflows/release.yml) against its tag. The workflow
-imports the verified source assets, rebuilds Release assemblies, and runs the
-full eight-worker validation suite before exporting the four configured targets.
+requires `tools/import_oracles.ps1 -RequireNative` to reproduce every file
+from both ROMs. Missing readers block the build before export, even for an
+approved tag. The workflow rebuilds Release assemblies and runs the full
+eight-worker validation suite before exporting the four configured targets.
+The workflow moves reference packs outside the export tree and exercises the
+Windows executable in an isolated profile using the pinned CI ROMs.
+Tags predating direct extraction are rejected. The package check requires
+the contract and rejects private recipes, ROMs and reference packs.
+Publication requires a separate review of the bindings and final artifacts.
+Uploads and post-upload smoke tests
+run only when the repository variable `ORACLES_APPROVED_RELEASE_TAG` matches
+the requested tag.
 The Windows runner cross-exports Linux and macOS using the matching .NET templates.
 Godot calls its game Release configuration `ExportRelease`; the importer and
 validation project use `Release`. Release assemblies are staged in the `Debug`

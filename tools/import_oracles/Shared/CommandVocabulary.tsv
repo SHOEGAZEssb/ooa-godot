@@ -1,0 +1,63 @@
+# opcode	source-aliases	byte-shape	command-type	actor-shape	arg0-shape	arg1-shape	payload-shape	results	actor-members	capabilities	description
+setcoords	setcoords	3	CutsceneSetCoordinatesCommand	required	hex	hex	none	yield	ActorId	actor-position	Write the integer coordinate bytes, preserving fractions.
+disableinput	disableinput	1	CutsceneDisableInputCommand	none	none	none	none	continue	-	input	Disable Link and the menu.
+disablemenu	disablemenu	1	CutsceneDisableMenuCommand	none	none	none	none	continue	-	menu	Disable the menu.
+enablemenu	enablemenu	1	CutsceneEnableMenuCommand	none	none	none	none	continue	-	menu	Enable the menu without changing the object mask.
+setdisabledobjects	disableallobjects	1	CutsceneSetDisabledObjectsCommand	none	hex	none	none	yield	-	disabled-objects	Write the disabled-object mask and yield.
+setdisabledobjectscontinue	native:wDisabledObjects	runtime	CutsceneSetDisabledObjectsContinueCommand	none	hex	none	none	continue	-	disabled-objects	Write the disabled-object mask and continue.
+setcounter	setcounter1	2	CutsceneSetCounterCommand	none	decimal	none	none	continue	-	counter	Install counter1 and continue.
+waitpreloadedcounter	native:counter1	runtime	CutsceneWaitPreloadedCounterCommand	none	none	none	none	block|continue	-	counter	Decrement an already installed counter1.
+wait	wait	1-or-more	CutsceneWaitCommand	none	decimal	none	none	block|continue	-	counter	Install and wait on script counter1.
+waitframes	controller:waitframes	runtime	CutsceneWaitFramesCommand	none	positive-decimal	none	none	block|yield	-	counter	Wait a controller-owned fixed-update duration.
+showtext	showtext	2-or-3	CutsceneShowTextCommand	none	hex	optional-decimal	optional	yield	-	dialogue	Open interaction-script text at its optional imported textbox position.
+showloadedtext	showloadedtext	1	CutsceneShowLoadedTextCommand	none	none	none	none	yield	-	dialogue	Open the interaction's currently loaded text.
+entergenericnpc	rungenericnpc	runtime	CutsceneEnterGenericNpcCommand	required	none	none	none	yield	ActorId	-	Transfer to the shared ROM NPC script on the next object update.
+settextid	settextid	3	CutsceneSetTextIdCommand	required	hex	none	optional	continue	ActorId	actor-text	Write the interaction text ID and continue with its imported text retained.
+checktext	checktext	1	CutsceneCheckTextCommand	none	none	none	none	block|yield	-	dialogue	Hold until interaction text is inactive, then yield.
+dialogue	controller:dialogue	runtime	CutsceneDialogueCommand	none	hex	none	optional	block|yield	-	dialogue	Open controller text and retain its close boundary.
+showtextdifferentforlinked	showtextdifferentforlinked	4	CutsceneShowTextVariantsCommand	none	hex	hex	text-variants	yield	-	dialogue|linked-state	Select linked or unlinked text.
+setanimation	setanimation	2-or-3	CutsceneSetAnimationCommand	required	hex	none	optional	yield	ActorId	actor-animation	Select a literal or encoded actor animation.
+setanimationcontinue	asm15:setanimation	runtime	CutsceneSetAnimationContinueCommand	required	hex	none	required	continue	ActorId	actor-animation	Select an actor animation and continue.
+setcollisionradii	setcollisionradii	3	CutsceneSetCollisionRadiiCommand	required	hex	hex	none	yield	ActorId	actor-collision	Write actor collision radii.
+makeabuttonsensitive	makeabuttonsensitive	1	CutsceneMakeAButtonSensitiveCommand	required	none	none	none	block|continue	ActorId	actor-button	Register an actor as a talk target.
+initcollisions	initcollisions	1	CutsceneInitCollisionsCommand	required	none	none	none	block|continue	ActorId	actor-collision|actor-button	Install standard radii and register a talk target.
+checkabutton	checkabutton	1	CutsceneCheckAButtonCommand	required	none	none	none	block|continue	ActorId	actor-button	Hold until the actor consumes an A press.
+gate	controller:gate	runtime	CutsceneGateCommand	none	none	none	required	block|yield	-	gate-read	Hold on a named controller gate.
+gatecontinue	checkcollidedwithlink_ignorez	1	CutsceneGateContinueCommand	none	none	none	required	block|continue	-	gate-read	Wait for native Link collision, then continue in the same update.
+checkrupeedisplayupdated	checkrupeedisplayupdated	1	CutsceneCheckRupeeDisplayCommand	none	none	none	none	block|continue	-	gate-read	Wait for displayed rupees to equal the wallet, then continue in the same update.
+checkmemoryeq	checkmemoryeq	4	CutsceneMemoryGateCommand	none	hex	none	required	block|yield	-	memory-read	Hold until a WRAM binding equals the operand.
+jumpifmemoryeq	jumpifmemoryeq	6	CutsceneMemoryBranchCommand	none	hex	decimal	required	continue	-	memory-read	Conditionally branch on a WRAM binding.
+jumpifmemoryeqyield	jumpifitemobtained	4	CutsceneMemoryBranchYieldCommand	none	hex	decimal	required	yield	-	memory-read	Conditionally relocate a binding target and end this update on either outcome.
+jumpifmemoryeqyieldonmiss	jumpifmemoryset	6	CutsceneMemoryBranchYieldOnMissCommand	none	hex	decimal	required	continue|yield	-	memory-read	Branch and continue on a normalized match; otherwise advance and yield.
+jumptablememory	jumptable_objectbyte	2+table	CutsceneMemoryJumpTableCommand	none	none	none	memory-jump-table	continue	-	memory-read	Index a normalized branch table with a binding.
+jumptablememoryyield	jumptable_memoryaddress	2+table	CutsceneMemoryJumpTableYieldCommand	none	none	none	memory-jump-table	yield	-	memory-read	Relocate the selected memory-address table target and end this update.
+jumpifroomflagset	jumpifroomflagset	4	CutsceneRoomFlagBranchCommand	none	hex	decimal	none	continue	-	room-flag-read	Branch when a room flag is set.
+jumpiftradeitemeq	jumpiftradeitemeq	4	CutsceneTradeItemBranchCommand	none	hex	decimal	none	continue|yield	-	trade-item-read	Branch when the obtained trade item matches. Only a higher held item continues this update.
+jumpiftextoptioneq	jumpiftextoptioneq	4	CutsceneTextOptionBranchCommand	none	hex	decimal	none	continue	-	text-option-read	Branch on the selected text option.
+scriptjump	scriptjump	2	CutsceneBranchCommand	none	decimal	none	none	continue	-	-	Jump and continue dispatch.
+scriptjumpyield	scriptjump:wBigBuffer	2	CutsceneBranchYieldCommand	none	decimal	none	none	yield	-	-	Relocate an in-buffer jump and resume on the next update.
+callscript	callscript	3	CutsceneCallCommand	none	decimal	none	none	yield	-	call-stack	Store a return address and transfer next update.
+return	retscript	1	CutsceneReturnCommand	none	none	none	none	yield	-	call-stack	Restore a return address next update.
+setspeed	setspeed	2	CutsceneSetSpeedCommand	required	hex	none	none	yield	ActorId	actor-registers	Write the actor speed register.
+setangle	setangle	2	CutsceneSetAngleCommand	required	hex	none	none	yield	ActorId	actor-registers	Write the actor angle register.
+applyspeed	applyspeed	1-or-2	CutsceneApplySpeedCommand	required	hex	none	none	block|yield	ActorId	actor-movement	Apply registered speed and angle while counter2 is nonzero.
+move	moveup|moveright|movedown|moveleft	2	CutsceneMoveCommand	required	hex	hex	required	block|yield	ActorId	actor-animation|actor-movement	Run a cardinal actor movement command.
+jump	callscript:jumpAndWaitUntilLanded	runtime	CutsceneJumpCommand	required	decimal	hex	hex	block|yield	ActorId	actor-z|sound	Run the typed jump-and-land subscript.
+writeobjectbyte	writeobjectbyte	3	CutsceneWriteObjectByteCommand	required	hex	hex	none	yield	ActorId	actor-object-write	Write an Interaction byte.
+getrandombits	getrandombits	3	CutsceneGetRandomBitsCommand	required	hex	hex	none	yield	ActorId	random|actor-object-write	Mask one shared RNG draw and write an Interaction byte.
+writememory	writememory	4	CutsceneWriteMemoryCommand	none	hex	none	required	continue	-	memory-write	Write one WRAM byte and continue.
+giveitem	giveitem	3	CutsceneGiveItemCommand	none	hex	hex	none	yield	-	item-give	Create a treasure for immediate collection.
+playsound	scriptCmd_playsound	2	CutscenePlaySoundCommand	none	hex	none	none	yield	-	sound	Queue a sound effect.
+setmusic	setmusic	2	CutsceneSetMusicCommand	none	hex	none	none	yield	-	music	Select the active music track.
+flicker	asm15:objectFlickerVisibility	runtime	CutsceneFlickerCommand	required	hex	hex	none	block|continue	ActorId	actor-visible|frame-counter	Run the recognized visibility flicker loop.
+translate	controller:translate	runtime	CutsceneTranslateCommand	required	positive-decimal	decimal	translation	block|yield	ActorId	actor-position|actor-animation	Translate one actor over fixed updates.
+paralleltranslate	controller:paralleltranslate	runtime	CutsceneParallelTranslateCommand	required	positive-decimal	positive-decimal	parallel-translation	block|yield	ActorId|Actor2Id	actor-position	Translate two actors in stable order.
+deleteactor	controller:deleteactor	runtime	CutsceneDeleteActorCommand	required	none	none	none	end	ActorId	actor-delete	Delete an actor and end the stream.
+setglobalflag	controller:setglobalflag	runtime	CutsceneSetGlobalFlagCommand	none	hex	none	none	continue	-	global-flag-write	Set a global flag and continue.
+orroomflag	orroomflag	2	CutsceneOrRoomFlagCommand	none	hex	none	none	yield	-	room-flag-write	OR the room flags and yield.
+orroomflagcontinue	native:orRoomFlags	runtime	CutsceneOrRoomFlagContinueCommand	none	hex	none	none	continue	-	room-flag-write	OR the room flags and continue.
+native	asm15	3-or-4	CutsceneNativeCommand	none	none	none	required	continue	-	native	Run a native handler and continue.
+nativeyield	asm15:yield	runtime	CutsceneNativeYieldCommand	none	none	none	required	yield	-	native	Run a native handler and yield.
+nativeblock	asm15:block	runtime	CutsceneNativeBlockingCommand	optional	positive-decimal	none	native-block	block|yield	Actor?	native-block	Update an event-specific native handler until complete.
+enableinput	enableinput	1	CutsceneEnableInputCommand	none	none	none	none	continue	-	input	Enable Link and the menu.
+scriptend	scriptend	1	CutsceneEndCommand	none	none	none	none	end	-	script-end	End the interaction script.

@@ -6,6 +6,35 @@ order and fallthrough when decoding tables, and destination bank and upload
 order when composing graphics. Bind consumers to the selected pack. A common
 handler can use different IDs, table extents or asset encodings in each game.
 
+## Offline import
+
+The project import builds `assets/offline.contract` from the reference packs
+and compiled symbols. The index records the expected ZIP size and SHA-256,
+ROM offsets, source locations, actor and message identifiers, graphics
+descriptors and script handlers. The C# readers in
+[`Formats`](../src/Infrastructure/Setup/Formats/) run at build time and in
+Godot. They decode the cartridge data, including message bodies, script
+operands, animation frames, layouts, graphics and audio. Source-only names,
+port rules and the shared [command vocabulary](../tools/import_oracles/Shared/CommandVocabulary.tsv)
+provide information absent from the ROMs. Review the index and engine
+alongside the package contents before approving a release.
+
+The compiler rejects any missing, extra or mismatched output before writing
+the contract. For indexed PNGs and their CPU copies it compares the palette
+and inflated scanlines, allowing compression differences. The headless
+installation regression independently compares decoded pixels. Import
+verification compares two builds of the index and checks that adding an
+unsupported reference file blocks compilation.
+
+At setup, both inputs must match known SHA-256 values. The Seasons cartridge
+and pinned build differ in unused padding and the global checksum. Setup
+normalizes these in memory and checks the resulting build hash, preserving
+the selected file byte for byte when making a private copy. Setup builds a
+sorted ZIP with fixed timestamps. It must match the contract digest before
+Godot can mount it at
+`res://assets/oracle/`. The digest changes when the required archive changes.
+The [development guide](development.md#offline-setup) describes installation.
+
 ## Boundary
 
 The importer converts the supported ROM and `oracles-disasm` sources into

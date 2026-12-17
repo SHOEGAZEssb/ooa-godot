@@ -14,6 +14,10 @@ Live messages still resolve names and create fresh segments when they open.
 
 ## Composition and scenes
 
+`scenes/setup.tscn` owns first-run setup and verifies installed content before
+loading the main scene. Development launches with prepared packs and validation
+workers use the project data directly.
+
 `scenes/main.tscn` owns the application root and persistent sound engine.
 `GameRoot` presents the boot/attract/title/file flow. Both native gameplay scenes
 inherit `scenes/gameplay.tscn`, which owns the common world, camera, interface,

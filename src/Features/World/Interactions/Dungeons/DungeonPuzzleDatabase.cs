@@ -74,7 +74,11 @@ internal class DungeonPuzzleDatabase
             new("native dungeon puzzle parameters",GeneratedTableKeySemantics.Unique,
                 ["key","value"],["key"],headerRequired:true));
         foreach(var row in table.Rows)_puzzleConstants.Add(row.RequiredString(0),row.Decimal(1));
-        if(_puzzleConstants.Count!=64)throw new InvalidOperationException($"{table.Path}: expected 64 native dungeon puzzle parameters.");
+        const int common = 32, fieldsPerDoor = 4;
+        int profiles = OracleAssetPack.GameFor(root) == OracleGame.Ages ? 8 : 6;
+        int expected = common + profiles * fieldsPerDoor;
+        if (_puzzleConstants.Count != expected)
+            throw new InvalidOperationException($"{table.Path}: expected {expected} native dungeon puzzle parameters.");
     }
     protected int PuzzleConstant(string key) => _puzzleConstants.TryGetValue(key,out int value)?value:
         throw new KeyNotFoundException($"Native dungeon puzzle parameter '{key}' was not imported.");

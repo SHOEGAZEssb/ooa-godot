@@ -32,7 +32,7 @@ env:
 
 jobs:
   release:
-    name: Validate, export Windows/Linux/macOS/Android, and attach builds
+    name: Validate and export offline builds
     runs-on: windows-2025
     permissions:
       contents: write
@@ -67,6 +67,9 @@ jobs:
 
       - name: Install release orchestration from the workflow revision
         run: |
+          if (-not (Test-Path -LiteralPath 'tools/OracleImporter/NativeIndexCompiler.cs')) {
+              throw 'This tag predates direct ROM extraction. Private prototype releases are disabled.'
+          }
           # older tags throttle workers. Use the workflow's launcher with the tag's game and validation sources.
           foreach ($name in @('validate_parallel.ps1', 'ValidationProcessJob.cs', 'Resolve-OracleRom.ps1')) {
               $url = "https://raw.githubusercontent.com/$env:GITHUB_REPOSITORY/$env:GITHUB_WORKFLOW_SHA/tools/$name"
@@ -173,7 +176,7 @@ jobs:
           dotnet build tools/OracleImporter/OracleImporter.csproj --configuration Release `
               -t:Rebuild -p:Optimize=true --warnaserror --output "tools/OracleImporter/bin/Debug/$env:BUILD_TFM"
           if ($LASTEXITCODE -ne 0) { throw 'Release importer build failed.' }
-          & ./tools/import_oracles.ps1 -Rom $rom -SkipBuild
+          & ./tools/import_oracles.ps1 -Rom $rom -SkipBuild -RequireNative
 
       - name: Install verified Godot and .NET export templates
         run: |
@@ -270,6 +273,12 @@ jobs:
           path: .godot/validation-timings.tsv
           key: validation-timings-${{ runner.os }}-${{ env.GODOT_VERSION }}-${{ github.run_id }}-${{ github.run_attempt }}
 
+      - name: Separate reference data from the export
+        run: |
+          if (Test-Path -LiteralPath 'assets/offline.recipe') { throw 'Private import data cannot be released.' }
+          if (-not (Test-Path -LiteralPath 'assets/offline.contract')) { throw 'Missing native import bindings.' }
+          Move-Item -LiteralPath 'assets/oracle' -Destination (Join-Path $env:RUNNER_TEMP 'reference-oracle')
+
       - name: Prepare export launcher
         shell: python
         run: |
@@ -316,6 +325,12 @@ jobs:
         run: |
           python $env:GODOT_EXPORT_LAUNCHER Windows builds/windows/oracle-of-ages.exe
           if ($LASTEXITCODE -ne 0) { throw 'Windows export failed.' }
+
+      - name: Test Windows setup without installed game content
+        run: |
+          . ./tools/Resolve-OracleRom.ps1
+          & ./tools/Test-OfflineExport.ps1 -Executable builds/windows/oracle-of-ages.exe `
+              -Ages $env:ORACLES_ROM -Seasons (Resolve-OracleRom -Game seasons)
 
       - name: Export Linux x64
         run: |
@@ -391,6 +406,11 @@ jobs:
                   if required not in names or apk.getinfo(required).file_size == 0:
                       raise SystemExit(f"Missing or empty Android runtime file: {required}")
 
+      - name: Check offline resources in all four exports
+        run: |
+          python tools/check_offline_export.py builds/windows/oracle-of-ages.pck `
+              builds/linux/oracle-of-ages.pck builds/macos/oracle-of-ages.zip builds/android/oracle-of-ages.apk
+
       - name: Package complete builds and checksums
         shell: python
         run: |
@@ -440,6 +460,7 @@ jobs:
           (output / "SHA256SUMS.txt").write_text("".join(checksums), encoding="utf-8", newline="\n")
 
       - name: Upload builds to this release
+        if: vars.ORACLES_APPROVED_RELEASE_TAG == env.RELEASE_TAG
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -460,6 +481,7 @@ jobs:
           retention-days: 7
 
   macos-smoke:
+    if: vars.ORACLES_APPROVED_RELEASE_TAG == (github.event.release.tag_name || inputs.release_tag)
     name: Verify macOS launch (${{ matrix.runner }})
     needs: release
     runs-on: ${{ matrix.runner }}

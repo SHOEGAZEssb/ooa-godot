@@ -213,9 +213,12 @@ foreach($pack in @(
         throw 'dungeonStuff.s:@replacementTiles must map $40..$43 to $46,$47,$44,$45.'
     }
     $doorScriptConstants = [Collections.Generic.List[string]]::new()
+    # only Ages assembles the one-torch handlers for subids $16 and $17.
+    $doorProfiles = if ($pack.Name -eq 'ages') { 8 } else { 6 }
     foreach ($entry in [regex]::Matches($doorControllerSource,
         '(?m)^\s*/\* \$(?<subid>1[0-7]) \*/ \.dw mainScripts\.(?<label>\w+)\s*$')) {
         $subid = $entry.Groups['subid'].Value
+        if ([Convert]::ToInt32($subid,16) -ge 0x10 + $doorProfiles) { continue }
         $label = $entry.Groups['label'].Value
         $profile = [regex]::Match($commonScriptSource,
             '(?m)^' + [regex]::Escape($label) + ':\s+setcollisionradii \$(?<y>[0-9a-f]{2}), \$(?<x>[0-9a-f]{2})\s+setangle \$(?<angle>[0-9a-f]{2})(?:\s+setspeed \$(?<speed>[0-9a-f]{2}))?')
@@ -231,7 +234,7 @@ foreach($pack in @(
         '(?ms)^doorController_shutUntilTorchesLit:\s+callscript doorController_updateRespawnWhenLinkNotTouching\s+setstate \$03\s+@loop:\s+asm15 scriptHelp\.doorController_checkEnoughTorchesLit\s+jumptable_memoryaddress wTmpcec0\s+\.dw @loop\s+\.dw @torchesLit\s+@torchesLit:\s+wait (?<wait>\d+)\s+playsound SND_SOLVEPUZZLE\s+incstate\s+scriptend')
     $entryFlip = [regex]::Match($commonScriptSource,
         '(?m)^doorController_closeDoorWhenLinkNotTouchingAndFlipcfc0:\s+callscript doorController_updateRespawnWhenLinkNotTouching\s+setstate \$03\s+xorcfc0bit (?<bit>[0-7])\s+scriptend')
-    if ($doorScriptConstants.Count -ne 32 -or -not $torchWait.Success -or -not $entryFlip.Success -or
+    if ($doorScriptConstants.Count -ne 4 * $doorProfiles -or -not $torchWait.Success -or -not $entryFlip.Success -or
         $commonScriptHelperSource -notmatch '(?ms)^doorController_checkEnoughTorchesLit:\s+ld a,\(wNumTorchesLit\)\s+ld b,a\s+ld e,Interaction.speed\s+ld a,\(de\)\s+cp b\s+ld a,\$01\s+jr z,\+\s+dec a\s+\+\s+ld \(wTmpcec0\),a\s+ret') {
         throw 'INTERAC$1e:$10-$17 entry/torch scripts or exact torch comparison changed.'
     }
@@ -289,7 +292,7 @@ foreach($pack in @(
         "respawning-bush-ready-tile`t$($ready[9])","respawning-bush-delay`t$($cut[9])",
         "respawning-bush-regen-wait`t$($regen[10])","respawning-bush-ready-wait`t$($ready[5])",
         "respawning-bush-radius-y`t$($partAttributes[122] -shr 4)","respawning-bush-radius-x`t$($partAttributes[122] -band 15)")
-    if($rows.Count -ne 65){throw "$($pack.Name): expected 64 common dungeon parameter rows, got $($rows.Count-1)."}
+    if($rows.Count -ne 33 + 4 * $doorProfiles){throw "$($pack.Name): incomplete dungeon parameter rows, got $($rows.Count-1)."}
     Write-GeneratedTable((Join-Path $pack.Root 'objects/dungeon_puzzle_constants.tsv'),$rows)
     Write-CutsceneGeneratedTable((Join-Path $pack.Root 'cutscenes/enemy_clear_chest_commands.tsv'),$chestRows)
 }

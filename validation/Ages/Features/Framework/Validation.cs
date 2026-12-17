@@ -373,6 +373,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateControllerDirectionCombinations);
         RunIsolatedValidation(ValidateGeneratedTableReader);
         RunIsolatedValidation(ValidateGameContentBoundaries);
+        RunIsolatedValidation(ValidateOfflineInstallation, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedRoomRuntime, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedMainThreadClock);
         RunIsolatedValidation(ValidateSharedTileProperties, usesAgesFixture: false);

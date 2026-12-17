@@ -1,0 +1,72 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+
+namespace Oracles.Importer;
+
+internal sealed partial class NativeRomAssets
+{
+    private void ReadFloodTiles()
+    {
+        const string prefix = "tileReplacement_group";
+        var rows = new StringBuilder("# group\troom\tflag-group\tflag-room\tmask\tposition\ttile\twhen-set\tseason\tsource\n");
+        string label = prefix + "2_3Mapa4";
+        int p = _symbols[label];
+        void Tile(int group, int room, int flags, int flagRoom, int mask, int position, int tile, int whenSet, string season = "*", string suffix = "") =>
+            rows.Append($"{group}\t{room:x2}\t{flags}\t{flagRoom:x2}\t{mask:x2}\t{position:x2}\t{tile:x2}\t{whenSet}\t{season}\t{label}{suffix}\n");
+        int[] caves = [2, 3];
+        foreach (int group in caves) Tile(group, 0xa4, 1, 0xa4, _rom[p + 4], _rom[p + 7], _rom[p + 10], 1);
+        label = prefix + "2_3Mapab";
+        p = _symbols[label];
+        foreach (int group in caves)
+        {
+            for (int i = 0; i < 3; i++) Tile(group, 0xab, 1, 0xab, _rom[p + 4], _rom[p + 7] + i, _rom[p + 10], 1);
+            for (int i = 17; i <= 26; i += 3) Tile(group, 0xab, 1, 0xab, _rom[p + 4], _rom[p + i], _rom[p + 15], 1);
+        }
+        label = prefix + "1Map35";
+        p = _symbols[label];
+        Tile(1, 0x35, 4, _rom[p + 1], _rom[p + 4], _rom[p + 7], _rom[p + 10], 1);
+        label = prefix + "0Map62";
+        p = _symbols[label];
+        int flagRoom = _rom[p + 3];
+        void Rect(int pointer, int room, int flags, int flagId, int mask, int when, string suffix, string season = "*")
+        {
+            int area = Pointer(p + pointer, 0);
+            for (int y = 0; y < _rom[area + 1]; y++)
+            for (int x = 0; x < _rom[area + 2]; x++)
+                Tile(0, room, flags, flagId, mask, _rom[area] + y * 16 + x, _rom[area + 3], when, season, suffix);
+        }
+        Rect(8, 0x62, 1, flagRoom, BitMask(p + 5), 0, "");
+        Tile(0, 0x62, 1, flagRoom, BitMask(p + 5), _rom[p + 14], _rom[p + 17], 0);
+        label = prefix + "2_3Mapb5";
+        p = _symbols[label];
+        foreach (int group in caves)
+            Tile(group, flagRoom, 1, flagRoom, BitMask(p + 4), _rom[p + 7], _rom[p + 10], 0);
+        foreach (int room in new[] { 0x60, 0x61, 0x70, 0x71 })
+        {
+            label = prefix + $"0Map{room:x2}";
+            p = _symbols[label];
+            bool second = _rom[p + 11] == 0xcd;
+            Rect(9, room, 0, _rom[p + 1], BitMask(p + 6), 0, second ? "@rect1" : "@rect");
+            if (second) Rect(15, room, 0, _rom[p + 1], BitMask(p + 6), 0, "@rect2");
+        }
+        const int keyhole = 0x81;
+        label = prefix + "0Map81";
+        p = _symbols[label];
+        Rect(8, keyhole, 0, keyhole, BitMask(p + 4), 0, "@rect1");
+        for (int season = 0; season < 4; season++)
+        {
+            bool winter = season == _rom[p + 20];
+            Rect(winter ? 14 : 24, keyhole, 0, keyhole, BitMask(p + 4), 1, winter ? "@rect3" : "@rect2", season.ToString());
+        }
+        Table("world/room_flag_tiles", rows.ToString());
+        rows.Clear().Append("# position\tangle\thalf-steps\n");
+        foreach (int offset in new[] { 36, 44 })
+        {
+            p = _symbols["horonVillagePortalBridgeSpawner"] + offset;
+            rows.Append($"{_rom[p]:x2}\t{_rom[p + 1]}\t{_rom[p + 3]}\n");
+        }
+        Table("objects/horon_portal_bridge", rows.ToString());
+    }
+}

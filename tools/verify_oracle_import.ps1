@@ -63,13 +63,12 @@ try {
         RequireParallel = $RequireParallel
     }
     Write-Host "Running import verification with $Workers worker(s). Logs: $temporary"
+    $secondRoot = Join-Path $temporary 'assets'
     if ($Workers -eq 2) {
-        $secondRoot = Join-Path $temporary 'assets'
         & $workerScript @workerParameters -SerialReference -OutputDirectories @($assetRoot, $secondRoot) `
             -LogDirectory (Join-Path $temporary 'parallel')
     }
     else {
-        $secondRoot = $assetRoot
         & $workerScript @workerParameters -OutputDirectories @($assetRoot) `
             -LogDirectory (Join-Path $temporary 'first')
     }
@@ -90,7 +89,7 @@ try {
     }
 
     if ($Workers -eq 1) {
-        & $workerScript @workerParameters -SerialReference -OutputDirectories @($assetRoot) `
+        & $workerScript @workerParameters -SerialReference -OutputDirectories @($secondRoot) `
             -LogDirectory (Join-Path $temporary 'second')
     }
     & dotnet $importerHostPath manifest $secondRoot $secondManifest
@@ -106,6 +105,31 @@ try {
             ([IO.File]::ReadAllLines($secondManifest))
         throw "Two imports produced different assets:`n$($difference | Out-String)"
     }
+
+    $seasons = Resolve-OracleRom -Game seasons -RequireSymbols
+    $agesSymbols = [IO.Path]::ChangeExtension((Resolve-OracleRom -Game ages -RequireSymbols), '.sym')
+    $seasonsSymbols = [IO.Path]::ChangeExtension($seasons, '.sym')
+    & dotnet $importerHostPath offline $secondRoot $Rom $seasons (Join-Path $temporary 'second.contract') `
+        $Disassembly $agesSymbols $seasonsSymbols
+    if ($LASTEXITCODE -ne 0) { throw 'Second offline compilation failed.' }
+    $first = Join-Path $project 'assets/offline.contract'
+    $second = Join-Path $temporary 'second.contract'
+    if ((Get-FileHash -LiteralPath $first).Hash -ne (Get-FileHash -LiteralPath $second).Hash) {
+        throw 'Offline contract differs between the two runs.'
+    }
+
+    # exercise refusal on a new format in the disposable reference tree.
+    $unsupported = Join-Path $secondRoot 'common/unsupported-test.bin'
+    [IO.File]::WriteAllBytes($unsupported, [byte[]]@(1))
+    $strict = Join-Path $temporary 'release.contract'
+    $report = & dotnet $importerHostPath offline $secondRoot $Rom $seasons $strict `
+        $Disassembly $agesSymbols $seasonsSymbols 2>&1 | Out-String
+    if ($LASTEXITCODE -ne 1 -or $report -notmatch 'no native ROM reader for common/unsupported-test.bin' -or
+        [IO.File]::Exists($strict) -or [IO.File]::Exists([IO.Path]::ChangeExtension($strict, '.recipe'))) {
+        throw "An unsupported file must block publication without emitting files. $report"
+    }
+    Write-Host 'Verified release refusal for incomplete native extraction.'
+    $global:LASTEXITCODE = 0
 
     $assetCount = @([IO.File]::ReadAllLines($firstManifest) |
         Where-Object { -not $_.StartsWith('#') -and $_ -ne '' }).Count

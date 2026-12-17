@@ -1,0 +1,100 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+
+namespace Oracles.Importer;
+
+internal sealed partial class NativeRomAssets
+{
+    private void ReadSeasonsOpening()
+    {
+        const string lightning = "seasonsTable_09_7f33";
+        var rows = new StringBuilder("# duration\tpalette\tsource\n");
+        for (int p = _symbols[lightning]; _rom[p] != 0xff; p += 2)
+            rows.Append($"{_rom[p]}\t{_rom[p + 1]}\tobject_code/seasons/interactions/88.s:{lightning}\n");
+        Table("opening/castle_lightning", rows.ToString());
+        rows.Clear().Append("# index\tregisters\tsource\n");
+        for (int i = 0; i < 23; i++)
+            rows.Append($"{i:x2}\t{HexFields(_symbols["gfxRegisterStates"] + i * 12, 12).Replace('\t', ',')}\tcode/bank0.s:gfxRegisterStates\n");
+        Table("opening/gfx_registers", rows.ToString());
+        rows.Clear().Append("# index\tid\tsubid\ty\tx\tsource\n");
+        for (int i = 0, p = _symbols["objectData7e4e"]; _objectInstructions[p].Op == 2; i++)
+        {
+            var obj = _objectInstructions[p];
+            rows.Append($"{i}\t{obj.Id:x2}\t{obj.Sub:x2}\t{obj.Y:x2}\t{obj.X:x2}\tobjects/seasons/extraData3.s:objectData7e4e\n");
+            p = obj.Next;
+        }
+        Table("opening/troupe", rows.ToString());
+
+        // room admission is a port policy. Resolve side-view aliases through each group's native root.
+        rows.Clear().Append("# group\troom\tsource\n");
+        void Admit(int group, params int[] rooms)
+        {
+            int root = Pointer(_symbols["objectDataGroupTable"], group);
+            int owner = Enumerable.Range(0, WorldGroups).First(g => Pointer(_symbols["objectDataGroupTable"], g) == root);
+            foreach (int room in rooms)
+                rows.Append($"{group}\t{room:x2}\tobjects/seasons/mainData.s:group{owner}Map{room:x2}ObjectData\n");
+        }
+        Admit(0, 0x8d, 0x8e, 0x97, 0x98, 0xa7, 0xb6, 0xb5, 0xb4, 0xc4, 0xc3, 0xd3, 0xd4, 0xcb, 0xbb, 0xab, 0x9b, 0x9a);
+        foreach (var (first, last) in new[] { (2, 8), (0xa, 0x1c), (0x1f, 0x25), (0x27, 0x39), (0x3e, 0x59) })
+            Admit(4, Enumerable.Range(first, last - first + 1).ToArray());
+        Admit(6, 0x3a, 0x3b, 0x3c, 0x3d, 0x1d, 0x1e, 1, 9);
+        Admit(4, 0x26, 0xb1);
+        Admit(5, 0x6f);
+        Admit(4, 0xe7);
+        Admit(5, 3, 5, 6, 7, 8, 0xf0);
+        Admit(1, 5);
+        Admit(3, 0x95, 0x91);
+        Table("opening/supported_object_rooms", rows.ToString());
+
+        rows.Clear().Append("# room\tkind\tposition\ttile\tattribute\tsource\n");
+        foreach (var (room, label) in new[] { (0x98, "dinsTroupeVramAndCollisions"), (0x97, "roomTileChangesAfterLoad0e@vramTilesAndCollisions") })
+        {
+            string source = "code/seasons/roomGfxChanges.s:" + label;
+            int p = _symbols[label];
+            while (_rom[p] != 0)
+            {
+                int position = Word(p) - _symbols["w3VramTiles"];
+                p += 2;
+                for (; _rom[p] != 0; p += 2)
+                    rows.Append($"{room:x2}\tmapping\t{position++:x3}\t{HexFields(p, 2)}\t{source}\n");
+                p++;
+            }
+            for (p++; _rom[p] != 0; p++)
+                rows.Append($"{room:x2}\tcollision\t{_rom[p] & 127:x3}\t{(_rom[p] >= 128 ? 5 : 15):x2}\t00\t{source}\n");
+        }
+        const string change = "code/seasons/roomSpecificTileChanges.s:tileReplacement_group0Map";
+        int gate = _symbols["tileReplacement_group0Mapd9"];
+        foreach (int index in new[] { 7, 14 })
+        for (int i = 0; i < 2; i++)
+            rows.Append($"d9\tgate-tile\t{_rom[gate + index] + i:x3}\t{_rom[gate + (index == 7 ? 10 : 16)] + (index == 7 ? 0 : i):x2}\t00\t{change}d9\n");
+        int door = _symbols["tileReplacement_group0Map7f"];
+        rows.Append($"7f\tseason-tile\t{_rom[door + 7]:x3}\t{_rom[door + 10]:x2}\t{_rom[door + 4]:x2}\t{change}7f\n");
+        Table("world/scenery", rows.ToString());
+
+        int rod = _symbols["itemAttributes"] + 7 * 4;
+        Table("rod/weapon", "# tile-base\tflags\tcollision\tdamage\thealth\tsource\n" +
+            $"{HexFields(_symbols["itemData"] + 22, 2)}\t{_rom[rod]:x2}\t{HexFields(rod + 2, 2)}\tdata/seasons/itemData.s;data/seasons/itemAttributes.s:ITEM_ROD_OF_SEASONS\n");
+        rows.Clear().Append("# name\tbytes\tsource\n");
+        void Record(string name, string label, int size, string source) =>
+            rows.Append($"{name}\t{HexFields(_symbols[label], size).Replace('\t', ',')}\t{source}\n");
+        Record("sparkles", "interactionCodee6_state0@sparklesData", 16, "getRodOfSeasons.s:@sparklesData");
+        Record("bob", "interactionCodee6_state1@rodOfSeasons@seasonsTable_15_705f", 16, "getRodOfSeasons.s:@@seasonsTable_15_705f");
+        Record("swing", "label_07_227@data", 24, "postUpdate.s:updateSwingableItemAnimation.@data");
+        Record("oscillation", "objectOscillateZ_body@zOffsets", 8, "seasonsFairy.s:objectOscillateZ_body.@zOffsets");
+        Table("rod/native_tables", rows.ToString());
+
+        int move = _symbols["interactionCodec6@state1"], warp = _symbols["interactionCodec6@warpDestVariables"];
+        int entry = _symbols["interactionCode12@subid00"];
+        const string cave = "herosCaveSwordChest.s:";
+        rows.Clear().Append("# key\tvalue\tsource\n");
+        rows.Append($"move-wait\t{_rom[move + 26]}\t{cave}@state1\nreturn-wait\t{_rom[_symbols["interactionCodec6@state3"] + 14]}\t{cave}@state3\n");
+        rows.Append($"move-speed\t{_rom[move + 22]}\t{cave}SPEED_40\ninput-mask\t{_rom[move + 6]}\t{cave}@state1\n");
+        rows.Append($"entry-min-y\t{_rom[entry + 17]}\tdungeonStuff.s:@subid00\nentry-radius\t{_rom[entry + 25]}\tdungeonStuff.s:@subid00\n");
+        string[] fields = ["group", "room", "arrival", "position", "source"];
+        for (int i = 0; i < fields.Length; i++)
+            rows.Append($"warp-{fields[i]}\t{(i == 0 ? _rom[warp] & 7 : _rom[warp + i])}\t{cave}@warpDestVariables\n");
+        Table("heros_cave/constants", rows.ToString());
+    }
+}

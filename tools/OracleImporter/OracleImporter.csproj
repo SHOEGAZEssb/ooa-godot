@@ -9,6 +9,10 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../../src/Application/OracleGame.cs" Link="OracleGame.cs" />
+    <Compile Include="../../src/Infrastructure/Setup/OfflineImport.cs" Link="OfflineImport.cs" />
+    <Compile Include="../../src/Infrastructure/Setup/Formats/*.cs" Link="Formats/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../import_oracles/Shared/CommandVocabulary.tsv" LogicalName="Oracles.CommandVocabulary" />
     <Compile Include="../../src/Features/Scripting/CutsceneFieldShape.cs" Link="CutsceneFieldShape.cs" />
     <Compile Include="../../src/Features/World/Entities/Core/NativeObjectInstruction.cs" Link="NativeObjectInstruction.cs" />
     <Compile Include="../../src/Features/World/Entities/Core/NativeObjectDeclarations.cs" Link="NativeObjectDeclarations.cs" />

@@ -4,6 +4,8 @@ on:
   push:
     paths:
       - '.github/workflows/validation.yml'
+      - '.github/workflows/release.yml'
+      - 'export_presets.cfg'
       - '.github/actions/**'
       - '.gitmodules'
       - 'external/**'

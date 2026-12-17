@@ -161,7 +161,13 @@ public sealed class ImportCache : IDisposable
             if (item.Attribute("Link") is null) continue;
             string include = (string?)item.Attribute("Include")
                 ?? throw new InvalidDataException($"{importerProject}: linked source has no Include path.");
-            yield return Path.GetFullPath(Path.Combine(Path.GetDirectoryName(importerProject)!, include));
+            string path = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(importerProject)!, include));
+            if (Path.GetFileName(path) == "*.cs")
+            {
+                foreach (string file in Directory.EnumerateFiles(Path.GetDirectoryName(path)!, "*.cs").Order(StringComparer.Ordinal))
+                    yield return file;
+            }
+            else yield return path;
         }
         string assembly = typeof(ImportCache).Assembly.Location;
         yield return assembly;
