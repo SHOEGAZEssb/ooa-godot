@@ -1,58 +1,125 @@
-using System.Buffers.Binary;
-using System.IO.Compression;
+using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text;
 
 namespace Oracles.Importer;
 
-/// <summary>Checks native extraction against every reference file before building an installation contract.</summary>
-internal static class OfflineCompiler
+/// <summary>Compiles the index from source selectors and publishes the same pack that Godot installs.</summary>
+internal sealed class OfflineCompiler(string tools, string source, string agesPath, string seasonsPath,
+    string agesSymbols, string seasonsSymbols, string output)
 {
-    internal static void Build(string root, string agesPath, string seasonsPath, string destination,
-        string source, string agesSymbols, string seasonsSymbols)
+    // canonical offline archive verified against the independent importer at a28ec29e.
+    // includes the three manifests, sorted paths and decoded images with deterministic compression.
+    private const int ReferenceCount = 15238;
+    private const string ReferenceDigest = "e906073506027fed75b7fe1e1d9f2779fee350ebc0eb0563c498770d30ebe85f";
+    private sealed record Result(Dictionary<string, byte[]> Files, byte[] Contract);
+
+    internal void Run(int workers, bool force, bool verify, bool profile)
     {
-        byte[] ages = File.ReadAllBytes(agesPath), seasons = File.ReadAllBytes(seasonsPath);
-        byte[] rom = OfflineImport.Dictionary(ages, seasons);
-        var index = NativeIndexCompiler.Build(root, source, agesSymbols, seasonsSymbols, rom);
-        var direct = NativeRomAssets.Extract(rom, index, CancellationToken.None);
-        var reference = new Dictionary<string, byte[]>(StringComparer.Ordinal);
-        OfflineImport.AddManifests(direct);
-        using var contract = new MemoryStream();
-        using var header = new BinaryWriter(contract, Encoding.UTF8, leaveOpen: true);
-        foreach (string game in new[] { "ages", "common", "seasons" })
+        var clock = Stopwatch.StartNew();
+        var last = TimeSpan.Zero;
+        void Report(string phase)
         {
-            string directory = Path.Combine(root, game);
-            if (!File.Exists(Path.Combine(directory, "generated_tables.manifest.tsv")))
-                throw new InvalidDataException($"Missing {game} manifest.");
-            foreach (string path in Directory.EnumerateFiles(directory, "*", SearchOption.AllDirectories)
-                .Select(file => Path.GetRelativePath(root, file).Replace('\\', '/')).Order(StringComparer.Ordinal))
-            {
-                if (path.EndsWith(".import", StringComparison.Ordinal)) continue;
-                byte[] original = File.ReadAllBytes(Path.Combine(root, path));
-                if (!direct.Remove(path, out byte[]? extracted))
-                    throw new InvalidDataException($"Release blocked: no native ROM reader for {path}.");
-                if (!extracted.AsSpan().SequenceEqual(original) &&
-                    !((path.EndsWith(".png") || path.EndsWith(".png.bin")) && SameIndexedImage(original, extracted)))
-                    throw new InvalidDataException($"Native ROM mismatch at {path}, offset ${extracted.AsSpan().CommonPrefixLength(original):x}.");
-                reference.Add(path, extracted);
-            }
+            if (profile) Console.WriteLine($"{phase} took {(clock.Elapsed - last).TotalSeconds:F3}s.");
+            last = clock.Elapsed;
         }
-        if (direct.Count != 0) throw new InvalidDataException($"Unexpected native ROM output: {direct.Keys.First()}.");
-        Console.WriteLine($"Native ROM readers verified all {reference.Count} reference files.");
-        byte[] archive = OfflineImport.Pack(reference, CancellationToken.None);
+        string assets = Path.GetFullPath(Path.Combine(tools, "../assets"));
+        bool project = output.Equals(Path.Combine(assets, "oracle"),
+            OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
+        string? path = project ? Path.Combine(assets, "offline.contract") : null;
+        using var cache = new ImportCache(tools, source, output, [agesPath, seasonsPath, agesSymbols, seasonsSymbols], path);
+        if (cache.TryReuse(force || verify))
+        {
+            Console.WriteLine($"Verified cached import of {cache.AssetCount} files in {clock.Elapsed.TotalSeconds:F3}s.");
+            return;
+        }
+        Report("Input verification");
+        byte[] ages = File.ReadAllBytes(agesPath), seasons = File.ReadAllBytes(seasonsPath);
+        var result = Compile(ages, seasons, workers);
+        Report("Index compilation and extraction");
+        if (verify)
+        {
+            // each compiler starts without access to the other instance's bindings or outputs.
+            var serial = Compile(ages, seasons, 1);
+            if (!result.Contract.AsSpan().SequenceEqual(serial.Contract))
+                throw new InvalidDataException("Independent imports produced different offline contracts.");
+            CheckFiles(result.Files, serial.Files.Keys, key => serial.Files[key]);
+            Console.WriteLine($"Verified {(workers == 1 ? "repeated serial" : "parallel and serial")} imports and identical bindings.");
+            Report("Serial reference comparison");
+        }
+
+        // preflight before writing. Unknown files may be user-owned, so fail without deleting them.
+        if (Directory.Exists(output))
+            foreach (string file in OutputPaths())
+                if (!result.Files.ContainsKey(file))
+                    throw new InvalidDataException($"Unexpected output '{file}' under '{output}'. Move it out before importing.");
+        var schedule = new ParallelOptions { MaxDegreeOfParallelism = workers };
+        Parallel.ForEach(result.Files, schedule, pair => Publish(Path.Combine(output, pair.Key), pair.Value));
+        CheckFiles(result.Files, OutputPaths(), key => File.ReadAllBytes(Path.Combine(output, key)));
+        if (path != null)
+        {
+            Publish(path, result.Contract);
+            File.Delete(Path.Combine(assets, "offline.recipe"));
+        }
+        Report("Publication and readback");
+        cache.Complete();
+        Console.WriteLine($"Verified {cache.AssetCount} files in {clock.Elapsed.TotalSeconds:F3}s. Archive SHA-256 {ReferenceDigest}.");
+    }
+
+    private Result Compile(byte[] ages, byte[] seasons, int workers)
+    {
+        byte[] rom = OfflineImport.Dictionary(ages, seasons);
+        var index = NativeIndexCompiler.Build(Path.Combine(tools, "OracleImporter/Definitions"),
+            source, agesSymbols, seasonsSymbols, rom, workers);
+        var files = NativeRomAssets.Extract(rom, index, CancellationToken.None);
+        CutsceneStreamValidator.Validate(files);
+        OfflineImport.AddManifests(files);
+        byte[] archive = OfflineImport.Pack(files, CancellationToken.None);
+        byte[] digest = SHA256.HashData(archive);
+        RequireReference(files.Count, digest);
+
+        using var stream = new MemoryStream();
+        using var header = new BinaryWriter(stream, Encoding.UTF8, leaveOpen: true);
         header.Write(OfflineImport.Signature);
         header.Write(archive.Length);
-        header.Write(SHA256.HashData(archive));
+        header.Write(digest);
         index.Write(header);
-        byte[] bytes = contract.ToArray();
-        if (!new OfflineImport(bytes).Decode(ages, seasons, CancellationToken.None).AsSpan().SequenceEqual(archive))
-            throw new InvalidDataException("Offline import differs from the reference ZIP.");
-        Publish(destination, bytes);
-        Console.WriteLine($"Verified offline import ({bytes.Length} binding bytes, {archive.Length} ZIP bytes).");
+        byte[] contract = stream.ToArray();
+        byte[] installed = new OfflineImport(contract).Decode(ages, seasons, CancellationToken.None);
+        if (!installed.AsSpan().SequenceEqual(archive))
+            throw new InvalidDataException("The saved index did not reproduce the development archive.");
+        return new(files, contract);
+    }
+
+    internal static void RequireReference(int count, byte[] digest)
+    {
+        string actual = Convert.ToHexStringLower(digest);
+        if (count != ReferenceCount || actual != ReferenceDigest)
+            throw new InvalidDataException($"Import differs from the verified reference. Expected {ReferenceCount} files " +
+                $"and SHA-256 {ReferenceDigest}, got {count} files and {actual}. Review the data change before updating the reference.");
+    }
+
+    private IEnumerable<string> OutputPaths() =>
+        Directory.EnumerateFiles(output, "*", SearchOption.AllDirectories)
+            .Where(file => !file.EndsWith(".import", StringComparison.OrdinalIgnoreCase))
+            .Select(file => Path.GetRelativePath(output, file).Replace('\\', '/'));
+
+    private static void CheckFiles(Dictionary<string, byte[]> expected, IEnumerable<string> paths, Func<string, byte[]> read)
+    {
+        var pending = expected.Keys.ToHashSet(StringComparer.Ordinal);
+        foreach (string relative in paths)
+        {
+            if (!pending.Remove(relative)) throw new InvalidDataException($"Unexpected output '{relative}'.");
+            if (!expected[relative].AsSpan().SequenceEqual(read(relative)))
+                throw new InvalidDataException($"Mismatched output '{relative}'.");
+        }
+        if (pending.Count != 0) throw new InvalidDataException($"Missing output '{pending.First()}'.");
     }
 
     private static void Publish(string destination, byte[] bytes)
     {
+        if (File.Exists(destination) && File.ReadAllBytes(destination).AsSpan().SequenceEqual(bytes)) return;
+        Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
         string pending = destination + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
@@ -60,24 +127,5 @@ internal static class OfflineCompiler
             File.Move(pending, destination, overwrite: true);
         }
         finally { File.Delete(pending); }
-    }
-
-    // original indexed PNGs have one unfiltered IDAT. Compare the entire header, palette and inflated rows.
-    private static bool SameIndexedImage(byte[] original, byte[] extracted)
-    {
-        const int headerAndPalette = 57, chunkHeader = 8;
-        if (original[25] != 3 || !original.AsSpan(0, headerAndPalette).SequenceEqual(extracted.AsSpan(0, headerAndPalette)))
-            return false;
-        return Inflate(original).AsSpan().SequenceEqual(Inflate(extracted));
-
-        static byte[] Inflate(byte[] png)
-        {
-            int length = BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(headerAndPalette));
-            using var compressed = new MemoryStream(png, headerAndPalette + chunkHeader, length);
-            using var zlib = new ZLibStream(compressed, CompressionMode.Decompress);
-            using var result = new MemoryStream();
-            zlib.CopyTo(result);
-            return result.ToArray();
-        }
     }
 }

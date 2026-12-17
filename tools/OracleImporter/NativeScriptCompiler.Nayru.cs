@@ -1,5 +1,4 @@
 using System.Collections;
-using System.Text;
 using static Oracles.Importer.NativeSymbols;
 
 namespace Oracles.Importer;
@@ -8,7 +7,7 @@ internal static partial class NativeIndexCompiler
 {
     // the port interleaves independently running actors in one timeline. Each range
     // maps the first host step to the corresponding span of the actor's script.
-    private static ScriptTable NayruIntro(TextReader input, string path,
+    private static List<ScriptSite> NayruIntro(
         Dictionary<string, Dictionary<int, ScriptPosition>> maps, Hashtable symbols)
     {
         var main = maps["ages/scripts"];
@@ -76,11 +75,83 @@ internal static partial class NativeIndexCompiler
         int Symbol(string name) => (int)symbols[name]!;
         int State(string state) => Symbol("nayruSingingCutsceneHandler@state" + state);
         var sites = new List<ScriptSite>();
-        while (input.ReadLine() is string line)
+        const int timelineLength = 223;
+        for (int step = 0; step < timelineLength; step++)
         {
-            string[] cells = line.Split('\t');
-            int step = sites.Count;
-            string callback = Encoding.UTF8.GetString(Convert.FromBase64String(cells[8])).Split('\0')[0];
+            var (program, line) = step switch
+            {
+                5 or 17 or 100 or 103 or 105 or 108 or 110 or 112 or 115 or 125 or 127 => ("ralphSubid00Script", 1984),
+                8 or 10 or 12 or 21 => ("nayruScript00_part1", 1732),
+                48 => ("runVeranGhostSubid0", 98),
+                129 or 131 => ("nayruScript00_part2", 1788),
+                _ => ("nayruSingingCutsceneHandler", 290)
+            };
+            string actor = step switch
+            {
+                3 or 15 or 100 or 103 or 105 or 112 or 113 or 125 or 127 => "Ralph",
+                8 or 10 or 123 or 131 or 133 => "Nayru",
+                23 or 27 or 29 or 32 or 38 or 42 or 43 => "Impa",
+                48 or 52 or 55 or 58 or 61 or 64 or 67 or 70 or 79 or 82 or 88 => "GhostVeran",
+                72 or 76 => "HumanVeran",
+                158 or 159 or 163 or 165 or 167 or 168 or 174 or 177 or 178 or 183 => "AftermathRalph",
+                186 => "Player",
+                190 or 192 or 194 or 196 or 200 or 204 or 216 or 218 => "AftermathImpa",
+                _ => ""
+            };
+            var (receiver, callback) = step switch
+            {
+                0 => (Receiver.NativeYield, "SetupNayruPossessionScene"),
+                1 or 93 or 97 or 140 or 142 or 144 or 146 or 148 or 150 or 152 or 154 => (Receiver.IntroBlock, "Fade"),
+                3 or 15 => (Receiver.IntroBlock, "Jump"),
+                7 or 20 => (Receiver.NativeYield, "FacePlayerUp"),
+                10 or 27 or 29 or 43 or 82 or 88 or 100 or 103 or 113 or 125 or 127 or 131 or 158 or 167 or 168 or 177 or 183 or 216 or 218 => (Receiver.IntroBlock, "ObjectMovement"),
+                14 => (Receiver.NativeYield, "FacePlayerRight"),
+                25 => (Receiver.NativeYield, "FastMusicFadeOut"),
+                31 => (Receiver.NativeYield, "PlaySideviewMusic"),
+                35 => (Receiver.NativeYield, "FacePlayerDown"),
+                36 => (Receiver.NativeYield, "AlarmNayruAudience"),
+                44 => (Receiver.NativeYield, "SpawnGhostVeran"),
+                45 => (Receiver.IntroBlock, "RoomPalette"),
+                46 => (Receiver.NativeYield, "BeginNayruAudienceEscape"),
+                47 => (Receiver.IntroBlock, "WaitForGhostAppearance"),
+                48 => (Receiver.IntroBlock, "GhostInitialRise"),
+                50 => (Receiver.IntroBlock, "VeranReaction"),
+                52 or 55 or 58 or 61 or 64 or 67 => (Receiver.IntroBlock, "GhostFlight"),
+                69 => (Receiver.NativeYield, "SpawnHumanVeran"),
+                70 or 79 or 133 => (Receiver.IntroBlock, "Flicker"),
+                80 => (Receiver.NativeYield, "HideHumanVeran"),
+                86 => (Receiver.NativeYield, "BeginGhostRumble"),
+                90 => (Receiver.NativeYield, "BeginGhostCharge"),
+                91 => (Receiver.IntroBlock, "ParallelObjectMovement"),
+                92 => (Receiver.NativeYield, "FinishGhostCharge"),
+                95 => (Receiver.NativeYield, "HideGhostVeranAfterPossession"),
+                96 => (Receiver.NativeYield, "BeginNayruPossessionRecovery"),
+                98 => (Receiver.IntroBlock, "WaitForPossessionRecovery"),
+                102 => (Receiver.NativeYield, "SpawnRalphSword"),
+                117 => (Receiver.NativeYield, "SpawnPortalLightning"),
+                119 => (Receiver.NativeYield, "ActivateNayruPortal"),
+                120 => (Receiver.IntroBlock, "WaitForGhostDeparture"),
+                121 => (Receiver.NativeYield, "BeginNayruPortalWait"),
+                123 => (Receiver.IntroBlock, "PortalFlight"),
+                134 => (Receiver.NativeYield, "HideNayru"),
+                136 => (Receiver.NativeYield, "MediumMusicFadeOut"),
+                141 => (Receiver.NativeYield, "BeginNayruVignette0"),
+                143 or 147 or 151 => (Receiver.IntroBlock, "WaitForVignetteCompletion"),
+                145 => (Receiver.NativeYield, "BeginNayruVignette1"),
+                149 => (Receiver.NativeYield, "BeginNayruVignette2"),
+                153 => (Receiver.NativeYield, "BeginNayruAftermath"),
+                172 => (Receiver.NativeYield, "RestoreAftermathPalette"),
+                185 => (Receiver.NativeYield, "FinishAftermathRalphDeparture"),
+                186 => (Receiver.IntroBlock, "LinkAftermathMotion"),
+                187 => (Receiver.IntroBlock, "WaitForImpaRecovery"),
+                188 => (Receiver.NativeYield, "RestoreAftermathImpa"),
+                207 => (Receiver.NativeYield, "BeginNayruSwordGift"),
+                208 => (Receiver.NativeYield, "GrantNayruSword"),
+                210 => (Receiver.NativeYield, "RemoveNayruSwordEffect"),
+                212 => (Receiver.NativeYield, "FacePlayerLeft"),
+                220 => (Receiver.NativeYield, "RestoreRoomMusic"),
+                _ => (Receiver.Intro, "")
+            };
             var (script, speed) = positions.GetValueOrDefault(step);
             int address = step switch
             {
@@ -98,12 +169,6 @@ internal static partial class NativeIndexCompiler
                     < 119 => "8", < 134 => "9", < 141 => "C", _ => "D"
                 })
             };
-            var receiver = cells[4] switch
-            {
-                "nativeyield" => Receiver.NativeYield,
-                "nativeblock" => Receiver.IntroBlock,
-                _ => Receiver.Intro
-            };
             int length = script?.Length ?? 1;
             if (callback == "VeranReaction") speed = script!.Address;
             if (receiver == Receiver.IntroBlock && callback == "ParallelObjectMovement") speed = main[1760].Address;
@@ -114,9 +179,9 @@ internal static partial class NativeIndexCompiler
                 length += address - angle;
                 address = angle;
             }
-            sites.Add(new ScriptSite(cells[0], cells[1], int.Parse(cells[3]), address, length,
-                cells[5], receiver, callback, receiver == Receiver.IntroBlock ? speed : 0, MessageStyle.None, null));
+            sites.Add(new ScriptSite(program, program, line, address, length,
+                actor, receiver, callback, receiver == Receiver.IntroBlock ? speed : 0, MessageStyle.None, null));
         }
-        return new ScriptTable(path, true, true, sites);
+        return sites;
     }
 }

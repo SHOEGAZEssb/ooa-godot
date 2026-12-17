@@ -8,23 +8,26 @@ handler can use different IDs, table extents or asset encodings in each game.
 
 ## Offline import
 
-The project import builds `assets/offline.contract` from the reference packs
-and compiled symbols. The index records the expected ZIP size and SHA-256,
+The project import builds `assets/offline.contract` directly from both verified
+ROMs, compiled symbols, assembly sources and importer definitions. The index
+records the expected ZIP size and SHA-256,
 ROM offsets, source locations, actor and message identifiers, graphics
 descriptors and script handlers. The C# readers in
 [`Formats`](../src/Infrastructure/Setup/Formats/) run at build time and in
 Godot. They decode the cartridge data, including message bodies, script
 operands, animation frames, layouts, graphics and audio. Source-only names,
-port rules and the shared [command vocabulary](../tools/import_oracles/Shared/CommandVocabulary.tsv)
+port rules and the shared [command vocabulary](../tools/OracleImporter/Definitions/CommandVocabulary.tsv)
 provide information absent from the ROMs. Review the index and engine
 alongside the package contents before approving a release.
 
-The compiler rejects any missing, extra or mismatched output before writing
-the contract. For indexed PNGs and their CPU copies it compares the palette
-and inflated scanlines, allowing compression differences. The headless
-installation regression independently compares decoded pixels. Import
-verification compares two builds of the index and checks that adding an
-unsupported reference file blocks compilation.
+The compiler checks the canonical ZIP against the file count and SHA-256
+recorded in [OfflineCompiler](../tools/OracleImporter/OfflineCompiler.cs).
+The initial values come from the offline archive verified against the
+independent PowerShell import at `a28ec29e`. A changed archive stops the build.
+Before changing these constants, independently verify the intended differences
+against both games and update the relevant regressions. Each build also
+decodes the serialized contract and compares the resulting archive byte for
+byte before publishing any files.
 
 At setup, both inputs must match known SHA-256 values. The Seasons cartridge
 and pinned build differ in unused padding and the global checksum. Setup
@@ -37,7 +40,7 @@ The [development guide](development.md#offline-setup) describes installation.
 
 ## Boundary
 
-The importer converts the supported ROM and `oracles-disasm` sources into
+The importer converts the supported ROMs and `oracles-disasm` sources into
 address-independent runtime assets in game packs under `assets/oracle/`.
 Dungeon floor layouts and metadata use one importer for both games,
 checked against their compiled native pointers and property bytes. Each pack
@@ -56,7 +59,7 @@ table extents belong to the importer and independent ROM regressions.
 Dialogue reference expansion shares one execution-order resolver: calls retain
 their return suffix, jumps terminate it, and physical fallthrough follows the
 imported entry boundary. Preserve positions and formatting through expansion;
-dynamic calls remain with their runtime owner. Script stages use the shared
+dynamic calls remain with their runtime owner. Scripts use the shared
 command compiler for ordinary operations and explicit bindings for native
 helpers, retaining source-specific guards and copied-WRAM jump timing.
 
@@ -77,7 +80,7 @@ regardless of the working directory. Keep the pinned revision for reproducible
 imports; updating it requires reviewing generated differences and rerunning
 verification. `external/.gdignore` keeps source assets outside Godot's resource
 scan and exports.
-The import submodule is never built or modified. Without `-Rom`, the shared
+The import submodule is never built or modified. The shared
 ROM resolver builds separate checkouts using `tools/rom-build/ages.json` and
 `tools/rom-build/seasons.json` and caches verified images under `.cache/oracle-rom/`.
 Both games require matching assembler symbol files: script addresses and
@@ -95,22 +98,18 @@ original order. Room-dependent cliff palette changes remain in the room loader,
 where the effective tileset flags and active room byte are available.
 Expand shared room and dungeon-layout labels for every alias.
 
-The stable entry point validates the clean US ROM before doing any work:
+The stable entry point verifies both ROMs before extraction.
 
 ```powershell
 & .\tools\import_oracles.ps1
 & .\tools\import_oracles.ps1 -Rom 'D:\roms\ages.gbc' -Disassembly 'D:\src\oracles-disasm'
 ```
 
-Expected MD5: `C4639CC61C049E5A085526BB6CAC03BB`. An explicit `-Rom` bypasses
-the builder and cache but must pass the same size and hash checks. A different
-ROM must fail; bank addresses and source data are not interchangeable.
-
-Seasons uses the pinned WLA rebuild hash in `tools/rom-build/seasons.json`.
-The upstream disassembly's README documents that WLA builds differ from the
-Seasons cartridge hash in unused space. `-SeasonsRom` overrides that image;
-the matching pinned symbol file is still resolved for import. An Ages `-Rom`
-override therefore does not remove the Seasons build/cache requirement.
+The Ages MD5 is `C4639CC61C049E5A085526BB6CAC03BB`. The Seasons input
+uses the pinned WLA rebuild hash in `tools/rom-build/seasons.json`. Options
+`-Rom` and `-SeasonsRom` replace the respective images after validation.
+The developer import still resolves both pinned builds for their symbols.
+Players using the exported setup screen need only the two supported ROMs.
 
 The generated `common/metadata/wram_fields.tsv` binds each source symbol to its
 address in each game. Shared typed save/runtime access uses the symbol and an
@@ -128,29 +127,26 @@ overrides accept native Linux paths. Windows PowerShell 5.1 remains supported.
 
 ## Import organization
 
-`tools/import_oracles.ps1` is the authoritative ordered list of import stages
-and their `ImportStageContract` declarations. `tools/import_oracles/` contains
-`Shared/` infrastructure/normalization and per-game feature stages. The Ages
-source configuration supplies the clean-US assembly symbols explicitly;
-`tools/OracleImporter/` contains the typed assembly source model and shared
-parsing infrastructure. A producer may read common assembly while binding
-game-specific tables; that does not make its whole stage game-independent.
-Sprite names can identify different artwork in each game. Resolve these names
-against the selected game's directory, then common graphics.
+[The PowerShell launcher](../tools/import_oracles.ps1) resolves pinned
+inputs, builds the .NET tool and runs its `import` command. CI uses the same
+entry point. The C# importer owns extraction, validation and publication.
+It can start with an empty output directory.
 
-Keep data for shared mechanics independent of game-specific story or ability
-tables. Each producer resolves the assets for its own game.
+With the two verified build images and symbol files already available,
+the same importer runs directly from the project root using the .NET SDK.
 
-Each stage declares its variable and helper inputs and outputs and runs in its
-own PowerShell module scope. The runner supplies only declared inputs and common
-helpers, rejects unbound variables, and publishes only declared outputs. Exported
-helpers retain their owner's private bindings and functions in each worker.
-Treat exported input collections as immutable. Clone a table before extending
-it for one consumer. Declare dependencies on generated files in
-`Shared/Invoke-ParallelImport.ps1` alongside the scheduler. A stage cannot
-consume another stage's locals merely because it ran earlier. Put new data in the
-stage that owns the source domain; add a stage only when it has a distinct
-ownership boundary.
+```sh
+dotnet run --project tools/OracleImporter -- import tools external/oracles-disasm ages.gbc seasons.gbc ages.sym seasons.sym assets/oracle 2 --verify
+```
+
+[NativeIndexCompiler](../tools/OracleImporter/NativeIndexCompiler.cs)
+resolves each game independently and combines them in fixed order.
+[Definitions](../tools/OracleImporter/Definitions/) select source ranges,
+message IDs, placement handlers and graphics. The script compiler maps
+source sites to compiled commands. The visual compiler selects native pose
+and animation tables. Keep names and selection rules here and read data
+through the shared [format readers](../src/Infrastructure/Setup/Formats/).
+Check each binding against the selected game's symbols.
 
 The assembly source repository is the only component allowed to read `.s`
 files. It retains ordered nodes, aliases, source spans, and actionable parse
@@ -168,7 +164,7 @@ table or instruction queries. Two active definitions are still an error.
 Generated outputs are deterministic build artifacts, not hand-maintained
 content. Every table or binary format must have:
 
-- one owning importer stage and one runtime reader;
+- one owning producer and one runtime reader;
 - stable source order unless the original format defines another order;
 - a schema version or exact length contract;
 - strict parsing of IDs, widths, sentinels, aliases, and duplicate keys;
@@ -183,10 +179,10 @@ parameter, text and graphics. Native producers derive spawn mode, grab mode
 and room-item marking from that byte; receiving an item is not sufficient
 evidence for substituting another presentation or persistence policy.
 Generated tables and verification manifests use UTF-8 without BOM and LF
-newlines. Generated opaque grayscale PNGs use the importer host's portable
+newlines. Generated opaque grayscale PNGs use the shared portable
 writer, with stored DEFLATE blocks to keep Windows and Linux output identical.
-Tile placement, shade inversion and dimensions remain owned by their import
-stages; no platform image API or external image package is required.
+Tile placement, shade inversion and dimensions remain owned by their format
+readers; no platform image API or external image package is required.
 Binary readers validate exact expected byte counts or explicit format versions.
 Packaged binary inputs and schema-neutral TSV tokens are cached for the session
 and can be prepared by the startup I/O worker. Binary consumers receive copies,
@@ -229,7 +225,7 @@ this complete stream, separately from its existing declaration-bounded records.
 ## Adding or changing imported behavior
 
 1. Trace the source table, pointer aliases, consumers, and original ordering.
-2. Decide which stage owns the records and whether the shared source model
+2. Decide which compiler owns the records and whether the shared source model
    needs a new syntax capability.
 3. Define the smallest typed output schema that preserves required source
    identity and semantics.
@@ -241,61 +237,30 @@ this complete stream, separately from its existing declaration-bounded records.
 8. Prove deterministic output:
 
 ```powershell
-& .\tools\verify_oracle_import.ps1
+& .\tools\verify_oracle_import.ps1 -RequireParallel
 ```
 
-The verification script runs ownership checks and importer tests, builds the
-importer once, then checks byte parity using two concurrent import processes.
-The default schedule refreshes `assets/oracle/`. A serial reference import
-writes to a fresh temporary directory. Each process owns its source cache.
-Existing non-generated files in `assets/oracle/` must not be present (Godot
-`.import` metadata is ignored), since they would fail parity with a fresh import.
-Use `-Workers 1` to check two consecutive imports into `assets/oracle/` instead.
-CI passes `-RequireParallel` to the verifier. This requires PowerShell running
-on .NET 10 or later and requests two stage workers for the first import and
-one for the reference. Each process must report its actual scheduler exactly
-once before the verifier accepts byte parity. This check also applies when
-the two imports run consecutively.
-`-TimeoutSeconds` defaults to 600 per worker batch; zero disables the deadline,
-as used in CI. ROM cache-lock waits likewise accept `-LockTimeoutSeconds 0`.
-Failures retain logs and
-manifests at the printed temporary path; successful runs clean them up.
+The verifier checks ownership, exercises the ROM resolver and importer unit
+tests, then forces two independent compilations in memory. CI passes
+`-RequireParallel` to compare parallel game preparation with a serial run.
+The verifier's `-Workers 1` runs both serially. The contract, paths and
+contents of every file must agree. Only then does the importer refresh
+`assets/oracle/`, check the files on disk and publish `assets/offline.contract`.
+Unexpected files stop publication. Godot `.import` metadata is ignored.
+The verification deadline for the import defaults to 600 seconds. Pass
+`-TimeoutSeconds 0` to disable it as in CI.
 
-The importer accepts `-OutputDirectory` for isolated output and `-SkipBuild`
-when the optimized Debug importer host has already been built. Normal imports
-still build the host and write to `assets/oracle/` by default. `-Profile` prints
-individual stage and cache-check timings; every successful invocation reports
-its total time and whether it generated assets or reused a verified import.
+Use `-OutputDirectory` for isolated pack generation. Only a project import
+publishes the contract. Pass `-SkipBuild` with a prebuilt importer,
+`-Workers 1` for serial generation, or `-Force -Profile` for a fresh run
+with timings. The default worker limit is four.
 
-On PowerShell running .NET 10 or later, the importer schedules independent
-stages on up to four workers by default. Use `import_oracles.ps1 -Workers 1`
-for declaration order. Older shells run serially through the .NET source host.
-The verifier's `-Workers` parameter controls the number of import processes.
-Parallel imports merge cutscene streams in declaration order. If multiple
-stages publish the same path, the last declared producer wins. Use the
-shared generated-file writers for all such paths. Stage timings overlap.
-
-Unchanged imports can reuse a completed result recorded under
-`.cache/oracle-import/`. Reuse requires matching content hashes for the ROM,
-disassembly inputs (including graphics, binary files and properties), importer
-code, selected symbols, all linked source files, compiled host, build configuration and
-PowerShell/.NET execution environment.
-Every generated output is also checked for content and presence; unexpected
-files invalidate reuse. Godot `.import` metadata is excluded. An output lock
-prevents concurrent imports from owning the same destination, and cache metadata
-is published atomically only after success and a second input fingerprint check.
-Missing, changed or corrupt cache data triggers complete generation.
-
-Use `-Force` to execute every stage even when inputs and outputs match:
-
-```powershell
-& .\tools\import_oracles.ps1 -Force -Profile
-```
-
-The import verifier always forces both complete imports, including its serial
-mode. Cache reuse does not replace stage/schema checks or deterministic-output
-verification. The typed source host owns indexed node-range and source-line
-queries, preserving active branches, source order and occurrence selection.
+The importer locks the destination through publication. It can reuse
+a result recorded under `.cache/oracle-import/` when the inputs, compiled
+tool, generated files and project contract still match. Changes to either
+image or symbol file, the disassembly, definitions or linked source files
+invalidate reuse. The importer checks the inputs again before publishing
+the cache record. Verification always bypasses reuse.
 
 Finish with the normal build and full headless suite from
 [Validation](validation.md).

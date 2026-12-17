@@ -1,0 +1,51 @@
+# table	columns	separator	message-ids	source
+cutscenes/black_tower_ending_texts	text-id message-base64 source	tab	1d0a,3d0e-3d0f,0563,3d09,0131,281b,2829,281c-2828,1d1a-1d1d	text/ages/text.yaml
+cutscenes/cheval_text	id text-base64	tab	270b-270d	-
+cutscenes/companion_forest_text	text-id text-base64 source	tab	1120-1147,0038-003a,0069-006b	text/ages/text.yaml:TX_{id}
+cutscenes/dimitri_texts	text-id text-base64 source	tab	2100-2102,2104,2106	scripts.s:companionScript_subid06Script;scriptHelper.s:companionScript_subid07Script_body
+cutscenes/ending_texts	text-id message-base64 source	tab	1312,280b-280c	text/ages/text.yaml
+cutscenes/fairies_woods_text	text-id text-base64	tab	1100-110c	-
+cutscenes/family_npc_texts	text-id utf8-base64	tab	0001,0007,0009,0051-0053,4200-4205,4300-4310,4400,4407-4432,4600-4605,4700-4705,4800-480c,4900-4905,4a00-4a08,4b00-4b0b	-
+cutscenes/farore_texts	text-id utf8-base64	tab	5501-551c	-
+cutscenes/ganon_texts	text-id message-base64 source	tab	2f0d-2f0e	text/ages/text.yaml
+cutscenes/maku_seed_texts	text-id message-base64 source	tab	0559-0560,0600,251b,2810-2819	text/ages/text.yaml
+cutscenes/nayru_intro_text	text-id textbox-position utf8-base64	escaped	3214,5705,2510,5704,5702-5703,5706,2a00,1d00,2a22,1d22,5600,5606,5601-5602,2a01,5603-5605,5607,2a02-2a06,0110,0112,0115,0117,001c,001f,0113,0116	-
+cutscenes/nayru_rescue_texts	text-id message-base64 source	tab	0552-0557,1d06-1d09,1d0b-1d0e,1d18-1d19,2800-2807,2a0e-2a15,2a1f,3d0a	text/ages/text.yaml
+cutscenes/palace_boot_text	text-id text-base64 source	tab	590a	miscCutscenes.s:func_03_6275
+cutscenes/palace_possession_texts	text-id message-base64 source	tab	2f2a,560b-560c,5611	text/ages/text.yaml:TX_{id}
+cutscenes/post_d7_texts	text-id message-base64 source	tab	2808	text/ages/text.yaml:TX_{id}
+cutscenes/rafton_text	id text-base64	tab	2700-270a,2710-2714	-
+cutscenes/sea_fairy_text	text-id utf8-base64 source	tab	4109	greatFairy.s:subid1
+cutscenes/twinrova_texts	text-id message-base64 source	tab	2f04-2f05,2f09-2f0c	text/ages/text.yaml
+cutscenes/veran_fairy_texts	text-id message-base64 source	tab	560e-5610,5612	text/ages/text.yaml
+cutscenes/veran_final_texts	text-id message-base64 source	tab	5614-5616	text/ages/text.yaml
+map/texts	text-id position message-base64	escaped	0200-020f,0300-034a,0500-05d7	-
+metadata/gasha_text	text-id message-base64	tab	0049,3500-3501,3503-3509	-
+metadata/maple_text	text-id message-base64	tab	0700-0713	-
+objects/ancient_tomb_text	text-id text-position message-base64 source	tab	5111,0015	text/ages/text.yaml
+objects/armos_warrior_text	text-id position message-base64 source	tab	2f01-2f02	text/ages/text.yaml:TX_{id}
+objects/bipin_blossom_family_texts	text-id utf8-base64	tab	4301,4311-4313,4407-440a	-
+objects/black_tower_texts	text-id utf8-base64	tab	0025,1000-1002,100a-100d,1b01-1b05,590d-590f	-
+objects/business_scrub_texts	text-id utf8-base64	tab	4505-4509	-
+objects/cukeman_text	text-id text-base64 source	tab	2f1e-2f25	object_code/common/enemies/buzzblob.s:buzzblob_checkShowText
+objects/dungeon_mechanic_text	text-id message-base64	tab	1200-1201	-
+objects/great_fairy_text	text-id text-base64 source	tab	4100,4105	greatFairy.s:greatFairy_state3
+objects/jabu_dungeon_text	text-id text-position message-base64 source	tab	1208-1209,0014	text/ages/text.yaml
+objects/king_moblin_text	text-id message-base64 source	tab	2f19-2f1a	text/ages/text.yaml:TX_{id}
+objects/like_like_text	text-id text-base64 source	tab	510b	object_code/common/enemies/likelike.s:likelike_stateB
+objects/lynna_shop_texts	text-id utf8-base64	tab	0d00-0d0c,006d,0032,0e01,0e09,0e0b,0e0d-0e0e,0e10-0e18,0e1a,0e25,0058-0059,0054,0017,0049,0e00,0e02-0e07,0e1b,0e1d,0e20,0e23,0e26,0e29-0e2a,004b-004d,001f-0021,003b	-
+objects/monkey_texts	id message-base64 source	tab	5707-5710	scripts/ages/scripts.s:monkeySubid5Script;scriptHelper.s:monkey_decideTextIndex
+objects/moonlit_grotto_text	text-id message-base64	tab	0010,2f03,2f2b	-
+objects/patch_item_names	id text-base64	escaped	5812-5813	-
+objects/room149_family_texts	text-id utf8-base64	tab	1442-1443,1712,251b,251d-251e	-
+objects/room_entry_text	id position message-base64 source	tab	0209,120a	object_code/ages/interactions/miscellaneous2.s:interactiondc_subid0F
+objects/room_entry_text	id position message-base64 source	tab	200a,2109,220a	object_code/ages/interactions/companionScripts.s:companionScript_subid0d
+objects/shared_npc_texts	text-id utf8-base64	tab	012b,012e,5712-5715,5717-571a	-
+objects/smog_intro_text	text-id text-base64 source	tab	2f26	object_code/ages/enemies/smog.s:@subid0Init
+objects/spirits_grave_text	text-id message-base64	tab	000e	-
+objects/tingle_texts	text-id utf8-base64 source	tab	2006,1e00-1e0f	text/ages:TX_{id}
+objects/tokay_interaction_texts	text-id utf8-base64	tab	0a00-0a3b,0a40-0a53,0a60-0a6c,1c10-1c12	-
+objects/vasu_shop_texts	text-id utf8-base64	tab	3000,3002-300c,300e-3010,3014-3016,3018,3011-3013,3017,3019-301a,301c-3020,3024-3028,302e,3033,3036-3037,3039-303b,3038,303c-303f	-
+objects/vire_text	id message-base64 source	tab	2f12-2f18	text/ages/text.yaml:TX_{id}
+objects/wing_dungeon_text	text-id message-base64	tab	000f,2f00	-
+world/pirate_ship_departure_text	text-id message-base64 source	tab	360c	text/ages/text.yaml:TX_{id}

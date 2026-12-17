@@ -9,9 +9,15 @@ public sealed partial class ValidationRoot
     private void ValidateSeasonsMenuAssets()
     {
         const string root = SeasonsGameContent.AssetRoot;
-        // independent fingerprints of the pinned Seasons disassembly's source files.
+        // the pinned source PNG uses a different deflate stream. Hash its independently decoded RGBA pixels.
+        using var title = new Image();
+        FailIf(title.LoadPngFromBuffer(OracleAssetCache.ReadBytes(root + "menu/gfx_titlescreen_1.png")) != Error.Ok ||
+            title.GetSize() != new Vector2I(128, 40), "Invalid Seasons title sheet or dimensions.");
+        title.Convert(Image.Format.Rgba8);
+        FailIf(Convert.ToHexString(SHA256.HashData(title.GetData())) !=
+            "B8AFF30FA541807CA661138AF59DBB730399282B064788B216B638FF9B4385E9",
+            "Seasons title pixels differ from the pinned gfx_titlescreen_1.png.");
         foreach (var asset in new[] {
-            ("gfx_titlescreen_1.png","FD5F1EFF377C88B24A4935FC4530EB6FBA709A6DE5D2232059B5FB444214538B"),
             ("map_titlescreen.bin","5DEB3D1029EDFAFBE4281E23EA539EB6395630A0FE4727FBBB4D8D9942411B67"),
             ("flags_titlescreen.bin","F87319A645E3CD49A5365BDD94518515D9FA68B61FA44F59734B35DC51F0B78D") })
             FailIf(Convert.ToHexString(SHA256.HashData(OracleAssetCache.ReadBytes(root+"menu/"+asset.Item1)))!=asset.Item2,

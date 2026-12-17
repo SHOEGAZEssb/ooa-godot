@@ -163,14 +163,15 @@ jobs:
             curl
             unzip
 
-      - name: Import verified game assets
+      - name: Prepare both pinned builds and run the verified importer
         env:
           OOA_ROM_BUILD_BASH: ${{ steps.msys2.outputs.msys2-location }}/usr/bin/bash.exe
         run: |
           # import and verification workers must reuse this MSYS2 installation.
           "OOA_ROM_BUILD_BASH=$env:OOA_ROM_BUILD_BASH" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           . ./tools/Resolve-OracleRom.ps1
-          $rom = Resolve-OracleRom -LockTimeoutSeconds 0
+          $rom = Resolve-OracleRom -Game ages -RequireSymbols -LockTimeoutSeconds 0
+          $null = Resolve-OracleRom -Game seasons -RequireSymbols -LockTimeoutSeconds 0
           "ORACLES_ROM=$rom" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           # the importer expects this output path even for Release builds.
           dotnet build tools/OracleImporter/OracleImporter.csproj --configuration Release `

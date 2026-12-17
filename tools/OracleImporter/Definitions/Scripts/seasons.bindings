@@ -1,0 +1,735 @@
+# See ages.bindings for the command selector syntax. Node numbers preserve source graph labels.
+on addobjectbyte,ormemory,settilehere host=Native
+on applyspeed,makeabuttonsensitive,setangle,setcollisionradii,setcoords,setspeed,settextid,writeobjectbyte actor=Self
+on askforsecret host=NativeYield handler=askforsecret~@hex1
+on asm15,cplinkx,setangleandanimation,settileat,setzspeed host=Native handler=@instruction
+on checkcfc0bit handler=cfc0bit@bit
+on checkcollidedwithlink_onground host=Gate handler=TouchGround
+on checkheartdisplayupdated host=GateContinue handler=HeartDisplayUpdated
+on checkmemoryeq,checkobjectbyteeq,jumpifmemoryeq,jumpifobjectbyteeq,writememory handler=@first
+on checknoenemies host=Gate handler=NoEnemies
+on checkpalettefadedone host=Gate handler=PaletteDone
+on createpuff host=NativeYield handler=CreatePuff
+on generatesecret host=NativeYield handler=generatesecret~@hex1
+on incstate,setanimationfromangle,setanimationfromobjectbyte,setsubstate host=NativeYield handler=@instruction
+on jumpifglobalflagset handler=flag:@hex1
+on jumpifitemobtained host=BranchYield handler=treasure:@hex1
+on jumpifmemoryset host=YieldOnMiss
+on jumprandom host=JumpTable handler=random-bit group=Count2
+on jumptable_memoryaddress,jumptable_objectbyte host=JumpTableYield
+on movedown,moveleft,moveright,moveup,setanimation actor=Self style=Key
+on rungenericnpc actor=Self after=EnterNpc
+on rungenericnpclowindex group=Text after=EnterNpc
+on shakescreen host=NativeYield handler=ShakeScreen@dec1
+on showtextlowindex group=Text
+on showtextnonexitable,showtextnonexitablelowindex host=NativeYield handler=@locked
+on spawninteraction,spawnitem,xorcfc0bit host=NativeYield
+
+table cutscenes/disappearing_chest
+use dungeonScripts:snakesRemainsScript_timerForChestDisappearing
+  at 11 handler=WriteFloor
+
+table cutscenes/dungeon_scripts
+on asm15 handler=@helper
+on setcoords actor=DungeonScript
+on spawnitem handler=SpawnHeartContainer
+use dungeonScripts:dungeonScript_minibossDeath
+  at 4 handler=SpawnMinibossPortal
+use dungeonScripts:enableLinkAndMenu as=dungeonScript_minibossDeath
+use dungeonScripts:dungeonScript_end as=dungeonScript_minibossDeath
+use dungeonScripts:dungeonScript_bossDeath
+use dungeonScripts:spawnHeartContainerCenterOfRoom as=dungeonScript_bossDeath
+use dungeonScripts:snakesRemainsScript_bossDeath
+use dungeonScripts:spawnHeartContainerHere as=snakesRemainsScript_bossDeath
+use dungeonScripts:poisonMothsLairScript_hallwayTrapRoom
+  at 2 host=SpecialWrite handler=PitSpreaderStart
+use dungeonScripts:poisonMothsLairScript_checkStatuePuzzle
+use dungeonScripts:poisonMothsLairScript_minibossDeath
+  at 5 handler=WriteUpstairs
+  at 6 handler=SpawnMinibossPortal
+use dungeonScripts:enableLinkAndMenu as=poisonMothsLairScript_minibossDeath
+use dungeonScripts:dungeonScript_end as=poisonMothsLairScript_minibossDeath
+use dungeonScripts:poisonMothsLairScript_bossDeath
+  at 4 handler=WriteDownstairs
+use dungeonScripts:poisonMothsLair_coordsForHeartContainer as=poisonMothsLairScript_bossDeath
+use dungeonScripts:spawnHeartContainerHere as=poisonMothsLairScript_bossDeath
+use dungeonScripts:poisonMothsLairScript_openEssenceDoorIfBossBeat
+
+table cutscenes/enemy_clear_chest_commands
+use commonScripts:createChestWhenNoEnemiesScript
+  at 1 actor=Chest
+  at 6 handler=WriteChest
+  at 7 handler=IncState
+
+table cutscenes/enemy_small_key_commands
+use commonScripts:dropSmallKeyWhenNoEnemiesScript
+  at 2 handler=SpawnSmallKey
+
+table cutscenes/family_npc_scripts
+on checkabutton,initcollisions,rungenericnpclowindex actor=Family
+on jumptable_memoryaddress handler=@operands group=Count2
+on jumptable_objectbyte handler=@operands group=Count4
+on writeobjectbyte actor=-
+use scripts:bipinScript0
+  at 0,1 actor=Family
+use scripts:bipinScript1
+  at 3 actor=Family style=Normal animation=28/51f59
+use scripts:bipinSayRandomTip as=bipinScript1
+  at 0,1 actor=Family
+  at 2 handler=@addText
+  at 4 actor=Family style=Normal animation=28/51f66
+use scripts:bipinScript2
+use scripts:blossomScript0
+use scripts:blossomScript1
+  at 9 group=Count4
+use scripts:blossomScript2
+use scripts:script4e08 as=blossomScript2
+use scripts:blossomScript3
+use scripts:blossomScript4
+use scripts:blossomScript5
+use scripts:blossomScript6
+  at 2 group=Count3
+  at 37,46,55 host=Native handler=@instruction
+use scripts:blossomScript7
+use scripts:blossomScript8
+use scripts:blossomScript9
+use scripts:childScript_stage4_hyperactive
+use scripts:childScript_stage4_shy
+use scripts:childScript_stage4_curious
+use scripts:childScript_stage5_hyperactive
+use scripts:childScript_stage5_shy
+use scripts:childScript_stage5_curious
+use scripts:childScript_stage6_hyperactive
+use scripts:childScript_stage6_shy
+use scripts:childScript_stage6_curious
+use scripts:childScript_stage7_slacker
+use scripts:childScript_stage7_warrior
+use scripts:childScript_stage7_arborist
+use scripts:childScript_stage7_singer
+use scripts:childScript_stage8_slacker
+  at 9 group=Count4
+use scripts:childScript_stage8_warrior
+use scripts:childScript_stage8_arborist
+use scripts:childScript_stage8_singer
+use scripts:childScript_stage9_slacker
+  at 8 group=Count4
+use scripts:childScript_stage9_warrior
+  at 10 group=Count4
+use scripts:childScript_stage9_arborist
+  at 8,9 actor=Family
+  at 10 handler=@addText
+use scripts:childScript_stage9_singer
+
+table cutscenes/root_dungeon_maku_commands
+on asm15 handler=@operands
+use scripts:makuTreeScript_remoteCutscene as=remote-maku-d1
+use scripts:makuTreeScript_remoteCutsceneDontSetRoomFlag as=remote-maku-d1
+  at 0 host=Native handler=TextboxFlags
+  at 5,13 host=NativeBlock
+  at 6 handler=SpawnLeaves
+use scripts:script4e25 as=remote-maku-d1 take=1
+  at 0 host=MakuChoice
+use scripts:script4e25 as=remote-maku-d1 skip=5 take=2
+  at 0 handler=ShowMakuText
+
+table intro/rider_commands
+on setanimation style=Normal
+use scripts:script6f48
+
+table npcs/commands
+on addobjectbyte,settilehere,spawninteraction handler=@instruction
+on checkabutton,initcollisions,rungenericnpclowindex actor=Self
+on jumpifmemoryset handler=mask:@literal:@hex3
+on jumptable_memoryaddress,jumptable_objectbyte handler=@literal group=Count2
+on ormemory handler=shop-purchase~@operands
+on setcounter1 host=NativeYield handler=@instruction
+on xorcfc0bit handler=ClearCfc0Bit@bit
+use scripts:ambiScript_mrsRuulsHouse node=5747
+use scripts:ambiScript_outsideSyrupHut node=5755
+use scripts:ambiScript_pirateHouseAfterTheyLeft node=5779
+use scripts:ambiScript_samasaShore node=5763
+use scripts:bathingSubrosianScript_2 node=1037
+use scripts:bathingSubrosianScript_stub node=1035
+use scripts:bathingSubrosianScript_text1 node=1033
+use scripts:bathingSubrosianScript_text3 node=1040
+use scripts:blainoFightDoneScript node=3283
+  at 18 group=Count4
+  at 19 node=3306
+use scripts:blainoScript as=blainoFightDoneScript skip=2 node=3231
+  at 22,28 handler=${a}
+use scripts:blainoScript node=3229
+  at 24,30 handler=${a}
+use commonScripts:bombflower_unblockAutumnTemple node=444
+use scripts:boomerangSubrosianScript node=5844
+use scripts:boyWithDogScript_text1 node=2283
+use scripts:boyWithDogScript_text2 node=2284
+use scripts:boyWithDogScript_text3 node=2290
+use scripts:boyWithDogScript_text4 node=2291
+use scripts:boyWithDogScript_text5 node=2292
+use scripts:boyWithDogScript_text6 node=2293
+use scripts:boyWithDogScript_text7 node=2294
+use scripts:bucketSubrosianScript_text1 node=1855
+use scripts:bucketSubrosianScript_text2 node=1856
+use commonScripts:stubScript as=bucketSubrosianScript_text2 node=0
+use scripts:bucketSubrosianScript_text3 node=1858
+use scripts:bucketSubrosianScript_text4 node=1860
+use scripts:bucketSubrosianScript_text5 node=1861
+use scripts:bucketSubrosianScript_text6 node=1862
+use scripts:companionScript_RickyInNorthHoron node=4052
+  at 13 handler=remember-ricky-conversation
+use scripts:companionScript_RickyLeavingYouInSpoolSwamp node=4095
+  at 2,8,20 handler=mask:${w}:@hex3
+use scripts:dancecLeaderScript_promptToStartDancing node=3474
+use scripts2:danceLeaderScript_moveIntoPosition as=dancecLeaderScript_promptToStartDancing node=6978
+use scripts:danceLeaderScript_boomerang node=3492
+use scripts:danceLeaderScript_itemGiven as=danceLeaderScript_boomerang node=3499
+use scripts:danceLeaderScript_showLoadedText as=danceLeaderScript_boomerang node=3503
+use scripts:danceLeaderScript_gashaSeed node=3496
+use scripts:danceLeaderScript_itemGiven as=danceLeaderScript_gashaSeed node=3499
+use scripts:danceLeaderScript_showLoadedText as=danceLeaderScript_gashaSeed node=3503
+use scripts:danceLeaderScript_giveFlute node=3494
+use scripts:danceLeaderScript_itemGiven as=danceLeaderScript_giveFlute node=3499
+use scripts:danceLeaderScript_showLoadedText as=danceLeaderScript_giveFlute node=3503
+use scripts:danceLeaderScript_giveOreChunks node=3498
+use scripts:danceLeaderScript_itemGiven as=danceLeaderScript_giveOreChunks node=3499
+use scripts:danceLeaderScript_showLoadedText as=danceLeaderScript_giveOreChunks node=3503
+use scripts:danceLeaderScript_itemGiven node=3499
+use scripts:danceLeaderScript_showLoadedText as=danceLeaderScript_itemGiven node=3503
+use scripts:danceLeaderScript_promptForTutorial node=3486
+use scripts2:danceLeaderScript_danceTutorial as=danceLeaderScript_promptForTutorial node=6995
+use scripts:danceLeaderScript_showLoadedText node=3503
+use scripts:dekuScrubScript_beginningSecret node=6333
+  at 10 handler=@operands
+  at 11 node=6346
+use scripts:dekuScrubScript_finishSecret as=dekuScrubScript_beginningSecret node=6350
+  at 1 handler=${a}
+use scripts:dekuScrubScript_doneSecret as=dekuScrubScript_beginningSecret skip=1 node=6362
+use scripts:dekuScrubScript_giveReturnSecret as=dekuScrubScript_beginningSecret node=6364
+use scripts:dekuScrubScript_gaveSecret as=dekuScrubScript_beginningSecret node=6371
+use scripts:dekuScrubScript_doneSecret node=6361
+use scripts:dekuScrubScript_giveReturnSecret as=dekuScrubScript_doneSecret node=6364
+use scripts:dekuScrubScript_gaveSecret node=6371
+use scripts:dekuScrubScript_finishSecret as=dekuScrubScript_gaveSecret node=6350
+  at 1 handler=${a}
+use scripts:dekuScrubScript_doneSecret as=dekuScrubScript_gaveSecret skip=1 node=6362
+use scripts:dekuScrubScript_giveReturnSecret as=dekuScrubScript_gaveSecret node=6364
+use scripts:dekuScrubScript_notFinishedGame node=6316
+use scripts:dinScript_subid8Init node=5279
+use scripts:dungeonWiseOldManScript node=1083
+use scripts:fickleLadyScript_text1 node=994
+use scripts:fickleLadyScript_text2 node=995
+use scripts:fickleLadyScript_text3 node=996
+use scripts:fickleLadyScript_text4 node=997
+use scripts:fickleLadyScript_text5 node=998
+use scripts:fickleLadyScript_text6 node=999
+use scripts:fickleLadyScript_text7 node=1000
+use scripts:fickleOldManScript_text1 node=4566
+use scripts:fickleOldManScript_text2 node=4567
+use scripts:fickleOldManScript_text3 node=4568
+use scripts:fickleOldManScript_text4 node=4569
+use scripts:fickleOldManScript_text5 node=4570
+use scripts:fickleOldManScript_text6 node=4571
+use scripts:ficklManScript_text1 node=1072
+use scripts:ficklManScript_text2 node=1073
+use scripts:ficklManScript_text3 node=1074
+use scripts:ficklManScript_text4 node=1075
+use scripts:ficklManScript_text5 node=1076
+use scripts:ficklManScript_text6 node=1077
+use scripts:ficklManScript_text7 node=1078
+use scripts:ficklManScript_text8 node=1079
+use scripts:ficklManScript_text9 node=1080
+use scripts:ficklManScript_textA node=1081
+use scripts:floodedHouseGirlScript_text1 node=4805
+use scripts:floodedHouseGirlScript_text2 node=4811
+use scripts:floodedHouseGirlScript_text3 node=4812
+use scripts:floodedHouseGirlScript_text4 node=4813
+use scripts:floodedHouseGirlScript_text5 node=4814
+use scripts:floodgateKeeperScript node=3508
+  at 2 group=Count4
+  at 3 node=3515
+  at 23 handler=keeper
+use scripts:floodgateKeyholeScript_keyEntered node=3557
+use scripts:floodgateKeyScript_keeperNoticesKey node=3538
+use scripts:floodgateSwitchScript node=3541
+use scripts:fountainOldManScript_text1 node=1110
+use scripts:fountainOldManScript_showText as=fountainOldManScript_text1 node=1112
+use scripts:fountainOldManScript_text2 as=fountainOldManScript_text1 node=1117
+use scripts:fountainOldManScript_text2 node=1117
+use scripts:fountainOldManScript_showText as=fountainOldManScript_text2 node=1112
+use scripts:fountainOldManScript_text3 node=1119
+use scripts:fountainOldManScript_showText as=fountainOldManScript_text3 node=1112
+use scripts:fountainOldManScript_text4 node=1121
+use scripts:fountainOldManScript_showText as=fountainOldManScript_text4 node=1112
+use scripts:fountainOldManScript_text5 node=1123
+use scripts:fountainOldManScript_showText as=fountainOldManScript_text5 node=1112
+use scripts:fountainOldManScript_text6 node=1125
+use scripts:fountainOldManScript_showText as=fountainOldManScript_text6 node=1112
+use scripts:fountainOldManScript_text7 node=1127
+use scripts:fountainOldManScript_showText as=fountainOldManScript_text7 node=1112
+use scripts:fountainOldManScript_text8 node=1129
+use scripts:fountainOldManScript_showText as=fountainOldManScript_text8 node=1112
+use scripts:fountainOldManScript_text9 node=1131
+use scripts:fountainOldManScript_showText as=fountainOldManScript_text9 node=1112
+use scripts:fountainOldManScript_textA node=1133
+use scripts:fountainOldManScript_showText as=fountainOldManScript_textA node=1112
+use scripts:gnarledKeyholeScript node=660
+use scripts:goronScript_pacingLeftAndRight node=2211
+use scripts:goronScript_text1_biggoronHealed node=2230
+use scripts:goronScript_text1_biggoronSick node=2229
+use scripts:goronScript_text2 node=2231
+use scripts:goronScript_text3_biggoronHealed node=2236
+use scripts:goronScript_text3_finishedGame as=goronScript_text3_biggoronHealed node=2238
+use scripts:goronScript_text3_biggoronSick node=2234
+use scripts:goronScript_text3_finishedGame as=goronScript_text3_biggoronSick node=2238
+use scripts:goronScript_text4_biggoronHealed node=2240
+use scripts:goronScript_text4_biggoronSick node=2239
+use scripts:goronScript_text5 node=2241
+use scripts:guruGuruScript node=3169
+use scripts:headSmelterAtTempleScript node=2998
+use scripts2:headSmelterScript_blowUpRocks as=headSmelterAtTempleScript node=6902
+use scripts:headSmelterAtTempleScript_hideFromBomb node=3008
+  at 1 actor=Self host=State
+use scripts:hollyScript_enteredFromChimney node=3981
+use scripts:hollyScript_shovelNotYetGiven as=hollyScript_enteredFromChimney node=3988
+use scripts:hollyScript_shovelGiven as=hollyScript_enteredFromChimney node=3993
+use scripts:hollyScript_enteredNormally node=3986
+use scripts:hollyScript_shovelNotYetGiven as=hollyScript_enteredNormally node=3988
+use scripts:hollyScript_shovelGiven as=hollyScript_enteredNormally node=3993
+use scripts:horonVillageBoyScript_text1 node=2295
+use scripts:horonVillageBoyScript_text2 node=2301
+use scripts:horonVillageBoyScript_text3 node=2313
+use scripts:horonVillageBoyScript_text4 node=2314
+use scripts:horonVillageBoyScript_text5 node=2315
+use scripts:horonVillageBoyScript_text6 node=2325
+use scripts:horonVillageBoyScript_text5 as=horonVillageBoyScript_text6 skip=3 node=2318
+use scripts:horonVillageBoyScript_text7 node=2329
+use scripts:impaScript_after1stEssence node=5086
+use scripts:impaScript_after2ndEssence node=5089
+use scripts:impaScript_after3rdEssence node=5090
+use scripts:impaScript_after4thEssence node=5093
+use scripts:impaScript_after5thEssence node=5094
+  at 2 node=5098
+use scripts:impaScript_after3rdEssence as=impaScript_after5thEssence skip=2 node=5092
+use scripts:impaScript_after6thEssence node=5099
+use scripts:impaScript_after7thEssence node=5100
+use scripts:impaScript_after8thEssence node=5101
+use scripts:impaScript_afterZeldaKidnapped node=5121
+use scripts:impaScript_askedToSaveZeldaButHavent node=5120
+use scripts:impaScript_gotMakuSeedDidntSeeZeldaKidnapped node=5109
+use scripts:impaScript_villagersSeenButNoMakuSeed node=5102
+use scripts:knowItAllBirdScript node=1345
+use scripts:linkedGameNpcScript node=1745
+  at 1,18 handler=@helper
+  at 4 handler=linkedNpc_selectOffer
+  at 10 handler=linkedNpc_selectRefusal
+  at 13 handler=linkedNpc_selectExplanation
+  at 15,28 handler=linkedNpc_selectRepeatExplanation
+  at 19 handler=linkedNpc_selectSecret
+  at 23 handler=linkedNpc_selectFinal
+use scripts:makuTreeScript_gateHit node=729
+  at 3 host=NativeYield handler=gate-sword-grant node=734
+use scripts:masterDiverScript_text1 node=4832
+use scripts:masterDiverScript_text3 node=4851
+use scripts:masterDiverScript_text4 node=4852
+use scripts:masterDiversSonScript node=1041
+use scripts:masterDiversSonScript_4thEssenceGotten node=1052
+use scripts:masterDiversSonScript as=masterDiversSonScript_4thEssenceGotten skip=4 node=1045
+use scripts:masterDiversSonScript_8thEssenceGotten node=1066
+use scripts:masterDiversSonScript as=masterDiversSonScript_8thEssenceGotten skip=3 node=1044
+use scripts:masterDiversSonScript_gameFinished node=1070
+use scripts:masterDiversSonScript as=masterDiversSonScript_gameFinished skip=3 node=1044
+use scripts:masterDiversSonScript_ZeldaKidnapped node=1068
+use scripts:masterDiversSonScript as=masterDiversSonScript_ZeldaKidnapped skip=3 node=1044
+use scripts:masterDiversWifeScript_text1 node=4815
+use scripts:masterDiversWifeScript_metMasterDiverText as=masterDiversWifeScript_text1 node=4827
+use scripts:masterDiversWifeScript_cityQuietText as=masterDiversWifeScript_text1 node=4828
+use scripts:masterDiversWifeScript_text2 node=4819
+use scripts:masterDiversWifeScript_text2_moblinsKeepDestroyed as=masterDiversWifeScript_text2 node=4822
+use scripts:masterDiversWifeScript_metMasterDiverText as=masterDiversWifeScript_text2 node=4827
+use scripts:masterDiversWifeScript_text3 node=4829
+use scripts:masterDiversWifeScript_text4 node=4830
+use scripts:masterDiversWifeScript_text5 node=4831
+use scripts:mayorsHouseGirlScript node=5835
+use scripts:mayorsHouseLadyScript node=906
+  at 16 node=924
+use scripts:mayorsScript take=10 node=891
+  at 9 handler=highOnly
+use scripts:mayorsScript skip=11 node=901
+  at 0 line=339
+  at 1 node=903
+use scripts:mittensOwnerScript node=1161
+  at 21 handler=signal-mittens
+use scripts:mittensScript node=1160
+use scripts:mrsRuulScript node=946
+use scripts:mrWriteScript node=970
+  at 3 handler=@operands
+  at 4 node=976
+  at 17 actor=Self
+use scripts:oldLadyFarmerScript_text1 node=1092
+use scripts:oldLadyFarmerScript_text2 node=1093
+use scripts:oldLadyFarmerScript_text3 node=1105
+use scripts:oldLadyFarmerScript_text4 node=1106
+use scripts:oldLadyFarmerScript_text5 node=1107
+use scripts:oldLadyFarmerScript_text6 node=1108
+use scripts:oldLadyFarmerScript_text7 node=1109
+use scripts:oldManScript_givesRupees node=5021
+use scripts:oldManScript_takesRupees node=5034
+use scripts:panickingBirdScript node=1360
+use scripts:pirateHouseSubrosianScript_piratesAround node=2636
+use scripts:pirateHouseSubrosianScript_piratesLeft node=2637
+use scripts:piratianRoofScript node=2546
+use commonScripts:ringHelpBookSubid0Script node=648
+use commonScripts:ringHelpBookSubid0Reset as=ringHelpBookSubid0Script node=647
+  at 0 after=Entry:__fallthrough647
+use commonScripts:ringHelpBookSubid1Script node=642
+use commonScripts:ringHelpBookSubid1Reset as=ringHelpBookSubid1Script node=641
+  at 0 after=Entry:__fallthrough641
+use scripts:rosaHidingScript_1stScreen node=3600
+use scripts:rosaHidingScript_afterInitialScreenText as=rosaHidingScript_1stScreen node=3603
+use scripts2:rosaHidingScript_firstEncounterIntro as=rosaHidingScript_1stScreen node=7176
+use scripts2:rosaHidingScript_secondEncounterOnwardsIntro as=rosaHidingScript_1stScreen node=7187
+use scripts:rosaHidingScript_2ndScreen node=3609
+use scripts:rosaHidingScript_lookDownLeftRight as=rosaHidingScript_2ndScreen node=3630
+use scripts:rosaHidingScript_lookLeftUpDown as=rosaHidingScript_2ndScreen node=3638
+use scripts:rosaHidingScript_lookUpRightLeft as=rosaHidingScript_2ndScreen node=3646
+use scripts:rosaHidingScript_lookRightDownUp as=rosaHidingScript_2ndScreen node=3654
+use scripts2:rosaHidingScript_2ndScreenPattern1 as=rosaHidingScript_2ndScreen node=7193
+use scripts2:rosaHidingScript_2ndScreenPattern2 as=rosaHidingScript_2ndScreen node=7204
+use scripts:rosaHidingScript_3rdScreen node=3615
+use scripts:rosaHidingScript_lookDownLeftRight as=rosaHidingScript_3rdScreen node=3630
+use scripts:rosaHidingScript_lookLeftUpDown as=rosaHidingScript_3rdScreen node=3638
+use scripts:rosaHidingScript_lookRightDownUp as=rosaHidingScript_3rdScreen node=3654
+use scripts2:rosaHidingScript_3rdScreenPattern1 as=rosaHidingScript_3rdScreen node=7218
+use scripts2:rosaHidingScript_3rdScreenPattern2 as=rosaHidingScript_3rdScreen node=7237
+use scripts:rosaHidingScript_4thScreen node=3621
+use scripts:rosaHidingScript_pokeBackOut as=rosaHidingScript_4thScreen node=3627
+use scripts:rosaHidingScript_lookDownLeftRight as=rosaHidingScript_4thScreen node=3630
+use scripts:rosaHidingScript_lookLeftUpDown as=rosaHidingScript_4thScreen node=3638
+use scripts:rosaHidingScript_lookRightDownUp as=rosaHidingScript_4thScreen node=3654
+use scripts2:rosaHidingScript_4thScreenPattern1 as=rosaHidingScript_4thScreen node=7254
+use scripts2:rosaHidingScript_4thScreenPattern2 as=rosaHidingScript_4thScreen node=7266
+use scripts2:rosaHidingScript_pokeBackOut_body as=rosaHidingScript_4thScreen node=7277
+use scripts:rosaHidingScript_caught node=3629
+use scripts2:rosaHidingScript_caught_body as=rosaHidingScript_caught node=7301
+use scripts:rosaHidingScript_portalScreen node=3628
+use scripts2:rosaHidingScript_portalScreen_body as=rosaHidingScript_portalScreen node=7284
+use scripts:rosaScript_dateEnded node=1848
+use scripts:rosaScript_goOnDate node=1815
+use scripts:script5fee node=2721
+use scripts:script710b node=4644
+  at 0 handler=@operands
+use scripts:unlinked as=script710b node=4647
+  at 0 group=Count15
+use scripts:linked as=script710b node=4663
+  at 0 group=Count15
+use scripts:stage0 as=script710b node=4679
+use scripts:longText as=script710b node=4688
+use scripts:acceptedQuest as=script710b node=4693
+use scripts:givenGnarledKey as=script710b node=4694
+use scripts:gnarledKeySpawned as=script710b node=4699
+use scripts:script71a2 as=script710b node=4707
+use scripts:script71b1 as=script710b node=4712
+use scripts:script71c8 as=script710b node=4721
+  at 1 host=Gate handler=flagset~@operands
+use scripts:stageMakuSeedGotten as=script710b node=4742
+use scripts:script7223 as=script710b node=4755
+use scripts:stageFinishedGame as=script710b node=4766
+use scripts:makuTreeScript_waitForBubblePopped as=script710b node=4787
+use scripts:script729c as=script710b node=4800
+use scripts:script73d8 node=4945
+use scripts:script7443 node=5001
+use scripts:script7456 node=5009
+use scripts:script7469 node=5017
+use scripts:shipPiratianScript_insideDockedShip1 node=5587
+use scripts:shipPiratianScript_insideDockedShip2 node=5588
+use scripts:shipPiratianScript_insideDockedShip3 node=5589
+use scripts:shipPiratianScript_insideDockedShip4 node=5590
+use scripts:shipPiratianScript_insideDockedShip5 node=5591
+use scripts:shipPiratianScript_landedInWestCoast_shipBottomHalf node=5584
+use scripts:shipPiratianScript_landedInWestCoast_shipTopHalf node=5581
+use commonScripts:shopkeeperScript_blockLinkAccess node=214
+  at 5 handler=@operands
+  at 6 node=222
+use commonScripts:shopkeeperScript_boughtEverything node=234
+use commonScripts:shopkeeperScript_lynnaShopWelcome node=230
+use commonScripts:shopkeeperScript_notOpenYet node=442
+use commonScripts:shopkeeperScript_purchaseItem node=236
+  at 0 handler=@operands group=Count20
+  at 1 node=257
+use commonScripts:shopkeeperConfirmPurchase as=shopkeeperScript_purchaseItem node=309
+use commonScripts:shopkeeperCancelPurchase as=shopkeeperScript_purchaseItem node=316
+use commonScripts:shopkeeperAttemptToPurchaseItem as=shopkeeperScript_purchaseItem node=322
+  at 0 handler=@operands
+  at 1 node=325
+use commonScripts:shopkeeperCantBuy as=shopkeeperScript_purchaseItem node=329
+use commonScripts:shopkeeperSubid2Script_stopLink node=333
+use scripts:sokraScript_easternSuburbsPortal node=1254
+use scripts:sokraScript_inVillage node=1194
+  at 53 group=Count3
+  at 54 node=1251
+use scripts:sokraScript_needSummerForD3 node=1296
+use scripts:springBloomBoyScript_text1 node=2334
+  at 0 handler=@operands group=Count3
+  at 1 node=2338
+use scripts:springBloomBoyScript_text2 node=2341
+use scripts:springBloomBoyScript_text3 node=2342
+use scripts:subrosianScript_5716 node=1714
+use scripts:subrosianScript_beachText1 node=1612
+use scripts:subrosian_jump as=subrosianScript_beachText1 node=1640
+use scripts:subrosianScript_beachText2 node=1618
+use scripts:subrosian_jump as=subrosianScript_beachText2 node=1640
+use scripts:subrosianScript_beachText3 node=1624
+use scripts:subrosianScript_beachText4 node=1628
+use scripts:subrosianScript_beachText5 node=1743
+use scripts:subrosianScript_boomerangSubrosianFriend node=1728
+use scripts:subrosianScript_eastVolcanoesText1 node=1721
+use scripts:subrosianScript_eastVolcanoesText2 node=1722
+use scripts:subrosianScript_hasLavaPoolInHouse node=1742
+use scripts:subrosianScript_nearExitToTempleRemainsNorthsPortal node=1726
+use scripts:subrosianScript_screenRightOfBoomerangSubrosian node=1730
+use scripts:subrosianScript_shopkeeper node=1648
+use scripts:script5690 as=subrosianScript_shopkeeper node=1654
+use scripts:subrosianScript_smelterByAutumnTemple node=1601
+use commonScripts:stubScript as=subrosianScript_smelterByAutumnTemple node=0
+use scripts:subrosianScript_smelterText1 node=1604
+use scripts:subrosianScript_smelterText2 node=1607
+use scripts:subrosianScript_smelterText3 node=1608
+use scripts:subrosianScript_smelterText4 node=1610
+use scripts:subrosianScript_southOfExitToSuburbsPortal node=1723
+use commonScripts:stubScript as=subrosianScript_southOfExitToSuburbsPortal node=0
+use scripts:subrosianScript_templeFallenText node=3507
+use scripts:subrosianScript_villageSouthOfShop node=1741
+use scripts:subrosianScript_villageText1 node=1632
+use scripts:subrosianScript_villageText2 node=1636
+use scripts:subrosian_jump as=subrosianScript_villageText2 node=1640
+use scripts:subrosianScript_westVolcanoesText1 node=1716
+use commonScripts:stubScript as=subrosianScript_westVolcanoesText1 node=0
+use scripts:subrosianScript_westVolcanoesText2 node=1718
+use commonScripts:stubScript as=subrosianScript_westVolcanoesText2 node=0
+use scripts:subrosianScript_wildsInAreaWithOre node=1732
+use scripts:subrosianScript_wildsNearLockedDoor node=1727
+use scripts:subrosianScript_wildsNorthOfStrangeBrothersHouse node=1735
+use scripts:subrosianScript_wildsOtherSideOfTreesToOre node=1734
+use scripts:subrosianScript_wildsOutsideStrangeBrothersHouse node=1737
+use scripts:subrosianScript_wildsText1 node=1658
+use scripts:subrosianScript_wildsText2 node=1661
+use scripts:subrosianScript_wildsText3 node=1664
+use scripts:subrosianShopScript_bombUpgrade node=4576
+  at 2 handler=market-purchase~${c}
+use scripts:subrosianShopScript_buyItem as=subrosianShopScript_bombUpgrade node=4624
+  at 5 node=4631
+  at 9 group=Count1
+use scripts:script7102 as=subrosianShopScript_bombUpgrade node=4640
+use scripts:subrosianShopScript_emberSeeds node=4606
+use scripts:subrosianShopScript_buyItem as=subrosianShopScript_emberSeeds node=4624
+  at 5 node=4631
+  at 9 group=Count1
+use scripts:script7102 as=subrosianShopScript_emberSeeds node=4640
+use scripts:subrosianShopScript_gashaSeed node=4582
+  at 2 handler=market-purchase~${c}
+use scripts:subrosianShopScript_buyItem as=subrosianShopScript_gashaSeed node=4624
+  at 5 node=4631
+  at 9 group=Count1
+use scripts:script7102 as=subrosianShopScript_gashaSeed node=4640
+use scripts:subrosianShopScript_heartRefill node=4615
+use scripts:subrosianShopScript_buyItem as=subrosianShopScript_heartRefill node=4624
+  at 5 node=4631
+  at 9 group=Count1
+use scripts:script7102 as=subrosianShopScript_heartRefill node=4640
+use scripts:subrosianShopScript_membersCard node=4618
+use scripts:subrosianShopScript_buyItem as=subrosianShopScript_membersCard node=4624
+  at 5 node=4631
+  at 9 group=Count1
+use scripts:script7102 as=subrosianShopScript_membersCard node=4640
+use scripts:subrosianShopScript_oreChunks node=4621
+use scripts:subrosianShopScript_buyItem as=subrosianShopScript_oreChunks node=4624
+  at 5 node=4631
+  at 9 group=Count1
+use scripts:script7102 as=subrosianShopScript_oreChunks node=4640
+use scripts:subrosianShopScript_pegasusSeeds node=4612
+use scripts:subrosianShopScript_buyItem as=subrosianShopScript_pegasusSeeds node=4624
+  at 5 node=4631
+  at 9 group=Count1
+use scripts:script7102 as=subrosianShopScript_pegasusSeeds node=4640
+use scripts:subrosianShopScript_pieceOfHeart node=4586
+  at 2 handler=market-purchase~${c}
+use scripts:subrosianShopScript_buyItem as=subrosianShopScript_pieceOfHeart node=4624
+  at 5 node=4631
+  at 9 group=Count1
+use scripts:script7102 as=subrosianShopScript_pieceOfHeart node=4640
+use scripts:subrosianShopScript_ribbon node=4572
+  at 2 handler=market-purchase~${c}
+use scripts:subrosianShopScript_buyItem as=subrosianShopScript_ribbon node=4624
+  at 5 node=4631
+  at 9 group=Count1
+use scripts:script7102 as=subrosianShopScript_ribbon node=4640
+use scripts:subrosianShopScript_ring1 node=4590
+  at 2 handler=market-purchase~${c}
+use scripts:subrosianShopScript_buyItem as=subrosianShopScript_ring1 node=4624
+  at 5 node=4631
+  at 9 group=Count1
+use scripts:script7102 as=subrosianShopScript_ring1 node=4640
+use scripts:subrosianShopScript_ring2 node=4594
+  at 2 handler=market-purchase~${c}
+use scripts:subrosianShopScript_buyItem as=subrosianShopScript_ring2 node=4624
+  at 5 node=4631
+  at 9 group=Count1
+use scripts:script7102 as=subrosianShopScript_ring2 node=4640
+use scripts:subrosianShopScript_ring3 node=4598
+  at 2 handler=market-purchase~${c}
+use scripts:subrosianShopScript_buyItem as=subrosianShopScript_ring3 node=4624
+  at 5 node=4631
+  at 9 group=Count1
+use scripts:script7102 as=subrosianShopScript_ring3 node=4640
+use scripts:subrosianShopScript_ring4 node=4602
+  at 2 handler=market-purchase~${c}
+use scripts:subrosianShopScript_buyItem as=subrosianShopScript_ring4 node=4624
+  at 5 node=4631
+  at 9 group=Count1
+use scripts:script7102 as=subrosianShopScript_ring4 node=4640
+use scripts:subrosianShopScript_shield node=4609
+use scripts:subrosianShopScript_buyItem as=subrosianShopScript_shield node=4624
+  at 5 node=4631
+  at 9 group=Count1
+use scripts:script7102 as=subrosianShopScript_shield node=4640
+use scripts:sunkenCityBoyScript_text1 node=2343
+use scripts:sunkenCityBoyScript_text1_moblinsKeepDestroyed as=sunkenCityBoyScript_text1 node=2353
+use scripts:sunkenCityBoyScript_text2 node=2345
+use scripts:sunkenCityBoyScript_text2_moblinsKeepDestroyed as=sunkenCityBoyScript_text2 node=2347
+use scripts:sunkenCityBoyScript_text3 as=sunkenCityBoyScript_text2 node=2354
+use scripts:sunkenCityBoyScript_text3 node=2354
+use scripts:sunkenCityBoyScript_text4 node=2355
+use scripts:sunkenCityFickleGirlScript_text1 node=1593
+use scripts:sunkenCityFickleGirlScript_text2 node=1594
+use scripts:sunkenCityFickleGirlScript_text3 node=1600
+use scripts:tickTockScript node=1135
+use scripts:treasureHunterScript_text1 node=1088
+use scripts:treasureHunterScript_text2 node=1089
+use scripts:treasureHunterScript_text3 node=1090
+use scripts:treasureHunterScript_text4 node=1091
+use scripts:troupeScript_inHoronVillage node=2881
+use scripts:troyScript_beganSecret node=5867
+use scripts:troyScript_rejectedQuest as=troyScript_beganSecret node=5873
+use scripts:troyScript_acceptedQuest as=troyScript_beganSecret node=5876
+use scripts:troyScript_playGame as=troyScript_beganSecret node=5882
+use scripts:troyScript_beginningSecret node=5845
+  at 13 handler=@operands
+  at 14 node=5861
+use scripts:troyScript_beganSecret as=troyScript_beginningSecret skip=1 node=5868
+use scripts:troyScript_rejectedQuest as=troyScript_beginningSecret node=5873
+use scripts:troyScript_acceptedQuest as=troyScript_beginningSecret node=5876
+use scripts:troyScript_playGame as=troyScript_beginningSecret node=5882
+use scripts:troyScript_doneSecret node=5971
+use scripts:troyScript_generateReturnSecret as=troyScript_doneSecret node=5924
+use scripts:troyScript_doneBiggoronSecret as=troyScript_doneSecret node=5931
+use scripts:troyScript_gameBegun node=5895
+  at 10 handler=@operands
+  at 11 node=5908
+use scripts:troyScript_generateReturnSecret as=troyScript_gameBegun node=5924
+use scripts:troyScript_doneBiggoronSecret as=troyScript_gameBegun node=5931
+use scripts:troyScript_giveReward as=troyScript_gameBegun node=5934
+  at 0 handler=@operands
+  at 1 node=5937
+use scripts:troyScript_postGameEffects as=troyScript_gameBegun node=5943
+use scripts:troyScript_tookTooLong as=troyScript_gameBegun node=5960
+use scripts:troyScript_beganSecret as=troyScript_gameBegun skip=1 node=5868
+use scripts:troyScript_rejectedQuest as=troyScript_gameBegun node=5873
+use scripts:troyScript_acceptedQuest as=troyScript_gameBegun node=5876
+use scripts:troyScript_playGame as=troyScript_gameBegun node=5882
+use scripts:unluckySailorScript node=2471
+  at 24 node=2497
+use scripts:ZeldaBeingKidnappedScript node=5843
+use scripts2:ZeldaBeingKidnappedEvent_body as=ZeldaBeingKidnappedScript node=7649
+use scripts:zeldaNPCScript_ba_subid3 node=5811
+use scripts:zeldaNPCScript_bc_subid1 node=5817
+use scripts:zeldaNPCScript_faceLinkShowText as=zeldaNPCScript_bc_subid1 node=5818
+use scripts:zeldaNPCScript_bc_subid2 node=5825
+use scripts:zeldaNPCScript_faceLinkShowText as=zeldaNPCScript_bc_subid2 node=5818
+use scripts:zeldaNPCScript_bd_subid1 node=5827
+use scripts:zeldaNPCScript_faceLinkShowText as=zeldaNPCScript_bd_subid1 node=5818
+use scripts:zeldaNPCScript_bd_subid2 node=5829
+use scripts:zeldaNPCScript_faceLinkShowText as=zeldaNPCScript_bd_subid2 node=5818
+use scripts:zeldaNPCScript_be_subid1 node=5831
+use scripts:zeldaNPCScript_faceLinkShowText as=zeldaNPCScript_be_subid1 node=5818
+use scripts:zeldaNPCScript_be_subid2 node=5833
+use scripts:zeldaNPCScript_faceLinkShowText as=zeldaNPCScript_be_subid2 node=5818
+use scripts:zeldaScript_blessingBeforeFightingOnox node=2739
+use scripts:zeldaScript_healLinkIfNeeded node=2768
+use scripts:zeldaScript_withAnimalsHopefulText node=2738
+
+table opening/commands
+on checkabutton,initcollisions actor=Self
+on checkmemoryeq,writememory handler=cfd0
+on ormemory handler=@instruction
+on scriptjump host=BranchYield
+on setangleandanimation actor=Self host=SetAngle handler=-
+on setanimation style=Normal
+use scripts:troupeScript1
+use scripts:troupeScript2
+  at 5 host=Native
+use scripts:troupeScript3
+use scripts:troupeScript4
+use scripts:troupeScript_Impa
+use scripts:troupeScript_Din
+  at 4 animation=4e/5227e
+use scripts:troupeScript_startDanceScene
+  at 5 animation=4e/5227e
+use scripts2:dinScript_discoverLinkCollapsed_body
+  at 0 handler=LinkZ
+  at 3,12 style=Normal animation=a5/51d97
+use scripts:piratianScript_jump as=dinScript_discoverLinkCollapsed_body
+  at 5 handler=object:@hex1
+use scripts2:tornadoScript_startDestruction
+use scripts2:tornadoScript_endDestruction
+use scripts:dinImprisonedScript_setDinCoords
+use scripts2:dinImprisoned_OnoxExplainsMotive
+  at 4 animation=4f/522f3
+  at 6 animation=4f/522ee
+use scripts2:dinImprisoned_OnoxSaysComeIfYouDare
+  at 4 animation=4f/5237d
+  at 8 handler=XorSignal~@bit
+use scripts:dinImprisonedScript_OnoxSendsTempleDown
+use scripts:impaScript_afterOnoxTakesDin
+  at 5 after=SetAnimation:e4/51d97
+  at 7 after=SetAnimation:e4/51d87
+  at 13 handler=IsLinkedGame
+  at 18 after=SetAnimation:e4/51da7
+  at 22 after=SetAnimation:e4/51d5f
+  at 25 animation=e4/51d97
+
+table rod/commands
+on jumptable_objectbyte handler=@literal group=Count4
+on setcounter1 host=NativeYield handler=@instruction
+on xorcfc0bit handler=XorSignal~@bit
+use scripts:gettingRodOfSeasonsScript node=6403
+use scripts2:gettingRodOfSeasons_body as=gettingRodOfSeasonsScript node=7695
+  at 16 handler=@instruction
+  at 19 host=Gate handler=flagset~@operands
+use scripts:gettingRodOfSeasonsScript_setCounter1To32 node=6404
+use scripts:seasonsSpiritsScript_enteringTempleArea node=727
+use scripts2:seasonsSpirits_enteringTempleCutscene as=seasonsSpiritsScript_enteringTempleArea node=6488
+  at 0 host=NativeYield handler=StopIfRoomFlag40
+use scripts:seasonsSpiritsScript_spiritStatue node=729
+  at 5 actor=Self
+  at 44 group=Count3
+  at 45 node=777
+use scripts:seasonsSpiritsScript_seasonsGotten as=seasonsSpiritsScript_spiritStatue node=785
+  at 3 actor=Self
+use scripts:seasonsSpirits_postSeasonGetText as=seasonsSpiritsScript_spiritStatue node=802
+  at 3 node=809
+use scripts:seasonsSpirits_lastTextGameFinished as=seasonsSpiritsScript_spiritStatue node=818
+  at 1 node=823
+use scripts:seasonsSpirits_lastTextSaveZeldaText as=seasonsSpiritsScript_spiritStatue node=832
+use scripts:script4f80 as=seasonsSpiritsScript_spiritStatue node=837
+use scripts:script4f83 as=seasonsSpiritsScript_spiritStatue node=839
+use scripts:script4f86 as=seasonsSpiritsScript_spiritStatue node=841
+use scripts:script4f8d as=seasonsSpiritsScript_spiritStatue node=844
+use scripts:seasonsSpiritsScript_showIntroText as=seasonsSpiritsScript_spiritStatue node=846
+  at 1 node=851
+use scripts:seasonsSpiritsScript_imbueSeason as=seasonsSpiritsScript_spiritStatue node=860
+  at 1 node=865
+use scripts:seasonsSpiritsScript_winterTempleOrbBridge node=728
+use scripts2:seasonsSpirits_createBridgeOnOrbHit as=seasonsSpiritsScript_winterTempleOrbBridge node=6504
+  at 0 host=NativeYield handler=StopIfRoomFlag40
+  at 6 handler=@instruction
+  at 8 handler=settilehere~${a}

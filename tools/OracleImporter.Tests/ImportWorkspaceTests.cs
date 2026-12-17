@@ -6,34 +6,22 @@ internal static class ImportWorkspaceTests
 {
     public static void Run(string root)
     {
-        var workspace = new ImportWorkspace(root);
         var path = Path.Combine(root, "parallel.s");
         File.WriteAllText(path, ".ifdef ROM_AGES\n  .db $01\n.else\n  .db $02\n.endif\n");
-        Parallel.For(0, 100, i =>
+        Parallel.ForEach(new[] { "ROM_AGES", "ROM_SEASONS" }, game =>
         {
-            bool ages = i % 2 == 0;
-            var rows = workspace.Nodes(ages ? "ROM_AGES" : "ROM_SEASONS", "DATA_DIRECTIVES", path);
-            if (rows.Single().Operands.Single() != (ages ? "$01" : "$02") ||
-                rows.Single().LiteralBytes?.Single() != (ages ? 1 : 2))
+            var repository = new AssemblySourceRepository(root, [game]);
+            var rows = AssemblySourceQuery.Select(repository.Open(path), "DATA_DIRECTIVES", null, null)
+                .Where(node => node.IsActive).ToArray();
+            if (rows.Single().Operands.Single() != (game == "ROM_AGES" ? "$01" : "$02") ||
+                rows.Single().LiteralBytes?.Single() != (game == "ROM_AGES" ? 1 : 2))
                 throw new InvalidDataException("A configured node query leaked across games.");
+            repository.AssertReadOnce();
         });
-        if (!workspace.AssertReadOnce().StartsWith("2\t2\t", StringComparison.Ordinal))
-            throw new InvalidDataException("Expected one source read per symbol set.");
-
-        string target = Path.Combine(root, "overlap", "shared.bin");
-        workspace.Write(3, target, [3]);
-        workspace.Write(1, target, [1]);
-        workspace.WritePng(2, target, 1, 1, [0]);
-        workspace.WriteBatch(2, new() { [Path.Combine(root, "overlap", ".", "shared.bin")] = [2] });
-        if (!File.ReadAllBytes(target).SequenceEqual(new byte[] { 3 }))
-            throw new InvalidDataException("A late worker overwrote a later stage.");
-        workspace.Write(3, target, [4]);
-        if (!File.ReadAllBytes(target).SequenceEqual(new byte[] { 4 }))
-            throw new InvalidDataException("Writes within a stage must preserve execution order.");
 
         var symbols = Path.Combine(root, "compiled.sym");
         File.WriteAllLines(symbols, ["01:4000 body", "02:4020 body", "00:c000 wFlag", "01:4000 Body"]);
-        var table = workspace.ReadSymbols(symbols);
+        var table = ImportWorkspace.ReadSymbols(symbols);
         if (table["ambiguous:body"] is not 1 || table["bank:02:body"] is not 0x8020 ||
             table["Body"] is not 0x4000 || table["wFlag"] is not 0xc000)
             throw new InvalidDataException("Compiled labels lost case or bank identity.");

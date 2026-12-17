@@ -1,0 +1,2664 @@
+# Commands come from the active macros in scripts/*.s and the ROM. These rules select hosts.
+# table opens an output. global shares instruction indices across programs. escaped keeps legacy headings.
+# on selects defaults by macro name. It applies to one table or, before the first table, the whole game.
+# use selects a file and global label. skip and take count active commands within that label.
+# as aliases the program. label, line and node preserve the host's source locations.
+# at overrides zero-based command positions within the preceding use. after expands one macro into multiple host steps.
+# animation selects interaction OAM and animation symbols by suffix, with an optional frame limit.
+# handler formatters read source names or ROM operands. @hexN and @decN read byte N from the opcode.
+# A tilde represents a space. A dash clears an inherited setting.
+on addobjectbyte,asm15,settileat,settilehere,setzspeed host=Native
+on askforsecret,generatesecret,incstate,setsubstate,spawnitem host=NativeYield
+on checkpalettefadedone host=Gate handler=PaletteDone
+on createpuff host=NativeYield handler=CreatePuff
+on jumpifmemoryset host=YieldOnMiss
+on jumptable_memoryaddress host=JumpTableYield handler=@operands
+on setstate host=NativeYield handler=State:@hex1
+on showtextlowindex group=Text
+on turntofacelink host=Native handler=FaceLink
+
+table cutscenes/advance_shop_theft_commands
+use commonScripts:shopkeeperSubid2Script_stopLink
+  at 0 actor=Keeper
+  at 2 actor=Keeper animation=46/5a60c
+  at 3,7 actor=Keeper animation=46/5a5a6
+  at 5 actor=Keeper animation=46/5a653
+  at 6 actor=Keeper animation=46/5a468
+
+table cutscenes/black_tower_blocker_move_commands
+use scripts:villagerSubid02Script_part2
+  at 1 actor=Blocker
+  at 2 handler=BlockerDirection
+  at 3 actor=Blocker animation=96/5a653
+  at 5 actor=Blocker animation=96/5a5a6
+  at 6 handler=@helper
+
+table cutscenes/black_tower_blocker_talk_commands
+use scripts:villagerSubid02Script_part1
+  at 0,1 actor=Blocker
+use scripts:villagerFaceDownAfterTalkedTo as=villagerSubid02Script_part1
+  at 0 actor=Blocker
+  at 1 handler=@helper
+  at 4 actor=Blocker animation=96/5a60c
+
+table cutscenes/black_tower_confrontation_ambi
+on applyspeed actor=Actor
+use scripts:ambiSubid05Script
+  at 0,1,10 actor=Actor
+  at 2,9 handler=Bit:@bit
+  at 13,20 handler=Flicker
+  at 14 handler=Decrement
+  at 15,19 handler=Flag:@hex3
+  at 18 handler=Rise
+  at 22 host=NativeYield handler=Toggle:@bit
+
+table cutscenes/black_tower_confrontation_ralph
+on applyspeed,setspeed actor=Actor
+on scriptjump host=BranchYield
+on setanimation actor=Actor animation=37/5a40c
+on xorcfc0bit host=NativeYield handler=Toggle:@bit
+use scriptHelper:ralphSubid0cScript
+  at 0,10,30,38,50,56,59 actor=Actor
+  at 3 host=NativeYield handler=SpawnAmbi
+  at 7 animation=37/5a4aa
+  at 18,43 handler=pos style=WithoutPosition
+  at 21 handler=Jump
+  at 22 handler=Move
+  at 23 handler=Gravity
+  at 24,36 handler=Flag:@hex3
+  at 35 handler=Flash
+  at 40 handler=FadeIn
+  at 47 handler=Bit:@bit
+  at 48 host=NativeYield handler=ResetMusic
+  at 52 handler=FaceLink
+  at 53 style=Raw
+
+table cutscenes/black_tower_ending_ambi-farewell_commands
+use scripts:ambiSubid01Script_part2
+  at 0,3,8 handler=EndingSignal
+  at 1,6 handler=pos
+  at 4 handler=EndingJump
+
+table cutscenes/black_tower_ending_ambi_commands
+use scripts:ambiSubid01Script_part1
+  at 0,5,6,9 handler=EndingSignal
+  at 2,7 handler=pos
+
+table cutscenes/black_tower_ending_credits-ambi_commands
+use scripts:ambiSubid02Script
+  at 1 handler=FadeOut
+  at 3,8 handler=CreditsSignal
+  at 5 handler=FadeIn
+  at 6,7 actor=Actor
+
+table cutscenes/black_tower_ending_credits-dog_commands
+use scripts:horonDogCreditsScript
+  at 0,2,3,5,6 actor=Actor
+
+table cutscenes/black_tower_ending_credits-impa_commands
+use scripts:impaScript2
+  at 2 actor=Actor
+  at 3 actor=Actor animation=96/5a468
+  at 4 handler=JumpWait
+  at 5 handler=JumpState
+  at 6,9 handler=CreditsSignal
+  at 7 actor=Actor animation=4f/5a692
+  at 8 handler=AnimationParameter
+
+table cutscenes/black_tower_ending_credits-statue_commands
+use scripts:interaction6b_subid10Script
+  at 0,2,4 handler=CreditsSignal
+  at 1 actor=Actor animation=6b/5a3d5
+  at 5,6 actor=Actor
+
+table cutscenes/black_tower_ending_credits-worker1-end_commands
+use scripts:pickaxeWorkerSubid01Script_part3
+  at 0,5,6,7 actor=Actor
+  at 3 handler=CreditsSignal
+  at 9 handler=CreditsDone
+
+table cutscenes/black_tower_ending_credits-worker1-middle_commands
+on setangle actor=Actor
+use scriptHelper:pickaxeWorkerSubid01Script_part2
+  at 0,4,6,9,10,14 actor=Actor
+  at 1 actor=Actor animation=57/5a75b
+  at 2 handler=Priority:@priority
+  at 12,13 handler=CreditsSignal
+
+table cutscenes/black_tower_ending_credits-worker1-start_commands
+on setanimation actor=Actor animation=57/5a72b
+use scripts:pickaxeWorkerSubid01Script_part1
+  at 1 handler=AnimationDelay
+  at 2,4,5,10,11 actor=Actor
+  at 3,9 animation=57/5a73b
+  at 7,13 handler=RandomDelay
+
+table cutscenes/black_tower_ending_credits-worker2-end_commands
+use scripts:pickaxeWorkerSubid02Script_part3
+  at 0,3,4,5 actor=Actor
+
+table cutscenes/black_tower_ending_credits-worker2-middle_commands
+on setangle actor=Actor
+use scripts:pickaxeWorkerSubid02Script_part2
+  at 0,4,6,9,10 actor=Actor
+  at 1 actor=Actor animation=57/5a75b
+  at 2 handler=Priority:@priority
+  at 11 handler=CreditsSignal
+
+table cutscenes/black_tower_ending_credits-worker2-start_commands
+on setanimation actor=Actor animation=57/5a65b
+use scripts:pickaxeWorkerSubid02Script_part1
+  at 1 handler=AnimationDelay
+  at 2,4,5,10,11 actor=Actor
+  at 3,9 animation=57/5a73b
+  at 7,13 handler=RandomDelay
+
+table cutscenes/black_tower_ending_credits-zelda_commands
+use scriptHelper:zeldaSubid02Script_body
+  at 1,3 actor=Actor
+  at 2 actor=Actor animation=ad/5a653
+  at 5 actor=Actor animation=ab/5a71b
+  at 7 handler=CreditsDone
+
+table cutscenes/black_tower_ending_kidnap-boy_commands
+use scripts:boySubid0fScript
+  at 0,3 handler=Bit:@bit
+  at 2 handler=Exclamation
+  at 4,6,7 actor=Actor
+  at 5 actor=Actor animation=96/5a5a6
+
+table cutscenes/black_tower_ending_kidnap-impa_commands
+use scripts:impaScript8
+  at 0,3 handler=Bit:@bit
+  at 2 handler=Exclamation
+  at 4,6,7 actor=Actor
+  at 5 actor=Actor animation=96/5a653
+  at 8 host=NativeYield handler=Toggle:@bit
+
+table cutscenes/black_tower_ending_kidnap-zelda_commands
+on checkcfc0bit handler=Bit:@bit
+on setanimation actor=Actor
+use scripts:zeldaSubid09Script
+  at 1,15 handler=Exclamation
+  at 3 host=NativeYield handler=Toggle:@bit
+  at 5,6,7 actor=Actor
+  at 9 animation=ad/5a653
+  at 11 animation=ad/5a5a6
+  at 13 animation=ad/5a60c
+
+table cutscenes/black_tower_ending_lead-impa_commands
+use scripts:impaScript9
+  at 0,15 handler=EndingSignal
+  at 3,5 actor=Actor
+  at 6 actor=Actor animation=96/5a653
+  at 8 actor=Actor animation=96/5a60c
+  at 10 host=NativeBlock handler=Jump@end
+  at 12 handler=FaceLinkUp
+  at 14 handler=KidnapText
+
+table cutscenes/black_tower_ending_listening-boy_commands
+use scripts:boySubid00Script
+  at 0,1 actor=Actor
+  at 2 handler=AudienceFaceLink
+  at 3 host=Native handler=AudienceBit:@dec3
+  at 6 actor=Actor animation=96/5a468
+
+table cutscenes/black_tower_ending_listening-rabbit_commands
+use scripts:rabbitScript_listeningToNayruGameStart
+  at 0,1 actor=Actor
+  at 2 handler=AudienceFaceLink
+  at 3 host=Native handler=AudienceBit:@dec3
+  at 6 actor=Actor animation=96/5a468
+
+table cutscenes/black_tower_ending_prerites-nayru_commands
+use scriptHelper:nayruScript11
+  at 2 actor=Actor animation=96/5a5a6
+  at 4 handler=FaceLinkLeft
+  at 10 handler=EndingSignal
+
+table cutscenes/black_tower_ending_restored-boy_commands
+use scripts:boySubid0cScript
+  at 0,4 actor=Actor
+  at 1 actor=Actor animation=96/5a5a6
+  at 3,6 actor=Actor animation=96/5a653
+  at 8 handler=Throw:@dec3
+
+table cutscenes/black_tower_ending_restored-father_commands global
+use scripts:villagerSubid0bScript
+  at 0 handler=RestorationSignal
+  at 2,7,8,9,11 actor=Actor
+  at 3 actor=Actor animation=96/5a653
+  at 4 handler=Accessory
+  at 6 actor=Actor animation=bf/5a663
+  at 12 handler=Ball
+use scripts:villagerSubid09Script
+  at 1 actor=Actor animation=96/5a5a6
+use scripts:villagerThrowBallAnimation as=villagerSubid09Script
+  at 0 handler=Throw:@dec3
+
+table cutscenes/black_tower_ending_restored-rabbit_commands
+use scripts:rabbitSubid4Script
+  at 1 actor=Actor animation=96/5a60c
+  at 3 actor=Actor animation=96/5a653
+
+table cutscenes/black_tower_ending_reunion-impa_commands
+on setanimation actor=Actor
+use scripts:impaScript3
+  at 0,13 handler=CreditsSignal
+  at 1 actor=Actor
+  at 2,8 actor=Actor animation=96/5a653
+  at 3 animation=96/5a60c
+  at 5 actor=Actor animation=96/5a60c
+  at 6 animation=96/5a653
+  at 9 animation=96/5a468
+  at 11 handler=pos
+
+table cutscenes/black_tower_ending_reunion-zelda_commands
+use scriptHelper:zeldaSubid01Script_body
+  at 0 handler=Hide
+  at 1,3,6,13 handler=CreditsSignal
+  at 2 handler=Reveal
+  at 4 actor=Actor animation=ad/5a653
+  at 7 handler=pos
+  at 9 actor=Actor animation=ad/5a56d
+  at 10,11,12 actor=Actor
+
+table cutscenes/black_tower_guard_aftermath escaped
+use scriptHelper:hardhatWorkerSubid02Script as=hardhatWorkerSubid02Script:aftermath skip=12 take=15
+  at 1 handler=TurnToFaceLink
+  at 2 handler=palette-fade-done
+  at 5 handler=MoveLinkAway
+  at 6,10 actor=Guard host=RelativeField
+  at 8 actor=Guard
+  at 9 actor=Guard animation=96/5a5a6
+  at 13 handler=SimulatedInput
+  at 14 after=End
+
+table cutscenes/black_tower_guard_first escaped
+use scriptHelper:hardhatWorkerSubid02Script as=hardhatWorkerSubid02Script:first skip=4 take=8
+  at 4 handler=StoreLink
+  at 5 handler=CutsceneStage
+  at 6 handler=CutsceneTrigger
+
+table cutscenes/black_tower_patrol_commands global
+on asm15 handler=@helper:@hex3
+on scriptjump host=BranchYield
+use scriptHelper:hardhatWorkerSubid03Script
+  at 0,1 handler=@operands
+  at 2 actor=Patrol
+  at 3 host=JumpTableYield handler=PatrolPattern group=Count5
+use scripts:hardhatWorkerFunc_patrol
+  at 0 handler=PatrolPressedA
+  at 1,9,12 handler=@helper
+  at 2 handler=PatrolZeroFlag
+  at 3 handler=@operands
+  at 4,14 host=Default
+  at 8 actor=Patrol host=RelativeField
+
+table cutscenes/black_tower_possession_ghost
+use scripts:ghostVeranSubid1Script
+  at 0 handler=BossShutters
+  at 2 handler=pos style=WithoutPosition
+  at 4 actor=Actor
+  at 5 host=NativeYield handler=ToggleGhost
+
+table cutscenes/black_tower_possession_intro
+use scripts:ambiSubid06Script
+  at 1 handler=GhostSignal
+  at 2 host=NativeYield handler=SpawnBoss
+
+table cutscenes/black_tower_possession_rescue
+use scripts:ambiSubid07Script
+  at 3 host=Native handler=LinkAmbiState
+  at 4 actor=Actor
+  at 5 actor=Actor animation=4d/5a60c
+  at 6 host=NativeYield handler=SpawnGhost
+
+table cutscenes/bomb_upgrade_fairy_commands escaped
+on asm15 handler=@operands
+on writememory handler=@first
+use scriptHelper:bombUpgradeFairyScript_body as=bomb-upgrade-fairy
+  at 2 group=Count3
+  at 15,47 host=PlaySound handler=-
+
+table cutscenes/carpenter_commands escaped
+on asm15 handler=BuildColumn:@hex3
+on checkabutton,makeabuttonsensitive,setspeed actor=Carpenter
+on checkmemoryeq,jumpifmemoryeq,writememory handler=SearchState
+on jumpifobjectbyteeq handler=Returned
+on movedown,setanimation actor=Carpenter animation=96/5a60c
+on moveleft actor=Carpenter animation=96/5a653
+on moveright actor=Carpenter animation=96/5a5a6
+on moveup actor=Carpenter animation=96/5a468
+on setzspeed handler=Jump
+use scriptHelper:carpenter_subid00Script_body as=carpenter label=carpenter_subid00Script_body
+  at 1 animation=9a/5a71b
+  at 3 animation=9a/5a3e4
+  at 4 handler=Global:@dec1
+use scripts:carpenter_subid02Script as=carpenter label=carpenter_subid02Script
+use scripts:carpenter_subid03Script as=carpenter label=carpenter_subid03Script
+use scripts:carpenter_subid04Script as=carpenter label=carpenter_subid04Script
+use scripts:carpenter_convincedToReturn as=carpenter
+  at 2 animation=96/5a653
+  at 3 actor=Carpenter
+use scripts:carpenter_subid05Script as=carpenter
+  at 5,13 animation=9a/5a71b
+  at 7 animation=9a/5a3e4
+  at 17 actor=Carpenter host=SetAngle
+  at 18 actor=Carpenter
+use scripts:carpenter_subid06Script as=carpenter
+  at 18 animation=96/5a653
+use scripts:carpenter_subid07Script as=carpenter
+use scripts:carpenter_subid08Script as=carpenter
+  at 14 host=Native handler=EnableMenu
+use scripts:carpenter_jumpOnCutsceneStart as=carpenter
+use scripts:carpenter_followBridgeProgress as=carpenter
+use scripts:carpenter_jump_nosound as=carpenter
+use scripts:carpenter_jump as=carpenter
+use scripts:carpenter_talkedWhileWithBoss as=carpenter
+
+table cutscenes/cheval_commands
+use scripts:cheval_subid00Script
+  at 0,1,3,7 actor=Cheval
+  at 2 handler=HasChevalRope
+  at 5,9 host=GlobalFlag
+
+table cutscenes/clean_seas_zora_0c
+on setanimation actor=Zora
+use scripts:zoraSubid0cScript
+  at 1 animation=ab/5a653
+  at 3 animation=ab/5a5a6
+  at 5,8 handler=@helper
+  at 6 animation=ab/5a60c
+  at 10 actor=Zora animation=ab/5a60c
+  at 11 actor=Zora animation=ab/5a5a6
+use scripts:zoraScript_end as=zoraSubid0cScript
+  at 1 host=NativeYield handler=ToggleSignal
+
+table cutscenes/clean_seas_zora_0d global
+on setanimation actor=Zora
+use scripts:zoraSubid0dScript
+  at 1 animation=ab/5a5a6
+  at 3 animation=ab/5a653
+  at 5,8 handler=@helper
+  at 6 animation=ab/5a60c
+  at 10 actor=Zora animation=ab/5a468
+  at 11 actor=Zora animation=ab/5a653
+use scripts:zoraScript_end
+  at 1 host=NativeYield handler=ToggleSignal
+
+table cutscenes/comedian_commands
+on asm15 handler=@operands
+use scriptHelper:comedianScript
+  at 3 actor=Comedian animation=39/5a653
+  at 6 actor=Comedian animation=65/5a653
+  at 7,8 actor=Comedian
+  at 11 host=JumpTable handler=ComedianProgress group=Count3
+
+table cutscenes/companion_forest_08
+use scriptHelper:companionScript_subid08Script_body
+  at 1,7,8 handler=@first
+  at 2,4 style=Raw
+  at 10 host=Native handler=ScrambleForest
+use scriptHelper:script15_6e71 as=companionScript_subid08Script_body
+
+table cutscenes/companion_forest_09
+use scriptHelper:companionScript_subid09Script_body
+  at 0,7 handler=@first
+  at 3 handler=NoticeLink
+  at 6 handler=SpawnRescueFairy
+  at 9 host=BranchYield
+  at 12 handler=WarpOut
+
+table cutscenes/companion_forest_0a
+use scriptHelper:companionScript_subid0aScript_body
+  at 10,11,18,20 handler=@first
+  at 13 host=BranchYield
+  at 15 host=NativeYield handler=GiveFlute
+
+table cutscenes/companion_forest_0b
+use scriptHelper:companionScript_subid0bScript_body
+  at 0,2,3 handler=@first
+
+table cutscenes/crown_dungeon_commands
+use scripts:miscPuzzles_crownDungeonOpeningScript
+  at 0 host=NativeYield handler=KeyholeSignal
+  at 3 handler=Frame1
+  at 5 handler=Frame2
+  at 7 handler=Frame3
+  at 9 handler=OpenDoor
+use scripts:miscPuzzles_justOpenedKeyDoor as=miscPuzzles_crownDungeonOpeningScript
+
+table cutscenes/defeated_moblin_commands
+on applyspeed,setanimation,setspeed actor=Actor
+on asm15 handler=Direction@dec3
+on checkmemoryeq handler=MoblinSignal
+use scripts:kingMoblinDefeated_kingScript
+  at 1 handler=pos style=WithoutPosition
+  at 3 handler=MoblinSignal
+  at 4 animation=72/5ab27
+use scripts:kingMoblinMoveDown as=kingMoblinDefeated_kingScript
+use scripts:kingMoblinDefeated_helperMoblinScript as=kingMoblinDefeated_kingScript
+  at 1 animation=72/5ab37
+use scripts:kingMoblinDefeated_goron0 as=kingMoblinDefeated_kingScript
+use scripts:kingMoblinDefeated_goron1 as=kingMoblinDefeated_kingScript
+use scripts:kingMoblinDefeated_goron2 as=kingMoblinDefeated_kingScript
+  at 7 animation=96/5a468
+use scripts:kingMoblinDefeated_goron3 as=kingMoblinDefeated_kingScript
+  at 10 handler=MoblinSignal
+  at 13 handler=RemoteMaku
+
+table cutscenes/deku_forest_palace_ambi_commands
+use scripts:ambiSubid00Script
+  at 0,7,10,14 handler=CutsceneSignal
+  at 2,6 handler=pos style=WithoutPosition
+  at 4 actor=Ambi animation=4d/5a653
+  at 9 actor=Ambi animation=4d/5a60c
+  at 12 actor=Ambi
+  at 13 actor=Ambi animation=4d/5a468
+
+table cutscenes/deku_forest_palace_corridor_commands
+use scripts:soldierSubid05Script
+  at 0 actor=CorridorGuard animation=40/5a468
+
+table cutscenes/deku_forest_palace_entrance_commands
+use scriptHelper:soldierSubid02Script skip=4 take=2
+  at 1 handler=ForceLinkUp
+use scriptHelper:soldierSubid02Script skip=7 take=6
+  at 4 actor=EntranceGuard animation=40/5a468
+  at 5 actor=EntranceGuard
+use scriptHelper:soldierSubid02Script skip=16 label=@escortCutscene
+  at 0,2,3,4 actor=EntranceGuard
+  at 1 handler=StartEntranceInput
+
+table cutscenes/deku_forest_palace_escort_guard_commands
+on setanimation,setspeed actor=EscortGuard
+on showtext handler=pos style=WithoutPosition
+use scripts:soldierSubid06Script
+  at 1,20 actor=EscortGuard animation=40/5a468
+  at 3 actor=EscortGuard animation=40/5a5a6
+  at 5,27 animation=40/5a653
+  at 11,33 actor=EscortGuard animation=40/5a653
+  at 13,38 animation=40/5a60c
+  at 15 handler=MysterySeeds
+  at 16 handler=GiveMysterySeeds
+  at 18,34 animation=40/5a468
+  at 25,26,28,29 actor=EscortGuard
+  at 30,31,46 handler=CutsceneSignal
+  at 42 handler=ScrollMode
+  at 43 handler=StartExitInput
+  at 44 host=Native handler=EnableAllObjects
+  at 45 actor=EscortGuard animation=40/5a60c
+
+table cutscenes/deku_forest_palace_exit_guard_commands
+use scripts:soldierSubid07Script
+  at 1 handler=pos style=WithoutPosition
+  at 3 handler=SimulatedInput
+  at 4 handler=UpdateMinimap
+  at 6 host=Native handler=BecomeGenericGuard after=End
+
+table cutscenes/deku_forest_palace_nayru_commands
+on movedown actor=Nayru animation=96/5a60c
+on showtext handler=pos style=WithoutPosition
+use scriptHelper:nayruScript01 take=26
+  at 0,20,21 handler=CutsceneSignal
+  at 3 handler=ShowNayru
+  at 4 actor=Nayru
+  at 11 actor=Nayru animation=96/5a5a6
+  at 15 actor=Nayru animation=96/5a653
+  at 19 style=RawWithoutPosition
+  at 23 actor=Nayru animation=36/5a8da
+  at 25 host=NativeBlock handler=FadeOutBlack
+use scriptHelper:nayruScript01 skip=27
+  at 0 handler=TextboxFlags
+
+table cutscenes/deku_forest_palace_reward_guard_commands
+on movedown actor=RewardGuard animation=40/5a60c
+on moveup actor=RewardGuard animation=40/5a468
+on setanimation,setspeed actor=RewardGuard
+on showtext handler=pos style=WithoutPosition
+use scripts:soldierSubid04Script
+  at 0,41,42,54 handler=CutsceneSignal
+  at 1,20 animation=40/5a5a6
+  at 6,49 actor=RewardGuard animation=40/5a5a6
+  at 12 actor=RewardGuard animation=40/5a653
+  at 21 handler=ForceLinkLeft
+  at 24,25,27,28 actor=RewardGuard
+  at 33 handler=ForceLinkUp
+  at 37 animation=40/5a60c
+
+table cutscenes/deku_forest_soldier_commands
+use scriptHelper:soldierSubid0aScript
+  at 0 handler=PlayerY
+  at 1 handler=ObjectSetVisible82
+  at 2 handler=DropLinkHeldItem
+  at 3 handler=DisabledObjects
+  at 6,13 actor=Soldier
+  at 7 actor=Soldier animation=40/5a5a6
+  at 9,14 actor=Soldier animation=40/5a468
+  at 11 handler=CreateExclamationMark
+
+table cutscenes/depressed_boy_commands
+use scriptHelper:boySubid07Script
+  at 0,4 actor=DepressedBoy
+  at 1 handler=MenuDisabled
+  at 2 handler=DarkenRoomLightly
+  at 3 handler=PaletteFade
+  at 15,19 actor=DepressedBoy host=RelativeField
+  at 16 handler=MoveLinkToFunnyJokePosition
+  at 18 handler=LinkObjectId
+  at 20 handler=SetLinkNormalDown
+  at 24 handler=AdvanceFunnyJokeDance
+  at 25 handler=DanceComplete
+  at 27 handler=RestartSound
+  at 30 host=Native handler=SetLinkGetItemTwoHand
+  at 32 handler=SetLinkNormalUp
+  at 38 host=Native handler=ResetMusic
+
+table cutscenes/dimitri_departure_commands
+use scripts:companionScript_subid06Script
+  at 0 handler=LinkObject
+  at 1 handler=LinkInAir
+  at 2 handler=SimulatedInput
+  at 3 host=Native handler=DisableMenu
+  at 7 handler=CompanionVar03
+  at 8 handler=ScreenTransitions
+
+table cutscenes/dimitri_rescue_commands
+use scriptHelper:companionScript_subid07Script_body
+  at 0,6 handler=DimitriMask:@hex3
+  at 1 handler=CompanionMask:@hex3
+  at 2,14 host=BranchYield
+  at 3,7 handler=pos
+  at 4,20 host=Native handler=OrDimitri:@hex3
+  at 5,8 handler=CompanionButton
+  at 10 host=Entry
+  at 12 handler=AnimalCompanion
+  at 16 host=Native handler=ForceMount
+  at 18 host=Predicate handler=LinkMounted
+
+table cutscenes/dumbbell_man_commands
+on scriptjump host=BranchYield
+on setanimation actor=DumbbellMan
+use scriptHelper:dumbbellManScript
+  at 1 animation=51/5a5c6
+  at 3,37 animation=51/5a614
+  at 4,5 actor=DumbbellMan
+
+table cutscenes/dungeon_scripts
+on checknoenemies host=Gate handler=NoEnemies
+on setcoords actor=DungeonScript
+on writememory handler=@first
+use dungeonScripts:spiritsGraveScript_spawnBracelet
+  at 1 handler=SpawnBracelet
+use dungeonScripts:dungeonScript_minibossDeath
+  at 4 host=NativeYield handler=SpawnMinibossPortal
+use dungeonScripts:enableLinkAndMenu as=dungeonScript_minibossDeath
+use dungeonScripts:dungeonScript_bossDeath
+use dungeonScripts:spawnHeartContainer as=dungeonScript_bossDeath
+  at 0 handler=SpawnHeartContainer
+use dungeonScripts:enableLinkAndMenu as=dungeonScript_bossDeath
+use dungeonScripts:wingDungeonScript_bossDeath
+  at 5,8 handler=WriteWingStair
+use dungeonScripts:spawnHeartContainer as=wingDungeonScript_bossDeath
+  at 0 handler=SpawnHeartContainer
+use dungeonScripts:enableLinkAndMenu as=wingDungeonScript_bossDeath
+
+table cutscenes/enemy_clear_chest_commands
+use commonScripts:createChestWhenNoEnemiesScript
+  at 1 actor=Chest
+  at 2 host=Gate handler=NoEnemies
+  at 6 handler=WriteChest
+  at 7 handler=IncState
+
+table cutscenes/enemy_small_key_commands
+use commonScripts:dropSmallKeyWhenNoEnemiesScript
+  at 1 host=Gate handler=NoEnemies
+  at 2 handler=SpawnSmallKey
+
+table cutscenes/enter_past_commands
+on setspeed actor=Villager
+use scripts:villagerSubid0dScript skip=1
+  at 4 actor=Villager host=Jump
+  at 9,11 actor=Villager animation=96/5a60c
+  at 10 actor=Villager animation=96/5a5a6
+  at 13,15 actor=Villager
+
+table cutscenes/fairies_woods_exit_commands
+use scriptHelper:fairyHidingMinigame_subid02Script
+  at 0,1 actor=FairyExit
+  at 2 actor=FairyExit host=NativeBlock handler=WaitForExitCollision
+  at 5 handler=MoveLinkBackLeft
+
+table cutscenes/fairies_woods_intro_commands
+on asm15 handler=SpawnForestFairy:@dec3
+use scriptHelper:fairyHidingMinigame_subid00Script take=14
+  at 5 handler=FairySignal
+use scriptHelper:fairyHidingMinigame_subid00Script skip=15
+  at 0,1 handler=FairySignal
+
+table cutscenes/fairies_woods_reveal_commands
+use scriptHelper:fairyHidingMinigame_subid01Script
+  at 0,3,4 handler=FairySignal
+  at 2 handler=ShowFairyFoundText
+
+table cutscenes/family_npc_scripts
+on asm15 handler=@instruction
+on checkabutton,initcollisions actor=Family
+on jumpifobjectbyteeq handler=@first
+on jumptable_memoryaddress group=Count2
+on jumptable_objectbyte host=JumpTableYield handler=@operands group=Count4
+on rungenericnpclowindex actor=Family group=Text after=EnterNpc
+use scripts:bipinScript0
+  at 0,1 actor=Family
+  at 3 handler=@first
+use scripts:bipinScript1
+  at 3 actor=Family animation=28/5a470
+use scripts:bipinSayRandomTip as=bipinScript1
+  at 0,1 actor=Family
+  at 2 handler=@addText
+  at 4 actor=Family animation=28/5a5ae
+use scripts:bipinScript2
+use scripts:blossomScript0
+use scripts:blossomScript1
+  at 9 group=Count4
+use scripts:blossomScript2
+use scripts:script4e08 as=blossomScript2
+use scripts:blossomScript3
+use scripts:blossomScript4
+use scripts:blossomScript5
+use scripts:blossomScript6
+  at 2 group=Count3
+  at 37,46,55 host=Native handler=@instruction
+use scripts:blossomScript7
+use scripts:blossomScript8
+use scripts:blossomScript9
+use scripts:childScript_stage4_hyperactive
+use scripts:childScript_stage4_shy
+use scripts:childScript_stage4_curious
+use scripts:childScript_stage5_hyperactive
+use scripts:childScript_stage5_shy
+use scripts:childScript_stage5_curious
+use scripts:childScript_stage6_hyperactive
+use scripts:childScript_stage6_shy
+use scripts:childScript_stage6_curious
+use scripts:childScript_stage7_slacker
+use scripts:childScript_stage7_warrior
+use scripts:childScript_stage7_arborist
+use scripts:childScript_stage7_singer
+use scripts:childScript_stage8_slacker
+  at 9 group=Count4
+use scripts:childScript_stage8_warrior
+use scripts:childScript_stage8_arborist
+use scripts:childScript_stage8_singer
+use scripts:childScript_stage9_slacker
+  at 8 group=Count4
+use scripts:childScript_stage9_warrior
+  at 10 group=Count4
+use scripts:childScript_stage9_arborist
+  at 8,9 actor=Family
+  at 10 handler=@addText
+use scripts:childScript_stage9_singer
+
+table cutscenes/farore_memory
+use commonScripts:faroresMemoryScript node=92
+  at 0,2 actor=Book
+  at 8 handler=@operands
+
+table cutscenes/farore_scripts
+on asm15 handler=@operands
+on checkabutton actor=Farore
+on showtextlowindex handler=pos
+use commonScripts:faroreLinked node=38
+  at 0 actor=Farore
+  at 8 handler=@first
+  at 13 handler=AskAnySecret
+  at 15 host=JumpTable handler=@operands group=Count6
+  at 16 node=60
+  at 19 handler=cfc0bit@bit
+  at 20 host=NativeYield handler=ClearCfc0Bit@bit
+use commonScripts:faroreUnlinked node=8
+  at 0 handler=@first
+  at 1 actor=Farore group=Text after=EnterNpc
+  at 2 actor=Farore
+  at 15 handler=AskAnySecret
+  at 17 host=JumpTable handler=@operands group=Count6
+  at 18 node=32
+
+table cutscenes/forest_fairy_secret_commands
+on scriptjump host=BranchYield
+use scripts:forestFairyScript_heartContainerSecret
+  at 0,1,2 actor=ForestFairy
+  at 4 handler=Global:@dec1
+  at 10 handler=AskSecret
+  at 12 handler=SecretResult
+  at 20,24 host=Native handler=GenerateSecret
+
+table cutscenes/game_complete_dialog_commands
+use commonScripts:gameCompleteDialogScript
+  at 1,8 handler=pos
+  at 3 handler=MarkGameComplete
+  at 4 handler=SaveFile
+  at 10 handler=CompleteDialogDone
+
+table cutscenes/goron_cave_commands global
+on applyspeed actor=Goron host=NativeBlock handler=ApplySpeed
+on asm15 handler=@helper
+on checkabutton,initcollisions,setcoords actor=Goron
+on jumpifglobalflagset,jumpifmemoryeq,jumpifobjectbyteeq,writememory handler=@first
+on jumpifitemobtained handler=Treasure:@hex1
+on jumpifmemoryset handler=@pair
+on jumptable_memoryaddress group=Count3
+on resetmusic host=NativeYield handler=ResetMusic
+on setangle host=NativeYield handler=Angle:@hex1
+on setanimation actor=Goron animation=96/5a653
+on setspeed host=NativeYield handler=Speed:@hex1
+on spawninteraction host=NativeYield handler=Spawn:@operands
+on writeobjectbyte host=NativeYield handler=Write:@operands
+use scripts:shootingGallery_fadeIntoGameWithSword
+  at 1,4,8 handler=@operands
+  at 6 handler=@call
+use scripts:shootingGallery_beginGame
+  at 4 host=NativeYield handler=EnableAllObjects
+use scripts:shootingGalleryScript_goronNpc
+  at 0,1 actor=Goron
+  at 27 handler=@call
+  at 34 handler=@operands
+use scripts:shootingGalleryScript_goronElderNpc
+  at 12 handler=AskElderSecret
+  at 28 handler=GenerateElderSecret
+  at 44,47,51 handler=@operands
+  at 49 handler=@call
+use scripts:shootingGalleryScript_goronElderNpc_gameDone take=21
+  at 2,7,10 handler=@operands
+  at 5,14 handler=@call
+use scripts:shootingGalleryScript_goronElderNpc_gameDone skip=37
+  at 5 handler=GenerateElderSecret
+use scriptHelper:shootingGalleryScript_goronNpc_gameDone
+  at 2,4,5,6,7,8,10,15,23,25,27,29,48 handler=@operands
+  at 18,22,32,37,41,45 host=BranchYield
+use scripts:goron_subid00Script
+  at 0,1 actor=Goron
+use scripts:goron_subid00_npcLoop
+  at 7,11,18,24,30,33,38,43 handler=@call
+  at 41 animation=37/5a40c
+  at 45 animation=96/5a60c
+use scripts:goronDance_begin
+  at 11,15,26 handler=@call
+  at 17,19,22,24 handler=@operands
+use scripts:goronDance_setDifficultyFromSelectedOption
+  at 5,8,11,14 handler=@call
+use scripts:goronDanceFunc_checkLinkHasEnoughRupees
+  at 2,4 handler=@call
+use scripts:goronDanceFunc_takeRupeesFromLink
+  at 2,4 handler=@operands
+use scripts:goronDanceScript_failedRound
+  at 2 group=Count4
+  at 3,6,10,12,15,22,29,31 handler=@call
+  at 27 handler=@operands
+use scripts:goronDanceScript_givePrize
+  at 7,11,27,32,36 handler=@call
+use scripts:goronDance_giveRewardForImperfectGame
+  at 0 group=Count4
+  at 3,6 handler=@call
+use scripts:goronDance_giveRewardForPerfectGame
+  at 0 group=Count4
+  at 5 handler=@call
+use scripts:goron_subid01Script
+  at 4 host=JumpTableYield handler=@operands group=Count7
+  at 5,7,9,11,13,15,17 handler=@call
+use scripts:goron_subid03Script
+  at 3,5,7 handler=@operands
+  at 10 actor=Goron host=NativeBlock handler=MoveLeft
+  at 11 animation=96/5a468
+  at 13,15 handler=pos style=WithoutPosition
+  at 17 actor=Goron host=NativeBlock handler=MoveRight
+use scripts:goron_subid04Script
+  at 0 handler=@call
+use scripts:goron_moveBackAndForth
+use scripts:goron_moveBackAndForthLoop
+  at 3 handler=@operands
+use scripts:goron_subid05Script_A
+  at 0 handler=@call
+use scripts:goron_subid05Script_B
+  at 0 handler=@call
+use scripts:goron_chooseNappingLoop
+use scripts:goron_beginNappingLoop
+  at 0 handler=@call
+use scripts:goron_nappingLoop
+use scripts:goron_beginNotNappingLoop
+use scripts:goron_notNappingLoop
+use scripts:goron_subid06Script_A
+  at 0,4,23,29 handler=@call
+use scripts:goron_subid06Script_B
+  at 0,4,17,30,55,60 handler=@call
+  at 19,25,44,50,71,84 handler=@operands
+  at 23 animation=96/5a5a6
+  at 48 animation=96/5a468
+use scripts:goron_subid07Script
+  at 7 handler=@call
+use scripts:goron_subid07_pressedAFromNappingLoop
+  at 8,11,15,18 handler=@call
+  at 19 animation=96/5a5a6
+use scripts:goron_subid08Script
+use scripts:goron_subid08_pressedAFromNappingLoop
+  at 0 host=BranchYield
+use scripts:goron_subid09Script_A
+  at 13 handler=@call
+  at 19,26,30,37 handler=@operands
+  at 44 host=NativeYield handler=EnableAllObjects
+use scripts:goron_subid09Script_B
+  at 19,52,55,63 handler=@call
+  at 26,28,33 handler=@operands
+  at 49 group=Count5
+use scripts:goron_subid0aScript
+use scripts:goron_subid0a_pressedAFromNappingLoop
+  at 7 host=JumpTableYield handler=@operands group=Count3
+  at 17 handler=@operands
+use scripts:goron_enableInputAndResumeNappingLoop
+use scripts:goron_subid0bScript
+use scripts:goron_subid0b_pressedAFromNappingLoop
+  at 3,6,8,11,15,18,20,23,27,30,33,37,41,93,97 handler=pos style=WithoutPosition
+  at 13,29,43,46,53,104 handler=@operands
+  at 25,49,72,86,101 handler=@call
+use scripts:goron_bigBang_loadNormalRoomLayout
+  at 1,4,6,13 handler=@operands
+  at 7 handler=@call
+use scripts:goron_bigBang_loadMinigameLayout
+  at 0 actor=Goron
+use scripts:goron_bigBang_givePrize
+  at 0 group=Count6
+  at 3,6 handler=@call
+use scripts:goron_subid0cScript
+use scripts:goron_subid0dScript
+use scripts:goron_subid0d_pressedAFromMoveBackAndForthLoop
+use scripts:goron_subid0eScript
+use scripts:goron_subid0e_pressedAFromNappingLoop
+use scripts:goron_subid10Script
+use scriptHelper:goron_subid08_pressedAScript
+  at 4,7,9,12,17,20,27,29,34,36,39,42,46,48,50,53,57,59 handler=@operands
+  at 15 animation=96/5a60c
+  at 32,45,52 host=BranchYield
+use scriptHelper:troySubid0Script
+  at 14,20,23,29,38,43,52 host=BranchYield
+  at 15 handler=AskTroySecret
+  at 40 handler=@operands
+  at 49 handler=GenerateTroySecret
+use scriptHelper:goronElderScript_subid00_body
+  at 1,5,9,12 handler=@operands
+  at 7,14 handler=@first
+  at 10 handler=pos style=WithoutPosition
+  at 24,27 host=BranchYield
+use scriptHelper:goronElderScript_subid01_body
+  at 1 handler=@operands
+  at 6 host=BranchYield
+use commonScripts:stubScript line=1
+  at 0 host=NativeYield handler=Delete
+use commonScripts:stubScript as=unsupported-subid label=program line=1
+  at 0 host=NativeYield handler=UnsupportedSubid
+
+table cutscenes/graveyard_gate_commands
+use scripts:interactiondcSubid01Script
+  at 0 host=NativeYield handler=KeyholeSignal
+  at 3 handler=RemoveGateTiles1
+  at 5 handler=RemoveGateTiles2
+
+table cutscenes/hardhat_shovel_commands
+use scripts:hardhatWorkerSubid00Script
+  at 0,1 actor=Hardhat
+  at 3 handler=@helper
+  at 4 host=JumpTable handler=HardhatVar03 group=Count2
+  at 13 actor=Hardhat animation=bf/5a61c
+
+table cutscenes/harp_of_ages_commands
+on writememory handler=TextboxFlags
+use scriptHelper:nayruScript07 take=17
+  at 4 actor=Nayru animation=36/5a8e8
+  at 5,12 actor=Nayru host=RelativeField
+  at 6 host=PlaySound
+  at 8,10 host=Native handler=ToggleNayruAnimation
+  at 11 actor=Nayru animation=96/5a60c
+  at 16 host=HarpSong handler=PlayHarpSong group=HarpSong
+use scriptHelper:nayruScript07 skip=18
+
+table cutscenes/impa_help_commands
+native interaction6b_subid00
+
+table cutscenes/impa_intro_commands
+use scripts:impaScript0
+  at 0 handler=@first
+  at 4 actor=Impa
+  at 5 actor=Impa animation=96/5a60c
+
+table cutscenes/impa_stone_postpush_commands
+on setspeed actor=Impa
+use scriptHelper:impaScript_rockJustMoved
+  at 1 handler=@first
+  at 2,4 actor=Impa
+  at 7,9,11,14 label=++[1]
+  at 8,10 actor=Impa label=++[1]
+  at 12 handler=@first label=++[1]
+  at 13 actor=Impa animation=96/5a468 label=++[1]
+  at 15 handler=@first label=++[2]
+  at 16,21 actor=Impa animation=96/5a468 label=++[2]
+  at 17,18,19,20,22 label=++[2]
+
+table cutscenes/impa_stone_prepush_commands
+use scripts:impaScript_moveAwayFromRock
+  at 0,16 handler=@first
+  at 1 actor=Impa animation=96/5a60c
+  at 5 actor=Impa animation=96/5a5a6
+  at 6,7,8,12 actor=Impa
+
+table cutscenes/impa_stone_waiting_commands
+use scripts:impaScript_waitForRockToBeMoved node=593
+  at 0 actor=Impa style=SingleLine after=EnterNpc
+
+table cutscenes/king_zora_past_commands
+on checkabutton actor=KingZora
+use scripts:kingZoraScript_past_dontHavePotion
+use scripts:kingZoraScript_past_havePotion as=kingZoraScript_past_dontHavePotion
+  at 5 host=Native handler=kingZora_createPotion
+  at 6 handler=@operands
+  at 7,11 host=PlaySound
+  at 15 host=GlobalFlag
+use scripts:kingZoraScript_past_justCured as=kingZoraScript_past_dontHavePotion
+use scripts:kingZoraScript_past_cleanedWater as=kingZoraScript_past_dontHavePotion
+use scripts:kingZoraScript_past_afterD7 as=kingZoraScript_past_dontHavePotion
+
+table cutscenes/king_zora_present_commands global
+on asm15 handler=@operands
+on checkabutton actor=KingZora
+use scripts:kingZoraScript_present_firstTime
+use scripts:kingZoraScript_present_refusedTask as=kingZoraScript_present_firstTime
+use scripts:kingZoraScript_present_giveKey as=kingZoraScript_present_firstTime
+use scripts:kingZoraScript_present_justAcceptedTask as=kingZoraScript_present_firstTime
+use scripts:kingZoraScript_present_acceptedTask as=kingZoraScript_present_firstTime
+use scripts:kingZoraScript_present_justCleanedWater as=kingZoraScript_present_firstTime
+  at 2 host=GlobalFlag handler=-
+use scripts:kingZoraScript_present_cleanedWater as=kingZoraScript_present_firstTime
+use scripts:kingZoraScript_present_afterD7 as=kingZoraScript_present_firstTime
+use scripts:kingZoraScript_present_postGame as=kingZoraScript_present_firstTime
+  at 2 handler=Global:@dec1
+  at 8 handler=AskSecret
+  at 10 handler=SecretResult
+  at 20,24 handler=GenerateSecret
+  at 28 host=JumpTableYield handler=SwordBranch group=Count2
+use scripts:scriptFunc_doEnergySwirlCutscene
+  at 0,2 handler=@helper
+  at 12,15 host=Predicate handler=PaletteBusy
+
+table cutscenes/know_it_all_bird_commands
+use scripts:knowItAllBirdScript
+  at 0,1,2 actor=Bird
+  at 4 host=Native handler=bird_compareLinkX
+  at 5,13 actor=Bird host=RelativeField
+  at 9 handler=bird_addText0a
+  at 11 handler=bird_subtractText0a
+  at 14 host=BranchYield
+
+table cutscenes/library_book_commands
+on scriptjump host=BranchYield
+use scriptHelper:oldManScript_givesBookOfSeals
+  at 0,2 actor=Library
+  at 6 handler=Global:@dec1
+  at 10 actor=Library animation=96/5a468
+  at 13 actor=Library animation=96/5a60c
+
+table cutscenes/library_generic_commands
+use scripts:oldManScript_generic
+  at 0,1 actor=Library
+  at 4 handler=@helper
+
+table cutscenes/library_keyhole_commands
+use scripts:miscPuzzles_eyeglassLibraryOpeningScript
+  at 0 host=NativeYield handler=KeyholeSignal
+  at 4 handler=OpenLeft
+  at 5 handler=OpenRight
+use scripts:miscPuzzles_justOpenedKeyDoor as=miscPuzzles_eyeglassLibraryOpeningScript
+
+table cutscenes/library_podium_commands
+use scripts:bookOfSealsPodiumScript
+  at 0 actor=Library
+  at 1 host=BranchYield handler=Book
+
+table cutscenes/library_powder_commands
+use scriptHelper:oldManScript_givesFairyPowder
+  at 0,1 actor=Library
+  at 5 actor=Library animation=96/5a468
+  at 8 actor=Library animation=96/5a60c
+  at 15 host=Native handler=EnableMenu
+
+table cutscenes/library_reader_2a_commands
+use scripts:librarianScript
+  at 0,1 actor=Library
+
+table cutscenes/library_reader_3b_commands
+use scripts:villagerGalSubid07Script
+  at 0,1 actor=Library
+  at 4 actor=Library animation=96/5a468
+
+table cutscenes/library_reader_3c_commands
+use scripts:boySubid0bScript
+  at 0,1 actor=Library
+  at 4 actor=Library animation=96/5a468
+
+table cutscenes/library_reader_9a_commands
+use scripts:carpenter_subid09Script
+  at 0,2 actor=Library
+  at 1 actor=Library animation=96/5a468
+  at 4 handler=Global:@dec1
+
+table cutscenes/library_reader_ab_commands
+use scripts:zoraSubid0eScript
+  at 0,1 actor=Library
+  at 4 actor=Library animation=ab/5a468
+
+table cutscenes/library_secret_commands global
+on asm15 handler=@operands
+on scriptjump host=BranchYield
+use scriptHelper:oldManScript_givesShieldUpgrade
+  at 0,5 handler=Global:@dec1
+  at 2,3 actor=Library
+  at 11 handler=AskSecret
+  at 13 handler=SecretResult
+  at 24,27 handler=GenerateSecret
+use scripts:scriptFunc_doEnergySwirlCutscene
+  at 0,2 handler=@helper
+  at 12,15 host=Predicate handler=PaletteBusy
+
+table cutscenes/linked_game_npc_commands
+on asm15 handler=@helper
+use scripts:linkedGameNpcScript skip=2
+  at 0,3,28 actor=LinkedNpc
+  at 2 handler=linkedNpc_selectOffer
+  at 8 handler=linkedNpc_selectRefusal
+  at 13,27 handler=LinkedNpcHasExtraText
+  at 14 handler=linkedNpc_selectExplanation
+  at 19 handler=linkedNpc_selectSecret
+  at 23 handler=linkedNpc_selectFinal
+
+table cutscenes/makuPathScript_keyFallsFromCeilingWhen1TorchLit
+use dungeonScripts:makuPathScript_keyFallsFromCeilingWhen1TorchLit
+  at 1 handler=Torches
+  at 2 handler=SpawnSmallKey
+
+table cutscenes/makuPathScript_spawn30Rupees
+use dungeonScripts:makuPathScript_spawn30Rupees
+  at 1 handler=SpawnRupees
+
+table cutscenes/makuPathScript_spawnDownStairsWhenEnemiesKilled
+use dungeonScripts:makuPathScript_spawnDownStairsWhenEnemiesKilled
+  at 2 host=Gate handler=NoEnemies
+  at 7 handler=SetStairs
+
+table cutscenes/maku_seed_boy_commands
+use scripts:boySubid0aScript
+  at 0,5 handler=SceneSignal
+  at 1 actor=Actor animation=96/5a5a6
+  at 3 handler=pos
+
+table cutscenes/maku_seed_cloaked_commands
+use scriptHelper:cloakedTwinrova_subid02Script_body
+  at 1 handler=Reveal
+  at 4 handler=pos
+
+table cutscenes/maku_seed_impa_commands
+use scripts:impaScript6
+  at 2,4 actor=Actor
+  at 3,7 actor=Actor animation=96/5a60c
+  at 5 handler=SceneSignal
+
+table cutscenes/maku_seed_tree-repeat_commands global
+use scripts:makuTree_subid06Script_part3 skip=1 take=1
+  at 0 host=NativeYield handler=LoadRepeatText
+use commonScripts:genericNpcScript
+  at 0,1 actor=Actor
+  at 2 host=NativeYield handler=ShowLoadedText
+
+table cutscenes/maku_seed_tree-return_commands
+on showloadedtext host=NativeYield handler=ShowLoadedText
+use scriptHelper:makuTree_subid06Script_part2_body
+  at 1 handler=ChooseText
+  at 6 actor=Actor animation=87/5aae1
+  at 8 handler=MakuMapText
+  at 9 handler=NextText
+  at 13 handler=SeedSignal
+  at 14 handler=IncMakuState
+  at 16,17,18 actor=Actor
+  at 20 host=BranchYield
+
+table cutscenes/maku_seed_tree-seed_commands
+use scriptHelper:makuTree_subid06Script_part1_body
+  at 2 handler=pos
+  at 4 handler=SpawnSeed
+  at 5,10 handler=SeedSignal
+  at 9 handler=CutsceneTrigger
+  at 11 actor=Actor animation=87/5aafd
+
+table cutscenes/maku_seed_twinrova-linked_commands
+use scriptHelper:twinrova_subid04Script_body
+  at 0 actor=Actor animation=93/5a60c
+  at 1 actor=Actor
+  at 5,7 handler=pos
+  at 9 handler=SeedSignal
+
+table cutscenes/maku_seed_twinrova-return_commands
+use scriptHelper:twinrova_subid06Script_body
+  at 1,3 handler=pos
+
+table cutscenes/maku_seed_twinrova_commands
+on showtextlowindex handler=pos
+use scriptHelper:twinrova_subid02Script_body
+  at 0 actor=Actor animation=93/5a60c
+  at 1 actor=Actor
+
+table cutscenes/maku_seed_zelda_commands
+use scriptHelper:zeldaSubid05Script_body
+  at 2,8 actor=Actor
+  at 3,10 actor=Actor animation=ad/5a60c
+  at 5 handler=Exclamation
+  at 6 actor=Actor animation=ad/5a3f3
+  at 9,12,14 handler=SceneSignal
+  at 13 actor=Actor animation=ad/5a653
+  at 15 handler=pos
+  at 17 handler=SceneDone
+
+table cutscenes/maku_sprout_rescue_controller
+on checkmemoryeq,writememory handler=CutsceneState
+on showtext style=WithoutPosition
+use scriptHelper:interaction6b_subid04Script take=21 line=entry
+  at 1 handler=RestartSound
+  at 2 host=Native handler=DisableScreenTransitions
+  at 3 handler=LoadMoblins
+  at 5 host=NativeYield handler=SpawnInitialPuff
+  at 7 handler=SetInitialGateTile
+  at 18 host=NativeYield handler=PlayDisasterMusic
+use scriptHelper:interaction6b_subid04Script skip=22 take=48 label=program line=entry
+  at 0 host=NativeBlock handler=WaitForLinkCollision
+  at 2 handler=SetLinkUp
+  at 12 handler=RoomEnemyCount group=Count3
+  at 15 host=Predicate handler=RoomEnemyCount
+  at 20 handler=RestartSound
+  at 28 handler=MoveLinkToPosition
+  at 30 host=Predicate handler=PlayerMoveComplete
+  at 32 style=Normal
+  at 34 host=NativeYield handler=SpawnGateOpening
+  at 37 host=BranchYield
+  at 41 host=Native handler=WriteMakuMapText
+  at 43 handler=IncMakuState
+  at 44 handler=LayoutSwap
+  at 45 host=NativeYield handler=ResetMusic
+use scriptHelper:interaction6b_subid04Script skip=71 label=program line=entry
+  at 0 handler=LinkInsideRoom
+  at 2 host=Native handler=EnableScreenTransitions
+
+table cutscenes/maku_sprout_rescue_moblin_left
+on checkmemoryeq handler=CutsceneState
+on writeobjectbyte actor=MoblinLeft host=RelativeField
+use scripts:moblin_subid00Script line=entry
+  at 0 actor=MoblinLeft animation=96/5a653
+  at 3 actor=MoblinLeft host=Jump
+  at 5 handler=CutsceneState
+use scripts:moblin_jumpUntilLinkApproaches as=moblin_subid00Script label=program line=entry
+  at 1 actor=MoblinLeft host=Jump
+  at 3 handler=CutsceneState
+  at 6 handler=FaceMoblinLeft
+  at 7 handler=AddMoblinSync
+  at 8 handler=MoblinSync
+  at 9 handler=IncrementCutsceneState
+  at 11 handler=SpawnMaskedMoblinLeft
+
+table cutscenes/maku_sprout_rescue_moblin_right
+on checkmemoryeq handler=CutsceneState
+on writeobjectbyte actor=MoblinRight host=RelativeField
+use scripts:moblin_subid01Script take=8 line=entry
+  at 0 actor=MoblinRight animation=96/5a5a6
+  at 3 actor=MoblinRight host=Jump
+  at 5 handler=CutsceneState
+use scripts:moblin_jumpUntilLinkApproaches as=moblin_subid01Script label=program line=entry
+  at 1 actor=MoblinRight host=Jump
+  at 3 handler=CutsceneState
+  at 6 handler=FaceMoblinRight
+  at 7 handler=AddMoblinSync
+  at 8 handler=MoblinSync
+  at 9 handler=IncrementCutsceneState
+  at 11 handler=SpawnMaskedMoblinRight
+
+table cutscenes/maku_sprout_rescue_sprout
+on setanimation actor=Sprout
+use scripts:makuSprout_subid01Script skip=1 take=18 label=program line=entry
+  at 0 host=NativeYield handler=SpawnController
+  at 1 animation=88/5ab37
+  at 2,14,15 actor=Sprout
+  at 3 handler=CutsceneState
+  at 5 handler=RoomEnemyCount group=Count3
+  at 6,11 animation=88/5ab2f
+  at 8,13 animation=88/5ab27
+  at 10 host=Predicate handler=RoomEnemyCount
+  at 16 host=Native handler=EnterNpcLoop
+  at 17 host=End group=-
+
+table cutscenes/maku_tree_advice_mode0
+use scriptHelper:makuTree_subid00Script_body skip=1 take=6 label=@mode00_justShowText
+  at 0 actor=MakuTree host=NativeAnimation animation=87/5aae1
+  at 1,2,3 actor=MakuTree
+  at 4 handler=@helper:@hex3
+
+table cutscenes/maku_tree_advice_mode1
+use scriptHelper:makuTree_subid00Script_body skip=7 take=9 label=@mode01_showTextWithLaugh
+  at 0,7 actor=MakuTree host=NativeAnimation animation=87/5aae1
+  at 1,2,3 actor=MakuTree
+  at 4 actor=MakuTree host=NativeAnimation animation=87/5ab11
+  at 5 handler=@helper:@hex3
+
+table cutscenes/maku_tree_advice_mode2
+use scriptHelper:makuTree_subid00Script_body skip=16 take=13 label=@mode02_showTwoTexts_frownOnSecond
+  at 0,10 actor=MakuTree host=NativeAnimation animation=87/5aae1
+  at 1,2,3 actor=MakuTree
+  at 5,8 handler=@helper:@hex3
+  at 7 actor=MakuTree host=NativeAnimation animation=87/5ab19
+
+table cutscenes/maku_tree_advice_mode4
+use scriptHelper:makuTree_subid00Script_body skip=29 take=6 label=@mode04_constantFrownAndShowText
+  at 0 actor=MakuTree host=NativeAnimation animation=87/5ab19
+  at 1,2,3 actor=MakuTree
+  at 4 handler=@helper:@hex3
+
+table cutscenes/maku_tree_advice_mode5
+use scriptHelper:makuTree_subid00Script_body skip=35 label=@mode05_showTwoTexts_frownOnFirst
+  at 0,8 actor=MakuTree host=NativeAnimation animation=87/5aae1
+  at 1,2,3 actor=MakuTree
+  at 5 actor=MakuTree host=NativeAnimation animation=87/5aafd
+  at 6,9 handler=@helper:@hex3
+
+table cutscenes/maku_tree_commands
+on showtextlowindex style=WithoutPosition
+use scriptHelper:makuTree_subid01Script_body
+  at 1 actor=MakuTree host=NativeAnimation animation=87/5aae1
+  at 2,3 actor=MakuTree
+  at 4 handler=palette-fade-done
+  at 9 actor=MakuTree host=NativeAnimation animation=87/5ab19
+  at 12,20 handler=@first
+  at 21 handler=@operands
+
+table cutscenes/maku_tree_saved_commands
+on asm15 actor=MakuTree host=NativeAnimation animation=87/5aae1
+on showtextlowindex style=WithoutPosition
+use scriptHelper:makuTree_subid02Script_body
+  at 0,55 actor=- host=Native handler=@operands animation=-
+  at 3,4,6,60 actor=MakuTree
+  at 8 animation=87/5aafd
+  at 11,45 animation=87/5ab11
+  at 14,20 animation=87/5aaf5
+  at 23,29,40 animation=87/5ab19
+  at 52 handler=@first
+
+table cutscenes/mamamu_commands
+on asm15 handler=@operands
+on jumpifglobalflagset handler=Global:@dec1
+on scriptjump host=BranchYield
+use scriptHelper:mamamuYanScript
+  at 3,4,29,30,32,72 actor=Mamamu
+  at 41 handler=AskSecret
+  at 43 handler=@first
+  at 73 host=NativeYield handler=LoadText:@text after=GenericTalk:Mamamu
+
+table cutscenes/mamamu_dog_commands
+use scripts:dogInMamamusHouseScript
+  at 0 handler=setCounterRandomly
+  at 1 handler=decCounter
+  at 2 handler=Counter
+  at 3 handler=updateSpeedZ
+  at 4 handler=checkReverseDirection
+  at 6 handler=setZPositionTo0
+  at 7,9 handler=reverseDirection
+
+table cutscenes/mask_salesman_commands
+on setanimation actor=MaskSalesman animation=5c/5a468
+use scriptHelper:maskSalesmanScript
+  at 0,1,2 actor=MaskSalesman
+  at 8,14,29,35 animation=5c/5a5a6
+  at 22,27,30,33,41 handler=pos style=WithoutPosition
+
+table cutscenes/mermaids_cave_commands
+use scripts:miscPuzzles_mermaidsCaveDungeonOpeningScript
+  at 0 host=NativeYield handler=KeyholeSignal
+  at 4 handler=OpenDoor
+use scripts:miscPuzzles_justOpenedKeyDoor as=miscPuzzles_mermaidsCaveDungeonOpeningScript
+
+table cutscenes/monkey_scripts
+use scripts:monkeySubid5Script
+  at 0,2 actor=Monkey
+  at 4 handler=@first
+  at 7 handler=@operands
+use scripts:monkeySubid5Script_bowtieMonkey
+  at 0 handler=@first
+  at 1,2 actor=Monkey group=Text after=EnterNpc
+
+table cutscenes/moonlitGrottoScript_spawnChestWhen2TorchesLit
+use dungeonScripts:moonlitGrottoScript_spawnChestWhen2TorchesLit
+  at 1 handler=Torches
+use dungeonScripts:spawnChestAfterPuff as=moonlitGrottoScript_spawnChestWhen2TorchesLit
+  at 3 handler=SetChest
+
+table cutscenes/moosh_rescue_companion
+use scripts:companionScript_subid00Script label=program line=entry
+  at 0 handler=SignalBit@hex3
+  at 1 host=Entry
+  at 2,17 actor=Controller
+  at 5 handler=SignalOr
+  at 6 handler=SignalBit@hex3
+  at 8 host=Predicate handler=RoomEnemyCount
+  at 14 handler=RestoreRoomMusic
+  at 15,20 handler=MooshVar03
+  at 16 handler=MooshButton
+  at 21 handler=SpawnExclamation
+  at 23 handler=FaceMooshTowardLink
+  at 25 handler=IsLinkedGame
+  at 26 handler=AnimalCompanion
+  at 31 handler=MooshStateOr
+  at 33 host=Predicate handler=MooshMounted
+  at 35 host=Native handler=CompleteMooshRescue
+  at 38 handler=ShakeCounter
+
+table cutscenes/moosh_rescue_ghini0
+use scripts:ghiniHarassingMoosh_subid00Script label=program line=entry
+  at 1 handler=BeginGhini0Circle
+  at 2 handler=Ghini0Speed
+  at 6 handler=SignalOr
+  at 7 handler=SignalBit@hex3
+  at 10 host=Native handler=SpawnEnemyGhini0
+
+table cutscenes/moosh_rescue_ghini1
+use scripts:ghiniHarassingMoosh_subid01Script label=program line=entry
+  at 0 handler=SignalBit@hex3
+  at 2,10 handler=BeginGhini1Circle
+  at 3,11 handler=Ghini1Speed
+  at 7,17 handler=SignalOr
+  at 8 handler=SignalBit@hex3
+  at 18 host=Native handler=SpawnEnemyGhini1
+
+table cutscenes/moosh_rescue_ghini2
+use scripts:ghiniHarassingMoosh_subid02Script label=program line=entry
+  at 0 handler=SignalBit@hex3
+  at 2 handler=BeginGhini2Circle
+  at 3 handler=Ghini2Speed
+  at 7 handler=SignalOr
+  at 8 handler=SignalBit@hex3
+  at 10 host=Native handler=SpawnEnemyGhini2
+
+table cutscenes/nayru_bear_commands
+use scripts:bearSubid00Script_part1 skip=7
+  at 1,7 actor=Bear style=Native
+  at 3,4,5,12 actor=Bear
+
+table cutscenes/nayru_ghost_commands
+use scripts:ghostVeranSubid1Script_part2
+  at 0,2,3,4,7,8,9 actor=GhostVeran
+  at 5 handler=NayruPortalSignal
+  at 11 handler=NayruPhase
+
+table cutscenes/nayru_intro_commands global escaped
+native nayruSingingCutsceneHandler
+
+table cutscenes/nayru_rescue_boy_commands
+use scripts:boySubid05Script
+  at 1 actor=Actor
+  at 2 actor=Actor animation=96/5a653
+use scripts:boyRunAroundHouse as=boySubid05Script
+  at 1,9 actor=Actor animation=96/5a468
+  at 3,7 actor=Actor animation=96/5a5a6
+  at 5 actor=Actor animation=96/5a60c
+  at 11 actor=Actor animation=96/5a653
+
+table cutscenes/nayru_rescue_cloaked_commands
+use scriptHelper:cloakedTwinrova_subid00Script_body
+  at 1 handler=PublishTarget
+  at 2 handler=Reveal
+  at 3,9 handler=RescueSignal
+  at 5 handler=LinkDirection:@dec3
+  at 7 handler=pos
+
+table cutscenes/nayru_rescue_maku-credits_commands
+use scripts:makuTree_subid04Script
+  at 0 handler=CreditsSignal
+  at 2 actor=Actor animation=87/5aafd
+
+table cutscenes/nayru_rescue_maku-reunion_commands
+on checkmemoryeq handler=CreditsSignal
+use scripts:makuTree_subid05Script
+  at 1 actor=Actor animation=87/5ab11
+  at 3 handler=pos
+  at 5 handler=CreditsSignal
+  at 8 actor=Actor animation=87/5aafd
+
+table cutscenes/nayru_rescue_maku_commands
+on checkmemoryeq handler=RescueSignal
+on setanimation actor=Actor animation=87/5aae1
+on showtextlowindex handler=pos
+use scripts:makuTree_subid03Script
+  at 0,10,38 handler=RescueSignal
+  at 3 animation=87/5aaf5
+  at 7,32 animation=87/5ab19
+  at 14 animation=87/5ab11
+  at 16 animation=87/5aafd
+  at 19 handler=LinkDirection:@dec3
+  at 21 handler=Linked
+  at 28,29,40 actor=Actor
+  at 35 handler=MakuMapText
+
+table cutscenes/nayru_rescue_nayru-arrival_commands
+use scripts:nayruScript02_part1
+  at 0,8 handler=RescueSignal
+  at 1 handler=Reveal
+  at 4 actor=Actor animation=96/5a60c
+
+table cutscenes/nayru_rescue_nayru-credits-maku_commands
+use scripts:nayruScript05
+  at 0,5 handler=CreditsSignal
+  at 1 handler=Reveal
+  at 4 actor=Actor animation=96/5a60c
+  at 6 actor=Actor animation=96/5a653
+
+table cutscenes/nayru_rescue_nayru-ending_commands
+use scriptHelper:nayruScript03
+  at 1,9,23 actor=Actor animation=96/5a5a6
+  at 2,3,4,22 actor=Actor
+  at 5 handler=EndingLinkY
+  at 6 handler=EndingInput
+  at 10,16 handler=LinkDirection:@dec3
+  at 12,18 handler=pos
+  at 14,15,20 handler=RescueSignal
+  at 25 actor=Actor animation=96/5a60c
+
+table cutscenes/nayru_rescue_nayru-escape_commands
+on checkmemoryeq handler=EscapeSignal
+on movedown actor=Actor animation=96/5a60c
+on setanimation actor=Actor
+on writememory handler=EscapeLinkDirection
+use scriptHelper:nayruScript10
+  at 2,26,27,42 actor=Actor
+  at 3,6 actor=Actor animation=96/5a468
+  at 4 actor=Actor animation=96/5a653
+  at 7,17 animation=96/5a5a6
+  at 11,20 animation=96/5a60c
+  at 13,22,24,37 handler=EscapeSignal
+  at 32 host=Gate handler=TextDone
+  at 33 host=NativeYield handler=Music:@dec1
+  at 34 handler=EscapeShakeY
+  at 35 handler=EscapeShakeX
+  at 36 handler=EscapeScroll
+  at 40 host=NativeYield handler=EscapeClink
+
+table cutscenes/nayru_rescue_nayru-farewell_commands
+use scripts:nayruScript02_part3
+  at 1 handler=FaceTarget
+  at 2,6,17 handler=RescueSignal
+  at 5,15 actor=Actor animation=96/5a60c
+  at 8,16 handler=LinkDirection:@dec3
+  at 12 actor=Actor
+  at 13 actor=Actor animation=96/5a5a6
+
+table cutscenes/nayru_rescue_nayru-palace-farewell_commands
+use scripts:nayruScript04_part2
+  at 0,5 handler=RescueSignal
+  at 1 actor=Actor animation=96/5a5a6
+  at 3 handler=pos
+
+table cutscenes/nayru_rescue_nayru-palace_commands
+on moveup actor=Actor animation=96/5a468
+on setspeed actor=Actor
+use scripts:nayruScript04_part1
+  at 9 actor=Actor animation=96/5a653
+  at 11 actor=Actor animation=96/5a468
+  at 12,15 handler=RescueSignal
+
+table cutscenes/nayru_rescue_nayru-reunion_commands
+on setanimation actor=Actor
+use scripts:nayruScript08
+  at 0,14 handler=CreditsSignal
+  at 1,2,3 actor=Actor
+  at 5 animation=96/5a468
+  at 7 handler=pos
+  at 9 animation=96/5a5a6
+  at 11 actor=Actor animation=96/5a5a6
+  at 13 animation=96/5a653
+
+table cutscenes/nayru_rescue_nayru-song_commands
+use scriptHelper:nayruScript02_part2
+  at 0,7,20 handler=RescueSignal
+  at 8 actor=Actor animation=36/5a813
+  at 12 host=NativeYield handler=HarpSong
+  at 13 host=Gate handler=HarpDone
+  at 16 actor=Actor animation=96/5a60c
+  at 18 host=NativeYield handler=Disabled11
+
+table cutscenes/nayru_rescue_old-lady_commands global
+use scripts:oldLadySubid3Script
+  at 0 actor=Actor
+  at 1 actor=Actor animation=96/5a653
+use scripts:boyRunAroundHouse
+  at 1,9 actor=Actor animation=96/5a468
+  at 3,7 actor=Actor animation=96/5a5a6
+  at 5 actor=Actor animation=96/5a60c
+  at 11 actor=Actor animation=96/5a653
+
+table cutscenes/nayru_rescue_ralph-arrival_commands
+use scripts:ralphSubid04Script_part1
+  at 0 handler=RescueSignal
+  at 1 handler=Reveal
+  at 2 actor=Actor
+  at 5 actor=Actor animation=37/5a5a6
+
+table cutscenes/nayru_rescue_ralph-credits-maku_commands
+use scripts:ralphSubid07Script
+  at 0,2,8,18 handler=CreditsSignal
+  at 1 handler=Reveal
+  at 4 actor=Actor animation=37/5a468
+  at 6 handler=CreditsExclaim
+  at 9,10,11 actor=Actor
+  at 13 actor=Actor animation=37/5a60c
+  at 15 handler=CreditsJump
+  at 16 handler=EndingJump
+
+table cutscenes/nayru_rescue_ralph-credits-sword_commands
+on setanimation actor=Actor
+use scripts:ralphSubid08Script
+  at 2 animation=37/5a4dd
+  at 4 animation=37/5a653
+  at 6 animation=37/5a4cc
+  at 8 animation=37/5a4bb
+  at 10 animation=37/5a50e
+
+table cutscenes/nayru_rescue_ralph-ending_commands
+use scripts:ralphSubid05Script
+  at 1,7,16 actor=Actor animation=37/5a653
+  at 2,3,4,15 actor=Actor
+  at 5 handler=EndingJump
+  at 8 handler=LinkDirection:@dec3
+  at 10 handler=pos
+  at 12,13,20 handler=RescueSignal
+  at 18 actor=Actor animation=37/5a60c
+
+table cutscenes/nayru_rescue_ralph-escape_commands
+on checkmemoryeq handler=EscapeSignal
+on movedown actor=Actor animation=37/5a60c
+use scripts:ralphSubid0eScript
+  at 2,10,11,17 actor=Actor
+  at 3,5 actor=Actor animation=37/5a468
+  at 6 handler=pos
+  at 7 handler=EscapeSignal
+
+table cutscenes/nayru_rescue_ralph-farewell_commands
+use scripts:ralphSubid04Script_part3
+  at 1 handler=FaceTarget
+  at 2,15 handler=RescueSignal
+  at 5 host=NativeYield handler=ResetMusic
+  at 7 actor=Actor animation=37/5a5a6
+  at 8,14 handler=LinkDirection:@dec3
+  at 12 actor=Actor
+  at 13 actor=Actor animation=37/5a60c
+
+table cutscenes/nayru_rescue_ralph-greeting_commands
+use scripts:ralphSubid04Script_part2
+  at 0,11 handler=RescueSignal
+  at 1 actor=Actor
+  at 2 actor=Actor animation=37/5a60c
+  at 4 actor=Actor animation=37/5a5a6
+  at 5,9 handler=LinkDirection:@dec3
+  at 10 actor=Actor animation=37/5a468
+
+table cutscenes/nayru_rescue_ralph-palace-farewell_commands
+on asm15 handler=LinkDirection:@dec3
+on setanimation actor=Actor
+on writememory handler=RescueSignal
+use scripts:ralphSubid06Script_part2
+  at 2 animation=37/5a5a6
+  at 8 handler=Linked
+  at 10 animation=37/5a468
+  at 14,18 handler=RescueSignal
+  at 20 animation=37/5a653
+
+table cutscenes/nayru_rescue_ralph-palace_commands
+on moveup actor=Actor animation=37/5a468
+on setspeed actor=Actor
+use scripts:ralphSubid06Script_part1
+  at 10 handler=pos
+  at 12,17 handler=RescueSignal
+  at 13 handler=EndingJump
+
+table cutscenes/nayru_rescue_twinrova_commands
+on asm15 handler=PublishTarget:@dec3
+on showtextlowindex handler=pos
+use scriptHelper:twinrova_subid00Script_body
+  at 0 actor=Actor animation=93/5a60c
+  at 1 actor=Actor
+  at 3 handler=LinkDirection:@dec3
+
+table cutscenes/nayru_vignetteboy_commands
+on writememory handler=VignetteSignal
+use scripts:boySubid01Script
+  at 0,11,12 actor=VignetteBoy
+  at 1,3,5 actor=VignetteBoy style=Native
+  at 6 handler=BoyExclamation
+use scripts:boyStubScript as=boySubid01Script
+
+table cutscenes/nayru_vignettelady_commands
+use scripts:oldLadySubid1Script
+  at 0 handler=VignetteSignal
+  at 1 actor=VignetteLady
+  at 2,4 actor=VignetteLady style=Native
+
+table cutscenes/old_man_rupees_commands
+use scripts:oldManScript_takesRupees
+  at 0,2,11 actor=OldMan
+  at 5 handler=oldMan_takeRupees100
+  at 6 handler=OldManVar3f
+
+table cutscenes/old_zora_commands
+use scriptHelper:oldZoraScript
+  at 0,1 actor=OldZora
+
+table cutscenes/palace_approach_commands
+use scripts:interaction6b_subid02Script
+  at 1 handler=CheckBombReward
+  at 2 host=Default handler=BombReward
+  at 3 actor=Trigger
+  at 4 host=GateContinue handler=LinkCollision
+  at 6 handler=ForceState08
+  at 8 host=NativeYield handler=SpawnRalph
+  at 9 handler=ApproachSignal
+use scripts:interaction6b_stubScript as=interaction6b_subid02Script
+
+table cutscenes/palace_approach_ralph_commands global
+use scripts:ralphSubid01Script
+  at 0 host=NativeYield handler=RalphMusic
+  at 1,5,11,12 actor=Ralph
+  at 2,4,13 actor=Ralph animation=37/5a653
+  at 9 handler=pos
+  at 14 handler=ApproachSignal
+  at 15 host=NativeYield handler=ResetRoomMusic
+use scripts:jumpAndWaitUntilLanded
+  at 0 handler=BeginJump
+  at 1 handler=UpdateGravity
+  at 2 host=Default handler=Landed
+  at 3 host=BranchYield
+
+table cutscenes/palace_possession_commands
+on applyspeed actor=Actor
+on asm15 handler=Preset:@dec3
+on checkmemoryeq,writememory handler=RescueSignal
+on setanimation actor=Actor animation=96/5a60c
+on showtext handler=pos
+on spawninteraction host=NativeYield
+use scripts:possessedNayru_beginFightScript
+  at 0 handler=Exclaim
+  at 2 animation=96/5a653
+  at 7 handler=MoveLink
+  at 11 actor=Actor
+  at 12 handler=GhostSignal
+use scripts:possessedNayru_veranGhostScript as=possessedNayru_beginFightScript
+  at 0 handler=Sound:@dec3
+  at 5 actor=Actor
+use scripts:interaction6e_subid00Script as=possessedNayru_beginFightScript
+  at 1 handler=Spawn:@hex2:@hex3:@hex4
+  at 5,13 handler=-
+  at 11 animation=96/5a653
+  at 19 animation=bf/5a3da
+  at 20 handler=Swirl
+use scripts:interaction6e_subid01Script_part1 as=possessedNayru_beginFightScript
+  at 2 handler=Sound:0
+  at 3 animation=4d/5a468
+  at 7 handler=Jump:@dec3
+  at 11 handler=Spawn:@hex2:@hex3:@hex4
+use scripts:interaction6e_subid01Script_part2 as=possessedNayru_beginFightScript
+  at 1,20 animation=4d/5a468
+  at 6,7,8,9,10,11 handler=SpawnGuard:@dec3
+  at 14 handler=Spawn:@hex2:@hex3:@hex4
+  at 16 animation=4d/5a60c
+  at 18 animation=4d/5a653
+  at 23 handler=LinkDirection
+  at 24,26 handler=Jump:@dec3
+use scripts:interaction6e_waitForever as=possessedNayru_beginFightScript
+use scripts:interaction6e_subid03Script as=possessedNayru_beginFightScript
+  at 0,17 handler=-
+  at 2 animation=37/5a468
+  at 9,13 handler=LinkDirection
+  at 12 animation=37/5a5a6
+use scripts:interaction6e_guard0Script as=possessedNayru_beginFightScript
+  at 7 animation=40/5a60c
+use scripts:interaction6e_guardCommon as=possessedNayru_beginFightScript
+  at 1 animation=40/5a60c
+  at 3 handler=GuardAnimation
+  at 5 handler=GuardCenter
+use scripts:interaction6e_guard1Script as=possessedNayru_beginFightScript
+  at 8 animation=40/5a60c
+use scripts:interaction6e_guard2Script as=possessedNayru_beginFightScript
+use scripts:interaction6e_guard3Script as=possessedNayru_beginFightScript
+use scripts:interaction6e_guard4Script as=possessedNayru_beginFightScript
+use scripts:interaction6e_guard5Script as=possessedNayru_beginFightScript
+
+table cutscenes/palace_ralph_commands
+use scripts:ralphSubid09Script
+  at 1 handler=FaceLinkAndExclaim
+  at 8 actor=Ralph animation=37/5a468
+  at 9 host=GlobalFlag
+  at 10 host=NativeYield handler=ResetRoomMusic
+
+table cutscenes/palace_side_guard_commands
+use scripts:soldierSubid03Script
+  at 0 handler=GuardY
+  at 1 handler=LinkY
+  at 2,4 actor=Guard
+  at 3 handler=GuardX
+use scripts:script5e1a as=soldierSubid03Script
+  at 0 actor=Guard
+use scripts:script5e1c as=soldierSubid03Script
+  at 0 actor=Guard
+use scripts:script5e1e as=soldierSubid03Script
+
+table cutscenes/past_bipin_commands
+use scriptHelper:bipinScript3
+  at 0,2 actor=PastBipin
+
+table cutscenes/patch_commands escaped
+on asm15 handler=@helper
+on checkabutton,initcollisions,setanimation actor=Patch
+on scriptjump host=BranchYield
+use scriptHelper:patch_upstairsRepairTuniNutScript as=patch label=patch_upstairsRepairTuniNutScript
+  at 2 host=Default handler=MetPatch
+  at 3 host=Native handler=MetPatch
+  at 10 host=JumpTable handler=@operands group=Count2
+  at 13,18 handler=@operands
+use scriptHelper:patch_upstairsRepairSwordScript_body as=patch label=patch_upstairsRepairSwordScript_body
+  at 6,11 handler=@operands
+use scripts:patch_upstairsRepairedEverythingScript as=patch label=patch_upstairsRepairedEverythingScript
+  at 3 host=Default
+use scripts:patch_upstairsMoveToStaircaseScript as=patch
+  at 0 actor=Patch animation=96/5a468
+  at 2 actor=Patch animation=96/5a5a6
+  at 4 animation=96/5a653
+use scriptHelper:patch_downstairsScript_body as=patch label=patch_downstairsScript_body
+  at 6,9 handler=@operands
+  at 13 handler=@helper:@dec3
+use scripts:patch_duringMinigameScript as=patch label=patch_duringMinigameScript
+  at 1 animation=94/5abed
+  at 4 host=Default
+use scripts:patch_linkWonMinigameScript as=patch
+  at 1,6 handler=@helper:@dec3
+  at 3 animation=96/5a60c
+  at 10 animation=bf/5a3da
+  at 11 handler=@first
+use scripts:patch_giveRepairedItem as=patch label=patch_giveRepairedItem
+  at 0,3 host=JumpTable group=Count2
+  at 6 host=Default
+  at 9 handler=@helper:@dec3
+use scripts:patch_linkFailedMinigameScript as=patch
+  at 2 handler=@helper:@dec3
+  at 7 animation=96/5a60c
+use scripts:patch_downstairsAfterBeatingMinigameScript as=patch label=patch_downstairsAfterBeatingMinigameScript
+  at 3 host=Default
+
+table cutscenes/pirate_captain_commands
+use scriptHelper:pirateCaptainScript
+  at 0,1 actor=Captain
+  at 6 host=BranchYield
+  at 8 host=NativeYield handler=SignalJump
+  at 11 host=Gate handler=CrewLanded
+  at 12,17 handler=@operands
+
+table cutscenes/plen_commands escaped
+on jumpifglobalflagset handler=Global:@dec1
+on scriptjump host=BranchYield
+use scriptHelper:plenSubid0Script as=plen label=plenSubid0Script
+  at 2,3 host=NativeYield handler=LoadText:@text after=GenericTalk:Plen
+  at 4,5 actor=Plen
+  at 13 handler=AskSecret
+  at 15 handler=@first
+  at 21 handler=GiveSpinRing
+
+table cutscenes/poe_commands
+use scriptHelper:poeScript take=10
+  at 0,1 actor=Poe
+  at 3 host=JumpTable handler=PoeVariant group=Count3
+  at 8 actor=Poe host=RelativeField
+  at 9 actor=Poe host=Flicker
+use scriptHelper:poeScript skip=12
+  at 5 actor=Poe host=RelativeField
+  at 6,8,9,11,12 actor=Poe
+  at 7 actor=Poe animation=59/5a60c
+  at 10 actor=Poe animation=59/5a5a6
+
+table cutscenes/post_d7_ambi_commands
+use scripts:ambiSubid04Script
+  at 0 actor=Actor animation=4d/5a3da
+  at 3 handler=pos
+
+table cutscenes/post_d7_ascent_commands
+on movedown actor=Actor animation=4d/5a60c
+on setspeed actor=Actor
+use scripts:ambiSubid03Script
+  at 8 actor=Actor animation=4d/5a3da
+  at 9,14 handler=pos
+  at 11,12 handler=SharedState
+  at 15 host=NativeYield handler=TurnToStone
+
+table cutscenes/post_d7_boy_commands
+use scripts:boySubid06Script
+  at 1 handler=BoyCatchCount
+  at 2,7 handler=Throw:@hex3
+  at 4,17,25 actor=Actor animation=96/5a653
+  at 6,16 handler=StoneSignal
+  at 9,11 handler=Lightning:@hex3
+  at 13 handler=FadeOutWhite
+  at 18 handler=FadeInWhite
+  at 21 handler=Exclaim
+  at 23 handler=EnableBoyAnimation
+  at 24 actor=Actor
+  at 27 handler=SceneDone
+
+table cutscenes/post_d7_father_commands
+use scripts:villagerSubid09Script
+  at 1 actor=Actor animation=96/5a5a6
+use scripts:villagerThrowBallAnimation as=villagerSubid09Script
+  at 0 handler=Throw:@hex3
+
+table cutscenes/post_d7_linked_commands
+use scriptHelper:twinrovaInCutsceneScript_body
+  at 1,3 handler=pos
+
+table cutscenes/post_d7_observer_commands
+use scripts:pastGuySubid3Script
+  at 0 handler=StoneSignal
+  at 1 actor=Actor host=PreviousField
+
+table cutscenes/postman_commands
+use scriptHelper:postmanScript
+  at 1,2,17 actor=Postman
+  at 7,13 host=BranchYield
+  at 16 actor=Postman host=RelativeField
+  at 18 actor=Postman animation=96/5a5a6
+  at 19 actor=Postman animation=96/5a60c
+use commonScripts:stubScript as=postmanScript
+
+table cutscenes/pre_black_tower_impa_linked escaped
+on checkmemoryeq handler=SharedSignal
+on setanimation actor=Impa
+use scriptHelper:impaScript5
+  at 1,8 animation=96/5a468
+  at 3 animation=96/5a653
+  at 5 animation=96/5a60c
+  at 6 handler=ImpaSubstate
+  at 7,13 handler=SharedSignal
+  at 10 host=NativeYield handler=BeginImpaJump
+  at 12 style=WithoutPosition
+  at 16,19 handler=PlayerDirection
+  at 17 actor=Impa
+  at 18,21 actor=Impa animation=96/5a468
+  at 20 actor=Impa animation=96/5a653
+
+table cutscenes/pre_black_tower_impa_unlinked escaped
+on xorcfc0bit host=SpecialWrite handler=ToggleSharedBit
+use scriptHelper:impaScript4
+  at 1 handler=PlayerDirection
+  at 4 host=NativeYield handler=SpawnNayru09
+  at 5 actor=Impa
+  at 6 actor=Impa animation=96/5a60c
+  at 8 handler=ImpaVar38
+  at 9 host=NativeYield handler=BeginImpaJump
+  at 11,14 style=WithoutPosition
+  at 13,16 handler=SharedBit@bit
+  at 17 actor=Impa animation=96/5a468
+
+table cutscenes/pre_black_tower_nayru_linked escaped
+on checkmemoryeq handler=SharedSignal
+on moveup actor=Nayru animation=96/5a468
+on setanimation actor=Nayru
+use scripts:nayruScript0a
+  at 1,7 animation=96/5a468
+  at 3,11 animation=96/5a5a6
+  at 5 animation=96/5a60c
+  at 9 actor=Nayru
+  at 12,17 handler=PlayerDirection
+  at 13 style=WithoutPosition
+  at 15 handler=SharedSignal
+  at 19 actor=Nayru animation=96/5a5a6
+
+table cutscenes/pre_black_tower_nayru_unlinked escaped
+on setspeed actor=Nayru
+use scripts:nayruScript09
+  at 2,5 actor=Nayru animation=96/5a60c
+  at 3,9 handler=SharedBit@bit
+  at 6,11 style=WithoutPosition
+  at 8,12 host=SpecialWrite handler=ToggleSharedBit
+  at 15 actor=Nayru animation=96/5a468
+
+table cutscenes/pre_black_tower_ralph_linked escaped
+on writememory handler=SharedSignal
+use scripts:ralphSubid0aScript_linked
+  at 0 handler=CreateLinkedExclamation
+  at 3,16 actor=Ralph
+  at 4 actor=Ralph animation=37/5a468
+  at 5 handler=RalphSubstate
+  at 9,13,17 actor=Ralph animation=37/5a60c
+  at 11 actor=Ralph animation=37/5a653
+
+table cutscenes/pre_black_tower_ralph_unlinked escaped
+use scripts:ralphSubid0aScript_unlinked
+  at 3 handler=PlayerDirection
+  at 4 actor=Ralph animation=37/5a60c
+  at 5 host=GlobalFlag
+
+table cutscenes/pre_black_tower_zelda_linked escaped
+on checkmemoryeq handler=SharedSignal
+on setanimation actor=Zelda animation=ad/5a653
+on writememory handler=PlayerDirection
+use scripts:zeldaSubid04Script
+  at 2 actor=Zelda
+  at 6 animation=ad/5a60c
+  at 13 handler=SharedSignal
+  at 16,19 actor=Zelda animation=ab/5a71b
+  at 18 actor=Zelda animation=ad/5a653
+
+table cutscenes/rafton_left_commands
+on checkabutton actor=Rafton
+on settextid host=SpecialWrite handler=LoadedText
+use scripts:rafton_subid00Script
+  at 0,44 actor=Rafton
+  at 1 host=JumpTable handler=RaftonBehaviour group=Count5
+  at 4,50 handler=TurnToFaceLink
+  at 7,27 actor=Rafton animation=96/5a60c
+  at 18 handler=CreateExclamationMark
+  at 31 handler=LoseChevalRope
+  at 41,51 actor=Rafton host=RelativeField
+  at 45 actor=Rafton animation=32/5a5a6
+
+table cutscenes/rafton_right_commands
+use scriptHelper:rafton_subid01Script
+  at 0,4,11 actor=Rafton
+  at 1 handler=CheckD3Essence
+  at 2 handler=D3EssenceObtained
+  at 3,9 host=SpecialWrite handler=LoadedText
+  at 5 handler=TurnToFaceLink
+  at 8 actor=Rafton animation=96/5a60c
+
+table cutscenes/raftwreck_commands
+on applyspeed,setangle,setspeed actor=Raftwreck
+on writememory handler=@first
+on writeobjectbyte actor=Raftwreck host=RelativeField
+use scriptHelper:raftwreckCutsceneScript_body
+  at 2 handler=SetLinkUp
+  at 7 handler=DarkenRoom
+  at 10 handler=PaletteFade
+  at 16 handler=@first
+  at 17 handler=SpawnHelper@hex3
+  at 21 handler=SetLinkRight
+  at 31 handler=SpawnHelper@hex3
+  at 37 handler=SpawnHelper@hex3
+
+table cutscenes/ralph_after_cheval_commands
+on moveup actor=Ralph animation=37/5a468
+on setspeed actor=Ralph
+use scriptHelper:ralphSubid10Script
+  at 2 host=NativeYield handler=ToggleFacingBit
+  at 5,10 handler=IncrementSubstate
+  at 15 handler=SetSubstate@dec1
+  at 16 actor=Ralph animation=37/5a60c
+use scriptHelper:ralphEndCutscene as=ralphSubid10Script
+  at 2 host=NativeYield handler=ResetMusic
+
+table cutscenes/ralph_after_rafton_commands
+use scriptHelper:ralphSubid03Script
+  at 1 actor=Ralph animation=37/5a60c
+  at 5,10 actor=Ralph animation=37/5a468
+  at 9 actor=Ralph
+
+table cutscenes/ralph_before_currents_commands global
+on moveleft actor=Ralph animation=37/5a653
+on setspeed actor=Ralph
+use scriptHelper:ralphSubid0bScript
+  at 2 host=NativeYield handler=ToggleFacingBit
+  at 5,10 handler=IncrementSubstate
+  at 13,19 actor=Ralph animation=37/5a5a6
+  at 14 actor=Ralph animation=37/5a468
+  at 18 handler=SetSubstate@dec1
+use scriptHelper:ralphEndCutscene
+  at 2 host=NativeYield handler=ResetMusic
+
+table cutscenes/ralph_portal_commands
+use scripts:ralphSubid0dScript skip=1 take=12
+  at 4 actor=Ralph animation=37/5a5a6
+  at 5,6,7 actor=Ralph
+  at 8 actor=Ralph animation=37/5a3c3
+  at 9 actor=Ralph host=RelativeField
+  at 11 actor=Ralph host=Flicker
+use scripts:ralphSubid0dScript skip=16
+  at 1 handler=@helper
+
+table cutscenes/remote_maku_eighth_essence_commands
+use scripts:remoteMakuCutsceneScript take=7
+  at 1 handler=TextboxFlags
+  at 4 handler=DontUpdateStatusBar
+  at 5 handler=HideHud
+  at 6 host=NativeBlock handler=FadeOutBlack@end
+use scripts:remoteMakuCutsceneScript skip=13 take=7
+  at 0 host=Native handler=SpawnPastConfetti
+  at 3 host=RemoteMaku style=WithoutPosition group=interactionCode8a@val0a+9
+  at 5 handler=ShowHud
+  at 6 handler=ClearFadingPalettes
+use scripts:remoteMakuCutsceneScript skip=21 take=1
+  at 0 host=NativeBlock handler=FadeInWhite@end
+use scripts:remoteMakuCutsceneScript skip=23 take=3
+  at 0 host=Native handler=ResetMusic
+  at 2 handler=IncMakuTreeState
+use scripts:remoteMakuCutsceneScript skip=27 take=2
+
+table cutscenes/remote_maku_fifth_essence_commands
+use scripts:remoteMakuCutsceneScript take=7
+  at 1 handler=TextboxFlags
+  at 4 handler=DontUpdateStatusBar
+  at 5 handler=HideHud
+  at 6 host=NativeBlock handler=FadeOutBlack@end
+use scripts:remoteMakuCutsceneScript skip=9 take=3
+  at 0 host=Native handler=SpawnPresentConfetti
+use scripts:remoteMakuCutsceneScript skip=16 take=4
+  at 0 host=RemoteMaku group=interactionCode8a@val07+9
+  at 2 handler=ShowHud
+  at 3 handler=ClearFadingPalettes
+use scripts:remoteMakuCutsceneScript skip=21 take=1
+  at 0 host=NativeBlock handler=FadeInWhite@end
+use scripts:remoteMakuCutsceneScript skip=23 take=3
+  at 0 host=Native handler=ResetMusic
+  at 2 handler=IncMakuTreeState
+use scripts:remoteMakuCutsceneScript skip=29
+  at 0 host=Native handler=SpawnTunnelGoron
+
+table cutscenes/remote_maku_first_essence_commands
+use scripts:remoteMakuCutsceneScript take=7
+  at 1 handler=TextboxFlags
+  at 4 handler=DontUpdateStatusBar
+  at 5 handler=HideHud
+  at 6 host=NativeBlock handler=FadeOutBlack@end
+use scripts:remoteMakuCutsceneScript skip=9 take=3
+  at 0 host=Native handler=SpawnPresentConfetti
+use scripts:remoteMakuCutsceneScript skip=16 take=4
+  at 0 host=RemoteMaku group=interactionCode8a@val00+8
+  at 2 handler=ShowHud
+  at 3 handler=ClearFadingPalettes
+use scripts:remoteMakuCutsceneScript skip=21 take=1
+  at 0 host=NativeBlock handler=FadeInWhite@end
+use scripts:remoteMakuCutsceneScript skip=23 take=3
+  at 0 host=Native handler=ResetMusic
+  at 2 handler=IncMakuTreeState
+use scripts:remoteMakuCutsceneScript skip=27 take=2
+
+table cutscenes/remote_maku_fourth_essence_commands
+use scripts:remoteMakuCutsceneScript take=7
+  at 1 handler=TextboxFlags
+  at 4 handler=DontUpdateStatusBar
+  at 5 handler=HideHud
+  at 6 host=NativeBlock handler=FadeOutBlack@end
+use scripts:remoteMakuCutsceneScript skip=9 take=3
+  at 0 host=Native handler=SpawnPresentConfetti
+use scripts:remoteMakuCutsceneScript skip=16 take=4
+  at 0 host=RemoteMaku group=interactionCode8a@val05+9
+  at 2 handler=ShowHud
+  at 3 handler=ClearFadingPalettes
+use scripts:remoteMakuCutsceneScript skip=21 take=1
+  at 0 host=NativeBlock handler=FadeInWhite@end
+use scripts:remoteMakuCutsceneScript skip=23 take=3
+  at 0 host=Native handler=ResetMusic
+  at 2 handler=IncMakuTreeState
+use scripts:remoteMakuCutsceneScript skip=27 take=2
+
+table cutscenes/remote_maku_harp_commands
+use scripts:remoteMakuCutsceneScript take=7
+  at 1 handler=TextboxFlags
+  at 4 handler=DontUpdateStatusBar
+  at 5 handler=HideHud
+  at 6 host=NativeBlock handler=FadeOutBlack@end
+use scripts:remoteMakuCutsceneScript skip=9 take=3
+  at 0 host=Native handler=SpawnPresentConfetti
+use scripts:remoteMakuCutsceneScript skip=16 take=4
+  at 0 host=RemoteMaku group=interactionCode8a@val02+9
+  at 2 handler=ShowHud
+  at 3 handler=ClearFadingPalettes
+use scripts:remoteMakuCutsceneScript skip=21 take=1
+  at 0 host=NativeBlock handler=FadeInWhite@end
+use scripts:remoteMakuCutsceneScript skip=23 take=3
+  at 0 host=Native handler=ResetMusic
+  at 2 handler=IncMakuTreeState
+use scripts:remoteMakuCutsceneScript skip=27 take=2
+
+table cutscenes/remote_maku_moblin_commands
+use scripts:remoteMakuCutsceneScript take=7
+  at 1 handler=TextboxFlags
+  at 4 handler=DontUpdateStatusBar
+  at 5 handler=HideHud
+  at 6 host=NativeBlock handler=FadeOutBlack@end
+use scripts:remoteMakuCutsceneScript skip=9 take=3
+  at 0 host=Native handler=SpawnPresentConfetti
+use scripts:remoteMakuCutsceneScript skip=16 take=4
+  at 0 host=RemoteMaku group=interactionCode8a@val06+9
+  at 2 handler=ShowHud
+  at 3 handler=ClearFadingPalettes
+use scripts:remoteMakuCutsceneScript skip=21 take=1
+  at 0 host=NativeBlock handler=FadeInWhite@end
+use scripts:remoteMakuCutsceneScript skip=23 take=3
+  at 0 host=Native handler=ResetMusic
+  at 2 handler=IncMakuTreeState
+use scripts:remoteMakuCutsceneScript skip=27 take=2
+
+table cutscenes/remote_maku_second_essence_commands
+use scripts:remoteMakuCutsceneScript take=7
+  at 1 handler=TextboxFlags
+  at 4 handler=DontUpdateStatusBar
+  at 5 handler=HideHud
+  at 6 host=NativeBlock handler=FadeOutBlack@end
+use scripts:remoteMakuCutsceneScript skip=13 take=7
+  at 0 host=Native handler=SpawnPastConfetti
+  at 3 host=RemoteMaku group=interactionCode8a@val03+9
+  at 5 handler=ShowHud
+  at 6 handler=ClearFadingPalettes
+use scripts:remoteMakuCutsceneScript skip=21 take=1
+  at 0 host=NativeBlock handler=FadeInWhite@end
+use scripts:remoteMakuCutsceneScript skip=23 take=3
+  at 0 host=Native handler=ResetMusic
+  at 2 handler=IncMakuTreeState
+use scripts:remoteMakuCutsceneScript skip=27 take=2
+
+table cutscenes/remote_maku_seventh_essence_commands
+use scripts:remoteMakuCutsceneScript take=7
+  at 1 handler=TextboxFlags
+  at 4 handler=DontUpdateStatusBar
+  at 5 handler=HideHud
+  at 6 host=NativeBlock handler=FadeOutBlack@end
+use scripts:remoteMakuCutsceneScript skip=9 take=3
+  at 0 host=Native handler=SpawnPresentConfetti
+use scripts:remoteMakuCutsceneScript skip=16 take=6
+  at 0 host=RemoteMaku group=interactionCode8a@val09+9
+  at 2 handler=ShowHud
+  at 3 handler=ClearFadingPalettes
+  at 4 handler=InitUnderwaterWaves
+  at 5 host=NativeBlock handler=FadeInWhite@end
+use scripts:remoteMakuCutsceneScript skip=23 take=3
+  at 0 host=Native handler=ResetMusic
+  at 2 handler=IncMakuTreeState
+use scripts:remoteMakuCutsceneScript skip=27 take=2
+
+table cutscenes/remote_maku_sixth_essence_commands
+use scripts:remoteMakuCutsceneScript take=7
+  at 1 handler=TextboxFlags
+  at 4 handler=DontUpdateStatusBar
+  at 5 handler=HideHud
+  at 6 host=NativeBlock handler=FadeOutBlack@end
+use scripts:remoteMakuCutsceneScript skip=13 take=7
+  at 0 host=Native handler=SpawnPastConfetti
+  at 3 host=RemoteMaku group=interactionCode8a@val08+9
+  at 5 handler=ShowHud
+  at 6 handler=ClearFadingPalettes
+use scripts:remoteMakuCutsceneScript skip=21 take=1
+  at 0 host=NativeBlock handler=FadeInWhite@end
+use scripts:remoteMakuCutsceneScript skip=23 take=3
+  at 0 host=Native handler=ResetMusic
+  at 2 handler=IncMakuTreeState
+use scripts:remoteMakuCutsceneScript skip=27 take=2
+
+table cutscenes/remote_maku_third_essence_commands
+use scripts:remoteMakuCutsceneScript take=7
+  at 1 handler=TextboxFlags
+  at 4 handler=DontUpdateStatusBar
+  at 5 handler=HideHud
+  at 6 host=NativeBlock handler=FadeOutBlack@end
+use scripts:remoteMakuCutsceneScript skip=9 take=3
+  at 0 host=Native handler=SpawnPresentConfetti
+use scripts:remoteMakuCutsceneScript skip=16 take=4
+  at 0 host=RemoteMaku group=interactionCode8a@val04+22
+  at 2 handler=ShowHud
+  at 3 handler=ClearFadingPalettes
+use scripts:remoteMakuCutsceneScript skip=21 take=1
+  at 0 host=NativeBlock handler=FadeInWhite@end
+use scripts:remoteMakuCutsceneScript skip=23 take=3
+  at 0 host=Native handler=ResetMusic
+  at 2 handler=IncMakuTreeState
+use scripts:remoteMakuCutsceneScript skip=27 take=2
+
+table cutscenes/remote_maku_wing_dungeon_commands
+use scripts:remoteMakuCutsceneScript take=7
+  at 1 handler=TextboxFlags
+  at 4 handler=DontUpdateStatusBar
+  at 5 handler=HideHud
+  at 6 host=NativeBlock handler=FadeOutBlack@end
+use scripts:remoteMakuCutsceneScript skip=9 take=3
+  at 0 host=Native handler=SpawnPresentConfetti
+use scripts:remoteMakuCutsceneScript skip=16 take=4
+  at 0 host=RemoteMaku group=interactionCode8a@val01+1
+  at 2 handler=ShowHud
+  at 3 handler=ClearFadingPalettes
+use scripts:remoteMakuCutsceneScript skip=21 take=1
+  at 0 host=NativeBlock handler=FadeInWhite@end
+use scripts:remoteMakuCutsceneScript skip=23 take=3
+  at 0 host=Native handler=ResetMusic
+  at 2 handler=IncMakuTreeState
+use scripts:remoteMakuCutsceneScript skip=27 take=2
+
+table cutscenes/ricky_gloves_commands
+use scriptHelper:companionScript_subid03Script_body
+  at 0,10 handler=RickyButton
+  at 2 handler=RickyTalked
+  at 3,19 handler=RickyStateOr
+  at 4 handler=AnimalCompanion
+  at 6 host=BranchYield
+  at 7 style=Raw
+  at 8 host=BranchYield handler=HasRickyGloves
+  at 12 host=Entry
+  at 14 handler=LoseRickyGloves
+  at 15 handler=RickyVar03
+  at 16 host=DisabledContinue
+  at 17 host=Predicate handler=RickyMounted
+
+table cutscenes/room_of_rites_zelda_commands
+use scripts:zeldaSubid00Script
+  at 0 actor=Zelda animation=ad/5a3da
+  at 1,2,3 actor=Zelda
+  at 5 actor=Zelda animation=ad/5a556
+  at 9 host=Native handler=RoomOfRitesCollapse
+
+table cutscenes/sea_fairy_commands
+use scripts:greatFairyOctorokScript
+  at 0,1 actor=Octorok
+  at 2 handler=Talked
+  at 6 host=BranchYield handler=Powder
+  at 12 handler=MagicPowder
+
+table cutscenes/shared_npc_adlar_commands
+on checkabutton actor=Npc
+use scripts:adlarScript
+  at 0 actor=Npc
+  at 1 host=JumpTable handler=AdlarState group=Count5
+
+table cutscenes/shared_npc_bear_commands
+use scripts:bearSubid02Script
+  at 0,1 actor=Npc
+
+table cutscenes/shared_npc_boy_commands
+use scripts:boySubid00Script
+  at 0,1 actor=Npc
+  at 2 handler=@helper
+  at 3 host=Native handler=boy_orCfde04
+  at 6 actor=Npc animation=96/5a468
+
+table cutscenes/shared_npc_monkey_commands
+use scripts:monkeySubid7Script_1
+  at 0,1 actor=Npc
+  at 2,4 handler=@helper
+
+table cutscenes/shared_npc_nayru_commands
+use scriptHelper:nayruScript13
+  at 0,1,4,12 actor=Npc
+  at 5 handler=@operands
+  at 9 actor=Npc animation=96/5a60c
+  at 13 actor=Npc animation=36/5a813
+  at 14 host=BranchYield
+
+table cutscenes/shared_npc_old_man_gift_commands
+use scripts:oldManScript_givesRupees
+  at 0,2,10 actor=Npc
+  at 5 handler=@helper
+
+table cutscenes/shared_npc_ralph_commands
+use scripts:ralphSubid11Script
+  at 0,1,4,9 actor=Npc
+  at 5 handler=@helper
+  at 10 actor=Npc animation=37/5a653
+
+table cutscenes/shooting_gallery_cleanup
+on jumpifmemoryset handler=Condition
+use scriptHelper:shootingGalleryScript_humanNpc_gameDone
+  at 2 handler=BeginFadeOutWhite
+  at 3,11 handler=PaletteFade
+  at 4 handler=RestoreEquips
+  at 5 handler=RestoreEntrance
+  at 6 handler=RemoveTargets
+  at 7 handler=ClearItems
+  at 8 handler=InitLinkAfterGame
+  at 10 handler=BeginFadeInWhite
+  at 12 host=Native handler=ResetMusic
+  at 14 handler=CheckNotLinked
+  at 16 handler=HasFlute
+  at 17 handler=CanBuyFlute
+  at 19,32 handler=CheckScore@dec3
+  at 26 handler=CheckScore@dec3
+  at 28 handler=CheckScore@dec3
+  at 30 handler=CheckScore@dec3
+  at 38 handler=GiveRandomRing
+  at 46 handler=GiveThirtyRupees
+  at 52 handler=GiveOneHeart
+
+table cutscenes/shooting_gallery_main
+use scripts:shootingGalleryScript_humanNpc
+  at 0,1,2,21 actor=GalleryKeeper
+  at 10 actor=GalleryKeeper host=RelativeField
+  at 17 handler=CheckRupees10
+  at 18 handler=Condition
+  at 23 handler=RemoveRupees10
+use scripts:shootingGallery_fadeIntoGameWithSword as=shootingGalleryScript_humanNpc
+  at 1 handler=BeginFadeOutWhite
+  at 2,9 handler=PaletteFade
+  at 3 handler=EquipSword
+  at 4 handler=ClearItems
+  at 5 handler=InitLinkForGame
+  at 6 handler=RemoveEntrance
+  at 8 handler=BeginFadeInWhite
+use scripts:shootingGallery_beginGame as=shootingGalleryScript_humanNpc
+  at 3 handler=SpawnGame
+  at 4 host=Native handler=EnableAllObjects
+
+table cutscenes/symmetry_commands escaped
+on asm15 handler=@operands
+on checkabutton,initcollisions actor=Symmetry
+on jumpifglobalflagset handler=Global:@dec1
+on rungenericnpclowindex host=NativeYield handler=LoadText:@text after=GenericTalk:Symmetry
+on scriptjump host=BranchYield
+use scripts:symmetryNpcSubid0And1Script as=symmetry
+use scripts:symmetryNpcSubid2And3Script as=symmetry
+use scripts:symmetryNpcSubid4And5Script as=symmetry
+use scriptHelper:symmetryNpcSubid6And7Script as=symmetry label=symmetryNpcSubid6And7Script
+  at 7 host=BranchYield handler=Treasure:@literal
+  at 11 host=JumpTable group=Count3
+  at 17,29 style=Raw
+use scriptHelper:symmetryNpcSubid8And9Script as=symmetry label=symmetryNpcSubid8And9Script
+  at 1 handler=ListenForNut
+  at 23 host=JumpTable group=Count4
+  at 37 handler=AskSecret
+  at 39,53 handler=@first
+  at 45 host=BranchYield handler=Treasure:@literal
+  at 60 handler=GenerateSecret
+use scripts:symmetryNpcSubid8And9Script_afterTuniNutRestored as=symmetry
+use scripts:symmetryNpcSubidAScript as=symmetry
+use scripts:symmetryNpcSubidBScript as=symmetry
+use scripts:symmetryNpcSubidAOrBScript_afterTuniNutRestored as=symmetry
+use scripts:symmetryNpcSubidCScript as=symmetry
+
+table cutscenes/toilet_hand_commands
+on jumpifmemoryset handler=ToiletHandClose
+on writeobjectbyte host=Native handler=toiletHand_clearPressedAButton
+use scripts:toiletHandScript
+  at 0 handler=toiletHand_setInvisible
+  at 1 actor=ToiletHand
+  at 4,8,13 handler=@helper
+  at 7 handler=ToiletHandPressedA
+  at 51 handler=toiletHand_setVisible
+  at 52 actor=ToiletHand host=LocalAnimation animation=5b/5a953/4
+  at 53 handler=ToiletHandAnimParameter
+  at 54 actor=ToiletHand host=LocalAnimation animation=5b/5a95f
+  at 57 actor=ToiletHand host=LocalAnimation animation=5b/5a967/4
+use scripts:toiletHandScriptFunc_waitUntilFullyRetreated as=toiletHandScript
+  at 0 handler=ToiletHandAnimParameter
+  at 1 handler=toiletHand_setInvisible
+
+table cutscenes/toilet_hand_reaction_commands
+use scripts:toiletHandScript_reactToObjectInHole
+  at 0,4 handler=@helper
+  at 1 handler=ToiletHandPriority
+  at 7 host=JumpTable handler=ToiletHandHoleReaction group=Count8
+  at 10 handler=toiletHand_setScreenShake@dec3
+  at 11 handler=toiletHand_playExplosion
+use scripts:toiletHandScriptFunc_waitUntilFullyRetreated as=toiletHandScript_reactToObjectInHole
+  at 0 handler=ToiletHandAnimParameter
+  at 1 handler=toiletHand_setInvisible
+
+table cutscenes/tokay_cook_commands
+on scriptjump host=BranchYield
+use scriptHelper:tokayCookScript
+  at 0,1 actor=Cook
+  at 6 host=TradeChoice handler=CookTradeOutcome group=Count3 after=TradeJump
+  at 22,25 actor=Cook host=RelativeField
+  at 24 handler=CookAwayFromStart
+
+table cutscenes/tokay_dimitri_1_commands
+on ormemory host=Native handler=OrCompanion:@hex3
+use scripts:tokayWithDimitri1Script
+  at 1 handler=DimitriMask:@hex3
+  at 2,6 host=Native handler=DimitriAngle:@hex1
+  at 5,8 actor=Tokay
+  at 10 handler=PlotFaceLink
+  at 12 handler=CheckEmberSeeds
+  at 13 handler=EmberSnapshot
+  at 15 handler=TextOption group=Count2
+  at 19 handler=ConsumeEmberSeed
+  at 21 host=NativeYield handler=Ember:@hex3:@hex4
+  at 22 host=NativeYield handler=Ember:@hex3:@hex4
+  at 28 actor=Tokay animation=48/5a653
+  at 29 host=Native handler=EnableMenu
+
+table cutscenes/tokay_dimitri_2_commands
+on jumpifmemoryset handler=CompanionMask:@hex3
+on setangleandanimation host=Native handler=DimitriAngle:@hex1
+use scripts:tokayWithDimitri2Script
+  at 0 handler=DimitriMask:@hex3
+  at 7 host=Native handler=OrCompanion:@hex3
+  at 9,14 actor=Tokay
+  at 11 handler=PressedA
+  at 12 handler=PlotFaceLink
+  at 22 actor=Tokay animation=48/5a653
+  at 23 host=Native handler=OrDimitri:@hex3
+
+table cutscenes/tokay_escape_commands
+use scripts:tokayRunningFromRosaScript
+  at 0 handler=LinkY
+  at 4 actor=Tokay
+  at 5,18 actor=Tokay animation=48/5a468
+  at 7 actor=Tokay animation=96/5a60c
+  at 9 handler=EscapeJump
+  at 10 host=NativeYield handler=EscapeJumpSound
+  at 11 handler=EscapeGravity
+  at 12 handler=EscapeZHigh
+  at 20 actor=Tokay animation=48/5a653
+
+table cutscenes/tokay_holder_commands
+use scripts:tokayHoldingItemScript
+  at 0 host=JumpTableYield handler=ReturnedItems group=Count3
+  at 1,2,7 actor=Tokay
+  at 6 actor=Tokay animation=96/5a60c
+  at 8 handler=GiveHeldItem
+  at 13,14 host=NativeYield handler=LoadText:@text after=GenericLoaded:Tokay
+
+table cutscenes/tokay_seedling_commands
+use scripts:tokayAtSeedlingPlotScript
+  at 0,2 actor=Tokay
+  at 1 host=Native handler=PlotAngle:@hex1
+  at 3,20 handler=PlotFaceLink
+  at 5,24 host=JumpTableYield handler=Treasure:@hex1 group=Count2
+  at 12,15 handler=PlotFlip
+  at 13 host=NativeYield handler=PlotSpeed:@hex1
+  at 14 actor=Tokay host=NativeBlock handler=PlotMove
+  at 16 handler=PlantSeedling
+  at 17 host=NativeYield handler=PlantDecoration
+  at 18 host=NativeYield handler=PlantSound
+
+table cutscenes/tokay_shield_commands
+use scriptHelper:tokayWithShieldUpgradeScript
+  at 0,1,7 actor=Tokay
+  at 6 actor=Tokay animation=96/5a60c
+  at 8 handler=GiveShield
+  at 13 host=BranchYield
+
+table cutscenes/tokay_shopkeeper_commands
+use scripts:tokayShopkeeperScript
+  at 0,1 actor=Tokay
+  at 2 handler=FindShopItem
+  at 3 handler=ShopItemMatch
+  at 4,6 handler=pos
+
+table cutscenes/tokay_socket_commands
+use scripts:pirateSubid4Script_insertEyeball
+  at 1 host=NativeYield handler=SpawnInsertedEye
+  at 5 host=NativeYield handler=ShakeScreen
+  at 7 actor=Socket
+  at 8 handler=OpenEntrance
+  at 12 handler=ConsumeEyeball
+
+table cutscenes/tokay_theft_commands
+on applyspeed actor=Thief
+on writeobjectbyte actor=Thief host=RelativeField
+use scripts:tokayThiefScript
+  at 1 actor=Thief animation=48/5a468
+use scripts:tokayThiefCommon as=tokayThiefScript
+  at 0,1,4,5 actor=Thief
+use scripts:tokayMainThiefScript as=tokayThiefScript
+  at 2 handler=TokayMakeLinkJump
+  at 3 actor=Thief animation=48/5a468
+  at 5 handler=TokayJumpSignal
+
+table cutscenes/tokay_vine_commands
+on writeobjectbyte actor=Tokay
+use scriptHelper:tokayExplainingVinesScript
+  at 0,3 actor=Tokay
+  at 2 actor=Tokay animation=96/5a60c
+  at 5 handler=VineFaceLink
+  at 9 host=Native handler=VineLinkLeft
+  at 10 handler=VineExclamation
+  at 15,17 host=BranchYield
+
+table cutscenes/tokkey_commands global
+on asm15 handler=@operands
+on moveleft actor=Tokkey animation=32/5a653
+on moveright actor=Tokkey animation=32/5a5a6
+on setanimation actor=Tokkey animation=96/5a60c
+on setspeed actor=Tokkey
+on xorcfc0bit host=NativeYield handler=Xor:@bit
+use scripts:tokkeyScript
+  at 0,1,3 actor=Tokkey
+  at 5 handler=pos style=WithoutPosition
+  at 9 host=NativeYield handler=LoadText:@text after=GenericTalk:Tokkey:Position
+use scripts:tokkeyScript_alreadyTaughtTune as=tokkeyScript
+  at 0 host=NativeYield handler=LoadText:@text after=GenericTalk:Tokkey:Position
+use scripts:tokkeyScript_justHeardTune as=tokkeyScript
+use scripts:tokkeyScriptFunc_runAcrossDesk as=tokkeyScript
+  at 4,7 handler=@helper
+use scripts:tokkeyScriptFunc_hopAcrossDesk as=tokkeyScript
+use scriptHelper:tokkayScript_justHeardTune_body
+  at 2 handler=pos style=WithoutPosition
+  at 7,40 actor=Tokkey animation=96/5a60c
+  at 41 animation=32/5a653
+  at 47 host=Gate handler=SongFinished
+  at 55 actor=Tokkey
+
+table cutscenes/veran_face_commands
+use scriptHelper:veranFaceCutsceneScript
+  at 3 handler=LinkDirection
+  at 6 actor=Actor
+
+table cutscenes/vire_entrance_commands
+use scripts:vireSubid0Script
+  at 2 actor=Vire
+
+table cutscenes/wild_tokay_past_commands
+on settextid,writeobjectbyte actor=Tokay
+use scripts:tokayGameManagerScript_past
+  at 0,3,7 actor=Tokay
+  at 2 host=JumpTableYield handler=Bracelet group=Count2
+  at 6 handler=PreparePrize
+  at 11 handler=RaisePrize
+  at 13 host=NativeYield handler=PrizeSound
+  at 16 handler=Level
+  at 22,32 actor=Tokay animation=96/5a60c
+  at 27,53 handler=CannotAfford
+  at 30,54 handler=TakeRupees
+  at 43 handler=ResetRoomFlag40
+  at 45 handler=Result
+  at 47 handler=GivePrize
+  at 50 handler=CheckRupees
+
+table cutscenes/wild_tokay_present_commands
+on checkabutton actor=Tokay
+on jumpifglobalflagset handler=Global:@dec1
+use scripts:tokayGameManagerScript_present
+  at 1 host=NativeYield handler=LoadText:@text after=GenericLoaded:Tokay
+  at 2 actor=Tokay
+  at 15 handler=AskSecret
+  at 17 handler=SecretResult
+  at 45 handler=ResetRoomFlag40
+  at 47 handler=Result
+  at 50 handler=BombCapacity
+  at 54,58 handler=GenerateSecret
+
+table cutscenes/zelda_rescue_bird_commands
+on setanimation actor=Bird animation=e3/5a604
+use scripts:birdScript_zeldaKidnapped
+  at 0,2,15,16,17,18,19 actor=Bird
+  at 1 handler=Flag:@hex1
+  at 5,11 animation=e3/5a460
+  at 7,12,13 handler=RescueSignal
+
+table cutscenes/zelda_rescue_impa_commands
+on checkmemoryeq,writememory handler=RescueSignal
+use scriptHelper:impaScript7
+  at 0,1,4,9,10 actor=Impa
+  at 2,7 handler=Flag:@hex1
+  at 12,14 host=BranchYield
+  at 16 handler=LinkX
+  at 18 handler=MoveLinkUp
+  at 20,24 handler=LinkState
+  at 21,25,37,42 handler=LinkDirection
+  at 22 handler=MoveLinkRight
+  at 28 handler=BeginJump
+  at 31 handler=ZHigh
+  at 46 actor=Impa animation=96/5a468
+  at 48 handler=ScrollMode
+
+table cutscenes/zelda_rescue_zelda_commands
+on checkmemoryeq handler=RescueSignal
+on moveup actor=Zelda animation=ab/5a71b
+on setanimation actor=Zelda
+use scripts:zeldaSubid06Script
+  at 1 actor=Zelda
+  at 3 actor=Zelda animation=ad/5a653
+  at 4,10 animation=ab/5a71b
+  at 5,8 handler=RescueSignal
+  at 7 animation=ad/5a5a6
+  at 14 actor=Zelda animation=ad/5a60c
+
+table cutscenes/zora_scale_commands
+on asm15 handler=@helper
+use scripts:zoraSubid10Script
+  at 1 handler=OceanSignal group=Count2
+  at 5,6 actor=Zora
+  at 9 actor=Zora animation=ab/5a468
+  at 14 actor=Zora animation=ab/5a60c
+
+table cutscenes/zora_storm_guard_commands global
+on asm15 handler=@helper
+use scripts:zoraSubid11And12Script
+  at 0,3,12 actor=Zora
+  at 1 handler=HasZoraScale
+  at 2 host=External
+  at 11 handler=zora_incState
+  at 14 handler=OceanSignal group=Count2
+  at 15 actor=Zora animation=ab/5a653
+  at 17 actor=Zora animation=ab/5a468
+  at 19 actor=Zora animation=ab/5a60c
+  at 21 actor=Zora animation=ab/5a5a6
+use commonScripts:genericNpcScript
+  at 0,1 actor=Zora
+  at 2 host=GenericText group=GenericText
+
+table npcs/palace_friendly_soldier_commands
+on asm15 handler=Direction:@dec3
+on checkmemoryeq handler=TimeWarp
+use scripts:soldierSubid0dScript
+  at 0 handler=InitializeMotion
+  at 1 handler=LoadText
+  at 2,4 actor=Soldier
+  at 3 host=JumpTableYield handler=Mode group=Count4
+  at 8,23,38 handler=UnmarkSolid
+  at 10,13,16,19,25,28,31,34,40,43 handler=Counter:@dec3
+  at 46 handler=PressedA
+  at 47 handler=DecrementCounter
+  at 48 handler=PatrolCounterZero
+  at 49 handler=ApplySpeed
+  at 54 actor=Soldier host=RelativeField
+  at 55 handler=FaceLink
+  at 58 handler=RestorePatrolAnimation

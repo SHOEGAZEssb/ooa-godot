@@ -5,29 +5,24 @@ namespace Oracles.Importer;
 
 internal static partial class NativeIndexCompiler
 {
-    private static void BindEvents(string folder, Hashtable symbols, NativeSymbols bindings)
+    private static void BindEvents(string folder, Hashtable symbols, NativeSymbols bindings, byte[] rom)
     {
         foreach (string label in NativeRomAssets.EventSymbols.Concat(NativeRomAssets.StorySymbols)
             .Concat(NativeRomAssets.ExtraSymbols).Concat(NativeRomAssets.QuestSymbols))
             bindings.Addresses[label] = symbols[label] is int value ? value :
                 throw new InvalidDataException($"Missing event symbol {label}.");
+        var events = DefinitionFields(folder, "events.bindings").Chunk(2).ToDictionary(pair => pair[0][1]);
         foreach (string name in NativeRomAssets.Events.Concat(NativeRomAssets.StoryEvents).Concat(NativeRomAssets.QuestEvents))
         {
-            string table = "cutscenes/" + name + (name == "bomb_upgrade_fairy" ? "" : "_event");
-            string[] lines = File.ReadAllLines(Path.Combine(folder, table + ".tsv"));
-            string[] fields = lines[1].Split('\t');
-            var sheet = new List<NativeAnimation>();
-            foreach (string field in fields)
-            {
-                if (name == "moosh_rescue" && field == fields[28]) continue;
-                if (field.Length == 0 || !char.IsAsciiDigit(field[0]) || !field.Contains('@')) continue;
-                if (TryBindAnimation(bindings, field, out var animation)) sheet.Add(animation);
-                else throw new InvalidDataException($"Unsupported animation in {table}.");
-            }
-            string sprite = fields.FirstOrDefault(x => x.StartsWith("spr_", StringComparison.Ordinal)) ?? "";
-            string location = $"group{fields[0]}Map{fields[1]}ObjectData";
+            var definition = events[name];
+            string[] eventFields = definition[0], columns = definition[1];
+            if (eventFields[0] != "event" || columns[0] is not ("columns" or "escaped"))
+                throw new InvalidDataException($"Invalid event definition {name}.");
+            string header = "# " + string.Join(columns[0] == "escaped" ? "`t" : "\t", columns.Skip(1));
+            string location = eventFields[2], sprite = eventFields[3] == "-" ? "" : eventFields[3];
+            var sheet = eventFields.Skip(4).Select(key => ScriptAnimation(key, "ages", symbols, rom)).ToList();
             bindings.EventAnimations.Add(name, sheet);
-            bindings.Files["event/" + name] = [new Block(lines[0], []), new Block(location, []), new Block(sprite, [])];
+            bindings.Files["event/" + name] = [new Block(header, []), new Block(location, []), new Block(sprite, [])];
         }
     }
 }

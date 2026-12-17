@@ -207,9 +207,10 @@ Missing or unsupported ROMs fail explicitly when a ROM-backed scenario runs.
 Use `-SkipRomValidation` for focused scenarios that do not need a ROM when
 the build tools and cache are unavailable.
 
-CI rebuilds the clean US ROM from a pinned disassembly revision, verifies its
-MD5, and passes it with `-Rom` to every gameplay worker. Each worker also
-checks the ROM's size and SHA-256 before reference execution. CI uses
+CI builds both pinned ROMs and their symbols and verifies both images.
+The launcher receives Ages through `-Rom` and resolves Seasons from the
+verified cache. Each worker checks ROM size and SHA-256 before reference
+execution. CI uses
 `-FailOnEngineDiagnostics` to reject Godot errors or warnings in worker logs.
 The validation workflow runs four gameplay partitions concurrently, each with
 four workers and an optimized build.
@@ -364,7 +365,7 @@ workers can share the work while preserving every case and update.
 Importer/parser/schema changes also require:
 
 ```powershell
-& .\tools\verify_oracle_import.ps1
+& .\tools\verify_oracle_import.ps1 -RequireParallel
 ```
 
 Handoff checks:

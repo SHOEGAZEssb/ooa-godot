@@ -59,7 +59,7 @@ jobs:
           submodules: recursive
       - name: Prepare dependencies
         uses: ./.github/actions/prepare-validation
-      - name: Verify importer and deterministic generated assets
+      - name: Check C# importer against the reference digest and serial output
         shell: pwsh
         run: '& ./tools/verify_oracle_import.ps1 -Rom $env:ORACLES_ROM -TimeoutSeconds 0 -RequireParallel'
       - name: Test validation orchestration

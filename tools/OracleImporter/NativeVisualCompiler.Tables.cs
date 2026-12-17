@@ -1,57 +1,60 @@
 using System.Collections;
-using System.Text;
 using System.Text.RegularExpressions;
 
 namespace Oracles.Importer;
 
 internal static partial class NativeIndexCompiler
 {
-    private static void ResolveVisualTables(string game, string folder, AssemblySourceRepository repository,
-        Hashtable symbols, NativeSymbols bindings, byte[] rom)
+    // declarations choose actors and presentation modes. Tile data, timing, loops and OAM
+    // are read through the selected game's actual pointer tables.
+    private sealed partial class VisualCatalog
     {
-        var actors = new List<(VisualActor Actor, VisualProperties Properties)>();
-        foreach (var (domain, name, size) in new[] { (VisualDomain.Interaction, "interaction", 3),
-            (VisualDomain.Enemy, "enemy", 4), (VisualDomain.Part, "part", 8) })
+        private readonly bool _ages;
+        private readonly AssemblySourceRepository _repository;
+        private readonly Hashtable _symbols;
+        private readonly NativeSymbols _bindings;
+        private readonly byte[] _rom;
+        private readonly Dictionary<int, string> _sprites = [];
+        private readonly HashSet<int> _starts = [];
+        private readonly Dictionary<(VisualActor, int, Format), NativeAnimation> _cache = [];
+        private VisualTable? _current;
+
+        internal VisualCatalog(string game, AssemblySourceRepository repository, Hashtable symbols, NativeSymbols bindings, byte[] rom)
         {
-            for (int id = 0; id < 256; id++)
+            _ages = game == "ages";
+            _repository = repository;
+            _symbols = symbols;
+            _bindings = bindings;
+            _rom = rom;
+            foreach (string key in symbols.Keys)
+                if (Regex.IsMatch(key, @"^(?:interaction|part|enemy|item)Animation[0-9a-f]+$"))
+                    _starts.Add((int)symbols[key]!);
+            foreach (string line in repository.Open($"data/{game}/objectGfxHeaders.s").Lines)
             {
-                if (!symbols.ContainsKey($"{name}{id:x2}Animations")) continue;
-                int baseRow = bindings[name + "Data"] + size * id;
-                for (int sub = 0; sub < 256; sub++)
-                {
-                    var actor = new VisualActor(domain, (byte)id, (byte)sub);
-                    var properties = actor.Resolve(rom, bindings);
-                    actors.Add((actor, properties));
-                    if (domain == VisualDomain.Part) break;
-                    if (domain == VisualDomain.Interaction)
-                    {
-                        if (properties.Address == baseRow || (rom[properties.Address + 1] & 128) != 0) break;
-                    }
-                    else
-                    {
-                        if ((rom[baseRow + 2] & 128) == 0) break;
-                        int desc = (baseRow & ~0x3fff) | ((rom[baseRow + 2] & 63) << 8) | rom[baseRow + 3];
-                        if ((rom[desc + 2 * sub] & 128) == 0) break;
-                    }
-                }
+                var match = Regex.Match(line, @"/\* \$(..) \*/ m_ObjectGfxHeader (\w+)");
+                if (!match.Success) continue;
+                string name = match.Groups[2].Value;
+                _sprites[Convert.ToInt32(match.Groups[1].Value, 16)] = name;
+                if (name.StartsWith("spr_", StringComparison.Ordinal) && symbols[name] is int address)
+                    bindings.Addresses.TryAdd(name, address);
             }
-        }
-        var sprites = new Dictionary<int, string>();
-        foreach (string line in repository.Open($"data/{game}/objectGfxHeaders.s").Lines)
-        {
-            var match = Regex.Match(line, @"/\* \$(..) \*/ m_ObjectGfxHeader (\w+)");
-            if (!match.Success) continue;
-            sprites[Convert.ToInt32(match.Groups[1].Value, 16)] = match.Groups[2].Value;
+            _sprites[0] = "spr_common_sprites";
         }
 
-        bool Sprite(string name)
+        internal void Bind()
         {
-            if (bindings.SpriteInversions.ContainsKey(name)) return true;
-            if (!(name.StartsWith("spr_", StringComparison.Ordinal) || name.StartsWith("gfx_", StringComparison.Ordinal)) || !symbols.ContainsKey(name)) return false;
+            Shared();
+            if (_ages) Ages();
+            else Seasons();
+        }
+
+        private void RegisterSprite(string name)
+        {
+            if (_bindings.SpriteInversions.ContainsKey(name)) return;
             foreach (string type in new[] { "gfx", "gfx_compressible" })
-            foreach (string scope in new[] { game, "common" })
+            foreach (string scope in new[] { _ages ? "ages" : "seasons", "common" })
             {
-                string prefix = Path.Combine(repository.Root, type, scope, name);
+                string prefix = Path.Combine(_repository.Root, type, scope, name);
                 if (!File.Exists(prefix + ".png")) continue;
                 bool invert = name.StartsWith("spr_", StringComparison.Ordinal);
                 if (File.Exists(prefix + ".properties"))
@@ -59,231 +62,182 @@ internal static partial class NativeIndexCompiler
                     var match = Regex.Match(File.ReadAllText(prefix + ".properties"), @"(?im)^\s*invert:\s*(\w+)");
                     if (match.Success) invert = bool.Parse(match.Groups[1].Value);
                 }
-                bindings.SpriteInversions.Add(name, invert);
-                return true;
+                _bindings.SpriteInversions.Add(name, invert);
+                return;
             }
-            return false;
+            throw new InvalidDataException($"Unknown sprite {name} in {_current?.Path}.");
         }
 
-        foreach (string name in sprites.Values.Distinct())
-            if (name.StartsWith("spr_", StringComparison.Ordinal) && symbols[name] is int address)
-                bindings.Addresses.TryAdd(name, address);
+        internal string Sprite(VisualActor actor) => _sprites[actor.Resolve(_rom, _bindings).Graphic];
 
-        foreach (string path in Directory.EnumerateFiles(folder, "*.tsv", SearchOption.AllDirectories)
-            .Select(f => Path.GetRelativePath(folder, f).Replace('\\', '/')).Order(StringComparer.Ordinal))
+        private static VisualActor Interaction(byte id, byte sub = 0) => new(VisualDomain.Interaction, id, sub);
+        private static VisualActor Enemy(byte id, byte sub = 0) => new(VisualDomain.Enemy, id, sub);
+        private static VisualActor Part(byte id, byte sub = 0) => new(VisualDomain.Part, id, sub);
+        private static VisualActor Item(byte id, byte sub = 0) => new(VisualDomain.Item, id, sub);
+
+        [Flags]
+        private enum Format
         {
-            if (path == "effects/item_drops.tsv") continue;
-            string[] lines = File.ReadAllLines(Path.Combine(folder, path));
-            if (lines.Length < 2 || !lines[0].StartsWith("# ") || lines[0].StartsWith("# script")) continue;
-            string[] columns = lines[0][2..].Replace("`t", "\t").Split('\t');
-            string[] first = lines[1].Split('\t');
-            if (columns.Length != first.Length) continue;
-            bool treasure = path is "metadata/treasure_object_visuals.tsv" or "objects/tokay_native_visuals.tsv" or "cutscenes/goron_cave_effects.tsv";
-            bool item = columns.Contains("oam-flags") && columns.Contains("collision") && columns.Contains("frames");
-            bool gasha = path == "metadata/gasha_rewards.tsv";
-            bool effect = VisualActor.Effect(path, first[0], first.ElementAtOrDefault(1) ?? "").Domain != VisualDomain.None;
-            VisualField? Identify(string column, string example) => column switch
-            {
-                "actor" when effect => VisualField.Selector,
-                "perched-right" or "perched-left" or "flight-right" or "flight-left" or "hole-animation" or
-                    "walk-animation" or "jump-animation" when effect => VisualField.Animation,
-                "tile-base" when path == "effects/era_info.tsv" => VisualField.HexTiles,
-                "damage-quarters" when path is "effects/volcano_rock.tsv" or "effects/falling_boulder.tsv" => VisualField.EffectValue,
-                "frames" when effect => VisualField.EffectValue,
-                "palette-a" when effect => VisualField.Palette,
-                "normal-animation" or "bounce-animation" or "high-knockback-animation" or
-                    "up-animation" or "right-animation" or "down-animation" or "left-animation" when effect => VisualField.Animation,
-                "type" when gasha => VisualField.Selector,
-                "treasure-id" when gasha => VisualField.GashaTreasure,
-                "parameter" when gasha => VisualField.GashaParameter,
-                "text-id" when gasha => VisualField.GashaText,
-                "item-id" when item => VisualField.Selector,
-                "oam-flags" when item => VisualField.HexPalette,
-                "collision" when item => VisualField.ItemCollision,
-                "damage" when item => VisualField.RawDamage,
-                "health" when item => VisualField.HexHealth,
-                "sound" when item => VisualField.SwordSound,
-                "source-offset" when item => VisualField.SwordOffset,
-                "source-grayscale-inverted" when path == "objects/dungeon_interaction_visuals.tsv" => VisualField.DungeonInverted,
-                "id" or "subid" or "index" or "interaction-id" or "animation-index" or "direction"
-                    or "graphic" or "key" or "owner" or "role" or "entry" or "name" => VisualField.Selector,
-                "source" => VisualField.Source,
-                "animation" when !example.Contains('@') => VisualField.Selector,
-                "sprite" or "sprites" => VisualField.Sprite,
-                "append-sprites" => VisualField.AppendSprites,
-                "extra-sprite" => VisualField.ExtraSprites,
-                "native-flags" => VisualField.NativeFlags,
-                "source-offset" => example.Length == 4 ? VisualField.HexOffset : VisualField.SheetOffset,
-                "tile-base" => treasure || item ? VisualField.HexTiles : VisualField.Tiles,
-                "palette" => treasure ? VisualField.HexPalette : VisualField.Palette,
-                "default-animation" => treasure ? VisualField.HexDefault : VisualField.DefaultAnimation,
-                "source-grayscale-inverted" or "source-inverted" or "inverted" => VisualField.Inverted,
-                "radius-y" => VisualField.RadiusY,
-                "radius-x" => VisualField.RadiusX,
-                "damage-quarters" => VisualField.Damage,
-                "health" => VisualField.Health,
-                "raw-damage" => VisualField.RawDamage,
-                "part-data" => VisualField.PartData,
-                "animations-base64" or "animation-base64" or "encoded-data" => VisualField.EncodedAnimation,
-                "animation" or "encoded-animation" or "frames" or "encoded" or "up" or "down" or "left" or "right"
-                    or "crew-jump" or "idle-animation" or "fly-animation" => VisualField.Animation,
-                _ when Regex.IsMatch(column, @"^animation-?\d+$") =>
-                    path == "effects/boss_shadow.tsv" ? VisualField.StaticOam : VisualField.Animation,
-                _ when effect => VisualField.EffectValue,
-                _ => null
-            };
-            var fields = columns.Select((c, i) => Identify(c, first[i])).ToArray();
-            bool namesOnly = path is "objects/ganon_visuals.tsv" or "objects/shared_npc_extra_graphics.tsv" or "cutscenes/room_of_rites_zelda_graphics.tsv";
-            if (fields.Contains(null) || !effect && !namesOnly && !fields.Any(f => f is VisualField.EncodedAnimation or VisualField.Animation or VisualField.DefaultAnimation or VisualField.StaticOam)) continue;
-            var table = new VisualTable(path, lines[0], fields.Select(f => f!.Value).ToArray(), []);
-            foreach (string line in lines.Skip(1))
-            {
-                string[] cells = line.Split('\t');
-                if (cells.Length != columns.Length || !TryRow(cells, table, out var visual))
-                    throw new InvalidDataException($"Cannot resolve native visual {game}/{path}, row {table.Rows.Count}.");
-                table.Rows.Add(visual);
-            }
-            bindings.Visuals.Add(table);
+            Native = 0, Plain = 1, Full = 2, IgnoreLoop = 4, Tail = 8, BeforeEnd = 16,
+            First = 32, AtLabel = 64, SecondLabel = 128, ThroughLoop = 256
         }
 
-        bool TryRow(string[] cells, VisualTable table, out VisualRow row)
+        private readonly record struct Pose(int Index, Format Encoding = Format.Native, string? Table = null)
         {
-            row = new(default, [], []);
-            var properties = new List<int>();
-            string? sprite = null;
-            for (int i = 0; i < table.Fields.Length; i++)
+            public static implicit operator Pose(int index) => new(index);
+        }
+
+        private static Pose[] Sequence(int count, int first = 0, Format encoding = Format.Native, string? table = null) =>
+            Enumerable.Range(first, count).Select(i => new Pose(i, encoding, table)).ToArray();
+
+        private string Game => _ages ? "ages" : "seasons";
+
+        private void AnimationSet(VisualActor actor, int count, params int[] omitLoops)
+        {
+            for (int i = 0; i < count; i++)
             {
-                string value = cells[i];
-                switch (table.Fields[i])
+                var pose = new Pose(i, omitLoops.Contains(i) ? Format.IgnoreLoop : Format.Native);
+                string id = actor.Id.ToString("x2"), index = i.ToString("x2");
+                if (!_current!.Fields.Contains(VisualField.Source))
                 {
-                    case VisualField.Sprite:
-                        string[] names = value.Split(',');
-                        if (!names.All(Sprite)) return false;
-                        sprite = names[0];
-                        bindings.Addresses.TryAdd(sprite, (int)symbols[sprite]!);
-                        row.Names.Add(value);
-                        break;
-                    case VisualField.AppendSprites:
-                    case VisualField.ExtraSprites:
-                        string[] extras = value.Split(',', StringSplitOptions.RemoveEmptyEntries)
-                            .Select(v => v.Split(':')[0]).ToArray();
-                        if (!extras.All(v => v == "-" || Sprite(v))) return false;
-                        row.Names.Add(string.Join(',', extras));
-                        break;
-                    case VisualField.Source:
-                        if (!value.Contains(".s:") && !value.Contains(".s")) return false;
-                        row.Names.Add(value);
-                        break;
-                    case VisualField.Selector:
-                        if (!Regex.IsMatch(value, @"^[\w.-]+$")) return false;
-                        row.Names.Add(value);
-                        break;
-                    case VisualField.Inverted:
-                    case VisualField.DungeonInverted:
-                        if (table.Fields[i] == VisualField.DungeonInverted && sprite == "gfx_capcom_nintendo") break;
-                        if (sprite is null || value != (bindings.SpriteInversions[sprite] ? "1" : "0")) return false;
-                        break;
-                    case VisualField.StaticOam:
-                    case VisualField.Animation:
-                    case VisualField.EncodedAnimation:
+                    Row(actor, [id, index], [pose]);
+                    continue;
+                }
+                string kind = actor.Domain == VisualDomain.Part ? "part" : "interaction";
+                string source = $"data/{Game}/{kind}Animations.s";
+                if (_current.Path == "opening/animations.tsv")
+                    source += $":{kind}Animation{Animation(actor, pose).Start:x}";
+                Row(actor, [id, index, source], [pose]);
+            }
+        }
+
+        private void ActorSet(byte id, int count) => ActorSet(id, null, count);
+        private void ActorSet(byte id, byte[] subs) => ActorSet(id, null, subs);
+        private void ActorSet(byte id, string? extra, int count) =>
+            ActorSet(id, extra, Enumerable.Range(0, count).Select(i => checked((byte)i)).ToArray());
+
+        private void ActorSet(byte id, string? extra, byte[] subs)
+        {
+            string key = id.ToString("x2");
+            foreach (byte sub in subs)
+            {
+                if (_ages)
+                    Row(Interaction(id, sub), [key, sub.ToString("x2"), null, extra ?? "-", "data/ages/interactionData.s"], [-1]);
+                else
+                {
+                    var domain = _current!.Path == "npcs/visuals.tsv" ? VisualDomain.UnclampedInteraction : VisualDomain.Interaction;
+                    Row(new(domain, id, sub), [key, sub.ToString("x2"), null, extra ?? "", $"data/seasons/interactionData.s:${key}"]);
+                }
+            }
+        }
+
+        private void EnemySet(byte id, int count, params byte[] subs) => EnemySet(id, subs, null, Sequence(count));
+
+        private void EnemySet(byte id, byte[] subs, string? sheets, params Pose[][] poses)
+        {
+            foreach (byte sub in subs)
+                Row(Enemy(id, sub), [id.ToString("x2"), sub.ToString("x2"), sheets], poses);
+        }
+
+        private static string AnimationTable(VisualActor actor) => actor.Domain switch
+        {
+            VisualDomain.Interaction or VisualDomain.UnclampedInteraction => $"interaction{actor.Id:x2}",
+            VisualDomain.Part or VisualDomain.Projectile or VisualDomain.KingMoblinShot => $"part{actor.Id:x2}",
+            VisualDomain.Enemy => $"enemy{actor.Id:x2}",
+            VisualDomain.Item => $"item{actor.Id:x2}",
+            _ => throw new InvalidDataException($"Unknown animation domain for {actor}.")
+        };
+
+        internal NativeAnimation Direction(byte id, int index) => Animation(Interaction(id), new(index));
+
+        private NativeAnimation Animation(VisualActor actor, Pose pose)
+        {
+            int index = pose.Index < 0 ? actor.Resolve(_rom, _bindings).Default : pose.Index;
+            var key = (actor, index, pose.Encoding);
+            if (pose.Table is null && _cache.TryGetValue(key, out var cached)) return cached;
+            string table = pose.Table ?? AnimationTable(actor);
+            int Symbol(string suffix) => _symbols[table + suffix] is int value ? value :
+                throw new InvalidDataException($"Unknown source {table}{suffix} for {_current?.Path}.");
+            int pointers = Symbol("OamDataPointers");
+            bool special = table.StartsWith("specialObject", StringComparison.Ordinal);
+            int poses = Symbol(special ? "AnimationDataPointers" : "Animations");
+            int Entry(int i) => NativeAnimation.CellAddress(_rom, poses, i * sizeof(ushort), poses / 0x4000);
+            int start = Entry(index);
+            byte actorBank = (byte)(_ages ? 0x13 : 0x12);
+            if (special)
+            {
+                bool maple = table == "specialObject0e";
+                var entries = Enumerable.Range(0, maple ? 32 : 2).Select(Entry).ToHashSet();
+                int end = start;
+                do { end += NativeAnimation.FrameSize; } while (_rom[end] != 255 && !entries.Contains(end) && end != pointers);
+                return new(start, pointers, actorBank, checked((byte)((end - start) / NativeAnimation.FrameSize)), true, false,
+                    Graphics: Symbol("GfxPointers"), Sheet: _bindings[maple ? "spr_maple" : "spr_dungeon_sprites"]);
+            }
+            if (!_starts.Contains(start))
+                throw new InvalidDataException($"Unknown frame pointer in {table} animation {index:x2}.");
+            if (table.StartsWith("interaction", StringComparison.Ordinal) || table.StartsWith("part", StringComparison.Ordinal)) actorBank++;
+            bool Has(Format flag) => (pose.Encoding & flag) != 0;
+            int at = start, labels = 0;
+            bool loop = false, wrapped = false;
+            for (byte count = 1; count <= 64; count++)
+            {
+                int next = at + NativeAnimation.FrameSize;
+                if (_starts.Contains(next)) labels++;
+                bool stop = Has(Format.First) || Has(Format.AtLabel) && labels == 1 || Has(Format.SecondLabel) && labels == 2 ||
+                    Has(Format.BeforeEnd) && _rom[next + 2] == 255;
+                if (!stop && _rom[next] == 255)
+                {
+                    int target = next + 1 + _rom[next + 1] - 256;
+                    if (target < start && !wrapped && !Has(Format.IgnoreLoop))
                     {
-                        if (table.Fields[i] == VisualField.StaticOam) value = "127@" + value;
-                        bool encoded = table.Fields[i] == VisualField.EncodedAnimation;
-                        if (encoded) value = Encoding.UTF8.GetString(Convert.FromBase64String(value));
-                        var streams = value.Length == 0 ? [] : value.Split(encoded ? '\n' : '^');
-                        var references = new NativeAnimation[streams.Length];
-                        for (int j = 0; j < streams.Length; j++)
-                            if (!TryBindAnimation(bindings, streams[j], out references[j])) return false;
-                        row.Animations.Add(references);
-                        break;
+                        at = target;
+                        wrapped = true;
+                        continue;
                     }
-                    default:
-                        properties.Add(i);
-                        break;
+                    loop = !Has(Format.IgnoreLoop) && (wrapped || target != start || Has(Format.Full));
+                    stop = true;
                 }
-            }
-            if (properties.Count == 0 || table.Path == "objects/maple_visual.tsv") return true;
-            var effectActor = VisualActor.Effect(table.Path, cells[0], cells.ElementAtOrDefault(1) ?? "");
-            if (effectActor.Domain != VisualDomain.None)
-            {
-                row = row with { Actor = effectActor };
-                return true;
-            }
-            bool Match(VisualProperties p) => properties.All(i => cells[i] ==
-                (table.Fields[i] is VisualField.HexOffset or VisualField.SheetOffset
-                    ? p.SheetOffset(table.Fields[i], rom, bindings, sprite!) : p.Value(table.Fields[i], rom, bindings)));
-            if (table.Path is "metadata/gasha_rewards.tsv" or "metadata/gasha_nut.tsv")
-            {
-                var actor = new VisualActor(VisualDomain.Interaction, 0xb6,
-                    table.Path == "metadata/gasha_nut.tsv" ? (byte)10 : byte.Parse(cells[0]));
-                row = row with { Actor = actor };
-                return Match(actor.Resolve(rom, bindings));
-            }
-            if (table.Fields.Contains(VisualField.ItemCollision))
-            {
-                byte id = table.Path switch
+                if (!stop && _rom[at + 2] == 255 && !Has(Format.ThroughLoop) &&
+                    !Has(Format.AtLabel) && !Has(Format.SecondLabel)) stop = true;
+                if (!stop)
                 {
-                    "metadata/bombchu_animations.tsv" => 0x0d,
-                    "metadata/biggoron_sword_animations.tsv" => 0x0c,
-                    _ => Convert.ToByte(cells[0], 16)
-                };
-                var actor = new VisualActor(VisualDomain.Item, id, byte.Parse(cells[table.Header.StartsWith("# item-id") ? 1 : 0]));
-                row = row with { Actor = actor };
-                return Match(actor.Resolve(rom, bindings));
-            }
-            if (table.Path == "objects/dungeon_interaction_visuals.tsv")
-            {
-                byte id = cells[0] switch
-                {
-                    "head-thwomp-fireball-impact" => 0x39, "head-thwomp-boulder-impact" => 0x3b,
-                    "grotto-crystal-break" => 0x82, _ => 0
-                };
-                if (id != 0)
-                {
-                    var actor = new VisualActor(VisualDomain.Impact, id, 0);
-                    row = row with { Actor = actor };
-                    return Match(actor.Resolve(rom, bindings));
+                    at = next;
+                    continue;
                 }
+                var animation = new NativeAnimation(start, pointers, actorBank, count, !Has(Format.Plain), loop, Has(Format.Full), Has(Format.Tail));
+                if (pose.Table is null) _cache.Add(key, animation);
+                return animation;
             }
-            if (table.Path == "metadata/treasure_object_visuals.tsv")
+            throw new InvalidDataException($"Missing frame boundary in {table} animation {index:x2}.");
+        }
+
+        private void Table(string path, string header, params VisualField[] fields)
+        {
+            _current = new(path + ".tsv", "# " + header, fields, []);
+            _bindings.Visuals.Add(_current);
+        }
+
+        // a null sprite selects the actor's primary graphics header.
+        private void Row(VisualActor actor, string?[] names, params Pose[][] poses)
+        {
+            var table = _current ?? throw new InvalidOperationException("No visual table selected.");
+            var row = new VisualRow(actor, [], []);
+            foreach (var field in table.Fields)
             {
-                var actor = new VisualActor(VisualDomain.Interaction, 0x60, Convert.ToByte(cells[0], 16));
-                if (!Match(actor.Resolve(rom, bindings))) return false;
-                row = row with { Actor = actor };
-                return true;
-            }
-            if (table.Header.Contains("animations-base64") && table.Header.Contains("health"))
-            {
-                var actor = new VisualActor(VisualDomain.Enemy, Convert.ToByte(cells[0], 16), Convert.ToByte(cells[1], 16));
-                if (!Match(actor.Resolve(rom, bindings))) actor = actor with
+                if (field is VisualField.Sprite or VisualField.Selector or VisualField.Source or VisualField.ExtraSprites or VisualField.AppendSprites)
                 {
-                    Domain = table.Path == "objects/king_moblin_actors.tsv" ? VisualDomain.KingMoblinShot : VisualDomain.Projectile
-                };
-                if (!Match(actor.Resolve(rom, bindings))) return false;
-                row = row with { Actor = actor };
-                return true;
-            }
-            int idIndex = Array.IndexOf(table.Header[2..].Split('\t'), "id");
-            if (idIndex >= 0 && table.Header.Contains("subid") && !table.Header.Contains("health"))
-            {
-                var actor = new VisualActor(VisualDomain.Interaction, Convert.ToByte(cells[idIndex], 16), Convert.ToByte(cells[idIndex + 1], 16));
-                // the NPC catalog includes five unused entries after interaction $50's terminator.
-                if (table.Path == "npcs/visuals.tsv") actor = actor with { Domain = VisualDomain.UnclampedInteraction };
-                if (Match(actor.Resolve(rom, bindings)))
-                {
-                    row = row with { Actor = actor };
-                    return true;
+                    string name = names[row.Names.Count] ?? Sprite(actor);
+                    if (field is VisualField.Sprite or VisualField.ExtraSprites or VisualField.AppendSprites)
+                        foreach (string sprite in name.Split(',', StringSplitOptions.RemoveEmptyEntries))
+                            if (sprite != "-") RegisterSprite(sprite);
+                    row.Names.Add(name);
                 }
+                if (field is VisualField.Animation or VisualField.StaticOam or VisualField.EncodedAnimation)
+                    row.Animations.Add(poses[row.Animations.Count].Select(p => Animation(actor, p)).ToArray());
             }
-            foreach (var (actor, props) in actors)
-            {
-                if (sprite is not null && !(props.Graphic == 0 && sprite == "spr_common_sprites") &&
-                    (!sprites.TryGetValue(props.Graphic, out string? name) || sprite != name)) continue;
-                if (!Match(props)) continue;
-                row = row with { Actor = actor };
-                return true;
-            }
-            return false;
+            if (row.Names.Count != names.Length || row.Animations.Count != poses.Length)
+                throw new InvalidDataException($"Invalid selectors in {table.Path}.");
+            table.Rows.Add(row);
         }
     }
 }

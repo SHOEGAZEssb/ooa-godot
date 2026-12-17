@@ -37,8 +37,8 @@ git submodule update --init --recursive
 ```
 
 The importer uses `external/oracles-disasm` by default. On first import it
-builds the clean US ROM from a separate pinned disassembly checkout, verifies
-MD5 `C4639CC61C049E5A085526BB6CAC03BB`, and caches it under `.cache/oracle-rom/`.
+builds both US ROMs and their symbols from separate pinned disassembly
+checkouts, verifies the images and caches them under `.cache/oracle-rom/`.
 Subsequent imports reuse the verified cache. You do not need to provide a ROM.
 The cache and generated assets are ignored by Git.
 
@@ -51,14 +51,14 @@ Import the source data, then build:
 dotnet build -t:Rebuild -p:Optimize=true
 ```
 
-Use path overrides when needed. An explicit `-Rom` bypasses ROM building:
+Image overrides still use the cached symbols from both pinned builds.
 
 ```powershell
 & .\tools\import_oracles.ps1 -Rom 'D:\roms\ages.gbc' -Disassembly 'D:\src\oracles-disasm'
 ```
 
 On Linux, run `pwsh -NoProfile -File tools/import_oracles.ps1`. The same
-`-Rom` and `-Disassembly` options accept native Linux paths.
+`-Rom`, `-SeasonsRom` and `-Disassembly` options accept native Linux paths.
 
 Generated files are written to `assets/oracle/{ages,seasons,common}/`, with a
 table manifest for each pack. The project import also builds the

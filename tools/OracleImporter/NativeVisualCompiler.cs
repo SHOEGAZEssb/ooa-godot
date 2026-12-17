@@ -1,19 +1,12 @@
-using System.Buffers.Binary;
 using System.Collections;
-using System.Runtime.CompilerServices;
-using System.Text;
-using System.Text.RegularExpressions;
 
 namespace Oracles.Importer;
 
 internal static partial class NativeIndexCompiler
 {
-    private static readonly ConditionalWeakTable<NativeSymbols, Dictionary<string, NativeAnimation>> AnimationStreams = new();
-
-    private static void BindVisuals(string game, string folder, AssemblySourceRepository repository, Hashtable symbols,
+    private static void BindVisuals(string game, AssemblySourceRepository repository, Hashtable symbols,
         NativeSymbols bindings, byte[] rom)
     {
-        IndexAnimations(symbols, bindings, rom);
         foreach (string key in new[] { "animationGroupTable", "animationGfxHeaders", "gfx_animations_1",
             "gfx_animations_2", "gfx_animations_3", "enemyData", "interactionData", "extraEnemyData", "partData",
             "objectGfxHeaderTable" })
@@ -136,38 +129,10 @@ internal static partial class NativeIndexCompiler
             string key = $"specialObject{id}{suffix}";
             if (symbols[key] is int address) bindings.Addresses.TryAdd(key, address);
         }
-        foreach (var (id, sprite, count) in new[] { ("0a", "spr_dungeon_sprites", 2), ("0e", "spr_maple", 32) })
-        {
-            string prefix = "specialObject" + id;
-            int table = bindings[prefix + "AnimationDataPointers"], oam = bindings[prefix + "OamDataPointers"];
-            int graphics = bindings[prefix + "GfxPointers"];
-            var animations = Enumerable.Range(0, count)
-                .Select(i => NativeAnimation.CellAddress(rom, table, i * sizeof(ushort), table / 0x4000)).ToArray();
-            foreach (int start in animations)
-            {
-                int end = start;
-                do { end += NativeAnimation.FrameSize; } while (rom[end] != 255 && !animations.Contains(end) && end != oam);
-                var animation = new NativeAnimation(start, oam, (byte)(game == "ages" ? 0x13 : 0x12),
-                    checked((byte)((end - start) / NativeAnimation.FrameSize)), true, false, Graphics: graphics, Sheet: bindings[sprite]);
-                AnimationStreams.GetOrCreateValue(bindings).TryAdd(animation.Decode(rom), animation);
-            }
-        }
-        ResolveVisualTables(game, folder, repository, symbols, bindings, rom);
-        BindNpcVisuals(game, folder, symbols, bindings, rom);
-        BindEnemyHandlers(game, folder, repository, bindings);
-        if (game == "ages")
-        {
-            var commands = File.ReadLines(Path.Combine(folder, "cutscenes", "goron_cave_commands.tsv")).Skip(1)
-                .Select(line => line.Split('\t')).ToArray();
-            foreach (string row in File.ReadLines(Path.Combine(folder, "cutscenes", "goron_cave_data.tsv")).Skip(1)
-                .TakeWhile(row => row.StartsWith("entry\t", StringComparison.Ordinal)))
-            {
-                string label = row.Split('\t')[1];
-                int index = Array.FindIndex(commands, line => (line[1].StartsWith('@') ? line[0] + line[1] : line[1]) == label);
-                if (index < 0) throw new InvalidDataException($"Missing Goron entry {label}.");
-                bindings.GoronEntries.Add((label, index));
-            }
-        }
+        var catalog = new VisualCatalog(game, repository, symbols, bindings, rom);
+        catalog.Bind();
+        BindNpcVisuals(game, symbols, bindings, rom, catalog);
+        BindEnemyHandlers(game, repository, bindings);
         foreach (string key in new[] { "linkOnHorseCloseupSprites_2", "introTempleSprites", "linkOnHorseFacingCameraSprite",
             "linkOnHorseCloseupSprites_1", "seasonsOamData_03_7397", "oamData_7249", "oamData_714c", "oamData_718d",
             "oamData_71ce", "oamData_71f7", "oamData_7220", "oamData_4e37", "oamData_4d05", "oamData_4d9e",
@@ -184,100 +149,6 @@ internal static partial class NativeIndexCompiler
         {
             string key = $"interaction{id}{suffix}";
             if (symbols[key] is int address) bindings.Addresses.TryAdd(key, address);
-        }
-    }
-
-    internal static bool TryBindAnimation(NativeSymbols bindings, string frameStream, out NativeAnimation animation)
-    {
-        animation = default;
-        return AnimationStreams.TryGetValue(bindings, out var streams) && streams.TryGetValue(frameStream, out animation);
-    }
-
-    private static void BindEnemyHandlers(string game, string folder, AssemblySourceRepository repository, NativeSymbols bindings)
-    {
-        var constants = new Dictionary<byte, (string Name, bool Common)>();
-        foreach (string scope in new[] { "common", game })
-        foreach (var node in repository.Open($"constants/{scope}/enemies.s").Nodes)
-            if (node.IsActive && node.Kind == AssemblyNodeKind.Constant && node.Name.StartsWith("ENEMY_", StringComparison.Ordinal))
-                constants.Add(Convert.ToByte(node.Operands.Single().TrimStart('$'), 16), (node.Name, scope == "common"));
-        var targets = repository.Open("data/enemyCodeTable.s").Nodes
-            .Where(n => n.IsActive && n.Kind == AssemblyNodeKind.Data && n.EnclosingGlobalLabel == "enemyCodeTable")
-            .SelectMany(n => n.Operands).ToArray();
-        // the port owns handler registration, including the list of supported subids.
-        foreach (string row in File.ReadLines(Path.Combine(folder, "objects", "enemy_handler_registry.tsv")).Skip(1))
-        {
-            string[] fields = row.Split('\t');
-            byte id = Convert.ToByte(fields[0], 16), sub = Convert.ToByte(fields[1], 16);
-            var (name, common) = constants[id];
-            bindings.EnemyHandlers.Add(new(id, sub, fields[4], name, common, game == "ages" ? "" : targets[id]));
-        }
-    }
-
-    private static void IndexAnimations(Hashtable symbols, NativeSymbols bindings, byte[] rom)
-    {
-        var streams = new Dictionary<string, NativeAnimation>(StringComparer.Ordinal);
-        AnimationStreams.Add(bindings, streams);
-        foreach (string kind in new[] { "interaction", "enemy", "part", "item" })
-        {
-            var labels = symbols.Keys.Cast<string>().Where(k => k.StartsWith(kind, StringComparison.Ordinal))
-                .Order(StringComparer.Ordinal).ToArray();
-            var starts = labels.Where(k => Regex.IsMatch(k, "^" + kind + "Animation[0-9a-f]+$"))
-                .Select(k => (int)symbols[k]!).ToHashSet();
-            var oam = labels.Where(k => Regex.IsMatch(k, "^" + kind + "OamData[0-9a-f]+$"))
-                .Select(k => (int)symbols[k]!).ToHashSet();
-            byte bank = checked((byte)(oam.Min() / 0x4000));
-            var visited = new HashSet<(int Start, int Pointers)>();
-            string[] tables = labels.Where(k => Regex.IsMatch(k, "^" + kind + "[0-9a-f]{2}Animations$")).ToArray();
-            int[] addresses = tables.Select(k => (int)symbols[k]!).Append(starts.Min()).Distinct().Order().ToArray();
-            foreach (string name in tables)
-            {
-                string actor = name[..^"Animations".Length];
-                if (symbols[actor + "OamDataPointers"] is not int pointers) continue;
-                int table = (int)symbols[name]!;
-                int tableIndex = Array.BinarySearch(addresses, table);
-                int end = addresses[tableIndex + 1];
-                // part $43 animation $04 indexes three entries into the adjacent pointer tables.
-                for (int i = 0; table + i * sizeof(ushort) < end + 3 * sizeof(ushort); i++)
-                {
-                    int start = NativeAnimation.CellAddress(rom, table, i * sizeof(ushort), table / 0x4000);
-                    if (!starts.Contains(start)) break;
-                    if (!visited.Add((start, pointers))) continue;
-                    foreach (var (parameters, always) in new[] { (true, false), (false, false), (true, true) })
-                    {
-                        var output = new StringBuilder();
-                        int frame = start, prefix = 0;
-                        for (byte count = 1; count <= 64; count++, frame += NativeAnimation.FrameSize)
-                        {
-                            if (rom[frame] == byte.MaxValue) break;
-                            int cells = NativeAnimation.CellAddress(rom, pointers, rom[frame + 1], bank);
-                            if (!oam.Contains(cells) || rom[cells] > 40) break;
-                            NativeAnimation.AppendFrame(output, rom, frame, cells, parameters, always);
-                            var animation = new NativeAnimation(start, pointers, bank, count, parameters, false, always);
-                            int next = frame + NativeAnimation.FrameSize;
-                            bool loop = rom[next] == byte.MaxValue;
-                            if (loop || starts.Contains(next) || rom[frame + 2] != 0 || rom[next + 2] == byte.MaxValue || kind == "part" && count == 1)
-                                streams.TryAdd(output.ToString(), animation);
-                            if (!loop)
-                            {
-                                if (always && rom[frame + 2] == byte.MaxValue)
-                                    streams.TryAdd(output + "~0", animation with { Terminal = true });
-                                continue;
-                            }
-                            int target = next + 1 + rom[next + 1] - 256;
-                            if (target < start && prefix == 0)
-                            {
-                                frame = target - NativeAnimation.FrameSize;
-                                prefix = count;
-                                continue;
-                            }
-                            int loopStart = prefix != 0 ? prefix : (target - start) / NativeAnimation.FrameSize;
-                            if (loopStart > 0 || always)
-                                streams.TryAdd(output + "~" + loopStart, animation with { Loop = true });
-                            break;
-                        }
-                    }
-                }
-            }
         }
     }
 }

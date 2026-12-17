@@ -11,7 +11,7 @@ specialized controllers.
 The owner is still an ordinary entity, linked interaction, or room event. See
 [NPCs and events](npcs-and-events.md) before choosing the runner.
 
-Start with `tools/import_oracles/Shared/Import-CutsceneData.ps1` and
+Start with `tools/OracleImporter/NativeScriptCompiler.cs` and
 `src/Features/Scripting/` for the schema, runner, hosts, and lane scheduler.
 
 ## Generated commands
@@ -48,7 +48,7 @@ fallthrough across the emitted program boundary continues in the same update.
 Content bindings may prune a branch only when native initialization proves its
 condition for every admitted variant.
 
-Cutscene family import stages share assembly reading, operand normalization,
+Cutscene scripts share assembly reading, operand normalization,
 and table validation. Standard operations use the common normalizer with
 explicit symbol, animation, text-position, and native bindings. Unsupported
 operands and unresolved branches fail at their instruction locations. Scalar

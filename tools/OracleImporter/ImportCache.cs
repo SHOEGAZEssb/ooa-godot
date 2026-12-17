@@ -12,28 +12,25 @@ namespace Oracles.Importer;
 /// </summary>
 public sealed class ImportCache : IDisposable
 {
-    private const int Version = 1;
+    private const int Version = 2;
     private readonly string _tools;
     private readonly string _disassembly;
-    private readonly string _rom;
+    private readonly string[] _cartridgeFiles;
     private readonly string _destination;
-    private readonly string _symbols;
-    private readonly string _executionEnvironment;
+    private readonly string? _contract;
     private readonly string _statePath;
     private readonly FileStream _outputLock;
     private readonly string _inputs;
 
     /// <summary>Acquires exclusive ownership before hashing inputs.</summary>
     /// <exception cref="IOException">The output lock cannot be acquired.</exception>
-    public ImportCache(string tools, string disassembly, string rom, string destination, string symbols,
-        string executionEnvironment = "")
+    public ImportCache(string tools, string disassembly, string destination, string[] cartridgeFiles, string? contract)
     {
         _tools = Path.GetFullPath(tools);
         _disassembly = Path.GetFullPath(disassembly);
-        _rom = Path.GetFullPath(rom);
+        _cartridgeFiles = cartridgeFiles.Select(Path.GetFullPath).ToArray();
         _destination = Path.TrimEndingDirectorySeparator(Path.GetFullPath(destination));
-        _symbols = symbols;
-        _executionEnvironment = executionEnvironment;
+        _contract = contract;
         string cacheRoot = Path.GetFullPath(Path.Combine(_tools, "../.cache/oracle-import"));
         string outputPrefix = Path.EndsInDirectorySeparator(_destination)
             ? _destination : _destination + Path.DirectorySeparatorChar;
@@ -70,7 +67,8 @@ public sealed class ImportCache : IDisposable
         try
         {
             ImportCacheState? state = JsonSerializer.Deserialize<ImportCacheState>(File.ReadAllBytes(_statePath));
-            if (state is null || state.Version != Version || state.Inputs != _inputs)
+            if (state is null || state.Version != Version || state.Inputs != _inputs ||
+                state.Contract != ContractHash())
             {
                 Reason = "inputs changed";
                 return false;
@@ -103,7 +101,7 @@ public sealed class ImportCache : IDisposable
         GeneratedAssetManifest assets = GeneratedAssetManifest.Capture(_destination);
         if (assets.Entries.Count == 0)
             throw new InvalidDataException("Cannot cache an import with no generated assets.");
-        var state = new ImportCacheState(Version, _inputs, FingerprintOutputs(assets), assets.Entries.Count);
+        var state = new ImportCacheState(Version, _inputs, FingerprintOutputs(assets), assets.Entries.Count, ContractHash());
         string temporary = _statePath + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
@@ -124,8 +122,7 @@ public sealed class ImportCache : IDisposable
         using var digest = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         Append(digest, "oracle-import-cache-" + Version);
         Append(digest, _disassembly);
-        Append(digest, _symbols);
-        Append(digest, _executionEnvironment);
+        foreach (string file in _cartridgeFiles) Append(digest, file);
         Append(digest, Environment.Version.ToString());
         Append(digest, CultureInfo.CurrentCulture.Name);
         foreach (string path in EnumerateInputFiles().OrderBy(value => value, StringComparer.Ordinal))
@@ -145,10 +142,8 @@ public sealed class ImportCache : IDisposable
     private IEnumerable<string> EnumerateInputFiles()
     {
         foreach (string path in EnumerateTree(_disassembly, codeOnly: false)) yield return path;
-        foreach (string path in EnumerateTree(Path.Combine(_tools, "import_oracles"), codeOnly: false)) yield return path;
+        foreach (string path in EnumerateTree(Path.Combine(_tools, "OracleImporter/Definitions"), codeOnly: false)) yield return path;
         foreach (string path in EnumerateTree(Path.Combine(_tools, "OracleImporter"), codeOnly: true)) yield return path;
-        foreach (string file in new[] { "import_oracles.ps1", "Resolve-OracleRom.ps1", "rom-build/ages.json", "rom-build/build.sh" })
-            yield return Path.Combine(_tools, file);
         string project = Path.GetFullPath(Path.Combine(_tools, ".."));
         foreach (string file in new[] { "Directory.Build.props", "Directory.Build.targets", "global.json", "NuGet.Config" })
         {
@@ -173,7 +168,7 @@ public sealed class ImportCache : IDisposable
         yield return assembly;
         foreach (string extension in new[] { ".deps.json", ".runtimeconfig.json" })
             yield return Path.ChangeExtension(assembly, extension);
-        yield return _rom;
+        foreach (string file in _cartridgeFiles) yield return file;
     }
 
     private static IEnumerable<string> EnumerateTree(string root, bool codeOnly)
@@ -205,5 +200,7 @@ public sealed class ImportCache : IDisposable
 
     private static string Hash(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes));
 
-    private sealed record ImportCacheState(int Version, string Inputs, string Outputs, int AssetCount);
+    private string? ContractHash() => _contract == null ? null : Hash(File.ReadAllBytes(_contract));
+
+    private sealed record ImportCacheState(int Version, string Inputs, string Outputs, int AssetCount, string? Contract);
 }

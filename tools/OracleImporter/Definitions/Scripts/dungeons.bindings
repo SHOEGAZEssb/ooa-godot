@@ -1,0 +1,12 @@
+# Script entry labels and the port handlers selected by the native dungeon dispatch table.
+dungeonScript_end Unbound
+dungeonScript_checkActiveTriggersEq01 TriggerChest
+dungeonScript_minibossDeath Program
+dungeonScript_bossDeath Program
+snakesRemainsScript_timerForChestDisappearing Program
+snakesRemainsScript_bossDeath Program
+poisonMothsLairScript_hallwayTrapRoom Program
+poisonMothsLairScript_checkStatuePuzzle Program
+poisonMothsLairScript_minibossDeath Program
+poisonMothsLairScript_bossDeath Program
+poisonMothsLairScript_openEssenceDoorIfBossBeat Program

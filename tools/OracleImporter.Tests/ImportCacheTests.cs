@@ -10,12 +10,9 @@ internal static class ImportCacheTests
         string tools = Path.Combine(project, "tools");
         string sources = Path.Combine(project, "disassembly");
         string output = Path.Combine(project, "output");
-        foreach (string directory in new[] { "import_oracles", "OracleImporter", "rom-build" })
-            Directory.CreateDirectory(Path.Combine(tools, directory));
+        Directory.CreateDirectory(Path.Combine(tools, "OracleImporter/Definitions"));
         Directory.CreateDirectory(sources);
         Directory.CreateDirectory(output);
-        foreach (string file in new[] { "import_oracles.ps1", "Resolve-OracleRom.ps1", "rom-build/ages.json", "rom-build/build.sh" })
-            File.WriteAllText(Path.Combine(tools, file), "fixture");
         string linked = Path.Combine(project, "src/Features/Scripting/CutsceneFieldShape.cs");
         Directory.CreateDirectory(Path.GetDirectoryName(linked)!);
         File.WriteAllText(linked, "schema");
@@ -28,7 +25,15 @@ internal static class ImportCacheTests
         File.WriteAllBytes(rom, new byte[] { 1, 2, 3 });
         string asset = Path.Combine(output, "fixture.bin");
         File.WriteAllBytes(asset, new byte[] { 4, 5, 6 });
-        ImportCache Open(string symbols = "REGION_US") => new(tools, sources, rom, output, symbols);
+        string seasons = Path.Combine(project, "seasons.gbc");
+        string symbols = Path.Combine(project, "seasons.sym");
+        string agesSymbols = Path.Combine(project, "ages.sym");
+        string selectors = Path.Combine(tools, "OracleImporter/Definitions/dialogue.tsv");
+        string contract = Path.Combine(project, "offline.contract");
+        string[] cartridgeFiles = [rom, seasons, agesSymbols, symbols];
+        foreach (string path in new[] { seasons, symbols, agesSymbols, selectors, contract })
+            File.WriteAllText(path, "fixture");
+        ImportCache Open() => new(tools, sources, output, cartridgeFiles, contract);
         void Publish() { using ImportCache cache = Open(); cache.Complete(); }
         bool Reuse() { using ImportCache cache = Open(); return cache.TryReuse(false); }
 
@@ -62,9 +67,16 @@ internal static class ImportCacheTests
         File.WriteAllBytes(Path.Combine(output, "extra.bin"), new byte[] { 0 });
         Assert(!Reuse(), "unexpected output was missed");
         File.Delete(Path.Combine(output, "extra.bin"));
-        using (ImportCache cache = Open("REGION_JP")) Assert(!cache.TryReuse(false), "selected symbols were omitted from inputs");
-        using (var cache = new ImportCache(tools, sources, rom, output, "REGION_US", "different PowerShell version/culture"))
-            Assert(!cache.TryReuse(false), "PowerShell execution environment was omitted from inputs");
+        foreach (string path in new[] { seasons, symbols, agesSymbols, selectors, contract })
+        {
+            File.WriteAllText(path, "changed");
+            Assert(!Reuse(), $"Cache missed a changed {Path.GetFileName(path)}.");
+            File.WriteAllText(path, "fixture");
+            Assert(Reuse(), $"Restoring {Path.GetFileName(path)} failed.");
+        }
+        File.Delete(contract);
+        Assert(!Reuse(), "A missing contract was reused.");
+        File.WriteAllText(contract, "fixture");
         File.WriteAllText(linked, "changed schema");
         Assert(!Reuse(), "linked schema source edit was missed");
         Publish();
@@ -93,7 +105,7 @@ internal static class ImportCacheTests
             catch (IOException) { locked = true; }
             Assert(locked, "two importers could own the same output");
             locked = false;
-            try { using var conflicting = new ImportCache(tools, sources, rom, output + Path.DirectorySeparatorChar, "REGION_US"); }
+            try { using var conflicting = new ImportCache(tools, sources, output + Path.DirectorySeparatorChar, cartridgeFiles, contract); }
             catch (IOException) { locked = true; }
             Assert(locked, "trailing separator bypassed the output lock");
         }
@@ -101,7 +113,7 @@ internal static class ImportCacheTests
         File.WriteAllText(state, "broken json");
         Assert(!Reuse(), "corrupt cache did not request regeneration");
         bool rootRejected = false;
-        try { using var cache = new ImportCache(tools, sources, rom, Path.GetPathRoot(output)!, "REGION_US"); }
+        try { using var cache = new ImportCache(tools, sources, Path.GetPathRoot(output)!, cartridgeFiles, contract); }
         catch (InvalidDataException) { rootRejected = true; }
         Assert(rootRejected, "filesystem-root output could contain the cache metadata itself");
         Console.WriteLine("Import-cache fixtures passed (content hashes, outputs, metadata, force, schema, failure and locking).");

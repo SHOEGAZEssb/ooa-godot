@@ -30,17 +30,17 @@ finds this Windows executable on `PATH`. Use `-Godot` to select another
 executable name or an explicit path. A missing executable fails before ROM
 resolution or worker startup, with instructions for fixing the path.
 
-The importer builds and verifies the supported clean US ROM automatically,
-then reuses it from `.cache/oracle-rom/`. First use needs network access;
-cached imports work offline. The ROM build checkout is independent of the
+The importer resolves both pinned US builds, verifies the ROMs and caches
+them with their symbols in `.cache/oracle-rom/`. First use needs network access.
+Cached imports work offline. The ROM build checkout is independent of the
 import submodule and never changes it. Build inputs are pinned in
-`tools/rom-build/ages.json`, shared with CI. A changed pin selects a new cache;
-a corrupt cached ROM is rebuilt.
+`tools/rom-build/ages.json` and `tools/rom-build/seasons.json`, shared with CI.
+A changed pin selects a new cache. A corrupt cached ROM is rebuilt.
 
 MSYS2 is discovered through `MSYS2_ROOT` or its default `C:/msys64` installation.
 For another installation set `OOA_ROM_BUILD_BASH` to the full path of its
-`usr/bin/bash.exe`. An explicit `-Rom PATH` uses a verified existing ROM and
-needs no ROM build tools or network. `-Disassembly` selects import sources;
+`usr/bin/bash.exe`. The `-Rom` and `-SeasonsRom` overrides
+still require the pinned symbol files. `-Disassembly` selects import sources;
 it does not change the ROM build pin. Never commit the ROM.
 
 ## Common commands
@@ -54,7 +54,7 @@ Import or refresh generated assets:
 For importer infrastructure, parser, schema, or deterministic-output changes:
 
 ```powershell
-& .\tools\verify_oracle_import.ps1
+& .\tools\verify_oracle_import.ps1 -RequireParallel
 ```
 
 Build both production and validation assemblies with optimization:
@@ -305,12 +305,12 @@ at an integer scale; the internal viewport is 160 by 144.
 ## Continuous validation
 
 [The validation workflow](../.github/workflows/validation.yml) uses the same
-ROM builder and pins as local imports, verifies its MD5, runs importer
+ROM builder and pins as local imports, verifies both images, runs importer
 ownership and determinism checks, builds with warnings as errors, downloads the
 pinned Godot .NET version, runs the complete headless suite, rejects Godot
 warnings/errors, and runs `git diff --check`.
 
 Changes to version/checksum pins for Godot, WLA-DX, the ROM-build disassembly,
 or the import submodule revision must pass the complete workflow. CI imports
-from the checked-out submodule; a separate temporary checkout rebuilds the ROM.
-The temporary ROM is never uploaded as an artifact.
+from the checked-out submodule. Separate checkouts build the images and symbols.
+CI keeps these inputs out of uploaded artifacts.

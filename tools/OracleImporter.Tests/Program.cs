@@ -14,11 +14,23 @@ try
     Oracles.Importer.Tests.ConfiguredLabelScopeTests.Run(temporaryRoot);
     Oracles.Importer.Tests.ImportCacheTests.Run(temporaryRoot);
     Oracles.Importer.Tests.NativePlacementRowsTests.Run(temporaryRoot);
+    Oracles.Importer.Tests.NativeSelectorTests.Run(temporaryRoot);
     RunManifestTests(temporaryRoot);
     GeneratedGrayscalePngTests.Run(temporaryRoot);
-    RunImporterBoundaryTests();
-    RunBallAndChainSourceContractTests();
+    RunReferenceTests();
     RuntimeSourceSymbolTests.CheckGameAddresses(temporaryRoot);
+    if (args is ["--verify-import-source", string source])
+        foreach (string game in new[] { "ages", "seasons" })
+        {
+            // vanilla $4b checks four enemy slots even though it spawns parts.
+            var code = NativeIndexCompiler.OpenSource(source, game)
+                .Open("object_code/common/enemies/ballAndChainSoldier.s")
+                .GetActiveLabelBlockNodes("ballAndChain_spawnSpikedBall")
+                .Where(node => node.Kind == AssemblyNodeKind.Instruction)
+                .Select(node => node.Name + " " + string.Join(',', node.Operands)).Take(5);
+            Assert(code.SequenceEqual(["ld b,$04", "call checkBEnemySlotsAvailable", "ret nz",
+                "ld b,PART_SPIKED_BALL", "call ecom_spawnProjectile"]), $"{game} $4b selected the wrong slot gate.");
+        }
     if (args is ["--verify-runtime-symbols", string disassemblyRoot])
         RuntimeSourceSymbolTests.Verify(Environment.CurrentDirectory, disassemblyRoot);
     Console.WriteLine("OracleImporter tests passed.");
@@ -211,75 +223,17 @@ static void RunManifestTests(string root)
         "manifest paths must sort ordinally after normalizing separators");
 }
 
-static void RunImporterBoundaryTests()
+static void RunReferenceTests()
 {
-    string repositoryRoot = Environment.CurrentDirectory;
-    string importerRoot = Path.Combine(repositoryRoot, "tools", "import_oracles");
-    if (!Directory.Exists(importerRoot))
-        return;
-
-    string[] stagePaths = Directory.GetFiles(
-        importerRoot,
-        "*.ps1",
-        SearchOption.AllDirectories);
-    Assert(stagePaths.Any(path => Path.GetFileName(path) == "Import-EnemyData.ps1"),
-        "importer boundary scan omitted the game-specific stage directories");
-    foreach (string path in stagePaths)
+    // independently pinned at the last two-importer parity run.
+    const int count = 15238;
+    byte[] digest = Convert.FromHexString("e906073506027fed75b7fe1e1d9f2779fee350ebc0eb0563c498770d30ebe85f");
+    OfflineCompiler.RequireReference(count, digest);
+    foreach (var (files, hash) in new[] { (count - 1, digest), (count + 1, digest), (count, new byte[digest.Length]) })
     {
-        string source = File.ReadAllText(path);
-        Assert(!source.Contains("Get-Content", StringComparison.OrdinalIgnoreCase),
-            $"{Path.GetFileName(path)} bypasses the import source repository with Get-Content");
-        string fileName = Path.GetFileName(path);
-        if (fileName.Equals(
-                "Initialize-Import.ps1",
-                StringComparison.OrdinalIgnoreCase) ||
-            fileName.Equals(
-                "Write-GeneratedTableManifest.ps1",
-                StringComparison.OrdinalIgnoreCase))
-        {
-            continue;
-        }
-        Assert(!source.Contains("ReadAllText", StringComparison.OrdinalIgnoreCase) &&
-            !source.Contains("ReadAllLines", StringComparison.OrdinalIgnoreCase),
-            $"{Path.GetFileName(path)} performs direct file reads");
-    }
-
-    string hostSource = File.ReadAllText(Path.Combine(
-        repositoryRoot,
-        "tools",
-        "OracleImporter",
-        "AssemblySourceRepository.cs"));
-    Assert(hostSource.Contains("File.ReadAllText(fullPath)", StringComparison.Ordinal),
-        "assembly source repository no longer owns its single physical read");
-}
-
-static void RunBallAndChainSourceContractTests()
-{
-    string stage = Path.Combine(Environment.CurrentDirectory,
-        "tools", "import_oracles", "Ages", "Import-EnemyData.ps1");
-    string pattern = File.ReadLines(stage).Single(line =>
-        line.TrimStart().StartsWith("'ballAndChain_spawnSpikedBall:", StringComparison.Ordinal))
-        .Trim().Trim('\'');
-    var contract = new System.Text.RegularExpressions.Regex(pattern,
-        System.Text.RegularExpressions.RegexOptions.Singleline);
-    // aa4cb96 (CI source): the clean US game checks enemy slots for four parts.
-    const string vanilla = "ballAndChain_spawnSpikedBall:\n" +
-        "ld b,$04\ncall checkBEnemySlotsAvailable\nret nz\n" +
-        "ld b,PART_SPIKED_BALL\ncall ecom_spawnProjectile\n" +
-        "ld c,h\nld e,$01\n@nextChain:\ncall getFreePartSlot\n" +
-        "ld (hl),b\ninc l\nld (hl),e\nld l,Part.relatedObj1\n" +
-        "ld a,Part.start\nldi (hl),a\nld (hl),c\ninc e\nld a,e\ncp $04\n";
-    const string originalCall = "call checkBEnemySlotsAvailable";
-    string conditional = vanilla.Replace(originalCall,
-        ".ifdef ENABLE_BUGFIXES\ncall checkBPartSlotsAvailable\n.else\n" +
-        originalCall + "\n.endif", StringComparison.Ordinal);
-    foreach (string source in new[] { vanilla, conditional })
-    {
-        Assert(contract.IsMatch(source), "Ball & Chain Soldier $4b rejected vanilla source");
-        Assert(!contract.IsMatch(source.Replace(originalCall, "call checkBPartSlotsAvailable",
-            StringComparison.Ordinal)), "Ball & Chain Soldier $4b accepted the fixed slot gate");
-        Assert(!contract.IsMatch(source.Replace("ld b,$04", "ld b,$03", StringComparison.Ordinal)),
-            "Ball & Chain Soldier $4b accepted the wrong slot count");
+        try { OfflineCompiler.RequireReference(files, hash); }
+        catch (InvalidDataException) { continue; }
+        throw new InvalidDataException("A missing, extra or changed extraction passed the reference gate.");
     }
 }
 
@@ -293,12 +247,14 @@ static void RunCutsceneStreamTests()
 {
     static void Check(string shape, string value)
     {
-        var schema = new { ActorShape = "required", Arg0Shape = "none", Arg1Shape = "none", PayloadShape = shape };
-        var rows = new[] { "# header", $"script\tlabel\t0\t10\ttest\tActor\t\t\t{value}" };
-        CutsceneStreamValidator.Validate(System.Text.Json.JsonSerializer.Serialize(new
+        CutsceneStreamValidator.Validate(new Dictionary<string, byte[]>
         {
-            Header = rows[0], Schemas = new { test = schema }, Tables = new[] { new { Path = "commands.tsv", Rows = rows } }
-        }));
+            ["common/cutscenes/script_command_vocabulary.tsv"] =
+                Encoding.UTF8.GetBytes($"# schema\ntest\t-\t1\tTest\trequired\tnone\tnone\t{shape}\t-\t-\t-\t-\n"),
+            ["commands.tsv"] = Encoding.UTF8.GetBytes(
+                "# script\tlabel\tindex\tsource-line\topcode\tactor\targ0\targ1\tpayload-base64\n" +
+                $"script\tlabel\t0\t10\ttest\tActor\t\t\t{value}")
+        });
     }
     Check("text-variants", "YQBi");
     foreach (var (shape, value) in new[] { ("TEXT-VARIANTS", "YQBi"), ("text-variants", "YQ=="), ("optional", "/w=="), ("none", "?") })

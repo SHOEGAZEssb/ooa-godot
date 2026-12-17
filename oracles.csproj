@@ -11,7 +11,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="src\**\*.cs" />
-    <EmbeddedResource Include="tools/import_oracles/Shared/CommandVocabulary.tsv" LogicalName="Oracles.CommandVocabulary" />
+    <EmbeddedResource Include="tools/OracleImporter/Definitions/CommandVocabulary.tsv" LogicalName="Oracles.CommandVocabulary" />
     <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleToAttribute">
       <_Parameter1>oracles.validation</_Parameter1>
     </AssemblyAttribute>

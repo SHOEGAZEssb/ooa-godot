@@ -1,0 +1,15 @@
+# table	columns	separator	message-ids	source
+cutscenes/family_npc_texts	text-id utf8-base64	tab	0001,0007,0009,0051-0053,4200-4205,4300-4310,4400,4407-4432,4600-4605,4700-4705,4800-480c,4900-4905,4a00-4a08,4b00-4b0b	-
+heros_cave/text	id message-base64 source	tab	001c,0200	text/seasons/text.yaml
+map/texts	text-id position message-base64	escaped	0200-020a,0300-0343,1700-1739	-
+metadata/gasha_text	text-id message-base64	tab	0049,3500-3501,3503-3509	-
+metadata/maple_text	text-id message-base64	tab	005c,0700-070c	-
+npcs/texts	id message-base64 source	tab	0100-0115,0b02-0b11,1700-1739,5306-5311,3200-3213,200d-200e,0017,001f-0021,003b,0041,0045,004b-0050,0054,0e02-0e05,0e1b,0e1d,0e29-0e2a,2b00-2b12,0609,3300-3302,3700,3019-301a,3020,3025-3026,303d	text/seasons/text.yaml
+objects/brother_goriya_text	id message-base64 source	tab	2f00	text/seasons/text.yaml:TX_{id}
+objects/business_scrub_texts	text-id utf8-base64	tab	4502,4505-4509,450b-450d	-
+objects/cukeman_text	text-id text-base64 source	tab	2f1e-2f25	object_code/common/enemies/buzzblob.s:buzzblob_checkShowText
+objects/great_fairy_text	text-id text-base64 source	tab	4100,4105	greatFairy.s:greatFairy_state3
+objects/like_like_text	text-id text-base64 source	tab	510b	object_code/common/enemies/likelike.s:likelike_stateB
+objects/vasu_shop_texts	text-id utf8-base64	tab	3000,3002-300c,300e-3010,3014-3016,3018,3011-3013,3017,3019-301a,301c-3020,3024-3028,302e,3033,3036-3037,3039-303b,3038,303c-303f	-
+opening/text	id message-base64 source	tab	0c00-0c18,1719-171a,1e00-1e06,2500-2505	text/seasons/text.yaml:TX_{id}
+rod/texts	id message-base64 source	tab	0071,0800-081b	text/seasons/text.yaml

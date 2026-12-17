@@ -67,9 +67,9 @@ validation failures. “Room `1:49` missing interaction `$3c:$0e`” is actionab
 
 ## Data-driven NPCs
 
-`Import-NpcData.ps1` owns ordinary placement, implementation classification,
-graphics/animation inputs, visibility, dialogue, initial positions, and small
-interaction-family tables. Runtime databases strictly load those records.
+`NativeIndexCompiler` binds placement, graphics, dialogue and scripts to the
+selected game. The shared format readers decode NPC tables and animation
+streams from the ROM. Runtime databases strictly load those records.
 
 Use an imported predicate when initialization selects among source facts. Do
 not snapshot story state at database construction; visibility and dialogue
@@ -424,9 +424,8 @@ control.
 ## Implementation workflow
 
 1. Build the evidence packet and select the original owner.
-2. Extend `Import-NpcData.ps1` for ordinary/state-derived actor data or
-   the owning cutscene family stage for actual script/event records. Stage
-   inputs, outputs, and shared functions are declared in `import_oracles.ps1`.
+2. Extend the owning `NativeIndexCompiler` bindings and format readers for
+   ordinary actors. Use `NativeScriptCompiler` for scripts and events.
 3. Add strict runtime loading; reject unsupported classifications and operands.
 4. Implement the smallest ordinary entity, linked owner, native entity, or room
    event that preserves update order.

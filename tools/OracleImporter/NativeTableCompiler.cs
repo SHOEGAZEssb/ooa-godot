@@ -2,8 +2,8 @@ namespace Oracles.Importer;
 
 internal static partial class NativeIndexCompiler
 {
-    private static void BindTables(string game, string folder, AssemblySourceRepository repository,
-        System.Collections.Hashtable symbols, NativeSymbols bindings, byte[] rom)
+    private static void BindTables(string game, AssemblySourceRepository repository,
+        System.Collections.Hashtable symbols, NativeSymbols bindings)
     {
         string[] shared =
         [

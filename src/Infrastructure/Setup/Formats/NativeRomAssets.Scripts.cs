@@ -10,13 +10,6 @@ namespace Oracles.Importer;
 
 internal sealed partial class NativeRomAssets
 {
-    internal static Func<int, MessageStyle, string> ScriptMessages(byte[] image, bool ages, NativeSymbols bindings)
-    {
-        var assets = new NativeRomAssets(image, ages ? OracleGame.Ages : OracleGame.Seasons, new(), default, bindings);
-        assets.ReadDialogue();
-        return assets.ScriptText;
-    }
-
     private void ReadScripts()
     {
         Table("objects/npc_visibility", new NpcVisibility(this).Read());

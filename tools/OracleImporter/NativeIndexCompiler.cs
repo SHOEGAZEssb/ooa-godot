@@ -1,5 +1,3 @@
-using System.Buffers.Binary;
-using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 
 namespace Oracles.Importer;
@@ -7,7 +5,15 @@ namespace Oracles.Importer;
 /// <summary>Resolves graphics formats, entry points and debug locations against each game's build.</summary>
 internal static partial class NativeIndexCompiler
 {
-    internal static NativeAssetIndex Build(string root, string source, string agesSymbols, string seasonsSymbols, byte[] images)
+    internal static AssemblySourceRepository OpenSource(string source, string game)
+    {
+        string upper = game.ToUpperInvariant();
+        return new AssemblySourceRepository(source,
+            ["ROM_" + upper, upper + "_ENGINE", "REGION_US", "BUILD_VANILLA", "ENABLE_US_BUGFIXES"]);
+    }
+
+    internal static NativeAssetIndex Build(string definitions, string source, string agesSymbols, string seasonsSymbols,
+        byte[] images, int workers)
     {
         var index = new NativeAssetIndex();
         foreach (string line in File.ReadLines(seasonsSymbols))
@@ -18,17 +24,26 @@ internal static partial class NativeIndexCompiler
             string prefix = label.StartsWith("UNIQUE_", StringComparison.Ordinal) ? "UNIQUE_GFXH_" : label[..5];
             index.Headers.Add(prefix + match.Groups[1].Value, label);
         }
-        var workspace = new ImportWorkspace(source);
-        AddGame("ages", agesSymbols, index.Ages);
-        AddGame("seasons", seasonsSymbols, index.Seasons);
+        var agesSheets = new List<NativeAssetIndex.Graphic>();
+        var seasonsSheets = new List<NativeAssetIndex.Graphic>();
+        void Ages() => AddGame("ages", agesSymbols, index.Ages, agesSheets);
+        void Seasons() => AddGame("seasons", seasonsSymbols, index.Seasons, seasonsSheets);
+        if (workers == 1)
+        {
+            Ages();
+            Seasons();
+        }
+        else Parallel.Invoke(new ParallelOptions { MaxDegreeOfParallelism = workers }, Ages, Seasons);
+        // the order of the two sections in the contract is independent of task completion order.
+        index.Graphics.AddRange(agesSheets);
+        index.Graphics.AddRange(seasonsSheets);
         return index;
 
-        void AddGame(string game, string symbolsPath, NativeSymbols bindings)
+        void AddGame(string game, string symbolsPath, NativeSymbols bindings, List<NativeAssetIndex.Graphic> sheets)
         {
-            var symbols = workspace.ReadSymbols(symbolsPath);
-            var upper = game.ToUpperInvariant();
-            var repository = new AssemblySourceRepository(source,
-                ["ROM_" + upper, upper + "_ENGINE", "REGION_US", "BUILD_VANILLA", "ENABLE_US_BUGFIXES"]);
+            string folder = Path.Combine(definitions, game);
+            var symbols = ImportWorkspace.ReadSymbols(symbolsPath);
+            var repository = OpenSource(source, game);
             foreach (string name in new[] { "objectDataGroupTable", "parseObjectData", "warpDestTable",
                 "warpSourcesTable", "getLinkWarpQuadrant", "applyWarpDest_b04", "findWarpSourceAndDest",
                 "warpTileTable", "facingDirAfterWarpTable", "linkState0a",
@@ -91,7 +106,7 @@ internal static partial class NativeIndexCompiler
             }
             Map($"data/{game}/warpSources.s", false);
             Map($"data/{game}/warpDestinations.s", false);
-            BindDialogue(Path.Combine(root, game), bindings);
+            BindDialogue(folder, bindings);
             if (game == "ages") foreach (string name in new[]
             {
                 "interactionCode88@initSubid0", "miscPuzzles_subid1b", "miscPuzzles_subid1c", "miscPuzzles_subid1d",
@@ -303,7 +318,7 @@ internal static partial class NativeIndexCompiler
             if (game == "seasons") Bind("enemyCode5a@treeDataTable");
             if (game == "ages")
             {
-                BindPlacements(Path.Combine(root, game), bindings);
+                BindPlacements(folder, bindings);
                 const string ship = "code/ages/pirateShip.s";
                 bindings.Files[ship] = [];
                 foreach (string label in new[] { "updatePirateShipAngle@shipDirectionsPast", "updatePirateShipAngle@shipDirectionsPresent",
@@ -399,9 +414,10 @@ internal static partial class NativeIndexCompiler
                     offsets[label] = offset + 2;
                 }
             }
-            BindVisuals(game, Path.Combine(root, game), repository, symbols, bindings, rom);
-            BindTables(game, Path.Combine(root, game), repository, symbols, bindings, rom);
-            BindScripts(game, Path.Combine(root, game), repository, symbols, bindings, rom);
+            BindVisuals(game, repository, symbols, bindings, rom);
+            BindTables(game, repository, symbols, bindings);
+            BindScripts(game, folder, repository, symbols, bindings, rom);
+            if (game == "ages") BindGoronEntries(bindings);
 
             void Bind(string name)
             {
@@ -430,91 +446,8 @@ internal static partial class NativeIndexCompiler
                         blocks[^1].Lines.Add(node.Span.Start.Line);
                 }
             }
-            // several menu assets are renamed on export. Match whole source sheets only.
-            var names = new Dictionary<string, string>(StringComparer.Ordinal);
-            var sheets = new Dictionary<string, string>(StringComparer.Ordinal);
-            foreach (string type in new[] { "gfx", "gfx_compressible" })
-            foreach (string folder in new[] { "common", game })
-            foreach (string file in Directory.EnumerateFiles(Path.Combine(source, type, folder)).Order(StringComparer.Ordinal))
-            {
-                if (Path.GetExtension(file) is not (".png" or ".bin")) continue;
-                string hash = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(file)));
-                names[hash] = file;
-                sheets[hash + "/" + Path.GetFileName(file)] = file;
-            }
-            foreach (string path in Directory.EnumerateFiles(Path.Combine(root, game), "*", SearchOption.AllDirectories)
-                .Select(file => Path.GetRelativePath(root, file).Replace('\\', '/')).Order(StringComparer.Ordinal))
-            {
-                bool png = path.EndsWith(".png", StringComparison.Ordinal);
-                string stem = Path.GetFileNameWithoutExtension(path);
-                if (!png && !(path.EndsWith(".bin", StringComparison.Ordinal) &&
-                    (stem.StartsWith("map_") || stem.StartsWith("flg_") || stem.StartsWith("flags_")))) continue;
-                byte[] original = File.ReadAllBytes(Path.Combine(root, path));
-                if (png && original[25] != 3) continue;
-                string key = Convert.ToHexString(SHA256.HashData(original));
-                if (!sheets.TryGetValue(key + "/" + Path.GetFileName(path), out string? fullPath) &&
-                    !names.TryGetValue(key, out fullPath))
-                {
-                    if (png) throw new InvalidDataException($"Missing indexed source sheet for {path}.");
-                    continue;
-                }
-                string name = Path.GetFileNameWithoutExtension(fullPath);
-                if (symbols[name] is not int address || symbols.ContainsKey("ambiguous:" + name))
-                    throw new InvalidDataException($"Missing or ambiguous graphic symbol {game}/{name}.");
-                string cmp = Path.ChangeExtension(Path.Combine(source, "precompressed",
-                    Path.GetRelativePath(source, fullPath)), ".cmp");
-                int columns = png ? BinaryPrimitives.ReadInt32BigEndian(original.AsSpan(16)) / 8 : 0;
-                int rows = png ? BinaryPrimitives.ReadInt32BigEndian(original.AsSpan(20)) / 8 : 0;
-                int count = png ? columns * rows : original.Length / 16;
-                int mode = 0;
-                bool interleaved = name.StartsWith("spr_", StringComparison.Ordinal);
-                string properties = Path.ChangeExtension(fullPath, ".properties");
-                if (File.Exists(properties))
-                {
-                    foreach (string setting in File.ReadLines(properties))
-                    {
-                        string[] pair = setting.Split(':', 2, StringSplitOptions.TrimEntries);
-                        if (pair[0] == "tile_padding") count -= int.Parse(pair[1]);
-                        if (pair[0] == "interleave") interleaved = bool.Parse(pair[1]);
-                    }
-                }
-                if (File.Exists(cmp))
-                {
-                    byte[] compressed = File.ReadAllBytes(cmp);
-                    mode = compressed[0];
-                    count = BinaryPrimitives.ReadUInt16LittleEndian(compressed.AsSpan(1)) / 16;
-                }
-                // the first PLTE color determines which end of the grayscale ramp is shade zero.
-                const int firstColor = 41;
-                index.Graphics.Add(new(path, address, count, mode, columns, rows, interleaved,
-                    png && original[firstColor] == 0));
-            }
-        }
-    }
-
-    // a table selects named messages by their public TX identifiers. Never store their body or control codes.
-    private static void BindDialogue(string folder, NativeSymbols bindings)
-    {
-        foreach (string file in Directory.EnumerateFiles(folder, "*.tsv", SearchOption.AllDirectories)
-            .Order(StringComparer.Ordinal))
-        {
-            using var input = File.OpenText(file);
-            string header = input.ReadLine() ?? "";
-            string shape = header.Replace("`t", "\t");
-            if (!Regex.IsMatch(shape, @"^# (?:text-id|id)\t(?:(?:position|text-position|textbox-position)\t)?(?:message|text|utf8)-base64(?:\tsource)?$"))
-                continue;
-            string path = Path.GetRelativePath(folder, file).Replace('\\', '/');
-            var table = new NativeSymbols.DialogueTable(path, header, []);
-            while (input.ReadLine() is string line)
-            {
-                string[] cells = line.Split('\t');
-                ushort id = Convert.ToUInt16(cells[0], 16);
-                string source = shape.EndsWith("\tsource", StringComparison.Ordinal) ? cells[^1] : "";
-                if (source.Length != 0 && !source.Contains('/') && !source.Contains(".s:"))
-                    throw new InvalidDataException($"Invalid dialogue source in {path}.");
-                table.Entries.Add((id, source));
-            }
-            bindings.Dialogue.Add(table);
+            BindGraphics(game, folder, source, symbols, sheets);
+            repository.AssertReadOnce();
         }
     }
 }

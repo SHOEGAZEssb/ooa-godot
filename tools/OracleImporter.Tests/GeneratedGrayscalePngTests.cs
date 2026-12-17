@@ -8,8 +8,7 @@ internal static class GeneratedGrayscalePngTests
     public static void Run(string root)
     {
         string path = Path.Combine(root, "png ' [0]", "shades.png");
-        GeneratedGrayscalePng.Write(path, 2, 2, new byte[] { 0, 85, 170, 255 });
-        byte[] png = File.ReadAllBytes(path);
+        byte[] png = GeneratedGrayscalePng.Encode(path, 2, 2, [0, 85, 170, 255]);
         Require(png.AsSpan(0, 8).SequenceEqual(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }),
             "PNG signature changed");
         int offset = 8;
@@ -42,16 +41,14 @@ internal static class GeneratedGrayscalePngTests
         decoder.CopyTo(decoded);
         Require(decoded.ToArray().SequenceEqual(new byte[] { 0, 0, 85, 0, 170, 255 }),
             "PNG scanline filters or grayscale values changed");
-        GeneratedGrayscalePng.Write(path, 2, 2, new byte[] { 0, 85, 170, 255 });
-        Require(File.ReadAllBytes(path).SequenceEqual(png), "PNG output is not deterministic");
+        Require(GeneratedGrayscalePng.Encode(path, 2, 2, [0, 85, 170, 255]).SequenceEqual(png), "PNG output is not deterministic");
 
         foreach (var dimensions in new[] { (0, 2), (2, -1), (2, 3), (int.MaxValue, int.MaxValue) })
         {
             bool rejected = false;
-            try { GeneratedGrayscalePng.Write(path, dimensions.Item1, dimensions.Item2, new byte[4]); }
+            try { GeneratedGrayscalePng.Encode(path, dimensions.Item1, dimensions.Item2, new byte[4]); }
             catch (InvalidDataException exception) { rejected = exception.Message.Contains(path, StringComparison.Ordinal); }
             Require(rejected, "Malformed PNG dimensions/buffer lost their output-path diagnostic");
-            Require(File.ReadAllBytes(path).SequenceEqual(png), "Rejected PNG request overwrote an existing asset");
         }
     }
 

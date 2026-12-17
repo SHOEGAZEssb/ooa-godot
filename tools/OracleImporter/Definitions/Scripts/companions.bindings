@@ -1,0 +1,27 @@
+# gate selects an instruction ordinal in a mainData room. linked selects an interaction and subid in that room.
+gate 0 mainData.s:group0Map5cObjectData;companionScripts.s:companionScript_restrictLowerX
+gate 2 mainData.s:group0Map6aObjectData;companionScripts.s:companionScript_restrictHigherY
+gate 3 mainData.s:group0Map6aObjectData;companionScripts.s:companionScript_restrictLowerX
+gate 0 mainData.s:group0Map6bObjectData;companionScripts.s:companionScript_restrictHigherX
+gate 4 mainData.s:group0Map6cObjectData;companionScripts.s:companionScript_restrictLowerY
+gate 1 mainData.s:group0Map89ObjectData;companionScripts.s:companionScript_restrictLowerY
+gate 0 mainData.s:group0Mapa8ObjectData;companionScripts.s:companionScript_restrictHigherX
+gate 0 mainData.s:group0Mapb8ObjectData;companionScripts.s:companionScript_restrictHigherX
+gate 0 mainData.s:group0Mapc8ObjectData;companionScripts.s:companionScript_restrictHigherX
+gate 0 mainData.s:group0Mapd8ObjectData;companionScripts.s:companionScript_restrictHigherX
+gate 2 mainData.s:group0Map27ObjectData;companionTutorial.s:interactionCoded0
+gate 0 mainData.s:group0Map36ObjectData;companionTutorial.s:interactionCoded0
+gate 2 mainData.s:group0Map37ObjectData;companionTutorial.s:interactionCoded0
+gate 0 mainData.s:group0Map5bObjectData;companionTutorial.s:interactionCoded0
+gate 0 mainData.s:group0Map79ObjectData;companionTutorial.s:interactionCoded0
+gate 0 mainData.s:group0Map89ObjectData;companionTutorial.s:interactionCoded0
+linked group0Map5dObjectData cb 00 linkedGameGhini.s;linkedGameNpcScript;scriptHelper.s:linkedNpc_generateSecret
+linked group0Map83ObjectData d5 00 greatFairy.s:greatFairy_subid0;greatFairySubid0Script;linkedGameNpcScript;scriptHelper.s:linkedNpc_generateSecret
+linked group2Mapf6ObjectData 66 0f goron.s:goronSubid0f;linkedGameNpcScript;scriptHelper.s:linkedNpc_generateSecret
+linked group3Map5eObjectData 4e 03 subrosian.s:subrosian_subid03;linkedGameNpcScript;scriptHelper.s:linkedNpc_generateSecret
+linked group3Mapf8ObjectData 3d 05 oldLady.s:@initSubid5;linkedGameNpcScript;scriptHelper.s:linkedNpc_generateSecret
+linked group1Map96ObjectData 3b 06 femaleVillager.s:@initSubid06;linkedGameNpcScript;scriptHelper.s:linkedNpc_generateSecret
+linked group0Map78ObjectData 3d 04 oldLady.s:@initSubid4;linkedGameNpcScript;scriptHelper.s:linkedNpc_generateSecret
+linked group0Mapa0ObjectData cd 00 masterDiver.s:interactionCodecd;linkedGameNpcScript;scriptHelper.s:linkedNpc_generateSecret
+linked group1Map2dObjectData 4e 04 subrosian.s:subrosian_subid04;linkedGameNpcScript;scriptHelper.s:linkedNpc_generateSecret
+linked group1Map90ObjectData d6 00 dekuScrub.s:interactionCoded6;linkedGameNpcScript;scriptHelper.s:linkedNpc_generateSecret

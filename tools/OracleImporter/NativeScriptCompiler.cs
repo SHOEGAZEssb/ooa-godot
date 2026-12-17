@@ -1,14 +1,12 @@
 using System.Collections;
-using System.Globalization;
-using System.Text;
-using System.Text.RegularExpressions;
 using static Oracles.Importer.NativeSymbols;
 
 namespace Oracles.Importer;
 
 internal static partial class NativeIndexCompiler
 {
-    private sealed record ScriptPosition(string Scope, int Address, string Macro, int Length);
+    private sealed record ScriptPosition(string Scope, int Address, string Macro, int Length,
+        string Label, IReadOnlyList<string> Operands, int EntryLine);
 
     private static void BindScripts(string game, string folder, AssemblySourceRepository repository,
         Hashtable symbols, NativeSymbols bindings, byte[] rom)
@@ -19,7 +17,7 @@ internal static partial class NativeIndexCompiler
         foreach (string label in visibility)
             bindings.Addresses[label] = symbols[label] is int value ? value :
                 throw new InvalidDataException($"Missing NPC visibility symbol {label}.");
-        var definitions = new Dictionary<string, List<(string Source, int Line)>>();
+        string rules = Path.GetFullPath(Path.Combine(folder, "..", "Scripts"));
         int mainBank = game == "ages" ? 0x0c : 0x0b;
         foreach (string path in new[] { "common/commonScripts", $"{game}/dungeonScripts", $"{game}/scripts",
             $"{game}/scripts2", $"{game}/scriptHelper" })
@@ -28,7 +26,8 @@ internal static partial class NativeIndexCompiler
             if (!File.Exists(Path.Combine(repository.Root, relative))) continue;
             var map = maps[path] = [];
             int bank = path.EndsWith("/scriptHelper") || path.EndsWith("/scripts2") ? mainBank + 9 : mainBank;
-            int cursor = -1;
+            int cursor = -1, entryLine = -1;
+            string previousLabel = "";
             foreach (var node in repository.Open(relative).Nodes)
             {
                 if (!node.IsActive) continue;
@@ -36,8 +35,8 @@ internal static partial class NativeIndexCompiler
                 if (node.Kind == AssemblyNodeKind.Label)
                 {
                     string label = node.Name.StartsWith('@') ? node.EnclosingGlobalLabel + node.Name : node.Name;
-                    if (!definitions.TryGetValue(label, out var locations)) definitions[label] = locations = [];
-                    locations.Add((path, line));
+                    previousLabel = node.Name;
+                    if (char.IsAsciiLetter(previousLabel.FirstOrDefault())) entryLine = line;
                     if (symbols[$"bank:{bank:x2}:{label}"] is int physical) cursor = physical;
                     else if (symbols[label] is int any) cursor = any;
                     continue;
@@ -51,13 +50,12 @@ internal static partial class NativeIndexCompiler
                 if (node.Kind != AssemblyNodeKind.MacroInvocation) continue;
                 int size = ScriptLength(node, rom, cursor);
                 if (size == 0) { cursor = -1; continue; }
-                map[line] = new ScriptPosition(node.EnclosingGlobalLabel ?? "", cursor, node.Name, size);
+                map[line] = new ScriptPosition(node.EnclosingGlobalLabel ?? "", cursor, node.Name, size,
+                    previousLabel, node.Operands, entryLine);
                 cursor += size;
             }
         }
-        BindSceneTables(game, folder, symbols, bindings, maps);
-        BindNpcDispatch(game, folder, symbols, bindings, rom);
-        var text = NativeRomAssets.ScriptMessages(rom, game == "ages", bindings);
+        BindSceneTables(game, rules, symbols, bindings, maps, rom);
         if (game == "ages")
         {
             const string script = "genericNpcScript";
@@ -74,100 +72,8 @@ internal static partial class NativeIndexCompiler
                 Receiver.EnterNpc, "", 0, MessageStyle.None, null));
             bindings.Scripts.Add(new("common/cutscenes/generic_npc_commands.tsv", false, false, generic));
         }
-        foreach (string file in Directory.EnumerateFiles(folder, "*.tsv", SearchOption.AllDirectories).Order(StringComparer.Ordinal))
-        {
-            using var input = File.OpenText(file);
-            string header = input.ReadLine() ?? "";
-            if (!header.StartsWith("# script", StringComparison.Ordinal) || !header.Contains("payload-base64")) continue;
-            string relative = Path.GetRelativePath(folder, file).Replace('\\', '/');
-            if (relative == "cutscenes/nayru_intro_commands.tsv")
-            {
-                bindings.Scripts.Add(NayruIntro(input, relative, maps, symbols));
-                continue;
-            }
-            var sources = new Dictionary<string, string>();
-            var sites = new List<ScriptSite>();
-            int failures = 0;
-            bool global = false;
-            string previous = "";
-            while (input.ReadLine() is string line)
-            {
-                string[] cells = line.Split('\t');
-                string name = cells[0];
-                int number = int.Parse(cells[3], CultureInfo.InvariantCulture);
-                int index = int.Parse(cells[2], CultureInfo.InvariantCulture);
-                if (previous != name && index != 0) global = true;
-                previous = name;
-                if (!sources.TryGetValue(name, out string? source))
-                {
-                    if (!definitions.TryGetValue(name.Split(':')[0], out var candidates))
-                        definitions.TryGetValue(cells[1], out candidates);
-                    source = candidates?.MinBy(site => Math.Abs(site.Line - number)).Source ?? "";
-                    sources[name] = source;
-                }
-                if (game == "seasons" && cells[1].StartsWith("node") && int.TryParse(cells[1].AsSpan(4), out int node))
-                {
-                    if (node < 660) source = "common/commonScripts";
-                    else if (node >= 6488) source = game + "/scripts2";
-                }
-                else if (char.IsAsciiLetter(cells[1].FirstOrDefault()) && definitions.TryGetValue(cells[1], out var matching))
-                    source = matching.MinBy(site => Math.Abs(site.Line - number)).Source;
-                var map = maps.GetValueOrDefault(source);
-                var pos = map?.GetValueOrDefault(number);
-                if (pos == null && name == "dinScript_discoverLinkCollapsed_body")
-                    pos = maps["seasons/scripts"].GetValueOrDefault(number);
-                if (map != null && definitions.TryGetValue(name, out var starts) &&
-                    starts.Any(pair => pair.Source == source && pair.Line == number))
-                    pos = LabelCommand(map, name, index);
-                if (name is "stubScript" or "unsupported-subid" && cells[4] == "nativeyield")
-                    pos = new ScriptPosition(name, (int)symbols["stubScript"]!, "scriptend", 1);
-                if (name == "interaction6b_subid00")
-                {
-                    sites.Add(new ScriptSite(name, cells[1], number, (int)symbols["interaction6b_subid00@substate0"]!,
-                        52, "", Receiver.ImpaHelp, "", 0, MessageStyle.WithoutPosition, null));
-                    continue;
-                }
-                if (name == "mayorsScript" && cells[4] == "scriptjump" && pos?.Macro == "scriptend")
-                    pos = map!.Values.First(site => site.Scope == name && site.Macro == "scriptjump" && site.Address > pos.Address);
-                ScriptSite? site = pos == null ? null : BindSite(cells, pos, number, rom, bindings, text);
-                if (site?.Host == Receiver.RemoteMaku)
-                {
-                    int start = (int)symbols["interactionCode8a@val00"]!;
-                    int end = (int)symbols["interactionCode8a@val0b"]!;
-                    int pointer = Array.FindIndex(rom, start, end - start, v => v == (byte)site.Group);
-                    if (pointer < 0 || rom[pointer - 1] != 1) site = null;
-                    else site = site with { Group = pointer };
-                }
-                if (site?.Host == Receiver.HarpSong) site = site with { Group = (int)symbols["interactionCodec5"]! };
-                if (site?.Host == Receiver.GenericText)
-                    site = site with { Group = sites.First(s => s.Host == Receiver.Default && rom[s.Offset] == 0x98).Offset };
-                if (site == null)
-                {
-                    Console.Error.WriteLine($"Unsupported script binding {relative}:{number} at {pos?.Address:x} ({cells[4]}).");
-                    failures++;
-                }
-                else sites.Add(site);
-            }
-            if (failures != 0) throw new InvalidDataException($"Missing {failures} script bindings in {relative}.");
-            bindings.Scripts.Add(new(relative, header.Contains("`t"), global, sites));
-        }
-    }
-
-    private static ScriptPosition? LabelCommand(Dictionary<int, ScriptPosition> map, string name, int index)
-    {
-        var commands = map.Values.Where(x => x.Scope == name);
-        // the rescue converters label every step with the entry line. Inline shared tails
-        // and omit preconditions already resolved when the host activates the sequence.
-        commands = name switch
-        {
-            "moblin_subid00Script" or "moblin_subid01Script" =>
-                commands.Where(x => x.Macro != "scriptjump").Concat(map.Values.Where(x => x.Scope == "moblin_jumpUntilLinkApproaches")),
-            "makuSprout_subid01Script" => commands.Skip(1),
-            "interaction6b_subid04Script" => commands.Where(x => x.Macro != "setcollisionradii" &&
-                !(x.Macro == "asm15" && map.Values.Any(y => y.Address == x.Address + x.Length && y.Macro == "jumpifmemoryset"))),
-            _ => commands
-        };
-        return commands.ElementAtOrDefault(index);
+        BindPrograms(game, rules, maps, symbols, bindings, rom);
+        BindNpcDispatch(game, rules, symbols, bindings, rom);
     }
 
     private static int ScriptLength(AssemblyNode node, byte[] rom, int at)

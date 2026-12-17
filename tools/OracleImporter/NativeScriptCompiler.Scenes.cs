@@ -6,25 +6,16 @@ namespace Oracles.Importer;
 internal static partial class NativeIndexCompiler
 {
     private static void BindSceneTables(string game, string folder, Hashtable symbols, NativeSymbols bindings,
-        Dictionary<string, Dictionary<int, ScriptPosition>> maps)
+        Dictionary<string, Dictionary<int, ScriptPosition>> maps, byte[] rom)
     {
         int At(string label) => symbols[label] is int value ? value :
             throw new InvalidDataException($"Missing {game} scene symbol {label}.");
-        IEnumerable<string[]> Rows(string table) => File.ReadLines(Path.Combine(folder, table + ".tsv"))
-            .Skip(1).Select(line => line.Split('\t'));
-
-        string[] arrays = game == "ages" ?
-        [
-            "cutscenes/black_tower_ending_linked_tables", "cutscenes/black_tower_ending_tables",
-            "cutscenes/black_tower_escape_tables", "cutscenes/black_tower_seed_tables", "cutscenes/maku_seed_tables",
-            "cutscenes/nayru_rescue_tables", "cutscenes/post_d7_rabbit_tables", "cutscenes/veran_face_tables"
-        ] : ["npcs/native_tables"];
-        foreach (string table in arrays)
+        foreach (var table in DefinitionFields(folder, game + "-arrays.bindings").GroupBy(row => row[0]))
         {
-            var entries = bindings.Files["scene-array/" + table] = [];
-            foreach (string[] row in Rows(table))
+            var entries = bindings.Files["scene-array/" + table.Key] = [];
+            foreach (string[] row in table)
             {
-                string key = row[0], source = row[2];
+                string key = row[1], source = row[3];
                 string local = source.Split(':')[^1];
                 string symbol = key switch
                 {
@@ -56,48 +47,45 @@ internal static partial class NativeIndexCompiler
                     _ => local
                 };
                 int location = At(symbol);
-                entries.Add(new Block(key + "\t" + source, [location, row[1].Split(',').Length]));
+                entries.Add(new Block(key + "\t" + source, [location, int.Parse(row[2])]));
             }
         }
         if (game != "ages")
         {
             const string dispatch = "interactionCode20@scriptTable";
             bindings.Addresses[dispatch] = At(dispatch);
-            bindings.Files["dungeon-handler-names"] = Rows("objects/dungeon_script_dispatch")
-                .DistinctBy(row => row[3]).Select(row => new Block(row[2] + "\t" + row[3], [At(row[3])])).ToList();
+            bindings.Files["dungeon-handler-names"] = DefinitionFields(folder, "dungeons.bindings")
+                .Select(row => new Block(row[1] + "\t" + row[0], [At(row[0])])).ToList();
             const string flags = "interactionCoded0@flagNumbers";
             bindings.Addresses[flags] = At(flags);
             return;
         }
         var inputs = bindings.Files["scene-inputs"] = [];
-        BindEvents(folder, symbols, bindings);
-        bindings.Files["patch-entries"] = Rows("objects/patch_scripts").Select(row => new Block(row[0], [])).ToList();
+        BindEvents(folder, symbols, bindings, rom);
+        var names = DefinitionFields(folder, "scenes.bindings").ToLookup(row => row[0]);
+        bindings.Files["patch-entries"] = names["patch"].Select(row => new Block(row[1], [])).ToList();
         foreach (string label in NativeRomAssets.PuzzleScriptSymbols) bindings.Addresses[label] = At(label);
         foreach (string label in NativeRomAssets.SceneSymbols) bindings.Addresses[label] = At(label);
         var scripts = maps["ages/scripts"];
-        bindings.Files["gallery-results"] = Rows("cutscenes/shooting_gallery_results").Select(row =>
+        bindings.Files["gallery-results"] = names["result"].Select(row =>
         {
-            string label = row[^1].Split(':')[1];
+            string label = row[1];
             int address = At(label);
             return new Block(label, [address, scripts.First(x => x.Value.Address == address).Key]);
         }).ToList();
-        bindings.Files["gallery-print"] = Rows("cutscenes/shooting_gallery_result_script").Single().Take(8)
-            .Select(int.Parse).Select(line => new Block("", [scripts[line].Address, line])).ToList();
-        bindings.Files["scene-room-names"] = new[] { "maku_seed_rooms", "black_tower_ending_room_sets", "black_tower_ending_credits_rooms" }
-            .SelectMany(name => Rows("cutscenes/" + name)).Select(row => row[3]).Distinct().Select(label => new Block(label, [At(label)])).ToList();
+        bindings.Files["gallery-print"] = scripts.Where(pair => pair.Value.Scope == "shootingGallery_printTotalPoints" &&
+                pair.Value.Label != "@goronGallery" && !(pair.Value.Label == "@gameDone" && pair.Value.Macro == "jumpifobjectbyteeq"))
+            .Select(pair => new Block("", [pair.Value.Address, pair.Key])).ToList();
+        bindings.Files["scene-room-names"] = names["room"].Select(row => new Block(row[1], [At(row[1])])).ToList();
         foreach (string label in new[] { "interactionCode8a", "makuConfetti_subid0", "makuConfetti_subid1",
             "kingMoblinDefeated_spawnInteraction8a", "blackTowerExplanationCutsceneHandler@cbb8_01@state6",
             "objectData7e69", "objectData7798", "interactionCode8a@checkConditionsAndSetText" })
             bindings.Addresses[label] = At(label);
-        foreach (string path in Directory.EnumerateFiles(Path.Combine(folder, "cutscenes"), "remote_maku_*_event.tsv").Order(StringComparer.Ordinal))
+        foreach (string[] record in names["maku"])
+            bindings.Files["remote-maku/" + record[1]] = [new Block(record[2], [])];
+        foreach (string[] record in names["input"])
         {
-            string[] row = File.ReadLines(path).Skip(1).Single().Split('\t');
-            string file = Path.GetFileNameWithoutExtension(path);
-            string label = $"group{row[0]}Map{row[1]}ObjectData";
-            bindings.Files["remote-maku/" + file] = [new Block(label, [])];
-        }
-        foreach (string source in Rows("cutscenes/black_tower_ending_inputs").Select(row => row[^1]).Distinct())
-        {
+            string source = record[1];
             string label = source.Split(':')[^1];
             inputs.Add(new Block(source, [At(label.StartsWith('@') ? "interactionCodea8" + label : label)]));
         }
@@ -105,25 +93,25 @@ internal static partial class NativeIndexCompiler
         // bind placement selection to the object stream and instruction order, keeping
         // all entity IDs, coordinates and parameters in the original object stream.
         var main = bindings.Files["objects/ages/mainData.s"].ToDictionary(b => b.Label);
-        foreach (string name in new[] { "black_tower_ending_placements", "maku_seed_placements",
-            "black_tower_escape_placements", "post_d7_placements", "moosh_goodbye_placements", "moosh_rescue_placements",
-            "ricky_gloves_placements", "keyhole_controllers", "fairies_woods_controllers", "companion_forest_rooms" })
+        foreach (var table in DefinitionFields(folder, "objects.bindings").GroupBy(row => row[0]))
         {
-            var records = bindings.Files["scene-placements/" + name] = [];
-            foreach (string[] row in Rows("cutscenes/" + name))
+            var records = bindings.Files["scene-placements/" + table.Key] = [];
+            foreach (string[] row in table)
             {
-                string source = row[^1];
+                string source = row[2];
                 string label = source.Split(';')[0].Split(':')[1];
                 if (main.TryGetValue(label, out var block))
                 {
-                    int order = int.Parse(row.Length == 6 ? row[0] : row[2]);
-                    records.Add(new(source, [block.Lines[order]]));
+                    foreach (string order in row[1].Split(','))
+                        records.Add(new(source, [block.Lines[int.Parse(order)]]));
                 }
                 else
                 {
-                    string scene = row.Length == 5 ? "" : row[0];
-                    int order = row.Length == 5 ? records.Count : int.Parse(row[1]);
-                    records.Add(new(scene + "\t" + source, [At(label), order]));
+                    string[] selection = row[1].Split('/');
+                    string scene = selection[0] == "-" ? "" : selection[0];
+                    int size = int.Parse(selection[1]);
+                    for (int order = 0; order < size; order++)
+                        records.Add(new(scene + "\t" + source, [At(label), order]));
                 }
             }
         }
