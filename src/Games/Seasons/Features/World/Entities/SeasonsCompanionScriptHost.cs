@@ -1,6 +1,6 @@
 namespace Oracles;
 
-internal sealed class SeasonsRickyScriptHost(SeasonsRickyConversation owner, SeasonsGameplaySession session,
+internal sealed class SeasonsCompanionScriptHost(SeasonsCompanionInteraction owner, SeasonsGameplaySession session,
     SeasonsTalkNpcDatabase data) : SeasonsTalkNpcScriptHost(owner, session, data,
         data.Program(owner.Npc.Record.Id, owner.Npc.Record.SubId, 0))
 {
@@ -13,7 +13,7 @@ internal sealed class SeasonsRickyScriptHost(SeasonsRickyConversation owner, Sea
         "$d13d" => CompanionRuntimeState.ReadScriptButton(Session.Memory),
         "$cc48" => Session.Memory.ReadField("wLinkObjectIndex"),
         "wAnimalCompanion" => Session.Inventory.AnimalCompanion,
-        "mask:wRickyState:10" => (Session.Save.ReadField("wRickyState") & SeasonsRickyConversation.TalkedBefore) != 0 ? 1 : 0,
+        "mask:wRickyState:10" => (Session.Save.ReadField("wRickyState") & SeasonsCompanionInteraction.TalkedBefore) != 0 ? 1 : 0,
         _ => base.ReadMemory(binding)
     };
 
@@ -36,7 +36,7 @@ internal sealed class SeasonsRickyScriptHost(SeasonsRickyConversation owner, Sea
     public override void RunNativeHandler(string handler)
     {
         if (handler == "remember-ricky-conversation")
-            Session.Save.WriteField("wRickyState", (byte)(Session.Save.ReadField("wRickyState") | SeasonsRickyConversation.TalkedBefore));
+            Session.Save.WriteField("wRickyState", (byte)(Session.Save.ReadField("wRickyState") | SeasonsCompanionInteraction.TalkedBefore));
         else if (handler == "asm15 scriptHelp.seasonsFunc_15_5eb4")
         {
             Session.Link.SetCompanionJumpMovement(ObjectAngle.Left, ObjectSpeed.Speed140);
@@ -55,9 +55,12 @@ internal sealed class SeasonsRickyScriptHost(SeasonsRickyConversation owner, Sea
 
     public override void ScriptEnded()
     {
-        if (Owner.Npc.Record.SubId == 0)
+        if (Owner.Npc.Record.SubId == SeasonsCompanionInteraction.RickyFarewell)
             Session.Memory.SetField("wStatusBarNeedsRefresh", (byte)(Session.Memory.ReadField("wStatusBarNeedsRefresh") | 2));
-        else
+        else if (Owner.Npc.Record.SubId == SeasonsCompanionInteraction.SunkenCityEntrance)
+            // mooshStateASubstateC keeps the menu locked after the interaction deletes itself.
+            RelinquishInputControl();
+        else if (Owner.Npc.Record.SubId == SeasonsCompanionInteraction.RickyGloves)
         {
             SetDisabledObjects(0);
             Session.Memory.SetField("wMenuDisabled", 0);

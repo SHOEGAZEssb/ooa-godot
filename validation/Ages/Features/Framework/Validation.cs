@@ -408,6 +408,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSeasonsRickyInitializationCheckpoint, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsNorthHoronRickyRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsRickyTutorialsAndDepartureRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsSunkenCityCompanionsRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsFloodgateKeeperRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsFloodgateKeyholeRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsStarOreRom, requiresRom: true, usesAgesFixture: false);
@@ -1467,6 +1468,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateCompanionWaitingFidelity);
         RunIsolatedValidation(ValidateMountedCompanionHurtbox);
         RunIsolatedValidation(ValidateSharedCompanionContactRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedMountedPackArrivalRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateMooshCliffFidelity);
         RunIsolatedValidation(ValidateCompanionAttackFidelity);
         RunIsolatedValidation(ValidateRoom098RickyGlovesPickup);

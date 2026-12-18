@@ -119,7 +119,7 @@ internal sealed partial class RickyCompanionRoomEntity : TransitionOffsetNode2D,
 
     private readonly RickyDatabase _data;
     private readonly Action<INativeSpecialObjectRoomEntity,RoomEntityFrame,ICollection<RoomEntitySpawn>> _initialize;
-    private readonly Action<RickyCompanionRoomEntity,RoomEntityFrame>? _scriptedState;
+    private readonly ScriptedCompanionUpdate<RickyCompanionRoomEntity>? _scriptedState;
     private bool ScriptedState => _runtime.SpecialObjectSlotState == NativeState.Scripted;
     internal EnemyAnimationPlayer NativeAnimation => _animation;
     private readonly CompanionVisualDatabase _visual;
@@ -285,7 +285,7 @@ internal sealed partial class RickyCompanionRoomEntity : TransitionOffsetNode2D,
         LedgeJumpDatabase ledgeJumps,
         Action<int> playSound,
         Action<INativeSpecialObjectRoomEntity,RoomEntityFrame,ICollection<RoomEntitySpawn>> initialize,
-        Action<RickyCompanionRoomEntity,RoomEntityFrame>? scriptedState = null)
+        ScriptedCompanionUpdate<RickyCompanionRoomEntity>? scriptedState = null)
     {
         AssetRoot = ledgeJumps.AssetRoot;
         _data = database; _scriptedState = scriptedState;
@@ -383,7 +383,7 @@ internal sealed partial class RickyCompanionRoomEntity : TransitionOffsetNode2D,
         if(ScriptedState)
         {
             if(_scriptedState is null)throw new NotSupportedException($"ricky.s: {_runtime.Game} state$0a var03${_runtime.ReadWramByte(0xd103):x2} requires its native content binding.");
-            _scriptedState(this,frame);
+            _scriptedState(this,frame,spawns);
             if(CompanionRuntimeState.IsActive(_runtime,SpecialObjectId.Ricky))
             {
                 _zFixed=unchecked((short)(_runtime.ReadWramByte(0xd10e)|_runtime.ReadWramByte(0xd10f)<<8));
@@ -602,13 +602,19 @@ internal sealed partial class RickyCompanionRoomEntity : TransitionOffsetNode2D,
             return;
         }
 
+        AdvanceGroundMovement(spawns);
+        TryBeginHazard();
+    }
+
+    internal void AdvanceGroundMovement(ICollection<RoomEntitySpawn> spawns)
+    {
         ApplyCompanionMovement(_speed);
+        if ((_zFixed >> 8) != 0) return;
         spawns.Add(new RickyTileBreakSpawn(
             _precisePosition + new Vector2(0, 5),
             BreakableTileDatabase.SourceCompanionMovement,
             _group,
             _roomId));
-        TryBeginHazard();
     }
 
     private void StartPeriodicJump()

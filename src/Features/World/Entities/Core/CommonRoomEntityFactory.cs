@@ -1,11 +1,14 @@
 
 namespace Oracles;
 
+internal delegate void ScriptedCompanionUpdate<T>(T body, RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns);
+
 // native content factories delegate common requests here. The manager retains
 // allocation, slot order, updates and retirement for both games.
 internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<SwordBeamDatabase>? swordBeamSource = null,
-    RoomSession? rooms = null, Action<RickyCompanionRoomEntity,RoomEntityFrame>? rickyScriptedState = null,
-    Action<DimitriCompanionRoomEntity,RoomEntityFrame,System.Collections.Generic.ICollection<RoomEntitySpawn>>? dimitriScriptedState = null)
+    RoomSession? rooms = null, ScriptedCompanionUpdate<RickyCompanionRoomEntity>? rickyScriptedState = null,
+    ScriptedCompanionUpdate<DimitriCompanionRoomEntity>? dimitriScriptedState = null,
+    ScriptedCompanionUpdate<MooshCompanionRoomEntity>? mooshScriptedState = null)
 {
     private string AssetRoot => owner.AssetRoot;
     private SwordBeamDatabase? _swordBeam;
@@ -430,7 +433,7 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
             throw new NotSupportedException($"moosh.s: {owner.RuntimeState.Game} state${owner.RuntimeState.SpecialObjectSlotState:x2} requires its native initialization/story binding.");
         return new MooshCompanionRoomEntity(spawn, room, _moosh ??= new(AssetRoot), owner.SaveData,
             owner.RuntimeState, owner.OnSoundRequested, owner.SetVerticalScreenShake,
-            destination => CreateCompanionTileBreaker(spawn.Group,destination.Id,destination), owner.ReinitializeCompanion);
+            destination => CreateCompanionTileBreaker(spawn.Group,destination.Id,destination), owner.ReinitializeCompanion, mooshScriptedState);
     }
 
     private IRoomEntity CreateMooshStomp(MooshStompAttackSpawn spawn, OracleRoomData room)

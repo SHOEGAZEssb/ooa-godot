@@ -66,7 +66,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
     private AgesDimitriStateAController? _dimitriStateA;
     private void UpdateDimitriStateA(DimitriCompanionRoomEntity body,RoomEntityFrame frame,ICollection<RoomEntitySpawn> spawns)=>
         (_dimitriStateA??=new(_runtimeState,owner.OnSoundRequested)).Update(body,frame,spawns);
-    private void UpdateRickyStateA(RickyCompanionRoomEntity body,RoomEntityFrame frame)=>
+    private void UpdateRickyStateA(RickyCompanionRoomEntity body,RoomEntityFrame frame,ICollection<RoomEntitySpawn> spawns)=>
         (_rickyStateA??=new(_runtimeState,rooms??throw new InvalidOperationException("Ages rickyStateA requires its live room owner."),
             Resources.RickyBody,Resources.RickyDeparture,owner.IsTextActive,owner.OnRoomEntityDialogueRequested,owner.OnSoundRequested)).Update(body,frame);
 

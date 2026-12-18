@@ -1,13 +1,14 @@
 namespace Oracles;
 
-// companionScripts.s: the North Horon glove exchange ($03) and temporary Ricky's farewell ($00).
-internal sealed class SeasonsRickyConversation : NativeNpcRoomEntity
+// companionScripts.s: North Horon ($00/$03) and the Sunken City entrance ($02/$08).
+internal sealed class SeasonsCompanionInteraction : NativeNpcRoomEntity
 {
+    internal const int RickyFarewell = 0, SunkenCityEntrance = 2, RickyGloves = 3, DimitriBoundary = 8;
     internal const int TalkedBefore = 0x10, HasLeft = 0x40, GlovesReturned = 0x80;
     private readonly SeasonsGameplaySession _session;
     private readonly SeasonsTalkNpcDatabase _data;
 
-    internal SeasonsRickyConversation(SeasonsGameplaySession session, SeasonsTalkNpcDatabase data,
+    internal SeasonsCompanionInteraction(SeasonsGameplaySession session, SeasonsTalkNpcDatabase data,
         NativeObjectInstruction source, OracleRoomData room)
         : base(data.Create(source, room, session.World.SpritePalettes), session.Memory, session.Link,
             index => data.Animation(source.Id, index), data.Text)
@@ -23,7 +24,35 @@ internal sealed class SeasonsRickyConversation : NativeNpcRoomEntity
     protected override bool InitializeNpc(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
     {
         if (DeleteOnDeath()) return false;
-        if (Npc.Record.SubId == 0)
+        if (Npc.Record.SubId == SunkenCityEntrance)
+        {
+            var memory = _session.Memory;
+            int animal = memory.ReadWramByte(0xd101);
+            if ((memory.ReadField("wLinkObjectIndex") & 1) == 0 || animal is not (SpecialObjectId.Ricky or SpecialObjectId.Moosh))
+            {
+                Delete();
+                return false;
+            }
+            memory.SpecialObjectSlotState = AnimalCompanionState.Scripted;
+            if (animal == SpecialObjectId.Ricky)
+            {
+                memory.SetWramByte(0xd103, SeasonsSunkenCityDeparture.StartRicky);
+                Delete();
+                return false;
+            }
+            memory.SetWramByte(0xd103, SeasonsSunkenCityDeparture.WaitForScript);
+            memory.SetWramByte(0xd13f, SeasonsSunkenCityDeparture.MooshFacingRight);
+            Script = new SeasonsCompanionScriptHost(this, _session, _data);
+            return false;
+        }
+        if (Npc.Record.SubId == DimitriBoundary)
+        {
+            // admission is sampled once. The first boundary check falls through on this visit.
+            if (_session.Memory.ReadWramByte(0xd101) != SpecialObjectId.Dimitri ||
+                _session.Inventory.AnimalCompanion == SpecialObjectId.Dimitri) Delete();
+            return !Finished;
+        }
+        if (Npc.Record.SubId == RickyFarewell)
         {
             var memory = _session.Memory;
             if ((memory.ReadField("wLinkObjectIndex") & 1) == 0 || memory.ReadWramByte(0xd101) != SpecialObjectId.Ricky ||
@@ -35,13 +64,13 @@ internal sealed class SeasonsRickyConversation : NativeNpcRoomEntity
             memory.SpecialObjectSlotState = AnimalCompanionState.Scripted;
             memory.SetWramByte(0xd103, 2);
             memory.SetWramByte(0xd13f, memory.ReadWramByte(0xd130));
-            Script = new SeasonsRickyScriptHost(this, _session, _data);
+            Script = new SeasonsCompanionScriptHost(this, _session, _data);
             return false;
         }
         if ((_session.Save.ReadField("wRickyState") & GlovesReturned) != 0) { Delete(); return false; }
         WriteByte(0x79, SpecialObjectId.Ricky);
         WriteByte(0x40, 0x81);
-        Script = new SeasonsRickyScriptHost(this, _session, _data);
+        Script = new SeasonsCompanionScriptHost(this, _session, _data);
         return false;
     }
 
@@ -56,6 +85,18 @@ internal sealed class SeasonsRickyConversation : NativeNpcRoomEntity
     protected override bool UpdateNativeNpc(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
     {
         if (DeleteOnDeath()) return true;
+        if (Npc.Record.SubId == DimitriBoundary)
+        {
+            const int scrolling = 0x0e, westEdgeX = 0x10, topY = 0x30, bottomY = 0x50, warning = 0x211e;
+            var memory = _session.Memory;
+            if ((memory.ReadField("wScrollMode") & scrolling) != 0 ||
+                memory.ReadWramByte(0xd10b) is < topY or >= bottomY || memory.ReadWramByte(0xd10d) >= westEdgeX)
+                return true;
+            _session.Entities.Entities<DimitriCompanionRoomEntity>().Single().StopAtWestExit(frame.Player, westEdgeX);
+            _session.ShowText(warning, _data.Text(warning));
+            return true;
+        }
+        if (Npc.Record.SubId != RickyGloves) return false;
         switch (ReadByte(0x44))
         {
             case 2:

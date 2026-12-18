@@ -12,7 +12,7 @@ internal sealed partial class DimitriCompanionRoomEntity : TransitionOffsetNode2
     private const byte CarriedOrThrownState = 0x02;
     private const byte EatingState = 0x08;
     private const byte ReturningToLandState = 0x0b;
-    private const byte CarpenterState = 0x0d;
+    private const byte BoundaryState = 0x0d;
 
     int INativeSpecialObjectRoomEntity.NativeSpecialObjectId => SpecialObjectId.Dimitri;
     bool INativeSpecialObjectRoomEntity.SupportsDebugReconstruction => _carried.ZFixed == 0 &&
@@ -59,7 +59,7 @@ internal sealed partial class DimitriCompanionRoomEntity : TransitionOffsetNode2
     private readonly OracleRuntimeState _runtime;
     private readonly Action<int> _sound;
     private readonly Action<INativeSpecialObjectRoomEntity,RoomEntityFrame,ICollection<RoomEntitySpawn>> _initialize;
-    private readonly Action<DimitriCompanionRoomEntity,RoomEntityFrame,ICollection<RoomEntitySpawn>>? _scriptedState;
+    private readonly ScriptedCompanionUpdate<DimitriCompanionRoomEntity>? _scriptedState;
     private readonly EnemyAnimationPlayer _animation;
     private CompanionAttackTileBreaker _tileBreaker;
     private readonly Func<OracleRoomData, CompanionAttackTileBreaker> _createTileBreaker;
@@ -111,7 +111,7 @@ internal sealed partial class DimitriCompanionRoomEntity : TransitionOffsetNode2
             NativeState.FluteEntrance => _runtime.ReadWramByte(0xd103) switch
                 {0=>DimitriPhase.FlutePending,1=>DimitriPhase.FluteEntering,
                 var parameter=>throw new NotSupportedException($"dimitri.s: state$0c parameter${parameter:x2}.")},
-            CarpenterState => DimitriPhase.Carpenter,
+            BoundaryState => DimitriPhase.Boundary,
             var state=>throw new NotSupportedException($"dimitri.s: {_runtime.Game} ordinary body state${state:x2} has no native dispatch.")
         };
         set
@@ -130,7 +130,7 @@ internal sealed partial class DimitriCompanionRoomEntity : TransitionOffsetNode2
                 DimitriPhase.Inactive => NativeState.Inactive,
                 DimitriPhase.ReturningToLand => ReturningToLandState,
                 DimitriPhase.FlutePending or DimitriPhase.FluteEntering => NativeState.FluteEntrance,
-                DimitriPhase.Carpenter => CarpenterState,
+                DimitriPhase.Boundary => BoundaryState,
                 _ => throw new ArgumentOutOfRangeException(nameof(value))
             };
             _runtime.SpecialObjectSlotState = state;
@@ -164,7 +164,7 @@ internal sealed partial class DimitriCompanionRoomEntity : TransitionOffsetNode2
     public bool Finished => _retired;
     // construction may retain an opaque var03. Decode its dispatch only on an eligible visit.
     public bool LinkRiding => _runtime.SpecialObjectSlotState is NativeState.Riding or NativeState.JumpingDownCliff or EatingState ||
-        _runtime.SpecialObjectSlotState == CarpenterState && _runtime.ReadWramByte(0xd13c) != 0 ||
+        _runtime.SpecialObjectSlotState == BoundaryState && _runtime.ReadWramByte(0xd13c) != 0 ||
         _runtime.SpecialObjectSlotState is NativeState.FallingIntoHazard or NativeState.Dismounted or NativeState.Inactive or NativeState.Scripted &&
             _runtime.ReadField("wLinkObjectIndex") == 0xd1;
     public bool DisablesSword => LinkRiding || _phase == DimitriPhase.Mounting;
@@ -192,7 +192,7 @@ internal sealed partial class DimitriCompanionRoomEntity : TransitionOffsetNode2
         Action<int> sound,
         Func<OracleRoomData, CompanionAttackTileBreaker> createTileBreaker,
         Action<INativeSpecialObjectRoomEntity,RoomEntityFrame,ICollection<RoomEntitySpawn>> initialize,
-        Action<DimitriCompanionRoomEntity,RoomEntityFrame,ICollection<RoomEntitySpawn>>? scriptedState = null)
+        ScriptedCompanionUpdate<DimitriCompanionRoomEntity>? scriptedState = null)
     {
         AssetRoot = data.AssetRoot;
         _data = data; _save = save; _runtime = runtime; _sound = sound;_initialize=initialize;_scriptedState=scriptedState;
@@ -215,11 +215,30 @@ internal sealed partial class DimitriCompanionRoomEntity : TransitionOffsetNode2
         Visible=(_runtime.ReadWramByte(0xd11a)&0x80)!=0;
     }
 
+    internal void StopAtWestExit(Player player, int x)
+    {
+        // companionScripts.s:$71:$08 changes only xh. State $0d resolves mounted vs waiting next visit.
+        _precisePosition.X += x - Mathf.Floor(_precisePosition.X);
+        Position = OracleObjectMath.ToPixelPosition(_precisePosition);
+        _runtime.SetWramByte(0xd10d, checked((byte)x));
+        if (_runtime.SpecialObjectSlotState == CarriedOrThrownState)
+        {
+            _phase = DimitriPhase.Waiting;
+            _holder = null;
+            _carried.GroundPosition = _precisePosition;
+            player.DropHeldItemsForScript();
+            player.EndCarriedObjectPose();
+            _runtime.SetField("wLinkGrabState", 0);
+            _runtime.SetField("wLinkGrabState2", 0);
+        }
+        _phase = DimitriPhase.Boundary;
+    }
+
     internal void StopAtCarpenterSearchBoundary()
     {
         // carpenter.s:@dimitri redirects biting state $08 through state $0d.
         if (_phase != DimitriPhase.Eating) return;
-        _phase = DimitriPhase.Carpenter;
+        _phase = DimitriPhase.Boundary;
     }
 
     public void UpdatePlayerForcedMovement(Player player)
@@ -425,7 +444,7 @@ internal sealed partial class DimitriCompanionRoomEntity : TransitionOffsetNode2
             case DimitriPhase.Finished:
             case DimitriPhase.Inactive:
                 break;
-            case DimitriPhase.Carpenter:
+            case DimitriPhase.Boundary:
                 if(_runtime.ReadWramByte(0xd13c)==0)
                 {
                     _phase=DimitriPhase.Waiting;_runtime.SetWramByte(0xd105,0);_runtime.SetWramByte(0xd13b,1);
@@ -843,7 +862,7 @@ internal sealed partial class DimitriCompanionRoomEntity : TransitionOffsetNode2
 
 internal enum DimitriPhase
 {
-    Mounting, Waiting, Riding, Eating, Dismounting, Inactive, Carpenter,
+    Mounting, Waiting, Riding, Eating, Dismounting, Inactive, Boundary,
     AwaitingDistance, Hazard, Scripted, Finished,
     Carried, Thrown, ThrownLanding, ReturningToLand, CliffJump, FlutePending, FluteEntering
 }

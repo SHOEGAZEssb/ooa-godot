@@ -59,12 +59,15 @@ public sealed partial class ValidationRoot
                 for (int i = 0; i < 120 && s.Transitions.IsTransitioning; i++) app.Step(1, Vector2.Zero);
                 FailIf(s.RoomId != 0x83, $"Ricky did not scroll into 0:83 from the cliff at {s.Link.Position}.");
                 var body = s.Entities.Entities<RickyCompanionRoomEntity>().Single();
-                var rom = new BraceletRom(s.Room, body.PrecisePosition, 0, 0xff, game: OracleGame.Seasons);
+                // north edge yh=$06, retained low byte $c0. func_4493 adds $70 to the mounted Y.
+                var arrival = new Vector2(0x58, 0x76 + 0.75f);
+                FailIf(body.PrecisePosition != arrival, $"Ricky's northbound pack arrival {body.PrecisePosition} differs from {arrival}.");
+                var rom = new BraceletRom(s.Room, arrival, 0, 0xff, game: OracleGame.Seasons);
                 rom.LoadSave(s.Save);
                 rom[0xd100] = 1; rom[0xd101] = SpecialObjectId.Ricky;
                 rom[0xd104] = AnimalCompanionState.Riding;
-                rom.Word(0xd10a, (int)(body.PrecisePosition.Y * 256));
-                rom.Word(0xd10c, (int)(body.PrecisePosition.X * 256));
+                rom.Word(0xd10a, (int)(arrival.Y * 256));
+                rom.Word(0xd10c, (int)(arrival.X * 256));
                 rom.SetNativeByte(0xcc48, 0xd1);
                 rom[0xd140] = 1; rom[0xd141] = 0x71;
                 rom.AdvanceInteractions(0);
@@ -107,7 +110,7 @@ public sealed partial class ValidationRoot
                 FailIf(s.Link.Position.X <= landed.X, "Link must accept walking input after the departure.");
                 s.LoadRoom(0x83, 0);
                 app.Step(4, Vector2.Zero);
-                FailIf(s.Entities.EntityAdapters<SeasonsRickyConversation>().Any(actor => !actor.Finished) ||
+                FailIf(s.Entities.EntityAdapters<SeasonsCompanionInteraction>().Any(actor => !actor.Finished) ||
                     s.Dialogue.IsOpen || s.DisabledObjects != 0, "Entering 0:83 on foot must retire the farewell trigger.");
             }
         }

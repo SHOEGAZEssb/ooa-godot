@@ -1251,8 +1251,21 @@ public class RoomTransitionController : IDisposable
 			ActiveCompanion companion = CompanionRuntimeState.Read(_entities.RuntimeState);
 			if (companion.Id is SpecialObjectId.Ricky or SpecialObjectId.Dimitri or SpecialObjectId.Moosh)
 			{
-				Vector2 destination = PackedPositionCenter(warp.DestinationPosition);
-				if (arrivalHandler == WarpTransitionHandler.Shifted) destination.X -= 8;
+				Vector2 destination;
+				if (_roomPackArrival is not null && _scrollDirection != Vector2I.Zero)
+				{
+					// bank1.func_4493 indexes w1Companion while mounted. Link's riding
+					// offset and the packed warp tile do not participate in this addition.
+					const int packOffsetPixels = 0x70;
+					// up/right add $70, down/left add $90 (−$70 modulo $100).
+					var offset = new Vector2(_scrollDirection.X, -_scrollDirection.Y) * packOffsetPixels;
+					destination = OracleObjectPosition.FromPixels(companion.Position + offset).PrecisePosition;
+				}
+				else
+				{
+					destination = PackedPositionCenter(warp.DestinationPosition);
+					if (arrivalHandler == WarpTransitionHandler.Shifted) destination.X -= 8;
+				}
 				CompanionRuntimeState.Update(_entities.RuntimeState, companion.Id,
 					destination, companion.Direction);
 				CompanionRuntimeState.SetLastAnimalMountPosition(_rooms.SaveData, destination);

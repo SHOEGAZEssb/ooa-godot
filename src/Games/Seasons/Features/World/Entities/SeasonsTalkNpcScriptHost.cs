@@ -95,6 +95,9 @@ internal class SeasonsTalkNpcScriptHost : NpcInteractionCommandHost
                 const int signal = SeasonsTalkNpcRoomEntity.MittensSignal;
                 Session.Memory.SetWramByte(signal, (byte)(Session.Memory.ReadWramByte(signal) | 1));
                 return;
+            case "ormemory" when args is ["$d13e", var mask]:
+                CompanionRuntimeState.OrScriptSignals(Session.Memory, Hex(mask));
+                return;
             case "setcounter1": Owner.WriteByte(0x46,Hex(args[0]));return;
             case "nonexitabletext":
                 int text=Hex(args[0]);ShowNativeText(text,Owner.Text(text),true);return;

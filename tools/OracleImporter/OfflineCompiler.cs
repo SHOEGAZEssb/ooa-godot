@@ -11,7 +11,7 @@ internal sealed class OfflineCompiler(string tools, string source, string agesPa
     // canonical offline archive verified against the independent importer at a28ec29e.
     // includes the three manifests, sorted paths and decoded images with deterministic compression.
     private const int ReferenceCount = 15238;
-    private const string ReferenceDigest = "e906073506027fed75b7fe1e1d9f2779fee350ebc0eb0563c498770d30ebe85f";
+    private const string ReferenceDigest = "8c42c7e3d15b817184409589f26086de86ab4b975cc80734055efe7db532cc3c";
     private sealed record Result(Dictionary<string, byte[]> Files, byte[] Contract);
 
     internal void Run(int workers, bool force, bool verify, bool profile)

@@ -118,6 +118,7 @@ internal sealed partial class MooshCompanionRoomEntity : TransitionOffsetNode2D,
     private readonly OracleRuntimeState _runtime;
     private readonly Action<int> _playSound;
     private readonly Action<INativeSpecialObjectRoomEntity, RoomEntityFrame, ICollection<RoomEntitySpawn>> _initialize;
+    private readonly ScriptedCompanionUpdate<MooshCompanionRoomEntity>? _scriptedState;
     private readonly Action<int> _screenShakeRequested;
     private readonly EnemyAnimationPlayer _animation;
     private CompanionTerrainDatabase? _terrainSourceCache;
@@ -165,6 +166,7 @@ internal sealed partial class MooshCompanionRoomEntity : TransitionOffsetNode2D,
         get => _runtime.SpecialObjectSlotState switch
         {
             NativeState.WaitingForMount => MooshCompanionPhase.Waiting,
+            NativeState.Scripted when _scriptedState != null => MooshCompanionPhase.Scripted,
             UnusedState02 or NativeState.Inactive or UnusedState0B => MooshCompanionPhase.Inactive,
             NativeState.Mounting => MooshCompanionPhase.Mounting,
             NativeState.FallingIntoHazard => MooshCompanionPhase.HazardFalling,
@@ -228,7 +230,7 @@ internal sealed partial class MooshCompanionRoomEntity : TransitionOffsetNode2D,
         MooshCompanionPhase.HazardFalling;
     public bool Finished => _finished;
     public bool LinkRiding => _runtime.SpecialObjectSlotState is NativeState.Riding or NativeState.JumpingDownCliff or AirborneState ||
-        _runtime.SpecialObjectSlotState is UnusedState02 or NativeState.FallingIntoHazard or NativeState.Dismounted or NativeState.Inactive or UnusedState0B &&
+        _runtime.SpecialObjectSlotState is UnusedState02 or NativeState.FallingIntoHazard or NativeState.Dismounted or NativeState.Inactive or UnusedState0B or NativeState.Scripted &&
             _runtime.ReadField("wLinkObjectIndex") == 0xd1;
     public bool ControlsPlayerScreenTransition => LinkRiding;
     public bool BypassesScreenTransitionInputGate => false;
@@ -247,6 +249,10 @@ internal sealed partial class MooshCompanionRoomEntity : TransitionOffsetNode2D,
     internal int WaterHoverCounter => _waterHoverCounter;
     internal int FlapCount => _flapCount;
     internal int AnimationIndex => _animation.AnimationIndex;
+    internal EnemyAnimationPlayer NativeAnimation => _animation;
+    internal Vector2 PrecisePosition => _precisePosition;
+    internal void SetJumpSpeed(int speedZ) => _speedZ = speedZ;
+    internal void AdvanceJump(int gravity) => OracleObjectMath.UpdateSpeedZ(ref _zFixed, ref _speedZ, gravity);
     internal int LinkAnimationParameter => _animation.CurrentParameter & 0x3f;
     internal bool ChargePaletteActive => _chargePaletteActive;
     internal HazardType Hazard => _hazard.Type;
@@ -273,7 +279,8 @@ internal sealed partial class MooshCompanionRoomEntity : TransitionOffsetNode2D,
         Action<int> playSound,
         Action<int> screenShakeRequested,
         Func<OracleRoomData, CompanionAttackTileBreaker> createTileBreaker,
-        Action<INativeSpecialObjectRoomEntity, RoomEntityFrame, ICollection<RoomEntitySpawn>> initialize)
+        Action<INativeSpecialObjectRoomEntity, RoomEntityFrame, ICollection<RoomEntitySpawn>> initialize,
+        ScriptedCompanionUpdate<MooshCompanionRoomEntity>? scriptedState = null)
     {
         AssetRoot = room.AssetRoot;
         _data = database;
@@ -282,6 +289,7 @@ internal sealed partial class MooshCompanionRoomEntity : TransitionOffsetNode2D,
         _runtime = runtime;
         _playSound = playSound;
         _initialize = initialize;
+        _scriptedState = scriptedState;
         _screenShakeRequested = screenShakeRequested;
         _room = room;
         _createTileBreaker = createTileBreaker;
@@ -365,6 +373,15 @@ internal sealed partial class MooshCompanionRoomEntity : TransitionOffsetNode2D,
 
         switch (_phase)
         {
+            case MooshCompanionPhase.Scripted:
+                _scriptedState!(this, frame, spawns);
+                if (!CompanionRuntimeState.IsActive(_runtime, SpecialObjectId.Moosh))
+                {
+                    _finished = true;
+                    Visible = false;
+                    return;
+                }
+                break;
             case MooshCompanionPhase.FluteEntering:
                 if (UpdateFluteEntrance(frame, spawns)) return;
                 break;
@@ -839,7 +856,7 @@ internal sealed partial class MooshCompanionRoomEntity : TransitionOffsetNode2D,
         ApplyMovement(spawns);
     }
 
-    private void ApplyMovement(ICollection<RoomEntitySpawn> spawns)
+    internal void ApplyMovement(ICollection<RoomEntitySpawn> spawns)
     {
         SpecialObjectMovement.ApplySpeed(_runtime, ref _precisePosition, _speed, _angle, _adjacentWalls = AdjacentWalls());
         if ((_zFixed >> 8) == 0) BreakGroundTile(spawns);
@@ -1084,6 +1101,7 @@ internal sealed partial class MooshCompanionRoomEntity : TransitionOffsetNode2D,
 
 internal enum MooshCompanionPhase
 {
+    Scripted,
     Waiting,
     Mounting,
     Riding,

@@ -14,7 +14,7 @@
 | Inventory | R | P | M | D | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Interaction IDs `$00-$e7` | 64 | 76 | 85 | 7 | 232 |
-| Expanded placed interaction contexts | 452 | 4 | 579 | 0 | 1035 |
+| Expanded placed interaction contexts | 454 | 4 | 577 | 0 | 1035 |
 
 | Source placement inventory | Count |
 | --- | ---: |
@@ -144,7 +144,7 @@
 | `$6e` | [stealingFeather](../../external/oracles-disasm/object_code/seasons/interactions/stealingFeather.s) | `$01-$02` | — | — | 1 | M | — |
 | `$6f` | [bombFlower](../../external/oracles-disasm/object_code/common/interactions/bombFlower.s) | `$00` | — | `$01` | 1 | R | Bomb Flower pickup `$00` and temple delivery `$01` |
 | `$70` | [holly](../../external/oracles-disasm/object_code/seasons/interactions/holly.s) | `$00-$01` | — | — | 0 | R | Shovel gift, return dialogue, walkway snow |
-| `$71` | [companionScripts](../../external/oracles-disasm/object_code/seasons/interactions/companionScripts.s) | `$00-$09` | — | — | 0 | P | Temporary Ricky departure `$00`; glove conversation and mount `$03` |
+| `$71` | [companionScripts](../../external/oracles-disasm/object_code/seasons/interactions/companionScripts.s) | `$00-$09` | — | — | 0 | P | Ricky’s farewell `$00`, glove conversation and mount `$03`, Sunken City departures `$02` and temporary Dimitri boundary `$08` |
 | `$72` | [blaino](../../external/oracles-disasm/object_code/seasons/interactions/blaino.s) | — | `$01` | — | 1 | P | Boxing stand-in `$00`; cutscene `$01` missing |
 | `$73` | [animalMoblinBullies](../../external/oracles-disasm/object_code/seasons/interactions/animalMoblinBullies.s) | `$00-$02` | — | `$03-$05` | 3 | M | — |
 | `$74` | [74](../../external/oracles-disasm/object_code/seasons/interactions/74.s) | `$02, $04, $07, $0c` | `$00-$01, $03, $05-$06, $08-$09` | — | 1 | P | Moblin’s Keep flag `$0c` implemented. Pirate ship variants `$00-$0b` missing. |
@@ -314,7 +314,7 @@
 | `0:5a` | [M] `$1f:$04/v$00` specialWarp (season mask `$04`) |
 | `0:5b` | [M] `$ab:$02/v$00` moblinKeepScenes<br>[M] `$db:$00/v$00` linkedSecredGivers |
 | `0:5c` | [M] `$ab:$00/v$00` moblinKeepScenes |
-| `0:5d` | [M] `$71:$02/v$00` companionScripts<br>[M] `$71:$08/v$00` companionScripts<br>[R] `$36:$80/v$00` miscNpcs<br>[R] `$36:$83/v$00` miscNpcs<br>[R] `$8b:$01/v$00` sunkenCityNpcs<br>[R] `$8b:$02/v$00` sunkenCityNpcs<br>[R] `$8b:$03/v$00` sunkenCityNpcs<br>[R] `$8b:$04/v$00` sunkenCityNpcs<br>[R] `$2e:$00/v$00` fickleGirl<br>[R] `$2e:$01/v$00` fickleGirl<br>[R] `$2e:$04/v$00` fickleGirl |
+| `0:5d` | [R] `$71:$02/v$00` companionScripts<br>[R] `$71:$08/v$00` companionScripts<br>[R] `$36:$80/v$00` miscNpcs<br>[R] `$36:$83/v$00` miscNpcs<br>[R] `$8b:$01/v$00` sunkenCityNpcs<br>[R] `$8b:$02/v$00` sunkenCityNpcs<br>[R] `$8b:$03/v$00` sunkenCityNpcs<br>[R] `$8b:$04/v$00` sunkenCityNpcs<br>[R] `$2e:$00/v$00` fickleGirl<br>[R] `$2e:$01/v$00` fickleGirl<br>[R] `$2e:$04/v$00` fickleGirl |
 | `0:5e` | [R] `$3e:$30/v$00` miscBoyNpcs<br>[R] `$3e:$31/v$00` miscBoyNpcs<br>[R] `$3e:$32/v$00` miscBoyNpcs<br>[R] `$3e:$33/v$00` miscBoyNpcs<br>[R] `$3e:$34/v$00` miscBoyNpcs<br>[R] `$8a:$01/v$00` sunkenCityNpcs<br>[R] `$b8:$01/v$00` ambi |
 | `0:60` | [R] `$22:$02/v$00` makuCutscenes |
 | `0:63` | [R] `$98:$00/v$00` woodenTunnel<br>[M] `$90:$00/v$00` jewelHelper |
@@ -829,9 +829,9 @@
 | Interaction `$9f:$00` | Opening, helper and companion-hover exclamation | R |
 | Interaction `$05:$00` | Puff effect | R |
 | Interaction `$08:$00` | Destruction debris | R |
-| Special object `$0b` | North Horon glove handoff, mounting, punch, tornado, flute arrival and Spool Swamp farewell. Partial riding and hazards. | P |
-| Special object `$0c` | Dimitri: waiting, mounting, mouth and flute arrival. Gaps in carrying, hazards and transient states. | P |
-| Special object `$0d` | Moosh: waiting, mounting, stomp and flute arrival. Gaps in scripted movement, departure and transient states. | P |
+| Special object `$0b` | North Horon glove handoff, mounting, punch, tornado, flute arrival and departures in Spool Swamp and Sunken City. Partial riding and hazards. | P |
+| Special object `$0c` | Dimitri’s waiting, mounting, mouth, flute arrival and Sunken City boundary. Gaps in carrying, hazards and transient states. | P |
+| Special object `$0d` | Moosh’s waiting, mounting, stomp, flute arrival and Sunken City departure. Gaps in other scripted movement and transient states. | P |
 | Special object `$0e` | Maple encounters and Lon Lon Egg trade; retained-state reconstruction unavailable. | R |
 
 ## Fidelity verification
@@ -839,5 +839,6 @@
 | Scope | Verification status |
 | --- | --- |
 | `$0:$4b` | `ValidateSharedMoblinFlagRom` compares flag pixels, timing, priority and the destruction check against both ROMs. Seasons also covers palette header `$57` and scrolling between `$4b` and `$4c`. |
+| `$0:$5d` | `ValidateSeasonsSunkenCityCompanionsRom` compares staged riders, departure timing, farewell sprite silhouettes and Dimitri’s west exit warning. `ValidateSharedMountedPackArrivalRom` checks mounted coordinates after a room pack change against both ROMs. |
 | `$0:$77` | `ValidateSeasonsZeldaRescueRom` stages the request and both enemy defeat orders. It compares enemy counts through a final sword hit, dialogue, Link’s walk animation, the Blue Joy Ring and return of control. |
 | Exhaustive clean US ROM comparison | Unverified |

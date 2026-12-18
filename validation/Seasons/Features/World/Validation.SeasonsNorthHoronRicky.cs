@@ -46,7 +46,7 @@ public sealed partial class ValidationRoot
                 int tick = 0;
                 void NativeStep() => rom.AdvanceInteractions(++tick);
                 NativeStep();
-                var controller = s.Entities.EntityAdapters<SeasonsRickyConversation>().SingleOrDefault(actor => !actor.Finished);
+                var controller = s.Entities.EntityAdapters<SeasonsCompanionInteraction>().SingleOrDefault(actor => !actor.Finished);
                 bool placed = rom[0xd100] != 0;
                 bool expected = (essences & 2) != 0 && !otherFlute && (flags & 0x40) == 0 && (!permanent || (flags & 0x80) == 0);
                 FailIf(placed != expected || placed != CompanionRuntimeState.AnyActive(s.Memory) ||

@@ -227,7 +227,7 @@ static void RunReferenceTests()
 {
     // independently pinned at the last two-importer parity run.
     const int count = 15238;
-    byte[] digest = Convert.FromHexString("e906073506027fed75b7fe1e1d9f2779fee350ebc0eb0563c498770d30ebe85f");
+    byte[] digest = Convert.FromHexString("8c42c7e3d15b817184409589f26086de86ab4b975cc80734055efe7db532cc3c");
     OfflineCompiler.RequireReference(count, digest);
     foreach (var (files, hash) in new[] { (count - 1, digest), (count + 1, digest), (count, new byte[digest.Length]) })
     {

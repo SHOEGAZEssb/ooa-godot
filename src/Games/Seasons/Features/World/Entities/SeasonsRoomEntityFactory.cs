@@ -10,8 +10,15 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
     public IRoomEntity CreateMaple(OracleRoomData room) => _common.CreateMaple(room);
     public bool CanReconstructDebugSpecialObject(OracleRuntimeState memory,int group,int room)=>
         _common.CanReconstructDebugSpecialObject(memory, group, room);
-    private readonly CommonRoomEntityFactory _common = new(owner, rooms: rooms,
-        rickyScriptedState: (body, frame) => SeasonsRickyDeparture.Update(body, frame.Player, session));
+    private CommonRoomEntityFactory? _commonFactory;
+    private CommonRoomEntityFactory _common => _commonFactory ??= new(owner, rooms: rooms,
+        rickyScriptedState: (body, frame, spawns) =>
+        {
+            if (session.Memory.ReadWramByte(0xd103) >= SeasonsSunkenCityDeparture.StartRicky)
+                SeasonsSunkenCityDeparture.UpdateRicky(body, session, TalkNpcs, spawns);
+            else SeasonsRickyDeparture.Update(body, frame.Player, session);
+        },
+        mooshScriptedState: (body, frame, spawns) => SeasonsSunkenCityDeparture.UpdateMoosh(body, session, TalkNpcs, spawns));
     private LightableTorchState _torches=new();
     private Lazy<Texture2D[]>? _shopDigits;
     private BrotherGoriyaDatabase? _brotherGoriyas;
@@ -224,8 +231,8 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
         {
             int flags = session.Save.ReadField("wRickyState");
             if (!owner.SpecialObjectSlotAvailable || (session.Save.ReadField("wEssencesObtained") & 2) == 0 ||
-                (flags & SeasonsRickyConversation.HasLeft) != 0 ||
-                (session.Inventory.AnimalCompanion == SpecialObjectId.Ricky && (flags & SeasonsRickyConversation.GlovesReturned) != 0))
+                (flags & SeasonsCompanionInteraction.HasLeft) != 0 ||
+                (session.Inventory.AnimalCompanion == SpecialObjectId.Ricky && (flags & SeasonsCompanionInteraction.GlovesReturned) != 0))
                 return;
 
             var presets = TalkNpcs.NativeTable("companion-presets");
@@ -402,10 +409,12 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
             {
                 var session = factory.Session;
                 if (session.Inventory.AnimalCompanion != SpecialObjectId.Ricky && session.Inventory.FluteIcon != 0)
-                    session.Save.WriteField("wRickyState", (byte)(session.Save.ReadField("wRickyState") | SeasonsRickyConversation.HasLeft));
+                    session.Save.WriteField("wRickyState", (byte)(session.Save.ReadField("wRickyState") | SeasonsCompanionInteraction.HasLeft));
             }),
-        { Id: SeasonsInteractionId.CompanionScripts, SubId: 0 or 3 } =>
-            static (factory, row, room) => new SeasonsRickyConversation(factory.Session, factory.TalkNpcs, row, room),
+        { Id: SeasonsInteractionId.CompanionScripts, SubId: SeasonsCompanionInteraction.RickyFarewell or
+            SeasonsCompanionInteraction.SunkenCityEntrance or SeasonsCompanionInteraction.RickyGloves or
+            SeasonsCompanionInteraction.DimitriBoundary } =>
+            static (factory, row, room) => new SeasonsCompanionInteraction(factory.Session, factory.TalkNpcs, row, room),
         { Id: InteractionId.CompanionTutorial, SubId: 0 or 1 } =>
             static (factory, row, room) => factory.CreateRickyTutorial(row, room),
         { Id: SeasonsInteractionId.Troy, SubId: 0 } =>
