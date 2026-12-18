@@ -13,8 +13,8 @@
 
 | Inventory | R | P | M | D | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Interaction IDs `$00-$e7` | 64 | 76 | 85 | 7 | 232 |
-| Expanded placed interaction contexts | 454 | 4 | 577 | 0 | 1035 |
+| Interaction IDs `$00-$e7` | 64 | 77 | 84 | 7 | 232 |
+| Expanded placed interaction contexts | 455 | 4 | 576 | 0 | 1035 |
 
 | Source placement inventory | Count |
 | --- | ---: |
@@ -180,7 +180,7 @@
 | `$92` | [jewel](../../external/oracles-disasm/object_code/seasons/interactions/jewel.s) | — | — | — | 1 | M | — |
 | `$93` | [makuSeed](../../external/oracles-disasm/object_code/seasons/interactions/makuSeed.s) | `$00` | — | — | 1 | P | Falling seed `$01`; placed `$00` missing |
 | `$94` | [ghastlyDoll](../../external/oracles-disasm/object_code/seasons/interactions/ghastlyDoll.s) | — | — | — | 1 | R | Lon Lon Egg to Ghastly Doll trade |
-| `$95` | [kingMoblin](../../external/oracles-disasm/object_code/seasons/interactions/kingMoblin.s) | `$00` | — | — | 4 | P | Rescue `$05` |
+| `$95` | [kingMoblin](../../external/oracles-disasm/object_code/seasons/interactions/kingMoblin.s) | `$00` | — | — | 4 | P | Keep entrance `$03` and rescue `$05` |
 | `$96` | [moblin](../../external/oracles-disasm/object_code/seasons/interactions/moblin.s) | — | `$00` | — | 10 | P | Rescue `$05-$06` and masked Moblin handoff |
 | `$97` | [97](../../external/oracles-disasm/object_code/seasons/interactions/97.s) | — | — | — | 1 | M | — |
 | `$98` | [woodenTunnel](../../external/oracles-disasm/object_code/common/interactions/woodenTunnel.s) | `$00-$03` | — | — | 0 | R | Four orientations and conditional tunnel collision |
@@ -202,7 +202,7 @@
 | `$a8` | [a8](../../external/oracles-disasm/object_code/seasons/interactions/a8.s) | — | `$00, $02-$04, $13-$14, $24, $34, $44, $54` | — | 0 | M | — |
 | `$a9` | [a9](../../external/oracles-disasm/object_code/seasons/interactions/a9.s) | — | `$00-$05` | — | 0 | M | — |
 | `$aa` | [aa](../../external/oracles-disasm/object_code/seasons/interactions/aa.s) | — | `$00, $02-$03` | — | 0 | M | — |
-| `$ab` | [moblinKeepScenes](../../external/oracles-disasm/object_code/seasons/interactions/moblinKeepScenes.s) | `$00-$02` | — | — | 0 | M | — |
+| `$ab` | [moblinKeepScenes](../../external/oracles-disasm/object_code/seasons/interactions/moblinKeepScenes.s) | `$00-$02` | — | — | 0 | P | Keep entrance `$00` and Great Moblin spawn |
 | `$ac` | [bipinBlossomFamilySpawner](../../external/oracles-disasm/object_code/common/interactions/bipinBlossomFamilySpawner.s) | `$00-$01` | — | — | 0 | R | Both halves of the Horon Village house |
 | `$ad` | [ad](../../external/oracles-disasm/object_code/seasons/interactions/ad.s) | — | `$00-$04` | — | 0 | M | — |
 | `$ae` | [creditsTextHorizontal](../../external/oracles-disasm/object_code/common/interactions/creditsTextHorizontal.s) | — | — | — | 2 | M | — |
@@ -313,7 +313,7 @@
 | `0:56` | [M] `$6b:$11/v$00` miscellaneous1<br>[R] `$98:$00/v$00` woodenTunnel |
 | `0:5a` | [M] `$1f:$04/v$00` specialWarp (season mask `$04`) |
 | `0:5b` | [M] `$ab:$02/v$00` moblinKeepScenes<br>[M] `$db:$00/v$00` linkedSecredGivers |
-| `0:5c` | [M] `$ab:$00/v$00` moblinKeepScenes |
+| `0:5c` | [R] `$ab:$00/v$00` moblinKeepScenes |
 | `0:5d` | [R] `$71:$02/v$00` companionScripts<br>[R] `$71:$08/v$00` companionScripts<br>[R] `$36:$80/v$00` miscNpcs<br>[R] `$36:$83/v$00` miscNpcs<br>[R] `$8b:$01/v$00` sunkenCityNpcs<br>[R] `$8b:$02/v$00` sunkenCityNpcs<br>[R] `$8b:$03/v$00` sunkenCityNpcs<br>[R] `$8b:$04/v$00` sunkenCityNpcs<br>[R] `$2e:$00/v$00` fickleGirl<br>[R] `$2e:$01/v$00` fickleGirl<br>[R] `$2e:$04/v$00` fickleGirl |
 | `0:5e` | [R] `$3e:$30/v$00` miscBoyNpcs<br>[R] `$3e:$31/v$00` miscBoyNpcs<br>[R] `$3e:$32/v$00` miscBoyNpcs<br>[R] `$3e:$33/v$00` miscBoyNpcs<br>[R] `$3e:$34/v$00` miscBoyNpcs<br>[R] `$8a:$01/v$00` sunkenCityNpcs<br>[R] `$b8:$01/v$00` ambi |
 | `0:60` | [R] `$22:$02/v$00` makuCutscenes |
@@ -839,6 +839,7 @@
 | Scope | Verification status |
 | --- | --- |
 | `$0:$4b` | `ValidateSharedMoblinFlagRom` compares flag pixels, timing, priority and the destruction check against both ROMs. Seasons also covers palette header `$57` and scrolling between `$4b` and `$4c`. |
+| `$0:$5c` | `ValidateSeasonsMoblinKeepEntranceRom` checks entry conditions, the Great Moblin’s sprite, a full interaction pool and linked and unlinked toll dialogue on first and repeat visits. `ValidateSeasonsRickyNorthRom` checks riding south from `$4c` and `$5c` and returning north after the toll. |
 | `$0:$5d` | `ValidateSeasonsSunkenCityCompanionsRom` compares staged riders, departure timing, farewell sprite silhouettes and Dimitri’s west exit warning. `ValidateSharedMountedPackArrivalRom` checks mounted coordinates after a room pack change against both ROMs. |
 | `$0:$77` | `ValidateSeasonsZeldaRescueRom` stages the request and both enemy defeat orders. It compares enemy counts through a final sword hit, dialogue, Link’s walk animation, the Blue Joy Ring and return of control. |
 | Exhaustive clean US ROM comparison | Unverified |

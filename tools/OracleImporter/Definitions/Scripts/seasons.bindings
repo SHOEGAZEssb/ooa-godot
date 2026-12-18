@@ -4,6 +4,7 @@ on applyspeed,makeabuttonsensitive,setangle,setcollisionradii,setcoords,setspeed
 on askforsecret host=NativeYield handler=askforsecret~@hex1
 on asm15,cplinkx,setangleandanimation,settileat,setzspeed host=Native handler=@instruction
 on checkcfc0bit handler=cfc0bit@bit
+on checkcollidedwithlink_ignorez host=GateContinue handler=TouchIgnoringHeight
 on checkcollidedwithlink_onground host=Gate handler=TouchGround
 on checkheartdisplayupdated host=GateContinue handler=HeartDisplayUpdated
 on checkmemoryeq,checkobjectbyteeq,jumpifmemoryeq,jumpifobjectbyteeq,writememory handler=@first
@@ -363,6 +364,7 @@ use scripts:mayorsScript skip=11 node=901
 use scripts:mittensOwnerScript node=1161
   at 21 handler=signal-mittens
 use scripts:mittensScript node=1160
+use scripts:moblinKeepSceneScript_linkSeenOnRightSide
 use scripts:mrsRuulScript node=946
 use scripts:mrWriteScript node=970
   at 3 handler=@operands

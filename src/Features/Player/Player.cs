@@ -704,11 +704,15 @@ public partial class Player : Node2D
 	internal bool ScreenTransitionTerrainMotion => _screenTransitionTerrainMotion;
 	internal bool IsMovingTowardScreenEdge(Vector2I direction)
 	{
-		int angle = _world.SideScrolling
-			? _sideScrollAngle
-			: TopDownSwimming
-				? _topDownSwimAngle
-				: AngleForVector(_lastMovementInput);
+		// the rider can skip normal Link movement. convertLinkAngleToDirectionButtons
+		// still reads the direction published before the companion update.
+		int angle = _companionRideControlled
+			? _inventory.RuntimeState.ReadField("wLinkAngle")
+			: _world.SideScrolling
+				? _sideScrollAngle
+				: TopDownSwimming
+					? _topDownSwimAngle
+					: AngleForVector(_lastMovementInput);
 		if (angle >= 0x80)
 			return false;
 		return direction == Vector2I.Up

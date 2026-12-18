@@ -759,6 +759,7 @@ public sealed partial class ValidationRoot
             pressed, justPressed, movement));
         try
         {
+            Input.PublishGameKeys(_runtimeState, null, _player.IsDying);
             _player.AdvanceApplicationUpdate();
             _entities.AdvanceEntityFrames(1.0 / 60.0, _player);
             _roomEvents.Update(1.0 / 60.0);

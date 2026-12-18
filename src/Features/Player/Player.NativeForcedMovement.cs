@@ -15,6 +15,8 @@ public partial class Player
         // The spinner leaves Link's current sprite priority intact.
         _inventory.RuntimeState.SetField("wcc50", parameter);
         _inventory.RuntimeState.SetField("wLinkForceState", 8);
+        // linkRidingAnimal never dispatches linkState08. companionDismount clears the pending bytes.
+        if (_companionRideControlled) return;
         _scriptControl = ScriptControl.ForcedState08;
         _cutsceneControlOwner = owner;
         QueueRedraw();

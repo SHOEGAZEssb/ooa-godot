@@ -82,7 +82,7 @@ internal partial class SeasonsGameplaySession : GameplaySceneGraph, IGameplayObj
         _essenceEvent=new(Rooms,Link,Inventory,Sound,Transitions,Dialogue,essence=>ShowText(essence.TextId,essence.Message));
         Entities.DungeonEssenceTriggered+=_essenceEvent.Begin;
         Entities.RoomInitializing+=(_,_)=>_essenceEvent.Cancel();
-        Transitions.ScreenTransitionsDisabledSource = () => !RoomExitsEnabled;
+        Transitions.ScreenTransitionsDisabledSource = () => !RoomExitsEnabled || Entities.ScreenTransitionsDisabled;
         engine.BindTransitions(Transitions, Collision);
         InitializeShops();
         engine.BindInteractions(this);

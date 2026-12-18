@@ -13,6 +13,7 @@ internal class SeasonsTalkNpcScriptHost : NpcInteractionCommandHost
     { Owner = owner; Session = session; NpcData = data; _torches = torches; }
     public override bool GateOpen(string gate) => gate switch
     {
+        "TouchIgnoringHeight" => ScriptPlayer.CheckScriptCollisionIgnoringHeight(ScriptActor.ObjectCollisionBounds),
         "RupeeDisplayUpdated" => Session.StatusBar.DisplayedRupees == Session.Inventory.Rupees,
         "HeartDisplayUpdated" => Session.StatusBar.DisplayedHealth == Session.Inventory.HealthQuarters,
         "PaletteDone" => !Session.Transitions.NativePaletteFadeActive,
@@ -116,6 +117,10 @@ internal class SeasonsTalkNpcScriptHost : NpcInteractionCommandHost
                 if (TryGiveChildHeartReward(args[0])) return;
                 switch (args[0])
                 {
+                    case "scriptHelp.moblinKeepScene_putLinkOnGround":
+                        ScriptPlayer.RequestNativeState08Control(Owner);
+                        ScriptPlayer.PutOnGroundForScript();
+                        return;
                     case "scriptHelp.zelda_checkIfLinkFullyHealed":
                         const int fullyHealed = 0x7f; // Interaction.var3f is only written on equality.
                         if (Session.Inventory.HealthQuarters == Session.Inventory.MaxHealthQuarters)

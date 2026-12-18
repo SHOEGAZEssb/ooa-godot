@@ -151,6 +151,24 @@ public partial class Player
 		ApplyEnemyContactDamage(
 			sourcePosition, quarters, RingDamageSource.Generic);
 
+    internal bool CheckScriptCollisionIgnoringHeight(Rect2 bounds)
+    {
+        var memory = _inventory.RuntimeState;
+        bool mounted = CompanionRuntimeState.ControlsLink(memory);
+        var position = mounted ? CompanionRuntimeState.Read(memory).Position : Position;
+        if (!EnemyCollisionOverlaps(position, bounds)) return false;
+
+        // scriptCmd_checkCollidedWithLink_ignoreZ writes through wLinkObjectIndex on success.
+        const byte protection = 0x80;
+        if (mounted)
+        {
+            memory.SetWramByte(CompanionRuntimeState.InvincibilityCounter, protection);
+            memory.SetWramByte(CompanionRuntimeState.KnockbackCounter, 0);
+        }
+        else ApplyInteractionInvincibility(protection);
+        return true;
+    }
+
 	internal void ApplyInteractionInvincibility(int frames)
 	{
 		_enemyInvincibilityFrames = -frames;

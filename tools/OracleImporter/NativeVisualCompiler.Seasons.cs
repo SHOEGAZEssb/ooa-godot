@@ -294,7 +294,7 @@ internal static partial class NativeIndexCompiler
             ActorSet(0x8d, 1);
             ActorSet(0x8e, 3);
             ActorSet(0x93, 1);
-            ActorSet(0x95, [0x05]);
+            ActorSet(0x95, [0x03, 0x05]);
             ActorSet(0x96, 1);
             ActorSet(0x98, 1);
             ActorSet(0x99, 1);

@@ -118,7 +118,7 @@ internal sealed class PalaceApproachRoomEntity : CutsceneCommandHost, IRoomEntit
     }
     public override void SetActorCollisionRadii(string actor, int radiusY, int radiusX) { _radiusY = radiusY; _radiusX = radiusX; }
     public override bool GateOpen(string gate) => gate == "LinkCollision" ?
-        Player.EnemyCollisionOverlaps(_player.Position,
+        _player.CheckScriptCollisionIgnoringHeight(
             new Rect2(Node.Position - new Vector2(_radiusX, _radiusY), new Vector2(_radiusX * 2, _radiusY * 2))) :
         throw UnsupportedCommand($"read palace approach gate '{gate}'");
     public override void SetInputEnabled(bool enabled)

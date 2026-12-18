@@ -21,6 +21,7 @@ public sealed partial class ValidationRoot
             rom[trigger] = 1; rom[trigger + 1] = 0x6b; rom[trigger + 2] = 2;
             rom[trigger + 11] = 0x38; rom[trigger + 13] = 0x50;
             int update = 0, texts = 0, textHold = 0, generation = 0;
+            bool sawProtection = false;
             var publication = new InteractionMovementPublication(_entities, _runtimeState);
             void Compare(int held, int angle)
             {
@@ -32,6 +33,12 @@ public sealed partial class ValidationRoot
                 // another request must not turn active state08 back into a
                 // pending normal state or starve substate0 initialization.
                 bool nativeNormal = rom[0xd004] == 1;
+                if (rom[0xd02b] == 0x80 && rom[0xcc8a] == 0x81)
+                {
+                    sawProtection = true;
+                    FailIf(_player.InvincibilityFrames != -128 || _player.KnockbackFrames != 0,
+                        $"Palace collision protection missing on update {update}.");
+                }
                 FailIf(_player.NativeNormalStateForInteraction != nativeNormal,
                     $"Palace state08 admission differs at update={update}, batch={batch}: native=${rom[0xd004]:x2}/${rom[0xd005]:x2}, portNormal={_player.NativeNormalStateForInteraction}, mask=${rom[0xcc8a]:x2}.");
                 if (rom[0xd004] == 8 && rom[0xd005] == 1)
@@ -66,6 +73,7 @@ public sealed partial class ValidationRoot
                 if (textHold > 0 && --textHold == 0) { _dialogue.Close(); rom[0xcba0] = 0; }
             }
             StepGameplayUpdates(40, Vector2.Up, ["move_up"], batched: batch, afterUpdate: () => Compare(0x40, 0));
+            FailIf(!sawProtection, "Palace approach did not reach the ROM collision gate.");
             StepGameplayUpdates(450, Vector2.Zero, batched: batch, afterUpdate: () => Compare(0, 0xff));
             FailIf(texts != 1 || !_saveData.HasRoomFlag(1, 0x46, 0x40) || (rom[0xc846] & 0x40) == 0 ||
                 _entities.RuntimeState.ReadWramByte(AgesWramAddress.wDisabledObjects) != 0 ||

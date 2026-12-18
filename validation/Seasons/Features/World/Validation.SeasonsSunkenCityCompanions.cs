@@ -134,7 +134,14 @@ public sealed partial class ValidationRoot
                 CompanionRuntimeState.BeginAnimalRide(s.Memory, s.Save, animal, start, 1);
                 s.Memory.SetWramByte(0xd11a, 0x81);
                 s.LoadRoom(0x5c, 0);
-                for (int i = 0; i < 80 && !s.Transitions.IsTransitioning; i++) app.Step(1, Vector2.Right);
+                for (int i = 0; i < 80 && !s.Transitions.IsTransitioning; i++)
+                {
+                    app.Step(1, Vector2.Right);
+                    // a rider still inside the keep trigger on its third visit must hear the toll first.
+                    if (!s.Dialogue.IsOpen) continue;
+                    FailIf(s.Dialogue.SourceTextId != 0x3f00, $"Unexpected text leaving 0:5c on animal ${animal:x2}.");
+                    s.Dialogue.Close();
+                }
                 for (int i = 0; i < 120 && s.Transitions.IsTransitioning; i++) app.Step(1, Vector2.Zero);
                 FailIf(s.RoomId != 0x5d || s.Transitions.IsTransitioning, $"Animal ${animal:x2} failed west entrance at {s.Link.Position}.");
                 for (int i = 0; i < 300 && !s.Dialogue.IsOpen; i++) app.Step(1, Vector2.Zero);
