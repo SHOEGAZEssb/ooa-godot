@@ -36,6 +36,8 @@ internal sealed class ContentInstallation(string directory, OfflineImport import
     {
         byte[] pack = importer.Decode(ages, seasons, cancellation);
         Directory.CreateDirectory(directory);
+        // the manifest may be missing. Only collect our generation filenames, and only before staging.
+        string[] oldCopies = keepCopies ? [] : Directory.GetFiles(directory, "*.gbc").Where(IsPrivateCopy).ToArray();
         Guid id = Guid.NewGuid();
         string archive = Archive(id);
         string pending = archive + ".tmp";
@@ -61,12 +63,12 @@ internal sealed class ContentInstallation(string directory, OfflineImport import
         }
         Installation? previous = _current;
         _current = next;
-        if (previous is not null) Remove(previous.Generation);
+        if (previous is not null) Remove(previous.Generation, removeCopies: keepCopies);
+        foreach (string copy in oldCopies) RemoveFile(copy);
         return archive;
 
         // switching off private copies also forgets the paths that are about to be removed.
-        string? Remember(string path) => keepCopies || (KeepsCopies &&
-            (path == Input(OracleGame.Ages) || path == Input(OracleGame.Seasons))) ? null : path;
+        string? Remember(string path) => keepCopies || IsPrivateCopy(path) ? null : path;
 
         void SaveCopy(OracleGame game, byte[] bytes)
         {
@@ -77,16 +79,30 @@ internal sealed class ContentInstallation(string directory, OfflineImport import
         }
     }
 
-    private void Remove(Guid id)
+    private bool IsPrivateCopy(string path)
     {
-        foreach (string path in new[] { Archive(id), Archive(id) + ".tmp",
-            Copy(id, OracleGame.Ages), Copy(id, OracleGame.Seasons) })
+        string name = Path.GetFileName(path);
+        return name.Split('.') is [var generation, nameof(OracleGame.Ages) or nameof(OracleGame.Seasons), "gbc"] &&
+            Guid.TryParseExact(generation, "N", out _) &&
+            Path.Combine(directory, name).Replace('\\', '/').Equals(path.Replace('\\', '/'),
+                OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
+    }
+
+    private void Remove(Guid id, bool removeCopies = true)
+    {
+        RemoveFile(Archive(id));
+        RemoveFile(Archive(id) + ".tmp");
+        if (!removeCopies) return;
+        RemoveFile(Copy(id, OracleGame.Ages));
+        RemoveFile(Copy(id, OracleGame.Seasons));
+    }
+
+    private static void RemoveFile(string path)
+    {
+        try { File.Delete(path); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            try { File.Delete(path); }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                GD.PushWarning($"Could not remove old setup file '{path}': {ex.Message}");
-            }
+            GD.PushWarning($"Could not remove old setup file '{path}': {ex.Message}");
         }
     }
 }

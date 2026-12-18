@@ -2,11 +2,11 @@ name: Release builds
 
 on:
   push:
-    tags: ['v*']
+    tags: ['v[0-9]*']
   workflow_dispatch:
     inputs:
       release_tag:
-        description: Existing Git tag to build or rebuild
+        description: Existing version tag (v1.2.3 or v1.2.3-rc.1)
         required: true
         type: string
 
@@ -38,13 +38,22 @@ jobs:
     runs-on: windows-2025
     outputs:
       draft_id: ${{ steps.upload.outputs.draft_id }}
-      digests: ${{ steps.upload.outputs.digests }}
+      manifest: ${{ steps.upload.outputs.manifest }}
     permissions:
       contents: write
     defaults:
       run:
         shell: pwsh
     steps:
+      - name: Validate release tag
+        run: |
+          # round-trip to reject abbreviated versions, leading zeroes and non-version tags.
+          $version = ($env:RELEASE_TAG -creplace '^v', '') -as [semver]
+          if (!$version -or "v$version" -cne $env:RELEASE_TAG) {
+              throw 'Expected a version tag such as v1.2.3 or v1.2.3-rc.1.'
+          }
+          "PRERELEASE=$([bool]$version.PreReleaseLabel)" >> $env:GITHUB_ENV
+
       - name: Restore persistent Android signing key
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -480,7 +489,8 @@ jobs:
           $result = gh api graphql -f query=$query -f owner=$owner -f repo=$repo -f tag=$env:RELEASE_TAG | ConvertFrom-Json
           if ($LASTEXITCODE -ne 0 -or !$result.data.repository) { throw 'Release lookup failed.' }
           if (!$result.data.repository.release) {
-              gh release create --repo $env:GITHUB_REPOSITORY --draft --verify-tag --generate-notes -- $env:RELEASE_TAG
+              $flags = if ($env:PRERELEASE -eq 'True') { '--prerelease' }
+              gh release create --repo $env:GITHUB_REPOSITORY --draft --verify-tag --generate-notes $flags -- $env:RELEASE_TAG
               if ($LASTEXITCODE -ne 0) { throw 'Draft creation failed.' }
           }
           $files = $assets.FullName
@@ -488,15 +498,19 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Release asset upload failed.' }
           $release = gh release view --repo $env:GITHUB_REPOSITORY --json databaseId,isDraft,assets -- $env:RELEASE_TAG | ConvertFrom-Json
           if ($LASTEXITCODE -ne 0 -or !$release.databaseId) { throw 'Uploaded release lookup failed.' }
+          if ($release.assets.Count -ne $assets.Count) { throw 'Unexpected release assets. Check for stale files before retrying.' }
+          $manifest = @{}
           foreach ($file in $assets) {
               $remote = $release.assets | Where-Object name -CEQ $file.Name
-              if ($remote.state -ne 'uploaded' -or $remote.digest -ne "sha256:$((Get-FileHash -LiteralPath $file.FullName).Hash)") {
+              $digest = "sha256:$((Get-FileHash -LiteralPath $file.FullName).Hash.ToLowerInvariant())"
+              if ($remote.state -ne 'uploaded' -or $remote.digest -cne $digest) {
                   throw "Release asset verification failed for $($file.Name)."
               }
+              $manifest[$file.Name] = $digest
           }
           if ($release.isDraft) {
               "draft_id=$($release.databaseId)" >> $env:GITHUB_OUTPUT
-              "digests=$(($release.assets.digest | Sort-Object) -join ',')" >> $env:GITHUB_OUTPUT
+              "manifest=$(ConvertTo-Json -Compress $manifest)" >> $env:GITHUB_OUTPUT
           }
 
       - name: Upload validation and export logs
@@ -554,15 +568,25 @@ jobs:
       contents: write
     steps:
       - name: Publish the tested release
+        shell: python
         env:
           GH_TOKEN: ${{ github.token }}
           DRAFT_ID: ${{ needs.release.outputs.draft_id }}
-          DIGESTS: ${{ needs.release.outputs.digests }}
+          MANIFEST: ${{ needs.release.outputs.manifest }}
         run: |
-          current=$(gh release view --repo "$GITHUB_REPOSITORY" --json databaseId,isDraft,assets \
-            --jq 'select(.isDraft) | "\(.databaseId):\(.assets | map(.digest) | sort | join(","))"' -- "$RELEASE_TAG")
-          if [[ "$current" != "$DRAFT_ID:$DIGESTS" ]]; then
-            echo "::error::The draft or its assets changed during launch checks."
-            exit 1
-          fi
-          gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$DRAFT_ID" -F draft=false --silent
+          import json
+          import os
+          import subprocess
+
+          repo = os.environ["GITHUB_REPOSITORY"]
+          draft_id = os.environ["DRAFT_ID"]
+          expected = json.loads(os.environ["MANIFEST"])
+          release = json.loads(subprocess.check_output([
+              "gh", "release", "view", "--repo", repo, "--json", "databaseId,isDraft,assets", "--", os.environ["RELEASE_TAG"]]))
+          assets = release["assets"]
+          if (not release["isDraft"] or str(release["databaseId"]) != draft_id or
+                  len(assets) != len(expected) or any(a["state"] != "uploaded" for a in assets) or
+                  {a["name"]: a["digest"] for a in assets} != expected):
+              raise SystemExit("The draft or its assets changed during launch checks.")
+          subprocess.run(["gh", "api", "--method", "PATCH", f"repos/{repo}/releases/{draft_id}",
+                          "-F", "draft=false", "--silent"], check=True)

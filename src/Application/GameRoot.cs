@@ -104,6 +104,8 @@ public partial class GameRoot : Node2D
             : OracleSaveData.CreateStandardGame(_selectedGame);
         if (_selectedGame == OracleGame.Ages) InitializeGameplay(save);
         else StartSeasonsGameplay(save, directRoom: (options.StartingGroup, options.StartingRoom));
+        if (_gameplaySession is { Active: true } session)
+            GD.Print($"Gameplay session ready for {session.Rooms.RuntimeState.Game}.");
     }
 
     public override void _Input(InputEvent @event)

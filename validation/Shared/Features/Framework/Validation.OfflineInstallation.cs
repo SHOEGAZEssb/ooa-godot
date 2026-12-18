@@ -89,6 +89,27 @@ public sealed partial class ValidationRoot
             installation.Install(first, ages, second, seasons, false, default);
             FailIf(File.Exists(first) || File.Exists(second) || installation.Input(OracleGame.Ages) is not null ||
                 File.ReadAllText(save) != "unchanged", "Removing copies retained inputs or changed save data.");
+
+            string manifest = Path.Combine(directory, "active.json");
+            string other = Path.Combine(directory, "personal.Ages.gbc");
+            File.WriteAllText(other, "unrelated");
+            foreach (bool missing in new[] { true, false })
+            {
+                installation.Install("ages.gbc", ages, "seasons.gbc", seasons, true, default);
+                first = installation.Input(OracleGame.Ages)!;
+                second = installation.Input(OracleGame.Seasons)!;
+                if (missing) File.Delete(manifest);
+                else File.WriteAllText(manifest, "{");
+                installation = new ContentInstallation(directory, importer);
+                FailIf(installation.FindVerified() is not null, "Invalid manifest bypassed setup.");
+                Reject(() => installation.Install(first, damaged, second, seasons, false, default));
+                FailIf(!File.Exists(first) || !File.Exists(second), "Failed repair deleted private copies.");
+                path = installation.Install(first, ages, "seasons.gbc", seasons, false, default);
+                FailIf(installation.FindVerified() != path || File.Exists(first) || File.Exists(second) ||
+                    installation.Input(OracleGame.Ages) is not null || installation.Input(OracleGame.Seasons) != "seasons.gbc" ||
+                    File.ReadAllText(other) != "unrelated" || File.ReadAllText(save) != "unchanged",
+                    "Manifest repair retained private inputs or changed unrelated files.");
+            }
         }
         finally { temp.Delete(recursive: true); }
 

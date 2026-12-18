@@ -43,6 +43,28 @@ internal static class ImportCacheTests
         using (ImportCache cache = Open()) Assert(!cache.TryReuse(true), "forced import reused cached outputs");
         File.WriteAllText(Path.Combine(output, "fixture.png.import"), "Godot metadata");
         Assert(Reuse(), "Godot metadata invalidated generated assets");
+        var compiler = new OfflineCompiler(tools, sources, rom, seasons, agesSymbols, symbols, output);
+        var expected = new Dictionary<string, byte[]> { ["fixture.bin"] = File.ReadAllBytes(asset) };
+        string staged = $"{asset}.{Guid.NewGuid():N}.tmp";
+        File.WriteAllBytes(staged, [4, 5]);
+        Assert(!Reuse(), "interrupted publication bypassed recovery");
+        foreach (var (unexpected, content) in new (string, byte[])[]
+        {
+            (asset + ".tmp", [4]),
+            ($"{asset}.other.{Guid.NewGuid():N}.tmp", [4]),
+            ($"{asset}.{Guid.NewGuid():N}.tmp", [9]),
+        })
+        {
+            File.WriteAllBytes(unexpected, content);
+            bool rejected = false;
+            try { compiler.PrepareOutput(expected); }
+            catch (InvalidDataException) { rejected = true; }
+            Assert(rejected && File.ReadAllBytes(unexpected).SequenceEqual(content) && File.Exists(staged),
+                "recovery modified a directory containing unknown files");
+            File.Delete(unexpected);
+        }
+        using (ImportCache cache = Open()) compiler.PrepareOutput(expected);
+        Assert(!File.Exists(staged) && Reuse(), "partial staging write blocked the next import");
         string invalidText = Path.Combine(output, "broken.tsv");
         File.WriteAllBytes(invalidText, [0xff]);
         Assert(!Reuse(), "invalid UTF-8 output was reused");

@@ -247,6 +247,9 @@ The verifier's `-Workers 1` runs both serially. The contract, paths and
 contents of every file must agree. Only then does the importer refresh
 `assets/oracle/`, check the files on disk and publish `assets/offline.contract`.
 Unexpected files stop publication. Godot `.import` metadata is ignored.
+Under the destination lock, the importer clears interrupted writes only
+when the temporary name matches a generated path plus a GUID and `.tmp`,
+and the bytes match the beginning of that generated file.
 The verification deadline for the import defaults to 600 seconds. Pass
 `-TimeoutSeconds 0` to disable it as in CI.
 

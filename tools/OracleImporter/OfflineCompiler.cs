@@ -48,11 +48,7 @@ internal sealed class OfflineCompiler(string tools, string source, string agesPa
             Report("Serial reference comparison");
         }
 
-        // preflight before writing. Unknown files may be user-owned, so fail without deleting them.
-        if (Directory.Exists(output))
-            foreach (string file in OutputPaths())
-                if (!result.Files.ContainsKey(file))
-                    throw new InvalidDataException($"Unexpected output '{file}' under '{output}'. Move it out before importing.");
+        if (Directory.Exists(output)) PrepareOutput(result.Files);
         var schedule = new ParallelOptions { MaxDegreeOfParallelism = workers };
         Parallel.ForEach(result.Files, schedule, pair => Publish(Path.Combine(output, pair.Key), pair.Value));
         CheckFiles(result.Files, OutputPaths(), key => File.ReadAllBytes(Path.Combine(output, key)));
@@ -103,6 +99,27 @@ internal sealed class OfflineCompiler(string tools, string source, string agesPa
         Directory.EnumerateFiles(output, "*", SearchOption.AllDirectories)
             .Where(file => !file.EndsWith(".import", StringComparison.OrdinalIgnoreCase))
             .Select(file => Path.GetRelativePath(output, file).Replace('\\', '/'));
+
+    // the destination lock excludes live writers. Validate every leftover before removing any.
+    internal void PrepareOutput(IReadOnlyDictionary<string, byte[]> expected)
+    {
+        var pending = new List<string>();
+        foreach (string file in OutputPaths())
+        {
+            if (expected.ContainsKey(file)) continue;
+            string path = Path.Combine(output, file);
+            string stem = Path.ChangeExtension(file, null);
+            int separator = stem.LastIndexOf('.');
+            if (!file.EndsWith(".tmp", StringComparison.Ordinal) || separator < 0 ||
+                !Guid.TryParseExact(stem.AsSpan(separator + 1), "N", out _) ||
+                !expected.TryGetValue(stem[..separator], out byte[]? bytes) ||
+                File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint) ||
+                new FileInfo(path).Length > bytes.Length || !bytes.AsSpan().StartsWith(File.ReadAllBytes(path)))
+                throw new InvalidDataException($"Unexpected output '{file}' under '{output}'. Move it out before importing.");
+            pending.Add(path);
+        }
+        foreach (string path in pending) File.Delete(path);
+    }
 
     private static void CheckFiles(Dictionary<string, byte[]> expected, IEnumerable<string> paths, Func<string, byte[]> read)
     {

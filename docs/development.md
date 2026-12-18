@@ -110,6 +110,8 @@ Select both clean US ROMs and choose **Import both games**. Setup works
 offline. The default remembers paths. **Keep copies** stores both original
 files unencrypted under `user://content/` instead. To remove retained copies,
 launch with `-- --setup`, turn off the switch and complete the import again.
+Successful reinstallation also removes app-owned ROM copies left by a
+missing or corrupt `active.json`.
 Deleting `user://content/` with the app closed resets setup and removes all
 local copies. Saves live outside that directory.
 
@@ -179,10 +181,13 @@ On Android, use the gamepad or keyboard bindings under [Controls](#controls).
 
 ## Release automation
 
-Push a new `v*` tag to [build and publish a release](../.github/workflows/release.yml).
+Push a new tag such as `v1.2.3` or `v1.2.3-rc.1` to
+[build and publish a release](../.github/workflows/release.yml).
+Both tag pushes and manual runs require a lowercase `v` followed by a full
+semantic version. A prerelease suffix marks newly created drafts as prereleases.
 The Git tag is public immediately. The workflow creates the GitHub release
 as a draft and publishes it automatically after verification.
-For custom notes or a prerelease, save a draft for that tag before pushing it.
+For custom notes or prerelease settings, save a draft for that tag before pushing it.
 To retry an existing tag, run **Release builds** from `main` with that tag
 as `release_tag`.
 
@@ -191,7 +196,10 @@ from both ROMs. Missing readers block the build before export.
 The workflow rebuilds Release assemblies and runs the full
 eight-worker validation suite before exporting the four configured targets.
 The workflow moves reference packs outside the export tree and exercises the
-Windows executable in an isolated profile using the pinned CI ROMs.
+Windows executable in an isolated profile using the pinned CI ROMs. Each
+direct launch must report the requested game from its active session.
+The older `v0.0.8` executable lacks this diagnostic, so its rebuild checks
+that Godot finished loading the requested game's gameplay scene.
 Tags predating direct extraction are rejected. The package check requires
 the contract and rejects private recipes, ROMs and reference packs.
 The Windows runner cross-exports Linux and macOS using the matching .NET templates.
@@ -224,8 +232,9 @@ Android isolates saves by package ID.
 
 After every export succeeds, the workflow reuses the existing draft or
 creates one with generated notes, then uploads all five files using `GITHUB_TOKEN`.
-It checks each uploaded SHA-256 and publishes only after both macOS launch
-checks pass. Failed runs leave new releases unpublished. Retry with the same
+The filenames and SHA-256 values must match exactly after upload and again
+after both macOS launch checks. Remove any stale draft attachments before
+retrying. Failed runs leave new releases unpublished. Retry with the same
 tag to replace matching assets. Rebuilding an already published release
 updates its files in place and keeps it public.
 
