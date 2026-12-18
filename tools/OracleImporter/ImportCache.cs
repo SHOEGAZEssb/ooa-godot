@@ -62,6 +62,7 @@ public sealed class ImportCache : IDisposable
     public bool TryReuse(bool force)
     {
         if (force) { Reason = "forced complete import"; return false; }
+        if (_outputLock.Length != 0) { Reason = "interrupted publication"; return false; }
         if (!File.Exists(_statePath) || !Directory.Exists(_destination))
             return false;
         try
@@ -92,6 +93,22 @@ public sealed class ImportCache : IDisposable
         }
     }
 
+    // persist one ID before any worker stages a file. A killed process releases the lock but leaves the ID.
+    internal string BeginPublication()
+    {
+        byte[] id = Guid.NewGuid().ToByteArray();
+        _outputLock.Position = 0;
+        if (_outputLock.Length == id.Length)
+            _outputLock.ReadExactly(id);
+        else
+        {
+            _outputLock.SetLength(0);
+            _outputLock.Write(id);
+            _outputLock.Flush(flushToDisk: true);
+        }
+        return $".{new Guid(id):N}.tmp";
+    }
+
     /// <summary>Publishes cache metadata only after rechecking inputs.</summary>
     /// <exception cref="InvalidDataException">Inputs changed during import or no assets were produced.</exception>
     public void Complete()
@@ -112,6 +129,7 @@ public sealed class ImportCache : IDisposable
         {
             if (File.Exists(temporary)) File.Delete(temporary);
         }
+        _outputLock.SetLength(0);
         AssetCount = assets.Entries.Count;
     }
 

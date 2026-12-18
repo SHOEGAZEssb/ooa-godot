@@ -44,27 +44,42 @@ internal static class ImportCacheTests
         File.WriteAllText(Path.Combine(output, "fixture.png.import"), "Godot metadata");
         Assert(Reuse(), "Godot metadata invalidated generated assets");
         var compiler = new OfflineCompiler(tools, sources, rom, seasons, agesSymbols, symbols, output);
-        var expected = new Dictionary<string, byte[]> { ["fixture.bin"] = File.ReadAllBytes(asset) };
-        string staged = $"{asset}.{Guid.NewGuid():N}.tmp";
-        File.WriteAllBytes(staged, [4, 5]);
+        byte[] original = File.ReadAllBytes(asset);
+        string suffix;
+        using (ImportCache cache = Open())
+        {
+            suffix = cache.BeginPublication();
+            File.WriteAllBytes(asset + suffix, original[..2]);
+            // simulate termination before rename and cache completion.
+        }
         Assert(!Reuse(), "interrupted publication bypassed recovery");
+        var expected = new Dictionary<string, byte[]> { ["fixture.bin"] = [9] };
         foreach (var (unexpected, content) in new (string, byte[])[]
         {
             (asset + ".tmp", [4]),
-            ($"{asset}.other.{Guid.NewGuid():N}.tmp", [4]),
+            (asset + ".other" + suffix, [4]),
             ($"{asset}.{Guid.NewGuid():N}.tmp", [9]),
         })
         {
             File.WriteAllBytes(unexpected, content);
+            using ImportCache cache = Open();
             bool rejected = false;
-            try { compiler.PrepareOutput(expected); }
+            try { compiler.PublishAssets(expected, 1, cache.BeginPublication()); }
             catch (InvalidDataException) { rejected = true; }
-            Assert(rejected && File.ReadAllBytes(unexpected).SequenceEqual(content) && File.Exists(staged),
+            Assert(rejected && File.ReadAllBytes(unexpected).SequenceEqual(content) && File.Exists(asset + suffix) &&
+                File.ReadAllBytes(asset).SequenceEqual(original),
                 "recovery modified a directory containing unknown files");
             File.Delete(unexpected);
         }
-        using (ImportCache cache = Open()) compiler.PrepareOutput(expected);
-        Assert(!File.Exists(staged) && Reuse(), "partial staging write blocked the next import");
+        using (ImportCache cache = Open())
+        {
+            Assert(!cache.TryReuse(true), "forced retry reused interrupted output");
+            compiler.PublishAssets(expected, 1, cache.BeginPublication());
+            cache.Complete();
+        }
+        Assert(!File.Exists(asset + suffix) && File.ReadAllBytes(asset).SequenceEqual(expected["fixture.bin"]) &&
+            File.ReadAllText(Path.Combine(output, "fixture.png.import")) == "Godot metadata" && Reuse(),
+            "interrupted write blocked changed output or damaged unrelated metadata");
         string invalidText = Path.Combine(output, "broken.tsv");
         File.WriteAllBytes(invalidText, [0xff]);
         Assert(!Reuse(), "invalid UTF-8 output was reused");
@@ -75,7 +90,7 @@ internal static class ImportCacheTests
         Assert(!Reuse(), "same-size, same-timestamp source edit was missed");
         Publish();
         timestamp = File.GetLastWriteTimeUtc(asset);
-        File.WriteAllBytes(asset, new byte[] { 7, 5, 6 });
+        File.WriteAllBytes(asset, [7]);
         File.SetLastWriteTimeUtc(asset, timestamp);
         Assert(!Reuse(), "same-size, same-timestamp output corruption was missed");
         Publish();

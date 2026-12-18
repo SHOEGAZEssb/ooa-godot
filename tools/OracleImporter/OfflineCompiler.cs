@@ -48,13 +48,13 @@ internal sealed class OfflineCompiler(string tools, string source, string agesPa
             Report("Serial reference comparison");
         }
 
-        if (Directory.Exists(output)) PrepareOutput(result.Files);
-        var schedule = new ParallelOptions { MaxDegreeOfParallelism = workers };
-        Parallel.ForEach(result.Files, schedule, pair => Publish(Path.Combine(output, pair.Key), pair.Value));
-        CheckFiles(result.Files, OutputPaths(), key => File.ReadAllBytes(Path.Combine(output, key)));
+        string suffix = cache.BeginPublication();
+        PublishAssets(result.Files, workers, suffix);
         if (path != null)
         {
-            Publish(path, result.Contract);
+            // the contract lives outside the asset tree scanned above.
+            File.Delete(path + suffix);
+            Publish(path, result.Contract, suffix);
             File.Delete(Path.Combine(assets, "offline.recipe"));
         }
         Report("Publication and readback");
@@ -100,21 +100,24 @@ internal sealed class OfflineCompiler(string tools, string source, string agesPa
             .Where(file => !file.EndsWith(".import", StringComparison.OrdinalIgnoreCase))
             .Select(file => Path.GetRelativePath(output, file).Replace('\\', '/'));
 
-    // the destination lock excludes live writers. Validate every leftover before removing any.
-    internal void PrepareOutput(IReadOnlyDictionary<string, byte[]> expected)
+    internal void PublishAssets(Dictionary<string, byte[]> files, int workers, string suffix)
+    {
+        if (Directory.Exists(output)) PrepareOutput(files, suffix);
+        var schedule = new ParallelOptions { MaxDegreeOfParallelism = workers };
+        Parallel.ForEach(files, schedule, pair => Publish(Path.Combine(output, pair.Key), pair.Value, suffix));
+        CheckFiles(files, OutputPaths(), key => File.ReadAllBytes(Path.Combine(output, key)));
+    }
+
+    // validate every leftover before removing any. Only the locked publication owns this suffix.
+    private void PrepareOutput(IReadOnlyDictionary<string, byte[]> expected, string suffix)
     {
         var pending = new List<string>();
         foreach (string file in OutputPaths())
         {
             if (expected.ContainsKey(file)) continue;
             string path = Path.Combine(output, file);
-            string stem = Path.ChangeExtension(file, null);
-            int separator = stem.LastIndexOf('.');
-            if (!file.EndsWith(".tmp", StringComparison.Ordinal) || separator < 0 ||
-                !Guid.TryParseExact(stem.AsSpan(separator + 1), "N", out _) ||
-                !expected.TryGetValue(stem[..separator], out byte[]? bytes) ||
-                File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint) ||
-                new FileInfo(path).Length > bytes.Length || !bytes.AsSpan().StartsWith(File.ReadAllBytes(path)))
+            if (!file.EndsWith(suffix, StringComparison.Ordinal) || !expected.ContainsKey(file[..^suffix.Length]) ||
+                File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint))
                 throw new InvalidDataException($"Unexpected output '{file}' under '{output}'. Move it out before importing.");
             pending.Add(path);
         }
@@ -133,14 +136,15 @@ internal sealed class OfflineCompiler(string tools, string source, string agesPa
         if (pending.Count != 0) throw new InvalidDataException($"Missing output '{pending.First()}'.");
     }
 
-    private static void Publish(string destination, byte[] bytes)
+    private static void Publish(string destination, byte[] bytes, string suffix)
     {
         if (File.Exists(destination) && File.ReadAllBytes(destination).AsSpan().SequenceEqual(bytes)) return;
         Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
-        string pending = destination + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        string pending = destination + suffix;
+        var stream = new FileStream(pending, FileMode.CreateNew, FileAccess.Write, FileShare.None);
         try
         {
-            File.WriteAllBytes(pending, bytes);
+            using (stream) stream.Write(bytes);
             File.Move(pending, destination, overwrite: true);
         }
         finally { File.Delete(pending); }
