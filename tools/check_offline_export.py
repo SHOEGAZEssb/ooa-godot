@@ -40,6 +40,10 @@ def check(path):
     names = list(resource_paths(path))
     if names.count("assets/offline.contract") != 1:
         raise ValueError(f"{path} requires one native import contract")
+    # Godot 4.8 loses the Seasons Game enum when converting these scenes to binary.
+    for scene in ("scenes/launcher/game_select.tscn", "scenes/seasons/gameplay.tscn"):
+        if scene not in names:
+            raise ValueError(f"{path} requires the original text scene {scene}")
     for name in names:
         lower = name.lower()
         if (lower.startswith(("assets/oracle/", "external/", "tools/", "validation/"))

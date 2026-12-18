@@ -71,12 +71,17 @@ jobs:
               throw 'This tag predates direct ROM extraction. Private prototype releases are disabled.'
           }
           # older tags throttle workers. Use the workflow's launcher with the tag's game and validation sources.
-          foreach ($name in @('validate_parallel.ps1', 'ValidationProcessJob.cs', 'Resolve-OracleRom.ps1')) {
+          foreach ($name in @('validate_parallel.ps1', 'ValidationProcessJob.cs', 'Resolve-OracleRom.ps1',
+                              'Test-OfflineExport.ps1', 'check_offline_export.py')) {
               $url = "https://raw.githubusercontent.com/$env:GITHUB_REPOSITORY/$env:GITHUB_WORKFLOW_SHA/tools/$name"
               Invoke-WebRequest -Uri $url -OutFile (Join-Path 'tools' $name)
           }
           Invoke-WebRequest -Uri "https://raw.githubusercontent.com/$env:GITHUB_REPOSITORY/$env:GITHUB_WORKFLOW_SHA/Directory.Build.targets" `
               -OutFile Directory.Build.targets
+          # preserve the C# Game enum when rebuilding tags that still use binary scene export.
+          if (-not (Select-String -LiteralPath project.godot -SimpleMatch 'export/convert_text_resources_to_binary=' -Quiet)) {
+              Add-Content -LiteralPath project.godot -Value "`n[editor]`n`nexport/convert_text_resources_to_binary=false"
+          }
           # older tags retain their original project and assembly names.
           $gameBase = if (Test-Path -LiteralPath 'oracles.csproj') { 'oracles' } else { 'oracle-of-ages' }
           "GAME_PROJECT=$gameBase.csproj" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8

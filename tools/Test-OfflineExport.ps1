@@ -21,7 +21,10 @@ function Invoke-OfflineLaunch([string]$Expected, [string]$Arguments = '') {
     $process.WaitForExit()
     $log = [IO.File]::ReadAllText($stdout) + [IO.File]::ReadAllText($stderr)
     if ($process.ExitCode -ne 0 -or -not $log.Contains($Expected) -or $log -match '(?m)^(ERROR|WARNING):') {
-        throw "Expected '$Expected' from the Windows export. Exit $($process.ExitCode).$([Environment]::NewLine)$log"
+        # keep repeated frame errors out of PowerShell's exception formatter.
+        $previewLength = [Math]::Min(4096, $log.Length)
+        Write-Host $log.Substring(0, $previewLength)
+        throw "Expected '$Expected' from the Windows export ($Arguments). Exit $($process.ExitCode)."
     }
 }
 
