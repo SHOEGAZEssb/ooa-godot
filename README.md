@@ -7,9 +7,9 @@ The project aims to reproduce the supported clean US game exactly. ROM behavior
 and `oracles-disasm` are the authority for data, timing, coordinates, object
 order, RNG, collision, animation, audio, transitions, and state.
 
-## Playing a private offline build
+## Playing an offline build
 
-Keep builds private pending [release review](docs/development.md#release-automation).
+Download the build for your platform from [Releases](https://github.com/SHOEGAZEssb/ooa-godot/releases).
 The app uses a build-specific index to read both games from your ROMs.
 
 Select both uncompressed US Game Boy Color ROMs on first launch. The app

@@ -17,8 +17,8 @@ descriptors and script handlers. The C# readers in
 Godot. They decode the cartridge data, including message bodies, script
 operands, animation frames, layouts, graphics and audio. Source-only names,
 port rules and the shared [command vocabulary](../tools/OracleImporter/Definitions/CommandVocabulary.tsv)
-provide information absent from the ROMs. Review the index and engine
-alongside the package contents before approving a release.
+provide information absent from the ROMs. Review changes to the index and
+engine alongside the package contents before pushing a release tag.
 
 The compiler checks the canonical ZIP against the file count and SHA-256
 recorded in [OfflineCompiler](../tools/OracleImporter/OfflineCompiler.cs).

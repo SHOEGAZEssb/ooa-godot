@@ -37,7 +37,6 @@ jobs:
     name: Validate and export offline builds
     runs-on: windows-2025
     outputs:
-      upload: ${{ steps.upload.outcome }}
       draft_id: ${{ steps.upload.outputs.draft_id }}
       digests: ${{ steps.upload.outputs.digests }}
     permissions:
@@ -468,9 +467,8 @@ jobs:
               checksums.append(f"{digest}  {asset.name}\n")
           (output / "SHA256SUMS.txt").write_text("".join(checksums), encoding="utf-8", newline="\n")
 
-      - name: Stage approved builds on a draft or rebuild a published release
+      - name: Upload builds to a draft or rebuild a published release
         id: upload
-        if: vars.ORACLES_APPROVED_RELEASE_TAG == env.RELEASE_TAG
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -513,7 +511,6 @@ jobs:
           retention-days: 7
 
   macos-smoke:
-    if: needs.release.outputs.upload == 'success'
     name: Verify macOS launch (${{ matrix.runner }})
     needs: release
     # GitHub requires push access to read draft assets.
