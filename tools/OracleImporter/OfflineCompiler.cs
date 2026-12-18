@@ -8,10 +8,10 @@ namespace Oracles.Importer;
 internal sealed class OfflineCompiler(string tools, string source, string agesPath, string seasonsPath,
     string agesSymbols, string seasonsSymbols, string output)
 {
-    // canonical offline archive verified against the independent importer at a28ec29e.
+    // canonical offline archive for both verified US ROMs.
     // includes the three manifests, sorted paths and decoded images with deterministic compression.
     private const int ReferenceCount = 15240;
-    private const string ReferenceDigest = "5a20645ea3c43aeccc3b00c6f860e0b48637134b1e7cf7ff2ffa87ca6f69b540";
+    private const string ReferenceDigest = "80d01c76129fb667adab8d59660203bda1273d0025ca6632b68273c874427a16";
     private sealed record Result(Dictionary<string, byte[]> Files, byte[] Contract);
 
     internal void Run(int workers, bool force, bool verify, bool profile)

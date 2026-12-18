@@ -88,6 +88,12 @@ internal class SeasonsTalkNpcScriptHost : NpcInteractionCommandHost
         string[] args = fields.Length == 1 ? [] : fields[1].Split(',', StringSplitOptions.TrimEntries);
         switch (fields[0])
         {
+            case "spawninteraction" when args is ["INTERAC_PUFF", "$00", var y, var x]:
+                Entities.TryCreatePuzzlePuff(new(Hex(x), Hex(y)));
+                return;
+            case "settileat" when args is [var position, var tile]:
+                if (Rooms.TrySetTile(checked((byte)Hex(position)), checked((byte)Hex(tile)))) Entities.OnRoomTileChanged();
+                return;
             case "spawninteraction" when args.Length == 4 && CurrentCommand is { } command:
                 Session.Entities.TryCreateInteraction(new SeasonsScriptInteractionSpawn(
                     args[0], Hex(args[1]), Hex(args[2]), Hex(args[3]), command.Source));

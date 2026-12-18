@@ -214,6 +214,7 @@ internal static partial class NativeIndexCompiler
             AnimationSet(Interaction(0xc8), 13);
             AnimationSet(Interaction(0xc9), 1);
             AnimationSet(Interaction(0xca), 13);
+            AnimationSet(Interaction(0xcd), 5);
             Row(Interaction(0xd6), ["d6", "00", "data/seasons/interactionAnimations.s"], [0]);
             Row(Interaction(0xd6), ["d6", "01", "data/seasons/interactionAnimations.s"], [new Pose(1, Format.ThroughLoop)]);
             Row(Interaction(0xd6), ["d6", "02", "data/seasons/interactionAnimations.s"], [2]);
@@ -313,6 +314,7 @@ internal static partial class NativeIndexCompiler
             ActorSet(0xc8, "spr_subrosian_2", 1);
             ActorSet(0xc9, 1);
             ActorSet(0xca, 1);
+            ActorSet(0xcd, 1);
             ActorSet(0xd6, 1);
             ActorSet(0xd8, 1);
             ActorSet(0xe1, 2);

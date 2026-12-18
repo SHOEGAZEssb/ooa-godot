@@ -4,10 +4,10 @@
 
 | Status | Records | Meaning |
 | --- | --- | --- |
-| **I** | 236 | Implemented for this record; traced production path and named regression. |
+| **I** | 237 | Implemented for this record; traced production path and named regression. |
 | **P** | 2 | Partial; a native branch, dependency or verification is missing. |
 | **D** | 0 | Deliberately suppressed in production. |
-| **M** | 76 | No production route for this placement. |
+| **M** | 75 | No production route for this placement. |
 | **Total** | **314** | 150 rooms and 273 unique ID/subid keys |
 
 ## Implementation classifications
@@ -15,10 +15,10 @@
 | Classification | Positioned/state-derived rows | Family variants | Total |
 | --- | ---: | ---: | ---: |
 | Ordinary NPC adapter | 36 | 0 | 36 |
-| Specialized native interaction | 191 | 72 | 263 |
+| Specialized native interaction | 192 | 72 | 264 |
 | Event-owned actor | 11 | 0 | 11 |
 | Deliberately unsupported | 0 | 0 | 0 |
-| No production owner | 76 | 0 | 76 |
+| No production owner | 75 | 0 | 75 |
 | **Total** | **314** | **72** | **386** |
 
 ## Bipin and Blossom family variants
@@ -145,7 +145,7 @@
 | `1:b2` | [M] `$30:$12/v$00` subrosian<br>[M] `$30:$13/v$00` subrosian |
 | `1:b3` | [I] `$29:$00/v$00` Mrs. Ruul (ordinary)<br>[I] `$b8:$00/v$00` ambi |
 | `1:b5` | [I] `$6b:$00/v$00` miscellaneous1<br>[M] `$db:$01/v$00` linkedSecredGivers |
-| `1:b6` | [I] `$8b:$00/v$00` sunkenCityNpcs<br>[I] `$8b:$01/v$00` sunkenCityNpcs<br>[M] `$cd:$00/v$00` linkedMasterDiver |
+| `1:b6` | [I] `$8b:$00/v$00` sunkenCityNpcs<br>[I] `$8b:$01/v$00` sunkenCityNpcs<br>[I] `$cd:$00/v$00` linkedMasterDiver |
 | `1:ba` | [M] `$cb:$00/v$00` linkedGameGhini |
 | `4:16` | [I] `$38:$00/v$00` miscNpcs (ordinary) |
 | `4:33` | [I] `$ce:$09/v$00` businessScrub |

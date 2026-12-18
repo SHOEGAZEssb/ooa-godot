@@ -288,6 +288,7 @@ internal sealed partial class NativeRomAssets
             var finished = Global("FINISHEDGAME");
             var playing = Global("FINISHEDGAME", false);
             var pirates = Global("PIRATES_LEFT_FOR_SHIP", false);
+            Rule(0xcd, 0, "linkedMasterDiver.s:@subid0", finished);
             for (int sub = 0; sub <= 1; sub++)
             {
                 Rule(0x42, sub, "pirateHouseSubrosian.s", Global("PIRATES_LEFT_FOR_SHIP", sub == 1));

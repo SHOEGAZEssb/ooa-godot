@@ -83,6 +83,10 @@ direct 27 scripts/seasons/scripts.s:sokraScript_needSummerForD3 02 0 sokraScript
 direct e5 scripts/common/commonScripts.s:ringHelpBookSubid0Script 00 0 ringHelpBookSubid0Script
 direct e5 scripts/common/commonScripts.s:ringHelpBookSubid1Script 00 1 ringHelpBookSubid1Script
 states 8d sunkenCityNpcs.s:masterDiverScripts 00 0 4
+direct cd linkedMasterDiver.s:subid0 00 0 masterDiverScript_beginningSecret
+direct cd linkedMasterDiver.s:subid0 00 1 masterDiverScript_begunSecret
+direct cd linkedMasterDiver.s:subid0 00 2 masterDiverScript_swimmingChallengeDone
+direct cd linkedMasterDiver.s:subid0 00 3 masterDiverScript_secretDone
 direct 2a scripts/seasons/scripts.s:knowItAllBirdScript 00 0 knowItAllBirdScript
 direct 2a scripts/seasons/scripts.s:panickingBirdScript 0b 0 panickingBirdScript
 direct c8 scripts/seasons/scripts.s:boomerangSubrosianScript 00 0 boomerangSubrosianScript

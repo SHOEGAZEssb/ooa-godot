@@ -332,6 +332,15 @@ use scripts:linkedGameNpcScript node=1745
   at 23 handler=linkedNpc_selectFinal
 use scripts:makuTreeScript_gateHit node=729
   at 3 host=NativeYield handler=gate-sword-grant node=734
+use scripts:masterDiverScript_beginningSecret
+use scripts:masterDiverScript_begunSecret as=masterDiverScript_beginningSecret skip=1
+  at 16 handler=settileat~@hex1,~@hex2
+use scripts:masterDiverScript_begunSecret
+  at 17 handler=settileat~@hex1,~@hex2
+use scripts:masterDiverScript_swimmingChallengeDone
+  at 7 handler=asm15~scriptHelp.linkedScript_giveRing,~@hex3
+use scripts:masterDiverScript_secretDone
+use scripts:masterDiverScript_swimmingChallengeDone as=masterDiverScript_secretDone skip=10 take=5
 use scripts:masterDiverScript_text1 node=4832
 use scripts:masterDiverScript_text3 node=4851
 use scripts:masterDiverScript_text4 node=4852

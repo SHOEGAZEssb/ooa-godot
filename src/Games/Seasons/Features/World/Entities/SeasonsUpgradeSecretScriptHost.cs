@@ -22,6 +22,7 @@ internal class SeasonsUpgradeSecretScriptHost(NativeNpcRoomEntity owner, Seasons
 
     public override void RunNativeHandler(string handler)
     {
+        const string giveRing = "asm15 scriptHelp.linkedScript_giveRing, ";
         var fields = handler.Split(' ', 2);
         if (fields[0] == "askforsecret")
         {
@@ -43,6 +44,16 @@ internal class SeasonsUpgradeSecretScriptHost(NativeNpcRoomEntity owner, Seasons
         }
         switch (handler)
         {
+            case "asm15 scriptHelp.masterDiver_forceLinkState":
+                const int returnY = 0x60, returnX = 0x50;
+                ScriptPlayer.RequestNativeScriptFacing(Owner, ObjectDirection.Up);
+                ScriptPlayer.SetScriptedCoordinateHigh(horizontal: false, returnY);
+                ScriptPlayer.SetScriptedCoordinateHigh(horizontal: true, returnX);
+                ScriptPlayer.SetScriptedZHigh(0);
+                return;
+            case var give when give.StartsWith(giveRing, StringComparison.Ordinal):
+                SeasonsRingReward.Spawn(Session, Convert.ToInt32(give[giveRing.Length..], 16), handler);
+                return;
             case "asm15 scriptHelp.getNextRingboxLevel":
                 Session.Inventory.WriteRingBoxUpgradeCapacityForText();
                 return;

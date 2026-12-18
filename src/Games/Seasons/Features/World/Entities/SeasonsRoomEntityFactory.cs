@@ -419,6 +419,8 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
             static (factory, row, room) => factory.CreateRickyTutorial(row, room),
         { Id: SeasonsInteractionId.Troy, SubId: 0 } =>
             static (factory, row, room) => new SeasonsTroyRoomEntity(factory.Session, factory.TalkNpcs, row, room, factory._common),
+        { Id: SeasonsInteractionId.LinkedMasterDiver, SubId: 0 } =>
+            static (factory, row, room) => new SeasonsLinkedMasterDiver(factory.Session, factory.TalkNpcs, row, room),
         { Id: SeasonsInteractionId.DekuScrub, SubId: <= 2 } =>
             static (factory, row, room) => new SeasonsDekuScrubRoomEntity(factory.Session, factory.TalkNpcs, row, room),
         { Id: InteractionId.GashaSpot } =>
@@ -592,7 +594,7 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
             if(id==0x87 || id==0x22&&subid==0x0a)
                 throw new NotSupportedException($"Seasons INTERAC${id:x2}:${subid:x2} slot${slot:x2}: Maku sequence has no transient debug reconstruction.");
             // shortcut: native dialogue/flower lanes need transient reconstruction before admitting debug captures.
-            if (id is SeasonsInteractionId.SpringbloomFlower or SeasonsInteractionId.OldManWithRupees ||
+            if (id is SeasonsInteractionId.SpringbloomFlower or SeasonsInteractionId.OldManWithRupees or SeasonsInteractionId.LinkedMasterDiver ||
                 id == SeasonsInteractionId.Miscellaneous1 && subid is SeasonsFloodgateRoomEntity.Keeper or SeasonsFloodgateRoomEntity.Drain or SeasonsFloodgateRoomEntity.Key ||
                 SeasonsTalkNpcDatabase.Supports(id, subid))
                 throw new NotSupportedException($"Seasons INTERAC${id:x2}:${subid:x2} slot${slot:x2}: native dialogue/flower state has no transient debug reconstruction.");
