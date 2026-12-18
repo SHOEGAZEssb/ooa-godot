@@ -30,7 +30,6 @@ project/assembly_name="oracles"
 
 [editor]
 
-; Godot 4.8 binary scene export clears the C# Game enum on gameplay and menu nodes.
 export/convert_text_resources_to_binary=false
 
 [input]
