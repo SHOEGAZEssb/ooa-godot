@@ -80,9 +80,8 @@ public sealed partial class ValidationRoot
             Text(0x4c04);
             FailIf(!s.Save.HasGlobalFlag(SeasonsGlobalFlag.BeganClockShopSecret), "Clock shop secret was not recorded.");
 
-            // Replay the accepted challenge from a fresh entry with the begun flag already set.
-            rom = Enter();
-            actor = (SeasonsTroyRoomEntity)entities.InteractionSlots.Resolve(slot)!;
+            var exitRefreshes = new List<byte>();
+            entities.RoomTileChanged += () => exitRefreshes.Add(s.Room.GetPackedStorageMetatile(exit));
             int update = 0;
             void Compare()
             {
@@ -102,20 +101,41 @@ public sealed partial class ValidationRoot
                 rom.UpdateLinkItems(s.FrameCounter, attack ? 1 : 0, interactions: true);
                 rom.AdvanceChangedTiles();
                 Compare();
+                FailIf(s.Room.GetTerrainInfo(PackedPosition(exit)).Collision != rom[0xce00 + exit] ||
+                    exitRefreshes.Count != (rom[0xcf00 + exit] == closed ? 1 : 0),
+                    $"Troy update {update} exit $9d collision or refresh timing differs.");
                 int text = rom.ReadNativeByte(active + 2) + (rom.ReadNativeByte(active + 3) << 8) - 0x400;
                 FailIf(s.Dialogue.IsOpen != (rom.ReadNativeByte(active) != 0) ||
                     s.Dialogue.IsOpen && s.Dialogue.SourceTextId != text, $"Troy TX_{s.Dialogue.SourceTextId:x4}/{text:x4}.");
             }
 
-            Step(true);
-            foreach (int text in new[] { 0x4c0e, 0x4c05, 0x4c06 })
+            // scriptCmd_setTile continues into wait 15 even when the queue refuses the write.
+            foreach (bool full in new[] { true, false })
             {
-                for (int i = 0; i < 90 && !s.Dialogue.IsOpen; i++) Step();
-                FailIf(s.Dialogue.SourceTextId != text || !s.Dialogue.IsOpen, $"Missing Troy prompt TX_{text:x4}.");
-                if (text == 0x4c06) s.Dialogue.Close();
-                else s.Dialogue.SubmitChoiceForValidation(0);
-                rom.SetNativeByte(active, 0);
-                rom.SetNativeByte(choice, 0);
+                rom = Enter();
+                actor = (SeasonsTroyRoomEntity)entities.InteractionSlots.Resolve(slot)!;
+                exitRefreshes.Clear();
+                Step(true);
+                foreach (int text in new[] { 0x4c0e, 0x4c05, 0x4c06 })
+                {
+                    for (int i = 0; i < 90 && !s.Dialogue.IsOpen; i++) Step();
+                    FailIf(s.Dialogue.SourceTextId != text || !s.Dialogue.IsOpen, $"Missing Troy prompt TX_{text:x4}.");
+                    if (text == 0x4c06) s.Dialogue.Close();
+                    else s.Dialogue.SubmitChoiceForValidation(0);
+                    rom.SetNativeByte(active, 0);
+                    rom.SetNativeByte(choice, 0);
+                    if (full && text == 0x4c05)
+                    {
+                        const int queueCapacity = 31;
+                        for (int i = 0; i < queueCapacity; i++)
+                        {
+                            FailIf(!s.Rooms.TrySetTile(exit, upstairs), "Could not fill Troy's tile queue.");
+                            rom.SetTile(exit, upstairs);
+                        }
+                    }
+                }
+                FailIf(s.Room.GetPackedStorageMetatile(exit) != (full ? upstairs : closed),
+                    $"Troy exit $9d changed incorrectly with full queue={full}.");
             }
             for (int i = 0; i < 90 && actor.ReadByte(0x44) != 2; i++) Step();
             FailIf(actor.ReadByte(0x44) != 2 || s.Room.GetMetatile(PackedPosition(exit)) != closed, "Troy did not seal the cave.");
@@ -207,7 +227,8 @@ public sealed partial class ValidationRoot
             Text(0x4c0c, 1);
             Text(0x4c0d);
             Await(() => s.Memory.ReadField("wDisabledObjects") == 0, "input release");
-            FailIf(!s.Save.HasGlobalFlag(SeasonsGlobalFlag.DoneClockShopSecret) || s.Inventory.SwordLevel != 2 ||
+            FailIf(!exitRefreshes.SequenceEqual(new byte[] { closed, upstairs }) ||
+                !s.Save.HasGlobalFlag(SeasonsGlobalFlag.DoneClockShopSecret) || s.Inventory.SwordLevel != 2 ||
                 s.Save.ReadField("wShortSecretIndex") != returnSecret || s.Room.GetMetatile(PackedPosition(exit)) != upstairs,
                 "Troy did not finish the sword upgrade and restore the staircase.");
             Enter();

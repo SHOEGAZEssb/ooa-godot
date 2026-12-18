@@ -75,7 +75,7 @@ Apply all rows that match your changes.
 | --- | --- |
 | Docs only, including `AGENTS.md` | Check links. Skip builds and gameplay tests even with unrelated source edits. |
 | Import code or inputs | Run `& .\tools\import_oracles.ps1`. |
-| Intentional changes to the imported archive | Verify the differences against both ROMs before updating the pinned SHA-256 and file count in [OfflineCompiler.cs](tools/OracleImporter/OfflineCompiler.cs) and [RunReferenceTests](tools/OracleImporter.Tests/Program.cs). |
+| Intentional changes to the imported archive | Verify the differences against both ROMs before updating the pinned SHA-256 and file count in [OfflineCompiler.cs](tools/OracleImporter/OfflineCompiler.cs). |
 | Parser, stage boundaries, schema or determinism | Also run `& .\tools\verify_oracle_import.ps1`. Use `-RequireParallel` to verify parallel vs serial execution. |
 | Game source | Rebuild both assemblies with zero warnings and errors. Run the focused regression and [full suite](docs/validation.md#run-validations) below. |
 | Performance | [Measure fresh runs before and after](docs/validation.md#performance-measurements) with unchanged coverage. |

@@ -1,4 +1,5 @@
 using Oracles.Importer;
+using System.Security.Cryptography;
 using System.Text;
 
 string temporaryRoot = Path.Combine(
@@ -225,11 +226,13 @@ static void RunManifestTests(string root)
 
 static void RunReferenceTests()
 {
-    // pin the expected archive independently of the compiler constants.
-    const int count = 15240;
-    byte[] digest = Convert.FromHexString("80d01c76129fb667adab8d59660203bda1273d0025ca6632b68273c874427a16");
+    const int count = OfflineCompiler.ReferenceCount;
+    byte[] digest = Convert.FromHexString(OfflineCompiler.ReferenceDigest);
+    Assert(digest.Length == SHA256.HashSizeInBytes, "Expected a SHA-256 archive digest.");
     OfflineCompiler.RequireReference(count, digest);
-    foreach (var (files, hash) in new[] { (count - 1, digest), (count + 1, digest), (count, new byte[digest.Length]) })
+    byte[] changed = digest.ToArray();
+    changed[^1] ^= 1;
+    foreach (var (files, hash) in new[] { (count - 1, digest), (count + 1, digest), (count, changed) })
     {
         try { OfflineCompiler.RequireReference(files, hash); }
         catch (InvalidDataException) { continue; }

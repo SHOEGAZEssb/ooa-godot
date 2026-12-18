@@ -6,7 +6,6 @@ internal sealed class SeasonsTroyScriptHost(SeasonsTroyRoomEntity troy, SeasonsG
     SeasonsTalkNpcDatabase data, IReadOnlyList<CutsceneCommand> commands)
     : SeasonsUpgradeSecretScriptHost(troy, session, data, commands)
 {
-    private const byte Exit = 0x9d, Closed = 0xac, Upstairs = 0x44;
     private SeasonsTroyRoomEntity Troy => (SeasonsTroyRoomEntity)Owner;
 
     internal void FinishGame() => ReplaceObjectScript(NpcData.Program("troyScript_gameBegun"));
@@ -40,8 +39,6 @@ internal sealed class SeasonsTroyScriptHost(SeasonsTroyRoomEntity troy, SeasonsG
     {
         switch (handler)
         {
-            case "settileat $9d, $ac": SetExit(Closed); return;
-            case "settileat $9d, TILEINDEX_INDOOR_UPSTAIRCASE": SetExit(Upstairs); return;
             case "CreatePuff": Entities.TryCreatePuzzlePuff(Owner.Npc.Position); return;
             case "asm15 scriptHelp.seasonsFunc_15_6455": SetHidden(true); return;
             case "asm15 scriptHelp.seasonsFunc_15_645d": SetHidden(false); return;
@@ -61,11 +58,6 @@ internal sealed class SeasonsTroyScriptHost(SeasonsTroyRoomEntity troy, SeasonsG
     {
         Owner.WriteByte(Hidden, hidden ? 1 : 0);
         Owner.Npc.SetScriptVisible(!hidden);
-    }
-
-    private void SetExit(byte tile)
-    {
-        if (Rooms.TrySetTile(Exit, tile)) Entities.OnRoomTileChanged();
     }
 
     private void ClearArena()

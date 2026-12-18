@@ -26,6 +26,8 @@ public sealed partial class ValidationRoot
             var app = new ApplicationValidationFixture(root);
             var sounds = s.Sound.AttachPlayRequestAudit();
             var slots = s.Entities.InteractionSlots;
+            int tileRefreshes = 0;
+            s.Entities.RoomTileChanged += () => tileRefreshes++;
             var (graphics, tileBase) = LoadSeasonsNpcGraphics(diver);
             var codes = new LinkedGameNpcDatabase(SeasonsGameContent.AssetRoot);
             // Fix the file ID before generating a secret on a separate save.
@@ -69,6 +71,7 @@ public sealed partial class ValidationRoot
                     rom.SetNativeByte(signals + i, (byte)(i + 1));
                 }
                 update = 0;
+                tileRefreshes = 0;
                 soundStart = sounds.Requests.Count;
                 rom.ClearSounds();
                 Step(settle);
@@ -124,6 +127,7 @@ public sealed partial class ValidationRoot
                         }
                     }
                     Compare("stairs", s.Room.GetMetatile(PackedPosition(stairs)), rom[layout + stairs]);
+                    Compare("stair refresh", tileRefreshes, rom[layout + stairs] == downstairs ? 1 : 0);
                     Compare("collision", s.Room.GetTerrainInfo(PackedPosition(stairs)).Collision, rom[collisions + stairs]);
                     foreach (int cue in new[] { 0x98, 0x4c })
                         Compare($"sound ${cue:x2}", sounds.Requests.Skip(soundStart).Count(c => c == cue), rom.Sounds.Count(c => c == cue));

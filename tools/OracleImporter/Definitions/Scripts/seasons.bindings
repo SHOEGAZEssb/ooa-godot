@@ -144,6 +144,7 @@ on jumpifmemoryset handler=mask:@literal:@hex3
 on jumptable_memoryaddress,jumptable_objectbyte handler=@literal group=Count2
 on ormemory handler=shop-purchase~@operands
 on setcounter1 host=NativeYield handler=@instruction
+on settileat handler=settileat~@hex1,~@hex2
 on xorcfc0bit handler=ClearCfc0Bit@bit
 use scripts:ambiScript_mrsRuulsHouse node=5747
 use scripts:ambiScript_outsideSyrupHut node=5755
@@ -161,6 +162,7 @@ use scripts:blainoScript as=blainoFightDoneScript skip=2 node=3231
 use scripts:blainoScript node=3229
   at 24,30 handler=${a}
 use commonScripts:bombflower_unblockAutumnTemple node=444
+  at 16,17 handler=@instruction
 use scripts:boomerangSubrosianScript node=5844
 use scripts:boyWithDogScript_text1 node=2283
 use scripts:boyWithDogScript_text2 node=2284
@@ -334,9 +336,7 @@ use scripts:makuTreeScript_gateHit node=729
   at 3 host=NativeYield handler=gate-sword-grant node=734
 use scripts:masterDiverScript_beginningSecret
 use scripts:masterDiverScript_begunSecret as=masterDiverScript_beginningSecret skip=1
-  at 16 handler=settileat~@hex1,~@hex2
 use scripts:masterDiverScript_begunSecret
-  at 17 handler=settileat~@hex1,~@hex2
 use scripts:masterDiverScript_swimmingChallengeDone
   at 7 handler=asm15~scriptHelp.linkedScript_giveRing,~@hex3
 use scripts:masterDiverScript_secretDone
