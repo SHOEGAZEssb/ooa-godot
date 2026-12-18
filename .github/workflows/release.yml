@@ -1,12 +1,12 @@
 name: Release builds
 
 on:
-  release:
-    types: [published]
+  push:
+    tags: ['v*']
   workflow_dispatch:
     inputs:
       release_tag:
-        description: Existing release tag to rebuild
+        description: Existing Git tag to build or rebuild
         required: true
         type: string
 
@@ -14,10 +14,11 @@ permissions:
   contents: read
 
 concurrency:
-  group: release-${{ github.event.release.tag_name || inputs.release_tag }}
+  group: release-${{ inputs.release_tag || github.ref_name }}
   cancel-in-progress: false
 
 env:
+  RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
   DOTNET_NOLOGO: 'true'
   DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
   # Godot's Windows console waits for descendants, including idle build servers.
@@ -32,16 +33,18 @@ env:
 
 jobs:
   release:
+    if: github.event_name == 'workflow_dispatch' || github.event.created
     name: Validate and export offline builds
     runs-on: windows-2025
+    outputs:
+      upload: ${{ steps.upload.outcome }}
+      draft_id: ${{ steps.upload.outputs.draft_id }}
+      digests: ${{ steps.upload.outputs.digests }}
     permissions:
       contents: write
     defaults:
       run:
         shell: pwsh
-    env:
-      RELEASE_TAG: ${{ github.event.release.tag_name || inputs.release_tag }}
-
     steps:
       - name: Restore persistent Android signing key
         env:
@@ -58,10 +61,10 @@ jobs:
           "GODOT_ANDROID_KEYSTORE_RELEASE_USER=$env:ANDROID_KEY_ALIAS" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           "GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=$env:ANDROID_KEYSTORE_PASSWORD" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
-      - name: Check out the released tag
+      - name: Check out the requested tag
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
-          ref: refs/tags/${{ github.event.release.tag_name || inputs.release_tag }}
+          ref: refs/tags/${{ env.RELEASE_TAG }}
           submodules: recursive
           persist-credentials: false
 
@@ -465,15 +468,38 @@ jobs:
               checksums.append(f"{digest}  {asset.name}\n")
           (output / "SHA256SUMS.txt").write_text("".join(checksums), encoding="utf-8", newline="\n")
 
-      - name: Upload builds to this release
+      - name: Stage approved builds on a draft or rebuild a published release
+        id: upload
         if: vars.ORACLES_APPROVED_RELEASE_TAG == env.RELEASE_TAG
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $assets = @(Get-ChildItem -LiteralPath builds/release -File | ForEach-Object { $_.FullName })
+          $assets = @(Get-ChildItem -LiteralPath builds/release -File)
           if ($assets.Count -ne 5) { throw "Expected four builds and checksums, got $($assets.Count) assets." }
-          gh release upload --repo $env:GITHUB_REPOSITORY --clobber -- $env:RELEASE_TAG @assets
+          # GraphQL finds pending draft tags and distinguishes a missing release from a failed lookup.
+          $owner, $repo = $env:GITHUB_REPOSITORY.Split('/')
+          $query = 'query($owner:String!, $repo:String!, $tag:String!) { repository(owner:$owner, name:$repo) { release(tagName:$tag) { isDraft } } }'
+          $result = gh api graphql -f query=$query -f owner=$owner -f repo=$repo -f tag=$env:RELEASE_TAG | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0 -or !$result.data.repository) { throw 'Release lookup failed.' }
+          if (!$result.data.repository.release) {
+              gh release create --repo $env:GITHUB_REPOSITORY --draft --verify-tag --generate-notes -- $env:RELEASE_TAG
+              if ($LASTEXITCODE -ne 0) { throw 'Draft creation failed.' }
+          }
+          $files = $assets.FullName
+          gh release upload --repo $env:GITHUB_REPOSITORY --clobber -- $env:RELEASE_TAG @files
           if ($LASTEXITCODE -ne 0) { throw 'Release asset upload failed.' }
+          $release = gh release view --repo $env:GITHUB_REPOSITORY --json databaseId,isDraft,assets -- $env:RELEASE_TAG | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0 -or !$release.databaseId) { throw 'Uploaded release lookup failed.' }
+          foreach ($file in $assets) {
+              $remote = $release.assets | Where-Object name -CEQ $file.Name
+              if ($remote.state -ne 'uploaded' -or $remote.digest -ne "sha256:$((Get-FileHash -LiteralPath $file.FullName).Hash)") {
+                  throw "Release asset verification failed for $($file.Name)."
+              }
+          }
+          if ($release.isDraft) {
+              "draft_id=$($release.databaseId)" >> $env:GITHUB_OUTPUT
+              "digests=$(($release.assets.digest | Sort-Object) -join ',')" >> $env:GITHUB_OUTPUT
+          }
 
       - name: Upload validation and export logs
         if: always()
@@ -487,23 +513,25 @@ jobs:
           retention-days: 7
 
   macos-smoke:
-    if: vars.ORACLES_APPROVED_RELEASE_TAG == (github.event.release.tag_name || inputs.release_tag)
+    if: needs.release.outputs.upload == 'success'
     name: Verify macOS launch (${{ matrix.runner }})
     needs: release
+    # GitHub requires push access to read draft assets.
+    permissions:
+      contents: write
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
         runner: [macos-15, macos-15-intel]
-    env:
-      GH_TOKEN: ${{ github.token }}
-      RELEASE_TAG: ${{ github.event.release.tag_name || inputs.release_tag }}
     steps:
       - name: Download and verify macOS app
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
-            --pattern '*-macos-universal.zip' --output macos.zip
+          gh release download --repo "$GITHUB_REPOSITORY" \
+            --pattern '*-macos-universal.zip' --output macos.zip -- "$RELEASE_TAG"
           ditto -x -k macos.zip .
           codesign --verify --deep --strict --verbose=2 oracle-of-ages.app
       - name: Run exported app headlessly
@@ -519,3 +547,25 @@ jobs:
           path: macos-startup.log
           if-no-files-found: ignore
           retention-days: 7
+
+  publish:
+    name: Publish verified draft
+    needs: [release, macos-smoke]
+    if: needs.release.outputs.draft_id != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Publish the tested release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DRAFT_ID: ${{ needs.release.outputs.draft_id }}
+          DIGESTS: ${{ needs.release.outputs.digests }}
+        run: |
+          current=$(gh release view --repo "$GITHUB_REPOSITORY" --json databaseId,isDraft,assets \
+            --jq 'select(.isDraft) | "\(.databaseId):\(.assets | map(.digest) | sort | join(","))"' -- "$RELEASE_TAG")
+          if [[ "$current" != "$DRAFT_ID:$DIGESTS" ]]; then
+            echo "::error::The draft or its assets changed during launch checks."
+            exit 1
+          fi
+          gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$DRAFT_ID" -F draft=false --silent

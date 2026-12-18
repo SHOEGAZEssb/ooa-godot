@@ -179,9 +179,14 @@ On Android, use the gamepad or keyboard bindings under [Controls](#controls).
 
 ## Release automation
 
-Publishing a GitHub release (including a prerelease) runs
-[Release builds](../.github/workflows/release.yml) against its tag. The workflow
-requires `tools/import_oracles.ps1 -RequireNative` to reproduce every file
+Push a new `v*` tag to start [Release builds](../.github/workflows/release.yml).
+For an existing tag, run **Release builds** from `main` with that tag as
+`release_tag`. The Git tag is public immediately. Leave the GitHub release
+unpublished so the workflow can publish it after verification.
+To provide your own notes or mark a prerelease, save a draft for the existing
+tag before the approved run. [Saving a draft does not trigger GitHub Actions](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#release).
+
+The workflow requires `tools/import_oracles.ps1 -RequireNative` to reproduce every file
 from both ROMs. Missing readers block the build before export, even for an
 approved tag. The workflow rebuilds Release assemblies and runs the full
 eight-worker validation suite before exporting the four configured targets.
@@ -190,9 +195,9 @@ Windows executable in an isolated profile using the pinned CI ROMs.
 Tags predating direct extraction are rejected. The package check requires
 the contract and rejects private recipes, ROMs and reference packs.
 Publication requires a separate review of the bindings and final artifacts.
-Uploads and post-upload smoke tests
-run only when the repository variable `ORACLES_APPROVED_RELEASE_TAG` matches
-the requested tag.
+Set the repository variable `ORACLES_APPROVED_RELEASE_TAG` to the reviewed
+tag before the run and clear it afterward. Without approval, the workflow
+builds and checks the packages but skips uploads, macOS launches and publication.
 The Windows runner cross-exports Linux and macOS using the matching .NET templates.
 Godot calls its game Release configuration `ExportRelease`; the importer and
 validation project use `Release`. Release assemblies are staged in the `Debug`
@@ -221,10 +226,13 @@ and signing key. APKs through `v0.0.5` cannot be updated with the release key.
 If the installed app can export saves, export them before uninstalling it.
 Android isolates saves by package ID.
 
-The workflow uses `GITHUB_TOKEN` to attach assets only after every export succeeds.
-Rerunning the workflow replaces assets with matching filenames.
+After every export succeeds, the workflow reuses the existing draft or
+creates one with generated notes, then uploads all five files using `GITHUB_TOKEN`.
+It checks each uploaded SHA-256 and publishes only after both macOS launch
+checks pass. Failed runs leave new releases unpublished. Retry with the same
+tag to replace matching assets. Rebuilding an already published release
+updates its files in place and keeps it public.
 
-To rebuild an existing release, use the workflow's manual `release_tag` input.
 Game source and validation scenarios come from the tag. The validation launcher,
 ROM resolver, macOS preset and packaging overrides come from the workflow revision.
 Exports launch the Godot editor executable directly and wait for that process.
