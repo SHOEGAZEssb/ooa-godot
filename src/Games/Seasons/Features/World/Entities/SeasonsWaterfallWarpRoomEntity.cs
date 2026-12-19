@@ -2,19 +2,13 @@ namespace Oracles;
 
 // specialWarp.s:$1f:$02-$04 guard the falls. $05-$07 watch the outgoing cave scroll.
 internal sealed class SeasonsWaterfallWarpRoomEntity(OracleRuntimeState memory,
-    NativeObjectInstruction source, Action<int> setActiveMusic) : INativeInteractionRoomEntity,
+    NativeObjectInstruction source, SeasonsWaterfallRoute route, Action<int> setActiveMusic) : INativeInteractionRoomEntity,
     IFixedRoomEntity, IRoomEntityLifetime, IAlwaysUpdateDuringScreenTransitionRoomEntity,
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
 {
-    private const int Armed = 1, WaitForSeparation = 2, FirstExit = 5, AlwaysUpdate = 0x80;
+    private const int Armed = 1, WaitForSeparation = 2, AlwaysUpdate = 0x80;
     private const int Group = 0x70, Room = 0x71, Position = 0x72;
     internal const byte FadeRequest = 3;
-    private static readonly Dictionary<int, GeneratedTableRow> Routes = GeneratedTable.Load(
-        SeasonsGameContent.AssetRoot + "objects/waterfall_warps.tsv",
-        new("Seasons waterfall warps", GeneratedTableKeySemantics.Unique,
-            ["subid", "dest-group", "dest-room", "position", "radius-y", "radius-x", "source"],
-            ["subid"], headerRequired: true)).Rows.ToDictionary(row => row.HexByte(0));
-    internal static bool Supports(int subId) => Routes.ContainsKey(subId);
 
     private NativeInteractionState _state = null!;
     public bool Finished { get; private set; }
@@ -42,26 +36,24 @@ internal sealed class SeasonsWaterfallWarpRoomEntity(OracleRuntimeState memory,
 
     private void Advance(Player player)
     {
-        bool exit = source.SubId >= FirstExit;
         bool Touching() => WaterfallWarpRoomEntity.TouchingLink(memory, player, _state.Position,
             new(_state[0x67], _state[0x66]));
         if (NativeInitializationPending)
         {
-            var row = Routes[source.SubId];
-            _state[Group] = row.HexByte(1);
-            _state[Room] = row.HexByte(2);
-            _state[Position] = row.HexByte(3);
-            _state[0x66] = row.UnsignedDecimal(4);
-            _state[0x67] = row.UnsignedDecimal(5);
+            _state[Group] = route.DestinationGroup;
+            _state[Room] = route.DestinationRoom;
+            _state[Position] = route.DestinationPosition;
+            _state[0x66] = route.RadiusY;
+            _state[0x67] = route.RadiusX;
             _state[0x44] = Touching() ? WaitForSeparation : Armed;
-            if (exit)
+            if (route.IsExit)
             {
                 setActiveMusic(0);
                 _state[0x40] |= AlwaysUpdate;
             }
             return;
         }
-        if (exit)
+        if (route.IsExit)
         {
             memory.SetField("wDisableScreenTransitions", _state.Page);
             if (!CompanionRuntimeState.ControlsLink(memory)) return;

@@ -4,12 +4,37 @@ public sealed partial class ValidationRoot
 {
     private void ValidateWaterfallWarpsRom()
     {
+        CheckSeasonsWaterfallTable();
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
             WithGameplayCheckpoint(game, (root, batched) => CompareWaterfallOnFoot(root, game, batched));
         foreach (var (subId, start) in new (int, Vector2)[] {
             (2, new(32, 108)), (3, new(88, 121)), (4, new(72, 92)) })
             WithGameplayCheckpoint(OracleGame.Seasons, (root, batched) =>
                 CompareWaterfallRide(root, batched, subId, start));
+    }
+
+    private static void CheckSeasonsWaterfallTable()
+    {
+        const string path = "validation://waterfall_warps.tsv";
+        const string rows = "# subid\tdest-group\tdest-room\tposition\tradius-y\tradius-x\tsource\n" +
+            "02\t05\tbc\t97\t10\t16\tfixture\n03\t05\tbd\t97\t10\t24\tfixture\n04\t05\t0d\t97\t10\t24\tfixture\n" +
+            "05\t00\t2e\t61\t10\t0\tfixture\n06\t00\t2e\t75\t10\t0\tfixture\n";
+        static void Parse(string data) => SeasonsWaterfallRoutes.Parse(
+            GeneratedTable.ParseForValidation(path, data, SeasonsWaterfallRoutes.Schema));
+
+        // A bad final route must fail while loading, even if no room requests it.
+        const string last = "07\t00\t5a\t54\t10\t0\tfixture";
+        Parse(rows + last);
+        ExpectGeneratedTableFailure(() => Parse(rows), path, "$1f:$07");
+        foreach (var (column, bad) in new[] { (0, "08"), (1, "05"), (2, "100"), (3, "80"),
+                     (4, "256"), (5, "-1"), (5, "1"), (6, "") })
+        {
+            string[] fields = last.Split('\t');
+            fields[column] = bad;
+            ExpectGeneratedTableFailure(() => Parse(rows + string.Join('\t', fields)),
+                $"{path}:7:", SeasonsWaterfallRoutes.Schema.Columns[column]);
+        }
+        ExpectGeneratedTableFailure(() => Parse(rows.Replace("\t16\t", "\t256\t") + last), $"{path}:2:", "radius-x");
     }
 
     private static void CompareWaterfallOnFoot(FrontendValidationRoot root, OracleGame game, bool batched)
