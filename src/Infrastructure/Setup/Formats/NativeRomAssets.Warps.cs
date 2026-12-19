@@ -69,13 +69,23 @@ internal sealed partial class NativeRomAssets
 
     private void ReadSeasonsInteractionWarps()
     {
+        const string indexed = "specialWarp_subidC", table = "table_52a4";
         const string dive = "specialWarp_subidD", fade = "specialWarp_subidC@fadeoutTransition";
         const string trap = "interactionCode9b@state1";
         const string path = "object_code/seasons/interactions/";
-        // both handlers write four immediate bytes to wWarpDestVariables in order.
-        // $1f:$0d jumps to subid C for wWarpTransition2, $9b:$00 writes it inline.
         var rows = new StringBuilder("# id\tsubid\tdest-group\tdest-room\ttransition\tposition\twarp-transition-2\tsource\n");
-        Append(0x1f, 0x0d, dive, 0x1a, Operand(fade, 1), $"{path}specialWarp.s:{dive};{fade}");
+        // $1f:$08-$0c subtract the first subid and double it to select a room/position pair.
+        const int pairBytes = 2, firstSubOperand = 0x1a, groupOperand = 0x28, transitionOperand = 0x2d;
+        int first = Operand(indexed, firstSubOperand), start = _symbols[table], request = Operand(fade, 1);
+        if (first != 0x08 || _symbols[dive] - start != 5 * pairBytes)
+            throw new InvalidDataException($"specialWarp.s:{table} expected five $1f:$08-$0c dive destinations.");
+        for (int at = start; at < _symbols[dive]; at += pairBytes)
+        {
+            int subId = first + (at - start) / pairBytes;
+            rows.Append($"1f\t{subId:x2}\t{Operand(indexed, groupOperand):x2}\t{_rom[at]:x2}\t{Operand(indexed, transitionOperand):x2}\t{_rom[at + 1]:x2}\t{request:x2}\t{path}specialWarp.s:{indexed};{table}+{at - start:x2}\n");
+        }
+        // $1f:$0d and $9b:$00 write four immediate bytes. Only $1f:$0d shares the fade request.
+        Append(0x1f, 0x0d, dive, 0x1a, request, $"{path}specialWarp.s:{dive};{fade}");
         Append(0x9b, 0, trap, 0x15, Operand(trap, 0x21), $"{path}9b.s:{trap}");
         Table("objects/interaction_warps", rows.ToString());
 

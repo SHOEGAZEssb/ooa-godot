@@ -8,8 +8,21 @@ public sealed partial class ValidationRoot
         var app = new ApplicationValidationFixture(root);
         session.Inventory.GiveTreasure(TreasureId.Flippers, 0);
         // stage still water at the inclusive left edge, then re-enter one pixel north of the trigger.
-        CompareSeasonsDive(session, app, batched, new(0x60, 0x68));
-        CompareSeasonsDive(session, app, batched, new(0x68, 0x5f));
+        CompareSeasonsDive(session, app, batched, 0, 0x6e, 0x0d, new(0x60, 0x68));
+        CompareSeasonsDive(session, app, batched, 0, 0x6e, 0x0d, new(0x68, 0x5f), approach: true);
+    });
+
+    private void ValidateSeasonsUnderwaterPassagesRom() => WithGameplayCheckpoint(OracleGame.Seasons, (root, batched) =>
+    {
+        var s = root._seasonsGameplay!;
+        var app = new ApplicationValidationFixture(root);
+        s.Inventory.GiveTreasure(TreasureId.Flippers, 0);
+        CompareSeasonsDive(s, app, batched, 0, 0x4d, 0x09, new(0x58, 0x18));
+        CompareSeasonsDive(s, app, batched, 0, 0x3d, 0x08, new(0x68, 0x68));
+        CompareSeasonsDive(s, app, batched, 0, 0x1d, 0x0a, new(0x88, 0x18));
+        CompareSeasonsDive(s, app, batched, 4, 0xf4, 0x0b, new(0x78, 0x78));
+        CompareSeasonsDive(s, app, batched, 4, 0xf5, 0x0c, new(0x78, 0x38));
+        CompareSeasonsDive(s, app, batched, 0, 0x4d, 0x09, new(0x58, 0x0f), approach: true);
     });
 
     private static void CheckSeasonsInteractionWarp(SeasonsGameplaySession s, BraceletRom rom, string context)
@@ -31,9 +44,11 @@ public sealed partial class ValidationRoot
         }
     }
 
-    private static void CompareSeasonsDive(SeasonsGameplaySession s, ApplicationValidationFixture app, bool batched, Vector2 start)
+    private static void CompareSeasonsDive(SeasonsGameplaySession s, ApplicationValidationFixture app, bool batched,
+        int group, int room, int subId, Vector2 start, bool approach = false)
     {
-        s.LoadRoom(0x6e, 0);
+        string source = $"Seasons ${group}:${room:x2} $1f:${subId:x2}";
+        s.LoadRoom(room, 0, group: group);
         s.Link.WarpTo(start);
         s.Link.Face(Vector2I.Down);
         var rom = new BraceletRom(s.Room, start, 2, 0xff, game: OracleGame.Seasons);
@@ -41,18 +56,24 @@ public sealed partial class ValidationRoot
         rom.InitializeWalkingAnimation();
         rom[0xd009] = 0xff; // no entry momentum
         rom[0xcd00] = 1;
-        rom.ParseObjectAddress(NativeObjectStreamDatabase.For(s.Rooms.AssetRoot).Root(0, 0x6e));
-        const int slot = 0xd240;
+        rom[0xcc2d] = (byte)group;
+        rom.ParseObjectAddress(NativeObjectStreamDatabase.For(s.Rooms.AssetRoot).Root(group, room));
+        // $4d allocates three $36 NPCs first. $1d has an unrelated unbound $22 cutscene.
+        int slot = subId == 0x09 ? 0xd540 : 0xd240;
+        int nativeSlot = subId == 0x0a ? 0xd340 : slot;
+        FailIf(rom[nativeSlot + 1] != 0x1f || rom[nativeSlot + 2] != subId ||
+            s.Memory.ReadWramByte(slot + 1) != 0x1f || s.Memory.ReadWramByte(slot + 2) != subId,
+            $"{source} expected slot ${slot:x4}, ROM ${nativeSlot:x4}.");
         int update = 0;
         var sounds = s.Sound.AttachPlayRequestAudit();
         void Step(int count, int keys) => app.Step(count, keys == 0x80 ? Vector2.Down : Vector2.Zero, MenuRomActions(keys),
             batched: batched, afterUpdate: () =>
             {
                 rom.UpdateLinkItems(++update, keys, interactions: true);
-                string context = $"Seasons $0:6e $1f:$0d update {update}, batched={batched}";
+                string context = $"{source} update {update}, batched={batched}";
                 foreach (int offset in new[] { 0, 1, 2, 4, 0x0b, 0x0d, 0x26, 0x27 })
-                    FailIf(s.Memory.ReadWramByte(slot + offset) != rom[slot + offset],
-                        $"{context}: slot +${offset:x2} = ${s.Memory.ReadWramByte(slot + offset):x2}/${rom[slot + offset]:x2}.");
+                    FailIf(s.Memory.ReadWramByte(slot + offset) != rom[nativeSlot + offset],
+                        $"{context}: slot +${offset:x2} = ${s.Memory.ReadWramByte(slot + offset):x2}/${rom[nativeSlot + offset]:x2}.");
                 FailIf(s.Link.Position != new Vector2(rom[0xd00d], rom[0xd00b]) ||
                     s.Link.TopDownDiving != ((rom[0xcc5d] & 0x80) != 0) ||
                     s.Transitions.IsTransitioning != (rom.ReadNativeByte(0xcc67) == 3),
@@ -60,14 +81,14 @@ public sealed partial class ValidationRoot
             });
         Step(12, 0);
         Step(1, 2);
-        if (start.Y == 0x5f)
+        if (approach)
         {
-            FailIf(!s.Link.TopDownDiving || s.Transitions.IsTransitioning, $"Expected dive outside $1f:$0d at {s.Link.Position}.");
+            FailIf(!s.Link.TopDownDiving || s.Transitions.IsTransitioning, $"{source} expected dive outside at {s.Link.Position}.");
             for (int i = 0; i < 16 && !s.Transitions.IsTransitioning; i++) Step(1, 0x80);
         }
-        CheckSeasonsInteractionWarp(s, rom, $"Seasons $1f:$0d dive at {s.Link.Position} update {update}");
+        CheckSeasonsInteractionWarp(s, rom, $"{source} dive at {s.Link.Position} update {update}");
         FailIf(sounds.Requests.Contains(SoundId.SndEnterCave) || rom.Sounds.Contains(SoundId.SndEnterCave),
-            "$1f:$0d bypasses the cave-entry sound.");
+            $"{source} bypasses the cave-entry sound.");
         rom.ApplyRequestedWarp();
         app.Step(32, Vector2.Zero, batched: batched, afterUpdate: () =>
         {
@@ -75,8 +96,57 @@ public sealed partial class ValidationRoot
             rom.AdvancePaletteThread();
             rom.UpdateFadeOutWarp();
             FailIf(s.Rooms.ActiveGroup != rom.ReadNativeByte(0xcc49) || s.RoomId != rom.ReadNativeByte(0xcc4c),
-                $"Seasons $1f:$0d fade update {update} room {s.Rooms.ActiveGroup}:{s.RoomId:x2} vs {rom.ReadNativeByte(0xcc49)}:{rom.ReadNativeByte(0xcc4c):x2}.");
+                $"{source} fade update {update} room {s.Rooms.ActiveGroup}:{s.RoomId:x2} vs {rom.ReadNativeByte(0xcc49)}:{rom.ReadNativeByte(0xcc4c):x2}.");
         });
+        if (subId != 0x0d)
+        {
+            FailIf(s.Rooms.ActiveGroup != 7 || !s.Link.World.SideScrolling ||
+                s.Link.Position != new Vector2(rom[0xd00d], rom[0xd00b]),
+                $"{source} underwater arrival {s.Rooms.ActiveGroup}:{s.RoomId:x2} {s.Link.Position}, ROM {rom[0xd00d]},{rom[0xd00b]}.");
+            rom.ClearSounds();
+            s.Sound.ClearPlayRequestAudit();
+            app.Step(60, Vector2.Down, batched: batched, afterUpdate: () =>
+            {
+                rom.AdvancePaletteThread();
+                rom.UpdateLinkItems(++update, 0x80, interactions: true);
+                rom.AdvanceScreenBoundary();
+                rom.CheckTileWarps();
+                var nativePosition = new Vector2(rom.Word(0xd00c), rom.Word(0xd00a)) / 256;
+                FailIf(s.Link.PrecisePosition != nativePosition ||
+                    s.Link.SideScrollSwimming && (s.Link.SideScrollAngle != rom[0xd009] || s.Link.SideScrollSpeedRaw != rom[0xd010]) ||
+                    s.Transitions.IsTransitioning != (rom.ReadNativeByte(0xc4ab) != 0) ||
+                    s.Link.SideScrollSwimmingState != rom[0xcc5d] || !sounds.Requests.SequenceEqual(rom.Sounds),
+                    $"{source} arrival update {update} Link {s.Link.PrecisePosition}/{nativePosition}, " +
+                    $"angle {s.Link.SideScrollAngle}/{rom[0xd009]}, speed {s.Link.SideScrollSpeedRaw}/{rom[0xd010]}, " +
+                    $"swim {s.Link.SideScrollSwimmingState}/{rom[0xcc5d]}, fade {s.Transitions.IsTransitioning}/{rom.ReadNativeByte(0xc4ab)}, " +
+                    $"sounds [{string.Join(',',sounds.Requests)}]/[{string.Join(',',rom.Sounds)}].");
+            });
+            FailIf(s.Transitions.IsTransitioning || !s.Link.SideScrollSwimming || s.Link.Position.Y <= 8,
+                $"{source} Link must regain swimming control.");
+            if (subId == 0x09)
+            {
+                // Reverse course through the same shaft. Only a requested upward exit can surface Link.
+                for (int i = 0; i < 120 && !s.Transitions.IsTransitioning; i++)
+                {
+                    app.Step(1, Vector2.Up);
+                    rom.UpdateLinkItems(++update, 0x40, interactions: true);
+                    rom.AdvanceScreenBoundary();
+                    rom.CheckTileWarps();
+                    bool surfacing = rom.ReadNativeByte(0xcc6a) == 0x0a && rom.ReadNativeByte(0xcd00) == 0;
+                    FailIf(s.Transitions.IsTransitioning != surfacing ||
+                        s.Link.Position != new Vector2(rom[0xd00d], rom[0xd00b]),
+                        $"{source} ascent update {update} Link {s.Link.Position}/{rom[0xd00d]},{rom[0xd00b]}, " +
+                        $"surfacing {s.Transitions.IsTransitioning}/{surfacing}.");
+                }
+                FailIf(!s.Transitions.IsTransitioning, $"{source} expected a return warp.");
+                for (int i = 0; i < 120 && s.Transitions.IsTransitioning; i++) app.Step(1, Vector2.Zero);
+                app.Step(1, Vector2.Zero);
+                FailIf(s.Transitions.IsTransitioning || s.Rooms.ActiveGroup != group || s.RoomId != room ||
+                    s.Link.TopDownDiving || s.Memory.ReadWramByte(slot + 2) != subId,
+                    $"{source} expected a rearmed surface entrance, got {s.Rooms.ActiveGroup}:{s.RoomId:x2} {s.Link.Position}.");
+            }
+            return;
+        }
         FailIf(s.Rooms.ActiveGroup != 5 || s.RoomId != 0x12 || s.Link.Position != new Vector2(0x98, 0x28),
             $"Expected $5:12/$29 after fade, got {s.Rooms.ActiveGroup}:{s.RoomId:x2} {s.Link.Position}.");
         rom.ClearSounds();

@@ -14,7 +14,7 @@
 | Inventory | R | P | M | D | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Interaction IDs `$00-$e7` | 68 | 78 | 79 | 7 | 232 |
-| Expanded placed interaction contexts | 467 | 4 | 564 | 0 | 1035 |
+| Expanded placed interaction contexts | 472 | 4 | 559 | 0 | 1035 |
 
 | Source placement inventory | Count |
 | --- | ---: |
@@ -62,7 +62,7 @@
 | `$1c` | [faroresMemory](../../external/oracles-disasm/object_code/common/interactions/faroresMemory.s) | `$00` | — | — | 0 | M | — |
 | `$1d` | [rupeeRoomRupees](../../external/oracles-disasm/object_code/seasons/interactions/rupeeRoomRupees.s) | `$00-$01` | — | — | 0 | P | Snake's Remains rupee grid `$00` |
 | `$1e` | [doorController](../../external/oracles-disasm/object_code/common/interactions/doorController.s) | `$04-$0b, $10, $12, $14-$15` | `$14` | `$13` | 5 | P | Dungeon-key doors, shutters in Hero’s Cave and Dungeons 1–3, and Gnarled Root minecart doors |
-| `$1f` | [specialWarp](../../external/oracles-disasm/object_code/seasons/interactions/specialWarp.s) | `$00, $02-$0d` | — | — | 0 | P | Holly’s chimney `$00` and Sunken City dive `$0d` |
+| `$1f` | [specialWarp](../../external/oracles-disasm/object_code/seasons/interactions/specialWarp.s) | `$00, $02-$0d` | — | — | 0 | P | Holly’s chimney `$00` and dive warps `$08–$0d`. Missing `$02–$07`. |
 | `$20` | [dungeonScript](../../external/oracles-disasm/object_code/seasons/interactions/dungeonScript.s) | `$00-$0e` | — | — | 0 | P | Hero’s Cave and Gnarled Root key chests, Snake’s Remains timed key chest, Dungeon 1–3 boss and miniboss rewards, Poison Moth’s Lair scripts `$00–$04` |
 | `$21` | [gnarledKeyhole](../../external/oracles-disasm/object_code/seasons/interactions/gnarledKeyhole.s) | `$00` | — | — | 0 | R | Gnarled Root entrance and rising stones |
 | `$22` | [makuCutscenes](../../external/oracles-disasm/object_code/seasons/interactions/makuCutscenes.s) | `$00-$08, $0a` | — | — | 1 | P | Sword gate `$0a` and remote Maku after the first three Essences |
@@ -280,7 +280,7 @@
 | `0:15` | [M] `$dc:$0e/v$00` miscPuzzles |
 | `0:17` | [M] `$dc:$0e/v$00` miscPuzzles |
 | `0:1a` | [M] `$6b:$05/v$00` miscellaneous1<br>[M] `$d0:$06/v$00` companionTutorial |
-| `0:1d` | [M] `$22:$03/v$00` makuCutscenes<br>[M] `$1f:$0a/v$00` specialWarp |
+| `0:1d` | [M] `$22:$03/v$00` makuCutscenes<br>[R] `$1f:$0a/v$00` specialWarp |
 | `0:1e` | [R] `$e1:$00/v$00` portalSpawner |
 | `0:1f` | [R] `$b6:$00/v$00` gashaSpot<br>[M] `$8c:$01/v$00` flyingRooster |
 | `0:22` | [R] `$b6:$01/v$00` gashaSpot |
@@ -298,13 +298,13 @@
 | `0:33` | [M] `$6b:$1e/v$00` miscellaneous1 |
 | `0:38` | [R] `$b6:$02/v$00` gashaSpot |
 | `0:3b` | [R] `$b6:$03/v$00` gashaSpot |
-| `0:3d` | [M] `$1f:$08/v$00` specialWarp |
+| `0:3d` | [R] `$1f:$08/v$00` specialWarp |
 | `0:3f` | [R] `$b6:$05/v$00` gashaSpot |
 | `0:42` | [M] `$6b:$07/v$00` miscellaneous1<br>[M] `$6b:$07/v$00` miscellaneous1 |
 | `0:44` | [R] `$98:$03/v$00` woodenTunnel<br>[R] `$b6:$04/v$00` gashaSpot |
 | `0:45` | [R] `$98:$02/v$00` woodenTunnel |
 | `0:4b` | [R] `$74:$0c/v$00` Moblin’s Keep flag |
-| `0:4d` | [R] `$36:$81/v$00` miscNpcs<br>[R] `$36:$82/v$00` miscNpcs<br>[R] `$36:$84/v$00` miscNpcs<br>[M] `$1f:$09/v$00` specialWarp |
+| `0:4d` | [R] `$36:$81/v$00` miscNpcs<br>[R] `$36:$82/v$00` miscNpcs<br>[R] `$36:$84/v$00` miscNpcs<br>[R] `$1f:$09/v$00` specialWarp |
 | `0:4e` | [R] `$d0:$03/v$00` companionTutorial |
 | `0:4f` | [R] `$d0:$03/v$00` companionTutorial |
 | `0:52` | [M] `$6b:$06/v$00` miscellaneous1 |
@@ -662,8 +662,8 @@
 | `4:e8` | [M] `$10:$00/v$00` farore<br>[M] `$1c:$00/v$00` faroresMemory |
 | `4:ef` | [M] `$55:$00/v$00` subrosianAtD8<br>[M] `$55:$01/v$00` subrosianAtD8 |
 | `4:f0` | [M] `$cc:$00/v$00` goldenCaveSubrosian |
-| `4:f4` | [M] `$1f:$0b/v$00` specialWarp |
-| `4:f5` | [M] `$1f:$0c/v$00` specialWarp |
+| `4:f4` | [R] `$1f:$0b/v$00` specialWarp |
+| `4:f5` | [R] `$1f:$0c/v$00` specialWarp |
 | `4:f8` | [M] `$5b:$80/v$00` lostWoodsDekuScrub |
 | `4:fa` | [M] `$90:$04/v$00` jewelHelper |
 | `4:fb` | [M] `$90:$05/v$00` jewelHelper |
@@ -838,6 +838,7 @@
 
 | Scope | Verification status |
 | --- | --- |
+| `$0:$1d`, `$0:$3d`, `$0:$4d`, `$4:$f4` and `$4:$f5` | `ValidateSeasonsUnderwaterPassagesRom` stages Flippers and water positions, then compares dive input, slot deletion, all five warp bytes, the fade and swimming in group `$7`. At `$7:$e1` it compares the upward exit timing and checks that the port reloads `$0:$4d` with the entrance armed. The unbound `$22:$03` in `$1d` shifts the port’s dive slot. Destination enemies `$2c` remain unbound. |
 | `$0:$4b` | `ValidateSharedMoblinFlagRom` compares flag pixels, timing, priority and the destruction check against both ROMs. Seasons also covers palette header `$57` and scrolling between `$4b` and `$4c`. |
 | `$0:$4e` and `$0:$4f` | `ValidateSeasonsWaterfallTutorialRom` stages mounted Dimitri below each waterfall and compares `TX_2122`, the voice cue, upward movement, completion and repeat entry against the ROM. It stages companion slot values in `$4f` for the water and identity checks. |
 | `$0:$5c` | `ValidateSeasonsMoblinKeepEntranceRom` checks entry conditions, the Great Moblin’s sprite, a full interaction pool and linked and unlinked toll dialogue on first and repeat visits. `ValidateSeasonsRickyNorthRom` checks riding south from `$4c` and `$5c` and returning north after the toll. |

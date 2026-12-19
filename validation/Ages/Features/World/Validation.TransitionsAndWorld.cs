@@ -383,10 +383,10 @@ public sealed partial class ValidationRoot
         StepGameplayUpdates(11, Vector2.Zero, afterUpdate: () => rom.UpdateLinkItems(++update, 0, interactions: true));
 
         // stage competing grab and death bytes at the interaction pass while submerged.
-        rom.UpdateLinkItems(12, 2);
+        rom.UpdateLinkItems(++update, 2);
         _runtimeState.SetField("wLinkGrabState", 0x83);
         rom[0xcc5a] = 0x83;
-        rom.AdvanceInteractions(12);
+        rom.AdvanceInteractions(update);
         StepGameplayUpdates(1, Vector2.Zero, held: ["item"]);
         FailIf(!_player.TopDownDiving || IsTransitioning || rom[0xcc4b] != 0 || rom[0xd240] == 0,
             "Ages $1f:$00 must remain armed during grab $83.");
@@ -394,17 +394,42 @@ public sealed partial class ValidationRoot
         rom[0xcc5a] = 0x41;
         _runtimeState.SetField("wLinkDeathTrigger", 1);
         rom[0xcdd5] = 1;
-        rom.AdvanceInteractions(13);
+        rom.AdvanceInteractions(++update);
         FailIf(CheckTileWarp(_player) || rom[0xcc4b] != 0 || rom[0xd240] == 0,
             "Ages $1f:$00 must wait for the death trigger to clear.");
         _runtimeState.SetField("wLinkDeathTrigger", 0);
         rom[0xcdd5] = 0;
-        rom.AdvanceInteractions(14);
+        rom.AdvanceInteractions(++update);
         CheckTileWarp(_player);
         _runtimeState.SetField("wLinkGrabState", 0);
         FailIf(!IsTransitioning || rom[0xcc47] != 0x87 || rom[0xcc48] != 0x05 || rom[0xcc49] != 1 ||
             rom[0xcc4a] != 3 || rom[0xcc4b] != 3 || rom[0xd240] != 0,
             $"Ages $5:cc/$12 left edge must trigger $7:05/$03 with grab $41, Link={rom[0xd00d]},{rom[0xd00b]}, swim=${rom[0xcc5d]:x2}, warp=${rom[0xcc4b]:x2}.");
+        rom[0xcc5a] = 0;
+        rom.ApplyRequestedWarp();
+        StepGameplayUpdates(32, Vector2.Zero, afterUpdate: () =>
+        {
+            update++;
+            rom.AdvancePaletteThread();
+            rom.UpdateFadeOutWarp();
+            FailIf(_rooms.ActiveGroup != rom[0xcc2d] || _currentRoom.Id != rom[0xcc30],
+                $"Ages $5:cc fade room {_rooms.ActiveGroup}:{_currentRoom.Id:x2} vs {rom[0xcc2d]}:{rom[0xcc30]:x2}.");
+        });
+        StepGameplayUpdates(60, Vector2.Down, afterUpdate: () =>
+        {
+            rom.AdvancePaletteThread();
+            rom.UpdateLinkItems(++update, 0x80, interactions: true);
+            rom.AdvanceScreenBoundary();
+            rom.CheckTileWarps();
+            Vector2 expected = new Vector2(rom.Word(0xd00c), rom.Word(0xd00a)) / 256;
+            FailIf(_player.PrecisePosition != expected || IsTransitioning != (rom[0xc4ab] != 0) ||
+                _player.SideScrollSwimmingState != rom[0xcc5d] ||
+                _player.SideScrollSwimming && (_player.SideScrollAngle != rom[0xd009] || _player.SideScrollSpeedRaw != rom[0xd010]),
+                $"Ages $7:05 dive update {update} Link {_player.PrecisePosition}/{expected}, angle {_player.SideScrollAngle}/{rom[0xd009]}, " +
+                $"swim {_player.SideScrollSwimmingState}/{rom[0xcc5d]}, fade {IsTransitioning}/{rom[0xc4ab]}.");
+        });
+        FailIf(IsTransitioning || !_player.SideScrollSwimming || _player.Position.Y <= 8,
+            "Ages $7:05 must let Link swim down after the initial upward drift.");
     }
 
     private void ValidateHouseWarp()

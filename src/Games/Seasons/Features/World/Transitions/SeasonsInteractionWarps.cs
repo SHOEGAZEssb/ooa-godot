@@ -4,16 +4,19 @@ namespace Oracles;
 internal static class SeasonsInteractionWarps
 {
     private const int DirectRoom = 0x80, KeepSeason = 0x40, GroupMask = 7, FadeRequest = 3;
-    private static readonly GeneratedTable Destinations = GeneratedTable.Load(
+    private static readonly Dictionary<(int Id, int SubId), GeneratedTableRow> Destinations = GeneratedTable.Load(
         SeasonsGameContent.AssetRoot + "objects/interaction_warps.tsv",
         new("Seasons interaction warps", GeneratedTableKeySemantics.Unique,
             ["id", "subid", "dest-group", "dest-room", "transition", "position", "warp-transition-2", "source"],
-            ["id", "subid"], headerRequired: true));
+            ["id", "subid"], headerRequired: true)).Rows.ToDictionary(row => (row.HexByte(0), row.HexByte(1)));
+
+    internal static bool HasDestination(NativeObjectInstruction source) =>
+        Destinations.ContainsKey((source.Id, source.SubId));
 
     internal static Warp Create(NativeObjectInstruction source, OracleRoomData room, Vector2 position)
     {
-        var row = Destinations.Rows.SingleOrDefault(r => r.HexByte(0) == source.Id && r.HexByte(1) == source.SubId)
-            ?? throw new InvalidOperationException($"{source.Source}: missing warp for ${source.Id:x2}:${source.SubId:x2}.");
+        if (!Destinations.TryGetValue((source.Id, source.SubId), out var row))
+            throw new InvalidOperationException($"{source.Source}: missing warp for ${source.Id:x2}:${source.SubId:x2}.");
         int group = row.HexByte(2), transition = row.HexByte(4);
         if ((group & ~(GroupMask | KeepSeason)) != DirectRoom)
             throw row.Invalid(2, "a direct wWarpDestGroup with a valid group");

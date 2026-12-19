@@ -704,9 +704,9 @@ public partial class Player : Node2D
 	internal bool ScreenTransitionTerrainMotion => _screenTransitionTerrainMotion;
 	internal bool IsMovingTowardScreenEdge(Vector2I direction)
 	{
-		// the rider can skip normal Link movement. convertLinkAngleToDirectionButtons
-		// still reads the direction published before the companion update.
-		int angle = _companionRideControlled
+		// convertLinkAngleToDirectionButtons reads input even when a rider skips
+		// Link movement or a swimmer's velocity still points the other way.
+		int angle = _companionRideControlled || SideScrollSwimming
 			? _inventory.RuntimeState.ReadField("wLinkAngle")
 			: _world.SideScrolling
 				? _sideScrollAngle
@@ -1320,7 +1320,12 @@ public partial class Player : Node2D
 	public void FinishRoomWarpTransition(Vector2 position, bool resetMovementAngle = false)
 	{
 		WarpTo(position);
-		if (resetMovementAngle) _topDownMovementAngle = ObjectAngle.Up; // clearScreenVariablesAndWramBank1.
+		// clearScreenVariablesAndWramBank1 clears angle. Standing arrivals set only direction.
+		if (resetMovementAngle)
+		{
+			if (_world.SideScrolling) _sideScrollAngle = ObjectAngle.Up;
+			else _topDownMovementAngle = ObjectAngle.Up;
+		}
 		_walking = false;
 		QueueRedraw();
 	}

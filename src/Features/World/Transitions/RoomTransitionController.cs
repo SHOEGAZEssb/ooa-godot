@@ -657,18 +657,19 @@ public class RoomTransitionController : IDisposable
 		OracleRoomData room = _rooms.CurrentRoom;
 		Vector2 pixel = OracleObjectMath.ToPixelPosition(
 			_entities.PlayerScreenTransitionOwner?.ScreenTransitionPosition ?? player.PrecisePosition);
-		Vector2I vertical = pixel.Y <= 6 ? Vector2I.Up
+		// Swimming inertia can clamp Link against the entrance while he swims
+		// away. findScreenEdgeWarpSource uses the accepted boundary request.
+		Vector2I direction = RoomExitPending ? _screenBoundary.PendingDirection : Vector2I.Zero;
+		Vector2I vertical = player.SideScrollSwimming ? direction
+			: pixel.Y <= 6 ? Vector2I.Up
 			: pixel.Y >= room.Height - 7 ? Vector2I.Down : Vector2I.Zero;
-		// cutscene01 checks edge warps after updateAllObjects' boundary pass,
-		// but before consuming getNextActiveRoom's retained direction.
-		if (!AllScreenTransitionsDisabledSource() && vertical != Vector2I.Zero &&
+		if (!AllScreenTransitionsDisabledSource() && vertical.Y != 0 &&
 			TrySelectScreenEdgeWarp(room, vertical, pixel, out Warp warp))
 		{
 			_screenBoundary.ClearDelay();
 			ApplyWarp(player, warp);
 			return;
 		}
-		Vector2I direction = RoomExitPending ? _screenBoundary.PendingDirection : Vector2I.Zero;
 		if (direction == Vector2I.Zero ||
 			!TryGetScreenTransitionDestination(direction, out int targetId) ||
 			!_rooms.HasRoom(_rooms.ActiveGroup, targetId))
@@ -1447,7 +1448,8 @@ public class RoomTransitionController : IDisposable
 		_player.FinishRoomWarpTransition(_destinationWalk ? _warpWalkEnd :
 			_roomPackArrival is not null ? _player.PrecisePosition : _player.Position,
 			resetMovementAngle: !ExtendedSequenceActive && !_destinationWalk && _roomPackArrival is null &&
-				_pendingWarp.DestinationTransition is WarpDestinationTransition.Basic or WarpDestinationTransition.Fall);
+				(_pendingWarp.DestinationTransition is WarpDestinationTransition.Basic or WarpDestinationTransition.Fall ||
+				 _player.World.SideScrolling && _pendingWarp.DestinationTransition == WarpDestinationTransition.SetRespawn));
 		if (_warps.HandlerFor(_pendingWarp.DestinationTransition) is not (WarpTransitionHandler.SetRespawn or WarpTransitionHandler.Shifted))
 			_deathRespawnPoints.RecordWarpDestination(_pendingWarp.DestinationTransition);
 		OnWarpFinished();

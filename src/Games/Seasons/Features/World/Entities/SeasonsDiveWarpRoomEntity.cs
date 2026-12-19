@@ -1,11 +1,10 @@
 namespace Oracles;
 
-// specialWarp_subidD writes a fixed falling destination outside table_52a4.
+// specialWarp_subid8 through D share the dive check and differ only in destination data.
 internal sealed class SeasonsDiveWarpRoomEntity(OracleRuntimeState memory, OracleRoomData room,
     NativeObjectInstruction source, Action<Warp> requestWarp) : INativeInteractionRoomEntity,
     IFixedRoomEntity, IRoomEntityLifetime, IScreenTransitionPreloadRoomEntity
 {
-    internal const int SubId = 0x0d;
     private const int RadiusPixels = 2;
     private NativeInteractionState _state = null!;
     public bool Finished { get; private set; }
