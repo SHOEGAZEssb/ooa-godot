@@ -122,6 +122,8 @@ eligibility remains separate, so this does not unfreeze initialized ordinary
 NPCs that the native object dispatcher still skips.
 
 `settileat` ($e7) reads a packed position and tile index from the script.
+`settilehere` ($e8) reads only the tile index and uses the script owner's
+current packed position. Both commands use the same queued write.
 An accepted write updates layout and collision immediately, notifies the
 room once and queues the graphics update. A full queue leaves the room
 unchanged. Both outcomes continue dispatch in the same update.

@@ -94,6 +94,7 @@ internal abstract class CutsceneCommandHost : ICutsceneCommandHost
         throw UnsupportedCommand($"write '{binding}'=${value:x2}");
     protected virtual (RoomSession Rooms, RoomEntityManager Entities) ScriptTileRoom =>
         throw UnsupportedCommand("set a room tile");
+    public virtual byte ScriptTilePosition => throw UnsupportedCommand("read the script owner's tile position");
 
     public bool TrySetScriptTile(byte position, byte tile)
     {

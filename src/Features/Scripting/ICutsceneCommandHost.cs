@@ -55,6 +55,8 @@ internal interface ICutsceneCommandHost
     void SetMusic(int music);
     void SetGlobalFlag(int flag);
     void OrRoomFlag(int flag);
+    /// <summary>The script owner's packed room position when settilehere executes.</summary>
+    byte ScriptTilePosition { get; }
     /// <summary>Publishes the room change only when the tile queue accepts the write.</summary>
     bool TrySetScriptTile(byte position, byte tile);
     void RunNativeHandler(string handler);

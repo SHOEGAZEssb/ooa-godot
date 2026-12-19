@@ -233,6 +233,8 @@ internal static class CutsceneCommandCatalog
                 source, Hex(path, physicalLine, "arg0", arg0)),
             "settileat" => new CutsceneSetTileAtCommand(
                 source, (byte)Hex(path, physicalLine, "arg0", arg0), (byte)Hex(path, physicalLine, "arg1", arg1)),
+            "settilehere" => new CutsceneSetTileHereCommand(
+                source, (byte)Hex(path, physicalLine, "arg0", arg0)),
             "orroomflag" => new CutsceneOrRoomFlagCommand(
                 source, Hex(path, physicalLine, "arg0", arg0)),
             "orroomflagcontinue" => new CutsceneOrRoomFlagContinueCommand(
@@ -703,6 +705,9 @@ internal sealed record CutsceneOrRoomFlagContinueCommand(
     : CutsceneCommand(Source);
 
 internal sealed record CutsceneSetTileAtCommand(CutsceneCommandSource Source, byte Position, byte Tile)
+    : CutsceneCommand(Source);
+
+internal sealed record CutsceneSetTileHereCommand(CutsceneCommandSource Source, byte Tile)
     : CutsceneCommand(Source);
 
 internal sealed record CutsceneOrRoomFlagCommand(

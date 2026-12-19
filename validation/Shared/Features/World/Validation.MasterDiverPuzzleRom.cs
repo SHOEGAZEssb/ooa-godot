@@ -8,9 +8,12 @@ public sealed partial class ValidationRoot
         foreach (var (solve, full) in new[] { (false, false), (true, false), (true, true) })
             WithGameplayCheckpoint(OracleGame.Seasons, (root, batched) =>
                 CompareStatueSpin(root, batched, OracleGame.Seasons, solve, full));
+        WithGameplayCheckpoint(OracleGame.Seasons, (root, batched) =>
+            CompareStatueSpin(root, batched, OracleGame.Seasons, solve: true, fullQueue: true));
     }
 
-    private static void CompareStatueSpin(FrontendValidationRoot root, bool batched, OracleGame game, bool solve, bool full = false)
+    private static void CompareStatueSpin(FrontendValidationRoot root, bool batched, OracleGame game, bool solve,
+        bool full = false, bool fullQueue = false)
     {
         bool seasons = game == OracleGame.Seasons;
         var app = new ApplicationValidationFixture(root);
@@ -68,12 +71,14 @@ public sealed partial class ValidationRoot
         root._sound.ClearPlayRequestAudit();
         rom.ClearSounds();
         int tick = 0, hits = 0;
+        var refreshes = new List<byte>();
+        void Refresh() => refreshes.Add(room.Layout[0x2a]);
         bool spun = false, puffSeen = false;
         void Step(int count, bool attack = false, bool press = false) => app.Step(count, Vector2.Zero,
             held: attack ? ["attack"] : [], pressed: press ? ["attack"] : [], batched: batched, afterUpdate: () =>
         {
             rom.UpdateLinkItems(++tick, attack ? 1 : 0, interactions: seasons);
-            string context = $"{game} statue spin solve={solve} full={full} update {tick} {link.SwordState}";
+            string context = $"{game} statue spin solve={solve} full={full} fullQueue={fullQueue} update {tick} {link.SwordState}";
             spun |= rom[0xcc63] == 2;
             foreach (string field in new[] { "wcc63", "wccaf", "wccb0", "wDisabledObjects", "wMenuDisabled" })
             {
@@ -84,7 +89,20 @@ public sealed partial class ValidationRoot
             foreach (int address in new[] { 0xd341, 0xd342, 0xd344, 0xd370, 0xd371, 0xd372, 0xd373, 0xd374, 0xd375 })
                 FailIf(memory.ReadWramByte(address) != rom[address],
                     $"{context} ${address:x4} ${memory.ReadWramByte(address):x2}/${rom[address]:x2}.");
+            bool fourthHit = hits < 4 && rom[0xd373] != 0;
             hits = Math.Max(hits, Enumerable.Range(0, 4).Count(i => rom[0xd370 + i] != 0));
+            rom.AdvanceChangedTiles();
+            int queued = (rom[0xccf6] - rom[0xccf5]) & 31;
+            FailIf(rooms.PendingTileGraphics != queued || refreshes.Count != (rom[0xcf2a] == 0x53 ? 1 : 0) ||
+                refreshes.Count == 1 && refreshes[0] != 0x53,
+                $"{context} pending tiles {rooms.PendingTileGraphics}/{queued}, stair notifications {refreshes.Count}.");
+            // playsound yields on the fourth hit. Fill the queue before settilehere runs next update.
+            if (fullQueue && fourthHit)
+                for (int i = queued; i < 31; i++)
+                {
+                    FailIf(!rooms.TrySetTile(0x43, 0xa0), $"{context} could not stage tile queue entry {i}.");
+                    rom.SetTile(0x43, 0xa0);
+                }
             FailIf(room.Layout[0x2a] != rom[0xcf2a] || rooms.SaveData.GetRoomFlags(5, 0xbc) != rom[0xcabc] ||
                 room.GetTerrainInfo(new(168, 40)).Collision != rom[0xce2a],
                 $"{context} stairs ${room.Layout[0x2a]:x2}/${rom[0xcf2a]:x2}, flags ${rooms.SaveData.GetRoomFlags(5, 0xbc):x2}/${rom[0xcabc]:x2}.");
@@ -118,18 +136,23 @@ public sealed partial class ValidationRoot
                 rom[page + 0x42] = rom[page + 0x44] = 1;
             }
         }
-        Step(1, true, true);
-        Step(65, true);
-        Step(50);
+        session.Entities.RoomTileChanged += Refresh;
+        try
+        {
+            Step(1, true, true);
+            Step(65, true);
+            Step(50);
+        }
+        finally { session.Entities.RoomTileChanged -= Refresh; }
         FailIf(!spun, $"{game} sword never entered the spin state.");
         if (!seasons) return;
-        FailIf(hits != (solve ? 4 : 2) || room.Layout[0x2a] != (solve ? 0x53 : 0xb1) ||
+        FailIf(hits != (solve ? 4 : 2) || room.Layout[0x2a] != (solve && !fullQueue ? 0x53 : 0xb1) ||
             puffSeen != (solve && !full) || rom[0xd344] != (solve ? 0 : 1) || rom[0xd370] != 0 ||
             (rom[0xcabc] & 0x60) != (solve ? 0x40 : 0) || rom[0xcc8a] != 0,
-            $"$5:bc solve={solve} full={full}, {hits} hits, stairs ${room.Layout[0x2a]:x2}, puff={puffSeen}, " +
+            $"$5:bc solve={solve} full={full} fullQueue={fullQueue}, {hits} hits, stairs ${room.Layout[0x2a]:x2}, puff={puffSeen}, " +
             $"state {rom[0xd344]}, first hit ${rom[0xd370]:x2}, flags ${rom[0xcabc]:x2}, mask ${rom[0xcc8a]:x2}.");
         CheckStairPixels(room, rom[0xcf2a]);
-        if (!solve || full) return;
+        if (!solve || full || fullQueue) return;
 
         // Re-enter before and after collection. Only the item flag installs permanent stairs.
         foreach (bool collected in new[] { false, true })

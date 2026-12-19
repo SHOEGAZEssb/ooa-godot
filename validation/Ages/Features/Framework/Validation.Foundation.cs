@@ -385,8 +385,9 @@ public sealed partial class ValidationRoot
         IReadOnlyList<CutsceneCommandSchemaEntry> entries =
             CutsceneCommandSchema.Entries;
         FailIf(
-            entries.Count != 63 ||
+            entries.Count != 64 ||
             entries.Count(entry => entry.CommandType == typeof(CutsceneSetTileAtCommand)) != 1 ||
+            entries.Count(entry => entry.CommandType == typeof(CutsceneSetTileHereCommand)) != 1 ||
             entries.Count(entry => entry.CommandType == typeof(CutsceneGetRandomBitsCommand)) != 1 ||
             entries.Count(entry => entry.CommandType == typeof(CutsceneEnterGenericNpcCommand)) != 1 ||
             entries.Select(entry => entry.CommandType)
@@ -399,7 +400,7 @@ public sealed partial class ValidationRoot
             entries.Count(entry =>
                 entry.CommandType == typeof(CutsceneCheckTextCommand)) != 1,
             "The cutscene command schema no longer declares exactly one entry " +
-            "for each of the 63 typed command records.");
+            "for each of the 64 typed command records.");
         FailIf(!CutsceneFieldShape.IsValid("hex-byte", "ff") || CutsceneFieldShape.IsValid("hex-byte", "100"),
             "The script tile position and index must each fit one byte.");
 

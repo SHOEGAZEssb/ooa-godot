@@ -80,16 +80,15 @@ internal sealed class SeasonsMasterDiverPuzzle(SeasonsGameplaySession session, N
     }
 
     public override bool DialogueOpen => session.Dialogue.IsOpen;
+    protected override (RoomSession Rooms, RoomEntityManager Entities) ScriptTileRoom => (session.Rooms, session.Entities);
+    public override byte ScriptTilePosition => (byte)room.GetPackedPosition(_slot.Position);
     public override void SetInputEnabled(bool enabled) => _input.SetEnabled(session.Link, enabled);
     public override void PlaySound(int sound) => session.Sound.PlayNativeSound(sound);
     public override void OrRoomFlag(int flag) => session.Save.SetRoomFlag(room.Group, room.Id, checked((byte)flag));
     public override void ScriptEnded() => Finished = true;
     public override void RunNativeHandler(string handler)
     {
-        const string tileWrite = "settilehere ";
-        if (handler.StartsWith(tileWrite, StringComparison.Ordinal))
-            session.Rooms.TrySetTile((byte)room.GetPackedPosition(_slot.Position), Convert.ToByte(handler[tileWrite.Length..], 16));
-        else if (handler == "CreatePuff") session.Entities.TryCreatePuzzlePuff(_slot.Position);
+        if (handler == "CreatePuff") session.Entities.TryCreatePuzzlePuff(_slot.Position);
         else throw UnsupportedCommand(handler);
     }
 }

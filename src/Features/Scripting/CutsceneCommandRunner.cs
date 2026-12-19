@@ -693,10 +693,10 @@ internal sealed class CutsceneCommandRunner(ICutsceneCommandHost host, NativeInt
                 return CommandResult.Continue;
 
             case CutsceneSetTileAtCommand tile:
-                // scriptCmd_setTile ($e7) sets carry even when setTile refuses a full queue.
-                bool accepted = host.TrySetScriptTile(tile.Position, tile.Tile);
-                Observe(command, accepted ? "SetTile" : "TileQueueFull", value: tile.Tile);
-                return CommandResult.Continue;
+                return SetTile(command, tile.Position, tile.Tile);
+
+            case CutsceneSetTileHereCommand tile:
+                return SetTile(command, host.ScriptTilePosition, tile.Tile);
 
             case CutsceneOrRoomFlagCommand flag:
                 host.OrRoomFlag(flag.Flag);
@@ -747,6 +747,14 @@ internal sealed class CutsceneCommandRunner(ICutsceneCommandHost host, NativeInt
                 throw new InvalidOperationException(
                     $"Unsupported cutscene command {command.GetType().Name} at {command.Source}.");
         }
+    }
+
+    private CommandResult SetTile(CutsceneCommand command, byte position, byte tile)
+    {
+        // scriptCmd_setTileHere ($e8) joins $e7 after objectGetShortPosition. Both set carry on refusal.
+        bool accepted = host.TrySetScriptTile(position, tile);
+        Observe(command, accepted ? "SetTile" : "TileQueueFull", value: tile);
+        return CommandResult.Continue;
     }
 
     private void SetCounter(int value)
