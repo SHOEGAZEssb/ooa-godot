@@ -1,0 +1,16 @@
+[gd_scene format=3]
+
+[ext_resource type="Shader" path="res://src/Features/Graphics/screen_filter.gdshader" id="1_filter"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_display"]
+resource_local_to_scene = true
+shader = ExtResource("1_filter")
+
+[node name="ScreenFilter" type="CanvasLayer"]
+layer = 12
+
+[node name="Panel" type="ColorRect" parent="."]
+material = SubResource("ShaderMaterial_display")
+offset_right = 160.0
+offset_bottom = 144.0
+mouse_filter = 2

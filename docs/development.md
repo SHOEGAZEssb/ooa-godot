@@ -256,6 +256,11 @@ without a custom deadline. Validation and export logs are retained as CI artifac
 | Select / map | M or Tab | Back |
 | Save & Quit | Start + Select | Start + Back |
 
+In **Save & Quit → Options → Shader**, press Left or Right to preview
+`NONE` (default), `GBC` (Game Boy Color), `LCD` (RGB pixel grid) or
+`GB` (four green shades). A and Start also cycle forward. B returns to the
+save menu. Both games remember the choice independently of game saves.
+
 Development-only controls:
 
 | Key | Action |

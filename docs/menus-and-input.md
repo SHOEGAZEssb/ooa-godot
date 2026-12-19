@@ -329,9 +329,12 @@ secrets initialize the selected file before returning to file selection.
 The save screen's experimental Options entry is a port extension. Noclip uses
 the F2 owner; room-overlay visibility edits the pause lease's restoration state.
 These options do not write save bytes. Game over retains its original actions.
-Room-overlay visibility and HUD placement persist separately in
-`user://presentation.cfg` as soon as their options change. Missing preferences
-default to a visible room overlay and a top HUD. Bottom placement
+Room-overlay visibility, HUD placement and the screen shader persist in
+`user://presentation.cfg` as soon as their options change. Both games share
+these settings. Missing preferences default to a hidden room overlay, a top HUD
+and no shader. The shader covers the native 160 by 144 display after the HUD,
+menus and fades are drawn. The launcher and boot screen stay unfiltered.
+Bottom placement
 moves the gameplay field, its dialogue, reveal, fade and debug overlays up by
 16 pixels without changing world coordinates or source camera state. Imported
 full-screen menus retain their original layout. Temporarily hiding or fading

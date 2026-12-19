@@ -7,17 +7,17 @@ public sealed partial class ValidationRoot
 {
     private async Task ValidateSaveMenuBackgroundIsolation()
     {
-        // pixel hashes captured before sharing resources: ordinary save,
-        // game over, then all eight port-options flag combinations. These
+        // ordinary save, game over, then the eight original options backgrounds
+        // with their three planks shifted up eight pixels for the shader row. These
         // guard the optimization's output; source strokes are checked by
         // ValidateSaveOptions independently of these cached textures.
         ulong[] expected =
         [
             0x5bfa0475a5a60480UL, 0xebe837cda9add896UL,
-            0x397cd55088151dadUL, 0xff4d7cca2e4c9048UL,
-            0x912a3bc97944feb1UL, 0x22b5ed1fd6e0d984UL,
-            0x393e9f6cd4438c68UL, 0x08669956644eff11UL,
-            0xd996185279c4571cUL, 0x38412527a7a8c0ddUL
+            0x8e4452e282382201UL, 0x2066037c5a45d6acUL,
+            0x99f5202cfe11db6dUL, 0x3682ba5b21f91240UL,
+            0x63bee2c41a04f0a8UL, 0x86e1d1a4a0df1d91UL,
+            0x242f14304b5e9514UL, 0xf8544efd4996b995UL
         ];
         var first = new SaveQuitScreen { AssetRoot = AgesGameContent.AssetRoot };
         var second = new SaveQuitScreen { AssetRoot = AgesGameContent.AssetRoot };
@@ -100,7 +100,7 @@ public sealed partial class ValidationRoot
             if (variant < 2) return;
             int flags = variant - 2;
             screen.OpenOptions();
-            screen.RefreshOptions((flags & 1) != 0, (flags & 2) != 0, (flags & 4) != 0);
+            screen.RefreshOptions(new((flags & 1) != 0, (flags & 2) != 0, (flags & 4) != 0, ScreenShader.None));
         }
 
         static Texture2D Background(SaveQuitScreen screen) =>

@@ -23,18 +23,16 @@ public sealed class InventoryMenuController : IOracleMenuLifecycleClient
     private bool _saveSelectionDelay;
     private bool _gameOver;
     private int _saveDelayElapsed;
-    private Func<int, bool>? _readOption;
-    private Action<int, bool>? _writeOption;
+    private Func<SaveOptions> _readOptions = null!;
+    private Action<SaveOption, int> _changeOption = null!;
 
-    internal void ConfigureOptions(Func<int, bool> read, Action<int, bool> write)
+    internal void ConfigureOptions(Func<SaveOptions> read, Action<SaveOption, int> change)
     {
-        _readOption = read;
-        _writeOption = write;
+        _readOptions = read;
+        _changeOption = change;
     }
 
-    private void RefreshOptions() => _saveScreen.RefreshOptions(
-        _readOption?.Invoke(0) ?? false, _readOption?.Invoke(1) ?? false,
-        _readOption?.Invoke(2) ?? false);
+    private void RefreshOptions() => _saveScreen.RefreshOptions(_readOptions());
 
     public bool IsActive => _lifecycle.IsOwnedBy(this);
     public bool IsOpen => _lifecycle.IsOpenFor(this) && !_saveSelectionDelay;
@@ -279,6 +277,13 @@ public sealed class InventoryMenuController : IOracleMenuLifecycleClient
             SelectSaveOption();
             return;
         }
+        if (_saveScreen.OptionsOpen && _saveScreen.SelectedOption == SaveOption.Shader)
+        {
+            int direction = (Input.IsActionJustPressed("move_right") ? 1 : 0) -
+                (Input.IsActionJustPressed("move_left") ? 1 : 0);
+            if (direction != 0)
+                ChangeOption(direction);
+        }
     }
 
     private void UpdateSaveSelectionDelay(double delta)
@@ -365,6 +370,13 @@ public sealed class InventoryMenuController : IOracleMenuLifecycleClient
         _lifecycle.BeginFadeInFromWhite(this);
     }
 
+    private void ChangeOption(int direction)
+    {
+        _changeOption(_saveScreen.SelectedOption, direction);
+        RefreshOptions();
+        _playSound(SoundId.SndSelectItem);
+    }
+
     internal void SelectSaveOption()
     {
         if (!_lifecycle.IsOpenFor(this) || _openMenu != OpenMenu.SaveQuit || _saveSelectionDelay)
@@ -376,11 +388,7 @@ public sealed class InventoryMenuController : IOracleMenuLifecycleClient
         }
         if (_saveScreen.OptionsOpen)
         {
-            int option = _saveScreen.OptionsCursor;
-            if (_readOption is not null && _writeOption is not null)
-                _writeOption(option, !_readOption(option));
-            RefreshOptions();
-            _playSound(SoundId.SndSelectItem);
+            ChangeOption(1);
             return;
         }
         if (!_gameOver && _saveScreen.Cursor == 3)

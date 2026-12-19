@@ -3,16 +3,19 @@ using static Oracles.OracleTileRenderer;
 
 namespace Oracles;
 
+internal enum SaveOption { Noclip, RoomId, Hud, Shader }
+internal enum ScreenShader { None, GameBoyColor, Lcd, GameBoy }
+internal readonly record struct SaveOptions(bool Noclip, bool Overlay, bool HudBottom, ScreenShader Shader);
+
 /// <summary>Original save actions with an experimental Options entry outside game over.</summary>
 public partial class SaveQuitScreen : Node2D
 {
     [Export] public string AssetRoot { get; set; } = string.Empty;
 
     private const int SaveErrorZIndex = 1;
-    // these ten finished backgrounds depend only on packaged graphics, maps,
-    // and palettes. Publish the complete set after staged preparation; never
-    // share cursor, options, error, or other live menu state.
-    private static readonly Dictionary<string, (Texture2D Standard, Texture2D GameOver, Texture2D[] Options)>
+    // share only immutable artwork. Keep the shader row separate from the
+    // eight combinations of boolean settings.
+    private static readonly Dictionary<string, (Texture2D Standard, Texture2D GameOver, Texture2D[] Options, Texture2D[] ShaderRows)>
         SharedBackgrounds = new(StringComparer.Ordinal);
     static SaveQuitScreen() => OracleGraphicsCache.RegisterApplicationCache(SharedBackgrounds.Clear);
     private Texture2D _standardBackground = null!;
@@ -23,10 +26,13 @@ public partial class SaveQuitScreen : Node2D
     private IReadOnlyDictionary<string, IReadOnlyList<MenuOamPart>> _fileOam = null!;
     private Label _saveError = null!;
     private int _delayCounter;
-    private readonly Texture2D[] _optionsBackgrounds = new Texture2D[8];
+    private Texture2D[] _optionsBackgrounds = null!;
+    private Texture2D[] _shaderRows = null!;
+    private ScreenShader _shader;
 
     public bool OptionsOpen { get; private set; }
     public int OptionsCursor { get; private set; }
+    internal SaveOption SelectedOption => (SaveOption)OptionsCursor;
 
     public int Cursor { get; private set; }
     public bool IsGameOver { get; private set; }
@@ -73,26 +79,30 @@ public partial class SaveQuitScreen : Node2D
         {
             _standardBackground = shared.Standard;
             _gameOverBackground = shared.GameOver;
-            shared.Options.CopyTo(_optionsBackgrounds, 0);
+            _optionsBackgrounds = shared.Options;
+            _shaderRows = shared.ShaderRows;
         }
         else
         {
-            using Texture2D template = new NativeMenuPresentation(AssetRoot).BuildBackground(gameOver: false);
+            var presentation = new NativeMenuPresentation(AssetRoot);
+            using Texture2D template = presentation.BuildBackground(gameOver: false);
             yield return false;
-            _gameOverBackground = new NativeMenuPresentation(AssetRoot).BuildBackground(gameOver: true);
+            _gameOverBackground = presentation.BuildBackground(gameOver: true);
             yield return false;
             using (Image original = template.GetImage())
             {
-                for (int i = 0; i < 8; i++)
+                _optionsBackgrounds = new Texture2D[8];
+                for (int i = 0; i < _optionsBackgrounds.Length; i++)
                 {
-                    _optionsBackgrounds[i] = new NativeMenuPresentation(AssetRoot).BuildOptions(
+                    _optionsBackgrounds[i] = presentation.BuildOptions(
                         original, (i & 1) != 0, (i & 2) != 0, (i & 4) != 0);
                     yield return false;
                 }
-                _standardBackground = new NativeMenuPresentation(AssetRoot).BuildSave(original);
+                _shaderRows = Enum.GetValues<ScreenShader>()
+                    .Select(shader => presentation.BuildShaderRow(original, shader)).ToArray();
+                _standardBackground = presentation.BuildSave(original);
             }
-            SharedBackgrounds[AssetRoot] = (_standardBackground, _gameOverBackground,
-                (Texture2D[])_optionsBackgrounds.Clone());
+            SharedBackgrounds[AssetRoot] = (_standardBackground, _gameOverBackground, _optionsBackgrounds, _shaderRows);
         }
         _background = _standardBackground;
         _saveError = new Label
@@ -138,7 +148,7 @@ public partial class SaveQuitScreen : Node2D
         if (OptionsOpen)
         {
             int option = OptionsCursor + Math.Sign(direction);
-            if (option is < 0 or > 2)
+            if (option is < 0 or > (int)SaveOption.Shader)
                 return false;
             OptionsCursor = option;
             QueueRedraw();
@@ -159,12 +169,13 @@ public partial class SaveQuitScreen : Node2D
         QueueRedraw();
     }
 
-    internal void RefreshOptions(bool noclip, bool overlay, bool hudBottom)
+    internal void RefreshOptions(SaveOptions options)
     {
-        Texture2D next = _optionsBackgrounds[(noclip ? 1 : 0) | (overlay ? 2 : 0) | (hudBottom ? 4 : 0)];
-        if (_background == next)
+        Texture2D next = _optionsBackgrounds[(options.Noclip ? 1 : 0) | (options.Overlay ? 2 : 0) | (options.HudBottom ? 4 : 0)];
+        if (_background == next && _shader == options.Shader)
             return;
         _background = next;
+        _shader = options.Shader;
         QueueRedraw();
     }
 
@@ -192,6 +203,8 @@ public partial class SaveQuitScreen : Node2D
         if (!Visible)
             return;
         DrawTexture(_background, Vector2.Zero);
+        if (OptionsOpen)
+            DrawTexture(_shaderRows[(int)_shader], new Vector2(0, NativeMenuPresentation.ShaderRowTop));
         FileMenuPresentation.DrawDecorations(
             this, _fileSprites, _spritePalette, _fileOam["decorations"]);
         if (!SaveErrorVisible && (DelayCounter & 0x04) == 0)
@@ -205,7 +218,7 @@ public partial class SaveQuitScreen : Node2D
                 acorn.Tile,
                 acorn.Attributes & 0x07,
                 FileMenuPresentation.OamScreenPosition(
-                    acorn, yOffset: OptionsOpen ? OptionsCursor * 24 : Cursor * 24 - (IsGameOver ? 0 : 8)),
+                    acorn, yOffset: (OptionsOpen ? OptionsCursor : Cursor) * 24 - (IsGameOver ? 0 : 8)),
                 (acorn.Attributes & 0x20) != 0,
                 (acorn.Attributes & 0x40) != 0,
                 _spritePalette,

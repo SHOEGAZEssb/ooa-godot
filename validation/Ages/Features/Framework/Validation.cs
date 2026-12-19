@@ -1947,6 +1947,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateInventoryFoundation);
         RunIsolatedValidation(ValidateInventoryByteOwnership, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSaveOptions);
+        RunIsolatedValidation(ValidateScreenShaders, requiresRom: true);
         RunIsolatedValidation(ValidateSaveMenuBackgroundIsolation);
         RunIsolatedValidation(ValidateInventoryIconFidelity);
         RunIsolatedValidation(ValidateRingFunctionality);

@@ -7,6 +7,7 @@ namespace Oracles;
 internal sealed class NativeMenuPresentation(string assetRoot)
 {
     private const int MapStride = 32;
+    internal const int ShaderRowTop = 120;
 
     internal Texture2D BuildBackground(bool gameOver)
     {
@@ -85,10 +86,25 @@ internal sealed class NativeMenuPresentation(string assetRoot)
     internal Texture2D BuildOptions(Image original, bool noclip, bool overlay, bool hudBottom)
     {
         using Image output = ClearOptions(original);
-        DrawChoice(output, original, noclip ? "NOCLIP: ON" : "NOCLIP: OFF", 56, left: 44);
-        DrawChoice(output, original, overlay ? "ROOM ID: ON" : "ROOM ID: OFF", 80, left: 44);
-        DrawChoice(output, original, hudBottom ? "HUD: BOTTOM" : "HUD: TOP", 104, left: 40);
+        DrawChoice(output, original, noclip ? "NOCLIP: ON" : "NOCLIP: OFF", 48, left: 44);
+        DrawChoice(output, original, overlay ? "ROOM ID: ON" : "ROOM ID: OFF", 72, left: 44);
+        DrawChoice(output, original, hudBottom ? "HUD: BOTTOM" : "HUD: TOP", 96, left: 40);
         return ImageTexture.CreateFromImage(output);
+    }
+
+    internal Texture2D BuildShaderRow(Image original, ScreenShader shader)
+    {
+        string value = shader switch
+        {
+            ScreenShader.None => "NONE",
+            ScreenShader.GameBoyColor => "GBC",
+            ScreenShader.Lcd => "LCD",
+            ScreenShader.GameBoy => "GB",
+            _ => throw new ArgumentOutOfRangeException(nameof(shader))
+        };
+        using Image panel = Image.CreateEmpty(160, 16, false, Image.Format.Rgba8);
+        DrawChoice(panel, original, $"SHADER:{value}", 0, left: 40);
+        return ImageTexture.CreateFromImage(panel);
     }
 
     internal Texture2D BuildSaveTransfer()
@@ -174,6 +190,8 @@ internal sealed class NativeMenuPresentation(string assetRoot)
                     if (letter == 'L') ink &= x < 2 || y >= 9;
                     if (letter == 'F') ink &= x < 2 || y < 9;
                     if (letter == 'D') ink |= x < 2;
+                    if (letter == 'A') ink = y < 2 ? x is > 0 and < 5 : x < 2 || x >= 4 || y is 5 or 6;
+                    if (letter == 'G') ink |= (y is 5 or 6 && x >= 3) || (y >= 6 && y < 9 && x >= 4);
                     if (letter == 'H') ink = x < 2 || x >= 4 || y is 4 or 5;
                     if (letter == 'U') ink = y < 9 ? x < 2 || x >= 4 : ink;
                     if (letter == 'B') ink = x < 2 || (y is 0 or 1 or 4 or 5 or 9 or 10 ? x < 5 : x >= 4);
@@ -195,9 +213,9 @@ internal sealed class NativeMenuPresentation(string assetRoot)
     private (string Sheet, int X, int Y, int Width, bool Header) Cell(char c) => c switch
     {
         ' ' or ':' => ("", 0, 0, 2, false),
-        'C' => ("gfx_savescreen", 18, 20, 6, false),
+        'C' or 'G' => ("gfx_savescreen", 18, 20, 6, false),
         'O' or 'D' or 'U' or 'B' => ("gfx_savescreen", 26, 20, 6, false),
-        'N' or 'H' or 'X' => ("gfx_savescreen", 34, 20, 6, false),
+        'N' or 'H' or 'X' or 'A' => ("gfx_savescreen", 34, 20, 6, false),
         'T' => ("gfx_savescreen", 42, 20, 6, false),
         'I' => ("gfx_savescreen", 50, 20, 2, false),
         'S' => ("gfx_savescreen", 106, 20, 6, false),

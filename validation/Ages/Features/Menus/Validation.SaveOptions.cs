@@ -67,11 +67,11 @@ public sealed partial class ValidationRoot
             ulong disabled = _saveQuitScreen.BackgroundPixelHash;
             using Image beforeToggle = SaveOptionsBackground();
             ValidateNativeOptionsS(beforeToggle, 100, 10);
-            FailIf(beforeToggle.GetPixel(70, 60) != Colors.Black ||
-                beforeToggle.GetPixel(73, 60) == Colors.Black ||
-                beforeToggle.GetPixel(75, 70) != Colors.Black ||
-                beforeToggle.GetPixel(111, 60) != Colors.Black ||
-                beforeToggle.GetPixel(111, 70) == Colors.Black,
+            FailIf(beforeToggle.GetPixel(70, 52) != Colors.Black ||
+                beforeToggle.GetPixel(73, 52) == Colors.Black ||
+                beforeToggle.GetPixel(75, 62) != Colors.Black ||
+                beforeToggle.GetPixel(111, 52) != Colors.Black ||
+                beforeToggle.GetPixel(111, 62) == Colors.Black,
                 "Noclip L and OFF F must preserve the native two-pixel stem and complete bar endpoints.");
             DumpSaveOptionsBackground("save-options-default");
             StepGameplayUpdates(3, Vector2.Left, held: ["attack"], pressed: ["attack"], batched: batched);
@@ -80,12 +80,12 @@ public sealed partial class ValidationRoot
                 for (int y = 0; y < 144; y++)
                 for (int x = 0; x < 160; x++)
                     if (beforeToggle.GetPixel(x, y) != afterToggle.GetPixel(x, y))
-                        FailIf(x < 96 || x >= 128 || y < 56 || y >= 72,
+                        FailIf(x < 96 || x >= 128 || y < 48 || y >= 64,
                             "Noclip ON/OFF must change only the value on its single selectable row.");
-                FailIf(afterToggle.GetPixel(89, 62) != Colors.Black ||
-                    afterToggle.GetPixel(90, 63) != Colors.Black ||
-                    afterToggle.GetPixel(89, 67) != Colors.Black ||
-                    afterToggle.GetPixel(94, 86) != Colors.Black,
+                FailIf(afterToggle.GetPixel(89, 54) != Colors.Black ||
+                    afterToggle.GetPixel(90, 55) != Colors.Black ||
+                    afterToggle.GetPixel(89, 59) != Colors.Black ||
+                    afterToggle.GetPixel(94, 78) != Colors.Black,
                     "The single-row NOCLIP and ROOM ID labels lost their colon dots.");
             }
             FailIf(!_debugCollision.CollisionsDisabled || _player.Position != position ||
@@ -104,8 +104,7 @@ public sealed partial class ValidationRoot
                 "Turning off the room overlay must edit the paused restoration state.");
             DumpSaveOptionsBackground("save-options-overlay-off");
             StepGameplayUpdates(1, Vector2.Zero, pressed: ["move_down"]);
-            FailIf(_saveQuitScreen.OptionsCursor != 2 || _saveQuitScreen.Move(1),
-                "Options must clamp at the third, HUD placement entry.");
+            FailIf(_saveQuitScreen.OptionsCursor != 2, "HUD placement must remain the third option.");
             ulong topHud = _saveQuitScreen.BackgroundPixelHash;
             StepGameplayUpdates(3, Vector2.Zero, pressed: ["attack"], batched: batched);
             FailIf(!_presentationSettings.HudBottom || _hud.Position.Y != 0 ||
@@ -193,27 +192,30 @@ public sealed partial class ValidationRoot
         {
             var settings = new PresentationSettings();
             settings.Load(path);
-            FailIf(settings.HudBottom || settings.RoomOverlayEnabled,
-                "Missing preferences must default to a top HUD and a hidden room overlay.");
+            FailIf(settings.HudBottom || settings.RoomOverlayEnabled || settings.Shader != ScreenShader.None,
+                "Missing preferences must default to a top HUD, hidden room overlay and no shader.");
             // existing installations only have the HUD setting.
             using (var legacy = new ConfigFile())
             {
                 legacy.SetValue("display", "hud_bottom", true);
                 FailIf(legacy.Save(path) != Error.Ok, "Could not create legacy presentation preferences.");
             }
+            settings.Shader = ScreenShader.GameBoy;
             settings.Load(path);
-            FailIf(!settings.HudBottom || settings.RoomOverlayEnabled,
-                "Legacy HUD preferences must retain their HUD placement and default to a hidden room overlay.");
+            FailIf(!settings.HudBottom || settings.RoomOverlayEnabled || settings.Shader != ScreenShader.None,
+                "Legacy HUD preferences must retain their HUD placement and default to no overlay or shader.");
             foreach (bool bottom in new[] { true, false })
             foreach (bool visible in new[] { false, true })
+            foreach (ScreenShader shader in Enum.GetValues<ScreenShader>())
             {
                 settings.HudBottom = bottom;
                 settings.RoomOverlayEnabled = visible;
+                settings.Shader = shader;
                 FailIf(settings.Save(path) != Error.Ok, "Presentation preferences could not be saved.");
                 var restored = new PresentationSettings();
                 restored.Load(path);
-                FailIf(restored.HudBottom != bottom || restored.RoomOverlayEnabled != visible,
-                    "HUD and room-overlay preferences did not survive a settings reload.");
+                FailIf(restored.HudBottom != bottom || restored.RoomOverlayEnabled != visible || restored.Shader != shader,
+                    $"Display preferences with shader {shader} did not survive a settings reload.");
             }
         }
         finally

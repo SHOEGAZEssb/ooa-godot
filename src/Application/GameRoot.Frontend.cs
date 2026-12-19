@@ -40,6 +40,7 @@ public partial class GameRoot
 
     private void StartFrontendController(bool startAtTitle)
     {
+        ApplyScreenShader();
         _frontendIntro = new FrontendIntroController(
             _frontendIntroScreen!,
             _mainMenuScreen!,

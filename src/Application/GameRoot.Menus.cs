@@ -20,27 +20,52 @@ public partial class GameRoot
         _releaseActiveGameplay = release;
         _restoreCheckpointGameplay = restore;
         _gameplayPause.SetRoomOverlayEnabled(_presentationSettings.RoomOverlayEnabled);
+        ApplyScreenShader();
         menus.Inventory.ConfigureOptions(
-            option => option switch
+            () => new(menus.Collision.CollisionsDisabled, menus.Pause.RoomOverlayEnabled,
+                _presentationSettings.HudBottom, _presentationSettings.Shader),
+            (option, direction) =>
             {
-                0 => menus.Collision.CollisionsDisabled,
-                1 => menus.Pause.RoomOverlayEnabled,
-                2 => _presentationSettings.HudBottom,
-                _ => throw new ArgumentOutOfRangeException(nameof(option))
-            },
-            (option, enabled) =>
-            {
-                if (option == 0) menus.Collision.SetEnabled(enabled);
-                else if (option == 1)
+                switch (option)
                 {
-                    _presentationSettings.RoomOverlayEnabled = enabled;
-                    menus.Pause.SetRoomOverlayEnabled(enabled);
+                    case SaveOption.Noclip:
+                        menus.Collision.SetEnabled(!menus.Collision.CollisionsDisabled);
+                        return;
+                    case SaveOption.RoomId:
+                        _presentationSettings.RoomOverlayEnabled = !menus.Pause.RoomOverlayEnabled;
+                        menus.Pause.SetRoomOverlayEnabled(_presentationSettings.RoomOverlayEnabled);
+                        break;
+                    case SaveOption.Hud:
+                        _presentationSettings.HudBottom = !_presentationSettings.HudBottom;
+                        break;
+                    case SaveOption.Shader:
+                        int count = Enum.GetValues<ScreenShader>().Length;
+                        _presentationSettings.Shader = (ScreenShader)(((int)_presentationSettings.Shader + direction + count) % count);
+                        ApplyScreenShader();
+                        break;
+                    default:
+                        throw new ArgumentOutOfRangeException(nameof(option));
                 }
-                else if (option == 2) _presentationSettings.HudBottom = enabled;
-                else throw new ArgumentOutOfRangeException(nameof(option));
-                if (option is 1 or 2 && _persistSaveData &&
-                    _presentationSettings.Save() is var error && error != Error.Ok)
+                if (_persistSaveData && _presentationSettings.Save() is var error && error != Error.Ok)
                     GD.PushWarning($"Could not save presentation preference: {error}.");
             });
+    }
+
+    private void ApplyScreenShader()
+    {
+        var filter = GetNodeOrNull<CanvasLayer>("ScreenFilter");
+        if (_presentationSettings.Shader == ScreenShader.None)
+        {
+            filter?.Hide();
+            return;
+        }
+        if (filter is null)
+        {
+            filter = GD.Load<PackedScene>("res://scenes/screen_filter.tscn").Instantiate<CanvasLayer>();
+            AddChild(filter);
+        }
+        var material = (ShaderMaterial)filter.GetNode<ColorRect>("Panel").Material;
+        material.SetShaderParameter("mode", (int)_presentationSettings.Shader);
+        filter.Show();
     }
 }
