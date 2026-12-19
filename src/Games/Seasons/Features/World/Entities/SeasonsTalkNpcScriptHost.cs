@@ -37,6 +37,8 @@ internal class SeasonsTalkNpcScriptHost : NpcInteractionCommandHost
     public override bool IsLinkedGame => Session.Memory.ReadField("wIsLinkedGame")!=0;
     public override int ReadMemory(string binding)
     {
+        if (binding.StartsWith("cfc0bit", StringComparison.Ordinal))
+            return (Session.Memory.ReadField("wTmpcfc0") >> int.Parse(binding[7..])) & 1;
         if(binding.Length==3 && binding[0]=='$')return Owner.ReadByte(Hex(binding));
         if (binding == "wNumTorchesLit" && _torches != null) return _torches.LitCount;
         if (binding == "wIsLinkedGame") return IsLinkedGame ? 1 : 0;
@@ -86,6 +88,13 @@ internal class SeasonsTalkNpcScriptHost : NpcInteractionCommandHost
     public override void InitializeActorCollisionRadii(string actor) => SetActorCollisionRadii(actor,6,6);
     public override void RunNativeHandler(string handler)
     {
+        // the generated ClearCfc0Bit name represents xorcfc0bit, including a zero-to-one toggle.
+        if (handler.StartsWith("ClearCfc0Bit", StringComparison.Ordinal))
+        {
+            int mask = 1 << int.Parse(handler["ClearCfc0Bit".Length..]);
+            Session.Memory.SetField("wTmpcfc0", (byte)(Session.Memory.ReadField("wTmpcfc0") ^ mask));
+            return;
+        }
         string[] fields = handler.Split(' ', 2);
         string[] args = fields.Length == 1 ? [] : fields[1].Split(',', StringSplitOptions.TrimEntries);
         switch (fields[0])

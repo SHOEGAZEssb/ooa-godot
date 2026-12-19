@@ -4,10 +4,10 @@
 
 | Status | Records | Meaning |
 | --- | --- | --- |
-| **I** | 240 | Implemented for this record; traced production path and named regression. |
+| **I** | 241 | Implemented for this record; traced production path and named regression. |
 | **P** | 2 | Partial; a native branch, dependency or verification is missing. |
 | **D** | 0 | Deliberately suppressed in production. |
-| **M** | 72 | No production route for this placement. |
+| **M** | 71 | No production route for this placement. |
 | **Total** | **314** | 150 rooms and 273 unique ID/subid keys |
 
 ## Implementation classifications
@@ -15,10 +15,10 @@
 | Classification | Positioned/state-derived rows | Family variants | Total |
 | --- | ---: | ---: | ---: |
 | Ordinary NPC adapter | 36 | 0 | 36 |
-| Specialized native interaction | 195 | 72 | 267 |
+| Specialized native interaction | 196 | 72 | 268 |
 | Event-owned actor | 11 | 0 | 11 |
 | Deliberately unsupported | 0 | 0 | 0 |
-| No production owner | 72 | 0 | 72 |
+| No production owner | 71 | 0 | 71 |
 | **Total** | **314** | **72** | **386** |
 
 ## Bipin and Blossom family variants
@@ -138,7 +138,7 @@
 | `1:a4` | [I] `$2c:$00/v$00` miscNpcs (ordinary) |
 | `1:a6` | [I] `$46:$00/v$00` shopkeeper |
 | `1:a9` | [M] `$30:$26/v$00` subrosian |
-| `1:aa` | [M] `$95:$00/v$00` kingMoblin |
+| `1:aa` | [I] `$95:$00/v$00` kingMoblin (`ValidateSeasonsMoblinHouseRom`) |
 | `1:ad` | [M] `$d5:$00/v$00` greatFairy |
 | `1:af` | [M] `$46:$02/v$00` shopkeeper<br>[I] `$37:$86/v$00` miscNpcs (ordinary) |
 | `1:b0` | [M] `$46:$01/v$00` shopkeeper |

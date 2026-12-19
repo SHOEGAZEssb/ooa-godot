@@ -15,7 +15,13 @@ internal sealed class SeasonsTalkNpcDatabase
     private readonly Dictionary<(int Id, int Subid), GeneratedTableRow> _visuals = [];
     private readonly Dictionary<(int Id, int Index), string> _animations = [];
     private readonly Dictionary<int, string> _texts = [];
-    private readonly Dictionary<string, byte[]> _nativeTables = [];
+    private static readonly Lazy<Dictionary<string, byte[]>> NativeTables = new(() =>
+        Table("native_tables", ["name", "bytes", "source"]).Rows.ToDictionary(row => row.RequiredString(0),
+            row =>
+            {
+                _ = row.RequiredString(2);
+                return row.RequiredString(1).Split(',').Select(value => Convert.ToByte(value, 16)).ToArray();
+            }));
     private readonly Dictionary<string, IReadOnlyList<CutsceneCommand>> _scripts = CutsceneCommandCatalog.LoadPrograms(Root + "npcs/commands.tsv");
 
     internal SeasonsTalkNpcDatabase()
@@ -39,8 +45,6 @@ internal sealed class SeasonsTalkNpcDatabase
             if (text.Item1 != 0 && !_texts.TryAdd(text.Item1, text.Item2) && _texts[text.Item1] != text.Item2)
                 throw new InvalidOperationException($"{command.Source}: conflicting Seasons text TX_{text.Item1:x4}.");
         }
-        foreach (var row in Table("native_tables", ["name", "bytes", "source"]).Rows)
-        { _ = row.RequiredString(2); _nativeTables.Add(row.RequiredString(0), row.RequiredString(1).Split(',').Select(value => Convert.ToByte(value, 16)).ToArray()); }
         foreach (var row in Table("selectors", ["id", "variant", "state", "script", "source"]).Rows)
         {
             string script = row.RequiredString(3); _ = row.RequiredString(4);
@@ -95,6 +99,7 @@ internal sealed class SeasonsTalkNpcDatabase
             source.Id == 0x3e ? source.SubId >> 4 : source.Id == 0x3b ? source.SubId & 15 : source.SubId & 0x7f;
         int last = _visuals.Keys.Where(key => key.Id == source.Id).Max(key => key.Subid);
         bool faces = UsesMiscNpcHandler(source.Id) ? (source.SubId & 0x80) == 0 :
+            source is { Id: SeasonsInteractionId.Moblin, SubId: 0 or 1 } ||
             source is { Id: SeasonsInteractionId.Zelda, SubId: 7 or 9 } or { Id: SeasonsInteractionId.ZeldaVillagerBc, SubId: 4 } ||
             source.Id is SeasonsInteractionId.Mittens or 0x30 or 0x42 or 0x3b or 0x6a or SeasonsInteractionId.DatingRosa or
                 SeasonsInteractionId.Troy or SeasonsInteractionId.Holly or SeasonsInteractionId.OldManWithRupees or 0x9d or 0xb1 or 0xb8;
@@ -135,7 +140,9 @@ internal sealed class SeasonsTalkNpcDatabase
                 _visuals[(0x87,0)].Boolean01(9),row.Base64Utf8(3).Split('\n'));
         }
     }
-    internal byte[] NativeTable(string name) => _nativeTables[name];
+    internal byte[] NativeTable(string name) => NativeTables.Value[name];
+    internal static ReadOnlySpan<byte> HouseLayout(bool repaired) =>
+        NativeTables.Value[repaired ? "house-ruined" : "house-destroyed"];
 
     internal ItemRecord ShopItem(int subId, TreasureDatabase treasures)
     {

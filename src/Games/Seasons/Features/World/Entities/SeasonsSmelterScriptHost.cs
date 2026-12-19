@@ -5,9 +5,6 @@ internal sealed class SeasonsSmelterScriptHost(NativeNpcRoomEntity owner, Season
 {
     internal bool Fading { get; private set; }
 
-    public override int ReadMemory(string binding) => binding.StartsWith("cfc0bit", StringComparison.Ordinal)
-        ? (Session.Memory.ReadWramByte(0xcfc0) >> int.Parse(binding[7..])) & 1 : base.ReadMemory(binding);
-
     public override void WriteMemory(string binding, int value)
     {
         if (binding != "$d008") { base.WriteMemory(binding, value); return; }
@@ -26,12 +23,6 @@ internal sealed class SeasonsSmelterScriptHost(NativeNpcRoomEntity owner, Season
 
     public override void RunNativeHandler(string handler)
     {
-        if (handler.StartsWith("ClearCfc0Bit", StringComparison.Ordinal))
-        {
-            int mask = 1 << int.Parse(handler["ClearCfc0Bit".Length..]);
-            Session.Memory.SetWramByte(0xcfc0, (byte)(Session.Memory.ReadWramByte(0xcfc0) ^ mask));
-            return;
-        }
         var fields = handler.Split(' ', 2);
         var args = fields.Length == 1 ? [] : fields[1].Split(',', StringSplitOptions.TrimEntries);
         switch (fields[0])

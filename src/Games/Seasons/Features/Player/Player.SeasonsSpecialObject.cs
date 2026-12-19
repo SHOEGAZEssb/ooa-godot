@@ -6,6 +6,87 @@ public partial class Player
     private const int LinkIdAddress = 0xd001, LinkSubIdAddress = 0xd002, LinkStateAddress = 0xd004;
     private sealed record RescueWalk(object Owner, Vector2 Destination, byte[] Directions, int AnimationPointer);
     private RescueWalk? _rescueWalk;
+    private const byte CaptureSubId = 9, CaptureAnimation = 0x13;
+    private int _capturePointer, _captureZ, _captureSpeedZ;
+    private RoomEntityManager? _captureRoom;
+    private bool MoblinCaptureActive => _captureRoom != null &&
+        _inventory.RuntimeState.ReadWramByte(LinkIdAddress) == CutsceneLinkId &&
+        _inventory.RuntimeState.ReadWramByte(LinkSubIdAddress) == CaptureSubId;
+
+    internal void RequestMoblinCapture(byte[] pointers, RoomEntityManager room)
+    {
+        _capturePointer = System.Buffers.Binary.BinaryPrimitives.ReadUInt16LittleEndian(pointers.AsSpan(2 * CaptureAnimation));
+        _captureRoom = room;
+        RequestSeasonsLinkId(CutsceneLinkId);
+        _inventory.RuntimeState.SetWramByte(LinkSubIdAddress, CaptureSubId);
+    }
+
+    // linkInCutscene.s linkCutscene9 holds each pose until the next movement boundary.
+    private void AdvanceMoblinCapture(OracleRuntimeState memory)
+    {
+        const int phase = 0xd005, counter = 0xd006, angle = 0xd009, speed = 0xd010;
+        var animations = LinkNativeAnimationDatabase.For(AssetRoot);
+        if (memory.ReadWramByte(LinkStateAddress) == 0)
+        {
+            memory.SetWramByte(LinkStateAddress, 1);
+            Visible = true;
+            ClearNativeItemParents();
+            animations.SetPointer(memory, CaptureAnimation, _capturePointer, "linkCutscene9");
+            return;
+        }
+        switch (memory.ReadWramByte(phase))
+        {
+            case 0:
+                if (memory.ReadField(SeasonsMoblinHouse.Departures) == 0) return;
+                memory.SetWramByte(phase, 1);
+                memory.SetWramByte(counter, 40);
+                memory.SetWramByte(speed, ObjectSpeed.Speed20);
+                memory.SetWramByte(angle, ObjectAngle.Down);
+                return;
+            case 1:
+                if (!Expired()) { Move(); return; }
+                memory.SetWramByte(phase, 2);
+                memory.SetWramByte(counter, 25);
+                return;
+            case 2:
+                if (!Expired()) return;
+                memory.SetWramByte(phase, 3);
+                memory.SetWramByte(speed, ObjectSpeed.Speed300);
+                memory.SetWramByte(angle, ObjectAngle.Up);
+                _captureZ = -6 << 8;
+                SetScriptedZHigh(unchecked((byte)(_captureZ >> 8)));
+                break;
+            case 3:
+                Move();
+                if (OracleObjectPosition.HighByte(Position.Y) >= 0x10) return;
+                _world.PlaySound(SoundId.SndRoller);
+                memory.SetWramByte(phase, 4);
+                memory.SetWramByte(counter, 30);
+                break;
+            case 4:
+                if (Expired()) { memory.SetWramByte(phase, 5); _captureSpeedZ = -0xc0; }
+                else if ((memory.FrameCounter & 3) == 0) _captureRoom!.SetVerticalScreenShake(4);
+                return;
+            case 5:
+                bool landed = OracleObjectMath.UpdateSpeedZ(ref _captureZ, ref _captureSpeedZ, 0x10);
+                SetScriptedZHigh(unchecked((byte)(_captureZ >> 8)));
+                if (!landed) return;
+                memory.SetWramByte(phase, 6);
+                break;
+            default: return;
+        }
+        memory.SetWramByte(0xd020, 1);
+        animations.Animate(memory);
+
+        void Move() => SetScriptedPosition(_world.ApplyNativeUnblockedMovement(_precisePosition,
+            memory.ReadWramByte(speed), memory.ReadWramByte(angle)));
+        bool Expired()
+        {
+            byte remaining = (byte)(memory.ReadWramByte(counter) - 1);
+            memory.SetWramByte(counter, remaining);
+            return remaining == 0;
+        }
+    }
     internal bool ZeldaRescueWalkActive => _rescueWalk != null &&
         _inventory.RuntimeState.ReadWramByte(LinkIdAddress) == CutsceneLinkId;
 
@@ -39,7 +120,8 @@ public partial class Player
         var memory = _inventory.RuntimeState;
         if (memory.Game != OracleGame.Seasons) return false;
         int requested = memory.ReadField("wLinkIDOverride");
-        if (requested is 0x80 or 0x81 || requested == (OverrideBit | CutsceneLinkId) && _rescueWalk != null)
+        if (requested is 0x80 or 0x81 || requested == (OverrideBit | CutsceneLinkId) &&
+            (_rescueWalk != null || _captureRoom != null && memory.ReadWramByte(LinkSubIdAddress) == CaptureSubId))
         {
             memory.SetField("wLinkIDOverride", 0);
             memory.SetWramByte(LinkIdAddress, (byte)(requested & ~OverrideBit));
@@ -60,6 +142,8 @@ public partial class Player
                 return false;
             }
         }
+        if (MoblinCaptureActive) { AdvanceMoblinCapture(memory); return true; }
+        _captureRoom = null;
         if (_rescueWalk is not { } walk || memory.ReadWramByte(LinkIdAddress) != CutsceneLinkId)
             return AdvanceSubrosianDance();
 

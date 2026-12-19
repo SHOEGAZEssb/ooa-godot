@@ -48,6 +48,10 @@ internal static partial class NativeIndexCompiler
                 F.Sprite, F.Tiles, F.Palette, F.Inverted, F.EncodedAnimation);
             Row(Part(0x38), [null], [0]);
 
+            Table("effects/moblin_house_bomb", "sprites\ttile-base\tpalette\tsource-grayscale-inverted\tanimations-base64\tradius-y\tradius-x",
+                F.Sprite, F.Tiles, F.Palette, F.Inverted, F.EncodedAnimation, F.RadiusY, F.RadiusX);
+            Row(Part(0x16), [null], [0]);
+
             Table("effects/burning_enemy", "sprite`ttile-base`tpalette`tframes`tgravity`tanimation`tsource",
                 F.Sprite, F.Tiles, F.Palette, F.EffectValue, F.EffectValue, F.Animation, F.Source);
             Row(Part(0x12), [null, "object_code/common/parts/flame.s:partCode12;data/seasons/partAnimations.s:part12Animations/part4aOamDataPointers"], [new Pose(0, Format.Full)]);
@@ -198,6 +202,8 @@ internal static partial class NativeIndexCompiler
             AnimationSet(Interaction(0x93), 3);
             AnimationSet(Interaction(0x95), 9);
             AnimationSet(Interaction(0x96), 13);
+            AnimationSet(Interaction(0x97), 1);
+            AnimationSet(Interaction(0x9a), 2);
             AnimationSet(Interaction(0x98), 4);
             AnimationSet(Interaction(0x99), 13);
             Row(Interaction(0x9c), ["9c", "00", "data/seasons/interactionAnimations.s"], [0]);
@@ -297,8 +303,13 @@ internal static partial class NativeIndexCompiler
             ActorSet(0x8d, 1);
             ActorSet(0x8e, 3);
             ActorSet(0x93, 1);
+            for (byte sub = 0; sub <= 2; sub++)
+                Row(new(VisualDomain.UnclampedInteraction, 0x95, sub),
+                    ["95", sub.ToString("x2"), "spr_kingmoblin_1", "spr_kingmoblin_2,spr_kingmoblin_3,spr_kingmoblin_4", "data/seasons/interactionData.s:$95"]);
             ActorSet(0x95, [0x03, 0x05]);
             ActorSet(0x96, 1);
+            ActorSet(0x97, 1);
+            ActorSet(0x9a, 2);
             ActorSet(0x98, 1);
             ActorSet(0x99, 1);
             ActorSet(0x9c, 1);

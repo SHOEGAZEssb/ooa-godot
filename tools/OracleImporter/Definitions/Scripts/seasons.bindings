@@ -453,7 +453,13 @@ use scripts:script7223 as=script710b node=4755
 use scripts:stageFinishedGame as=script710b node=4766
 use scripts:makuTreeScript_waitForBubblePopped as=script710b node=4787
 use scripts:script729c as=script710b node=4800
+use scripts:script73ab
+use scripts:script73b5
+use scripts:script73bf
+use scripts2:kingMoblin_trapLinkInBombedHouse
 use scripts:script73d8 node=4945
+use scripts:script73f3
+use scripts:script73f6
 use scripts:script7443 node=5001
 use scripts:script7456 node=5009
 use scripts:script7469 node=5017

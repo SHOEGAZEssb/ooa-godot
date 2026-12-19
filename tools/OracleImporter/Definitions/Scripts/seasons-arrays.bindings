@@ -28,6 +28,16 @@ npcs/native_tables rescue-impa 5 object_code/seasons/interactions:zeldaKidnapped
 npcs/native_tables rescue-moblins 20 object_code/seasons/interactions:zeldaKidnapped_moblinData
 npcs/native_tables rescue-poses 8 object_code/seasons/interactions:interactionCode96@table_5630
 npcs/native_tables keep-king 4 object_code/seasons/interactions:moblinKeepScene_spawnKingMoblin@kingMoblinSpawnData
+npcs/native_tables house-link-animations 40 object_code/seasons/interactions:specialObject08AnimationDataPointers
+npcs/native_tables house-flash 8 code/seasons/cutscenes:screenFlashingData@data2
+npcs/native_tables house-speeds 4 object_code/seasons/interactions:interactionCode9a@state1@table_5972
+npcs/native_tables house-escape 12 object_code/seasons/interactions:interactionCode9a@table_59d8
+npcs/native_tables house-trap 12 object_code/seasons/interactions:interactionCode9a@table_59e4
+npcs/native_tables house-tiles 24 object_code/seasons/interactions:table_5a5e@5a6a
+npcs/native_tables house-outside 25 object_code/seasons/interactions:table_5ac4@5ac8
+npcs/native_tables house-inside 49 object_code/seasons/interactions:table_5ac4@5ae1
+npcs/native_tables house-destroyed 9 code/seasons/roomSpecificTileChanges.s:tileReplacement_group0Map6f@destroyedHouse
+npcs/native_tables house-ruined 9 code/seasons/roomSpecificTileChanges.s:tileReplacement_group0Map6f@ruinedHouse
 npcs/native_tables rescue-destination 2 object_code/seasons/interactions:checkCloseToY48X50@destination
 npcs/native_tables rescue-directions 32 object_code/seasons/interactions:angleToDirectionTable
 npcs/native_tables rescue-link-animation 2 object_code/seasons/interactions:specialObject08AnimationDataPointers

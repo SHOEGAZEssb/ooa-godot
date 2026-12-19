@@ -52,6 +52,8 @@ internal sealed class SeasonsRoomContent(SeasonsWorldData data) : IRoomContent
         (_chests ??= new(AssetRoot)).ApplyOpenedChest(group, loaded, save, memory, animationTick);
         (_switchTiles ??= new(AssetRoot)).Apply(group,loaded,memory.ReadField("wSwitchState"),animationTick);
         data.ApplyScenery(loaded, save, animationTick);
+        if (group == 0 && room == SeasonsMoblinHouse.ExteriorRoom)
+            SeasonsMoblinHouse.ApplyLayout(loaded, save, memory, animationTick);
         GashaSpotDatabase.For(AssetRoot).ApplyRoomState(group, loaded, save, animationTick);
         diagnostics?.Mark("substitutions");
         return loaded;
@@ -60,7 +62,9 @@ internal sealed class SeasonsRoomContent(SeasonsWorldData data) : IRoomContent
     public void ActivateRoom(OracleRoomData room) => data.ActivateRoom(room);
     public void InitializeRoomState(int group, OracleRoomData room, OracleSaveData save, OracleRuntimeState memory)
     {
-        // Seasons initializeRoom retains the season selected by initializeGame/warp/room-pack handling.
+        // room previews apply the layout without committing the repair flag.
+        if (group == 0 && room.Id == SeasonsMoblinHouse.ExteriorRoom && SeasonsMoblinHouse.RepairDue(save, memory))
+            save.SetGlobalFlag(SeasonsGlobalFlag.MoblinHouseRepaired);
     }
     public int GetDungeonIndex(int group, int room)
     {

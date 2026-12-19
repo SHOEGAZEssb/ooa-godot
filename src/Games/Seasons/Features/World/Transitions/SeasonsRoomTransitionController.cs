@@ -3,6 +3,7 @@ namespace Oracles;
 
 internal sealed partial class SeasonsRoomTransitionController : RoomTransitionController
 {
+    internal void FlashMoblinHouse(bool white) => SetFade(white ? 1 : 0);
     private readonly SeasonsWorldData _data;
     private protected override bool IsFallingArrival(WarpTransitionHandler handler) =>
         handler is WarpTransitionHandler.HollyFall or WarpTransitionHandler.Trampoline || base.IsFallingArrival(handler);

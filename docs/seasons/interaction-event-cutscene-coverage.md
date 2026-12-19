@@ -13,8 +13,8 @@
 
 | Inventory | R | P | M | D | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Interaction IDs `$00-$e7` | 65 | 78 | 82 | 7 | 232 |
-| Expanded placed interaction contexts | 463 | 4 | 568 | 0 | 1035 |
+| Interaction IDs `$00-$e7` | 68 | 78 | 79 | 7 | 232 |
+| Expanded placed interaction contexts | 465 | 4 | 566 | 0 | 1035 |
 
 | Source placement inventory | Count |
 | --- | ---: |
@@ -180,13 +180,13 @@
 | `$92` | [jewel](../../external/oracles-disasm/object_code/seasons/interactions/jewel.s) | — | — | — | 1 | M | — |
 | `$93` | [makuSeed](../../external/oracles-disasm/object_code/seasons/interactions/makuSeed.s) | `$00` | — | — | 1 | P | Falling seed `$01`; placed `$00` missing |
 | `$94` | [ghastlyDoll](../../external/oracles-disasm/object_code/seasons/interactions/ghastlyDoll.s) | — | — | — | 1 | R | Lon Lon Egg to Ghastly Doll trade |
-| `$95` | [kingMoblin](../../external/oracles-disasm/object_code/seasons/interactions/kingMoblin.s) | `$00` | — | — | 4 | P | Keep entrance `$03` and rescue `$05` |
-| `$96` | [moblin](../../external/oracles-disasm/object_code/seasons/interactions/moblin.s) | — | `$00` | — | 10 | P | Rescue `$05-$06` and masked Moblin handoff |
-| `$97` | [97](../../external/oracles-disasm/object_code/seasons/interactions/97.s) | — | — | — | 1 | M | — |
+| `$95` | [kingMoblin](../../external/oracles-disasm/object_code/seasons/interactions/kingMoblin.s) | `$00` | — | — | 4 | P | House `$00-$02`, Keep entrance `$03` and rescue `$05` |
+| `$96` | [moblin](../../external/oracles-disasm/object_code/seasons/interactions/moblin.s) | — | `$00` | — | 10 | P | House `$00-$03`, rescue `$05-$06` and masked Moblin handoff |
+| `$97` | [97](../../external/oracles-disasm/object_code/seasons/interactions/97.s) | — | — | — | 1 | R | Great Moblin’s bomb and worker handoff |
 | `$98` | [woodenTunnel](../../external/oracles-disasm/object_code/common/interactions/woodenTunnel.s) | `$00-$03` | — | — | 0 | R | Four orientations and conditional tunnel collision |
 | `$99` | [oldManWithRupees](../../external/oracles-disasm/object_code/seasons/interactions/oldManWithRupees.s) | `$00-$07` | — | — | 0 | P | Rupee gifts `$02`, `$04` at `$5:03`, `$5:05`, door repair payments `$05-$07` at `$5:06-$5:08` |
-| `$9a` | [9a](../../external/oracles-disasm/object_code/seasons/interactions/9a.s) | `$02` | — | — | 2 | M | — |
-| `$9b` | [9b](../../external/oracles-disasm/object_code/seasons/interactions/9b.s) | — | `$00` | — | 0 | M | — |
+| `$9a` | [9a](../../external/oracles-disasm/object_code/seasons/interactions/9a.s) | `$02` | — | — | 2 | R | House explosions, debris, escape and trap |
+| `$9b` | [9b](../../external/oracles-disasm/object_code/seasons/interactions/9b.s) | — | `$00` | — | 0 | R | Interior explosion and trap warp |
 | `$9c` | [springBloomFlower](../../external/oracles-disasm/object_code/seasons/interactions/springBloomFlower.s) | `$00` | `$00` | — | 0 | R | Spring-only boy and Link launch sequences |
 | `$9d` | [impa](../../external/oracles-disasm/object_code/seasons/interactions/impa.s) | `$00-$01, $03-$05` | — | — | 1 | P | Opening `$00`, advice `$01`, Horon square `$02`, Maku visitor `$03`, deletion gates `$04` and panic `$05`; linked intro missing |
 | `$9e` | [samasaDesertGate](../../external/oracles-disasm/object_code/seasons/interactions/samasaDesertGate.s) | `$00` | — | — | 0 | M | — |
@@ -322,7 +322,7 @@
 | `0:66` | [R] `$98:$01/v$00` woodenTunnel<br>[M] `$6b:$1a/v$00` miscellaneous1 |
 | `0:6d` | [R] `$2e:$02/v$00` fickleGirl<br>[R] `$2e:$03/v$00` fickleGirl<br>[R] `$5f:$04/v$00` companionSpawner<br>[R] `$71:$05/v$00` companionScripts<br>[R] `$76:$00/v$00` sunkenCityBullies<br>[R] `$76:$01/v$00` sunkenCityBullies<br>[R] `$76:$02/v$00` sunkenCityBullies |
 | `0:6e` | [R] `$1f:$0d/v$00` specialWarp<br>[R] `$3e:$31/v$00` miscBoyNpcs |
-| `0:6f` | [M] `$9a:$02/v$00` 9a<br>[R] `$71:$07/v$00` companionScripts |
+| `0:6f` | [R] `$9a:$02/v$00` 9a<br>[R] `$71:$07/v$00` companionScripts |
 | `0:71` | [R] `$27:$02/v$00` sokra |
 | `0:73` | [R] `$98:$01/v$00` woodenTunnel |
 | `0:74` | [R] `$d0:$00/v$00` companionTutorial |
@@ -507,7 +507,7 @@
 | `1:a6` | [R] `$47:$01/v$00` shopItem<br>[R] `$47:$03/v$00` shopItem<br>[R] `$47:$04/v$00` shopItem<br>[R] `$46:$00/v$00` shopkeeper |
 | `1:a8` | [R] `$e1:$00/v$00` portalSpawner |
 | `1:a9` | [M] `$30:$26/v$00` subrosian |
-| `1:aa` | [M] `$95:$00/v$00` kingMoblin |
+| `1:aa` | [R] `$95:$00/v$00` kingMoblin |
 | `1:ab` | [R] `$e1:$00/v$00` portalSpawner<br>[R] `$6b:$17/v$00` miscellaneous1 |
 | `1:ac` | [R] `$4c:$0a/v$00` miscStatusObjects<br>[R] `$4c:$0b/v$00` miscStatusObjects<br>[R] `$4c:$0d/v$00` miscStatusObjects<br>[R] `$4c:$0c/v$00` miscStatusObjects<br>[R] `$e6:$00/v$00` getRodOfSeasons |
 | `1:ad` | [M] `$d5:$00/v$00` greatFairy |
@@ -843,6 +843,7 @@
 | `$0:$5d` | `ValidateSeasonsSunkenCityCompanionsRom` compares staged riders, departure timing, farewell sprite silhouettes and Dimitri’s west exit warning. `ValidateSharedMountedPackArrivalRom` checks mounted coordinates after a room pack change against both ROMs. |
 | `$0:$6d` and `$0:$6f` | `ValidateSeasonsSunkenCityRescueRom` compares the rest-house flag, temporary Dimitri preset, child sprites, bomb exchange, patrol, tutorial, mounted re-entry and the first dismount through the house warp request. It stages story flags, approaches and ROM textbox responses, then checks arrival on foot in `$3:$9f` in the port. |
 | `$0:$6e` | `ValidateSeasonsDiveWarpRom` stages Flippers and two water positions. It compares the dive trigger, slot deletion, fade, fall into water in `$5:$12`, splash and swimming on repeat entry. The destination jewel helpers remain unbound. |
+| `$0:$6f` and `$3:$aa` | `ValidateSeasonsMoblinHouseRom` stages the Keep flag, previous damage and exterior ignition. It compares the king’s dialogue, sprite pixels, Ember Seed fuse, explosions, debris, guard departures, warp and repaired tiles. The doorway round trip uses staged Link positions. `ValidateSharedForcedDeathRom` stages Link in state `$08` in both games. |
 | `$0:$77` | `ValidateSeasonsZeldaRescueRom` stages the request and both enemy defeat orders. It compares enemy counts through a final sword hit, dialogue, Link’s walk animation, the Blue Joy Ring and return of control. |
 | `$1:$0a` | `ValidateSeasonsBombFlowerDelivery` follows the Head Smelter’s delivery and stages the ROM Bomb Flower after the fade. It compares all three rock writes, collisions, refresh counts and the next script update with empty, nearly full and full tile queues. |
 | `$3:$b6` | `ValidateSeasonsLinkedMasterDiverRom` compares the finished-game gate, sprite, secret dialogue, staircase and Swimmer’s Ring. It stages the cave return flag and outcome. |

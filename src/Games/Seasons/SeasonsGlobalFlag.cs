@@ -7,7 +7,9 @@ internal static class SeasonsGlobalFlag
     internal const int DatedRosa = 0x0c;
     internal const int StarOreFound = 0x0e;
     internal const int PiratesLeftForShip = 0x13;
+    internal const int MoblinHouseRepaired = 0x12;
     internal const int MoblinsKeepDestroyed = 0x16;
+    internal const int VisitedMoblinHouse = 0x2d;
     internal const int GnarledKeyGiven = 0x18;
     internal const int GotMakuSeed = 0x19;
     internal const int ZeldaVillagersSeen = 0x1e;

@@ -35,7 +35,7 @@ public partial class Player
         var memory=_inventory.RuntimeState;
         byte state=memory.ReadField("wLinkForceState");
         if(state==0)return false;
-        if(state is not (1 or 2 or 4 or SpringLaunchState or 8 or 0x0b))
+        if(state is not (1 or 2 or 3 or 4 or SpringLaunchState or 8 or 0x0b))
             throw new System.NotSupportedException($"link.s: checkLinkForceState state${state:x2} requires its native dispatch binding.");
         if(_getItemStatePhase==1 && state!=4)CancelGetItemState();
         if(state!=8)RetireState08Control();
@@ -53,6 +53,7 @@ public partial class Player
         {
             case 1:_nativeForcedMovementSelected=false;break;
             case 2:_forcedRespawnPhase=2;break;
+            case 3:_deathPending=true;break;
             case 4:
                 _getItemStatePhase=2;break;
             case SpringLaunchState:

@@ -31,6 +31,9 @@ internal static class SeasonsInteractionId
     internal const byte MakuTree = 0x87;
     internal const byte KingMoblin = 0x95;
     internal const byte Moblin = 0x96;
+    internal const byte MoblinBomb = 0x97;
+    internal const byte MoblinHouseExplosion = 0x9a;
+    internal const byte MoblinHouseInterior = 0x9b;
     internal const byte WoodenTunnel = 0x98;
     internal const byte OldManWithRupees = 0x99;
     internal const byte SpringbloomFlower = 0x9c;

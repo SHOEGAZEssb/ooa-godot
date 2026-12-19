@@ -474,6 +474,11 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
             static (factory, row, _) => new SeasonsRemoteMakuRoomEntity(factory.Session, factory.Essences, row),
         { Id: SeasonsInteractionId.MakuCutscenes, SubId: 0x0a } => CreateMakuTree,
         { Id: SeasonsInteractionId.MakuTree, SubId: 0 } when group == 2 => CreateMakuTree,
+        { Id: SeasonsInteractionId.KingMoblin or SeasonsInteractionId.Moblin, SubId: 0 } =>
+            static (factory, row, room) => new SeasonsHouseMoblin(factory.Session, factory.TalkNpcs, room, row),
+        { Id: SeasonsInteractionId.MoblinHouseExplosion, SubId: 2 } or
+        { Id: SeasonsInteractionId.MoblinHouseInterior, SubId: 0 } =>
+            static (factory, row, room) => new SeasonsMoblinHouse(factory.Session, factory.TalkNpcs, room, row),
         { Id: SeasonsInteractionId.MoblinKeepScenes, SubId: 0 } =>
             static (factory, row, room) => new SeasonsMoblinKeepEntrance(factory.Session, factory.TalkNpcs, room, row),
         { Id: SeasonsInteractionId.ZeldaKidnappedRoom, SubId: 0 } =>
@@ -584,6 +589,8 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
 
     public IRoomEntity CreatePlacedPart(RoomObjectRecord source,OracleRoomData room)
     {
+        if (source is { Id: SeasonsMoblinHouseBomb.PartId, SubId: 0 })
+            return new SeasonsMoblinHouseBomb(session, source);
         if (source is { Kind: RoomObjectKind.ReservingPart, Id: MoblinCannonRoomEntity.PartId })
             return new MoblinCannonRoomEntity(source, Cannons, owner, session.Save,
                 (position, tile) => _common.SetPuzzleTile(room, position, tile));

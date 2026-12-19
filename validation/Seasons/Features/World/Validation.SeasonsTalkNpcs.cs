@@ -21,7 +21,7 @@ public sealed partial class ValidationRoot
         var graphics = new LinkCollisionRom(game: OracleGame.Seasons);
         graphics.Call(paletteLoader, bank: 0, accumulator: npcPalettes);
         graphics.Call(decompress, speed: tileCount - 1, angle: bytes[gfx], bank: 0, objectPage: vramPage,
-            objectOffset: 0, dataAddress: (bytes[gfx + 1] << 8) | bytes[gfx + 2], restoresBank: false);
+            objectOffset: 0, dataAddress: ((bytes[gfx + 1] & 0x7f) << 8) | bytes[gfx + 2], restoresBank: false);
         return (graphics, bytes[properties + 1] & ~pointerMarker);
     }
 
