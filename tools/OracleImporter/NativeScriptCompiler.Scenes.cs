@@ -21,7 +21,6 @@ internal static partial class NativeIndexCompiler
                 {
                     "zelda-villagers-0" => local + "@villagersSeenInteractions",
                     "zelda-villagers-1" => local + "@gotMakuSeedInteractions",
-                    "ricky-tutorial-0" or "ricky-tutorial-1" => "interactionCoded0@tutorialTextToShow",
                     "dance-exit" => "interactionCode6a@subid1@state4@warpDestVariables",
                     "witch-z" => "interactionCodebc" + local,
                     "flame-masks" or "shake" => "endgameCutsceneHandler_20" + local,
@@ -56,8 +55,6 @@ internal static partial class NativeIndexCompiler
             bindings.Addresses[dispatch] = At(dispatch);
             bindings.Files["dungeon-handler-names"] = DefinitionFields(folder, "dungeons.bindings")
                 .Select(row => new Block(row[1] + "\t" + row[0], [At(row[0])])).ToList();
-            const string flags = "interactionCoded0@flagNumbers";
-            bindings.Addresses[flags] = At(flags);
             return;
         }
         var inputs = bindings.Files["scene-inputs"] = [];

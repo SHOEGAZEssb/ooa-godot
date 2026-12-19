@@ -21,6 +21,7 @@ internal static class CompanionRuntimeState
     internal const int InvincibilityCounter = 0xd12b;
     internal const int KnockbackAngle = 0xd12c;
     internal const int KnockbackCounter = 0xd12d;
+    internal const int Var38 = 0xd138;
 
     // commonCode.s:updateLinkInvincibilityCounter uses palette 5 in OBJ bank 1.
     internal const int DamagePalette = 5;

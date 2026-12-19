@@ -215,14 +215,15 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
             value=>session.Memory.SetField("wMenuDisabled",value));
     }
 
-    private IRoomEntity CreateRickyTutorial(NativeObjectInstruction source, OracleRoomData room)
+    private IRoomEntity CreateCompanionTutorial(NativeObjectInstruction source, OracleRoomData room,
+        int companion, CompanionTutorialCompletion completion)
     {
-        var entry = TalkNpcs.NativeTable($"ricky-tutorial-{source.SubId}");
-        int textId = entry[0] | entry[1] << 8;
-        var completion = source.SubId == 0 ? CompanionTutorialCompletion.CompanionBelow : CompanionTutorialCompletion.CompanionAbove;
+        var texts = TalkNpcs.NativeTable("companion-tutorial-texts");
+        var flags = TalkNpcs.NativeTable("companion-tutorial-flags");
+        int textId = System.Buffers.Binary.BinaryPrimitives.ReadUInt16LittleEndian(texts.AsSpan(source.SubId * sizeof(ushort)));
         return new CompanionTutorialRoomEntity(new(rooms.ActiveGroup, room.Id, source.Address, source.Id, source.SubId,
-            source.Y, source.X, SpecialObjectId.Ricky, textId, session.Memory.FieldAddress("wCompanionTutorialTextShown"),
-            entry[2], completion, 0, 0, TalkNpcs.Text(textId), source.Source), session.Memory, session.Save,
+            source.Y, source.X, companion, textId, session.Memory.FieldAddress("wCompanionTutorialTextShown"),
+            flags[source.SubId], completion, 0, 0, TalkNpcs.Text(textId), source.Source), session.Memory, session.Save,
             owner.OnRoomEntityDialogueRequested);
     }
 
@@ -439,8 +440,15 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
             static (factory, row, room) => new SeasonsCompanionInteraction(factory.Session, factory.TalkNpcs, row, room),
         { Id: SeasonsInteractionId.SunkenCityBullies, SubId: >= 0 and <= 2 } =>
             static (factory, row, room) => new SeasonsSunkenCityBully(factory.Session, factory.TalkNpcs, row, room),
-        { Id: InteractionId.CompanionTutorial, SubId: 0 or 1 } =>
-            static (factory, row, room) => factory.CreateRickyTutorial(row, room),
+        { Id: InteractionId.CompanionTutorial, SubId: 0x00 } =>
+            static (factory, row, room) => factory.CreateCompanionTutorial(row, room,
+                SpecialObjectId.Ricky, CompanionTutorialCompletion.CompanionBelow),
+        { Id: InteractionId.CompanionTutorial, SubId: 0x01 } =>
+            static (factory, row, room) => factory.CreateCompanionTutorial(row, room,
+                SpecialObjectId.Ricky, CompanionTutorialCompletion.CompanionAbove),
+        { Id: InteractionId.CompanionTutorial, SubId: 0x03 } =>
+            static (factory, row, room) => factory.CreateCompanionTutorial(row, room,
+                SpecialObjectId.Dimitri, CompanionTutorialCompletion.CompanionAboveInWater),
         { Id: SeasonsInteractionId.Troy, SubId: 0 } =>
             static (factory, row, room) => new SeasonsTroyRoomEntity(factory.Session, factory.TalkNpcs, row, room, factory._common),
         { Id: SeasonsInteractionId.LinkedMasterDiver, SubId: 0 } =>

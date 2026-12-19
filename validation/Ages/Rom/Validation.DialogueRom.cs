@@ -8,12 +8,15 @@ public sealed partial class ValidationRoot
     private static T DialoguePrivate<T>(DialogueBox dialogue, string name) =>
         (T)typeof(DialogueBox).GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(dialogue)!;
 
-    private void CompareDialogueLineRom(DialogueRom rom, string context)
+    private void CompareDialogueLineRom(DialogueRom rom, string context) =>
+        CompareDialogueLineRom(_dialogue, rom, context);
+
+    private void CompareDialogueLineRom(DialogueBox dialogue, DialogueRom rom, string context)
     {
         if (rom.State is not (2 or 4 or 0x0a) || rom.Text(0xd0d0) != 0 || rom[0xcba1] != 0) return;
-        int lineIndex = DialoguePrivate<int>(_dialogue, "_firstLineIndex") + (rom.State == 2 ? 0 : 1);
-        var segments = DialoguePrivate<List<TextSegment>>(_dialogue, "_segments");
-        var lines = segments[DialoguePrivate<int>(_dialogue, "_segmentIndex")].Lines;
+        int lineIndex = DialoguePrivate<int>(dialogue, "_firstLineIndex") + (rom.State == 2 ? 0 : 1);
+        var segments = DialoguePrivate<List<TextSegment>>(dialogue, "_segments");
+        var lines = segments[DialoguePrivate<int>(dialogue, "_segmentIndex")].Lines;
         var glyphs = lineIndex < lines.Count ? lines[lineIndex].Glyphs : TextLine.Empty.Glyphs;
         int count = Enumerable.Range(0, 16).TakeWhile(column => rom.Text(0xd400 + column) != 0).Count();
         FailIf(glyphs.Count != count, $"{context}: prepared line length runtime={glyphs.Count}, ROM={count}.");
@@ -27,7 +30,7 @@ public sealed partial class ValidationRoot
                 $"{context}: column ${column:x2}, runtime code/attr/sound/effect=${glyph.Code:x2}/${attribute:x2}/${glyph.CharacterSound:x2}/${glyph.SoundEffect:x2}, " +
                 $"ROM=${rom.Text(0xd400 + column):x2}/${rom.Text(0xd410 + column):x2}/${rom.Text(0xd430 + column):x2}/${rom.Text(0xd440 + column):x2}.");
             if (glyph.Source == FontSource.TradeItem) continue;
-            Texture2D font = DialoguePrivate<Texture2D>(_dialogue,
+            Texture2D font = DialoguePrivate<Texture2D>(dialogue,
                 glyph.Source == FontSource.Symbol ? "_symbolTexture" : "_fontTexture");
             using Image pixels = font.GetImage();
             int shade = glyph.Code == 0x14 && glyph.Source == FontSource.Main ? 1 : glyph.ColorIndex switch

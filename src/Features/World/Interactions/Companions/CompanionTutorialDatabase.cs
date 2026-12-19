@@ -158,5 +158,6 @@ internal enum CompanionTutorialCompletion
     CompanionAbove,
     CompanionBelow,
     CompanionBelowOrLeft,
-    CompanionAboveWithLinkXRange
+    CompanionAboveWithLinkXRange,
+    CompanionAboveInWater
 }

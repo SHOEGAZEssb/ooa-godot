@@ -153,7 +153,8 @@ public partial class ValidationRoot
     {
         _inventory.AssignAnimalCompanion(0x0c);
         var tutorials = new CompanionTutorialDatabase(AgesGameContent.AssetRoot);
-        foreach (int room in new[] { 0x27, 0x36, 0x37 })
+        foreach (var (room, x, y, min, max) in new[] {
+            (0x27, 0x50, 0x3f, 0x40, 0x80), (0x36, 0x58, 0x1f, 0x40, 0x70), (0x37, 0x20, 0x25, 0x10, 0x30) })
         {
             var record = tutorials.GetRoomRecords(0, room).Single();
             _saveData.WriteWramByte(record.FlagAddress, (byte)(_saveData.ReadWramByte(record.FlagAddress) & ~(1 << record.FlagBit)));
@@ -161,21 +162,38 @@ public partial class ValidationRoot
             LoadValidationRoom(0, room);
             _entities.Entities<DimitriCompanionRoomEntity>().Single().UpdatePlayerForcedMovement(_player);
             var tutorial = _entities.Entities<CompanionTutorialRoomEntity>().Single();
+            var rom = new DialogueRom(_saveData);
+            rom.AddNpc(1, 0xd0, 3, x, y);
+            rom[0xcc30] = (byte)room;
+            rom[0xd100] = 3;
+            rom[0xd101] = 0x0c;
+            rom[0xcc2c] = 0xd1;
+            rom[0xd10b] = (byte)(y + 16);
             var frame = new RoomEntityFrame(_player, 0, false);
             var effects = new List<RoomEntitySpawn>();
             tutorial.UpdateFrame(frame, effects);
+            FailIf(rom.AdvanceTalkInteractions(0).HasValue || tutorial.State != rom[0xd144] || _dialogue.IsOpen,
+                $"Nuun $0:${room:x2} $d0:$03 must wait through state 0.");
             tutorial.UpdateFrame(frame, effects);
-            FailIf(!tutorial.TextShown || !_dialogue.IsOpen || record.TextId != 0x2108,
+            FailIf(rom.AdvanceTalkInteractions(0) != 0x2108 || !tutorial.TextShown || !_dialogue.IsOpen ||
+                _dialogue.SourceTextId != 0x2108 || record.X != x || record.Y != y,
                 $"Nuun $0:${room:x2} did not show mounted waterfall tutorial TX_2108.");
             _dialogue.Close();
-            CompanionRuntimeState.Update(_runtimeState, SpecialObjectId.Dimitri, new Vector2(record.X, record.Y), ObjectDirection.Up);
-            _player.WarpTo(new Vector2(record.LinkXMax, record.Y), recordSafe: false);
-            tutorial.UpdateFrame(frame, effects);
-            FailIf(tutorial.Finished, "Waterfall tutorial accepted the excluded upper X boundary.");
-            _player.WarpTo(new Vector2(record.LinkXMin, record.Y), recordSafe: false);
-            tutorial.UpdateFrame(frame, effects);
-            FailIf(!tutorial.Finished || (_saveData.ReadWramByte(record.FlagAddress) & (1 << record.FlagBit)) == 0,
-                "Waterfall tutorial did not persist completion at its inclusive X/Y boundary.");
+            rom[0xcba0] = 0;
+            // Ages checks Link's X even when Dimitri's water byte is clear.
+            _runtimeState.SetWramByte(0xd138, 0);
+            CompanionRuntimeState.Update(_runtimeState, SpecialObjectId.Dimitri, new Vector2(x, y), ObjectDirection.Up);
+            rom[0xd10b] = (byte)y;
+            foreach (int linkX in new[] { max, min - 1, min })
+            {
+                _player.WarpTo(new Vector2(linkX, y), recordSafe: false);
+                rom[0xd00d] = (byte)linkX;
+                tutorial.UpdateFrame(frame, effects);
+                rom.InitializeNpcInteractions();
+                FailIf(tutorial.Finished != (rom[0xd140] == 0) || tutorial.Finished != (linkX == min) ||
+                    _saveData.ReadWramByte(0xc649) != rom[0xc649] || ((rom[0xc649] & 8) != 0) != tutorial.Finished,
+                    $"Nuun $0:${room:x2} $d0:$03 completion differs at Link X=${linkX:x2}.");
+            }
             CompanionRuntimeState.Clear(_runtimeState, SpecialObjectId.Dimitri);
         }
         ReinitializeGameplayForValidation();

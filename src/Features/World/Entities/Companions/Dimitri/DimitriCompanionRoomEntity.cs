@@ -44,7 +44,6 @@ internal sealed partial class DimitriCompanionRoomEntity : TransitionOffsetNode2
     internal void ContinueNativePresentation(Player player, int frame, int counter, bool mounting)
     {
         _direction = _runtime.ReadWramByte(0xd108); _angle = _runtime.ReadWramByte(0xd109);
-        _water = _runtime.ReadWramByte(0xd138);
         _carried.ZFixed = unchecked((short)(_runtime.ReadWramByte(0xd10e) | _runtime.ReadWramByte(0xd10f) << 8));
         _carried.SpeedZ = unchecked((short)(_runtime.ReadWramByte(0xd114) | _runtime.ReadWramByte(0xd115) << 8));
         _animation.SetAnimation(_runtime.ReadWramByte(0xd130)); _animation.RestoreFrame(frame, counter);
@@ -70,8 +69,8 @@ internal sealed partial class DimitriCompanionRoomEntity : TransitionOffsetNode2
     private int _angle {get=>_runtime.ReadWramByte(0xd109);set=>_runtime.SetWramByte(0xd109,checked((byte)value));}
     private int _water
     {
-        get=>_runtime.ReadWramByte(0xd138);
-        set=>_runtime.SetWramByte(0xd138,checked((byte)value));
+        get => _runtime.ReadWramByte(CompanionRuntimeState.Var38);
+        set => _runtime.SetWramByte(CompanionRuntimeState.Var38, checked((byte)value));
     }
     private int _speed {get=>_runtime.ReadWramByte(0xd110);set=>_runtime.SetWramByte(0xd110,checked((byte)value));}
     private int _counter

@@ -59,10 +59,6 @@ internal sealed partial class NativeRomAssets
                     int tile = (_rom[pointer + 20] & 0xf0) | (_rom[pointer + 24] >> 4);
                     result.Append($"{_rom[pointer + 4]:x2},{tile:x2}");
                     break;
-                case "ricky-tutorial-0" or "ricky-tutorial-1":
-                    int tutorial = identity[0][^1] - '0';
-                    result.Append($"{_rom[pointer + tutorial * 2]:x2},{_rom[pointer + tutorial * 2 + 1]:x2},{_rom[_symbols["interactionCoded0@flagNumbers"] + tutorial]:x2}");
-                    break;
                 case "repeat-text":
                     int linked = Address(pointer / BankSize, Word(pointer + 4));
                     result.Append($"05{_rom[pointer + 7]:x2},05{_rom[linked + 1]:x2}");

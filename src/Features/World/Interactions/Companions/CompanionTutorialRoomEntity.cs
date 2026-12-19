@@ -129,6 +129,8 @@ internal sealed partial class CompanionTutorialRoomEntity : Node2D,
                 companionX > _record.X,
             CompanionTutorialCompletion.CompanionAbove =>
                 companionY <= _record.Y,
+            CompanionTutorialCompletion.CompanionAboveInWater =>
+                _runtime.ReadWramByte(CompanionRuntimeState.Var38) != 0 && companionY <= _record.Y,
             CompanionTutorialCompletion.CompanionBelow =>
                 companionY > _record.Y,
             CompanionTutorialCompletion.CompanionBelowOrLeft =>
