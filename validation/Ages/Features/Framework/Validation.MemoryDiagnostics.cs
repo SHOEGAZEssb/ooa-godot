@@ -19,6 +19,13 @@ public sealed partial class ValidationRoot
 
     private async Task ValidateApplicationSessionLifetime()
     {
+        // keep only weak observations here. The worker must own the cached scene wrappers
+        // across collections, while its instantiated sessions must still be collectible.
+        var templates = _scriptResources is null ? [] : new[]
+        {
+            "res://scenes/launcher/boot_loading.tscn", "res://scenes/launcher/game_select.tscn",
+            AgesGameplaySceneResource.ScenePath, "res://scenes/seasons/gameplay.tscn", "res://scenes/seasons/din_opening.tscn"
+        }.Select(path => (Path: path, Scene: new WeakReference<PackedScene>(GD.Load<PackedScene>(path)))).ToArray();
         var liveOrphan = new Node();
         ulong liveOrphanId = liveOrphan.GetInstanceId();
         try
@@ -46,6 +53,10 @@ public sealed partial class ValidationRoot
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             CollectReleasedSessions();
             int afterFrames = released.Count(reference => reference.TryGetTarget(out _));
+            foreach (var template in templates)
+                FailIf(!template.Scene.TryGetTarget(out var scene) || !GodotObject.IsInstanceValid(scene) ||
+                    !ReferenceEquals(scene, GD.Load<PackedScene>(template.Path)),
+                    $"Validation worker lost the cached PackedScene wrapper for {template.Path} during session resets.");
             GD.Print($"VALIDATION_SESSION_LIFETIME phase=after-engine-frames retained={afterFrames}");
             TraceValidationMemory();
             _scene.ProcessMode = mode;

@@ -124,10 +124,12 @@ cancellation and re-entry boundaries, and verify raw input-mask ownership and
 subsequent gameplay. Shared script-binding regressions must distinguish outgoing
 scroll retention from actual retirement and observe real native disposal.
 
-Each worker retains immutable C# Script resources across resets to avoid
-repeated class registration. Scenes, nodes, controllers, save bytes, RNG and
-runtime state are still recreated; script retention must preserve collection
-of discarded sessions. Startup profiling excludes this validation cache.
+Each worker retains C# scripts and immutable packed scene templates across
+resets. This avoids repeated class registration and keeps the same managed
+wrapper alive when Godot reloads a cached template. Each fixture still creates
+fresh scene instances, controllers, save bytes, RNG and runtime state. The
+lifetime regression checks that discarded sessions remain collectible.
+Startup profiling excludes this validation cache.
 `-DisableScriptRetention` disables it for controlled performance comparisons
 and does not refresh the default timing history.
 
@@ -315,7 +317,11 @@ Use this launcher for focused runs too: `-ValidateOnly` selects scenarios
 in one worker, sharing process startup while retaining each scenario's fresh
 gameplay graph and cleanup. Each run uses a writable, unique engine log instead of Godot's
 shared user-log rotation. On Windows, workers inherit an error mode that
-suppresses native crash dialogs; crashes still fail the run and retain logs.
+suppresses native crash dialogs. CI uses `-RetrySilentGodotStartup` for one
+relaunch on exit `0xc06d007f` only when stdout and stderr are empty and Godot
+never created its log. The launcher records the incident in a startup log and
+reuses the shard, timing snapshot and original deadline. Any output, another
+exit code or a second startup failure preserves the normal failure checks.
 The calling PowerShell process's original error mode is restored on exit.
 On Windows, the launcher creates every worker inside one job before its first
 instruction. The job includes console-wrapper children and terminates remaining

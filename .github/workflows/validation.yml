@@ -108,7 +108,7 @@ jobs:
               -Godot $env:GODOT_CONSOLE -Rom $env:ORACLES_ROM `
               -Workers 4 -PartitionIndex $env:VALIDATION_PARTITION -PartitionCount 4 `
               -ResultPath ".godot/validation-results/partition-$env:VALIDATION_PARTITION.json" `
-              -TimeoutSeconds 0 -FailOnEngineDiagnostics
+              -TimeoutSeconds 0 -FailOnEngineDiagnostics -RetrySilentGodotStartup
       - name: Upload partition results
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:

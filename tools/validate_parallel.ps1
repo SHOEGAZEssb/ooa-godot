@@ -11,6 +11,7 @@ param(
     [switch]$SkipRomValidation,
     [switch]$ContinueOnFailure,
     [switch]$FailOnEngineDiagnostics,
+    [switch]$RetrySilentGodotStartup,
     [switch]$ProfileMemory,
     [switch]$DisableScriptRetention,
     [string]$TimingProfile,
@@ -157,10 +158,34 @@ try {
                 '--log-file', ('"' + $engineLog + '"'),
                 '--', '--validate', $selection) + $validationArguments) -join ' '
         $process = $job.Start($Godot, $arguments, $projectRoot, $stdout, $stderr)
-        $processes.Add([pscustomobject]@{ Process = $process; Index = $globalIndex; Out = $stdout; Err = $stderr; EngineLog = $engineLog })
+        $processes.Add([pscustomobject]@{
+            Process = $process; Index = $globalIndex; Out = $stdout; Err = $stderr; EngineLog = $engineLog
+            Arguments = $arguments; CanRetryStartup = $RetrySilentGodotStartup.IsPresent
+        })
     }
 
-    while (@($processes | Where-Object { -not $_.Process.HasExited }).Count -gt 0) {
+    # Windows delay-load failure before Godot creates a log. Never replay a worker
+    # that started emitting output, reached the engine log, or already retried.
+    $delayLoadProcedureNotFound = 0xc06d007f
+    while ($true) {
+        $running = $false
+        foreach ($worker in $processes) {
+            if (-not $worker.Process.HasExited) { $running = $true; continue }
+            if (-not $worker.CanRetryStartup) { continue }
+            $worker.CanRetryStartup = $false
+            if ($worker.Process.ExitCode -ne $delayLoadProcedureNotFound -or
+                [IO.File]::Exists($worker.EngineLog) -or
+                [IO.FileInfo]::new($worker.Out).Length -ne 0 -or
+                [IO.FileInfo]::new($worker.Err).Length -ne 0) { continue }
+            $reason = "Worker $($worker.Index) exited 0xc06d007f before Godot produced any logs. Retrying startup once."
+            Write-Warning $reason
+            [IO.File]::WriteAllText((Join-Path $logRoot "$($worker.Index).startup.log"), $reason)
+            $previous = $worker.Process
+            $worker.Process = $job.Start($Godot, $worker.Arguments, $projectRoot, $worker.Out, $worker.Err)
+            $previous.Dispose()
+            $running = $true
+        }
+        if (-not $running) { break }
         if ($TimeoutSeconds -gt 0 -and $timer.Elapsed.TotalSeconds -gt $TimeoutSeconds) {
             throw "Validation exceeded $TimeoutSeconds seconds. Logs: $logRoot"
         }

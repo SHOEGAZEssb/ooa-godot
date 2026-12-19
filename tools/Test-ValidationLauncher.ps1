@@ -37,7 +37,6 @@ public static class ValidationLauncherFixture {
         }
         int log = Array.IndexOf(args, "--log-file");
         if (log < 0 || log + 1 == args.Length) return 92;
-        using (File.Open(args[log + 1], FileMode.CreateNew)) { }
         string shard = "1/1";
         string selected = null;
         string rom = null;
@@ -62,6 +61,18 @@ public static class ValidationLauncherFixture {
             const string timingPrefix = "--validate-timing-profile=";
             if (arg.StartsWith(timingPrefix)) timingProfile = arg.Substring(timingPrefix.Length);
         }
+        if (selected != null && selected.StartsWith("ValidateStartup")) {
+            string marker = args[log + 1] + ".attempts";
+            File.AppendAllText(marker, "x");
+            int attempt = File.ReadAllText(marker).Length;
+            if (attempt <= (selected == "ValidateStartupTwice" ? 2 : 1)) {
+                if (selected == "ValidateStartupStdout") Console.WriteLine("Godot Engine");
+                if (selected == "ValidateStartupStderr") Console.Error.WriteLine("loader diagnostic");
+                if (selected == "ValidateStartupLog") File.WriteAllText(args[log + 1], "");
+                return selected == "ValidateStartupOther" ? 1 : unchecked((int)0xc06d007f);
+            }
+        }
+        using (File.Open(args[log + 1], FileMode.CreateNew)) { }
         if (list) {
             if (rom != null || seasonsRom != null || timingProfile != null || selected != null) return 106;
             string fault = Environment.GetEnvironmentVariable("OOA_TEST_VALIDATION_LIST");
@@ -184,6 +195,19 @@ public static class ValidationLauncherFixture {
     if ($LASTEXITCODE -ne 0) { throw 'Could not compile the validation launcher fixture.' }
     # load the launcher's interop type and exercise a successful focused run.
     & $launcher @fixtureParameters -ValidateOnly ValidateFixture -FailOnEngineDiagnostics -TimeoutSeconds 15
+    & $launcher @fixtureParameters -ValidateOnly ValidateStartupOnce -RetrySilentGodotStartup -FailOnEngineDiagnostics -TimeoutSeconds 15
+    foreach ($case in @('ValidateStartupOnce', 'ValidateStartupTwice', 'ValidateStartupStdout',
+            'ValidateStartupStderr', 'ValidateStartupLog', 'ValidateStartupOther')) {
+        $failure = $null
+        try {
+            & $launcher @fixtureParameters -ValidateOnly $case -TimeoutSeconds 15 -FailOnEngineDiagnostics `
+                -RetrySilentGodotStartup:($case -ne 'ValidateStartupOnce')
+        }
+        catch { $failure = $_.ToString() }
+        if (!$failure -or !$failure.Contains('worker 1 aborted')) {
+            throw "$case should have failed without a further startup retry: $failure"
+        }
+    }
     $listed = @(& $launcher -Godot $fixture -ListValidations -FailOnEngineDiagnostics -TimeoutSeconds 15)
     if (($listed -join ',') -ne 'ValidateFixture,ValidateRomArgument') {
         throw 'Listing lost registry names or returned launcher diagnostics as scenario names.'

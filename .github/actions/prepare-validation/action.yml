@@ -45,7 +45,7 @@ runs:
         $archive = Join-Path $env:RUNNER_TEMP 'godot.zip'
         $installRoot = Join-Path $env:RUNNER_TEMP 'godot'
         $url = "https://github.com/godotengine/godot-builds/releases/download/$env:GODOT_VERSION/Godot_v$env:GODOT_VERSION`_mono_win64.zip"
-        Invoke-WebRequest -Uri $url -OutFile $archive
+        Invoke-WebRequest -Uri $url -OutFile $archive -MaximumRetryCount 3 -RetryIntervalSec 5
         $actualHash = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant()
         if ($actualHash -ne $env:GODOT_ARCHIVE_SHA256) { throw "Godot archive SHA256 mismatch: $actualHash" }
         Expand-Archive -LiteralPath $archive -DestinationPath $installRoot

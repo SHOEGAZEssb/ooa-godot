@@ -199,7 +199,7 @@ jobs:
         run: |
           $baseUrl = "https://github.com/godotengine/godot-builds/releases/download/$env:GODOT_VERSION"
           function Get-VerifiedArchive($Name, $Destination, $ExpectedHash) {
-              Invoke-WebRequest -Uri "$baseUrl/$Name" -OutFile $Destination
+              Invoke-WebRequest -Uri "$baseUrl/$Name" -OutFile $Destination -MaximumRetryCount 3 -RetryIntervalSec 5
               $actualHash = (Get-FileHash -LiteralPath $Destination -Algorithm SHA256).Hash.ToLowerInvariant()
               if ($actualHash -ne $ExpectedHash) {
                   throw "$Name SHA256 mismatch: expected $ExpectedHash, got $actualHash."
