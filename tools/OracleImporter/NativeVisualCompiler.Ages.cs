@@ -619,6 +619,7 @@ internal static partial class NativeIndexCompiler
             EnemySet(0x08, 2, 0x00);
             EnemySet(0x18, 3, 0x00);
             EnemySet(0x25, 5, 0x00);
+            EnemySet(0x27, 8, 0x00, 0x01);
             EnemySet(0x0b, [0x01], null, [new Pose(0, Format.AtLabel), 1, new Pose(2, Format.AtLabel)]);
             EnemySet(0x0a, 4, 0x00);
             EnemySet(0x0b, [0x00], null, [new Pose(0, Format.AtLabel), 1, new Pose(2, Format.AtLabel)]);

@@ -169,6 +169,7 @@ internal sealed class EnemyHandlerRegistry
         "octorok" => EnemyHandlerKind.Octorok,
         "river-zora" => EnemyHandlerKind.RiverZora,
         "goponga-flower" => EnemyHandlerKind.GopongaFlower,
+        "deku-scrub" => EnemyHandlerKind.DekuScrub,
         "buzzblob" => EnemyHandlerKind.BuzzBlob,
         "boomerang-moblin" => EnemyHandlerKind.BoomerangMoblin,
         "brother-goriyas" => EnemyHandlerKind.BrotherGoriyas,
@@ -283,14 +284,16 @@ internal sealed record EnemyHandlerDescriptor(
     internal bool SupportsCombatSource =>
         Classification is (EnemyHandlerClassification.OrderedImplemented or EnemyHandlerClassification.DynamicSpecial) &&
         Handler is not (EnemyHandlerKind.FireballShooter or EnemyHandlerKind.Beamos or EnemyHandlerKind.VineSprout or EnemyHandlerKind.GreatFairy or EnemyHandlerKind.TargetCartCrystal or
-            EnemyHandlerKind.BabyCucco or EnemyHandlerKind.Cucco or EnemyHandlerKind.Butterfly or EnemyHandlerKind.Dragonfly);
+            EnemyHandlerKind.BabyCucco or EnemyHandlerKind.Cucco or EnemyHandlerKind.Butterfly or EnemyHandlerKind.Dragonfly or
+            EnemyHandlerKind.DekuScrub);
 
     internal bool CompletesDungeonEnemyCount => SupportsOrderedConstruction;
     internal bool SupportsStandaloneConstruction => SupportsOrderedConstruction &&
         // Omuai reserves large-room pool tiles and Mothula owns both dungeon floors' defeat flags.
         Handler is not (EnemyHandlerKind.Aquamentus or EnemyHandlerKind.Omuai or EnemyHandlerKind.Mothula) &&
         (Handler != EnemyHandlerKind.Pincer || SubId == PincerCharacter.Spawner) &&
-        (SupportsCombatSource || Handler is EnemyHandlerKind.TargetCartCrystal or EnemyHandlerKind.GreatFairy or EnemyHandlerKind.Beamos);
+        (SupportsCombatSource || Handler is EnemyHandlerKind.TargetCartCrystal or EnemyHandlerKind.GreatFairy or
+            EnemyHandlerKind.Beamos or EnemyHandlerKind.DekuScrub);
 
     internal EnemyCombatSourceDescriptor CombatSource(
         RoomObjectRecord source,
@@ -364,6 +367,7 @@ internal enum EnemyHandlerKind
     Octorok,
     RiverZora,
     GopongaFlower,
+    DekuScrub,
     BuzzBlob,
     BoomerangMoblin,
     BrotherGoriyas,

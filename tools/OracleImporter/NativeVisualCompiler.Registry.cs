@@ -124,6 +124,7 @@ internal static partial class NativeIndexCompiler
             Register(0x10, "rope", 0x00, 0x01, 0x02, 0x03);
             Register(0x1e, "piranha");
             Register(0x20, "arrow-moblin", 0x00, 0x01);
+            Register(0x27, "deku-scrub", 0x00, 0x01);
             Register(0x2a, "giant-blade-trap", 0x02, 0x03);
             Register(0x2d, "podoboo-tower", 0x00, 0x02, 0x03);
             Register(0x2e, "thwomp");

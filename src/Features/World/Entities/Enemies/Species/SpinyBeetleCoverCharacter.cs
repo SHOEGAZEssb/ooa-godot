@@ -5,7 +5,7 @@ namespace Oracles;
 // Its carried lifetime survives detachment and the original parent's death.
 internal sealed partial class SpinyBeetleCoverCharacter : EnemyCharacter, ISwitchHookEnemy
 {
-    internal SpinyBeetleCharacter Parent { get; }
+    internal CoveredEnemyCharacter Parent { get; }
     private readonly OracleRandom _random;
     private readonly Texture2D _texture;
     private OracleRoomData _room;
@@ -20,8 +20,8 @@ internal sealed partial class SpinyBeetleCoverCharacter : EnemyCharacter, ISwitc
     internal int ZFixed { get; set; }
     private int _hookSubstate, _hookZ, _hookSpeedZ;
     internal override bool InitializationPending => !_initialized;
-    internal bool Rock => Parent.Record.SubId >= 2;
-    internal bool Grabbable => _initialized && !_detached && !_held && !IsDead;
+    internal bool Rock => Parent.Record.SubId >= 2 || Parent is DekuScrubEnemy;
+    internal bool Grabbable => Parent is SpinyBeetleCharacter && _initialized && !_detached && !_held && !IsDead;
     internal bool Held => _held;
     internal bool Thrown => _thrown;
     internal Vector2I ThrowDirection => _motion.Direction;
@@ -30,7 +30,7 @@ internal sealed partial class SpinyBeetleCoverCharacter : EnemyCharacter, ISwitc
     internal override bool CollisionEnabled => _initialized && !IsDead && Health > 0 &&
         !_detached && !_burnCollisionDisabled && !SwitchHookHeld && !NativeHitPending;
 
-    internal SpinyBeetleCoverCharacter(SpinyBeetleCharacter parent, OracleRandom random,
+    internal SpinyBeetleCoverCharacter(CoveredEnemyCharacter parent, OracleRandom random,
         OracleRoomData room, BraceletDatabaseRecord bracelet, BombRecord throwing,
         System.Action<Rect2,int,int,int> applyThrownHit)
     {
@@ -38,9 +38,10 @@ internal sealed partial class SpinyBeetleCoverCharacter : EnemyCharacter, ISwitc
         Parent = parent; _random = random;
         _texture = parent.CoverTexture; _room = room; _bracelet = bracelet; _throwing = throwing;
         _applyThrownHit = applyThrownHit; _motion = new(parent.Position.Floor());
-        // both enemies share an extraEnemyData row, checked during import.
+        // $58 and $1b share extraEnemyData $0a. The scrub itself uses $3b.
+        var stats = EnemyDefinitionDatabase.For(AssetRoot).Get(EnemyId.SpinyBeetle, parent.Record.SubId);
         InitializeEnemy(parent.Position.Floor(), EnemyCharacterConfiguration.FromImported(
-            parent.Record with { Id = EnemyId.BushOrRock }));
+            stats with { Id = EnemyId.BushOrRock }));
         Visible = false;
     }
 
@@ -129,7 +130,7 @@ internal sealed partial class SpinyBeetleCoverCharacter : EnemyCharacter, ISwitc
     private void Destroy(ICollection<RoomEntitySpawn> spawns)
     {
         if (!_detached && GodotObject.IsInstanceValid(Parent) && !Parent.IsDead) Detach();
-        if (Rock) spawns.Add(new RockDebrisSpawn(Position)); else spawns.Add(new GrassDebrisSpawn(Position));
+        if (Parent.Record.SubId >= 2) spawns.Add(new RockDebrisSpawn(Position)); else spawns.Add(new GrassDebrisSpawn(Position));
         Finish();
     }
     private void Detach()
@@ -149,7 +150,7 @@ internal sealed partial class SpinyBeetleCoverCharacter : EnemyCharacter, ISwitc
         {
             _held = false; _thrown = true; _motion.Release(player,direction,_bracelet); return true;
         }
-        if (!_initialized || _detached || IsDead || player.IsCarryingObject || player.CutsceneControlled) return false;
+        if (!Grabbable || player.IsCarryingObject || player.CutsceneControlled) return false;
         Vector2 delta = Position - (player.Position + (Vector2)player.FacingVector * 6);
         if (Mathf.Abs(delta.X) >= 13 || Mathf.Abs(delta.Y) >= 13) return false;
         _held = true;

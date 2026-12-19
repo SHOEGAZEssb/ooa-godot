@@ -18,6 +18,7 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
     private PincerBehaviorProfile? _pincer;
     private PiranhaBehaviorProfile? _piranha;
     private ZoraFireDatabase? _zoraFire;
+    private DekuScrubEnemyData? _dekuScrub;
     private AnimatedPartDatabase? _beamosBeam;
     private VolcanoRockData? _volcanoRock;
     private DimitriDatabase? _dimitri;
@@ -373,6 +374,7 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
         BeamosBeamSpawn beam => new BeamosBeamRoomEntity(new BeamosBeamPart(beam,
             _beamosBeam ??= AnimatedPartDatabase.Beam(AssetRoot), room, owner.RuntimeState)),
         OctorokRockSpawn rock => CreateRock(rock, room),
+        DekuScrubShotSpawn shot => new DekuScrubProjectile(shot, room, owner),
         EnemyArrowSpawn arrow => CreateArrow(arrow, room),
         PuzzlePuffSpawn puff => CreatePuff(puff),
         FountainFairyHeartSpawn heart => heart.Owner.CreateHeart(),
@@ -602,6 +604,14 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
             var trap = new GiantBladeTrapCharacter { Name = $"GiantBladeTrap_{source.Order}_{instance}" };
             trap.Initialize(EnemyDefinitionDatabase.For(AssetRoot).Get(source.Id, source.SubId), room, position, owner.Random);
             return new GiantBladeTrapRoomEntity(trap, handler.CombatSource(source, killableEnemyIndex), owner.OnSoundRequested);
+        }
+        if (handler.Handler == EnemyHandlerKind.DekuScrub)
+        {
+            var record = EnemyDefinitionDatabase.For(AssetRoot).Get(source.Id, source.SubId);
+            var actor = new DekuScrubEnemy(record, room, position, source.Var03, handler.CollisionMode,
+                _dekuScrub ??= new(AssetRoot), owner, parent => CreateCover(parent, room))
+                { Name = $"DekuScrub_{source.Order}_{instance}" };
+            return new DekuScrubEnemyRoomEntity(actor, source.Flags);
         }
         if (handler.Handler == EnemyHandlerKind.SpinyBeetle)
             return CreateSpinyBeetle(source, room, position, instance, handler.CombatSource(source, killableEnemyIndex));
@@ -991,19 +1001,20 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
         Vector2 position, int instance, EnemyCombatSourceDescriptor combatSource)
     {
         var record = EnemyDefinitionDatabase.For(AssetRoot).Get(source.Id, source.SubId);
-        var bracelet = (_bracelet ??= new(AssetRoot)).Data;
-        var bomb = (_bomb ??= new(AssetRoot)).Data;
         var beetle = new SpinyBeetleCharacter
         {
             Name = $"SpinyBeetle_{source.SubId:x2}_{source.Order}_{instance}",
             ZIndex = ObjectDrawPriority.FixedLowPriorityZIndex
         };
-        beetle.Initialize(record, room, position, owner.Random,
-            parent => owner.TryAllocateEnemy(_ => new SpinyBeetleCoverRoomEntity(
-                new SpinyBeetleCoverCharacter(parent, owner.Random, room, bracelet, bomb, owner.ApplyThrownObjectHit),
-                owner.OnSoundRequested, () => owner.PartSlotAvailable)) is not null);
+        beetle.Initialize(record, room, position, owner.Random, parent => CreateCover(parent, room) is not null);
         return new SpinyBeetleRoomEntity(beetle, combatSource, owner.OnSoundRequested);
     }
+
+    private SpinyBeetleCoverCharacter? CreateCover(CoveredEnemyCharacter parent, OracleRoomData room) =>
+        owner.TryAllocateEnemy(_ => new SpinyBeetleCoverRoomEntity(
+            new SpinyBeetleCoverCharacter(parent, owner.Random, room, (_bracelet ??= new(AssetRoot)).Data,
+                (_bomb ??= new(AssetRoot)).Data, owner.ApplyThrownObjectHit),
+            owner.OnSoundRequested, () => owner.PartSlotAvailable))?.PresentationNode as SpinyBeetleCoverCharacter;
 
     private IRoomEntity CreateBomb(BombSpawn spawn, OracleRoomData room)
     {

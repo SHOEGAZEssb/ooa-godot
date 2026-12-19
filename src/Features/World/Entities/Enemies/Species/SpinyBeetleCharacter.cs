@@ -4,15 +4,13 @@ namespace Oracles;
 /// <summary>
 /// ENEMY_SPINY_BEETLE $1b waits under a bush or rock and charges when Link lines up.
 /// </summary>
-internal partial class SpinyBeetleCharacter : EnemyCharacter
+internal partial class SpinyBeetleCharacter : CoveredEnemyCharacter
 {
     internal override bool InitializationPending => _state == SpinyBeetleState.Uninitialized;
     private static SpinyBeetleBehaviorProfile Behavior => CommonEnemyMotion.Shared.SpinyBeetle;
-    internal SpinyBeetleCoverData CoverData { get; private set; }
     private OracleRandom _random = null!;
     private OracleRoomData _room = null!;
     private EnemyTerrainMovement _movement = null!;
-    private Texture2D _coverTexture = null!;
     private SpinyBeetleState _state;
     private int _counter1;
     private int _counter2;
@@ -21,10 +19,8 @@ internal partial class SpinyBeetleCharacter : EnemyCharacter
     private bool _coverProtects;
     private bool _linkContactPending;
     private Func<SpinyBeetleCharacter, bool> _createCover = null!;
-    internal Texture2D CoverTexture => _coverTexture;
-    internal int CoverZ => _state == SpinyBeetleState.CoveredCharging ? Behavior.ChargeCoverZ : 0;
+    internal override int CoverZ => _state == SpinyBeetleState.CoveredCharging ? Behavior.ChargeCoverZ : 0;
 
-    internal ImportedEnemyDefinition Record { get; private set; }
     internal SpinyBeetleState State => _state;
     internal int Counter1 => _counter1;
     internal int Angle => _angle;
@@ -34,8 +30,6 @@ internal partial class SpinyBeetleCharacter : EnemyCharacter
     // $58 can detach after this slot ran. Only $1b's @checkBushOrRockGone
     // restores the normal collision mask and radii on the next eligible visit.
     internal bool ProtectedByRock => Record.SubId >= 2 && InCoveredState;
-    internal ulong CoverTextureHash =>
-        OracleGraphicsCache.PixelHash(_coverTexture.GetImage());
 
     internal void Initialize(
         ImportedEnemyDefinition record,
@@ -44,17 +38,11 @@ internal partial class SpinyBeetleCharacter : EnemyCharacter
         OracleRandom random,
         Func<SpinyBeetleCharacter, bool> createCover)
     {
-        AssetRoot = record.AssetRoot;
-        Record = record;
-        InitializeEnemy(
-            position,
-            EnemyCharacterConfiguration.FromImported(record));
+        InitializeCovered(record, room, position);
         _room = room;
         _random = random;
         _movement = new EnemyTerrainMovement(this, room);
         _createCover = createCover;
-        CoverData = SpinyBeetleCoverData.For(AssetRoot, record.SubId);
-        _coverTexture = room.BuildMimickedMetatileTexture(CoverData.Tile);
         _coverProtects = true;
         _parentVisible = false;
         SetCollisionRadii(
@@ -208,7 +196,7 @@ internal partial class SpinyBeetleCharacter : EnemyCharacter
         QueueRedraw();
     }
 
-    internal void DetachCover()
+    internal override void DetachCover()
     {
         _coverProtects = false;
         _parentVisible = true;

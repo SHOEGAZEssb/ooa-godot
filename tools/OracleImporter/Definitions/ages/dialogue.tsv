@@ -26,6 +26,7 @@ objects/ancient_tomb_text	text-id text-position message-base64 source	tab	5111,0
 objects/armos_warrior_text	text-id position message-base64 source	tab	2f01-2f02	text/ages/text.yaml:TX_{id}
 objects/bipin_blossom_family_texts	text-id utf8-base64	tab	4301,4311-4313,4407-440a	-
 objects/black_tower_texts	text-id utf8-base64	tab	0025,1000-1002,100a-100d,1b01-1b05,590d-590f	-
+objects/deku_scrub_texts	text-id utf8-base64	tab	4500,4503-4504	-
 objects/business_scrub_texts	text-id utf8-base64	tab	4505-4509	-
 objects/cukeman_text	text-id text-base64 source	tab	2f1e-2f25	object_code/common/enemies/buzzblob.s:buzzblob_checkShowText
 objects/dungeon_mechanic_text	text-id message-base64	tab	1200-1201	-

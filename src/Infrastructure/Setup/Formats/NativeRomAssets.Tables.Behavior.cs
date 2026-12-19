@@ -193,6 +193,20 @@ internal sealed partial class NativeRomAssets
             else Effects("lynel-beam", "effects", 0x66);
         }
 
+        const string scrub = EnemySource + "dekuScrub.s:";
+        const string shot = PartSource + "dekuScrubProjectile.s:";
+        Stream("deku-scrub", "aim", scrub + "dekuScrub_targetAngles", "dekuScrub_targetAngles", 32);
+        Stream("deku-scrub", "fire", scrub + "dekuScrub_fireAnimations", "dekuScrub_fireAnimations", 5);
+        Stream("deku-scrub", "height", EnemySource + "bushOrRock.s:enemyCode58@zVals", "enemyCode58@zVals", 4, signed: true);
+        Stream("deku-scrub", "diagonal", shot + "table_5322", "table_5322", 8);
+        Stream("deku-scrub", "cardinal", shot + "table_532a", "table_532a", 12);
+        Profile("deku-scrub", "emerge", scrub + "dekuScrub_state8", Operand("dekuScrub_state8", 1), Operand("dekuScrub_state8", 11));
+        Profile("deku-scrub", "hide", scrub + "dekuScrub_hideInBush", Operand("dekuScrub_hideInBush", 8));
+        Profile("deku-scrub", "shot", shot + "partCode1e@state0",
+            Operand("partCode1e@state0", 6), Operand("partCode1e@state0", 10), Operand("partCode1e@state0", 12));
+        CommonTable("deku_scrub", rows.ToString());
+        rows.Clear().Append(EnemyHeader);
+
         ArmMimic();
         CheepCheep();
         Moldorm();

@@ -24,6 +24,10 @@ internal static partial class NativeIndexCompiler
 
         private void SharedEffects()
         {
+            Table("effects/deku_scrub_projectile", "sprite\ttile-base\tpalette\tradius-y\tradius-x\tdamage-quarters\tanimation",
+                F.Sprite, F.Tiles, F.Palette, F.RadiusY, F.RadiusX, F.Damage, F.Animation);
+            Row(Part(0x1e), [null], [0]);
+
             Table("effects/boss_death_explosion", "tile-base\tpalette\tanimation",
                 F.Tiles, F.Palette, F.Animation);
             Row(Part(0x04), [], [new Pose(0, Format.BeforeEnd)]);

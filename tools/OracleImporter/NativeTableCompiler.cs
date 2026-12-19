@@ -17,6 +17,8 @@ internal static partial class NativeIndexCompiler
             "bounceSpeedReductionMapping", "checkCollisionPosition_disallowSmallBridges@specialCollisions",
             "checkEnemyAndPartCollisions@shieldPositionOffsets", "checkTileAtPositionIsWater",
             "clinkSoundTable", "collisionEffect1f", "collisionEffect26", "collisionEffect31",
+            "dekuScrub_targetAngles", "dekuScrub_fireAnimations", "dekuScrub_state8", "dekuScrub_hideInBush",
+            "enemyCode58@zVals", "partCode1e@state0", "table_5322", "table_532a",
             "dragonfly_state1@angleVals", "enemyActiveCollisions", "enemyCode08", "enemyCode0a",
             "enemyCode0a@counterVals", "enemyCode0d", "enemyCode0d@var30Vals", "enemyCode0e", "enemyCode10",
             "enemyCode14", "enemyCode14@xOscillationOffsets", "enemyCode16@angleToAnimation",

@@ -64,6 +64,8 @@ public static class EnemyId
     public const int LikeLike = 0x24;
     // constants/common/enemies.s: ENEMY_GOPONGA_FLOWER
     public const int GopongaFlower = 0x25;
+    // constants/common/enemies.s: ENEMY_DEKU_SCRUB
+    public const int DekuScrub = 0x27;
     // constants/common/enemies.s: ENEMY_WALLMASTER
     public const int Wallmaster = 0x28;
     // constants/common/enemies.s: ENEMY_GIANT_BLADE_TRAP
