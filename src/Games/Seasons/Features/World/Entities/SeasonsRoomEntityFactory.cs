@@ -404,6 +404,8 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
         { Id: SeasonsInteractionId.Miscellaneous1, SubId: SeasonsMasterDiverPuzzle.SubId } =>
             static (factory, row, room) => new SeasonsMasterDiverPuzzle(factory.Session, row, room,
                 factory.TalkNpcs.Program(row.Id, row.SubId, 0)),
+        { Id: SeasonsInteractionId.JewelHelper, SubId: SeasonsPyramidJewelHelper.Chest or SeasonsPyramidJewelHelper.Jewel } =>
+            static (factory, row, room) => new SeasonsPyramidJewelHelper(factory.Session, factory.TalkNpcs, row, room),
         { Id: SeasonsInteractionId.DatingRosa, SubId: 2 } =>
             static (factory, row, room) => new StarOreSearch(factory.Session, factory.TalkNpcs, row, room),
         { Id: SeasonsInteractionId.DatingRosa, SubId: 0 } =>

@@ -684,6 +684,7 @@ use scripts:troyScript_acceptedQuest as=troyScript_gameBegun node=5876
 use scripts:troyScript_playGame as=troyScript_gameBegun node=5882
 use scripts:unluckySailorScript node=2471
   at 24 node=2497
+use scripts:vireScript
 use scripts:ZeldaBeingKidnappedScript node=5843
 use scripts2:ZeldaBeingKidnappedEvent_body as=ZeldaBeingKidnappedScript node=7649
 use scripts:zeldaNPCScript_ba_subid3 node=5811

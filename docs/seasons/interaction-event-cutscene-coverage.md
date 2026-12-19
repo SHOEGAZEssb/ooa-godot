@@ -13,8 +13,8 @@
 
 | Inventory | R | P | M | D | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Interaction IDs `$00-$e7` | 70 | 77 | 78 | 7 | 232 |
-| Expanded placed interaction contexts | 481 | 4 | 550 | 0 | 1035 |
+| Interaction IDs `$00-$e7` | 71 | 78 | 76 | 7 | 232 |
+| Expanded placed interaction contexts | 483 | 4 | 548 | 0 | 1035 |
 
 | Source placement inventory | Count |
 | --- | ---: |
@@ -175,7 +175,7 @@
 | `$8d` | [sunkenCityNpcs](../../external/oracles-disasm/object_code/seasons/interactions/sunkenCityNpcs.s) | `$00-$03` | — | — | 1 | R | Master Diver plaque exchange and Flippers reward |
 | `$8e` | [8e](../../external/oracles-disasm/object_code/seasons/interactions/8e.s) | — | — | — | 1 | R | Fickle-girl wand |
 | `$8f` | [oldManWithJewel](../../external/oracles-disasm/object_code/seasons/interactions/oldManWithJewel.s) | `$00` | — | — | 0 | M | — |
-| `$90` | [jewelHelper](../../external/oracles-disasm/object_code/seasons/interactions/jewelHelper.s) | `$00-$07` | — | — | 1 | M | — |
+| `$90` | [jewelHelper](../../external/oracles-disasm/object_code/seasons/interactions/jewelHelper.s) | `$00-$07` | — | — | 1 | P | Gasha Seed chest or linked Vire encounter `$06` and Pyramid Jewel pickup `$07` |
 | `$91` | [bubble](../../external/oracles-disasm/object_code/common/interactions/bubble.s) | — | — | — | 2 | M | — |
 | `$92` | [jewel](../../external/oracles-disasm/object_code/seasons/interactions/jewel.s) | — | — | — | 1 | M | — |
 | `$93` | [makuSeed](../../external/oracles-disasm/object_code/seasons/interactions/makuSeed.s) | `$00` | — | — | 1 | P | Falling seed `$01`; placed `$00` missing |
@@ -258,7 +258,7 @@
 | `$e0` | [eraOrSeasonInfo](../../external/oracles-disasm/object_code/common/interactions/eraOrSeasonInfo.s) | — | — | — | 1 | P | Ordinary room-load banner; placed and other event sources incomplete |
 | `$e1` | [portalSpawner](../../external/oracles-disasm/object_code/seasons/interactions/portalSpawner.s) | `$00-$01` | — | — | 1 | P | Overworld, Subrosia and indoor portals `$00` |
 | `$e2` | [statueEyeball](../../external/oracles-disasm/object_code/common/interactions/statueEyeball.s) | `$00-$01, $03` | — | — | 1 | P | Gnarled Root and Poison Moth’s Lair entrance scanner `$01` and children `$02` |
-| `$e3` | [vire](../../external/oracles-disasm/object_code/seasons/interactions/vire.s) | — | — | — | 0 | M | — |
+| `$e3` | [vire](../../external/oracles-disasm/object_code/seasons/interactions/vire.s) | — | — | — | 0 | R | Linked Pyramid Jewel chest encounter, dialogue and pickup handoff |
 | `$e4` | [linkedHerosCaveOldMan](../../external/oracles-disasm/object_code/seasons/interactions/linkedHerosCaveOldMan.s) | `$00` | — | — | 0 | M | — |
 | `$e5` | [ringHelpBook](../../external/oracles-disasm/object_code/common/interactions/ringHelpBook.s) | `$00-$01` | — | — | 0 | R | Ring help books, choices and repeat dialogue |
 | `$e6` | [getRodOfSeasons](../../external/oracles-disasm/object_code/seasons/interactions/getRodOfSeasons.s) | `$00` | — | `$02` | 3 | R | Rod pedestal, orbiters, reward and linked aura |
@@ -681,7 +681,7 @@
 | `5:0e` | [M] `$79:$08/v$00` movingPlatform<br>[M] `$79:$10/v$00` movingPlatform<br>[M] `$79:$08/v$00` movingPlatform |
 | `5:0f` | [R] `$ca:$00/v$00` troy |
 | `5:11` | [M] `$dd:$00/v$00` goldenBeastOldMan |
-| `5:12` | [M] `$90:$06/v$00` jewelHelper<br>[M] `$90:$07/v$00` jewelHelper |
+| `5:12` | [R] `$90:$06/v$00` jewelHelper<br>[R] `$90:$07/v$00` jewelHelper |
 | `5:20` | [M] `$e1:$01/v$00` portalSpawner<br>[M] `$7b:$00/v$00` magnetSpinner<br>[M] `$7b:$00/v$00` magnetSpinner<br>[M] `$7b:$00/v$00` magnetSpinner<br>[M] `$7b:$00/v$00` magnetSpinner<br>[M] `$7b:$00/v$00` magnetSpinner<br>[M] `$7b:$00/v$00` magnetSpinner |
 | `5:21` | [M] `$7b:$00/v$00` magnetSpinner<br>[M] `$7b:$00/v$00` magnetSpinner<br>[M] `$7b:$00/v$00` magnetSpinner<br>[M] `$7b:$00/v$00` magnetSpinner |
 | `5:22` | [M] `$20:$05/v$00` dungeonScript<br>[M] `$dc:$07/v$00` miscPuzzles |
@@ -846,7 +846,8 @@
 | `$0:$5c` | `ValidateSeasonsMoblinKeepEntranceRom` checks entry conditions, the Great Moblin’s sprite, a full interaction pool and linked and unlinked toll dialogue on first and repeat visits. `ValidateSeasonsRickyNorthRom` checks riding south from `$4c` and `$5c` and returning north after the toll. |
 | `$0:$5d` | `ValidateSeasonsSunkenCityCompanionsRom` compares staged riders, departure timing, farewell sprite silhouettes and Dimitri’s west exit warning. `ValidateSharedMountedPackArrivalRom` checks mounted coordinates after a room pack change against both ROMs. |
 | `$0:$6d` and `$0:$6f` | `ValidateSeasonsSunkenCityRescueRom` compares the rest-house flag, temporary Dimitri preset, child sprites, bomb exchange, patrol, tutorial, mounted re-entry and the first dismount through the house warp request. It stages story flags, approaches and ROM textbox responses, then checks arrival on foot in `$3:$9f` in the port. |
-| `$0:$6e` | `ValidateSeasonsDiveWarpRom` stages Flippers and two water positions. It compares the dive trigger, slot deletion, all five warp bytes, fade, fall into water in `$5:$12`, splash and swimming on repeat entry. The destination jewel helpers remain unbound. |
+| `$0:$6e` | `ValidateSeasonsDiveWarpRom` stages Flippers and two water positions. It compares the dive trigger, slot deletion, all five warp bytes, fade, fall into water in `$5:$12`, splash, swimming and the Gasha Seed chest override on repeat entry. |
+| `$5:$12` | `ValidateSeasonsPyramidJewelRom` stages linked status, room flags and approach positions. It checks the Gasha Seed reward, Vire’s dialogue, animation pixels, sound and control timing, a full interaction pool at the first puff, Pyramid Jewel collection and return with the chest opened or the jewel collected. |
 | `$0:$6f` and `$3:$aa` | `ValidateSeasonsMoblinHouseRom` stages the Keep flag, previous damage and exterior ignition. It compares the king’s dialogue, sprite pixels, Ember Seed fuse, explosions, debris, guard departures, all five trap warp bytes and repaired tiles. The doorway round trip uses staged Link positions. `ValidateSharedForcedDeathRom` stages Link in state `$08` in both games. |
 | `$0:$77` | `ValidateSeasonsZeldaRescueRom` stages the request and both enemy defeat orders. It compares enemy counts through a final sword hit, dialogue, Link’s walk animation, the Blue Joy Ring and return of control. |
 | `$1:$0a` | `ValidateSeasonsBombFlowerDelivery` follows the Head Smelter’s delivery and stages the ROM Bomb Flower after the fade. It compares all three rock writes, collisions, refresh counts and the next script update with empty, nearly full and full tile queues. |

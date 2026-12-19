@@ -171,5 +171,10 @@ public sealed partial class ValidationRoot
                 $"fade {rom.ReadNativeByte(0xc4ab)}, sounds [{string.Join(',',sounds.Requests)}]/[{string.Join(',',rom.Sounds)}].");
         });
         FailIf(s.Transitions.IsTransitioning || s.Link.Position.X >= 0x98, "Link must regain control at $5:12/$29.");
+        FailIf(rom.ReadNativeByte(0xccbd) != 0x34 || rom.ReadNativeByte(0xccbe) != 1 ||
+            s.Memory.ReadField("wChestContentsOverride") != rom.ReadNativeByte(0xccbd) ||
+            s.Memory.ReadField("wChestContentsOverride", 1) != rom.ReadNativeByte(0xccbe),
+            $"$5:12 dive must arm the Gasha Seed chest, got ${s.Memory.ReadField("wChestContentsOverride"):x2}:" +
+            $"${s.Memory.ReadField("wChestContentsOverride", 1):x2}, ROM ${rom.ReadNativeByte(0xccbd):x2}:${rom.ReadNativeByte(0xccbe):x2}.");
     }
 }

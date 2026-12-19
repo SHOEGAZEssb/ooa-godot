@@ -30,6 +30,7 @@ internal static class SeasonsInteractionId
     internal const byte SunkenCityBullies = 0x76;
     internal const byte SubrosianShop = 0x81;
     internal const byte MakuTree = 0x87;
+    internal const byte JewelHelper = 0x90;
     internal const byte KingMoblin = 0x95;
     internal const byte Moblin = 0x96;
     internal const byte MoblinBomb = 0x97;
@@ -53,5 +54,6 @@ internal static class SeasonsInteractionId
     internal const byte LinkedFountainLady = 0xd8;
     internal const byte Miscellaneous2 = 0xdc;
     internal const byte PortalSpawner = 0xe1;
+    internal const byte Vire = 0xe3;
     internal const byte GetRodOfSeasons = 0xe6;
 }

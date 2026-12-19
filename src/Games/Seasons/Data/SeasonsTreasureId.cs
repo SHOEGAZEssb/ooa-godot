@@ -10,5 +10,6 @@ public static class SeasonsTreasureId
     public const int TreasureMap = 0x4b;
     // constants/common/treasure.s, ROM_SEASONS: TREASURE_ROUND_JEWEL
     public const int RoundJewel = 0x4c;
+    public const int PyramidJewel = 0x4d;
     public const int MembersCard = 0x53;
 }

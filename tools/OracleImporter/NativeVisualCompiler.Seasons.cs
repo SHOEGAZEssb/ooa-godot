@@ -230,6 +230,7 @@ internal static partial class NativeIndexCompiler
             Row(Interaction(0xd6), ["d6", "04", "data/seasons/interactionAnimations.s"], [4]);
             AnimationSet(Interaction(0xd8), 13);
             AnimationSet(Interaction(0xe1), 1);
+            AnimationSet(Interaction(0xe3), 2);
             AnimationSet(Interaction(0xe5), 2);
             AnimationSet(Interaction(0xe6), 3);
 
@@ -333,6 +334,7 @@ internal static partial class NativeIndexCompiler
             ActorSet(0xd6, 1);
             ActorSet(0xd8, 1);
             ActorSet(0xe1, 2);
+            ActorSet(0xe3, 1);
             ActorSet(0xe5, 1);
             ActorSet(0xe6, [0x01, 0x02, 0x03]);
         }

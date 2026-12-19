@@ -87,6 +87,7 @@ direct 58 scripts/seasons/scripts.s:guruGuruScript 00 0 guruGuruScript
 direct 27 scripts/seasons/scripts.s:sokraScript_inVillage 00 0 sokraScript_inVillage
 direct 27 scripts/seasons/scripts.s:sokraScript_easternSuburbsPortal 01 0 sokraScript_easternSuburbsPortal
 direct 27 scripts/seasons/scripts.s:sokraScript_needSummerForD3 02 0 sokraScript_needSummerForD3
+direct e3 object_code/seasons/interactions/vire.s 00 0 vireScript
 direct e5 scripts/common/commonScripts.s:ringHelpBookSubid0Script 00 0 ringHelpBookSubid0Script
 direct e5 scripts/common/commonScripts.s:ringHelpBookSubid1Script 00 1 ringHelpBookSubid1Script
 states 8d sunkenCityNpcs.s:masterDiverScripts 00 0 4

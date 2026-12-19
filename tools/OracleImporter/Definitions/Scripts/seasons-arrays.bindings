@@ -14,6 +14,7 @@ npcs/native_tables bubble-speeds 4 partCode32@table_68b9
 npcs/native_tables piratian-counters 32 table_6c09
 npcs/native_tables deku-companions 3 interactionCoded6@table_7f74
 npcs/native_tables maku-seed-sparkle-offsets 16 interactionCode93@table_5328
+npcs/native_tables vire-hover 8 table_71e6
 npcs/native_tables deku-full-counts 3 table_65cf
 npcs/native_tables old-man-rupee-values 8 oldMan_rupeeValues
 npcs/native_tables shop-price-positions 40 object_code/common/interactions/shopItem.s:shopItemGetTilesForRupeeDisplay@itemPricePositions
