@@ -70,7 +70,7 @@ public sealed partial class ValidationRoot
                     native.UpdateLinkItems(entities.FrameCounter,walkNorth ? 0x40 : 0);
                     string context=$"Seasons Ricky/flags${flags:x2}/assigned{assigned}/batch{batched}/update{++updates}";
                     if (entities.Entities<RickyCompanionRoomEntity>().SingleOrDefault() is { } ricky)
-                        CompareRickyDrawOrder(ricky, player, native[0xd11a], native[0xd01a], context);
+                        CompareCompanionDrawOrder(ricky, player, native[0xd11a], native[0xd01a], context);
                     for(int at=0xd100;at<0xd140;at++)
                         FailIf(memory.ReadWramByte(at)!=native[at],context+$": byte${at:x4} runtime${memory.ReadWramByte(at):x2}/native${native[at]:x2}.");
                     FailIf(memory.ReadField("wDisabledObjects")!=native[0xcc8a] || memory.ReadField("wMenuDisabled")!=native[0xcc02],

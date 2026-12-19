@@ -22,6 +22,8 @@ internal sealed class SeasonsCompanionScriptHost(SeasonsCompanionInteraction own
         switch (binding)
         {
             case "$d13d": CompanionRuntimeState.WriteScriptButton(Session.Memory, value); break;
+            case "$d126": Session.Memory.SetWramByte(0xd126, checked((byte)value)); break;
+            case "$d127": Session.Memory.SetWramByte(0xd127, checked((byte)value)); break;
             case "$d103": Session.Memory.SetWramByte(0xd103, checked((byte)value)); break;
             case "$d108": Session.Memory.SetWramByte(0xd108, checked((byte)value)); break;
             case "$d13f": Session.Memory.SetWramByte(0xd13f, checked((byte)value)); break;
@@ -55,7 +57,7 @@ internal sealed class SeasonsCompanionScriptHost(SeasonsCompanionInteraction own
 
     public override void ScriptEnded()
     {
-        if (Owner.Npc.Record.SubId == SeasonsCompanionInteraction.RickyFarewell)
+        if (Owner.Npc.Record.SubId is SeasonsCompanionInteraction.RickyFarewell or SeasonsCompanionInteraction.DimitriRescue)
             Session.Memory.SetField("wStatusBarNeedsRefresh", (byte)(Session.Memory.ReadField("wStatusBarNeedsRefresh") | 2));
         else if (Owner.Npc.Record.SubId == SeasonsCompanionInteraction.SunkenCityEntrance)
             // mooshStateASubstateC keeps the menu locked after the interaction deletes itself.

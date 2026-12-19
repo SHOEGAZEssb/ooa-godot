@@ -6,6 +6,9 @@ npcs/native_tables ricky-tutorial-0 3 companionTutorial.s:@tutorialTextToShow/@f
 npcs/native_tables ricky-tutorial-1 3 companionTutorial.s:@tutorialTextToShow/@flagNumbers
 npcs/native_tables spring-flower-poses 16 table_5d08
 npcs/native_tables companion-presets 24 interactionCode5f@presetCompanionData
+npcs/native_tables bullies-before 6 sunkenCityBullies.s:table_7489
+npcs/native_tables bullies-after 6 sunkenCityBullies.s:table_748f
+npcs/native_tables bullies-poses 3 sunkenCityBullies.s:table_7495
 npcs/native_tables ball-speeds 8 table_7b59
 npcs/native_tables bubble-speeds 4 partCode32@table_68b9
 npcs/native_tables piratian-counters 32 table_6c09

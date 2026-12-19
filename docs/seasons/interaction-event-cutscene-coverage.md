@@ -13,8 +13,8 @@
 
 | Inventory | R | P | M | D | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Interaction IDs `$00-$e7` | 64 | 78 | 83 | 7 | 232 |
-| Expanded placed interaction contexts | 456 | 4 | 575 | 0 | 1035 |
+| Interaction IDs `$00-$e7` | 65 | 78 | 82 | 7 | 232 |
+| Expanded placed interaction contexts | 462 | 4 | 569 | 0 | 1035 |
 
 | Source placement inventory | Count |
 | --- | ---: |
@@ -126,7 +126,7 @@
 | `$5c` | [lavaSoupSubrosian](../../external/oracles-disasm/object_code/seasons/interactions/lavaSoupSubrosian.s) | `$00` | — | — | 0 | M | — |
 | `$5d` | [tradeItem](../../external/oracles-disasm/object_code/seasons/interactions/tradeItem.s) | — | — | `$06-$08` | 3 | P | Fish `$06` only |
 | `$5e` | [quicksand](../../external/oracles-disasm/object_code/seasons/interactions/quicksand.s) | `$00-$05` | — | — | 1 | M | — |
-| `$5f` | [companionSpawner](../../external/oracles-disasm/object_code/common/interactions/companionSpawner.s) | `$01-$06` | — | — | 1 | P | North Horon Ricky preset `$01`, departure flag `$06`, and flute caller `$80` for all three companions |
+| `$5f` | [companionSpawner](../../external/oracles-disasm/object_code/common/interactions/companionSpawner.s) | `$01-$06` | — | — | 1 | P | North Horon Ricky preset `$01`, Sunken City Dimitri preset `$04`, departure flag `$06`, and flute caller `$80` for all three companions |
 | `$60` | [treasure](../../external/oracles-disasm/object_code/common/interactions/treasure.s) | — | — | — | 17 | P | Dynamically created treasure; placed and other native sources incomplete |
 | `$61` | `interactionDelete` | — | — | — | 0 | D | — |
 | `$62` | [unicornsCave4ChestPuzzle](../../external/oracles-disasm/object_code/seasons/interactions/unicornsCave4ChestPuzzle.s) | `$00` | — | — | 1 | M | — |
@@ -144,12 +144,12 @@
 | `$6e` | [stealingFeather](../../external/oracles-disasm/object_code/seasons/interactions/stealingFeather.s) | `$01-$02` | — | — | 1 | M | — |
 | `$6f` | [bombFlower](../../external/oracles-disasm/object_code/common/interactions/bombFlower.s) | `$00` | — | `$01` | 1 | R | Bomb Flower pickup `$00` and temple delivery `$01` |
 | `$70` | [holly](../../external/oracles-disasm/object_code/seasons/interactions/holly.s) | `$00-$01` | — | — | 0 | R | Shovel gift, return dialogue, walkway snow |
-| `$71` | [companionScripts](../../external/oracles-disasm/object_code/seasons/interactions/companionScripts.s) | `$00-$09` | — | — | 0 | P | Ricky’s farewell `$00`, glove conversation and mount `$03`, Sunken City departures `$02` and temporary Dimitri boundary `$08` |
+| `$71` | [companionScripts](../../external/oracles-disasm/object_code/seasons/interactions/companionScripts.s) | `$00-$09` | — | — | 0 | P | Ricky’s farewell `$00`, glove conversation and mount `$03`, Sunken City departures `$02`, Dimitri rescue `$05`, Moblin rest house `$07` and temporary Dimitri boundary `$08` |
 | `$72` | [blaino](../../external/oracles-disasm/object_code/seasons/interactions/blaino.s) | — | `$01` | — | 1 | P | Boxing stand-in `$00`; cutscene `$01` missing |
 | `$73` | [animalMoblinBullies](../../external/oracles-disasm/object_code/seasons/interactions/animalMoblinBullies.s) | `$00-$02` | — | `$03-$05` | 3 | M | — |
 | `$74` | [74](../../external/oracles-disasm/object_code/seasons/interactions/74.s) | `$02, $04, $07, $0c` | `$00-$01, $03, $05-$06, $08-$09` | — | 1 | P | Moblin’s Keep flag `$0c` implemented. Pirate ship variants `$00-$0b` missing. |
 | `$75` | [75](../../external/oracles-disasm/object_code/seasons/interactions/75.s) | — | — | — | 2 | R | Approaching rider and two castle actors |
-| `$76` | [sunkenCityBullies](../../external/oracles-disasm/object_code/seasons/interactions/sunkenCityBullies.s) | `$00-$02` | — | — | 0 | M | — |
+| `$76` | [sunkenCityBullies](../../external/oracles-disasm/object_code/seasons/interactions/sunkenCityBullies.s) | `$00-$02` | — | — | 0 | R | Bomb request, patrol and dialogue after Dimitri leaves |
 | `$77` | [77](../../external/oracles-disasm/object_code/seasons/interactions/77.s) | — | — | — | 1 | R | Opening temple-sinking scenery `$00–$01` |
 | `$78` | [switchTileToggler](../../external/oracles-disasm/object_code/common/interactions/switchTileToggler.s) | `$01-$02, $04, $08, $10` | — | — | 0 | P | Gnarled Root `$4:0f` rail switch, replacement row `$13` |
 | `$79` | [movingPlatform](../../external/oracles-disasm/object_code/common/interactions/movingPlatform.s) | `$00-$01, $05, $08-$09, $10-$11, $13, $15, $18, $1b, $1d, $20, $24-$25, $28, $2b-$2c, $30, $34, $38, $40, $48` | — | — | 0 | P | Snake’s Remains and Poison Moth’s Lair platform scripts |
@@ -320,9 +320,9 @@
 | `0:63` | [R] `$98:$00/v$00` woodenTunnel<br>[M] `$90:$00/v$00` jewelHelper |
 | `0:64` | [R] `$5f:$06/v$00` companionSpawner |
 | `0:66` | [R] `$98:$01/v$00` woodenTunnel<br>[M] `$6b:$1a/v$00` miscellaneous1 |
-| `0:6d` | [R] `$2e:$02/v$00` fickleGirl<br>[R] `$2e:$03/v$00` fickleGirl<br>[M] `$5f:$04/v$00` companionSpawner<br>[M] `$71:$05/v$00` companionScripts<br>[M] `$76:$00/v$00` sunkenCityBullies<br>[M] `$76:$01/v$00` sunkenCityBullies<br>[M] `$76:$02/v$00` sunkenCityBullies |
+| `0:6d` | [R] `$2e:$02/v$00` fickleGirl<br>[R] `$2e:$03/v$00` fickleGirl<br>[R] `$5f:$04/v$00` companionSpawner<br>[R] `$71:$05/v$00` companionScripts<br>[R] `$76:$00/v$00` sunkenCityBullies<br>[R] `$76:$01/v$00` sunkenCityBullies<br>[R] `$76:$02/v$00` sunkenCityBullies |
 | `0:6e` | [M] `$1f:$0d/v$00` specialWarp<br>[R] `$3e:$31/v$00` miscBoyNpcs |
-| `0:6f` | [M] `$9a:$02/v$00` 9a<br>[M] `$71:$07/v$00` companionScripts |
+| `0:6f` | [M] `$9a:$02/v$00` 9a<br>[R] `$71:$07/v$00` companionScripts |
 | `0:71` | [R] `$27:$02/v$00` sokra |
 | `0:73` | [R] `$98:$01/v$00` woodenTunnel |
 | `0:74` | [R] `$d0:$00/v$00` companionTutorial |
@@ -830,7 +830,7 @@
 | Interaction `$05:$00` | Puff effect | R |
 | Interaction `$08:$00` | Destruction debris | R |
 | Special object `$0b` | North Horon glove handoff, mounting, punch, tornado, flute arrival and departures in Spool Swamp and Sunken City. Partial riding and hazards. | P |
-| Special object `$0c` | Dimitri’s waiting, mounting, mouth, flute arrival and Sunken City boundary. Gaps in carrying, hazards and transient states. | P |
+| Special object `$0c` | Dimitri’s waiting, mounting, mouth, flute arrival, Sunken City rescue and west boundary. Gaps in carrying, hazards and transient states. | P |
 | Special object `$0d` | Moosh’s waiting, mounting, stomp, flute arrival and Sunken City departure. Gaps in other scripted movement and transient states. | P |
 | Special object `$0e` | Maple encounters and Lon Lon Egg trade; retained-state reconstruction unavailable. | R |
 
@@ -841,6 +841,7 @@
 | `$0:$4b` | `ValidateSharedMoblinFlagRom` compares flag pixels, timing, priority and the destruction check against both ROMs. Seasons also covers palette header `$57` and scrolling between `$4b` and `$4c`. |
 | `$0:$5c` | `ValidateSeasonsMoblinKeepEntranceRom` checks entry conditions, the Great Moblin’s sprite, a full interaction pool and linked and unlinked toll dialogue on first and repeat visits. `ValidateSeasonsRickyNorthRom` checks riding south from `$4c` and `$5c` and returning north after the toll. |
 | `$0:$5d` | `ValidateSeasonsSunkenCityCompanionsRom` compares staged riders, departure timing, farewell sprite silhouettes and Dimitri’s west exit warning. `ValidateSharedMountedPackArrivalRom` checks mounted coordinates after a room pack change against both ROMs. |
+| `$0:$6d` and `$0:$6f` | `ValidateSeasonsSunkenCityRescueRom` compares the rest-house flag, temporary Dimitri preset, child sprites, bomb exchange, patrol, tutorial, mounted re-entry and the first dismount through the house warp request. It stages story flags, approaches and ROM textbox responses, then checks arrival on foot in `$3:$9f` in the port. |
 | `$0:$77` | `ValidateSeasonsZeldaRescueRom` stages the request and both enemy defeat orders. It compares enemy counts through a final sword hit, dialogue, Link’s walk animation, the Blue Joy Ring and return of control. |
 | `$3:$b6` | `ValidateSeasonsLinkedMasterDiverRom` compares the finished-game gate, sprite, secret dialogue, staircase and Swimmer’s Ring. It stages the cave return flag and outcome. |
 | Exhaustive clean US ROM comparison | Unverified |

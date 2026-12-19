@@ -485,7 +485,7 @@ internal sealed partial class RickyCompanionRoomEntity : TransitionOffsetNode2D,
         if (!CompanionRuntimeState.MountingDisabled(_runtime) && player.CanMountCompanion &&
             LinkWithinMountDistance(player.PrecisePosition))
         {
-            _phase = RickyCompanionPhase.Mounting;
+            CompanionRuntimeState.BeginAnimalMount(_runtime);
             player.BeginCompanionMount(player.PrecisePosition);
             _mountStarted = true;
             return;
@@ -527,6 +527,7 @@ internal sealed partial class RickyCompanionRoomEntity : TransitionOffsetNode2D,
         // companionCheckMountingComplete cancels before nudging Link.
         if (CompanionRuntimeState.MountingDisabled(_runtime) || player.CompanionMountInterrupted)
         {
+            CompanionRuntimeState.ReleaseMountRestrictions(_runtime);
             _phase = RickyCompanionPhase.Waiting;
             _mountStarted = false;
             _screenTransitionsDisabled = false;

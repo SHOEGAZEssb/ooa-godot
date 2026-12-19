@@ -28,13 +28,7 @@ internal sealed class HoronShopScriptHost(HoronShopkeeper keeper, SeasonsGamepla
 
     public override void RunNativeHandler(string handler)
     {
-        const int faceRight = 1, purchased = 0x20;
-        if (handler == "setangleandanimation $08")
-        {
-            Owner.WriteByte(0x49, ObjectAngle.Right);
-            Owner.SetAnimation(faceRight);
-            return;
-        }
+        const int purchased = 0x20;
         string? flag = handler switch
         {
             "shop-purchase wRickyState, $20" => "wRickyState",

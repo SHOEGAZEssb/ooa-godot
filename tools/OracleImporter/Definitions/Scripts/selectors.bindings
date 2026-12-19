@@ -13,6 +13,10 @@ variants 81 subrosianShop.s:table_7994 00 0 15
 variants 71 companionScripts.s:companionScript_subid03 03 0 1
 variants 71 companionScripts.s:companionScript_subid00 00 0 1
 variants 71 companionScripts.s:companionScript_subid02 02 0 1
+variants 71 companionScripts.s:companionScript_subid05 05 0 1
+variants 76 sunkenCityBullies.s:table_7477 00 1 3
+variants 76 sunkenCityBullies.s:table_747d 00 2 3
+variants 76 sunkenCityBullies.s:table_7483 00 3 3
 variants ab moblinKeepScenes.s:moblinKeepScene_scriptTable 00 0 1
 select 24 miscNpcs.s:miscNPC_scriptTable@mayorsHouseScripts 00 0,3
 variants 29 miscNpcs.s:miscNPC_scriptTable 00 0 1

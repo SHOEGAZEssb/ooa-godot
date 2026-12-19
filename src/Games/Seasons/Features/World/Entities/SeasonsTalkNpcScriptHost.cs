@@ -47,6 +47,8 @@ internal class SeasonsTalkNpcScriptHost : NpcInteractionCommandHost
         if (binding.StartsWith("mask:", StringComparison.Ordinal))
         {
             var parts = binding.Split(':');
+            if (parts[1] is "wDimitriState" or "<wDimitriState")
+                return (Session.Save.ReadField("wDimitriState") & Hex(parts[2])) != 0 ? 1 : 0;
             if (parts[1] != "wSubrosiaRoomFlags+(<ROOM_SEASONS_160)") throw UnsupportedCommand(binding);
             return (Rooms.SaveData.GetRoomFlags(1, 0x60) & Hex(parts[2])) != 0 ? 1 : 0;
         }
@@ -105,10 +107,14 @@ internal class SeasonsTalkNpcScriptHost : NpcInteractionCommandHost
             case "ormemory" when args is ["$d13e", var mask]:
                 CompanionRuntimeState.OrScriptSignals(Session.Memory, Hex(mask));
                 return;
+            case "ormemory" when args is ["wDimitriState", var bits]:
+                Session.Save.WriteField("wDimitriState", (byte)(Session.Save.ReadField("wDimitriState") | Hex(bits)));
+                return;
             case "setcounter1": Owner.WriteByte(0x46,Hex(args[0]));return;
             case "nonexitabletext":
                 int text=Hex(args[0]);ShowNativeText(text,Owner.Text(text),true);return;
-            case "setanimationfromangle": Owner.SetAnimation((ActorAngle(new("Self")) >> 3) & 3); return;
+            case "setangleandanimation": SetAngleAndAnimation(Owner, Hex(args[0])); return;
+            case "setanimationfromangle": Owner.SetAnimation(Direction(ActorAngle(new("Self")))); return;
             case "setanimationfromobjectbyte": Owner.SetAnimation(Owner.ReadByte(Hex(args[0]))); return;
             case "cplinkx": Owner.WriteByte(args[0]=="Interaction.direction"?0x48:Hex(args[0]), (int)ScriptPlayer.Position.X > (int)ScriptActor.Position.X ? 1 : 0); return;
             case "addobjectbyte":
@@ -116,8 +122,8 @@ internal class SeasonsTalkNpcScriptHost : NpcInteractionCommandHost
                 if(args[0]=="Interaction.textID")Owner.AddTextId(add);
                 else {int offset=Hex(args[0]);Owner.WriteByte(offset,Owner.ReadByte(offset)+add);}
                 return;
-            case "setzspeed" when Owner is SeasonsTalkNpcRoomEntity native:
-                native.SetSpeedZ(args[0].StartsWith('-') ? -Hex(args[0][1..]) : Hex(args[0])); return;
+            case "setzspeed":
+                Owner.SetSpeedZ(args[0].StartsWith('-') ? -Hex(args[0][1..]) : Hex(args[0])); return;
             case "stopifroomflag80set": if (RoomFlagSet(0x80)) Owner.Delete(); return;
             case "asm15":
                 if (TryGiveChildHeartReward(args[0])) return;
@@ -140,8 +146,11 @@ internal class SeasonsTalkNpcScriptHost : NpcInteractionCommandHost
                         int fee = Session.Entities.Treasures.RupeeValue(OldManRupeeParameter);
                         Owner.WriteByte(paymentResult, Session.Inventory.TryTakeRupeesUpTo(fee) ? 1 : 0);
                         return;
+                    case "scriptHelp.sunkenCityBullies_lookToLink":
                     case "scriptHelp.din_animateAndLookAtLink":
-                        int direction=((OracleObjectMovement.Shared.RelativeAngle(ScriptActor.Position,ScriptPlayer.Position)+4)>>3)&3;
+                        int angle = OracleObjectMovement.Shared.RelativeAngle(ScriptActor.Position, ScriptPlayer.Position);
+                        if (args[0] == "scriptHelp.sunkenCityBullies_lookToLink") Owner.WriteByte(0x49, angle);
+                        int direction = Direction(angle);
                         Owner.WriteByte(0x48,direction);Owner.SetAnimation(direction);return;
                     case "scriptHelp.subrosianFunc_58ac":
                     case "scriptHelp.subrosianFunc_58b1":
@@ -159,5 +168,13 @@ internal class SeasonsTalkNpcScriptHost : NpcInteractionCommandHost
         }
         throw UnsupportedCommand(handler);
     }
+    internal static void SetAngleAndAnimation(NativeNpcRoomEntity actor, int angle)
+    {
+        actor.WriteByte(0x49, angle);
+        actor.SetAnimation(Direction(angle));
+    }
+
+    // bank0.convertAngleToDirection rounds diagonal angles clockwise.
+    private static int Direction(int angle) => ((angle + ObjectAngle.Right / 2) & ObjectAngle.Mask) / ObjectAngle.Right;
     private static int Hex(string value) => Convert.ToInt32(value.TrimStart('$'), 16);
 }

@@ -32,18 +32,6 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
             bird.ShowInitializedPresentation();
         }
     }
-    internal void SetSpeedZ(int value) => Npc.NativeState!.SetWord(0x54, value);
-
-    private bool AdvanceScriptedJump(int gravity)
-    {
-        var state = Npc.NativeState!;
-        int z = (short)state.Word(0x4e), speed = (short)state.Word(0x54);
-        bool landed = OracleObjectMath.UpdateSpeedZ(ref z, ref speed, gravity);
-        state.SetWord(0x4e, z);
-        state.SetWord(0x54, speed);
-        Entity.SetScriptDrawOffset(new(0, z >> 8));
-        return landed;
-    }
     protected override void ObjectByteWritten(int offset, int value)
     {
         if (Entity is not KnowItAllBirdCharacter bird) return;

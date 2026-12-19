@@ -157,8 +157,6 @@ public partial class Player
 		_localRespawnFacing = _facing;
 		_companionRideControlled = false;
 		_inventory.RuntimeState.SetField("wLinkObjectIndex", 0xd0);
-		// companionDismount clears this after setLinkMountingSpeed's $81 write.
-		_inventory.RuntimeState.SetField("wDisableScreenTransitions", 0);
 		BeginCompanionJump(
 			// companionDismount's objectCopyPosition also retains Link's low XY.
 			OracleObjectMath.ToPixelPosition(companionPosition) +

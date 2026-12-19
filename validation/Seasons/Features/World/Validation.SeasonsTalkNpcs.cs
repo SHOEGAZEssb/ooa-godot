@@ -598,7 +598,7 @@ public sealed partial class ValidationRoot
             0:4d 3681,3682,3684
             0:5d 3680,3683,8b01,8b02,8b03,8b04,2e00,2e01,2e04
             0:5e 3e30,3e31,3e32,3e33,3e34,8a01,b801
-            0:6d 2e02,2e03
+            0:6d 2e02,2e03,7600,7601,7602
             0:6e 3e31
             0:71 2702
             0:b7 2600,2601,2500,2501
@@ -696,6 +696,8 @@ public sealed partial class ValidationRoot
                 session.Save.SetGlobalFlag(0x22,stage==8);
                 session.Save.SetGlobalFlag(SeasonsGlobalFlag.ZeldaSavedFromVire, stage == 11);
                 session.Save.SetRoomFlag(0,0xb7,0x40,stage>=1);
+                // the children become ordinary talk targets after temporary Dimitri leaves.
+                session.Save.WriteField("wDimitriState", (byte)(stage == 4 ? 0x40 : 0));
                 foreach(var row in rows)
                 {
                     int group=Convert.ToInt32(row[0][..1],16),room=Convert.ToInt32(row[0][2..],16);
@@ -703,7 +705,7 @@ public sealed partial class ValidationRoot
                     EnterSeasonsNpcRoom(session,group,room);app.Step(6,Vector2.Zero);
                     foreach(var actor in session.Entities.EntityAdapters<NativeNpcRoomEntity>().Where(actor=>!actor.Finished &&
                         actor is not (SeasonsMakuTreeRoomEntity or SeasonsPortalSpawnerRoomEntity or SeasonsTempleFallenTextRoomEntity
-                            or StarOreSearch or SubrosianMarketItem or SeasonsStaticDecoration)))
+                            or StarOreSearch or SubrosianMarketItem or SeasonsStaticDecoration or SeasonsCompanionInteraction)))
                     {
                         string record=$"{actor.Npc.Record.Id:x2}{actor.Npc.Record.SubId:x2}";
                         FailIf(!row[1].Split(',').Contains(record),$"Unexpected Seasons talk-only source row {row[0]} ${record}.");
@@ -718,7 +720,7 @@ public sealed partial class ValidationRoot
             }
             var missing=rows.SelectMany(row=>row[1].Split(',').Select(record=>row[0]+" "+record)).Where(key=>!seen.Contains(key)).ToArray();
             FailIf(missing.Length!=0,$"Seasons talk-only rows never constructed under their story predicates: {string.Join(',',missing)}.");
-            FailIf(seen.Count!=172,$"Expected 172 positioned and state-derived Seasons NPC script records, got {seen.Count}.");
+            FailIf(seen.Count!=175,$"Expected 175 positioned and state-derived Seasons NPC script records, got {seen.Count}.");
         }
         finally{root.Free();}
     }

@@ -60,12 +60,12 @@ public sealed partial class ValidationRoot
                     if (native[0xd104] == 0) return;
                     if (_entities.IsSpecialObjectOwner(body))
                     {
-                        CompareRickyDrawOrder(npc, _player, native[0xd11a], native[0xd01a], $"Ages scripted Ricky update {visits}");
+                        CompareCompanionDrawOrder(npc, _player, native[0xd11a], native[0xd01a], $"Ages scripted Ricky update {visits}");
                         FailIf(_runtimeState.ReadWramByte(0xd11a) != native[0xd11a],
                             $"Ricky scripted D1 update{visits}: source visible=${native[0xd11a]:x2}, runtime=${_runtimeState.ReadWramByte(0xd11a):x2}, priority={npc.ZIndex}.");
                     }
                     else
-                        CompareRickyDrawOrder(_entities.Entities<RickyCompanionRoomEntity>().Single(), _player,
+                        CompareCompanionDrawOrder(_entities.Entities<RickyCompanionRoomEntity>().Single(), _player,
                             native[0xd11a], native[0xd01a], $"Ages scripted mount update {visits}");
                     FailIf(_runtimeState.ReadWramByte(0xd120) != native[0xd120] ||
                         _runtimeState.ReadWramByte(0xd121) != native[0xd121] || observedCounter != native[0xd120],

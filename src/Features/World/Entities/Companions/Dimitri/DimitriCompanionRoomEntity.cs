@@ -39,8 +39,7 @@ internal sealed partial class DimitriCompanionRoomEntity : TransitionOffsetNode2
         _carried.ZFixed=unchecked((short)(_runtime.ReadWramByte(0xd10e)|_runtime.ReadWramByte(0xd10f)<<8));
         _carried.SpeedZ=unchecked((short)(_runtime.ReadWramByte(0xd114)|_runtime.ReadWramByte(0xd115)<<8));
         _adjacentWalls=_runtime.ReadWramByte(0xd133);
-        Visible=(_runtime.ReadWramByte(0xd11a)&0x80)!=0;
-        ZIndex=LinkRiding?ObjectDrawPriority.BehindLinkZIndex:ObjectDrawPriority.FromVisible(_runtime.ReadWramByte(0xd11a));
+        UpdateVisibility();
     }
     internal void ContinueNativePresentation(Player player, int frame, int counter, bool mounting)
     {
@@ -212,7 +211,7 @@ internal sealed partial class DimitriCompanionRoomEntity : TransitionOffsetNode2
         _animation.SetAnimation((LinkRiding ? 0 : 0x1c) + initialWater + _direction);
         Position = OracleObjectMath.ToPixelPosition(_precisePosition);
         Name = $"Dimitri_{_group:x}_{room.Id:x2}";
-        Visible=(_runtime.ReadWramByte(0xd11a)&0x80)!=0;
+        UpdateVisibility();
     }
 
     internal void StopAtWestExit(Player player, int x)
@@ -291,7 +290,7 @@ internal sealed partial class DimitriCompanionRoomEntity : TransitionOffsetNode2
                 _runtime.SetWramByte(0xd126,6);_runtime.SetWramByte(0xd127,6);
                 if (!CompanionRuntimeState.MountingDisabled(_runtime) && player.CanMountCompanion && Distance(player.Position) < 9)
                 {
-                    _phase = DimitriPhase.Mounting;
+                    CompanionRuntimeState.BeginAnimalMount(_runtime);
                     player.BeginCompanionMount(player.PrecisePosition);
                     _mountStarted = true;
                 }
@@ -299,6 +298,7 @@ internal sealed partial class DimitriCompanionRoomEntity : TransitionOffsetNode2
             case DimitriPhase.Mounting:
                 if (CompanionRuntimeState.MountingDisabled(_runtime) || player.CompanionMountInterrupted)
                 {
+                    CompanionRuntimeState.ReleaseMountRestrictions(_runtime);
                     _phase = DimitriPhase.Waiting;
                     _mountStarted = false;
                     break;
@@ -500,9 +500,16 @@ internal sealed partial class DimitriCompanionRoomEntity : TransitionOffsetNode2
         {
             SynchronizePlayer(player);
         }
-        ZIndex = ObjectDrawPriority.FromVisible(_runtime.ReadWramByte(0xd11a));
-        Visible=!Finished && (_runtime.ReadWramByte(0xd11a)&0x80)!=0;
+        UpdateVisibility();
         QueueRedraw();
+    }
+
+    private void UpdateVisibility()
+    {
+        byte visible = _runtime.ReadWramByte(0xd11a);
+        Visible = !Finished && (visible & 0x80) != 0;
+        // func_410d copies the mounted priority to Link. D0 wins the OAM tie with D1.
+        ZIndex = LinkRiding ? ObjectDrawPriority.FromCompanionVisible(visible) : ObjectDrawPriority.FromVisible(visible);
     }
 
     private void UpdateMovement(ICollection<RoomEntitySpawn> spawns)
@@ -788,8 +795,8 @@ internal sealed partial class DimitriCompanionRoomEntity : TransitionOffsetNode2
     internal Texture2D CurrentDrawTexture => LinkRiding && CompanionRuntimeState.DamagePaletteActive(_runtime)
         ? _animation.DamageTexture : _animation.CurrentTexture;
 
-    public override void _Draw() => DrawTexture(CurrentDrawTexture,
-        _animation.CurrentOffset + SourceOamDrawOffset + new Vector2(0, _carried.ZFixed >> 8));
+    internal Vector2 CurrentDrawOffset => _animation.CurrentOffset + SourceOamDrawOffset + new Vector2(0, _carried.ZFixed >> 8);
+    public override void _Draw() => DrawTexture(CurrentDrawTexture, CurrentDrawOffset);
     void IRoomEntity.SetTransitionDrawOffset(Vector2 offset) => SetTransitionDrawOffset(offset);
     void ICompanionBarrierTarget.SetBarrierCoordinate(bool horizontal, int coordinate)
     {

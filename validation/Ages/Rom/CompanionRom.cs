@@ -73,6 +73,7 @@ internal sealed class CompanionRom
         this[0xd104] = 1; this[0xd13c] = 0;
         this[0xd001] = 0; this[0xd024] = 0x80;
         this[0xcc2c] = 0xd0; this[0xcc96] = 0;
+        this[0xcc90] = 0; // discard the constructor's mounted func_410d warp lock.
         _rom.Word(0xd00c, (int)(linkPosition.X * 256)); _rom.Word(0xd00a, (int)(linkPosition.Y * 256));
         int animation = this[0xd101] == 0x0b ? 0x17 : (this[0xd101] == 0x0c ? 0x1c : 1) + this[0xd108];
         _rom.Call(0x2b0a, objectPage: 0xd1, accumulator: animation);

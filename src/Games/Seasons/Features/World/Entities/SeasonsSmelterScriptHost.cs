@@ -38,11 +38,6 @@ internal sealed class SeasonsSmelterScriptHost(NativeNpcRoomEntity owner, Season
         switch (fields[0])
         {
             case "incstate": Owner.WriteByte(0x44, Owner.ReadByte(0x44) + 1); return;
-            case "setangleandanimation":
-                int angle = Hex(args[0]);
-                Owner.WriteByte(0x49, angle);
-                Owner.SetAnimation(angle >> 3);
-                return;
             case "ShakeScreen120": Session.Entities.BeginScreenShake(120); return;
             case "settilehere" when args[0] == "TILEINDEX_DUG_HOLE":
                 Session.Rooms.TrySetTile((byte)Session.Room.GetPackedPosition(Owner.Npc.Position), 0xe1);

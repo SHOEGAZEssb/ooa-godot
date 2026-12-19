@@ -474,7 +474,7 @@ internal sealed partial class MooshCompanionRoomEntity : TransitionOffsetNode2D,
             if (!LinkWithinMountDistance(player)) TryBeginHazard();
             return;
         }
-        _phase = MooshCompanionPhase.Mounting;
+        CompanionRuntimeState.BeginAnimalMount(_runtime);
         player.BeginCompanionMount(player.PrecisePosition);
         _mountStarted = true;
     }
@@ -483,6 +483,7 @@ internal sealed partial class MooshCompanionRoomEntity : TransitionOffsetNode2D,
     {
         if (CompanionRuntimeState.MountingDisabled(_runtime) || player.CompanionMountInterrupted)
         {
+            CompanionRuntimeState.ReleaseMountRestrictions(_runtime);
             _phase = MooshCompanionPhase.Waiting;
             _mountStarted = false;
             return;

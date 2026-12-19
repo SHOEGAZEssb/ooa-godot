@@ -226,17 +226,35 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
             owner.OnRoomEntityDialogueRequested);
     }
 
-    private IRoomEntity CreateRickyPreset(NativeObjectInstruction source, OracleRoomData room) =>
+    private const int RickyPreset = 1, SunkenCityPreset = 4;
+    private IRoomEntity CreateAnimalPreset(NativeObjectInstruction source, OracleRoomData room) =>
         new CompanionPresetSpawnerRoomEntity(source.Id, source.SubId, () =>
         {
-            int flags = session.Save.ReadField("wRickyState");
-            if (!owner.SpecialObjectSlotAvailable || (session.Save.ReadField("wEssencesObtained") & 2) == 0 ||
-                (flags & SeasonsCompanionInteraction.HasLeft) != 0 ||
-                (session.Inventory.AnimalCompanion == SpecialObjectId.Ricky && (flags & SeasonsCompanionInteraction.GlovesReturned) != 0))
-                return;
+            if (!owner.SpecialObjectSlotAvailable) return;
+            const int secondEssence = 2, thirdEssence = 4, presetSize = 4;
+            int essences = session.Save.ReadField("wEssencesObtained");
+            if (source.SubId == SunkenCityPreset)
+            {
+                int flags = session.Save.ReadField("wDimitriState");
+                if ((essences & thirdEssence) == 0 || (flags & SeasonsCompanionInteraction.RestHouseVisited) == 0 ||
+                    session.Inventory.AnimalCompanion == SpecialObjectId.Dimitri) return;
+                if (session.Save.HasTreasure(TreasureId.Flippers))
+                {
+                    session.Save.WriteField("wDimitriState", (byte)(flags | SeasonsCompanionInteraction.HasLeft));
+                    return;
+                }
+                if ((flags & SeasonsCompanionInteraction.HasLeft) != 0) return;
+            }
+            else
+            {
+                int flags = session.Save.ReadField("wRickyState");
+                if ((essences & secondEssence) == 0 || (flags & SeasonsCompanionInteraction.HasLeft) != 0 ||
+                    (session.Inventory.AnimalCompanion == SpecialObjectId.Ricky && (flags & SeasonsCompanionInteraction.GlovesReturned) != 0))
+                    return;
+            }
 
             var presets = TalkNpcs.NativeTable("companion-presets");
-            int offset = source.SubId * 4;
+            int offset = source.SubId * presetSize;
             Vector2 position = new(presets[offset + 2], presets[offset + 1]);
             CompanionRuntimeState.InstallPreset(session.Memory, session.Save, position);
             owner.AddEntity(CreateCompanionInitializer(presets[offset], position, room));
@@ -402,8 +420,8 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
             static (factory, row, room) => new SeasonsPortalSpawnerRoomEntity(factory.Session, factory.TalkNpcs, row, room),
         { Id: SeasonsInteractionId.BlainoScript, SubId: 0 } =>
             static (factory, row, room) => new SeasonsBoxingRoomEntity(factory.Session, factory.TalkNpcs, row, room),
-        { Id: SeasonsInteractionId.CompanionSpawner, SubId: 1 } =>
-            static (factory, row, room) => factory.CreateRickyPreset(row, room),
+        { Id: SeasonsInteractionId.CompanionSpawner, SubId: RickyPreset or SunkenCityPreset } =>
+            static (factory, row, room) => factory.CreateAnimalPreset(row, room),
         { Id: SeasonsInteractionId.CompanionSpawner, SubId: 6 } =>
             static (factory, row, _) => new CompanionPresetSpawnerRoomEntity(row.Id, row.SubId, () =>
             {
@@ -413,8 +431,11 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
             }),
         { Id: SeasonsInteractionId.CompanionScripts, SubId: SeasonsCompanionInteraction.RickyFarewell or
             SeasonsCompanionInteraction.SunkenCityEntrance or SeasonsCompanionInteraction.RickyGloves or
+            SeasonsCompanionInteraction.DimitriRescue or SeasonsCompanionInteraction.MoblinRestHouse or
             SeasonsCompanionInteraction.DimitriBoundary } =>
             static (factory, row, room) => new SeasonsCompanionInteraction(factory.Session, factory.TalkNpcs, row, room),
+        { Id: SeasonsInteractionId.SunkenCityBullies, SubId: >= 0 and <= 2 } =>
+            static (factory, row, room) => new SeasonsSunkenCityBully(factory.Session, factory.TalkNpcs, row, room),
         { Id: InteractionId.CompanionTutorial, SubId: 0 or 1 } =>
             static (factory, row, room) => factory.CreateRickyTutorial(row, room),
         { Id: SeasonsInteractionId.Troy, SubId: 0 } =>

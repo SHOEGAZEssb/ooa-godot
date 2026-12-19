@@ -234,7 +234,7 @@ internal sealed partial class NativeRomAssets
                 case 0xbe: Row("enableinput"); break;
                 case 0xc0: Row("callscript", Target(Word(at + 1))); break;
                 case 0xc1: Row("return"); break;
-                case 0xb5 or 0xc7 or 0xcb or 0xcc or 0xdf:
+                case 0xb3 or 0xb5 or 0xc7 or 0xcb or 0xcc or 0xdf:
                     Row(site.Host == Receiver.YieldOnMiss ? "jumpifmemoryeqyieldonmiss"
                         : site.Host == Receiver.BranchYield ? "jumpifmemoryeqyield" : "jumpifmemoryeq",
                         op == 0xcb ? C : op == 0xcc ? B : handler switch

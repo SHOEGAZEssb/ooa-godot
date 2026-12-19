@@ -4,10 +4,10 @@
 
 | Status | Records | Meaning |
 | --- | --- | --- |
-| **I** | 237 | Implemented for this record; traced production path and named regression. |
+| **I** | 240 | Implemented for this record; traced production path and named regression. |
 | **P** | 2 | Partial; a native branch, dependency or verification is missing. |
 | **D** | 0 | Deliberately suppressed in production. |
-| **M** | 75 | No production route for this placement. |
+| **M** | 72 | No production route for this placement. |
 | **Total** | **314** | 150 rooms and 273 unique ID/subid keys |
 
 ## Implementation classifications
@@ -15,10 +15,10 @@
 | Classification | Positioned/state-derived rows | Family variants | Total |
 | --- | ---: | ---: | ---: |
 | Ordinary NPC adapter | 36 | 0 | 36 |
-| Specialized native interaction | 192 | 72 | 264 |
+| Specialized native interaction | 195 | 72 | 267 |
 | Event-owned actor | 11 | 0 | 11 |
 | Deliberately unsupported | 0 | 0 | 0 |
-| No production owner | 75 | 0 | 75 |
+| No production owner | 72 | 0 | 72 |
 | **Total** | **314** | **72** | **386** |
 
 ## Bipin and Blossom family variants
@@ -40,7 +40,7 @@
 | `0:5b` | [M] `$db:$00/v$00` linkedSecredGivers |
 | `0:5d` | [I] `$36:$80/v$00` miscNpcs (ordinary)<br>[I] `$36:$83/v$00` miscNpcs (ordinary)<br>[I] `$8b:$01/v$00` sunkenCityNpcs<br>[I] `$8b:$02/v$00` sunkenCityNpcs<br>[I] `$8b:$03/v$00` sunkenCityNpcs<br>[I] `$8b:$04/v$00` sunkenCityNpcs<br>[I] `$2e:$00/v$00` fickleGirl<br>[I] `$2e:$01/v$00` fickleGirl<br>[I] `$2e:$04/v$00` fickleGirl |
 | `0:5e` | [I] `$3e:$30/v$00` miscBoyNpcs<br>[I] `$3e:$31/v$00` miscBoyNpcs<br>[I] `$3e:$32/v$00` miscBoyNpcs<br>[I] `$3e:$33/v$00` miscBoyNpcs<br>[I] `$3e:$34/v$00` miscBoyNpcs<br>[I] `$8a:$01/v$00` sunkenCityNpcs<br>[I] `$b8:$01/v$00` ambi |
-| `0:6d` | [I] `$2e:$02/v$00` fickleGirl<br>[I] `$2e:$03/v$00` fickleGirl<br>[M] `$76:$00/v$00` sunkenCityBullies<br>[M] `$76:$01/v$00` sunkenCityBullies<br>[M] `$76:$02/v$00` sunkenCityBullies |
+| `0:6d` | [I] `$2e:$02/v$00` fickleGirl<br>[I] `$2e:$03/v$00` fickleGirl<br>[I] `$76:$00/v$00` sunkenCityBullies<br>[I] `$76:$01/v$00` sunkenCityBullies<br>[I] `$76:$02/v$00` sunkenCityBullies |
 | `0:6e` | [I] `$3e:$31/v$00` miscBoyNpcs |
 | `0:71` | [I] `$27:$02/v$00` sokra |
 | `0:80` | [M] `$ce:$00/v$00` businessScrub |

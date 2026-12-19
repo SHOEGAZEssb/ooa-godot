@@ -141,6 +141,7 @@ table npcs/commands
 on addobjectbyte,settilehere,spawninteraction handler=@instruction
 on checkabutton,initcollisions,rungenericnpclowindex actor=Self
 on jumpifmemoryset handler=mask:@literal:@hex3
+on jumpifc6xxset host=BranchYield handler=mask:@literal:@hex2
 on jumptable_memoryaddress,jumptable_objectbyte handler=@literal group=Count2
 on ormemory handler=shop-purchase~@operands
 on setcounter1 host=NativeYield handler=@instruction
@@ -180,6 +181,9 @@ use scripts:bucketSubrosianScript_text5 node=1861
 use scripts:bucketSubrosianScript_text6 node=1862
 use scripts:companionScript_RickyInNorthHoron node=4052
   at 13 handler=remember-ricky-conversation
+use scripts:companionScript_dimitriBeingBullied
+use scripts:companionScript_dimitriTutorial as=companionScript_dimitriBeingBullied
+  at 3 handler=@instruction
 use scripts:companionScript_RickyLeavingYouInSpoolSwamp node=4095
   at 2,8,20 handler=mask:${w}:@hex3
 use scripts:companionScript_mooshEnteringSunkenCity node=4157
@@ -613,6 +617,22 @@ use scripts:sunkenCityBoyScript_text2_moblinsKeepDestroyed as=sunkenCityBoyScrip
 use scripts:sunkenCityBoyScript_text3 as=sunkenCityBoyScript_text2 node=2354
 use scripts:sunkenCityBoyScript_text3 node=2354
 use scripts:sunkenCityBoyScript_text4 node=2355
+on ormemory handler=@instruction
+use scripts:sunkenCityBulliesScript1_bully1
+use scripts:moblinBulliesScript_hop as=sunkenCityBulliesScript1_bully1
+use scripts:sunkenCityBulliesScript1_bully2
+use scripts:moblinBulliesScript_hop as=sunkenCityBulliesScript1_bully2
+use scripts:sunkenCityBulliesScript1_bully3
+use scripts:moblinBulliesScript_hop as=sunkenCityBulliesScript1_bully3
+use scripts:sunkenCityBulliesScript2_bully1
+use scripts:sunkenCityBulliesScript2_bully2
+use scripts:moblinBulliesScript_hop as=sunkenCityBulliesScript2_bully2
+use scripts:sunkenCityBulliesScript2_bully3
+use scripts:moblinBulliesScript_hop as=sunkenCityBulliesScript2_bully3
+use scripts:sunkenCityBulliesScript3_bully1
+use scripts:sunkenCityBulliesScript3_bully2
+use scripts:sunkenCityBulliesScript3_bully3
+on ormemory handler=shop-purchase~@operands
 use scripts:sunkenCityFickleGirlScript_text1 node=1593
 use scripts:sunkenCityFickleGirlScript_text2 node=1594
 use scripts:sunkenCityFickleGirlScript_text3 node=1600

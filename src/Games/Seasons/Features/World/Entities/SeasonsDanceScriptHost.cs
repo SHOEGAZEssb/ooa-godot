@@ -40,7 +40,7 @@ internal sealed class SeasonsDanceScriptHost : NpcInteractionCommandHost
             case "setcounter1": _owner.WriteByte(0x46, Hex(args[0])); return;
             case "setsubstate": _owner.WriteByte(0x45, args[0] == "$ff" ? _owner.ReadByte(0x45) + 1 : Hex(args[0])); return;
             case "setangleandanimation":
-                int angle = Hex(args[0]); _owner.WriteByte(0x49, angle); _owner.SetAnimation(angle >> 3); return;
+                SeasonsTalkNpcScriptHost.SetAngleAndAnimation(_owner, Hex(args[0])); return;
             case "spawninteraction":
                 if (args.Length != 4 || args[0] != "INTERAC_DANCE_HALL_MINIGAME" || Hex(args[1]) != 3)
                     throw UnsupportedCommand(handler);

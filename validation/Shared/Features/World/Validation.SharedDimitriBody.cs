@@ -58,8 +58,15 @@ public sealed partial class ValidationRoot
                     FailIf(memory.ReadField("wLinkForceState")!=native[0xcc4f] || memory.ReadField("wLinkStateParameter")!=native[0xcc51],
                         context+$": authoritative force-state request/parameter runtime${memory.ReadField("wLinkForceState"):x2}/${memory.ReadField("wLinkStateParameter"):x2}, native${native[0xcc4f]:x2}/${native[0xcc51]:x2}.");
                     FailIf(player.HealthQuarters!=native[game==OracleGame.Ages?0xc6aa:0xc6a2],context+": native Link health differs.");
-                    if(entities.Entities<DimitriCompanionRoomEntity>().SingleOrDefault() is {} visual)
-                        FailIf(visual.ZIndex!=(native[0xd11a]&3) switch{0=>12,1=>11,2=>9,_=>8},context+": native visible-priority queue differs.");
+                    FailIf(memory.ReadField("wDisableWarpTiles") != native.ReadNativeByte(game == OracleGame.Ages ? 0xcc90 : 0xccaa),
+                        context + ": tile warp lock differs.");
+                    if (entities.Entities<DimitriCompanionRoomEntity>().SingleOrDefault() is {} visual)
+                    {
+                        if (player.CompanionRideActive)
+                            CompareCompanionDrawOrder(visual, player, native[0xd11a], native[0xd01a], context);
+                        else
+                            FailIf(visual.ZIndex!=(native[0xd11a]&3) switch{0=>12,1=>11,2=>9,_=>8},context+": native visible-priority queue differs.");
+                    }
                     int weapons=Enumerable.Range(0xd6,10).Count(page=>native[page<<8]!=0&&native[(page<<8)+1]==0x2b);
                     FailIf(entities.Entities<DimitriMouthRoomEntity>().Count!=weapons,context+": native mouth allocation/lifetime differs.");
                     FailIf(!sounds.Requests.SequenceEqual(native.Sounds),context+$": cue order runtime=[{string.Join(',',sounds.Requests)}]/native=[{string.Join(',',native.Sounds)}].");
@@ -73,7 +80,15 @@ public sealed partial class ValidationRoot
                 }
                 for(int i=0;i<80 && (!player.CompanionRideActive || player.CompanionJumpActive);i++)Step(1,scripted?0:0x40);
                 FailIf(!player.CompanionRideActive || player.CompanionJumpActive,"The real normal/forced mounting path did not complete.");
-                Step(5,0x40);Step(5,0x80);Step();
+                foreach (var (keys, facing) in new[] { (0x40, ObjectDirection.Up), (0x80, ObjectDirection.Down) })
+                {
+                    Step(5, keys);
+                    var body = entities.Entities<DimitriCompanionRoomEntity>().Single();
+                    FailIf(native[0xd108] != facing || native[0xd01a] != 0x81 || !body.Visible || !player.Visible ||
+                        body.GetParent() != player.GetParent() || !HasDimitriRiderOverlap(body, player),
+                        $"{game} mounted direction {facing} must exercise overlapping Link and Dimitri pixels.");
+                }
+                Step();
                 Vector2 feet=CompanionRuntimeState.Read(memory).Position+new Vector2(0,5);
                 byte previousTile=room.GetMetatile(feet),previousCollision=room.GetTerrainInfo(feet).Collision;
                 foreach(var hazard in new[]{HazardType.Water,HazardType.Hole})
@@ -159,5 +174,20 @@ public sealed partial class ValidationRoot
             if(game==OracleGame.Ages)rooms.SaveData.SetGlobalFlag(AgesGlobalFlag.SavedCompanionFromForest,forest);
             player.WarpTo(position+new Vector2(0,24));
         }
+    }
+
+    // the individual OAM textures are checked against ROM in CheckSharedCompanionVisuals.
+    private static bool HasDimitriRiderOverlap(DimitriCompanionRoomEntity body, Player link)
+    {
+        using Image rider = CompanionField<Texture2D>(link, "_companionRideTexture").GetImage();
+        using Image mount = body.CurrentDrawTexture.GetImage();
+        var offset = (Vector2I)(link.Position + link.CompanionRideDrawOffset - body.Position - body.CurrentDrawOffset);
+        for (int y = Math.Max(0, -offset.Y); y < Math.Min(rider.GetHeight(), mount.GetHeight() - offset.Y); y++)
+        for (int x = Math.Max(0, -offset.X); x < Math.Min(rider.GetWidth(), mount.GetWidth() - offset.X); x++)
+        {
+            Color front = rider.GetPixel(x, y), back = mount.GetPixel(x + offset.X, y + offset.Y);
+            if (front.A == 1 && back.A == 1 && front != back) return true;
+        }
+        return false;
     }
 }

@@ -17,7 +17,7 @@ internal sealed class SeasonsDimitriScriptedCompanionRoomEntity(NpcCharacter npc
             NativeSpecialObjectPosition=position;Finished=initialization.Rejected;
             if(Finished)return;
             Memory.SetWramByte(0xd108,2);Memory.SetWramByte(0xd109,2);Npc.SetActive(true);
-            if((save.ReadField("wDimitriState")&0x80)!=0)
+            if((save.ReadField("wDimitriState") & SeasonsCompanionInteraction.DimitriTutorial)!=0)
             {
                 SetAnimation(0x1e+Memory.ReadWramByte(0xd138));SetVisible(0x81);
                 transfer(this,frame.Player,false);return;
@@ -30,9 +30,9 @@ internal sealed class SeasonsDimitriScriptedCompanionRoomEntity(NpcCharacter npc
             throw new NotSupportedException($"dimitri.s: Seasons scripted SPECIALOBJECT $0c state${Memory.SpecialObjectSlotState:x2} is not state$0a.");
         int animation=Memory.ReadWramByte(0xd13f);
         if(Memory.ReadWramByte(0xd130)!=animation)SetAnimation(animation);
-        LinkObjectBlocking.PreventPassing(frame.Player,Npc.Position,4,8);
+        LinkObjectBlocking.PreventPassing(frame.Player,Npc.Position,Memory.ReadWramByte(0xd126),Memory.ReadWramByte(0xd127));
         Npc.AdvanceAnimationUpdates(1);SetVisible(0xc7);
-        if((save.ReadField("wDimitriState")&0x80)!=0)
+        if((save.ReadField("wDimitriState") & SeasonsCompanionInteraction.DimitriTutorial)!=0)
         {
             SetVisible(0xc1);Memory.SetField("wStatusBarNeedsRefresh",0xff);
             SetAnimation(0x1c+Memory.ReadWramByte(0xd108)+Memory.ReadWramByte(0xd138));

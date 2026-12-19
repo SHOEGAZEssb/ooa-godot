@@ -66,6 +66,10 @@ internal sealed partial class NativeRomAssets
                     message = Regex.Replace(message, @"\\pos\(\d\)", "");
                 if (path is "objects/lynna_shop_texts.tsv" or "npcs/texts.tsv")
                     message = Regex.Replace(message, @"\\cmd8\(0x(?:0d|0e|0f|11)\)", "");
+                // TX_211c is non-exitable. Both branch scripts replace the suspended
+                // textbox before textOptionCode@state03 can follow its trailing command.
+                if (!_ages && path == "npcs/texts.tsv" && id == 0x211c)
+                    message = message.Replace(@"\cmd8(0x13)", "");
                 rows.Append(Base64(message));
                 if (source.Length != 0) rows.Append('\t').Append(source);
                 rows.Append('\n');

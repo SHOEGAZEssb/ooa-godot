@@ -113,6 +113,14 @@ internal static class CompanionRuntimeState
         Update(state, id, position, direction);
     }
 
+    internal static void BeginAnimalMount(OracleRuntimeState state)
+    {
+        // companionTryToMount runs before the terrain pass replaces wWarpsDisabled with var3c.
+        state.SetField("wDisableWarpTiles", 1);
+        state.SetField("wWarpsDisabled", 1);
+        state.SpecialObjectSlotState = AnimalCompanionState.Mounting;
+    }
+
     internal static void BeginAnimalRide(
         OracleRuntimeState state,
         OracleSaveData saveData,
@@ -169,9 +177,19 @@ internal static class CompanionRuntimeState
         state.SetWramByte(KnockbackAngle, 0);
         state.SetWramByte(KnockbackCounter, 0);
         state.SetWramByte(0xd13c, 0);
+        state.SetField("wForceCompanionDismount", 0);
+        ReleaseMountRestrictions(state);
         state.SetField("wLinkForceState",0);state.SetField("wcc50",0);
         state.SetWramByte(Active, 1);
         state.SetWramByte(0xd109, (byte)(state.ReadWramByte(Direction) * 8));
+    }
+
+    // commonCode.s: companionDismount and companionCheckMountingComplete@stopMounting
+    internal static void ReleaseMountRestrictions(OracleRuntimeState state)
+    {
+        state.SetField("wDisableWarpTiles", 0);
+        state.SetField("wWarpsDisabled", 0);
+        state.SetField("wDisableScreenTransitions", 0);
     }
 
     internal static void ReleaseCarried(OracleRuntimeState state, int id)

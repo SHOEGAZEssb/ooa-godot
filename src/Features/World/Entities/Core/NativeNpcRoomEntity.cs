@@ -44,6 +44,17 @@ internal class NativeNpcRoomEntity : NpcRoomEntity, INativeInteractionRoomEntity
     }
     protected virtual void ObjectByteWritten(int offset, int value) { }
     internal void SetAnimation(int index) => Entity.SetScriptAnimation(_animation(index));
+    internal void SetSpeedZ(int value) => _state.SetWord(0x54, value);
+
+    protected bool AdvanceScriptedJump(int gravity)
+    {
+        int z = (short)_state.Word(0x4e), speed = (short)_state.Word(0x54);
+        bool landed = OracleObjectMath.UpdateSpeedZ(ref z, ref speed, gravity);
+        _state.SetWord(0x4e, z);
+        SetSpeedZ(speed);
+        Entity.SetScriptDrawOffset(new(0, z >> 8));
+        return landed;
+    }
     internal string Text(int id) => _text(id);
     internal void AddTextId(int value)
     { int id = (Entity.TextId & 0xff00) | ((Entity.TextId + value) & 255); Entity.SetDialogue(id, Text(id), Entity.Record.CanFace); }

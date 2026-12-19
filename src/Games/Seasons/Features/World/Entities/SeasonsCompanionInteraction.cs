@@ -1,9 +1,11 @@
 namespace Oracles;
 
-// companionScripts.s: North Horon ($00/$03) and the Sunken City entrance ($02/$08).
+// companionScripts.s: North Horon and Sunken City.
 internal sealed class SeasonsCompanionInteraction : NativeNpcRoomEntity
 {
-    internal const int RickyFarewell = 0, SunkenCityEntrance = 2, RickyGloves = 3, DimitriBoundary = 8;
+    internal const int RickyFarewell = 0, SunkenCityEntrance = 2, RickyGloves = 3, DimitriRescue = 5,
+        MoblinRestHouse = 7, DimitriBoundary = 8;
+    internal const int BombsGiven = 0x08, PatrolStarted = 0x10, RestHouseVisited = 0x20, DimitriTutorial = 0x80;
     internal const int TalkedBefore = 0x10, HasLeft = 0x40, GlovesReturned = 0x80;
     private readonly SeasonsGameplaySession _session;
     private readonly SeasonsTalkNpcDatabase _data;
@@ -24,6 +26,19 @@ internal sealed class SeasonsCompanionInteraction : NativeNpcRoomEntity
     protected override bool InitializeNpc(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
     {
         if (DeleteOnDeath()) return false;
+        if (Npc.Record.SubId == MoblinRestHouse)
+        {
+            _session.Save.WriteField("wDimitriState", (byte)(_session.Save.ReadField("wDimitriState") | RestHouseVisited));
+            Delete();
+            return false;
+        }
+        if (Npc.Record.SubId == DimitriRescue)
+        {
+            if ((_session.Save.ReadField("wDimitriState") & DimitriTutorial) != 0 ||
+                _session.Inventory.AnimalCompanion == SpecialObjectId.Dimitri) Delete();
+            else Script = new SeasonsCompanionScriptHost(this, _session, _data);
+            return false;
+        }
         if (Npc.Record.SubId == SunkenCityEntrance)
         {
             var memory = _session.Memory;

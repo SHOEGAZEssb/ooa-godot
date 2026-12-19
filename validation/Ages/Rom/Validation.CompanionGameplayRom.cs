@@ -3,13 +3,13 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
-    private static void CompareRickyDrawOrder(Node2D ricky, Player link, byte rickyVisible, byte linkVisible, string context)
+    private static void CompareCompanionDrawOrder(Node2D companion, Player link, byte companionVisible, byte linkVisible, string context)
     {
-        // earlier OAM entries win: Link ($d0) precedes Ricky ($d1) in the same bucket.
-        bool linkInFront = link.ZIndex > ricky.ZIndex ||
-            (link.ZIndex == ricky.ZIndex && link.GetIndex() > ricky.GetIndex());
-        FailIf(linkInFront != ((linkVisible & 3) <= (rickyVisible & 3)),
-            $"{context}: native Link/Ricky visible=${linkVisible:x2}/${rickyVisible:x2}, Godot Z={link.ZIndex}/{ricky.ZIndex}, Link in front={linkInFront}.");
+        // earlier OAM entries win. Link ($d0) precedes the companion ($d1) in the same bucket.
+        bool linkInFront = link.ZIndex > companion.ZIndex ||
+            (link.ZIndex == companion.ZIndex && link.GetIndex() > companion.GetIndex());
+        FailIf(linkInFront != ((linkVisible & 3) <= (companionVisible & 3)),
+            $"{context}: native D0/D1 visible=${linkVisible:x2}/${companionVisible:x2}, Godot Z={link.ZIndex}/{companion.ZIndex}, Link in front={linkInFront}.");
     }
 
     private void ValidateCompanionMountRom()
@@ -48,9 +48,13 @@ public sealed partial class ValidationRoot
                 rom.Update(CompanionMovement.AngleForInput(movement), buttons); update++;
                 FailIf(_runtimeState.SpecialObjectSlotState != rom[0xd104],
                     $"Companion ${id:x2} mount/dismount update {update}: state ${_runtimeState.SpecialObjectSlotState:x2}, ROM ${rom[0xd104]:x2}.");
+                FailIf(_runtimeState.ReadField("wDisableWarpTiles") != rom[0xcc90] ||
+                    _runtimeState.ReadField("wWarpsDisabled") != rom[0xcc6e],
+                    $"Companion ${id:x2} mount/dismount update {update} warp locks " +
+                    $"{_runtimeState.ReadField("wDisableWarpTiles")}/{_runtimeState.ReadField("wWarpsDisabled")}, ROM {rom[0xcc90]}/{rom[0xcc6e]}.");
                 if (id == SpecialObjectId.Ricky)
                 {
-                    CompareRickyDrawOrder(actor.Node, _player, rom[0xd11a], rom[0xd01a], $"Ages Ricky mount/dismount update {update}");
+                    CompareCompanionDrawOrder(actor.Node, _player, rom[0xd11a], rom[0xd01a], $"Ages Ricky mount/dismount update {update}");
                     FailIf(_runtimeState.ReadWramByte(0xd105) != rom[0xd105],
                         $"Ricky mount/dismount update {update}: substate ${_runtimeState.ReadWramByte(0xd105):x2}, ROM ${rom[0xd105]:x2}.");
                 }

@@ -28,7 +28,25 @@ public sealed partial class ValidationRoot
             native.LoadSave(save);native[0xcc2d]=2;native[0xcc30]=0x97;
             native[0xd100]=3;native[0xd101]=(byte)id;native[0xd108]=1;
             native.Word(0xd10a,0x3840);native.Word(0xd10c,0x58c0);
+            CompanionRuntimeState.BeginAnimalRide(memory, save, id, new(88.75f,56.25f), 1);
+            native[0xcc2c] = 0xd1;
+            native[0xd13c] = 0xff;
+            var locks = new (string Field, int Address)[] {
+                ("wDisableWarpTiles", game == OracleGame.Ages ? 0xcc90 : 0xccaa),
+                ("wWarpsDisabled", game == OracleGame.Ages ? 0xcc6e : 0xcc88),
+                ("wForceCompanionDismount", game == OracleGame.Ages ? 0xcc97 : 0xccb1),
+                ("wDisableScreenTransitions", game == OracleGame.Ages ? 0xcc91 : 0xccab)
+            };
+            foreach (var (field, address) in locks)
+            {
+                memory.SetField(field, 1);
+                native.SetNativeByte(address, 1);
+            }
             native.DismountCompanion();
+            CompanionRuntimeState.DismountAnimal(memory, id);
+            foreach (var (field, address) in locks)
+                FailIf(memory.ReadField(field) != native.ReadNativeByte(address),
+                    $"{game} animal ${id:x2} dismount {field} differs from ROM.");
             CompanionRuntimeState.RememberAfterDismount(memory,inventory,id,2,0x97,new(88.75f,56.25f));
             var remembered=CompanionRuntimeState.ReadRemembered(memory);
             FailIf(remembered.Id!=native[0xcc24] || remembered.Group!=native[0xcc25] || remembered.Room!=native[0xcc26] ||

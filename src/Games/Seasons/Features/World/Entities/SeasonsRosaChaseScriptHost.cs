@@ -29,8 +29,7 @@ internal sealed class SeasonsRosaChaseScriptHost : NpcInteractionCommandHost
         if (fields[0] == "setsubstate") { _owner.WriteByte(0x45, Hex(fields[1])); return; }
         if (fields[0] == "setangleandanimation")
         {
-            int angle = Hex(fields[1]); _owner.WriteByte(0x49, angle);
-            _owner.SetAnimation(angle >> 3); return;
+            SeasonsTalkNpcScriptHost.SetAngleAndAnimation(_owner, Hex(fields[1])); return;
         }
         if (fields[0] == "settilehere")
         {
