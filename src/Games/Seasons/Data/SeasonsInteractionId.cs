@@ -17,6 +17,7 @@ internal static class SeasonsInteractionId
     internal const byte Zelda = 0x44;
     internal const byte MiscStaticObjects = 0x4c;
     internal const byte HeadSmelter = 0x53;
+    internal const byte Ingo = 0x57;
     internal const byte GuruGuru = 0x58;
     internal const byte BlainoScript = 0x5a;
     internal const byte TradeItem = 0x5d;

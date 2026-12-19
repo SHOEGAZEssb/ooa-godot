@@ -174,6 +174,8 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
             id, spawn.SubId, spawn.Y, spawn.X, 0, 0, 0, 0, spawn.Source.ToString());
         return (spawn.Symbol, spawn.SubId) switch
         {
+            ("INTERAC_MISC_STATIC_OBJECTS", SeasonsStaticDecoration.Vase) =>
+                new SeasonsStaticDecoration(session, TalkNpcs, Placed(SeasonsInteractionId.MiscStaticObjects), room),
             ("INTERAC_TRADE_ITEM", SeasonsTradeItemRoomEntity.Fish) =>
                 new SeasonsTradeItemRoomEntity(session, TalkNpcs, Placed(SeasonsInteractionId.TradeItem), room),
             ("INTERAC_BOMB_FLOWER", 1) =>
@@ -471,10 +473,12 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
             static (factory, row, _) => factory.CreateOpeningActor(row),
         { Id: InteractionId.BipinBlossomFamilySpawner, SubId: 0 or 1 } =>
             static (factory, row, room) => new SeasonsFamilySpawner(factory.Session, factory.TalkNpcs, row, room),
+        { Id: SeasonsInteractionId.Ingo, SubId: 0 } =>
+            static (factory, row, room) => new SeasonsIngoRoomEntity(factory.Session, factory.TalkNpcs, row, room),
         { Id: SeasonsInteractionId.GuruGuru, SubId: 0 } =>
             static (factory, row, room) => new SeasonsGuruGuruRoomEntity(factory.Session, factory.TalkNpcs, row, room),
         { Id: SeasonsInteractionId.MiscStaticObjects, SubId: SeasonsStaticDecoration.Windmill or SeasonsStaticDecoration.FamilyHouse or
-            SeasonsStaticDecoration.FountainBase or SeasonsStaticDecoration.FountainSpray or >= 0x0a and <= 0x0d } =>
+            SeasonsStaticDecoration.FountainBase or SeasonsStaticDecoration.FountainSpray or SeasonsStaticDecoration.Vase or >= 0x0a and <= 0x0d } =>
             static (factory, row, room) => new SeasonsStaticDecoration(factory.Session, factory.TalkNpcs, row, room),
         { Id: SeasonsInteractionId.GnarledKeyhole } =>
             static (factory, row, _) => new SeasonsGnarledKeyholeRoomEntity(factory.Session, factory.TalkNpcs, row),

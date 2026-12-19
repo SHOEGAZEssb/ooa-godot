@@ -80,6 +80,8 @@ direct a5 scripts/seasons/scripts.s:dinScript_subid8Init 00 0 dinScript_subid8In
 direct 4e scripts/seasons/scripts.s:troupeScript_inHoronVillage 00 0 troupeScript_inHoronVillage
 direct 25 scripts/seasons/scripts.s:mittensScript 00 0 mittensScript
 direct 26 scripts/seasons/scripts.s:mittensOwnerScript 00 0 mittensOwnerScript
+direct 57 scripts/seasons/scripts.s:ingoScript_tradingVase 00 0 ingoScript_tradingVase
+direct 57 scripts/seasons/scripts.s:ingoScript_LinkApproachingVases 00 1 ingoScript_LinkApproachingVases
 direct 58 scripts/seasons/scripts.s:guruGuruScript 00 0 guruGuruScript
 direct 27 scripts/seasons/scripts.s:sokraScript_inVillage 00 0 sokraScript_inVillage
 direct 27 scripts/seasons/scripts.s:sokraScript_easternSuburbsPortal 01 0 sokraScript_easternSuburbsPortal

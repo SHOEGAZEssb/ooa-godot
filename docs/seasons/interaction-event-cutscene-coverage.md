@@ -13,8 +13,8 @@
 
 | Inventory | R | P | M | D | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Interaction IDs `$00-$e7` | 68 | 78 | 79 | 7 | 232 |
-| Expanded placed interaction contexts | 472 | 4 | 559 | 0 | 1035 |
+| Interaction IDs `$00-$e7` | 69 | 78 | 78 | 7 | 232 |
+| Expanded placed interaction contexts | 474 | 4 | 557 | 0 | 1035 |
 
 | Source placement inventory | Count |
 | --- | ---: |
@@ -107,7 +107,7 @@
 | `$49` | [syrupCucco](../../external/oracles-disasm/object_code/common/interactions/syrupCucco.s) | `$80` | — | — | 0 | M | — |
 | `$4a` | [introSprites1](../../external/oracles-disasm/object_code/common/interactions/introSprites1.s) | — | — | — | 5 | P | Attract temple Triforce, glow and tree branches |
 | `$4b` | [d1RisingStones](../../external/oracles-disasm/object_code/seasons/interactions/d1RisingStones.s) | — | — | — | 2 | P | Gnarled entrance dust and stones `$00/$01`; `$02` producer missing |
-| `$4c` | [miscStatusObjects](../../external/oracles-disasm/object_code/seasons/interactions/miscStatusObjects.s) | `$00-$03, $07-$0d` | `$07-$08` | `$09` | 2 | P | Windmill `$00`, family house `$01`, fountain layers `$07–$08` and Rod room statues `$0a–$0d` |
+| `$4c` | [miscStatusObjects](../../external/oracles-disasm/object_code/seasons/interactions/miscStatusObjects.s) | `$00-$03, $07-$0d` | `$07-$08` | `$09` | 2 | P | Windmill `$00`, family house `$01`, fountain layers `$07–$08`, Ingo’s vase `$09` and Rod room statues `$0a–$0d` |
 | `$4d` | [pirateSkull](../../external/oracles-disasm/object_code/seasons/interactions/pirateSkull.s) | `$00-$01` | — | — | 2 | M | — |
 | `$4e` | [dinDancingEvent](../../external/oracles-disasm/object_code/seasons/interactions/dinDancingEvent.s) | `$0a-$0b` | `$00-$06, $08-$09` | — | 1 | P | Standard opening `$00–$07/$0b` and finished-game dialogue `$0a` |
 | `$4f` | [dinImprisonedEvent](../../external/oracles-disasm/object_code/seasons/interactions/dinImprisonedEvent.s) | — | — | — | 6 | R | Imprisonment `$00–$04` and post-Maku Seed taunt `$05` |
@@ -118,7 +118,7 @@
 | `$54` | [subrosianAtD8Items](../../external/oracles-disasm/object_code/seasons/interactions/subrosianAtD8Items.s) | — | — | — | 1 | M | — |
 | `$55` | [subrosianAtD8](../../external/oracles-disasm/object_code/seasons/interactions/subrosianAtD8.s) | `$00-$01` | — | — | 0 | M | — |
 | `$56` | [explosion](../../external/oracles-disasm/object_code/common/interactions/explosion.s) | — | — | — | 4 | M | — |
-| `$57` | [ingo](../../external/oracles-disasm/object_code/seasons/interactions/ingo.s) | `$00` | — | — | 0 | M | — |
+| `$57` | [ingo](../../external/oracles-disasm/object_code/seasons/interactions/ingo.s) | `$00` | — | — | 0 | R | Vase for Fish trade and both routes for guarding the collection |
 | `$58` | [guruguru](../../external/oracles-disasm/object_code/seasons/interactions/guruguru.s) | `$00` | — | — | 0 | R | Engine Grease trade |
 | `$59` | [lostWoodsSword](../../external/oracles-disasm/object_code/seasons/interactions/lostWoodsSword.s) | `$00` | — | — | 0 | M | — |
 | `$5a` | [blainoScript](../../external/oracles-disasm/object_code/seasons/interactions/blainoScript.s) | `$00` | — | — | 0 | R | Boxing admission, rematch, gloves and repeat purse |
@@ -494,7 +494,7 @@
 | `1:96` | [R] `$30:$23/v$00` subrosian |
 | `1:97` | [M] `$34:$00/v$00` subrosianSmiths<br>[M] `$34:$01/v$00` subrosianSmiths<br>[M] `$a4:$00/v$00` subrosianSmithy |
 | `1:98` | [M] `$7f:$00/v$00` essence |
-| `1:99` | [M] `$57:$00/v$00` ingo<br>[M] `$4c:$09/v$00` miscStatusObjects |
+| `1:99` | [R] `$57:$00/v$00` ingo<br>[R] `$4c:$09/v$00` miscStatusObjects |
 | `1:9a` | [M] `$99:$00/v$00` oldManWithRupees |
 | `1:9c` | [M] `$43:$80/v$00` syrup<br>[M] `$49:$80/v$00` syrupCucco |
 | `1:9d` | [R] `$8a:$00/v$00` sunkenCityNpcs<br>[R] `$8a:$02/v$00` sunkenCityNpcs<br>[R] `$8a:$03/v$00` sunkenCityNpcs |
@@ -848,6 +848,7 @@
 | `$0:$6f` and `$3:$aa` | `ValidateSeasonsMoblinHouseRom` stages the Keep flag, previous damage and exterior ignition. It compares the king’s dialogue, sprite pixels, Ember Seed fuse, explosions, debris, guard departures, all five trap warp bytes and repaired tiles. The doorway round trip uses staged Link positions. `ValidateSharedForcedDeathRom` stages Link in state `$08` in both games. |
 | `$0:$77` | `ValidateSeasonsZeldaRescueRom` stages the request and both enemy defeat orders. It compares enemy counts through a final sword hit, dialogue, Link’s walk animation, the Blue Joy Ring and return of control. |
 | `$1:$0a` | `ValidateSeasonsBombFlowerDelivery` follows the Head Smelter’s delivery and stages the ROM Bomb Flower after the fade. It compares all three rock writes, collisions, refresh counts and the next script update with empty, nearly full and full tile queues. |
+| `$1:$99` | `ValidateSeasonsIngoRom` stages inventory, starting positions, text choices, RNG seeds and a full interaction pool. It compares refusal, the trade, jump sound, sprite pixels, vase visibility on re-entry, airborne contact and both guard routes through control release. |
 | `$3:$b6` | `ValidateSeasonsLinkedMasterDiverRom` compares the finished-game gate, sprite, secret dialogue, staircase and Swimmer’s Ring. It stages the cave return flag and outcome. |
 | Dimitri mount interruption | `ValidateSharedGameplaySession` walks Link back to Dimitri, stages a grab during the jump and compares warp and screen-transition locks through landing against both ROMs. |
 | Exhaustive clean US ROM comparison | Unverified |

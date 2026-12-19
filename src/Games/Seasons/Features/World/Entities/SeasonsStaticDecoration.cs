@@ -2,7 +2,7 @@ namespace Oracles;
 
 internal sealed class SeasonsStaticDecoration : NativeNpcRoomEntity, IAlwaysUpdateDuringScreenTransitionRoomEntity
 {
-    internal const int Windmill = 0, FamilyHouse = 1, FountainBase = 7, FountainSpray = 8;
+    internal const int Windmill = 0, FamilyHouse = 1, FountainBase = 7, FountainSpray = 8, Vase = 9;
     private const int VisibleByte = 0x5a, Foreground = 0x80;
     private readonly SeasonsGameplaySession _session;
     private bool Fountain => Npc.Record.SubId is FountainBase or FountainSpray;
@@ -25,6 +25,15 @@ internal sealed class SeasonsStaticDecoration : NativeNpcRoomEntity, IAlwaysUpda
     protected override bool InitializeNpc(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
     {
         const int enabled = 0x40, alwaysUpdate = 0x81, behindLink = 0x82, lowPriority = 0x83;
+        if (Npc.Record.SubId == Vase)
+        {
+            if (!_session.Save.HasRoomFlag(_session.Rooms.ActiveGroup, _session.RoomId, OracleSaveData.RoomFlag40))
+            {
+                Delete();
+                return false;
+            }
+            Npc.SetCollisionRadii(0, 0);
+        }
         if (AlwaysUpdate) WriteByte(enabled, alwaysUpdate);
         if (Fountain)
         {
@@ -51,6 +60,8 @@ internal sealed class SeasonsStaticDecoration : NativeNpcRoomEntity, IAlwaysUpda
     }
     protected override bool UpdateNativeNpc(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
     {
+        // subid $09 returns immediately after its first visit, even with a live animation counter.
+        if (Npc.Record.SubId == Vase) return true;
         // getThisRoomFlags already sees the destination while the outgoing blades still animate.
         const int slowFrame = 0x10, fastFrame = 2;
         if (Npc.Record.SubId == Windmill && Npc.CurrentAnimationCounter == slowFrame &&
