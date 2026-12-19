@@ -21,11 +21,8 @@ public sealed partial class ValidationRoot
     {
         // keep only weak observations here. The worker must own the cached scene wrappers
         // across collections, while its instantiated sessions must still be collectible.
-        var templates = _scriptResources is null ? [] : new[]
-        {
-            "res://scenes/launcher/boot_loading.tscn", "res://scenes/launcher/game_select.tscn",
-            AgesGameplaySceneResource.ScenePath, "res://scenes/seasons/gameplay.tscn", "res://scenes/seasons/din_opening.tscn"
-        }.Select(path => (Path: path, Scene: new WeakReference<PackedScene>(GD.Load<PackedScene>(path)))).ToArray();
+        var templates = _scriptResources is null ? [] : ValidationScriptResources.TemplatePaths
+            .Select(path => (Path: path, Scene: new WeakReference<PackedScene>(GD.Load<PackedScene>(path)))).ToArray();
         var liveOrphan = new Node();
         ulong liveOrphanId = liveOrphan.GetInstanceId();
         try

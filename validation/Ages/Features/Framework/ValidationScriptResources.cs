@@ -8,6 +8,15 @@ namespace Oracles;
 // finalization on the next construction. This cache belongs to one worker.
 internal sealed class ValidationScriptResources : IDisposable
 {
+    internal static IReadOnlyList<string> TemplatePaths { get; } =
+    [
+        "res://scenes/launcher/boot_loading.tscn",
+        "res://scenes/launcher/game_select.tscn",
+        AgesGameplaySceneResource.ScenePath,
+        "res://scenes/seasons/gameplay.tscn",
+        "res://scenes/seasons/din_opening.tscn"
+    ];
+
     private readonly List<Script> _scripts = [];
     private readonly List<PackedScene> _templates = [];
 
@@ -26,11 +35,7 @@ internal sealed class ValidationScriptResources : IDisposable
             }
             // a new root can load the same cached native scene while its old C# wrapper
             // is awaiting finalization. Keep one wrapper per template until worker shutdown.
-            foreach (string path in new[]
-            {
-                "res://scenes/launcher/boot_loading.tscn", "res://scenes/launcher/game_select.tscn",
-                AgesGameplaySceneResource.ScenePath, "res://scenes/seasons/gameplay.tscn", "res://scenes/seasons/din_opening.tscn"
-            })
+            foreach (string path in TemplatePaths)
                 _templates.Add(ResourceLoader.Load<PackedScene>(path) ??
                     throw new InvalidOperationException($"Cannot retain validation scene resource '{path}'."));
             GD.Print($"VALIDATION_SCRIPT_RESOURCES retained={_scripts.Count}");
