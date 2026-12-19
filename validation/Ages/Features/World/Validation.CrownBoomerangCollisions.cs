@@ -6,7 +6,9 @@ public sealed partial class ValidationRoot
     private void ValidateCrownBoomerangCollisions()
     {
         var data = ObjectCollisionDatabase.For(AgesGameContent.AssetRoot);
-        FailIf(BoomerangStatusDatabase.Shared.StunCounter != 120 || BoomerangStatusDatabase.Shared.StunInvincibility != -16 || BoomerangStatusDatabase.Shared.DeflectionInvincibility != -20,
+        var status = EnemyDamageStatusDatabase.Shared;
+        FailIf(status.BoomerangStun.StunCounter != 120 || status.BoomerangStun.InvincibilityCounter != -16 ||
+            status.BoomerangDeflection.InvincibilityCounter != -20,
             "Boomerang status must retain ENEMYDMG_$24/$28's independent literal counters.");
         foreach (var (mode, effect) in new[] { (0x11, 0x22), (0x17, 0x35), (0x1c, 0x35),
             (0x20, 0x1b), (0x22, 0x22), (0x1f, 9), (0x29, 0x22), (0x33, 0x0b),

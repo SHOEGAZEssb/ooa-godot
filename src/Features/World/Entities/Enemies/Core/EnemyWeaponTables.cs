@@ -84,7 +84,6 @@ internal sealed class EnemyWeaponTables
         Wizzrobe = new(TakeValues(groups, "wizzrobe", "state-profile", 30),
             TakeValues(groups, "wizzrobe", "hook-recovery", 6),
             TakeValues(groups, "wizzrobe", "collision-effects", 32), TakeValues(groups, "wizzrobe", "active-collisions", 32),
-            TakeValues(groups, "wizzrobe", "seed-status-2c", 4), TakeValues(groups, "wizzrobe", "seed-status-38", 4),
             TakeValues(groups, "wizzrobe-projectile", "part-data", 8), TakeValues(groups, "wizzrobe-projectile", "state-profile", 2),
             TakeValues(groups, "wizzrobe-projectile", "collision-effects", 32), TakeValues(groups, "wizzrobe-projectile", "active-collisions", 32));
 

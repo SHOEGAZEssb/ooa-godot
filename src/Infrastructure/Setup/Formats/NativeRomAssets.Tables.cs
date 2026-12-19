@@ -86,13 +86,12 @@ internal sealed partial class NativeRomAssets
         Table("metadata/companion_collision_masks", rows.ToString());
 
         rows.Clear().Append("# damage-type\tflags\tinvincibility\tknockback\tstun\tsource\n");
-        const string damage = "applyDamageToEnemyOrPart@damageTypeTable";
-        foreach (int type in new[] { 0x24, 0x28 })
+        foreach (int type in new[] { 0x24, 0x28, 0x2c, 0x38 })
         {
-            int p = _symbols[damage] + type;
-            rows.Append($"{type:x2}\t{_rom[p]:x2}\t{_rom[p+1]:x2}\t{_rom[p+2]:x2}\t{_rom[p+3]:x2}\tcode/collisionEffects.s:{damage}+{type:x2}\n");
+            int p = _symbols[DamageTable] + type;
+            rows.Append($"{type:x2}\t{_rom[p]:x2}\t{_rom[p+1]:x2}\t{_rom[p+2]:x2}\t{_rom[p+3]:x2}\t{DamageSource}{DamageTable}+{type:x2}\n");
         }
-        CommonTable("boomerang_status", rows.ToString());
+        CommonTable("enemy_damage_status", rows.ToString());
 
         void Switch(string file, int id, bool eye = false)
         {
@@ -102,7 +101,7 @@ internal sealed partial class NativeRomAssets
             for (int col = 0; col < CollisionTypeCount; col++)
             {
                 int effect = CollisionEffect(mode, col);
-                int timer = eye ? _rom[_symbols[damage] + status + 1] :
+                int timer = eye ? _rom[_symbols[DamageTable] + status + 1] :
                     effect == 0x26 ? _rom[_symbols["collisionEffect26"] + 2] : 0;
                 string path = !_ages && id == 3 ? "" : folder + "objectCollisionTable.s:";
                 rows.Append($"{col:x2}\t{CollisionBit(partMasks, id, col)}\t{effect:x2}\t{timer:x2}\t{folder}partActiveCollisions.s:partActiveCollisions+{id * CollisionMaskBytes:x4};{path}objectCollisionTable+{mode * CollisionTypeCount + col:x4}");

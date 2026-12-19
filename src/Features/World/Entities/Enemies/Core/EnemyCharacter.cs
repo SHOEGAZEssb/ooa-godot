@@ -70,18 +70,17 @@ public abstract partial class EnemyCharacter : TransitionOffsetNode2D
     private protected virtual void ClearNativeHitStatus() => _nativeHitPending = false;
     internal virtual void ApplyBoomerangStun(int updates) => throw new NotSupportedException(
         $"{GetType().Name}: collisionEffect22 requires a native stun-counter owner.");
-    // collisionEffects.s: ENEMYDMG_2c and ENEMYDMG_38 are common rows in the Ghini import.
     private protected int ApplySeedDamageStatus(bool ember, int damage)
     {
-        var data = GhiniDatabase.For(AssetRoot).Target;
-        var status = ember ? data.EmberStatus : data.PegasusStatus;
+        var data = EnemyDamageStatusDatabase.Shared;
+        var status = ember ? data.Ember : data.Pegasus;
         if (ember)
         {
             Health = Math.Max(0, Health - damage);
             DeferNativeHitStatus();
         }
-        InvincibilityCounter = unchecked((sbyte)status[1].Value);
-        return status[3].Value;
+        InvincibilityCounter = status.InvincibilityCounter;
+        return status.StunCounter;
     }
     internal bool IsFallingIntoHole =>
         _hazardActive && DeathHazard == HazardType.Hole;

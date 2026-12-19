@@ -46,7 +46,7 @@ internal sealed class SpikedBallRoomEntity(SpikedBallPart part, Action<int> soun
             !RoomEntityManager.ObjectCollisionZOverlaps(CollisionZ, item.ZHigh, 7)) return default;
         int effect = data.Effect(EnemyCollisionMode.SpikedBall, item.CollisionType);
         if (effect != CollisionEffect.Effect1b) throw new NotSupportedException($"PART_SPIKED_BALL $2a: boomerang effect${effect:x2}.");
-        Entity.InvincibilityCounter = BoomerangStatusDatabase.Shared.DeflectionInvincibility;
+        Entity.InvincibilityCounter = EnemyDamageStatusDatabase.Shared.BoomerangDeflection.InvincibilityCounter;
         Entity.PublishCollision(item.CollisionType);
         return new(true, true, BoomerangCollisionResponse.Midpoint(Entity.Position, item.Position));
     }

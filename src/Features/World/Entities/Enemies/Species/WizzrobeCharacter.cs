@@ -243,15 +243,13 @@ internal sealed partial class WizzrobeCharacter : EnemyCharacter, ISwitchHookEne
     internal override void ApplyBoomerangStun(int updates) => _stunCounter = updates;
     internal void BeginSeedStatus(bool ember, int damage)
     {
-        var status = ember ? _data.EmberStatus : _data.PegasusStatus;
+        _stunCounter = ApplySeedDamageStatus(ember, damage);
         if (ember)
         {
-            Health = Math.Max(0, Health - damage);
             if (Health == 0) _enabled = false;
-            _linkHit = false; DeferNativeHitStatus(); KnockbackCounter = 0;
+            _linkHit = false;
+            KnockbackCounter = 0;
         }
-        InvincibilityCounter = unchecked((sbyte)status[1].Value);
-        _stunCounter = status[3].Value;
     }
     internal void EnterGaleState()
     {

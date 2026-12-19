@@ -110,15 +110,8 @@ internal sealed partial class TargetGhiniCharacter : EnemyCharacter
     }
     internal void BeginSeedStatus(bool ember, int damage)
     {
-        var status = ember ? _data.EmberStatus : _data.PegasusStatus;
-        if (ember)
-        {
-            Health = Math.Max(0, Health - damage);
-            if (Health == 0) _collisionDisabled = true;
-            DeferNativeHitStatus();
-        }
-        InvincibilityCounter = unchecked((sbyte)status[1].Value);
-        _stunCounter = status[3].Value;
+        _stunCounter = ApplySeedDamageStatus(ember, damage);
+        if (ember && Health == 0) _collisionDisabled = true;
     }
     internal void EnterGaleState() { State = 5; _stunCounter = 0; }
     internal void CompleteBurn()

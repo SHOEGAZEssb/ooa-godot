@@ -95,7 +95,7 @@ internal sealed partial class NativeRomAssets
             update = "ghini_updateMovementAndSetSpeedFromCounter1";
         void Ghini(string owner, string profile, string origin, params int[] values)
         {
-            string path = origin.StartsWith("ENEMYDMG_", StringComparison.Ordinal) ? DamageSource : EnemySource + "ghini.s:";
+            const string path = EnemySource + "ghini.s:";
             for (int i = 0; i < values.Length; i++)
                 rows.Append($"{owner}\t{profile}\t{i}\t{values[i]}\t0\t{path}{origin}+{i:x2}\n");
         }
@@ -109,9 +109,6 @@ internal sealed partial class NativeRomAssets
             Operand(target, 1), Operand(target, 8), Operand(target, 21), Operand(target, 28), (sbyte)Operand(init, 8) << 8,
             Operand("ghini_subid02@stateA", 9));
         Ghini("ghini", "spawn-speeds", update + "@speeds", Array.ConvertAll(Bytes(update + "@speeds", 3), x => (int)x));
-        foreach (int type in new[] { 0x2c, 0x38 })
-            Ghini("target-ghini", $"seed-status-{type:x2}", $"ENEMYDMG_{type:x2}",
-                Array.ConvertAll(Bytes(DamageTable, 4, type), x => (int)x));
         CommonTable("ghini_behavior", rows.ToString());
     }
 }

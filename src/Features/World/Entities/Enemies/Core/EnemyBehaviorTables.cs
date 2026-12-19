@@ -443,7 +443,7 @@ internal sealed class EnemyBehaviorTables
             TakeValues(groups, "vire", "behaviors", 16), TakeValues(groups, "vire", "spawn-positions", 24),
             TakeValues(groups, "vire", "bat-z", 8), TakeValues(groups, "vire", "bat-offsets", 2),
             TakeValues(groups, "vire", "collision-effects", 32), TakeValues(groups, "vire", "active-collisions", 32));
-        const int expectedRows = 2534;
+        const int expectedRows = 2526;
         if (table.Rows.Count != expectedRows || groups.Count != 0)
         {
             throw new InvalidOperationException(

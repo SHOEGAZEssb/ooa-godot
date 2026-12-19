@@ -11,16 +11,12 @@ public sealed partial class ValidationRoot
             WithGameplayCheckpoint(game, (root, batched) => CheckPiranhaBite(root, batched, delay));
     }
 
-    private static void CheckPiranhaBite(FrontendValidationRoot root, bool batched, int delay)
+    private static Vector2 StagePiranhaPool(FrontendValidationRoot root, int count)
     {
-        const int first = 0xd080, stride = 0x100, direction = ObjectDirection.Right;
         var session = root._gameplaySession!;
         var rooms = session.Rooms;
         var entities = session.Entities;
-        var link = root._scene.Player;
         bool ages = rooms.SaveData.Game == OracleGame.Ages;
-        bool edge = delay == 5;
-        int count = edge ? 3 : 1;
         if (ages) root.LoadDebugRoom(0, 0x43);
         else root._seasonsGameplay!.LoadRoom(0x3e, season: 0);
         var room = rooms.CurrentRoom;
@@ -37,7 +33,7 @@ public sealed partial class ValidationRoot
             var factory = new CommonRoomEntityFactory(entities);
             for (int i = 0; i < count; i++)
                 entities.AddEntity(factory.CreateNativeEnemy(new(rooms.AssetRoot, EnemyId.Piranha, 0, 0x84, 0,
-                    i + 1, "Ages $1e:$00 bite fixture"), room, fishPosition, $"PiranhaFixture{i}"));
+                    i + 1, "Ages $1e:$00 pool fixture"), room, fishPosition, $"PiranhaFixture{i}"));
         }
         else
         {
@@ -45,6 +41,93 @@ public sealed partial class ValidationRoot
                 if (actor.Node is not PiranhaCharacter || entities.EnemySlots.IndexOf(actor) >= count)
                     entities.RetireEntity(actor);
         }
+        return fishPosition;
+    }
+
+    private void ValidateSharedPiranhaSeedRom()
+    {
+        foreach (var game in new[] { OracleGame.Seasons, OracleGame.Ages })
+        foreach (byte roll in new byte[] { 0, 2 })
+            WithGameplayCheckpoint(game, (root, batched) => CheckPiranhaSeed(root, batched, roll));
+    }
+
+    private static void CheckPiranhaSeed(FrontendValidationRoot root, bool batched, byte roll)
+    {
+        const int enemy = 0xd080;
+        Vector2 point = StagePiranhaPool(root, 1);
+        var session = root._gameplaySession!;
+        var entities = session.Entities;
+        var fish = entities.Entities<PiranhaCharacter>().Single();
+        fish.Position = point;
+        var link = root._scene.Player;
+        link.WarpTo(new(72, 70));
+        link.Face(Vector2I.Right);
+        EnsureSeedSatchel(link.Inventory);
+        link.Inventory.GiveTreasure(TreasureId.MysterySeeds, 8);
+        link.Inventory.SelectSatchelSeeds(TreasureId.MysterySeeds - TreasureId.EmberSeeds);
+        link.Inventory.EquipA(TreasureId.SeedSatchel);
+        link.Inventory.EquipB(0);
+        var rom = SharedNativeEnemyReference(session.Rooms, link, EnemyId.Piranha);
+        rom[0xcbca] = 0;
+        rom[0xd008] = ObjectDirection.Right;
+        rom[0xd009] = ObjectAngle.Right;
+        rom.InitializeWalkingAnimation();
+        rom[0xcd00] = rom[0xcdd1] = 1;
+        rom[enemy] = 1;
+        rom[enemy + 1] = EnemyId.Piranha;
+        rom.Word(enemy + 10, (int)(point.Y * 256));
+        rom.Word(enemy + 12, (int)(point.X * 256));
+        var app = new ApplicationValidationFixture(root);
+        app.Step(1, Vector2.Zero);
+        rom.AdvanceEnemies(entities.FrameCounter);
+        // force the two Mystery Seed outcomes at throw time. Reserve the PART
+        // pool so a flame cannot replace the imported Ember stun with its own.
+        if (roll == 0)
+            for (int slot = 0; slot < 16; slot++)
+            {
+                entities.AddEntity(new NativeCategoryProbe(NativeObjectPool.Part));
+                rom[0xd0c0 + slot * 0x100] = 1;
+            }
+        fish.Counter = rom[enemy + 6] = 1;
+        entities.Random.RestoreState(entities.Random.CaptureState() with { Rng1 = roll, Rng2 = 0 });
+        rom[0xff94] = roll;
+        rom[0xff95] = 0;
+        rom.ClearSounds();
+        var sounds = root._sound.AttachPlayRequestAudit();
+        string context = $"{session.Rooms.SaveData.Game} $1e:$00 Mystery Seed roll {roll}, batch={batched}";
+        int tick = 0, contact = 0;
+        void Compare()
+        {
+            rom.UpdateLinkItems(entities.FrameCounter, ++tick == 1 ? 1 : 0, interactions: true,
+                beforeInteractions: () => rom.AdvanceEnemies(entities.FrameCounter));
+            rom.CheckEnemyAndPartCollisions();
+            bool stunned = rom[enemy + 0x2e] != 0;
+            if (stunned && contact == 0) contact = tick;
+            FailIf(fish.Health != rom[enemy + 0x29] || fish.NativeHitPending != ((rom[enemy + 0x2a] & 0x80) != 0) ||
+                fish.InvincibilityCounter != (sbyte)rom[enemy + 0x2b] || fish.Stunned != stunned ||
+                !sounds.Requests.SequenceEqual(rom.Sounds),
+                $"{context} update {tick}: HP {fish.Health}/{rom[enemy + 0x29]}, hit {fish.NativeHitPending}/${rom[enemy + 0x2a]:x2}, " +
+                $"invincibility {fish.InvincibilityCounter}/{(sbyte)rom[enemy + 0x2b]}, stun {fish.Stunned}/{rom[enemy + 0x2e]}, " +
+                $"sounds [{string.Join(',', sounds.Requests)}]/[{string.Join(',', rom.Sounds)}].");
+        }
+        app.Step(1, Vector2.Zero, ["attack"], ["attack"], batched, Compare);
+        app.Step(16, Vector2.Zero, batched: batched, afterUpdate: Compare);
+        FailIf(contact == 0 || (fish.Health < 3) != (roll == 0), $"{context}: expected the selected seed to hit a leaping fish.");
+        app.Step(roll == 0 ? 180 : 480, Vector2.Zero, batched: batched, afterUpdate: Compare);
+        FailIf(fish.Stunned || fish.InvincibilityCounter != 0, $"{context}: expected recovery after contact on {contact}.");
+    }
+
+    private static void CheckPiranhaBite(FrontendValidationRoot root, bool batched, int delay)
+    {
+        const int first = 0xd080, stride = 0x100, direction = ObjectDirection.Right;
+        bool edge = delay == 5;
+        int count = edge ? 3 : 1;
+        Vector2 fishPosition = StagePiranhaPool(root, count);
+        var session = root._gameplaySession!;
+        var rooms = session.Rooms;
+        var entities = session.Entities;
+        var link = root._scene.Player;
+        var room = rooms.CurrentRoom;
         // the right-facing mouth is at X+10. At the edge two fish are
         // exactly 14 high-byte pixels away and the third is one pixel beyond.
         Vector2 origin = new(edge ? 64 : delay < 0 ? 76 : 68, 72);

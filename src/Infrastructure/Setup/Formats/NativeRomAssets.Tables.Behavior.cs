@@ -139,8 +139,6 @@ internal sealed partial class NativeRomAssets
             else Effects("wizzrobe", "collision-effects", 0x2f);
             if (_ages) Active("wizzrobe", "active-collisions", 0x40, ":enemyActiveCollisions+$0100");
             else Active("wizzrobe", "active-collisions", 0x40, ":$40");
-            Stream("wizzrobe", "seed-status-2c", DamageSource + "ENEMYDMG_2c", DamageTable, 4, skip: 0x2c);
-            Stream("wizzrobe", "seed-status-38", DamageSource + "ENEMYDMG_38", DamageTable, 4, skip: 0x38);
             if (_ages) PartRecord("wizzrobe-projectile", "part-data", 0x1f, "partData+$00f8");
             else PartRecord("wizzrobe-projectile", "part-data", 0x1f, "PART$1f");
             start = _symbols["partCode1f"];

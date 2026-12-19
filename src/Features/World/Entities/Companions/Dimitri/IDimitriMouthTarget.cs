@@ -1,6 +1,6 @@
-
 namespace Oracles;
 
+/// <summary>Exposes live collision identity and queues a swallow for the next eligible enemy update.</summary>
 internal interface IDimitriMouthTarget
 {
     int DimitriCollisionMode { get; }

@@ -122,10 +122,8 @@ internal sealed partial class SpinyBeetleCoverCharacter : EnemyCharacter, ISwitc
     }
     internal void BeginBurn(int damage)
     {
-        var status = GhiniDatabase.For(AssetRoot).Target.EmberStatus;
-        Health = System.Math.Max(0,Health-damage); _burnCollisionDisabled = Health == 0;
-        InvincibilityCounter = unchecked((sbyte)status[1].Value); _stunCounter = status[3].Value;
-        DeferNativeHitStatus();
+        _stunCounter = ApplySeedDamageStatus(ember: true, damage);
+        _burnCollisionDisabled = Health == 0;
     }
     internal void ReleaseBurn() { InvincibilityCounter = 0; _stunCounter = 1; }
     private void Destroy(ICollection<RoomEntitySpawn> spawns)

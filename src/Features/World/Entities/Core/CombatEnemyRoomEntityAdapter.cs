@@ -164,15 +164,16 @@ internal abstract class CombatEnemyRoomEntityAdapter<T>(
                 DamageByBoomerang(item, effect, spawns);
                 break;
             case CollisionEffect.Effect1b:
-                Entity.InvincibilityCounter = BoomerangStatusDatabase.Shared.DeflectionInvincibility;
+                Entity.InvincibilityCounter = EnemyDamageStatusDatabase.Shared.BoomerangDeflection.InvincibilityCounter;
                 MarkBoomerangHit();
                 return new(true, true, BoomerangCollisionResponse.Midpoint(Entity.Position, item.Position));
             case CollisionEffect.Effect1c:
                 MarkBoomerangHit();
                 break;
             case CollisionEffect.Stun:
-                Entity.ApplyBoomerangStun(BoomerangStatusDatabase.Shared.StunCounter);
-                Entity.InvincibilityCounter = BoomerangStatusDatabase.Shared.StunInvincibility;
+                var stun = EnemyDamageStatusDatabase.Shared.BoomerangStun;
+                Entity.ApplyBoomerangStun(stun.StunCounter);
+                Entity.InvincibilityCounter = stun.InvincibilityCounter;
                 combatDescriptor.RequestSound(SoundId.SndDamageEnemy);
                 break;
             case CollisionEffect.Effect35:

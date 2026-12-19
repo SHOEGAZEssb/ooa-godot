@@ -2,8 +2,7 @@
 namespace Oracles;
 
 internal sealed record TargetGhiniBehaviorProfile(IReadOnlyList<EnemyBehaviorValue> Values,
-    IReadOnlyList<EnemyBehaviorValue> Effects, IReadOnlyList<EnemyBehaviorValue> ActiveCollisions,
-    IReadOnlyList<EnemyBehaviorValue> EmberStatus, IReadOnlyList<EnemyBehaviorValue> PegasusStatus)
+    IReadOnlyList<EnemyBehaviorValue> Effects, IReadOnlyList<EnemyBehaviorValue> ActiveCollisions)
 {
     internal int InitialSpeed => Values[0].Value;
     internal int TargetSpeed => Values[1].Value;

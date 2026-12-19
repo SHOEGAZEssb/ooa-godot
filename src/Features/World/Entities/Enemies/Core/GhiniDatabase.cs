@@ -38,10 +38,9 @@ internal sealed class GhiniDatabase
             Enumerable.Range(0,32).Select(item=>new EnemyBehaviorValue(collisions.Effect(collisions.EnemyMode(EnemyId.Ghini),item),
                 $"data/{game}/objectCollisionTable.s:ENEMY_GHINI/column${item:x2}")).ToArray(),
             Enumerable.Range(0,32).Select(item=>new EnemyBehaviorValue(collisions.EnemyEnabled(EnemyId.Ghini,item)?1:0,
-                $"data/{game}/enemyActiveCollisions.s:ENEMY_GHINI/column${item:x2}")).ToArray(),
-            Values("target-ghini","seed-status-2c",4),Values("target-ghini","seed-status-38",4));
-        if(table.Rows.Count!=34 || groups.Count!=0)
-            throw new InvalidOperationException($"{table.Path}: expected34 fully consumed native Ghini rows.");
+                $"data/{game}/enemyActiveCollisions.s:ENEMY_GHINI/column${item:x2}")).ToArray());
+        if(table.Rows.Count!=26 || groups.Count!=0)
+            throw new InvalidOperationException($"{table.Path}: expected 26 fully consumed native Ghini rows.");
     }
 }
 

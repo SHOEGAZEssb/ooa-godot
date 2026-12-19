@@ -69,7 +69,7 @@ internal sealed partial class AmbiGuardCharacter : EnemyCharacter, ITerrainShado
     internal void RecordDeflection(int collision)
     {
         _hitCollision = collision | 0x80;
-        InvincibilityCounter = BoomerangStatusDatabase.Shared.DeflectionInvincibility;
+        InvincibilityCounter = EnemyDamageStatusDatabase.Shared.BoomerangDeflection.InvincibilityCounter;
         // ENEMYDMG $28 writes var2a and invincibility but preserves recoil.
         DeferNativeHitStatus();
     }

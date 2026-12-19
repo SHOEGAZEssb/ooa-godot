@@ -17,6 +17,16 @@ public sealed partial class ValidationRoot
             int partMasks = game == OracleGame.Ages ? 0x6ba2 : 0x6940;
             int enemyData = 0x3f * 0x4000 + (game == OracleGame.Ages ? 0x1d4b : 0x1d71);
             int items = 7 * 0x4000 + (game == OracleGame.Ages ? 0x25b3 : 0x2351);
+            int damageTable = game == OracleGame.Ages ? 0x475f : 0x4747;
+            var status = EnemyDamageStatusDatabase.Shared;
+            foreach (var (type, row) in new[] { (0x24, status.BoomerangStun), (0x28, status.BoomerangDeflection),
+                (0x2c, status.Ember), (0x38, status.Pegasus) })
+            {
+                int address = damageTable + type;
+                FailIf(row.Flags != native.Table(address) || row.InvincibilityCounter != (sbyte)native.Table(address + 1) ||
+                    row.KnockbackCounter != native.Table(address + 2) || row.StunCounter != native.Table(address + 3),
+                    $"{game}: shared ENEMYDMG ${type:x2} differs from ROM $07:${address:x4}.");
+            }
             FailIf(data.ModeCount != modes || data.PartCount != parts, $"{game}: native collision extents differ.");
             for (int id = 0; id < 0x80; id++)
                 FailIf(data.EnemyMode(id) != (rom[enemyData + 4 * id + 1] & 0x7f), $"{game}: ENEMY ${id:x2} native initial collision mode.");

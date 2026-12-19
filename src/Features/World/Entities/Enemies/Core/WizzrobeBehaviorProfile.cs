@@ -6,8 +6,6 @@ internal sealed record WizzrobeBehaviorProfile(
     IReadOnlyList<EnemyBehaviorValue> HookRecovery,
     IReadOnlyList<EnemyBehaviorValue> Effects,
     IReadOnlyList<EnemyBehaviorValue> ActiveCollisions,
-    IReadOnlyList<EnemyBehaviorValue> EmberStatus,
-    IReadOnlyList<EnemyBehaviorValue> PegasusStatus,
     IReadOnlyList<EnemyBehaviorValue> PartData,
     IReadOnlyList<EnemyBehaviorValue> PartState,
     IReadOnlyList<EnemyBehaviorValue> PartEffects,
