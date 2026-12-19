@@ -260,6 +260,8 @@ use scripts:floodgateKeeperScript node=3508
 use scripts:floodgateKeyholeScript_keyEntered node=3557
 use scripts:floodgateKeyScript_keeperNoticesKey node=3538
 use scripts:floodgateSwitchScript node=3541
+use scripts:masterDiverPuzzleScript_solved node=3578
+  at 2 handler=settilehere~@hex1
 use scripts:fountainOldManScript_text1 node=1110
 use scripts:fountainOldManScript_showText as=fountainOldManScript_text1 node=1112
 use scripts:fountainOldManScript_text2 as=fountainOldManScript_text1 node=1117

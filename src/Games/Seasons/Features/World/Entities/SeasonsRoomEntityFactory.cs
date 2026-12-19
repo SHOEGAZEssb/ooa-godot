@@ -401,6 +401,9 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
             static (factory, row, _) => new SeasonsFloodgateKeyholeRoomEntity(factory.Session, factory.TalkNpcs, row),
         { Id: SeasonsInteractionId.Miscellaneous1, SubId: SeasonsFloodgateRoomEntity.Keeper or SeasonsFloodgateRoomEntity.Drain or SeasonsFloodgateRoomEntity.Key } =>
             static (factory, row, room) => new SeasonsFloodgateRoomEntity(factory.Session, factory.TalkNpcs, row, room),
+        { Id: SeasonsInteractionId.Miscellaneous1, SubId: SeasonsMasterDiverPuzzle.SubId } =>
+            static (factory, row, room) => new SeasonsMasterDiverPuzzle(factory.Session, row, room,
+                factory.TalkNpcs.Program(row.Id, row.SubId, 0)),
         { Id: SeasonsInteractionId.DatingRosa, SubId: 2 } =>
             static (factory, row, room) => new StarOreSearch(factory.Session, factory.TalkNpcs, row, room),
         { Id: SeasonsInteractionId.DatingRosa, SubId: 0 } =>

@@ -77,11 +77,9 @@ public sealed class CombatController
 
     internal bool ApplyBiggoronTileHit(Player player,int sector)
     {
-        // tryBreakTileWithSword rejects Zh-1 below $f6 and always selects L2
-        // for Biggoron, regardless of the ordinary sword inventory level.
-        if((byte)(player.EnemyContactZ-1)<0xf6) return false;
+        // Biggoron always selects L2, regardless of the ordinary sword level.
         return ApplyTileHit(player,sector,BreakableTileDatabase.SourceSwordLevel2,
-            swordPoke:false, wrapCoordinates:true);
+            swordPoke:false);
     }
 
     public bool ApplyLandedTileHit(Vector2 linkPosition)
@@ -112,15 +110,16 @@ public sealed class CombatController
     }
 
     private bool ApplyTileHit(
-        Player player, int direction, int breakableSource, bool swordPoke,
-        bool wrapCoordinates = false)
+        Player player, int direction, int breakableSource, bool swordPoke)
     {
+        // commonCode2.s: tryBreakTileWithSword leaves the previous probe intact above the height limit.
+        const byte minimumDecrementedZ = 0xf6;
+        if (unchecked((byte)(player.EnemyContactZ - 1)) < minimumDecrementedZ) return false;
         OracleRoomData room = _rooms.CurrentRoom;
-        Vector2 point =
-            player.Position + _linkItems.SwordTileOffset(direction);
-        if (wrapCoordinates)
-            point = new(unchecked((byte)Mathf.FloorToInt(point.X)),
-                unchecked((byte)Mathf.FloorToInt(point.Y)));
+        Vector2 sample = player.Position + _linkItems.SwordTileOffset(direction);
+        Vector2 point = new(unchecked((byte)Mathf.FloorToInt(sample.X)), unchecked((byte)Mathf.FloorToInt(sample.Y)));
+        byte position = (byte)room.GetPackedPosition(point);
+        byte originalTile = room.ReadNativeLayoutByte(position, _rooms.RuntimeState);
         BreakableTileBreakStatus breakStatus = _breakables.TryBreak(
             room,
             breakableSource,
@@ -130,6 +129,9 @@ public sealed class CombatController
             _animationTick,
             LinkedRoomNeighbor,
             out BreakableTileBreak result);
+        // hFF93/hFF92 describe the original tile even when the break failed or replaced it.
+        _rooms.RuntimeState.SetField("wccb0", position);
+        _rooms.RuntimeState.SetField("wccaf", originalTile);
         if (breakStatus == BreakableTileBreakStatus.Broken)
         {
             result.ApplyCommonEffects(
@@ -170,7 +172,7 @@ public sealed class CombatController
     {
         // commonCode2.s @createClink returns on a full interaction pool.
         if (!_entities.InteractionSlotAvailable) return;
-        var effect = _entities.Spawn<ClinkEffect>(new SwordWallClinkSpawn(position, flickers));
+        var effect = _entities.Spawn<ClinkEffect>(new SwordWallClinkSpawn(position, flickers, PlaySound: flickers));
         _effectObserver?.OnClinkEffectSpawned(effect);
     }
 

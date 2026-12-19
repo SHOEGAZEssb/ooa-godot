@@ -2,6 +2,22 @@ namespace Oracles;
 
 public partial class Player
 {
+	private int? _pendingSwordTileDirection;
+
+	private void QueueSwordTileHit(int direction)
+	{
+		_pendingSwordTileDirection = direction;
+		if (!ApplicationUpdateOwned) UpdateSwordItemPost();
+	}
+
+	// items/postUpdate.s: interactions still see the previous sword probe during this pass.
+	internal void UpdateSwordItemPost()
+	{
+		if (_pendingSwordTileDirection is not int direction) return;
+		_pendingSwordTileDirection = null;
+		_world.ApplySwordTileHit(this, direction, swordPoke: false);
+	}
+
 	public Rect2 GetSwordHitbox()
 	{
 		if (!IsAttacking || _swordState == SwordActionState.Poke && !_swordPokeCollisionEnabled)
@@ -97,6 +113,7 @@ public partial class Player
 
 	private void CancelSwordAttack()
 	{
+		_pendingSwordTileDirection = null;
 		ParentItemAnimationState.Clear(_inventory.RuntimeState, 2, TreasureId.Sword);
 		_swordChildInitializationPending = false;
 		PendingSwordContact = SwordContactFlags.None;
@@ -199,7 +216,7 @@ public partial class Player
 					_linkItems.Constants.SwordTileHitFrame)
 				{
 					if (!_swordMinecartAnimation)
-						_world.ApplySwordTileHit(this, (int)_facing * 2, swordPoke: false);
+						QueueSwordTileHit((int)_facing * 2);
 					TryCreateSwordBeamFromSwing();
 				}
 				if (_swordStateFrame >=
@@ -309,8 +326,7 @@ public partial class Player
 				}
 				int phase = GetSpinArcPhase();
 				if (phase != previousPhase)
-					_world.ApplySwordTileHit(
-						this, ((int)_facing * 2 + phase) & 7, swordPoke: false);
+					QueueSwordTileHit(((int)_facing * 2 + phase) & 7);
 				ApplySwordCollision();
 				break;
 		}
@@ -389,7 +405,8 @@ public partial class Player
 			_inventory, _inventory.SwordLevel, 0xff, initialSwing: false, baseMultiplier: 2);
 		_walking = false;
 		_world.PlaySound(SoundId.SndSwordSpin);
-		_world.ApplySwordTileHit(this, (int)_facing * 2, swordPoke: false);
+		// swordParent.s clears animParameter bit 6 on release. The initial arc
+		// retains the swing's last tile until the next animation marker.
 		ApplySwordCollision();
 	}
 

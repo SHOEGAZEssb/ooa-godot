@@ -5,6 +5,7 @@ public sealed partial class RoomEntityManager
 {
     internal void UpdateNativeItemsPost(Player player)
     {
+        player.UpdateSwordItemPost();
         Biggoron?.UpdatePost(player);
         RodOfSeasons?.UpdatePost();
         foreach (object owner in _dynamicItems.LiveOwners())

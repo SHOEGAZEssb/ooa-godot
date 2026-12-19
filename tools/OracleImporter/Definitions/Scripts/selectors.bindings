@@ -7,6 +7,7 @@ direct 6b object_code/seasons/interactions/miscellaneous1.s 00 0 floodgateKeeper
 direct 6b object_code/seasons/interactions/miscellaneous1.s 01 0 floodgateSwitchScript
 direct 6b object_code/seasons/interactions/miscellaneous1.s 02 0 floodgateKeyholeScript_keyEntered
 direct 6b object_code/seasons/interactions/miscellaneous1.s 04 0 floodgateKeyScript_keeperNoticesKey
+direct 6b object_code/seasons/interactions/miscellaneous1.s 0e 0 masterDiverPuzzleScript_solved
 direct 70 object_code/seasons/interactions/holly.s:interactionCode70 00 0 hollyScript_enteredNormally
 direct 70 object_code/seasons/interactions/holly.s:interactionCode70 00 1 hollyScript_enteredFromChimney
 variants 81 subrosianShop.s:table_7994 00 0 15

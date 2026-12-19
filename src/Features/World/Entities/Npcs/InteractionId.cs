@@ -16,6 +16,8 @@ public static class InteractionId
     public const int Puff = 0x05;
     // constants/common/interactions.s: INTERAC_ROCKDEBRIS
     public const int RockDebris = 0x06;
+    // constants/common/interactions.s: INTERAC_CLINK
+    public const int Clink = 0x07;
     // constants/common/interactions.s: INTERAC_SNOWDEBRIS
     public const int SnowDebris = 0x09;
     // constants/common/interactions.s: INTERAC_0b

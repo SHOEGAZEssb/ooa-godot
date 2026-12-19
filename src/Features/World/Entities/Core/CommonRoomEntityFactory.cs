@@ -355,7 +355,7 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
         EnemySplashSpawn splash => CreateSplash(splash),
         SwordBeamSpawn beam => CreateBeam(beam,room),
         SwordBeamClinkSpawn clink => CreateClink(clink.Position,true,0,"SwordBeamClink",false),
-        SwordWallClinkSpawn clink => CreateClink(clink.Position,clink.Flickers,clink.ZHigh,"SwordWallClink",clink.Flickers),
+        SwordWallClinkSpawn clink => CreateClink(clink.Position,clink.Flickers,clink.ZHigh,"SwordWallClink",clink.PlaySound),
         MoldormChildSpawn child => child.Spawner.CreateChild(child.SubId),
         EnemyClinkSpawn clink => CreateEnemyClink(clink),
         ItemDropSpawn drop => CreateDrop(drop, room),
@@ -1110,7 +1110,7 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
 }
 
 internal sealed record SwordBeamClinkSpawn(Vector2 Position) : RoomEntitySpawn;
-internal sealed record SwordWallClinkSpawn(Vector2 Position, bool Flickers, int ZHigh = 0) : RoomEntitySpawn;
+internal sealed record SwordWallClinkSpawn(Vector2 Position, bool Flickers, int ZHigh = 0, bool PlaySound = false) : RoomEntitySpawn;
 internal sealed record EnemyClinkSpawn(Vector2 Position, bool InitializeOnUpdate = false, int ZHigh = 0) : RoomEntitySpawn;
 internal sealed record GrassDebrisSpawn(Vector2 Position, int InteractionId = InteractionId.GrassDebris,
     bool Flickers = false, bool Underwater = false) : RoomEntitySpawn(UpdateThisFrame: true);
