@@ -131,36 +131,56 @@ public sealed partial class ValidationRoot
                     Compare("chest release", s.DisabledObjects, 0);
                     return;
                 }
-                if (fullPool)
+                void WithFullPool(Action run, bool releaseOneForRetry = false)
                 {
-                    // saturate the pool with inert trade displays through the first puff attempt.
-                    var held = new List<EnemyAiSlotReservation>();
+                    // stage inert trade displays only in currently free interaction slots.
+                    var held = new Queue<EnemyAiSlotReservation>();
                     var slots = s.Entities.InteractionSlots;
+                    void ReleaseFirst()
+                    {
+                        var reservation = held.Dequeue();
+                        int page = 0xd000 + slots.Release(reservation) * 256;
+                        for (int i = 0x40; i < 0x80; i++) rom[page + i] = 0;
+                        reservation.Node.Free();
+                    }
                     try
                     {
                         while (s.Entities.InteractionSlotAvailable)
                         {
                             int slot = slots.FindFree(), page = 0xd000 + slot * 256;
+                            Compare($"free slot {slot}", rom[page + 0x40], 0);
                             var reservation = new EnemyAiSlotReservation();
                             slots.Bind(reservation, slot);
-                            held.Add(reservation);
+                            held.Enqueue(reservation);
                             rom[page + 0x40] = 1;
                             rom[page + 0x41] = 0x5d;
                             rom[page + 0x42] = rom[page + 0x44] = 1;
                         }
-                        Step(31);
-                        Compare("wrapped delay", rom[0xd246], 0xff);
+                        run();
+                        if (releaseOneForRetry)
+                        {
+                            ReleaseFirst();
+                            Step();
+                        }
                     }
                     finally
                     {
-                        foreach (var reservation in held)
-                        {
-                            int page = 0xd000 + slots.Release(reservation) * 256;
-                            for (int i = 0x40; i < 0x80; i++) rom[page + i] = 0;
-                            reservation.Node.Free();
-                        }
+                        while (held.Count != 0) ReleaseFirst();
                     }
+                }
+                if (fullPool)
+                {
+                    WithFullPool(() => Step(31));
+                    Compare("wrapped puff delay", rom[0xd246], 0xff);
                     Step(255);
+                    Step(15);
+                    Compare("Vire due next update", rom[0xd246], 1);
+                    WithFullPool(() => Step());
+                    Compare("chest retained", rom[0xd241], 0x90);
+                    Step();
+                    Compare("wrapped Vire delay", rom[0xd246], 0xff);
+                    Step(255);
+                    Compare("Vire initialized in later slot", rom[0xd344], 1);
                 }
                 foreach (int text in new[] { 0x2f10, 0x2f11 })
                 {
@@ -169,6 +189,21 @@ public sealed partial class ValidationRoot
                     Step(9);
                     s.Dialogue.Close();
                     rom.SetNativeByte(textActive, 0);
+                }
+                if (fullPool)
+                {
+                    // Vire must keep its own slot through both allocations. Only the helper fits.
+                    WithFullPool(() =>
+                    {
+                        for (int i = 0; i < 60 && rom[0xd345] != 3; i++) Step();
+                        Step(2);
+                        Compare("Vire waiting for helper", rom[0xd345], 3);
+                        Compare("control restored before retry", s.DisabledObjects, 0);
+                    }, releaseOneForRetry: true);
+                    Compare("jewel helper in earlier slot", rom[0xd242], 7);
+                    Compare("helper deferred", rom[0xd244], 0);
+                    Step();
+                    Compare("helper initialized", rom[0xd244], 1);
                 }
                 Step(60);
                 Compare("poses", poses.Count, 3);

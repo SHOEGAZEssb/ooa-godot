@@ -147,6 +147,7 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
         ?CreateMoosh(moosh,room):_common.TryCreate(spawn,room) ?? (spawn switch
     {
         SeasonsScriptInteractionSpawn interaction => CreateScriptInteraction(interaction, room),
+        PositionedInteractionSpawn interaction => CreatePositionedInteraction(interaction, room),
         CannonBombSpawn bomb => new CannonBombRoomEntity(bomb, Cannons, owner),
         AquamentusSpawn child=>CreateAquamentus(new(AssetRoot,SeasonsEnemyId.Aquamentus,child.SubId,0xc8,2,0,
             "object_code/seasons/enemies/aquamentus.s:aquamentus_state_spawner"),room,child.Parent.Position.Floor(),child.Parent),
@@ -167,20 +168,44 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
         _ => throw new NotSupportedException($"Seasons room ${room.Group:x1}:{room.Id:x2}: unbound spawn {spawn.GetType().Name}.")
     });
 
+    private sealed record PositionedInteractionSpawn(int Id, int SubId, Vector2 Position, string Source) : RoomEntitySpawn;
+
+    private bool TrySpawnVire(Vector2 position) =>
+        owner.TryCreateInteractionEntity(new PositionedInteractionSpawn(
+            SeasonsInteractionId.Vire, 0, position, "jewelHelper.s:$06")) is not null;
+
+    private bool TrySpawnPyramidJewelHelper(Vector2 position) =>
+        owner.TryCreateInteractionEntity(new PositionedInteractionSpawn(
+            SeasonsInteractionId.JewelHelper, SeasonsPyramidJewelHelper.Jewel, position, "vire.s:@substate3")) is not null;
+
+    private SeasonsPyramidJewelHelper CreateJewelHelper(NativeObjectInstruction source, OracleRoomData room) =>
+        new(session, source, room, TrySpawnVire);
+
     private IRoomEntity CreateScriptInteraction(SeasonsScriptInteractionSpawn spawn, OracleRoomData room)
     {
-        const int positionedInteraction = 2;
-        NativeObjectInstruction Placed(int id) => new(0, 0, positionedInteraction, false, 0,
-            id, spawn.SubId, spawn.Y, spawn.X, 0, 0, 0, 0, spawn.Source.ToString());
-        return (spawn.Symbol, spawn.SubId) switch
+        int id = spawn.Symbol switch
         {
-            ("INTERAC_MISC_STATIC_OBJECTS", SeasonsStaticDecoration.Vase) =>
-                new SeasonsStaticDecoration(session, TalkNpcs, Placed(SeasonsInteractionId.MiscStaticObjects), room),
-            ("INTERAC_TRADE_ITEM", SeasonsTradeItemRoomEntity.Fish) =>
-                new SeasonsTradeItemRoomEntity(session, TalkNpcs, Placed(SeasonsInteractionId.TradeItem), room),
-            ("INTERAC_BOMB_FLOWER", 1) =>
-                new SeasonsBombFlowerRoomEntity(session, TalkNpcs, Placed(SeasonsInteractionId.BombFlower), room),
+            "INTERAC_MISC_STATIC_OBJECTS" => SeasonsInteractionId.MiscStaticObjects,
+            "INTERAC_TRADE_ITEM" => SeasonsInteractionId.TradeItem,
+            "INTERAC_BOMB_FLOWER" => SeasonsInteractionId.BombFlower,
             _ => throw new NotSupportedException($"{spawn.Source}: unsupported {spawn.Symbol}:${spawn.SubId:x2}.")
+        };
+        return CreatePositionedInteraction(new(id, spawn.SubId, new(spawn.X, spawn.Y), spawn.Source.ToString()), room);
+    }
+
+    private IRoomEntity CreatePositionedInteraction(PositionedInteractionSpawn spawn, OracleRoomData room)
+    {
+        const int positionedInteraction = 2;
+        var source = new NativeObjectInstruction(0, 0, positionedInteraction, false, 0,
+            spawn.Id, spawn.SubId, (int)spawn.Position.Y, (int)spawn.Position.X, 0, 0, 0, 0, spawn.Source);
+        return (spawn.Id, spawn.SubId) switch
+        {
+            (SeasonsInteractionId.Vire, 0) => new SeasonsJewelVire(session, TalkNpcs, room, source, TrySpawnPyramidJewelHelper),
+            (SeasonsInteractionId.JewelHelper, SeasonsPyramidJewelHelper.Jewel) => CreateJewelHelper(source, room),
+            (SeasonsInteractionId.MiscStaticObjects, SeasonsStaticDecoration.Vase) => new SeasonsStaticDecoration(session, TalkNpcs, source, room),
+            (SeasonsInteractionId.TradeItem, SeasonsTradeItemRoomEntity.Fish) => new SeasonsTradeItemRoomEntity(session, TalkNpcs, source, room),
+            (SeasonsInteractionId.BombFlower, 1) => new SeasonsBombFlowerRoomEntity(session, TalkNpcs, source, room),
+            _ => throw new NotSupportedException($"{spawn.Source}: unsupported interaction ${spawn.Id:x2}:${spawn.SubId:x2}.")
         };
     }
 
@@ -405,7 +430,7 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
             static (factory, row, room) => new SeasonsMasterDiverPuzzle(factory.Session, row, room,
                 factory.TalkNpcs.Program(row.Id, row.SubId, 0)),
         { Id: SeasonsInteractionId.JewelHelper, SubId: SeasonsPyramidJewelHelper.Chest or SeasonsPyramidJewelHelper.Jewel } =>
-            static (factory, row, room) => new SeasonsPyramidJewelHelper(factory.Session, factory.TalkNpcs, row, room),
+            static (factory, row, room) => factory.CreateJewelHelper(row, room),
         { Id: SeasonsInteractionId.DatingRosa, SubId: 2 } =>
             static (factory, row, room) => new StarOreSearch(factory.Session, factory.TalkNpcs, row, room),
         { Id: SeasonsInteractionId.DatingRosa, SubId: 0 } =>

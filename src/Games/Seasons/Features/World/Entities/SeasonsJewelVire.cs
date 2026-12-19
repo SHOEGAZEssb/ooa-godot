@@ -8,16 +8,17 @@ internal sealed class SeasonsJewelVire : NativeNpcRoomEntity
     private const int HoverPeriod = 8, JewelY = 0x7c, JewelX = 0x78, PuffY = 0x78;
     private readonly SeasonsGameplaySession _session;
     private readonly SeasonsTalkNpcDatabase _data;
-    private readonly NativeObjectInstruction _source;
+    private readonly Func<Vector2, bool> _trySpawnJewelHelper;
     private readonly byte[] _hover;
 
     internal SeasonsJewelVire(SeasonsGameplaySession session, SeasonsTalkNpcDatabase data, OracleRoomData room,
-        NativeObjectInstruction source) : base(data.Create(source, room, session.World.SpritePalettes), session.Memory,
+        NativeObjectInstruction source, Func<Vector2, bool> trySpawnJewelHelper)
+        : base(data.Create(source, room, session.World.SpritePalettes), session.Memory,
             session.Link, index => data.Animation(source.Id, index), data.Text)
     {
         _session = session;
         _data = data;
-        _source = source;
+        _trySpawnJewelHelper = trySpawnJewelHelper;
         _hover = data.NativeTable("vire-hover");
     }
 
@@ -80,9 +81,7 @@ internal sealed class SeasonsJewelVire : NativeNpcRoomEntity
                 goto case SpawnJewel;
             case SpawnJewel:
                 // retry only the helper. The second allocation is an optional puff.
-                if (_session.Entities.TryAllocateInteraction(() => new SeasonsPyramidJewelHelper(_session, _data,
-                    _source with { Id = SeasonsInteractionId.JewelHelper, SubId = SeasonsPyramidJewelHelper.Jewel,
-                        X = JewelX, Y = JewelY }, _session.Room)) is null) return true;
+                if (!_trySpawnJewelHelper(new(JewelX, JewelY))) return true;
                 _session.Entities.TryCreatePuzzlePuff(new(JewelX, PuffY));
                 Delete();
                 return true;

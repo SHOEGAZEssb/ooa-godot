@@ -1,8 +1,8 @@
 namespace Oracles;
 
 // jewelHelper.s: $90:$06 and $07 both select the empty script. Their native states own the chest and pickup.
-internal sealed class SeasonsPyramidJewelHelper(SeasonsGameplaySession session, SeasonsTalkNpcDatabase data,
-    NativeObjectInstruction source, OracleRoomData room) : INativeInteractionRoomEntity, IFixedRoomEntity,
+internal sealed class SeasonsPyramidJewelHelper(SeasonsGameplaySession session, NativeObjectInstruction source,
+    OracleRoomData room, Func<Vector2, bool> trySpawnVire) : INativeInteractionRoomEntity, IFixedRoomEntity,
     IRoomEntityLifetime, IScreenTransitionPreloadRoomEntity, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
 {
     internal const int Chest = 0x06, Jewel = 0x07;
@@ -101,9 +101,7 @@ internal sealed class SeasonsPyramidJewelHelper(SeasonsGameplaySession session, 
             _slot[Counter] = VireDelay;
             return;
         }
-        var vire = session.Entities.TryAllocateInteraction(() => new SeasonsJewelVire(session, data, room,
-            source with { Id = SeasonsInteractionId.Vire, SubId = 0, Y = (int)position.Y, X = (int)position.X }));
-        if (vire is null) return;
+        if (!trySpawnVire(position)) return;
         session.Save.SetRoomFlag(room.Group, room.Id, OracleSaveData.RoomFlagItem);
         ReleaseNativeInteractionSlot();
     }
