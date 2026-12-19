@@ -28,6 +28,7 @@ public sealed partial class ValidationRoot
                 (EnemyId.SpinyBeetle, 0, EnemyHandlerKind.SpinyBeetle, 0x90),
                 (EnemyId.SpinyBeetle, 1, EnemyHandlerKind.SpinyBeetle, 0x90),
                 (EnemyId.SpinyBeetle, 3, EnemyHandlerKind.SpinyBeetle, 0x90),
+                (EnemyId.Piranha, 0, EnemyHandlerKind.Piranha, 0x84),
                 (EnemyId.LikeLike, 0, EnemyHandlerKind.LikeLike, 0x22),
                 (EnemyId.Whisp, 0, EnemyHandlerKind.Whisp, 0x9b),
                 (EnemyId.Peahat, 0, EnemyHandlerKind.Peahat, 0xd5),
@@ -44,7 +45,7 @@ public sealed partial class ValidationRoot
                     preview.GetTexture(entry, false) is null,
                     $"Seasons debug enemy ${id:x2}:${subId:x2} requires its native handler, collision mode and preview.");
             }
-            FailIf(native.Length != 168 || native.Count(entry => entry.Classification == EnemyHandlerClassification.Unimplemented) != 83 ||
+            FailIf(native.Length != 168 || native.Count(entry => entry.Classification == EnemyHandlerClassification.Unimplemented) != 82 ||
                 native.Single(entry => entry.Id == 0x38) is not { SubId: 0, Handler: EnemyHandlerKind.GreatFairy,
                     CollisionMode: 0, SupportsOrderedConstruction: true, SupportsCombatSource: false, SupportsStandaloneConstruction: true } ||
                 catalog.Enemies.Single(entry => entry.Id == 0x38 && entry.SubId == 0).Supported ||

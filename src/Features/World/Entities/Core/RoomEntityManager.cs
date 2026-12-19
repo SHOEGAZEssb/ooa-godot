@@ -422,6 +422,8 @@ public sealed partial class RoomEntityManager : IDisposable
 		if (!_screenTransitionActive && !TextActiveSource() && !LegacyRoomEntityFreezeActive())
 		{
 			ResolvePlayerProjectileCollisions(companionsOnly: true);
+			// companionCreateWeaponItem reserves $d6, ahead of the dynamic items.
+			var mouth = _activeEntities.OfType<DimitriMouthRoomEntity>().FirstOrDefault(item => item.CollisionEnabled);
 			foreach (var source in _activeEntities.OfType<IReservedBraceletCollisionRoomEntity>().ToArray())
 				if (source.TryGetReservedBraceletCollision(out var collision))
 					ApplyThrownObjectHit(collision.Bounds, collision.Z, collision.Radius, collision.Damage);
@@ -444,6 +446,7 @@ public sealed partial class RoomEntityManager : IDisposable
 				}
 				if (entity is ISwitchHookHittableRoomEntity target && SwitchHook?.Item is { CollisionEnabled: true } hook &&
 					target.ApplySwitchHookHit(hook, SwitchHook.Player.Position)) continue;
+				if (mouth != null && entity is IDimitriMouthTarget mouthTarget && mouth.TryCollide(mouthTarget, _pendingSpawns)) continue;
 				if (entity is IMinecartCollisionRoomEntity or IPostObjectItemCollisionRoomEntity or ISeedCollisionTarget or ISomariaBlockCollisionRoomEntity or IBoomerangCollisionRoomEntity or IBombCollisionRoomEntity or IThrownObjectCollisionRoomEntity && ResolveNativeItemCollision(entity)) continue;
 				if (_postObjectLinkContacts.Contains(entity) &&
 					!_linkCollisionsAndMenuDisabled && entity is ILinkContactEntity contact)
@@ -502,8 +505,6 @@ public sealed partial class RoomEntityManager : IDisposable
 					nativeItem.ApplyItemCollision(RoomEntityItemCollision.SwordBeam, companionAttack.CollisionBounds,
 						companionAttack.CollisionBounds.GetCenter(), companionAttack.Damage, _pendingSpawns))
 				{ companionAttack.OnEnemyCollision(_pendingSpawns); return true; }
-				if (item is DimitriMouthRoomEntity { CollisionEnabled: true } mouth && mouth.TrySwallow(entity))
-				{ mouth.OnEnemyCollision(_pendingSpawns); return true; }
 				if (item is SwordBeamRoomEntity { CollisionEnabled: true } beam &&
 					nativeItem.ApplyItemCollision(RoomEntityItemCollision.SwordBeam, beam.CollisionBounds,
 						beam.CollisionBounds.GetCenter(), beam.Damage, _pendingSpawns))
@@ -1304,9 +1305,11 @@ public sealed partial class RoomEntityManager : IDisposable
 					{
 						frame = frame with { Counter = _enemyFrameCounter };
 						SynchronizeEnemyFrameCounter(entity, frame.Counter);
-						// the species instrument check runs only AFTER native
-						// enemy admission, including the parent's release update.
-						if (phase == 0 && PlayingInstrumentSource() != 0 && entity is IInstrumentReactiveRoomEntity reactive)
+						// enemyDie precedes species AI on the next admitted update.
+						if (phase == 0 && entity.PresentationNode is EnemyCharacter { SwallowPending: true } swallowed)
+							swallowed.Swallow();
+						// the species instrument check includes the parent's release update.
+						else if (phase == 0 && PlayingInstrumentSource() != 0 && entity is IInstrumentReactiveRoomEntity reactive)
 							reactive.UpdateDuringInstrument(frame, _pendingSpawns);
 						else fixedEntity.UpdateFrame(frame, _pendingSpawns);
 						_updatedEntitiesThisFrame.Add(entity);
@@ -1792,7 +1795,8 @@ public sealed partial class RoomEntityManager : IDisposable
 		using var items = new RoomEntitySnapshot(_activeEntities);
 		foreach (IRoomEntity entity in items.Entities)
 		{
-			bool companion = entity is RickyPunchAttackRoomEntity or RickyTornadoRoomEntity or MooshStompAttackRoomEntity or DimitriMouthRoomEntity;
+			if (entity is DimitriMouthRoomEntity) continue;
+			bool companion = entity is RickyPunchAttackRoomEntity or RickyTornadoRoomEntity or MooshStompAttackRoomEntity;
 			if (companion != companionsOnly) continue;
 			if (entity is not IPlayerProjectileRoomEntity
 				{ CollisionEnabled: true } projectile)
@@ -1804,12 +1808,6 @@ public sealed partial class RoomEntityManager : IDisposable
 			{
 				if (target is IPostObjectItemCollisionRoomEntity) continue;
 				if (companion && target is IObjectCollisionHeightRoomEntity height && !ObjectCollisionZOverlaps(height.CollisionZ, 0, 7)) continue;
-				if (projectile is DimitriMouthRoomEntity mouth)
-				{
-					if (!mouth.TrySwallow(target)) continue;
-					mouth.OnEnemyCollision(_pendingSpawns);
-					break;
-				}
 				if (target is not ISwordHittableRoomEntity &&
 					target is not IItemCollisionHittableRoomEntity)
 					continue;
@@ -3930,4 +3928,5 @@ internal enum ObjectFellInHoleKind
 
 internal sealed record EnemySplashSpawn(
 	Vector2 Position,
-	HazardType Hazard) : RoomEntitySpawn;
+	HazardType Hazard,
+	int ZHigh = 0) : RoomEntitySpawn;

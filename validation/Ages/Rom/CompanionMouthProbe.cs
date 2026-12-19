@@ -9,11 +9,8 @@ internal sealed class CompanionMouthProbe(int type, int mode, Vector2 position, 
     public int DimitriCollisionType => type;
     public int DimitriCollisionMode => mode;
     internal bool Swallowed { get; private set; }
-    public bool TrySwallow(Rect2 hitbox)
-    {
-        if (Swallowed || !vulnerable || !RoomEntityManager.ObjectCollisionXYOverlaps(hitbox,
-                new Rect2(Node.Position - new Vector2(6, 6), new(12, 12)))) return false;
-        Swallowed = true;
-        return true;
-    }
+    public bool OverlapsMouth(Rect2 hitbox, int mouthZ) =>
+        !Swallowed && vulnerable && RoomEntityManager.ObjectCollisionZOverlaps(0, mouthZ, 7) &&
+        RoomEntityManager.ObjectCollisionXYOverlaps(new Rect2(Node.Position - new Vector2(6, 6), new(12, 12)), hitbox);
+    public void QueueSwallow() => Swallowed = true;
 }

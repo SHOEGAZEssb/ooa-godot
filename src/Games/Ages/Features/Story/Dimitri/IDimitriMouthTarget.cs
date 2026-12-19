@@ -5,5 +5,6 @@ internal interface IDimitriMouthTarget
 {
     int DimitriCollisionMode { get; }
     int DimitriCollisionType { get; }
-    bool TrySwallow(Rect2 hitbox);
+    bool OverlapsMouth(Rect2 hitbox, int mouthZ);
+    void QueueSwallow();
 }

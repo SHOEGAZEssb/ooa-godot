@@ -50,6 +50,8 @@ public static class EnemyId
     public const int SpinyBeetle = 0x1b;
     // constants/common/enemies.s: ENEMY_ARMOS
     public const int Armos = 0x1d;
+    // constants/common/enemies.s: ENEMY_PIRANHA
+    public const int Piranha = 0x1e;
     // constants/common/enemies.s: ENEMY_MASKED_MOBLIN
     public const int MaskedMoblin = 0x20;
     // constants/common/enemies.s: ENEMY_ARROW_DARKNUT

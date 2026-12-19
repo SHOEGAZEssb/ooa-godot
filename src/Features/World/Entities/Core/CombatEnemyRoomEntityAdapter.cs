@@ -379,13 +379,11 @@ internal abstract class CombatEnemyRoomEntityAdapter<T>(
     // special combat owners without a source collision identity are explicitly
     // excluded until they supply their native type, rather than borrowing $00.
     public virtual int DimitriCollisionType => combatDescriptor.Source?.Id ?? -1;
-    public bool TrySwallow(Rect2 hitbox)
-    {
-        if (!Entity.CollisionEnabled || Entity.InvincibilityCounter != 0 ||
-            CollisionZ != 0 || !combatDescriptor.Combat.Intersects(hitbox)) return false;
-        Entity.Swallow();
-        return true;
-    }
+    public bool OverlapsMouth(Rect2 hitbox, int mouthZ) =>
+        !GaleCaught && !Entity.NativeHitPending && Entity.CollisionEnabled && Entity.InvincibilityCounter == 0 &&
+        RoomEntityManager.ObjectCollisionZOverlaps(CollisionZ, mouthZ, 7) &&
+        RoomEntityManager.ObjectCollisionXYOverlaps(Entity.CollisionBounds, hitbox);
+    public void QueueSwallow() => Entity.QueueSwallow();
     protected void HandleNativeLinkContact(Player player, int damageQuarters)
     {
         if (GaleCaught || Entity.NativeHitPending || !Entity.CollisionEnabled || !player.EnemyContactHeightOverlaps(CollisionZ)) return;

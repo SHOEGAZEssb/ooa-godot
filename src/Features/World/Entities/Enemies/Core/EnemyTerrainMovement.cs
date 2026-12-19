@@ -7,6 +7,17 @@ namespace Oracles;
 /// </summary>
 internal sealed class EnemyTerrainMovement(EnemyCharacter entity, OracleRoomData room)
 {
+    // fish_updatePosition and both swimmers' recoil probes wrap byte coordinates
+    // before indexing wRoomLayout. Cleared non-room bytes are outside the water range.
+    internal bool IsWaterWall(Vector2I point, int firstWaterTile, int waterTileCount)
+    {
+        int packed = (point.Y & 0xf0) | ((point.X & 0xff) >> 4);
+        if ((packed & 15) >= room.WidthInTiles || (packed >> 4) >= room.HeightInTiles)
+            return true;
+        int tile = room.GetPackedStorageMetatile((byte)packed);
+        return ((tile - firstWaterTile) & 0xff) >= waterTileCount;
+    }
+
     public bool MoveAtAngle(int angle, int speed, bool allowHoles, int? nativeSpeed = null) =>
         MoveUsingAdjacentWalls(
             angle,

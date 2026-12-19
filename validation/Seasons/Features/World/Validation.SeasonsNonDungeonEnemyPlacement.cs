@@ -14,6 +14,7 @@ public sealed partial class ValidationRoot
                 (0, 0xa2, 1, 8), (0, 0xa2, 3, 3), (0, 0x26, 0, 4), (0, 0xb3, 0, 3),
                 (0, 0xc0, 0, 1), (0, 0xc1, 0, 2), (0, 0xc2, 0, 1), (0, 0x41, 0, 3), (0, 0x41, 1, 0),
                 (0, 0x68, 0, 3), (0, 0x62, 0, 1),
+                (0, 0xb9, 0, 2), (0, 0xb9, 1, 0), (0, 0xb9, 2, 2), (0, 0xb9, 3, 1),
                 (1, 0x68, 0, 2), (5, 0xb7, 0, 5), (5, 0xbb, 0, 4),
                 (0, 0xc5, 0, 2), (0, 0xc5, 1, 2), (0, 0xc5, 2, 2), (0, 0xd6, 2, 3), (0, 0xd6, 3, 3) })
             {
@@ -46,6 +47,7 @@ public sealed partial class ValidationRoot
                         0x09 => actor is OctorokCharacter,
                         0x17 => actor is GhiniCharacter,
                         0x18 => actor is BuzzBlobCharacter,
+                        0x1e => actor is PiranhaCharacter { InitializationPending: true, Visible: false },
                         0x20 => actor is ArrowMoblinCharacter,
                         0x2d => actor is PodobooTowerCharacter,
                         0x32 => actor is KeeseCharacter,

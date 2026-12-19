@@ -11,11 +11,12 @@ internal sealed partial class DimitriMouthRoomEntity : Node2D,
     private readonly OracleRuntimeState _memory;
     private readonly CompanionAttackTileBreaker _tileBreaker;
     private int _counter = 12;
+    private int _zHigh;
     private bool _enemyCollision;
     internal bool InitializationPending { get; private set; } = true;
     public Node2D Node => this;
     public bool Finished => _counter == 0;
-    public bool CollisionEnabled => !Finished && !_enemyCollision;
+    public bool CollisionEnabled => !Finished && !InitializationPending;
     public int Damage => CompanionWeaponDatabase.For(AssetRoot).Weapon(0x2b).Damage;
     public Rect2 CollisionBounds => new(Position - new Vector2(8,8), new Vector2(16,16));
     internal DimitriMouthRoomEntity(CompanionAttackTileBreaker tileBreaker,DimitriDatabase data,OracleRuntimeState memory)
@@ -26,6 +27,7 @@ internal sealed partial class DimitriMouthRoomEntity : Node2D,
         int direction=_memory.ReadWramByte(0xd108);
         if(direction>=Offsets.Length)throw new NotSupportedException($"dimitriMouth.s: ITEM $2b reads unsupported D1 direction${direction:x2} at $d108.");
         Position=new Vector2(_memory.ReadWramByte(0xd10d),_memory.ReadWramByte(0xd10b))+Offsets[direction];
+        _zHigh = (sbyte)_memory.ReadWramByte(0xd10f);
     }
     public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
     {
@@ -39,9 +41,19 @@ internal sealed partial class DimitriMouthRoomEntity : Node2D,
         else _counter--;
     }
     public void OnEnemyCollision(ICollection<RoomEntitySpawn> spawns) => _enemyCollision = true;
-    internal bool TrySwallow(IRoomEntity target) => target is IDimitriMouthTarget edible &&
-        _data.AcceptsMouthCollision(edible.DimitriCollisionType) &&
-        _data.CanSwallow(edible.DimitriCollisionMode) && edible.TrySwallow(CollisionBounds);
+    internal bool TryCollide(IDimitriMouthTarget target, ICollection<RoomEntitySpawn> spawns)
+    {
+        if (!_data.AcceptsMouthCollision(target.DimitriCollisionType) ||
+            !target.OverlapsMouth(CollisionBounds, _zHigh)) return false;
+        int effect = _data.MouthEffect(target.DimitriCollisionMode);
+        // even effect $00 ends this enemy's item scan before rider contact.
+        if (effect == CollisionEffect.None) return true;
+        if (effect != CollisionEffect.Effect25) return false;
+        target.QueueSwallow();
+        // var2a is consumed next update. Later enemy slots can still be eaten.
+        OnEnemyCollision(spawns);
+        return true;
+    }
     void IRoomEntity.SetTransitionDrawOffset(Vector2 offset) { }
 }
 

@@ -9,8 +9,9 @@ internal sealed class DimitriDatabase
     private ObjectCollisionDatabase Collisions => ObjectCollisionDatabase.For(AssetRoot);
     internal bool AcceptsMouthCollision(int type) => type >= 0 && type < 128 &&
         Collisions.EnemyEnabled(type,ItemCollisionType.DimitriMouth);
-    internal bool CanSwallow(int mode) => mode >= 0 && mode < Collisions.ModeCount
-        ? Collisions.Effect(mode,ItemCollisionType.DimitriMouth)==CollisionEffect.Effect25
+    internal bool CanSwallow(int mode) => MouthEffect(mode) == CollisionEffect.Effect25;
+    internal int MouthEffect(int mode) => mode >= 0 && mode < Collisions.ModeCount
+        ? Collisions.Effect(mode, ItemCollisionType.DimitriMouth)
         : throw new InvalidOperationException($"{AssetRoot}: Dimitri mouth lacks enemy collision mode ${mode:x2}.");
     internal DimitriDatabase(string assetRoot)
     {

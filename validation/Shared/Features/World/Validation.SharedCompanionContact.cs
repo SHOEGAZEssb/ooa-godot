@@ -9,6 +9,27 @@ public sealed partial class ValidationRoot
             WithGameplayCheckpoint(game, (root, batched) => CompareCompanionContact(root, batched, id));
     }
 
+    private static BraceletRom MountedEnemyReference(RoomSession rooms, RoomEntityManager entities, Player link,
+        int enemyId, int id, Vector2 origin, int direction)
+    {
+        var rom = SharedNativeEnemyReference(rooms, link, enemyId);
+        var seed = entities.Random.CaptureState();
+        rom[0xff94] = seed.Rng1;
+        rom[0xff95] = seed.Rng2;
+        rom[0xcbca] = 0; // enable the enemy collision pass against the rider.
+        rom[0xcc2c] = 0xd1;
+        rom[0xd001] = 0x09; // SPECIALOBJECT_LINK_RIDING_ANIMAL, state 1
+        rom[0xd100] = 3;
+        rom[0xd101] = (byte)id;
+        rom[0xd104] = AnimalCompanionState.Riding;
+        rom[0xd108] = (byte)direction;
+        rom[0xd10b] = (byte)origin.Y;
+        rom[0xd10d] = (byte)origin.X;
+        rom[0xd124] = 0x80;
+        rom[0xd126] = rom[0xd127] = 6;
+        return rom;
+    }
+
     private static void CompareCompanionContact(FrontendValidationRoot root, bool batched, int id)
     {
         var session = root._gameplaySession!;
@@ -41,21 +62,7 @@ public sealed partial class ValidationRoot
         var mount = entities.Spawn(animal.Spawn);
         CompanionRuntimeState.BeginAnimalRide(rooms.RuntimeState, rooms.SaveData, id, origin, direction);
 
-        var rom = SharedNativeEnemyReference(rooms, link, EnemyId.Buzzblob);
-        var seed = entities.Random.CaptureState();
-        rom[0xff94] = seed.Rng1;
-        rom[0xff95] = seed.Rng2;
-        rom[0xcbca] = 0; // enable the enemy collision pass against the rider.
-        rom[0xcc2c] = 0xd1;
-        rom[0xd001] = 0x09; // SPECIALOBJECT_LINK_RIDING_ANIMAL, state 1
-        rom[0xd100] = 3;
-        rom[0xd101] = (byte)id;
-        rom[0xd104] = AnimalCompanionState.Riding;
-        rom[0xd108] = direction;
-        rom[0xd10b] = (byte)origin.Y;
-        rom[0xd10d] = (byte)origin.X;
-        rom[0xd124] = 0x80;
-        rom[0xd126] = rom[0xd127] = 6;
+        var rom = MountedEnemyReference(rooms, entities, link, EnemyId.Buzzblob, id, origin, direction);
         const int firstEnemy = 0xd080, slotStride = 0x100;
         int enemy = firstEnemy + placement.Index * slotStride;
         rom[enemy] = 1;

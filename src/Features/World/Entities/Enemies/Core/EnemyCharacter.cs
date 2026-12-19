@@ -70,6 +70,19 @@ public abstract partial class EnemyCharacter : TransitionOffsetNode2D
     private protected virtual void ClearNativeHitStatus() => _nativeHitPending = false;
     internal virtual void ApplyBoomerangStun(int updates) => throw new NotSupportedException(
         $"{GetType().Name}: collisionEffect22 requires a native stun-counter owner.");
+    // collisionEffects.s: ENEMYDMG_2c and ENEMYDMG_38 are common rows in the Ghini import.
+    private protected int ApplySeedDamageStatus(bool ember, int damage)
+    {
+        var data = GhiniDatabase.For(AssetRoot).Target;
+        var status = ember ? data.EmberStatus : data.PegasusStatus;
+        if (ember)
+        {
+            Health = Math.Max(0, Health - damage);
+            DeferNativeHitStatus();
+        }
+        InvincibilityCounter = unchecked((sbyte)status[1].Value);
+        return status[3].Value;
+    }
     internal bool IsFallingIntoHole =>
         _hazardActive && DeathHazard == HazardType.Hole;
     internal int AnimationIndex => _animation.AnimationIndex;
@@ -82,8 +95,9 @@ public abstract partial class EnemyCharacter : TransitionOffsetNode2D
             : _animation.CurrentTexture;
     protected bool DrawsDamagePalette =>
         !_statusPaletteSuppressed && InvincibilityCounter > 0 && (_globalFrameCounter & 4) == 0;
+    internal bool SwallowPending { get; private set; }
     internal virtual bool CollisionEnabled =>
-        !GaleCollisionDisabled && !IsDead && !_pendingKnockbackDeath && !_hazardActive && Visible;
+        !GaleCollisionDisabled && !IsDead && !SwallowPending && !_pendingKnockbackDeath && !_hazardActive && Visible;
     /// <summary>Room-space contact region. Overlap alone does not establish damage eligibility.</summary>
     public virtual Rect2 CollisionBounds => new(
         Position - new Vector2(_collisionRadiusX, _collisionRadiusY),
@@ -105,6 +119,7 @@ public abstract partial class EnemyCharacter : TransitionOffsetNode2D
         Position = position;
         Health = configuration.Health;
         IsDead = false;
+        SwallowPending = false;
         DiedInHazard = false;
         DeathHazard = HazardType.None;
         InvincibilityCounter = 0;
@@ -585,10 +600,17 @@ public abstract partial class EnemyCharacter : TransitionOffsetNode2D
         Visible = false;
     }
 
-    // collisionEffect25 sets health to zero and var3f bit 7. enemyDie still
-    // counts the defeat, but skips the death puff, sound and random item drop.
+    // collisionEffect25 clears health and collision immediately. var3f bit 7
+    // suppresses the puff, sound and drop on the next enemy dispatch.
+    internal void QueueSwallow()
+    {
+        Health = 0;
+        SwallowPending = true;
+    }
+
     internal void Swallow()
     {
+        SwallowPending = false;
         Health = 0;
         _completedKnockbackDeath = false;
         Finish();

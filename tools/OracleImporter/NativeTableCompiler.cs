@@ -73,6 +73,8 @@ internal static partial class NativeIndexCompiler
             "tryBreakTileWithSword@linkOffsets", "updateGrabbedObjectPosition@liftedObjectPositions",
             "updateLinkSpeed_withParam@speedTable", "waterTektike_decideNewAngle", "waterTektike_state8",
             "waterTektite_getAdjacentWallsBitsetGivenAngle", "wizzrobe_state_switchHook@stateAndCounter1",
+            "fish_subid00@leapOutOfWater", "fish_subid00@state9", "fish_updatePosition",
+            "fish_setRandomCounter1@counter1Vals", "fish_updateAnimationFromAngle@animations",
             "zol_state_uninitialized",
         ];
         string[] gameSpecific = game == "ages" ?

@@ -45,7 +45,9 @@ public sealed class EnemyDatabase
             throw new InvalidOperationException("smog_state_uninitialized requires TX_2f26.");
         SmogIntroText = smogText.Rows[0].Base64Utf8(1);
         GeneratedTable table;
-        if (_importedDefinitions.Count != 106 ||
+        if (_importedDefinitions.Count != 107 ||
+            ImportedEnemy(EnemyId.Piranha) is not
+                { TileBase: 4, Palette: 3, RadiusY: 6, RadiusX: 6, Health: 3, DamageQuarters: 2, Animations.Length: 7 } ||
             ImportedEnemy(EnemyId.Butterfly) is not
                 { TileBase: 8, Palette: 1, RadiusY: 0, RadiusX: 0, Animations.Length: 1 } ||
             ImportedEnemy(EnemyId.LikeLike) is not

@@ -16,6 +16,7 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
     private BombDatabase? _bomb;
     private BreakableTileDatabase? _breakables;
     private PincerBehaviorProfile? _pincer;
+    private PiranhaBehaviorProfile? _piranha;
     private ZoraFireDatabase? _zoraFire;
     private AnimatedPartDatabase? _beamosBeam;
     private VolcanoRockData? _volcanoRock;
@@ -658,7 +659,7 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
         }
         if (handler.Handler == EnemyHandlerKind.Pincer)
             return CreatePincer(room, position, handler.CombatSource(source, killableEnemyIndex));
-        if (handler.Handler is EnemyHandlerKind.Tektite or EnemyHandlerKind.WaterTektite or
+        if (handler.Handler is EnemyHandlerKind.Tektite or EnemyHandlerKind.WaterTektite or EnemyHandlerKind.Piranha or
             EnemyHandlerKind.GopongaFlower or EnemyHandlerKind.SpikedBeetle or EnemyHandlerKind.LikeLike)
             return CreateNativeEnemy(handler.CombatSource(source, killableEnemyIndex), room, position,
                 $"{handler.Handler}_{source.Order}_{instance}");
@@ -723,6 +724,10 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
                 var tektite = new TektiteCharacter { Name = name, ZIndex = ObjectDrawPriority.BehindLinkZIndex };
                 tektite.Initialize(record, room, position, owner.Random, owner.OnSoundRequested);
                 return new TektiteRoomEntity(tektite, source, owner.OnSoundRequested);
+            case EnemyId.Piranha:
+                var fish = new PiranhaCharacter { Name = name };
+                fish.Initialize(record, room, position, owner.Random, _piranha ??= PiranhaBehaviorProfile.For(AssetRoot));
+                return new PiranhaRoomEntity(fish, source, owner);
             case EnemyId.WaterTektite:
                 var swimmer = new WaterTektiteCharacter { Name = name };
                 swimmer.Initialize(record, room, position, owner.Random);
@@ -925,7 +930,7 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
             Name = spawn.Hazard == HazardType.Lava ? "EnemyLavaSplash" : "EnemyWaterSplash",
             ZIndex = ObjectDrawPriority.FixedLowPriorityZIndex
         };
-        effect.InitializeNative(AssetRoot,spawn.Position,spawn.Hazard,owner.OnSoundRequested);
+        effect.InitializeNative(AssetRoot, spawn.Position, spawn.Hazard, owner.OnSoundRequested, spawn.ZHigh);
         effect.SetPhysicsProcess(false);
         return new NativeSplashRoomEntity(effect);
     }

@@ -126,8 +126,12 @@ public partial class ValidationRoot
         var dimitriData = new DimitriDatabase(AgesGameContent.AssetRoot);
         FailIf(!dimitriData.AcceptsMouthCollision(edible.DimitriCollisionType) ||
             !dimitriData.CanSwallow(edible.DimitriCollisionMode) ||
-            !edible.TrySwallow(edibleNode.CollisionBounds) || !edibleNode.IsDead,
+            !edible.OverlapsMouth(edibleNode.CollisionBounds, 0),
             "Dimitri could not swallow the source Goponga Flower collision mode $23.");
+        edible.QueueSwallow();
+        StepGameplayUpdates(1, Vector2.Zero);
+        FailIf(_entities.EntityAdapters<GopongaFlowerRoomEntity>().Contains(edible),
+            "The swallowed Goponga Flower retained its enemy slot.");
 
         _inventory.AssignAnimalCompanion(0x0d);
         LoadValidationRoom(0, 0x37);

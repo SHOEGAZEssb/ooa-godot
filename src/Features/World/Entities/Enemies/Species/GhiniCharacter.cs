@@ -186,13 +186,8 @@ internal partial class GhiniCharacter : EnemyCharacter
         SetAnimation(_angle < 0x10 ? 1 : 0);
     }
 
-    internal void BeginSeedStatus(bool ember, int damage)
-    {
-        var data = GhiniDatabase.For(AssetRoot).Target;
-        var status = ember ? data.EmberStatus : data.PegasusStatus;
-        if (ember) { Health = Math.Max(0, Health-damage); DeferNativeHitStatus(); }
-        InvincibilityCounter = unchecked((sbyte)status[1].Value); _stunCounter = status[3].Value;
-    }
+    internal void BeginSeedStatus(bool ember, int damage) =>
+        _stunCounter = ApplySeedDamageStatus(ember, damage);
     internal void CompleteBurn() { InvincibilityCounter = 0; _stunCounter = 1; }
     internal void EnterGaleState() { _state = (GhiniState)5; _stunCounter = 0; }
     internal override bool TakeSwordHit(Vector2 origin, int damage)

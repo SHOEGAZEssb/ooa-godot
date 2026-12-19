@@ -23,10 +23,13 @@ public partial class SplashEffect : FixedEffectNode2D
         _frameDuration - (int)_frames % _frameDuration;
     internal byte CurrentParameter => _frames >= DurationFrames ? (byte)0xff : (byte)0;
 
-    internal void InitializeNative(string assetRoot, Vector2 position, HazardType hazard, Action<int> playSound)
+    internal int ZHigh { get; private set; }
+
+    internal void InitializeNative(string assetRoot, Vector2 position, HazardType hazard, Action<int> playSound, int zHigh = 0)
     {
         AssetRoot = assetRoot;
         Position = position.Floor();
+        ZHigh = zHigh;
         IsLava = hazard == HazardType.Lava;
         Finished = false;
         Visible = false;
@@ -68,7 +71,7 @@ public partial class SplashEffect : FixedEffectNode2D
         DrawTextureRectRegion(
             _texture,
             new Rect2(
-                new Vector2(-16, -16) + TransitionDrawOffset,
+                new Vector2(-16, -16 + ZHigh) + TransitionDrawOffset,
                 new Vector2(32, 32)),
             new Rect2(AnimationFrame * 32, 0, 32, 32));
     }

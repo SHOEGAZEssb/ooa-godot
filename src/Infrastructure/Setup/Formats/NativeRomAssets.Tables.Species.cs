@@ -97,6 +97,13 @@ internal sealed partial class NativeRomAssets
             Operand(init, 23), Operand(leap, 7), Operand(leap, 31),
             (short)Word(small), _rom[small + 2], (short)Word(big), _rom[big + 2]);
         const string angle = "waterTektike_decideNewAngle", walls = "waterTektite_getAdjacentWallsBitsetGivenAngle";
+        const string jump = "fish_subid00@leapOutOfWater", waits = "fish_setRandomCounter1@counter1Vals";
+        const string poses = "fish_updateAnimationFromAngle@animations";
+        Record("piranha", "# wait0\twait1\twait2\twait3\tair-mode\tspeed-z\tgravity\tfirst-water-tile\twater-tile-count\tright\tleft\tsource\n",
+            "object_code/common/enemies/piranha.s:fish_subid00",
+            Operand(waits, 0), Operand(waits, 1), Operand(waits, 2), Operand(waits, 3),
+            Operand(jump, 5), (short)(Operand(jump, 13) | Operand(jump, 16) << 8), Operand("fish_subid00@state9", 1),
+            Operand("fish_updatePosition", 31), Operand("fish_updatePosition", 33), Operand(poses, 1), Operand(poses, 3));
         Record("water_tektite", "# swim\trest\tangle-mask\tangle-offset\tfirst-water-tile\twater-tile-count\trecoil-speed\tsource\n", "object_code/common/enemies/waterTektite.s:enemyCode3a",
             Operand(angle, 8), Operand("waterTektike_state8", 10), Operand(angle, 19), Operand(angle, 21),
             Operand(walls, 38), Operand(walls, 40), Operand("enemyCode3a", 15));

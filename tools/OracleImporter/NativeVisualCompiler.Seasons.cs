@@ -358,6 +358,7 @@ internal static partial class NativeIndexCompiler
             EnemySet(0x14, 2, 0x00);
             EnemySet(0x18, 3, 0x00);
             EnemySet(0x1b, 1, 0x00, 0x01, 0x03);
+            EnemySet(0x1e, 7, 0x00);
             EnemySet(0x24, 2, 0x00);
             EnemySet(0x37, 1, 0x00);
             EnemySet(0x38, 1, 0x00);

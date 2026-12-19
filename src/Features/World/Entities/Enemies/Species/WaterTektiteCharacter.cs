@@ -109,14 +109,6 @@ internal sealed partial class WaterTektiteCharacter : EnemyCharacter
         return true;
     }
 
-    private bool IsWaterWall(Vector2I point)
-    {
-        // the original probes wrap bytes before forming the 16-byte-stride
-        // storage position; do not substitute collision or room-boundary tests.
-        int packed = (point.Y & 0xf0) | ((point.X & 0xff) >> 4);
-        if ((packed & 15) >= _room.WidthInTiles || (packed >> 4) >= _room.HeightInTiles)
-            return true; // cleared non-room wRoomLayout bytes are $00
-        int tile = _room.GetPackedStorageMetatile((byte)packed);
-        return ((tile - _behavior.FirstWaterTile) & 0xff) >= _behavior.WaterTileCount;
-    }
+    private bool IsWaterWall(Vector2I point) =>
+        _movement.IsWaterWall(point, _behavior.FirstWaterTile, _behavior.WaterTileCount);
 }
