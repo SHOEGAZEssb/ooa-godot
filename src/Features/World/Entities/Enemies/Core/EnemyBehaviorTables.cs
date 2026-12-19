@@ -351,8 +351,7 @@ internal sealed class EnemyBehaviorTables
         WhispCollisionEffects = TakeValues(groups, "whisp", "collision-effects", 32);
         WhispActiveCollisions = TakeValues(groups, "whisp", "active-collisions", 32);
 
-        values = TakeValues(groups, "cheep-cheep", "state-profile", 2);
-        CheepCheep = new(values[0].Value, values[1].Value, values);
+        CheepCheep = motion.CheepCheep;
         values = TakeValues(groups, "thwomp", "state-profile", 7);
         Thwomp = new(
             values[0].Value,

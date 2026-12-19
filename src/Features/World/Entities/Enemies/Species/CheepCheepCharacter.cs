@@ -5,8 +5,7 @@ namespace Oracles;
 internal partial class CheepCheepCharacter : EnemyCharacter
 {
     internal override bool InitializationPending => State == 0;
-    private CheepCheepBehaviorProfile? _behaviorSourceCache;
-    private CheepCheepBehaviorProfile _behavior => _behaviorSourceCache ??= EnemyBehaviorTables.For(AssetRoot).CheepCheep;
+    private static CheepCheepBehaviorProfile Behavior => CommonEnemyMotion.Shared.CheepCheep;
     private Vector2 _precisePosition;
     private int _travelCounter;
     private OracleRandom _random = null!;
@@ -54,13 +53,13 @@ internal partial class CheepCheepCharacter : EnemyCharacter
                 Counter = (Counter - 1) & 0xff;
                 if (Counter == 0)
                 {
-                    Counter = _behavior.RestFrames;
+                    Counter = Behavior.RestFrames;
                     State = 10;
                 }
                 // the zero-counter update still moves; ordinary swimming has
                 // no terrain, boundary, gravity, scent, or RNG calls.
                 Position = ApplyMovementSpeed(
-                    ref _precisePosition, _behavior.SpeedRaw, Angle);
+                    ref _precisePosition, Behavior.SpeedRaw, Angle);
                 AdvanceAnimation();
                 return;
             case 10:

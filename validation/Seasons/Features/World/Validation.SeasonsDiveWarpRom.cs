@@ -125,6 +125,10 @@ public sealed partial class ValidationRoot
                 $"{source} Link must regain swimming control.");
             if (subId == 0x09)
             {
+                var fish = s.Entities.Entities<CheepCheepCharacter>();
+                FailIf(s.RoomId != 0xe1 || fish.Count != 2 || fish[0].Position.X >= 0xd8 || fish[1].Position.X >= 0x58 ||
+                    fish.Any(actor => !actor.Visible || actor.State != 9),
+                    $"{source} expected both ENEMY $2c:$00 swimming left in $7:$e1 after the dive.");
                 // Reverse course through the same shaft. Only a requested upward exit can surface Link.
                 for (int i = 0; i < 120 && !s.Transitions.IsTransitioning; i++)
                 {

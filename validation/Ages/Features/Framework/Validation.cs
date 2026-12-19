@@ -1878,6 +1878,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateCrownDungeonSwordSeedCollisions);
         RunIsolatedValidation(ValidateSymmetryEnemies);
         RunIsolatedValidation(ValidateCheepCheeps);
+        RunIsolatedValidation(ValidateSharedCheepCheepRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateCheepCheepPublicationRom, requiresRom: true);
         RunIsolatedValidation(ValidateArrowDarknuts);
         RunIsolatedValidation(ValidateLynelRom, requiresRom: true);

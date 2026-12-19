@@ -4,6 +4,7 @@ internal sealed class CommonEnemyMotion
 {
     internal static CommonEnemyMotion Shared { get; } = LoadShared();
     internal ArmMimicBehaviorProfile ArmMimic { get; }
+    internal CheepCheepBehaviorProfile CheepCheep { get; }
     internal MoldormBehaviorProfile Moldorm { get; }
     internal WhispBehaviorProfile Whisp { get; }
     internal PeahatBehaviorProfile Peahat { get; }
@@ -27,6 +28,8 @@ internal sealed class CommonEnemyMotion
             values[3].Value,
             values[4].Value,
             values);
+        values = EnemyBehaviorTables.TakeValues(groups, "cheep-cheep", "state-profile", 2);
+        CheepCheep = new(values[0].Value, values[1].Value, values);
         values = EnemyBehaviorTables.TakeValues(groups, "moldorm", "state-profile", 10);
         Moldorm = new(
             values[0].Value,

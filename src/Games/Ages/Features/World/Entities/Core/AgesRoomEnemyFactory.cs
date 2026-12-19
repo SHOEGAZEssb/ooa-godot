@@ -170,16 +170,6 @@ internal sealed class AgesRoomEnemyFactory(RoomEntityManager owner, EnemyDatabas
                     owner.BeginScreenShake,() => owner.ScreenIsShaking,owner.EnableLinkCollisionsAndMenu,
                     owner.OnRoomEntityDialogueRequested,owner.OnRoomWarpRequested,_animationTick,resources.Bracelet.Data,resources.Bomb.Data),position);
                 return new KingMoblinRoomEntity(king);
-            case EnemyHandlerKind.CheepCheep:
-                var cheepCheep = new CheepCheepCharacter
-                {
-                    Name = $"CheepCheep_{source.Order}_{instance}",
-                    ZIndex = ObjectDrawPriority.BehindLinkZIndex
-                };
-                cheepCheep.Initialize(enemies.ImportedEnemy(source.Id, source.SubId),
-                    room, position, source.Var03, _random);
-                return new CheepCheepRoomEntity(cheepCheep, combatSource, owner.OnSoundRequested);
-
             case EnemyHandlerKind.Crow:
                 if (!enemies.TryGetCrowDefinition(
                     source, out CrowRecord crowRecord))

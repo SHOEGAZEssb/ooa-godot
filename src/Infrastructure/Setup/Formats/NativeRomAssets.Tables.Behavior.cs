@@ -64,6 +64,13 @@ internal sealed partial class NativeRomAssets
                 B(0x34), B(0x4b) + 1, B(0x4d), B(0x5b), B(0x5d));
         }
 
+        void CheepCheep()
+        {
+            start = _symbols["enemyCode2c"];
+            Profile("cheep-cheep", "state-profile", EnemySource + "cheepCheep.s:state-entry-operands",
+                B(0x29), B(0x51));
+        }
+
         void Moldorm()
         {
             start = _symbols["moldorm_state1"];
@@ -187,6 +194,7 @@ internal sealed partial class NativeRomAssets
         }
 
         ArmMimic();
+        CheepCheep();
         Moldorm();
         SpinyBeetle();
         Whisp();
@@ -362,9 +370,7 @@ internal sealed partial class NativeRomAssets
         Profile("thwomp", "state-profile", EnemySource + "thwomp.s:state-entry-operands",
             B(0x45), B(0x6c), B(0x7f), B(0x9a), B(0xa7), B(0xc7), B(0xdd));
 
-        start = _symbols["enemyCode2c"];
-        Profile("cheep-cheep", "state-profile", EnemySource + "cheepCheep.s:state-entry-operands",
-            B(0x29), B(0x51));
+        CheepCheep();
 
         Peahat();
 

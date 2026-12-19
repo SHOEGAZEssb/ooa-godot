@@ -507,13 +507,22 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
         if (handler.Handler == EnemyHandlerKind.GreatFairy)
             return new FountainFairyRoomEntity(EnemyDefinitionDatabase.For(AssetRoot).Get(source.Id, source.SubId),
                 FountainFairyDatabase.For(AssetRoot), position, owner, source.Flags);
-        if (handler.Handler is EnemyHandlerKind.ArmMimic or EnemyHandlerKind.Whisp or EnemyHandlerKind.Peahat or EnemyHandlerKind.Moldorm)
+        if (handler.Handler is EnemyHandlerKind.ArmMimic or EnemyHandlerKind.CheepCheep or
+            EnemyHandlerKind.Whisp or EnemyHandlerKind.Peahat or EnemyHandlerKind.Moldorm)
         {
             var record = EnemyDefinitionDatabase.For(AssetRoot).Get(source.Id, source.SubId);
             var combatSource = handler.CombatSource(source, killableEnemyIndex);
             string name = $"{handler.Handler}_{source.Order}_{instance}";
             switch (handler.Handler)
             {
+                case EnemyHandlerKind.CheepCheep:
+                    var cheepCheep = new CheepCheepCharacter
+                    {
+                        Name = name,
+                        ZIndex = ObjectDrawPriority.BehindLinkZIndex
+                    };
+                    cheepCheep.Initialize(record, room, position, source.Var03, owner.Random);
+                    return new CheepCheepRoomEntity(cheepCheep, combatSource, owner.OnSoundRequested);
                 case EnemyHandlerKind.Whisp:
                     var whisp = new WhispCharacter
                     {

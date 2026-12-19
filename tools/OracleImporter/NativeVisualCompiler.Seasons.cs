@@ -392,6 +392,7 @@ internal static partial class NativeIndexCompiler
             EnemySet(0x31, 2, 0x00);
             EnemySet(0x70, 5, 0x00, 0x01);
             EnemySet(0x78, [0x00, 0x01, 0x02, 0x03], "spr_aquamentus_1,spr_aquamentus_2,spr_aquamentus_3,spr_aquamentus_4,spr_aquamentus_5", Sequence(9));
+            EnemySet(0x2c, 2, 0x00, 0x01);
             EnemySet(0x2e, 2, 0x00);
             EnemySet(0x2f, 9, 0x00);
 
