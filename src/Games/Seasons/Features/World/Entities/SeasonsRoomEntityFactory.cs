@@ -409,6 +409,9 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
             static (factory, row, room) => new SubrosianMarketItem(factory.Session, factory.TalkNpcs, row, room),
         { Id: SeasonsInteractionId.SpecialWarp, SubId: 0 } =>
             static (factory, row, room) => new SeasonsChimneyRoomEntity(factory.Session.Memory, room, row),
+        { Id: SeasonsInteractionId.SpecialWarp } when SeasonsWaterfallWarpRoomEntity.Supports(source.SubId) =>
+            static (factory, row, _) => new SeasonsWaterfallWarpRoomEntity(factory.Session.Memory, row,
+                factory.Session.Entities.SetNativeActiveMusic),
         { Id: SeasonsInteractionId.SpecialWarp } when SeasonsInteractionWarps.HasDestination(source) =>
             static (factory, row, room) => new SeasonsDiveWarpRoomEntity(factory.Session.Memory, room, row,
                 factory.Session.Transitions.RequestNativeFadeOutWarp),

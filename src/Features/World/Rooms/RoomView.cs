@@ -122,6 +122,9 @@ public partial class RoomView : Node2D
         RedrawRoom();
     }
 
+    internal void CancelTransition() => SetRoom(_previousRoom ??
+        throw new InvalidOperationException("Cannot cancel a scroll without its source room."));
+
     public void FinishTransition()
     {
         _previous = null;

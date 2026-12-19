@@ -321,7 +321,7 @@ public class RoomTransitionController : IDisposable
 
 	private protected virtual bool ExtendedSequenceActive => false;
 	private protected virtual bool IsFallingArrival(WarpTransitionHandler handler) => handler == WarpTransitionHandler.Fall;
-	private protected virtual bool RetainsDestinationLinkPosition => _roomPackArrival is not null;
+	private protected virtual bool RetainsDestinationLinkPosition => _roomPackArrival is not null || _pendingWarp.MountedArrival;
 	internal string PhaseName => _warpPhase.ToString();
 	private protected virtual void UpdateContinuingEffects() { }
 	private protected virtual void OnOrdinaryWarpStarting() { }
@@ -347,8 +347,9 @@ public class RoomTransitionController : IDisposable
 			_entities.RuntimeState.SetField("wScrollMode", columnRevealScrollMode);
 		_entities.LoadRoom(
 			_rooms.ActiveGroup, room,
-			EnemyPlacementContext.FromWarpDestination(warp.DestinationPosition),
-			retainReservedInteractions: _roomPackArrival is not null);
+			EnemyPlacementContext.FromWarpDestination(warp.MountedArrival ?
+				_entities.RuntimeState.ReadField("wWarpDestPos") : warp.DestinationPosition),
+			retainReservedInteractions: _roomPackArrival is not null || warp.MountedArrival);
 	}
 	private protected virtual void BeginDestinationPresentation(Vector2 spawn)
 	{
@@ -662,7 +663,7 @@ public class RoomTransitionController : IDisposable
 		Vector2I direction = RoomExitPending ? _screenBoundary.PendingDirection : Vector2I.Zero;
 		Vector2I vertical = player.SideScrollSwimming ? direction
 			: pixel.Y <= 6 ? Vector2I.Up
-			: pixel.Y >= room.Height - 7 ? Vector2I.Down : Vector2I.Zero;
+			: pixel.Y >= ScreenBoundaryController.Bottom(room) ? Vector2I.Down : Vector2I.Zero;
 		if (!AllScreenTransitionsDisabledSource() && vertical.Y != 0 &&
 			TrySelectScreenEdgeWarp(room, vertical, pixel, out Warp warp))
 		{
@@ -709,7 +710,7 @@ public class RoomTransitionController : IDisposable
 	internal void BeginLedgeScroll(Player player)
 	{
 		RequireActive();
-		const int sourceDirection = 0x82;
+		const int sourceDirection = ScreenBoundaryController.ForcedDown;
 		if (IsTransitioning)
 		{
 			throw new InvalidOperationException(
@@ -849,6 +850,20 @@ public class RoomTransitionController : IDisposable
 	{
 		if (!_scroll.Active)
 			return;
+		// cutscene00 can return to gameplay before state 3 moves a pixel.
+		// keep the source background through the pending fade.
+		if (_scroll.NativePhase.State == 3 && _entities.RuntimeState.ReadField("wScrollMode") == 1 &&
+			_entities.RuntimeState.ReadField("wWarpTransition2") != 0)
+		{
+			_scroll.Cancel();
+			_roomView.CancelTransition();
+			_player.DisableInstruments(8);
+			// no state 5 position adjustment or animal respawn checkpoint.
+			_scrollPlayerOwner = null;
+			_entities.FinishScreenTransition();
+			_rooms.UpdateMinimapLocation();
+			return;
+		}
 		bool positionChanged = _scroll.Advance();
 		var phase = _scroll.NativePhase;
 		_entities.RuntimeState.SetField("wScreenTransitionState",phase.State);
@@ -1239,13 +1254,13 @@ public class RoomTransitionController : IDisposable
 		_player.ResetDeathAnimationForRoomLoad();
 		// loadingRoom and cutscene03 clear w1Link before applyWarpDest.
 		// cutscene05 retains the object across room-pack changes.
-		if (_roomPackArrival is null && !ExtendedSequenceActive)
+		if (_roomPackArrival is null && !ExtendedSequenceActive && !warp.MountedArrival)
 		{
 			_player.ResetSwimmingForRoomLoad();
 			_player.Face(Vector2I.Up);
 		}
 		WarpTransitionHandler arrivalHandler = _warps.HandlerFor(warp.DestinationTransition);
-		if (_roomPackArrival is null)
+		if (_roomPackArrival is null && !warp.MountedArrival)
 		{
 			_entities.RuntimeState.SetField("wWarpDestPos", (byte)warp.DestinationPosition);
 			_entities.RuntimeState.SetField("wWarpTransition", (byte)(0x80 | warp.DestinationParameter << 4 | warp.DestinationTransition));
@@ -1277,11 +1292,14 @@ public class RoomTransitionController : IDisposable
 				else
 				{
 					destination = PackedPositionCenter(warp.DestinationPosition);
+					if (warp.MountedArrival)
+						destination += companion.Position - companion.Position.Floor();
 					if (arrivalHandler == WarpTransitionHandler.Shifted) destination.X -= 8;
 				}
 				CompanionRuntimeState.Update(_entities.RuntimeState, companion.Id,
 					destination, companion.Direction);
-				CompanionRuntimeState.SetLastAnimalMountPosition(_rooms.SaveData, destination);
+				if (!warp.MountedArrival)
+					CompanionRuntimeState.SetLastAnimalMountPosition(_rooms.SaveData, destination);
 			}
 		}
 		OracleRoomData room = LoadDestinationRoom(warp);
@@ -1297,12 +1315,17 @@ public class RoomTransitionController : IDisposable
 		// standard warp loading clears wEnemiesKilledList only when the
 		// destination's wDungeonIndex is $ff. Dungeon-to-dungeon warps retain
 		// the same transient last-eight-room suppression as scrolling.
-		if (_rooms.CurrentDungeonIndex < 0 && _roomPackArrival is null)
+		if (_rooms.CurrentDungeonIndex < 0 && _roomPackArrival is null && !warp.MountedArrival)
 			_entities.ClearRecentEnemyDefeats();
-		// CUTSCENE_05 calls func_4493 before initializeRoom, so destination
-		// actors observe the adjusted Link position during their state 0.
-		if (_roomPackArrival is { } arrival)
+		if (warp.MountedArrival)
 		{
+			// cutscene04 leaves Link at the source until the next rider copy.
+			DeactivateWarpAtPlayerPosition(_player);
+			_entities.RuntimeState.SetField("wWarpDestPos", _entities.RuntimeState.ReadField("wEnteredWarpPosition"));
+		}
+		else if (_roomPackArrival is { } arrival)
+		{
+			// cutscene05 calls func_4493 before initializeRoom.
 			_player.WarpTo(arrival);
 			DeactivateWarpAtPlayerPosition(_player);
 		}
@@ -1314,7 +1337,7 @@ public class RoomTransitionController : IDisposable
 		CheckDisplayEraInfoAfterFullRoomLoad();
 
 		Vector2 spawn;
-		if (_roomPackArrival is not null)
+		if (_roomPackArrival is not null || warp.MountedArrival)
 		{
 			spawn = _player.PrecisePosition;
 		}

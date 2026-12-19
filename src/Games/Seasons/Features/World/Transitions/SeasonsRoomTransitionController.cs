@@ -5,6 +5,20 @@ internal sealed partial class SeasonsRoomTransitionController : RoomTransitionCo
 {
     internal void FlashMoblinHouse(bool white) => SetFade(white ? 1 : 0);
     private readonly SeasonsWorldData _data;
+    internal bool BeginMountedWarp()
+    {
+        var memory = _entities.RuntimeState;
+        if (memory.ReadField("wWarpTransition2") != SeasonsWaterfallWarpRoomEntity.FadeRequest ||
+            !CompanionRuntimeState.ControlsLink(memory)) return false;
+        // applyWarpTransition2 increments $03 for a rider. cutscene04 skips
+        // applyWarpDest_b04, so the room byte is direct even without bit 7.
+        memory.SetField("wWarpTransition2", 0);
+        BeginWarp(_player, new(_rooms.ActiveGroup, _rooms.CurrentRoom.Id, -1, 0, WarpSourceTransition.FadeOut,
+            memory.ReadField("wWarpDestGroup"), memory.ReadField("wWarpDestRoom"), memory.ReadField("wWarpDestPos"),
+            0, WarpDestinationTransition.Basic, DirectFadeOut: true, PreserveDestinationSeason: true,
+            NativeSource: "specialWarp.s:$1f:cutscene04", MountedArrival: true), false);
+        return true;
+    }
     private protected override bool IsFallingArrival(WarpTransitionHandler handler) =>
         handler is WarpTransitionHandler.HollyFall or WarpTransitionHandler.Trampoline || base.IsFallingArrival(handler);
 

@@ -4,6 +4,8 @@ namespace Oracles;
 // bank1.s:screenTransitionState2, including native build gates.
 internal sealed class ScreenBoundaryController
 {
+    internal const byte ForcedDown = 0x80 | ObjectDirection.Down;
+    internal static int Bottom(OracleRoomData room) => room.Height - 7;
     private readonly OracleRuntimeState _state;
     private readonly Func<bool> _disabled;
     internal int Delay
@@ -55,7 +57,7 @@ internal sealed class ScreenBoundaryController
         Vector2 pixel = OracleObjectMath.ToPixelPosition(
             owner?.ScreenTransitionPosition ?? player.PrecisePosition);
         Vector2I vertical = pixel.Y <= 5 ? Vector2I.Up
-            : pixel.Y > room.Height - 7 ? Vector2I.Down : Vector2I.Zero;
+            : pixel.Y > Bottom(room) ? Vector2I.Down : Vector2I.Zero;
         Vector2I horizontal = pixel.X <= 5 ? Vector2I.Left
             : pixel.X > room.Width - 6 ? Vector2I.Right : Vector2I.Zero;
 
@@ -80,7 +82,7 @@ internal sealed class ScreenBoundaryController
     {
         bool horizontal = direction.X != 0;
         int boundary = direction == Vector2I.Up || direction == Vector2I.Left
-            ? 6 : horizontal ? room.Width - 6 : room.Height - 7;
+            ? 6 : horizontal ? room.Width - 6 : Bottom(room);
         if (owner is null)
             player.SetScreenTransitionBoundaryCoordinate(horizontal, boundary);
         else

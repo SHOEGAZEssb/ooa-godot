@@ -535,7 +535,11 @@ internal sealed partial class DimitriCompanionRoomEntity : TransitionOffsetNode2
     {
         int water = IsWater(_precisePosition) ? 4 : 0;
         if (water != 0 && _room.GetMetatile(_precisePosition) is 0xfe or 0xff)
+        {
             _precisePosition.Y += 0.75f; // dimitriAddWaterfallResistance adds $00c0.
+            if (Mathf.FloorToInt(_precisePosition.Y) > ScreenBoundaryController.Bottom(_room))
+                _runtime.SetField("wScreenTransitionDirection", ScreenBoundaryController.ForcedDown);
+        }
         if (water == _water) return;
         _water = water;
         bool walking = LinkRiding || _phase is DimitriPhase.Scripted or DimitriPhase.FluteEntering or DimitriPhase.ReturningToLand;

@@ -386,6 +386,8 @@ public sealed partial class RoomEntityManager : IDisposable
 			companion.SynchronizeRiderAfterObjects(player);
 			if (companion.CompanionId is SpecialObjectId.Ricky or SpecialObjectId.Dimitri or SpecialObjectId.Moosh)
 			{
+				// func_410d@companion overwrites the interaction's page after the slot walk.
+				_runtimeState.SetField("wDisableWarpTiles", 1);
 				player.SynchronizeAnimalContact();
 				CompanionRuntimeState.CopyRiderPalette(_runtimeState, player.DamagePaletteActive);
 			}

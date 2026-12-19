@@ -176,6 +176,9 @@ internal sealed class BraceletRom
     internal void UpdateFadeOutWarp() =>
         _rom.Call(_game == OracleGame.Ages ? 0x5bd8 : 0x59e7, bank: 1, stackAddress: 0xc2dc, instructionLimit: 1000000);
 
+    internal void UpdateMountedWarp() =>
+        _rom.Call(_game == OracleGame.Ages ? 0x5c8c : 0x5a79, bank: 1, stackAddress: 0xc2dc, instructionLimit: 1000000);
+
     internal void AdvanceSubrosiaBeforeLink(int frameCounter)
     {
         if (_game != OracleGame.Seasons) throw new InvalidOperationException("Subrosia requires the Seasons ROM.");

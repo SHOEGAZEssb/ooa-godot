@@ -1,0 +1,228 @@
+namespace Oracles;
+
+public sealed partial class ValidationRoot
+{
+    private void ValidateWaterfallWarpsRom()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, (root, batched) => CompareWaterfallOnFoot(root, game, batched));
+        foreach (var (subId, start) in new (int, Vector2)[] {
+            (2, new(32, 108)), (3, new(88, 121)), (4, new(72, 92)) })
+            WithGameplayCheckpoint(OracleGame.Seasons, (root, batched) =>
+                CompareWaterfallRide(root, batched, subId, start));
+    }
+
+    private static void CompareWaterfallOnFoot(FrontendValidationRoot root, OracleGame game, bool batched)
+    {
+        bool ages = game == OracleGame.Ages;
+        var session = root._gameplaySession!;
+        var app = new ApplicationValidationFixture(root);
+        var link = root._scene.Player;
+        var rooms = session.Rooms;
+        link.Inventory.AssignAnimalCompanion(0x0c);
+        link.Inventory.GiveTreasure(TreasureId.Flippers, 0);
+        if (ages) rooms.SaveData.WriteWramByte(0xc649, 8);
+        int room = ages ? 0x37 : 0x2e, y = ages ? 24 : 88;
+        foreach (int x in new[] { 10, 54 })
+        {
+            if (ages) root.LoadDebugRoom(0, room);
+            else root._seasonsGameplay!.LoadRoom(room, 0);
+            Vector2 start = new(x, y);
+            link.WarpTo(start);
+            var rom = new BraceletRom(rooms.CurrentRoom, start, 2, 0xff, game: game);
+            rom.LoadSave(rooms.SaveData);
+            rom[0xcd00] = 1;
+            rom.ParseObjectAddress(NativeObjectStreamDatabase.For(rooms.AssetRoot).Root(0, room));
+            int slot = ages ? 0xd340 : 0xd240, tick = 0;
+            app.Step(3, Vector2.Left, batched: batched, afterUpdate: () =>
+            {
+                rom.UpdateLinkItems(++tick, 0x20, interactions: true);
+                int state = ages ? session.Entities.Entities<WaterfallWarpRoomEntity>().Single().State :
+                    rooms.RuntimeState.ReadWramByte(slot + 4);
+                FailIf(rom[slot + 1] != 0x1f || state != rom[slot + 4] || session.Transitions.IsTransitioning ||
+                    rom.ReadNativeByte(ages ? 0xcc4b : 0xcc67) != 0 ||
+                    !ages && rooms.RuntimeState.ReadField("wDisableWarpTiles") != rom.ReadNativeByte(0xccaa),
+                    $"{game} waterfall on foot X={x}, update {tick}, state {state}/{rom[slot+4]}, " +
+                    $"tiles {rooms.RuntimeState.ReadField("wDisableWarpTiles")}/{rom.ReadNativeByte(0xccaa)}.");
+            });
+        }
+        if (ages) CompareAgesWaterfallCurrent(root);
+    }
+
+    private static void CompareAgesWaterfallCurrent(FrontendValidationRoot root)
+    {
+        var session = root._gameplaySession!;
+        var rooms = session.Rooms;
+        var link = root._scene.Player;
+        var app = new ApplicationValidationFixture(root);
+        // Ages fixture for dimitriAddWaterfallResistance. Put a waterfall at
+        // the south edge of $0:$27 and let the current carry an idle mount.
+        root.LoadDebugRoom(0, 0x27);
+        Vector2 edge = new(88, 121);
+        rooms.CurrentRoom.SetPositionTileAndCollision(edge, 0xff, 0, 0);
+        link.WarpTo(edge);
+        session.Entities.Spawn(new DimitriCompanionSpawn(edge, 2, 0, 0x27, Riding: true));
+        CompanionRuntimeState.BeginAnimalRide(rooms.RuntimeState, rooms.SaveData, 0x0c, edge, 2);
+        var rider = new BraceletRom(rooms.CurrentRoom, edge, 2, 0xff);
+        rider.LoadSave(rooms.SaveData);
+        rider[0xcc2c] = 0xd1; rider[0xd001] = 9;
+        rider[0xd100] = 3; rider[0xd101] = 0x0c; rider[0xd104] = 5;
+        rider[0xd108] = 2; rider[0xd109] = 0xff; rider[0xd10b] = 121; rider[0xd10d] = 88;
+        rider[0xd13c] = 0xff; rider[0xcd00] = 1; rider[0xcd0c] = 154; rider[0xcd0d] = 121;
+        for (int tick = 1; tick <= 2; tick++)
+        {
+            app.Step(1, Vector2.Zero);
+            rider.UpdateLinkItems(tick, 0);
+            rider.AdvanceScreenBoundary();
+            FailIf(session.Transitions.ScrollActive != (rider[0xcd00] == 4) ||
+                CompanionRuntimeState.Read(rooms.RuntimeState).YFixed != rider.Word(0xd10a) ||
+                tick == 1 && rooms.RuntimeState.ReadField("wDisableWarpTiles") != rider[0xcc90],
+                $"Ages waterfall fixture update {tick} Y {CompanionRuntimeState.Read(rooms.RuntimeState).YFixed}/{rider.Word(0xd10a)}, scroll {session.Transitions.ScrollActive}/{rider[0xcd00]}.");
+        }
+        FailIf(!session.Transitions.ScrollActive || rooms.CurrentRoom.Id != 0x37, "Ages waterfall did not force a south scroll.");
+    }
+
+    private static void CompareWaterfallRide(FrontendValidationRoot root, bool batched, int subId, Vector2 start)
+    {
+        var s = root._seasonsGameplay!;
+        var app = new ApplicationValidationFixture(root);
+        var memory = s.Memory;
+        int room = subId == 4 ? 0x5a : 0x2e, season = subId == 4 ? 2 : 0;
+        // stage a retained riding body, including Dimitri's state 1 collision radii.
+        s.Inventory.AssignAnimalCompanion(0x0c);
+        s.Link.WarpTo(start);
+        CompanionRuntimeState.BeginAnimalRide(memory, s.Save, 0x0c, start, 0);
+        memory.SetWramByte(0xd110, 0x28);
+        memory.SetWramByte(0xd11a, 0x81);
+        memory.SetWramByte(0xd126, 6);
+        memory.SetWramByte(0xd127, 6);
+        s.LoadRoom(room, season);
+        var sounds = s.Sound.AttachPlayRequestAudit();
+        var rom = new BraceletRom(s.Room, start, 0, 0xff, game: OracleGame.Seasons);
+        rom.LoadSave(s.Save);
+        rom.SetNativeByte(0xcc48, 0xd1);
+        rom[0xd001] = 9;
+        rom[0xd100] = 3; rom[0xd101] = 0x0c; rom[0xd104] = 5;
+        rom[0xd109] = 0xff; rom[0xd10b] = (byte)start.Y; rom[0xd10d] = (byte)start.X;
+        rom[0xd110] = 0x28; rom[0xd11a] = 0x81; rom[0xd13c] = 0xff;
+        rom[0xd126] = rom[0xd127] = 6;
+        rom[0xcd00] = 1; rom[0xcd04] = 2; rom[0xcd0c] = 154; rom[0xcd0d] = 121;
+        rom[0xcc32] = (byte)season;
+        rom.ParseObjectAddress(NativeObjectStreamDatabase.For(s.Rooms.AssetRoot).Root(0, room));
+        int update = 0;
+        string Context() => $"Seasons $1f:${subId:x2} update {update} batched={batched}";
+        void CompareSlot(int slot)
+        {
+            foreach (int offset in new[] { 0, 1, 2, 4, 0x0b, 0x0d, 0x26, 0x27, 0x30, 0x31, 0x32 })
+                FailIf(memory.ReadWramByte(slot + offset) != rom[slot + offset],
+                    $"{Context()} ${slot+offset:x4} = ${memory.ReadWramByte(slot+offset):x2}/ROM ${rom[slot+offset]:x2}.");
+        }
+        void CompareBody()
+        {
+            var pos = CompanionRuntimeState.Read(memory).Position;
+            FailIf(pos.X * 256 != rom.Word(0xd10c) || pos.Y * 256 != rom.Word(0xd10a) ||
+                memory.ReadField("wLinkObjectIndex") != rom.ReadNativeByte(0xcc48) ||
+                s.Save.LastAnimalMountY != rom[0xc638] || s.Save.LastAnimalMountX != rom[0xc639],
+                $"{Context()} Dimitri {pos}/ROM ({rom.Word(0xd10c)/256f},{rom.Word(0xd10a)/256f}).");
+        }
+        void Approach()
+        {
+            for (int i = 0; i < 80 && !s.Transitions.IsTransitioning; i++)
+            {
+                app.Step(1, Vector2.Up);
+                rom.UpdateLinkItems(++update, 0x40, interactions: true);
+                CompareBody();
+                FailIf(memory.ReadField("wDisableWarpTiles") != rom.ReadNativeByte(0xccaa),
+                    $"{Context()} mounted warp tile lock differs after the rider copy.");
+                CompareSlot(0xd240);
+                if (room == 0x2e) CompareSlot(0xd340);
+                FailIf(s.Transitions.IsTransitioning != (rom.ReadNativeByte(0xcc67) == 3),
+                    $"{Context()} warp request mismatch.");
+            }
+            FailIf(!s.Transitions.IsTransitioning, $"{Context()} no waterfall entry at {CompanionRuntimeState.Read(memory).Position}.");
+        }
+        void Fade()
+        {
+            foreach (int address in new[] { 0xcc63, 0xcc64, 0xcc65, 0xcc66 })
+                FailIf(memory.ReadWramByte(address) != rom.ReadNativeByte(address),
+                    $"{Context()} ${address:x4} = ${memory.ReadWramByte(address):x2}/ROM ${rom.ReadNativeByte(address):x2}.");
+            rom.ApplyRequestedWarp();
+            FailIf(rom.ReadNativeByte(0xc2ef) != 4, $"{Context()} expected cutscene04.");
+            app.Step(32, Vector2.Zero, batched: batched, afterUpdate: () =>
+            {
+                update++;
+                rom.AdvancePaletteThread();
+                rom.UpdateMountedWarp();
+                FailIf(s.Rooms.ActiveGroup != rom.ReadNativeByte(0xcc49) || s.RoomId != rom.ReadNativeByte(0xcc4c),
+                    $"{Context()} fade {s.Rooms.ActiveGroup}:{s.RoomId:x2}/ROM {rom.ReadNativeByte(0xcc49)}:{rom.ReadNativeByte(0xcc4c):x2}.");
+                CompareBody();
+            });
+            // the atomic fixture has no VBlank thread. Stage LCD off for
+            // synchronous graphics uploads by the banner and cave NPCs.
+            rom.SetNativeByte(0xff40, 0);
+            FailIf(sounds.Requests.Contains(SoundId.SndEnterCave) || rom.Sounds.Contains(SoundId.SndEnterCave),
+                $"{Context()} mounted fade must bypass the ordinary cave cue.");
+            FailIf(memory.ReadField("wWarpDestPos") != rom.ReadNativeByte(0xcc66),
+                $"{Context()} arrival marker ${memory.ReadField("wWarpDestPos"):x2}/ROM ${rom.ReadNativeByte(0xcc66):x2}.");
+        }
+        Approach();
+        Fade();
+        app.Step(33, Vector2.Zero, batched: batched, afterUpdate: () =>
+        {
+            rom.AdvancePaletteThread();
+            rom.UpdateLinkItems(++update, 0, interactions: true);
+            CompareBody();
+            CompareSlot(0xd240);
+            FailIf(s.Transitions.IsTransitioning != (rom.ReadNativeByte(0xc4ab) != 0) ||
+                s.Sound.NativeActiveMusic != rom.ReadNativeByte(0xcc51),
+                $"{Context()} arrival fade {s.Transitions.IsTransitioning}/{rom.ReadNativeByte(0xc4ab)}, music {s.Sound.NativeActiveMusic}/{rom.ReadNativeByte(0xcc51)}.");
+        });
+        for (int i = 0; i < 48 && !s.Scrolling; i++)
+        {
+            app.Step(1, Vector2.Down);
+            rom.UpdateLinkItems(++update, 0x80, interactions: true);
+            rom.AdvanceScreenBoundary();
+            CompareBody();
+            FailIf(s.Scrolling != (rom[0xcd00] == 4), $"{Context()} scroll {s.Scrolling}/{rom[0xcd00]}.");
+        }
+        FailIf(!s.Scrolling, $"{Context()} failed to cross the cave boundary.");
+        rom.SelectNextActiveRoom();
+        rom.BeginScroll();
+        app.Step(1, Vector2.Zero);
+        rom.UpdateLinkItems(++update, 0, interactions: true);
+        CompareBody();
+        CompareSlot(0xd240);
+        FailIf(s.Scrolling || s.RoomId != rom.ReadNativeByte(0xcc4c) || memory.ReadField("wWarpTransition2") != 3 ||
+            rom.ReadNativeByte(0xcc67) != 3 || s.DisabledObjects != 0xff || rom.ReadNativeByte(0xcca4) != 0xff ||
+            s.Sound.NativeActiveMusic != rom.ReadNativeByte(0xcc51),
+            $"{Context()} expected the outgoing exit to interrupt the first scroll update.");
+        app.Step(1, Vector2.Zero);
+        rom.UpdateLinkItems(++update, 0, interactions: true);
+        Fade();
+        FailIf(s.RoomId != room || s.Rooms.ActiveGroup != 0, $"{Context()} did not return to the falls.");
+        app.Step(34, Vector2.Zero, batched: batched, afterUpdate: () =>
+        {
+            rom.AdvancePaletteThread();
+            rom.UpdateLinkItems(++update, 0, interactions: true);
+            rom.AdvanceScreenBoundary();
+            CompareBody();
+            bool forced = rom[0xcd00] == 4;
+            FailIf(s.Scrolling != forced || s.Transitions.IsTransitioning != (forced || rom.ReadNativeByte(0xc4ab) != 0),
+                $"{Context()} unexpected return fade or re-entry.");
+            if (!forced)
+            {
+                CompareSlot(0xd240);
+                if (room == 0x2e) CompareSlot(0xd340);
+            }
+        });
+        FailIf(!s.Link.CompanionRideActive || s.Scrolling != (subId == 3), $"{Context()} rider lost on return.");
+        if (s.Scrolling)
+        {
+            rom.SelectNextActiveRoom();
+            FailIf(s.RoomId != 0x3e || rom[0xcc30] != 0x3e, $"{Context()} expected forced waterfall scroll into $0:$3e.");
+            app.Step(1, Vector2.Zero);
+            FailIf(!s.Scrolling, $"{Context()} outgoing entrance incorrectly interrupted the next scroll.");
+        }
+        else Approach();
+    }
+}

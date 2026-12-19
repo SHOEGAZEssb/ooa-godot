@@ -69,6 +69,7 @@ internal sealed partial class NativeRomAssets
 
     private void ReadSeasonsInteractionWarps()
     {
+        ReadSeasonsWaterfallWarps();
         const string indexed = "specialWarp_subidC", table = "table_52a4";
         const string dive = "specialWarp_subidD", fade = "specialWarp_subidC@fadeoutTransition";
         const string trap = "interactionCode9b@state1";
@@ -95,6 +96,23 @@ internal sealed partial class NativeRomAssets
             int Field(int index) => Operand(label, firstOperand + 3 * index);
             rows.Append($"{id:x2}\t{subId:x2}\t{Field(0):x2}\t{Field(1):x2}\t{Field(2):x2}\t{Field(3):x2}\t{request:x2}\t{source}\n");
         }
+    }
+
+    private void ReadSeasonsWaterfallWarps()
+    {
+        const string init = "specialWarp_subid4@state0", table = "specialWarp_subid4@table_51e5";
+        const int rowBytes = 4, firstSubOperand = 4, radiusYOperand = 0x17;
+        int first = Operand(init, firstSubOperand), radiusY = Operand(init, radiusYOperand);
+        int start = _symbols[table], end = _symbols["specialWarp_subid4@state1"];
+        if (first != 2 || radiusY != 10 || end - start != 6 * rowBytes)
+            throw new InvalidDataException($"specialWarp.s:{table} expected six $1f:$02-$07 waterfall destinations.");
+        var rows = new StringBuilder("# subid\tdest-group\tdest-room\tposition\tradius-y\tradius-x\tsource\n");
+        for (int at = start; at < end; at += rowBytes)
+        {
+            int subId = first + (at - start) / rowBytes;
+            rows.Append($"{subId:x2}\t{_rom[at]:x2}\t{_rom[at + 1]:x2}\t{_rom[at + 2]:x2}\t{radiusY}\t{_rom[at + 3]}\tobject_code/seasons/interactions/specialWarp.s:{table}+{at - start:x2}\n");
+        }
+        Table("objects/waterfall_warps", rows.ToString());
     }
 
     private string[] CollisionModes => _ages ? ["overworld", "indoors", "dungeons", "sidescrolling", "underwater", "five"]

@@ -254,4 +254,5 @@ public readonly record struct Warp(int SourceGroup, int SourceRoom, int SourcePo
     int DestinationParameter, int DestinationTransition, bool SourceFallback = false,
     bool DirectFadeOut = false, int SourceParameter = 0, int NativeFadeDelay = 1,
     bool PreserveDestinationSeason = false, // native direct wWarpDestGroup bit $40; Ages ignores it.
-    bool DestinationIsIndex = false, string? NativeSource = null); // wWarpDestRoom remains an index until applyWarpDest_b04.
+    bool DestinationIsIndex = false, string? NativeSource = null, // wWarpDestRoom remains an index until applyWarpDest_b04.
+    bool MountedArrival = false); // cutscene04 moves only the high coordinates of w1Companion.

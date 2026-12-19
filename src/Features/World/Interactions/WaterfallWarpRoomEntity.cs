@@ -17,11 +17,7 @@ internal sealed partial class WaterfallWarpRoomEntity(WaterfallWarpRecord record
     {
         if (Finished) return;
         Player player = frame.Player;
-        Vector2 position = riding() && CompanionRuntimeState.AnyActive(runtime)
-            ? CompanionRuntimeState.Read(runtime).Position : player.Position;
-        bool colliding = !player.IsDying && !player.IsCarryingObject && player.AcceptsRoomEntityContact &&
-            Math.Abs(position.X - record.Position.X) < record.Radii.X + 6 &&
-            Math.Abs(position.Y - record.Position.Y) < record.Radii.Y + 6;
+        bool colliding = record.Subid == 1 && TouchingLink(runtime, player, record.Position, record.Radii);
         if (State == 0)
         {
             if (record.Subid == 1 && save.ReadField("wAnimalCompanion") != SpecialObjectId.Dimitri)
@@ -39,5 +35,22 @@ internal sealed partial class WaterfallWarpRoomEntity(WaterfallWarpRecord record
             !player.AcceptsRoomEntityContact || CompanionRuntimeState.Read(runtime).Position.Y < record.ExitY) return;
         Finished = true;
         warpRequested(record.Warp);
+    }
+
+    // bank0.objectCheckCollidedWithLink_notDeadAndNotGrabbing indexes the controlled
+    // body, including its own radii and height, before the rider copy at frame end.
+    internal static bool TouchingLink(OracleRuntimeState memory, Player player, Vector2 center, Vector2 radii)
+    {
+        const int blockedGrabMask = 0xbe, heightRadius = 7;
+        if (player.IsDying || memory.ReadField("wLinkDeathTrigger") != 0 ||
+            (memory.ReadField("wLinkGrabState") & blockedGrabMask) != 0) return false;
+        Rect2 bounds = new(center - radii, radii * 2);
+        if (!CompanionRuntimeState.ControlsLink(memory))
+            return RoomEntityManager.ObjectCollisionZOverlaps(player.ObjectZHigh, 0, heightRadius) &&
+                Player.EnemyCollisionOverlaps(player.Position, bounds);
+        Vector2 position = CompanionRuntimeState.Read(memory).Position;
+        Vector2 radius = new(memory.ReadWramByte(0xd127), memory.ReadWramByte(0xd126));
+        return RoomEntityManager.ObjectCollisionZOverlaps(memory.ReadWramByte(0xd10f), 0, heightRadius) &&
+            RoomEntityManager.ObjectCollisionXYOverlaps(bounds, new(position - radius, radius * 2));
     }
 }

@@ -265,6 +265,7 @@ internal partial class SeasonsGameplaySession : GameplaySceneGraph, IGameplayObj
     void IGameplayForegroundPhases.AfterCutsceneRequests(double delta)
     {
         if (_arrivalInitializing || _arrivalVisiting || Transitions.BeginRequestedNativeWarp(Link)) return;
+        if (!_foregroundTransition && Transitions.BeginMountedWarp()) return;
         if (!_foregroundScroll && !_foregroundTransition && !Transitions.IsTransitioning)
         {
             Transitions.CheckRequestedTileWarp(Link);

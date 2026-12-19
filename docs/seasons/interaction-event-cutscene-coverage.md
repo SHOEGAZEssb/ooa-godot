@@ -13,8 +13,8 @@
 
 | Inventory | R | P | M | D | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Interaction IDs `$00-$e7` | 69 | 78 | 78 | 7 | 232 |
-| Expanded placed interaction contexts | 474 | 4 | 557 | 0 | 1035 |
+| Interaction IDs `$00-$e7` | 70 | 77 | 78 | 7 | 232 |
+| Expanded placed interaction contexts | 480 | 4 | 551 | 0 | 1035 |
 
 | Source placement inventory | Count |
 | --- | ---: |
@@ -62,7 +62,7 @@
 | `$1c` | [faroresMemory](../../external/oracles-disasm/object_code/common/interactions/faroresMemory.s) | `$00` | — | — | 0 | M | — |
 | `$1d` | [rupeeRoomRupees](../../external/oracles-disasm/object_code/seasons/interactions/rupeeRoomRupees.s) | `$00-$01` | — | — | 0 | P | Snake's Remains rupee grid `$00` |
 | `$1e` | [doorController](../../external/oracles-disasm/object_code/common/interactions/doorController.s) | `$04-$0b, $10, $12, $14-$15` | `$14` | `$13` | 5 | P | Dungeon-key doors, shutters in Hero’s Cave and Dungeons 1–3, and Gnarled Root minecart doors |
-| `$1f` | [specialWarp](../../external/oracles-disasm/object_code/seasons/interactions/specialWarp.s) | `$00, $02-$0d` | — | — | 0 | P | Holly’s chimney `$00` and dive warps `$08–$0d`. Missing `$02–$07`. |
+| `$1f` | [specialWarp](../../external/oracles-disasm/object_code/seasons/interactions/specialWarp.s) | `$00, $02-$0d` | — | — | 0 | R | Holly’s chimney `$00`, mounted waterfall entrances and returns `$02–$07`, and dive warps `$08–$0d`. |
 | `$20` | [dungeonScript](../../external/oracles-disasm/object_code/seasons/interactions/dungeonScript.s) | `$00-$0e` | — | — | 0 | P | Hero’s Cave and Gnarled Root key chests, Snake’s Remains timed key chest, Dungeon 1–3 boss and miniboss rewards, Poison Moth’s Lair scripts `$00–$04` |
 | `$21` | [gnarledKeyhole](../../external/oracles-disasm/object_code/seasons/interactions/gnarledKeyhole.s) | `$00` | — | — | 0 | R | Gnarled Root entrance and rising stones |
 | `$22` | [makuCutscenes](../../external/oracles-disasm/object_code/seasons/interactions/makuCutscenes.s) | `$00-$08, $0a` | — | — | 1 | P | Sword gate `$0a` and remote Maku after the first three Essences |
@@ -292,7 +292,7 @@
 | `0:2a` | [M] `$d0:$05/v$00` companionTutorial |
 | `0:2b` | [R] `$9c:$00/v$00` springBloomFlower |
 | `0:2d` | [R] `$6b:$0a/v$00` miscellaneous1 |
-| `0:2e` | [M] `$1f:$02/v$00` specialWarp<br>[M] `$1f:$03/v$00` specialWarp |
+| `0:2e` | [R] `$1f:$02/v$00` specialWarp<br>[R] `$1f:$03/v$00` specialWarp |
 | `0:2f` | [M] `$ce:$06/v$00` businessScrub<br>[M] `$5f:$05/v$00` companionSpawner<br>[M] `$71:$06/v$00` companionScripts |
 | `0:30` | [M] `$6b:$08/v$00` miscellaneous1 |
 | `0:33` | [M] `$6b:$1e/v$00` miscellaneous1 |
@@ -311,7 +311,7 @@
 | `0:53` | [R] `$9c:$00/v$00` springBloomFlower |
 | `0:54` | [R] `$5f:$01/v$00` companionSpawner<br>[R] `$71:$03/v$00` companionScripts |
 | `0:56` | [M] `$6b:$11/v$00` miscellaneous1<br>[R] `$98:$00/v$00` woodenTunnel |
-| `0:5a` | [M] `$1f:$04/v$00` specialWarp (season mask `$04`) |
+| `0:5a` | [R] `$1f:$04/v$00` specialWarp (season mask `$04`) |
 | `0:5b` | [M] `$ab:$02/v$00` moblinKeepScenes<br>[M] `$db:$00/v$00` linkedSecredGivers |
 | `0:5c` | [R] `$ab:$00/v$00` moblinKeepScenes |
 | `0:5d` | [R] `$71:$02/v$00` companionScripts<br>[R] `$71:$08/v$00` companionScripts<br>[R] `$36:$80/v$00` miscNpcs<br>[R] `$36:$83/v$00` miscNpcs<br>[R] `$8b:$01/v$00` sunkenCityNpcs<br>[R] `$8b:$02/v$00` sunkenCityNpcs<br>[R] `$8b:$03/v$00` sunkenCityNpcs<br>[R] `$8b:$04/v$00` sunkenCityNpcs<br>[R] `$2e:$00/v$00` fickleGirl<br>[R] `$2e:$01/v$00` fickleGirl<br>[R] `$2e:$04/v$00` fickleGirl |
@@ -677,7 +677,7 @@
 | `5:08` | [R] `$99:$07/v$00` oldManWithRupees |
 | `5:0b` | [R] `$d6:$00/v$00` dekuScrub |
 | `5:0c` | [R] `$d6:$02/v$00` dekuScrub |
-| `5:0d` | [M] `$1f:$07/v$00` specialWarp<br>[R] `$d6:$01/v$00` dekuScrub |
+| `5:0d` | [R] `$1f:$07/v$00` specialWarp<br>[R] `$d6:$01/v$00` dekuScrub |
 | `5:0e` | [M] `$79:$08/v$00` movingPlatform<br>[M] `$79:$10/v$00` movingPlatform<br>[M] `$79:$08/v$00` movingPlatform |
 | `5:0f` | [R] `$ca:$00/v$00` troy |
 | `5:11` | [M] `$dd:$00/v$00` goldenBeastOldMan |
@@ -780,8 +780,8 @@
 | `5:b3` | [M] `$d5:$01/v$00` greatFairy |
 | `5:b6` | [M] `$45:$00/v$00` talon |
 | `5:bb` | [M] `$79:$05/v$00` movingPlatform<br>[M] `$6b:$0d/v$00` miscellaneous1 |
-| `5:bc` | [M] `$1f:$05/v$00` specialWarp<br>[M] `$6b:$0e/v$00` miscellaneous1 |
-| `5:bd` | [M] `$1f:$06/v$00` specialWarp<br>[R] `$8d:$00/v$00` sunkenCityNpcs<br>[R] `$8d:$01/v$00` sunkenCityNpcs<br>[R] `$8d:$02/v$00` sunkenCityNpcs<br>[R] `$8d:$03/v$00` sunkenCityNpcs |
+| `5:bc` | [R] `$1f:$05/v$00` specialWarp<br>[M] `$6b:$0e/v$00` miscellaneous1 |
+| `5:bd` | [R] `$1f:$06/v$00` specialWarp<br>[R] `$8d:$00/v$00` sunkenCityNpcs<br>[R] `$8d:$01/v$00` sunkenCityNpcs<br>[R] `$8d:$02/v$00` sunkenCityNpcs<br>[R] `$8d:$03/v$00` sunkenCityNpcs |
 | `5:c5` | [M] `$3b:$16/v$00` goron |
 | `5:c7` | [R] `$6b:$0a/v$00` miscellaneous1 |
 | `5:c8` | [R] `$3b:$14/v$00` goron<br>[R] `$3b:$15/v$00` goron<br>[M] `$3b:$07/v$00` goron |
@@ -839,6 +839,7 @@
 | Scope | Verification status |
 | --- | --- |
 | `$0:$1d`, `$0:$3d`, `$0:$4d`, `$4:$f4` and `$4:$f5` | `ValidateSeasonsUnderwaterPassagesRom` stages Flippers and water positions, then compares dive input, slot deletion, all five warp bytes, the fade and swimming in group `$7`. At `$7:$e1` it compares the upward exit timing and checks that the port reloads `$0:$4d` with the entrance armed. The unbound `$22:$03` in `$1d` shifts the port’s dive slot. Destination enemies `$2c` remain unbound. |
+| `$0:$2e` and `$0:$5a` | `ValidateWaterfallWarpsRom` stages mounted Dimitri and compares all three entrances, fades, cave exits and the forced scroll to `$0:$3e`. It checks on-foot refusal against both ROMs and stages a waterfall tile in Ages for the forced scroll. Cave `$5:$bc` still lacks `$6b:$0e`. |
 | `$0:$4b` | `ValidateSharedMoblinFlagRom` compares flag pixels, timing, priority and the destruction check against both ROMs. Seasons also covers palette header `$57` and scrolling between `$4b` and `$4c`. |
 | `$0:$4e` and `$0:$4f` | `ValidateSeasonsWaterfallTutorialRom` stages mounted Dimitri below each waterfall and compares `TX_2122`, the voice cue, upward movement, completion and repeat entry against the ROM. It stages companion slot values in `$4f` for the water and identity checks. |
 | `$0:$5c` | `ValidateSeasonsMoblinKeepEntranceRom` checks entry conditions, the Great Moblin’s sprite, a full interaction pool and linked and unlinked toll dialogue on first and repeat visits. `ValidateSeasonsRickyNorthRom` checks riding south from `$4c` and `$5c` and returning north after the toll. |

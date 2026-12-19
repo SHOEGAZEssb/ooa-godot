@@ -68,6 +68,7 @@ internal static partial class NativeIndexCompiler
                 : new[] { "mapMenu_drawJewelLocations@jewelLocations", "itemDrop_magnetGlovePullSpeed",
                     "subrosiaDropSet", "table_67f0", "gfx_key_orechunk", "objectOscillateZ_body@zOffsets",
                     "screenFlashingData@data1", "specialWarp_subidC", "table_52a4",
+                    "specialWarp_subid4@state0", "specialWarp_subid4@table_51e5", "specialWarp_subid4@state1",
                     "specialWarp_subidD", "specialWarp_subidC@fadeoutTransition",
                     "interactionCode9b@state1" })
                 Bind(name);
