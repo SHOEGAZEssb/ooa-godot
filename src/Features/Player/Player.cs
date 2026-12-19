@@ -1317,10 +1317,10 @@ public partial class Player : Node2D
 		QueueRedraw();
 	}
 
-	public void FinishRoomWarpTransition(Vector2 position, bool freshlyLoadedBasicRoom = false)
+	public void FinishRoomWarpTransition(Vector2 position, bool resetMovementAngle = false)
 	{
 		WarpTo(position);
-		if (freshlyLoadedBasicRoom) _topDownMovementAngle = 0; // clearScreenVariablesAndWramBank1.
+		if (resetMovementAngle) _topDownMovementAngle = ObjectAngle.Up; // clearScreenVariablesAndWramBank1.
 		_walking = false;
 		QueueRedraw();
 	}

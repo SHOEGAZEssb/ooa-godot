@@ -419,8 +419,15 @@ public class RoomTransitionController : IDisposable
 		// arrivals initialize Link during the fade; its terminal borrow
 		// therefore permits the first normal Link update on this same tick.
 		if (!_warpActive || _warpPhase != WarpPhase.FadeIn || _destinationWalk ||
-			_destinationFall || _roomPackArrival is not null || ExtendedSequenceActive ||
-			_warps.HandlerFor(_pendingWarp.DestinationTransition) is not (WarpTransitionHandler.Standing or
+			_roomPackArrival is not null || ExtendedSequenceActive) return false;
+		// warpTransition5 can land in water before the fade ends. Link is
+		// already in state $01 when the palette thread releases input.
+		var handler = _warps.HandlerFor(_pendingWarp.DestinationTransition);
+		if (handler == WarpTransitionHandler.Fall)
+		{
+			if (_destinationFallInitializationPending || _player.IsRoomWarpFalling) return false;
+		}
+		else if (handler is not (WarpTransitionHandler.Standing or
 				WarpTransitionHandler.SetRespawn or WarpTransitionHandler.Instant or WarpTransitionHandler.KeepFacing or
 				WarpTransitionHandler.ParameterFacing or WarpTransitionHandler.Shifted or WarpTransitionHandler.Walk))
 			return false;
@@ -1229,8 +1236,13 @@ public class RoomTransitionController : IDisposable
 		// boundary instead of surviving under the destination tilemap.
 		WarpDestinationLoading?.Invoke();
 		_player.ResetDeathAnimationForRoomLoad();
-		// cutscene03 clears w1Link before applyWarpDest places its coordinates.
-		if (_roomPackArrival is null && !ExtendedSequenceActive) _player.Face(Vector2I.Up);
+		// loadingRoom and cutscene03 clear w1Link before applyWarpDest.
+		// cutscene05 retains the object across room-pack changes.
+		if (_roomPackArrival is null && !ExtendedSequenceActive)
+		{
+			_player.ResetSwimmingForRoomLoad();
+			_player.Face(Vector2I.Up);
+		}
 		WarpTransitionHandler arrivalHandler = _warps.HandlerFor(warp.DestinationTransition);
 		if (_roomPackArrival is null)
 		{
@@ -1434,8 +1446,8 @@ public class RoomTransitionController : IDisposable
 		_entities.RuntimeState.SetField("wScrollMode", 1);
 		_player.FinishRoomWarpTransition(_destinationWalk ? _warpWalkEnd :
 			_roomPackArrival is not null ? _player.PrecisePosition : _player.Position,
-			freshlyLoadedBasicRoom: !ExtendedSequenceActive && !_destinationWalk && !_destinationFall &&
-				_roomPackArrival is null && _pendingWarp.DestinationTransition == WarpDestinationTransition.Basic);
+			resetMovementAngle: !ExtendedSequenceActive && !_destinationWalk && _roomPackArrival is null &&
+				_pendingWarp.DestinationTransition is WarpDestinationTransition.Basic or WarpDestinationTransition.Fall);
 		if (_warps.HandlerFor(_pendingWarp.DestinationTransition) is not (WarpTransitionHandler.SetRespawn or WarpTransitionHandler.Shifted))
 			_deathRespawnPoints.RecordWarpDestination(_pendingWarp.DestinationTransition);
 		OnWarpFinished();

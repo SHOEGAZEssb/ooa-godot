@@ -361,6 +361,52 @@ public sealed partial class ValidationRoot
             "two source splashes.");
     }
 
+    private void ValidateRoom5ccDiveContactRom()
+    {
+        LoadValidationRoom(5, 0xcc);
+        _inventory.GiveTreasure(TreasureId.Flippers, 0);
+        // stage the inclusive left edge and the packed $1f:$00 operands.
+        Vector2 start = new(0x20, 0x18);
+        _player.WarpTo(start, recordSafe: false);
+        _player.Face(Vector2I.Down);
+        var rom = new BraceletRom(_currentRoom, start, 2, 0xff);
+        rom.LoadSave(_saveData);
+        rom.InitializeWalkingAnimation();
+        rom[0xd009] = 0xff; // no entry momentum
+        rom[0xcc2d] = 5;
+        rom[0xcd00] = 1;
+        rom[0xd240] = 1;
+        rom[0xd241] = 0x1f;
+        rom[0xd24b] = 0x12;
+        rom[0xd24d] = 1;
+        int update = 0;
+        StepGameplayUpdates(11, Vector2.Zero, afterUpdate: () => rom.UpdateLinkItems(++update, 0, interactions: true));
+
+        // stage competing grab and death bytes at the interaction pass while submerged.
+        rom.UpdateLinkItems(12, 2);
+        _runtimeState.SetField("wLinkGrabState", 0x83);
+        rom[0xcc5a] = 0x83;
+        rom.AdvanceInteractions(12);
+        StepGameplayUpdates(1, Vector2.Zero, held: ["item"]);
+        FailIf(!_player.TopDownDiving || IsTransitioning || rom[0xcc4b] != 0 || rom[0xd240] == 0,
+            "Ages $1f:$00 must remain armed during grab $83.");
+        _runtimeState.SetField("wLinkGrabState", 0x41);
+        rom[0xcc5a] = 0x41;
+        _runtimeState.SetField("wLinkDeathTrigger", 1);
+        rom[0xcdd5] = 1;
+        rom.AdvanceInteractions(13);
+        FailIf(CheckTileWarp(_player) || rom[0xcc4b] != 0 || rom[0xd240] == 0,
+            "Ages $1f:$00 must wait for the death trigger to clear.");
+        _runtimeState.SetField("wLinkDeathTrigger", 0);
+        rom[0xcdd5] = 0;
+        rom.AdvanceInteractions(14);
+        CheckTileWarp(_player);
+        _runtimeState.SetField("wLinkGrabState", 0);
+        FailIf(!IsTransitioning || rom[0xcc47] != 0x87 || rom[0xcc48] != 0x05 || rom[0xcc49] != 1 ||
+            rom[0xcc4a] != 3 || rom[0xcc4b] != 3 || rom[0xd240] != 0,
+            $"Ages $5:cc/$12 left edge must trigger $7:05/$03 with grab $41, Link={rom[0xd00d]},{rom[0xd00b]}, swim=${rom[0xcc5d]:x2}, warp=${rom[0xcc4b]:x2}.");
+    }
+
     private void ValidateHouseWarp()
     {
         LoadHouseValidationRoom();

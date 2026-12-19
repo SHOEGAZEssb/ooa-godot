@@ -446,6 +446,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSeasonsTroyCombatRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsSwordMaskedMoblinRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsHollyChimney, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsDiveWarpRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsHollyShovel, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsVasuTutorial, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedVasuAppraisalReturn, usesAgesFixture: false);
@@ -1896,6 +1897,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateEnterPastMovementPublicationRom, requiresRom: true);
         RunIsolatedValidation(ValidateCrescentIslandPastStairs);
         RunIsolatedValidation(ValidateRoom5ccDiveWarp);
+        RunIsolatedValidation(ValidateRoom5ccDiveContactRom, requiresRom: true);
         RunIsolatedValidation(ValidateSharedWarpData, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateHouseWarp);
         RunIsolatedValidation(ValidateCaveWarps);

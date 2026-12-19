@@ -406,6 +406,9 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
             static (factory, row, room) => new SubrosianMarketItem(factory.Session, factory.TalkNpcs, row, room),
         { Id: SeasonsInteractionId.SpecialWarp, SubId: 0 } =>
             static (factory, row, room) => new SeasonsChimneyRoomEntity(factory.Session.Memory, room, row),
+        { Id: SeasonsInteractionId.SpecialWarp, SubId: SeasonsDiveWarpRoomEntity.SubId } =>
+            static (factory, row, room) => new SeasonsDiveWarpRoomEntity(factory.Session.Memory, room, row,
+                factory.Session.Transitions.RequestNativeFadeOutWarp),
         { Id: SeasonsInteractionId.Miscellaneous2, SubId: SeasonsToggleBlocksResetRoomEntity.SubId } =>
             static (factory, _, _) => new SeasonsToggleBlocksResetRoomEntity(factory.Session.Memory),
         { Id: SeasonsInteractionId.Miscellaneous1, SubId: SeasonsStaticTreasureRoomEntity.HeartPiece } =>

@@ -14,7 +14,7 @@
 | Inventory | R | P | M | D | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Interaction IDs `$00-$e7` | 65 | 78 | 82 | 7 | 232 |
-| Expanded placed interaction contexts | 462 | 4 | 569 | 0 | 1035 |
+| Expanded placed interaction contexts | 463 | 4 | 568 | 0 | 1035 |
 
 | Source placement inventory | Count |
 | --- | ---: |
@@ -62,7 +62,7 @@
 | `$1c` | [faroresMemory](../../external/oracles-disasm/object_code/common/interactions/faroresMemory.s) | `$00` | — | — | 0 | M | — |
 | `$1d` | [rupeeRoomRupees](../../external/oracles-disasm/object_code/seasons/interactions/rupeeRoomRupees.s) | `$00-$01` | — | — | 0 | P | Snake's Remains rupee grid `$00` |
 | `$1e` | [doorController](../../external/oracles-disasm/object_code/common/interactions/doorController.s) | `$04-$0b, $10, $12, $14-$15` | `$14` | `$13` | 5 | P | Dungeon-key doors, shutters in Hero’s Cave and Dungeons 1–3, and Gnarled Root minecart doors |
-| `$1f` | [specialWarp](../../external/oracles-disasm/object_code/seasons/interactions/specialWarp.s) | `$00, $02-$0d` | — | — | 0 | P | Holly’s chimney `$00` |
+| `$1f` | [specialWarp](../../external/oracles-disasm/object_code/seasons/interactions/specialWarp.s) | `$00, $02-$0d` | — | — | 0 | P | Holly’s chimney `$00` and Sunken City dive `$0d` |
 | `$20` | [dungeonScript](../../external/oracles-disasm/object_code/seasons/interactions/dungeonScript.s) | `$00-$0e` | — | — | 0 | P | Hero’s Cave and Gnarled Root key chests, Snake’s Remains timed key chest, Dungeon 1–3 boss and miniboss rewards, Poison Moth’s Lair scripts `$00–$04` |
 | `$21` | [gnarledKeyhole](../../external/oracles-disasm/object_code/seasons/interactions/gnarledKeyhole.s) | `$00` | — | — | 0 | R | Gnarled Root entrance and rising stones |
 | `$22` | [makuCutscenes](../../external/oracles-disasm/object_code/seasons/interactions/makuCutscenes.s) | `$00-$08, $0a` | — | — | 1 | P | Sword gate `$0a` and remote Maku after the first three Essences |
@@ -321,7 +321,7 @@
 | `0:64` | [R] `$5f:$06/v$00` companionSpawner |
 | `0:66` | [R] `$98:$01/v$00` woodenTunnel<br>[M] `$6b:$1a/v$00` miscellaneous1 |
 | `0:6d` | [R] `$2e:$02/v$00` fickleGirl<br>[R] `$2e:$03/v$00` fickleGirl<br>[R] `$5f:$04/v$00` companionSpawner<br>[R] `$71:$05/v$00` companionScripts<br>[R] `$76:$00/v$00` sunkenCityBullies<br>[R] `$76:$01/v$00` sunkenCityBullies<br>[R] `$76:$02/v$00` sunkenCityBullies |
-| `0:6e` | [M] `$1f:$0d/v$00` specialWarp<br>[R] `$3e:$31/v$00` miscBoyNpcs |
+| `0:6e` | [R] `$1f:$0d/v$00` specialWarp<br>[R] `$3e:$31/v$00` miscBoyNpcs |
 | `0:6f` | [M] `$9a:$02/v$00` 9a<br>[R] `$71:$07/v$00` companionScripts |
 | `0:71` | [R] `$27:$02/v$00` sokra |
 | `0:73` | [R] `$98:$01/v$00` woodenTunnel |
@@ -842,6 +842,7 @@
 | `$0:$5c` | `ValidateSeasonsMoblinKeepEntranceRom` checks entry conditions, the Great Moblin’s sprite, a full interaction pool and linked and unlinked toll dialogue on first and repeat visits. `ValidateSeasonsRickyNorthRom` checks riding south from `$4c` and `$5c` and returning north after the toll. |
 | `$0:$5d` | `ValidateSeasonsSunkenCityCompanionsRom` compares staged riders, departure timing, farewell sprite silhouettes and Dimitri’s west exit warning. `ValidateSharedMountedPackArrivalRom` checks mounted coordinates after a room pack change against both ROMs. |
 | `$0:$6d` and `$0:$6f` | `ValidateSeasonsSunkenCityRescueRom` compares the rest-house flag, temporary Dimitri preset, child sprites, bomb exchange, patrol, tutorial, mounted re-entry and the first dismount through the house warp request. It stages story flags, approaches and ROM textbox responses, then checks arrival on foot in `$3:$9f` in the port. |
+| `$0:$6e` | `ValidateSeasonsDiveWarpRom` stages Flippers and two water positions. It compares the dive trigger, slot deletion, fade, fall into water in `$5:$12`, splash and swimming on repeat entry. The destination jewel helpers remain unbound. |
 | `$0:$77` | `ValidateSeasonsZeldaRescueRom` stages the request and both enemy defeat orders. It compares enemy counts through a final sword hit, dialogue, Link’s walk animation, the Blue Joy Ring and return of control. |
 | `$1:$0a` | `ValidateSeasonsBombFlowerDelivery` follows the Head Smelter’s delivery and stages the ROM Bomb Flower after the fade. It compares all three rock writes, collisions, refresh counts and the next script update with empty, nearly full and full tile queues. |
 | `$3:$b6` | `ValidateSeasonsLinkedMasterDiverRom` compares the finished-game gate, sprite, secret dialogue, staircase and Swimmer’s Ring. It stages the cave return flag and outcome. |

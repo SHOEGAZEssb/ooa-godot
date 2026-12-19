@@ -2,6 +2,19 @@ namespace Oracles;
 
 public partial class Player
 {
+	// specialWarp.s tests bit 7, then objectCheckCollidedWithLink_notDeadAndNotGrabbing.
+	// normal interaction contact is disabled while diving.
+	internal bool CanTriggerDiveWarp
+	{
+		get
+		{
+			const int blockedGrabMask = 0xbe, heightRadius = 7;
+			return TopDownDiving && (_inventory.RuntimeState.ReadField("wLinkGrabState") & blockedGrabMask) == 0 &&
+				!IsDying && _inventory.RuntimeState.ReadField("wLinkDeathTrigger") == 0 &&
+				RoomEntityManager.ObjectCollisionZOverlaps(ObjectZHigh, 0, heightRadius);
+		}
+	}
+
 	/// <summary>
 	/// Handles top-down Flippers and Mermaid Suit motion and diving. Transitions own deep-water tiles and
 	/// placed dive interactions.
@@ -366,6 +379,14 @@ public partial class Player
 			_world.CheckRoomExit(this);
 		AdvanceTransformationAnimation(walking: false);
 		QueueRedraw();
+	}
+
+	internal void ResetSwimmingForRoomLoad()
+	{
+		// clearWramBank1 resets Link.var12 and counter2. Entering water
+		// again in the same room retains both bytes.
+		_topDownSwimVelocityCounter = 0;
+		_topDownDiveCounter = 0;
 	}
 
 	private void ClearTopDownSwimmingState()

@@ -174,7 +174,7 @@ public sealed class AgesRoomTransitionController : RoomTransitionController
         _collapsingFloors.TryGetHoleWarp(_rooms.ActiveGroup,_rooms.CurrentRoom.Id,packedPosition,out warp);
     private protected override bool TryGetInteractionTileWarp(Player player, Vector2 point, out Warp warp)
     {
-        if (player.TopDownDiving && _diveWarps.TryGetDiveWarp(_rooms.ActiveGroup,_rooms.CurrentRoom.Id,point,out DiveWarp dive))
+        if (player.CanTriggerDiveWarp && _diveWarps.TryGetDiveWarp(_rooms.ActiveGroup,_rooms.CurrentRoom.Id,point,out DiveWarp dive))
         { warp = dive.ToWarp(); return true; }
         warp = default; return false;
     }

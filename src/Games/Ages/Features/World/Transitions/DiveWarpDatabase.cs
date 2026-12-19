@@ -90,11 +90,8 @@ internal readonly record struct DiveWarp(
 
     internal bool Touches(Vector2 linkPosition)
     {
-        Vector2 delta = linkPosition - SourceCenter;
-        float combinedRadius =
-            CollisionRadius + NpcCharacter.LinkCollisionRadius;
-        return Mathf.Abs(delta.X) < combinedRadius &&
-            Mathf.Abs(delta.Y) < combinedRadius;
+        Vector2 radius = Vector2.One * CollisionRadius;
+        return Player.EnemyCollisionOverlaps(linkPosition, new Rect2(SourceCenter - radius, radius * 2));
     }
 
     internal Warp ToWarp()
