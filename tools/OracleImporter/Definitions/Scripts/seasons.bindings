@@ -2,7 +2,7 @@
 on addobjectbyte,ormemory,settilehere host=Native
 on applyspeed,makeabuttonsensitive,setangle,setcollisionradii,setcoords,setspeed,settextid,writeobjectbyte actor=Self
 on askforsecret host=NativeYield handler=askforsecret~@hex1
-on asm15,cplinkx,setangleandanimation,settileat,setzspeed host=Native handler=@instruction
+on asm15,cplinkx,setangleandanimation,setzspeed host=Native handler=@instruction
 on checkcfc0bit handler=cfc0bit@bit
 on checkcollidedwithlink_ignorez host=GateContinue handler=TouchIgnoringHeight
 on checkcollidedwithlink_onground host=Gate handler=TouchGround
@@ -145,7 +145,6 @@ on jumpifc6xxset host=BranchYield handler=mask:@literal:@hex2
 on jumptable_memoryaddress,jumptable_objectbyte handler=@literal group=Count2
 on ormemory handler=shop-purchase~@operands
 on setcounter1 host=NativeYield handler=@instruction
-on settileat handler=settileat~@hex1,~@hex2
 on xorcfc0bit handler=ClearCfc0Bit@bit
 use scripts:ambiScript_mrsRuulsHouse node=5747
 use scripts:ambiScript_outsideSyrupHut node=5755
@@ -163,7 +162,7 @@ use scripts:blainoScript as=blainoFightDoneScript skip=2 node=3231
 use scripts:blainoScript node=3229
   at 24,30 handler=${a}
 use commonScripts:bombflower_unblockAutumnTemple node=444
-  at 16,17 handler=@instruction
+  at 15 handler=settilehere~@hex1
 use scripts:boomerangSubrosianScript node=5844
 use scripts:boyWithDogScript_text1 node=2283
 use scripts:boyWithDogScript_text2 node=2284

@@ -92,6 +92,17 @@ internal abstract class CutsceneCommandHost : ICutsceneCommandHost
         throw UnsupportedCommand($"delete actor '{actor}'");
     public virtual void WriteMemory(string binding, int value) =>
         throw UnsupportedCommand($"write '{binding}'=${value:x2}");
+    protected virtual (RoomSession Rooms, RoomEntityManager Entities) ScriptTileRoom =>
+        throw UnsupportedCommand("set a room tile");
+
+    public bool TrySetScriptTile(byte position, byte tile)
+    {
+        var (rooms, entities) = ScriptTileRoom;
+        if (!rooms.TrySetTile(position, tile)) return false;
+        entities.OnRoomTileChanged();
+        return true;
+    }
+
     protected virtual (RoomEntityManager Entities, Player Link) ScriptRewardRoom =>
         throw UnsupportedCommand("spawn a script treasure");
     protected virtual int ScriptRewardTextboxFlags => 0;

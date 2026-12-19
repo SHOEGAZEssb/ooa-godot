@@ -55,6 +55,8 @@ internal interface ICutsceneCommandHost
     void SetMusic(int music);
     void SetGlobalFlag(int flag);
     void OrRoomFlag(int flag);
+    /// <summary>Publishes the room change only when the tile queue accepts the write.</summary>
+    bool TrySetScriptTile(byte position, byte tile);
     void RunNativeHandler(string handler);
     /// <summary>
     /// Visits start at zero. False retries the command next update. True advances the instruction and yields.

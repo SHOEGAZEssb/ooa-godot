@@ -53,6 +53,20 @@ public sealed partial class ValidationRoot
         // initialize the reused earlier slot before staging the 40-update wait after TX_1203.
         rom.AdvanceInteractions(_entities.FrameCounter);
         StepGameplayUpdates(1, Vector2.Zero, batched: batched);
+        // follow the copied controller through the initial $e7 and the following state signal.
+        const byte initialGate = 0x52;
+        int openingUpdate = 0;
+        StepGameplayUpdates(68, Vector2.Zero, batched: batched, afterUpdate: () =>
+        {
+            rom.AdvanceInteractions(_entities.FrameCounter);
+            rom.AdvanceChangedTiles();
+            FailIf(_currentRoom.GetPackedStorageMetatile(initialGate) != rom[0xcf00 + initialGate] ||
+                _currentRoom.GetTerrainInfo(PackedPosition(initialGate)).Collision != rom[0xce00 + initialGate] ||
+                rescue.CutsceneState != rom[signal] || _rooms.PendingTileGraphics != ((rom[0xcce0] - rom[0xccdf]) & 31),
+                $"{scenario} opening update {openingUpdate} initial gate or script signal differs.");
+            openingUpdate++;
+        });
+        FailIf(rom[0xcf00 + initialGate] != 0xf9 || rom[signal] == 0, "Maku Sprout never cleared the initial gate.");
         ((ICutsceneCommandHost)rescue).WriteMemory("CutsceneState", beforeBattle);
         rom[signal] = beforeBattle;
         var runner = SomariaPrivate<CutsceneCommandRunner>(rescue, "_controllerRunner");

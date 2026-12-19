@@ -121,6 +121,11 @@ a second generic "dialogue is open" check must not override it. Object-category
 eligibility remains separate, so this does not unfreeze initialized ordinary
 NPCs that the native object dispatcher still skips.
 
+`settileat` ($e7) reads a packed position and tile index from the script.
+An accepted write updates layout and collision immediately, notifies the
+room once and queues the graphics update. A full queue leaves the room
+unchanged. Both outcomes continue dispatch in the same update.
+
 For `getrandombits` ($93), the runner draws once from the room RNG, applies the
 immediate mask, and writes the result through the actor's byte binding. The
 command yields even when the result is zero. The next eligible interpreter

@@ -5,7 +5,6 @@ internal sealed class SeasonsSmelterScriptHost(NativeNpcRoomEntity owner, Season
 {
     internal bool Fading { get; private set; }
 
-
     public override int ReadMemory(string binding) => binding.StartsWith("cfc0bit", StringComparison.Ordinal)
         ? (Session.Memory.ReadWramByte(0xcfc0) >> int.Parse(binding[7..])) & 1 : base.ReadMemory(binding);
 
@@ -39,11 +38,8 @@ internal sealed class SeasonsSmelterScriptHost(NativeNpcRoomEntity owner, Season
         {
             case "incstate": Owner.WriteByte(0x44, Owner.ReadByte(0x44) + 1); return;
             case "ShakeScreen120": Session.Entities.BeginScreenShake(120); return;
-            case "settilehere" when args[0] == "TILEINDEX_DUG_HOLE":
-                Session.Rooms.TrySetTile((byte)Session.Room.GetPackedPosition(Owner.Npc.Position), 0xe1);
-                return;
-            case "settileat" when args[1] == "TILEINDEX_DUG_HOLE":
-                Session.Rooms.TrySetTile((byte)Hex(args[0]), 0xe1);
+            case "settilehere" when args is [var tile]:
+                TrySetScriptTile((byte)Session.Room.GetPackedPosition(Owner.Npc.Position), Convert.ToByte(tile, 16));
                 return;
             case "asm15":
                 switch (args[0])
@@ -77,6 +73,4 @@ internal sealed class SeasonsSmelterScriptHost(NativeNpcRoomEntity owner, Season
         }
         base.RunNativeHandler(handler);
     }
-
-    private static int Hex(string value) => Convert.ToInt32(value.TrimStart('$'), 16);
 }

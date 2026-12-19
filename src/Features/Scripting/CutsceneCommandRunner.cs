@@ -692,6 +692,12 @@ internal sealed class CutsceneCommandRunner(ICutsceneCommandHost host, NativeInt
                 Observe(command, "GlobalFlag", value: flag.Flag);
                 return CommandResult.Continue;
 
+            case CutsceneSetTileAtCommand tile:
+                // scriptCmd_setTile ($e7) sets carry even when setTile refuses a full queue.
+                bool accepted = host.TrySetScriptTile(tile.Position, tile.Tile);
+                Observe(command, accepted ? "SetTile" : "TileQueueFull", value: tile.Tile);
+                return CommandResult.Continue;
+
             case CutsceneOrRoomFlagCommand flag:
                 host.OrRoomFlag(flag.Flag);
                 Observe(command, "RoomFlag", value: flag.Flag);

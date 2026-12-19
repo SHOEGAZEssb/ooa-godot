@@ -54,6 +54,7 @@ translate	controller:translate	runtime	CutsceneTranslateCommand	required	positiv
 paralleltranslate	controller:paralleltranslate	runtime	CutsceneParallelTranslateCommand	required	positive-decimal	positive-decimal	parallel-translation	block|yield	ActorId|Actor2Id	actor-position	Translate two actors in stable order.
 deleteactor	controller:deleteactor	runtime	CutsceneDeleteActorCommand	required	none	none	none	end	ActorId	actor-delete	Delete an actor and end the stream.
 setglobalflag	controller:setglobalflag	runtime	CutsceneSetGlobalFlagCommand	none	hex	none	none	continue	-	global-flag-write	Set a global flag and continue.
+settileat	settileat	3	CutsceneSetTileAtCommand	none	hex-byte	hex-byte	none	continue	-	room-tile-write	Attempt a queued tile write and continue even when full.
 orroomflag	orroomflag	2	CutsceneOrRoomFlagCommand	none	hex	none	none	yield	-	room-flag-write	OR the room flags and yield.
 orroomflagcontinue	native:orRoomFlags	runtime	CutsceneOrRoomFlagContinueCommand	none	hex	none	none	continue	-	room-flag-write	OR the room flags and continue.
 native	asm15	3-or-4	CutsceneNativeCommand	none	none	none	required	continue	-	native	Run a native handler and continue.

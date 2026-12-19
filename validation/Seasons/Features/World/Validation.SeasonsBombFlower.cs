@@ -4,12 +4,18 @@ public sealed partial class ValidationRoot
 {
     private void ValidateSeasonsBombFlowerDelivery()
     {
+        foreach (int occupied in new[] { 0, 29, 31 }) ReplayBombFlowerDelivery(occupied);
+    }
+
+    private void ReplayBombFlowerDelivery(int occupied)
+    {
         var root = StartSeasonsAfterImpa(false);
         try
         {
             var session = root._seasonsGameplay!;
             var app = new ApplicationValidationFixture(root);
             EnterSeasonsNpcRoom(session, 1, 0x0a);
+            var rom = new BraceletRom(session.Room, new(0x50, 0x58), 0, 0xff, game: OracleGame.Seasons);
             app.Step(5, Vector2.Zero);
             var chief = session.Entities.EntityAdapters<SeasonsTempleSmelterRoomEntity>().Single();
             var assistant = session.Entities.EntityAdapters<SeasonsTalkNpcRoomEntity>()
@@ -40,16 +46,55 @@ public sealed partial class ValidationRoot
             const int childSlot = 4, state = 0x44, timeout = 240;
             var slots = session.Entities.InteractionSlots;
             for (int tick = 0; tick < timeout && slots.Resolve(childSlot) == null; tick++) app.Step(1, Vector2.Zero);
-            FailIf(slots.Resolve(childSlot) is not SeasonsBombFlowerRoomEntity flower ||
-                flower.Npc.Record is not { Id: 0x6f, SubId: 1, Y: 0x38, X: 0x38 } ||
+            var flower = slots.Resolve(childSlot) as SeasonsBombFlowerRoomEntity ??
+                throw new InvalidOperationException("No Bomb Flower in the Head Smelter's $d4 slot.");
+            FailIf(flower.Npc.Record is not { Id: 0x6f, SubId: 1, Y: 0x38, X: 0x38 } ||
                 flower.ReadByte(state) != 1 || !flower.Npc.Visible,
                 "Head Smelter must initialize $6f:$01 at ($38,$38) in slot $d4 on its spawn update.");
+            // after the last white fade, setdisabledobjectsto11 yields before $e8, $e7, $e7.
+            for (int tick = 0; tick < timeout && session.DisabledObjects != 0x11; tick++) app.Step(1, Vector2.Zero);
+            FailIf(session.DisabledObjects != 0x11 || flower.ReadByte(state) != 2 || session.Rooms.PendingTileGraphics != 0,
+                "The Bomb Flower did not reach the Autumn Temple rock writes.");
+            rom[0xd440] = 1; rom[0xd441] = 0x6f; rom[0xd442] = 1;
+            rom[0xd44b] = rom[0xd44d] = 0x38;
+            rom.AdvanceInteractions(1);
+            rom[0xd444] = 2;
+            rom.Word(0xd458, 0x49a4); // $0b:4989 bombflower_unblockAutumnTemple + $1b
+            rom.AdvanceInteractions(2);
+            FailIf(rom[0xcc8a] != 0x11 || rom.Word(0xd458) != 0x49a5, "ROM did not reach the Bomb Flower writes.");
+            for (int i = 0; i < occupied; i++)
+            {
+                byte tile = rom[0xcf33];
+                FailIf(!session.Rooms.TrySetTile(0x33, tile), "Could not stage Autumn Temple tile queue.");
+                rom.SetTile(0x33, tile);
+            }
+            int refreshes = 0;
+            int initialTail = rom[0xcce0];
+            byte[] rocks = [0x33, 0x32, 0x34];
+            session.Entities.RoomTileChanged += () => refreshes++;
+            for (int tick = 3; tick <= 4; tick++)
+            {
+                app.Step(1, Vector2.Zero);
+                rom.AdvanceInteractions(tick);
+                rom.AdvanceChangedTiles();
+                int accepted = (rom[0xcce0] - initialTail) & 31;
+                FailIf(flower.ReadByte(state) != rom[0xd444] || rom[0xd444] != 3 || flower.ReadByte(0x46) != rom[0xd446] ||
+                    refreshes != accepted || accepted != Math.Min(rocks.Length, 31 - occupied) ||
+                    session.Rooms.PendingTileGraphics != ((rom[0xcce0] - rom[0xccdf]) & 31),
+                    $"Bomb Flower queue {occupied} tick {tick} state {flower.ReadByte(state)}/{rom[0xd444]}, " +
+                    $"counter {flower.ReadByte(0x46)}/{rom[0xd446]}, refreshes {refreshes}.");
+                foreach (byte position in rocks)
+                    FailIf(session.Room.GetPackedStorageMetatile(position) != rom[0xcf00 + position] ||
+                        session.Room.GetTerrainInfo(PackedPosition(position)).Collision != rom[0xce00 + position],
+                        $"Bomb Flower queue {occupied} tick {tick} rock ${position:x2} differs.");
+            }
             WaitForText(0x2709);
             FailIf(session.Inventory.HasTreasure(TreasureId.BombFlower) || session.Inventory.HasTreasure(TreasureId.BombFlowerLowerHalf) ||
                 !session.Save.HasRoomFlag(1, 0x0a, 0x80) || !session.Save.HasGlobalFlag(0x0d),
                 "The delivered Bomb Flower must consume both halves and open the Autumn Temple before TX_2709.");
-            foreach (int x in new[] { 0x28, 0x38, 0x48 })
-                FailIf(session.Room.GetMetatile(new(x, 0x38)) != 0xe1, "The Bomb Flower missed a rock at the Autumn Temple entrance.");
+            foreach (byte position in rocks)
+                FailIf(session.Room.GetPackedStorageMetatile(position) != rom[0xcf00 + position] ||
+                    occupied == 0 && rom[0xcf00 + position] != 0xe1, "The Bomb Flower changed a rock after the write pass.");
             app.Step(150, Vector2.Zero);
             FailIf(!chief.Finished || !assistant.Finished || session.Memory.ReadField("wDisableScreenTransitions") != 0 ||
                 session.Memory.ReadField("wMenuDisabled") != 0, "Finishing the Autumn Temple event must remove both smelters and release Link.");

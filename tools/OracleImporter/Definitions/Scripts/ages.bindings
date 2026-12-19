@@ -7,7 +7,7 @@
 # animation selects interaction OAM and animation symbols by suffix, with an optional frame limit.
 # handler formatters read source names or ROM operands. @hexN and @decN read byte N from the opcode.
 # A tilde represents a space. A dash clears an inherited setting.
-on addobjectbyte,asm15,settileat,settilehere,setzspeed host=Native
+on addobjectbyte,asm15,settilehere,setzspeed host=Native
 on askforsecret,generatesecret,incstate,setsubstate,spawnitem host=NativeYield
 on checkpalettefadedone host=Gate handler=PaletteDone
 on createpuff host=NativeYield handler=CreatePuff
@@ -1013,8 +1013,6 @@ use scripts:oldManScript_generic
 table cutscenes/library_keyhole_commands
 use scripts:miscPuzzles_eyeglassLibraryOpeningScript
   at 0 host=NativeYield handler=KeyholeSignal
-  at 4 handler=OpenLeft
-  at 5 handler=OpenRight
 use scripts:miscPuzzles_justOpenedKeyDoor as=miscPuzzles_eyeglassLibraryOpeningScript
 
 table cutscenes/library_podium_commands
@@ -1172,7 +1170,6 @@ use scriptHelper:interaction6b_subid04Script take=21 line=entry
   at 2 host=Native handler=DisableScreenTransitions
   at 3 handler=LoadMoblins
   at 5 host=NativeYield handler=SpawnInitialPuff
-  at 7 handler=SetInitialGateTile
   at 18 host=NativeYield handler=PlayDisasterMusic
 use scriptHelper:interaction6b_subid04Script skip=22 take=48 label=program line=entry
   at 0 host=NativeBlock handler=WaitForLinkCollision

@@ -80,8 +80,6 @@ internal sealed class LibraryKeyholeEvent : RoomCutsceneCommandHost, IRoomEntryE
                 if ((Context.Entities.RuntimeState.ReadWramByte(AgesWramAddress.wTmpcfc0) & 1) == 0)
                     throw UnsupportedCommand("keyhole signal without cfc0 bit0");
                 break;
-            case "OpenLeft": Context.Rooms.TrySetTile(0x22,0xee); break;
-            case "OpenRight": Context.Rooms.TrySetTile(0x23,0xef); break;
             default: throw UnsupportedCommand($"Library keyhole handler '{handler}'");
         }
     }

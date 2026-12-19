@@ -12,6 +12,7 @@ internal static class CutsceneFieldShape
             "none" => value.Length == 0,
             "optional" => true,
             "required" => !string.IsNullOrWhiteSpace(value),
+            "hex-byte" => byte.TryParse(value, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out _),
             "hex" => int.TryParse(
                 value,
                 NumberStyles.AllowHexSpecifier,

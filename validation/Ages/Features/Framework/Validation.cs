@@ -455,7 +455,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSeasonsVasuCancellation, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsMasterDiverReward, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsBombFlowerPickupRom, requiresRom: true, usesAgesFixture: false);
-        RunIsolatedValidation(ValidateSeasonsBombFlowerDelivery, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsBombFlowerDelivery, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsBoxingRewardRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsBlainoEntranceRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsBlainoPunchesRom, requiresRom: true, usesAgesFixture: false);

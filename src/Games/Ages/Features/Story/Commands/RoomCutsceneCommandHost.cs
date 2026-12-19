@@ -10,6 +10,7 @@ internal abstract class RoomCutsceneCommandHost : CutsceneCommandHost
     private RoomEventResources? _resources;
     public abstract RoomEventContext Context { get; }
     public override OracleRandom ScriptRandom => Context.Entities.Random;
+    protected override (RoomSession Rooms, RoomEntityManager Entities) ScriptTileRoom => (Context.Rooms, Context.Entities);
     protected override (RoomEntityManager Entities, Player Link) ScriptRewardRoom => (Context.Entities, Context.Player);
     protected RoomEventResources EventResources => _resources ??= new(Context, this);
     private NativeScriptInputControl ScriptInput => EventResources.ScriptInput;

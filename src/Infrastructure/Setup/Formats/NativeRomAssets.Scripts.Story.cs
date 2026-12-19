@@ -145,7 +145,7 @@ internal sealed partial class NativeRomAssets
                 int moblins = Address(At("parseObjectData") / BankSize, Word(At("interaction6b_loadMoblinsAttackingMakuSprout") + 1));
                 int gate = At("interactionCode76@frame0And1_subid1"), end = At("interactionCode76@frame2And3");
                 Hex(sprout.Id, sprout.Sub, _rom[actor + 7], _rom[actor + 8], _rom[moblins + 1], _rom[moblins + 3],
-                    _rom[moblins + 4], _rom[moblins + 8], _rom[scene + 19], _rom[scene + 20], _rom[end + 1],
+                    _rom[moblins + 4], _rom[moblins + 8], _rom[gate + 2], _rom[end + 1],
                     _rom[gate + 1], _rom[gate + 5], _rom[end + 5], _rom[scene + 138], _rom[scene + 146], _rom[scene + 155],
                     1, 2, _rom[scene + 153], _rom[scene + 55], _rom[scene + 56]);
                 AddFields(jumpSpeed);

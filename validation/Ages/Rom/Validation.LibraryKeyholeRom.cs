@@ -10,6 +10,7 @@ public partial class ValidationRoot
         CompareLibraryKeyholeAllocationRom();
         int fixture = 0;
         foreach (int ownership in new[] { 1,0,2 })
+        foreach (int occupied in ownership == 1 ? new[] { 0, 30, 31 } : new[] { 0 })
         foreach (bool batch in RomHostSchedules(fixture++))
         {
             ReinitializeGameplayForValidation();
@@ -34,10 +35,15 @@ public partial class ValidationRoot
             rom[0xd240] = 1; rom[0xd241] = 0x90; rom[0xd242] = 0x13;
             rom[0xcc35] = rom[0xcc46] = (byte)_sound.ActiveMusic;
             var sounds = _sound.AttachPlayRequestAudit(); int update = 0;
+            var refreshes = new List<(byte Left, byte Right)>();
+            void Refresh() => refreshes.Add((_currentRoom.GetPackedStorageMetatile(0x22), _currentRoom.GetPackedStorageMetatile(0x23)));
             void Step(int count = 1,int angle = 0xff,int held = 0,int pressed = 0) =>
                 StepSomariaMotionRom(rom,count,batch,angle,held,pressed,afterUpdate:() =>
             {
-                string context = $"Library$1:$a5 ownership={ownership}, batch={batch}, update={++update}";
+                string context = $"Library$1:$a5 ownership={ownership}, queue={occupied}, batch={batch}, update={++update}";
+                rom.AdvanceTileGraphics();
+                FailIf(_rooms.PendingTileGraphics != ((rom[0xcce0] - rom[0xccdf]) & 31),
+                    $"{context}: changed tile queue differs.");
                 CompareKeyholeControlBytesRom(rom,context);
                 FailIf(allocation.Initialized != (rom[0xd244] != 0) || allocation.Finished || rom[0xd240] == 0,
                     context + ": placed controller state/lifetime differs.");
@@ -93,11 +99,34 @@ public partial class ValidationRoot
                 "Library key sprite must reach the source -$0dd0 apex with a $3c hold.");
             _dialogue.ShowMessage("Library pause.",120); rom[0xcba0] = 1;
             Step(3); _dialogue.Close(); rom[0xcba0] = 0;
+            // playSound yields immediately before the two $e7 commands at $0c:7866.
+            for (int wait = 0; rom.Word(0xd258) != 0x7866 && wait < 60; wait++) Step();
+            FailIf(rom.Word(0xd258) != 0x7866 || _rooms.PendingTileGraphics != 0, "Library did not reach the door writes.");
+            for (int i = 0; i < occupied; i++)
+            {
+                FailIf(!_rooms.TrySetTile(0x22, 0xb0), "Could not stage Library queue occupancy.");
+                rom.SetTile(0x22, 0xb0);
+            }
+            int initialTail = rom[0xcce0];
+            _entities.RoomTileChanged += Refresh;
+            try
+            {
+                Step();
+                int accepted = (rom[0xcce0] - initialTail) & 31;
+                FailIf(rom[0xd246] != 45 || accepted != Math.Min(2, 31 - occupied) || refreshes.Count != accepted ||
+                    accepted >= 1 && refreshes[0] != (0xee, 0xb1) ||
+                    accepted == 2 && refreshes[1] != (0xee, 0xef),
+                    $"Library queue {occupied} yielded counter {gate.Counter} and {refreshes.Count} refreshes.");
+                Step();
+                FailIf(refreshes.Count != accepted, "Library retried a rejected door write.");
+            }
+            finally { _entities.RoomTileChanged -= Refresh; }
             for (int wait = 0; gate.BlocksGameplay && wait < 130; wait++) Step();
             FailIf(gate.BlocksGameplay || _entities.Entities<OverworldKeyUseEffect>().Count != 0 || !_inventory.HasTreasure(0x46) ||
-                _currentRoom.GetMetatile(new(40,40)) != 0xee || _currentRoom.GetMetatile(new(56,40)) != 0xef ||
+                _currentRoom.GetMetatile(new(40,40)) != (occupied == 31 ? 0xb0 : 0xee) ||
+                _currentRoom.GetMetatile(new(56,40)) != (occupied >= 30 ? 0xb1 : 0xef) ||
                 _currentRoom.GetMetatile(new(72,56)) != 0xec || sounds.Requests.Count(cue => cue == SoundId.SndSolvePuzzle) != 1,
-                "Library script must open $22:$ee/$23:$ef, retain keyhole$34/key$46 and complete its shared tail once.");
+                "Library must retain accepted door writes, keyhole $34 and key $46 and complete its shared tail once.");
             Step(4); Step(4,0); Step(held:1,pressed:1);
             FailIf(!_player.IsAttacking,"Fresh Sword use must resume after Library enableinput.");
         }

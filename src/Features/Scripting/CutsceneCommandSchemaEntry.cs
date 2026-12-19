@@ -7,7 +7,7 @@ internal sealed class CutsceneCommandSchemaEntry
         new HashSet<string>(["none", "required", "optional"], StringComparer.Ordinal);
     private static readonly IReadOnlySet<string> ArgumentShapes =
         new HashSet<string>(
-            ["none", "hex", "decimal", "optional-decimal", "positive-decimal"],
+            ["none", "hex", "hex-byte", "decimal", "optional-decimal", "positive-decimal"],
             StringComparer.Ordinal);
     private static readonly IReadOnlySet<string> PayloadShapes =
         new HashSet<string>(

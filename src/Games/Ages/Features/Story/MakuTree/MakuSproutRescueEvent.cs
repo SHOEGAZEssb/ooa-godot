@@ -389,11 +389,6 @@ internal sealed class MakuSproutRescueEvent :
                 _context.Entities.Spawn<StationaryDebrisEffect>(new PuzzlePuffSpawn(
                     new Vector2(0x28, 0x58), SoundId.SndPoof));
                 break;
-            case "SetInitialGateTile":
-                _context.Rooms.CurrentRoom.SetPositionTileAndCollision(
-                    PackedCenter(_record.InitialGatePosition),
-                    (byte)_record.ClearTile, null, _context.AnimationTick());
-                break;
             case "PlayDisasterMusic":
                 _context.Sound.PlaySound(SoundId.MusDisaster);
                 break;

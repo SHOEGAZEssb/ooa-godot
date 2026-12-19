@@ -27,17 +27,19 @@ public sealed partial class ValidationRoot
                 for(int i=0;i<64;i++)memory.SetWramByte(0xd100+i,0);
                 memory.SetField("wLinkObjectIndex",0xd0);memory.SetField("wDisabledObjects",0);memory.SetField("wMenuDisabled",0);
                 memory.SetField("wDisableScreenTransitions",0);memory.SetField("wWarpsDisabled",0);memory.SetField("wDisableWarpTiles",0);
+                memory.SetField("wLinkForceState", 0); memory.SetField("wLinkStateParameter", 0);
                 CompanionRuntimeState.ForgetRemembered(memory);
                 rooms.SaveData.WriteField("wDimitriState",scripted?(byte)0:(byte)0x80);
                 if(game==OracleGame.Ages)rooms.SaveData.SetGlobalFlag(AgesGlobalFlag.SavedCompanionFromForest,false);
                 inventory.AssignAnimalCompanion(assigned?0x0c:0x0b);inventory.GiveTreasure(TreasureId.Flippers,0);
                 inventory.EquipA(0);inventory.EquipB(0);
                 player.WarpTo(position+new Vector2(0,24));player.Face(Vector2I.Up);player.ResetEnemyInvincibility();
-                entities.Spawn(new DimitriCompanionSpawn(position,2,rooms.ActiveGroup,room.Id));
                 var native=new BraceletRom(room,player.Position,0,-1,game:game);native.LoadSave(rooms.SaveData);
-                native[0xcc4f]=memory.ReadField("wLinkForceState");native[0xcc51]=memory.ReadField("wLinkStateParameter");
                 native[0xcc2d]=(byte)rooms.ActiveGroup;native.InitializeWalkingAnimation();
-                for(int i=0;i<64;i++)native[0xd100+i]=memory.ReadWramByte(0xd100+i);
+                // stage the idle slot independently before either game runs state zero.
+                native[0xd100] = 1; native[0xd101] = 0x0c;
+                native[0xd10b] = (byte)position.Y; native[0xd10d] = (byte)position.X;
+                entities.Spawn(new DimitriCompanionSpawn(position,2,rooms.ActiveGroup,room.Id));
                 var sounds=root._sound.AttachPlayRequestAudit();int updates=0,previousKeys=0;
                 void Step(int count=1,int keys=0)=>app.Step(count,keys==0x40?Vector2.Up:keys==0x80?Vector2.Down:Vector2.Zero,
                     MenuRomActions(keys),MenuRomActions(keys&~previousKeys),batched:batched,afterUpdate:()=>
@@ -58,8 +60,10 @@ public sealed partial class ValidationRoot
                     FailIf(memory.ReadField("wLinkForceState")!=native[0xcc4f] || memory.ReadField("wLinkStateParameter")!=native[0xcc51],
                         context+$": authoritative force-state request/parameter runtime${memory.ReadField("wLinkForceState"):x2}/${memory.ReadField("wLinkStateParameter"):x2}, native${native[0xcc4f]:x2}/${native[0xcc51]:x2}.");
                     FailIf(player.HealthQuarters!=native[game==OracleGame.Ages?0xc6aa:0xc6a2],context+": native Link health differs.");
-                    FailIf(memory.ReadField("wDisableWarpTiles") != native.ReadNativeByte(game == OracleGame.Ages ? 0xcc90 : 0xccaa),
-                        context + ": tile warp lock differs.");
+                    FailIf(memory.ReadField("wDisableWarpTiles") != native.ReadNativeByte(game == OracleGame.Ages ? 0xcc90 : 0xccaa) ||
+                        memory.ReadField("wWarpsDisabled") != native.ReadNativeByte(game == OracleGame.Ages ? 0xcc6e : 0xcc88) ||
+                        memory.ReadField("wDisableScreenTransitions") != native[0xcc91],
+                        context + ": warp or screen-transition lock differs.");
                     if (entities.Entities<DimitriCompanionRoomEntity>().SingleOrDefault() is {} visual)
                     {
                         if (player.CompanionRideActive)
@@ -131,6 +135,29 @@ public sealed partial class ValidationRoot
                 var remembered=CompanionRuntimeState.ReadRemembered(memory);
                 FailIf(remembered.Id!=native[0xcc24] || remembered.Y!=native[0xcc27] || remembered.X!=native[0xcc28],
                     $"{game}: live body dismount did not execute the native temporary/assigned companion rule.");
+                if (!scripted && !assigned)
+                {
+                    Step(12, 0x80);
+                    for (int i = 0; i < 48 && native[0xd104] != AnimalCompanionState.Mounting; i++) Step(1, 0x40);
+                    Step(4);
+                    FailIf(!player.CompanionJumpActive || native[0xd104] != AnimalCompanionState.Mounting ||
+                        memory.ReadField("wDisableWarpTiles") != 1 || memory.ReadField("wDisableScreenTransitions") != 0x81,
+                        $"{game} must enter the locked mounting arc before interruption.");
+                    // stage a grab during the jump. Seasons has no wDisallowMountingCompanion.
+                    player.BeginCarriedObjectPose();
+                    native[0xcc5a] = 1;
+                    Step();
+                    FailIf(native[0xd104] != AnimalCompanionState.WaitingForMount || !player.CompanionJumpActive ||
+                        memory.ReadField("wDisableWarpTiles") != 0 || memory.ReadField("wWarpsDisabled") != 0 ||
+                        memory.ReadField("wDisableScreenTransitions") != 0,
+                        $"{game} interrupted mount must release all locks before the jump lands.");
+                    player.EndCarriedObjectPose();
+                    native[0xcc5a] = 0;
+                    Step();
+                    for (int i = 0; i < 40 && player.CompanionJumpActive; i++) Step();
+                    FailIf(player.CompanionJumpActive || player.CompanionRideActive,
+                        $"{game} interrupted Dimitri mount did not land on foot.");
+                }
                 if(!scripted && assigned)
                 for(int repetition=0;repetition<2;repetition++)
                 {

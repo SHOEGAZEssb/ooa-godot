@@ -23,7 +23,7 @@ internal sealed class MakuSproutRescueDatabase
                 GeneratedTableKeySemantics.Ordered,
                 [
                     "group", "room", "sprout-id", "sprout-subid", "controller-y", "controller-x",
-                    "moblin-id", "moblin-y", "left-x", "right-x", "initial-gate-position",
+                    "moblin-id", "moblin-y", "left-x", "right-x",
                     "clear-tile", "gate-left", "gate-inner-left", "gate-inner-right", "gate-right",
                     "room-flag", "advice-flag", "saved-flag", "state-min", "state-max",
                     "map-text-low", "trigger-radius-y", "trigger-radius-x", "jump-speed-z",
@@ -37,10 +37,10 @@ internal sealed class MakuSproutRescueDatabase
             row.HexByte(8), row.HexByte(9), row.HexByte(10), row.HexByte(11),
             row.HexByte(12), row.HexByte(13), row.HexByte(14), row.HexByte(15),
             row.HexByte(16), row.HexByte(17), row.HexByte(18), row.HexByte(19),
-            row.HexByte(20), row.HexByte(21), row.HexByte(22), row.HexByte(23),
-            row.Decimal(24), row.HexByte(25), row.HexByte(26),
-            row.UnsignedDecimal(27), row.HexByte(28), row.UnsignedDecimal(29),
-            row.HexWord(30), row.Base64Utf8(31));
+            row.HexByte(20), row.HexByte(21), row.HexByte(22),
+            row.Decimal(23), row.HexByte(24), row.HexByte(25),
+            row.UnsignedDecimal(26), row.HexByte(27), row.UnsignedDecimal(28),
+            row.HexWord(29), row.Base64Utf8(30));
         Actors = LoadActors();
         Sprout = CutsceneCommandCatalog.Load(Root + "maku_sprout_rescue_sprout.tsv");
         Controller = CutsceneCommandCatalog.Load(Root + "maku_sprout_rescue_controller.tsv");
@@ -87,7 +87,7 @@ internal sealed class MakuSproutRescueDatabase
             { Group: 1, Room: 0x38, SproutId: 0x88, SproutSubId: 0,
               ControllerY: 0x40, ControllerX: 0x50, MoblinId: 0x96,
               MoblinY: 0x30, LeftX: 0x68, RightX: 0x38,
-              InitialGatePosition: 0x52, ClearTile: 0xf9,
+              ClearTile: 0xf9,
               GateLeft: 0x73, GateInnerLeft: 0x74,
               GateInnerRight: 0x75, GateRight: 0x76,
               RoomFlag: 0x80, AdviceFlag: 0x3f, SavedFlag: 0x12,
@@ -113,7 +113,7 @@ internal sealed class MakuSproutRescueDatabase
     }
 }
 
-internal readonly record struct MakuSproutRescueDatabaseEventRecord(int Group, int Room, int SproutId, int SproutSubId, int ControllerY, int ControllerX, int MoblinId, int MoblinY, int LeftX, int RightX, int InitialGatePosition, int ClearTile, int GateLeft, int GateInnerLeft, int GateInnerRight, int GateRight, int RoomFlag, int AdviceFlag, int SavedFlag, int StateMin, int StateMax, int MapTextLow, int TriggerRadiusY, int TriggerRadiusX, int JumpSpeedZ, int JumpGravity, int JumpSound, int GateCounter, int ShakeCounter, int FinalTextPosition, int PostTextId, string PostText);
+internal readonly record struct MakuSproutRescueDatabaseEventRecord(int Group, int Room, int SproutId, int SproutSubId, int ControllerY, int ControllerX, int MoblinId, int MoblinY, int LeftX, int RightX, int ClearTile, int GateLeft, int GateInnerLeft, int GateInnerRight, int GateRight, int RoomFlag, int AdviceFlag, int SavedFlag, int StateMin, int StateMax, int MapTextLow, int TriggerRadiusY, int TriggerRadiusX, int JumpSpeedZ, int JumpGravity, int JumpSound, int GateCounter, int ShakeCounter, int FinalTextPosition, int PostTextId, string PostText);
 
 internal readonly record struct MakuSproutRescueDatabaseActorRecord(string Actor, int Id, int SubId, int Y, int X, string SpriteName, int TileBase, int Palette, string UpAnimation, string RightAnimation, string DownAnimation, string LeftAnimation)
 {
