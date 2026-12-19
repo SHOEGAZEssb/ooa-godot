@@ -67,7 +67,8 @@ internal static partial class NativeIndexCompiler
                 ? new[] { "roomsInAltWorldTable", "checkTilesetOverride@checkJabuFlooded@jabuBitset", "room0595", "room0543" }
                 : new[] { "mapMenu_drawJewelLocations@jewelLocations", "itemDrop_magnetGlovePullSpeed",
                     "subrosiaDropSet", "table_67f0", "gfx_key_orechunk", "objectOscillateZ_body@zOffsets",
-                    "screenFlashingData@data1" })
+                    "screenFlashingData@data1", "specialWarp_subidD", "specialWarp_subidC@fadeoutTransition",
+                    "interactionCode9b@state1" })
                 Bind(name);
             foreach (char suffix in "0123456789ABCEF") Bind("warpTransition" + suffix);
             foreach (string name in new[] { "tileTypesTable", "hazardCollisionTable", "itemPassableTilesTable",

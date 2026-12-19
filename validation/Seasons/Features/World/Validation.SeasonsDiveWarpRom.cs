@@ -12,6 +12,25 @@ public sealed partial class ValidationRoot
         CompareSeasonsDive(session, app, batched, new(0x68, 0x5f));
     });
 
+    private static void CheckSeasonsInteractionWarp(SeasonsGameplaySession s, BraceletRom rom, string context)
+    {
+        Warp warp = SomariaPrivate<Warp>(s.Transitions, "_pendingWarp");
+        FailIf(!s.Transitions.IsTransitioning || warp.DestinationIsIndex || !warp.DirectFadeOut,
+            $"{context} expected a direct fade to a room, got {warp}.");
+        const int warpDestVariables = 0xcc63;
+        int[] request = [
+            0x80 | (warp.PreserveDestinationSeason ? 0x40 : 0) | warp.DestinationGroup,
+            warp.DestinationRoom, (warp.DestinationParameter << 4) | warp.DestinationTransition,
+            warp.DestinationPosition, 3
+        ];
+        for (int i = 0; i < request.Length; i++)
+        {
+            int expected = rom.ReadNativeByte(warpDestVariables + i);
+            FailIf(request[i] != expected,
+                $"{context} ${warpDestVariables + i:x4} = ${request[i]:x2}, ROM ${expected:x2}.");
+        }
+    }
+
     private static void CompareSeasonsDive(SeasonsGameplaySession s, ApplicationValidationFixture app, bool batched, Vector2 start)
     {
         s.LoadRoom(0x6e, 0);
@@ -46,9 +65,7 @@ public sealed partial class ValidationRoot
             FailIf(!s.Link.TopDownDiving || s.Transitions.IsTransitioning, $"Expected dive outside $1f:$0d at {s.Link.Position}.");
             for (int i = 0; i < 16 && !s.Transitions.IsTransitioning; i++) Step(1, 0x80);
         }
-        FailIf(!s.Transitions.IsTransitioning || rom.ReadNativeByte(0xcc63) != 0x85 ||
-            rom.ReadNativeByte(0xcc64) != 0x12 || rom.ReadNativeByte(0xcc65) != 5 || rom.ReadNativeByte(0xcc66) != 0x29,
-            $"Seasons $1f:$0d did not dive at {s.Link.Position} to $5:12/$29, swimming ${rom[0xcc5d]:x2}.");
+        CheckSeasonsInteractionWarp(s, rom, $"Seasons $1f:$0d dive at {s.Link.Position} update {update}");
         FailIf(sounds.Requests.Contains(SoundId.SndEnterCave) || rom.Sounds.Contains(SoundId.SndEnterCave),
             "$1f:$0d bypasses the cave-entry sound.");
         rom.ApplyRequestedWarp();

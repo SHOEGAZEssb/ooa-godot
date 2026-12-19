@@ -17,11 +17,12 @@ internal sealed class SeasonsMoblinHouse : NativeNpcRoomEntity, ISeasonsPaletteU
     private readonly SeasonsTalkNpcDatabase _data;
     private readonly OracleRoomData _room;
     private readonly NativeObjectInstruction _source;
+    private readonly Action<byte, byte> _setTile;
     private OracleRuntimeState Memory => _session.Memory;
     private bool Interior => _source.Id == MoblinHouseInterior;
 
     internal SeasonsMoblinHouse(SeasonsGameplaySession session, SeasonsTalkNpcDatabase data, OracleRoomData room,
-        NativeObjectInstruction source)
+        NativeObjectInstruction source, Action<byte, byte> setTile)
         : base(data.CreateUninitializedActor(source, room, session.World.SpritePalettes), session.Memory, session.Link,
             index => data.Animation(source.Id, index), data.Text)
     {
@@ -29,6 +30,7 @@ internal sealed class SeasonsMoblinHouse : NativeNpcRoomEntity, ISeasonsPaletteU
         _data = data;
         _room = room;
         _source = source;
+        _setTile = setTile;
         Npc.SetScriptVisible(false);
         Npc.SetBlocksLink(false);
     }
@@ -121,7 +123,7 @@ internal sealed class SeasonsMoblinHouse : NativeNpcRoomEntity, ISeasonsPaletteU
         if (rows[i] == 0xff) return true;
         WriteByte(Index, ReadByte(Index) + 1);
         var source = _source with { Id = MoblinHouseExplosion, SubId = 0, Var03 = rows[i + 1], Y = rows[i + 2], X = rows[i + 3] };
-        if (_session.Entities.TryAllocateInteraction(() => new Blast(_session, _data, _room, source)) is not null)
+        if (_session.Entities.TryAllocateInteraction(() => new Blast(_session, _data, _room, source, _setTile)) is not null)
         {
             _session.Sound.PlaySound(SoundId.SndExplosion);
             _session.Entities.BeginScreenShake(8);
@@ -184,9 +186,7 @@ internal sealed class SeasonsMoblinHouse : NativeNpcRoomEntity, ISeasonsPaletteU
         {
             if (Memory.ReadField(Departures) != 3) return;
             Memory.SetField("wMenuDisabled", 3);
-            _session.Transitions.RequestNativeFadeOutWarp(new(_room.Group, _room.Id, _room.GetPackedPosition(_session.Link.Position),
-                0, WarpSourceTransition.LeaveScreen, 0, ExteriorRoom, 0x55, 0, WarpDestinationTransition.Invisible,
-                DirectFadeOut: true, NativeSource: _source.Source));
+            _session.Transitions.RequestNativeFadeOutWarp(SeasonsInteractionWarps.Create(_source, _room, _session.Link.Position));
             Delete();
             return;
         }
@@ -252,7 +252,7 @@ internal sealed class SeasonsMoblinHouse : NativeNpcRoomEntity, ISeasonsPaletteU
     }
 
     private sealed class Blast(SeasonsGameplaySession session, SeasonsTalkNpcDatabase data, OracleRoomData room,
-        NativeObjectInstruction source)
+        NativeObjectInstruction source, Action<byte, byte> setTile)
         : NativeNpcRoomEntity(data.Create(source, room, session.World.SpritePalettes), session.Memory, session.Link,
             index => data.Animation(source.Id, index), data.Text)
     {
@@ -282,7 +282,7 @@ internal sealed class SeasonsMoblinHouse : NativeNpcRoomEntity, ISeasonsPaletteU
             for (int row = 1; row < source.Var03; row++) offset += 1 + tiles[offset] * 2;
             int count = tiles[offset++];
             for (int tile = 0; tile < count; tile++)
-                if (session.Rooms.TrySetTile(tiles[offset++], tiles[offset++])) session.Entities.OnRoomTileChanged();
+                setTile(tiles[offset++], tiles[offset++]);
             int angle = (session.Random.Next().Value & 3) + 2;
             var speeds = data.NativeTable("house-speeds");
             // $9a:$00 loads BC=$fe80 for objectSetSpeedZ. That routine replaces H with D,
@@ -291,7 +291,7 @@ internal sealed class SeasonsMoblinHouse : NativeNpcRoomEntity, ISeasonsPaletteU
             while (true)
             {
                 var debris = session.Entities.TryAllocateInteraction(() =>
-                    new Blast(session, data, room, source with { SubId = 1, Var03 = 0, X = 0, Y = 0 }));
+                    new Blast(session, data, room, source with { SubId = 1, Var03 = 0, X = 0, Y = 0 }, setTile));
                 if (debris is null) return;
                 debris.WriteByte(0x49, angle);
                 debris.WriteByte(0x50, speeds[session.Random.Next().Value & 3]);

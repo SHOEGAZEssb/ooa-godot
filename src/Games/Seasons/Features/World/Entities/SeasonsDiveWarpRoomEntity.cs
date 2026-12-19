@@ -6,7 +6,7 @@ internal sealed class SeasonsDiveWarpRoomEntity(OracleRuntimeState memory, Oracl
     IFixedRoomEntity, IRoomEntityLifetime, IScreenTransitionPreloadRoomEntity
 {
     internal const int SubId = 0x0d;
-    private const int RadiusPixels = 2, DestinationGroup = 5, DestinationRoom = 0x12, DestinationTile = 0x29;
+    private const int RadiusPixels = 2;
     private NativeInteractionState _state = null!;
     public bool Finished { get; private set; }
     public bool NativeInitializationPending => !Finished && _state[0x44] == 0;
@@ -44,9 +44,7 @@ internal sealed class SeasonsDiveWarpRoomEntity(OracleRuntimeState memory, Oracl
         if (!frame.Player.CanTriggerDiveWarp) return;
         Vector2 radius = new(_state[0x67], _state[0x66]);
         if (!Player.EnemyCollisionOverlaps(frame.Player.Position, new Rect2(_state.Position - radius, radius * 2))) return;
-        requestWarp(new(room.Group, room.Id, room.GetPackedPosition(_state.Position), 0, WarpSourceTransition.FadeOut,
-            DestinationGroup, DestinationRoom, DestinationTile, 0, WarpDestinationTransition.Fall,
-            DirectFadeOut: true, NativeSource: source.Source));
+        requestWarp(SeasonsInteractionWarps.Create(source, room, _state.Position));
         Finished = true;
     }
 }

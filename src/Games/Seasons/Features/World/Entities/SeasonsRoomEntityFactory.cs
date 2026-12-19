@@ -478,7 +478,8 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
             static (factory, row, room) => new SeasonsHouseMoblin(factory.Session, factory.TalkNpcs, room, row),
         { Id: SeasonsInteractionId.MoblinHouseExplosion, SubId: 2 } or
         { Id: SeasonsInteractionId.MoblinHouseInterior, SubId: 0 } =>
-            static (factory, row, room) => new SeasonsMoblinHouse(factory.Session, factory.TalkNpcs, room, row),
+            static (factory, row, room) => new SeasonsMoblinHouse(factory.Session, factory.TalkNpcs, room, row,
+                (position, tile) => factory._common.SetPuzzleTile(room, position, tile)),
         { Id: SeasonsInteractionId.MoblinKeepScenes, SubId: 0 } =>
             static (factory, row, room) => new SeasonsMoblinKeepEntrance(factory.Session, factory.TalkNpcs, room, row),
         { Id: SeasonsInteractionId.ZeldaKidnappedRoom, SubId: 0 } =>

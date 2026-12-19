@@ -47,6 +47,7 @@ internal sealed partial class NativeRomAssets
             index++;
         }
         Table("objects/warp_destinations", rows.ToString());
+        if (!_ages) ReadSeasonsInteractionWarps();
 
         string[] names = ["Standing", "SetRespawn", "FadeOut", "Walk", "Instant", "Fall",
             _ages ? "TimeWarp" : "Trampoline", "HollyFall", "Subrosia", "Hole", "KeepFacing", "SlowFall",
@@ -64,6 +65,26 @@ internal sealed partial class NativeRomAssets
         Table("metadata/warp_handlers", rows.ToString());
         ReadTileProperties("warpTileTable", "warpTiles", "warp_tiles", "parameter");
         ReadTileProperties("facingDirAfterWarpTable", "facingDirAfterWarp", "warp_facing", "direction");
+    }
+
+    private void ReadSeasonsInteractionWarps()
+    {
+        const string dive = "specialWarp_subidD", fade = "specialWarp_subidC@fadeoutTransition";
+        const string trap = "interactionCode9b@state1";
+        const string path = "object_code/seasons/interactions/";
+        // both handlers write four immediate bytes to wWarpDestVariables in order.
+        // $1f:$0d jumps to subid C for wWarpTransition2, $9b:$00 writes it inline.
+        var rows = new StringBuilder("# id\tsubid\tdest-group\tdest-room\ttransition\tposition\twarp-transition-2\tsource\n");
+        Append(0x1f, 0x0d, dive, 0x1a, Operand(fade, 1), $"{path}specialWarp.s:{dive};{fade}");
+        Append(0x9b, 0, trap, 0x15, Operand(trap, 0x21), $"{path}9b.s:{trap}");
+        Table("objects/interaction_warps", rows.ToString());
+
+        void Append(int id, int subId, string label, int firstOperand, int request, string source)
+        {
+            // ld (hl),n / inc l and ld a,n / ldi (hl),a both span three bytes.
+            int Field(int index) => Operand(label, firstOperand + 3 * index);
+            rows.Append($"{id:x2}\t{subId:x2}\t{Field(0):x2}\t{Field(1):x2}\t{Field(2):x2}\t{Field(3):x2}\t{request:x2}\t{source}\n");
+        }
     }
 
     private string[] CollisionModes => _ages ? ["overworld", "indoors", "dungeons", "sidescrolling", "underwater", "five"]

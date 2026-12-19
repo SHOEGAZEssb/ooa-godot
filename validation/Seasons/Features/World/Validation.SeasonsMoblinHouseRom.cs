@@ -208,8 +208,7 @@ public sealed partial class ValidationRoot
             s.Dialogue.Close();
             rom.SetNativeByte(0xcba0, 0);
             while (!s.Transitions.IsTransitioning && update < frames) Step(1, 0);
-            FailIf(!s.Transitions.IsTransitioning || rom.ReadNativeByte(0xcc64) != 0x6f || rom.ReadNativeByte(0xcc65) != 0x0f,
-                $"The guards did not leave through the invisible warp at {update}, departures={rom[0xcfd1]}.");
+            CheckSeasonsInteractionWarp(s, rom, $"Seasons $9b:$00 trap update {update}, departures={rom[0xcfd1]}");
             app.Step(345, Vector2.Zero, batched: batched);
             FailIf(s.RoomId != 0x6f || s.Inventory.HealthQuarters != 0,
                 $"After trap {s.Rooms.ActiveGroup}:{s.RoomId:x2} health={s.Inventory.HealthQuarters}, armed={s.Memory.ReadField("wcdd7")}, Link={s.Link.Position}, ID={s.Memory.ReadWramByte(0xd001)}, phase={s.Memory.ReadWramByte(0xd245)}, timer={s.Memory.ReadWramByte(0xd270)}.");
