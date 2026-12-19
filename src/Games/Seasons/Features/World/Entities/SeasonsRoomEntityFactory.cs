@@ -484,6 +484,9 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
         { Id: InteractionId.CompanionTutorial, SubId: 0x03 } =>
             static (factory, row, room) => factory.CreateCompanionTutorial(row, room,
                 SpecialObjectId.Dimitri, CompanionTutorialCompletion.CompanionAboveInWater),
+        { Id: InteractionId.CompanionTutorial, SubId: 0x05 } =>
+            static (factory, row, room) => factory.CreateCompanionTutorial(row, room,
+                SpecialObjectId.Moosh, CompanionTutorialCompletion.RetireAfterEntryCheck),
         { Id: SeasonsInteractionId.Troy, SubId: 0 } =>
             static (factory, row, room) => new SeasonsTroyRoomEntity(factory.Session, factory.TalkNpcs, row, room, factory._common),
         { Id: SeasonsInteractionId.LinkedMasterDiver, SubId: 0 } =>

@@ -14,7 +14,7 @@
 | Inventory | R | P | M | D | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Interaction IDs `$00-$e7` | 71 | 78 | 76 | 7 | 232 |
-| Expanded placed interaction contexts | 483 | 4 | 548 | 0 | 1035 |
+| Expanded placed interaction contexts | 485 | 4 | 546 | 0 | 1035 |
 
 | Source placement inventory | Count |
 | --- | ---: |
@@ -239,7 +239,7 @@
 | `$cd` | [linkedMasterDiver](../../external/oracles-disasm/object_code/seasons/interactions/linkedMasterDiver.s) | `$00-$02` | — | — | 0 | P | House `$00` handles the secret, stairs and reward. Cave timer `$01` and fake Star Ore `$02` remain unsupported. |
 | `$ce` | [businessScrub](../../external/oracles-disasm/object_code/common/interactions/businessScrub.s) | `$00, $03, $06, $09-$0a` | — | — | 1 | P | Dungeon bomb merchant `$09` |
 | `$cf` | [cf](../../external/oracles-disasm/object_code/common/interactions/cf.s) | — | — | — | 1 | M | — |
-| `$d0` | [companionTutorial](../../external/oracles-disasm/object_code/common/interactions/companionTutorial.s) | `$00-$06` | — | — | 0 | P | Ricky’s hole and cliff tutorials `$00-$01` and Dimitri’s waterfall tutorial `$03`. Missing `$02` and `$04-$06`. |
+| `$d0` | [companionTutorial](../../external/oracles-disasm/object_code/common/interactions/companionTutorial.s) | `$00-$06` | — | — | 0 | P | Ricky’s hole and cliff tutorials `$00-$01`, Dimitri’s waterfall tutorial `$03` and Moosh’s stomp tutorial `$05`. Missing `$02`, `$04` and `$06`. |
 | `$d1` | [gameCompleteDialog](../../external/oracles-disasm/object_code/common/interactions/gameCompleteDialog.s) | — | — | — | 1 | M | — |
 | `$d2` | [titlescreenClouds](../../external/oracles-disasm/object_code/common/interactions/titlescreenClouds.s) | — | — | — | 1 | R | Pre-title tree clouds |
 | `$d3` | [introBird](../../external/oracles-disasm/object_code/common/interactions/introBird.s) | — | — | — | 1 | R | Pre-title birds |
@@ -289,7 +289,7 @@
 | `0:25` | [R] `$e1:$00/v$00` portalSpawner |
 | `0:26` | [M] `$dc:$0e/v$00` miscPuzzles |
 | `0:27` | [M] `$dc:$0e/v$00` miscPuzzles |
-| `0:2a` | [M] `$d0:$05/v$00` companionTutorial |
+| `0:2a` | [R] `$d0:$05/v$00` companionTutorial |
 | `0:2b` | [R] `$9c:$00/v$00` springBloomFlower |
 | `0:2d` | [R] `$6b:$0a/v$00` miscellaneous1 |
 | `0:2e` | [R] `$1f:$02/v$00` specialWarp<br>[R] `$1f:$03/v$00` specialWarp |
@@ -361,7 +361,7 @@
 | `0:be` | [M] `$5e:$00/v$00` quicksand<br>[M] `$c7:$bc/v$00` createObjectAtEachTileindex |
 | `0:bf` | [M] `$4d:$00/v$00` pirateSkull |
 | `0:c0` | [R] `$b6:$0c/v$00` gashaSpot |
-| `0:c2` | [M] `$d0:$02/v$00` companionTutorial<br>[M] `$d0:$05/v$00` companionTutorial |
+| `0:c2` | [M] `$d0:$02/v$00` companionTutorial<br>[R] `$d0:$05/v$00` companionTutorial |
 | `0:c5` | [R] `$3c:$80/v$00` miscNpcs<br>[R] `$3e:$10/v$00` miscBoyNpcs |
 | `0:c6` | [R] `$9c:$00/v$00` springBloomFlower<br>[R] `$3e:$20/v$00` miscBoyNpcs<br>[R] `$2d:$80/v$00` miscNpcs<br>[R] `$2d:$86/v$00` miscNpcs<br>[R] `$37:$81/v$00` miscNpcs<br>[R] `$80:$02/v$00` fickleOldMan<br>[R] `$9d:$05/v$00` impa<br>[R] `$2a:$0b/v$00` bird |
 | `0:c8` | [R] `$b6:$0f/v$00` gashaSpot |
@@ -839,6 +839,7 @@
 | Scope | Verification status |
 | --- | --- |
 | `$0:$1d`, `$0:$3d`, `$0:$4d`, `$4:$f4` and `$4:$f5` | `ValidateSeasonsUnderwaterPassagesRom` stages Flippers and water positions, then compares dive input, slot deletion, all five warp bytes, the fade and swimming in group `$7`. At `$7:$e1` it compares the upward exit timing and checks that the port reloads `$0:$4d` with the entrance armed. The unbound `$22:$03` in `$1d` shifts the port’s dive slot. Destination enemies `$2c` remain unbound. |
+| `$0:$2a` and `$0:$c2` | `ValidateSeasonsMooshStompTutorialRom` stages mounted Moosh and compares marker deletion, `TX_2217` glyphs and voice, charged stomp completion and repeat entry against the ROM. It checks refusal on foot and with mounted Ricky in `$2a`. The unbound `$d0:$02` shifts the port’s marker slot in `$c2`. |
 | `$0:$2e` and `$0:$5a` | `ValidateWaterfallWarpsRom` stages mounted Dimitri and compares all three entrances, fades, cave exits and the forced scroll to `$0:$3e`. It checks on-foot refusal against both ROMs and stages a waterfall tile in Ages for the forced scroll. |
 | `$5:$bc` | `ValidateMasterDiverPuzzleRom` stages floor approaches for statue pushes and compares sword probes against both ROMs. Seasons covers incomplete spins, four distinct hits, clinks, puff allocation and refusal, control release and re-entry with the reward flag clear or staged. The stair write notifies the room once on acceptance and never when the tile queue is full. |
 | `$0:$4b` | `ValidateSharedMoblinFlagRom` compares flag pixels, timing, priority and the destruction check against both ROMs. Seasons also covers palette header `$57` and scrolling between `$4b` and `$4c`. |

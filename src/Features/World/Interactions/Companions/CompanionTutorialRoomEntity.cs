@@ -82,12 +82,12 @@ internal sealed partial class CompanionTutorialRoomEntity : Node2D,
 
     private void InitializeTutorial(Player player)
     {
-        // interactionCoded0 state 1 advances before checking w1Companion.
-        // Only the one-shot dismount variants $02/$05 delete without one.
+        // interactionCoded0 deletes $02/$05 even without a companion. The
+        // companion action owns the flag for these tutorials.
+        bool retire = _record.Completion == CompanionTutorialCompletion.RetireAfterEntryCheck;
         if (!CompanionRuntimeState.AnyActive(_runtime))
         {
-            if (_record.SubId is 0x02 or 0x05)
-                Finished = true;
+            Finished = retire;
             return;
         }
 
@@ -111,8 +111,7 @@ internal sealed partial class CompanionTutorialRoomEntity : Node2D,
             _showText(_record.TextId, _record.Message, player.Position);
         }
 
-        if (_record.SubId is 0x02 or 0x05)
-            Finished = true;
+        Finished = retire;
     }
 
     private void UpdateCompletion(Player player)
