@@ -36,7 +36,11 @@ internal sealed partial class DekuScrubEnemy : CoveredEnemyCharacter
         _createCover = createCover;
         _initialCollision = (collisionMode & ObjectCollisionFlags.Enabled) != 0;
         TextId = TextGroup | text;
-        InitializeCovered(record, room, position);
+        var covers = EnemyCoverData.For(record.AssetRoot);
+        var bush = covers[record.SubId];
+        // bushOrRock.s @checkDisableDestruction overrides only the collision mode.
+        InitializeCovered(record, room, position,
+            new(record.SubId, bush.Tile, covers.RockMode, bush.Debris, covers.ScrubAllowsGrab), positionedOam: true);
         Visible = false;
         ZIndex = ObjectDrawPriority.FixedLowPriorityZIndex;
     }

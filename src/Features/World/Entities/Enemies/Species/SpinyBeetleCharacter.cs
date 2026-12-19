@@ -38,7 +38,10 @@ internal partial class SpinyBeetleCharacter : CoveredEnemyCharacter
         OracleRandom random,
         Func<SpinyBeetleCharacter, bool> createCover)
     {
-        InitializeCovered(record, room, position);
+        var covers = EnemyCoverData.For(record.AssetRoot);
+        var cover = covers[record.SubId];
+        InitializeCovered(record, room, position,
+            new(record.SubId, cover.Tile, cover.Mode, cover.Debris, covers.BeetleAllowsGrab), positionedOam: false);
         _room = room;
         _random = random;
         _movement = new EnemyTerrainMovement(this, room);

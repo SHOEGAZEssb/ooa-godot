@@ -20,8 +20,10 @@ internal sealed partial class SpinyBeetleCoverCharacter : EnemyCharacter, ISwitc
     internal int ZFixed { get; set; }
     private int _hookSubstate, _hookZ, _hookSpeedZ;
     internal override bool InitializationPending => !_initialized;
-    internal bool Rock => Parent.Record.SubId >= 2 || Parent is DekuScrubEnemy;
-    internal bool Grabbable => Parent is SpinyBeetleCharacter && _initialized && !_detached && !_held && !IsDead;
+    internal EnemyCoverSettings Settings { get; }
+    internal int RawDamage { get; }
+    internal bool RockCollision { get; }
+    internal bool Grabbable => Settings.AllowsGrab && _initialized && !_detached && !_held && !IsDead;
     internal bool Held => _held;
     internal bool Thrown => _thrown;
     internal Vector2I ThrowDirection => _motion.Direction;
@@ -30,18 +32,20 @@ internal sealed partial class SpinyBeetleCoverCharacter : EnemyCharacter, ISwitc
     internal override bool CollisionEnabled => _initialized && !IsDead && Health > 0 &&
         !_detached && !_burnCollisionDisabled && !SwitchHookHeld && !NativeHitPending;
 
-    internal SpinyBeetleCoverCharacter(CoveredEnemyCharacter parent, OracleRandom random,
+    internal SpinyBeetleCoverCharacter(CoveredEnemyCharacter parent, EnemyCoverSettings settings, OracleRandom random,
         OracleRoomData room, BraceletDatabaseRecord bracelet, BombRecord throwing,
         System.Action<Rect2,int,int,int> applyThrownHit)
     {
         AssetRoot = room.AssetRoot;
+        Settings = settings;
+        var covers = EnemyCoverData.For(AssetRoot);
+        RockCollision = settings.Mode == covers.RockMode;
+        RawDamage = covers.Stats.RawDamage;
         Parent = parent; _random = random;
         _texture = parent.CoverTexture; _room = room; _bracelet = bracelet; _throwing = throwing;
         _applyThrownHit = applyThrownHit; _motion = new(parent.Position.Floor());
-        // $58 and $1b share extraEnemyData $0a. The scrub itself uses $3b.
-        var stats = EnemyDefinitionDatabase.For(AssetRoot).Get(EnemyId.SpinyBeetle, parent.Record.SubId);
         InitializeEnemy(parent.Position.Floor(), EnemyCharacterConfiguration.FromImported(
-            stats with { Id = EnemyId.BushOrRock }));
+            covers.Stats with { SubId = settings.SubId }));
         Visible = false;
     }
 
@@ -116,7 +120,7 @@ internal sealed partial class SpinyBeetleCoverCharacter : EnemyCharacter, ISwitc
 
     internal bool BreakCover(Vector2 _, int damage)
     {
-        if (!CollisionEnabled || Rock || InvincibilityCounter != 0) return false;
+        if (!CollisionEnabled || RockCollision || InvincibilityCounter != 0) return false;
         Health = System.Math.Max(0, Health - damage);
         InvincibilityCounter = CommonEnemyBehavior.Shared.EnemySwordDamageProfiles[3].First;
         DeferNativeHitStatus(); return true;
@@ -130,7 +134,12 @@ internal sealed partial class SpinyBeetleCoverCharacter : EnemyCharacter, ISwitc
     private void Destroy(ICollection<RoomEntitySpawn> spawns)
     {
         if (!_detached && GodotObject.IsInstanceValid(Parent) && !Parent.IsDead) Detach();
-        if (Parent.Record.SubId >= 2) spawns.Add(new RockDebrisSpawn(Position)); else spawns.Add(new GrassDebrisSpawn(Position));
+        spawns.Add(Settings.Debris switch
+        {
+            InteractionId.GrassDebris => new GrassDebrisSpawn(Position),
+            InteractionId.RockDebris => new RockDebrisSpawn(Position),
+            _ => throw new NotSupportedException($"ENEMY $58:${Settings.SubId:x2} debris ${Settings.Debris:x2}.")
+        });
         Finish();
     }
     private void Detach()

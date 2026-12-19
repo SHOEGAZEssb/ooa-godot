@@ -9,12 +9,12 @@ internal sealed class SpinyBeetleCoverRoomEntity : CombatEnemyRoomEntityAdapter<
 {
     private Action<INativeBraceletRoomEntity>? _publishGrabbable;
     private readonly Func<bool> _freePart;
-    public bool MeleeReportsContact => !Entity.Rock;
+    public bool MeleeReportsContact => !Entity.RockCollision;
     public bool PersistsAcrossScroll => Entity.Held;
     public void EnterRoom(OracleRoomData room) => Entity.EnterRoom(room);
     public override bool FreezesDuringSeedBurn => false;
     public override int DimitriCollisionType => EnemyId.BushOrRock;
-    public override int DimitriCollisionMode => Entity.Parent.CoverData.Mode;
+    public override int DimitriCollisionMode => Entity.Settings.Mode;
 
     public ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns) =>
         PrepareForScreenTransition(null, spawns);
@@ -32,8 +32,8 @@ internal sealed class SpinyBeetleCoverRoomEntity : CombatEnemyRoomEntityAdapter<
                 (_, _) => { }), false, 0,
             completedOutcome: () => RoomEnemyOutcome.SilentDeletion(decrementsRoomCount: false),
             soundRequested: sound,
-            source: new EnemyCombatSourceDescriptor(actor.AssetRoot, EnemyId.BushOrRock, actor.Parent.Record.SubId,
-                actor.Parent.CoverData.Mode, EnemyCombatSourceDescriptor.Uncounted, 0,
+            source: new EnemyCombatSourceDescriptor(actor.AssetRoot, EnemyId.BushOrRock, actor.Settings.SubId,
+                actor.Settings.Mode, EnemyCombatSourceDescriptor.Uncounted, 0,
                 "object_code/common/enemies/bushOrRock.s:enemyCode58")),
             collisionZ: () => actor.ZHigh) { _freePart = freePart; }
     public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
@@ -47,12 +47,12 @@ internal sealed class SpinyBeetleCoverRoomEntity : CombatEnemyRoomEntityAdapter<
     public bool TryUseBracelet(Player player, Vector2I direction) => Entity.UseBracelet(player, direction);
     public override bool ApplySwordHit(Rect2 bounds,Vector2 origin,int damage,EnemyKnockbackStrength strength,ICollection<RoomEntitySpawn> spawns)
     {
-        if (Entity.Rock) return !GaleCaught && !Entity.NativeHitPending &&
+        if (Entity.RockCollision) return !GaleCaught && !Entity.NativeHitPending &&
             WeaponCollisionEffect(ItemCollisionType.L1Sword, bounds) is not null;
         return base.ApplySwordHit(bounds,origin,damage,strength,spawns);
     }
     public bool ApplySomariaBlockCollision(SomariaBlock block,ICollection<RoomEntitySpawn> spawns) =>
-        ApplySomariaBlockCollision(block,Entity.Parent.Record.RawDamage,Entity.NativeHitPending,spawns);
+        ApplySomariaBlockCollision(block,Entity.RawDamage,Entity.NativeHitPending,spawns);
     public int BurnTargetId => DimitriCollisionType;
     public int BurnZFixed { get => Entity.ZFixed; set => Entity.ZFixed = value; }
     public override void ReleaseBurn() => Entity.ReleaseBurn();
@@ -69,7 +69,7 @@ internal sealed class SpinyBeetleCoverRoomEntity : CombatEnemyRoomEntityAdapter<
                 if (_freePart()) spawns.Add(new BurningEnemySpawn(this));
                 break;
             case CollisionEffect.SwordNoKnockback: Entity.BreakCover(origin,-unchecked((sbyte)seed.Damage)); break;
-            default: throw new NotSupportedException($"bushOrRock.s: ENEMY$58:${Entity.Parent.Record.SubId:x2} seed effect${effect:x2}.");
+            default: throw new NotSupportedException($"bushOrRock.s: ENEMY$58:${Entity.Settings.SubId:x2} seed effect${effect:x2}.");
         }
         return new(true,seed.SeedItem==ItemId.MysterySeed?SeedHitResult.ActivateRandomSeed:SeedHitResult.Activate,effect==CollisionEffect.Effect20);
     }

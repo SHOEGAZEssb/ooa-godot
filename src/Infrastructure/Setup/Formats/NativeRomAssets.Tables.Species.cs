@@ -159,11 +159,17 @@ internal sealed partial class NativeRomAssets
         Values("object_code/common/enemies/stalfos.s:state-operands", B(0xf8), B(0xe7), B(0x52), (short)Word(start + 0x7a), B(0x90), B(0x88), B(0x146));
         Table("metadata/stalfos_behavior", rows.ToString());
 
-        rows.Clear().Append("# subid\tmode\ttile\tsource\n");
+        rows.Clear().Append("# subid\tmode\ttile\tdebris\tsource\n");
         const string covers = "enemyCode58@collisionAndTileData";
+        const string debris = "enemyCode58@debrisTypes";
         for (int i = 0; i < 4; i++)
-            rows.Append($"{i:x2}\t{Operand(covers, i * 2):x2}\t{Operand(covers, i * 2 + 1):x2}\t{EnemySource}bushOrRock.s:{covers}+{i * 2:x2}\n");
+            rows.Append($"{i:x2}\t{Operand(covers, i * 2):x2}\t{Operand(covers, i * 2 + 1):x2}\t{Operand(debris, i):x2}\t{EnemySource}bushOrRock.s:{covers}+{i * 2:x2};{debris}+{i:x2}\n");
         Table("metadata/spiny_beetle_covers", rows.ToString());
+        const string disable = "enemyCode58@checkDisableDestruction";
+        const string beetleInit = "enemyCode1b@state_uninitialized", scrubInit = "dekuScrub_state_uninitialized";
+        Record("enemy_cover_operands", "# rock-mode\tbeetle-var03\tscrub-var03\tsource\n",
+            $"{EnemySource}bushOrRock.s:{disable}+0f;spinyBeetle.s:{beetleInit}+26;dekuScrub.s:{scrubInit}+19",
+            Operand(disable, 0x0f), Operand(beetleInit, 0x26), Operand(scrubInit, 0x19));
 
         rows.Clear().Append("# field\tvalue\tsource\n");
         start = _symbols["enemyCode14"];

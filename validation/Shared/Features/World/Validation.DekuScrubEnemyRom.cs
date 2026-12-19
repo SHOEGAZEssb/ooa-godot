@@ -109,14 +109,15 @@ public sealed partial class ValidationRoot
         FailIf(scrub is null || scrub.Position != new Vector2(x, y) || scrub.TextId != 0x4503 ||
             !scrub.InitializationPending || entities.RoomEnemyCount != 0 || rom[parent + 1] != id || rom[parent + 3] != 3,
             $"{context}: expected uncounted op $09 with var03 $03, ROM {rom[parent+1]:x2}:{rom[parent+3]:x2}.");
-        int update = 0, shots = 0;
+        int update = 0, shots = 0, cuts = 0;
+        var grabs = SomariaPrivate<List<INativeBraceletRoomEntity>>(entities, "_grabbableObjects");
         var sounds = new List<int>();
         entities.SoundRequested += sounds.Add;
         void Compare()
         {
             update++;
             rom.ClearSounds();
-            rom.UpdateCombatFrame(entities.FrameCounter, 1);
+            rom.UpdateCombatFrame(entities.FrameCounter, 1, interactions: true);
             string at = $"{context} update {update}";
             FailIf((int)scrub!.State != rom[parent + 4] || scrub.Counter != rom[parent + 6] ||
                 scrub.HitsLeft != rom[parent + 0x30] || scrub.Visible != ((rom[parent + 0x1a] & 0x80) != 0) ||
@@ -131,8 +132,19 @@ public sealed partial class ValidationRoot
                 CompareObjectPixels(game, rom, graphics, scrub.CurrentAnimationTexture, scrub.Animation.CurrentOffset, parent, at, 0);
             FailIf((cover is null) != (rom[bush] == 0) || cover is not null &&
                 (rom[bush + 1] != 0x58 || cover.ZHigh != (sbyte)rom[bush + 15] ||
-                 cover.Grabbable || cover.Parent.CoverData.Mode != rom[bush + 0x25]),
-                $"{at}: bush Z {cover?.ZHigh}/{(sbyte)rom[bush+15]}, mode {cover?.Parent.CoverData.Mode}/{rom[bush+0x25]}.");
+                 !cover.RockCollision || cover.Settings.Mode != rom[bush + 0x25] || rom[bush + 0x25] != (ages ? 0x52 : 0x4f) ||
+                 cover.Grabbable || (rom[parent + 3] & 0x80) != 0),
+                $"{at}: bush Z {cover?.ZHigh}/{(sbyte)rom[bush+15]}, mode {cover?.Settings.Mode}/{rom[bush+0x25]}, grab {cover?.Grabbable}.");
+            FailIf(grabs.OfType<SpinyBeetleCoverRoomEntity>().Any() || rom.ReadNativeByte(ages ? 0xcc75 : 0xcc8f) == 0xd1,
+                $"{at}: $58 entered the Bracelet buffer.");
+            // the collision override must leave the bush's INTERAC_GRASSDEBRIS selection intact.
+            var debris = entities.Entities<GrassDebrisEffect>().SingleOrDefault();
+            bool nativeGrass = rom[0xd240] != 0 && rom[0xd241] == 0;
+            if (sounds.Contains(0x6d)) cuts++;
+            FailIf((debris != null) != nativeGrass || debris != null &&
+                (debris.InteractionId != 0 || debris.Position != new Vector2(rom[0xd24d], rom[0xd24b])) ||
+                sounds.Contains(0x6d) != rom.Sounds.Contains(0x6d),
+                $"{at}: grass debris {debris?.Position}, ROM $d240=${rom[0xd240]:x2}:${rom[0xd241]:x2}, cut cues {cuts}.");
             var native = Enumerable.Range(0, 16).Select(i => 0xd0c0 + i * 256)
                 .Where(p => rom[p] != 0 && rom[p + 1] == 0x1e).ToArray();
             var parts = entities.Entities<DekuScrubProjectile>();
@@ -182,8 +194,8 @@ public sealed partial class ValidationRoot
             $"{context}: state zero must make the tile solid, preserve text and leave both enemies uncounted.");
         app.Step(220, Vector2.Zero, ["attack"], [], batched, Compare);
         entities.SoundRequested -= sounds.Add;
-        FailIf(shots != 2 || scrub!.State != DekuScrubState.Talking,
-            $"{context}: expected surrender after two reflections, saw {shots} shots, {scrub!.State} with {scrub.HitsLeft} remaining.");
+        FailIf(shots != 2 || cuts != 1 || scrub!.State != DekuScrubState.Talking,
+            $"{context}: expected surrender after two reflections, saw {shots} shots, {cuts} grass cuts, {scrub!.State} with {scrub.HitsLeft} remaining.");
         void Approach(int frames, int keys)
         {
             string[] press = keys == 1 ? ["attack"] : [];

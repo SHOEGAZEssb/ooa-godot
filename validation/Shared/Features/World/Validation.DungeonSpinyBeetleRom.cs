@@ -99,7 +99,7 @@ public sealed partial class ValidationRoot
                 FailIf(cover == null || owner < 0 || owner >= count || cover.Parent != parents[owner] ||
                     rom[address + 2] != 1 || cover.InitializationPending || !cover.Visible ||
                     rom[address + 0x1d] != mappings[bush * 8] || cover.Parent.CoverTextureHash != pixels ||
-                    cover.Parent.CoverData.Mode != rom[address + 0x25] || cover.Health != rom[address + 0x29] ||
+                    cover.RockCollision || cover.Settings.Mode != rom[address + 0x25] || cover.Health != rom[address + 0x29] ||
                     cover.Held != (rom[address + 4] == 2) ||
                     cover.Position.Floor() != new Vector2(rom[address + 13], rom[address + 11]) ||
                     cover.ZHigh != unchecked((sbyte)rom[address + 15]),

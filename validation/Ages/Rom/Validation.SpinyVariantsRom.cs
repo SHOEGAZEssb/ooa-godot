@@ -15,7 +15,7 @@ public sealed partial class ValidationRoot
             var row=data.GetRoomObjects(group,room).First(r=>r.Id==0x1b&&r.SubId==subid);
             var actor=new SpinyBeetleCharacter();
             actor.Initialize(data.ImportedEnemy(0x1b,subid),_currentRoom,new(row.X,row.Y),_random,
-                parent=>_entities.TryAllocateEnemy(_=>new SpinyBeetleCoverRoomEntity(new(parent,_random,_currentRoom,
+                parent=>_entities.TryAllocateEnemy(_=>new SpinyBeetleCoverRoomEntity(new(parent,parent.CoverData,_random,_currentRoom,
                     new BraceletDatabase(AgesGameContent.AssetRoot).Data,new BombDatabase(AgesGameContent.AssetRoot).Data,_entities.ApplyThrownObjectHit),_sound.PlaySound,()=>_entities.PartSlotAvailable)) is not null);
             var adapter=new SpinyBeetleRoomEntity(actor,data.EnemyHandlers.ResolveHandler(row).CombatSource(row,0),_sound.PlaySound);
             _entities.EnemySlots.Bind(adapter,0);_entities.AddEntity(adapter);
@@ -107,7 +107,7 @@ public sealed partial class ValidationRoot
         var sourceRow=database.GetRoomObjects(1,0x70).Single(row=>row.Id==0x1b);
         var pending=new SpinyBeetleCharacter();
         pending.Initialize(database.ImportedEnemy(0x1b,0),_currentRoom,new(sourceRow.X,sourceRow.Y),_random,
-            parent=>_entities.TryAllocateEnemy(_=>new SpinyBeetleCoverRoomEntity(new(parent,_random,_currentRoom,
+            parent=>_entities.TryAllocateEnemy(_=>new SpinyBeetleCoverRoomEntity(new(parent,parent.CoverData,_random,_currentRoom,
                 new BraceletDatabase(AgesGameContent.AssetRoot).Data,new BombDatabase(AgesGameContent.AssetRoot).Data,_entities.ApplyThrownObjectHit),_sound.PlaySound,()=>_entities.PartSlotAvailable)) is not null);
         var pendingAdapter=new SpinyBeetleRoomEntity(pending,database.EnemyHandlers.ResolveHandler(sourceRow).CombatSource(sourceRow,0),_sound.PlaySound);
         _entities.EnemySlots.Bind(pendingAdapter,0);_entities.AddEntity(pendingAdapter);

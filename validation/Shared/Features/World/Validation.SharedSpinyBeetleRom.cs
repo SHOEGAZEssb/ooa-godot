@@ -11,18 +11,18 @@ public sealed partial class ValidationRoot
     private void ValidateSpinyRockRevealRom()
     {
         foreach (var game in new[] { OracleGame.Seasons, OracleGame.Ages })
-        foreach (int frozen in new[] { 0, 2 })
-            WithGameplayCheckpoint(game, (root, batched) => CheckRockReveal(root, game, batched, frozen));
+        foreach (var (frozen, destroy) in new[] { (0, false), (2, false), (0, true) })
+            WithGameplayCheckpoint(game, (root, batched) => CheckRockReveal(root, game, batched, frozen, destroy));
     }
 
-    private static void CheckRockReveal(FrontendValidationRoot root, OracleGame game, bool batched, int frozen)
+    private static void CheckRockReveal(FrontendValidationRoot root, OracleGame game, bool batched, int frozen, bool destroy)
     {
         const int parent = 0xd080, rock = 0xd180, type = 0x24, radius = 0x26, health = 0x29, hit = 0x2a;
         const byte disableEnemies = 0x04;
         bool ages = game == OracleGame.Ages;
         int roomId = ages ? 0x2c : 0x62;
         Vector2 point = ages ? new(88, 72) : new(40, 56);
-        string context = $"{game} $0:${roomId:x2} ENEMY $1b:$03, frozen={frozen}, batch={batched}";
+        string context = $"{game} $0:${roomId:x2} ENEMY $1b:$03, frozen={frozen}, destroy={destroy}, batch={batched}";
         var session = root._gameplaySession!;
         var rooms = session.Rooms;
         var entities = session.Entities;
@@ -55,6 +55,28 @@ public sealed partial class ValidationRoot
             rom[parent + 1] != 0x1b || rom[rock + 1] != 0x58 || rom[parent + 0x19] != rock >> 8 ||
             adapter.DimitriCollisionType != EnemyId.Beamos || rom[parent + type] != (ObjectCollisionFlags.Enabled | EnemyId.Beamos),
             $"{context}: expected the protected parent before its rock.");
+        if (destroy)
+        {
+            // stage ENEMYSTATUS_NO_HEALTH on the attached rock to isolate $58's debris dispatch.
+            var cover = entities.Entities<SpinyBeetleCoverCharacter>().Single();
+            cover.Health = rom[rock + health] = 0;
+            // Ages 0:2c already occupies $d240 with the $b6:$01 Gasha spot.
+            int slot = ages ? 3 : 2;
+            int effect = 0xd040 + (slot << 8);
+            var sounds = root._sound.AttachPlayRequestAudit();
+            rom.ClearSounds();
+            app.Step(2, Vector2.Zero, batched: batched, afterUpdate: () =>
+            {
+                rom.UpdateCombatFrame(entities.FrameCounter, 0, interactions: true);
+                var debris = entities.InteractionSlots.At(slot)?.PresentationNode as RockDebrisEffect;
+                FailIf(rom[rock] != 0 || !cover.IsDead || beetle.CoverProtects || rom[parent + 0x19] != 0 ||
+                    debris == null || rom[effect] == 0 || rom[effect + 1] != 0x06 ||
+                    debris.Position != new Vector2(rom[effect + 13], rom[effect + 11]) ||
+                    sounds.RequestsFor(0xa5) != 1 || rom.Sounds.Count(id => id == 0xa5) != 1,
+                    $"{context}: expected $06 debris and one $a5 cue, got {debris?.Position}, ROM ${effect:x4}=${rom[effect]:x2}:${rom[effect + 1]:x2}.");
+            });
+            return;
+        }
         Step(1, lift: true);
         FailIf(!link.IsCarryingObject || !beetle.ParentVisible || beetle.CoverProtects ||
             rom[rock + 4] != 2 || rom[parent + 0x19] != 0 || (rom[parent + 0x1a] & 0x80) == 0,
@@ -176,9 +198,12 @@ public sealed partial class ValidationRoot
                 rom[child + 0x17] != parent >> 8 || rom[parent + 0x19] != child >> 8 ||
                 cover.InitializationPending || rom[child + 4] != 8 || cover.Visible != ((rom[child + 0x1a] & 128) != 0) ||
                 cover.Position != Position(child) || cover.ZHigh != unchecked((sbyte)rom[child + 15]) ||
-                cover.Health != rom[child + 0x29] || beetle.CoverData.Mode != rom[child + 0x25],
+                cover.Health != rom[child + 0x29] || cover.Settings.Mode != rom[child + 0x25] ||
+                cover.Grabbable != ((rom[parent + 3] & 0x80) != 0) || cover.RockCollision != ages ||
+                cover.Settings.Debris != (ages ? 0x06 : 0x00),
                 $"{at}: cover state {rom[child + 4]}, XY {cover.Position}/{Position(child)}, " +
-                $"Z {cover.ZHigh}/{unchecked((sbyte)rom[child + 15])}, mode {beetle.CoverData.Mode:x2}/{rom[child + 0x25]:x2}.");
+                $"Z {cover.ZHigh}/{unchecked((sbyte)rom[child + 15])}, mode {cover.Settings.Mode:x2}/{rom[child + 0x25]:x2}, " +
+                $"grab {cover.Grabbable}, debris ${cover.Settings.Debris:x2}.");
             if (tick == 1)
             {
                 byte tile = ages ? (byte)0xc0 : (byte)0xc4;

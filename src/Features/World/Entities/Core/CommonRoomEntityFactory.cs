@@ -1012,7 +1012,7 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
 
     private SpinyBeetleCoverCharacter? CreateCover(CoveredEnemyCharacter parent, OracleRoomData room) =>
         owner.TryAllocateEnemy(_ => new SpinyBeetleCoverRoomEntity(
-            new SpinyBeetleCoverCharacter(parent, owner.Random, room, (_bracelet ??= new(AssetRoot)).Data,
+            new SpinyBeetleCoverCharacter(parent, parent.CoverData, owner.Random, room, (_bracelet ??= new(AssetRoot)).Data,
                 (_bomb ??= new(AssetRoot)).Data, owner.ApplyThrownObjectHit),
             owner.OnSoundRequested, () => owner.PartSlotAvailable))?.PresentationNode as SpinyBeetleCoverCharacter;
 
