@@ -198,6 +198,7 @@ internal static partial class NativeIndexCompiler
             AnimationSet(Interaction(0x89), 9, 8);
             AnimationSet(Interaction(0x8a), 13);
             AnimationSet(Interaction(0x8b), 13);
+            AnimationSet(Interaction(0x8c), 2);
             AnimationSet(Interaction(0x8d), 5);
             AnimationSet(Interaction(0x8e), 3);
             AnimationSet(Interaction(0x93), 3);
@@ -303,6 +304,7 @@ internal static partial class NativeIndexCompiler
             ActorSet(0x89, 1);
             ActorSet(0x8a, 1);
             ActorSet(0x8b, 1);
+            ActorSet(0x8c, 1);
             ActorSet(0x8d, 1);
             ActorSet(0x8e, 3);
             ActorSet(0x93, 1);

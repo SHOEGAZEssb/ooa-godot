@@ -13,8 +13,8 @@
 
 | Inventory | R | P | M | D | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Interaction IDs `$00-$e7` | 71 | 78 | 76 | 7 | 232 |
-| Expanded placed interaction contexts | 485 | 4 | 546 | 0 | 1035 |
+| Interaction IDs `$00-$e7` | 72 | 78 | 75 | 7 | 232 |
+| Expanded placed interaction contexts | 487 | 4 | 544 | 0 | 1035 |
 
 | Source placement inventory | Count |
 | --- | ---: |
@@ -171,7 +171,7 @@
 | `$89` | [vasu](../../external/oracles-disasm/object_code/common/interactions/vasu.s) | `$00-$01, $06` | — | — | 0 | P | Tutorial, appraisal, ring list/box, rewards, Red Snake secrets and Blue Snake timeout; cable transfer and fortune missing |
 | `$8a` | [sunkenCityNpcs](../../external/oracles-disasm/object_code/seasons/interactions/sunkenCityNpcs.s) | `$00-$04` | — | — | 1 | R | Sunken-stage flooded-house dialogue |
 | `$8b` | [sunkenCityNpcs](../../external/oracles-disasm/object_code/seasons/interactions/sunkenCityNpcs.s) | `$00-$04` | — | — | 2 | R | Sunken-stage wife dialogue and Moblin Keep relocation |
-| `$8c` | [flyingRooster](../../external/oracles-disasm/object_code/seasons/interactions/flyingRooster.s) | `$00-$01` | — | — | 1 | M | — |
+| `$8c` | [flyingRooster](../../external/oracles-disasm/object_code/seasons/interactions/flyingRooster.s) | `$00-$01` | — | — | 1 | R | Bracelet pickup, flight, landing, return and the `$80` fall helper. |
 | `$8d` | [sunkenCityNpcs](../../external/oracles-disasm/object_code/seasons/interactions/sunkenCityNpcs.s) | `$00-$03` | — | — | 1 | R | Master Diver plaque exchange and Flippers reward |
 | `$8e` | [8e](../../external/oracles-disasm/object_code/seasons/interactions/8e.s) | — | — | — | 1 | R | Fickle-girl wand |
 | `$8f` | [oldManWithJewel](../../external/oracles-disasm/object_code/seasons/interactions/oldManWithJewel.s) | `$00` | — | — | 0 | M | — |
@@ -272,7 +272,7 @@
 | `0:01` | [M] `$6b:$10/v$00` miscellaneous1 |
 | `0:03` | [M] `$88:$01/v$00` 88 |
 | `0:08` | [M] `$52:$00/v$00` biggoron |
-| `0:0c` | [M] `$8c:$00/v$00` flyingRooster |
+| `0:0c` | [R] `$8c:$00/v$00` flyingRooster |
 | `0:0d` | [M] `$6b:$03/v$00` miscellaneous1 |
 | `0:0f` | [M] `$6b:$21/v$00` miscellaneous1 |
 | `0:11` | [R] `$9c:$00/v$00` springBloomFlower |
@@ -282,7 +282,7 @@
 | `0:1a` | [M] `$6b:$05/v$00` miscellaneous1<br>[M] `$d0:$06/v$00` companionTutorial |
 | `0:1d` | [M] `$22:$03/v$00` makuCutscenes<br>[R] `$1f:$0a/v$00` specialWarp |
 | `0:1e` | [R] `$e1:$00/v$00` portalSpawner |
-| `0:1f` | [R] `$b6:$00/v$00` gashaSpot<br>[M] `$8c:$01/v$00` flyingRooster |
+| `0:1f` | [R] `$b6:$00/v$00` gashaSpot<br>[R] `$8c:$01/v$00` flyingRooster |
 | `0:22` | [R] `$b6:$01/v$00` gashaSpot |
 | `0:23` | [M] `$6b:$12/v$00` miscellaneous1 |
 | `0:24` | [M] `$dc:$0e/v$00` miscPuzzles |
@@ -838,6 +838,7 @@
 
 | Scope | Verification status |
 | --- | --- |
+| `$0:$0c` and `$0:$1f` | `ValidateSeasonsFlyingRoosterRom` stages the Bracelet and approach positions. It compares pickup, A/B flaps, sprite pixels, sound requests, success, failure, return and full interaction slots against Seasons. The port scrolls into `$0:$1c` while the ROM stages the destination and scroll phases for the fall helper. `ValidateScriptedFallRom` compares the fall and landing on staged floors in both games. |
 | `$0:$1d`, `$0:$3d`, `$0:$4d`, `$4:$f4` and `$4:$f5` | `ValidateSeasonsUnderwaterPassagesRom` stages Flippers and water positions, then compares dive input, slot deletion, all five warp bytes, the fade and swimming in group `$7`. At `$7:$e1` it compares the upward exit timing and checks that the port reloads `$0:$4d` with the entrance armed. The unbound `$22:$03` in `$1d` shifts the port’s dive slot. Destination enemies `$2c` remain unbound. |
 | `$0:$2a` and `$0:$c2` | `ValidateSeasonsMooshStompTutorialRom` stages mounted Moosh and compares marker deletion, `TX_2217` glyphs and voice, charged stomp completion and repeat entry against the ROM. It checks refusal on foot and with mounted Ricky in `$2a`. The unbound `$d0:$02` shifts the port’s marker slot in `$c2`. |
 | `$0:$2e` and `$0:$5a` | `ValidateWaterfallWarpsRom` stages mounted Dimitri and compares all three entrances, fades, cave exits and the forced scroll to `$0:$3e`. It checks on-foot refusal against both ROMs and stages a waterfall tile in Ages for the forced scroll. |

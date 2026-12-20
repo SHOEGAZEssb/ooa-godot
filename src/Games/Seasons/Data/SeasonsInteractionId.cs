@@ -30,6 +30,7 @@ internal static class SeasonsInteractionId
     internal const byte SunkenCityBullies = 0x76;
     internal const byte SubrosianShop = 0x81;
     internal const byte MakuTree = 0x87;
+    internal const byte FlyingRooster = 0x8c;
     internal const byte JewelHelper = 0x90;
     internal const byte KingMoblin = 0x95;
     internal const byte Moblin = 0x96;

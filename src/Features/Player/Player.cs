@@ -1745,6 +1745,8 @@ public partial class Player : Node2D
 			// linkUpdateInAir's @notInAir branch adopts negative object Z.
 			// An item may leave that Z behind after clearing its parent in
 			// the preceding post pass; swimming must not bypass gravity.
+			// @notInAir replaces the entire byte, including a forced scroll's bit 7.
+			_inventory.RuntimeState.SetField("wLinkInAir", FallingAirState);
 			_cutsceneDrawZFixed = 0;
 			_topDownAirborne = true;
 			UpdateTopDownAirMovement(delta, input, movementAllowed: !IsUsingItem, movementStart);

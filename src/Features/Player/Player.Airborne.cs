@@ -278,6 +278,15 @@ public partial class Player
 		}
 	}
 
+	private const byte FallingAirState = 2;
+
+	private void ClearScriptedFall()
+	{
+		ScriptedAirShadowEnabled = null;
+		if (_inventory.RuntimeState.ReadField("wLinkInAir") == FallingAirState)
+			_inventory.RuntimeState.SetField("wLinkInAir", 0);
+	}
+
 	private ActiveTerrainInfo? AdvanceTopDownAirUpdate()
 	{
 		TopDownAirParameters parameters =
@@ -298,6 +307,7 @@ public partial class Player
 			_topDownReducedGravity ? parameters.ReducedGravity : parameters.Gravity))
 		{
 			_topDownAirborne = false;
+			ClearScriptedFall();
 			_capeJumpEligible = false;
 			_topDownReducedGravity = false;
 			ClearCapeParents();
@@ -404,6 +414,7 @@ public partial class Player
 
 	private void ClearTopDownAirState()
 	{
+		ClearScriptedFall();
 		_topDownAirIgnoresWalls = false;
 		_topDownAirLandingTarget = null;
 		_capeJumpEligible = false;

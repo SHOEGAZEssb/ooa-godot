@@ -415,6 +415,8 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
     // layout-only rooms admit exactly these interactions before allocating a native slot.
     private static NavigationInteraction? BindNavigationInteraction(NativeObjectInstruction source, int group) => source switch
     {
+        { Id: SeasonsInteractionId.FlyingRooster, SubId: 0 or 1 } =>
+            static (factory, row, room) => new SeasonsFlyingRooster(factory.Session, factory.TalkNpcs, row, room),
         { Id: SeasonsInteractionId.ShipAndFlag, SubId: MoblinFlagSubId } =>
             static (factory, row, room) => factory.CreateMoblinFlag(row, room),
         { Id: InteractionId.Shopkeeper, SubId: 0 } =>
@@ -659,6 +661,8 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
             int address=((0xd0+slot)<<8)|0x40;
             if(memory.ReadWramByte(address)==0)continue;
             int id=memory.ReadWramByte(address+1),subid=memory.ReadWramByte(address+2);
+            if (id == SeasonsInteractionId.FlyingRooster && (subid == 0x80 || memory.ReadWramByte(address + 4) >= 2))
+                throw new NotSupportedException($"flyingRooster.s: INTERAC $8c:${subid:x2} slot ${slot:x2} cannot reconstruct an active flight.");
             if (id is InteractionId.BipinBlossomFamilySpawner or InteractionId.Bipin or InteractionId.Blossom or InteractionId.Child)
                 throw new NotSupportedException($"bipinBlossomFamilySpawner.s: INTERAC${id:x2}:${subid:x2} slot${slot:x2} family script and movement cursors cannot be reconstructed.");
             if (id is InteractionId.Shopkeeper or InteractionId.ShopItem)

@@ -92,12 +92,15 @@ public partial class Player
 		: SpringLaunchActive ? TopDownAirZ
 		: _activeTransformation != 0 ? unchecked((sbyte)ObjectZHigh) : _cutsceneDrawZFixed / 256.0f);
 
+	// an interaction can change Link.zh and visible bit 6 while Link is frozen.
+	internal bool? ScriptedAirShadowEnabled { get; set; }
+	internal bool AirShadowDrawn => (ScriptedAirShadowEnabled ?? _topDownAirborne) && (_world.FrameCounter & 1) != 0;
+
 	public override void _Draw()
 	{
 		if (_world is null) return;
 		_electricShockMaterial?.SetShaderParameter("damage_palette", DamagePaletteActive);
-		if (LedgeShadowDrawn ||
-			_topDownAirborne && (_world.FrameCounter & 1) != 0)
+		if (LedgeShadowDrawn || AirShadowDrawn)
 			DrawTexture(_terrainShadowTexture, _terrainShadowOffset);
 
 		foreach (PlayerGroundDrawPass pass in GroundDrawOrder)
@@ -408,7 +411,7 @@ public partial class Player
 		// platform; they are not gated by the walk animation.
 		if (!Visible || _minecartRideControlled || _companionRideControlled ||
 			_world.ScreenScrolling || _world.SideScrolling ||
-			!IsGroundedForFloorButton)
+			ScriptedAirShadowEnabled.HasValue || !IsGroundedForFloorButton)
 		{
 			return null;
 		}

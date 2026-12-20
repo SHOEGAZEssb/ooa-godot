@@ -5,6 +5,8 @@ npcs/native_tables mr-write-torch 2 miscNpcs.s:mrWrite_spawnLightableTorch
 npcs/native_tables companion-tutorial-texts 14 companionTutorial.s:interactionCoded0@tutorialTextToShow
 npcs/native_tables companion-tutorial-flags 7 companionTutorial.s:interactionCoded0@flagNumbers
 npcs/native_tables spring-flower-poses 16 table_5d08
+npcs/native_tables rooster-destinations 4 flyingRooster.s:interactionCode8c@subidData
+npcs/native_tables rooster-angles 2 flyingRooster.s:interactionCode8c@angles
 npcs/native_tables companion-presets 24 interactionCode5f@presetCompanionData
 npcs/native_tables bullies-before 6 sunkenCityBullies.s:table_7489
 npcs/native_tables bullies-after 6 sunkenCityBullies.s:table_748f

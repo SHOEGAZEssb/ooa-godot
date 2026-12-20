@@ -464,6 +464,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSeasonsVasuCancellation, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsMasterDiverReward, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsBombFlowerPickupRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsFlyingRoosterRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsBombFlowerDelivery, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsBoxingRewardRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsBlainoEntranceRom, requiresRom: true, usesAgesFixture: false);
@@ -889,6 +890,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateRoomRootAdmissionRom, requiresRom: true);
         RunIsolatedValidation(ValidateSharedMapleAdmissionRom, requiresRom: true);
         RunIsolatedValidation(ValidateSharedWalkingAnimationRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateScriptedFallRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedLinkAnimationRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedParentAnimationRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedParentButtonsRom, requiresRom: true, usesAgesFixture: false);
