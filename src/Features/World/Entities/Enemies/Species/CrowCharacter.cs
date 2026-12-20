@@ -11,8 +11,7 @@ public partial class CrowCharacter : EnemyCharacter, ITerrainShadowSource
     internal override bool InitializationPending => !_initialized;
 
     int? ITerrainShadowSource.TerrainShadowZHigh => Z;
-    private CrowBehaviorProfile? _behaviorSourceCache;
-    private CrowBehaviorProfile _behavior => _behaviorSourceCache ??= EnemyBehaviorTables.For(AssetRoot).Crow;
+    private static CrowBehaviorProfile Behavior => CommonEnemyMotion.Shared.Crow;
     private OracleRandom _random = null!;
     private Vector2 _precisePosition;
     private CrowState _state;
@@ -117,7 +116,7 @@ public partial class CrowCharacter : EnemyCharacter, ITerrainShadowSource
                 if (!WithinUnsignedApproachRange(linkPosition))
                     return;
                 _state = CrowState.Rising;
-                _counter1 = _behavior.RisingFrames;
+                _counter1 = Behavior.RisingFrames;
                 return;
 
             case CrowState.Rising:
@@ -163,35 +162,36 @@ public partial class CrowCharacter : EnemyCharacter, ITerrainShadowSource
     // Hidden crows retain their slot and RNG state between repeated attacks.
     private void UpdateOffscreen(Vector2 linkPosition)
     {
-        var data = EnemyBehaviorTables.For(AssetRoot);
-        var state = data.OffscreenCrowState;
+        var flight = CommonEnemyMotion.Shared.OffscreenCrow;
         switch (_state)
         {
             case CrowState.Offscreen:
                 int active = _activeCrows();
-                if (active >= state[0].Value) return;
+                if (active >= flight.AttackLimit) return;
                 _state = CrowState.SpawnDelay;
-                _counter1 = state[active == 0 ? 1 : 2].Value;
+                _counter1 = active == 0 ? flight.FirstDelayFrames : flight.SecondDelayFrames;
                 return;
             case CrowState.SpawnDelay:
                 if (--_counter1 != 0) return;
-                int quadrant = (linkPosition.Y >= state[8].Value / 2 ? 8 : 0) +
-                    (linkPosition.X >= (_behavior.ScreenRight - 8) / 2 ? 4 : 0);
-                var positions = data.OffscreenCrowSpawns;
-                _precisePosition = new Vector2(positions[quadrant + 1].Value, positions[quadrant].Value) +
+                const int spawnRowBytes = 4;
+                int quadrant = (linkPosition.Y >= flight.QuadrantY ? 2 : 0) +
+                    (linkPosition.X >= flight.QuadrantX ? 1 : 0);
+                int row = quadrant * spawnRowBytes;
+                var positions = flight.Spawns;
+                _precisePosition = new Vector2(positions[row + 1].Value, positions[row].Value) +
                     _precisePosition - _precisePosition.Floor();
                 Position = _precisePosition.Floor();
-                _targetPosition = new(positions[quadrant + 3].Value, positions[quadrant + 2].Value);
+                _targetPosition = new(positions[row + 3].Value, positions[row + 2].Value);
                 _angle = OracleObjectMovement.Shared.RelativeAngle(Position, linkPosition);
                 _state = CrowState.Entering;
-                _collisionEnabled = true; _speed = state[5].Value; _z = state[7].Value;
+                _collisionEnabled = true; _speed = flight.EntrySpeedRaw; _z = flight.FlightZ;
                 SetDirectionalAnimation(flight: true); Visible = true;
                 return;
             case CrowState.Entering:
                 if ((((int)Position.X - (int)_targetPosition.X + 1) & 255) < 2 &&
                     (((int)Position.Y - (int)_targetPosition.Y + 1) & 255) < 2)
                 {
-                    _state = CrowState.Hovering; _counter1 = state[3].Value;
+                    _state = CrowState.Hovering; _counter1 = flight.HoverFrames;
                     _angle = OracleObjectMovement.Shared.RelativeAngle(Position, linkPosition);
                     SetDirectionalAnimation(flight: true);
                 }
@@ -205,17 +205,17 @@ public partial class CrowCharacter : EnemyCharacter, ITerrainShadowSource
             case CrowState.Hovering:
                 if (--_counter1 == 0)
                 {
-                    _counter1 = state[4].Value; _counter2 = 0;
+                    _counter1 = flight.RetargetFrames; _counter2 = 0;
                     _state = CrowState.Accelerating; _targetPosition = linkPosition;
-                    _speed = state[6].Value;
+                    _speed = flight.InitialChargeSpeedRaw;
                 }
                 AdvanceAnimation(); return;
             case CrowState.Accelerating:
                 if (!WithinChargeScreenBounds()) { _state = CrowState.Leaving; AdvanceAnimation(); return; }
                 _counter1 = (_counter1 - 1) & 255;
                 if (_counter1 == 0) _angle = OracleObjectMovement.Shared.RelativeAngle(Position, linkPosition);
-                if (_counter2 != state[9].Value) _counter2++;
-                _speed = data.OffscreenCrowSpeeds[(_counter2 & 0xf0) >> 4].Value;
+                if (_counter2 != flight.AccelerationLimit) _counter2++;
+                _speed = flight.Speeds[(_counter2 & 0xf0) >> 4].Value;
                 Position = ApplyMovementSpeed(ref _precisePosition, _speed, _angle);
                 AdvanceAnimation(); return;
             case CrowState.Leaving:
@@ -240,16 +240,16 @@ public partial class CrowCharacter : EnemyCharacter, ITerrainShadowSource
         int crowX = (int)Position.X & 0xff;
         int targetY = (int)target.Y & 0xff;
         int targetX = (int)target.X & 0xff;
-        return ((targetY - crowY + _behavior.ApproachRadiusY) & 0xff) <
-                _behavior.ApproachRadiusY * 2 + 1 &&
-            ((targetX - crowX + _behavior.ApproachRadiusX) & 0xff) <
-                _behavior.ApproachRadiusX * 2 + 1;
+        return ((targetY - crowY + Behavior.ApproachRadiusY) & 0xff) <
+                Behavior.ApproachRadiusY * 2 + 1 &&
+            ((targetX - crowX + Behavior.ApproachRadiusX) & 0xff) <
+                Behavior.ApproachRadiusX * 2 + 1;
     }
 
     private void BeginCharge(Vector2 linkPosition)
     {
         _state = CrowState.Charging;
-        _counter2 = _behavior.ChargeFrames;
+        _counter2 = Behavior.ChargeFrames;
         _collisionEnabled = true;
         _angle = OracleObjectMovement.Shared.RelativeAngle(
             Position, linkPosition);
@@ -280,8 +280,8 @@ public partial class CrowCharacter : EnemyCharacter, ITerrainShadowSource
     {
         int y = (int)Mathf.Floor(_precisePosition.Y);
         int x = (int)Mathf.Floor(_precisePosition.X);
-        return y >= 0 && y < _behavior.ScreenBottom &&
-            x >= 0 && x < _behavior.ScreenRight;
+        return y >= 0 && y < Behavior.ScreenBottom &&
+            x >= 0 && x < Behavior.ScreenRight;
     }
 
     private void SetKnockbackPosition(Vector2 position)

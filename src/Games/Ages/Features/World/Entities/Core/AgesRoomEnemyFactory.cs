@@ -170,23 +170,6 @@ internal sealed class AgesRoomEnemyFactory(RoomEntityManager owner, EnemyDatabas
                     owner.BeginScreenShake,() => owner.ScreenIsShaking,owner.EnableLinkCollisionsAndMenu,
                     owner.OnRoomEntityDialogueRequested,owner.OnRoomWarpRequested,_animationTick,resources.Bracelet.Data,resources.Bomb.Data),position);
                 return new KingMoblinRoomEntity(king);
-            case EnemyHandlerKind.Crow:
-                if (!enemies.TryGetCrowDefinition(
-                    source, out CrowRecord crowRecord))
-                {
-                    throw MissingEnemyDefinition(handler, source);
-                }
-                var crow = new CrowCharacter
-                {
-                    Name = $"Crow_{source.SubId:x2}_{source.Order}_{instance}",
-                    ZIndex = ObjectDrawPriority.InFrontOfLinkZIndex
-                };
-                crow.Initialize(crowRecord, room, position, _random,
-                    () => owner.Entities<CrowCharacter>().Count(actor => actor.OccupiesAttackLane));
-                return new CrowRoomEntity(
-                    crow, combatSource, owner.OnSoundRequested);
-
-
             case EnemyHandlerKind.Gibdo:
                 var gibdo = new GibdoCharacter { Name = $"Gibdo_{source.Order}_{instance}", ZIndex = ObjectDrawPriority.BehindLinkZIndex };
                 gibdo.Initialize(enemies.ImportedEnemy(source.Id, source.SubId), room, position, _random);

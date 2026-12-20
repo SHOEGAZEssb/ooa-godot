@@ -14,7 +14,6 @@ public sealed class EnemyDatabase
     private readonly Lookup<int, RoomObjectRecord> _roomObjectsByRoom = new();
     private readonly Dictionary<(int Group, int Room, int Address), int> _placementOrders = new();
     private readonly StalfosDatabase _stalfos;
-    private readonly Dictionary<int, CrowRecord> _crowDefinitions = new();
     private readonly IReadOnlyDictionary<(int Id, int SubId), ImportedEnemyDefinition> _importedDefinitions;
     private readonly Dictionary<int, Color[]> _colorChangingGelPalettes = new();
 
@@ -254,48 +253,6 @@ public sealed class EnemyDatabase
                 "Imported PART_MOBLIN_BOOMERANG $21 visual is incomplete.");
         }
 
-        table = GeneratedTable.Load(
-            AssetRoot + "objects/crows.tsv",
-            new GeneratedTableSchema(
-                "Crow definitions",
-                GeneratedTableKeySemantics.Unique,
-                [
-                    "id", "subid", "sprite", "tile-base", "palette", "radius-y",
-                    "radius-x", "damage-quarters", "health", "speed-raw",
-                    "perched-right", "perched-left", "flight-right", "flight-left"
-                ],
-                ["id", "subid"],
-                headerRequired: true));
-        foreach (GeneratedTableRow row in table.Rows)
-        {
-            CrowRecord definition = new CrowRecord(AssetRoot,
-                row.HexByte(0),
-                row.HexByte(1),
-                row.RequiredString(2),
-                row.UnsignedDecimal(3),
-                row.UnsignedDecimal(4),
-                row.UnsignedDecimal(5),
-                row.UnsignedDecimal(6),
-                row.UnsignedDecimal(7),
-                row.UnsignedDecimal(8),
-                row.UnsignedDecimal(9),
-                row.RequiredString(10),
-                row.RequiredString(11),
-                row.RequiredString(12),
-                row.RequiredString(13));
-            if (definition.Id != EnemyId.Crow ||
-                !_crowDefinitions.TryAdd(definition.SubId, definition))
-            {
-                throw row.Invalid(0, "unique ENEMY_CROW $41 definition");
-            }
-        }
-        if (_crowDefinitions.Count != 2 ||
-            !_crowDefinitions.ContainsKey(0) || !_crowDefinitions.ContainsKey(1))
-        {
-            throw new InvalidOperationException(
-                "Expected the ENEMY_CROW $41:$00/$01 definitions.");
-        }
-
         if (!_stalfos.TryGet(0, out _) || !_stalfos.TryGet(2, out _))
             throw new InvalidOperationException("Expected the Ages ENEMY_STALFOS $31:$00/$02 definitions.");
 
@@ -338,7 +295,7 @@ public sealed class EnemyDatabase
     public bool TryGetCrowDefinition(RoomObjectRecord source, out CrowRecord record)
     {
         record = default;
-        return source.Id == EnemyId.Crow && _crowDefinitions.TryGetValue(source.SubId, out record);
+        return source.Id == EnemyId.Crow && CrowDatabase.For(AssetRoot).TryGet(source.SubId, out record);
     }
 
     internal ImportedEnemyDefinition ImportedEnemy(int id, int subId = 0) =>
@@ -502,7 +459,7 @@ public sealed class EnemyDatabase
             _importedDefinitions.ContainsKey((descriptor.Id, descriptor.SubId)),
         EnemyHandlerKind.Crow =>
             descriptor.Id == EnemyId.Crow &&
-            _crowDefinitions.ContainsKey(descriptor.SubId),
+            CrowDatabase.For(AssetRoot).TryGet(descriptor.SubId, out _),
         EnemyHandlerKind.VineSprout =>
             descriptor.Id == AgesEnemyId.VineSprout && VineSprouts.HasSubId(descriptor.SubId),
         EnemyHandlerKind.Gel =>
@@ -525,6 +482,3 @@ public sealed class EnemyDatabase
     private static int MakeKey(int group, int room) => (group << 8) | room;
 
 }
-
-/// <summary>The perched and flight states have separate left and right animation streams.</summary>
-public readonly record struct CrowRecord(string AssetRoot, int Id, int SubId, string SpriteName, int TileBase, int Palette, int CollisionRadiusY, int CollisionRadiusX, int DamageQuarters, int Health, int SpeedRaw, string PerchedRightAnimation, string PerchedLeftAnimation, string FlightRightAnimation, string FlightLeftAnimation);

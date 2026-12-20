@@ -59,9 +59,6 @@ internal sealed class EnemyBehaviorTables
     internal GiantCuccoBehaviorProfile GiantCucco { get; }
     internal CuccoAttackerBehaviorProfile CuccoAttacker { get; }
     internal CrowBehaviorProfile Crow { get; }
-    internal IReadOnlyList<EnemyBehaviorValue> OffscreenCrowState { get; }
-    internal IReadOnlyList<EnemyBehaviorValue> OffscreenCrowSpawns { get; }
-    internal IReadOnlyList<EnemyBehaviorValue> OffscreenCrowSpeeds { get; }
     internal IReadOnlyList<EnemyBehaviorValue> GreenBladeTrap { get; }
     internal GelBehaviorProfile Gel => GelZolDatabase.For(_assetRoot).Gel;
     internal ZolBehaviorProfile Zol => GelZolDatabase.For(_assetRoot).Zol;
@@ -195,19 +192,6 @@ internal sealed class EnemyBehaviorTables
             cuccoAttackerSpeeds,
             values);
 
-        values = TakeValues(groups, "crow", "state-profile", 6);
-        Crow = new(
-            values[0].Value,
-            values[1].Value,
-            values[2].Value,
-            values[3].Value,
-            values[4].Value,
-            values[5].Value,
-            values);
-
-        OffscreenCrowState = TakeValues(groups, "crow", "offscreen-state", 10);
-        OffscreenCrowSpawns = TakeValues(groups, "crow", "offscreen-spawns", 16);
-        OffscreenCrowSpeeds = TakeValues(groups, "crow", "offscreen-speeds", 8);
         GreenBladeTrap = TakeValues(groups, "blade-trap", "green-state-profile", 4);
 
         ArrowDarknutDirectionMask = TakeValues(groups, "arrow-darknut", "direction-mask", 1);
@@ -352,6 +336,7 @@ internal sealed class EnemyBehaviorTables
         WhispActiveCollisions = TakeValues(groups, "whisp", "active-collisions", 32);
 
         CheepCheep = motion.CheepCheep;
+        Crow = motion.Crow;
         values = TakeValues(groups, "thwomp", "state-profile", 7);
         Thwomp = new(
             values[0].Value,
@@ -442,7 +427,7 @@ internal sealed class EnemyBehaviorTables
             TakeValues(groups, "vire", "behaviors", 16), TakeValues(groups, "vire", "spawn-positions", 24),
             TakeValues(groups, "vire", "bat-z", 8), TakeValues(groups, "vire", "bat-offsets", 2),
             TakeValues(groups, "vire", "collision-effects", 32), TakeValues(groups, "vire", "active-collisions", 32));
-        const int expectedRows = 2526;
+        const int expectedRows = 2527;
         if (table.Rows.Count != expectedRows || groups.Count != 0)
         {
             throw new InvalidOperationException(

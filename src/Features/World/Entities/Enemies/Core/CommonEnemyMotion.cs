@@ -5,6 +5,8 @@ internal sealed class CommonEnemyMotion
     internal static CommonEnemyMotion Shared { get; } = LoadShared();
     internal ArmMimicBehaviorProfile ArmMimic { get; }
     internal CheepCheepBehaviorProfile CheepCheep { get; }
+    internal CrowBehaviorProfile Crow { get; }
+    internal OffscreenCrowProfile OffscreenCrow { get; }
     internal MoldormBehaviorProfile Moldorm { get; }
     internal WhispBehaviorProfile Whisp { get; }
     internal PeahatBehaviorProfile Peahat { get; }
@@ -30,6 +32,22 @@ internal sealed class CommonEnemyMotion
             values);
         values = EnemyBehaviorTables.TakeValues(groups, "cheep-cheep", "state-profile", 2);
         CheepCheep = new(values[0].Value, values[1].Value, values);
+        values = EnemyBehaviorTables.TakeValues(groups, "crow", "state-profile", 6);
+        Crow = new(
+            values[0].Value,
+            values[1].Value,
+            values[2].Value,
+            values[3].Value,
+            values[4].Value,
+            values[5].Value,
+            values);
+
+        values = EnemyBehaviorTables.TakeValues(groups, "crow", "offscreen-state", 11);
+        OffscreenCrow = new(
+            values[0].Value, values[1].Value, values[2].Value, values[3].Value, values[4].Value,
+            values[5].Value, values[6].Value, values[7].Value, values[8].Value, values[9].Value, values[10].Value,
+            EnemyBehaviorTables.TakeValues(groups, "crow", "offscreen-spawns", 16),
+            EnemyBehaviorTables.TakeValues(groups, "crow", "offscreen-speeds", 8));
         values = EnemyBehaviorTables.TakeValues(groups, "moldorm", "state-profile", 10);
         Moldorm = new(
             values[0].Value,
@@ -72,3 +90,8 @@ internal sealed class CommonEnemyMotion
             values);
     }
 }
+
+internal readonly record struct OffscreenCrowProfile(
+    int AttackLimit, int FirstDelayFrames, int SecondDelayFrames, int HoverFrames, int RetargetFrames,
+    int EntrySpeedRaw, int InitialChargeSpeedRaw, int FlightZ, int QuadrantY, int QuadrantX, int AccelerationLimit,
+    IReadOnlyList<EnemyBehaviorValue> Spawns, IReadOnlyList<EnemyBehaviorValue> Speeds);

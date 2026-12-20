@@ -655,6 +655,19 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
         if (handler.Handler is EnemyHandlerKind.ArrowMoblin or EnemyHandlerKind.SwordEnemy or EnemyHandlerKind.Lynel or EnemyHandlerKind.Wizzrobe)
             return CreateNativeEnemy(handler.CombatSource(source, killableEnemyIndex), room, position,
                 $"{handler.Handler}_{source.Id:x2}_{source.Order}_{instance}");
+        if (handler.Handler == EnemyHandlerKind.Crow)
+        {
+            if (!CrowDatabase.For(AssetRoot).TryGet(source.SubId, out var record))
+                throw new InvalidOperationException($"{source.Source}: {handler.Source} requires ENEMY_CROW $41:${source.SubId:x2}.");
+            var crow = new CrowCharacter
+            {
+                Name = $"Crow_{source.SubId:x2}_{source.Order}_{instance}",
+                ZIndex = ObjectDrawPriority.InFrontOfLinkZIndex
+            };
+            crow.Initialize(record, room, position, owner.Random,
+                () => owner.Entities<CrowCharacter>().Count(actor => actor.OccupiesAttackLane));
+            return new CrowRoomEntity(crow, handler.CombatSource(source, killableEnemyIndex), owner.OnSoundRequested);
+        }
         if (handler.Handler == EnemyHandlerKind.Octorok)
         {
             if (!OctorokDatabase.For(AssetRoot).TryGetDefinition(source, out var octorokRecord))

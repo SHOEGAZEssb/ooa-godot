@@ -35,6 +35,8 @@ public sealed partial class ValidationRoot
                 (EnemyId.Whisp, 0, EnemyHandlerKind.Whisp, 0x9b),
                 (EnemyId.CheepCheep, 0, EnemyHandlerKind.CheepCheep, 0x8f),
                 (EnemyId.CheepCheep, 1, EnemyHandlerKind.CheepCheep, 0x8f),
+                (EnemyId.Crow, 0, EnemyHandlerKind.Crow, 0x30),
+                (EnemyId.Crow, 1, EnemyHandlerKind.Crow, 0x30),
                 (EnemyId.Peahat, 0, EnemyHandlerKind.Peahat, 0xd5),
                 (EnemyId.ArmMimic, 0, EnemyHandlerKind.ArmMimic, 0xb7),
                 (EnemyId.Moldorm, 0, EnemyHandlerKind.Moldorm, 0xb8),
@@ -49,7 +51,7 @@ public sealed partial class ValidationRoot
                     preview.GetTexture(entry, false) is null,
                     $"Seasons debug enemy ${id:x2}:${subId:x2} requires its native handler, collision mode and preview.");
             }
-            FailIf(native.Length != 170 || native.Count(entry => entry.Classification == EnemyHandlerClassification.Unimplemented) != 80 ||
+            FailIf(native.Length != 171 || native.Count(entry => entry.Classification == EnemyHandlerClassification.Unimplemented) != 79 ||
                 native.Single(entry => entry.Id == 0x38) is not { SubId: 0, Handler: EnemyHandlerKind.GreatFairy,
                     CollisionMode: 0, SupportsOrderedConstruction: true, SupportsCombatSource: false, SupportsStandaloneConstruction: true } ||
                 catalog.Enemies.Single(entry => entry.Id == 0x38 && entry.SubId == 0).Supported ||

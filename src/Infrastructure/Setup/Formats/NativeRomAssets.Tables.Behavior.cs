@@ -64,6 +64,20 @@ internal sealed partial class NativeRomAssets
                 B(0x34), B(0x4b) + 1, B(0x4d), B(0x5b), B(0x5d));
         }
 
+        void Crow()
+        {
+            start = _symbols["enemyCode41"];
+            Profile("crow", "state-profile", EnemySource + "crows.s:crow_subid0",
+                B(0x50), B(0x5a), B(0x64), B(0x81), B(0x1b3), B(0x1b9));
+            Stream("crow", "offscreen-spawns", EnemySource + "crows.s:crow_offScreenSpawnData",
+                "crow_offScreenSpawnData", 16);
+            Stream("crow", "offscreen-speeds", EnemySource + "crows.s:crow_speeds",
+                "crow_speeds", 8);
+            Profile("crow", "offscreen-state", EnemySource + "crows.s:crow_subid1",
+                B(0xe7), B(0xf0), B(0xf4), B(0x14d), B(0x15d), B(0x138), B(0x16e), S(0x13c),
+                B(0x104), B(0x10c), B(0x1da));
+        }
+
         void CheepCheep()
         {
             start = _symbols["enemyCode2c"];
@@ -209,6 +223,7 @@ internal sealed partial class NativeRomAssets
 
         ArmMimic();
         CheepCheep();
+        Crow();
         Moldorm();
         SpinyBeetle();
         Whisp();
@@ -295,16 +310,7 @@ internal sealed partial class NativeRomAssets
         Stream("cucco-attacker", "speeds", PartSource + "cuccoAttacker.s:@speedVals",
             "partCode22@speedVals", 9);
 
-        start = _symbols["enemyCode41"];
-        Profile("crow", "state-profile", EnemySource + "crows.s:crow_subid0",
-            B(0x50), B(0x5a), B(0x64), B(0x81), B(0x1b3), B(0x1b9));
-        Stream("crow", "offscreen-spawns", EnemySource + "crows.s:crow_offScreenSpawnData",
-            "crow_offScreenSpawnData", 16);
-        Stream("crow", "offscreen-speeds", EnemySource + "crows.s:crow_speeds",
-            "crow_speeds", 8);
-        start = _symbols["enemyCode41"];
-        Profile("crow", "offscreen-state", EnemySource + "crows.s:crow_subid1",
-            B(0xe7), B(0xf0), B(0xf4), B(0x14d), B(0x15d), B(0x138), B(0x16e), S(0x13c), 1 << (B(0x134) >> 3 & 7), B(0x1da));
+        Crow();
 
         start = _symbols["enemyCode0a"];
         Profile("boomerang-moblin", "state-profile", EnemySource + "boomerangMoblin.s:@state_uninitialized",

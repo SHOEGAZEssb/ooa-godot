@@ -660,11 +660,6 @@ internal static partial class NativeIndexCompiler
             EnemySet(0x63, 1, 0x00);
             EnemySet(0x4f, 10, 0x01, 0x02, 0x03);
 
-            Table("objects/crows", "id\tsubid\tsprite\ttile-base\tpalette\tradius-y\tradius-x\tdamage-quarters\thealth\tspeed-raw\tperched-right\tperched-left\tflight-right\tflight-left",
-                F.Selector, F.Selector, F.Sprite, F.Tiles, F.Palette, F.RadiusY, F.RadiusX,
-                F.Damage, F.Health, F.EffectValue, F.Animation, F.Animation, F.Animation, F.Animation);
-            EnemySet(0x41, [0x00, 0x01], null, [new Pose(0, Format.Full | Format.IgnoreLoop)], [new Pose(1, Format.Full | Format.IgnoreLoop)], [new Pose(2, Format.Full | Format.IgnoreLoop)], [new Pose(3, Format.Full | Format.IgnoreLoop)]);
-
             Table("objects/deku_scrub_animations", "animation\tencoded-animation",
                 F.Selector, F.Animation);
             Row(Interaction(0xd6), ["00"], [0]);

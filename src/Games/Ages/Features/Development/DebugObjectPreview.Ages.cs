@@ -32,8 +32,6 @@ internal sealed partial class DebugObjectPreview
             return new(common.Sprites, common.Animations, common.TileBase, common.Palette,
                 common.SourceGrayscaleInverted,
                 source.Id == 0x47 ? enemies.ColorChangingGelPalettes : null);
-        if (enemies.TryGetCrowDefinition(source, out var crow))
-            return new([crow.SpriteName], [crow.PerchedRightAnimation], crow.TileBase, crow.Palette);
         return null;
     }
 }

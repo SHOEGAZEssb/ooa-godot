@@ -69,6 +69,7 @@ internal static partial class NativeIndexCompiler
         Register(0x38, "great-fairy");
         Register(0x3a, "water-tektite");
         Register(0x3e, "peahat");
+        Register(0x41, "crow", 0x00, 0x01);
         Register(0x43, "gel");
         Register(0x45, "pincer", 0x00, 0x01, 0x02, 0x03, 0x04);
         Register(0x4a, "sword-enemy", 0x00, 0x01);
@@ -103,7 +104,6 @@ internal static partial class NativeIndexCompiler
             Register(0x3c, "bari", 0x00, 0x01);
             Register(0x3d, "sword-enemy", 0x00, 0x01);
             Register(0x40, "wizzrobe", 0x00, 0x01, 0x02);
-            Register(0x41, "crow", 0x00, 0x01);
             Register(0x47, "color-changing-gel");
             Register(0x48, "sword-enemy", 0x00, 0x01);
             Register(0x49, "sword-enemy", 0x00, 0x01);
