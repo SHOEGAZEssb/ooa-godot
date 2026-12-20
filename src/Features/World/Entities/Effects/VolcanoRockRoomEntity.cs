@@ -14,4 +14,5 @@ internal sealed class VolcanoRockRoomEntity(VolcanoRock rock)
     public void HandleLinkContact(Player player) => Entity.HandleLinkContact(player);
 }
 
-internal sealed record VolcanoRockSpawn(Vector2 Position) : PartSlotSpawn;
+internal enum VolcanoRockKind { Bouncing = 0, Falling = 1 }
+internal sealed record VolcanoRockSpawn(Vector2 Position, VolcanoRockKind Kind = VolcanoRockKind.Falling) : PartSlotSpawn;

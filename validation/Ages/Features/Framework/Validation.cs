@@ -532,6 +532,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSeasonsGnarledKeyholeRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsGnarledEntranceWarp, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsSidePlatformsRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsSmallVolcanoRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsPoisonMothRooms, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsPoisonMothKeys, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsPoisonMothFlightRom, requiresRom: true, usesAgesFixture: false);

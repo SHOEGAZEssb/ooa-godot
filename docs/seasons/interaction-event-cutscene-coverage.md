@@ -13,8 +13,8 @@
 
 | Inventory | R | P | M | D | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Interaction IDs `$00-$e7` | 75 | 77 | 73 | 7 | 232 |
-| Expanded placed interaction contexts | 518 | 4 | 513 | 0 | 1035 |
+| Interaction IDs `$00-$e7` | 76 | 77 | 72 | 7 | 232 |
+| Expanded placed interaction contexts | 526 | 4 | 505 | 0 | 1035 |
 
 | Source placement inventory | Count |
 | --- | ---: |
@@ -112,7 +112,7 @@
 | `$4e` | [dinDancingEvent](../../external/oracles-disasm/object_code/seasons/interactions/dinDancingEvent.s) | `$0a-$0b` | `$00-$06, $08-$09` | — | 1 | P | Standard opening `$00–$07/$0b` and finished-game dialogue `$0a` |
 | `$4f` | [dinImprisonedEvent](../../external/oracles-disasm/object_code/seasons/interactions/dinImprisonedEvent.s) | — | — | — | 6 | R | Imprisonment `$00–$04` and post-Maku Seed taunt `$05` |
 | `$50` | [seasonsFairy](../../external/oracles-disasm/object_code/common/interactions/seasonsFairy.s) | — | — | — | 1 | R | Four spirit rewards and repeat dialogue |
-| `$51` | [smallVolcano](../../external/oracles-disasm/object_code/seasons/interactions/smallVolcano.s) | `$00-$01` | — | — | 0 | M | — |
+| `$51` | [smallVolcano](../../external/oracles-disasm/object_code/seasons/interactions/smallVolcano.s) | `$00-$01` | — | — | 0 | R | Both finite eruption sequences, rumble, screen shake and PART `$11:$00-$01`. |
 | `$52` | [biggoron](../../external/oracles-disasm/object_code/seasons/interactions/biggoron.s) | `$00` | — | — | 0 | M | — |
 | `$53` | [headSmelter](../../external/oracles-disasm/object_code/seasons/interactions/headSmelter.s) | `$00-$01` | — | — | 0 | P | Temple entrance `$00` hint, Bomb Flower and rocks; furnace `$01` missing |
 | `$54` | [subrosianAtD8Items](../../external/oracles-disasm/object_code/seasons/interactions/subrosianAtD8Items.s) | — | — | — | 1 | M | — |
@@ -408,11 +408,11 @@
 | `1:03` | [R] `$30:$15/v$00` subrosian<br>[R] `$30:$16/v$00` subrosian |
 | `1:05` | [R] `$e1:$00/v$00` portalSpawner<br>[R] `$30:$17/v$00` subrosian<br>[R] `$30:$18/v$00` subrosian<br>[R] `$6b:$26/v$00` miscellaneous1 |
 | `1:06` | [R] `$6b:$09/v$00` miscellaneous1<br>[R] `$33:$80/v$00` miscNpcs<br>[M] `$33:$81/v$00` miscNpcs<br>[M] `$33:$82/v$00` miscNpcs |
-| `1:07` | [R] `$6b:$09/v$00` miscellaneous1<br>[M] `$51:$00/v$00` smallVolcano |
+| `1:07` | [R] `$6b:$09/v$00` miscellaneous1<br>[R] `$51:$00/v$00` smallVolcano |
 | `1:0a` | [R] `$53:$00/v$00` headSmelter<br>[R] `$30:$00/v$00` subrosian |
 | `1:0b` | [R] `$87:$00/v$00` makuTree<br>[R] `$9d:$03/v$00` impa<br>[R] `$44:$08/v$00` zelda |
 | `1:0c` | [R] `$87:$00/v$00` makuTree<br>[R] `$9d:$03/v$00` impa<br>[R] `$44:$08/v$00` zelda |
-| `1:10` | [M] `$51:$00/v$00` smallVolcano |
+| `1:10` | [R] `$51:$00/v$00` smallVolcano |
 | `1:11` | [R] `$32:$01/v$00` subrosianWithBuckets |
 | `1:13` | [R] `$e1:$00/v$00` portalSpawner<br>[R] `$6b:$0b/v$00` miscellaneous1 |
 | `1:14` | [R] `$33:$83/v$00` miscNpcs<br>[M] `$33:$84/v$00` miscNpcs<br>[M] `$33:$85/v$00` miscNpcs |
@@ -431,9 +431,9 @@
 | `1:2b` | [R] `$87:$00/v$00` makuTree<br>[R] `$9d:$03/v$00` impa<br>[R] `$44:$08/v$00` zelda |
 | `1:2c` | [R] `$87:$00/v$00` makuTree<br>[R] `$9d:$03/v$00` impa<br>[R] `$44:$08/v$00` zelda |
 | `1:2d` | [R] `$87:$00/v$00` makuTree<br>[R] `$9d:$03/v$00` impa<br>[R] `$44:$08/v$00` zelda |
-| `1:30` | [M] `$51:$00/v$00` smallVolcano |
-| `1:31` | [R] `$30:$1e/v$00` subrosian<br>[M] `$51:$00/v$00` smallVolcano |
-| `1:34` | [M] `$51:$01/v$00` smallVolcano |
+| `1:30` | [R] `$51:$00/v$00` smallVolcano |
+| `1:31` | [R] `$30:$1e/v$00` subrosian<br>[R] `$51:$00/v$00` smallVolcano |
+| `1:34` | [R] `$51:$01/v$00` smallVolcano |
 | `1:37` | [R] `$32:$04/v$00` subrosianWithBuckets |
 | `1:3a` | [R] `$6b:$09/v$00` miscellaneous1 |
 | `1:3b` | [M] `$93:$00/v$00` makuSeed<br>[M] `$4c:$02/v$00` miscStatusObjects |
@@ -442,7 +442,7 @@
 | `1:3e` | [M] `$4c:$02/v$00` miscStatusObjects<br>[M] `$4c:$03/v$00` miscStatusObjects<br>[M] `$4c:$03/v$00` miscStatusObjects |
 | `1:40` | [M] `$6b:$18/v$00` miscellaneous1 |
 | `1:41` | [R] `$30:$1f/v$00` subrosian |
-| `1:42` | [R] `$6b:$09/v$00` miscellaneous1<br>[R] `$30:$20/v$00` subrosian<br>[R] `$6b:$0b/v$00` miscellaneous1<br>[M] `$51:$00/v$00` smallVolcano |
+| `1:42` | [R] `$6b:$09/v$00` miscellaneous1<br>[R] `$30:$20/v$00` subrosian<br>[R] `$6b:$0b/v$00` miscellaneous1<br>[R] `$51:$00/v$00` smallVolcano |
 | `1:43` | [R] `$30:$0e/v$00` subrosian |
 | `1:44` | [R] `$6b:$0b/v$00` miscellaneous1 |
 | `1:47` | [R] `$6b:$09/v$00` miscellaneous1<br>[R] `$32:$05/v$00` subrosianWithBuckets |
@@ -458,7 +458,7 @@
 | `1:54` | [R] `$30:$0f/v$00` subrosian |
 | `1:55` | [R] `$30:$22/v$00` subrosian<br>[R] `$6b:$0b/v$00` miscellaneous1<br>[R] `$6b:$0b/v$00` miscellaneous1 |
 | `1:56` | [R] `$30:$0a/v$00` subrosian<br>[R] `$30:$0b/v$00` subrosian |
-| `1:57` | [R] `$6b:$09/v$00` miscellaneous1<br>[R] `$e1:$00/v$00` portalSpawner<br>[M] `$51:$01/v$00` smallVolcano |
+| `1:57` | [R] `$6b:$09/v$00` miscellaneous1<br>[R] `$e1:$00/v$00` portalSpawner<br>[R] `$51:$01/v$00` smallVolcano |
 | `1:5b` | [R] `$87:$00/v$00` makuTree<br>[R] `$9d:$03/v$00` impa<br>[R] `$44:$08/v$00` zelda |
 | `1:5c` | [R] `$87:$00/v$00` makuTree<br>[R] `$9d:$03/v$00` impa<br>[R] `$44:$08/v$00` zelda |
 | `1:5d` | [R] `$87:$00/v$00` makuTree<br>[R] `$9d:$03/v$00` impa<br>[R] `$44:$08/v$00` zelda |
@@ -467,7 +467,7 @@
 | `1:66` | [R] `$30:$08/v$00` subrosian<br>[R] `$31:$02/v$00` datingRosaEvent |
 | `1:67` | [R] `$30:$24/v$00` subrosian |
 | `1:69` | [R] `$6f:$00/v$00` bombFlower<br>[M] `$30:$25/v$00` subrosian |
-| `1:6a` | [M] `$51:$01/v$00` smallVolcano |
+| `1:6a` | [R] `$51:$01/v$00` smallVolcano |
 | `1:72` | [R] `$e1:$00/v$00` portalSpawner<br>[R] `$40:$09/v$00` piratian<br>[R] `$dc:$0b/v$00` miscPuzzles |
 | `1:74` | [M] `$41:$0b/v$00` piratian<br>[M] `$40:$0d/v$00` piratian<br>[M] `$40:$0e/v$00` piratian |
 | `1:75` | [R] `$30:$09/v$00` subrosian |
@@ -863,4 +863,5 @@
 | Dimitri mount interruption | `ValidateSharedGameplaySession` walks Link back to Dimitri, stages a grab during the jump and compares warp and screen-transition locks through landing against both ROMs. |
 | Moving side-view platforms `$a1` | `ValidateSeasonsSidePlatformsRom` stages room entry and Link’s starting position. It compares both platforms in `$7:$e2` against the ROM through turns and re-entry, including rider movement and sprite pixels. It checks movement, waits and pixels in the full `$7:$e3` object stream and isolates platform rows in `$6:$5c/$84/$a9` and `$7:$5c`. `ValidateSeasonsPoisonMothRooms` checks placement counts in `$6:$3a-$3d`. |
 | Static Gasha Seed `$6b:$19` | `ValidateSeasonsStaticGashaRom` stages entry to `$7:$e3`, walks left from the lower ladder area and stages textbox closure. It compares slot order, seed pixels, collection, the item flag, TX_004b, sound and control release against Seasons. It checks full slots, collected flags, re-entry and placement at the five other room roots. |
+| Small volcano `$51` | `ValidateSeasonsSmallVolcanoRom` stages entry at all eight placements and checks the first launch with the full `$1:$42` room active. It isolates the volcano on re-entry and in `$1:$34` to compare shake timing, rumble, RNG, rock slots, launch pixels, movement, collision sizes, damage and deletion against Seasons. `$1:$30` covers a full part pool. `ValidateVolcanoTokayInteractionAdmissionRom` compares the Ages `$b2` child through falling rock targeting. |
 | Exhaustive clean US ROM comparison | Unverified |

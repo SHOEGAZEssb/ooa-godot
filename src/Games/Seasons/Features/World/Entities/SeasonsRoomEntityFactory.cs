@@ -421,6 +421,11 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
     private SeasonsGameplaySession Session => session;
 
     private const int MoblinFlagSubId = 0x0c;
+    private readonly IReadOnlyList<VolcanoStep>[] _volcanoSteps =
+    [
+        VolcanoStep.Load(SeasonsGameContent.AssetRoot + "effects/volcano_script_00.tsv", 6),
+        VolcanoStep.Load(SeasonsGameContent.AssetRoot + "effects/volcano_script_01.tsv", 7)
+    ];
     private DecorationRoomEntity CreateMoblinFlag(NativeObjectInstruction source, OracleRoomData room) =>
         _common.CreateMoblinFlag(new(source.X, source.Y), source.SubId, ObjectDrawPriority.FixedHighPriorityZIndex,
             () => session.Save.HasGlobalFlag(SeasonsGlobalFlag.MoblinsKeepDestroyed), () =>
@@ -437,6 +442,9 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
     {
         { Opcode: 1 or 2, Id: InteractionId.MovingSideScrollPlatform } =>
             static (factory, row, _) => factory.CreateSidePlatform(row),
+        { Opcode: 2, Id: SeasonsInteractionId.SmallVolcano, SubId: 0 or 1 } =>
+            static (factory, row, _) => new VolcanoEruptionRoomEntity(new(row.X, row.Y),
+                factory._volcanoSteps[row.SubId], (VolcanoRockKind)row.SubId, repeat: false, factory.Session.Entities),
         { Id: SeasonsInteractionId.FlyingRooster, SubId: 0 or 1 } =>
             static (factory, row, room) => new SeasonsFlyingRooster(factory.Session, factory.TalkNpcs, row, room),
         { Id: SeasonsInteractionId.ShipAndFlag, SubId: MoblinFlagSubId } =>

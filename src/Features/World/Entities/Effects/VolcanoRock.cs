@@ -3,6 +3,12 @@ namespace Oracles;
 
 internal sealed partial class VolcanoRock : TransitionOffsetNode2D
 {
+    private const int BounceLaunchSpeedZ = -0x280, Gravity = 0x16;
+    private const int SlowArcStart = 0x0d, SlowArcEnd = 0x14;
+    private readonly OracleRuntimeState? _memory;
+    internal VolcanoRockKind Kind { get; }
+    internal int Speed { get; private set; }
+    internal int DamageQuarters { get; }
     private readonly VolcanoRockData _data;
     private readonly OracleRoomData _room;
     private readonly OracleRandom _random;
@@ -17,10 +23,9 @@ internal sealed partial class VolcanoRock : TransitionOffsetNode2D
     private readonly TerrainShadowDefinition _shadow;
     private int _frameCounter;
     internal int PartSlot { get; private set; }
-    internal bool ShadowDrawn => State == 3 && Z < 0 &&
-        ((_frameCounter ^ PartSlot) & 1) != 0 &&
-        (_room.TilesetFlags & (int)TilesetFlags.Sidescroll) == 0 &&
-        16 - _worldToScreen(Vector2.Zero).Y < 0x97;
+    private Vector2 CameraOrigin => -_worldToScreen(Vector2.Zero);
+    internal bool ShadowDrawn => State == 3 && TerrainShadow.ShouldDraw(Z, Visible,
+        _room.TilesetFlags, (int)CameraOrigin.Y, _frameCounter, PartSlot);
     internal int State { get; private set; }
     internal int Counter { get; private set; }
     internal int Z => _zFixed >> 8;
@@ -29,17 +34,22 @@ internal sealed partial class VolcanoRock : TransitionOffsetNode2D
     internal bool Finished { get; private set; }
     internal Texture2D CurrentTexture => ActiveAnimation.CurrentTexture;
     private EnemyAnimationPlayer ActiveAnimation => State == 5 ? _impact : _animation;
-    internal Rect2 CollisionBounds => new(Position - new Vector2(_radiusX, _radiusY), new(_radiusX * 2, _radiusY * 2));
+    internal Rect2 CollisionBounds => new(Position.Floor() - new Vector2(_radiusX, _radiusY), new(_radiusX * 2, _radiusY * 2));
 
     internal VolcanoRock(Vector2 position, VolcanoRockData data, OracleRoomData room,
-        OracleRandom random, Action<int> sound, Func<Vector2, Vector2> worldToScreen)
+        OracleRandom random, Action<int> sound, Func<Vector2, Vector2> worldToScreen,
+        VolcanoRockKind kind = VolcanoRockKind.Falling, OracleRuntimeState? memory = null)
     {
         AssetRoot = room.AssetRoot;
         _shadow = TerrainShadow.Load(AssetRoot);
         Position = position; _data = data; _room = room; _random = random;
         _sound = sound; _worldToScreen = worldToScreen;
         Name = "VolcanoRock"; Visible = false; ZIndex = ObjectDrawPriority.FixedHighPriorityZIndex;
-        _radiusX = _radiusY = data.Radius;
+        Kind = kind;
+        _memory = memory;
+        // the imported $11:$01 values include its state-zero doubling. $00 keeps the base part data.
+        _radiusX = _radiusY = kind == VolcanoRockKind.Bouncing ? data.Radius / 2 : data.Radius;
+        DamageQuarters = kind == VolcanoRockKind.Bouncing ? data.Damage / 2 : data.Damage;
         var image = OracleGraphicsCache.LoadImage(AssetRoot + $"gfx/{data.Sprite}.png");
         _animation = new(this, 4);
         _animation.Load(image, data.Animations, data.TileBase, data.Palette);
@@ -51,10 +61,16 @@ internal sealed partial class VolcanoRock : TransitionOffsetNode2D
     {
         if (Finished) return;
         _frameCounter = frame.Counter;
+        if (Kind == VolcanoRockKind.Bouncing)
+        {
+            UpdateBouncingRock();
+            QueueRedraw();
+            return;
+        }
         switch (State)
         {
             case 0:
-                State = 1; _speedZ = -0x400;
+                State = 1; _speedZ = -0x400; Speed = ObjectSpeed.Speed20;
                 Angle = _random.Next().Value & 0x1f;
                 _animation.SetAnimation(1); Visible = true;
                 break;
@@ -67,7 +83,7 @@ internal sealed partial class VolcanoRock : TransitionOffsetNode2D
                 {
                     State = 2; Counter = 30; Visible = false;
                     int value = _random.Next().Value;
-                    Vector2 camera = new Vector2(0, OracleRoomData.StatusBarHeight) - _worldToScreen(Vector2.Zero);
+                    Vector2 camera = CameraOrigin;
                     int y = ((value & 0x70) + 8 + (int)camera.Y) & 0xff;
                     int x = (((value & 7) + 1) * 16 + 8 + (int)camera.X) & 0xff;
                     Position = new(x, y);
@@ -95,11 +111,11 @@ internal sealed partial class VolcanoRock : TransitionOffsetNode2D
                 break;
             case 4:
                 _animation.Advance();
-                if (OracleObjectMath.UpdateSpeedZ(ref _zFixed, ref _speedZ, 0x16))
+                if (OracleObjectMath.UpdateSpeedZ(ref _zFixed, ref _speedZ, Gravity))
                 {
                     State = 5; _impact.SetAnimation(0); _sound(SoundId.SndStrongPound);
                 }
-                else Position += OracleObjectMovement.Shared.Delta(0x05, Angle);
+                else ApplySpeed();
                 break;
             case 5:
                 int parameter = _impact.CurrentParameter;
@@ -114,12 +130,45 @@ internal sealed partial class VolcanoRock : TransitionOffsetNode2D
         QueueRedraw();
     }
 
+    private void UpdateBouncingRock()
+    {
+        if (State == 0)
+        {
+            State = 1;
+            _speedZ = BounceLaunchSpeedZ;
+            Visible = true;
+            _animation.SetAnimation(0);
+            SetBounceAngle((_random.Next().Value & 0x0f) + ObjectAngle.Right);
+            return;
+        }
+
+        if (!OracleObjectMath.UpdateSpeedZ(ref _zFixed, ref _speedZ, Gravity))
+        {
+            ApplySpeed();
+            return;
+        }
+        // ground contact skips XY movement, including the final carry return.
+        if (OracleObjectMath.NegateAndHalveSpeedZ(ref _speedZ)) { Finish(); return; }
+        int turn = (_random.Next().Value & 3) - 1;
+        if (turn != 0) SetBounceAngle((Angle + turn) & ObjectAngle.Mask);
+    }
+
+    private void SetBounceAngle(int angle)
+    {
+        Angle = angle;
+        // volcanoRock_subid0_setSpeedFromAngle slows the downward arc.
+        Speed = angle is >= SlowArcStart and < SlowArcEnd ? ObjectSpeed.Speed40 : ObjectSpeed.Speed80;
+    }
+
+    private void ApplySpeed() => Position = NativeObjectMovement.ApplySpeed(_memory,
+        OracleObjectPosition.FromPixels(Position), Speed, Angle).PrecisePosition;
+
     internal void HandleLinkContact(Player player)
     {
         if (!Finished && State != 0 &&
             RoomEntityManager.ObjectCollisionZOverlaps(Z, player.TopDownAirZ, 7) &&
             player.OverlapsEnemyCollision(CollisionBounds, Z))
-            player.ApplyEnemyContactDamage(Position, _data.Damage);
+            player.ApplyEnemyContactDamage(Position.Floor(), DamageQuarters);
     }
 
     private void Finish() { Finished = true; Visible = false; }

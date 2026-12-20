@@ -19,7 +19,7 @@ public sealed partial class ValidationRoot
             var ambient = new VolcanoRoomEntity(new(1, 2, 0, 5, 0, 0), data, _currentRoom,
                 _saveData, random, id => { requests.Add(id); sound.PlaySound(id); },
                 (y, x, _) => { shakeY = y; shakeX = x; },
-                () => shakeY != 0 || shakeX != 0, _ => { }, () => true);
+                _ => { });
             try
             {
                 ambient.UpdateFrame(new(_player, initialFrame, false), spawns);
@@ -155,7 +155,7 @@ public sealed partial class ValidationRoot
         var sounds = new List<int>();
         var spawns = new List<RoomEntitySpawn>();
         var rock = new VolcanoRock(new(80, 24), data, _currentRoom, random, sounds.Add,
-            point => point + new Vector2(0, 16));
+            point => point);
         try
         {
             void Tick() => rock.UpdateFrame(new(_player, 0, false), spawns);
@@ -221,7 +221,7 @@ public sealed partial class ValidationRoot
         random = new OracleRandom(); expectedRandom = new OracleRandom();
         expectedRandom.Next(); int value = expectedRandom.Next().Value;
         var lavaRock = new VolcanoRock(new(80, 24), data, _currentRoom, random, sounds.Add,
-            point => point + new Vector2(-16, 0));
+            point => point - new Vector2(16, 16));
         try
         {
             void Tick() => lavaRock.UpdateFrame(new(_player, 0, false), spawns);
@@ -247,8 +247,8 @@ public sealed partial class ValidationRoot
         var spawns = new List<RoomEntitySpawn>();
         int y = 0, x = 0, magnitude = 0;
         var sounds = new List<int>();
-        var controller = new VolcanoRoomEntity(new(1,3,1,0xb2,24,80), data, _currentRoom,
-            _saveData, random, sounds.Add, (sy,sx,m) => { y=sy; x=sx; magnitude=m; },
+        var controller = new VolcanoEruptionRoomEntity(new(80, 24), data.Steps, VolcanoRockKind.Falling,
+            repeat: true, random, sounds.Add, (sy,sx,m) => { y=sy; x=sx; magnitude=m; },
             () => x != 0 || y != 0, m => magnitude=m, () => true);
         try
         {
@@ -277,8 +277,8 @@ public sealed partial class ValidationRoot
         int sourceCalls = 0;
         random = new OracleRandom();
         spawns.Clear();
-        var fullParts = new VolcanoRoomEntity(new(1,3,1,0xb2,24,80), data, _currentRoom,
-            _saveData, random, sounds.Add, (sy,sx,m) => { y=sy; x=sx; },
+        var fullParts = new VolcanoEruptionRoomEntity(new(80, 24), data.Steps, VolcanoRockKind.Falling,
+            repeat: true, random, sounds.Add, (sy,sx,m) => { y=sy; x=sx; },
             () => x != 0 || y != 0, _ => { }, () => { allocationAttempts++; return false; });
         try
         {
@@ -297,7 +297,7 @@ public sealed partial class ValidationRoot
 
         var ambient = new VolcanoRoomEntity(new(1,2,0,5,0,0), data, _currentRoom,
             _saveData, random, sounds.Add, (sy,sx,m) => { y=sy; x=sx; magnitude=m; },
-            () => x != 0 || y != 0, m => magnitude=m, () => true);
+            m => magnitude=m);
         try
         {
             ambient.UpdateFrame(new(_player, 1, false), spawns);

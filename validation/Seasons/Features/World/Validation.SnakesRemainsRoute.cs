@@ -531,6 +531,13 @@ public sealed partial class ValidationRoot
             MoveTo(216, 120);
             Cross(Vector2.Right, 4, 0x29);
             FightDodongo();
+            // the central spikes remain active after Dodongo dies. Approach the heart from the side.
+            if (Link.Y < 120)
+            {
+                int aisle = Link.X < 120 ? 64 : 176;
+                MoveTo(aisle, Mathf.RoundToInt(Link.Y / 8) * 8);
+                MoveTo(aisle, 136);
+            }
             MoveTo(120, 136, stop: () => session.Dialogue.IsOpen);
             FailIf(!session.Save.HasRoomFlag(4, 0x29, OracleSaveData.RoomFlagItem), "Dodongo must yield the Heart Container.");
             CloseText();

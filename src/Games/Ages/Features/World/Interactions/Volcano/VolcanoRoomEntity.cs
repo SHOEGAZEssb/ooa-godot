@@ -14,36 +14,29 @@ internal sealed class VolcanoRoomEntity : RoomEntityAdapter<Node2D>, IFixedRoomE
     private readonly OracleRandom _random;
     private readonly Action<int> _sound;
     private readonly Action<int, int, int> _shake;
-    private readonly Func<bool> _shaking;
     private readonly Action<int> _magnitude;
-    private readonly Func<bool> _freePartSlot;
     private readonly Func<RoomEntitySpawn, Node2D?>? _createInteraction;
-    private int _mask;
-    private int _base;
     internal int State { get; private set; }
     internal int Counter { get; private set; }
-    internal int ScriptIndex { get; private set; }
     public bool Finished { get; private set; }
 
     internal VolcanoRoomEntity(VolcanoPlacement record, VolcanoDatabase data, OracleRoomData room,
         OracleSaveData? save, OracleRandom random, Action<int> sound,
-        Action<int, int, int> shake, Func<bool> shaking, Action<int> magnitude, Func<bool> freePartSlot,
+        Action<int, int, int> shake, Action<int> magnitude,
         Func<RoomEntitySpawn, Node2D?>? createInteraction = null)
         : base(new Node2D { Name = $"Volcano_{record.SubId:x2}_{record.Order}", Visible = false }, static _ => { }, NativeObjectPool.Interaction)
     {
         _record = record; _data = data; _room = room; _save = save;
-        _random = random; _sound = sound; _shake = shake; _shaking = shaking;
+        _random = random; _sound = sound; _shake = shake;
         _magnitude = magnitude;
-        _freePartSlot = freePartSlot;
         _createInteraction = createInteraction;
         Entity.Position = new(record.X, record.Y);
     }
 
     public ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)
     {
-        // $05/$13 explicitly wait for SCROLLMODE_01. $06 and its child
-        // can resolve their invisible state 0 during destination preload.
-        if (_record.SubId is 0x06 or 0xb2) Initialize(0, spawns);
+        // $05/$13 wait for SCROLLMODE_01. $06 can initialize during preload.
+        if (_record.SubId == 0x06) Initialize(0, spawns);
         return ScreenTransitionPresentation.Hidden;
     }
 
@@ -51,37 +44,16 @@ internal sealed class VolcanoRoomEntity : RoomEntityAdapter<Node2D>, IFixedRoomE
     {
         if (Finished) return;
         if (State == 0) { Initialize(frame.Counter, spawns); return; }
-        if (_record.SubId == 0x05)
-        {
-            if (State == 2 && (frame.Counter & 15) == 0) _sound(_data.Constant("rumble"));
-            _shake(State == 2 ? 8 : 0, State == 2 ? 8 : 0, 1);
-            if ((frame.Counter & 1) != 0) return;
-            Counter = (Counter - 1) & 0xff;
-            if (Counter != 0) return;
-            State = State == 1 ? 2 : 1;
-            // @state2 falls through into @setRandomShakeDuration after
-            // selecting @state1. Both transitions draw a fresh $20..$9f
-            // half-rate duration; the quiet interval never starts at zero.
-            SetAmbientCounter();
-            return;
-        }
-        if ((frame.Counter & 15) == 0) _sound(_data.Constant("rumble"));
-        if (!_shaking())
-        {
-            VolcanoStep step = _data.Steps[ScriptIndex];
-            ScriptIndex = (ScriptIndex + 1) % _data.Steps.Count;
-            _shake(step.Y, step.X, 1);
-            _mask = step.Mask; _base = step.Base;
-            SetRockCounter();
-        }
+        if (State == 2 && (frame.Counter & 15) == 0) _sound(_data.Constant("rumble"));
+        _shake(State == 2 ? 8 : 0, State == 2 ? 8 : 0, 1);
+        if ((frame.Counter & 1) != 0) return;
         Counter = (Counter - 1) & 0xff;
         if (Counter != 0) return;
-        SetRockCounter();
-        int xOffset = (_random.Next().Value & 15) - 8;
-        // getFreePartSlot scans $d0..$df after both RNG calls, even when full.
-        if (!_freePartSlot()) return;
-        // interactions follow the part pass: the new rock starts next update.
-        spawns.Add(new VolcanoRockSpawn(Entity.Position + new Vector2(xOffset, 0)));
+        State = State == 1 ? 2 : 1;
+        // @state2 falls through into @setRandomShakeDuration after
+        // selecting @state1. Both transitions draw a fresh $20..$9f
+        // half-rate duration; the quiet interval never starts at zero.
+        SetAmbientCounter();
     }
 
     private void Initialize(int frameCounter, ICollection<RoomEntitySpawn> spawns)
@@ -96,12 +68,12 @@ internal sealed class VolcanoRoomEntity : RoomEntityAdapter<Node2D>, IFixedRoomE
             Finished = true;
             return;
         }
-        if (_record.SubId != 0xb2 && _save?.HasGlobalFlag(_data.Constant("restored-flag")) == true)
+        if (_save?.HasGlobalFlag(_data.Constant("restored-flag")) == true)
         { Finished = true; return; }
         State = 1;
         if (_record.SubId == 0x06)
         {
-            var child = new VolcanoHandlerSpawn(_record with { SubId = 0xb2 });
+            var child = new VolcanoHandlerSpawn(Entity.Position);
             // the checked attempt precedes interactionDelete. Retain this
             // parent's physical slot until the real allocation has completed.
             if (_createInteraction is not null) _createInteraction(child);
@@ -115,12 +87,10 @@ internal sealed class VolcanoRoomEntity : RoomEntityAdapter<Node2D>, IFixedRoomE
             SetAmbientCounter();
             State += frameCounter & 1;
         }
-        else _magnitude(1);
-        // $b2 state 0 sets magnitude only; it consumes no RNG or script byte.
+        else throw new NotSupportedException($"miscellaneous2.s: unsupported volcano subid ${_record.SubId:x2}.");
     }
 
     private void SetAmbientCounter() => Counter = (_random.Next().Value & 0x7f) + 0x20;
-    private void SetRockCounter() => Counter = ((_random.Next().Value & _mask) + _base) & 0xff;
 }
 
-internal sealed record VolcanoHandlerSpawn(VolcanoPlacement Placement) : RoomEntitySpawn;
+internal sealed record VolcanoHandlerSpawn(Vector2 Position) : RoomEntitySpawn;

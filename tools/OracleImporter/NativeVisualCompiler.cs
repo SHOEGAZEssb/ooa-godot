@@ -25,7 +25,7 @@ internal static partial class NativeIndexCompiler
             "interactionCodee0@state0", "interactionCodee0@state1", "interactionCodee0@state2", "interactionCodee0@state3",
             "partCode12@state0", "partCode12@state1", "partCode18@state0", "partCode1a@subid0@state0",
             "partCode1c@state0", "partCode20@state0", "partCode31@state0", "partCode45@initialTimeToAppear",
-            "volcanoRock_setCollisionSize@data",
+            "volcanoRock_setCollisionSize@data", "table_7acb",
             "interactiondc_subid05@state0", "interactiondc_subid13", "interactionCodeb2@script", "interactionCodeb2@state1",
             "volcanoRock_common_substate4", "part27Animations", "partCode27@table_55e2", "partCode27@table_5603",
             "partCode27@func_55a6", "makuConfetti_subid0@spawnDelayValues", "makuConfetti_subid0@initialPositionsAndAccelerations",

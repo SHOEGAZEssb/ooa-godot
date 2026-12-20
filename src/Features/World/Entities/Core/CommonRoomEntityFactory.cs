@@ -307,7 +307,7 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
         MapleLonLonEggSpawn egg => new MapleLonLonEggRoomEntity(egg, owner),
         BossDeathExplosionSpawn explosion => CreateBossDeathExplosion(explosion),
         VolcanoRockSpawn rock => new VolcanoRockRoomEntity(new VolcanoRock(rock.Position,
-            _volcanoRock ??= new(AssetRoot), room, owner.Random, owner.OnSoundRequested, owner.ToScreen)),
+            _volcanoRock ??= new(AssetRoot), room, owner.Random, owner.OnSoundRequested, owner.ToScreen, rock.Kind, owner.RuntimeState)),
         BossShadowSpawn shadow => CreateBossShadow(shadow),
         MinibossPortalSpawn => CreateMinibossPortal(new(room.Group,room.Id,0,
             DungeonEntranceInteractionDatabaseObjectKind.MinibossPortal,0x7e,0,0,0,RequireActiveRoom(room).CurrentDungeonIndex,

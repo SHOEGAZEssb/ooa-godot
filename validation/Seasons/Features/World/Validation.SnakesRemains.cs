@@ -551,15 +551,13 @@ public sealed partial class ValidationRoot
             native[at + 2] = 1;
             native[at + 11] = (byte)position.Y;
             native[at + 13] = (byte)position.X;
+            native.RevealCameraOrigin();
+            var rng = session.Random.CaptureState();
+            native[0xff94] = rng.Rng1;
+            native[0xff95] = rng.Rng2;
             bool impact = false;
             for (int tick = 0; tick < 300; tick++)
             {
-                var rng = session.Random.CaptureState();
-                native[0xff94] = rng.Rng1;
-                native[0xff95] = rng.Rng2;
-                var camera = new Vector2(0, OracleRoomData.StatusBarHeight) - session.Entities.ToScreen(Vector2.Zero);
-                native[0xffa8] = (byte)camera.Y;
-                native[0xffaa] = (byte)camera.X;
                 app.Step(1, Vector2.Zero);
                 native.AdvanceParts();
                 if (native[at] == 0)

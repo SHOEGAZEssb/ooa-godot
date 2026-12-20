@@ -75,10 +75,13 @@ public sealed partial class ValidationRoot
                 session.DebugTravel(4, 0x21);
                 session.Link.WarpTo(new(120, 120));
                 session.Link.BeginCutsceneControl();
+                session.Transitions.ResetCamera();
+                entities.DisableLinkCollisionsAndMenu();
                 var facade = entities.Entities<FacadeCharacter>().Single();
                 int at = 0xd080 + entities.EnemySlots.OccupiedSlots().Single(slot => slot.Entity.Node == facade).Index * 256;
                 var native = SharedNativeEnemyReference(session.Rooms, session.Link, SeasonsEnemyId.Facade);
                 native.LoadDungeon(2);
+                native.RevealCameraOrigin();
                 native[at] = 0x11;
                 native[at + 1] = SeasonsEnemyId.Facade;
                 native[at + 11] = (byte)facade.Position.Y;
@@ -86,30 +89,27 @@ public sealed partial class ValidationRoot
                 native.SetNativeByte(session.Memory.FieldAddress("wScrollMode"), 1);
                 native.SetNativeByte(session.Memory.FieldAddress("wNumEnemies"), 1);
                 native[0xcc0b] = 0x85;
+                var initial = entities.Random.CaptureState();
+                native[0xff94] = initial.Rng1;
+                native[0xff95] = initial.Rng2;
+                int frame = session.Save.ReadField("wPlaytimeCounter");
                 bool sawAttack = false;
                 int children = 0;
                 for (int tick = 0; tick < 600; tick++)
                 {
-                    if (facade.State == 9 && facade.Counter == 1)
+                    if (native[at + 4] == 9 && native[at + 6] == 1)
                     {
-                        // select a real RNG seed for each branch. The game and retail handler both make the decision.
-                        OracleRandomState seed;
-                        int value;
-                        do { seed = entities.Random.CaptureState(); value = entities.Random.Next().Value & 3; }
-                        while (Math.Min(value, 2) != attack);
-                        entities.Random.RestoreState(seed);
+                        // stage one branch selection. Both streams then advance independently through the shake and attack.
+                        byte low = (byte)(0x34 + attack);
+                        const byte high = 0x10;
+                        entities.Random.RestoreState(entities.Random.CaptureState() with { Rng1 = low, Rng2 = high });
+                        native[0xff94] = low;
+                        native[0xff95] = high;
                     }
-                    var rng = entities.Random.CaptureState();
-                    native[0xff94] = rng.Rng1;
-                    native[0xff95] = rng.Rng2;
-                    native[0xffae] = native[0xffb0] = (byte)session.Link.Position.Y;
-                    native[0xffaf] = native[0xffb1] = (byte)session.Link.Position.X;
-                    var camera = new Vector2(0, OracleRoomData.StatusBarHeight) - entities.ToScreen(Vector2.Zero);
-                    native[0xffa8] = (byte)camera.Y;
-                    native[0xffaa] = (byte)camera.X;
                     app.Step(1, Vector2.Zero);
-                    native.AdvanceEnemies(entities.FrameCounter);
+                    native.AdvanceEnemies(frame + tick + 1);
                     native.AdvanceParts();
+                    native.AdvanceScreenShake();
                     if (facade.Visible && poses.Add(native.Word(at + 0x1e)))
                         CompareSeasonsInteractionPixels(native, graphics, facade.CurrentAnimationTexture,
                             facade.Animation.CurrentOffset, at, $"Facade attack {attack}, update {tick}", tileBase: 0);
@@ -130,6 +130,13 @@ public sealed partial class ValidationRoot
                         native[first + i * 256 + 1] == id);
                     foreach (var (entity, index) in entities.PartSlots.OccupiedSlots())
                     {
+                        if (entity.Node is VolcanoRock rock)
+                        {
+                            int part = 0xd0c0 + index * 256;
+                            Vector2 expected = new(native[part + 13], native[part + 11]);
+                            FailIf(native[part + 1] != 0x11 || rock.State != native[part + 4] || rock.Position != expected,
+                                $"Facade rock {index} update {tick}: XY {rock.Position}/{expected}, state {rock.State}/{native[part + 4]}.");
+                        }
                         if (entity.Node is not FacadeHoleRoomEntity hole) continue;
                         int addr = first + index * 256;
                         var xy = new Vector2(native[addr + 13], native[addr + 11]);

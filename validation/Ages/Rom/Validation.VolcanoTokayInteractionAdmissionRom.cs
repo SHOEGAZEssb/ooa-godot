@@ -23,7 +23,7 @@ public sealed partial class ValidationRoot
             FillInteractionAdmissionPool(native, free);
             _runtimeState.SetWramByte(AgesWramAddress.wDisabledObjects, 4); native[0xcc8a] = 4;
             StepGameplayUpdates(1, Vector2.Zero, batched: batched); native.AdvanceInteractions(_entities.FrameCounter);
-            var children = _entities.EntityAdapters<VolcanoRoomEntity>().Where(entity => entity.Node.Name.ToString().Contains("b2_")).ToArray();
+            var children = _entities.EntityAdapters<VolcanoEruptionRoomEntity>().ToArray();
             var source = NativeAdmissionChildren(native, 0xb2, 1);
             int expected = restored ? 0 : free;
             FailIf(!parent.Finished || native[parentAt] != 0 || children.Length != expected || source.Length != expected ||
@@ -33,7 +33,7 @@ public sealed partial class ValidationRoot
             {
                 _entities.RetireEntity(InteractionAdmissionPool.OccupiedSlots().First(pair => pair.Entity.Node is StationaryDebrisEffect).Entity);
                 StepGameplayUpdates(2, Vector2.Zero, batched: batched);
-                FailIf(_entities.EntityAdapters<VolcanoRoomEntity>().Any(entity => entity.Node.Name.ToString().Contains("b2_")),
+                FailIf(_entities.EntityAdapters<VolcanoEruptionRoomEntity>().Any(),
                     "Releasing capacity must not resurrect a deleted Volcano producer.");
             }
             _entities.Clear(); FailIf(InteractionAdmissionPool.OccupiedSlots().Count() != 0, "Volcano cancellation must release native slots.");
@@ -46,17 +46,31 @@ public sealed partial class ValidationRoot
             var seed = _random.CaptureState(); var native = new SomariaRom(_saveData, seed, _currentRoom, 0, 80, 72);
             native[0xcc8a] = 4; native[0xd240] = 1; native[0xd241] = 0xdc; native[0xd242] = 0x13;
             native[0xd340] = 1; native[0xd341] = 0xdc; native[0xd342] = 6; native[0xd34b] = 24; native[0xd34d] = 80;
-            int age = 0;
-            StepGameplayUpdates(63, Vector2.Zero, batched: batched, afterUpdate: () =>
+            native[0xcc08] = 0x78; native[0xcc09] = 1; // resident common sprite graphics
+            int age = 0, frame = _saveData.ReadField("wPlaytimeCounter");
+            bool retargeted = false;
+            StepGameplayUpdates(105, Vector2.Zero, batched: batched, afterUpdate: () =>
             {
-                age++; native.AdvanceInteractions(_entities.FrameCounter); native.AdvanceScreenShake();
-                var child = _entities.EntityAdapters<VolcanoRoomEntity>().Single(entity => entity.Node.Name.ToString().Contains("b2_"));
+                age++;
+                native.AdvanceParts(frame + age);
+                native.AdvanceInteractions(frame + age);
+                native.AdvanceScreenShake();
+                var child = _entities.EntityAdapters<VolcanoEruptionRoomEntity>().Single();
                 int at = NativeAdmissionChildren(native, 0xb2, 1).Single();
                 int state = age == 1 ? 0 : 1;
                 FailIf(_entities.InteractionSlot(child.Node) != 2 || child.State != state || native[at + 4] != state ||
                     _entities.ScreenShakeCounter != native[0xcd18] || _entities.HorizontalScreenShakeCounter != native[0xcd19] ||
                     _random.Calls - seed.Calls != native.RandomCalls,
                     $"Room $1:$03 update={age}: earlier-slot $b2 birth, shake counters and shared RNG must match the original slot walk.");
+                foreach (var rock in _entities.Entities<VolcanoRock>())
+                {
+                    int part = 0xd0c0 + rock.PartSlot * 256;
+                    Vector2 xy = new(native[part + 13], native[part + 11]);
+                    FailIf(native[part + 1] != 0x11 || native[part + 2] != 1 || rock.State != native[part + 4] ||
+                        rock.Position != xy || rock.Z != (sbyte)native[part + 15],
+                        $"Ages $1:$03 update {age}, PART $11:$01 slot {rock.PartSlot}: XY {rock.Position}/{xy}, Z {rock.Z}/{(sbyte)native[part + 15]}.");
+                    retargeted |= rock.State == 2;
+                }
                 if (age is 3 or 33 or 63)
                 {
                     int expectedY = age == 3 ? 0 : age == 33 ? 29 : 179;
@@ -65,6 +79,7 @@ public sealed partial class ValidationRoot
                         $"Native Volcano script must begin its three source steps on updates 3, 33 and 63; age={age}.");
                 }
             });
+            FailIf(!retargeted, "Ages $1:$03 must select a landing position in gameplay coordinates.");
         }
 
         // vine allocation/cancellation now runs against the complete native

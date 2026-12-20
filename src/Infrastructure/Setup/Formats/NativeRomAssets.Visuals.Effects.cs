@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Text;
 
@@ -7,6 +8,20 @@ namespace Oracles.Importer;
 
 internal sealed partial class NativeRomAssets
 {
+    private void ReadVolcanoScript(string path, int start, int steps, string source)
+    {
+        const int stepBytes = 4;
+        var script = new StringBuilder("# index\tshake-y\tshake-x\tmask\tbase\tsource\n");
+        for (int i = 0; i < steps; i++)
+        {
+            int at = start + i * stepBytes;
+            if (_rom[at] == 0xff) throw new InvalidDataException($"{source}: early terminator at step {i}.");
+            script.Append($"{i}\t{string.Join('\t', _rom.AsSpan(at, stepBytes).ToArray())}\t{source}\n");
+        }
+        if (_rom[start + steps * stepBytes] != 0xff) throw new InvalidDataException($"{source}: missing $ff terminator.");
+        Table(path, script.ToString());
+    }
+
     private void ReadEffectTables()
     {
         var radii = new StringBuilder("# parameter\ty\tx\n");
@@ -46,13 +61,15 @@ internal sealed partial class NativeRomAssets
             terrain.Append('\n');
         }
         Table("effects/link_terrain_effects", terrain.ToString());
-        if (!_ages) return;
+        if (!_ages)
+        {
+            int pointers = _symbols["table_7acb"];
+            ReadVolcanoScript("effects/volcano_script_00", Pointer(pointers, 0), 6, "smallVolcano.s:table_7acf");
+            ReadVolcanoScript("effects/volcano_script_01", Pointer(pointers, 1), 7, "smallVolcano.s:table_7ae8");
+            return;
+        }
 
-        int start = _symbols["interactionCodeb2@script"];
-        var script = new StringBuilder("# index\tshake-y\tshake-x\tmask\tbase\tsource\n");
-        for (int at = start; _rom[at] != 255; at += 4)
-            script.Append($"{(at - start) / 4}\t{string.Join('\t', _rom.AsSpan(at, 4).ToArray())}\tvolcanoHandler.s:@script\n");
-        Table("effects/volcano_script", script.ToString());
+        ReadVolcanoScript("effects/volcano_script", _symbols["interactionCodeb2@script"], 7, "volcanoHandler.s:@script");
         int handler = _symbols["interactiondc_subid05@state0"];
         Table("effects/volcano_constants", "# key\tvalue\n" +
             $"restored-flag\t{_rom[handler + 1]}\nrumble\t{_rom[_symbols["interactionCodeb2@state1"] + 6]}\n" +

@@ -2037,7 +2037,8 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
         FaroreRewardSpawn faroreReward => new FaroreRewardRoomEntity(faroreReward.Parent),
         FaroreMakeChestSpawn faroreChest => new FaroreMakeChestRoomEntity(faroreChest.Parent, owner),
         FaroreSparkleSpawn faroreSparkle => new FaroreSparkleRoomEntity(faroreSparkle, owner),
-        VolcanoHandlerSpawn volcano => CreateVolcanoController(volcano.Placement, room),
+        VolcanoHandlerSpawn volcano => new VolcanoEruptionRoomEntity(volcano.Position, Resources.Volcano.Steps,
+            VolcanoRockKind.Falling, repeat: true, owner),
         ArmosSpawn armos => CreateArmos(armos, room),
         FlyingTileSpawn tile => CreateFlyingTile(tile, room),
         ArmosSpawnerSpawn spawner => new ArmosSpawnerRoomEntity(
@@ -2220,8 +2221,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
 
     private VolcanoRoomEntity CreateVolcanoController(VolcanoPlacement record, OracleRoomData room) =>
         new(record, Resources.Volcano, room, _saveData, _random, owner.OnSoundRequested, owner.SetScreenShake,
-            () => owner.ScreenIsShaking, owner.SetScreenShakeMagnitude, () => owner.PartSlotAvailable,
-            owner.TryCreateInteraction);
+            owner.SetScreenShakeMagnitude, owner.TryCreateInteraction);
 
     private IRoomEntity CreateHeadThwompBoulder(OracleRoomData room) =>
         new HostileProjectileRoomEntity<HeadThwompBoulder>(

@@ -96,13 +96,13 @@ public sealed partial class ValidationRoot
                 StepGameplayUpdates(3, Vector2.Zero, batched: batched, afterUpdate: () =>
                 {
                     age++; native.AdvanceInteractions(_entities.FrameCounter);
-                    var child = _entities.EntityAdapters<VolcanoRoomEntity>().Single(entity => entity.Node.Name.ToString().Contains("b2_"));
+                    var child = _entities.EntityAdapters<VolcanoEruptionRoomEntity>().Single();
                     int at = NativeAdmissionChildren(native, 0xb2, 1).Single();
                     FailIf(child.State != (age == 1 ? 0 : 1) || native[at + 4] != child.State || child.Counter != 0 || native[at + 6] != 0,
                         "Volcano's checked $06 child must initialize on its next physical visit under text/$02, then freeze normally.");
                 });
                 held = false; Gates(); StepGameplayUpdates(1, Vector2.Zero, batched: batched); native.AdvanceInteractions(_entities.FrameCounter);
-                var resumed = _entities.EntityAdapters<VolcanoRoomEntity>().Single();
+                var resumed = _entities.EntityAdapters<VolcanoEruptionRoomEntity>().Single();
                 int source = NativeAdmissionChildren(native, 0xb2, 1).Single(), counter = resumed.Counter;
                 FailIf(counter != native[source + 6], "Volcano child must resume the same source script/counter update.");
                 held = true; Gates(); StepGameplayUpdates(2, Vector2.Zero, batched: batched, afterUpdate: () => native.AdvanceInteractions(_entities.FrameCounter));

@@ -4,7 +4,7 @@ internal sealed class VolcanoDatabase
 {
     private readonly Lookup<(int Group, int Room), VolcanoPlacement> _placements = new();
     private readonly Dictionary<string, int> _constants = new();
-    internal List<VolcanoStep> Steps { get; } = [];
+    internal IReadOnlyList<VolcanoStep> Steps { get; } = VolcanoStep.Load(AgesGameContent.AssetRoot + "effects/volcano_script.tsv", 7);
 
     internal VolcanoDatabase()
     {
@@ -17,13 +17,6 @@ internal sealed class VolcanoDatabase
             _ = row.RequiredString(6);
             _placements.GetOrAdd((record.Group, record.Room)).Add(record);
         }
-        foreach (var row in Load("effects/volcano_script.tsv", "index shake-y shake-x mask base source", "index").Rows)
-        {
-            if (row.UnsignedDecimal(0) != Steps.Count) throw row.Invalid(0, "volcanoHandler.s:@script source order");
-            Steps.Add(new(row.Decimal(1, 0, 255), row.Decimal(2, 0, 255), row.Decimal(3, 0, 255), row.Decimal(4, 0, 255)));
-            _ = row.RequiredString(5);
-        }
-        if (Steps.Count != 7) throw new InvalidOperationException("volcanoHandler.s:@script requires seven steps.");
         foreach (var row in Load("effects/volcano_constants.tsv", "key value", "key").Rows)
             _constants.Add(row.RequiredString(0), row.Decimal(1, 0, 255));
         if (_constants.Count != 5) throw new InvalidOperationException("volcanoHandler.s: missing native constants.");
@@ -39,4 +32,3 @@ internal sealed class VolcanoDatabase
 }
 
 internal readonly record struct VolcanoPlacement(int Group, int Room, int Order, int SubId, int Y, int X);
-internal readonly record struct VolcanoStep(int Y, int X, int Mask, int Base);
