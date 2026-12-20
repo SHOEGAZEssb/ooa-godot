@@ -14,6 +14,7 @@ public partial class GroundTreasurePickup : TransitionOffsetNode2D, ITerrainShad
 
     // treasure.s:@state0 sets both interaction collision radii to $06.
     private const int CollisionRadius = 6;
+    internal int CurrentCollisionRadius => _state == PickupState.Initializing ? 0 : CollisionRadius;
     private Texture2D _texture = null!;
     private Vector2 _textureOffset;
     private Action<int> _soundRequested = static _ => { };
@@ -32,6 +33,13 @@ public partial class GroundTreasurePickup : TransitionOffsetNode2D, ITerrainShad
     private OracleRuntimeState _movementMemory = null!;
 
     internal void SetNativeBirthZHigh(byte value) => _zFixed=unchecked((sbyte)value)<<8;
+
+    internal void CopyPositionFromPart(Vector2 position, int zHigh)
+    {
+        Position = position;
+        _zFixed = zHigh << 8;
+        QueueRedraw();
+    }
     private Func<Vector2, Vector2> _worldToScreen = static position => position;
 
     internal GroundTreasureDatabaseRecord Record { get; private set; }

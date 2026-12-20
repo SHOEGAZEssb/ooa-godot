@@ -42,8 +42,9 @@ internal sealed class OracleSoundDriver
         // are consecutive six-channel byte arrays. Farore's unchecked
         // relatedObj1 write also reaches $c056/$c057.
         // makuLeaf's post-playSound HL alias also decrements channel6's wait.
-        if (address is not 0xc07b && (address is < 0xc03f or >= 0xc05d))
-            throw new ArgumentOutOfRangeException(nameof(address), $"Native sound alias ${address:x4} is outside the traced channel arrays ($c03f-$c05c/$c07b).");
+        // PART $17 reads two wChannelEnvelopes bytes as radii after a failed $6b:$21 allocation.
+        if (address is not (0xc066 or 0xc067 or 0xc07b) && (address is < 0xc03f or >= 0xc05d))
+            throw new ArgumentOutOfRangeException(nameof(address), $"Native sound alias ${address:x4} is outside the traced channel arrays ($c03f-$c05c/$c066-$c067/$c07b).");
     }
     internal void SetChannelPitchSlideByte(int channel, byte value)
     {

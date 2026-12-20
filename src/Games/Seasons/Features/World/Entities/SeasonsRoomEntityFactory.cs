@@ -480,7 +480,8 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
         { Id: SeasonsInteractionId.Miscellaneous2, SubId: SeasonsToggleBlocksResetRoomEntity.SubId } =>
             static (factory, _, _) => new SeasonsToggleBlocksResetRoomEntity(factory.Session.Memory),
         { Id: SeasonsInteractionId.Miscellaneous1,
-            SubId: SeasonsStaticTreasureRoomEntity.HeartPiece or SeasonsStaticTreasureRoomEntity.GashaSeed } =>
+            SubId: SeasonsStaticTreasureRoomEntity.HeartPiece or SeasonsStaticTreasureRoomEntity.GashaSeed
+                or SeasonsStaticTreasureRoomEntity.BananaTree } =>
             static (factory, row, room) => new SeasonsStaticTreasureRoomEntity(row, room, factory.Session.Entities),
         { Id: SeasonsInteractionId.Miscellaneous1, SubId: SeasonsHoronPortalBridge.SubId } =>
             static (factory, _, room) => new SeasonsHoronPortalBridge(factory.Session, room),

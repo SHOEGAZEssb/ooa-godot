@@ -14,7 +14,7 @@
 | Inventory | R | P | M | D | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Interaction IDs `$00-$e7` | 76 | 77 | 72 | 7 | 232 |
-| Expanded placed interaction contexts | 526 | 4 | 505 | 0 | 1035 |
+| Expanded placed interaction contexts | 527 | 4 | 504 | 0 | 1035 |
 
 | Source placement inventory | Count |
 | --- | ---: |
@@ -138,7 +138,7 @@
 | `$68` | [swordShieldMazeGrabbableIce](../../external/oracles-disasm/object_code/seasons/interactions/swordShieldMazeGrabbableIce.s) | `$00` | — | — | 0 | M | — |
 | `$69` | [swordShieldMazeFreezingLavaEvent](../../external/oracles-disasm/object_code/seasons/interactions/swordShieldMazeFreezingLavaEvent.s) | `$00` | — | — | 4 | M | — |
 | `$6a` | [danceHallMinigame](../../external/oracles-disasm/object_code/seasons/interactions/danceHallMinigame.s) | `$00` | `$01-$02` | `$03` | 1 | R | Dance spawner, leader, dancers, tutorial and prizes |
-| `$6b` | [miscellaneous1](../../external/oracles-disasm/object_code/seasons/interactions/miscellaneous1.s) | `$00-$13, $15, $17-$24, $26` | — | `$14, $16` | 3 | P | Floodgate keeper, drain, keyhole, key and dam `$00/$01/$02/$04/$14`, buried ore `$09`, stolen Feather dig lock `$16`, static Piece of Heart `$0a`, permanently removable objects `$0b`, Master Diver statue puzzle `$0e`, Horon portal bridge `$17`, Tick Tock secret entrance `$1b`, static Gasha Seeds `$19/$1f`, Satchel `$20`, script owner `$26`, and dungeon torch gate `$1d` |
+| `$6b` | [miscellaneous1](../../external/oracles-disasm/object_code/seasons/interactions/miscellaneous1.s) | `$00-$13, $15, $17-$24, $26` | — | `$14, $16` | 3 | P | Floodgate keeper, drain, keyhole, key and dam `$00/$01/$02/$04/$14`, buried ore `$09`, stolen Feather dig lock `$16`, static Piece of Heart `$0a`, permanently removable objects `$0b`, Master Diver statue puzzle `$0e`, Horon portal bridge `$17`, Tick Tock secret entrance `$1b`, static Gasha Seeds `$19/$1f`, Satchel `$20`, Mt. Cucco Spring Banana tree `$21`, script owner `$26`, and dungeon torch gate `$1d` |
 | `$6c` | [subrosiansHiding](../../external/oracles-disasm/object_code/seasons/interactions/subrosiansHiding.s) | `$00` | — | — | 1 | R | Overworld chase, both patrol patterns, detection and portal |
 | `$6d` | [subrosiansHiding](../../external/oracles-disasm/object_code/seasons/interactions/subrosiansHiding.s) | `$00` | — | — | 2 | R | Six patrol screens, detection, retry, burial and repeat prizes |
 | `$6e` | [stealingFeather](../../external/oracles-disasm/object_code/seasons/interactions/stealingFeather.s) | `$01-$02` | — | — | 1 | R | Strange Brothers flag reset, encounter trigger and spawned feather `$00` through the Fool’s Ore exchange |
@@ -274,7 +274,7 @@
 | `0:08` | [M] `$52:$00/v$00` biggoron |
 | `0:0c` | [R] `$8c:$00/v$00` flyingRooster |
 | `0:0d` | [M] `$6b:$03/v$00` miscellaneous1 |
-| `0:0f` | [M] `$6b:$21/v$00` miscellaneous1 |
+| `0:0f` | [R] `$6b:$21/v$00` miscellaneous1 |
 | `0:11` | [R] `$9c:$00/v$00` springBloomFlower |
 | `0:14` | [M] `$dc:$0e/v$00` miscPuzzles |
 | `0:15` | [M] `$dc:$0e/v$00` miscPuzzles |
@@ -838,6 +838,7 @@
 
 | Scope | Verification status |
 | --- | --- |
+| Spring Banana `$6b:$21` in `$0:$0f` | `ValidateSeasonsBananaTreeRom` stages seasons, approaches, sword equipment, full pools and textbox closure. It compares northward entry from `$0:$1f`, fruit pixels, sword contact, pickup, sound requests, release and re-entry. `ValidateSharedGashaTreePartRom` uses a staged `$17:$00` part and Gasha Seed in both ROMs to compare rejected hits and the uncaught bounce. |
 | `$0:$0c` and `$0:$1f` | `ValidateSeasonsFlyingRoosterRom` stages the Bracelet and approach positions. It compares pickup, A/B flaps, sprite pixels, sound requests, success, failure, return and full interaction slots against Seasons. Repeated A/B presses keep the lift active. Staged grab loss retains both locks. Native item cancellation unlocks the menu on the next interaction update and a successful retry unlocks transitions at takeoff. The port scrolls into `$0:$1c` while the ROM stages the destination and scroll phases for the fall helper. `ValidateScriptedFallRom` compares the fall and landing on staged floors in both games. |
 | `$0:$1d`, `$0:$3d`, `$0:$4d`, `$4:$f4` and `$4:$f5` | `ValidateSeasonsUnderwaterPassagesRom` stages Flippers and water positions, then compares dive input, slot deletion, all five warp bytes, the fade and swimming in group `$7`. At `$7:$e1` it compares the upward exit timing and checks that the port reloads `$0:$4d` with the entrance armed. The unbound `$22:$03` in `$1d` shifts the port’s dive slot. Destination enemies `$2c` remain unbound. |
 | `$0:$2a` and `$0:$c2` | `ValidateSeasonsMooshStompTutorialRom` stages mounted Moosh and compares marker deletion, `TX_2217` glyphs and voice, charged stomp completion and repeat entry against the ROM. It checks refusal on foot and with mounted Ricky in `$2a`. The unbound `$d0:$02` shifts the port’s marker slot in `$c2`. |

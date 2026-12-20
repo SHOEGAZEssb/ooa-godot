@@ -55,12 +55,20 @@ internal sealed partial class NativeRomAssets
             frames.Append($"{phase + 1}\t{start}\t{_rom[p + 5] + 1}\t{target}\t{HexFields(frame, tileCount)}\n");
         }
         Table("metadata/gasha_disappearance", frames.ToString());
-        // the development importer defines the common simulation constants for both games.
+        // gashaTree.s: both PART $17 variants use the same hit mask and gravity.
+        int gravity = Operand("partCode17@substate1", 1);
+        byte[] masks = Bytes("table_501e", 8);
+        int hitMask = Word(_symbols["table_501e"]);
+        if (gravity != Operand("partCode17@substate2", 1) ||
+            hitMask != 0x03f0 || Word(_symbols["table_501e"] + 2) != 0 ||
+            !masks.AsSpan(0, 4).SequenceEqual(masks.AsSpan(4)))
+            throw new InvalidDataException($"{_game} PART $17: unexpected gashaTree.s hit masks or gravity.");
         Table("metadata/gasha_constants", "# key\tvalue\n" +
             $"soft-soil\t{_rom[_symbols[prefix + "unearthed"] - 2]}\n" +
             $"planted-soil\t{_rom[_symbols["roomTileChangesAfterLoad08@sproutLayout"] + 2]}\n" +
             $"tree-top-left\t{_rom[_symbols["roomTileChangesAfterLoad08@treeLayout"] + 2]}\n" +
             "sprout-kills\t20\nnut-kills\t40\nharvest-maturity-cost\t200\nroom-load-maturity\t5\n" +
-            $"nut-speed-raw\t40\nnut-speed-z\t-320\nnut-gravity\t32\ndisappearance-period\t8\ndisappearance-phases\t{phases}\n");
+            $"nut-speed-raw\t40\nnut-speed-z\t-320\nnut-gravity\t32\ndisappearance-period\t8\ndisappearance-phases\t{phases}\n" +
+            $"tree-hit-mask\t{hitMask}\ntree-gravity\t{gravity}\ntree-mode\t{PartMode(0x17)}\n");
     }
 }

@@ -12,6 +12,8 @@ public static class PartId
     public const int RespawnableBush = 0x0f;
     // constants/common/parts.s: PART_OWL_STATUE
     public const int OwlStatue = 0x13;
+    // constants/common/parts.s: PART_GASHA_TREE
+    public const int GashaTree = 0x17;
     // constants/common/parts.s: PART_ZORA_FIRE
     public const int ZoraFire = 0x19;
     // constants/common/parts.s: PART_ENEMY_SWORD

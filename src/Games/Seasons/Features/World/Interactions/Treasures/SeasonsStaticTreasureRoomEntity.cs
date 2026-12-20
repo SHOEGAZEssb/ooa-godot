@@ -1,14 +1,17 @@
 namespace Oracles;
 
-// miscellaneous1.s retires the static treasure producer after its checked allocation, including failure.
+// miscellaneous1.s retires the producer after its allocation attempts, including failure.
 internal sealed partial class SeasonsStaticTreasureRoomEntity : Node2D,
     INativeInteractionRoomEntity, IFixedRoomEntity, IRoomEntityLifetime, IScreenTransitionPreloadRoomEntity,
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
 {
     internal const byte HeartPiece = 0x0a;
     internal const byte GashaSeed = 0x19;
+    internal const byte BananaTree = 0x21;
+    private const byte Spring = 0;
 
     private readonly RoomEntityManager _world;
+    private readonly bool _bananaTree;
     private readonly GroundTreasureGrantRequest _request;
     public Node2D Node => this;
     public bool Finished { get; private set; }
@@ -18,6 +21,7 @@ internal sealed partial class SeasonsStaticTreasureRoomEntity : Node2D,
     internal SeasonsStaticTreasureRoomEntity(NativeObjectInstruction source,OracleRoomData room,RoomEntityManager world)
     {
         _world=world;Position=new(source.X,source.Y);Visible=false;
+        _bananaTree = source.SubId == BananaTree;
         var table = GeneratedTable.Load(world.AssetRoot+"objects/static_treasures.tsv",
             new("Seasons static treasures",GeneratedTableKeySemantics.Unique,
                 ["subid", "treasure", "treasure-subid", "completion-text-id", "completion-message-base64", "source"],
@@ -45,10 +49,38 @@ internal sealed partial class SeasonsStaticTreasureRoomEntity : Node2D,
 
     private void Initialize()
     {
-        if(Finished)return;
-        if(_world.SaveData?.HasRoomFlag(_request.Group,_request.Room,OracleSaveData.RoomFlagItem)!=true)
-            _world.TryCreateGroundTreasure(_request);
-        Finished=true;
+        if (Finished) return;
+        if ((!_bananaTree || _world.RuntimeState.ReadField("wRoomStateModifier") == Spring) &&
+            _world.SaveData?.HasRoomFlag(_request.Group, _request.Room, OracleSaveData.RoomFlagItem) != true)
+        {
+            if (_bananaTree) SpawnBanana();
+            else _world.TryCreateGroundTreasure(_request);
+        }
+        Finished = true;
+    }
+
+    private void SpawnBanana()
+    {
+        // mtCuccoBananaTree writes twice through HL after misc1_spawnTreasureBC.
+        // objectCopyPosition returns at speed, failed allocation at $e040 (echo of $c040).
+        const int speed = 0x50, failedAllocation = 0xc040;
+        const byte value = 6;
+        int? slot = null;
+        if (_world.InteractionSlotAvailable)
+        {
+            var fruit = _world.SpawnGroundTreasure(_request);
+            slot = _world.InteractionSlot(fruit);
+            var bytes = new NativeInteractionState(_world.RuntimeState, slot.Value);
+            bytes[speed] = value;
+            bytes[speed + 1] = value;
+        }
+        else
+        {
+            _world.WriteSoundAllocationAlias(failedAllocation, value);
+            _world.WriteSoundAllocationAlias(failedAllocation + 1, value);
+        }
+        if (_world.PartSlotAvailable)
+            _world.AddEntity(new GashaTreePart(_world, slot));
     }
     public void SetTransitionDrawOffset(Vector2 offset) { }
 }

@@ -69,6 +69,7 @@ internal static partial class NativeIndexCompiler
             "partCode1b", "partCode1d@table_524d", "partCode1d@table_525d", "partCode1f", "partCode21",
             "partCode29@state0", "partCode29@table_5737", "partCode53", "partCommon_anglePositionOffsets",
             "partCommon_bounceWhenCollisionsEnabled", "partCommon_setPositionOffsetAndRadiusFromAngle@data",
+            "partCode17@substate1", "partCode17@substate2", "table_501e",
             "partCommon_updateSpeedAndDeleteWhenCounter1Is0", "partData",
             "peahat_updatePosition@animFrequencies", "peahat_updatePosition@speedVals", "polsVoice_state8",
             "polsVoice_state8@jumpSpeeds1", "polsVoice_state9", "polsVoice_state_uninitialized",
@@ -241,7 +242,7 @@ internal static partial class NativeIndexCompiler
         [
             "D3StatuePuzzleCheck", "enemyCode4d@state_uninitialized", "func_6744",
             "interactionCode1d@state0@rupeeRoomTable", "interactionCode1d@state1@chosenRupeeVal",
-            "interactionCodedc_subid0@state1", "interactionCodedc_subid0@state3", "oamData48000",
+            "interactionCodedc_subid0@state1", "interactionCodedc_subid0@state3", "mtCuccoBananaTree", "oamData48000",
             "sidescrollingStaticGashaSeed", "sidescrollingStaticSeedSatchel", "simpleScript_unblockingD3Dam",
             "simpleScript_waterfallEmptyingAboveD4", "staticGashaSeed", "staticHeartPiece", "table_675a",
             "trampoline_group4Room3e", "trampoline_group4Room3f", "trampoline_group4Room43",

@@ -34,6 +34,9 @@ internal sealed class GashaSpotDatabase
     internal int NutSpeedRaw => Constant("nut-speed-raw");
     internal int NutSpeedZ => Constant("nut-speed-z");
     internal int NutGravity => Constant("nut-gravity");
+    internal int TreeHitMask => Constant("tree-hit-mask");
+    internal int TreeGravity => Constant("tree-gravity");
+    internal int TreeCollisionMode => Constant("tree-mode");
     internal int DisappearancePeriod => Constant("disappearance-period");
     internal int DisappearancePhases => Constant("disappearance-phases");
     internal int Count => _spotsByRoom.Count;
