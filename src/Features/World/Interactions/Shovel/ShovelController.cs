@@ -108,7 +108,6 @@ public sealed class ShovelController
             return false;
         }
 
-        _entities.NotifyTileDug(result.PackedPosition);
         result.ApplyCommonEffects(
             _playSound,
             (drop, position) => _entities.SpawnBreakableDrop(drop, position, direction),

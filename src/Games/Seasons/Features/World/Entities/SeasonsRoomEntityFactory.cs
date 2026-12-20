@@ -190,6 +190,9 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
             "INTERAC_MISC_STATIC_OBJECTS" => SeasonsInteractionId.MiscStaticObjects,
             "INTERAC_TRADE_ITEM" => SeasonsInteractionId.TradeItem,
             "INTERAC_BOMB_FLOWER" => SeasonsInteractionId.BombFlower,
+            "INTERAC_SUBROSIAN" => SeasonsInteractionId.Subrosian,
+            "INTERAC_MISCELLANEOUS_1" => SeasonsInteractionId.Miscellaneous1,
+            "INTERAC_STEALING_FEATHER" => SeasonsInteractionId.StealingFeather,
             _ => throw new NotSupportedException($"{spawn.Source}: unsupported {spawn.Symbol}:${spawn.SubId:x2}.")
         };
         return CreatePositionedInteraction(new(id, spawn.SubId, new(spawn.X, spawn.Y), spawn.Source.ToString()), room);
@@ -207,6 +210,11 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
             (SeasonsInteractionId.MiscStaticObjects, SeasonsStaticDecoration.Vase) => new SeasonsStaticDecoration(session, TalkNpcs, source, room),
             (SeasonsInteractionId.TradeItem, SeasonsTradeItemRoomEntity.Fish) => new SeasonsTradeItemRoomEntity(session, TalkNpcs, source, room),
             (SeasonsInteractionId.BombFlower, 1) => new SeasonsBombFlowerRoomEntity(session, TalkNpcs, source, room),
+            (SeasonsInteractionId.Miscellaneous1, SeasonsBuriedPrize.FeatherGate) =>
+                new SeasonsBuriedPrize(session, room, source),
+            (SeasonsInteractionId.Subrosian, SeasonsStrangeBrothers.FirstBrother or SeasonsStrangeBrothers.SecondBrother) or
+            (SeasonsInteractionId.StealingFeather, SeasonsStrangeBrothers.Feather) =>
+                new SeasonsStrangeBrothers(session, TalkNpcs, source, room),
             _ => throw new NotSupportedException($"{spawn.Source}: unsupported interaction ${spawn.Id:x2}:${spawn.SubId:x2}.")
         };
     }
@@ -467,8 +475,15 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
             static (factory, _, room) => new SeasonsHoronPortalBridge(factory.Session, room),
         { Id: SeasonsInteractionId.Miscellaneous1, SubId: SeasonsRemovableObject.SubId } =>
             static (factory, row, room) => new SeasonsRemovableObject(factory.Session, room, row),
+        { Id: SeasonsInteractionId.Miscellaneous1, SubId: SeasonsBuriedPrize.Ore } =>
+            static (factory, row, room) => new SeasonsBuriedPrize(factory.Session, room, row),
         { Id: SeasonsInteractionId.Miscellaneous1, SubId: SeasonsTickTockEntrance.SubId } =>
             static (factory, row, room) => new SeasonsTickTockEntrance(factory.Session, room, row),
+        { Id: SeasonsInteractionId.StrangeBrothersHiding, SubId: 0 } =>
+            static (factory, row, room) => new SeasonsBrothersChase(factory.Session, factory.TalkNpcs, row, room),
+        { Id: SeasonsInteractionId.StealingFeather, SubId: SeasonsStrangeBrothers.Trigger or SeasonsStrangeBrothers.Reset } or
+        { Id: SeasonsInteractionId.Subrosian, SubId: SeasonsStrangeBrothers.FirstInHouse or SeasonsStrangeBrothers.SecondInHouse } =>
+            static (factory, row, room) => new SeasonsStrangeBrothers(factory.Session, factory.TalkNpcs, row, room),
         { Id: SeasonsInteractionId.PortalSpawner, SubId: 0 } =>
             static (factory, row, room) => new SeasonsPortalSpawnerRoomEntity(factory.Session, factory.TalkNpcs, row, room),
         { Id: SeasonsInteractionId.BlainoScript, SubId: 0 } =>
@@ -683,7 +698,8 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
             if (id is InteractionId.Shopkeeper or InteractionId.ShopItem)
                 throw new NotSupportedException($"shopkeeper.s: INTERAC${id:x2}:${subid:x2} slot${slot:x2} held stock and script cursor cannot be reconstructed.");
             if(id==0x6a)throw new NotSupportedException($"danceHallMinigame.s: INTERAC$6a:${subid:x2} slot${slot:x2} has no transient script/dance reconstruction.");
-            if(id==0x6c)throw new NotSupportedException($"subrosiansHiding.s: INTERAC$6c:${subid:x2} slot${slot:x2} chase cursors and detection rays cannot be reconstructed.");
+            if (id is 0x6c or SeasonsInteractionId.StrangeBrothersHiding)
+                throw new NotSupportedException($"subrosiansHiding.s: INTERAC${id:x2}:${subid:x2} slot${slot:x2} chase cursors and detection rays cannot be reconstructed.");
             // shortcut: restore the script cursor and entrance graphics before admitting active captures.
             if (id == SeasonsInteractionId.Miscellaneous1 && subid is SeasonsFloodgateKeyholeRoomEntity.Keyhole or SeasonsDamRoomEntity.Dam)
                 throw new NotSupportedException($"miscellaneous1.s: INTERAC$6b:${subid:x2} slot${slot:x2} has no transient floodgate script reconstruction.");

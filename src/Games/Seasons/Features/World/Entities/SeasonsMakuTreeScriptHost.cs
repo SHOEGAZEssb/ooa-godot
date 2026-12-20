@@ -11,8 +11,6 @@ internal sealed class SeasonsMakuTreeScriptHost : NpcInteractionCommandHost
     {_owner=owner;_session=session;_data=data;}
     public override void PlaySound(int sound)=>_session.Sound.PlaySound(sound);
     public override void OrRoomFlag(int flag)=>_session.Save.SetRoomFlag(_session.Rooms.ActiveGroup,_session.RoomId,(byte)flag);
-    public override bool GateOpen(string gate) => gate == "flagset $00, $cd00"
-        ? (_session.Memory.ReadField("wScrollMode") & 1) != 0 : base.GateOpen(gate);
     public override void SetMusic(int music)
     { _session.Sound.SetNativeActiveMusic(music); _session.Sound.PlayNativeSound(music); }
     public override int ReadMemory(string binding)=>binding switch

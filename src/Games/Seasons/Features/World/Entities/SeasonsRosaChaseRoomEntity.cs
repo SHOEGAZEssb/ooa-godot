@@ -102,24 +102,9 @@ internal sealed class SeasonsRosaChaseRoomEntity : NativeNpcRoomEntity,
         var positions = _data.NativeTable("rosa-start-positions");
         if (step * 2 + 1 >= positions.Length)
             throw new NotSupportedException($"subrosiansHiding.s: spawnHider step ${step:x2} is outside table_67f1.");
-        if (!_session.Entities.InteractionSlotAvailable)
-        {
-            // unchecked allocation leaves HL=$e040, aliasing the sound owner's WRAM through echo RAM.
-            var owner = _session.Entities;
-            owner.WriteSoundAllocationAlias(0xc03f, (byte)(owner.NativeSoundAllocationAliasSource(0xc03f) | 0x80));
-            owner.WriteSoundAllocationAlias(0xc040, 0x6c);
-            owner.WriteSoundAllocationAlias(0xc041, 1);
-            owner.WriteSoundAllocationAlias(0xc042, (byte)step);
-            owner.WriteSoundAllocationAlias(0xc04b, positions[step * 2]);
-            owner.WriteSoundAllocationAlias(0xc04d, positions[step * 2 + 1]);
-        }
-        else
-        {
-            var source = _source with { SubId = 1, Var03 = step, Y = positions[step * 2], X = positions[step * 2 + 1] };
-            var child = _session.Entities.TryAllocateInteraction(() =>
-                new SeasonsRosaChaseRoomEntity(_session, _data, source, _session.Room))!;
-            child.WriteByte(0x40, 0x81);
-        }
+        var source = _source with { SubId = 1, Var03 = step, Y = positions[step * 2], X = positions[step * 2 + 1] };
+        SeasonsHiderSpawn.Create(_session.Entities, source,
+            () => new SeasonsRosaChaseRoomEntity(_session, _data, source, _session.Room), setPosition: true);
         if (step == 4) { ClearRouteGate(); DeleteNative(); }
     }
     private void AbortRoute()

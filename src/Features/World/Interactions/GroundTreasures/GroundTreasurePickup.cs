@@ -28,7 +28,6 @@ public partial class GroundTreasurePickup : TransitionOffsetNode2D, ITerrainShad
     private OracleRoomData? _room;
     private Vector2 _precisePosition;
     private int _buriedAngle;
-    private bool _buriedTileDug;
     private Func<bool>? _completionAllowed;
     private OracleRuntimeState _movementMemory = null!;
 
@@ -118,7 +117,6 @@ public partial class GroundTreasurePickup : TransitionOffsetNode2D, ITerrainShad
         _speedZ = 0;
         _bouncesRemaining = 0;
         _buriedAngle = 0;
-        _buriedTileDug = false;
         _completionAllowed = null;
         // parseObjectData initializes a static treasure's graphics before the
         // destination room begins scrolling. Keep state 0 pending, but expose
@@ -314,15 +312,6 @@ public partial class GroundTreasurePickup : TransitionOffsetNode2D, ITerrainShad
         UpdateFrame(player);
     }
 
-    internal void NotifyTileDug(int packedPosition)
-    {
-        if (Record.SpawnMode == TreasureSpawnMode.Buried &&
-            packedPosition == ((Record.Y >> 4) << 4 | (Record.X >> 4)))
-        {
-            _buriedTileDug = true;
-        }
-    }
-
     internal void BindCompletion(Func<bool> allowed) => _completionAllowed = allowed;
 
     internal void Finish(Player player)
@@ -445,15 +434,22 @@ public partial class GroundTreasurePickup : TransitionOffsetNode2D, ITerrainShad
     /// </summary>
     private void UpdateBuriedSpawn(Player player)
     {
+        const int leavingRoom = 0x0c, dug = 0xff;
         switch (_spawnSubstate)
         {
             case 0:
                 _spawnSubstate = 1;
+                // breakableTiles.s consumes the marker before selecting the ordinary drop.
+                _movementMemory.SetField("wccaa", (byte)_room!.GetPackedPosition(Position));
                 return;
 
             case 1:
-                if (!_buriedTileDug)
+                if ((_movementMemory.ReadField("wScrollMode") & leavingRoom) != 0)
+                {
+                    Finished = true;
                     return;
+                }
+                if (_movementMemory.ReadField("wccaa") != dug) return;
                 _spawnSubstate = 2;
                 _speedZ = Record.BuriedInitialSpeedZ;
                 _buriedAngle = player.FacingVector switch
@@ -498,13 +494,8 @@ public partial class GroundTreasurePickup : TransitionOffsetNode2D, ITerrainShad
         }
 
         _soundRequested(SoundId.SndDropEssence);
-        int nextSpeedZ = -_speedZ / 2;
-        if (nextSpeedZ > -0x80)
-        {
+        if (OracleObjectMath.NegateAndHalveSpeedZ(ref _speedZ))
             _state = PickupState.Waiting;
-            return;
-        }
-        _speedZ = nextSpeedZ;
     }
 
     private void UpdateAirborneVisibility()

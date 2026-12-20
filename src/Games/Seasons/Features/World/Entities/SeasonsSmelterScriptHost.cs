@@ -5,13 +5,6 @@ internal sealed class SeasonsSmelterScriptHost(NativeNpcRoomEntity owner, Season
 {
     internal bool Fading { get; private set; }
 
-    public override void WriteMemory(string binding, int value)
-    {
-        if (binding != "$d008") { base.WriteMemory(binding, value); return; }
-        Session.Link.Face(value == 0 ? Vector2I.Up : Vector2I.Down);
-        Session.Memory.SetWramByte(0xd008, (byte)value);
-    }
-
     public override void SetActorMovementAnimation(string actor, int angle, string encodedAnimation) =>
         Owner.SetAnimation(angle >> 3);
 
@@ -27,7 +20,6 @@ internal sealed class SeasonsSmelterScriptHost(NativeNpcRoomEntity owner, Season
         var args = fields.Length == 1 ? [] : fields[1].Split(',', StringSplitOptions.TrimEntries);
         switch (fields[0])
         {
-            case "incstate": Owner.WriteByte(0x44, Owner.ReadByte(0x44) + 1); return;
             case "ShakeScreen120": Session.Entities.BeginScreenShake(120); return;
             case "settilehere" when args is [var tile]:
                 TrySetScriptTile((byte)Session.Room.GetPackedPosition(Owner.Npc.Position), Convert.ToByte(tile, 16));

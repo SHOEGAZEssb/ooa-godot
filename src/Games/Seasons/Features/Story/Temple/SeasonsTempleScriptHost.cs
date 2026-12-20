@@ -52,21 +52,7 @@ internal sealed class SeasonsTempleScriptHost : NpcInteractionCommandHost
     public override bool GateOpen(string gate)
     {
         if (gate == "PaletteDone") return !_session.Transitions.NativePaletteFadeActive;
-        if (gate == "TouchGround")
-        {
-            int dy = unchecked((byte)((int)ScriptPlayer.Position.Y - (int)ScriptActor.Position.Y + _owner.ReadByte(0x66) + 6));
-            int dx = unchecked((byte)((int)ScriptPlayer.Position.X - (int)ScriptActor.Position.X + _owner.ReadByte(0x67) + 6));
-            bool touching = _session.Memory.ReadField("wLinkInAir") == 0 && ScriptPlayer.EnemyContactZ == 0 && !ScriptPlayer.IsDying &&
-                dy < (_owner.ReadByte(0x66) + 6) * 2 && dx < (_owner.ReadByte(0x67) + 6) * 2;
-            if (touching) ScriptPlayer.ApplyInteractionInvincibility(0x80);
-            return touching;
-        }
-        if (gate.StartsWith("flagset ", StringComparison.Ordinal))
-        {
-            string[] fields = gate[8..].Split(',', StringSplitOptions.TrimEntries);
-            return (_session.Memory.ReadWramByte(Hex(fields[1])) & (1 << Hex(fields[0]))) != 0;
-        }
-        throw UnsupportedCommand(gate);
+        return base.GateOpen(gate);
     }
     public override void OrRoomFlag(int flag) => _session.Save.SetRoomFlag(_session.Rooms.ActiveGroup, _session.RoomId, (byte)flag);
     public override void PlaySound(int sound) => _session.Sound.PlaySound(sound);

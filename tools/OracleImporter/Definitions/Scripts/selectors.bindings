@@ -8,6 +8,7 @@ direct 6b object_code/seasons/interactions/miscellaneous1.s 01 0 floodgateSwitch
 direct 6b object_code/seasons/interactions/miscellaneous1.s 02 0 floodgateKeyholeScript_keyEntered
 direct 6b object_code/seasons/interactions/miscellaneous1.s 04 0 floodgateKeyScript_keeperNoticesKey
 direct 6b object_code/seasons/interactions/miscellaneous1.s 0e 0 masterDiverPuzzleScript_solved
+direct 6e object_code/seasons/interactions/stealingFeather.s:interactionCode6e 01 1 stealingFeatherScript
 direct 70 object_code/seasons/interactions/holly.s:interactionCode70 00 0 hollyScript_enteredNormally
 direct 70 object_code/seasons/interactions/holly.s:interactionCode70 00 1 hollyScript_enteredFromChimney
 variants 81 subrosianShop.s:table_7994 00 0 15
@@ -57,6 +58,7 @@ states 30 subrosian.s:table_607f 0c 0 1
 states 30 subrosian.s:table_607f 0d 0 1
 states 30 subrosian.s:table_607f 0e 0 1
 states 30 subrosian.s:table_607f 0f 0 1
+variants 30 subrosian.s:table_607f 10 0 4
 states 30 subrosian.s:table_607f 14 0 1
 states 30 subrosian.s:table_607f 15 0 1
 states 30 subrosian.s:table_607f 16 0 1
@@ -124,3 +126,5 @@ variants bd bc_bd_be.s:bdScripts 01 0 2
 variants be bc_bd_be.s:beScripts 01 0 2
 variants 99 oldManWithRupees.s:table_587b 00 0 8
 states 6c subrosiansHiding.s:table_6931 01 0 6
+states 6d subrosiansHiding.s:strangeBrothersSubId2@table_6a96 01 0 7
+states 6d subrosiansHiding.s:strangeBrothersSubId2@table_6aa4 02 0 7

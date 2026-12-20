@@ -47,6 +47,8 @@ public static class TreasureId
     public const int SeedSatchel = 0x19;
     // constants/common/treasure.s: TREASURE_1a
     public const int Id1a = 0x1a;
+    // constants/common/treasure.s: TREASURE_FOOLS_ORE (Seasons)
+    public const int FoolsOre = 0x1e;
     // constants/common/treasure.s: TREASURE_EMBER_SEEDS
     public const int EmberSeeds = 0x20;
     // constants/common/treasure.s: TREASURE_SCENT_SEEDS

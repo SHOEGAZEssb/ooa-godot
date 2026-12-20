@@ -12,6 +12,7 @@ internal static class SeasonsInteractionId
     internal const byte MittensOwner = 0x26;
     internal const byte MrsRuul = 0x29;
     internal const byte MrWrite = 0x2c;
+    internal const byte Subrosian = 0x30;
     internal const byte DatingRosa = 0x31;
     internal const byte TickTock = 0x3f;
     internal const byte Zelda = 0x44;
@@ -23,6 +24,8 @@ internal static class SeasonsInteractionId
     internal const byte TradeItem = 0x5d;
     internal const byte CompanionSpawner = 0x5f;
     internal const byte Miscellaneous1 = 0x6b;
+    internal const byte StrangeBrothersHiding = 0x6d;
+    internal const byte StealingFeather = 0x6e;
     internal const byte BombFlower = 0x6f;
     internal const byte Holly = 0x70;
     internal const byte CompanionScripts = 0x71;

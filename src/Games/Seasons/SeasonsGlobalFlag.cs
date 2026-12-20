@@ -6,6 +6,10 @@ internal static class SeasonsGlobalFlag
     internal const int DatingRosa = 0x0b;
     internal const int DatedRosa = 0x0c;
     internal const int StarOreFound = 0x0e;
+    internal const int SawStrangeBrothersInHouse = 0x0f;
+    internal const int StrangeBrothersHidingInProgress = 0x10;
+    internal const int JustCaughtByStrangeBrothers = 0x11;
+    internal const int StrangeBrothersRing = 0x14;
     internal const int PiratesLeftForShip = 0x13;
     internal const int MoblinHouseRepaired = 0x12;
     internal const int MoblinsKeepDestroyed = 0x16;

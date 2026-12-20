@@ -66,6 +66,11 @@ public partial class BombEffect : TransitionOffsetNode2D, ITerrainShadowSource
     internal int BreakProbe => _breakProbe;
     internal int ElapsedFrames { get; private set; }
     internal Vector2 PrecisePosition => _precisePosition;
+    internal void HideAndRequestDeletion()
+    {
+        Visible = false;
+        _deleteRequested = true;
+    }
     internal bool TryEatThrownBomb(Vector2 mouth)
     {
         if (_state != BombState.Thrown || _deleteRequested || _explosionCollisionEnabled) return false;

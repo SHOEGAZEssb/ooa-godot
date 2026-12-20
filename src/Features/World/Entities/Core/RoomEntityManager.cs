@@ -1557,15 +1557,6 @@ public sealed partial class RoomEntityManager : IDisposable
 		return hit;
 	}
 
-	internal void NotifyTileDug(int packedPosition)
-	{
-		foreach (IRoomEntity entity in _activeEntities.ToArray())
-		{
-			if (entity is IDugTileRoomEntity dugTile)
-				dugTile.NotifyTileDug(packedPosition);
-		}
-	}
-
 	public bool ApplySwordHit(
 		Rect2 hitbox,
 		Vector2? sourcePosition = null,

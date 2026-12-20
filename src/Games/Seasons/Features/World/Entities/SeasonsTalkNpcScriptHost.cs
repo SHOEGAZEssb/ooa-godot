@@ -43,7 +43,7 @@ internal class SeasonsTalkNpcScriptHost : NpcInteractionCommandHost
         if (binding == "wNumTorchesLit" && _torches != null) return _torches.LitCount;
         if (binding == "wIsLinkedGame") return IsLinkedGame ? 1 : 0;
         if (binding == "wRoomStateModifier") return Session.Memory.ReadField(binding);
-        if (binding is "$cfc0" or "$ccea") return Session.Memory.ReadWramByte(Hex(binding));
+        if (binding is "$cfc0" or "$cfd0" or "$ccea") return Session.Memory.ReadWramByte(Hex(binding));
         if (binding.StartsWith("flag:", StringComparison.Ordinal)) return Rooms.SaveData.HasGlobalFlag(Hex(binding[5..])) ? 1 : 0;
         if (binding.StartsWith("treasure:", StringComparison.Ordinal)) return Rooms.SaveData.HasTreasure(Hex(binding[9..])) ? 1 : 0;
         if (binding.StartsWith("mask:", StringComparison.Ordinal))
@@ -58,6 +58,11 @@ internal class SeasonsTalkNpcScriptHost : NpcInteractionCommandHost
     }
     public override void WriteMemory(string binding,int value)
     {
+        if (binding == "$d008")
+        {
+            ScriptPlayer.Face((Vector2I)OracleObjectMath.StrictCardinalVector(value * ObjectAngle.Right));
+            return;
+        }
         if(binding is "wTextIsActive" or "$cba0" && value==1){Dialogue.ResumeNativeText();return;}
         if (binding == "$cfde")
         {
@@ -88,6 +93,12 @@ internal class SeasonsTalkNpcScriptHost : NpcInteractionCommandHost
     public override void InitializeActorCollisionRadii(string actor) => SetActorCollisionRadii(actor,6,6);
     public override void RunNativeHandler(string handler)
     {
+        const int state = 0x44;
+        if (handler.StartsWith("State:", StringComparison.Ordinal))
+        {
+            Owner.WriteByte(state, Hex(handler["State:".Length..]));
+            return;
+        }
         // the generated ClearCfc0Bit name represents xorcfc0bit, including a zero-to-one toggle.
         if (handler.StartsWith("ClearCfc0Bit", StringComparison.Ordinal))
         {
@@ -116,6 +127,7 @@ internal class SeasonsTalkNpcScriptHost : NpcInteractionCommandHost
             case "ormemory" when args is ["wDimitriState", var bits]:
                 Session.Save.WriteField("wDimitriState", (byte)(Session.Save.ReadField("wDimitriState") | Hex(bits)));
                 return;
+            case "incstate": Owner.WriteByte(state, Owner.ReadByte(state) + 1); return;
             case "setcounter1": Owner.WriteByte(0x46,Hex(args[0]));return;
             case "nonexitabletext":
                 int text=Hex(args[0]);ShowNativeText(text,Owner.Text(text),true);return;
@@ -135,6 +147,7 @@ internal class SeasonsTalkNpcScriptHost : NpcInteractionCommandHost
                 if (TryGiveChildHeartReward(args[0])) return;
                 switch (args[0])
                 {
+                    case "scriptHelp.stealingFeather_putLinkOnGround":
                     case "scriptHelp.moblinKeepScene_putLinkOnGround":
                         ScriptPlayer.RequestNativeState08Control(Owner);
                         ScriptPlayer.PutOnGroundForScript();

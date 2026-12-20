@@ -13,8 +13,8 @@
 
 | Inventory | R | P | M | D | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Interaction IDs `$00-$e7` | 72 | 78 | 75 | 7 | 232 |
-| Expanded placed interaction contexts | 490 | 4 | 541 | 0 | 1035 |
+| Interaction IDs `$00-$e7` | 74 | 78 | 73 | 7 | 232 |
+| Expanded placed interaction contexts | 502 | 4 | 529 | 0 | 1035 |
 
 | Source placement inventory | Count |
 | --- | ---: |
@@ -79,7 +79,7 @@
 | `$2d` | [miscNpcs](../../external/oracles-disasm/object_code/seasons/interactions/miscNpcs.s) | `$80-$86` | — | — | 1 | R | Horon-stage dialogue and visibility |
 | `$2e` | [fickleGirl](../../external/oracles-disasm/object_code/seasons/interactions/fickleGirl.s) | `$00-$04` | — | — | 0 | R | Sunken-stage dialogue, wand `$8e` and bubbles (PART `$32`) |
 | `$2f` | [miscNpcs](../../external/oracles-disasm/object_code/seasons/interactions/miscNpcs.s) | `$80` | — | — | 0 | M | — |
-| `$30` | [subrosian](../../external/oracles-disasm/object_code/seasons/interactions/subrosian.s) | `$00, $02-$0f, $12-$13, $15-$26` | — | — | 1 | P | Temple assistant `$00` and talk `$02–$0f/$14–$24`; other quests and signs missing |
+| `$30` | [subrosian](../../external/oracles-disasm/object_code/seasons/interactions/subrosian.s) | `$00, $02-$0f, $12-$13, $15-$26` | — | — | 1 | P | Temple assistant `$00`, talk `$02–$0f/$14–$24` and Strange Brothers during the theft and house visit `$10–$13`. Placements `$25–$26` remain missing. |
 | `$31` | [datingRosaEvent](../../external/oracles-disasm/object_code/seasons/interactions/datingRosaEvent.s) | `$00, $02` | — | — | 2 | R | Star Ore search, Ribbon trade, following and date endings |
 | `$32` | [subrosianWithBuckets](../../external/oracles-disasm/object_code/seasons/interactions/subrosianWithBuckets.s) | `$00-$05` | — | — | 0 | R | Bucket Subrosian dialogue and room-layout changes |
 | `$33` | [miscNpcs](../../external/oracles-disasm/object_code/seasons/interactions/miscNpcs.s) | `$80-$85` | — | — | 1 | P | Speaking bathers `$80/$83`; silent variants missing |
@@ -138,10 +138,10 @@
 | `$68` | [swordShieldMazeGrabbableIce](../../external/oracles-disasm/object_code/seasons/interactions/swordShieldMazeGrabbableIce.s) | `$00` | — | — | 0 | M | — |
 | `$69` | [swordShieldMazeFreezingLavaEvent](../../external/oracles-disasm/object_code/seasons/interactions/swordShieldMazeFreezingLavaEvent.s) | `$00` | — | — | 4 | M | — |
 | `$6a` | [danceHallMinigame](../../external/oracles-disasm/object_code/seasons/interactions/danceHallMinigame.s) | `$00` | `$01-$02` | `$03` | 1 | R | Dance spawner, leader, dancers, tutorial and prizes |
-| `$6b` | [miscellaneous1](../../external/oracles-disasm/object_code/seasons/interactions/miscellaneous1.s) | `$00-$13, $15, $17-$24, $26` | — | `$14, $16` | 3 | P | Floodgate keeper, drain, keyhole, key and dam `$00/$01/$02/$04/$14`, static Piece of Heart `$0a`, permanently removable objects `$0b`, Master Diver statue puzzle `$0e`, Horon portal bridge `$17`, Tick Tock secret entrance `$1b`, side-view Gasha Seed `$1f`, Satchel `$20`, script owner `$26`, and dungeon torch gate `$1d` |
+| `$6b` | [miscellaneous1](../../external/oracles-disasm/object_code/seasons/interactions/miscellaneous1.s) | `$00-$13, $15, $17-$24, $26` | — | `$14, $16` | 3 | P | Floodgate keeper, drain, keyhole, key and dam `$00/$01/$02/$04/$14`, buried ore `$09`, stolen Feather dig lock `$16`, static Piece of Heart `$0a`, permanently removable objects `$0b`, Master Diver statue puzzle `$0e`, Horon portal bridge `$17`, Tick Tock secret entrance `$1b`, side-view Gasha Seed `$1f`, Satchel `$20`, script owner `$26`, and dungeon torch gate `$1d` |
 | `$6c` | [subrosiansHiding](../../external/oracles-disasm/object_code/seasons/interactions/subrosiansHiding.s) | `$00` | — | — | 1 | R | Overworld chase, both patrol patterns, detection and portal |
-| `$6d` | [subrosiansHiding](../../external/oracles-disasm/object_code/seasons/interactions/subrosiansHiding.s) | `$00` | — | — | 2 | M | — |
-| `$6e` | [stealingFeather](../../external/oracles-disasm/object_code/seasons/interactions/stealingFeather.s) | `$01-$02` | — | — | 1 | M | — |
+| `$6d` | [subrosiansHiding](../../external/oracles-disasm/object_code/seasons/interactions/subrosiansHiding.s) | `$00` | — | — | 2 | R | Six patrol screens, detection, retry, burial and repeat prizes |
+| `$6e` | [stealingFeather](../../external/oracles-disasm/object_code/seasons/interactions/stealingFeather.s) | `$01-$02` | — | — | 1 | R | Strange Brothers flag reset, encounter trigger and spawned feather `$00` through the Fool’s Ore exchange |
 | `$6f` | [bombFlower](../../external/oracles-disasm/object_code/common/interactions/bombFlower.s) | `$00` | — | `$01` | 1 | R | Bomb Flower pickup `$00` and temple delivery `$01` |
 | `$70` | [holly](../../external/oracles-disasm/object_code/seasons/interactions/holly.s) | `$00-$01` | — | — | 0 | R | Shovel gift, return dialogue, walkway snow |
 | `$71` | [companionScripts](../../external/oracles-disasm/object_code/seasons/interactions/companionScripts.s) | `$00-$09` | — | — | 0 | P | Ricky’s farewell `$00`, glove conversation and mount `$03`, Sunken City departures `$02`, Dimitri rescue `$05`, Mt. Cucco banana exchange and mount `$06`, Moblin rest house `$07` and temporary Dimitri boundary `$08` |
@@ -407,8 +407,8 @@
 | `1:00` | [M] `$b3:$02/v$00` linkedCutscene<br>[M] `$22:$07/v$00` makuCutscenes<br>[M] `$e2:$00/v$00` statueEyeball<br>[M] `$e2:$00/v$00` statueEyeball |
 | `1:03` | [R] `$30:$15/v$00` subrosian<br>[R] `$30:$16/v$00` subrosian |
 | `1:05` | [R] `$e1:$00/v$00` portalSpawner<br>[R] `$30:$17/v$00` subrosian<br>[R] `$30:$18/v$00` subrosian<br>[R] `$6b:$26/v$00` miscellaneous1 |
-| `1:06` | [M] `$6b:$09/v$00` miscellaneous1<br>[R] `$33:$80/v$00` miscNpcs<br>[M] `$33:$81/v$00` miscNpcs<br>[M] `$33:$82/v$00` miscNpcs |
-| `1:07` | [M] `$6b:$09/v$00` miscellaneous1<br>[M] `$51:$00/v$00` smallVolcano |
+| `1:06` | [R] `$6b:$09/v$00` miscellaneous1<br>[R] `$33:$80/v$00` miscNpcs<br>[M] `$33:$81/v$00` miscNpcs<br>[M] `$33:$82/v$00` miscNpcs |
+| `1:07` | [R] `$6b:$09/v$00` miscellaneous1<br>[M] `$51:$00/v$00` smallVolcano |
 | `1:0a` | [R] `$53:$00/v$00` headSmelter<br>[R] `$30:$00/v$00` subrosian |
 | `1:0b` | [R] `$87:$00/v$00` makuTree<br>[R] `$9d:$03/v$00` impa<br>[R] `$44:$08/v$00` zelda |
 | `1:0c` | [R] `$87:$00/v$00` makuTree<br>[R] `$9d:$03/v$00` impa<br>[R] `$44:$08/v$00` zelda |
@@ -422,7 +422,7 @@
 | `1:1b` | [M] `$6b:$19/v$00` miscellaneous1<br>[M] `$4c:$02/v$00` miscStatusObjects |
 | `1:1c` | [M] `$4c:$02/v$00` miscStatusObjects<br>[M] `$4c:$03/v$00` miscStatusObjects |
 | `1:1d` | [M] `$6b:$19/v$00` miscellaneous1<br>[M] `$4c:$02/v$00` miscStatusObjects<br>[M] `$4c:$03/v$00` miscStatusObjects |
-| `1:20` | [M] `$6b:$09/v$00` miscellaneous1<br>[R] `$e1:$00/v$00` portalSpawner<br>[R] `$30:$1a/v$00` subrosian |
+| `1:20` | [R] `$6b:$09/v$00` miscellaneous1<br>[R] `$e1:$00/v$00` portalSpawner<br>[R] `$30:$1a/v$00` subrosian |
 | `1:22` | [R] `$30:$1b/v$00` subrosian |
 | `1:25` | [R] `$30:$1c/v$00` subrosian<br>[R] `$c8:$00/v$00` boomerangSubrosian<br>[R] `$32:$03/v$00` subrosianWithBuckets |
 | `1:26` | [R] `$30:$1d/v$00` subrosian |
@@ -435,30 +435,30 @@
 | `1:31` | [R] `$30:$1e/v$00` subrosian<br>[M] `$51:$00/v$00` smallVolcano |
 | `1:34` | [M] `$51:$01/v$00` smallVolcano |
 | `1:37` | [R] `$32:$04/v$00` subrosianWithBuckets |
-| `1:3a` | [M] `$6b:$09/v$00` miscellaneous1 |
+| `1:3a` | [R] `$6b:$09/v$00` miscellaneous1 |
 | `1:3b` | [M] `$93:$00/v$00` makuSeed<br>[M] `$4c:$02/v$00` miscStatusObjects |
 | `1:3c` | [M] `$93:$00/v$00` makuSeed<br>[M] `$6b:$19/v$00` miscellaneous1<br>[M] `$4c:$02/v$00` miscStatusObjects |
 | `1:3d` | [M] `$4c:$02/v$00` miscStatusObjects<br>[M] `$4c:$03/v$00` miscStatusObjects<br>[M] `$4c:$03/v$00` miscStatusObjects |
 | `1:3e` | [M] `$4c:$02/v$00` miscStatusObjects<br>[M] `$4c:$03/v$00` miscStatusObjects<br>[M] `$4c:$03/v$00` miscStatusObjects |
 | `1:40` | [M] `$6b:$18/v$00` miscellaneous1 |
 | `1:41` | [R] `$30:$1f/v$00` subrosian |
-| `1:42` | [M] `$6b:$09/v$00` miscellaneous1<br>[R] `$30:$20/v$00` subrosian<br>[R] `$6b:$0b/v$00` miscellaneous1<br>[M] `$51:$00/v$00` smallVolcano |
+| `1:42` | [R] `$6b:$09/v$00` miscellaneous1<br>[R] `$30:$20/v$00` subrosian<br>[R] `$6b:$0b/v$00` miscellaneous1<br>[M] `$51:$00/v$00` smallVolcano |
 | `1:43` | [R] `$30:$0e/v$00` subrosian |
 | `1:44` | [R] `$6b:$0b/v$00` miscellaneous1 |
-| `1:47` | [M] `$6b:$09/v$00` miscellaneous1<br>[R] `$32:$05/v$00` subrosianWithBuckets |
+| `1:47` | [R] `$6b:$09/v$00` miscellaneous1<br>[R] `$32:$05/v$00` subrosianWithBuckets |
 | `1:48` | [R] `$6b:$0b/v$00` miscellaneous1 |
 | `1:4a` | [R] `$e1:$00/v$00` portalSpawner |
 | `1:4b` | [M] `$4c:$02/v$00` miscStatusObjects<br>[M] `$4c:$03/v$00` miscStatusObjects |
 | `1:4c` | [M] `$4c:$02/v$00` miscStatusObjects<br>[M] `$4c:$03/v$00` miscStatusObjects |
 | `1:4d` | [M] `$4c:$02/v$00` miscStatusObjects |
 | `1:4e` | [M] `$4c:$02/v$00` miscStatusObjects |
-| `1:51` | [M] `$6d:$00/v$00` subrosiansHiding |
-| `1:52` | [M] `$6e:$02/v$00` stealingFeather<br>[R] `$30:$21/v$00` subrosian |
-| `1:53` | [R] `$e1:$00/v$00` portalSpawner<br>[M] `$6e:$01/v$00` stealingFeather |
+| `1:51` | [R] `$6d:$00/v$00` subrosiansHiding |
+| `1:52` | [R] `$6e:$02/v$00` stealingFeather<br>[R] `$30:$21/v$00` subrosian |
+| `1:53` | [R] `$e1:$00/v$00` portalSpawner<br>[R] `$6e:$01/v$00` stealingFeather |
 | `1:54` | [R] `$30:$0f/v$00` subrosian |
 | `1:55` | [R] `$30:$22/v$00` subrosian<br>[R] `$6b:$0b/v$00` miscellaneous1<br>[R] `$6b:$0b/v$00` miscellaneous1 |
 | `1:56` | [R] `$30:$0a/v$00` subrosian<br>[R] `$30:$0b/v$00` subrosian |
-| `1:57` | [M] `$6b:$09/v$00` miscellaneous1<br>[R] `$e1:$00/v$00` portalSpawner<br>[M] `$51:$01/v$00` smallVolcano |
+| `1:57` | [R] `$6b:$09/v$00` miscellaneous1<br>[R] `$e1:$00/v$00` portalSpawner<br>[M] `$51:$01/v$00` smallVolcano |
 | `1:5b` | [R] `$87:$00/v$00` makuTree<br>[R] `$9d:$03/v$00` impa<br>[R] `$44:$08/v$00` zelda |
 | `1:5c` | [R] `$87:$00/v$00` makuTree<br>[R] `$9d:$03/v$00` impa<br>[R] `$44:$08/v$00` zelda |
 | `1:5d` | [R] `$87:$00/v$00` makuTree<br>[R] `$9d:$03/v$00` impa<br>[R] `$44:$08/v$00` zelda |
@@ -513,7 +513,7 @@
 | `1:ad` | [M] `$d5:$00/v$00` greatFairy |
 | `1:af` | [M] `$47:$0e/v$00` shopItem<br>[M] `$47:$0f/v$00` shopItem<br>[M] `$47:$10/v$00` shopItem<br>[M] `$46:$02/v$00` shopkeeper<br>[R] `$37:$86/v$00` miscNpcs |
 | `1:b0` | [M] `$47:$00/v$00` shopItem<br>[M] `$47:$02/v$00` shopItem<br>[M] `$47:$05/v$00` shopItem<br>[M] `$46:$01/v$00` shopkeeper |
-| `1:b2` | [M] `$30:$12/v$00` subrosian<br>[M] `$30:$13/v$00` subrosian |
+| `1:b2` | [R] `$30:$12/v$00` subrosian<br>[R] `$30:$13/v$00` subrosian |
 | `1:b3` | [R] `$29:$00/v$00` Mrs. Ruul<br>[R] `$b8:$00/v$00` ambi |
 | `1:b4` | [R] `$5a:$00/v$00` blainoScript |
 | `1:b5` | [R] `$6b:$00/v$00` miscellaneous1<br>[R] `$6b:$01/v$00` miscellaneous1<br>[R] `$6b:$04/v$00` miscellaneous1<br>[M] `$db:$01/v$00` linkedSecredGivers |
@@ -855,6 +855,9 @@
 | `$0:$6f` and `$3:$aa` | `ValidateSeasonsMoblinHouseRom` stages the Keep flag, previous damage and exterior ignition. It compares the king’s dialogue, sprite pixels, Ember Seed fuse, explosions, debris, guard departures, all five trap warp bytes and repaired tiles. The doorway round trip uses staged Link positions. `ValidateSharedForcedDeathRom` stages Link in state `$08` in both games. |
 | `$0:$77` | `ValidateSeasonsZeldaRescueRom` stages the request and both enemy defeat orders. It compares enemy counts through a final sword hit, dialogue, Link’s walk animation, the Blue Joy Ring and return of control. |
 | `$1:$0a` | `ValidateSeasonsBombFlowerDelivery` follows the Head Smelter’s delivery and stages the ROM Bomb Flower after the fade. It compares all three rock writes, collisions, refresh counts and the next script update with empty, nearly full and full tile queues. |
+| `$6d` pursuit and `$6b:$09/$16` burial | `ValidateSeasonsStealingFeatherRom` continues the same save through the house, all six patrols and Feather recovery with live detectors, doorways, scrolls and shovel input. It stages cover, exit approaches, shovel equipment and textbox closure. `ValidateSeasonsBrothersChaseRom` stages each room’s incoming controller and compares both patterns, sprite pixels, timing, detection, restart, sounds, RNG, counters, digging and first and repeat rewards against Seasons. The alternate patrol runs with all part slots occupied. `ValidateSeasonsBrothersBranchesRom` checks duplicate refusal, zero or one free interaction slot, a wrong turn, flute input and placed ore. `ValidateBuriedTreasureRom` checks a staged buried Gasha Seed in both games. `ValidateNativeScriptCountersRom` checks the successful `$d3` branch in both games. |
+| `$1:$52` and `$1:$53` | `ValidateSeasonsStealingFeatherRom` stages flags, Feather equipment, starting positions and textbox closure. It compares the flag reset, walking and jumping approaches, child slots, sprite pixels, Link’s toss, sound requests, inventory, checkpoints, control release and repeat entry. With zero to two free slots the script waits for a missing child. `ValidateNativeScriptCountersRom` checks both ROMs with staged counters and a grounded collision at the height boundary. |
+| `$1:$b2` stream in `$3:$b2` | `ValidateSeasonsStrangeBrothersHouseRom` stages the doorway position and textbox closures. It compares the brothers’ slots, palettes, sprite pixels, jumps, dialogue, exit timing, control release and flagged re-entry against the ROM. A separate walk through the `$1:$52` door checks that the exterior reset permits a fresh scene. |
 | `$1:$99` | `ValidateSeasonsIngoRom` stages inventory, starting positions, text choices, RNG seeds and a full interaction pool. It compares refusal, the trade, jump sound, sprite pixels, vase visibility on re-entry, airborne contact and both guard routes through control release. |
 | `$3:$b6` | `ValidateSeasonsLinkedMasterDiverRom` compares the finished-game gate, sprite, secret dialogue, staircase and Swimmer’s Ring. It stages the cave return flag and outcome. |
 | Dimitri mount interruption | `ValidateSharedGameplaySession` walks Link back to Dimitri, stages a grab during the jump and compares warp and screen-transition locks through landing against both ROMs. |

@@ -9,7 +9,7 @@ internal sealed class GroundTreasureRoomEntity(
     : RoomEntityAdapter<GroundTreasurePickup>(
         treasure, treasure.SetTransitionDrawOffset, NativeObjectPool.Interaction),
         IFixedRoomEntity, IRoomEntityLifetime, INativeInteractionRoomEntity,
-        IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, IDugTileRoomEntity,
+        IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
         IScreenTransitionPreloadRoomEntity, IAlwaysUpdateDuringScreenTransitionRoomEntity
 {
     private int _address;
@@ -50,8 +50,10 @@ internal sealed class GroundTreasureRoomEntity(
 
     public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
     {
-        // State2 alone calls returnIfScrollMode01Unset; spawn checks can fall through.
-        bool touchAllowed = Entity.State != PickupState.Waiting || (memory.ReadField("wScrollMode") & 1) != 0;
+        // buried treasure jumps to @gotoState2 on landing and tests contact on the next visit.
+        bool touchAllowed = Entity.State == PickupState.Waiting
+            ? (memory.ReadField("wScrollMode") & 1) != 0
+            : Entity.Record.SpawnMode != TreasureSpawnMode.Buried;
         AdvanceTreasure(frame.Player);
         if (touchAllowed && Entity.TryCollectNativeGrant()) collected(Entity, frame.Player);
         else if (touchAllowed && collectionAllowed() && Entity.TryCollect(frame.Player))
@@ -65,8 +67,4 @@ internal sealed class GroundTreasureRoomEntity(
         collected(Entity, player);
         Entity.PresentDelayedReward(player);
     }
-
-    public void NotifyTileDug(int packedPosition) =>
-        Entity.NotifyTileDug(packedPosition);
-
 }

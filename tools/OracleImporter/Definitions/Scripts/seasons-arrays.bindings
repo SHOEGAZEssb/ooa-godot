@@ -8,6 +8,7 @@ npcs/native_tables spring-flower-poses 16 table_5d08
 npcs/native_tables rooster-destinations 4 flyingRooster.s:interactionCode8c@subidData
 npcs/native_tables rooster-angles 2 flyingRooster.s:interactionCode8c@angles
 npcs/native_tables companion-presets 24 interactionCode5f@presetCompanionData
+npcs/native_tables feather-height 16 stealingFeather.s:interactionCode6e@subid0@table_6baa
 npcs/native_tables bullies-before 6 sunkenCityBullies.s:table_7489
 npcs/native_tables bullies-after 6 sunkenCityBullies.s:table_748f
 npcs/native_tables bullies-poses 3 sunkenCityBullies.s:table_7495
@@ -65,6 +66,8 @@ npcs/native_tables gnarled-stone-gravity 4 object_code/seasons/interactions:inte
 npcs/native_tables gnarled-stone-angles 16 object_code/seasons/interactions:interactionCode4b@table_7270
 npcs/native_tables rosa-start-positions 10 object_code/seasons/interactions:rosaSubId0@table_67f1
 npcs/native_tables rosa-rooms 5 object_code/seasons/interactions:rosaSubId0@table_686c
+npcs/native_tables brothers-rooms 7 object_code/seasons/interactions:strangeBrothersSubId0State2@table_6a1c
+npcs/native_tables brothers-rings 4 scripts/seasons/scriptHelper.s:seasonsFunc_15_5e20@table_5e4a
 npcs/native_tables dance-speed-tempo 30 object_code/seasons/interactions:interactionCode6a@subid1@state4@table_5ced
 npcs/native_tables dance-round-counts 9 object_code/seasons/interactions:interactionCode6a@subid1@state4@table_5d0b
 npcs/native_tables dance-random-moves 16 object_code/seasons/interactions:interactionCode6a@table_5ed1

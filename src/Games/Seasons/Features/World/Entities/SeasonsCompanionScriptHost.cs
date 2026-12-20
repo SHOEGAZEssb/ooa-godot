@@ -28,10 +28,6 @@ internal sealed class SeasonsCompanionScriptHost(SeasonsCompanionInteraction own
             case "$d103": Session.Memory.SetWramByte(0xd103, checked((byte)value)); break;
             case "$d108": Session.Memory.SetWramByte(0xd108, checked((byte)value)); break;
             case "$d13f": Session.Memory.SetWramByte(0xd13f, checked((byte)value)); break;
-            case "$d008":
-                Session.Link.Face((Vector2I)OracleObjectMath.StrictCardinalVector(value << 3));
-                Session.Memory.SetWramByte(0xd008, checked((byte)value));
-                break;
             default: base.WriteMemory(binding, value); break;
         }
     }

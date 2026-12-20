@@ -411,6 +411,10 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSeasonsWaterfallTutorialRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsMooshStompTutorialRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsSunkenCityCompanionsRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsStealingFeatherRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsStrangeBrothersHouseRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsBrothersChaseRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsBrothersBranchesRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsSunkenCityRescueRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsMtCuccoRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsFloodgateKeeperRom, requiresRom: true, usesAgesFixture: false);
@@ -516,6 +520,8 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateAgesGenericNpcRegistrationRom, requiresRom: true);
         RunIsolatedValidation(ValidateAgesRetainedNpcTextRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateNpcTalkArbitrationRom, requiresRom: true);
+        RunIsolatedValidation(ValidateNativeScriptCountersRom, requiresRom: true);
+        RunIsolatedValidation(ValidateBuriedTreasureRom, requiresRom: true);
         RunIsolatedValidation(ValidateScriptedRewardsRom, requiresRom: true);
         RunIsolatedValidation(ValidateGenericNpcScriptRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsFirstSwordSequence, requiresRom: true, usesAgesFixture: false);

@@ -192,8 +192,16 @@ internal sealed class CutsceneCommandRunner(ICutsceneCommandHost host, NativeInt
 
         if (nativeState is not null)
         {
-            // a wait consumes counter1 in Execute. Decrement here only for other opcodes.
-            if (!UsesCommandCounter1 && NativeCounter1 != 0 && --NativeCounter1 != 0) return;
+            // interactionRunScript tests counter1 before counter2, including simultaneous
+            // writes from asm15 and a delay. Movement commands consume their own counter2.
+            if (!_nativeCounterPending && NativeCounter1 != 0 && --NativeCounter1 != 0) return;
+            const int counter2 = 0x47, speed = 0x50, angle = 0x49;
+            if (nativeState[counter2] != 0 && (_commandUpdates == 0 || NativeCounterAddress != counter2))
+            {
+                if (--nativeState[counter2] != 0)
+                    host.MoveActorAtSpeed("Self", nativeState[speed], nativeState[angle]);
+                return;
+            }
         }
         else if (_nativeCounter1 != 0 && --_nativeCounter1 != 0) return;
 

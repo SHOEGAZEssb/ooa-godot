@@ -70,7 +70,7 @@ internal static partial class NativeIndexCompiler
                     "screenFlashingData@data1", "specialWarp_subidC", "table_52a4",
                     "specialWarp_subid4@state0", "specialWarp_subid4@table_51e5", "specialWarp_subid4@state1",
                     "specialWarp_subidD", "specialWarp_subidC@fadeoutTransition",
-                    "interactionCode9b@state1" })
+                    "interactionCode9b@state1", "strangeBrothersSubId0State3@warpDestVariables" })
                 Bind(name);
             foreach (char suffix in "0123456789ABCEF") Bind("warpTransition" + suffix);
             foreach (string name in new[] { "tileTypesTable", "hazardCollisionTable", "itemPassableTilesTable",

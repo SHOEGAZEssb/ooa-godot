@@ -68,7 +68,7 @@ internal sealed class SeasonsTalkNpcDatabase
         SeasonsInteractionId.MayorsHouseNpc => subid is 0 or 3,
         0x2d or 0x37 or 0x3c or 0x3d or 0x36 or 0x38 or 0x39 or 0x80 or 0x8a or 0x8b or 0x42 or 0xc2 => true,
         0x33 => (subid & 0x7f) is 0 or 3,
-        0x30 => subid is 0 or >= 2 and <= 0x0f or >= 0x14 and <= 0x24,
+        SeasonsInteractionId.Subrosian => subid is 0 or >= 2 and <= 0x0f or >= 0x14 and <= 0x24,
         0x3e => (subid >> 4) <= 3,
         0xb1 => subid is >= 0x10 and <= 0x16,
         0x40 => subid is 7 or 9,
@@ -102,7 +102,7 @@ internal sealed class SeasonsTalkNpcDatabase
         bool faces = UsesMiscNpcHandler(source.Id) ? (source.SubId & 0x80) == 0 :
             source is { Id: SeasonsInteractionId.Moblin, SubId: 0 or 1 } ||
             source is { Id: SeasonsInteractionId.Zelda, SubId: 7 or 9 } or { Id: SeasonsInteractionId.ZeldaVillagerBc, SubId: 4 } ||
-            source.Id is SeasonsInteractionId.Mittens or 0x30 or 0x42 or 0x3b or 0x6a or SeasonsInteractionId.DatingRosa or
+            source.Id is SeasonsInteractionId.Mittens or SeasonsInteractionId.Subrosian or 0x42 or 0x3b or 0x6a or SeasonsInteractionId.DatingRosa or
                 SeasonsInteractionId.Ingo or SeasonsInteractionId.Troy or SeasonsInteractionId.Holly or SeasonsInteractionId.OldManWithRupees or 0x9d or 0xb1 or 0xb8;
         var npc = SeasonsNpcPresentation.CreateActor(_visuals[(source.Id, Math.Min(graphicsSubid, last))], source.Id, source.SubId,
             new(source.X, source.Y), index => Animation(source.Id, index + facingAnimationOffset), palettes, room.Group, room.Id, faces,presenter,
@@ -130,8 +130,8 @@ internal sealed class SeasonsTalkNpcDatabase
         SeasonsNpcPresentation.CreateActor(_visuals[(0x87,0)],source.Id,source.SubId,new(source.X,source.Y),
             index=>Animation(0x87,index),palettes,room.Group,room.Id);
     internal NpcCharacter CreateUninitializedActor(NativeObjectInstruction source, OracleRoomData room, Color[,] palettes) =>
-        SeasonsNpcPresentation.CreateActor(_visuals[(0x30,0)], source.Id, source.SubId, new(source.X, source.Y),
-            index => Animation(0x30,index), palettes, room.Group, room.Id, false);
+        SeasonsNpcPresentation.CreateActor(_visuals[(SeasonsInteractionId.Subrosian,0)], source.Id, source.SubId, new(source.X, source.Y),
+            index => Animation(SeasonsInteractionId.Subrosian,index), palettes, room.Group, room.Id, false);
     internal DungeonInteractionVisual MakuBubbleVisual
     {
         get
@@ -189,7 +189,7 @@ internal sealed class SeasonsTalkNpcDatabase
         }
         else if(id is 0x2e or 0x36 or 0x39 or 0x8a or 0x8b)state=SeasonsNpcStoryState.SunkenStage(save);
         else if(id is SeasonsInteractionId.MayorsHouseNpc or 0x8d or 0x42 or 0xe5 or 0x33 or 0x32)state=subid;
-        else if(id is 0x27 or 0x30 or SeasonsInteractionId.Zelda or SeasonsInteractionId.ZeldaVillagerBc or SeasonsInteractionId.OldManWithRupees or 0xb1 or 0xb8)variant=npc.SubId;
+        else if(id is 0x27 or SeasonsInteractionId.Subrosian or SeasonsInteractionId.Zelda or SeasonsInteractionId.ZeldaVillagerBc or SeasonsInteractionId.OldManWithRupees or 0xb1 or 0xb8)variant=npc.SubId;
         else if(id==0x40 && subid==7)variant=7;
         else if(id==SeasonsInteractionId.Holly)state=memory.ReadField("wWarpDestPos")==0x04?1:0;
         else if(id==0x2a && subid==0x0b)variant=0x0b;

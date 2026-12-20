@@ -161,6 +161,26 @@ internal class NpcInteractionCommandHost : CutsceneCommandHost
     public override bool HasActorBinding(CutsceneActorId actor) =>
         _binding.Matches(actor);
 
+    public override bool GateOpen(string gate)
+    {
+        if (gate.StartsWith("flagset ", StringComparison.Ordinal))
+        {
+            string[] fields = gate[8..].Split(',', StringSplitOptions.TrimEntries);
+            int bit = Convert.ToInt32(fields[0].TrimStart('$'), 16);
+            int address = Convert.ToInt32(fields[1].TrimStart('$'), 16);
+            return (Entities.RuntimeState.ReadWramByte(address + bit / 8) & (1 << (bit % 8))) != 0;
+        }
+        if (gate != "TouchGround" || _native is null) return base.GateOpen(gate);
+        // $d0 checks Link's own grounded bytes, then subtracts the actor's height
+        // from the controlled body's height. The positive edge is exclusive.
+        const int heightRadius = 7, height = 0x4f;
+        var memory = Entities.RuntimeState;
+        return memory.ReadField("wLinkInAir") == 0 && ScriptPlayer.ScriptedZHigh == 0 &&
+            memory.ReadField("wLinkDeathTrigger") == 0 && !ScriptPlayer.IsDying &&
+            RoomEntityManager.ObjectCollisionZOverlaps(ScriptPlayer.EnemyContactZ, _native.ReadByte(height), heightRadius) &&
+            ScriptPlayer.CheckScriptCollisionIgnoringHeight(ScriptActor.ObjectCollisionBounds);
+    }
+
     public override bool TryConsumeActorButton(CutsceneActorId actor)
     {
         RequireActor(actor.Value);

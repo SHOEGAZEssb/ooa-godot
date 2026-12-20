@@ -87,6 +87,11 @@ internal sealed partial class NativeRomAssets
         }
         // $1f:$0d and $9b:$00 write four immediate bytes. Only $1f:$0d shares the fade request.
         Append(0x1f, 0x0d, dive, 0x1a, request, $"{path}specialWarp.s:{dive};{fade}");
+        const string retry = "strangeBrothersSubId0State3@warpDestVariables";
+        const int warpBytes = 5;
+        rows.Append("6d\t00\t");
+        for (int i = 0; i < warpBytes; i++) rows.Append($"{_rom[_symbols[retry] + i]:x2}\t");
+        rows.Append($"{path}subrosiansHiding.s:{retry}\n");
         Append(0x9b, 0, trap, 0x15, Operand(trap, 0x21), $"{path}9b.s:{trap}");
         Table("objects/interaction_warps", rows.ToString());
 

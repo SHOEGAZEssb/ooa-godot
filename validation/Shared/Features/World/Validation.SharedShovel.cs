@@ -3,6 +3,61 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void ValidateBuriedTreasureRom()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, (root, _) =>
+            {
+                var entities = root._entities;
+                var room = root._rooms.CurrentRoom;
+                var player = root._scene.Player;
+                var inventory = player.Inventory;
+                var app = new ApplicationValidationFixture(root);
+                entities.Clear();
+                // labeled $60:$34/v$02 fixture in both games with an ordinary shovel tile.
+                byte floor = (byte)(game == OracleGame.Ages ? 0x3a : 0x04);
+                for (int x = 56; x <= 120; x += 16)
+                    room.SetPositionTileAndCollision(new(x, 72), floor, 0, 0);
+                room.SetPositionTileAndCollision(new(72, 72), 1, 0, 0);
+                room.SetUnderlyingMetatile(new(72, 72), floor);
+                inventory.GiveTreasure(TreasureId.Shovel, 0);
+                inventory.EquipB(TreasureId.Shovel);
+                player.WarpTo(new(60, 68));
+                player.Face(Vector2I.Right);
+                var native = new BraceletRom(room, new(60, 68), 1, 0xff, game: game);
+                native.LoadSave(root._rooms.SaveData);
+                native.InitializeWalkingAnimation();
+                native.SetNativeByte(entities.RuntimeState.FieldAddress("wActiveGroup"), (byte)room.Group);
+                native.SetNativeByte(entities.RuntimeState.FieldAddress("wActiveRoom"), (byte)room.Id);
+                native[0xcd00] = 1;
+                entities.RuntimeState.SetField("wccaa", 0xff);
+                native[0xd240] = 1;
+                native[0xd241] = 0x60;
+                native[0xd242] = 0x34;
+                native[0xd243] = 2;
+                native[0xd24b] = native[0xd24d] = 72;
+                var item = entities.SpawnGroundTreasure(new(room.Group, room.Id, 0, 72, 72, "TREASURE_OBJECT_GASHA_SEED_02", "buried seed fixture")
+                {
+                    SpawnMode = TreasureSpawnMode.Buried, RoomFlagTiming = GroundTreasureRoomFlagTiming.Never
+                });
+                int tick = 0;
+                void Step(int count, bool dig = false) => app.Step(count, Vector2.Zero, dig ? ["item"] : [], dig ? ["item"] : [],
+                    afterUpdate: () =>
+                    {
+                        tick++;
+                        native.UpdateLinkItems(entities.FrameCounter, dig ? 2 : 0, interactions: true, parts: true);
+                        FailIf(entities.RuntimeState.ReadField("wccaa") != native[0xccaa] ||
+                            item.Visible != ((native[0xd25a] & 0x80) != 0) || item.Position != new Vector2(native[0xd24d], native[0xd24b]) ||
+                            (ushort)item.ZFixed != native.Word(0xd24e) || (ushort)item.SpeedZ != native.Word(0xd254),
+                            $"{game} buried seed update {tick} marker {entities.RuntimeState.ReadField("wccaa"):x2}/{native[0xccaa]:x2}, position {item.Position}/{native[0xd24d]},{native[0xd24b]}, state {item.State}/{native[0xd244]}.");
+                    });
+                Step(4);
+                Step(1, true);
+                Step(60);
+                FailIf(!item.Visible || item.State != PickupState.Waiting, $"{game} shovel did not uncover the seed.");
+            });
+    }
+
     private static void CheckSharedShovel(FrontendValidationRoot root, bool batched)
     {
         var session = root._gameplaySession!;
