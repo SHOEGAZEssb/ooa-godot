@@ -1,8 +1,10 @@
 namespace Oracles;
 
-// common/parts/gashaTree.s: PART $17:$00 moves its related treasure straight down.
-// The part pass precedes interactions, so the first visit follows the producer's update.
-internal sealed class GashaTreePart(RoomEntityManager owner, int? treasureSlot) :
+internal enum GashaTreeVariant { Banana = 0x00, Nut = 0x01 }
+
+// common/parts/gashaTree.s: both PART $17 variants consume hits before the interaction pass.
+internal sealed class GashaTreePart(RoomEntityManager owner, int? interactionSlot,
+    GashaTreeVariant variant = GashaTreeVariant.Banana) :
     IRoomEntity, IFixedRoomEntity, IRoomEntityLifetime, IScreenTransitionPreloadRoomEntity,
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, IObjectCollisionHeightRoomEntity,
     ISwordHittableRoomEntity, ILinkSwordStateAwareRoomEntity, IPostObjectMeleeCollisionRoomEntity,
@@ -14,11 +16,12 @@ internal sealed class GashaTreePart(RoomEntityManager owner, int? treasureSlot) 
     private const int DrawShadow = 0x40;
     private const int WaitingForHit = 1, Falling = 2;
     private const int FirstArc = 1, Bouncing = 2;
-    private readonly NativeInteractionState? _related = treasureSlot is int slot
+    internal const int HitSignal = 0x6a, NutHit = 0xff;
+    private readonly NativeInteractionState? _related = interactionSlot is int slot
         ? new NativeInteractionState(owner.RuntimeState, slot) : null;
     private readonly GashaSpotDatabase _data = GashaSpotDatabase.For(owner.AssetRoot);
     private readonly ObjectCollisionDatabase _collisions = ObjectCollisionDatabase.For(owner.AssetRoot);
-    private int _relatedId, _zFixed, _speedZ;
+    private int _relatedId, _zFixed, _speedZ, _angle;
     private int _swordType = ItemCollisionType.L1Sword;
     private int? _pendingHit;
     private Vector2 _position, _radii;
@@ -33,9 +36,10 @@ internal sealed class GashaTreePart(RoomEntityManager owner, int? treasureSlot) 
     public SwordContactFlags MeleeContactFlags => SwordContactFlags.Part;
     internal int State { get; private set; }
     internal int Substate { get; private set; }
+    internal GashaTreeVariant Variant { get; } = variant;
     public void SetTransitionDrawOffset(Vector2 offset) { }
 
-    private GroundTreasurePickup? Fruit => treasureSlot is int slot
+    private GroundTreasurePickup? Fruit => interactionSlot is int slot
         ? owner.InteractionSlots.Resolve(slot)?.PresentationNode as GroundTreasurePickup : null;
 
     private int Read(int offset) => _related is null
@@ -76,6 +80,12 @@ internal sealed class GashaTreePart(RoomEntityManager owner, int? treasureSlot) 
                 return;
             State = Falling;
             Substate = FirstArc;
+            if (Variant == GashaTreeVariant.Nut)
+            {
+                Write(HitSignal, NutHit);
+                _angle = OracleObjectMovement.Shared.RelativeAngle(_position, frame.Player.Position);
+            }
+            else _angle = ObjectAngle.Down;
             Write(Visibility, Read(Visibility) | DrawShadow);
             _speedZ = _data.NutSpeedZ;
             return;
@@ -86,11 +96,11 @@ internal sealed class GashaTreePart(RoomEntityManager owner, int? treasureSlot) 
         if (Substate == FirstArc && Bounce(out _)) Substate = Bouncing;
         if (Substate == Bouncing && Bounce(out bool stopped)) Finished = stopped;
         if (Substate == FirstArc || !owner.ActiveRoom.IsSolidForEnemyMovement(_position, holesAreWalls: false))
-            NativeObjectMovement.ApplySpeed(owner.RuntimeState, ref _position, _data.NutSpeedRaw, ObjectAngle.Down);
+            NativeObjectMovement.ApplySpeed(owner.RuntimeState, ref _position, _data.NutSpeedRaw, _angle);
         Write(YHigh, (int)_position.Y);
         Write(XHigh, (int)_position.X);
         Write(ZHigh, CollisionZ);
-        Fruit?.CopyPositionFromPart(_position, CollisionZ);
+        Fruit?.CopyPositionFromPart(_position.Floor(), CollisionZ);
     }
 
     private bool Bounce(out bool stopped)

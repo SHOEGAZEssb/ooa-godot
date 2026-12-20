@@ -4,7 +4,7 @@ namespace Oracles;
 internal sealed class GashaSpotRoomEntity(GashaSpotInteraction interaction)
     : RoomEntityAdapter<GashaSpotInteraction>(
         interaction, interaction.SetTransitionDrawOffset, NativeObjectPool.Interaction),
-        IFixedRoomEntity, ISwordHittableRoomEntity, IPlayerInteractable,
+        IFixedRoomEntity, INativeInteractionRoomEntity, IPlayerInteractable,
         IPlayerRestriction, IRoomEntityLifetime,
         IScreenTransitionPreloadRoomEntity
 {
@@ -14,6 +14,9 @@ internal sealed class GashaSpotRoomEntity(GashaSpotInteraction interaction)
     public bool DisablesMenus => Entity.RestrictsPlayer;
     public bool DisablesRingTransformations => Entity.RestrictsPlayer;
     public bool Finished => Entity.Finished;
+    public bool NativeInitializationPending => Entity.State == InteractionState.Initializing;
+    public void BindNativeInteractionSlot(int slot) => Entity.BindSlot(slot);
+    public void ReleaseNativeInteractionSlot() => Entity.ReleaseSlot();
 
     public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns) =>
         Entity.UpdateFrame(frame.Player);
@@ -21,14 +24,6 @@ internal sealed class GashaSpotRoomEntity(GashaSpotInteraction interaction)
     public ScreenTransitionPresentation PrepareForScreenTransition(
         ICollection<RoomEntitySpawn> spawns) =>
         Entity.PrepareForScreenTransition();
-
-    public bool ApplySwordHit(
-        Rect2 hitbox,
-        Vector2 sourcePosition,
-        int damage,
-        EnemyKnockbackStrength knockbackStrength,
-        ICollection<RoomEntitySpawn> spawns) =>
-        Entity.ApplySwordHit(hitbox, sourcePosition);
 
     public bool TryInteract(Player player) => Entity.TryInteract(player);
 }

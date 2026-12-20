@@ -665,14 +665,12 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
         };
     }
 
-    private IRoomEntity? CreateGashaSpot(NativeObjectInstruction source, OracleRoomData room)
+    private IRoomEntity CreateGashaSpot(NativeObjectInstruction source, OracleRoomData room)
     {
         var database = GashaSpotDatabase.For(AssetRoot);
         if (!database.TryGetSpot(room.Group, room.Id, out var spot) || spot.SubId != source.SubId ||
             spot.X != source.X || spot.Y != source.Y)
             throw new InvalidOperationException($"{source.Source}: INTERAC $b6 disagrees with its imported spot.");
-        if (session.Save.IsGashaSpotPlanted(spot.SubId) && session.Save.GetGashaSpotKillCounter(spot.SubId) < database.NutKills)
-            return null;
         return GashaSpotInteraction.Create(database, spot, room, session.Save, owner);
     }
 

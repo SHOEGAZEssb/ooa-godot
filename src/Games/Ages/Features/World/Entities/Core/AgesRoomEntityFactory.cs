@@ -696,11 +696,8 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
             placements.Bind(null, 0x80, 4, () => [new TokaySeedlingDecorationRoomEntity(Resources.TokaySeedlingPlot.Record)]);
         }
 
-        if (_saveData is not null &&
-            Resources.GashaSpots.TryGetSpot(group, room.Id, out SpotRecord spot) &&
-            (!_saveData.IsGashaSpotPlanted(spot.SubId) ||
-             _saveData.GetGashaSpotKillCounter(spot.SubId) >= Resources.GashaSpots.NutKills))
-            placements.Bind(null, 0xb6, spot.SubId, () => [GashaSpotInteraction.Create(Resources.GashaSpots, spot, room, _saveData, owner)]);
+        if (_saveData is not null && Resources.GashaSpots.TryGetSpot(group, room.Id, out SpotRecord spot))
+            placements.Bind(null, InteractionId.GashaSpot, spot.SubId, () => [GashaSpotInteraction.Create(Resources.GashaSpots, spot, room, _saveData, owner)]);
 
         foreach (GroundTreasureDatabaseRecord record in
             Resources.GroundTreasures.GetRoomRecords(group, room.Id))

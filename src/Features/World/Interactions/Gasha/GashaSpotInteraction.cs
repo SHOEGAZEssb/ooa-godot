@@ -3,7 +3,7 @@ namespace Oracles;
 
 /// <summary>
 /// INTERAC_GASHA_SPOT $b6. Room graphics own the sprout/tree; this object owns
-/// soft-soil interaction, the slashable nut, Link's reward pose, and the
+/// soft-soil interaction, the nut after PART $17 signals a hit, Link's reward pose, and the
 /// nine-frame background-tile disappearance sequence.
 /// </summary>
 internal partial class GashaSpotInteraction : TransitionOffsetNode2D
@@ -11,8 +11,12 @@ internal partial class GashaSpotInteraction : TransitionOffsetNode2D
 
     private const float PlantRadius = 10.0f;
     private const float LinkRadius = 6.0f;
-    private const float NutReadyRadius = 4.0f;
-    private const float NutAirborneRadius = 6.0f;
+    private const int NutReadyRadius = 4, NutAirborneRadius = 6, CatchHeight = 7, GrabMask = 0xbe;
+    private const int Enabled = 0x40, Id = 0x41, SubId = 0x42, Var03 = 0x43, StateOffset = 0x44,
+        Angle = 0x49, Z = 0x4e, Speed = 0x50, SpeedZ = 0x54, Visibility = 0x5a,
+        RadiusY = 0x66, RadiusX = 0x67, SoilY = 0x77, SoilX = 0x78;
+    private const int NutGraphic = 0x0a, TreeCenterOffset = 8, VisibleLow = 0x83, VisibleHigh = 0x80;
+    private const byte DisableAllButInteractions = 0x80;
 
     private GashaSpotDatabase _database = null!;
     private OracleRoomData _room = null!;
@@ -25,27 +29,28 @@ internal partial class GashaSpotInteraction : TransitionOffsetNode2D
     private Func<long> _animationTick = null!;
     private Texture2D? _texture;
     private Vector2 _textureOffset;
-    private Vector2 _precisePosition;
-    private int _zFixed;
-    private int _speedZ;
-    private int _angle;
     private int _disappearanceCounter;
     private int _disappearancePhase;
     private Player? _heldBy;
-    private bool _initialUpdateComplete;
-    private OracleRuntimeState _movementMemory = null!;
-
+    private RoomEntityManager _owner = null!;
+    private NativeInteractionState _native = null!;
+    private NativeScriptInputControl _control = null!;
+    private int _slot;
 
     internal SpotRecord Spot { get; private set; }
     internal GashaSpotDatabase Database => _database;
     internal OracleSaveData Save => _save;
-    internal InteractionState State { get; private set; }
+    internal InteractionState State
+    {
+        get => Finished ? InteractionState.Finished : (InteractionState)_native[StateOffset];
+        private set => _native[StateOffset] = (int)value;
+    }
     internal bool RestrictsPlayer => State is
         InteractionState.NutAirborne or
         InteractionState.AwaitingNutText or
         InteractionState.RewardHeld or
         InteractionState.Disappearing;
-    internal bool Finished => State == InteractionState.Finished;
+    internal bool Finished { get; private set; }
     internal int RewardType { get; private set; } = -1;
     internal int DisappearancePhase => _disappearancePhase;
 
@@ -57,14 +62,14 @@ internal partial class GashaSpotInteraction : TransitionOffsetNode2D
             Name = $"GashaSpot_{spot.SubId:x2}",
             ZIndex = ObjectDrawPriority.FixedHighPriorityZIndex
         };
-        gasha.Initialize(owner.RuntimeState, database, spot, room, save, owner.Inventory,
+        gasha.Initialize(owner, database, spot, room, save, owner.Inventory,
             owner.OnGashaInteractionRequested, owner.OnGashaNutCaught, owner.OnSoundRequested,
             owner.OnRoomTileChanged, owner.AnimationTick);
         return new GashaSpotRoomEntity(gasha);
     }
 
     internal void Initialize(
-        OracleRuntimeState memory,
+        RoomEntityManager owner,
         GashaSpotDatabase database,
         SpotRecord spot,
         OracleRoomData room,
@@ -76,7 +81,8 @@ internal partial class GashaSpotInteraction : TransitionOffsetNode2D
         Action roomTileChanged,
         Func<long> animationTick)
     {
-        _movementMemory = memory;
+        _owner = owner;
+        _control = new(owner.RuntimeState);
         AssetRoot = database.AssetRoot;
         _database = database;
         Spot = spot;
@@ -89,27 +95,31 @@ internal partial class GashaSpotInteraction : TransitionOffsetNode2D
         _roomTileChanged = roomTileChanged;
         _animationTick = animationTick;
 
-        if (!save.IsGashaSpotPlanted(spot.SubId))
-        {
-            Position = spot.Position;
-            _precisePosition = Position;
-            State = InteractionState.WaitingForPlant;
-            Visible = false;
-            return;
-        }
-
-        if (save.GetGashaSpotKillCounter(spot.SubId) < database.NutKills)
-            throw new InvalidOperationException("An immature Gasha spot cannot create its interaction.");
-        Position = spot.Position + new Vector2(8, -8);
-        _precisePosition = Position;
-        State = InteractionState.NutReady;
+        Position = spot.Position;
         Visible = false;
+    }
+
+    internal void BindSlot(int slot)
+    {
+        _slot = slot;
+        _native = new(_owner.RuntimeState, slot);
+        _native.Clear();
+        _native[Enabled] = 1;
+        _native[Id] = InteractionId.GashaSpot;
+        _native[SubId] = Spot.SubId;
+        _native.Position = Spot.Position;
+    }
+
+    internal void ReleaseSlot()
+    {
+        _control.Cancel();
+        if (_native[Id] == InteractionId.GashaSpot) _native.Clear();
+        Finished = true;
     }
 
     internal bool TryInteract(Player player)
     {
         if (State != InteractionState.WaitingForPlant ||
-            !_initialUpdateComplete ||
             _room.GetMetatile(Spot.Position) != _database.SoftSoilTile)
             return false;
         Vector2 delta = OracleObjectMath.ToPixelPosition(player.Position) -
@@ -137,67 +147,67 @@ internal partial class GashaSpotInteraction : TransitionOffsetNode2D
         _save.SetGashaSpotKillCounter(Spot.SubId, 0);
         _soundRequested(SoundId.SndGetSeed);
         _roomTileChanged();
-        State = InteractionState.Finished;
+        Finished = true;
         return true;
     }
 
-    internal bool ApplySwordHit(Rect2 hitbox, Vector2 sourcePosition)
+    private void LaunchNut(Player player)
     {
-        if (State != InteractionState.NutReady)
-            return false;
-        Rect2 bounds = new(
-            Position - new Vector2(NutReadyRadius, NutReadyRadius),
-            new Vector2(NutReadyRadius * 2, NutReadyRadius * 2));
-        if (!bounds.Intersects(hitbox))
-            return false;
-
+        // state 3 freezes the part before its first movement visit. State 4
+        // moves the nut with its own gravity, starting on the following update.
+        _control.SetDisabledObjects(DisableAllButInteractions);
+        _control.SetMenuDisabled(DisableAllButInteractions);
         State = InteractionState.NutAirborne;
-        _zFixed = 0;
-        _speedZ = _database.NutSpeedZ;
-        _angle = OracleObjectMovement.Shared.RelativeAngle(
-            Position, sourcePosition);
-        Visible = true;
-        return true;
+        _native[RadiusY] = _native[RadiusX] = NutAirborneRadius;
+        _native.SetWord(SpeedZ, _database.NutSpeedZ);
+        _native[Speed] = _database.NutSpeedRaw;
+        _native[Angle] = OracleObjectMovement.Shared.RelativeAngle(Position, player.Position);
+        _native[Visibility] = VisibleHigh;
+        ZIndex = ObjectDrawPriority.FixedHighPriorityZIndex;
     }
 
     internal void UpdateFrame(Player player)
     {
-        if (!_initialUpdateComplete)
-        {
-            PrepareForScreenTransition();
-            return;
-        }
-
         switch (State)
         {
+            case InteractionState.Initializing:
+                PrepareForScreenTransition();
+                return;
+            case InteractionState.NutReady:
+                if (_native[GashaTreePart.HitSignal] == GashaTreePart.NutHit) LaunchNut(player);
+                return;
             case InteractionState.NutAirborne:
-                if (player.HealthQuarters <= 0)
+                if (_owner.RuntimeState.ReadField("wLinkDeathTrigger") != 0)
                 {
-                    State = InteractionState.Finished;
+                    Finished = true;
                     Visible = false;
                     return;
                 }
-                Vector2 delta = OracleObjectMath.ToPixelPosition(player.Position) -
-                    OracleObjectMath.ToPixelPosition(Position);
-                if (Mathf.Abs(delta.X) < NutAirborneRadius + LinkRadius &&
-                    Mathf.Abs(delta.Y) < NutAirborneRadius + LinkRadius &&
-                    !player.IsCarryingObject && !player.IsHoldingItemOneHand &&
-                    !player.IsHoldingItemTwoHands)
+                Vector2 radius = Vector2.One * NutAirborneRadius;
+                int zFixed = (short)_native.Word(Z);
+                if ((_owner.RuntimeState.ReadField("wLinkGrabState") & GrabMask) == 0 &&
+                    RoomEntityManager.ObjectCollisionZOverlaps(player.EnemyContactZ, zFixed >> 8, CatchHeight) &&
+                    Player.EnemyCollisionOverlaps(player.EnemyContactPosition, new(Position - radius, radius * 2)))
                 {
                     State = InteractionState.AwaitingNutText;
+                    _native[Visibility] = 0;
                     Visible = false;
                     _nutCaught(this, player);
                     return;
                 }
+                var precisePosition = _native.Position;
                 Position = NativeObjectMovement.ApplySpeed(
-                    _movementMemory, ref _precisePosition, _database.NutSpeedRaw, _angle);
-                OracleObjectMath.UpdateSpeedZ(
-                    ref _zFixed, ref _speedZ, _database.NutGravity);
+                    _owner.RuntimeState, ref precisePosition, _native[Speed], _native[Angle]);
+                _native.Position = precisePosition;
+                int speedZ = (short)_native.Word(SpeedZ);
+                OracleObjectMath.UpdateSpeedZ(ref zFixed, ref speedZ, _database.NutGravity);
+                _native.SetWord(Z, zFixed);
+                _native.SetWord(SpeedZ, speedZ);
                 QueueRedraw();
                 return;
 
             case InteractionState.RewardHeld when _heldBy is not null:
-                Position = _heldBy.Position + new Vector2(0, -13);
+                _native.Position = Position = _heldBy.Position + new Vector2(0, -13);
                 QueueRedraw();
                 return;
 
@@ -214,16 +224,17 @@ internal partial class GashaSpotInteraction : TransitionOffsetNode2D
     /// </summary>
     internal ScreenTransitionPresentation PrepareForScreenTransition()
     {
-        if (_initialUpdateComplete)
+        if (State != InteractionState.Initializing)
         {
             return Visible
                 ? ScreenTransitionPresentation.Visible
                 : ScreenTransitionPresentation.Hidden;
         }
 
-        _initialUpdateComplete = true;
-        if (State == InteractionState.WaitingForPlant)
+        _native[Var03] = Spot.SubId;
+        if (!_save.IsGashaSpotPlanted(Spot.SubId))
         {
+            State = InteractionState.WaitingForPlant;
             if (_inventory is not null &&
                 RingEffects.DetectsSoftSoil(_inventory))
             {
@@ -231,16 +242,27 @@ internal partial class GashaSpotInteraction : TransitionOffsetNode2D
             }
             return ScreenTransitionPresentation.Hidden;
         }
-        if (State == InteractionState.NutReady)
+        if (_save.GetGashaSpotKillCounter(Spot.SubId) < _database.NutKills)
         {
-            SetVisual(_database.NutVisual);
-            Visible = true;
-            return ScreenTransitionPresentation.Visible;
+            Finished = true;
+            return ScreenTransitionPresentation.Hidden;
         }
 
-        throw new InvalidOperationException(
-            $"Gasha spot state 0 cannot resolve transition presentation from " +
-            $"{State}.");
+        // getFreePartSlot failure leaves state zero and the original soil coordinates intact.
+        if (!_owner.PartSlotAvailable) return ScreenTransitionPresentation.Hidden;
+        _owner.AddEntity(new GashaTreePart(_owner, _slot, GashaTreeVariant.Nut));
+        _native[SoilY] = Spot.Y;
+        _native[SoilX] = Spot.X;
+        Position = Spot.Position + new Vector2(TreeCenterOffset, -TreeCenterOffset);
+        _native.Position = Position;
+        _native[RadiusY] = _native[RadiusX] = NutReadyRadius;
+        State = InteractionState.NutReady;
+        _native[SubId] = NutGraphic;
+        SetVisual(_database.NutVisual);
+        _native[Visibility] = VisibleLow;
+        ZIndex = ObjectDrawPriority.FixedLowPriorityZIndex;
+        Visible = true;
+        return ScreenTransitionPresentation.Visible;
     }
 
     internal void BeginReward(
@@ -251,10 +273,12 @@ internal partial class GashaSpotInteraction : TransitionOffsetNode2D
         if (State != InteractionState.AwaitingNutText || reward.Type != rewardType)
             throw new InvalidOperationException("Gasha reward began from the wrong state.");
         RewardType = rewardType;
+        _native[SubId] = rewardType;
         _heldBy = player;
         player.BeginGetItemTwoHandPose();
-        Position = player.Position + new Vector2(0, -13);
-        _zFixed = 0;
+        _native.Position = Position = player.Position + new Vector2(0, -13);
+        _native.SetWord(Z, 0);
+        _native[Visibility] = VisibleHigh;
         SetVisual(reward.Visual);
         Visible = true;
         State = InteractionState.RewardHeld;
@@ -268,7 +292,8 @@ internal partial class GashaSpotInteraction : TransitionOffsetNode2D
             throw new InvalidOperationException("Gasha disappearance began without a held reward.");
         _heldBy.EndGetItemTwoHandPose();
         _heldBy = null;
-        Position = Spot.Position;
+        _native.Position = Position = new Vector2(_native[SoilX], _native[SoilY]);
+        _native[Visibility] = 0;
         Visible = false;
         _soundRequested(SoundId.SndFairyCutscene);
         _database.BeginDisappearance(_room, Spot, _animationTick());
@@ -293,10 +318,12 @@ internal partial class GashaSpotInteraction : TransitionOffsetNode2D
             return;
         }
 
+        _control.SetDisabledObjects(0);
+        _control.SetMenuDisabled(0);
         _save.SetGashaSpotPlanted(Spot.SubId, false);
         _database.CompleteHarvest(_room, Spot, _animationTick());
         _roomTileChanged();
-        State = InteractionState.Finished;
+        Finished = true;
     }
 
     private void SetVisual(GashaSpotDatabaseVisualRecord visual)
@@ -321,7 +348,7 @@ internal partial class GashaSpotInteraction : TransitionOffsetNode2D
         {
             DrawTexture(
                 _texture,
-                _textureOffset + new Vector2(0, _zFixed >> 8) +
+                _textureOffset + new Vector2(0, (short)_native.Word(Z) >> 8) +
                 TransitionDrawOffset);
         }
     }
@@ -329,8 +356,9 @@ internal partial class GashaSpotInteraction : TransitionOffsetNode2D
 
 internal enum InteractionState
 {
-    WaitingForPlant,
-    NutReady,
+    Initializing = 0,
+    WaitingForPlant = 1,
+    NutReady = 3,
     NutAirborne,
     AwaitingNutText,
     RewardHeld,

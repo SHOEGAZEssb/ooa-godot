@@ -22,6 +22,8 @@ public sealed partial class ValidationRoot
                 var app = new ApplicationValidationFixture(root);
                 var database = GashaSpotDatabase.For(rooms.AssetRoot);
                 var spot = database.GetSpot(game == OracleGame.Ages ? 3 : 15);
+                // the graveyard children take control on the first visit to Ages $0:7b.
+                if (game == OracleGame.Ages) save.SetRoomFlag(0, spot.Room, OracleSaveData.RoomFlag40);
                 void Enter()
                 {
                     if (game == OracleGame.Ages) root.LoadDebugRoom(spot.Group, spot.Room);
@@ -60,11 +62,17 @@ public sealed partial class ValidationRoot
                         $"{game} Gasha Ring kill {kills}: sprout, mature tree or collectible nut differs.");
                 }
                 var nut = entities.Entities<GashaSpotInteraction>().Single();
-                player.WarpTo(nut.Position);
-                entities.ApplySwordHit(new Rect2(nut.Position - Vector2.One * 4, Vector2.One * 8), player.Position);
+                inventory.GiveTreasure(TreasureId.Sword, 1);
+                inventory.EquipA(TreasureId.Sword);
+                inventory.EquipB(0);
+                player.WarpTo(nut.Position + new Vector2(0, 22));
+                player.Face(Vector2I.Up);
                 app.Step(1, Vector2.Zero);
+                app.Step(1, Vector2.Zero, ["attack"], ["attack"]);
+                for (int i = 0; i < 50 && !root._scene.Dialogue.IsOpen; i++) app.Step(1, Vector2.Zero);
                 FailIf(!root._scene.Dialogue.IsOpen || nut.State != InteractionState.AwaitingNutText,
-                    $"{game} Gasha nut did not open TX_3501 after catch.");
+                    $"{game} Gasha nut {nut.State} at {nut.Position}, Link {player.Position} vulnerable {player.NativePuzzleResetVulnerable}, " +
+                    $"part {entities.EntityAdapters<GashaTreePart>().SingleOrDefault()?.State} did not open TX_3501 after catch.");
 
                 var rng = entities.Random.CaptureState();
                 var native = new BraceletRom(rooms.CurrentRoom, player.Position, 0, inventory.ActiveRing, game: game);
@@ -86,6 +94,8 @@ public sealed partial class ValidationRoot
                 app.Step(100, Vector2.Zero);
                 int tile = rooms.CurrentRoom.GetMetatile(spot.TreeTopLeft);
                 FailIf(save.IsGashaSpotPlanted(spot.SubId) || rooms.CurrentRoom.IsSolid(spot.TreeTopLeft) ||
+                    entities.EntityAdapters<GashaTreePart>().Any() || memory.ReadField("wDisabledObjects") != 0 ||
+                    memory.ReadField("wMenuDisabled") != 0 ||
                     tile != (game == OracleGame.Ages ? spot.ReplacementTile : database.TreeTopLeftTile),
                     $"{game} completed Gasha harvest left incorrect soil, collision or planted flag.");
                 Enter();
@@ -266,7 +276,7 @@ public sealed partial class ValidationRoot
                 transitionManager.Entities<GashaSpotInteraction>().Single();
             FailIf(!transitionManager.InteractionSlots.OccupiedSlots().Any(slot => slot.Entity.PresentationNode == incomingNut),
                 "Incoming INTERAC $b6 must hold a physical interaction slot during scrolling.");
-            Vector2 incomingNutPosition = incomingNut.Position;
+            Vector2 incomingNutPosition = spot.Position + new Vector2(8, -8);
             for (int frame = 0; frame < 8; frame++)
                 transitionManager.AdvanceEntityFrames(1.0 / 60.0, _player);
             FailIf(
@@ -288,19 +298,20 @@ public sealed partial class ValidationRoot
         });
         var harvest = new GashaSpotInteraction();
         harvest.Initialize(
-            harvestFixture.Manager.RuntimeState, database, spot, nutRoom, save, inventory,
+            harvestFixture.Manager, database, spot, nutRoom, save, inventory,
             (_, _) => throw new InvalidOperationException("A mature Gasha tree requested planting."),
             (_, _) => nutCaught = true,
             sounds.Add, () => roomRedraws++, () => tick);
-        harvest.UpdateFrame(_player);
-        // a declared no-catch flight isolates state4's movement publication;
-        // this does not certify the original PART $17 sword-to-parent handoff.
-        harvestFixture.Manager.AddEntity(new GashaSpotRoomEntity(harvest));
+        var harvestAdapter = new GashaSpotRoomEntity(harvest);
+        harvestFixture.Manager.AddEntity(harvestAdapter);
+        harvestFixture.Manager.AdvanceEntityFrames(2.0 / 60, _player);
         _player.WarpTo(harvest.Position + new Vector2(0, 11), recordSafe: false);
         Rect2 slash = new(harvest.Position - new Vector2(5, 5), new Vector2(10, 10));
-        var harvestAdapter = new GashaSpotRoomEntity(harvest);
+        var tree = harvestFixture.Manager.EntityAdapters<GashaTreePart>().Single();
+        FailIf(!tree.ApplySwordHit(slash, _player.Position, 1, EnemyKnockbackStrength.Normal, []) ||
+            harvest.State != InteractionState.NutReady, "PART $17:$01 must defer contact until its next update.");
+        harvestFixture.Manager.AdvanceEntityFrames(1.0 / 60, _player);
         FailIf(
-            !harvest.ApplySwordHit(slash, _player.Position) ||
             harvest.State != InteractionState.NutAirborne ||
             !harvest.RestrictsPlayer || !harvestAdapter.DisablesMenus,
             "The 40-kill Gasha nut was not slashable or did not disable Link/menus.");
