@@ -144,9 +144,11 @@ def capture(core, events, frames, pixels, trace, inputs, group_address=None):
     pre_roll_had_input = False
     max_overshoot = last_held = 0
     no_poll_frames = multiple_mask_frames = lcd_off_frames = 0
-    while count < frames:
+    while frames == 0 or count < frames:
         # Apply GBI changes on the emulator's sample clock. An event does not force a blit.
         if event_index == len(events):
+            if frames == 0:
+                break
             raise RuntimeError(f"GBI input ended after {count} of {frames} requested frames")
         event_sample, buttons = events[event_index]
         if cursor >= event_sample:
@@ -203,7 +205,9 @@ def capture(core, events, frames, pixels, trace, inputs, group_address=None):
         trace.write(json.dumps(row, separators=(",", ":")) + "\n")
         inputs.write(f"{held}\t{pressed}\n")
         count += 1
-    return {"frames": count, "native_anchor_frame": anchor_frame, "max_event_delay_samples": max_overshoot,
+    if count == 0:
+        raise RuntimeError("no complete frames between the boot anchor and the end of the movie")
+    return {"frames": count, "whole_log": frames == 0, "native_anchor_frame": anchor_frame, "max_event_delay_samples": max_overshoot,
             "no_poll_frames": no_poll_frames, "multiple_mask_frames": multiple_mask_frames,
             "lcd_off_frames": lcd_off_frames}
 
@@ -215,13 +219,13 @@ def main():
     parser.add_argument("--rom", type=Path, required=True, help="locally supplied clean US Oracle ROM")
     parser.add_argument("--movie", type=Path, required=True, help="GBI .txt input log or its published ZIP")
     parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--frames", type=int, required=True)
+    parser.add_argument("--frames", type=int, required=True, help="0 captures through the end of the movie log")
     boot = parser.add_mutually_exclusive_group(required=True)
     boot.add_argument("--bios", type=Path, help="locally supplied CGB boot ROM")
     boot.add_argument("--experimental-no-bios", action="store_true", help="diagnostics only; not a console-verified reference")
     args = parser.parse_args()
-    if args.frames < 1:
-        parser.error("--frames must be positive")
+    if args.frames < 0:
+        parser.error("--frames cannot be negative")
     try:
         rom = args.rom.read_bytes()
         digest = hashlib.sha256(rom).hexdigest()

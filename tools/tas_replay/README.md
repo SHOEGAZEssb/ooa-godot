@@ -77,4 +77,5 @@ nominal LCD cadence and does not change validation speed. The native trace
 retains actual nonuniform LCD sample timestamps for diagnosis. Playback is
 silent, paired by comparison frame, and does not imply matching game state.
 Long captures take disk space: start with a short prefix before increasing
-`--frames`.
+`--frames`. Use `--frames 0` for every complete frame through the movie log’s
+last timestamp. Game completion is not inferred from the end of the input log.

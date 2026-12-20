@@ -22,14 +22,14 @@ def main():
     bios.add_argument("--bios", type=Path)
     bios.add_argument("--experimental-no-bios", action="store_true")
     parser.add_argument("--godot", required=True, help="Godot .NET executable")
-    parser.add_argument("--frames", type=int, default=1800)
+    parser.add_argument("--frames", type=int, default=1800, help="0 captures through the end of the movie log")
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--clock", choices=("video", "polled"), default="video",
                         help="video is strict; polled is a diagnostic that holds the clone on unpolled frames")
     parser.add_argument("--xvfb", action="store_true", help="Render on a virtual X11 display")
     args = parser.parse_args()
-    if args.frames < 1:
-        parser.error("--frames must be positive")
+    if args.frames < 0:
+        parser.error("--frames cannot be negative")
     out = args.out.resolve()
     try:
         out.mkdir(parents=True, exist_ok=False)
@@ -41,6 +41,7 @@ def main():
                         "--movie", str(args.movie.resolve()), "--core", str(args.core.resolve()),
                         "--out", str(native), "--frames", str(args.frames), *profile], check=True)
 
+        frames = json.loads((native / "native.meta.json").read_text(encoding="utf-8"))["frames"]
         inputs = native / "inputs.tsv"
         if args.clock == "polled":
             inputs = out / "polled-inputs.tsv"
@@ -62,7 +63,7 @@ def main():
                 f"--tas-output={clone}"]
             with (out / "godot.log").open("w", encoding="utf-8") as log:
                 result = subprocess.run(godot, env=env, stdout=log, stderr=subprocess.STDOUT,
-                                        timeout=max(120, args.frames // 8))
+                                        timeout=max(120, frames // 8))
         if result.returncode:
             print(f"Godot stopped before completion; see {out / 'godot.log'}.", file=sys.stderr)
         if not (clone / "clone.jsonl").is_file():

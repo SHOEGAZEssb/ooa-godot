@@ -83,8 +83,8 @@ public partial class GameRoot
                 pregame = _newGameIntro is not null,
                 group = active ? (int?)_rooms.ActiveGroup : null,
                 room = active ? (int?)_rooms.CurrentRoom.Id : null,
-                link_x = active ? (int?)_runtimeState.ReadWramByte(0xd00d) : null,
-                link_y = active ? (int?)_runtimeState.ReadWramByte(0xd00b) : null
+                link_x = active ? (float?)_scene.Player.Position.X : null,
+                link_y = active ? (float?)_scene.Player.Position.Y : null
             });
             _tasCapturePending = false;
         }

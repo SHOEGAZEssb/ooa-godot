@@ -69,6 +69,14 @@ class NativeReplayTests(unittest.TestCase):
         self.assertTrue(rows[2]["input_projection_loss"])
         self.assertEqual(1, data["lcd_off_frames"])
 
+    def test_full_log_stops_at_last_event_without_an_inserted_tail(self):
+        core = FakeCore([(frame(1, 1), [0]), (frame(1, 1, 8, 8), [8])])
+        pixels, trace, inputs = io.BytesIO(), io.StringIO(), io.StringIO()
+        data = capture(core, [(40, 8), (80, 0)], 0, pixels, trace, inputs)
+        self.assertEqual(2, data["frames"])
+        self.assertTrue(data["whole_log"])
+        self.assertEqual("0\t0\n8\t8\n", inputs.getvalue())
+
     def test_rejects_nonzero_preroll(self):
         core = FakeCore([(frame(0, 0, 8, 8), [8]), (frame(1, 1), [])])
         with self.assertRaisesRegex(RuntimeError, "nonzero input"):
