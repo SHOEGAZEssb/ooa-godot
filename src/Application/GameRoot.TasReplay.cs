@@ -53,15 +53,19 @@ public partial class GameRoot
                 AdvanceGameplayPreparation();
                 return;
             }
-            if (!_tasReplay!.TryReadInput(_applicationInput, out bool advance))
+            if (!_tasReplay!.TryReadInput(_applicationInput, out bool advance, out bool capture))
             {
                 StopTasReplay();
                 GetTree().Quit();
                 return;
             }
-            if (advance) AdvanceApplicationUpdate();
+            if (advance)
+            {
+                _tasReplay.RecordUpdate(TasState());
+                AdvanceApplicationUpdate();
+            }
             AdvanceGameplayPreparation();
-            _tasCapturePending = true;
+            _tasCapturePending = capture;
         }
         catch (Exception exception)
         {
@@ -75,23 +79,32 @@ public partial class GameRoot
         try
         {
             using var image = GetViewport().GetTexture().GetImage();
-            var active = _gameplaySession is { Active: true };
-            _tasReplay.WriteImage(image, new
-            {
-                frontend = _frontendIntro?.Stage.ToString(),
-                file_select = _mainMenu is not null,
-                pregame = _newGameIntro is not null,
-                group = active ? (int?)_rooms.ActiveGroup : null,
-                room = active ? (int?)_rooms.CurrentRoom.Id : null,
-                link_x = active ? (float?)_scene.Player.Position.X : null,
-                link_y = active ? (float?)_scene.Player.Position.Y : null
-            });
+            _tasReplay.WriteImage(image, TasState());
             _tasCapturePending = false;
         }
         catch (Exception exception)
         {
             FailTasReplay(exception);
         }
+    }
+
+    private object TasState()
+    {
+        var active = _gameplaySession is { Active: true };
+        return new
+        {
+            frontend = _frontendIntro?.Stage.ToString(),
+            frontend_state = _frontendIntro?.State,
+            frontend_counter = _frontendIntro?.Counter,
+            white_fade_offset = _frontendIntroScreen?.WhiteFadeOffset,
+            displayed_white_fade_offset = _frontendIntroScreen?.DisplayedWhiteFadeOffset,
+            file_select = _mainMenu is not null,
+            pregame = _newGameIntro is not null,
+            group = active ? (int?)_rooms.ActiveGroup : null,
+            room = active ? (int?)_rooms.CurrentRoom.Id : null,
+            link_x = active ? (float?)_scene.Player.Position.X : null,
+            link_y = active ? (float?)_scene.Player.Position.Y : null
+        };
     }
 
     private void FailTasReplay(Exception exception)

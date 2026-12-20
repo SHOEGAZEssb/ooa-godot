@@ -2,6 +2,7 @@
 """Replay a console-verification GBI input log against a clean Oracle ROM."""
 import argparse
 import ctypes as C
+from contextlib import nullcontext
 import gzip
 import hashlib
 import json
@@ -19,8 +20,21 @@ GBI_OFFSET = 124
 CGB_BOOT_ROM_SIZE, CGB_BOOT_ROM_CRC = 0x900, 0x31672598
 CGB_MODE, GBA_MODE, READ_ONLY_SAVE, NO_BIOS = 1, 2, 16, 32
 WRAM_REGION, WRAM_BYTES = 2, 0x8000
+BG_PALETTE_REGION, CGB_BG_COLORS = 6, 32
+# Physical WRAM offsets in bank 2: $de80 source, $df80 faded, $df00
+# hardware upload buffer (with the original's GBA color lookup if enabled).
+BG_BASE_WRAM, BG_FADE_WRAM, BG_BUFFER_WRAM = 0x2E80, 0x2F80, 0x2F00
 INTRO_STAGE, INTRO_STATE, LCDC = 0xC2E6, 0xC2E7, 0xFF40
 KEYS_HELD, KEYS_PRESSED, FRAME_COUNTER = 0xC481, 0xC482, 0xCC00
+# Pinned clean-US symbols: introThreadStart, first instruction of the repeated
+# b2_fileSelectScreen call after fileSelectThreadStart clears scratch RAM, and
+# mainThreadStart@mainThread. These are entry PCs, not display interrupts.
+UPDATE_MARKERS = {
+    "ages": {0x2D07: "intro", 0x1A1F: "file_select", 0x33A7: "gameplay"},
+    "seasons": {0x2C4E: "intro", 0x19E5: "file_select", 0x324E: "gameplay"},
+}
+INTRO_FRAME, CAPCOM_TIMER = 0xCBB7, 0xCBB3
+FADE_MODE, FADE_OFFSET, GAMEBOY_TYPE = 0xC4AB, 0xC2FF, 0xFF96
 MAX_MOVIE_BYTES = 32 * 1024 * 1024
 ROM_HASHES = {
     "ages": {"0b56b78a9e45452e98c33edd111234931f1e034dc097f6f23082eb8db6055474": "cartridge"},
@@ -65,7 +79,7 @@ class Gambatte:
 
     InputGetter = C.CFUNCTYPE(C.c_uint, C.c_void_p)
 
-    def __init__(self, library, rom, bios):
+    def __init__(self, library, rom, bios, markers=None):
         self.lib = C.CDLL(str(library.resolve()))
         pointer, integer, unsigned = C.c_void_p, C.c_int, C.c_uint
         self.create = self._bind("create", pointer)
@@ -98,7 +112,21 @@ class Gambatte:
                 raise RuntimeError("Gambatte did not expose the expected CGB work RAM")
             # Matches the published Oracle verification setup, not an in-game patch.
             C.memset(wram, 0, WRAM_BYTES)
+            self.wram = C.cast(wram, C.POINTER(C.c_ubyte * WRAM_BYTES)).contents
             self.set_input(self.handle, self.input_callback, None)
+            self.marker = None
+            self.markers = None
+            if markers:
+                self.set_breakpoints = self._bind("setinterruptaddresses", None, pointer, C.POINTER(integer), integer)
+                self.hit_breakpoint = self._bind("gethitinterruptaddress", integer, pointer)
+                self.markers = (integer * len(markers))(*markers)
+                self._enable_breakpoints()
+                pal, length = pointer(), integer()
+                if not self.memory_area(self.handle, BG_PALETTE_REGION, C.byref(pal), C.byref(length)) or length.value != CGB_BG_COLORS:
+                    raise RuntimeError("Gambatte did not expose the expected CGB background palette")
+                # This Gambatte region exposes 32 converted unsigned-long
+                # PPU colors, not the underlying indexed BGR555 registers.
+                self.background_palette = C.cast(pal, C.POINTER(C.c_ulong * CGB_BG_COLORS)).contents
         except BaseException:
             self.destroy(self.handle)
             raise
@@ -121,12 +149,35 @@ class Gambatte:
     def read(self, address):
         return self.read_byte(self.handle, address)
 
+    def _enable_breakpoints(self):
+        self.set_breakpoints(self.handle, self.markers, len(self.markers))
+
     def step(self, limit):
+        resume_marker = self.marker is not None
+        self.marker = None
+        if resume_marker:
+            # The core stops before executing the marker instruction. Run a tiny
+            # slice without breakpoints so we leave that PC exactly once.
+            self.set_breakpoints(self.handle, None, 0)
+            limit = 1
         actual = C.c_uint(limit)
         blit = self.run(self.handle, self.video, WIDTH, self.audio, C.byref(actual))
-        if not 0 < actual.value <= len(self.audio) or blit > actual.value or blit < -1:
+        if self.markers is not None:
+            marker = self.hit_breakpoint(self.handle)
+            self.marker = None if marker == -1 else marker
+            if resume_marker:
+                self._enable_breakpoints()
+        valid_progress = 0 < actual.value <= len(self.audio) or (actual.value == 0 and self.marker is not None)
+        if not valid_progress or blit > actual.value or blit < -1:
             raise RuntimeError(f"invalid core timing: requested {limit}, produced {actual.value}, blit {blit}")
         return actual.value, blit
+
+    def bg_palette_source(self, offset):
+        data = self.wram[offset:offset + CGB_BG_COLORS * 2]
+        return [lo | (hi << 8) for lo, hi in zip(data[::2], data[1::2])]
+
+    def bg_palette_rgb(self):
+        return [color & 0xFFFFFF for color in self.background_palette]
 
     def rgb(self):
         raw = bytes(self.video)
@@ -136,11 +187,40 @@ class Gambatte:
         return rgb
 
 
-def capture(core, events, frames, pixels, trace, inputs, group_address=None):
+class UpdateTrace:
+    def __init__(self, writer, markers):
+        self.writer = writer
+        self.markers = markers
+        self.count = 0
+        self.latest_sample = None
+        self.phase_counts = dict.fromkeys(markers.values(), 0)
+
+    def visit(self, core, samples):
+        phase = self.markers[core.marker]
+        held, pressed = core.read(KEYS_HELD), core.read(KEYS_PRESSED)
+        if self.latest_sample is not None and samples <= self.latest_sample:
+            raise RuntimeError("non-increasing native update timestamps")
+        if self.count == 0 and (phase != "intro" or core.read(INTRO_STAGE) != 0
+                               or core.read(INTRO_STATE) != 0 or held or pressed):
+            raise RuntimeError("expected a neutral first native intro update")
+        row = dict(update=self.count, samples=samples, phase=phase, held=held, pressed=pressed,
+                   intro_stage=core.read(INTRO_STAGE), intro_state=core.read(INTRO_STATE),
+                   intro_counter=core.read(INTRO_FRAME),
+                   capcom_timer=core.read(CAPCOM_TIMER) | (core.read(CAPCOM_TIMER + 1) << 8),
+                   fade_mode=core.read(FADE_MODE), fade_offset=core.read(FADE_OFFSET),
+                   lcdc=core.read(LCDC), native_counter=core.read(FRAME_COUNTER))
+        self.writer.write(json.dumps(row, separators=(",", ":")) + "\n")
+        self.count += 1
+        self.phase_counts[phase] += 1
+        self.latest_sample = samples
+
+
+def capture(core, events, frames, pixels, trace, inputs, group_address=None, updates=None):
     cursor = count = event_index = 0
     native_frame = -1
     anchor_frame = None
     previous_sample = None
+    last_painted_update_count = 0
     pre_roll_had_input = False
     max_overshoot = last_held = 0
     no_poll_frames = multiple_mask_frames = lcd_off_frames = 0
@@ -159,7 +239,12 @@ def capture(core, events, frames, pixels, trace, inputs, group_address=None):
         produced, blit = core.step(min(FRAME_SAMPLES, event_sample - cursor))
         start = cursor
         cursor += produced
+        # A core call can return a paint and a later marker together, even
+        # at the same sample due to instruction granularity. The paint was first.
+        marker_pending = updates is not None and core.marker is not None
         if blit < 0:
+            if marker_pending:
+                updates.visit(core, cursor)
             continue
         native_frame += 1
         samples = start + blit
@@ -173,6 +258,8 @@ def capture(core, events, frames, pixels, trace, inputs, group_address=None):
                 pre_roll_had_input |= bool(raw_held or raw_pressed or any(masks))
                 if native_frame >= 600:
                     raise RuntimeError("no Capcom boot anchor in the first 601 native frames")
+                if marker_pending:
+                    updates.visit(core, cursor)
                 continue
             if pre_roll_had_input:
                 raise RuntimeError("nonzero input before Capcom boot anchor; cannot omit this pre-roll")
@@ -198,6 +285,19 @@ def capture(core, events, frames, pixels, trace, inputs, group_address=None):
             row.update(group=core.read(group_address), room=core.read(group_address + 3),
                        game_state=core.read(0xC2EE),
                        link_x=core.read(0xD00D), link_y=core.read(0xD00B))
+        if updates is not None:
+            last_painted_update_count = updates.count
+            row.update(update_count=updates.count, intro_counter=core.read(INTRO_FRAME),
+                       fade_mode=core.read(FADE_MODE), fade_offset=core.read(FADE_OFFSET))
+            # Useful for separating the logical fade producer from its
+            # displayed result. Sampled with WRAM after the blit run, not a
+            # claim about how the palette changed mid-scanline.
+            if intro[0] == 1 and not updates.phase_counts["file_select"]:
+                row.update(bg_palette_rgb=core.bg_palette_rgb(),
+                           bg_base_bgr555=core.bg_palette_source(BG_BASE_WRAM),
+                           bg_fade_bgr555=core.bg_palette_source(BG_FADE_WRAM),
+                           bg_upload_bgr555=core.bg_palette_source(BG_BUFFER_WRAM),
+                           gameboy_type=core.read(GAMEBOY_TYPE))
         if previous_sample is not None and samples <= previous_sample:
             raise RuntimeError("non-increasing native video timestamps")
         previous_sample = samples
@@ -205,11 +305,19 @@ def capture(core, events, frames, pixels, trace, inputs, group_address=None):
         trace.write(json.dumps(row, separators=(",", ":")) + "\n")
         inputs.write(f"{held}\t{pressed}\n")
         count += 1
+        if marker_pending and (frames == 0 or count < frames):
+            updates.visit(core, cursor)
     if count == 0:
         raise RuntimeError("no complete frames between the boot anchor and the end of the movie")
-    return {"frames": count, "whole_log": frames == 0, "native_anchor_frame": anchor_frame, "max_event_delay_samples": max_overshoot,
-            "no_poll_frames": no_poll_frames, "multiple_mask_frames": multiple_mask_frames,
-            "lcd_off_frames": lcd_off_frames}
+    result = {"frames": count, "whole_log": frames == 0, "native_anchor_frame": anchor_frame,
+              "max_event_delay_samples": max_overshoot, "no_poll_frames": no_poll_frames,
+              "multiple_mask_frames": multiple_mask_frames, "lcd_off_frames": lcd_off_frames}
+    if updates is not None:
+        if updates.count == 0:
+            raise RuntimeError("no original update markers captured")
+        result.update(updates=updates.count, update_phases=updates.phase_counts,
+                      last_painted_update_count=last_painted_update_count)
+    return result
 
 
 def main():
@@ -220,6 +328,7 @@ def main():
     parser.add_argument("--movie", type=Path, required=True, help="GBI .txt input log or its published ZIP")
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--frames", type=int, required=True, help="0 captures through the end of the movie log")
+    parser.add_argument("--trace-updates", action="store_true", help="record the native game clock independently of LCD paints")
     boot = parser.add_mutually_exclusive_group(required=True)
     boot.add_argument("--bios", type=Path, help="locally supplied CGB boot ROM")
     boot.add_argument("--experimental-no-bios", action="store_true", help="diagnostics only; not a console-verified reference")
@@ -236,18 +345,24 @@ def main():
         args.out.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(prefix=".native-", dir=args.out) as path:
             tmp = Path(path)
-            with (Gambatte(args.core, rom, args.bios) as core,
+            markers = UPDATE_MARKERS[args.game] if args.trace_updates else None
+            update_file = (tmp / "updates.jsonl").open("w", encoding="ascii", newline="\n") if markers else nullcontext()
+            with (update_file as update_writer, Gambatte(args.core, rom, args.bios, markers) as core,
                   gzip.open(tmp / "native.rgb.gz", "wb", compresslevel=1) as pixels,
                   (tmp / "native.jsonl").open("w", encoding="ascii", newline="\n") as trace,
                   (tmp / "inputs.tsv").open("w", encoding="ascii", newline="\n") as inputs):
                 result = capture(core, events, args.frames, pixels, trace, inputs,
-                                 group_address=0xCC2D if args.game == "ages" else 0xCC49)
+                                 group_address=0xCC2D if args.game == "ages" else 0xCC49,
+                                 updates=UpdateTrace(update_writer, markers) if markers else None)
             result.update(game=args.game, boot="experimental-no-bios" if args.bios is None else "cgb-bios",
                           rom_profile=profile, rom_sha256=digest, movie_sha256=movie_digest,
                           core_sha256=hashlib.sha256(args.core.read_bytes()).hexdigest(),
                           samples_per_frame=FRAME_SAMPLES, sample_rate=2097152, movie_events=len(events))
             (tmp / "native.meta.json").write_text(json.dumps(result, indent=2) + "\n", encoding="ascii")
-            for name in ("native.rgb.gz", "native.jsonl", "inputs.tsv", "native.meta.json"):
+            names = ["native.rgb.gz", "native.jsonl", "inputs.tsv", "native.meta.json"]
+            if markers:
+                names.insert(0, "updates.jsonl")
+            for name in names:
                 (tmp / name).replace(args.out / name)
         print(json.dumps(result))
     except (AttributeError, OSError, ValueError, RuntimeError, zipfile.BadZipFile) as exc:

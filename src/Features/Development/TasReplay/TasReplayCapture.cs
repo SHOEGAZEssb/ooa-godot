@@ -14,18 +14,22 @@ internal sealed class TasReplayCapture : IDisposable
         ["attack", "item", "map", "inventory", "move_right", "move_left", "move_up", "move_down"];
     private readonly StreamReader _input;
     private readonly StreamWriter _trace;
+    private readonly StreamWriter _logic;
     private readonly GZipStream _pixels;
     private readonly byte[] _rgb = new byte[Width * Height * 3];
     private readonly Dictionary<(OracleGame, int), OracleSaveData> _files = [];
     private int _frame;
+    private int _line;
+    private int _updateCount;
+    private int _previousCaptureCount;
     private byte _held, _pressed;
-    private bool _advanced;
 
     internal TasReplayCapture(string input, string output)
     {
         Directory.CreateDirectory(output);
         _input = File.OpenText(input);
         _trace = new StreamWriter(File.Open(Path.Combine(output, "clone.jsonl"), FileMode.CreateNew));
+        _logic = new StreamWriter(File.Open(Path.Combine(output, "clone-updates.jsonl"), FileMode.CreateNew));
         _pixels = new GZipStream(File.Open(Path.Combine(output, "clone.rgb.gz"), FileMode.CreateNew),
             CompressionLevel.Fastest);
     }
@@ -41,25 +45,36 @@ internal sealed class TasReplayCapture : IDisposable
 
     internal void Erase(OracleGame game, int slot) => _files.Remove((game, slot));
 
-    internal bool TryReadInput(ApplicationInputBuffer input, out bool advance)
+    internal bool TryReadInput(ApplicationInputBuffer input, out bool advance, out bool capture)
     {
         advance = true;
+        capture = true;
         var line = _input.ReadLine();
         if (line is null) return false;
+        _line++;
         var fields = line.Split('\t');
-        if (fields.Length is < 2 or > 3 || !byte.TryParse(fields[0], NumberStyles.None, CultureInfo.InvariantCulture, out _held)
+        if (fields.Length is < 2 or > 4 || !byte.TryParse(fields[0], NumberStyles.None, CultureInfo.InvariantCulture, out _held)
             || !byte.TryParse(fields[1], NumberStyles.None, CultureInfo.InvariantCulture, out _pressed))
-            throw new InvalidDataException($"Invalid TAS input on line {_frame + 1}; expected two byte masks.");
-        if (fields.Length == 3)
+            throw new InvalidDataException($"Invalid TAS input on line {_line}; expected two byte masks.");
+        if (fields.Length >= 3)
         {
             advance = fields[2] switch
             {
                 "1" => true,
                 "0" when _pressed == 0 => false,
-                _ => throw new InvalidDataException($"Invalid TAS update marker on line {_frame + 1}.")
+                _ => throw new InvalidDataException($"Invalid TAS update marker on line {_line}.")
             };
         }
-        _advanced = advance;
+        if (fields.Length == 4)
+        {
+            capture = fields[3] switch
+            {
+                "1" => true,
+                "0" when advance => false,
+                _ => throw new InvalidDataException($"Invalid TAS capture marker on line {_line}.")
+            };
+        }
+        if (!advance) return true;
         var held = new List<string>(8);
         var pressed = new List<string>(8);
         for (int bit = 0; bit < Actions.Length; bit++)
@@ -74,6 +89,17 @@ internal sealed class TasReplayCapture : IDisposable
         return true;
     }
 
+    internal void RecordUpdate(object state)
+    {
+        _logic.WriteLine(JsonSerializer.Serialize(new
+        {
+            update = _updateCount++,
+            held = _held,
+            pressed = _pressed,
+            state
+        }));
+    }
+
     internal void WriteImage(Image image, object state)
     {
         if (image.GetWidth() != Width || image.GetHeight() != Height)
@@ -86,16 +112,19 @@ internal sealed class TasReplayCapture : IDisposable
             frame = _frame++,
             held = _held,
             pressed = _pressed,
-            advanced = _advanced,
+            advanced = _updateCount != _previousCaptureCount,
+            update_count = _updateCount,
             sha256 = Convert.ToHexStringLower(SHA256.HashData(_rgb)),
             state
         }));
+        _previousCaptureCount = _updateCount;
     }
 
     public void Dispose()
     {
         _input.Dispose();
         _trace.Dispose();
+        _logic.Dispose();
         _pixels.Dispose();
     }
 }

@@ -64,6 +64,33 @@ class CompareTest(unittest.TestCase):
         self.assertEqual(status, 2)
         self.assertEqual(report["first_input_projection_loss"]["frame"], 0)
 
+    def test_capcom_gate_checks_rgb5_and_keeps_raw_mismatch(self):
+        lcd = {0: {"intro_stage": 1, "intro_state": 1, "lcdc": 128, "update_count": 1},
+               1: {"intro_stage": 1, "intro_state": 2, "lcdc": 128, "update_count": 2},
+               2: {"intro_stage": 2, "intro_state": 0, "lcdc": 128, "update_count": 3}}
+        color = lambda v: bytes([v]) * FRAME_BYTES
+        self.write("native", [color(247), self.white, self.white], lcd)
+        self.write("clone", [color(246), self.white, self.black], lcd)
+        for name, file in (("native", "updates.jsonl"), ("clone", "clone-updates.jsonl")):
+            with (self.root / name / file).open("w") as trace:
+                for i in range(3):
+                    row = {"update": i, "held": 0, "pressed": 0}
+                    if name == "native":
+                        row.update(samples=i, phase="intro", intro_stage=i,
+                                   intro_state=1, fade_mode=2, fade_offset=27, capcom_timer=204)
+                    else:
+                        row["state"] = {"frontend": "Capcom", "frontend_state": 1,
+                                        "frontend_counter": 204, "white_fade_offset": 27}
+                    trace.write(json.dumps(row) + "\n")
+        report_path = self.root / "capcom"
+        with contextlib.redirect_stdout(io.StringIO()):
+            status = compare(self.root / "native", self.root / "clone", report_path,
+                             "updates", verify_capcom=True)
+        self.assertEqual(status, 0)
+        report = json.loads((report_path / "report.json").read_text())
+        self.assertEqual(report["first_divergence"]["frame"], 0)
+        self.assertIsNone(report["capcom_display"]["first_rgb5_difference"])
+
     def test_length_mismatch(self):
         self.write("native", [self.black, self.black])
         self.write("clone", [self.black])

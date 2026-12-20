@@ -182,12 +182,21 @@ internal partial class FrontendIntroScreen : Node2D
         QueueRedraw();
     }
 
-    internal void SetWhiteFade(float progress)
+    internal int WhiteFadeOffset { get; private set; }
+    internal int DisplayedWhiteFadeOffset { get; private set; }
+
+    internal void SetWhiteFade(float progress, bool publish)
     {
-        float offset = Math.Min(
+        WhiteFadeOffset = (int)Math.Min(
             31.0f,
             MathF.Floor(Math.Clamp(progress, 0.0f, 1.0f) * 32.0f));
-        _fadeMaterial.SetShaderParameter("fade_offset", offset);
+        if (publish) PublishWhiteFade();
+    }
+
+    internal void PublishWhiteFade()
+    {
+        DisplayedWhiteFadeOffset = WhiteFadeOffset;
+        _fadeMaterial.SetShaderParameter("fade_offset", DisplayedWhiteFadeOffset);
         QueueRedraw();
     }
 

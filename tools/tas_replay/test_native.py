@@ -5,7 +5,7 @@ import tempfile
 import unittest
 import zipfile
 
-from native import capture, read_movie, INTRO_STAGE, INTRO_STATE, LCDC, KEYS_HELD, KEYS_PRESSED
+from native import UpdateTrace, capture, read_movie, INTRO_STAGE, INTRO_STATE, LCDC, KEYS_HELD, KEYS_PRESSED
 
 
 class FakeCore:
@@ -23,6 +23,19 @@ class FakeCore:
 
     def rgb(self):
         return b"rgb"
+
+    def bg_palette_rgb(self):
+        return [0xFFFFFF] * 32
+
+    def bg_palette_source(self, offset):
+        return [0x7FFF] * 32
+
+
+class FakeClockCore(FakeCore):
+    def step(self, limit):
+        self.data, masks, self.marker, elapsed, blit = next(self.frames)
+        self.poll_masks.update(masks)
+        return elapsed, blit
 
 
 def frame(stage, state, held=0, raw_pressed=0, lcdc=0x80):
@@ -76,6 +89,27 @@ class NativeReplayTests(unittest.TestCase):
         self.assertEqual(2, data["frames"])
         self.assertTrue(data["whole_log"])
         self.assertEqual("0\t0\n8\t8\n", inputs.getvalue())
+
+    def test_update_trace_counts_only_markers_before_each_lcd_paint(self):
+        core = FakeClockCore([
+            (frame(0, 0), [], 1, 10, -1),   # first intro update
+            (frame(1, 1), [], None, 70, 70),  # first allowed paint
+            (frame(1, 1, lcdc=0), [], None, 40, 40),  # LCD-off blit without update
+            (frame(1, 1, 8, 8), [8], 1, 11, -1),
+            (frame(1, 1, 8, 0), [], 2, 20, 20),  # paint before later marker at same sample
+            (frame(1, 1), [], None, 40, 40),
+        ])
+        pixels, trace, inputs, update_log = io.BytesIO(), io.StringIO(), io.StringIO(), io.StringIO()
+        updates = UpdateTrace(update_log, {1: "intro", 2: "file_select"})
+        data = capture(core, [(1000, 0)], 4, pixels, trace, inputs, updates=updates)
+        self.assertEqual(3, data["last_painted_update_count"])
+        rows = [json.loads(row) for row in trace.getvalue().splitlines()]
+        self.assertEqual([1, 1, 2, 3], [r["update_count"] for r in rows])
+        events = [json.loads(row) for row in update_log.getvalue().splitlines()]
+        self.assertEqual([10, 131, 151], [e["samples"] for e in events])
+        self.assertEqual("file_select", events[-1]["phase"])
+        self.assertEqual(8, events[1]["pressed"])
+        self.assertEqual([0xFFFFFF] * 32, rows[0]["bg_palette_rgb"])
 
     def test_rejects_nonzero_preroll(self):
         core = FakeCore([(frame(0, 0, 8, 8), [8]), (frame(1, 1), [])])

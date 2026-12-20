@@ -7,9 +7,12 @@ from itertools import zip_longest
 from pathlib import Path
 import zlib
 
+from timeline import read_updates
+
 WIDTH, HEIGHT = 160, 144
 FRAME_BYTES = WIDTH * HEIGHT * 3
 SAMPLES_PER_LCD_PERIOD = 35112
+RGB5 = bytes((value * 31 + 127) // 255 for value in range(256))
 
 
 def read_trace(directory, name):
@@ -54,17 +57,44 @@ def png(path, pixels, width=WIDTH, height=HEIGHT):
                      + chunk(b"IDAT", zlib.compress(data)) + chunk(b"IEND", b""))
 
 
-def compare(original_dir, clone_dir, out):
+def logical_comparison(original_dir, clone_dir):
+    result = {"native_updates": 0, "clone_updates": 0, "capcom_updates_compared": 0,
+              "first_input_difference": None, "first_capcom_logic_difference": None}
+    native = read_updates(original_dir / "updates.jsonl")
+    clone = read_updates(clone_dir / "clone-updates.jsonl")
+    for index, (a, b) in enumerate(zip_longest(native, clone)):
+        result["native_updates"] += a is not None
+        result["clone_updates"] += b is not None
+        if a is None or b is None or (a["held"], a["pressed"]) != (b["held"], b["pressed"]):
+            if result["first_input_difference"] is None:
+                result["first_input_difference"] = {"update": index, "native": a, "clone": b}
+        if a is None or b is None or a["phase"] != "intro" or a["intro_stage"] != 1:
+            continue
+        result["capcom_updates_compared"] += 1
+        state = b["state"]
+        same = (state["frontend"] == "Capcom" and a["intro_state"] == state["frontend_state"]
+                and (a["fade_mode"] == 0 or min(a["fade_offset"], 31) == state["white_fade_offset"])
+                and (a["intro_state"] != 1 or a["capcom_timer"] == state["frontend_counter"]))
+        if not same and result["first_capcom_logic_difference"] is None:
+            result["first_capcom_logic_difference"] = {"update": index, "native": a, "clone": b}
+    return result
+
+
+def compare(original_dir, clone_dir, out, clock="video", verify_capcom=False):
     out.mkdir(parents=True, exist_ok=False)
-    results = {"compared_frames": 0, "native_frames": 0, "clone_frames": 0,
+    results = {"clock": clock, "compared_frames": 0, "native_frames": 0, "clone_frames": 0,
                "first_divergence": None, "first_lcd_gap": None,
                "first_input_divergence": None, "first_input_projection_loss": None,
                "first_unpolled_lcd_off_frame": None, "lcd_off_frames": 0,
                "unpolled_frames": 0, "clone_held_frames": 0, "exact_pixel_frames": 0,
-               "first_image_change": {"native": None, "clone": None}}
+               "first_image_change": {"native": None, "clone": None},
+               "capcom_display": {"compared_frames": 0, "observed_fade_out": False, "exited": False,
+                                  "first_rgb5_difference": None}}
     metadata = original_dir / "native.meta.json"
     if metadata.is_file():
         results["reference"] = json.loads(metadata.read_text(encoding="utf-8"))
+    if clock == "updates":
+        results["logic"] = logical_comparison(original_dir, clone_dir)
     last_samples = None
     first_image = {}
     with gzip.open(original_dir / "native.rgb.gz", "rb") as native, \
@@ -109,11 +139,22 @@ def compare(original_dir, clone_dir, out):
                         "frame": index, "kind": "length", "native": a, "clone": b}
                 continue
             results["compared_frames"] += 1
-            input_equal = (a["held"], a["pressed"]) == (b["held"], b["pressed"])
+            # With the scheduler clock, LCD rows have no input of their own.
+            # Compare the cumulative schedule here, and the actual masks in the logical trace.
+            input_equal = (a["update_count"] == b["update_count"]) if clock == "updates" else (
+                (a["held"], a["pressed"]) == (b["held"], b["pressed"]))
             if not input_equal and results["first_input_divergence"] is None:
                 results["first_input_divergence"] = {"frame": index, "native": a, "clone": b}
             if original == port:
                 results["exact_pixel_frames"] += 1
+            capcom = results["capcom_display"]
+            if a.get("intro_stage") != 1 and capcom["compared_frames"] > 0:
+                capcom["exited"] = True
+            if a.get("intro_stage") == 1 and a.get("lcdc", 0x80) & 0x80 and not capcom["exited"]:
+                capcom["compared_frames"] += 1
+                capcom["observed_fade_out"] |= a.get("intro_state") == 2
+                if capcom["first_rgb5_difference"] is None and original.translate(RGB5) != port.translate(RGB5):
+                    capcom["first_rgb5_difference"] = {"frame": index, "native": a, "clone": b}
             if results["first_divergence"] is not None:
                 continue
             if input_equal and original == port:
@@ -136,9 +177,22 @@ def compare(original_dir, clone_dir, out):
     report = out / "report.json"
     report.write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(results))
-    if results["first_input_projection_loss"] is not None:
+    if verify_capcom:
+        if clock != "updates":
+            raise ValueError("the Capcom regression needs the native update clock")
+        capcom = results["capcom_display"]
+        logic = results["logic"]
+        return int(not capcom["observed_fade_out"] or not capcom["exited"]
+                   or capcom["first_rgb5_difference"] is not None
+                   or logic["first_capcom_logic_difference"] is not None
+                   or logic["first_input_difference"] is not None
+                   or results["first_input_divergence"] is not None)
+    if clock != "updates" and results["first_input_projection_loss"] is not None:
         return 2
-    return int(results["first_divergence"] is not None)
+    logic = results.get("logic", {})
+    return int(results["first_divergence"] is not None or
+               logic.get("first_input_difference") is not None or
+               logic.get("first_capcom_logic_difference") is not None)
 
 
 def main():
@@ -146,9 +200,11 @@ def main():
     parser.add_argument("original", type=Path)
     parser.add_argument("clone", type=Path)
     parser.add_argument("out", type=Path)
+    parser.add_argument("--clock", choices=("video", "polled", "updates"), default="video")
+    parser.add_argument("--verify-capcom", action="store_true", help="gate on the complete Capcom logo in RGB5")
     args = parser.parse_args()
     try:
-        return compare(args.original, args.clone, args.out)
+        return compare(args.original, args.clone, args.out, args.clock, args.verify_capcom)
     except (OSError, EOFError, ValueError, KeyError) as error:
         parser.exit(2, f"TAS capture error: {error}\n")
 

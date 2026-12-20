@@ -33,7 +33,7 @@ and renderer allow, without a real-time sleep, and reports the first mismatch.
 Captures can be rerendered independently from the recorded `inputs.tsv`;
 the clone's replay file slots are in-memory.
 
-- Exit 0: exact pixel and input match in the captured range, with no known
+- Exit 0: exact pixel and input match in the captured range (or the explicit Capcom gate passed), with no known
   input-projection loss. This does not certify the full TAS.
 - Exit 1: a mismatch (RGB, input, or length).
 - Exit 2: failed capture, malformed data, or unrepresentable input.
@@ -50,20 +50,30 @@ starts automatically at the first Capcom intro update, after the hardware
 bootstrap that the clone does not emulate. A non-neutral pre-roll is rejected.
 This is the only initial alignment, not an adjustable frame offset.
 
-The strict `video` clock advances one clone update for each recorded LCD
-frame. It pauses only for host-side construction, which never consumes a
-movie row. The original sometimes produces display intervals without
-polling input. Those are retained, and stale WRAM press edges are not replayed.
-A frame containing multiple different polled masks cannot be represented
-faithfully by one clone input snapshot; the trace flags it rather than
-calling a match. Timing drift and color mismatches are not silently ignored.
+The default `updates` clock marks the original intro, file-select and main
+thread entries after input has been latched. Each recorded entry advances the
+clone once with the same held and edge masks. The emulator's actual LCD sample
+timestamps independently determine when the port is captured: zero, one or
+more original updates can occur between captures. Host-side construction
+never consumes a movie row. The report compares consumed input separately
+from pixel output and exposes the two clocks.
 
-Use `--clock polled` as a separate diagnostic: hold the last clone image on
-native intervals with no joypad poll, after the Capcom anchor. This is derived
-from the trace rather than guessed load times. A poll is **not** proof that
-all ROM simulation subsystems advanced; this diagnostic is not a substitute
-for the strict comparison. The report counts the held clone frames so this
-alignment cannot be mistaken for identical timing.
+The original sometimes emits display intervals without an update or poll.
+These are retained in the visual trace. The previous `video` and `polled`
+clocks remain diagnostic options; they don't establish equivalent simulation
+timing, and their one-snapshot projection refuses intervals with multiple
+distinct polled button masks.
+
+### Capcom display regression
+
+`--verify-capcom` checks the complete logo on the native update clock
+(request at least 250 frames). It compares the pre-update logo state, timer
+and active fade, and compares displayed pixels in the hardware's RGB5 color
+space. The ROM publishes its pending palette on VBlank; the port keeps that
+presentation change separate from the logical fade and does not add a game
+tick, repeat an input or pad a load. Use both games' movies. The report still
+preserves the first exact RGB8 mismatch anywhere in the capture; the targeted
+Capcom gate cannot certify another scene or the whole TAS.
 
 ## Normal-speed viewer
 

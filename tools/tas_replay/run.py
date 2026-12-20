@@ -8,6 +8,9 @@ import subprocess
 import sys
 import tempfile
 
+from compare import read_trace
+from timeline import Timeline, read_updates, write_capture_plan
+
 TOOLS = Path(__file__).resolve().parent
 PROJECT = TOOLS.parents[1]
 
@@ -24,10 +27,13 @@ def main():
     parser.add_argument("--godot", required=True, help="Godot .NET executable")
     parser.add_argument("--frames", type=int, default=1800, help="0 captures through the end of the movie log")
     parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--clock", choices=("video", "polled"), default="video",
-                        help="video is strict; polled is a diagnostic that holds the clone on unpolled frames")
+    parser.add_argument("--clock", choices=("updates", "video", "polled"), default="updates",
+                        help="updates uses the ROM scheduler; video and polled are diagnostic alternatives")
+    parser.add_argument("--verify-capcom", action="store_true", help="gate on the complete Capcom screen in RGB5")
     parser.add_argument("--xvfb", action="store_true", help="Render on a virtual X11 display")
     args = parser.parse_args()
+    if args.verify_capcom and args.clock != "updates":
+        parser.error("--verify-capcom requires --clock updates")
     if args.frames < 0:
         parser.error("--frames cannot be negative")
     out = args.out.resolve()
@@ -36,14 +42,19 @@ def main():
         native = out / "native"
         clone = out / "clone"
         profile = (["--bios", str(args.bios.resolve())] if args.bios else ["--experimental-no-bios"])
+        trace_clock = ["--trace-updates"] if args.clock == "updates" else []
         subprocess.run([sys.executable, str(TOOLS / "native.py"),
                         "--game", args.game, "--rom", str(args.rom.resolve()),
                         "--movie", str(args.movie.resolve()), "--core", str(args.core.resolve()),
-                        "--out", str(native), "--frames", str(args.frames), *profile], check=True)
+                        "--out", str(native), "--frames", str(args.frames), *profile, *trace_clock], check=True)
 
         frames = json.loads((native / "native.meta.json").read_text(encoding="utf-8"))["frames"]
         inputs = native / "inputs.tsv"
-        if args.clock == "polled":
+        if args.clock == "updates":
+            inputs = out / "update-inputs.tsv"
+            with inputs.open("w", encoding="ascii") as output:
+                write_capture_plan(read_trace(native, "native"), Timeline(read_updates(native / "updates.jsonl")), output)
+        elif args.clock == "polled":
             inputs = out / "polled-inputs.tsv"
             with (native / "native.jsonl").open(encoding="utf-8") as trace, inputs.open("w", encoding="ascii") as output:
                 for line in trace:
@@ -69,7 +80,8 @@ def main():
         if not (clone / "clone.jsonl").is_file():
             raise ValueError(f"Godot did not create a capture; see {out / 'godot.log'}")
         compared = subprocess.run([sys.executable, str(TOOLS / "compare.py"), str(native), str(clone),
-                                  str(out / "diff")])
+                                  str(out / "diff"), "--clock", args.clock,
+                                  *(["--verify-capcom"] if args.verify_capcom else [])])
         return 2 if result.returncode else compared.returncode
     except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
         parser.exit(2, f"TAS run did not complete: {error}. See {out / 'godot.log'} if created.\n")

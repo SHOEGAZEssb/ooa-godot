@@ -154,6 +154,11 @@ internal sealed class FrontendIntroController
         if (!IsActive)
             return;
 
+        // The Capcom update calculates the new fade palette in WRAM. The LCD
+        // still displays the previously uploaded palette until VBlank.
+        if (_screen.DisplayedWhiteFadeOffset != _screen.WhiteFadeOffset)
+            _screen.PublishWhiteFade();
+
         FrameCounter = unchecked((byte)(FrameCounter + 1));
         if (startPressed && InputsEnabled && Stage != FrontendIntroStage.Title)
         {
@@ -1109,7 +1114,7 @@ internal sealed class FrontendIntroController
 
     private void SetWhiteFade(float progress)
     {
-        _screen.SetWhiteFade(progress);
+        _screen.SetWhiteFade(progress, publish: Stage != FrontendIntroStage.Capcom);
         _titleScreen.SetWhiteFade(progress);
     }
 
