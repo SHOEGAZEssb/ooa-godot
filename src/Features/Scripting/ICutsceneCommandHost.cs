@@ -18,6 +18,7 @@ internal interface ICutsceneCommandHost
     void SetMenuEnabled(bool enabled);
     void SetDisabledObjects(int value);
     bool GateOpen(string gate);
+    byte ReadWramByte(ushort address);
     bool MemoryEquals(string binding, int value);
     int ReadMemory(string binding);
     bool RoomFlagSet(int flag);

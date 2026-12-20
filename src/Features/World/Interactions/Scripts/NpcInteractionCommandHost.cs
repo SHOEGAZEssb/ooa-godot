@@ -161,15 +161,10 @@ internal class NpcInteractionCommandHost : CutsceneCommandHost
     public override bool HasActorBinding(CutsceneActorId actor) =>
         _binding.Matches(actor);
 
+    public override byte ReadWramByte(ushort address) => Entities.RuntimeState.ReadWramByte(address);
+
     public override bool GateOpen(string gate)
     {
-        if (gate.StartsWith("flagset ", StringComparison.Ordinal))
-        {
-            string[] fields = gate[8..].Split(',', StringSplitOptions.TrimEntries);
-            int bit = Convert.ToInt32(fields[0].TrimStart('$'), 16);
-            int address = Convert.ToInt32(fields[1].TrimStart('$'), 16);
-            return (Entities.RuntimeState.ReadWramByte(address + bit / 8) & (1 << (bit % 8))) != 0;
-        }
         if (gate != "TouchGround" || _native is null) return base.GateOpen(gate);
         // $d0 checks Link's own grounded bytes, then subtracts the actor's height
         // from the controlled body's height. The positive edge is exclusive.

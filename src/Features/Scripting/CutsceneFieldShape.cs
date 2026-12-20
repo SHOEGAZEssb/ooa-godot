@@ -2,6 +2,22 @@ using System.Globalization;
 
 namespace Oracles;
 
+// $d3 uses checkFlag's byte index across a WRAM array, including bits beyond the first byte.
+internal readonly record struct CutsceneWramFlag(ushort Address, byte Mask)
+{
+    internal static bool TryDecode(string bit, string address, out CutsceneWramFlag flag)
+    {
+        const int wramStart = 0xc000, wramEnd = 0xdfff, bitsPerByte = 8;
+        flag = default;
+        if (!byte.TryParse(bit, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out byte index) ||
+            !ushort.TryParse(address, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out ushort start) ||
+            start < wramStart || start + index / bitsPerByte > wramEnd)
+            return false;
+        flag = new((ushort)(start + index / bitsPerByte), (byte)(1 << (index % bitsPerByte)));
+        return true;
+    }
+}
+
 // compiled by both the runtime and importer; no Godot or source-file dependency.
 internal static class CutsceneFieldShape
 {

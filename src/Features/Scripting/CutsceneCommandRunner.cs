@@ -394,6 +394,11 @@ internal sealed class CutsceneCommandRunner(ICutsceneCommandHost host, NativeInt
                     ? CommandResult.Continue
                     : CommandResult.Block;
 
+            case CutsceneCheckFlagSetCommand gate:
+                return (host.ReadWramByte(gate.Flag.Address) & gate.Flag.Mask) != 0
+                    ? CommandResult.Continue
+                    : CommandResult.Block;
+
             case CutsceneMemoryGateCommand gate:
                 return host.MemoryEquals(gate.Binding, gate.Value)
                     ? CommandResult.Yield

@@ -23,6 +23,8 @@ internal abstract class CutsceneCommandHost : ICutsceneCommandHost
         throw UnsupportedCommand($"set disabled objects ${value:x2}");
     public virtual bool GateOpen(string gate) =>
         throw UnsupportedCommand($"read gate '{gate}'");
+    public virtual byte ReadWramByte(ushort address) =>
+        throw UnsupportedCommand($"read WRAM ${address:x4}");
     public virtual bool MemoryEquals(string binding, int value) =>
         ReadMemory(binding) == value;
     public virtual int ReadMemory(string binding) =>

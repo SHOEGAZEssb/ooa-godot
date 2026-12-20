@@ -245,6 +245,7 @@ internal sealed partial class NativeRomAssets
                 case >= 0xcd and <= 0xcf:
                     Row("jumpifroomflagset", (1 << (op - 0xcd + 5)).ToString("x2"), Number(ends[scope] - 1));
                     break;
+                case 0xd3: Row("checkflagset", A, Word(at + 2).ToString("x4")); break;
                 case 0xd4 or 0xd5: Row("checkmemoryeq", op == 0xd4 ? B : C, payload: ScriptBinding(handler, at)); break;
                 case 0xda: Row("checkrupeedisplayupdated"); break;
                 case 0xde: Row("giveitem", A, B); break;

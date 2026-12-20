@@ -2,14 +2,23 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private static CutsceneCommand DecodeCounterFlag(int index, string bit, string address)
+    {
+        var schema = new GeneratedTableSchema("counter fixture", GeneratedTableKeySemantics.Ordered,
+            ["script", "label", "index", "source-line", "opcode", "actor", "arg0", "arg1", "payload-base64"]);
+        return CutsceneCommandCatalog.ParseCommand(new GeneratedTableRow("counter.tsv", index + 2, schema,
+            ["counterFixture", "flag", index.ToString(), (index + 1).ToString(), "checkflagset", "", bit, address, ""]));
+    }
+
     private sealed class CounterFixtureHost(NativeNpcRoomEntity owner, FrontendValidationRoot root)
         : NpcInteractionCommandHost(owner, root._rooms, root._entities, root._dialogue,
         [
             new CutsceneWaitCommand(new("counterFixture", "delay", 0, 1, "wait"), 4),
             new CutsceneGateContinueCommand(new("counterFixture", "contact", 1, 2, "gatecontinue"), "TouchGround"),
-            new CutsceneGateContinueCommand(new("counterFixture", "flag", 2, 3, "gatecontinue"), "flagset $00, $cd00"),
-            new CutsceneSetSpeedCommand(new("counterFixture", "resume", 3, 4, "setspeed"), "Self", 0x50),
-            new CutsceneEndCommand(new("counterFixture", "done", 4, 5, "scriptend"))
+            DecodeCounterFlag(2, "00", "cd00"),
+            DecodeCounterFlag(3, "0f", "cfcf"),
+            new CutsceneSetSpeedCommand(new("counterFixture", "resume", 4, 5, "setspeed"), "Self", 0x50),
+            new CutsceneEndCommand(new("counterFixture", "done", 5, 6, "scriptend"))
         ])
     {
         public override void ScriptEnded() { }
@@ -17,6 +26,17 @@ public sealed partial class ValidationRoot
 
     private void ValidateNativeScriptCountersRom()
     {
+        foreach (var (bit, address) in new[] { ("100", "cd00"), ("00", "xyz"), ("08", "bfff"), ("08", "dfff") })
+        {
+            try { DecodeCounterFlag(2, bit, address); }
+            catch (InvalidOperationException ex) when (ex.Message.Contains("counterFixture:flag[2] line 3 (checkflagset)") &&
+                ex.Message.Contains("counter.tsv:4") && ex.Message.Contains(bit == "100" ? bit : address))
+            {
+                continue;
+            }
+            throw new InvalidOperationException($"Expected a source diagnostic decoding checkflagset ${bit}, ${address}.");
+        }
+
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
             WithGameplayCheckpoint(game, (root, _) =>
             {
@@ -50,10 +70,16 @@ public sealed partial class ValidationRoot
                     rom[0xc401] = 0xd3;
                     rom[0xc402] = 0;
                     rom.Word(0xc403, 0xcd00);
-                    rom[0xc405] = 0x8b;
-                    rom[0xc406] = 0x50;
-                    rom[0xc407] = 0;
+                    rom[0xc405] = 0xd3;
+                    rom[0xc406] = 0x0f;
+                    rom.Word(0xc407, 0xcfcf);
+                    rom[0xc409] = 0x8b;
+                    rom[0xc40a] = 0x50;
+                    rom[0xc40b] = 0;
                     memory.SetField("wScrollMode", rom[0xcd00] = 0);
+                    // bit 15 must ignore the high bit at the base and other bits at base + 1.
+                    memory.SetWramByte(0xcfcf, rom[0xcfcf] = 0x80);
+                    memory.SetWramByte(0xcfd0, rom[0xcfd0] = 0x7f);
                     void Stage(int offset, byte value)
                     {
                         actor.WriteByte(offset, value);
@@ -63,11 +89,12 @@ public sealed partial class ValidationRoot
                     Stage(0x49, 8);
                     Stage(0x50, 0x28);
                     Stage(0x4f, 0xf9);
-                    for (int visit = 1; visit <= 10; visit++)
+                    for (int visit = 1; visit <= 12; visit++)
                     {
-                        // +7 misses, +6 reaches $d3. Its successful visit continues through $8b.
+                        // +7 misses, +6 reaches $d3. Both gates continue on the successful visit.
                         if (visit == 8) Stage(0x4f, 0xfa);
                         if (visit == 9) memory.SetField("wScrollMode", rom[0xcd00] = 1);
+                        if (visit == 11) memory.SetWramByte(0xcfd0, rom[0xcfd0] = 0x80);
                         rom.Call(ages ? 0x2552 : 0x250c, bank: 1, objectPage: 0xdf);
                         host.AdvanceObjectUpdate(link);
                         foreach (int offset in new[] { 0x46, 0x47, 0x4c, 0x4d, 0x50 })

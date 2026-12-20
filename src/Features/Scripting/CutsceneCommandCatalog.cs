@@ -48,7 +48,7 @@ internal static class CutsceneCommandCatalog
                 group => (IReadOnlyList<CutsceneCommand>)Array.AsReadOnly(group.ToArray()),
                 StringComparer.Ordinal);
 
-    private static CutsceneCommand ParseCommand(GeneratedTableRow row)
+    internal static CutsceneCommand ParseCommand(GeneratedTableRow row)
     {
         string path = row.Path;
         int physicalLine = row.LineNumber;
@@ -70,8 +70,14 @@ internal static class CutsceneCommandCatalog
         string payload = row.Base64Utf8(8);
         CutsceneCommandSchemaEntry schema =
             CutsceneCommandSchema.ForOpcode(opcode, source);
-        schema.ValidateNormalizedFields(
-            path, physicalLine, actor, arg0, arg1, payload);
+        try
+        {
+            schema.ValidateNormalizedFields(path, physicalLine, actor, arg0, arg1, payload);
+        }
+        catch (InvalidOperationException ex)
+        {
+            throw new InvalidOperationException($"{source}: {ex.Message}", ex);
+        }
 
         CutsceneCommand command = opcode switch
         {
@@ -130,6 +136,9 @@ internal static class CutsceneCommandCatalog
             "gatecontinue" => new CutsceneGateContinueCommand(
                 source, Required(path, physicalLine, "payload", payload)),
             "checkrupeedisplayupdated" => new CutsceneCheckRupeeDisplayCommand(source),
+            "checkflagset" => CutsceneWramFlag.TryDecode(arg0, arg1, out var flag)
+                ? new CutsceneCheckFlagSetCommand(source, flag)
+                : throw Error(path, physicalLine, $"{source} invalid WRAM flag bit '${arg0}' at '${arg1}'"),
             "checkmemoryeq" => new CutsceneMemoryGateCommand(
                 source,
                 Required(path, physicalLine, "payload", payload),
@@ -598,6 +607,9 @@ internal sealed record CutsceneGateCommand(
     : CutsceneCommand(Source);
 
 internal sealed record CutsceneGateContinueCommand(CutsceneCommandSource Source, string Gate)
+    : CutsceneCommand(Source);
+
+internal sealed record CutsceneCheckFlagSetCommand(CutsceneCommandSource Source, CutsceneWramFlag Flag)
     : CutsceneCommand(Source);
 
 /// <summary>

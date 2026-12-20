@@ -6,7 +6,6 @@ on asm15,cplinkx,setangleandanimation,setzspeed host=Native handler=@instruction
 on checkcfc0bit handler=cfc0bit@bit
 on checkcollidedwithlink_ignorez host=GateContinue handler=TouchIgnoringHeight
 on checkcollidedwithlink_onground host=GateContinue handler=TouchGround
-on checkflagset host=GateContinue handler=flagset~@operands
 on checkheartdisplayupdated host=GateContinue handler=HeartDisplayUpdated
 on checkmemoryeq,checkobjectbyteeq,jumpifmemoryeq,jumpifobjectbyteeq,writememory handler=@first
 on checknoenemies host=Gate handler=NoEnemies

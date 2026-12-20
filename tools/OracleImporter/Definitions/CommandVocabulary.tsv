@@ -25,6 +25,7 @@ checkabutton	checkabutton	1	CutsceneCheckAButtonCommand	required	none	none	none	
 gate	controller:gate	runtime	CutsceneGateCommand	none	none	none	required	block|yield	-	gate-read	Hold on a named controller gate.
 gatecontinue	checkcollidedwithlink_ignorez	1	CutsceneGateContinueCommand	none	none	none	required	block|continue	-	gate-read	Wait for native Link collision, then continue in the same update.
 checkrupeedisplayupdated	checkrupeedisplayupdated	1	CutsceneCheckRupeeDisplayCommand	none	none	none	none	block|continue	-	gate-read	Wait for displayed rupees to equal the wallet, then continue in the same update.
+checkflagset	checkflagset	4	CutsceneCheckFlagSetCommand	none	hex-byte	hex	none	block|continue	-	memory-read	Wait for a bit in a WRAM flag array, then continue in the same update.
 checkmemoryeq	checkmemoryeq	4	CutsceneMemoryGateCommand	none	hex	none	required	block|yield	-	memory-read	Hold until a WRAM binding equals the operand.
 jumpifmemoryeq	jumpifmemoryeq	6	CutsceneMemoryBranchCommand	none	hex	decimal	required	continue	-	memory-read	Conditionally branch on a WRAM binding.
 jumpifmemoryeqyield	jumpifitemobtained	4	CutsceneMemoryBranchYieldCommand	none	hex	decimal	required	yield	-	memory-read	Conditionally relocate a binding target and end this update on either outcome.

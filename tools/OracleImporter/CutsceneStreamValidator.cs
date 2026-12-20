@@ -39,6 +39,9 @@ public static class CutsceneStreamValidator
                 {
                     throw new InvalidDataException($"{path}:{i + 1}: emitted opcode '{opcode}' has invalid UTF-8 base64 payload.", ex);
                 }
+                if (opcode == "checkflagset" && !CutsceneWramFlag.TryDecode(columns[6], columns[7], out _))
+                    throw new InvalidDataException($"{path}:{i + 1}: {columns[0]}:{columns[1]}[{columns[2]}] line {columns[3]} " +
+                        $"({opcode}) invalid WRAM flag bit '${columns[6]}' at '${columns[7]}'.");
                 Check("actor", schema.ActorShape, columns[5]);
                 Check("arg0", schema.Arg0Shape, columns[6]);
                 Check("arg1", schema.Arg1Shape, columns[7]);
