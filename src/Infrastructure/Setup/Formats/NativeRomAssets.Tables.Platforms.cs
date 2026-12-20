@@ -48,15 +48,12 @@ internal sealed partial class NativeRomAssets
 
         rows.Clear().Append("# dungeon\tscript\tcommands\tsource\n");
         const string directory = "movingPlatform_scriptTable";
-        for (int dungeon = _ages ? 0 : 2; dungeon <= (_ages ? 4 : 3); dungeon++)
+        void ReadPrograms(int dungeon, int programs, int count, string label)
         {
-            int programs = Pointer(_symbols[directory], dungeon);
-            int count = _ages ? dungeon < 2 ? 2 : 6 : dungeon == 2 ? 7 : 3;
-            int alias = _ages ? dungeon < 2 ? 1 : 4 : dungeon == 2 ? 5 : 3;
             for (int index = 0; index < count; index++)
             {
-                string number = index.ToString(!_ages && dungeon == 3 ? "d2" : "d");
-                string source = $"data/{_game}/movingPlatformScriptTable.s:{directory}@dungeon{alias:x2}@platform{number}";
+                string number = index.ToString(!_ages && dungeon is 3 or 0xff ? "d2" : "d");
+                string source = $"data/{_game}/movingPlatformScriptTable.s:{label}{number}";
                 rows.Append($"{dungeon:x2}\t{index:x2}\t");
                 int p = Pointer(programs, index);
                 for (int offset = 0; ; offset += 2)
@@ -78,6 +75,18 @@ internal sealed partial class NativeRomAssets
                 }
                 rows.Append($"\t{source}\n");
             }
+        }
+        for (int dungeon = _ages ? 0 : 2; dungeon <= (_ages ? 4 : 3); dungeon++)
+        {
+            int count = _ages ? dungeon < 2 ? 2 : 6 : dungeon == 2 ? 7 : 3;
+            int alias = _ages ? dungeon < 2 ? 1 : 4 : dungeon == 2 ? 5 : 3;
+            ReadPrograms(dungeon, Pointer(_symbols[directory], dungeon), count, $"{directory}@dungeon{alias:x2}@platform");
+        }
+        if (!_ages)
+        {
+            // movingPlatform_loadScript indexes this table directly when wDungeonIndex is $ff.
+            int outside = _symbols["movingPlatform_nonDungeonScriptTable"];
+            ReadPrograms(0xff, outside, (_symbols[directory] - outside) / sizeof(ushort), "movingPlatform_nonDungeon");
         }
         Table("objects/moving_platform_scripts", rows.ToString());
 

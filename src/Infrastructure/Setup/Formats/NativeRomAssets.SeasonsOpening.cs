@@ -43,7 +43,7 @@ internal sealed partial class NativeRomAssets
         Admit(4, 0x26, 0xb1);
         Admit(5, 0x6f);
         Admit(4, 0xe7);
-        Admit(5, 3, 5, 6, 7, 8, 0xf0);
+        Admit(5, 3, 5, 6, 7, 8, 0x0e, 0xbb, 0xf0);
         Admit(1, 5);
         Admit(3, 0x95, 0x91);
         Table("opening/supported_object_rooms", rows.ToString());

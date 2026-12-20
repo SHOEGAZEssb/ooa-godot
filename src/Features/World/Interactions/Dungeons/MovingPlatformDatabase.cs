@@ -27,7 +27,10 @@ internal sealed class MovingPlatformDatabase
                 if (command.Opcode is not (0x00 or 0x03 or 0x04 or 0x08 or 0x09 or 0x0a or 0x0b) ||
                     command.Opcode == 4 && command.Operand >= commands.Length)
                     throw row.Invalid(2, "supported source commands and valid jump destinations");
-            _scripts.Add((row.HexByte(0), row.HexByte(1)), new MovingPlatformScript(commands, row.RequiredString(3)));
+            // RoomSession uses -1 for the ROM's non-dungeon selector $ff.
+            int dungeon = row.HexByte(0);
+            _scripts.Add((dungeon == byte.MaxValue ? -1 : dungeon, row.HexByte(1)),
+                new MovingPlatformScript(commands, row.RequiredString(3)));
         }
         var sizes = GeneratedTable.Load(AssetRoot + "objects/moving_platform_sizes.tsv",
             new("moving platform sizes", GeneratedTableKeySemantics.Unique,

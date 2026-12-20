@@ -48,5 +48,18 @@ internal sealed partial class NativeRomAssets
         Treasure(0x20, "sidescrollingStaticSeedSatchel");
         Treasure(0x21, "mtCuccoBananaTree", loadBc: 0x0f);
         Table("objects/static_treasures", rows.ToString());
+
+        // greenJoyRing passes the ring and treasure subid in BC. createRingTreasure
+        // supplies the treasure ID and sets bit 6 of the child's var38 override.
+        int reward = _symbols["greenJoyRing"], create = _symbols["createRingTreasure"];
+        int fall = _symbols["interactionCode60@spawnMode2"];
+        if (_rom[reward + 13] != 0x01 || _rom[reward + 16] != 0xcd || Word(reward + 17) != create ||
+            _rom[create + 8] != 0x2d || _rom[create + 12] != 0x78 || Word(create + 13) != 0xf0cb ||
+            _rom[fall + 77] != 0x30)
+            throw new System.IO.InvalidDataException("Unexpected Seasons $6b:$0d ring allocation or landing sound gate.");
+        Table("objects/triggered_rings", "# subid\ttreasure\ttreasure-subid\tring\tdelay\tbounces\tgravity\tbounce-speed\tsound\tsource\n" +
+            $"0d\t{_rom[create + 8]:x2}\t{_rom[reward + 14]:x2}\t{_rom[reward + 15]:x2}\t{_rom[fall + 17]}\t" +
+            $"{_rom[fall + 28]}\t{_rom[fall + 57]}\t{(short)Word(fall + 89)}\t{_rom[fall + 19]:x2}\t" +
+            "object_code/seasons/interactions/miscellaneous1.s:greenJoyRing\n");
     }
 }
