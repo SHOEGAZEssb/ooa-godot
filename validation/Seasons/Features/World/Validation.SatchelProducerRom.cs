@@ -89,7 +89,8 @@ public sealed partial class ValidationRoot
         });
     }
 
-    private void CompareSeasonsStaticTreasureProducer(int room, int dungeon, byte subId, byte treasureId, byte y, byte x, int group = 6)
+    private void CompareSeasonsStaticTreasureProducer(int room, int dungeon, byte subId, byte treasureId, byte y, byte x,
+        int group = 6, int grabMode = 2, int graphics = 0x5f)
     {
         foreach(bool batched in new[]{false,true})
         foreach(bool collected in new[]{false,true})
@@ -106,7 +107,7 @@ public sealed partial class ValidationRoot
                 var producer=entities.EntityAdapters<SeasonsStaticTreasureRoomEntity>().Single();
                 int parentSlot=entities.InteractionSlots.RequireIndex(producer),parentAt=0xd040+parentSlot*256;
                 var seed=entities.Random.CaptureState();var native=new BraceletRom(s.Room,s.Link.Position,2,0xff,game:OracleGame.Seasons);
-                native.LoadSave(s.Save);native.SetResidentObjectGraphics(1,0x5f);
+                native.LoadSave(s.Save);native.SetResidentObjectGraphics(1,graphics);
                 foreach(var field in new[]{("wActiveGroup",group),("wActiveRoom",room),("wDungeonIndex",dungeon),("wScrollMode",1),("wDisabledObjects",2)})
                     native.SetNativeByte(s.Memory.FieldAddress(field.Item1),(byte)field.Item2);
                 native[0xff94]=seed.Rng1;native[0xff95]=seed.Rng2;
@@ -152,7 +153,7 @@ public sealed partial class ValidationRoot
                         FailIf(native[at+0x30]!=treasureId || entities.Treasures.GetObject(child.Record.TreasureObject).TreasureId!=treasureId ||
                             entities.InteractionSlot(child)!=nativeSlot||child.State!=PickupState.Spawning||native[at+4]!=1||
                             child.Position!=new Vector2(native[at+13],native[at+11])||child.ZFixed!=native.Word(at+14)||
-                            child.Visible!=((native[at+0x1a]&128)!=0)||child.Record.SpawnMode!=0||child.Record.GrabMode!=2,
+                            child.Visible!=((native[at+0x1a]&128)!=0)||child.Record.SpawnMode!=0||child.Record.GrabMode!=grabMode,
                             $"The producer must retain its slot during allocation and initialize the later $60:${treasureId:x2} child in the same pass.");
                     }
                     var random=entities.Random.CaptureState();

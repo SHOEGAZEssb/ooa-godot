@@ -99,6 +99,7 @@ public sealed partial class ValidationRoot
                                 pickup.SpeedZ != (short)rom.Word(ring + 0x14) ||
                                 pickup.SpawnSubstate == 1 && pickup.SpawnCounter != rom[ring + 6]) ||
                             (int)pickup.State != rom[ring + 4] || pickup.Visible != ((rom[ring + 0x1a] & 128) != 0) ||
+                            pickup.Visible && pickup.ZIndex != ObjectDrawPriority.FromVisible(rom[ring + 0x1a]) ||
                             pickup.Position != new Vector2(rom[ring + 13], rom[ring + 11]) ||
                             pickup.ZFixed != (short)rom.Word(ring + 14)),
                         $"{at} ring {pickup?.State}/{rom[ring + 4]} at {pickup?.Position}/({rom[ring + 13]},{rom[ring + 11]}), " +

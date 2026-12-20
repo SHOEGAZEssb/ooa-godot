@@ -2690,7 +2690,8 @@ public sealed partial class RoomEntityManager : IDisposable
 			drawable.SetWorldToScreen(position => WorldToScreen(position),
 				() => _screenTransitionActive && !PersistsAcrossScroll(entity));
 			drawable.BindTerrainShadow(_roomForActiveEntities, () => _enemyFrameCounter,
-				() => NativeDrawOrder(entity) ?? 0, () => _screenTransitionActive, RuntimeState);
+				() => UsesSpecialObjectSlot(entity) ? CompanionRuntimeState.CompanionObjectIndex : NativeDrawOrder(entity) ?? 0,
+				() => _screenTransitionActive, RuntimeState);
 		}
 		_activeEntities.Add(entity);
 		if (entity is IRoomInitializedCompanion) InitializeCompanionRoomEntity(entity);

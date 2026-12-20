@@ -240,7 +240,7 @@ internal static partial class NativeIndexCompiler
             "warpTransition6@substate1", "warpTransition6@substate2", "wildTokayObjectTable@tokayOnBothSides",
         ] :
         [
-            "D3StatuePuzzleCheck", "enemyCode4d@state_uninitialized", "func_6744",
+            "D3StatuePuzzleCheck", "dragonKey", "enemyCode4d@state_uninitialized", "func_6744",
             "interactionCode1d@state0@rupeeRoomTable", "interactionCode1d@state1@chosenRupeeVal",
             "interactionCodedc_subid0@state1", "interactionCodedc_subid0@state3", "mtCuccoBananaTree", "oamData48000",
             "movingPlatform_nonDungeonScriptTable", "greenJoyRing", "createRingTreasure", "interactionCode60@spawnMode2",

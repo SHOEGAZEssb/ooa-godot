@@ -618,6 +618,8 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSeasonsGashaProducerRom,requiresRom:true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsStaticGashaRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsBananaTreeRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsDragonKeyRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsMooshFloatTutorialRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsGreenJoyRingRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedGashaTreePartRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedGashaNutRom, requiresRom: true, usesAgesFixture: false);
@@ -1916,6 +1918,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateZolsAndGels);
         RunIsolatedValidation(ValidateItemDrops);
         RunIsolatedValidation(ValidateTerrainShadows);
+        RunIsolatedValidation(ValidateSharedMooshShadowRom, requiresRom: true);
         RunIsolatedValidation(ValidateMapleDropShadows);
         RunIsolatedValidation(ValidateMapleTransitionVisibility);
         RunIsolatedValidation(ValidateFountainDecorations);

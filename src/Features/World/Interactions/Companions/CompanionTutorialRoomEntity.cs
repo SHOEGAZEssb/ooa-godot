@@ -10,6 +10,7 @@ internal sealed partial class CompanionTutorialRoomEntity : Node2D,
     IScreenTransitionPreloadRoomEntity,
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
 {
+    internal const int SeasonsMooshFloat = 0x06;
     public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly CompanionTutorialRecord _record;
     private readonly OracleRuntimeState _runtime;
@@ -31,7 +32,8 @@ internal sealed partial class CompanionTutorialRoomEntity : Node2D,
         OracleSaveData save,
         Action<int, string, Vector2> showText)
     {
-        if (record.Id != InteractionId.CompanionTutorial || record.SubId is < 0 or > 5)
+        int lastSubId = runtime.Game == OracleGame.Seasons ? SeasonsMooshFloat : 0x05;
+        if (record.Id != InteractionId.CompanionTutorial || record.SubId < 0 || record.SubId > lastSubId)
         {
             throw new ArgumentOutOfRangeException(nameof(record));
         }

@@ -42,6 +42,7 @@ internal sealed partial class NativeRomAssets
             string message = completion == 0 ? "" : Base64(Dialogue(completion));
             rows.Append($"{subid:x2}\t{Operand(label, loadBc + 2):x2}\t{Operand(label, loadBc + 1):x2}\t{completion:x4}\t{message}\tobject_code/seasons/interactions/miscellaneous1.s:{label}\n");
         }
+        Treasure(0x05, "dragonKey");
         Treasure(0x0a, "staticHeartPiece", Operand("updateTextbox@standardTextStatef", 19));
         Treasure(0x19, "staticGashaSeed");
         Treasure(0x1f, "sidescrollingStaticGashaSeed");

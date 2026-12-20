@@ -468,7 +468,7 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
 
     internal IRoomEntity CreateGroundTreasure(GroundTreasureRecordSpawn spawn, OracleRoomData room, bool hideUntilFirstUpdate = false)
     {
-        var treasure=new GroundTreasurePickup {Name=$"GroundTreasure_{spawn.Record.Order}",ZIndex=ObjectDrawPriority.FixedHighPriorityZIndex};
+        var treasure = new GroundTreasurePickup { Name = $"GroundTreasure_{spawn.Record.Order}" };
         treasure.Initialize(owner.RuntimeState, AssetRoot,spawn.Record,owner.OnSoundRequested,owner.ToScreen,room,owner.TryCreatePuzzlePuff);
         if(hideUntilFirstUpdate)treasure.Visible=false;
         var item = TreasureDatabase.For(AssetRoot).GetObject(spawn.Record.TreasureObject);

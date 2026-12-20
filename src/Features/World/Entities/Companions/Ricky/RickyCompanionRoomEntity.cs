@@ -8,6 +8,7 @@ namespace Oracles;
 /// dismount/remount, and scrolling ownership.
 /// </summary>
 internal sealed partial class RickyCompanionRoomEntity : TransitionOffsetNode2D,
+    ITerrainShadowSource,
     IRoomEntity,
     IFixedRoomEntity,
     IPlayerRestriction,
@@ -17,6 +18,8 @@ internal sealed partial class RickyCompanionRoomEntity : TransitionOffsetNode2D,
     IRoomEntityLifetime,
     ICompanionBarrierTarget, IRoomInitializedCompanion, INativeSpecialObjectRoomEntity
 {
+    int? ITerrainShadowSource.TerrainShadowZHigh => CompanionNativeTerrain.ShadowZHigh(_runtime, ZFixed);
+
     private const byte JumpingUpCliffState = 0x02;
     private const byte PunchingOrChargingState = 0x08;
     private const byte AlternateInitializationState = 0x0b;

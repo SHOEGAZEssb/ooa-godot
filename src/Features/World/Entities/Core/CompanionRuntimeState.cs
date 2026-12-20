@@ -9,7 +9,7 @@ namespace Oracles;
 internal static class CompanionRuntimeState
 {
     private const int Active = 0xd100;
-    private const byte CompanionObjectIndex = Active >> 8;
+    internal const byte CompanionObjectIndex = Active >> 8;
     private const int Id = 0xd101;
     // include/structs.s: SpecialObject motion; $02-$05 are subid/var03/state/substate.
     private const int Direction = 0xd108;

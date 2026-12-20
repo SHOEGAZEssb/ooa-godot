@@ -99,6 +99,7 @@ public sealed partial class ValidationRoot
                     var key = keys[0]; int address = nativeKeys[0];
                     FailIf(_entities.InteractionSlot(key) != (address>>8)-0xd0 || (int)key.State != rom[address+4] ||
                         key.Position != new Vector2(rom[address+0xd],rom[address+0xb]) ||
+                        key.Visible && key.ZIndex != ObjectDrawPriority.FromVisible(rom[address+0x1a]) ||
                         key.State == PickupState.Spawning && key.SpawnSubstate != rom[address+5] ||
                         key.State == PickupState.Spawning && key.SpawnSubstate == 1 && key.SpawnCounter != rom[address+6] ||
                         unchecked((ushort)key.ZFixed) != rom.Word(address+0xe) || key.SpeedZ != unchecked((short)rom.Word(address+0x14)) ||

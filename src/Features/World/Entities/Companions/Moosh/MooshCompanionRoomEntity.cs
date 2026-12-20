@@ -7,11 +7,14 @@ namespace Oracles;
 /// belong to the selected game's binding.
 /// </summary>
 internal sealed partial class MooshCompanionRoomEntity : TransitionOffsetNode2D,
+    ITerrainShadowSource,
     IRoomEntity, IFixedRoomEntity, IPlayerRestriction,
     IPlayerForcedMovement, IPlayerRideableRoomEntity,
     IPlayerScreenTransitionRoomEntity, IRoomEntityLifetime,
     ICompanionBarrierTarget, IRoomInitializedCompanion, INativeSpecialObjectRoomEntity
 {
+    int? ITerrainShadowSource.TerrainShadowZHigh => CompanionNativeTerrain.ShadowZHigh(_runtime, ZFixed);
+
     private const byte UnusedState02 = 0x02;
     private const byte AirborneState = 0x08;
     private const byte UnusedState0B = 0x0b;

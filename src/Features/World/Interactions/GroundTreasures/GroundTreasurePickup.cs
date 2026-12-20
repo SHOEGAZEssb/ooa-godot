@@ -8,7 +8,7 @@ namespace Oracles;
 /// </summary>
 public partial class GroundTreasurePickup : TransitionOffsetNode2D, ITerrainShadowSource
 {
-    // treasure.s spawn states use visiblec2; the get-item presentation uses 80.
+    // treasure.s uses visiblec2 on the ground, visiblec0 during the drop and visible80 when held.
     int? ITerrainShadowSource.TerrainShadowZHigh =>
         _state == PickupState.Collected ? null : _zFixed >> 8;
 
@@ -126,6 +126,8 @@ public partial class GroundTreasurePickup : TransitionOffsetNode2D, ITerrainShad
         _bouncesRemaining = 0;
         _buriedAngle = 0;
         _completionAllowed = null;
+        ZIndex = record.SpawnMode == TreasureSpawnMode.FromScreenTop
+            ? ObjectDrawPriority.FixedHighPriorityZIndex : ObjectDrawPriority.BehindLinkZIndex;
         // parseObjectData initializes a static treasure's graphics before the
         // destination room begins scrolling. Keep state 0 pending, but expose
         // spawn-mode $00 at the incoming room's transition draw offset.
@@ -187,6 +189,8 @@ public partial class GroundTreasurePickup : TransitionOffsetNode2D, ITerrainShad
 
     private void BeginHeldPresentation(Player player)
     {
+        // grabMode1/2 raises the sprite on the visit after the grant.
+        ZIndex = ObjectDrawPriority.FixedHighPriorityZIndex;
         Held = true;
         _zFixed = 0;
         Position = player.Position + new Vector2(
@@ -370,6 +374,7 @@ public partial class GroundTreasurePickup : TransitionOffsetNode2D, ITerrainShad
             case 2:
                 if (memory.ReadField("wcc63") != 0) return;
                 _swordGrabState = 3; Held = true;
+                ZIndex = ObjectDrawPriority.FixedHighPriorityZIndex;
                 Position = player.Position + new Vector2(-4, -14); Visible = true;
                 memory.SetField("wcc50", 0x0e);
                 _soundRequested(SoundId.SndSwordObtained); return;
@@ -429,6 +434,7 @@ public partial class GroundTreasurePickup : TransitionOffsetNode2D, ITerrainShad
         _bouncesRemaining--;
         if (_bouncesRemaining == 0)
         {
+            ZIndex = ObjectDrawPriority.BehindLinkZIndex;
             _state = PickupState.Waiting;
             Visible = true;
             return;

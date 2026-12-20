@@ -41,8 +41,13 @@ public sealed partial class ValidationRoot
                     FailIf(memory.ReadField(field) != native.ReadNativeByte(memory.FieldAddress(field)),
                         $"{context}: {field} runtime${memory.ReadField(field):x2}/ROM${native.ReadNativeByte(memory.FieldAddress(field)):x2}.");
                 if (pickup is not null && GodotObject.IsInstanceValid(pickup))
+                {
+                    if (native[actor] != 0)
+                        FailIf(pickup.ZIndex != ObjectDrawPriority.FromVisible(native[actor + 0x1a]),
+                            $"{context}: $60 priority {pickup.ZIndex}, ROM visible ${native[actor + 0x1a]:x2}.");
                     FailIf((pickup.State == PickupState.Collected) != (native[actor] != 0 && native[actor + 4] == 3) && !pickup.Finished,
                         $"{context}: treasure collection runtime{pickup.State}/native{native[actor + 4]:x2}, LinkZ{player.ItemCreationZFixed >> 8}, objectZ{unchecked((sbyte)native[actor + 0x0f])} must run at its source interaction visit.");
+                }
                 var rng = entities.Random.CaptureState();
                 FailIf(rng.Rng1 != native[0xff94] || rng.Rng2 != native[0xff95] || rng.Calls - seed.Calls != native.RandomCalls,
                     $"{context}: shared RNG differs.");

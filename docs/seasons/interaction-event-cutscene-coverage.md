@@ -14,7 +14,7 @@
 | Inventory | R | P | M | D | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Interaction IDs `$00-$e7` | 76 | 77 | 72 | 7 | 232 |
-| Expanded placed interaction contexts | 532 | 4 | 499 | 0 | 1035 |
+| Expanded placed interaction contexts | 534 | 4 | 497 | 0 | 1035 |
 
 | Source placement inventory | Count |
 | --- | ---: |
@@ -138,7 +138,7 @@
 | `$68` | [swordShieldMazeGrabbableIce](../../external/oracles-disasm/object_code/seasons/interactions/swordShieldMazeGrabbableIce.s) | `$00` | — | — | 0 | M | — |
 | `$69` | [swordShieldMazeFreezingLavaEvent](../../external/oracles-disasm/object_code/seasons/interactions/swordShieldMazeFreezingLavaEvent.s) | `$00` | — | — | 4 | M | — |
 | `$6a` | [danceHallMinigame](../../external/oracles-disasm/object_code/seasons/interactions/danceHallMinigame.s) | `$00` | `$01-$02` | `$03` | 1 | R | Dance spawner, leader, dancers, tutorial and prizes |
-| `$6b` | [miscellaneous1](../../external/oracles-disasm/object_code/seasons/interactions/miscellaneous1.s) | `$00-$13, $15, $17-$24, $26` | — | `$14, $16` | 3 | P | Floodgate keeper, drain, keyhole, key and dam `$00/$01/$02/$04/$14`, buried ore `$09`, stolen Feather dig lock `$16`, static Piece of Heart `$0a`, permanently removable objects `$0b`, Green Joy Ring `$0d`, Master Diver statue puzzle `$0e`, Horon portal bridge `$17`, Tick Tock secret entrance `$1b`, static Gasha Seeds `$19/$1f`, Satchel `$20`, Mt. Cucco Spring Banana tree `$21`, script owner `$26`, and dungeon torch gate `$1d` |
+| `$6b` | [miscellaneous1](../../external/oracles-disasm/object_code/seasons/interactions/miscellaneous1.s) | `$00-$13, $15, $17-$24, $26` | — | `$14, $16` | 3 | P | Floodgate keeper, drain, keyhole, key and dam `$00/$01/$02/$04/$14`, Dragon Key `$05`, buried ore `$09`, stolen Feather dig lock `$16`, static Piece of Heart `$0a`, permanently removable objects `$0b`, Green Joy Ring `$0d`, Master Diver statue puzzle `$0e`, Horon portal bridge `$17`, Tick Tock secret entrance `$1b`, static Gasha Seeds `$19/$1f`, Satchel `$20`, Mt. Cucco Spring Banana tree `$21`, script owner `$26`, and dungeon torch gate `$1d` |
 | `$6c` | [subrosiansHiding](../../external/oracles-disasm/object_code/seasons/interactions/subrosiansHiding.s) | `$00` | — | — | 1 | R | Overworld chase, both patrol patterns, detection and portal |
 | `$6d` | [subrosiansHiding](../../external/oracles-disasm/object_code/seasons/interactions/subrosiansHiding.s) | `$00` | — | — | 2 | R | Six patrol screens, detection, retry, burial and repeat prizes |
 | `$6e` | [stealingFeather](../../external/oracles-disasm/object_code/seasons/interactions/stealingFeather.s) | `$01-$02` | — | — | 1 | R | Strange Brothers flag reset, encounter trigger and spawned feather `$00` through the Fool’s Ore exchange |
@@ -239,7 +239,7 @@
 | `$cd` | [linkedMasterDiver](../../external/oracles-disasm/object_code/seasons/interactions/linkedMasterDiver.s) | `$00-$02` | — | — | 0 | P | House `$00` handles the secret, stairs and reward. Cave timer `$01` and fake Star Ore `$02` remain unsupported. |
 | `$ce` | [businessScrub](../../external/oracles-disasm/object_code/common/interactions/businessScrub.s) | `$00, $03, $06, $09-$0a` | — | — | 1 | P | Mt. Cucco shield merchant `$06` and dungeon bomb merchant `$09` |
 | `$cf` | [cf](../../external/oracles-disasm/object_code/common/interactions/cf.s) | — | — | — | 1 | M | — |
-| `$d0` | [companionTutorial](../../external/oracles-disasm/object_code/common/interactions/companionTutorial.s) | `$00-$06` | — | — | 0 | P | Ricky’s hole and cliff tutorials `$00-$01`, Dimitri’s waterfall tutorial `$03` and Moosh’s stomp tutorial `$05`. Missing `$02`, `$04` and `$06`. |
+| `$d0` | [companionTutorial](../../external/oracles-disasm/object_code/common/interactions/companionTutorial.s) | `$00-$06` | — | — | 0 | P | Ricky’s hole and cliff tutorials `$00-$01`, Dimitri’s waterfall tutorial `$03` and Moosh’s stomp and floating tutorials `$05-$06`. Missing `$02` and `$04`. |
 | `$d1` | [gameCompleteDialog](../../external/oracles-disasm/object_code/common/interactions/gameCompleteDialog.s) | — | — | — | 1 | M | — |
 | `$d2` | [titlescreenClouds](../../external/oracles-disasm/object_code/common/interactions/titlescreenClouds.s) | — | — | — | 1 | R | Pre-title tree clouds |
 | `$d3` | [introBird](../../external/oracles-disasm/object_code/common/interactions/introBird.s) | — | — | — | 1 | R | Pre-title birds |
@@ -279,7 +279,7 @@
 | `0:14` | [M] `$dc:$0e/v$00` miscPuzzles |
 | `0:15` | [M] `$dc:$0e/v$00` miscPuzzles |
 | `0:17` | [M] `$dc:$0e/v$00` miscPuzzles |
-| `0:1a` | [M] `$6b:$05/v$00` miscellaneous1<br>[M] `$d0:$06/v$00` companionTutorial |
+| `0:1a` | [R] `$6b:$05/v$00` miscellaneous1<br>[R] `$d0:$06/v$00` companionTutorial |
 | `0:1d` | [M] `$22:$03/v$00` makuCutscenes<br>[R] `$1f:$0a/v$00` specialWarp |
 | `0:1e` | [R] `$e1:$00/v$00` portalSpawner |
 | `0:1f` | [R] `$b6:$00/v$00` gashaSpot<br>[R] `$8c:$01/v$00` flyingRooster |
@@ -843,6 +843,7 @@
 | Spring Banana `$6b:$21` in `$0:$0f` | `ValidateSeasonsBananaTreeRom` stages seasons, approaches, sword equipment, full pools and textbox closure. It compares northward entry from `$0:$1f`, fruit pixels, sword contact, pickup, sound requests, release and re-entry. `ValidateSharedGashaTreePartRom` uses a staged `$17:$00` part and Gasha Seed in both ROMs to compare rejected hits and the uncaught bounce. |
 | `$0:$0c` and `$0:$1f` | `ValidateSeasonsFlyingRoosterRom` stages the Bracelet and approach positions. It compares pickup, A/B flaps, sprite pixels, sound requests, success, failure, return and full interaction slots against Seasons. Repeated A/B presses keep the lift active. Staged grab loss retains both locks. Native item cancellation unlocks the menu on the next interaction update and a successful retry unlocks transitions at takeoff. The port scrolls into `$0:$1c` while the ROM stages the destination and scroll phases for the fall helper. `ValidateScriptedFallRom` compares the fall and landing on staged floors in both games. |
 | `$0:$1d`, `$0:$3d`, `$0:$4d`, `$4:$f4` and `$4:$f5` | `ValidateSeasonsUnderwaterPassagesRom` stages Flippers and water positions, then compares dive input, slot deletion, all five warp bytes, the fade and swimming in group `$7`. At `$7:$e1` it compares the upward exit timing and checks that the port reloads `$0:$4d` with the entrance armed. The unbound `$22:$03` in `$1d` shifts the port’s dive slot. Destination enemies `$2c` remain unbound. |
+| `$0:$1a` | `ValidateSeasonsDragonKeyRom` stages Link north of the pits, full slots, collection flags and textbox closure. It compares key allocation, pixels, pickup, both sound requests and control release against Seasons. `ValidateSeasonsMooshFloatTutorialRom` stages mounted Ricky and Moosh and compares `TX_2218` glyphs and voice, completion at Y `$49` and repeat entry. `ValidateSharedMooshShadowRom` compares Moosh’s alternating shadow, ground position, pixels and landing in both ROMs. Seasons uses a northward flight over the pits onto the uncollected key and checks that the key stays behind both sprites. Ages uses a cleared floor. |
 | `$0:$2a` and `$0:$c2` | `ValidateSeasonsMooshStompTutorialRom` stages mounted Moosh and compares marker deletion, `TX_2217` glyphs and voice, charged stomp completion and repeat entry against the ROM. It checks refusal on foot and with mounted Ricky in `$2a`. The unbound `$d0:$02` shifts the port’s marker slot in `$c2`. |
 | `$0:$2e` and `$0:$5a` | `ValidateWaterfallWarpsRom` stages mounted Dimitri and compares all three entrances, fades, cave exits and the forced scroll to `$0:$3e`. It checks on-foot refusal against both ROMs and stages a waterfall tile in Ages for the forced scroll. |
 | `$0:$2f` | `ValidateSeasonsMtCuccoRom` stages story flags, inventory, Link’s approach and textbox closure. It compares the first scroll and normal updates from `$2e`, repeat dialogue, banana pixels and flight, both mounts, mounted re-entry, the merchant’s bush and shield prices against Seasons. `ValidateBusinessScrubSalesRom` checks the 50-rupee shield purchase and compares shared sales against both ROMs. |

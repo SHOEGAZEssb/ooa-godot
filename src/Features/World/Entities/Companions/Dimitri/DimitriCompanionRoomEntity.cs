@@ -4,11 +4,14 @@ namespace Oracles;
 
 /// <summary>SPECIALOBJECT_DIMITRI $0c and its native companion script handoff.</summary>
 internal sealed partial class DimitriCompanionRoomEntity : TransitionOffsetNode2D,
+    ITerrainShadowSource,
     IRoomEntity, IFixedRoomEntity, IPlayerRestriction, IPlayerForcedMovement,
     IPlayerRideableRoomEntity, IPlayerScreenTransitionRoomEntity,
     IRoomEntityLifetime, ICompanionBarrierTarget,
     IBraceletInteractableRoomEntity, IBraceletChildRoomEntity, IRoomInitializedCompanion, INativeSpecialObjectRoomEntity
 {
+    int? ITerrainShadowSource.TerrainShadowZHigh => CompanionNativeTerrain.ShadowZHigh(_runtime, ZFixed);
+
     private const byte CarriedOrThrownState = 0x02;
     private const byte EatingState = 0x08;
     private const byte ReturningToLandState = 0x0b;

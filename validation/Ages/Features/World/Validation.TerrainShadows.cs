@@ -3,6 +3,102 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void ValidateSharedMooshShadowRom()
+    {
+        foreach (bool batched in new[] { false, true })
+        {
+            // Ages fixture on cleared ground, starting after companionFinalizeMounting.
+            PrepareMountedCompanionRom(0x0d, ObjectDirection.Up);
+            _runtimeState.SetWramByte(0xd11a, 0xc1);
+            _runtimeState.SetWramByte(0xd110, 0x28);
+            CheckMooshShadow(new ApplicationValidationFixture(this), _rooms, _entities, _player, new(72, 64), batched);
+        }
+
+        WithGameplayCheckpoint(OracleGame.Seasons, (root, batched) =>
+        {
+            // fly north over the pits and land on the Dragon Key. Riding blocks the grant even at zero Z.
+            var s = root._seasonsGameplay!;
+            Vector2 start = new(0x38, 0x50);
+            s.Save.WriteWramByte(0xc646, 0x10);
+            s.Inventory.AssignAnimalCompanion(0x0d);
+            s.Link.WarpTo(start);
+            CompanionRuntimeState.BeginAnimalRide(s.Memory, s.Save, 0x0d, start, ObjectDirection.Up);
+            s.Memory.SetWramByte(0xd11a, 0xc1);
+            s.Memory.SetWramByte(0xd110, 0x28);
+            s.LoadRoom(0x1a, 0, group: 0);
+            CheckMooshShadow(new ApplicationValidationFixture(root), s.Rooms, s.Entities, s.Link, start, batched,
+                DragonKeyRoomRom(s, start, ObjectDirection.Up));
+        });
+    }
+
+    private static void CheckMooshShadow(ApplicationValidationFixture app, RoomSession rooms, RoomEntityManager entities,
+        Player link, Vector2 start, bool batched, BraceletRom? keyRoom = null)
+    {
+        var game = rooms.RuntimeState.Game;
+        bool ages = game == OracleGame.Ages;
+        var rom = keyRoom ?? new BraceletRom(rooms.CurrentRoom, start, ObjectDirection.Up, 0xff, game: game);
+        if (ages) rom.LoadSave(rooms.SaveData);
+        rom[0xcc2c] = 0xd1;
+        rom[0xcd00] = 1;
+        rom[0xd001] = 9;
+        rom[0xd100] = 3; rom[0xd101] = 0x0d; rom[0xd104] = 5; rom[0xd109] = 0xff;
+        rom[0xd10b] = (byte)start.Y; rom[0xd10d] = (byte)start.X;
+        rom[0xd110] = 0x28; rom[0xd11a] = 0xc1; rom[0xd13c] = 0xff;
+        var moosh = entities.Entities<MooshCompanionRoomEntity>().Single();
+        var shadow = moosh.GetChildren().OfType<ObjectTerrainShadow>().Single();
+        var graphic = TerrainShadow.Load(rooms.AssetRoot);
+        int frame = rooms.SaveData.ReadField("wPlaytimeCounter");
+        bool checkedPixels = false, skipped = false, fluttered = false, crossedPit = false;
+        void Step(int count, bool tap = false, bool north = false)
+        {
+            string[] keys = tap ? ["attack"] : [];
+            app.Step(count, north ? Vector2.Up : Vector2.Zero, keys, keys, batched, () =>
+            {
+                rom.UpdateLinkItems(++frame, (tap ? 1 : 0) | (north ? 0x40 : 0), interactions: !ages);
+                string context = $"{game} mounted Moosh batch={batched} frame {frame}";
+                int z = unchecked((short)rom.Word(0xd10e));
+                bool queued = rom.QueuesTerrainShadow(0xd100);
+                FailIf(entities.FrameCounter != (frame & 0xff) || moosh.Position != new Vector2(rom[0xd10d], rom[0xd10b]) ||
+                    moosh.ZFixed != z || moosh.TerrainShadowDrawn != queued ||
+                    (rooms.RuntimeState.ReadWramByte(0xd11a) & 0xc0) != (rom[0xd11a] & 0xc0),
+                    $"{context} shadow {moosh.TerrainShadowDrawn}/{queued}, Y {moosh.Position.Y}/{rom[0xd10b]}, Z {moosh.ZFixed}/{z}, visible ${rom[0xd11a]:x2}, counter {entities.FrameCounter}.");
+                if (queued)
+                {
+                    FailIf(shadow.ZAsRelative || shadow.ZIndex >= moosh.ZIndex ||
+                        moosh.Position + shadow.Position != new Vector2(rom[0xc4c1], rom[0xc4c0] - 16),
+                        $"{context} shadow must stay below Moosh at the ROM ground position.");
+                    if (!checkedPixels)
+                    {
+                        var graphics = new LinkCollisionRom(game: game);
+                        graphics.Call(ages ? 0x0626 : 0x0602, bank: 0, accumulator: 0x83);
+                        graphics.Call(ages ? 0x050b : 0x04e7, bank: 0, accumulator: 0x0f);
+                        CompareOamPixels(game, graphics, graphic.Texture, graphic.Offset, context, rom.Word(0xc4c2), 0, 0);
+                        checkedPixels = true;
+                    }
+                }
+                else skipped |= z < 0;
+                fluttered |= z < 0 && rom[0xd13a] != 0 && moosh.FlapCount == rom[0xd13a];
+                if (ages) return;
+                crossedPit |= z < 0 && rom[0xd10b] == 0x38;
+                var key = entities.Entities<GroundTreasurePickup>().Single();
+                FailIf(key.Position != new Vector2(0x38, 0x28) || !key.Visible || key.Held || rom[0xd45a] != 0xc2 ||
+                    key.ZIndex >= link.ZIndex || key.ZIndex >= moosh.ZIndex || rooms.SaveData.HasTreasure(0x44),
+                    $"{context} Dragon Key must remain behind Link and Moosh, Z {key.ZIndex}/{link.ZIndex}/{moosh.ZIndex}.");
+            });
+        }
+        Step(3);
+        Step(1, tap: true);
+        Step(1);
+        Step(21, north: !ages);
+        Step(1, tap: true, north: !ages);
+        Step(18, north: !ages);
+        Step(32);
+        FailIf(!ages && (!crossedPit || moosh.Position != new Vector2(0x38, 0x28)),
+            $"Seasons 0:1a expected Moosh on the key after crossing the pits, got {moosh.Position}.");
+        FailIf(!checkedPixels || !skipped || !fluttered || moosh.ZFixed != 0 || moosh.TerrainShadowDrawn,
+            $"{game} Moosh must flutter, alternate shadow frames and land without a shadow.");
+    }
+
     private void ValidateTerrainShadows()
     {
         // data/terrainEffects.s: shadowAnimation = $01,$13,$04,$20,$08.

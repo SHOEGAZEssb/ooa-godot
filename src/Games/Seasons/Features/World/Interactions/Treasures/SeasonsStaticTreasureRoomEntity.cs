@@ -5,6 +5,7 @@ internal sealed partial class SeasonsStaticTreasureRoomEntity : Node2D,
     INativeInteractionRoomEntity, IFixedRoomEntity, IRoomEntityLifetime, IScreenTransitionPreloadRoomEntity,
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
 {
+    internal const byte DragonKey = 0x05;
     internal const byte HeartPiece = 0x0a;
     internal const byte GashaSeed = 0x19;
     internal const byte BananaTree = 0x21;

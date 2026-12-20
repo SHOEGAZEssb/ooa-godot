@@ -480,7 +480,8 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
         { Id: SeasonsInteractionId.Miscellaneous2, SubId: SeasonsToggleBlocksResetRoomEntity.SubId } =>
             static (factory, _, _) => new SeasonsToggleBlocksResetRoomEntity(factory.Session.Memory),
         { Id: SeasonsInteractionId.Miscellaneous1,
-            SubId: SeasonsStaticTreasureRoomEntity.HeartPiece or SeasonsStaticTreasureRoomEntity.GashaSeed
+            SubId: SeasonsStaticTreasureRoomEntity.DragonKey or SeasonsStaticTreasureRoomEntity.HeartPiece
+                or SeasonsStaticTreasureRoomEntity.GashaSeed
                 or SeasonsStaticTreasureRoomEntity.BananaTree } =>
             static (factory, row, room) => new SeasonsStaticTreasureRoomEntity(row, room, factory.Session.Entities),
         { Id: SeasonsInteractionId.Miscellaneous1, SubId: SeasonsHoronPortalBridge.SubId } =>
@@ -531,6 +532,9 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
         { Id: InteractionId.CompanionTutorial, SubId: 0x05 } =>
             static (factory, row, room) => factory.CreateCompanionTutorial(row, room,
                 SpecialObjectId.Moosh, CompanionTutorialCompletion.RetireAfterEntryCheck),
+        { Id: InteractionId.CompanionTutorial, SubId: CompanionTutorialRoomEntity.SeasonsMooshFloat } =>
+            static (factory, row, room) => factory.CreateCompanionTutorial(row, room,
+                SpecialObjectId.Moosh, CompanionTutorialCompletion.CompanionAbove),
         { Id: SeasonsInteractionId.Troy, SubId: 0 } =>
             static (factory, row, room) => new SeasonsTroyRoomEntity(factory.Session, factory.TalkNpcs, row, room, factory._common),
         { Id: SeasonsInteractionId.LinkedMasterDiver, SubId: 0 } =>
