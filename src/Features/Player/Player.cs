@@ -359,6 +359,7 @@ public partial class Player : Node2D
 	private readonly Texture2D?[] _scriptedDrownTextures = new Texture2D?[16];
 	private int _cutsceneDrawZFixed;
 	private bool _carriedObjectPose;
+	private Action? _onLiftInterrupted;
 	private BraceletActionPose? _braceletActionPose;
 	private bool _braceletLiftCollisionsDisabled;
 	private CutsceneSpriteRenderer? _newGameFallRenderer;
@@ -1005,6 +1006,7 @@ public partial class Player : Node2D
 			_cutsceneIdleFacing = null;
 		}
 		_carriedObjectPose = false;
+		_onLiftInterrupted = null;
 		BraceletObjectWeight = 0;
 		_braceletActionPose = null;
 		_braceletLiftCollisionsDisabled = false;
@@ -2171,8 +2173,10 @@ public partial class Player : Node2D
 		QueueRedraw();
 	}
 
-	internal void BeginCarriedObjectPose()
+	internal void BeginCarriedObjectPose(Action? onLiftInterrupted = null)
 	{
+		// the Bracelet begins the ordinary carry pose again when the lift completes.
+		_onLiftInterrupted = onLiftInterrupted;
 		ParentItemAnimationState.SetPriority(_inventory.RuntimeState, 2, TreasureId.Bombs, 0);
 		ParentItemAnimationState.SetPriority(_inventory.RuntimeState, 2, TreasureId.Bracelet, 0);
 		_carriedObjectPose = true;
@@ -2225,12 +2229,15 @@ public partial class Player : Node2D
 		QueueRedraw();
 	}
 
-	internal void EndCarriedObjectPose()
+	internal void EndCarriedObjectPose(bool interrupted = false)
 	{
 		if (!_carriedObjectPose)
 			return;
+		var onInterrupted = _onLiftInterrupted;
+		_onLiftInterrupted = null;
 		_carriedObjectPose = false;
 		BraceletObjectWeight = 0;
+		if (interrupted) onInterrupted?.Invoke();
 		QueueRedraw();
 	}
 

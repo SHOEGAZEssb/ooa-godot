@@ -79,8 +79,17 @@ internal sealed class SeasonsFlyingRooster : NativeNpcRoomEntity, INativeBracele
         Slot[Substate] = JustGrabbed;
         _session.Memory.SetWramByte(LinkRelatedObject, Enabled);
         _session.Memory.SetWramByte(LinkRelatedObject + 1, Slot.Page);
-        player.BeginCarriedObjectPose();
+        player.BeginCarriedObjectPose(InterruptLift);
         return true;
+    }
+
+    private void InterruptLift()
+    {
+        // bank0.dropLinkHeldItem signals the state-2 object before its next visit.
+        Slot[Substate] = Dropped;
+        Slot[Angle] = 0xff;
+        _session.Memory.SetField("wLinkGrabState", 0);
+        _session.Memory.SetField("wLinkGrabState2", 0);
     }
 
     public void UpdateHeldPosition(Player player)
@@ -156,8 +165,7 @@ internal sealed class SeasonsFlyingRooster : NativeNpcRoomEntity, INativeBracele
                 Link.SetBraceletEntityOffset(null);
                 break;
             case Lifting:
-                if (!Link.IsCarryingObject) { Release(); break; }
-                _session.Memory.SetField("wLinkGrabState2", Link.RoosterLiftRow);
+                if (Link.IsCarryingObject) _session.Memory.SetField("wLinkGrabState2", Link.RoosterLiftRow);
                 if (_session.Memory.ReadField("wLinkInAir") != 0 || (Link.NativeBraceletGrabState & 7) != 3) break;
                 Link.Face(Vector2I.Right);
                 _session.DisabledObjects = 1;
@@ -175,6 +183,7 @@ internal sealed class SeasonsFlyingRooster : NativeNpcRoomEntity, INativeBracele
                 _session.Memory.SetField("wDisableScreenTransitions", 0);
                 break;
             case Dropped:
+                // @releaseFromLink clears the menu lock. Only reaching base clears the transition lock.
                 Release();
                 break;
             case Takeoff:

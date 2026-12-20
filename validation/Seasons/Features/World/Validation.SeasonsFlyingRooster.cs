@@ -2,14 +2,20 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private enum RoosterReplay { Cross, Stall, FullPool, CancelItems, ClearGrab }
+
     private void ValidateSeasonsFlyingRoosterRom()
     {
         const int rooster = 0x8c, interaction = 0x40, state = 0x44, returning = 5, flying = 3;
+        const int substate = 0x45, angle = 0x49, height = 0x4f, waiting = 1, grabbed = 2, lifting = 1, dropped = 3, takeoff = 4;
+        const int grab = 0xcc75, menu = 0xcc02, transitions = 0xccab;
         const byte mountain = 0x1f, cliff = 0x0c;
         var (graphics, tileBase) = LoadSeasonsNpcGraphics(rooster);
-        foreach (var (room, flap, full) in new[] { (mountain, true, false), (mountain, false, false),
-            (cliff, true, false), (cliff, false, false), (cliff, false, true) })
+        foreach (byte room in new[] { mountain, cliff })
+        foreach (var replay in Enum.GetValues<RoosterReplay>())
         {
+            bool flap = replay == RoosterReplay.Cross, full = replay == RoosterReplay.FullPool;
+            if (room != cliff && full) continue;
             var root = StartSeasonsAfterImpa(false);
             try
             {
@@ -20,7 +26,7 @@ public sealed partial class ValidationRoot
                 s.Inventory.EquipA(TreasureId.Bracelet);
                 s.Inventory.EquipB(0);
                 s.LoadRoom(room, 0, group: 0);
-                bool fromLeft = room == mountain && !flap;
+                bool fromLeft = room == mountain && replay == RoosterReplay.Stall;
                 Vector2 start = fromLeft ? new(30.25f, 104.5f) : room == mountain ? new(40, 114) : new(24, 50);
                 link.WarpTo(start);
                 link.Face(fromLeft ? Vector2I.Right : Vector2I.Up);
@@ -43,11 +49,11 @@ public sealed partial class ValidationRoot
                     string[] buttons = keys == 1 ? ["attack"] : keys == 2 ? ["item"] : [];
                     app.Step(1, Vector2.Zero, buttons, buttons);
                     rom.UpdateLinkItems(++tick, keys, interactions: true);
-                    string at = $"Seasons $0:${room:x2} $8c flap={flap} update {tick} state {rom[page + state]}.{rom[page + state + 1]}";
+                    string at = $"Seasons $0:${room:x2} $8c {replay} update {tick} state {rom[page + state]}.{rom[page + substate]}";
                     void Compare(string field, int actual, int expected) =>
                         FailIf(actual != expected, $"{at} {field} ${actual:x}/ROM ${expected:x}.");
-                    foreach (int field in new[] { 0x41, 0x42, state, 0x45, 0x46, interaction, 0x49, 0x4a, 0x4b, 0x4c,
-                        0x4d, 0x4e, 0x4f, 0x50, 0x54, 0x55, 0x5a, 0x70, 0x71, 0x72, 0x73, 0x74, 0x75 })
+                    foreach (int field in new[] { 0x41, 0x42, state, substate, 0x46, interaction, angle, 0x4a, 0x4b, 0x4c,
+                        0x4d, 0x4e, height, 0x50, 0x54, 0x55, 0x5a, 0x70, 0x71, 0x72, 0x73, 0x74, 0x75 })
                         Compare($"interaction +${field:x2}", actor.ReadByte(field), rom[page + field]);
                     Compare("Link Y", (int)link.Position.Y, rom[0xd00b]);
                     Compare("Link X", (int)link.Position.X, rom[0xd00d]);
@@ -58,19 +64,19 @@ public sealed partial class ValidationRoot
                     Compare("air", s.Memory.ReadField("wLinkInAir"), rom[0xcc5c]);
                     bool shadow = (rom[0xd01a] & 0x40) != 0 && (s.FrameCounter & 1) != 0 && (sbyte)rom[0xd00f] < 0;
                     FailIf(link.AirShadowDrawn != shadow, $"{at} Link shadow {link.AirShadowDrawn}/ROM {shadow}.");
-                    Compare("rooster draw height", (int)actor.Npc.ScriptDrawOffset.Y, (sbyte)rom[page + 0x4f]);
-                    Compare("grab", link.NativeBraceletGrabState, rom.ReadNativeByte(0xcc75));
-                    Compare("grab byte", s.Memory.ReadField("wLinkGrabState"), rom.ReadNativeByte(0xcc75));
+                    Compare("rooster draw height", (int)actor.Npc.ScriptDrawOffset.Y, (sbyte)rom[page + height]);
+                    Compare("grab", link.NativeBraceletGrabState, rom.ReadNativeByte(grab));
+                    Compare("grab byte", s.Memory.ReadField("wLinkGrabState"), rom.ReadNativeByte(grab));
                     Compare("parent", s.Memory.ReadWramByte(0xd201), rom[0xd201]);
-                    if (rom.ReadNativeByte(0xcc75) != 0)
+                    if (rom.ReadNativeByte(grab) != 0)
                     {
                         Compare("held slot", s.Memory.ReadWramByte(0xd019), rom[0xd019]);
                         Compare("held type", s.Memory.ReadWramByte(0xd018), rom[0xd018]);
                     }
                     Compare("offset", s.Memory.ReadField("wLinkGrabState2"), rom.ReadNativeByte(0xcc76));
                     Compare("disabled", s.DisabledObjects, rom.ReadNativeByte(0xcca4));
-                    Compare("menu", s.Memory.ReadField("wMenuDisabled"), rom.ReadNativeByte(0xcc02));
-                    Compare("transitions", s.Memory.ReadField("wDisableScreenTransitions"), rom.ReadNativeByte(0xccab));
+                    Compare("menu", s.Memory.ReadField("wMenuDisabled"), rom.ReadNativeByte(menu));
+                    Compare("transitions", s.Memory.ReadField("wDisableScreenTransitions"), rom.ReadNativeByte(transitions));
                     Compare("chicken sound", sounds.RequestsFor(SoundId.SndChicken), rom.Sounds.Count(id => id == 0xa0));
                     Compare("animation counter", actor.Npc.CurrentAnimationCounter, rom[page + 0x60]);
                     if (!poses.Add((rom[page + 0x44], actor.Npc.CurrentAnimationFrame))) return;
@@ -83,6 +89,54 @@ public sealed partial class ValidationRoot
                 Step();
                 Step();
                 Step(1);
+                // release A, then try both item buttons again during the pickup animation.
+                Step();
+                Step(2);
+                Step();
+                Step(1);
+                FailIf(rom[page + state] != grabbed || rom[page + substate] != lifting || rom.ReadNativeByte(grab) != 0xc2 ||
+                    rom.ReadNativeByte(menu) != 1 || rom.ReadNativeByte(transitions) != 1,
+                    $"$8c in ${room:x2} did not retain both locks through pickup input.");
+                if (replay == RoosterReplay.ClearGrab)
+                {
+                    // isolated gate fixture without dropLinkHeldItem's writes to the interaction.
+                    rom.SetNativeByte(grab, 0);
+                    s.Memory.SetField("wLinkGrabState", 0);
+                    link.EndCarriedObjectPose();
+                    Step();
+                    Step();
+                    FailIf(rom[page + state] != grabbed || rom[page + substate] != lifting ||
+                        rom.ReadNativeByte(menu) != 1 || rom.ReadNativeByte(transitions) != 1,
+                        $"$8c in ${room:x2} lost the pickup locks with no drop signal.");
+                    continue;
+                }
+                if (replay == RoosterReplay.CancelItems)
+                {
+                    // stage an external cancellation with the native Link routine while the Bracelet is lifting.
+                    rom.CancelLinkItemUsage();
+                    link.ClearNativeItemParents();
+                    FailIf(rom[page + substate] != dropped || rom[page + angle] != 0xff ||
+                        rom.ReadNativeByte(grab) != 0 || rom.ReadNativeByte(menu) != 1 || rom.ReadNativeByte(transitions) != 1,
+                        $"$8c in ${room:x2} linkCancelAllItemUsage did not signal the drop before dispatch.");
+                    FailIf(actor.ReadByte(substate) != rom[page + substate] || actor.ReadByte(angle) != rom[page + angle] ||
+                        s.Memory.ReadField("wLinkGrabState") != rom.ReadNativeByte(grab) ||
+                        s.Memory.ReadField("wMenuDisabled") != rom.ReadNativeByte(menu) ||
+                        s.Memory.ReadField("wDisableScreenTransitions") != rom.ReadNativeByte(transitions),
+                        $"$8c in ${room:x2} differed before the dropped interaction ran.");
+                    Step();
+                    FailIf(rom[page + state] != returning || rom.ReadNativeByte(menu) != 0 || rom.ReadNativeByte(transitions) != 1,
+                        $"$8c in ${room:x2} unexpected lock cleanup after cancellation.");
+                    Step();
+                    while (tick < 120 && (rom[page + state] != waiting || rom[page + height] != 0)) Step();
+                    FailIf(rom[page + state] != waiting || rom.ReadNativeByte(transitions) != 1,
+                        $"$8c in ${room:x2} lost the transition lock before retry.");
+                    Step(1);
+                    while (tick < 240 && rom.ReadNativeByte(transitions) != 0) Step();
+                    FailIf(rom[page + state] != grabbed || rom[page + substate] != takeoff || rom.ReadNativeByte(transitions) != 0,
+                        $"$8c in ${room:x2} failed to unlock transitions on the second takeoff.");
+                    Step();
+                    continue;
+                }
                 while (tick < 200 && rom[page + state] != flying) Step();
                 FailIf(rom[page + state] != flying, $"$8c in ${room:x2} never took flight.");
                 var writes = new List<(int Address, byte Value)>();

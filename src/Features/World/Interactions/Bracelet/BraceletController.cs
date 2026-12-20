@@ -275,7 +275,7 @@ public sealed class BraceletController
         player.SetBraceletLiftCollisionsDisabled(false);
         player.ClearBraceletActionPose();
         player.SetBraceletEntityOffset(null);
-        player.EndCarriedObjectPose();
+        player.EndCarriedObjectPose(interrupted: _state == BraceletState.LiftingEntity);
         if (_object is null)
         {
             ResetParent(player);

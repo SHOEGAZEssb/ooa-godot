@@ -47,8 +47,7 @@ public sealed partial class ValidationRoot
             // the actual room replacement requests discard from the owner.
             LoadValidationRoom(4, 0xa8);
             _entities.Clear();
-            rom.Call(0, 0x2c43); // dropLinkHeldItem
-            rom.Call(6, 0x4878); // clearAllParentItems_body
+            rom.CancelLinkItemUsage();
             rom.Call(0, 0x35e3); // clearItems
             rom.CopyRoom(_currentRoom);
             CompareBraceletRom(rom, "Bracelet room replacement");
