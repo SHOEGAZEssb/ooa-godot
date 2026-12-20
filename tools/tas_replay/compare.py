@@ -1,0 +1,157 @@
+#!/usr/bin/env python3
+"""Compare synchronized RGB captures and report the first divergence."""
+import argparse
+import gzip
+import json
+from itertools import zip_longest
+from pathlib import Path
+import zlib
+
+WIDTH, HEIGHT = 160, 144
+FRAME_BYTES = WIDTH * HEIGHT * 3
+SAMPLES_PER_LCD_PERIOD = 35112
+
+
+def read_trace(directory, name):
+    with (directory / f"{name}.jsonl").open(encoding="utf-8") as trace:
+        for index, line in enumerate(trace):
+            row = json.loads(line)
+            if row["frame"] != index:
+                raise ValueError(f"{name}: expected frame {index}, got {row['frame']}")
+            for key in ("held", "pressed"):
+                if type(row[key]) is not int or not 0 <= row[key] <= 255:
+                    raise ValueError(f"{name}: invalid {key} at frame {index}")
+            yield row
+
+
+def frame(stream, name, index):
+    pixels = stream.read(FRAME_BYTES)
+    if len(pixels) != FRAME_BYTES:
+        raise ValueError(f"{name}: missing or partial RGB data at frame {index}")
+    return pixels
+
+
+def pixel_metrics(original, clone):
+    count, min_x, min_y, max_x, max_y = 0, WIDTH, HEIGHT, -1, -1
+    diff = bytearray(FRAME_BYTES)
+    for i in range(0, FRAME_BYTES, 3):
+        if original[i:i+3] != clone[i:i+3]:
+            count += 1
+            x, y = (i // 3) % WIDTH, (i // 3) // WIDTH
+            min_x, min_y = min(min_x, x), min(min_y, y)
+            max_x, max_y = max(max_x, x), max(max_y, y)
+            diff[i:i+3] = bytes(abs(original[i+j] - clone[i+j]) for j in range(3))
+    return count, [min_x, min_y, max_x, max_y] if count else None, diff
+
+
+def png(path, pixels, width=WIDTH, height=HEIGHT):
+    def chunk(tag, data):
+        return (len(data).to_bytes(4, "big") + tag + data
+                + zlib.crc32(tag + data).to_bytes(4, "big"))
+    header = width.to_bytes(4, "big") + height.to_bytes(4, "big") + bytes((8, 2, 0, 0, 0))
+    data = b"".join(b"\0" + pixels[i:i+width*3] for i in range(0, len(pixels), width*3))
+    path.write_bytes(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header)
+                     + chunk(b"IDAT", zlib.compress(data)) + chunk(b"IEND", b""))
+
+
+def compare(original_dir, clone_dir, out):
+    out.mkdir(parents=True, exist_ok=False)
+    results = {"compared_frames": 0, "native_frames": 0, "clone_frames": 0,
+               "first_divergence": None, "first_lcd_gap": None,
+               "first_input_divergence": None, "first_input_projection_loss": None,
+               "first_unpolled_lcd_off_frame": None, "lcd_off_frames": 0,
+               "unpolled_frames": 0, "clone_held_frames": 0, "exact_pixel_frames": 0,
+               "first_image_change": {"native": None, "clone": None}}
+    metadata = original_dir / "native.meta.json"
+    if metadata.is_file():
+        results["reference"] = json.loads(metadata.read_text(encoding="utf-8"))
+    last_samples = None
+    first_image = {}
+    with gzip.open(original_dir / "native.rgb.gz", "rb") as native, \
+         gzip.open(clone_dir / "clone.rgb.gz", "rb") as clone:
+        for index, (a, b) in enumerate(zip_longest(read_trace(original_dir, "native"),
+                                                   read_trace(clone_dir, "clone"))):
+            if a is not None:
+                original = frame(native, "native", index)
+                results["native_frames"] += 1
+                first_image.setdefault("native", original)
+                if results["first_image_change"]["native"] is None and original != first_image["native"]:
+                    results["first_image_change"]["native"] = index
+                if a.get("input_projection_loss") and results["first_input_projection_loss"] is None:
+                    results["first_input_projection_loss"] = a
+                if a.get("input_sampled") is False:
+                    results["unpolled_frames"] += 1
+                if a.get("lcdc", 0x80) & 0x80 == 0:
+                    results["lcd_off_frames"] += 1
+                    if a.get("input_sampled") is False and results["first_unpolled_lcd_off_frame"] is None:
+                        results["first_unpolled_lcd_off_frame"] = {"frame": index, "native": a, "clone": b}
+                samples = a.get("samples")
+                if samples is not None and last_samples is not None:
+                    elapsed = samples - last_samples
+                    if elapsed <= 0:
+                        raise ValueError(f"Native LCD timestamps did not increase at frame {index}")
+                    # Distinguish a missing LCD interval from a small phase change.
+                    if elapsed >= SAMPLES_PER_LCD_PERIOD * 1.5 and results["first_lcd_gap"] is None:
+                        results["first_lcd_gap"] = {
+                            "frame": index, "elapsed_samples": elapsed, "native": a}
+                last_samples = samples
+            if b is not None:
+                port = frame(clone, "clone", index)
+                results["clone_frames"] += 1
+                first_image.setdefault("clone", port)
+                if results["first_image_change"]["clone"] is None and port != first_image["clone"]:
+                    results["first_image_change"]["clone"] = index
+                if b.get("advanced") is False:
+                    results["clone_held_frames"] += 1
+            if a is None or b is None:
+                if results["first_divergence"] is None:
+                    results["first_divergence"] = {
+                        "frame": index, "kind": "length", "native": a, "clone": b}
+                continue
+            results["compared_frames"] += 1
+            input_equal = (a["held"], a["pressed"]) == (b["held"], b["pressed"])
+            if not input_equal and results["first_input_divergence"] is None:
+                results["first_input_divergence"] = {"frame": index, "native": a, "clone": b}
+            if original == port:
+                results["exact_pixel_frames"] += 1
+            if results["first_divergence"] is not None:
+                continue
+            if input_equal and original == port:
+                continue
+            count, box, diff = pixel_metrics(original, port)
+            results["first_divergence"] = {
+                "frame": index, "kind": "pixels" if input_equal else "input",
+                "different_pixels": count, "pixel_bounds": box, "native": a, "clone": b}
+            png(out / "original.png", original)
+            png(out / "clone.png", port)
+            png(out / "difference.png", diff)
+            stride = WIDTH * 3
+            panes = b"".join(original[i:i+stride] + port[i:i+stride] + diff[i:i+stride]
+                            for i in range(0, FRAME_BYTES, stride))
+            png(out / "comparison.png", panes, width=WIDTH * 3)
+        if native.read(1) or clone.read(1):
+            raise ValueError("RGB capture contains data not represented in its frame trace")
+    if results["compared_frames"] == 0:
+        raise ValueError("No common frames were captured")
+    report = out / "report.json"
+    report.write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps(results))
+    if results["first_input_projection_loss"] is not None:
+        return 2
+    return int(results["first_divergence"] is not None)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("original", type=Path)
+    parser.add_argument("clone", type=Path)
+    parser.add_argument("out", type=Path)
+    args = parser.parse_args()
+    try:
+        return compare(args.original, args.clone, args.out)
+    except (OSError, EOFError, ValueError, KeyError) as error:
+        parser.exit(2, f"TAS capture error: {error}\n")
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

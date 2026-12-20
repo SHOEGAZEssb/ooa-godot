@@ -101,7 +101,7 @@ public partial class GameRoot : IGameplayObjectPhases, IGameplayForegroundPhases
         yield return false;
         bool useDebugSavestate = debugSavestate is not null;
         bool useSavedSpawn = !useDebugSavestate && (forceDeathRespawn ||
-            (!_launchOptions.DirectLaunchRequested && (_persistSaveData ||
+            (!_launchOptions.DirectLaunchRequested && (_persistSaveData || _tasReplay is not null ||
                 initialRoomLoadKind == InitialRoomLoadKind.LinkSummonedCutscene)));
         if (useSavedSpawn)
         {

@@ -1,0 +1,101 @@
+using System.Globalization;
+using System.IO;
+using System.IO.Compression;
+using System.Security.Cryptography;
+using System.Text.Json;
+
+namespace Oracles;
+
+/// <summary>Validation-only capture at application update and post-draw boundaries.</summary>
+internal sealed class TasReplayCapture : IDisposable
+{
+    internal const int Width = 160, Height = 144;
+    private static readonly string[] Actions =
+        ["attack", "item", "map", "inventory", "move_right", "move_left", "move_up", "move_down"];
+    private readonly StreamReader _input;
+    private readonly StreamWriter _trace;
+    private readonly GZipStream _pixels;
+    private readonly byte[] _rgb = new byte[Width * Height * 3];
+    private readonly Dictionary<(OracleGame, int), OracleSaveData> _files = [];
+    private int _frame;
+    private byte _held, _pressed;
+    private bool _advanced;
+
+    internal TasReplayCapture(string input, string output)
+    {
+        Directory.CreateDirectory(output);
+        _input = File.OpenText(input);
+        _trace = new StreamWriter(File.Open(Path.Combine(output, "clone.jsonl"), FileMode.CreateNew));
+        _pixels = new GZipStream(File.Open(Path.Combine(output, "clone.rgb.gz"), FileMode.CreateNew),
+            CompressionLevel.Fastest);
+    }
+
+    internal OracleSaveData? Load(OracleGame game, int slot) =>
+        _files.TryGetValue((game, slot), out var save) ? save.Copy() : null;
+
+    internal SaveResult Store(int slot, OracleSaveData save)
+    {
+        _files[(save.Game, slot)] = save.Copy();
+        return SaveResult.Succeeded;
+    }
+
+    internal void Erase(OracleGame game, int slot) => _files.Remove((game, slot));
+
+    internal bool TryReadInput(ApplicationInputBuffer input, out bool advance)
+    {
+        advance = true;
+        var line = _input.ReadLine();
+        if (line is null) return false;
+        var fields = line.Split('\t');
+        if (fields.Length is < 2 or > 3 || !byte.TryParse(fields[0], NumberStyles.None, CultureInfo.InvariantCulture, out _held)
+            || !byte.TryParse(fields[1], NumberStyles.None, CultureInfo.InvariantCulture, out _pressed))
+            throw new InvalidDataException($"Invalid TAS input on line {_frame + 1}; expected two byte masks.");
+        if (fields.Length == 3)
+        {
+            advance = fields[2] switch
+            {
+                "1" => true,
+                "0" when _pressed == 0 => false,
+                _ => throw new InvalidDataException($"Invalid TAS update marker on line {_frame + 1}.")
+            };
+        }
+        _advanced = advance;
+        var held = new List<string>(8);
+        var pressed = new List<string>(8);
+        for (int bit = 0; bit < Actions.Length; bit++)
+        {
+            if ((_held & (1 << bit)) != 0) held.Add(Actions[bit]);
+            if ((_pressed & (1 << bit)) != 0) pressed.Add(Actions[bit]);
+        }
+        var movement = new Vector2(((_held >> 4) & 1) - ((_held >> 5) & 1),
+            ((_held >> 7) & 1) - ((_held >> 6) & 1));
+        input.Clear();
+        input.CaptureSample(held, pressed, movement);
+        return true;
+    }
+
+    internal void WriteImage(Image image, object state)
+    {
+        if (image.GetWidth() != Width || image.GetHeight() != Height)
+            throw new InvalidDataException($"Replay needs a {Width}x{Height} viewport, not {image.GetWidth()}x{image.GetHeight()}.");
+        image.Convert(Image.Format.Rgb8);
+        image.GetData().AsSpan().CopyTo(_rgb);
+        _pixels.Write(_rgb);
+        _trace.WriteLine(JsonSerializer.Serialize(new
+        {
+            frame = _frame++,
+            held = _held,
+            pressed = _pressed,
+            advanced = _advanced,
+            sha256 = Convert.ToHexStringLower(SHA256.HashData(_rgb)),
+            state
+        }));
+    }
+
+    public void Dispose()
+    {
+        _input.Dispose();
+        _trace.Dispose();
+        _pixels.Dispose();
+    }
+}

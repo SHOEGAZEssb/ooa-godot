@@ -49,6 +49,7 @@ public partial class GameRoot : Node2D
 
     public override void _ExitTree()
     {
+        StopTasReplay();
         _gameplaySession?.Dispose();
         _preparedGameplayScene?.Free();
         _preparedGameplayScene = null;
@@ -73,7 +74,8 @@ public partial class GameRoot : Node2D
                 "res://validation/validation.tscn");
             return;
         }
-        _persistSaveData = !_launchOptions.Has("--validate");
+        _persistSaveData = !_launchOptions.Has("--validate") &&
+            !Array.Exists(OS.GetCmdlineUserArgs(), arg => arg.StartsWith("--tas-input=", StringComparison.Ordinal));
         if (_persistSaveData)
             _presentationSettings.Load();
         _sound = GetNodeOrNull<OracleSoundEngine>("%SoundEngine") ??
@@ -82,6 +84,7 @@ public partial class GameRoot : Node2D
                 "The game scene is missing its required SoundEngine node.");
         _sound.ApplicationUpdateOwned = true;
         _random = new OracleRandom();
+        if (TryStartTasReplay()) return;
 
         if (_launchOptions.ShowMainMenu)
         {
@@ -110,7 +113,7 @@ public partial class GameRoot : Node2D
 
     public override void _Input(InputEvent @event)
     {
-        if (_gameSelect is not null || _bootLoading is not null || _loadingSavedGame) return;
+        if (_tasReplay is not null || _gameSelect is not null || _bootLoading is not null || _loadingSavedGame) return;
         if (@event is InputEventKey
             {
                 PhysicalKeycode: Key.F5, Pressed: true, Echo: false,
@@ -263,6 +266,11 @@ public partial class GameRoot : Node2D
 
     public override void _Process(double delta)
     {
+        if (_tasReplay is not null)
+        {
+            AdvanceTasReplay();
+            return;
+        }
         if (_bootLoading is not null)
         {
             _sound.AdvancePresentation(delta);
@@ -311,9 +319,15 @@ public partial class GameRoot : Node2D
 
     // file selection and gameplay commit through the same store, including on hosts with isolated saves.
     protected virtual OracleSaveData? LoadFileSlot(int slot) => LoadFileSlot(slot, _selectedGame);
-    internal virtual OracleSaveData? LoadFileSlot(int slot, OracleGame game) => OracleSaveStore.LoadSlot(slot, game);
-    protected virtual SaveResult StoreFileSlot(int slot, OracleSaveData save) => OracleSaveStore.SaveSlot(slot, save);
-    protected virtual void EraseFileSlot(int slot) => OracleSaveStore.EraseSlot(slot, _selectedGame);
+    internal virtual OracleSaveData? LoadFileSlot(int slot, OracleGame game) =>
+        _tasReplay is { } replay ? replay.Load(game, slot) : OracleSaveStore.LoadSlot(slot, game);
+    protected virtual SaveResult StoreFileSlot(int slot, OracleSaveData save) =>
+        _tasReplay is { } replay ? replay.Store(slot, save) : OracleSaveStore.SaveSlot(slot, save);
+    protected virtual void EraseFileSlot(int slot)
+    {
+        if (_tasReplay is { } replay) replay.Erase(_selectedGame, slot);
+        else OracleSaveStore.EraseSlot(slot, _selectedGame);
+    }
 }
 
 internal enum InitialRoomLoadKind

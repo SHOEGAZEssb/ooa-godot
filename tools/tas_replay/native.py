@@ -1,0 +1,254 @@
+#!/usr/bin/env python3
+"""Replay a console-verification GBI input log against a clean Oracle ROM."""
+import argparse
+import ctypes as C
+import gzip
+import hashlib
+import json
+import re
+import sys
+import tempfile
+import zipfile
+from pathlib import Path
+
+WIDTH, HEIGHT = 160, 144
+FRAME_SAMPLES = 35112
+# TiKevin83's console verification replay uses the same fixed GBI timestamp conversion.
+SAMPLES_PER_GBI_TICK = 512
+GBI_OFFSET = 124
+CGB_BOOT_ROM_SIZE, CGB_BOOT_ROM_CRC = 0x900, 0x31672598
+CGB_MODE, GBA_MODE, READ_ONLY_SAVE, NO_BIOS = 1, 2, 16, 32
+WRAM_REGION, WRAM_BYTES = 2, 0x8000
+INTRO_STAGE, INTRO_STATE, LCDC = 0xC2E6, 0xC2E7, 0xFF40
+KEYS_HELD, KEYS_PRESSED, FRAME_COUNTER = 0xC481, 0xC482, 0xCC00
+MAX_MOVIE_BYTES = 32 * 1024 * 1024
+ROM_HASHES = {
+    "ages": {"0b56b78a9e45452e98c33edd111234931f1e034dc097f6f23082eb8db6055474": "cartridge"},
+    "seasons": {
+        "862a51368fb30539279d336b3fe193b43876d2cb15c87a36f5da517804ab3971": "cartridge",
+        "db45c29f56ab7f15d5b41a46dcb4c91976b9ba4707343ef154d5349e7d5d865b": "normalized-build",
+    },
+}
+
+
+def read_movie(path):
+    if zipfile.is_zipfile(path):
+        with zipfile.ZipFile(path) as archive:
+            members = [i for i in archive.infolist() if not i.is_dir() and i.filename.lower().endswith(".txt")]
+            if len(members) != 1 or members[0].file_size > MAX_MOVIE_BYTES:
+                raise ValueError("movie ZIP must contain one bounded .txt input log")
+            content = archive.read(members[0])
+    else:
+        if path.stat().st_size > MAX_MOVIE_BYTES:
+            raise ValueError("movie input log is too large")
+        content = path.read_bytes()
+    events = []
+    previous = -1
+    for line, value in enumerate(content.decode("ascii").splitlines(), 1):
+        if not value.strip():
+            continue
+        if not re.fullmatch(r"[0-9a-fA-F]{8}\s+[0-9a-fA-F]{4}", value.strip()):
+            raise ValueError(f"{path.name}:{line}: expected a GBI timestamp and button mask")
+        timestamp, buttons = (int(field, 16) for field in value.split())
+        sample = timestamp * SAMPLES_PER_GBI_TICK - GBI_OFFSET
+        if sample < 0 or sample <= previous or buttons > 0xFF:
+            raise ValueError(f"{path.name}:{line}: unsupported timestamp ordering or non-GB buttons")
+        previous = sample
+        events.append((sample, buttons))
+    if not events:
+        raise ValueError("empty GBI input log")
+    return events, hashlib.sha256(content).hexdigest()
+
+
+class Gambatte:
+    """Minimal binding to the Gambatte-Speedrun C interface."""
+
+    InputGetter = C.CFUNCTYPE(C.c_uint, C.c_void_p)
+
+    def __init__(self, library, rom, bios):
+        self.lib = C.CDLL(str(library.resolve()))
+        pointer, integer, unsigned = C.c_void_p, C.c_int, C.c_uint
+        self.create = self._bind("create", pointer)
+        self.destroy = self._bind("destroy", None, pointer)
+        self.load = self._bind("loadbuf", integer, pointer, C.c_char_p, unsigned, unsigned)
+        self.load_bios = self._bind("loadbios", integer, pointer, C.c_char_p, unsigned, unsigned)
+        self.set_input = self._bind("setinputgetter", None, pointer, self.InputGetter, pointer)
+        self.memory_area = self._bind("getmemoryarea", integer, pointer, integer, C.POINTER(pointer), C.POINTER(integer))
+        self.read_byte = self._bind("cpuread", C.c_ubyte, pointer, C.c_ushort)
+        self.run = self._bind("runfor", integer, pointer, C.POINTER(unsigned), integer, C.POINTER(unsigned), C.POINTER(unsigned))
+        self.handle = self.create()
+        if not self.handle:
+            raise RuntimeError("could not initialize Gambatte")
+        self.buttons = 0
+        self.poll_masks = set()
+        self.input_callback = self.InputGetter(self._input)
+        self.video = (unsigned * (WIDTH * HEIGHT))()
+        # The core can return a few additional samples to reach an instruction boundary.
+        self.audio = (unsigned * (FRAME_SAMPLES + 2064))()
+        try:
+            if bios is not None and self.load_bios(self.handle, bytes(bios), CGB_BOOT_ROM_SIZE, CGB_BOOT_ROM_CRC):
+                raise ValueError("expected the matching 2304-byte CGB boot ROM (CRC32 31672598)")
+            flags = CGB_MODE | GBA_MODE | READ_ONLY_SAVE
+            if bios is None:
+                flags |= NO_BIOS
+            if self.load(self.handle, rom, len(rom), flags):
+                raise ValueError("Gambatte could not load the clean Oracle ROM")
+            wram, length = pointer(), integer()
+            if not self.memory_area(self.handle, WRAM_REGION, C.byref(wram), C.byref(length)) or length.value != WRAM_BYTES:
+                raise RuntimeError("Gambatte did not expose the expected CGB work RAM")
+            # Matches the published Oracle verification setup, not an in-game patch.
+            C.memset(wram, 0, WRAM_BYTES)
+            self.set_input(self.handle, self.input_callback, None)
+        except BaseException:
+            self.destroy(self.handle)
+            raise
+
+    def _bind(self, name, result, *args):
+        method = getattr(self.lib, f"gambatte_{name}")
+        method.argtypes, method.restype = args, result
+        return method
+
+    def _input(self, _):
+        self.poll_masks.add(self.buttons)
+        return self.buttons
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        self.destroy(self.handle)
+
+    def read(self, address):
+        return self.read_byte(self.handle, address)
+
+    def step(self, limit):
+        actual = C.c_uint(limit)
+        blit = self.run(self.handle, self.video, WIDTH, self.audio, C.byref(actual))
+        if not 0 < actual.value <= len(self.audio) or blit > actual.value or blit < -1:
+            raise RuntimeError(f"invalid core timing: requested {limit}, produced {actual.value}, blit {blit}")
+        return actual.value, blit
+
+    def rgb(self):
+        raw = bytes(self.video)
+        rgb = bytearray(WIDTH * HEIGHT * 3)
+        r, g, b = (2, 1, 0) if sys.byteorder == "little" else (1, 2, 3)
+        rgb[0::3], rgb[1::3], rgb[2::3] = raw[r::4], raw[g::4], raw[b::4]
+        return rgb
+
+
+def capture(core, events, frames, pixels, trace, inputs, group_address=None):
+    cursor = count = event_index = 0
+    native_frame = -1
+    anchor_frame = None
+    previous_sample = None
+    pre_roll_had_input = False
+    max_overshoot = last_held = 0
+    no_poll_frames = multiple_mask_frames = lcd_off_frames = 0
+    while count < frames:
+        # Apply GBI changes on the emulator's sample clock. An event does not force a blit.
+        if event_index == len(events):
+            raise RuntimeError(f"GBI input ended after {count} of {frames} requested frames")
+        event_sample, buttons = events[event_index]
+        if cursor >= event_sample:
+            max_overshoot = max(max_overshoot, cursor - event_sample)
+            core.buttons = buttons
+            event_index += 1
+            continue
+        produced, blit = core.step(min(FRAME_SAMPLES, event_sample - cursor))
+        start = cursor
+        cursor += produced
+        if blit < 0:
+            continue
+        native_frame += 1
+        samples = start + blit
+        raw_held, raw_pressed = core.read(KEYS_HELD), core.read(KEYS_PRESSED)
+        lcdc = core.read(LCDC)
+        intro = core.read(INTRO_STAGE), core.read(INTRO_STATE)
+        masks = sorted(core.poll_masks)
+        core.poll_masks.clear()
+        if anchor_frame is None:
+            if intro != (1, 1) or not lcdc & 0x80:
+                pre_roll_had_input |= bool(raw_held or raw_pressed or any(masks))
+                if native_frame >= 600:
+                    raise RuntimeError("no Capcom boot anchor in the first 601 native frames")
+                continue
+            if pre_roll_had_input:
+                raise RuntimeError("nonzero input before Capcom boot anchor; cannot omit this pre-roll")
+            anchor_frame = native_frame
+
+        # A video frame is not itself a joypad poll. Record both streams so
+        # multi-poll/LCD-off intervals remain visible without synthetic updates.
+        # On an LCD-off interval the game can leave its last edge in WRAM.
+        # Keep the held level but do not replay a stale edge as a fresh press.
+        if masks:
+            last_held = raw_held
+        held, pressed = last_held, raw_pressed if masks else 0
+        no_poll_frames += not masks
+        multiple_mask_frames += len(masks) > 1
+        lcd_off_frames += not lcdc & 0x80
+        row = dict(frame=count, native_frame=native_frame, samples=samples,
+                   sample_delta=None if previous_sample is None else samples - previous_sample,
+                   held=held, pressed=pressed, raw_held=raw_held, raw_pressed=raw_pressed,
+                   lcdc=lcdc, input_sampled=bool(masks), poll_masks=masks,
+                   input_projection_loss=len(masks) > 1,
+                   intro_stage=intro[0], intro_state=intro[1], native_counter=core.read(FRAME_COUNTER))
+        if group_address is not None:
+            row.update(group=core.read(group_address), room=core.read(group_address + 3),
+                       game_state=core.read(0xC2EE),
+                       link_x=core.read(0xD00D), link_y=core.read(0xD00B))
+        if previous_sample is not None and samples <= previous_sample:
+            raise RuntimeError("non-increasing native video timestamps")
+        previous_sample = samples
+        pixels.write(core.rgb())
+        trace.write(json.dumps(row, separators=(",", ":")) + "\n")
+        inputs.write(f"{held}\t{pressed}\n")
+        count += 1
+    return {"frames": count, "native_anchor_frame": anchor_frame, "max_event_delay_samples": max_overshoot,
+            "no_poll_frames": no_poll_frames, "multiple_mask_frames": multiple_mask_frames,
+            "lcd_off_frames": lcd_off_frames}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--game", choices=ROM_HASHES, required=True)
+    parser.add_argument("--core", type=Path, required=True, help="Gambatte-Speedrun shared library")
+    parser.add_argument("--rom", type=Path, required=True, help="locally supplied clean US Oracle ROM")
+    parser.add_argument("--movie", type=Path, required=True, help="GBI .txt input log or its published ZIP")
+    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--frames", type=int, required=True)
+    boot = parser.add_mutually_exclusive_group(required=True)
+    boot.add_argument("--bios", type=Path, help="locally supplied CGB boot ROM")
+    boot.add_argument("--experimental-no-bios", action="store_true", help="diagnostics only; not a console-verified reference")
+    args = parser.parse_args()
+    if args.frames < 1:
+        parser.error("--frames must be positive")
+    try:
+        rom = args.rom.read_bytes()
+        digest = hashlib.sha256(rom).hexdigest()
+        profile = ROM_HASHES[args.game].get(digest)
+        if profile is None:
+            raise ValueError(f"--rom is not a supported clean US {args.game} image")
+        events, movie_digest = read_movie(args.movie)
+        args.out.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(prefix=".native-", dir=args.out) as path:
+            tmp = Path(path)
+            with (Gambatte(args.core, rom, args.bios) as core,
+                  gzip.open(tmp / "native.rgb.gz", "wb", compresslevel=1) as pixels,
+                  (tmp / "native.jsonl").open("w", encoding="ascii", newline="\n") as trace,
+                  (tmp / "inputs.tsv").open("w", encoding="ascii", newline="\n") as inputs):
+                result = capture(core, events, args.frames, pixels, trace, inputs,
+                                 group_address=0xCC2D if args.game == "ages" else 0xCC49)
+            result.update(game=args.game, boot="experimental-no-bios" if args.bios is None else "cgb-bios",
+                          rom_profile=profile, rom_sha256=digest, movie_sha256=movie_digest,
+                          core_sha256=hashlib.sha256(args.core.read_bytes()).hexdigest(),
+                          samples_per_frame=FRAME_SAMPLES, sample_rate=2097152, movie_events=len(events))
+            (tmp / "native.meta.json").write_text(json.dumps(result, indent=2) + "\n", encoding="ascii")
+            for name in ("native.rgb.gz", "native.jsonl", "inputs.tsv", "native.meta.json"):
+                (tmp / name).replace(args.out / name)
+        print(json.dumps(result))
+    except (AttributeError, OSError, ValueError, RuntimeError, zipfile.BadZipFile) as exc:
+        parser.exit(2, f"native replay: {exc}\n")
+
+
+if __name__ == "__main__":
+    main()

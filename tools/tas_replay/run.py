@@ -1,0 +1,78 @@
+#!/usr/bin/env python3
+"""Capture one console-verified movie, replay it in Godot, and compare the frames."""
+import argparse
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+TOOLS = Path(__file__).resolve().parent
+PROJECT = TOOLS.parents[1]
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--game", choices=("ages", "seasons"), required=True)
+    parser.add_argument("--rom", type=Path, required=True)
+    parser.add_argument("--movie", type=Path, required=True)
+    parser.add_argument("--core", type=Path, required=True)
+    bios = parser.add_mutually_exclusive_group(required=True)
+    bios.add_argument("--bios", type=Path)
+    bios.add_argument("--experimental-no-bios", action="store_true")
+    parser.add_argument("--godot", required=True, help="Godot .NET executable")
+    parser.add_argument("--frames", type=int, default=1800)
+    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--clock", choices=("video", "polled"), default="video",
+                        help="video is strict; polled is a diagnostic that holds the clone on unpolled frames")
+    parser.add_argument("--xvfb", action="store_true", help="Render on a virtual X11 display")
+    args = parser.parse_args()
+    if args.frames < 1:
+        parser.error("--frames must be positive")
+    out = args.out.resolve()
+    try:
+        out.mkdir(parents=True, exist_ok=False)
+        native = out / "native"
+        clone = out / "clone"
+        profile = (["--bios", str(args.bios.resolve())] if args.bios else ["--experimental-no-bios"])
+        subprocess.run([sys.executable, str(TOOLS / "native.py"),
+                        "--game", args.game, "--rom", str(args.rom.resolve()),
+                        "--movie", str(args.movie.resolve()), "--core", str(args.core.resolve()),
+                        "--out", str(native), "--frames", str(args.frames), *profile], check=True)
+
+        inputs = native / "inputs.tsv"
+        if args.clock == "polled":
+            inputs = out / "polled-inputs.tsv"
+            with (native / "native.jsonl").open(encoding="utf-8") as trace, inputs.open("w", encoding="ascii") as output:
+                for line in trace:
+                    row = json.loads(line)
+                    advance = row["frame"] == 0 or row["input_sampled"]
+                    output.write(f"{row['held']}\t{row['pressed']}\t{int(advance)}\n")
+
+        # The opt-in capture also uses in-memory save slots. Isolating user://
+        # keeps user settings, debug saves and imported content out of the run.
+        with tempfile.TemporaryDirectory(prefix="ooa-tas-user-") as home:
+            env = dict(os.environ, XDG_DATA_HOME=home, XDG_CONFIG_HOME=home, XDG_CACHE_HOME=home,
+                       APPDATA=home, LOCALAPPDATA=home)
+            godot = (["xvfb-run", "-a"] if args.xvfb else []) + [
+                args.godot, "--path", str(PROJECT), "--rendering-method", "gl_compatibility",
+                "--resolution", "160x144", "--disable-vsync", "--audio-driver", "Dummy",
+                "--", f"--game={args.game}", f"--tas-input={inputs}",
+                f"--tas-output={clone}"]
+            with (out / "godot.log").open("w", encoding="utf-8") as log:
+                result = subprocess.run(godot, env=env, stdout=log, stderr=subprocess.STDOUT,
+                                        timeout=max(120, args.frames // 8))
+        if result.returncode:
+            print(f"Godot stopped before completion; see {out / 'godot.log'}.", file=sys.stderr)
+        if not (clone / "clone.jsonl").is_file():
+            raise ValueError(f"Godot did not create a capture; see {out / 'godot.log'}")
+        compared = subprocess.run([sys.executable, str(TOOLS / "compare.py"), str(native), str(clone),
+                                  str(out / "diff")])
+        return 2 if result.returncode else compared.returncode
+    except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
+        parser.exit(2, f"TAS run did not complete: {error}. See {out / 'godot.log'} if created.\n")
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
