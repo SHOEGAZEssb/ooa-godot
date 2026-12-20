@@ -2407,11 +2407,8 @@ public sealed partial class RoomEntityManager : IDisposable
 		// the placed object stream allocates before native state zero creates
 		// $ce:$80 children. Retain each child allocation after that stream.
 		foreach (var scrub in _activeEntities.OfType<BusinessScrubRoomEntity>().ToArray())
-		{
-			if (!InteractionSlotAvailable)
-				throw new NotSupportedException("businessScrub.s:$ce:$80 has no free native interaction slot after the placed object stream.");
-			AddEntity(scrub.AllocateBushSlot());
-		}
+			if (scrub is not INativeInteractionRoomEntity { NativeInitializationPending: true })
+				scrub.AllocateBushSlot(this);
 		// initializeRoom returns to checkPlayRoomMusic before object state zero.
 		// Native cutscene callers retain their explicit music handoff.
 		if (notifyEntry) RoomInitialized?.Invoke(group, room);

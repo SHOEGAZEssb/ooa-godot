@@ -95,7 +95,8 @@ internal sealed class SeasonsTalkNpcDatabase
     internal NpcCharacter Create(NativeObjectInstruction source, OracleRoomData room, Color[,] palettes, NpcCharacter? presenter=null,
         int facingAnimationOffset = 0)
     {
-        int graphicsSubid = source.Id == SeasonsInteractionId.CompanionScripts ? 1 :
+        int graphicsSubid = source.Id == SeasonsInteractionId.CompanionScripts ?
+            (source.SubId == SeasonsCompanionInteraction.MtCuccoMoosh ? 0 : 1) :
             source.Id == 0x3e ? source.SubId >> 4 : source.Id == 0x3b ? source.SubId & 15 : source.SubId & 0x7f;
         int last = _visuals.Keys.Where(key => key.Id == source.Id).Max(key => key.Subid);
         bool faces = UsesMiscNpcHandler(source.Id) ? (source.SubId & 0x80) == 0 :

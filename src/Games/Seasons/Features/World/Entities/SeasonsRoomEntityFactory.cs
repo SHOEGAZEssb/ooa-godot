@@ -42,6 +42,8 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
         var data = _businessScrubs ??= new(AssetRoot);
         var actor = data.CreateActor(source, room);
         SeasonsNpcPresentation.ApplySpritePalettes(actor, session.World.SpritePalettes);
+        if (source.SubId == MtCuccoBusinessScrub.Shield)
+            return new MtCuccoBusinessScrub(actor, data, room, session);
         return new BusinessScrubRoomEntity(actor, data, room, owner.AnimationTick(), owner.OnRoomTileChanged,
             session.Inventory.ShieldLevel);
     }
@@ -254,14 +256,24 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
             owner.OnRoomEntityDialogueRequested);
     }
 
-    private const int RickyPreset = 1, SunkenCityPreset = 4;
+    private const int RickyPreset = 1, SunkenCityPreset = 4, MtCuccoPreset = 5;
     private IRoomEntity CreateAnimalPreset(NativeObjectInstruction source, OracleRoomData room) =>
         new CompanionPresetSpawnerRoomEntity(source.Id, source.SubId, () =>
         {
             if (!owner.SpecialObjectSlotAvailable) return;
             const int secondEssence = 2, thirdEssence = 4, presetSize = 4;
             int essences = session.Save.ReadField("wEssencesObtained");
-            if (source.SubId == SunkenCityPreset)
+            if (source.SubId == MtCuccoPreset)
+            {
+                int flags = session.Save.ReadField("wMooshState");
+                if ((essences & MtCuccoBusinessScrub.FourthEssence) != 0)
+                {
+                    session.Save.WriteField("wMooshState", (byte)(flags | SeasonsCompanionInteraction.HasLeft));
+                    return;
+                }
+                if ((flags & SeasonsCompanionInteraction.HasLeft) != 0) return;
+            }
+            else if (source.SubId == SunkenCityPreset)
             {
                 int flags = session.Save.ReadField("wDimitriState");
                 if ((essences & thirdEssence) == 0 || (flags & SeasonsCompanionInteraction.RestHouseVisited) == 0 ||
@@ -461,7 +473,9 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
             static (factory, row, room) => new SeasonsPortalSpawnerRoomEntity(factory.Session, factory.TalkNpcs, row, room),
         { Id: SeasonsInteractionId.BlainoScript, SubId: 0 } =>
             static (factory, row, room) => new SeasonsBoxingRoomEntity(factory.Session, factory.TalkNpcs, row, room),
-        { Id: SeasonsInteractionId.CompanionSpawner, SubId: RickyPreset or SunkenCityPreset } =>
+        { Id: InteractionId.BusinessScrub, SubId: MtCuccoBusinessScrub.Shield } =>
+            static (factory, row, room) => factory.CreateBusinessScrub(row, room),
+        { Id: SeasonsInteractionId.CompanionSpawner, SubId: RickyPreset or SunkenCityPreset or MtCuccoPreset } =>
             static (factory, row, room) => factory.CreateAnimalPreset(row, room),
         { Id: SeasonsInteractionId.CompanionSpawner, SubId: 6 } =>
             static (factory, row, _) => new CompanionPresetSpawnerRoomEntity(row.Id, row.SubId, () =>
@@ -472,7 +486,8 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
             }),
         { Id: SeasonsInteractionId.CompanionScripts, SubId: SeasonsCompanionInteraction.RickyFarewell or
             SeasonsCompanionInteraction.SunkenCityEntrance or SeasonsCompanionInteraction.RickyGloves or
-            SeasonsCompanionInteraction.DimitriRescue or SeasonsCompanionInteraction.MoblinRestHouse or
+            SeasonsCompanionInteraction.DimitriRescue or SeasonsCompanionInteraction.MtCuccoMoosh or
+            SeasonsCompanionInteraction.MoblinRestHouse or
             SeasonsCompanionInteraction.DimitriBoundary } =>
             static (factory, row, room) => new SeasonsCompanionInteraction(factory.Session, factory.TalkNpcs, row, room),
         { Id: SeasonsInteractionId.SunkenCityBullies, SubId: >= 0 and <= 2 } =>

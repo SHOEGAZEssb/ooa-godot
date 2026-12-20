@@ -1,10 +1,13 @@
 namespace Oracles;
 
-// companionScripts.s: North Horon and Sunken City.
+// companionScripts.s: North Horon, Sunken City and Mt. Cucco.
 internal sealed class SeasonsCompanionInteraction : NativeNpcRoomEntity
 {
     internal const int RickyFarewell = 0, SunkenCityEntrance = 2, RickyGloves = 3, DimitriRescue = 5,
-        MoblinRestHouse = 7, DimitriBoundary = 8;
+        MtCuccoMoosh = 6, MoblinRestHouse = 7, DimitriBoundary = 8;
+    internal const int FedMoosh = 0x80;
+    private const int HasBanana = 0x78, TossStarted = 0x7a;
+    private const int RunningScript = 1, TossingBanana = 2;
     internal const int BombsGiven = 0x08, PatrolStarted = 0x10, RestHouseVisited = 0x20, DimitriTutorial = 0x80;
     internal const int TalkedBefore = 0x10, HasLeft = 0x40, GlovesReturned = 0x80;
     private readonly SeasonsGameplaySession _session;
@@ -26,6 +29,18 @@ internal sealed class SeasonsCompanionInteraction : NativeNpcRoomEntity
     protected override bool InitializeNpc(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
     {
         if (DeleteOnDeath()) return false;
+        if (Npc.Record.SubId == MtCuccoMoosh)
+        {
+            if ((_session.Save.ReadField("wMooshState") & FedMoosh) != 0) Delete();
+            else
+            {
+                // $71:$06 samples the treasure only on entry, even on the repeat dialogue path.
+                Npc.SetStatePosition(new(0x2c, 0x1c));
+                WriteByte(HasBanana, _session.Save.HasTreasure(TreasureId.SpringBanana) ? 1 : 0);
+                Script = new SeasonsCompanionScriptHost(this, _session, _data);
+            }
+            return false;
+        }
         if (Npc.Record.SubId == MoblinRestHouse)
         {
             _session.Save.WriteField("wDimitriState", (byte)(_session.Save.ReadField("wDimitriState") | RestHouseVisited));
@@ -100,6 +115,27 @@ internal sealed class SeasonsCompanionInteraction : NativeNpcRoomEntity
     protected override bool UpdateNativeNpc(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
     {
         if (DeleteOnDeath()) return true;
+        if (Npc.Record.SubId == MtCuccoMoosh)
+        {
+            if (ReadByte(0x44) == TossingBanana)
+            {
+                TossBanana();
+                return true;
+            }
+            var memory = _session.Memory;
+            if (CompanionRuntimeState.ReadScriptButton(memory) != 0 && ReadByte(HasBanana) != 0 && ReadByte(TossStarted) == 0)
+            {
+                WriteByte(TossStarted, 1);
+                memory.SetField("wMenuDisabled", 1);
+                Npc.SetStatePosition(frame.Player.Position);
+                WriteByte(0x4f, frame.Player.ObjectZHigh);
+                WriteByte(0x49, OracleObjectMovement.Shared.RelativeAngle(Npc.Position, CompanionRuntimeState.Read(memory).Position));
+                const byte down = 2, faceDownAnimation = 3;
+                memory.SetWramByte(0xd108, down);
+                memory.SetWramByte(0xd13f, faceDownAnimation);
+            }
+            return false;
+        }
         if (Npc.Record.SubId == DimitriBoundary)
         {
             const int scrolling = 0x0e, westEdgeX = 0x10, topY = 0x30, bottomY = 0x50, warning = 0x211e;
@@ -140,6 +176,33 @@ internal sealed class SeasonsCompanionInteraction : NativeNpcRoomEntity
                 break;
         }
         return false;
+    }
+
+    private void TossBanana()
+    {
+        const int visible = 0x80, initialSpeedZ = -0x140, gravity = 0x40, groundedUpdates = 0x10;
+        if ((ReadByte(0x5a) & visible) == 0)
+        {
+            WriteByte(0x50, ObjectSpeed.Speed140);
+            SetSpeedZ(initialSpeedZ);
+            WriteByte(0x5a, visible);
+            Npc.SetFixedDrawPriority(ObjectDrawPriority.FixedHighPriorityZIndex);
+            Npc.SetScriptVisible(true);
+            WriteByte(0x46, groundedUpdates);
+        }
+        if (_session.Entities.TextActiveSource()) return;
+        if (!AdvanceScriptedJump(gravity))
+        {
+            Move(ReadByte(0x50), ReadByte(0x49));
+            return;
+        }
+        // the landing update counts toward the wait. The script resumes on the next visit.
+        WriteByte(0x46, ReadByte(0x46) - 1);
+        if (ReadByte(0x46) != 0) return;
+        WriteByte(0x44, RunningScript);
+        _session.Inventory.LoseTreasure(TreasureId.SpringBanana);
+        WriteByte(0x5a, ReadByte(0x5a) & ~visible);
+        Npc.SetScriptVisible(false);
     }
 
     protected override void AdvanceNpc(RoomEntityFrame frame) { }

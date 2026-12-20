@@ -21,7 +21,7 @@ internal sealed class SeasonsMooshScriptedCompanionRoomEntity(NpcCharacter npc, 
             Memory.SetWramByte(0xd126, 6); Memory.SetWramByte(0xd127, 6);
             Memory.SetWramByte(0xd108, 2); Memory.SetWramByte(0xd109, 2); Npc.SetActive(true);
             int flags = save.ReadField("wMooshState");
-            if ((flags & 0x80) != 0 || save.ReadField("wAnimalCompanion") == 0x0d &&
+            if ((flags & SeasonsCompanionInteraction.FedMoosh) != 0 || save.ReadField("wAnimalCompanion") == SpecialObjectId.Moosh &&
                 ((flags & 0x20) != 0 ? Room.Id != 0x2f : Room.Id != 0x90))
             {
                 SetAnimation(3 + Memory.ReadWramByte(0xd138)); SetVisible(0xc1);
@@ -49,7 +49,7 @@ internal sealed class SeasonsMooshScriptedCompanionRoomEntity(NpcCharacter npc, 
             case 1:
             case 7:
                 UpdateAsNpc(frame.Player);
-                if ((save.ReadField("wMooshState") & 0x80) != 0)
+                if ((save.ReadField("wMooshState") & SeasonsCompanionInteraction.FedMoosh) != 0)
                 {
                     if (ForceMount(frame.Player)) return;
                 }

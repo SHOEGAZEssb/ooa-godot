@@ -86,6 +86,7 @@ internal static partial class NativeIndexCompiler
                         2 => "companionScript_subid02@func_6d72",
                         3 => "companionScript_subid03@state2",
                         5 => "companionScript_subid07",
+                        6 => "companionScript_subid06@state1",
                         _ => throw new InvalidDataException($"Unknown companion script $71:${variant:x2}.")
                     }) - 5,
                     0x3b => At(state == 0 ? "interactionCode3b@biggoronColdNotHealed" : "interactionCode3b@biggoronColdHealed") + 2 * variant,

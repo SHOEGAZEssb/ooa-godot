@@ -21,6 +21,7 @@ internal sealed class SeasonsCompanionScriptHost(SeasonsCompanionInteraction own
     {
         switch (binding)
         {
+            case "wMooshState": Session.Save.WriteField(binding, checked((byte)value)); break;
             case "$d13d": CompanionRuntimeState.WriteScriptButton(Session.Memory, value); break;
             case "$d126": Session.Memory.SetWramByte(0xd126, checked((byte)value)); break;
             case "$d127": Session.Memory.SetWramByte(0xd127, checked((byte)value)); break;
@@ -52,6 +53,8 @@ internal sealed class SeasonsCompanionScriptHost(SeasonsCompanionInteraction own
             WriteMemory("$d103", 6);
             WriteMemory("$d13f", 3);
         }
+        else if (handler == "asm15 scriptHelp.seasonsFunc_15_5ede")
+            Owner.WriteByte(0x7b, Session.Inventory.AnimalCompanion == SpecialObjectId.Moosh ? 1 : 0);
         else base.RunNativeHandler(handler);
     }
 

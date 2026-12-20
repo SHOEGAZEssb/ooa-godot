@@ -2,29 +2,40 @@
 namespace Oracles;
 
 /// <summary>
-/// Native INTERAC_BUSINESS_SCRUB $ce:$00/$03 and its $ce:$80 mimicked-bush child.
+/// Native INTERAC_BUSINESS_SCRUB $ce and its $ce:$80 mimicked-bush child.
 /// The scrub emerges at strict Manhattan distance $20 and remains an
 /// always-updating interaction while gameplay text is active.
 /// </summary>
-internal sealed class BusinessScrubRoomEntity
+internal class BusinessScrubRoomEntity
     : IRoomEntity, IFixedRoomEntity, ITalkTarget, IOrdinaryNpcEntity,
         IUpdatesDuringDialogueRoomEntity
 {
     public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly BusinessScrubDatabase _database;
     private readonly NpcCharacter _npc;
-    private readonly Sprite2D _bush;
+    private Sprite2D? _bush;
     private Vector2 _transitionDrawOffset;
     private bool _linkWasNear;
 
     public NpcCharacter Npc => _npc;
     internal BusinessScrubDatabase Data => _database;
     public Node2D Node => _npc;
-    internal BusinessScrubOffer Offer { get; }
+    internal BusinessScrubOffer Offer { get; private set; }
     internal bool Talking { get; set; }
     internal BusinessScrubBushRoomEntity? BushSlot { get; private set; }
-    internal BusinessScrubBushRoomEntity AllocateBushSlot() =>
-        BushSlot = BushSlot is null ? new(this) : throw new InvalidOperationException("businessScrub.s:$ce:$80 child was allocated twice.");
+    internal void AllocateBushSlot(RoomEntityManager owner)
+    {
+        if (BushSlot != null) throw new InvalidOperationException("businessScrub.s:$ce:$80 child was allocated twice.");
+        if (!owner.InteractionSlotAvailable)
+            throw new NotSupportedException("businessScrub.s:$ce:$80 has no free native interaction slot after the placed object stream.");
+        owner.AddEntity(BushSlot = new(this));
+    }
+
+    protected BusinessScrubRoomEntity(NpcCharacter npc, BusinessScrubDatabase database)
+    {
+        _npc = RequireBusinessScrub(npc, database);
+        _database = database;
+    }
 
     public BusinessScrubRoomEntity(
         NpcCharacter npc,
@@ -32,10 +43,13 @@ internal sealed class BusinessScrubRoomEntity
         OracleRoomData room,
         long animationTick,
         Action roomTileChanged,
-        int shieldLevel = 0)
+        int shieldLevel = 0) : this(npc, database) =>
+        Initialize(room, animationTick, roomTileChanged, shieldLevel);
+
+    protected void Initialize(OracleRoomData room, long animationTick, Action roomTileChanged, int shieldLevel)
     {
-        _npc = RequireBusinessScrub(npc, database);
-        _database = database;
+        var npc = _npc;
+        var database = _database;
         Offer = database.OfferFor(npc.Record.SubId, shieldLevel);
 
         Texture2D bushTexture = room.BuildMimickedMetatileTexture(
@@ -80,7 +94,7 @@ internal sealed class BusinessScrubRoomEntity
         UpdateBushPosition();
     }
 
-    public void UpdateFrame(
+    public virtual void UpdateFrame(
         RoomEntityFrame frame,
         ICollection<RoomEntitySpawn> spawns)
     {
@@ -118,6 +132,7 @@ internal sealed class BusinessScrubRoomEntity
 
     internal void UpdateBushPosition()
     {
+        if (_bush is null) return;
         _bush.Visible = _npc.Visible;
         _bush.Position = _transitionDrawOffset + new Vector2(
             0,

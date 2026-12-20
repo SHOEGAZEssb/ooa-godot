@@ -188,6 +188,7 @@ use scripts:companionScript_RickyLeavingYouInSpoolSwamp node=4095
 use scripts:companionScript_mooshEnteringSunkenCity node=4157
   at 5 handler=mask:${w}:@hex3
   at 17 handler=@instruction
+use scripts:companionScript_mooshInMtCucco
 use scripts:dancecLeaderScript_promptToStartDancing node=3474
 use scripts2:danceLeaderScript_moveIntoPosition as=dancecLeaderScript_promptToStartDancing node=6978
 use scripts:danceLeaderScript_boomerang node=3492

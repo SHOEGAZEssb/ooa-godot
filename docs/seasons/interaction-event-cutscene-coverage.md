@@ -14,7 +14,7 @@
 | Inventory | R | P | M | D | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Interaction IDs `$00-$e7` | 72 | 78 | 75 | 7 | 232 |
-| Expanded placed interaction contexts | 487 | 4 | 544 | 0 | 1035 |
+| Expanded placed interaction contexts | 490 | 4 | 541 | 0 | 1035 |
 
 | Source placement inventory | Count |
 | --- | ---: |
@@ -126,7 +126,7 @@
 | `$5c` | [lavaSoupSubrosian](../../external/oracles-disasm/object_code/seasons/interactions/lavaSoupSubrosian.s) | `$00` | — | — | 0 | M | — |
 | `$5d` | [tradeItem](../../external/oracles-disasm/object_code/seasons/interactions/tradeItem.s) | — | — | `$06-$08` | 3 | P | Fish `$06` only |
 | `$5e` | [quicksand](../../external/oracles-disasm/object_code/seasons/interactions/quicksand.s) | `$00-$05` | — | — | 1 | M | — |
-| `$5f` | [companionSpawner](../../external/oracles-disasm/object_code/common/interactions/companionSpawner.s) | `$01-$06` | — | — | 1 | P | North Horon Ricky preset `$01`, Sunken City Dimitri preset `$04`, departure flag `$06`, and flute caller `$80` for all three companions |
+| `$5f` | [companionSpawner](../../external/oracles-disasm/object_code/common/interactions/companionSpawner.s) | `$01-$06` | — | — | 1 | P | North Horon Ricky preset `$01`, Sunken City Dimitri preset `$04`, Mt. Cucco Moosh preset `$05`, departure flag `$06`, and flute caller `$80` for all three companions |
 | `$60` | [treasure](../../external/oracles-disasm/object_code/common/interactions/treasure.s) | — | — | — | 17 | P | Dynamically created treasure; placed and other native sources incomplete |
 | `$61` | `interactionDelete` | — | — | — | 0 | D | — |
 | `$62` | [unicornsCave4ChestPuzzle](../../external/oracles-disasm/object_code/seasons/interactions/unicornsCave4ChestPuzzle.s) | `$00` | — | — | 1 | M | — |
@@ -144,7 +144,7 @@
 | `$6e` | [stealingFeather](../../external/oracles-disasm/object_code/seasons/interactions/stealingFeather.s) | `$01-$02` | — | — | 1 | M | — |
 | `$6f` | [bombFlower](../../external/oracles-disasm/object_code/common/interactions/bombFlower.s) | `$00` | — | `$01` | 1 | R | Bomb Flower pickup `$00` and temple delivery `$01` |
 | `$70` | [holly](../../external/oracles-disasm/object_code/seasons/interactions/holly.s) | `$00-$01` | — | — | 0 | R | Shovel gift, return dialogue, walkway snow |
-| `$71` | [companionScripts](../../external/oracles-disasm/object_code/seasons/interactions/companionScripts.s) | `$00-$09` | — | — | 0 | P | Ricky’s farewell `$00`, glove conversation and mount `$03`, Sunken City departures `$02`, Dimitri rescue `$05`, Moblin rest house `$07` and temporary Dimitri boundary `$08` |
+| `$71` | [companionScripts](../../external/oracles-disasm/object_code/seasons/interactions/companionScripts.s) | `$00-$09` | — | — | 0 | P | Ricky’s farewell `$00`, glove conversation and mount `$03`, Sunken City departures `$02`, Dimitri rescue `$05`, Mt. Cucco banana exchange and mount `$06`, Moblin rest house `$07` and temporary Dimitri boundary `$08` |
 | `$72` | [blaino](../../external/oracles-disasm/object_code/seasons/interactions/blaino.s) | — | `$01` | — | 1 | P | Boxing stand-in `$00`; cutscene `$01` missing |
 | `$73` | [animalMoblinBullies](../../external/oracles-disasm/object_code/seasons/interactions/animalMoblinBullies.s) | `$00-$02` | — | `$03-$05` | 3 | M | — |
 | `$74` | [74](../../external/oracles-disasm/object_code/seasons/interactions/74.s) | `$02, $04, $07, $0c` | `$00-$01, $03, $05-$06, $08-$09` | — | 1 | P | Moblin’s Keep flag `$0c` implemented. Pirate ship variants `$00-$0b` missing. |
@@ -237,7 +237,7 @@
 | `$cb` | [linkedGameGhini](../../external/oracles-disasm/object_code/seasons/interactions/linkedGameGhini.s) | `$00, $03` | — | — | 1 | M | — |
 | `$cc` | [goldenCaveSubrosian](../../external/oracles-disasm/object_code/seasons/interactions/goldenCaveSubrosian.s) | `$00` | — | — | 0 | M | — |
 | `$cd` | [linkedMasterDiver](../../external/oracles-disasm/object_code/seasons/interactions/linkedMasterDiver.s) | `$00-$02` | — | — | 0 | P | House `$00` handles the secret, stairs and reward. Cave timer `$01` and fake Star Ore `$02` remain unsupported. |
-| `$ce` | [businessScrub](../../external/oracles-disasm/object_code/common/interactions/businessScrub.s) | `$00, $03, $06, $09-$0a` | — | — | 1 | P | Dungeon bomb merchant `$09` |
+| `$ce` | [businessScrub](../../external/oracles-disasm/object_code/common/interactions/businessScrub.s) | `$00, $03, $06, $09-$0a` | — | — | 1 | P | Mt. Cucco shield merchant `$06` and dungeon bomb merchant `$09` |
 | `$cf` | [cf](../../external/oracles-disasm/object_code/common/interactions/cf.s) | — | — | — | 1 | M | — |
 | `$d0` | [companionTutorial](../../external/oracles-disasm/object_code/common/interactions/companionTutorial.s) | `$00-$06` | — | — | 0 | P | Ricky’s hole and cliff tutorials `$00-$01`, Dimitri’s waterfall tutorial `$03` and Moosh’s stomp tutorial `$05`. Missing `$02`, `$04` and `$06`. |
 | `$d1` | [gameCompleteDialog](../../external/oracles-disasm/object_code/common/interactions/gameCompleteDialog.s) | — | — | — | 1 | M | — |
@@ -293,7 +293,7 @@
 | `0:2b` | [R] `$9c:$00/v$00` springBloomFlower |
 | `0:2d` | [R] `$6b:$0a/v$00` miscellaneous1 |
 | `0:2e` | [R] `$1f:$02/v$00` specialWarp<br>[R] `$1f:$03/v$00` specialWarp |
-| `0:2f` | [M] `$ce:$06/v$00` businessScrub<br>[M] `$5f:$05/v$00` companionSpawner<br>[M] `$71:$06/v$00` companionScripts |
+| `0:2f` | [R] `$ce:$06/v$00` businessScrub<br>[R] `$5f:$05/v$00` companionSpawner<br>[R] `$71:$06/v$00` companionScripts |
 | `0:30` | [M] `$6b:$08/v$00` miscellaneous1 |
 | `0:33` | [M] `$6b:$1e/v$00` miscellaneous1 |
 | `0:38` | [R] `$b6:$02/v$00` gashaSpot |
@@ -842,6 +842,7 @@
 | `$0:$1d`, `$0:$3d`, `$0:$4d`, `$4:$f4` and `$4:$f5` | `ValidateSeasonsUnderwaterPassagesRom` stages Flippers and water positions, then compares dive input, slot deletion, all five warp bytes, the fade and swimming in group `$7`. At `$7:$e1` it compares the upward exit timing and checks that the port reloads `$0:$4d` with the entrance armed. The unbound `$22:$03` in `$1d` shifts the port’s dive slot. Destination enemies `$2c` remain unbound. |
 | `$0:$2a` and `$0:$c2` | `ValidateSeasonsMooshStompTutorialRom` stages mounted Moosh and compares marker deletion, `TX_2217` glyphs and voice, charged stomp completion and repeat entry against the ROM. It checks refusal on foot and with mounted Ricky in `$2a`. The unbound `$d0:$02` shifts the port’s marker slot in `$c2`. |
 | `$0:$2e` and `$0:$5a` | `ValidateWaterfallWarpsRom` stages mounted Dimitri and compares all three entrances, fades, cave exits and the forced scroll to `$0:$3e`. It checks on-foot refusal against both ROMs and stages a waterfall tile in Ages for the forced scroll. |
+| `$0:$2f` | `ValidateSeasonsMtCuccoRom` stages story flags, inventory, Link’s approach and textbox closure. It compares the first scroll and normal updates from `$2e`, repeat dialogue, banana pixels and flight, both mounts, mounted re-entry, the merchant’s bush and shield prices against Seasons. `ValidateBusinessScrubSalesRom` checks the 50-rupee shield purchase and compares shared sales against both ROMs. |
 | `$5:$bc` | `ValidateMasterDiverPuzzleRom` stages floor approaches for statue pushes and compares sword probes against both ROMs. Seasons covers incomplete spins, four distinct hits, clinks, puff allocation and refusal, control release and re-entry with the reward flag clear or staged. The stair write notifies the room once on acceptance and never when the tile queue is full. |
 | `$0:$4b` | `ValidateSharedMoblinFlagRom` compares flag pixels, timing, priority and the destruction check against both ROMs. Seasons also covers palette header `$57` and scrolling between `$4b` and `$4c`. |
 | `$0:$4e` and `$0:$4f` | `ValidateSeasonsWaterfallTutorialRom` stages mounted Dimitri below each waterfall and compares `TX_2122`, the voice cue, upward movement, completion and repeat entry against the ROM. It stages companion slot values in `$4f` for the water and identity checks. |

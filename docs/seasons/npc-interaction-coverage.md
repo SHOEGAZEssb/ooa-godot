@@ -4,10 +4,10 @@
 
 | Status | Records | Meaning |
 | --- | --- | --- |
-| **I** | 243 | Implemented for this record with a traced production path and named regression. |
+| **I** | 244 | Implemented for this record with a traced production path and named regression. |
 | **P** | 2 | Partial; a native branch, dependency or verification is missing. |
 | **D** | 0 | Deliberately suppressed in production. |
-| **M** | 69 | No production route for this placement. |
+| **M** | 68 | No production route for this placement. |
 | **Total** | **314** | 150 rooms and 273 unique ID/subid keys |
 
 ## Implementation classifications
@@ -15,10 +15,10 @@
 | Classification | Positioned/state-derived rows | Family variants | Total |
 | --- | ---: | ---: | ---: |
 | Ordinary NPC adapter | 36 | 0 | 36 |
-| Specialized native interaction | 198 | 72 | 270 |
+| Specialized native interaction | 199 | 72 | 271 |
 | Event-owned actor | 11 | 0 | 11 |
 | Deliberately unsupported | 0 | 0 | 0 |
-| No production owner | 69 | 0 | 69 |
+| No production owner | 68 | 0 | 68 |
 | **Total** | **314** | **72** | **386** |
 
 ## Bipin and Blossom family variants
@@ -35,7 +35,7 @@
 | `0:08` | [M] `$52:$00/v$00` biggoron |
 | `0:0c` | [I] `$8c:$00/v$00` flyingRooster (`ValidateSeasonsFlyingRoosterRom`) |
 | `0:1f` | [I] `$8c:$01/v$00` flyingRooster (`ValidateSeasonsFlyingRoosterRom`) |
-| `0:2f` | [M] `$ce:$06/v$00` businessScrub |
+| `0:2f` | [I] `$ce:$06/v$00` businessScrub |
 | `0:4d` | [I] `$36:$81/v$00` miscNpcs (ordinary)<br>[I] `$36:$82/v$00` miscNpcs (ordinary)<br>[I] `$36:$84/v$00` miscNpcs (ordinary) |
 | `0:5b` | [M] `$db:$00/v$00` linkedSecredGivers |
 | `0:5d` | [I] `$36:$80/v$00` miscNpcs (ordinary)<br>[I] `$36:$83/v$00` miscNpcs (ordinary)<br>[I] `$8b:$01/v$00` sunkenCityNpcs<br>[I] `$8b:$02/v$00` sunkenCityNpcs<br>[I] `$8b:$03/v$00` sunkenCityNpcs<br>[I] `$8b:$04/v$00` sunkenCityNpcs<br>[I] `$2e:$00/v$00` fickleGirl<br>[I] `$2e:$01/v$00` fickleGirl<br>[I] `$2e:$04/v$00` fickleGirl |

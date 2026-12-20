@@ -292,7 +292,7 @@ internal static partial class NativeIndexCompiler
             ActorSet(0x6c, "spr_subrosian_2", 1);
             ActorSet(0x6f, 1);
             ActorSet(0x70, 1);
-            ActorSet(0x71, [0x01]);
+            ActorSet(0x71, [0x00, 0x01]);
             ActorSet(0x72, 1);
             ActorSet(0x76, 3);
             ActorSet(0x80, 1);
