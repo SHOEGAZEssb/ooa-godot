@@ -2,6 +2,115 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void ValidateBusinessScrubBushAllocationRom()
+    {
+        InitializeCompletedIntroRoom(0, 0x60);
+        var seasons = StartSeasonsAfterImpa(false);
+        try
+        {
+            seasons._saveData.WriteField("wEssencesObtained", 15);
+            seasons._saveData.WriteField("wMooshState", 0x80);
+            foreach (bool full in new[] { true, false })
+            {
+                Replay(this, OracleGame.Ages, full);
+                Replay(seasons, OracleGame.Seasons, full);
+            }
+        }
+        finally { seasons.Free(); }
+
+        void Replay(GameRoot root, OracleGame game, bool full)
+        {
+            bool ages = game == OracleGame.Ages;
+            string at = $"{game} INTERAC $ce:$80 full={full}";
+            var entities = root._entities;
+            var app = new ApplicationValidationFixture(root);
+            var start = ages ? new Vector2(24, 68) : new Vector2(56, 74);
+            // Ages places only the merchant. Seasons reserves two later slots for $5f and $71.
+            int parent = (ages ? 15 : 13) - (full ? 0 : 1);
+            int page = 0xd000 + parent * 256;
+            int[] aliases = [0xc040, 0xc041, 0xc058, 0xc04b, 0xc04d, 0xc04f];
+            var writes = new List<(int Address, byte Value)>();
+            BraceletRom rom = null!;
+            void Stage(int group, OracleRoomData room)
+            {
+                rom = new BraceletRom(room, start, ages ? 0 : 2, 0xff, game: game);
+                rom.LoadSave(root._saveData);
+                rom.SetNativeByte(ages ? 0xcc2d : 0xcc49, (byte)(ages ? 1 : 0));
+                rom.SetNativeByte(0xcd00, 1);
+                rom.InitializeWalkingAnimation();
+                foreach (int address in aliases) rom.SetNativeByte(address, 0xa5);
+                // fixed-duration $9f fillers expire on the visit after the allocation.
+                for (int slot = 2; slot < parent; slot++)
+                {
+                    entities.TryCreateInteractionEntity(new ExclamationMarkSpawn(new(8, 8), Duration: 1, PlaySound: false));
+                    int filler = 0xd000 + slot * 256;
+                    rom[filler + 0x40] = 1;
+                    rom[filler + 0x41] = 0x9f;
+                    rom[filler + 0x46] = 1;
+                    rom[filler + 0x4b] = rom[filler + 0x4d] = 8;
+                }
+                rom.ParseObjectAddress(ages ? 0x6108 : 0x699b);
+                FailIf(rom[page + 0x41] != 0xce || (rom[0xdf40] != 0) != full, $"{at} ROM placement differs.");
+                rom.AdvanceInteractions(1);
+                byte[] expected = full ? [0xce, 0x80, (byte)(page >> 8), rom[page + 0x4b], rom[page + 0x4d], 0] :
+                    [0xa5, 0xa5, 0xa5, 0xa5, 0xa5, 0xa5];
+                FailIf(!aliases.Select(rom.ReadNativeByte).SequenceEqual(expected),
+                    $"{at} ROM echo writes {Convert.ToHexString(aliases.Select(rom.ReadNativeByte).ToArray())}.");
+            }
+            void Observe(int address, byte value)
+            {
+                FailIf(root._sound.Driver.ReadState(address) != value, $"{at} sound driver missed ${address:x4}.");
+                writes.Add((address, value));
+            }
+            entities.NativeSoundAllocationAliasWritten += Observe;
+            try
+            {
+                entities.RoomInitializing += Stage;
+                try
+                {
+                    if (ages) LoadValidationRoom(1, 0x81);
+                    else root._seasonsGameplay!.LoadRoom(0x2f, 0);
+                }
+                finally { entities.RoomInitializing -= Stage; }
+                root._scene.Player.WarpTo(start);
+                root._scene.Player.Face(ages ? Vector2I.Up : Vector2I.Down);
+                app.Step(1, Vector2.Zero);
+                var scrub = entities.EntityAdapters<BusinessScrubRoomEntity>().Single();
+                var tile = entities.ActiveRoom.GetTerrainInfo(scrub.Npc.Position);
+                int position = ages ? 0x31 : 0x53;
+                FailIf(entities.InteractionSlots.RequireIndex(scrub) != parent || rom[page + 0x44] != 1 ||
+                    !scrub.Npc.ScriptButtonSensitive || tile.Tile != rom[0xcf00 + position] || tile.Collision != rom[0xce00 + position],
+                    $"{at} parent admission, talk target or solid floor changed.");
+                void CheckChild()
+                {
+                    var bush = scrub.Npc.GetNodeOrNull<Sprite2D>("BusinessScrubBush");
+                    bool native = rom[0xdf40] != 0 && rom[0xdf41] == 0xce && rom[0xdf42] == 0x80;
+                    FailIf(native == full || (scrub.BushSlot != null) != native || (bush != null) != native ||
+                        native && (entities.InteractionSlots.Resolve(15) != scrub.BushSlot || !bush!.Visible) ||
+                        entities.EntityAdapters<BusinessScrubBushRoomEntity>().Count() != (native ? 1 : 0) ||
+                        !writes.SequenceEqual(full ? aliases.Select(address => (address, rom.ReadNativeByte(address))) : []),
+                        $"{at} child, sprite or sound RAM writes differ.");
+                }
+                CheckChild();
+                for (int tick = 2; tick <= 4; tick++)
+                {
+                    bool talk = tick == 4;
+                    string[] keys = talk ? ["attack"] : [];
+                    app.Step(1, Vector2.Zero, keys, keys);
+                    rom.UpdateLinkItems(tick, talk ? 1 : 0, interactions: true);
+                    CheckChild();
+                    FailIf(!entities.InteractionSlotAvailable || rom[0xd240] != 0 ||
+                        scrub.Talking != (rom[page + 0x44] == 2) || scrub.Talking != talk ||
+                        talk && root._scene.Dialogue.SourceTextId != rom.Word(0xcba2) - 0x400,
+                        $"{at} update {tick} must allow talking after the filler slots open.");
+                }
+                root._scene.Dialogue.Close();
+                app.Step(1, Vector2.Zero);
+            }
+            finally { entities.NativeSoundAllocationAliasWritten -= Observe; }
+        }
+    }
+
     private void ValidateBusinessScrubSalesRom()
     {
         InitializeCompletedIntroRoom(1, 0x81, clearEntities: false);

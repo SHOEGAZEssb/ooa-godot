@@ -27,7 +27,29 @@ internal class BusinessScrubRoomEntity
     {
         if (BushSlot != null) throw new InvalidOperationException("businessScrub.s:$ce:$80 child was allocated twice.");
         if (!owner.InteractionSlotAvailable)
-            throw new NotSupportedException("businessScrub.s:$ce:$80 has no free native interaction slot after the placed object stream.");
+        {
+            // businessScrub.s ignores the failed search. HL=$e040 aliases sound RAM,
+            // so the id starts at $40, followed by subid, relatedObj2 and XYZ highs.
+            const byte bushSubId = 0x80, groundZ = 0;
+            byte parentPage = (byte)(0xd0 + owner.InteractionSlots.RequireIndex(this));
+            owner.WriteSoundAllocationAlias(0xc040, InteractionId.BusinessScrub);
+            owner.WriteSoundAllocationAlias(0xc041, bushSubId);
+            owner.WriteSoundAllocationAlias(0xc058, parentPage);
+            owner.WriteSoundAllocationAlias(0xc04b, OracleObjectPosition.HighByte(_npc.Position.Y));
+            owner.WriteSoundAllocationAlias(0xc04d, OracleObjectPosition.HighByte(_npc.Position.X));
+            owner.WriteSoundAllocationAlias(0xc04f, groundZ);
+            return;
+        }
+
+        var room = owner.ActiveRoom;
+        _bush = new Sprite2D
+        {
+            Name = "BusinessScrubBush",
+            Texture = room.BuildMimickedMetatileTexture((byte)_database.BushTileFor(room.Group)),
+            // subid $80 stays in front as the merchant's priority changes relative to Link.
+            ShowBehindParent = false
+        };
+        _npc.AddChild(_bush);
         owner.AddEntity(BushSlot = new(this));
     }
 
@@ -52,8 +74,6 @@ internal class BusinessScrubRoomEntity
         var database = _database;
         Offer = database.OfferFor(npc.Record.SubId, shieldLevel);
 
-        Texture2D bushTexture = room.BuildMimickedMetatileTexture(
-            (byte)database.BushTileFor(room.Group));
         room.SetPositionTileAndCollision(
             npc.Position,
             (byte)database.FloorTile,
@@ -71,19 +91,6 @@ internal class BusinessScrubRoomEntity
             database.SourceGrayscaleInverted);
         npc.SetScriptAnimation(database.Animation(0));
 
-        _bush = new Sprite2D
-        {
-            Name = "BusinessScrubBush",
-            Texture = bushTexture,
-            Centered = true,
-            Position = Vector2.Zero,
-            // subid $80 remains at visible priority $80 while the scrub's
-            // priority changes relative to Link, keeping the bush in front.
-            ShowBehindParent = false
-        };
-        npc.AddChild(_bush);
-        // state zero has selected the hidden scrub frame and initialized its
-        // visible $ce:$80 bush child; both are now safe to present.
         npc.ShowInitializedPresentation();
     }
 

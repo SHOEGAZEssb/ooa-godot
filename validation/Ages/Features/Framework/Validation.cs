@@ -560,6 +560,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSeasonsSnakesRemainsRoute, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsSnakesRemainsBombMerchant, usesAgesFixture: false);
         RunIsolatedValidation(ValidateBusinessScrubSalesRom, requiresRom: true);
+        RunIsolatedValidation(ValidateBusinessScrubBushAllocationRom, requiresRom: true);
         RunIsolatedValidation(ValidateDekuScrubAnimationRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsDragonflyScrollRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedButterflyRom, requiresRom: true, usesAgesFixture: false);
