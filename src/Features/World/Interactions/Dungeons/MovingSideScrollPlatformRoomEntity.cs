@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-/// <summary>INTERAC_MOVING_SIDESCROLL_PLATFORM $a1:$00-$0e.</summary>
+/// <summary>INTERAC_MOVING_SIDESCROLL_PLATFORM $a1 follows the selected game's movement script.</summary>
 internal sealed partial class MovingSideScrollPlatformRoomEntity :
     DungeonInteractionVisualEntity,
     IRoomEntity, IFixedRoomEntity, IPlayerRideableRoomEntity,

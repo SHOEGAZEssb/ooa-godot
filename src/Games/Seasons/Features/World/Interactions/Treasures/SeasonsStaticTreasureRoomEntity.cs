@@ -6,6 +6,7 @@ internal sealed partial class SeasonsStaticTreasureRoomEntity : Node2D,
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
 {
     internal const byte HeartPiece = 0x0a;
+    internal const byte GashaSeed = 0x19;
 
     private readonly RoomEntityManager _world;
     private readonly GroundTreasureGrantRequest _request;

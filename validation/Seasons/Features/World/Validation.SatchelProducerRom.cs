@@ -6,6 +6,89 @@ public sealed partial class ValidationRoot
 
     private void ValidateSeasonsGashaProducerRom() => CompareSeasonsStaticTreasureProducer(1, 0, 0x1f, 0x34, 72, 136);
 
+    private void ValidateSeasonsStaticGashaRom()
+    {
+        const int group = 7, room = 0xe3, child = 0xd440, textActive = 0xcba0;
+        CompareSeasonsStaticTreasureProducer(room, 0xff, 0x19, 0x34, 0x98, 0x98, group);
+        WithGameplayCheckpoint(OracleGame.Seasons, (root, batched) =>
+        {
+            var s = root._seasonsGameplay!;
+            var app = new ApplicationValidationFixture(root);
+            s.Inventory.EquipA(0);
+            s.Inventory.EquipB(0);
+            int seeds = s.Inventory.GashaSeeds;
+            // stage the lower floor west of the ladder. Walk left to the seed on the original collision map.
+            Vector2 start = new(192, 153);
+            s.DebugTravel(group, room);
+            s.Link.WarpTo(start);
+            s.Link.Face(Vector2I.Left);
+            var rom = new BraceletRom(s.Room, start, ObjectDirection.Left, s.Inventory.ActiveRing, game: OracleGame.Seasons);
+            rom.LoadSave(s.Save);
+            rom.InitializeWalkingAnimation();
+            rom[0xcc2d] = group;
+            rom[0xcc2e] = 1;
+            rom[0xcd00] = 1;
+            rom.SetResidentObjectGraphics(1, 0x57);
+            rom.SetResidentObjectGraphics(2, 0x5d);
+            rom.ParseObjectAddress(0x702f); // bank $11 group5Mape3ObjectData
+            var sounds = s.Sound.AttachPlayRequestAudit();
+            int tick = 0;
+            void Step(int count, bool walk = false) => app.Step(count, walk ? Vector2.Left : Vector2.Zero,
+                batched: batched, afterUpdate: () =>
+                {
+                    rom.UpdateLinkItems(++tick, walk ? 0x20 : 0, interactions: true);
+                    string context = $"Seasons $7:$e3 $6b:$19 batch={batched} update {tick}";
+                    var pickup = s.Entities.Entities<GroundTreasurePickup>().SingleOrDefault();
+                    FailIf(rom[0xd240] != 0 || rom[0xd341] != 0xa1 || (pickup != null) != (rom[child] != 0),
+                        $"{context} producer, platform or seed lifetime differs.");
+                    if (pickup != null)
+                    {
+                        FailIf(s.Entities.InteractionSlot(pickup) != 4 || rom[child + 1] != 0x60 ||
+                            pickup.Record.TreasureObject != "TREASURE_OBJECT_GASHA_SEED_04" ||
+                            (int)pickup.State != rom[child + 4] || pickup.Visible != ((rom[child + 0x1a] & 0x80) != 0) ||
+                            pickup.Position != new Vector2(rom[child + 13], rom[child + 11]),
+                            $"{context} seed {pickup.State} at {pickup.Position}, ROM {rom[child + 4]} at ({rom[child + 13]}, {rom[child + 11]}).");
+                        if (tick == 1)
+                        {
+                            var (graphics, tileBase) = LoadSeasonsNpcGraphics(0x60, 0x0d);
+                            CompareSeasonsInteractionPixels(rom, graphics, SomariaPrivate<Texture2D>(pickup, "_texture"),
+                                SomariaPrivate<Vector2>(pickup, "_textureOffset"), child, context, tileBase);
+                        }
+                    }
+                    FailIf(s.Link.PrecisePosition != new Vector2(rom.Word(0xd00c) / 256f, rom.Word(0xd00a) / 256f) ||
+                        s.Save.GetRoomFlags(group, room) != rom[0xcae3] || s.Inventory.GashaSeeds != rom.ReadNativeByte(0xc6ba) ||
+                        s.DisabledObjects != rom.ReadNativeByte(0xcca4) || s.Dialogue.IsOpen != (rom[textActive] != 0) ||
+                        sounds.RequestsFor(SoundId.SndGetItem) != rom.Sounds.Count(id => id == SoundId.SndGetItem),
+                        $"{context} Link {s.Link.PrecisePosition}, flags ${s.Save.GetRoomFlags(group, room):x2}/${rom[0xcae3]:x2}, seeds {s.Inventory.GashaSeeds}/{rom.ReadNativeByte(0xc6ba)}, disabled {s.DisabledObjects}/{rom.ReadNativeByte(0xcca4)}, text {s.Dialogue.IsOpen}/{rom[textActive]}.");
+                });
+            Step(2);
+            for (int i = 0; i < 60 && !s.Dialogue.IsOpen; i++) Step(1, walk: true);
+            Step(3);
+            FailIf(s.Inventory.GashaSeeds != seeds + 1 || !s.Save.HasRoomFlag(5, room, 0x20) ||
+                !s.Link.IsHoldingItemTwoHands || s.Dialogue.SourceTextId != 0x004b || rom.Word(0xcba2) != 0x044b,
+                "$7:$e3 must grant one Gasha Seed, set the canonical $5:$e3 item flag and show TX_004b.");
+            s.Dialogue.Close();
+            rom[textActive] = 0;
+            Step(5);
+            FailIf(s.Link.IsHoldingItemTwoHands || s.DisabledObjects != 0, "$7:$e3 did not release Link after TX_004b.");
+            s.DebugTravel(group, room);
+            app.Step(3, Vector2.Zero, batched: batched);
+            FailIf(s.Entities.Entities<GroundTreasurePickup>().Any() || s.Inventory.GashaSeeds != seeds + 1,
+                "$7:$e3 must not respawn the collected seed.");
+
+            // other canonical $6b:$19 rows in objects/seasons/mainData.s, with their live room groups.
+            foreach (var (area, id, x, y) in new[] { (2, 0x1b, 80, 104), (2, 0x1d, 72, 72),
+                (2, 0x3c, 104, 104), (3, 0x87, 56, 24), (3, 0xa1, 24, 24) })
+            {
+                s.DebugTravel(area, id);
+                app.Step(1, Vector2.Zero, batched: batched);
+                var pickup = s.Entities.Entities<GroundTreasurePickup>().Single();
+                FailIf(pickup.Record.TreasureObject != "TREASURE_OBJECT_GASHA_SEED_04" || pickup.Position != new Vector2(x, y),
+                    $"Seasons ${area:x}:${id:x2} missing static seed at ({x}, {y}).");
+            }
+        });
+    }
+
     private void CompareSeasonsStaticTreasureProducer(int room, int dungeon, byte subId, byte treasureId, byte y, byte x, int group = 6)
     {
         foreach(bool batched in new[]{false,true})
@@ -27,9 +110,15 @@ public sealed partial class ValidationRoot
                 foreach(var field in new[]{("wActiveGroup",group),("wActiveRoom",room),("wDungeonIndex",dungeon),("wScrollMode",1),("wDisabledObjects",2)})
                     native.SetNativeByte(s.Memory.FieldAddress(field.Item1),(byte)field.Item2);
                 native[0xff94]=seed.Rng1;native[0xff95]=seed.Rng2;
-                if (group == 0)
+                if (group is 0 or 7)
                 {
                     // $d8 also allocates $8a:$04 before the producer can request a child.
+                    // $7:$e3 allocates $a1:$02 between the producer and its $60:$34 child.
+                    if (group == 7)
+                    {
+                        native.SetResidentObjectGraphics(2, 0x57);
+                        native.SetResidentObjectGraphics(3, 0x5d);
+                    }
                     native.ParseObjectAddress(NativeObjectStreamDatabase.For(s.Rooms.AssetRoot).Root(group, room));
                     FailIf(native[parentAt+1] != 0x6b || native[parentAt+2] != subId ||
                         native[parentAt+11] != y || native[parentAt+13] != x,

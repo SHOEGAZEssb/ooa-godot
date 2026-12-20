@@ -531,6 +531,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSeasonsMakuGate, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsGnarledKeyholeRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsGnarledEntranceWarp, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsSidePlatformsRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsPoisonMothRooms, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsPoisonMothKeys, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsPoisonMothFlightRom, requiresRom: true, usesAgesFixture: false);
@@ -614,6 +615,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSeasonsHeartPieceRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateHeartPiecePickupRom, requiresRom: true);
         RunIsolatedValidation(ValidateSeasonsGashaProducerRom,requiresRom:true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsStaticGashaRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsHerosCaveGasha, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsFloormasterRom,requiresRom:true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsRootDungeonBossKey, usesAgesFixture: false);

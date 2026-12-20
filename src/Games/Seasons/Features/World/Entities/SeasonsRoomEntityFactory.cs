@@ -435,6 +435,8 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
     // layout-only rooms admit exactly these interactions before allocating a native slot.
     private static NavigationInteraction? BindNavigationInteraction(NativeObjectInstruction source, int group) => source switch
     {
+        { Opcode: 1 or 2, Id: InteractionId.MovingSideScrollPlatform } =>
+            static (factory, row, _) => factory.CreateSidePlatform(row),
         { Id: SeasonsInteractionId.FlyingRooster, SubId: 0 or 1 } =>
             static (factory, row, room) => new SeasonsFlyingRooster(factory.Session, factory.TalkNpcs, row, room),
         { Id: SeasonsInteractionId.ShipAndFlag, SubId: MoblinFlagSubId } =>
@@ -469,7 +471,8 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
                 factory.Session.Transitions.RequestNativeFadeOutWarp),
         { Id: SeasonsInteractionId.Miscellaneous2, SubId: SeasonsToggleBlocksResetRoomEntity.SubId } =>
             static (factory, _, _) => new SeasonsToggleBlocksResetRoomEntity(factory.Session.Memory),
-        { Id: SeasonsInteractionId.Miscellaneous1, SubId: SeasonsStaticTreasureRoomEntity.HeartPiece } =>
+        { Id: SeasonsInteractionId.Miscellaneous1,
+            SubId: SeasonsStaticTreasureRoomEntity.HeartPiece or SeasonsStaticTreasureRoomEntity.GashaSeed } =>
             static (factory, row, room) => new SeasonsStaticTreasureRoomEntity(row, room, factory.Session.Entities),
         { Id: SeasonsInteractionId.Miscellaneous1, SubId: SeasonsHoronPortalBridge.SubId } =>
             static (factory, _, room) => new SeasonsHoronPortalBridge(factory.Session, room),
@@ -578,6 +581,15 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
         _ => null
     };
 
+    private MovingSideScrollPlatformRoomEntity CreateSidePlatform(NativeObjectInstruction source)
+    {
+        _sidePlatforms ??= DungeonInteractionDatabase.LoadPlatforms(AssetRoot);
+        if (!_sidePlatforms.TryGetValue(source.SubId, out var script))
+            throw new NotSupportedException($"{source.Source}: missing Seasons INTERAC $a1:${source.SubId:x2} movement script.");
+        return new(new(source.X, source.Y), script,
+            _sideVisual ??= DungeonInteractionVisual.LoadStandalone(AssetRoot, "side_platform"), session.Memory, owner.PlatformRiding);
+    }
+
     private static IRoomEntity CreateMakuTree(SeasonsRoomEntityFactory factory, NativeObjectInstruction source, OracleRoomData room) =>
         new SeasonsMakuTreeRoomEntity(factory.Session, factory.TalkNpcs, factory.Essences, source, room);
 
@@ -599,9 +611,6 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
             {Id:0x6a,SubId:>=0 and <=3}=>new SeasonsDanceRoomEntity(session,TalkNpcs,source,room),
             { Id: 0x7c, SubId: 0 } => new TrampolineRoomEntity(source, room, session,
                 _trampoline ??= DungeonInteractionVisual.LoadStandalone(AssetRoot, "trampoline")),
-            { Id: 0xa1 } => new MovingSideScrollPlatformRoomEntity(new(source.X, source.Y),
-                (_sidePlatforms ??= DungeonInteractionDatabase.LoadPlatforms(AssetRoot))[source.SubId],
-                _sideVisual ??= DungeonInteractionVisual.LoadStandalone(AssetRoot, "side_platform"), session.Memory, owner.PlatformRiding),
             {Id:InteractionId.Essence,SubId:0} when session.Rooms.CurrentDungeonIndex is 1 or 2 or 3=>new DungeonEssence(
                 owner, new(room.Group,room.Id,source.Address,DungeonObjectKind.Essence,source.Id,source.SubId,source.Y,source.X,DungeonObjectCondition.Always,source.Source),
                 Essences.Visual($"essence-{session.Rooms.CurrentDungeonIndex-1}"),Essences.Visual("pedestal"),Essences.Visual("glow"),Essences.Visual("energy-bead"),room,

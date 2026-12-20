@@ -209,11 +209,8 @@ public partial class Player
 		}
 		else if (_drowning && !_drownRespawning)
 		{
-			int frame = GetDrownAnimationFrame();
-			DrawTextureRectRegion(
-				DamagePaletteActive ? Sprites.DamageDrownTexture : Sprites.DrownTexture,
-				new Rect2(DrownSpriteOrigin, new Vector2(16, 16)),
-				new Rect2(frame * 16, (int)_facing * 16, 16, 16));
+			var body = CurrentDrowningBodyFrame;
+			DrawTextureRectRegion(body.Texture, new Rect2(body.Offset, body.Region.Size), body.Region);
 		}
 		else if (_fallingInHole && !_fallInHoleInitializePending && !_fallInHoleRespawning)
 		{
@@ -333,6 +330,23 @@ public partial class Player
 		else
 		{
 			DrawWalkLinkBody(GetWalkAnimationFrame(), Vector2.Zero);
+		}
+	}
+
+	internal (Texture2D Texture, Rect2 Region, Vector2 Offset) CurrentDrowningBodyFrame
+	{
+		get
+		{
+			// side-view lava can finish state01 on WALK. The force-state handoff
+			// retains that pose until state02 initializes the DROWN stream.
+			if (NativeWalkMode)
+			{
+				var walk = CurrentWalkBodyFrame;
+				return (walk.Texture, walk.Region, NormalSpriteOrigin);
+			}
+			int frame = GetDrownAnimationFrame();
+			return (DamagePaletteActive ? Sprites.DamageDrownTexture : Sprites.DrownTexture,
+				new Rect2(frame * 16, (int)_facing * 16, 16, 16), DrownSpriteOrigin);
 		}
 	}
 

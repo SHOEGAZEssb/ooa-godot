@@ -3151,7 +3151,7 @@ public partial class Player : Node2D
 		_scriptedLinkAnimationMode = null;
 		_world.Pegasus?.AnimateWalking();
 		var animations = LinkNativeAnimationDatabase.For(AssetRoot);
-		if (_inventory.RuntimeState.ReadWramByte(0xd030) != 0x10)
+		if (!NativeWalkMode)
 			animations.Set(_inventory.RuntimeState, 0x10);
 		else
 			animations.Animate(_inventory.RuntimeState);
@@ -3607,7 +3607,7 @@ public partial class Player : Node2D
 		_world.PlaySound(SoundId.SndDamageLink);
 		SetScriptedLinkAnimationMode(null);
 		LinkNativeAnimationDatabase.For(AssetRoot).Set(_inventory.RuntimeState, 0x0a);
-		_world.SpawnDrowningSplash(Position, hazard);
+		_world.SpawnDrowningSplash(_world.SideScrolling ? SideScrollSplashPosition : Position, hazard);
 		QueueRedraw();
 	}
 

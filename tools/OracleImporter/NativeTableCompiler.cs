@@ -243,7 +243,7 @@ internal static partial class NativeIndexCompiler
             "interactionCode1d@state0@rupeeRoomTable", "interactionCode1d@state1@chosenRupeeVal",
             "interactionCodedc_subid0@state1", "interactionCodedc_subid0@state3", "oamData48000",
             "sidescrollingStaticGashaSeed", "sidescrollingStaticSeedSatchel", "simpleScript_unblockingD3Dam",
-            "simpleScript_waterfallEmptyingAboveD4", "staticHeartPiece", "table_675a",
+            "simpleScript_waterfallEmptyingAboveD4", "staticGashaSeed", "staticHeartPiece", "table_675a",
             "trampoline_group4Room3e", "trampoline_group4Room3f", "trampoline_group4Room43",
             "updateTextbox@standardTextStatef",
         ];

@@ -2,6 +2,10 @@ namespace Oracles;
 
 public partial class Player
 {
+	// bank0.linkCreateSplash copies Link's position with BC=$fd00 before the movement tail.
+	private Vector2 SideScrollSplashPosition =>
+		OracleObjectMath.ToPixelPosition(_precisePosition) + new Vector2(0, -3);
+
 	private void UpdateSideScrollMovement(
 		double delta,
 		Vector2 input,
@@ -36,7 +40,7 @@ public partial class Player
 			if (_sideScrollSwimmingState == 0)
 			{
 				_sideScrollSwimmingState = 1;
-				_world.SpawnDrowningSplash(OracleObjectMath.ToPixelPosition(_precisePosition) + new Vector2(0, -3), HazardType.Water);
+				_world.SpawnDrowningSplash(SideScrollSplashPosition, HazardType.Water);
 			}
 			AdvanceSideScrollSwimming(
 				input,
@@ -64,7 +68,7 @@ public partial class Player
 				_sideScrollSpeedZ = parameters.WaterExitSpeedZ;
 				_sideScrollReducedGravity = false;
 				_sideScrollAngle = AngleForVector(input);
-				_world.SpawnDrowningSplash(OracleObjectMath.ToPixelPosition(_precisePosition) + new Vector2(0, -3), HazardType.Water);
+				_world.SpawnDrowningSplash(SideScrollSplashPosition, HazardType.Water);
 			}
 		}
 

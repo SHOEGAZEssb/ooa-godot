@@ -13,8 +13,8 @@
 
 | Inventory | R | P | M | D | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Interaction IDs `$00-$e7` | 74 | 78 | 73 | 7 | 232 |
-| Expanded placed interaction contexts | 502 | 4 | 529 | 0 | 1035 |
+| Interaction IDs `$00-$e7` | 75 | 77 | 73 | 7 | 232 |
+| Expanded placed interaction contexts | 518 | 4 | 513 | 0 | 1035 |
 
 | Source placement inventory | Count |
 | --- | ---: |
@@ -138,7 +138,7 @@
 | `$68` | [swordShieldMazeGrabbableIce](../../external/oracles-disasm/object_code/seasons/interactions/swordShieldMazeGrabbableIce.s) | `$00` | — | — | 0 | M | — |
 | `$69` | [swordShieldMazeFreezingLavaEvent](../../external/oracles-disasm/object_code/seasons/interactions/swordShieldMazeFreezingLavaEvent.s) | `$00` | — | — | 4 | M | — |
 | `$6a` | [danceHallMinigame](../../external/oracles-disasm/object_code/seasons/interactions/danceHallMinigame.s) | `$00` | `$01-$02` | `$03` | 1 | R | Dance spawner, leader, dancers, tutorial and prizes |
-| `$6b` | [miscellaneous1](../../external/oracles-disasm/object_code/seasons/interactions/miscellaneous1.s) | `$00-$13, $15, $17-$24, $26` | — | `$14, $16` | 3 | P | Floodgate keeper, drain, keyhole, key and dam `$00/$01/$02/$04/$14`, buried ore `$09`, stolen Feather dig lock `$16`, static Piece of Heart `$0a`, permanently removable objects `$0b`, Master Diver statue puzzle `$0e`, Horon portal bridge `$17`, Tick Tock secret entrance `$1b`, side-view Gasha Seed `$1f`, Satchel `$20`, script owner `$26`, and dungeon torch gate `$1d` |
+| `$6b` | [miscellaneous1](../../external/oracles-disasm/object_code/seasons/interactions/miscellaneous1.s) | `$00-$13, $15, $17-$24, $26` | — | `$14, $16` | 3 | P | Floodgate keeper, drain, keyhole, key and dam `$00/$01/$02/$04/$14`, buried ore `$09`, stolen Feather dig lock `$16`, static Piece of Heart `$0a`, permanently removable objects `$0b`, Master Diver statue puzzle `$0e`, Horon portal bridge `$17`, Tick Tock secret entrance `$1b`, static Gasha Seeds `$19/$1f`, Satchel `$20`, script owner `$26`, and dungeon torch gate `$1d` |
 | `$6c` | [subrosiansHiding](../../external/oracles-disasm/object_code/seasons/interactions/subrosiansHiding.s) | `$00` | — | — | 1 | R | Overworld chase, both patrol patterns, detection and portal |
 | `$6d` | [subrosiansHiding](../../external/oracles-disasm/object_code/seasons/interactions/subrosiansHiding.s) | `$00` | — | — | 2 | R | Six patrol screens, detection, retry, burial and repeat prizes |
 | `$6e` | [stealingFeather](../../external/oracles-disasm/object_code/seasons/interactions/stealingFeather.s) | `$01-$02` | — | — | 1 | R | Strange Brothers flag reset, encounter trigger and spawned feather `$00` through the Fool’s Ore exchange |
@@ -192,7 +192,7 @@
 | `$9e` | [samasaDesertGate](../../external/oracles-disasm/object_code/seasons/interactions/samasaDesertGate.s) | `$00` | — | — | 0 | M | — |
 | `$9f` | [exclamationMark](../../external/oracles-disasm/object_code/common/interactions/exclamationMark.s) | — | — | — | 2 | R | Opening, helper and companion-hover exclamation `$00` |
 | `$a0` | [floatingImage](../../external/oracles-disasm/object_code/common/interactions/floatingImage.s) | — | — | — | 1 | P | Music note `$01` and Sokra snore `$00` |
-| `$a1` | [movingSidescrollPlatform](../../external/oracles-disasm/object_code/common/interactions/movingSidescrollPlatform.s) | `$00-$09, $0b-$0f, $13-$14` | — | — | 0 | P | Poison Moth’s Lair side-view platforms `$03–$07`, `$13–$14` |
+| `$a1` | [movingSidescrollPlatform](../../external/oracles-disasm/object_code/common/interactions/movingSidescrollPlatform.s) | `$00-$09, $0b-$0f, $13-$14` | — | — | 0 | R | All 17 placed side-view platforms |
 | `$a2` | [movingSidescrollConveyor](../../external/oracles-disasm/object_code/common/interactions/movingSidescrollConveyor.s) | `$00-$04` | — | — | 0 | M | — |
 | `$a3` | [disappearingSidescrollPlatform](../../external/oracles-disasm/object_code/seasons/interactions/disappearingSidescrollPlatform.s) | `$00-$02` | — | — | 0 | M | — |
 | `$a4` | [subrosianSmithy](../../external/oracles-disasm/object_code/seasons/interactions/subrosianSmithy.s) | `$00` | — | — | 0 | M | — |
@@ -419,9 +419,9 @@
 | `1:15` | [R] `$30:$19/v$00` subrosian |
 | `1:17` | [R] `$32:$02/v$00` subrosianWithBuckets |
 | `1:1a` | [R] `$32:$00/v$00` subrosianWithBuckets |
-| `1:1b` | [M] `$6b:$19/v$00` miscellaneous1<br>[M] `$4c:$02/v$00` miscStatusObjects |
+| `1:1b` | [R] `$6b:$19/v$00` miscellaneous1<br>[M] `$4c:$02/v$00` miscStatusObjects |
 | `1:1c` | [M] `$4c:$02/v$00` miscStatusObjects<br>[M] `$4c:$03/v$00` miscStatusObjects |
-| `1:1d` | [M] `$6b:$19/v$00` miscellaneous1<br>[M] `$4c:$02/v$00` miscStatusObjects<br>[M] `$4c:$03/v$00` miscStatusObjects |
+| `1:1d` | [R] `$6b:$19/v$00` miscellaneous1<br>[M] `$4c:$02/v$00` miscStatusObjects<br>[M] `$4c:$03/v$00` miscStatusObjects |
 | `1:20` | [R] `$6b:$09/v$00` miscellaneous1<br>[R] `$e1:$00/v$00` portalSpawner<br>[R] `$30:$1a/v$00` subrosian |
 | `1:22` | [R] `$30:$1b/v$00` subrosian |
 | `1:25` | [R] `$30:$1c/v$00` subrosian<br>[R] `$c8:$00/v$00` boomerangSubrosian<br>[R] `$32:$03/v$00` subrosianWithBuckets |
@@ -437,7 +437,7 @@
 | `1:37` | [R] `$32:$04/v$00` subrosianWithBuckets |
 | `1:3a` | [R] `$6b:$09/v$00` miscellaneous1 |
 | `1:3b` | [M] `$93:$00/v$00` makuSeed<br>[M] `$4c:$02/v$00` miscStatusObjects |
-| `1:3c` | [M] `$93:$00/v$00` makuSeed<br>[M] `$6b:$19/v$00` miscellaneous1<br>[M] `$4c:$02/v$00` miscStatusObjects |
+| `1:3c` | [M] `$93:$00/v$00` makuSeed<br>[R] `$6b:$19/v$00` miscellaneous1<br>[M] `$4c:$02/v$00` miscStatusObjects |
 | `1:3d` | [M] `$4c:$02/v$00` miscStatusObjects<br>[M] `$4c:$03/v$00` miscStatusObjects<br>[M] `$4c:$03/v$00` miscStatusObjects |
 | `1:3e` | [M] `$4c:$02/v$00` miscStatusObjects<br>[M] `$4c:$03/v$00` miscStatusObjects<br>[M] `$4c:$03/v$00` miscStatusObjects |
 | `1:40` | [M] `$6b:$18/v$00` miscellaneous1 |
@@ -480,7 +480,7 @@
 | `1:84` | [R] `$2a:$08/v$00` bird<br>[R] `$2a:$09/v$00` bird<br>[R] `$2a:$06/v$00` bird<br>[R] `$2a:$07/v$00` bird<br>[R] `$2a:$04/v$00` bird<br>[R] `$2a:$05/v$00` bird<br>[R] `$2a:$02/v$00` bird<br>[R] `$2a:$03/v$00` bird<br>[R] `$2a:$00/v$00` bird<br>[R] `$2a:$01/v$00` bird |
 | `1:85` | [R] `$c2:$00/v$00` mayorsHouseUnlinkedGirl<br>[R] `$24:$03/v$00` miscNpcs |
 | `1:86` | [R] `$24:$00/v$00` miscNpcs |
-| `1:87` | [M] `$6b:$19/v$00` miscellaneous1 |
+| `1:87` | [R] `$6b:$19/v$00` miscellaneous1 |
 | `1:88` | [M] `$cb:$03/v$00` linkedGameGhini |
 | `1:8a` | [M] `$41:$00/v$00` piratian<br>[M] `$40:$01/v$00` piratian<br>[M] `$40:$02/v$00` piratian<br>[M] `$40:$03/v$00` piratian<br>[M] `$40:$04/v$00` piratian<br>[M] `$40:$05/v$00` piratian<br>[M] `$40:$06/v$00` piratian<br>[R] `$42:$01/v$00` pirateHouseSubrosian<br>[R] `$b8:$04/v$00` ambi |
 | `1:8b` | [R] `$40:$07/v$00` piratian<br>[M] `$40:$08/v$00` piratian<br>[R] `$42:$00/v$00` pirateHouseSubrosian |
@@ -501,7 +501,7 @@
 | `1:9e` | [R] `$30:$02/v$00` subrosian<br>[R] `$30:$03/v$00` subrosian |
 | `1:9f` | [R] `$39:$00/v$00` miscNpcs<br>[R] `$39:$01/v$00` miscNpcs<br>[R] `$39:$02/v$00` miscNpcs<br>[R] `$39:$03/v$00` miscNpcs<br>[R] `$39:$04/v$00` miscNpcs |
 | `1:a0` | [R] `$30:$0c/v$00` subrosian<br>[R] `$81:$00/v$00` subrosianShop<br>[R] `$81:$04/v$00` subrosianShop<br>[R] `$81:$0a/v$00` subrosianShop<br>[R] `$81:$0c/v$00` subrosianShop<br>[R] `$81:$0d/v$00` subrosianShop |
-| `1:a1` | [R] `$30:$0d/v$00` subrosian<br>[M] `$6b:$19/v$00` miscellaneous1 |
+| `1:a1` | [R] `$30:$0d/v$00` subrosian<br>[R] `$6b:$19/v$00` miscellaneous1 |
 | `1:a3` | [R] `$70:$00/v$00` holly<br>[M] `$db:$02/v$00` linkedSecredGivers |
 | `1:a4` | [R] `$2c:$00/v$00` miscNpcs |
 | `1:a6` | [R] `$47:$01/v$00` shopItem<br>[R] `$47:$03/v$00` shopItem<br>[R] `$47:$04/v$00` shopItem<br>[R] `$46:$00/v$00` shopkeeper |
@@ -583,7 +583,7 @@
 | `4:53` | [R] `$1e:$0a/v$00` doorController<br>[R] `$20:$03/v$00` dungeonScript |
 | `4:54` | [R] `$12:$02/v$00` dungeonStuff |
 | `4:58` | [R] `$1e:$07/v$00` doorController<br>[R] `$20:$01/v$00` dungeonScript |
-| `4:5c` | [M] `$a1:$08/v$00` movingSidescrollPlatform<br>[M] `$a1:$09/v$00` movingSidescrollPlatform |
+| `4:5c` | [R] `$a1:$08/v$00` movingSidescrollPlatform<br>[R] `$a1:$09/v$00` movingSidescrollPlatform |
 | `4:5d` | [M] `$a3:$00/v$00` disappearingSidescrollPlatform<br>[M] `$a3:$00/v$00` disappearingSidescrollPlatform<br>[M] `$a3:$00/v$00` disappearingSidescrollPlatform<br>[M] `$a3:$00/v$00` disappearingSidescrollPlatform<br>[M] `$a3:$01/v$00` disappearingSidescrollPlatform<br>[M] `$a3:$01/v$00` disappearingSidescrollPlatform<br>[M] `$a3:$01/v$00` disappearingSidescrollPlatform<br>[M] `$a3:$01/v$00` disappearingSidescrollPlatform<br>[M] `$a3:$02/v$00` disappearingSidescrollPlatform<br>[M] `$a3:$02/v$00` disappearingSidescrollPlatform<br>[M] `$a3:$02/v$00` disappearingSidescrollPlatform<br>[M] `$a3:$02/v$00` disappearingSidescrollPlatform |
 | `4:5e` | [M] `$79:$05/v$00` movingPlatform |
 | `4:5f` | [M] `$20:$04/v$00` dungeonScript<br>[M] `$1e:$0b/v$00` doorController<br>[M] `$1e:$09/v$00` doorController |
@@ -607,7 +607,7 @@
 | `4:7e` | [M] `$78:$10/v$00` switchTileToggler |
 | `4:81` | [M] `$12:$00/v$00` dungeonStuff<br>[M] `$e2:$01/v$00` statueEyeball<br>[M] `$7e:$00/v$00` minibossPortal |
 | `4:83` | [M] `$13:$01/v$00` pushblockTrigger<br>[M] `$12:$02/v$00` dungeonStuff |
-| `4:84` | [M] `$a1:$0b/v$00` movingSidescrollPlatform<br>[M] `$a1:$0c/v$00` movingSidescrollPlatform |
+| `4:84` | [R] `$a1:$0b/v$00` movingSidescrollPlatform<br>[R] `$a1:$0c/v$00` movingSidescrollPlatform |
 | `4:87` | [M] `$a2:$00/v$00` movingSidescrollConveyor |
 | `4:88` | [M] `$7f:$00/v$00` essence |
 | `4:89` | [M] `$1e:$05/v$00` doorController |
@@ -625,7 +625,7 @@
 | `4:a0` | [M] `$78:$01/v$00` switchTileToggler<br>[M] `$78:$02/v$00` switchTileToggler |
 | `4:a2` | [M] `$1e:$08/v$00` doorController<br>[M] `$1e:$0b/v$00` doorController<br>[M] `$20:$02/v$00` dungeonScript<br>[M] `$7e:$00/v$00` minibossPortal |
 | `4:a7` | [M] `$12:$00/v$00` dungeonStuff<br>[M] `$e2:$01/v$00` statueEyeball<br>[M] `$7e:$00/v$00` minibossPortal |
-| `4:a9` | [M] `$a1:$0d/v$00` movingSidescrollPlatform<br>[M] `$a1:$0e/v$00` movingSidescrollPlatform |
+| `4:a9` | [R] `$a1:$0d/v$00` movingSidescrollPlatform<br>[R] `$a1:$0e/v$00` movingSidescrollPlatform |
 | `4:aa` | [M] `$20:$01/v$00` dungeonScript |
 | `4:ab` | [M] `$20:$00/v$00` dungeonScript |
 | `4:ac` | [M] `$20:$02/v$00` dungeonScript |
@@ -735,7 +735,7 @@
 | `5:57` | [M] `$79:$25/v$00` movingPlatform |
 | `5:5a` | [M] `$12:$02/v$00` dungeonStuff |
 | `5:5b` | [M] `$12:$00/v$00` dungeonStuff<br>[M] `$e2:$01/v$00` statueEyeball<br>[M] `$7e:$00/v$00` minibossPortal |
-| `5:5c` | [M] `$a1:$0f/v$00` movingSidescrollPlatform |
+| `5:5c` | [R] `$a1:$0f/v$00` movingSidescrollPlatform |
 | `5:5f` | [M] `$7f:$00/v$00` essence |
 | `5:61` | [M] `$a2:$03/v$00` movingSidescrollConveyor<br>[M] `$a2:$04/v$00` movingSidescrollConveyor |
 | `5:64` | [M] `$1e:$0a/v$00` doorController<br>[M] `$1e:$08/v$00` doorController<br>[M] `$20:$08/v$00` dungeonScript |
@@ -790,8 +790,8 @@
 | `5:d1` | [M] `$ce:$03/v$00` businessScrub |
 | `5:d2` | [M] `$6b:$0c/v$00` miscellaneous1<br>[M] `$6b:$0f/v$00` miscellaneous1<br>[M] `$4d:$01/v$00` pirateSkull |
 | `5:d4` | [R] `$b1:$12/v$00` shipPiratian<br>[R] `$b1:$13/v$00` shipPiratian<br>[R] `$b1:$14/v$00` shipPiratian<br>[R] `$b1:$15/v$00` shipPiratian<br>[R] `$b1:$16/v$00` shipPiratian |
-| `5:e2` | [M] `$a1:$00/v$00` movingSidescrollPlatform<br>[M] `$a1:$01/v$00` movingSidescrollPlatform |
-| `5:e3` | [M] `$6b:$19/v$00` miscellaneous1<br>[M] `$a1:$02/v$00` movingSidescrollPlatform |
+| `5:e2` | [R] `$a1:$00/v$00` movingSidescrollPlatform<br>[R] `$a1:$01/v$00` movingSidescrollPlatform |
+| `5:e3` | [R] `$6b:$19/v$00` miscellaneous1<br>[R] `$a1:$02/v$00` movingSidescrollPlatform |
 | `5:e5` | [M] `$90:$01/v$00` jewelHelper |
 | `5:e8` | [M] `$cd:$01/v$00` linkedMasterDiver |
 | `5:ea` | [M] `$cd:$02/v$00` linkedMasterDiver |
@@ -861,4 +861,6 @@
 | `$1:$99` | `ValidateSeasonsIngoRom` stages inventory, starting positions, text choices, RNG seeds and a full interaction pool. It compares refusal, the trade, jump sound, sprite pixels, vase visibility on re-entry, airborne contact and both guard routes through control release. |
 | `$3:$b6` | `ValidateSeasonsLinkedMasterDiverRom` compares the finished-game gate, sprite, secret dialogue, staircase and Swimmer’s Ring. It stages the cave return flag and outcome. |
 | Dimitri mount interruption | `ValidateSharedGameplaySession` walks Link back to Dimitri, stages a grab during the jump and compares warp and screen-transition locks through landing against both ROMs. |
+| Moving side-view platforms `$a1` | `ValidateSeasonsSidePlatformsRom` stages room entry and Link’s starting position. It compares both platforms in `$7:$e2` against the ROM through turns and re-entry, including rider movement and sprite pixels. It checks movement, waits and pixels in the full `$7:$e3` object stream and isolates platform rows in `$6:$5c/$84/$a9` and `$7:$5c`. `ValidateSeasonsPoisonMothRooms` checks placement counts in `$6:$3a-$3d`. |
+| Static Gasha Seed `$6b:$19` | `ValidateSeasonsStaticGashaRom` stages entry to `$7:$e3`, walks left from the lower ladder area and stages textbox closure. It compares slot order, seed pixels, collection, the item flag, TX_004b, sound and control release against Seasons. It checks full slots, collected flags, re-entry and placement at the five other room roots. |
 | Exhaustive clean US ROM comparison | Unverified |

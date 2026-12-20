@@ -41,6 +41,7 @@ internal sealed partial class NativeRomAssets
             rows.Append($"{subid:x2}\t{Operand(label, 2):x2}\t{Operand(label, 1):x2}\t{completion:x4}\t{message}\tobject_code/seasons/interactions/miscellaneous1.s:{label}\n");
         }
         Treasure(0x0a, "staticHeartPiece", Operand("updateTextbox@standardTextStatef", 19));
+        Treasure(0x19, "staticGashaSeed");
         Treasure(0x1f, "sidescrollingStaticGashaSeed");
         Treasure(0x20, "sidescrollingStaticSeedSatchel");
         Table("objects/static_treasures", rows.ToString());

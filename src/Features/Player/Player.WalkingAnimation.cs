@@ -31,6 +31,9 @@ public partial class Player
     internal void SetNativePushAnimationOverride(int value) =>
         _inventory.RuntimeState.SetField("wForceLinkPushAnimation", checked((byte)value));
 
+    // w1Link.animMode == LINK_ANIM_MODE_WALK
+    private bool NativeWalkMode => _inventory.RuntimeState.ReadWramByte(0xd030) == 0x10;
+
     private bool NativeWalkingAnimationSelected
     {
         get
@@ -39,11 +42,12 @@ public partial class Player
                 _cutsceneSpriteFrame is not null || _cutsceneIdleFacing is not null || _harpPoseActive && !IsUsingHarp ||
                 CollapsedActive && _collapseParameter == 0) return false;
             if (_scriptedLinkAnimationMode is { } mode) return mode == 0x10;
-            if (_companionRideControlled || _activeTransformation != 0 || _drowning && !_drownRespawning ||
-                _fallingInHole && !_fallInHoleInitializePending && !_fallInHoleRespawning ||
+            if (_companionRideControlled || _activeTransformation != 0 || _publishedParentPage != 0xd0) return false;
+            if (_drowning && !_drownRespawning) return NativeWalkMode;
+            if (_fallingInHole && !_fallInHoleInitializePending && !_fallInHoleRespawning ||
                 TopDownSwimming || SideScrollSwimming || _squishAnimation is { State: > 0 } ||
                 _ledgeJumpState != LedgeJumpState.None || _getItemOneHandPose || _getItemTwoHandPose ||
-                _braceletActionPose is not null || _publishedParentPage != 0xd0) return false;
+                _braceletActionPose is not null) return false;
             return !(_topDownAirborne || _sideScrollAirborne) || _airborneLinkAnimationMode == AirborneLinkAnimationMode.Walk;
         }
     }

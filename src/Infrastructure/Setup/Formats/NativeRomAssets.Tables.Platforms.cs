@@ -82,20 +82,28 @@ internal sealed partial class NativeRomAssets
         Table("objects/moving_platform_scripts", rows.ToString());
 
         rows.Clear().Append("# subid\tspeed\tdirection\tradius-y\tradius-x\tcommands\n");
-        int[] subids = _ages ? Enumerable.Range(0, 15).ToArray() : [3, 4, 5, 6, 7, 0x13, 0x14];
+        // both movingSidescrollPlatform.s tables end where the first $a1 script starts.
+        int scripts = _symbols["movingSidescrollPlatformScriptTable"];
+        int scriptCount = _ages ? 15 : 21;
+        if (Pointer(scripts, 0) != scripts + scriptCount * sizeof(ushort))
+            throw new System.IO.InvalidDataException($"Unexpected {_game} INTERAC $a1 script table length.");
         string[] moves = ["up", "right", "down", "left", "wait"];
-        foreach (int subid in subids)
+        for (int subid = 0; subid < scriptCount; subid++)
         {
-            int p = Pointer(_symbols["movingSidescrollPlatformScriptTable"], subid);
+            int p = Pointer(scripts, subid);
             int radius = _symbols["interactionCodea1@collisionRadii"] + _rom[p + 1] * 2;
             rows.Append($"{subid:x2}\t{_rom[p]}\t{_rom[p + 1]}\t{_rom[radius]}\t{_rom[radius + 1]}\t");
-            for (int i = p + 2; _rom[i] != 0; i += 2)
+            int firstCommand = p + 2;
+            int i = firstCommand;
+            for (; _rom[i] != 0; i += 2)
             {
                 if ((i / BankSize != p / BankSize) || _rom[i] > moves.Length)
                     throw new System.IO.InvalidDataException($"Invalid {_game} side-scroll platform ${subid:x2} command at ${i:x}.");
-                if (i > p + 2) rows.Append(',');
+                if (i > firstCommand) rows.Append(',');
                 rows.Append($"{moves[_rom[i] - 1]}:{_rom[i + 1]:x2}");
             }
+            if (i == firstCommand || Pointer(i + 1, 0) != firstCommand)
+                throw new System.IO.InvalidDataException($"Invalid {_game} INTERAC $a1:${subid:x2} loop at ${i:x}.");
             rows.Append('\n');
         }
         Table("objects/moving_side_scroll_platforms", rows.ToString());
