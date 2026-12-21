@@ -1,7 +1,8 @@
 """Canonical gameplay fields sampled at the ROM's main-thread entry."""
 
-GAME_STATE, TEXT_ACTIVE = 0xC2EE, 0xCBA0
+GAME_STATE, CUTSCENE_INDEX, TEXT_ACTIVE = 0xC2EE, 0xC2EF, 0xCBA0
 STANDARD_GAMEPLAY = 2
+PREGAME_INTRO = 0x0D
 LINK_DIRECTION, LINK_Y, LINK_X = 0xD008, 0xD00A, 0xD00C
 # w1Link.animCounter, animMode and the currently published body graphic (var31).
 LINK_ANIM_COUNTER, LINK_ANIM_MODE, LINK_ANIM_GRAPHIC = 0xD020, 0xD030, 0xD031
@@ -23,10 +24,18 @@ def decode_bcd(value):
     return (value >> 4) * 10 + (value & 15)
 
 
+def native_prologue_dialogue(read, phase):
+    # Both games dispatch the pregame cutscene from standardGameState.
+    # Its Link object and textbox belong to the prologue, not the room.
+    if (phase == "gameplay" and read(GAME_STATE) == STANDARD_GAMEPLAY
+            and read(CUTSCENE_INDEX) == PREGAME_INTRO):
+        return bool(read(TEXT_ACTIVE))
+    return None
+
+
 def native_gameplay(read, game, phase):
-    # Initialization, loadingRoom and the summoned prologue do not yet have
-    # a standard gameplay snapshot. Do not compare stale object memory there.
-    if phase != "gameplay" or read(GAME_STATE) != STANDARD_GAMEPLAY:
+    if (phase != "gameplay" or read(GAME_STATE) != STANDARD_GAMEPLAY
+            or read(CUTSCENE_INDEX) == PREGAME_INTRO):
         return None
     group, room, slot_b, health, rupees, sword = RAM_LAYOUT[game]
     return dict(group=read(group), room=read(room),

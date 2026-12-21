@@ -1,8 +1,8 @@
 import unittest
 
 from compare import FRAME_BYTES
-from game_state import (GAME_STATE, LINK_ANIM_COUNTER, LINK_ANIM_GRAPHIC, LINK_ANIM_MODE, LINK_X,
-                        RAM_LAYOUT, STANDARD_GAMEPLAY, TEXT_ACTIVE, native_gameplay)
+from game_state import (CUTSCENE_INDEX, GAME_STATE, PREGAME_INTRO, LINK_ANIM_COUNTER, LINK_ANIM_GRAPHIC, LINK_ANIM_MODE, LINK_X,
+                        RAM_LAYOUT, STANDARD_GAMEPLAY, TEXT_ACTIVE, native_gameplay, native_prologue_dialogue)
 from view import visual_similarity
 
 
@@ -23,6 +23,18 @@ class GameStateTest(unittest.TestCase):
                 self.assertTrue(state["dialogue_open"])
                 self.assertEqual((state["link_anim_mode"], state["link_anim_graphic"],
                                   state["link_anim_counter"]), (0x10, 0x58, 4))
+
+    def test_pregame_link_is_not_ordinary_gameplay(self):
+        for game in RAM_LAYOUT:
+            with self.subTest(game=game):
+                memory = {GAME_STATE: STANDARD_GAMEPLAY, CUTSCENE_INDEX: PREGAME_INTRO}
+                read = lambda address: memory.get(address, 0)
+                self.assertIsNone(native_gameplay(read, game, "gameplay"))
+                self.assertIs(native_prologue_dialogue(read, "gameplay"), False)
+                memory[TEXT_ACTIVE] = 1
+                self.assertIs(native_prologue_dialogue(read, "gameplay"), True)
+                memory[CUTSCENE_INDEX] = 0
+                self.assertIsNone(native_prologue_dialogue(read, "gameplay"))
 
     def test_initialization_does_not_snapshot_a_stale_link(self):
         self.assertIsNone(native_gameplay(lambda _: 1, "ages", "gameplay"))

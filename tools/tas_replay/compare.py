@@ -76,6 +76,7 @@ def logical_comparison(original_dir, clone_dir, *, verify_state=False):
     if verify_state:
         result.update(gameplay_fields=FIELDS, gameplay_updates_compared=0,
                       gameplay_mismatch_updates=0, first_gameplay_difference=None,
+                      prologue_updates_compared=0, first_prologue_difference=None,
                       first_difference_by_field={})
     for index, (a, b) in enumerate(zip_longest(native, clone)):
         result["native_updates"] += a is not None
@@ -86,6 +87,18 @@ def logical_comparison(original_dir, clone_dir, *, verify_state=False):
         if verify_state and a is not None and b is not None:
             if "gameplay" not in a or "gameplay" not in b["state"]:
                 raise ValueError(f"Gameplay snapshot missing at update {index}; record both captures again")
+            for side, row in (("ROM", a), ("clone", b["state"])):
+                key = "prologue_dialogue_open"
+                if key not in row or not (row[key] is None or type(row[key]) is bool):
+                    raise ValueError(f"{side}: missing or invalid {key} at update {index}; record both captures again")
+            native_prologue = a["prologue_dialogue_open"]
+            clone_prologue = b["state"]["prologue_dialogue_open"]
+            if native_prologue is not None:
+                result["prologue_updates_compared"] += 1
+                if native_prologue != clone_prologue and result["first_prologue_difference"] is None:
+                    result["first_prologue_difference"] = {
+                        "update": index, "samples": a["samples"],
+                        "dialogue_open": {"native": native_prologue, "clone": clone_prologue}}
             if a["gameplay"] is not None:
                 delta = differences(a["gameplay"], b["state"]["gameplay"], index)
                 result["gameplay_updates_compared"] += 1
@@ -115,7 +128,7 @@ def state_result(logic):
         return 1
     if not logic["gameplay_updates_compared"]:
         return 2
-    return int(logic["first_gameplay_difference"] is not None)
+    return int(logic["first_gameplay_difference"] is not None or logic["first_prologue_difference"] is not None)
 
 
 def compare(original_dir, clone_dir, out, clock="video", verify_capcom=False, *,

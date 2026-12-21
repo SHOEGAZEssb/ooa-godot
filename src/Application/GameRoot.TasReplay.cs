@@ -110,12 +110,16 @@ public partial class GameRoot
             white_fade_offset = _frontendIntroScreen?.WhiteFadeOffset,
             displayed_white_fade_offset = _frontendIntroScreen?.DisplayedWhiteFadeOffset,
             file_select = _mainMenu is not null,
+            menu_page = _mainMenu?.CurrentPage.ToString(),
+            menu_cursor = _mainMenu?.Cursor,
             pregame = _newGameIntro is not null,
+            prologue_stage = _newGameIntro?.CurrentStage.ToString(),
+            prologue_dialogue_open = _newGameIntroScreen?.Dialogue.IsOpen,
             group = active ? (int?)_rooms.ActiveGroup : null,
             room = active ? (int?)_rooms.CurrentRoom.Id : null,
             link_x = active ? (float?)_scene.Player.Position.X : null,
             link_y = active ? (float?)_scene.Player.Position.Y : null,
-            gameplay = active && includeGameplay ? TasGameplayState(_gameplaySession!) : null
+            gameplay = active && includeGameplay && _newGameIntro is null ? TasGameplayState(_gameplaySession!) : null
         };
     }
 

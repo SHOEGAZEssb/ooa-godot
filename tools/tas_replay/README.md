@@ -48,7 +48,10 @@ the clone's replay file slots are in-memory.
   traces that do not contain the animation fields.
   `logic.first_gameplay_difference` and `logic.first_difference_by_field`
   give the update index, original sample timestamp and differing values.
-  Startup and initial room loading are not standard gameplay snapshots.
+  The summoned prologue checks its own dialogue separately
+  (`logic.first_prologue_difference`), not the hidden gameplay Link.
+  Title and file-select traces include the active screen and input edges.
+  Initial room loading is not a standard gameplay snapshot.
   Object pools and the rest of inventory are not compared yet.
 - `diff/report.json` includes the first mismatch, LCD-off and unpolled frame
   counts, the first long LCD interval, and capture provenance. If pixels

@@ -13,7 +13,7 @@ import tempfile
 import zipfile
 from pathlib import Path
 
-from game_state import native_gameplay
+from game_state import native_gameplay, native_prologue_dialogue
 
 WIDTH, HEIGHT = 160, 144
 FRAME_SAMPLES = 35112
@@ -250,7 +250,11 @@ class UpdateTrace:
                    capcom_timer=core.read(CAPCOM_TIMER) | (core.read(CAPCOM_TIMER + 1) << 8),
                    fade_mode=core.read(FADE_MODE), fade_offset=core.read(FADE_OFFSET),
                    lcdc=core.read(LCDC), native_counter=core.read(FRAME_COUNTER))
+        if phase == "file_select":
+            row.update(menu_mode=core.read(FILE_MODE), menu_submode=core.read(FILE_SUBMODE),
+                       menu_cursor=core.read(FILE_CURSOR))
         if self.game is not None:
+            row["prologue_dialogue_open"] = native_prologue_dialogue(core.read_game_wram, phase)
             row["gameplay"] = native_gameplay(core.read_game_wram, self.game, phase)
         self.writer.write(json.dumps(row, separators=(",", ":")) + "\n")
         self.count += 1

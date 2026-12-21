@@ -35,7 +35,7 @@ class CompareTest(unittest.TestCase):
             status = compare(self.root / "native", self.root / "clone", self.root / "report")
         return status, json.loads((self.root / "report/report.json").read_text())
 
-    def write_gameplay(self, native, clone, *, same_pixels=False):
+    def write_gameplay(self, native, clone, *, same_pixels=False, prologue=None):
         layout = {0: {"update_count": 1}}
         self.write("native", [self.black], layout)
         self.write("clone", [self.black if same_pixels else self.white], layout)
@@ -43,10 +43,20 @@ class CompareTest(unittest.TestCase):
                                           ("clone", "clone-updates.jsonl", clone)):
             row = dict(update=0, held=0, pressed=0)
             if side == "native":
-                row.update(phase="gameplay", samples=0, gameplay=snapshot)
+                row.update(phase="gameplay", samples=0, gameplay=snapshot, prologue_dialogue_open=None)
             else:
-                row.update(state={"gameplay": snapshot})
-            (self.root / side / filename).write_text(json.dumps(row) + "\n")
+                row.update(state={"gameplay": snapshot, "prologue_dialogue_open": None})
+            previous = []
+            if prologue is not None:
+                row["update"] = 1
+                if side == "native": row["samples"] = 1
+                initial = dict(update=0, held=0, pressed=1)
+                if side == "native":
+                    initial.update(phase="gameplay", samples=0, gameplay=None, prologue_dialogue_open=prologue[0])
+                else:
+                    initial.update(state={"gameplay": None, "prologue_dialogue_open": prologue[1]})
+                previous.append(initial)
+            (self.root / side / filename).write_text("".join(json.dumps(record) + "\n" for record in [*previous, row]))
 
     def report_gameplay(self):
         with contextlib.redirect_stdout(io.StringIO()):
@@ -82,6 +92,17 @@ class CompareTest(unittest.TestCase):
         self.assertIsNone(report["first_divergence"])
         self.assertEqual(report["logic"]["first_gameplay_difference"]["fields"],
                          {"link_anim_graphic": {"native": 0x58, "clone": 0x54}})
+
+    def test_prologue_dialogue_mismatch_fails_even_when_ordinary_gameplay_matches(self):
+        snapshot = dict.fromkeys(INTEGER_FIELDS, 0) | {"dialogue_open": False}
+        self.write_gameplay(snapshot, snapshot, same_pixels=True, prologue=(True, False))
+        status, report = self.report_gameplay()
+        logic = report["logic"]
+        self.assertEqual(status, 1)
+        self.assertEqual(logic["prologue_updates_compared"], 1)
+        self.assertIsNone(logic["first_gameplay_difference"])
+        self.assertEqual(logic["first_prologue_difference"]["dialogue_open"],
+                         {"native": True, "clone": False})
 
     def test_boot_only_is_not_a_gameplay_pass(self):
         self.write_gameplay(None, None, same_pixels=True)
