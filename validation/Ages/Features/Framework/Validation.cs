@@ -400,6 +400,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSharedDebugCommands, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedGameplaySession, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateAirborneBoundaryRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedEdgeWarpWalkRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateStrangeForceInitializationCheckpoint, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSubrosiaKeyDoorCheckpoint, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsOverworldKeyholesCheckpoint, requiresRom: true, usesAgesFixture: false);

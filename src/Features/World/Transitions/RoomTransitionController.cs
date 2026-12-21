@@ -400,7 +400,7 @@ public class RoomTransitionController : IDisposable
 
 	internal void CompleteWarpRequestAfterObjects()
 	{
-		if (_disposed || !_warpActive || _warpPhase is not (WarpPhase.HoleFall or WarpPhase.InstantSource)) return;
+		if (_disposed || !_warpActive || _warpPhase is not (WarpPhase.HoleFall or WarpPhase.InstantSource or WarpPhase.LeaveScreen)) return;
 		byte request = _entities.RuntimeState.ReadField("wWarpTransition2");
 		if (request == 0) return;
 		// cutscene01 consumes Link's request after this update's object pass.
@@ -688,14 +688,11 @@ public class RoomTransitionController : IDisposable
 		OracleRoomData room = _rooms.CurrentRoom;
 		Vector2 pixel = OracleObjectMath.ToPixelPosition(
 			_entities.PlayerScreenTransitionOwner?.ScreenTransitionPosition ?? player.PrecisePosition);
-		// Swimming inertia can clamp Link against the entrance while he swims
-		// away. findScreenEdgeWarpSource uses the accepted boundary request.
+		// bank4.findScreenEdgeWarpSource requires scroll bit $04 and uses
+		// the accepted boundary direction, not Link's clamped coordinate.
 		Vector2I direction = RoomExitPending ? _screenBoundary.PendingDirection : Vector2I.Zero;
-		Vector2I vertical = player.SideScrollSwimming ? direction
-			: pixel.Y <= 6 ? Vector2I.Up
-			: pixel.Y >= ScreenBoundaryController.Bottom(room) ? Vector2I.Down : Vector2I.Zero;
-		if (!AllScreenTransitionsDisabledSource() && vertical.Y != 0 &&
-			TrySelectScreenEdgeWarp(room, vertical, pixel, out Warp warp))
+		if (!AllScreenTransitionsDisabledSource() && direction.Y != 0 &&
+			TrySelectScreenEdgeWarp(room, direction, pixel, out Warp warp))
 		{
 			_screenBoundary.ClearDelay();
 			ApplyWarp(player, warp);
@@ -1096,7 +1093,10 @@ public class RoomTransitionController : IDisposable
 			_warpPhase = WarpPhase.AwaitingLinkState;
 			return;
 		}
-		if(_warps.HandlerFor(warp.SourceTransition)!=WarpTransitionHandler.Hole || delayedFadeOut || forceFadeOut || warp.DirectFadeOut)
+		var sourceHandler = _warps.HandlerFor(warp.SourceTransition);
+		bool sourceAlreadyHandled = delayedFadeOut || forceFadeOut || warp.DirectFadeOut;
+		if (sourceAlreadyHandled || sourceHandler != WarpTransitionHandler.Hole &&
+			!(warp.EdgeMask != 0 && sourceHandler == WarpTransitionHandler.Walk))
 			player.BeginRoomWarpTransition();
 		if (delayedFadeOut || forceFadeOut || warp.DirectFadeOut)
 		{
@@ -1104,7 +1104,7 @@ public class RoomTransitionController : IDisposable
 			SetFade(0.0f);
 			return;
 		}
-		switch (_warps.HandlerFor(warp.SourceTransition))
+		switch (sourceHandler)
 		{
 			case WarpTransitionHandler.Hole:
 				_warpPhase=WarpPhase.HoleFall;
@@ -1120,14 +1120,19 @@ public class RoomTransitionController : IDisposable
 				_warpPhase = WarpPhase.FadeOut;
 				SetFade(0.0f);
 				break;
+			case WarpTransitionHandler.Walk when warp.EdgeMask != 0:
+				// initiateScreenEdgeWarp queues state $0a after Link's normal
+				// update. warpTransition3 initializes on the next Link visit.
+				var memory = _entities.RuntimeState;
+				memory.SetField("wScrollMode", 0);
+				memory.SetField("wDisabledObjects", 0x1e);
+				memory.SetField("wLinkForceState", Player.WarpingState);
+				memory.SetField("wWarpTransition", (byte)(warp.SourceParameter << 4 |
+					(warp.SourceGroup >= 6 ? 0x30 : 0x10) | warp.SourceTransition));
+				_warpPhase = WarpPhase.WalkSource;
+				break;
 			case WarpTransitionHandler.Walk:
-				Vector2I leaveDirection = (warp.SourceParameter & 4) != 0
-					? Vector2I.Down : Vector2I.Up;
-				_sound.PlaySound(SoundId.SndEnterCave);
-				_warpPhase = WarpPhase.LeaveScreen;
-				_warpWalkStart = player.Position;
-				_warpWalkEnd = player.Position + (Vector2)leaveDirection * (WarpLeaveFrames - 1);
-				player.BeginRoomWarpWalk(player.Position, leaveDirection);
+				StartSourceWarpWalk(warp, player.Position);
 				break;
 			case WarpTransitionHandler.Instant:
 				// initiateWarp selects Link state $0a. The source object pass
@@ -1143,6 +1148,17 @@ public class RoomTransitionController : IDisposable
 				LoadWarpDestination();
 				break;
 		}
+	}
+
+	private void StartSourceWarpWalk(Warp warp, Vector2 position)
+	{
+		Vector2I direction = (warp.SourceParameter & 4) != 0 ? Vector2I.Down : Vector2I.Up;
+		_warpPhase = WarpPhase.LeaveScreen;
+		_warpFrame = 0;
+		_warpWalkStart = position;
+		_warpWalkEnd = position + (Vector2)direction * (WarpLeaveFrames - 1);
+		_player.BeginRoomWarpWalk(position, direction);
+		_sound.PlaySound(SoundId.SndEnterCave);
 	}
 
 	private protected virtual bool CanBeginWarp(Player player, Warp warp, bool sourceAlreadyHandled) => true;
@@ -1184,11 +1200,18 @@ public class RoomTransitionController : IDisposable
 		{
 			case WarpPhase.AwaitingLinkState:
 				break;
+			case WarpPhase.WalkSource:
 			case WarpPhase.InstantSource:
 				if (_entities.RuntimeState.ReadField("wLinkForceState") != Player.WarpingState ||
 					NativePaletteFadeActive || _entities.RuntimeState.ReadField("wPaletteThread_mode") != 0 ||
 					(_entities.RuntimeState.ReadField("wScrollMode") & 0x0e) != 0) break;
 				_entities.RuntimeState.SetField("wLinkForceState", 0);
+				if (_warpPhase == WarpPhase.WalkSource)
+				{
+					_player.BeginRoomWarpTransition();
+					StartSourceWarpWalk(_pendingWarp, _player.PrecisePosition);
+					break;
+				}
 				_entities.RuntimeState.SetField("wWarpTransition2", 1);
 				_sound.PlaySound(SoundId.SndEnterCave);
 				break;
@@ -1215,7 +1238,14 @@ public class RoomTransitionController : IDisposable
 					_warpWalkStart.Lerp(_warpWalkEnd, leaveFrame / (WarpLeaveFrames - 1)));
 				if (_warpFrame >= WarpLeaveFrames)
 				{
-					LoadWarpDestination();
+					if (_pendingWarp.EdgeMask == 0) LoadWarpDestination();
+					else
+					{
+						var memory = _entities.RuntimeState;
+						memory.SetField("wScrollMode", 1);
+						memory.SetField("wMenuDisabled", 0);
+						memory.SetField("wWarpTransition2", (byte)((memory.ReadField("wWarpTransition") >> 4) & 3));
+					}
 				}
 				break;
 			case WarpPhase.FadeIn:
@@ -1684,6 +1714,7 @@ internal enum WarpPhase
 	None,
 	AwaitingLinkState,
 	InstantSource,
+	WalkSource,
 	LoadRoom,
 	HoleFall,
 	FadeOut,

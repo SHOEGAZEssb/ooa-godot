@@ -146,12 +146,14 @@ public sealed partial class ValidationRoot
                     release ? [] : ["move_up"],
                     i == 0 || mermaid && i % 12 == 0 ? ["move_up"] : []);
             }
+            FailIf(!IsTransitioning, "Room 7:05 top water exit must queue the native warp.");
+            StepGameplayUpdates(1, Vector2.Zero); // linkState0a initializes on the visit after selection.
             FailIf(!IsTransitioning || _activeGroup != 7 || _rooms.CurrentRoom.Id != 0x05 ||
                 _player.FacingVector != Vector2I.Up || _player.SideScrollSwimming,
                 $"Room 7:05 top water exit did not select upward source transition $03 (Mermaid={mermaid}, facing={facing}, position={_player.Position}).");
             float exitX = _player.PrecisePosition.X;
             float exitY = _player.PrecisePosition.Y;
-            // the update that began the warp also runs its first controller tick.
+            // initialization does not spend the source walk's fifteen movement updates.
             StepGameplayUpdates(13, Vector2.Zero);
             FailIf(_activeGroup != 7 || _rooms.CurrentRoom.Id != 0x05 ||
                 _player.PrecisePosition.X != exitX || _player.PrecisePosition.Y != exitY - 13,
@@ -173,6 +175,8 @@ public sealed partial class ValidationRoot
         _player.Face(Vector2I.Left);
         for (int i = 0; i < 40 && !IsTransitioning; i++)
             StepGameplayUpdates(1, Vector2.Down, ["move_down"]);
+        FailIf(!IsTransitioning, "Room 6:27 lower ladder exit must queue the native warp.");
+        StepGameplayUpdates(1, Vector2.Zero);
         FailIf(!IsTransitioning || _player.FacingVector != Vector2I.Down,
             "Room 6:27 lower ladder exit did not derive DOWN from the edge warp.");
         GD.Print("Validated actual 7:05 underwater top exits with both equipment/facing states, arrival cleanup and 6:27 downward edge direction.");
