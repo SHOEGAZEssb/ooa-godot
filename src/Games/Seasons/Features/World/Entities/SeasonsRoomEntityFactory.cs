@@ -73,7 +73,7 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
                 if (!selected.Visible) { owner.Delete(); return; }
                 int subid = source.SubId & 0x7f;
                 owner.WriteByte(0x43, (source.SubId & 0x80) != 0 ? source.SubId : source.Var03);
-                owner.WriteByte(0x42, source.Id is 0x2d or 0x37 or 0x3c or 0x3d
+                owner.WriteByte(0x42, source.Id is SeasonsInteractionId.FickleLady or 0x37 or SeasonsInteractionId.OldLadyFarmer or 0x3d
                     ? source.Id == 0x37 && subid == 6 ? 11 : SeasonsNpcStoryState.HoronStage(session.Save, session.Memory) : subid);
                 owner.Npc.SetCollisionRadii(0, 0);
                 owner.Npc.SetScriptVisible(true);
@@ -97,9 +97,10 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
                 { owner.Script.AdvanceObjectUpdate(player); owner.Script.AdvanceObjectUpdate(player); }
                 owner.Npc.AnimateAsNpcOneUpdate(player);
             });
-        if (source.Id == SeasonsInteractionId.FickleLady)
+        // miscNpcs.s selects the Horon story subtype before requesting graphics.
+        if (source.Id is SeasonsInteractionId.FickleLady or SeasonsInteractionId.OldLadyFarmer)
             actor.InitializationGraphics = () => data.Select(actor.Npc.Record, session.Save, session.Memory).Visible
-                ? InteractionGraphicsHeaders.For(AssetRoot).Get(SeasonsInteractionId.FickleLady,
+                ? InteractionGraphicsHeaders.For(AssetRoot).Get(source.Id,
                     checked((byte)SeasonsNpcStoryState.HoronStage(session.Save, session.Memory))) : null;
         return actor;
     }

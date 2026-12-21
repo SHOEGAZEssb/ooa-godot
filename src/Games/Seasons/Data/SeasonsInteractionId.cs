@@ -17,6 +17,7 @@ internal static class SeasonsInteractionId
     internal const byte Subrosian = 0x30;
     internal const byte DatingRosa = 0x31;
     internal const byte TickTock = 0x3f;
+    internal const byte OldLadyFarmer = 0x3c;
     internal const byte MiscBoy = 0x3e;
     internal const byte Zelda = 0x44;
     internal const byte MiscStaticObjects = 0x4c;

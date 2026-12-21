@@ -1,0 +1,58 @@
+namespace Oracles;
+
+public sealed partial class ValidationRoot
+{
+    private void ValidateSeasonsHoronPackArrivalGraphics() =>
+        WithGameplayCheckpoint(OracleGame.Seasons, (root, batched) =>
+        {
+            const int source = 0xc4, destination = 0xc5, spring = 0, winter = 3;
+            const int graphicsCursor = 0xcc05, graphicsSlots = 0xcc07, bannerSuppression = 0x2f;
+            const int frozenMainPasses = 30, expectedTransfers = 2;
+            var session = root._seasonsGameplay!;
+            var memory = session.Memory;
+            var player = session.Link;
+            session.Save.SetGlobalFlag(GlobalFlag.IntroDone);
+            session.Save.SetGlobalFlag(SeasonsGlobalFlag.SeasonAlwaysSpring);
+            session.Save.SetGlobalFlag(SeasonsGlobalFlag.ImpaAskedToSaveZelda);
+            session.LoadRoom(source, winter);
+            session.Save.SetGlobalFlag(bannerSuppression, false);
+            player.WarpTo(new(152 + 225 / 256f, 58 + 187 / 256f));
+            player.Face(Vector2I.Right);
+            var app = new ApplicationValidationFixture(root);
+            for (int i = 0; i < 8 && !session.Transitions.IsTransitioning; i++)
+                app.Step(1, Vector2.Right, batched: batched);
+            FailIf(!session.Transitions.RoomPackTransitionActive ||
+                session.Transitions.NativeSelectedRoomId != destination,
+                "The $0:c4 east edge must select the $0:c5 room-pack fade.");
+            for (int i = 0; i < 40 && session.Room.Id != destination; i++)
+                app.Step(1, Vector2.Right, batched: batched);
+            FailIf(session.Room.Id != destination || memory.ReadField("wRoomStateModifier") != spring,
+                "The fixture must reach the spring $0:c5 destination before its first object pass.");
+
+            // clean US Seasons TAS, at entry to update 12979. The farmer's
+            // cold $35 replaces $55; the boy reuses $31; the banner reloads $55.
+            byte[] nativeCache = [0x55,0, 0x31,0, 0x37,0, 0x46,0, 0x3d,0, 0x74,0, 0x84,0, 0x7d,0];
+            memory.SetWramByte(graphicsCursor, 0);
+            for (int i = 0; i < nativeCache.Length; i++)
+                memory.SetWramByte(graphicsSlots + i, nativeCache[i]);
+            var arrival = player.PrecisePosition;
+            int suspended = 0;
+            for (int pass = 0; pass < frozenMainPasses; pass++)
+            {
+                app.Step(1, Vector2.Right, batched: batched);
+                for (int vblank = 0; vblank <= expectedTransfers && root._gameplaySession!.ObjectPassSuspended; vblank++)
+                {
+                    suspended++;
+                    app.Step(1, Vector2.Right, batched: batched);
+                }
+                FailIf(root._gameplaySession!.ObjectPassSuspended || player.PrecisePosition != arrival,
+                    $"The room-pack fade must resume its object pass without moving Link (pass {pass + 1}).");
+            }
+            FailIf(suspended != expectedTransfers || memory.ReadWramByte(graphicsSlots) != 0x35 ||
+                memory.ReadWramByte(graphicsSlots + 4) != 0x55,
+                $"Expected cold farmer and banner uploads and a warm boy header; observed {suspended} transfers.");
+            app.Step(1, Vector2.Right, batched: batched);
+            FailIf(session.Transitions.IsTransitioning || player.PrecisePosition != arrival + Vector2.Right,
+                "Held Right must move Link on the first update after the palette clears.");
+        });
+}
