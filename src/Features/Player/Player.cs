@@ -1273,6 +1273,27 @@ public partial class Player : Node2D
 		_deathSequenceIndex = _deathSpinLoopsRemaining = 0;
 	}
 
+	internal void ClearAnimationForRoomLoad()
+	{
+		_scriptedLinkAnimationMode = null;
+		LinkNativeAnimationDatabase.For(AssetRoot).Clear(_inventory.RuntimeState);
+	}
+
+	internal void InitializeStandingWarpAnimation() => ResetLinkWalkAnimation();
+
+	internal void ClearLinkObjectForCutscene()
+	{
+		// bank0.clearLinkObject clears the physical slot, including coordinates.
+		SetScriptedPosition(Vector2.Zero);
+		SetCutsceneDrawZFixed(0);
+		SetCutsceneSpriteFrame(null);
+		_scriptedLinkAnimationMode = null;
+		const int linkSlot = 0xd000, objectBytes = 0x40;
+		for (int offset = 0; offset < objectBytes; offset++)
+			_inventory.RuntimeState.SetWramByte(linkSlot + offset, 0);
+		Visible = false;
+	}
+
 	public void BeginTimeWarpTransition(Vector2 portalPosition, bool portalContact = true)
 	{
 		// interactionBeginTimewarp copies the portal position into w1Link and
@@ -1466,7 +1487,11 @@ public partial class Player : Node2D
 		if(AdvanceCreditsLink())return;
 		if(_nativeInitializationPending&&!_world.LinkDisabled)
 		{
-			_nativeInitializationPending=false;ClearNativeItemParents();Visible=true;return;
+			_nativeInitializationPending = false;
+			ClearNativeItemParents();
+			ResetLinkWalkAnimation();
+			Visible = true;
+			return;
 		}
 		RetireSupersededNativeRequests();
 		ResetBabyForForcedState();

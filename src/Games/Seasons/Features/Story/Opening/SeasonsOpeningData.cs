@@ -17,7 +17,6 @@ internal sealed class SeasonsOpeningData
     private readonly Dictionary<(int, int), string> _actorAnimations = [];
     private readonly Dictionary<int, string> _texts = [];
     private readonly Dictionary<int, byte[]> _registers = [];
-    private readonly Dictionary<int, (int Loop, int[] Parameters)> _linkLoops = [];
     internal (int Duration, int Palette)[] CastleLightning { get; }
 
     internal SeasonsOpeningData(SeasonsWorldData world)
@@ -33,9 +32,6 @@ internal sealed class SeasonsOpeningData
             _texts.Add(row.HexWord(0), row.Base64Utf8(1));
         foreach (var row in Table("gfx_registers", ["index", "registers", "source"]).Rows)
             _registers.Add(row.HexByte(0), row.RequiredString(1).Split(',').Select(value => Convert.ToByte(value, 16)).ToArray());
-        foreach (var row in Table("link_loops", ["animation", "loop-start", "parameters", "source"]).Rows)
-            _linkLoops.Add(row.HexByte(0), (row.UnsignedDecimal(1), row.RequiredString(2).Split(',').Select(value => Convert.ToInt32(value, 16)).ToArray()));
-
     }
 
     private static GeneratedTable Table(string name, string[] columns) => GeneratedTable.Load(
@@ -58,8 +54,6 @@ internal sealed class SeasonsOpeningData
     }
     internal byte[] Registers(int index) => _registers[index];
     internal ObjectSpriteFrame[] LinkFrames(int animation, int direction = 0) => LinkSprites.SpriteFrames($"link-native-{animation:x2}-{direction}");
-    internal int LinkLoop(int animation) => _linkLoops[animation].Loop;
-    internal int LinkParameter(int animation, int frame) => _linkLoops[animation].Parameters[frame];
     internal string Animation(int id, int animation) => _actorAnimations.TryGetValue((id, animation), out var frames) ? frames :
         throw new NotSupportedException($"data/seasons/interactionAnimations.s: missing ${id:x2} animation ${animation:x2}.");
 

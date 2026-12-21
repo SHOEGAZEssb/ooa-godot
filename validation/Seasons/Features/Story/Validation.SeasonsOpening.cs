@@ -349,6 +349,18 @@ public sealed partial class ValidationRoot
                             session.Memory.ReadField("wCutsceneTrigger") != 0,
                             $"Seasons must enter cutscene ${expected:x2} at state zero with its request consumed.");
                     }
+                    if (session.Phase == SeasonsOpeningPhase.Imprisonment)
+                    {
+                        // cutscene06Funcf calls clearLinkObject before switching scenes.
+                        var native = new LinkCollisionRom(game: OracleGame.Seasons);
+                        for (int offset = 0; offset < 0x40; offset++) native[0xd000 + offset] = 0xff;
+                        native.Call(0x353c);
+                        FailIf(session.Link.Visible || session.Link.PrecisePosition != Vector2.Zero,
+                            "The castle cutscene must clear Link's retired position and visibility.");
+                        foreach (int address in new[] { 0xd008, 0xd020, 0xd021, 0xd022, 0xd023, 0xd030, 0xd031 })
+                            FailIf(session.Memory.ReadWramByte(address) != native[address],
+                                $"The castle cutscene must clear Link's native field ${address:x4}.");
+                    }
                     if (session.Phase == SeasonsOpeningPhase.Aftermath)
                         FailIf(session.RoomId != 0xb6 || session.Room.TilesetStateModifier != 3,
                             "The temple ending must load the winter $b6 checkpoint from respawn preset zero.");

@@ -246,7 +246,8 @@ internal sealed partial class SeasonsOpeningEvent
                 _counter = 60; State = 15; break;
             case 15:
                 if (!Tick()) return;
-                session.Entities.ClearDynamicInteractions(); NativeLink.End(); session.Link.Hide(); session.Save.SetGlobalFlag(0x30, false);
+                session.Entities.ClearDynamicInteractions(); NativeLink.End(); session.Link.ClearLinkObjectForCutscene();
+                session.Save.SetGlobalFlag(0x30, false);
                 SelectCutscene(0x07); Fade(true); break;
         }
     }

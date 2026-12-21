@@ -100,30 +100,64 @@ internal sealed class LinkNativeAnimationDatabase
 		Publish(memory, ReadFrame(pointer, source), 0xd0);
 	}
 
+	// bank6.specialObjectSetAnimation_body indexes the selected pack's object
+	// pointer table before selecting a mode; cutscene $08 is not Link $00.
+	internal void SetSpecialObject(OracleRuntimeState memory, int objectId, int mode) =>
+		SetPointer(memory, mode, SpecialObjectPointer(objectId, mode), "specialObjectAnimationTable");
+
+	internal int SpecialObjectFrameIndex(OracleRuntimeState memory, int objectId, int mode, int frameCount) =>
+		FrameIndexAt(memory, SpecialObjectPointer(objectId, mode), frameCount, "specialObjectAnimationTable");
+
+	// clearLinkObject and full room reloads leave no loaded frame for Link.
+	internal void Clear(OracleRuntimeState memory)
+	{
+		RequireGame(memory);
+		memory.SetWramByte(0xd030, 0);
+		Publish(memory, (0, 0, 0, 0), 0xd0);
+	}
+
+	private int SpecialObjectPointer(int objectId, int mode)
+	{
+		if ((uint)objectId > SpecialObjectId.Raft) throw new ArgumentOutOfRangeException(nameof(objectId));
+		if ((uint)mode > byte.MaxValue) throw new ArgumentOutOfRangeException(nameof(mode));
+		const int agesAnimationTable = 0x4479, seasonsAnimationTable = 0x446f;
+		int table = _game == OracleGame.Ages ? agesAnimationTable : seasonsAnimationTable;
+		return ReadWord(ReadWord(table + objectId * 2, "specialObjectAnimationTable") + mode * 2,
+			"specialObjectAnimationTable mode");
+	}
+
 	internal int FrameIndex(OracleRuntimeState memory, int mode, int frameCount)
 	{
 		// JUMP/CAPE atlases follow contiguous native triples; the live cursor owns their phase.
+		if ((uint)mode >= _pointers.Length) throw new ArgumentOutOfRangeException(nameof(mode));
+		return FrameIndexAt(memory, _pointers[mode], frameCount, _sources[mode]);
+	}
+
+	private int FrameIndexAt(OracleRuntimeState memory, int firstFrame, int frameCount, string source)
+	{
 		RequireGame(memory);
-		if ((uint)mode >= _pointers.Length || frameCount < 1)
-			throw new ArgumentOutOfRangeException(nameof(mode));
+		if (frameCount < 1) throw new ArgumentOutOfRangeException(nameof(frameCount));
 		int cursor = memory.ReadWramByte(0xd022) | memory.ReadWramByte(0xd023) << 8;
-		int offset = cursor - _pointers[mode] - 3;
+		int offset = cursor - firstFrame - 3;
 		if (offset < 0 || offset % 3 != 0 || offset / 3 >= frameCount)
-			throw new NotSupportedException($"{_sources[mode]}: native cursor ${cursor:x4} has no represented frame in mode ${mode:x2}.");
+			throw new NotSupportedException($"{source}: native cursor ${cursor:x4} has no represented frame.");
 		return offset / 3;
+	}
+
+	private int ReadWord(int address, string source) => ReadByte(address, source) | ReadByte(address + 1, source) << 8;
+
+	private byte ReadByte(int address, string source)
+	{
+		if (address is < 0x4000 or > 0x7fff)
+			throw new NotSupportedException($"{source}: native Link animation read ${address:x4} leaves its ROM bank.");
+		return _bank[address - 0x4000 + 2];
 	}
 
 	private (byte Counter, byte Graphics, byte Parameter, int Cursor) ReadFrame(int pointer, string source)
 	{
-		byte Read(int address)
-		{
-			if (address is < 0x4000 or > 0x7fff)
-				throw new NotSupportedException($"{source}: native Link animation read ${address:x4} leaves its ROM bank.");
-			return _bank[address - 0x4000 + 2];
-		}
-		if (Read(pointer) == 0xff)
-			pointer += 1 + Read(pointer + 1) - 0x100;
-		return (Read(pointer), Read(pointer + 1), Read(pointer + 2), pointer + 3);
+		if (ReadByte(pointer, source) == 0xff)
+			pointer += 1 + ReadByte(pointer + 1, source) - 0x100;
+		return (ReadByte(pointer, source), ReadByte(pointer + 1, source), ReadByte(pointer + 2, source), pointer + 3);
 	}
 
 	private static void Publish(OracleRuntimeState memory, (byte Counter, byte Graphics, byte Parameter, int Cursor) frame, int page)

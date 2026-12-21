@@ -156,7 +156,8 @@ public partial class GameRoot
             link_y = active ? (float?)_scene.Player.Position.Y : null,
             object_slots = diagnostics?.Slots,
             rng = diagnostics?.Rng,
-            gameplay = active && includeGameplay && _newGameIntro is null && !summoning ? TasGameplayState(_gameplaySession!) : null
+            gameplay = active && includeGameplay && _newGameIntro is null && !summoning &&
+                !_gameplaySession!.Transitions.NativeRoomLoadPending ? TasGameplayState(_gameplaySession!) : null
         };
     }
 
@@ -170,7 +171,7 @@ public partial class GameRoot
         return new
         {
             group = _rooms.ActiveGroup,
-            room = _rooms.CurrentRoom.Id,
+            room = session.Transitions.NativeSelectedRoomId,
             x_fixed = FixedCoordinate(link.PrecisePosition.X),
             y_fixed = FixedCoordinate(link.PrecisePosition.Y),
             facing = memory.ReadWramByte(0xd008),

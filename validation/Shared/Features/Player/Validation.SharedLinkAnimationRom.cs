@@ -76,6 +76,22 @@ public sealed partial class ValidationRoot
             try { animations.Set(memory, 0x38); throw new Exception("Invalid native Link mode was accepted."); }
             catch (NotSupportedException) { }
             FailIf(memory.ReadWramByte(0xd030) != before, "Unsupported Link mode must fail before native state mutation.");
+            // Special-object $08 reads a different animation table even for a
+            // mode number already used by ordinary Link.
+            native[0xd001] = SpecialObjectId.LinkCutscene;
+            foreach (int mode in new[] { 0x00, 0x07, 0x09, 0x0a, 0x10, 0x14 })
+            {
+                animations.SetSpecialObject(memory, SpecialObjectId.LinkCutscene, mode);
+                native.Call(set, bank: 0, accumulator: mode);
+                Check($"cutscene set${mode:x2}");
+                FailIf(animations.SpecialObjectFrameIndex(memory, SpecialObjectId.LinkCutscene, mode, 32) != 0,
+                    $"{game}: cutscene animation ${mode:x2} must start at the selected ROM pointer.");
+                for (int update = 1; update <= 300; update++)
+                {
+                    animations.Animate(memory); native.Call(animate, bank: 0);
+                    Check($"cutscene mode${mode:x2}/update{update}");
+                }
+            }
             FailIf(native.RandomUpdates != 0, "Native Link animation must not consume RNG.");
         }
         GD.Print($"Validated {comparisons} both-ROM Link animation states and all native Link graphics: all $38 modes, long-frame fallthrough, signed loops, repeated initialization and live cursor/counter/mode aliases.");

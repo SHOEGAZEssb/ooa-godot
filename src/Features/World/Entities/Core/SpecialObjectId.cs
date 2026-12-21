@@ -5,6 +5,8 @@ public static class SpecialObjectId
 {
     // constants/common/specialObjects.s: SPECIALOBJECT_LINK
     public const int Link = 0x00;
+    // constants/common/specialObjects.s: SPECIALOBJECT_LINK_CUTSCENE
+    public const int LinkCutscene = 0x08;
     // constants/common/specialObjects.s: SPECIALOBJECT_MINECART
     public const int Minecart = 0x0a;
     // constants/common/specialObjects.s: SPECIALOBJECT_RICKY

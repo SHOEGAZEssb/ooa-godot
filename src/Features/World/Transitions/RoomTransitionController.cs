@@ -80,6 +80,11 @@ public class RoomTransitionController : IDisposable
 	internal bool DeathUpdatesSuspendedByWarp => _warpActive && !AwaitingLinkWarpState;
 	internal bool SuppressesDestinationMusic => _warpActive && _suppressDestinationMusic;
 	public bool ScrollActive => _scroll.Active;
+
+	// screenTransitionState2 selects the room before cutscene05 replaces its layout.
+	internal int NativeSelectedRoomId => _roomPackArrival is null ? _rooms.CurrentRoom.Id : _pendingWarp.DestinationRoom;
+	internal bool NativeRoomLoadPending => _warpPhase == WarpPhase.LoadRoom;
+
 	internal bool RoomExitPending => !_disposed && !IsTransitioning &&
 		(_entities.RuntimeState.ReadField("wScrollMode") & 4) != 0;
 	internal bool RoomPackTransitionActive => _roomPackArrival is not null;
@@ -488,6 +493,7 @@ public class RoomTransitionController : IDisposable
 		}
 		if (!_standingArrivalPending) return;
 		_standingArrivalPending = false;
+		_player.InitializeStandingWarpAnimation();
 		WarpTransitionHandler handler = _warps.HandlerFor(_pendingWarp.DestinationTransition);
 		if (handler == WarpTransitionHandler.Shifted)
 			_player.SetScriptedPosition(_player.PrecisePosition - new Vector2(8,0));
@@ -1440,6 +1446,8 @@ public class RoomTransitionController : IDisposable
 			PlaceStandingWarpDestination(spawn);
 		}
 
+		if (_roomPackArrival is null && !ExtendedSequenceActive && !warp.MountedArrival)
+			_player.ClearAnimationForRoomLoad();
 		if (warp.DestinationTransition == WarpDestinationTransition.Invisible)
 			_player.Visible = false;
 		BeginDestinationPresentation(spawn);
