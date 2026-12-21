@@ -151,8 +151,9 @@ public partial class KeeseCharacter : EnemyCharacter
                     else
                     {
                         OracleRandomResult directionRandom = _random.Next();
-                        if ((directionRandom.High & 0x0f) == 0 &&
-                            (directionRandom.Low & 0x1f) == 0)
+                        // ecom_randomBitwiseAndBCE clears A. OR B tests only
+                        // the RNG high byte's low nibble. C contains the replacement angle.
+                        if ((directionRandom.High & 0x0f) == 0)
                             _angle = directionRandom.Low & 0x1f;
                     }
                 }

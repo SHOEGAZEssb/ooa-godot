@@ -123,6 +123,7 @@ public partial class GameRoot
     {
         var link = _scene.Player;
         var inventory = session.Inventory;
+        var memory = inventory.RuntimeState;
         // The Game Boy stores the low and high bytes of each 8.8 coordinate.
         static int FixedCoordinate(float value) => (int)MathF.Round(value * 256) & 0xffff;
         return new
@@ -131,7 +132,10 @@ public partial class GameRoot
             room = _rooms.CurrentRoom.Id,
             x_fixed = FixedCoordinate(link.PrecisePosition.X),
             y_fixed = FixedCoordinate(link.PrecisePosition.Y),
-            facing = inventory.RuntimeState.ReadWramByte(0xd008),
+            facing = memory.ReadWramByte(0xd008),
+            link_anim_mode = memory.ReadWramByte(0xd030),
+            link_anim_graphic = memory.ReadWramByte(0xd031),
+            link_anim_counter = memory.ReadWramByte(0xd020),
             health_quarters = inventory.HealthQuarters,
             max_health_quarters = inventory.MaxHealthQuarters,
             rupees = inventory.Rupees,

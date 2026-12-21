@@ -221,6 +221,7 @@ public sealed partial class ValidationRoot
             MoveTo(216, 88);
             Cross(Vector2.Right, 4, 0x30);
             Fight<EnemyCharacter>();
+            RecoverWithHeartRing(new(152, 88), new(168, 88));
             MoveTo(152, 88);
             app.Step(85, Vector2.Right);
             MoveTo(216, 40);
@@ -232,12 +233,18 @@ public sealed partial class ValidationRoot
 
         internal void TakeExteriorStairsForTimedKey()
         {
+            // Take the wider passage south of the chest instead of backtracking
+            // through the upper lane alongside the wall-following blade traps.
+            MoveTo(72, 120);
+            MoveTo(200, 120);
             MoveTo(200, 152);
             Cross(Vector2.Down, 4, 0x37);
+            RecoverWithHeartRing(new(168, 24), new(184, 24));
             MoveTo(104, 24);
             PushRoller(Vector2.Left, 0, 64);
             MoveTo(88, 64);
             MoveTo(200, 72);
+            RecoverWithHeartRing(new(184, 72), new(200, 72));
             MoveTo(192, 104);
             PushRoller(Vector2.Left, 1, 144);
             MoveTo(168, 152);
@@ -459,14 +466,22 @@ public sealed partial class ValidationRoot
             WalkUntil(Vector2.Up, () => session.Link.Position.Y <= 25, "north bank");
             MoveTo(104, 24);
             Cross(Vector2.Up, 4, 0x24);
+            Fight<RopeCharacter>();
+            RecoverWithHeartRing(new(56, 88), new(72, 88));
             MoveTo(24, 88);
             Cross(Vector2.Left, 4, 0x23);
+            // The cleared key room is the recovery point. Deal with the Stalfos
+            // here, rather than pacing directly on the Sparks' patrol.
+            Fight<StalfosCharacter>();
             MoveTo(24, 88);
             Cross(Vector2.Left, 4, 0x22);
         }
 
         internal void ClearPolsVoiceRoom()
         {
+            // Clear the bat and arrow crossfire before using both hands on pots and bombs.
+            Fight<EnemyCharacter>();
+            RecoverWithHeartRing(new(176, 88), new(208, 88));
             EquipB(TreasureId.Bracelet);
             MoveTo(184, 120);
             LiftPot(Vector2.Down);

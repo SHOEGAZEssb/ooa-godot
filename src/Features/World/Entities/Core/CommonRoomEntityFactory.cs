@@ -787,7 +787,7 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
                     throw new InvalidOperationException($"{source.Source}: ENEMY_GEL requires one graphic and three native animations.");
                 var gel=new GelCharacter {Name=name,ZIndex=ObjectDrawPriority.BehindLinkZIndex};
                 gel.Initialize(record,room,position,owner.Random);
-                return new GelRoomEntity(gel,source,owner.OnSoundRequested);
+                return new GelRoomEntity(gel,source,owner.OnSoundRequested,owner.RuntimeState);
             case EnemyId.Zol:
                 if(record.Sprites.Length!=1 || record.Animations.Length!=6 || !record.SourceGrayscaleInverted)
                     throw new InvalidOperationException($"{source.Source}: ENEMY_ZOL requires one graphic and six native animations.");

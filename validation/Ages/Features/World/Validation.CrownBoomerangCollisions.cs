@@ -222,6 +222,7 @@ public sealed partial class ValidationRoot
             _entities.Clear();
             _player.WarpTo(new(24, 24));
             var gel = _entities.Spawn<GelCharacter>(new GelSpawn(new(124, 104)));
+            gel.InitializeStateZero();
             gel.SetStateForValidation(GelState.Waiting, counter1: 200);
             gel.Health = 3;
             Step();

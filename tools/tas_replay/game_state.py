@@ -3,6 +3,8 @@
 GAME_STATE, TEXT_ACTIVE = 0xC2EE, 0xCBA0
 STANDARD_GAMEPLAY = 2
 LINK_DIRECTION, LINK_Y, LINK_X = 0xD008, 0xD00A, 0xD00C
+# w1Link.animCounter, animMode and the currently published body graphic (var31).
+LINK_ANIM_COUNTER, LINK_ANIM_MODE, LINK_ANIM_GRAPHIC = 0xD020, 0xD030, 0xD031
 
 # Clean US symbol addresses: wActiveGroup, wActiveRoom, wInventoryB,
 # wLinkHealth, wNumRupees and wSwordLevel, in that order.
@@ -11,6 +13,7 @@ RAM_LAYOUT = {
     "seasons": (0xCC49, 0xCC4C, 0xC680, 0xC6A2, 0xC6A5, 0xC6AC),
 }
 INTEGER_FIELDS = ("group", "room", "x_fixed", "y_fixed", "facing",
+                  "link_anim_mode", "link_anim_graphic", "link_anim_counter",
                   "health_quarters", "max_health_quarters", "rupees",
                   "equipped_a", "equipped_b", "sword_level")
 FIELDS = (*INTEGER_FIELDS, "dialogue_open")
@@ -29,7 +32,9 @@ def native_gameplay(read, game, phase):
     return dict(group=read(group), room=read(room),
                 x_fixed=read(LINK_X) | read(LINK_X + 1) << 8,
                 y_fixed=read(LINK_Y) | read(LINK_Y + 1) << 8,
-                facing=read(LINK_DIRECTION), health_quarters=read(health),
+                facing=read(LINK_DIRECTION), link_anim_mode=read(LINK_ANIM_MODE),
+                link_anim_graphic=read(LINK_ANIM_GRAPHIC), link_anim_counter=read(LINK_ANIM_COUNTER),
+                health_quarters=read(health),
                 max_health_quarters=read(health + 1),
                 rupees=decode_bcd(read(rupees)) + 100 * decode_bcd(read(rupees + 1)),
                 equipped_a=read(slot_b + 1), equipped_b=read(slot_b),

@@ -4,7 +4,7 @@ namespace Oracles;
 /// <summary>Link contact queues attachment for later enemy dispatch. Contact alone does not establish a hold.</summary>
 public partial class GelCharacter : EnemyCharacter, ITerrainShadowSource
 {
-    internal override bool InitializationPending => false;
+    internal override bool InitializationPending => _state == GelState.Uninitialized;
 
     int? ITerrainShadowSource.TerrainShadowZHigh => ZFixed >> 8;
     private GelBehaviorProfile? _behaviorSourceCache;
@@ -47,9 +47,8 @@ public partial class GelCharacter : EnemyCharacter, ITerrainShadowSource
         _random = random;
         _movement = new EnemyTerrainMovement(this, room);
         _verticalMotion = new EnemyVerticalMotion(this, _behavior.Gravity);
-        _state = GelState.Waiting;
-        _counter1 = _behavior.InitialWaitFrames;
-        _collisionEnabled = true;
+        _state = GelState.Uninitialized;
+        _collisionEnabled = false;
 
         InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(definition));
         ConfigureSwordKnockback(room, EnemyKnockbackMotion.Terrain);
@@ -57,17 +56,34 @@ public partial class GelCharacter : EnemyCharacter, ITerrainShadowSource
             room,
             animateWhileFallingInHole: false,
             zPosition: () => _verticalMotion.ZFixed);
+        Visible = false;
+    }
+
+    internal void InitializeStateZero()
+    {
+        if (!InitializationPending) return;
+        _random.Next(); // enemyStandardUpdate initializes var3d before enemyCode43.
+        _state = GelState.Waiting;
+        _counter1 = _behavior.InitialWaitFrames;
+        _collisionEnabled = true;
+        Visible = true;
         RestartAnimation(0);
     }
 
     internal void UpdateFrame(
         Vector2 linkPosition,
-        Vector2I linkFacing,
-        bool anyButtonJustPressed)
+        int linkAngle,
+        bool anyButtonJustPressed,
+        Vector2? angleTarget = null)
     {
         AttachmentRestrictionActive = false;
         if (IsDead)
             return;
+        if (InitializationPending)
+        {
+            InitializeStateZero();
+            return;
+        }
         if (BeginFrame(continueDuringHitAndKnockback: true))
             return;
         if (CheckHazards())
@@ -84,11 +100,12 @@ public partial class GelCharacter : EnemyCharacter, ITerrainShadowSource
 
         if (_state == GelState.Attached)
         {
-            Position = linkPosition;
+            // gel_stateD copies only w1Link.xh/yh; the Gel keeps its own fractions.
+            Position = linkPosition.Floor() + (Position - Position.Floor());
             _counter2--;
             if (_counter2 <= 0)
             {
-                BeginHop(AngleAwayFromFacing(linkFacing));
+                BeginHop(linkAngle >= 0x80 ? _random.Next().Value & ObjectAngle.Mask : linkAngle ^ 0x10);
                 return;
             }
             if (anyButtonJustPressed)
@@ -119,7 +136,7 @@ public partial class GelCharacter : EnemyCharacter, ITerrainShadowSource
                     _state = GelState.Inching;
                     _counter1 = _behavior.InchFrames;
                     _angle = OracleObjectMovement.Shared.RelativeAngle(
-                        Position, linkPosition);
+                        Position, angleTarget ?? linkPosition);
                 }
                 return;
 
@@ -138,7 +155,7 @@ public partial class GelCharacter : EnemyCharacter, ITerrainShadowSource
                 if (--_counter1 > 0)
                     return;
                 BeginHop(OracleObjectMovement.Shared.RelativeAngle(
-                    Position, linkPosition));
+                    Position, angleTarget ?? linkPosition));
                 return;
 
             case GelState.Hopping:
@@ -214,21 +231,12 @@ public partial class GelCharacter : EnemyCharacter, ITerrainShadowSource
         RestartAnimation(0);
     }
 
-    private int AngleAwayFromFacing(Vector2I facing)
-    {
-        if (facing == Vector2I.Zero)
-            return _random.Next().Value & 0x1f;
-        int linkAngle = facing == Vector2I.Up ? 0x00
-            : facing == Vector2I.Right ? 0x08
-            : facing == Vector2I.Down ? 0x10
-            : 0x18;
-        return (linkAngle + 0x10) & ObjectAngle.Mask;
-    }
 
 }
 
 internal enum GelState
 {
+    Uninitialized = 0,
     Waiting = 8,
     Inching = 9,
     Shaking = 10,

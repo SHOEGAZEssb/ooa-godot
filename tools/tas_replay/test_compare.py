@@ -71,6 +71,18 @@ class CompareTest(unittest.TestCase):
         self.assertEqual(report["logic"]["first_gameplay_difference"]["fields"],
                          {"x_fixed": {"native": 0, "clone": 1}})
 
+    def test_link_walk_pose_fails_even_with_same_position_and_pixels(self):
+        snapshot = dict.fromkeys(INTEGER_FIELDS, 0) | {
+            "dialogue_open": False, "link_anim_mode": 0x10,
+            "link_anim_graphic": 0x58, "link_anim_counter": 4,
+        }
+        self.write_gameplay(snapshot, snapshot | {"link_anim_graphic": 0x54}, same_pixels=True)
+        status, report = self.report_gameplay()
+        self.assertEqual(status, 1)
+        self.assertIsNone(report["first_divergence"])
+        self.assertEqual(report["logic"]["first_gameplay_difference"]["fields"],
+                         {"link_anim_graphic": {"native": 0x58, "clone": 0x54}})
+
     def test_boot_only_is_not_a_gameplay_pass(self):
         self.write_gameplay(None, None, same_pixels=True)
         status, report = self.report_gameplay()

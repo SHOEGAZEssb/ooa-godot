@@ -9,6 +9,10 @@ public sealed partial class ValidationRoot
         {
             var session = root._seasonsGameplay!;
             var app = new ApplicationValidationFixture(root);
+            // The passage is reached after Hero's Cave. Match that loadout
+            // rather than walking under the bats unarmed from the intro.
+            session.Inventory.GiveTreasure(TreasureId.Sword, 1);
+            session.Inventory.EquipA(TreasureId.Sword);
             session.DebugTravel(4, 0x32);
             session.Link.WarpTo(new(184, 84));
             WalkSnakesRemainsSideview(session, app);
@@ -20,8 +24,25 @@ public sealed partial class ValidationRoot
     {
         void Walk(Vector2 direction, Func<bool> arrived, string destination)
         {
-            for (int tick = 0; tick < 360 && !arrived(); tick++)
-                app.Step(1, direction);
+            for (int tick = 0; tick < 360 && !arrived() && !session.Link.IsDying; tick++)
+            {
+                var link = session.Link;
+                var bat = direction != Vector2.Zero && !link.IsAttacking
+                    ? session.Entities.Entities<KeeseCharacter>()
+                        .Where(actor => actor.Visible && !actor.IsDead &&
+                            Math.Abs(actor.Position.X - link.Position.X) <= 21 &&
+                            Math.Abs(actor.Position.Y - link.Position.Y) <= 8)
+                        .MinBy(actor => actor.Position.DistanceSquaredTo(link.Position))
+                    : null;
+                if (bat is null)
+                {
+                    app.Step(1, direction);
+                    continue;
+                }
+                float horizontal = bat.Position.X - link.Position.X;
+                app.Step(1, horizontal < 0 ? Vector2.Left : Vector2.Right);
+                app.Step(1, Vector2.Zero, ["attack"], ["attack"]);
+            }
             FailIf(!arrived(), $"Snake's Remains passage to {destination}: {session.Rooms.ActiveGroup}:{session.RoomId:x2}, Link {session.Link.Position}, HP {session.Inventory.HealthQuarters}, tile ${session.Room.GetMetatile(session.Link.Position):x2}.");
         }
         void FinishTransition() => Walk(Vector2.Zero, () => !session.Transitions.IsTransitioning, "transition handoff");

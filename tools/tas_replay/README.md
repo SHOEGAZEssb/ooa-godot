@@ -39,7 +39,9 @@ the clone's replay file slots are in-memory.
 - Exit 1: a mismatch in input or covered gameplay state.
 - Exit 2: failed or incomplete capture, malformed data, or no comparable gameplay.
 - The default gate checks world group and room, exact 8.8 Link coordinates,
-  facing, open dialogue, health, rupees, equipped items and sword level.
+  facing, Link’s animation mode, body graphic and playback counter, open
+  dialogue, health, rupees, equipped items and sword level. Rerecord older
+  traces that do not contain the animation fields.
   `logic.first_gameplay_difference` and `logic.first_difference_by_field`
   give the update index, original sample timestamp and differing values.
   Startup and initial room loading are not standard gameplay snapshots.

@@ -4923,13 +4923,14 @@ public sealed partial class ValidationRoot
         var gel = new GelCharacter();
         gel.Initialize(
             database.ImportedEnemy(EnemyId.Gel), holeRoom, holeEntry, new OracleRandom());
+        gel.InitializeStateZero();
         gel.SetStateForValidation(
             GelState.Waiting,
             counter1: 1000,
             animation: 0);
         int gelFrame = gel.CurrentAnimationFrame;
         for (int update = 0; update < 4; update++)
-            gel.UpdateFrame(_player.Position, Vector2I.Down, false);
+            gel.UpdateFrame(_player.Position, 0x10, false);
         FailIf(
             !gel.IsFallingIntoHole ||
             gel.CurrentAnimationFrame != gelFrame,
@@ -5410,6 +5411,7 @@ public sealed partial class ValidationRoot
         Vector2 latchPosition = new(180, 140);
         GelCharacter latchGel = _entities.Spawn<GelCharacter>(
             new GelSpawn(latchPosition, "LatchGel"));
+        latchGel.InitializeStateZero();
         _player.WarpTo(latchPosition, recordSafe: false);
         _player.RefillHealth();
         int healthBeforeLatch = _player.HealthQuarters;
@@ -5425,22 +5427,26 @@ public sealed partial class ValidationRoot
         StepGameplayUpdates(1, Vector2.Zero);
         FailIf(latchGel.Counter2 != 119 || !_entities.PlayerSwordDisabled,
             "The first Gel stateD update must publish the item restriction.");
-        bool movementPhase = _entities.PlayerMovementDisabled;
-        _entities.AdvanceEntityFrames(1.0 / 60.0, _player);
-        FailIf(
-            _entities.PlayerMovementDisabled == movementPhase,
-            "Attached Gel did not immobilize Link on alternating updates.");
+        bool GelStopsTranslation() => (_entities.RuntimeState.ReadField("wLinkImmobilized") & 0x20) != 0;
+        var movementPhase = GelStopsTranslation();
+        var beforeTurn = _player.PrecisePosition;
+        StepGameplayUpdates(1, Vector2.Down);
+        FailIf(GelStopsTranslation() == movementPhase ||
+            movementPhase && (_player.PrecisePosition != beforeTurn || _player.FacingVector != Vector2I.Down),
+            "A latched Gel must alternate translation without blocking Link's facing.");
         for (int frame = 0; frame < 117; frame++)
-            _entities.AdvanceEntityFrames(1.0 / 60.0, _player);
+            StepGameplayUpdates(1, Vector2.Zero);
         FailIf(
             !latchGel.IsAttached || latchGel.Counter2 != 1,
             "Gel did not remain attached through latch update 119: " +
             $"state={latchGel.State}, counter2={latchGel.Counter2}, " +
             $"entityFrame={_entities.FrameCounter}.");
-        _entities.AdvanceEntityFrames(1.0 / 60.0, _player);
+        var releaseRandom = new OracleRandom();
+        releaseRandom.RestoreState(_random.CaptureState());
+        latchGel.UpdateFrame(_player.Position, 0xff, anyButtonJustPressed: false);
         FailIf(
             latchGel.IsAttached || latchGel.State != GelState.Hopping ||
-            latchGel.Angle != 0x00 || latchGel.CollisionEnabled ||
+            latchGel.Angle != (releaseRandom.Next().Value & ObjectAngle.Mask) || latchGel.CollisionEnabled ||
             _entities.PlayerSwordDisabled,
             "Gel did not automatically release after 120 updates with hop collision disabled.");
         _entities.AdvanceEntityFrames(1.0 / 60.0, _player);
@@ -5451,16 +5457,17 @@ public sealed partial class ValidationRoot
         Vector2 buttonLatchPosition = new(120, 140);
         GelCharacter buttonGel = _entities.Spawn<GelCharacter>(
             new GelSpawn(buttonLatchPosition, "ButtonReleaseGel"));
+        buttonGel.InitializeStateZero();
         _player.WarpTo(buttonLatchPosition, recordSafe: false);
         StepGameplayUpdates(1, Vector2.Zero);
         StepGameplayUpdates(1, Vector2.Zero);
         FailIf(!buttonGel.IsAttached || buttonGel.Counter2 != 120, "Button-release test Gel did not latch.");
         for (int press = 0; press < 30; press++)
-            buttonGel.UpdateFrame(_player.Position, Vector2I.Down, anyButtonJustPressed: true);
+            buttonGel.UpdateFrame(_player.Position, 0x10, anyButtonJustPressed: true);
         FailIf(
             !buttonGel.IsAttached || buttonGel.Counter2 != 1,
             "Thirty button presses did not reduce the Gel latch counter to one.");
-        buttonGel.UpdateFrame(_player.Position, Vector2I.Down, anyButtonJustPressed: false);
+        buttonGel.UpdateFrame(_player.Position, 0x10, anyButtonJustPressed: false);
         FailIf(
             buttonGel.IsAttached || buttonGel.State != GelState.Hopping ||
             buttonGel.Angle != 0x00 || buttonGel.CollisionEnabled ||
@@ -5494,6 +5501,7 @@ public sealed partial class ValidationRoot
             _entities.RoomEnemyCount != hazardRoomEnemyCount + 1,
             "The counted hazard-validation Gel did not increment the live " +
             "room enemy count.");
+        holeGel.InitializeStateZero();
         _sound.ClearPlayRequestAudit();
         _entities.AdvanceEntityFrames(1.0 / 60.0, _player);
         FailIf(
@@ -5509,7 +5517,7 @@ public sealed partial class ValidationRoot
         for (int update = 2; update < 20; update++)
             holeGel.UpdateFrame(
                 _player.Position,
-                _player.FacingVector,
+                _player.NativePlanarAngle,
                 anyButtonJustPressed: false);
         FailIf(
             !_entities.Entities<GelCharacter>().Contains(holeGel) ||
@@ -5519,7 +5527,7 @@ public sealed partial class ValidationRoot
             "pull before the update-20 center check.");
         holeGel.UpdateFrame(
             _player.Position,
-            _player.FacingVector,
+            _player.NativePlanarAngle,
             anyButtonJustPressed: false);
         _entities.AdvanceEntityFrames(0.0, _player);
         RecentEnemyDefeatsState afterHazardDefeats =

@@ -3,7 +3,7 @@ namespace Oracles;
 
 internal sealed class GelRoomEntity
     : CombatEnemyRoomEntityAdapter<GelCharacter>, IFixedRoomEntity, IPlayerRestriction, ISomariaBlockCollisionRoomEntity,
-        IAfterPlayerUpdateRoomEntity, IBoomerangCollisionRoomEntity
+        IAfterPlayerUpdateRoomEntity, IBoomerangCollisionRoomEntity, IScreenTransitionPreloadRoomEntity
 {
     protected override void DamageByBoomerang(BoomerangItem item, int effect, ICollection<RoomEntitySpawn> spawns)
     {
@@ -27,7 +27,7 @@ internal sealed class GelRoomEntity
     public GelRoomEntity(
         GelCharacter gel,
         EnemyCombatSourceDescriptor combatSource,
-        Action<int> soundRequested)
+        Action<int> soundRequested, OracleRuntimeState runtime)
         : base(
             gel,
             gel.SetTransitionDrawOffset,
@@ -35,7 +35,7 @@ internal sealed class GelRoomEntity
                 combatSource,
                 CreateCombat(gel, soundRequested), soundRequested: soundRequested),
             collisionZ: () => gel.ZFixed >> 8)
-    { }
+    { _runtime = runtime; }
 
     public bool ApplySomariaBlockCollision(SomariaBlock block, ICollection<RoomEntitySpawn> spawns) =>
         ApplySomariaBlockCollision(block, Entity.Definition.RawDamage, Entity.NativeHitPending, spawns, deferNativeStatus: false);
@@ -47,19 +47,26 @@ internal sealed class GelRoomEntity
         CombatDescriptor.RequestSound(SoundId.SndDamageEnemy);
     }
 
-    private bool _disablesMovement;
+    private readonly OracleRuntimeState _runtime;
     public bool DisablesSword => Entity.AttachmentRestrictionActive;
     public bool AlternatesMovementWithSwordRestriction => false;
-    public bool DisablesMovement => _disablesMovement;
     public void AfterPlayerUpdate()
     {
         Entity.ClearAttachmentRestriction();
-        _disablesMovement = false;
     }
+    public ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)
+    {
+        Entity.InitializeStateZero();
+        return ScreenTransitionPresentation.Visible;
+    }
+
     public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
     {
-        Entity.UpdateFrame(frame.Player.Position, frame.Player.FacingVector, frame.AnyButtonJustPressed);
-        _disablesMovement = Entity.AttachmentRestrictionActive && (frame.Counter & 1) != 0;
+        Entity.UpdateFrame(frame.Player.Position, frame.Player.NativePlanarAngle, frame.AnyButtonJustPressed,
+            frame.LinkTarget ?? frame.Player.EnemyContactPosition);
+        // Keep direction input intact; only Link translation reads this bit.
+        if (Entity.AttachmentRestrictionActive && (frame.Counter & 1) != 0)
+            _runtime.SetField("wLinkImmobilized", (byte)(_runtime.ReadField("wLinkImmobilized") | 0x20));
     }
 
     private static EnemyCombatComponent CreateCombat(

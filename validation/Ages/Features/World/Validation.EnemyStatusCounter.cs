@@ -16,18 +16,19 @@ public sealed partial class ValidationRoot
         {
             var gel = new GelCharacter();
             gel.Initialize(database.ImportedEnemy(EnemyId.Gel), Room060MovementFixture(), new(64, 64), new());
+            gel.InitializeStateZero();
             counter.SetValue(gel, value);
-            gel.UpdateFrame(new(96, 64), Vector2I.Right, false);
+            gel.UpdateFrame(new(96, 64), 0x08, false);
             FailIf(gel.KnockbackCounter != value || gel.Counter1 != 15,
                 "Gel must run ordinary AI without decrementing a zero-low-bit recoil byte.");
             gel.TakeSwordHit(99);
             gel.ApplySwordKnockback(new(48, 64), EnemyKnockbackStrength.Low);
             counter.SetValue(gel, value);
             gel.DeferNativeHitStatus();
-            gel.UpdateFrame(new(96, 64), Vector2I.Right, false);
+            gel.UpdateFrame(new(96, 64), 0x08, false);
             FailIf(gel.IsDead || gel.KnockbackCounter != value || !gel.PendingKnockbackDeath,
                 "JUST_HIT must retain a lethally hit Gel before its zero-low-bit death dispatch.");
-            gel.UpdateFrame(new(96, 64), Vector2I.Right, false);
+            gel.UpdateFrame(new(96, 64), 0x08, false);
             FailIf(!gel.IsDead || gel.PendingKnockbackDeath,
                 "Counter80 must allow deferred death on the next update, just like counter00.");
             gel.Free();
