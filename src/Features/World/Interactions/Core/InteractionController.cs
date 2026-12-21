@@ -38,12 +38,16 @@ public sealed class InteractionController : IDisposable
     private bool _gashaCompletesHeartContainer;
     private bool _gashaShowingHeartContainer;
 
-    public bool DialogueOpen => !_disposed && (TreasureOrTextActive || _npcScripts?.BlocksGameplay == true);
+    // grab mode $03 does not open text. The treasure slot locks Link on
+    // its next visit via wDisabledObjects/state $08, not when it is collected.
+    public bool DialogueOpen => !_disposed && (TextOrRewardPresentationActive ||
+        GroundTreasures.Active is { Record.GrabMode: not TreasureGrabMode.SpinSlash } ||
+        _npcScripts?.BlocksGameplay == true);
 
-    private bool TreasureOrTextActive => _dialogue.BlocksPlayerInput ||
-        _chestTreasure is not null ||
-        GroundTreasures.Active is not null ||
-        _gashaState != GashaState.None;
+    private bool TextOrRewardPresentationActive => _dialogue.BlocksPlayerInput ||
+        _chestTreasure is not null || _gashaState != GashaState.None;
+
+    private bool TreasureOrTextActive => TextOrRewardPresentationActive || GroundTreasures.Active is not null;
     internal bool ChestRewardActive => _chestTreasure is not null;
     internal ChestTreasureEffect? ChestReward => _chestTreasure;
     internal GroundTreasureController GroundTreasures { get; }

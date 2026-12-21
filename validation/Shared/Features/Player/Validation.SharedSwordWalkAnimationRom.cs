@@ -5,7 +5,7 @@ public sealed partial class ValidationRoot
     private void ValidateSharedSwordWalkAnimationRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
-        foreach (var directionHeld in new[] { true, false })
+        foreach (var (directionHeld, grabSword) in new[] { (true, false), (false, false), (true, true) })
             WithGameplayCheckpoint(game, (root, batched) =>
             {
                 var session = root._gameplaySession!;
@@ -34,7 +34,7 @@ public sealed partial class ValidationRoot
                 rom.SetNativeByte(ages ? 0xcc1b : 0xcc1a, 0x1a); // resident sword graphics
                 const int animationMode = 0xd030, graphic = 0xd031, counter = 0xd020;
                 const int up = 0x40, pressB = 2;
-                void StepRom(int buttons) => rom.UpdateLinkItems(session.Entities.FrameCounter, buttons);
+                void StepRom(int buttons) => rom.UpdateLinkItems(session.Entities.FrameCounter, buttons, interactions: grabSword);
                 void CheckAnimation() =>
                     FailIf(memory.ReadWramByte(animationMode) != rom[animationMode] ||
                         memory.ReadWramByte(graphic) != rom[graphic] || player.LinkAnimationCounter != rom[counter],
@@ -52,6 +52,20 @@ public sealed partial class ValidationRoot
                 }
                 Vector2 beforeSword = player.PrecisePosition;
                 FailIf(beforeSword.Y >= start.Y, $"{game}: the fixture must walk before starting a sword swing.");
+                GroundTreasurePickup? pickup = null;
+                int child = 0;
+                if (grabSword)
+                {
+                    pickup = session.Entities.TrySpawnScriptTreasure(TreasureId.Sword, 3, player, "treasure.s:@grabMode3")
+                        ?? throw new InvalidOperationException("No interaction slot for the spin-slash sword.");
+                    child = 0xd040 + 0x100 * session.Entities.InteractionSlot(pickup);
+                    rom[child] = 1;
+                    rom[child + 1] = 0x60;
+                    rom[child + 2] = TreasureId.Sword;
+                    rom[child + 3] = 3;
+                    rom[child + 0x0b] = (byte)player.Position.Y;
+                    rom[child + 0x0d] = (byte)player.Position.X;
+                }
                 var input = directionHeld ? Vector2.Up : Vector2.Zero;
                 for (int step = 0; step < 3; step++)
                 {
@@ -59,6 +73,17 @@ public sealed partial class ValidationRoot
                         pressed: step == 0 ? ["item"] : [], batched: batched);
                     StepRom((directionHeld ? up : 0) | (step == 0 ? pressB : 0));
                     CheckAnimation();
+                    if (pickup is not null)
+                    {
+                        FailIf((int)pickup.State != rom[child + 4] || player.World.DialogueOpen,
+                            $"{game}: a silent sword reward must remain an object, not a textbox, on visit {step + 1}.");
+                        foreach (string field in new[] { "wLinkForceState", "wDisabledObjects" })
+                            FailIf(memory.ReadField(field) != rom.ReadNativeByte(memory.FieldAddress(field)),
+                                $"{game}: spin-slash sword {field} differs on visit {step + 1}.");
+                        FailIf(rom[child + 4] != (step == 0 ? 1 : 3) ||
+                            rom[child + 5] != (step == 2 ? 1 : 0),
+                            $"{game}: the ROM fixture must initialize, collect, then take control on sequential visits.");
+                    }
                     FailIf(!player.IsAttacking || rom[0xd200] == 0 || player.PrecisePosition != beforeSword ||
                         player.PrecisePosition != new Vector2(rom.Word(0xd00c) / 256f, rom.Word(0xd00a) / 256f),
                         $"{game}: sword must retain its parent and stationary coordinates.");
