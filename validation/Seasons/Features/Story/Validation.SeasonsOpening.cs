@@ -232,8 +232,20 @@ public sealed partial class ValidationRoot
                 bool quakeWithoutExplosions = false;
                 int previousLightningBits = 0, restoredLightningBits = 0;
                 SeasonsOpeningPhase preceding = session.Phase;
+                long leftTurnUpdate = -1;
+                long upTurnUpdate = -1;
                 void ObservePhase()
                 {
+                    if (session.Phase == SeasonsOpeningPhase.Aftermath && !session.Dialogue.IsOpen &&
+                        session.LastText is 0x2500 or 0x2501 &&
+                        session.Actors.FirstOrDefault(actor => actor.Id == 0x9d)?.Runner is
+                            { CurrentCommand: CutsceneWaitCommand { Frames: 6 }, Counter: 6 } runner)
+                    {
+                        if (runner.ActorAngle("Self") == ObjectAngle.Left && leftTurnUpdate < 0)
+                            leftTurnUpdate = application.UpdateCount;
+                        if (runner.ActorAngle("Self") == ObjectAngle.Up && upTurnUpdate < 0)
+                            upTurnUpdate = application.UpdateCount;
+                    }
                     if (session.Phase == SeasonsOpeningPhase.Capture)
                     {
                         int[][] destruction = [[0x65,0x75],[0x07,0x08,0x18],[0x78],[0x66,0x67,0x76,0x77]];
@@ -327,6 +339,10 @@ public sealed partial class ValidationRoot
                         if (session.Phase == SeasonsOpeningPhase.Aftermath && session.Dialogue.IsPageComplete) await CaptureSeasonsOpeningScreen("impa",root.GetViewport());
                     }
                 }
+                // Clean US $0:$b6: the two $96 turns start their six-update
+                // waits on frames 8944 and 9000 of the same controller replay.
+                FailIf(leftTurnUpdate < 0 || upTurnUpdate - leftTurnUpdate != 56,
+                    $"Impa's post-dialogue turns must preserve the native 56-update interval; observed {leftTurnUpdate} and {upTurnUpdate}.");
                 FailIf(danceUpdates is < 360 or > 363, $"Din's $0258 close-up must reject A until its counter is below $00f0; observed {danceUpdates} active updates.");
                 FailIf(restoredLightningBits != 0x0f, "The opening must verify all four lightning destruction lists through actual PART updates.");
                 FailIf(!session.Complete || session.RoomId != 0xb6 || !session.Save.HasGlobalFlag(0x0a) || session.Save.HasGlobalFlag(0x30) ||

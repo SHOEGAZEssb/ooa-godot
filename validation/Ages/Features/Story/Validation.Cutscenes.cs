@@ -1952,6 +1952,15 @@ public sealed partial class ValidationRoot
             "The room $59 boundary guard did not clamp Y=$76 and expand TX_010a -> TX_010c.");
         _dialogue.Close();
 
+        // Clean US $0:$59, capture frames 3060–3061: Right establishes
+        // facing, then Up+Right slides along the stone's left edge.
+        _player.WarpTo(new Vector2(0x2873 / 256f, 0x2e73 / 256f));
+        StepGameplayUpdates(1, Vector2.Right, ["move_right"], ["move_right"]);
+        StepGameplayUpdates(1, new Vector2(1, -1), ["move_right", "move_up"], ["move_up"]);
+        FailIf(_player.PrecisePosition != new Vector2(0x2828 / 256f, 0x2dbe / 256f) ||
+            _player.FacingVector != Vector2I.Right,
+            $"The Triforce stone must resolve diagonal movement after Link moves: {_player.PrecisePosition}, facing {_player.FacingVector}.");
+
         // approach from the stone's left through the normal movement path. The
         // original interaction accepts either horizontal side; this verifies
         // that entity collision leaves Link at the centered pushing distance

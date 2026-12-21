@@ -262,10 +262,18 @@ internal sealed partial class SeasonsOpeningActor : INativeInteractionRoomEntity
                 if (_session.Signal(0) != 0) State = 1;
                 Node.AdvanceAnimationUpdates(1); RunAndPush(); break;
             case 1:
-                if ((_session.Signal(1) & (1 << Subid)) != 0) { State = 2; _counter = 0x20; _savedX = (int)Node.Position.X; }
+                if ((_session.Signal(1) & (1 << Subid)) != 0)
+                {
+                    State = 2; Runner.NativeCounter1 = 0x20; _savedX = (int)Node.Position.X;
+                }
                 RunAndPush(); break;
             case 2:
-                if (Tick()) { State = 3; _angle = new[] { 4, 0x1d, 0x1e, 5, 0x15 }[Subid]; _speed = 0x78; return; }
+                // dinDancingEvent.s decrements Interaction.counter1 here and
+                // interactionRunScript uses that same register in RunAndPush.
+                if (Runner.NativeCounter1 == 0 || --Runner.NativeCounter1 == 0)
+                {
+                    State = 3; _angle = new[] { 4, 0x1d, 0x1e, 5, 0x15 }[Subid]; _speed = 0x78; return;
+                }
                 Node.Position = new((_savedX + (_session.Random.Next().Value & 15) - 8) & 255, Node.Position.Y);
                 RunAndPush(); break;
             case 3:
