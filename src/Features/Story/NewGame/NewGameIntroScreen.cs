@@ -23,6 +23,7 @@ public partial class NewGameIntroScreen : Node2D
     private int _stageFrame;
     private bool _vanishing;
     private bool _linkVisible = true;
+    internal PregameObjectPose DisplayedObjects { get; private set; }
     internal bool LinkVisible => _linkVisible;
     internal int LinkZ => _linkZ;
     internal ObjectSpriteFrame LinkFrame => _vanishing
@@ -35,6 +36,8 @@ public partial class NewGameIntroScreen : Node2D
         ? _stageFrame < _record.VanishDurations[0] + _record.VanishDurations[1] +
             _record.VanishDurations[2] + 1 && (_stageFrame == 0 || (_clock & 1) == 0)
         : _linkVisible && (_clock & 1) == 0;
+    internal PregameObjectPose PendingObjects => new(
+        _linkZ, _linkVisible ? LinkFrame : null, OrbVisible ? OrbFrame : null);
 
     public DialogueBox Dialogue { get; private set; } = null!;
     internal bool DeferPreparation { get; set; }
@@ -56,6 +59,9 @@ public partial class NewGameIntroScreen : Node2D
         _linkVanish = database.SpriteFrames("link-vanish");
         _orbDescend = database.SpriteFrames("orb-descend");
         _orbVanish = database.SpriteFrames("orb-vanish");
+        // the pregame objects use the same GBA-mode palette upload as the
+        // title and file select; the imported sprite cells supply RGB5.
+        Material = FrontendPaletteMaterial.Create();
         yield return false;
         _renderer = new CutsceneSpriteRenderer(AssetRoot);
         Dialogue = new DialogueBox
@@ -100,6 +106,11 @@ public partial class NewGameIntroScreen : Node2D
         _stageFrame = stageFrame;
         _vanishing = vanishing;
         _linkVisible = linkVisible;
+    }
+
+    internal void PublishObjects()
+    {
+        DisplayedObjects = PendingObjects;
         QueueRedraw();
     }
 
@@ -108,29 +119,21 @@ public partial class NewGameIntroScreen : Node2D
         if (!ResourcesPrepared) return;
         DrawRect(new Rect2(0, 0, 160, 144), Colors.Black);
 
-        int z = LinkZ;
+        var pose = DisplayedObjects;
+        int z = pose.Z;
         int objectY = (_record.LinkY + 0x10 + z) & 0xff;
         int objectX = _record.LinkX & 0xff;
 
-        if (_linkVisible)
-        {
-            _renderer.DrawScreenFrame(this, LinkFrame, objectY, objectX);
-        }
+        if (pose.Link is { } link)
+            _renderer.DrawScreenFrame(this, link, objectY, objectX);
 
         // priority $80 puts both INTERAC_SPARKLE subids over Link's priority
         // $81. Their even-update flicker exposes Link on alternating frames,
         // which makes him appear contained within the orb.
         // Initialization sets visible unconditionally. Subid $06 is deleted
         // as soon as Link signals $07, before the handler clears Link next tick.
-        if (OrbVisible)
-        {
-            if (_vanishing)
-                _renderer.DrawScreenFrame(
-                    this, OrbFrame, objectY, objectX);
-            else if (_linkVisible)
-                _renderer.DrawScreenFrame(
-                    this, OrbFrame, objectY, objectX);
-        }
+        if (pose.Orb is { } orb)
+            _renderer.DrawScreenFrame(this, orb, objectY, objectX);
     }
 
 
@@ -188,3 +191,6 @@ public partial class NewGameIntroScreen : Node2D
     }
 
 }
+
+internal readonly record struct PregameObjectPose(
+    int Z, ObjectSpriteFrame? Link, ObjectSpriteFrame? Orb);

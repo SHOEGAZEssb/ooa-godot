@@ -149,10 +149,14 @@ public sealed partial class ValidationRoot
             void Step(int count = 1, int pressed = 0, int? held = null)
             {
                 int edge = pressed;
+                var previousObjects = screen.PendingObjects;
                 string[] Actions(int mask) => new[] { "attack", "item", "map", "inventory", "move_right", "move_left", "move_up", "move_down" }
                     .Where((_, bit) => (mask & (1 << bit)) != 0).ToArray();
                 application.Step(count, Vector2.Zero, Actions(held ?? pressed), Actions(pressed), batched, () =>
                 {
+                    FailIf(screen.DisplayedObjects != previousObjects,
+                        $"Pregame update {update + 1} drew current objects instead of the previous OAM pass.");
+                    previousObjects = screen.PendingObjects;
                     rom.Update(edge, held ?? pressed); edge = 0; update++;
                     handoff = Read<NewGameIntroController>("_newGameIntro") is null;
                     Compare();

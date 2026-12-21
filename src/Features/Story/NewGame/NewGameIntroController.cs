@@ -80,6 +80,9 @@ public sealed class NewGameIntroController
 
     private void AdvanceOneFrame()
     {
+        // vblankInterrupt uploads the preceding object pass's OAM before
+        // this pass changes the pose, including the sparkle's flicker bit.
+        _screen.PublishObjects();
         if (CurrentStage == Stage.RestartGame)
         {
             CurrentStage = Stage.LoadingArrival;
