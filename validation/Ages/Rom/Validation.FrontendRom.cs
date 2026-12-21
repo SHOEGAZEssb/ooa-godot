@@ -116,6 +116,9 @@ public sealed partial class ValidationRoot
                 var application = new ApplicationValidationFixture(root);
                 var rom = new FrontendRom();
                 rom.InitializeMenu();
+                // the fixture's native initialization executes the first file-thread update.
+                // advance the clone too, with no input, before comparing the actor clock.
+                root.Step(1, batched);
                 var sounds = root._sound.AttachPlayRequestAudit();
                 rom.Sounds.Clear();
                 var menu = root._mainMenu!;
@@ -132,6 +135,8 @@ public sealed partial class ValidationRoot
                         bool completedNameUpdate = rom[0xcbb3] == 2 && rom[0xcbb4] == 1;
                         int previousKey = rom[0xcbbc];
                         int previousTextPosition = rom[0xcbbe];
+                        int previousFadeOffset = rom[0xc4ab] == 1 ? rom[0xc2ff] : 0;
+                        bool previousActorFrame = (rom[0xcbb6] & MainMenuController.FileActorAnimationBit) != 0;
                         string previousText = completedNameUpdate
                             ? new string(Enumerable.Range(0, 5).Select(index => (char)rom.NameByte(index)).ToArray())
                             : string.Empty;
@@ -170,8 +175,14 @@ public sealed partial class ValidationRoot
                         if (expected == Page.TextSpeed)
                             FailIf(screen.TextSpeed != rom[0xc629], "Menu message speed differs from native $c629.");
                         if (rom[0xc4ab] == 1)
+                        {
                             FailIf(screen.WhiteFadeOffset != rom[0xc2ff],
                                 "File-start fade differs from native $c2ff offset.");
+                            FailIf(screen.DisplayedWhiteFadeOffset != previousFadeOffset,
+                                "File-start displayed the logical fade before VBlank uploaded it.");
+                            FailIf(screen.DisplayedActorFrame != previousActorFrame,
+                                "File-start did not publish the prior file actor OAM as its clock advanced.");
+                        }
                         if (expected is Page.CopyConfirm or Page.EraseConfirm ||
                             expected == Page.FileSelect && rom[0xcbbc] == 3)
                             FailIf(screen.Choice != (rom[0xcbbd] & 1), "Menu confirmation choice differs from native $cbbd.");

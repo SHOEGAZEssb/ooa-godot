@@ -10,6 +10,7 @@ public sealed class MainMenuController
     private string AssetRoot => _screen.AssetRoot;
 
     public const int WhiteFadeFrames = 32;
+    internal const int FileActorAnimationBit = 0x10;
 
     private readonly MainMenuScreen _screen;
     private readonly Func<int, OracleSaveData?> _load;
@@ -91,15 +92,19 @@ public sealed class MainMenuController
             return;
         }
 
+        // the first file-thread update clears $cbb6; later updates advance it,
+        // even during the fade. VBlank displays the previous update's OAM.
+        int displayedActorCounter = Math.Max(0, (int)_menuTicks - 1);
+        _screen.SetActorFrame((displayedActorCounter & FileActorAnimationBit) != 0);
+        _menuTicks += delta * FixedUpdateClock.UpdatesPerSecond;
+
         if (_fadingToGameplay)
         {
+            // VBlank uploads the prior palette before the palette thread computes the next step.
+            _screen.PublishWhiteFade();
             UpdateFade(delta);
             return;
         }
-
-        // the file thread advances its actor clock before mode initialization.
-        _menuTicks += delta * FixedUpdateClock.UpdatesPerSecond;
-        _screen.SetActorFrame((((int)_menuTicks >> 4) & 1) != 0);
 
         if (_pendingInitialization is { } initialization)
         {
@@ -619,7 +624,7 @@ public sealed class MainMenuController
         _fadeTicks = 0.0;
         // THREAD_3 runs after the file thread: its first palette step is
         // already offset $01 on the update that requests fadeoutToWhite.
-        _screen.SetWhiteFade(1.0f / WhiteFadeFrames);
+        _screen.SetWhiteFade(1.0f / WhiteFadeFrames, publish: false);
     }
 
     private void UpdateFade(double delta)
@@ -628,7 +633,7 @@ public sealed class MainMenuController
         {
             _fadeTicks = Math.Min(WhiteFadeFrames - 1, _fadeTicks + delta * FixedUpdateClock.UpdatesPerSecond);
             float fade = (float)((_fadeTicks + 1) / WhiteFadeFrames);
-            _screen.SetWhiteFade(fade);
+            _screen.SetWhiteFade(fade, publish: false);
             // paletteFadeHandler01 stops on the $20 boundary without a
             // palette write. The earlier file thread sees completion next update.
             return;

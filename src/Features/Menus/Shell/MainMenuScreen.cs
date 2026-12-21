@@ -99,6 +99,7 @@ public partial class MainMenuScreen : Node2D
     public string EnteredName => RawEnteredName.Replace('\0', ' ').TrimEnd(' ');
     public bool SaveErrorVisible { get; private set; }
     internal int WhiteFadeOffset { get; private set; }
+    internal bool DisplayedActorFrame => _actorFrame;
     internal bool TitleBlinkVisible => _titleBlink;
     internal int? EraseHealth => _eraseHealth;
 
@@ -242,13 +243,24 @@ public partial class MainMenuScreen : Node2D
     public void ShowTitle() { CurrentPage = Page.Title; QueueRedraw(); }
     public void SetTitleBlink(bool visible) { _titleBlink = visible; QueueRedraw(); }
     public void SetActorFrame(bool secondFrame) { _actorFrame = secondFrame; QueueRedraw(); }
-    public void SetWhiteFade(float progress)
+    public void SetWhiteFade(float progress) => SetWhiteFade(progress, publish: true);
+
+    internal int DisplayedWhiteFadeOffset { get; private set; }
+
+    internal void SetWhiteFade(float progress, bool publish)
     {
         WhiteFadeOffset = Math.Min(
             31,
             (int)MathF.Floor(
                 Math.Clamp(progress, 0.0f, 1.0f) * 32.0f));
-        _fadeMaterial.SetShaderParameter("fade_offset", WhiteFadeOffset);
+        if (publish)
+            PublishWhiteFade();
+    }
+
+    internal void PublishWhiteFade()
+    {
+        DisplayedWhiteFadeOffset = WhiteFadeOffset;
+        _fadeMaterial.SetShaderParameter("fade_offset", DisplayedWhiteFadeOffset);
         QueueRedraw();
     }
     public void ShowFileSelect() { Cursor = 0; Choice = 0; RestoreFileSelect(); }
