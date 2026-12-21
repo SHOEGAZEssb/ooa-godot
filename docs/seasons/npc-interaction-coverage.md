@@ -4,10 +4,10 @@
 
 | Status | Records | Meaning |
 | --- | --- | --- |
-| **I** | 246 | Implemented for this record with a traced production path and named regression. |
+| **I** | 248 | Implemented for this record with a traced production path and named regression. |
 | **P** | 2 | Partial; a native branch, dependency or verification is missing. |
 | **D** | 0 | Deliberately suppressed in production. |
-| **M** | 66 | No production route for this placement. |
+| **M** | 64 | No production route for this placement. |
 | **Total** | **314** | 150 rooms and 273 unique ID/subid keys |
 
 ## Implementation classifications
@@ -15,10 +15,10 @@
 | Classification | Positioned/state-derived rows | Family variants | Total |
 | --- | ---: | ---: | ---: |
 | Ordinary NPC adapter | 36 | 0 | 36 |
-| Specialized native interaction | 201 | 72 | 273 |
+| Specialized native interaction | 203 | 72 | 275 |
 | Event-owned actor | 11 | 0 | 11 |
 | Deliberately unsupported | 0 | 0 | 0 |
-| No production owner | 66 | 0 | 66 |
+| No production owner | 64 | 0 | 64 |
 | **Total** | **314** | **72** | **386** |
 
 ## Bipin and Blossom family variants
@@ -149,7 +149,7 @@
 | `1:ba` | [M] `$cb:$00/v$00` linkedGameGhini |
 | `4:16` | [I] `$38:$00/v$00` miscNpcs (ordinary) |
 | `4:33` | [I] `$ce:$09/v$00` businessScrub |
-| `4:63` | [M] `$ce:$0a/v$00` businessScrub |
+| `4:63` | [I] `$ce:$0a/v$00` businessScrub |
 | `4:6b` | [I] `$38:$00/v$00` miscNpcs (ordinary) |
 | `4:e8` | [M] `$10:$00/v$00` farore |
 | `4:ef` | [M] `$55:$00/v$00` subrosianAtD8<br>[M] `$55:$01/v$00` subrosianAtD8 |
@@ -173,7 +173,7 @@
 | `5:33` | [M] `$e7:$00/v$00` loneZora |
 | `5:9a` | [M] `$44:$00/v$00` zelda |
 | `5:b3` | [M] `$d5:$01/v$00` greatFairy |
-| `5:b6` | [M] `$45:$00/v$00` talon |
+| `5:b6` | [I] `$45:$00/v$00` talon |
 | `5:bd` | [I] `$8d:$00/v$00` sunkenCityNpcs<br>[I] `$8d:$01/v$00` sunkenCityNpcs<br>[I] `$8d:$02/v$00` sunkenCityNpcs<br>[I] `$8d:$03/v$00` sunkenCityNpcs |
 | `5:c5` | [M] `$3b:$16/v$00` goron |
 | `5:c8` | [I] `$3b:$14/v$00` goron<br>[I] `$3b:$15/v$00` goron<br>[M] `$3b:$07/v$00` goron |

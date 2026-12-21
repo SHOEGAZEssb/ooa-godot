@@ -27,7 +27,7 @@ internal sealed partial class DarkRoomHandlerRoomEntity : Node2D,
         DarkRoomState state)
     {
         if (record is not
-            { Kind: DarkRoomDatabaseObjectKind.Handler, Id: 0x08, SubId: 0x00 })
+            { Kind: DarkRoomDatabaseObjectKind.Handler, Id: PartId.DarkRoomHandler, SubId: 0 or 1 })
         {
             throw new ArgumentOutOfRangeException(nameof(record));
         }
@@ -84,7 +84,7 @@ internal sealed partial class DarkRoomHandlerRoomEntity : Node2D,
         {
             if (_room.Layout[index] != _data.UnlitTile)
                 continue;
-            spawns.Add(new LightableTorchSpawn(_state, index));
+            spawns.Add(new LightableTorchSpawn(_state, index, _record.SubId == 1 ? _record.Parameter : null));
             count++;
         }
         _state.SetTotalTorches(count);

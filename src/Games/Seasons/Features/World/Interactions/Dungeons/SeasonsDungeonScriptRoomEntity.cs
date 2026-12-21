@@ -7,8 +7,15 @@ internal sealed class SeasonsDungeonScriptRoomEntity(RoomEntityManager owner, Ro
         source.Id, source.SubId, source.Y, source.X, DungeonObjectCondition.Always, source.Source), scripts.Commands(entry))
 {
     private const byte Floor = 0xa0, Upstairs = 0x44, Downstairs = 0x45, EssenceDoorPosition = 0x07;
-    public override bool MemoryEquals(string binding, int value) =>
-        binding == "wActiveTriggers" ? Owner.ActiveTriggers == value : throw UnsupportedCommand(binding);
+    private const byte SouthStairs = 0x50;
+    // scriptHelp.D4spawnBridgeB2 passes BC=$0601 and E=$59 to createBridgeSpawner.
+    private static readonly BridgeSpawnerSpawn BasementBridge = new(0x59, 6, 1);
+    public override bool MemoryEquals(string binding, int value) => binding switch
+    {
+        "wActiveTriggers" => Owner.ActiveTriggers == value,
+        "wNumTorchesLit" => torches.LitCount == value,
+        _ => throw UnsupportedCommand(binding)
+    };
 
     public override void WriteMemory(string binding, int value)
     {
@@ -23,6 +30,20 @@ internal sealed class SeasonsDungeonScriptRoomEntity(RoomEntityManager owner, Ro
             case "WriteFloor": SetTileHere(Floor); break;
             case "WriteUpstairs": SetTileHere(Upstairs); break;
             case "WriteDownstairs": SetTileHere(Downstairs); break;
+            case "WriteSouthStairs": SetTileHere(SouthStairs); break;
+            case "WriteChest": SetTileHere(ChestDatabase.ClosedTile); break;
+            case "SpawnSmallKey":
+                Owner.TryCreateGroundTreasure(CommonRoomEntityFactory.FallingSmallKey(Record));
+                break;
+            case "SpawnSubmergedBossKey":
+                Owner.TryCreateGroundTreasure(GroundTreasureGrantRequest.FromPlacedObject(room, source,
+                    Owner.Treasures.GetObject("TREASURE_OBJECT_BOSS_KEY_02")));
+                break;
+            case "D4spawnBridgeB2":
+                OrRoomFlag(OracleSaveData.RoomFlag80);
+                PlaySound(SoundId.SndSolvePuzzle);
+                Owner.TryCreateBridgeSpawner(BasementBridge);
+                break;
             case "D3spawnPitSpreader":
                 if (Owner.PartSlotAvailable) Owner.AddEntity(new HallwayFloorTrap(Owner, rooms, room));
                 break;

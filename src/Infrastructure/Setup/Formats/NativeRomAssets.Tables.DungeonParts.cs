@@ -70,7 +70,7 @@ internal sealed partial class NativeRomAssets
         else
         {
             Table("objects/dungeon_essences", "# index\ttext-id\ttext-base64\tdestination-group\tdestination-room\tdestination-position\tdestination-transition\tsource\n" +
-                Essence(0, true) + Essence(1, true) + Essence(2, true));
+                Essence(0, true) + Essence(1, true) + Essence(2, true) + Essence(3, true));
         }
     }
 }

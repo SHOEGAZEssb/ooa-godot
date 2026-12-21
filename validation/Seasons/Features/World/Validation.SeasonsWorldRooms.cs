@@ -120,7 +120,7 @@ public sealed partial class ValidationRoot
             var session = root._seasonsGameplay!;
             var world = session.World;
             var warps = WarpDatabase.For(SeasonsGameContent.AssetRoot);
-            session.Memory.SetWramByte(0xc6df, 0); // native group $2 destination-index growth offset.
+            session.Save.WriteWramByte(0xc6df, 0); // native group $2 destination-index growth offset.
             int total = 0, special = 0;
             for (int group = 0; group < 8; group++)
             {
@@ -132,7 +132,7 @@ public sealed partial class ValidationRoot
                     int room = Byte(address), position = Byte(address + 1), packed = Byte(address + 2);
                     string context = $"Seasons group{group}WarpDestTable[${index:x2}] -> ${group:x1}:{room:x2}";
                     var request = new Warp(0, 0, 0, 0, 0, group, index, 0, 0, 0) { DestinationIsIndex = true };
-                    var resolved = warps.ResolveDestination(request, session.Memory);
+                    var resolved = warps.ResolveDestination(request, session.Save);
                     FailIf(resolved.DestinationRoom != room || resolved.DestinationPosition != position ||
                         resolved.DestinationParameter != packed >> 4 || resolved.DestinationTransition != (packed & 15),
                         context + ": imported destination differs from the clean US ROM.");

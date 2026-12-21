@@ -42,6 +42,9 @@ public partial class EmberSeedEffect : TransitionOffsetNode2D
     private bool _scentPublished;
     private ISeedBurnTarget? _burnTarget;
     private SeedLaunchKind _launchKind;
+    private ItemTilePassage? _slingshotPassage;
+    private Func<Vector2, Vector2>? _toScreen;
+    private int _slingshotAngle;
     private int _angle;
     private int _bouncesRemaining;
     private SeedShooterRecord _shooter;
@@ -72,7 +75,7 @@ public partial class EmberSeedEffect : TransitionOffsetNode2D
     internal int CollisionZ => _zFixed >> 8;
     internal SeedLaunchKind LaunchKind => _launchKind;
     internal int Angle => _angle;
-    internal int NativeAngle => _angle < 0 ? 0xff : _angle * 4;
+    internal int NativeAngle => _launchKind == SeedLaunchKind.Slingshot ? _slingshotAngle : _angle < 0 ? 0xff : _angle * 4;
     internal int BouncesRemaining => _bouncesRemaining;
     internal byte ShooterElevation => _shooterElevation;
     internal int SeedItem => _record.SeedItem;
@@ -112,7 +115,7 @@ public partial class EmberSeedEffect : TransitionOffsetNode2D
         SeedLaunchKind launchKind = SeedLaunchKind.Satchel,
         int angle = ObjectAngle.Up,
         int linkZFixed = 0,
-        Func<int>? mysteryEffectSource = null)
+        Func<int>? mysteryEffectSource = null, Func<Vector2, Vector2>? toScreen = null)
     {
         _movementMemory = memory;
         if (record.AssetRoot != breakables.AssetRoot || room.AssetRoot != record.AssetRoot)
@@ -131,6 +134,12 @@ public partial class EmberSeedEffect : TransitionOffsetNode2D
         _saveData = saveData;
         _group = group;
         _launchKind = launchKind;
+        if (launchKind == SeedLaunchKind.Slingshot)
+        {
+            _slingshotAngle = angle;
+            _slingshotPassage = new(AssetRoot);
+            _toScreen = toScreen ?? throw new ArgumentNullException(nameof(toScreen));
+        }
         _angle = launchKind == SeedLaunchKind.Shooter ? angle : DirectionAngle(direction) / 4;
         // seeds.s state 0 overrides a Satchel Gale's angle with $ff, which
         // objectApplySpeed treats as stationary independently of speed.
@@ -258,6 +267,28 @@ public partial class EmberSeedEffect : TransitionOffsetNode2D
             return;
         }
 
+        if (_launchKind == SeedLaunchKind.Slingshot)
+        {
+            // slingshotCheckCanPassSolidTile runs before objectCheckWithinScreenBoundary.
+            if (!_skipShooterTerrainCollision && WithinRoomBoundary(Position) && _room.IsSolid(Position) &&
+                !_slingshotPassage!.CanPass(_room, Position, NativeAngle))
+            {
+                ActivateShooterSeed(spawns);
+                return;
+            }
+            _skipShooterTerrainCollision = false;
+            Vector2 screen = _toScreen!(Position);
+            const int margin = 7, extent = 2 * margin + 1;
+            if (unchecked((byte)((int)screen.X + margin)) >= OracleRoomData.ViewportWidth + extent ||
+                unchecked((byte)((int)screen.Y + margin)) >= OracleRoomData.ViewportHeight + extent)
+            {
+                Finish();
+                return;
+            }
+            Position = NativeObjectMovement.ApplySpeed(_movementMemory, ref _precisePosition, ObjectSpeed.Speed300, NativeAngle);
+            QueueRedraw();
+            return;
+        }
         if (_launchKind == SeedLaunchKind.Shooter)
         {
             UpdateShooter(spawns);

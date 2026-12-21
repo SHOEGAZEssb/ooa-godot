@@ -33,6 +33,8 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
     private DodongoData? _dodongo;
     private DodongoData Dodongo => _dodongo ??= new(AssetRoot);
     private SeasonsDungeonScriptDispatch? _dungeonScripts;
+    private DancingDragonData? _dancingDragon;
+    private DancingDragonData DancingDragon => _dancingDragon ??= new(AssetRoot);
     private Dictionary<int, MovingSideScrollPlatformRecord>? _sidePlatforms;
     private DungeonInteractionVisual? _sideVisual, _trampoline;
     private EnemyHandlerRegistry? _enemyCatalog;
@@ -158,6 +160,7 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
         FacadeHoleSpawn hole => new FacadeHoleRoomEntity(hole.Target, room, owner, Facade),
         MothulaChildSpawn moth => new MothulaChildRoomEntity(new(moth, owner, PoisonMoth, room), owner),
         MothulaFlameSpawn flame => new MothulaFlameRoomEntity(flame, PoisonMoth, owner, room),
+        AgunimaProjectileSpawn shot => new AgunimaProjectileRoomEntity(shot, DancingDragon.Projectile, owner, room),
         DodongoFireballSpawn fire => new DodongoFireballRoomEntity(fire, Dodongo, owner),
         BrotherGoriyaSpawn brother => CreateBrotherGoriya(
             new(AssetRoot,SeasonsEnemyId.BrotherGoriyas,1,ObjectCollisionDatabase.For(AssetRoot).EnemyMode(SeasonsEnemyId.BrotherGoriyas),1,0,
@@ -208,7 +211,8 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
             (SeasonsInteractionId.Vire, 0) => new SeasonsJewelVire(session, TalkNpcs, room, source, TrySpawnPyramidJewelHelper),
             (SeasonsInteractionId.JewelHelper, SeasonsPyramidJewelHelper.Jewel) => CreateJewelHelper(source, room),
             (SeasonsInteractionId.MiscStaticObjects, SeasonsStaticDecoration.Vase) => new SeasonsStaticDecoration(session, TalkNpcs, source, room),
-            (SeasonsInteractionId.TradeItem, SeasonsTradeItemRoomEntity.Fish) => new SeasonsTradeItemRoomEntity(session, TalkNpcs, source, room),
+            (SeasonsInteractionId.TradeItem, SeasonsTradeItemRoomEntity.Fish or SeasonsTradeItemRoomEntity.Megaphone or SeasonsTradeItemRoomEntity.Mushroom) =>
+                new SeasonsTradeItemRoomEntity(session, TalkNpcs, source, room),
             (SeasonsInteractionId.BombFlower, 1) => new SeasonsBombFlowerRoomEntity(session, TalkNpcs, source, room),
             (SeasonsInteractionId.Miscellaneous1, SeasonsBuriedPrize.FeatherGate) =>
                 new SeasonsBuriedPrize(session, room, source),
@@ -566,8 +570,8 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
             static (factory, row, room) => new SeasonsStaticDecoration(factory.Session, factory.TalkNpcs, row, room),
         { Id: SeasonsInteractionId.GnarledKeyhole } =>
             static (factory, row, _) => new SeasonsGnarledKeyholeRoomEntity(factory.Session, factory.TalkNpcs, row),
-        { Id: SeasonsInteractionId.MakuCutscenes, SubId: 0 or 1 or 2 } =>
-            static (factory, row, _) => new SeasonsRemoteMakuRoomEntity(factory.Session, factory.Essences, row),
+        { Id: SeasonsInteractionId.MakuCutscenes, SubId: 0 or 1 or 2 or 3 } =>
+            static (factory, row, _) => new SeasonsRemoteMakuRoomEntity(factory.Session, factory.Essences, factory.TalkNpcs, row),
         { Id: SeasonsInteractionId.MakuCutscenes, SubId: 0x0a } => CreateMakuTree,
         { Id: SeasonsInteractionId.MakuTree, SubId: 0 } when group == 2 => CreateMakuTree,
         { Id: SeasonsInteractionId.KingMoblin or SeasonsInteractionId.Moblin, SubId: 0 } =>
@@ -624,7 +628,7 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
             {Id:0x6a,SubId:>=0 and <=3}=>new SeasonsDanceRoomEntity(session,TalkNpcs,source,room),
             { Id: 0x7c, SubId: 0 } => new TrampolineRoomEntity(source, room, session,
                 _trampoline ??= DungeonInteractionVisual.LoadStandalone(AssetRoot, "trampoline")),
-            {Id:InteractionId.Essence,SubId:0} when session.Rooms.CurrentDungeonIndex is 1 or 2 or 3=>new DungeonEssence(
+            {Id:InteractionId.Essence,SubId:0} when session.Rooms.CurrentDungeonIndex is 1 or 2 or 3 or 4=>new DungeonEssence(
                 owner, new(room.Group,room.Id,source.Address,DungeonObjectKind.Essence,source.Id,source.SubId,source.Y,source.X,DungeonObjectCondition.Always,source.Source),
                 Essences.Visual($"essence-{session.Rooms.CurrentDungeonIndex-1}"),Essences.Visual("pedestal"),Essences.Visual("glow"),Essences.Visual("energy-bead"),room,
                 session.Save.HasRoomFlag(room.Group,room.Id,OracleSaveData.RoomFlagItem),owner.AnimationTick,owner.OnDungeonEssenceTriggered,Essences.Essence(session.Rooms.CurrentDungeonIndex-1,room)),
@@ -634,7 +638,11 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
             {Id:SeasonsInteractionId.Miscellaneous1,SubId:0x26}=>new SeasonsTempleFallenTextRoomEntity(session,TalkNpcs,source,room),
             {Id:0xc6,SubId:0}=>new SeasonsHerosCaveSwordRoomEntity(session,HerosCave,
                 HerosCave.CreateSword(new(source.X,source.Y),session.World.SpritePalettes)),
-            {Id:InteractionId.BusinessScrub,SubId:9} => CreateBusinessScrub(source, room),
+            { Id: InteractionId.BusinessScrub, SubId: 9 or 0x0a } => CreateBusinessScrub(source, room),
+            { Id: SeasonsInteractionId.DisappearingPlatform } =>
+                new DisappearingPlatformRoomEntity(source, DancingDragon, owner),
+            { Id: SeasonsInteractionId.DancingDragonFloorTrap, SubId: 0 } =>
+                new DancingDragonFloorTrap(owner, rooms, _common, room, source, DancingDragon.FloorTiles),
             { Id: SeasonsInteractionId.Miscellaneous2, SubId: 0 } => new SeasonsTimedBridgeRoomEntity(
                 owner, (position, tile) => _common.SetPuzzleTile(room, position, tile)),
             { Id: SeasonsInteractionId.Miscellaneous2, SubId: 1 or 2 } => new SeasonsUnlinkedInteractionRoomEntity(session.Memory,source),
@@ -642,7 +650,7 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
                 () => owner.DoorPaletteFadeActive, DungeonEntrances.Entry(2), (id,message) => session.ShowText(id,message)),
             {Id:SeasonsInteractionId.Miscellaneous1,SubId:0x1d} => new SeasonsTorchPuzzleRoomEntity(session.Rooms, room, source, () =>
             {
-                var state = new DarkRoomState(room, LightableTorchDatabase.For(AssetRoot));
+                var state = new DarkRoomState(room, LightableTorchDatabase.For(AssetRoot), owner.ScreenTransitionActive);
                 _torches = state;
                 owner.ParseNativeObjectStream("objectData7e96", placement);
                 return state;
@@ -697,7 +705,12 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
         if (source is { Kind: RoomObjectKind.ReservingPart, Id: MoblinCannonRoomEntity.PartId })
             return new MoblinCannonRoomEntity(source, Cannons, owner, session.Save,
                 (position, tile) => _common.SetPuzzleTile(room, position, tile));
-        if (source is {Id:0x08, SubId:0} && _torches is DarkRoomState dark)
+        if (source is { Id: PartId.LightableTorch, SubId: 0 })
+            return new LightableTorchRoomEntity(_torches, source.PackedPosition, LightableTorchDatabase.For(AssetRoot),
+                owner.OnSoundRequested, (position, tile) => _common.SetPuzzleTile(room, position, tile));
+        if (source is { Id: PartId.DarkRoomHandler, SubId: 1 })
+            _torches = new DarkRoomState(room, LightableTorchDatabase.For(AssetRoot), owner.ScreenTransitionActive);
+        if (source is { Id: PartId.DarkRoomHandler, SubId: 0 or 1 } && _torches is DarkRoomState dark)
             return new DarkRoomHandlerRoomEntity(new(source.Group, source.Room, source.Order,
                 DarkRoomDatabaseObjectKind.Handler, source.Id, source.SubId, -1, -1, source.PackedPosition, 0, "-", source.Source),
                 room, LightableTorchDatabase.For(AssetRoot), dark);
@@ -785,6 +798,12 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
                 EnemyDefinitionDatabase.For(AssetRoot).Get(source.Id, source.SubId), position, owner, Facade),
                 handler.CombatSource(source, killableIndex), owner.OnSoundRequested),
             EnemyHandlerKind.Aquamentus => CreateAquamentus(handler.CombatSource(source,killableIndex),room,position),
+            EnemyHandlerKind.RollingSpikeTrap => new RollingSpikeRoomEntity(
+                new(source, owner, room, DancingDragon.Rollers[source.SubId]), source, handler.CombatSource(source, killableIndex), owner),
+            EnemyHandlerKind.Agunima => AgunimaCharacter.Spawner(session, owner, DancingDragon, () => _torches,
+                handler.CombatSource(source, killableIndex)),
+            EnemyHandlerKind.Gohma => GohmaCharacter.Spawner(position, owner, room, DancingDragon,
+                handler.CombatSource(source, killableIndex)),
             EnemyHandlerKind.Mothula => new MothulaRoomEntity(new(EnemyDefinitionDatabase.For(AssetRoot).Get(source.Id),
                 position, owner, PoisonMoth), handler.CombatSource(source,killableIndex), owner),
             EnemyHandlerKind.Omuai => new CarryableBossRoomEntity(new OmuaiCharacter(

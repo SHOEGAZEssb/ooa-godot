@@ -48,7 +48,7 @@ internal sealed class BusinessScrubDatabase
             new("Business Scrub" + suffix, GeneratedTableKeySemantics.Unique, columns, [columns[0]], headerRequired: true)).Rows;
 
     internal bool Matches(NpcRecord npc) => npc.Id == InteractionId.BusinessScrub &&
-        npc.SubId is 0 or 3 or 6 or 9 && _offers.ContainsKey(npc.SubId);
+        npc.SubId is 0 or 3 or 6 or 9 or 0x0a && _offers.ContainsKey(npc.SubId);
     internal BusinessScrubOffer OfferFor(int baseSubid, int shieldLevel) =>
         _offers[baseSubid < 9 ? baseSubid + Math.Max(0, shieldLevel - 1) : baseSubid];
     internal string Animation(int index) => _animations[index];

@@ -34,6 +34,41 @@ internal sealed partial class NativeRomAssets
         }
         Table("objects/trampoline_ceilings", rows.ToString());
 
+        const string pattern = "d4floorTrapRoom_tilesToBreak", phases = "interactionCodea3@subidData";
+        const string traps = "seasonsTable_0c_694c";
+        rows.Clear().Append("# subid\tprobe-y\tsegments\tsource\n");
+        foreach (int sub in new[] { 1, 3 })
+        {
+            int p = Pointer(_symbols[traps], sub);
+            var segments = new System.Collections.Generic.List<string>();
+            while (_rom[p] != 0xff)
+            {
+                if (segments.Count >= 4 || _rom[p + 1] > 4)
+                    throw new System.IO.InvalidDataException($"ENEMY $0f:${sub:x2} invalid segment.");
+                segments.Add($"{(sbyte)_rom[p]},{_rom[p + 1]},{Operand("seasonsTable_0c_68ed", _rom[p + 1])}");
+                p += 2;
+            }
+            rows.Append($"{sub:x2}\t{(sbyte)Operand("seasonsTable_0c_69c1",sub)}\t{string.Join(';',segments)}\t{traps}\n");
+        }
+        Table("objects/rolling_spikes", rows.ToString());
+        var holes = Bytes(pattern, 37);
+        if (holes[^1] != 0 || holes[..^1].Any(position => position == 0 || position >= 0xb0))
+            throw new System.IO.InvalidDataException($"{pattern}: invalid floor sequence.");
+        Table("objects/dancing_dragon", "# holes\tplatform-phases\tintro-base64\tsource\n" +
+            $"{string.Join(',', holes[..^1])}\t{string.Join(',', Bytes(phases, 6))}\t{Base64(Dialogue(0x2f02))}\t{pattern},{phases}\n");
+
+        rows.Clear().Append("# label\tvalues\n");
+        void Range(string label, int length) => rows.Append($"{label}\t{string.Join(',', Bytes(label, length))}\n");
+        Range("table_5053", 24);
+        Range("table_50cb", 4);
+        Range("table_511a", 8);
+        Range("gohma_positionOffsets", 8);
+        Range("gohma_decideMovementDuration@counter1Vals", 4);
+        Range("gohma_counter1Vals", 8);
+        Range("gohma_claw_setPositionInLunge@positions", 10);
+        Range("gohma_clawSlamPositionOffsets", 8);
+        Table("objects/dancing_dragon_bosses", rows.ToString());
+
         rows.Clear().Append("# subid\ttreasure\ttreasure-subid\tcompletion-text-id\tcompletion-message-base64\tsource\n");
         void Treasure(int subid, string label, int completion = 0, int loadBc = 0)
         {

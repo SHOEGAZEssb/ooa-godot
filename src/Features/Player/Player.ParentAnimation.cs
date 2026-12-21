@@ -14,6 +14,8 @@ public partial class Player
         if (body.Region is { } region)
             DrawTextureRectRegion(body.Texture, new Rect2(body.Offset, region.Size), region);
         else DrawTexture(body.Texture, body.Offset);
+        if (SlingshotPose is { } weapon)
+            DrawTexture(weapon.Texture, weapon.Offset);
     }
 
     private (Texture2D Texture, Rect2? Region, Vector2 Offset)? SelectPublishedParentBody()
@@ -101,6 +103,7 @@ public partial class Player
                     DamagePaletteActive ? Sprites.DamageAttackTexture : Sprites.AttackTexture, region, offset + Vector2.Down * ObjectZHigh);
             }
             case TreasureId.SeedSatchel when IsUsingSeedSatchel:
+            case TreasureId.Slingshot when IsUsingSlingshot:
             case TreasureId.SwitchHook when IsUsingSwitchHook:
             {
                 bool hook = _publishedParentId == TreasureId.SwitchHook;

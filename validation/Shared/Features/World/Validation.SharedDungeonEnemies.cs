@@ -15,6 +15,128 @@ public sealed partial class ValidationRoot
             CheckDungeonScroll(root, batched, 4, 0x59, 0x58, EnemyId.ArmMimic, EnemyId.Moldorm, 2, 2, 9));
     }
 
+    private void ValidateSharedDarkRoomScrollRom()
+    {
+        foreach (var game in new[] { OracleGame.Seasons, OracleGame.Ages })
+        WithGameplayCheckpoint(game, (root, batched) =>
+        {
+            bool ages = game == OracleGame.Ages;
+            int group = ages ? 5 : 4, dark = ages ? 0xa8 : 0x6a, bright = ages ? 0xaa : 0x6b;
+            var session = root._gameplaySession!;
+            var rooms = session.Rooms;
+            var transitions = session.Transitions;
+            var link = root._scene.Player;
+            var app = new ApplicationValidationFixture(root);
+            if (ages) root.LoadDebugRoom(group, bright);
+            else
+            {
+                // the defeated miniboss leaves the east shutter open for the return trip.
+                rooms.SaveData.SetRoomFlag(group, dark, OracleSaveData.RoomFlag80);
+                root._seasonsGameplay!.DebugTravel(group, bright);
+            }
+            var graphics = new ScreenTransitionGraphicsDatabase(rooms.AssetRoot);
+            int Unique(OracleRoomData room) => graphics.ForTileset(room.TilesetId, room.TilesetStateModifier).Unique;
+            var entry = ages ? Vector2I.Up : Vector2I.Left;
+            var floor = new Vector2I(56, 24);
+            Color initial = default;
+            foreach (bool entering in new[] { true, false })
+            {
+                var source = rooms.CurrentRoom;
+                int destination = entering ? dark : bright;
+                var direction = entering ? entry : -entry;
+                bool partial = !ages && !entering && batched;
+                if (partial)
+                {
+                    var inventory = root._seasonsGameplay!.Inventory;
+                    inventory.GiveTreasure(TreasureId.SeedSatchel, 1);
+                    inventory.GiveTreasure(TreasureId.EmberSeeds, 0x10);
+                    inventory.EquipA(TreasureId.SeedSatchel);
+                    var torch = session.Entities.Entities<LightableTorchRoomEntity>().First();
+                    link.WarpTo(torch.Position + Vector2.Down * 16);
+                    link.Face(Vector2I.Up);
+                    app.Step(2, Vector2.Zero);
+                    app.Step(1, Vector2.Zero, ["attack"], ["attack"]);
+                    app.Step(48, Vector2.Zero);
+                    FailIf(source.TemporaryBackgroundPaletteOffset != -9 || source.Layout[torch.PackedPosition] != 9,
+                        $"Expected one lit torch in $4:6a, offset {source.TemporaryBackgroundPaletteOffset}.");
+                }
+                link.WarpTo(ages ? new(120, entering ? 24 : 152) : new(entering ? 24 : 216, 88));
+                link.Face(direction);
+                for (int tick = 0; tick < 48 && !transitions.ScrollActive; tick++) app.Step(1, direction);
+                string route = $"{game} ${group}:{source.Id:x2} to ${destination:x2}, batched={batched}";
+                var target = rooms.CurrentRoom;
+                FailIf(!transitions.ScrollActive || target.Id != destination ||
+                    !session.Entities.OutgoingEntities<Node2D>().Any(), $"{route} failed at {link.Position}.");
+                var rom = new ScrollRom(true, CarriedObjectMotion.DirectionIndex(direction),
+                    (int)(link.PrecisePosition.X * 256), (int)(link.PrecisePosition.Y * 256),
+                    Unique(target), Unique(source), game);
+                rom[ages ? 0xcc2d : 0xcc49] = (byte)group;
+                rom[ages ? 0xcc30 : 0xcc4c] = (byte)destination;
+                rom[ages ? 0xcc39 : 0xcc55] = (byte)(ages ? 8 : 4);
+                rom.SeedDungeonPalette(entering ? 0 : partial ? -9 : -16);
+                // $5:a8 loads ENEMY $17:$01. Stage the same state-zero caller
+                // independently in both native dispatchers during the scroll.
+                var ghost = SharedNativeEnemyReference(rooms, link, EnemyId.Ghini);
+                ghost.BeginScroll();
+                ghost[0xd080] = 1;
+                ghost[0xd081] = 0x17;
+                ghost[0xd082] = 1;
+                ghost[0xd08b] = 56;
+                ghost[0xd08d] = 88;
+                int last = transitions.ScrollTotalFrames, tickIndex = 0;
+                var common = source.ResolveBackgroundPaletteColor(0, 1);
+                Color Sample(OracleRoomData room)
+                {
+                    // dummy textures can retain the first upload. Inspect the published
+                    // RGBA buffer without triggering a redraw that could mask stale pixels.
+                    byte[] pixels = SomariaPrivate<byte[]>(room, "_renderPixels");
+                    int at = (floor.Y * room.Width + floor.X) * 4;
+                    return Color.Color8(pixels[at], pixels[at + 1], pixels[at + 2]);
+                }
+                if (entering) initial = Sample(source);
+                FailIf((source.GetBackgroundAttributeForValidation(7, 3) & 7) < 2 || initial.V < 0.1f,
+                    $"{route} expected a coloured floor sample, got {initial}.");
+                app.Step(last + 18, Vector2.Zero, batched: batched, afterUpdate: () =>
+                {
+                    tickIndex++;
+                    rom.AdvancePaletteThread();
+                    if (rom[0xcd04] != 2) rom.Update();
+                    if (entering && tickIndex <= last)
+                    {
+                        ghost.AdvanceEnemies(session.Entities.FrameCounter);
+                        var ghosts = session.Entities.Entities<GhiniCharacter>();
+                        FailIf(ghost[0xd084] != 8 || ghost[0xd086] != 60 || ghost[0xd09a] != 0xc1 ||
+                            ages && (ghosts.Count == 0 || ghosts.Any(g => !g.Visible ||
+                                (int)g.State != ghost[0xd084] || g.Counter != ghost[0xd086])),
+                            $"{route} update {tickIndex} Ghini preload {ghosts.Count}, native state {ghost[0xd084]}, " +
+                            $"counter {ghost[0xd086]}, visibility ${ghost[0xd09a]:x2}.");
+                    }
+                    int offset = rom.DungeonPaletteOffset;
+                    string where = $"{route} update {tickIndex}/{last}";
+                    FailIf(transitions.ScrollActive != (rom[0xcd04] != 2) ||
+                        tickIndex <= last && (rooms.RuntimeState.ReadField("wScreenTransitionState") != rom[0xcd04] ||
+                            rooms.RuntimeState.ReadField("wScreenTransitionState2") != rom[0xcd05] ||
+                            rooms.RuntimeState.ReadField("wScreenTransitionState3") != rom[0xcd06]) ||
+                        transitions.NativePaletteThreadMode != rom[0xc4ab] ||
+                        (target.TemporaryBackgroundPaletteOffset ?? 0) != offset ||
+                        target.ResolveBackgroundPaletteColor(0, 1) != common,
+                        $"{where} phase {rom[0xcd04]}:{rom[0xcd05]}, mode {transitions.NativePaletteThreadMode}/{rom[0xc4ab]}, " +
+                        $"offset {target.TemporaryBackgroundPaletteOffset}/{offset}.");
+                    if (transitions.ScrollActive || !entering)
+                    {
+                        Color expected = BackgroundPaletteState.OffsetGbcColor(initial, offset);
+                        bool Matches(Color pixel) => Math.Abs(pixel.R - expected.R) < 0.01f &&
+                            Math.Abs(pixel.G - expected.G) < 0.01f && Math.Abs(pixel.B - expected.B) < 0.01f;
+                        FailIf(transitions.ScrollActive && !Matches(Sample(source)) || !Matches(Sample(target)),
+                            $"{where} floor {Sample(source)}/{Sample(target)}, expected {expected}.");
+                    }
+                });
+                FailIf(transitions.ScrollActive || rom[0xc4ab] != 0 || rom.DungeonPaletteOffset != (entering ? -16 : ages ? -1 : 0),
+                    $"{route} incomplete palette handoff.");
+            }
+        });
+    }
+
     private void ValidateSharedEnemyScrollOrderRom()
     {
         WithGameplayCheckpoint(OracleGame.Ages, (root, batched) =>

@@ -16,6 +16,27 @@ internal sealed class ScrollRom
     private int _bank = 1;
     // use unbanked scratch for the native stack while row copies select WRAM3.
     private readonly byte[] _caller = [0x31, 0xf0, 0xcf, 0xcd, 0x0b, 0x40, 0x31, 0xf0, 0xdf, 0xc9];
+    internal void AdvancePaletteThread()
+    {
+        int handler = _game == OracleGame.Ages ? 0x56e3 : 0x554f;
+        this[0xff70] = 2;
+        _caller[4] = (byte)handler;
+        _caller[5] = (byte)(handler >> 8);
+        _cpu.RunCall(0xc100);
+        this[0xff70] = 0;
+        _caller[4] = 0x0b;
+        _caller[5] = 0x40;
+    }
+
+    // a white BG2 sample exposes the exact offset published by updateFadingPalettes.
+    internal void SeedDungeonPalette(int offset)
+    {
+        this[0xc4ae] = unchecked((byte)offset);
+        _wram[2][0xe90] = 0xff;
+        _wram[2][0xe91] = 0x7f;
+        _wram[2][0xf90] = (byte)(31 + offset);
+    }
+    internal int DungeonPaletteOffset => (_wram[2][0xf90] & 31) - 31;
     internal ScrollRom(bool large, int direction, int x, int y, int unique = 0, int loadedUnique = 0,
         OracleGame game = OracleGame.Ages)
     {

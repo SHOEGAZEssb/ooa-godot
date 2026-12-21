@@ -3,5 +3,6 @@ namespace Oracles;
 internal enum SeedLaunchKind
 {
     Satchel,
-    Shooter
+    Shooter,
+    Slingshot
 }

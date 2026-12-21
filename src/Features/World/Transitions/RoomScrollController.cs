@@ -4,6 +4,7 @@ namespace Oracles;
 // bank1.s: screenTransitionState3-5 and transitionUpdateScrollAndLinkPosition.
 internal sealed class RoomScrollController
 {
+    private const int BaseSetupFrames = 4;
     private Vector2 _start, _linkStep;
     private int _setupRemaining, _cleanupRemaining;
     private ScreenTransitionGraphicsDatabase? _graphics;
@@ -50,7 +51,7 @@ internal sealed class RoomScrollController
     {
         if (source.AssetRoot != target.AssetRoot || _graphics?.AssetRoot != source.AssetRoot)
             throw new ArgumentException("A native scroll requires graphics initialized from its source pack.");
-        _setupFrames = 4;
+        _setupFrames = BaseSetupFrames;
         int cleanup = 2 + (direction.X != 0 ? (target.Width - 160) / 8 : (target.Height - 128) / 8);
         (_unique, _entries) = _graphics.ForTileset(target.TilesetId, target.TilesetStateModifier);
         if (target.UniqueGraphicsOverride is int unique)
@@ -78,7 +79,7 @@ internal sealed class RoomScrollController
         _renderer = new(source, target, sourceGraphics, sourceColors,
             _uploadGraphics ? _graphics!.Uploads(_unique) : Array.Empty<ScreenGraphicsUpload>(),
             target.LoadsUniqueGraphicsAfterScroll ? TotalFrames - _entries + 1 : 2,
-            _setupFrames > 4 && !routePresent ? _setupFrames - 3 : -1,
+            _setupFrames > BaseSetupFrames && !routePresent ? _setupFrames - 3 : -1,
             _setupFrames - 2, smooth && routePresent ? route : null);
     }
 
@@ -87,6 +88,16 @@ internal sealed class RoomScrollController
         _renderer?.Finish();
         _renderer = null;
     }
+
+    internal void IncludeDarkeningDelay(int steps)
+    {
+        // state 3 starts the thread. state 4 graphics uploads overlap the
+        // colour steps, then state 5 can proceed on the thread's stop update.
+        int uploadFrames = _setupFrames - BaseSetupFrames;
+        TotalFrames += Math.Max(0, steps - uploadFrames);
+    }
+
+    internal void RefreshOutgoingPalette() => _renderer?.RefreshOutgoingPalette();
     internal void Cancel()
     {
         Active = false;

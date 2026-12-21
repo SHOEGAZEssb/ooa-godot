@@ -92,6 +92,12 @@ internal static partial class NativeIndexCompiler
             Row(Part(0x42), ["0", null, "mothulaProjectile2.s:partCode42"], [0]);
             Row(Part(0x42), ["1", null, "mothulaProjectile2.s:partCode42"], [1]);
 
+            Table("effects/agunima_projectile", "animation-index\tsprite\ttile-base\tpalette\tradius-y\tradius-x\tdamage-quarters\tanimation\tsource",
+                F.Selector, F.Sprite, F.Tiles, F.Palette, F.RadiusY, F.RadiusX, F.Damage,
+                F.Animation, F.Source);
+            for (int pose = 0; pose < 3; pose++)
+                Row(Part(0x39), [pose.ToString(), null, "39.s:partCode39"], [pose]);
+
             Table("effects/snore", "tile-base`tpalette`tduration`tspeed-raw`tleft-angle`tright-angle`tsway`tanimation`tsource`tsprite",
                 F.Tiles, F.Palette, F.EffectValue, F.EffectValue, F.EffectValue, F.EffectValue, F.EffectValue,
                 F.Animation, F.Source, F.Sprite);
@@ -171,6 +177,7 @@ internal static partial class NativeIndexCompiler
             AnimationSet(Interaction(0x40), 13);
             AnimationSet(Interaction(0x42), 13);
             AnimationSet(Interaction(0x44), 9);
+            AnimationSet(Interaction(0x45), 5);
             AnimationSet(Interaction(0x46), 13);
             AnimationSet(Interaction(0x47), 11);
             AnimationSet(Interaction(0x4b), 3);
@@ -276,6 +283,7 @@ internal static partial class NativeIndexCompiler
             ActorSet(0x40, 1);
             ActorSet(0x42, "spr_subrosian_2", 1);
             ActorSet(0x44, 10);
+            ActorSet(0x45, 1);
             ActorSet(0x46, 1);
             ActorSet(0x47, 20);
             ActorSet(0x4b, 3);
@@ -287,7 +295,7 @@ internal static partial class NativeIndexCompiler
             ActorSet(0x53, "spr_subrosian_2", 1);
             ActorSet(0x57, 1);
             ActorSet(0x58, 1);
-            ActorSet(0x5d, [0x06]);
+            ActorSet(0x5d, [0x06, 0x07, 0x08]);
             ActorSet(0x6a, "spr_subrosian_2", 3);
             ActorSet(0x6a, [0x03]);
             ActorSet(0x6b, 2);
@@ -372,7 +380,8 @@ internal static partial class NativeIndexCompiler
             EnemySet(0x38, 1, 0x00);
             EnemySet(0x4a, 4, 0x00, 0x01);
             EnemySet(0x0d, 8, 0x00, 0x01);
-            EnemySet(0x40, 5, 0x01, 0x02);
+            EnemySet(0x40, 5, 0x00, 0x01, 0x02);
+            EnemySet(0x49, 4, 0x00);
             EnemySet(0x48, 4, 0x00, 0x01);
             EnemySet(0x25, 2, 0x00);
             EnemySet(0x27, 8, 0x00, 0x01);
@@ -382,6 +391,10 @@ internal static partial class NativeIndexCompiler
             EnemySet(0x4f, 10, 0x00, 0x01, 0x02, 0x03);
             EnemySet(0x53, 2, 0x00, 0x02);
             EnemySet(0x72, [0x00], "spr_omuai_1,spr_omuai_2", Sequence(7));
+            EnemySet(0x0f, 5, 0x01, 0x03);
+            EnemySet(0x73, [0x00], "spr_agahnim_1,spr_agahnim_2,spr_agahnim_3", Sequence(16));
+            EnemySet(0x7b, [0x00, 0x01, 0x02, 0x03], "spr_gohma_1,spr_gohma_2,spr_gohma_3", Sequence(18));
+            EnemySet(0x46, [0x00, 0x01, 0x02, 0x03], "spr_gohma_2,spr_gohma_3", Sequence(1));
             EnemySet(0x7a, [0x00], "spr_mothula_1,spr_mothula_2,spr_mothula_child", Sequence(9));
             EnemySet(0x47, 8, 0x00);
             EnemySet(0x30, 3, 0x00, 0x01);
@@ -396,7 +409,7 @@ internal static partial class NativeIndexCompiler
             EnemySet(0x79, [0x00], "spr_king_dodongo_1,spr_king_dodongo_2,spr_king_dodongo_3,spr_king_dodongo_4,spr_king_dodongo_5", [0, 1, new Pose(2, Format.AtLabel), new Pose(3, Format.AtLabel), 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]);
             EnemySet(0x54, 9, 0x00);
             EnemySet(0x5f, 1, 0x00);
-            EnemySet(0x31, 2, 0x00);
+            EnemySet(0x31, 2, 0x00, 0x02, 0x03);
             EnemySet(0x70, 5, 0x00, 0x01);
             EnemySet(0x78, [0x00, 0x01, 0x02, 0x03], "spr_aquamentus_1,spr_aquamentus_2,spr_aquamentus_3,spr_aquamentus_4,spr_aquamentus_5", Sequence(9));
             EnemySet(0x2c, 2, 0x00, 0x01);
@@ -406,6 +419,10 @@ internal static partial class NativeIndexCompiler
             Table("objects/dungeon_side_platform_visual", "sprite\ttile-base\tpalette\tsource-grayscale-inverted\tanimations-base64\tsource",
                 F.Sprite, F.Tiles, F.Palette, F.Inverted, F.EncodedAnimation, F.Source);
             Row(Interaction(0xa1), [null, "data/seasons/interactionAnimations.s:interactiona1Animations"], Sequence(4, encoding: Format.AtLabel));
+
+            Table("objects/dungeon_disappearing_platform_visual", "sprite\ttile-base\tpalette\tsource-grayscale-inverted\tanimations-base64\tsource",
+                F.Sprite, F.Tiles, F.Palette, F.Inverted, F.EncodedAnimation, F.Source);
+            Row(Interaction(0xa3), [null, "data/seasons/interactionAnimations.s:interactiona3Animations"], [0]);
 
             Table("objects/dungeon_trampoline_visual", "sprite\ttile-base\tpalette\tsource-grayscale-inverted\tanimations-base64\tsource",
                 F.Sprite, F.Tiles, F.Palette, F.Inverted, F.EncodedAnimation, F.Source);
@@ -434,6 +451,7 @@ internal static partial class NativeIndexCompiler
             Row(Interaction(0x17, 0x1e), ["essence-0", null], [2]);
             Row(Interaction(0x17, 0x1f), ["essence-1", null], [2]);
             Row(Interaction(0x17, 0x20), ["essence-2", null], [3]);
+            Row(Interaction(0x17, 0x21), ["essence-3", null], [2]);
             Row(Interaction(0x7f, 0x01), ["pedestal", null], [0]);
             Row(Interaction(0x47, 0x18), ["glow", null], [new Pose(1, Table: "interaction69")]);
             Row(Interaction(0x4f, 0x03), ["energy-bead", null], [6, 7, 8, 9, 6, 7, 8, 9, 17, 18, 19, 20, 17, 18, 19, 20]);
@@ -443,7 +461,11 @@ internal static partial class NativeIndexCompiler
             Table("objects/stalfos", "id\tsubid\tsprite\ttile-base\tpalette\tradius-y\tradius-x\tdamage-quarters\thealth\tspeed-raw\twalk-animation\tjump-animation",
                 F.Selector, F.Selector, F.Sprite, F.Tiles, F.Palette, F.RadiusY, F.RadiusX,
                 F.Damage, F.Health, F.EffectValue, F.Animation, F.Animation);
-            EnemySet(0x31, [0x00], null, [0], [1]);
+            EnemySet(0x31, [0x00, 0x02, 0x03], null, [0], [1]);
+
+            Table("effects/stalfos_bone", "sprite\ttile-base\tpalette\tradius-y\tradius-x\tdamage-quarters\tspeed-raw\tanimation\tsource",
+                F.Sprite, F.Tiles, F.Palette, F.RadiusY, F.RadiusX, F.Damage, F.EffectValue, F.Animation, F.Source);
+            Row(Part(0x1c), [null, "object_code/common/parts/stalfosBone.s:partCode1c;data/seasons/partData.s:part1c"], [0]);
 
             Table("objects/vasu_shop_animations", "interaction-id\tanimation\tencoded-animation",
                 F.Selector, F.Selector, F.Animation);

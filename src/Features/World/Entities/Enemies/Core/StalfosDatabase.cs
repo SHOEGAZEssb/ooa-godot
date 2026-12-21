@@ -29,7 +29,7 @@ internal sealed class StalfosDatabase
             var record=new StalfosRecord(root,row.HexByte(0),row.HexByte(1),row.RequiredString(2),row.UnsignedDecimal(3),
                 row.UnsignedDecimal(4),row.UnsignedDecimal(5),row.UnsignedDecimal(6),row.UnsignedDecimal(7),
                 row.UnsignedDecimal(8),row.UnsignedDecimal(9),row.RequiredString(10),row.RequiredString(11));
-            if(record.Id!=EnemyId.Stalfos || record.SubId is not (0 or 2))throw row.Invalid(0,"ENEMY$31:$00/$02");
+            if(record.Id!=EnemyId.Stalfos || record.SubId is not (0 or 2 or 3))throw row.Invalid(0,"ENEMY$31:$00/$02/$03");
             _records.Add(record.SubId,record);
         }
         if(_records.Count==0)throw new InvalidOperationException($"{table.Path}: missing native Stalfos definitions.");

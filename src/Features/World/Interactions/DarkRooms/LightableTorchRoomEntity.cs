@@ -2,9 +2,8 @@
 namespace Oracles;
 
 /// <summary>
-/// Permanent PART_LIGHTABLE_TORCH $06:$00. A seed collision selects state 2;
-/// the following object update increments the room count, plays SND_LIGHTTORCH,
-/// attempts setTile $09, and deletes even when the tile queue is full.
+/// PART_LIGHTABLE_TORCH $06. Permanent torches retire on ignition, timed ones
+/// disable hit detection until the shared quarter-rate clock extinguishes them.
 /// </summary>
 internal sealed partial class LightableTorchRoomEntity : Node2D,
     IRoomEntity, IFixedRoomEntity, ISeedCollisionTarget, IObjectCollisionHeightRoomEntity, IRoomEntityLifetime,
@@ -17,6 +16,8 @@ internal sealed partial class LightableTorchRoomEntity : Node2D,
     private readonly Action<byte,byte> _setTile;
     private bool _initialized;
     private bool _hit;
+    private readonly int? _litQuarterTicks;
+    private int _remaining;
 
     public Node2D Node => this;
     public bool Finished { get; private set; }
@@ -35,9 +36,10 @@ internal sealed partial class LightableTorchRoomEntity : Node2D,
         int packedPosition,
         LightableTorchDatabase data,
         Action<int> playSound,
-        Action<byte,byte> setTile)
+        Action<byte,byte> setTile, int? litQuarterTicks = null)
     {
         _state = state;
+        _litQuarterTicks = litQuarterTicks;
         _data = data;
         _playSound = playSound;
         _setTile = setTile;
@@ -62,13 +64,26 @@ internal sealed partial class LightableTorchRoomEntity : Node2D,
             _initialized = true;
             return;
         }
+        if (_remaining != 0)
+        {
+            const int quarterRateMask = 3;
+            if ((frame.Player.Inventory.RuntimeState.FrameCounter & quarterRateMask) != 0 || --_remaining != 0) return;
+            _state.DecrementLitCount();
+            _setTile((byte)PackedPosition, (byte)_data.UnlitTile);
+            return;
+        }
         if (!_hit || Finished)
             return;
 
         _state.IncrementLitCount();
         _playSound(_data.LightSound);
         _setTile((byte)PackedPosition,(byte)_data.LitTile);
-        Finished = true;
+        if (_litQuarterTicks is int duration)
+        {
+            _remaining = Math.Max(1, duration);
+            _hit = false;
+        }
+        else Finished = true;
     }
 
     public SeedHitResult ApplySeedHit(
@@ -77,7 +92,7 @@ internal sealed partial class LightableTorchRoomEntity : Node2D,
         int seedItem,
         ICollection<RoomEntitySpawn> spawns)
     {
-        if (seedItem != ItemId.EmberSeed || !_initialized || _hit || Finished ||
+        if (seedItem != ItemId.EmberSeed || !_initialized || _hit || _remaining != 0 || Finished ||
             !hitbox.Intersects(CollisionBounds))
             return SeedHitResult.None;
         _hit = true;
@@ -90,7 +105,7 @@ internal sealed partial class LightableTorchRoomEntity : Node2D,
         // PART$06's mask enables only Ember$1b. The ordered post-object
         // scan checks native Z/byte XY before publishing effect$20; flying
         // seeds above the torch cannot light it in the legacy item pass.
-        if (collisionType != _data.TorchItemCollision || !_initialized || _hit || Finished ||
+        if (collisionType != _data.TorchItemCollision || !_initialized || _hit || _remaining != 0 || Finished ||
             !RoomEntityManager.ObjectCollisionXYOverlaps(CollisionBounds,hitbox)) return default;
         _hit = true;
         return new(true,SeedHitResult.Activate,true);

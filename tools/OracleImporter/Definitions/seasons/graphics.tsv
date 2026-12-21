@@ -107,6 +107,9 @@ gfx/spr_aquamentus_2.png	gfx_compressible/seasons/spr_aquamentus_2.png
 gfx/spr_aquamentus_3.png	gfx_compressible/seasons/spr_aquamentus_3.png
 gfx/spr_aquamentus_4.png	gfx_compressible/seasons/spr_aquamentus_4.png
 gfx/spr_aquamentus_5.png	gfx_compressible/seasons/spr_aquamentus_5.png
+gfx/spr_agahnim_1.png	gfx_compressible/seasons/spr_agahnim_1.png
+gfx/spr_agahnim_2.png	gfx_compressible/seasons/spr_agahnim_2.png
+gfx/spr_agahnim_3.png	gfx_compressible/seasons/spr_agahnim_3.png
 gfx/spr_armmimic_spikedroller.png	gfx_compressible/seasons/spr_armmimic_spikedroller.png
 gfx/spr_ballandchain_likelike.png	gfx/common/spr_ballandchain_likelike.png
 gfx/spr_biggoron_dustcloud_subrosiaportal.png	gfx_compressible/seasons/spr_biggoron_dustcloud_subrosiaportal.png
@@ -139,6 +142,9 @@ gfx/spr_fairy_artist.png	gfx_compressible/seasons/spr_fairy_artist.png
 gfx/spr_fireball_cheepcheep.png	gfx_compressible/common/spr_fireball_cheepcheep.png
 gfx/spr_floormaster.png	gfx_compressible/common/spr_floormaster.png
 gfx/spr_gibdo_stalfos_rope_whisp_spark_bubble_beetle.png	gfx_compressible/common/spr_gibdo_stalfos_rope_whisp_spark_bubble_beetle.png
+gfx/spr_gohma_1.png	gfx_compressible/seasons/spr_gohma_1.png
+gfx/spr_gohma_2.png	gfx_compressible/seasons/spr_gohma_2.png
+gfx/spr_gohma_3.png	gfx_compressible/seasons/spr_gohma_3.png
 gfx/spr_goriyabros.png	gfx_compressible/seasons/spr_goriyabros.png
 gfx/spr_goron_parrot.png	gfx_compressible/seasons/spr_goron_parrot.png
 gfx/spr_grass_tuft.png	gfx_compressible/common/spr_grass_tuft.png
@@ -206,6 +212,7 @@ gfx/spr_seasonfairy_ambi.png	gfx_compressible/seasons/spr_seasonfairy_ambi.png
 gfx/spr_secretnpcs_butterfly_dragonfly.png	gfx_compressible/seasons/spr_secretnpcs_butterfly_dragonfly.png
 gfx/spr_shopkeeper_dekuscrub.png	gfx_compressible/seasons/spr_shopkeeper_dekuscrub.png
 gfx/spr_shroudedstalfos_floortile.png	gfx_compressible/seasons/spr_shroudedstalfos_floortile.png
+gfx/spr_slingshot.png	gfx/seasons/spr_slingshot.png
 gfx/spr_sokra_masterdiver.png	gfx_compressible/seasons/spr_sokra_masterdiver.png
 gfx/spr_spinner_trampoline.png	gfx_compressible/seasons/spr_spinner_trampoline.png
 gfx/spr_springflower_makuleaf_farorebook.png	gfx_compressible/seasons/spr_springflower_makuleaf_farorebook.png

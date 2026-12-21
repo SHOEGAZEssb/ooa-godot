@@ -92,8 +92,6 @@ public sealed partial class ValidationRoot
                 }
             }
             var save = OracleSaveData.CreateStandardGame(game);
-            var memory = OracleRuntimeState.CreateInitialized(game);
-            _ = new InventoryState(TreasureDatabase.For(root),save,runtimeState:memory);
             var native = new WarpLookupRom(game);
             var nativeDestination = new WarpDestinationRom(game);
             var cases = new HashSet<(int Group,int Room,int Position)>();
@@ -137,29 +135,28 @@ public sealed partial class ValidationRoot
             }
             if (!ages)
             {
-                foreach (byte growth in new byte[] { 0,1,3,6,9 })
+                foreach (byte growth in new byte[] { 0,1,3,4,5,6,9 })
                 {
-                    memory.SetWramByte(0xc6df,growth);
                     foreach (var input in cases)
                     {
                         var reference = native.Lookup(input.Group,input.Room,input.Position);
                         if (!reference.Found || reference.Group != 2) continue;
-                        memory.SetWramByte(0xc6df,0x55);
+                        save.WriteWramByte(0xc6df,0x55);
                         bool found = data.TryGetTileWarpSource(input.Group,input.Room,input.Position,out var warp);
-                        memory.SetWramByte(0xc6df,growth);
-                        Compare(found,warp,reference,0,$"Maku growth ${growth:x2}, tile ${input.Group:x1}:${input.Room:x2}/${input.Position:x2}");
+                        save.WriteWramByte(0xc6df,growth);
+                        Compare(found,warp,reference,0,$"Maku growth ${growth:x2}, tile ${input.Group:x1}:${input.Room:x2}/${input.Position:x2}", growth);
                     }
                 }
             }
 
-            void Compare(bool found, Warp warp, NativeWarpLookupResult reference, int sourceParameter, string context)
+            void Compare(bool found, Warp warp, NativeWarpLookupResult reference, int sourceParameter, string context, int growth = 0)
             {
                 FailIf(found != reference.Found,$"{game}: native warp presence differs for {context}.");
                 if (!found) return;
                 FailIf(!warp.DestinationIsIndex || warp.DestinationRoom != reference.Index || warp.DestinationGroup != reference.Group,
                     $"{game}: native source lookup must retain the unresolved destination index for {context}.");
-                nativeDestination.Apply(warp.SourceGroup,-1,reference.Group,reference.Index,0,ages ? 0 : memory.ReadWramByte(0xc6df));
-                warp = data.ResolveDestination(warp,memory);
+                nativeDestination.Apply(warp.SourceGroup,-1,reference.Group,reference.Index,0,growth);
+                warp = data.ResolveDestination(warp,save);
                 FailIf(warp.DestinationIsIndex || warp.DestinationGroup != nativeDestination.Group || warp.DestinationRoom != nativeDestination.Room ||
                     new Vector2((warp.DestinationPosition & 15) * 16 + 8,(warp.DestinationPosition >> 4) * 16 + 8) != nativeDestination.Position ||
                     ((warp.DestinationParameter << 4) | warp.DestinationTransition | 0x80) != nativeDestination.Transition || warp.SourceTransition != (reference.Transition & 15) ||

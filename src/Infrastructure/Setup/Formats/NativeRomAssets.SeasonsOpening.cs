@@ -40,6 +40,8 @@ internal sealed partial class NativeRomAssets
         foreach (var (first, last) in new[] { (2, 8), (0xa, 0x1c), (0x1f, 0x25), (0x27, 0x39), (0x3e, 0x59) })
             Admit(4, Enumerable.Range(first, last - first + 1).ToArray());
         Admit(6, 0x3a, 0x3b, 0x3c, 0x3d, 0x1d, 0x1e, 1, 9);
+        Admit(6, 0x5c, 0x5d);
+        Admit(4, Enumerable.Range(0x5e, 0x83 - 0x5e + 1).ToArray());
         Admit(4, 0x26, 0xb1);
         Admit(5, 0x6f);
         Admit(4, 0xe7);

@@ -120,9 +120,6 @@ internal sealed partial class NativeRomAssets
                 case Receiver.TradeJump:
                     Row("scriptjumpyield", labels[(scope, at & BankMask)] == index - 1 ? Number(index + 2) : Target(Word(at + 2)));
                     continue;
-                case Receiver.MakuChoice:
-                    Row("scriptjumpyield", Number(index + 1));
-                    continue;
                 case Receiver.GenericText:
                     int previousId = BigWord(site.Group + 1);
                     Row("showtext", previousId.ToString("x4"), payload: ScriptText(previousId, site.Style));

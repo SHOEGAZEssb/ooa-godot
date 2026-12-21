@@ -15,7 +15,9 @@ internal sealed partial class NativeSymbols
         JumpTable, JumpTableYield, Jump, SetMusic, SetDisabled, PlaySound, RelativeField, PreviousField, State,
         Entry, End, GenericInit, GenericCheck, GenericTalk, GenericLoaded, GenericLoop, Predicate, SpecialWrite,
         NativeAnimation, LocalAnimation, External, DisabledContinue, Flicker, RemoteMaku, ImpaHelp,
-        TradeChoice, TradeJump, MakuChoice, GenericText, HarpSong, Intro, IntroBlock
+        TradeChoice, TradeJump,
+        // keep the serialized receiver IDs after the retired Maku shortcut ($2c).
+        GenericText = 45, HarpSong, Intro, IntroBlock
     }
 
     internal enum MessageStyle : byte { Normal, Raw, WithoutPosition, RawWithoutPosition, Shop, None, Key, Native, SingleLine }

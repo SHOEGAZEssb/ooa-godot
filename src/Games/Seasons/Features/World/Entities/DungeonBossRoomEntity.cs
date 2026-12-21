@@ -1,0 +1,68 @@
+namespace Oracles;
+
+// collisionEffect21 deals direct boss damage for a weapon or an airborne seed.
+internal abstract class DungeonBossRoomEntity<T>(T actor, EnemyCombatSourceDescriptor source,
+    RoomEntityManager world, Func<int> height, bool ownsCount)
+    : CombatEnemyRoomEntityAdapter<T>(actor, actor.SetTransitionDrawOffset,
+        EnemyCombatDescriptor.WithContactDamage(source, actor,
+            EnemyDefinitionDatabase.For(source.AssetRoot).Get(source.Id, source.SubId).DamageQuarters,
+            actor.TakeSwordHit, actor.TakeBurnHit, actor.ApplySwordNoKnockback, world.OnSoundRequested,
+            deathPuffAllowed: () => false, completedOutcome: () => ownsCount
+                ? RoomEnemyOutcome.BossTeardown(source.KillableEnemyIndex) : RoomEnemyOutcome.SilentDeletion(false),
+            acceptedHitSound: SoundId.SndBossDamage), collisionZ: height), ISeedCollisionTarget, IFixedRoomEntity,
+        IScreenTransitionPreloadRoomEntity, IPostObjectMeleeCollisionRoomEntity, IPostObjectItemCollisionRoomEntity,
+        IPostObjectLinkContactRoomEntity where T : EnemyCharacter
+{
+    public bool MeleeReportsContact { get; private set; }
+    public bool ApplyItemCollision(RoomEntityItemCollision collision, Rect2 bounds, Vector2 origin, int damage,
+        ICollection<RoomEntitySpawn> spawns) => ApplyMeleeItemCollision(
+            ObjectCollisionDatabase.For(source.AssetRoot).ItemColumn(collision), bounds, origin, damage, spawns);
+    public abstract void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns);
+    public ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)
+    {
+        if (Entity.InitializationPending) UpdateFrame(default, spawns);
+        return ScreenTransitionPresentation.Hidden;
+    }
+
+    private bool Damage(Vector2 origin, int amount)
+    {
+        if (!Entity.TakeSwordHit(origin, amount)) return false;
+        Entity.DeferNativeHitStatus();
+        CombatDescriptor.RequestSound(SoundId.SndBossDamage);
+        return true;
+    }
+
+    public override bool ApplyMeleeItemCollision(int collisionType, Rect2 bounds, Vector2 origin, int damage,
+        ICollection<RoomEntitySpawn> spawns)
+    {
+        var effect = WeaponCollisionEffect(collisionType, bounds);
+        MeleeReportsContact = effect is not null and not CollisionEffect.None;
+        switch (effect)
+        {
+            case null: return false;
+            case CollisionEffect.Effect1b:
+                spawns.Add(new EnemyClinkSpawn((Entity.Position + origin) / 2));
+                return true;
+            case CollisionEffect.Effect1c: return true;
+            case CollisionEffect.Effect21: return Damage(origin, damage);
+            default: return base.ApplyMeleeItemCollision(collisionType, bounds, origin, damage, spawns);
+        }
+    }
+
+    public SeedCollisionResponse ApplySeedCollision(Rect2 bounds, Vector2 origin, SeedRecord seed, int collision,
+        ICollection<RoomEntitySpawn> spawns)
+    {
+        switch (WeaponCollisionEffect(collision, bounds))
+        {
+            case null: return default;
+            case CollisionEffect.None: return new(true, SeedHitResult.None, false);
+            case CollisionEffect.Effect21:
+                if (!Damage(origin, -unchecked((sbyte)seed.Damage))) return default;
+                return new(true, SeedHitResult.Activate, true);
+            case CollisionEffect.Effect1c:
+            case CollisionEffect.Effect20:
+                return new(true, seed.SeedItem == ItemId.MysterySeed ? SeedHitResult.ActivateRandomSeed : SeedHitResult.Activate, true);
+            default: throw new NotSupportedException($"ENEMY ${source.Id:x2} mode ${DimitriCollisionMode:x2}, seed ${collision:x2}.");
+        }
+    }
+}

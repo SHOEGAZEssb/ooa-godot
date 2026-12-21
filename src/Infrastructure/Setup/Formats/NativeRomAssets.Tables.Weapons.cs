@@ -167,7 +167,15 @@ internal sealed partial class NativeRomAssets
             $"{Operand("collisionEffect1f", 2):x2}\t{Operand("collisionEffect1f", 1):x2}\t{projectile:x2}\t{ringProjectile:x2}\t{string.Join(',', cart)}\t{Starts(0x26, 3)[^1]}\t" +
             $"data/{_game}/specialObjectAnimationData.s:LINK_ANIM_MODE_22/23/26/DIG_2;object_code/common/itemParents/swordParent.s;code/collisionEffects.s:collisionEffect1f\n");
 
-        if (!_ages) return;
+        if (!_ages)
+        {
+            const int sling = 0x13;
+            Table("metadata/slingshot", "# item\tframes\tangles\toffsets\tweapon-oam\tsource\n" +
+                $"{sling:x2}\t{_rom[LinkPose(0x21)]}\t{string.Join(',', Bytes("itemCode24@slingshotAngleTable", 3))}\t" +
+                $"{string.Join(',', Bytes("itemCode24@satchelPositionOffsets", 12))}\t" +
+                string.Join('|', Enumerable.Range(0, 4).Select(i => Oam(sling, i))) + "\tseeds.s:@slingshot;itemAnimations.s:item13OamDataPointers\n");
+            return;
+        }
         string TileLists(string symbol)
         {
             return string.Join(';', Enumerable.Range(0, 6).Select(table =>

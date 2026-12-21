@@ -177,6 +177,9 @@ internal sealed class EnemyHandlerRegistry
         "dodongo" => EnemyHandlerKind.Dodongo,
         "omuai" => EnemyHandlerKind.Omuai,
         "mothula" => EnemyHandlerKind.Mothula,
+        "agunima" => EnemyHandlerKind.Agunima,
+        "gohma" => EnemyHandlerKind.Gohma,
+        "rolling-spike-trap" => EnemyHandlerKind.RollingSpikeTrap,
         "leever" => EnemyHandlerKind.Leever,
         "arrow-moblin" or "masked-moblin" => EnemyHandlerKind.ArrowMoblin,
         "arrow-darknut" => EnemyHandlerKind.ArrowDarknut,
@@ -290,7 +293,8 @@ internal sealed record EnemyHandlerDescriptor(
     internal bool CompletesDungeonEnemyCount => SupportsOrderedConstruction;
     internal bool SupportsStandaloneConstruction => SupportsOrderedConstruction &&
         // Omuai reserves large-room pool tiles and Mothula owns both dungeon floors' defeat flags.
-        Handler is not (EnemyHandlerKind.Aquamentus or EnemyHandlerKind.Omuai or EnemyHandlerKind.Mothula) &&
+        Handler is not (EnemyHandlerKind.Aquamentus or EnemyHandlerKind.Omuai or EnemyHandlerKind.Mothula or
+            EnemyHandlerKind.Agunima or EnemyHandlerKind.Gohma or EnemyHandlerKind.RollingSpikeTrap) &&
         (Handler != EnemyHandlerKind.Pincer || SubId == PincerCharacter.Spawner) &&
         (SupportsCombatSource || Handler is EnemyHandlerKind.TargetCartCrystal or EnemyHandlerKind.GreatFairy or
             EnemyHandlerKind.Beamos or EnemyHandlerKind.DekuScrub);
@@ -375,6 +379,9 @@ internal enum EnemyHandlerKind
     Dodongo,
     Omuai,
     Mothula,
+    Agunima,
+    Gohma,
+    RollingSpikeTrap,
     Leever,
     ArrowMoblin,
     ArrowDarknut,

@@ -216,7 +216,7 @@ public sealed partial class ValidationRoot
                 var app = new ApplicationValidationFixture(root);
                 s.Save.SetLinkedGame(linked); s.Memory.SetField("wIsLinkedGame", (byte)(linked?1:0));
                 for (int i = 0; i < 8; i++) s.Inventory.GiveTreasure(TreasureId.Essence, i);
-                s.Save.WriteWramByte(0xc6e5, 8);
+                s.Save.WriteWramByte(0xc6df, 8);
                 s.DebugTravel(2, 0x7b);
                 s.Link.WarpTo(new(80, 104));
                 var native = new BraceletRom(s.Room, s.Link.Position, 0, 0xff, game: OracleGame.Seasons);

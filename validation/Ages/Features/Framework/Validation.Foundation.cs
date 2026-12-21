@@ -550,7 +550,7 @@ public sealed partial class ValidationRoot
         FailIf(
             room.GetMetatile(doorPoint) != 0xee || room.IsSolid(doorPoint) ||
             !warps.TryGetTileWarp(0, room, 0x23, 0xee, out Warp warp) ||
-            warp.DestinationGroup != 3 || warps.ResolveDestination(warp,rooms.RuntimeState).DestinationRoom != 0x9e,
+            warp.DestinationGroup != 3 || warps.ResolveDestination(warp,save).DestinationRoom != 0x9e,
             "GLOBALFLAG_INTRO_DONE $0a did not open room 0:3a's $23/$ee door to 3:9e.");
 
         save.SetGlobalFlag(GlobalFlag.IntroDone, value: false);

@@ -119,8 +119,7 @@ internal static partial class NativeIndexCompiler
             if (game == "seasons") foreach (string name in new[]
             {
                 "interactionCode48@table_700e", "interactionCode48@table_701e", "interactionCode48@table_702c",
-                "makuTreeTextIndices", "script4e25@outsideDungeon1", "script4e25@outsideDungeon2",
-                "script4e25@outsideDungeon3",
+                "makuTreeTextIndices",
             }) Bind(name);
             if (game == "ages") foreach (string name in new[]
             {
@@ -185,6 +184,18 @@ internal static partial class NativeIndexCompiler
                 "tileReplacement_group0Map62", "tileReplacement_group2_3Mapb5", "tileReplacement_group0Map60",
                 "tileReplacement_group0Map61", "tileReplacement_group0Map70", "tileReplacement_group0Map71",
                 "tileReplacement_group0Map81", "horonVillagePortalBridgeSpawner",
+                "tileReplacement_group4Map78", "tileReplacement_group4Map64@tileReplaceTable",
+                "tileReplacement_group4Map61@rect", "interactionCodea3@subidData", "d4floorTrapRoom_tilesToBreak",
+                "item13OamDataPointers", "itemCode24@slingshotAngleTable", "seasonsTable_0c_694c",
+                "table_5053",
+                "table_50cb",
+                "table_511a",
+                "gohma_positionOffsets",
+                "gohma_decideMovementDuration@counter1Vals",
+                "gohma_counter1Vals",
+                "gohma_claw_setPositionInLunge@positions",
+                "gohma_clawSlamPositionOffsets",
+                "seasonsTable_0c_68ed", "seasonsTable_0c_69c1",
             }) Bind(name);
             if (game == "seasons")
             {

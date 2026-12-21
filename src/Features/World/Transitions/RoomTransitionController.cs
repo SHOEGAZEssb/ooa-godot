@@ -43,7 +43,6 @@ public class RoomTransitionController : IDisposable
 
 	private readonly RoomScrollController _scroll = new();
 	private Vector2I _scrollDirection;
-	private Vector2 _scrollIncomingStartOffset;
 	private double _scrollTickAccumulator;
 	private readonly ScreenBoundaryController _screenBoundary;
 	private IPlayerScreenTransitionRoomEntity? _scrollPlayerOwner;
@@ -108,6 +107,8 @@ public class RoomTransitionController : IDisposable
 	private OracleRoomData? _nativeBackgroundFadeRoom;
 	private OracleRoomData? _nativeDarkeningRoom;
 	private int _nativeDarkeningOffset;
+	private int _scrollDarkness;
+	private bool _scrollRoomFade;
 	private int _nativeRoomColorTarget;
 	private Color[,]? _nativeMaskedBackground;
 	private IReadOnlyDictionary<int,Color[]>? _nativeMaskedSprites;
@@ -153,12 +154,14 @@ public class RoomTransitionController : IDisposable
 		// bank0._darkenRoomHelper: BG 2-7 only, speed $01.
 		_nativePaletteDirection = 0;
 		_nativeDarkeningRoom = _rooms.CurrentRoom;
+		_scrollRoomFade = false;
 		_nativeDarkeningOffset = 0;
 		_nativeRoomColorTarget = offset;
 		_nativeDarkeningRoom.SetTemporaryBackgroundPaletteOffset(0);
 	}
 	internal void BeginNativeRoomBrightening()
 	{
+		_scrollRoomFade = false;
 		_nativePaletteDirection = 0;
 		_nativeDarkeningRoom = _rooms.CurrentRoom;
 		_nativeRoomColorTarget = 0;
@@ -204,7 +207,11 @@ public class RoomTransitionController : IDisposable
 			// bank1.paletteFadeHandler06 stops at the target in Ages;
 			// Seasons writes the target and stops on the following update.
 			if (_nativeRoomColorTarget == 0 && _nativeDarkeningOffset == 0 && _rooms.SaveData.Game == OracleGame.Ages)
+			{
 				_nativeDarkeningRoom = null;
+				// paletteThread_stop clears the mode without uploading a final colour.
+				if (_scrollRoomFade) return;
+			}
 			room.SetTemporaryBackgroundPaletteOffset(_nativeDarkeningOffset);
 			return;
 		}
@@ -287,6 +294,11 @@ public class RoomTransitionController : IDisposable
 	private void RoomChanged(int group, OracleRoomData room)
 	{
 		if (_disposed) return;
+		if (_scrollRoomFade)
+		{
+			_nativeDarkeningRoom = null;
+			_scrollRoomFade = false;
+		}
 		if (!_scroll.Active) ResetLoadedScrollGraphics();
 	}
 
@@ -764,31 +776,36 @@ public class RoomTransitionController : IDisposable
 		IPlayerScreenTransitionRoomEntity? transitionOwner =
 			_entities.PlayerScreenTransitionOwner;
 		UpdateCamera();
-		Vector2 sourceCameraOrigin = CurrentCameraOrigin;
 		Vector2 start =
 			transitionOwner?.ScreenTransitionPosition ??
 			player.PrecisePosition;
 		_scrollDirection = direction;
 		_scrollTickAccumulator = 0;
 		_scroll.Begin(start, direction, source, target);
+		int previousDarkness = DungeonRoomIsDark(source) ? source.TemporaryBackgroundPaletteOffset ?? 0 : 0;
+		_scrollDarkness = DungeonRoomIsDark(target) && !SkipDungeonDarkening(target)
+			? unchecked((sbyte)LightableTorchDatabase.For(AssetRoot).FullDarkParameter) : 0;
+		if (_scrollDarkness < 0)
+			_scroll.IncludeDarkeningDelay(previousDarkness - _scrollDarkness);
 
 		Vector2 transitionEnd = _scroll.DestinationPosition;
-		Vector2 destinationCameraOrigin = GetCameraOrigin(target, transitionEnd);
-		_scrollIncomingStartOffset = sourceCameraOrigin - destinationCameraOrigin +
-			(Vector2)direction * _scroll.Distance;
+		// the two rooms share one camera. Their origins stay a room apart
+		// even when the camera is still catching up to Link at the edge.
+		Vector2 incomingStartOffset = -_scroll.FinishOffset;
 		_entities.ReservedKeyDoor?.BeginScreenTransition();
 		_entities.ReservedPushBlock?.BeginScreenTransition();
 		_entities.RuntimeState.SetField("wScrollMode",8);
 		_rooms.SetLoadedRoom(_rooms.ActiveGroup, target, updateMinimap: false);
+		if (previousDarkness < 0 || _scrollDarkness < 0)
+			target.SetTemporaryBackgroundPaletteOffset(previousDarkness);
 		// screenTransitionState2 writes the edge-clamped high coordinate
 		// before destination object initialization observes Link.
 		if (transitionOwner is null)
 			player.SetScriptedPosition(start);
 		_deathRespawnPoints.RecordRoomInitialization();
-		_roomView.StartScreenTransition(
-			target, direction, _scroll.Distance, sourceCameraOrigin, destinationCameraOrigin);
+		_roomView.StartScreenTransition(target, direction, _scroll.Distance, incomingStartOffset);
 		_entities.BeginScreenTransition(
-			_rooms.ActiveGroup, target, _scrollIncomingStartOffset, direction,
+			_rooms.ActiveGroup, target, incomingStartOffset, direction,
 			target.GetPackedPosition(transitionEnd), player);
 		diagnostics?.Mark("destination-objects");
 		_scroll.BindGraphics(source, target, sourceGraphics, sourceColors, _rooms.SaveData,
@@ -846,6 +863,33 @@ public class RoomTransitionController : IDisposable
 		_scroll.ResetGraphics(_rooms.CurrentRoom);
 	}
 
+	private bool DungeonRoomIsDark(OracleRoomData room)
+	{
+		const int dark = 0x80; // DUNGEONROOMPROPERTY_DARK
+		int dungeon = _rooms.GetDungeonIndex(room.Group, room.Id);
+		return dungeon >= 0 && _rooms.DungeonMaps.GetDungeon(dungeon).TryGetRoom(room.Id, out var cell) &&
+			(cell.Properties & dark) != 0;
+	}
+
+	private protected virtual bool SkipDungeonDarkening(OracleRoomData room) => false;
+
+	private void BeginScrollRoomFade()
+	{
+		_nativePaletteDirection = 0;
+		_nativeDarkeningRoom = _rooms.CurrentRoom;
+		_nativeDarkeningOffset = _nativeDarkeningRoom.TemporaryBackgroundPaletteOffset ?? 0;
+		_nativeRoomColorTarget = _scrollDarkness;
+		_scrollRoomFade = true;
+	}
+
+	internal void AdvanceScrollRoomFade()
+	{
+		if (!_scrollRoomFade) return;
+		AdvanceNativeRoomColorFade(_rooms.CurrentRoom);
+		_scroll.RefreshOutgoingPalette();
+		_scrollRoomFade = _nativeDarkeningRoom is not null;
+	}
+
 	private void AdvanceScrollUpdate()
 	{
 		if (!_scroll.Active)
@@ -864,6 +908,18 @@ public class RoomTransitionController : IDisposable
 			_rooms.UpdateMinimapLocation();
 			return;
 		}
+		// bank1.checkDarkenRoom starts the palette thread in state 3.
+		// state 4 can upload graphics while the screen darkens.
+		AdvanceScrollRoomFade();
+		if (_scroll.NativePhase.State == 3 && _scrollDarkness < 0)
+			BeginScrollRoomFade();
+		// bank1.screenTransitionState5Substate0 resets both axes to Link
+		// after graphics setup and before the first row or column moves.
+		if (_scroll.NativePhase is { State: 5, Substate: 0 })
+		{
+			if (_scrollRoomFade) return;
+			SetCameraOrigin(GetCameraOrigin(_rooms.CurrentRoom, _scroll.LinkPosition));
+		}
 		bool positionChanged = _scroll.Advance();
 		var phase = _scroll.NativePhase;
 		_entities.RuntimeState.SetField("wScreenTransitionState",phase.State);
@@ -875,7 +931,7 @@ public class RoomTransitionController : IDisposable
 		float scrollPixels = _scroll.Pixels;
 		Vector2 screenScroll = new(_scrollDirection.X * scrollPixels, _scrollDirection.Y * scrollPixels);
 		_roomView.SetTransitionFrame(_scroll.Frame);
-		_entities.SetScreenTransitionOffsets(-screenScroll, _scrollIncomingStartOffset - screenScroll);
+		_entities.SetScreenTransitionOffsets(-screenScroll, -_scroll.FinishOffset - screenScroll);
 		if (_scrollPlayerOwner is null)
 		{
 			_player.SetScrollingTransitionPosition(
@@ -890,6 +946,9 @@ public class RoomTransitionController : IDisposable
 			return;
 
 		_scroll.FinishGraphics();
+		// checkBrightenRoom runs on the final scroll update, before gameplay resumes.
+		if (_scrollDarkness == 0 && _rooms.CurrentRoom.TemporaryBackgroundPaletteOffset is < 0)
+			BeginScrollRoomFade();
 		_player.DisableInstruments(8);
 		_roomView.FinishTransition();
 		Vector2 destinationPosition =
@@ -1235,7 +1294,7 @@ public class RoomTransitionController : IDisposable
 
 	private protected void LoadWarpDestination()
 	{
-		Warp warp = _warps.ResolveDestination(_pendingWarp,_entities.RuntimeState);
+		Warp warp = _warps.ResolveDestination(_pendingWarp, _rooms.SaveData);
 		if (!_rooms.HasRoom(warp.DestinationGroup,warp.DestinationRoom))
 			throw new NotSupportedException($"bank4.applyWarpDest_b04: {warp.NativeSource ?? AssetRoot} resolved unavailable room 0x{warp.DestinationGroup:x1}:0x{warp.DestinationRoom:x2}.");
 		if (!ExtendedSequenceActive) RequireOrdinaryHandlers(warp,sourceAlreadyHandled:true);

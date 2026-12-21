@@ -60,6 +60,21 @@ internal sealed partial class NativeRomAssets
             bool winter = season == _rom[p + 20];
             Rect(winter ? 14 : 24, keyhole, 0, keyhole, BitMask(p + 4), 1, winter ? "@rect3" : "@rect2", season.ToString());
         }
+        label = prefix + "4Map78";
+        p = _symbols[label];
+        Tile(4, 0x78, 4, 0x78, BitMask(p + 4), _rom[p + 7], _rom[p + 10], 0);
+        label = prefix + "4Map61@rect";
+        p = _symbols[label];
+        const int solved = 0x80;
+        if (_rom[p + 1] != 1) throw new System.IO.InvalidDataException($"{label}: expected a horizontal bridge.");
+        for (int x = 0; x < _rom[p + 2]; x++)
+            Tile(4, 0x61, 4, 0x61, solved, _rom[p] + x, _rom[p + 3], 1);
+        label = prefix + "4Map64@tileReplaceTable";
+        p = _symbols[label];
+        if (_rom[p + 2] != 0) throw new System.IO.InvalidDataException($"{label}: expected one torch replacement.");
+        byte[] hallway = _files["seasons/world/rooms/room0564.bin"];
+        for (int i = 0; i < hallway.Length; i++)
+            if (hallway[i] == _rom[p + 1]) Tile(4, 0x64, 4, 0x64, solved, i, _rom[p], 1);
         Table("world/room_flag_tiles", rows.ToString());
         rows.Clear().Append("# position\tangle\thalf-steps\n");
         foreach (int offset in new[] { 36, 44 })

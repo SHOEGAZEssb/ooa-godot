@@ -19,7 +19,7 @@ internal sealed class SeasonsTempleScriptRoomEntity : NativeNpcRoomEntity, ISeas
     protected override bool InitializeNpc(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
     {
         WriteByte(0x45, 1); WriteByte(0x43, ReadByte(0x42) >> 4);
-        WriteByte(0x7e, _session.Save.ReadWramByte(0xc6e5) >= 9 ? 1 : 0);
+        WriteByte(0x7e, _session.Save.ReadField("wc6e5") >= 9 ? 1 : 0);
         string program = ReadByte(0x42) == 0x40 ? "seasonsSpiritsScript_enteringTempleArea" :
             (ReadByte(0x42) & 15) == 0 ? "seasonsSpiritsScript_winterTempleOrbBridge" : "seasonsSpiritsScript_spiritStatue";
         Script = Host = new(this, _session, _npcs, _data, program);

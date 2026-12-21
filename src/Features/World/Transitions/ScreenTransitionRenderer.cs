@@ -17,6 +17,16 @@ internal sealed class ScreenTransitionRenderer
     private readonly (byte[] Source, byte[] Destination)? _smooth;
     private int _tick;
 
+    internal void RefreshOutgoingPalette() => _source.RefreshPaletteTextures();
+
+    private void LoadDestinationPalette()
+    {
+        if (_target.TemporaryBackgroundPaletteOffset is int offset)
+            _palettes.OffsetTileset(_destinationColors, offset);
+        else
+            _palettes.LoadTileset(_destinationColors);
+    }
+
     internal ScreenTransitionRenderer(OracleRoomData source, OracleRoomData target,
         Image vram, Color[,] originalColors, IReadOnlyList<ScreenGraphicsUpload> uploads,
         int uploadStart, int paletteCommit, int smoothStart,
@@ -35,7 +45,8 @@ internal sealed class ScreenTransitionRenderer
         _destinationColors = new Color[6, 4];
         for (int p = 0; p < 6; p++)
         for (int c = 0; c < 4; c++)
-            _destinationColors[p, c] = incoming[p + 2, c];
+            _destinationColors[p, c] = target.TemporaryBackgroundPaletteOffset.HasValue
+                ? target.TilesetPaletteColor(p + 2, c) : incoming[p + 2, c];
         _palettes.Restore(originalColors);
         source.SetLiveGraphics(vram, true);
         target.SetLiveGraphics(vram, true);
@@ -53,7 +64,7 @@ internal sealed class ScreenTransitionRenderer
             {
                 if (entry.Palette != _target.TilesetPaletteId)
                     throw new InvalidOperationException($"uniqueGfxHeader palette ${entry.Palette:x2} disagrees with destination tileset ${_target.TilesetId:x2}.");
-                _palettes.LoadTileset(_destinationColors);
+                LoadDestinationPalette();
             }
             else
             {
@@ -62,7 +73,7 @@ internal sealed class ScreenTransitionRenderer
             }
         }
         if (_tick == _paletteCommit && _smooth is null)
-            _palettes.LoadTileset(_destinationColors);
+            LoadDestinationPalette();
         int age = _tick - _smoothStart;
         if (_smooth is { } fade && age is > 0 and < 32 && (age & 1) == 0)
         {
@@ -138,7 +149,7 @@ internal sealed class ScreenTransitionRenderer
 
     internal void Finish()
     {
-        _palettes.LoadTileset(_destinationColors);
+        LoadDestinationPalette();
         if (_source != _target) _source.SetLiveGraphics(null, false);
         // retain uploaded bytes after scrolling; animation/scripted uploads
         // resume on the next gameplay update. Full loads replace this buffer.

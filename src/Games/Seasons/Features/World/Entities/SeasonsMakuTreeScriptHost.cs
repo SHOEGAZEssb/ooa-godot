@@ -88,7 +88,7 @@ internal sealed class SeasonsMakuTreeScriptHost : NpcInteractionCommandHost
         }
         throw UnsupportedCommand(handler);
     }
-    private int Localized(int index)=>_session.Memory.ReadField("wIsLinkedGame")==0?index:index+0x1b;
+    private int Localized(int index) => SeasonsNpcStoryState.MakuTextLow(_session.Memory, index);
     protected override void ResetHostState()
     {
         if(_movementLock && (_session.Memory.ReadField("wcc95")&0x80)!=0)_session.Memory.SetField("wcc95",0);

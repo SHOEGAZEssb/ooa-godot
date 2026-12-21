@@ -2,23 +2,50 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
-    private void ValidateSeasonsRootDungeonMakuRom()
+    private void ValidateSeasonsRootDungeonMakuRom() => CompareSeasonsRemoteMaku(0x96, 0x01, false, 0x1704);
+
+    private void ValidateSeasonsDancingDragonMakuRom()
+    {
+        CompareSeasonsRemoteMaku(0x1d, 0x17, false, null);
+        CompareSeasonsRemoteMaku(0x1d, 0x0f, false, 0x170b);
+        CompareSeasonsRemoteMaku(0x1d, 0x0f, true, 0x1726);
+        CompareSeasonsRemoteMaku(0x1d, 0x1f, false, 0x1710);
+        CompareSeasonsRemoteMaku(0x1d, 0x1f, true, 0x172b);
+    }
+
+    private void CompareSeasonsRemoteMaku(int room, int essences, bool linked, int? advice)
     {
         foreach(bool batched in new[]{false,true})
         {
             var root=StartSeasonsAfterImpa(batched);
             try
             {
-                var s=root._seasonsGameplay!;s.Inventory.GiveTreasure(TreasureId.Essence,0);s.Save.SetRoomFlag(0,0x96,0x80);
-                s.DebugTravel(0,0x96);s.Link.WarpTo(new(72,88));s.Link.Face(Vector2I.Up);
+                var s = root._seasonsGameplay!;
+                bool dancingDragon = room == 0x1d;
+                for (int bit = 0; bit < 8; bit++)
+                    if ((essences & (1 << bit)) != 0) s.Inventory.GiveTreasure(TreasureId.Essence, bit);
+                s.Save.SetLinkedGame(linked);
+                s.Memory.SetField("wIsLinkedGame", (byte)(linked ? 1 : 0));
+                if (!dancingDragon) s.Save.SetRoomFlag(0, room, 0x80);
+                // stage the spring floor south of the entrance, clear of the $13 warp and water.
+                s.LoadRoom(room, 0);
+                s.Link.WarpTo(dancingDragon ? new(0x38, 0x48) : new(72, 88));
+                s.Link.Face(Vector2I.Up);
                 FailIf(s.Collision.Collides(s.Link.Position),"The isolated Maku comparison must stand on original floor outside the entrance warp.");
                 var entities=s.Entities;var maku=entities.EntityAdapters<SeasonsRemoteMakuRoomEntity>().Single();
                 int at=((0xd0+entities.InteractionSlots.RequireIndex(maku))<<8)|0x40;
                 var native=new BraceletRom(s.Room,s.Link.Position,0,s.Inventory.ActiveRing,game:OracleGame.Seasons);native.LoadSave(s.Save);
-                native.LoadPaletteHeader(0x0f);
-                foreach(string field in new[]{"wActiveGroup","wActiveRoom","wDungeonIndex","wScrollMode"})native.SetNativeByte(s.Memory.FieldAddress(field),s.Memory.ReadField(field));
-                native.SetNativeByte(s.Memory.FieldAddress("wActiveMusic2"), 0x03); // group0Music[$96], already selected on room load.
-                native.SetNativeByte(at,1);native.SetNativeByte(at+1,0x22);native.SetNativeByte(at+11,72);native.SetNativeByte(at+13,72);
+                native.LoadPaletteHeader(0x0f); // status strip and standard sprite palettes
+                native.LoadPaletteHeader(dancingDragon ? 0x18 : 0x10);
+                native.SetNativeByte(0xcc49, 0);
+                native.SetNativeByte(0xcc4c, (byte)room);
+                native.SetNativeByte(0xcd00, 1);
+                native.SetNativeByte(0xcc01, (byte)(linked ? 1 : 0));
+                native.SetNativeByte(s.Memory.FieldAddress("wActiveMusic2"), 0x03); // group0Music[$96] and group0Music[$1d].
+                int stream = dancingDragon ? 0x695f : 0x675d; // bank $11 group0Map1d/96ObjectData
+                native.ParseObjectAddress(stream);
+                FailIf(at != 0xd240 || native[at + 1] != 0x22 || native[at + 2] != (dancingDragon ? 3 : 0),
+                    $"Seasons $0:${room:x2} expected Maku at $d240, got ${at:x4}.");
                 native.ClearSounds();s.Sound.AttachPlayRequestAudit();s.Sound.ClearPlayRequestAudit();
                 var app=new ApplicationValidationFixture(root);int updates=0;bool sawText=false,sawLeaf=false,sawSparkle=false;
                 bool declaredAudio=false,sawAudioAlias=false,checkAudioAlias=false;
@@ -32,6 +59,21 @@ public sealed partial class ValidationRoot
                 void Compare()
                 {
                     updates++;native.AdvancePaletteThread();native.AdvanceInteractions(entities.FrameCounter);
+                    string context = $"Seasons $0:${room:x2} TX_{advice:x4} update {updates}";
+                    FailIf(s.Dialogue.IsOpen != (native.ReadNativeByte(0xcba0) != 0),
+                        $"{context} textbox {s.Dialogue.IsOpen}, ROM ${native.ReadNativeByte(0xcba0):x2}.");
+                    FailIf(s.Save.HasRoomFlag(0, room, 0x40) != ((native.ReadNativeByte(0xc700 + room) & 0x40) != 0),
+                        $"{context} flags ${s.Save.GetRoomFlags(0, room):x2}, ROM ${native.ReadNativeByte(0xc700 + room):x2}, room {native.ReadNativeByte(0xcc49)}:{native.ReadNativeByte(0xcc4c):x2}, slot ${native[at]:x2}, state ${native[at+4]:x2}.");
+                    FailIf(s.Save.ReadWramByte(0xc6df) != native.ReadNativeByte(0xc6df) ||
+                        s.Memory.ReadWramByte(0xcc39) != native.ReadNativeByte(0xcc39),
+                        $"{context} growth/stage {s.Save.ReadWramByte(0xc6df)}/{s.Memory.ReadWramByte(0xcc39)}, ROM {native.ReadNativeByte(0xc6df)}/{native.ReadNativeByte(0xcc39)}.");
+                    FailIf(entities.EntityAdapters<SeasonsRemoteMakuRoomEntity>().Any() != (native[at] != 0) ||
+                        (s.Memory.ReadWramByte(at) != 0) != (native[at] != 0),
+                        $"{context} slot ${at:x4} enabled ${s.Memory.ReadWramByte(at):x2}, ROM ${native[at]:x2}.");
+                    if (native[at] != 0)
+                        foreach (int offset in new[] { 1, 2, 4, 0x0b, 0x0d, 0x3e, 0x3f })
+                            FailIf(s.Memory.ReadWramByte(at + offset) != native[at + offset],
+                                $"{context} Maku +${offset:x2} = ${s.Memory.ReadWramByte(at + offset):x2}, ROM ${native[at + offset]:x2}.");
                     if(checkAudioAlias)
                     {
                         checkAudioAlias=false;
@@ -65,9 +107,19 @@ public sealed partial class ValidationRoot
                     }
                     if(s.Dialogue.IsOpen)
                     {
-                        sawText=true;FailIf(s.Dialogue.SourceTextId!=0x1704||native.ReadNativeByte(0xcba3)!=0x1b||native.ReadNativeByte(0xcba2)!=4,
-                            $"The native D1 branch must resolve TX_1704 through the call/table/helper/return chain: update{updates}, port{s.Dialogue.SourceTextId:x4}, native{native.ReadNativeByte(0xcba3):x2}{native.ReadNativeByte(0xcba2):x2}, active{native.ReadNativeByte(0xcba0):x2}.");
+                        sawText=true;FailIf(s.Dialogue.SourceTextId!=advice||native.ReadNativeByte(0xcba3)!=0x1b||native.ReadNativeByte(0xcba2)!=(advice & 0xff),
+                            $"{context} port TX_{s.Dialogue.SourceTextId:x4}, native {native.ReadNativeByte(0xcba3):x2}{native.ReadNativeByte(0xcba2):x2}.");
                     }
+                }
+                if (advice is null)
+                {
+                    // $17 has four set bits but lacks the fourth Essence. Only growth changes.
+                    int previousMapText = s.Save.MakuMapTextPresent;
+                    app.Step(2, Vector2.Down, batched: batched, afterUpdate: Compare);
+                    FailIf(native[at] != 0 || s.DisabledObjects != 0 || s.Save.HasRoomFlag(0, room, 0x40) ||
+                        s.Save.ReadWramByte(0xc6df) != 4 || s.Save.MakuMapTextPresent != previousMapText,
+                        "Seasons $0:$1d $22:$03 must store growth 4 and retire for Essence mask $17.");
+                    continue;
                 }
                 for(int tick=0;tick<700&&!s.Dialogue.IsOpen;tick++)
                 {
@@ -85,8 +137,21 @@ public sealed partial class ValidationRoot
                 FailIf(!sawText||!sawLeaf||!sawSparkle||!sawAudioAlias,"The remote Maku comparison must cover its live leaves, sparkles, audio alias and dialogue.");
                 app.Step(8,Vector2.Zero,batched:batched,afterUpdate:Compare);s.Dialogue.Close();native.SetNativeByte(s.Memory.FieldAddress("wTextIsActive"),0);
                 app.Step(150,Vector2.Zero,batched:batched,afterUpdate:Compare);
-                FailIf(s.DisabledObjects!=0||!s.Save.HasRoomFlag(0,0x96,0x40)||entities.EntityAdapters<SeasonsRemoteMakuRoomEntity>().Any()||native.ReadNativeByte(at)!=0,
+                FailIf(s.DisabledObjects!=0||s.Hud.StatusBarHidden||s.Fading||!s.Save.HasRoomFlag(0,room,0x40)||entities.EntityAdapters<SeasonsRemoteMakuRoomEntity>().Any()||native.ReadNativeByte(at)!=0,
                     "Remote Maku must release both native controls, delete and retain its room bit$40 after completion.");
+                if (dancingDragon)
+                {
+                    // reload both object streams with their own completed room flags.
+                    s.Save.WriteWramByte(0xc6df, 9);
+                    native.SetNativeByte(0xc6df, 9);
+                    s.LoadRoom(room, 0);
+                    for (int page = 0xd200; page < 0xe000; page += 0x100)
+                        for (int offset = 0x40; offset < 0x80; offset++) native[page + offset] = 0;
+                    native.ParseObjectAddress(stream);
+                    app.Step(2, Vector2.Down, batched: batched, afterUpdate: Compare);
+                    FailIf(s.DisabledObjects != 0 || native[at] != 0 || entities.EntityAdapters<SeasonsRemoteMakuRoomEntity>().Any(),
+                        "Seasons $0:$1d room flag $40 must suppress repeat advice.");
+                }
             }
             finally {root.Free();}
         }

@@ -52,7 +52,7 @@ internal sealed partial class NativeRomAssets
         {
             for (int index = 0; index < count; index++)
             {
-                string number = index.ToString(!_ages && dungeon is 3 or 0xff ? "d2" : "d");
+                string number = index.ToString(!_ages && dungeon is 3 or 4 or 0xff ? "d2" : "d");
                 string source = $"data/{_game}/movingPlatformScriptTable.s:{label}{number}";
                 rows.Append($"{dungeon:x2}\t{index:x2}\t");
                 int p = Pointer(programs, index);
@@ -76,10 +76,10 @@ internal sealed partial class NativeRomAssets
                 rows.Append($"\t{source}\n");
             }
         }
-        for (int dungeon = _ages ? 0 : 2; dungeon <= (_ages ? 4 : 3); dungeon++)
+        for (int dungeon = _ages ? 0 : 2; dungeon <= 4; dungeon++)
         {
-            int count = _ages ? dungeon < 2 ? 2 : 6 : dungeon == 2 ? 7 : 3;
-            int alias = _ages ? dungeon < 2 ? 1 : 4 : dungeon == 2 ? 5 : 3;
+            int count = _ages ? dungeon < 2 ? 2 : 6 : dungeon switch { 2 => 7, 3 => 3, _ => 1 };
+            int alias = _ages ? dungeon < 2 ? 1 : 4 : dungeon == 2 ? 5 : dungeon;
             ReadPrograms(dungeon, Pointer(_symbols[directory], dungeon), count, $"{directory}@dungeon{alias:x2}@platform");
         }
         if (!_ages)

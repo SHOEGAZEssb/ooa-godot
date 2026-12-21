@@ -9,6 +9,7 @@ public static class TreasureSpawnMode
     public const int Puff = 0x01;
     // constants/common/treasureSpawnModes.s: TREASURE_SPAWN_MODE_FROM_SCREEN_TOP
     public const int FromScreenTop = 0x02;
+    public const int FromUnderwater = 0x04;
     // constants/common/treasureSpawnModes.s: TREASURE_SPAWN_MODE_BURIED
     public const int Buried = 0x05;
     public const int FromChestB = 0x06;

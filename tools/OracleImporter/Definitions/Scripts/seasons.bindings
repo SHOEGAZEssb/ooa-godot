@@ -55,6 +55,17 @@ use dungeonScripts:poisonMothsLairScript_bossDeath
 use dungeonScripts:poisonMothsLair_coordsForHeartContainer as=poisonMothsLairScript_bossDeath
 use dungeonScripts:spawnHeartContainerHere as=poisonMothsLairScript_bossDeath
 use dungeonScripts:poisonMothsLairScript_openEssenceDoorIfBossBeat
+use dungeonScripts:dancingDragonScript_spawnStairsToB1
+  at 3 handler=CreatePuff
+  at 5 handler=WriteSouthStairs
+use dungeonScripts:dancingDragonScript_torchesHallway
+use dungeonScripts:spawnChestAfterPuff as=dancingDragonScript_torchesHallway
+  at 3 handler=WriteChest
+use dungeonScripts:dancingDragonScript_spawnBossKey
+  at 1 handler=SpawnSubmergedBossKey
+use dungeonScripts:dancingDragonScript_pushingPotsRoom
+  at 2 handler=SpawnSmallKey
+use dungeonScripts:dancingDragonScript_bridgeInB2
 
 table cutscenes/enemy_clear_chest_commands
 use commonScripts:createChestWhenNoEnemiesScript
@@ -123,15 +134,14 @@ use scripts:childScript_stage9_singer
 
 table cutscenes/root_dungeon_maku_commands
 on asm15 handler=@operands
-use scripts:makuTreeScript_remoteCutscene as=remote-maku-d1
-use scripts:makuTreeScript_remoteCutsceneDontSetRoomFlag as=remote-maku-d1
+use scripts:makuTreeScript_remoteCutscene as=remote-maku
+use scripts:makuTreeScript_remoteCutsceneDontSetRoomFlag as=remote-maku
   at 0 host=Native handler=TextboxFlags
   at 5,13 host=NativeBlock
   at 6 handler=SpawnLeaves
-use scripts:script4e25 as=remote-maku-d1 take=1
-  at 0 host=MakuChoice
-use scripts:script4e25 as=remote-maku-d1 skip=5 take=2
-  at 0 handler=ShowMakuText
+use scripts:script4e25 as=remote-maku take=13
+  at 0 handler=@first group=Count4
+  at 1,3,5,9,11 handler=ShowMakuText:@hex3
 
 table intro/rider_commands
 on setanimation style=Normal
@@ -166,6 +176,8 @@ use scripts:blainoScript node=3229
 use commonScripts:bombflower_unblockAutumnTemple node=444
   at 15 handler=settilehere~@hex1
 use scripts:boomerangSubrosianScript node=5844
+use scripts:caveTalonScript
+use scripts2:talon_giveMushroomAfterWaking as=caveTalonScript
 use scripts:boyWithDogScript_text1 node=2283
 use scripts:boyWithDogScript_text2 node=2284
 use scripts:boyWithDogScript_text3 node=2290

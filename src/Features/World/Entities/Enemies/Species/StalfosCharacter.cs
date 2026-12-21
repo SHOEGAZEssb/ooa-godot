@@ -39,10 +39,10 @@ public partial class StalfosCharacter : EnemyCharacter, ISwitchHookEnemy, ITerra
         Action<int>? sound = null, int zHigh = 0)
     {
         AssetRoot = record.AssetRoot;
-        if (record.SubId is not (0 or 2))
+        if (record.SubId is not (0 or 2 or 3))
             throw new ArgumentOutOfRangeException(
                 nameof(record), record.SubId,
-                "ENEMY_STALFOS supports imported subids $00 and $02.");
+                "ENEMY_STALFOS supports imported subids $00, $02 and $03.");
 
         Record = record;
         _room = room;
@@ -99,6 +99,19 @@ public partial class StalfosCharacter : EnemyCharacter, ISwitchHookEnemy, ITerra
             return false;
         }
 
+        // stalfos_checkSubid3StompsLink runs before choosing a walk or decrementing its timer.
+        const int stompRange = 0x1c, stompSpeedZ = -0x240, hangUpdates = 8, recoveryUpdates = 30, fallPixels = 3;
+        if (Record.SubId == 3 && _state is StalfosState.Deciding or StalfosState.Walking &&
+            Math.Abs((int)Position.X - (int)linkPosition.X) + Math.Abs((int)Position.Y - (int)linkPosition.Y) < stompRange)
+        {
+            _state = StalfosState.StompRise;
+            _speedZ = stompSpeedZ;
+            _angle = OracleObjectMovement.Shared.RelativeAngle(Position, cachedLinkTarget ?? linkPosition);
+            ZIndex = ObjectDrawPriority.InFrontOfLinkZIndex;
+            SetAnimation(1);
+            _sound(SoundId.SndEnemyJump);
+            return false;
+        }
         switch (_state)
         {
             case StalfosState.SwitchHook:
@@ -156,6 +169,34 @@ public partial class StalfosCharacter : EnemyCharacter, ISwitchHookEnemy, ITerra
                 bool spawned = canSpawnPart?.Invoke() ?? true;
                 BeginRandomWalk(cachedLinkTarget ?? linkPosition);
                 return spawned;
+            case StalfosState.StompRise:
+                OracleObjectMath.UpdateSpeedZ(ref _zFixed, ref _speedZ, _behavior.JumpGravity);
+                if ((_speedZ >> 8) != 0)
+                    _movement.MoveAtAngle(_angle, ObjectSpeed.Speed180, allowHoles: false);
+                else
+                {
+                    _counter1 = hangUpdates;
+                    _state = StalfosState.StompHang;
+                }
+                QueueRedraw();
+                return false;
+            case StalfosState.StompHang:
+                if (--_counter1 == 0) _state = StalfosState.StompFall;
+                return false;
+            case StalfosState.StompFall:
+                _zFixed += fallPixels << 8;
+                if (_zFixed >= 0)
+                {
+                    _zFixed &= 0xff;
+                    ZIndex = ObjectDrawPriority.BehindLinkZIndex;
+                    _state = StalfosState.StompRecovery;
+                    _counter1 = recoveryUpdates;
+                }
+                QueueRedraw();
+                return false;
+            case StalfosState.StompRecovery:
+                if (--_counter1 == 0) BeginRandomWalk(cachedLinkTarget ?? linkPosition);
+                return false;
         }
         return false;
     }
@@ -231,5 +272,9 @@ internal enum StalfosState
     Deciding = 8,
     Walking = 9,
     Jumping = 11,
-    Firing = 12
+    Firing = 12,
+    StompRise = 13,
+    StompHang = 14,
+    StompFall = 15,
+    StompRecovery = 16
 }
