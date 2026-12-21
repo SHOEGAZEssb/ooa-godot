@@ -9,7 +9,8 @@ internal sealed class SeasonsIntroRider : CutsceneCommandHost
     internal int X { get; private set; }
     internal int Animation { get; private set; }
     internal int AnimationClock { get; private set; }
-    internal bool Visible => _script.Active;
+    internal readonly record struct Pose(int Y, int X, int Animation, int AnimationClock);
+    internal Pose? DisplayedPose { get; private set; }
     public override void ScriptEnded() { } // AdvanceFrame deactivates the rider on scriptend.
     public override bool DialogueOpen => false;
     public override bool HasActorBinding(CutsceneActorId actor) => actor.Value == "Self";
@@ -22,6 +23,8 @@ internal sealed class SeasonsIntroRider : CutsceneCommandHost
 
     internal void Update()
     {
+        // VBlank uploads the previous object's OAM before the script and animator run.
+        DisplayedPose = _script.Active ? new(Y, X, Animation, AnimationClock) : null;
         if (!_script.Active) return;
         _script.AdvanceFrame();
         AnimationClock++;

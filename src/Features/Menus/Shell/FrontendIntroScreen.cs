@@ -323,7 +323,7 @@ internal partial class FrontendIntroScreen : Node2D
             DrawAbsoluteOam(Data.StaticOam("riding-touchup"), _ridingSprites, 0x80, palettes, -scrollY, -scrollX);
             return;
         }
-        if (_controller.Rider is not { Visible: true } rider) return;
+        if (_controller.Rider?.DisplayedPose is not { } rider) return;
         var frame = SelectFrame(Data.Animation($"horse-{rider.Animation}"), rider.AnimationClock);
         for (int i = frame.Parts.Length - 1; i >= 0; i--)
         {
