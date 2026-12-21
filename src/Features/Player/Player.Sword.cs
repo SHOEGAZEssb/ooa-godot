@@ -82,13 +82,24 @@ public partial class Player
 		_swordPokeReturnsToHeld = false;
 		_walking = false;
 		_swordPokeCollisionEnabled = false;
-		// swordParent state0 creates the child; itemCode05 state0 consumes
-		// RNG and plays its cue in updateItems, after Link's Pegasus animation.
+		StartSwordChildInitialization();
+		QueueRedraw();
+	}
+
+	// swordParent state0 creates the child; itemCode05 state0 runs in the item pass.
+	private void StartSwordChildInitialization()
+	{
 		if (_linkPhysicsActive)
 			_swordChildInitializationPending = true;
 		else
 			InitializeSwordChild();
-		QueueRedraw();
+	}
+
+	private void AdvancePendingSwordChildInitialization()
+	{
+		if (!_swordChildInitializationPending) return;
+		_swordChildInitializationPending = false;
+		InitializeSwordChild();
 	}
 
 	private void InitializeSwordChild()
@@ -105,7 +116,8 @@ public partial class Player
 		}
 		_currentSwordDamage = RingEffects.SwordDamage(
 			_inventory, _inventory.SwordLevel, whimsicalRoll);
-		_doubleEdgedDamagePending =
+		// the forced sword parent skips setting its Double-Edged contact byte.
+		_doubleEdgedDamagePending = !_forcedSwordParentInitializing &&
 			_inventory.IsRingActive(RingId.DoubleEdged) &&
 			_inventory.HealthQuarters >= 5;
 		QueueRedraw();

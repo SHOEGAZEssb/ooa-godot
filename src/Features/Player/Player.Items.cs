@@ -25,6 +25,10 @@ public partial class Player
 			QueueRedraw();
 		}
 
+		// updateItems always admits state-zero children, even while the
+		// pickup's object mask freezes the ordinary Link/item-parent pass.
+		if (_forcedSwordParentInitializing) AdvancePendingSwordChildInitialization();
+
 		if (ElectricShockActive) return;
 		// updateLinkInvincibilityCounter is outside Link's $81 state gate;
 		// item parents below it remain frozen without being cancelled.
@@ -60,11 +64,7 @@ public partial class Player
 		}
 
 		TransferSwordCollisionKnockback();
-		if (_swordChildInitializationPending)
-		{
-			_swordChildInitializationPending = false;
-			InitializeSwordChild();
-		}
+		AdvancePendingSwordChildInitialization();
 		if (_shovelChildContactPending)
 		{
 			_shovelChildContactPending = false;

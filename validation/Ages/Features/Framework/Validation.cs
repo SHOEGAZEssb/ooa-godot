@@ -524,6 +524,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateBuriedTreasureRom, requiresRom: true);
         RunIsolatedValidation(ValidateScriptedRewardsRom, requiresRom: true);
         RunIsolatedValidation(ValidateGenericNpcScriptRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedForcedSwordSpinRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsFirstSwordSequence, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsFirstMakuTree, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsLateMakuSeedRom, requiresRom: true, usesAgesFixture: false);

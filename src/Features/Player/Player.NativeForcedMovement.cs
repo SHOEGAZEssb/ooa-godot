@@ -126,7 +126,12 @@ public partial class Player
             if (initialize) _world.PlaySound(SoundId.SndError);
             CancelSwordAttack();
         }
-        else if (!initialize && _forcedSwordParentInitializing)
+        else if (initialize)
+        {
+            // The forced parent still creates an ordinary sword child this update.
+            StartSwordChildInitialization();
+        }
+        else if (_forcedSwordParentInitializing)
         {
             _forcedSwordParentInitializing = false;
             SetScriptedLinkAnimationMode(null);
