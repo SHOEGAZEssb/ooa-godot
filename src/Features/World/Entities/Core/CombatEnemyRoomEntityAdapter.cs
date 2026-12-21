@@ -8,7 +8,7 @@ internal abstract class CombatEnemyRoomEntityAdapter<T>(
     Action? finished = null,
     Func<int>? collisionZ = null)
     : RoomEntityAdapter<T>(entity, setTransitionDrawOffset, NativeObjectPool.Enemy),
-        ILinkContactEntity, ISwordHittableRoomEntity, ISeedHittableRoomEntity,
+        ITasEnemySlotIdentity, ILinkContactEntity, ISwordHittableRoomEntity, ISeedHittableRoomEntity,
         ISeedBurnTarget, IRoomEntityLifetime,
         IRoomEnemyCounterEntity, IRoomEnemyOutcomeSource,
         IObjectCollisionHeightRoomEntity, IDimitriMouthTarget, IGaleSeedTarget, ISwitchHookHittableRoomEntity,
@@ -19,6 +19,7 @@ internal abstract class CombatEnemyRoomEntityAdapter<T>(
     public virtual BombchuTarget BombchuTarget => new(combatDescriptor.Source?.Id ??
         throw new NotSupportedException($"{Entity.GetType().Name}: bombchuTargets requires the original ENEMY ID."),
         Entity.Visible, Entity.Position, Entity.CollisionBounds, Entity.Health);
+    EnemyCombatSourceDescriptor? ITasEnemySlotIdentity.Source => combatDescriptor.Source;
     private bool _seedBurning;
     // bank0.enemyStandardUpdate initializes var3e to $01.
     protected virtual int NativeItemReactionFlags => 1;

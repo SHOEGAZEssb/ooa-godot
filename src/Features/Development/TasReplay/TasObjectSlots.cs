@@ -1,0 +1,155 @@
+namespace Oracles;
+
+// Some clone objects own managed state rather than a byte-for-byte WRAM struct.
+internal interface ITasEnemySlotIdentity
+{
+    EnemyCombatSourceDescriptor? Source { get; }
+}
+
+// Sample the allocator and the live actor, not the presentation transform or a
+// reconstructed identifier. Raw bytes are a separate view of the clone's WRAM mirror.
+internal sealed record TasObjectSlots(
+    Dictionary<string, TasObjectSlot[]> Slots, object Rng)
+{
+    internal static TasObjectSlots Capture(GameplaySession session, Player player)
+    {
+        var entities = session.Entities;
+        var memory = session.Inventory.RuntimeState;
+        var random = entities.Random.CaptureState();
+        var wram = memory.CaptureState().Wram;
+        const int baseAddress = 0xd000, pageStride = 0x100, slotBytes = 0x40;
+
+        TasObjectSlot Read(int page, int offset)
+        {
+            int address = baseAddress + page * pageStride + offset;
+            return new(address, Convert.ToHexStringLower(wram.AsSpan(address - OracleRuntimeState.WramStart, slotBytes)));
+        }
+
+        TasObjectSlot[] Pages(int first, int count, int offset, Action<int,TasObjectSlot> inspect)
+        {
+            var slots = new TasObjectSlot[count];
+            for (int i = 0; i < count; i++)
+            {
+                int page = first + i;
+                var slot = Read(page, offset);
+                inspect(page, slot);
+                slots[i] = slot;
+            }
+            return slots;
+        }
+
+        int Byte(TasObjectSlot s, int offset) => wram[s.address - OracleRuntimeState.WramStart + offset];
+        int Word(TasObjectSlot s, int offset) => Byte(s, offset) | Byte(s, offset + 1) << 8;
+        void MirrorFields(TasObjectSlot s)
+        {
+            foreach (var (name, offset) in CommonBytes)
+                s.fields.Add(name, Byte(s, offset));
+            s.fields.Add("y_fixed", Word(s, 0x0a));
+            s.fields.Add("x_fixed", Word(s, 0x0c));
+            s.fields.Add("z_fixed", unchecked((short)Word(s, 0x0e)));
+            s.fields.Add("visible", (Byte(s, 0x1a) & 0x80) != 0);
+        }
+
+        return new(new()
+        {
+            ["special"] = Pages(0, 6, 0x00, (i, slot) =>
+            {
+                // Slots 2–5 alias the reserved parent-item objects.
+                if (i == 0)
+                {
+                    // The Player can own the slot without writing all native bytes.
+                    slot.occupied = true;
+                    slot.owner = nameof(Player);
+                    SetPosition(slot, player.PrecisePosition);
+                    slot.fields["visible"] = player.Visible;
+                    slot.fields["direction"] = CarriedObjectMotion.DirectionIndex(player.FacingVector);
+                }
+                else if (Byte(slot, 0) != 0)
+                {
+                    slot.occupied = true;
+                    MirrorFields(slot);
+                }
+            }),
+            ["item"] = Pages(6, 10, 0x00, (i, slot) =>
+            {
+                if (i is >= 7 and <= 11)
+                {
+                    var item = entities.InspectDynamicItemSlot(0xd0 + i);
+                    slot.occupied = item.HasValue;
+                    if (item is not { } entry) return;
+                    slot.owner = entry.Owner.GetType().Name;
+                    slot.fields["id"] = entry.Id;
+                }
+                else if (Byte(slot, 0) != 0)
+                {
+                    slot.occupied = true;
+                    MirrorFields(slot);
+                }
+            }),
+            ["interaction"] = Pages(0, 16, 0x40, (i, slot) =>
+            {
+                var actor = entities.InteractionSlots.Resolve(i);
+                slot.occupied = actor is not null;
+                slot.owner = actor?.GetType().Name;
+                if (actor is (NativeNpcRoomEntity or EventOwnedNpcRoomEntity) && Byte(slot, 0) != 0)
+                    MirrorFields(slot);
+            }),
+            ["enemy"] = Pages(0, 16, 0x80, (i, slot) =>
+            {
+                slot.occupied = entities.EnemySlots.IsReserved(i);
+                var actor = entities.EnemySlots.At(i);
+                slot.owner = actor?.GetType().Name;
+                if (actor is ITasEnemySlotIdentity { Source: { } source })
+                {
+                    slot.fields["id"] = source.Id;
+                    slot.fields["subid"] = source.SubId;
+                }
+                if (actor?.PresentationNode is not EnemyCharacter enemy) return;
+                SetPosition(slot, enemy.Position);
+                slot.fields["health"] = enemy.Health;
+                slot.fields["visible"] = enemy.Visible;
+                slot.fields["invincibility_counter"] = enemy.InvincibilityCounter;
+                slot.fields["knockback_angle"] = enemy.KnockbackAngle;
+                slot.fields["knockback_counter"] = enemy.KnockbackCounter;
+                if (enemy is OctorokCharacter octorok)
+                {
+                    slot.fields["id"] = octorok.Record.Id;
+                    slot.fields["subid"] = octorok.Record.SubId;
+                    slot.fields["state"] = (int)octorok.State;
+                    slot.fields["angle"] = octorok.Angle;
+                    slot.fields["counter1"] = octorok.Counter1;
+                    slot.fields["stun_counter"] = octorok.StunCounter;
+                    slot.fields["var30"] = octorok.WalkCounter;
+                }
+            }),
+            ["part"] = Pages(0, 16, 0xc0, (i, slot) =>
+            {
+                var actor = entities.PartSlots.Resolve(i);
+                slot.occupied = actor is not null;
+                slot.owner = actor?.GetType().Name;
+            })
+        }, new { h_rng1 = random.Rng1, h_rng2 = random.Rng2, calls = random.Calls });
+    }
+
+    private static void SetPosition(TasObjectSlot slot, Vector2 position)
+    {
+        var converted = OracleObjectPosition.FromPixels(position);
+        slot.fields["x_fixed"] = converted.XFixed;
+        slot.fields["y_fixed"] = converted.YFixed;
+    }
+
+    private static readonly (string Name, int Offset)[] CommonBytes =
+    [
+        ("enabled", 0x00), ("id", 0x01), ("subid", 0x02), ("var03", 0x03),
+        ("state", 0x04), ("substate", 0x05), ("counter1", 0x06), ("counter2", 0x07),
+        ("direction", 0x08), ("angle", 0x09), ("speed", 0x10),
+        ("visible_flags", 0x1a), ("anim_counter", 0x20), ("anim_parameter", 0x21),
+    ];
+}
+
+internal sealed record TasObjectSlot(int address, string raw)
+{
+    public bool? occupied { get; set; }
+    public string? owner { get; set; }
+    public Dictionary<string, object> fields { get; } = new();
+}

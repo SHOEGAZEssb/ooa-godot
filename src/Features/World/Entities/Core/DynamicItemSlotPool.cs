@@ -42,6 +42,11 @@ internal sealed class DynamicItemSlotPool
     }
     internal void Clear() => Array.Clear(_slots);
     internal object? OwnerAt(int slot) => slot is >= 0xd7 and <= 0xdb ? Live(slot - 0xd7)?.Owner : null;
+    // diagnostics must not reclaim a retired slot while observing it.
+    internal (object Owner, int Id)? InspectSlot(int page) =>
+        page is >= 0xd7 and <= 0xdb && _slots[page - 0xd7] is { } entry && entry.IsLive()
+            ? (entry.Owner, entry.ItemId) : null;
+
     // read each slot when reached, not a snapshot: a later allocation runs
     // now; replacement in an already visited slot waits for the next pass.
     internal IEnumerable<object> LiveOwners()

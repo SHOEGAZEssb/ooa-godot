@@ -27,11 +27,13 @@ internal sealed class TasReplayCapture : IDisposable
     private byte _held, _pressed;
 
     internal bool CapturePixels => _pixels is not null;
+    internal bool CaptureObjectSlots { get; }
 
-    internal TasReplayCapture(string input, string output, bool capturePixels)
+    internal TasReplayCapture(string input, string output, bool capturePixels, bool captureObjectSlots = false)
     {
         Directory.CreateDirectory(output);
         _output = output;
+        CaptureObjectSlots = captureObjectSlots;
         _input = File.OpenText(input);
         _logic = new StreamWriter(File.Open(Path.Combine(output, "clone-updates.jsonl"), FileMode.CreateNew));
         if (capturePixels)

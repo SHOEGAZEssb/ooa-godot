@@ -22,7 +22,8 @@ public partial class GameRoot
             if (capturePixels && DisplayServer.GetName() == "headless")
                 throw new InvalidOperationException("Pixel replay needs a renderer. Use an offscreen display, not --headless.");
 
-            _tasReplay = new(input[inputPrefix.Length..], output[outputPrefix.Length..], capturePixels);
+            _tasReplay = new(input[inputPrefix.Length..], output[outputPrefix.Length..], capturePixels,
+                args.Contains("--tas-object-slots"));
             _persistSaveData = false;
             _selectedGame = _launchOptions.DirectGame;
             // Pin the movie's game without inheriting direct room/debug launch
@@ -83,7 +84,7 @@ public partial class GameRoot
 
     internal bool TryAdmitTasUpdate(TasReplayCapture replay)
     {
-        var state = TasState(includeGameplay: true);
+        var state = TasState(includeGameplay: true, includeObjectSlots: replay.CaptureObjectSlots);
         if (_gameplaySession?.ObjectPassSuspended == true)
         {
             // a pending pass reuses its previous game keys. This row
@@ -120,7 +121,7 @@ public partial class GameRoot
         }
     }
 
-    private object TasState(bool includeGameplay = false)
+    private object TasState(bool includeGameplay = false, bool includeObjectSlots = false)
     {
         var active = _gameplaySession is { Active: true };
         // A room is already mounted before bank1's linkSummonedCutscene
@@ -134,6 +135,8 @@ public partial class GameRoot
             GraphicsLoadPending: false,
             CurrentStage: not (Stage.RestartGame or Stage.LoadingArrival or Stage.Complete)
         };
+        var diagnostics = includeObjectSlots && active && _newGameIntro is null
+            ? TasObjectSlots.Capture(_gameplaySession!, _scene.Player) : null;
         return new
         {
             frontend = _frontendIntro?.Stage.ToString(),
@@ -151,6 +154,8 @@ public partial class GameRoot
             room = active ? (int?)_rooms.CurrentRoom.Id : null,
             link_x = active ? (float?)_scene.Player.Position.X : null,
             link_y = active ? (float?)_scene.Player.Position.Y : null,
+            object_slots = diagnostics?.Slots,
+            rng = diagnostics?.Rng,
             gameplay = active && includeGameplay && _newGameIntro is null && !summoning ? TasGameplayState(_gameplaySession!) : null
         };
     }

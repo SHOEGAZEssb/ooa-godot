@@ -212,8 +212,49 @@ class Gambatte:
         return rgb
 
 
+# Physical bank 1: the four 0x40-byte regions in each $dXxx page
+# (oracles-disasm include/wram.s, bank 1; include/structs.s). The
+# special region includes four parent-item overlays at $d200-$d500.
+OBJECT_POOLS = {
+    "special": range(0xD000, 0xD600, 0x100),
+    "item": range(0xD600, 0xE000, 0x100),
+    "interaction": range(0xD040, 0xE000, 0x100),
+    "enemy": range(0xD080, 0xE000, 0x100),
+    "part": range(0xD0C0, 0xE000, 0x100),
+}
+OBJECT_FIELDS = (
+    "enabled", "id", "subid", "var03", "state", "substate", "counter1", "counter2",
+    "direction", "angle", "y", "yh", "x", "xh", "z", "zh",
+)
+
+
+def native_object_slots(wram):
+    """Snapshot pre-update slot memory, including empty slots and stale bytes."""
+    pools = {}
+    for pool, addresses in OBJECT_POOLS.items():
+        slots = pools[pool] = []
+        for address in addresses:
+            offset = address - 0xC000
+            raw = bytes(wram[offset:offset + 0x40])
+            if len(raw) != 0x40:
+                raise RuntimeError("incomplete Gambatte object-slot WRAM")
+            fields = dict(zip(OBJECT_FIELDS, raw))
+            fields.update(
+                visible=bool(raw[0x1A] & 0x80), visible_flags=raw[0x1A],
+                x_fixed=int.from_bytes(raw[0x0C:0x0E], "little"),
+                y_fixed=int.from_bytes(raw[0x0A:0x0C], "little"),
+                z_fixed=int.from_bytes(raw[0x0E:0x10], "little", signed=True),
+                speed=raw[0x10], anim_counter=raw[0x20], anim_parameter=raw[0x21],
+                health=raw[0x29], invincibility_counter=raw[0x2B],
+                knockback_angle=raw[0x2C], knockback_counter=raw[0x2D],
+                stun_counter=raw[0x2E], var30=raw[0x30],
+            )
+            slots.append(dict(address=address, occupied=raw[0] != 0, fields=fields, raw=raw.hex()))
+    return pools
+
+
 class UpdateTrace:
-    def __init__(self, writer, markers, return_markers=None, *, game=None):
+    def __init__(self, writer, markers, return_markers=None, *, game=None, object_slots=False):
         self.writer = writer
         self.markers = markers
         self.count = 0
@@ -224,6 +265,7 @@ class UpdateTrace:
         self.return_samples = {}
         self.phase_counts = dict.fromkeys(markers.values(), 0)
         self.game = game
+        self.object_slots = object_slots
 
     def visit(self, core, samples):
         returned = self.return_markers.get(core.marker)
@@ -256,6 +298,9 @@ class UpdateTrace:
         if self.game is not None:
             row["prologue_dialogue_open"] = native_prologue_dialogue(core.read_game_wram, phase)
             row["gameplay"] = native_gameplay(core.read_game_wram, self.game, phase)
+        if self.object_slots:
+            row["object_slots"] = native_object_slots(core.wram)
+            row["rng"] = dict(h_rng1=core.read(0xFF94), h_rng2=core.read(0xFF95))
         self.writer.write(json.dumps(row, separators=(",", ":")) + "\n")
         self.count += 1
         self.phase_counts[phase] += 1
@@ -386,11 +431,13 @@ def main():
     parser.add_argument("--frames", type=int, required=True, help="0 captures through the end of the movie log")
     parser.add_argument("--trace-updates", action="store_true", help="record the native game clock independently of LCD paints")
     parser.add_argument("--state-only", action="store_true", help="record traces without encoding RGB")
+    parser.add_argument("--object-slots", action="store_true",
+                        help="include all physical bank-1 object slots and RNG in logical updates")
     boot = parser.add_mutually_exclusive_group(required=True)
     boot.add_argument("--bios", type=Path, help="locally supplied Game Boy Player (AGB compatibility) boot ROM")
     boot.add_argument("--experimental-no-bios", action="store_true", help="diagnostics only; not a console-verified reference")
     args = parser.parse_args()
-    if args.state_only:
+    if args.state_only or args.object_slots:
         args.trace_updates = True
     if args.frames < 0:
         parser.error("--frames cannot be negative")
@@ -415,11 +462,14 @@ def main():
                   (tmp / "inputs.tsv").open("w", encoding="ascii", newline="\n") as inputs):
                 result = capture(core, events, args.frames, pixels, trace, inputs,
                                  group_address=0xCC2D if args.game == "ages" else 0xCC49,
-                                 updates=UpdateTrace(update_writer, markers, returns, game=args.game) if markers else None)
+                                 updates=UpdateTrace(update_writer, markers, returns, game=args.game,
+                                                     object_slots=args.object_slots) if markers else None)
             result.update(game=args.game, boot="experimental-no-bios" if args.bios is None else "game-boy-player-agb-bios",
                           rom_profile=profile, rom_sha256=digest, movie_sha256=movie_digest,
                           core_sha256=hashlib.sha256(args.core.read_bytes()).hexdigest(),
                           samples_per_frame=FRAME_SAMPLES, sample_rate=2097152, movie_events=len(events))
+            if args.object_slots:
+                result["object_slots_schema"] = 1
             (tmp / "native.meta.json").write_text(json.dumps(result, indent=2) + "\n", encoding="ascii")
             names = ["native.jsonl", "inputs.tsv", "native.meta.json"]
             if not args.state_only:

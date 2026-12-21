@@ -105,6 +105,7 @@ public sealed partial class RoomEntityManager : IDisposable
 	private readonly DynamicItemSlotPool _dynamicItems = new();
 	internal bool DynamicItemSlotAvailable => _dynamicItems.FindFree() >= 0;
 	internal int DynamicItemSlotOf(IRoomEntity entity) => _dynamicItems.SlotOf(entity);
+	internal (object Owner, int Id)? InspectDynamicItemSlot(int page) => _dynamicItems.InspectSlot(page);
 	internal T? TryCreateNativeItem<T>(Func<T> create) where T : class, INativeItemRoomEntity =>
 		DynamicItemSlotAvailable ? (T)AddEntity(create()) : null;
 	internal bool TryAllocateSwitchHookChain(SwitchHookItem owner) =>

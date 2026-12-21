@@ -55,7 +55,7 @@ the clone's replay file slots are in-memory.
   even if the two games later agree. The room can already be mounted while
   Link's summoning cutscene still owns the update; ordinary gameplay snapshots
   start only after that handoff.
-  Object pools and the rest of inventory are not compared yet.
+  Opt-in object-slot diagnostics are separate from this gate. The rest of inventory is not compared.
 - `diff/report.json` includes the first mismatch, LCD-off and unpolled frame
   counts, the first long LCD interval, and capture provenance. If pixels
   differ, `diff/comparison.png` shows original, clone, then RGB difference.
@@ -141,3 +141,34 @@ silent, paired by comparison frame, and does not imply matching game state.
 Long captures take disk space: start with a short prefix before increasing
 `--frames`. Use `--frames 0` for every complete frame through the movie log’s
 last timestamp. Game completion is not inferred from the end of the input log.
+
+## Object-slot inspection
+
+Add `--object-slots` to `run.py` (with the default `updates` clock). It records
+all 64 bank-1 slots, including empty slots and the RNG bytes, at every admitted
+logical update, not on host load or a second LCD paint. The clone has managed
+objects as well as a WRAM mirror, so only fields backed by the live owner are
+scored; unknown is distinct from empty. This mode increases trace disk usage.
+
+Inspect the pre-update inventory
+by logical update or by picture, without regenerating the MP4:
+
+```sh
+python3 tools/tas_replay/inspect_slots.py /tmp/seasons-tas/native /tmp/seasons-tas/clone \
+  --update 12432 --differences-only
+python3 tools/tas_replay/inspect_slots.py /tmp/seasons-tas/native /tmp/seasons-tas/clone \
+  --update 12243 --address D080 --json
+```
+
+Indices are zero-based. In a capture with pixels, `--frame` resolves the last update-entry snapshot
+consumed by each picture, just like the normal viewer. Different update indices
+are labeled unaligned and do not produce field matches. Use `--address` to see
+a slot's named fields, or `--json` for the whole inventory (including empty slots,
+absent values, and raw bytes by offset). Unknown clone bytes are not zero and
+do not count as matches. Text shows a compact summary unless an address is
+selected; `--raw` also shows raw bytes when inspecting a specific address.
+Raw bytes from the ROM and the clone's WRAM mirror are shown for inspection but
+never scored as equal or unequal. Named payload fields are not compared when slots are empty or hold different
+objects. Outside gameplay either side can
+lack a slot snapshot entirely; the inspector distinguishes that from an empty
+pool.

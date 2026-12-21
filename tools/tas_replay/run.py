@@ -62,8 +62,11 @@ def main():
     parser.add_argument("--verify-capcom", action="store_true", help="gate on the complete Capcom screen in RGB5")
     parser.add_argument("--compare", choices=("state", "pixels"), default="state", help="pass/fail criterion")
     parser.add_argument("--state-only", action="store_true", help="run headless without capturing video")
+    parser.add_argument("--object-slots", action="store_true", help="capture every physical object slot at each logical update")
     parser.add_argument("--xvfb", action="store_true", help="Render on a virtual X11 display")
     args = parser.parse_args()
+    if args.object_slots and args.clock != "updates":
+        parser.error("--object-slots requires --clock updates")
     if args.verify_capcom and args.clock != "updates":
         parser.error("--verify-capcom requires --clock updates")
     if args.compare == "state" and args.clock != "updates":
@@ -80,10 +83,11 @@ def main():
         profile = (["--bios", str(args.bios.resolve())] if args.bios else ["--experimental-no-bios"])
         trace_clock = ["--trace-updates"] if args.clock == "updates" else []
         state_only = ["--state-only"] if args.state_only else []
+        object_slots = ["--object-slots"] if args.object_slots else []
         subprocess.run([sys.executable, str(TOOLS / "native.py"),
                         "--game", args.game, "--rom", str(args.rom.resolve()),
                         "--movie", str(args.movie.resolve()), "--core", str(args.core.resolve()),
-                        "--out", str(native), "--frames", str(args.frames), *profile, *trace_clock, *state_only], check=True)
+                        "--out", str(native), "--frames", str(args.frames), *profile, *trace_clock, *state_only, *object_slots], check=True)
 
         reference = json.loads((native / "native.meta.json").read_text(encoding="utf-8"))
         frames = reference["frames"]
@@ -110,6 +114,8 @@ def main():
                 "--resolution", "160x144", "--disable-vsync", "--audio-driver", "Dummy",
                 "--", f"--game={args.game}", f"--tas-input={inputs}",
                 f"--tas-output={clone}"]
+            if args.object_slots:
+                godot.append("--tas-object-slots")
             if args.state_only:
                 godot[1:1] = ["--headless", "--fixed-fps", "60", "--disable-render-loop"]
                 godot.append("--tas-state-only")
