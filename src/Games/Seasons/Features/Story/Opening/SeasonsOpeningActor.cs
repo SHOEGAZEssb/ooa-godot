@@ -118,6 +118,9 @@ internal sealed partial class SeasonsOpeningActor : INativeInteractionRoomEntity
                         Script(Subid switch { 0 => "troupeScript1", 1 => "troupeScript2", 2 => "troupeScript3", 3 => "troupeScript4",
                             4 => "troupeScript_Impa", 6 => "troupeScript_Din", 7 => "tornadoScript_startDestruction", _ => throw Unsupported() });
                     else Node.SetCollisionRadii(6, 6);
+                    // dinDancingEvent.s state zero returns after publishing
+                    // the tornado's always-update and visible bits.
+                    if (Subid == 7) return;
                     break;
                 case 0x9d:
                     if (_session.Save.HasGlobalFlag(SeasonsGlobalFlag.FinishedGame) ||

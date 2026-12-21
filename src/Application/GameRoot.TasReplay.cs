@@ -135,6 +135,7 @@ public partial class GameRoot
             GraphicsLoadPending: false,
             CurrentStage: not (Stage.RestartGame or Stage.LoadingArrival or Stage.Complete)
         };
+        bool initializingGame = _seasonsGameplay?.Opening?.InitializingGame == true;
         var diagnostics = includeObjectSlots && active && _newGameIntro is null
             ? TasObjectSlots.Capture(_gameplaySession!, _scene.Player) : null;
         return new
@@ -156,7 +157,7 @@ public partial class GameRoot
             link_y = active ? (float?)_scene.Player.Position.Y : null,
             object_slots = diagnostics?.Slots,
             rng = diagnostics?.Rng,
-            gameplay = active && includeGameplay && _newGameIntro is null && !summoning &&
+            gameplay = active && includeGameplay && _newGameIntro is null && !summoning && !initializingGame &&
                 !_gameplaySession!.Transitions.NativeRoomLoadPending ? TasGameplayState(_gameplaySession!) : null
         };
     }

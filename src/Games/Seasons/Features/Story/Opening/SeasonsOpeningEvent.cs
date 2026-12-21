@@ -49,7 +49,8 @@ internal sealed partial class SeasonsOpeningEvent
         // The native white fade-in starts at $20 and finishes on borrow.
         // This leaves one admitted update at offset zero before the mode clears.
         _nativeWhiteFadeIn = nativeWhiteFadeIn;
-        _fadeRemaining = _fadeDuration = nativeWhiteFadeIn ? 33 : fast ? 11 : 32;
+        // Mode $03 publishes $ff through $e0, then stops on the lower step.
+        _fadeRemaining = _fadeDuration = nativeWhiteFadeIn || black && outward ? 33 : fast ? 11 : 32;
         Overlay.Material = black ? _blackFade : _whiteFade;
         Overlay.Color = new(Colors.White, outward ? 0 : 1);
     }
@@ -79,6 +80,7 @@ internal sealed partial class SeasonsOpeningEvent
     private Color[,]? _basePalette;
     private int _paletteFrame;
     private bool _restartAfterTemple;
+    internal bool InitializingGame => _restartAfterTemple;
     private bool _initializingAftermath;
     private int CutsceneIndex => session.Memory.ReadWramByte(NativeCutsceneRequest.IndexAddress);
     internal bool SkipObjects => _initializingAftermath || Phase == SeasonsOpeningPhase.Dance && State is 2 or 3;
@@ -121,6 +123,8 @@ internal sealed partial class SeasonsOpeningEvent
         session.Link.WarpTo(new(session.Save.RespawnX, session.Save.RespawnY));
         session.LoadRoom(session.Save.RespawnRoom, session.Save.RespawnStateModifier, group: session.Save.RespawnGroup);
         GameplayInitialization.RestorePlayer(session.Save, session.Link);
+        session.Link.ClearAnimationForRoomLoad();
+        session.Link.RequestNativeLinkInitialization();
         session.Signal(0, 0);
         session.Hud.Show(); session.RoomView.Show();
         session.Memory.SetWramByte(NativeCutsceneRequest.IndexAddress, 1);
@@ -147,7 +151,10 @@ internal sealed partial class SeasonsOpeningEvent
     {
         _paletteFrom = session.World.Palettes.Capture();
         _paletteTo = OracleGraphicsData.LoadPalette(SeasonsOpeningData.Root + $"opening/palette-{address:x4}.bin", 6, 2);
-        _paletteFrame = 32;
+        // The palette thread consumes the first decrement after the request
+        // in this visit, before the next main-thread entry sees mode $08.
+        _paletteFrame = 0x1f;
+        MixPalette(_paletteFrame);
     }
     internal void AdvanceFrame()
     {
@@ -294,7 +301,7 @@ internal sealed partial class SeasonsOpeningEvent
             case 0:
                 if (session.Fading) return;
                 State++; session.Signal(0, 9); _counter = 0x158;
-                OutsideCastle(9); session.Sound.PlaySound(SoundId.MusOnoxCastle); Fade(false); break;
+                OutsideCastle(9); session.Sound.PlaySound(SoundId.MusOnoxCastle); Fade(false, nativeWhiteFadeIn: true); break;
             case 1:
                 if (session.Fading) return;
                 if (Tick()) { Screen.ScrollY = 0; State++; Fade(true); }
@@ -304,7 +311,7 @@ internal sealed partial class SeasonsOpeningEvent
                 if (session.Fading) return;
                 State++; session.Signal(0, 0x0a);
                 Screen.Load("GFXH_SCENE_INSIDE_ONOX_CASTLE", "PALH_SEASONS_97", 0x0d); _animationTicks = 0;
-                Spawn(0x4f, 0, Vector2.Zero); Spawn(0x4f, 1, Vector2.Zero); Fade(false); break;
+                Spawn(0x4f, 0, Vector2.Zero); Spawn(0x4f, 1, Vector2.Zero); Fade(false, nativeWhiteFadeIn: true); break;
             case 3:
                 if (session.Signal(0) != 0x0b) return;
                 for (int index = 3; index >= 0; index--) Spawn(0x4f, 2, Vector2.Zero, index);
@@ -321,13 +328,13 @@ internal sealed partial class SeasonsOpeningEvent
             case 6:
                 if (session.Dialogue.IsOpen) return;
                 SetCrystalFlash(false);
-                Screen.RestoreCastle(); session.Sound.PlaySound(SoundId.SndClink); Fade(false); _counter = 240; State++; break;
+                Screen.RestoreCastle(); session.Sound.PlaySound(SoundId.SndClink); Fade(false, nativeWhiteFadeIn: true); _counter = 240; State++; break;
             case 7:
                 if (session.Fading || !Tick()) return;
                 State++; Fade(true); break;
             case 8:
                 if (session.Fading) return;
-                State++; session.Signal(0, 0x0e); OutsideCastle(7); Fade(false); break;
+                State++; session.Signal(0, 0x0e); OutsideCastle(7); Fade(false, nativeWhiteFadeIn: true); break;
             case 9:
                 if (session.Fading || session.Signal(0) != 0x0f) return;
                 session.Entities.ClearDynamicInteractions(); SelectCutscene(0x08); Fade(true); break;

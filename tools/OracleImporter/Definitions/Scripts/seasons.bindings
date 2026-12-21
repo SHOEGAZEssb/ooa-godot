@@ -796,7 +796,6 @@ table opening/commands
 on checkabutton,initcollisions actor=Self
 on checkmemoryeq,writememory handler=cfd0
 on ormemory handler=@instruction
-on scriptjump host=BranchYield
 on setangleandanimation actor=Self host=SetAngle handler=-
 on setanimation style=Normal
 use scripts:troupeScript1

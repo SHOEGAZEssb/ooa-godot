@@ -252,8 +252,17 @@ public sealed partial class ValidationRoot
                 long upTurnUpdate = -1;
                 long explosionInitUpdate = -1;
                 bool checkedExplosionPhases = false;
+                bool checkedTornadoInitialization = false;
                 void ObservePhase()
                 {
+                    if (!checkedTornadoInitialization &&
+                        session.Actors.Any(actor => actor is { Id: 0x4e, Subid: 7, Initialized: true }))
+                    {
+                        var tornado = session.Actors.Single(actor => actor is { Id: 0x4e, Subid: 7 });
+                        FailIf(tornado.Runner.Instruction != 0 || !tornado.Runner.Active,
+                            "INTERAC_4e:07 state zero must bind the script and return before its first command.");
+                        checkedTornadoInitialization = true;
+                    }
                     if (session.Phase == SeasonsOpeningPhase.TempleSinking && session.Signal(3) == 0 &&
                         !checkedExplosionPhases)
                     {
@@ -395,6 +404,7 @@ public sealed partial class ValidationRoot
                     $"Impa's post-dialogue turns must preserve the native 56-update interval; observed {leftTurnUpdate} and {upTurnUpdate}.");
                 FailIf(danceUpdates is < 360 or > 363, $"Din's $0258 close-up must reject A until its counter is below $00f0; observed {danceUpdates} active updates.");
                 FailIf(!checkedExplosionPhases, "Temple opening never verified the native explosion animation phase offset.");
+                FailIf(!checkedTornadoInitialization, "The opening did not exercise the native tornado state-zero handoff.");
                 FailIf(restoredLightningBits != 0x0f, "The opening must verify all four lightning destruction lists through actual PART updates.");
                 FailIf(!session.Complete || session.RoomId != 0xb6 || !session.Save.HasGlobalFlag(0x0a) || session.Save.HasGlobalFlag(0x30) ||
                     !session.Save.HasRoomFlag(0,0x98,0xc0) || !session.Save.HasRoomFlag(0,0xb6,0x40) || session.DisabledObjects != 0 || session.Link.CutsceneControlled,
