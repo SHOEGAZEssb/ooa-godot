@@ -1,0 +1,104 @@
+"""Map each picture to the logical snapshots used by the comparison gate."""
+
+from compare import read_trace
+from game_state import validate_snapshot
+from timeline import read_updates
+
+
+class PictureUpdates:
+    """Track update-entry snapshots by each picture's consumed update count."""
+
+    def __init__(self, pictures, updates, side):
+        self.pictures = iter(pictures)
+        self.updates = iter(updates)
+        self.side = side
+        self.count = 0
+        self.snapshot = None
+
+    def next(self, frame):
+        row = next(self.pictures, None)
+        if row is None:
+            raise ValueError(f"{self.side}: missing picture trace for frame {frame}")
+        count = row.get("update_count")
+        if type(count) is not int or count < self.count:
+            raise ValueError(f"{self.side}: invalid logical update count at frame {frame}; use the updates clock")
+        while self.count < count:
+            update = next(self.updates, None)
+            if update is None:
+                raise ValueError(f"{self.side}: missing logical update {self.count} for frame {frame}")
+            self.snapshot = update if self.side == "native" else update["state"]
+            if "gameplay" not in self.snapshot:
+                raise ValueError(f"{self.side}: missing gameplay snapshot at update {self.count}; recapture the run")
+            if self.snapshot["gameplay"] is not None:
+                validate_snapshot(self.snapshot["gameplay"], self.side, self.count)
+            self.count += 1
+        # A count is the number of entries consumed, not the index of the last entry.
+        return count, self.snapshot
+
+    def check_end(self):
+        if next(self.pictures, None) is not None:
+            raise ValueError(f"{self.side}: picture trace has more frames than the RGB capture")
+
+
+def state_sources(native, clone):
+    return (
+        PictureUpdates(read_trace(native, "native"), read_updates(native / "updates.jsonl"), "native"),
+        PictureUpdates(read_trace(clone, "clone"), read_updates(clone / "clone-updates.jsonl"), "clone"),
+    )
+
+
+def hex_byte(value):
+    return f"{value:02X}"
+
+
+def facing(value):
+    return {0: "UP", 1: "RIGHT", 2: "DOWN", 3: "LEFT"}.get(value, hex_byte(value))
+
+
+def text_open(value):
+    return "OPEN" if value else "CLOSED"
+
+
+def room(value):
+    group, number = value
+    return f"{group:02X}:{number:02X}"
+
+
+# Each entry fits one cell of a two-column, 160px-wide pane.
+FIELDS_BY_ROW = (
+    (("ROOM", ("group", "room"), room), ("FACE", ("facing",), facing)),
+    (("X8.8", ("x_fixed",), lambda v: f"{v:04X}"), ("Y8.8", ("y_fixed",), lambda v: f"{v:04X}")),
+    (("ANIM", ("link_anim_mode",), hex_byte), ("GFX", ("link_anim_graphic",), hex_byte)),
+    (("TIMER", ("link_anim_counter",), hex_byte), ("TEXT", ("dialogue_open",), text_open)),
+    (("HP/4", ("health_quarters",), str), ("MAX/4", ("max_health_quarters",), str)),
+    (("RUPEES", ("rupees",), str), ("SWORD", ("sword_level",), str)),
+    (("ITEM A", ("equipped_a",), hex_byte), ("ITEM B", ("equipped_b",), hex_byte)),
+)
+
+
+def field_value(snapshot, keys):
+    if snapshot is None:
+        return None, None
+    state = snapshot["gameplay"]
+    if state is not None:
+        values = tuple(state[key] for key in keys)
+        return ("gameplay", values if len(keys) > 1 else values[0])
+    if keys == ("dialogue_open",) and snapshot.get("prologue_dialogue_open") is not None:
+        return "prologue", snapshot["prologue_dialogue_open"]
+    return None, None
+
+
+def state_rows(left, right, aligned):
+    """Return left/right cell labels and comparison status for each row."""
+    for row in FIELDS_BY_ROW:
+        cells = []
+        for label, keys, formatter in row:
+            a_mode, a_value = field_value(left, keys)
+            b_mode, b_value = field_value(right, keys)
+            if not aligned or a_mode is None or a_mode != b_mode:
+                status = "unknown"
+            else:
+                status = "match" if a_value == b_value else "difference"
+            cells.append((label, formatter(a_value) if a_mode else "--",
+                          formatter(b_value) if b_mode else "--", status))
+        yield cells

@@ -10,6 +10,7 @@ import tempfile
 from pathlib import Path
 
 from compare import RGB5
+from view_state import FIELDS_BY_ROW, state_rows, state_sources
 
 
 WIDTH, HEIGHT, CHANNELS = 160, 144, 3
@@ -17,9 +18,28 @@ ROW_BYTES = WIDTH * CHANNELS
 FRAME_BYTES = ROW_BYTES * HEIGHT
 GBC_FRAME_RATE = "4194304/70224"
 LABEL_ROWS = 12
+STATE_ROW_HEIGHT = 10
+STATE_ROWS = (len(FIELDS_BY_ROW) + 2) * STATE_ROW_HEIGHT + 4
+STATE_COLORS = {"match": bytes((124, 234, 153)),
+                "difference": bytes((255, 139, 129)),
+                "unknown": bytes((170, 179, 193))}
+STATE_TEXT = bytes((218, 228, 239))
 GLYPHS = {
-    # 5x7 pixel font for the two fixed captions, independent of host fonts.
+    # 5x7 captions and values, independent of host fonts.
     " ": (0, 0, 0, 0, 0, 0, 0),
+    "!": (4, 4, 4, 4, 4, 0, 4),
+    "-": (0, 0, 0, 31, 0, 0, 0),
+    ":": (0, 4, 4, 0, 4, 4, 0),
+    "/": (1, 2, 2, 4, 8, 8, 16),
+    "B": (30, 17, 17, 30, 17, 17, 30),
+    "F": (31, 16, 16, 30, 16, 16, 16),
+    "H": (17, 17, 17, 31, 17, 17, 17),
+    "K": (17, 18, 20, 24, 20, 18, 17),
+    "P": (30, 17, 17, 30, 16, 16, 16),
+    "U": (17, 17, 17, 17, 17, 17, 14),
+    "W": (17, 17, 17, 21, 21, 27, 17),
+    "X": (17, 17, 10, 4, 10, 17, 17),
+    "Y": (17, 17, 10, 4, 4, 4, 4),
     "A": (14, 17, 17, 31, 17, 17, 17),
     "C": (14, 17, 16, 16, 16, 17, 14),
     "D": (30, 17, 17, 17, 17, 17, 30),
@@ -56,14 +76,49 @@ def read_frame(stream, path, index):
     return frame
 
 
-def draw_label(strip, label, center):
-    x0 = center - (len(label) * 6 - 1) // 2
+def draw_text(strip, label, x0, y0, color):
     for index, character in enumerate(label):
-        for y, row in enumerate(GLYPHS[character], start=2):
+        for y, row in enumerate(GLYPHS[character], start=y0):
             for x in range(5):
                 if row & (16 >> x):
                     offset = y * ROW_BYTES * 2 + (x0 + index * 6 + x) * CHANNELS
-                    strip[offset:offset + CHANNELS] = b"\xff\xff\xff"
+                    strip[offset:offset + CHANNELS] = color
+
+
+def draw_label(strip, label, center):
+    draw_text(strip, label, center - (len(label) * 6 - 1) // 2, 2, b"\xff\xff\xff")
+
+
+def state_strip(left, right):
+    left_count, left_state = left
+    right_count, right_state = right
+    aligned = left_count == right_count
+    left_bg, right_bg = bytes((18, 24, 34)), bytes((23, 30, 43))
+    divider = bytes((54, 67, 87))
+    panel_row = left_bg * (WIDTH - 1) + divider + right_bg * WIDTH
+    strip = bytearray(panel_row * STATE_ROWS)
+    draw_text(strip, "STATE AT UPDATE ENTRY", 4, 3, STATE_TEXT)
+    if aligned:
+        for x, label, status in ((WIDTH + 4, "MATCH", "match"),
+                                 (WIDTH + 46, "!DIFF", "difference"),
+                                 (WIDTH + 88, "N/A", "unknown")):
+            draw_text(strip, label, x, 3, STATE_COLORS[status])
+    else:
+        draw_text(strip, "UNALIGNED UPDATES", WIDTH + 4, 3, STATE_COLORS["unknown"])
+    for pane, (count, state) in enumerate((left, right)):
+        phase = " PROLOGUE" if (state and state["gameplay"] is None
+                                and state.get("prologue_dialogue_open") is not None) else ""
+        label = f"{count - 1}{phase}" if count else "NO UPDATE"
+        draw_text(strip, label, pane * WIDTH + 4, 3 + STATE_ROW_HEIGHT, STATE_TEXT)
+    for row, cells in enumerate(state_rows(left_state, right_state, aligned), start=2):
+        for column, (label, a, b, status) in enumerate(cells):
+            for pane, value in enumerate((a, b)):
+                x = pane * WIDTH + column * (WIDTH // 2) + 4
+                y = 3 + STATE_ROW_HEIGHT * row
+                draw_text(strip, label, x, y, STATE_TEXT)
+                value = "!" + value if status == "difference" else value
+                draw_text(strip, value, x + (72 - len(value) * 6), y, STATE_COLORS[status])
+    return strip
 
 
 def visual_similarity(left, right):
@@ -83,10 +138,10 @@ def label_strip():
     return strip
 
 
-def ffmpeg_args(ffmpeg, scale, output):
+def ffmpeg_args(ffmpeg, scale, output, state=False):
     return [
         ffmpeg, "-hide_banner", "-loglevel", "error", "-y",
-        "-f", "rawvideo", "-pixel_format", "rgb24", "-video_size", f"{WIDTH * 2}x{HEIGHT + LABEL_ROWS}",
+        "-f", "rawvideo", "-pixel_format", "rgb24", "-video_size", f"{WIDTH * 2}x{HEIGHT + LABEL_ROWS + (STATE_ROWS if state else 0)}",
         "-framerate", GBC_FRAME_RATE, "-i", "pipe:0",
         "-vf", f"scale=iw*{scale}:ih*{scale}:flags=neighbor",
         "-an", "-fps_mode", "passthrough",
@@ -95,11 +150,11 @@ def ffmpeg_args(ffmpeg, scale, output):
     ]
 
 
-def render(native_path, clone_path, output, ffmpeg, scale, trim_to_shorter):
+def render(native_path, clone_path, output, ffmpeg, scale, trim_to_shorter, *, states=None):
     with (
         gzip.open(native_path, "rb") as native,
         gzip.open(clone_path, "rb") as clone,
-        subprocess.Popen(ffmpeg_args(ffmpeg, scale, output), stdin=subprocess.PIPE) as encoder,
+        subprocess.Popen(ffmpeg_args(ffmpeg, scale, output, state=states is not None), stdin=subprocess.PIPE) as encoder,
     ):
         count = 0
         trimmed = False
@@ -107,6 +162,10 @@ def render(native_path, clone_path, output, ffmpeg, scale, trim_to_shorter):
         pair = bytearray(labels)
         label_size = len(pair)
         pair.extend(bytearray(FRAME_BYTES * 2))
+        state_start = len(pair)
+        if states is not None:
+            pair.extend(bytearray(STATE_ROWS * ROW_BYTES * 2))
+        cached_state = None
         try:
             while True:
                 left = read_frame(native, native_path, count)
@@ -119,6 +178,9 @@ def render(native_path, clone_path, output, ffmpeg, scale, trim_to_shorter):
                             raise ValueError(f"{reason}; use --trim-to-shorter to view the common prefix")
                         print(f"{reason}; trimming to the common prefix", file=sys.stderr)
                         trimmed = True
+                    if states is not None and not trimmed:
+                        for side in states:
+                            side.check_end()
                     break
                 pair[:label_size] = labels
                 draw_label(pair, f"VIS {visual_similarity(left, right):.1f}%", WIDTH)
@@ -126,6 +188,11 @@ def render(native_path, clone_path, output, ffmpeg, scale, trim_to_shorter):
                     start = label_size + row * 2
                     pair[start:start + ROW_BYTES] = left[row:row + ROW_BYTES]
                     pair[start + ROW_BYTES:start + 2 * ROW_BYTES] = right[row:row + ROW_BYTES]
+                if states is not None:
+                    snapshots = tuple(side.next(count) for side in states)
+                    if snapshots != cached_state:
+                        pair[state_start:] = state_strip(*snapshots)
+                        cached_state = snapshots
                 encoder.stdin.write(pair)
                 count += 1
             if count == 0:
@@ -149,6 +216,7 @@ def main():
     parser.add_argument("--ffmpeg", default="ffmpeg", help="FFmpeg with libx264 support")
     parser.add_argument("--scale", type=int, default=3, choices=range(1, 7), help="integer display scale")
     parser.add_argument("--trim-to-shorter", action="store_true", help="allow a video of the common prefix only")
+    parser.add_argument("--pixels-only", action="store_true", help="omit state; accepts older RGB-only captures")
     parser.add_argument("--overwrite", action="store_true", help="replace an existing output video")
     args = parser.parse_args()
     if args.output.suffix.lower() != ".mp4":
@@ -163,6 +231,7 @@ def main():
             count, trimmed = render(
                 args.native_dir / "native.rgb.gz", args.clone_dir / "clone.rgb.gz",
                 temporary_output, args.ffmpeg, args.scale, args.trim_to_shorter,
+                states=None if args.pixels_only else state_sources(args.native_dir, args.clone_dir),
             )
             temporary_output.replace(args.output)
     except (OSError, EOFError, ValueError) as error:

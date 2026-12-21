@@ -112,6 +112,18 @@ python3 tools/tas_replay/view.py /tmp/ages-tas/native /tmp/ages-tas/clone \
   /tmp/ages-tas/side-by-side.mp4
 ```
 
+The viewer defaults to a color-coded state panel under each game. Matching
+fields are green, differing fields are red and marked `!`, and gray means
+one or both values are unavailable or the logical update counts disagree.
+Each frame shows the **last update-entry snapshot consumed by that picture**,
+the same snapshots used by the gameplay gate. Repeated display intervals
+retain that entry; the panel does not claim to sample halfway through a
+game update. The two sides can paint the result of an update at different
+times. Room, exact 8.8 coordinates, animation mode, graphic, counter and
+item IDs use hexadecimal; health values count quarter-hearts. Prologue
+frames compare only their dialogue. Use `--pixels-only` for RGB-only
+captures or captures made with the diagnostic `video`/`polled` clocks.
+
 Open the MP4 to pause or scrub the two panes. The center `VIS` number is
 the current frame's visual similarity: 100 minus the mean RGB5 channel
 error as a percentage of the maximum. It is not a pass/fail score.

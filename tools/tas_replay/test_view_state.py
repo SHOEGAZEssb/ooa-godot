@@ -1,0 +1,60 @@
+import unittest
+
+from game_state import FIELDS, INTEGER_FIELDS
+from view import CHANNELS, HEIGHT, LABEL_ROWS, STATE_COLORS, STATE_ROWS, WIDTH
+from view import ffmpeg_args, state_strip
+from view_state import FIELDS_BY_ROW, PictureUpdates, state_rows
+
+
+def state(**changes):
+    return {"gameplay": {**dict.fromkeys(INTEGER_FIELDS, 0), "dialogue_open": False, **changes}}
+
+
+class PictureUpdateTests(unittest.TestCase):
+    def test_consumed_counts_pick_last_entry_and_repeat(self):
+        pictures = [{"update_count": n} for n in (0, 1, 1, 3)]
+        updates = list(map(lambda x: state(x_fixed=x), (0x1234, 0x2345, 0x3456)))
+        track = PictureUpdates(pictures, [{"state": s} for s in updates], "clone")
+        self.assertEqual([track.next(i) for i in range(4)],
+                         [(0, None), (1, updates[0]), (1, updates[0]), (3, updates[2])])
+        track.check_end()
+
+    def test_rejects_bad_counts_or_missing_snapshots(self):
+        with self.assertRaisesRegex(ValueError, "missing logical update 1"):
+            PictureUpdates([{"update_count": 2}], [state()], "native").next(0)
+        with self.assertRaisesRegex(ValueError, "missing gameplay snapshot"):
+            PictureUpdates([{"update_count": 1}], [{}], "native").next(0)
+        with self.assertRaisesRegex(ValueError, "more frames"):
+            PictureUpdates([{"update_count": 0}], [], "native").check_end()
+        with self.assertRaisesRegex(ValueError, "updates clock"):
+            PictureUpdates([{}], [], "native").next(0)
+
+    def test_fields_have_independent_comparison_and_exact_values(self):
+        displayed = [key for row in FIELDS_BY_ROW for _, keys, _ in row for key in keys]
+        self.assertCountEqual(displayed, FIELDS)
+        rows = list(state_rows(state(x_fixed=0x9a3e, dialogue_open=True),
+                               state(x_fixed=0x9a3f), True))
+        self.assertEqual(rows[1][0], ("X8.8", "9A3E", "9A3F", "difference"))
+        self.assertEqual(rows[1][1][-1], "match")
+        self.assertEqual(rows[3][1], ("TEXT", "OPEN", "CLOSED", "difference"))
+        unequal_clock = list(state_rows(state(), state(), False))
+        self.assertTrue(all(cell[-1] == "unknown" for row in unequal_clock for cell in row))
+
+    def test_prologue_dialogue_only_and_no_cross_owner_comparison(self):
+        prologue = {"gameplay": None, "prologue_dialogue_open": True}
+        rows = list(state_rows(prologue, dict(prologue, prologue_dialogue_open=False), True))
+        self.assertEqual(rows[0][0], ("ROOM", "--", "--", "unknown"))
+        self.assertEqual(rows[3][1], ("TEXT", "OPEN", "CLOSED", "difference"))
+        self.assertEqual(list(state_rows(prologue, state(), True))[3][1][-1], "unknown")
+
+    def test_strip_renders_palette_and_encoder_keeps_picture_dimensions(self):
+        strip = state_strip((1000000, state(facing=3, x_fixed=0xffff)), (1000000, state()))
+        self.assertEqual(len(strip), WIDTH * 2 * CHANNELS * STATE_ROWS)
+        self.assertIn(STATE_COLORS["difference"], strip)
+        self.assertIn(STATE_COLORS["match"], strip)
+        neutral = state_strip((0, None), (0, None))
+        self.assertIn(STATE_COLORS["unknown"], neutral[2 * 10 * WIDTH * 2 * CHANNELS:])
+        self.assertIn(f"{2 * WIDTH}x{HEIGHT + LABEL_ROWS + STATE_ROWS}",
+                      ffmpeg_args("ffmpeg", 3, "test.mp4", state=True))
+        self.assertIn(f"{2 * WIDTH}x{HEIGHT + LABEL_ROWS}",
+                      ffmpeg_args("ffmpeg", 3, "test.mp4"))
