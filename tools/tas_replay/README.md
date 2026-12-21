@@ -12,9 +12,13 @@ archives into the repository. It isn't part of the ordinary validation suite.
    the pinned disassembly via the repository's existing import tools.
 2. Build the [Gambatte-Speedrun shared library](https://github.com/pokemon-speedrunning/gambatte-core)
    (the adapter was tested at commit `5a41a68c25402421fb1983ddadc9faf2418ddb0f`).
-   Use a locally supplied matching game ROM and CGB boot ROM. The native
-   adapter checks the game image and boot ROM; the no-BIOS option is diagnostic
-   only and must not be used to claim that the published run synchronizes.
+   Supply a matching game ROM and the **Game Boy Player / AGB compatibility
+   boot ROM for Gambatte** (2,304 bytes; Gambatte's masked CRC32 is
+   `4d680e67`). The ordinary CGB boot ROM is not interchangeable: the same
+   timed controller events can send Link down a different route. The runner
+   checks the boot ROM and records its profile in `native.meta.json`.
+   `--experimental-no-bios` is diagnostic only and cannot establish that the
+   published run synchronizes.
 3. Download the matching movie ZIP. Use `--state-only` for a headless check.
    To capture a side-by-side replay, run on a display or, on Linux, use
    `--xvfb` with Xvfb on PATH or point `DISPLAY` at a virtual display.
@@ -24,7 +28,7 @@ archives into the repository. It isn't part of the ordinary validation suite.
 ```sh
 python3 tools/tas_replay/run.py --game ages --rom /path/ages.gbc \
   --movie /path/Scorpianman42OracleOfAges.zip --core /path/libgambatte.so \
-  --bios /path/cgb_bios.bin --godot /path/Godot_mono --out /tmp/ages-tas \
+  --bios /path/agb_gambatte_bios.bin --godot /path/Godot_mono --out /tmp/ages-tas \
   --frames 5300 --xvfb
 ```
 

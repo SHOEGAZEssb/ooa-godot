@@ -6,6 +6,7 @@ from contextlib import nullcontext
 import gzip
 import hashlib
 import json
+import os
 import re
 import sys
 import tempfile
@@ -19,7 +20,9 @@ FRAME_SAMPLES = 35112
 # TiKevin83's console verification replay uses the same fixed GBI timestamp conversion.
 SAMPLES_PER_GBI_TICK = 512
 GBI_OFFSET = 124
-CGB_BOOT_ROM_SIZE, CGB_BOOT_ROM_CRC = 0x900, 0x31672598
+# Game Boy Player uses the AGB compatibility boot code, not the CGB
+# console boot code. Gambatte masks byte $fd when checking either CRC.
+GAME_BOY_PLAYER_BOOT_SIZE, GAME_BOY_PLAYER_BOOT_CRC = 0x900, 0x4D680E67
 CGB_MODE, GBA_MODE, READ_ONLY_SAVE, NO_BIOS = 1, 2, 16, 32
 WRAM_REGION, WRAM_BYTES = 2, 0x8000
 BG_PALETTE_REGION, CGB_BG_COLORS = 6, 32
@@ -83,6 +86,14 @@ def read_movie(path):
     return events, hashlib.sha256(content).hexdigest()
 
 
+def load_game_boy_player_boot_rom(load_bios, handle, path):
+    if load_bios(handle, os.fsencode(path), GAME_BOY_PLAYER_BOOT_SIZE, GAME_BOY_PLAYER_BOOT_CRC):
+        raise ValueError(
+            "GBI movies require the 2304-byte AGB compatibility boot ROM for Gambatte "
+            "(masked CRC32 4d680e67); an ordinary CGB boot ROM will not sync"
+        )
+
+
 class Gambatte:
     """Minimal binding to the Gambatte-Speedrun C interface."""
 
@@ -109,8 +120,8 @@ class Gambatte:
         # The core can return a few additional samples to reach an instruction boundary.
         self.audio = (unsigned * (FRAME_SAMPLES + 2064))()
         try:
-            if bios is not None and self.load_bios(self.handle, bytes(bios), CGB_BOOT_ROM_SIZE, CGB_BOOT_ROM_CRC):
-                raise ValueError("expected the matching 2304-byte CGB boot ROM (CRC32 31672598)")
+            if bios is not None:
+                load_game_boy_player_boot_rom(self.load_bios, self.handle, bios)
             flags = CGB_MODE | GBA_MODE | READ_ONLY_SAVE
             if bios is None:
                 flags |= NO_BIOS
@@ -372,7 +383,7 @@ def main():
     parser.add_argument("--trace-updates", action="store_true", help="record the native game clock independently of LCD paints")
     parser.add_argument("--state-only", action="store_true", help="record traces without encoding RGB")
     boot = parser.add_mutually_exclusive_group(required=True)
-    boot.add_argument("--bios", type=Path, help="locally supplied CGB boot ROM")
+    boot.add_argument("--bios", type=Path, help="locally supplied Game Boy Player (AGB compatibility) boot ROM")
     boot.add_argument("--experimental-no-bios", action="store_true", help="diagnostics only; not a console-verified reference")
     args = parser.parse_args()
     if args.state_only:
@@ -401,7 +412,7 @@ def main():
                 result = capture(core, events, args.frames, pixels, trace, inputs,
                                  group_address=0xCC2D if args.game == "ages" else 0xCC49,
                                  updates=UpdateTrace(update_writer, markers, returns, game=args.game) if markers else None)
-            result.update(game=args.game, boot="experimental-no-bios" if args.bios is None else "cgb-bios",
+            result.update(game=args.game, boot="experimental-no-bios" if args.bios is None else "game-boy-player-agb-bios",
                           rom_profile=profile, rom_sha256=digest, movie_sha256=movie_digest,
                           core_sha256=hashlib.sha256(args.core.read_bytes()).hexdigest(),
                           samples_per_frame=FRAME_SAMPLES, sample_rate=2097152, movie_events=len(events))

@@ -1,11 +1,13 @@
 import io
 import json
+import os
 from pathlib import Path
 import tempfile
 import unittest
 import zipfile
+from unittest.mock import Mock
 
-from native import UpdateTrace, capture, read_movie, INTRO_STAGE, INTRO_STATE, LCDC, KEYS_HELD, KEYS_PRESSED
+from native import UpdateTrace, capture, load_game_boy_player_boot_rom, read_movie, INTRO_STAGE, INTRO_STATE, LCDC, KEYS_HELD, KEYS_PRESSED
 
 
 class FakeCore:
@@ -43,6 +45,17 @@ def frame(stage, state, held=0, raw_pressed=0, lcdc=0x80):
 
 
 class NativeReplayTests(unittest.TestCase):
+    def test_selects_gambatte_game_boy_player_boot_rom(self):
+        boot = Path("AGB compatibility boot.bin")
+        load_bios = Mock(return_value=0)
+        load_game_boy_player_boot_rom(load_bios, 1, boot)
+        load_bios.assert_called_once_with(1, os.fsencode(boot), 2304, 0x4D680E67)
+
+    def test_boot_rom_mismatch_is_not_silently_replayed(self):
+        with self.assertRaisesRegex(ValueError, "ordinary CGB boot ROM will not sync"):
+            load_game_boy_player_boot_rom(Mock(return_value=-3), 1, Path("cgb.bin"))
+
+
     def test_extracts_only_the_input_log(self):
         with tempfile.TemporaryDirectory() as root:
             movie = Path(root) / "movie.zip"
