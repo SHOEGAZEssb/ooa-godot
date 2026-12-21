@@ -22,6 +22,8 @@ internal sealed class NayruIntroEvent :
     private readonly NayruIntroEventRecord _nayruRecord;
     private readonly CanvasLayer _nayruInterfaceLayer;
     private readonly ColorRect _nayruFade;
+    private readonly FixedUpdateFadeController _nayruRoomReturnFade;
+    private bool _nayruReturningRoom;
     private readonly Hud _nayruHud;
     private readonly NayruActorRegistry _nayruActors;
     private readonly List<FleeingAudience> _nayruFleeingAudience = new();
@@ -102,6 +104,7 @@ internal sealed class NayruIntroEvent :
         _impaEvent = impaEvent;
         _nayruInterfaceLayer = context.InterfaceLayer;
         _nayruFade = context.Fade;
+        _nayruRoomReturnFade = new FixedUpdateFadeController(_nayruFade);
         _nayruHud = context.Hud;
         _nayruDatabase = new NayruIntroEventDatabase();
         _nayruRecord = _nayruDatabase.Event;
@@ -122,7 +125,8 @@ internal sealed class NayruIntroEvent :
         _nayruStage == NayruStage.BearLead ? _player.IsCutsceneControlOwner(this) :
             _nayruStage is not (NayruStage.None or NayruStage.Crowd);
     public bool OwnsGameLogic => _nayruStage is NayruStage.SingingFadeIn or NayruStage.Singing or
-        NayruStage.SingingFadeOut or NayruStage.Script;
+        NayruStage.SingingFadeOut or NayruStage.Script or NayruStage.SingingRequested or
+        NayruStage.SingingSetup or NayruStage.SingingRestoreRoom;
     internal bool IntroCompleted => _rooms.SaveData.HasGlobalFlag(_nayruRecord.IntroFlag);
     internal int Counter => _counter;
     internal NayruGhostScriptHost GhostScript => _ghostScript;
@@ -353,13 +357,26 @@ internal sealed class NayruIntroEvent :
 
     private void UpdateFollowingImpa()
     {
-        if (_nayruStage is >= NayruStage.Crowd and <= NayruStage.TriggerPostText &&
-            _impaEvent.Following)
+        if ((_nayruStage is >= NayruStage.Crowd and <= NayruStage.TriggerPostText or
+                NayruStage.SingingRequested or NayruStage.SingingSetup) && _impaEvent.Following)
             _impaEvent.UpdateFollower();
     }
 
     public void UpdateFrame()
     {
+        if (_nayruStage == NayruStage.SingingSetup)
+        {
+            BeginNayruSingingScreen();
+            // state 1 starts the palette thread before the next game update.
+            UpdateNayruSingingFade(fadeIn: true);
+            return;
+        }
+        if (_nayruStage == NayruStage.SingingRestoreRoom)
+        {
+            EndNayruSingingScreen();
+            UpdateNayruTimeline();
+            return;
+        }
         // nayruSingingCutsceneHandler skips updateAllObjects in states 2/3.
         if (_nayruStage is NayruStage.SingingFadeIn or NayruStage.Singing or
             NayruStage.SingingFadeOut)
@@ -427,16 +444,12 @@ internal sealed class NayruIntroEvent :
                 break;
             case NayruStage.TriggerPostText:
                 if (--_counter == 0)
-                    BeginNayruSingingScreen();
+                    _nayruStage = NayruStage.SingingRequested;
                 break;
-            case NayruStage.SingingFadeIn:
-                UpdateNayruSingingFade(fadeIn: true);
-                break;
-            case NayruStage.Singing:
-                UpdateNayruSingingFrame();
-                break;
-            case NayruStage.SingingFadeOut:
-                UpdateNayruSingingFade(fadeIn: false);
+            case NayruStage.SingingRequested:
+                // native controller state 0 plays the sound and still runs room objects.
+                _context.Sound.PlaySound(SoundId.SndCloseMenu);
+                _nayruStage = NayruStage.SingingSetup;
                 break;
             case NayruStage.Script:
                 UpdateNayruTimeline();
@@ -545,9 +558,6 @@ internal sealed class NayruIntroEvent :
         foreach (TimedNayruEffect effect in _nayruEffects)
             effect.Actor.SetAnimationRate(0);
         _impa?.SetAnimationRate(0);
-        // CUTSCENE_NAYRU_SINGING state 0 uses the menu-close effect before
-        // replacing the gameplay tilemap.
-        _context.Sound.PlaySound(SoundId.SndCloseMenu);
         _nayruSingingScreen = new NayruSingingScreen(_nayruDatabase);
         _nayruInterfaceLayer.AddChild(_nayruSingingScreen);
         EventResources.CaptureFullScreenFade();
@@ -573,6 +583,11 @@ internal sealed class NayruIntroEvent :
             return;
         }
 
+        _nayruStage = NayruStage.SingingRestoreRoom;
+    }
+
+    private void EndNayruSingingScreen()
+    {
         _nayruFade.Color = Colors.White;
         _nayruSingingScreen?.QueueFree();
         _nayruSingingScreen = null;
@@ -599,6 +614,8 @@ internal sealed class NayruIntroEvent :
         _context.Sound.PlaySound(SoundId.SndCloseMenu);
         _counter = (int)InventoryMenuController.FastFadeFrames;
         _nayruStage = NayruStage.SingingFadeOut;
+        // state 2 installs fastFadeoutToWhite on the same update as the accepted A press.
+        UpdateNayruSingingFade(fadeIn: false);
     }
 
     private void RestoreFadeAfterSinging() => EventResources.ReleaseFullScreenFade(restoreColor: false);
@@ -608,6 +625,8 @@ internal sealed class NayruIntroEvent :
 
     private void UpdateNayruTimeline()
     {
+        if (_nayruReturningRoom)
+            _nayruReturningRoom = !_nayruRoomReturnFade.AdvanceOneUpdate();
         _commandRunner.AdvanceFrame();
         if (!_commandRunner.Active && _nayruStage == NayruStage.Script)
             FinishNayruIntro();
@@ -1930,6 +1949,7 @@ internal sealed class NayruIntroEvent :
             _entities.RuntimeState.SetWramByte(AgesWramAddress.wDisabledObjects, 0);
         _nayruSingingScreen?.QueueFree();
         _nayruSingingScreen = null;
+        _nayruReturningRoom = false;
         RestoreFadeAfterSinging();
         _nayruFade?.Set("color", new Color(1, 1, 1, 0));
         if (_nayruHud is not null)
@@ -2103,6 +2123,12 @@ internal sealed class NayruIntroEvent :
                 break;
             case "BirdStopAlwaysUpdate": _birdAlwaysUpdates = false; break;
             case "SetupNayruPossessionScene": SetupNayruPossessionScene(); break;
+            case "BeginNayruRoomReturnFade":
+                // reloadGraphicsOnExitMenu fades the presentation while the
+                // actors are already running under signal $09.
+                _nayruRoomReturnFade.Begin(Direction.FromWhite, initialFadeOffset: 0x1e);
+                _nayruReturningRoom = !_nayruRoomReturnFade.AdvanceOneUpdate();
+                break;
             case "FacePlayerUp": _player.Face(Vector2I.Up); break;
             case "FacePlayerRight": _player.Face(Vector2I.Right); break;
             case "FacePlayerDown": _player.Face(Vector2I.Down); break;
@@ -2307,6 +2333,11 @@ internal sealed class NayruIntroEvent :
         {
             _nativeZFixed = 0;
             _nativeSpeedZ = _nayruRecord.NpcJumpSpeedZ;
+            // callscript yields before the jump helper starts on the next update.
+            return false;
+        }
+        if (commandUpdate == 1)
+        {
             Observe("RalphJump", actor);
             _context.Sound.PlaySound(SoundId.SndJump);
         }
@@ -2439,5 +2470,8 @@ internal enum NayruStage
     SingingFadeIn,
     Singing,
     SingingFadeOut,
-    Script
+    Script,
+    SingingRequested,
+    SingingSetup,
+    SingingRestoreRoom
 }

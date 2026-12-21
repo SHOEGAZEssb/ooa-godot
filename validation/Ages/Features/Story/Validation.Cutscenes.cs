@@ -3832,10 +3832,15 @@ public sealed partial class ValidationRoot
         _dialogue.Close();
         StepRoomEventFrames(1);
         StepRoomEventFrames(30);
-        FailIf(
-            nayruIntro.CurrentStage != 9 || nayruIntro.Counter != 11,
-            "The post-TX_5706 30-update delay did not begin the fast fade.");
-        StepRoomEventFrames(11);
+        FailIf(nayruIntro.CurrentStage != (int)NayruStage.SingingRequested,
+            "The post-TX_5706 wait did not request the native singing controller.");
+        StepRoomEventFrames(1);
+        FailIf(nayruIntro.CurrentStage != (int)NayruStage.SingingSetup || !_hud.Visible,
+            "The controller's sound update must leave the room visible.");
+        StepRoomEventFrames(1);
+        FailIf(nayruIntro.CurrentStage != (int)NayruStage.SingingFadeIn || nayruIntro.Counter != 10,
+            "The graphics setup update must also run the first palette update.");
+        StepRoomEventFrames(10);
         NayruSingingScreen? singing =
             _scene.InterfaceLayer.GetNodeOrNull<NayruSingingScreen>("NayruSingingScreen");
         using Image? singingBackground = singing?.Background.GetImage();

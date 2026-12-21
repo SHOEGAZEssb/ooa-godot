@@ -77,9 +77,18 @@ public sealed partial class ValidationRoot
                 "Nayru singing updated room actors/effects or consumed world RNG while updateAllObjects was skipped.");
             StepGameplayUpdates(1, Vector2.Zero, ["attack"], ["attack"]);
             FailIf(intro.CurrentStage != 11, "Nayru singing rejected a new A press below $00f0 remaining.");
-            StepGameplayUpdates(11, Vector2.Zero, batched: batched);
-            FailIf(intro.CurrentStage != 12 || !_hud.Visible,
+            StepGameplayUpdates(10, Vector2.Zero, batched: batched);
+            FailIf(intro.CurrentStage != (int)NayruStage.SingingRestoreRoom || _hud.Visible,
+                "The outgoing palette thread must finish before the next room restore update.");
+            StepGameplayUpdates(1, Vector2.Zero, batched: batched);
+            FailIf(intro.CurrentStage != (int)NayruStage.Script || !_hud.Visible,
                 "Skipping Nayru's song failed to restore the scene after its outgoing fade.");
+            // the ROM restores on update 4442 and opens Ralph's first text on 4527.
+            StepGameplayUpdates(84, Vector2.Zero, batched: batched);
+            FailIf(_dialogue.IsOpen, "Ralph's first post-song textbox opened early.");
+            StepGameplayUpdates(1, Vector2.Zero, batched: batched);
+            FailIf(!_dialogue.IsOpen, "Ralph's script waited for presentation before opening its textbox.");
+            _dialogue.Close();
             intro.Cancel();
         }
     }
