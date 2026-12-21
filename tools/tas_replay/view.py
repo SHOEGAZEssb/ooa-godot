@@ -3,10 +3,13 @@
 
 import argparse
 import gzip
+from operator import sub
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
+
+from compare import RGB5
 
 
 WIDTH, HEIGHT, CHANNELS = 160, 144, 3
@@ -29,6 +32,20 @@ GLYPHS = {
     "O": (14, 17, 17, 17, 17, 17, 14),
     "R": (30, 17, 17, 30, 20, 18, 17),
     "T": (31, 4, 4, 4, 4, 4, 4),
+    "S": (15, 16, 16, 14, 1, 1, 30),
+    "V": (17, 17, 17, 17, 17, 10, 4),
+    "0": (14, 17, 19, 21, 25, 17, 14),
+    "1": (4, 12, 4, 4, 4, 4, 14),
+    "2": (14, 17, 1, 2, 4, 8, 31),
+    "3": (30, 1, 1, 14, 1, 1, 30),
+    "4": (2, 6, 10, 18, 31, 2, 2),
+    "5": (31, 16, 16, 30, 1, 1, 30),
+    "6": (14, 16, 16, 30, 17, 17, 14),
+    "7": (31, 1, 2, 4, 8, 8, 8),
+    "8": (14, 17, 17, 14, 17, 17, 14),
+    "9": (14, 17, 17, 15, 1, 1, 14),
+    ".": (0, 0, 0, 0, 0, 12, 12),
+    "%": (17, 2, 4, 4, 8, 16, 17),
 }
 
 
@@ -39,16 +56,30 @@ def read_frame(stream, path, index):
     return frame
 
 
+def draw_label(strip, label, center):
+    x0 = center - (len(label) * 6 - 1) // 2
+    for index, character in enumerate(label):
+        for y, row in enumerate(GLYPHS[character], start=2):
+            for x in range(5):
+                if row & (16 >> x):
+                    offset = y * ROW_BYTES * 2 + (x0 + index * 6 + x) * CHANNELS
+                    strip[offset:offset + CHANNELS] = b"\xff\xff\xff"
+
+
+def visual_similarity(left, right):
+    """100 minus normalized mean RGB5 channel error; not a replay gate."""
+    if len(left) != FRAME_BYTES or len(right) != FRAME_BYTES:
+        raise ValueError("visual similarity requires two complete RGB frames")
+    if left == right:
+        return 100.0
+    error = sum(map(abs, map(sub, left.translate(RGB5), right.translate(RGB5))))
+    return 100.0 * (1.0 - error / (31 * FRAME_BYTES))
+
+
 def label_strip():
     strip = bytearray([32]) * (LABEL_ROWS * ROW_BYTES * 2)
     for pane, label in enumerate(("ORIGINAL ROM", "GODOT CLONE")):
-        x0 = pane * WIDTH + (WIDTH - (len(label) * 6 - 1)) // 2
-        for index, character in enumerate(label):
-            for y, row in enumerate(GLYPHS[character], start=2):
-                for x in range(5):
-                    if row & (16 >> x):
-                        offset = y * ROW_BYTES * 2 + (x0 + index * 6 + x) * CHANNELS
-                        strip[offset:offset + CHANNELS] = b"\xff\xff\xff"
+        draw_label(strip, label, pane * WIDTH + WIDTH // 2)
     return strip
 
 
@@ -72,7 +103,8 @@ def render(native_path, clone_path, output, ffmpeg, scale, trim_to_shorter):
     ):
         count = 0
         trimmed = False
-        pair = label_strip()
+        labels = label_strip()
+        pair = bytearray(labels)
         label_size = len(pair)
         pair.extend(bytearray(FRAME_BYTES * 2))
         try:
@@ -88,6 +120,8 @@ def render(native_path, clone_path, output, ffmpeg, scale, trim_to_shorter):
                         print(f"{reason}; trimming to the common prefix", file=sys.stderr)
                         trimmed = True
                     break
+                pair[:label_size] = labels
+                draw_label(pair, f"VIS {visual_similarity(left, right):.1f}%", WIDTH)
                 for row in range(0, FRAME_BYTES, ROW_BYTES):
                     start = label_size + row * 2
                     pair[start:start + ROW_BYTES] = left[row:row + ROW_BYTES]

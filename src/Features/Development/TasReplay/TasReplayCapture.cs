@@ -13,9 +13,9 @@ internal sealed class TasReplayCapture : IDisposable
     private static readonly string[] Actions =
         ["attack", "item", "map", "inventory", "move_right", "move_left", "move_up", "move_down"];
     private readonly StreamReader _input;
-    private readonly StreamWriter _trace;
+    private readonly StreamWriter? _trace;
     private readonly StreamWriter _logic;
-    private readonly GZipStream _pixels;
+    private readonly GZipStream? _pixels;
     private readonly byte[] _rgb = new byte[Width * Height * 3];
     private readonly Dictionary<(OracleGame, int), OracleSaveData> _files = [];
     private int _frame;
@@ -24,14 +24,19 @@ internal sealed class TasReplayCapture : IDisposable
     private int _previousCaptureCount;
     private byte _held, _pressed;
 
-    internal TasReplayCapture(string input, string output)
+    internal bool CapturePixels => _pixels is not null;
+
+    internal TasReplayCapture(string input, string output, bool capturePixels)
     {
         Directory.CreateDirectory(output);
         _input = File.OpenText(input);
-        _trace = new StreamWriter(File.Open(Path.Combine(output, "clone.jsonl"), FileMode.CreateNew));
         _logic = new StreamWriter(File.Open(Path.Combine(output, "clone-updates.jsonl"), FileMode.CreateNew));
-        _pixels = new GZipStream(File.Open(Path.Combine(output, "clone.rgb.gz"), FileMode.CreateNew),
-            CompressionLevel.Fastest);
+        if (capturePixels)
+        {
+            _trace = new StreamWriter(File.Open(Path.Combine(output, "clone.jsonl"), FileMode.CreateNew));
+            _pixels = new GZipStream(File.Open(Path.Combine(output, "clone.rgb.gz"), FileMode.CreateNew),
+                CompressionLevel.Fastest);
+        }
     }
 
     internal OracleSaveData? Load(OracleGame game, int slot) =>
@@ -102,6 +107,8 @@ internal sealed class TasReplayCapture : IDisposable
 
     internal void WriteImage(Image image, object state)
     {
+        if (_pixels is null || _trace is null)
+            throw new InvalidOperationException("The state-only replay cannot record images.");
         if (image.GetWidth() != Width || image.GetHeight() != Height)
             throw new InvalidDataException($"Replay needs a {Width}x{Height} viewport, not {image.GetWidth()}x{image.GetHeight()}.");
         image.Convert(Image.Format.Rgb8);
@@ -123,8 +130,8 @@ internal sealed class TasReplayCapture : IDisposable
     public void Dispose()
     {
         _input.Dispose();
-        _trace.Dispose();
+        _trace?.Dispose();
         _logic.Dispose();
-        _pixels.Dispose();
+        _pixels?.Dispose();
     }
 }

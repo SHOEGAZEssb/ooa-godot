@@ -15,7 +15,8 @@ archives into the repository. It isn't part of the ordinary validation suite.
    Use a locally supplied matching game ROM and CGB boot ROM. The native
    adapter checks the game image and boot ROM; the no-BIOS option is diagnostic
    only and must not be used to claim that the published run synchronizes.
-3. Download the matching movie ZIP. Run on a display or, on Linux, use
+3. Download the matching movie ZIP. Use `--state-only` for a headless check.
+   To capture a side-by-side replay, run on a display or, on Linux, use
    `--xvfb` with Xvfb on PATH or point `DISPLAY` at a virtual display.
    The renderer must support the Compatibility backend. Godot's dummy headless
    renderer does not produce pixels.
@@ -24,7 +25,7 @@ archives into the repository. It isn't part of the ordinary validation suite.
 python3 tools/tas_replay/run.py --game ages --rom /path/ages.gbc \
   --movie /path/Scorpianman42OracleOfAges.zip --core /path/libgambatte.so \
   --bios /path/cgb_bios.bin --godot /path/Godot_mono --out /tmp/ages-tas \
-  --frames 1800 --xvfb
+  --frames 5300 --xvfb
 ```
 
 Use `--game seasons` and the matching files for Seasons. The output directory
@@ -33,16 +34,24 @@ and renderer allow, without a real-time sleep, and reports the first mismatch.
 Captures can be rerendered independently from the recorded `inputs.tsv`;
 the clone's replay file slots are in-memory.
 
-- Exit 0: exact pixel and input match in the captured range (or the explicit Capcom gate passed), with no known
-  input-projection loss. This does not certify the full TAS.
-- Exit 1: a mismatch (RGB, input, or length).
-- Exit 2: failed capture, malformed data, or unrepresentable input.
+- Exit 0: the covered gameplay state and input match. This does not certify
+  unmeasured fields or the full TAS.
+- Exit 1: a mismatch in input or covered gameplay state.
+- Exit 2: failed or incomplete capture, malformed data, or no comparable gameplay.
+- The default gate checks world group and room, exact 8.8 Link coordinates,
+  facing, open dialogue, health, rupees, equipped items and sword level.
+  `logic.first_gameplay_difference` and `logic.first_difference_by_field`
+  give the update index, original sample timestamp and differing values.
+  Startup and initial room loading are not standard gameplay snapshots.
+  Object pools and the rest of inventory are not compared yet.
 - `diff/report.json` includes the first mismatch, LCD-off and unpolled frame
   counts, the first long LCD interval, and capture provenance. If pixels
   differ, `diff/comparison.png` shows original, clone, then RGB difference.
   `first_rgb5_divergence` and `diff/rgb5-comparison.png` identify the first
   visual mismatch at Game Boy Color palette precision over the entire capture.
-  This diagnostic does not change the strict RGB8 exit status.
+  These diagnostics do not affect the gameplay result. Use `--compare pixels`
+  to opt in to the old exact-pixel gate, or `--verify-capcom` for its special
+  display regression. Use `--state-only` to skip RGB capture entirely.
 
 ## Two clocks, no hand-tuned delays
 
@@ -67,7 +76,8 @@ can still be running while the outgoing image and LCD-off samples are
 captured. If the first RGB5 mismatch falls inside an intro update, the report
 and `post-return-rgb5-comparison.png` also
 identify the first mismatch after the return with the LCD on. This diagnostic
-does not move any frames or alter the strict comparison.
+does not move any frames. Gameplay snapshots are taken before applying the
+update on both sides, never from a partially processed LCD sample.
 
 The original sometimes emits display intervals without an update or poll.
 These are retained in the visual trace. The previous `video` and `polled`
@@ -93,7 +103,10 @@ python3 tools/tas_replay/view.py /tmp/ages-tas/native /tmp/ages-tas/clone \
   /tmp/ages-tas/side-by-side.mp4
 ```
 
-Open the MP4 to pause or scrub the two panes. It plays both at the Game Boy's
+Open the MP4 to pause or scrub the two panes. The center `VIS` number is
+the current frame's visual similarity: 100 minus the mean RGB5 channel
+error as a percentage of the maximum. It is not a pass/fail score.
+It plays both at the Game Boy's
 nominal LCD cadence and does not change validation speed. The native trace
 retains actual nonuniform LCD sample timestamps for diagnosis. Playback is
 silent, paired by comparison frame, and does not imply matching game state.

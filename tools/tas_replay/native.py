@@ -12,6 +12,8 @@ import tempfile
 import zipfile
 from pathlib import Path
 
+from game_state import native_gameplay
+
 WIDTH, HEIGHT = 160, 144
 FRAME_SAMPLES = 35112
 # TiKevin83's console verification replay uses the same fixed GBI timestamp conversion.
@@ -156,6 +158,11 @@ class Gambatte:
     def read(self, address):
         return self.read_byte(self.handle, address)
 
+    def read_game_wram(self, address):
+        # Snapshot the named bank 0/1 variables, even if a graphics routine
+        # left another bank selected in SVBK at this boundary.
+        return self.wram[address - 0xC000]
+
     def _enable_breakpoints(self):
         self.set_breakpoints(self.handle, self.markers, len(self.markers))
 
@@ -195,7 +202,7 @@ class Gambatte:
 
 
 class UpdateTrace:
-    def __init__(self, writer, markers, return_markers=None):
+    def __init__(self, writer, markers, return_markers=None, *, game=None):
         self.writer = writer
         self.markers = markers
         self.count = 0
@@ -205,6 +212,7 @@ class UpdateTrace:
         self.in_flight = None
         self.return_samples = {}
         self.phase_counts = dict.fromkeys(markers.values(), 0)
+        self.game = game
 
     def visit(self, core, samples):
         returned = self.return_markers.get(core.marker)
@@ -231,6 +239,8 @@ class UpdateTrace:
                    capcom_timer=core.read(CAPCOM_TIMER) | (core.read(CAPCOM_TIMER + 1) << 8),
                    fade_mode=core.read(FADE_MODE), fade_offset=core.read(FADE_OFFSET),
                    lcdc=core.read(LCDC), native_counter=core.read(FRAME_COUNTER))
+        if self.game is not None:
+            row["gameplay"] = native_gameplay(core.read_game_wram, self.game, phase)
         self.writer.write(json.dumps(row, separators=(",", ":")) + "\n")
         self.count += 1
         self.phase_counts[phase] += 1
@@ -331,7 +341,8 @@ def capture(core, events, frames, pixels, trace, inputs, group_address=None, upd
         if previous_sample is not None and samples <= previous_sample:
             raise RuntimeError("non-increasing native video timestamps")
         previous_sample = samples
-        pixels.write(core.rgb())
+        if pixels is not None:
+            pixels.write(core.rgb())
         trace.write(json.dumps(row, separators=(",", ":")) + "\n")
         inputs.write(f"{held}\t{pressed}\n")
         count += 1
@@ -359,10 +370,13 @@ def main():
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--frames", type=int, required=True, help="0 captures through the end of the movie log")
     parser.add_argument("--trace-updates", action="store_true", help="record the native game clock independently of LCD paints")
+    parser.add_argument("--state-only", action="store_true", help="record traces without encoding RGB")
     boot = parser.add_mutually_exclusive_group(required=True)
     boot.add_argument("--bios", type=Path, help="locally supplied CGB boot ROM")
     boot.add_argument("--experimental-no-bios", action="store_true", help="diagnostics only; not a console-verified reference")
     args = parser.parse_args()
+    if args.state_only:
+        args.trace_updates = True
     if args.frames < 0:
         parser.error("--frames cannot be negative")
     try:
@@ -379,19 +393,22 @@ def main():
             update_file = (tmp / "updates.jsonl").open("w", encoding="ascii", newline="\n") if markers else nullcontext()
             returns = RETURN_MARKERS[args.game] if markers else None
             breakpoint_addresses = (*markers, *returns) if markers else None
+            pixel_file = nullcontext() if args.state_only else gzip.open(tmp / "native.rgb.gz", "wb", compresslevel=1)
             with (update_file as update_writer, Gambatte(args.core, rom, args.bios, breakpoint_addresses) as core,
-                  gzip.open(tmp / "native.rgb.gz", "wb", compresslevel=1) as pixels,
+                  pixel_file as pixels,
                   (tmp / "native.jsonl").open("w", encoding="ascii", newline="\n") as trace,
                   (tmp / "inputs.tsv").open("w", encoding="ascii", newline="\n") as inputs):
                 result = capture(core, events, args.frames, pixels, trace, inputs,
                                  group_address=0xCC2D if args.game == "ages" else 0xCC49,
-                                 updates=UpdateTrace(update_writer, markers, returns) if markers else None)
+                                 updates=UpdateTrace(update_writer, markers, returns, game=args.game) if markers else None)
             result.update(game=args.game, boot="experimental-no-bios" if args.bios is None else "cgb-bios",
                           rom_profile=profile, rom_sha256=digest, movie_sha256=movie_digest,
                           core_sha256=hashlib.sha256(args.core.read_bytes()).hexdigest(),
                           samples_per_frame=FRAME_SAMPLES, sample_rate=2097152, movie_events=len(events))
             (tmp / "native.meta.json").write_text(json.dumps(result, indent=2) + "\n", encoding="ascii")
-            names = ["native.rgb.gz", "native.jsonl", "inputs.tsv", "native.meta.json"]
+            names = ["native.jsonl", "inputs.tsv", "native.meta.json"]
+            if not args.state_only:
+                names.insert(0, "native.rgb.gz")
             if markers:
                 names.insert(0, "updates.jsonl")
             for name in names:

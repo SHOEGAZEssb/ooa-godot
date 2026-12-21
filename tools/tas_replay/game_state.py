@@ -1,0 +1,52 @@
+"""Canonical gameplay fields sampled at the ROM's main-thread entry."""
+
+GAME_STATE, TEXT_ACTIVE = 0xC2EE, 0xCBA0
+STANDARD_GAMEPLAY = 2
+LINK_DIRECTION, LINK_Y, LINK_X = 0xD008, 0xD00A, 0xD00C
+
+# Clean US symbol addresses: wActiveGroup, wActiveRoom, wInventoryB,
+# wLinkHealth, wNumRupees and wSwordLevel, in that order.
+RAM_LAYOUT = {
+    "ages": (0xCC2D, 0xCC30, 0xC688, 0xC6AA, 0xC6AD, 0xC6B2),
+    "seasons": (0xCC49, 0xCC4C, 0xC680, 0xC6A2, 0xC6A5, 0xC6AC),
+}
+INTEGER_FIELDS = ("group", "room", "x_fixed", "y_fixed", "facing",
+                  "health_quarters", "max_health_quarters", "rupees",
+                  "equipped_a", "equipped_b", "sword_level")
+FIELDS = (*INTEGER_FIELDS, "dialogue_open")
+
+
+def decode_bcd(value):
+    return (value >> 4) * 10 + (value & 15)
+
+
+def native_gameplay(read, game, phase):
+    # Initialization, loadingRoom and the summoned prologue do not yet have
+    # a standard gameplay snapshot. Do not compare stale object memory there.
+    if phase != "gameplay" or read(GAME_STATE) != STANDARD_GAMEPLAY:
+        return None
+    group, room, slot_b, health, rupees, sword = RAM_LAYOUT[game]
+    return dict(group=read(group), room=read(room),
+                x_fixed=read(LINK_X) | read(LINK_X + 1) << 8,
+                y_fixed=read(LINK_Y) | read(LINK_Y + 1) << 8,
+                facing=read(LINK_DIRECTION), health_quarters=read(health),
+                max_health_quarters=read(health + 1),
+                rupees=decode_bcd(read(rupees)) + 100 * decode_bcd(read(rupees + 1)),
+                equipped_a=read(slot_b + 1), equipped_b=read(slot_b),
+                sword_level=read(sword), dialogue_open=bool(read(TEXT_ACTIVE)))
+
+
+def validate_snapshot(state, side, index):
+    for field in FIELDS:
+        expected = bool if field == "dialogue_open" else int
+        if not isinstance(state, dict) or type(state.get(field)) is not expected:
+            raise ValueError(f"{side}: missing or invalid gameplay field {field} at update {index}")
+
+
+def differences(original, clone, index):
+    validate_snapshot(original, "ROM", index)
+    if clone is None:
+        return {"gameplay_active": {"native": True, "clone": False}}
+    validate_snapshot(clone, "clone", index)
+    return {f: {"native": original[f], "clone": clone[f]}
+            for f in FIELDS if original[f] != clone[f]}

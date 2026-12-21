@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare synchronized RGB captures and report the first divergence."""
+"""Report independent gameplay and visual divergences in Oracle captures."""
 import argparse
 import gzip
 import json
@@ -8,6 +8,7 @@ from pathlib import Path
 import zlib
 
 from timeline import read_updates
+from game_state import FIELDS, differences
 
 WIDTH, HEIGHT = 160, 144
 FRAME_BYTES = WIDTH * HEIGHT * 3
@@ -67,17 +68,34 @@ def write_comparison(out, original, clone, diff, prefix=""):
     png(out / f"{prefix}comparison.png", panes, width=WIDTH * 3)
 
 
-def logical_comparison(original_dir, clone_dir):
+def logical_comparison(original_dir, clone_dir, *, verify_state=False):
     result = {"native_updates": 0, "clone_updates": 0, "capcom_updates_compared": 0,
               "first_input_difference": None, "first_capcom_logic_difference": None}
     native = read_updates(original_dir / "updates.jsonl")
     clone = read_updates(clone_dir / "clone-updates.jsonl")
+    if verify_state:
+        result.update(gameplay_fields=FIELDS, gameplay_updates_compared=0,
+                      gameplay_mismatch_updates=0, first_gameplay_difference=None,
+                      first_difference_by_field={})
     for index, (a, b) in enumerate(zip_longest(native, clone)):
         result["native_updates"] += a is not None
         result["clone_updates"] += b is not None
         if a is None or b is None or (a["held"], a["pressed"]) != (b["held"], b["pressed"]):
             if result["first_input_difference"] is None:
                 result["first_input_difference"] = {"update": index, "native": a, "clone": b}
+        if verify_state and a is not None and b is not None:
+            if "gameplay" not in a or "gameplay" not in b["state"]:
+                raise ValueError(f"Gameplay snapshot missing at update {index}; record both captures again")
+            if a["gameplay"] is not None:
+                delta = differences(a["gameplay"], b["state"]["gameplay"], index)
+                result["gameplay_updates_compared"] += 1
+                result["gameplay_mismatch_updates"] += bool(delta)
+                for field, values in delta.items():
+                    result["first_difference_by_field"].setdefault(
+                        field, {"update": index, "samples": a["samples"], **values})
+                if delta and result["first_gameplay_difference"] is None:
+                    result["first_gameplay_difference"] = {
+                        "update": index, "samples": a["samples"], "fields": delta}
         if a is None or b is None or a["phase"] != "intro" or a["intro_stage"] != 1:
             continue
         result["capcom_updates_compared"] += 1
@@ -90,9 +108,26 @@ def logical_comparison(original_dir, clone_dir):
     return result
 
 
-def compare(original_dir, clone_dir, out, clock="video", verify_capcom=False):
+def state_result(logic):
+    if logic["native_updates"] != logic["clone_updates"]:
+        return 2
+    if logic["first_input_difference"] is not None:
+        return 1
+    if not logic["gameplay_updates_compared"]:
+        return 2
+    return int(logic["first_gameplay_difference"] is not None)
+
+
+def compare(original_dir, clone_dir, out, clock="video", verify_capcom=False, *,
+            gate="pixels", state_only=False):
+    verify_state = gate == "state" and not verify_capcom
+    if verify_state and clock != "updates":
+        raise ValueError("the game-state comparison needs the native update clock")
+    if state_only and not verify_state:
+        raise ValueError("state-only capture requires the game-state criterion")
     out.mkdir(parents=True, exist_ok=False)
-    results = {"clock": clock, "compared_frames": 0, "native_frames": 0, "clone_frames": 0,
+    results = {"clock": clock, "gate": "capcom" if verify_capcom else gate,
+               "compared_frames": 0, "native_frames": 0, "clone_frames": 0,
                "first_divergence": None, "first_rgb5_divergence": None, "first_rgb5_divergence_after_intro_return": None,
                "first_lcd_gap": None,
                "first_input_divergence": None, "first_input_projection_loss": None,
@@ -105,7 +140,12 @@ def compare(original_dir, clone_dir, out, clock="video", verify_capcom=False):
     if metadata.is_file():
         results["reference"] = json.loads(metadata.read_text(encoding="utf-8"))
     if clock == "updates":
-        results["logic"] = logical_comparison(original_dir, clone_dir)
+        results["logic"] = logical_comparison(original_dir, clone_dir, verify_state=verify_state)
+    if state_only:
+        results["visual_capture"] = False
+        (out / "report.json").write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")
+        print(json.dumps(results))
+        return state_result(results["logic"])
     last_samples = None
     first_image = {}
     with gzip.open(original_dir / "native.rgb.gz", "rb") as native, \
@@ -219,6 +259,12 @@ def compare(original_dir, clone_dir, out, clock="video", verify_capcom=False):
     if clock != "updates" and results["first_input_projection_loss"] is not None:
         return 2
     logic = results.get("logic", {})
+    if verify_state:
+        if results["native_frames"] != results["clone_frames"]:
+            return 2
+        if results["first_input_divergence"] is not None:
+            return 1
+        return state_result(logic)
     return int(results["first_divergence"] is not None or
                logic.get("first_input_difference") is not None or
                logic.get("first_capcom_logic_difference") is not None)
@@ -229,11 +275,14 @@ def main():
     parser.add_argument("original", type=Path)
     parser.add_argument("clone", type=Path)
     parser.add_argument("out", type=Path)
-    parser.add_argument("--clock", choices=("video", "polled", "updates"), default="video")
+    parser.add_argument("--clock", choices=("video", "polled", "updates"), default="updates")
+    parser.add_argument("--compare", choices=("state", "pixels"), default="state", help="pass/fail criterion")
+    parser.add_argument("--state-only", action="store_true", help="compare update traces without RGB captures")
     parser.add_argument("--verify-capcom", action="store_true", help="gate on the complete Capcom logo in RGB5")
     args = parser.parse_args()
     try:
-        return compare(args.original, args.clone, args.out, args.clock, args.verify_capcom)
+        return compare(args.original, args.clone, args.out, args.clock, args.verify_capcom,
+                       gate=args.compare, state_only=args.state_only)
     except (OSError, EOFError, ValueError, KeyError) as error:
         parser.exit(2, f"TAS capture error: {error}\n")
 

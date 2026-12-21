@@ -7,6 +7,7 @@ import tempfile
 import unittest
 
 from compare import FRAME_BYTES, compare
+from game_state import INTEGER_FIELDS
 
 
 class CompareTest(unittest.TestCase):
@@ -33,6 +34,59 @@ class CompareTest(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()):
             status = compare(self.root / "native", self.root / "clone", self.root / "report")
         return status, json.loads((self.root / "report/report.json").read_text())
+
+    def write_gameplay(self, native, clone, *, same_pixels=False):
+        layout = {0: {"update_count": 1}}
+        self.write("native", [self.black], layout)
+        self.write("clone", [self.black if same_pixels else self.white], layout)
+        for side, filename, snapshot in (("native", "updates.jsonl", native),
+                                          ("clone", "clone-updates.jsonl", clone)):
+            row = dict(update=0, held=0, pressed=0)
+            if side == "native":
+                row.update(phase="gameplay", samples=0, gameplay=snapshot)
+            else:
+                row.update(state={"gameplay": snapshot})
+            (self.root / side / filename).write_text(json.dumps(row) + "\n")
+
+    def report_gameplay(self):
+        with contextlib.redirect_stdout(io.StringIO()):
+            status = compare(self.root / "native", self.root / "clone", self.root / "report",
+                             "updates", gate="state")
+        return status, json.loads((self.root / "report/report.json").read_text())
+
+    def test_pixel_mismatch_does_not_fail_equal_gameplay(self):
+        snapshot = dict.fromkeys(INTEGER_FIELDS, 0) | {"dialogue_open": False}
+        self.write_gameplay(snapshot, snapshot)
+        status, report = self.report_gameplay()
+        self.assertEqual(status, 0)
+        self.assertIsNotNone(report["first_rgb5_divergence"])
+        self.assertEqual(report["logic"]["gameplay_updates_compared"], 1)
+
+    def test_subpixel_difference_fails_identical_visuals(self):
+        snapshot = dict.fromkeys(INTEGER_FIELDS, 0) | {"dialogue_open": False}
+        self.write_gameplay(snapshot, snapshot | {"x_fixed": 1}, same_pixels=True)
+        status, report = self.report_gameplay()
+        self.assertEqual(status, 1)
+        self.assertIsNone(report["first_divergence"])
+        self.assertEqual(report["logic"]["first_gameplay_difference"]["fields"],
+                         {"x_fixed": {"native": 0, "clone": 1}})
+
+    def test_boot_only_is_not_a_gameplay_pass(self):
+        self.write_gameplay(None, None, same_pixels=True)
+        status, report = self.report_gameplay()
+        self.assertEqual(status, 2)
+        self.assertEqual(report["logic"]["gameplay_updates_compared"], 0)
+
+    def test_headless_gate_needs_only_update_traces(self):
+        snapshot = dict.fromkeys(INTEGER_FIELDS, 0) | {"dialogue_open": False}
+        self.write_gameplay(snapshot, snapshot)
+        for side in ("native", "clone"):
+            (self.root / side / f"{side}.rgb.gz").unlink()
+            (self.root / side / f"{side}.jsonl").unlink()
+        with contextlib.redirect_stdout(io.StringIO()):
+            status = compare(self.root / "native", self.root / "clone", self.root / "report",
+                             "updates", gate="state", state_only=True)
+        self.assertEqual(status, 0)
 
     def test_equal(self):
         self.write("native", [self.black, self.white])
