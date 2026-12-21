@@ -309,7 +309,7 @@ public partial class GameRoot : IGameplayObjectPhases, IGameplayForegroundPhases
     }
 
     bool IGameplayForegroundPhases.MainThreadRunning => !_roomEvents.ObjectUpdateSuspended;
-    bool IGameplayForegroundPhases.ObjectUpdateSuspended => _roomEvents.ObjectUpdateSuspended;
+    bool IGameplayForegroundPhases.ObjectUpdateSuspended => _roomEvents?.ObjectUpdateSuspended == true;
     bool IGameplayForegroundPhases.StatusBarUpdatesAllowed => !_objectPass.StatusBarUpdatesDisabled;
     DialogueBox? IGameplayForegroundPhases.FrameDialogue => _dialogue;
     bool IGameplayForegroundPhases.PresentationAllowed => !_nativeResetRequested;

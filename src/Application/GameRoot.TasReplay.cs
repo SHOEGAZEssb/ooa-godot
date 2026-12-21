@@ -64,6 +64,7 @@ public partial class GameRoot
                 _tasReplay.RecordUpdate(TasState());
                 AdvanceApplicationUpdate();
             }
+            else AdvanceTasDisplayContinuation();
             AdvanceGameplayPreparation();
             _tasCapturePending = capture;
         }
@@ -71,6 +72,15 @@ public partial class GameRoot
         {
             FailTasReplay(exception);
         }
+    }
+
+    internal bool AdvanceTasDisplayContinuation()
+    {
+        // a captured LCD paint can occur while graphics DMA has suspended an
+        // object pass. Resume it without recording a second main update.
+        if (_gameplaySession?.ObjectPassSuspended != true) return false;
+        AdvanceApplicationUpdate();
+        return true;
     }
 
     private void CaptureTasFrame()

@@ -28,7 +28,8 @@ public sealed partial class ValidationRoot
                 $"gfx={_runtimeState.ReadWramByte(0xcc08):x2}, visible={impa.Actor!.Visible}.");
             byte retainedKeys = _runtimeState.ReadField("wGameKeysPressed");
             byte retainedPressed = _runtimeState.ReadField("wGameKeysJustPressed");
-            StepGameplayUpdates(1, Vector2.Left, batched: batched);
+            if (batched) StepGameplayUpdates(1, Vector2.Left, batched: true);
+            else FailIf(!AdvanceTasDisplayContinuation(), "The first recorded graphics-only frame must resume Impa's pending pass.");
             FailIf(!impa.ObjectUpdateSuspended || !_player.NativeCutsceneControlled ||
                 _runtimeState.ReadField("wGameKeysPressed") != retainedKeys || _runtimeState.ReadField("wGameKeysJustPressed") != retainedPressed ||
                 _saveData.ReadWramByte(0xc622) != objectTime || _player.Position != entryPosition ||
@@ -36,13 +37,16 @@ public sealed partial class ValidationRoot
                 impa.FakeOctoroks[0].Visible || !impa.Actor.Visible,
                 "Resuming Impa must install Link's override before yielding for the first fake Octorok.");
             AssertOctorokProjection(new Vector2(0, -128));
-            StepGameplayUpdates(1, Vector2.Zero, batched: batched);
+            if (batched) StepGameplayUpdates(1, Vector2.Zero, batched: true);
+            else FailIf(!AdvanceTasDisplayContinuation(), "The second recorded graphics-only frame must finish the same pass.");
             FailIf(impa.ObjectUpdateSuspended || _saveData.ReadWramByte(0xc622) != objectTime ||
                 _runtimeState.ReadField("wGameKeysPressed") != retainedKeys || _runtimeState.ReadField("wGameKeysJustPressed") != retainedPressed ||
                 _runtimeState.ReadWramByte(0xcc0c) != 0 ||
                 !impa.FakeOctoroks[0].Visible || !impa.FakeOctoroks[1].Visible || !impa.FakeOctoroks[2].Visible,
                 "Shared fake Octorok graphics were loaded repeatedly or advanced the main thread.");
             AssertOctorokProjection(new Vector2(0, -128));
+            FailIf(AdvanceTasDisplayContinuation() || _saveData.ReadWramByte(0xc622) != objectTime,
+                "A recorded graphics-only frame with no pending pass must not tick the main clock.");
             StepGameplayUpdates(2, Vector2.Zero, batched: batched);
             FailIf(_saveData.ReadWramByte(0xc622) != unchecked((byte)(objectTime + 2)) ||
                 impa.Counter != 0x76 || !_transitions.ScrollActive,

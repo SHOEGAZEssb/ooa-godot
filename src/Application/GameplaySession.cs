@@ -159,6 +159,8 @@ internal sealed class GameplaySession : IDisposable
     }
     private void ApplyRequestedWarp(Warp warp)=>Transitions.ApplyWarp(_scene.Player,warp);
 
+    internal bool ObjectPassSuspended => Active && _phases.ObjectUpdateSuspended;
+
     /// <summary>A suspended interaction resumes before the next playtime increment or game-key sample.</summary>
     internal void Advance()
     {
