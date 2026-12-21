@@ -52,6 +52,10 @@ public sealed partial class ValidationRoot
                         (ushort)z != native.Word(0xd00e) || player.NativeInAirForInteraction != (native[0xcc5c] != 0),
                         $"{game}: cross-screen ledge {phase} differs from native Link state12, XY/Z/air: runtime={player.PrecisePosition}/${(ushort)z:x4}/{player.LedgeJumpPhase}, " +
                         $"native=({native.Word(0xd00c) / 256f},{native.Word(0xd00a) / 256f})/${native.Word(0xd00e):x4}/${native[0xd004]:x2}:${native[0xd005]:x2}, scroll=${native[0xcd00]:x2}.");
+                    if (native[0xd004] == 0x12)
+                        foreach (int address in new[] { 0xd020, 0xd021, 0xd022, 0xd023, 0xd030, 0xd031 })
+                            FailIf(rooms.RuntimeState.ReadWramByte(address) != native[address],
+                                $"{game}: ledge {phase} native animation ${address:x4} differs: runtime {rooms.RuntimeState.ReadWramByte(address):x2}, ROM {native[address]:x2}.");
                     FailIf(player.IsAttacking != (native[0xd200] != 0) ||
                         player.IsAttacking && unchecked((byte)player.MeleeItemZ) != native[0xd60f],
                         $"{game}: cross-screen ledge {phase} lost retained sword parent/height.");

@@ -42,10 +42,21 @@ public sealed partial class ValidationRoot
             fixture.Step(1, input, batched: batched);
         FailIf(!session.Transitions.RoomPackTransitionActive,
             $"{save.Game}: fixture did not cross the room pack boundary through ordinary movement.");
+        FailIf(session.Transitions.NativeSelectedRoomId != destination || rooms.CurrentRoom.Id != source,
+            $"{save.Game}: cutscene05 must select the destination before it replaces the source layout.");
+        // ROM cutscene05 retains w1Link, including a noninitial frame counter.
+        // Set a representative live counter to distinguish preservation from reset.
+        int[] animationFields = [0xd020, 0xd021, 0xd022, 0xd023, 0xd030, 0xd031];
+        rooms.RuntimeState.SetWramByte(0xd020, 5);
+        var animation = animationFields.Select(rooms.RuntimeState.ReadWramByte).ToArray();
+        void CheckRetainedAnimation() =>
+            FailIf(!animation.SequenceEqual(animationFields.Select(rooms.RuntimeState.ReadWramByte)),
+                $"{save.Game}: room-pack graphics reload or fade reset Link's retained animation.");
         for (int i = 0; i < 40 && rooms.CurrentRoom.Id != destination; i++)
             fixture.Step(1, input, batched: batched);
         FailIf(rooms.CurrentRoom.Id != destination || session.ObjectPassSuspended,
             $"{save.Game}: destination interactions ran before the loader returned.");
+        CheckRetainedAnimation();
         FailIf(!ages && rooms.RuntimeState.ReadField("wRoomStateModifier") != 2,
             "The staged Horon approach must select the ROM's autumn actor set.");
         fixture.Step(1, input, batched: batched);
@@ -74,6 +85,7 @@ public sealed partial class ValidationRoot
         {
             FailIf(!session.Transitions.RoomPackTransitionActive,
                 $"{save.Game}: room-pack fade released before native main update {visit}.");
+            CheckRetainedAnimation();
             fixture.Step(1, Vector2.Zero, batched: batched);
         }
         FailIf(session.Transitions.RoomPackTransitionActive,

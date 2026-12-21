@@ -4,8 +4,7 @@ public partial class Player
 {
 	internal void StartLedgeHop(LedgeJumpPlan plan)
 	{
-		if (plan.AnimationPhaseDurations.Length != 3 ||
-			plan.Direction == Vector2I.Zero)
+		if (plan.Direction == Vector2I.Zero)
 		{
 			throw new ArgumentException(
 				"Invalid imported ledge-jump plan.",
@@ -20,9 +19,11 @@ public partial class Player
 		_ledgeGravity = plan.Gravity;
 		_ledgeLandSound = plan.LandSound;
 		_ledgeCliffLength = plan.CliffLength;
-		_ledgeAnimationDurations = (int[])plan.AnimationPhaseDurations.Clone();
-		_ledgeAnimationPhase = 0;
-		_ledgeAnimationCounter = _ledgeAnimationDurations[0];
+		var memory = _inventory.RuntimeState;
+		// state12 selects JUMP unless submerged in Ages or Link's turning is held.
+		if (!(memory.Game == OracleGame.Ages && _world.Underwater) &&
+			(memory.ReadField("wLinkGrabState") | memory.ReadField("wLinkTurningDisabled")) == 0)
+			LinkNativeAnimationDatabase.For(AssetRoot).Set(memory, LedgeJumpAnimation);
 		_ledgeDirection = plan.Direction;
 		_ledgeCrossedScreen = false;
 		_ledgeUpdateAccumulator = 0.0;
@@ -412,7 +413,7 @@ public partial class Player
 	private void AdvanceNativeLinkAnimation() =>
 		LinkNativeAnimationDatabase.For(AssetRoot).Animate(_inventory.RuntimeState);
 
-	private void ClearTopDownAirState()
+	private void ClearTopDownAirState(bool resetAnimation = true)
 	{
 		ClearScriptedFall();
 		_topDownAirIgnoresWalls = false;
@@ -429,7 +430,7 @@ public partial class Player
 		_topDownMovementVelocityCounter = _topDownMovementVelocityInterval = 0;
 		_topDownAirborne = false;
 		_airborneLinkAnimationMode = AirborneLinkAnimationMode.None;
-		ResetLinkWalkAnimation();
+		if (resetAnimation) ResetLinkWalkAnimation();
 		_topDownJumpSoundPending = false;
 		_minecartJumpControlled = false;
 		_minecartRideControlled = false;
@@ -516,25 +517,8 @@ public partial class Player
 		_world.PlaySound(landSound);
 	}
 
-	private void AdvanceLedgeAnimation()
-	{
-		if (IsAttacking)
-		{
-			AdvanceLinkWalkAnimation();
-			return;
-		}
-		if (_ledgeAnimationPhase >= _ledgeAnimationDurations.Length)
-			return;
-		_ledgeAnimationCounter--;
-		if (_ledgeAnimationCounter > 0)
-			return;
-
-		_ledgeAnimationPhase++;
-		_ledgeAnimationCounter =
-			_ledgeAnimationPhase < _ledgeAnimationDurations.Length
-				? _ledgeAnimationDurations[_ledgeAnimationPhase]
-				: int.MaxValue;
-	}
+	private void AdvanceLedgeAnimation() =>
+		LinkNativeAnimationDatabase.For(AssetRoot).Animate(_inventory.RuntimeState);
 
 	private void SetLedgeGroundPosition()
 	{
@@ -555,9 +539,6 @@ public partial class Player
 		_ledgeGravity = 0;
 		_ledgeLandSound = 0;
 		_ledgeCliffLength = 0;
-		_ledgeAnimationPhase = 0;
-		_ledgeAnimationCounter = 0;
-		_ledgeAnimationDurations = [];
 		_ledgeDirection = Vector2I.Zero;
 		_ledgeJumpState = LedgeJumpState.None;
 		_ledgeCrossedScreen = false;

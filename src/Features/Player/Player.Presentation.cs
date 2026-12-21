@@ -271,7 +271,7 @@ public partial class Player
 					NormalSpriteOrigin + new Vector2(0, _ledgeZFixed >> 8),
 					new Vector2(16, 16)),
 				new Rect2(
-					_ledgeAnimationPhase * 16,
+					LedgeAnimationPhase * 16,
 					(int)_facing * 16,
 					16,
 					16));

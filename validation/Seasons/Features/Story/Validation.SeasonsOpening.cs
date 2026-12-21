@@ -171,6 +171,11 @@ public sealed partial class ValidationRoot
                             FailIf(!session.Transitions.IsTransitioning ||
                                 !session.Save.HasGlobalFlag(SeasonsGlobalFlag.SeasonAlwaysSpring),
                                 "Din's $83 warp must set permanent spring and keep the forest loaded under the source fade.");
+                            var pose = SomariaPrivate<ObjectSpriteFrame?>(session.Link, "_cutsceneSpriteFrame");
+                            FailIf(!pose.HasValue || session.Link.FacingVector != Vector2I.Down ||
+                                session.Memory.ReadWramByte(0xd030) != 0x09 ||
+                                session.Memory.ReadWramByte(0xd031) != 0x22,
+                                "The forest fade must keep drawing the native sleeping Link pose, not the standing fallback.");
                             forestFadeUpdates++;
                             sawForestFade = true;
                         }

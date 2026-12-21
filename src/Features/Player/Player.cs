@@ -190,9 +190,8 @@ public partial class Player : Node2D
 	private int _ledgeGravity;
 	private int _ledgeLandSound;
 	private int _ledgeCliffLength;
-	private int _ledgeAnimationPhase;
-	private int _ledgeAnimationCounter;
-	private int[] _ledgeAnimationDurations = [];
+	// LINK_ANIM_MODE_JUMP for the ledge state $12.
+	private const int LedgeJumpAnimation = 0x18;
 	private Vector2I _ledgeDirection;
 	private LedgeJumpState _ledgeJumpState;
 	private bool _ledgeCrossedScreen;
@@ -648,7 +647,10 @@ public partial class Player : Node2D
 	internal int LedgeCliffLength => _ledgeCliffLength;
 	internal bool CanStartTerrainJump => !GrabStateActive;
 	internal bool CanTurnForTerrainJump => !IsUsingItem;
-	internal int LedgeAnimationPhase => _ledgeAnimationPhase;
+	internal int LedgeAnimationPhase =>
+		_ledgeJumpState != LedgeJumpState.None && _inventory.RuntimeState.ReadWramByte(0xd030) == LedgeJumpAnimation
+			? LinkNativeAnimationDatabase.For(AssetRoot).FrameIndex(_inventory.RuntimeState, LedgeJumpAnimation, 4)
+			: 0;
 	internal bool SideScrollAirborne => _sideScrollAirborne;
 	internal bool SideScrollClimbing
 	{
@@ -935,7 +937,8 @@ public partial class Player : Node2D
 		bool preserveShield = false,
 		bool preserveLedgeJump = false,
 		bool preserveTopDownSwimming = false,
-		bool preserveSideScrollSwimming = false)
+		bool preserveSideScrollSwimming = false,
+		bool preserveNativeAnimation = false)
 	{
 		_nativeInitializationPending=false;
 		CancelCreditsLink();
@@ -1025,7 +1028,7 @@ public partial class Player : Node2D
 		{
 			ClearSideScrollState(position);
 		}
-		ClearTopDownAirState();
+		ClearTopDownAirState(resetAnimation: !preserveNativeAnimation);
 		if (!preserveTopDownSwimming)
 			ClearTopDownSwimmingState();
 		if (!preserveTopDownSwimming && !preserveSideScrollSwimming && !preserveLedgeJump)
@@ -1340,9 +1343,9 @@ public partial class Player : Node2D
 		QueueRedraw();
 	}
 
-	public void FinishRoomWarpTransition(Vector2 position, bool resetMovementAngle = false)
+	public void FinishRoomWarpTransition(Vector2 position, bool resetMovementAngle = false, bool preserveNativeAnimation = false)
 	{
-		WarpTo(position);
+		WarpTo(position, preserveNativeAnimation: preserveNativeAnimation);
 		// clearScreenVariablesAndWramBank1 clears angle. Standing arrivals set only direction.
 		if (resetMovementAngle)
 		{

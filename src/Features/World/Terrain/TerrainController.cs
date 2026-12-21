@@ -133,8 +133,7 @@ public sealed class TerrainController
             _ledges.TransitionSpeedZ,
             _ledges.Gravity,
             _ledges.JumpSound,
-            _ledges.LandSound,
-            _ledges.AnimationPhaseDurations);
+            _ledges.LandSound);
 
         player.StartLedgeHop(plan);
         return true;
@@ -294,8 +293,7 @@ internal readonly record struct LedgeJumpPlan(
     int TransitionSpeedZ,
     int Gravity,
     int JumpSound,
-    int LandSound,
-    int[] AnimationPhaseDurations);
+    int LandSound);
 
 internal readonly record struct LedgeLandingScan(
     int CliffLength,

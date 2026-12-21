@@ -1356,8 +1356,8 @@ public class RoomTransitionController : IDisposable
 		}
 		else if (_roomPackArrival is { } arrival)
 		{
-			// cutscene05 calls func_4493 before initializeRoom.
-			_player.WarpTo(arrival);
+			// cutscene05 calls func_4493 without replacing Link's object or animation.
+			_player.WarpTo(arrival, preserveNativeAnimation: true);
 			DeactivateWarpAtPlayerPosition(_player);
 		}
 		else
@@ -1510,7 +1510,8 @@ public class RoomTransitionController : IDisposable
 			_roomPackArrival is not null ? _player.PrecisePosition : _player.Position,
 			resetMovementAngle: !ExtendedSequenceActive && !_destinationWalk && _roomPackArrival is null &&
 				(_pendingWarp.DestinationTransition is WarpDestinationTransition.Basic or WarpDestinationTransition.Fall ||
-				 _player.World.SideScrolling && _pendingWarp.DestinationTransition == WarpDestinationTransition.SetRespawn));
+				 _player.World.SideScrolling && _pendingWarp.DestinationTransition == WarpDestinationTransition.SetRespawn),
+			preserveNativeAnimation: _roomPackArrival is not null);
 		if (_warps.HandlerFor(_pendingWarp.DestinationTransition) is not (WarpTransitionHandler.SetRespawn or WarpTransitionHandler.Shifted))
 			_deathRespawnPoints.RecordWarpDestination(_pendingWarp.DestinationTransition);
 		OnWarpFinished();

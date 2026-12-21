@@ -74,8 +74,7 @@ public sealed partial class ValidationRoot
                 -0x100,
                 gravity,
                 SoundId.SndJump,
-                SoundId.SndLand,
-                [9, 9, 6]));
+                SoundId.SndLand));
             _player._PhysicsProcess(1.0 / 60.0);
         }
 

@@ -101,8 +101,16 @@ internal sealed partial class SeasonsOpeningEvent
     {
         session.Save.SetGlobalFlag(SeasonsGlobalFlag.SeasonAlwaysSpring);
         session.Transitions.RequestNativeFadeOutWarp(session.OpeningData.ForestExit(session.Rooms.ActiveGroup, session.RoomId));
-        if (NativeLink.Active) NativeLink.End();
+        // cutscene03 retains the outgoing Link object and its sleeping pose
+        // through the source fade; loading the destination retires it.
+        if (NativeLink.Active) session.Transitions.WarpDestinationLoading += RetireForestLink;
         Phase = SeasonsOpeningPhase.Troupe;
+    }
+
+    private void RetireForestLink()
+    {
+        session.Transitions.WarpDestinationLoading -= RetireForestLink;
+        NativeLink.End();
     }
 
     private void BeginAftermath()
