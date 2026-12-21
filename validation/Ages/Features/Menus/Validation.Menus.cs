@@ -903,10 +903,11 @@ public sealed partial class ValidationRoot
 
         int titleCalls = random.Calls;
         intro.AdvanceOneOriginalUpdate();
+        FailIf(titleScreen.TitleBlinkVisible,
+            "PRESS START became visible before the first title-idle update reached VBlank.");
         intro.AdvanceOneOriginalUpdate();
-        FailIf(
-            random.Calls != titleCalls + 2,
-            "The title did not consume exactly one shared RNG call per original update.");
+        FailIf(!titleScreen.TitleBlinkVisible || random.Calls != titleCalls + 2,
+            "The title did not publish the pending prompt and consume one RNG call per ROM update.");
 
         intro.AdvanceOneOriginalUpdate(startPressed: true);
         FailIf(
@@ -914,8 +915,15 @@ public sealed partial class ValidationRoot
             sounds[^2] != SoundId.SndSelectItem ||
             sounds[^1] != SoundId.SndCtrlFastFadeOut,
             "Title Start did not request SND_SELECTITEM then SNDCTRL_FAST_FADEOUT.");
+        FailIf(titleScreen.WhiteFadeOffset != 0,
+            "Title Start displayed the fade palette before VBlank.");
         for (int update = 0; update < 31; update++)
+        {
             intro.AdvanceOneOriginalUpdate();
+            if (update == 0)
+                FailIf(titleScreen.WhiteFadeOffset != 1,
+                    "The first title fade palette did not reach the LCD on VBlank.");
+        }
         FailIf(
             handedOffMenu is not null,
             "Title Start ended its fade before 32 updates.");

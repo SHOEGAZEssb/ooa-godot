@@ -46,7 +46,7 @@ public sealed partial class ValidationRoot
                             FailIf(intro.Counter != rom.Word(0xcbb3),
                                 $"Frontend {intro.Stage}: counter {intro.Counter} != ROM ${rom.Word(0xcbb3):x4}.");
                         if (rom[0xc4ab] is 1 or 2 or 9 or 10)
-                            FailIf(root._mainMenuScreen!.WhiteFadeOffset != rom[0xc2ff],
+                            FailIf(root._frontendIntroScreen!.WhiteFadeOffset != rom[0xc2ff],
                                 "Frontend active fade differs from native $c2ff offset.");
                         if (stage == 2)
                             FailIf(rom[0xcbb5] != intro.Stage switch

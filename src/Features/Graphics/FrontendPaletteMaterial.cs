@@ -13,11 +13,10 @@ internal static class FrontendPaletteMaterial
             uniform float fade_offset = 0.0;
             uniform int gba_components[32];
             void fragment() {
-                vec4 pixel = texture(TEXTURE, UV) * COLOR;
-                // Restore compatibility canvas transfer before quantizing the
-                // source RGB5 components. Brightening follows the fade, as in
-                // loadGraphics.s:refreshDirtyPalettes/@gbaBrightenPalette.
-                ivec3 component = ivec3(min(floor(sqrt(pixel.rgb) * 31.0 + 0.5)
+                // Godot already multiplies the canvas color by the texture.
+                // Quantize once so rectangles and textures use the same palette.
+                vec4 pixel = COLOR;
+                ivec3 component = ivec3(min(floor(pixel.rgb * 31.0 + 0.5)
                     + vec3(fade_offset), vec3(31.0)));
                 vec3 bright = vec3(ivec3(gba_components[component.r],
                     gba_components[component.g], gba_components[component.b]));
