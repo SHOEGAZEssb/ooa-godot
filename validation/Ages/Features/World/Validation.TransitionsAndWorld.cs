@@ -734,6 +734,18 @@ public sealed partial class ValidationRoot
             "initializeVramMaps tile $00/attribute $80 did not repeat " +
             "GFXH_HUD tile 0's solid shade 2 through PALH_0f BG palette 0.");
 
+        // The native first object pass queues Ralph's cold graphics header
+        // before screenTransitionState1 starts counting its blank updates.
+        var session = _gameplaySession!;
+        byte playtime = session.Rooms.SaveData.ReadField("wPlaytimeCounter");
+        Vector2 position = _player.PrecisePosition;
+        FailIf(!session.ObjectPassSuspended,
+            "The cold arrival graphics must suspend the first object pass.");
+        app.Step(1, Vector2.Zero);
+        FailIf(session.ObjectPassSuspended || session.Rooms.SaveData.ReadField("wPlaytimeCounter") != playtime ||
+            _player.PrecisePosition != position || _scene.RoomLoadReveal.LoadedColumns != 0,
+            "Resuming the arrival graphics must not advance Link, playtime or the reveal.");
+
         app.Step(RoomTransitionController.RoomLoadRevealInitializationFrames,Vector2.Zero);
         FailIf(
             _scene.RoomLoadReveal.LoadedColumns != 0 ||
