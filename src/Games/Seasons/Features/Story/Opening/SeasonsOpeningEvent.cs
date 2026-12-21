@@ -79,8 +79,9 @@ internal sealed partial class SeasonsOpeningEvent
     private Color[,]? _basePalette;
     private int _paletteFrame;
     private bool _restartAfterTemple;
+    private bool _initializingAftermath;
     private int CutsceneIndex => session.Memory.ReadWramByte(NativeCutsceneRequest.IndexAddress);
-    internal bool SkipObjects => Phase == SeasonsOpeningPhase.Dance && State is 2 or 3;
+    internal bool SkipObjects => _initializingAftermath || Phase == SeasonsOpeningPhase.Dance && State is 2 or 3;
 
     internal void SelectCutscene(int index)
     {
@@ -142,8 +143,11 @@ internal sealed partial class SeasonsOpeningEvent
     }
     internal void AdvanceFrame()
     {
-        if (_restartAfterTemple)
+        _initializingAftermath = _restartAfterTemple;
+        if (_initializingAftermath)
         {
+            // initializeGame and loadingRoom install the aftermath on a
+            // main-thread update that does not dispatch the new actor slots.
             _restartAfterTemple = false;
             BeginAftermath();
             return;

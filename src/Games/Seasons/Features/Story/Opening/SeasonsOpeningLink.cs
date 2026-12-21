@@ -152,7 +152,11 @@ internal sealed class SeasonsOpeningLink(SeasonsGameplaySession session)
                 session.Signal(0, 2); _state++; _direction = 3; SetAnimation(0); break;
             case 3:
                 if (session.Signal(0) != 3) return;
-                End(); session.FinishOpening(); break;
+                End();
+                // linkCutscene2@substate3 switches back through Link's initialization pass.
+                Link.RequestNativeLinkInitialization();
+                session.FinishOpening();
+                break;
         }
     }
 }

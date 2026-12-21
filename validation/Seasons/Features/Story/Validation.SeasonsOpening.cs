@@ -382,7 +382,16 @@ public sealed partial class ValidationRoot
                     "Seasons cutscene timing, flags, playtime or shared RNG changed when four original updates shared one host frame.");
                 if (!batched) await CaptureSeasonsOpeningScreen("complete",root.GetViewport());
                 Vector2 after = session.Link.PrecisePosition;
-                application.Step(3, Vector2.Right);
+                if (!batched)
+                {
+                    // linkCutscene2 installs the ordinary Link object first;
+                    // its next update initializes before held movement is used.
+                    application.Step(1, Vector2.Right);
+                    FailIf(session.Link.PrecisePosition != after,
+                        "Held input moved Link during the native return initialization update.");
+                    application.Step(2, Vector2.Right);
+                }
+                else application.Step(3, Vector2.Right);
                 FailIf(session.Link.PrecisePosition.X <= after.X || root.FileSlotExists(0, OracleGame.Ages), "After the intro, normal input must move Link without writing an Ages slot.");
                 FailIf(session.Entities.FrameCounter != session.Memory.ReadWramByte(0xcc00) ||
                     !ReferenceEquals(session.Rooms.CurrentRoom, session.Entities.ActiveRoom) ||
