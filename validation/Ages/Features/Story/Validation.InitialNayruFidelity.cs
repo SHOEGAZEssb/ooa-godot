@@ -59,6 +59,8 @@ public sealed partial class ValidationRoot
             // host frame ends; inspect the current event-owned screen.
             NayruSingingScreen singing = (NayruSingingScreen)typeof(NayruIntroEvent)
                 .GetField("_nayruSingingScreen", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(intro)!;
+            FailIf(singing.WhiteFadeOffset != 2,
+                "The illustrated Nayru screen discarded the final uploaded +$02 palette on fade underflow.");
             int scroll = 0;
             for (int update = 0; update < 8; update++)
             {
@@ -77,7 +79,10 @@ public sealed partial class ValidationRoot
                 "Nayru singing updated room actors/effects or consumed world RNG while updateAllObjects was skipped.");
             StepGameplayUpdates(1, Vector2.Zero, ["attack"], ["attack"]);
             FailIf(intro.CurrentStage != 11, "Nayru singing rejected a new A press below $00f0 remaining.");
-            StepGameplayUpdates(11, Vector2.Zero, batched: batched);
+            StepGameplayUpdates(1, Vector2.Zero);
+            FailIf(singing.WhiteFadeOffset != 3,
+                "The outgoing fade did not start a new +$03 palette from the unfaded colors.");
+            StepGameplayUpdates(10, Vector2.Zero, batched: batched);
             FailIf(intro.CurrentStage != 12 || !_hud.Visible,
                 "Skipping Nayru's song failed to restore the scene after its outgoing fade.");
             intro.Cancel();

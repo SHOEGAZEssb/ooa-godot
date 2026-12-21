@@ -5,12 +5,16 @@ namespace Oracles;
 /// <summary>Renders GFXH_NAYRU_SINGING_CUTSCENE and bank3f.oamData_7249.</summary>
 public partial class NayruSingingScreen : Control
 {
+    private const int WhiteFadeStartOffset = 0x20;
+    private const int FastWhiteFadeSpeed = 3;
+    private readonly ShaderMaterial _paletteMaterial;
     private readonly Texture2D _background;
     private readonly Image _sprites;
     private readonly NayruIntroEventDatabase _database;
     private int _scrollX;
 
     public int ScrollX => _scrollX;
+    internal int WhiteFadeOffset { get; private set; }
     internal Texture2D Background => _background;
 
     public NayruSingingScreen(NayruIntroEventDatabase database)
@@ -20,6 +24,10 @@ public partial class NayruSingingScreen : Control
         Size = new Vector2(OracleRoomData.ViewportWidth, OracleRoomData.ViewportHeight);
         MouseFilter = MouseFilterEnum.Ignore;
         ZIndex = ScreenDrawPriority.StoryScreenZIndex;
+        // PALH_95 uses the same GBA-mode palette upload as the title and file select.
+        _paletteMaterial = FrontendPaletteMaterial.Create();
+        Material = _paletteMaterial;
+        SetWhiteFade(0, fadeIn: true);
         _background = BuildBackground(database.SingingBackgroundPalettes);
         _sprites = OracleGraphicsCache.LoadImage(
             AgesGameContent.AssetRoot + "cutscenes/spr_nayru_singing_cutscene.png");
@@ -29,6 +37,18 @@ public partial class NayruSingingScreen : Control
     {
         _scrollX = Math.Clamp(scrollX, 0, 40);
         QueueRedraw();
+    }
+
+    internal void SetWhiteFade(int elapsedUpdates, bool fadeIn)
+    {
+        int delta = elapsedUpdates * FastWhiteFadeSpeed;
+        // the subtract borrows on the final update without uploading a new
+        // palette; PALH_95 therefore stays at +$02 until the next fade.
+        int offset = fadeIn
+            ? Math.Max(WhiteFadeStartOffset % FastWhiteFadeSpeed, WhiteFadeStartOffset - delta)
+            : delta;
+        WhiteFadeOffset = Math.Min(WhiteFadeStartOffset - 1, offset);
+        _paletteMaterial.SetShaderParameter("fade_offset", WhiteFadeOffset);
     }
 
     public override void _Draw()
