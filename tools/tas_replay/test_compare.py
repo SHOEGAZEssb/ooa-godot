@@ -40,6 +40,8 @@ class CompareTest(unittest.TestCase):
         status, report = self.read_report()
         self.assertEqual(status, 0)
         self.assertIsNone(report["first_divergence"])
+        self.assertIsNone(report["first_rgb5_divergence"])
+        self.assertFalse((self.root / "report/rgb5-comparison.png").exists())
         self.assertEqual(report["exact_pixel_frames"], 2)
 
     def test_pixel_difference_and_later_lcd_gap(self):
@@ -90,6 +92,11 @@ class CompareTest(unittest.TestCase):
         report = json.loads((report_path / "report.json").read_text())
         self.assertEqual(report["first_divergence"]["frame"], 0)
         self.assertIsNone(report["capcom_display"]["first_rgb5_difference"])
+        rgb5 = report["first_rgb5_divergence"]
+        self.assertEqual(rgb5["frame"], 2)
+        self.assertEqual(rgb5["different_pixels"], FRAME_BYTES // 3)
+        self.assertEqual(rgb5["pixel_bounds"], [0, 0, 159, 143])
+        self.assertTrue((report_path / "rgb5-comparison.png").is_file())
 
     def test_length_mismatch(self):
         self.write("native", [self.black, self.black])

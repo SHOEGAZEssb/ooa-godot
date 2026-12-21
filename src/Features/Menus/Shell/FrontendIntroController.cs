@@ -27,6 +27,7 @@ internal sealed class FrontendIntroController
     private int _fadeDuration;
     private int _fadeDivisor;
     private bool _fadeToWhite;
+    private bool _latchFadeOnVBlank;
     private int _restartStep;
     private int _groundStepCounter;
     private int _spritePaletteCounter;
@@ -63,7 +64,9 @@ internal sealed class FrontendIntroController
     internal int HorseFaceBottomBarY { get; private set; }
     internal int HorseFaceSparkleClock { get; private set; }
     internal bool HorseFaceSparkleVisible { get; private set; }
-    internal int BlackBarPixels { get; private set; }
+    private (int TopLastY, int BottomY) _pendingHorseBars;
+    internal int HorseTopBarRows { get; private set; }
+    internal int HorseBottomBarY { get; private set; } = 144;
     internal int HorseSpritePalette { get; private set; }
     internal int HorseAnimationClock { get; private set; }
     internal int HorseFrontY => _horseFrontYFixed >> 8;
@@ -154,8 +157,8 @@ internal sealed class FrontendIntroController
         if (!IsActive)
             return;
 
-        // The Capcom update calculates the new fade palette in WRAM. The LCD
-        // still displays the previously uploaded palette until VBlank.
+        // The palette thread calculates fade colors in WRAM. The next
+        // VBlank uploads them to the LCD before the game logic updates.
         if (_screen.DisplayedWhiteFadeOffset != _screen.WhiteFadeOffset)
             _screen.PublishWhiteFade();
 
@@ -211,14 +214,14 @@ internal sealed class FrontendIntroController
                 ShowIntro();
                 _screen.Scene = FrontendIntroScene.Capcom;
                 Counter = _data.Timing("capcom-hold");
-                BeginFade(toWhite: false);
+                BeginFade(toWhite: false, latchOnVBlank: true);
                 State = 1;
                 break;
             case 1:
                 AdvanceFade();
                 if (--Counter != 0)
                     break;
-                BeginFade(toWhite: true);
+                BeginFade(toWhite: true, latchOnVBlank: true);
                 State = 2;
                 break;
             case 2:
@@ -251,7 +254,7 @@ internal sealed class FrontendIntroController
                 FrameCounter = 0;
                 HorseAnimationClock = 0;
                 Counter = _data.Timing("horse-sunset");
-                BlackBarPixels = 0;
+                BeginHorseLetterbox();
                 HorseScrollY = 0;
                 HorseGroundScrollX = 0;
                 HorseCloudScrollX = 0;
@@ -260,13 +263,11 @@ internal sealed class FrontendIntroController
                 _horseBirdXFixed = 0xc800;
                 HorseBirdAnimationClock = 0;
                 _playSound(SoundId.MusIntro1);
-                BeginFade(
-                    toWhite: false,
-                    _data.Timing("horse-fade-divisor"));
+                BeginHorseFade();
                 State = 1;
                 break;
             case 1:
-                BlackBarPixels = Math.Min(24, BlackBarPixels + 2);
+                AdvanceHorseLetterbox();
                 AdvanceFade();
                 if (--Counter != 0)
                     break;
@@ -314,7 +315,7 @@ internal sealed class FrontendIntroController
                 HorseFaceBottomBarY = initialFaceBars.B;
                 HorseFaceSparkleClock = 0;
                 HorseFaceSparkleVisible = false;
-                BlackBarPixels = 0;
+                ClearHorseLetterbox();
                 State = 5;
                 break;
             case 5:
@@ -377,6 +378,31 @@ internal sealed class FrontendIntroController
         }
     }
 
+    private void BeginHorseLetterbox()
+    {
+        ClearHorseLetterbox();
+        var initial = _data.Sequence("horse-opening-bars")[0];
+        _pendingHorseBars = (initial.A, initial.B);
+    }
+
+    private void AdvanceHorseLetterbox()
+    {
+        // The LCD uses the previously published scanline/window values while intro
+        // logic moves the shadow registers two lines inward for the next update.
+        HorseTopBarRows = _pendingHorseBars.TopLastY + 1;
+        HorseBottomBarY = _pendingHorseBars.BottomY;
+        var limit = _data.Sequence("horse-opening-bars")[1];
+        _pendingHorseBars = (
+            Math.Min(limit.A, _pendingHorseBars.TopLastY + 2),
+            Math.Max(limit.B, _pendingHorseBars.BottomY - 2));
+    }
+
+    private void ClearHorseLetterbox()
+    {
+        HorseTopBarRows = 0;
+        HorseBottomBarY = 144;
+    }
+
     private void RunSeasonsHorse()
     {
         switch (State)
@@ -386,21 +412,21 @@ internal sealed class FrontendIntroController
                 FrameCounter = 0;
                 HorseAnimationClock = 0;
                 Rider = new SeasonsIntroRider();
-                BlackBarPixels = 0;
+                BeginHorseLetterbox();
                 _bobCounter = 0x22;
                 _bobHigh = true;
                 Counter = _data.Timing("horse-riding");
                 _playSound(SoundId.MusIntro1);
-                BeginFade(false, _data.Timing("horse-fade-divisor"));
+                BeginHorseFade();
                 State = 1;
                 return;
             case 1:
                 Rider!.Update();
-                BlackBarPixels = Math.Min(24, BlackBarPixels + 2);
+                AdvanceHorseLetterbox();
                 AdvanceFade();
                 if (--Counter != 0) return;
                 _screen.Scene = FrontendIntroScene.HorseBobbing;
-                BlackBarPixels = 0;
+                ClearHorseLetterbox();
                 HorseScrollY = 0xf0;
                 RidingScrollX = 0;
                 SetWhiteFade(0);
@@ -1087,16 +1113,20 @@ internal sealed class FrontendIntroController
         }
     }
 
-    private void BeginFade(bool toWhite, int divisor = 1)
+    private void BeginHorseFade() =>
+        BeginFade(toWhite: false, _data.Timing("horse-fade-divisor"), latchOnVBlank: true);
+
+    private void BeginFade(bool toWhite, int divisor = 1, bool latchOnVBlank = false)
     {
         _fadeToWhite = toWhite;
+        _latchFadeOnVBlank = latchOnVBlank;
         _fadeUpdate = 0;
         _fadeDivisor = divisor;
         // delay counter starts at 1, then refills with the divisor. Fade-out
         // stops at offset $20; fade-in stops on underflow after offset $00.
         _fadeDuration = (_data.Timing("palette-fade") - (toWhite ? 1 : 0)) * divisor + 1;
         // the palette thread runs later in this same main-loop update.
-        SetWhiteFade(toWhite ? 1.0f / 32.0f : 31.0f / 32.0f);
+        SetWhiteFade(toWhite ? 1.0f / 32.0f : 31.0f / 32.0f, publish: !latchOnVBlank);
     }
 
     private bool AdvanceFade()
@@ -1105,16 +1135,17 @@ internal sealed class FrontendIntroController
             return true;
         _fadeUpdate = Math.Min(_fadeDuration, _fadeUpdate + 1);
         int step = _fadeUpdate / _fadeDivisor + 1;
-        SetWhiteFade((_fadeToWhite ? step : Math.Max(0, 32 - step)) / 32.0f);
+        SetWhiteFade((_fadeToWhite ? step : Math.Max(0, 32 - step)) / 32.0f,
+            publish: !_latchFadeOnVBlank);
         if (_fadeUpdate != _fadeDuration)
             return false;
         _fadeDuration = 0;
         return true;
     }
 
-    private void SetWhiteFade(float progress)
+    private void SetWhiteFade(float progress, bool publish = true)
     {
-        _screen.SetWhiteFade(progress, publish: Stage != FrontendIntroStage.Capcom);
+        _screen.SetWhiteFade(progress, publish);
         _titleScreen.SetWhiteFade(progress);
     }
 

@@ -46,6 +46,13 @@ internal sealed partial class NativeRomAssets
             Step("cloud-position", i, _rom[p], _rom[p + 1], "object_code/common/interactions/titlescreenClouds.s:@positions");
 
         int registers = _symbols["gfxRegisterStates"];
+        int openingHorse = registers + (_ages ? 0x17 : 0x08) * 12;
+        const string barsIn = "introCinematic_moveBlackBarsIn";
+        int moveBars = _symbols[barsIn];
+        // wGfxRegs1.LYC marks the last top scanline; wGfxRegs2.WINY starts the bottom window.
+        Step("horse-opening-bars", 0, _rom[openingHorse + 5], _rom[openingHorse + 9],
+            "code/bank0.s:gfxRegisterStates");
+        Step("horse-opening-bars", 1, _rom[moveBars + 7], _rom[moveBars + 19], bank + barsIn);
         if (_ages)
         {
             const string bars = "introCinematic_moveBlackBarsOut";

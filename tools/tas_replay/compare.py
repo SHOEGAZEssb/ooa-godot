@@ -57,6 +57,16 @@ def png(path, pixels, width=WIDTH, height=HEIGHT):
                      + chunk(b"IDAT", zlib.compress(data)) + chunk(b"IEND", b""))
 
 
+def write_comparison(out, original, clone, diff, prefix=""):
+    png(out / f"{prefix}original.png", original)
+    png(out / f"{prefix}clone.png", clone)
+    png(out / f"{prefix}difference.png", diff)
+    stride = WIDTH * 3
+    panes = b"".join(original[i:i+stride] + clone[i:i+stride] + diff[i:i+stride]
+                     for i in range(0, FRAME_BYTES, stride))
+    png(out / f"{prefix}comparison.png", panes, width=WIDTH * 3)
+
+
 def logical_comparison(original_dir, clone_dir):
     result = {"native_updates": 0, "clone_updates": 0, "capcom_updates_compared": 0,
               "first_input_difference": None, "first_capcom_logic_difference": None}
@@ -83,7 +93,7 @@ def logical_comparison(original_dir, clone_dir):
 def compare(original_dir, clone_dir, out, clock="video", verify_capcom=False):
     out.mkdir(parents=True, exist_ok=False)
     results = {"clock": clock, "compared_frames": 0, "native_frames": 0, "clone_frames": 0,
-               "first_divergence": None, "first_lcd_gap": None,
+               "first_divergence": None, "first_rgb5_divergence": None, "first_lcd_gap": None,
                "first_input_divergence": None, "first_input_projection_loss": None,
                "first_unpolled_lcd_off_frame": None, "lcd_off_frames": 0,
                "unpolled_frames": 0, "clone_held_frames": 0, "exact_pixel_frames": 0,
@@ -150,11 +160,26 @@ def compare(original_dir, clone_dir, out, clock="video", verify_capcom=False):
             capcom = results["capcom_display"]
             if a.get("intro_stage") != 1 and capcom["compared_frames"] > 0:
                 capcom["exited"] = True
-            if a.get("intro_stage") == 1 and a.get("lcdc", 0x80) & 0x80 and not capcom["exited"]:
+            in_capcom = (a.get("intro_stage") == 1 and a.get("lcdc", 0x80) & 0x80
+                         and not capcom["exited"])
+            if in_capcom:
                 capcom["compared_frames"] += 1
                 capcom["observed_fade_out"] |= a.get("intro_state") == 2
-                if capcom["first_rgb5_difference"] is None and original.translate(RGB5) != port.translate(RGB5):
-                    capcom["first_rgb5_difference"] = {"frame": index, "native": a, "clone": b}
+            need_rgb5 = (results["first_rgb5_divergence"] is None
+                         or (in_capcom and capcom["first_rgb5_difference"] is None))
+            if need_rgb5 and original != port:
+                native_rgb5, clone_rgb5 = original.translate(RGB5), port.translate(RGB5)
+                if native_rgb5 != clone_rgb5:
+                    if in_capcom and capcom["first_rgb5_difference"] is None:
+                        capcom["first_rgb5_difference"] = {"frame": index, "native": a, "clone": b}
+                    if results["first_rgb5_divergence"] is None:
+                        count, box, diff = pixel_metrics(native_rgb5, clone_rgb5)
+                        results["first_rgb5_divergence"] = {
+                            "frame": index, "different_pixels": count, "pixel_bounds": box,
+                            "native": a, "clone": b}
+                        # Scale the five-bit channel difference for the PNG's eight-bit display.
+                        visible_diff = bytes((value * 255 + 15) // 31 for value in diff)
+                        write_comparison(out, original, port, visible_diff, prefix="rgb5-")
             if results["first_divergence"] is not None:
                 continue
             if input_equal and original == port:
@@ -163,13 +188,7 @@ def compare(original_dir, clone_dir, out, clock="video", verify_capcom=False):
             results["first_divergence"] = {
                 "frame": index, "kind": "pixels" if input_equal else "input",
                 "different_pixels": count, "pixel_bounds": box, "native": a, "clone": b}
-            png(out / "original.png", original)
-            png(out / "clone.png", port)
-            png(out / "difference.png", diff)
-            stride = WIDTH * 3
-            panes = b"".join(original[i:i+stride] + port[i:i+stride] + diff[i:i+stride]
-                            for i in range(0, FRAME_BYTES, stride))
-            png(out / "comparison.png", panes, width=WIDTH * 3)
+            write_comparison(out, original, port, diff)
         if native.read(1) or clone.read(1):
             raise ValueError("RGB capture contains data not represented in its frame trace")
     if results["compared_frames"] == 0:

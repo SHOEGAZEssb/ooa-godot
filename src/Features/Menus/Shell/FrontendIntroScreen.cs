@@ -250,10 +250,10 @@ internal partial class FrontendIntroScreen : Node2D
     private void DrawLetterbox()
     {
         if (_controller is null) return;
-        int top = _controller.BlackBarPixels;
-        int bottom = top;
+        int top = _controller.HorseTopBarRows;
+        int bottomY = _controller.HorseBottomBarY;
         if (top > 0) _letterbox.DrawRect(new Rect2(0, 0, 160, top), Colors.Black);
-        if (bottom > 0) _letterbox.DrawRect(new Rect2(0, 144 - bottom, 160, bottom), Colors.Black);
+        if (bottomY < 144) _letterbox.DrawRect(new Rect2(0, bottomY, 160, 144 - bottomY), Colors.Black);
     }
 
     internal void RedrawFrame()

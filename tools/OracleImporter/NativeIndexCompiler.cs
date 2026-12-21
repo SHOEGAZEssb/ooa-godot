@@ -215,6 +215,7 @@ internal static partial class NativeIndexCompiler
                 "linkCutscene_zOscillation1", "initWaveScrollValues_body@sineWave",
                 "introCinematic_preTitlescreen_titleSizeData", "interactionCoded3@birdPositionsAndAppearanceDelays",
                 "interactionCoded2@positions", "intro_capcomScreen@state0", "introCinematic_ridingHorse_state0",
+                "introCinematic_moveBlackBarsIn",
                 "introCinematic_ridingHorse_state7", "introCinematic_ridingHorse_state8",
                 "introCinematic_inTemple_state4", "introCinematic_preTitlescreen_state0",
                 "introCinematic_preTitlescreen_state1",

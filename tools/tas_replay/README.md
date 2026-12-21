@@ -40,6 +40,9 @@ the clone's replay file slots are in-memory.
 - `diff/report.json` includes the first mismatch, LCD-off and unpolled frame
   counts, the first long LCD interval, and capture provenance. If pixels
   differ, `diff/comparison.png` shows original, clone, then RGB difference.
+  `first_rgb5_divergence` and `diff/rgb5-comparison.png` identify the first
+  visual mismatch at Game Boy Color palette precision over the entire capture.
+  This diagnostic does not change the strict RGB8 exit status.
 
 ## Two clocks, no hand-tuned delays
 
