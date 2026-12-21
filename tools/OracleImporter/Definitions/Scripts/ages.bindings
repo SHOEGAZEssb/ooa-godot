@@ -1390,6 +1390,20 @@ use scripts:bearSubid00Script_part1 skip=7
   at 1,7 actor=Bear style=Native
   at 3,4,5,12 actor=Bear
 
+table cutscenes/nayru_bird_commands
+use scripts:birdScript_listeningToNayruGameStart skip=1
+  at 0 actor=Bird
+  at 2 handler=BirdAlwaysUpdate
+  at 3 host=NativeYield handler=BirdStartHop
+  at 4 host=Native handler=BirdCompareLinkX
+  at 5 handler=BirdOffsetTalkDirection
+  at 6 host=NativeYield handler=BirdApplyTalkDirection
+  at 7 host=Native handler=BirdMarkAudience
+  at 9 host=NativeYield handler=BirdStopHop
+  at 10 host=NativeYield handler=BirdGround
+  at 13 actor=Bird
+  at 14 handler=BirdStopAlwaysUpdate
+
 table cutscenes/nayru_ghost_commands
 use scripts:ghostVeranSubid1Script_part2
   at 0,2,3,4,7,8,9 actor=GhostVeran

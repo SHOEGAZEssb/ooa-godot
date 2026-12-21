@@ -32,6 +32,11 @@ internal sealed class NayruIntroEvent :
     private readonly CutsceneCommandRunner _commandRunner;
     private readonly CutsceneCommandRunner _bearRunner;
     private bool _bearTalked;
+    private readonly CutsceneCommandRunner _birdRunner;
+    private bool _birdTalked;
+    private bool _birdAlwaysUpdates;
+    private bool _birdHopping;
+    private int _birdTalkZ, _birdTalkSpeedZ, _birdTalkDirection;
     private readonly NayruGhostScriptHost _ghostScript;
     private readonly CutsceneNativeBlockingCommand _ghostRiseCommand;
     private readonly NayruLinkCutsceneMotion _linkMotion;
@@ -103,6 +108,7 @@ internal sealed class NayruIntroEvent :
         _nayruActors = new NayruActorRegistry(_rooms, _entities, _nayruDatabase);
         _commandRunner = new CutsceneCommandRunner(this);
         _bearRunner = new CutsceneCommandRunner(this);
+        _birdRunner = new CutsceneCommandRunner(this);
         _ghostScript = new NayruGhostScriptHost(context, _nayruDatabase.GhostCommands);
         _ghostRiseCommand = _nayruDatabase.Commands.OfType<CutsceneNativeBlockingCommand>()
             .Single(command => command.Handler == "GhostInitialRise");
@@ -195,6 +201,7 @@ internal sealed class NayruIntroEvent :
         _ghostScript.Clear();
         _bearRunner.Clear();
         _bearTalked = false;
+        ResetBirdConversation();
         _nayruTrackAftermathRalphFacing = false;
         _nayruVignetteIndex = -1;
         _nayruVignetteElapsed = 0;
@@ -260,6 +267,14 @@ internal sealed class NayruIntroEvent :
         };
         if (bit == 0)
             return false;
+        if (name == "Bird")
+        {
+            if (!_birdRunner.Active)
+                _birdRunner.Start(_nayruDatabase.BirdCommands);
+            if (_birdRunner.CurrentCommand is CutsceneCheckAButtonCommand)
+                _birdTalked = true;
+            return true;
+        }
         // bearSubid00Script_part1 jumps straight to @alreadyMovedDown on
         // room flag $80; repeat conversations neither set cfde nor move him.
         if (name == "Bear" && _rooms.SaveData.HasRoomFlag(
@@ -281,7 +296,6 @@ internal sealed class NayruIntroEvent :
             BeginNayruAudienceTalk(name, npc);
             ShowNayruText(name switch
             {
-                "Bird" => 0x3214,
                 "Rabbit" => 0x5705,
                 "Boy" => 0x2510,
                 _ => 0x5704
@@ -303,7 +317,6 @@ internal sealed class NayruIntroEvent :
     {
         int resetAnimation;
         int resetDelay;
-        bool hopping = false;
         switch (name)
         {
             case "Monkey":
@@ -313,17 +326,6 @@ internal sealed class NayruIntroEvent :
                     name, _player.Position.X <= npc.Position.X ? 0 : 1);
                 resetAnimation = 2;
                 resetDelay = 20;
-                break;
-            case "Bird":
-                // birdScript_listeningToNayruGameStart adds two to cplinkx's
-                // result. Its current handler applies one -$00c0/$0020 Z
-                // update before that same script opens the textbox; later
-                // handlers are suppressed by wTextIsActive.
-                _nayruActors.SetAnimation(
-                    name, _player.Position.X <= npc.Position.X ? 2 : 3);
-                resetAnimation = 1;
-                resetDelay = 10;
-                hopping = true;
                 break;
             default:
                 // the rabbit and boy call scriptHelp.turnToFaceLink, whose
@@ -336,11 +338,7 @@ internal sealed class NayruIntroEvent :
                 resetDelay = 10;
                 break;
         }
-        var talk = new NayruAudienceTalkState(
-            name, resetAnimation, resetDelay, hopping);
-        _nayruAudienceTalkStates.Add(talk);
-        if (hopping)
-            UpdateNayruTalkingBirdHop(talk, npc);
+        _nayruAudienceTalkStates.Add(new NayruAudienceTalkState(name, resetAnimation, resetDelay));
     }
 
     public bool OwnsUpdatesOf(IRoomEvent other) => ReferenceEquals(other, _impaEvent);
@@ -389,6 +387,8 @@ internal sealed class NayruIntroEvent :
         }
         UpdateNayruFleeingAudience();
         UpdateNayruAudienceTalks();
+        if (_nayruStage == NayruStage.Crowd && _birdRunner.Active)
+            UpdateBirdConversation();
         UpdateNayruAmbientActors();
         UpdateNayruEffects();
         UpdateNayruSingingNotes();
@@ -469,20 +469,11 @@ internal sealed class NayruIntroEvent :
         }
         UpdateNativeGhostAppearance();
 
-        // birdScript_listeningToNayruGameStart sets enabled bit 7 immediately
-        // before TX_3214. While that textbox is active, bird_runSubid0 still
-        // calls interactionAnimateAsNpc and updates the var37-gated hop. The
-        // script unsets bit 7 only after the textbox and ten-update wait.
-        foreach (NayruAudienceTalkState state in _nayruAudienceTalkStates)
+        // only the native always-update bit admits the bird under an open textbox.
+        if (_birdAlwaysUpdates && _nayruActors.TryGetActive("Bird", out NpcCharacter bird))
         {
-            if (!state.WaitingForText || !state.Hopping ||
-                !_nayruActors.TryGetActive(state.Actor, out NpcCharacter bird))
-            {
-                continue;
-            }
-
             bird.AnimateAsNpcOneUpdate(_player);
-            UpdateNayruTalkingBirdHop(state, bird);
+            if (_birdHopping) AdvanceBirdConversationHop(bird);
         }
         UpdateFollowingImpa();
     }
@@ -492,7 +483,7 @@ internal sealed class NayruIntroEvent :
         for (int index = _nayruAudienceTalkStates.Count - 1; index >= 0; index--)
         {
             NayruAudienceTalkState state = _nayruAudienceTalkStates[index];
-            if (!_nayruActors.TryGetActive(state.Actor, out NpcCharacter actor))
+            if (!_nayruActors.TryGetActive(state.Actor, out _))
             {
                 _nayruAudienceTalkStates.RemoveAt(index);
                 continue;
@@ -500,21 +491,11 @@ internal sealed class NayruIntroEvent :
 
             if (state.WaitingForText)
             {
-                if (state.Hopping)
-                    UpdateNayruTalkingBirdHop(state, actor);
                 if (_context.DialogueOpen)
                     continue;
 
-                // the bird clears var37 and zh immediately after the textbox;
-                // the other listeners retain their talk pose through the wait.
                 state.WaitingForText = false;
                 state.Counter = state.ResetDelay;
-                if (state.Hopping)
-                {
-                    state.ZFixed = 0;
-                    state.SpeedZ = 0;
-                    actor.SetScriptDrawOffset(Vector2.Zero);
-                }
                 continue;
             }
 
@@ -525,21 +506,29 @@ internal sealed class NayruIntroEvent :
         }
     }
 
-    private static void UpdateNayruTalkingBirdHop(
-        NayruAudienceTalkState state,
-        NpcCharacter bird)
+    private void ResetBirdConversation()
     {
-        if (!OracleObjectMath.UpdateSpeedZ(
-            ref state.ZFixed,
-            ref state.SpeedZ,
-            0x20))
-        {
-            bird.SetScriptDrawOffset(new Vector2(0, state.ZFixed / 256.0f));
-            return;
-        }
+        _birdRunner.Clear();
+        _birdTalked = _birdAlwaysUpdates = _birdHopping = false;
+        _birdTalkZ = _birdTalkDirection = 0;
+        // bird initialization installs its next hop speed even while var37 is clear.
+        _birdTalkSpeedZ = -0xc0;
+    }
 
-        state.SpeedZ = -0xc0;
-        bird.SetScriptDrawOffset(Vector2.Zero);
+    private void UpdateBirdConversation()
+    {
+        if (!_nayruActors.TryGetActive("Bird", out NpcCharacter bird))
+            return;
+        // bird_runSubid0 moves an already hopping bird before running the script.
+        if (_birdHopping) AdvanceBirdConversationHop(bird);
+        _birdRunner.AdvanceFrame();
+    }
+
+    private void AdvanceBirdConversationHop(NpcCharacter bird)
+    {
+        if (OracleObjectMath.UpdateSpeedZ(ref _birdTalkZ, ref _birdTalkSpeedZ, 0x20))
+            _birdTalkSpeedZ = -0xc0;
+        bird.SetScriptDrawOffset(new Vector2(0, _birdTalkZ / 256.0f));
     }
 
     private void BeginNayruTrigger()
@@ -1892,6 +1881,7 @@ internal sealed class NayruIntroEvent :
         _ghostScript.Clear();
         _bearRunner.Clear();
         _bearTalked = false;
+        ResetBirdConversation();
         _ghostRiseCounter = -1;
     }
 
@@ -1960,6 +1950,7 @@ internal sealed class NayruIntroEvent :
         _ghostScript.Clear();
         _bearRunner.Clear();
         _bearTalked = false;
+        ResetBirdConversation();
         _ghostRiseCounter = -1;
         _nayruTrackLinkVeranFacing = false;
         _nayruTrackRalphVeranFacing = false;
@@ -2011,11 +2002,19 @@ internal sealed class NayruIntroEvent :
 
     public override bool TryConsumeActorButton(CutsceneActorId actor)
     {
-        if (actor.Value != "Bear")
-            throw UnsupportedCommand($"consume {actor}'s A button");
-        bool pressed = _bearTalked;
-        _bearTalked = false;
-        return pressed;
+        switch (actor.Value)
+        {
+            case "Bear":
+                bool bear = _bearTalked;
+                _bearTalked = false;
+                return bear;
+            case "Bird":
+                bool bird = _birdTalked;
+                _birdTalked = false;
+                return bird;
+            default:
+                throw UnsupportedCommand($"consume {actor}'s A button");
+        }
     }
 
     public override void MoveActorAtSpeed(string actor, int speed, int angle)
@@ -2085,6 +2084,24 @@ internal sealed class NayruIntroEvent :
     {
         switch (handler)
         {
+            case "BirdAlwaysUpdate": _birdAlwaysUpdates = true; break;
+            case "BirdStartHop": _birdHopping = true; break;
+            case "BirdCompareLinkX":
+                _birdTalkDirection = _player.Position.X > _nayruActors["Bird"].Position.X ? 1 : 0;
+                break;
+            case "BirdOffsetTalkDirection": _birdTalkDirection += 2; break;
+            case "BirdApplyTalkDirection": _nayruActors.SetAnimation("Bird", _birdTalkDirection); break;
+            case "BirdMarkAudience":
+                _nayruAudienceMask |= 1;
+                Observe("AudienceMask", "Bird", _nayruAudienceMask);
+                break;
+            case "BirdStopHop": _birdHopping = false; break;
+            case "BirdGround":
+                // the source clears zh, not the low fractional position byte.
+                _birdTalkZ &= 0xff;
+                _nayruActors["Bird"].SetScriptDrawOffset(Vector2.Zero);
+                break;
+            case "BirdStopAlwaysUpdate": _birdAlwaysUpdates = false; break;
             case "SetupNayruPossessionScene": SetupNayruPossessionScene(); break;
             case "FacePlayerUp": _player.Face(Vector2I.Up); break;
             case "FacePlayerRight": _player.Face(Vector2I.Right); break;

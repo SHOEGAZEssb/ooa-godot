@@ -3706,9 +3706,16 @@ public sealed partial class ValidationRoot
         NpcCharacter bird = actors["Bird"];
         _player.WarpTo(bird.Position + Vector2.Left * 12, recordSafe: false);
         _player.Face(Vector2I.Right);
+        FailIf(!TryInteract(_player), "The songbird did not admit its normal A-button script.");
+        // ROM update $e84 accepts A. Three yielded commands precede TX_3214.
+        StepRoomEventFrames(1);
+        FailIf(!_player.CutsceneControlled || _dialogue.IsOpen,
+            "The songbird must lock Link before opening the textbox.");
+        StepRoomEventFrames(2);
+        FailIf(_dialogue.IsOpen, "The songbird skipped the imported setup commands.");
+        StepRoomEventFrames(1);
         FailIf(
-            !TryInteract(_player) || !_dialogue.IsOpen ||
-            _dialogue.CurrentMessage != "No! I have to\nhear Nayru's\nsong!" ||
+            !_dialogue.IsOpen || _dialogue.CurrentMessage != "No! I have to\nhear Nayru's\nsong!" ||
             nayruTrace.LastValue("AudienceMask") != 0x01 ||
             bird.CurrentScriptAnimationSource != nayruDatabase.Actor("Bird").Animation(2),
             "The intro bird did not route TX_3214 through normal NPC interaction or select " +
@@ -3718,7 +3725,7 @@ public sealed partial class ValidationRoot
         Dictionary<string, int> frozenBirdListenerFrames = actors
             .Where(pair => pair.Key != "Bird")
             .ToDictionary(pair => pair.Key, pair => pair.Value.CurrentAnimationFrame);
-        for (int update = 0; update < 9; update++)
+        for (int update = 0; update < 8; update++)
             nayruIntro.UpdateDuringDialogueFrame();
         FailIf(
             bird.CurrentAnimationFrame != birdTalkAnimationFrame ||
@@ -3731,19 +3738,24 @@ public sealed partial class ValidationRoot
             bird.ScriptDrawOffset.Y >= 0 ||
             frozenBirdListenerFrames.Any(pair =>
                 actors[pair.Key].CurrentAnimationFrame != pair.Value),
-            "The intro bird did not advance animation $02 after $0a textbox updates " +
+            "The intro bird did not advance animation $02 when its original $0a counter reached zero " +
             "while continuing its repeating -$00c0/$0020 talk hop, or another room " +
             "actor advanced without a source always-update bit.");
         _dialogue.Close();
-        StepRoomEventFrames(1);
+        StepRoomEventFrames(2);
         FailIf(
-            bird.ScriptDrawOffset != Vector2.Zero ||
+            bird.ScriptDrawOffset != Vector2.Zero || !_player.CutsceneControlled ||
             bird.CurrentScriptAnimationSource != nayruDatabase.Actor("Bird").Animation(2),
             "The intro bird did not stop hopping and hold its talk pose for the post-text wait.");
         StepRoomEventFrames(10);
+        FailIf(!_player.CutsceneControlled, "The songbird released Link before wait 10 expired.");
+        StepRoomEventFrames(1);
+        FailIf(_player.CutsceneControlled, "The songbird did not release Link on enableallobjects.");
+        StepRoomEventFrames(1);
         FailIf(
             bird.CurrentScriptAnimationSource != nayruDatabase.Actor("Bird").Animation(1),
             "The intro bird did not restore animation $01 after its 10-update post-text wait.");
+        StepRoomEventFrames(1);
 
         NpcCharacter rabbit = actors["Rabbit"];
         _player.WarpTo(rabbit.Position + Vector2.Right * 16, recordSafe: false);
@@ -4121,7 +4133,7 @@ public sealed partial class ValidationRoot
         CutsceneCommandTraceEntry[] nayruStarts = nayruTrace.Entries
             .Where(entry => entry.Phase == CutsceneCommandTracePhase.Started &&
                 entry.Source.Script is not ("bearSubid00Script_part1" or "ghostVeranSubid1Script_part2" or
-                    "boySubid01Script" or "oldLadySubid1Script"))
+                    "birdScript_listeningToNayruGameStart" or "boySubid01Script" or "oldLadySubid1Script"))
             .ToArray();
         int importedTranslateCount = nayruDatabase.Commands
             .Count(command => command is CutsceneTranslateCommand or

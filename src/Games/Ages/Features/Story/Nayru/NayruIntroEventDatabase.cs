@@ -19,6 +19,7 @@ public sealed class NayruIntroEventDatabase
     internal IReadOnlyList<CutsceneCommand> Commands { get; }
     internal IReadOnlyList<CutsceneCommand> GhostCommands { get; }
     internal IReadOnlyList<CutsceneCommand> BearCommands { get; }
+    internal IReadOnlyList<CutsceneCommand> BirdCommands { get; }
     internal IReadOnlyList<CutsceneCommand> VignetteBoyCommands { get; }
     internal IReadOnlyList<CutsceneCommand> VignetteLadyCommands { get; }
     public IReadOnlyList<SingingOamRecord> SingingOam { get; }
@@ -83,6 +84,8 @@ public sealed class NayruIntroEventDatabase
             AgesGameContent.AssetRoot + "cutscenes/nayru_ghost_commands.tsv");
         BearCommands = CutsceneCommandCatalog.Load(
             AgesGameContent.AssetRoot + "cutscenes/nayru_bear_commands.tsv");
+        BirdCommands = CutsceneCommandCatalog.Load(
+            AgesGameContent.AssetRoot + "cutscenes/nayru_bird_commands.tsv");
         VignetteBoyCommands = CutsceneCommandCatalog.Load(
             AgesGameContent.AssetRoot + "cutscenes/nayru_vignetteboy_commands.tsv");
         VignetteLadyCommands = CutsceneCommandCatalog.Load(
