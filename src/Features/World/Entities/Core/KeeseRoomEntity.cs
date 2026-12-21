@@ -3,7 +3,7 @@ namespace Oracles;
 
 internal sealed class KeeseRoomEntity
     : CombatEnemyRoomEntityAdapter<KeeseCharacter>, IFixedRoomEntity, ISomariaBlockCollisionRoomEntity,
-        IBoomerangCollisionRoomEntity, INativeEnemyCounter2RoomEntity, IScreenTransitionPreloadRoomEntity
+        IBoomerangCollisionRoomEntity, INativeEnemyCounter2RoomEntity, IScreenTransitionPreloadRoomEntity, IRoomArrivalObjectGraphics
 {
     public int Counter2 { get => Entity.Counter2; set => Entity.Counter2 = value; }
     public KeeseRoomEntity(
@@ -23,6 +23,9 @@ internal sealed class KeeseRoomEntity
                 soundRequested,
                 deathPuffZHigh: () => keese.SpriteHeight),collisionZ:() => keese.SpriteHeight)
     { }
+
+    public byte? PendingGraphicsHeader => Entity.InitializationPending
+        ? EnemyDefinitionDatabase.For(Entity.Record.AssetRoot).GraphicsHeader(Entity.Record.Id) : null;
 
     public ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)
     {

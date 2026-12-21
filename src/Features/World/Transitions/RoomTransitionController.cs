@@ -449,7 +449,7 @@ public class RoomTransitionController : IDisposable
 	{
 		bool firstPass = _roomArrivalGraphicsInitialization;
 		_roomArrivalGraphicsInitialization = false;
-		return firstPass && _warpPhase == WarpPhase.FadeIn;
+		return firstPass && _warpPhase is WarpPhase.FadeIn or WarpPhase.RoomLoadColumnReveal;
 	}
 
 	internal void AdvanceRoomArrivalPaletteDuringGraphicsTransfer()
@@ -1443,10 +1443,11 @@ public class RoomTransitionController : IDisposable
 		if (warp.DestinationTransition == WarpDestinationTransition.Invisible)
 			_player.Visible = false;
 		BeginDestinationPresentation(spawn);
-		// reuse the cutscene05 transfer path for traced delayed cutscene03 warps.
-		// leave ordinary, non-delayed loads on their existing schedule.
-		_roomArrivalGraphicsInitialization = _warpPhase == WarpPhase.FadeIn && !ExtendedSequenceActive &&
-			(_roomPackArrival is not null || _warpFadeOutFrames == DelayedWarpFadeFrames);
+		// loadingRoom enables the LCD before the first object pass, including
+		// while screenTransitionState1 reveals the new room's columns.
+		_roomArrivalGraphicsInitialization = !ExtendedSequenceActive &&
+			(_warpPhase == WarpPhase.RoomLoadColumnReveal || _warpPhase == WarpPhase.FadeIn &&
+				(_roomPackArrival is not null || _warpFadeOutFrames == DelayedWarpFadeFrames));
 		_warpFrame = 0.0f;
 		ResetCamera();
 		// Ages cutscene03 clears wDontUpdateStatusBar after initializeRoom.
