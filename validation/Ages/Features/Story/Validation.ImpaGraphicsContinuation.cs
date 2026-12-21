@@ -1,4 +1,7 @@
 
+using System.IO;
+using System.Text.Json;
+
 namespace Oracles;
 
 public sealed partial class ValidationRoot
@@ -26,6 +29,7 @@ public sealed partial class ValidationRoot
                 $"Impa graphics: pending={impa.ObjectUpdateSuspended}, control={_player.NativeCutsceneControlled}, " +
                 $"time={_saveData.ReadWramByte(0xc622)}/{objectTime}, position={_player.Position}/{entryPosition}, " +
                 $"gfx={_runtimeState.ReadWramByte(0xcc08):x2}, visible={impa.Actor!.Visible}.");
+            VerifyTasUpdateRejection();
             byte retainedKeys = _runtimeState.ReadField("wGameKeysPressed");
             byte retainedPressed = _runtimeState.ReadField("wGameKeysJustPressed");
             if (batched) StepGameplayUpdates(1, Vector2.Left, batched: true);
@@ -104,5 +108,31 @@ public sealed partial class ValidationRoot
             }
         }
         GD.Print("Validated Impa graphics continuations, Octorok scroll projection, shared header reuse, playtime, cancellation and batched updates.");
+    }
+
+    private void VerifyTasUpdateRejection()
+    {
+        // Deliberately contradict the native schedule with a new update row
+        // while the actual Impa object pass is waiting for its graphics.
+        var directory = Directory.CreateTempSubdirectory("oracle-tas-admission-");
+        try
+        {
+            var input = Path.Combine(directory.FullName, "plan.tsv");
+            File.WriteAllText(input, "1\t1\t1\t0\n");
+            using (var replay = new TasReplayCapture(input, directory.FullName, capturePixels: false))
+            {
+                FailIf(!replay.TryReadRow(out bool advance, out bool capture) || !advance || capture ||
+                    TryAdmitTasUpdate(replay), "TAS must refuse a new logical update during Impa's graphics wait.");
+            }
+            using var report = JsonDocument.Parse(File.ReadAllText(
+                Path.Combine(directory.FullName, "input-admission-mismatch.json")));
+            var row = report.RootElement;
+            FailIf(row.GetProperty("reason").GetString() != "object_pass_suspended" ||
+                row.GetProperty("update").GetInt32() != 0 || row.GetProperty("plan_line").GetInt32() != 1 ||
+                row.GetProperty("pressed").GetInt32() != 1 ||
+                new FileInfo(Path.Combine(directory.FullName, "clone-updates.jsonl")).Length != 0,
+                "The refused A press belongs only in the timing mismatch report, not the consumed update trace.");
+        }
+        finally { directory.Delete(recursive: true); }
     }
 }

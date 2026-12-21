@@ -58,9 +58,13 @@ def validate_snapshot(state, side, index):
 
 
 def differences(original, clone, index):
-    validate_snapshot(original, "ROM", index)
-    if clone is None:
-        return {"gameplay_active": {"native": True, "clone": False}}
-    validate_snapshot(clone, "clone", index)
+    if original is not None:
+        validate_snapshot(original, "ROM", index)
+    if clone is not None:
+        validate_snapshot(clone, "clone", index)
+    if original is None or clone is None:
+        if original is None and clone is None:
+            return {}
+        return {"gameplay_active": {"native": original is not None, "clone": clone is not None}}
     return {f: {"native": original[f], "clone": clone[f]}
             for f in FIELDS if original[f] != clone[f]}

@@ -54,7 +54,7 @@ public partial class GameRoot
                 AdvanceGameplayPreparation();
                 return;
             }
-            if (!_tasReplay!.TryReadInput(_applicationInput, out bool advance, out bool capture))
+            if (!_tasReplay!.TryReadRow(out bool advance, out bool capture))
             {
                 StopTasReplay();
                 GetTree().Quit();
@@ -62,7 +62,13 @@ public partial class GameRoot
             }
             if (advance)
             {
-                _tasReplay.RecordUpdate(TasState(includeGameplay: true));
+                if (!TryAdmitTasUpdate(_tasReplay))
+                {
+                    GD.PushError("TAS replay: a new input row arrived while the previous object pass was suspended.");
+                    StopTasReplay();
+                    GetTree().Quit(TasReplayCapture.InputAdmissionMismatchExitCode);
+                    return;
+                }
                 AdvanceApplicationUpdate();
             }
             else AdvanceTasDisplayContinuation();
@@ -73,6 +79,21 @@ public partial class GameRoot
         {
             FailTasReplay(exception);
         }
+    }
+
+    internal bool TryAdmitTasUpdate(TasReplayCapture replay)
+    {
+        var state = TasState(includeGameplay: true);
+        if (_gameplaySession?.ObjectPassSuspended == true)
+        {
+            // a pending pass reuses its previous game keys. This row
+            // requires a new update; never overwrite or count its input.
+            replay.RecordInputAdmissionMismatch(state);
+            return false;
+        }
+        replay.ApplyInput(_applicationInput);
+        replay.RecordUpdate(state);
+        return true;
     }
 
     internal bool AdvanceTasDisplayContinuation()
@@ -102,6 +123,17 @@ public partial class GameRoot
     private object TasState(bool includeGameplay = false)
     {
         var active = _gameplaySession is { Active: true };
+        // A room is already mounted before bank1's linkSummonedCutscene
+        // hands off to standardGameState. Only the visit uses standard state.
+        bool summoning = _arrival is { VisitingRoom: false } ||
+            _seasonsGameplay?.SummonedArrivalOwnsUpdate == true;
+        // The pregame screen is prepared before the native task takes over
+        // and can remain present until the following arrival load.
+        bool prologueActive = _newGameIntro is
+        {
+            GraphicsLoadPending: false,
+            CurrentStage: not (Stage.RestartGame or Stage.LoadingArrival or Stage.Complete)
+        };
         return new
         {
             frontend = _frontendIntro?.Stage.ToString(),
@@ -114,12 +146,12 @@ public partial class GameRoot
             menu_cursor = _mainMenu?.Cursor,
             pregame = _newGameIntro is not null,
             prologue_stage = _newGameIntro?.CurrentStage.ToString(),
-            prologue_dialogue_open = _newGameIntroScreen?.Dialogue.IsOpen,
+            prologue_dialogue_open = prologueActive ? _newGameIntroScreen?.Dialogue.IsOpen : null,
             group = active ? (int?)_rooms.ActiveGroup : null,
             room = active ? (int?)_rooms.CurrentRoom.Id : null,
             link_x = active ? (float?)_scene.Player.Position.X : null,
             link_y = active ? (float?)_scene.Player.Position.Y : null,
-            gameplay = active && includeGameplay && _newGameIntro is null ? TasGameplayState(_gameplaySession!) : null
+            gameplay = active && includeGameplay && _newGameIntro is null && !summoning ? TasGameplayState(_gameplaySession!) : null
         };
     }
 

@@ -104,6 +104,31 @@ class CompareTest(unittest.TestCase):
         self.assertEqual(logic["first_prologue_difference"]["dialogue_open"],
                          {"native": True, "clone": False})
 
+    def test_gameplay_activation_mismatch_fails_in_either_direction(self):
+        snapshot = dict.fromkeys(INTEGER_FIELDS, 0) | {"dialogue_open": False}
+        original_root = self.root
+        for native_active in (False, True):
+            with self.subTest(native_active=native_active):
+                self.root = original_root / str(native_active)
+                self.root.mkdir()
+                self.write_gameplay(snapshot if native_active else None,
+                                    None if native_active else snapshot, same_pixels=True)
+                status, report = self.report_gameplay()
+                self.assertEqual(status, 1)
+                logic = report["logic"]
+                self.assertEqual(logic["gameplay_updates_compared"], 0)
+                self.assertEqual(logic["first_gameplay_difference"]["fields"], {
+                    "gameplay_active": {"native": native_active, "clone": not native_active}})
+                self.assertIsNone(report["first_divergence"])
+
+    def test_early_prologue_is_not_hidden_by_later_matching_gameplay(self):
+        snapshot = dict.fromkeys(INTEGER_FIELDS, 0) | {"dialogue_open": False}
+        self.write_gameplay(snapshot, snapshot, same_pixels=True, prologue=(None, False))
+        status, report = self.report_gameplay()
+        self.assertEqual(status, 1)
+        self.assertEqual(report["logic"]["first_prologue_difference"]["dialogue_open"],
+                         {"native": None, "clone": False})
+
     def test_boot_only_is_not_a_gameplay_pass(self):
         self.write_gameplay(None, None, same_pixels=True)
         status, report = self.report_gameplay()

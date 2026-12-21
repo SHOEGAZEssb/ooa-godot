@@ -10,9 +10,11 @@ namespace Oracles;
 internal sealed class TasReplayCapture : IDisposable
 {
     internal const int Width = 160, Height = 144;
+    internal const int InputAdmissionMismatchExitCode = 3;
     private static readonly string[] Actions =
         ["attack", "item", "map", "inventory", "move_right", "move_left", "move_up", "move_down"];
     private readonly StreamReader _input;
+    private readonly string _output;
     private readonly StreamWriter? _trace;
     private readonly StreamWriter _logic;
     private readonly GZipStream? _pixels;
@@ -29,6 +31,7 @@ internal sealed class TasReplayCapture : IDisposable
     internal TasReplayCapture(string input, string output, bool capturePixels)
     {
         Directory.CreateDirectory(output);
+        _output = output;
         _input = File.OpenText(input);
         _logic = new StreamWriter(File.Open(Path.Combine(output, "clone-updates.jsonl"), FileMode.CreateNew));
         if (capturePixels)
@@ -50,7 +53,7 @@ internal sealed class TasReplayCapture : IDisposable
 
     internal void Erase(OracleGame game, int slot) => _files.Remove((game, slot));
 
-    internal bool TryReadInput(ApplicationInputBuffer input, out bool advance, out bool capture)
+    internal bool TryReadRow(out bool advance, out bool capture)
     {
         advance = true;
         capture = true;
@@ -79,7 +82,11 @@ internal sealed class TasReplayCapture : IDisposable
                 _ => throw new InvalidDataException($"Invalid TAS capture marker on line {_line}.")
             };
         }
-        if (!advance) return true;
+        return true;
+    }
+
+    internal void ApplyInput(ApplicationInputBuffer input)
+    {
         var held = new List<string>(8);
         var pressed = new List<string>(8);
         for (int bit = 0; bit < Actions.Length; bit++)
@@ -91,7 +98,20 @@ internal sealed class TasReplayCapture : IDisposable
             ((_held >> 7) & 1) - ((_held >> 6) & 1));
         input.Clear();
         input.CaptureSample(held, pressed, movement);
-        return true;
+    }
+
+    internal void RecordInputAdmissionMismatch(object state)
+    {
+        File.WriteAllText(Path.Combine(_output, "input-admission-mismatch.json"), JsonSerializer.Serialize(new
+        {
+            reason = "object_pass_suspended",
+            update = _updateCount,
+            plan_line = _line,
+            capture_frame = CapturePixels ? (int?)_frame : null,
+            held = _held,
+            pressed = _pressed,
+            state
+        }));
     }
 
     internal void RecordUpdate(object state)

@@ -40,7 +40,7 @@ the clone's replay file slots are in-memory.
 
 - Exit 0: the covered gameplay state and input match. This does not certify
   unmeasured fields or the full TAS.
-- Exit 1: a mismatch in input or covered gameplay state.
+- Exit 1: a mismatch in input, update admission, or covered gameplay state.
 - Exit 2: failed or incomplete capture, malformed data, or no comparable gameplay.
 - The default gate checks world group and room, exact 8.8 Link coordinates,
   facing, Link’s animation mode, body graphic and playback counter, open
@@ -51,7 +51,10 @@ the clone's replay file slots are in-memory.
   The summoned prologue checks its own dialogue separately
   (`logic.first_prologue_difference`), not the hidden gameplay Link.
   Title and file-select traces include the active screen and input edges.
-  Initial room loading is not a standard gameplay snapshot.
+  Early or late gameplay activation is itself a mismatch (`gameplay_active`)
+  even if the two games later agree. The room can already be mounted while
+  Link's summoning cutscene still owns the update; ordinary gameplay snapshots
+  start only after that handoff.
   Object pools and the rest of inventory are not compared yet.
 - `diff/report.json` includes the first mismatch, LCD-off and unpolled frame
   counts, the first long LCD interval, and capture provenance. If pixels
@@ -76,8 +79,12 @@ thread entries after input has been latched. Each recorded entry advances the
 clone once with the same held and edge masks. The emulator's actual LCD sample
 timestamps independently determine when the port is captured: zero, one or
 more original updates can occur between captures. Host-side construction
-never consumes a movie row. The report compares consumed input separately
-from pixel output and exposes the two clocks.
+never consumes a movie row. If the clone is still resuming an old object pass
+when the plan calls for a new update, the run stops before applying that row.
+`diff/report.json` marks the capture incomplete and records the rejected update
+and buttons as `logic.first_input_admission_difference`. It does not insert a
+display interval or retry the input. The report compares consumed input
+separately from pixel output and exposes the two clocks.
 
 The native trace records when the intro and file-select threads return to the
 scheduler, separately from their entry times. The Start-to-title update

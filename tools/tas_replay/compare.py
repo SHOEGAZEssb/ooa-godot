@@ -93,22 +93,21 @@ def logical_comparison(original_dir, clone_dir, *, verify_state=False):
                     raise ValueError(f"{side}: missing or invalid {key} at update {index}; record both captures again")
             native_prologue = a["prologue_dialogue_open"]
             clone_prologue = b["state"]["prologue_dialogue_open"]
-            if native_prologue is not None:
-                result["prologue_updates_compared"] += 1
-                if native_prologue != clone_prologue and result["first_prologue_difference"] is None:
-                    result["first_prologue_difference"] = {
-                        "update": index, "samples": a["samples"],
-                        "dialogue_open": {"native": native_prologue, "clone": clone_prologue}}
-            if a["gameplay"] is not None:
-                delta = differences(a["gameplay"], b["state"]["gameplay"], index)
-                result["gameplay_updates_compared"] += 1
-                result["gameplay_mismatch_updates"] += bool(delta)
-                for field, values in delta.items():
-                    result["first_difference_by_field"].setdefault(
-                        field, {"update": index, "samples": a["samples"], **values})
-                if delta and result["first_gameplay_difference"] is None:
-                    result["first_gameplay_difference"] = {
-                        "update": index, "samples": a["samples"], "fields": delta}
+            result["prologue_updates_compared"] += native_prologue is not None and clone_prologue is not None
+            if native_prologue != clone_prologue and result["first_prologue_difference"] is None:
+                result["first_prologue_difference"] = {
+                    "update": index, "samples": a["samples"],
+                    "dialogue_open": {"native": native_prologue, "clone": clone_prologue}}
+            original, port = a["gameplay"], b["state"]["gameplay"]
+            delta = differences(original, port, index)
+            result["gameplay_updates_compared"] += original is not None and port is not None
+            result["gameplay_mismatch_updates"] += bool(delta)
+            for field, values in delta.items():
+                result["first_difference_by_field"].setdefault(
+                    field, {"update": index, "samples": a["samples"], **values})
+            if delta and result["first_gameplay_difference"] is None:
+                result["first_gameplay_difference"] = {
+                    "update": index, "samples": a["samples"], "fields": delta}
         if a is None or b is None or a["phase"] != "intro" or a["intro_stage"] != 1:
             continue
         result["capcom_updates_compared"] += 1
@@ -124,11 +123,10 @@ def logical_comparison(original_dir, clone_dir, *, verify_state=False):
 def state_result(logic):
     if logic["native_updates"] != logic["clone_updates"]:
         return 2
-    if logic["first_input_difference"] is not None:
+    if any(logic[key] is not None for key in
+           ("first_input_difference", "first_gameplay_difference", "first_prologue_difference")):
         return 1
-    if not logic["gameplay_updates_compared"]:
-        return 2
-    return int(logic["first_gameplay_difference"] is not None or logic["first_prologue_difference"] is not None)
+    return 0 if logic["gameplay_updates_compared"] else 2
 
 
 def compare(original_dir, clone_dir, out, clock="video", verify_capcom=False, *,

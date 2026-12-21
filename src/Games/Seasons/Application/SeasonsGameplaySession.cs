@@ -60,6 +60,7 @@ internal partial class SeasonsGameplaySession : GameplaySceneGraph, IGameplayObj
     internal int AnimationTicks { get; set; }
     private NewGameIntroScreen? _pregameScreen;
     private LinkSummonedArrival? _arrival;
+    internal bool SummonedArrivalOwnsUpdate => _arrival is { VisitingRoom: false };
     private bool _arrivalInitializing, _arrivalVisiting;
     private DungeonEssenceEvent? _essenceEvent;
     private bool _foregroundScroll, _foregroundTransition, _arrivalPaletteAdvanced;
