@@ -1917,14 +1917,7 @@ public partial class Player : Node2D
 			QueueRedraw();
 			return;
 		}
-		if (_walking)
-		{
-			AdvanceLinkWalkAnimation();
-		}
-		else
-		{
-			ResetLinkWalkAnimation();
-		}
+		AdvanceGroundWalkAnimation(input);
 
 
 

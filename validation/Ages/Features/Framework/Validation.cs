@@ -785,6 +785,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateItemSlotAllocationRom, requiresRom: true);
         RunIsolatedValidation(ValidateItemButtonDispatchRom, requiresRom: true);
         RunIsolatedValidation(ValidateItemUseGameplayRom, requiresRom: true);
+        RunIsolatedValidation(ValidateSharedSwordWalkAnimationRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSwordTimingRom, requiresRom: true);
         RunIsolatedValidation(ValidateSwordPokeRom, requiresRom: true);
         RunIsolatedValidation(ValidateSwordCollisionRngRom, requiresRom: true);
