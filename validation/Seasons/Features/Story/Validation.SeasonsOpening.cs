@@ -210,6 +210,14 @@ public sealed partial class ValidationRoot
                 FailIf(session.Scrolling || session.Random.Calls != rngBeforeScroll, "Destination actors and placement RNG must remain frozen during scrolling.");
                 application.Step(4, Vector2.Zero);
                 if (!batched) await CaptureSeasonsOpeningScreen("troupe",root.GetViewport());
+                Vector2 troupeEntry = session.Link.PrecisePosition;
+                // Clean US $0:$98, native update $083b: hold Right+Down at
+                // ($6319,$3989). Link moves, then the $4e:$05 fire pushes X.
+                session.Link.WarpTo(new(0x6319 / 256f, 0x3989 / 256f));
+                application.Step(1, new(1, 1), ["move_right", "move_down"], ["move_down"], batched);
+                FailIf(session.Link.PrecisePosition != new Vector2(0x64ce / 256f, 0x3a3e / 256f),
+                    $"Troupe fire must resolve the diagonal after movement: {session.Link.PrecisePosition}.");
+                session.Link.WarpTo(troupeEntry);
                 foreach (int subid in new[] { 0,1,2,3,4,6 })
                 {
                     TalkSeasons(application, session, subid);
@@ -492,6 +500,10 @@ public sealed partial class ValidationRoot
         var previous = new Dictionary<Vector2I,Vector2I> { [start] = start };
         Vector2I[] directions = [Vector2I.Up,Vector2I.Right,Vector2I.Down,Vector2I.Left];
         Vector2[] footprint=[new(-6,-6),new(6,-6),new(-6,6),new(6,6)];
+        // the route planner avoids bodies that separate Link in their later
+        // object pass, even though they are not terrain movement blockers.
+        var troupe = session.Actors.Where(actor => actor.Id == 0x4e && actor.Subid <= 6 && actor.State < 3)
+            .Select(actor => actor.Node).ToArray();
         Vector2I? destination = null;
         byte[] scratch = Enumerable.Range(0,4).Select(index => session.Memory.ReadWramByte(0xcec0 + index)).ToArray();
         try
@@ -502,7 +514,8 @@ public sealed partial class ValidationRoot
                 for (int index = 0; index < directions.Length; index++)
                 {
                     Vector2I next = current + directions[index];
-                    if (next.X < 6 || next.X > session.Room.Width-6 || next.Y < 6 || next.Y > session.Room.Height-8 || previous.ContainsKey(next) || session.Collision.Collides(next)) continue;
+                    if (next.X < 6 || next.X > session.Room.Width-6 || next.Y < 6 || next.Y > session.Room.Height-8 ||
+                        previous.ContainsKey(next) || session.Collision.Collides(next) || troupe.Any(npc => npc.BlocksLinkCenter(next))) continue;
                     if(footprint.Any(offset=>
                         session.Room.GetTerrainInfo((Vector2)next+offset).Type is TerrainType.Hole or TerrainType.WarpHole or TerrainType.Water or TerrainType.Lava))continue;
                     Vector2 delta = session.Collision.ResolveNativeMovement(current, 0x28, index * 8, true);

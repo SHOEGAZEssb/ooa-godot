@@ -64,7 +64,9 @@ internal sealed partial class SeasonsOpeningActor : INativeInteractionRoomEntity
     internal void SetZ(int zFixed) { ZFixed = zFixed; Node.SetScriptDrawOffset(new(0, zFixed >> 8)); }
     internal void Move(int speed, int angle) => Node.Position = NativeObjectMovement.ApplySpeed(_session.Memory,
         OracleObjectPosition.FromPixels(Node.Position), speed, angle).PrecisePosition;
-    internal bool BlocksLink(Vector2 position) => Initialized && (Id == 0x9d || Id == 0x4e && Subid is >= 0 and <= 6 && State < 3) && Node.BlocksLinkCenter(position);
+    // dinDancingEvent.s pushes Link from the troupe's object pass, after Link
+    // has moved. Pre-blocking that same corner prevents native side resolution.
+    internal bool BlocksLink(Vector2 position) => Initialized && Id == 0x9d && Node.BlocksLinkCenter(position);
     public NpcCharacter? FindTalkTarget(Player player) =>
         Initialized && (Id == 0x9d || Id == 0x4e && Subid is >= 0 and <= 4 or 6) &&
         !Binding.ButtonSelected && Node.CanScriptTalkTo(player) ? Node : null;
