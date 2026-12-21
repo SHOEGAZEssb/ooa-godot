@@ -33,6 +33,9 @@ UPDATE_MARKERS = {
     "ages": {0x2D07: "intro", 0x1A1F: "file_select", 0x33A7: "gameplay"},
     "seasons": {0x2C4E: "intro", 0x19E5: "file_select", 0x324E: "gameplay"},
 }
+# introThreadStart's call to resumeThreadNextFrame, after runIntro returns.
+# This is a timing probe, not another input or game-clock update.
+INTRO_RETURN = {"ages": 0x2D15, "seasons": 0x2C5C}
 INTRO_FRAME, CAPCOM_TIMER = 0xCBB7, 0xCBB3
 FADE_MODE, FADE_OFFSET, GAMEBOY_TYPE = 0xC4AB, 0xC2FF, 0xFF96
 MAX_MOVIE_BYTES = 32 * 1024 * 1024
@@ -188,15 +191,28 @@ class Gambatte:
 
 
 class UpdateTrace:
-    def __init__(self, writer, markers):
+    def __init__(self, writer, markers, intro_return=None):
         self.writer = writer
         self.markers = markers
         self.count = 0
         self.latest_sample = None
+        self.intro_return = intro_return
+        self.intro_in_flight = False
+        self.last_intro_return_sample = None
         self.phase_counts = dict.fromkeys(markers.values(), 0)
 
     def visit(self, core, samples):
+        if core.marker == self.intro_return:
+            if not self.intro_in_flight:
+                raise RuntimeError("native intro update returned without an entry")
+            self.intro_in_flight = False
+            self.last_intro_return_sample = samples
+            return
         phase = self.markers[core.marker]
+        if self.intro_in_flight and phase == "intro":
+            raise RuntimeError("native intro update did not return before the next intro entry")
+        # Entering file select explicitly stops the outgoing intro thread.
+        self.intro_in_flight = phase == "intro" and self.intro_return is not None
         held, pressed = core.read(KEYS_HELD), core.read(KEYS_PRESSED)
         if self.latest_sample is not None and samples <= self.latest_sample:
             raise RuntimeError("non-increasing native update timestamps")
@@ -288,7 +304,9 @@ def capture(core, events, frames, pixels, trace, inputs, group_address=None, upd
         if updates is not None:
             last_painted_update_count = updates.count
             row.update(update_count=updates.count, intro_counter=core.read(INTRO_FRAME),
-                       fade_mode=core.read(FADE_MODE), fade_offset=core.read(FADE_OFFSET))
+                       fade_mode=core.read(FADE_MODE), fade_offset=core.read(FADE_OFFSET),
+                       intro_in_flight=updates.intro_in_flight,
+                       last_intro_return_sample=updates.last_intro_return_sample)
             # Useful for separating the logical fade producer from its
             # displayed result. Sampled with WRAM after the blit run, not a
             # claim about how the palette changed mid-scanline.
@@ -347,13 +365,15 @@ def main():
             tmp = Path(path)
             markers = UPDATE_MARKERS[args.game] if args.trace_updates else None
             update_file = (tmp / "updates.jsonl").open("w", encoding="ascii", newline="\n") if markers else nullcontext()
-            with (update_file as update_writer, Gambatte(args.core, rom, args.bios, markers) as core,
+            intro_return = INTRO_RETURN[args.game] if markers else None
+            breakpoint_addresses = (*markers, intro_return) if markers else None
+            with (update_file as update_writer, Gambatte(args.core, rom, args.bios, breakpoint_addresses) as core,
                   gzip.open(tmp / "native.rgb.gz", "wb", compresslevel=1) as pixels,
                   (tmp / "native.jsonl").open("w", encoding="ascii", newline="\n") as trace,
                   (tmp / "inputs.tsv").open("w", encoding="ascii", newline="\n") as inputs):
                 result = capture(core, events, args.frames, pixels, trace, inputs,
                                  group_address=0xCC2D if args.game == "ages" else 0xCC49,
-                                 updates=UpdateTrace(update_writer, markers) if markers else None)
+                                 updates=UpdateTrace(update_writer, markers, intro_return) if markers else None)
             result.update(game=args.game, boot="experimental-no-bios" if args.bios is None else "cgb-bios",
                           rom_profile=profile, rom_sha256=digest, movie_sha256=movie_digest,
                           core_sha256=hashlib.sha256(args.core.read_bytes()).hexdigest(),

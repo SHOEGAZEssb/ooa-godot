@@ -111,6 +111,25 @@ class NativeReplayTests(unittest.TestCase):
         self.assertEqual(8, events[1]["pressed"])
         self.assertEqual([0xFFFFFF] * 32, rows[0]["bg_palette_rgb"])
 
+    def test_intro_return_does_not_consume_a_second_input(self):
+        core = FakeClockCore([
+            (frame(0, 0), [], 1, 10, -1),
+            (frame(1, 1), [], None, 70, 70),
+            (frame(1, 1, lcdc=0), [], 3, 40, 40),
+            (frame(1, 1), [], None, 40, 40),
+            (frame(1, 1), [], 1, 10, -1),
+            (frame(3, 3), [], 2, 20, -1),  # file select stops the old thread
+            (frame(3, 3), [], None, 40, 40),
+        ])
+        pixels, trace, inputs, update_log = io.BytesIO(), io.StringIO(), io.StringIO(), io.StringIO()
+        updates = UpdateTrace(update_log, {1: "intro", 2: "file_select"}, intro_return=3)
+        capture(core, [(1000, 0)], 4, pixels, trace, inputs, updates=updates)
+        rows = [json.loads(row) for row in trace.getvalue().splitlines()]
+        self.assertEqual([1, 1, 1, 3], [r["update_count"] for r in rows])
+        self.assertEqual([True, True, False, False], [r["intro_in_flight"] for r in rows])
+        self.assertEqual([None, None, 120, 120], [r["last_intro_return_sample"] for r in rows])
+        self.assertEqual(3, len(update_log.getvalue().splitlines()))
+
     def test_rejects_nonzero_preroll(self):
         core = FakeCore([(frame(0, 0, 8, 8), [8]), (frame(1, 1), [])])
         with self.assertRaisesRegex(RuntimeError, "nonzero input"):

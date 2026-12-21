@@ -93,7 +93,8 @@ def logical_comparison(original_dir, clone_dir):
 def compare(original_dir, clone_dir, out, clock="video", verify_capcom=False):
     out.mkdir(parents=True, exist_ok=False)
     results = {"clock": clock, "compared_frames": 0, "native_frames": 0, "clone_frames": 0,
-               "first_divergence": None, "first_rgb5_divergence": None, "first_lcd_gap": None,
+               "first_divergence": None, "first_rgb5_divergence": None, "first_rgb5_divergence_after_intro_return": None,
+               "first_lcd_gap": None,
                "first_input_divergence": None, "first_input_projection_loss": None,
                "first_unpolled_lcd_off_frame": None, "lcd_off_frames": 0,
                "unpolled_frames": 0, "clone_held_frames": 0, "exact_pixel_frames": 0,
@@ -165,21 +166,30 @@ def compare(original_dir, clone_dir, out, clock="video", verify_capcom=False):
             if in_capcom:
                 capcom["compared_frames"] += 1
                 capcom["observed_fade_out"] |= a.get("intro_state") == 2
-            need_rgb5 = (results["first_rgb5_divergence"] is None
+            first_rgb5 = results["first_rgb5_divergence"]
+            after_intro_return = (first_rgb5 is not None
+                                  and first_rgb5["native"].get("intro_in_flight") is True
+                                  and a.get("intro_in_flight") is False
+                                  and a.get("last_intro_return_sample") is not None
+                                  and a["last_intro_return_sample"] >= first_rgb5["native"]["samples"]
+                                  and a.get("lcdc", 0x80) & 0x80
+                                  and results["first_rgb5_divergence_after_intro_return"] is None)
+            need_rgb5 = (first_rgb5 is None or after_intro_return
                          or (in_capcom and capcom["first_rgb5_difference"] is None))
             if need_rgb5 and original != port:
                 native_rgb5, clone_rgb5 = original.translate(RGB5), port.translate(RGB5)
                 if native_rgb5 != clone_rgb5:
                     if in_capcom and capcom["first_rgb5_difference"] is None:
                         capcom["first_rgb5_difference"] = {"frame": index, "native": a, "clone": b}
-                    if results["first_rgb5_divergence"] is None:
+                    if first_rgb5 is None or after_intro_return:
+                        key, prefix = ("first_rgb5_divergence_after_intro_return", "post-return-rgb5-") \
+                            if after_intro_return else ("first_rgb5_divergence", "rgb5-")
                         count, box, diff = pixel_metrics(native_rgb5, clone_rgb5)
-                        results["first_rgb5_divergence"] = {
-                            "frame": index, "different_pixels": count, "pixel_bounds": box,
-                            "native": a, "clone": b}
+                        results[key] = {"frame": index, "different_pixels": count, "pixel_bounds": box,
+                                        "native": a, "clone": b}
                         # Scale the five-bit channel difference for the PNG's eight-bit display.
                         visible_diff = bytes((value * 255 + 15) // 31 for value in diff)
-                        write_comparison(out, original, port, visible_diff, prefix="rgb5-")
+                        write_comparison(out, original, port, visible_diff, prefix=prefix)
             if results["first_divergence"] is not None:
                 continue
             if input_equal and original == port:

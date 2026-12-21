@@ -743,7 +743,7 @@ public sealed partial class ValidationRoot
             intro.HorseFaceBottomBarY != 0x48 ||
             intro.HorseFaceScrollX != 0 ||
             intro.HorseFaceSparkleVisible ||
-            intro.BlackBarPixels != 0,
+            intro.HorseTopBarRows != 0 || intro.HorseBottomBarY != 144,
             "The front-facing horse shot did not consume the three palette " +
             "steps or initialize gfx state $19's closed face interval.");
         for (int update = 0; update < 11; update++)

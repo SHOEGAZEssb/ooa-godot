@@ -98,6 +98,20 @@ class CompareTest(unittest.TestCase):
         self.assertEqual(rgb5["pixel_bounds"], [0, 0, 159, 143])
         self.assertTrue((report_path / "rgb5-comparison.png").is_file())
 
+    def test_reports_first_render_mismatch_after_an_intro_return_separately(self):
+        self.write("native", [self.white] * 4, {
+            0: {"intro_in_flight": True, "last_intro_return_sample": None},
+            1: {"intro_in_flight": False, "last_intro_return_sample": 200, "lcdc": 0},
+            2: {"intro_in_flight": False, "last_intro_return_sample": 200},
+            3: {"intro_in_flight": False, "last_intro_return_sample": 200},
+        })
+        self.write("clone", [self.black, self.black, self.white, self.black])
+        status, report = self.read_report()
+        self.assertEqual(status, 1)
+        self.assertEqual(report["first_rgb5_divergence"]["frame"], 0)
+        self.assertEqual(report["first_rgb5_divergence_after_intro_return"]["frame"], 3)
+        self.assertTrue((self.root / "report/post-return-rgb5-comparison.png").is_file())
+
     def test_length_mismatch(self):
         self.write("native", [self.black, self.black])
         self.write("clone", [self.black])
