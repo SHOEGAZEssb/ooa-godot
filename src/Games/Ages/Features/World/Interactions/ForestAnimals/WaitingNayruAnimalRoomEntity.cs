@@ -5,7 +5,7 @@ namespace Oracles;
 // bear. Its two monkey $39:$07 children and rabbit $4b:$07 retain separate slots.
 internal sealed class WaitingNayruAnimalRoomEntity : NpcCharacterRoomEntityAdapter,
     IFixedRoomEntity, IOrdinaryNpcEntity, IRoomEntityLifetime, ITalkTarget, IRoomBlocker,
-    IScreenTransitionPreloadRoomEntity, IUpdatesDuringDialogueRoomEntity, IRoomArrivalInteractionGraphics
+    IScreenTransitionPreloadRoomEntity, IUpdatesDuringDialogueRoomEntity, IRoomArrivalObjectGraphics
 {
     private readonly RoomEntityManager _entities;
     private readonly AgesNpcScriptDatabase _data;

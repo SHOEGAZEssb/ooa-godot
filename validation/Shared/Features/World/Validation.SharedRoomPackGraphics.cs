@@ -52,7 +52,7 @@ public sealed partial class ValidationRoot
         byte playtime = save.ReadField("wPlaytimeCounter");
         Vector2 position = root._scene.Player.PrecisePosition;
         // Independently traced clean ROM cutscene00 first destination updates:
-        // Ages $39 (17607), Seasons $c6 (8872) each has four cold graphics requests.
+        // Ages $39 and Seasons $c6 each have four cold graphics requests.
         int waits = 0;
         for (; waits < 8 && session.ObjectPassSuspended; waits++)
         {
@@ -66,5 +66,63 @@ public sealed partial class ValidationRoot
         fixture.Step(1, Vector2.Zero, batched: batched);
         FailIf(save.ReadField("wPlaytimeCounter") != unchecked((byte)(playtime + 1)),
             $"{save.Game}: the main thread did not resume after the last graphics transfer.");
+        // Cold-boot ROM traces: Ages 17422 -> 17450, Seasons 8686 -> 8714.
+        // The first pass sees offset $1f; four VBlank continuations consume
+        // offsets, but do not count as main updates.
+        const int firstMainPassWithClearedPalette = 28;
+        for (int visit = 2; visit <= firstMainPassWithClearedPalette; visit++)
+        {
+            FailIf(!session.Transitions.RoomPackTransitionActive,
+                $"{save.Game}: room-pack fade released before native main update {visit}.");
+            fixture.Step(1, Vector2.Zero, batched: batched);
+        }
+        FailIf(session.Transitions.RoomPackTransitionActive,
+            $"{save.Game}: room-pack fade did not release on native main update {firstMainPassWithClearedPalette}.");
+    }
+
+    private void ValidateSharedOctorokArrivalGraphics()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, (root, batched) =>
+            {
+                var session = root._gameplaySession!;
+                var rooms = session.Rooms;
+                bool ages = game == OracleGame.Ages;
+                // Staged faded arrival (not a TAS): each selected ROM room admits an Octorok.
+                int target = ages ? 0xca : 0xc4;
+                var rom = new LinkCollisionRom(game: game);
+                rom.Call(0x433a, bank: 0x3f, accumulator: EnemyId.Octorok);
+                byte header = rom[0xc200];
+                FailIf(header == 0 || EnemyDefinitionDatabase.For(rooms.AssetRoot).GraphicsHeader(EnemyId.Octorok) != header,
+                    $"{game}: Octorok graphics must come from the selected ROM enemyData.");
+                var fixture = new ApplicationValidationFixture(root);
+                var player = root._scene.Player;
+                rooms.SaveData.SetGlobalFlag(GlobalFlag.IntroDone);
+                for (int visit = 0; visit < 2; visit++)
+                {
+                    rooms.SaveData.SetGlobalFlag(ages ? AgesGlobalFlag.SuppressEraInfoOnce : 0x2f, true);
+                    session.Transitions.ApplyWarpWithDelayedFadeOut(player,
+                        new Warp(rooms.ActiveGroup, rooms.CurrentRoom.Id, -1, 0, 0, 0, target, 0x44, 0,
+                            WarpDestinationTransition.Basic));
+                    fixture.Step((int)RoomTransitionController.DelayedWarpFadeFrames, Vector2.Zero, batched: batched);
+                    FailIf(rooms.CurrentRoom.Id != target || session.ObjectPassSuspended,
+                        $"{game}: fade load must return before creating an object graphics wait.");
+                    fixture.Step(1, Vector2.Zero, batched: batched);
+                    FailIf(session.ObjectPassSuspended != (visit == 0),
+                        $"{game}: only the first cold Octorok header may suspend the arrival pass.");
+                    if (visit == 0)
+                    {
+                        byte playtime = rooms.SaveData.ReadField("wPlaytimeCounter");
+                        var position = player.PrecisePosition;
+                        fixture.Step(1, Vector2.Zero, batched: batched);
+                        FailIf(session.ObjectPassSuspended || rooms.SaveData.ReadField("wPlaytimeCounter") != playtime ||
+                            player.PrecisePosition != position,
+                            $"{game}: Octorok transfer must resume its original slot without consuming another update.");
+                    }
+                    FailIf(!session.Entities.Entities<OctorokCharacter>().Any(actor => actor.Visible),
+                        $"{game}: the Octorok did not initialize after its transfer.");
+                    fixture.Step(40, Vector2.Zero, batched: batched);
+                }
+            });
     }
 }

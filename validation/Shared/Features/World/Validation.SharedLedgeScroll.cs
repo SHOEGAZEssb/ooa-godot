@@ -96,13 +96,16 @@ public sealed partial class ValidationRoot
                             $"{game}: the actual ledge scroll must retain and freeze the sword parent.");
                         if (transitions.ScrollActive) native.UpdateLinkItems(entities.FrameCounter,0);
                     }
-                    FailIf(transitions.ScrollActive || scrollUpdates != 39 || player.LedgeJumpPhase != LedgeJumpState.AirborneAfterScroll,
+                    FailIf(transitions.ScrollActive || scrollUpdates != 39 || player.LedgeJumpPhase != LedgeJumpState.LandingSetupAfterScroll,
                         $"{game}: ledge scroll must retain setup, 32 motion updates and cleanup before resuming the destination scan.");
                     native.FinishScroll();
                     native[0xcd00] = 1;
                     native.Word(0xd00a,(9 << 8) | (native.Word(0xd00a) & 255));
-                    native.UpdateLinkItems(entities.FrameCounter,0);
-                    Compare("destination resumption");
+                    Compare("completed scroll before destination landing scan");
+                    app.Step(1,Vector2.Zero,batched:batched,afterUpdate:() =>
+                    { native.UpdateLinkItems(entities.FrameCounter,0); Compare("destination resumption"); });
+                    FailIf(player.LedgeJumpPhase != LedgeJumpState.AirborneAfterScroll || native[0xd005] != 1,
+                        $"{game}: the first post-scroll update must scan the landing without applying fall speed.");
                     for (int landing = 0; landing < 80 && player.LedgeJumpPhase != LedgeJumpState.None; landing++)
                         app.Step(1,Vector2.Zero,batched:batched,afterUpdate:() =>
                         { native.UpdateLinkItems(entities.FrameCounter,0); Compare("destination fall/landing"); });

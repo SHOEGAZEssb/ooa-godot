@@ -47,7 +47,7 @@ internal sealed class GameplayObjectDispatcher(
         if (_nativeItemPostPending)
         {
             _entityPass = entities.RunObjectPass(delta, player,
-                loadInteractionGraphics: transitions.TakeRoomArrivalGraphicsInitialization());
+                loadArrivalGraphics: transitions.TakeRoomArrivalGraphicsInitialization());
             if (ContinueEntityPass()) return;
         }
         StartInteractionTail(delta, transitions);

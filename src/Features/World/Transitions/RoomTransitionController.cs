@@ -426,6 +426,10 @@ public class RoomTransitionController : IDisposable
 		// therefore permits the first normal Link update on this same tick.
 		if (!_warpActive || _warpPhase != WarpPhase.FadeIn || _destinationWalk ||
 			ExtendedSequenceActive) return false;
+		// cutscene05 has already advanced the palette when it enables the LCD.
+		// This first destination pass uses that offset; only its actual VBlank
+		// continuations and the following main pass advance the thread again.
+		if (_roomPackArrival is not null && _roomArrivalGraphicsInitialization) return true;
 		// warpTransition5 can land in water before the fade ends. Link is
 		// already in state $01 when the palette thread releases input.
 		var handler = _warps.HandlerFor(_pendingWarp.DestinationTransition);
@@ -451,7 +455,7 @@ public class RoomTransitionController : IDisposable
 	internal void AdvanceRoomArrivalPaletteDuringGraphicsTransfer()
 	{
 		// the palette thread keeps running while the room's first object pass
-		// yields to VBlank for interaction graphics, without another Link update.
+		// yields to VBlank for object graphics, without another Link update.
 		if (_warpPhase == WarpPhase.FadeIn && !ExtendedSequenceActive)
 			AdvanceWarpUpdate();
 	}

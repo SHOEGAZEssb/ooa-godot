@@ -5,10 +5,10 @@ namespace Oracles;
 internal sealed class EventOwnedNpcRoomEntity(NpcCharacter npc)
     : NpcCharacterRoomEntityAdapter(
         RequireEventOwned(npc), npc.SetTransitionDrawOffset),
-        IVariableRoomEntity, IRoomBlocker, ITalkTarget, IOrdinaryNpcEntity, IRoomArrivalInteractionGraphics
+        IVariableRoomEntity, IRoomBlocker, ITalkTarget, IOrdinaryNpcEntity, IRoomArrivalObjectGraphics
 {
     internal Func<byte>? ArrivalGraphics { private get; init; }
-    byte? IRoomArrivalInteractionGraphics.PendingGraphicsHeader => ArrivalGraphics?.Invoke();
+    byte? IRoomArrivalObjectGraphics.PendingGraphicsHeader => ArrivalGraphics?.Invoke();
     private bool _positionInitialized;
     public bool RefreshVisibility { get; private set; } = true;
     // a native state-zero predicate must not delete an initialized actor when

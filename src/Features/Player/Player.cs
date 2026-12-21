@@ -1243,7 +1243,7 @@ public partial class Player : Node2D
 		if (!resumeLedgeJump)
 			SetLocalRespawnPosition(position);
 		if (resumeLedgeJump)
-			_world.ResumeLedgeHopAfterScroll(this);
+			_ledgeJumpState = LedgeJumpState.LandingSetupAfterScroll;
 		_walking = false;
 		QueueRedraw();
 	}
@@ -3855,5 +3855,6 @@ internal enum LedgeJumpState
 	Airborne,
 	AirborneBeforeScroll,
 	WaitingForScroll,
+	LandingSetupAfterScroll,
 	AirborneAfterScroll
 }

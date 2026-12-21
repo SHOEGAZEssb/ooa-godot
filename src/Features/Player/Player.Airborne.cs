@@ -53,7 +53,7 @@ public partial class Player
 		Vector2 landingPosition,
 		int cliffLength)
 	{
-		if (_ledgeJumpState != LedgeJumpState.WaitingForScroll)
+		if (_ledgeJumpState != LedgeJumpState.LandingSetupAfterScroll)
 		{
 			throw new InvalidOperationException(
 				"A ledge jump can resume only after its scrolling transition.");
@@ -466,6 +466,14 @@ public partial class Player
 
 	private void AdvanceLedgeHopUpdate()
 	{
+		if (_ledgeJumpState == LedgeJumpState.LandingSetupAfterScroll)
+		{
+			// linkState12@substate3 observes the completed scroll on Link's
+			// next visit. It places Y/Z and returns without advancing the fall.
+			_world.ResumeLedgeHopAfterScroll(this);
+			return;
+		}
+
 		int movementFixed = _ledgeSpeedRaw * 256 / 40;
 		_ledgeGroundYFixed += _ledgeDirection.Y * movementFixed;
 		_ledgeGroundXFixed += _ledgeDirection.X * movementFixed;

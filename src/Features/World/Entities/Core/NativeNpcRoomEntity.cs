@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-internal class NativeNpcRoomEntity : NpcRoomEntity, INativeInteractionRoomEntity, IDetectionSource, IRoomArrivalInteractionGraphics
+internal class NativeNpcRoomEntity : NpcRoomEntity, INativeInteractionRoomEntity, IDetectionSource, IRoomArrivalObjectGraphics
 {
     private readonly OracleRuntimeState _memory;
     private readonly Player _player;
@@ -19,7 +19,7 @@ internal class NativeNpcRoomEntity : NpcRoomEntity, INativeInteractionRoomEntity
     { _memory = memory; _player = player; _animation = animation; _text = text; _initialize = initialize; }
     public bool NativeInitializationPending => !Finished && !Initialized;
     internal Func<byte?>? InitializationGraphics { private get; set; }
-    byte? IRoomArrivalInteractionGraphics.PendingGraphicsHeader =>
+    byte? IRoomArrivalObjectGraphics.PendingGraphicsHeader =>
         NativeInitializationPending ? InitializationGraphics?.Invoke() : null;
     Vector2 IDetectionSource.DetectionPosition => Npc.Position;
     int IDetectionSource.DetectionAngle => ReadByte(0x49);

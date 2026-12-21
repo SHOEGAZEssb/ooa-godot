@@ -9,7 +9,9 @@ internal sealed class EnemyDefinitionDatabase
     internal static EnemyDefinitionDatabase For(string root) => Packs.GetOrAdd(root,
         static key => new Lazy<EnemyDefinitionDatabase>(() => new(key))).Value;
     private readonly Dictionary<(int Id, int SubId), ImportedEnemyDefinition> _definitions = new();
+    private readonly byte[] _graphicsHeaders;
     internal string AssetRoot { get; }
+    internal byte GraphicsHeader(int id) => _graphicsHeaders[id];
     internal IReadOnlyDictionary<(int Id, int SubId), ImportedEnemyDefinition> Definitions => _definitions;
     internal ImportedEnemyDefinition Get(int id, int subId = 0) => _definitions.TryGetValue((id, subId), out var record)
         ? record : throw new KeyNotFoundException($"{AssetRoot}objects/common_enemies.tsv: native enemy ${id:x2}:${subId:x2} has no imported definition.");
@@ -17,6 +19,9 @@ internal sealed class EnemyDefinitionDatabase
     private EnemyDefinitionDatabase(string root)
     {
         AssetRoot = root;
+        _graphicsHeaders = OracleAssetCache.ReadBytes(root + "metadata/enemy_graphics_headers.bin");
+        if (_graphicsHeaders.Length != 0x80)
+            throw new InvalidOperationException($"{root}: invalid enemyData graphics header count.");
         GeneratedTable table = GeneratedTable.Load(
             AssetRoot + "objects/common_enemies.tsv",
             new GeneratedTableSchema(

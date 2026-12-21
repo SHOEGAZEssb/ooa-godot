@@ -101,6 +101,10 @@ internal sealed partial class NativeRomAssets
         ReadTransitionGraphics();
         ReadVisuals(index);
         ReadInteractionGraphicsHeaders();
+        // getObjectGfxIndexForEnemy reads the first byte of each enemyData row.
+        int enemyData = _symbols["enemyData"];
+        Add("metadata/enemy_graphics_headers.bin",
+            Enumerable.Range(0, 0x80).Select(id => _rom[enemyData + id * 4]).ToArray());
         ReadTables(index);
         ReadScripts();
         const int linkAddress = 0x68000, linkLength = 0x22e0, rodAddress = 0x6af40, rodLength = 0xa0;

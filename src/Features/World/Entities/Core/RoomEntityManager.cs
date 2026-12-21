@@ -1078,7 +1078,7 @@ public sealed partial class RoomEntityManager : IDisposable
 	}
 
 	internal IEnumerator<byte> RunObjectPass(double delta, Player player, bool timeWarpArrival = false,
-		bool enemiesDisabled = false, bool loadInteractionGraphics = false)
+		bool enemiesDisabled = false, bool loadArrivalGraphics = false)
 	{
 		InitializedInteractionUpdatesAllowed = false;
 		InitializedPartUpdatesAllowed = false;
@@ -1311,10 +1311,10 @@ public sealed partial class RoomEntityManager : IDisposable
 							FreezesDuringSeedBurn: true
 						})
 						continue;
-				// interactionLoadGraphics returns to the same slot after VRAM transfer.
+				// cold enemy/interaction graphics resume at the same slot after VRAM transfer.
 				// Keep the live slot enumerator so earlier objects, Link and input do not repeat.
-				if (loadInteractionGraphics && phase == 2 &&
-					entity is IRoomArrivalInteractionGraphics graphics &&
+				if (loadArrivalGraphics &&
+					entity is IRoomArrivalObjectGraphics graphics &&
 					graphics.PendingGraphicsHeader is { } header && ObjectGraphics.RequireForRoomArrival(header))
 					yield return header;
 				if (entity is IFixedRoomEntity fixedEntity)

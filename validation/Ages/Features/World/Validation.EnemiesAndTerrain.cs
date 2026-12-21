@@ -7055,6 +7055,10 @@ public sealed partial class ValidationRoot
             _player.LedgeJumpPhase != LedgeJumpState.WaitingForScroll,
             "The ledge scroll ended before setup, 32 motion updates, and cleanup completed.");
         UpdateScrollingTransition(1.0 / 60.0);
+        FailIf(_scrollTransitionActive || _player.LedgeJumpPhase != LedgeJumpState.LandingSetupAfterScroll ||
+            _player.PrecisePosition != new Vector2(80, 9) || _player.LedgeZ != 0,
+            "Finishing the scroll must retain Link at the edge until the next object update.");
+        _player._PhysicsProcess(1.0 / 60.0);
         FailIf(
             _scrollTransitionActive ||
             _player.LedgeJumpPhase != LedgeJumpState.AirborneAfterScroll ||

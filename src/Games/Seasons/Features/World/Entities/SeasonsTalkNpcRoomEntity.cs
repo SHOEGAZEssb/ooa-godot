@@ -36,7 +36,9 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
     }
     private byte? PendingGraphics()
     {
-        if (!_data.Select(Entity.Record, _session.Save, _session.Memory).Visible) return null;
+        // bird.s requests graphics before the event visibility checks in state zero.
+        if (_source.Id != SeasonsInteractionId.Bird &&
+            !_data.Select(Entity.Record, _session.Save, _session.Memory).Visible) return null;
         // miscBoyNpcs.s saves the selected story subtype and uses var03
         // (the placement's upper nibble) for interactionInitGraphics.
         int subId = _source.Id == SeasonsInteractionId.MiscBoy ? _source.SubId >> 4 : StorySubId();
