@@ -384,8 +384,12 @@ public sealed partial class ValidationRoot
 
         IReadOnlyList<CutsceneCommandSchemaEntry> entries =
             CutsceneCommandSchema.Entries;
+        var concreteCommands = typeof(CutsceneCommand).Assembly.GetTypes()
+            .Where(type => !type.IsAbstract && typeof(CutsceneCommand).IsAssignableFrom(type))
+            .ToHashSet();
         FailIf(
-            entries.Count != 65 ||
+            !concreteCommands.SetEquals(entries.Select(entry => entry.CommandType)) ||
+            entries.Count(entry => entry.CommandType == typeof(CutsceneSetAngleAndAnimationCommand)) != 1 ||
             entries.Count(entry => entry.CommandType == typeof(CutsceneCheckFlagSetCommand)) != 1 ||
             entries.Count(entry => entry.CommandType == typeof(CutsceneSetTileAtCommand)) != 1 ||
             entries.Count(entry => entry.CommandType == typeof(CutsceneSetTileHereCommand)) != 1 ||
@@ -401,7 +405,7 @@ public sealed partial class ValidationRoot
             entries.Count(entry =>
                 entry.CommandType == typeof(CutsceneCheckTextCommand)) != 1,
             "The cutscene command schema no longer declares exactly one entry " +
-            "for each of the 65 typed command records.");
+            "for each concrete typed command record.");
         FailIf(!CutsceneFieldShape.IsValid("hex-byte", "ff") || CutsceneFieldShape.IsValid("hex-byte", "100"),
             "The script tile position and index must each fit one byte.");
 
