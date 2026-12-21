@@ -90,12 +90,12 @@ internal sealed partial class SeasonsOpeningEvent
         State = 0;
     }
 
-    internal void FinishForest()
+    internal void BeginForestExit()
     {
-        session.LoadRoom(0x97, 0);
-        session.Link.WarpTo(new(0x48, 0x48)); session.Link.Face(Vector2I.Up);
-        NativeLink.End(); session.DisabledObjects = 0; Phase = SeasonsOpeningPhase.Troupe;
-        Fade(false);
+        session.Save.SetGlobalFlag(SeasonsGlobalFlag.SeasonAlwaysSpring);
+        session.Transitions.RequestNativeFadeOutWarp(session.OpeningData.ForestExit(session.Rooms.ActiveGroup, session.RoomId));
+        if (NativeLink.Active) NativeLink.End();
+        Phase = SeasonsOpeningPhase.Troupe;
     }
 
     private void BeginAftermath()

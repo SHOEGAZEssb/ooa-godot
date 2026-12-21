@@ -151,8 +151,7 @@ internal sealed partial class SeasonsOpeningActor : INativeInteractionRoomEntity
                 Runner.AdvanceFrame();
                 if (!Runner.Active && !_deleted)
                 {
-                    if (State == 0) { State = 1; _session.StartOpening(SeasonsOpeningPhase.Forest).Fade(true); }
-                    else if (!_session.Fading) _session.ActiveOpening.FinishForest();
+                    if (State == 0) { State = 1; _session.ActiveOpening.BeginForestExit(); }
                 }
                 break;
             case 0x4e: Troupe(); break;

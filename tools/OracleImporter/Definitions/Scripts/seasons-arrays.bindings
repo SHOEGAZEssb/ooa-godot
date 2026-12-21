@@ -78,6 +78,7 @@ npcs/native_tables dance-tutorial-poses 12 object_code/seasons/interactions:inte
 npcs/native_tables dance-link-animations 6 object_code/seasons/interactions:specialObject01AnimationDataPointers
 npcs/native_tables dance-prize-rings 4 object_code/seasons/interactions:seasonsFunc_15_5e20@table_5e4a
 npcs/native_tables dance-exit 5 danceHallMinigame.s:warpDestVariables
+opening/native_tables forest-exit 5 object_code/seasons/interactions/din.s:dinState1_subid9@warpDestVariables
 npcs/native_tables maku-bubble-offsets 24 enemyCode56@bubbleOffsetAndCollisionRadius
 npcs/native_tables blaino-retreat 8 seasonsTable_0d_73d7
 npcs/native_tables blaino-guard 8 seasonsTable_0d_78a3

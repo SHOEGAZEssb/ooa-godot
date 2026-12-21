@@ -1,3 +1,4 @@
+using System.IO;
 
 namespace Oracles;
 
@@ -8,6 +9,7 @@ internal sealed class SeasonsOpeningData
     internal readonly byte[] OnoxFlash = OracleAssetCache.ReadBytes(Root + "opening/onox-flash.bin");
     private readonly byte[] _dinHeights = OracleAssetCache.ReadBytes(Root + "opening/din-height.bin");
     internal int OscillatingHeight(int frame) => unchecked((sbyte)_dinHeights[(frame >> 3) & 7]);
+    private readonly GeneratedTableRow _forestExit = Table("native_tables", ["profile", "values", "source"]).SingleRow();
     internal NewGameIntroDatabase LinkSprites { get; } = NewGameIntroDatabase.For(Root);
     internal readonly Dictionary<string, IReadOnlyList<CutsceneCommand>> Scripts =
         CutsceneCommandCatalog.LoadPrograms(Root + "opening/commands.tsv");
@@ -41,6 +43,17 @@ internal sealed class SeasonsOpeningData
 
     internal string Text(int id) => _texts.TryGetValue(id, out var text) ? text :
         throw new NotSupportedException($"Seasons opening: unbound TX_{id:x4}.");
+
+    internal Warp ForestExit(int group, int room)
+    {
+        string source = _forestExit.RequiredString(2);
+        byte[] bytes = _forestExit.SplitRequired(1, ',').Select(value => Convert.ToByte(value, 16)).ToArray();
+        if (_forestExit.RequiredString(0) != "forest-exit" || bytes is not [0x80, _, 0x00, _, 0x83])
+            throw new InvalidDataException($"{source}: opening exit must use the direct-room delayed fade and enterscreen arrival.");
+        const int fadeDelay = 4;
+        return new(group, room, -1, 0, 0, bytes[0] & 7, bytes[1], bytes[3], 0,
+            WarpDestinationTransition.EnterScreen, DirectFadeOut: true, NativeFadeDelay: fadeDelay, NativeSource: source);
+    }
     internal byte[] Registers(int index) => _registers[index];
     internal ObjectSpriteFrame[] LinkFrames(int animation, int direction = 0) => LinkSprites.SpriteFrames($"link-native-{animation:x2}-{direction}");
     internal int LinkLoop(int animation) => _linkLoops[animation].Loop;

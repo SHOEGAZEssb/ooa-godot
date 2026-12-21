@@ -156,8 +156,31 @@ public sealed partial class ValidationRoot
                 FailIf(selector.IsActive || session.Phase != SeasonsOpeningPhase.Pregame || root.FileSlotExists(0, OracleGame.Ages),
                     "Seasons must begin its own pregame without touching an Ages file slot.");
                 int previousPlaytime = session.Save.ReadField("wPlaytimeCounter");
+                int forestFadeUpdates = 0;
+                bool sawForestFade = false, sawTroupeLoad = false;
                 var application = new ApplicationValidationFixture(root, () =>
                 {
+                    if (!sawTroupeLoad && session.Phase == SeasonsOpeningPhase.Troupe)
+                    {
+                        // Clean US $0a:$670b installs $80,$97,$00,$44,$83.
+                        // The room ID changes 125 main updates after the first
+                        // delayed white-fade step, not after a 32-update fade.
+                        if (session.RoomId == 0xa7)
+                        {
+                            FailIf(!session.Transitions.IsTransitioning ||
+                                !session.Save.HasGlobalFlag(SeasonsGlobalFlag.SeasonAlwaysSpring),
+                                "Din's $83 warp must set permanent spring and keep the forest loaded under the source fade.");
+                            forestFadeUpdates++;
+                            sawForestFade = true;
+                        }
+                        else
+                        {
+                            bool correctDestination = session.Rooms.ActiveGroup == 0 && session.RoomId == 0x97;
+                            FailIf(!sawForestFade || forestFadeUpdates != 125 || !correctDestination,
+                                $"Din's $83 warp reached room ${session.RoomId:x2} after {forestFadeUpdates} source updates; expected $97 after 125.");
+                            sawTroupeLoad = true;
+                        }
+                    }
                     int playtime = session.Save.ReadField("wPlaytimeCounter");
                     if (playtime == previousPlaytime) return;
                     FailIf(playtime != ((previousPlaytime + 1) & 0xff) || session.FrameCounter != playtime,
@@ -174,7 +197,8 @@ public sealed partial class ValidationRoot
                     if (!batched && session.Phase == SeasonsOpeningPhase.Forest && session.Actors.Any(actor => actor is { Id: 0xa5 } && actor.Node.Position.Y is > 20 and < 48))
                         await CaptureSeasonsOpeningScreen("forest",root.GetViewport());
                 }
-                FailIf(session.Phase != SeasonsOpeningPhase.Troupe, "Seasons summoning/discovery failed to reach playable room $97.");
+                FailIf(session.Phase != SeasonsOpeningPhase.Troupe || !sawTroupeLoad,
+                    "Seasons summoning/discovery failed to reach playable room $97 through its shared warp.");
                 application.Step(40, Vector2.Zero, batched: batched);
                 FailIf(session.DisabledObjects != 0 || session.Link.CutsceneControlled || session.Link.Position != new Vector2(0x48,0x48),
                     "Forest warp $83 with packed position $44 must place Link directly, facing up, without an entrance walk.");
