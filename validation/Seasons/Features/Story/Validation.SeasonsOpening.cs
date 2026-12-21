@@ -234,8 +234,30 @@ public sealed partial class ValidationRoot
                 SeasonsOpeningPhase preceding = session.Phase;
                 long leftTurnUpdate = -1;
                 long upTurnUpdate = -1;
+                long explosionInitUpdate = -1;
+                bool checkedExplosionPhases = false;
                 void ObservePhase()
                 {
+                    if (session.Phase == SeasonsOpeningPhase.TempleSinking && session.Signal(3) == 0 &&
+                        !checkedExplosionPhases)
+                    {
+                        var explosions = session.Actors.Where(actor => actor.Id == 0x86).ToArray();
+                        if (explosions.Length == 5 && explosions.All(actor => actor.Initialized))
+                        {
+                            if (explosionInitUpdate < 0)
+                            {
+                                explosionInitUpdate = application.UpdateCount;
+                                FailIf(explosions.Any(actor => actor.Node.CurrentAnimationFrame != 0),
+                                    "Temple explosions must all display the native first frame before the stagger.");
+                            }
+                            if (application.UpdateCount == explosionInitUpdate + 6)
+                            {
+                                FailIf(explosions.Any(actor => actor.Node.CurrentAnimationFrame != actor.Subid + 1),
+                                    "Temple explosions must load each subid's native next frame after the initial six updates.");
+                                checkedExplosionPhases = true;
+                            }
+                        }
+                    }
                     if (session.Phase == SeasonsOpeningPhase.Aftermath && !session.Dialogue.IsOpen &&
                         session.LastText is 0x2500 or 0x2501 &&
                         session.Actors.FirstOrDefault(actor => actor.Id == 0x9d)?.Runner is
@@ -344,6 +366,7 @@ public sealed partial class ValidationRoot
                 FailIf(leftTurnUpdate < 0 || upTurnUpdate - leftTurnUpdate != 56,
                     $"Impa's post-dialogue turns must preserve the native 56-update interval; observed {leftTurnUpdate} and {upTurnUpdate}.");
                 FailIf(danceUpdates is < 360 or > 363, $"Din's $0258 close-up must reject A until its counter is below $00f0; observed {danceUpdates} active updates.");
+                FailIf(!checkedExplosionPhases, "Temple opening never verified the native explosion animation phase offset.");
                 FailIf(restoredLightningBits != 0x0f, "The opening must verify all four lightning destruction lists through actual PART updates.");
                 FailIf(!session.Complete || session.RoomId != 0xb6 || !session.Save.HasGlobalFlag(0x0a) || session.Save.HasGlobalFlag(0x30) ||
                     !session.Save.HasRoomFlag(0,0x98,0xc0) || !session.Save.HasRoomFlag(0,0xb6,0x40) || session.DisabledObjects != 0 || session.Link.CutsceneControlled,

@@ -41,10 +41,15 @@ internal sealed partial class SeasonsOpeningEvent
         _presentation.QueueFree();
     }
 
-    internal void Fade(bool outward, bool fast = false, bool black = false)
+    private bool _nativeWhiteFadeIn;
+
+    internal void Fade(bool outward, bool fast = false, bool black = false, bool nativeWhiteFadeIn = false)
     {
         _fadeOut = outward;
-        _fadeRemaining = _fadeDuration = fast ? 11 : 32;
+        // The native white fade-in starts at $20 and finishes on borrow.
+        // This leaves one admitted update at offset zero before the mode clears.
+        _nativeWhiteFadeIn = nativeWhiteFadeIn;
+        _fadeRemaining = _fadeDuration = nativeWhiteFadeIn ? 33 : fast ? 11 : 32;
         Overlay.Material = black ? _blackFade : _whiteFade;
         Overlay.Color = new(Colors.White, outward ? 0 : 1);
     }
@@ -53,7 +58,8 @@ internal sealed partial class SeasonsOpeningEvent
         if (_fadeRemaining == 0) return;
         _fadeRemaining--;
         float amount = (_fadeDuration - _fadeRemaining) * (_fadeDuration == 11 ? 3 : 1) / 31f;
-        Overlay.Color = new(Colors.White, Math.Clamp(_fadeOut ? amount : 1 - amount, 0, 1));
+        float alpha = _nativeWhiteFadeIn ? (_fadeRemaining - 1) / 31f : _fadeOut ? amount : 1 - amount;
+        Overlay.Color = new(Colors.White, Math.Clamp(alpha, 0, 1));
     }
 
     private void SetFlash(bool white) => Overlay.Color = new(Colors.White, white ? 1 : 0);
@@ -323,7 +329,7 @@ internal sealed partial class SeasonsOpeningEvent
                 Screen.Load("GFXH_TEMPLEFALL_SCENE1", "PALH_SEASONS_98", 0x0e);
                 Spawn(0x77, 1, Vector2.Zero); Spawn(0x77, 0, Vector2.Zero);
                 _windowY = Screen.WindowY; _counter = 60; session.Signal(3, 0); _shakePhase = 2;
-                session.Sound.PlaySound(SoundId.MusDisaster); Fade(false); State++; break;
+                session.Sound.PlaySound(SoundId.MusDisaster); Fade(false, nativeWhiteFadeIn: true); State++; break;
             case 1:
                 if (!session.Fading && Tick())
                 {

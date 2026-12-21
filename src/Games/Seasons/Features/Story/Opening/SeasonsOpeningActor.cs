@@ -20,6 +20,7 @@ internal sealed partial class SeasonsOpeningActor : INativeInteractionRoomEntity
     internal int State { get; private set; }
     private int _counter, _counter2, _savedX, _angle, _speed, _lightningRow;
     private bool _scriptStarted, _deleted;
+    private bool _explosionFirstFrame;
 
     Node2D IRoomEntity.Node => Node;
     public bool Finished => _deleted;
@@ -128,7 +129,9 @@ internal sealed partial class SeasonsOpeningActor : INativeInteractionRoomEntity
                     Script("impaScript_afterOnoxTakesDin"); return;
                 case 0x4f: InitializeImprisonment(); return;
                 case 0x77: SetAnimation(Subid); return;
-                case 0x86: ResetExplosion(); return;
+                case 0x86:
+                    SetAnimation(0); _explosionFirstFrame = true;
+                    RepositionExplosion(); return;
                 case 0x88:
                     Node.Hide(); Node.SetFixedDrawPriority(ObjectDrawPriority.BehindLinkZIndex);
                     Node.Position = new(0, Subid == 0 ? 0x28 : (0x28 - _session.ActiveOpening.Screen.ScrollY) & 255);
@@ -318,7 +321,7 @@ internal sealed partial class SeasonsOpeningActor : INativeInteractionRoomEntity
                 _session.Signal(0, 8); Delete(); break;
         }
     }
-    private void ResetExplosion()
+    private void RepositionExplosion()
     {
         int[][] positions = [[0x79,0x42,0x7b,0x4e,0x7e,0x5b,0x80,0x70,0x81,0x8a],
             [0,0x38,0x6c,0x20,0x48,0x40,0x3c,0x91,0x34,0x64],
@@ -329,13 +332,24 @@ internal sealed partial class SeasonsOpeningActor : INativeInteractionRoomEntity
         if (_counter2 >= positions.Length) throw Unsupported();
         int y = positions[_counter2][Subid * 2] + (_session.Random.Next().Value & 3) - 2;
         int x = positions[_counter2][Subid * 2 + 1] + (_session.Random.Next().Value & 3) - 2;
-        Node.Position = new(x & 255, y & 255); SetAnimation(0);
+        Node.Position = new(x & 255, y & 255);
     }
     private void Explosion()
     {
         if (_session.Signal(3) == 0xff) { Delete(); return; }
-        if (_counter2 != (_session.Signal(3) & 0x7f) || Node.CurrentAnimationParameter == 0xff) ResetExplosion();
-        Node.AdvanceAnimationUpdates(1); Node.SetScriptVisible(((_session.FrameCounter ^ Subid) & 1) != 0);
+        // templeSinkingExplosion.s relocates on a scene change or a $ff
+        // animation marker; it does not restart the animation.
+        if (_counter2 != (_session.Signal(3) & 0x7f) || Node.CurrentAnimationParameter == 0xff)
+            RepositionExplosion();
+        Node.AdvanceAnimationUpdates(1);
+        // The native initializer offsets the next animation pointer by the
+        // subid without altering the first visible frame or its duration.
+        if (_explosionFirstFrame && Node.CurrentAnimationFrame != 0)
+        {
+            _explosionFirstFrame = false;
+            for (int skipped = 0; skipped < Subid; skipped++) Node.ForceNextAnimationFrame();
+        }
+        Node.SetScriptVisible(((_session.FrameCounter ^ Subid) & 1) != 0);
     }
     private NotSupportedException Unsupported() => new($"Seasons opening interaction ${Id:x2}:${Subid:x2} state ${State:x2} is unsupported.");
 }
