@@ -48,11 +48,13 @@ internal sealed class SeasonsOpeningData
     {
         string source = _forestExit.RequiredString(2);
         byte[] bytes = _forestExit.SplitRequired(1, ',').Select(value => Convert.ToByte(value, 16)).ToArray();
-        if (_forestExit.RequiredString(0) != "forest-exit" || bytes is not [0x80, _, 0x00, _, 0x83])
-            throw new InvalidDataException($"{source}: opening exit must use the direct-room delayed fade and enterscreen arrival.");
+        if (_forestExit.RequiredString(0) != "forest-exit" || bytes is not [0x80, _, WarpDestinationTransition.Basic, _, 0x83])
+            throw new InvalidDataException($"{source}: opening exit must use the direct-room delayed fade and standing arrival.");
+        // m_HardcodedWarpA stores wWarpTransition separately from wWarpTransition2.
+        // $83 requests cutscene03 with the delayed fade; it is not the arrival mode.
         const int fadeDelay = 4;
         return new(group, room, -1, 0, 0, bytes[0] & 7, bytes[1], bytes[3], 0,
-            WarpDestinationTransition.EnterScreen, DirectFadeOut: true, NativeFadeDelay: fadeDelay, NativeSource: source);
+            WarpDestinationTransition.Basic, DirectFadeOut: true, NativeFadeDelay: fadeDelay, NativeSource: source);
     }
     internal byte[] Registers(int index) => _registers[index];
     internal ObjectSpriteFrame[] LinkFrames(int animation, int direction = 0) => LinkSprites.SpriteFrames($"link-native-{animation:x2}-{direction}");

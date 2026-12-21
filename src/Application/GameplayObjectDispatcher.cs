@@ -47,7 +47,7 @@ internal sealed class GameplayObjectDispatcher(
         if (_nativeItemPostPending)
         {
             _entityPass = entities.RunObjectPass(delta, player,
-                loadInteractionGraphics: transitions.TakeRoomPackGraphicsInitialization());
+                loadInteractionGraphics: transitions.TakeRoomArrivalGraphicsInitialization());
             if (ContinueEntityPass()) return;
         }
         StartInteractionTail(delta, transitions);
@@ -71,7 +71,7 @@ internal sealed class GameplayObjectDispatcher(
         Input.UseGameKeys(rooms.RuntimeState);
         if (_entityPass is not null)
         {
-            transitions.AdvanceRoomPackArrivalPalette();
+            transitions.AdvanceRoomArrivalPaletteDuringGraphicsTransfer();
             if (ContinueEntityPass()) return;
             StartInteractionTail(delta, transitions);
             return;

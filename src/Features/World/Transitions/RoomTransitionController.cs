@@ -51,7 +51,7 @@ public class RoomTransitionController : IDisposable
 	private protected bool _warpActive;
 	private bool _tileWarpCheckRequested;
 	private Vector2? _roomPackArrival;
-	private bool _roomPackGraphicsInitialization;
+	private bool _roomArrivalGraphicsInitialization;
 	private protected bool _suppressDestinationMusic;
 	private WarpPhase _warpPhase;
 	private protected Warp _pendingWarp;
@@ -414,7 +414,8 @@ public class RoomTransitionController : IDisposable
 		UpdateWarpAndEffects(delta);
 		// cutscene05 returns after enabling the LCD. The palette thread visits
 		// the newly started mode $07 before the first destination object pass.
-		if (_roomPackGraphicsInitialization) AdvanceRoomPackArrivalPalette();
+		if (_roomPackArrival is not null && _roomArrivalGraphicsInitialization)
+			AdvanceRoomArrivalPaletteDuringGraphicsTransfer();
 		return true;
 	}
 
@@ -440,18 +441,18 @@ public class RoomTransitionController : IDisposable
 		return true;
 	}
 
-	internal bool TakeRoomPackGraphicsInitialization()
+	internal bool TakeRoomArrivalGraphicsInitialization()
 	{
-		bool firstPass = _roomPackGraphicsInitialization;
-		_roomPackGraphicsInitialization = false;
-		return firstPass && _roomPackArrival is not null && _warpPhase == WarpPhase.FadeIn;
+		bool firstPass = _roomArrivalGraphicsInitialization;
+		_roomArrivalGraphicsInitialization = false;
+		return firstPass && _warpPhase == WarpPhase.FadeIn;
 	}
 
-	internal void AdvanceRoomPackArrivalPalette()
+	internal void AdvanceRoomArrivalPaletteDuringGraphicsTransfer()
 	{
-		// The palette thread can run after room load and during the first
-		// object pass's graphics waits, independently of Link and the game clock.
-		if (_roomPackArrival is not null && _warpPhase == WarpPhase.FadeIn)
+		// the palette thread keeps running while the room's first object pass
+		// yields to VBlank for interaction graphics, without another Link update.
+		if (_warpPhase == WarpPhase.FadeIn && !ExtendedSequenceActive)
 			AdvanceWarpUpdate();
 	}
 
@@ -1348,7 +1349,6 @@ public class RoomTransitionController : IDisposable
 			// cutscene05 calls func_4493 before initializeRoom.
 			_player.WarpTo(arrival);
 			DeactivateWarpAtPlayerPosition(_player);
-			_roomPackGraphicsInitialization = true;
 		}
 		else
 			// cutscene03: applyWarpDest places Link before setEnteredWarpPosition,
@@ -1439,6 +1439,10 @@ public class RoomTransitionController : IDisposable
 		if (warp.DestinationTransition == WarpDestinationTransition.Invisible)
 			_player.Visible = false;
 		BeginDestinationPresentation(spawn);
+		// reuse the cutscene05 transfer path for traced delayed cutscene03 warps.
+		// leave ordinary, non-delayed loads on their existing schedule.
+		_roomArrivalGraphicsInitialization = _warpPhase == WarpPhase.FadeIn && !ExtendedSequenceActive &&
+			(_roomPackArrival is not null || _warpFadeOutFrames == DelayedWarpFadeFrames);
 		_warpFrame = 0.0f;
 		ResetCamera();
 		// Ages cutscene03 clears wDontUpdateStatusBar after initializeRoom.

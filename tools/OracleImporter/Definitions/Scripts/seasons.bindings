@@ -801,7 +801,6 @@ on setangleandanimation actor=Self host=SetAngle handler=-
 on setanimation style=Normal
 use scripts:troupeScript1
 use scripts:troupeScript2
-  at 5 host=Native
 use scripts:troupeScript3
 use scripts:troupeScript4
 use scripts:troupeScript_Impa

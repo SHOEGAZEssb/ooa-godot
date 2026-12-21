@@ -157,6 +157,7 @@ public sealed partial class ValidationRoot
                     "Seasons must begin its own pregame without touching an Ages file slot.");
                 int previousPlaytime = session.Save.ReadField("wPlaytimeCounter");
                 int forestFadeUpdates = 0;
+                int troupeArrivalTransfers = 0;
                 bool sawForestFade = false, sawTroupeLoad = false;
                 var application = new ApplicationValidationFixture(root, () =>
                 {
@@ -182,6 +183,15 @@ public sealed partial class ValidationRoot
                         }
                     }
                     int playtime = session.Save.ReadField("wPlaytimeCounter");
+                    if (sawTroupeLoad && session.RoomId == 0x97 && root._gameplaySession!.ObjectPassSuspended)
+                    {
+                        // native cutscene00 yields once for the cold season-info graphics.
+                        // Link's standing warp handler has run, but no second Link update has.
+                        troupeArrivalTransfers++;
+                        FailIf(session.Link.FacingVector != Vector2I.Down ||
+                            session.Link.PrecisePosition != new Vector2(0x48, 0x48),
+                            "Forest $83 selects a delayed fade, not EnterScreen; the $00 arrival stands facing down.");
+                    }
                     if (playtime == previousPlaytime) return;
                     FailIf(playtime != ((previousPlaytime + 1) & 0xff) || session.FrameCounter != playtime,
                         "Seasons mainThread must publish playtime before native intro, scroll and normal object phases, once per original update.");
@@ -200,8 +210,9 @@ public sealed partial class ValidationRoot
                 FailIf(session.Phase != SeasonsOpeningPhase.Troupe || !sawTroupeLoad,
                     "Seasons summoning/discovery failed to reach playable room $97 through its shared warp.");
                 application.Step(40, Vector2.Zero, batched: batched);
-                FailIf(session.DisabledObjects != 0 || session.Link.CutsceneControlled || session.Link.Position != new Vector2(0x48,0x48),
-                    "Forest warp $83 with packed position $44 must place Link directly, facing up, without an entrance walk.");
+                FailIf(troupeArrivalTransfers != 1 || session.DisabledObjects != 0 || session.Link.CutsceneControlled ||
+                    session.Link.Position != new Vector2(0x48,0x48) || session.Link.FacingVector != Vector2I.Down,
+                    "Forest warp must load at $44, yield once for cold graphics, and return control facing down without an entrance walk.");
                 WalkSeasons(application, session, point => point.X == 154 && point.Y == 0x38);
                 application.Step(2, Vector2.Right);
                 FailIf(!session.Scrolling || session.RoomId != 0x98, "The troupe must be reachable through room $97's actual east boundary.");
@@ -533,6 +544,18 @@ public sealed partial class ValidationRoot
         application.Step(1, Vector2.Zero, ["attack"], ["attack"]);
         FailIf(session.Memory.ReadField("wDisableRingTransformations") != 8,
             "Native A-sensitive selection must publish its eight-call ring suppression before the actor's script runs.");
+        if (id == 0x4e && subid == 1)
+        {
+            // $ba freezes objects and yields; $90/$8f select the pose and
+            // yield again; $9d shows the loaded text on the following update.
+            FailIf(session.DisabledObjects != 0x11 || session.Dialogue.IsOpen,
+                "Troupe script 2 must freeze the actor categories on the A press.");
+            application.Step(1, Vector2.Zero);
+            FailIf(session.Dialogue.IsOpen, "Troupe script 2 opened text on its animation update.");
+            application.Step(1, Vector2.Zero);
+            FailIf(!session.Dialogue.IsOpen || session.Dialogue.SourceTextId != 0x0c01,
+                "Troupe script 2 must open TX_0c01 two updates after A.");
+        }
         for (int update = 0; update < 16 && !session.Dialogue.IsOpen; update++) application.Step(1, Vector2.Zero);
         FailIf(!session.Dialogue.IsOpen, $"Seasons actor ${id:x2}:${subid:x2} is unreachable through ordinary A input at {session.Link.Position}.");
         for (int update = 0; update < 1800 && session.Dialogue.IsOpen; update++)
