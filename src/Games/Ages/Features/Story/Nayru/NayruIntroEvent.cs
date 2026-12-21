@@ -26,6 +26,7 @@ internal sealed class NayruIntroEvent :
     private readonly NayruActorRegistry _nayruActors;
     private readonly List<FleeingAudience> _nayruFleeingAudience = new();
     private readonly List<NayruAudienceTalkState> _nayruAudienceTalkStates = new();
+    private static readonly string[] AudienceContactOrder = ["Bear", "Monkey", "Rabbit", "Boy", "Bird"];
     private readonly List<TimedNayruEffect> _nayruEffects = new();
     private readonly List<NayruVignetteMonkeyState> _nayruVignetteMonkeys = new();
     private readonly CutsceneCommandRunner _commandRunner;
@@ -377,6 +378,14 @@ internal sealed class NayruIntroEvent :
             // first runs after the incoming 0:39 scroll has completed.
             _context.Sound.SetMusicVolume(3);
             _nayruMusicInitialized = true;
+        }
+        // The audience's interactionAnimateAsNpc resolves contacts after
+        // Link moves; blocking his destination would cancel corner slides.
+        if (_nayruStage == NayruStage.Crowd)
+        {
+            foreach (string name in AudienceContactOrder)
+                if (_nayruActors.TryGetActive(name, out NpcCharacter audience))
+                    audience.PushPlayerAwayAndUpdateDrawPriority(_player);
         }
         UpdateNayruFleeingAudience();
         UpdateNayruAudienceTalks();

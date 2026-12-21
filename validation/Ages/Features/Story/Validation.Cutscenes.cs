@@ -3586,6 +3586,14 @@ public sealed partial class ValidationRoot
             _roomEvents.Active || _player.CutsceneControlled ||
             _currentRoom.GetMetatile(portalPoint) != 0x3a,
             "Room 0:39 did not create the pre-intro $6b:$01 audience while retaining Link control.");
+
+        // Clean US $0:$39, frames 3841–3842. The bear resolves the tie
+        // horizontally after Link moves up, preserving both subpixels.
+        _player.WarpTo(new Vector2(0x4dda / 256f, 0x440a / 256f), recordSafe: false);
+        StepGameplayUpdates(1, Vector2.Up, ["move_up"], ["move_up"]);
+        FailIf(_player.PrecisePosition != new Vector2(0x4cda / 256f, 0x430a / 256f),
+            $"Bear collision must resolve after the movement pass: {_player.PrecisePosition}.");
+
         var nayruDatabase = new NayruIntroEventDatabase();
         NayruIntroEventRecord nayruEvent = nayruDatabase.Event;
         FailIf(
@@ -3646,12 +3654,21 @@ public sealed partial class ValidationRoot
         FailIf(
             actors["Nayru"].SourceGraphicsWidth != 256,
             "Nayru's short first sheet did not retain its full 128-pixel VRAM slot before spr_nayru_2.");
+        Vector2 beforeAudienceContact = _player.PrecisePosition;
         foreach ((string name, Vector2 position) in expectedActors)
         {
-            FailIf(
-                !_entities.BlocksLink(position),
-                $"Dynamically generated Nayru gathering actor {name} has no Link collision.");
+            if (name is "Nayru" or "Ralph")
+            {
+                FailIf(!_entities.BlocksLink(position), $"Gathering actor {name} has no Link collision.");
+                continue;
+            }
+
+            FailIf(_entities.BlocksLink(position), $"Audience actor {name} blocks Link before the movement pass.");
+            _player.WarpTo(position, recordSafe: false);
+            StepRoomEventFrames(1);
+            FailIf(_player.Position == position, $"Audience actor {name} did not resolve Link contact after movement.");
         }
+        _player.WarpTo(beforeAudienceContact, recordSafe: false);
         // the second note is created on phase 45 after effect movement runs. Give it
         // 18 movement updates so its rightward SPEED_60 path always exceeds the
         // global-frame sway, regardless of the frame phase established by earlier

@@ -77,7 +77,7 @@ internal sealed class NayruActorRegistry : IReadOnlyDictionary<string, NpcCharac
             Message = text.Message
         };
         NpcCharacter npc = _entities.Spawn<NpcCharacter>(new CutsceneNpcSpawn(
-            record, $"NayruIntro_{name}", Talkable: true, Solid: true));
+            record, $"NayruIntro_{name}", Talkable: true));
         ApplyExtraGraphics(npc, actor);
         npc.SetScriptAnimation(actor.Animation(actor.InitialAnimation));
         Register(name, npc);

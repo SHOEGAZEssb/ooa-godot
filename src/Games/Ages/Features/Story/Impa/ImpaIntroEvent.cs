@@ -805,6 +805,8 @@ internal sealed class ImpaIntroEvent :
     private void BeginWaitingForStonePush()
     {
         _context.Player.EndCutsceneControl(this);
+        // impaInCutscene.s substate $0a uses setLinkIDOverride(0).
+        _context.Player.RequestNativeLinkInitialization();
         _context.Player.Face(Vector2I.Up);
         // the completed move-away script is already on animation $01. Setting
         // impaScript_waitForRockToBeMoved does not reset that animation, and
@@ -1345,6 +1347,8 @@ internal sealed class ImpaIntroEvent :
             _context.Player.SetNativePushAnimationOverride(0);
             _context.Player.SetCutsceneSpriteFrame(null);
             _context.Player.EndCutsceneControl(this);
+            // setLinkIDOverride(0) initializes ordinary Link on his next pass.
+            _context.Player.RequestNativeLinkInitialization();
             _context.Player.Face(Vector2I.Down);
             Actor!.SetDialogue(0, string.Empty, canFace: false);
             BeginFollowing();
