@@ -122,13 +122,30 @@ class NativeReplayTests(unittest.TestCase):
             (frame(3, 3), [], None, 40, 40),
         ])
         pixels, trace, inputs, update_log = io.BytesIO(), io.StringIO(), io.StringIO(), io.StringIO()
-        updates = UpdateTrace(update_log, {1: "intro", 2: "file_select"}, intro_return=3)
+        updates = UpdateTrace(update_log, {1: "intro", 2: "file_select"}, {3: "intro"})
         capture(core, [(1000, 0)], 4, pixels, trace, inputs, updates=updates)
         rows = [json.loads(row) for row in trace.getvalue().splitlines()]
         self.assertEqual([1, 1, 1, 3], [r["update_count"] for r in rows])
         self.assertEqual([True, True, False, False], [r["intro_in_flight"] for r in rows])
         self.assertEqual([None, None, 120, 120], [r["last_intro_return_sample"] for r in rows])
         self.assertEqual(3, len(update_log.getvalue().splitlines()))
+
+    def test_file_select_return_does_not_consume_a_second_input(self):
+        core = FakeClockCore([
+            (frame(0, 0), [], 1, 10, -1),
+            (frame(1, 1), [], None, 70, 70),
+            (frame(3, 3), [], 2, 10, -1),
+            (frame(3, 3, lcdc=0), [], 4, 30, 30),
+            (frame(3, 3), [], None, 40, 40),
+        ])
+        pixels, trace, inputs, update_log = io.BytesIO(), io.StringIO(), io.StringIO(), io.StringIO()
+        updates = UpdateTrace(update_log, {1: "intro", 2: "file_select"}, {3: "intro", 4: "file_select"})
+        capture(core, [(1000, 0)], 3, pixels, trace, inputs, updates=updates)
+        rows = [json.loads(row) for row in trace.getvalue().splitlines()]
+        self.assertEqual([1, 2, 2], [r["update_count"] for r in rows])
+        self.assertEqual([False, True, False], [r["file_select_in_flight"] for r in rows])
+        self.assertEqual([None, None, 120], [r["last_file_select_return_sample"] for r in rows])
+        self.assertEqual(2, len(update_log.getvalue().splitlines()))
 
     def test_rejects_nonzero_preroll(self):
         core = FakeCore([(frame(0, 0, 8, 8), [8]), (frame(1, 1), [])])

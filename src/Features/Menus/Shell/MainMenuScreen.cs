@@ -63,6 +63,11 @@ public partial class MainMenuScreen : Node2D
     private int _secretLength = 5;
     private int _nameEntryPosition;
     private int _nameLowerChoice;
+    internal readonly record struct NameCursorPose(int Key, int LowerChoice, int TextPosition, string Text);
+    private NameCursorPose? _displayedNameCursor;
+    private ReadOnlySpan<char> EnteredText => EnteringSecret ? _enteredSecret.AsSpan(0, _secretLength) : _enteredName;
+    internal NameCursorPose DisplayedNameCursor =>
+        _displayedNameCursor ?? new(NameCursor, _nameLowerChoice, _nameEntryPosition, new string(EnteredText));
     private SecretEntryDatabase? _secretData;
     private Texture2D? _secretEntryMenu;
     private bool _secretError;
@@ -263,6 +268,22 @@ public partial class MainMenuScreen : Node2D
         _nameEntryPosition = Math.Min(length, _enteredName.Length - 1);
         _nameLowerChoice = 0;
         NameCursor = 0;
+        _displayedNameCursor = null;
+        QueueRedraw();
+    }
+
+    internal void PublishNameCursor()
+    {
+        if (CurrentPage is not (Page.NameEntry or Page.SecretEntry))
+            return;
+        // the name routine prepares the glyph tiles and OAM after input; VBlank publishes both.
+        var oldText = _displayedNameCursor?.Text;
+        var text = oldText is not null && EnteredText.SequenceEqual(oldText.AsSpan())
+            ? oldText : new string(EnteredText);
+        var cursor = new NameCursorPose(NameCursor, _nameLowerChoice, _nameEntryPosition, text);
+        if (_displayedNameCursor == cursor)
+            return;
+        _displayedNameCursor = cursor;
         QueueRedraw();
     }
     internal void ShowKidNameEntry(string initialName)
@@ -389,13 +410,16 @@ public partial class MainMenuScreen : Node2D
 
     public int NameLowerChoice => _nameLowerChoice;
 
-    public bool TryGetSelectedNameCharacter(out char character)
+    public bool TryGetSelectedNameCharacter(out char character) =>
+        TryGetNameCharacter(NameCursor, out character);
+
+    private bool TryGetNameCharacter(int cursor, out char character)
     {
         character = ' ';
-        if (NameCursor >= 0x50)
+        if (cursor >= 0x50)
             return false;
-        int row = NameCursor >> 4;
-        int column = NameCursor & 0x0f;
+        int row = cursor >> 4;
+        int column = cursor & 0x0f;
         if (EnteringSecret)
         {
             character = _secretData!.KeyboardGlyph(row, column);
@@ -573,27 +597,36 @@ public partial class MainMenuScreen : Node2D
         DrawAcorn(new Vector2(32, 56 + Cursor * 24));
     }
 
-    private void DrawNameEntry()
+    private void DrawEnteredNameText(string text)
     {
         if (EnteringSecret)
         {
             for (int index = 0; index < _secretLength; index += 5)
             {
                 int group = index / 5;
-                DrawText(new string(_enteredSecret, index, 5).Replace('\0', ' '),
+                DrawText(text.Substring(index, 5).Replace('\0', ' '),
                     new Vector2(group % 2 == 0 ? 48 : 96, group / 2 * 16), _nameEntryFont);
             }
         }
-        else DrawText(RawEnteredName.Replace('\0', ' '), new Vector2(80, 8), _nameEntryFont);
-        if (_secretError && EnteringSecret) return;
+        else DrawText(text.Replace('\0', ' '), new Vector2(80, 8), _nameEntryFont);
+    }
 
-        if (NameCursor < 0x50)
+    private void DrawNameEntry()
+    {
+        var cursor = DisplayedNameCursor;
+        if (_secretError && EnteringSecret)
         {
-            int row = NameCursor >> 4;
-            int column = NameCursor & 0x0f;
+            DrawEnteredNameText(cursor.Text);
+            return;
+        }
+
+        if (cursor.Key < 0x50)
+        {
+            int row = cursor.Key >> 4;
+            int column = cursor.Key & 0x0f;
             int mappedColumn = column + (EnteringSecret ? column >= 8 ? 1 : 0 : column >= 6 ? 2 : 0);
             Vector2 offset = new(mappedColumn * 8, row * 16);
-            if (TryGetSelectedNameCharacter(out char selectedCharacter) &&
+            if (TryGetNameCharacter(cursor.Key, out char selectedCharacter) &&
                 selectedCharacter != ' ')
             {
                 var cursorParts = _fileOam["name-character-cursor"];
@@ -614,7 +647,7 @@ public partial class MainMenuScreen : Node2D
         }
         else
         {
-            int xOffset = EnteringSecret ? _secretData!.LowerOffsets[_nameLowerChoice] : new[] { 24, 48, 120 }[_nameLowerChoice];
+            int xOffset = EnteringSecret ? _secretData!.LowerOffsets[cursor.LowerChoice] : new[] { 24, 48, 120 }[cursor.LowerChoice];
             foreach (MenuOamPart part in
                 _fileOam["name-lower-option-cursor"])
             {
@@ -625,9 +658,11 @@ public partial class MainMenuScreen : Node2D
         DrawFileOamPart(
             _fileOam[EnteringSecret ? "secret-entry-cursor" : "name-entry-cursor"][0],
             EnteringSecret
-                ? new Vector2((_nameEntryPosition % 10 + (_nameEntryPosition % 10 >= 5 ? 1 : 0)) * 8,
-                    _nameEntryPosition >= 10 ? 16 : 0)
-                : new Vector2(_nameEntryPosition * 8, 0));
+                ? new Vector2((cursor.TextPosition % 10 + (cursor.TextPosition % 10 >= 5 ? 1 : 0)) * 8,
+                    cursor.TextPosition >= 10 ? 16 : 0)
+                : new Vector2(cursor.TextPosition * 8, 0));
+        // the text cursor has OBJ-to-background priority set; typed glyphs cover it.
+        DrawEnteredNameText(cursor.Text);
     }
 
     private void DrawTextSpeed()

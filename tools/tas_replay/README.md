@@ -61,10 +61,11 @@ more original updates can occur between captures. Host-side construction
 never consumes a movie row. The report compares consumed input separately
 from pixel output and exposes the two clocks.
 
-The intro thread also records its actual return to the scheduler independently
-of entry. The Start-to-title update can still be running while the outgoing
-image and LCD-off samples are captured. If the first RGB5 mismatch falls
-inside such an update, the report and `post-return-rgb5-comparison.png` also
+The native trace records when the intro and file-select threads return to the
+scheduler, separately from their entry times. The Start-to-title update
+can still be running while the outgoing image and LCD-off samples are
+captured. If the first RGB5 mismatch falls inside an intro update, the report
+and `post-return-rgb5-comparison.png` also
 identify the first mismatch after the return with the LCD on. This diagnostic
 does not move any frames or alter the strict comparison.
 

@@ -129,6 +129,12 @@ public sealed partial class ValidationRoot
                     int edge = pressed;
                     application.Step(updates, Vector2.Zero, Actions(held ?? pressed), Actions(pressed), batched, () =>
                     {
+                        bool completedNameUpdate = rom[0xcbb3] == 2 && rom[0xcbb4] == 1;
+                        int previousKey = rom[0xcbbc];
+                        int previousTextPosition = rom[0xcbbe];
+                        string previousText = completedNameUpdate
+                            ? new string(Enumerable.Range(0, 5).Select(index => (char)rom.NameByte(index)).ToArray())
+                            : string.Empty;
                         rom.UpdateMenu(edge, held ?? pressed);
                         edge = 0;
                         update++;
@@ -152,6 +158,11 @@ public sealed partial class ValidationRoot
                         {
                             FailIf(screen.NameCursor != rom[0xcbbc],
                                 $"Name update {update}: cursor ${screen.NameCursor:x2} != ROM ${rom[0xcbbc]:x2}.");
+                            if (completedNameUpdate)
+                                FailIf(screen.DisplayedNameCursor.Key != previousKey ||
+                                    screen.DisplayedNameCursor.TextPosition != previousTextPosition ||
+                                    screen.DisplayedNameCursor.Text != previousText,
+                                    $"Name update {update}: the displayed glyphs and cursors did not retain the prior update.");
                             for (int index = 0; index < 5; index++)
                                 FailIf(screen.RawEnteredName[index] != (char)rom.NameByte(index),
                                     $"Name update {update}: glyph {index} differs from native $d7a0 buffer.");

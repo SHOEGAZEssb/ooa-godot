@@ -79,6 +79,7 @@ public sealed class MainMenuController
     {
         if (!IsActive)
             return;
+        _screen.PublishNameCursor();
         if (_screen.SaveErrorVisible)
         {
             if (Input.IsActionJustPressed("attack") ||
