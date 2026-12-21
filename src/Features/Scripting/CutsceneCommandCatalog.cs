@@ -188,6 +188,11 @@ internal static class CutsceneCommandCatalog
                 source,
                 Required(path, physicalLine, "actor", actor),
                 Hex(path, physicalLine, "arg0", arg0)),
+            "setangleandanimation" => new CutsceneSetAngleAndAnimationCommand(
+                source,
+                Required(path, physicalLine, "actor", actor),
+                Hex(path, physicalLine, "arg0", arg0),
+                Required(path, physicalLine, "payload", payload)),
             "applyspeed" => new CutsceneApplySpeedCommand(
                 source,
                 Required(path, physicalLine, "actor", actor),
@@ -796,6 +801,16 @@ internal sealed record CutsceneSetAngleCommand(
     CutsceneCommandSource Source,
     string Actor,
     int Angle)
+    : CutsceneCommand(Source)
+{
+    public CutsceneActorId ActorId { get; } = new(Actor);
+}
+
+internal sealed record CutsceneSetAngleAndAnimationCommand(
+    CutsceneCommandSource Source,
+    string Actor,
+    int Angle,
+    string EncodedAnimation)
     : CutsceneCommand(Source)
 {
     public CutsceneActorId ActorId { get; } = new(Actor);

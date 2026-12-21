@@ -266,10 +266,11 @@ internal sealed class ImpaIntroEvent :
         if (moved)
             ApplyMovedStoneTile(x);
 
+        // The native stone resolves object contact after Link's movement.
+        // A pre-movement blocker cancels the diagonal along its edge.
         StoneActor = _context.Entities.Spawn<NpcCharacter>(new CutsceneNpcSpawn(
             stone.ToNpcRecord(y, x),
-            moved ? "MovedTriforceStone" : "TriforceStone",
-            Solid: !moved));
+            moved ? "MovedTriforceStone" : "TriforceStone"));
         StoneActor.SetSourceGrayscaleInverted(stone.SourceGrayscaleInverted);
         StoneActor.SetSpritePalette(_database.StonePalette);
         StoneActor.SetScriptAnimation(stone.Animation);

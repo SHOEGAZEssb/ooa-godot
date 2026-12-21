@@ -825,11 +825,11 @@ use scripts2:dinImprisoned_OnoxSaysComeIfYouDare
   at 8 handler=XorSignal~@bit
 use scripts:dinImprisonedScript_OnoxSendsTempleDown
 use scripts:impaScript_afterOnoxTakesDin
-  at 5 after=SetAnimation:e4/51d97
-  at 7 after=SetAnimation:e4/51d87
+  at 5 host=AngleAndAnimation animation=e4/51d97
+  at 7 host=AngleAndAnimation animation=e4/51d87
   at 13 handler=IsLinkedGame
-  at 18 after=SetAnimation:e4/51da7
-  at 22 after=SetAnimation:e4/51d5f
+  at 18 host=AngleAndAnimation animation=e4/51da7
+  at 22 host=AngleAndAnimation animation=e4/51d5f
   at 25 animation=e4/51d97
 
 table rod/commands

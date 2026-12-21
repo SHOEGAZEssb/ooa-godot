@@ -41,6 +41,7 @@ callscript	callscript	3	CutsceneCallCommand	none	decimal	none	none	yield	-	call-
 return	retscript	1	CutsceneReturnCommand	none	none	none	none	yield	-	call-stack	Restore a return address next update.
 setspeed	setspeed	2	CutsceneSetSpeedCommand	required	hex	none	none	yield	ActorId	actor-registers	Write the actor speed register.
 setangle	setangle	2	CutsceneSetAngleCommand	required	hex	none	none	yield	ActorId	actor-registers	Write the actor angle register.
+setangleandanimation	setangleandanimation	2	CutsceneSetAngleAndAnimationCommand	required	hex	none	required	continue	ActorId	actor-animation	Set the angle and select the corresponding animation in the same update.
 applyspeed	applyspeed	1-or-2	CutsceneApplySpeedCommand	required	hex	none	none	block|yield	ActorId	actor-movement	Apply registered speed and angle while counter2 is nonzero.
 move	moveup|moveright|movedown|moveleft	2	CutsceneMoveCommand	required	hex	hex	required	block|yield	ActorId	actor-animation|actor-movement	Run a cardinal actor movement command.
 jump	callscript:jumpAndWaitUntilLanded	runtime	CutsceneJumpCommand	required	decimal	hex	hex	block|yield	ActorId	actor-z|sound	Run the typed jump-and-land subscript.

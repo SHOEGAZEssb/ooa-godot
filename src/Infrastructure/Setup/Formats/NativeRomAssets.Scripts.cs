@@ -139,6 +139,10 @@ internal sealed partial class NativeRomAssets
                     continue;
                 case Receiver.EnterNpc: Row("entergenericnpc"); continue;
                 case Receiver.SetAngle: Row("setangle", op == 0x8e ? B : A); continue;
+                case Receiver.AngleAndAnimation:
+                    if (op != 0x96) throw new InvalidDataException($"Expected setangleandanimation at {at:x}.");
+                    Row("setangleandanimation", A, payload: animation);
+                    continue;
                 case Receiver.State: Row("writeobjectbyte", "44", A); continue;
                 case Receiver.RelativeField: Row("writeobjectbyte", (a & 63).ToString("x2"), B); continue;
                 case Receiver.PreviousField: Row("writeobjectbyte", (a - 1).ToString("x2"), B); continue;

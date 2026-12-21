@@ -509,6 +509,14 @@ internal sealed class CutsceneCommandRunner(ICutsceneCommandHost host, NativeInt
                 SetNativeActorAngle(angle.ActorId, angle.Angle);
                 return CommandResult.Yield;
 
+            case CutsceneSetAngleAndAnimationCommand turn:
+                // scriptCmd_setAngleAndExtra sets both fields before returning carry.
+                SetNativeActorAngle(turn.ActorId, turn.Angle);
+                int direction = ((turn.Angle + 4) & 0x18) >> 3;
+                host.SetActorAnimation(turn.Actor, direction, turn.EncodedAnimation);
+                Observe(command, "ActorAnimation", turn.ActorId, direction);
+                return CommandResult.Continue;
+
             case CutsceneSetCoordinatesCommand coordinates:
                 host.SetActorCoordinates(coordinates.Actor, coordinates.Y, coordinates.X);
                 return CommandResult.Yield;
