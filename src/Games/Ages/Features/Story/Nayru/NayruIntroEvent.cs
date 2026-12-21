@@ -563,19 +563,21 @@ internal sealed class NayruIntroEvent :
         _nayruInterfaceLayer.AddChild(_nayruSingingScreen);
         EventResources.CaptureFullScreenFade();
         _nayruHud.Visible = false;
-        _nayruFade.Color = new Color(1, 1, 1, 0);
-        _counter = OracleMenuLifecycle.FastFadeUpdates;
+        _nayruFade.Color = Colors.White;
+        _counter = (int)InventoryMenuController.FastFadeFrames;
         _nayruStage = NayruStage.SingingFadeIn;
     }
 
     private void UpdateNayruSingingFade(bool fadeIn)
     {
         _counter--;
-        _nayruSingingScreen!.SetWhiteFade(OracleMenuLifecycle.FastFadeUpdates - _counter, fadeIn);
+        float progress = 1.0f - _counter / InventoryMenuController.FastFadeFrames;
+        _nayruFade.Color = new Color(1, 1, 1, fadeIn ? 1.0f - progress : progress);
         if (_counter != 0)
             return;
         if (fadeIn)
         {
+            _nayruFade.Color = new Color(1, 1, 1, 0);
             _nayruSingingElapsed = 0;
             _nayruSingingScrollCounter = 0;
             _nayruStage = NayruStage.Singing;
@@ -606,7 +608,7 @@ internal sealed class NayruIntroEvent :
         if (remaining > 0 && !skip)
             return;
         _context.Sound.PlaySound(SoundId.SndCloseMenu);
-        _counter = OracleMenuLifecycle.FastFadeUpdates;
+        _counter = (int)InventoryMenuController.FastFadeFrames;
         _nayruStage = NayruStage.SingingFadeOut;
     }
 
