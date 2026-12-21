@@ -5,7 +5,7 @@ namespace Oracles;
 // bear. Its two monkey $39:$07 children and rabbit $4b:$07 retain separate slots.
 internal sealed class WaitingNayruAnimalRoomEntity : NpcCharacterRoomEntityAdapter,
     IFixedRoomEntity, IOrdinaryNpcEntity, IRoomEntityLifetime, ITalkTarget, IRoomBlocker,
-    IScreenTransitionPreloadRoomEntity, IUpdatesDuringDialogueRoomEntity
+    IScreenTransitionPreloadRoomEntity, IUpdatesDuringDialogueRoomEntity, IRoomArrivalInteractionGraphics
 {
     private readonly RoomEntityManager _entities;
     private readonly AgesNpcScriptDatabase _data;
@@ -17,6 +17,8 @@ internal sealed class WaitingNayruAnimalRoomEntity : NpcCharacterRoomEntityAdapt
     public bool RefreshStoryState => false;
     public bool Finished { get; private set; }
     public bool UpdatesDuringDialogue => !_initialized;
+    public byte? PendingGraphicsHeader => _initialized ? null :
+        InteractionGraphicsHeaders.For(AssetRoot).Get(Entity.Record.Id, Entity.Record.SubId);
     internal WaitingNayruAnimalRoomEntity(NpcCharacter npc, RoomEntityManager entities, AgesNpcScriptDatabase data, OracleSaveData save)
         : base(npc, npc.SetTransitionDrawOffset)
     { _entities=entities; _data=data; _save=save; npc.SetScriptVisible(false); }

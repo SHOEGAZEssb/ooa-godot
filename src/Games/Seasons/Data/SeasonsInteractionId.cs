@@ -10,11 +10,14 @@ internal static class SeasonsInteractionId
     internal const byte MayorsHouseNpc = 0x24;
     internal const byte Mittens = 0x25;
     internal const byte MittensOwner = 0x26;
+    internal const byte Bird = 0x2a;
+    internal const byte FickleLady = 0x2d;
     internal const byte MrsRuul = 0x29;
     internal const byte MrWrite = 0x2c;
     internal const byte Subrosian = 0x30;
     internal const byte DatingRosa = 0x31;
     internal const byte TickTock = 0x3f;
+    internal const byte MiscBoy = 0x3e;
     internal const byte Zelda = 0x44;
     internal const byte MiscStaticObjects = 0x4c;
     internal const byte SmallVolcano = 0x51;
@@ -32,6 +35,7 @@ internal static class SeasonsInteractionId
     internal const byte CompanionScripts = 0x71;
     internal const byte ShipAndFlag = 0x74;
     internal const byte SunkenCityBullies = 0x76;
+    internal const byte FickleOldMan = 0x80;
     internal const byte SubrosianShop = 0x81;
     internal const byte MakuTree = 0x87;
     internal const byte FlyingRooster = 0x8c;

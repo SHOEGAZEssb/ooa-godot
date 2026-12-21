@@ -1072,6 +1072,14 @@ public sealed partial class RoomEntityManager : IDisposable
 
 	internal void UpdateObjects(double delta, Player player, bool timeWarpArrival, bool enemiesDisabled = false)
 	{
+		using var pass = RunObjectPass(delta, player, timeWarpArrival, enemiesDisabled);
+		if (pass.MoveNext())
+			throw new InvalidOperationException("A synchronous object pass cannot wait for an object graphics transfer.");
+	}
+
+	internal IEnumerator<byte> RunObjectPass(double delta, Player player, bool timeWarpArrival = false,
+		bool enemiesDisabled = false, bool loadInteractionGraphics = false)
+	{
 		InitializedInteractionUpdatesAllowed = false;
 		InitializedPartUpdatesAllowed = false;
 		_postObjectLinkContacts.Clear();
@@ -1081,7 +1089,7 @@ public sealed partial class RoomEntityManager : IDisposable
 		if (_screenTransitionActive)
 		{
 			UpdateAlwaysEntitiesDuringScreenTransition(delta, player);
-			return;
+			yield break;
 		}
 
 		bool textActive = TextActiveSource() || InitializedObjectsDisabledSource();
@@ -1303,9 +1311,15 @@ public sealed partial class RoomEntityManager : IDisposable
 							FreezesDuringSeedBurn: true
 						})
 						continue;
-					if (entity is IFixedRoomEntity fixedEntity)
-					{
-						frame = frame with { Counter = _enemyFrameCounter };
+				// interactionLoadGraphics returns to the same slot after VRAM transfer.
+				// Keep the live slot enumerator so earlier objects, Link and input do not repeat.
+				if (loadInteractionGraphics && phase == 2 &&
+					entity is IRoomArrivalInteractionGraphics graphics &&
+					graphics.PendingGraphicsHeader is { } header && ObjectGraphics.RequireForRoomArrival(header))
+					yield return header;
+				if (entity is IFixedRoomEntity fixedEntity)
+				{
+					frame = frame with { Counter = _enemyFrameCounter };
 						SynchronizeEnemyFrameCounter(entity, frame.Counter);
 						// enemyDie precedes species AI on the next admitted update.
 						if (phase == 0 && entity.PresentationNode is EnemyCharacter { SwallowPending: true } swallowed)

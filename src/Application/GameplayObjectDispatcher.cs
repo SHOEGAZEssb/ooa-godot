@@ -6,9 +6,16 @@ internal sealed class GameplayObjectDispatcher(
     Player player, RoomEntityManager entities, RoomSession rooms, IGameplayObjectPhases phases, Action<double> complete)
 {
     internal bool Suspended { get; private set; }
+    internal bool GraphicsSuspended => Suspended && _entityPass is not null;
     private bool _nativeItemPostPending;
+    private IEnumerator<byte>? _entityPass;
 
-    internal void Cancel() { Suspended = false; _nativeItemPostPending = false; }
+    internal void Cancel()
+    {
+        _entityPass?.Dispose();
+        _entityPass = null;
+        Suspended = _nativeItemPostPending = false;
+    }
 
     internal void Advance(double delta, RoomTransitionController transitions)
     {
@@ -37,7 +44,17 @@ internal sealed class GameplayObjectDispatcher(
         entities.ClearSignalsAfterPlayer();
         if (phases.AdvanceWarpEffects) transitions.UpdateWarpAndEffects(delta);
         _nativeItemPostPending = phases.EntityUpdatesAllowed;
-        if (_nativeItemPostPending) entities.UpdateObjects(delta, player);
+        if (_nativeItemPostPending)
+        {
+            _entityPass = entities.RunObjectPass(delta, player,
+                loadInteractionGraphics: transitions.TakeRoomPackGraphicsInitialization());
+            if (ContinueEntityPass()) return;
+        }
+        StartInteractionTail(delta, transitions);
+    }
+
+    private void StartInteractionTail(double delta, RoomTransitionController transitions)
+    {
         if (!phases.UpdateRoomInteractions(delta, resuming: false))
         {
             Suspended = true;
@@ -52,9 +69,25 @@ internal sealed class GameplayObjectDispatcher(
         if (!Suspended)
             throw new InvalidOperationException("A room interaction yielded outside the shared object pass.");
         Input.UseGameKeys(rooms.RuntimeState);
+        if (_entityPass is not null)
+        {
+            transitions.AdvanceRoomPackArrivalPalette();
+            if (ContinueEntityPass()) return;
+            StartInteractionTail(delta, transitions);
+            return;
+        }
         if (!phases.UpdateRoomInteractions(delta, resuming: true)) return;
         Suspended = false;
         Finish(delta, transitions);
+    }
+
+    private bool ContinueEntityPass()
+    {
+        Suspended = _entityPass!.MoveNext();
+        if (Suspended) return true;
+        _entityPass.Dispose();
+        _entityPass = null;
+        return false;
     }
 
     private void Finish(double delta, RoomTransitionController transitions)

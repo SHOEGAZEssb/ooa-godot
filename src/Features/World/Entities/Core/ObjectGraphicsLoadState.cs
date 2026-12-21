@@ -5,8 +5,30 @@ namespace Oracles;
 // suspends interactionInitGraphics while VBlank transfers its tiles.
 internal sealed class ObjectGraphicsLoadState(OracleRuntimeState memory)
 {
-    private const int Cursor = 0xcc06;
-    private const int Headers = 0xcc08;
+    // include/wram.s: Seasons has one fewer preceding variable.
+    private int Cursor => memory.Game == OracleGame.Ages ? 0xcc06 : 0xcc05;
+    private int Headers => Cursor + 2;
+    private readonly HashSet<byte> _roomArrivalHeaders = [];
+
+    internal bool RequireForRoomArrival(byte header)
+    {
+        bool queued = Require(header);
+        if (header != 0) _roomArrivalHeaders.Add(header);
+        return queued;
+    }
+
+    internal void ReleaseRoomArrival()
+    {
+        // Full reload deletes the tracked source interactions. Leave graphics
+        // resident so later requests can reuse them, but release their leases.
+        for (int slot = 0; slot < 8; slot++)
+        {
+            int address = Headers + slot * 2;
+            if (_roomArrivalHeaders.Contains(memory.ReadWramByte(address)))
+                memory.SetWramByte(address + 1, 0);
+        }
+        _roomArrivalHeaders.Clear();
+    }
 
     internal bool Require(byte header)
     {
@@ -23,7 +45,7 @@ internal sealed class ObjectGraphicsLoadState(OracleRuntimeState memory)
         for (int attempt = 0; attempt < 8; attempt++)
         {
             byte slot = memory.ReadWramByte(Cursor);
-            if (slot >= 8) throw new InvalidOperationException("Invalid wLoadedObjectGfxIndex at $cc06.");
+            if (slot >= 8) throw new InvalidOperationException($"Invalid wLoadedObjectGfxIndex at ${Cursor:x4}.");
             int address = Headers + slot * 2;
             if (memory.ReadWramByte(address + 1) == 0)
             {

@@ -100,6 +100,7 @@ internal sealed partial class NativeRomAssets
         ReadStaticObjects();
         ReadTransitionGraphics();
         ReadVisuals(index);
+        ReadInteractionGraphicsHeaders();
         ReadTables(index);
         ReadScripts();
         const int linkAddress = 0x68000, linkLength = 0x22e0, rodAddress = 0x6af40, rodLength = 0xa0;
@@ -125,6 +126,26 @@ internal sealed partial class NativeRomAssets
                 _files.Add(graphic.Path + ".bin", png);
             }
         }
+    }
+
+    private void ReadInteractionGraphicsHeaders()
+    {
+        // interactionData.s ends at $e6 in Ages and $e7 in Seasons.
+        // getDataForInteraction clamps a subtype at the end of its graphics table.
+        int lastId = _ages ? 0xe6 : 0xe7;
+        var rows = new StringBuilder("# id\tsubid\theader\n");
+        for (int id = 0; id <= lastId; id++)
+        {
+            int previous = -1;
+            for (int subId = 0; subId <= byte.MaxValue; subId++)
+            {
+                int header = InteractionGraphics(id, subId).Graphic;
+                if (header == previous) continue;
+                rows.Append($"{id:x2}\t{subId:x2}\t{header:x2}\n");
+                previous = header;
+            }
+        }
+        Table("metadata/interaction_graphics_headers", rows.ToString());
     }
 
     private void ReadGeneratedSheets()

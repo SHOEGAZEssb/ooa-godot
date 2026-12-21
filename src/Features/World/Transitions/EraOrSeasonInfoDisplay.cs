@@ -20,6 +20,9 @@ internal sealed partial class EraOrSeasonInfoDisplay : TransitionOffsetNode2D
     internal EraOrSeasonInfoStage Stage => _stage;
     internal int Counter => _counter;
     internal bool Finished => _stage == EraOrSeasonInfoStage.Finished;
+    internal byte? PendingGraphicsHeader => _stage == EraOrSeasonInfoStage.Initializing
+        ? InteractionGraphicsHeaders.For(AssetRoot).Get(InteractionId.EraOrSeasonInfo,
+            checked((byte)_data.Select(_room(), _memory).SubId)) : null;
     internal Vector2I TextureSize => _animation is not null &&
         _animation.HasFrames
         ? new Vector2I(

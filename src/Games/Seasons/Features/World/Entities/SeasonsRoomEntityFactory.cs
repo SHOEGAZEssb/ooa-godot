@@ -64,7 +64,7 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
         var data = TalkNpcs;
         if (source.Id == 0x27) return new SeasonsSokraRoomEntity(session, data, source, room);
         if (!SeasonsTalkNpcDatabase.UsesMiscNpcHandler(source.Id)) return new SeasonsTalkNpcRoomEntity(session, data, source, room);
-        return new(data.Create(source, room, session.World.SpritePalettes), session.Memory, session.Link,
+        var actor = new NativeNpcRoomEntity(data.Create(source, room, session.World.SpritePalettes), session.Memory, session.Link,
             index => data.Animation(source.Id, index), data.Text, (owner, player) =>
             {
                 // miscNpcs.s:miscNPC_state0. State selection is sampled only on this slot visit.
@@ -97,6 +97,11 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
                 { owner.Script.AdvanceObjectUpdate(player); owner.Script.AdvanceObjectUpdate(player); }
                 owner.Npc.AnimateAsNpcOneUpdate(player);
             });
+        if (source.Id == SeasonsInteractionId.FickleLady)
+            actor.InitializationGraphics = () => data.Select(actor.Npc.Record, session.Save, session.Memory).Visible
+                ? InteractionGraphicsHeaders.For(AssetRoot).Get(SeasonsInteractionId.FickleLady,
+                    checked((byte)SeasonsNpcStoryState.HoronStage(session.Save, session.Memory))) : null;
+        return actor;
     }
     private SeasonsHerosCaveDatabase HerosCave=>_herosCave??=new();
     public IRoomEntity? CreateStandaloneEnemy(int id, int subId, OracleRoomData room, Vector2 position,

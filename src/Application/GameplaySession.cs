@@ -159,14 +159,14 @@ internal sealed class GameplaySession : IDisposable
     }
     private void ApplyRequestedWarp(Warp warp)=>Transitions.ApplyWarp(_scene.Player,warp);
 
-    internal bool ObjectPassSuspended => Active && _phases.ObjectUpdateSuspended;
+    internal bool ObjectPassSuspended => Active && (_objects.GraphicsSuspended || _phases.ObjectUpdateSuspended);
 
     /// <summary>A suspended interaction resumes before the next playtime increment or game-key sample.</summary>
     internal void Advance()
     {
         if (!Active) return;
         _ = Transitions;
-        if (_phases.MainThreadRunning && !Menus.Inventory.GameOver)
+        if (!ObjectPassSuspended && _phases.MainThreadRunning && !Menus.Inventory.GameOver)
             MainThreadClock.Advance(_save,_memory);
         try { AdvanceForeground(); }
         finally
@@ -188,7 +188,7 @@ internal sealed class GameplaySession : IDisposable
     private void AdvanceForeground()
     {
         const double delta = FixedUpdateClock.UpdateDelta;
-        if (_phases.ObjectUpdateSuspended)
+        if (ObjectPassSuspended)
         {
             _objects.Resume(delta, Transitions);
             return;
@@ -228,7 +228,12 @@ internal sealed class GameplaySession : IDisposable
             NativeObjectStreamDatabase.For(_rooms.AssetRoot).CompleteRoomInitialization(_memory);
     }
 
-    private void RoomChanged(int group, OracleRoomData room) => SynchronizeHud();
+    private void RoomChanged(int group, OracleRoomData room)
+    {
+        // Debug travel can replace a room while its first object pass waits for graphics.
+        if (_objects.GraphicsSuspended) _objects.Cancel();
+        SynchronizeHud();
+    }
 
     private void RoomGraphicsLoaded(int group, OracleRoomData room)
     {
@@ -252,6 +257,7 @@ internal sealed class GameplaySession : IDisposable
     {
         if (!Active) return;
         Active = false;
+        _objects.Cancel();
         _entities.RoomInitialized -= RoomGraphicsLoaded;
         _entities.ScreenWaveRequested -= ApplyScreenWave;
         try

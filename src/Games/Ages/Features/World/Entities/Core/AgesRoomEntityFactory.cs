@@ -646,6 +646,13 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                                 placementContext.BossEntryDirection==Vector2I.Right?1:0)
                         : record is { Id: AgesInteractionId.Ralph, SubId: 0x09 }
                         ? new PalaceRalphRoomEntity(NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot))
+                        : record is { Id: AgesInteractionId.Ralph, SubId: 0x0d }
+                        ? new EventOwnedNpcRoomEntity(NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot))
+                        {
+                            // ralphState0 initializes graphics before the portal entry/one-shot guard.
+                            ArrivalGraphics = () => InteractionGraphicsHeaders.For(AgesGameContent.AssetRoot)
+                                .Get(AgesInteractionId.Ralph, record.SubId)
+                        }
                         : record is { Id: AgesInteractionId.Plen, SubId: 0 }
                         ? new PlenRoomEntity(NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot))
                         : record is { Id: AgesInteractionId.KingMoblinDefeated, SubId: 0 }

@@ -51,6 +51,7 @@ public class RoomTransitionController : IDisposable
 	private protected bool _warpActive;
 	private bool _tileWarpCheckRequested;
 	private Vector2? _roomPackArrival;
+	private bool _roomPackGraphicsInitialization;
 	private protected bool _suppressDestinationMusic;
 	private WarpPhase _warpPhase;
 	private protected Warp _pendingWarp;
@@ -411,6 +412,9 @@ public class RoomTransitionController : IDisposable
 		if (!_warpActive || ExtendedSequenceActive || _warpPhase is not (WarpPhase.FadeOut or WarpPhase.LoadRoom))
 			return false;
 		UpdateWarpAndEffects(delta);
+		// cutscene05 returns after enabling the LCD. The palette thread visits
+		// the newly started mode $07 before the first destination object pass.
+		if (_roomPackGraphicsInitialization) AdvanceRoomPackArrivalPalette();
 		return true;
 	}
 
@@ -420,7 +424,7 @@ public class RoomTransitionController : IDisposable
 		// arrivals initialize Link during the fade; its terminal borrow
 		// therefore permits the first normal Link update on this same tick.
 		if (!_warpActive || _warpPhase != WarpPhase.FadeIn || _destinationWalk ||
-			_roomPackArrival is not null || ExtendedSequenceActive) return false;
+			ExtendedSequenceActive) return false;
 		// warpTransition5 can land in water before the fade ends. Link is
 		// already in state $01 when the palette thread releases input.
 		var handler = _warps.HandlerFor(_pendingWarp.DestinationTransition);
@@ -434,6 +438,21 @@ public class RoomTransitionController : IDisposable
 			return false;
 		UpdateWarpAndEffects(delta);
 		return true;
+	}
+
+	internal bool TakeRoomPackGraphicsInitialization()
+	{
+		bool firstPass = _roomPackGraphicsInitialization;
+		_roomPackGraphicsInitialization = false;
+		return firstPass && _roomPackArrival is not null && _warpPhase == WarpPhase.FadeIn;
+	}
+
+	internal void AdvanceRoomPackArrivalPalette()
+	{
+		// The palette thread can run after room load and during the first
+		// object pass's graphics waits, independently of Link and the game clock.
+		if (_roomPackArrival is not null && _warpPhase == WarpPhase.FadeIn)
+			AdvanceWarpUpdate();
 	}
 
 	internal void HandOffArrivalPaletteToMenu()
@@ -1251,6 +1270,7 @@ public class RoomTransitionController : IDisposable
 		// interactions such as INTERAC_SPLASH follow that same full-load
 		// boundary instead of surviving under the destination tilemap.
 		WarpDestinationLoading?.Invoke();
+		_entities.ObjectGraphics.ReleaseRoomArrival();
 		_player.ResetDeathAnimationForRoomLoad();
 		// loadingRoom and cutscene03 clear w1Link before applyWarpDest.
 		// cutscene05 retains the object across room-pack changes.
@@ -1328,6 +1348,7 @@ public class RoomTransitionController : IDisposable
 			// cutscene05 calls func_4493 before initializeRoom.
 			_player.WarpTo(arrival);
 			DeactivateWarpAtPlayerPosition(_player);
+			_roomPackGraphicsInitialization = true;
 		}
 		else
 			// cutscene03: applyWarpDest places Link before setEnteredWarpPosition,

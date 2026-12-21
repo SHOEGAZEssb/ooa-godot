@@ -23,6 +23,8 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
         : base(npc, session.Memory, session.Link, index => data.Animation(source.Id, index), data.Text)
     {
         _session = session; _data = data; _source = source; _room = room;
+        if (source.Id is SeasonsInteractionId.MiscBoy or SeasonsInteractionId.Bird or SeasonsInteractionId.FickleOldMan)
+            InitializationGraphics = PendingGraphics;
         if(npc is KnowItAllBirdCharacter bird)
         {
             int text=0x3200+source.SubId;
@@ -32,6 +34,22 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
             bird.ShowInitializedPresentation();
         }
     }
+    private byte? PendingGraphics()
+    {
+        if (!_data.Select(Entity.Record, _session.Save, _session.Memory).Visible) return null;
+        // miscBoyNpcs.s saves the selected story subtype and uses var03
+        // (the placement's upper nibble) for interactionInitGraphics.
+        int subId = _source.Id == SeasonsInteractionId.MiscBoy ? _source.SubId >> 4 : StorySubId();
+        return InteractionGraphicsHeaders.For(AssetRoot).Get(_source.Id, subId);
+    }
+
+    private int StorySubId() => _source.Id switch
+    {
+        SeasonsInteractionId.FickleOldMan => SeasonsNpcStoryState.HoronStage(_session.Save, _session.Memory),
+        SeasonsInteractionId.MiscBoy when _source.SubId >> 4 == 3 => SeasonsNpcStoryState.SunkenStage(_session.Save),
+        SeasonsInteractionId.MiscBoy => SeasonsNpcStoryState.HoronStage(_session.Save, _session.Memory),
+        _ => _source.SubId
+    };
     protected override void ObjectByteWritten(int offset, int value)
     {
         if (Entity is not KnowItAllBirdCharacter bird) return;
@@ -50,9 +68,9 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
         if (!selected.Visible) { Delete(); return false; }
         WriteByte(0x44, 1);
         int id=_source.Id;
-        if(id == 0x80) WriteByte(0x42, SeasonsNpcStoryState.HoronStage(_session.Save,_session.Memory));
+        if(id == SeasonsInteractionId.FickleOldMan) WriteByte(0x42, StorySubId());
         if(id is 0x3e or 0x3b)
-        {WriteByte(0x43,_source.SubId>>4);WriteByte(0x42,id==0x3b?_source.SubId&15:_source.SubId>>4==3?SeasonsNpcStoryState.SunkenStage(_session.Save):SeasonsNpcStoryState.HoronStage(_session.Save,_session.Memory));}
+        {WriteByte(0x43,_source.SubId>>4);WriteByte(0x42,id==0x3b?_source.SubId&15:StorySubId());}
         if(id is 0x8a or 0x8b or 0x8d)WriteByte(0x49,4);
         if (id == SeasonsInteractionId.OldManWithRupees)
         {
