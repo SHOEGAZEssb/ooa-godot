@@ -47,8 +47,10 @@ internal static class FileMenuPresentation
         Color[,] palette,
         System.Collections.Generic.IReadOnlyList<MenuOamPart> parts)
     {
-        foreach (MenuOamPart part in parts)
+        // The CGB draws lower OAM indices above higher ones.
+        for (int i = parts.Count - 1; i >= 0; i--)
         {
+            MenuOamPart part = parts[i];
             OracleTileRenderer.DrawOamTile(
                 canvas,
                 source,

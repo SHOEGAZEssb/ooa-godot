@@ -203,8 +203,6 @@ public partial class MainMenuScreen : Node2D
             _ => _fileMenu
         };
         DrawTexture(background, Vector2.Zero);
-        FileMenuPresentation.DrawDecorations(
-            this, _fileSprites, _fileSpritePalette, _fileOam["decorations"]);
         switch (CurrentPage)
         {
             case Page.FileSelect: DrawFileSelect(showActorAndSummary: true); break;
@@ -219,6 +217,10 @@ public partial class MainMenuScreen : Node2D
             case Page.EraseConfirm: DrawConfirm(); break;
             case Page.Notice: DrawNotice(); break;
         }
+        // The file-select decoration OAM is emitted before cursor/actor sprites
+        // in the ROM and therefore takes priority where they overlap.
+        FileMenuPresentation.DrawDecorations(
+            this, _fileSprites, _fileSpritePalette, _fileOam["decorations"]);
         if (SaveErrorVisible)
             DrawNotice();
         if (TextSpeedCursorVisible && CurrentPage is Page.FileSelect or Page.TextSpeed)
