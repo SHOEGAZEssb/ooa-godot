@@ -192,7 +192,7 @@ internal sealed class FrontendRom
         if (this[0xc4ad] > 1)
             throw new InvalidDataException($"Frontend palette thread has unsupported update rate ${this[0xc4ad]:x2} at $c4ad.");
         this[0xff70] = 2;
-        Call(0x56e3, 1); // bank1.paletteFadeHandler
+        Call(Game == OracleGame.Ages ? 0x56e3 : 0x554f, 1); // bank1.paletteFadeHandler
         this[0xff70] = 0;
     }
 

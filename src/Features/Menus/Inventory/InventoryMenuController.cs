@@ -103,7 +103,8 @@ public sealed class InventoryMenuController : IOracleMenuLifecycleClient
                 _openMenu = OpenMenu.SaveQuit;
             }
             _lifecycle.Update(this, delta);
-            return;
+            // the palette finishes before inventoryMenuState1 reads this update's buttons
+            if (!_lifecycle.IsOpenFor(this)) return;
         }
 
         if (_saveSelectionDelay)

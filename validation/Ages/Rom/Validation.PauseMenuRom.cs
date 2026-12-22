@@ -6,6 +6,52 @@ public sealed partial class ValidationRoot
     private void ValidatePauseMenuRom() => RunPauseMenuRom(false);
     private void ValidatePauseMenuFadeColorsRom() => RunPauseMenuRom(true);
 
+    private void ValidateSharedInventoryFadeInputRom()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, (root, batched) =>
+            {
+                var app = new ApplicationValidationFixture(root);
+                var session = root._gameplaySession!;
+                var inventory = session.Inventory;
+                var memory = session.Rooms.RuntimeState;
+                inventory.GiveTreasure(TreasureId.Bombs, 8);
+                inventory.EquipA(TreasureId.Bombs);
+                int stored = memory.FieldAddress("wInventoryStorage");
+                int equipped = memory.FieldAddress("wInventoryA");
+                FailIf(session.Rooms.SaveData.ReadWramByte(stored) != 0,
+                    $"{game}: fixture must begin with an empty first item slot.");
+
+                var rom = new MenuRom(session.Rooms.SaveData, session.Rooms.CurrentRoom);
+                int updates = 0;
+                void Step(int count, int pressed = 0)
+                {
+                    int edge = pressed;
+                    app.Step(count, Vector2.Zero, MenuRomActions(pressed), MenuRomActions(pressed), batched, () =>
+                    {
+                        if (updates != 0) rom.AdvancePalette();
+                        rom.Update(edge, pressed, ++updates);
+                        edge = 0;
+                        FailIf(inventory.EquippedA != rom[equipped] ||
+                            session.Rooms.SaveData.ReadWramByte(stored) != rom[stored],
+                            $"{game}: menu update {updates} A={inventory.EquippedA}/{rom[equipped]}, " +
+                            $"storage={session.Rooms.SaveData.ReadWramByte(stored)}/{rom[stored]}.");
+                    });
+                }
+
+                Step(1, 8);
+                Step(19);
+                Step(1, 1); // before the opening palette releases input, this edge must be ignored
+                Step(1);
+                FailIf(inventory.EquippedA != TreasureId.Bombs || rom[0xc4ab] == 0,
+                    $"{game}: the test must reach the final still-active visit with A unchanged.");
+                Step(1, 1);
+                FailIf(rom[0xc4ab] != 0 || inventory.EquippedA != TreasureId.None ||
+                    session.Rooms.SaveData.ReadWramByte(stored) != TreasureId.Bombs,
+                    $"{game}: the first open inventory update must swap the A item into the empty selected slot.");
+            });
+    }
+
     private void RunPauseMenuRom(bool compareFadeColors)
     {
         int hostCase1 = 0;

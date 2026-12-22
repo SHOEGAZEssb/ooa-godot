@@ -1171,6 +1171,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidatePauseMenuFluteTextCompletionRom, requiresRom: true);
         RunIsolatedValidation(ValidateHudHeartBeepShockRom, requiresRom: true);
         RunIsolatedValidation(ValidatePauseMenuRom, requiresRom: true);
+        RunIsolatedValidation(ValidateSharedInventoryFadeInputRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidatePauseMenuFadeColorsRom, requiresRom: true);
         RunIsolatedValidation(ValidatePauseMenuChordPromotionRom, requiresRom: true);
         RunIsolatedValidation(ValidatePauseMenuGatesRom, requiresRom: true);
