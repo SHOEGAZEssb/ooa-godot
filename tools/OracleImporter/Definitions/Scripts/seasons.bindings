@@ -139,9 +139,10 @@ use scripts:makuTreeScript_remoteCutsceneDontSetRoomFlag as=remote-maku
   at 0 host=Native handler=TextboxFlags
   at 5,13 host=NativeBlock
   at 6 handler=SpawnLeaves
-use scripts:script4e25 as=remote-maku take=13
-  at 0 handler=@first group=Count4
-  at 1,3,5,9,11 handler=ShowMakuText:@hex3
+use scripts:script4e25 as=remote-maku
+  at 0 handler=@first group=Count11
+  at 1,3,5,9,11,15,17,19,21,23 handler=ShowMakuText:@hex3
+use scripts:script4e83 as=remote-maku
 
 table intro/rider_commands
 on setanimation style=Normal

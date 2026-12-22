@@ -582,7 +582,7 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
             static (factory, row, room) => new SeasonsStaticDecoration(factory.Session, factory.TalkNpcs, row, room),
         { Id: SeasonsInteractionId.GnarledKeyhole } =>
             static (factory, row, _) => new SeasonsGnarledKeyholeRoomEntity(factory.Session, factory.TalkNpcs, row),
-        { Id: SeasonsInteractionId.MakuCutscenes, SubId: 0 or 1 or 2 or 3 } =>
+        { Id: SeasonsInteractionId.MakuCutscenes, SubId: >= 0 and <= 8 } =>
             static (factory, row, _) => new SeasonsRemoteMakuRoomEntity(factory.Session, factory.Essences, factory.TalkNpcs, row),
         { Id: SeasonsInteractionId.MakuCutscenes, SubId: 0x0a } => CreateMakuTree,
         { Id: SeasonsInteractionId.MakuTree, SubId: 0 } when group == 2 => CreateMakuTree,

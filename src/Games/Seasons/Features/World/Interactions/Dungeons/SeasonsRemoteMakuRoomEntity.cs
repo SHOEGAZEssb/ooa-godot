@@ -5,8 +5,8 @@ internal sealed class SeasonsRemoteMakuRoomEntity(SeasonsGameplaySession session
     SeasonsTalkNpcDatabase npcs, NativeObjectInstruction source) : CutsceneCommandHost,INativeInteractionRoomEntity,IFixedRoomEntity,IRoomEntityLifetime,
     IScreenTransitionPreloadRoomEntity, ISeasonsPaletteUpdate
 {
-    private const int SubId = 0x42, EssenceSnapshot = 0x7e, HasFifthEssence = 0x7f;
-    private const int FifthEssenceMask = 0x10;
+    private const int SubId = 0x42, EssenceSnapshot = 0x7e, HasOtherEssence = 0x7f;
+    private const int FifthEssenceMask = 0x10, FourthEssenceMask = 0x08;
     private NativeInteractionState _state=null!;
     private CutsceneCommandRunner _runner=null!;
     private readonly NativeScriptInputControl _input=new(session.Memory);
@@ -49,25 +49,42 @@ internal sealed class SeasonsRemoteMakuRoomEntity(SeasonsGameplaySession session
         if(Finished)return;
         if(_state[0x44]==0)
         {
-            if(session.Save.HasRoomFlag(session.Rooms.ActiveGroup,session.RoomId,0x40)||!session.Inventory.HasTreasure(TreasureId.Essence))
+            if(session.Save.HasRoomFlag(session.Rooms.ActiveGroup,session.RoomId,0x40))
             {Finished=true;return;}
-            _state[EssenceSnapshot]=session.Inventory.Essences;
-            // wc6e5 is the saved growth byte ($c6df in Seasons), written even on a missing dungeon bit.
-            if (session.Save.WriteField("wc6e5", (byte)System.Numerics.BitOperations.PopCount((uint)_state[EssenceSnapshot])))
-                session.Save.CommitInventoryChange();
-            if ((_state[EssenceSnapshot] & (1 << _state[SubId])) == 0) { Finished=true; return; }
-            if((session.Memory.ReadField("wScrollMode")&1)==0)return;
+            int subId = _state[SubId];
+            if (subId == 8)
+            {
+                // outsideTempleOfWinter uses the acquired Rod and at least one
+                // season power, without the ordinary dungeon/scroll gate.
+                if (!session.Inventory.HasTreasure(TreasureId.RodOfSeasons) ||
+                    (session.Inventory.ObtainedSeasons & 0x7f) == 0)
+                { Finished=true; return; }
+            }
+            else
+            {
+                if (!session.Inventory.HasTreasure(TreasureId.Essence)) { Finished=true; return; }
+                _state[EssenceSnapshot]=session.Inventory.Essences;
+                // wc6e5 is the saved growth byte, written even on a missing dungeon bit.
+                if (session.Save.WriteField("wc6e5", (byte)System.Numerics.BitOperations.PopCount((uint)_state[EssenceSnapshot])))
+                    session.Save.CommitInventoryChange();
+                if ((_state[EssenceSnapshot] & (1 << subId)) == 0) { Finished=true; return; }
+                if((session.Memory.ReadField("wScrollMode")&1)==0)return;
+            }
             _state[0x44]=1;_runner.Start(data.MakuScript);_runner.AdvanceFrame();_runner.AdvanceFrame();
-            int stage=SeasonsNpcStoryState.MakuStage(session.Save);
-            session.Memory.SetWramByte(0xcc39,(byte)stage);
-            session.Save.SetMakuMapTextPresent(SeasonsNpcStoryState.MakuTextLow(session.Memory, data.Table("maku-map-text")[stage]));
+            if (subId == 7) session.Save.SetMakuMapTextPresent(0x16);
+            else
+            {
+                int stage=SeasonsNpcStoryState.MakuStage(session.Save);
+                session.Memory.SetWramByte(0xcc39,(byte)stage);
+                session.Save.SetMakuMapTextPresent(SeasonsNpcStoryState.MakuTextLow(session.Memory, data.Table("maku-map-text")[stage]));
+            }
         }
         _runner.AdvanceFrame();
     }
     public override int ReadMemory(string binding) => binding switch
     {
         "Interaction.subid" => _state[SubId],
-        "Interaction.var3f" => _state[HasFifthEssence],
+        "Interaction.var3f" => _state[HasOtherEssence],
         _ => throw UnsupportedCommand(binding)
     };
     public override void SetInputEnabled(bool enabled)=>_input.SetEnabled(session.Link,enabled);
@@ -76,6 +93,9 @@ internal sealed class SeasonsRemoteMakuRoomEntity(SeasonsGameplaySession session
     {int selected=music==0xff?session.Sound.NativeRoomMusic:music;session.Sound.SetNativeActiveMusic(selected);session.Sound.PlayNativeSound(selected);}
     public override bool UpdateNativeHandler(string handler,CutsceneActorId? actor,int update,int frames,string payload)=>
         handler=="PaletteDone"?!session.Transitions.NativePaletteFadeActive:throw UnsupportedCommand(handler);
+    public override void ShowText(int id, string message) =>
+        session.Dialogue.ShowMessage(npcs.Text(id), DialogueScreenContext.Gameplay(session.Link.Position.Y,
+            -session.Transitions.WorldToGameplayScreen(Vector2.Zero).Y), null, session.Memory.ReadField("wTextboxFlags"), id);
     public override void RunNativeHandler(string handler)
     {
         const string showText = "ShowMakuText:";
@@ -84,8 +104,7 @@ internal sealed class SeasonsRemoteMakuRoomEntity(SeasonsGameplaySession session
             const int makuTextBase = 0x1700;
             int index = Convert.ToByte(handler[showText.Length..], 16);
             int id = makuTextBase | SeasonsNpcStoryState.MakuTextLow(session.Memory, index);
-            session.Dialogue.ShowMessage(npcs.Text(id), DialogueScreenContext.Gameplay(session.Link.Position.Y,
-                -session.Transitions.WorldToGameplayScreen(Vector2.Zero).Y), null, session.Memory.ReadField("wTextboxFlags"), id);
+            ShowText(id,npcs.Text(id));
             return;
         }
         switch(handler)
@@ -106,9 +125,15 @@ internal sealed class SeasonsRemoteMakuRoomEntity(SeasonsGameplaySession session
                 session.Entities.SetNativeObjectPalette(_previousSprites);return;
             case "fadeinFromWhiteWithDelay, $02":session.Transitions.BeginNativeWhiteFade(false,delay:2);_fading=true;return;
             case "scriptHelp.seasonsFunc_15_5744":
-                _state[HasFifthEssence] = (_state[EssenceSnapshot] & FifthEssenceMask) != 0 ? 1 : 0;
+                _state[HasOtherEssence] = (_state[EssenceSnapshot] & FifthEssenceMask) != 0 ? 1 : 0;
                 return;
-            case "scriptHelp.seasonsFunc_15_576c":return; // only subid $04 can spawn the linked follow-up.
+            case "scriptHelp.seasonsFunc_15_5748":
+                _state[HasOtherEssence] = (_state[EssenceSnapshot] & FourthEssenceMask) != 0 ? 1 : 0;
+                return;
+            case "scriptHelp.seasonsFunc_15_576c":
+                if (_state[SubId] == 4 && session.Memory.ReadField("wIsLinkedGame") != 0)
+                    throw UnsupportedCommand("linked dungeon-5 follow-up");
+                return;
             default:throw UnsupportedCommand(handler);
         }
     }

@@ -668,6 +668,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSeasonsRootDungeonEssence, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsRootDungeonEssenceRom,requiresRom:true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsRootDungeonMakuRom,requiresRom:true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsWinterTempleMakuRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsDancingDragonMakuRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsRootDungeonGasha, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsBrotherGoriyaAllocationRom,requiresRom:true, usesAgesFixture: false);
