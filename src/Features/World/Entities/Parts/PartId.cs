@@ -3,6 +3,7 @@ namespace Oracles;
 /// <summary>Part dispatch IDs are independent of enemy and interaction IDs.</summary>
 public static class PartId
 {
+    public const int ItemDrop = 0x01;
     // constants/common/parts.s: PART_ORB
     public const int Orb = 0x03;
     public const int Switch = 0x05;

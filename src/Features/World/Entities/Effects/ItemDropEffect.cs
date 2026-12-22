@@ -62,13 +62,13 @@ public partial class ItemDropEffect : TransitionOffsetNode2D, ITerrainShadowSour
     private bool _flipX;
     private Action<int> _soundRequested = static _ => { };
     private int _collectionSound;
-    private bool _swordCollectionPending;
+    private bool _weaponCollectionPending;
     private bool _healthCleared;
     private Func<ItemDropCarrier?>? _carrier;
     private bool _attachmentPending;
     private int? _carrierId;
     internal bool CanAttachToItem => !Finished && _collisionEnabled && !_healthCleared &&
-        !_swordCollectionPending && !_attachmentPending && InvincibilityCounter == 0;
+        !_weaponCollectionPending && !_attachmentPending && InvincibilityCounter == 0;
     internal int InvincibilityCounter { get; set; }
     internal void AttachToItem(Func<ItemDropCarrier?> carrier)
     {
@@ -204,7 +204,7 @@ public partial class ItemDropEffect : TransitionOffsetNode2D, ITerrainShadowSour
             Collect(player);
             return;
         }
-        if (_swordCollectionPending)
+        if (_weaponCollectionPending)
         {
             Collect(player);
             return;
@@ -646,20 +646,24 @@ public partial class ItemDropEffect : TransitionOffsetNode2D, ITerrainShadowSour
             Player.EnemyCollisionOverlaps(player.ActiveLinkObjectPosition, CollisionBounds);
     }
 
-    internal bool TryCollectWithSword(Rect2 hitbox)
+    internal bool TryCollectWithSword(Rect2 hitbox) =>
+        TryQueueWeaponCollection(SwordZ, hitbox.Intersects(CollisionBounds));
+
+    internal bool TryCollectWithCartWeapon(Rect2 bounds, int z) =>
+        TryQueueWeaponCollection(z, RoomEntityManager.ObjectCollisionXYOverlaps(CollisionBounds, bounds));
+
+    private bool TryQueueWeaponCollection(int z, bool overlaps)
     {
-        if (Finished || _swordCollectionPending || !_collisionEnabled || InvincibilityCounter != 0 ||
-            !RoomEntityManager.ObjectCollisionZOverlaps(
-                _zFixed >> 8, SwordZ, ZCollisionRadius) ||
-            !hitbox.Intersects(CollisionBounds))
+        if (Finished || _healthCleared || _weaponCollectionPending || !_collisionEnabled ||
+            InvincibilityCounter != 0 || !overlaps ||
+            !RoomEntityManager.ObjectCollisionZOverlaps(_zFixed >> 8, z, ZCollisionRadius))
         {
             return false;
         }
 
-        // ENEMYCOLLISION_ITEM + sword collision types $04-$0b selects
-        // COLLISIONEFFECT_23. The original part observes zero health and
-        // grants the treasure at the start of its next update.
-        _swordCollectionPending = true;
+        // collisionEffect23 clears the part's health without reporting contact to the item.
+        // partCode01 observes the cleared health and grants the drop on its next visit.
+        _weaponCollectionPending = true;
         return true;
     }
 

@@ -8,7 +8,7 @@ internal sealed class ItemDropRoomEntity(
         IFixedRoomEntity, IRoomEntityLifetime,
         ILinkSwordCollectibleRoomEntity, INativePartHealthRoomEntity, IBoomerangCollisionRoomEntity,
         IAttachableCollectibleRoomEntity, IUpdatesDuringDialogueRoomEntity,
-        IUpdatesDuringRoomEntityFreeze, INativePartSlotRoomEntity
+        IUpdatesDuringRoomEntityFreeze, INativePartSlotRoomEntity, IMinecartCollisionRoomEntity
 {
     public void BindPartSlot(int slot) => Entity.SetPartSlot(slot);
     public bool UpdatesDuringDialogue => Entity.State == DropState.Initializing;
@@ -17,13 +17,23 @@ internal sealed class ItemDropRoomEntity(
     public BoomerangCollisionResponse ApplyBoomerangCollision(BoomerangItem item, ICollection<RoomEntitySpawn> spawns)
     {
         var data = ObjectCollisionDatabase.For(AssetRoot);
-        if (!data.PartEnabled(0x01, item.CollisionType) || !item.CollisionEnabled || !Entity.CanAttachToItem ||
+        if (!data.PartEnabled(PartId.ItemDrop, item.CollisionType) || !item.CollisionEnabled || !Entity.CanAttachToItem ||
             !RoomEntityManager.ObjectCollisionZOverlaps(Entity.ZFixed >> 8, item.ZHigh, 7) ||
             !RoomEntityManager.ObjectCollisionXYOverlaps(Entity.CollisionBounds, item.CollisionBounds)) return default;
         if (data.Effect(EnemyCollisionMode.Item, item.CollisionType) != 0x24)
             throw new InvalidOperationException("PART_ITEM_DROP mode$01 column$17 must select collisionEffect24.");
         return new(true, true);
     }
+    public bool ApplyMinecartCollision(MinecartCollisionRoomEntity item, ICollection<RoomEntitySpawn> spawns)
+    {
+        const int collectPartEffect = 0x23;
+        var data = ObjectCollisionDatabase.For(AssetRoot);
+        if (!item.CollisionEnabled || !data.PartEnabled(PartId.ItemDrop, item.CollisionType)) return false;
+        if (data.Effect(EnemyCollisionMode.Item, item.CollisionType) != collectPartEffect)
+            throw new InvalidOperationException("PART_ITEM_DROP and ITEM_MINECART_COLLISION must select collisionEffect23.");
+        return Entity.TryCollectWithCartWeapon(item.Bounds, item.Z);
+    }
+
     public void ClearHealthAndCollision() => Entity.ClearHealthAndCollision();
     public bool Finished => Entity.Finished;
     public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)

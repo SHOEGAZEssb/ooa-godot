@@ -39,17 +39,7 @@ public sealed partial class ValidationRoot
                 "An obtained ore treasure flag must not substitute for native Subrosia minimap availability.");
         }
 
-        Vector2? dry = null;
-        for (int y = 32; y < 104 && dry is null; y += 8)
-        for (int x = 24; x < 104; x += 8)
-        {
-            var start = new Vector2(x,y);
-            bool clear = true;
-            for (int step = 0; step <= 32; step++)
-                clear &= !player.World.Collides(start + Vector2.Right * step) &&
-                    player.World.GetActiveTerrain(start + Vector2.Right * step).Terrain.Hazard == HazardType.None;
-            if (clear) { dry = start; break; }
-        }
+        Vector2? dry = FindDryItemDropApproach(player);
         FailIf(dry is null,$"{context}: pickup fixture requires a native dry walking approach.");
         var audit = sound.AttachPlayRequestAudit();
         var inventory = player.Inventory;
@@ -160,5 +150,91 @@ public sealed partial class ValidationRoot
             spawns.Add(new FallingDownHoleSpawn(position));
             spawns.Add(new EnemySplashSpawn(position,HazardType.Water));
         }
+    }
+    private void ValidateSharedMinecartDropCollectionRom()
+    {
+        foreach (OracleGame game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, CheckMinecartDropCollection);
+    }
+
+    private static void CheckMinecartDropCollection(FrontendValidationRoot root, bool batched)
+    {
+        var app = new ApplicationValidationFixture(root);
+        var engine = root._gameplaySession!;
+        var rooms = engine.Rooms;
+        var entities = engine.Entities;
+        var memory = rooms.RuntimeState;
+        var player = root._scene.Player;
+        var inventory = player.Inventory;
+        string context = $"{memory.Game}, batched={batched}";
+        entities.Clear();
+        Vector2? dry = FindDryItemDropApproach(player);
+        FailIf(dry is null, $"{context}: cart pickup fixture requires dry native floor.");
+        player.WarpTo(dry!.Value);
+        foreach (var (dx, z, expected) in new (int, int, bool)[]
+            { (10, 0, false), (0, -7, false), (-10, 7, true) })
+        {
+            entities.Clear();
+            var drop = entities.Spawn<ItemDropEffect>(new ItemDropSpawn(ItemDropDatabase.FiveRupees,
+                dry.Value + Vector2.Right * 24));
+            for (int update = 0; update < 64 && drop.State != DropState.Grounded; update++)
+                app.Step(1, Vector2.Zero, batched: batched);
+            FailIf(drop.State != DropState.Grounded || !drop.CollisionEnabled,
+                $"{context}: cart pickup fixture requires an initialized collidable part.");
+
+            // stage the physical weapon, then use the real post-object collision pass.
+            var cartItem = entities.TryCreateNativeItem(() =>
+                new MinecartCollisionRoomEntity(memory, MinecartData.For(rooms.AssetRoot)));
+            FailIf(cartItem is null, $"{context}: cart pickup fixture requires a free ITEM slot.");
+            cartItem!.UpdateFrame(new RoomEntityFrame(player, 0, false), []);
+            memory.SetWramByte(0xd101, SpecialObjectId.Minecart);
+            memory.SetWramByte(0xd10b, (byte)drop.Position.Y);
+            memory.SetWramByte(0xd10d, (byte)(drop.Position.X + dx));
+            memory.SetWramByte(0xd10f, unchecked((byte)z));
+            cartItem.UpdateItemPost();
+            int itemAddress = cartItem.Address;
+            var native = new ObjectCollisionRom(memory.Game);
+            // PART $01 centered on the initialized drop, with its native $04 radii.
+            native[0xd2c0] = 3;
+            native[0xd2c1] = PartId.ItemDrop;
+            native[0xd2c2] = ItemDropDatabase.FiveRupees;
+            native[0xd2cb] = (byte)drop.Position.Y;
+            native[0xd2cd] = (byte)drop.Position.X;
+            native[0xd2e4] = 0x81;
+            native[0xd2e5] = 1;
+            native[0xd2e6] = native[0xd2e7] = 4;
+            native[0xd2e9] = 1;
+            for (int i = 0; i < 0x40; i++)
+                native[itemAddress + i] = memory.ReadWramByte(itemAddress + i);
+            int before = inventory.Rupees;
+            native.Call(native.ScanAddress);
+            entities.ResolvePostObjectCollisions(player);
+            FailIf(native[itemAddress + 0x2a] != 0 || memory.ReadWramByte(itemAddress + 0x2a) != 0 ||
+                before != inventory.Rupees || drop.Collected,
+                $"{context}: collisionEffect23 must not report item contact or collect before the next part visit.");
+
+            drop.UpdateFrame(player, entities.FrameCounter + 1);
+            bool nativeHit = native[0xd2e9] == 0;
+            FailIf(nativeHit != expected || drop.Collected != nativeHit ||
+                (nativeHit && !native.Dispatches.Contains((0xd2c0,4,0x23))) ||
+                inventory.Rupees != before + (nativeHit ? 5 : 0),
+                $"{context}: next-visit cart pickup at XY delta {dx}, Z {z} disagreed with the ROM.");
+            for (int i = 0; i < 0x40; i++) memory.SetWramByte(0xd100 + i, 0);
+        }
+    }
+
+    private static Vector2? FindDryItemDropApproach(Player player)
+    {
+        for (int y = 32; y < 104; y += 8)
+        for (int x = 24; x < 104; x += 8)
+        {
+            var start = new Vector2(x,y);
+            bool clear = true;
+            for (int step = 0; step <= 32; step++)
+                clear &= !player.World.Collides(start + Vector2.Right * step) &&
+                    player.World.GetActiveTerrain(start + Vector2.Right * step).Terrain.Hazard == HazardType.None;
+            if (clear) return start;
+        }
+        return null;
     }
 }
