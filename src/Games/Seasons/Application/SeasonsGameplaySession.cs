@@ -109,6 +109,7 @@ internal partial class SeasonsGameplaySession : GameplaySceneGraph, IGameplayObj
     {
         int startingGroup = Rooms.ActiveGroup, startingRoom = RoomId;
         bool restored = entry == FileEntryRoute.Checkpoint;
+        bool nativeCheckpoint = restored && !direct && debugSavestate is null;
         if (!restored) LoadRoom(startingRoom, Save.RespawnStateModifier, spawn: false, preserveActors: true, group: startingGroup);
         else
         {
@@ -118,8 +119,8 @@ internal partial class SeasonsGameplaySession : GameplaySceneGraph, IGameplayObj
                 Memory.SetField("wRoomPack", (byte)World.RoomPack(startingRoom));
                 Memory.SetField("wLoadingRoomPack", (byte)World.RoomPack(startingRoom));
             }
-            Memory.SetField("wScrollMode", 1);
-            if (debugSavestate is null) Rooms.MarkCurrentRoomVisited();
+            Memory.SetField("wScrollMode", nativeCheckpoint ? (byte)2 : (byte)1);
+            if (debugSavestate is null && !nativeCheckpoint) Rooms.MarkCurrentRoomVisited();
         }
         Link.Initialize(new SeasonsPlayerWorld(this), Inventory,
             debugSavestate?.PlayerPosition ?? new Vector2(Save.RespawnX, Save.RespawnY), Random);
@@ -152,6 +153,7 @@ internal partial class SeasonsGameplaySession : GameplaySceneGraph, IGameplayObj
             CheckPlayRoomMusic();
             Link.Show(); RoomView.Show();
             if(debugSavestate is null)Hud.ShowStatusBar();else Hud.RestoreStatusBarPresentation();
+            if (nativeCheckpoint) Transitions.BeginCheckpointRoomLoad();
             return;
         }
         StartOpening(SeasonsOpeningPhase.Pregame);

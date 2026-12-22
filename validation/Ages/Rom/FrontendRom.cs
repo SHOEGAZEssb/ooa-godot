@@ -85,6 +85,26 @@ internal sealed class FrontendRom
         this[0xff9a] = (byte)slot;
         Call(0x09dc, 0); // loadFile -> native verification, recovery, WRAM copy.
     }
+    internal void AdvanceMainThreadClock()
+    {
+        // Both clean US mainThreadStart@mainThread handlers increment the
+        // saved four-byte counter and publish wFrameCounter before runGameLogic.
+        int entry = Game == OracleGame.Ages ? 0x33a7 : 0x324e;
+        _stopAddress = entry + 19; _stopBank = 0;
+        try { Call(entry, 0); }
+        finally { _stopAddress = -1; }
+    }
+
+    internal void ClearCheckpointLiveMemory()
+    {
+        // bank1.initializeGame's first call clears wOamEnd through $cfff,
+        // including wFrameCounter but excluding the serialized file image.
+        int entry = Game == OracleGame.Ages ? 0x5976 : 0x57bd;
+        _stopAddress = entry + 9; _stopBank = 1;
+        try { Call(entry, 1); }
+        finally { _stopAddress = -1; }
+    }
+
     internal void InitializeSavedGame()
     {
         this[0xff70] = 0;

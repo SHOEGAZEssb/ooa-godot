@@ -21,14 +21,17 @@ public partial class GameRoot
         _activeSaveSlot = slot;
         _saveData = save;
         _sound.RestartSound();
-        _saveData.AdvancePlaytime();
+        FileEntryRoute route = GameplayInitialization.SelectFileEntry(save);
+        // checkpoint initialization has its own main-thread visit. Other
+        // entry routes still consume the first visit during frontend handoff.
+        if (route != FileEntryRoute.Checkpoint) _saveData.AdvancePlaytime();
         _saveData.ResetHealthIfDepleted();
         _applicationInput.Clear();
         _mainMenuScreen?.QueueFree();
         _mainMenuScreen = null;
         _mainMenu = null;
         if (save.Game == OracleGame.Seasons) StartSeasonsGameplay(save);
-        else StartAgesFile(save, GameplayInitialization.SelectFileEntry(save));
+        else StartAgesFile(save, route);
     }
 
     private void BeginPregame(NewGameIntroScreen screen, System.Action complete)

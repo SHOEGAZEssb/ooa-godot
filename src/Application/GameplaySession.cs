@@ -220,6 +220,11 @@ internal sealed class GameplaySession : IDisposable
         if (!Active) return;
         if (_phases.StatusBarUpdatesAllowed) _status.Update(delta);
         _phases.AfterStatusBar(delta);
+        if (Transitions.CompleteCheckpointRoomLoadAfterObjects())
+        {
+            _phases.AfterObjectCollisions(delta);
+            return;
+        }
         if (_phases.CutsceneRequestsAllowed && NativeCutsceneRequest.TrySelect(_memory, _phases.SelectRequestedCutscene)) return;
         _phases.AfterCutsceneRequests(delta);
         _transitions?.CompleteWarpRequestAfterObjects();

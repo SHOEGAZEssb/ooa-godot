@@ -204,11 +204,20 @@ public sealed partial class ValidationRoot
                 Step(24,Vector2.Up);
                 FailIf(sounds.Requests.Count!=requests || entities.Entities<OverworldKeyUseEffect>().Count!=0,
                     "Repeating the completed Gnarled keyhole must not replay its key sprite or entrance cues.");
+                // native stones use RNG-dependent lifetimes. Wait for the
+                // actual $4b objects to retire before testing debug capture.
+                if (!fixture.Full)
+                {
+                    for (int wait = 0; wait < 240 && entities.EntityAdapters<SeasonsGnarledStoneRoomEntity>().Any(); wait++)
+                        Step(1);
+                    FailIf(entities.EntityAdapters<SeasonsGnarledStoneRoomEntity>().Any(),
+                        "Native Gnarled stone/dust presentation did not retire after entrance completion.");
+                }
                 int debugWrites=root.DebugStateWrites;
                 root._Input(new InputEventKey { Pressed=true,PhysicalKeycode=Key.Key7,ShiftPressed=true });
                 FailIf(root.DebugStateWrites!=debugWrites+(fixture.Full?0:1) ||
                     !root._scene.RoomDebug.Text.Contains(fixture.Full?"S7 BUSY":"S7 SAVED",StringComparison.Ordinal),
-                    "Completed Gnarled entrance must allow debug saves unless the fixture retains its indefinite exclamation helpers.");
+                    $"Completed Gnarled entrance must allow debug saves unless the fixture retains its indefinite exclamation helpers: full={fixture.Full}, status={root._scene.RoomDebug.Text}, transitions={session.Transitions.IsTransitioning}, canCapture={entities.CanCaptureDebugState}, canUseDebug={session.Menus!.CanUseDebugObjects}, actors={string.Join(',',Enumerable.Range(2,14).Where(slot=>memory.ReadWramByte(0xd040+slot*0x100)!=0).Select(slot=>$"{memory.ReadWramByte(0xd041+slot*0x100):x2}"))}.");
                 session.DebugTravel(0,0x95);session.DebugTravel(0,0x96);app.Step(1,Vector2.Zero,batched:batched);
                 // room0096 tile$23 is $a3: tilesetCollisions03[$a3]=$10 on a fresh load.
                 byte[] reloaded=[0x10,3,2,15,15,15,15,12,15];

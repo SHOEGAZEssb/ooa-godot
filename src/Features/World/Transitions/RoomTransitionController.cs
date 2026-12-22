@@ -61,6 +61,8 @@ public class RoomTransitionController : IDisposable
 	private bool _nativeLinkFade;
 	private bool _directObjectFade;
 	private bool _roomLoadColumnReveal;
+	private bool _checkpointRoomLoad;
+	internal bool CheckpointRoomRevealActive => _checkpointRoomLoad && _warpPhase == WarpPhase.RoomLoadColumnReveal;
 	private Vector2 _warpWalkStart;
 	private Vector2 _warpWalkEnd;
 	private protected bool _destinationWalk;
@@ -429,8 +431,42 @@ public class RoomTransitionController : IDisposable
 		}
 	}
 
+	internal void BeginCheckpointRoomLoad()
+	{
+		// initializeGame / func_5a60 selects loading-room cutscene00.
+		// The host has constructed the graph, but no original initialization
+		// update or destination object visit has occurred yet.
+		RequireActive();
+		if (IsTransitioning) throw new InvalidOperationException("Checkpoint entry cannot replace another transition.");
+		_checkpointRoomLoad = true;
+		_warpActive = true;
+		_warpPhase = WarpPhase.LoadRoom;
+		_warpFrame = 0;
+		_warpTickAccumulator = 0;
+	}
+
+	internal bool InitializeCheckpointRoomBeforeObjects()
+	{
+		if (!_checkpointRoomLoad || _warpPhase != WarpPhase.LoadRoom) return false;
+		// initializeGame returns after loading the room. Link's first
+		// state-zero visit belongs to the following cutscene00 update.
+		_entities.RuntimeState.SetField("wScrollMode", 2);
+		// initializeGame clears live WRAM after mainThreadStart advances
+		// the saved playtime. Subsequent visits republish the low byte.
+		_entities.RuntimeState.FrameCounter = 0;
+		_player.ClearAnimationForRoomLoad();
+		_player.RequestNativeLinkInitialization();
+		_roomLoadColumnReveal = true;
+		_roomLoadReveal.SetReveal(_rooms.CurrentRoom.ClearedTilemapTexture, 0);
+		_roomArrivalGraphicsInitialization = true;
+		_warpPhase = WarpPhase.RoomLoadColumnReveal;
+		SetFade(0);
+		return true;
+	}
+
 	internal bool AdvanceRoomLoadBeforeObjects(double delta)
 	{
+		if (InitializeCheckpointRoomBeforeObjects()) return true;
 		// both loadingRoom and the terminal CUTSCENE_03 fade update return
 		// after initializing the room. Destination objects start next tick.
 		if (!_warpActive || ExtendedSequenceActive || _warpPhase is not (WarpPhase.FadeOut or WarpPhase.LoadFadedRoom or WarpPhase.LoadRoom))
@@ -493,6 +529,20 @@ public class RoomTransitionController : IDisposable
 		// ordinary arrival fade is never resumed. Link's fall remains intact.
 		_warpFrame = Mathf.Max(_warpFrame, WarpFadeInFrames);
 		SetFade(0.0f);
+	}
+
+	internal bool CompleteCheckpointRoomLoadAfterObjects()
+	{
+		if (!_checkpointRoomLoad || _roomLoadColumnReveal) return false;
+		// The cutscene00 terminal update is not an ordinary collision pass.
+		_checkpointRoomLoad = false;
+		_warpActive = false;
+		_warpPhase = WarpPhase.None;
+		_entities.RuntimeState.SetField("wDisableLinkCollisionsAndMenu", 0);
+		_player.DisableInstruments(8);
+		NativeObjectStreamDatabase.For(AssetRoot).CompleteRoomInitialization(_entities.RuntimeState);
+		_rooms.MarkCurrentRoomVisited();
+		return true;
 	}
 
 	internal void BeginLinkUpdate()
@@ -1340,12 +1390,19 @@ public class RoomTransitionController : IDisposable
 					FinishWarp();
 				break;
 			case WarpPhase.RoomLoadColumnReveal:
-				SetFade(0.0f);
-				_roomLoadReveal.SetLoadedColumns(Mathf.FloorToInt(_warpFrame) - RoomLoadRevealInitializationFrames);
+				AdvanceRoomColumnReveal();
 				if (_warpFrame >= RoomLoadRevealCompletionFrame)
 				{
 					ClearRoomLoadColumnReveal();
 					_warpFrame = 0.0f;
+					if (_checkpointRoomLoad)
+					{
+						// cutscene00 finishes without a warp destination handler.
+						_entities.RuntimeState.SetField("wScrollMode", 1);
+						_player.DisableInstruments(8); // setInstrumentsDisabledCounterAndScrollMode
+						// release only after the remaining updateAllObjects tail.
+						break;
+					}
 					if (_destinationWalk)
 						_warpPhase = WarpPhase.EnterScreen;
 					else
@@ -1751,6 +1808,23 @@ public class RoomTransitionController : IDisposable
 
 	private void SetFadeColor(Color color, float alpha) =>
 		_warpFade.Color = new Color(color.R, color.G, color.B, Mathf.Clamp(alpha, 0.0f, 1.0f));
+
+	private void AdvanceRoomColumnReveal()
+	{
+		// screenTransitionState1 has three setup visits and 32 actual
+		// alternating columns. Its final visit changes to state $02.
+		int frame = Mathf.FloorToInt(_warpFrame);
+		int columns = Math.Clamp(frame - RoomLoadRevealInitializationFrames, 0, RoomLoadRevealColumnUpdates);
+		SetFade(0);
+		_roomLoadReveal.SetLoadedColumns(columns);
+		if (!_checkpointRoomLoad) return;
+		var memory = _entities.RuntimeState;
+		bool complete = frame >= RoomLoadRevealCompletionFrame;
+		memory.SetField("wScreenTransitionState", complete ? (byte)2 : (byte)1);
+		memory.SetField("wScreenTransitionState2", complete ? (byte)0 : (byte)Math.Clamp(frame - 1, 0, 2));
+		if (frame == 1 || complete) memory.SetField("wScreenTransitionState3", 0);
+		memory.SetField("wScreenScrollCounter", (byte)columns);
+	}
 
 	private protected void ClearRoomLoadColumnReveal()
 	{

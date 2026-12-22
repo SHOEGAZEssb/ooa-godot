@@ -24,6 +24,7 @@ public sealed partial class ValidationRoot
                 root.OpenFileSelectFromBoot(batched);
                 root.Step(1, batched, "attack"); root.Step(1, batched);
                 root.Step(1, batched, "attack"); root.Step(32, batched);
+                root.CompleteCheckpointReveal(batched);
                 var session = root._seasonsGameplay!;
                 var app = new ApplicationValidationFixture(root);
                 void CheckSpawn()
@@ -139,6 +140,7 @@ public sealed partial class ValidationRoot
                     $"changed={Current() != dying}, retired={dying.IsQueuedForDeletion()}, health={Current().Inventory.HealthQuarters}, rupees={Current().Inventory.Rupees}, " +
                     $"position={Current().Link.PrecisePosition}, protection={Current().Link.InvincibilityFrames}, clock={Playtime(Current().Save)}/{stoppedClock}, writes={root._saveWriteRequests}.");
 
+                root.CompleteCheckpointReveal(batched);
                 EnterGameOver(); app.Step(11, Vector2.Zero, batched: batched);
                 Press("move_down"); Press("attack");
                 FailIf(Committed().ReadField("wLinkHealth") != 0 || Committed().DeathCount != 2,
@@ -147,6 +149,7 @@ public sealed partial class ValidationRoot
                 FailIf(Current().Inventory.HealthQuarters != 0x10 || Committed().ReadField("wLinkHealth") != 0 || root._saveWriteRequests != 3,
                     "Seasons health restoration after Save and Continue must not rewrite the committed zero-health image.");
 
+                root.CompleteCheckpointReveal(batched);
                 SeasonsGameplaySession quitting = Current();
                 OpenSaveMenu(); Press("move_down"); Press("move_down"); Press("attack");
                 app.Step(29, Vector2.Zero, batched: batched);
@@ -175,6 +178,7 @@ public sealed partial class ValidationRoot
                     FailIf(root._mainMenu?.CurrentPage != Page.FileSelect, "Seasons title did not reach the shared file selection.");
                     root.Step(1, batched, "attack"); root.Step(1, batched);
                     root.Step(1, batched, "attack"); root.Step(32, batched);
+                    root.CompleteCheckpointReveal(batched);
                 }
                 void Press(string action) => app.Step(1, Vector2.Zero, [action], [action]);
                 void OpenSaveMenu()

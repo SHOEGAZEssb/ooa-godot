@@ -123,7 +123,7 @@ public partial class GameRoot : IGameplayObjectPhases, IGameplayForegroundPhases
             startingGroup, startingRoom,
             () => (long)_animationTicks,
             () => _animationTicks = 0.0,
-            countAsRoomEntry: !useDebugSavestate && !prepare && initialRoomLoadKind != InitialRoomLoadKind.LinkSummonedCutscene,
+            countAsRoomEntry: !useDebugSavestate && !useSavedSpawn && !prepare && initialRoomLoadKind != InitialRoomLoadKind.LinkSummonedCutscene,
             toggleState: () => _runtimeState.ReadWramByte(AgesGameContent.ToggleBlocksStateAddress));
         _preparedRoomResources = null;
         _preparedWorld = null;
@@ -152,8 +152,10 @@ public partial class GameRoot : IGameplayObjectPhases, IGameplayForegroundPhases
         }
 
         _statusBar.InitializeNativeState();
+        bool nativeCheckpoint = useSavedSpawn && initialRoomLoadKind == InitialRoomLoadKind.Ordinary;
         if (prepare && initialRoomLoadKind != InitialRoomLoadKind.LinkSummonedCutscene)
-            _rooms.EnterPreparedRoom();
+            _rooms.EnterPreparedRoom(checkpoint: nativeCheckpoint);
+        if (nativeCheckpoint) _runtimeState.SetField("wScrollMode", 2);
 
         Vector2 spawn = useDebugSavestate
             ? debugSavestate!.PlayerPosition
@@ -193,6 +195,7 @@ public partial class GameRoot : IGameplayObjectPhases, IGameplayForegroundPhases
         if (!useSavedSpawn && !useDebugSavestate && initialRoomLoadKind == InitialRoomLoadKind.Ordinary)
             _deathRespawnPoints.RecordRoomInitialization();
         _transitions.ResetCamera();
+        if (nativeCheckpoint) _transitions.BeginCheckpointRoomLoad();
         ApplyHudPlacement(_presentationSettings.HudBottom);
         if (prepare)
         {

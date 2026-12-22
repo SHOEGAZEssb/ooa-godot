@@ -19,6 +19,7 @@ public sealed partial class ValidationRoot
                 root.SeedFileSlot(0, save);
                 selector.RequestPointerSelection(OracleGame.Seasons, true); root.Step(1, false); root.OpenFileSelectFromBoot(false);
                 root.Step(1, false, "attack"); root.Step(1, false); root.Step(1, false, "attack"); root.Step(32, false);
+                root.CompleteCheckpointReveal(false);
                 var session = root._seasonsGameplay ?? throw new InvalidOperationException("Missing Seasons gameplay session.");
                 Check(new ApplicationValidationFixture(root), session.Entities);
             }

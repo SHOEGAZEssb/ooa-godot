@@ -34,7 +34,9 @@ public sealed partial class ValidationRoot
             var invincibility = new LinkCollisionRom();
             invincibility[0xd02b] = initialization[0xd02b];
             int update = 0;
-            application.Step(119, Vector2.Zero, batched: batched, afterUpdate: () =>
+            // cold object graphics can yield to VBlank. Count native object
+            // visits rather than the host frames that resume the same pass.
+            application.StepLogicalUpdates(119, Vector2.Zero, batched: batched, afterUpdate: () =>
             {
                 invincibility.Call(LinkCollisionRom.Invincibility);
                 update++;
@@ -43,7 +45,7 @@ public sealed partial class ValidationRoot
                     $"Continue companion ${companion:x2} update {update}: invincibility expired early or differs from native counter.");
             });
             FailIf(_player.InvincibilityFrames != -1, "Continue initial protection did not retain its last update.");
-            application.Step(1, Vector2.Zero, batched: batched);
+            application.StepLogicalUpdates(1, Vector2.Zero, batched: batched);
             invincibility.Call(LinkCollisionRom.Invincibility);
             int health = _inventory.HealthQuarters;
             FailIf(invincibility[0xd02b] != 0 || _player.InvincibilityFrames != 0 ||

@@ -225,11 +225,10 @@ public sealed partial class ValidationRoot
             finally { persist.SetValue(this, false); }
         }
 
-        // compare with the original synchronous initialization order, including
-        // native initializeGame's health restore and mainThreadStart's first tick.
+        // compare staged and synchronous host construction before the native
+        // initializeGame visit; neither path may advance the saved clock.
         ClearScene();
         var expected = Save();
-        expected.AdvancePlaytime();
         _sound.RestartSound();
         Invoke("InitializeGameplay", expected, true, null!, InitialRoomLoadKind.Ordinary);
         byte[] expectedSave = expected.Serialize();
@@ -262,9 +261,9 @@ public sealed partial class ValidationRoot
                 _random.Calls != expectedRng || _player.Position != expectedPosition ||
                 _entities.EntityAdapters<IRoomEntity>().Count() != expectedEntities ||
                 _sound.ActiveMusic != expectedMusic || !_scene!.Visible || !_roomCamera.Enabled ||
-                save.ReadWramByte(AgesWramAddress.wPlaytimeCounter) != 1 ||
-                !save.HasRoomFlag(0, 0x8a, OracleSaveData.RoomFlagVisited) ||
-                _runtimeState.ReadWramByte(AgesWramAddress.wScrollMode) != 1,
+                save.ReadWramByte(AgesWramAddress.wPlaytimeCounter) != 0 ||
+                save.HasRoomFlag(0, 0x8a, OracleSaveData.RoomFlagVisited) ||
+                _runtimeState.ReadWramByte(AgesWramAddress.wScrollMode) != 2 || !_transitions.NativeRoomLoadPending,
                 $"Staged saved-file entry mismatch: loading={Loading()}, save={expectedSave.SequenceEqual(save.Serialize())}, " +
                 $"WRAM={expectedWram.SequenceEqual(_runtimeState.CaptureState().Wram)}, RNG={_random.Calls}/{expectedRng}, " +
                 $"spawn={_player.Position}/{expectedPosition}, entities={_entities.EntityAdapters<IRoomEntity>().Count()}/{expectedEntities}, " +
@@ -274,9 +273,16 @@ public sealed partial class ValidationRoot
             int rng = _random.Calls;
             int maturity = save.GashaMaturity;
             base._Process(1.0 / 60);
-            FailIf(save.ReadWramByte(AgesWramAddress.wPlaytimeCounter) != 2 ||
+            FailIf(save.ReadWramByte(AgesWramAddress.wPlaytimeCounter) != 1 ||
+                _runtimeState.FrameCounter != 0 || _transitions.NativeRoomLoadPending ||
+                save.HasRoomFlag(0, 0x8a, OracleSaveData.RoomFlagVisited) ||
                 _random.Calls != rng || save.GashaMaturity != maturity,
-                "First post-load update repeated room entry or failed to resume playtime.");
+                "First native initializeGame visit must advance saved playtime and clear the live byte without visiting objects.");
+            new ApplicationValidationFixture(this).StepLogicalUpdates(RoomTransitionController.RoomLoadRevealCompletionFrame,
+                Vector2.Zero, batched: batched);
+            FailIf(_transitions.IsTransitioning || _runtimeState.ReadWramByte(AgesWramAddress.wScrollMode) != 1 ||
+                !save.HasRoomFlag(0, 0x8a, OracleSaveData.RoomFlagVisited) || save.GashaMaturity != maturity,
+                "cutscene00's terminal reveal must publish the visit without adding ordinary room-entry Gasha maturity.");
         }
 
         ClearScene();

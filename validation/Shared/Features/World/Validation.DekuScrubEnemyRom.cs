@@ -104,7 +104,7 @@ public sealed partial class ValidationRoot
         graphics.Call(ages ? 0x050b : 0x04e7, bank: 0, accumulator: 0x0f);
         graphics.Call(ages ? 0x0672 : 0x064e, speed: 31, angle: ages ? 0xeb : 0xea,
             bank: 0, objectPage: 0x80, objectOffset: 0, dataAddress: ages ? 0x7faa : 0x65d0, restoresBank: false);
-        var poses = new HashSet<int>();
+        var poses = new HashSet<(int Pointer, int Flags)>();
         var scrub = entities.Entities<DekuScrubEnemy>().SingleOrDefault();
         FailIf(scrub is null || scrub.Position != new Vector2(x, y) || scrub.TextId != 0x4503 ||
             !scrub.InitializationPending || entities.RoomEnemyCount != 0 || rom[parent + 1] != id || rom[parent + 3] != 3,
@@ -122,14 +122,18 @@ public sealed partial class ValidationRoot
             FailIf((int)scrub!.State != rom[parent + 4] || scrub.Counter != rom[parent + 6] ||
                 scrub.HitsLeft != rom[parent + 0x30] || scrub.Visible != ((rom[parent + 0x1a] & 0x80) != 0) ||
                 scrub.CollisionEnabled != ((rom[parent + 0x24] & 0x80) != 0) ||
+                scrub.InvincibilityCounter != unchecked((sbyte)rom[parent + 0x2b]) ||
                 scrub.NativeHitPending != ((rom[parent + 0x2a] & 0x80) != 0),
                 $"{at}: state {scrub.State}/{rom[parent+4]}, count {scrub.Counter}/{rom[parent+6]}, hits left {scrub.HitsLeft}/{rom[parent+0x30]}, visible {scrub.Visible}/{rom[parent+0x1a]:x2}, collision {scrub.CollisionEnabled}/{rom[parent+0x24]:x2}, hit {scrub.NativeHitPending}/{rom[parent+0x2a]:x2}.");
             var cover = entities.Entities<SpinyBeetleCoverCharacter>().SingleOrDefault();
             FailIf(scrub.Visible && (scrub.Animation.RemainingUpdates != rom[parent + 0x20] ||
                 scrub.AnimationParameter != rom[parent + 0x21]),
                 $"{at}: animation timer {scrub.Animation.RemainingUpdates}/{rom[parent + 0x20]}, parameter {scrub.AnimationParameter}/{rom[parent + 0x21]}.");
-            if (scrub.Visible && poses.Add(rom.Word(parent + 0x1e)))
-                CompareObjectPixels(game, rom, graphics, scrub.CurrentAnimationTexture, scrub.Animation.CurrentOffset, parent, at, 0);
+            // The true native main-thread phase can expose a newly visited
+            // pose during damage palette flashing. Compare the drawn texture
+            // and include the actual OAM palette flags in the sampled pose.
+            if (scrub.Visible && poses.Add((rom.Word(parent + 0x1e), rom[parent + 0x1c])))
+                CompareObjectPixels(game, rom, graphics, scrub.CurrentDrawTexture, scrub.Animation.CurrentOffset, parent, at, 0);
             FailIf((cover is null) != (rom[bush] == 0) || cover is not null &&
                 (rom[bush + 1] != 0x58 || cover.ZHigh != (sbyte)rom[bush + 15] ||
                  !cover.RockCollision || cover.Settings.Mode != rom[bush + 0x25] || rom[bush + 0x25] != (ages ? 0x52 : 0x4f) ||
@@ -151,7 +155,7 @@ public sealed partial class ValidationRoot
             FailIf(parts.Count != native.Length, $"{at}: PART $1e count {parts.Count}/{native.Length}.");
             foreach (int p in native)
             {
-                if (poses.Add(rom.Word(p + 0x1e)))
+                if (poses.Add((rom.Word(p + 0x1e), rom[p + 0x1c])))
                     CompareObjectPixels(game, rom, graphics, scrub.Data.Projectile, new(-16, -16), p, at, 24);
                 var shot = entities.PartSlots.At((p - 0xd0c0) >> 8)?.PresentationNode as DekuScrubProjectile;
                 FailIf(shot is null || (int)shot.State != rom[p + 4] || shot.Angle != rom[p + 9] ||

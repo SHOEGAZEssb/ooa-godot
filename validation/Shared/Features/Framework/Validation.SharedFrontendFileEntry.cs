@@ -74,6 +74,16 @@ public sealed partial class ValidationRoot
                 root.Step(1, false);
                 root.Step(1, false, "attack");
                 root.Step(32, false);
+                if (route == FileEntryRoute.Checkpoint)
+                {
+                    if (game == OracleGame.Ages) root.CompleteSavedGameLoading(false);
+                    FailIf(root._saveData.ReadField("wPlaytimeCounter") != 0xff ||
+                        root._saveData.ReadField("wPlaytimeCounter", 1) != 0,
+                        $"{game}: checkpoint construction must not increment saved playtime.");
+                    root.Step(1, false); // mainThreadStart selects initializeGame.
+                    FailIf(root._runtimeState.FrameCounter != 0,
+                        $"{game}: initializeGame must clear the live counter after the saved carry.");
+                }
                 FailIf(root._saveData.ReadField("wPlaytimeCounter") != (carry ? 0 : 0x7f) ||
                     root._saveData.ReadField("wPlaytimeCounter", 1) != (carry ? 1 : 0),
                     $"{game} {route}: selected-file handoff missed the first main-thread carry.");

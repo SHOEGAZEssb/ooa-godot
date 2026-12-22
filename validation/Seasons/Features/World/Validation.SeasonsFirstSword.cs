@@ -12,6 +12,7 @@ public sealed partial class ValidationRoot
         var selector=root.InitializeGameSelect(persistSaveData);root.SeedFileSlot(0,save);
         selector.RequestPointerSelection(OracleGame.Seasons,true);root.Step(1,batched);root.OpenFileSelectFromBoot(batched);
         root.Step(1,batched,"attack");root.Step(1,batched);root.Step(1,batched,"attack");root.Step(32,batched);
+        root.CompleteCheckpointReveal(batched);
         FailIf(root._seasonsGameplay is not {Complete:true},"The first-sword fixture must enter the real post-Impa file through the frontend.");
         return root;
     }

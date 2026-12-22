@@ -1,0 +1,72 @@
+namespace Oracles;
+
+public sealed partial class ValidationRoot
+{
+    private void ValidateSharedCheckpointRevealRom()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, (root, batched) =>
+            {
+                var session = root._gameplaySession!;
+                var transitions = session.Transitions;
+                var overlay = root._scene.RoomLoadReveal;
+                var memory = session.Rooms.RuntimeState;
+                var app = new ApplicationValidationFixture(root);
+                var link = root._scene.Player;
+                var position = link.PrecisePosition;
+                var native = new BraceletRom(session.Rooms.CurrentRoom, position, 2, 0xff, game: game);
+                native[0xcc2d] = (byte)session.Rooms.ActiveGroup;
+                FailIf(!transitions.NativeRoomLoadPending || !transitions.IsTransitioning,
+                    $"{game}: native initializeGame must run before the room object visits.");
+                void Step() => app.StepLogicalUpdates(1, Vector2.Zero, batched: batched);
+                void Compare(byte state, byte substate, int columns)
+                {
+                    FailIf(!overlay.Active || overlay.LoadedColumns != columns || link.PrecisePosition != position ||
+                        memory.ReadField("wScreenTransitionState") != state || memory.ReadField("wScreenTransitionState2") != substate ||
+                        memory.ReadField("wScrollMode") != 2,
+                        $"{game}: checkpoint reveal expected transition {state}/{substate}, {columns} columns, Link at {position}.");
+                }
+                byte savedCounter = OracleSaveData.CreateStandardGame(game).ReadField("wPlaytimeCounter");
+                FailIf(root._saveData.ReadField("wPlaytimeCounter") != savedCounter,
+                    $"{game}: checkpoint graph construction incremented native playtime.");
+                var clock = new FrontendRom(game);
+                clock[0xc622] = savedCounter; // wPlaytimeCounter
+                clock.AdvanceMainThreadClock();
+                clock.ClearCheckpointLiveMemory();
+                Step(); // initializeGame / func_5a60 returns before cutscene00.
+                FailIf(root._saveData.ReadField("wPlaytimeCounter") != clock[0xc622] ||
+                    clock[0xc622] != unchecked((byte)(savedCounter + 1)) ||
+                    memory.FrameCounter != clock[0xcc00] || clock[0xcc00] != 0,
+                    $"{game}: initializeGame must advance saved playtime once then clear the live counter.");
+                FailIf(transitions.NativeRoomLoadPending, $"{game}: checkpoint initialization did not hand off.");
+                Compare(0, 0, 0);
+                clock.AdvanceMainThreadClock();
+                Step(); // screenTransitionState0 initializes room bounds.
+                FailIf(memory.FrameCounter != clock[0xcc00] || clock[0xcc00] != unchecked((byte)(savedCounter + 2)),
+                    $"{game}: first cutscene00 visit must republish the incremented saved byte.");
+                native.InitializeWalkingAnimation();
+                FailIf(memory.ReadWramByte(0xd030) != native[0xd030] || memory.ReadWramByte(0xd031) != native[0xd031] ||
+                    memory.ReadWramByte(0xd020) != native[0xd020], $"{game}: first Link animation differs from native standing initialization.");
+                Compare(1, 0, 0);
+                native.RevealCameraOrigin(); // execute native screenTransitionState1@substate0.
+                Step();
+                Compare(1, 1, 0);
+                native.AdvanceRoomReveal();
+                Step();
+                Compare(1, 2, 0);
+                for (int column = 1; column <= RoomTransitionController.RoomLoadRevealColumnUpdates; column++)
+                {
+                    native.AdvanceRoomReveal();
+                    Step();
+                    Compare(1, 2, native.RevealColumnCount);
+                    FailIf(native.RevealColumnCount != column, $"{game}: native column sequence at {column}.");
+                }
+                native.AdvanceRoomReveal();
+                Step();
+                FailIf(!native.RevealFinished || overlay.Active || transitions.IsTransitioning ||
+                    memory.ReadField("wScreenTransitionState") != 2 || memory.ReadField("wScrollMode") != 1 ||
+                    memory.ReadField("wInstrumentsDisabledCounter") != 8 || link.PrecisePosition != position,
+                    $"{game}: initial room reveal released on the wrong logical visit.");
+            }, waitForReveal: false);
+    }
+}

@@ -187,6 +187,7 @@ public sealed partial class ValidationRoot
             FailIf(root._mainMenu is not null||root._rooms.ActiveGroup!=0||root._rooms.CurrentRoom.Id!=0x38||
                 root._player.Position!=new Vector2(0x50,0x68)||root._player.FacingVector!=Vector2I.Down||!root._saveData.IsCompleted,
                 "Completed file must resume at preset $01: room 0:38, X=$50/Y=$68, facing down.");
+            root.CompleteCheckpointReveal(batched);
             var application=new ApplicationValidationFixture(root);
             application.Step(4,Vector2.Zero,batched:batched);
             FailIf(root._player.Position!=new Vector2(0x50,0x68),"Completed-file spawn moved during neutral updates.");

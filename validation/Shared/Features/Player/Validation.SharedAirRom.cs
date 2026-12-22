@@ -20,6 +20,7 @@ public sealed partial class ValidationRoot
                 root.SeedFileSlot(0,save);
                 selector.RequestPointerSelection(OracleGame.Seasons,true); root.Step(1,false); root.OpenFileSelectFromBoot(false);
                 root.Step(1,false,"attack"); root.Step(1,false); root.Step(1,false,"attack"); root.Step(32,false);
+                root.CompleteCheckpointReveal(batched);
                 var session = root._seasonsGameplay ?? throw new InvalidOperationException("Seasons omitted shared air gameplay.");
                 Check(new ApplicationValidationFixture(root),session.Link,session.Rooms,session.Entities,root._sound,session.Dialogue);
             }

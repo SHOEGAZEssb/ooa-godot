@@ -77,6 +77,7 @@ public sealed partial class ValidationRoot
             var selector = root.InitializeGameSelect(); root.SeedFileSlot(0,save);
             selector.RequestPointerSelection(OracleGame.Seasons,true); root.Step(1,false); root.OpenFileSelectFromBoot(false);
             root.Step(1,false,"attack"); root.Step(1,false); root.Step(1,false,"attack"); root.Step(32,false);
+            root.CompleteCheckpointReveal(false);
             var scene = root._seasonsGameplay ?? throw new InvalidOperationException("Seasons checkpoint entry omitted its engine session.");
             Check(scene.Rooms, scene.Link, scene.Checkpoints);
         }

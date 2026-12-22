@@ -139,6 +139,16 @@ internal partial class FrontendValidationRoot : GameRoot
 
     internal void AdvanceHost(double delta) => base._Process(delta);
 
+    internal void CompleteCheckpointReveal(bool batched)
+    {
+        var transitions = _gameplaySession!.Transitions;
+        var app = new ApplicationValidationFixture(this);
+        for (int visit = 0; transitions.IsTransitioning && visit <= RoomTransitionController.RoomLoadRevealCompletionFrame; visit++)
+            app.StepLogicalUpdates(1, Vector2.Zero, batched: batched);
+        if (transitions.IsTransitioning)
+            throw new InvalidOperationException("Saved room reveal did not release control.");
+    }
+
     internal void CompleteSavedGameLoading(bool batched)
     {
         var loading = typeof(GameRoot).GetField("_loadingSavedGame",

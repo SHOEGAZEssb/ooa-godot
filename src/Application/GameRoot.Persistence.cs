@@ -25,5 +25,8 @@ public partial class GameRoot
         _sound.RestartSound();
         liveSave.AdvancePlaytime();
         restore(liveSave);
+        // saveQuitMenu_state2 restarts THREAD_1 and jumps to stubThreadStart
+        // on this same visit, unlike the file-select thread's deferred handoff.
+        _gameplaySession?.Transitions.InitializeCheckpointRoomBeforeObjects();
     }
 }

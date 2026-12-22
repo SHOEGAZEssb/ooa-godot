@@ -70,7 +70,10 @@ public sealed partial class ValidationRoot
                     }), "Room 2:ff file load lost its source Goron order or coordinates.");
                 FailIf(actors.Length != 4 || actors.Any(a => !a.Actor.Active || a.Actor.Visible || a.Actor.IsVisibleInTree()),
                     "Room 2:ff exposed Gorons before their state-zero initialization update.");
-                root.Step(1, batched);
+                root.Step(1, batched); // initializeGame returns without visiting the actors.
+                FailIf(actors.Any(a => a.Actor.Visible || a.Actor.IsVisibleInTree()),
+                    "Checkpoint initialization ran the Gorons before cutscene00.");
+                root.Step(1, batched); // first cutscene00 object visit.
                 string Snapshot() => string.Join(";", actors.Select(a =>
                     $"{a.Actor.Record.SubId:x2}/{a.Actor.Record.Var03:x2}:{a.Actor.Active}:{a.Actor.Visible}:{a.Actor.Position}:{a.LoadedTextId:x4}:{a.CommandIndex}:{a.Counter}"));
                 void CheckPopulation()

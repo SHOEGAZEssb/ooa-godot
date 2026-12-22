@@ -72,6 +72,13 @@ public sealed partial class ValidationRoot
 
         ValidateDisposedRoomEntitySaveSubscription();
 
+        // Continue executes initializeGame on the terminal menu visit;
+        // cutscene00 must finish the native reveal before testing movement.
+        FailIf(!_transitions.RoomLoadColumnRevealActive,
+            "Continue must initialize the saved room on the terminal menu update.");
+        new ApplicationValidationFixture(this).StepLogicalUpdates(RoomTransitionController.RoomLoadRevealCompletionFrame,
+            Vector2.Zero, batched: true);
+        FailIf(_transitions.IsTransitioning, "Continue did not release control after the native reveal.");
         FailIf(
             CheckTileWarp(_player),
             "Saved checkpoint reload on Rafton's exterior doorway " +

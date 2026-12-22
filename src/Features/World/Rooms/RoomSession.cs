@@ -124,15 +124,15 @@ public sealed partial class RoomSession
         return CurrentRoom;
     }
 
-    internal void EnterPreparedRoom()
+    internal void EnterPreparedRoom(bool checkpoint = false)
     {
-        _runtimeState.SetField("wScrollMode", 1);
-        _saveData.AddGashaMaturity(_content.RoomLoadMaturity);
+        _runtimeState.SetField("wScrollMode", checkpoint ? (byte)2 : (byte)1);
+        if (!checkpoint) _saveData.AddGashaMaturity(_content.RoomLoadMaturity);
         CurrentRoom = GetRoom(ActiveGroup, CurrentRoom.Id);
         InitializeShopState();
         _content.ActivateRoom(CurrentRoom);
         _content.InitializeRoomState(ActiveGroup, CurrentRoom, _saveData, _runtimeState);
-        MarkRoomVisited(ActiveGroup, CurrentRoom.Id);
+        if (!checkpoint) MarkRoomVisited(ActiveGroup, CurrentRoom.Id);
         CurrentRoom.UpdateAnimation(_animationTick());
     }
 

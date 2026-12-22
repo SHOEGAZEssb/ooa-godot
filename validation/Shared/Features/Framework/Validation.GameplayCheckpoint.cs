@@ -2,7 +2,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
-    private void WithGameplayCheckpoint(OracleGame game, Action<FrontendValidationRoot, bool> check)
+    private void WithGameplayCheckpoint(OracleGame game, Action<FrontendValidationRoot, bool> check, bool waitForReveal = true)
     {
         foreach (bool batched in new[] { false, true })
         {
@@ -10,14 +10,14 @@ public sealed partial class ValidationRoot
             AddChild(root);
             try
             {
-                EnterGameplayCheckpoint(root, game, batched);
+                EnterGameplayCheckpoint(root, game, batched, waitForReveal);
                 check(root, batched);
             }
             finally { root.Free(); }
         }
     }
 
-    private static void EnterGameplayCheckpoint(FrontendValidationRoot root, OracleGame game, bool batched)
+    private static void EnterGameplayCheckpoint(FrontendValidationRoot root, OracleGame game, bool batched, bool waitForReveal = true)
     {
         var save = OracleSaveData.CreateStandardGame(game);
         save.SetLinkName("LINK"); save.SetGlobalFlag(0x21); save.SetGlobalFlag(0x0a);
@@ -38,5 +38,6 @@ public sealed partial class ValidationRoot
             selector.RequestPointerSelection(game,true); root.Step(1,batched); root.OpenFileSelectFromBoot(batched);
             root.Step(1,batched,"attack"); root.Step(1,batched); root.Step(1,batched,"attack"); root.Step(32,batched);
         }
+        if (waitForReveal) root.CompleteCheckpointReveal(batched);
     }
 }
