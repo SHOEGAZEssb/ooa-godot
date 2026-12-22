@@ -806,6 +806,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateLinkDamageGameplayRom, requiresRom: true);
         RunIsolatedValidation(ValidateSpikeTilesRom, requiresRom: true);
         RunIsolatedValidation(ValidateObjectCollisionGeometryRom, requiresRom: true);
+        RunIsolatedValidation(ValidateSharedInteractionContactRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateCollisionMasksRom, requiresRom: true);
         RunIsolatedValidation(ValidateSharedObjectCollisionDataRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateLinkContactGeometryRom, requiresRom: true);

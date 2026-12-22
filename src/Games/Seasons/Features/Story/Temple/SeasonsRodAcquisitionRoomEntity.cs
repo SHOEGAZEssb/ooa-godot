@@ -117,10 +117,12 @@ internal sealed class SeasonsRodAcquisitionRoomEntity : NativeNpcRoomEntity, ISe
             default: throw new NotSupportedException($"getRodOfSeasons.s: $e6:$02 substate${ReadByte(0x45):x2}.");
         }
     }
-    private bool Overlaps(Player player, bool ignoreZ) => !player.IsDying && (ignoreZ ||
-        Math.Abs(unchecked((sbyte)ReadByte(0x4f)) - player.EnemyContactZ) < 8) &&
-        unchecked((byte)((int)player.Position.Y - (int)Npc.Position.Y + ReadByte(0x66) + 6)) < (ReadByte(0x66) + 6) * 2 &&
-        unchecked((byte)((int)player.Position.X - (int)Npc.Position.X + ReadByte(0x67) + 6)) < (ReadByte(0x67) + 6) * 2;
+    private bool Overlaps(Player player, bool ignoreZ)
+    {
+        var radii = new Vector2(ReadByte(0x67), ReadByte(0x66));
+        return player.NativeInteractionOverlaps(new Rect2(Npc.Position - radii, radii * 2),
+            ReadByte(0x4f), ignoreZ);
+    }
     private bool Tick(int offset) { WriteByte(offset, ReadByte(offset) - 1); return ReadByte(offset) == 0; }
     private void Sparkle(int subid) => _session.Entities.TryAllocateInteraction(() => new SeasonsTempleSparkleRoomEntity(
         _session, _npcs, _source with { Id = 0x84, SubId = subid, X = (int)Npc.Position.X, Y = (int)Npc.Position.Y }, _session.Room));

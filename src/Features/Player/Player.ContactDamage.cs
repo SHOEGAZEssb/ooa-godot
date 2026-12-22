@@ -151,6 +151,24 @@ public partial class Player
 		ApplyEnemyContactDamage(
 			sourcePosition, quarters, RingDamageSource.Generic);
 
+    // bank0.objectCheckCollidedWithLink, with the original optional
+    // not-dead/not-grabbing and height gates. Unlike the script command,
+    // this predicate does not change invincibility or knockback.
+    internal bool NativeInteractionOverlaps(Rect2 bounds, int actorZ, bool ignoreHeight)
+    {
+        var memory = _inventory.RuntimeState;
+        if (!ignoreHeight && ((memory.ReadField("wLinkGrabState") & 0xbe) != 0 ||
+            memory.ReadField("wLinkDeathTrigger") != 0 ||
+            !RoomEntityManager.ObjectCollisionZOverlaps(EnemyContactZ, actorZ, 7))) return false;
+        if (CompanionRuntimeState.ControlsLink(memory))
+        {
+            var radii = CompanionRuntimeState.ReadCollisionRadii(memory);
+            return RoomEntityManager.ObjectCollisionXYOverlaps(bounds,
+                new Rect2(EnemyContactPosition - radii, radii * 2));
+        }
+        return EnemyCollisionOverlaps(EnemyContactPosition, bounds);
+    }
+
     internal bool CheckScriptCollisionIgnoringHeight(Rect2 bounds)
     {
         var memory = _inventory.RuntimeState;

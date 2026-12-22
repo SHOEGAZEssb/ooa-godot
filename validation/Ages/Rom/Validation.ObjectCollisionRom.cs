@@ -3,6 +3,43 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void ValidateSharedInteractionContactRom()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, (root, batched) =>
+            {
+                var session = root._gameplaySession!;
+                var memory = session.Rooms.RuntimeState;
+                var player = root._scene.Player;
+                player.WarpTo(new(80.25f,64.5f));
+                var native = new ObjectCollisionRom(game);
+                native[0xd00b] = 64; native[0xd00d] = 80;
+                native[0xd026] = native[0xd027] = 6;
+                const int actor = 0xd240;
+                native[actor+0x26] = 4; native[actor+0x27] = 6;
+                int grab = game == OracleGame.Ages ? 0xcc5a : 0xcc75;
+                int death = game == OracleGame.Ages ? 0xcdd5 : 0xcc34;
+                int gated = game == OracleGame.Ages ? 0x1c28 : 0x1bee;
+                int ignoreZ = game == OracleGame.Ages ? 0x1c6f : 0x1c35;
+                foreach (int z in new[] {-9,-8,-7,-6,0,6,7,8,127,-128})
+                foreach (int dx in new[] {-13,-12,-11,0,11,12,13})
+                foreach (int g in new[] {0,0x41,0x83})
+                foreach (int dead in new[] {0,1})
+                foreach (bool ignore in new[] {false,true})
+                {
+                    native[grab] = (byte)g; native[death] = (byte)dead;
+                    memory.SetField("wLinkGrabState",(byte)g); memory.SetField("wLinkDeathTrigger",(byte)dead);
+                    native[actor+0x0b] = 64; native[actor+0x0d] = (byte)(80+dx);
+                    native[actor+0x0f] = unchecked((byte)z);
+                    var bounds = new Rect2(new Vector2(80+dx-6,64-4),new Vector2(12,8));
+                    bool expected = native.Call(ignore ? ignoreZ : gated,actor);
+                    FailIf(player.NativeInteractionOverlaps(bounds,z,ignore) != expected,
+                        $"{game}: native interaction contact z={z}, dx={dx}, grab=${g:x2}, death={dead}, ignore={ignore} differs.");
+                }
+                memory.SetField("wLinkGrabState",0); memory.SetField("wLinkDeathTrigger",0);
+            });
+    }
+
     private void ValidateObjectCollisionGeometryRom()
     {
         var rom = new ObjectCollisionRom();
