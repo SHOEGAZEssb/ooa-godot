@@ -114,4 +114,63 @@ public sealed partial class ValidationRoot
             FailIf(session.Transitions.IsTransitioning || player.PrecisePosition != arrival + Vector2.Down,
                 "Held Down must move Link on the native first unfrozen update.");
         });
+
+    private void ValidateSeasonsEastHoronPackArrivalGraphics() =>
+        WithGameplayCheckpoint(OracleGame.Seasons, (root, batched) =>
+        {
+            const int source = 0xe9, destination = 0xea, spring = 0, autumn = 2;
+            const int graphicsCursor = 0xcc05, graphicsSlots = 0xcc07;
+            var session = root._seasonsGameplay!;
+            var memory = session.Memory;
+            var player = session.Link;
+            session.Save.SetGlobalFlag(GlobalFlag.IntroDone);
+            session.Save.SetGlobalFlag(SeasonsGlobalFlag.SeasonAlwaysSpring, false);
+            session.Inventory.GiveTreasure(TreasureId.Essence, 0);
+            session.LoadRoom(source, spring);
+            session.Save.SetGlobalFlag(0x2f, false);
+            player.WarpTo(new(39226 / 256f, 16490 / 256f));
+            player.Face(Vector2I.Right);
+            var random = session.Entities.Random;
+            random.RestoreState(random.CaptureState() with { Rng1 = 0x81, Rng2 = 0x1a });
+            var app = new ApplicationValidationFixture(root);
+            for (int i = 0; i < 8 && !session.Transitions.IsTransitioning; i++)
+                app.StepLogicalUpdates(1, Vector2.Right, batched: batched);
+            FailIf(!session.Transitions.RoomPackTransitionActive ||
+                session.Transitions.NativeSelectedRoomId != destination,
+                "The Horon east edge must select the autumn $0:ea room pack.");
+            for (int i = 0; i < 40 && session.Room.Id != destination; i++)
+                app.Step(1, Vector2.Right, batched: batched);
+            FailIf(session.Room.Id != destination || memory.ReadField("wRoomStateModifier") != autumn,
+                "The room pack must reach the native autumn destination before its first object pass.");
+            // Published clean-US Seasons replay before and after the first object
+            // pass 31654: warm Octorok $74, cold wooden tunnel $56 and banner $55.
+            byte[] before = [0x5c,0, 0x37,0, 0x0f,0, 0x32,0, 0x38,0, 0x3f,0, 0x74,0, 0x31,0];
+            byte[] after = [0x56,1, 0x55,1, 0x0f,0, 0x32,0, 0x38,0, 0x3f,0, 0x74,1, 0x31,0];
+            memory.SetWramByte(graphicsCursor, 0);
+            for (int i = 0; i < before.Length; i++) memory.SetWramByte(graphicsSlots + i, before[i]);
+            var arrival = player.PrecisePosition;
+            int suspended = 0;
+            const int expectedTransfers = 2, frozenMainPasses = 30;
+            for (int pass = 0; pass < frozenMainPasses; pass++)
+            {
+                app.Step(1, Vector2.Right, batched: batched);
+                for (int vblank = 0; vblank <= expectedTransfers && root._gameplaySession!.ObjectPassSuspended; vblank++)
+                {
+                    suspended++;
+                    app.Step(1, Vector2.Right, batched: batched);
+                }
+                FailIf(root._gameplaySession!.ObjectPassSuspended || player.PrecisePosition != arrival,
+                    $"East Horon pack must stay frozen until native palette release (pass {pass + 1}).");
+                if (pass == 0)
+                {
+                    var actual = Enumerable.Range(0, after.Length).Select(i => memory.ReadWramByte(graphicsSlots + i)).ToArray();
+                    FailIf(!actual.SequenceEqual(after) || memory.ReadWramByte(graphicsCursor) != 1 ||
+                        suspended != expectedTransfers,
+                        $"Native tunnel/banner graphics differ: {Convert.ToHexString(actual)} / {Convert.ToHexString(after)}, {suspended} transfers.");
+                }
+            }
+            app.Step(1, Vector2.Right, batched: batched);
+            FailIf(session.Transitions.IsTransitioning || player.PrecisePosition != arrival + Vector2.Right,
+                "Held Right must move Link on the native first unfrozen update.");
+        });
 }

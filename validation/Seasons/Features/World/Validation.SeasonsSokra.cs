@@ -74,7 +74,7 @@ public sealed partial class ValidationRoot
                     if(s.Dialogue.IsOpen)
                     {
                         int text=s.Dialogue.SourceTextId!.Value;texts.Add(text);
-                        app.Step(3,Vector2.Zero,batched:batched,afterUpdate:Compare);
+                        app.StepLogicalUpdates(3,Vector2.Zero,batched:batched,afterUpdate:Compare);
                         if(text==0x5206)
                         {
                             int choice=batched&&texts.Count(id=>id==0x5206)==1?1:0;
@@ -83,7 +83,7 @@ public sealed partial class ValidationRoot
                         else s.Dialogue.Close();
                         native.SetNativeByte(0xcba0,0);
                     }
-                    else app.Step(batched?2:1,Vector2.Zero,batched:batched,afterUpdate:Compare);
+                    else app.StepLogicalUpdates(batched?2:1,Vector2.Zero,batched:batched,afterUpdate:Compare);
                 }
                 int[] expected=summer?[0x5208,0x5209]:portal?batched?[0x5204,0x5205,0x5206,0x5206,0x5207]:[0x5204,0x5205,0x5206,0x5207]:
                     [stage switch{-3=>0x5202,-1=>0x5200,0=>0x5201,1=>0x5203,_=>0x520a}];
@@ -93,7 +93,7 @@ public sealed partial class ValidationRoot
                 {
                     if(stage==-1)
                         FailIf(!s.Save.HasRoomFlag(0,0xe9,0x40),"Sokra $27:$00 introduction must retain room flag $40.");
-                    if(stage>=0)app.Step(140,Vector2.Zero,batched:batched,afterUpdate:Compare);
+                    if(stage>=0)app.StepLogicalUpdates(140,Vector2.Zero,batched:batched,afterUpdate:Compare);
                     continue;
                 }
                 FailIf(!s.Save.HasRoomFlag(0,0x9b,0x40)||native.ReadNativeByte(page+0x40)!=0,

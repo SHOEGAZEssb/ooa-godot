@@ -17,6 +17,9 @@ internal sealed class SeasonsSokraRoomEntity : NativeNpcRoomEntity
         _data = data;
         _source = source;
         _room = room;
+        // sokra.s loads graphics after FinishedGame but before subtype gates.
+        InitializationGraphics = () => session.Save.HasGlobalFlag(SeasonsGlobalFlag.FinishedGame)
+            ? null : InteractionGraphicsHeaders.For(AssetRoot).Get(source.Id, source.SubId);
     }
 
     protected override bool InitializeNpc(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)

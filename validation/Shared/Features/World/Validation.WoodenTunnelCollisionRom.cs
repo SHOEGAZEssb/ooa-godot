@@ -20,7 +20,14 @@ public sealed partial class ValidationRoot
                 rom.AddNpc(slot, tunnel, subId, x, y);
                 rom[objectIndex] = link;
                 rom[collision] = untouched;
+                int cursor = game == OracleGame.Ages ? 0xcc06 : 0xcc05;
+                int headers = cursor + 2;
+                rom[cursor] = 0;
+                for (int i = 0; i < 16; i++) rom[headers + i] = 0;
                 rom.InitializeNpcInteractions();
+                byte header = InteractionGraphicsHeaders.For(OracleAssetPack.ForGame(game)).Get(tunnel, subId);
+                FailIf(header == 0 || rom[headers] != header || rom[headers + 1] != 1,
+                    $"{at} state zero did not acquire the imported native graphics header.");
                 FailIf(rom[collision] != untouched, $"{at} wrote collision during initialization.");
 
                 Check();

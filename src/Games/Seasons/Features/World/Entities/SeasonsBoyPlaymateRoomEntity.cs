@@ -2,7 +2,7 @@
 namespace Oracles;
 
 // miscBoyNpcs.s -> ballThrownToDog.s -> horonDog.s; each child retains its own slot visit.
-internal sealed class SeasonsBoyPlaymateRoomEntity : NpcCharacterRoomEntityAdapter, IFixedRoomEntity, INativeInteractionRoomEntity
+internal sealed class SeasonsBoyPlaymateRoomEntity : NpcCharacterRoomEntityAdapter, IFixedRoomEntity, INativeInteractionRoomEntity, INativeObjectGraphicsInitialization
 {
     private readonly SeasonsGameplaySession _session;
     private readonly SeasonsTalkNpcDatabase _data;
@@ -13,6 +13,9 @@ internal sealed class SeasonsBoyPlaymateRoomEntity : NpcCharacterRoomEntityAdapt
     private bool _initialized;
     private int _state, _counter, _z, _speedZ, _speed, _angle;
     public bool NativeInitializationPending => !_initialized;
+    public bool GraphicsOnlyOnRoomArrival => false;
+    public byte? PendingGraphicsHeader => !_initialized
+        ? InteractionGraphicsHeaders.For(SeasonsGameContent.AssetRoot).Get(_source.Id, _source.SubId) : null;
     internal SeasonsBoyPlaymateRoomEntity(SeasonsGameplaySession session, SeasonsTalkNpcDatabase data,
         OracleRoomData room, NativeObjectInstruction source, SeasonsBoyPlaymateRoomEntity? ball = null)
         : this(session, data, room, source, ball, data.Create(source, room, session.World.SpritePalettes)) { }

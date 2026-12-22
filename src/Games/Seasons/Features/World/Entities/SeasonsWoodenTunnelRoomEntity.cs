@@ -15,6 +15,7 @@ internal sealed class SeasonsWoodenTunnelRoomEntity : NativeNpcRoomEntity
         _room = room;
         _position = (byte)room.GetPackedPosition(Npc.Position);
         Npc.SetBlocksLink(false);
+        InitializationGraphics = () => InteractionGraphicsHeaders.For(AssetRoot).Get(source.Id, source.SubId);
     }
 
     protected override bool InitializeNpc(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
