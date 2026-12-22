@@ -26,7 +26,7 @@ public sealed partial class ValidationRoot
             F1Set(parent,"_initialized",true);F1Set(parent,"_state",BoomerangMoblinCharacterMoblinState.WaitingForBoomerang);
             F1Set(parent,"_angle",angle);parent.Animation.SetAnimation(angle>>3);
             var source=data.EnemyHandlers.ResolveHandler(0x0a,0,"moblinBoomerang.s:owner handoff").CombatSource(0,0,"moblinBoomerang.s:owner handoff");
-            var ownerAdapter=new BoomerangMoblinRoomEntity(parent,source,_sound.PlaySound);_entities.EnemySlots.Bind(ownerAdapter,1);_entities.AddEntity(ownerAdapter);
+            var ownerAdapter=new BoomerangMoblinRoomEntity(parent,source,_entities,_sound.PlaySound);_entities.EnemySlots.Bind(ownerAdapter,1);_entities.AddEntity(ownerAdapter);
             Vector2 initial=scenario==1?cells.Where(p=>_currentRoom.IsSolid(p)&&p.DistanceTo(parentPosition)>12)
                 .OrderBy(p=>p.DistanceSquaredTo(parentPosition)).First():parentPosition;
             if(scenario==1&&fractional)initial+=new Vector2(.5f,.75f);

@@ -14,6 +14,30 @@ internal partial class BoomerangMoblinCharacter : EnemyCharacter
     private int _counter;
     private int _angle;
     private bool _initialized;
+    private bool _burnCollisionDisabled;
+    private int _stunCounter;
+    private int _stunSpeedZ;
+
+    internal int BurnZFixed { get; set; }
+    protected override Vector2 AnimationDrawOffset => base.AnimationDrawOffset + Vector2.Down * (BurnZFixed >> 8);
+    internal int StunCounter => _stunCounter;
+    internal override bool CollisionEnabled => !_burnCollisionDisabled && base.CollisionEnabled;
+
+    internal void BeginSeedStatus(bool ember, int damage)
+    {
+        // collisionEffect34 disables collisions and sets HP to zero, before
+        // the shared flame PART snapshots that HP and holds the enemy at one.
+        if (ember) _burnCollisionDisabled = true;
+        _stunCounter = ApplySeedDamageStatus(ember, ember ? Health : damage);
+    }
+
+    internal void ClearSeedStun() => _stunCounter = 0;
+
+    internal void ReleaseBurn()
+    {
+        InvincibilityCounter = 0;
+        _stunCounter = 1;
+    }
     private bool _boomerangReturned;
     private BoomerangMoblinDatabase? _dataSourceCache;
     private BoomerangMoblinDatabase _data => _dataSourceCache ??= BoomerangMoblinDatabase.For(AssetRoot);
@@ -43,12 +67,27 @@ internal partial class BoomerangMoblinCharacter : EnemyCharacter
 
     internal int UpdateFrame(
         Vector2 linkPosition,
-        Vector2? scentSeedTarget = null)
+        Vector2? scentSeedTarget = null, int frameCounter = 0)
     {
         if (IsDead)
             return -1;
         if (BeginFrame())
             return -1;
+        if (_burnCollisionDisabled && Health == 0)
+        {
+            // The common death path runs on the enemy visit after the flame
+            // restores zero HP, not during the flame part's dispatch.
+            KillFromParent();
+            BeginFrame(advanceInvincibility: false);
+            return -1;
+        }
+        if (_stunCounter > 0)
+        {
+            int z = BurnZFixed;
+            Position = EnemyStunMotion.Update(Position, (int)_state, frameCounter, ref _stunCounter, ref z, ref _stunSpeedZ);
+            BurnZFixed = z;
+            return -1;
+        }
         if (CheckHazards())
             return -1;
         if (!_initialized)

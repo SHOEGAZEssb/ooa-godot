@@ -647,7 +647,7 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
         {
             var moblin=new BoomerangMoblinCharacter{Name=$"BoomerangMoblin_{source.Order}_{instance}",ZIndex=ObjectDrawPriority.BehindLinkZIndex};
             moblin.Initialize(EnemyDefinitionDatabase.For(AssetRoot).Get(source.Id,source.SubId),room,position,owner.Random);
-            return new BoomerangMoblinRoomEntity(moblin,handler.CombatSource(source,killableEnemyIndex),owner.OnSoundRequested);
+            return new BoomerangMoblinRoomEntity(moblin,handler.CombatSource(source,killableEnemyIndex),owner,owner.OnSoundRequested);
         }
         if(handler.Handler==EnemyHandlerKind.BladeTrap)
         {

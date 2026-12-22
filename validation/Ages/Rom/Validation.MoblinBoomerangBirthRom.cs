@@ -24,7 +24,7 @@ public sealed partial class ValidationRoot
             _entities.AddEntity(new ProjectileMotionContactSuppression());
             var parent=new BoomerangMoblinCharacter();parent.Initialize(data.ImportedEnemy(0x0a),_currentRoom,initial,_random);
             var source=data.EnemyHandlers.ResolveHandler(0x0a,0,"boomerangMoblin.s:birth").CombatSource(0,0,"boomerangMoblin.s:birth");
-            var adapter=new BoomerangMoblinRoomEntity(parent,source,_sound.PlaySound);_entities.EnemySlots.Bind(adapter,1);_entities.AddEntity(adapter);
+            var adapter=new BoomerangMoblinRoomEntity(parent,source,_entities,_sound.PlaySound);_entities.EnemySlots.Bind(adapter,1);_entities.AddEntity(adapter);
             var seed=_random.CaptureState();var native=new SomariaRom(_saveData,seed,_currentRoom,0,(int)link.X,(int)link.Y)
                 {HostileEnemiesEnabled=true,HostilePartsEnabled=true,PostObjectCollisionsEnabled=false};
             native.InitializeLinkGameplay();native[0xcd00]=0;native[0xcc8a]=1;native[AgesWramAddress.wWarpsDisabled]=1;
