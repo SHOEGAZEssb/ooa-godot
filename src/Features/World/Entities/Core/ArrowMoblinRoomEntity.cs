@@ -25,7 +25,7 @@ internal sealed class ArrowMoblinRoomEntity
                 combatSource,
                 moblin,
                 moblin.Record.DamageQuarters,
-                moblin.TakeSwordHit,
+                moblin.TakeDeferredSwordHit,
                 moblin.TakeBurnHit,
                 moblin.ApplySwordKnockback,
                 soundRequested), collisionZ: () => moblin.ZFixed >> 8)
@@ -36,16 +36,6 @@ internal sealed class ArrowMoblinRoomEntity
     }
 
     public bool MeleeReportsContact => true;
-
-    public override bool ApplySwordHit(Rect2 hitbox, Vector2 sourcePosition, int damage,
-        EnemyKnockbackStrength strength, ICollection<RoomEntitySpawn> spawns)
-    {
-        if (Entity.NativeHitPending || !base.ApplySwordHit(hitbox, sourcePosition, damage, strength, spawns))
-            return false;
-        // enemyCode20 returns on JUST_HIT before the first recoil update.
-        Entity.DeferNativeHitStatus();
-        return true;
-    }
 
     public override bool TryTakeEnemyOutcome(out RoomEnemyOutcome outcome)
     {

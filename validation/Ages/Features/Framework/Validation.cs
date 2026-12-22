@@ -813,6 +813,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSharedSeedParentWalkAnimationRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedSeedAndSwordOverlapRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedSwordWalkAnimationRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedChestDuringSwordRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedSwordRestartContactRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSwordTimingRom, requiresRom: true);
         RunIsolatedValidation(ValidateSwordPokeRom, requiresRom: true);
@@ -1550,6 +1551,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSharedZolArrivalGraphics, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedBoomerangMoblinScrollRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedBoomerangMoblinEmberRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedBoomerangMoblinSwordRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedKeeseFlightRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedGelDispatchRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateMooshCliffFidelity);

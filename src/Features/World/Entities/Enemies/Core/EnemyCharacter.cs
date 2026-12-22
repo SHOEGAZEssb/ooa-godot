@@ -333,6 +333,15 @@ public abstract partial class EnemyCharacter : TransitionOffsetNode2D
         QueueRedraw();
     }
 
+    // Native post-object melee writes JUST_HIT for the enemy's next visit,
+    // where enemyStandardUpdate checks it before starting recoil.
+    internal bool TakeDeferredSwordHit(Vector2 sourcePosition, int damage)
+    {
+        if (NativeHitPending || !TakeSwordHit(sourcePosition, damage)) return false;
+        DeferNativeHitStatus();
+        return true;
+    }
+
     internal virtual bool TakeSwordHit(Vector2 sourcePosition, int damage)
     {
         if (IsDead || !CollisionEnabled || InvincibilityCounter != 0)

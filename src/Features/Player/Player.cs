@@ -1744,11 +1744,10 @@ public partial class Player : Node2D
 		bool frontInteractionsEligible = !_minecartRideControlled && !_raftRideControlled &&
 			!_topDownAirborne && !_sideScrollAirborne && _enemyKnockbackFrames == 0 &&
 			_world.PlayingInstrument == 0;
+		// existing item parents and item-disable flags are handled later, by
+		// checkUseItems. An active B swing cannot mask an A tile or object action.
 		if (frontInteractionsEligible && _activeTransformation == 0 && Input.IsActionJustPressed("attack") &&
-			(!GrabStateActive || _world.InShop) &&
-			!_world.SwordDisabled && (!IsUsingItem || IsUsingSomaria) &&
-			!IsUsingSomaria && !_minecartRideControlled && !_raftRideControlled &&
-			_world.TryInteract(this))
+			(!GrabStateActive || _world.InShop) && _world.TryInteract(this))
 		{
 			// chest/sign handlers return carry before ordinary Link motion.
 			// Retained wall probes must not publish a new push on that return.

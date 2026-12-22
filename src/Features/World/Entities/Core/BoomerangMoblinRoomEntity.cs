@@ -2,9 +2,11 @@
 namespace Oracles;
 
 internal sealed class BoomerangMoblinRoomEntity
-    : CombatEnemyRoomEntityAdapter<BoomerangMoblinCharacter>, IFixedRoomEntity, IScreenTransitionPreloadRoomEntity, ISeedCollisionTarget, IBurningEnemyTarget
+    : CombatEnemyRoomEntityAdapter<BoomerangMoblinCharacter>, IFixedRoomEntity, IScreenTransitionPreloadRoomEntity, ISeedCollisionTarget, IBurningEnemyTarget,
+        IPostObjectMeleeCollisionRoomEntity
 {
     private readonly RoomEntityManager _owner;
+    public bool MeleeReportsContact => true;
     protected override bool Stunned => Entity.StunCounter != 0;
     protected override int SeedStatusBurnEffect => CollisionEffect.Effect34;
     protected override bool SeedStatusDisablesCollision(int effect) =>
@@ -21,7 +23,7 @@ internal sealed class BoomerangMoblinRoomEntity
                 combatSource,
                 moblin,
                 moblin.Record.DamageQuarters,
-                moblin.TakeSwordHit,
+                moblin.TakeDeferredSwordHit,
                 moblin.TakeBurnHit,
                 moblin.ApplySwordKnockback,
                 soundRequested), collisionZ: () => moblin.BurnZFixed >> 8)

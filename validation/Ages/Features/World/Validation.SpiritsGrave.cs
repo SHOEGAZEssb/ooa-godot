@@ -314,23 +314,24 @@ public sealed partial class ValidationRoot
         Rect2 moblinHitbox = struckMoblin.CollisionBounds.Grow(1.0f);
         int moblinHealthBeforeHit = struckMoblin.Health;
         _sound.ClearPlayRequestAudit();
-        FailIf(
-            !_entities.ApplySwordHit(
-                moblinHitbox,
-                struckMoblin.Position + Vector2.Left * 16.0f,
-                damage: 1) ||
-            struckMoblin.Health != moblinHealthBeforeHit - 1 ||
-            _sound.PlayRequestsFor(
-                SoundId.SndDamageEnemy) != 1,
+        // A sword's collision is dispatched after the enemy object update;
+        // the staged hit cannot change this Moblin during the earlier pass.
+        _entities.ApplySwordHit(moblinHitbox,
+            struckMoblin.Position + Vector2.Left * 16.0f, damage: 1);
+        FailIf(struckMoblin.Health != moblinHealthBeforeHit ||
+            _sound.PlayRequestsFor(SoundId.SndDamageEnemy) != 0,
+            "The native post-object sword hit was applied before its collision pass.");
+        _entities.ResolvePostObjectCollisions(_player);
+        FailIf(struckMoblin.Health != moblinHealthBeforeHit - 1 ||
+            !struckMoblin.NativeHitPending ||
+            _sound.PlayRequestsFor(SoundId.SndDamageEnemy) != 1,
             "Room 4:17's ENEMY_BOOMERANG_MOBLIN did not request exactly " +
             "one SND_DAMAGE_ENEMY for an accepted ordinary sword hit.");
-        FailIf(
-            _entities.ApplySwordHit(
-                moblinHitbox,
-                struckMoblin.Position + Vector2.Left * 16.0f,
-                damage: 1) ||
-            _sound.PlayRequestsFor(
-                SoundId.SndDamageEnemy) != 1,
+        _entities.ApplySwordHit(moblinHitbox,
+            struckMoblin.Position + Vector2.Left * 16.0f, damage: 1);
+        _entities.ResolvePostObjectCollisions(_player);
+        FailIf(struckMoblin.Health != moblinHealthBeforeHit - 1 ||
+            _sound.PlayRequestsFor(SoundId.SndDamageEnemy) != 1,
             "Room 4:17's invincible Boomerang Moblin accepted an immediate " +
             "second hit or replayed SND_DAMAGE_ENEMY.");
 
