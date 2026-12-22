@@ -230,6 +230,32 @@ public partial class Player
 		if (slot >= 0) _world.TryBeginBombchu(this, slot);
 	}
 
+	private void ReleaseThrowParentForReplacement(bool primarySuppressed)
+	{
+		int parent = _world.ReleasedThrowParentItem;
+		if (parent == 0 || _itemAllocationBlockedThisUpdate || _world.ItemUsageDisabled ||
+			_world.SwordDisabled || _activeTransformation != 0 || TopDownSwimming)
+			return;
+
+		Span<ParentItemSlotState> slots = stackalloc ParentItemSlotState[4];
+		CollectFreeItemParents(slots);
+		slots[0] = new((byte)_parentItemUsage.Item(parent).Enabled, (byte)parent);
+		// checkUseItems reserves A then B before the outgoing parent visits
+		// state4. Failure in the new parent's state0 cannot revive that pose.
+		if ((!primarySuppressed && AdmitsReplacement(_inventory.EquippedA, "attack", slots)) ||
+			(!SecondaryItemAllocationSuppressed && AdmitsReplacement(_inventory.EquippedB, "item", slots)))
+			_world.ReleaseThrowParent(this);
+	}
+
+	private bool AdmitsReplacement(int id, string action, ReadOnlySpan<ParentItemSlotState> slots)
+	{
+		if (id is <= 0 or >= 0x20) return false;
+		var usage = _parentItemUsage.Item(id);
+		return usage.Selector == 3 &&
+			(usage.JustPressed ? Input.IsActionJustPressed(action) : Input.IsActionPressed(action)) &&
+			_parentItemUsage.ChooseSlot(id, slots) == 2;
+	}
+
 	private bool ProcessOtherItemParents(Vector2 input, bool checkTileWarps)
 	{
 		bool primaryItemInputSuppressed =
@@ -246,6 +272,7 @@ public partial class Player
 			(Input.IsActionJustPressed("attack") &&
 				!primaryItemInputSuppressed) ||
 			Input.IsActionJustPressed("item");
+		ReleaseThrowParentForReplacement(primaryItemInputSuppressed);
 		// satchel selector 2 can allocate beside an existing ParentItem2 or
 		// Boomerang. Its $22 state0 clears itself without changing Link's
 		// animation or movement locks, so it remains usable during those

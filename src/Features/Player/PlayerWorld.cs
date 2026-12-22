@@ -49,6 +49,13 @@ public abstract class PlayerWorld
     public bool UpdateBomb(Player player, Vector2 movementInput, bool itemButtonJustPressed) =>
         Bombs.Update(player,movementInput,itemButtonJustPressed);
     public void InterruptBomb(Player player, bool discard) => Bombs.Interrupt(player,discard);
+    public int ReleasedThrowParentItem => _bombs?.State == BombParentState.Throwing ? ItemId.Bomb :
+        Bracelet.State == BraceletState.Throwing ? ItemId.Bracelet : ItemId.None;
+    public void ReleaseThrowParent(Player player)
+    {
+        if (_bombs?.State == BombParentState.Throwing) _bombs.Interrupt(player, discard: false);
+        else if (Bracelet.State == BraceletState.Throwing) Bracelet.ClearParent(player);
+    }
     internal BraceletController Bracelet { get; }
     public bool BraceletParentActive => Bracelet.State is not (BraceletState.Idle or BraceletState.Projectile);
     public virtual bool TryUseBracelet(Player player, bool primaryButton) => Bracelet.TryUse(player, primaryButton);

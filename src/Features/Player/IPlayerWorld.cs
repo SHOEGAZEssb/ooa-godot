@@ -86,6 +86,10 @@ public interface IPlayerWorld
         Vector2 movementInput,
         bool itemButtonJustPressed) => false;
     void InterruptBomb(Player player, bool discard) { }
+    /// <summary>The parent still animating after releasing its independent object.</summary>
+    int ReleasedThrowParentItem => 0;
+    /// <summary>Clears the throw pose without retiring the physical object.</summary>
+    void ReleaseThrowParent(Player player) { }
     /// <summary>True immobilizes Link. On false the parent may still be waiting for wall contact.</summary>
     bool TryUseBracelet(Player player, bool primaryButton);
     bool UpdateBracelet(

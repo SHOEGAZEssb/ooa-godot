@@ -129,10 +129,11 @@ public sealed partial class ValidationRoot
     private void ValidateSharedBombLiftWalkingRom()
     {
         foreach (OracleGame game in new[] { OracleGame.Ages, OracleGame.Seasons })
-            WithGameplayCheckpoint(game, CheckBombLiftWalkingRom);
+        foreach (int ring in new[] { 0xff, (int)RingId.Bombers })
+            WithGameplayCheckpoint(game, (root, batched) => CheckBombLiftWalkingRom(root, batched, ring));
     }
 
-    private static void CheckBombLiftWalkingRom(FrontendValidationRoot root, bool batched)
+    private static void CheckBombLiftWalkingRom(FrontendValidationRoot root, bool batched, int ring)
     {
         var rooms = root._gameplaySession!.Rooms;
         var entities = root._gameplaySession.Entities;
@@ -145,7 +146,9 @@ public sealed partial class ValidationRoot
         FailIf(dry is null, $"{memory.Game}: Bomb lift requires dry native floor.");
         inventory.GiveTreasure(TreasureId.Bombs, 0x10);
         inventory.EquipA(TreasureId.Bombs);
-        inventory.EquipB(0);
+        inventory.GiveTreasure(TreasureId.Sword, 1);
+        inventory.EquipB(TreasureId.Sword);
+        inventory.SetScriptedActiveRing(ring);
         player.WarpTo(dry!.Value);
         player.Face(Vector2I.Right);
         app.Step(1, Vector2.Zero, batched: batched);
@@ -161,19 +164,33 @@ public sealed partial class ValidationRoot
         int liftVisits = 0, update = 0;
         bool resumed = false;
         Step(4, Vector2.Right);
-        Step(1, Vector2.Right, press: true);
+        Step(1, Vector2.Right, action: "attack");
         Step(5, Vector2.Right);
         Step(2, Vector2.Zero); // idle input must still select the standing cursor while lifting.
         Step(8, Vector2.Right);
         FailIf(liftVisits < 10 || !resumed,
             $"{memory.Game}: expected native lock and same-visit release, observed {liftVisits} lift visits, resumed={resumed}.");
 
-        void Step(int count, Vector2 movement, bool press = false)
+        Step(1, Vector2.Right, action: "item"); // release the physical bomb using B.
+        FailIf(rom[0xd201] != ItemId.Bomb || rom[0xd204] != 4,
+            $"{memory.Game}: B must leave an active throw parent, with a released physical bomb.");
+        Step(1, Vector2.Right, action: "attack"); // replace the old parent before state4 advances.
+        bool allowsSecond = ring == (int)RingId.Bombers;
+        int expectedCount = allowsSecond ? 2 : 1;
+        int expectedAmmo = allowsSecond ? 0x08 : 0x09;
+        FailIf(rom[0xd204] != (allowsSecond ? 2 : 0) || entities.ActiveBombCount != expectedCount ||
+            inventory.Bombs != expectedAmmo || rom.ReadNativeByte(memory.FieldAddress("wNumBombs")) != expectedAmmo,
+            $"{memory.Game}: same-slot throw replacement must keep the original bomb and charge only a successful allocation.");
+        Step(2, Vector2.Right);
+
+        void Step(int count, Vector2 movement, string? action = null)
         {
-            app.Step(count, movement, held: press ? ["attack"] : [], pressed: press ? ["attack"] : [],
+            string[] keys = action is null ? [] : [action];
+            int button = action == "item" ? 2 : action == "attack" ? 1 : 0;
+            app.Step(count, movement, held: keys, pressed: keys,
                 batched: batched, afterUpdate: () =>
                 {
-                    rom.UpdateLinkItems(entities.FrameCounter, (movement == Vector2.Right ? 0x10 : 0) | (press ? 1 : 0));
+                    rom.UpdateLinkItems(entities.FrameCounter, (movement == Vector2.Right ? 0x10 : 0) | button);
                     update++;
                     bool lifting = rom[0xd201] == ItemId.Bomb && rom[0xd204] == 2;
                     if (lifting) liftVisits++;
