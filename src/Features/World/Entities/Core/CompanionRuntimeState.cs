@@ -15,8 +15,12 @@ internal static class CompanionRuntimeState
     private const int Direction = 0xd108;
     private const int Y = 0xd10a;
     private const int X = 0xd10c;
-    // include/structs.s: w1Companion contact fields shared by animals and the raft.
+    // include/structs.s: w1Companion contact fields, independent of the current D1 owner.
     internal const int DamageToApply = 0xd125;
+    private const int CollisionRadiusY = 0xd126;
+    private const int CollisionRadiusX = 0xd127;
+    internal static Vector2 ReadCollisionRadii(OracleRuntimeState state) =>
+        new(state.ReadWramByte(CollisionRadiusX), state.ReadWramByte(CollisionRadiusY));
     internal const int ContactSignal = 0xd12a;
     internal const int InvincibilityCounter = 0xd12b;
     internal const int KnockbackAngle = 0xd12c;

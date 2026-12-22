@@ -605,7 +605,7 @@ public partial class Player : Node2D
 		: _raftRideControlled
 			? _world.MountedRaftPosition ?? throw new InvalidOperationException(
 				"SPECIALOBJECT_RAFT $13 requires the mounted wLinkObjectIndex=$d1 owner.")
-			: Position;
+			: _minecartRideControlled ? _minecartMainObjectPosition : Position;
 
 	internal bool EnemyContactHeightOverlaps(int enemyZ) =>
 		RoomEntityManager.ObjectCollisionZOverlaps(enemyZ, EnemyContactZ, 7);
@@ -617,6 +617,15 @@ public partial class Player : Node2D
 	{
 		if (!PatchCollisionsEnabled || !EnemyContactHeightOverlaps(enemyZ))
 			return false;
+		if (_minecartRideControlled)
+		{
+			// collisionEffects.s uses the active D1 object's own radius bytes,
+			// normally zero for a minecart, not Link's six-pixel body.
+			var memory = _inventory.RuntimeState;
+			Vector2 radii = CompanionRuntimeState.ReadCollisionRadii(memory);
+			return RoomEntityManager.ObjectCollisionXYOverlaps(bounds,
+				new Rect2(EnemyContactPosition - radii, radii * 2));
+		}
 		return EnemyCollisionOverlaps(EnemyContactPosition, bounds);
 	}
 
@@ -746,7 +755,7 @@ public partial class Player : Node2D
 	internal bool CompanionJumpActive => _companionJumpControlled;
 	internal bool CompanionRideActive => _companionRideControlled;
 	internal bool RaftRideActive => _raftRideControlled;
-	internal Vector2 ActiveLinkObjectPosition => _minecartRideControlled ? _minecartMainObjectPosition : EnemyContactPosition;
+	internal Vector2 ActiveLinkObjectPosition => EnemyContactPosition;
 	internal bool RaftRespawning => _drowning || _fallingInHole || _forcedRespawnPhase != 0 || ForcedRespawnRequested;
 	// func_410d permits the mounted presentation once state02 reaches
 	// substate3, although the companion handler still sees state02.

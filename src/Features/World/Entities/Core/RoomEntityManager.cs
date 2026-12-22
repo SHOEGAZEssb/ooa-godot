@@ -1392,7 +1392,7 @@ public sealed partial class RoomEntityManager : IDisposable
 			{
 				// checkEnemyAndPartCollisions runs after func_410d copies the rider.
 				// A new hit must stay on the animal until the next object pass.
-				bool mountedContact = player.CompanionRideActive &&
+				bool mountedContact = (player.CompanionRideActive || player.MinecartRideActive) &&
 					(EnemySlots.IndexOf(entity) >= 0 || PartSlots.IndexOf(entity) >= 0);
 				if (mountedContact ||
 					entity is IPostObjectMeleeCollisionRoomEntity or ISeedCollisionTarget or IPostObjectLinkContactRoomEntity or ISomariaBlockCollisionRoomEntity or IBoomerangCollisionRoomEntity ||

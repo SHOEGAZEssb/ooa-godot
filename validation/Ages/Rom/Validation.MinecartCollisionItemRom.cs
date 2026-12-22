@@ -218,4 +218,61 @@ public sealed partial class ValidationRoot
         }
         GD.Print($"Validated {cases} both-ROM ITEM $1d birth/init/post cases, real-loop item-pool retry, interaction-pool dismount failure, and repeated native combat/status handoffs under both host schedules.");
     }
+    private void ValidateSharedMinecartBodyContactRom()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+        {
+            var save = OracleSaveData.CreateStandardGame(game);
+            var memory = new OracleRuntimeState(game);
+            var inventory = new InventoryState(new TreasureDatabase(OracleAssetPack.ForGame(game)), save, runtimeState: memory);
+            var player = new Player();
+            Vector2 cart = new(80, 72);
+            player.Initialize(new ValidationRingPlayerWorld(), inventory, cart, new OracleRandom());
+            try
+            {
+                MinecartValidationView.PrepareMountedBody(memory, cart, 0);
+                player.FinishMinecartMount(cart, 0, 0);
+                foreach (var (dx, dy, touches) in new (int, int, bool)[]
+                    { (-6, 0, false), (-5, 0, true), (6, 0, true), (7, 0, false),
+                      (0, -4, false), (0, -3, true), (0, 4, true), (0, 5, false), (0, -9, false) })
+                {
+                    var native = new ObjectCollisionRom(game);
+                    native[memory.FieldAddress("wLinkObjectIndex")] = 0xd1;
+                    native[0xd024] = 0x80;
+                    native[0xd026] = native[0xd027] = 6;
+                    native[0xd100] = 3;
+                    native[0xd101] = (byte)SpecialObjectId.Minecart;
+                    native[0xd10b] = (byte)cart.Y;
+                    native[0xd10d] = (byte)cart.X;
+                    native[0xd00b] = (byte)player.Position.Y;
+                    native[0xd00d] = (byte)player.Position.X;
+                    Vector2 center = cart + new Vector2(dx, dy), radius = new(6, 4);
+                    native[0xd08b] = (byte)center.Y;
+                    native[0xd08d] = (byte)center.X;
+                    native[0xd0a4] = 0xb2; // ENEMY_KEESE body collision, accepts Link column.
+                    native[0xd0a5] = 0x29;
+                    native[0xd0a6] = 4;
+                    native[0xd0a7] = 6;
+                    native[0xd0a8] = 0xfc;
+                    native[0xd0be] = 1;
+                    native.Call(native.ScanAddress);
+                    int[] contactFields = [0xd125, 0xd12a, 0xd12b, 0xd12c, 0xd12d];
+                    foreach (int address in contactFields) memory.SetWramByte(address, 0);
+                    var bounds = new Rect2(center - radius, radius * 2);
+                    bool overlaps = player.OverlapsEnemyCollision(bounds);
+                    bool dispatched = native.Dispatches.Count != 0;
+                    FailIf(dispatched != touches || overlaps != dispatched,
+                        $"{game}: mounted Keese body offset {dx}/{dy}: collision {overlaps}/{dispatched}, expected {touches}.");
+                    if (overlaps) player.ApplyEnemyContactDamage(center, 2);
+                    foreach (int address in contactFields)
+                        FailIf(memory.ReadWramByte(address) != native[address],
+                            $"{game}: mounted Keese body offset {dx}/{dy}: D1 ${address:x4} {memory.ReadWramByte(address):x2}/{native[address]:x2}.");
+                    FailIf(player.PendingContactDamageRaw != 0 || player.NativeContactSignal,
+                        $"{game}: a native D1 hit must not be copied to the minecart rider.");
+                }
+            }
+            finally { player.Free(); }
+        }
+    }
+
 }

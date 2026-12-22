@@ -49,7 +49,7 @@ internal sealed partial class WaterfallWarpRoomEntity(WaterfallWarpRecord record
             return RoomEntityManager.ObjectCollisionZOverlaps(player.ObjectZHigh, 0, heightRadius) &&
                 Player.EnemyCollisionOverlaps(player.Position, bounds);
         Vector2 position = CompanionRuntimeState.Read(memory).Position;
-        Vector2 radius = new(memory.ReadWramByte(0xd127), memory.ReadWramByte(0xd126));
+        Vector2 radius = CompanionRuntimeState.ReadCollisionRadii(memory);
         return RoomEntityManager.ObjectCollisionZOverlaps(memory.ReadWramByte(0xd10f), 0, heightRadius) &&
             RoomEntityManager.ObjectCollisionXYOverlaps(bounds, new(position - radius, radius * 2));
     }

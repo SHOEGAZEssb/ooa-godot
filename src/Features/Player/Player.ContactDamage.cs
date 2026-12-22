@@ -198,6 +198,14 @@ public partial class Player
 		}
 		else
 		{
+			if (_minecartRideControlled)
+			{
+				// @checkHitLink writes the active D1 object. The minecart branch
+				// of func_410d copies only coordinates, not its hit back to Link.
+				_world.PlaySound(SoundId.SndDamageLink);
+				WriteCompanionContact(-2 * quarters, true, invincibilityFrames, angle, knockbackFrames);
+				return true;
+			}
 			int raw = RingEffects.ContactDamageRaw(_inventory, quarters, source);
 			if (quarters != 0 && raw == 0) return false;
 			_world.PlaySound(SoundId.SndDamageLink);

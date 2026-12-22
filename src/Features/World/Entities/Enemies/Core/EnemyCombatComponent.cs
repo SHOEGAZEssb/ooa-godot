@@ -33,7 +33,8 @@ internal sealed class EnemyCombatComponent(
             takeBurnHit,
             player =>
             {
-                if (overlapsLink(player.EnemyContactPosition))
+                if (overlapsLink(player.EnemyContactPosition) &&
+                    (!player.MinecartRideActive || player.OverlapsEnemyCollision(collisionBounds())))
                     player.ApplyEnemyContactDamage(contactOrigin(), damageQuarters);
             },
             createDeathPuff,
