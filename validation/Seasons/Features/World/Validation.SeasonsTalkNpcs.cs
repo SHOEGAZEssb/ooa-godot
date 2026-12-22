@@ -3,27 +3,8 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
-    private static (LinkCollisionRom Graphics, int TileBase) LoadSeasonsNpcGraphics(int id, int subId = 0)
-    {
-        // Load the native interactionData and objectGfxHeaderTable entries at
-        // $3f:6424 and $3f:5afb, normalizing the sheet to VRAM tile zero.
-        const int recordSize = 3, graphicsTable = 0xfe424, gfxHeaders = 0xfdafb;
-        int properties = graphicsTable + recordSize * id;
-        const int paletteLoader = 0x04e7, npcPalettes = 0x0f, decompress = 0x064e, tileCount = 32, vramPage = 0x80;
-        var bytes = ValidationRom.LoadCleanUs(OracleGame.Seasons).Span;
-        const int pointerMarker = 0x80, bankSize = 0x4000;
-        if (bytes[properties + 1] == pointerMarker)
-        {
-            int pointer = bytes[properties] | bytes[properties + 2] << 8;
-            properties = graphicsTable / bankSize * bankSize + pointer % bankSize + subId * recordSize;
-        }
-        int gfx = gfxHeaders + recordSize * bytes[properties];
-        var graphics = new LinkCollisionRom(game: OracleGame.Seasons);
-        graphics.Call(paletteLoader, bank: 0, accumulator: npcPalettes);
-        graphics.Call(decompress, speed: tileCount - 1, angle: bytes[gfx], bank: 0, objectPage: vramPage,
-            objectOffset: 0, dataAddress: ((bytes[gfx + 1] & 0x7f) << 8) | bytes[gfx + 2], restoresBank: false);
-        return (graphics, bytes[properties + 1] & ~pointerMarker);
-    }
+    private static (LinkCollisionRom Graphics, int TileBase) LoadSeasonsNpcGraphics(int id, int subId = 0) =>
+        LoadInteractionGraphics(OracleGame.Seasons, id, subId);
 
     private void ValidateSeasonsMrsRuulRom()
     {

@@ -16,23 +16,15 @@ internal sealed class DancingDragonData
     internal int[] Pauses { get; }
     internal int[] Claw { get; }
     internal int[] Slam { get; }
-    internal DungeonInteractionVisual Platform { get; }
-    private readonly byte[] _initial;
-    internal (int State, int Timer) Phase(int subId) => subId is >= 0 and < 3
-        ? (_initial[subId * 2], _initial[subId * 2 + 1])
-        : throw new NotSupportedException($"INTERAC $a3:${subId:x2} has no initial phase.");
 
     internal DancingDragonData(string root)
     {
-        Platform = DungeonInteractionVisual.LoadStandalone(root, "disappearing_platform");
         var row = GeneratedTable.Load(root + "objects/dancing_dragon.tsv",
             new("Dancing Dragon puzzles", GeneratedTableKeySemantics.Unique,
-                ["holes", "platform-phases", "intro-base64", "source"], ["source"], headerRequired: true)).SingleRow();
+                ["holes", "intro-base64", "source"], ["source"], headerRequired: true)).SingleRow();
         FloorTiles = row.SplitRequired(0, ',').Select(byte.Parse).ToArray();
-        _initial = row.SplitRequired(1, ',').Select(byte.Parse).ToArray();
-        if (FloorTiles.Length != 36 || _initial.Length != 6)
-            throw row.Invalid(0, "36 floor positions and three platform phase pairs");
-        Introduction = row.Base64Utf8(2);
+        if (FloorTiles.Length != 36) throw row.Invalid(0, "36 floor positions");
+        Introduction = row.Base64Utf8(1);
         Projectile = AnimatedPartDatabase.AgunimaProjectile(root);
         Rollers = GeneratedTable.Load(root + "objects/rolling_spikes.tsv",
             new("ENEMY $0f", GeneratedTableKeySemantics.Unique,

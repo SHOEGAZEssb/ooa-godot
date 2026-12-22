@@ -8,6 +8,12 @@ internal sealed partial class NativeRomAssets
 {
     private void ReadPlatforms()
     {
+        const string phases = "interactionCodea3@subidData";
+        // state 3 calls state 1 for the same flicker countdown.
+        Table("objects/disappearing_platform", "# initial-pairs\tflicker\thidden\tsolid\tsource\n" +
+            $"{string.Join(',', Bytes(phases, 6))}\t{Operand("interactionCodea3@state1", 5)}\t" +
+            $"{Operand("interactionCodea3@state2", 6)}\t{Operand("interactionCodea3@state4", 6)}\t{phases}\n");
+
         var rows = new StringBuilder("# name`tvalue`tsource\n");
         void Value(string name, int value, string source) => rows.Append($"{name}\t{value:x2}\t{source}\n");
         const string tracks = "minecartCheckCollisions@trackData", mount = "interactionCode16@state0",

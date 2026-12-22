@@ -642,7 +642,7 @@ public sealed partial class RoomEntityManager : IDisposable
 			foreach (IRoomEntity entity in _activeEntities)
 			{
 				if (entity is IPlayerRideableRoomEntity { LinkRiding: true } &&
-					entity is not (MovingSideScrollPlatformRoomEntity or CircularSideScrollPlatformRoomEntity))
+					entity is not (MovingSideScrollPlatformRoomEntity or CircularSideScrollPlatformRoomEntity or DisappearingPlatformRoomEntity))
 					return true;
 			}
 			return false;

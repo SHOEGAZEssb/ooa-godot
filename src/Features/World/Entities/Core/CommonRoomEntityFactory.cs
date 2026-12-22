@@ -30,6 +30,9 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
     private DungeonInteractionVisual? _roller;
     private DungeonInteractionVisual? _moblinFlag;
     private MovingPlatformDatabase? _platforms;
+    private DisappearingPlatformData? _disappearingPlatforms;
+    internal DisappearingPlatformRoomEntity CreateDisappearingPlatform(NativeObjectInstruction source) =>
+        new(source, _disappearingPlatforms ??= new(AssetRoot), owner);
     private OwlStatueDatabase? _owls;
     internal IRoomEntity CreateOwlStatue(RoomObjectRecord source, OracleRoomData room) =>
         new OwlStatueRoomEntity(source, (_owls ??= new(AssetRoot)).Record(source.SubId), room,
