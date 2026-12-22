@@ -50,14 +50,29 @@ internal sealed class GroundTreasureRoomEntity(
 
     public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
     {
+        if (Entity.State == PickupState.Spawning && Entity.Record.SpawnMode == TreasureSpawnMode.FromScreenTop)
+        {
+            // @spawnMode2 checks contact before gravity, and only after
+            // the initialization visit has entered substate $02.
+            if (Entity.SpawnSubstate != 2 || !TryCollect(frame.Player))
+                AdvanceTreasure(frame.Player);
+            return;
+        }
+
         // buried treasure jumps to @gotoState2 on landing and tests contact on the next visit.
         bool touchAllowed = Entity.State == PickupState.Waiting
             ? (memory.ReadField("wScrollMode") & 1) != 0
             : Entity.Record.SpawnMode != TreasureSpawnMode.Buried;
         AdvanceTreasure(frame.Player);
-        if (touchAllowed && Entity.TryCollectNativeGrant()) collected(Entity, frame.Player);
-        else if (touchAllowed && collectionAllowed() && Entity.TryCollect(frame.Player))
-            collected(Entity, frame.Player);
+        if (touchAllowed) TryCollect(frame.Player);
+    }
+
+    private bool TryCollect(Player player)
+    {
+        if (!Entity.TryCollectNativeGrant() && (!collectionAllowed() || !Entity.TryCollect(player)))
+            return false;
+        collected(Entity, player);
+        return true;
     }
 
     private void AdvanceTreasure(Player player)
