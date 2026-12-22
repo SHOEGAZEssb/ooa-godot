@@ -44,7 +44,8 @@ public sealed class InteractionController : IDisposable
         GroundTreasures.Active is { Record.GrabMode: not TreasureGrabMode.SpinSlash } ||
         _npcScripts?.BlocksGameplay == true);
 
-    private bool TextOrRewardPresentationActive => _dialogue.BlocksPlayerInput ||
+    // gameplay follows wTextIsActive; closing-input ownership only belongs to the textbox UI.
+    private bool TextOrRewardPresentationActive => _textActive() ||
         _chestTreasure is not null || _gashaState != GashaState.None;
 
     private bool TreasureOrTextActive => TextOrRewardPresentationActive || GroundTreasures.Active is not null;

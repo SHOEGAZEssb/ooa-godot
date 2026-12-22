@@ -381,9 +381,21 @@ public sealed partial class ValidationRoot
                     preceding = session.Phase;
                     trace.Add($"{application.UpdateCount}:{session.Phase}:${session.Signal(0):x2}:{session.Random.Calls}");
                 }
+                bool checkedReturnInitialization = false;
                 for (int update = 0; update < 12000; update += chunk)
                 {
-                    application.Step(chunk, Vector2.Zero, ["attack"], update % 4 == 0 ? ["attack"] : [], batched, ObservePhase);
+                    // linkCutscene2 requests the ordinary Link object. Test the
+                    // very next visit, before the rest of the neutral replay.
+                    bool checkReturnInitialization = !batched && session.Complete && !checkedReturnInitialization;
+                    var beforeStep = session.Link.PrecisePosition;
+                    application.Step(chunk, checkReturnInitialization ? Vector2.Right : Vector2.Zero,
+                        ["attack"], update % 4 == 0 ? ["attack"] : [], batched, ObservePhase);
+                    if (checkReturnInitialization)
+                    {
+                        FailIf(session.Link.PrecisePosition != beforeStep,
+                            "Held input moved Link during the native return initialization update.");
+                        checkedReturnInitialization = true;
+                    }
                     if (!batched)
                     {
                         var screen = session.Opening?.Screen;
@@ -420,16 +432,9 @@ public sealed partial class ValidationRoot
                     "Seasons cutscene timing, flags, playtime or shared RNG changed when four original updates shared one host frame.");
                 if (!batched) await CaptureSeasonsOpeningScreen("complete",root.GetViewport());
                 Vector2 after = session.Link.PrecisePosition;
-                if (!batched)
-                {
-                    // linkCutscene2 installs the ordinary Link object first;
-                    // its next update initializes before held movement is used.
-                    application.Step(1, Vector2.Right);
-                    FailIf(session.Link.PrecisePosition != after,
-                        "Held input moved Link during the native return initialization update.");
-                    application.Step(2, Vector2.Right);
-                }
-                else application.Step(3, Vector2.Right);
+                FailIf(!batched && !checkedReturnInitialization,
+                    "The opening did not exercise the ordinary Link initialization visit.");
+                application.Step(3, Vector2.Right, batched: batched);
                 FailIf(session.Link.PrecisePosition.X <= after.X || root.FileSlotExists(0, OracleGame.Ages), "After the intro, normal input must move Link without writing an Ages slot.");
                 FailIf(session.Entities.FrameCounter != session.Memory.ReadWramByte(0xcc00) ||
                     !ReferenceEquals(session.Rooms.CurrentRoom, session.Entities.ActiveRoom) ||
