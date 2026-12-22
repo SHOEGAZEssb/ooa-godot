@@ -16,18 +16,12 @@ internal sealed partial class NativeRomAssets
             foreach (var (profile, label, count) in new[]
             {
                 ("leaf-delays", "interactionCode48@table_700e", 4), ("leaf-positions", "interactionCode48@table_701e", 14),
-                ("leaf-motion", "interactionCode48@table_702c", 73), ("maku-map-text", "makuTreeTextIndices", 13)
+                ("leaf-motion", "interactionCode48@table_702c", 73),
+                // stages $0d and $0e read the two bytes immediately after the 13-entry table.
+                ("maku-map-text", "makuTreeTextIndices", 15)
             })
                 for (int i = 0; i < count; i++) tables.Append($"{profile}\t{i}\t{_rom[_symbols[label] + i]}\t{label}\n");
             Table("objects/root_dungeon_maku_tables", tables.ToString());
-            var remote = new StringBuilder("# subid\tlinked\ttext-id\ttext-base64\n");
-            for (int i = 0; i < 3; i++)
-            for (int linked = 0; linked < 2; linked++)
-            {
-                int id = 0x1700 + _rom[_symbols[$"script4e25@outsideDungeon{i + 1}"] + 3] + linked * 0x1b;
-                remote.Append($"{i}\t{linked}\t{id:x4}\t{Base64(RawDialogue(id))}\n");
-            }
-            Table("objects/remote_maku_advice", remote.ToString());
             return;
         }
         ReadSproutRoom();

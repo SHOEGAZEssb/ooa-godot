@@ -121,6 +121,7 @@ internal static partial class NativeIndexCompiler
             Register(0x09, "octorok", 0x00, 0x01, 0x02, 0x03);
             Register(0x0c, "arrow-moblin", 0x00, 0x01, 0x02);
             Register(0x0e, "blade-trap", 0x00, 0x01, 0x02, 0x03, 0x05);
+            Register(0x0f, "rolling-spike-trap", 0x01, 0x03);
             Register(0x10, "rope", 0x00, 0x01, 0x02, 0x03);
             Register(0x1e, "piranha");
             Register(0x20, "arrow-moblin", 0x00, 0x01);
@@ -129,7 +130,9 @@ internal static partial class NativeIndexCompiler
             Register(0x2d, "podoboo-tower", 0x00, 0x02, 0x03);
             Register(0x2e, "thwomp");
             Register(0x30, "tektite", 0x00, 0x01);
-            Register(0x31, "stalfos");
+            Register(0x31, "stalfos", 0x00, 0x02, 0x03);
+            Register(0x40, "wizzrobe", 0x00, 0x01);
+            Register(0x49, "sword-enemy");
             Register(0x37, "butterfly");
             Register(0x51, "-");
             Register(0x51, "beetle", 0x01, 0x02, 0x03);
@@ -137,6 +140,8 @@ internal static partial class NativeIndexCompiler
             Register(0x70, "brother-goriyas", 0x00, 0x01);
             Register(0x71, "facade");
             Register(0x72, "omuai");
+            Register(0x73, "agunima");
+            Register(0x7b, "gohma");
             Register(0x78, "aquamentus", 0x00, 0x01, 0x02, 0x03);
             Register(0x79, "dodongo");
             Register(0x7a, "mothula");

@@ -321,7 +321,7 @@ public partial class Player : Node2D
 	private int _transformationTicks;
 	private int _shovelFrame;
 	private bool _usingShovel;
-	private bool _usingSeedSatchel;
+	private int _seedParentId;
 	private int _harpActionUpdate;
 	private int _harpActionFrames;
 	private int _seedSatchelFrame;
@@ -409,7 +409,8 @@ public partial class Player : Node2D
 	public Vector2I FacingVector => FacingVectorFor(_facing);
 	public bool IsAttacking => _swordState != SwordActionState.None;
 	public bool IsUsingShovel => _usingShovel;
-	public bool IsUsingSeedSatchel => _usingSeedSatchel;
+	public bool IsUsingSeedSatchel => _seedParentId == TreasureId.SeedSatchel;
+	internal bool IsUsingSlingshot => _seedParentId == TreasureId.Slingshot;
 	internal bool IsUsingBiggoron => _world is not null && _world.BiggoronActive;
 	internal bool IsUsingBoomerang => _world is not null && _world.BoomerangParentActive;
 	internal bool IsUsingBombchu => _world is not null && _world.BombchuParentActive;
@@ -429,7 +430,7 @@ public partial class Player : Node2D
 	internal bool StartedItemAnimationThisUpdate =>
 		Started(TreasureId.Sword, IsAttacking) ||
 		Started(TreasureId.Shovel, IsUsingShovel) ||
-		Started(TreasureId.SeedSatchel, IsUsingSeedSatchel) ||
+		Started(_seedParentId, _seedParentId != 0) ||
 		Started(TreasureId.Shooter, IsUsingSeedShooter) ||
 		Started(TreasureId.SwitchHook, IsUsingSwitchHook) ||
 		Started(TreasureId.CaneOfSomaria, IsUsingSomaria) ||
@@ -443,14 +444,14 @@ public partial class Player : Node2D
 	// including Switch Hook's controller rather than its finished child.
 	internal bool NativeItemUseActive =>
 		Signals(TreasureId.Sword,IsAttacking) || Signals(TreasureId.Shovel,IsUsingShovel) ||
-		Signals(TreasureId.SeedSatchel,IsUsingSeedSatchel) || Signals(TreasureId.Shooter,IsUsingSeedShooter) ||
+		Signals(_seedParentId,_seedParentId != 0) || Signals(TreasureId.Shooter,IsUsingSeedShooter) ||
 		Signals(TreasureId.SwitchHook,IsUsingSwitchHook) || Signals(TreasureId.CaneOfSomaria,IsUsingSomaria) ||
 		Signals(TreasureId.BiggoronSword,IsUsingBiggoron) || Signals(TreasureId.Boomerang,IsUsingBoomerang) ||
 		Signals(TreasureId.RodOfSeasons,IsUsingRodOfSeasons) ||
 		Signals(TreasureId.Punch,IsUsingPunch);
 	private bool IsUsingItem => IsAttacking || OtherItemAnimationActive;
 	private bool OtherItemAnimationActive =>
-		IsUsingShovel || IsUsingSeedSatchel ||
+		IsUsingShovel || _seedParentId != 0 ||
 		IsUsingSeedShooter || IsUsingHarp || IsUsingPunch || IsUsingSwitchHook || IsUsingSomaria || IsUsingBiggoron || IsUsingBoomerang ||
 		IsUsingRodOfSeasons || IsUsingBombchu || Started(TreasureId.Bombchus, true);
 	internal bool IsPushing => _world.TilePushingDirection != 0xff && _inventory.RuntimeState.ReadWramByte(0xd034) == 0x10;

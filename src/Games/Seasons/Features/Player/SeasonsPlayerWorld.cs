@@ -15,6 +15,7 @@ internal sealed class SeasonsPlayerWorld(SeasonsGameplaySession session)
         bool primaryInputSuppressed, bool braceletParentAtInput)
     {
         if (item == TreasureId.RodOfSeasons) player.StartRodOfSeasonsAction(this, input, primaryButton);
+        if (item == TreasureId.Slingshot) player.StartSlingshotAction(input, session.Entities, session.Rooms, Satchel);
         return false;
     }
     public void BeginRodOfSeasons(Player player) => Rod.Begin(player);

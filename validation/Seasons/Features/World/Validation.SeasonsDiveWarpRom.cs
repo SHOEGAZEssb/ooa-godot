@@ -58,12 +58,11 @@ public sealed partial class ValidationRoot
         rom[0xcd00] = 1;
         rom[0xcc2d] = (byte)group;
         rom.ParseObjectAddress(NativeObjectStreamDatabase.For(s.Rooms.AssetRoot).Root(group, room));
-        // $4d allocates three $36 NPCs first. $1d has an unrelated unbound $22 cutscene.
-        int slot = subId == 0x09 ? 0xd540 : 0xd240;
-        int nativeSlot = subId == 0x0a ? 0xd340 : slot;
-        FailIf(rom[nativeSlot + 1] != 0x1f || rom[nativeSlot + 2] != subId ||
+        // $4d allocates three $36 NPCs first. In $1d Maku takes the first slot even without Essences.
+        int slot = subId switch { 0x09 => 0xd540, 0x0a => 0xd340, _ => 0xd240 };
+        FailIf(rom[slot + 1] != 0x1f || rom[slot + 2] != subId ||
             s.Memory.ReadWramByte(slot + 1) != 0x1f || s.Memory.ReadWramByte(slot + 2) != subId,
-            $"{source} expected slot ${slot:x4}, ROM ${nativeSlot:x4}.");
+            $"{source} expected dive slot ${slot:x4} in the port and ROM.");
         int update = 0;
         var sounds = s.Sound.AttachPlayRequestAudit();
         void Step(int count, int keys) => app.Step(count, keys == 0x80 ? Vector2.Down : Vector2.Zero, MenuRomActions(keys),
@@ -72,8 +71,11 @@ public sealed partial class ValidationRoot
                 rom.UpdateLinkItems(++update, keys, interactions: true);
                 string context = $"{source} update {update}, batched={batched}";
                 foreach (int offset in new[] { 0, 1, 2, 4, 0x0b, 0x0d, 0x26, 0x27 })
-                    FailIf(s.Memory.ReadWramByte(slot + offset) != rom[nativeSlot + offset],
-                        $"{context}: slot +${offset:x2} = ${s.Memory.ReadWramByte(slot + offset):x2}/${rom[nativeSlot + offset]:x2}.");
+                    FailIf(s.Memory.ReadWramByte(slot + offset) != rom[slot + offset],
+                        $"{context}: slot +${offset:x2} = ${s.Memory.ReadWramByte(slot + offset):x2}/${rom[slot + offset]:x2}.");
+                if (subId == 0x0a && update == 1)
+                    FailIf(rom[0xd240] != 0 || s.Memory.ReadWramByte(0xd240) != 0 || s.Save.HasRoomFlag(0, room, 0x40),
+                        $"{context} $22:$03 must retire without claiming the room flag.");
                 FailIf(s.Link.Position != new Vector2(rom[0xd00d], rom[0xd00b]) ||
                     s.Link.TopDownDiving != ((rom[0xcc5d] & 0x80) != 0) ||
                     s.Transitions.IsTransitioning != (rom.ReadNativeByte(0xcc67) == 3),

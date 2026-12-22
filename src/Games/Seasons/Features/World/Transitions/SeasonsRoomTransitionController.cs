@@ -5,6 +5,9 @@ internal sealed partial class SeasonsRoomTransitionController : RoomTransitionCo
 {
     internal void FlashMoblinHouse(bool white) => SetFade(white ? 1 : 0);
     private readonly SeasonsWorldData _data;
+    // checkDarkenRoom skips the solved Snake's Remains entrance.
+    private protected override bool SkipDungeonDarkening(OracleRoomData room) =>
+        room is { Group: 4, Id: 0x39 } && _rooms.SaveData.HasRoomFlag(room.Group, room.Id, OracleSaveData.RoomFlag80);
     internal bool BeginMountedWarp()
     {
         var memory = _entities.RuntimeState;
@@ -139,7 +142,7 @@ internal sealed partial class SeasonsRoomTransitionController : RoomTransitionCo
     private protected override bool CanBeginWarp(Player player, Warp warp, bool sourceAlreadyHandled)
     {
         // probe support without committing the index: applyWarpDest still resolves live Maku growth at the load boundary.
-        var destination = _warps.ResolveDestination(warp, _entities.RuntimeState);
+        var destination = _warps.ResolveDestination(warp, _rooms.SaveData);
         string? reason = _data.UnavailableRoomReason(destination.DestinationGroup, destination.DestinationRoom);
         if (reason is null)
         {

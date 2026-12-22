@@ -10,6 +10,7 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
     private readonly OracleRoomData _room;
     private int _z, _speedZ;
     private int _selectedState;
+    private const int TalonSleeping = 0x79, TalonLeaving = 0x7a;
     public override bool UpdatesDuringDialogue => _source.Id is 0x2a or 0xe5;
     public override bool UpdatesDuringRoomEntityFreeze => UpdatesDuringDialogue;
     public void UpdateDuringScreenTransition(RoomEntityFrame frame)
@@ -110,6 +111,15 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
             Entity.SetBasePalette(Entity.Record.Palette+_source.SubId);
             Script.InitializeActorCollisionRadii("Self");Script.SetActorButtonSensitive("Self");return false;
         }
+        if (id == SeasonsInteractionId.Talon)
+        {
+            const int textPage = 0x73, tradeText = 0x0b, sleepingAnimation = 3;
+            WriteByte(TalonSleeping, 1);
+            WriteByte(textPage, tradeText);
+            SetAnimation(sleepingAnimation);
+            Entity.AnimateAsNpcOneUpdate(frame.Player);
+            return false;
+        }
         if (id is SeasonsInteractionId.Mittens or SeasonsInteractionId.MittensOwner)
         {
             const int state = 0x44, ownerState = 2, calling = 0, resting = 2;
@@ -187,6 +197,14 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
         if (Entity is KnowItAllBirdCharacter bird) { bird.UpdateBird(frame.Player); return true; }
         if(_source.Id==0xe5){Script?.AdvanceObjectUpdate(frame.Player);Entity.UpdateDrawPriority(frame.Player.Position,withTerrainEffects:true);return true;}
         if (_source.Id == SeasonsInteractionId.Mittens) { UpdateMittens(frame.Player); return true; }
+        if (_source.Id == SeasonsInteractionId.Talon)
+        {
+            // talon.s checks the global frame before the wake script clears var39.
+            const int snorePeriodFrames = 64, offsetXPixels = 10, offsetYPixels = -6;
+            if (ReadByte(TalonSleeping) != 0 && frame.Counter % snorePeriodFrames == 0)
+                FloatingMusicNoteRoomEntity.Spawn(_session.Entities, Entity.Position + new Vector2(offsetXPixels, offsetYPixels),
+                    left: false, name: "TalonSnore", subid: 0);
+        }
         if (_source.Id == 0x2e) { UpdateFickleGirl(frame.Player,true);return true; }
         if (_source.Id == 0xc8) { UpdateBoomerangSubrosian(frame.Player);return true; }
         if (_source.Id == 0x4e) {UpdateTroupe(frame.Player);return true;}
@@ -229,6 +247,12 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
     }
     protected override void AdvanceNpc(RoomEntityFrame frame)
     {
+        if (_source.Id == SeasonsInteractionId.Talon && ReadByte(TalonLeaving) != 0)
+        {
+            Entity.SetBlocksLink(false);
+            Entity.AnimateAndUpdateDrawPriorityOneUpdate(frame.Player);
+            return;
+        }
         if (_source.Id == SeasonsInteractionId.Holly)
         {
             // holly.s: interactionRunScript, objectUpdateSpeedZ_paramC, npcFaceLinkAndAnimate.

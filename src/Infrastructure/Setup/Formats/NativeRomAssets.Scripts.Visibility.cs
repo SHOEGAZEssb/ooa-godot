@@ -296,6 +296,7 @@ internal sealed partial class NativeRomAssets
                 Rule(0x26, sub, "mittensAndOwner.s", Room(0x40, sub == 1));
             }
             Rule(0x40, 9, "piratian.s", pirates);
+            Rule(0x45, 0, "talon.s:@state0", Room(0x40, false));
             int zelda = Symbol("zelda_state0@subid9");
             Rule(0x44, 9, "zelda.s:zelda_state0@subid9", new("global", rom[zelda+1]), new("global", rom[zelda+9], false));
             Rule(0xa5, 8, "din.s", finished);

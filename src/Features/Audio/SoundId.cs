@@ -241,6 +241,7 @@ public static class SoundId
     // constants/common/music.s: SND_BEAM
     public const int SndBeam = 0xa4;
     public const int SndBeam2 = 0xbb;
+    public const int SndGohmaSpawnGel = 0x62;
     // constants/common/music.s: SND_BREAK_ROCK
     public const int SndBreakRock = 0xa5;
     // constants/common/music.s: SND_STRIKE

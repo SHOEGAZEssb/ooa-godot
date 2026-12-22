@@ -27,7 +27,7 @@ public partial class RoomView : Node2D
     internal void SetNativeScrollY(int value){_nativeScrollY=value&255;RedrawRoom();}
     private Texture2D? _previous;
     private Vector2I _direction;
-    private Vector2 _transitionTextureOffset;
+    private Vector2 _incomingStartOffset;
     private float _transitionDistance;
     private float _transitionFrame;
     private int _transitionFrames;
@@ -96,8 +96,7 @@ public partial class RoomView : Node2D
         OracleRoomData room,
         Vector2I direction,
         float distance,
-        Vector2 sourceCameraOrigin,
-        Vector2 destinationCameraOrigin)
+        Vector2 incomingStartOffset)
     {
         _previous = _current;
         _previousRoom = _room;
@@ -107,7 +106,7 @@ public partial class RoomView : Node2D
         _current = room.Texture;
         _direction = direction;
         _transitionDistance = distance;
-        _transitionTextureOffset = sourceCameraOrigin - destinationCameraOrigin;
+        _incomingStartOffset = incomingStartOffset;
         _transitionFrame = 0.0f;
         _transitionFrames = Mathf.Max(1, Mathf.RoundToInt(distance / 4.0f));
         RedrawRoom();
@@ -172,6 +171,17 @@ public partial class RoomView : Node2D
 
     public override void _Draw() => DrawRoom(this, priority: false);
 
+    internal (Vector2 Outgoing, Vector2 Incoming) TransitionDrawOffsets
+    {
+        get
+        {
+            if (_previous is null) return (Vector2.Zero, Vector2.Zero);
+            float pixels = Mathf.Min(Mathf.Floor(_transitionFrame) * 4.0f, _transitionDistance);
+            Vector2 outgoing = -(Vector2)_direction * pixels;
+            return (outgoing, _incomingStartOffset + outgoing);
+        }
+    }
+
     internal void DrawRoom(Node2D canvas, bool priority)
     {
         if (_current is null)
@@ -201,14 +211,10 @@ public partial class RoomView : Node2D
             return;
         }
 
-        float scrollPixels = Mathf.Min(Mathf.Floor(_transitionFrame) * 4.0f, _transitionDistance);
-        Vector2 scroll = new(_direction.X * scrollPixels, _direction.Y * scrollPixels);
-        Vector2 distance = new(
-            _direction.X * _transitionDistance,
-            _direction.Y * _transitionDistance);
+        var offsets = TransitionDrawOffsets;
         Texture2D? previous = priority ? _previousRoom?.GetPriorityTexture() : _previous;
-        if (previous is not null) canvas.DrawTexture(previous, -scroll);
-        canvas.DrawTexture(current, _transitionTextureOffset + distance - scroll);
+        if (previous is not null) canvas.DrawTexture(previous, offsets.Outgoing);
+        canvas.DrawTexture(current, offsets.Incoming);
         if (!priority) DrawBackgroundFade();
     }
 

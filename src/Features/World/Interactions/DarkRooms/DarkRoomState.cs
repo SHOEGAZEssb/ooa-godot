@@ -14,12 +14,13 @@ internal sealed class DarkRoomState : LightableTorchState
     internal int RenderedOffset => _fadeOffset;
     internal bool FadeActive { get; private set; }
 
-    internal DarkRoomState(OracleRoomData room, LightableTorchDatabase data)
+    internal DarkRoomState(OracleRoomData room, LightableTorchDatabase data, bool scrolling = false)
     {
         _room = room;
         Parameter = data.FullDarkParameter;
         _fadeOffset = SignedParameter(Parameter);
-        _room.SetTemporaryBackgroundPaletteOffset(_fadeOffset);
+        // screenTransitionState3 owns the initial palette on a scrolling entry.
+        if (!scrolling) _room.SetTemporaryBackgroundPaletteOffset(_fadeOffset);
     }
 
     internal void BeginBrighten(int targetParameter) => BeginFade(targetParameter, 1);
@@ -32,8 +33,10 @@ internal sealed class DarkRoomState : LightableTorchState
         int target = SignedParameter(Parameter);
         // darkenRoom and brightenRoom both select a palette speed of one.
         int candidate = _fadeOffset + _fadeDirection;
+        // paletteFadeHandler06 publishes the target in Seasons. Ages stops
+        // before writing it, leaving the last uploaded colour on screen.
         bool finished = _fadeDirection > 0
-            ? candidate >= target
+            ? candidate > target || candidate == target && OracleAssetPack.GameFor(_room.AssetRoot) == OracleGame.Ages
             : candidate < target;
         if (finished)
         {

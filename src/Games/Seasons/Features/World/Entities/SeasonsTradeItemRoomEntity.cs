@@ -4,8 +4,8 @@ namespace Oracles;
 // the script sets its subid bit. The separate giveitem opcode owns the reward.
 internal sealed class SeasonsTradeItemRoomEntity : NativeNpcRoomEntity
 {
-    internal const int RemovalFlags = 0xcfde;
-    internal const int Fish = 6;
+    private const int RemovalFlags = 0xcfde;
+    internal const int Fish = 6, Megaphone = 7, Mushroom = 8;
     private readonly OracleRuntimeState _memory;
 
     internal SeasonsTradeItemRoomEntity(SeasonsGameplaySession session, SeasonsTalkNpcDatabase data,
@@ -29,7 +29,9 @@ internal sealed class SeasonsTradeItemRoomEntity : NativeNpcRoomEntity
 
     protected override bool UpdateNativeNpc(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
     {
-        if ((_memory.ReadWramByte(RemovalFlags) & (1 << Npc.Record.SubId)) != 0) Delete();
+        // checkFlag indexes the bit array at $cfde. The Mushroom is bit 0 of $cfdf.
+        int bit = Npc.Record.SubId;
+        if ((_memory.ReadWramByte(RemovalFlags + bit / 8) & (1 << (bit % 8))) != 0) Delete();
         else Npc.PreventPlayerPassing(frame.Player);
         return true;
     }

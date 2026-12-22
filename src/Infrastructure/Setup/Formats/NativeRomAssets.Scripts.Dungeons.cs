@@ -26,7 +26,7 @@ internal sealed partial class NativeRomAssets
             var labels = _symbols.Files["dungeon-handler-names"].ToDictionary(b => b.Lines[0] & BankMask, b => b.Label);
             int dispatch = _symbols["interactionCode20@scriptTable"];
             var rows = new StringBuilder("# dungeon\tsubid\thandler\tscript\n");
-            for (int dungeon = 0; dungeon < 4; dungeon++)
+            for (int dungeon = 0; dungeon <= 4; dungeon++)
             {
                 int start = Pointer(dispatch, dungeon), end = Pointer(dispatch, dungeon + 1);
                 for (int p = start; p < end; p += 2)

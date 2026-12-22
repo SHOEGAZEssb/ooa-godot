@@ -5,6 +5,13 @@ namespace Oracles;
 
 internal static class SeasonsNpcStoryState
 {
+    // scriptHelper.s: makuTree_add1bToLowTextIfLinked and seasonsFunc_15_5735.
+    internal static int MakuTextLow(OracleRuntimeState memory, int index)
+    {
+        const int linkedOffset = 0x1b;
+        return memory.ReadField("wIsLinkedGame") == 0 ? index : unchecked((byte)(index + linkedOffset));
+    }
+
     internal static int MakuStage(OracleSaveData save)
     {
         if (save.HasGlobalFlag(0x28)) return 14;
@@ -14,7 +21,7 @@ internal static class SeasonsNpcStoryState
         int stage = mask == 0 ? 0 : BitOperations.Log2((uint)mask) + 1;
         if (stage == 1 && save.HasRoomFlag(1, 0x2a, 0x40)) return 9;
         if (stage != 8) return stage;
-        return save.ReadWramByte(0xc6e5) == 9 ? 13 : save.HasGlobalFlag(GotMakuSeed) ? 12 : 8;
+        return save.ReadField("wc6e5") == 9 ? 13 : save.HasGlobalFlag(GotMakuSeed) ? 12 : 8;
     }
 
     private static readonly NpcStorySelector Horon = new("seasons-horon", 10,

@@ -224,17 +224,17 @@ public sealed class WarpDatabase
 
     // findWarpSourceAndDest installs an index; applyWarpDest_b04 consumes it
     // later, including the saved Maku-growth byte at that actual load boundary.
-    internal Warp ResolveDestination(Warp request, OracleRuntimeState memory)
+    internal Warp ResolveDestination(Warp request, OracleSaveData save)
     {
         if (!request.DestinationIsIndex) return request;
-        if (memory.Game != OracleAssetPack.GameFor(AssetRoot))
+        if (save.Game != OracleAssetPack.GameFor(AssetRoot))
             throw new ArgumentException($"{AssetRoot}: native destination resolution requires the selected live state.");
         int targetGroup = request.DestinationGroup;
         if ((uint)targetGroup >= 8) throw new NotSupportedException($"{request.NativeSource}: unavailable native destination group 0x{targetGroup:x2}.");
         int index = request.DestinationRoom;
         if (targetGroup == _biasGroup)
         {
-            index = unchecked((byte)(index + memory.ReadWramByte(_biasAddress)));
+            index = unchecked((byte)(index + save.ReadWramByte(_biasAddress)));
         }
         int at = _destinationRoots[targetGroup] + index;
         if ((uint)at >= _destinations.Length) throw new NotSupportedException(

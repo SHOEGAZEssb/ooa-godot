@@ -6,6 +6,9 @@ internal static class SeasonsEnemyId
     internal const int BrotherGoriyas = 0x70;
     internal const int Facade = 0x71;
     internal const int Omuai = 0x72;
+    internal const int Agunima = 0x73;
+    internal const int Gohma = 0x7b;
+    internal const int GohmaGel = 0x46;
     internal const int Mothula = 0x7a;
     internal const int MothulaChild = 0x47;
     internal const int Dodongo = 0x79;

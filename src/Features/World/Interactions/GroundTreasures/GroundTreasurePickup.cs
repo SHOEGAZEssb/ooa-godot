@@ -70,7 +70,7 @@ public partial class GroundTreasurePickup : TransitionOffsetNode2D, ITerrainShad
         _movementMemory = memory;
         AssetRoot = assetRoot;
         Record = record;
-        if (record.SpawnMode is not (TreasureSpawnMode.FromChestB or TreasureSpawnMode.Instant or TreasureSpawnMode.Puff or TreasureSpawnMode.FromScreenTop or TreasureSpawnMode.Buried) ||
+        if (record.SpawnMode is not (TreasureSpawnMode.FromChestB or TreasureSpawnMode.Instant or TreasureSpawnMode.Puff or TreasureSpawnMode.FromScreenTop or TreasureSpawnMode.FromUnderwater or TreasureSpawnMode.Buried) ||
             record.GrabMode is not (TreasureGrabMode.NoChange or TreasureGrabMode.OneHand or TreasureGrabMode.TwoHands or TreasureGrabMode.SpinSlash))
         {
             throw new InvalidOperationException(
@@ -158,7 +158,7 @@ public partial class GroundTreasurePickup : TransitionOffsetNode2D, ITerrainShad
                 InitializeGraphicsState();
                 return;
             case PickupState.Spawning:
-                if (Record.SpawnMode == TreasureSpawnMode.Instant)
+                if (Record.SpawnMode is TreasureSpawnMode.Instant or TreasureSpawnMode.FromUnderwater)
                     _state = PickupState.Waiting;
                 else if (Record.SpawnMode == TreasureSpawnMode.Puff)
                     UpdatePuffSpawn();
@@ -281,6 +281,8 @@ public partial class GroundTreasurePickup : TransitionOffsetNode2D, ITerrainShad
 
     private bool TryCollectCore(Player player, bool checkDefaultDistance)
     {
+        if (Record.SpawnMode == TreasureSpawnMode.FromUnderwater && !player.TopDownDiving)
+            return false;
         bool collectible = _state == PickupState.Waiting ||
             (Record.SpawnMode == TreasureSpawnMode.FromScreenTop &&
              _state == PickupState.Spawning && _spawnSubstate == 2);
@@ -308,6 +310,7 @@ public partial class GroundTreasurePickup : TransitionOffsetNode2D, ITerrainShad
                 !(player.NativeState08Active || player.NativeNormalStateForInteraction))
                 return false;
         }
+        if (Record.SpawnMode == TreasureSpawnMode.FromUnderwater) Visible = true;
         _state = PickupState.Collected;
         _zFixed = 0;
         return true;

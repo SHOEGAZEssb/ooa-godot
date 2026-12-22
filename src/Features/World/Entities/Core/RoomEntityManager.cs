@@ -104,6 +104,7 @@ public sealed partial class RoomEntityManager : IDisposable
 	internal EnemySlotPool EnemySlots { get; } = new();
 	private readonly DynamicItemSlotPool _dynamicItems = new();
 	internal bool DynamicItemSlotAvailable => _dynamicItems.FindFree() >= 0;
+	internal int FreeDynamicItemSlots => _dynamicItems.FreeCount;
 	internal int DynamicItemSlotOf(IRoomEntity entity) => _dynamicItems.SlotOf(entity);
 	internal (object Owner, int Id)? InspectDynamicItemSlot(int page) => _dynamicItems.InspectSlot(page);
 	internal T? TryCreateNativeItem<T>(Func<T> create) where T : class, INativeItemRoomEntity =>
@@ -676,7 +677,7 @@ public sealed partial class RoomEntityManager : IDisposable
 			!seed.Finished && seed.SeedItem == item && seed.LaunchKind == launch);
 	internal bool HasActiveShooterSeed =>
 		_activeEntities.OfType<EmberSeedRoomEntity>().Any(seed =>
-			!seed.Finished && seed.LaunchKind == SeedLaunchKind.Shooter);
+			!seed.Finished && seed.LaunchKind is SeedLaunchKind.Shooter or SeedLaunchKind.Slingshot);
 	internal int ActiveBombCount
 	{
 		get
@@ -3767,6 +3768,8 @@ public sealed partial class RoomEntityManager : IDisposable
 		if (record.DialogueTiming == GroundTreasureDialogueTiming.BeforeGrab)
 			RequestGroundTreasureDialogue(treasure, treasureObject, player);
 
+		if (record.SpawnMode == TreasureSpawnMode.FromUnderwater)
+			OnSoundRequested(SoundId.SndGetItem);
 		if (!immediate)
 			return;
 

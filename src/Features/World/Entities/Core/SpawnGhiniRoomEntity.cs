@@ -2,7 +2,7 @@
 namespace Oracles;
 
 internal sealed class SpawnGhiniRoomEntity : CombatEnemyRoomEntityAdapter<GhiniCharacter>,
-    IFixedRoomEntity, INativeEnemyCounter1RoomEntity, IPostObjectLinkContactRoomEntity,
+    IFixedRoomEntity, IScreenTransitionPreloadRoomEntity, INativeEnemyCounter1RoomEntity, IPostObjectLinkContactRoomEntity,
     IPostObjectMeleeCollisionRoomEntity, IPostObjectItemCollisionRoomEntity, IBoomerangCollisionRoomEntity,
     ISomariaBlockCollisionRoomEntity, ISeedCollisionTarget, IBurningEnemyTarget, IGaleSeedTarget
 {
@@ -21,6 +21,12 @@ internal sealed class SpawnGhiniRoomEntity : CombatEnemyRoomEntityAdapter<GhiniC
                 enemy.TakeSwordHit,enemy.TakeBurnHit,enemy.ApplySwordKnockback,sound),
             collisionZ: () => enemy.ZFixed >> 8)
     { _random = random; _freePart = freePart; }
+    public ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)
+    {
+        if (Entity.InitializationPending) Entity.UpdateFrame();
+        return Entity.Visible ? ScreenTransitionPresentation.Visible : ScreenTransitionPresentation.Hidden;
+    }
+
     public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
     {
         Entity.UpdateFrame(frame.Counter,frame.LinkTarget ?? frame.Player.EnemyContactPosition);

@@ -10,6 +10,7 @@ internal class LightableTorchState
 {
     internal int LitCount { get; private set; }
     internal int TotalTorches { get; private set; }
+    internal void DecrementLitCount() => LitCount = (LitCount - 1) & 0xff;
 
     internal void SetTotalTorches(int count)
     {

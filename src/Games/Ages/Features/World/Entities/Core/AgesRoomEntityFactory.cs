@@ -359,7 +359,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
         if (darkRoomRecords.Count > 0)
         {
             var torches = LightableTorchDatabase.For(AssetRoot);
-            var darkRoomState = new DarkRoomState(room, torches);
+            var darkRoomState = new DarkRoomState(room, torches, placementContext.Kind == EnemyPlacementEntryKind.Scrolling);
             foreach (DarkRoomDatabaseRecord record in darkRoomRecords)
             {
                 placements.Bind(record.Order, record.Id, record.SubId, () => [record.Kind switch
@@ -2061,7 +2061,6 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
         EnemyClearChestSpawn chest => _common.CreateEnemyClearChest(new(chest.Group,chest.Room,0,
             InteractionId.DungeonStuff,2,chest.PackedPosition,0,TriggerPredicate.None,true)),
         EnemySmallKeyRewardSpawn key => CreateEnemySmallKeyReward(key.Request),
-        StalfosBoneSpawn bone => CreateStalfosBone(bone, room),
         KeeseFireSpawn fire => CreateKeeseFire(fire),
         SpikedBallSpawn ball => new SpikedBallRoomEntity(ball.Part, ball.Sound),
         LibraryPodiumSpawn podium => podium.Owner.CreatePodium(podium.SubId),
@@ -3320,13 +3319,6 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
         };
         attacker.Initialize(enemies.ImportedEnemy(EnemyId.Cucco), _random, spawn.HitCount, owner.ToScreen);
         return new CuccoAttackerRoomEntity(attacker);
-    }
-
-    private IRoomEntity CreateStalfosBone(StalfosBoneSpawn spawn, OracleRoomData room)
-    {
-        var bone = new StalfosBoneProjectile(owner.RuntimeState) { Name = "StalfosBone", ZIndex = ObjectDrawPriority.InFrontOfLinkZIndex };
-        bone.Initialize(StalfosBoneRecord.Load(AgesGameContent.AssetRoot), room, spawn.Position, owner.ToScreen, spawn.ZHigh);
-        return new StalfosBoneRoomEntity(bone);
     }
 
     private IRoomEntity CreateKeeseFire(KeeseFireSpawn spawn)

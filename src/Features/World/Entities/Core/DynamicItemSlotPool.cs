@@ -17,6 +17,7 @@ internal sealed class DynamicItemSlotPool
         for(int i=0;i<_slots.Length;i++) if(Live(i) is null) return i+0xd7;
         return -1;
     }
+    internal int FreeCount => _slots.Length - LiveOwners().Count();
     internal int TryAllocate(object owner,int itemId,Func<bool> isLive,int? restoredSlot=null)
     {
         if(itemId is <0 or >255) throw new ArgumentOutOfRangeException(nameof(itemId));

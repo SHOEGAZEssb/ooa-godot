@@ -294,8 +294,16 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
             CompanionNativeAnimationDatabase.For(AssetRoot).CanRestorePresentation(memory);
     }
 
+    private IRoomEntity CreateStalfosBone(StalfosBoneSpawn spawn, OracleRoomData room)
+    {
+        var bone = new StalfosBoneProjectile(owner.RuntimeState) { Name = "StalfosBone", ZIndex = ObjectDrawPriority.InFrontOfLinkZIndex };
+        bone.Initialize(StalfosBoneRecord.Load(AssetRoot), room, spawn.Position, owner.ToScreen, spawn.ZHigh);
+        return new StalfosBoneRoomEntity(bone);
+    }
+
     internal IRoomEntity? TryCreate(RoomEntitySpawn spawn, OracleRoomData room) => spawn switch
     {
+        StalfosBoneSpawn bone => CreateStalfosBone(bone, room),
         InteractionExplosionSpawn explosion => CreateInteractionExplosion(explosion),
         BridgeSpawnerSpawn bridge => new BridgeSpawnerRoomEntity(bridge, room, Puzzles,
             owner.OnRoomTileChanged, owner.OnSoundRequested, (position, tile) => RequireActiveRoom(room).TrySetTile(position, tile)),
@@ -320,7 +328,8 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
         MinecartInteractionSpawn cart=>CreateMinecartInteraction(cart,room),
         MinecartShutterOpenSpawn shutter=>CreateMinecartShutter(shutter.PackedPosition,shutter.ClosedTile,true,room),
         LightableTorchSpawn torch=>new LightableTorchRoomEntity(torch.State,torch.PackedPosition,
-            LightableTorchDatabase.For(AssetRoot),owner.OnSoundRequested,(position,tile)=>SetPuzzleTile(room,position,tile)),
+            LightableTorchDatabase.For(AssetRoot),owner.OnSoundRequested,(position,tile)=>SetPuzzleTile(room,position,tile),
+            torch.LitQuarterTicks),
         FireballShooterChildSpawn shooter => shooter.Parent.CreateChild(shooter.Position, shooter.TimingIndex),
         RespawnableBushSpawn bush => new RespawnableBushRoomEntity(bush.PackedPosition, bush.DropSubId,
             room, Puzzles, owner.Random, owner.AnimationTick, owner.OnRoomTileChanged),
@@ -646,10 +655,10 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
             trap.Initialize(EnemyDefinitionDatabase.For(AssetRoot).Get(source.Id,source.SubId),room,position,owner.Random,owner.OnSoundRequested);
             return new BladeTrapRoomEntity(trap,handler.CombatSource(source,killableEnemyIndex),owner.OnSoundRequested);
         }
-        if (handler is {Handler:EnemyHandlerKind.Stalfos,SubId:0})
+        if (handler.Handler == EnemyHandlerKind.Stalfos)
         {
             var stalfos=new StalfosCharacter{Name=$"Stalfos_{source.SubId:x2}_{source.Order}_{instance}",ZIndex=ObjectDrawPriority.BehindLinkZIndex};
-            stalfos.Initialize(StalfosDatabase.For(AssetRoot).Get(0),room,position,owner.Random,owner.OnSoundRequested);
+            stalfos.Initialize(StalfosDatabase.For(AssetRoot).Get(source.SubId),room,position,owner.Random,owner.OnSoundRequested);
             return new StalfosRoomEntity(stalfos,handler.CombatSource(source,killableEnemyIndex),owner.OnSoundRequested,()=>owner.PartSlotAvailable);
         }
         if (handler.Handler is EnemyHandlerKind.ArrowMoblin or EnemyHandlerKind.SwordEnemy or EnemyHandlerKind.Lynel or EnemyHandlerKind.Wizzrobe)
@@ -1085,7 +1094,7 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
             drop => owner.ItemDrops.DecideBreakableDrop(drop,owner.Random,inventory,owner.SaveData),owner.SaveData,
             spawn.Group,rooms is null ? null : direction => rooms.TryGetNeighbor(spawn.Group,room.Id,direction,out int neighbor) ? neighbor : null,
             objectFellInHole:owner.OnObjectFellInHole,launchKind:spawn.LaunchKind,angle:spawn.Angle,linkZFixed:spawn.LinkZFixed,
-            mysteryEffectSource:() => owner.Random.Next().Value);
+            mysteryEffectSource:() => owner.Random.Next().Value, toScreen: owner.ToScreen);
         return new EmberSeedRoomEntity(seed);
     }
 

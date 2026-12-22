@@ -24,11 +24,21 @@ public sealed partial class ValidationRoot
                 vector.Y < 0 ? 6.25f : vector.Y > 0 ? _currentRoom.Height - 6.75f : 64.25f);
             _player.WarpTo(start); _player.Face(Vector2I.Down);
             int target = route.Item3;
+            // stage a camera still catching up on the axis perpendicular to the scroll.
+            bool horizontal = vector.X != 0;
+            int lag = large && batched ? 17 : 0;
+            int cameraX = horizontal ? vector.X > 0 && large ? 80 : 0 : lag;
+            int cameraY = horizontal ? lag : vector.Y > 0 && large ? 48 : 0;
+            _transitions.SetCutsceneCameraOrigin(new(cameraX, cameraY));
+            _transitions.CutsceneCameraFrozen = true;
             _transitions.BeginValidationScroll(_player, vector, target);
+            _transitions.CutsceneCameraFrozen = false;
             start = _player.PrecisePosition;
             int unique = graphics.ForTileset(_currentRoom.TilesetId).Unique |
                 (_currentRoom.LoadsUniqueGraphicsAfterScroll ? 0x80 : 0);
             var rom = new ScrollRom(large, direction, (int)(start.X * 256), (int)(start.Y * 256), unique, sourceUnique);
+            rom.Word(0xffaa, cameraY);
+            rom.Word(0xffac, cameraX);
             int update = 0;
             void Compare()
             {
@@ -38,6 +48,13 @@ public sealed partial class ValidationRoot
                 Vector2 actual = new(((int)(_player.PrecisePosition.X * 256) & 0xffff) / 256.0f,
                     ((int)(_player.PrecisePosition.Y * 256) & 0xffff) / 256.0f);
                 bool finished = rom[0xcd04] == 2;
+                var offsets = _roomView.TransitionDrawOffsets;
+                Vector2 camera = -_transitions.WorldToGameplayScreen(Vector2.Zero);
+                float Perpendicular(Vector2 position) => horizontal ? position.Y : position.X;
+                int nativeOrigin = rom.Word(horizontal ? 0xffaa : 0xffac);
+                FailIf(Perpendicular(camera - offsets.Incoming) != nativeOrigin ||
+                    !finished && Perpendicular(camera - offsets.Outgoing) != nativeOrigin,
+                    $"Ages {route} direction {direction} update {update} camera {camera}, offsets {offsets}, ROM origin {nativeOrigin}.");
                 FailIf(_runtimeState.ReadField("wScreenTransitionState") != rom[0xcd04] ||
                     _runtimeState.ReadField("wScreenTransitionState2") != rom[0xcd05] ||
                     _runtimeState.ReadField("wScreenTransitionState3") != rom[0xcd06] ||

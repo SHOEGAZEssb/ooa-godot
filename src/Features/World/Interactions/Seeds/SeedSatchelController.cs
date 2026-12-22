@@ -11,6 +11,7 @@ public sealed class SeedSatchelController
     private readonly SeedSatchelDatabase _database;
     private readonly RoomSession _rooms;
     public PegasusSeedState Pegasus { get; }
+    internal SeedSatchelDatabase Seeds => _database;
 
     public SeedSatchelController(
         InventoryState inventory,

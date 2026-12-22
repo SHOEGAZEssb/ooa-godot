@@ -68,7 +68,13 @@ internal sealed class BusinessScrubEvent(RoomEntityManager entities, InventorySt
             ShowResult(0x4507);
             return;
         }
-        if (offer.Treasure == TreasureId.Bombs ? inventory.Bombs == inventory.MaxBombs : inventory.HasTreasure(offer.Treasure))
+        bool full = offer.Treasure switch
+        {
+            TreasureId.Bombs => inventory.Bombs == inventory.MaxBombs,
+            TreasureId.EmberSeeds => inventory.EmberSeeds == entities.Treasures.SeedSatchelCapacity(inventory.SeedSatchelLevel),
+            _ => inventory.HasTreasure(offer.Treasure)
+        };
+        if (full)
         {
             ShowResult(0x4508);
             return;

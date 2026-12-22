@@ -64,9 +64,9 @@ internal class SeasonsTalkNpcScriptHost : NpcInteractionCommandHost
             return;
         }
         if(binding is "wTextIsActive" or "$cba0" && value==1){Dialogue.ResumeNativeText();return;}
-        if (binding == "$cfde")
+        if (binding is "$cfde" or "$cfdf")
         {
-            Session.Memory.SetWramByte(SeasonsTradeItemRoomEntity.RemovalFlags, checked((byte)value));
+            Session.Memory.SetWramByte(Hex(binding), checked((byte)value));
             return;
         }
         if(binding!="$ccea")throw UnsupportedCommand($"write {binding}");
@@ -147,6 +147,9 @@ internal class SeasonsTalkNpcScriptHost : NpcInteractionCommandHost
                 if (TryGiveChildHeartReward(args[0])) return;
                 switch (args[0])
                 {
+                    case "scriptHelp.resetBit5ofRoomFlags":
+                        Session.Save.SetRoomFlag(Rooms.ActiveGroup, Rooms.CurrentRoom.Id, OracleSaveData.RoomFlagItem, false);
+                        return;
                     case "scriptHelp.stealingFeather_putLinkOnGround":
                     case "scriptHelp.moblinKeepScene_putLinkOnGround":
                         ScriptPlayer.RequestNativeState08Control(Owner);

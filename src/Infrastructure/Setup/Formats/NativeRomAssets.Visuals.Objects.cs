@@ -109,7 +109,7 @@ internal sealed partial class NativeRomAssets
         string sprite = _ages ? "spr_roller_owl_barrier_orb" : "spr_roller_owl_magnetspinner";
         string sparkle = _ages ? "spr_triforce_sparkle_vineseed_bookofseals" : "spr_triforce_sparkle";
         var rows = new StringBuilder("# subid\ttext-id\tutf8-base64\tsprite\ttile-base\tpalette\tcollision-mode\tradius-y\tradius-x\tdamage\thealth\tidle-animation\tspeaking-animation\tfloor-tile\tfloor-collision\tmystery-collision\tactivation-counter\tspeaking-counter\ttext-counter\tsparkle-offsets\tsparkle-sprite\tsparkle-tile-base\tsparkle-palette\tsparkle-animation\tsource\tsparkle-subid\n");
-        foreach (int i in _ages ? Enumerable.Range(0, 20) : new[] { 0x0d, 0x15, 0x17, 0x18, 0x1d })
+        foreach (int i in _ages ? Enumerable.Range(0, 20) : new[] { 0x0d, 0x0e, 0x15, 0x17, 0x18, 0x19, 0x1d })
         {
             int text = _rom[speak + 20] * 256 + i;
             rows.Append($"{i:x2}\t{text:x4}\t{Base64(RawDialogue(text))}\t{sprite}\t{statue.Tiles:x2}\t{statue.Palette}\t{_rom[statue.Address + 1]:x2}\t");

@@ -75,7 +75,7 @@ internal sealed class SeasonsTalkNpcDatabase
         SeasonsInteractionId.Din => subid == 8,
         0x4e => subid == 0x0a,
         SeasonsInteractionId.Mittens or SeasonsInteractionId.MittensOwner => subid is 0 or 1,
-        SeasonsInteractionId.Holly => subid == 0,
+        SeasonsInteractionId.Holly or SeasonsInteractionId.Talon => subid == 0,
         SeasonsInteractionId.MrsRuul or SeasonsInteractionId.MrWrite => subid == 0,
         SeasonsInteractionId.TickTock => subid == 0x80,
         SeasonsInteractionId.LinkedFountainLady => subid == 0,

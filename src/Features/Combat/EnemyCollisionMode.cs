@@ -17,6 +17,12 @@ public static class EnemyCollisionMode
     public const int AquamentusHorn = 0x48;
     // constants/common/enemyCollisionModes.s: ENEMYCOLLISION_AQUAMENTUS_BODY (Seasons).
     public const int AquamentusBody = 0x5d;
+    public const int Agunima = 0x43;
+    public const int AgunimaCopy = 0x5a;
+    public const int GohmaBody = 0x4b;
+    public const int GohmaEye = 0x5e;
+    public const int GohmaClaw = 0x5f;
+    public const int GohmaLunge = 0x60;
     // constants/common/enemyCollisionModes.s: ENEMYCOLLISION_BURNABLE_ENEMY
     public const int BurnableEnemy = 0x11;
     // constants/common/enemyCollisionModes.s: ENEMYCOLLISION_BLADE_TRAP

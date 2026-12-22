@@ -120,6 +120,8 @@ public sealed partial class ValidationRoot
         {
             root._seasonsGameplay!.DebugTravel(4, 0x33);
             CompareSale(root, OracleGame.Seasons, group: 4, subId: 9, stock: 0xc6aa, prompt: 0x450d, price: 30);
+            root._seasonsGameplay!.DebugTravel(4, 0x63);
+            CompareSale(root, OracleGame.Seasons, group: 4, subId: 0x0a, stock: 0xc6b5, prompt: 0x450c, price: 20);
             root._saveData.WriteField("wEssencesObtained", 15);
             root._saveData.WriteField("wMooshState", 0x80);
             root._seasonsGameplay!.LoadRoom(0x2f, 0);
@@ -130,7 +132,7 @@ public sealed partial class ValidationRoot
         static void CompareSale(GameRoot root, OracleGame game, byte group, int subId, int stock, int prompt, int price)
         {
             bool ages = game == OracleGame.Ages;
-            bool mtCucco = subId == 6, bombs = subId == 9;
+            bool mtCucco = subId == 6, bombs = subId == 9, seeds = subId == 0x0a;
             var app = new ApplicationValidationFixture(root);
             var inventory = root._inventory;
             var save = root._saveData;
@@ -138,6 +140,11 @@ public sealed partial class ValidationRoot
             var player = root._scene.Player;
             var scrub = root._entities.EntityAdapters<BusinessScrubRoomEntity>().Single();
             inventory.AddRupees(65 - inventory.Rupees);
+            if (seeds)
+            {
+                inventory.GiveTreasure(TreasureId.SeedSatchel, 1);
+                save.WriteField("wNumEmberSeeds", 0);
+            }
             if (bombs)
             {
                 inventory.GiveTreasure(TreasureId.Bombs, 1);
@@ -146,7 +153,7 @@ public sealed partial class ValidationRoot
             }
             save.SetTextSpeed(4);
             text.MessageSpeed = 4;
-            var start = mtCucco ? new Vector2(56, 74) : new Vector2(24, 68);
+            var start = mtCucco ? new Vector2(56, 74) : seeds ? new Vector2(104, 36) : new Vector2(24, 68);
             player.WarpTo(start);
             player.Face(mtCucco ? Vector2I.Down : Vector2I.Up);
             var rom = new DialogueRom(save);
@@ -155,7 +162,7 @@ public sealed partial class ValidationRoot
             rom[0xd008] = (byte)(mtCucco ? 2 : 0);
             rom[0xd00b] = (byte)start.Y;
             rom[0xd00d] = (byte)start.X;
-            rom.AddNpc(1, 0xce, subId, (int)start.X, mtCucco ? 88 : 56);
+            rom.AddNpc(1, 0xce, subId, (int)start.X, mtCucco ? 88 : seeds ? 24 : 56);
             rom.InitializeNpcInteractions(); // state 0 creates the bush and registers the A-button target.
             rom.InitializeNpcInteractions(); // state 1 emerges when Link is within $20.
             var sounds = root._sound.AttachPlayRequestAudit();
@@ -188,8 +195,8 @@ public sealed partial class ValidationRoot
             Step(true);
             FailIf(rom[0xcba0] != 0x80 || rom[0xcba5] != 0 || inventory.Rupees != 65,
                 $"{game}: accepting must publish Yes and retain the prompt for the next object update.");
-            FailIf(Step() != 0x4505 || inventory.Rupees != 65 - price || rom[stock] != (bombs ? 0x10 : 1) ||
-                rom.Sounds.Skip(nativeCues).Count(cue => cue == SoundId.SndGetSeed) != (bombs ? 2 : 1),
+            FailIf(Step() != 0x4505 || inventory.Rupees != 65 - price || rom[stock] != (bombs || seeds ? 0x10 : 1) ||
+                rom.Sounds.Skip(nativeCues).Count(cue => cue == SoundId.SndGetSeed) != (bombs || seeds ? 2 : 1),
                 $"{game}: the purchase must replace the prompt with TX_4505 and grant the item for {price} rupees.");
             while (rom.Active && tick < 650) Step(tick % 4 == 0);
             FailIf(rom.Active || !scrub.Talking, $"{game}: the merchant must wait for the result textbox to close.");

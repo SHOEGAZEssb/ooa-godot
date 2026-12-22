@@ -194,6 +194,7 @@ internal sealed class GameplaySession : IDisposable
             return;
         }
         _objects.Cancel();
+        if (!Transitions.ScrollActive) Transitions.AdvanceScrollRoomFade();
         GameplayForegroundMode mode = _phases.BeginFrame(delta);
         if (mode == GameplayForegroundMode.Handled) return;
         if (mode == GameplayForegroundMode.Normal)

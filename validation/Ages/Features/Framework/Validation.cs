@@ -516,6 +516,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSeasonsMiscNpcState, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsSokraMittensAndBooks, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsMittensTradeRom, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsTalonRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsFirstSwordBindings, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsFirstSwordApproach, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsFirstSwordPuzzles, usesAgesFixture: false);
@@ -549,6 +550,22 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSeasonsPoisonMothBoss, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsPoisonMothTrampoline, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsPoisonMothReturn, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsDancingDragonRooms, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsDancingDragonSlingshotPixelsRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsDancingDragonRollingSpikesRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsDancingDragonScrollRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsDancingDragonStairsRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsDancingDragonBossSlotsRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsDancingDragonHallway, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsDancingDragonPots, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsDancingDragonSlingshotRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsDancingDragonBoss, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsDancingDragonMiniboss, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsDancingDragonRewardsRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsDancingDragonSlingshot, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsDancingDragonReturn, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsDancingDragonKeys, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsDancingDragonEntrance, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsSnakesRemainsEntranceRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsSnakesRemainsExteriorEnemiesRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsNonDungeonEnemyPlacementRom, requiresRom: true, usesAgesFixture: false);
@@ -639,6 +656,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSeasonsRootDungeonEssence, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsRootDungeonEssenceRom,requiresRom:true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsRootDungeonMakuRom,requiresRom:true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsDancingDragonMakuRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsRootDungeonGasha, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsBrotherGoriyaAllocationRom,requiresRom:true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsFirstSwordEnemiesRom, requiresRom: true, usesAgesFixture: false);
@@ -724,6 +742,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSharedArmMimicRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedArmMimicScrollRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedEnemyScrollOrderRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedDarkRoomScrollRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedPincerMysterySeedRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateGiantBladeTrapRom, requiresRom: true);
         RunIsolatedValidation(ValidateBubbleRom, requiresRom: true);

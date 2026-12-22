@@ -222,7 +222,7 @@ public sealed partial class ValidationRoot
             FailIf(!native.Found,"Native Seasons chimney must select its source/default warp.");
             var rom = ValidationRom.LoadCleanUs(game);
             int Word(int at) => rom.Span[at] | rom.Span[at + 1] << 8;
-            int index = native.Group == 2 ? (native.Index + rooms.RuntimeState.ReadWramByte(0xc6df)) & 255 : native.Index;
+            int index = native.Group == 2 ? (native.Index + rooms.SaveData.ReadWramByte(0xc6df)) & 255 : native.Index;
             int targetAt = 4 * 0x4000 + (Word(4 * 0x4000 + 0x2d4e + native.Group * 2) & 0x3fff) + index * 3;
             int nativeRoom = rom.Span[targetAt];
             bool unavailable = !rooms.HasRoom(native.Group,nativeRoom), diagnosed = false;

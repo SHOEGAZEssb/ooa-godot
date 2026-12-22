@@ -4,6 +4,8 @@ namespace Oracles;
 internal static class SeasonsInteractionId
 {
     internal const byte SpecialWarp = 0x1f;
+    internal const byte DisappearingPlatform = 0xa3;
+    internal const byte DancingDragonFloorTrap = 0xc5;
     internal const byte GnarledKeyhole = 0x21;
     internal const byte MakuCutscenes = 0x22;
     internal const byte SeasonSpiritsScripts = 0x23;
@@ -20,6 +22,7 @@ internal static class SeasonsInteractionId
     internal const byte OldLadyFarmer = 0x3c;
     internal const byte MiscBoy = 0x3e;
     internal const byte Zelda = 0x44;
+    internal const byte Talon = 0x45;
     internal const byte MiscStaticObjects = 0x4c;
     internal const byte SmallVolcano = 0x51;
     internal const byte HeadSmelter = 0x53;

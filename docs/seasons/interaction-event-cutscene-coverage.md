@@ -13,8 +13,8 @@
 
 | Inventory | R | P | M | D | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Interaction IDs `$00-$e7` | 76 | 77 | 72 | 7 | 232 |
-| Expanded placed interaction contexts | 534 | 4 | 497 | 0 | 1035 |
+| Interaction IDs `$00-$e7` | 79 | 77 | 69 | 7 | 232 |
+| Expanded placed interaction contexts | 581 | 4 | 450 | 0 | 1035 |
 
 | Source placement inventory | Count |
 | --- | ---: |
@@ -49,7 +49,7 @@
 | `$0f` | [fallDownHole](../../external/oracles-disasm/object_code/common/interactions/fallDownHole.s) | — | — | — | 6 | P | Falling-hole effect `$00`; dust missing |
 | `$10` | [farore](../../external/oracles-disasm/object_code/common/interactions/farore.s) | `$00` | — | — | 0 | M | — |
 | `$11` | [farore](../../external/oracles-disasm/object_code/common/interactions/farore.s) | — | `$01, $11, $21, $31, $41, $51, $61, $71` | — | 1 | M | — |
-| `$12` | [dungeonStuff](../../external/oracles-disasm/object_code/common/interactions/dungeonStuff.s) | `$00-$02, $04` | — | — | 0 | P | Dungeon entrances `$00`–`$03`, enemy-clear chests in Dungeons 1–3, key drops in Dungeons 1–2 and Hero’s Cave stairs |
+| `$12` | [dungeonStuff](../../external/oracles-disasm/object_code/common/interactions/dungeonStuff.s) | `$00-$02, $04` | — | — | 0 | P | Dungeon entrances `$00`–`$04`, enemy-clear chests in Dungeons 1–4, key drops in Dungeons 1, 2 and 4, and Hero’s Cave stairs |
 | `$13` | [pushblockTrigger](../../external/oracles-disasm/object_code/common/interactions/pushblockTrigger.s) | `$01` | — | — | 0 | P | Push-block triggers in Hero's Cave, Gnarled Root and Snake's Remains |
 | `$14` | [pushblock](../../external/oracles-disasm/object_code/common/interactions/pushblock.s) | — | — | — | 2 | P | Normal and sliding block tile contacts; scripted sources incomplete |
 | `$15` | [usedRodOfSeasons](../../external/oracles-disasm/object_code/seasons/interactions/usedRodOfSeasons.s) | — | — | — | 1 | R | Rod on stump, season selection and reload |
@@ -61,11 +61,11 @@
 | `$1b` | `interactionDelete` | — | — | — | 0 | D | — |
 | `$1c` | [faroresMemory](../../external/oracles-disasm/object_code/common/interactions/faroresMemory.s) | `$00` | — | — | 0 | M | — |
 | `$1d` | [rupeeRoomRupees](../../external/oracles-disasm/object_code/seasons/interactions/rupeeRoomRupees.s) | `$00-$01` | — | — | 0 | P | Snake's Remains rupee grid `$00` |
-| `$1e` | [doorController](../../external/oracles-disasm/object_code/common/interactions/doorController.s) | `$04-$0b, $10, $12, $14-$15` | `$14` | `$13` | 5 | P | Dungeon-key doors, shutters in Hero’s Cave and Dungeons 1–3, and Gnarled Root minecart doors |
+| `$1e` | [doorController](../../external/oracles-disasm/object_code/common/interactions/doorController.s) | `$04-$0b, $10, $12, $14-$15` | `$14` | `$13` | 5 | P | Dungeon-key doors, shutters in Hero’s Cave and Dungeons 1–4, and Gnarled Root minecart doors |
 | `$1f` | [specialWarp](../../external/oracles-disasm/object_code/seasons/interactions/specialWarp.s) | `$00, $02-$0d` | — | — | 0 | R | Holly’s chimney `$00`, mounted waterfall entrances and returns `$02–$07`, and dive warps `$08–$0d`. |
-| `$20` | [dungeonScript](../../external/oracles-disasm/object_code/seasons/interactions/dungeonScript.s) | `$00-$0e` | — | — | 0 | P | Hero’s Cave and Gnarled Root key chests, Snake’s Remains timed key chest, Dungeon 1–3 boss and miniboss rewards, Poison Moth’s Lair scripts `$00–$04` |
+| `$20` | [dungeonScript](../../external/oracles-disasm/object_code/seasons/interactions/dungeonScript.s) | `$00-$0e` | — | — | 0 | P | Hero’s Cave and Gnarled Root key chests, Snake’s Remains timed key chest, Dungeon 1–4 boss and miniboss rewards, Poison Moth’s Lair scripts `$00–$04` and Dancing Dragon Dungeon scripts `$00–$07` |
 | `$21` | [gnarledKeyhole](../../external/oracles-disasm/object_code/seasons/interactions/gnarledKeyhole.s) | `$00` | — | — | 0 | R | Gnarled Root entrance and rising stones |
-| `$22` | [makuCutscenes](../../external/oracles-disasm/object_code/seasons/interactions/makuCutscenes.s) | `$00-$08, $0a` | — | — | 1 | P | Sword gate `$0a` and remote Maku after the first three Essences |
+| `$22` | [makuCutscenes](../../external/oracles-disasm/object_code/seasons/interactions/makuCutscenes.s) | `$00-$08, $0a` | — | — | 1 | P | Sword gate `$0a` and remote Maku outside dungeons 1–4, including both dungeon orders at `$03` |
 | `$23` | [seasonSpiritsScripts](../../external/oracles-disasm/object_code/seasons/interactions/seasonSpiritsScripts.s) | `$01, $11, $21, $30-$31, $40` | — | — | 0 | R | Temple entry, winter orb bridge, four seasonal rewards and repeat dialogue |
 | `$24` | [miscNpcs](../../external/oracles-disasm/object_code/seasons/interactions/miscNpcs.s) | `$00, $03` | — | — | 1 | R | Mayor’s Gasha Seed and Ruul secret Ring Box upgrade |
 | `$25` | [mittensAndOwner](../../external/oracles-disasm/object_code/seasons/interactions/mittensAndOwner.s) | `$00-$01` | — | — | 0 | R | Dialogue and jump response |
@@ -100,10 +100,10 @@
 | `$42` | [pirateHouseSubrosian](../../external/oracles-disasm/object_code/seasons/interactions/pirateHouseSubrosian.s) | `$00-$01` | — | — | 0 | R | Pirate-house dialogue before/after departure |
 | `$43` | [syrup](../../external/oracles-disasm/object_code/common/interactions/syrup.s) | `$80` | `$80` | — | 0 | M | — |
 | `$44` | [zelda](../../external/oracles-disasm/object_code/seasons/interactions/zelda.s) | `$00, $08-$09` | `$00-$01, $05` | — | 6 | P | Rescue `$06`, Horon square `$07`, Maku canopy blessing `$08` and post-rescue healing `$09` |
-| `$45` | [talon](../../external/oracles-disasm/object_code/seasons/interactions/talon.s) | `$00` | — | `$01` | 1 | M | — |
+| `$45` | [talon](../../external/oracles-disasm/object_code/seasons/interactions/talon.s) | `$00` | — | `$01` | 1 | P | Cave trade `$00` in `$5:$b6`. Returned Talon `$01` remains unsupported. |
 | `$46` | [shopkeeper](../../external/oracles-disasm/object_code/common/interactions/shopkeeper.s) | `$00-$02` | — | — | 0 | P | Horon Shop `$00` |
 | `$47` | [shopItem](../../external/oracles-disasm/object_code/common/interactions/shopItem.s) | `$00-$05, $0e-$10` | — | `$07-$08, $0b` | 4 | P | Horon Shop `$01, $03-$04` and replacements |
-| `$48` | [makuLeaf](../../external/oracles-disasm/object_code/seasons/interactions/makuLeaf.s) | — | — | `$00` | 3 | P | First-Essence Maku leaves and sparkles, var03 `$00` |
+| `$48` | [makuLeaf](../../external/oracles-disasm/object_code/seasons/interactions/makuLeaf.s) | — | — | `$00` | 3 | P | Remote Maku leaves and sparkles outside dungeons 1–4, var03 `$00` |
 | `$49` | [syrupCucco](../../external/oracles-disasm/object_code/common/interactions/syrupCucco.s) | `$80` | — | — | 0 | M | — |
 | `$4a` | [introSprites1](../../external/oracles-disasm/object_code/common/interactions/introSprites1.s) | — | — | — | 5 | P | Attract temple Triforce, glow and tree branches |
 | `$4b` | [d1RisingStones](../../external/oracles-disasm/object_code/seasons/interactions/d1RisingStones.s) | — | — | — | 2 | P | Gnarled entrance dust and stones `$00/$01`; `$02` producer missing |
@@ -124,7 +124,7 @@
 | `$5a` | [blainoScript](../../external/oracles-disasm/object_code/seasons/interactions/blainoScript.s) | `$00` | — | — | 0 | R | Boxing admission, rematch, gloves and repeat purse |
 | `$5b` | [lostWoodsDekuScrub](../../external/oracles-disasm/object_code/seasons/interactions/lostWoodsDekuScrub.s) | `$80` | — | — | 0 | M | — |
 | `$5c` | [lavaSoupSubrosian](../../external/oracles-disasm/object_code/seasons/interactions/lavaSoupSubrosian.s) | `$00` | — | — | 0 | M | — |
-| `$5d` | [tradeItem](../../external/oracles-disasm/object_code/seasons/interactions/tradeItem.s) | — | — | `$06-$08` | 3 | P | Fish `$06` only |
+| `$5d` | [tradeItem](../../external/oracles-disasm/object_code/seasons/interactions/tradeItem.s) | — | — | `$06-$08` | 3 | R | Fish `$06`, Megaphone `$07` and Mushroom `$08` displays |
 | `$5e` | [quicksand](../../external/oracles-disasm/object_code/seasons/interactions/quicksand.s) | `$00-$05` | — | — | 1 | M | — |
 | `$5f` | [companionSpawner](../../external/oracles-disasm/object_code/common/interactions/companionSpawner.s) | `$01-$06` | — | — | 1 | P | North Horon Ricky preset `$01`, Sunken City Dimitri preset `$04`, Mt. Cucco Moosh preset `$05`, departure flag `$06`, and flute caller `$80` for all three companions |
 | `$60` | [treasure](../../external/oracles-disasm/object_code/common/interactions/treasure.s) | — | — | — | 17 | P | Dynamically created treasure; placed and other native sources incomplete |
@@ -151,14 +151,14 @@
 | `$75` | [75](../../external/oracles-disasm/object_code/seasons/interactions/75.s) | — | — | — | 2 | R | Approaching rider and two castle actors |
 | `$76` | [sunkenCityBullies](../../external/oracles-disasm/object_code/seasons/interactions/sunkenCityBullies.s) | `$00-$02` | — | — | 0 | R | Bomb request, patrol and dialogue after Dimitri leaves |
 | `$77` | [77](../../external/oracles-disasm/object_code/seasons/interactions/77.s) | — | — | — | 1 | R | Opening temple-sinking scenery `$00–$01` |
-| `$78` | [switchTileToggler](../../external/oracles-disasm/object_code/common/interactions/switchTileToggler.s) | `$01-$02, $04, $08, $10` | — | — | 0 | P | Gnarled Root `$4:0f` rail switch, replacement row `$13` |
-| `$79` | [movingPlatform](../../external/oracles-disasm/object_code/common/interactions/movingPlatform.s) | `$00-$01, $05, $08-$09, $10-$11, $13, $15, $18, $1b, $1d, $20, $24-$25, $28, $2b-$2c, $30, $34, $38, $40, $48` | — | — | 0 | P | Non-dungeon cave platforms, Snake’s Remains and Poison Moth’s Lair platform scripts |
+| `$78` | [switchTileToggler](../../external/oracles-disasm/object_code/common/interactions/switchTileToggler.s) | `$01-$02, $04, $08, $10` | — | — | 0 | P | Gnarled Root `$4:0f` rail switch, replacement row `$13`, and Dancing Dragon Dungeon switch tiles |
+| `$79` | [movingPlatform](../../external/oracles-disasm/object_code/common/interactions/movingPlatform.s) | `$00-$01, $05, $08-$09, $10-$11, $13, $15, $18, $1b, $1d, $20, $24-$25, $28, $2b-$2c, $30, $34, $38, $40, $48` | — | — | 0 | P | Non-dungeon cave platforms, Snake’s Remains, Poison Moth’s Lair and Dancing Dragon Dungeon platform scripts |
 | `$7a` | [roller](../../external/oracles-disasm/object_code/common/interactions/roller.s) | `$00-$02` | — | — | 0 | P | Snake’s Remains and Poison Moth’s Lair rollers |
 | `$7b` | [magnetSpinner](../../external/oracles-disasm/object_code/seasons/interactions/magnetSpinner.s) | `$00, $84` | — | — | 0 | M | — |
 | `$7c` | [trampoline](../../external/oracles-disasm/object_code/seasons/interactions/trampoline.s) | `$00-$01` | — | — | 1 | P | Poison Moth’s Lair `$00` push, ceiling masks, floor travel and rebound |
 | `$7d` | [spinner](../../external/oracles-disasm/object_code/common/interactions/spinner.s) | `$00` | — | — | 1 | R | Dungeon spinners at `$4:26`, `$4:b1` and `$5:6f` |
-| `$7e` | [minibossPortal](../../external/oracles-disasm/object_code/common/interactions/minibossPortal.s) | `$00-$02` | — | `$00` | 3 | P | Miniboss portal pairs in Dungeons 1–3 |
-| `$7f` | [essence](../../external/oracles-disasm/object_code/common/interactions/essence.s) | `$00` | — | — | 2 | P | Fertile Soil, Gift of Time and Bright Sun acquisition and exit warps |
+| `$7e` | [minibossPortal](../../external/oracles-disasm/object_code/common/interactions/minibossPortal.s) | `$00-$02` | — | `$00` | 3 | P | Miniboss portal pairs in Dungeons 1–4 |
+| `$7f` | [essence](../../external/oracles-disasm/object_code/common/interactions/essence.s) | `$00` | — | — | 2 | P | Fertile Soil, Gift of Time, Bright Sun and Soothing Rain acquisition and exit warps |
 | `$80` | [fickleOldMan](../../external/oracles-disasm/object_code/seasons/interactions/fickleOldMan.s) | `$00-$03` | — | — | 0 | R | Horon-stage old-man dialogue and visibility |
 | `$81` | [subrosianShop](../../external/oracles-disasm/object_code/seasons/interactions/subrosianShop.s) | `$00, $04, $0a, $0c-$0d` | — | — | 0 | R | Market stock, trades and purchase scripts |
 | `$82` | [horonDog](../../external/oracles-disasm/object_code/seasons/interactions/horonDog.s) | — | — | — | 1 | R | Ball-spawned dog |
@@ -191,10 +191,10 @@
 | `$9d` | [impa](../../external/oracles-disasm/object_code/seasons/interactions/impa.s) | `$00-$01, $03-$05` | — | — | 1 | P | Opening `$00`, advice `$01`, Horon square `$02`, Maku visitor `$03`, deletion gates `$04` and panic `$05`; linked intro missing |
 | `$9e` | [samasaDesertGate](../../external/oracles-disasm/object_code/seasons/interactions/samasaDesertGate.s) | `$00` | — | — | 0 | M | — |
 | `$9f` | [exclamationMark](../../external/oracles-disasm/object_code/common/interactions/exclamationMark.s) | — | — | — | 2 | R | Opening, helper and companion-hover exclamation `$00` |
-| `$a0` | [floatingImage](../../external/oracles-disasm/object_code/common/interactions/floatingImage.s) | — | — | — | 1 | P | Music note `$01` and Sokra snore `$00` |
+| `$a0` | [floatingImage](../../external/oracles-disasm/object_code/common/interactions/floatingImage.s) | — | — | — | 1 | P | Music note `$01` and snore `$00` for Sokra and Talon |
 | `$a1` | [movingSidescrollPlatform](../../external/oracles-disasm/object_code/common/interactions/movingSidescrollPlatform.s) | `$00-$09, $0b-$0f, $13-$14` | — | — | 0 | R | All 17 placed side-view platforms |
 | `$a2` | [movingSidescrollConveyor](../../external/oracles-disasm/object_code/common/interactions/movingSidescrollConveyor.s) | `$00-$04` | — | — | 0 | M | — |
-| `$a3` | [disappearingSidescrollPlatform](../../external/oracles-disasm/object_code/seasons/interactions/disappearingSidescrollPlatform.s) | `$00-$02` | — | — | 0 | M | — |
+| `$a3` | [disappearingSidescrollPlatform](../../external/oracles-disasm/object_code/seasons/interactions/disappearingSidescrollPlatform.s) | `$00-$02` | — | — | 0 | R | Three starting phases in `$6:5d` |
 | `$a4` | [subrosianSmithy](../../external/oracles-disasm/object_code/seasons/interactions/subrosianSmithy.s) | `$00` | — | — | 0 | M | — |
 | `$a5` | [din](../../external/oracles-disasm/object_code/seasons/interactions/din.s) | `$08-$09` | `$02-$05, $07` | — | 3 | P | Camp discovery `$09`, finished-game talk `$08` and imprisoned Din `$06` |
 | `$a6` | [dinsCrystalFading](../../external/oracles-disasm/object_code/seasons/interactions/dinsCrystalFading.s) | — | — | — | 1 | M | — |
@@ -228,7 +228,7 @@
 | `$c2` | [mayorsHouseUnlinkedGirl](../../external/oracles-disasm/object_code/seasons/interactions/mayorsHouseUnlinkedGirl.s) | `$00` | — | — | 0 | R | Mayor-house dialogue, including finished-game text |
 | `$c3` | [zeldaKidnappedRoom](../../external/oracles-disasm/object_code/seasons/interactions/zeldaKidnappedRoom.s) | `$00` | — | — | 0 | R | Room `$0:$77` from Impa’s request through the Blue Joy Ring reward |
 | `$c4` | [zeldaVillagersRoom](../../external/oracles-disasm/object_code/seasons/interactions/zeldaVillagersRoom.s) | `$00` | — | — | 0 | R | Linked Horon square groups |
-| `$c5` | [d4HolesFloortrapRoom](../../external/oracles-disasm/object_code/seasons/interactions/d4HolesFloortrapRoom.s) | `$00` | — | — | 0 | M | — |
+| `$c5` | [d4HolesFloortrapRoom](../../external/oracles-disasm/object_code/seasons/interactions/d4HolesFloortrapRoom.s) | `$00` | — | — | 0 | R | Button, Slingshot chest and collapsing floor in `$4:73` |
 | `$c6` | [herosCaveSwordChest](../../external/oracles-disasm/object_code/seasons/interactions/herosCaveSwordChest.s) | `$00` | — | — | 0 | R | Unlinked Hero's Cave sword chest and return warp |
 | `$c7` | [createObjectAtEachTileindex](../../external/oracles-disasm/object_code/common/interactions/createObjectAtEachTileindex.s) | `$04, $08, $bc` | `$a0` | — | 0 | P | Permanent torch scanner `$08` and replenishing bomb bushes `$04` |
 | `$c8` | [boomerangSubrosian](../../external/oracles-disasm/object_code/seasons/interactions/boomerangSubrosian.s) | `$00` | — | — | 0 | R | Boomerang Subrosian dialogue and returning child `$c9` |
@@ -237,7 +237,7 @@
 | `$cb` | [linkedGameGhini](../../external/oracles-disasm/object_code/seasons/interactions/linkedGameGhini.s) | `$00, $03` | — | — | 1 | M | — |
 | `$cc` | [goldenCaveSubrosian](../../external/oracles-disasm/object_code/seasons/interactions/goldenCaveSubrosian.s) | `$00` | — | — | 0 | M | — |
 | `$cd` | [linkedMasterDiver](../../external/oracles-disasm/object_code/seasons/interactions/linkedMasterDiver.s) | `$00-$02` | — | — | 0 | P | House `$00` handles the secret, stairs and reward. Cave timer `$01` and fake Star Ore `$02` remain unsupported. |
-| `$ce` | [businessScrub](../../external/oracles-disasm/object_code/common/interactions/businessScrub.s) | `$00, $03, $06, $09-$0a` | — | — | 1 | P | Mt. Cucco shield merchant `$06` and dungeon bomb merchant `$09` |
+| `$ce` | [businessScrub](../../external/oracles-disasm/object_code/common/interactions/businessScrub.s) | `$00, $03, $06, $09-$0a` | — | — | 1 | P | Mt. Cucco shield merchant `$06`, dungeon bomb merchant `$09` and Ember Seed merchant `$0a` |
 | `$cf` | [cf](../../external/oracles-disasm/object_code/common/interactions/cf.s) | — | — | — | 1 | M | — |
 | `$d0` | [companionTutorial](../../external/oracles-disasm/object_code/common/interactions/companionTutorial.s) | `$00-$06` | — | — | 0 | P | Ricky’s hole and cliff tutorials `$00-$01`, Dimitri’s waterfall tutorial `$03` and Moosh’s stomp and floating tutorials `$05-$06`. Missing `$02` and `$04`. |
 | `$d1` | [gameCompleteDialog](../../external/oracles-disasm/object_code/common/interactions/gameCompleteDialog.s) | — | — | — | 1 | M | — |
@@ -257,7 +257,7 @@
 | `$df` | [nayruRalphCredits](../../external/oracles-disasm/object_code/common/interactions/nayruRalphCredits.s) | — | `$00-$01` | — | 0 | M | — |
 | `$e0` | [eraOrSeasonInfo](../../external/oracles-disasm/object_code/common/interactions/eraOrSeasonInfo.s) | — | — | — | 1 | P | Ordinary room-load banner; placed and other event sources incomplete |
 | `$e1` | [portalSpawner](../../external/oracles-disasm/object_code/seasons/interactions/portalSpawner.s) | `$00-$01` | — | — | 1 | P | Overworld, Subrosia and indoor portals `$00` |
-| `$e2` | [statueEyeball](../../external/oracles-disasm/object_code/common/interactions/statueEyeball.s) | `$00-$01, $03` | — | — | 1 | P | Gnarled Root and Poison Moth’s Lair entrance scanner `$01` and children `$02` |
+| `$e2` | [statueEyeball](../../external/oracles-disasm/object_code/common/interactions/statueEyeball.s) | `$00-$01, $03` | — | — | 1 | P | Gnarled Root, Poison Moth’s Lair and Dancing Dragon Dungeon entrance scanner `$01` and children `$02` |
 | `$e3` | [vire](../../external/oracles-disasm/object_code/seasons/interactions/vire.s) | — | — | — | 0 | R | Linked Pyramid Jewel chest encounter, dialogue and pickup handoff |
 | `$e4` | [linkedHerosCaveOldMan](../../external/oracles-disasm/object_code/seasons/interactions/linkedHerosCaveOldMan.s) | `$00` | — | — | 0 | M | — |
 | `$e5` | [ringHelpBook](../../external/oracles-disasm/object_code/common/interactions/ringHelpBook.s) | `$00-$01` | — | — | 0 | R | Ring help books, choices and repeat dialogue |
@@ -280,7 +280,7 @@
 | `0:15` | [M] `$dc:$0e/v$00` miscPuzzles |
 | `0:17` | [M] `$dc:$0e/v$00` miscPuzzles |
 | `0:1a` | [R] `$6b:$05/v$00` miscellaneous1<br>[R] `$d0:$06/v$00` companionTutorial |
-| `0:1d` | [M] `$22:$03/v$00` makuCutscenes<br>[R] `$1f:$0a/v$00` specialWarp |
+| `0:1d` | [R] `$22:$03/v$00` makuCutscenes<br>[R] `$1f:$0a/v$00` specialWarp |
 | `0:1e` | [R] `$e1:$00/v$00` portalSpawner |
 | `0:1f` | [R] `$b6:$00/v$00` gashaSpot<br>[R] `$8c:$01/v$00` flyingRooster |
 | `0:22` | [R] `$b6:$01/v$00` gashaSpot |
@@ -584,29 +584,29 @@
 | `4:54` | [R] `$12:$02/v$00` dungeonStuff |
 | `4:58` | [R] `$1e:$07/v$00` doorController<br>[R] `$20:$01/v$00` dungeonScript |
 | `4:5c` | [R] `$a1:$08/v$00` movingSidescrollPlatform<br>[R] `$a1:$09/v$00` movingSidescrollPlatform |
-| `4:5d` | [M] `$a3:$00/v$00` disappearingSidescrollPlatform<br>[M] `$a3:$00/v$00` disappearingSidescrollPlatform<br>[M] `$a3:$00/v$00` disappearingSidescrollPlatform<br>[M] `$a3:$00/v$00` disappearingSidescrollPlatform<br>[M] `$a3:$01/v$00` disappearingSidescrollPlatform<br>[M] `$a3:$01/v$00` disappearingSidescrollPlatform<br>[M] `$a3:$01/v$00` disappearingSidescrollPlatform<br>[M] `$a3:$01/v$00` disappearingSidescrollPlatform<br>[M] `$a3:$02/v$00` disappearingSidescrollPlatform<br>[M] `$a3:$02/v$00` disappearingSidescrollPlatform<br>[M] `$a3:$02/v$00` disappearingSidescrollPlatform<br>[M] `$a3:$02/v$00` disappearingSidescrollPlatform |
-| `4:5e` | [M] `$79:$05/v$00` movingPlatform |
-| `4:5f` | [M] `$20:$04/v$00` dungeonScript<br>[M] `$1e:$0b/v$00` doorController<br>[M] `$1e:$09/v$00` doorController |
-| `4:60` | [M] `$7f:$00/v$00` essence |
-| `4:61` | [M] `$20:$07/v$00` dungeonScript |
-| `4:63` | [M] `$ce:$0a/v$00` businessScrub |
-| `4:64` | [M] `$20:$02/v$00` dungeonScript<br>[M] `$c7:$08/v$00` createObjectAtEachTileindex |
-| `4:6a` | [M] `$1e:$08/v$00` doorController<br>[M] `$1e:$09/v$00` doorController<br>[M] `$1e:$0a/v$00` doorController<br>[M] `$20:$05/v$00` dungeonScript<br>[M] `$7e:$00/v$00` minibossPortal<br>[M] `$c7:$04/v$00` createObjectAtEachTileindex |
+| `4:5d` | [R] `$a3:$00/v$00` disappearingSidescrollPlatform<br>[R] `$a3:$00/v$00` disappearingSidescrollPlatform<br>[R] `$a3:$00/v$00` disappearingSidescrollPlatform<br>[R] `$a3:$00/v$00` disappearingSidescrollPlatform<br>[R] `$a3:$01/v$00` disappearingSidescrollPlatform<br>[R] `$a3:$01/v$00` disappearingSidescrollPlatform<br>[R] `$a3:$01/v$00` disappearingSidescrollPlatform<br>[R] `$a3:$01/v$00` disappearingSidescrollPlatform<br>[R] `$a3:$02/v$00` disappearingSidescrollPlatform<br>[R] `$a3:$02/v$00` disappearingSidescrollPlatform<br>[R] `$a3:$02/v$00` disappearingSidescrollPlatform<br>[R] `$a3:$02/v$00` disappearingSidescrollPlatform |
+| `4:5e` | [R] `$79:$05/v$00` movingPlatform |
+| `4:5f` | [R] `$20:$04/v$00` dungeonScript<br>[R] `$1e:$0b/v$00` doorController<br>[R] `$1e:$09/v$00` doorController |
+| `4:60` | [R] `$7f:$00/v$00` essence |
+| `4:61` | [R] `$20:$07/v$00` dungeonScript |
+| `4:63` | [R] `$ce:$0a/v$00` businessScrub |
+| `4:64` | [R] `$20:$02/v$00` dungeonScript<br>[R] `$c7:$08/v$00` createObjectAtEachTileindex |
+| `4:6a` | [R] `$1e:$08/v$00` doorController<br>[R] `$1e:$09/v$00` doorController<br>[R] `$1e:$0a/v$00` doorController<br>[R] `$20:$05/v$00` dungeonScript<br>[R] `$7e:$00/v$00` minibossPortal<br>[R] `$c7:$04/v$00` createObjectAtEachTileindex |
 | `4:6b` | [R] `$38:$00/v$00` miscNpcs |
-| `4:6c` | [M] `$20:$03/v$00` dungeonScript |
-| `4:6e` | [M] `$1e:$08/v$00` doorController |
-| `4:6f` | [M] `$78:$01/v$00` switchTileToggler |
-| `4:70` | [M] `$78:$02/v$00` switchTileToggler<br>[M] `$78:$04/v$00` switchTileToggler |
-| `4:73` | [M] `$c5:$00/v$00` d4HolesFloortrapRoom |
-| `4:75` | [M] `$12:$01/v$00` dungeonStuff |
-| `4:76` | [M] `$78:$08/v$00` switchTileToggler |
-| `4:78` | [M] `$20:$00/v$00` dungeonScript |
-| `4:79` | [M] `$1e:$0a/v$00` doorController |
-| `4:7b` | [M] `$20:$06/v$00` dungeonScript |
-| `4:7d` | [M] `$1e:$04/v$00` doorController |
-| `4:7e` | [M] `$78:$10/v$00` switchTileToggler |
-| `4:81` | [M] `$12:$00/v$00` dungeonStuff<br>[M] `$e2:$01/v$00` statueEyeball<br>[M] `$7e:$00/v$00` minibossPortal |
-| `4:83` | [M] `$13:$01/v$00` pushblockTrigger<br>[M] `$12:$02/v$00` dungeonStuff |
+| `4:6c` | [R] `$20:$03/v$00` dungeonScript |
+| `4:6e` | [R] `$1e:$08/v$00` doorController |
+| `4:6f` | [R] `$78:$01/v$00` switchTileToggler |
+| `4:70` | [R] `$78:$02/v$00` switchTileToggler<br>[R] `$78:$04/v$00` switchTileToggler |
+| `4:73` | [R] `$c5:$00/v$00` d4HolesFloortrapRoom |
+| `4:75` | [R] `$12:$01/v$00` dungeonStuff |
+| `4:76` | [R] `$78:$08/v$00` switchTileToggler |
+| `4:78` | [R] `$20:$00/v$00` dungeonScript |
+| `4:79` | [R] `$1e:$0a/v$00` doorController |
+| `4:7b` | [R] `$20:$06/v$00` dungeonScript |
+| `4:7d` | [R] `$1e:$04/v$00` doorController |
+| `4:7e` | [R] `$78:$10/v$00` switchTileToggler |
+| `4:81` | [R] `$12:$00/v$00` dungeonStuff<br>[R] `$e2:$01/v$00` statueEyeball<br>[R] `$7e:$00/v$00` minibossPortal |
+| `4:83` | [R] `$13:$01/v$00` pushblockTrigger<br>[R] `$12:$02/v$00` dungeonStuff |
 | `4:84` | [R] `$a1:$0b/v$00` movingSidescrollPlatform<br>[R] `$a1:$0c/v$00` movingSidescrollPlatform |
 | `4:87` | [M] `$a2:$00/v$00` movingSidescrollConveyor |
 | `4:88` | [M] `$7f:$00/v$00` essence |
@@ -778,7 +778,7 @@
 | `5:9d` | [M] `$b5:$00/v$00` finalDungeonEnergy<br>[M] `$e1:$01/v$00` portalSpawner |
 | `5:b2` | [R] `$6b:$0a/v$00` miscellaneous1 |
 | `5:b3` | [M] `$d5:$01/v$00` greatFairy |
-| `5:b6` | [M] `$45:$00/v$00` talon |
+| `5:b6` | [R] `$45:$00/v$00` talon |
 | `5:bb` | [R] `$79:$05/v$00` movingPlatform<br>[R] `$6b:$0d/v$00` miscellaneous1 |
 | `5:bc` | [R] `$1f:$05/v$00` specialWarp<br>[R] `$6b:$0e/v$00` miscellaneous1 |
 | `5:bd` | [R] `$1f:$06/v$00` specialWarp<br>[R] `$8d:$00/v$00` sunkenCityNpcs<br>[R] `$8d:$01/v$00` sunkenCityNpcs<br>[R] `$8d:$02/v$00` sunkenCityNpcs<br>[R] `$8d:$03/v$00` sunkenCityNpcs |
@@ -838,11 +838,13 @@
 
 | Scope | Verification status |
 | --- | --- |
+| Cave Talon `$45:$00` in `$5:$b6` | `ValidateSeasonsTalonRom` stages cave entry, inventory, textbox dismissal, choices and a full interaction pool. It walks Link to Talon and presses A. Both host schedules compare the missing-item hint, refusal, retry, trade, display removal, snore movement, sprite pixels, wake sound request, room flags, departure, control release and re-entry against Seasons. |
+| Remote Maku `$22:$03` in `$0:$1d` | `ValidateSeasonsDancingDragonMakuRom` stages spring floor, Essence masks, linked status, audio channel state and textbox closure. It compares growth, room bit `$40`, map text, leaves, sparkles, sound requests, HUD fade, dialogue timing, control release and re-entry against Seasons. Mask `$17` updates growth without advice. Masks `$0f/$1f` select `TX_170b/1710` or linked `TX_1726/172b`. `ValidateSharedWarpData` checks destination resolution against both ROMs, including Seasons group `$2` growth offsets. The fourth Essence pickup and exit are outside this comparison. |
 | Green Joy Ring cave `$5:$bb` and moving platforms in `$5:$0e` | `ValidateSeasonsGreenJoyRingRom` stages Link at the entrance and removes the Keese after allocation. It compares both rides, the one-shot button, ring drop, pickup, sprite pixels, sound requests, control release and re-entry with the Seasons ROM. A full interaction pool tests the producer’s retry. The three platforms in `$5:$0e` exercise the other two non-dungeon scripts. |
 | Mature Gasha spots `$b6:$03` in Ages `$0:$7b` and `$b6:$0f` in Seasons `$0:$c8` | `ValidateSharedGashaNutRom` stages 40 kills and a full part pool, then frees slot 7. Both ROMs check `$17:$01` allocation and retry timing, nut pixels, a staged punch, invulnerable and vulnerable sword swings, and the spot’s movement and control locks through `TX_3501`. |
 | Spring Banana `$6b:$21` in `$0:$0f` | `ValidateSeasonsBananaTreeRom` stages seasons, approaches, sword equipment, full pools and textbox closure. It compares northward entry from `$0:$1f`, fruit pixels, sword contact, pickup, sound requests, release and re-entry. `ValidateSharedGashaTreePartRom` uses a staged `$17:$00` part and Gasha Seed in both ROMs to compare rejected hits and the uncaught bounce. |
 | `$0:$0c` and `$0:$1f` | `ValidateSeasonsFlyingRoosterRom` stages the Bracelet and approach positions. It compares pickup, A/B flaps, sprite pixels, sound requests, success, failure, return and full interaction slots against Seasons. Repeated A/B presses keep the lift active. Staged grab loss retains both locks. Native item cancellation unlocks the menu on the next interaction update and a successful retry unlocks transitions at takeoff. The port scrolls into `$0:$1c` while the ROM stages the destination and scroll phases for the fall helper. `ValidateScriptedFallRom` compares the fall and landing on staged floors in both games. |
-| `$0:$1d`, `$0:$3d`, `$0:$4d`, `$4:$f4` and `$4:$f5` | `ValidateSeasonsUnderwaterPassagesRom` stages Flippers and water positions, then compares dive input, slot deletion, all five warp bytes, the fade and swimming in group `$7`. At `$7:$e1` it compares the upward exit timing and checks that the port reloads `$0:$4d` with the entrance armed. The unbound `$22:$03` in `$1d` shifts the port’s dive slot. Destination enemies `$2c` remain unbound. |
+| `$0:$1d`, `$0:$3d`, `$0:$4d`, `$4:$f4` and `$4:$f5` | `ValidateSeasonsUnderwaterPassagesRom` stages Flippers and water positions, then compares dive input, slot deletion, all five warp bytes, the fade and swimming in group `$7`. In `$1d`, Maku retires without an Essence and the dive warp stays at `$d340`. At `$7:$e1` it compares the upward exit timing and checks that the port reloads `$0:$4d` with the entrance armed. Destination enemies `$2c` remain unbound. |
 | `$0:$1a` | `ValidateSeasonsDragonKeyRom` stages Link north of the pits, full slots, collection flags and textbox closure. It compares key allocation, pixels, pickup, both sound requests and control release against Seasons. `ValidateSeasonsMooshFloatTutorialRom` stages mounted Ricky and Moosh and compares `TX_2218` glyphs and voice, completion at Y `$49` and repeat entry. `ValidateSharedMooshShadowRom` compares Moosh’s alternating shadow, ground position, pixels and landing in both ROMs. Seasons uses a northward flight over the pits onto the uncollected key and checks that the key stays behind both sprites. Ages uses a cleared floor. |
 | `$0:$2a` and `$0:$c2` | `ValidateSeasonsMooshStompTutorialRom` stages mounted Moosh and compares marker deletion, `TX_2217` glyphs and voice, charged stomp completion and repeat entry against the ROM. It checks refusal on foot and with mounted Ricky in `$2a`. The unbound `$d0:$02` shifts the port’s marker slot in `$c2`. |
 | `$0:$2e` and `$0:$5a` | `ValidateWaterfallWarpsRom` stages mounted Dimitri and compares all three entrances, fades, cave exits and the forced scroll to `$0:$3e`. It checks on-foot refusal against both ROMs and stages a waterfall tile in Ages for the forced scroll. |
@@ -868,4 +870,9 @@
 | Moving side-view platforms `$a1` | `ValidateSeasonsSidePlatformsRom` stages room entry and Link’s starting position. It compares both platforms in `$7:$e2` against the ROM through turns and re-entry, including rider movement and sprite pixels. It checks movement, waits and pixels in the full `$7:$e3` object stream and isolates platform rows in `$6:$5c/$84/$a9` and `$7:$5c`. `ValidateSeasonsPoisonMothRooms` checks placement counts in `$6:$3a-$3d`. |
 | Static Gasha Seed `$6b:$19` | `ValidateSeasonsStaticGashaRom` stages entry to `$7:$e3`, walks left from the lower ladder area and stages textbox closure. It compares slot order, seed pixels, collection, the item flag, TX_004b, sound and control release against Seasons. It checks full slots, collected flags, re-entry and placement at the five other room roots. |
 | Small volcano `$51` | `ValidateSeasonsSmallVolcanoRom` stages entry at all eight placements and checks the first launch with the full `$1:$42` room active. It isolates the volcano on re-entry and in `$1:$34` to compare shake timing, rumble, RNG, rock slots, launch pixels, movement, collision sizes, damage and deletion against Seasons. `$1:$30` covers a full part pool. `ValidateVolcanoTokayInteractionAdmissionRom` compares the Ages `$b2` child through falling rock targeting. |
+| Dancing Dragon Dungeon rooms and puzzles | `ValidateSeasonsDancingDragonRooms` stages all 40 rooms and checks four updates. The entrance, keys, pots, hallway and Slingshot scenarios stage prerequisites and Link positions. `ValidateSeasonsDancingDragonStairsRom` compares the hidden stair script after staged enemy clearance. `ValidateSeasonsDancingDragonSlingshotRom` compares the first six updates of an Ember Seed shot. `ValidateSeasonsDancingDragonSlingshotPixelsRom` fires both Slingshot levels in all four directions in `$0:1d` and compares visibility, offsets, transparency and weapon colors against Seasons through removal. `ValidateBusinessScrubSalesRom` checks the 20-rupee Ember Seed sale at `$4:63` and compares shared sales against both ROMs. |
+| Side-view scroll between `$6:5c` and `$6:5d` | `ValidateSeasonsDancingDragonScrollRom` stages two camera heights and walks across both ways. It compares each update with Seasons, checks the ledge pixels at mid-scroll, verifies platform offsets for both rooms and checks Link on the first normal update. `ValidateScrollTimingRom` covers the shared camera reset in all four directions against Ages. |
+| Miniboss room lighting in `$4:6a` | `ValidateSharedDarkRoomScrollRom` stages Agunima’s defeat to open the east shutter and walks in from `$4:6b` and back, including a return with one torch lit by an Ember Seed. It compares scroll phases, palette timing and floor pixels on both sides of the doorway with the Seasons fade sequence. Ages `$5:aa` to `$5:a8` and back covers the same checks and Ghini initialization. |
+| Rolling spikes in `$4:80` | `ValidateSeasonsDancingDragonRollingSpikesRom` stages Link near the exits of `$4:82` and `$4:7c` and walks into `$4:80` with outgoing actors present. It compares all five segments’ visibility, animation IDs and positions against Seasons through the scroll and four normal updates. It also checks the hidden controllers, sprite pixels and incoming draw offsets. `ValidateSharedEnemyScrollOrderRom` covers enemy initialization in both games. |
+| Dancing Dragon Dungeon encounters and return | `ValidateSeasonsDancingDragonBossSlotsRom` compares slot allocation for five updates. `ValidateSeasonsDancingDragonRewardsRom` stages enemy clearance and compares portal and heart scripts with Seasons. The miniboss and boss scenarios enter through adjacent rooms, stage inventory and attack positions, and use gameplay input for the fights. The boss route continues through Soothing Rain and the exit to Maku. `ValidateSeasonsDancingDragonReturn` covers both linked states. Continuous traversal and exact combat timing remain unverified. |
 | Exhaustive clean US ROM comparison | Unverified |

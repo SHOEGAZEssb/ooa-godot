@@ -126,11 +126,11 @@ public partial class Player
 			}
 			QueueRedraw();
 		}
-		if (IsUsingSeedSatchel && !Started(TreasureId.SeedSatchel, IsUsingSeedSatchel))
+		if (_seedParentId != 0 && !Started(_seedParentId, true))
 		{
 			_seedSatchelFrameAccumulator += delta * FixedUpdateClock.UpdatesPerSecond;
 			while (_seedSatchelFrameAccumulator + 0.000001 >= 1.0 &&
-				IsUsingSeedSatchel)
+				_seedParentId != 0)
 			{
 				_seedSatchelFrameAccumulator -= 1.0;
 				AdvanceSeedSatchelFrame();
@@ -210,7 +210,7 @@ public partial class Player
 	{
 		slots.Clear();
 		if (IsUsingRodOfSeasons) slots[0] = new(_inventory.RuntimeState.ReadWramByte(0xd200), TreasureId.RodOfSeasons);
-		if (IsUsingSeedSatchel) slots[_seedSatchelParentSlot - 2] = new(1, TreasureId.SeedSatchel);
+		if (_seedParentId != 0) slots[_seedSatchelParentSlot - 2] = new((byte)_parentItemUsage.Item(_seedParentId).Enabled, (byte)_seedParentId);
 		if (IsUsingBoomerang) slots[_world.BoomerangParentSlot - 2] = new(1, TreasureId.Boomerang);
 		if (_world.BombchuParentAllocated) slots[_world.BombchuParentSlot - 2] = new(1, TreasureId.Bombchus);
 		for (int index = 0; index < _capeParents.Length; index++)

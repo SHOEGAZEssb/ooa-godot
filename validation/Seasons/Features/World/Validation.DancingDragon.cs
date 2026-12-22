@@ -1,0 +1,742 @@
+namespace Oracles;
+
+public sealed partial class ValidationRoot
+{
+    private void ValidateSeasonsDancingDragonReturn()
+    {
+        foreach (bool linked in new[] { false, true })
+        {
+            var root = StartSeasonsAfterImpa(false);
+            try
+            {
+                var s = root._seasonsGameplay!;
+                var app = new ApplicationValidationFixture(root);
+                for (int i = 0; i < 3; i++) s.Inventory.GiveTreasure(TreasureId.Essence, i);
+                s.Save.SetLinkedGame(linked);
+                s.Memory.SetField("wIsLinkedGame", (byte)(linked ? 1 : 0));
+                s.DebugTravel(4, 0x60);
+                s.Link.WarpTo(new(120, 88));
+                for (int i = 0; i < 200 && !s.Dialogue.IsOpen; i++) app.Step(1, Vector2.Up);
+                FailIf(!s.Dialogue.IsOpen || s.Dialogue.SourceTextId != 0x0011 ||
+                    !s.Save.HasRoomFlag(4, 0x60, 0x20) || s.Inventory.Essences != 0x0f,
+                    $"Soothing Rain expected TX_0011 and mask $0f, got {s.Dialogue.SourceTextId:x4} and {s.Inventory.Essences:x2}.");
+                s.Dialogue.Close();
+                for (int i = 0; i < 1500 && !s.Dialogue.IsOpen; i++) app.Step(1, Vector2.Zero);
+                int advice = linked ? 0x1726 : 0x170b;
+                FailIf(s.Rooms.ActiveGroup != 0 || s.RoomId != 0x1d || !s.Dialogue.IsOpen ||
+                    s.Dialogue.SourceTextId != advice || !s.Save.HasRoomFlag(0, 0x1d, 0x40),
+                    $"Expected $0:1d and TX_{advice:x4}, got {s.Rooms.ActiveGroup}:{s.RoomId:x2} and TX_{s.Dialogue.SourceTextId:x4}.");
+                s.Dialogue.Close();
+                app.Step(180, Vector2.Zero);
+                FailIf(s.DisabledObjects != 0 || s.Hud.StatusBarHidden || s.Fading, "D4 Maku must release controls and HUD.");
+                s.DebugTravel(4, 0x60);
+                app.Step(4, Vector2.Zero);
+                FailIf(s.Entities.Entities<DungeonEssence>().Any(e => e.Visible), "Soothing Rain returned after collection.");
+            }
+            finally { root.Free(); }
+        }
+    }
+
+    private void ValidateSeasonsDancingDragonKeys()
+    {
+        var root = StartSeasonsAfterImpa(false);
+        try
+        {
+            var s = root._seasonsGameplay!;
+            var app = new ApplicationValidationFixture(root);
+            s.Inventory.GiveTreasure(TreasureId.Flippers, 0);
+            s.DebugTravel(4, 0x6c);
+            s.Link.WarpTo(new(0x88, 0x58));
+            app.Step(12, Vector2.Zero);
+            FailIf(!s.Link.TopDownSwimming || s.Inventory.HasDungeonBossKey(4) ||
+                s.Entities.Entities<GroundTreasurePickup>().Single().Visible, "D4 Boss Key must stay submerged.");
+            app.Step(1, Vector2.Zero, MenuRomActions(2));
+            FailIf(!s.Inventory.HasDungeonBossKey(4) || s.Inventory.HasDungeonBossKey(3) ||
+                !s.Save.HasRoomFlag(4, 0x6c, 0x20) || !s.Dialogue.IsOpen,
+                $"Expected D4 Boss Key on dive, got Link {s.Link.Position}, diving={s.Link.TopDownDiving}, flags={s.Save.GetRoomFlags(4,0x6c):x2}.");
+            s.Dialogue.Close();
+            app.Step(30, Vector2.Zero);
+            s.DebugTravel(4, 0x6c);
+            app.Step(4, Vector2.Zero);
+            FailIf(s.Entities.Entities<GroundTreasurePickup>().Any(), "D4 Boss Key respawned.");
+        }
+        finally { root.Free(); }
+    }
+
+    private void ValidateSeasonsDancingDragonEntrance()
+    {
+        var root = StartSeasonsAfterImpa(false);
+        try
+        {
+            var s = root._seasonsGameplay!;
+            var app = new ApplicationValidationFixture(root);
+            s.Inventory.GiveTreasure(TreasureId.Flippers, 0);
+            s.Save.SetRoomFlag(0, 0x1d, 0x80);
+            s.Memory.SetField("wRoomStateModifier", 1);
+            s.LoadRoom(0x1d, 1);
+            s.Link.WarpTo(new(0x38, 0x48));
+            for (int i = 0; i < 300 && !s.Dialogue.IsOpen; i++) app.Step(1, Vector2.Up);
+            FailIf(s.Rooms.ActiveGroup != 4 || s.RoomId != 0x81 || s.Rooms.CurrentDungeonIndex != 4 ||
+                !s.Dialogue.IsOpen || s.Dialogue.SourceTextId != 0x0204,
+                $"D4 expected $4:81 TX_0204, got {s.Rooms.ActiveGroup}:{s.RoomId:x2}, Link {s.Link.Position} TX_{s.Dialogue.SourceTextId:x4}.");
+        }
+        finally { root.Free(); }
+    }
+
+    private void ValidateSeasonsDancingDragonSlingshot()
+    {
+        var root = StartSeasonsAfterImpa(false);
+        try
+        {
+            var s = root._seasonsGameplay!;
+            var app = new ApplicationValidationFixture(root);
+            s.DebugTravel(4, 0x73);
+            s.Memory.SetField("wDisabledObjects", 4);
+            s.Link.WarpTo(new(0xa8, 0x58));
+            app.Step(6, Vector2.Zero);
+            FailIf(s.Room.Layout[0x2c] != 0xf1, $"$4:73 button did not create chest, Link {s.Link.Position}, triggers {s.Entities.ActiveTriggers}.");
+            s.Link.WarpTo(new(0xc8, 0x38));
+            app.Step(16, Vector2.Up);
+            app.Step(2, Vector2.Zero);
+            FailIf(!s.Link.FacesTileWallForInteraction, $"No upward wall at {s.Link.Position}, facing {s.Link.FacingVector}.");
+            app.Step(1, Vector2.Zero, ["attack"], ["attack"]);
+            app.Step(45, Vector2.Zero);
+            FailIf(s.Inventory.SlingshotLevel != 1 || !s.Save.HasRoomFlag(4, 0x73, 0x20),
+                $"$4:73 chest did not grant Slingshot, tile {s.Room.Layout[0x2c]:x2}, level {s.Inventory.SlingshotLevel}, Link {s.Link.Position}, TX_{s.Dialogue.SourceTextId:x4}.");
+            s.Dialogue.Close();
+            app.Step(30, Vector2.Zero);
+            s.Inventory.GiveTreasure(TreasureId.SeedSatchel, 1);
+            s.Inventory.GiveTreasure(TreasureId.EmberSeeds, 0x10);
+            s.Inventory.EquipA(TreasureId.Slingshot);
+            s.Inventory.SelectSlingshotSeeds(0);
+            s.DebugTravel(4, 0x61);
+            s.Memory.SetField("wDisabledObjects", 4);
+            s.Link.WarpTo(new(0xc8, 0x58));
+            s.Link.Face(Vector2I.Up);
+            app.Step(70, Vector2.Zero);
+            int before = s.Inventory.EmberSeeds;
+            app.Step(1, Vector2.Zero, ["attack"], ["attack"]);
+            FailIf(!s.Link.IsUsingSlingshot || s.Inventory.EmberSeeds == before, $"ITEM $13 did not fire at {s.Link.Position}.");
+            var trajectory = new List<string>();
+            for (int tick = 0; tick < 25; tick++)
+            {
+                app.Step(1, Vector2.Zero);
+                foreach (var seed in s.Entities.Entities<EmberSeedEffect>()) trajectory.Add($"{seed.Position}/{seed.NativeAngle}");
+            }
+            FailIf(s.Room.Layout[0x3c] != 9 || s.Room.Layout[0x7c] != 8 || s.Save.HasRoomFlag(4, 0x61, 0x80),
+                $"One torch cannot open the bridge. Link {s.Link.Position}, screen {s.Entities.ToScreen(s.Link.Position)}, path {string.Join(" ",trajectory)}. Tiles {s.Room.Layout[0x3c]:x2}/{s.Room.Layout[0x7c]:x2}.");
+            s.Link.Face(Vector2I.Down);
+            app.Step(1, Vector2.Zero, ["attack"], ["attack"]);
+            app.Step(100, Vector2.Zero);
+            FailIf(!s.Save.HasRoomFlag(4, 0x61, 0x80) || s.Room.Layout[0x59..0x5c].Any(tile => tile != 0x6d),
+                $"$4:61 expected completed bridge, torch {s.Room.Layout[0x7c]:x2}, flags {s.Save.GetRoomFlags(4,0x61):x2}.");
+            s.DebugTravel(4, 0x61);
+            FailIf(s.Room.Layout[0x59..0x5c].Any(tile => tile != 0x6d), "$4:61 bridge missing on re-entry.");
+        }
+        finally { root.Free(); }
+    }
+
+    private void ValidateSeasonsDancingDragonRewardsRom() => CheckSeasonsDungeonRewardsRom(4, 0x6a, 0x5f);
+
+    private void ValidateSeasonsDancingDragonBoss()
+    {
+        var root = StartSeasonsAfterImpa(false);
+        try
+        {
+            var s = root._seasonsGameplay!;
+            var app = new ApplicationValidationFixture(root);
+            s.Inventory.GiveTreasure(TreasureId.SeedSatchel, 1);
+            s.Inventory.GiveTreasure(TreasureId.Slingshot, 1);
+            s.Inventory.EquipA(TreasureId.Slingshot);
+            s.Inventory.SelectSlingshotSeeds(0);
+            for (int i = 0; i < 3; i++) s.Inventory.GiveTreasure(TreasureId.Essence, i);
+            s.Inventory.GrantDungeonBossKey(4);
+            s.DebugTravel(4, 0x5e);
+            s.Link.WarpTo(new(216, 40));
+            for (int tick = 0; tick < 160 && s.RoomId == 0x5e; tick++) app.Step(1, Vector2.Right);
+            FailIf(s.RoomId != 0x5f, $"Boss door blocked Link at {s.Link.Position}, door {s.Room.Layout[0x2e]:x2}.");
+            for (int tick = 0; tick < 180 && s.Scrolling; tick++) app.Step(1, Vector2.Right);
+            app.Step(24, Vector2.Right);
+            s.Link.WarpTo(new(120, 88));
+            var eye = s.Entities.Entities<GohmaCharacter>().Single(e => e.SubId == GohmaCharacter.Eye);
+            int shots = 0;
+            for (int tick = 0; tick < 8000 && eye.Health > 0; tick++)
+            {
+                s.Inventory.RefillHealth();
+                if (eye.ZHigh == 0 && eye.Visible && !s.Link.IsUsingSlingshot &&
+                    eye.Position.Y <= 116 && eye.InvincibilityCounter == 0 && eye.AnimationIndex is >= 5 and <= 8)
+                {
+                    s.Link.WarpTo(eye.Position.Floor() + new Vector2(5, 28));
+                    s.Link.Face(Vector2I.Up);
+                    s.Inventory.GiveTreasure(TreasureId.EmberSeeds, 0x10);
+                    app.Step(1, Vector2.Zero, ["attack"], ["attack"]);
+                    shots++;
+                    app.Step(12, Vector2.Zero);
+                    if (!s.Link.CutsceneControlled) s.Link.WarpTo(new(120, 144));
+                }
+                else app.Step(1, Vector2.Zero);
+            }
+            FailIf(shots == 0 || eye.Health != 0,
+                $"Gohma HP {eye.Health} after {shots} shots, at {eye.Position}, z {eye.ZHigh}, anim {eye.AnimationIndex}/{eye.AnimationParameter:x2}, Link {s.Link.Position}, grabbed {s.Link.CutsceneControlled}, parent {s.Link.IsUsingSlingshot}, TX_{s.Dialogue.SourceTextId:x4}, disabled {s.DisabledObjects:x2}.");
+            s.Link.WarpTo(new(64, 88));
+            app.Step(420, Vector2.Zero);
+            FailIf(s.Entities.RoomEnemyCount != 0 || !s.Save.HasRoomFlag(4, 0x5f, OracleSaveData.RoomFlag80) ||
+                s.Entities.Entities<GroundTreasurePickup>().Count != 1,
+                $"Gohma did not leave one heart. Count {s.Entities.RoomEnemyCount}, flags {s.Save.GetRoomFlags(4,0x5f):x2}.");
+            s.Link.WarpTo(new(120, 100));
+            app.Step(16, Vector2.Up);
+            FailIf(!s.Save.HasRoomFlag(4, 0x5f, OracleSaveData.RoomFlagItem), "D4 heart was not collected.");
+            if (s.Dialogue.IsOpen) s.Dialogue.Close();
+            app.Step(120, Vector2.Zero);
+            s.Link.WarpTo(new(216, 136));
+            for (int tick = 0; tick < 240 && s.RoomId == 0x5f; tick++) app.Step(1, Vector2.Right);
+            FailIf(s.RoomId != 0x60, $"Gohma's east shutter stayed closed, tile {s.Room.Layout[0x8e]:x2}, Link {s.Link.Position}.");
+            for (int tick = 0; tick < 180 && s.Scrolling; tick++) app.Step(1, Vector2.Right);
+            for (int tick = 0; tick < 150 && s.Link.Position.X < 120; tick++) app.Step(1, Vector2.Right);
+            for (int tick = 0; tick < 180 && !s.Dialogue.IsOpen; tick++) app.Step(1, Vector2.Up);
+            FailIf(s.Dialogue.SourceTextId != 0x0011 || s.Inventory.Essences != 0x0f,
+                $"Expected Soothing Rain after Gohma. Link {s.Link.Position}, TX_{s.Dialogue.SourceTextId:x4}.");
+            s.Dialogue.Close();
+            for (int tick = 0; tick < 1500 && !s.Dialogue.IsOpen; tick++) app.Step(1, Vector2.Zero);
+            FailIf(s.Rooms.ActiveGroup != 0 || s.RoomId != 0x1d || s.Dialogue.SourceTextId != 0x170b,
+                $"Gohma route failed to return to Maku, room {s.Rooms.ActiveGroup}:{s.RoomId:x2}.");
+        }
+        finally { root.Free(); }
+    }
+
+    private void ValidateSeasonsDancingDragonMiniboss()
+    {
+        var root = StartSeasonsAfterImpa(false);
+        try
+        {
+            var s = root._seasonsGameplay!;
+            var app = new ApplicationValidationFixture(root);
+            s.Inventory.GiveTreasure(TreasureId.Sword, 1);
+            s.Inventory.GiveTreasure(TreasureId.SeedSatchel, 1);
+            s.Inventory.GiveTreasure(TreasureId.EmberSeeds, 0x20);
+            s.Inventory.EquipA(TreasureId.SeedSatchel);
+            s.DebugTravel(4, 0x6b);
+            s.Link.WarpTo(new(24, 88));
+            for (int tick = 0; tick < 160 && s.RoomId == 0x6b; tick++) app.Step(1, Vector2.Left);
+            FailIf(s.RoomId != 0x6a, $"East entry blocked at {s.Link.Position}, door {s.Room.Layout[0x50]:x2}.");
+            for (int tick = 0; tick < 180 && s.Scrolling; tick++) app.Step(1, Vector2.Left);
+            app.Step(24, Vector2.Left);
+            for (int tick = 0; tick < 180 && !s.Dialogue.IsOpen; tick++) app.Step(1, Vector2.Zero);
+            FailIf(s.Dialogue.SourceTextId != 0x2f02, $"Expected Agunima introduction, Link {s.Link.Position}, signal {s.Entities.BossEntrySignal:x2}, got TX_{s.Dialogue.SourceTextId:x4}.");
+            s.Dialogue.Close();
+            var boss = s.Entities.Entities<AgunimaCharacter>().Single(c => c.Controller);
+            for (int tick = 0; tick < 600 && !s.Entities.Entities<AgunimaProjectileRoomEntity>().Any(); tick++)
+                app.Step(1, Vector2.Zero);
+            FailIf(!s.Entities.Entities<AgunimaProjectileRoomEntity>().Any() ||
+                s.Entities.Entities<AgunimaCharacter>().Any(c => c.Vulnerable), "Expected three invulnerable casters in darkness.");
+            var torches = s.Entities.Entities<LightableTorchRoomEntity>().ToArray();
+            FailIf(torches.Length != 2, $"Expected two timed torches, got {torches.Length}.");
+            int hits = 0;
+            for (int tick = 0; tick < 6500 && boss.Health > 0; tick++)
+            {
+                s.Inventory.RefillHealth();
+                var torch = torches.FirstOrDefault(t => s.Room.Layout[t.PackedPosition] == 8);
+                var real = s.Entities.Entities<AgunimaCharacter>().FirstOrDefault(c => c.Vulnerable && c.CollisionEnabled);
+                if (torch != null)
+                {
+                    s.Inventory.EquipA(TreasureId.SeedSatchel);
+                    s.Inventory.GiveTreasure(TreasureId.EmberSeeds, 0x10);
+                    s.Link.WarpTo(torch.Position + Vector2.Down * 16);
+                    s.Link.Face(Vector2I.Up);
+                }
+                else if (real != null)
+                {
+                    s.Inventory.EquipA(TreasureId.Sword);
+                    s.Link.WarpTo(real.Position.Floor() + Vector2.Down * 17);
+                    s.Link.Face(Vector2I.Up);
+                    hits++;
+                }
+                else { app.Step(1, Vector2.Zero); continue; }
+                app.Step(2, Vector2.Zero);
+                app.Step(1, Vector2.Zero, ["attack"], ["attack"]);
+                app.Step(34, Vector2.Zero);
+                tick += 36;
+            }
+            FailIf(boss.Health != 0, $"Agunima HP {boss.Health}, {hits} swings, torches {string.Join(",",torches.Select(t => $"{t.PackedPosition:x2}={s.Room.Layout[t.PackedPosition]:x2}"))}.");
+            s.Link.WarpTo(new(64, 88));
+            app.Step(420, Vector2.Zero);
+            FailIf(!s.Save.HasRoomFlag(4, 0x6a, OracleSaveData.RoomFlag80) ||
+                s.Entities.Entities<MinibossPortal>().Count != 1, "Agunima defeat did not open the portal.");
+        }
+        finally { root.Free(); }
+    }
+
+    private void ValidateSeasonsDancingDragonSlingshotRom()
+    {
+        const int item = 0xd700;
+        var root = StartSeasonsAfterImpa(false);
+        try
+        {
+            var s = root._seasonsGameplay!;
+            var app = new ApplicationValidationFixture(root);
+            s.Inventory.GiveTreasure(TreasureId.SeedSatchel, 1);
+            s.Inventory.GiveTreasure(TreasureId.Slingshot, 1);
+            s.Inventory.GiveTreasure(TreasureId.EmberSeeds, 0x10);
+            s.Inventory.EquipA(TreasureId.Slingshot);
+            s.Inventory.SelectSlingshotSeeds(0);
+            s.DebugTravel(4, 0x61);
+            s.Memory.SetField("wDisabledObjects", 4);
+            s.Link.WarpTo(new(200, 88));
+            s.Link.Face(Vector2I.Up);
+            app.Step(70, Vector2.Zero);
+            var native = new BraceletRom(s.Room, s.Link.PrecisePosition, 0, s.Inventory.ActiveRing, game: OracleGame.Seasons);
+            native.LoadSave(s.Save);
+            native.LoadDungeon(4);
+            native.InitializeWalkingAnimation();
+            native[0xd009] = 0xff;
+            native[0xcc49] = 4;
+            native[0xcc4c] = 0x61;
+            native[0xcd00] = 1;
+            var camera = -s.Entities.ToScreen(Vector2.Zero);
+            native[0xffaa] = (byte)camera.X;
+            native[0xffa8] = (byte)camera.Y;
+            for (int tick = 1; tick <= 6; tick++)
+            {
+                native.UpdateLinkItems(tick, tick == 1 ? 1 : 0, interactions: true);
+                if (tick == 1) app.Step(1, Vector2.Zero, ["attack"], ["attack"]);
+                else app.Step(1, Vector2.Zero);
+                var shot = s.Entities.Entities<EmberSeedEffect>().Single();
+                Vector2 nativePosition = new(native.Word(item + 12) / 256f, native.Word(item + 10) / 256f);
+                FailIf(native[item + 1] != shot.SeedItem || shot.PrecisePosition != nativePosition ||
+                    native[item + 9] != shot.NativeAngle || native[item + 15] != (byte)shot.CollisionZ,
+                    $"ITEM $13 tick {tick}, child {shot.SeedItem:x2}/{native[item + 1]:x2} pos {shot.PrecisePosition}/{nativePosition}, " +
+                    $"angle {shot.NativeAngle}/{native[item + 9]}, z {shot.CollisionZ}/{(sbyte)native[item + 15]}.");
+            }
+        }
+        finally { root.Free(); }
+    }
+
+    private void ValidateSeasonsDancingDragonPots()
+    {
+        var root = StartSeasonsAfterImpa(false);
+        try
+        {
+            var s = root._seasonsGameplay!;
+            var app = new ApplicationValidationFixture(root);
+            s.Inventory.GiveTreasure(TreasureId.Bracelet, 1);
+            s.Inventory.EquipA(TreasureId.Bracelet);
+            s.DebugTravel(4, 0x7b);
+            static Vector2 Center(int packed) => new((packed & 15) * 16 + 8, (packed & 0xf0) + 8);
+            // remove two pots, leaving seven weights and Link for the eighth button.
+            foreach (int pot in new[] { 0x56, 0x57 })
+            {
+                s.Link.WarpTo(Center(pot) + Vector2.Left * 16);
+                app.Step(12, Vector2.Right);
+                app.Step(1, Vector2.Zero, ["attack"], ["attack"]);
+                app.Step(11, Vector2.Left, ["attack"]);
+                app.Step(20, Vector2.Zero);
+                FailIf(!s.Link.IsCarryingObject || s.Room.Layout[pot] == 0x10,
+                    $"Expected Bracelet to lift pot ${pot:x2} at {s.Link.Position}.");
+                app.Step(1, Vector2.Left, ["attack"], ["attack"]);
+                app.Step(60, Vector2.Zero);
+            }
+            void Push(int from, int to)
+            {
+                int step = Math.Sign(to - from) * ((from & 15) == (to & 15) ? 16 : 1);
+                for (int tile = from; tile != to; tile += step)
+                {
+                    Vector2 direction = (Center(tile + step) - Center(tile)) / 16;
+                    s.Link.WarpTo(Center(tile) - direction * 16);
+                    app.Step(4, Vector2.Zero);
+                    app.Step(32, direction);
+                    app.Step(42, Vector2.Zero);
+                    FailIf(s.Room.Layout[tile + step] != 0x10,
+                        $"Pot ${tile:x2} did not reach ${tile + step:x2}. Link {s.Link.Position}, tile {s.Room.Layout[tile + step]:x2}.");
+                }
+            }
+            Push(0x58, 0x5c);
+            Push(0x46, 0x26);
+            Push(0x26, 0x22);
+            Push(0x48, 0x28);
+            Push(0x28, 0x2c);
+            Push(0x47, 0x27);
+            Push(0x66, 0x86);
+            Push(0x86, 0x82);
+            Push(0x68, 0x88);
+            Push(0x88, 0x8c);
+            Push(0x67, 0x87);
+            FailIf(s.Entities.ActiveTriggers != 0xf7 || s.Entities.Entities<GroundTreasurePickup>().Any(),
+                $"Seven pots must leave bit 3 clear, got ${s.Entities.ActiveTriggers:x2}.");
+            s.Link.WarpTo(Center(0x53));
+            app.Step(18, Vector2.Left);
+            app.Step(90, Vector2.Zero);
+            FailIf(s.Entities.Entities<GroundTreasurePickup>().Count != 1,
+                $"All eight switches must drop one key. Triggers ${s.Entities.ActiveTriggers:x2}.");
+            s.Link.WarpTo(Center(0x57));
+            app.Step(4, Vector2.Zero);
+            FailIf(s.Inventory.GetDungeonSmallKeys(4) != 1 || !s.Save.HasRoomFlag(4, 0x7b, OracleSaveData.RoomFlagItem),
+                "The eight-button key must belong to D4.");
+        }
+        finally { root.Free(); }
+    }
+
+    private void ValidateSeasonsDancingDragonHallway()
+    {
+        var root = StartSeasonsAfterImpa(false);
+        try
+        {
+            var s = root._seasonsGameplay!;
+            var app = new ApplicationValidationFixture(root);
+            s.Inventory.GiveTreasure(TreasureId.SeedSatchel, 1);
+            s.Inventory.GiveTreasure(TreasureId.Slingshot, 1);
+            s.Inventory.GiveTreasure(TreasureId.EmberSeeds, 0x10);
+            s.Inventory.EquipA(TreasureId.Slingshot);
+            s.Inventory.SelectSlingshotSeeds(0);
+            s.DebugTravel(4, 0x64);
+            void Light(int tile, Vector2I facing, int pixels)
+            {
+                var center = new Vector2((tile & 15) * 16 + 8, (tile & 0xf0) + 8);
+                s.Link.WarpTo(center - (Vector2)facing * pixels);
+                s.Link.Face(facing);
+                app.Step(70, Vector2.Zero);
+                app.Step(1, Vector2.Zero, ["attack"], ["attack"]);
+                app.Step(26, Vector2.Zero);
+                FailIf(s.Room.Layout[tile] != 9, $"Unlit torch ${tile:x2}, Link {s.Link.Position}.");
+            }
+            Light(0x34, Vector2I.Right, 32);
+            Light(0x37, Vector2I.Left, 32);
+            FailIf(s.Save.HasRoomFlag(4, 0x64, OracleSaveData.RoomFlag80) || s.Room.Layout[0x95] == ChestDatabase.ClosedTile,
+                "Two of three hallway torches cannot unlock the key chest.");
+            Light(0x88, Vector2I.Up, 16);
+            app.Step(32, Vector2.Zero);
+            FailIf(!s.Save.HasRoomFlag(4, 0x64, OracleSaveData.RoomFlag80) || s.Room.Layout[0x95] != ChestDatabase.ClosedTile,
+                "The third torch must create the hallway chest.");
+            s.DebugTravel(4, 0x64);
+            app.Step(40, Vector2.Zero);
+            FailIf(s.Room.Layout[0x95] != ChestDatabase.ClosedTile, "Uncollected hallway chest missing on re-entry.");
+            s.Link.WarpTo(new(88, 168));
+            app.Step(16, Vector2.Up);
+            app.Step(2, Vector2.Zero);
+            app.Step(1, Vector2.Zero, ["attack"], ["attack"]);
+            app.Step(45, Vector2.Zero);
+            FailIf(s.Inventory.GetDungeonSmallKeys(4) != 1, $"Hallway key did not register, Link {s.Link.Position}.");
+        }
+        finally { root.Free(); }
+    }
+
+    private void ValidateSeasonsDancingDragonBossSlotsRom()
+    {
+        foreach (var (room, id, children) in new[] { (0x6a, SeasonsEnemyId.Agunima, 4), (0x5f, SeasonsEnemyId.Gohma, 3) })
+        {
+            var root = StartSeasonsAfterImpa(false);
+            try
+            {
+                var s = root._seasonsGameplay!;
+                var app = new ApplicationValidationFixture(root);
+                s.DebugTravel(4, room);
+                s.Link.WarpTo(new(120, 88));
+                var native = SharedNativeEnemyReference(s.Rooms, s.Link, id);
+                native.LoadDungeon(4);
+                native[0xd080] = 0x11;
+                native[0xd081] = (byte)id;
+                if (id == SeasonsEnemyId.Gohma) { native[0xd08b] = 0x98; native[0xd08d] = 0xc8; }
+                native.SetNativeByte(s.Memory.FieldAddress("wNumEnemies"), 1);
+                var rng = s.Entities.Random.CaptureState();
+                native[0xff94] = rng.Rng1;
+                native[0xff95] = rng.Rng2;
+                for (int tick = 1; tick <= 5; tick++)
+                {
+                    native.AdvanceEnemies(tick);
+                    app.Step(1, Vector2.Zero);
+                    for (int slot = 0; slot <= children; slot++)
+                    {
+                        int at = 0xd080 + slot * 256;
+                        int sub = s.Entities.EnemySlots.Resolve(slot)?.Node switch
+                        {
+                            null => -1,
+                            MultipartBossSpawner => 0,
+                            AgunimaCharacter mage => mage.Controller ? 1 : 2,
+                            GohmaCharacter crab => crab.SubId,
+                            var actor => throw new InvalidOperationException($"Unexpected slot {slot} occupant {actor.Name}.")
+                        };
+                        int expected = native[at] == 0 ? -1 : native[at + 2];
+                        FailIf(expected != sub || s.Entities.RoomEnemyCount != 1,
+                            $"ENEMY ${id:x2} tick {tick} slot {slot} subid {sub}/{expected}, count {s.Entities.RoomEnemyCount}.");
+                    }
+                }
+            }
+            finally { root.Free(); }
+        }
+    }
+
+    private void ValidateSeasonsDancingDragonStairsRom()
+    {
+        const int room = 0x78, stairs = 0x39, interaction = 0xd240, wall = 0xb0;
+        var root = StartSeasonsAfterImpa(false);
+        try
+        {
+            var s = root._seasonsGameplay!;
+            var app = new ApplicationValidationFixture(root);
+            s.DebugTravel(4, room);
+            s.Link.WarpTo(new(120, 88));
+            s.Memory.SetField("wDisabledObjects", 4);
+            var native = new BraceletRom(s.Room, s.Link.Position, 0, 0xff, game: OracleGame.Seasons);
+            native.LoadSave(s.Save);
+            native.LoadDungeon(4);
+            native[0xcc49] = 4;
+            native[0xcc4c] = room;
+            native[0xcd00] = 1;
+            native[interaction] = 1;
+            native[interaction + 1] = InteractionId.DungeonScript;
+            native[interaction + 11] = 0x38;
+            native[interaction + 13] = 0x98;
+            FailIf(s.Room.Layout[stairs] != wall || s.Entities.RoomEnemyCount <= 0, "The occupied stair room must start sealed.");
+            for (int tick = 0; tick < 30; tick++)
+            {
+                if (tick == 3) s.Entities.SetNativeRoomEnemyCount(0);
+                native.SetNativeByte(s.Memory.FieldAddress("wNumEnemies"), (byte)(tick < 3 ? 1 : 0));
+                native.AdvanceInteractions(tick);
+                app.Step(1, Vector2.Zero);
+                FailIf(s.Room.Layout[stairs] != native[0xcf00 + stairs] ||
+                    s.Save.GetRoomFlags(4, room) != native[0xc900 + room],
+                    $"D4 stairs update {tick}, tile {s.Room.Layout[stairs]:x2}/{native[0xcf00 + stairs]:x2}, flags {s.Save.GetRoomFlags(4,room):x2}/{native[0xc900 + room]:x2}.");
+            }
+            FailIf(s.Room.Layout[stairs] != 0x50, "Clearing $4:78 must reveal south stairs.");
+            s.DebugTravel(4, room);
+            FailIf(s.Room.Layout[stairs] != 0x52, "Re-entry must preserve the uncovered layout stairs.");
+        }
+        finally { root.Free(); }
+    }
+
+    private void ValidateSeasonsDancingDragonScrollRom()
+    {
+        const int linkY = 105, cameraY = 0xffa8, cameraX = 0xffaa;
+        foreach (bool right in new[] { true, false })
+        foreach (int height in new[] { 19, 48 })
+        {
+            var root = StartSeasonsAfterImpa(false);
+            try
+            {
+                var s = root._seasonsGameplay!;
+                var app = new ApplicationValidationFixture(root);
+                var view = root._scene.RoomView;
+                var direction = right ? Vector2.Right : Vector2.Left;
+                int source = right ? 0x5c : 0x5d, target = right ? 0x5d : 0x5c;
+                s.DebugTravel(6, source);
+                int maxX = s.Room.Width - OracleRoomData.ViewportWidth;
+                int edge = right ? s.Room.Width - 6 : 6;
+                s.Link.WarpTo(new(right ? s.Room.Width - 10 : 10, linkY));
+                app.Step(2, Vector2.Zero);
+                var outgoing = Platforms();
+                int LedgeTop(OracleRoomData room, bool east)
+                {
+                    using var image = room.Texture.GetImage();
+                    int x = east ? room.Width - 8 : 8;
+                    const int top = 7 * OracleRoomData.MetatileSize;
+                    Color empty = image.GetPixel(x, top - 1);
+                    for (int y = top; y < top + OracleRoomData.MetatileSize; y++)
+                        if (image.GetPixel(x, y) != empty) return y;
+                    throw new InvalidOperationException($"Missing ledge pixels in $6:{room.Id:x2}.");
+                }
+                int outgoingTop = LedgeTop(s.Room, right);
+                // stage the lag left by a jump or fall, then walk over the actual edge.
+                s.Transitions.SetCutsceneCameraOrigin(new(right ? maxX : 0, height));
+                int originY = height;
+                for (int tick = 0; tick < 24 && !s.Scrolling; tick++)
+                {
+                    originY += Math.Sign(linkY - OracleRoomData.ViewportHeight / 2 - originY);
+                    app.Step(1, direction);
+                }
+                string route = $"$6:{source:x2} to $6:{target:x2}, camera Y {height}";
+                FailIf(!s.Scrolling || s.RoomId != target || s.Link.Position.Y != linkY,
+                    $"{route} did not cross the ledge. Link {s.Link.Position}, room {s.RoomId:x2}.");
+                var incoming = Platforms();
+                FailIf(outgoing.Length != (right ? 2 : 12) || incoming.Length != (right ? 12 : 2),
+                    $"{route} platform counts {outgoing.Length}/{incoming.Length}.");
+                var rom = new ScrollRom(true, right ? 1 : 3, edge << 8, linkY << 8, game: OracleGame.Seasons);
+                rom.Word(cameraX, right ? maxX : 0);
+                rom.Word(cameraY, originY);
+                int update = 0;
+                bool checkedPixels = false;
+                void Compare()
+                {
+                    bool scrolling = rom[0xcd04] != 2;
+                    var offsets = view.TransitionDrawOffsets;
+                    float camera = -s.Entities.ToScreen(Vector2.Zero).Y;
+                    int expected = rom.Word(cameraY);
+                    if (!checkedPixels && Math.Abs(offsets.Outgoing.X) == OracleRoomData.ViewportWidth / 2)
+                    {
+                        int incomingTop = LedgeTop(s.Room, !right);
+                        FailIf(outgoingTop + offsets.Outgoing.Y != incomingTop + offsets.Incoming.Y,
+                            $"{route} visible ledges differ at mid-scroll, {outgoingTop}/{incomingTop}, offsets {offsets}.");
+                        checkedPixels = true;
+                    }
+                    FailIf(s.Scrolling != scrolling || view.IsTransitioning != scrolling ||
+                        camera - offsets.Incoming.Y != expected || scrolling && camera - offsets.Outgoing.Y != expected ||
+                        s.Link.Position.Y - camera != rom[0xd00b] - expected ||
+                        incoming.Any(p => p.TransitionDrawOffset != offsets.Incoming) ||
+                        scrolling && outgoing.Any(p => p.TransitionDrawOffset != offsets.Outgoing),
+                        $"{route} update {update}, scroll {s.Scrolling}/{scrolling}, camera {camera}/{expected}, " +
+                        $"offsets {offsets}, Link {s.Link.Position}.");
+                }
+                Compare();
+                app.Step(s.Transitions.ScrollTotalFrames, Vector2.Zero, afterUpdate: () =>
+                {
+                    rom.Update();
+                    update++;
+                    Compare();
+                });
+                app.Step(1, Vector2.Zero);
+                FailIf(!checkedPixels || s.Scrolling || s.Link.SideScrollAirborne || s.Link.Position.Y != linkY ||
+                    -s.Entities.ToScreen(Vector2.Zero).Y != rom.Word(cameraY),
+                    $"{route} lost ground or camera alignment after the scroll. Link {s.Link.Position}.");
+
+                TransitionOffsetNode2D[] Platforms() =>
+                    [.. s.Entities.Entities<MovingSideScrollPlatformRoomEntity>(), .. s.Entities.Entities<DisappearingPlatformRoomEntity>()];
+            }
+            finally { root.Free(); }
+        }
+    }
+
+    private void ValidateSeasonsDancingDragonRollingSpikesRom()
+    {
+        const int group = 4, target = 0x80, trap = 0x0f, segment = 9;
+        var root = StartSeasonsAfterImpa(false);
+        try
+        {
+            var s = root._seasonsGameplay!;
+            var app = new ApplicationValidationFixture(root);
+            foreach (bool north in new[] { true, false })
+            {
+                int source = north ? 0x82 : 0x7c;
+                var direction = north ? Vector2I.Up : Vector2I.Down;
+                s.DebugTravel(group, source);
+                s.Link.WarpTo(north ? new(200, 24) : new(56, 152));
+                s.Link.Face(direction);
+                var rom = SharedNativeEnemyReference(s.Rooms, s.Link, trap);
+                for (int tick = 0; tick < 32 && !s.Scrolling; tick++) app.Step(1, direction);
+                string route = $"D4 ${group}:{source:x2} to $4:80";
+                FailIf(!s.Scrolling || s.RoomId != target || !s.Entities.OutgoingEntities<Node2D>().Any(),
+                    $"{route} failed to scroll with outgoing actors at {s.Link.Position}.");
+
+                rom.BeginScroll();
+                rom.CopyRoom(s.Room);
+                rom.SetNativeByte(s.Memory.FieldAddress("wActiveRoom"), target);
+                rom.SetNativeByte(s.Memory.FieldAddress("wDungeonIndex"), group);
+                rom[0xcd02] = rom[0xd008] = (byte)CarriedObjectMotion.DirectionIndex(direction);
+                rom.GeneratePlacementBuffer();
+                rom.ParseObjectAddress(NativeObjectStreamDatabase.For(s.Rooms.AssetRoot).Root(group, target));
+                int last = s.Transitions.ScrollTotalFrames, update = 0;
+                var leaders = s.Entities.Entities<RollingSpikeCharacter>();
+                FailIf(leaders.Count != 2 || leaders.Any(a => a.Visible || !a.InitializationPending),
+                    $"{route} must start with two hidden placements.");
+                app.Step(last + 4, Vector2.Zero, afterUpdate: () =>
+                {
+                    if (++update == last + 1)
+                    {
+                        rom.FinishScroll();
+                        rom[0xcd00] = 1;
+                    }
+                    rom.AdvanceEnemies(s.FrameCounter);
+                    var actors = s.Entities.Entities<RollingSpikeCharacter>();
+                    var children = actors.Where(a => !a.Leader).OrderBy(a => a.Position.Y).ToArray();
+                    var slots = Enumerable.Range(0, EnemySlotPool.Capacity).Select(i => 0xd080 + i * 256)
+                        .Where(at => rom[at] != 0 && rom[at + 1] == trap && rom[at + 2] == segment)
+                        .OrderBy(at => rom[at + 11]).ToArray();
+                    string where = $"{route} update {update}";
+                    FailIf(s.Scrolling != (update < last) || actors.Count != 7 || children.Length != 5 ||
+                        slots.Length != children.Length || actors.Any(a => a.Visible == a.Leader),
+                        $"{where} expected two hidden controllers and five visible spikes, got {actors.Count} actors, " +
+                        $"{children.Length}/{slots.Length} segments.");
+                    for (int i = 0; i < slots.Length; i++)
+                    {
+                        var actor = children[i];
+                        int at = slots[i];
+                        var pos = new Vector2(rom.Word(at + 12), rom.Word(at + 10)) / 256;
+                        FailIf(actor.Visible != ((rom[at + 0x1a] & 0x80) != 0) || actor.Position != pos ||
+                            actor.AnimationIndex != rom[at + 0x31] ||
+                            update == 1 && actor.CurrentDrawTexture.GetImage().IsInvisible() ||
+                            actor.TransitionDrawOffset != root._scene.RoomView.TransitionDrawOffsets.Incoming,
+                            $"{where} spike {i} position {actor.Position}/{pos}, visibility {actor.Visible}/${rom[at + 0x1a]:x2}, " +
+                            $"offset {actor.TransitionDrawOffset}, state {rom[at + 4]}:{rom[at + 5]}.");
+                    }
+                });
+            }
+        }
+        finally { root.Free(); }
+    }
+
+    private void ValidateSeasonsDancingDragonSlingshotPixelsRom()
+    {
+        const int weapon = 0xd600, pointers = 0x1e700, oamBank = 0x48000;
+        var rom = ValidationRom.LoadCleanUs(OracleGame.Seasons);
+        // uncmpGfxHeader1d loads the four 8x16 cells at $1a:$6fe0 into OBJ $52.
+        var tiles = rom.Slice(0x6afe0, 0x80).ToArray();
+        var root = StartSeasonsAfterImpa(false);
+        try
+        {
+            var s = root._seasonsGameplay!;
+            var app = new ApplicationValidationFixture(root);
+            s.Inventory.GiveTreasure(TreasureId.SeedSatchel, 1);
+            s.Inventory.GiveTreasure(TreasureId.EmberSeeds, 0x20);
+            foreach (int level in new[] { 1, 2 })
+            foreach (int direction in new[] { 3, 0, 1, 2 })
+            {
+                s.Inventory.GiveTreasure(TreasureId.Slingshot, level);
+                s.Inventory.EquipA(TreasureId.Slingshot);
+                s.Inventory.SelectSlingshotSeeds(0);
+                s.DebugTravel(0, 0x1d);
+                s.Link.WarpTo(new(40, 88));
+                app.Step(2, Vector2.Zero);
+                s.Link.Face((Vector2I)OracleObjectMath.StrictCardinalVector(direction * 8));
+                var native = new BraceletRom(s.Room, s.Link.PrecisePosition, direction, 0xff, game: OracleGame.Seasons);
+                native.LoadSave(s.Save);
+                native.InitializeWalkingAnimation();
+                native[0xd009] = 0xff;
+                native[0xcc4c] = 0x1d;
+                native[0xcd00] = 1;
+                for (int tick = 1; tick <= 11; tick++)
+                {
+                    native.UpdateLinkItems(tick, tick == 1 ? 1 : 0);
+                    if (tick == 1) app.Step(1, Vector2.Zero, ["attack"], ["attack"]);
+                    else app.Step(1, Vector2.Zero);
+                    string at = $"$0:1d ITEM $13 level {level} direction {direction} update {tick}";
+                    var pose = s.Link.SlingshotPose;
+                    bool drawn = native[weapon] != 0 && native[weapon + 1] == 0x13 && (native[weapon + 0x1a] & 0x80) != 0;
+                    FailIf(pose.HasValue != drawn || tick == 1 && !drawn || tick == 11 && drawn,
+                        $"{at} weapon visible {pose.HasValue}/{drawn}, ID ${native[weapon + 1]:x2}.");
+                    if (pose is not { } visual) continue;
+                    int facing = native[weapon + 0x30], palette = native[weapon + 0x1c] & 7;
+                    FailIf(facing != direction || palette != level || s.Link.PublishedParentBody is null,
+                        $"{at} native facing {facing}, palette {palette}, body graphic ${native[0xd231]:x2}.");
+                    int ptr = pointers + facing * 2;
+                    int oam = oamBank + ((rom.Span[ptr] | rom.Span[ptr + 1] << 8) & 0x3fff);
+                    CheckNativeOamTexture(rom, tiles, oam, visual.Texture, visual.Offset, palette, false, at);
+                }
+            }
+        }
+        finally { root.Free(); }
+    }
+
+    private void ValidateSeasonsDancingDragonRooms()
+    {
+        var root = StartSeasonsAfterImpa(false);
+        try
+        {
+            var s = root._seasonsGameplay!;
+            var app = new ApplicationValidationFixture(root);
+            List<string> errors = [];
+            for (int id = 0x5c; id <= 0x83; id++)
+            {
+                int group = id <= 0x5d ? 6 : 4;
+                try
+                {
+                    s.Entities.ClearRecentEnemyDefeats();
+                    s.DebugTravel(group, id);
+                    s.Link.WarpTo(new(120, 136));
+                    app.Step(4, Vector2.Zero);
+                    FailIf(s.Rooms.CurrentDungeonIndex != 4 || s.RoomId != id,
+                        $"Expected D4, got dungeon {s.Rooms.CurrentDungeonIndex}, room ${s.RoomId:x2}.");
+                }
+                catch (Exception ex) { errors.Add($"D4 ${group}:{id:x2} {ex.Message} {ex.StackTrace?.Split('\n').FirstOrDefault(line => line.Contains("Oracles."))}"); }
+            }
+            FailIf(errors.Count != 0, string.Join("\n", errors));
+        }
+        finally { root.Free(); }
+    }
+}

@@ -206,7 +206,7 @@ public sealed partial class ValidationRoot
                 for (int tick = 0; tick < 80; tick++)
                 {
                     if (tick == 3) s.Entities.SetNativeRoomEnemyCount(0);
-                    native.SetNativeByte(s.Memory.FieldAddress("wNumEnemies"), (byte)s.Entities.RoomEnemyCount);
+                    native.SetNativeByte(s.Memory.FieldAddress("wNumEnemies"), dungeon == 4 ? (byte)(tick < 3 ? 1 : 0) : (byte)s.Entities.RoomEnemyCount);
                     native.AdvanceInteractions(s.FrameCounter);
                     app.Step(1, Vector2.Zero);
                     bool puff = s.Entities.Entities<StationaryDebrisEffect>().Any();
@@ -239,7 +239,7 @@ public sealed partial class ValidationRoot
                     continue;
                 }
                 var heart = s.Entities.Entities<GroundTreasurePickup>().Single();
-                FailIf(heart.Position != new Vector2(0x78, dungeon == 1 ? 0x58 : 0x88),
+                FailIf(heart.Position != new Vector2(0x78, dungeon is 1 or 4 ? 0x58 : 0x88),
                     $"Uncollected heart in $4:{room:x2} returned at {heart.Position}.");
                 s.Save.SetRoomFlag(4, room, OracleSaveData.RoomFlagItem);
                 Reload();

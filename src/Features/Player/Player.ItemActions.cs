@@ -467,9 +467,14 @@ public partial class Player
 		int actionFrames = _world.TryUseSeedSatchel(this);
 		if (actionFrames <= 0)
 			return;
-		_usingSeedSatchel = true;
+		BeginSeedParent(TreasureId.SeedSatchel, slot, actionFrames);
+	}
+
+	private void BeginSeedParent(int item, int slot, int actionFrames)
+	{
+		_seedParentId = item;
 		_seedSatchelParentSlot = slot;
-		NotifyParentItemAnimationStarted(TreasureId.SeedSatchel, slot);
+		NotifyParentItemAnimationStarted(item, slot);
 		_seedSatchelFrame = 0;
 		_seedSatchelActionFrames = actionFrames;
 		_seedSatchelFrameAccumulator = 0.0;
@@ -489,9 +494,9 @@ public partial class Player
 
 	private void CancelSeedSatchelAction()
 	{
-		if (IsUsingSeedSatchel) ParentItemAnimationState.Clear(_inventory.RuntimeState, _seedSatchelParentSlot, TreasureId.SeedSatchel);
-		bool changed = IsUsingSeedSatchel;
-		_usingSeedSatchel = false;
+		if (_seedParentId != 0) ParentItemAnimationState.Clear(_inventory.RuntimeState, _seedSatchelParentSlot, _seedParentId);
+		bool changed = _seedParentId != 0;
+		_seedParentId = 0;
 		_seedSatchelFrame = 0;
 		_seedSatchelActionFrames = 0;
 		_seedSatchelFrameAccumulator = 0.0;
