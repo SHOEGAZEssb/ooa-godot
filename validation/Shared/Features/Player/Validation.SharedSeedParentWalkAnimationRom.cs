@@ -6,17 +6,17 @@ public sealed partial class ValidationRoot
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
         foreach (var item in game == OracleGame.Ages ? new[] { TreasureId.SeedSatchel }
-            : new[] { TreasureId.SeedSatchel, TreasureId.Slingshot })
-            CompareSeedParentWalkAnimation(game, item, swordOverlap: false);
+            : new[] { TreasureId.SeedSatchel, TreasureId.Slingshot, TreasureId.RodOfSeasons })
+            CompareItemParentWalkAnimation(game, item, swordOverlap: false);
     }
 
     private void ValidateSharedSeedAndSwordOverlapRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
-            CompareSeedParentWalkAnimation(game, TreasureId.SeedSatchel, swordOverlap: true);
+            CompareItemParentWalkAnimation(game, TreasureId.SeedSatchel, swordOverlap: true);
     }
 
-    private void CompareSeedParentWalkAnimation(OracleGame game, int item, bool swordOverlap) =>
+    private void CompareItemParentWalkAnimation(OracleGame game, int item, bool swordOverlap) =>
             WithGameplayCheckpoint(game, (root, batched) =>
             {
                 var session = root._gameplaySession!;
@@ -26,7 +26,7 @@ public sealed partial class ValidationRoot
                 else root._seasonsGameplay!.DebugTravel(0, 0x97);
                 session.Entities.Clear();
                 player.ClearNativeItemParents();
-                player.Inventory.GiveTreasure(item, 1);
+                player.Inventory.GiveTreasure(item, item == TreasureId.RodOfSeasons ? 7 : 1);
                 player.Inventory.GiveTreasure(TreasureId.EmberSeeds, 0x10);
                 player.Inventory.SelectSatchelSeeds(0);
                 if (item == TreasureId.Slingshot) player.Inventory.SelectSlingshotSeeds(0);

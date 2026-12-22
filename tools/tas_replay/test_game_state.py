@@ -2,7 +2,7 @@ import unittest
 
 from compare import FRAME_BYTES
 from game_state import (CUTSCENE_INDEX, GAME_STATE, PREGAME_INTRO, LINK_ANIM_COUNTER, LINK_ANIM_GRAPHIC, LINK_ANIM_MODE, LINK_X,
-                        RAM_LAYOUT, STANDARD_GAMEPLAY, TEXT_ACTIVE, native_gameplay, native_prologue_dialogue)
+                        RAM_LAYOUT, STANDARD_GAMEPLAY, TEXT_ACTIVE, TEXT_DISPLAY_MODE, OPENED_MENU_TYPE, native_gameplay, native_prologue_dialogue, native_graphics_residency)
 from view import visual_similarity
 
 
@@ -23,6 +23,27 @@ class GameStateTest(unittest.TestCase):
                 self.assertTrue(state["dialogue_open"])
                 self.assertEqual((state["link_anim_mode"], state["link_anim_graphic"],
                                   state["link_anim_counter"]), (0x10, 0x58, 4))
+
+    def test_graphics_residency_keeps_unused_native_headers(self):
+        for game, cursor in (("ages", 0xcc06), ("seasons", 0xcc05)):
+            with self.subTest(game=game):
+                memory = {cursor: 3, cursor + 2: 0x76, cursor + 3: 0,
+                          cursor + 4: 0x74, cursor + 5: 1}
+                result = native_graphics_residency(lambda address: memory.get(address, 0), game)
+                self.assertEqual(result, {"cursor": 3, "slots": [[0x76, 0], [0x74, 1]] + [[0, 0]] * 6})
+
+    def test_inventory_text_thread_is_not_room_dialogue(self):
+        for game in RAM_LAYOUT:
+            with self.subTest(game=game):
+                memory = {GAME_STATE: STANDARD_GAMEPLAY, TEXT_ACTIVE: 1,
+                          OPENED_MENU_TYPE: 1, TEXT_DISPLAY_MODE: 2}
+                read = lambda address: memory.get(address, 0)
+                self.assertFalse(native_gameplay(read, game, "gameplay")["dialogue_open"])
+                memory[TEXT_DISPLAY_MODE] = 0
+                self.assertTrue(native_gameplay(read, game, "gameplay")["dialogue_open"])
+                memory[TEXT_DISPLAY_MODE] = 2
+                memory[OPENED_MENU_TYPE] = 0
+                self.assertTrue(native_gameplay(read, game, "gameplay")["dialogue_open"])
 
     def test_pregame_link_is_not_ordinary_gameplay(self):
         for game in RAM_LAYOUT:

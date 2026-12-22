@@ -58,6 +58,8 @@ public class RoomTransitionController : IDisposable
 	private protected float _warpFrame;
 	private double _warpTickAccumulator;
 	private float _warpFadeOutFrames = WarpFadeFrames;
+	private int _warpFadeOutRate = 1;
+	private bool _roomReloadPaletteScheduled;
 	private bool _nativeLinkFade;
 	private bool _directObjectFade;
 	private bool _roomLoadColumnReveal;
@@ -957,8 +959,16 @@ public class RoomTransitionController : IDisposable
 		var warp = new Warp(_rooms.ActiveGroup, room.Id, -1, 0, 0, _rooms.ActiveGroup, room.Id,
 			room.GetPackedPosition(arrival), 0, WarpDestinationTransition.Basic) { PreserveDestinationSeason = true };
 		BeginWarp(player, warp, false, forceFadeOut: true);
+		if (!_warpActive) return;
 		_roomPackArrival = arrival;
 		_scrollDirection = Vector2I.Zero;
+		// bank1.triggerFadeoutTransition starts mode $01 after the object
+		// pass. The palette thread visits it immediately and then sleeps
+		// wPaletteThread_updateRate frames between successive offsets.
+		_warpFadeOutRate = Math.Max(1, (int)_entities.RuntimeState.ReadField("wPaletteThread_updateRate"));
+		_warpFadeOutFrames = 1 + (WarpFadeFrames - 1) * _warpFadeOutRate;
+		_roomReloadPaletteScheduled = true;
+		AdvanceWarpUpdate();
 	}
 
 	/// <summary>Advance only a scroll active at the start of this object pass.</summary>
@@ -1235,6 +1245,8 @@ public class RoomTransitionController : IDisposable
 		_warpActive = true;
 		_warpFrame = 0.0f;
 		_warpFadeOutFrames = delayedFadeOut ? DelayedWarpFadeFrames : WarpFadeFrames;
+		_warpFadeOutRate = delayedFadeOut ? 4 : 1;
+		_roomReloadPaletteScheduled = false;
 		_directObjectFade = directObjectFade;
 		_nativeLinkFade = false;
 		_warpTickAccumulator = 0;
@@ -1387,16 +1399,13 @@ public class RoomTransitionController : IDisposable
 				LoadWarpDestination();
 				break;
 			case WarpPhase.FadeOut:
-				SetFade(_warpFadeOutFrames == WarpFadeFrames
-					? _warpFrame / WarpFadeMaximumOffset
-					: (1 + Mathf.Floor((_warpFrame - 1) / 4)) /
-						WarpFadeMaximumOffset);
+				SetFade((1 + Mathf.Floor((_warpFrame - 1) / _warpFadeOutRate)) / WarpFadeMaximumOffset);
 				if (_warpFrame >= _warpFadeOutFrames)
 				{
 					SetFade(1.0f);
 					// cutscene03 has already polled the palette on the update
 					// that stops it. Dispatch the room load on its next visit.
-					if (_nativeLinkFade) _warpPhase = WarpPhase.LoadFadedRoom;
+					if (_nativeLinkFade || _roomReloadPaletteScheduled) _warpPhase = WarpPhase.LoadFadedRoom;
 					else LoadWarpDestination();
 				}
 				break;
@@ -1482,6 +1491,13 @@ public class RoomTransitionController : IDisposable
 		using var publication = _rooms.DeferTexturePublication();
 		_roomView.ClearHorizontalWave();
 		BeforeDestinationLoad();
+		if (_roomReloadPaletteScheduled)
+		{
+			// checkDarkenRoomAndClearPaletteFadeState clears the scheduler
+			// rate before fadeinFromWhiteToRoom begins its normal cadence.
+			_entities.RuntimeState.SetField("wPaletteThread_updateRate", 0);
+			_roomReloadPaletteScheduled = false;
+		}
 
 		// loadingRoom clears the source room's interaction memory before
 		// applying and initializing the destination. Terrain-owned transient

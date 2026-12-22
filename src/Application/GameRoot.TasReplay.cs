@@ -156,6 +156,7 @@ public partial class GameRoot
             link_y = active ? (float?)_scene.Player.Position.Y : null,
             object_slots = diagnostics?.Slots,
             rng = diagnostics?.Rng,
+            graphics_residency = active && includeGameplay ? _gameplaySession!.Entities.ObjectGraphics.CaptureResidency() : null,
             gameplay = active && includeGameplay && _newGameIntro is null && !summoning && !initializingGame &&
                 !_gameplaySession!.Transitions.NativeRoomLoadPending ? TasGameplayState(_gameplaySession!) : null
         };

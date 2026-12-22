@@ -10,6 +10,17 @@ internal sealed class ObjectGraphicsLoadState(OracleRuntimeState memory)
     private int Headers => Cursor + 2;
     private readonly Dictionary<IRoomEntity,byte> _roomOwners = new(ReferenceEqualityComparer.Instance);
 
+    /// <summary>Diagnostic residency bytes in native slot order, independent of gameplay comparison.</summary>
+    internal object CaptureResidency() => new
+    {
+        cursor = (int)memory.ReadWramByte(Cursor),
+        slots = Enumerable.Range(0, 8).Select(slot => new[]
+        {
+            (int)memory.ReadWramByte(Headers + slot * 2),
+            (int)memory.ReadWramByte(Headers + slot * 2 + 1)
+        }).ToArray()
+    };
+
     internal bool RequireForRoomObject(IRoomEntity owner, byte header)
     {
         bool queued = Require(header);

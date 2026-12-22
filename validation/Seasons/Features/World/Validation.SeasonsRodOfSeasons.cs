@@ -207,10 +207,30 @@ public sealed partial class ValidationRoot
                     app.Step(1, Vector2.Zero, held: ["attack"], pressed: ["attack"]);
                     app.Step(15, Vector2.Zero, batched: batched);
                     FailIf(session.Transitions.IsTransitioning, "Rod must retain the source $10 normal-child updates before its interaction trigger.");
+                    var sourceRoom = session.Room;
+                    var nativeFade = new BraceletRom(sourceRoom, session.Link.PrecisePosition, 0, 0xff, game: OracleGame.Seasons);
+                    nativeFade.SetNativeByte(0xc4ad, 2); // INTERAC_USED_ROD_OF_SEASONS writes the palette scheduler rate.
+                    nativeFade.TriggerRoomReloadFade();
                     app.Step(1, Vector2.Zero);
                     FailIf(!session.Transitions.IsTransitioning || session.Memory.ReadField("wRoomStateModifier") != expected,
                         $"The Rod must cycle only unlocked seasons on the trigger update; wanted {expected}.");
-                    app.Step(110, Vector2.Zero, batched: batched);
+                    // The native palette handler runs immediately after the source
+                    // object pass, then every wPaletteThread_updateRate frames.
+                    for (int visit = 0; ; visit++)
+                    {
+                        if (visit != 0) app.Step(1, Vector2.Zero, batched: batched);
+                        if (visit % nativeFade.ReadNativeByte(0xc4ad) == 0) nativeFade.AdvancePaletteThread();
+                        float opacity = nativeFade.ReadNativeByte(0xc4ab) == 0 ? 1f : Math.Min(31, (int)nativeFade.ReadNativeByte(0xc2ff)) / 31f;
+                        FailIf(session.Memory.ReadField("wcc4c") == 0 || !ReferenceEquals(session.Room, sourceRoom) || Math.Abs(root._scene.WarpFade.Color.A - opacity) > 0.0001f,
+                            $"Rod palette visit {visit}: the room reload must wait for the real native fade offset.");
+                        if (nativeFade.ReadNativeByte(0xc4ab) == 0) break;
+                        FailIf(visit >= 90, "Rod fade must finish at the native palette rate.");
+                    }
+                    app.Step(1, Vector2.Zero, batched: batched);
+                    FailIf(session.Memory.ReadField("wcc4c") != 0 || session.Room.TilesetStateModifier != expected ||
+                        session.Memory.ReadField("wPaletteThread_updateRate") != 0,
+                        $"The reload must dispatch after palette completion: reload={session.Memory.ReadField("wcc4c")}, season={session.Room.TilesetStateModifier}/{expected}, rate={session.Memory.ReadField("wPaletteThread_updateRate")}.");
+                    app.Step(50, Vector2.Zero, batched: batched);
                     FailIf(session.Transitions.IsTransitioning || session.Room.TilesetStateModifier != expected ||
                         session.Rooms.ActiveGroup != 0 || session.RoomId != 0x99 || session.Memory.ReadField("wcc4c") != 0,
                         "Season reload must update native layout/graphics/collisions and return control in the same room.");

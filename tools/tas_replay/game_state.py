@@ -1,6 +1,8 @@
 """Canonical gameplay fields sampled at the ROM's main-thread entry."""
 
 GAME_STATE, CUTSCENE_INDEX, TEXT_ACTIVE = 0xC2EE, 0xC2EF, 0xCBA0
+TEXT_DISPLAY_MODE, OPENED_MENU_TYPE = 0xCBA1, 0xCBCB
+INVENTORY_MENU, INVENTORY_TEXT_MODE = 1, 2
 STANDARD_GAMEPLAY = 2
 PREGAME_INTRO = 0x0D
 LINK_DIRECTION, LINK_Y, LINK_X = 0xD008, 0xD00A, 0xD00C
@@ -33,6 +35,21 @@ def native_prologue_dialogue(read, phase):
     return None
 
 
+def native_room_dialogue(read):
+    # showItemText2 uses the text thread for the inventory's scrolling
+    # description. It is not the in-world DialogueBox captured by Godot.
+    return bool(read(TEXT_ACTIVE)) and not (
+        read(OPENED_MENU_TYPE) == INVENTORY_MENU and
+        read(TEXT_DISPLAY_MODE) == INVENTORY_TEXT_MODE)
+
+
+def native_graphics_residency(read, game):
+    # Diagnostic only: the native object graphics table retains unused headers.
+    cursor = 0xcc06 if game == "ages" else 0xcc05
+    return dict(cursor=read(cursor), slots=[[read(cursor + 2 + slot * 2),
+        read(cursor + 3 + slot * 2)] for slot in range(8)])
+
+
 def native_gameplay(read, game, phase):
     if (phase != "gameplay" or read(GAME_STATE) != STANDARD_GAMEPLAY
             or read(CUTSCENE_INDEX) == PREGAME_INTRO):
@@ -47,7 +64,7 @@ def native_gameplay(read, game, phase):
                 max_health_quarters=read(health + 1),
                 rupees=decode_bcd(read(rupees)) + 100 * decode_bcd(read(rupees + 1)),
                 equipped_a=read(slot_b + 1), equipped_b=read(slot_b),
-                sword_level=read(sword), dialogue_open=bool(read(TEXT_ACTIVE)))
+                sword_level=read(sword), dialogue_open=native_room_dialogue(read))
 
 
 def validate_snapshot(state, side, index):
