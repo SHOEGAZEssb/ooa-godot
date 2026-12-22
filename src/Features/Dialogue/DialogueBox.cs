@@ -648,6 +648,7 @@ public partial class DialogueBox : Node2D
         }
 
         bool pageWasComplete = IsPageComplete;
+        bool skippedSegmentEnd = false;
         if (IsPageComplete)
         {
             if (HasContinuation)
@@ -655,7 +656,7 @@ public partial class DialogueBox : Node2D
         }
         else
         {
-            UpdateCharacterDisplay(delta);
+            UpdateCharacterDisplay(delta, out skippedSegmentEnd);
         }
 
         QueueRedraw();
@@ -665,7 +666,12 @@ public partial class DialogueBox : Node2D
             _choicePhase = 0;
             return;
         }
-        if (!pageWasComplete)
+        // func_5296 handles a stop command on the final glyph update.
+        // A natural last glyph can accept A/B even while slowdown disabled
+        // skip-to-line-end; a skipped final glyph only clears the skip flag.
+        bool naturalStopEnd = IsPageComplete && !HasAnotherLine &&
+            _segmentIndex + 1 < _segments.Count && !skippedSegmentEnd;
+        if (!pageWasComplete && !naturalStopEnd)
             return;
         if ((_textboxFlags & NonExitableFlag) != 0 && !HasContinuation)
         {
@@ -1021,8 +1027,11 @@ public partial class DialogueBox : Node2D
         }
     }
 
-    private bool UpdateCharacterDisplay(double delta)
+    private bool UpdateCharacterDisplay(double delta) => UpdateCharacterDisplay(delta, out _);
+
+    private bool UpdateCharacterDisplay(double delta, out bool skippedSegmentEnd)
     {
+        skippedSegmentEnd = false;
         if (!_open || _scrollingText || IsPageComplete)
             return false;
 
@@ -1054,7 +1063,10 @@ public partial class DialogueBox : Node2D
             // func_5296 consumes the skip flag before accepting a later
             // press at a stop command. It cannot also clear the textbox.
             if (IsPageComplete && !HasAnotherLine && HasContinuation && _heartPieceTimer == 0)
+            {
+                skippedSegmentEnd = _skipToLineEnd;
                 _skipToLineEnd = false;
+            }
             if (_prepareNextLine) break;
         }
         if (IsPageComplete)
