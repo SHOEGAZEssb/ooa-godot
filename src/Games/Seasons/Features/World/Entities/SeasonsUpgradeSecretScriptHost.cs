@@ -11,7 +11,6 @@ internal class SeasonsUpgradeSecretScriptHost(NativeNpcRoomEntity owner, Seasons
     public override int ReadMemory(string binding) => binding switch
     {
         "wTextInputResult" or "$cca3" => Session.Memory.ReadField("wTextInputResult"),
-        "wTextNumberSubstitution" => Session.Memory.ReadField(binding),
         "Interaction.var38" => Owner.ReadByte(0x78),
         "Interaction.var3f" => Owner.ReadByte(SecretBegun),
         _ => base.ReadMemory(binding)
@@ -53,9 +52,6 @@ internal class SeasonsUpgradeSecretScriptHost(NativeNpcRoomEntity owner, Seasons
                 return;
             case var give when give.StartsWith(giveRing, StringComparison.Ordinal):
                 SeasonsRingReward.Spawn(Session, Convert.ToInt32(give[giveRing.Length..], 16), handler);
-                return;
-            case "asm15 scriptHelp.getNextRingboxLevel":
-                Session.Inventory.WriteRingBoxUpgradeCapacityForText();
                 return;
             case "linkedNpc_checkSecretBegun":
                 if (Session.Save.HasGlobalFlag(LinkedDialogue.BeganFlag)) Owner.WriteByte(SecretBegun, 1);

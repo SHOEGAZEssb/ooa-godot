@@ -4,10 +4,10 @@
 
 | Status | Records | Meaning |
 | --- | --- | --- |
-| **I** | 248 | Implemented for this record with a traced production path and named regression. |
+| **I** | 249 | Implemented for this record with a traced production path and named regression. |
 | **P** | 2 | Partial; a native branch, dependency or verification is missing. |
 | **D** | 0 | Deliberately suppressed in production. |
-| **M** | 64 | No production route for this placement. |
+| **M** | 63 | No production route for this placement. |
 | **Total** | **314** | 150 rooms and 273 unique ID/subid keys |
 
 ## Implementation classifications
@@ -15,10 +15,10 @@
 | Classification | Positioned/state-derived rows | Family variants | Total |
 | --- | ---: | ---: | ---: |
 | Ordinary NPC adapter | 36 | 0 | 36 |
-| Specialized native interaction | 203 | 72 | 275 |
+| Specialized native interaction | 204 | 72 | 276 |
 | Event-owned actor | 11 | 0 | 11 |
 | Deliberately unsupported | 0 | 0 | 0 |
-| No production owner | 64 | 0 | 64 |
+| No production owner | 63 | 0 | 63 |
 | **Total** | **314** | **72** | **386** |
 
 ## Bipin and Blossom family variants
@@ -175,7 +175,7 @@
 | `5:b3` | [M] `$d5:$01/v$00` greatFairy |
 | `5:b6` | [I] `$45:$00/v$00` talon |
 | `5:bd` | [I] `$8d:$00/v$00` sunkenCityNpcs<br>[I] `$8d:$01/v$00` sunkenCityNpcs<br>[I] `$8d:$02/v$00` sunkenCityNpcs<br>[I] `$8d:$03/v$00` sunkenCityNpcs |
-| `5:c5` | [M] `$3b:$16/v$00` goron |
+| `5:c5` | [I] `$3b:$16/v$00` goron |
 | `5:c8` | [I] `$3b:$14/v$00` goron<br>[I] `$3b:$15/v$00` goron<br>[M] `$3b:$07/v$00` goron |
 | `5:c9` | [I] `$3b:$20/v$00` goron<br>[I] `$3b:$11/v$00` goron<br>[I] `$3b:$02/v$00` goron<br>[I] `$3b:$13/v$00` goron |
 | `5:cf` | [M] `$b1:$18/v$00` shipPiratian |

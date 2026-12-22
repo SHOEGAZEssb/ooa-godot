@@ -39,7 +39,7 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
         if (offset == 0x48) bird.Direction = value;
         if (offset == 0x77) bird.TalkingSignal = value != 0;
     }
-    internal bool NativeTalk => _source.Id == 0x3b && _source.SubId >> 4 == 2;
+    internal bool NativeTalk => _source.Id == SeasonsInteractionId.Goron && _source.SubId >> 4 == 2;
     internal override bool TryNativeTalk(NpcInteractionTarget target)
     {
         if (!NativeTalk) return false;
@@ -52,8 +52,20 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
         WriteByte(0x44, 1);
         int id=_source.Id;
         if(id == 0x80) WriteByte(0x42, SeasonsNpcStoryState.HoronStage(_session.Save,_session.Memory));
-        if(id is 0x3e or 0x3b)
-        {WriteByte(0x43,_source.SubId>>4);WriteByte(0x42,id==0x3b?_source.SubId&15:_source.SubId>>4==3?SeasonsNpcStoryState.SunkenStage(_session.Save):SeasonsNpcStoryState.HoronStage(_session.Save,_session.Memory));}
+        if (id == 0x3e)
+        {
+            WriteByte(0x43, _source.SubId >> 4);
+            WriteByte(0x42, _source.SubId >> 4 == 3 ? SeasonsNpcStoryState.SunkenStage(_session.Save) :
+                SeasonsNpcStoryState.HoronStage(_session.Save, _session.Memory));
+        }
+        if (id == SeasonsInteractionId.Goron)
+        {
+            const int subId = 0x42, mode = 0x43, useTextId = 0x70, textPage = 0x73, goronPage = 0x37, lowIndex = 0x80;
+            WriteByte(subId, SeasonsTalkNpcDatabase.GoronVariant(_source.SubId));
+            WriteByte(mode, _source.SubId >> 4);
+            WriteByte(textPage, goronPage);
+            WriteByte(useTextId, lowIndex | goronPage);
+        }
         if(id is 0x8a or 0x8b or 0x8d)WriteByte(0x49,4);
         if (id == SeasonsInteractionId.OldManWithRupees)
         {
@@ -143,7 +155,7 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
             if (_source.SubId == 9) _room.SetPackedLayoutWithoutGraphics((byte)_room.GetPackedPosition(Entity.Position),0);
             SetAnimation(4);Script.AdvanceObjectUpdate(frame.Player);UpdatePiratian(frame.Player);return false;
         }
-        if (_source.Id == 0x3b) { UpdateGoron(frame.Player); return false; }
+        if (id == SeasonsInteractionId.Goron) { UpdateGoron(frame.Player); return false; }
         if (_source.Id == 0x3e)
         {
             Script.AdvanceObjectUpdate(frame.Player);
@@ -202,7 +214,7 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
             if (_source.Id is 0x30 or 0x32 && _room.Group == 1)
                 _room.SetPackedLayoutWithoutGraphics((byte)_room.GetPackedPosition(Entity.Position), 0);
         }
-        if (_source.Id == 0x3b) { UpdateGoron(frame.Player); return true; }
+        if (_source.Id == SeasonsInteractionId.Goron) { UpdateGoron(frame.Player); return true; }
         if (_source.Id == 0x3e && _source.SubId >> 4 == 0)
         {
             if (ReadByte(0x45) == 0)

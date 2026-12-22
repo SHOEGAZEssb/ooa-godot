@@ -311,6 +311,8 @@ use scripts:goronScript_text3_finishedGame as=goronScript_text3_biggoronSick nod
 use scripts:goronScript_text4_biggoronHealed node=2240
 use scripts:goronScript_text4_biggoronSick node=2239
 use scripts:goronScript_text5 node=2241
+use scripts:goronScript_upgradeRingBox node=2242
+  at 14 handler=wTextNumberSubstitution
 use scripts:ingoScript_tradingVase node=3100
   at 30 group=Count11
 use scripts:ingoScript_yahoo as=ingoScript_tradingVase node=3164

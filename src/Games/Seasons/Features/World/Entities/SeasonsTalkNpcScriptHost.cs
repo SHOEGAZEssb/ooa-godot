@@ -42,7 +42,7 @@ internal class SeasonsTalkNpcScriptHost : NpcInteractionCommandHost
         if(binding.Length==3 && binding[0]=='$')return Owner.ReadByte(Hex(binding));
         if (binding == "wNumTorchesLit" && _torches != null) return _torches.LitCount;
         if (binding == "wIsLinkedGame") return IsLinkedGame ? 1 : 0;
-        if (binding == "wRoomStateModifier") return Session.Memory.ReadField(binding);
+        if (binding is "wRoomStateModifier" or "wTextNumberSubstitution") return Session.Memory.ReadField(binding);
         if (binding is "$cfc0" or "$cfd0" or "$ccea") return Session.Memory.ReadWramByte(Hex(binding));
         if (binding.StartsWith("flag:", StringComparison.Ordinal)) return Rooms.SaveData.HasGlobalFlag(Hex(binding[5..])) ? 1 : 0;
         if (binding.StartsWith("treasure:", StringComparison.Ordinal)) return Rooms.SaveData.HasTreasure(Hex(binding[9..])) ? 1 : 0;
@@ -147,6 +147,9 @@ internal class SeasonsTalkNpcScriptHost : NpcInteractionCommandHost
                 if (TryGiveChildHeartReward(args[0])) return;
                 switch (args[0])
                 {
+                    case "scriptHelp.getNextRingboxLevel":
+                        Session.Inventory.WriteRingBoxUpgradeCapacityForText();
+                        return;
                     case "scriptHelp.resetBit5ofRoomFlags":
                         Session.Save.SetRoomFlag(Rooms.ActiveGroup, Rooms.CurrentRoom.Id, OracleSaveData.RoomFlagItem, false);
                         return;
