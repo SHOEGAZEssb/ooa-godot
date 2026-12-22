@@ -4,10 +4,10 @@
 
 | Status | Records | Meaning |
 | --- | --- | --- |
-| **I** | 254 | Implemented for this record with a traced production path and named regression. |
+| **I** | 255 | Implemented for this record with a traced production path and named regression. |
 | **P** | 2 | Partial; a native branch, dependency or verification is missing. |
 | **D** | 0 | Deliberately suppressed in production. |
-| **M** | 58 | No production route for this placement. |
+| **M** | 57 | No production route for this placement. |
 | **Total** | **314** | 150 rooms and 273 unique ID/subid keys |
 
 ## Implementation classifications
@@ -15,10 +15,10 @@
 | Classification | Positioned/state-derived rows | Family variants | Total |
 | --- | ---: | ---: | ---: |
 | Ordinary NPC adapter | 36 | 0 | 36 |
-| Specialized native interaction | 209 | 72 | 281 |
+| Specialized native interaction | 210 | 72 | 282 |
 | Event-owned actor | 11 | 0 | 11 |
 | Deliberately unsupported | 0 | 0 | 0 |
-| No production owner | 58 | 0 | 58 |
+| No production owner | 57 | 0 | 57 |
 | **Total** | **314** | **72** | **386** |
 
 ## Bipin and Blossom family variants
@@ -32,7 +32,7 @@
 
 | Room | Source records in placement order (`$id:$subid/v$var03`) |
 | --- | --- |
-| `0:08` | [M] `$52:$00/v$00` biggoron |
+| `0:08` | [I] `$52:$00/v$00` biggoron |
 | `0:0c` | [I] `$8c:$00/v$00` flyingRooster (`ValidateSeasonsFlyingRoosterRom`) |
 | `0:1f` | [I] `$8c:$01/v$00` flyingRooster (`ValidateSeasonsFlyingRoosterRom`) |
 | `0:2f` | [I] `$ce:$06/v$00` businessScrub |

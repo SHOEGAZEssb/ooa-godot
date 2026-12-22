@@ -54,34 +54,47 @@ public sealed class OracleAnimationData
         if (group == 0xff || !_groups.TryGetValue(group, out Frame[][]? tracks))
             return Array.Empty<int>();
 
-        int[] frameIndices = new int[tracks.Length];
-        int[] counters = new int[tracks.Length];
-        for (int track = 0; track < tracks.Length; track++)
-            counters[track] = tracks[track][0].Duration;
-
-        var pending = new Queue<int>();
+        var playback = new DirectPlayback();
+        playback.Load(tracks, _initialStates[group]);
         var applied = new List<int>();
-        long updates = Math.Max(0, completedUpdates);
-        for (long update = 0; update < updates; update++)
-        {
-            if (pending.Count != 0)
-                applied.Add(pending.Dequeue());
-
-            for (int track = 0; track < tracks.Length; track++)
-            {
-                counters[track]--;
-                if (counters[track] != 0&&!(update==0&&(_initialStates[group]&0x80)!=0))
-                    continue;
-
-                Frame[] frames = tracks[track];
-                int frameIndex = frameIndices[track];
-                pending.Enqueue(frames[frameIndex].HeaderIndex);
-                frameIndex = (frameIndex + 1) % frames.Length;
-                frameIndices[track] = frameIndex;
-                counters[track] = frames[frameIndex].Duration;
-            }
-        }
+        for (long update = 0; update < completedUpdates; update++)
+            if (playback.Advance() is int header) applied.Add(header);
         return applied.ToArray();
+    }
+
+    internal void LoadDirect(DirectPlayback playback, int group) =>
+        playback.Load(_groups[group], _initialStates[group]);
+
+    // loadAnimationData replaces the counters and pointers, leaving queued DMA writes intact.
+    internal sealed class DirectPlayback
+    {
+        private readonly Queue<int> _pending = new();
+        private Frame[][] _tracks = [];
+        private int[] _indices = [], _counters = [];
+        private bool _forced;
+
+        internal void Load(Frame[][] tracks, int state)
+        {
+            _tracks = tracks;
+            _indices = new int[tracks.Length];
+            _counters = tracks.Select(track => track[0].Duration).ToArray();
+            _forced = (state & 0x80) != 0;
+        }
+
+        internal int? Advance()
+        {
+            int? upload = _pending.TryDequeue(out int header) ? header : null;
+            for (int track = 0; track < _tracks.Length; track++)
+            {
+                if (!_forced && --_counters[track] != 0) continue;
+                var frames = _tracks[track];
+                _pending.Enqueue(frames[_indices[track]].HeaderIndex);
+                _indices[track] = (_indices[track] + 1) % frames.Length;
+                _counters[track] = frames[_indices[track]].Duration;
+            }
+            _forced = false;
+            return upload;
+        }
     }
 
     /// <summary>Reads the most recent matching tile from a shared, read-only sheet.</summary>

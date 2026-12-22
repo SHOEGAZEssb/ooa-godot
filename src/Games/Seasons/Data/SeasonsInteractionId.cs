@@ -21,6 +21,7 @@ internal static class SeasonsInteractionId
     internal const byte Talon = 0x45;
     internal const byte MiscStaticObjects = 0x4c;
     internal const byte SmallVolcano = 0x51;
+    internal const byte Biggoron = 0x52;
     internal const byte HeadSmelter = 0x53;
     internal const byte Ingo = 0x57;
     internal const byte GuruGuru = 0x58;

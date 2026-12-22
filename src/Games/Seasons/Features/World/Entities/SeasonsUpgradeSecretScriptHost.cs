@@ -43,6 +43,19 @@ internal class SeasonsUpgradeSecretScriptHost(NativeNpcRoomEntity owner, Seasons
         }
         switch (handler)
         {
+            case "asm15 fadeoutToWhite" when Owner is SeasonsSecretRewardRoomEntity fadeOut:
+                fadeOut.Fade(true);
+                return;
+            case "asm15 fadeinFromWhite" when Owner is SeasonsSecretRewardRoomEntity fadeIn:
+                fadeIn.Fade(false);
+                return;
+            case "asm15 fadeinFromWhiteWithDelay, $04" when Owner is SeasonsSecretRewardRoomEntity delayed:
+                delayed.Fade(false, 4);
+                return;
+            case "asm15 scriptHelp.createSwirlAtLink":
+                const int swirlDurationUpdates = 0x6e;
+                Entities.CreateEnergySwirl(Session.Link.Position, swirlDurationUpdates);
+                return;
             case "asm15 scriptHelp.masterDiver_forceLinkState":
                 const int returnY = 0x60, returnX = 0x50;
                 ScriptPlayer.RequestNativeScriptFacing(Owner, ObjectDirection.Up);

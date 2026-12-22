@@ -84,6 +84,7 @@ direct 40 scripts/seasons/scripts.s:piratianRoofScript 00 0 piratianRoofScript
 direct a5 scripts/seasons/scripts.s:dinScript_subid8Init 00 0 dinScript_subid8Init
 direct 4e scripts/seasons/scripts.s:troupeScript_inHoronVillage 00 0 troupeScript_inHoronVillage
 direct 25 scripts/seasons/scripts.s:mittensScript 00 0 mittensScript
+direct 52 object_code/seasons/interactions/biggoron.s:interactionCode52 00 0 biggoronScript
 direct 26 scripts/seasons/scripts.s:mittensOwnerScript 00 0 mittensOwnerScript
 direct 45 scripts/seasons/scripts.s:caveTalonScript 00 0 caveTalonScript
 direct 57 scripts/seasons/scripts.s:ingoScript_tradingVase 00 0 ingoScript_tradingVase

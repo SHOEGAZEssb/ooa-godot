@@ -13,8 +13,8 @@
 
 | Inventory | R | P | M | D | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Interaction IDs `$00-$e7` | 81 | 75 | 69 | 7 | 232 |
-| Expanded placed interaction contexts | 588 | 4 | 443 | 0 | 1035 |
+| Interaction IDs `$00-$e7` | 82 | 75 | 68 | 7 | 232 |
+| Expanded placed interaction contexts | 589 | 4 | 442 | 0 | 1035 |
 
 | Source placement inventory | Count |
 | --- | ---: |
@@ -113,7 +113,7 @@
 | `$4f` | [dinImprisonedEvent](../../external/oracles-disasm/object_code/seasons/interactions/dinImprisonedEvent.s) | — | — | — | 6 | R | Imprisonment `$00–$04` and post-Maku Seed taunt `$05` |
 | `$50` | [seasonsFairy](../../external/oracles-disasm/object_code/common/interactions/seasonsFairy.s) | — | — | — | 1 | R | Four spirit rewards and repeat dialogue |
 | `$51` | [smallVolcano](../../external/oracles-disasm/object_code/seasons/interactions/smallVolcano.s) | `$00-$01` | — | — | 0 | R | Both finite eruption sequences, rumble, screen shake and PART `$11:$00-$01`. |
-| `$52` | [biggoron](../../external/oracles-disasm/object_code/seasons/interactions/biggoron.s) | `$00` | — | — | 0 | M | — |
+| `$52` | [biggoron](../../external/oracles-disasm/object_code/seasons/interactions/biggoron.s) | `$00` | — | — | 0 | R | Lava Soup trade and postgame sword secret |
 | `$53` | [headSmelter](../../external/oracles-disasm/object_code/seasons/interactions/headSmelter.s) | `$00-$01` | — | — | 0 | P | Temple entrance `$00` hint, Bomb Flower and rocks; furnace `$01` missing |
 | `$54` | [subrosianAtD8Items](../../external/oracles-disasm/object_code/seasons/interactions/subrosianAtD8Items.s) | — | — | — | 1 | M | — |
 | `$55` | [subrosianAtD8](../../external/oracles-disasm/object_code/seasons/interactions/subrosianAtD8.s) | `$00-$01` | — | — | 0 | M | — |
@@ -271,7 +271,7 @@
 | `0:00` | [M] `$b3:$00/v$00` linkedCutscene<br>[M] `$22:$05/v$00` makuCutscenes |
 | `0:01` | [M] `$6b:$10/v$00` miscellaneous1 |
 | `0:03` | [M] `$88:$01/v$00` 88 |
-| `0:08` | [M] `$52:$00/v$00` biggoron |
+| `0:08` | [R] `$52:$00/v$00` biggoron |
 | `0:0c` | [R] `$8c:$00/v$00` flyingRooster |
 | `0:0d` | [R] `$6b:$03/v$00` miscellaneous1 |
 | `0:0f` | [R] `$6b:$21/v$00` miscellaneous1 |
@@ -839,6 +839,7 @@
 | Scope | Verification status |
 | --- | --- |
 | Rupee old man `$99` | `ValidateSeasonsOldManPlacementRom` stages entry to `$5:01` and `$1:9a`, an empty wallet and textbox closure. It compares both object streams, the position override, sprite pixels, the 300-rupee gift, HUD, sound requests, flag `$40` and control release against Seasons. `ValidateSeasonsOldManPaymentRom` stages exterior approaches, inventory, winter at `$0:28` and uncovered fee entrances. It burns the gift trees, enters `$5:01`, `$5:02` and `$5:04-$5:08`, compares dialogue and payments across wallet balances, and checks return visits. `ValidateSeasonsOldManCave` covers cancellation and re-entry at `$5:03`. |
+| Biggoron `$52:$00` in `$0:$08` | `ValidateSeasonsBiggoronRom` walks north from `$0:$18` and compares scroll initialization and the first normal update. Both update schedules compare sprite and mouth pixels, missing soup, refusal, the Goron Vase, full interaction slots, postgame secret cancellation and acceptance, reward effects, sound requests, flags, control release and re-entry. Room fixtures stage inventory, flags, starting positions, text choices and dismissal, and the ROM secret menu result. |
 | Ring Box Goron `$3b:$16` in `$5:$c5` | `ValidateSeasonsGoronRingBoxRom` stages room entry, inventory, choices and textbox closure. It walks Link to the Goron and compares both Biggoron states, refusal, missing and level 1–3 boxes, repeat dialogue and re-entry against Seasons. Both update schedules check sprite pixels, reward timing, item sound, flag `$40` and control release. With all interaction slots occupied, the flag is set without granting the upgrade. |
 | Elder secret Goron `$3b:$07` in `$5:$c8` | `ValidateSeasonsGoronSecretRom` stages room entry, linked status, trade progress, game ID, choices and textbox closure. Both update schedules compare slot deletion, Link’s approach, sprite pixels, refusal, acceptance, repeat dialogue and re-entry against Seasons. The checks include flag `$6c`, secret index `$08`, all five displayed symbols, waits and control release. |
 | Dragon Key keyhole `$6b:$03` in `$0:$0d` | `ValidateSeasonsDragonKeyholeRom` stages Link’s approach in all four seasons, plus wrong-key and full-slot cases in summer. It compares key motion, both waterfall scripts, flags, scroll timing, RNG, sound requests, the return warp and control release against Seasons. Pixel checks cover the doorway and the tile below it at `$0:$1d/$23` during the reveal and on re-entry. The US script shows `$cc` (yellow bricks in summer) before the summer layout restores the vine `$dd`. The return isolates Link from the season banner. `ValidateSharedBackgroundScrollLinkRom` stages Link state `$0e` and camera positions in both games. `ValidateSharedDarkRoomScrollRom` checks the shake reset against both ROMs. |

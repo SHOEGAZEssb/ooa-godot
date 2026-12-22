@@ -517,6 +517,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSeasonsMiscNpcState, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsSokraMittensAndBooks, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsMittensTradeRom, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsBiggoronRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsTalonRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsFirstSwordBindings, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsFirstSwordApproach, usesAgesFixture: false);

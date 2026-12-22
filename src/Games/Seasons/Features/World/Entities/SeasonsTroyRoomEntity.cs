@@ -1,24 +1,18 @@
 namespace Oracles;
 
 // troy.s, INTERAC_TROY $ca. State 2 owns counter1 while the script is suspended.
-internal sealed class SeasonsTroyRoomEntity : NativeNpcRoomEntity, ISeasonsPaletteUpdate
+internal sealed class SeasonsTroyRoomEntity : SeasonsSecretRewardRoomEntity
 {
     internal const int Reward = 0x43, State = 0x44, Counter = 0x46, Cursor = 0x78, Corner = 0x79,
         GameResult = 0x7a, Hidden = 0x7b, Playing = 2;
     internal const int Frames = 0xccf7, Seconds = 0xccf8, Minutes = 0xccf9;
     private const int RefillFrames = 180, Capacity = 4, TimeoutBcd = 0x30;
     internal const int SecondsSubstitution = 0xcbaa;
-    private readonly SeasonsGameplaySession _session;
-    private readonly SeasonsTalkNpcDatabase _data;
-    private readonly NativeObjectInstruction _source;
     private readonly CommonRoomEntityFactory _factory;
-    private bool _fading;
 
     internal SeasonsTroyRoomEntity(SeasonsGameplaySession session, SeasonsTalkNpcDatabase data,
         NativeObjectInstruction source, OracleRoomData room, CommonRoomEntityFactory factory)
-        : base(data.Create(source, room, session.World.SpritePalettes), session.Memory, session.Link,
-            index => data.Animation(source.Id, index), data.Text)
-    { _session = session; _data = data; _source = source; _factory = factory; }
+        : base(session, data, source, room) => _factory = factory;
 
     protected override bool InitializeNpc(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
     {
@@ -106,27 +100,5 @@ internal sealed class SeasonsTroyRoomEntity : NativeNpcRoomEntity, ISeasonsPalet
             WriteByte(Corner, corner);
             if (id != EnemyId.Rope) entities.TryCreatePuzzlePuff(point);
         }
-    }
-
-    internal void CreateSparkle() => _session.Entities.TryAllocateInteraction(() =>
-        new SeasonsTempleSparkleRoomEntity(_session, _data, _source with { Id = 0x84, SubId = 0 }, _session.Room));
-
-    internal void Fade(bool fadeOut, int delay = 1)
-    {
-        _session.Transitions.BeginNativeWhiteFade(fadeOut, delay);
-        _fading = true;
-    }
-
-    void ISeasonsPaletteUpdate.AdvancePaletteBeforeObjects()
-    {
-        if (!_fading) return;
-        if (_session.Transitions.NativePaletteFadeActive) _session.Transitions.AdvanceNativeWhiteFade();
-        else _fading = false;
-    }
-
-    public override void ReleaseNativeInteractionSlot()
-    {
-        if (_fading) _session.Transitions.CancelNativeWhiteFade(clearPresentation: true);
-        base.ReleaseNativeInteractionSlot();
     }
 }

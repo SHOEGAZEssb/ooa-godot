@@ -64,6 +64,7 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
     private NativeNpcRoomEntity CreateTalkNpc(NativeObjectInstruction source, OracleRoomData room)
     {
         var data = TalkNpcs;
+        if (source.Id == SeasonsInteractionId.Biggoron) return new SeasonsBiggoronRoomEntity(session, data, source, room);
         if (source.Id == 0x27) return new SeasonsSokraRoomEntity(session, data, source, room);
         if (!SeasonsTalkNpcDatabase.UsesMiscNpcHandler(source.Id)) return new SeasonsTalkNpcRoomEntity(session, data, source, room);
         return new(data.Create(source, room, session.World.SpritePalettes), session.Memory, session.Link,

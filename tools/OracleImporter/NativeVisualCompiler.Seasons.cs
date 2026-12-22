@@ -184,6 +184,7 @@ internal static partial class NativeIndexCompiler
             AnimationSet(Interaction(0x4c), 10);
             AnimationSet(Interaction(0x4e), 14);
             AnimationSet(Interaction(0x50), 1);
+            AnimationSet(Interaction(0x52), 4);
             AnimationSet(Interaction(0x53), 10, 7, 8, 9);
             AnimationSet(Interaction(0x57), 6);
             AnimationSet(Interaction(0x58), 8);
@@ -292,6 +293,7 @@ internal static partial class NativeIndexCompiler
             ActorSet(0x4e, "spr_din_2", [0x06]);
             ActorSet(0x4e, [0x07, 0x08, 0x09, 0x0a]);
             ActorSet(0x50, 9);
+            ActorSet(0x52, 1);
             ActorSet(0x53, "spr_subrosian_2", 1);
             ActorSet(0x57, 1);
             ActorSet(0x58, 1);

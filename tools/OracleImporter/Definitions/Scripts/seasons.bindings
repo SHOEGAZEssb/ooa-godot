@@ -166,6 +166,8 @@ use scripts:bathingSubrosianScript_2 node=1037
 use scripts:bathingSubrosianScript_stub node=1035
 use scripts:bathingSubrosianScript_text1 node=1033
 use scripts:bathingSubrosianScript_text3 node=1040
+use scripts:biggoronScript
+use scripts2:biggoronScript_giveBiggoronSword as=biggoronScript
 use scripts:blainoFightDoneScript node=3283
   at 18 group=Count4
   at 19 node=3306
