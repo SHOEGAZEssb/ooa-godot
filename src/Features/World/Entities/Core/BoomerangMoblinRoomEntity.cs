@@ -2,7 +2,7 @@
 namespace Oracles;
 
 internal sealed class BoomerangMoblinRoomEntity
-    : CombatEnemyRoomEntityAdapter<BoomerangMoblinCharacter>, IFixedRoomEntity
+    : CombatEnemyRoomEntityAdapter<BoomerangMoblinCharacter>, IFixedRoomEntity, IScreenTransitionPreloadRoomEntity
 {
     public BoomerangMoblinRoomEntity(
         BoomerangMoblinCharacter moblin,
@@ -19,6 +19,14 @@ internal sealed class BoomerangMoblinRoomEntity
                 moblin.ApplySwordKnockback,
                 soundRequested))
     { }
+
+    public ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)
+    {
+        // The native scroll pass visits state zero once; its route and RNG
+        // are already committed when normal movement resumes.
+        if (Entity.InitializationPending) Entity.UpdateFrame(Vector2.Zero);
+        return Entity.Visible ? ScreenTransitionPresentation.Visible : ScreenTransitionPresentation.Hidden;
+    }
 
     public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
     {
