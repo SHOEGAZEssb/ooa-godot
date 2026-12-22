@@ -35,7 +35,7 @@ class CompareTest(unittest.TestCase):
             status = compare(self.root / "native", self.root / "clone", self.root / "report")
         return status, json.loads((self.root / "report/report.json").read_text())
 
-    def write_gameplay(self, native, clone, *, same_pixels=False, prologue=None):
+    def write_gameplay(self, native, clone, *, same_pixels=False, prologue=None, positions=(0, 0)):
         layout = {0: {"update_count": 1}}
         self.write("native", [self.black], layout)
         self.write("clone", [self.black if same_pixels else self.white], layout)
@@ -43,18 +43,20 @@ class CompareTest(unittest.TestCase):
                                           ("clone", "clone-updates.jsonl", clone)):
             row = dict(update=0, held=0, pressed=0)
             if side == "native":
-                row.update(phase="gameplay", samples=0, gameplay=snapshot, prologue_dialogue_open=None)
+                row.update(phase="gameplay", samples=0, gameplay=snapshot, prologue_dialogue_open=None, prologue_dialogue_position=None)
             else:
-                row.update(state={"gameplay": snapshot, "prologue_dialogue_open": None})
+                row.update(state={"gameplay": snapshot, "prologue_dialogue_open": None, "prologue_dialogue_position": None})
             previous = []
             if prologue is not None:
                 row["update"] = 1
                 if side == "native": row["samples"] = 1
                 initial = dict(update=0, held=0, pressed=1)
                 if side == "native":
-                    initial.update(phase="gameplay", samples=0, gameplay=None, prologue_dialogue_open=prologue[0])
+                    initial.update(phase="gameplay", samples=0, gameplay=None, prologue_dialogue_open=prologue[0],
+                                   prologue_dialogue_position=positions[0] if prologue[0] else None)
                 else:
-                    initial.update(state={"gameplay": None, "prologue_dialogue_open": prologue[1]})
+                    initial.update(state={"gameplay": None, "prologue_dialogue_open": prologue[1],
+                                          "prologue_dialogue_position": positions[1] if prologue[1] else None})
                 previous.append(initial)
             (self.root / side / filename).write_text("".join(json.dumps(record) + "\n" for record in [*previous, row]))
 
@@ -65,15 +67,31 @@ class CompareTest(unittest.TestCase):
         return status, json.loads((self.root / "report/report.json").read_text())
 
     def test_pixel_mismatch_does_not_fail_equal_gameplay(self):
-        snapshot = dict.fromkeys(INTEGER_FIELDS, 0) | {"dialogue_open": False}
+        snapshot = dict.fromkeys(INTEGER_FIELDS, 0) | {"dialogue_open": False, "dialogue_position": None}
         self.write_gameplay(snapshot, snapshot)
         status, report = self.report_gameplay()
         self.assertEqual(status, 0)
         self.assertIsNotNone(report["first_rgb5_divergence"])
         self.assertEqual(report["logic"]["gameplay_updates_compared"], 1)
 
+    def test_textbox_placement_fails_even_with_identical_pixels(self):
+        snapshot = dict.fromkeys(INTEGER_FIELDS, 0) | {"dialogue_open": True, "dialogue_position": 0}
+        self.write_gameplay(snapshot, snapshot | {"dialogue_position": 2}, same_pixels=True)
+        status, report = self.report_gameplay()
+        self.assertEqual(status, 1)
+        self.assertEqual(report["logic"]["first_gameplay_difference"]["fields"],
+                         {"dialogue_position": {"native": 0, "clone": 2}})
+
+    def test_prologue_textbox_placement_fails_even_with_identical_pixels(self):
+        snapshot = dict.fromkeys(INTEGER_FIELDS, 0) | {"dialogue_open": False, "dialogue_position": None}
+        self.write_gameplay(snapshot, snapshot, same_pixels=True, prologue=(True, True), positions=(0, 2))
+        status, report = self.report_gameplay()
+        self.assertEqual(status, 1)
+        self.assertEqual(report["logic"]["first_prologue_difference"]["dialogue_position"],
+                         {"native": 0, "clone": 2})
+
     def test_subpixel_difference_fails_identical_visuals(self):
-        snapshot = dict.fromkeys(INTEGER_FIELDS, 0) | {"dialogue_open": False}
+        snapshot = dict.fromkeys(INTEGER_FIELDS, 0) | {"dialogue_open": False, "dialogue_position": None}
         self.write_gameplay(snapshot, snapshot | {"x_fixed": 1}, same_pixels=True)
         status, report = self.report_gameplay()
         self.assertEqual(status, 1)
@@ -83,7 +101,7 @@ class CompareTest(unittest.TestCase):
 
     def test_link_walk_pose_fails_even_with_same_position_and_pixels(self):
         snapshot = dict.fromkeys(INTEGER_FIELDS, 0) | {
-            "dialogue_open": False, "link_anim_mode": 0x10,
+            "dialogue_open": False, "dialogue_position": None, "link_anim_mode": 0x10,
             "link_anim_graphic": 0x58, "link_anim_counter": 4,
         }
         self.write_gameplay(snapshot, snapshot | {"link_anim_graphic": 0x54}, same_pixels=True)
@@ -94,7 +112,7 @@ class CompareTest(unittest.TestCase):
                          {"link_anim_graphic": {"native": 0x58, "clone": 0x54}})
 
     def test_prologue_dialogue_mismatch_fails_even_when_ordinary_gameplay_matches(self):
-        snapshot = dict.fromkeys(INTEGER_FIELDS, 0) | {"dialogue_open": False}
+        snapshot = dict.fromkeys(INTEGER_FIELDS, 0) | {"dialogue_open": False, "dialogue_position": None}
         self.write_gameplay(snapshot, snapshot, same_pixels=True, prologue=(True, False))
         status, report = self.report_gameplay()
         logic = report["logic"]
@@ -105,7 +123,7 @@ class CompareTest(unittest.TestCase):
                          {"native": True, "clone": False})
 
     def test_gameplay_activation_mismatch_fails_in_either_direction(self):
-        snapshot = dict.fromkeys(INTEGER_FIELDS, 0) | {"dialogue_open": False}
+        snapshot = dict.fromkeys(INTEGER_FIELDS, 0) | {"dialogue_open": False, "dialogue_position": None}
         original_root = self.root
         for native_active in (False, True):
             with self.subTest(native_active=native_active):
@@ -122,7 +140,7 @@ class CompareTest(unittest.TestCase):
                 self.assertIsNone(report["first_divergence"])
 
     def test_early_prologue_is_not_hidden_by_later_matching_gameplay(self):
-        snapshot = dict.fromkeys(INTEGER_FIELDS, 0) | {"dialogue_open": False}
+        snapshot = dict.fromkeys(INTEGER_FIELDS, 0) | {"dialogue_open": False, "dialogue_position": None}
         self.write_gameplay(snapshot, snapshot, same_pixels=True, prologue=(None, False))
         status, report = self.report_gameplay()
         self.assertEqual(status, 1)
@@ -136,7 +154,7 @@ class CompareTest(unittest.TestCase):
         self.assertEqual(report["logic"]["gameplay_updates_compared"], 0)
 
     def test_headless_gate_needs_only_update_traces(self):
-        snapshot = dict.fromkeys(INTEGER_FIELDS, 0) | {"dialogue_open": False}
+        snapshot = dict.fromkeys(INTEGER_FIELDS, 0) | {"dialogue_open": False, "dialogue_position": None}
         self.write_gameplay(snapshot, snapshot)
         for side in ("native", "clone"):
             (self.root / side / f"{side}.rgb.gz").unlink()

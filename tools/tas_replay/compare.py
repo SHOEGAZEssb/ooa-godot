@@ -8,7 +8,7 @@ from pathlib import Path
 import zlib
 
 from timeline import read_updates
-from game_state import FIELDS, differences
+from game_state import FIELDS, differences, validate_dialogue_position
 
 WIDTH, HEIGHT = 160, 144
 FRAME_BYTES = WIDTH * HEIGHT * 3
@@ -91,13 +91,17 @@ def logical_comparison(original_dir, clone_dir, *, verify_state=False):
                 key = "prologue_dialogue_open"
                 if key not in row or not (row[key] is None or type(row[key]) is bool):
                     raise ValueError(f"{side}: missing or invalid {key} at update {index}; record both captures again")
+                validate_dialogue_position(row, side, index, "prologue_")
             native_prologue = a["prologue_dialogue_open"]
             clone_prologue = b["state"]["prologue_dialogue_open"]
             result["prologue_updates_compared"] += native_prologue is not None and clone_prologue is not None
-            if native_prologue != clone_prologue and result["first_prologue_difference"] is None:
+            prologue_delta = {field: {"native": a["prologue_" + field],
+                                      "clone": b["state"]["prologue_" + field]}
+                              for field in ("dialogue_open", "dialogue_position")
+                              if a["prologue_" + field] != b["state"]["prologue_" + field]}
+            if prologue_delta and result["first_prologue_difference"] is None:
                 result["first_prologue_difference"] = {
-                    "update": index, "samples": a["samples"],
-                    "dialogue_open": {"native": native_prologue, "clone": clone_prologue}}
+                    "update": index, "samples": a["samples"], **prologue_delta}
             original, port = a["gameplay"], b["state"]["gameplay"]
             delta = differences(original, port, index)
             result["gameplay_updates_compared"] += original is not None and port is not None

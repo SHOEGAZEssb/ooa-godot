@@ -44,11 +44,13 @@ the clone's replay file slots are in-memory.
 - Exit 2: failed or incomplete capture, malformed data, or no comparable gameplay.
 - The default gate checks world group and room, exact 8.8 Link coordinates,
   facing, Link’s animation mode, body graphic and playback counter, open
-  dialogue, health, rupees, equipped items and sword level. Rerecord older
-  traces that do not contain the animation fields.
+  dialogue and resolved textbox placement, health, rupees, equipped items
+  and sword level. The placement is the native wTextboxPosition code (0 = top,
+  2 = bottom); closed boxes have no placement. Rerecord older traces that do
+  not contain these fields.
   `logic.first_gameplay_difference` and `logic.first_difference_by_field`
   give the update index, original sample timestamp and differing values.
-  The summoned prologue checks its own dialogue separately
+  The summoned prologue checks its own dialogue and placement separately
   (`logic.first_prologue_difference`), not the hidden gameplay Link.
   Title and file-select traces include the active screen and input edges.
   Early or late gameplay activation is itself a mismatch (`gameplay_active`)
@@ -128,7 +130,8 @@ retain that entry; the panel does not claim to sample halfway through a
 game update. The two sides can paint the result of an update at different
 times. Room, exact 8.8 coordinates, animation mode, graphic, counter and
 item IDs use hexadecimal; health values count quarter-hearts. Prologue
-frames compare only their dialogue. Use `--pixels-only` for RGB-only
+frames compare only their dialogue and textbox placement. The BOX cell
+shows the native placement code; closed boxes are gray (not applicable). Use `--pixels-only` for RGB-only
 captures or captures made with the diagnostic `video`/`polled` clocks.
 
 Open the MP4 to pause or scrub the two panes. The center `VIS` number is

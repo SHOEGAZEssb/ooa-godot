@@ -150,6 +150,7 @@ public partial class GameRoot
             pregame = _newGameIntro is not null,
             prologue_stage = _newGameIntro?.CurrentStage.ToString(),
             prologue_dialogue_open = prologueActive ? _newGameIntroScreen?.Dialogue.IsOpen : null,
+            prologue_dialogue_position = prologueActive ? _newGameIntroScreen?.Dialogue.NativeTextboxPosition : null,
             group = active ? (int?)_rooms.ActiveGroup : null,
             room = active ? (int?)_rooms.CurrentRoom.Id : null,
             link_x = active ? (float?)_scene.Player.Position.X : null,
@@ -185,7 +186,8 @@ public partial class GameRoot
             equipped_a = inventory.EquippedA,
             equipped_b = inventory.EquippedB,
             sword_level = inventory.SwordLevel,
-            dialogue_open = _scene.Dialogue.IsOpen
+            dialogue_open = _scene.Dialogue.IsOpen,
+            dialogue_position = _scene.Dialogue.NativeTextboxPosition
         };
     }
 

@@ -119,6 +119,7 @@ public partial class DialogueBox : Node2D
     private enum HeartPieceResult { None, Refill, Container }
     private HeartPieceResult _heartPieceResult;
     private bool _open;
+    private int _nativeTextboxPosition;
     private bool _consumeClosingInput;
     private bool _closing;
     private bool _scrollingText;
@@ -149,6 +150,8 @@ public partial class DialogueBox : Node2D
     internal event Action? HeartPieceRefillRequested;
 
     public bool IsOpen => _open;
+
+    internal int? NativeTextboxPosition => _open ? _nativeTextboxPosition : null;
     internal bool ApplicationUpdateOwned { get; set; }
     /// <summary>Stays set while the closing input is being consumed, even if the textbox has disappeared.</summary>
     public bool BlocksPlayerInput => _open || _consumeClosingInput;
@@ -436,6 +439,7 @@ public partial class DialogueBox : Node2D
             _ => throw new InvalidOperationException(
                 $"Unsupported wTextboxPosition ${position:x2}.")
         };
+        _nativeTextboxPosition = position;
         _gameplayPresentation = screen.IsGameplay;
         Position = new Vector2(0, screen.ScreenY(textboxY) +
             (_gameplayPresentation ? _presentationOffsetY : 0));

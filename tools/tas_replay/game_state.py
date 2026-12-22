@@ -2,6 +2,7 @@
 
 GAME_STATE, CUTSCENE_INDEX, TEXT_ACTIVE = 0xC2EE, 0xC2EF, 0xCBA0
 TEXT_DISPLAY_MODE, OPENED_MENU_TYPE = 0xCBA1, 0xCBCB
+TEXTBOX_POSITION = 0xCBAC
 INVENTORY_MENU, INVENTORY_TEXT_MODE = 1, 2
 STANDARD_GAMEPLAY = 2
 PREGAME_INTRO = 0x0D
@@ -19,7 +20,7 @@ INTEGER_FIELDS = ("group", "room", "x_fixed", "y_fixed", "facing",
                   "link_anim_mode", "link_anim_graphic", "link_anim_counter",
                   "health_quarters", "max_health_quarters", "rupees",
                   "equipped_a", "equipped_b", "sword_level")
-FIELDS = (*INTEGER_FIELDS, "dialogue_open")
+FIELDS = (*INTEGER_FIELDS, "dialogue_open", "dialogue_position")
 
 
 def decode_bcd(value):
@@ -43,6 +44,20 @@ def native_room_dialogue(read):
         read(TEXT_DISPLAY_MODE) == INVENTORY_TEXT_MODE)
 
 
+def native_dialogue_position(read, is_open):
+    # wTextboxPosition is the resolved native tilemap placement, not a text ID.
+    return read(TEXTBOX_POSITION) if is_open else None
+
+
+def validate_dialogue_position(row, side, index, prefix=""):
+    key = prefix + "dialogue_position"
+    opened = row.get(prefix + "dialogue_open")
+    value = row.get(key)
+    valid = (type(value) is int and 0 <= value <= 6) if opened else value is None
+    if key not in row or not valid:
+        raise ValueError(f"{side}: missing or invalid {key} at update {index}; record both captures again")
+
+
 def native_graphics_residency(read, game):
     # Diagnostic only: the native object graphics table retains unused headers.
     cursor = 0xcc06 if game == "ages" else 0xcc05
@@ -55,6 +70,7 @@ def native_gameplay(read, game, phase):
             or read(CUTSCENE_INDEX) == PREGAME_INTRO):
         return None
     group, room, slot_b, health, rupees, sword = RAM_LAYOUT[game]
+    dialogue_open = native_room_dialogue(read)
     return dict(group=read(group), room=read(room),
                 x_fixed=read(LINK_X) | read(LINK_X + 1) << 8,
                 y_fixed=read(LINK_Y) | read(LINK_Y + 1) << 8,
@@ -64,14 +80,16 @@ def native_gameplay(read, game, phase):
                 max_health_quarters=read(health + 1),
                 rupees=decode_bcd(read(rupees)) + 100 * decode_bcd(read(rupees + 1)),
                 equipped_a=read(slot_b + 1), equipped_b=read(slot_b),
-                sword_level=read(sword), dialogue_open=native_room_dialogue(read))
+                sword_level=read(sword), dialogue_open=dialogue_open,
+                dialogue_position=native_dialogue_position(read, dialogue_open))
 
 
 def validate_snapshot(state, side, index):
-    for field in FIELDS:
+    for field in (*INTEGER_FIELDS, "dialogue_open"):
         expected = bool if field == "dialogue_open" else int
         if not isinstance(state, dict) or type(state.get(field)) is not expected:
             raise ValueError(f"{side}: missing or invalid gameplay field {field} at update {index}")
+    validate_dialogue_position(state, side, index)
 
 
 def differences(original, clone, index):

@@ -1,7 +1,7 @@
 """Map each picture to the logical snapshots used by the comparison gate."""
 
 from compare import read_trace
-from game_state import validate_snapshot
+from game_state import validate_snapshot, validate_dialogue_position
 from timeline import read_updates
 
 
@@ -31,6 +31,7 @@ class PictureUpdates:
                 raise ValueError(f"{self.side}: missing gameplay snapshot at update {self.count}; recapture the run")
             if self.snapshot["gameplay"] is not None:
                 validate_snapshot(self.snapshot["gameplay"], self.side, self.count)
+            validate_dialogue_position(self.snapshot, self.side, self.count, "prologue_")
             self.count += 1
         # A count is the number of entries consumed, not the index of the last entry.
         return count, self.snapshot
@@ -59,6 +60,10 @@ def text_open(value):
     return "OPEN" if value else "CLOSED"
 
 
+def textbox_position(value):
+    return ("0 TOP", "1 MID", "2 BTM", "3 LOW", "4 MENU", "5 MID", "6 HIGH")[value]
+
+
 def room(value):
     group, number = value
     return f"{group:02X}:{number:02X}"
@@ -73,6 +78,7 @@ FIELDS_BY_ROW = (
     (("HP/4", ("health_quarters",), str), ("MAX/4", ("max_health_quarters",), str)),
     (("RUPEES", ("rupees",), str), ("SWORD", ("sword_level",), str)),
     (("ITEM A", ("equipped_a",), hex_byte), ("ITEM B", ("equipped_b",), hex_byte)),
+    (("BOX", ("dialogue_position",), textbox_position),),
 )
 
 
@@ -82,9 +88,13 @@ def field_value(snapshot, keys):
     state = snapshot["gameplay"]
     if state is not None:
         values = tuple(state[key] for key in keys)
+        if keys == ("dialogue_position",) and values[0] is None:
+            return None, None
         return ("gameplay", values if len(keys) > 1 else values[0])
-    if keys == ("dialogue_open",) and snapshot.get("prologue_dialogue_open") is not None:
-        return "prologue", snapshot["prologue_dialogue_open"]
+    if keys in (("dialogue_open",), ("dialogue_position",)):
+        value = snapshot.get("prologue_" + keys[0])
+        if value is not None:
+            return "prologue", value
     return None, None
 
 

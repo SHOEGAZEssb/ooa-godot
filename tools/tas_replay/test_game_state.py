@@ -2,7 +2,7 @@ import unittest
 
 from compare import FRAME_BYTES
 from game_state import (CUTSCENE_INDEX, GAME_STATE, PREGAME_INTRO, LINK_ANIM_COUNTER, LINK_ANIM_GRAPHIC, LINK_ANIM_MODE, LINK_X,
-                        RAM_LAYOUT, STANDARD_GAMEPLAY, TEXT_ACTIVE, TEXT_DISPLAY_MODE, OPENED_MENU_TYPE, native_gameplay, native_prologue_dialogue, native_graphics_residency)
+                        RAM_LAYOUT, STANDARD_GAMEPLAY, TEXT_ACTIVE, TEXTBOX_POSITION, TEXT_DISPLAY_MODE, OPENED_MENU_TYPE, native_gameplay, native_prologue_dialogue, native_dialogue_position, native_graphics_residency, validate_snapshot)
 from view import visual_similarity
 
 
@@ -13,7 +13,7 @@ class GameStateTest(unittest.TestCase):
                 memory = {GAME_STATE: STANDARD_GAMEPLAY, group: 3, room: 0x66,
                           slot_b: 5, slot_b + 1: 6, health: 9, health + 1: 12,
                           rupees: 0x23, rupees + 1: 0x01, sword: 1,
-                          LINK_X: 0x80, LINK_X + 1: 0x34, TEXT_ACTIVE: 1,
+                          LINK_X: 0x80, LINK_X + 1: 0x34, TEXT_ACTIVE: 1, TEXTBOX_POSITION: 2,
                           LINK_ANIM_MODE: 0x10, LINK_ANIM_GRAPHIC: 0x58, LINK_ANIM_COUNTER: 4}
                 state = native_gameplay(lambda address: memory.get(address, 0), game, "gameplay")
                 self.assertEqual((state["group"], state["room"]), (3, 0x66))
@@ -21,8 +21,25 @@ class GameStateTest(unittest.TestCase):
                 self.assertEqual((state["equipped_a"], state["equipped_b"]), (6, 5))
                 self.assertEqual((state["health_quarters"], state["sword_level"]), (9, 1))
                 self.assertTrue(state["dialogue_open"])
+                self.assertEqual(state["dialogue_position"], 2)
                 self.assertEqual((state["link_anim_mode"], state["link_anim_graphic"],
                                   state["link_anim_counter"]), (0x10, 0x58, 4))
+
+    def test_textbox_position_ignores_stale_closed_position_and_rejects_bad_schema(self):
+        for game in RAM_LAYOUT:
+            with self.subTest(game=game):
+                memory = {GAME_STATE: STANDARD_GAMEPLAY, TEXTBOX_POSITION: 2}
+                read = lambda address: memory.get(address, 0)
+                closed = native_gameplay(read, game, "gameplay")
+                self.assertIsNone(closed["dialogue_position"])
+                validate_snapshot(closed, game, 0)
+                with self.assertRaisesRegex(ValueError, "dialogue_position"):
+                    validate_snapshot(closed | {"dialogue_position": 2}, game, 0)
+                for invalid in (None, True, 7):
+                    with self.assertRaisesRegex(ValueError, "dialogue_position"):
+                        validate_snapshot(closed | {"dialogue_open": True, "dialogue_position": invalid}, game, 0)
+                self.assertEqual(native_dialogue_position(read, True), 2)
+                self.assertIsNone(native_dialogue_position(read, False))
 
     def test_graphics_residency_keeps_unused_native_headers(self):
         for game, cursor in (("ages", 0xcc06), ("seasons", 0xcc05)):

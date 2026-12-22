@@ -13,7 +13,7 @@ import tempfile
 import zipfile
 from pathlib import Path
 
-from game_state import native_gameplay, native_prologue_dialogue, native_graphics_residency
+from game_state import native_gameplay, native_prologue_dialogue, native_dialogue_position, native_graphics_residency
 
 WIDTH, HEIGHT = 160, 144
 FRAME_SAMPLES = 35112
@@ -297,6 +297,7 @@ class UpdateTrace:
                        menu_cursor=core.read(FILE_CURSOR))
         if self.game is not None:
             row["prologue_dialogue_open"] = native_prologue_dialogue(core.read_game_wram, phase)
+            row["prologue_dialogue_position"] = native_dialogue_position(core.read_game_wram, row["prologue_dialogue_open"])
             row["gameplay"] = native_gameplay(core.read_game_wram, self.game, phase)
             if row["gameplay"] is not None:
                 row["graphics_residency"] = native_graphics_residency(core.read_game_wram, self.game)
