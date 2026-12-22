@@ -6,12 +6,13 @@ internal sealed partial class GohmaGelCharacter : EnemyCharacter
     private readonly GohmaCharacter _parent;
     private readonly RoomEntityManager _world;
     private readonly OracleRoomData _room;
-    private readonly int _variant;
+    private enum Phase { Spawn, Launch, Airborne, Landed }
+    internal int Variant { get; }
     private int _angle, _wait, _z, _speedZ;
-    private bool _initialized, _landed;
+    private Phase _phase;
     private Vector2 _target;
     internal int ZHigh => _z >> 8;
-    internal override bool InitializationPending => !_initialized;
+    internal override bool InitializationPending => _phase == Phase.Spawn;
     protected override Vector2 AnimationDrawOffset => base.AnimationDrawOffset + Vector2.Down * ZHigh;
 
     internal GohmaGelCharacter(GohmaCharacter parent, RoomEntityManager world, OracleRoomData room, int variant)
@@ -19,7 +20,7 @@ internal sealed partial class GohmaGelCharacter : EnemyCharacter
         _parent = parent;
         _room = room;
         _world = world;
-        _variant = variant;
+        Variant = variant;
         var definition = EnemyDefinitionDatabase.For(world.AssetRoot).Get(SeasonsEnemyId.GohmaGel, variant);
         InitializeEnemy(parent.Position, EnemyCharacterConfiguration.FromImported(definition), positionedOam: true);
         ConfigureSwordKnockback(room, EnemyKnockbackMotion.ScreenBoundary);
@@ -32,23 +33,28 @@ internal sealed partial class GohmaGelCharacter : EnemyCharacter
     {
         if (_parent.Health == 0) { Finish(); return; }
         if (IsDead || BeginFrame()) return;
-        if (!_initialized)
+        if (_phase == Phase.Spawn)
         {
-            _initialized = true;
             _world.Random.Next();
-            _speedZ = -0x100;
-            _angle = _world.Random.Next().Value & 31;
+            _phase = Phase.Launch;
             return;
         }
-        if (!_landed)
+        if (_phase == Phase.Launch)
         {
-            _landed = OracleObjectMath.UpdateSpeedZ(ref _z, ref _speedZ, 14);
-            if (!_landed) Move(ObjectSpeed.Speedc0);
+            // state $08 draws the angle on the next visit and falls through to $09.
+            _speedZ = -0x100;
+            _angle = _world.Random.Next().Value & 31;
+            _phase = Phase.Airborne;
+        }
+        if (_phase == Phase.Airborne)
+        {
+            if (OracleObjectMath.UpdateSpeedZ(ref _z, ref _speedZ, 14)) _phase = Phase.Landed;
+            else Move(ObjectSpeed.Speedc0);
             return;
         }
         AdvanceAnimation();
         var target = frame.EnemyTarget ?? frame.Player.Position;
-        if (_variant is 0 or 2)
+        if (Variant is 0 or 2)
         {
             if (_wait > 0 && --_wait != 0) return;
             if (_speedZ == 0 && _z == 0)
@@ -63,11 +69,11 @@ internal sealed partial class GohmaGelCharacter : EnemyCharacter
         if (_wait == 0)
         {
             _target = target;
-            _angle = _variant == 1 ? _world.Random.Next().Value & 31 :
+            _angle = Variant == 1 ? _world.Random.Next().Value & 31 :
                 (OracleObjectMovement.Shared.RelativeAngle(Position, target) + ((_world.Random.Next().Value & 1) == 0 ? 4 : -4)) & 31;
-            _wait = _variant == 1 ? 60 : 90;
+            _wait = Variant == 1 ? 60 : 90;
         }
-        if (_variant == 1 && _wait < 60) _angle = OracleObjectMovement.Shared.RelativeAngle(Position, _target);
+        if (Variant == 1 && _wait < 60) _angle = OracleObjectMovement.Shared.RelativeAngle(Position, _target);
         _wait--;
         Move(ObjectSpeed.Speedc0);
     }

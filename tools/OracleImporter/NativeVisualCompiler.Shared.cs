@@ -161,6 +161,10 @@ internal static partial class NativeIndexCompiler
 
         private void SharedObjects()
         {
+            Table("objects/dungeon_disappearing_platform_visual", "sprite\ttile-base\tpalette\tsource-grayscale-inverted\tanimations-base64\tsource",
+                F.Sprite, F.Tiles, F.Palette, F.Inverted, F.EncodedAnimation, F.Source);
+            Row(Interaction(0xa3), [null, $"data/{(_ages ? "ages" : "seasons")}/interactionAnimations.s:interactiona3Animations"], [0]);
+
             Table("objects/crows", "id\tsubid\tsprite\ttile-base\tpalette\tradius-y\tradius-x\tdamage-quarters\thealth\tspeed-raw\tperched-right\tperched-left\tflight-right\tflight-left",
                 F.Selector, F.Selector, F.Sprite, F.Tiles, F.Palette, F.RadiusY, F.RadiusX,
                 F.Damage, F.Health, F.EffectValue, F.Animation, F.Animation, F.Animation, F.Animation);

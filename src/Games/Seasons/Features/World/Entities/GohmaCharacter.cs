@@ -17,6 +17,7 @@ internal sealed partial class GohmaCharacter : EnemyCharacter
     private bool _collision, _dying, _deathReady, _lostClaw, _grabbing;
     private int _wait, _cooldown, _angle, _z, _speedZ, _blink, _eye = Closed, _block;
     internal int Children { get; set; }
+    internal int Counter => _wait;
     internal int SubId { get; }
     internal int ZHigh => _z >> 8;
     internal int Mode { get; private set; }
@@ -198,8 +199,10 @@ internal sealed partial class GohmaCharacter : EnemyCharacter
                 if ((AnimationParameter & 0x80) != 0) { _phase = Phase.Wait; _wait = 60; _eye = Closed; }
                 break;
             case Phase.SpawnGels:
-                if (AnimationParameter == 0xff) { StartWalk(link); return; }
-                if ((AnimationParameter & 0x7f) != 0 && --_wait == 0)
+                // state $0d: INC precedes RES 7 and DEC. $80 skips the timer, $01 advances it.
+                byte next = unchecked((byte)(AnimationParameter + 1));
+                if (next == 0) { StartWalk(link); return; }
+                if ((next & 0x7f) != 1 && --_wait == 0)
                 {
                     _wait = 7;
                     if (Children < MaxGels)
@@ -231,6 +234,13 @@ internal sealed partial class GohmaCharacter : EnemyCharacter
     }
 
     private bool FacesLink(Vector2 link) => ((OracleObjectMovement.Shared.RelativeAngle(Position, link) + 6) & 31) >= 13;
+
+    internal void OnClawDestroyed()
+    {
+        _lostClaw = true;
+        Health = SecondHealth;
+        _phase = Phase.Wait;
+    }
 
     private void UpdateEye(Vector2 link)
     {
@@ -292,9 +302,7 @@ internal sealed partial class GohmaCharacter : EnemyCharacter
             }
             else if (AnimationParameter == 0x80)
             {
-                parent._lostClaw = true;
-                parent.Health = SecondHealth;
-                parent._phase = Phase.Wait;
+                parent.OnClawDestroyed();
                 Finish();
                 return;
             }

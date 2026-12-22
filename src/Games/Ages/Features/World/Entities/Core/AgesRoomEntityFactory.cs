@@ -732,13 +732,15 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
             yield return entity;
         int? BoundStreamOrder(NativeObjectInstruction instruction)
         {
-            if (instruction.Opcode is 1 or 2 && instruction.Id == InteractionId.MovingSideScrollPlatform) return 0;
+            if (instruction.Opcode is 1 or 2 &&
+                instruction.Id is InteractionId.MovingSideScrollPlatform or InteractionId.DisappearingPlatform) return 0;
             // other main-data interactions have typed construction bindings above.
             return enemies.PlacementOrder(group, room.Id, instruction.Address);
         }
     }
 
     public IRoomEntity CreateStreamInteraction(NativeObjectInstruction source, OracleRoomData room, EnemyPlacementContext placement) =>
+        source is { Opcode: 1 or 2, Id: InteractionId.DisappearingPlatform } ? _common.CreateDisappearingPlatform(source) :
         source is { Opcode: 1 or 2, Id: InteractionId.MovingSideScrollPlatform } ?
             new MovingSideScrollPlatformRoomEntity(new(source.X, source.Y),
                 Resources.DungeonInteractions.SidePlatform(source.SubId),

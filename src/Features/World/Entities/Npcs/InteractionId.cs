@@ -64,6 +64,8 @@ public static class InteractionId
     public const int ExclamationMark = 0x9f;
     // constants/common/interactions.s: INTERAC_MOVING_SIDESCROLL_PLATFORM
     public const int MovingSideScrollPlatform = 0xa1;
+    /// <summary>INTERAC_DISAPPEARING_SIDESCROLL_PLATFORM in both games' interaction tables.</summary>
+    public const int DisappearingPlatform = 0xa3;
     // constants/common/interactions.s: INTERAC_BIPIN_BLOSSOM_FAMILY_SPAWNER
     public const int BipinBlossomFamilySpawner = 0xac;
     // constants/common/interactions.s: INTERAC_CREATE_OBJECT_AT_EACH_TILEINDEX

@@ -34,7 +34,7 @@ internal sealed partial class NativeRomAssets
         }
         Table("objects/trampoline_ceilings", rows.ToString());
 
-        const string pattern = "d4floorTrapRoom_tilesToBreak", phases = "interactionCodea3@subidData";
+        const string pattern = "d4floorTrapRoom_tilesToBreak";
         const string traps = "seasonsTable_0c_694c";
         rows.Clear().Append("# subid\tprobe-y\tsegments\tsource\n");
         foreach (int sub in new[] { 1, 3 })
@@ -54,8 +54,8 @@ internal sealed partial class NativeRomAssets
         var holes = Bytes(pattern, 37);
         if (holes[^1] != 0 || holes[..^1].Any(position => position == 0 || position >= 0xb0))
             throw new System.IO.InvalidDataException($"{pattern}: invalid floor sequence.");
-        Table("objects/dancing_dragon", "# holes\tplatform-phases\tintro-base64\tsource\n" +
-            $"{string.Join(',', holes[..^1])}\t{string.Join(',', Bytes(phases, 6))}\t{Base64(Dialogue(0x2f02))}\t{pattern},{phases}\n");
+        Table("objects/dancing_dragon", "# holes\tintro-base64\tsource\n" +
+            $"{string.Join(',', holes[..^1])}\t{Base64(Dialogue(0x2f02))}\t{pattern}\n");
 
         rows.Clear().Append("# label\tvalues\n");
         void Range(string label, int length) => rows.Append($"{label}\t{string.Join(',', Bytes(label, length))}\n");

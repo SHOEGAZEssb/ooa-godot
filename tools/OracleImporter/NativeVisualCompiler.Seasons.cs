@@ -420,10 +420,6 @@ internal static partial class NativeIndexCompiler
                 F.Sprite, F.Tiles, F.Palette, F.Inverted, F.EncodedAnimation, F.Source);
             Row(Interaction(0xa1), [null, "data/seasons/interactionAnimations.s:interactiona1Animations"], Sequence(4, encoding: Format.AtLabel));
 
-            Table("objects/dungeon_disappearing_platform_visual", "sprite\ttile-base\tpalette\tsource-grayscale-inverted\tanimations-base64\tsource",
-                F.Sprite, F.Tiles, F.Palette, F.Inverted, F.EncodedAnimation, F.Source);
-            Row(Interaction(0xa3), [null, "data/seasons/interactionAnimations.s:interactiona3Animations"], [0]);
-
             Table("objects/dungeon_trampoline_visual", "sprite\ttile-base\tpalette\tsource-grayscale-inverted\tanimations-base64\tsource",
                 F.Sprite, F.Tiles, F.Palette, F.Inverted, F.EncodedAnimation, F.Source);
             Row(Interaction(0x7c), [null, "data/seasons/interactionAnimations.s:interaction7cAnimations"], [new Pose(0, Format.IgnoreLoop)]);

@@ -446,6 +446,8 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
     {
         { Opcode: 1 or 2, Id: InteractionId.MovingSideScrollPlatform } =>
             static (factory, row, _) => factory.CreateSidePlatform(row),
+        { Opcode: 1 or 2, Id: InteractionId.DisappearingPlatform } =>
+            static (factory, row, _) => factory._common.CreateDisappearingPlatform(row),
         { Opcode: 2, Id: SeasonsInteractionId.SmallVolcano, SubId: 0 or 1 } =>
             static (factory, row, _) => new VolcanoEruptionRoomEntity(new(row.X, row.Y),
                 factory._volcanoSteps[row.SubId], (VolcanoRockKind)row.SubId, repeat: false, factory.Session.Entities),
@@ -639,8 +641,6 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
             {Id:0xc6,SubId:0}=>new SeasonsHerosCaveSwordRoomEntity(session,HerosCave,
                 HerosCave.CreateSword(new(source.X,source.Y),session.World.SpritePalettes)),
             { Id: InteractionId.BusinessScrub, SubId: 9 or 0x0a } => CreateBusinessScrub(source, room),
-            { Id: SeasonsInteractionId.DisappearingPlatform } =>
-                new DisappearingPlatformRoomEntity(source, DancingDragon, owner),
             { Id: SeasonsInteractionId.DancingDragonFloorTrap, SubId: 0 } =>
                 new DancingDragonFloorTrap(owner, rooms, _common, room, source, DancingDragon.FloorTiles),
             { Id: SeasonsInteractionId.Miscellaneous2, SubId: 0 } => new SeasonsTimedBridgeRoomEntity(

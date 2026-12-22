@@ -60,6 +60,7 @@ internal static partial class NativeIndexCompiler
             "keese_updateDeceleration@bits", "keese_updateDeceleration@speeds", "label_07_227@data",
             "likelike_state9", "linkState0c", "linkState0d@substate4", "minecartCheckCollisions",
             "minecartCheckCollisions@trackData", "moblin_state_8", "moldorm_state1",
+            "interactionCodea3@subidData", "interactionCodea3@state1", "interactionCodea3@state2", "interactionCodea3@state4",
             "movingPlatform_scriptTable", "movingSidescrollPlatformScriptTable", "nextToChestTile",
             "nextToSignTile", "nextToSignTile@noMatch", "objectCollisionTable", "objectMakeTileSolid",
             "objectSetVisible81", "octorok_counter1Values", "octorok_state_08", "octorok_state_0b",

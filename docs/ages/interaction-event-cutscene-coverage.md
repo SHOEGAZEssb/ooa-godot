@@ -271,7 +271,7 @@
 | `$a0` | [floatingImage](../../external/oracles-disasm/object_code/common/interactions/floatingImage.s) | — | R | — |
 | `$a1` | [movingSidescrollPlatform](../../external/oracles-disasm/object_code/common/interactions/movingSidescrollPlatform.s) | $00-$0e | R | — |
 | `$a2` | [movingSidescrollConveyor](../../external/oracles-disasm/object_code/common/interactions/movingSidescrollConveyor.s) | — | N | — |
-| `$a3` | [disappearingSidescrollPlatform](../../external/oracles-disasm/object_code/ages/interactions/disappearingSidescrollPlatform.s) | — | N | — |
+| `$a3` | [disappearingSidescrollPlatform](../../external/oracles-disasm/object_code/ages/interactions/disappearingSidescrollPlatform.s) | — | N | Shared actor tested with a fixture in `$6:68` |
 | `$a4` | [circularSidescrollPlatform](../../external/oracles-disasm/object_code/ages/interactions/circularSidescrollPlatform.s) | $00-$02 | R | — |
 | `$a5` | [touchingBook](../../external/oracles-disasm/object_code/ages/interactions/touchingBook.s) | — | R | — |
 | `$a6` | [makuSeed](../../external/oracles-disasm/object_code/ages/interactions/makuSeed.s) | — | R | — |
@@ -489,3 +489,4 @@
 | PROOF-03 | Maku Sprout rescue `$1:$38` from the wait after `TX_1203` through return of control and screen transitions | `ValidateMakuSproutRescueRom` compares scripted Moblin allocation, two sword hits, death effects, room counts, dialogue and gate timing against the Ages ROM. A separate statue fixture checks allocation order. |
 | PROOF-04 | Business Scrub `$ce:$03` in `$1:$81` and `$ce:$06` in Seasons `$0:$2f` | `ValidateBusinessScrubBushAllocationRom` stages short-lived `$9f` interactions to leave zero or one free slot for the bush. It compares child allocation, six sound RAM writes on failure, solid terrain and subsequent dialogue against both ROMs. |
 | PROOF-05 | Mature Gasha spots `$b6:$03` in Ages `$0:$7b` and `$b6:$0f` in Seasons `$0:$c8` | `ValidateSharedGashaNutRom` stages 40 kills and a full part pool, then frees slot 7. Both ROMs check `$17:$01` allocation and retry timing, nut pixels, a staged punch, invulnerable and vulnerable sword swings, and the spot’s movement and control locks through `TX_3501`. |
+| PROOF-06 | Disappearing platforms `$a3:$00-$02` | `ValidateSharedDisappearingPlatformsRom` stages three platforms in Ages and uses all 12 placements in Seasons `$6:5d`. Both ROMs check phase timers, visibility, pixels, appearance sounds and rider release through the first updates of the fall. |
