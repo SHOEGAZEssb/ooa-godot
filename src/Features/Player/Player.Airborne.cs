@@ -325,16 +325,7 @@ public partial class Player
 			}
 			_topDownAirLandingTarget = null;
 			_topDownAirIgnoresWalls = false;
-			var active = ApplyTopDownTileTypes();
-			if ((TerrainType)_inventory.RuntimeState.ReadField("wActiveTileType") is TerrainType.Hole or TerrainType.WarpHole)
-			{
-				_holePullCounter = parameters.HoleStandingCounter;
-				// initLinkState supersedes a state02 selected by landing.
-				if(_fallInHoleInitializePending)_forcedRespawnPhase=0;
-				_fallingInHole=false;
-				_pullingIntoHole = true;
-				_holePullPackedPosition = active.PackedPosition;
-			}
+			var active = ApplyTopDownLandingTerrain(parameters);
 			_world.PlaySound(parameters.LandSound);
 			return active;
 		}
@@ -343,6 +334,21 @@ public partial class Player
 			_topDownAirSpeedZ = parameters.MaximumFallSpeed;
 		AdvanceNativeLinkAnimation();
 		return null;
+	}
+
+	private ActiveTerrainInfo ApplyTopDownLandingTerrain(TopDownAirParameters parameters)
+	{
+		var active = ApplyTopDownTileTypes();
+		if ((TerrainType)_inventory.RuntimeState.ReadField("wActiveTileType") is TerrainType.Hole or TerrainType.WarpHole)
+		{
+			_holePullCounter = parameters.HoleStandingCounter;
+			// initLinkState supersedes a state02 selected by landing.
+			if(_fallInHoleInitializePending)_forcedRespawnPhase=0;
+			_fallingInHole=false;
+			_pullingIntoHole = true;
+			_holePullPackedPosition = active.PackedPosition;
+		}
+		return active;
 	}
 
 	internal void AdvanceTopDownAirUpdateForValidation(

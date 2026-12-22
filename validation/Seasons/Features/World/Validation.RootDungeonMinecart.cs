@@ -74,7 +74,22 @@ public sealed partial class ValidationRoot
                 ((INativeSpecialObjectRoomEntity)body).NativeSpecialObjectPosition=new(120,24);
                 s.Memory.SetWramByte(0xd108,2);s.Memory.SetWramByte(0xd109,0x10);s.Memory.SetWramByte(0xd130,2);
                 native.Word(0xd10a,24*256);native.Word(0xd10c,120*256);native[0xd108]=2;native[0xd109]=0x10;native[0xd130]=2;
-                for(int tick=0;tick<100&&(s.Link.MinecartRideActive || s.Link.MinecartJumpActive);tick++)Step(1);
+                bool heldLanding = false;
+                for (int tick = 0; tick < 100 && (s.Link.MinecartRideActive || s.Link.MinecartJumpActive); tick++)
+                {
+                    int air = native.ReadNativeByte(s.Memory.FieldAddress("wLinkInAir"));
+                    bool lands = !heldLanding && (air & 0x80) != 0 && (short)native.Word(0xd014) > 0 &&
+                        (short)native.Word(0xd00e) + (short)native.Word(0xd014) >= 0;
+                    Step(1, lands ? Vector2.Up : Vector2.Zero);
+                    if (lands)
+                    {
+                        heldLanding = true;
+                        FailIf(s.Link.MinecartJumpActive || native.ReadNativeByte(s.Memory.FieldAddress("wLinkInAir")) != 0 ||
+                            s.Link.LinkAnimationCounter != native[0xd020],
+                            "Seasons must run Link's ground animation on the same visit as a minecart landing with Up held.");
+                    }
+                }
+                FailIf(!heldLanding, "Seasons must exercise held input on the cart landing update.");
                 Step(3);
                 FailIf(s.Link.MinecartRideActive || s.Link.MinecartJumpActive || s.Memory.ReadWramByte(0xcd80)!=3 ||
                     s.Entities.Entities<MinecartInteractionRoomEntity>().Count!=1 || s.Entities.Entities<MinecartRoomEntity>().Count!=0 ||

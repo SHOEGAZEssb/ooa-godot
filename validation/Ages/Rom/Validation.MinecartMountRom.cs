@@ -174,7 +174,22 @@ public sealed partial class ValidationRoot
                 for (int travel = 0; !cart.Dismounting && travel < 256; travel++) Step();
                 FailIf(!cart.Dismounting || rom[0xcc2c] != 0xd0,
                     "Bounded Skull rail route must stop at its native platform and dismount.");
-                Step(48);
+                bool heldLanding = false;
+                for (int tick = 0; tick < 48; tick++)
+                {
+                    bool lands = !bombchu && heartRing == 0xff && !heldLanding &&
+                        (rom[0xcc5c] & 0x80) != 0 && (short)rom.Word(0xd014) > 0 &&
+                        (short)rom.Word(0xd00e) + (short)rom.Word(0xd014) >= 0;
+                    Step(1, lands ? 0x18 : 0xff);
+                    if (lands)
+                    {
+                        heldLanding = true;
+                        FailIf(_player.MinecartJumpActive || rom[0xcc5c] != 0 ||
+                            _player.LinkAnimationCounter != rom[0xd020],
+                            "Ages must run Link's ground animation on the same visit as a minecart landing with Left held.");
+                    }
+                }
+                FailIf(!bombchu && heartRing == 0xff && !heldLanding, "Ages must exercise held input on the cart landing update.");
                 FailIf(cart.Dismounting || _player.MinecartJumpActive || _player.MinecartRideActive ||
                     _currentRoom.IsSolid(_player.Position),
                     "Completed cart dismount must land on reachable floor before another approach.");

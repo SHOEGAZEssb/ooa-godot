@@ -390,7 +390,7 @@ public partial class Player
 			AdvanceMinecartJumpUpdate();
 	}
 
-	private void AdvanceMinecartJumpUpdate()
+	private ActiveTerrainInfo? AdvanceMinecartJumpUpdate()
 	{
 		TopDownAirParameters parameters =
 			TopDownAirDatabase.For(AssetRoot).Parameters;
@@ -409,7 +409,11 @@ public partial class Player
 		if (landed)
 		{
 			ClearTopDownAirState();
+			var terrain = ApplyTopDownLandingTerrain(parameters);
 			_world.PlaySound(parameters.LandSound);
+			Position = OracleObjectMath.ToPixelPosition(_precisePosition);
+			QueueRedraw();
+			return terrain;
 		}
 		else
 		{
@@ -426,5 +430,6 @@ public partial class Player
 
 		Position = OracleObjectMath.ToPixelPosition(_precisePosition);
 		QueueRedraw();
+		return null;
 	}
 }

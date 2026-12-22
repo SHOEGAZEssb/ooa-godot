@@ -1669,7 +1669,17 @@ public partial class Player : Node2D
 					Input.IsActionPressed("attack"), Input.IsActionPressed("item"),
 					DirectionalInputJustPressed());
 			if (_world.UpdateBoomerangParent(this)) _lastMovementInput = Vector2.Zero;
-			AdvanceMinecartJumpUpdate();
+			var minecartMovementStart = _precisePosition;
+			int landingAngle = _minecartJumpAngle;
+			if (AdvanceMinecartJumpUpdate() is { } terrain)
+			{
+				// linkUpdateInAir clears wLinkInAir on landing. State01 then
+				// takes its grounded path without visiting item parents again.
+				var landingInput = _world.MovementDisabled ? Vector2.Zero : _lastMovementInput;
+				if (!TryAdvanceTopDownSwimming(landingInput, landingAngle, minecartMovementStart,
+					attackJustPressed: false, diveJustPressed: false, terrainBeforeMotion: terrain))
+					AdvanceMovementAfterItemParents(delta, landingInput, minecartMovementStart);
+			}
 			return;
 		}
 		if (_companionJumpControlled)
