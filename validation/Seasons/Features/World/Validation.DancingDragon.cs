@@ -138,6 +138,132 @@ public sealed partial class ValidationRoot
 
     private void ValidateSeasonsDancingDragonRewardsRom() => CheckSeasonsDungeonRewardsRom(4, 0x6a, 0x5f);
 
+    private void ValidateSeasonsGohmaSwordRom()
+    {
+        foreach (bool lethal in new[] { false, true })
+        WithGameplayCheckpoint(OracleGame.Seasons, (root, batched) =>
+        {
+            const int boss = 0x7b, eye = 0xd180, body = 0xd280, claw = 0xd380;
+            const int freezeEnemies = 4, phaseOne = 0x0c, phaseTwo = 0x0d;
+            bool full = !lethal;
+            var s = root._seasonsGameplay!;
+            var app = new ApplicationValidationFixture(root);
+            s.Inventory.GiveTreasure(TreasureId.Sword, 1);
+            s.Inventory.EquipA(TreasureId.Sword);
+            s.Inventory.EquipB(0);
+            s.DebugTravel(4, 0x5f);
+            s.Link.WarpTo(new(120, 88));
+            app.Step(5, Vector2.Zero);
+            var parts = s.Entities.Entities<GohmaCharacter>().OrderBy(actor => actor.SubId).ToArray();
+            var main = parts.Single(actor => actor.SubId == GohmaCharacter.Eye);
+            var hand = parts.Single(actor => actor.SubId == GohmaCharacter.Claw);
+            bool Exposed() => main.CollisionEnabled && hand.CollisionEnabled &&
+                main.AnimationIndex is >= 5 and <= 8 && hand.AnimationIndex == 13;
+            for (int i = 0; i < 900 && !Exposed(); i++)
+            {
+                if (main.Visible && main.ZHigh == 0) s.Link.WarpTo(new(120, 144));
+                app.Step(1, Vector2.Zero);
+            }
+            FailIf(!Exposed(),
+                $"Gohma did not expose the eye with the claw intact, anim {main.AnimationIndex}/{hand.AnimationIndex}.");
+            // hold an open-eye frame with one HP on the eye and a fresh or weakened claw.
+            // the sword must overlap both before the enemy status pass resumes.
+            s.Memory.SetField("wDisabledObjects", freezeEnemies);
+            main.Health = 1;
+            if (lethal) hand.Health = 1;
+            main.Position = new(120, 72);
+            parts[1].Position = new(120, 71);
+            hand.Position = new(114, 80);
+            s.Link.WarpTo(new(120, 92));
+            s.Link.Face(Vector2I.Up);
+            var rom = SharedNativeEnemyReference(s.Rooms, s.Link, boss);
+            rom.LoadDungeon(4);
+            rom[0xd008] = rom[0xd009] = 0;
+            rom.InitializeWalkingAnimation();
+            rom[0xcd00] = 1;
+            rom[0xd080] = 0x11;
+            rom[0xd081] = boss;
+            rom[0xd08b] = 0x98;
+            rom[0xd08d] = 0xc8;
+            rom.SetNativeByte(s.Memory.FieldAddress("wNumEnemies"), 1);
+            for (int i = 0; i < 5; i++) rom.AdvanceEnemies(i);
+            rom[eye + 4] = phaseOne;
+            rom[eye + 6] = 100;
+            rom[eye + 11] = 72;
+            rom[eye + 13] = 120;
+            rom.Word(eye + 14, 0);
+            rom[eye + 0x21] = 0x80;
+            rom[eye + 0x29] = 1;
+            if (lethal) rom[claw + 0x29] = 1;
+            rom[claw + 11] = 80;
+            rom[claw + 13] = 114;
+            rom.AdvanceEnemies(5);
+            rom.AdvanceEnemies(6);
+            rom[0xcc8a] = freezeEnemies;
+            if (full) FillClinkSlots(s.Entities, rom.ReadNativeByte, rom.SetNativeByte);
+            rom.ClearSounds();
+            var sounds = s.Sound.AttachPlayRequestAudit();
+            int tick = 0, deflection = 0;
+            bool crossedEye = false;
+            void Compare()
+            {
+                rom.UpdateLinkItems(s.FrameCounter, ++tick == 1 ? 1 : 0, interactions: true);
+                rom.CheckEnemyAndPartCollisions();
+                if ((rom[0xd624] & rom[eye + 0x24] & 0x80) != 0 && main.CollisionEnabled &&
+                    s.Link.GetSwordHitbox().Intersects(main.CollisionBounds)) crossedEye = true;
+                if (deflection == 0 && rom[body + 0x2b] != 0) deflection = tick;
+                CheckBlockedClink(s.Entities, rom, full, tick, deflection, $"Gohma Sword update {tick}");
+                foreach (int at in new[] { eye, body, claw })
+                {
+                    var actor = parts[(at - eye) / 256];
+                    FailIf(actor.Health != rom[at + 0x29] || actor.InvincibilityCounter != (sbyte)rom[at + 0x2b] ||
+                        actor.NativeHitPending != ((rom[at + 0x2a] & 0x80) != 0),
+                        $"Gohma Sword update {tick} subid {actor.SubId}, HP {actor.Health}/{rom[at+0x29]}, " +
+                        $"inv {actor.InvincibilityCounter}/{(sbyte)rom[at+0x2b]}, hit {actor.NativeHitPending}/{rom[at+0x2a]:x2}, " +
+                        $"ROM mode ${rom[at+0x25]:x2}, type ${rom[at+0x24]:x2}, XY {rom[at+13]},{rom[at+11]}.");
+                }
+                FailIf((byte)s.Link.PendingSwordContact != rom[0xd62a] && rom[0xd600] != 0,
+                    $"Gohma Sword update {tick}: contact {s.Link.PendingSwordContact}/${rom[0xd62a]:x2}.");
+                foreach (int cue in new[] { SoundId.SndClink, SoundId.SndDamageEnemy, SoundId.SndBossDamage })
+                    FailIf(sounds.RequestsFor(cue) != rom.Sounds.Count(id => id == cue),
+                        $"Gohma Sword update {tick}: sound ${cue:x2} count {sounds.RequestsFor(cue)}/{rom.Sounds.Count(id => id == cue)}.");
+            }
+            app.Step(1, Vector2.Zero, ["attack"], ["attack"], batched, Compare);
+            app.Step(20, Vector2.Zero, batched: batched, afterUpdate: Compare);
+            FailIf(!crossedEye || deflection == 0 || main.Health != 1 || (hand.Health == 0) != lethal ||
+                hand.InvincibilityCounter == 0 || sounds.RequestsFor(SoundId.SndDamageEnemy) != 1,
+                $"Gohma Sword lethal={lethal}, eye overlap={crossedEye}, deflection={deflection}, HP {main.Health}/{hand.Health}.");
+            // let JUST_HIT clear, then follow the severed claw until it advances the boss.
+            s.Memory.SetField("wDisabledObjects", 0);
+            rom[0xcc8a] = 0;
+            s.Link.WarpTo(new(120, 144));
+            rom[0xd00b] = rom[0xffae] = 144;
+            int release = 0;
+            void AdvanceClaw()
+            {
+                rom.AdvanceEnemies(s.FrameCounter);
+                release++;
+                FailIf(main.Health != rom[eye + 0x29] || hand.IsDead != (rom[claw] == 0) ||
+                    !hand.IsDead && (hand.NativeHitPending != ((rom[claw + 0x2a] & 0x80) != 0) ||
+                    hand.InvincibilityCounter != (sbyte)rom[claw + 0x2b] ||
+                    lethal && hand.AnimationParameter != rom[claw + 0x21]),
+                    $"Gohma claw release {release}: HP {main.Health}/{rom[eye+0x29]}, claw gone {hand.IsDead}/{rom[claw]==0}, " +
+                    $"parameter ${hand.AnimationParameter:x2}/${rom[claw+0x21]:x2}.");
+            }
+            if (!lethal)
+            {
+                app.Step(2, Vector2.Zero, batched: batched, afterUpdate: AdvanceClaw);
+                FailIf(rom[eye + 4] != phaseOne || hand.Health <= 0 || main.Health != 1,
+                    "A surviving claw must keep Gohma in phase one.");
+                return;
+            }
+            while (rom[claw] != 0 && release < 90) app.Step(1, Vector2.Zero, afterUpdate: AdvanceClaw);
+            FailIf(rom[eye + 4] != phaseTwo || main.Health != 10 || s.Entities.RoomEnemyCount != 1,
+                "Only the claw's final frame should start Gohma's second phase with 10 HP.");
+            app.Step(1, Vector2.Zero, afterUpdate: AdvanceClaw);
+        });
+    }
+
     private void ValidateSeasonsDancingDragonBoss()
     {
         var root = StartSeasonsAfterImpa(false);

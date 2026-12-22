@@ -1,17 +1,19 @@
 namespace Oracles;
 
 // ENEMY $46 children consume enemy slots without holding the boss shutters.
-internal sealed partial class GohmaGelCharacter : EnemyCharacter
+internal sealed partial class GohmaGelCharacter : EnemyCharacter, ITerrainShadowSource
 {
     private readonly GohmaCharacter _parent;
     private readonly RoomEntityManager _world;
     private readonly OracleRoomData _room;
-    private enum Phase { Spawn, Launch, Airborne, Landed }
+    private enum Phase { Spawn, Launch, Airborne, Landed, Hopping, Resting }
+    private const int HopSpeedZ = -0x180, HopGravity = 0x0c, LongRestFrames = 48;
     internal int Variant { get; }
     private int _angle, _wait, _z, _speedZ;
     private Phase _phase;
     private Vector2 _target;
     internal int ZHigh => _z >> 8;
+    int? ITerrainShadowSource.TerrainShadowZHigh => _phase is Phase.Spawn or Phase.Resting ? null : ZHigh;
     internal override bool InitializationPending => _phase == Phase.Spawn;
     protected override Vector2 AnimationDrawOffset => base.AnimationDrawOffset + Vector2.Down * ZHigh;
 
@@ -24,7 +26,7 @@ internal sealed partial class GohmaGelCharacter : EnemyCharacter
         var definition = EnemyDefinitionDatabase.For(world.AssetRoot).Get(SeasonsEnemyId.GohmaGel, variant);
         InitializeEnemy(parent.Position, EnemyCharacterConfiguration.FromImported(definition), positionedOam: true);
         ConfigureSwordKnockback(room, EnemyKnockbackMotion.ScreenBoundary);
-        ZIndex = ObjectDrawPriority.FromVisible(0xc1);
+        ZIndex = ObjectDrawPriority.InFrontOfLinkZIndex;
     }
 
     internal void Retire() => _parent.Children--;
@@ -52,20 +54,30 @@ internal sealed partial class GohmaGelCharacter : EnemyCharacter
             else Move(ObjectSpeed.Speedc0);
             return;
         }
-        AdvanceAnimation();
         var target = frame.EnemyTarget ?? frame.Player.Position;
         if (Variant is 0 or 2)
         {
-            if (_wait > 0 && --_wait != 0) return;
-            if (_speedZ == 0 && _z == 0)
+            if (_phase != Phase.Landed) AdvanceAnimation();
+            if (_phase == Phase.Resting && --_wait != 0) return;
+            if (_phase != Phase.Hopping)
             {
-                _speedZ = -0x180;
+                // states $0a and $0c set up the hop. Only $0b advances its height.
+                _phase = Phase.Hopping;
+                ZIndex = ObjectDrawPriority.InFrontOfLinkZIndex;
+                _speedZ = HopSpeedZ;
                 _angle = OracleObjectMovement.Shared.RelativeAngle(Position, target);
+                return;
             }
-            if (!OracleObjectMath.UpdateSpeedZ(ref _z, ref _speedZ, 12)) Move(ObjectSpeed.Speed100);
-            else { _wait = (_world.Random.Next().Value & 7) < 3 ? 1 : 48; _speedZ = 0; }
+            if (!OracleObjectMath.UpdateSpeedZ(ref _z, ref _speedZ, HopGravity)) Move(ObjectSpeed.Speed100);
+            else
+            {
+                _phase = Phase.Resting;
+                ZIndex = ObjectDrawPriority.BehindLinkZIndex;
+                _wait = (_world.Random.Next().Value & 7) < 3 ? 1 : LongRestFrames;
+            }
             return;
         }
+        AdvanceAnimation();
         if (_wait == 0)
         {
             _target = target;

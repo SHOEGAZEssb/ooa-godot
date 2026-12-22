@@ -15,7 +15,7 @@ public sealed partial class ValidationRoot
             {
                 int eye = enemies + parentSlot * stride;
                 s.DebugTravel(4, 0x5f);
-                s.Link.WarpTo(new(120, 136));
+                s.Link.WarpTo(new(parentSlot == 15 ? 184 : 120, 136));
                 entities.Clear();
                 // stage the eye just after the claw dies, before state $0d selects an attack.
                 const string fixture = "Gohma phase two";
@@ -51,37 +51,62 @@ public sealed partial class ValidationRoot
                         rom[at + 4] = rom[at + 0x29] = 1;
                     }
                 }
+                // the second seed draws all four variants with a hopping gel first.
                 var seed = entities.Random.CaptureState() with { Rng1 = 1, Rng2 = 1 };
+                if (parentSlot == 15) seed = seed with { Rng1 = 2, Rng2 = 10 };
                 entities.Random.RestoreState(seed);
                 rom[0xff94] = seed.Rng1;
                 rom[0xff95] = seed.Rng2;
                 var sound = s.Sound.AttachPlayRequestAudit();
+                int startFrame = s.Save.ReadField("wPlaytimeCounter");
+                var shadowSlots = new HashSet<int>();
+                var shadowVariants = new HashSet<int>();
+                bool landed = false, rested = false, resumed = false;
                 int tick = 0, first = 0, hold = 0;
+                void CompareGel(int slot, string label)
+                {
+                    int at = enemies + slot * stride;
+                    var child = entities.EnemySlots.At(slot)?.PresentationNode as GohmaGelCharacter;
+                    Vector2 position = new(rom.Word(at + 12) / 256f, rom.Word(at + 10) / 256f);
+                    int state = rom[at + 4], visible = rom[at + 0x1a];
+                    FailIf(rom[at + 1] != gel || child?.Variant != rom[at + 2] ||
+                        child.InitializationPending != (state == 0) || child.ZHigh != (sbyte)rom[at + 15] ||
+                        (state <= 9 || child.Variant is 0 or 2) && child.Position != position,
+                        $"{label} gel {slot} XY {child?.Position}/{position}, Z {child?.ZHigh}/{(sbyte)rom[at+15]}.");
+                    bool queued = rom.QueuesTerrainShadow(at);
+                    bool enabled = ((ITerrainShadowSource)child!).TerrainShadowZHigh.HasValue;
+                    FailIf(enabled != ((visible & 0x40) != 0) || child.TerrainShadowDrawn != queued ||
+                        state != 0 && child.ZIndex != ObjectDrawPriority.FromVisible(visible),
+                        $"{label} gel {slot} variant {child.Variant} shadow {child.TerrainShadowDrawn}/{queued}, visible ${visible:x2}.");
+                    landed |= state == 0x0a;
+                    rested |= slot == 0 && state == 0x0c;
+                    if (!queued) return;
+                    resumed |= slot == 0 && rested;
+                    shadowSlots.Add(slot);
+                    shadowVariants.Add(child.Variant);
+                    var shadow = child.GetChildren().OfType<ObjectTerrainShadow>().Single();
+                    Vector2 ground = (child.Position + shadow.Position).Floor();
+                    FailIf(shadow.ZAsRelative || shadow.ZIndex >= child.ZIndex ||
+                        ground != new Vector2(rom[0xc4c1], rom[0xc4c0] - 16),
+                        $"{label} gel {slot} shadow at {ground} must stay below its sprite at {position.Floor()}.");
+                }
+
                 void Compare()
                 {
                     tick++;
                     int parameter = rom[eye + 0x21];
-                    rom.AdvanceEnemies(tick);
+                    rom.AdvanceEnemies(startFrame + tick);
                     int children = rom[eye + 0x32];
                     if (children > 0 && first == 0) first = tick;
                     if (parameter == 1) hold++;
                     string label = $"Gohma slot {parentSlot} full={full} batch={batched} update {tick}";
-                    FailIf(rom[eye + 5] != 2 || actor.AnimationParameter != rom[eye + 0x21] ||
+                    FailIf(entities.FrameCounter != rom[0xcc00] || rom[eye + 5] != 2 || actor.AnimationParameter != rom[eye + 0x21] ||
                         actor.Animation.RemainingUpdates != rom[eye + 0x20] ||
                         actor.Counter != rom[eye + 6] || actor.Children != children,
-                        $"{label} substate {rom[eye+5]}, parameter ${actor.AnimationParameter:x2}/${rom[eye+0x21]:x2}, " +
+                        $"{label} frame {entities.FrameCounter}/{rom[0xcc00]}, substate {rom[eye+5]}, parameter ${actor.AnimationParameter:x2}/${rom[eye+0x21]:x2}, " +
                         $"counter {actor.Counter}/{rom[eye+6]}, children {actor.Children}/{children}.");
                     for (int index = 0; index < children; index++)
-                    {
-                        int slot = index < parentSlot ? index : index + 1;
-                        int at = enemies + slot * stride;
-                        var child = entities.EnemySlots.At(slot)?.PresentationNode as GohmaGelCharacter;
-                        Vector2 position = new(rom.Word(at + 12) / 256f, rom.Word(at + 10) / 256f);
-                        FailIf(rom[at + 1] != gel || child?.Variant != rom[at + 2] ||
-                            child.InitializationPending != (rom[at + 4] == 0) ||
-                            rom[at + 4] <= 9 && (child.Position != position || child.ZHigh != (sbyte)rom[at + 15]),
-                            $"{label} gel {slot} XY {child?.Position}/{position}, Z {child?.ZHigh}/{(sbyte)rom[at+15]}.");
-                    }
+                        CompareGel(index < parentSlot ? index : index + 1, label);
                     var rng = entities.Random.CaptureState();
                     FailIf(rng.Calls - seed.Calls != rom.RandomCalls || rng.Rng1 != rom[0xff94] || rng.Rng2 != rom[0xff95],
                         $"{label} RNG draws {rng.Calls-seed.Calls}/{rom.RandomCalls}.");
@@ -89,8 +114,20 @@ public sealed partial class ValidationRoot
                     FailIf(sound.RequestsFor(cue) != rom.Sounds.Count(value => value == cue), $"{label} spawn cue differs.");
                 }
                 app.Step(90, Vector2.Zero, batched: batched, afterUpdate: Compare);
+                FailIf(shadowSlots.Count != actor.Children || !full && !landed,
+                    $"Gohma full={full} saw shadows for {shadowSlots.Count}/{actor.Children} gels, landing={landed}.");
                 FailIf(hold != 45 || first != (full ? 0 : 44) || actor.Children != (full ? 0 : 5),
                     $"Gohma full={full} first gel {first}, hold {hold}, children {actor.Children}.");
+                if (parentSlot != 15) continue;
+                FailIf(shadowVariants.Count != 4, "Expected airborne shadows for all four Gohma gel variants.");
+                // follow the first hopper through its landing, rest and next takeoff.
+                app.Step(110, Vector2.Zero, batched: batched, afterUpdate: () =>
+                {
+                    tick++;
+                    rom.AdvanceEnemies(startFrame + tick);
+                    CompareGel(0, $"Gohma hop batch={batched} update {tick}");
+                });
+                FailIf(!resumed, "Gohma's first gel must cast a shadow again after resting.");
             }
         });
     }
