@@ -65,7 +65,6 @@ public sealed class OracleAnimationData
     internal void LoadDirect(DirectPlayback playback, int group) =>
         playback.Load(_groups[group], _initialStates[group]);
 
-    // loadAnimationData replaces the counters and pointers, leaving queued DMA writes intact.
     internal sealed class DirectPlayback
     {
         private readonly Queue<int> _pending = new();
@@ -75,6 +74,8 @@ public sealed class OracleAnimationData
 
         internal void Load(Frame[][] tracks, int state)
         {
+            // bank0.s:loadAnimationData resets both queue cursors. Tiles already in VRAM stay visible.
+            _pending.Clear();
             _tracks = tracks;
             _indices = new int[tracks.Length];
             _counters = tracks.Select(track => track[0].Duration).ToArray();

@@ -18,6 +18,7 @@ public sealed partial class ValidationRoot
         const int code = 0x28, returnCode = 0x38, password = 0x0b58, goodbye = 0x0b59;
         const int began = 0x58, done = 0x62, flags = 0xc6ca, secretResult = 0xcca3;
         const int animationState = 0xcd30, animationEnd = 0xcd3d, approachUpdates = 32;
+        const int queueHead = 0xccfa, queueTail = 0xccfb;
         var root = StartSeasonsAfterImpa(batched);
         try
         {
@@ -194,7 +195,7 @@ public sealed partial class ValidationRoot
                 cpu[0xcc4c] = room;
                 cpu.Call(0x381a, 0); // loadTilesetData
                 cpu.Call(0x574c, 4); // initializeAnimations
-                for (int i = animationState; i < animationEnd; i++) rom.SetNativeByte(i, cpu[i]);
+                PublishAnimationState();
                 cpu[0xcd00] = 1;
                 actor = s.Entities.InteractionSlots.Resolve(slot) as SeasonsBiggoronRoomEntity ??
                     throw new InvalidOperationException("Missing $52:$00 in Seasons $0:$08.");
@@ -205,6 +206,13 @@ public sealed partial class ValidationRoot
                     $"Biggoron approach {s.Link.PrecisePosition}/ROM {rom.Word(linkY)/256f}.");
             }
 
+            void PublishAnimationState()
+            {
+                for (int i = animationState; i < animationEnd; i++) rom.SetNativeByte(i, cpu[i]);
+                rom.SetNativeByte(queueHead, cpu[queueHead]);
+                rom.SetNativeByte(queueTail, cpu[queueTail]);
+            }
+
             void Step(int count = 1, int keys = 0)
             {
                 string[] buttons = keys == attack ? ["attack"] : [];
@@ -213,10 +221,12 @@ public sealed partial class ValidationRoot
                     update++;
                     rom.AdvancePaletteThread();
                     rom.UpdateLinkItems(s.FrameCounter, keys, interactions: true, parts: true);
-                    // the gameplay ROM writes the track pointers. Run the animation queue on the DMA-capable bus.
+                    // loadAnimationData resets the queue cursors. The queued bytes live on the DMA-capable bus.
                     for (int i = animationState; i < animationEnd; i++) cpu[i] = rom.ReadNativeByte(i);
+                    cpu[queueHead] = rom.ReadNativeByte(queueHead);
+                    cpu[queueTail] = rom.ReadNativeByte(queueTail);
                     cpu.Call(0x575e, bank: 4); // animations.s:updateAnimations
-                    for (int i = animationState; i < animationEnd; i++) rom.SetNativeByte(i, cpu[i]);
+                    PublishAnimationState();
                     void Compare(string name, int actual, int expected) => FailIf(actual != expected,
                         $"Seasons $0:$08 Biggoron update {update} {name} ${actual:x}/ROM ${expected:x}.");
                     foreach (int field in new[] { 0x40, 0x41, 0x42, 0x44, 0x46, 0x4b, 0x4d, 0x5a, 0x66, 0x67, 0x70, 0x73, 0x7f })

@@ -1393,6 +1393,8 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateEndingSecretRom, requiresRom: true);
         RunIsolatedValidation(ValidateGameTransferSecretRom, requiresRom: true);
         RunIsolatedValidation(ValidateBackgroundAnimationInitializationRom, requiresRom: true);
+        RunIsolatedValidation(ValidateAgesAnimationReloadRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsAnimationReloadRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateBlackTowerPossessionCancellation);
         RunIsolatedValidation(ValidateAmbiLinkStateRom, requiresRom: true);
         RunIsolatedValidation(ValidatePalaceRescueRom, requiresRom: true);
