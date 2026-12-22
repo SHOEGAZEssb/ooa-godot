@@ -8,6 +8,7 @@ internal interface IRoomEntityFactory
     bool CanReconstructDebugSpecialObject(OracleRuntimeState memory, int group, int room) => false;
     void ValidateDebugNativeInteractions(OracleRuntimeState memory) { }
     int OpenShutterTile { get; }
+    int GetDungeonIndex(OracleRoomData room);
     IEnumerable<bool> PrepareResources();
     IRoomEntity Create(RoomEntitySpawn spawn, OracleRoomData room);
     bool TryCreateRoomInitializationOverride(int group, OracleRoomData room, out IRoomEntity? entity)

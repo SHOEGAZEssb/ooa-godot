@@ -8,8 +8,17 @@ internal static class DungeonShutterEntry
     internal const int FirstMinecartShutterTile = 0x7c;
     internal const int LastMinecartShutterTile = 0x7f;
 
-    internal static void Apply(OracleRoomData room, EnemyPlacementContext placement, int openTile, long animationTick)
+    // applyAllTileSubstitutions admits Ages groups 4/5 and Seasons large
+    // dungeon groups; the latter also rejects wDungeonIndex=$ff.
+    internal static bool AppliesToRoom(OracleRoomData room, int dungeonIndex) =>
+        OracleAssetPack.GameFor(room.AssetRoot) == OracleGame.Ages
+            ? room.Group is 4 or 5
+            : room.Group >= 4 && dungeonIndex >= 0;
+
+    internal static void Apply(OracleRoomData room, EnemyPlacementContext placement, int openTile,
+        int dungeonIndex, long animationTick)
     {
+        if (!AppliesToRoom(room, dungeonIndex)) return;
         if (placement.Kind != EnemyPlacementEntryKind.Scrolling || placement.EntryPackedPosition < 0) return;
         int packed = placement.EntryPackedPosition;
         Vector2 position = new((packed & 15) * 16 + 8, (packed >> 4) * 16 + 8);

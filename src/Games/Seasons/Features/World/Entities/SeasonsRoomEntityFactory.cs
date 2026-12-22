@@ -123,6 +123,7 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
         return null;
     }
     public int OpenShutterTile => 0xa0; // constants/common/tileIndices.s:TILEINDEX_STANDARD_FLOOR
+    public int GetDungeonIndex(OracleRoomData room) => rooms.GetDungeonIndex(room.Group,room.Id);
     private readonly SeedTreeDatabase _seedTrees = new(SeasonsGameContent.AssetRoot);
     private readonly HashSet<(int Group, int Room)> _objectRooms = GeneratedTable.Load(SeasonsGameContent.AssetRoot + "opening/supported_object_rooms.tsv",
         new("Seasons room object bindings", GeneratedTableKeySemantics.Unique,

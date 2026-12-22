@@ -4,6 +4,51 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void ValidateSharedShutterEntryGateRom()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, (root, batched) =>
+            {
+                var session = root._gameplaySession!;
+                var rooms = session.Rooms;
+                var entities = session.Entities;
+                // Subrosia $1:39 uses $7b for lava, not a shutter. The other
+                // non-dungeon and dungeon rows stage the same numeric tile IDs
+                // to compare the original outer caller and dungeon-index gates.
+                var cases = game == OracleGame.Ages
+                    ? new[] { (0,0x33,false), (4,0xa6,true) }
+                    : new[] { (1,0x39,false), (4,0xe0,false), (4,0x5f,true) };
+                foreach (var (group, id, eligible) in cases)
+                {
+                    if (game == OracleGame.Ages) root.LoadDebugRoom(group,id);
+                    else root._seasonsGameplay!.DebugTravel(group,id);
+                    var room = rooms.CurrentRoom;
+                    int dungeon = rooms.CurrentDungeonIndex;
+                    const int packed = 0x30;
+                    var tilePosition = OracleRoomData.MetatileCenter(packed);
+                    foreach (byte tile in new byte[] {0x7b,0x7f})
+                    {
+                        if (game == OracleGame.Seasons && group == 1 && tile == 0x7b)
+                            FailIf(room.GetMetatile(tilePosition) != tile || room.IsSolid(tilePosition),
+                                "Subrosia temple's actual lava $7b must be present before entering.");
+                        else room.SetPositionTileAndCollision(tilePosition,tile,null,0);
+                        var native = new BraceletRom(room,new(154,59),1,0xff,game:game);
+                        native.LoadSave(rooms.SaveData);
+                        native[0xcc2d] = (byte)group;
+                        native[0xcc39] = unchecked((byte)dungeon);
+                        native[0xcd00] = 8; native[0xcd02] = 1;
+                        native.CopyRoom(room);
+                        native.ApplyRoomTileSubstitutions();
+                        entities.Clear();
+                        entities.LoadRoom(group,room,EnemyPlacementContext.Scrolling(Vector2I.Right,packed));
+                        byte expected = eligible ? tile == 0x7b ? (byte)0xa0 : (byte)0x5d : tile;
+                        FailIf(native[0xcf00+packed] != expected || room.GetMetatile(tilePosition) != expected,
+                            $"{game} ${group:x1}:{id:x2} dungeon={dungeon}, tile ${tile:x2}: ROM ${native[0xcf00+packed]:x2}, clone ${room.GetMetatile(tilePosition):x2}, expected ${expected:x2}.");
+                    }
+                }
+            });
+    }
+
     private static void CheckSharedPlacement(FrontendValidationRoot root, bool batched)
     {
         var rooms=root._gameplaySession!.Rooms;

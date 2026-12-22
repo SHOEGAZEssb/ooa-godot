@@ -194,10 +194,11 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
 
     internal IEnumerable<IRoomEntity> CreateMinecartShutterControllers(OracleRoomData room,EnemyPlacementContext placement)
     {
-        // tileSubstitutions.s gates the caller by group; commonTileSubstitutions.s
-        // additionally checks TILESETFLAG_DUNGEON only in Ages.
-        if(room.Group<4 || owner.RuntimeState.Game==OracleGame.Ages &&
-            (room.Group>5 || (room.TilesetFlags&(int)TilesetFlags.Dungeon)==0))yield break;
+        // The layout substitution and auto-close object share the caller gate.
+        // commonTileSubstitutions.s additionally checks TILESETFLAG_DUNGEON
+        // for the Ages auto-shutter interaction.
+        if(!DungeonShutterEntry.AppliesToRoom(room, rooms?.GetDungeonIndex(room.Group,room.Id) ?? -1) ||
+            owner.RuntimeState.Game==OracleGame.Ages && (room.TilesetFlags&(int)TilesetFlags.Dungeon)==0)yield break;
         for(int y=room.HeightInTiles-1;y>=0;y--)
         for(int x=room.WidthInTiles-1;x>=0;x--)
         {

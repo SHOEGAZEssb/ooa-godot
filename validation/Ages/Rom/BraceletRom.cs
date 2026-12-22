@@ -53,6 +53,7 @@ internal sealed class BraceletRom
     }
     internal void SetNativeByte(int address, byte value) => _rom[address] = value;
     internal void ApplySeasonsSingleTileChanges() => _rom.Call(0x5fda, bank: 4);
+    internal void ApplyRoomTileSubstitutions() => _rom.Call(_game == OracleGame.Ages ? 0x5fef : 0x5d94, bank: 4);
     internal void ApplySeasonsMoblinHouseLayout() => _rom.Call(0x6516, bank: 4);
     internal int Word(int address) => this[address] | this[address + 1] << 8;
     internal void Word(int address, int value) { this[address] = unchecked((byte)value); this[address + 1] = unchecked((byte)(value >> 8)); }

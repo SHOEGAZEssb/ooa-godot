@@ -2384,7 +2384,7 @@ public sealed partial class RoomEntityManager : IDisposable
 		// loadTilesetAndRoomLayout runs the common tile substitutions before
 		// parseObjectData. Layout shutters $78-$7f can exist only in that
 		// layout and therefore must be opened before placed entities are read.
-		DungeonShutterEntry.Apply(room, placementContext, _factory.OpenShutterTile, _animationTick());
+		DungeonShutterEntry.Apply(room, placementContext, _factory.OpenShutterTile, _factory.GetDungeonIndex(room), _animationTick());
 		// wActiveTriggers is room-local scratch state cleared by room loading.
 		_activeTriggers = 0;
 		_platformRiding.BeginUpdate(0);

@@ -42,6 +42,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
         }
     }
     public int OpenShutterTile => Resources.DungeonMechanics.OpenTile;
+    public int GetDungeonIndex(OracleRoomData room) => rooms?.GetDungeonIndex(room.Group,room.Id) ?? -1;
     private readonly RoomEntityManager owner;
     private readonly EnemyDatabase enemies;
     private readonly TimePortalDatabase timePortals;
