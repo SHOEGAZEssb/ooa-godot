@@ -103,8 +103,8 @@ direct cd linkedMasterDiver.s:subid0 00 3 masterDiverScript_secretDone
 direct 2a scripts/seasons/scripts.s:knowItAllBirdScript 00 0 knowItAllBirdScript
 direct 2a scripts/seasons/scripts.s:panickingBirdScript 0b 0 panickingBirdScript
 direct c8 scripts/seasons/scripts.s:boomerangSubrosianScript 00 0 boomerangSubrosianScript
-variants 3b goron.s:biggoronColdNotHealed/biggoronColdHealed 00 0 7
-variants 3b goron.s:biggoronColdNotHealed/biggoronColdHealed 00 1 7
+variants 3b goron.s:biggoronColdNotHealed/biggoronColdHealed 00 0 8
+variants 3b goron.s:biggoronColdNotHealed/biggoronColdHealed 00 1 8
 states b8 ambi.s:table_7432 00 0 1
 states b8 ambi.s:table_7432 01 0 1
 states b8 ambi.s:table_7432 02 0 1

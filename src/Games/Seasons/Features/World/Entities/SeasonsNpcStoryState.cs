@@ -27,10 +27,20 @@ internal static class SeasonsNpcStoryState
     private static readonly NpcStorySelector Horon = new("seasons-horon", 10,
         (_, save, memory, _) => HoronStage(save, memory ?? throw new InvalidOperationException("Horon stage requires live memory.")), NpcStoryRule.Visibility);
     private static readonly NpcStorySelector Sunken = new("seasons-sunken", 4, (_, save, _, _) => SunkenStage(save), NpcStoryRule.Visibility);
+    // goron.s ANDs the healed byte in hFF8D with wIsLinkedGame before initializing $3b:$07.
+    private static readonly NpcStorySelector GoronSecret = new("seasons-goron-secret", 1,
+        (_, save, memory, _) => BiggoronHealed(save) & (memory ?? throw new InvalidOperationException(
+            "Goron secret requires live memory.")).ReadField("wIsLinkedGame"), NpcStoryRule.Visibility);
     internal static NpcStorySelector? Selector(string name) => name switch
     {
-        "seasons-horon" => Horon, "seasons-sunken" => Sunken, _ => null
+        "seasons-horon" => Horon, "seasons-sunken" => Sunken, "seasons-goron-secret" => GoronSecret, _ => null
     };
+
+    internal static int BiggoronHealed(OracleSaveData save)
+    {
+        const int goronVase = 5;
+        return save.HasTreasure(TreasureId.TradeItem) && save.ReadField("wTradeItem") >= goronVase ? 1 : 0;
+    }
 
     // miscNpcs.s:checkNPCStage, including linked-game precedence and noncontiguous essences.
     internal static int HoronStage(OracleSaveData save,OracleRuntimeState memory)

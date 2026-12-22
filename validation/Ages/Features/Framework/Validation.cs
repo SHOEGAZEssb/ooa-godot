@@ -482,6 +482,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSeasonsTickTockRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsMayorsHouseRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsGoronRingBoxRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsGoronSecretRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsLinkedMasterDiverRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsMrWriteRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsHoronSquareRom, requiresRom: true, usesAgesFixture: false);

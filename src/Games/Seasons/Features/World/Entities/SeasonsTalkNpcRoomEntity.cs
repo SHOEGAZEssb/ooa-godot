@@ -59,6 +59,7 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
         if (!selected.Visible) { Delete(); return false; }
         WriteByte(0x44, 1);
         int id=_source.Id;
+        bool secretGoron = id == SeasonsInteractionId.Goron && _source.SubId == SeasonsTalkNpcDatabase.SecretGoron;
         if(id == 0x80) WriteByte(0x42, SeasonsNpcStoryState.HoronStage(_session.Save,_session.Memory));
         if (id == 0x3e)
         {
@@ -68,10 +69,10 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
         }
         if (id == SeasonsInteractionId.Goron)
         {
-            const int subId = 0x42, mode = 0x43, goronPage = 0x37;
+            const int subId = 0x42, mode = 0x43, goronPage = 0x37, secretPage = 0x53;
             WriteByte(subId, SeasonsTalkNpcDatabase.GoronVariant(_source.SubId));
             WriteByte(mode, _source.SubId >> 4);
-            SetHighTextIndex(goronPage);
+            SetHighTextIndex(secretGoron ? secretPage : goronPage);
         }
         if(id is 0x8a or 0x8b or 0x8d)WriteByte(0x49,4);
         if (id == SeasonsInteractionId.OldManWithRupees)
@@ -87,7 +88,7 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
         Entity.SetScriptVisible(true);
         Entity.ZIndex=id==0xb8?ObjectDrawPriority.FixedHighPriorityZIndex:ObjectDrawPriority.BehindLinkZIndex;
         bool linkedNpc = id is SeasonsInteractionId.LinkedFountainLady or SeasonsInteractionId.ZeldaVillagerBc;
-        Script = linkedNpc || _source is { Id: 0x40, SubId: 7 }
+        Script = linkedNpc || secretGoron || _source is { Id: 0x40, SubId: 7 }
             ? new SeasonsUpgradeSecretScriptHost(this, _session, _data, selected.Script)
             : new SeasonsTalkNpcScriptHost(this, _session, _data, selected.Script);
         // zelda.s @subid9 falls through to @faceLinkAndRunScript on the first visit.

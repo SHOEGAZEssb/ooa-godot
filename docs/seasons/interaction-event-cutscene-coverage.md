@@ -13,8 +13,8 @@
 
 | Inventory | R | P | M | D | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Interaction IDs `$00-$e7` | 80 | 76 | 69 | 7 | 232 |
-| Expanded placed interaction contexts | 587 | 4 | 444 | 0 | 1035 |
+| Interaction IDs `$00-$e7` | 81 | 75 | 69 | 7 | 232 |
+| Expanded placed interaction contexts | 588 | 4 | 443 | 0 | 1035 |
 
 | Source placement inventory | Count |
 | --- | ---: |
@@ -90,7 +90,7 @@
 | `$38` | [miscNpcs](../../external/oracles-disasm/object_code/seasons/interactions/miscNpcs.s) | `$00` | — | — | 1 | R | Dungeon advice by dungeon index |
 | `$39` | [miscNpcs](../../external/oracles-disasm/object_code/seasons/interactions/miscNpcs.s) | `$00-$04` | — | — | 1 | R | Sunken-stage treasure-hunter dialogue |
 | `$3a` | [miscNpcs](../../external/oracles-disasm/object_code/seasons/interactions/miscNpcs.s) | — | — | — | 0 | M | — |
-| `$3b` | [goron](../../external/oracles-disasm/object_code/seasons/interactions/goron.s) | `$02, $07, $11, $13-$16, $20` | — | — | 0 | P | Ordinary, popping and pacing Gorons, cold/healed dialogue and the Ring Box upgrade. The Subrosian secret (`$07`) is missing. |
+| `$3b` | [goron](../../external/oracles-disasm/object_code/seasons/interactions/goron.s) | `$02, $07, $11, $13-$16, $20` | — | — | 0 | R | Ordinary, popping and pacing Gorons, cold/healed dialogue, the Ring Box upgrade and the linked Elder secret (`$07`). |
 | `$3c` | [miscNpcs](../../external/oracles-disasm/object_code/seasons/interactions/miscNpcs.s) | `$80` | — | — | 0 | R | Horon-stage farmer dialogue |
 | `$3d` | [miscNpcs](../../external/oracles-disasm/object_code/seasons/interactions/miscNpcs.s) | `$80` | — | — | 0 | R | Horon-stage fountain dialogue, including linked text |
 | `$3e` | [miscBoyNpcs](../../external/oracles-disasm/object_code/seasons/interactions/miscBoyNpcs.s) | `$00-$04, $10-$13, $20, $30-$34` | — | — | 0 | R | Horon/Sunken dialogue, ball/dog and flower signal |
@@ -784,7 +784,7 @@
 | `5:bd` | [R] `$1f:$06/v$00` specialWarp<br>[R] `$8d:$00/v$00` sunkenCityNpcs<br>[R] `$8d:$01/v$00` sunkenCityNpcs<br>[R] `$8d:$02/v$00` sunkenCityNpcs<br>[R] `$8d:$03/v$00` sunkenCityNpcs |
 | `5:c5` | [R] `$3b:$16/v$00` goron |
 | `5:c7` | [R] `$6b:$0a/v$00` miscellaneous1 |
-| `5:c8` | [R] `$3b:$14/v$00` goron<br>[R] `$3b:$15/v$00` goron<br>[M] `$3b:$07/v$00` goron |
+| `5:c8` | [R] `$3b:$14/v$00` goron<br>[R] `$3b:$15/v$00` goron<br>[R] `$3b:$07/v$00` goron |
 | `5:c9` | [R] `$3b:$20/v$00` goron<br>[R] `$3b:$11/v$00` goron<br>[R] `$3b:$02/v$00` goron<br>[R] `$3b:$13/v$00` goron |
 | `5:cf` | [M] `$b1:$18/v$00` shipPiratian<br>[M] `$b1:$19/v$00` shipPiratian<br>[M] `$b1:$1a/v$00` shipPiratian |
 | `5:d1` | [M] `$ce:$03/v$00` businessScrub |
@@ -840,6 +840,7 @@
 | --- | --- |
 | Rupee old man `$99` | `ValidateSeasonsOldManPlacementRom` stages entry to `$5:01` and `$1:9a`, an empty wallet and textbox closure. It compares both object streams, the position override, sprite pixels, the 300-rupee gift, HUD, sound requests, flag `$40` and control release against Seasons. `ValidateSeasonsOldManPaymentRom` stages exterior approaches, inventory, winter at `$0:28` and uncovered fee entrances. It burns the gift trees, enters `$5:01`, `$5:02` and `$5:04-$5:08`, compares dialogue and payments across wallet balances, and checks return visits. `ValidateSeasonsOldManCave` covers cancellation and re-entry at `$5:03`. |
 | Ring Box Goron `$3b:$16` in `$5:$c5` | `ValidateSeasonsGoronRingBoxRom` stages room entry, inventory, choices and textbox closure. It walks Link to the Goron and compares both Biggoron states, refusal, missing and level 1–3 boxes, repeat dialogue and re-entry against Seasons. Both update schedules check sprite pixels, reward timing, item sound, flag `$40` and control release. With all interaction slots occupied, the flag is set without granting the upgrade. |
+| Elder secret Goron `$3b:$07` in `$5:$c8` | `ValidateSeasonsGoronSecretRom` stages room entry, linked status, trade progress, game ID, choices and textbox closure. Both update schedules compare slot deletion, Link’s approach, sprite pixels, refusal, acceptance, repeat dialogue and re-entry against Seasons. The checks include flag `$6c`, secret index `$08`, all five displayed symbols, waits and control release. |
 | Dragon Key keyhole `$6b:$03` in `$0:$0d` | `ValidateSeasonsDragonKeyholeRom` stages Link’s approach in all four seasons, plus wrong-key and full-slot cases in summer. It compares key motion, both waterfall scripts, flags, scroll timing, RNG, sound requests, the return warp and control release against Seasons. Pixel checks cover the doorway and the tile below it at `$0:$1d/$23` during the reveal and on re-entry. The US script shows `$cc` (yellow bricks in summer) before the summer layout restores the vine `$dd`. The return isolates Link from the season banner. `ValidateSharedBackgroundScrollLinkRom` stages Link state `$0e` and camera positions in both games. `ValidateSharedDarkRoomScrollRom` checks the shake reset against both ROMs. |
 | Cave Talon `$45:$00` in `$5:$b6` | `ValidateSeasonsTalonRom` stages cave entry, inventory, textbox dismissal, choices and a full interaction pool. It walks Link to Talon and presses A. Both host schedules compare the missing-item hint, refusal, retry, trade, display removal, snore movement, sprite pixels, wake sound request, room flags, departure, control release and re-entry against Seasons. |
 | Remote Maku `$22:$03` in `$0:$1d` | `ValidateSeasonsDancingDragonMakuRom` stages spring floor, Essence masks, linked status, audio channel state and textbox closure. It compares growth, room bit `$40`, map text, leaves, sparkles, sound requests, HUD fade, dialogue timing, control release and re-entry against Seasons. Mask `$17` updates growth without advice. Masks `$0f/$1f` select `TX_170b/1710` or linked `TX_1726/172b`. `ValidateSharedWarpData` checks destination resolution against both ROMs, including Seasons group `$2` growth offsets. The fourth Essence pickup and exit are outside this comparison. |

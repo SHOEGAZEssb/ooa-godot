@@ -7,6 +7,7 @@ internal sealed class SeasonsTalkNpcDatabase
 {
     private const string Root = SeasonsGameContent.AssetRoot;
     private const int RingBoxGoron = 0x16;
+    internal const int SecretGoron = 0x07;
     // goron.s routes graphics and scripts by the low nibble, movement by the high nibble.
     internal static int GoronVariant(int subid) => subid & 0x0f;
     internal readonly record struct FamilyPlacement(int Id, int SubId, int Var03, int Y, int X, int Animation);
@@ -90,7 +91,7 @@ internal sealed class SeasonsTalkNpcDatabase
         0x8d => subid is >= 0 and <= 3,
         0x2a => subid < 0x0a || subid == 0x0b,
         0x2e or 0x32 or 0xc8 => true,
-        SeasonsInteractionId.Goron => GoronVariant(subid) <= 5 || subid == RingBoxGoron,
+        SeasonsInteractionId.Goron => GoronVariant(subid) <= 5 || subid is RingBoxGoron or SecretGoron,
         0xb8 => subid is 0 or 1 or 2 or 4,
         0x9d => subid is 1 or 5,
         _ => false
@@ -200,9 +201,8 @@ internal sealed class SeasonsTalkNpcDatabase
         else if(id==0x2a && subid==0x0b)variant=0x0b;
         else if (id == SeasonsInteractionId.Goron)
         {
-            const int goronVase = 5;
             variant = GoronVariant(subid);
-            state = save.HasTreasure(TreasureId.TradeItem) && save.ReadField("wTradeItem") >= goronVase ? 1 : 0;
+            state = SeasonsNpcStoryState.BiggoronHealed(save);
         }
         else if(id==0x9d)
             state=subid==5?11:memory.ReadField("wIsLinkedGame")!=0&&save.HasGlobalFlag(ZeldaKidnappedSeen)?12:
