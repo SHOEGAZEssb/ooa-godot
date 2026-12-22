@@ -72,6 +72,9 @@ public sealed partial class ValidationRoot
                     FailIf(_runtimeState.ReadField("wForceLinkPushAnimation") != rom[0xcc66] ||
                         _runtimeState.ReadWramByte(0xd034) != rom[0xd034] || _player.World.TilePushingDirection != rom[0xcc65],
                         $"{context}: native force/style/push publication differs: port ${_runtimeState.ReadField("wForceLinkPushAnimation"):x2}/${_runtimeState.ReadWramByte(0xd034):x2}/${_player.World.TilePushingDirection:x2}, ROM ${rom[0xcc66]:x2}/${rom[0xd034]:x2}/${rom[0xcc65]:x2}.");
+                    if (_player.MinecartJumpActive)
+                        FailIf(_runtimeState.ReadField("wLinkInAir") != rom[0xcc5c],
+                            context + ": minecart boarding/dismount must publish native airborne flags.");
                     if (sword)
                         FailIf(_runtimeState.ReadWramByte(0xd23f) != rom[0xd23f] ||
                             _player.MinecartJumpActive && _player.AirborneLinkUsesJumpAnimation != (rom[0xd030] == 0x18),
@@ -84,7 +87,12 @@ public sealed partial class ValidationRoot
                         FailIf(cart.PushCounter != rom[slot + 6] || cart.Mounting,
                             $"{context}: centered push gate differs: runtime counter={cart.PushCounter}, native={rom[slot + 6]}, mounting={cart.Mounting}, eligible={_player.IsAttemptingMinecartPush}, passNPC={_player.PassesNpcs}, XY={_player.PrecisePosition}, native radii={rom[0xd026]}/{rom[0xd027]}/{rom[slot + 0x26]}/{rom[slot + 0x27]}, air=${rom[0xcc5c]:x2}.");
                     if (rom[slot] != 0 && rom[slot + 4] == 2)
+                    {
                         FailIf(!cart.Mounting, context + ": native eligible approach must start boarding on this update.");
+                        if (!sword && angle % 8 == 0 && rom[0xcc5c] == 0x81)
+                            FailIf(_player.LinkAnimationCounter != rom[0xd020],
+                                $"{context}: arming a cart hop must retain Link's walk counter {_player.LinkAnimationCounter}/{rom[0xd020]}.");
+                    }
                     if (rom[0xd100] != 0 && rom[0xd104] == 1)
                         FailIf(cart.Position != new Vector2(rom[0xd10d], rom[0xd10b]) || cart.Direction != rom[0xd108],
                             context + ": cart position/direction differs.");

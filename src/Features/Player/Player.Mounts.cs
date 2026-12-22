@@ -27,7 +27,9 @@ public partial class Player
 		InterruptCarriedItems(discard: true, preserveSeedShooter: true, preserveBoomerang: true);
 		CancelShovelAction();
 		ClearShieldParent();
-		ClearTopDownAirState();
+		// the cart writes speed and air flags, not Link's current animation.
+		// linkUpdateInAir chooses JUMP on the following Link visit.
+		ClearTopDownAirState(resetAnimation: false);
 		_enemyKnockbackFrames = 0.0f;
 		_pendingSwordKnockbackFrames = 0;
 		_precisePosition = position;
@@ -39,6 +41,7 @@ public partial class Player
 		_airborneLinkAnimationMode = AirborneLinkAnimationMode.Walk;
 		_topDownAirborne = true;
 		_topDownJumpSoundPending = true;
+		_inventory.RuntimeState.SetField("wLinkInAir", 0x81);
 		_minecartJumpAngle = angle;
 		_minecartJumpControlled = true;
 		_minecartRideControlled = false;
@@ -394,6 +397,7 @@ public partial class Player
 		if (_topDownJumpSoundPending)
 		{
 			_topDownJumpSoundPending = false;
+			_inventory.RuntimeState.SetField("wLinkInAir", 0x82);
 			_world.PlaySound(parameters.JumpSound);
 			InitializeNativeJumpAnimation();
 		}

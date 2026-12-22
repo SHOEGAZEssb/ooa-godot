@@ -43,6 +43,15 @@ public sealed partial class ValidationRoot
                     if(!compare)return;
                     native.UpdateLinkItems(s.Entities.FrameCounter,input==Vector2.Up?0x40:0,interactions:true);update++;
                     sawBoarding|=s.Link.MinecartJumpActive;
+                    if (s.Link.MinecartJumpActive)
+                    {
+                        byte nativeAir = native.ReadNativeByte(s.Memory.FieldAddress("wLinkInAir"));
+                        FailIf(s.Memory.ReadField("wLinkInAir") != nativeAir,
+                            $"Seasons cart/update{update}: minecart jump air flags {s.Memory.ReadField("wLinkInAir"):x2}/{nativeAir:x2}.");
+                        if (nativeAir == 0x81)
+                            FailIf(s.Link.LinkAnimationCounter != native[0xd020],
+                                $"Seasons cart/update{update}: arming the hop must preserve Link's walk counter {s.Link.LinkAnimationCounter}/{native[0xd020]}.");
+                    }
                     FailIf(s.Link.PrecisePosition!=new Vector2(native.Word(0xd00c)/256f,native.Word(0xd00a)/256f) ||
                         s.Link.ItemCreationZFixed!=unchecked((short)native.Word(0xd00e)),
                         $"Seasons cart/batch{batched}/update{update}: Link XYZ differs: {s.Link.PrecisePosition}/{s.Link.ItemCreationZFixed}; native{native.Word(0xd00c)/256f},{native.Word(0xd00a)/256f}/{unchecked((short)native.Word(0xd00e))}.");
