@@ -503,7 +503,7 @@ public partial class Player : Node2D
 		SwordSpritePosition + SwordDrawOffset;
 	internal int SwordArcIndex => IsAttacking ? GetSwordArcIndex() : -1;
 	internal bool SwordAllowsMovement =>
-		_swordState is SwordActionState.Held or SwordActionState.Charged;
+		!IsUsingSeedSatchel && (_swordState is SwordActionState.Held or SwordActionState.Charged);
 	internal bool SwordCanRestart => _swordState switch
 	{
 		SwordActionState.Swing =>

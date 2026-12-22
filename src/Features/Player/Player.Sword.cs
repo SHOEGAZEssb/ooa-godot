@@ -50,7 +50,9 @@ public partial class Player
 		// Harp's wcc95 bit 7 and deletes the sword before state 0 can run.
 		// Preserve that instrument-specific exclusion before state 0 can
 		// consume RNG, play a slash sound, or create the weapon child.
-		if (IsUsingShovel || IsUsingSeedSatchel || IsUsingHarp || IsUsingBiggoron)
+		// Satchel occupies a different parent slot and keeps its own
+		// movement lock when the sword is initialized.
+		if (IsUsingShovel || IsUsingHarp || IsUsingBiggoron)
 			return;
 		if (IsAttacking && !SwordCanRestart)
 			return;

@@ -7,6 +7,16 @@ public sealed partial class ValidationRoot
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
         foreach (var item in game == OracleGame.Ages ? new[] { TreasureId.SeedSatchel }
             : new[] { TreasureId.SeedSatchel, TreasureId.Slingshot })
+            CompareSeedParentWalkAnimation(game, item, swordOverlap: false);
+    }
+
+    private void ValidateSharedSeedAndSwordOverlapRom()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            CompareSeedParentWalkAnimation(game, TreasureId.SeedSatchel, swordOverlap: true);
+    }
+
+    private void CompareSeedParentWalkAnimation(OracleGame game, int item, bool swordOverlap) =>
             WithGameplayCheckpoint(game, (root, batched) =>
             {
                 var session = root._gameplaySession!;
@@ -20,8 +30,9 @@ public sealed partial class ValidationRoot
                 player.Inventory.GiveTreasure(TreasureId.EmberSeeds, 0x10);
                 player.Inventory.SelectSatchelSeeds(0);
                 if (item == TreasureId.Slingshot) player.Inventory.SelectSlingshotSeeds(0);
-                player.Inventory.EquipA(TreasureId.None);
-                player.Inventory.EquipB(item);
+                player.Inventory.EquipA(swordOverlap ? item : TreasureId.None);
+                if (swordOverlap) player.Inventory.GiveTreasure(TreasureId.Sword, 1);
+                player.Inventory.EquipB(swordOverlap ? TreasureId.Sword : item);
                 var start = Enumerable.Range(2, 6)
                     .SelectMany(row => Enumerable.Range(2, 6).Select(col => new Vector2(col * 16 + 8, row * 16 + 8)))
                     .First(point => Enumerable.Range(0, 8).All(step =>
@@ -35,11 +46,14 @@ public sealed partial class ValidationRoot
                 rom.LoadSave(session.Rooms.SaveData);
                 rom.InitializeWalkingAnimation();
                 rom[0xcd00] = 1;
-                void Step(Vector2 input, bool fire = false)
+                if (swordOverlap) rom.SetNativeByte(game == OracleGame.Ages ? 0xcc1b : 0xcc1a, 0x1a);
+                void Step(Vector2 input, int buttons = 0, bool pressed = false)
                 {
-                    app.Step(1, input, held: fire ? ["item"] : [], pressed: fire ? ["item"] : [], batched: batched);
-                    int direction = input == Vector2.Up ? 0x40 : input == Vector2.Down ? 0x80 : 0;
-                    rom.UpdateLinkItems(session.Entities.FrameCounter, direction | (fire ? 2 : 0));
+                    string[] actions = buttons switch { 1 => ["attack"], 2 => ["item"], _ => [] };
+                    app.Step(1, input, held: actions, pressed: pressed ? actions : [], batched: batched);
+                    int direction = input == Vector2.Up ? 0x40 : input == Vector2.Down ? 0x80
+                        : input == Vector2.Right ? 0x10 : input == Vector2.Left ? 0x20 : 0;
+                    rom.UpdateLinkItems(session.Entities.FrameCounter, direction | buttons);
                     FailIf(memory.ReadWramByte(0xd030) != rom[0xd030] ||
                         memory.ReadWramByte(0xd031) != rom[0xd031] || player.LinkAnimationCounter != rom[0xd020],
                         $"{game} item ${item:x2}: underlying walk cursor {memory.ReadWramByte(0xd030):x2}/{memory.ReadWramByte(0xd031):x2}/{player.LinkAnimationCounter} vs ROM {rom[0xd030]:x2}/{rom[0xd031]:x2}/{rom[0xd020]}.");
@@ -51,11 +65,24 @@ public sealed partial class ValidationRoot
                 Step(Vector2.Zero);
                 for (int step = 0; step < 3; step++) Step(Vector2.Up);
                 var stoppedAt = player.PrecisePosition;
-                Step(Vector2.Up, fire: true);
+                Step(Vector2.Up, swordOverlap ? 1 : 2, pressed: true);
                 bool ParentActive() => Enumerable.Range(0xd2, 4)
                     .Any(page => rom[page << 8] != 0 && rom[(page << 8) | 1] == item);
                 FailIf(stoppedAt.Y >= start.Y || !ParentActive() || rom.ReadNativeByte(memory.FieldAddress("wLinkImmobilized")) == 0,
                     $"{game} item ${item:x2}: the native item must lock Link after he starts walking.");
+                if (swordOverlap)
+                {
+                    Step(Vector2.Right, 2, pressed: true);
+                    FailIf(!ParentActive() || rom[0xd201] != ItemId.Sword || !player.IsAttacking ||
+                        !player.IsUsingSeedSatchel || player.PrecisePosition != stoppedAt ||
+                        player.FacingVector != Vector2I.Right,
+                        $"{game}: sword state 0 must turn Link while both parent slots keep him stationary.");
+                    for (int tick = 0; tick < 30 && player.PrecisePosition == stoppedAt; tick++)
+                        Step(Vector2.Left, 2);
+                    FailIf(ParentActive() || player.PrecisePosition.X >= stoppedAt.X || player.FacingVector != Vector2I.Right,
+                        $"{game}: Link must move left after the swing while retaining the sword's right-facing lock.");
+                    return;
+                }
                 for (int tick = 0; tick < 35 && ParentActive(); tick++)
                 {
                     Step(tick == 2 ? Vector2.Zero : Vector2.Down);
@@ -65,5 +92,4 @@ public sealed partial class ValidationRoot
                 FailIf(ParentActive() || player.PrecisePosition.Y <= stoppedAt.Y,
                     $"{game} item ${item:x2}: Link must move again when the native parent clears.");
             });
-    }
 }
