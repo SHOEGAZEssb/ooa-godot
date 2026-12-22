@@ -348,16 +348,16 @@ public sealed partial class ValidationRoot
 
         _player.WarpTo(new Vector2(0x70, interior.Height + 2));
         _player.Face(Vector2I.Down);
-        CheckRoomExit(_player);
+        StageAcceptedVerticalEdgeWarp(Vector2I.Down);
         FailIf(
             !IsTransitioning || _activeGroup != group || _currentRoom.Id != room,
             "Room 2:e6's right-half bottom edge did not begin source transition 3.");
-        UpdateRoomWarpTransition(RoomTransitionController.WarpLeaveFrames / 60.0);
+        AdvanceTopDownEdgeWarpToRoomLoad();
         FailIf(
             _activeGroup != exteriorGroup ||
             _currentRoom.Id != exteriorRoom || !IsTransitioning,
-            "Room 2:e6 did not load exterior 0:53 after its 16-update exit walk.");
-        UpdateRoomWarpTransition(RoomTransitionController.WarpFadeInFrames / 60.0);
+            "Room 2:e6 did not load exterior 0:53 after its source walk and loadingRoom.");
+        FinishTopDownEdgeWarpArrival();
         FailIf(
             IsTransitioning ||
             _player.Position != new Vector2(0x20, 0x58) ||

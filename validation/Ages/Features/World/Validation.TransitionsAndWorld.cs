@@ -477,14 +477,14 @@ public sealed partial class ValidationRoot
                 $"The house's bottom exit is blocked at y={y}.");
         }
         _player.WarpTo(new Vector2(_currentRoom.Width / 2.0f, _currentRoom.Height + 2));
-        CheckRoomExit(_player);
+        StageAcceptedVerticalEdgeWarp(Vector2I.Down);
         FailIf(
             !IsTransitioning || _activeGroup != 2 || _currentRoom.Id != 0xea,
             "The house exit did not begin with its scripted walk offscreen.");
-        UpdateRoomWarpTransition(RoomTransitionController.WarpLeaveFrames / 60.0);
+        AdvanceTopDownEdgeWarpToRoomLoad();
         FailIf(
             _activeGroup != 0 || _currentRoom.Id != 0x47 || !IsTransitioning,
-            "The exterior was not loaded after the 16-frame exit walk.");
+            "The exterior was not loaded after the source walk and loadingRoom.");
         EraOrSeasonInfoDisplay eraInfo =
             _entities.Entities<EraOrSeasonInfoDisplay>().SingleOrDefault() ??
             throw new InvalidOperationException(
@@ -521,10 +521,11 @@ public sealed partial class ValidationRoot
             $"Expected house 2:ea bottom exit to land on 0:47/$25, got " +
             $"{_activeGroup}:{_currentRoom.Id:x2}/${_currentRoom.GetPackedPosition(_player.Position):x2}.");
         FailIf(
-            IsTransitioning ||
             eraInfo.Stage != EraOrSeasonInfoStage.Entering ||
             eraInfo.Position != new Vector2(0x2c, 0x0a),
-            "The era display did not advance on all 33 destination fade-in updates.");
+            "The era display did not advance on all 33 tested destination updates.");
+        UpdateRoomWarpTransition((RoomTransitionController.RoomLoadRevealCompletionFrame - RoomTransitionController.WarpFadeInFrames) / 60.0);
+        FailIf(IsTransitioning, "The house arrival must release control after the column reveal.");
         FailIf(
             CheckTileWarp(_player),
             "The destination warp tile 0:47/$25 immediately reactivated before Link left it.");
@@ -706,10 +707,10 @@ public sealed partial class ValidationRoot
             _warpFade.Color.A != 0.0f,
             "Room 0:38's south edge request must retain its unresolved index without starting destination presentation.");
 
-        app.Step((int)RoomTransitionController.WarpLeaveFrames - 1,Vector2.Zero);
-        FailIf(_currentRoom.Id != sourceRoom || _warpFade.Color.A != 0.0f,
-            "The source walk must remain visible until the destination-load update.");
-        app.Step(1,Vector2.Zero);
+        app.Step((int)RoomTransitionController.WarpLeaveFrames + 1, Vector2.Zero);
+        FailIf(_currentRoom.Id != sourceRoom || !_transitions.NativeRoomLoadPending || _warpFade.Color.A != 0.0f,
+            "The source walk must remain visible through the room-load request.");
+        app.Step(1, Vector2.Zero);
         FailIf(
             _activeGroup != group ||
             _currentRoom.Id != destinationRoom ||
@@ -722,8 +723,8 @@ public sealed partial class ValidationRoot
                 _currentRoom.ClearedTilemapTexture) ||
             _scene.RoomLoadReveal.GetParent() != _scene.InterfaceLayer ||
             _warpFade.Color.A != 0.0f ||
-            _player.Position != new Vector2(0x50, -0x10),
-            "Room 0:38's south exit did not load 0:48 behind the cleared VRAM map.");
+            _player.Position != new Vector2(0xf8, 0xf8),
+            "Room 0:38's south exit did not load 0:48 at the packed destination behind the cleared VRAM map.");
 
         Image clearedTilemap = _currentRoom.ClearedTilemapTexture.GetImage();
         Color clearedColor = Color.Color8(255, 214, 140);
@@ -734,8 +735,9 @@ public sealed partial class ValidationRoot
             "initializeVramMaps tile $00/attribute $80 did not repeat " +
             "GFXH_HUD tile 0's solid shade 2 through PALH_0f BG palette 0.");
 
-        // The native first object pass queues Ralph's cold graphics header
-        // before screenTransitionState1 starts counting its blank updates.
+        // loadingRoom returns before objects. The next update initializes
+        // Link and queues Ralph's cold header on the first blank reveal visit.
+        app.Step(1, Vector2.Zero);
         var session = _gameplaySession!;
         byte playtime = session.Rooms.SaveData.ReadField("wPlaytimeCounter");
         Vector2 position = _player.PrecisePosition;
@@ -746,7 +748,7 @@ public sealed partial class ValidationRoot
             _player.PrecisePosition != position || _scene.RoomLoadReveal.LoadedColumns != 0,
             "Resuming the arrival graphics must not advance Link, playtime or the reveal.");
 
-        app.Step(RoomTransitionController.RoomLoadRevealInitializationFrames,Vector2.Zero);
+        app.Step(RoomTransitionController.RoomLoadRevealInitializationFrames - 1, Vector2.Zero);
         FailIf(
             _scene.RoomLoadReveal.LoadedColumns != 0 ||
             _warpFade.Color.A != 0.0f ||

@@ -16,15 +16,15 @@ public sealed partial class ValidationRoot
             _saveData.SetGlobalFlag(AgesGlobalFlag.TuniNutPlaced, placed);
             LoadValidationRoom(5, 0xf6);
             _player.WarpTo(new Vector2(0x78, _currentRoom.Height + 2));
-            CheckRoomExit(_player);
+            StageAcceptedVerticalEdgeWarp(Vector2I.Down);
             FailIf(!IsTransitioning || _activeGroup != 5 || _currentRoom.Id != 0xf6,
                 "Room 5:F6 did not begin its bottom-exit walk.");
-            UpdateRoomWarpTransition(RoomTransitionController.WarpLeaveFrames / 60.0);
+            AdvanceTopDownEdgeWarpToRoomLoad();
             FailIf(_activeGroup != 1 || _currentRoom.Id != 0x13 || !IsTransitioning,
                 "Room 5:F6 did not load 1:13 after its exit walk.");
 
             AssertDestinationPalette();
-            UpdateRoomWarpTransition(RoomTransitionController.WarpFadeInFrames / 60.0);
+            FinishTopDownEdgeWarpArrival();
             FailIf(IsTransitioning, "Room 5:F6 -> 1:13 did not finish its arrival fade.");
             AssertDestinationPalette();
 

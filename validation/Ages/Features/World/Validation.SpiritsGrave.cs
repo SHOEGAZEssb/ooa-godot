@@ -793,7 +793,7 @@ public sealed partial class ValidationRoot
         // may return to room 4:1b.
         _player.WarpTo(new Vector2(0xc8, 0x05), recordSafe: false);
         _player.Face(Vector2I.Up);
-        _transitions.CheckRoomExit(_player);
+        StageAcceptedVerticalEdgeWarp(Vector2I.Up);
         FailIf(
             _transitions.IsTransitioning ||
             _rooms.ActiveGroup != 6 || _currentRoom.Id != 0x10,
@@ -801,12 +801,12 @@ public sealed partial class ValidationRoot
             "top-down D1 neighbor.");
         _player.WarpTo(new Vector2(0x28, 0x05), recordSafe: false);
         _player.Face(Vector2I.Up);
-        _transitions.CheckRoomExit(_player);
+        StageAcceptedVerticalEdgeWarp(Vector2I.Up);
         FailIf(
             !_transitions.IsTransitioning,
             "Side room 6:10 did not accept its imported upper-left return warp.");
         for (int frame = 0; frame < 120 && _transitions.IsTransitioning; frame++)
-            _transitions.Update(update);
+            UpdateRoomWarpTransition(update);
         FailIf(
             _transitions.IsTransitioning ||
             _rooms.ActiveGroup != 4 || _currentRoom.Id != 0x1b,

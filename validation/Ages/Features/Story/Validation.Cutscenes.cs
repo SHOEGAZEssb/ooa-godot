@@ -2679,12 +2679,12 @@ public sealed partial class ValidationRoot
             $"enemies={string.Join(';', _entities.Entities<ArrowMoblinCharacter>().Select(enemy => $"{enemy.Record.Id:x2}:{enemy.State}:{enemy.Health}:{enemy.KnockbackCounter}:{enemy.NativeHitPending}"))}, " +
             $"texts={string.Join(',', textIds.Select(id => id.ToString("x4")))}.");
 
-        CheckRoomExit(_player);
+        StageAcceptedVerticalEdgeWarp(Vector2I.Down);
         FailIf(
             !IsTransitioning || _transitions.ScrollActive ||
             _activeGroup != group || _currentRoom.Id != roomId,
             "Room 1:38's unlocked bottom edge did not start its $03 exit warp.");
-        UpdateRoomWarpTransition(RoomTransitionController.WarpLeaveFrames / 60.0);
+        AdvanceTopDownEdgeWarpToRoomLoad();
         FailIf(
             _activeGroup != group || _currentRoom.Id != 0x48,
             "Room 1:38's bottom exit did not load past room 1:48.");

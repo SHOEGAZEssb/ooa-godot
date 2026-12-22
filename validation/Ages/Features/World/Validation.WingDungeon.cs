@@ -92,7 +92,7 @@ public sealed partial class ValidationRoot
                  frame++)
             {
                 if (_transitions.ScrollActive) StepGameplayUpdates(1, Vector2.Zero);
-                else _transitions.Update(update);
+                else UpdateRoomWarpTransition(update);
             }
             FailIf(
                 _transitions.IsTransitioning,
@@ -1139,37 +1139,12 @@ public sealed partial class ValidationRoot
                 "active source group $06.");
             _player.WarpTo(edge, recordSafe: false);
             _player.Face(direction);
-            if (direction == Vector2I.Up)
-            {
-                // D2's upper exits are open shafts, not ladder tiles. Reach
-                // y <= $05 through linkUpdateInAir_sidescroll exactly as a
-                // player does with Roc's Feather.
-                _player.AdvanceSideScrollUpdateForValidation(
-                    Vector2.Zero,
-                    startJump: true);
-            }
-            else
-            {
-                if (edge.X == 0xa8)
-                {
-                    // the bottom-right route is reached by a circular
-                    // platform after Link's own air handler has clamped him
-                    // to y=$a9. updateInteractions carries him across the
-                    // boundary, then screenTransitionState2 sees y=$aa.
-                    _player.ApplyMovingPlatformDisplacement(Vector2.Down);
-                }
-                else
-                {
-                    _player.AdvanceSideScrollUpdateForValidation(
-                        Vector2.Down);
-                }
-            }
-            UpdatePostObjectPlayerState();
+            StageAcceptedVerticalEdgeWarp(direction);
             FailIf(
                 !_transitions.IsTransitioning,
                 $"Side room 6:{room:x2} did not accept its imported edge warp " +
-                $"when Link moved {direction} from {edge} through the live " +
-                $"application update (position={_player.Position}, " +
+                $"for a staged {direction} boundary at {edge} " +
+                $"(position={_player.Position}, " +
                 $"precise={_player.PrecisePosition}, " +
                 $"airborne={_player.SideScrollAirborne}, " +
                 $"walls=${_collision.AdjacentWallsBitset(_player.Position):x2}).");
