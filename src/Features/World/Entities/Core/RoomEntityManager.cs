@@ -601,6 +601,7 @@ public sealed partial class RoomEntityManager : IDisposable
 
 	internal void SetVerticalScreenShake(int updates) => _screenShakeCounter = updates;
 	internal void SetScreenShakeMagnitude(int magnitude) => _screenShakeMagnitude = magnitude;
+	internal void ClearScreenShakeCounters() => SetScreenShake(0, 0, _screenShakeMagnitude);
 	internal void BeginBossEntrySignal() => _bossShutterSignal.BeginBossEntry();
 	internal void InitializeBossRoom() => InitializeBossRoomWithResult();
 	// Smog consumes commonBossCode's returned A: normal-mode1 or the scrolling angle.

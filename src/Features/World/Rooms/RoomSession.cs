@@ -166,6 +166,13 @@ public sealed partial class RoomSession
         return CurrentRoom;
     }
 
+    internal OracleRoomData ScrollCutsceneBackground(int room)
+    {
+        _changedTiles.Clear();
+        _runtimeState.ClearScrollEntryGlobals();
+        return LoadCutsceneBackground(ActiveGroup, room);
+    }
+
     internal void ClearScreenVariables()
     {
         // bank0.clearScreenVariables clears this common $30-byte block,

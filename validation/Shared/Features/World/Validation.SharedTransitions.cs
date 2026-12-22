@@ -21,6 +21,81 @@ public sealed partial class ValidationRoot
     private static Vector2 LargeCaveEntranceCamera(OracleRoomData room, OracleGame game) =>
         LargeRoomArrival(room, game, CaveEntrancePosition, CaveEntranceTransition).RevealCameraOrigin();
 
+    // staged linkState0e caller. Only Seasons places the Dragon Key controller.
+    private void ValidateSharedBackgroundScrollLinkRom()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+        WithGameplayCheckpoint(game, (root, batched) =>
+        {
+            bool ages = game == OracleGame.Ages;
+            if (ages) root.LoadDebugRoom(0, 0x45);
+            else root._seasonsGameplay!.DebugTravel(0, 0xb6);
+            var session = root._gameplaySession!;
+            var memory = session.Rooms.RuntimeState;
+            var link = root._scene.Player;
+            var app = new ApplicationValidationFixture(root);
+            session.Entities.Clear();
+            Vector2 start = new(72, 72);
+            link.WarpTo(start);
+            var rom = new BraceletRom(session.Rooms.CurrentRoom, start, 0, 0xff, game: game);
+            rom.LoadSave(session.Rooms.SaveData);
+            rom.InitializeWalkingAnimation();
+            rom[0xcd00] = 1;
+            rom[0xd01a] = 0xc2;
+            memory.SetField("wLinkForceState", 0x0e);
+            rom[0xcc4f] = 0x0e;
+            int immobilized = memory.FieldAddress("wLinkImmobilized");
+            const int damageFlags = 0x0d, protectionFrames = 9;
+            int tick = 0;
+            void Step(int count) => app.Step(count, Vector2.Down, batched: batched, afterUpdate: () =>
+            {
+                tick++;
+                rom.UpdateLinkItems(session.Entities.FrameCounter, 0x80);
+                FailIf(link.DamagePaletteActive != (rom[0xd01c] == damageFlags),
+                    $"{game} Link $0e update {tick}: damage palette {link.DamagePaletteActive}, ROM flags ${rom[0xd01c]:x2}.");
+                FailIf(link.InvincibilityFrames != unchecked((sbyte)rom[0xd02b]) ||
+                    link.NativeContactSignal != (rom[0xd02a] != 0) ||
+                    memory.ReadField("wLinkImmobilized") != rom.ReadNativeByte(immobilized) ||
+                    (link.PendingContactDamageRaw & 0xff) != rom[0xd025],
+                    $"{game} Link $0e update {tick}: invincibility {link.InvincibilityFrames}/{unchecked((sbyte)rom[0xd02b])}, " +
+                    $"contact {link.NativeContactSignal}/{rom[0xd02a]}, immobilized ${memory.ReadField("wLinkImmobilized"):x2}/${rom.ReadNativeByte(immobilized):x2}, " +
+                    $"pending damage ${link.PendingContactDamageRaw & 0xff:x2}/${rom[0xd025]:x2}.");
+                FailIf(!link.BackgroundScrollActive || rom[0xd004] != 0x0e ||
+                    memory.ReadField("wLinkForceState") != rom[0xcc4f] ||
+                    memory.ReadWramByte(0xd005) != rom[0xd005] ||
+                    tick > 1 && memory.ReadWramByte(0xd037) != rom[0xd037] ||
+                    link.Visible != ((rom[0xd01a] & 0x80) != 0) || link.PrecisePosition != start ||
+                    rom.Word(0xd00a) != 72 * 256, $"{game} Link state $0e update {tick}, substate {memory.ReadWramByte(0xd005)}/{rom[0xd005]}, visibility {link.Visible}/{rom[0xd01a]:x2}.");
+            });
+            Step(1);
+            // stage a contact after state selection. State $0e leaves damage pending
+            // while updateSpecialObjects retires the signal and the upper lock bits.
+            FailIf(!link.ApplyEnemyContactDamage(start - Vector2.Right * 8, 1, RingDamageSource.Generic,
+                invincibilityFrames: protectionFrames, knockbackFrames: 0) || !link.NativeContactSignal,
+                $"{game} Link $0e could not stage a pending contact.");
+            rom[0xd025] = 0xfe;
+            rom[0xd02a] = 1;
+            rom[0xd02b] = protectionFrames;
+            int expiryTick = tick + protectionFrames;
+            memory.SetField("wLinkImmobilized", 0xa5);
+            rom.SetNativeByte(immobilized, 0xa5);
+            Step(1);
+            // stage camera samples on both sides of the -7 pixel visibility boundary.
+            foreach (byte y in new byte[] { 79, 80, 79 })
+            {
+                rom[ages ? 0xffaa : 0xffa8] = y;
+                link.SetScrollingTransitionPosition(start, new(0, y));
+                Step(1);
+            }
+            FailIf(!link.Visible || rom[0xd005] != 1, $"{game} Link did not reappear in his original room.");
+            // cover all eight flash phases, expiry and the following update.
+            Step(expiryTick + 1 - tick);
+            link.ApplyInteractionInvincibility(2);
+            rom[0xd02b] = 0xfe;
+            Step(3);
+        });
+    }
+
     private void ValidateSharedLargeRoomRevealRom()
     {
         foreach (var game in new[] { OracleGame.Seasons, OracleGame.Ages })

@@ -87,13 +87,16 @@ internal sealed partial class NativeRomAssets
         }
         // $1f:$0d and $9b:$00 write four immediate bytes. Only $1f:$0d shares the fade request.
         Append(0x1f, 0x0d, dive, 0x1a, request, $"{path}specialWarp.s:{dive};{fade}");
-        const string retry = "strangeBrothersSubId0State3@warpDestVariables";
-        const int warpBytes = 5;
-        rows.Append("6d\t00\t");
-        for (int i = 0; i < warpBytes; i++) rows.Append($"{_rom[_symbols[retry] + i]:x2}\t");
-        rows.Append($"{path}subrosiansHiding.s:{retry}\n");
+        AppendDestination(0x6b, 0x03, "miscellaneous1.s", "d4KeyHole@warpDestVariables");
+        AppendDestination(0x6d, 0x00, "subrosiansHiding.s", "strangeBrothersSubId0State3@warpDestVariables");
         Append(0x9b, 0, trap, 0x15, Operand(trap, 0x21), $"{path}9b.s:{trap}");
         Table("objects/interaction_warps", rows.ToString());
+
+        void AppendDestination(int id, int subId, string file, string label)
+        {
+            const int warpBytes = 5;
+            rows.Append($"{id:x2}\t{subId:x2}\t{HexFields(_symbols[label], warpBytes)}\t{path}{file}:{label}\n");
+        }
 
         void Append(int id, int subId, string label, int firstOperand, int request, string source)
         {

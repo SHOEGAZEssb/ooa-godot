@@ -6,6 +6,7 @@ direct bc object_code/seasons/interactions/bc_bd_be.s 04 0 linkedGameNpcScript
 direct 6b object_code/seasons/interactions/miscellaneous1.s 00 0 floodgateKeeperScript
 direct 6b object_code/seasons/interactions/miscellaneous1.s 01 0 floodgateSwitchScript
 direct 6b object_code/seasons/interactions/miscellaneous1.s 02 0 floodgateKeyholeScript_keyEntered
+direct 6b object_code/seasons/interactions/miscellaneous1.s 03 0 d4KeyholeScript_disableThingsAndScreenShake
 direct 6b object_code/seasons/interactions/miscellaneous1.s 04 0 floodgateKeyScript_keeperNoticesKey
 direct 6b object_code/seasons/interactions/miscellaneous1.s 0e 0 masterDiverPuzzleScript_solved
 direct 6e object_code/seasons/interactions/stealingFeather.s:interactionCode6e 01 1 stealingFeatherScript

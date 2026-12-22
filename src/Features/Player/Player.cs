@@ -958,6 +958,7 @@ public partial class Player : Node2D
 		CancelWallmasterGrab();
 		CancelCollapse();
 		CancelPalaceToss();
+		CancelBackgroundScroll();
 		CancelAmbiUnpossessedCutscene();
 		CancelEnemyGrab();
 		_screenTransitionTerrainMotion = false;
@@ -1529,6 +1530,7 @@ public partial class Player : Node2D
 		// parents. A selected edge remains $04 while a toggle owns cutscene02.
 		if(AdvanceNativeRespawnState())return;
 		if (AdvanceNativeForcedMovement()) return;
+		if (BackgroundScrollActive) { AdvanceBackgroundScroll(); return; }
 		if (SpringLaunchActive) { AdvanceSpringLaunch(); return; }
 		if(_forcedState08Phase>=2){AdvanceState08Control();return;}
 		if (_world.RoomExitPending)

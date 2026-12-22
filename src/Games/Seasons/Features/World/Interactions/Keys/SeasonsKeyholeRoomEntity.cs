@@ -6,7 +6,8 @@ internal abstract class SeasonsKeyholeRoomEntity(SeasonsGameplaySession session,
     : CutsceneCommandHost, INativeInteractionRoomEntity, IFixedRoomEntity, IRoomEntityLifetime,
       IScreenTransitionPreloadRoomEntity
 {
-    private const int Enabled = 0x40, Id = 0x41, SubId = 0x42, StateOffset = 0x44;
+    protected const int Enabled = 0x40;
+    private const int Id = 0x41, SubId = 0x42, StateOffset = 0x44;
     private const int WaitingForKey = 1;
     private CutsceneCommandRunner _runner = null!;
     protected NativeInteractionState Slot { get; private set; } = null!;
@@ -14,7 +15,7 @@ internal abstract class SeasonsKeyholeRoomEntity(SeasonsGameplaySession session,
     protected SeasonsGameplaySession Session => session;
     protected NativeObjectInstruction Placement => source;
     internal NativeScriptInputControl Input { get; } = new(session.Memory);
-    internal bool CanTrigger => !Finished && State == WaitingForKey;
+    internal bool CanTrigger => !Finished && State == WaitingForKey && InKeyholeRoom;
     public bool Finished { get; protected set; }
     public bool NativeInitializationPending => !Finished && State == 0;
     public Node2D? PresentationNode => null;
@@ -63,13 +64,28 @@ internal abstract class SeasonsKeyholeRoomEntity(SeasonsGameplaySession session,
     {
         if (Finished) return;
         if (NativeInitializationPending) Initialize();
-        else if (CanTrigger) _runner.AdvanceFrame();
+        else if (State == WaitingForKey)
+        {
+            if (InKeyholeRoom) _runner.AdvanceFrame();
+            else Finished = true;
+        }
         else AdvanceOpening();
     }
 
+    protected virtual bool InKeyholeRoom => true;
     protected abstract IReadOnlyList<CutsceneCommand> InitializeClosed();
     protected abstract void AdvanceOpening();
     protected virtual void CancelOpening() { }
+
+    // miscellaneous1.s: the floodgate and D4 share the tail after selecting music.
+    protected void FinishPuzzle()
+    {
+        Input.SetMenuDisabled(0);
+        Input.SetDisabledObjects(0);
+        PlaySound(SoundId.SndCtrlStopSfx);
+        PlaySound(SoundId.SndSolvePuzzle);
+        Finished = true;
+    }
 
     public override bool MemoryEquals(string binding, int value) => binding == "cfc0bit0"
         ? (session.Memory.ReadField("wTmpcfc0") & 1) == value : throw UnsupportedCommand($"read {binding}");

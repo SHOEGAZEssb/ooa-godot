@@ -80,6 +80,7 @@ internal partial class SeasonsGameplaySession : GameplaySceneGraph, IGameplayObj
             (group,room)=>Entities.EntityAdapters<SeasonsKeyholeRoomEntity>().Single(actor=>actor.CanTrigger).Input);
         Collision = new(Rooms,Entities,engine.Blocks,HasNeighbor,normalizeCornerWalls:false);
         Transitions = new(Rooms,World,this,Entities,Checkpoints,Sound);
+        Entities.CameraUpdatesDisabledSource = () => Transitions.ScrollActive;
         _essenceEvent=new(Rooms,Link,Inventory,Sound,Transitions,Dialogue,essence=>ShowText(essence.TextId,essence.Message));
         Entities.DungeonEssenceTriggered+=_essenceEvent.Begin;
         Entities.RoomInitializing+=(_,_)=>_essenceEvent.Cancel();
@@ -237,8 +238,8 @@ internal partial class SeasonsGameplaySession : GameplaySceneGraph, IGameplayObj
 
     bool IGameplayObjectPhases.HandleSpecialLinkUpdate()
     {
-        // linkState06 still advances its fall animation before testing wScrollMode.
-        if (Transitions.ScrollActive) return !Link.SpringLaunchActive;
+        // states $06 and $0e still update the fall animation and visibility during a scroll.
+        if (Transitions.ScrollActive) return !Link.SpringLaunchActive && !Link.BackgroundScrollActive;
         if (Link.TrampolineActive && !Transitions.IsTransitioning)
         {
             Link.AdvanceTrampoline((int)Transitions.WorldToGameplayScreen(Link.Position).Y, Transitions.LaunchToFloorAbove,
@@ -258,10 +259,11 @@ internal partial class SeasonsGameplaySession : GameplaySceneGraph, IGameplayObj
         return true;
     }
     bool IGameplayObjectPhases.CanSampleRoomExit => !_foregroundTransition && RoomExitsEnabled;
-    bool IGameplayObjectPhases.ScrollOwnedUpdate => _foregroundScroll;
+    // func_1383 starts inside updateInteractions, before bank1.func_4000.
+    bool IGameplayObjectPhases.ScrollOwnedUpdate => _foregroundScroll || Link.BackgroundScrollActive && Transitions.ScrollActive;
     void IGameplayObjectPhases.AfterObjectTail(double delta)
     {
-        if (!_foregroundTransition) UpdateRoomAnimation();
+        if (!_foregroundTransition && !Transitions.ScrollActive) UpdateRoomAnimation();
     }
     bool IGameplayForegroundPhases.CutsceneRequestsAllowed => _foregroundCollisions && CallsOrdinaryGameplay &&
         !_foregroundScroll && !_foregroundTransition && !Transitions.IsTransitioning;

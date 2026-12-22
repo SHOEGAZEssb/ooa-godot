@@ -70,7 +70,7 @@ internal static partial class NativeIndexCompiler
                     "screenFlashingData@data1", "specialWarp_subidC", "table_52a4",
                     "specialWarp_subid4@state0", "specialWarp_subid4@table_51e5", "specialWarp_subid4@state1",
                     "specialWarp_subidD", "specialWarp_subidC@fadeoutTransition",
-                    "interactionCode9b@state1", "strangeBrothersSubId0State3@warpDestVariables" })
+                    "interactionCode9b@state1", "strangeBrothersSubId0State3@warpDestVariables", "d4KeyHole@warpDestVariables" })
                 Bind(name);
             foreach (char suffix in "0123456789ABCEF") Bind("warpTransition" + suffix);
             foreach (string name in new[] { "tileTypesTable", "hazardCollisionTable", "itemPassableTilesTable",
@@ -183,7 +183,8 @@ internal static partial class NativeIndexCompiler
                 "tileReplacement_group2_3Mapa4", "tileReplacement_group2_3Mapab", "tileReplacement_group1Map35",
                 "tileReplacement_group0Map62", "tileReplacement_group2_3Mapb5", "tileReplacement_group0Map60",
                 "tileReplacement_group0Map61", "tileReplacement_group0Map70", "tileReplacement_group0Map71",
-                "tileReplacement_group0Map81", "horonVillagePortalBridgeSpawner",
+                "tileReplacement_group0Map81", "tileReplacement_group0Map0d", "tileReplacement_group0Map1d",
+                "horonVillagePortalBridgeSpawner",
                 "tileReplacement_group4Map78", "tileReplacement_group4Map64@tileReplaceTable",
                 "tileReplacement_group4Map61@rect", "d4floorTrapRoom_tilesToBreak",
                 "item13OamDataPointers", "itemCode24@slingshotAngleTable", "seasonsTable_0c_694c",

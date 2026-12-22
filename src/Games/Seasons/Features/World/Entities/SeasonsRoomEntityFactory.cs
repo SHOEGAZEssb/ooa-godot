@@ -469,6 +469,8 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
                 factory._shopDigits ??= new(() => ShopItem.BuildPriceDigitTextures(room))),
         { Id: SeasonsInteractionId.Miscellaneous1, SubId: SeasonsFloodgateKeyholeRoomEntity.Keyhole } =>
             static (factory, row, _) => new SeasonsFloodgateKeyholeRoomEntity(factory.Session, factory.TalkNpcs, row),
+        { Id: SeasonsInteractionId.Miscellaneous1, SubId: SeasonsDragonKeyholeRoomEntity.Keyhole } =>
+            static (factory, row, _) => new SeasonsDragonKeyholeRoomEntity(factory.Session, factory.TalkNpcs, row),
         { Id: SeasonsInteractionId.Miscellaneous1, SubId: SeasonsFloodgateRoomEntity.Keeper or SeasonsFloodgateRoomEntity.Drain or SeasonsFloodgateRoomEntity.Key } =>
             static (factory, row, room) => new SeasonsFloodgateRoomEntity(factory.Session, factory.TalkNpcs, row, room),
         { Id: SeasonsInteractionId.Miscellaneous1, SubId: SeasonsMasterDiverPuzzle.SubId } =>
@@ -743,8 +745,9 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
             if (id is 0x6c or SeasonsInteractionId.StrangeBrothersHiding)
                 throw new NotSupportedException($"subrosiansHiding.s: INTERAC${id:x2}:${subid:x2} slot${slot:x2} chase cursors and detection rays cannot be reconstructed.");
             // shortcut: restore the script cursor and entrance graphics before admitting active captures.
-            if (id == SeasonsInteractionId.Miscellaneous1 && subid is SeasonsFloodgateKeyholeRoomEntity.Keyhole or SeasonsDamRoomEntity.Dam)
-                throw new NotSupportedException($"miscellaneous1.s: INTERAC$6b:${subid:x2} slot${slot:x2} has no transient floodgate script reconstruction.");
+            if (id == SeasonsInteractionId.Miscellaneous1 && subid is SeasonsFloodgateKeyholeRoomEntity.Keyhole
+                or SeasonsDragonKeyholeRoomEntity.Keyhole or SeasonsDamRoomEntity.Dam)
+                throw new NotSupportedException($"miscellaneous1.s: INTERAC$6b:${subid:x2} slot${slot:x2} has no transient keyhole script reconstruction.");
             if(id is SeasonsInteractionId.GnarledKeyhole or 0x4b)
                 throw new NotSupportedException($"gnarledKeyhole.s: INTERAC${id:x2}:${subid:x2} slot${slot:x2} has no transient debug reconstruction.");
             // shortcut: Maku's scripts and bubble need transient reconstruction before admitting active captures.

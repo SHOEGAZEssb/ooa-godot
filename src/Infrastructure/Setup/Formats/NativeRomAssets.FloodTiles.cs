@@ -60,6 +60,21 @@ internal sealed partial class NativeRomAssets
             bool winter = season == _rom[p + 20];
             Rect(winter ? 14 : 24, keyhole, 0, keyhole, BitMask(p + 4), 1, winter ? "@rect3" : "@rect2", season.ToString());
         }
+        // the two halves of the D4 waterfall use independent room flags.
+        const int above = 0x0d, entrance = 0x1d;
+        foreach (int room in new[] { above, entrance })
+        {
+            label = prefix + $"0Map{room:x2}";
+            p = _symbols[label];
+            int mask = BitMask(p + 4);
+            Rect(7, room, 0, room, mask, 0, "@rect");
+            if (room != entrance) continue;
+            // ld l,pos / ld a,bottom / ld (hl),a followed by a run of three.
+            int bottom = _rom[p + 15];
+            Tile(0, room, 0, room, mask, _rom[p + 13], bottom, 0);
+            for (int x = 0; x < 3; x++)
+                Tile(0, room, 0, room, mask, _rom[p + 18] + x, bottom, 0);
+        }
         label = prefix + "4Map78";
         p = _symbols[label];
         Tile(4, 0x78, 4, 0x78, BitMask(p + 4), _rom[p + 7], _rom[p + 10], 0);

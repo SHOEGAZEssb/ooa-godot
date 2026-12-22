@@ -8,9 +8,21 @@ internal sealed partial class NativeRomAssets
 {
     private void ReadSimpleBridge()
     {
-        string label = _ages ? "interaction6b_bridgeToNuunSimpleScript" : "simpleScript_unblockingD3Dam";
+        if (_ages)
+        {
+            ReadSimpleScript("nuun_bridge", "interaction6b_bridgeToNuunSimpleScript", "interaction6b_subid10Script");
+            return;
+        }
+        const string upper = "simpleScript_waterfallEmptyingAboveD4", lower = "simpleScript_waterfallEmptyingAtD4";
+        ReadSimpleScript("floodgate", "simpleScript_unblockingD3Dam", upper);
+        ReadSimpleScript("dragon_waterfall_above", upper, lower);
+        ReadSimpleScript("dragon_waterfall_entrance", lower, "simpleScript_creatingBridgeToNatzu");
+    }
+
+    private void ReadSimpleScript(string name, string label, string next)
+    {
         int first = _symbols[label];
-        int end = _symbols[_ages ? "interaction6b_subid10Script" : "simpleScript_waterfallEmptyingAboveD4"];
+        int end = _symbols[next];
         if (first < 0 || first >= end || end > _rom.Length || first / BankSize != (end - 1) / BankSize)
             throw new System.IO.InvalidDataException($"Invalid bounds for {label}.");
         var rows = new StringBuilder("# order\topcode\ta\tb\tc\td\tsource\n");
@@ -34,6 +46,6 @@ internal sealed partial class NativeRomAssets
             for (int i = 0; i < 4; i++) rows.Append($"\t{(i < n ? _rom[p++] : 0)}");
             rows.Append($"\t{source}\n");
         }
-        Table(_ages ? "objects/nuun_bridge_commands" : "objects/floodgate_commands", rows.ToString());
+        Table($"objects/{name}_commands", rows.ToString());
     }
 }

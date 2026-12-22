@@ -3,6 +3,42 @@ namespace Oracles;
 
 public partial class Player
 {
+    internal const byte BackgroundScrollState = 0x0e;
+    internal bool BackgroundScrollActive { get; private set; }
+
+    // link.s:linkState0e records the room before the camera leaves Link behind.
+    private void AdvanceBackgroundScroll()
+    {
+        const int var37 = 0xd037;
+        int room = _world.ActiveRoomId;
+        if (NativeLinkSubstate == 0)
+        {
+            NativeLinkSubstate = 1;
+            _inventory.RuntimeState.SetWramByte(var37, (byte)room);
+        }
+        bool inside = OracleObjectMath.IsInsideOriginalScreenBoundary(_world.WorldToGameplayScreen(Position));
+        if (NativeLinkSubstate == 1 && !inside)
+        {
+            NativeLinkSubstate = 2;
+            Hide();
+        }
+        else if (NativeLinkSubstate == 2 && inside && room == _inventory.RuntimeState.ReadWramByte(var37))
+        {
+            NativeLinkSubstate = 1;
+            Show();
+        }
+    }
+
+    internal void CancelBackgroundScroll()
+    {
+        if (_inventory.RuntimeState.ReadField("wLinkForceState") == BackgroundScrollState)
+            _inventory.RuntimeState.SetField("wLinkForceState", 0);
+        if (!BackgroundScrollActive) return;
+        BackgroundScrollActive = false;
+        if (NativeLinkSubstate == 2) Show();
+        NativeLinkSubstate = 0;
+    }
+
     internal void RequestNativeScriptFacing(object owner,int direction)
     {
         Face(direction switch {0=>Vector2I.Up,1=>Vector2I.Right,2=>Vector2I.Down,3=>Vector2I.Left,
@@ -35,7 +71,7 @@ public partial class Player
         var memory=_inventory.RuntimeState;
         byte state=memory.ReadField("wLinkForceState");
         if(state==0)return false;
-        if(state is not (1 or 2 or 3 or 4 or SpringLaunchState or 8 or 0x0b))
+        if(state is not (1 or 2 or 3 or 4 or SpringLaunchState or 8 or 0x0b or BackgroundScrollState))
             throw new System.NotSupportedException($"link.s: checkLinkForceState state${state:x2} requires its native dispatch binding.");
         if(_getItemStatePhase==1 && state!=4)CancelGetItemState();
         if(state!=8)RetireState08Control();
@@ -51,6 +87,7 @@ public partial class Player
         NativeLinkSubstate=0;
         switch(state)
         {
+            case BackgroundScrollState: BackgroundScrollActive = true; break;
             case 1:_nativeForcedMovementSelected=false;break;
             case 2:_forcedRespawnPhase=2;break;
             case 3:_deathPending=true;break;

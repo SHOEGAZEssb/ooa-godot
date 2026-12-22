@@ -884,6 +884,7 @@ public class RoomTransitionController : IDisposable
 		_entities.ReservedPushBlock?.BeginScreenTransition();
 		_entities.RuntimeState.SetField("wScrollMode",8);
 		_rooms.SetLoadedRoom(_rooms.ActiveGroup, target, updateMinimap: false);
+		_entities.SetScreenShakeMagnitude(0);
 		if (previousDarkness < 0 || _scrollDarkness < 0)
 			target.SetTemporaryBackgroundPaletteOffset(previousDarkness);
 		// screenTransitionState2 writes the edge-clamped high coordinate
@@ -917,6 +918,34 @@ public class RoomTransitionController : IDisposable
 			_scrollPlayerOwner.SetScreenTransitionPosition(
 				start, Vector2.Zero, player);
 		}
+	}
+
+	// bank0.func_1383 loads the next layout without initializeRoom. Link
+	// state $0e skips both the per-step motion and finishScrollingTransition.
+	internal void BeginBackgroundScroll(Vector2I direction, int targetId)
+	{
+		RequireActive();
+		if (IsTransitioning || !_player.BackgroundScrollActive)
+			throw new InvalidOperationException("func_1383 requires Link state $0e and an idle camera.");
+		using var publication = _rooms.DeferTexturePublication();
+		var source = _rooms.CurrentRoom;
+		var graphics = source.CaptureLiveGraphics();
+		var colors = source.BackgroundPalettes.Capture();
+		_screenBoundary.Request(direction);
+		var memory = _entities.RuntimeState;
+		memory.SetField("wScrollMode", 8);
+		memory.SetField("wScreenTransitionState2", 0);
+		memory.SetField("wScreenTransitionState3", 0);
+		_sound.SelectRoomMusic(_rooms.ActiveGroup, targetId, _rooms.SaveData);
+		var target = _rooms.ScrollCutsceneBackground(targetId);
+		_entities.SetScreenShakeMagnitude(0);
+		_entities.RebindCutsceneBackground(target);
+		_scrollDirection = direction;
+		_scrollTickAccumulator = 0;
+		_scrollDarkness = 0;
+		_scroll.Begin(_player.PrecisePosition, direction, source, target);
+		_roomView.StartScreenTransition(target, direction, _scroll.Distance, -_scroll.FinishOffset);
+		_scroll.BindGraphics(source, target, graphics, colors, _rooms.SaveData, memory.ReadField("wRoomStateModifier"));
 	}
 
 	private protected void BeginRoomReload(Player player)
@@ -1007,6 +1036,8 @@ public class RoomTransitionController : IDisposable
 		{
 			if (_scrollRoomFade) return;
 			SetCameraOrigin(GetCameraOrigin(_rooms.CurrentRoom, _scroll.LinkPosition));
+			// screenTransitionState5Substate0 resets both shake counters after resetCamera.
+			_entities.ClearScreenShakeCounters();
 		}
 		bool positionChanged = _scroll.Advance();
 		var phase = _scroll.NativePhase;
@@ -1019,7 +1050,10 @@ public class RoomTransitionController : IDisposable
 		float scrollPixels = _scroll.Pixels;
 		Vector2 screenScroll = new(_scrollDirection.X * scrollPixels, _scrollDirection.Y * scrollPixels);
 		_roomView.SetTransitionFrame(_scroll.Frame);
-		_entities.SetScreenTransitionOffsets(-screenScroll, -_scroll.FinishOffset - screenScroll);
+		if (_player.BackgroundScrollActive)
+			linkPosition = _player.PrecisePosition;
+		else
+			_entities.SetScreenTransitionOffsets(-screenScroll, -_scroll.FinishOffset - screenScroll);
 		if (_scrollPlayerOwner is null)
 		{
 			_player.SetScrollingTransitionPosition(
@@ -1039,6 +1073,7 @@ public class RoomTransitionController : IDisposable
 			BeginScrollRoomFade();
 		_player.DisableInstruments(8);
 		_roomView.FinishTransition();
+		if (_player.BackgroundScrollActive) return;
 		Vector2 destinationPosition =
 			linkPosition + _scroll.FinishOffset;
 		if (_scrollPlayerOwner is null)

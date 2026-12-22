@@ -272,6 +272,7 @@ use scripts:floodgateKeeperScript node=3508
   at 2 group=Count4
   at 3 node=3515
   at 23 handler=keeper
+use scripts:d4KeyholeScript_disableThingsAndScreenShake node=3568
 use scripts:floodgateKeyholeScript_keyEntered node=3557
 use scripts:floodgateKeyScript_keeperNoticesKey node=3538
 use scripts:floodgateSwitchScript node=3541
