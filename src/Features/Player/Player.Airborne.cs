@@ -161,11 +161,13 @@ public partial class Player
 
 	// native state01 terrain jumps retain bit $80 until landing and can carry
 	// the var37/var38 target used by stump entry (ordinary Feather jumps do not).
+	private const byte TerrainAirStarting = 0x81, TerrainAirActive = 0x82;
 	internal void BeginTerrainAirJump(int angle, int speedRaw, int? targetSpeedRaw, int speedZ, Vector2? target, bool cancelItems)
 	{
 		if (cancelItems) CancelNativeItemUsage();
 		_topDownAirborne = true;
 		_topDownAirIgnoresWalls = true;
+		_inventory.RuntimeState.SetField("wLinkInAir", TerrainAirStarting);
 		_topDownAirLandingTarget = target;
 		_topDownAirSpeedZ = speedZ;
 		_topDownMovementAngle = angle;
@@ -294,6 +296,7 @@ public partial class Player
 		if (_topDownJumpSoundPending)
 		{
 			_topDownJumpSoundPending = false;
+			if (_topDownAirIgnoresWalls) _inventory.RuntimeState.SetField("wLinkInAir", TerrainAirActive);
 			_world.PlaySound(parameters.JumpSound);
 			InitializeNativeJumpAnimation();
 		}
@@ -305,6 +308,7 @@ public partial class Player
 			_topDownReducedGravity ? parameters.ReducedGravity : parameters.Gravity))
 		{
 			_topDownAirborne = false;
+			if (_topDownAirIgnoresWalls) _inventory.RuntimeState.SetField("wLinkInAir", 0);
 			ClearScriptedFall();
 			_capeJumpEligible = false;
 			_topDownReducedGravity = false;
@@ -419,7 +423,7 @@ public partial class Player
 	private void ClearTopDownAirState(bool resetAnimation = true)
 	{
 		ClearScriptedFall();
-		if (_minecartJumpControlled) _inventory.RuntimeState.SetField("wLinkInAir", 0);
+		if (_minecartJumpControlled || _topDownAirIgnoresWalls) _inventory.RuntimeState.SetField("wLinkInAir", 0);
 		_topDownAirIgnoresWalls = false;
 		_topDownAirLandingTarget = null;
 		_capeJumpEligible = false;

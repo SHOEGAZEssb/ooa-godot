@@ -3,6 +3,49 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void ValidateSharedTerrainAirBoundaryRom()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, (root, batched) =>
+            {
+                var session = root._gameplaySession!;
+                var player = root._scene.Player;
+                var memory = session.Rooms.RuntimeState;
+                var room = session.Rooms.CurrentRoom;
+                // Stage the shared linkUpdateInAir entry used by terrain jumps.
+                // The original boundary routine must not set its four-update delay
+                // for this high-bit air state, even while transitions are disabled.
+                foreach (bool disabled in new[] { true, false })
+                {
+                    var start = disabled ? new Vector2(80.5f,64.5f) : new Vector2(5.5f,64.5f);
+                    player.WarpTo(start);
+                    memory.SetField("wScrollMode", 1);
+                    memory.SetField("wScreenTransitionState", 2);
+                    memory.SetField("wScreenTransitionDirection", 0);
+                    memory.SetField("wScreenTransitionDelay", 0);
+                    memory.SetField("wDisableScreenTransitions", disabled ? (byte)1 : (byte)0);
+                    var native = new BraceletRom(room,start,3,0xff,game:game);
+                    native[0xcc5c] = 0x81;
+                    native[0xcc91] = disabled ? (byte)1 : (byte)0;
+                    native[0xcd0c] = (byte)(room.Width-6);
+                    native[0xcd0d] = (byte)ScreenBoundaryController.Bottom(room);
+                    native[0xcd00] = 1; native[0xcd04] = 2;
+                    player.BeginTerrainAirJump(24,ObjectSpeed.Speed140,null,-0x180,null,false);
+                    native.AdvanceScreenBoundary();
+                    new ScreenBoundaryController(memory).Sample(player,room);
+                    var expected = new Vector2(native.Word(0xd00c),native.Word(0xd00a))/256;
+                    FailIf(memory.ReadField("wLinkInAir") != native[0xcc5c] ||
+                        memory.ReadField("wScreenTransitionDelay") != native[0xcd15] ||
+                        memory.ReadField("wScreenTransitionState") != native[0xcd04] ||
+                        memory.ReadField("wScreenTransitionDirection") != native[0xcd02] ||
+                        player.PrecisePosition != expected,
+                        $"{game}: native high-bit air boundary differs with transition gate {disabled}.");
+                    player.WarpTo(new(80,64));
+                    FailIf(memory.ReadField("wLinkInAir") != 0, $"{game}: cancelling terrain air owner must clear native state.");
+                }
+            });
+    }
+
     private static void CheckSharedTerrainJumps(FrontendValidationRoot root, bool batched)
     {
         var rooms = root._gameplaySession!.Rooms;
@@ -22,6 +65,7 @@ public sealed partial class ValidationRoot
         int updates = 0;
         bool compareSword = false;
         bool compareCarry = false;
+        bool compareTerrainAirByte = false;
         void Floor()
         {
             foreach (var tile in original) room.SetPositionTileAndCollision(tile.Point,floor,0,0);
@@ -35,6 +79,12 @@ public sealed partial class ValidationRoot
             native[0xd009] = unchecked((byte)SomariaPrivate<int>(player,"_topDownMovementAngle"));
             native[0xcc2d] = (byte)rooms.ActiveGroup; native[0xcc2e] = 0;
             native[0xcd00] = 1;
+            if (compareTerrainAirByte)
+            {
+                native[0xcd0c] = (byte)(room.Width - 6); native[0xcd0d] = (byte)ScreenBoundaryController.Bottom(room);
+                native[0xcd04] = 2;
+                rooms.RuntimeState.SetField("wScreenTransitionDelay", 0);
+            }
             random = entities.Random.CaptureState(); native[0xff94] = random.Rng1; native[0xff95] = random.Rng2;
             sounds = root._sound.AttachPlayRequestAudit(); context = $"{game}: {name}, batch={batched}"; updates = 0;
         }
@@ -50,6 +100,13 @@ public sealed partial class ValidationRoot
                 $"{context}, update {updates}: native XY/Z/state/facing differs: runtime={player.PrecisePosition}/${(ushort)z:x4}/{player.LedgeJumpPhase}, " +
                 $"native={position}/${native.Word(0xd00e):x4}/${native[0xd004]:x2}:${native[0xd005]:x2}; " +
                 $"air={player.NativeInAirForInteraction}/${native[0xcc5c]:x2}, facing={player.FacingVector}/${native[0xd008]:x2}.");
+            if (compareTerrainAirByte && native[0xd004] == 1)
+            {
+                native.AdvanceScreenBoundary();
+                FailIf(rooms.RuntimeState.ReadField("wLinkInAir") != native[0xcc5c] ||
+                    rooms.RuntimeState.ReadField("wScreenTransitionDelay") != native[0xcd15],
+                    $"{context}, update {updates}: terrain jump air/delay ${rooms.RuntimeState.ReadField("wLinkInAir"):x2}/{rooms.RuntimeState.ReadField("wScreenTransitionDelay")} vs ROM ${native[0xcc5c]:x2}/{native[0xcd15]}.");
+            }
             if (native[0xd004] == 0x12)
                 FailIf(player.LedgeSpeedRaw != native[0xd010] || player.LedgeSpeedZ != unchecked((short)native.Word(0xd014)),
                     context + ": native ledge planar/vertical speed differs.");
@@ -164,6 +221,7 @@ public sealed partial class ValidationRoot
             }
             if (game == OracleGame.Seasons)
             {
+                compareTerrainAirByte = true;
                 foreach (int entry in new[] { 0,8,16,24 })
                 foreach (int exit in new[] { 0,8,16,24 })
                 {
@@ -211,6 +269,7 @@ public sealed partial class ValidationRoot
                 Step(4);
                 FailIf(player.TopDownAirborne || player.PrecisePosition != new Vector2(24.25f,24.5f),
                     "Full Link replacement must cancel stump air motion and its landing target.");
+                compareTerrainAirByte = false;
                 // a ledge can land on the solid stump exception; its distinct
                 // native centering epilogue must still leave a usable exit.
                 Floor();
