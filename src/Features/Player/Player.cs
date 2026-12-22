@@ -1937,7 +1937,9 @@ public partial class Player : Node2D
 			QueueRedraw();
 			return;
 		}
-		AdvanceGroundWalkAnimation(input);
+		// Both seed parents use parentItemLoadAnimationAndIncState. The
+		// movement lock keeps Link in place but does not stop his walk cursor.
+		AdvanceGroundWalkAnimation(input, movementLocked: _seedParentId != 0);
 
 
 
