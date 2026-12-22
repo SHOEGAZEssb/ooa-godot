@@ -28,9 +28,7 @@ internal sealed class GameplayObjectDispatcher(
         entities.UpdateSpecialObjectsBeforePlayer(player);
         phases.BeforeLinkUpdate();
         transitions.BeginLinkUpdate();
-        if (player.BackgroundScrollActive)
-            player.AdvanceBackgroundScroll(rooms.CurrentRoom.Id, transitions.WorldToGameplayScreen(player.Position));
-        else if (!phases.HandleSpecialLinkUpdate())
+        if (!phases.HandleSpecialLinkUpdate())
             player.AdvanceApplicationUpdate(advanceElectricShock: phases.AdvanceShockDuringLinkUpdate);
         // specialObjects.s decrements this after Link, including frozen Link visits.
         byte instrumentLock = memory.ReadField("wInstrumentsDisabledCounter");

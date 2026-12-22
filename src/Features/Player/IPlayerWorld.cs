@@ -160,6 +160,10 @@ public interface IPlayerWorld
     bool IsSolidAtPosition(Vector2 position) => throw new NotSupportedException("Native object-position collision is not bound.");
     TerrainInfo GetTerrainAtPosition(Vector2 position) => throw new NotSupportedException("Native object-position terrain is not bound.");
     int ActiveRoomGroup => throw new NotSupportedException("Native active room group is not bound.");
+    /// <summary>The active room changes when a scroll starts, even if Link stays behind.</summary>
+    int ActiveRoomId => throw new NotSupportedException("Native active room ID is not bound.");
+    /// <summary>Projects a room position into gameplay pixels relative to the camera, excluding the HUD.</summary>
+    Vector2 WorldToGameplayScreen(Vector2 position) => throw new NotSupportedException("Gameplay camera is not bound.");
     SideScrollTerrainState GetSideScrollTerrain(Vector2 playerPosition);
     SideScrollActiveTiles SideScrollActiveTiles { get; }
     int GetAdjacentWallsBitset(Vector2 playerPosition);

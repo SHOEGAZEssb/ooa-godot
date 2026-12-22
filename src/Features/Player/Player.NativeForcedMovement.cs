@@ -7,15 +7,16 @@ public partial class Player
     internal bool BackgroundScrollActive { get; private set; }
 
     // link.s:linkState0e records the room before the camera leaves Link behind.
-    internal void AdvanceBackgroundScroll(int room, Vector2 screenPosition)
+    private void AdvanceBackgroundScroll()
     {
         const int var37 = 0xd037;
+        int room = _world.ActiveRoomId;
         if (NativeLinkSubstate == 0)
         {
             NativeLinkSubstate = 1;
             _inventory.RuntimeState.SetWramByte(var37, (byte)room);
         }
-        bool inside = OracleObjectMath.IsInsideOriginalScreenBoundary(screenPosition);
+        bool inside = OracleObjectMath.IsInsideOriginalScreenBoundary(_world.WorldToGameplayScreen(Position));
         if (NativeLinkSubstate == 1 && !inside)
         {
             NativeLinkSubstate = 2;

@@ -51,9 +51,9 @@ public partial class Player
 			return;
 		}
 
-		if (_nativeForcedMovementSelected || SpringLaunchActive || _forcedState08Phase != 0)
+		if (_nativeForcedMovementSelected || SpringLaunchActive || BackgroundScrollActive || _forcedState08Phase != 0)
 		{
-			// forced walk/state08 skip checkUseItems. Existing ITEM children
+			// these forced states skip checkUseItems. Existing ITEM children
 			// still advance; a consumed walk request retains its parents until
 			// state0b initialization on the following Link update.
 			return;

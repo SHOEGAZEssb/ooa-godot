@@ -87,6 +87,15 @@ public sealed partial class ValidationRoot
                     {
                         rom[0xff40] = 0x80;
                         scrollUpdates++;
+                        // leave protection active across the real camera scroll and object mask.
+                        if (scrollUpdates == 1)
+                        {
+                            s.Link.ApplyInteractionInvincibility(3);
+                            rom[0xd02b] = 0xfd;
+                        }
+                        else
+                            FailIf(s.Link.InvincibilityFrames != unchecked((sbyte)rom[0xd02b]),
+                                $"{context}: scroll invincibility {s.Link.InvincibilityFrames}/{unchecked((sbyte)rom[0xd02b])}.");
                         rom.AdvanceRoomReveal();
                         rom[0xff40] = 0;
                         foreach (int address in new[] { 0xcd04, 0xcd05, 0xcd06 })

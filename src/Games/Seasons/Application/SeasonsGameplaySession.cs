@@ -235,8 +235,8 @@ internal partial class SeasonsGameplaySession : GameplaySceneGraph, IGameplayObj
 
     bool IGameplayObjectPhases.HandleSpecialLinkUpdate()
     {
-        // linkState06 still advances its fall animation before testing wScrollMode.
-        if (Transitions.ScrollActive) return !Link.SpringLaunchActive;
+        // states $06 and $0e still update the fall animation and visibility during a scroll.
+        if (Transitions.ScrollActive) return !Link.SpringLaunchActive && !Link.BackgroundScrollActive;
         if (Link.TrampolineActive && !Transitions.IsTransitioning)
         {
             Link.AdvanceTrampoline((int)Transitions.WorldToGameplayScreen(Link.Position).Y, Transitions.LaunchToFloorAbove,

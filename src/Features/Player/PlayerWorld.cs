@@ -210,6 +210,8 @@ public abstract class PlayerWorld
     public bool IsSolidAtPosition(Vector2 position) => _rooms.CurrentRoom.IsSolid(position);
     public TerrainInfo GetTerrainAtPosition(Vector2 position) => _rooms.CurrentRoom.GetTerrainInfo(position);
     public int ActiveRoomGroup => _rooms.ActiveGroup;
+    public int ActiveRoomId => _rooms.CurrentRoom.Id;
+    public Vector2 WorldToGameplayScreen(Vector2 position) => _roomTransitions.WorldToGameplayScreen(position);
     /// <summary>linkState01 checks wDisabledObjects mask $81 independently of other categories.</summary>
     public virtual bool MovementDisabled => (_entities.RuntimeState.ReadField("wDisabledObjects") & 0x81) != 0 ||
         _entities.PlayerMovementDisabled;
