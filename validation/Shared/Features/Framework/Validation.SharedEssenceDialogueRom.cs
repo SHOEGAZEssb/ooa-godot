@@ -50,4 +50,43 @@ public sealed partial class ValidationRoot
                 throw new InvalidOperationException($"{game}: native Essence text never closed.");
             });
     }
+
+    private void ValidateSharedRoomDialoguePlacementRom()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, (root, batched) =>
+            {
+                var session = root._gameplaySession!;
+                var player = root._scene.Player;
+                var dialogue = root._scene.Dialogue;
+                const int textId = 0x2f00, speed = 4;
+                string message = game == OracleGame.Ages
+                    ? new WingDungeonDatabase().SwoopMessage
+                    : new BrotherGoriyaDatabase(SeasonsGameContent.AssetRoot).IntroText;
+                dialogue.MessageSpeed = speed;
+                foreach (int cameraY in new[] { 0, 0x30 })
+                    foreach (int linkY in new[] { 0x47, 0x48 })
+                    {
+                        player.WarpTo(new(80, cameraY + linkY));
+                        session.Transitions.SetCutsceneCameraOrigin(new(0, cameraY));
+                        Vector2 speaker = new(80, cameraY + (linkY == 0x47 ? 0x48 : 0x47));
+                        var reference = new DialogueRom(session.Rooms.SaveData);
+                        reference.Open(textId, speed, cameraY + linkY);
+                        reference[game == OracleGame.Ages ? 0xffaa : 0xffa8] = (byte)cameraY;
+                        reference.AdvanceText(0, 0);
+                        FailIf(reference[0xcbac] != (linkY == 0x47 ? 2 : 0),
+                            $"{game}: native automatic-position fixture did not cross the $48 threshold.");
+                        foreach (var show in new Action<int, string, Vector2>[]
+                            { session.Entities.OnRoomEntityDialogueRequested, session.Entities.OnSeedTreeMessageRequested,
+                              session.Entities.OnOwlStatueMessageRequested })
+                        {
+                            show(textId, message, speaker);
+                            FailIf(dialogue.NativeTextboxPosition != reference[0xcbac],
+                                $"{game}: room text must use Link relative to hCameraY, not the speaker. " +
+                                $"Link={linkY:x2}, camera={cameraY:x2}, ROM={reference[0xcbac]:x2}, clone={dialogue.NativeTextboxPosition}.");
+                            dialogue.Close();
+                        }
+                    }
+            });
+    }
 }

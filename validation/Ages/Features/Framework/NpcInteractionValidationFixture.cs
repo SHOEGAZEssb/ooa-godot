@@ -17,7 +17,7 @@ internal sealed class NpcInteractionValidationFixture : IDisposable
     internal RoomEntityManager Manager => _entities.Manager;
     internal InteractionController Interactions { get; }
 
-    internal NpcInteractionValidationFixture(Node owner, string name, int group, int room)
+    internal NpcInteractionValidationFixture(Node owner, Player player, string name, int group, int room)
     {
         _root = new Node { Name = name };
         var world = new Node { Name = "World" };
@@ -37,7 +37,7 @@ internal sealed class NpcInteractionValidationFixture : IDisposable
         });
         Manager.SoundRequested += Sounds.Add;
         Interactions = AgesInteractionValidation.Create(
-            Rooms, Manager, new SignDatabase(AgesGameContent.AssetRoot), new ChestDatabase(AgesGameContent.AssetRoot),
+            Rooms, Manager, player, new SignDatabase(AgesGameContent.AssetRoot), new ChestDatabase(AgesGameContent.AssetRoot),
             Treasures, Dialogue, world, view,
             static position => position, () => Tick, Inventory, screen, Sounds.Add);
     }

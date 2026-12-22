@@ -13,6 +13,7 @@ internal static class AgesInteractionValidation
     internal static InteractionController Create(
         RoomSession rooms,
         RoomEntityManager entities,
+        Player player,
         SignDatabase signs,
         ChestDatabase chests,
         TreasureDatabase treasures,
@@ -37,7 +38,7 @@ internal static class AgesInteractionValidation
             playSound ?? (static _ => { }));
         worldRoot.TreeExiting += groundTreasures.Dispose;
         return new InteractionController(
-            rooms, entities, signs, chests, treasures, dialogue, worldRoot,
+            rooms, entities, player, signs, chests, treasures, dialogue, worldRoot,
             roomView, worldToScreen, animationTick, inventory,
             scripts, groundTreasures, playSound, gashaCountersCaughtUp, roomInteractionHandlers);
     }

@@ -60,6 +60,7 @@ public sealed partial class ValidationRoot
         var interactions = AgesInteractionValidation.Create(
             rooms,
             manager,
+            _player,
             new SignDatabase(AgesGameContent.AssetRoot),
             new ChestDatabase(AgesGameContent.AssetRoot),
             treasures,

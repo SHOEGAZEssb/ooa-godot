@@ -29,7 +29,7 @@ internal sealed class GameplaySession : IDisposable
     {
         if (!Active || _interactions is not null)
             throw new InvalidOperationException("Gameplay binds one interaction service for its active session.");
-        return _interactions = new(_rooms,_entities,new SignDatabase(_rooms.AssetRoot),new ChestDatabase(_rooms.AssetRoot),
+        return _interactions = new(_rooms,_entities,_scene.Player,new SignDatabase(_rooms.AssetRoot),new ChestDatabase(_rooms.AssetRoot),
             _entities.Treasures,_scene.Dialogue,_scene.WorldRoot,_scene.RoomView,
             point => _entities.WorldToScreen(point),_entities.AnimationTick,_inventory,scripts,GroundTreasures,
             _soundPlayer,() => StatusBar.DisplayedRupees == _inventory.Rupees &&
@@ -150,6 +150,7 @@ internal sealed class GameplaySession : IDisposable
         DebugRooms = new(this, _scene, collision);
         _transitions = transitions;
         _entities.WorldToScreen = transitions.WorldToGameplayScreen;
+        _scene.Dialogue.SetGameplayCameraYProvider(() => -transitions.WorldToGameplayScreen(Vector2.Zero).Y);
         _entities.RoomWarpRequested += ApplyRequestedWarp;
         transitions.CommonGraphicsReloadRequested += ReloadCommonGraphics;
         Menus.Map.ConfigureGale(_rooms,target => transitions.ApplyWarp(_scene.Player,new Warp(

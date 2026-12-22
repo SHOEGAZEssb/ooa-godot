@@ -184,7 +184,7 @@ public sealed partial class ValidationRoot
         plantingManager.SoundRequested += sounds.Add;
         plantingManager.RoomTileChanged += () => roomRedraws++;
         var plantingInteractions = AgesInteractionValidation.Create(
-            rooms, plantingManager, new SignDatabase(AgesGameContent.AssetRoot), new ChestDatabase(AgesGameContent.AssetRoot),
+            rooms, plantingManager, _player, new SignDatabase(AgesGameContent.AssetRoot), new ChestDatabase(AgesGameContent.AssetRoot),
             treasures, plantingDialogue, plantingWorld, plantingView,
             static position => position, () => tick, inventory,
             plantingInterface, sounds.Add);

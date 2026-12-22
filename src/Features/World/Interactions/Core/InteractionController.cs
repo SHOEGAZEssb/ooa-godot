@@ -9,6 +9,7 @@ public sealed class InteractionController : IDisposable
 
     private readonly RoomSession _rooms;
     private readonly RoomEntityManager _entities;
+    private readonly Player _player;
     private readonly SignDatabase _signs;
     private readonly ChestDatabase _chests;
     private readonly TreasureDatabase _treasures;
@@ -56,6 +57,7 @@ public sealed class InteractionController : IDisposable
     internal InteractionController(
         RoomSession rooms,
         RoomEntityManager entities,
+        Player player,
         SignDatabase signs,
         ChestDatabase chests,
         TreasureDatabase treasures,
@@ -73,6 +75,7 @@ public sealed class InteractionController : IDisposable
     {
         _rooms = rooms;
         _entities = entities;
+        _player = player;
         _signs = signs;
         _chests = chests;
         _treasures = treasures;
@@ -229,7 +232,7 @@ public sealed class InteractionController : IDisposable
         if (!string.IsNullOrEmpty(message))
         {
             _dialogue.ShowGameplayMessage(
-                message, _worldToScreen(position).Y);
+                message, _worldToScreen(_player.PrecisePosition).Y);
         }
     }
 
@@ -241,7 +244,7 @@ public sealed class InteractionController : IDisposable
         if (!string.IsNullOrEmpty(message))
         {
             _dialogue.ShowGameplayMessage(
-                message, _worldToScreen(position).Y, sourceTextId: textId);
+                message, _worldToScreen(_player.PrecisePosition).Y, sourceTextId: textId);
         }
     }
 
@@ -475,8 +478,9 @@ public sealed class InteractionController : IDisposable
         string message,
         Vector2 position)
     {
+        // initTextbox chooses its side from Link and hCameraY, never the speaker.
         _dialogue.ShowGameplayMessage(
-            message, _worldToScreen(position).Y, sourceTextId: textId);
+            message, _worldToScreen(_player.PrecisePosition).Y, sourceTextId: textId);
     }
 
     private void OnMapleItemCollected(

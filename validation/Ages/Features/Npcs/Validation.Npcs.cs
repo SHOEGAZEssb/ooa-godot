@@ -1266,7 +1266,7 @@ public sealed partial class ValidationRoot
         RoomEntityManager bipinManager = bipinManagerFixture.Manager;
         bipinManager.SoundRequested += bipinSounds.Add;
         var bipinInteractions = AgesInteractionValidation.Create(
-            bipinRooms, bipinManager, new SignDatabase(AgesGameContent.AssetRoot), new ChestDatabase(AgesGameContent.AssetRoot),
+            bipinRooms, bipinManager, _player, new SignDatabase(AgesGameContent.AssetRoot), new ChestDatabase(AgesGameContent.AssetRoot),
             bipinTreasures, bipinDialogue, bipinWorldRoot, bipinView,
             static position => position, () => bipinTick, bipinInventory,
             bipinInterface, bipinSounds.Add);
@@ -3755,7 +3755,7 @@ public sealed partial class ValidationRoot
         RoomEntityManager shovelManager = shovelManagerFixture.Manager;
         shovelManager.SoundRequested += shovelSounds.Add;
         var shovelInteractions = AgesInteractionValidation.Create(
-            shovelRooms, shovelManager, new SignDatabase(AgesGameContent.AssetRoot), new ChestDatabase(AgesGameContent.AssetRoot),
+            shovelRooms, shovelManager, _player, new SignDatabase(AgesGameContent.AssetRoot), new ChestDatabase(AgesGameContent.AssetRoot),
             shovelTreasures, shovelDialogue, shovelWorldRoot, shovelView,
             static position => position, () => shovelTick, shovelInventory,
             shovelInterface, shovelSounds.Add);

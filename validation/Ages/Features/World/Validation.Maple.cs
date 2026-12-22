@@ -893,7 +893,7 @@ public sealed partial class ValidationRoot
                 (musicGroup, musicRoom) =>
                     RoomMusic.Add((musicGroup, musicRoom));
             Interactions = AgesInteractionValidation.Create(
-                Rooms, Manager, new SignDatabase(AgesGameContent.AssetRoot), new ChestDatabase(AgesGameContent.AssetRoot),
+                Rooms, Manager, Player, new SignDatabase(AgesGameContent.AssetRoot), new ChestDatabase(AgesGameContent.AssetRoot),
                 Treasures, Dialogue, Scene, roomView,
                 static position => position, () => tick, Inventory,
                 interfaceLayer, Sounds.Add);

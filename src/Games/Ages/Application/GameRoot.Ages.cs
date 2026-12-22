@@ -123,8 +123,6 @@ public partial class GameRoot
             _warpFade, _hud, _dialogue, _entities,
             _deathRespawnPoints, _sound, timePortals);
         session.BindTransitions(_transitions, _collision);
-        _dialogue.SetGameplayCameraYProvider(
-            () => -_transitions.WorldToGameplayScreen(Vector2.Zero).Y);
         _transitions.ScrollingTransitionFinished += _ => ApplyDeferredIntroMusic();
         _entities.TimePortalEntered += portal =>
             _transitions.ApplyTimePortalWarp(_player, portal);

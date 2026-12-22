@@ -7,7 +7,7 @@ public sealed partial class ValidationRoot
     {
         const double frame = 1.0 / 60.0;
         using var fixture = new NpcInteractionValidationFixture(
-            this, "Room184StoneRabbitValidation", 1, 0x84);
+            this, _player, "Room184StoneRabbitValidation", 1, 0x84);
         OracleSaveData save = fixture.Save;
         RoomSession rooms = fixture.Rooms;
         RoomEntityManager manager = fixture.Manager;
