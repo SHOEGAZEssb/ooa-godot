@@ -90,6 +90,36 @@ class CompareTest(unittest.TestCase):
         self.assertEqual(logic["first_rng_difference"],
                          {"update": 0, "samples": 0, "fields": {"h_rng2": {"native": 0x0d, "clone": 0x0e}}})
 
+    def test_transient_rng_between_pictures_is_not_hidden(self):
+        from view_state import state_sources, state_rows
+
+        pictures = {0: {"update_count": 1}, 1: {"update_count": 3}}
+        self.write("native", [self.black, self.black], pictures)
+        self.write("clone", [self.black, self.black], pictures)
+        gameplay = dict.fromkeys(INTEGER_FIELDS, 0) | {"dialogue_open": False, "dialogue_position": None}
+        for side, name in (("native", "updates.jsonl"), ("clone", "clone-updates.jsonl")):
+            rows = []
+            for index in range(3):
+                rng = {"h_rng1": 0x37, "h_rng2": 0x0d}
+                if side == "clone" and index == 1:
+                    rng = {"h_rng1": 0x38, "h_rng2": 0x0e}
+                state = {"gameplay": gameplay, "prologue_dialogue_open": None,
+                         "prologue_dialogue_position": None, "rng": rng}
+                row = dict(update=index, held=0, pressed=0)
+                rows.append(row | (dict(phase="gameplay", samples=index, **state) if side == "native" else {"state": state}))
+            (self.root / side / name).write_text("".join(json.dumps(row) + "\n" for row in rows))
+        status, report = self.report_gameplay()
+        self.assertEqual(status, 1)
+        self.assertEqual(report["logic"]["first_rng_difference"],
+                         {"update": 1, "samples": 1, "fields": {
+                             "h_rng1": {"native": 0x37, "clone": 0x38},
+                             "h_rng2": {"native": 0x0d, "clone": 0x0e}}})
+        self.assertEqual(report["logic"]["rng_mismatch_updates"], 1)
+        sources = state_sources(self.root / "native", self.root / "clone")
+        for frame in range(2):
+            left, right = (source.next(frame)[1] for source in sources)
+            self.assertTrue(all(cell[-1] == "match" for cell in list(state_rows(left, right, True))[-1]))
+
     def test_textbox_placement_fails_even_with_identical_pixels(self):
         snapshot = dict.fromkeys(INTEGER_FIELDS, 0) | {"dialogue_open": True, "dialogue_position": 0}
         self.write_gameplay(snapshot, snapshot | {"dialogue_position": 2}, same_pixels=True)

@@ -253,8 +253,22 @@ public sealed partial class ValidationRoot
                 long explosionInitUpdate = -1;
                 bool checkedExplosionPhases = false;
                 bool checkedTornadoInitialization = false;
+                int checkedCastleLightningRows = 0;
                 void ObservePhase()
                 {
+                    if (session.Actors.SingleOrDefault(actor => actor is { Id: 0x88, Subid: 0, Initialized: true }) is { } lightning)
+                    {
+                        int row = SomariaPrivate<int>(lightning, "_lightningRow");
+                        if ((checkedCastleLightningRows & (1 << row)) == 0)
+                        {
+                            // Execute the native row loader, including the duration increment.
+                            var rom = new LinkCollisionRom(game: OracleGame.Seasons);
+                            rom.Call(0x7f01, bank: 9, objectPage: 0xd1, dataAddress: 0x7f33 + row * 2);
+                            FailIf(SomariaPrivate<int>(lightning, "_counter") != rom[0xd146],
+                                $"INTERAC_88 lightning row {row} must load the native counter1 {rom[0xd146]}.");
+                            checkedCastleLightningRows |= 1 << row;
+                        }
+                    }
                     if (!checkedTornadoInitialization &&
                         session.Actors.Any(actor => actor is { Id: 0x4e, Subid: 7, Initialized: true }))
                     {
@@ -417,6 +431,8 @@ public sealed partial class ValidationRoot
                 FailIf(danceUpdates is < 360 or > 363, $"Din's $0258 close-up must reject A until its counter is below $00f0; observed {danceUpdates} active updates.");
                 FailIf(!checkedExplosionPhases, "Temple opening never verified the native explosion animation phase offset.");
                 FailIf(!checkedTornadoInitialization, "The opening did not exercise the native tornado state-zero handoff.");
+                FailIf(checkedCastleLightningRows != (1 << session.OpeningData.CastleLightning.Length) - 1,
+                    "The opening must exercise each native castle lightning row.");
                 FailIf(restoredLightningBits != 0x0f, "The opening must verify all four lightning destruction lists through actual PART updates.");
                 FailIf(!session.Complete || session.RoomId != 0xb6 || !session.Save.HasGlobalFlag(0x0a) || session.Save.HasGlobalFlag(0x30) ||
                     !session.Save.HasRoomFlag(0,0x98,0xc0) || !session.Save.HasRoomFlag(0,0xb6,0x40) || session.DisabledObjects != 0 || session.Link.CutsceneControlled,

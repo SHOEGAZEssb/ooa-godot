@@ -217,7 +217,8 @@ internal sealed partial class SeasonsOpeningActor : INativeInteractionRoomEntity
             if (Subid == 0) Delete(); else { State = 0; _counter = 60; }
             return;
         }
-        _lightningRow = row; _counter = _session.OpeningData.CastleLightning[row].Duration; _counter2 = 0;
+        // seasonsFunc_09_7f01 increments the imported duration byte before storing counter1.
+        _lightningRow = row; _counter = _session.OpeningData.CastleLightning[row].Duration + 1; _counter2 = 0;
     }
     private void CastleLightning()
     {
