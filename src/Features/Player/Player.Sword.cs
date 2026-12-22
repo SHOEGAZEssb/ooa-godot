@@ -2,20 +2,20 @@ namespace Oracles;
 
 public partial class Player
 {
-	private int? _pendingSwordTileDirection;
+	private (int Direction, bool Poke)? _pendingSwordTileHit;
 
-	private void QueueSwordTileHit(int direction)
+	private void QueueSwordTileHit(int direction, bool poke = false)
 	{
-		_pendingSwordTileDirection = direction;
+		_pendingSwordTileHit = (direction, poke);
 		if (!ApplicationUpdateOwned) UpdateSwordItemPost();
 	}
 
 	// items/postUpdate.s: interactions still see the previous sword probe during this pass.
 	internal void UpdateSwordItemPost()
 	{
-		if (_pendingSwordTileDirection is not int direction) return;
-		_pendingSwordTileDirection = null;
-		_world.ApplySwordTileHit(this, direction, swordPoke: false);
+		if (_pendingSwordTileHit is not { } hit) return;
+		_pendingSwordTileHit = null;
+		_world.ApplySwordTileHit(this, hit.Direction, hit.Poke);
 	}
 
 	public Rect2 GetSwordHitbox()
@@ -128,7 +128,7 @@ public partial class Player
 
 	private void CancelSwordAttack()
 	{
-		_pendingSwordTileDirection = null;
+		_pendingSwordTileHit = null;
 		ParentItemAnimationState.Clear(_inventory.RuntimeState, 2, TreasureId.Sword);
 		_swordChildInitializationPending = false;
 		PendingSwordContact = SwordContactFlags.None;
@@ -370,7 +370,7 @@ public partial class Player
 			return false;
 
 		TriggerSwordPoke(returnsToHeld: true);
-		_world.ApplySwordTileHit(this, (int)_facing * 2, swordPoke: true);
+		QueueSwordTileHit((int)_facing * 2, poke: true);
 		return true;
 	}
 

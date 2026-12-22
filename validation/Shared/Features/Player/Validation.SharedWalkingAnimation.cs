@@ -206,4 +206,75 @@ public sealed partial class ValidationRoot
                 });
         }
     }
+    private void ValidateSharedSwordPokeTilePhaseRom()
+    {
+        foreach (OracleGame game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, CheckSwordPokeTilePhaseRom);
+    }
+
+    private static void CheckSwordPokeTilePhaseRom(FrontendValidationRoot root, bool batched)
+    {
+        var rooms = root._gameplaySession!.Rooms;
+        var entities = root._gameplaySession.Entities;
+        var player = root._scene.Player;
+        OracleGame game = rooms.SaveData.Game;
+        if (game == OracleGame.Ages) root.LoadDebugRoom(4, 0x78);
+        else root._seasonsGameplay!.DebugTravel(4, 0x0c);
+        entities.Clear();
+        var room = rooms.CurrentRoom;
+        var memory = rooms.RuntimeState;
+        var app = new ApplicationValidationFixture(root);
+        player.Inventory.GiveTreasure(TreasureId.Sword, 1);
+        player.Inventory.EquipA(0);
+        player.Inventory.EquipB(TreasureId.Sword);
+        // isolate the genuine dungeon pot/collision rule from room enemies.
+        for (int y = 40; y <= 104; y += 16)
+        for (int x = 56; x <= 136; x += 16)
+            room.SetPositionTileAndCollision(new(x, y), 0xa0, 0, 0);
+        Vector2 pot = new(120, 72);
+        int packed = room.GetPackedPosition(pot);
+        room.SetPositionTileAndCollision(pot, 0x21, 0x0f, 0);
+        player.WarpTo(new(72, 64));
+        player.Face(Vector2I.Right);
+        app.Step(1, Vector2.Zero, batched: batched);
+
+        var rom = new BraceletRom(room, player.PrecisePosition, 1, player.Inventory.ActiveRing, game: game);
+        rom.LoadSave(rooms.SaveData);
+        rom.InitializeWalkingAnimation();
+        rom[0xd004] = 0;
+        rom[0xd009] = 0xff;
+        rom.SetNativeByte(memory.FieldAddress("wActiveGroup"), (byte)rooms.ActiveGroup);
+        rom.SetNativeByte(memory.FieldAddress("wActiveRoom"), (byte)room.Id);
+        rom.UpdateLinkItems(entities.FrameCounter, 0);
+        byte hostBeforePost = 0;
+        entities.AddEntity(new ItemPhaseValidationEntity(() => hostBeforePost = room.GetMetatile(pot)));
+        bool broke = false;
+        int update = 0;
+        Step(1, Vector2.Zero, press: true);
+        Step(26, Vector2.Zero);
+        for (int tick = 0; tick < 50 && !broke; tick++) Step(1, Vector2.Right);
+        FailIf(!broke, $"{game}: holding the sword into dungeon pot $21 must break it.");
+
+        void Step(int count, Vector2 movement, bool press = false)
+        {
+            app.Step(count, movement, held: ["item"], pressed: press ? ["item"] : [],
+                batched: batched, afterUpdate: () =>
+                {
+                    byte sourceBeforePost = 0;
+                    rom.UpdateLinkItems(entities.FrameCounter, 2 | (movement == Vector2.Right ? 0x10 : 0),
+                        beforeInteractions: () => sourceBeforePost = rom[0xcf00 + packed]);
+                    byte sourceAfterPost = rom[0xcf00 + packed];
+                    update++;
+                    FailIf(hostBeforePost != sourceBeforePost || room.GetMetatile(pot) != sourceAfterPost,
+                        $"{game}, batch={batched}, sword poke update {update}: pot before/after ITEM post " +
+                        $"${hostBeforePost:x2}/${room.GetMetatile(pot):x2} vs ${sourceBeforePost:x2}/${sourceAfterPost:x2}.");
+                    if (sourceAfterPost != 0x21)
+                    {
+                        FailIf(sourceBeforePost != 0x21 || rom[0xd204] != 5,
+                            $"{game}: poke must break the pot only in ITEM post, while the parent is state 5.");
+                        broke = true;
+                    }
+                });
+        }
+    }
 }
