@@ -611,22 +611,28 @@ public sealed partial class ValidationRoot
             !_transitions.CheckTileWarp(_player),
             "Room 4:1b's revealed `$45 staircase did not start its source warp to 6:10.");
         for (int frame = 0; frame < 120 && _transitions.IsTransitioning; frame++)
-            _transitions.Update(update);
+            StepGameplayUpdates(1, Vector2.Zero);
+        // the real arrival visits objects before control returns. The script
+        // may already have handed off ownership to the placed Bracelet.
+        bool braceletAdmitted = _entities.EntityAdapters<DungeonScriptRoomEntity>().Count() == 1 ||
+            _entities.Entities<GroundTreasurePickup>().Any(item => item.Record.TreasureObject == "TREASURE_OBJECT_BRACELET_00");
         FailIf(
             _transitions.IsTransitioning ||
             _rooms.ActiveGroup != 6 || _currentRoom.Id != 0x10 ||
             _currentRoom.Group != 6 || _currentRoom.TilesetId != 0x4c ||
             (_currentRoom.TilesetFlags & 0x20) == 0 ||
             _rooms.CurrentDungeonIndex != 1 ||
-            _entities.EntityAdapters<DungeonScriptRoomEntity>().Count() != 1 ||
+            !braceletAdmitted ||
             !TryGetResolvedEdgeWarp(warps,
                 6, 0x10, Vector2I.Up, new Vector2(0x28, 0),
                 out Warp braceletReturn) ||
             braceletReturn is not
                 { DestinationGroup: 4, DestinationRoom: 0x1b,
                   DestinationPosition: 0x2b },
-            "The 4:1b staircase did not load side-scrolling D1 room 6:10 " +
-            "with its bracelet object and return warp.");
+            $"The 4:1b staircase did not load the Bracelet room with its return warp. " +
+            $"Room={_rooms.ActiveGroup:x1}:{_currentRoom.Id:x2}, fading={_transitions.IsTransitioning}, " +
+            $"tileset={_currentRoom.TilesetId:x2}, flags={_currentRoom.TilesetFlags:x2}, dungeon={_rooms.CurrentDungeonIndex}, bracelet={braceletAdmitted}.");
+
         StepEntities(3);
         FailIf(
             _entities.Entities<GroundTreasurePickup>() is not

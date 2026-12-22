@@ -13,7 +13,14 @@ public sealed partial class ValidationRoot
             _sound.ClearPlayRequestAudit();
             var warp = new Warp(0, 0x11, -1, 0, source, 0, 0x12, 0xff, 0, destination);
             _transitions.ApplyWarp(_player, warp);
-            if (source == 4)
+            var app = new ApplicationValidationFixture(this);
+            if (source == WarpSourceTransition.FadeOut)
+            {
+                FailIf(_sound.PlayRequestsFor(SoundId.SndEnterCave) != 0,
+                    "Selecting $02 must wait for Link's source handler before playing the cue.");
+                app.Step(1, Vector2.Zero);
+            }
+            else if (source == WarpSourceTransition.Instant)
             {
                 FailIf(_sound.PlayRequestsFor(SoundId.SndEnterCave) != 0, "Selecting $04 played the source sound early.");
                 UpdateRoomWarpTransition(1.0 / 60);
@@ -23,7 +30,12 @@ public sealed partial class ValidationRoot
                 $"Source transition ${source:x2} did not request SND_ENTERCAVE $6e on initialization.");
             _transitions.ApplyWarp(_player, warp);
             FailIf(_transitions.CheckTileWarp(_player), "An active warp accepted a second tile-warp trigger.");
-            _transitions.UpdateWarp(180.0 / 60.0);
+            if (source == WarpSourceTransition.FadeOut)
+            {
+                for (int visit = 0; visit < 180 && _transitions.IsTransitioning; visit++)
+                    app.Step(1, Vector2.Zero);
+            }
+            else _transitions.UpdateWarp(180.0 / 60.0);
             FailIf(_transitions.IsTransitioning ||
                 _sound.PlayRequestsFor(SoundId.SndEnterCave) != expected,
                 $"Destination ${destination:x2} replayed source ${source:x2}'s sound or the warp did not finish.");

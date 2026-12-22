@@ -398,6 +398,8 @@ public sealed partial class ValidationRoot
 
         internal void CollectBossKey()
         {
+            // recover on the cleared north wall before entering the remaining combat rooms.
+            RecoverWithHeartRing(new(40, 32), new(200, 32));
             MoveTo(216, 72);
             Cross(Vector2.Right, 4, 0x22);
             MoveTo(216, 88);

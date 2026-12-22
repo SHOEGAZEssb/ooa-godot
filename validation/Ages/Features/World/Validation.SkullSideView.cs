@@ -21,6 +21,8 @@ public sealed partial class ValidationRoot
         foreach (bool batched in new[] { false, true })
         {
             batch = batched;
+            // both host schedules must enter with the same native graphics residency
+            ReinitializeGameplayForValidation();
             RestoreOracleRandomForValidation(random);
             LoadValidationRoom(4, 0x86);
             _inventory.RefillHealth();

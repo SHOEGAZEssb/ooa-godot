@@ -58,6 +58,7 @@ public class RoomTransitionController : IDisposable
 	private protected float _warpFrame;
 	private double _warpTickAccumulator;
 	private float _warpFadeOutFrames = WarpFadeFrames;
+	private bool _nativeLinkFade;
 	private bool _roomLoadColumnReveal;
 	private Vector2 _warpWalkStart;
 	private Vector2 _warpWalkEnd;
@@ -412,21 +413,26 @@ public class RoomTransitionController : IDisposable
 
 	internal void CompleteWarpRequestAfterObjects()
 	{
-		if (_disposed || !_warpActive || _warpPhase is not (WarpPhase.HoleFall or WarpPhase.InstantSource or WarpPhase.LeaveScreen)) return;
+		if (_disposed || !_warpActive || _warpPhase is not (WarpPhase.HoleFall or WarpPhase.FadeSource or WarpPhase.InstantSource or WarpPhase.LeaveScreen)) return;
 		byte request = _entities.RuntimeState.ReadField("wWarpTransition2");
 		if (request == 0) return;
 		// cutscene01 consumes Link's request after this update's object pass.
 		_entities.RuntimeState.SetField("wWarpTransition2", 0);
+		_nativeLinkFade = _warpPhase == WarpPhase.FadeSource;
 		_warpPhase = request == 1 ? WarpPhase.LoadRoom : WarpPhase.FadeOut;
 		_warpFrame = 0;
-		if (_warpPhase == WarpPhase.FadeOut) SetFade(0);
+		if (_warpPhase == WarpPhase.FadeOut)
+		{
+			SetFade(0);
+			if (_nativeLinkFade) AdvanceWarpUpdate(); // this source update ends with the first palette visit
+		}
 	}
 
 	internal bool AdvanceRoomLoadBeforeObjects(double delta)
 	{
 		// both loadingRoom and the terminal CUTSCENE_03 fade update return
 		// after initializing the room. Destination objects start next tick.
-		if (!_warpActive || ExtendedSequenceActive || _warpPhase is not (WarpPhase.FadeOut or WarpPhase.LoadRoom))
+		if (!_warpActive || ExtendedSequenceActive || _warpPhase is not (WarpPhase.FadeOut or WarpPhase.LoadFadedRoom or WarpPhase.LoadRoom))
 			return false;
 		UpdateWarpAndEffects(delta);
 		// cutscene05 returns after enabling the LCD. The palette thread visits
@@ -509,7 +515,9 @@ public class RoomTransitionController : IDisposable
 		WarpTransitionHandler handler = _warps.HandlerFor(_pendingWarp.DestinationTransition);
 		if (handler == WarpTransitionHandler.Shifted)
 			_player.SetScriptedPosition(_player.PrecisePosition - new Vector2(8,0));
-		if (handler == WarpTransitionHandler.ParameterFacing)
+		if (handler == WarpTransitionHandler.Walk)
+			_player.Face((_pendingWarp.DestinationParameter & 4) != 0 ? Vector2I.Down : Vector2I.Up);
+		else if (handler == WarpTransitionHandler.ParameterFacing)
 			_player.Face((Vector2I)OracleObjectMath.StrictCardinalVector((_entities.RuntimeState.ReadField("wcc50") & 3) * 8));
 		else if (handler is not (WarpTransitionHandler.KeepFacing or WarpTransitionHandler.Invisible))
 			_player.Face(_warps.FacingDirection(_rooms.CurrentRoom.ActiveCollisions,_rooms.CurrentRoom.GetMetatile(_player.PrecisePosition)));
@@ -1136,6 +1144,7 @@ public class RoomTransitionController : IDisposable
 		_warpActive = true;
 		_warpFrame = 0.0f;
 		_warpFadeOutFrames = delayedFadeOut ? DelayedWarpFadeFrames : WarpFadeFrames;
+		_nativeLinkFade = false;
 		_warpTickAccumulator = 0;
 		ClearRoomLoadColumnReveal();
 		_destinationWalk = false;
@@ -1173,10 +1182,13 @@ public class RoomTransitionController : IDisposable
 				player.RequestHoleWarp();SetFade(0);
 				break;
 			case WarpTransitionHandler.FadeOut:
-				// link.s warpTransition2: request $6e once on source
-				// initialization, before the fade or destination load.
-				_sound.PlaySound(SoundId.SndEnterCave);
-				_warpPhase = WarpPhase.FadeOut;
+				// initiateWarp selects $0a. Link's next admitted visit requests
+				// cutscene03; the foreground consumes that after the object pass.
+				_entities.RuntimeState.SetField("wScrollMode", 0);
+				_entities.RuntimeState.SetField("wDisabledObjects", 0x1e);
+				_entities.RuntimeState.SetField("wLinkForceState", Player.WarpingState);
+				_entities.RuntimeState.SetField("wWarpTransition", (byte)(warp.SourceParameter << 4 | warp.SourceTransition));
+				_warpPhase = WarpPhase.FadeSource;
 				SetFade(0.0f);
 				break;
 			case WarpTransitionHandler.Walk when warp.EdgeMask != 0:
@@ -1260,6 +1272,7 @@ public class RoomTransitionController : IDisposable
 			case WarpPhase.AwaitingLinkState:
 				break;
 			case WarpPhase.WalkSource:
+			case WarpPhase.FadeSource:
 			case WarpPhase.InstantSource:
 				if (_entities.RuntimeState.ReadField("wLinkForceState") != Player.WarpingState ||
 					NativePaletteFadeActive || _entities.RuntimeState.ReadField("wPaletteThread_mode") != 0 ||
@@ -1271,8 +1284,11 @@ public class RoomTransitionController : IDisposable
 					StartSourceWarpWalk(_pendingWarp, _player.PrecisePosition);
 					break;
 				}
-				_entities.RuntimeState.SetField("wWarpTransition2", 1);
+				_entities.RuntimeState.SetField("wWarpTransition2", _warpPhase == WarpPhase.FadeSource ? (byte)3 : (byte)1);
 				_sound.PlaySound(SoundId.SndEnterCave);
+				break;
+			case WarpPhase.LoadFadedRoom:
+				LoadWarpDestination();
 				break;
 			case WarpPhase.LoadRoom:
 				_entities.RuntimeState.SetField("wDisabledObjects", 0);
@@ -1286,7 +1302,10 @@ public class RoomTransitionController : IDisposable
 				if (_warpFrame >= _warpFadeOutFrames)
 				{
 					SetFade(1.0f);
-					LoadWarpDestination();
+					// cutscene03 has already polled the palette on the update
+					// that stops it. Dispatch the room load on its next visit.
+					if (_nativeLinkFade) _warpPhase = WarpPhase.LoadFadedRoom;
+					else LoadWarpDestination();
 				}
 				break;
 			case WarpPhase.LeaveScreen:
@@ -1497,11 +1516,12 @@ public class RoomTransitionController : IDisposable
 			{
 				// warpTransition3:@destInit only runs the 28-update entrance
 				// walk for destination positions $ff or $f0-$ff. A normal
-				// packed position such as the Maku cutscene's $45 is placed
-				// directly and returned to standing.
+				// packed position is placed during the room load. The first
+				// Link visit then runs initLinkStateAndAnimateStanding.
 				_destinationWalk = false;
+				_standingArrivalPending = !ExtendedSequenceActive;
 				_player.WarpTo(spawn);
-				_player.Face(direction);
+				_player.Face(_standingArrivalPending ? Vector2I.Up : direction);
 			}
 		}
 		else if (IsFallingArrival(arrivalHandler))
@@ -1543,7 +1563,7 @@ public class RoomTransitionController : IDisposable
 		// while screenTransitionState1 reveals the new room's columns.
 		_roomArrivalGraphicsInitialization = !ExtendedSequenceActive &&
 			(_warpPhase == WarpPhase.RoomLoadColumnReveal || _warpPhase == WarpPhase.FadeIn &&
-				(_roomPackArrival is not null || _warpFadeOutFrames == DelayedWarpFadeFrames));
+				(_nativeLinkFade || _roomPackArrival is not null || _warpFadeOutFrames == DelayedWarpFadeFrames));
 		_warpFrame = 0.0f;
 		ResetCamera();
 		// Ages cutscene03 clears wDontUpdateStatusBar after initializeRoom.
@@ -1773,7 +1793,9 @@ internal enum WarpPhase
 	AwaitingLinkState,
 	InstantSource,
 	WalkSource,
+	FadeSource,
 	LoadRoom,
+	LoadFadedRoom,
 	HoleFall,
 	FadeOut,
 	LeaveScreen,

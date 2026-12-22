@@ -95,7 +95,7 @@ public sealed partial class ValidationRoot
             int position = rooms.CurrentRoom.GetPackedPosition(floor);
             engine.Transitions.ApplyWarp(player,new Warp(rooms.ActiveGroup,rooms.CurrentRoom.Id,position,0,2,
                 rooms.ActiveGroup,rooms.CurrentRoom.Id,position,0,0));
-            app.Step(31,Vector2.Zero,batched:batched);
+            app.Step((int)RoomTransitionController.WarpFadeFrames,Vector2.Zero,batched:batched);
             FailIf(memory.ReadField("wDontUpdateStatusBar") != 0x77,
                 $"{game}: outgoing fade must preserve the native status gate until destination initialization.");
             app.Step(1,Vector2.Zero,batched:batched);

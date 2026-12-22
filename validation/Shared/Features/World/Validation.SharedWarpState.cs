@@ -3,6 +3,100 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void ValidateSharedPackedWalkArrivalRom()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, (root, batched) =>
+            {
+                var session = root._gameplaySession!;
+                var rooms = session.Rooms;
+                var player = root._scene.Player;
+                var memory = rooms.RuntimeState;
+                var room = rooms.CurrentRoom;
+                var transitions = session.Transitions;
+                var app = new ApplicationValidationFixture(root);
+                session.Entities.Clear();
+                player.Inventory.EquipA(0);
+                player.Inventory.EquipB(0);
+                int group = rooms.ActiveGroup, roomId = room.Id;
+                const int packed = 0x22;
+                Vector2 spawn = new(40, 40);
+                foreach (int parameter in new[] { 0, 4 })
+                {
+                    // compare the same valid packed arrival, independent of source selection or input timing
+                    transitions.ApplyWarpWithFadeOut(player, new Warp(group, roomId, packed, 0,
+                        WarpSourceTransition.FadeOut, group, roomId, packed, parameter, WarpDestinationTransition.EnterScreen));
+                    app.Step((int)RoomTransitionController.WarpFadeFrames, Vector2.Zero, batched: batched);
+                    FailIf(!transitions.IsTransitioning || player.PrecisePosition != spawn ||
+                        player.FacingVector != Vector2I.Up || memory.ReadWramByte(0xd01e) != 0,
+                        $"{game}: room load must place the packed destination before Link initializes direction and animation.");
+
+                    var rom = new BraceletRom(rooms.CurrentRoom, spawn, ObjectDirection.Up, 0xff, game: game);
+                    rom.LoadSave(rooms.SaveData);
+                    rom.SetNativeByte(memory.FieldAddress("wWarpDestPos"), packed);
+                    rom.InitializeWarpArrival(WarpDestinationTransition.EnterScreen | (parameter << 4), 0);
+                    var facing = parameter == 4 ? Vector2I.Down : Vector2I.Up;
+                    app.Step(1, Vector2.Zero, batched: batched);
+                    FailIf(player.FacingVector != facing || rom[0xd008] != (parameter == 4 ? ObjectDirection.Down : ObjectDirection.Up) ||
+                        player.PrecisePosition != new Vector2(rom.Word(0xd00c), rom.Word(0xd00a)) / 256 ||
+                        memory.ReadWramByte(0xd01e) != rom[0xd01e] || player.LinkAnimationCounter != rom[0xd020],
+                        $"{game}: first packed destination visit must publish the original standing animation without a forced entrance walk.");
+                    app.Step((int)RoomTransitionController.WarpFadeInFrames - 1, Vector2.Zero, batched: batched);
+                    FailIf(transitions.IsTransitioning, $"{game}: packed arrival must release control by the end of the fade.");
+                }
+            });
+    }
+
+    private void ValidateSharedStairFadeTimeline()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, (root, batched) =>
+            {
+                bool ages = game == OracleGame.Ages;
+                int sourceRoom = ages ? 0x1b : 0x0a;
+                int destinationRoom = ages ? 0x10 : 0x09;
+                int packedSource = ages ? 0x2b : 0x57;
+                Vector2 selected = ages ? new(47833 / 256f, 8247 / 256f) : new(29786 / 256f, 22962 / 256f);
+                if (ages) root.LoadDebugRoom(4, sourceRoom);
+                else root._seasonsGameplay!.DebugTravel(4, sourceRoom);
+                var session = root._gameplaySession!;
+                var rooms = session.Rooms;
+                var player = root._scene.Player;
+                var memory = rooms.RuntimeState;
+                var transitions = session.Transitions;
+                var app = new ApplicationValidationFixture(root);
+
+                // stages the accepted stair key seen in the clean-US TAS traces:
+                // Ages update 42585 at $4:1b, Seasons update 23441 at $4:0a
+                session.Entities.Clear();
+                player.Inventory.EquipA(0);
+                player.Inventory.EquipB(0);
+                player.WarpTo(selected);
+                var data = WarpDatabase.For(rooms.AssetRoot);
+                FailIf(!data.TryGetTileWarpSource(4, sourceRoom, packedSource, out var warp) ||
+                    warp.SourceTransition != WarpSourceTransition.FadeOut,
+                    $"{game}: test requires the imported ordinary staircase.");
+                memory.SetField("wWarpTransition2", 0);
+                transitions.ApplyWarp(player, warp);
+                FailIf(!transitions.IsTransitioning || memory.ReadField("wLinkForceState") != Player.WarpingState ||
+                    memory.ReadField("wWarpTransition2") != 0,
+                    $"{game}: stair selection must queue Link before starting the fade.");
+
+                // the source Link visit starts mode $01. cutscene03 sees it
+                // active through visit 32, then commits the destination at 33.
+                for (int visit = 1; visit <= 33; visit++)
+                {
+                    app.Step(1, Vector2.Zero, batched: batched);
+                    int expectedGroup = visit < 33 ? 4 : 6;
+                    int expectedRoom = visit < 33 ? sourceRoom : destinationRoom;
+                    Vector2 expectedPosition = visit < 33 ? selected : new(40, 8);
+                    FailIf(rooms.ActiveGroup != expectedGroup || rooms.CurrentRoom.Id != expectedRoom ||
+                        player.PrecisePosition != expectedPosition,
+                        $"{game}: source fade visit {visit} must retain the original room and Link position until the load boundary.");
+                }
+            });
+    }
+
     private static void CheckSharedWarpState(FrontendValidationRoot root, bool batched)
     {
         var engine = root._gameplaySession!;
