@@ -203,21 +203,6 @@ internal sealed class AgesRoomEnemyFactory(RoomEntityManager owner, EnemyDatabas
                 return new StalfosRoomEntity(
                     stalfos, combatSource, owner.OnSoundRequested, () => owner.PartSlotAvailable);
 
-            case EnemyHandlerKind.Leever:
-                if (!enemies.TryGetImportedEnemyDefinition(
-                    source, out ImportedEnemyDefinition leeverRecord))
-                {
-                    throw MissingEnemyDefinition(handler, source);
-                }
-                var leever = new LeeverCharacter
-                {
-                    Name = $"Leever_{source.Order}_{instance}",
-                    ZIndex = ObjectDrawPriority.BehindLinkZIndex
-                };
-                leever.Initialize(leeverRecord, room, position, _random);
-                return new LeeverRoomEntity(
-                    leever, combatSource, owner.OnSoundRequested);
-
             case EnemyHandlerKind.ArrowDarknut:
                 if (!enemies.TryGetImportedEnemyDefinition(source, out ImportedEnemyDefinition darknutRecord))
                     throw MissingEnemyDefinition(handler, source);

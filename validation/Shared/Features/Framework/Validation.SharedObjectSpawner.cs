@@ -24,6 +24,10 @@ public sealed partial class ValidationRoot
             var native = new EnemyHandlerRegistry(rooms.AssetRoot).Handlers.ToArray();
             var preview = new DebugObjectPreview(rooms.AssetRoot);
             foreach (var (id, subId, kind, mode) in new[] {
+                (EnemyId.Leever, 0, EnemyHandlerKind.Leever, 0x10),
+                (EnemyId.Leever, 1, EnemyHandlerKind.Leever, 0x10),
+                (EnemyId.Lynel, 0, EnemyHandlerKind.Lynel, 0x92),
+                (EnemyId.Lynel, 1, EnemyHandlerKind.Lynel, 0x92),
                 (EnemyId.SpikedBeetle, 0, EnemyHandlerKind.SpikedBeetle, 0x97),
                 (EnemyId.SpinyBeetle, 0, EnemyHandlerKind.SpinyBeetle, 0x90),
                 (EnemyId.SpinyBeetle, 1, EnemyHandlerKind.SpinyBeetle, 0x90),
@@ -54,7 +58,7 @@ public sealed partial class ValidationRoot
                     preview.GetTexture(entry, false) is null,
                     $"Seasons debug enemy ${id:x2}:${subId:x2} requires its native handler, collision mode and preview.");
             }
-            FailIf(native.Length != 175 || native.Count(entry => entry.Classification == EnemyHandlerClassification.Unimplemented) != 74 ||
+            FailIf(native.Length != 177 || native.Count(entry => entry.Classification == EnemyHandlerClassification.Unimplemented) != 72 ||
                 native.Single(entry => entry.Id == SeasonsEnemyId.Agunima) is not { Handler: EnemyHandlerKind.Agunima, CollisionMode: 0x43, SupportsStandaloneConstruction: false } ||
                 native.Single(entry => entry.Id == SeasonsEnemyId.Gohma) is not { Handler: EnemyHandlerKind.Gohma, CollisionMode: 0xcb, SupportsStandaloneConstruction: false } ||
                 native.Where(entry => entry.Id == 0x0f).Any(entry => entry.SubId is not (1 or 3) ||

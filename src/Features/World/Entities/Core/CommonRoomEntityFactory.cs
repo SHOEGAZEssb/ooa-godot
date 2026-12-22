@@ -653,6 +653,17 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
             moblin.Initialize(EnemyDefinitionDatabase.For(AssetRoot).Get(source.Id,source.SubId),room,position,owner.Random);
             return new BoomerangMoblinRoomEntity(moblin,handler.CombatSource(source,killableEnemyIndex),owner.OnSoundRequested);
         }
+        if (handler.Handler == EnemyHandlerKind.Leever)
+        {
+            var leever = new LeeverCharacter
+            {
+                Name = $"Leever_{source.Order}_{instance}",
+                ZIndex = ObjectDrawPriority.BehindLinkZIndex
+            };
+            leever.Initialize(EnemyDefinitionDatabase.For(AssetRoot).Get(source.Id, source.SubId),
+                room, position, owner.Random);
+            return new LeeverRoomEntity(leever, handler.CombatSource(source, killableEnemyIndex), owner.OnSoundRequested);
+        }
         if(handler.Handler==EnemyHandlerKind.BladeTrap)
         {
             var trap=new BladeTrapCharacter{Name=$"BladeTrap_{source.Order}_{instance}",ZIndex=ObjectDrawPriority.BehindLinkZIndex};

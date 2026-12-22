@@ -3,8 +3,10 @@ namespace Oracles;
 
 internal sealed class LeeverRoomEntity
     : CombatEnemyRoomEntityAdapter<LeeverCharacter>, IFixedRoomEntity,
-        IScreenTransitionPreloadRoomEntity
+        IScreenTransitionPreloadRoomEntity, IPostObjectMeleeCollisionRoomEntity
 {
+    public bool MeleeReportsContact => true;
+
     internal LeeverRoomEntity(
         LeeverCharacter leever,
         EnemyCombatSourceDescriptor combatSource,

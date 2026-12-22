@@ -7,6 +7,7 @@ internal sealed class CommonEnemyMotion
     internal CheepCheepBehaviorProfile CheepCheep { get; }
     internal CrowBehaviorProfile Crow { get; }
     internal OffscreenCrowProfile OffscreenCrow { get; }
+    internal LeeverBehaviorProfile Leever { get; }
     internal MoldormBehaviorProfile Moldorm { get; }
     internal WhispBehaviorProfile Whisp { get; }
     internal PeahatBehaviorProfile Peahat { get; }
@@ -48,6 +49,13 @@ internal sealed class CommonEnemyMotion
             values[5].Value, values[6].Value, values[7].Value, values[8].Value, values[9].Value, values[10].Value,
             EnemyBehaviorTables.TakeValues(groups, "crow", "offscreen-spawns", 16),
             EnemyBehaviorTables.TakeValues(groups, "crow", "offscreen-speeds", 8));
+        values = EnemyBehaviorTables.TakeValues(groups, "leever", "state-profile", 6);
+        Leever = new(
+            values[0].Value, values[1].Value, values[2].Value,
+            values[3].Value, values[4].Value, values[5].Value,
+            EnemyBehaviorTables.TakeValues(groups, "leever", "underground-counters", 4),
+            EnemyBehaviorTables.TakeValues(groups, "leever", "link-relative-offsets", 16),
+            values);
         values = EnemyBehaviorTables.TakeValues(groups, "moldorm", "state-profile", 10);
         Moldorm = new(
             values[0].Value,

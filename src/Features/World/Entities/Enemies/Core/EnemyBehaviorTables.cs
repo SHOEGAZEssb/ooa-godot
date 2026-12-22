@@ -197,22 +197,6 @@ internal sealed class EnemyBehaviorTables
         ArrowDarknutDirectionMask = TakeValues(groups, "arrow-darknut", "direction-mask", 1);
         ArrowDarknutCollisionEffects = TakeValues(groups, "arrow-darknut", "collision-effects", 32);
 
-        values = TakeValues(groups, "leever", "state-profile", 6);
-        EnemyBehaviorValue[] leeverUndergroundCounters = TakeValues(
-            groups, "leever", "underground-counters", 4);
-        EnemyBehaviorValue[] leeverLinkRelativeOffsets = TakeValues(
-            groups, "leever", "link-relative-offsets", 16);
-        Leever = new(
-            values[0].Value,
-            values[1].Value,
-            values[2].Value,
-            values[3].Value,
-            values[4].Value,
-            values[5].Value,
-            leeverUndergroundCounters,
-            leeverLinkRelativeOffsets,
-            values);
-
         values = TakeValues(groups, "sand-crab", "state-profile", 5);
         SandCrab = new(
             values[0].Value,
@@ -274,6 +258,7 @@ internal sealed class EnemyBehaviorTables
             groups, "pols-voice", "collision-effects", 32);
 
         var motion = new CommonEnemyMotion(groups);
+        Leever = motion.Leever;
         ArmMimic = motion.ArmMimic;
         ArmMimicCollisionEffects = TakeValues(
             groups, "arm-mimic", "collision-effects", 32);

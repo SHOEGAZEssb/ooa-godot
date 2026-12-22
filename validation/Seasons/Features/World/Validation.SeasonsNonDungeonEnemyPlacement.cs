@@ -15,6 +15,8 @@ public sealed partial class ValidationRoot
                 (0, 0xc0, 0, 1), (0, 0xc1, 0, 2), (0, 0xc2, 0, 1), (0, 0x41, 0, 3), (0, 0x41, 1, 0),
                 (0, 0x68, 0, 3), (0, 0x62, 0, 1),
                 (0, 0x16, 0, 3), (0, 0x1e, 1, 1),
+                (0, 0x29, 0, 3), (0, 0x28, 0, 1), (0, 0x39, 0, 1), (0, 0x9d, 0, 2),
+                (0, 0x0a, 0, 2), (0, 0x27, 0, 2),
                 (0, 0xb9, 0, 2), (0, 0xb9, 1, 0), (0, 0xb9, 2, 2), (0, 0xb9, 3, 1),
                 (1, 0x68, 0, 2), (5, 0xb7, 0, 5), (5, 0xbb, 0, 4),
                 (0, 0xc5, 0, 2), (0, 0xc5, 1, 2), (0, 0xc5, 2, 2), (0, 0xd6, 2, 3), (0, 0xd6, 3, 3) })
@@ -46,6 +48,10 @@ public sealed partial class ValidationRoot
                     {
                         0x08 => actor is RiverZoraCharacter,
                         0x09 => actor is OctorokCharacter,
+                        0x0b => actor is LeeverCharacter { InitializationPending: true, Visible: false } leever &&
+                            leever.Record.SubId == native[at + 2] && leever.Record.AssetRoot == s.Rooms.AssetRoot,
+                        0x0d => actor is LynelCharacter { InitializationPending: true, Visible: false } lynel &&
+                            lynel.Record.SubId == native[at + 2] && lynel.Record.AssetRoot == s.Rooms.AssetRoot,
                         0x17 => actor is GhiniCharacter,
                         0x18 => actor is BuzzBlobCharacter,
                         0x1e => actor is PiranhaCharacter { InitializationPending: true, Visible: false },
