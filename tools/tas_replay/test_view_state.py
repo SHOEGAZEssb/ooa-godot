@@ -1,6 +1,6 @@
 import unittest
 
-from game_state import FIELDS, INTEGER_FIELDS
+from game_state import FIELDS, INTEGER_FIELDS, RNG_FIELDS
 from view import CHANNELS, HEIGHT, LABEL_ROWS, STATE_COLORS, STATE_ROWS, WIDTH
 from view import ffmpeg_args, state_strip
 from view_state import FIELDS_BY_ROW, PictureUpdates, state_rows
@@ -8,7 +8,8 @@ from view_state import FIELDS_BY_ROW, PictureUpdates, state_rows
 
 def state(**changes):
     return {"gameplay": {**dict.fromkeys(INTEGER_FIELDS, 0), "dialogue_open": False, "dialogue_position": None, **changes},
-            "prologue_dialogue_open": None, "prologue_dialogue_position": None}
+            "prologue_dialogue_open": None, "prologue_dialogue_position": None,
+            "rng": {"h_rng1": 0x37, "h_rng2": 0x0d}}
 
 
 class PictureUpdateTests(unittest.TestCase):
@@ -32,7 +33,7 @@ class PictureUpdateTests(unittest.TestCase):
 
     def test_fields_have_independent_comparison_and_exact_values(self):
         displayed = [key for row in FIELDS_BY_ROW for _, keys, _ in row for key in keys]
-        self.assertCountEqual(displayed, FIELDS)
+        self.assertCountEqual(displayed, (*FIELDS, *RNG_FIELDS))
         rows = list(state_rows(state(x_fixed=0x9a3e, dialogue_open=True, dialogue_position=2),
                                state(x_fixed=0x9a3f), True))
         self.assertEqual(rows[1][0], ("X8.8", "9A3E", "9A3F", "difference"))
@@ -51,14 +52,20 @@ class PictureUpdateTests(unittest.TestCase):
     def test_box_placement_is_independent_and_closed_is_neutral(self):
         left = state(dialogue_open=True, dialogue_position=0)
         right = state(dialogue_open=True, dialogue_position=2)
-        self.assertEqual(list(state_rows(left, right, True))[-1][0],
+        self.assertEqual(list(state_rows(left, right, True))[-2][0],
                          ("BOX", "0 TOP", "2 BTM", "difference"))
-        self.assertEqual(list(state_rows(left, left, True))[-1][0][-1], "match")
-        self.assertEqual(list(state_rows(state(), state(), True))[-1][0],
+        self.assertEqual(list(state_rows(left, left, True))[-2][0][-1], "match")
+        self.assertEqual(list(state_rows(state(), state(), True))[-2][0],
                          ("BOX", "--", "--", "unknown"))
         prologue = {"gameplay": None, "prologue_dialogue_open": True, "prologue_dialogue_position": 0}
-        self.assertEqual(list(state_rows(prologue, dict(prologue, prologue_dialogue_position=2), True))[-1][0][-1],
+        self.assertEqual(list(state_rows(prologue, dict(prologue, prologue_dialogue_position=2), True))[-2][0][-1],
                          "difference")
+
+    def test_rng_is_visible_outside_gameplay_and_uses_independent_colors(self):
+        a = {"gameplay": None, "rng": {"h_rng1": 0, "h_rng2": 0xff}}
+        b = {"gameplay": None, "rng": {"h_rng1": 1, "h_rng2": 0xff}}
+        self.assertEqual(list(state_rows(a, b, True))[-1],
+                         [("RNG1", "00", "01", "difference"), ("RNG2", "FF", "FF", "match")])
 
     def test_strip_renders_palette_and_encoder_keeps_picture_dimensions(self):
         strip = state_strip((1000000, state(facing=3, x_fixed=0xffff)), (1000000, state()))

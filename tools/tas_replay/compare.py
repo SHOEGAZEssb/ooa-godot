@@ -8,7 +8,7 @@ from pathlib import Path
 import zlib
 
 from timeline import read_updates
-from game_state import FIELDS, differences, validate_dialogue_position
+from game_state import FIELDS, RNG_FIELDS, differences, rng_differences, validate_dialogue_position
 
 WIDTH, HEIGHT = 160, 144
 FRAME_BYTES = WIDTH * HEIGHT * 3
@@ -77,7 +77,8 @@ def logical_comparison(original_dir, clone_dir, *, verify_state=False):
         result.update(gameplay_fields=FIELDS, gameplay_updates_compared=0,
                       gameplay_mismatch_updates=0, first_gameplay_difference=None,
                       prologue_updates_compared=0, first_prologue_difference=None,
-                      first_difference_by_field={})
+                      first_difference_by_field={}, rng_fields=RNG_FIELDS,
+                      rng_updates_compared=0, rng_mismatch_updates=0, first_rng_difference=None)
     for index, (a, b) in enumerate(zip_longest(native, clone)):
         result["native_updates"] += a is not None
         result["clone_updates"] += b is not None
@@ -102,6 +103,15 @@ def logical_comparison(original_dir, clone_dir, *, verify_state=False):
             if prologue_delta and result["first_prologue_difference"] is None:
                 result["first_prologue_difference"] = {
                     "update": index, "samples": a["samples"], **prologue_delta}
+            rng_delta = rng_differences(a, b["state"], index)
+            result["rng_updates_compared"] += 1
+            result["rng_mismatch_updates"] += bool(rng_delta)
+            if rng_delta and result["first_rng_difference"] is None:
+                result["first_rng_difference"] = {
+                    "update": index, "samples": a["samples"], "fields": rng_delta}
+            for field, values in rng_delta.items():
+                result["first_difference_by_field"].setdefault(
+                    field, {"update": index, "samples": a["samples"], **values})
             original, port = a["gameplay"], b["state"]["gameplay"]
             delta = differences(original, port, index)
             result["gameplay_updates_compared"] += original is not None and port is not None
@@ -128,7 +138,7 @@ def state_result(logic):
     if logic["native_updates"] != logic["clone_updates"]:
         return 2
     if any(logic[key] is not None for key in
-           ("first_input_difference", "first_gameplay_difference", "first_prologue_difference")):
+           ("first_input_difference", "first_gameplay_difference", "first_prologue_difference", "first_rng_difference")):
         return 1
     return 0 if logic["gameplay_updates_compared"] else 2
 

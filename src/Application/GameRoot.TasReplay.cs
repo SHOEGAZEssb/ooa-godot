@@ -135,6 +135,7 @@ public partial class GameRoot
             CurrentStage: not (Stage.RestartGame or Stage.LoadingArrival or Stage.Complete)
         };
         bool initializingGame = _seasonsGameplay?.Opening?.InitializingGame == true;
+        var random = _random.CurrentBytes;
         var diagnostics = includeObjectSlots && active && _newGameIntro is null
             ? TasObjectSlots.Capture(_gameplaySession!, _scene.Player) : null;
         return new
@@ -156,7 +157,7 @@ public partial class GameRoot
             link_x = active ? (float?)_scene.Player.Position.X : null,
             link_y = active ? (float?)_scene.Player.Position.Y : null,
             object_slots = diagnostics?.Slots,
-            rng = diagnostics?.Rng,
+            rng = new { h_rng1 = random.Rng1, h_rng2 = random.Rng2, calls = _random.Calls },
             graphics_residency = active && includeGameplay ? _gameplaySession!.Entities.ObjectGraphics.CaptureResidency() : null,
             gameplay = active && includeGameplay && _newGameIntro is null && !summoning && !initializingGame &&
                 !_gameplaySession!.Transitions.NativeRoomLoadPending ? TasGameplayState(_gameplaySession!) : null

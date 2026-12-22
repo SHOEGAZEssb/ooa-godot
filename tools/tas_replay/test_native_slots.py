@@ -31,7 +31,7 @@ class NativeSlotsTests(unittest.TestCase):
         self.assertEqual(slot["fields"]["z_fixed"], -242)
         self.assertEqual(slot["fields"]["var30"], 0x30)
 
-    def test_trace_writes_slots_and_rng_only_when_requested(self):
+    def test_trace_always_writes_rng_and_slots_only_when_requested(self):
         class FakeCore:
             marker = 0
             wram = bytes(0x8000)
@@ -46,7 +46,7 @@ class NativeSlotsTests(unittest.TestCase):
                 trace.visit(FakeCore(), 1)
                 row = json.loads(writer.getvalue())
                 self.assertEqual("object_slots" in row, enabled)
-                self.assertEqual(row.get("rng"), {"h_rng1": 42, "h_rng2": 93} if enabled else None)
+                self.assertEqual(row.get("rng"), {"h_rng1": 42, "h_rng2": 93})
 
 
 if __name__ == "__main__":

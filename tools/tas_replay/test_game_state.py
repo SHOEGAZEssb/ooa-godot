@@ -2,7 +2,7 @@ import unittest
 
 from compare import FRAME_BYTES
 from game_state import (CUTSCENE_INDEX, GAME_STATE, PREGAME_INTRO, LINK_ANIM_COUNTER, LINK_ANIM_GRAPHIC, LINK_ANIM_MODE, LINK_X,
-                        RAM_LAYOUT, STANDARD_GAMEPLAY, TEXT_ACTIVE, TEXTBOX_POSITION, TEXT_DISPLAY_MODE, OPENED_MENU_TYPE, native_gameplay, native_prologue_dialogue, native_dialogue_position, native_graphics_residency, validate_snapshot)
+                        RAM_LAYOUT, STANDARD_GAMEPLAY, TEXT_ACTIVE, TEXTBOX_POSITION, TEXT_DISPLAY_MODE, OPENED_MENU_TYPE, native_gameplay, native_prologue_dialogue, native_dialogue_position, native_graphics_residency, validate_snapshot, native_rng, rng_differences)
 from view import visual_similarity
 
 
@@ -40,6 +40,18 @@ class GameStateTest(unittest.TestCase):
                         validate_snapshot(closed | {"dialogue_open": True, "dialogue_position": invalid}, game, 0)
                 self.assertEqual(native_dialogue_position(read, True), 2)
                 self.assertIsNone(native_dialogue_position(read, False))
+
+    def test_rng_reads_native_hram_and_compares_only_the_two_bytes(self):
+        rng = native_rng(lambda address: {0xff94: 0x37, 0xff95: 0x0d}[address])
+        original = {"rng": rng}
+        self.assertEqual(rng_differences(original, {"rng": rng | {"calls": 16}}, 0), {})
+        self.assertEqual(rng_differences(original, {"rng": rng | {"h_rng1": 0x38}}, 0),
+                         {"h_rng1": {"native": 0x37, "clone": 0x38}})
+        for invalid in (None, True, 256, -1):
+            with self.assertRaisesRegex(ValueError, "RNG field"):
+                rng_differences(original, {"rng": rng | {"h_rng1": invalid}}, 0)
+        with self.assertRaisesRegex(ValueError, "missing RNG"):
+            rng_differences(original, {}, 0)
 
     def test_graphics_residency_keeps_unused_native_headers(self):
         for game, cursor in (("ages", 0xcc06), ("seasons", 0xcc05)):

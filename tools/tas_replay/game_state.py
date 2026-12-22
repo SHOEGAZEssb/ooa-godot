@@ -3,6 +3,8 @@
 GAME_STATE, CUTSCENE_INDEX, TEXT_ACTIVE = 0xC2EE, 0xC2EF, 0xCBA0
 TEXT_DISPLAY_MODE, OPENED_MENU_TYPE = 0xCBA1, 0xCBCB
 TEXTBOX_POSITION = 0xCBAC
+RNG1, RNG2 = 0xFF94, 0xFF95
+RNG_FIELDS = ("h_rng1", "h_rng2")
 INVENTORY_MENU, INVENTORY_TEXT_MODE = 1, 2
 STANDARD_GAMEPLAY = 2
 PREGAME_INTRO = 0x0D
@@ -56,6 +58,27 @@ def validate_dialogue_position(row, side, index, prefix=""):
     valid = (type(value) is int and 0 <= value <= 6) if opened else value is None
     if key not in row or not valid:
         raise ValueError(f"{side}: missing or invalid {key} at update {index}; record both captures again")
+
+
+def native_rng(read):
+    return dict(h_rng1=read(RNG1), h_rng2=read(RNG2))
+
+
+def validate_rng(snapshot, side, index):
+    rng = snapshot.get("rng")
+    if not isinstance(rng, dict):
+        raise ValueError(f"{side}: missing RNG at update {index}; record both captures again")
+    for field in RNG_FIELDS:
+        if type(rng.get(field)) is not int or not 0 <= rng[field] <= 0xff:
+            raise ValueError(f"{side}: missing or invalid RNG field {field} at update {index}")
+    return rng
+
+
+def rng_differences(original, clone, index):
+    a = validate_rng(original, "ROM", index)
+    b = validate_rng(clone, "clone", index)
+    return {field: {"native": a[field], "clone": b[field]}
+            for field in RNG_FIELDS if a[field] != b[field]}
 
 
 def native_graphics_residency(read, game):

@@ -13,7 +13,7 @@ import tempfile
 import zipfile
 from pathlib import Path
 
-from game_state import native_gameplay, native_prologue_dialogue, native_dialogue_position, native_graphics_residency
+from game_state import native_gameplay, native_prologue_dialogue, native_dialogue_position, native_rng, native_graphics_residency
 
 WIDTH, HEIGHT = 160, 144
 FRAME_SAMPLES = 35112
@@ -301,9 +301,9 @@ class UpdateTrace:
             row["gameplay"] = native_gameplay(core.read_game_wram, self.game, phase)
             if row["gameplay"] is not None:
                 row["graphics_residency"] = native_graphics_residency(core.read_game_wram, self.game)
+        row["rng"] = native_rng(core.read)
         if self.object_slots:
             row["object_slots"] = native_object_slots(core.wram)
-            row["rng"] = dict(h_rng1=core.read(0xFF94), h_rng2=core.read(0xFF95))
         self.writer.write(json.dumps(row, separators=(",", ":")) + "\n")
         self.count += 1
         self.phase_counts[phase] += 1

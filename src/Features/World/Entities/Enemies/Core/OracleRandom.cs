@@ -23,6 +23,7 @@ internal sealed class OracleRandom
     }
     private bool _placementBufferReady;
 
+    internal (byte Rng1, byte Rng2) CurrentBytes => (_rng1, _rng2);
     internal int Calls { get; private set; }
     internal OracleRandomResult LastResult { get; private set; }
 

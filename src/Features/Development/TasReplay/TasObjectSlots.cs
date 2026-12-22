@@ -9,13 +9,12 @@ internal interface ITasEnemySlotIdentity
 // Sample the allocator and the live actor, not the presentation transform or a
 // reconstructed identifier. Raw bytes are a separate view of the clone's WRAM mirror.
 internal sealed record TasObjectSlots(
-    Dictionary<string, TasObjectSlot[]> Slots, object Rng)
+    Dictionary<string, TasObjectSlot[]> Slots)
 {
     internal static TasObjectSlots Capture(GameplaySession session, Player player)
     {
         var entities = session.Entities;
         var memory = session.Inventory.RuntimeState;
-        var random = entities.Random.CaptureState();
         var wram = memory.CaptureState().Wram;
         const int baseAddress = 0xd000, pageStride = 0x100, slotBytes = 0x40;
 
@@ -50,7 +49,7 @@ internal sealed record TasObjectSlots(
             s.fields.Add("visible", (Byte(s, 0x1a) & 0x80) != 0);
         }
 
-        return new(new()
+        return new(new Dictionary<string, TasObjectSlot[]>()
         {
             ["special"] = Pages(0, 6, 0x00, (i, slot) =>
             {
@@ -128,7 +127,7 @@ internal sealed record TasObjectSlots(
                 slot.occupied = actor is not null;
                 slot.owner = actor?.GetType().Name;
             })
-        }, new { h_rng1 = random.Rng1, h_rng2 = random.Rng2, calls = random.Calls });
+        });
     }
 
     private static void SetPosition(TasObjectSlot slot, Vector2 position)

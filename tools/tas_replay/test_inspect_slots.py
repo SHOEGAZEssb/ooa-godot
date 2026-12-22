@@ -22,7 +22,7 @@ class InspectSlotsTests(unittest.TestCase):
             directory.mkdir()
         common = {"held": 0, "pressed": 0}
         for i, (side, directory) in enumerate((("native", self.native), ("clone", self.clone))):
-            state = {"gameplay": None, "prologue_dialogue_open": None, "prologue_dialogue_position": None, "object_slots": {"enemy": [
+            state = {"gameplay": None, "prologue_dialogue_open": None, "prologue_dialogue_position": None, "rng": {"h_rng1": 0, "h_rng2": 0}, "object_slots": {"enemy": [
                 {"address": 0xd080, "occupied": False, "fields": {"enabled": 0, "id": 9 + i}},
                 {"address": 0xd180, "occupied": True, "fields": {"id": 9 + i, "state": i},
                  "raw": ("ab" if i else "cd") * 64},

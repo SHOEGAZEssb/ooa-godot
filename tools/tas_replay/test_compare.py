@@ -35,17 +35,19 @@ class CompareTest(unittest.TestCase):
             status = compare(self.root / "native", self.root / "clone", self.root / "report")
         return status, json.loads((self.root / "report/report.json").read_text())
 
-    def write_gameplay(self, native, clone, *, same_pixels=False, prologue=None, positions=(0, 0)):
+    def write_gameplay(self, native, clone, *, same_pixels=False, prologue=None, positions=(0, 0), rng=(0x37, 0x0d), clone_rng=None):
         layout = {0: {"update_count": 1}}
         self.write("native", [self.black], layout)
         self.write("clone", [self.black if same_pixels else self.white], layout)
         for side, filename, snapshot in (("native", "updates.jsonl", native),
                                           ("clone", "clone-updates.jsonl", clone)):
+            pair = rng if side == "native" or clone_rng is None else clone_rng
+            rng_state = dict(h_rng1=pair[0], h_rng2=pair[1])
             row = dict(update=0, held=0, pressed=0)
             if side == "native":
-                row.update(phase="gameplay", samples=0, gameplay=snapshot, prologue_dialogue_open=None, prologue_dialogue_position=None)
+                row.update(phase="gameplay", samples=0, gameplay=snapshot, prologue_dialogue_open=None, prologue_dialogue_position=None, rng=rng_state)
             else:
-                row.update(state={"gameplay": snapshot, "prologue_dialogue_open": None, "prologue_dialogue_position": None})
+                row.update(state={"gameplay": snapshot, "prologue_dialogue_open": None, "prologue_dialogue_position": None, "rng": rng_state})
             previous = []
             if prologue is not None:
                 row["update"] = 1
@@ -53,10 +55,10 @@ class CompareTest(unittest.TestCase):
                 initial = dict(update=0, held=0, pressed=1)
                 if side == "native":
                     initial.update(phase="gameplay", samples=0, gameplay=None, prologue_dialogue_open=prologue[0],
-                                   prologue_dialogue_position=positions[0] if prologue[0] else None)
+                                   prologue_dialogue_position=positions[0] if prologue[0] else None, rng=rng_state)
                 else:
                     initial.update(state={"gameplay": None, "prologue_dialogue_open": prologue[1],
-                                          "prologue_dialogue_position": positions[1] if prologue[1] else None})
+                                          "prologue_dialogue_position": positions[1] if prologue[1] else None, "rng": rng_state})
                 previous.append(initial)
             (self.root / side / filename).write_text("".join(json.dumps(record) + "\n" for record in [*previous, row]))
 
@@ -73,6 +75,20 @@ class CompareTest(unittest.TestCase):
         self.assertEqual(status, 0)
         self.assertIsNotNone(report["first_rgb5_divergence"])
         self.assertEqual(report["logic"]["gameplay_updates_compared"], 1)
+
+    def test_rng_divergence_fails_even_with_identical_gameplay_and_pixels(self):
+        snapshot = dict.fromkeys(INTEGER_FIELDS, 0) | {"dialogue_open": False, "dialogue_position": None}
+        self.write_gameplay(snapshot, snapshot, same_pixels=True, rng=(0x37, 0x0d), clone_rng=(0x37, 0x0e),
+                            prologue=(None, None))
+        status, report = self.report_gameplay()
+        self.assertEqual(status, 1)
+        logic = report["logic"]
+        self.assertIsNone(logic["first_gameplay_difference"])
+        self.assertIsNone(logic["first_prologue_difference"])
+        self.assertEqual(logic["rng_updates_compared"], 2)
+        self.assertEqual(logic["rng_mismatch_updates"], 2)
+        self.assertEqual(logic["first_rng_difference"],
+                         {"update": 0, "samples": 0, "fields": {"h_rng2": {"native": 0x0d, "clone": 0x0e}}})
 
     def test_textbox_placement_fails_even_with_identical_pixels(self):
         snapshot = dict.fromkeys(INTEGER_FIELDS, 0) | {"dialogue_open": True, "dialogue_position": 0}

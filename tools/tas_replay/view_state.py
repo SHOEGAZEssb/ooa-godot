@@ -1,7 +1,7 @@
 """Map each picture to the logical snapshots used by the comparison gate."""
 
 from compare import read_trace
-from game_state import validate_snapshot, validate_dialogue_position
+from game_state import RNG_FIELDS, validate_snapshot, validate_dialogue_position, validate_rng
 from timeline import read_updates
 
 
@@ -32,6 +32,7 @@ class PictureUpdates:
             if self.snapshot["gameplay"] is not None:
                 validate_snapshot(self.snapshot["gameplay"], self.side, self.count)
             validate_dialogue_position(self.snapshot, self.side, self.count, "prologue_")
+            validate_rng(self.snapshot, self.side, self.count)
             self.count += 1
         # A count is the number of entries consumed, not the index of the last entry.
         return count, self.snapshot
@@ -79,12 +80,16 @@ FIELDS_BY_ROW = (
     (("RUPEES", ("rupees",), str), ("SWORD", ("sword_level",), str)),
     (("ITEM A", ("equipped_a",), hex_byte), ("ITEM B", ("equipped_b",), hex_byte)),
     (("BOX", ("dialogue_position",), textbox_position),),
+    (("RNG1", ("h_rng1",), hex_byte), ("RNG2", ("h_rng2",), hex_byte)),
 )
 
 
 def field_value(snapshot, keys):
     if snapshot is None:
         return None, None
+    if len(keys) == 1 and keys[0] in RNG_FIELDS:
+        rng = snapshot.get("rng")
+        return ("rng", rng[keys[0]]) if rng is not None else (None, None)
     state = snapshot["gameplay"]
     if state is not None:
         values = tuple(state[key] for key in keys)

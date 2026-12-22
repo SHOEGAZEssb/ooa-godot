@@ -47,7 +47,9 @@ the clone's replay file slots are in-memory.
   dialogue and resolved textbox placement, health, rupees, equipped items
   and sword level. The placement is the native wTextboxPosition code (0 = top,
   2 = bottom); closed boxes have no placement. Rerecord older traces that do
-  not contain these fields.
+  not contain these fields. Both shared RNG bytes (hRng1 and hRng2) are
+  compared on every native logical update, including intro and file select.
+  The first RNG divergence is reported independently in `logic.first_rng_difference`.
   `logic.first_gameplay_difference` and `logic.first_difference_by_field`
   give the update index, original sample timestamp and differing values.
   The summoned prologue checks its own dialogue and placement separately
@@ -130,8 +132,10 @@ retain that entry; the panel does not claim to sample halfway through a
 game update. The two sides can paint the result of an update at different
 times. Room, exact 8.8 coordinates, animation mode, graphic, counter and
 item IDs use hexadecimal; health values count quarter-hearts. Prologue
-frames compare only their dialogue and textbox placement. The BOX cell
-shows the native placement code; closed boxes are gray (not applicable). Use `--pixels-only` for RGB-only
+frames compare dialogue, textbox placement and RNG rather than ordinary Link state.
+The BOX cell shows the native placement code; closed boxes are gray (not applicable).
+RNG1 and RNG2 show the two native random-state bytes in hexadecimal.
+Use `--pixels-only` for RGB-only
 captures or captures made with the diagnostic `video`/`polled` clocks.
 
 Open the MP4 to pause or scrub the two panes. The center `VIS` number is
