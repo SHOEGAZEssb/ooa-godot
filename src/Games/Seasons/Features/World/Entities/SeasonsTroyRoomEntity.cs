@@ -25,7 +25,7 @@ internal sealed class SeasonsTroyRoomEntity : NativeNpcRoomEntity, ISeasonsPalet
         if (!_data.ShouldShow(Npc.Record, _session.Save, _session.Memory)) { Delete(); return false; }
         var inventory = _session.Inventory;
         WriteByte(Reward, inventory.HasTreasure(TreasureId.Sword) && inventory.SwordLevel < 3 ? inventory.SwordLevel - 1 : 1);
-        WriteByte(0x73, 0x4c);
+        SetHighTextIndex(SeasonsTalkNpcDatabase.LinkedSecretPage);
         var program = _session.Save.HasGlobalFlag(SeasonsGlobalFlag.DoneClockShopSecret) ? "troyScript_doneSecret" :
             _session.Save.HasGlobalFlag(SeasonsGlobalFlag.BeganClockShopSecret) ? "troyScript_beganSecret" : "troyScript_beginningSecret";
         Script = new SeasonsTroyScriptHost(this, _session, _data, _data.Program(program));

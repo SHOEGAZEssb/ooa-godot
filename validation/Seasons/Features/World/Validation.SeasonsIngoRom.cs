@@ -153,7 +153,7 @@ public sealed partial class ValidationRoot
                     FailIf(actual != expected, $"Ingo update {tick} {field} ${actual:x}/ROM ${expected:x}, Link {s.Link.Position}.");
                 var actor = (SeasonsIngoRoomEntity)slots.Resolve(2)!;
                 foreach (int offset in new[] { enabled, 0x41, state, 0x46, 0x47, 0x49, 0x4b, 0x4d, 0x4e, 0x4f,
-                    0x50, 0x54, 0x55, 0x66, 0x67, 0x6b, 0x73, 0x7d, 0x7e, 0x7f })
+                    0x50, 0x54, 0x55, 0x66, 0x67, 0x6b, 0x70, 0x73, 0x7d, 0x7e, 0x7f })
                     Compare($"$57 +${offset:x2}", actor.ReadByte(offset), rom[ingo + offset]);
                 Compare("animation", actor.Npc.CurrentAnimationCounter, rom[ingo + anim]);
                 Compare("Link X", (int)(s.Link.PrecisePosition.X * 256), rom.Word(0xd00c));

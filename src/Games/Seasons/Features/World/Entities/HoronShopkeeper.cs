@@ -36,6 +36,8 @@ internal sealed class HoronShopkeeper : NativeNpcRoomEntity, IPlayerRestriction
         Npc.SetBlocksLink(true);
         Npc.SetScriptVisible(true);
         Script = new HoronShopScriptHost(this, _session, _data);
+        const int shopPage = 0x0e;
+        SetHighTextIndex(shopPage);
         Npc.SetScriptButtonSensitive(true);
         Npc.AnimateAsNpcOneUpdate(frame.Player);
         return false;

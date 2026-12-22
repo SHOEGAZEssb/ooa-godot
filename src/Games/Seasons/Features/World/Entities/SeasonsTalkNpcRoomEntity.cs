@@ -45,14 +45,6 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
         if (!NativeTalk) return false;
         WriteByte(0x71, 1); target.Begin(); return true;
     }
-    private void SetHighTextIndex(int page)
-    {
-        // interactionSetHighTextIndex stores the page in both textID+1 and useTextID.
-        const int useTextId = 0x70, textPage = 0x73, lowIndex = 0x80;
-        WriteByte(textPage, page);
-        WriteByte(useTextId, lowIndex | page);
-    }
-
     protected override bool InitializeNpc(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
     {
         var selected = _data.Select(Entity.Record, _session.Save, _session.Memory);
@@ -73,6 +65,11 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
             WriteByte(subId, SeasonsTalkNpcDatabase.GoronVariant(_source.SubId));
             WriteByte(mode, _source.SubId >> 4);
             SetHighTextIndex(secretGoron ? secretPage : goronPage);
+        }
+        if (id is 0x40 or 0xb8)
+        {
+            const int piratianAndAmbiPage = 0x3a;
+            SetHighTextIndex(piratianAndAmbiPage);
         }
         if(id is 0x8a or 0x8b or 0x8d)WriteByte(0x49,4);
         if (id == SeasonsInteractionId.OldManWithRupees)
@@ -113,9 +110,9 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
         }
         if (id == SeasonsInteractionId.Talon)
         {
-            const int textPage = 0x73, tradeText = 0x0b, sleepingAnimation = 3;
+            const int sleepingAnimation = 3;
             WriteByte(TalonSleeping, 1);
-            WriteByte(textPage, tradeText);
+            SetHighTextIndex(SeasonsTalkNpcDatabase.TradePage);
             SetAnimation(sleepingAnimation);
             Entity.AnimateAsNpcOneUpdate(frame.Player);
             return false;
@@ -123,6 +120,7 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
         if (id is SeasonsInteractionId.Mittens or SeasonsInteractionId.MittensOwner)
         {
             const int state = 0x44, ownerState = 2, calling = 0, resting = 2;
+            SetHighTextIndex(SeasonsTalkNpcDatabase.TradePage);
             bool owner = id == SeasonsInteractionId.MittensOwner;
             if (owner) WriteByte(state, ownerState);
             SetAnimation(owner && _source.SubId == 0 ? calling : resting);

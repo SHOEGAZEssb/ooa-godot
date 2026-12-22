@@ -166,7 +166,7 @@ public sealed partial class ValidationRoot
                     foreach (int offset in new[] { state, y, y + 1, x, x + 1 })
                         Compare($"${expected:x2} ${offset:x2}", s.Memory.ReadWramByte(at + offset), rom[at + offset]);
                     if (expected is talon or snore)
-                        foreach (int offset in new[] { counter, angle, speed, asleep, leaving })
+                        foreach (int offset in new[] { counter, angle, speed, 0x70, 0x73, asleep, leaving })
                             Compare($"${expected:x2} ${offset:x2}", s.Memory.ReadWramByte(at + offset), rom[at + offset]);
                     if (rom[at + state] == 0 || !poses.Add((expected, actor.Record.SubId, rom.Word(at + oam)))) continue;
                     var (graphics, tileBase) = LoadSeasonsNpcGraphics(expected, actor.Record.SubId);

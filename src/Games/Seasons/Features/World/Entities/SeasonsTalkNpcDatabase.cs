@@ -8,6 +8,7 @@ internal sealed class SeasonsTalkNpcDatabase
     private const string Root = SeasonsGameContent.AssetRoot;
     private const int RingBoxGoron = 0x16;
     internal const int SecretGoron = 0x07;
+    internal const int TradePage = 0x0b, LinkedSecretPage = 0x4c;
     // goron.s routes graphics and scripts by the low nibble, movement by the high nibble.
     internal static int GoronVariant(int subid) => subid & 0x0f;
     internal readonly record struct FamilyPlacement(int Id, int SubId, int Var03, int Y, int X, int Animation);

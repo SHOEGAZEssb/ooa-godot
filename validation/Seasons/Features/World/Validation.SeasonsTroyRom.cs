@@ -86,7 +86,7 @@ public sealed partial class ValidationRoot
             void Compare()
             {
                 string at = $"$ca:$00 update {++update}";
-                foreach (int offset in new[] { 0x43, 0x44, 0x46, 0x78, 0x79, 0x7a, 0x7b })
+                foreach (int offset in new[] { 0x43, 0x44, 0x46, 0x70, 0x73, 0x78, 0x79, 0x7a, 0x7b })
                     FailIf(actor.ReadByte(offset) != rom[page + offset],
                         $"{at} byte ${offset:x2} port ${actor.ReadByte(offset):x2} ROM ${rom[page + offset]:x2}.");
                 FailIf(actor.Npc.Visible != ((rom[page + 0x5a] & 0x80) != 0) ||

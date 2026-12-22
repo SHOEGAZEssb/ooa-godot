@@ -78,6 +78,9 @@ public sealed partial class ValidationRoot
             rom.UpdateLinkItems((start + ++tick) & 0xff, key, interactions: true);
             int address = rom.Word(slot + oam);
             string at = $"{context} update {tick}";
+            if (!ages)
+                FailIf(npc.NativeState?[0x70] != rom[slot + 0x30] || npc.NativeState?[0x73] != rom[slot + 0x33],
+                    $"{at}: Scrub useTextID or textID+1 differs from the ROM.");
             FailIf(rom[slot] == 0 || !npc.Visible || npc.Position != origin ||
                 link.PrecisePosition != new Vector2(rom.Word(0xd00c) / 256f, rom.Word(0xd00a) / 256f),
                 $"{at}: Scrub visible={npc.Visible} at {npc.Position}, Link {link.PrecisePosition} vs {rom[0xd00d]},{rom[0xd00b]}.");

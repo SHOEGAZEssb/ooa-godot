@@ -99,7 +99,7 @@ public sealed partial class ValidationRoot
                     for (int i = 0; i < 3; i++) Compare($"signal {i}", s.Signal(i), rom.ReadNativeByte(signals + i));
                     Compare("$5:ea", s.Save.GetRoomFlags(cave, goal), rom.ReadNativeByte(goalFlags));
                     if (actor is not { Finished: false }) return;
-                    foreach (int offset in new[] { 0x44, 0x46, 0x4b, 0x4d, 0x73 })
+                    foreach (int offset in new[] { 0x44, 0x46, 0x4b, 0x4d, 0x70, 0x73 })
                         Compare($"interaction ${offset:x2}", actor.ReadByte(offset), rom[page + offset]);
                     Compare("visible", actor.Npc.Visible ? 1 : 0, rom[page + 0x5a] >> 7);
                     Compare("objects", s.DisabledObjects, rom.ReadNativeByte(disabled));

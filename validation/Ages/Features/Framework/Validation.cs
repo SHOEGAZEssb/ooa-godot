@@ -525,6 +525,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateAgesGenericNpcRegistrationRom, requiresRom: true);
         RunIsolatedValidation(ValidateAgesRetainedNpcTextRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateNpcTalkArbitrationRom, requiresRom: true);
+        RunIsolatedValidation(ValidateNativeNpcTextIndexRom, requiresRom: true);
         RunIsolatedValidation(ValidateNativeScriptCountersRom, requiresRom: true);
         RunIsolatedValidation(ValidateBuriedTreasureRom, requiresRom: true);
         RunIsolatedValidation(ValidateScriptedRewardsRom, requiresRom: true);

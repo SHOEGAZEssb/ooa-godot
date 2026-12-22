@@ -225,7 +225,7 @@ public sealed partial class ValidationRoot
                     Compare("blades priority", windmill.ReadByte(visible), rom[mill + visible]);
                     Compare("blades animation", windmill.Npc.CurrentAnimationCounter, rom[mill + animation]);
                     Compare("Guru-Guru animation", actor.Npc.CurrentAnimationCounter, rom[guru + animation]);
-                    foreach (int field in new[] { id, state, counter, angle, turn, talking, animate, facing, idle })
+                    foreach (int field in new[] { id, state, counter, angle, turn, 0x70, 0x73, talking, animate, facing, idle })
                         Compare($"$58 field ${field:x2}", actor.ReadByte(field), rom[guru + field]);
                     Compare("input", s.DisabledObjects, rom.ReadNativeByte(disabled));
                     Compare("menu", s.Memory.ReadField("wMenuDisabled"), rom.ReadNativeByte(menu));

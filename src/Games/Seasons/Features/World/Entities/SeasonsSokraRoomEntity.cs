@@ -35,8 +35,9 @@ internal sealed class SeasonsSokraRoomEntity : NativeNpcRoomEntity
         WriteByte(0x44, 1);
         Entity.SetScriptVisible(true);
         Entity.ZIndex = ObjectDrawPriority.BehindLinkZIndex;
+        const int sokraPage = 0x52;
+        SetHighTextIndex(sokraPage);
         Script = new SeasonsSokraScriptHost(this, _session, _data, selected.Script);
-        WriteByte(0x73, 0x52);
         Script.AdvanceObjectUpdate(frame.Player);
         Script.AdvanceObjectUpdate(frame.Player);
         return false;

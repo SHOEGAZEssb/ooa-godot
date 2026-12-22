@@ -17,7 +17,9 @@ internal sealed class SeasonsBoxingRoomEntity : NativeNpcRoomEntity, ISeasonsPal
 
     protected override bool InitializeNpc(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
     {
+        const int boxingPage = 0x23;
         WriteByte(0x40,0x81);
+        SetHighTextIndex(boxingPage);
         Script = new SeasonsBoxingScriptHost(this,_session,_data);
         return true;
     }

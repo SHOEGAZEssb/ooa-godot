@@ -160,7 +160,8 @@ public sealed partial class ValidationRoot
                     Compare("cat ID", rom[cat + id], catId);
                     Compare("owner", caller.Npc.Record.Id, rom[owner + id]);
                     Compare("cat", mittens.Npc.Record.Id, rom[cat + id]);
-                    Compare("owner counter", caller.ReadByte(counter), rom[owner + counter]);
+                    foreach (int offset in new[] { counter, 0x70, 0x73 })
+                        Compare($"owner ${offset:x2}", caller.ReadByte(offset), rom[owner + offset]);
                     Compare("input", s.DisabledObjects, rom.ReadNativeByte(disabled));
                     Compare("menu", s.Memory.ReadField("wMenuDisabled"), rom.ReadNativeByte(menu));
                     Compare("room flags", s.Save.GetRoomFlags(group, room), rom.ReadNativeByte(roomFlags));
@@ -170,7 +171,7 @@ public sealed partial class ValidationRoot
                         rom.ReadNativeByte(textActive) != 0 ? rom.Word(textIndex) - textOffset : 0);
                     Compare("$cceb", s.Memory.ReadWramByte(signal), rom.ReadNativeByte(signal));
                     Compare("$cfde", s.Memory.ReadWramByte(removal), rom.ReadNativeByte(removal));
-                    foreach (int offset in new[] { phase, pause, x, y, z, z + 1, speedZ, speedZ + 1 })
+                    foreach (int offset in new[] { phase, pause, x, y, z, z + 1, speedZ, speedZ + 1, 0x70, 0x73 })
                         Compare($"cat ${offset:x2}", mittens.ReadByte(offset), rom[cat + offset]);
                     jumped |= rom[cat + z + 1] != 0;
                     static bool Cue(int cue) => cue is 0x53 or 0x57;

@@ -36,8 +36,7 @@ internal sealed class SeasonsMoblinKeepEntrance : NativeNpcRoomEntity
         }
         // the controller never calls interactionInitGraphics. Its script supplies both radii.
         Npc.SetCollisionRadii(0, 0);
-        WriteByte(0x73, TextGroup);
-        WriteByte(0x70, TextGroup | 0x80);
+        SetHighTextIndex(TextGroup);
         Script = new SeasonsTalkNpcScriptHost(this, _session, _data, _data.Program(_source.Id, _source.SubId, 0));
 
         // the toll script still runs when getFreeInteractionSlot fails.
