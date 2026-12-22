@@ -57,9 +57,11 @@ internal sealed partial class BrotherGoriyaCharacter : EnemyCharacter
     internal void UpdateFrame(RoomEntityFrame frame,ICollection<RoomEntitySpawn> spawns)
     {
         if(IsDead)return;
-        bool consumed=BeginFrame();
+        // enemyCode70 runs normal AI on JUST_HIT, then uses shared recoil on later visits.
+        bool wasJustHit = NativeHitPending;
+        bool consumed=BeginFrame(continueDuringJustHit: true);
         if(consumed&&!_deathDispatchReady)return;
-        if(Health==0&&!HasActiveKnockback&&!NativeHitPending)
+        if(Health==0&&!HasActiveKnockback&&!wasJustHit)
         {
             UpdateDeath(spawns);return;
         }

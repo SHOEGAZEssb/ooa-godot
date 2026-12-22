@@ -631,6 +631,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSeasonsRootDungeonCompassPath, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsRootDungeonSecondKey, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsBrotherGoriyasRom,requiresRom:true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsBrotherGoriyaSwordStatusRom,requiresRom:true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsRootDungeonBombPassage, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsRootDungeonMiniboss, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsRootDungeonSatchel, usesAgesFixture: false);

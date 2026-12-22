@@ -373,7 +373,8 @@ public abstract partial class EnemyCharacter : TransitionOffsetNode2D
     /// True when shared status handling consumes the enemy's update. Handlers
     /// that continue normal AI during hit/recoil can opt out of recoil motion.
     /// </returns>
-    protected bool BeginFrame(bool advanceInvincibility = true, bool continueDuringHitAndKnockback = false)
+    protected bool BeginFrame(bool advanceInvincibility = true, bool continueDuringHitAndKnockback = false,
+        bool continueDuringJustHit = false)
     {
         if (ContinueHazard())
             return true;
@@ -383,7 +384,7 @@ public abstract partial class EnemyCharacter : TransitionOffsetNode2D
             // enemyStandardUpdate dispatches JUST_HIT before decrementing
             // knockbackCounter or checking health. Post-update clears bit7.
             ClearNativeHitStatus();
-            return !continueDuringHitAndKnockback;
+            return !continueDuringHitAndKnockback && !continueDuringJustHit;
         }
         if (_pendingKnockbackDeath && !HasActiveKnockback)
         {
