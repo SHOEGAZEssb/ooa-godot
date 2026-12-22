@@ -37,10 +37,6 @@ internal sealed class SeasonsFloodgateKeyholeRoomEntity(SeasonsGameplaySession s
         Session.Entities.BeginScreenShake(RefreshShakeTicks);
         if ((Session.Memory.ReadField("wTmpcfc0") & SeasonsDamRoomEntity.CompleteSignal) == 0) return;
         SetMusic(Session.Sound.NativeRoomMusic);
-        Input.SetMenuDisabled(0);
-        Input.SetDisabledObjects(0);
-        PlaySound(SoundId.SndCtrlStopSfx);
-        PlaySound(SoundId.SndSolvePuzzle);
-        Finished = true;
+        FinishPuzzle();
     }
 }

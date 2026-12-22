@@ -416,7 +416,8 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
             ZIndex = ObjectDrawPriority.FixedHighPriorityZIndex // overworldKeySprite.s: visible80.
         };
         effect.Initialize(spawn.Position, spawn.Visual, spawn.Constants);
-        return new DialogueFixedEffectRoomEntityAdapter<OverworldKeyUseEffect>(effect, NativeObjectPool.Interaction);
+        // overworldKeySprite.s sets enabled bit 7 before the keyhole can freeze interactions.
+        return new AlwaysUpdateFixedEffectRoomEntityAdapter<OverworldKeyUseEffect>(effect, NativeObjectPool.Interaction);
     }
 
     private IRoomEntity CreateDimitri(DimitriCompanionSpawn spawn,OracleRoomData room)

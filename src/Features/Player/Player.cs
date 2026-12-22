@@ -946,6 +946,7 @@ public partial class Player : Node2D
 		CancelWallmasterGrab();
 		CancelCollapse();
 		CancelPalaceToss();
+		CancelBackgroundScroll();
 		CancelAmbiUnpossessedCutscene();
 		CancelEnemyGrab();
 		_screenTransitionTerrainMotion = false;

@@ -28,7 +28,7 @@ public partial class Player
 			// consuming it selects state0b, which restores state01 on counter zero.
 			if (((_holeWarpActive || _subrosiaWarpActive) && _inventory.RuntimeState.ReadField("wLinkForceState")!=WarpingState) ||
 				_ringTransformationRequested != 0 || _getItemStatePhase >= 2 || _forcedRespawnPhase >= 2 || _nativeForcedMovementSelected ||
-				SpringLaunchActive || _ledgeJumpState != LedgeJumpState.None ||
+				SpringLaunchActive || BackgroundScrollActive || _ledgeJumpState != LedgeJumpState.None ||
 				_deathAnimationActive || EnemyGrabActive || WallmasterGrabActive || CollapsedActive || _squishAnimation is not null ||
 				GaleActive && _galePending < 2 || _forcedState08Phase >= 2 ||
 				RespawnWaiting || RespawnRecovering ||

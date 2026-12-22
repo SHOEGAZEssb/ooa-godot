@@ -74,6 +74,10 @@ public sealed partial class ValidationRoot
                 rom[ages ? 0xcc30 : 0xcc4c] = (byte)destination;
                 rom[ages ? 0xcc39 : 0xcc55] = (byte)(ages ? 8 : 4);
                 rom.SeedDungeonPalette(entering ? 0 : partial ? -9 : -16);
+                // stage residual shake across state 3 and the palette wait.
+                session.Entities.SetScreenShake(7, 13, 0);
+                rom[0xcd18] = 7;
+                rom[0xcd19] = 13;
                 // $5:a8 loads ENEMY $17:$01. Stage the same state-zero caller
                 // independently in both native dispatchers during the scroll.
                 var ghost = SharedNativeEnemyReference(rooms, link, EnemyId.Ghini);
@@ -113,6 +117,10 @@ public sealed partial class ValidationRoot
                     }
                     int offset = rom.DungeonPaletteOffset;
                     string where = $"{route} update {tickIndex}/{last}";
+                    if (tickIndex <= last + 1)
+                        FailIf(session.Entities.ScreenShakeCounter != rom[0xcd18] ||
+                            session.Entities.HorizontalScreenShakeCounter != rom[0xcd19],
+                            $"{where} shake counters differ from {rom[0xcd18]},{rom[0xcd19]}.");
                     FailIf(transitions.ScrollActive != (rom[0xcd04] != 2) ||
                         tickIndex <= last && (rooms.RuntimeState.ReadField("wScreenTransitionState") != rom[0xcd04] ||
                             rooms.RuntimeState.ReadField("wScreenTransitionState2") != rom[0xcd05] ||

@@ -162,7 +162,7 @@ public sealed partial class ValidationRoot
             for (int y = 0; y < 2; y++)
             for (int x = 0; x < 2; x++)
             {
-                int col = position % stride + x, row = position / stride + y;
+                int col = position % stride + x, row = (position / stride + y - rom[0xcd08] / 8) & (stride - 1);
                 int index = command + y * rowBytes + x;
                 FailIf(room.GetBackgroundSubtileForValidation(col, row) != rom[index + tileStart] ||
                     room.GetBackgroundAttributeForValidation(col, row) != rom[index + attributeStart],

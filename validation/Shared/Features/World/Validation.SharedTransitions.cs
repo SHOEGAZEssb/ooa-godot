@@ -21,6 +21,52 @@ public sealed partial class ValidationRoot
     private static Vector2 LargeCaveEntranceCamera(OracleRoomData room, OracleGame game) =>
         LargeRoomArrival(room, game, CaveEntrancePosition, CaveEntranceTransition).RevealCameraOrigin();
 
+    // staged linkState0e caller. Only Seasons places the Dragon Key controller.
+    private void ValidateSharedBackgroundScrollLinkRom()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+        WithGameplayCheckpoint(game, (root, batched) =>
+        {
+            bool ages = game == OracleGame.Ages;
+            if (ages) root.LoadDebugRoom(0, 0x45);
+            else root._seasonsGameplay!.DebugTravel(0, 0xb6);
+            var session = root._gameplaySession!;
+            var memory = session.Rooms.RuntimeState;
+            var link = root._scene.Player;
+            var app = new ApplicationValidationFixture(root);
+            session.Entities.Clear();
+            Vector2 start = new(72, 72);
+            link.WarpTo(start);
+            var rom = new BraceletRom(session.Rooms.CurrentRoom, start, 0, 0xff, game: game);
+            rom.LoadSave(session.Rooms.SaveData);
+            rom.InitializeWalkingAnimation();
+            rom[0xcd00] = 1;
+            rom[0xd01a] = 0xc2;
+            memory.SetField("wLinkForceState", 0x0e);
+            rom[0xcc4f] = 0x0e;
+            int tick = 0;
+            void Step(int count) => app.Step(count, Vector2.Down, batched: batched, afterUpdate: () =>
+            {
+                rom.UpdateLinkItems(++tick, 0x80);
+                FailIf(!link.BackgroundScrollActive || rom[0xd004] != 0x0e ||
+                    memory.ReadField("wLinkForceState") != rom[0xcc4f] ||
+                    memory.ReadWramByte(0xd005) != rom[0xd005] ||
+                    tick > 1 && memory.ReadWramByte(0xd037) != rom[0xd037] ||
+                    link.Visible != ((rom[0xd01a] & 0x80) != 0) || link.PrecisePosition != start ||
+                    rom.Word(0xd00a) != 72 * 256, $"{game} Link state $0e update {tick}, substate {memory.ReadWramByte(0xd005)}/{rom[0xd005]}, visibility {link.Visible}/{rom[0xd01a]:x2}.");
+            });
+            Step(2);
+            // stage camera samples on both sides of the -7 pixel visibility boundary.
+            foreach (byte y in new byte[] { 79, 80, 79 })
+            {
+                rom[ages ? 0xffaa : 0xffa8] = y;
+                link.SetScrollingTransitionPosition(start, new(0, y));
+                Step(1);
+            }
+            FailIf(!link.Visible || rom[0xd005] != 1, $"{game} Link did not reappear in his original room.");
+        });
+    }
+
     private void ValidateSharedLargeRoomRevealRom()
     {
         foreach (var game in new[] { OracleGame.Seasons, OracleGame.Ages })

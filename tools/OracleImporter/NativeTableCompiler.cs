@@ -246,7 +246,8 @@ internal static partial class NativeIndexCompiler
             "interactionCodedc_subid0@state1", "interactionCodedc_subid0@state3", "mtCuccoBananaTree", "oamData48000",
             "movingPlatform_nonDungeonScriptTable", "greenJoyRing", "createRingTreasure", "interactionCode60@spawnMode2",
             "sidescrollingStaticGashaSeed", "sidescrollingStaticSeedSatchel", "simpleScript_unblockingD3Dam",
-            "simpleScript_waterfallEmptyingAboveD4", "staticGashaSeed", "staticHeartPiece", "table_675a",
+            "simpleScript_waterfallEmptyingAboveD4", "simpleScript_waterfallEmptyingAtD4",
+            "simpleScript_creatingBridgeToNatzu", "staticGashaSeed", "staticHeartPiece", "table_675a",
             "trampoline_group4Room3e", "trampoline_group4Room3f", "trampoline_group4Room43",
             "updateTextbox@standardTextStatef",
         ];
