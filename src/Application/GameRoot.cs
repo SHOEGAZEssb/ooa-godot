@@ -285,11 +285,17 @@ public partial class GameRoot : Node2D
         AdvanceGameplayPreparation();
     }
 
-    internal void AdvanceApplicationUpdate()
+    internal void AdvanceApplicationUpdate() => AdvanceApplicationUpdate(null);
+
+    private void AdvanceApplicationUpdate(Action? observeEntry)
     {
         Input.BeginOriginalUpdate(_applicationInput.ConsumeOriginalUpdate());
         try
         {
+            TryResetAtPhysicalPoll();
+            // The thread entry follows physical polling and a possible reset,
+            // just as bank0._mainLoop selects the new intro thread.
+            observeEntry?.Invoke();
             AdvanceApplicationState();
             _sound.AdvanceApplicationUpdate();
         }

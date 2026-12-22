@@ -8,7 +8,10 @@ public partial class GameRoot
     private SaveResult SaveActiveFile()
     {
         _saveWriteRequests++;
-        return _persistSaveData ? StoreFileSlot(_activeSaveSlot, _saveData) : SaveResult.Succeeded;
+        // File selection and regular saves must share the same in-memory
+        // store during replay, rather than suppressing the save itself.
+        return _persistSaveData || _tasReplay is not null
+            ? StoreFileSlot(_activeSaveSlot, _saveData) : SaveResult.Succeeded;
     }
 
     internal void BeginGameOver() => _gameplayMenus!.BeginGameOver();

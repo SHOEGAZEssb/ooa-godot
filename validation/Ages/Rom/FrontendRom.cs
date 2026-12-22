@@ -166,6 +166,22 @@ internal sealed class FrontendRom
             (pc, detail) => new InvalidDataException($"Frontend ROM ${_bank:x2}:${pc:x4}: {detail}."));
     }
 
+    // Run the real reset check after pollInput, stopping at either the
+    // original resetGame entry or the next normal thread-dispatch instruction.
+    internal bool ResetFromPhysicalPoll(byte keys, byte enabled)
+    {
+        this[Game == OracleGame.Ages ? 0xffb9 : 0xffb7] = enabled;
+        this[0xc481] = keys;
+        int entry = Game == OracleGame.Ages ? 0x0936 : 0x0912;
+        _stopAddress = entry + 13;
+        _stopBank = 0;
+        ResetHandoff = false;
+        StopAtReset = true;
+        try { Call(entry, 0); }
+        finally { StopAtReset = false; _stopAddress = -1; }
+        return ResetHandoff;
+    }
+
     internal void UpdateIntro(int pressed)
     {
         // the intro thread resumes with SVBK $00 (the fixed object bank).

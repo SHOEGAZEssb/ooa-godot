@@ -76,6 +76,9 @@ internal static class Input
     }
     private static int KeyBit(string action)=>action switch
     {"attack"=>1,"item"=>2,"map"=>4,"inventory"=>8,"move_right"=>16,"move_left"=>32,"move_up"=>64,"move_down"=>128,_=>0};
+    // bank0._mainLoop checks the physical key mask, before game-key simulation.
+    internal static int PhysicalGameKeyMask => ReadSnapshotGameKeys();
+
     private static int ReadSnapshotGameKeys()
     {
         int keys=0;foreach(string action in GameActions)

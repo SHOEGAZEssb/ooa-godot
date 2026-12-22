@@ -6,7 +6,7 @@ public sealed partial class ValidationRoot
     private void ValidateNameEntryKeyboardRom()
     {
         foreach (bool batched in new[] { false, true }) RunNameEntryRom(batched, 0);
-        GD.Print("Validated clean-US name keyboard: all 60 glyphs, four-way wrapping, lower-option mapping and all 256 button masks through split/batched application updates.");
+        GD.Print("Validated clean-US name keyboard: all 60 glyphs, four-way wrapping, lower-option mapping and all 255 masks reaching the name handler through split/batched application updates.");
     }
 
     private void ValidateNameEntryEditingRom()
@@ -181,6 +181,9 @@ public sealed partial class ValidationRoot
                     }
                     for (int mask = 0; mask <= 0xff; mask++)
                     {
+                        // _mainLoop resets on this exact physical chord before
+                        // the name handler is reached (covered by the shared reset ROM test).
+                        if (mask == 0x0f) continue;
                         MoveTo(0);
                         Press(mask);
                     }

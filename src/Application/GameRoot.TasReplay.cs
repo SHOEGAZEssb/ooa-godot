@@ -70,7 +70,8 @@ public partial class GameRoot
                     GetTree().Quit(TasReplayCapture.InputAdmissionMismatchExitCode);
                     return;
                 }
-                AdvanceApplicationUpdate();
+                AdvanceApplicationUpdate(() => _tasReplay.RecordUpdate(
+                    TasState(includeGameplay: true, includeObjectSlots: _tasReplay.CaptureObjectSlots)));
             }
             else AdvanceTasDisplayContinuation();
             AdvanceGameplayPreparation();
@@ -84,16 +85,14 @@ public partial class GameRoot
 
     internal bool TryAdmitTasUpdate(TasReplayCapture replay)
     {
-        var state = TasState(includeGameplay: true, includeObjectSlots: replay.CaptureObjectSlots);
         if (_gameplaySession?.ObjectPassSuspended == true)
         {
             // a pending pass reuses its previous game keys. This row
             // requires a new update; never overwrite or count its input.
-            replay.RecordInputAdmissionMismatch(state);
+            replay.RecordInputAdmissionMismatch(TasState(includeGameplay: true, includeObjectSlots: replay.CaptureObjectSlots));
             return false;
         }
         replay.ApplyInput(_applicationInput);
-        replay.RecordUpdate(state);
         return true;
     }
 

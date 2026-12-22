@@ -38,6 +38,34 @@ public partial class GameRoot
         StartFrontendController(startAtTitle);
     }
 
+    // resetGame executes before the cooperative thread dispatcher. A
+    // direction held with the four-button chord does not reset the ROM.
+    private void TryResetAtPhysicalPoll()
+    {
+        if (Input.PhysicalGameKeyMask != 0x0f || _gameSelect is not null ||
+            _bootLoading is not null || _loadingSavedGame ||
+            _gameplaySession?.ObjectPassSuspended == true)
+            return;
+        bool enabled = _frontendIntro?.InputsEnabled ??
+            (_mainMenu is not null || _gameplaySession is { Active: true } || _newGameIntro is not null);
+        if (!enabled) return;
+
+        if (_gameplaySession is { Active: true })
+            _releaseActiveGameplay();
+        _newGameIntro = null;
+        _newGameIntroScreen = null;
+        _nativeResetRequested = false;
+        _frontendIntroScreen?.Hide();
+        _frontendIntroScreen?.QueueFree();
+        _frontendIntroScreen = null;
+        _mainMenuScreen?.Hide();
+        _mainMenuScreen?.QueueFree();
+        _mainMenuScreen = null;
+        // bank3.init preserves hRng1/hRng2 before hActiveFileSlot.
+        // Reset discards only the live session, never the committed file.
+        StartFrontend(startAtTitle: false);
+    }
+
     private void StartFrontendController(bool startAtTitle)
     {
         ApplyScreenShader();
