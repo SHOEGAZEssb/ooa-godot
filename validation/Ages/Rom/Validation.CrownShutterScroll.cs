@@ -58,7 +58,9 @@ public sealed partial class ValidationRoot
             rom[0xd540] = 1; rom[0xd541] = 0xc7; rom[0xd542] = 8; rom[0xd54b] = 6; rom[0xd54d] = 0x10;
             var sounds = _sound.AttachPlayRequestAudit();
             StationaryDebrisEffect? puff = null; int puffSlot = 0;
-            void Step(int count = 1) => StepGameplayUpdates(count,Vector2.Zero,batched:batch,afterUpdate:() => {
+            // The atomic scroll reference advances once per completed
+            // object pass, including the first pass with cold enemy graphics.
+            void Step(int count = 1) => Application.StepLogicalUpdates(count,Vector2.Zero,batched:batch,afterUpdate:() => {
                 bool frozen = scroll[0xcd04] != 2;
                 if (frozen)
                 {

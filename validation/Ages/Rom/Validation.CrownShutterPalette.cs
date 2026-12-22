@@ -101,6 +101,13 @@ public sealed partial class ValidationRoot
             // applyWarpTransition2 bit7 selects fadeoutToWhiteWithDelay(4).
             // The destination is the actual PART$09 button tile, whose PART
             // update selects opening during the live arrival palette thread.
+            // This is a same-room shutter and palette fixture, not a cold
+            // enemy graphics test. Declare the room's existing Zol header
+            // resident on both sides before the delayed reload.
+            byte zolHeader = EnemyDefinitionDatabase.For(AgesGameContent.AssetRoot).GraphicsHeader(EnemyId.Zol);
+            int headerSlot = _runtimeState.FieldAddress("wLoadedObjectGfx");
+            _runtimeState.SetWramByte(headerSlot, zolHeader);
+            rom[headerSlot] = zolHeader;
             var warp = new Warp(4,0x9d,-1,0,WarpSourceTransition.FadeOut,4,0x9d,0x8c,0,WarpDestinationTransition.Basic);
             if (delayed) _transitions.ApplyWarpWithDelayedFadeOut(_player,warp);
             else _transitions.ApplyWarpWithFadeOut(_player,warp);

@@ -213,7 +213,9 @@ public sealed partial class ValidationRoot
         FailIf(!s.Scrolling, $"{Context()} failed to cross the cave boundary.");
         rom.SelectNextActiveRoom();
         rom.BeginScroll();
-        app.Step(1, Vector2.Zero);
+        // compare the exit after the full scroll dispatch, including any
+        // incoming enemy graphics transfer that suspends the object pass.
+        app.StepLogicalUpdates(1, Vector2.Zero);
         rom.UpdateLinkItems(++update, 0, interactions: true);
         CompareBody();
         CompareSlot(0xd240);

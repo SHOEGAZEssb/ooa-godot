@@ -59,6 +59,7 @@ public class RoomTransitionController : IDisposable
 	private double _warpTickAccumulator;
 	private float _warpFadeOutFrames = WarpFadeFrames;
 	private bool _nativeLinkFade;
+	private bool _directObjectFade;
 	private bool _roomLoadColumnReveal;
 	private Vector2 _warpWalkStart;
 	private Vector2 _warpWalkEnd;
@@ -1010,7 +1011,9 @@ public class RoomTransitionController : IDisposable
 	{
 		if (warp.NativeFadeDelay is not (1 or 4))
 			throw new InvalidOperationException($"Unsupported native warp fade delay {warp.NativeFadeDelay}.");
-		BeginWarp(player, warp, warp.NativeFadeDelay==4);
+		// A direct room-object request goes straight to cutscene03, where
+		// the first destination object pass can wait for visible-LCD VRAM.
+		BeginWarp(player, warp, warp.NativeFadeDelay == 4, directObjectFade: warp.DirectFadeOut);
 	}
 
 	// setWarpDestVariables installs bytes only. A native cutscene may return
@@ -1126,7 +1129,8 @@ public class RoomTransitionController : IDisposable
 		Warp warp,
 		bool delayedFadeOut,
 		bool forceFadeOut = false,
-		bool suppressDestinationMusic = false)
+		bool suppressDestinationMusic = false,
+		bool directObjectFade = false)
 	{
 		RequireActive();
 		if (_warpActive) return;
@@ -1144,6 +1148,7 @@ public class RoomTransitionController : IDisposable
 		_warpActive = true;
 		_warpFrame = 0.0f;
 		_warpFadeOutFrames = delayedFadeOut ? DelayedWarpFadeFrames : WarpFadeFrames;
+		_directObjectFade = directObjectFade;
 		_nativeLinkFade = false;
 		_warpTickAccumulator = 0;
 		ClearRoomLoadColumnReveal();
@@ -1563,7 +1568,8 @@ public class RoomTransitionController : IDisposable
 		// while screenTransitionState1 reveals the new room's columns.
 		_roomArrivalGraphicsInitialization = !ExtendedSequenceActive &&
 			(_warpPhase == WarpPhase.RoomLoadColumnReveal || _warpPhase == WarpPhase.FadeIn &&
-				(_nativeLinkFade || _roomPackArrival is not null || _warpFadeOutFrames == DelayedWarpFadeFrames));
+				(_nativeLinkFade || _directObjectFade || _roomPackArrival is not null ||
+				 _warpFadeOutFrames == DelayedWarpFadeFrames));
 		_warpFrame = 0.0f;
 		ResetCamera();
 		// Ages cutscene03 clears wDontUpdateStatusBar after initializeRoom.

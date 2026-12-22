@@ -45,7 +45,8 @@ public sealed partial class ValidationRoot
                 string[] outgoingState = outgoing.Select(State).ToArray();
                 var outgoingSlots = slots.OccupiedSlots().ToArray();
                 _transitions.BeginValidationScroll(_player, route.Direction, route.Target);
-                StepGameplayUpdates(1, Vector2.Zero);
+                // Incoming uploads can suspend the initial enemy visit.
+                Application.StepLogicalUpdates(1, Vector2.Zero);
                 var incomingSlots = slots.OccupiedSlots().Where(pair => !outgoingSlots.Any(old => old.Entity==pair.Entity)).ToArray();
                 int[] expectedSlots = Enumerable.Range(0,16).Except(outgoingSlots.Select(pair=>pair.Index))
                     .Take(incomingSlots.Length).ToArray();
@@ -79,8 +80,7 @@ public sealed partial class ValidationRoot
                         FailIf(!outgoing.Select(State).SequenceEqual(outgoingState),
                             "Outgoing Fire Keese advanced while scrolling.");
                 }
-                if (batched) Step(total, CheckFrozen);
-                else for (int i = 0; i < total; i++) Step(1, CheckFrozen);
+                Application.StepLogicalUpdates(total, Vector2.Zero, batched: batched, afterUpdate: CheckFrozen);
                 FailIf(_transitions.ScrollActive || bats.Any(b => b.TransitionDrawOffset != Vector2.Zero),
                     "Fire Keese scroll did not finish with cleared presentation offsets.");
                 FailIf(outgoingSlots.Any(pair=>slots.IndexOf(pair.Entity)>=0 || slots.IsReserved(pair.Index)) ||

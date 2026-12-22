@@ -138,6 +138,68 @@ public sealed partial class ValidationRoot
             });
     }
 
+    private void ValidateSharedZolArrivalGraphics()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+        foreach (bool gelFirst in new[] { false, true })
+            WithGameplayCheckpoint(game, (root, batched) =>
+            {
+                var session = root._gameplaySession!;
+                var rooms = session.Rooms;
+                bool ages = game == OracleGame.Ages;
+                // imported red Zols in both rooms; stage the scripted fade independently of portal selection
+                int zolRoom = ages ? 0x25 : 0x15, gelRoom = ages ? zolRoom : 0x08;
+                var rom = new LinkCollisionRom(game: game);
+                rom.Call(0x433a, bank: 0x3f, accumulator: EnemyId.Zol);
+                byte header = rom[0xc200];
+                rom.Call(0x433a, bank: 0x3f, accumulator: EnemyId.Gel);
+                var definitions = EnemyDefinitionDatabase.For(rooms.AssetRoot);
+                FailIf(header == 0 || rom[0xc200] != header ||
+                    definitions.GraphicsHeader(EnemyId.Zol) != header || definitions.GraphicsHeader(EnemyId.Gel) != header,
+                    $"{game}: Gel and Zol must share the original ROM graphics header.");
+                var fixture = new ApplicationValidationFixture(root);
+                var player = root._scene.Player;
+                rooms.SaveData.SetGlobalFlag(GlobalFlag.IntroDone);
+                for (int visit = 0; visit < 2; visit++)
+                {
+                    bool gels = gelFirst && visit == 0;
+                    int target = gels ? gelRoom : zolRoom;
+                    IEnumerable<EnemyCharacter> Actors() => gels
+                        ? session.Entities.Entities<GelCharacter>() : session.Entities.Entities<ZolCharacter>();
+                    rooms.SaveData.SetGlobalFlag(ages ? AgesGlobalFlag.SuppressEraInfoOnce : 0x2f, true);
+                    session.Transitions.ApplyWarp(player,
+                        new Warp(rooms.ActiveGroup, rooms.CurrentRoom.Id, -1, 0, 0, 4, target, 0x58, 0,
+                            WarpDestinationTransition.Basic, DirectFadeOut: true));
+                    fixture.Step((int)RoomTransitionController.WarpFadeFrames, Vector2.Zero, batched: batched);
+                    if (ages && gels)
+                    {
+                        // Ages produces Gels as split children rather than using the unused placed-Gel data
+                        session.Entities.Clear();
+                        FailIf(!session.Entities.TryCreateEnemy(new GelSpawn(new(72, 72))),
+                            "Ages: could not stage a real split Gel at the first enemy visit.");
+                    }
+                    FailIf(rooms.ActiveGroup != 4 || rooms.CurrentRoom.Id != target || session.ObjectPassSuspended ||
+                        !Actors().Any(actor => actor.InitializationPending),
+                        $"{game}: the scripted load must return before any initial enemy dispatch.");
+                    fixture.Step(1, Vector2.Zero, batched: batched);
+                    FailIf(session.ObjectPassSuspended != (visit == 0),
+                        $"{game}: an ordinary scripted fade must wait for a cold header and reuse the graphics when warm.");
+                    if (visit == 0)
+                    {
+                        byte playtime = rooms.SaveData.ReadField("wPlaytimeCounter");
+                        var position = player.PrecisePosition;
+                        fixture.Step(1, Vector2.Zero, batched: batched);
+                        FailIf(session.ObjectPassSuspended || rooms.SaveData.ReadField("wPlaytimeCounter") != playtime ||
+                            player.PrecisePosition != position,
+                            $"{game}: the transfer resumes the original enemy pass, not another Link update.");
+                    }
+                    FailIf(!Actors().Any() || Actors().Any(actor => actor.InitializationPending),
+                        $"{game}: the destination enemies must finish their first visit.");
+                    fixture.Step(40, Vector2.Zero, batched: batched);
+                }
+            });
+    }
+
     private void ValidateSharedScrollTreasureGraphicsRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })

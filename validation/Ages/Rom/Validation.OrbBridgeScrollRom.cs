@@ -45,7 +45,7 @@ public partial class ValidationRoot
             int bridgeAddress = 0xd0c0+bridgeSlot*0x100;
             _runtimeState.SetWramByte(AgesGameContent.ToggleBlocksStateAddress,0x80); rom[0xcdd2] = 0x80;
             var sounds = _sound.AttachPlayRequestAudit(); int update = 0;
-            void Step(int count = 1) => StepGameplayUpdates(count,Vector2.Zero,batched:batch,afterUpdate:() => {
+            void Step(int count = 1) => Application.StepLogicalUpdates(count,Vector2.Zero,batched:batch,afterUpdate:() => {
                 rom.AdvanceParts(_entities.FrameCounter); rom.AdvanceInteractions(_entities.FrameCounter);
                 if (!_transitions.ScrollActive) { rom.ClearOutgoingInteractions(); rom.ClearOutgoingParts(); rom[0xcd00] = 4; }
                 var part = _entities.Entities<BridgeSpawnerRoomEntity>().SingleOrDefault();

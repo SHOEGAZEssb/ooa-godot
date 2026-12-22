@@ -36,7 +36,7 @@ public partial class ValidationRoot
             _transitions.BeginValidationScroll(_player,Vector2I.Right,target);
             rom.SetOutgoingInteractions(); rom[0xcd00] = 8; rom[0xcc30] = 0xa6;
             var sounds = _sound.AttachPlayRequestAudit(); int update = 0;
-            void Step(int count = 1) => StepGameplayUpdates(count,Vector2.Zero,batched:batch,afterUpdate:() => {
+            void Step(int count = 1) => Application.StepLogicalUpdates(count,Vector2.Zero,batched:batch,afterUpdate:() => {
                 rom.AdvanceInteractions(_entities.FrameCounter);
                 if (!_transitions.ScrollActive) rom.ClearOutgoingInteractions();
                 bool alive = rom[0xd240] != 0;

@@ -148,8 +148,8 @@ public sealed partial class ValidationRoot
             cube.CubeColor = destinationColor; rom[0xccad] = (byte)destinationColor;
             bool solved = destinationColor == 0x82 && !collectedDestination;
             // incoming parsing and Link scroll coordinates are excluded. The
-            // actual host loop still exercises this outgoing handler's lifetime.
-            void Step(int count = 1) => StepGameplayUpdates(count,Vector2.Zero,batched:batched,afterUpdate:() =>
+            // comparison still exercises each completed outgoing object visit.
+            void Step(int count = 1) => Application.StepLogicalUpdates(count,Vector2.Zero,batched:batched,afterUpdate:() =>
             {
                 rom.AdvanceEnemies(_entities.FrameCounter);
                 rom.AdvanceInteractions(_entities.FrameCounter);

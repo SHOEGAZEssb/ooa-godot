@@ -625,7 +625,9 @@ public sealed partial class ValidationRoot
                 var leaders = s.Entities.Entities<RollingSpikeCharacter>();
                 FailIf(leaders.Count != 2 || leaders.Any(a => a.Visible || !a.InitializationPending),
                     $"{route} must start with two hidden placements.");
-                app.Step(last + 4, Vector2.Zero, afterUpdate: () =>
+                // the incoming Zol may yield to VBlank. Enemies in the
+                // native fixture advance only when the logical visit completes.
+                app.StepLogicalUpdates(last + 4, Vector2.Zero, afterUpdate: () =>
                 {
                     if (++update == last + 1)
                     {

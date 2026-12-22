@@ -36,7 +36,9 @@ public partial class ValidationRoot
             rom.SetOutgoingInteractions(); rom[0xcd00] = 8; rom[0xcdd1] = 0;
             var sounds = _sound.AttachPlayRequestAudit();
             int frame = 0;
-            void Step(int count = 1) => StepGameplayUpdates(count,Vector2.Zero,batched:batch,afterUpdate:() => {
+            // The neighboring room may load cold object graphics; the
+            // native interaction reference steps logical visits, not VBlank.
+            void Step(int count = 1) => Application.StepLogicalUpdates(count,Vector2.Zero,batched:batch,afterUpdate:() => {
                 rom.AdvanceInteractions(_entities.FrameCounter);
                 if (!_transitions.ScrollActive) rom.ClearOutgoingInteractions();
                 bool alive = rom[0xd240] != 0;
