@@ -102,13 +102,14 @@ internal sealed partial class SeasonsMakuBubbleRoomEntity : DungeonInteractionVi
     public bool ApplyItemCollision(RoomEntityItemCollision item,Rect2 bounds,Vector2 origin,int damage,ICollection<RoomEntitySpawn> spawns)=>Hit((int)item,bounds);
     private bool Hit(int item,Rect2 bounds)
     {
-        if(State!=1 || Read(0x29)==0 || Read(0x26)==0)return false;
+        if(State!=1 || Read(0x29)==0)return false;
         var collisions=ObjectCollisionDatabase.For(AssetRoot);
         if(!collisions.EnemyEnabled(0x56,item))return false;
         int effect=collisions.Effect(Read(0x25),item);
         var center=new Vector2(Read(0x0d),Read(0x0b));
         var radius=new Vector2(Read(0x27),Read(0x26));
-        if(!bounds.Intersects(new(center-radius,radius*2)))return false;
+        // Zero radii describe a point; the sword's own radii still apply.
+        if(!RoomEntityManager.ObjectCollisionXYOverlaps(new(center-radius,radius*2),bounds))return false;
         if(effect==0)return true;
         // enemyCode56 treats any common status/damage reaction as state2.
         Write(0x29,0);return true;

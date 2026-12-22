@@ -54,6 +54,29 @@ public sealed partial class ValidationRoot
                 $"ROM height check Z=${firstZ:x2}/${secondZ:x2}.");
             cases++;
         }
+        // Zero radii on both axes still admit the other object's bounds.
+        // This is the geometry used by the small Maku bubble frame in Seasons.
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+        {
+            var pointRom = new ObjectCollisionRom(game);
+            int overlap = game == OracleGame.Ages ? ObjectCollisionRom.Overlap : 0x1d18;
+            Vector2 point = new(70, 44), radius = new(6, 9);
+            pointRom[0xd08b] = (byte)point.Y;
+            pointRom[0xd08d] = (byte)point.X;
+            pointRom[0xd626] = (byte)radius.Y;
+            pointRom[0xd627] = (byte)radius.X;
+            for (int y = -10; y <= 10; y++)
+            for (int x = -7; x <= 7; x++)
+            {
+                var center = point + new Vector2(x, y);
+                pointRom[0xd60b] = (byte)center.Y;
+                pointRom[0xd60d] = (byte)center.X;
+                FailIf(RoomEntityManager.ObjectCollisionXYOverlaps(new(point, Vector2.Zero),
+                    new(center - radius, radius * 2)) != pointRom.Call(overlap),
+                    $"{game}: a zero-radius target disagrees with ROM at delta ({x}, {y}).");
+                cases++;
+            }
+        }
         GD.Print($"Validated {cases} ROM object XY/Link-body/Z collision cases including fractional positions, byte wrapping and asymmetric edges.");
     }
 }
