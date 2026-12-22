@@ -176,7 +176,7 @@ public sealed partial class ValidationRoot
                 scroll[0xd441] != 0x6b || world.Entities<GroundTreasurePickup>().Any(),
                 "Seasons $1f -> $0f must reserve $d4 after the outgoing actors and defer $6b:$21.");
             int update = 0, last = s.Transitions.ScrollTotalFrames;
-            app.Step(last + 1, Vector2.Zero, batched: batched, afterUpdate: () =>
+            app.StepLogicalUpdates(last + 1, Vector2.Zero, batched: batched, afterUpdate: () =>
             {
                 scroll.AdvanceParts();
                 scroll.AdvanceInteractions(++update);

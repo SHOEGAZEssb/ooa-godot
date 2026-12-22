@@ -106,7 +106,7 @@ public partial class ValidationRoot
                         $"Incoming minecart shutters room${c.Destination:x2}: slot={_entities.InteractionSlot(doors[index])}/${slots[index]:x4}, packed=${doors[index].PackedPosition:x2}/${rom[slots[index]+0x3e]:x2}, counter={SomariaPrivate<int>(doors[index],"_counter")}/{rom[slots[index]+6]}, state={doors[index].State}/${rom[slots[index]+4]:x2}, sub=${rom[slots[index]+2]:x2}, XY={rom[slots[index]+0xd]},{rom[slots[index]+0xb]}.");
             }
             CompareDoorAllocations();
-            void Step(int count) => StepGameplayUpdates(count,Vector2.Zero,batched:batch,afterUpdate:()=> {
+            void Step(int count) => Application.StepLogicalUpdates(count,Vector2.Zero,batched:batch,afterUpdate:()=> {
                 bool frozen = scroll[0xcd04] != 2;
                 rom.UpdateGameplay(0,0,0xff,_saveData.ReadField("wPlaytimeCounter"),afterInteractions:()=> {
                     if (frozen)

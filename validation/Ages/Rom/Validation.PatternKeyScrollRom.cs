@@ -64,7 +64,7 @@ public sealed partial class ValidationRoot
             rom.CopyRoom(_currentRoom);
             var sounds = _sound.AttachPlayRequestAudit();
             bool createsKey = test.Sub != 0x10 && !collectedDestination;
-            void Step(int count = 1) => StepGameplayUpdates(count,Vector2.Zero,batched:batched,afterUpdate:() =>
+            void Step(int count = 1) => Application.StepLogicalUpdates(count,Vector2.Zero,batched:batched,afterUpdate:() =>
             {
                 rom.AdvanceInteractions(_entities.FrameCounter);
                 if (!_transitions.ScrollActive) { rom.ClearOutgoingInteractions(); rom[0xcd00] = 1; }

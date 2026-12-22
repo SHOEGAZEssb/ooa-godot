@@ -27,7 +27,7 @@ internal static class ValidationEntityUpdates
     {
         if (delta == 0)
         {
-            entities.UpdateObjects(0, player, timeWarpArrival, enemiesDisabled);
+            DispatchLogicalPass(0);
             return;
         }
         ComponentClock clock = Clocks.GetValue(entities, owner => new(owner));
@@ -36,7 +36,14 @@ internal static class ValidationEntityUpdates
             MainThreadClock.Advance(clock.Save, entities.RuntimeState);
             if (!specialObjectsUpdated) entities.UpdateSpecialObjectsBeforePlayer(player);
             updateLink?.Invoke();
-            entities.UpdateObjects(FixedUpdateClock.UpdateDelta, player, timeWarpArrival, enemiesDisabled);
+            DispatchLogicalPass(FixedUpdateClock.UpdateDelta);
         });
+
+        void DispatchLogicalPass(double elapsed)
+        {
+            // component checks measure game updates, not LCD paints.
+            using var pass = entities.RunObjectPass(elapsed, player, timeWarpArrival, enemiesDisabled);
+            while (pass.MoveNext()) { }
+        }
     }
 }

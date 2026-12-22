@@ -79,7 +79,7 @@ public sealed partial class ValidationRoot
                     FailIf(frame * 4 != nativePixels, $"ROM camera displacement differs on scroll update {update}: native={nativePixels}, runtime={frame * 4}.");
                 }
             }
-            StepGameplayUpdates(_transitions.ScrollTotalFrames, Vector2.Zero, batched: batched, afterUpdate: Compare);
+            Application.StepLogicalUpdates(_transitions.ScrollTotalFrames, Vector2.Zero, batched: batched, afterUpdate: Compare);
             FailIf(_transitions.ScrollActive || rom[0xcd04] != 2, "ROM/runtime scroll did not complete together.");
         }
         GD.Print("Validated executed-ROM scroll setup, motion, row cleanup and final handoff in all four directions for small/large rooms and individual/batched updates.");

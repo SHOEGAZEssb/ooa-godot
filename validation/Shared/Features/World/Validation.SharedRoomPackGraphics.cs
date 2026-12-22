@@ -137,4 +137,67 @@ public sealed partial class ValidationRoot
                 }
             });
     }
+
+    private void ValidateSharedScrollTreasureGraphicsRom()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, (root, _) =>
+            {
+                var session = root._gameplaySession!;
+                var rooms = session.Rooms;
+                var world = session.Entities;
+                var player = root._scene.Player;
+                bool ages = game == OracleGame.Ages;
+                int group = ages ? 1 : 0, room = ages ? 0x86 : 0xd8;
+                int cursor = ages ? 0xcc06 : 0xcc05;
+                byte expectedHeader = ages ? (byte)0x79 : (byte)0x5d;
+                var destination = rooms.GetRoom(group, room);
+                for (int visit = 0; visit < 2; visit++)
+                {
+                    bool warm = visit != 0;
+                    // both fixtures start with no outgoing dynamic slots.
+                    world.Clear();
+                    world.BeginScreenTransition(group, destination, Vector2.Right * destination.Width, player);
+                    rooms.RuntimeState.SetField("wScrollMode", 8);
+                    var native = new BraceletRom(destination, player.PrecisePosition, ObjectDirection.Right,
+                        session.Inventory.ActiveRing, game: game);
+                    native.LoadSave(rooms.SaveData);
+                    native.SetNativeByte(ages ? 0xcc2d : 0xcc49, (byte)group);
+                    native.SetNativeByte(ages ? 0xcc30 : 0xcc4c, (byte)room);
+                    native[0xcd00] = 8;
+                    native.ParseObjectAddress(NativeObjectStreamDatabase.For(rooms.AssetRoot).Root(group, room));
+
+                    // stage a cold cache or the same header already present but unleased.
+                    int headers = cursor + 2;
+                    for (int address = cursor; address < headers + 16; address++)
+                    {
+                        byte value = warm && address == headers + 14 ? expectedHeader : (byte)0;
+                        native.SetNativeByte(address, value);
+                        rooms.RuntimeState.SetWramByte(address, value);
+                    }
+                    native.AdvanceInteractions(world.FrameCounter);
+                    var transfers = new List<byte>();
+                    int updatesBefore = world.FrameCounter;
+                    using (var pass = world.RunObjectPass(FixedUpdateClock.UpdateDelta, player))
+                    {
+                        while (pass.MoveNext())
+                            transfers.Add(pass.Current);
+                    }
+
+                    bool Leased(Func<int, byte> read) => Enumerable.Range(0, 8).Any(slot =>
+                        read(headers + slot * 2) == expectedHeader && read(headers + slot * 2 + 1) == 1);
+                    bool nativeLeased = Leased(native.ReadNativeByte), cloneLeased = Leased(rooms.RuntimeState.ReadWramByte);
+                    var pickup = world.Entities<GroundTreasurePickup>().SingleOrDefault();
+                    FailIf(!nativeLeased || !cloneLeased ||
+                        transfers.Count(header => header == expectedHeader) != (warm ? 0 : 1) ||
+                        world.FrameCounter != updatesBefore || pickup?.State != PickupState.Spawning,
+                        $"{game}: {(warm ? "resident" : "cold")} scroll treasure header ${expectedHeader:x2}. " +
+                        $"Leased ROM/clone: {nativeLeased}/{cloneLeased}; clone transfers: " +
+                        $"{string.Join(",", transfers.Select(header => header.ToString("x2")))}; pickup: {pickup?.State}, " +
+                        $"game clock {world.FrameCounter}/{updatesBefore}.");
+                    world.FinishScreenTransition();
+                }
+            });
+    }
+
 }

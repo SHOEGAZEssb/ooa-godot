@@ -45,6 +45,36 @@ internal sealed class ApplicationValidationFixture(GameRoot root, Action? update
                 Advance(1.0 / 60.0, afterUpdate);
     }
 
+    /// <summary>Observe completed logical visits, not the intervening VBlanks.</summary>
+    internal void StepLogicalUpdates(int updates, Vector2 movement, string[]? held = null,
+        string[]? pressed = null, bool batched = false, Action? afterUpdate = null)
+    {
+        if (root._gameplaySession is not { ObjectPassSuspended: false } session)
+            throw new InvalidOperationException("The first logical visit must begin outside a continuation.");
+        Capture(held ?? [], pressed ?? [], movement);
+        int completed = 0, continuations = 0;
+        byte? continuationPlaytime = null;
+        void Observe()
+        {
+            byte playtime = session.Rooms.SaveData.ReadField("wPlaytimeCounter");
+            if (continuationPlaytime is byte expected && playtime != expected)
+                throw new InvalidOperationException("An object continuation advanced the logical game clock.");
+            if (session.ObjectPassSuspended)
+            {
+                if (++continuations > ObjectSlotPool.Capacity)
+                    throw new InvalidOperationException("The logical visit did not finish its continuations.");
+                continuationPlaytime = playtime;
+                return;
+            }
+            continuations = 0;
+            continuationPlaytime = null;
+            completed++;
+            afterUpdate?.Invoke();
+        }
+        if (batched && updates > 0) Advance(updates * FixedUpdateClock.UpdateDelta, Observe);
+        while (completed < updates) Advance(FixedUpdateClock.UpdateDelta, Observe);
+    }
+
     internal void ResetGameplay()
     {
         OracleSaveData save = OracleSaveData.CreateStandardGame(OracleGame.Ages);

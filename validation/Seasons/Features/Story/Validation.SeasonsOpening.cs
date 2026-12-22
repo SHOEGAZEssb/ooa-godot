@@ -493,10 +493,10 @@ public sealed partial class ValidationRoot
                 for (int update = 0; update < 4 && !session.Scrolling; update++) application.Step(1, Vector2.Up);
                 FailIf(!session.Scrolling || session.RoomId != 0xa6,
                     "Same-pack north exits must use ordinary vertical scrolling after the opening.");
-                application.Step(1, Vector2.Zero);
+                application.StepLogicalUpdates(1, Vector2.Zero);
                 int scrollingRng = session.Random.Calls;
                 bool scrollFinished = false;
-                application.Step(39, Vector2.Zero, batched: batched, afterUpdate: () =>
+                application.StepLogicalUpdates(39, Vector2.Zero, batched: batched, afterUpdate: () =>
                 {
                     if (scrollFinished) return;
                     FailIf(session.Random.Calls != scrollingRng, "Enemies in $0:a6 must stay frozen through scroll cleanup.");
@@ -504,8 +504,8 @@ public sealed partial class ValidationRoot
                 });
                 FailIf(!scrollFinished || session.Link.CutsceneControlled,
                     "The vertical scroll into $0:a6 must finish and release Link.");
-                application.Step(20, Vector2.Down, batched: batched);
-                application.Step(39, Vector2.Zero, batched: batched);
+                application.StepLogicalUpdates(20, Vector2.Down, batched: batched);
+                application.StepLogicalUpdates(39, Vector2.Zero, batched: batched);
                 FailIf(session.RoomId != 0xb6 || session.Scrolling,
                     "Same-pack scrolling must allow returning through the original exit.");
                 session.LoadRoom(0xa7, 0);

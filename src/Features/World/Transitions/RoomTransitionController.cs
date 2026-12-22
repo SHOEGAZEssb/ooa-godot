@@ -1370,7 +1370,6 @@ public class RoomTransitionController : IDisposable
 		// interactions such as INTERAC_SPLASH follow that same full-load
 		// boundary instead of surviving under the destination tilemap.
 		WarpDestinationLoading?.Invoke();
-		_entities.ObjectGraphics.ReleaseRoomArrival();
 		_player.ResetDeathAnimationForRoomLoad();
 		// loadingRoom and cutscene03 clear w1Link before applyWarpDest.
 		// cutscene05 retains the object across room-pack changes.

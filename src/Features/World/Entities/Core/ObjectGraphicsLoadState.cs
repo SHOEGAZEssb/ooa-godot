@@ -8,26 +8,37 @@ internal sealed class ObjectGraphicsLoadState(OracleRuntimeState memory)
     // include/wram.s: Seasons has one fewer preceding variable.
     private int Cursor => memory.Game == OracleGame.Ages ? 0xcc06 : 0xcc05;
     private int Headers => Cursor + 2;
-    private readonly HashSet<byte> _roomArrivalHeaders = [];
+    private readonly Dictionary<IRoomEntity,byte> _roomOwners = new(ReferenceEqualityComparer.Instance);
 
-    internal bool RequireForRoomArrival(byte header)
+    internal bool RequireForRoomObject(IRoomEntity owner, byte header)
     {
         bool queued = Require(header);
-        if (header != 0) _roomArrivalHeaders.Add(header);
+        if (header != 0) _roomOwners[owner] = header;
         return queued;
     }
 
-    internal void ReleaseRoomArrival()
+    internal void RefreshRoomOwners(IEnumerable<IRoomEntity> liveObjects)
     {
-        // Full reload deletes the tracked source interactions. Leave graphics
-        // resident so later requests can reuse them, but release their leases.
+        if (_roomOwners.Count == 0) return;
+        // refreshObjectGfx clears leases then marks the graphics of surviving
+        // objects. Retired objects leave their bytes resident for reuse.
+        var live = liveObjects.ToHashSet(ReferenceEqualityComparer.Instance);
+        var retired = _roomOwners.Keys.Where(owner => !live.Contains(owner) ||
+            owner is IRoomEntityLifetime { Finished: true }).ToArray();
+        if (retired.Length == 0) return;
+        var retiredHeaders = new HashSet<byte>();
+        foreach (var owner in retired)
+        {
+            retiredHeaders.Add(_roomOwners[owner]);
+            _roomOwners.Remove(owner);
+        }
+        retiredHeaders.ExceptWith(_roomOwners.Values);
         for (int slot = 0; slot < 8; slot++)
         {
             int address = Headers + slot * 2;
-            if (_roomArrivalHeaders.Contains(memory.ReadWramByte(address)))
+            if (retiredHeaders.Contains(memory.ReadWramByte(address)))
                 memory.SetWramByte(address + 1, 0);
         }
-        _roomArrivalHeaders.Clear();
     }
 
     internal bool Require(byte header)

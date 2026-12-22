@@ -3,25 +3,29 @@ namespace Oracles;
 
 internal sealed class GroundTreasureRoomEntity(
     GroundTreasurePickup treasure,
-    OracleRuntimeState memory, int treasureId, int treasureSubId, byte? zHigh,
+    OracleRuntimeState memory, TreasureObjectRecord item, byte? zHigh,
     Func<bool> collectionAllowed,
     Action<GroundTreasurePickup, Player> collected)
     : RoomEntityAdapter<GroundTreasurePickup>(
         treasure, treasure.SetTransitionDrawOffset, NativeObjectPool.Interaction),
         IFixedRoomEntity, IRoomEntityLifetime, INativeInteractionRoomEntity,
         IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
-        IScreenTransitionPreloadRoomEntity, IAlwaysUpdateDuringScreenTransitionRoomEntity
+        IScreenTransitionPreloadRoomEntity, IAlwaysUpdateDuringScreenTransitionRoomEntity, IRoomArrivalObjectGraphics
 {
     private int _address;
     private bool _retired;
     public bool Finished => _retired || Entity.Finished || _address!=0 && memory.ReadWramByte(_address)==0;
     public bool NativeInitializationPending => Entity.State==PickupState.Initializing;
+    // loadTreasureData.s overwrites Interaction.subid with the record's graphic before the header lookup.
+    public byte? PendingGraphicsHeader => NativeInitializationPending
+        ? InteractionGraphicsHeaders.For(OracleAssetPack.ForGame(memory.Game)).Get(InteractionId.Treasure, item.Graphic)
+        : null;
     public void BindNativeInteractionSlot(int slot)
     {
         _address=((0xd0+slot)<<8)|0x40;
         memory.SetWramByte(_address,1); memory.SetWramByte(_address+1,0x60);
-        memory.SetWramByte(_address+2,checked((byte)treasureId));
-        memory.SetWramByte(_address+3,checked((byte)treasureSubId));
+        memory.SetWramByte(_address+2,checked((byte)item.TreasureId));
+        memory.SetWramByte(_address+3,checked((byte)item.SubId));
         memory.SetWramByte(_address+0x0b,(byte)Entity.Record.Y); memory.SetWramByte(_address+0x0d,(byte)Entity.Record.X);
         // placed obj_DoubleValue writes XY only; objectCreateInteraction copies XYZ highs.
         if(zHigh is byte value) memory.SetWramByte(_address+0x0f,value);
@@ -29,7 +33,7 @@ internal sealed class GroundTreasureRoomEntity(
     }
     public void ReleaseNativeInteractionSlot()
     {
-        if(!_retired && _address!=0 && memory.ReadWramByte(_address+1)==0x60 && memory.ReadWramByte(_address+2)==treasureId)
+        if(!_retired && _address!=0 && memory.ReadWramByte(_address+1)==0x60 && memory.ReadWramByte(_address+2)==item.TreasureId)
             for(int offset=0;offset<64;offset++) memory.SetWramByte(_address+offset,0);
         _retired=true;
     }

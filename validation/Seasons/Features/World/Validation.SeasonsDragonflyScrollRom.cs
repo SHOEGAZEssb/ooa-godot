@@ -40,7 +40,7 @@ public sealed partial class ValidationRoot
                 rom.ParseObjectAddress(NativeObjectStreamDatabase.For(s.Rooms.AssetRoot).Root(0, destination));
                 int before = rom.RandomCalls, frame = 0;
                 Compare();
-                app.Step(s.Transitions.ScrollTotalFrames, Vector2.Zero, afterUpdate: () =>
+                app.StepLogicalUpdates(s.Transitions.ScrollTotalFrames, Vector2.Zero, afterUpdate: () =>
                 {
                     frame++;
                     rom.AdvanceEnemies(s.Entities.FrameCounter);

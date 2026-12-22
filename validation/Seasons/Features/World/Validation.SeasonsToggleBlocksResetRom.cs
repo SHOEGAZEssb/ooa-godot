@@ -59,7 +59,7 @@ public sealed partial class ValidationRoot
                 void Step(byte expected)
                 {
                     rom.AdvanceInteractions(s.FrameCounter);
-                    app.Step(1, Vector2.Zero);
+                    app.StepLogicalUpdates(1, Vector2.Zero);
                     byte actual = s.Memory.ReadField("wToggleBlocksState");
                     FailIf(rom[enabled] != 0 || slots.Resolve(slot) != null || actual != rom.ReadNativeByte(toggle) ||
                         actual != expected || s.Memory.ReadField("wSwitchState") != adjacent || rom.ReadNativeByte(switches) != adjacent,

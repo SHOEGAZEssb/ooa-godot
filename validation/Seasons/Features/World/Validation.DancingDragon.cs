@@ -575,7 +575,7 @@ public sealed partial class ValidationRoot
                         $"offsets {offsets}, Link {s.Link.Position}.");
                 }
                 Compare();
-                app.Step(s.Transitions.ScrollTotalFrames, Vector2.Zero, afterUpdate: () =>
+                app.StepLogicalUpdates(s.Transitions.ScrollTotalFrames, Vector2.Zero, afterUpdate: () =>
                 {
                     rom.Update();
                     update++;

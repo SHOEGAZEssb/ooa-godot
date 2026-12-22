@@ -139,7 +139,7 @@ public sealed partial class ValidationRoot
                 rom.BeginScroll();
                 rom.ParseObjectAddress(NativeObjectStreamDatabase.For(s.Rooms.AssetRoot).Root(group, south));
                 int update = 0;
-                app.Step(s.Transitions.ScrollTotalFrames, Vector2.Zero, batched: batched, afterUpdate: () =>
+                app.StepLogicalUpdates(s.Transitions.ScrollTotalFrames, Vector2.Zero, batched: batched, afterUpdate: () =>
                 {
                     update++;
                     rom.AdvanceInteractions(s.FrameCounter);

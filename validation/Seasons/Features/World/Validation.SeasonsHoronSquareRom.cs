@@ -84,7 +84,7 @@ public sealed partial class ValidationRoot
             void Step(int count = 1, bool pressA = false, bool frozen = false)
             {
                 string[] buttons = pressA ? ["attack"] : [];
-                app.Step(count, Vector2.Zero, buttons, buttons, batched, () =>
+                app.StepLogicalUpdates(count, Vector2.Zero, buttons, buttons, batched, () =>
                 {
                     if (frozen)
                     {

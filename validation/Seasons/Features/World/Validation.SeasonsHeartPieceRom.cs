@@ -44,7 +44,7 @@ public sealed partial class ValidationRoot
             scroll.SetNativeByte(0xcc4c, room);
             scroll[0xcd00] = 8;
             scroll.ParseObjectAddress(NativeObjectStreamDatabase.For(s.Rooms.AssetRoot).Root(0, room));
-            app.Step(s.Transitions.ScrollTotalFrames, Vector2.Zero, afterUpdate: () =>
+            app.StepLogicalUpdates(s.Transitions.ScrollTotalFrames, Vector2.Zero, afterUpdate: () =>
             {
                 scroll.AdvanceInteractions(s.FrameCounter);
                 var pickup = s.Entities.Entities<GroundTreasurePickup>().Single();

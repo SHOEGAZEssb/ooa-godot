@@ -836,6 +836,7 @@ public sealed partial class RoomEntityManager : IDisposable
 			InteractionSlots.RestoreOwner(slot.Entity, slot.Index);
 			AdoptRetainedEntity(slot.Entity);
 		}
+		ObjectGraphics.RefreshRoomOwners(_activeEntities.Concat(_outgoingEntities));
 		AddRoomEntities(group, room, placementContext);
 	}
 
@@ -913,6 +914,7 @@ public sealed partial class RoomEntityManager : IDisposable
 		_incomingTransitionDrawOffset = incomingOffset;
 		_screenTransitionFrameAccumulator = 0.0;
 		_roomForActiveEntities = room;
+		ObjectGraphics.RefreshRoomOwners(_activeEntities.Concat(_outgoingEntities));
 		AddRoomEntities(group, room, placementContext);
 		_scrollInitialized.Clear();
 		SetScreenTransitionOffsets(Vector2.Zero, incomingOffset);
@@ -951,6 +953,7 @@ public sealed partial class RoomEntityManager : IDisposable
 			AdoptRetainedEntity(entity);
 		}
 		ClearEntities(_outgoingEntities);
+		ObjectGraphics.RefreshRoomOwners(_activeEntities);
 		CompanionRuntimeState.ClearMarkedForRoomDeletion(_runtimeState);
 		foreach (IRoomEntity entity in _activeEntities)
 			entity.SetTransitionDrawOffset(Vector2.Zero);
@@ -1090,7 +1093,8 @@ public sealed partial class RoomEntityManager : IDisposable
 		// except interactions carrying the explicit always-update bit.
 		if (_screenTransitionActive)
 		{
-			UpdateAlwaysEntitiesDuringScreenTransition(delta, player);
+			foreach (byte header in UpdateAlwaysEntitiesDuringScreenTransition(delta, player))
+				yield return header;
 			yield break;
 		}
 
@@ -1317,7 +1321,7 @@ public sealed partial class RoomEntityManager : IDisposable
 				// Keep the live slot enumerator so earlier objects, Link and input do not repeat.
 				if (loadArrivalGraphics &&
 					entity is IRoomArrivalObjectGraphics graphics &&
-					graphics.PendingGraphicsHeader is { } header && ObjectGraphics.RequireForRoomArrival(header))
+					graphics.PendingGraphicsHeader is { } header && ObjectGraphics.RequireForRoomObject(entity, header))
 					yield return header;
 				if (entity is IFixedRoomEntity fixedEntity)
 				{
@@ -3203,6 +3207,12 @@ public sealed partial class RoomEntityManager : IDisposable
 	// updateAllObjects may run incoming state zero, even in an empty enemy pool.
 	internal void DispatchScrollingObjects(Player player)
 	{
+		// logical-pass fixtures do not drive VBlank presentation.
+		foreach (byte _ in RunScrollingObjectPass(player)) { }
+	}
+
+	private IEnumerable<byte> RunScrollingObjectPass(Player player)
+	{
 		var frame = new RoomEntityFrame(player, _enemyFrameCounter, false, null);
 		for (int phase = 0; phase < 3; phase++)
 		{
@@ -3215,8 +3225,13 @@ public sealed partial class RoomEntityManager : IDisposable
 			{
 				// Effects with only an always-update handler own their first visit too.
 				// A separate initializer consumes the visit, including failed allocations.
-				if (!IsOutgoingEntity(entity) && _scrollInitialized.Add(entity) &&
-					PrepareIncomingEntityForScreenTransition(entity, player)) continue;
+				if (!IsOutgoingEntity(entity) && _scrollInitialized.Add(entity))
+				{
+					if (entity is IRoomArrivalObjectGraphics graphics && graphics.PendingGraphicsHeader is { } header &&
+						ObjectGraphics.RequireForRoomObject(entity, header))
+						yield return header;
+					if (PrepareIncomingEntityForScreenTransition(entity, player)) continue;
+				}
 				if (entity is IAlwaysUpdateDuringScreenTransitionRoomEntity always)
 					always.UpdateDuringScreenTransition(frame);
 				else if (entity is INativeInteractionRoomEntity { NativeInitializationPending: true } &&
@@ -3602,7 +3617,7 @@ public sealed partial class RoomEntityManager : IDisposable
 		}
 	}
 
-	private void UpdateAlwaysEntitiesDuringScreenTransition(double delta, Player player)
+	private IEnumerable<byte> UpdateAlwaysEntitiesDuringScreenTransition(double delta, Player player)
 	{
 		_screenTransitionFrameAccumulator += delta * FixedUpdateClock.UpdatesPerSecond;
 		while (_screenTransitionFrameAccumulator >= 1.0)
@@ -3621,7 +3636,8 @@ public sealed partial class RoomEntityManager : IDisposable
 					!_specialObjectsUpdatedBeforePlayer.Contains(entity))
 					AdvanceNativeSpecialObject(entity, frame);
 			UpdateNativeItemsDuringScroll(frame);
-			DispatchScrollingObjects(player);
+			foreach (byte header in RunScrollingObjectPass(player))
+				yield return header;
 			RemoveFinishedScreenTransitionEntities(_outgoingEntities);
 			RemoveFinishedScreenTransitionEntities(_activeEntities);
 			_specialObjectsUpdatedBeforePlayer.Clear();

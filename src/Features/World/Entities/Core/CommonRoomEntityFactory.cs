@@ -481,7 +481,7 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
         treasure.Initialize(owner.RuntimeState, AssetRoot,spawn.Record,owner.OnSoundRequested,owner.ToScreen,room,owner.TryCreatePuzzlePuff);
         if(hideUntilFirstUpdate)treasure.Visible=false;
         var item = TreasureDatabase.For(AssetRoot).GetObject(spawn.Record.TreasureObject);
-        return new GroundTreasureRoomEntity(treasure, owner.RuntimeState, item.TreasureId, item.SubId,
+        return new GroundTreasureRoomEntity(treasure, owner.RuntimeState, item,
             spawn.ZHigh, owner.CanCollectGroundTreasure, owner.OnGroundTreasureCollected);
     }
 

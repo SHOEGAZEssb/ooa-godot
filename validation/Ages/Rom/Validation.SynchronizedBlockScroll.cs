@@ -49,7 +49,7 @@ public sealed partial class ValidationRoot
             // execute original scroll control and outgoing interaction dispatch.
             // Incoming allocation, enemy/PART AI, preload RNG and pixels have
             // separate comparisons and are excluded from this fixture.
-            void Step(int count = 1) => StepGameplayUpdates(count,Vector2.Zero,batched:batch,afterUpdate:() => {
+            void Step(int count = 1) => Application.StepLogicalUpdates(count,Vector2.Zero,batched:batch,afterUpdate:() => {
                 bool scrolling = scroll[0xcd04] != 2;
                 if (scrolling)
                 {

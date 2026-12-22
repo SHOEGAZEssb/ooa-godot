@@ -70,7 +70,7 @@ public partial class ValidationRoot
             // outgoing script, physical puffs and scroll execute native code.
             var sounds = _sound.AttachPlayRequestAudit();
             int priorSounds = rom.Sounds.Count;
-            void Step(int count = 1) => StepGameplayUpdates(count,Vector2.Zero,batched:batch,afterUpdate:() => {
+            void Step(int count = 1) => Application.StepLogicalUpdates(count,Vector2.Zero,batched:batch,afterUpdate:() => {
                 bool frozen = scroll[0xcd04] != 2;
                 if (frozen)
                 {

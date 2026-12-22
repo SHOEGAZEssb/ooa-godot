@@ -84,7 +84,7 @@ public sealed partial class ValidationRoot
                         const int scrollTimeout = 160;
                         rom.SetNativeByte(scrollMode, scrolling);
                         while (s.Transitions.ScrollActive && update < scrollTimeout)
-                            app.Step(1, Vector2.Zero, batched: batched, afterUpdate: Step);
+                            app.StepLogicalUpdates(1, Vector2.Zero, batched: batched, afterUpdate: Step);
                         FailIf(s.Transitions.ScrollActive, $"{scenario} scroll did not finish.");
                         rom.SetNativeByte(scrollMode, normal);
                         app.Step(2, Vector2.Zero, batched: batched, afterUpdate: Step);

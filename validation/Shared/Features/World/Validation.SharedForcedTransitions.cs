@@ -173,7 +173,7 @@ public sealed partial class ValidationRoot
                     var scroll = new ScrollRom(false,direction,(int)(expected.X * 256),(int)(expected.Y * 256),unique,sourceUnique,game);
                     int incoming = 0, updates = 0, speedZ = player.TopDownAirSpeedZ;
                     entities.AddEntity(new ItemPhaseValidationEntity(() => incoming++));
-                    app.Step(transitions.ScrollTotalFrames,Vector2.Zero,batched:batched,afterUpdate:() =>
+                    app.StepLogicalUpdates(transitions.ScrollTotalFrames,Vector2.Zero,batched:batched,afterUpdate:() =>
                     {
                         scroll.Update(); updates++;
                         Vector2 actual = new(((int)(player.PrecisePosition.X * 256) & 0xffff) / 256f,
