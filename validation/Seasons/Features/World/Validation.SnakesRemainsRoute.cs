@@ -227,7 +227,9 @@ public sealed partial class ValidationRoot
             app.Step(85, Vector2.Right);
             MoveTo(216, 40);
             Cross(Vector2.Right, 4, 0x31);
-            MoveTo(72, 88);
+            // clear the flying enemies before approaching the chest.
+            Fight<KeeseCharacter>();
+            MoveThroughTrapRoom(72, 88);
             Chest(0x44);
             FailIf(session.Inventory.GetDungeonSmallKeys(2) != 1, "The trap-room chest must supply the second key.");
         }
@@ -236,9 +238,8 @@ public sealed partial class ValidationRoot
         {
             // Take the wider passage south of the chest instead of backtracking
             // through the upper lane alongside the wall-following blade traps.
-            MoveTo(72, 120);
-            MoveTo(200, 120);
-            MoveTo(200, 152);
+            MoveThroughTrapRoom(72, 104);
+            MoveThroughTrapRoom(200, 152);
             Cross(Vector2.Down, 4, 0x37);
             RecoverWithHeartRing(new(168, 24), new(184, 24));
             MoveTo(104, 24);
@@ -298,13 +299,16 @@ public sealed partial class ValidationRoot
             MoveTo(104, 64);
             PushRoller(Vector2.Left, 0, 64);
             MoveTo(88, 24);
+            // Recover on the same cleared north passage before the next
+            // trap crossing and the room of Ropes.
+            RecoverWithHeartRing(new(168, 24), new(184, 24));
             MoveTo(200, 24);
             Cross(Vector2.Up, 4, 0x31);
         }
 
         internal void CrossSideviewAndRollers()
         {
-            MoveTo(216, 104);
+            MoveThroughTrapRoom(216, 104);
             Cross(Vector2.Right, 4, 0x32);
             EquipB(TreasureId.Bombs);
             MoveTo(104, 88);
@@ -343,13 +347,14 @@ public sealed partial class ValidationRoot
             PushRoller(Vector2.Right, 1, 184);
             WalkUntil(Vector2.Up, () => Link.Y <= 74, "safe floor north of the second roller");
             MoveTo(184, 56);
-            MoveTo(200, 56);
-            app.Step(12, Vector2.Right);
-            app.Step(1, Vector2.Zero, ["item"], ["item"]);
-            app.Step(14, Vector2.Left, ["item"]);
-            app.Step(20, Vector2.Zero);
-            app.Step(1, Vector2.Left, ["item"], ["item"]);
-            app.Step(24, Vector2.Zero);
+            // a flying enemy can interrupt a lift. Retry the ordinary
+            // bracelet action until the real passage collision is clear.
+            for (int attempt = 0; attempt < 8 && session.Collision.Collides(new(216, 56)); attempt++)
+            {
+                MoveTo(200, 56);
+                LiftPot(Vector2.Right);
+            }
+            FailIf(session.Collision.Collides(new(216, 56)), $"The eastern pot must be removed: {Location}.");
             MoveTo(216, 56);
             MoveTo(216, 152);
             MoveTo(200, 152);
@@ -778,6 +783,7 @@ public sealed partial class ValidationRoot
             Vector2I waypoint = default;
             for (int attempt = 0; attempt < 120; attempt++)
             {
+                FailIf(session.Link.IsDying, $"Link died while approaching {goal}: {Location}.");
                 if (enteringWarp && session.Transitions.IsTransitioning) return;
                 if (Link.DistanceTo(goal) <= 2 || stop?.Invoke() == true) return;
                 waypoint = NextWaypoint(point => point == goal, avoidEnemies: true);
@@ -787,8 +793,43 @@ public sealed partial class ValidationRoot
             throw new InvalidOperationException($"Could not walk to {goal} via {waypoint}: {Location}. Room/health history {string.Join(", ", _entries)}.");
         }
 
+        // A circulating blade trap can cross a previously safe waypoint
+        // during a multi-update input burst. Replan each update, and wait
+        // or retreat instead of discarding the hazard constraint.
+        private void MoveThroughTrapRoom(int x, int y)
+        {
+            var goal = new Vector2I(x, y);
+            const int clearance = 28;
+            for (int tick = 0; tick < 2400; tick++)
+            {
+                FailIf(session.Link.IsDying, $"Link died while navigating traps toward {goal}: {Location}.");
+                if (Link.DistanceTo(goal) <= 2) return;
+                var waypoint = NextWaypoint(point => point == goal, avoidEnemies: true, allowNoPath: true,
+                    avoidUnsafeFallback: true, enemyClearance: clearance);
+                if (waypoint != NoWaypoint)
+                {
+                    app.Step(1, WaypointDirection(waypoint - Link));
+                    continue;
+                }
+
+                var traps = session.Entities.Entities<GiantBladeTrapCharacter>()
+                    .Where(actor => actor.CollisionEnabled).Select(actor => actor.Position).ToArray();
+                float Distance(Vector2 point) => traps.Length == 0 ? float.PositiveInfinity :
+                    traps.Min(trap => trap.DistanceSquaredTo(point));
+                float here = Distance(Link);
+                var escape = Directions.Select(direction => (Direction: direction, Point: Link + (Vector2)direction * 8))
+                    .Where(candidate => !session.Collision.Collides(candidate.Point) &&
+                        session.Room.GetTerrainInfo(candidate.Point).Hazard == HazardType.None &&
+                        Distance(candidate.Point) > here)
+                    .OrderByDescending(candidate => Distance(candidate.Point))
+                    .FirstOrDefault();
+                app.Step(1, here < clearance * clearance ? (Vector2)escape.Direction : Vector2.Zero);
+            }
+            throw new InvalidOperationException($"Could not navigate the moving traps toward {goal}: {Location}.");
+        }
+
         private Vector2I NextWaypoint(Func<Vector2I, bool> destination, bool avoidEnemies = false, Vector2I? fallback = null,
-            bool avoidSpikes = false, bool allowNoPath = false)
+            bool avoidSpikes = false, bool allowNoPath = false, bool avoidUnsafeFallback = false, int enemyClearance = 20)
         {
             var enemies = avoidEnemies ? session.Entities.Entities<EnemyCharacter>()
                 .Where(e => e.CollisionEnabled && !e.IsDead).Select(e => e.Position).ToArray() : [];
@@ -816,13 +857,13 @@ public sealed partial class ValidationRoot
                     if (next.X < 8 || next.Y < 8 || next.X > session.Room.Width - 8 || next.Y > session.Room.Height - 8 ||
                         parents.ContainsKey(next) || session.Collision.Collides(next) || session.Collision.Collides(point + direction * 4) ||
                         session.Room.GetTerrainInfo(next).Hazard != HazardType.None || avoidSpikes && session.Room.GetMetatile(next) == 0x60 ||
-                        enemies.Any(enemy => enemy.DistanceSquaredTo(next) < 400 &&
+                        enemies.Any(enemy => enemy.DistanceSquaredTo(next) < enemyClearance * enemyClearance &&
                             enemy.DistanceSquaredTo(next) < enemy.DistanceSquaredTo(point))) continue;
                     parents.Add(next, point);
                     queue.Enqueue(next);
                 }
             }
-            if (avoidEnemies) return NextWaypoint(destination, fallback: fallback, avoidSpikes: avoidSpikes, allowNoPath: allowNoPath);
+            if (avoidEnemies && !avoidUnsafeFallback) return NextWaypoint(destination, fallback: fallback, avoidSpikes: avoidSpikes, allowNoPath: allowNoPath);
             if (fallback is { } alternative) return NextWaypoint(point => point == alternative, allowNoPath: allowNoPath);
             if (allowNoPath) return NoWaypoint;
             throw new InvalidOperationException($"No walkable path from {Location}. Reachable row endpoints: {string.Join(", ", parents.Keys.GroupBy(p => p.Y).OrderBy(row => row.Key).Select(row => $"{row.Key}={row.Min(p => p.X)}..{row.Max(p => p.X)}"))}.");

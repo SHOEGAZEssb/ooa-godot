@@ -43,7 +43,7 @@ internal sealed class EnemyCombatComponent(
 
     public bool Finished => isDead();
     public bool Intersects(Rect2 hitbox) =>
-        !isDead() && hitbox.Intersects(collisionBounds());
+        !isDead() && RoomEntityManager.ObjectCollisionXYOverlaps(collisionBounds(), hitbox);
 
     public void HandleLinkContact(Player player) => handleLinkContact(player);
 

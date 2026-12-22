@@ -113,6 +113,31 @@ public sealed partial class ValidationRoot
                     $"{game}: a zero-radius target disagrees with ROM at delta ({x}, {y}).");
                 cases++;
             }
+            // Normal enemy melee scans use the same integer, asymmetric hitbox
+            // comparison as the object collision routine, including spin attacks.
+            Vector2 enemyCenter = new(104.5f, 104.5f);
+            Vector2 enemyRadius = new(6, 6), swordRadius = new(9, 9);
+            Rect2 enemyBounds = new(enemyCenter - enemyRadius, enemyRadius * 2);
+            var combat = new EnemyCombatComponent(() => false, () => enemyBounds,
+                (_, _) => true, _ => false, _ => { }, () => null);
+            pointRom[0xd08b] = pointRom[0xd08d] = 104;
+            pointRom[0xd0a6] = pointRom[0xd0a7] = 6;
+            pointRom[0xd626] = pointRom[0xd627] = 9;
+            foreach (int axis in new[] { 0, 1 })
+            foreach (int delta in new[] { -16, -15, -14, 14, 15, 16 })
+            foreach (float fractional in new[] { 0f, .25f, .75f })
+            {
+                Vector2 swordCenter = new(104 + fractional, 104 + fractional);
+                swordCenter[axis] += delta;
+                pointRom[0xd60b] = (byte)swordCenter.Y;
+                pointRom[0xd60d] = (byte)swordCenter.X;
+                Rect2 swordBounds = new(swordCenter - swordRadius, swordRadius * 2);
+                bool expected = pointRom.Call(overlap);
+                FailIf(combat.ApplySwordHit(swordBounds, swordCenter, 2, EnemyKnockbackStrength.Low,
+                    new List<RoomEntitySpawn>(), true) != expected,
+                    $"{game}: shared enemy melee collision differs at axis {axis}, delta {delta}, fraction {fractional}.");
+                cases++;
+            }
         }
         GD.Print($"Validated {cases} ROM object XY/Link-body/Z collision cases including fractional positions, byte wrapping and asymmetric edges.");
     }
