@@ -34,13 +34,13 @@ public partial class Player
     // w1Link.animMode == LINK_ANIM_MODE_WALK
     private bool NativeWalkMode => _inventory.RuntimeState.ReadWramByte(0xd030) == 0x10;
 
-    private void AdvanceGroundWalkAnimation(Vector2 input)
+    private void AdvanceGroundWalkAnimation(Vector2 input, bool movementLocked = false)
     {
-        // linkUpdateMovement receives c=$01 while the sword immobilizes Link:
-        // with a valid direction it advances Link's walk cursor but not his feet.
-        // the parent item still independently selects the displayed sword pose.
-        bool swordLocksTranslation = IsAttacking && !SwordAllowsMovement;
-        if (_walking || swordLocksTranslation && !NativeMovementSuppressed && AngleForVector(input) < 0x80)
+        // linkUpdateMovement receives c=$01 when an item locks translation.
+        // Held direction still advances the underlying WALK cursor; the
+        // parent independently publishes the visible action pose.
+        bool itemLocksTranslation = movementLocked || (IsAttacking && !SwordAllowsMovement);
+        if (_walking || (itemLocksTranslation && !NativeMovementSuppressed && AngleForVector(input) < 0x80))
             AdvanceLinkWalkAnimation();
         else
             ResetLinkWalkAnimation();

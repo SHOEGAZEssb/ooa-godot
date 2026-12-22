@@ -126,4 +126,67 @@ public sealed partial class ValidationRoot
                 $"{game}: {boundary} did not consume the published native style in the actual body texture/region.");
         }
     }
+    private void ValidateSharedBombLiftWalkingRom()
+    {
+        foreach (OracleGame game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, CheckBombLiftWalkingRom);
+    }
+
+    private static void CheckBombLiftWalkingRom(FrontendValidationRoot root, bool batched)
+    {
+        var rooms = root._gameplaySession!.Rooms;
+        var entities = root._gameplaySession.Entities;
+        var player = root._scene.Player;
+        var memory = rooms.RuntimeState;
+        var inventory = player.Inventory;
+        var app = new ApplicationValidationFixture(root);
+        entities.Clear();
+        var dry = FindDryItemDropApproach(player);
+        FailIf(dry is null, $"{memory.Game}: Bomb lift requires dry native floor.");
+        inventory.GiveTreasure(TreasureId.Bombs, 0x10);
+        inventory.EquipA(TreasureId.Bombs);
+        inventory.EquipB(0);
+        player.WarpTo(dry!.Value);
+        player.Face(Vector2I.Right);
+        app.Step(1, Vector2.Zero, batched: batched);
+        var rom = new BraceletRom(rooms.CurrentRoom, player.PrecisePosition, 1, inventory.ActiveRing, game: memory.Game);
+        rom.LoadSave(rooms.SaveData);
+        rom.InitializeWalkingAnimation();
+        rom[0xd004] = 0;
+        rom[0xd009] = 0xff;
+        rom.SetNativeByte(memory.FieldAddress("wActiveGroup"), (byte)rooms.ActiveGroup);
+        rom.SetNativeByte(memory.FieldAddress("wActiveRoom"), (byte)rooms.CurrentRoom.Id);
+        rom.UpdateLinkItems(entities.FrameCounter, 0);
+
+        int liftVisits = 0, update = 0;
+        bool resumed = false;
+        Step(4, Vector2.Right);
+        Step(1, Vector2.Right, press: true);
+        Step(5, Vector2.Right);
+        Step(2, Vector2.Zero); // idle input must still select the standing cursor while lifting.
+        Step(8, Vector2.Right);
+        FailIf(liftVisits < 10 || !resumed,
+            $"{memory.Game}: expected native lock and same-visit release, observed {liftVisits} lift visits, resumed={resumed}.");
+
+        void Step(int count, Vector2 movement, bool press = false)
+        {
+            app.Step(count, movement, held: press ? ["attack"] : [], pressed: press ? ["attack"] : [],
+                batched: batched, afterUpdate: () =>
+                {
+                    rom.UpdateLinkItems(entities.FrameCounter, (movement == Vector2.Right ? 0x10 : 0) | (press ? 1 : 0));
+                    update++;
+                    bool lifting = rom[0xd201] == ItemId.Bomb && rom[0xd204] == 2;
+                    if (lifting) liftVisits++;
+                    resumed |= rom[0xd201] == ItemId.Bomb && rom[0xd204] == 3 && rom[0xd010] != 0;
+                    var expectedXY = new Vector2(rom.Word(0xd00c) / 256f, rom.Word(0xd00a) / 256f);
+                    FailIf(player.PrecisePosition != expectedXY ||
+                        memory.ReadWramByte(0xd030) != rom[0xd030] ||
+                        player.LinkAnimationCounter != rom[0xd020] ||
+                        memory.ReadWramByte(0xd031) != rom[0xd031],
+                        $"{memory.Game}, batch={batched}, Bomb lift update {update}: " +
+                        $"XY {player.PrecisePosition}/{expectedXY}, underlying WALK counter " +
+                        $"{player.LinkAnimationCounter}/{rom[0xd020]}, graphic {memory.ReadWramByte(0xd031):x2}/{rom[0xd031]:x2}.");
+                });
+        }
+    }
 }

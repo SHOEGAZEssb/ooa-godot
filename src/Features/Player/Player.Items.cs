@@ -171,12 +171,17 @@ public partial class Player
 			QueueRedraw();
 		}
 		UpdateShieldState(Input.IsActionPressed("attack"), Input.IsActionPressed("item"));
-		// linkUpdateMovement still calls animateLinkStanding when a
-		// grounded parent disables displacement. This can publish the
-		// Pegasus pulse even while Bomb/Bracelet owns the action pose.
 		if (immobilized && _world.PlayingInstrument == 0 && !_topDownAirborne && !_world.SideScrolling &&
 			!_world.RidingObject && !_world.DialogueOpen)
-			ResetLinkWalkAnimation();
+		{
+			// the shared lift/throw parent holds Link's coordinates, not his
+			// underlying walk cursor. Other early item returns retain their
+			// own animation policy.
+			if (_world.BombParentActive || _world.BraceletParentActive)
+				AdvanceGroundWalkAnimation(input, movementLocked: true);
+			else
+				ResetLinkWalkAnimation();
+		}
 		return immobilized;
 	}
 
