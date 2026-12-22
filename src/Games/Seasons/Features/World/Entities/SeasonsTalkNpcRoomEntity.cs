@@ -45,6 +45,14 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
         if (!NativeTalk) return false;
         WriteByte(0x71, 1); target.Begin(); return true;
     }
+    private void SetHighTextIndex(int page)
+    {
+        // interactionSetHighTextIndex stores the page in both textID+1 and useTextID.
+        const int useTextId = 0x70, textPage = 0x73, lowIndex = 0x80;
+        WriteByte(textPage, page);
+        WriteByte(useTextId, lowIndex | page);
+    }
+
     protected override bool InitializeNpc(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
     {
         var selected = _data.Select(Entity.Record, _session.Save, _session.Memory);
@@ -60,18 +68,17 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
         }
         if (id == SeasonsInteractionId.Goron)
         {
-            const int subId = 0x42, mode = 0x43, useTextId = 0x70, textPage = 0x73, goronPage = 0x37, lowIndex = 0x80;
+            const int subId = 0x42, mode = 0x43, goronPage = 0x37;
             WriteByte(subId, SeasonsTalkNpcDatabase.GoronVariant(_source.SubId));
             WriteByte(mode, _source.SubId >> 4);
-            WriteByte(textPage, goronPage);
-            WriteByte(useTextId, lowIndex | goronPage);
+            SetHighTextIndex(goronPage);
         }
         if(id is 0x8a or 0x8b or 0x8d)WriteByte(0x49,4);
         if (id == SeasonsInteractionId.OldManWithRupees)
         {
             // oldManWithRupees.s initializes the text page and overrides the placement.
-            const int textPage = 0x73, yHigh = 0x4b, xHigh = 0x4d;
-            WriteByte(textPage, 0x1f);
+            const int oldManPage = 0x1f, yHigh = 0x4b, xHigh = 0x4d;
+            SetHighTextIndex(oldManPage);
             WriteByte(yHigh, 0x38);
             WriteByte(xHigh, 0x80);
         }

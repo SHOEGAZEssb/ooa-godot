@@ -69,6 +69,7 @@ internal sealed class SeasonsTalkNpcDatabase
     internal static bool Supports(int id, int subid) => id switch
     {
         SeasonsInteractionId.MayorsHouseNpc => subid is 0 or 3,
+        SeasonsInteractionId.OldManWithRupees => subid is >= 0 and <= 7,
         0x2d or 0x37 or 0x3c or 0x3d or 0x36 or 0x38 or 0x39 or 0x80 or 0x8a or 0x8b or 0x42 or 0xc2 => true,
         0x33 => (subid & 0x7f) is 0 or 3,
         SeasonsInteractionId.Subrosian => subid is 0 or >= 2 and <= 0x0f or >= 0x14 and <= 0x24,

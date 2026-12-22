@@ -13,8 +13,8 @@
 
 | Inventory | R | P | M | D | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Interaction IDs `$00-$e7` | 79 | 77 | 69 | 7 | 232 |
-| Expanded placed interaction contexts | 583 | 4 | 448 | 0 | 1035 |
+| Interaction IDs `$00-$e7` | 80 | 76 | 69 | 7 | 232 |
+| Expanded placed interaction contexts | 587 | 4 | 444 | 0 | 1035 |
 
 | Source placement inventory | Count |
 | --- | ---: |
@@ -184,7 +184,7 @@
 | `$96` | [moblin](../../external/oracles-disasm/object_code/seasons/interactions/moblin.s) | — | `$00` | — | 10 | P | House `$00-$03`, rescue `$05-$06` and masked Moblin handoff |
 | `$97` | [97](../../external/oracles-disasm/object_code/seasons/interactions/97.s) | — | — | — | 1 | R | Great Moblin’s bomb and worker handoff |
 | `$98` | [woodenTunnel](../../external/oracles-disasm/object_code/common/interactions/woodenTunnel.s) | `$00-$03` | — | — | 0 | R | Four orientations and conditional tunnel collision |
-| `$99` | [oldManWithRupees](../../external/oracles-disasm/object_code/seasons/interactions/oldManWithRupees.s) | `$00-$07` | — | — | 0 | P | Rupee gifts `$02`, `$04` at `$5:03`, `$5:05`, door repair payments `$05-$07` at `$5:06-$5:08` |
+| `$99` | [oldManWithRupees](../../external/oracles-disasm/object_code/seasons/interactions/oldManWithRupees.s) | `$00-$07` | — | — | 0 | R | Rupee gifts at `$1:9a` and `$5:01-$5:05`, door repair payments at `$5:06-$5:08` |
 | `$9a` | [9a](../../external/oracles-disasm/object_code/seasons/interactions/9a.s) | `$02` | — | — | 2 | R | House explosions, debris, escape and trap |
 | `$9b` | [9b](../../external/oracles-disasm/object_code/seasons/interactions/9b.s) | — | `$00` | — | 0 | R | Interior explosion and trap warp |
 | `$9c` | [springBloomFlower](../../external/oracles-disasm/object_code/seasons/interactions/springBloomFlower.s) | `$00` | `$00` | — | 0 | R | Spring-only boy and Link launch sequences |
@@ -495,7 +495,7 @@
 | `1:97` | [M] `$34:$00/v$00` subrosianSmiths<br>[M] `$34:$01/v$00` subrosianSmiths<br>[M] `$a4:$00/v$00` subrosianSmithy |
 | `1:98` | [M] `$7f:$00/v$00` essence |
 | `1:99` | [R] `$57:$00/v$00` ingo<br>[R] `$4c:$09/v$00` miscStatusObjects |
-| `1:9a` | [M] `$99:$00/v$00` oldManWithRupees |
+| `1:9a` | [R] `$99:$00/v$00` oldManWithRupees |
 | `1:9c` | [M] `$43:$80/v$00` syrup<br>[M] `$49:$80/v$00` syrupCucco |
 | `1:9d` | [R] `$8a:$00/v$00` sunkenCityNpcs<br>[R] `$8a:$02/v$00` sunkenCityNpcs<br>[R] `$8a:$03/v$00` sunkenCityNpcs |
 | `1:9e` | [R] `$30:$02/v$00` subrosian<br>[R] `$30:$03/v$00` subrosian |
@@ -667,10 +667,10 @@
 | `4:f8` | [M] `$5b:$80/v$00` lostWoodsDekuScrub |
 | `4:fa` | [M] `$90:$04/v$00` jewelHelper |
 | `4:fb` | [M] `$90:$05/v$00` jewelHelper |
-| `5:01` | [M] `$99:$00/v$00` oldManWithRupees |
-| `5:02` | [M] `$99:$01/v$00` oldManWithRupees |
+| `5:01` | [R] `$99:$00/v$00` oldManWithRupees |
+| `5:02` | [R] `$99:$01/v$00` oldManWithRupees |
 | `5:03` | [R] `$99:$02/v$00` oldManWithRupees |
-| `5:04` | [M] `$99:$03/v$00` oldManWithRupees |
+| `5:04` | [R] `$99:$03/v$00` oldManWithRupees |
 | `5:05` | [R] `$99:$04/v$00` oldManWithRupees |
 | `5:06` | [R] `$99:$05/v$00` oldManWithRupees |
 | `5:07` | [R] `$99:$06/v$00` oldManWithRupees |
@@ -838,6 +838,7 @@
 
 | Scope | Verification status |
 | --- | --- |
+| Rupee old man `$99` | `ValidateSeasonsOldManPlacementRom` stages entry to `$5:01` and `$1:9a`, an empty wallet and textbox closure. It compares both object streams, the position override, sprite pixels, the 300-rupee gift, HUD, sound requests, flag `$40` and control release against Seasons. `ValidateSeasonsOldManPaymentRom` stages exterior approaches, inventory, winter at `$0:28` and uncovered fee entrances. It burns the gift trees, enters `$5:01`, `$5:02` and `$5:04-$5:08`, compares dialogue and payments across wallet balances, and checks return visits. `ValidateSeasonsOldManCave` covers cancellation and re-entry at `$5:03`. |
 | Ring Box Goron `$3b:$16` in `$5:$c5` | `ValidateSeasonsGoronRingBoxRom` stages room entry, inventory, choices and textbox closure. It walks Link to the Goron and compares both Biggoron states, refusal, missing and level 1–3 boxes, repeat dialogue and re-entry against Seasons. Both update schedules check sprite pixels, reward timing, item sound, flag `$40` and control release. With all interaction slots occupied, the flag is set without granting the upgrade. |
 | Dragon Key keyhole `$6b:$03` in `$0:$0d` | `ValidateSeasonsDragonKeyholeRom` stages Link’s approach in all four seasons, plus wrong-key and full-slot cases in summer. It compares key motion, both waterfall scripts, flags, scroll timing, RNG, sound requests, the return warp and control release against Seasons. Pixel checks cover the doorway and the tile below it at `$0:$1d/$23` during the reveal and on re-entry. The US script shows `$cc` (yellow bricks in summer) before the summer layout restores the vine `$dd`. The return isolates Link from the season banner. `ValidateSharedBackgroundScrollLinkRom` stages Link state `$0e` and camera positions in both games. `ValidateSharedDarkRoomScrollRom` checks the shake reset against both ROMs. |
 | Cave Talon `$45:$00` in `$5:$b6` | `ValidateSeasonsTalonRom` stages cave entry, inventory, textbox dismissal, choices and a full interaction pool. It walks Link to Talon and presses A. Both host schedules compare the missing-item hint, refusal, retry, trade, display removal, snore movement, sprite pixels, wake sound request, room flags, departure, control release and re-entry against Seasons. |

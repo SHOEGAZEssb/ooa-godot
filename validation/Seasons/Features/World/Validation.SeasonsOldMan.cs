@@ -7,11 +7,92 @@ public sealed partial class ValidationRoot
     private readonly record struct OldManCave(byte Room, byte SubId, byte Exterior, byte Stairs,
         Vector2 Approach, int RupeeChange);
 
+    private void ValidateSeasonsOldManPlacementRom() => WithGameplayCheckpoint(OracleGame.Seasons, (root, batched) =>
+    {
+        const int id = 0x99, slot = 2, page = 0xd200, enabled = 0x40, x = 0x4d, y = 0x4b, wait = 0x46;
+        const int attack = 1, up = 0x40, approach = 40, settle = 8, timeout = 320;
+        const int wallet = 0xc6a5, selector = 0xcbe5, displayed = 0xcbe6, rupeeCue = 0x61;
+        const int textActive = 0xcba0, textIndex = 0xcba2, textOffset = 0x400, offer = 0x1f03;
+        var s = root._seasonsGameplay!;
+        var app = new ApplicationValidationFixture(root);
+        var sounds = s.Sound.AttachPlayRequestAudit();
+        var (graphics, tileBase) = LoadSeasonsNpcGraphics(id);
+        s.Inventory.EquipA(0);
+        // bank $11 uses opcode $01 in the cave and $02 at the other $99:$00 root.
+        foreach (var (group, room, stream, flags) in new (byte, byte, int, int)[]
+            { (5, 0x01, 0x6cae, 0xca01), (1, 0x9a, 0x6cdf, 0xc89a) })
+        {
+            string context = $"Seasons ${group}:${room:x2} $99:$00 batched={batched}";
+            s.Inventory.AddRupees(-s.Inventory.Rupees);
+            s.Save.SetRoomFlag(group, room, OracleSaveData.RoomFlag40, false);
+            s.LoadRoom(room, 0, group: group);
+            s.StatusBar.SynchronizeRupees();
+            Vector2 start = new(0x80, 0x58);
+            FailIf(s.Collision.Collides(start), $"{context} blocked approach at {start}.");
+            s.Link.WarpTo(start);
+            s.Link.Face(Vector2I.Up);
+            var rom = new BraceletRom(s.Room, start, ObjectDirection.Up, s.Inventory.ActiveRing, game: OracleGame.Seasons);
+            rom.LoadSave(s.Save);
+            rom.SetNativeByte(0xcc49, group);
+            rom.SetNativeByte(0xcc4c, room);
+            rom.SetNativeByte(0xcd00, 1);
+            rom.SetNativeByte(selector, wallet & 0xff);
+            rom.InitializeWalkingAnimation();
+            rom.ParseObjectAddress(stream);
+            var actor = CaveOldMan(s);
+            FailIf(s.Entities.InteractionSlots.Resolve(slot) != actor || rom[page + 0x41] != id ||
+                actor.ReadByte(x) != rom[page + x] || actor.ReadByte(y) != rom[page + y],
+                $"{context} slot or initial placement differs from the ROM.");
+            s.Sound.ClearPlayRequestAudit();
+            int tick = 0;
+            void Step(int count = 1, int keys = 0)
+            {
+                string[] buttons = keys == attack ? ["attack"] : [];
+                app.Step(count, keys == up ? Vector2.Up : Vector2.Zero, buttons, buttons, batched, () =>
+                {
+                    rom.UpdateLinkItems(++tick, keys, interactions: true, statusBar: true);
+                    void Compare(string field, int actual, int expected) =>
+                        FailIf(actual != expected, $"{context} update {tick} {field} ${actual:x}/ROM ${expected:x}.");
+                    foreach (int offset in new[] { 0x42, 0x44, wait, x, y, 0x66, 0x67, 0x70, 0x73 })
+                        Compare($"+${offset:x2}", actor.ReadByte(offset), rom[page + offset]);
+                    Compare("Link Y", (int)(s.Link.PrecisePosition.Y * 256), rom.Word(0xd00a));
+                    Compare("mask", s.DisabledObjects, rom.ReadNativeByte(0xcca4));
+                    Compare("flags", s.Save.GetRoomFlags(group, room), rom.ReadNativeByte(flags));
+                    Compare("dialogue", s.Dialogue.IsOpen ? s.Dialogue.SourceTextId ?? -1 : 0,
+                        rom.ReadNativeByte(textActive) != 0 ? rom.Word(textIndex) - textOffset : 0);
+                    Compare("rupee cues", sounds.Requests.Count(cue => cue == rupeeCue), rom.Sounds.Count(cue => cue == rupeeCue));
+                    for (int i = 0; i < 2; i++)
+                    {
+                        Compare("wallet", s.Save.ReadWramByte(wallet + i), rom.ReadNativeByte(wallet + i));
+                        Compare("HUD", s.Memory.ReadField("wDisplayedRupees", i), rom.ReadNativeByte(displayed + i));
+                    }
+                    var frames = SomariaPrivate<List<NpcCharacterAnimationFrame>>(actor.Npc, "CurrentAnimation");
+                    var pose = frames[actor.Npc.CurrentAnimationFrame];
+                    CompareSeasonsInteractionPixels(rom, graphics, pose.Texture, pose.Offset, page + enabled, context, tileBase);
+                });
+            }
+            Step(settle);
+            Step(approach, up);
+            Step(keys: attack);
+            for (int i = 0; i < settle && !s.Dialogue.IsOpen; i++) Step();
+            FailIf(!s.Dialogue.IsOpen || s.Dialogue.SourceTextId != offer, $"{context} expected TX_1f03 at {s.Link.Position}.");
+            s.Dialogue.Close();
+            rom.SetNativeByte(textActive, 0);
+            for (int i = 0; i < timeout && actor.Script!.InputDisabled; i++) Step();
+            Step();
+            FailIf(s.Inventory.Rupees != 300 || !s.Save.HasRoomFlag(group, room, OracleSaveData.RoomFlag40) ||
+                actor.Script!.InputDisabled, $"{context} expected 300 rupees, flag $40 and control release.");
+        }
+    });
+
     private async Task ValidateSeasonsOldManPaymentRom()
     {
         // warpSources.s, warpDestinations.s and scriptHelper.s:oldMan_rupeeValues.
         OldManCave[] caves =
         [
+            new(0x01, 0x00, 0x28, 0x52, Vector2.Down, 300),
+            new(0x02, 0x01, 0x66, 0x55, Vector2.Up, 200),
+            new(0x04, 0x03, 0xd2, 0x12, Vector2.Up, 300),
             new(0x05, 0x04, 0xf9, 0x62, Vector2.Down, 100),
             new(0x06, 0x05, 0x02, 0x18, Vector2.Up, -200),
             new(0x07, 0x06, 0x8f, 0x32, Vector2.Up, -50),
@@ -40,25 +121,27 @@ public sealed partial class ValidationRoot
         int flags = group5Flags + room;
         string context = $"Seasons $5:{room:x2} INTERAC $99:${subId:x2}, wallet {wallet}, batched={batched}";
         Vector2 entrance = PackedPosition(stairs);
+        // $0:$28 only has the cave tree in its winter layout.
+        const int mountain = 0x28, winter = 3;
+        if (exterior == mountain) s.Memory.SetField("wRoomStateModifier", winter);
         s.Save.SetRoomFlag(0, exterior, OracleSaveData.RoomFlag80, !gift);
         s.DebugTravel(0, exterior);
         s.Link.WarpTo(entrance - approach * OracleRoomData.MetatileSize);
         if (gift)
         {
-            // $0:$f9 warpSource762b selects destination $8e only at the tree on $62.
-            FailIf(s.Room.GetPackedStorageMetatile(stairs) != 0xcb, $"{context}: missing burnable tree at $62.");
+            FailIf(s.Room.GetPackedStorageMetatile(stairs) != 0xcb, $"{context}: missing burnable tree at ${stairs:x2}.");
             s.Inventory.GiveTreasure(TreasureId.SeedSatchel, 1);
             s.Inventory.GiveTreasure(TreasureId.EmberSeeds, 8);
             s.Inventory.SelectSatchelSeeds(0);
             s.Inventory.EquipA(TreasureId.SeedSatchel);
             s.Inventory.EquipB(0);
-            s.Link.Face(Vector2I.Down);
+            s.Link.Face((Vector2I)approach);
             app.Step(1, Vector2.Zero, ["attack"], ["attack"]);
             // The satchel child must land and finish burning before the tile breaks.
             for (int i = 0; i < 120 && s.Entities.Entities<EmberSeedEffect>().Count != 0; i++)
                 app.Step(1, Vector2.Zero);
             FailIf(!s.Save.HasRoomFlag(0, exterior, OracleSaveData.RoomFlag80),
-                $"{context}: expected stairs at $62 and flag $80 after the Ember Seed, got tile ${s.Room.GetPackedStorageMetatile(stairs):x2}, " +
+                $"{context}: expected stairs at ${stairs:x2} and flag $80 after the Ember Seed, got tile ${s.Room.GetPackedStorageMetatile(stairs):x2}, " +
                 $"seeds ${s.Inventory.EmberSeeds:x2}, Link {s.Link.Position}.");
         }
         s.Inventory.AddRupees(wallet - s.Inventory.Rupees);
@@ -93,7 +176,8 @@ public sealed partial class ValidationRoot
         rom.AddNpc(1, 0x99, subId, 0, 0);
         for (int i = 0; i < 8; i++) rom.InitializeNpcInteractions();
         FailIf(!actor.Npc.Visible || actor.Npc.Position != new Vector2(rom[0xd14d], rom[0xd14b]) ||
-            actor.Npc.Record.SubId != rom[0xd142] || actor.ReadByte(0x73) != rom[0xd173], $"{context}: placement differs from ROM initialization.");
+            actor.Npc.Record.SubId != rom[0xd142] || actor.ReadByte(0x70) != rom[0xd170] || actor.ReadByte(0x73) != rom[0xd173],
+            $"{context}: placement or text page differs from ROM initialization.");
 
         int tick = 0;
         int? Step(bool press = false, bool talk = false)

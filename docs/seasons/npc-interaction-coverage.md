@@ -4,10 +4,10 @@
 
 | Status | Records | Meaning |
 | --- | --- | --- |
-| **I** | 249 | Implemented for this record with a traced production path and named regression. |
+| **I** | 253 | Implemented for this record with a traced production path and named regression. |
 | **P** | 2 | Partial; a native branch, dependency or verification is missing. |
 | **D** | 0 | Deliberately suppressed in production. |
-| **M** | 63 | No production route for this placement. |
+| **M** | 59 | No production route for this placement. |
 | **Total** | **314** | 150 rooms and 273 unique ID/subid keys |
 
 ## Implementation classifications
@@ -15,10 +15,10 @@
 | Classification | Positioned/state-derived rows | Family variants | Total |
 | --- | ---: | ---: | ---: |
 | Ordinary NPC adapter | 36 | 0 | 36 |
-| Specialized native interaction | 204 | 72 | 276 |
+| Specialized native interaction | 208 | 72 | 280 |
 | Event-owned actor | 11 | 0 | 11 |
 | Deliberately unsupported | 0 | 0 | 0 |
-| No production owner | 63 | 0 | 63 |
+| No production owner | 59 | 0 | 59 |
 | **Total** | **314** | **72** | **386** |
 
 ## Bipin and Blossom family variants
@@ -127,7 +127,7 @@
 | `1:96` | [I] `$30:$23/v$00` subrosian |
 | `1:97` | [M] `$34:$00/v$00` subrosianSmiths<br>[M] `$34:$01/v$00` subrosianSmiths<br>[M] `$a4:$00/v$00` subrosianSmithy |
 | `1:99` | [M] `$57:$00/v$00` ingo |
-| `1:9a` | [M] `$99:$00/v$00` oldManWithRupees |
+| `1:9a` | [I] `$99:$00/v$00` oldManWithRupees |
 | `1:9c` | [M] `$43:$80/v$00` syrup<br>[M] `$49:$80/v$00` syrupCucco |
 | `1:9d` | [I] `$8a:$00/v$00` sunkenCityNpcs<br>[I] `$8a:$02/v$00` sunkenCityNpcs<br>[I] `$8a:$03/v$00` sunkenCityNpcs |
 | `1:9e` | [I] `$30:$02/v$00` subrosian<br>[I] `$30:$03/v$00` subrosian |
@@ -155,10 +155,10 @@
 | `4:ef` | [M] `$55:$00/v$00` subrosianAtD8<br>[M] `$55:$01/v$00` subrosianAtD8 |
 | `4:f0` | [M] `$cc:$00/v$00` goldenCaveSubrosian |
 | `4:f8` | [M] `$5b:$80/v$00` lostWoodsDekuScrub |
-| `5:01` | [M] `$99:$00/v$00` oldManWithRupees |
-| `5:02` | [M] `$99:$01/v$00` oldManWithRupees |
+| `5:01` | [I] `$99:$00/v$00` oldManWithRupees |
+| `5:02` | [I] `$99:$01/v$00` oldManWithRupees |
 | `5:03` | [I] `$99:$02/v$00` oldManWithRupees |
-| `5:04` | [M] `$99:$03/v$00` oldManWithRupees |
+| `5:04` | [I] `$99:$03/v$00` oldManWithRupees |
 | `5:05` | [I] `$99:$04/v$00` oldManWithRupees |
 | `5:06` | [I] `$99:$05/v$00` oldManWithRupees |
 | `5:07` | [I] `$99:$06/v$00` oldManWithRupees |
