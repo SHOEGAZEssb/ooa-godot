@@ -6,6 +6,7 @@ internal sealed partial class GohmaGelCharacter : EnemyCharacter, ITerrainShadow
     private readonly GohmaCharacter _parent;
     private readonly RoomEntityManager _world;
     private readonly OracleRoomData _room;
+    private readonly EnemyTerrainMovement _movement;
     private enum Phase { Spawn, Launch, Airborne, Landed, Hopping, Resting }
     private const int HopSpeedZ = -0x180, HopGravity = 0x0c, LongRestFrames = 48;
     internal int Variant { get; }
@@ -21,6 +22,7 @@ internal sealed partial class GohmaGelCharacter : EnemyCharacter, ITerrainShadow
     {
         _parent = parent;
         _room = room;
+        _movement = new(this, room);
         _world = world;
         Variant = variant;
         var definition = EnemyDefinitionDatabase.For(world.AssetRoot).Get(SeasonsEnemyId.GohmaGel, variant);
@@ -68,7 +70,8 @@ internal sealed partial class GohmaGelCharacter : EnemyCharacter, ITerrainShadow
                 _angle = OracleObjectMovement.Shared.RelativeAngle(Position, target);
                 return;
             }
-            if (!OracleObjectMath.UpdateSpeedZ(ref _z, ref _speedZ, HopGravity)) Move(ObjectSpeed.Speed100);
+            if (!OracleObjectMath.UpdateSpeedZ(ref _z, ref _speedZ, HopGravity))
+                _movement.MoveBouncingOffWallsAndHoles(ref _angle, ObjectSpeed.Speed100);
             else
             {
                 _phase = Phase.Resting;

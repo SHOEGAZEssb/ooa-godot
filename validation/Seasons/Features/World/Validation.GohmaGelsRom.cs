@@ -11,7 +11,8 @@ public sealed partial class ValidationRoot
             var app = new ApplicationValidationFixture(root);
             var entities = s.Entities;
             // a gel in a slot before the eye waits for the next enemy pass to initialize.
-            foreach (var (parentSlot, full) in new[] { (0, false), (15, false), (0, true) })
+            foreach (var (parentSlot, full, obstacle) in new[] {
+                (0, false, 0), (15, false, 0), (0, true, 0), (15, false, 0x0f), (15, false, 0x10) })
             {
                 int eye = enemies + parentSlot * stride;
                 s.DebugTravel(4, 0x5f);
@@ -120,6 +121,32 @@ public sealed partial class ValidationRoot
                     $"Gohma full={full} first gel {first}, hold {hold}, children {actor.Children}.");
                 if (parentSlot != 15) continue;
                 FailIf(shadowVariants.Count != 4, "Expected airborne shadows for all four Gohma gel variants.");
+                if (obstacle != 0)
+                {
+                    // stage a wall to the right or a hole below the first gel's diagonal hop.
+                    bool wall = obstacle == 0x0f;
+                    byte tile = wall ? (byte)0x58 : (byte)0x67;
+                    s.Room.SetPackedTileCollision(tile, (byte)obstacle);
+                    rom[0xce00 + tile] = (byte)obstacle;
+                    int bounce = 0;
+                    app.Step(40, Vector2.Zero, batched: batched, afterUpdate: () =>
+                    {
+                        tick++;
+                        int x = rom.Word(enemies + 12), y = rom.Word(enemies + 10);
+                        int angle = rom[enemies + 9];
+                        rom.AdvanceEnemies(startFrame + tick);
+                        string label = $"Gohma hop collision ${obstacle:x2} batch={batched} update {tick}";
+                        CompareGel(0, label);
+                        if (rom[enemies + 9] == angle) return;
+                        int dx = rom.Word(enemies + 12) - x, dy = rom.Word(enemies + 10) - y;
+                        FailIf(bounce != 0 || (wall ? dx >= 0 || dy <= 0 : dx <= 0 || dy >= 0),
+                            $"{label} expected one single-axis bounce, got delta ({dx}, {dy}).");
+                        bounce = tick;
+                    });
+                    FailIf(bounce == 0 || bounce == tick, $"Gohma collision ${obstacle:x2} must cover a bounce and its next update.");
+                    s.Room.SetPackedTileCollision(tile, null);
+                    continue;
+                }
                 // follow the first hopper through its landing, rest and next takeoff.
                 app.Step(110, Vector2.Zero, batched: batched, afterUpdate: () =>
                 {

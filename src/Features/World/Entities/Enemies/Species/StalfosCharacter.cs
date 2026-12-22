@@ -9,7 +9,6 @@ public partial class StalfosCharacter : EnemyCharacter, ISwitchHookEnemy, ITerra
     int? ITerrainShadowSource.TerrainShadowZHigh => ZFixed >> 8;
     private StalfosBehaviorProfile? _behaviorSourceCache;
     private StalfosBehaviorProfile _behavior => _behaviorSourceCache ??= StalfosDatabase.For(AssetRoot).Behavior;
-    private OracleRoomData _room = null!;
     private OracleRandom _random = null!;
     private StalfosState _state;
     private int _counter1;
@@ -45,7 +44,6 @@ public partial class StalfosCharacter : EnemyCharacter, ISwitchHookEnemy, ITerra
                 "ENEMY_STALFOS supports imported subids $00, $02 and $03.");
 
         Record = record;
-        _room = room;
         _random = random;
         _sound = sound ?? (static _ => { });
         _movement = new EnemyTerrainMovement(this, room);
@@ -146,8 +144,7 @@ public partial class StalfosCharacter : EnemyCharacter, ISwitchHookEnemy, ITerra
                 _counter1 = (_counter1 - 1) & 0xff;
                 if (_counter1 == 0)
                     _state = StalfosState.Deciding;
-                BounceOffWallsAndHoles();
-                Position = ApplyMovementSpeed(OracleObjectPosition.FromPixels(Position), Record.SpeedRaw, _angle).PrecisePosition;
+                _movement.MoveBouncingOffWallsAndHoles(ref _angle, Record.SpeedRaw);
                 QueueRedraw();
                 AdvanceAnimation();
                 return false;
@@ -241,27 +238,6 @@ public partial class StalfosCharacter : EnemyCharacter, ISwitchHookEnemy, ITerra
             : result.High & 0x1f;
         _state = StalfosState.Walking;
         RestartAnimation(0);
-    }
-
-    private void BounceOffWallsAndHoles()
-    {
-        _angle = EnemyAdjacentWallResolver.Shared.BounceAngle(
-            Position,
-            _angle,
-            IsWallOrHole);
-    }
-
-    private bool IsWallOrHole(Vector2I point)
-    {
-        if (point.X < 0 || point.X >= _room.Width ||
-            point.Y < 0 || point.Y >= _room.Height)
-        {
-            return true;
-        }
-
-        // ecom_bounceOffWallsAndHoles uses checkTileCollisionAt_disallowHoles:
-        // SPECIALCOLLISION_HOLE $10 includes water and lava, not just pits.
-        return _room.IsSolidForEnemyMovement(point, holesAreWalls: true);
     }
 }
 
