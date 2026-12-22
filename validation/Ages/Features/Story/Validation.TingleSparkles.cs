@@ -12,7 +12,7 @@ public partial class ValidationRoot
             LoadValidationRoom(0, 0x79);
             _player.WarpTo(new(0x18, 0x70), recordSafe: false);
             FailIf(_currentRoom.IsSolid(_player.Position), "Tingle sparkle fixture must place Link on room $0:$79's open floor.");
-            void Step(int count = 1) => StepGameplayUpdates(count, Vector2.Zero, batched: batched);
+            void Step(int count = 1) => Application.StepLogicalUpdates(count, Vector2.Zero, batched: batched);
             Step();
             var tingle = _entities.Entities<TingleRoomEntity>().Single();
             // arrange only the balloon prerequisite; all subsequent actor and

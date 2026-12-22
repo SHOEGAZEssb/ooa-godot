@@ -6,8 +6,12 @@ namespace Oracles;
 internal sealed class InteractionSparkleRoomEntity(InteractionSparkleEffect effect) :
     FixedEffectRoomEntityAdapter<InteractionSparkleEffect>(effect, NativeObjectPool.Interaction),
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
-    IAlwaysUpdateDuringScreenTransitionRoomEntity, IScreenTransitionPreloadRoomEntity
+    IAlwaysUpdateDuringScreenTransitionRoomEntity, IScreenTransitionPreloadRoomEntity,
+    INativeObjectGraphicsInitialization
 {
+    public bool GraphicsOnlyOnRoomArrival => false;
+    public byte? PendingGraphicsHeader => !Finished && Entity.ElapsedUpdates == 0
+        ? InteractionGraphicsHeaders.For(Entity.AssetRoot).Get(0x84, Entity.Subid) : null;
     public void UpdateDuringScreenTransition(RoomEntityFrame frame) => Entity.UpdateFrame();
     public ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)
     {

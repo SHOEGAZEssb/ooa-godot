@@ -91,14 +91,14 @@ public sealed partial class ValidationRoot
                 if (textHold != 0 && --textHold == 0) { _dialogue.Close(); native[0xcba0] = 0; }
             }
             while (!controller.Finished && updates < 1000)
-                StepGameplayUpdates(batched ? 4 : 1, Vector2.Zero, batched: batched, afterUpdate: Compare);
+                Application.StepLogicalUpdates(batched ? 4 : 1, Vector2.Zero, batched: batched, afterUpdate: Compare);
             int shift = (id - 0x0b) * 7;
             int[] expected = [0x112b, 0x112c, 0x112d, 0x112e, 0x112f,
                 (linked ? 0x1137 : 0x1136) + shift, (hadFlute ? 0x0069 : 0x0038) + id - 0x0b, 0x1139 + shift];
             FailIf(!controller.Finished || !sawReward || !texts.SequenceEqual(expected) ||
                 !_player.CompanionRideActive || !_saveData.HasGlobalFlag(AgesGlobalFlag.ForestUnscrambled),
                 "The native flute continuation must reach all eight source texts, the item-get handoff and mount-gated completion.");
-            StepGameplayUpdates(4, Vector2.Zero, batched: batched, afterUpdate: Compare);
+            Application.StepLogicalUpdates(4, Vector2.Zero, batched: batched, afterUpdate: Compare);
         }
     }
 }

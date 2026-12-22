@@ -134,7 +134,23 @@ public sealed partial class ValidationRoot
                     root.Step(1, false);
                     FailIf(Visited() || !rooms.SaveData.HasGlobalFlag(0x21) || Disabled() != 0,
                         $"{game}: initializeRoom must precede the visit write.");
-                    root.Step(1, false);
+                    var session = root._gameplaySession!;
+                    if (session.ObjectPassSuspended)
+                    {
+                        // Finish the initializeRoom object's native pass if its
+                        // cold graphic upload is still pending. This does not
+                        // count as the following cutscene00 visit.
+                        byte playtime = rooms.SaveData.ReadField("wPlaytimeCounter");
+                        for (int continuation = 0; session.ObjectPassSuspended && continuation < ObjectSlotPool.Capacity; continuation++)
+                        {
+                            root.Step(1, false);
+                            FailIf(rooms.SaveData.ReadField("wPlaytimeCounter") != playtime,
+                                $"{game}: arrival continuation advanced playtime.");
+                        }
+                        FailIf(session.ObjectPassSuspended || Visited(),
+                            $"{game}: initializeRoom continuation must finish before the distinct visit update.");
+                    }
+                    new ApplicationValidationFixture(root).StepLogicalUpdates(1, Vector2.Zero);
                     FailIf(!Visited(), $"{game}: cutscene00 omitted the visit after the object update.");
                 }
                 if (game == OracleGame.Ages) root.CompleteScenePreload();

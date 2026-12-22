@@ -10,7 +10,7 @@ internal sealed class GroundTreasureRoomEntity(
         treasure, treasure.SetTransitionDrawOffset, NativeObjectPool.Interaction),
         IFixedRoomEntity, IRoomEntityLifetime, INativeInteractionRoomEntity,
         IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
-        IScreenTransitionPreloadRoomEntity, IAlwaysUpdateDuringScreenTransitionRoomEntity, IRoomArrivalObjectGraphics
+        IScreenTransitionPreloadRoomEntity, IAlwaysUpdateDuringScreenTransitionRoomEntity, INativeObjectGraphicsInitialization
 {
     private int _address;
     private bool _retired;

@@ -24,7 +24,7 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
         : base(npc, session.Memory, session.Link, index => data.Animation(source.Id, index), data.Text)
     {
         _session = session; _data = data; _source = source; _room = room;
-        if (source.Id is SeasonsInteractionId.MiscBoy or SeasonsInteractionId.Bird or SeasonsInteractionId.FickleOldMan)
+        if (source.Id is SeasonsInteractionId.MiscBoy or SeasonsInteractionId.Bird or SeasonsInteractionId.FickleOldMan or SeasonsInteractionId.Impa)
             InitializationGraphics = PendingGraphics;
         if(npc is KnowItAllBirdCharacter bird)
         {
@@ -37,12 +37,15 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
     }
     private byte? PendingGraphics()
     {
-        // bird.s requests graphics before the event visibility checks in state zero.
-        if (_source.Id != SeasonsInteractionId.Bird &&
-            !_data.Select(Entity.Record, _session.Save, _session.Memory).Visible) return null;
+        // bird.s and fickleOldMan.s load graphics before evaluating visibility.
+        // impa.s first checks FinishedGame, but evaluates subtype gates after loading.
+        if (_source.Id == SeasonsInteractionId.Impa && _session.Save.HasGlobalFlag(SeasonsGlobalFlag.FinishedGame))
+            return null;
+        if (_source.Id == SeasonsInteractionId.MiscBoy &&
+            !_data.ShouldShow(Entity.Record, _session.Save, _session.Memory)) return null;
         // miscBoyNpcs.s saves the selected story subtype and uses var03
         // (the placement's upper nibble) for interactionInitGraphics.
-        int subId = _source.Id == SeasonsInteractionId.MiscBoy ? _source.SubId >> 4 : StorySubId();
+        int subId = _source.Id == SeasonsInteractionId.MiscBoy ? _source.SubId >> 4 : _source.SubId;
         return InteractionGraphicsHeaders.For(AssetRoot).Get(_source.Id, subId);
     }
 

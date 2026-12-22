@@ -4,7 +4,7 @@ namespace Oracles;
 internal sealed class OctorokRoomEntity
     : CombatEnemyRoomEntityAdapter<OctorokCharacter>, IFixedRoomEntity,
       IBoomerangCollisionRoomEntity, ISomariaBlockCollisionRoomEntity,
-      IScreenTransitionPreloadRoomEntity, IRoomArrivalObjectGraphics
+      IScreenTransitionPreloadRoomEntity, INativeObjectGraphicsInitialization
 {
     public OctorokRoomEntity(
         OctorokCharacter octorok,

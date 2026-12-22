@@ -29,6 +29,7 @@ internal sealed partial class InteractionSparkleEffect : FixedEffectNode2D
         int sourceAngle,
         InteractionSparkleVisual visual,int subid=0,int speedY=0)
     {
+        AssetRoot = visual.AssetRoot;
         Position = position;
         _yFixed=(int)(position.Y*256);_speedY=speedY;
         SourceAngle = sourceAngle;

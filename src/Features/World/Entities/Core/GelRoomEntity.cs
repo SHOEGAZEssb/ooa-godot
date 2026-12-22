@@ -4,7 +4,7 @@ namespace Oracles;
 internal sealed class GelRoomEntity
     : CombatEnemyRoomEntityAdapter<GelCharacter>, IFixedRoomEntity, IPlayerRestriction, ISomariaBlockCollisionRoomEntity,
         IAfterPlayerUpdateRoomEntity, IBoomerangCollisionRoomEntity, IScreenTransitionPreloadRoomEntity,
-        IRoomArrivalObjectGraphics
+        INativeObjectGraphicsInitialization
 {
     protected override void DamageByBoomerang(BoomerangItem item, int effect, ICollection<RoomEntitySpawn> spawns)
     {

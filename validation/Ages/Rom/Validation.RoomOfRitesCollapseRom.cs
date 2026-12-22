@@ -25,7 +25,7 @@ public sealed partial class ValidationRoot
             var owner=_roomEvents.Get<BlackTowerEndingEvent>();owner.BeginRoomOfRitesCollapse();
             var sounds=_sound.AttachPlayRequestAudit();int update=0,generation=0,hold=0;bool flowers=false,swirl=false;
             while(owner.Stage==0&&update<1600)
-                StepGameplayUpdates(owner.State==13?1:3,Vector2.Zero,batched:batch,afterUpdate:Compare);
+                Application.StepLogicalUpdates(owner.State==13?1:3,Vector2.Zero,batched:batch,afterUpdate:Compare);
             _sound.SetRequestObserver(null);
             FailIf(owner.Stage!=1||!flowers||!swirl,"Room of Rites collapse must finish source stage0, including the flowers and outgoing swirl.");
             owner.Cancel();

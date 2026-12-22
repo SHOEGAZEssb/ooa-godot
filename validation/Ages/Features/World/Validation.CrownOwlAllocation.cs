@@ -7,7 +7,7 @@ public partial class ValidationRoot
     {
         foreach(bool batch in new[]{false,true})
         {
-            void Step(int count=1) => StepGameplayUpdates(count,Vector2.Zero,batched:batch);
+            void Step(int count=1) => Application.StepLogicalUpdates(count,Vector2.Zero,batched:batch);
             LoadValidationRoom(4,0x9b);
             _player.WarpTo(new(120,152));
             Step(2);

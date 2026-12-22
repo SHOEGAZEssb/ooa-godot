@@ -60,7 +60,7 @@ public sealed partial class ValidationRoot
                 {
                     tick++;
                     string[] keys = talk ? ["attack"] : [];
-                    app.Step(1, Vector2.Zero, keys, keys);
+                    app.StepLogicalUpdates(1, Vector2.Zero, keys, keys);
                     int? opened = rom.AdvanceTalkInteractions(talk ? 1 : 0, talk);
                     string at = $"Seasons $0:$e7 linked={linked}, key={key}, begun={begun}, update {tick}";
                     // $4c:$07 runs loadPaletteHeader($9b) on the first interaction pass.

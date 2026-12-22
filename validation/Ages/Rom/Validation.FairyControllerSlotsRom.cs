@@ -33,7 +33,7 @@ public sealed partial class ValidationRoot
                     _runtimeState.ReadWramByte(0xcfd2) != native[0xcfd2],
                     "The controller's slot must publish native controls and signals before its children visit later slots.");
             }
-            void Step(int count = 1) => StepGameplayUpdates(count, Vector2.Zero, batched: batched, afterUpdate: Compare);
+            void Step(int count = 1) => Application.StepLogicalUpdates(count, Vector2.Zero, batched: batched, afterUpdate: Compare);
             if (pressure)
             {
                 // retain twelve actual $84:$02 slots, leaving only $df free.
@@ -117,7 +117,7 @@ public sealed partial class ValidationRoot
                 FailIf(native[0xc4ab] != 1 || native[0xc2ef] != 3 || !parent.Finished,
                     "The native final-found handoff must retire $6c and select CUTSCENE $03 with a white palette thread.");
             }
-            void Step(int count = 1) => StepGameplayUpdates(count, Vector2.Zero, batched: batched, afterUpdate: Compare);
+            void Step(int count = 1) => Application.StepLogicalUpdates(count, Vector2.Zero, batched: batched, afterUpdate: Compare);
             Step();
             byte original = _currentRoom.GetMetatile(new(40, 56));
             FailIf(!_currentRoom.ReplaceMetatile(new(40, 56), original, (byte)(original ^ 1), (long)_animationTicks),
@@ -179,7 +179,7 @@ public sealed partial class ValidationRoot
             native[0xd240] = 1; native[0xd241] = 0x6c; native[0xd242] = 2;
             native[0xd24b] = 40; native[0xd24d] = 159; native[0xd008] = 1; native[0xd009] = 8;
             int updates = 0;
-            void Step(int count = 1, bool press = false) => StepGameplayUpdates(count, Vector2.Zero,
+            void Step(int count = 1, bool press = false) => Application.StepLogicalUpdates(count, Vector2.Zero,
                 held: press ? ["attack"] : [], pressed: press ? ["attack"] : [], batched: batched, afterUpdate: () =>
                 {
                     native.UpdateGameplay(press ? 1 : 0, press ? 1 : 0, 0xff, _entities.FrameCounter);

@@ -262,4 +262,58 @@ public sealed partial class ValidationRoot
             });
     }
 
+
+    private void ValidateSharedDynamicSparkleGraphicsRom()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, (root, batched) =>
+            {
+                var session = root._gameplaySession!;
+                var rooms = session.Rooms;
+                var memory = rooms.RuntimeState;
+                var player = root._scene.Player;
+                session.Entities.Clear();
+                // Stage an isolated state-zero sparkle in the live object
+                // pass; the visual and subtype are the imported owl effect.
+                var record = new OwlStatueDatabase(rooms.AssetRoot).Record(game == OracleGame.Ages ? 0 : 0x0d);
+                const int interaction = 0x84;
+                int cursor = game == OracleGame.Ages ? 0xcc06 : 0xcc05;
+                int headers = cursor + 2;
+                var native = new BraceletRom(rooms.CurrentRoom, player.PrecisePosition, 0, 0xff, game: game);
+                native.LoadSave(rooms.SaveData);
+                memory.SetWramByte(cursor, 0);
+                native.SetNativeByte(cursor, 0);
+                for (int i = 0; i < 16; i++)
+                {
+                    memory.SetWramByte(headers + i, 0);
+                    native.SetNativeByte(headers + i, 0);
+                }
+                const int slot = 0xd240;
+                native[slot] = 1;
+                native[slot + 1] = interaction;
+                native[slot + 2] = checked((byte)record.SparkleSubId);
+                native[slot + 0x0b] = native[slot + 0x0d] = 72;
+                native.AdvanceInteractions(session.Entities.FrameCounter);
+                byte expected = native.ReadNativeByte(headers);
+                FailIf(expected == 0 || native.ReadNativeByte(headers + 1) != 1 ||
+                    expected != InteractionGraphicsHeaders.For(rooms.AssetRoot).Get(interaction, record.SparkleSubId),
+                    $"{game}: native sparkle state zero did not request the imported header.");
+                Node2D Spawn() => session.Entities.TryCreateInteraction(new InteractionSparkleSpawn(new(72, 72), 0,
+                    record.Sparkle, record.SparkleSubId)) ?? throw new InvalidOperationException("Sparkle allocation failed.");
+                var fixture = new ApplicationValidationFixture(root);
+                var first = Spawn();
+                fixture.Step(1, Vector2.Zero, batched: batched);
+                FailIf(!session.ObjectPassSuspended || first.Visible || memory.ReadWramByte(headers) != expected,
+                    $"{game}: cold dynamic sparkle must suspend before its state-zero presentation.");
+                byte playtime = rooms.SaveData.ReadField("wPlaytimeCounter");
+                fixture.Step(1, Vector2.Zero, batched: batched);
+                FailIf(session.ObjectPassSuspended || !first.Visible || memory.ReadWramByte(headers + 1) != 1 ||
+                    rooms.SaveData.ReadField("wPlaytimeCounter") != playtime,
+                    $"{game}: resume must complete the original object pass without new input.");
+                var second = Spawn();
+                fixture.Step(1, Vector2.Zero, batched: batched);
+                FailIf(session.ObjectPassSuspended || !second.Visible || memory.ReadWramByte(headers) != expected,
+                    $"{game}: resident dynamic sparkle must start without another graphics transfer.");
+            });
+    }
 }

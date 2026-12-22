@@ -505,11 +505,13 @@ public class RoomTransitionController : IDisposable
 		return true;
 	}
 
+	internal void RequestRoomArrivalGraphicsInitialization() => _roomArrivalGraphicsInitialization = true;
+
 	internal bool TakeRoomArrivalGraphicsInitialization()
 	{
 		bool firstPass = _roomArrivalGraphicsInitialization;
 		_roomArrivalGraphicsInitialization = false;
-		return firstPass && _warpPhase is WarpPhase.FadeIn or WarpPhase.RoomLoadColumnReveal;
+		return firstPass;
 	}
 
 	internal void AdvanceRoomArrivalPaletteDuringGraphicsTransfer()

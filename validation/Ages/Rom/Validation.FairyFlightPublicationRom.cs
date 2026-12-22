@@ -23,7 +23,7 @@ public sealed partial class ValidationRoot
             native[at] = 1; native[at + 1] = 0x49; native[at + 2] = (byte)subId; native[at + 3] = (byte)preset;
             int updates = 0, motions = 0, holds = 0, circleVisits = 0;
             byte[] expected = new byte[4];
-            void Step(int count, bool text = false) => StepGameplayUpdates(count, Vector2.Zero, batched: batched, afterUpdate: () =>
+            void Step(int count, bool text = false) => Application.StepLogicalUpdates(count, Vector2.Zero, batched: batched, afterUpdate: () =>
             {
                 int beforeY = native.Word(at + 10), beforeX = native.Word(at + 12);
                 native.UpdateGameplay(0, 0, 0xff, _entities.FrameCounter, afterInteractions: () =>
@@ -52,7 +52,7 @@ public sealed partial class ValidationRoot
             }
             FailIf(flight.Active || motions < 8 || holds != 3 || subId == 3 && circleVisits < 60,
                 $"Fairy fixture must exercise movement, text hold, source signal handoff and retirement; subid=${subId:x2}, motions={motions}, circle={circleVisits}.");
-            owner.Cancel(); StepGameplayUpdates(2, Vector2.Zero, batched: batched); _entities.Clear();
+            owner.Cancel(); Application.StepLogicalUpdates(2, Vector2.Zero, batched: batched); _entities.Clear();
         }
     }
 }

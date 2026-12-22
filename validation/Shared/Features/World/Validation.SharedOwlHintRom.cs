@@ -47,7 +47,7 @@ public sealed partial class ValidationRoot
         for (int tick = 0; tick < 120 && !text.IsOpen; tick++)
         {
             string[] keys = tick == 0 ? ["attack"] : [];
-            app.Step(1, Vector2.Zero, held: keys, pressed: keys);
+            app.StepLogicalUpdates(1, Vector2.Zero, held: keys, pressed: keys);
             native.UpdateLinkItems(entities.FrameCounter, tick == 0 ? attack : 0, interactions: true, parts: true);
             if (native[textActive] == 0) native.CheckEnemyAndPartCollisions();
             if (tick == 0)

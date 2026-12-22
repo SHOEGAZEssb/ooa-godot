@@ -4330,7 +4330,7 @@ public sealed partial class ValidationRoot
     {
         void StepRoomEventFrames(int frames)
         {
-            if(nativeMovement)StepGameplayUpdates(frames,Vector2.Zero,batched:batched);
+            if(nativeMovement)Application.StepLogicalUpdates(frames,Vector2.Zero,batched:batched);
             else this.StepRoomEventFrames(frames);
         }
         RalphPortalEvent ralphEvent = _roomEvents.Get<RalphPortalEvent>();

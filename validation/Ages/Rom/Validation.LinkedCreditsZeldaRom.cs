@@ -22,7 +22,7 @@ public sealed partial class ValidationRoot
             int update=0,maxSparkles=0;bool sawFlight=false,sawStopped=false,checkedBackground=false;
             var frames=new HashSet<(int,int)>();var sounds=_sound.AttachPlayRequestAudit();
             while(update<1000&&owner.State!=2&&!(fixture==2&&maxSparkles>0))
-                StepGameplayUpdates(update==0?1:4,Vector2.Zero,batched:fixture==1,afterUpdate:Compare);
+                Application.StepLogicalUpdates(update==0?1:4,Vector2.Zero,batched:fixture==1,afterUpdate:Compare);
             _sound.SetRequestObserver(null);
             FailIf(update>=1000||!sawFlight||maxSparkles==0||!checkedBackground||fixture!=2&&(!sawStopped||owner.State!=2),
                 "Linked vignette $07 must finish Zelda's walk/pause and the independently allocated flying sprite/sparkles.");

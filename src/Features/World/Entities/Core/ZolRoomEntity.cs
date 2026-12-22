@@ -4,7 +4,7 @@ namespace Oracles;
 internal sealed class ZolRoomEntity
     : CombatEnemyRoomEntityAdapter<ZolCharacter>, IFixedRoomEntity,
         IScreenTransitionPreloadRoomEntity, IPostObjectMeleeCollisionRoomEntity, ISomariaBlockCollisionRoomEntity,
-        IBoomerangCollisionRoomEntity, IRoomArrivalObjectGraphics
+        IBoomerangCollisionRoomEntity, INativeObjectGraphicsInitialization
 {
     protected override bool Stunned => Entity.StunCounter != 0;
     protected override bool BoomerangHitPending => Entity.DamageHitPending || base.BoomerangHitPending;

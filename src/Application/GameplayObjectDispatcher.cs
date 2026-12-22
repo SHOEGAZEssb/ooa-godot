@@ -8,13 +8,14 @@ internal sealed class GameplayObjectDispatcher(
     internal bool Suspended { get; private set; }
     internal bool GraphicsSuspended => Suspended && _entityPass is not null;
     private bool _nativeItemPostPending;
+    private bool _initialRoomGraphicsAwaitingRefresh;
     private IEnumerator<byte>? _entityPass;
 
     internal void Cancel()
     {
         _entityPass?.Dispose();
         _entityPass = null;
-        Suspended = _nativeItemPostPending = false;
+        Suspended = _nativeItemPostPending = _initialRoomGraphicsAwaitingRefresh = false;
     }
 
     internal void Advance(double delta, RoomTransitionController transitions)
@@ -46,8 +47,9 @@ internal sealed class GameplayObjectDispatcher(
         _nativeItemPostPending = phases.EntityUpdatesAllowed;
         if (_nativeItemPostPending)
         {
-            _entityPass = entities.RunObjectPass(delta, player,
-                loadArrivalGraphics: transitions.TakeRoomArrivalGraphicsInitialization());
+            bool arrivalGraphics = transitions.TakeRoomArrivalGraphicsInitialization();
+            _initialRoomGraphicsAwaitingRefresh |= arrivalGraphics;
+            _entityPass = entities.RunObjectPass(delta, player, loadArrivalGraphics: arrivalGraphics);
             if (ContinueEntityPass()) return;
         }
         StartInteractionTail(delta, transitions);
@@ -109,6 +111,14 @@ internal sealed class GameplayObjectDispatcher(
         if (phases.TileGraphicsUpdateAllowed)
             rooms.UpdateChangedTileGraphics(rooms.RuntimeState.ReadField("wScrollMode"));
         phases.AfterObjectTail(delta);
+        // cutscene00 retires unused object graphics after updateAllObjects
+        // returns and the room's scroll mode reaches 1. Cold uploads have
+        // completed at this point, including actors that immediately delete.
+        if (_initialRoomGraphicsAwaitingRefresh && rooms.RuntimeState.ReadField("wScrollMode") == 1)
+        {
+            entities.RefreshRoomObjectGraphicsOwners();
+            _initialRoomGraphicsAwaitingRefresh = false;
+        }
         complete(delta);
     }
 }

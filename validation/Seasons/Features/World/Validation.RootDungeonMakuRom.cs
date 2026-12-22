@@ -115,7 +115,7 @@ public sealed partial class ValidationRoot
                 {
                     // $17 has four set bits but lacks the fourth Essence. Only growth changes.
                     int previousMapText = s.Save.MakuMapTextPresent;
-                    app.Step(2, Vector2.Down, batched: batched, afterUpdate: Compare);
+                    app.StepLogicalUpdates(2, Vector2.Down, batched: batched, afterUpdate: Compare);
                     FailIf(native[at] != 0 || s.DisabledObjects != 0 || s.Save.HasRoomFlag(0, room, 0x40) ||
                         s.Save.ReadWramByte(0xc6df) != 4 || s.Save.MakuMapTextPresent != previousMapText,
                         "Seasons $0:$1d $22:$03 must store growth 4 and retire for Essence mask $17.");
@@ -132,11 +132,11 @@ public sealed partial class ValidationRoot
                         native.SetNativeByte(0xc04d,0);native.SetNativeByte(0xc07b,1);declaredAudio=true;
                     }
                     int stride=batched&&sawAudioAlias?2:1;
-                    app.Step(stride,Vector2.Zero,batched:batched,afterUpdate:Compare);
+                    app.StepLogicalUpdates(stride,Vector2.Zero,batched:batched,afterUpdate:Compare);
                 }
                 FailIf(!sawText||!sawLeaf||!sawSparkle||!sawAudioAlias,"The remote Maku comparison must cover its live leaves, sparkles, audio alias and dialogue.");
-                app.Step(8,Vector2.Zero,batched:batched,afterUpdate:Compare);s.Dialogue.Close();native.SetNativeByte(s.Memory.FieldAddress("wTextIsActive"),0);
-                app.Step(150,Vector2.Zero,batched:batched,afterUpdate:Compare);
+                app.StepLogicalUpdates(8,Vector2.Zero,batched:batched,afterUpdate:Compare);s.Dialogue.Close();native.SetNativeByte(s.Memory.FieldAddress("wTextIsActive"),0);
+                app.StepLogicalUpdates(150,Vector2.Zero,batched:batched,afterUpdate:Compare);
                 FailIf(s.DisabledObjects!=0||s.Hud.StatusBarHidden||s.Fading||!s.Save.HasRoomFlag(0,room,0x40)||entities.EntityAdapters<SeasonsRemoteMakuRoomEntity>().Any()||native.ReadNativeByte(at)!=0,
                     "Remote Maku must release both native controls, delete and retain its room bit$40 after completion.");
                 if (dancingDragon)
@@ -148,7 +148,7 @@ public sealed partial class ValidationRoot
                     for (int page = 0xd200; page < 0xe000; page += 0x100)
                         for (int offset = 0x40; offset < 0x80; offset++) native[page + offset] = 0;
                     native.ParseObjectAddress(stream);
-                    app.Step(2, Vector2.Down, batched: batched, afterUpdate: Compare);
+                    app.StepLogicalUpdates(2, Vector2.Down, batched: batched, afterUpdate: Compare);
                     FailIf(s.DisabledObjects != 0 || native[at] != 0 || entities.EntityAdapters<SeasonsRemoteMakuRoomEntity>().Any(),
                         "Seasons $0:$1d room flag $40 must suppress repeat advice.");
                 }

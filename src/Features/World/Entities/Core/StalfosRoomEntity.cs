@@ -2,7 +2,7 @@
 namespace Oracles;
 
 internal sealed class StalfosRoomEntity
-    : CombatEnemyRoomEntityAdapter<StalfosCharacter>, IFixedRoomEntity, IScreenTransitionPreloadRoomEntity, IRoomArrivalObjectGraphics,
+    : CombatEnemyRoomEntityAdapter<StalfosCharacter>, IFixedRoomEntity, IScreenTransitionPreloadRoomEntity, INativeObjectGraphicsInitialization,
         IPostObjectMeleeCollisionRoomEntity, ILinkSwordStateAwareRoomEntity
 {
     private readonly Func<bool> _canSpawnPart;

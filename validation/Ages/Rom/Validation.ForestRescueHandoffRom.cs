@@ -69,14 +69,14 @@ public sealed partial class ValidationRoot
                 FailIf(native[0xc4ab] != 1 || native[0xc2ef] != 3,
                     "The native rescue warp must select its white palette thread and CUTSCENE $03.");
             }
-            StepGameplayUpdates(3, Vector2.Zero, batched: batched, afterUpdate: Compare);
+            Application.StepLogicalUpdates(3, Vector2.Zero, batched: batched, afterUpdate: Compare);
             held = pressed = 0x40;
-            StepGameplayUpdates(20, Vector2.Up, ["move_up"], ["move_up"], batched, Compare);
+            Application.StepLogicalUpdates(20, Vector2.Up, ["move_up"], ["move_up"], batched, Compare);
             held = pressed = 1;
-            StepGameplayUpdates(1, Vector2.Zero, ["attack"], ["attack"], batched, Compare);
+            Application.StepLogicalUpdates(1, Vector2.Zero, ["attack"], ["attack"], batched, Compare);
             held = pressed = 0;
             while (!requested && updates < 700)
-                StepGameplayUpdates(batched ? 4 : 1, Vector2.Zero, batched: batched, afterUpdate: Compare);
+                Application.StepLogicalUpdates(batched ? 4 : 1, Vector2.Zero, batched: batched, afterUpdate: Compare);
             int shift = (id - 0x0b) * 7;
             FailIf(!requested || !texts.SequenceEqual(new[] { 0x1133 + shift, (linked ? 0x1135 : 0x1134) + shift, 0x112a }) ||
                 !_saveData.HasGlobalFlag(AgesGlobalFlag.SavedCompanionFromForest),

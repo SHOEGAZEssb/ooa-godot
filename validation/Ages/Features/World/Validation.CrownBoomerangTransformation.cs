@@ -12,7 +12,7 @@ public partial class ValidationRoot
         {
             LoadValidationRoom(4, spark ? 0xa8 : 0x9f);
             _player.WarpTo(new(24, 24));
-            void Step(int count = 1) => StepGameplayUpdates(count, Vector2.Zero, batched: batched);
+            void Step(int count = 1) => Application.StepLogicalUpdates(count, Vector2.Zero, batched: batched);
             Step();
             EnemyCharacter actor = spark ? _entities.Entities<SparkCharacter>().First()
                 : _entities.Entities<WhispCharacter>().First();

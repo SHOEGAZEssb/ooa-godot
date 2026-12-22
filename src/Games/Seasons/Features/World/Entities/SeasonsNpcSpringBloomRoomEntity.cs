@@ -2,7 +2,8 @@ namespace Oracles;
 
 internal sealed class SeasonsNpcSpringBloomRoomEntity : NpcCharacterRoomEntityAdapter,
     IFixedRoomEntity, INativeInteractionRoomEntity, IRoomEntityLifetime,
-    IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, IAlwaysUpdateDuringScreenTransitionRoomEntity
+    IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, IAlwaysUpdateDuringScreenTransitionRoomEntity,
+    INativeObjectGraphicsInitialization
 {
     internal const int SignalAddress = 0xccc3;
     private const byte HoldMask = 0x83, LinkIndex = 0xd0, StandingAnimation = 0x10;
@@ -12,6 +13,8 @@ internal sealed class SeasonsNpcSpringBloomRoomEntity : NpcCharacterRoomEntityAd
     internal int State { get; private set; }
     public bool Finished { get; private set; }
     public bool NativeInitializationPending => State == 0 && !Finished;
+    public byte? PendingGraphicsHeader => NativeInitializationPending && _session.Memory.ReadField("wRoomStateModifier") == 0
+        ? InteractionGraphicsHeaders.For(SeasonsGameContent.AssetRoot).Get(SeasonsInteractionId.SpringbloomFlower, 0) : null;
     public bool UpdatesDuringDialogue => State is 3 or 4;
     public bool UpdatesDuringRoomEntityFreeze => UpdatesDuringDialogue;
 

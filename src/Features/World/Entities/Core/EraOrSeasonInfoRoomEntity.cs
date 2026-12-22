@@ -9,7 +9,7 @@ internal sealed class EraOrSeasonInfoRoomEntity(EraOrSeasonInfoDisplay display)
         IFixedRoomEntity,
         IRoomEntityLifetime,
         IAlwaysUpdateDuringScreenTransitionRoomEntity,
-        IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, IRoomArrivalObjectGraphics
+        IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, INativeObjectGraphicsInitialization
 {
     public bool Finished => Entity.Finished;
     public byte? PendingGraphicsHeader => Entity.PendingGraphicsHeader;

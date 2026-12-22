@@ -3,7 +3,7 @@ namespace Oracles;
 
 internal sealed class KeeseRoomEntity
     : CombatEnemyRoomEntityAdapter<KeeseCharacter>, IFixedRoomEntity, ISomariaBlockCollisionRoomEntity,
-        IBoomerangCollisionRoomEntity, INativeEnemyCounter2RoomEntity, IScreenTransitionPreloadRoomEntity, IRoomArrivalObjectGraphics
+        IBoomerangCollisionRoomEntity, INativeEnemyCounter2RoomEntity, IScreenTransitionPreloadRoomEntity, INativeObjectGraphicsInitialization
 {
     public int Counter2 { get => Entity.Counter2; set => Entity.Counter2 = value; }
     public KeeseRoomEntity(

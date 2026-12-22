@@ -122,6 +122,10 @@ internal sealed partial class SeasonsOpeningEvent
         GameplayInitialization.RestoreCheckpoint(session.Save, session.Memory);
         session.Link.WarpTo(new(session.Save.RespawnX, session.Save.RespawnY));
         session.LoadRoom(session.Save.RespawnRoom, session.Save.RespawnStateModifier, group: session.Save.RespawnGroup);
+        // loadingRoom installs the season banner and admits state-zero
+        // interactions on the next cutscene00 visit (including Impa's DMA).
+        session.Transitions.CheckDisplayEraInfoAfterFullRoomLoad();
+        session.Transitions.RequestRoomArrivalGraphicsInitialization();
         GameplayInitialization.RestorePlayer(session.Save, session.Link);
         session.Link.ClearAnimationForRoomLoad();
         session.Link.RequestNativeLinkInitialization();

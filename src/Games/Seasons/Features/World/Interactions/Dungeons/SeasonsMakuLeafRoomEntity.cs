@@ -2,7 +2,7 @@ namespace Oracles;
 
 // makuLeaf.s: the producer and its three children use the live interaction walk.
 internal sealed partial class SeasonsMakuLeafRoomEntity : DungeonInteractionVisualEntity,
-    INativeInteractionRoomEntity,IFixedRoomEntity,IRoomEntityLifetime
+    INativeInteractionRoomEntity,IFixedRoomEntity,IRoomEntityLifetime,INativeObjectGraphicsInitialization
 {
     private readonly RoomEntityManager _owner;
     private readonly SeasonsDungeonEssenceDatabase _data;
@@ -11,6 +11,9 @@ internal sealed partial class SeasonsMakuLeafRoomEntity : DungeonInteractionVisu
     public Node2D Node=>this;
     public bool Finished {get;private set;}
     public bool NativeInitializationPending=>!Finished&&_state[0x44]==0;
+    public bool GraphicsOnlyOnRoomArrival => false;
+    public byte? PendingGraphicsHeader => NativeInitializationPending && _subId != 0
+        ? InteractionGraphicsHeaders.For(_owner.AssetRoot).Get(0x48, _subId) : null;
     internal SeasonsMakuLeafRoomEntity(RoomEntityManager owner,SeasonsDungeonEssenceDatabase data,int subId)
     {
         _owner=owner;_data=data;_subId=subId;InitializeVisual(data.Visual("maku-leaf"),subId==0?new(80,64):Vector2.Zero);

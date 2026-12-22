@@ -100,10 +100,11 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
                 owner.Npc.AnimateAsNpcOneUpdate(player);
             });
         // miscNpcs.s selects the Horon story subtype before requesting graphics.
-        if (source.Id is SeasonsInteractionId.FickleLady or SeasonsInteractionId.OldLadyFarmer)
-            actor.InitializationGraphics = () => data.Select(actor.Npc.Record, session.Save, session.Memory).Visible
+        if (source.Id is SeasonsInteractionId.FickleLady or 0x37 or SeasonsInteractionId.OldLadyFarmer or 0x3d)
+            actor.InitializationGraphics = () => data.ShouldShow(actor.Npc.Record, session.Save, session.Memory)
                 ? InteractionGraphicsHeaders.For(AssetRoot).Get(source.Id,
-                    checked((byte)SeasonsNpcStoryState.HoronStage(session.Save, session.Memory))) : null;
+                    source.Id == 0x37 && (source.SubId & 0x7f) == 6 ? 11 :
+                        SeasonsNpcStoryState.HoronStage(session.Save, session.Memory)) : null;
         return actor;
     }
     private SeasonsHerosCaveDatabase HerosCave=>_herosCave??=new();

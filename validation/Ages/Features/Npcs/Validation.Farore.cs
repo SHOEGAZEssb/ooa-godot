@@ -91,7 +91,7 @@ public sealed partial class ValidationRoot
         {
             StartFaroreRewardForValidation(0, batched);
             int initialSwordLevel = _inventory.SwordLevel;
-            void Step(int count = 1) => StepGameplayUpdates(count, Vector2.Zero, batched: batched);
+            void Step(int count = 1) => Application.StepLogicalUpdates(count, Vector2.Zero, batched: batched);
             Step(); // $d9 state2/substate0: take Link's position, counter1=30.
             if (exhaustSlots)
             {
@@ -152,7 +152,7 @@ public sealed partial class ValidationRoot
         foreach (bool batched in new[] { false, true })
         {
             StartFaroreRewardForValidation(1, batched);
-            void Step(int count = 1) => StepGameplayUpdates(count, Vector2.Zero, batched: batched);
+            void Step(int count = 1) => Application.StepLogicalUpdates(count, Vector2.Zero, batched: batched);
             Step();
             var parent = _entities.EntityAdapters<FaroreMakeChestRoomEntity>().Single();
             var visuals = new FaroreVisualDatabase(AgesGameContent.AssetRoot);

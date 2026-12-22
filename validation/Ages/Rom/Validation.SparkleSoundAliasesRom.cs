@@ -42,12 +42,12 @@ public sealed partial class ValidationRoot
             else
             {
                 tingle = PrepareTingleAliasHit(batched);
-                StepGameplayUpdates(1, Vector2.Zero, ["attack"], ["attack"], batched);
-                for (int update = 0; update < 12 && tingle.BalloonActive; update++) StepGameplayUpdates(1, Vector2.Zero, ["attack"], [], batched);
-                StepGameplayUpdates(80, Vector2.Zero, batched: batched);
+                Application.StepLogicalUpdates(1, Vector2.Zero, ["attack"], ["attack"], batched);
+                for (int update = 0; update < 12 && tingle.BalloonActive; update++) Application.StepLogicalUpdates(1, Vector2.Zero, ["attack"], [], batched);
+                Application.StepLogicalUpdates(80, Vector2.Zero, batched: batched);
                 FailIf(!tingle.Grounded, "Tingle must finish the actual popped-balloon fall before Kooloo.");
                 _inventory.SetScriptedEquippedItems(0, 0); _player.WarpTo(new(24, 112));
-                tingle.StartKooloo(); StepGameplayUpdates(59, Vector2.Zero, batched: batched);
+                tingle.StartKooloo(); Application.StepLogicalUpdates(59, Vector2.Zero, batched: batched);
             }
             var native = new SomariaRom(_saveData, _random.CaptureState(), _currentRoom, 0, (int)_player.Position.X, (int)_player.Position.Y);
             Vector2 position = queenCase ? new(80, 40) : tingle!.Npc.Position;
@@ -84,7 +84,7 @@ public sealed partial class ValidationRoot
             _entities.NativeSoundAllocationAliasWritten += Observe;
             try
             {
-                StepGameplayUpdates(1, Vector2.Zero, batched: batched);
+                Application.StepLogicalUpdates(1, Vector2.Zero, batched: batched);
                 if (!queenCase) SourceBurst();
                 SourceChildren();
             }
@@ -109,7 +109,7 @@ public sealed partial class ValidationRoot
                 try
                 {
                     _runtimeState.SetWramByte(AgesWramAddress.wDisabledObjects, 0x13); native[0xcc8a] = 0x13;
-                    StepGameplayUpdates(120, Vector2.Zero, batched: batched, afterUpdate: () =>
+                    Application.StepLogicalUpdates(120, Vector2.Zero, batched: batched, afterUpdate: () =>
                     {
                         age++; SourceChildren();
                         FailIf(queen.Counter != 180 - age || native[0xd246] != 180 - age,
@@ -132,15 +132,15 @@ public sealed partial class ValidationRoot
             }
             if (!queenCase)
             {
-                StepGameplayUpdates(35, Vector2.Zero, batched: batched, afterUpdate: SourceChildren);
+                Application.StepLogicalUpdates(35, Vector2.Zero, batched: batched, afterUpdate: SourceChildren);
                 FailIf(_entities.Entities<InteractionSparkleEffect>().Count != free || NativeAdmissionChildren(native, 0x84, 0).Length != free,
                     "Admitted Kooloo children must retain their terminal animation through update 36.");
-                StepGameplayUpdates(1, Vector2.Zero, batched: batched, afterUpdate: SourceChildren);
+                Application.StepLogicalUpdates(1, Vector2.Zero, batched: batched, afterUpdate: SourceChildren);
                 FailIf(_entities.Entities<InteractionSparkleEffect>().Count != 0 || NativeAdmissionChildren(native, 0x84, 0).Length != 0,
                     "Both original and runtime Kooloo children must delete on update 37.");
-                for (int update = 0; update < 180 && !tingle!.KoolooComplete; update++) StepGameplayUpdates(1, Vector2.Zero, batched: batched);
+                for (int update = 0; update < 180 && !tingle!.KoolooComplete; update++) Application.StepLogicalUpdates(1, Vector2.Zero, batched: batched);
                 FailIf(!tingle!.KoolooComplete, "Kooloo must complete even if every sparkle failed to allocate.");
-                tingle.StartKooloo(); StepGameplayUpdates(60, Vector2.Zero, batched: batched);
+                tingle.StartKooloo(); Application.StepLogicalUpdates(60, Vector2.Zero, batched: batched);
                 FailIf(_entities.Entities<InteractionSparkleEffect>().Count != 3, "Repeating Kooloo after capacity clears must admit all three fresh children.");
             }
             LoadValidationRoom(4, 0xa1);

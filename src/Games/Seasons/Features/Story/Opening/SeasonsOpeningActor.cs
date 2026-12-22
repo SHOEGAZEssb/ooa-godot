@@ -3,7 +3,8 @@ namespace Oracles;
 
 internal sealed partial class SeasonsOpeningActor : INativeInteractionRoomEntity, IFixedRoomEntity,
     IRoomEntityLifetime, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
-    IScreenTransitionPreloadRoomEntity, IAlwaysUpdateDuringScreenTransitionRoomEntity, ITalkTarget, IRoomBlocker
+    IScreenTransitionPreloadRoomEntity, IAlwaysUpdateDuringScreenTransitionRoomEntity, ITalkTarget, IRoomBlocker,
+    INativeObjectGraphicsInitialization
 {
     private readonly SeasonsGameplaySession _session;
     internal int Slot => _session.Entities.InteractionSlots.RequireIndex(this);
@@ -24,6 +25,11 @@ internal sealed partial class SeasonsOpeningActor : INativeInteractionRoomEntity
 
     Node2D IRoomEntity.Node => Node;
     public bool Finished => _deleted;
+    public bool GraphicsOnlyOnRoomArrival => false;
+    public byte? PendingGraphicsHeader => !Initialized && !Finished &&
+        (Id == SeasonsInteractionId.Din || Id == SeasonsInteractionId.Impa &&
+            !_session.Save.HasGlobalFlag(SeasonsGlobalFlag.FinishedGame))
+        ? InteractionGraphicsHeaders.For(SeasonsGameContent.AssetRoot).Get(Id, Subid) : null;
     bool IRoomBlocker.BlocksLink(Vector2 center) => BlocksLink(center);
     public bool UpdatesDuringDialogue => !Initialized || AlwaysUpdate;
     public bool UpdatesDuringRoomEntityFreeze => !Initialized || AlwaysUpdate;

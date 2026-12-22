@@ -20,11 +20,11 @@ public sealed partial class ValidationRoot
             rom[0xd240]=1;rom[0xd241]=0x62;
             var sounds=_sound.AttachPlayRequestAudit();int update=0;bool sawFlower=false,sawSparkle=false;
             var checkedDirections=new System.Collections.Generic.HashSet<int>();
-            StepGameplayUpdates(30,Vector2.Zero,batched:batch,afterUpdate:Compare);
+            Application.StepLogicalUpdates(30,Vector2.Zero,batched:batch,afterUpdate:Compare);
             _runtimeState.SetWramByte(AgesWramAddress.wDisabledObjects,2);rom[0xcc8a]=2;
-            StepGameplayUpdates(3,Vector2.Zero,batched:batch,afterUpdate:Compare);
+            Application.StepLogicalUpdates(3,Vector2.Zero,batched:batch,afterUpdate:Compare);
             _runtimeState.SetWramByte(AgesWramAddress.wDisabledObjects,0);rom[0xcc8a]=0;
-            StepGameplayUpdates(420,Vector2.Zero,batched:batch,afterUpdate:Compare);
+            Application.StepLogicalUpdates(420,Vector2.Zero,batched:batch,afterUpdate:Compare);
             _sound.SetRequestObserver(null);
             FailIf(!sawFlower||!sawSparkle||!parent.Finished||parent.SpawnCount!=5||checkedDirections.Count!=2,
                 "INTERAC$62 must admit five native flowers and their $84:$02 sparkle children.");

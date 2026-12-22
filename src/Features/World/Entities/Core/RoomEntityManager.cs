@@ -62,6 +62,9 @@ public sealed partial class RoomEntityManager : IDisposable
 		// copies Link's direction/angle before a later child can move.
 	}
 	/// <summary>Ends the player-visible lifetime of signals before the room object walk.</summary>
+	internal void RefreshRoomObjectGraphicsOwners() =>
+		ObjectGraphics.RefreshRoomOwners(_activeEntities.Concat(_outgoingEntities));
+
 	internal void ClearSignalsAfterPlayer()
 	{
 		_grabbableObjects.Clear();
@@ -1319,8 +1322,8 @@ public sealed partial class RoomEntityManager : IDisposable
 						continue;
 				// cold enemy/interaction graphics resume at the same slot after VRAM transfer.
 				// Keep the live slot enumerator so earlier objects, Link and input do not repeat.
-				if (loadArrivalGraphics &&
-					entity is IRoomArrivalObjectGraphics graphics &&
+				if (entity is INativeObjectGraphicsInitialization graphics &&
+					(!graphics.GraphicsOnlyOnRoomArrival || loadArrivalGraphics) &&
 					graphics.PendingGraphicsHeader is { } header && ObjectGraphics.RequireForRoomObject(entity, header))
 					yield return header;
 				if (entity is IFixedRoomEntity fixedEntity)
@@ -3227,7 +3230,7 @@ public sealed partial class RoomEntityManager : IDisposable
 				// A separate initializer consumes the visit, including failed allocations.
 				if (!IsOutgoingEntity(entity) && _scrollInitialized.Add(entity))
 				{
-					if (entity is IRoomArrivalObjectGraphics graphics && graphics.PendingGraphicsHeader is { } header &&
+					if (entity is INativeObjectGraphicsInitialization graphics && graphics.PendingGraphicsHeader is { } header &&
 						ObjectGraphics.RequireForRoomObject(entity, header))
 						yield return header;
 					if (PrepareIncomingEntityForScreenTransition(entity, player)) continue;

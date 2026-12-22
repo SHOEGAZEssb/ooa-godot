@@ -59,7 +59,7 @@ public sealed partial class ValidationRoot
                 if (textHold != 0 && --textHold == 0) { _dialogue.Close(); native[0xcba0] = 0; }
             }
             while (completions < 2 && updates < 800)
-                StepGameplayUpdates(batched ? 3 : 1, Vector2.Zero, batched: batched, afterUpdate: Compare);
+                Application.StepLogicalUpdates(batched ? 3 : 1, Vector2.Zero, batched: batched, afterUpdate: Compare);
             FailIf(selections != 2 || completions != 2 || generation != 4 || !parent.Finished || native[0xcc04] != 0,
                 "Partial state0 admission must preserve the one queued request, execute both native completions and then return without a third request.");
             _roomEvents.Get<FairiesWoodsEvent>().Cancel();
