@@ -807,6 +807,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateItemButtonDispatchRom, requiresRom: true);
         RunIsolatedValidation(ValidateItemUseGameplayRom, requiresRom: true);
         RunIsolatedValidation(ValidateSharedSwordWalkAnimationRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedSwordRestartContactRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSwordTimingRom, requiresRom: true);
         RunIsolatedValidation(ValidateSwordPokeRom, requiresRom: true);
         RunIsolatedValidation(ValidateSwordCollisionRngRom, requiresRom: true);
@@ -1533,6 +1534,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSharedRoomPackGraphics, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedScrollTreasureGraphicsRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedTextboxControlHandoffRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedStalfosScrollRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedKeeseRevealGraphics, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedOctorokArrivalGraphics, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedKeeseFlightRom, requiresRom: true, usesAgesFixture: false);

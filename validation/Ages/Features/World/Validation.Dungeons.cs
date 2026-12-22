@@ -772,7 +772,7 @@ public sealed partial class ValidationRoot
 
         // room 4:06 combines two ordinary Stalfos with a $13:$01 push trigger.
         // Entering upward through its down shutter preloads only the crossed
-        // door as floor, freezes all destination objects during the scroll,
+        // door as floor, admits the Stalfos once without advancing their AI,
         // and closes after Link passes the inclusive negative16-pixel edge.
         _entities.ClearRecentEnemyDefeats();
         LoadValidationRoom(4, 0x09);
@@ -805,15 +805,20 @@ public sealed partial class ValidationRoot
                 [{ PackedPosition: 0x7a }] ||
             _entities.Entities<StalfosCharacter>().Count != 2,
             "Room 4:06 did not preload only its crossed down shutter with two Stalfos and its push trigger active.");
-        int frozenStalfosRandomCalls = _entities.RandomCalls;
-        Step();
-        FailIf(
-            scrollingRoom406.GetMetatile(room406DownDoor) != 0xa0 ||
-            _sound.PlayRequestsFor(SoundId.SndDoorClose) != 0 ||
-            _entities.RandomCalls != frozenStalfosRandomCalls ||
-            _entities.Entities<StalfosCharacter>().Any(enemy =>
-                enemy.State != StalfosState.Uninitialized),
-            "Room 4:06 advanced its incoming door or Stalfos during destination preload.");
+        int beforeStalfosInitialization = _entities.RandomCalls;
+        var stalfos = _entities.Entities<StalfosCharacter>().ToArray();
+        var stalfosPositions = stalfos.Select(enemy => enemy.Position).ToArray();
+        for (int visit = 0; visit < 2; visit++)
+        {
+            Step();
+            FailIf(
+                scrollingRoom406.GetMetatile(room406DownDoor) != 0xa0 ||
+                _sound.PlayRequestsFor(SoundId.SndDoorClose) != 0 ||
+                _entities.RandomCalls != beforeStalfosInitialization + stalfos.Length ||
+                stalfos.Any(enemy => enemy.State != StalfosState.Deciding) ||
+                !stalfos.Select(enemy => enemy.Position).SequenceEqual(stalfosPositions),
+                "Room 4:06 must admit the two Stalfos once while preserving their positions and the open crossed shutter.");
+        }
         _transitions.UpdateScroll(1.0);
         FailIf(
             scrollingRoom406.GetPackedPosition(_player.Position) != 0xa7,
@@ -865,15 +870,22 @@ public sealed partial class ValidationRoot
         for (int index = 0; index < room406Stalfos.Length; index++)
         {
             StalfosCharacter enemy = room406Stalfos[index];
+            SwordContactFlags contact = SwordContactFlags.None;
+            _entities.ApplySwordHit(enemy.CollisionBounds.Grow(1.0f),
+                enemy.Position + Vector2.Down * 16.0f, 2, EnemyKnockbackStrength.Low,
+                deferredContact: value => contact |= value);
+            FailIf(enemy.PendingKnockbackDeath, "Stalfos must not take the sword hit before the collision phase.");
+            _entities.ResolvePostObjectCollisions(_player);
             FailIf(
-                !_entities.ApplySwordHit(
-                    enemy.CollisionBounds.Grow(1.0f),
-                    enemy.Position + Vector2.Down * 16.0f) ||
-                !enemy.PendingKnockbackDeath ||
+                contact != SwordContactFlags.Enemy || !enemy.PendingKnockbackDeath ||
                 _entities.Entities<StalfosCharacter>().Count !=
                     room406Stalfos.Length - index ||
                 _sound.PlayRequestsFor(SoundId.SndKillEnemy) != index,
                 $"Room 4:06 Stalfos {index + 1} did not begin lethal sword recoil.");
+            int initialRecoil = enemy.KnockbackCounter;
+            enemy.UpdateFrame(_player.Position);
+            FailIf(enemy.KnockbackCounter != initialRecoil,
+                "The first Stalfos dispatch after a sword hit consumes JUST_HIT before advancing recoil.");
             for (int frame = 0;
                 frame < 0x08 && enemy.KnockbackCounter > 0;
                 frame++)

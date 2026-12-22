@@ -90,4 +90,57 @@ public sealed partial class ValidationRoot
                 }
             });
     }
+    private void ValidateSharedSwordRestartContactRom()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, (root, batched) =>
+            {
+                var session = root._gameplaySession!;
+                var player = root._scene.Player;
+                bool ages = game == OracleGame.Ages;
+                if (ages) root.LoadDebugRoom(0, 0x33);
+                else root._seasonsGameplay!.DebugTravel(0, 0x97);
+                session.Entities.Clear();
+                player.ClearNativeItemParents();
+                player.Inventory.GiveTreasure(TreasureId.Sword, 1);
+                player.Inventory.EquipA(TreasureId.None);
+                player.Inventory.EquipB(TreasureId.Sword);
+                Vector2 start = Enumerable.Range(2, 5)
+                    .SelectMany(row => Enumerable.Range(2, 5).Select(col => new Vector2(col * 16 + 8, row * 16 + 8)))
+                    .First(point => !player.World.Collides(point) &&
+                        player.World.GetActiveTerrain(point).Terrain.Type == TerrainType.Normal);
+                player.WarpTo(start);
+                player.Face(Vector2I.Up);
+                var app = new ApplicationValidationFixture(root);
+                var rom = new BraceletRom(session.Rooms.CurrentRoom, start, ObjectDirection.Up, 0xff, game: game);
+                rom.LoadSave(session.Rooms.SaveData);
+                rom.InitializeWalkingAnimation();
+                rom[0xcd00] = 1;
+                rom.SetNativeByte(ages ? 0xcc1b : 0xcc1a, 0x1a); // resident sword graphics
+                const int weapon = 0xd600, state = 4, contact = 0x2a, buttonB = 2;
+                void Step(bool held, bool pressed = false)
+                {
+                    app.Step(1, Vector2.Zero, held ? ["item"] : [], pressed ? ["item"] : [], batched);
+                    rom.UpdateLinkItems(session.Entities.FrameCounter, held ? buttonB : 0);
+                    FailIf((byte)player.PendingSwordContact != rom[weapon + contact],
+                        $"{game}: sword child contact {(byte)player.PendingSwordContact:x2}/{rom[weapon + contact]:x2}.");
+                }
+                Step(false);
+                Step(true, pressed: true);
+                FailIf(player.SwordState != SwordActionState.Swing || rom[weapon + state] != 1,
+                    $"{game}: the fixture must start both sword children before staging contact.");
+                // stage the collision signal that a hit publishes on the child.
+                player.QueueSwordEnemyContact();
+                rom[weapon + contact] = 1;
+                for (int visit = 0; visit < 3; visit++) Step(false);
+                FailIf(!player.SwordCanRestart || player.PendingSwordContact == SwordContactFlags.None,
+                    $"{game}: verify the original child still owns the hit before restart.");
+                Step(true, pressed: true);
+                FailIf(rom[weapon + contact] != 0, $"{game}: the native restarted swing did not clear the outgoing child's hit.");
+                for (int visit = 0; visit < 20; visit++) Step(true);
+                FailIf(player.SwordState != SwordActionState.Held || rom[weapon + state] != 2,
+                    $"{game}: a clean restarted swing must enter held rather than cancel on the outgoing hit.");
+            });
+    }
+
 }

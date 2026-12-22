@@ -89,6 +89,9 @@ public partial class Player
 	// swordParent state0 creates the child; itemCode05 state0 runs in the item pass.
 	private void StartSwordChildInitialization()
 	{
+		// swordParent state 0 clears the replaced weapon object, including its
+		// contact signal. A restarted swing cannot inherit the previous hit.
+		PendingSwordContact = SwordContactFlags.None;
 		if (_linkPhysicsActive)
 			_swordChildInitializationPending = true;
 		else

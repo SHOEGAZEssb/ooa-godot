@@ -55,6 +55,7 @@ public sealed partial class ValidationRoot
     private sealed class SnakesRemainsRoute(SeasonsGameplaySession session, ApplicationValidationFixture app)
     {
         private static readonly Vector2I[] Directions = [Vector2I.Left, Vector2I.Up, Vector2I.Right, Vector2I.Down];
+        private static readonly Vector2I NoWaypoint = new(int.MinValue, int.MinValue);
         private Vector2 Link => session.Link.Position;
         private readonly List<string> _entries = [];
         private string Location => $"room {session.Rooms.ActiveGroup}:{session.RoomId:x2}, Link {Link}, HP {session.Inventory.HealthQuarters}, text {session.Dialogue.SourceTextId:x4}, disabled ${session.DisabledObjects:x2}, tile ${session.Room.GetMetatile(Link):x2}";
@@ -785,7 +786,7 @@ public sealed partial class ValidationRoot
         }
 
         private Vector2I NextWaypoint(Func<Vector2I, bool> destination, bool avoidEnemies = false, Vector2I? fallback = null,
-            bool avoidSpikes = false)
+            bool avoidSpikes = false, bool allowNoPath = false)
         {
             var enemies = avoidEnemies ? session.Entities.Entities<EnemyCharacter>()
                 .Where(e => e.CollisionEnabled && !e.IsDead).Select(e => e.Position).ToArray() : [];
@@ -819,8 +820,9 @@ public sealed partial class ValidationRoot
                     queue.Enqueue(next);
                 }
             }
-            if (avoidEnemies) return NextWaypoint(destination, fallback: fallback, avoidSpikes: avoidSpikes);
-            if (fallback is { } alternative) return NextWaypoint(point => point == alternative);
+            if (avoidEnemies) return NextWaypoint(destination, fallback: fallback, avoidSpikes: avoidSpikes, allowNoPath: allowNoPath);
+            if (fallback is { } alternative) return NextWaypoint(point => point == alternative, allowNoPath: allowNoPath);
+            if (allowNoPath) return NoWaypoint;
             throw new InvalidOperationException($"No walkable path from {Location}. Reachable row endpoints: {string.Join(", ", parents.Keys.GroupBy(p => p.Y).OrderBy(row => row.Key).Select(row => $"{row.Key}={row.Min(p => p.X)}..{row.Max(p => p.X)}"))}.");
         }
 
@@ -839,8 +841,9 @@ public sealed partial class ValidationRoot
             for (int attempt = 0; attempt < 400; attempt++)
             {
                 FailIf(session.Link.IsDying, $"Link died during the {typeof(T).Name} fight: {Location}. Room/health history {string.Join(", ", _entries)}.");
-                var target = session.Entities.Entities<T>().Where(actor => !actor.IsDead && actor.Health > 0)
-                    .OrderBy(actor => actor.Position.DistanceSquaredTo(Link)).FirstOrDefault();
+                var enemies = session.Entities.Entities<T>().Where(actor => !actor.IsDead && actor.Health > 0)
+                    .OrderBy(actor => actor.Position.DistanceSquaredTo(Link)).ToArray();
+                var target = enemies.FirstOrDefault();
                 if (target is null)
                 {
                     app.Step(36, Vector2.Zero);
@@ -860,7 +863,24 @@ public sealed partial class ValidationRoot
                     app.Step(10, Vector2.Zero);
                     continue;
                 }
-                var waypoint = NextWaypoint(point => InReach(target.Position - point));
+                var waypoint = NextWaypoint(point => InReach(target.Position - point), allowNoPath: true);
+                if (waypoint == NoWaypoint)
+                {
+                    // a flying enemy can temporarily be over unreachable terrain.
+                    // Prefer another reachable enemy, or let its real movement continue.
+                    waypoint = NextWaypoint(point => enemies.Any(actor => InReach(actor.Position - point)), allowNoPath: true);
+                    if (waypoint == NoWaypoint)
+                    {
+                        app.Step(4, Vector2.Zero);
+                        continue;
+                    }
+                    if (Link.DistanceTo(waypoint) <= 1)
+                    {
+                        var reachable = enemies.First(actor => InReach(actor.Position - waypoint));
+                        app.Step(1, Cardinal(reachable.Position - Link));
+                        continue;
+                    }
+                }
                 if (Link.DistanceTo(waypoint) <= 1) app.Step(1, Cardinal(offset));
                 for (int tick = 0; tick < 9 && Link.DistanceTo(waypoint) > 1; tick++)
                     app.Step(1, Cardinal(waypoint - Link));

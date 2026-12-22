@@ -142,7 +142,9 @@ public sealed partial class ValidationRoot
             for (int entry = 0; entry < 3; entry++)
             {
                 Enter(Vector2.Right, 0x98);
-                StepGameplayUpdates(1, Vector2.Zero);
+                // A cold enemy header can yield before INTERAC$77. Observe the
+                // key after the same native object visit finishes, not at VBlank.
+                Application.StepLogicalUpdates(1, Vector2.Zero, batched: batch);
                 var key = _entities.Entities<EnemyAttachedKeyRoomEntity>().SingleOrDefault();
                 var rom = new SomariaRom(_saveData, _random.CaptureState(), _currentRoom, 0,
                     (int)_player.Position.X, (int)_player.Position.Y);
@@ -153,6 +155,9 @@ public sealed partial class ValidationRoot
                 rom[0xd080] = 1; rom[0xd081] = 0x31;
                 rom[0xd08b] = 0x48; rom[0xd08d] = 0x88;
                 rom[0xcd00] = 8;
+                rom[0xcc08] = ValidationRom.LoadCleanUs().Span[0xfdd4b + 0x31 * 4];
+                // updateAllObjects visits the incoming state-zero enemy before the attached key.
+                rom.AdvanceEnemies(0);
                 rom.AdvanceInteractions(0);
                 void Compare()
                 {
@@ -160,7 +165,8 @@ public sealed partial class ValidationRoot
                         (key.State != rom[slot + 4] || key.Visible != ((rom[slot + 26] & 0x80) != 0) ||
                         key.Position != new Vector2(rom[slot + 13], rom[slot + 11]) ||
                         key.ZFixed != 0 || key.SpeedZ != 0 || key.Finished),
-                        $"INTERAC$77 preload/freeze differs from clean US, collected={collected}, batch={batch}, entry={entry}.");
+                        $"INTERAC$77 preload/freeze differs from clean US, collected={collected}, batch={batch}, entry={entry}: " +
+                        $"clone {key?.State}/{key?.Position}/{key?.Visible}, ROM {rom[slot + 4]}/({rom[slot + 13]},{rom[slot + 11]})/{rom[slot + 26]:x2}.");
                     FailIf(_entities.Entities<GroundTreasurePickup>().Any() ||
                         _inventory.GetDungeonSmallKeys(8) != 0,
                         "Scrolling must not advance INTERAC$77 falling/key-grant states.");
@@ -175,8 +181,9 @@ public sealed partial class ValidationRoot
                     _player.WarpTo(new(_currentRoom.Width - 24, y));
                     continue;
                 }
-                StepGameplayUpdates(_transitions.ScrollTotalFrames - 1, Vector2.Zero, batched: batch, afterUpdate: () =>
+                Application.StepLogicalUpdates(_transitions.ScrollTotalFrames - 1, Vector2.Zero, batched: batch, afterUpdate: () =>
                 {
+                    rom.AdvanceEnemies(1);
                     rom.AdvanceInteractions(1);
                     Compare();
                 });
@@ -187,7 +194,7 @@ public sealed partial class ValidationRoot
                 if (entry == 0)
                 {
                     Enter(Vector2.Left, 0x97);
-                    StepGameplayUpdates(_transitions.ScrollTotalFrames, Vector2.Zero, batched: batch);
+                    Application.StepLogicalUpdates(_transitions.ScrollTotalFrames, Vector2.Zero, batched: batch);
                 }
             }
         }
