@@ -20,7 +20,7 @@ public sealed partial class ValidationRoot
             FailIf(owner.HasState || _transitions.NativePaletteFadeActive || !_player.Visible ||
                 _entities.EntityAdapters<TwinrovaFlameRoomEntity>().Any() ||
                 _entities.EntityAdapters<RoomOfRitesZeldaActor>().Any() ||
-                _entities.EntityAdapters<GrassDebrisRoomEntity>().Any() || _roomEvents.DisablesLink,
+                _entities.Entities<GrassDebrisEffect>().Any() || _roomEvents.DisablesLink,
                 $"CUTSCENE $18 cancellation after {elapsed} updates retained actors, palette or Link control.");
             LoadValidationRoom(5,0xf0);
             LoadValidationRoom(5,0xf5);

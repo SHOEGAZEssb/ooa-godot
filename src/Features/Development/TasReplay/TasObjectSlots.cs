@@ -170,7 +170,17 @@ internal sealed record TasObjectSlots(
                 }
                 slot.occupied = actor is not null;
                 slot.owner = actor?.GetType().Name;
-                if (actor is (NativeNpcRoomEntity or EventOwnedNpcRoomEntity) && Byte(slot, 0) != 0)
+                if (actor?.PresentationNode is GrassDebrisEffect grass)
+                {
+                    slot.fields["id"] = grass.InteractionId;
+                    slot.fields["subid"] = grass.NativeSubId;
+                    slot.fields["state"] = grass.Initialized ? 1 : 0;
+                    slot.fields["anim_counter"] = grass.NativeAnimationCounter;
+                    slot.fields["anim_parameter"] = grass.Initialized ? grass.CurrentParameter : 0;
+                    slot.fields["visible"] = grass.Visible;
+                    SetPosition(slot, grass.Position);
+                }
+                else if (actor is (NativeNpcRoomEntity or EventOwnedNpcRoomEntity) && Byte(slot, 0) != 0)
                 {
                     MirrorFields(slot);
                     // Native slot allocation starts with zero animation/visibility.

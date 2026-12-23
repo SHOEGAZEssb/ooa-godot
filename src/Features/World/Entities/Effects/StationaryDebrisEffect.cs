@@ -10,7 +10,7 @@ internal partial class StationaryDebrisEffect : FixedEffectNode2D, INativeIntera
 
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<(string Root, int Id), List<StationaryDebrisEffectFrameRecord>> Definitions = new();
     static StationaryDebrisEffect() => OracleGraphicsCache.RegisterApplicationCache(Definitions.Clear);
-    private List<StationaryDebrisEffectFrameRecord> _animation = null!;
+    private IReadOnlyList<StationaryDebrisEffectFrameRecord> _animation = null!;
     private Action<int> _playSound = null!;
     private int _sound;
     private int _animationFrame;
@@ -26,6 +26,7 @@ internal partial class StationaryDebrisEffect : FixedEffectNode2D, INativeIntera
     internal bool AlwaysUpdates { get; private set; }
     internal int AnimationFrame => Math.Min(_animationFrame, _animation.Count - 1);
     internal int CurrentParameter => _animation[AnimationFrame].Parameter;
+    internal int NativeAnimationCounter => Initialized ? _animationCounter : 0;
     internal Texture2D CurrentTexture => _animation[AnimationFrame].Texture;
     internal int ZHigh { get; private set; }
     internal int InteractionId { get; private set; }
@@ -43,19 +44,36 @@ internal partial class StationaryDebrisEffect : FixedEffectNode2D, INativeIntera
         if (interactionId is not (Oracles.InteractionId.Puff or Oracles.InteractionId.SnowDebris or
             Oracles.InteractionId.RockDebris or Oracles.InteractionId.RockDebris2))
             throw new ArgumentOutOfRangeException(nameof(interactionId), $"Stationary debris ${interactionId:x2} has no imported native definition.");
+        InitializeAnimation(assetRoot, position, interactionId,
+            Definitions.GetOrAdd((AssetRoot, interactionId), static key => LoadDefinition(key.Root, key.Id)),
+            sound, flickers, playSound, zHigh, alwaysUpdates);
+    }
+
+    private protected void InitializeAnimation(string assetRoot, Vector2 position, int interactionId,
+        IReadOnlyList<StationaryDebrisEffectFrameRecord> animation, int sound, bool flickers,
+        Action<int>? playSound, int zHigh = 0, bool alwaysUpdates = true)
+    {
+        AssetRoot = assetRoot;
         InteractionId = interactionId;
         Position = position;
         ZHigh = (sbyte)(byte)zHigh;
-        _animation = Definitions.GetOrAdd((AssetRoot, interactionId), static key => LoadDefinition(key.Root, key.Id));
+        SelectAnimation(animation);
         _sound = sound;
         Flickers = flickers;
         AlwaysUpdates = alwaysUpdates;
         _playSound = playSound ?? (static _ => { });
-        _animationFrame = 0;
-        _animationCounter = _animation[0].Duration;
         Visible = false;
         QueueRedraw();
     }
+
+    private protected void SelectAnimation(IReadOnlyList<StationaryDebrisEffectFrameRecord> animation)
+    {
+        _animation = animation;
+        _animationFrame = 0;
+        _animationCounter = animation[0].Duration;
+    }
+
+    private protected virtual void OnNativeInitialization() { }
 
     void INativeInteractionTiming.BindNativeTiming(int interactionSlot, Func<int> frameCounter)
     {
@@ -72,6 +90,7 @@ internal partial class StationaryDebrisEffect : FixedEffectNode2D, INativeIntera
         if (!_initialized)
         {
             _initialized = true;
+            OnNativeInitialization();
             Visible = true;
             if (_sound != SoundId.MusNone)
                 _playSound(_sound);
@@ -89,7 +108,7 @@ internal partial class StationaryDebrisEffect : FixedEffectNode2D, INativeIntera
         // 0. Neither effect age nor the spawning owner's slot sets this phase.
         if (Flickers)
             Visible = (((_frameCounter ?? throw new InvalidOperationException(
-                "INTERAC_PUFF $05: flickering state1 requires native interaction timing."))()
+                "breakTileDebris.s: flickering state1 requires native interaction timing."))()
                 ^ _interactionSlot) & 1) == 0;
 
         _animationCounter--;
@@ -109,7 +128,7 @@ internal partial class StationaryDebrisEffect : FixedEffectNode2D, INativeIntera
 
     public override void _Draw()
     {
-        if (!Finished)
+        if (Initialized && !Finished)
         {
             DrawTexture(
                 _animation[AnimationFrame].Texture,

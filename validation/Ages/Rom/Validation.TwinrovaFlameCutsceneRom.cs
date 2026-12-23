@@ -52,7 +52,7 @@ public sealed partial class ValidationRoot
                             $"Flame cutscene update{update},frame={_entities.FrameCounter}: interaction${at:x4} flame differs; id={rom[at+1]:x2},sub={flame.Subid}/{rom[at+2]},state={flame.State}/{rom[at+4]},visible={flame.Visible}/{rom[at+0x1a]:x2},pos={flame.Position}/{rom[at+13]},{rom[at+11]}; slots={string.Join(';',Enumerable.Range(2,14).Select(s=>$"{s:x1}:{rom[0xd040+s*256]:x2},{rom[0xd041+s*256]:x2},{rom[0xd042+s*256]:x2}"))}.");
                         sawCalm |= flame.Subid < 6; sawAngry |= flame.Subid >= 6;
                     }
-                    var debris = _entities.EntityAdapters<GrassDebrisRoomEntity>().ToArray();
+                    var debris = _entities.EntityAdapters<StationaryDebrisRoomEntity>().Where(effect => effect.Node is GrassDebrisEffect).ToArray();
                     int nativeDebris = Enumerable.Range(2,14).Count(slot => rom[0xd040+slot*256]!=0 && rom[0xd041+slot*256]==0);
                     FailIf(debris.Length != nativeDebris || debris.Any(effect =>
                         rom[0xd041+_entities.InteractionSlots.RequireIndex(effect)*256] != 0 ||

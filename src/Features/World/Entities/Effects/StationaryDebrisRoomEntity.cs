@@ -1,9 +1,9 @@
 
 namespace Oracles;
 
-// breakTileDebris.s sets the always-update bit for INTERAC$05 subids with
-// bit 1 clear. Spark/Whisp use subid$02, which has ordinary eligibility. Outgoing
-// enabled=$02 does not delete this interaction before its terminal frame.
+// breakTileDebris.s sets the always-update bit when subid bit 1 is clear.
+// This includes grass, rock, snow and puff variants. Outgoing enabled=$02
+// does not delete an always-updating interaction before its terminal frame.
 internal sealed class StationaryDebrisRoomEntity(StationaryDebrisEffect effect)
     : FixedEffectRoomEntityAdapter<StationaryDebrisEffect>(effect, NativeObjectPool.Interaction),
         IUpdatesDuringDialogueRoomEntity,

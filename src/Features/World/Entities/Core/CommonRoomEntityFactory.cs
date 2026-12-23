@@ -957,7 +957,7 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
         };
         effect.Initialize(AssetRoot,spawn.Position,spawn.InteractionId,spawn.Flickers,spawn.Underwater,
             owner.OnSoundRequested,() => owner.RuntimeState.ReadField("wGrassAnimationModifier"));
-        return new GrassDebrisRoomEntity(effect);
+        return new StationaryDebrisRoomEntity(effect);
     }
 
     private IRoomEntity CreateRock(RockDebrisSpawn spawn)

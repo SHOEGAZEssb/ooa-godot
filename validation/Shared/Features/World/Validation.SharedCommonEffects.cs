@@ -45,6 +45,49 @@ public sealed partial class ValidationRoot
             });
     }
 
+    private void ValidateSharedGrassDebrisFreezeRom()
+    {
+        foreach (OracleGame game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, (root, batched) =>
+            {
+                var app = new ApplicationValidationFixture(root);
+                var session = root._gameplaySession!;
+                var entities = session.Entities;
+                var rooms = session.Rooms;
+                var player = root._scene.Player;
+                var memory = rooms.RuntimeState;
+                foreach (int id in new[] { InteractionId.GrassDebris, InteractionId.RedGrassDebris })
+                foreach (int sub in Enumerable.Range(0, 4))
+                {
+                    entities.Clear();
+                    var grass = entities.Spawn<GrassDebrisEffect>(new GrassDebrisSpawn(new(64, 64), id,
+                        Flickers: (sub & 1) != 0, Underwater: (sub & 2) != 0));
+                    int at = 0xd040 + entities.InteractionSlot(grass) * 256;
+                    var native = new BraceletRom(rooms.CurrentRoom, player.PrecisePosition, 0, player.Inventory.ActiveRing, game: game);
+                    native.LoadSave(rooms.SaveData);
+                    native[at] = 1; native[at + 1] = (byte)id; native[at + 2] = (byte)sub;
+                    native[at + 0xb] = native[at + 0xd] = 64;
+                    FailIf(grass.Visible || grass.Initialized, "Grass must not draw before state zero.");
+                    for (int visit = 1; visit <= 50 && !grass.Finished; visit++)
+                    {
+                        byte mask = visit < 9 ? (byte)0x82 : (byte)0;
+                        memory.SetField("wDisabledObjects", mask);
+                        native.SetNativeByte(memory.FieldAddress("wDisabledObjects"), mask);
+                        app.StepLogicalUpdates(1, Vector2.Zero, batched: batched);
+                        native.AdvanceInteractions(entities.FrameCounter);
+                        FailIf(grass.Finished != (native[at] == 0) || !grass.Finished &&
+                            (grass.Initialized != (native[at + 4] != 0) ||
+                                grass.NativeAnimationCounter != native[at + 0x20] ||
+                                grass.CurrentParameter != native[at + 0x21] ||
+                                grass.Visible != ((native[at + 0x1a] & 128) != 0)),
+                            $"{game}: grass ${id:x2}:${sub:x2} visit {visit}, state {grass.Initialized}/{native[at + 4]}, counter {grass.NativeAnimationCounter}/{native[at + 0x20]}, finish {grass.Finished}/{native[at] == 0}.");
+                    }
+                    FailIf(!grass.Finished || native[at] != 0, "Grass must retire under the source always-update gate.");
+                    memory.SetField("wDisabledObjects", 0);
+                }
+            });
+    }
+
     private void ValidateSharedCommonEffects()
     {
         foreach (OracleGame game in new[] { OracleGame.Ages, OracleGame.Seasons })
