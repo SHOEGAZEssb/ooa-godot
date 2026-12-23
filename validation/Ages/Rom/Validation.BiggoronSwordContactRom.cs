@@ -28,6 +28,7 @@ public sealed partial class ValidationRoot
                 var keese = _entities.Entities<KeeseCharacter>().First();
                 foreach (var enemy in _entities.Entities<KeeseCharacter>())
                 {
+                    enemy.InitializeStateZero();
                     enemy.Position = new(24, 24);
                     enemy.InvincibilityCounter = 127;
                 }

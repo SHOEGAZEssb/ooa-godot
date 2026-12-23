@@ -90,7 +90,7 @@ public sealed partial class ValidationRoot
                 "Burning-enemy animation lost its three introductory frames or loop at partAnimation5b965.");
             Step();
             var result = _entities.Entities<StalfosCharacter>().Single();
-            FailIf(result.State != StalfosState.Uninitialized || result.Health != 4 || result.Position != replacementPosition ||
+            FailIf(result.State != StalfosState.Uninitialized || result.Health != 0 || result.Position != replacementPosition ||
                 _entities.Entities<BurningEnemyPart>().Count != 0 || _entities.Entities<EnemyDeathPuffEffect>().Count != 0 ||
                 _entities.RoomEnemyCount != roomCount,
                 "enemyReplaceWithID must retain the enemy count and high position, clear old health, defer new state0, and delete the old-ID flame without death rewards.");
@@ -99,7 +99,7 @@ public sealed partial class ValidationRoot
                 "Gibdo conversion changed the enemy slot/order.");
             int calls = _entities.RandomCalls;
             Step();
-            FailIf(result.State != StalfosState.Deciding || _entities.RandomCalls < calls + 1,
+            FailIf(result.State != StalfosState.Deciding || result.Health != 4 || _entities.RandomCalls < calls + 1,
                 "Replacement Stalfos did not execute fresh common initialization on the next enemy pass.");
             return (result.Position, (int)result.State, result.Health, _entities.RoomEnemyCount, _entities.RandomCalls);
         }

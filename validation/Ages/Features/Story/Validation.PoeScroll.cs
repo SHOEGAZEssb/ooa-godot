@@ -55,13 +55,18 @@ public sealed partial class ValidationRoot
                 var outgoing = _entities.Entities<PoeCharacter>().ToArray();
                 var outgoingFrames = outgoing.Select(actor => actor.CurrentAnimationFrame).ToArray();
                 var outgoingPositions = outgoing.Select(actor => actor.Position).ToArray();
+                var nativeFlags = outgoing.Select(actor => (byte)(actor.NativeDrawFlags ?? 0)).ToArray();
                 _player.WarpTo(new(6, 64));
                 _transitions.BeginValidationScroll(_player, Vector2I.Left, 0x7b);
                 void CheckOutgoing()
                 {
+                    for (int i = 0; i < outgoing.Length; i++)
+                        if ((nativeFlags[i] & 0x80) != 0)
+                            nativeFlags[i] = NativeScrollDrawFlags(OracleGame.Ages, 2, nativeFlags[i],
+                                outgoingPositions[i], -_entities.ToScreen(outgoing[i].TransitionDrawOffset));
                     FailIf(_entities.OutgoingEntities<PoeCharacter>().Count != 2 ||
-                        outgoing.Any(actor => actor.Visible != (actor.Record.Var03 == expected) ||
-                            actor.Active != (actor.Record.Var03 == expected)) ||
+                        outgoing.Select((actor, i) => actor.Visible != ((nativeFlags[i] & 0x80) != 0) ||
+                            actor.Active != (actor.Record.Var03 == expected)).Any(different => different) ||
                         !outgoing.Select(actor => actor.CurrentAnimationFrame).SequenceEqual(outgoingFrames) ||
                         !outgoing.Select(actor => actor.Position).SequenceEqual(outgoingPositions),
                         $"Outgoing Poe $59 disappeared or advanced before scroll completion, flags ${bits:x2}, visit {visit}.");

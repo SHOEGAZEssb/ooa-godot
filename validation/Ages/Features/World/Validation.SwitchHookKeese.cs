@@ -26,6 +26,7 @@ public sealed partial class ValidationRoot
             {
                 FailIf(!_entities.TrySpawnEnemy(EnemyId.Keese, 0, new Vector2(120, 80), "Keese hook regression", out string error), error);
                 var bat = _entities.Entities<KeeseCharacter>().Single();
+                bat.InitializeStateZero();
                 FailIf(bat.Health != 1 || bat.Record.CollisionRadiusX != 6 || bat.Record.CollisionRadiusY != 4,
                     "Native Keese enemyData $9d/$9f/$07/$00 must retain 1 HP and radii 6/4.");
                 Step(fire: true);

@@ -87,9 +87,14 @@ public sealed partial class ValidationRoot
                 var keys = _entities.OutgoingEntities<DungeonKeyUseEffect>();
                 FailIf(keys.Count != (rom[0xd240] == 0 ? 0 : 1),context+": outgoing key lifetime differs.");
                 if (keys.Count != 0)
+                {
+                    if ((rom[0xd25a] & 0x80) != 0)
+                        rom[0xd25a] = NativeScrollDrawFlags(OracleGame.Ages, rom[0xd240], rom[0xd25a],
+                            new Vector2(rom[0xd24d], rom[0xd24b]), -_entities.ToScreen(keys[0].TransitionDrawOffset));
                     FailIf(keys[0].Initialized != (rom[0xd244] != 0) || keys[0].Counter != rom[0xd246] ||
                         keys[0].Z != unchecked((sbyte)rom[0xd24f]) || keys[0].Visible != ((rom[0xd25a]&0x80) != 0),
                         context+": outgoing key initialization/frozen state differs.");
+                }
                 bool Relevant(int cue) => cue is SoundId.SndDoorClose or SoundId.SndGetSeed;
                 FailIf(!sounds.Requests.Skip(runtimeSoundStart).Where(Relevant).SequenceEqual(
                     rom.Sounds.Skip(nativeSoundStart).Where(Relevant)),context+": outgoing door/key cue phase differs.");

@@ -10,8 +10,8 @@ public sealed partial class ValidationRoot
         var drawOffset = typeof(FireKeeseCharacter).GetProperty("AnimationDrawOffset", flags)!;
         var slots = _entities.EnemySlots;
         Vector2 DrawPosition(FireKeeseCharacter bat) => bat.Position + (Vector2)drawOffset.GetValue(bat)!;
-        string State(FireKeeseCharacter bat) =>
-            $"{bat.Position}/{DrawPosition(bat)}/{bat.ZFixed}/{bat.State}/{bat.Counter}/{bat.Angle}/{bat.Speed}/{bat.AnimationIndex}/{bat.AnimationFrame}/{bat.Visible}";
+        string State(FireKeeseCharacter bat, bool includeVisibility = true) =>
+            $"{bat.Position}/{DrawPosition(bat)}/{bat.ZFixed}/{bat.State}/{bat.Counter}/{bat.Angle}/{bat.Speed}/{bat.AnimationIndex}/{bat.AnimationFrame}/{(includeVisibility && bat.Visible)}";
         void Step(int count = 1, Action? observe = null)
         {
             Application.StepLogicalUpdates(count, Vector2.Zero, batched: count > 1, afterUpdate: observe);
@@ -41,7 +41,8 @@ public sealed partial class ValidationRoot
                 FailIf(!_rooms.TryGetNeighbor(route.Direction, out int neighbor) || neighbor != route.Target,
                     $"Fire Keese fixture lost dungeon-layout neighbor 4:{route.Source:x2} -> 4:{route.Target:x2}.");
                 var outgoing = _entities.Entities<FireKeeseCharacter>().ToArray();
-                string[] outgoingState = outgoing.Select(State).ToArray();
+                string[] outgoingState = outgoing.Select(bat => State(bat, false)).ToArray();
+                byte[] outgoingFlags = outgoing.Select(bat => bat.Visible ? (byte)0xc1 : (byte)0).ToArray();
                 var outgoingSlots = slots.OccupiedSlots().ToArray();
                 _transitions.BeginValidationScroll(_player, route.Direction, route.Target);
                 // Incoming uploads can suspend the initial enemy visit.
@@ -63,21 +64,28 @@ public sealed partial class ValidationRoot
                     FailIf(!bat.Visible || bat.State != 0x0b || bat.ZFixed != -0x1c00 ||
                         bat.Counter != 8 || bat.Speed != 20 || bat.AnimationIndex != 1,
                         $"4:{route.Target:x2} Fire Keese $39:$00 appeared before flight initialization: {State(bat)}.");
-                string[] frozen = bats.Select(State).ToArray();
+                string[] frozen = bats.Select(bat => State(bat)).ToArray();
                 var calls = _random.Calls;
                 foreach (var adapter in _entities.EntityAdapters<FireKeeseRoomEntity>())
                     adapter.PrepareForScreenTransition(new List<RoomEntitySpawn>());
-                FailIf(_random.Calls != calls || !bats.Select(State).SequenceEqual(frozen),
+                FailIf(_random.Calls != calls || !bats.Select(bat => State(bat)).SequenceEqual(frozen),
                     "Repeated Fire Keese preload consumed RNG or advanced flight.");
 
                 int total = _transitions.ScrollTotalFrames - 1;
                 void CheckFrozen()
                 {
-                    FailIf(!bats.Select(State).SequenceEqual(frozen),
+                    FailIf(!bats.Select(bat => State(bat)).SequenceEqual(frozen),
                         $"4:{route.Target:x2} Fire Keese changed logical/drawn position, animation or counters during scrolling.");
                     if (_transitions.ScrollActive)
-                        FailIf(!outgoing.Select(State).SequenceEqual(outgoingState),
-                            "Outgoing Fire Keese advanced while scrolling.");
+                    {
+                        for (int i = 0; i < outgoing.Length; i++)
+                            if ((outgoingFlags[i] & 0x80) != 0)
+                                outgoingFlags[i] = NativeScrollDrawFlags(OracleGame.Ages, 2, outgoingFlags[i],
+                                    outgoing[i].Position, -_entities.ToScreen(outgoing[i].TransitionDrawOffset));
+                        FailIf(!outgoing.Select(bat => State(bat, false)).SequenceEqual(outgoingState) ||
+                            outgoing.Select((bat, i) => bat.Visible != ((outgoingFlags[i] & 0x80) != 0)).Any(different => different),
+                            "Outgoing Fire Keese lifetime, motion or native draw visibility differs while scrolling.");
+                    }
                 }
                 Application.StepLogicalUpdates(total, Vector2.Zero, batched: batched, afterUpdate: CheckFrozen);
                 FailIf(_transitions.ScrollActive || bats.Any(b => b.TransitionDrawOffset != Vector2.Zero),
@@ -93,7 +101,7 @@ public sealed partial class ValidationRoot
                         bats[i].Counter is not (7 or 90) || before[i].DistanceTo(DrawPosition(bats[i])) > 2,
                         $"4:{route.Target:x2} Fire Keese reinitialized/teleported on the first resumed update.");
                 if (batched) Step(7); else for (int i = 0; i < 7; i++) Step(1);
-                return bats.Select(State).Append(_random.Calls.ToString()).ToArray();
+                return bats.Select(bat => State(bat)).Append(_random.Calls.ToString()).ToArray();
             }
             FailIf(!Run(false).SequenceEqual(Run(true)),
                 $"4:{route.Target:x2} Fire Keese scroll/re-entry differs between individual and batched gameplay updates.");
