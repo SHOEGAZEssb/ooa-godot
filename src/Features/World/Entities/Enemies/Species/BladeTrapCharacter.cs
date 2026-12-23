@@ -36,7 +36,8 @@ internal partial class BladeTrapCharacter : EnemyCharacter
     private int _radius;
     internal void UpdateFrame(Vector2 target, int frameCounter = 0)
     {
-        if (BeginFrame()) return;
+        // enemyCode0e handles status $04 (JUST_HIT) through its ordinary AI.
+        if (BeginFrame(continueDuringJustHit: true)) return;
         // enemyCode0e animates before its dispatch, including the waiting and
         // cooldown states. It never calls the common hazard handler.
         AdvanceAnimation();

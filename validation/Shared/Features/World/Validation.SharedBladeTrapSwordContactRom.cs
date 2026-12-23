@@ -80,5 +80,61 @@ public sealed partial class ValidationRoot
                 app.StepLogicalUpdates(1, Vector2.Zero, batched: batched, afterUpdate: Compare);
                 FailIf(!clink || !recoil || player.HealthQuarters != hp, $"{game}: original sword contact must clink and transfer recoil without damage.");
             });
+        ValidateSharedBladeTrapBodyContactRom();
+    }
+
+    private void ValidateSharedBladeTrapBodyContactRom()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, (root, batched) =>
+            {
+                bool ages = game == OracleGame.Ages;
+                if (ages) root.LoadDebugRoom(4, 0x70);
+                else root._seasonsGameplay!.DebugTravel(4, 0x38);
+                var session = root._gameplaySession!;
+                var world = session.Entities;
+                var rooms = session.Rooms;
+                var player = root._scene.Player;
+                var room = rooms.CurrentRoom;
+                world.Clear(); player.ClearNativeItemParents();
+                for (int y = 2; y <= 6; y++)
+                for (int x = 2; x <= 8; x++)
+                    room.SetPositionTileAndCollision(new(x * 16 + 8, y * 16 + 8), 0xa0, 0, 0);
+                player.WarpTo(new(40, 72)); player.Face(Vector2I.Right);
+                var native = SharedNativeEnemyReference(rooms, player, EnemyId.BladeTrap);
+                native[0xcbca] = 0;
+                native[0xcd00] = native[0xcdd1] = 1;
+                native[0xd008] = ObjectDirection.Right;
+                native.InitializeWalkingAnimation();
+                native.SetNativeByte(ages ? 0xcc1b : 0xcc1a, 0x1a);
+                var trap = new BladeTrapCharacter();
+                var at = new Vector2(104, 72);
+                trap.Initialize(EnemyDefinitionDatabase.For(rooms.AssetRoot).Get(EnemyId.BladeTrap, 1), room,
+                    at, world.Random, session.Sound.PlaySound);
+                var source = new EnemyHandlerRegistry(rooms.AssetRoot).ResolveHandler(EnemyId.BladeTrap, 1,
+                    "bladeAndFlameTrap.s").CombatSource(0, 0, "bladeAndFlameTrap.s");
+                var adapter = new BladeTrapRoomEntity(trap, source, session.Sound.PlaySound);
+                world.EnemySlots.Bind(adapter, 0); world.AddEntity(adapter);
+                const int slot = 0xd080;
+                native[slot] = 1; native[slot + 1] = EnemyId.BladeTrap; native[slot + 2] = 1;
+                native.Word(slot + 10, (int)at.Y * 256); native.Word(slot + 12, (int)at.X * 256);
+                var rng = world.Random.CaptureState(); native[0xff94] = rng.Rng1; native[0xff95] = rng.Rng2;
+                var app = new ApplicationValidationFixture(root);
+                int hpAddress = ages ? 0xc6aa : 0xc6a2;
+                bool hit = false, consumed = false;
+                for (int update = 0; update < 64 && !consumed; update++)
+                {
+                    app.StepLogicalUpdates(1, Vector2.Right, batched: batched);
+                    native.UpdateCombatFrame(world.FrameCounter, 0x10);
+                    bool pending = (native[slot + 0x2a] & 0x80) != 0;
+                    FailIf(trap.NativeHitPending != pending || trap.Position != new Vector2(native.Word(slot + 12) / 256f,
+                            native.Word(slot + 10) / 256f) || player.HealthQuarters != native.ReadNativeByte(hpAddress),
+                        $"{game}: blade trap body contact update {update}: hit {trap.NativeHitPending}/{pending}, " +
+                        $"position {trap.Position}/{new Vector2(native.Word(slot + 12) / 256f, native.Word(slot + 10) / 256f)}; HP {player.HealthQuarters}/{native.ReadNativeByte(hpAddress)}.");
+                    consumed = hit && !pending;
+                    hit |= pending;
+                }
+                FailIf(!hit || !consumed, $"{game}: native body contact must set and consume JUST_HIT while trap AI runs.");
+            });
     }
 }

@@ -47,13 +47,15 @@ internal sealed class BladeTrapRoomEntity : CombatEnemyRoomEntityAdapter<BladeTr
             if (player.CanAcceptShieldCollision)
             {
                 player.ApplyShieldCollisionRecoil(Entity.Position, 0x0f, 0x13);
+                Entity.DeferNativeHitStatus(); // effect $06 uses ENEMYDMG_1c.
                 _sound(SoundId.SndBombLand);
             }
             return;
         }
-        if (Entity.OverlapsLink(player.EnemyContactPosition))
+        if (Entity.OverlapsLink(player.EnemyContactPosition) &&
             player.ApplyEnemyContactDamage(Entity.Position, Entity.Record.DamageQuarters,
-                RingDamageSource.BladeTrap);
+                RingDamageSource.BladeTrap))
+            Entity.DeferNativeHitStatus(); // body collision uses ENEMYDMG_1c.
     }
 
     public override bool ApplySwordHit(Rect2 hitbox, Vector2 sourcePosition, int damage,
