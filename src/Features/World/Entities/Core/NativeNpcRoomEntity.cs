@@ -50,14 +50,21 @@ internal class NativeNpcRoomEntity : NpcRoomEntity, INativeInteractionRoomEntity
     protected virtual void ObjectByteWritten(int offset, int value) { }
     internal void SetAnimation(int index) => Entity.SetScriptAnimation(_animation(index));
     internal void SetSpeedZ(int value) => _state.SetWord(0x54, value);
+    internal void SetZFixed(int value)
+    {
+        _state.SetWord(0x4e, value);
+        Entity.SetScriptDrawOffset(new(0, unchecked((sbyte)(value >> 8))));
+    }
+
+    // Native writes to zh retain the existing fractional byte.
+    internal void SetZHigh(int value) => SetZFixed((_state.Word(0x4e) & 0xff) | ((value & 0xff) << 8));
 
     protected bool AdvanceScriptedJump(int gravity)
     {
         int z = (short)_state.Word(0x4e), speed = (short)_state.Word(0x54);
         bool landed = OracleObjectMath.UpdateSpeedZ(ref z, ref speed, gravity);
-        _state.SetWord(0x4e, z);
+        SetZFixed(z);
         SetSpeedZ(speed);
-        Entity.SetScriptDrawOffset(new(0, z >> 8));
         return landed;
     }
     internal string Text(int id) => _text(id);

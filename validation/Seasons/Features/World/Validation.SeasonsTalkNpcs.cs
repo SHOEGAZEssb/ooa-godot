@@ -496,14 +496,32 @@ public sealed partial class ValidationRoot
                 session.Memory.SetField("wRoomStateModifier",0);
                 EnterSeasonsNpcRoom(session,0,0xc6);Step(5);boy=Actor(0x3e);
                 var states=new System.Collections.Generic.HashSet<int>();bool signalled=false,released=false;
+                var nativeJump = new LinkCollisionRom(bankedStack: true, game: OracleGame.Seasons);
+                nativeJump[0xffac] = 0x40; nativeJump[0xffad] = 0xdf;
+                int jumpVisits = 0;
                 for(int update=0;update<600;update++)
                 {
+                    int before = boy.ReadByte(0x45);
+                    if (before is 2 or 5)
+                    {
+                        nativeJump.Word(0xdf4e, boy.ReadByte(0x4e) | boy.ReadByte(0x4f) << 8);
+                        nativeJump.Word(0xdf54, boy.ReadByte(0x54) | boy.ReadByte(0x55) << 8);
+                        nativeJump.Call(0x1f03, bank: 0, objectPage: 0xdf, accumulator: 0x20);
+                    }
                     Step(1);states.Add(boy.ReadByte(0x45));
+                    if (before is 2 or 5)
+                    {
+                        jumpVisits++;
+                        FailIf(boy.ReadByte(0x4e) != nativeJump[0xdf4e] || boy.ReadByte(0x4f) != nativeJump[0xdf4f] ||
+                            boy.ReadByte(0x54) != nativeJump[0xdf54] || boy.ReadByte(0x55) != nativeJump[0xdf55] ||
+                            boy.Npc.ScriptDrawOffset.Y != unchecked((sbyte)nativeJump[0xdf4f]),
+                            $"Spring boy live native jump state differs at visit {jumpVisits}.");
+                    }
                     if(session.Memory.ReadWramByte(0xccc3)!=0)signalled=true;
                     if(signalled&&session.Memory.ReadWramByte(0xccc3)==0)released=true;
                     if(states.Count==13)break;
                 }
-                FailIf(states.Count!=13||!signalled||!released,
+                FailIf(states.Count!=13||!signalled||!released||jumpVisits==0,
                     $"Spring boy/flower must traverse $00-$0c and complete the $ccc3 producer/consumer cycle; got {string.Join(',',states.Order())}.");
 
                 EnterSeasonsNpcRoom(session,0,0x5d);Step(5);

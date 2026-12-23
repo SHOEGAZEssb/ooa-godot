@@ -8,7 +8,6 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
     private readonly SeasonsTalkNpcDatabase _data;
     private readonly NativeObjectInstruction _source;
     private readonly OracleRoomData _room;
-    private int _z, _speedZ;
     private int _selectedState;
     private const int TalonSleeping = 0x79, TalonLeaving = 0x7a;
     public override bool UpdatesDuringDialogue => _source.Id is 0x2a or 0xe5;
@@ -242,9 +241,8 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
         { UpdateSpringBoy(frame.Player); return true; }
         if (_source.Id == 0x3e && _source.SubId >> 4 == 1 && _selectedState >= 2)
         {
-            if (ReadByte(0x45) == 0) { WriteByte(0x45,1); _z=0; _speedZ=-0xc0; }
-            OracleObjectMath.UpdateSpeedZ(ref _z,ref _speedZ,0x20);
-            Entity.SetScriptDrawOffset(new(0,unchecked((sbyte)(_z>>8))));
+            if (ReadByte(0x45) == 0) { WriteByte(0x45,1); SetZFixed(0); SetSpeedZ(-0xc0); }
+            AdvanceScriptedJump(0x20);
         }
         return false;
     }
@@ -383,7 +381,7 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
                 if(ReadByte(0x77)!=0 && Wait(0x77)){Run(false);return;}
                 MoveBoy();
                 if(state==0 && (byte)Entity.Position.X>=0x4b)
-                { Advance();_speedZ=-0x180;WriteByte(0x50,0x14);SetAnimation(9); }
+                { Advance();SetSpeedZ(-0x180);WriteByte(0x50,0x14);SetAnimation(9); }
                 else if(state==7 && (byte)Entity.Position.Y<0x28)
                 { Advance();WriteByte(0x76,6);WriteByte(0x49,0x18); }
                 else if(state==9 && (byte)Entity.Position.X<0x18)
@@ -395,18 +393,18 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
                 if(_session.Memory.ReadWramByte(SeasonsNpcSpringBloomRoomEntity.SignalAddress)!=0)return;
                 _session.Memory.SetWramByte(SeasonsNpcSpringBloomRoomEntity.SignalAddress,1);Advance();return;
             case 2:
-                if(!OracleObjectMath.UpdateSpeedZ(ref _z,ref _speedZ,0x20)){MoveBoy();break;}
+                if(!AdvanceScriptedJump(0x20)){MoveBoy();break;}
                 Advance();WriteByte(0x76,0x28);
                 Entity.Position=new(((int)Entity.Position.X&0xf0)+8,((int)Entity.Position.Y&0xf0)+3);SetAnimation(6);break;
             case 3:
                 if(Wait(0x76))return;Advance();SetAnimation(5);return;
             case 4:
-                int high=_session.Memory.ReadWramByte(SeasonsNpcSpringBloomRoomEntity.SignalAddress);_z=unchecked((short)((_z&255)|(high<<8)));
+                int high=_session.Memory.ReadWramByte(SeasonsNpcSpringBloomRoomEntity.SignalAddress); SetZHigh(high);
                 if(high==0)
-                { Advance();_speedZ=-0x2c0;_z=unchecked((short)((_z&255)|0xf600));WriteByte(0x50,0x28);WriteByte(0x49,0);_session.Sound.PlaySound(SoundId.SndJump); }
+                { Advance();SetSpeedZ(-0x2c0);SetZHigh(0xf6);WriteByte(0x50,0x28);WriteByte(0x49,0);_session.Sound.PlaySound(SoundId.SndJump); }
                 break;
             case 5:
-                if(!OracleObjectMath.UpdateSpeedZ(ref _z,ref _speedZ,0x20)){MoveBoy();break;}
+                if(!AdvanceScriptedJump(0x20)){MoveBoy();break;}
                 Advance();WriteByte(0x76,0x10);WriteByte(0x71,0);break;
             case 6:
                 if(Wait(0x76))return;Advance();return;
@@ -415,7 +413,6 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
             case 12:
                 if(Wait(0x76))return;WriteByte(0x45,0);SetAnimation(6);return;
         }
-        Entity.SetScriptDrawOffset(new(0,unchecked((sbyte)(_z>>8))));
     }
     private void UpdateGoron(Player player)
     {

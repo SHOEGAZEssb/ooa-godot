@@ -517,7 +517,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSeasonsHoronPortalBridgeRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsOutgoingPortalScroll, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsSpoolSwampPortalRom, requiresRom: true, usesAgesFixture: false);
-        RunIsolatedValidation(ValidateSeasonsTalkNpcNativeUpdates, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsTalkNpcNativeUpdates, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsTalkNpcBindings, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsIngoRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsWindmillRom, requiresRom: true, usesAgesFixture: false);
@@ -698,6 +698,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateOracleMovementRom, requiresRom: true);
         RunIsolatedValidation(ValidateOracleAnglesRom, requiresRom: true);
         RunIsolatedValidation(ValidateOracleVerticalMotionRom, requiresRom: true);
+        RunIsolatedValidation(ValidateSharedNpcVerticalMotionRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidatePlacementBufferRom, requiresRom: true);
         RunIsolatedValidation(ValidateRoomPlacementRom, requiresRom: true);
         RunIsolatedValidation(ValidateMixedRoomPlacementRom, requiresRom: true);
