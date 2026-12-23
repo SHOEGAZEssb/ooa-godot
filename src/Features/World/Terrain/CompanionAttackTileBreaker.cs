@@ -7,6 +7,7 @@ internal sealed class CompanionAttackTileBreaker(
     OracleRoomData room,
     BreakableTileDatabase breakables,
     OracleSaveData? saveData,
+    OracleRuntimeState memory,
     Func<Vector2I, int?>? linkedRoomNeighbor,
     Action roomTileChanged,
     Func<long> animationTick,
@@ -37,7 +38,7 @@ internal sealed class CompanionAttackTileBreaker(
             return false;
         }
         result.ApplyCommonEffects(
-            playSound, decideBreakableDrop, spawns);
+            playSound, decideBreakableDrop, spawns, memory);
         // BREAKABLETILESOURCE_DIMITRI_EAT still rolls the drop, but skips
         // makeInteractionForBreakableTile (including its break sound).
         if (source != 0x12 && BreakableTileEffectSpawn.Create(

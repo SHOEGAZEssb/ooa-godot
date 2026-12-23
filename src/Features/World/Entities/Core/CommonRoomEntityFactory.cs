@@ -457,7 +457,7 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
     {
         int? Neighbor(Vector2I direction) => rooms is not null &&
             rooms.TryGetNeighbor(spawn.Group, spawn.Room, direction, out int neighbor) ? neighbor : null;
-        return new MooshStompAttackRoomEntity(spawn, room, _breakables ??= new(AssetRoot), owner.SaveData,
+        return new MooshStompAttackRoomEntity(spawn, room, _breakables ??= new(AssetRoot), owner.SaveData, owner.RuntimeState,
             Neighbor, owner.OnRoomTileChanged, owner.AnimationTick, owner.OnSoundRequested,
             drop => owner.ItemDrops.DecideBreakableDrop(drop, owner.Random, owner.Inventory, owner.SaveData));
     }
@@ -475,7 +475,7 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
     private CompanionAttackTileBreaker CreateCompanionTileBreaker(int group,int roomId,OracleRoomData room)
     {
         int? Neighbor(Vector2I direction)=>rooms is not null && rooms.TryGetNeighbor(group,roomId,direction,out int neighbor)?neighbor:null;
-        return new(group,room,_breakables??=new(AssetRoot),owner.SaveData,Neighbor,owner.OnRoomTileChanged,
+        return new(group,room,_breakables??=new(AssetRoot),owner.SaveData,owner.RuntimeState,Neighbor,owner.OnRoomTileChanged,
             owner.AnimationTick,owner.OnSoundRequested,
             drop=>owner.ItemDrops.DecideBreakableDrop(drop,owner.Random,owner.Inventory,owner.SaveData));
     }

@@ -2208,36 +2208,17 @@ public sealed partial class RoomEntityManager : IDisposable
 		return treasure;
 	}
 
-	internal void SpawnBreakableDrop(
-		int dropType,
-		Vector2 position,
-		Vector2I shovelDirection)
+	internal void SpawnBreakableDrop(int dropType, Vector2 position, bool dugUp)
 	{
-		int? subId = ItemDrops.DecideBreakableDrop(
-			dropType, _random, _inventory, _saveData);
+		int? subId = ItemDrops.DecideBreakableDrop(dropType, _random, _inventory, _saveData);
 		// decideItemDropForBrokenTile consumes RNG before getFreePartSlot.
 		if (subId.HasValue && PartSlotAvailable)
-		{
-			int angle = shovelDirection == Vector2I.Up ? ObjectAngle.Up
-				: shovelDirection == Vector2I.Right ? ObjectAngle.Right
-				: shovelDirection == Vector2I.Down ? ObjectAngle.Down
-				: shovelDirection == Vector2I.Left ? ObjectAngle.Left
-				: throw new ArgumentOutOfRangeException(nameof(shovelDirection));
-			Spawn<ItemDropEffect>(new ItemDropSpawn(
-				subId.Value, position, angle, DugUp: true));
-		}
+			Spawn<ItemDropEffect>(new ItemDropSpawn(subId.Value, position,
+				BreakableTileBreak.NativeDropAngle(RuntimeState), DugUp: dugUp));
 	}
 
-	internal void SpawnBreakableDrop(int dropType, Vector2 position)
-	{
-		int? subId = ItemDrops.DecideBreakableDrop(
-			dropType, _random, _inventory, _saveData);
-		if (subId.HasValue && PartSlotAvailable)
-		{
-			Spawn<ItemDropEffect>(new ItemDropSpawn(
-				subId.Value, position));
-		}
-	}
+	internal void SpawnBreakableDrop(int dropType, Vector2 position) =>
+		SpawnBreakableDrop(dropType, position, dugUp: false);
 
 	internal void SpawnItemHazardEffect(
 		Vector2 position,

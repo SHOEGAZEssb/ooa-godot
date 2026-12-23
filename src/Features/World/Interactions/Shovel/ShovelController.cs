@@ -110,7 +110,7 @@ public sealed class ShovelController
 
         result.ApplyCommonEffects(
             _playSound,
-            (drop, position) => _entities.SpawnBreakableDrop(drop, position, direction),
+            (drop, position) => _entities.SpawnBreakableDrop(drop, position, dugUp: true),
             _rooms.RuntimeState);
 
         if ((record.Effect & 0x1f) == 0x0a)

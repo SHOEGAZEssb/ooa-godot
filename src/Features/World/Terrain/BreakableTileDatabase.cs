@@ -156,18 +156,23 @@ public readonly record struct BreakableTileBreak(
             spawnDrop(Record.Drop, TileCenter);
     }
 
+    // decideItemDropForBrokenTile copies the live Link direction, even
+    // when the breaking projectile travels in another direction.
+    internal static int NativeDropAngle(OracleRuntimeState memory) =>
+        memory.ReadWramByte(0xd008) * 8;
+
     internal void ApplyCommonEffects(
         Action<int> playSound,
         Func<int, int?> decideDrop,
         ICollection<RoomEntitySpawn> spawns,
-        int angle = ObjectAngle.Up)
+        OracleRuntimeState memory)
     {
         ApplyCommonEffects(
             playSound,
             (drop, position) =>
             {
                 if (decideDrop(drop) is int subId)
-                    spawns.Add(new ItemDropSpawn(subId, position, angle));
+                    spawns.Add(new ItemDropSpawn(subId, position, NativeDropAngle(memory)));
             });
     }
 }

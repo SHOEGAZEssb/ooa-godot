@@ -22,6 +22,7 @@ internal sealed partial class MooshStompAttackRoomEntity : Node2D,
     private readonly OracleRoomData _room;
     private readonly BreakableTileDatabase _breakables;
     private readonly OracleSaveData? _saveData;
+    private readonly OracleRuntimeState _memory;
     private readonly Func<Vector2I, int?>? _linkedRoomNeighbor;
     private readonly Action _roomTileChanged;
     private readonly Func<long> _animationTick;
@@ -43,6 +44,7 @@ internal sealed partial class MooshStompAttackRoomEntity : Node2D,
         OracleRoomData room,
         BreakableTileDatabase breakables,
         OracleSaveData? saveData,
+        OracleRuntimeState memory,
         Func<Vector2I, int?>? linkedRoomNeighbor,
         Action roomTileChanged,
         Func<long> animationTick,
@@ -53,6 +55,7 @@ internal sealed partial class MooshStompAttackRoomEntity : Node2D,
         _room = room;
         _breakables = breakables;
         _saveData = saveData;
+        _memory = memory;
         _linkedRoomNeighbor = linkedRoomNeighbor;
         _roomTileChanged = roomTileChanged;
         _animationTick = animationTick;
@@ -106,7 +109,7 @@ internal sealed partial class MooshStompAttackRoomEntity : Node2D,
             return;
         }
         result.ApplyCommonEffects(
-            _playSound, _decideBreakableDrop, spawns);
+            _playSound, _decideBreakableDrop, spawns, _memory);
         if (BreakableTileEffectSpawn.Create(
                 _room, result.TileCenter, result.Record.Effect) is { } effect)
         {

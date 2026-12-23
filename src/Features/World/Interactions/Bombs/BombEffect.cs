@@ -700,7 +700,7 @@ public partial class BombEffect : TransitionOffsetNode2D, ITerrainShadowSource
             return;
         }
         result.ApplyCommonEffects(
-            _playSound, _decideBreakableDrop, spawns);
+            _playSound, _decideBreakableDrop, spawns, MovementMemory);
         if (BreakableTileEffectSpawn.Create(
                 _room, result.TileCenter, result.Record.Effect) is { } effect)
         {

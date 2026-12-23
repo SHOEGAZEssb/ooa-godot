@@ -154,6 +154,7 @@ public sealed partial class ValidationRoot
     private void ValidateSharedSwordDropCollectionRom()
     {
         ValidateSharedNativeItemDropSlotStateRom();
+        ValidateSharedBreakableDropDirectionRom();
         foreach(OracleGame game in new[]{OracleGame.Ages,OracleGame.Seasons})
             WithGameplayCheckpoint(game, (root,batched) =>
             {
@@ -202,6 +203,70 @@ public sealed partial class ValidationRoot
                     FailIf(drop.Collected!=expected || player.Inventory.Rupees!=before+(expected?5:0),
                         $"{game} dx={dx}: sword-hit item drop must collect exactly once on the next PART visit.");
                 }
+            });
+    }
+
+    private void ValidateSharedBreakableDropDirectionRom()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, (root, batched) =>
+            {
+                var session = root._gameplaySession!;
+                var entities = session.Entities;
+                var player = root._scene.Player;
+                var rooms = session.Rooms;
+                entities.Clear();
+                var point = FindDryItemDropApproach(player) ?? throw new InvalidOperationException("Breakable drop needs native floor.");
+                var baseline = entities.Random.CaptureState();
+                var probe = new OracleRandom();
+                OracleRandomState? selected = null;
+                for (int seed = 0; seed < 256; seed++)
+                {
+                    var candidate = baseline with { Rng1 = (byte)seed, Rng2 = 1 };
+                    probe.RestoreState(candidate);
+                    if (entities.ItemDrops.DecideBreakableDrop(1, probe, player.Inventory, rooms.SaveData) is int subId && subId != ItemDropDatabase.Fairy)
+                    { selected = candidate; break; }
+                }
+                FailIf(selected is null, $"{game}: no admitted native nonfairy drop seed.");
+                foreach (int direction in Enumerable.Range(0, 4))
+                foreach (bool dugUp in new[] { false, true })
+                {
+                    entities.Clear();
+                    player.Face((Vector2I)OracleObjectMath.StrictCardinalVector(direction * 8));
+                    entities.Random.RestoreState(selected!.Value);
+                    var native = new FrontendRom(game);
+                    for (int address = 0xc5b0; address < 0xcb00; address++) native[address] = rooms.SaveData.ReadWramByte(address);
+                    native[0xff94] = selected.Value.Rng1;
+                    native[0xff95] = selected.Value.Rng2;
+                    native[0xd008] = (byte)direction;
+                    native[0xff8f] = (byte)(dugUp ? BreakableTileDatabase.SourceShovel : BreakableTileDatabase.SourceEmberSeed);
+                    native[0xff90] = (byte)point.Y; native[0xff91] = (byte)point.X;
+                    int entry = game == OracleGame.Ages ? 0x483d : 0x47ef;
+                    byte[] caller = [0x3e, 0x81, 0xcd, (byte)entry, (byte)(entry >> 8), 0xc9];
+                    for (int i = 0; i < caller.Length; i++) native[0xc100 + i] = caller[i];
+                    native.Call(0xc100, 6);
+                    const int at = 0xd0c0;
+                    FailIf(native[at] == 0 || native[at + 1] != PartId.ItemDrop, $"{game}: native producer failed to allocate.");
+                    entities.SpawnBreakableDrop(1, point, dugUp);
+                    var drop = entities.Entities<ItemDropEffect>().Single();
+                    FailIf(drop.Angle != native[at + 9] || drop.SubId != native[at + 2] ||
+                        drop.NativeVar03 != native[at + 3] || drop.Speed != native[at + 0x10] ||
+                        entities.Random.CaptureState().Rng1 != native[0xff94] || entities.Random.CaptureState().Rng2 != native[0xff95] ||
+                        entities.Random.Calls - selected.Value.Calls != native.RandomCalls,
+                        $"{game}: breakable drop angle/subid/var03/speed/RNG must come from the live Link direction and producer byte.");
+                    if (!dugUp)
+                    {
+                        entities.Random.RestoreState(selected.Value);
+                        var spawns = new List<RoomEntitySpawn>();
+                        var record = new BreakableTileRecord(0, 0, 0, 0, 1, 0, 0, 0, 0);
+                        var broken = new BreakableTileBreak(record, 0, rooms.CurrentRoom.GetPackedPosition(point), point, 0);
+                        broken.ApplyCommonEffects(_ => { }, value => entities.ItemDrops.DecideBreakableDrop(value, entities.Random, player.Inventory, rooms.SaveData), spawns, rooms.RuntimeState);
+                        var queued = spawns.OfType<ItemDropSpawn>().Single();
+                        FailIf(queued.Angle != native[at + 9] || queued.SubId != native[at + 2],
+                            $"{game}: queued breakable producer must use the same direction as direct allocation.");
+                    }
+                }
+                entities.Clear();
             });
     }
 

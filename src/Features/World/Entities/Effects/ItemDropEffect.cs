@@ -155,7 +155,7 @@ public partial class ItemDropEffect : TransitionOffsetNode2D, ITerrainShadowSour
         // drop tables $89/$8a set var03=$02, then the shovel increments it.
         _var03 = (subId == ItemDropDatabase.OneHundredRupeesOrEnemy ? 2 : 0) + (dugUp ? 1 : 0);
         _angle = angle;
-        _speed = dugUp && subId != 0 ? DugUpSpeed : 0;
+        _speed = 0;
         _fairyPosition =
             OracleObjectMovement.Shared.PositionFromPixels(position);
         _soundRequested = soundRequested ?? (static _ => { });
@@ -268,6 +268,7 @@ public partial class ItemDropEffect : TransitionOffsetNode2D, ITerrainShadowSour
             {
                 _state = DropState.Bouncing;
             }
+            if ((_var03 & 1) != 0 && SubId != ItemDropDatabase.Fairy) _speed = DugUpSpeed;
             if (SubId == ItemDropDatabase.Fairy)
             {
                 // itemDrop_initSpeed@fairy converts only the inherited Z

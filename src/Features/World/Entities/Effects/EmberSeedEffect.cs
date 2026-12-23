@@ -678,7 +678,7 @@ public partial class EmberSeedEffect : TransitionOffsetNode2D
             _playSound,
             _decideBreakableDrop,
             spawns,
-            _angle * 4);
+            _movementMemory);
         _roomTileChanged();
     }
 
