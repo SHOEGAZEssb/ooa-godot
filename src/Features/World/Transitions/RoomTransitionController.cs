@@ -879,6 +879,9 @@ public class RoomTransitionController : IDisposable
 		OracleRoomData source = _rooms.CurrentRoom;
 		if (_rooms.RequiresRoomPackFade(_rooms.ActiveGroup, source.Id, targetId))
 		{
+			// cutscene01 marks the outgoing objects before checkRoomPack.
+			// The faded edge uses the same allocation lifecycle as a scroll.
+			NativeObjectEnabledState.MarkRoomObjectsForDeletion(_entities.RuntimeState);
 			PrepareRoomPackTransition(targetId);
 			// cutscene01 -> checkRoomPack -> CUTSCENE_05 performs a full
 			// reload. func_4493 adds byte offsets to the clamped coordinates,

@@ -6,6 +6,35 @@ public sealed partial class ValidationRoot
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
             WithGameplayCheckpoint(game, CheckRoomPackGraphics);
+        WithGameplayCheckpoint(OracleGame.Seasons, CheckOutgoingHoronNpcPackFade);
+    }
+
+    private static void CheckOutgoingHoronNpcPackFade(FrontendValidationRoot root, bool batched)
+    {
+        var session = root._gameplaySession!;
+        var rooms = session.Rooms;
+        rooms.SaveData.SetGlobalFlag(GlobalFlag.IntroDone);
+        rooms.SaveData.SetGlobalFlag(SeasonsGlobalFlag.ImpaAskedToSaveZelda);
+        root._seasonsGameplay!.LoadRoom(0xc5, 2);
+        var player = root._scene.Player;
+        player.WarpTo(new(12, 52));
+        var app = new ApplicationValidationFixture(root);
+        app.Step(3, Vector2.Zero, batched: batched);
+        var sourceNpcs = session.Entities.InteractionSlots.OccupiedSlots()
+            .Where(slot => slot.Entity is NativeNpcRoomEntity)
+            .Select(slot => 0xd040 + slot.Index * 0x100)
+            .Where(address => (rooms.RuntimeState.ReadWramByte(address) & 3) == 1).ToArray();
+        FailIf(sourceNpcs.Length == 0, "Horon $c5 must have a live native source NPC before leaving its room pack.");
+        var native = new LinkCollisionRom(bankedStack: true, game: OracleGame.Seasons);
+        foreach (int address in sourceNpcs) native[address] = rooms.RuntimeState.ReadWramByte(address);
+        native.Call(0x4964, bank: 1);
+        for (int i = 0; i < 16 && !session.Transitions.IsTransitioning; i++)
+            app.StepHostUpdates(1, Vector2.Left, batched: batched);
+        FailIf(!session.Transitions.RoomPackTransitionActive || rooms.CurrentRoom.Id != 0xc5,
+            "Horon $c5 must enter a faded pack edge before replacing its source room.");
+        foreach (int address in sourceNpcs)
+            FailIf(rooms.RuntimeState.ReadWramByte(address) != native[address],
+                $"Horon outgoing NPC ${address:x4} enabled {rooms.RuntimeState.ReadWramByte(address):x2}/{native[address]:x2}.");
     }
 
     private static void CheckRoomPackGraphics(FrontendValidationRoot root, bool batched)
@@ -44,6 +73,17 @@ public sealed partial class ValidationRoot
             $"{save.Game}: fixture did not cross the room pack boundary through ordinary movement.");
         FailIf(session.Transitions.NativeSelectedRoomId != destination || rooms.CurrentRoom.Id != source,
             $"{save.Game}: cutscene05 must select the destination before it replaces the source layout.");
+        // Both normal and room-pack edge admissions execute bank1.setObjectsEnabledTo2
+        // before the destination is loaded. At this boundary no represented outgoing
+        // ordinary object may still have the incoming/active low bits $01.
+        for (int page = 0xd0; page < 0xe0; page++)
+        foreach (int offset in new[] { 0x00, 0x40, 0x80, 0xc0 })
+        {
+            if (offset == 0 && page is >= 0xd2 and < 0xd6) continue;
+            int address = page * 256 + offset;
+            FailIf((rooms.RuntimeState.ReadWramByte(address) & 3) == 1,
+                $"{save.Game}: outgoing slot ${address:x4} was not marked at room-pack edge admission.");
+        }
         // ROM cutscene05 retains w1Link, including a noninitial frame counter.
         // Set a representative live counter to distinguish preservation from reset.
         int[] animationFields = [0xd020, 0xd021, 0xd022, 0xd023, 0xd030, 0xd031];
