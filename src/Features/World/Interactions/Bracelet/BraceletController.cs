@@ -45,6 +45,7 @@ public sealed class BraceletController
     internal BraceletState State => _state;
     internal int Counter => _counter;
     internal BraceletLiftedObject? LiftedObject => _object;
+    internal byte LiftedTileId => _targetTile;
     internal bool HoldingTile => _state == BraceletState.Holding;
 
     public BraceletController(

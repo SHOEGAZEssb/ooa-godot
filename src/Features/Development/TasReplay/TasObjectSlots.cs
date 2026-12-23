@@ -120,6 +120,31 @@ internal sealed record TasObjectSlots(
                         SetPosition(slot, seed.PrecisePosition);
                     }
                 }
+                else if (i == 12 && entities.Bracelet is { LiftedObject: { } tile } bracelet)
+                {
+                    // w1ReservedItemC is the live carried metatile, not a projected draw position.
+                    slot.occupied = true;
+                    slot.owner = nameof(BraceletLiftedObject);
+                    slot.fields["id"] = ItemId.Bracelet;
+                    slot.fields["subid"] = (int)bracelet.LiftedTileId;
+                    slot.fields["state"] = tile.Thrown ? 3 : 2;
+                    slot.fields["visible"] = tile.Visible;
+                    SetPosition(slot, tile.Thrown ? tile.GroundPosition : player.Position + new Vector2(tile.Position.X, 0));
+                    slot.fields["z_fixed"] = tile.Thrown ? tile.ZFixed : (int)tile.Position.Y << 8;
+                    if (tile.Thrown)
+                    {
+                        slot.fields["angle"] = tile.Angle;
+                        slot.fields["speed"] = tile.SpeedRaw;
+                    }
+                }
+                else if (i == 12 && entities.ReservedBraceletChildActive)
+                {
+                    // A non-tile thrown object keeps its own native object slot plus ITEM C.
+                    slot.occupied = true;
+                    slot.owner = nameof(IBraceletChildRoomEntity);
+                    slot.fields["id"] = ItemId.Bracelet;
+                    slot.fields["subid"] = 0;
+                }
                 else if (Byte(slot, 0) != 0)
                 {
                     slot.occupied = true;

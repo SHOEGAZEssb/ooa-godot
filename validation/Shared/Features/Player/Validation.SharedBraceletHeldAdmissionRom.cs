@@ -80,7 +80,42 @@ public sealed partial class ValidationRoot
                     wallNative.Update(held:true,primary:primary);
                     FailIf(bracelet.State != BraceletState.GrabbingWall || wallNative[0xd204] != 1,
                         $"{game}: held input must grab on the following visit when the wall bits are published: A={primary}, clone={bracelet.State}, ROM={wallNative[0xd204]}, walls={memory.ReadWramByte(0xd033):x2}/{wallNative[0xd033]:x2}, parent={memory.ReadWramByte(0xd201):x2}/{wallNative[0xd201]:x2}, Link={player.Position}/{wallNative[0xd00d]},{wallNative[0xd00b]}, terrain={player.World.GetActiveTerrain(player.Position).Terrain.Type}, facing={player.FacingVector}, nativeDir={wallNative[0xd008]}, input={memory.ReadField("wGameKeysPressed"):x2}, turning={memory.ReadField("wLinkTurningDisabled"):x2}, disabled={memory.ReadField("wDisabledObjects"):x2}, immobilized={memory.ReadField("wLinkImmobilized"):x2}, grab={memory.ReadField("wBraceletGrabbingNothing"):x2}, text={root._scene.Dialogue.IsOpen}.");
-                    fixture.Step(1,Vector2.Zero,batched:batched);
+                    bool seenHeld = false, seenThrown = false;
+                    void CompareChild()
+                    {
+                        var slot = TasObjectSlots.Capture(session, player, true).Slots["item"][6];
+                        FailIf(slot.address != 0xdc00 || slot.occupied != wallNative.ChildActive,
+                            $"{game}: reserved Bracelet slot allocation differs.");
+                        if (!wallNative.ChildActive) return;
+                        var fields = slot.fields;
+                        bool thrown = wallNative[0xdc04] == 3;
+                        seenHeld |= !thrown;
+                        seenThrown |= thrown;
+                        FailIf(Convert.ToInt32(fields["id"]) != wallNative[0xdc01] || Convert.ToInt32(fields["subid"]) != wallNative[0xdc02] ||
+                            Convert.ToInt32(fields["state"]) != wallNative[0xdc04] || Convert.ToInt32(fields["x_fixed"]) != wallNative.Word(0xdc0c) ||
+                            Convert.ToInt32(fields["y_fixed"]) != wallNative.Word(0xdc0a) || Convert.ToInt32(fields["z_fixed"]) != unchecked((short)wallNative.Word(0xdc0e)) ||
+                            (bool)fields["visible"] != ((wallNative[0xdc1a] & 0x80) != 0),
+                            $"{game}: reserved Bracelet child state/position differs, {System.Text.Json.JsonSerializer.Serialize(fields)}, " +
+                            $"native state={wallNative[0xdc04]}, X={wallNative.Word(0xdc0c)}, Y={wallNative.Word(0xdc0a)}, Z={unchecked((short)wallNative.Word(0xdc0e))}.");
+                        if (thrown)
+                            FailIf(Convert.ToInt32(fields["angle"]) != wallNative[0xdc09] || Convert.ToInt32(fields["speed"]) != wallNative[0xdc10],
+                                $"{game}: reserved Bracelet child throwing velocity differs.");
+                    }
+                    void StepChild(int angle = 0xff, bool held = false, bool pressed = false)
+                    {
+                        fixture.Step(1, angle == 0xff ? Vector2.Zero : OracleObjectMath.StrictCardinalVector(angle),
+                            held: held ? [button] : [], pressed: pressed ? [button] : [], batched: batched);
+                        wallNative.Update(angle, held, pressed, primary);
+                        CompareChild();
+                    }
+                    CompareChild();
+                    for (int visit = 0; visit < 11; visit++) StepChild(16, held: true);
+                    for (int visit = 0; visit < 13; visit++) StepChild();
+                    FailIf(!bracelet.HoldingTile || !seenHeld, $"{game}: original Bracelet must allocate and hold the metatile.");
+                    StepChild(0, held: true, pressed: true);
+                    for (int visit = 0; visit < 60; visit++) StepChild();
+                    FailIf(!seenThrown || wallNative.ChildActive || bracelet.LiftedObject is not null,
+                        $"{game}: original thrown Bracelet child must retire on impact.");
                 }
             });
     }
