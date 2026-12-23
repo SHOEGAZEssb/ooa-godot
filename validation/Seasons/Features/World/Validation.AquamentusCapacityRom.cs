@@ -23,8 +23,9 @@ public sealed partial class ValidationRoot
                 native.SetNativeByte(s.Memory.FieldAddress("wScrollMode"),1);native.SetNativeByte(s.Memory.FieldAddress("wNumEnemies"),1);
                 native.SetNativeByte(s.Memory.FieldAddress("wDisabledObjects"),2);
                 int at=0xd080+parentSlot*256;native[at]=0x11;native[at+1]=0x78;native[at+11]=80;native[at+13]=176;
-                FailIf(((AquamentusCharacter)parent.Node).Health!=native[at+0x29],
-                    "Aquamentus health remains uninitialized until the first enemy visit.");
+                var allocated = (AquamentusCharacter)parent.Node;
+                FailIf(allocated.Health!=native[at+0x29] || allocated.Animation.RemainingUpdates!=native[at+0x20] || allocated.AnimationParameter!=native[at+0x21],
+                    "Aquamentus health and animation remain uninitialized until the first enemy visit.");
                 var blockers=new Dictionary<int,IRoomEntity>();
                 foreach(int slot in Enumerable.Range(0,16).Where(slot=>slot!=parentSlot))
                 {
@@ -42,6 +43,7 @@ public sealed partial class ValidationRoot
                     {
                         int address=0xd080+actor.Slot*256;
                         FailIf(actor.State!=native[address+4]||actor.SubId!=native[address+2]||actor.Counter!=native[address+6]||actor.Health!=native[address+0x29]||
+                            actor.Animation.RemainingUpdates!=native[address+0x20]||actor.AnimationParameter!=native[address+0x21]||
                             actor.Position!=new Vector2(native.Word(address+12)/256f,native.Word(address+10)/256f)||
                             actor.ZFixed!=unchecked((short)native.Word(address+14))||actor.CollisionEnabled!=((native[address+0x24]&128)!=0),
                             $"Aquamentus parent${parentSlot:x2}, update{update}, slot${actor.Slot:x2}: state {actor.State}/{native[address+4]}, subid {actor.SubId}/{native[address+2]}, counter {actor.Counter}/{native[address+6]}, XY {actor.Position}/{new Vector2(native.Word(address+12)/256f,native.Word(address+10)/256f)}, Z {actor.ZFixed}/{unchecked((short)native.Word(address+14))}, collision {actor.CollisionEnabled}/{((native[address+0x24]&128)!=0)}.");

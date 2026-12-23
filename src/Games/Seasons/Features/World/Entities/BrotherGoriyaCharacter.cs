@@ -33,7 +33,7 @@ internal sealed partial class BrotherGoriyaCharacter : EnemyCharacter
         RoomEntityManager world,BrotherGoriyaDatabase data)
     {
         Record=record;SubId=record.SubId;_world=world;_data=data;
-        InitializeEnemy(position,EnemyCharacterConfiguration.FromImported(record),paletteVariants:[1,2],deferNativeHealth:true);
+        InitializeEnemy(position,EnemyCharacterConfiguration.FromImported(record),paletteVariants:[1,2],deferNativeInitialization:true);
         ConfigureSwordKnockback(room,EnemyKnockbackMotion.Terrain,nativeSpeed:()=>Speed);
         _movement=new(this,room);Visible=false;
     }

@@ -44,7 +44,7 @@ internal sealed partial class AquamentusCharacter : EnemyCharacter
     internal void Initialize(ImportedEnemyDefinition record,Vector2 position,RoomEntityManager world,bool counted)
     {
         Record=record;_world=world;_data=AquamentusDatabase.For(record.AssetRoot);OwnsRoomCount=counted;
-        InitializeEnemy(position,EnemyCharacterConfiguration.FromImported(record),paletteOverrides:_data.Palette,positionedOam:true,deferNativeHealth:true);
+        InitializeEnemy(position,EnemyCharacterConfiguration.FromImported(record),paletteOverrides:_data.Palette,positionedOam:true,deferNativeInitialization:true);
         if(_birthParent is not null)ZFixed=unchecked((short)(_birthParent.ZFixed&0xff00));
         Visible=false;
     }

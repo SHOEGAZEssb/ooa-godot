@@ -55,7 +55,7 @@ public partial class OctorokCharacter : EnemyCharacter
                 record.SpriteName,
                 encodedAnimations,
                 record.TileBase,
-                record.Palette), deferNativeHealth: true);
+                record.Palette), deferNativeInitialization: true);
         ConfigureSwordKnockback(
             room,
             EnemyKnockbackMotion.Terrain,

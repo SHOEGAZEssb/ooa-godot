@@ -20,7 +20,7 @@ internal sealed partial class RiverZoraCharacter : EnemyCharacter
         Record = record;
         _room = room;
         _random = random;
-        InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record), deferNativeHealth: true);
+        InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record), deferNativeInitialization: true);
         Visible = false;
     }
 

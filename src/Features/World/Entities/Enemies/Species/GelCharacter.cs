@@ -50,7 +50,7 @@ public partial class GelCharacter : EnemyCharacter, ITerrainShadowSource
         _state = GelState.Uninitialized;
         _collisionEnabled = false;
 
-        InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(definition), deferNativeHealth: true);
+        InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(definition), deferNativeInitialization: true);
         ConfigureSwordKnockback(room, EnemyKnockbackMotion.Terrain);
         ConfigureHazards(
             room,

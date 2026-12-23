@@ -61,13 +61,12 @@ public partial class StalfosCharacter : EnemyCharacter, ISwitchHookEnemy, ITerra
                 record.SpriteName,
                 new[] { record.WalkAnimation, record.JumpAnimation },
                 record.TileBase,
-                record.Palette), deferNativeHealth: true);
+                record.Palette), deferNativeInitialization: true);
         Visible = false;
         ConfigureSwordKnockback(
             room,
             EnemyKnockbackMotion.Terrain,
             checksHazards: true);
-        RestartAnimation(0);
         ConfigureHazards(room, zPosition: () => _zFixed);
     }
 

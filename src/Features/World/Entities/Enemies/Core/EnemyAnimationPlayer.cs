@@ -273,6 +273,18 @@ internal sealed class EnemyAnimationPlayer
             $"Enemy animation palette ${palette:x2} was not loaded as a variant.");
     }
 
+    // Build the first texture before the native slot dispatch, but do not
+    // publish a live animation timer or parameter yet.
+    internal void PrepareAnimation(int index)
+    {
+        _animationIndex = index;
+        _frameIndex = 0;
+        _frameCounter = 0;
+        _parameterConsumed = true;
+        _parameterOverride = null;
+        _entity.QueueRedraw();
+    }
+
     public void SetAnimation(int index)
     {
         _parameterConsumed = false;

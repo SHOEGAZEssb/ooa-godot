@@ -36,7 +36,7 @@ internal sealed partial class FloormasterCharacter : EnemyCharacter, ITerrainSha
     {
         AssetRoot = record.AssetRoot;
         Record = record; _room = room; _random = random; _parent = parent; _spawn = spawn;
-        InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record), deferNativeHealth: true);
+        InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record), deferNativeInitialization: true);
         ConfigureSwordKnockback(room, EnemyKnockbackMotion.ScreenBoundary, nativeSpeed: () => Speed);
         Visible = false;
     }

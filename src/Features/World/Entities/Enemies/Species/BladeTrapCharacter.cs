@@ -28,7 +28,7 @@ internal partial class BladeTrapCharacter : EnemyCharacter
         _random = random;
         _sound = sound;
         _movement = new EnemyTerrainMovement(this, room);
-        InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record), deferNativeHealth: true);
+        InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record), deferNativeInitialization: true);
         Visible = false;
     }
 
@@ -38,6 +38,7 @@ internal partial class BladeTrapCharacter : EnemyCharacter
     {
         // enemyCode0e handles status $04 (JUST_HIT) through its ordinary AI.
         if (BeginFrame(continueDuringJustHit: true)) return;
+        if (InitializationPending) ConsumeNativeStandardInit(_random);
         // enemyCode0e animates before its dispatch, including the waiting and
         // cooldown states. It never calls the common hazard handler.
         AdvanceAnimation();
@@ -47,7 +48,6 @@ internal partial class BladeTrapCharacter : EnemyCharacter
             // bladeTrap_initCircular packs the center into Y and radius into X.
             if (State == BladeTrapState.Uninitialized)
             {
-                ConsumeNativeStandardInit(_random);
                 Angle = _random.Next().Value & 0x1f;
                 int packed = (int)Position.Y;
                 _center = new((packed & 15) * 16 + 8, (packed & 0xf0) + 8);
@@ -62,7 +62,6 @@ internal partial class BladeTrapCharacter : EnemyCharacter
         switch (State)
         {
             case BladeTrapState.Uninitialized:
-                ConsumeNativeStandardInit(_random); // shared native properties and var3d.
                 SpeedRaw = _behavior[0].Value;
                 State = BladeTrapState.Initializing;
                 Visible = true;
@@ -108,7 +107,6 @@ internal partial class BladeTrapCharacter : EnemyCharacter
         switch (State)
         {
             case BladeTrapState.Uninitialized:
-                ConsumeNativeStandardInit(_random);
                 RestartAnimation(1); SpeedRaw=1; State=BladeTrapState.Initializing; Visible=true; return;
             case BladeTrapState.Initializing:
                 State=BladeTrapState.Waiting; SpeedRaw=red[0].Value; RestartAnimation(1); return;

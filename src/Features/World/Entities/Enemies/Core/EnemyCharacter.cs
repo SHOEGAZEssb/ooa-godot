@@ -17,6 +17,7 @@ public abstract partial class EnemyCharacter : TransitionOffsetNode2D
         if (_pendingNativeInitialHealth is int health)
         {
             Health = health;
+            RestartAnimation(_animation.AnimationIndex);
             _pendingNativeInitialHealth = null;
         }
         var result = random.Next();
@@ -131,13 +132,13 @@ public abstract partial class EnemyCharacter : TransitionOffsetNode2D
         bool positionedOam = false,
         IReadOnlyList<int>? paletteVariants = null,
         IReadOnlyList<int[]>? animationSourceOffsets = null,
-        bool deferNativeHealth = false)
+        bool deferNativeInitialization = false)
     {
         AssetRoot = configuration.AssetRoot;
         Position = position;
         NativeStandardRandom = null;
-        _pendingNativeInitialHealth = deferNativeHealth ? configuration.Health : null;
-        Health = deferNativeHealth ? 0 : configuration.Health;
+        _pendingNativeInitialHealth = deferNativeInitialization ? configuration.Health : null;
+        Health = deferNativeInitialization ? 0 : configuration.Health;
         IsDead = false;
         SwallowPending = false;
         DiedInHazard = false;
@@ -178,9 +179,12 @@ public abstract partial class EnemyCharacter : TransitionOffsetNode2D
             positionedOam,
             paletteVariants,
             animationSourceOffsets);
-        // enemyLoadGraphicsAndProperties always loads the first animation
-        // frame. SetAnimation can skip index zero on a newly created player.
-        RestartAnimation(initialAnimation);
+        // The native graphics loader publishes the first animation only at
+        // the first eligible enemy update. Preload its texture separately.
+        if (deferNativeInitialization)
+            _animation.PrepareAnimation(Mathf.Clamp(initialAnimation, 0, _animationCount - 1));
+        else
+            RestartAnimation(initialAnimation);
         QueueRedraw();
     }
 

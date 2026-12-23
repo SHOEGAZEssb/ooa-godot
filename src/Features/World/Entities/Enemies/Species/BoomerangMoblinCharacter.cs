@@ -56,7 +56,7 @@ internal partial class BoomerangMoblinCharacter : EnemyCharacter
         Record = record;
         InitializeEnemy(
             position,
-            EnemyCharacterConfiguration.FromImported(record), deferNativeHealth: true);
+            EnemyCharacterConfiguration.FromImported(record), deferNativeInitialization: true);
         Visible = false;
         _random = random;
         _movement = new EnemyTerrainMovement(this, room);

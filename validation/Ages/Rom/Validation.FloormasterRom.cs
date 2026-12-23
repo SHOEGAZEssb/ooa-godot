@@ -36,7 +36,8 @@ public sealed partial class ValidationRoot
             rom[0xcc08] = ValidationRom.LoadCleanUs().Span[0xfdd4b + 0x35 * 4];
             int parentAddress = 0xd080 + parentSlot * 256;
             rom[parentAddress] = (byte)(room == 0x19 ? 0x71 : 0x11); rom[parentAddress + 1] = 0x35;
-            FailIf(parent.Health != rom[parentAddress + 0x29], "Ages Floormaster health remains uninitialized until the first enemy visit.");
+            FailIf(parent.Health != rom[parentAddress + 0x29] || parent.Animation.RemainingUpdates != rom[parentAddress + 0x20] || parent.AnimationParameter != rom[parentAddress + 0x21],
+                "Ages Floormaster health and animation remain uninitialized until the first enemy visit.");
             rom.Word(parentAddress + 10, 0x3000); rom.Word(parentAddress + 12, room == 0x19 ? 0 : 0x1000);
             if (room == 0x19)
             {

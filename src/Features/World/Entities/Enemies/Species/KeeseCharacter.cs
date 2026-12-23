@@ -57,12 +57,11 @@ public partial class KeeseCharacter : EnemyCharacter
                 record.SpriteName,
                 new[] { record.IdleAnimation, record.FlyAnimation },
                 record.TileBase,
-                record.Palette), deferNativeHealth: true);
+                record.Palette), deferNativeInitialization: true);
         ConfigureSwordKnockback(
             room,
             EnemyKnockbackMotion.ScreenBoundary,
             nativeSpeed: () => _speed);
-        RestartAnimation(0);
         Visible = false;
     }
 

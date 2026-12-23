@@ -19,8 +19,9 @@ public sealed partial class ValidationRoot
                 foreach(var field in new[]{("wActiveGroup",4),("wActiveRoom",0x17),("wNumEnemies",1),("wScrollMode",1)})
                     native.SetNativeByte(s.Memory.FieldAddress(field.Item1),(byte)field.Item2);
                 native[0xd080]=0x11;native[0xd081]=0x35;native[0xd08b]=64;
-                FailIf(entities.Entities<FloormasterCharacter>().Single().Health!=native[0xd0a9],
-                    "Seasons Floormaster health remains uninitialized until the first enemy visit.");
+                var allocated = entities.Entities<FloormasterCharacter>().Single();
+                FailIf(allocated.Health!=native[0xd0a9] || allocated.Animation.RemainingUpdates!=native[0xd0a0] || allocated.AnimationParameter!=native[0xd0a1],
+                    "Seasons Floormaster health and animation remain uninitialized until the first enemy visit.");
                 bool text=false,sawRetreat=false;int update=0,maximumHands=0;
                 entities.TextActiveSource=()=>text;
                 app.Step(650,Vector2.Zero,batched:batched,afterUpdate:()=>
@@ -102,6 +103,7 @@ public sealed partial class ValidationRoot
                 {
                     var hand=(FloormasterCharacter)adapter.Node;int address=0xd080+adapter.Slot*256;
                     FailIf(hand.State!=native[address+4]||hand.Counter!=native[address+6]||hand.Record.SubId!=native[address+2]||hand.Health!=native[address+0x29]||
+                        hand.Animation.RemainingUpdates!=native[address+0x20]||hand.AnimationParameter!=native[address+0x21]||
                         hand.Position!=new Vector2(native.Word(address+12)/256f,native.Word(address+10)/256f),
                         $"Floormaster capacity/released-slot publication differs: parent${parentSlot:x2}, slot${adapter.Slot:x2}.");
                 }

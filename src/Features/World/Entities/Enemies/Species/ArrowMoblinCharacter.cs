@@ -83,9 +83,8 @@ internal partial class ArrowMoblinCharacter : EnemyCharacter, ISwitchHookEnemy, 
 
         InitializeEnemy(
             position,
-            EnemyCharacterConfiguration.FromImported(record), deferNativeHealth: true);
+            EnemyCharacterConfiguration.FromImported(record), deferNativeInitialization: true);
         Visible = false;
-        RestartAnimation(0);
         ConfigureSwordKnockback(
             room,
             EnemyKnockbackMotion.Terrain,
