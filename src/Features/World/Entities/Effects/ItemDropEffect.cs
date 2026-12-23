@@ -94,6 +94,12 @@ public partial class ItemDropEffect : TransitionOffsetNode2D, ITerrainShadowSour
     internal int ZFixed => _zFixed;
     internal int SpeedZ => _speedZ;
     internal int Counter => _counter;
+    // partCommon_standardUpdate publishes health at state zero; effect $23
+    // clears it before the next visit collects the item. Boomerang contact
+    // instead publishes JUST_HIT and is consumed by the attachment handler.
+    internal int NativeHealth => _state == DropState.Initializing || _healthCleared || _weaponCollectionPending ? 0 : 1;
+    internal bool NativeHitPending => _attachmentPending;
+    internal int NativeVar03 => _var03;
     internal bool CollisionEnabled => _collisionEnabled;
     internal int ElapsedFrames { get; private set; }
     internal Vector2 PrecisePosition => _precisePosition;

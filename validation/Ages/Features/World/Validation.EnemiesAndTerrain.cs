@@ -5851,10 +5851,12 @@ public sealed partial class ValidationRoot
             "Could not place Link's initial up-sword arc over a grounded item drop.");
         bool swordReportedEnemyContact = _entities.ApplySwordHit(
             swordHitbox, _player.Position);
-        // COLLISIONEFFECT_23 is observed by partCode01 on its next update.
+        // This fixture advances entity handlers without GameplaySession's
+        // collision phase. Run that phase explicitly before the next PART visit.
+        _entities.ResolvePostObjectCollisions(_player);
         FailIf(
-            swordDrop.Collected || swordDrop.Finished,
-            "The sword granted PART_ITEM_DROP before the part's next update.");
+            swordDrop.Collected || swordDrop.Finished || swordDrop.NativeHealth != 0,
+            "The sword must clear PART_ITEM_DROP health without granting the item until the next part update.");
         _entities.AdvanceEntityFrames(1.0 / 60.0, _player);
         FailIf(
             !swordDrop.Collected || !swordDrop.Finished ||

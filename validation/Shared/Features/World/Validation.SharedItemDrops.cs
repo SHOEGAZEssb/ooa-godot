@@ -153,6 +153,7 @@ public sealed partial class ValidationRoot
     }
     private void ValidateSharedSwordDropCollectionRom()
     {
+        ValidateSharedNativeItemDropSlotStateRom();
         foreach(OracleGame game in new[]{OracleGame.Ages,OracleGame.Seasons})
             WithGameplayCheckpoint(game, (root,batched) =>
             {
@@ -201,6 +202,49 @@ public sealed partial class ValidationRoot
                     FailIf(drop.Collected!=expected || player.Inventory.Rupees!=before+(expected?5:0),
                         $"{game} dx={dx}: sword-hit item drop must collect exactly once on the next PART visit.");
                 }
+            });
+    }
+
+    private void ValidateSharedNativeItemDropSlotStateRom()
+    {
+        foreach(var game in new[]{OracleGame.Ages,OracleGame.Seasons})
+            WithGameplayCheckpoint(game, (root,batched) =>
+            {
+                var session=root._gameplaySession!;
+                var entities=session.Entities;
+                var rooms=session.Rooms;
+                var player=root._scene.Player;
+                var app=new ApplicationValidationFixture(root);
+                entities.Clear();
+                var dry=FindDryItemDropApproach(player);
+                FailIf(dry is null,"Item drop diagnostics require dry native floor.");
+                player.WarpTo(dry!.Value);
+                var point=dry.Value+Vector2.Right*24;
+                var drop=entities.Spawn<ItemDropEffect>(new ItemDropSpawn(ItemDropDatabase.Heart,point));
+                var native=new BraceletRom(rooms.CurrentRoom,player.PrecisePosition,0,player.Inventory.ActiveRing,game:game);
+                native.LoadSave(rooms.SaveData);
+                const int at=0xd0c0;
+                native[at]=1;native[at+1]=PartId.ItemDrop;native[at+2]=ItemDropDatabase.Heart;
+                native.Word(at+0xa,(int)(point.Y*256));native.Word(at+0xc,(int)(point.X*256));
+                for(int visit=0;visit<=48;visit++)
+                {
+                    var data=TasObjectSlots.Capture(session,player,true).Slots["part"][0];
+                    var expected=new Dictionary<string,int>{["id"]=native[at+1],["subid"]=native[at+2],
+                        ["state"]=native[at+4],["var03"]=native[at+3],["counter1"]=native[at+6],
+                        ["angle"]=native[at+9],["speed"]=native[at+0x10],["x_fixed"]=native.Word(at+0xc),
+                        ["y_fixed"]=native.Word(at+0xa),["z_fixed"]=unchecked((short)native.Word(at+0xe)),
+                        ["health"]=native[at+0x29],["invincibility_counter"]=native[at+0x2b],
+                        ["hit_pending"]=(native[at+0x2a]&0x80)!=0?1:0,["visible"]=(native[at+0x1a]&0x80)!=0?1:0};
+                    FailIf(data.occupied!=true || drop.Finished,"Native test drop must remain allocated through its bounce.");
+                    foreach(var (field,value) in expected)
+                        FailIf(Convert.ToInt32(data.fields[field])!=value,
+                            $"{game}: native PART$01 visit {visit} {field} {data.fields[field]}/{value}.");
+                    if(visit==48)break;
+                    app.Step(1,Vector2.Zero,batched:batched);
+                    native[0xcc00]=(byte)entities.FrameCounter;
+                    native.AdvanceParts();
+                }
+                FailIf(drop.State!=DropState.Grounded,"Native item drop trace must include grounded state after bouncing.");
             });
     }
 

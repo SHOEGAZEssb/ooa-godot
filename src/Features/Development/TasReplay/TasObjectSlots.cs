@@ -248,7 +248,23 @@ internal sealed record TasObjectSlots(
                 var actor = entities.PartSlots.Resolve(i);
                 slot.occupied = actor is not null;
                 slot.owner = actor?.GetType().Name;
-                if (actor?.PresentationNode is BossShadowEffect shadow)
+                if (actor?.PresentationNode is ItemDropEffect drop)
+                {
+                    slot.fields["id"] = PartId.ItemDrop;
+                    slot.fields["subid"] = drop.SubId;
+                    slot.fields["var03"] = drop.NativeVar03;
+                    slot.fields["state"] = (int)drop.State;
+                    slot.fields["counter1"] = drop.Counter;
+                    slot.fields["angle"] = drop.Angle;
+                    slot.fields["speed"] = drop.Speed;
+                    slot.fields["z_fixed"] = drop.ZFixed;
+                    slot.fields["health"] = drop.NativeHealth;
+                    slot.fields["hit_pending"] = drop.NativeHitPending;
+                    slot.fields["invincibility_counter"] = unchecked((byte)drop.InvincibilityCounter);
+                    slot.fields["visible"] = drop.Visible;
+                    SetPosition(slot, drop.PrecisePosition);
+                }
+                else if (actor?.PresentationNode is BossShadowEffect shadow)
                 {
                     slot.fields["id"] = PartId.Shadow;
                     slot.fields["subid"] = shadow.Size;
