@@ -31,6 +31,8 @@ public sealed partial class ValidationRoot
                 rom[address + 2] = 3;
                 rom.Word(address + 10, (int)(entity.Node.Position.Y * 256));
                 rom.Word(address + 12, (int)(entity.Node.Position.X * 256));
+                FailIf(((GiantBladeTrapCharacter)entity.Node).Health != rom[address + 0x29] || rom[address + 0x29] != 0,
+                    "Giant trap allocation must leave health zero until the state-zero visit.");
             }
             bool frozen = true;
             int update = 0, turns = 0;

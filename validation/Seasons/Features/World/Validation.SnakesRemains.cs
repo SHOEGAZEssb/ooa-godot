@@ -689,6 +689,8 @@ public sealed partial class ValidationRoot
                 native[address + 2] = (byte)trap.Record.SubId;
                 native.Word(address + 10, (int)trap.Position.Y * 256);
                 native.Word(address + 12, (int)trap.Position.X * 256);
+                FailIf(trap.Health != native[address + 0x29] || trap.Health != 0,
+                    "$4:31 Giant Blade Trap allocation must leave health zero until the state-zero visit.");
             }
             int[] turns = new int[traps.Length];
             for (int tick = 0; tick < 240; tick++)
@@ -702,7 +704,8 @@ public sealed partial class ValidationRoot
                     if (trap.State == 10 && trap.Counter == 1) turns[i]++;
                     var xy = new Vector2(native.Word(address + 12) / 256f, native.Word(address + 10) / 256f);
                     FailIf(trap.State != native[address + 4] || trap.Counter != native[address + 6] ||
-                        trap.Angle != native[address + 9] || trap.Speed != native[address + 16] || trap.Position != xy,
+                        trap.Angle != native[address + 9] || trap.Speed != native[address + 16] ||
+                        trap.Health != native[address + 0x29] || trap.Position != xy,
                         $"$4:31 trap $2a:${trap.Record.SubId:x2} at update {tick}: state {trap.State}/{native[address + 4]}, counter {trap.Counter}/{native[address + 6]}, angle {trap.Angle}/{native[address + 9]}, speed {trap.Speed}/{native[address + 16]}, position {trap.Position}/{xy}.");
                 }
             }

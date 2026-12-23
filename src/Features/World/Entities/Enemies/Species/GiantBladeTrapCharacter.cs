@@ -25,7 +25,7 @@ internal sealed partial class GiantBladeTrapCharacter : EnemyCharacter
         Record = record;
         _room = room;
         _random = random;
-        InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record));
+        InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record), deferNativeInitialization: true);
         Visible = false;
     }
 
@@ -37,7 +37,7 @@ internal sealed partial class GiantBladeTrapCharacter : EnemyCharacter
         switch (State)
         {
             case 0:
-                _random.Next(); // enemyStandardUpdate's common var3d byte
+                ConsumeNativeStandardInit(_random); // enemyStandardUpdate loads health and var3d.
                 // rst_jumpTable leaves this routine's low address byte in A
                 // for ecom_setSpeedAndState8; the first moving update replaces it.
                 Speed = Behavior.InitialSpeed;
