@@ -159,6 +159,14 @@ public sealed class BraceletController
         bool assignedButtonHeld = ParentItemButtons.IsHeld(_rooms.RuntimeState, 2, primaryHeld, secondaryHeld);
         switch (_state)
         {
+            case BraceletState.HoldingEntity:
+                if (!player.IsCarryingObject)
+                {
+                    ResetParent(player);
+                    return false;
+                }
+                goto case BraceletState.Idle;
+
             case BraceletState.Idle:
                 // non-tile Bracelet objects (for example Pumpkin Head's
                 // exposed head) own their carried state. State 3 of the
@@ -514,7 +522,7 @@ public sealed class BraceletController
         player.SetBraceletLiftCollisionsDisabled(false);
         player.BeginCarriedObjectPose();
         _counter = 0;
-        _state = BraceletState.Idle;
+        _state = BraceletState.HoldingEntity;
     }
 
     internal void UpdateHeldPosition(Player player)
@@ -756,6 +764,7 @@ internal enum BraceletState
     PullingInteraction,
     Lifting,
     LiftingEntity,
+    HoldingEntity,
     Holding,
     Throwing,
     Projectile

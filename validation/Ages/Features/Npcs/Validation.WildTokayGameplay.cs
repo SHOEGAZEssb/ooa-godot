@@ -45,7 +45,7 @@ public sealed partial class ValidationRoot
                 bool press=false;Vector2 movement=Vector2.Zero;
                 if(_player.IsCarryingObject)
                 {
-                    if(target is not null&&_bracelet.State==BraceletState.Idle)
+                    if(target is not null&&_bracelet.State==BraceletState.HoldingEntity)
                     {
                         float x=target.Node.Position.X<80?52:108;
                         if(Mathf.Abs(_player.Position.X-x)>1)movement=_player.Position.X<x?Vector2.Right:Vector2.Left;
