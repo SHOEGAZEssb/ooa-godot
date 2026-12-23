@@ -545,6 +545,8 @@ public sealed partial class ValidationRoot
                 native.Word(at + 10, (int)actor.Position.Y << 8);
                 native.Word(at + 12, (int)actor.Position.X << 8);
                 if (actor is SparkCharacter spark) CompareSparkSlot(spark, native, at, "Seasons allocation");
+                if (actor is PolsVoiceCharacter pols)
+                    FailIf(pols.Health != native[at + 0x29], $"Pols Voice slot {index}: health must remain zero during allocation.");
             }
             int airborne = 0;
             for (int tick = 0; tick < updates; tick++)
@@ -571,7 +573,7 @@ public sealed partial class ValidationRoot
                     {
                         if (pols.ZHigh < 0) airborne++;
                         FailIf((int)pols.State != native[at + 4] || pols.Counter != native[at + 6] ||
-                            pols.ZFixed != (short)native.Word(at + 14),
+                            pols.ZFixed != (short)native.Word(at + 14) || pols.Health != native[at + 0x29],
                             $"Pols Voice slot {index}, update {tick}: state/counter/Z {(int)pols.State}/{pols.Counter}/{pols.ZFixed}, retail {native[at + 4]}/{native[at + 6]}/{(short)native.Word(at + 14)}.");
                     }
                 }

@@ -56,7 +56,7 @@ internal partial class PolsVoiceCharacter : EnemyCharacter, ITerrainShadowSource
         DiedFromInstrument = false;
         InitializeEnemy(
             position,
-            EnemyCharacterConfiguration.FromImported(record));
+            EnemyCharacterConfiguration.FromImported(record), deferNativeInitialization: true);
         Visible = false;
         ConfigureSwordKnockback(
             room,
@@ -150,7 +150,7 @@ internal partial class PolsVoiceCharacter : EnemyCharacter, ITerrainShadowSource
 
     private void InitializeWaitingState()
     {
-        _random.Next(); // enemyStandardUpdate initializes var3d before the species dispatch.
+        ConsumeNativeStandardInit(_random); // shared native properties, graphics and var3d.
         OracleRandomResult result = _random.Next();
         _counter = (result.Value & Behavior.InitialCounterMask) +
             Behavior.InitialCounterAdd;
