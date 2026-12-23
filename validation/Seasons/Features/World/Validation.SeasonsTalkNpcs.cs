@@ -460,6 +460,52 @@ public sealed partial class ValidationRoot
         }
     }
 
+    private void ValidateSeasonsNpcInitializationTailsRom()
+    {
+        WithGameplayCheckpoint(OracleGame.Seasons, (root, batched) =>
+        {
+            var s = root._seasonsGameplay!;
+            var app = new ApplicationValidationFixture(root);
+            s.Save.SetRoomFlag(0, 0xe2, 0x40);
+            s.Save.SetGlobalFlag(0x17);
+            foreach (var (group, room, id) in new[] { (1, 0x05, 0x30), (1, 0x25, 0x32), (0, 0xe2, 0xb1) })
+            {
+                s.DebugTravel(group, room);
+                var point = (from y in Enumerable.Range(1, 14).Select(i => i * 8)
+                            from x in Enumerable.Range(1, 18).Select(i => i * 8)
+                            let v = new Vector2(x, y)
+                            where s.Room.GetTerrainInfo(v) is { Collision: 0, Hazard: HazardType.None }
+                            select v).First();
+                s.Link.WarpTo(point);
+                var native = new BraceletRom(s.Room, s.Link.PrecisePosition, ObjectDirection.Down, s.Inventory.ActiveRing, game: OracleGame.Seasons);
+                native.LoadSave(s.Save);
+                native.SetNativeByte(s.Memory.FieldAddress("wActiveGroup"), (byte)group);
+                native.SetNativeByte(s.Memory.FieldAddress("wScrollMode"), 1);
+                var stream = NativeObjectStreamDatabase.For(s.Rooms.AssetRoot);
+                native.ParseObjectAddress(stream.Root(group, room));
+                var actors = s.Entities.EntityAdapters<NativeNpcRoomEntity>().Where(a => a.Npc.Record.Id == id).ToArray();
+                FailIf(actors.Length == 0, $"Seasons ${id:x2} must have an actual source placement in $({group:x1}:{room:x2}).");
+                native.AdvanceInteractions(s.FrameCounter);
+                app.StepLogicalUpdates(1, Vector2.Zero, batched: batched);
+                var slots = TasObjectSlots.Capture(root._gameplaySession!, s.Link, true).Slots["interaction"];
+                foreach (var actor in actors)
+                {
+                    int page = s.Entities.InteractionSlots.RequireIndex(actor);
+                    // The native ship room also has unrelated allocations not
+                    // represented by this NPC-handler fixture. Resolve the
+                    // same source actor, without claiming room allocation parity.
+                    int nativePage = id == 0xb1 ? Enumerable.Range(2, 14).Single(i =>
+                        native[0xd041 + i * 256] == id && native[0xd042 + i * 256] == actor.Npc.Record.SubId) : page;
+                    int at = 0xd040 + nativePage * 256;
+                    var slot = slots[page];
+                    foreach (var (name, offset) in new (string, int)[] { ("id", 1), ("subid", 2), ("state", 4), ("anim_counter", 0x20), ("anim_parameter", 0x21), ("visible_flags", 0x1a) })
+                        FailIf(Convert.ToInt32(slot.fields[name]) != native[at + offset],
+                            $"Seasons ${id:x2}:${actor.Npc.Record.SubId:x2} state zero: {name} {slot.fields[name]}/{native[at + offset]}.");
+                }
+            }
+        });
+    }
+
     private void ValidateSeasonsTalkNpcNativeUpdates()
     {
         foreach(bool batched in new[]{false,true})

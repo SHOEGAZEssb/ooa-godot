@@ -89,6 +89,8 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
         _selectedState = _source.Id == 0x3e ? SeasonsNpcStoryState.HoronStage(_session.Save,_session.Memory) : 0;
         Entity.SetScriptVisible(true);
         Entity.ZIndex=id==0xb8?ObjectDrawPriority.FixedHighPriorityZIndex:ObjectDrawPriority.BehindLinkZIndex;
+        // shipPiratian.s publishes objectSetVisiblec2 before the script runs.
+        if (id == 0xb1) Entity.SetExplicitDrawPriority(ObjectDrawPriority.BehindLinkZIndex, withTerrainEffects: true);
         bool linkedNpc = id is SeasonsInteractionId.LinkedFountainLady or SeasonsInteractionId.ZeldaVillagerBc;
         Script = linkedNpc || _source is { Id: 0x40, SubId: 7 }
             ? new SeasonsUpgradeSecretScriptHost(this, _session, _data, selected.Script)
@@ -182,7 +184,13 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
         if (_source.Id is 0x80 or 0xc2)
         { Entity.AnimateAsNpcOneUpdate(frame.Player); return false; }
         if (_source.Id is 0x30 or 0x32 or 0xb1)
-        { Script.AdvanceObjectUpdate(frame.Player); Script.AdvanceObjectUpdate(frame.Player); }
+        {
+            Script.AdvanceObjectUpdate(frame.Player);
+            Script.AdvanceObjectUpdate(frame.Player);
+            // subrosianWithBuckets.s ends state zero with the ordinary NPC
+            // animation, Link collision and relative terrain-priority helper.
+            if (_source.Id == 0x32 && !Finished) Entity.AnimateAsNpcOneUpdate(frame.Player);
+        }
         else if (_source.Id != 0x9d) Script.AdvanceObjectUpdate(frame.Player);
         if (_source.Id == SeasonsInteractionId.OldManWithRupees) Entity.FaceLinkAndAnimateOneUpdate(frame.Player);
         if(_source.Id is 0x8a or 0x8b or 0x8d)Entity.AnimateAsNpcOneUpdate(frame.Player);
