@@ -14,6 +14,8 @@ public sealed partial class ValidationRoot
             session.DebugTravel(4, 0x21);
             var facade = session.Entities.Entities<FacadeCharacter>().Single();
             session.Link.WarpTo(new(120, 112));
+            app.Step(1, Vector2.Zero); // admit the original state-zero properties.
+            FailIf(facade.Health == 0, "Facade must initialize before the bomb-defeat route.");
             for (int attempt = 0; attempt < 10 && facade.Health > 0; attempt++)
             {
                 for (int tick = 0; tick < 900 && !(facade.State == 10 && facade.Counter >= 108); tick++)
@@ -86,6 +88,8 @@ public sealed partial class ValidationRoot
                 native[at + 1] = SeasonsEnemyId.Facade;
                 native[at + 11] = (byte)facade.Position.Y;
                 native[at + 13] = (byte)facade.Position.X;
+                FailIf(facade.Health != native[at + 0x29] || facade.Animation.RemainingUpdates != native[at + 0x20],
+                    "Facade allocation must leave health and animation unset until the first enemy visit.");
                 native.SetNativeByte(session.Memory.FieldAddress("wScrollMode"), 1);
                 native.SetNativeByte(session.Memory.FieldAddress("wNumEnemies"), 1);
                 native[0xcc0b] = 0x85;
@@ -115,8 +119,9 @@ public sealed partial class ValidationRoot
                             facade.Animation.CurrentOffset, at, $"Facade attack {attack}, update {tick}", tileBase: 0);
                     FailIf(facade.State != native[at + 4] || facade.Substate != native[at + 5] ||
                         facade.Counter != native[at + 6] || facade.Attack != native[at + 3] ||
-                        facade.BeetleCount != native[at + 0x30],
-                        $"Facade attack {attack}, update {tick}: state {facade.State}/{native[at + 4]}, substate {facade.Substate}/{native[at + 5]}, counter {facade.Counter}/{native[at + 6]}, attack {facade.Attack}/{native[at + 3]}, beetles {facade.BeetleCount}/{native[at + 0x30]}.");
+                        facade.BeetleCount != native[at + 0x30] || facade.Health != native[at + 0x29] ||
+                        facade.Animation.RemainingUpdates != native[at + 0x20] || facade.AnimationParameter != native[at + 0x21],
+                        $"Facade attack {attack}, update {tick}: state {facade.State}/{native[at + 4]}, substate {facade.Substate}/{native[at + 5]}, counter {facade.Counter}/{native[at + 6]}, attack {facade.Attack}/{native[at + 3]}, beetles {facade.BeetleCount}/{native[at + 0x30]}, HP {facade.Health}/{native[at + 0x29]}, animation {facade.Animation.RemainingUpdates}/{native[at + 0x20]}, parameter {facade.AnimationParameter}/{native[at + 0x21]}.");
                     sawAttack |= facade.State == 11;
                     int count = attack switch
                     {

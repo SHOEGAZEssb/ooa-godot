@@ -19,7 +19,8 @@ internal sealed partial class FacadeCharacter : EnemyCharacter
     internal FacadeCharacter(ImportedEnemyDefinition record, Vector2 position, RoomEntityManager world, FacadeData data)
     {
         AssetRoot = record.AssetRoot;
-        InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record), positionedOam: true);
+        InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record), positionedOam: true,
+            deferNativeInitialization: true);
         _world = world;
         _data = data;
         Name = "Facade";
@@ -35,6 +36,7 @@ internal sealed partial class FacadeCharacter : EnemyCharacter
     internal void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
     {
         if (IsDead || BeginFrame() && !_deathDispatchReady) return;
+        if (InitializationPending) ConsumeNativeStandardInit(_world.Random);
         if (Health == 0)
         {
             if (!_dying)
@@ -49,7 +51,6 @@ internal sealed partial class FacadeCharacter : EnemyCharacter
         switch (State)
         {
             case 0:
-                _world.Random.Next(); // enemyStandardUpdate.var3d
                 Position = new Vector2(120, 88) + (Position - Position.Floor());
                 State = 8;
                 _world.InitializeBossRoom();

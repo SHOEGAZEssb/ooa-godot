@@ -307,6 +307,16 @@ internal sealed record TasObjectSlots(
                     slot.fields["substate"] = carryable.Substate;
                     slot.fields["z_fixed"] = carryable.ZFixed;
                 }
+                if (enemy is FacadeCharacter facade)
+                {
+                    slot.fields["state"] = facade.State;
+                    slot.fields["substate"] = facade.Substate;
+                    slot.fields["var03"] = facade.Attack;
+                    slot.fields["counter1"] = facade.Counter;
+                    slot.fields["var30"] = facade.BeetleCount;
+                    slot.fields["anim_counter"] = facade.Animation.RemainingUpdates;
+                    slot.fields["anim_parameter"] = facade.AnimationParameter;
+                }
                 if (enemy is ThwompCharacter thwomp)
                 {
                     slot.fields["state"] = thwomp.NativeState;

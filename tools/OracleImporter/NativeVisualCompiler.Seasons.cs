@@ -404,7 +404,9 @@ internal static partial class NativeIndexCompiler
             EnemySet(0x3a, 1, 0x00);
             EnemySet(0x45, [0x00, 0x01, 0x02, 0x03, 0x04], null, [new Pose(0, Format.AtLabel), 1, 2, 3, 4, 5, 6, 7, 8, 9]);
             EnemySet(0x35, [0x00, 0x01, 0x02], null, [new Pose(0, Format.AtLabel), new Pose(1, Format.AtLabel), 2, 3, new Pose(4, Format.SecondLabel), new Pose(5, Format.SecondLabel), new Pose(6, Format.AtLabel), new Pose(7, Format.AtLabel)]);
-            EnemySet(0x71, 3, 0x00);
+            // Facade keeps animating while hidden after its terminal $ff parameter.
+            // Retain the native contiguous stream, including its following loop.
+            EnemySet(0x71, [0x00], null, [0, 1, new Pose(2, Format.ThroughLoop)]);
             EnemySet(0x13, 1, 0x00);
             EnemySet(0x23, 2, 0x00);
             EnemySet(0x4d, 1, 0x00);
