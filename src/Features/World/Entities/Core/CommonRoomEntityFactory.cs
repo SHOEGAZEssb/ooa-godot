@@ -28,6 +28,9 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
     private LedgeJumpDatabase? _ledgeJumps;
     private DungeonSpinnerVisualDatabase? _spinner;
     private DungeonInteractionVisual? _roller;
+    internal DungeonRollerRoomEntity CreateDungeonRoller(NativeObjectInstruction source, OracleRoomData room) =>
+        new(source, room, owner, RequireActiveRoom(room),
+            _roller ??= DungeonInteractionVisual.LoadStandalone(AssetRoot, "roller"));
     private DungeonInteractionVisual? _moblinFlag;
     private MovingPlatformDatabase? _platforms;
     private DisappearingPlatformData? _disappearingPlatforms;
@@ -114,8 +117,7 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
     internal IRoomEntity? TryCreateStreamInteraction(NativeObjectInstruction source, OracleRoomData room, EnemyPlacementContext placement,LightableTorchState torches) =>
         source switch
         {
-            { Id: InteractionId.Roller, SubId: <= 2 } => new DungeonRollerRoomEntity(source, room, owner, RequireActiveRoom(room),
-                _roller ??= DungeonInteractionVisual.LoadStandalone(AssetRoot, "roller")),
+            { Id: InteractionId.Roller, SubId: <= 2 } => CreateDungeonRoller(source, room),
             {Id:InteractionId.SwitchTileToggler}=>CreateSwitchTileToggler(new(room.Group,room.Id,source.Address,
                 DungeonObjectKind.SwitchTileToggler,source.Id,source.SubId,source.Y,source.X,DungeonObjectCondition.Always,source.Source),room),
             {Id:0x7e,SubId:0}=>CreateMinibossPortal(new(room.Group,room.Id,source.Address,

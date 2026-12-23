@@ -35,7 +35,8 @@ internal sealed partial class DungeonRollerRoomEntity : DungeonInteractionVisual
         _rooms = rooms;
         _originX = source.X;
         _radiusY = 8 * (_subId + 2);
-        InitializeVisual(visual, new(source.X, source.Y), _subId * 2, positionedOam: true);
+        InitializeVisual(visual, new(source.X, source.Y), _subId * 2, positionedOam: true,
+            deferAnimationInitialization: true);
         Visible = false;
         ZIndex = ObjectDrawPriority.FromVisible(0x83);
     }
@@ -50,6 +51,7 @@ internal sealed partial class DungeonRollerRoomEntity : DungeonInteractionVisual
     {
         if (State != 0) return;
         State = 1;
+        SetAnimation(_subId * 2);
         PushWait = 30;
         ReturnWait = 60;
         Visible = true;

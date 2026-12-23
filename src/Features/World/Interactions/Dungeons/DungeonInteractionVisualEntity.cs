@@ -17,7 +17,8 @@ internal abstract partial class DungeonInteractionVisualEntity : TransitionOffse
         int animation = 0,
         int? palette = null,
         IReadOnlyDictionary<int, Color[]>? paletteOverrides = null,
-        bool positionedOam = false)
+        bool positionedOam = false,
+        bool deferAnimationInitialization = false)
     {
         AssetRoot = visual.AssetRoot;
         Position = position;
@@ -30,7 +31,8 @@ internal abstract partial class DungeonInteractionVisualEntity : TransitionOffse
             paletteOverrides: paletteOverrides,
             sourceGrayscaleInverted: visual.SourceGrayscaleInverted,
             positionedOam: positionedOam);
-        SetAnimation(animation);
+        if (deferAnimationInitialization) _animation.PrepareAnimation(animation);
+        else SetAnimation(animation);
     }
 
     protected void SetAnimation(int animation) => _animation.SetAnimation(animation);
