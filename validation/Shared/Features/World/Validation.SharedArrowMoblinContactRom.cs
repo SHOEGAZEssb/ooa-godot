@@ -1,0 +1,65 @@
+namespace Oracles;
+
+public sealed partial class ValidationRoot
+{
+    private void ValidateSharedArrowMoblinContactRom()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, (root, batched) =>
+            {
+                bool ages = game == OracleGame.Ages;
+                if (ages) root.LoadDebugRoom(4, 0x70);
+                else root._seasonsGameplay!.DebugTravel(4, 0x38);
+                var session = root._gameplaySession!;
+                var world = session.Entities;
+                var rooms = session.Rooms;
+                var room = rooms.CurrentRoom;
+                var player = root._scene.Player;
+                world.Clear(); player.ClearNativeItemParents();
+                player.Inventory.EquipA(0); player.Inventory.EquipB(0);
+                for (int y = 2; y <= 6; y++)
+                for (int x = 2; x <= 8; x++)
+                    room.SetPositionTileAndCollision(new(x * 16 + 8, y * 16 + 8), 0xa0, 0, 0);
+                player.WarpTo(new(40, 72)); player.Face(Vector2I.Right);
+                var native = SharedNativeEnemyReference(rooms, player, EnemyId.ArrowMoblin);
+                native[0xcbca] = 0;
+                native[0xcd00] = native[0xcdd1] = 1;
+                native[0xd008] = ObjectDirection.Right;
+                native.InitializeWalkingAnimation();
+                native.SetNativeByte(ages ? 0xcc1b : 0xcc1a, 0x1a);
+                var at = new Vector2(80, 72);
+                FailIf(!world.TrySpawnEnemy(EnemyId.ArrowMoblin, 0, at, "native Moblin contact fixture", out var error), error);
+                var actor = world.Entities<ArrowMoblinCharacter>().Single();
+                const int slot = 0xd080;
+                native[slot] = 1; native[slot+1] = EnemyId.ArrowMoblin;
+                native.Word(slot+10, (int)at.Y*256); native.Word(slot+12, (int)at.X*256);
+                var rng = world.Random.CaptureState();
+                native[0xff94] = rng.Rng1; native[0xff95] = rng.Rng2;
+                var app = new ApplicationValidationFixture(root);
+                app.StepLogicalUpdates(1, Vector2.Zero, batched: batched);
+                native.UpdateCombatFrame(world.FrameCounter, 0);
+                // Stage only the contact position after native state zero;
+                // subsequent object walks and body collision are ordinary.
+                Vector2 contact = actor.Position + Vector2.Up * 8;
+                player.WarpTo(contact); player.Face(Vector2I.Right);
+                native.Word(0xd00a, (int)(contact.Y*256));
+                native.Word(0xd00c, (int)(contact.X*256));
+                bool hit = false, consumed = false;
+                int hpAddress = ages ? 0xc6aa : 0xc6a2;
+                for (int update = 0; update < 5 && !consumed; update++)
+                {
+                    app.StepLogicalUpdates(1, Vector2.Zero, batched: batched);
+                    native.UpdateCombatFrame(world.FrameCounter, 0);
+                    bool pending = (native[slot+0x2a] & 0x80) != 0;
+                    FailIf(actor.NativeHitPending != pending || actor.Health != native[slot+0x29] ||
+                        (int)actor.State != native[slot+4] || actor.Counter != native[slot+6] ||
+                        actor.Position != new Vector2(native.Word(slot+12)/256f, native.Word(slot+10)/256f) ||
+                        player.HealthQuarters != native.ReadNativeByte(hpAddress),
+                        $"{game}: Moblin body contact update {update}: hit {actor.NativeHitPending}/{pending}, " +
+                        $"counter {actor.Counter}/{native[slot+6]}, HP {player.HealthQuarters}/{native.ReadNativeByte(hpAddress)}.");
+                    consumed = hit && !pending; hit |= pending;
+                }
+                FailIf(!hit || !consumed, $"{game}: native Moblin contact must publish and consume JUST_HIT.");
+            });
+    }
+}

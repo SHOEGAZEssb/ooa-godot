@@ -37,6 +37,10 @@ internal sealed class ArrowMoblinRoomEntity
 
     public bool MeleeReportsContact => true;
 
+    // collisionEffects.s: ordinary Link contact publishes ENEMYDMG_1c
+    // (JUST_HIT without enemy damage or recoil) after damaging Link.
+    public override void HandleLinkContact(Player player) => HandleNativeLinkContact(player, Entity.Record.DamageQuarters);
+
     protected override int SeedStatusBurnEffect => CollisionEffect.Effect34;
     protected override bool SeedStatusDisablesCollision(int effect) =>
         effect is CollisionEffect.Effect34 or CollisionEffect.PegasusSeed || base.SeedStatusDisablesCollision(effect);

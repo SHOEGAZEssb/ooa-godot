@@ -100,9 +100,10 @@ public sealed partial class ValidationRoot
     private void CompareMinecartGateStateRom(MinecartGateRoomEntity gate, SomariaRom rom, int address, string context)
     {
         var animation = (EnemyAnimationPlayer)typeof(DungeonInteractionVisualEntity).GetField("_animation", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(gate)!;
-        FailIf(!gate.Visible || gate.Open != ((rom[address + 0x30] & 1) != 0) || gate.Animating != (rom[address + 4] == 3) ||
+        bool nativeVisible = (rom[address + 0x1a] & 0x80) != 0;
+        FailIf(gate.Visible != nativeVisible || gate.Open != ((rom[address + 0x30] & 1) != 0) || gate.Animating != (rom[address + 4] == 3) ||
             (!gate.Animating && rom[address + 4] != (gate.Open ? 2 : 1)) ||
-            gate.ZIndex != ObjectDrawPriority.FromVisible(rom[address + 0x1a]) ||
+            nativeVisible && gate.ZIndex != ObjectDrawPriority.FromVisible(rom[address + 0x1a]) ||
             animation.CurrentParameter != rom[address + 0x21] || SomariaPrivate<int>(animation, "_frameCounter") != rom[address + 0x20],
             $"Gate$1b {context}: open={gate.Open}, animating={gate.Animating}, animation={gate.CurrentAnimationIndex}/{gate.CurrentAnimationFrame}, counter={SomariaPrivate<int>(animation, "_frameCounter")}/{rom[address + 0x20]}, parameter={animation.CurrentParameter}/{rom[address + 0x21]}, priority={gate.ZIndex}/{ObjectDrawPriority.FromVisible(rom[address + 0x1a])}, native state={rom[address + 4]}, var30=${rom[address + 0x30]:x2}.");
     }

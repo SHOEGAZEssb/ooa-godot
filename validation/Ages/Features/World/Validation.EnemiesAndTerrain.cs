@@ -3647,6 +3647,7 @@ public sealed partial class ValidationRoot
         LoadValidationRoom(1, 0xbc);
         List<OctorokCharacter> blues =
             _entities.Entities<OctorokCharacter>();
+        foreach (var actor in blues) actor.UpdateFrame(_player.Position);
         OctorokCharacter struck = blues[0];
         blues[1].Position = new Vector2(0x18, 0x68);
         struck.SetStateForValidation(
@@ -3670,7 +3671,11 @@ public sealed partial class ValidationRoot
 
         LoadValidationRoom(1, 0xbc);
         blues = _entities.Entities<OctorokCharacter>();
+        foreach (var actor in blues) actor.UpdateFrame(_player.Position);
         OctorokCharacter follower = blues[0];
+        // This fixture deliberately stages var3d=$00 to exercise its
+        // wrapping $ff->$f0 aim-refresh boundary independent of RNG.
+        SomariaPrivate<ScentSeedAttraction>(follower, "_scentAttractionCache").Initialize(0);
         follower.Position = new Vector2(0x28, 0x38);
         blues[1].Position = new Vector2(0x18, 0x68);
         follower.SetStateForValidation(

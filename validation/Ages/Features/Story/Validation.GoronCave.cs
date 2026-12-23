@@ -34,10 +34,23 @@ public sealed partial class ValidationRoot
                 string Snapshot() => string.Join(";", incoming.Select(n =>
                     $"{n.Position}:{n.CurrentAnimationFrame}:{n.CurrentScriptAnimationSource}"));
                 string frozen = Snapshot();
+                var outgoingFlags = outgoing.ToDictionary(n => n, n => (byte)(n.NativeDrawFlags ?? 0x80));
+                void CheckOutgoingVisibility()
+                {
+                    foreach (var actor in outgoing)
+                    {
+                        byte flags = outgoingFlags[actor];
+                        flags = NativeScrollDrawFlags(OracleGame.Ages, 2, flags,
+                            actor.Position, -_entities.ToScreen(actor.TransitionDrawOffset));
+                        outgoingFlags[actor] = flags;
+                        FailIf(!actor.Active || actor.Visible != ((flags & 0x80) != 0),
+                            "Outgoing Goron must retain its live actor and the native scroll draw eligibility.");
+                    }
+                }
                 // after setup and some scrolling, the lower dancer row (source
                 // yh=$68) must already be inside the viewport before completion.
                 for (int tick = 0; tick < 16; tick += batched ? 4 : 1)
-                    StepGameplayUpdates(batched ? 4 : 1, Vector2.Zero, batched: batched);
+                    StepGameplayUpdates(batched ? 4 : 1, Vector2.Zero, batched: batched, afterUpdate: CheckOutgoingVisibility);
                 observations.Add($"{_player.PrecisePosition}:{incoming[0].TransitionDrawOffset}:{Snapshot()}");
                 FailIf(incoming.Any(n => n.TransitionDrawOffset != incoming[0].TransitionDrawOffset) ||
                     incoming[0].TransitionDrawOffset.Y is <= -128 or >= 0,
@@ -51,8 +64,8 @@ public sealed partial class ValidationRoot
                 }
                 for (int i = 0; i < 100 && IsTransitioning; i++)
                 {
-                    FailIf(outgoing.Any(n => !n.Active || !n.Visible) || incoming.Any(n => !n.Active || !n.Visible) ||
-                        Snapshot() != frozen || _player.FacingVector != Vector2I.Up,
+                    CheckOutgoingVisibility();
+                    FailIf(incoming.Any(n => !n.Active || !n.Visible) || Snapshot() != frozen || _player.FacingVector != Vector2I.Up,
                         "Goron scroll changed frozen actors or Link's facing before completion.");
                     StepGameplayUpdates(1, Vector2.Zero);
                 }

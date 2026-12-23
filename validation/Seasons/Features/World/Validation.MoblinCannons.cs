@@ -244,6 +244,9 @@ public sealed partial class ValidationRoot
                 {
                     int at = 0xd0c0 + slot * 256;
                     var cannon = s.Entities.PartSlots.Resolve(slot) as MoblinCannonRoomEntity;
+                    if (cannon is not null && (rom[at] & 3) == 2 && frame != last)
+                        rom[at + 0x1a] = NativeScrollDrawFlags(OracleGame.Seasons, rom[at], rom[at + 0x1a],
+                            new Vector2(rom[at + 0x0d], rom[at + 0x0b]), -s.Entities.ToScreen(cannon.TransitionDrawOffset));
                     FailIf((cannon != null) != (rom[at] != 0) || cannon != null &&
                         (cannon.Visible != ((rom[at+0x1a] & 128) != 0) ||
                         cannon.Animation.RemainingUpdates != rom[at+0x20]),

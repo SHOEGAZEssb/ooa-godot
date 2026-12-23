@@ -78,7 +78,13 @@ public sealed partial class ValidationRoot
                     puzzle.CubeColor != rom[0xccad] || puzzle.CubePosition != rom[0xccae] ||
                     !sounds.Requests.SequenceEqual(rom.Sounds.Skip(cueStart)),
                     $"Dungeon${test.Id:x2}:${test.Sub:x2}, initialized={initialized}, scroll update{update}: lifetime/shared signals/cues differ.");
-                if (alive && actor is MinecartGateRoomEntity gate) CompareMinecartGateStateRom(gate,rom,address,"retained scroll state");
+                if (alive && actor is MinecartGateRoomEntity gate)
+                {
+                    if (_transitions.ScrollActive && (rom[address] & 3) == 2)
+                        rom[address + 0x1a] = NativeScrollDrawFlags(OracleGame.Ages, rom[address], rom[address + 0x1a],
+                            new Vector2(rom[address + 0x0d], rom[address + 0x0b]), -_entities.ToScreen(gate.TransitionDrawOffset));
+                    CompareMinecartGateStateRom(gate,rom,address,"retained scroll state");
+                }
                 if (alive && actor is DungeonStateController && test.Sub == 4)
                     FailIf(SomariaPrivate<int>(actor,"_lastTile") != rom[address+3],"Outgoing cube-color state0 samples the destination exactly once, then freezes its tile latch.");
                 for (int y = 0; y < _currentRoom.HeightInTiles; y++)
