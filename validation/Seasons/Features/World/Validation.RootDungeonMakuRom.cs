@@ -2,6 +2,46 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void ValidateSeasonsRemoteMakuScrollAdmissionRom()
+    {
+        foreach(bool batched in BothRomHostSchedules)
+        foreach(var (essences,alreadyAdvised) in new[]{(0,false),(2,false),(1,false),(1,true)})
+        {
+            var root=StartSeasonsAfterImpa(batched);
+            try
+            {
+                var s=root._seasonsGameplay!;
+                const int room=0x96,slot=0xd240,scroll=8;
+                for(int bit=0;bit<8;bit++)
+                    if((essences&(1<<bit))!=0)s.Inventory.GiveTreasure(TreasureId.Essence,bit);
+                s.Save.SetRoomFlag(0,room,(byte)(alreadyAdvised?0xc0:0x80));
+                s.LoadRoom(room,0,group:0);
+                s.Link.WarpTo(new(72,88));
+                var entities=s.Entities;
+                entities.Clear();
+                entities.BeginScreenTransition(0,s.Room,Vector2.Right*s.Room.Width,s.Link);
+                s.Memory.SetField("wScrollMode",scroll);
+                var native=new BraceletRom(s.Room,s.Link.Position,0,s.Inventory.ActiveRing,game:OracleGame.Seasons);
+                native.LoadSave(s.Save);
+                native.SetNativeByte(0xcc49,0);native.SetNativeByte(0xcc4c,room);native.SetNativeByte(0xcd00,scroll);
+                native.ParseObjectAddress(0x675d);
+                FailIf(native[slot+1]!=0x22 || entities.InteractionSlots.Resolve(2) is not SeasonsRemoteMakuRoomEntity,
+                    "Both parsers must allocate the remote controller in native D240 before its first visit.");
+                for(int visit=1;visit<=2;visit++)
+                {
+                    native.AdvanceInteractions(entities.FrameCounter);
+                    entities.DispatchScrollingObjects(s.Link);
+                    bool alive=entities.InteractionSlots.Resolve(2) is SeasonsRemoteMakuRoomEntity;
+                    FailIf(alive!=(native[slot]!=0) || (s.Memory.ReadWramByte(slot)!=0)!=(native[slot]!=0) ||
+                        s.Memory.ReadWramByte(slot+4)!=native[slot+4] ||
+                        s.Save.ReadField("wc6e5")!=native.ReadNativeByte(0xc6df) || s.Dialogue.IsOpen,
+                        $"Scroll visit {visit}, essence bits {essences:x2}, advised {alreadyAdvised}: alive {alive}/{native[slot]!=0}, enabled {s.Memory.ReadWramByte(slot):x2}/{native[slot]:x2}, state {s.Memory.ReadWramByte(slot+4)}/{native[slot+4]}, growth {s.Save.ReadField("wc6e5")}/{native.ReadNativeByte(0xc6df)}, text {s.Dialogue.IsOpen}.");
+                }
+            }
+            finally{root.Free();}
+        }
+    }
+
     private void ValidateSeasonsRootDungeonMakuRom() => CompareSeasonsRemoteMaku(0x96, 0x01, false, 0x1704);
 
     private void ValidateSeasonsDancingDragonMakuRom()

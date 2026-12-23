@@ -36,15 +36,21 @@ internal sealed class SeasonsRemoteMakuRoomEntity(SeasonsGameplaySession session
         _state.Clear();
     }
     public void SetTransitionDrawOffset(Vector2 offset) { }
-    // this controller has no OAM; its native scroll gate defers the script.
-    public ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)=>ScreenTransitionPresentation.Hidden;
+    // The state-zero room/treasure checks precede returnIfScrollMode01Unset.
+    // The controller has no OAM, but a rejected script must free its slot now.
+    public ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)
+    {
+        if(NativeInitializationPending)Advance();
+        return ScreenTransitionPresentation.Hidden;
+    }
     void ISeasonsPaletteUpdate.AdvancePaletteBeforeObjects()
     {
         if(!_fading||Finished)return;
         session.Transitions.AdvanceNativeWhiteFade();
         if(_hiddenHud)session.Hud.SetHiddenStatusBarFade(session.Rooms.BackgroundPalettes.Resolve(0,2),1);
     }
-    public void UpdateFrame(RoomEntityFrame frame,ICollection<RoomEntitySpawn> spawns)
+    public void UpdateFrame(RoomEntityFrame frame,ICollection<RoomEntitySpawn> spawns)=>Advance();
+    private void Advance()
     {
         if(Finished)return;
         if(_state[0x44]==0)
