@@ -10,7 +10,7 @@ import tempfile
 from pathlib import Path
 
 from compare import RGB5
-from view_state import FIELDS_BY_ROW, state_rows, state_sources
+from view_state import FIELDS_BY_ROW, SLOT_ROWS, state_rows, state_sources, slot_rows
 
 
 WIDTH, HEIGHT, CHANNELS = 160, 144, 3
@@ -19,7 +19,7 @@ FRAME_BYTES = ROW_BYTES * HEIGHT
 GBC_FRAME_RATE = "4194304/70224"
 LABEL_ROWS = 12
 STATE_ROW_HEIGHT = 10
-STATE_ROWS = (len(FIELDS_BY_ROW) + 2) * STATE_ROW_HEIGHT + 4
+STATE_ROWS = (len(FIELDS_BY_ROW) + SLOT_ROWS + 2) * STATE_ROW_HEIGHT + 4
 STATE_COLORS = {"match": bytes((124, 234, 153)),
                 "difference": bytes((255, 139, 129)),
                 "unknown": bytes((170, 179, 193))}
@@ -110,7 +110,9 @@ def state_strip(left, right):
                                 and state.get("prologue_dialogue_open") is not None) else ""
         label = f"{count - 1}{phase}" if count else "NO UPDATE"
         draw_text(strip, label, pane * WIDTH + 4, 3 + STATE_ROW_HEIGHT, STATE_TEXT)
-    for row, cells in enumerate(state_rows(left_state, right_state, aligned), start=2):
+    rows = (*state_rows(left_state, right_state, aligned),
+            *slot_rows(left_state, right_state, aligned, left_count - 1))
+    for row, cells in enumerate(rows, start=2):
         for column, (label, a, b, status) in enumerate(cells):
             for pane, value in enumerate((a, b)):
                 x = pane * WIDTH + column * (WIDTH // 2) + 4

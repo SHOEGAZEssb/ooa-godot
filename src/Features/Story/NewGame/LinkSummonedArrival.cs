@@ -14,6 +14,10 @@ internal sealed class LinkSummonedArrival
     internal int Tick { get; private set; }
     internal bool InitializingRoom => Tick == NewGameIntroController.ArrivalFadeWaitFrames + _waveLength;
     internal bool VisitingRoom { get; private set; }
+    // Link's physical object is created at the waveform midpoint, not
+    // when the host constructs the hidden Player node.
+    internal bool LinkObjectAllocated => Tick >=
+        NewGameIntroController.ArrivalFadeWaitFrames + _waveLength / 2;
 
     internal LinkSummonedArrival(RoomSession rooms, Player link, RoomView view, ColorRect fade,
         RoomEntityManager entities, Func<int> screenY, OracleSoundEngine sound, Action land)

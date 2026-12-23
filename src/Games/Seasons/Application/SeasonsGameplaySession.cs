@@ -61,6 +61,7 @@ internal partial class SeasonsGameplaySession : GameplaySceneGraph, IGameplayObj
     private NewGameIntroScreen? _pregameScreen;
     private LinkSummonedArrival? _arrival;
     internal bool SummonedArrivalOwnsUpdate => _arrival is { VisitingRoom: false };
+    internal bool? SummonedArrivalLinkAllocated => _arrival?.LinkObjectAllocated;
     private bool _arrivalInitializing, _arrivalVisiting;
     private DungeonEssenceEvent? _essenceEvent;
     private bool _foregroundScroll, _foregroundTransition, _arrivalPaletteAdvanced;

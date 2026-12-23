@@ -1,10 +1,24 @@
 """Join native update events to their LCD sample intervals without guessing delays."""
+import gzip
 import json
+
+
+def update_trace_exists(path):
+    return path.is_file() or path.with_suffix(path.suffix + ".gz").is_file()
 
 
 def read_updates(path):
     previous_sample = -1
-    with path.open(encoding="utf-8") as file:
+    compressed = path.with_suffix(path.suffix + ".gz")
+    if path.is_file() and compressed.is_file():
+        raise ValueError(f"{path.name}: ambiguous plain and compressed update traces")
+    if path.suffix == ".gz":
+        source = gzip.open(path, "rt", encoding="utf-8")
+    elif path.is_file():
+        source = path.open(encoding="utf-8")
+    else:
+        source = gzip.open(compressed, "rt", encoding="utf-8")
+    with source as file:
         for index, line in enumerate(file):
             row = json.loads(line)
             if row["update"] != index:

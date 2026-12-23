@@ -13,6 +13,7 @@ import tempfile
 import zipfile
 from pathlib import Path
 
+from slot_state import POOLS as OBJECT_POOLS
 from game_state import native_gameplay, native_prologue_dialogue, native_dialogue_position, native_rng, native_graphics_residency
 
 WIDTH, HEIGHT = 160, 144
@@ -212,16 +213,6 @@ class Gambatte:
         return rgb
 
 
-# Physical bank 1: the four 0x40-byte regions in each $dXxx page
-# (oracles-disasm include/wram.s, bank 1; include/structs.s). The
-# special region includes four parent-item overlays at $d200-$d500.
-OBJECT_POOLS = {
-    "special": range(0xD000, 0xD600, 0x100),
-    "item": range(0xD600, 0xE000, 0x100),
-    "interaction": range(0xD040, 0xE000, 0x100),
-    "enemy": range(0xD080, 0xE000, 0x100),
-    "part": range(0xD0C0, 0xE000, 0x100),
-}
 OBJECT_FIELDS = (
     "enabled", "id", "subid", "var03", "state", "substate", "counter1", "counter2",
     "direction", "angle", "y", "yh", "x", "xh", "z", "zh",
@@ -455,7 +446,9 @@ def main():
         with tempfile.TemporaryDirectory(prefix=".native-", dir=args.out) as path:
             tmp = Path(path)
             markers = UPDATE_MARKERS[args.game] if args.trace_updates else None
-            update_file = (tmp / "updates.jsonl").open("w", encoding="ascii", newline="\n") if markers else nullcontext()
+            update_name = "updates.jsonl.gz" if args.object_slots else "updates.jsonl"
+            update_file = (gzip.open(tmp / update_name, "wt", encoding="ascii", compresslevel=1)
+                           if args.object_slots else (tmp / update_name).open("w", encoding="ascii", newline="\n")) if markers else nullcontext()
             returns = RETURN_MARKERS[args.game] if markers else None
             breakpoint_addresses = (*markers, *returns) if markers else None
             pixel_file = nullcontext() if args.state_only else gzip.open(tmp / "native.rgb.gz", "wb", compresslevel=1)
@@ -478,7 +471,7 @@ def main():
             if not args.state_only:
                 names.insert(0, "native.rgb.gz")
             if markers:
-                names.insert(0, "updates.jsonl")
+                names.insert(0, update_name)
             for name in names:
                 (tmp / name).replace(args.out / name)
         print(json.dumps(result))

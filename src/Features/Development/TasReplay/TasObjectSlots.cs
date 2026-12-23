@@ -11,7 +11,7 @@ internal interface ITasEnemySlotIdentity
 internal sealed record TasObjectSlots(
     Dictionary<string, TasObjectSlot[]> Slots)
 {
-    internal static TasObjectSlots Capture(GameplaySession session, Player player)
+    internal static TasObjectSlots Capture(GameplaySession session, Player player, bool? linkOccupied)
     {
         var entities = session.Entities;
         var memory = session.Inventory.RuntimeState;
@@ -21,7 +21,7 @@ internal sealed record TasObjectSlots(
         TasObjectSlot Read(int page, int offset)
         {
             int address = baseAddress + page * pageStride + offset;
-            return new(address, Convert.ToHexStringLower(wram.AsSpan(address - OracleRuntimeState.WramStart, slotBytes)));
+            return new(address, Convert.ToHexStringLower(wram.AsSpan(address - OracleRuntimeState.WramStart, slotBytes))) { occupied = false };
         }
 
         TasObjectSlot[] Pages(int first, int count, int offset, Action<int,TasObjectSlot> inspect)
@@ -57,7 +57,8 @@ internal sealed record TasObjectSlots(
                 if (i == 0)
                 {
                     // The Player can own the slot without writing all native bytes.
-                    slot.occupied = true;
+                    slot.occupied = linkOccupied;
+                    if (linkOccupied != true) return;
                     slot.owner = nameof(Player);
                     SetPosition(slot, player.PrecisePosition);
                     slot.fields["visible"] = player.Visible;

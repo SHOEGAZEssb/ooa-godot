@@ -35,7 +35,10 @@ internal sealed class TasReplayCapture : IDisposable
         _output = output;
         CaptureObjectSlots = captureObjectSlots;
         _input = File.OpenText(input);
-        _logic = new StreamWriter(File.Open(Path.Combine(output, "clone-updates.jsonl"), FileMode.CreateNew));
+        string logicPath = Path.Combine(output, captureObjectSlots ? "clone-updates.jsonl.gz" : "clone-updates.jsonl");
+        Stream logicStream = File.Open(logicPath, FileMode.CreateNew);
+        _logic = new StreamWriter(captureObjectSlots
+            ? new GZipStream(logicStream, CompressionLevel.Fastest) : logicStream);
         if (capturePixels)
         {
             _trace = new StreamWriter(File.Open(Path.Combine(output, "clone.jsonl"), FileMode.CreateNew));

@@ -65,7 +65,7 @@ class CompareTest(unittest.TestCase):
     def report_gameplay(self):
         with contextlib.redirect_stdout(io.StringIO()):
             status = compare(self.root / "native", self.root / "clone", self.root / "report",
-                             "updates", gate="state")
+                             "updates", gate="state", verify_slots=False)
         return status, json.loads((self.root / "report/report.json").read_text())
 
     def test_pixel_mismatch_does_not_fail_equal_gameplay(self):
@@ -207,7 +207,7 @@ class CompareTest(unittest.TestCase):
             (self.root / side / f"{side}.jsonl").unlink()
         with contextlib.redirect_stdout(io.StringIO()):
             status = compare(self.root / "native", self.root / "clone", self.root / "report",
-                             "updates", gate="state", state_only=True)
+                             "updates", gate="state", state_only=True, verify_slots=False)
         self.assertEqual(status, 0)
 
     def test_equal(self):

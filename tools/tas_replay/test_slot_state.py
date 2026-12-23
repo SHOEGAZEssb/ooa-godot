@@ -1,0 +1,140 @@
+import copy
+import gzip
+import json
+from pathlib import Path
+import tempfile
+import unittest
+
+from compare import logical_comparison, state_result
+from game_state import INTEGER_FIELDS
+from native import native_object_slots
+from slot_state import SLOT_COUNT, FIELDS, compare_slots
+from view_state import slot_rows
+
+
+def state(slots):
+    return {"object_slots": slots, "gameplay": {
+        **dict.fromkeys(INTEGER_FIELDS, 0), "dialogue_open": False, "dialogue_position": None},
+        "prologue_dialogue_open": None, "prologue_dialogue_position": None,
+        "rng": {"h_rng1": 0, "h_rng2": 0}}
+
+
+class ObjectSlotGateTests(unittest.TestCase):
+    def setUp(self):
+        memory = bytearray(0x8000)
+        self.native = native_object_slots(memory)
+        self.clone = copy.deepcopy(self.native)
+
+    def compare(self):
+        return compare_slots(state(self.native), state(self.clone), 42)
+
+    def occupy(self, pool, index):
+        slot = self.native[pool][index]
+        slot["occupied"] = True
+        slot["fields"]["enabled"] = 1
+        self.clone[pool][index] = copy.deepcopy(slot)
+        return slot, self.clone[pool][index]
+
+    def test_empty_slots_match_without_scoring_stale_payload_or_raw(self):
+        self.clone["enemy"][0]["fields"]["id"] = 7
+        self.clone["enemy"][0]["raw"] = "ff" * 64
+        result = self.compare()
+        self.assertEqual(result["slots"], {"match": SLOT_COUNT, "difference": 0, "unknown": 0})
+        self.assertEqual(result["fields_compared"], 0)
+
+    def test_allocation_and_deallocation_are_strict_in_every_pool(self):
+        for pool in self.native:
+            with self.subTest(pool=pool):
+                left, right = self.occupy(pool, 0)
+                right["occupied"] = False
+                result = self.compare()
+                self.assertEqual(result["differences"][0]["fields"],
+                                 {"occupied": {"native": True, "clone": False}})
+                left["occupied"], right["occupied"] = False, True
+                self.assertEqual(self.compare()["differences"][0]["fields"],
+                                 {"occupied": {"native": False, "clone": True}})
+                right["occupied"] = False
+
+    def test_live_fields_are_strict_and_uncovered_fields_are_not_matches(self):
+        left, right = self.occupy("part", 15)
+        right["fields"] = {"id": 0, "x_fixed": 27}
+        result = self.compare()
+        self.assertEqual(result["slots"]["difference"], 1)
+        self.assertEqual(result["differences"][0]["address"], 0xDFC0)
+        self.assertEqual(result["differences"][0]["fields"], {"x_fixed": {"native": 0, "clone": 27}})
+        self.assertEqual(result["fields_compared"], 2)
+        self.assertEqual(result["unknown_fields"]["state"], 1)
+        right["fields"]["x_fixed"] = 0
+        result = self.compare()
+        self.assertEqual(result["slots"]["unknown"], 1)
+        self.assertFalse(result["differences"])
+        self.assertEqual(result["first_uncovered"]["address"], 0xDFC0)
+
+    def test_other_identity_never_matches_unpaired_state(self):
+        _, right = self.occupy("enemy", 0)
+        right["fields"]["id"] = 1
+        right["fields"]["state"] = 10
+        result = self.compare()
+        self.assertEqual(set(result["differences"][0]["fields"]), {"id"})
+        self.assertEqual(result["unknown_fields"]["state"], 1)
+
+    def test_all_represented_active_fields_can_match(self):
+        self.occupy("interaction", 0)
+        result = self.compare()
+        self.assertEqual(result["slots"]["match"], SLOT_COUNT)
+        self.assertEqual(result["fields_compared"], len(FIELDS))
+        self.assertFalse(result["unknown_fields"])
+
+    def test_absent_phase_is_unknown_and_truncated_inventory_is_invalid(self):
+        result = compare_slots(state(self.native), state(None), 2)
+        self.assertEqual(result["slots"]["unknown"], SLOT_COUNT)
+        self.assertFalse(result["coverage_available"])
+        self.clone["special"][0]["occupied"] = None
+        result = self.compare()
+        self.assertEqual(result["slots"]["unknown"], 1)
+        self.assertFalse(result["occupancy_complete"])
+        self.assertEqual(result["first_uncovered"]["address"], 0xD000)
+        self.clone["item"].pop()
+        with self.assertRaisesRegex(ValueError, "incomplete item"):
+            self.compare()
+        with self.assertRaisesRegex(ValueError, "missing object_slots"):
+            compare_slots(state(self.native), {}, 42)
+
+    def test_strict_gate_and_compressed_traces(self):
+        with tempfile.TemporaryDirectory() as path:
+            a, b = [Path(path) / name for name in ("native", "clone")]
+            a.mkdir(); b.mkdir()
+            _, right = self.occupy("enemy", 0)
+            right["fields"] = {"id": 0}
+            def write():
+                metadata = {"update": 0, "held": 0, "pressed": 0}
+                with gzip.open(a / "updates.jsonl.gz", "wt") as stream:
+                    stream.write(json.dumps({**metadata, "samples": 1, "phase": "gameplay", **state(self.native)}) + "\n")
+                with gzip.open(b / "clone-updates.jsonl.gz", "wt") as stream:
+                    stream.write(json.dumps({**metadata, "state": state(self.clone)}) + "\n")
+            write()
+            report = logical_comparison(a, b, verify_state=True)
+            self.assertEqual(state_result(report), 2)
+            self.assertEqual(report["object_slot_coverage"], "incomplete")
+            self.assertEqual(report["first_object_slot_uncovered"]["address"], 0xD080)
+            self.assertIsNone(report["first_object_slot_difference"])
+            right["fields"]["id"] = 2
+            write()
+            report = logical_comparison(a, b, verify_state=True)
+            self.assertEqual(state_result(report), 1)
+            self.assertEqual(report["first_object_slot_difference"]["slots"][0]["address"], 0xD080)
+            self.assertEqual(report["first_difference_by_slot"]["D080"]["update"], 0)
+            right["fields"] = copy.deepcopy(self.native["enemy"][0]["fields"])
+            write()
+            report = logical_comparison(a, b, verify_state=True)
+            self.assertEqual(state_result(report), 0)
+
+    def test_viewer_uses_the_same_comparison_and_neutral_missing_coverage(self):
+        _, right = self.occupy("enemy", 0)
+        right["occupied"] = False
+        rows = list(slot_rows(state(self.native), state(self.clone), True, 0))
+        self.assertEqual(rows[0][1], ("DIFF", "1", "1", "difference"))
+        self.assertEqual(rows[2][0], ("FIRST", "D080", "D080", "difference"))
+        rows = list(slot_rows(state(self.native), state(None), True, 0))
+        self.assertEqual(rows[1][0], ("N/A", "64", "64", "unknown"))
+        self.assertEqual(rows[1][1][-1], "unknown")

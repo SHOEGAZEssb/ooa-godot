@@ -9,6 +9,7 @@ import zlib
 
 from timeline import read_updates
 from game_state import FIELDS, RNG_FIELDS, differences, rng_differences, validate_dialogue_position
+from slot_state import SLOT_COUNT, compare_slots
 
 WIDTH, HEIGHT = 160, 144
 FRAME_BYTES = WIDTH * HEIGHT * 3
@@ -68,7 +69,9 @@ def write_comparison(out, original, clone, diff, prefix=""):
     png(out / f"{prefix}comparison.png", panes, width=WIDTH * 3)
 
 
-def logical_comparison(original_dir, clone_dir, *, verify_state=False):
+def logical_comparison(original_dir, clone_dir, *, verify_state=False, verify_slots=None):
+    if verify_slots is None:
+        verify_slots = verify_state
     result = {"native_updates": 0, "clone_updates": 0, "capcom_updates_compared": 0,
               "first_input_difference": None, "first_capcom_logic_difference": None}
     native = read_updates(original_dir / "updates.jsonl")
@@ -79,12 +82,40 @@ def logical_comparison(original_dir, clone_dir, *, verify_state=False):
                       prologue_updates_compared=0, first_prologue_difference=None,
                       first_difference_by_field={}, rng_fields=RNG_FIELDS,
                       rng_updates_compared=0, rng_mismatch_updates=0, first_rng_difference=None)
+    if verify_slots:
+        result.update(object_slots_per_update=SLOT_COUNT, object_slot_updates_compared=0,
+                      object_slot_counts={"match": 0, "difference": 0, "unknown": 0},
+                      object_slot_fields_compared=0, object_slot_unknown_fields={},
+                      object_slot_occupancy_unavailable_updates=0,
+                      first_object_slot_difference=None, first_object_slot_uncovered=None,
+                      first_difference_by_slot={}, object_slot_mismatch_updates=0)
     for index, (a, b) in enumerate(zip_longest(native, clone)):
         result["native_updates"] += a is not None
         result["clone_updates"] += b is not None
         if a is None or b is None or (a["held"], a["pressed"]) != (b["held"], b["pressed"]):
             if result["first_input_difference"] is None:
                 result["first_input_difference"] = {"update": index, "native": a, "clone": b}
+        if verify_slots and a is not None and b is not None:
+            slots = compare_slots(a, b["state"], index)
+            result["object_slot_updates_compared"] += 1
+            result["object_slot_occupancy_unavailable_updates"] += not slots["occupancy_complete"]
+            for status, count in slots["slots"].items():
+                result["object_slot_counts"][status] += count
+            result["object_slot_fields_compared"] += slots["fields_compared"]
+            for field, count in slots["unknown_fields"].items():
+                unknown = result["object_slot_unknown_fields"]
+                unknown[field] = unknown.get(field, 0) + count
+            result["object_slot_mismatch_updates"] += bool(slots["differences"])
+            for difference in slots["differences"]:
+                address = f"{difference['address']:04X}"
+                result["first_difference_by_slot"].setdefault(address, {
+                    "update": index, "samples": a["samples"], **difference})
+            if slots["differences"] and result["first_object_slot_difference"] is None:
+                result["first_object_slot_difference"] = {
+                    "update": index, "samples": a["samples"], "slots": slots["differences"]}
+            if slots["first_uncovered"] is not None and result["first_object_slot_uncovered"] is None:
+                result["first_object_slot_uncovered"] = {
+                    "update": index, "samples": a["samples"], **slots["first_uncovered"]}
         if verify_state and a is not None and b is not None:
             if "gameplay" not in a or "gameplay" not in b["state"]:
                 raise ValueError(f"Gameplay snapshot missing at update {index}; record both captures again")
@@ -131,6 +162,11 @@ def logical_comparison(original_dir, clone_dir, *, verify_state=False):
                 and (a["intro_state"] != 1 or a["capcom_timer"] == state["frontend_counter"]))
         if not same and result["first_capcom_logic_difference"] is None:
             result["first_capcom_logic_difference"] = {"update": index, "native": a, "clone": b}
+    if verify_slots:
+        result["object_slot_coverage"] = (
+            "incomplete" if result["object_slot_updates_compared"] != result["native_updates"]
+            or result["native_updates"] != result["clone_updates"]
+            or result["object_slot_counts"]["unknown"] or result["object_slot_unknown_fields"] else "complete")
     return result
 
 
@@ -140,18 +176,27 @@ def state_result(logic):
     if any(logic[key] is not None for key in
            ("first_input_difference", "first_gameplay_difference", "first_prologue_difference", "first_rng_difference")):
         return 1
+    if logic.get("first_object_slot_difference") is not None:
+        return 1
+    if logic.get("object_slot_coverage") == "incomplete":
+        return 2
     return 0 if logic["gameplay_updates_compared"] else 2
 
 
 def compare(original_dir, clone_dir, out, clock="video", verify_capcom=False, *,
-            gate="pixels", state_only=False):
+            gate="pixels", state_only=False, verify_slots=None):
     verify_state = gate == "state" and not verify_capcom
+    if verify_slots is None:
+        verify_slots = verify_state
     if verify_state and clock != "updates":
         raise ValueError("the game-state comparison needs the native update clock")
+    if verify_slots and not verify_state:
+        raise ValueError("the object slot gate requires logical state comparison")
     if state_only and not verify_state:
         raise ValueError("state-only capture requires the game-state criterion")
     out.mkdir(parents=True, exist_ok=False)
     results = {"clock": clock, "gate": "capcom" if verify_capcom else gate,
+               "object_slot_gate": "required" if verify_slots else "not_compared",
                "compared_frames": 0, "native_frames": 0, "clone_frames": 0,
                "first_divergence": None, "first_rgb5_divergence": None, "first_rgb5_divergence_after_intro_return": None,
                "first_lcd_gap": None,
@@ -165,7 +210,7 @@ def compare(original_dir, clone_dir, out, clock="video", verify_capcom=False, *,
     if metadata.is_file():
         results["reference"] = json.loads(metadata.read_text(encoding="utf-8"))
     if clock == "updates":
-        results["logic"] = logical_comparison(original_dir, clone_dir, verify_state=verify_state)
+        results["logic"] = logical_comparison(original_dir, clone_dir, verify_state=verify_state, verify_slots=verify_slots)
     if state_only:
         results["visual_capture"] = False
         (out / "report.json").write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")
@@ -304,10 +349,13 @@ def main():
     parser.add_argument("--compare", choices=("state", "pixels"), default="state", help="pass/fail criterion")
     parser.add_argument("--state-only", action="store_true", help="compare update traces without RGB captures")
     parser.add_argument("--verify-capcom", action="store_true", help="gate on the complete Capcom logo in RGB5")
+    parser.add_argument("--gameplay-only", action="store_true",
+                        help="diagnostic legacy state comparison without the required object-slot gate")
     args = parser.parse_args()
     try:
         return compare(args.original, args.clone, args.out, args.clock, args.verify_capcom,
-                       gate=args.compare, state_only=args.state_only)
+                       gate=args.compare, state_only=args.state_only,
+                       verify_slots=args.compare == "state" and not args.verify_capcom and not args.gameplay_only)
     except (OSError, EOFError, ValueError, KeyError) as error:
         parser.exit(2, f"TAS capture error: {error}\n")
 

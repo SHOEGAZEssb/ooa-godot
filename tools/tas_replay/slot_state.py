@@ -1,0 +1,110 @@
+"""Strict, address-ordered comparison of all physical gameplay object slots.
+
+Only the published live fields are compared; raw WRAM mirror bytes are a
+diagnostic, not evidence that the managed runtime owns the same field.
+"""
+from collections import Counter
+
+# Physical bank 1: four 0x40-byte regions in each $dXxx page
+# (oracles-disasm include/wram.s and include/structs.s). The special
+# region includes the four parent-item overlays $d200-$d500.
+POOLS = {
+    "special": range(0xD000, 0xD600, 0x100),
+    "item": range(0xD600, 0xE000, 0x100),
+    "interaction": range(0xD040, 0xE000, 0x100),
+    "enemy": range(0xD080, 0xE000, 0x100),
+    "part": range(0xD0C0, 0xE000, 0x100),
+}
+SLOT_COUNT = sum(map(len, POOLS.values()))
+# Compare coordinates once, as complete 8.8 words, rather than counting their
+# low and high byte aliases as additional independent state.
+FIELDS = (
+    "enabled", "id", "subid", "var03", "state", "substate", "counter1", "counter2",
+    "direction", "angle", "x_fixed", "y_fixed", "z_fixed", "speed", "visible",
+    "visible_flags", "anim_counter", "anim_parameter", "health", "hit_pending",
+    "invincibility_counter", "knockback_angle", "knockback_counter", "stun_counter",
+    "var30", "var33",
+)
+
+
+def inventory(snapshot, side, index):
+    if snapshot is None or "object_slots" not in snapshot:
+        raise ValueError(f"{side}: missing object_slots at update {index}; record both captures with object slots")
+    data = snapshot["object_slots"]
+    if data is None:
+        if side == "native":
+            raise ValueError(f"native: unavailable object_slots at update {index}")
+        return None  # The clone explicitly has no mapped object state for this phase.
+    if not isinstance(data, dict) or set(data) != set(POOLS):
+        raise ValueError(f"{side}: incomplete object slot pools at update {index}")
+    for pool, addresses in POOLS.items():
+        slots = data[pool]
+        if not isinstance(slots, list) or len(slots) != len(addresses):
+            raise ValueError(f"{side}: incomplete {pool} slot pool at update {index}")
+        for slot, address in zip(slots, addresses):
+            if (not isinstance(slot, dict) or slot.get("address") != address
+                    or "occupied" not in slot
+                    or not (type(slot["occupied"]) is bool or side == "clone" and slot["occupied"] is None)
+                    or not isinstance(slot.get("fields"), dict)):
+                raise ValueError(f"{side}: invalid {pool} slot 0x{address:04x} at update {index}")
+            if side == "native" and slot["occupied"] and any(field not in slot["fields"] for field in FIELDS):
+                raise ValueError(f"native: incomplete occupied slot 0x{address:04x} at update {index}")
+    return data
+
+
+def equal(left, right):
+    return type(left) is type(right) and left == right
+
+
+def compare_slots(native, clone, index):
+    """Summarize every slot and return exact differing and uncovered fields."""
+    a, b = inventory(native, "native", index), inventory(clone, "clone", index)
+    counts = Counter(match=0, difference=0, unknown=0)
+    active = Counter(native=0, clone=0)
+    covered_fields = 0
+    occupancy_complete = True
+    unknown_fields = Counter()
+    mismatches = []
+    first_uncovered = None
+    for pool, addresses in POOLS.items():
+        for offset, address in enumerate(addresses):
+            left = a[pool][offset]
+            active["native"] += left["occupied"]
+            right = b[pool][offset] if b is not None else None
+            if right is None or right["occupied"] is None:
+                occupancy_complete = False
+                counts["unknown"] += 1
+                unknown_fields["occupied"] += 1
+                if first_uncovered is None:
+                    first_uncovered = {"pool": pool, "address": address, "fields": ["occupied"]}
+                continue
+            active["clone"] += right["occupied"]
+            delta, missing = {}, []
+            if left["occupied"] != right["occupied"]:
+                delta["occupied"] = {"native": left["occupied"], "clone": right["occupied"]}
+            elif left["occupied"]:
+                lfields, rfields = left["fields"], right["fields"]
+                identity_differs = any(field in rfields and rfields[field] is not None
+                                       and not equal(lfields[field], rfields[field])
+                                       for field in ("id", "subid"))
+                for field in FIELDS:
+                    value = rfields.get(field)
+                    if value is None or (identity_differs and field not in ("id", "subid", "enabled")):
+                        missing.append(field)
+                        continue
+                    covered_fields += 1
+                    if not equal(lfields[field], value):
+                        delta[field] = {"native": lfields[field], "clone": value}
+            if missing:
+                unknown_fields.update(missing)
+                if first_uncovered is None:
+                    first_uncovered = {"pool": pool, "address": address, "fields": missing}
+            counts["difference" if delta else "unknown" if missing else "match"] += 1
+            if delta:
+                mismatches.append({"pool": pool, "address": address,
+                                   "native_owner": left.get("owner"),
+                                   "clone_owner": right.get("owner"), "fields": delta})
+    return {"slots": dict(counts), "active": dict(active), "coverage_available": b is not None,
+            "occupancy_complete": occupancy_complete,
+            "fields_compared": covered_fields, "unknown_fields": dict(unknown_fields),
+            "first_uncovered": first_uncovered, "differences": mismatches}

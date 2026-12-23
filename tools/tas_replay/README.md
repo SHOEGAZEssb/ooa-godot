@@ -151,11 +151,20 @@ last timestamp. Game completion is not inferred from the end of the input log.
 
 ## Object-slot inspection
 
-Add `--object-slots` to `run.py` (with the default `updates` clock). It records
-all 64 bank-1 slots, including empty slots and the RNG bytes, at every admitted
-logical update, not on host load or a second LCD paint. The clone has managed
-objects as well as a WRAM mirror, so only fields backed by the live owner are
-scored; unknown is distinct from empty. This mode increases trace disk usage.
+The default state comparison records and validates all 64 physical bank-1
+slots at every admitted logical update, including empty slots, alongside
+gameplay state and the RNG bytes. It compares occupancy by address, and named
+live fields when both slots are occupied by the same object. Raw ROM bytes
+and the clone's WRAM mirror are retained for diagnosis, never scored as equal.
+Full object-slot traces use compressed `updates.jsonl.gz` and
+`clone-updates.jsonl.gz` files. The report includes the first mismatch, the
+first uncovered slot/field, and aggregate matches, differences and unknowns.
+An actual mismatch fails the validation; insufficient coverage is an
+incomplete comparison, not a pass. The viewer reports slot matches,
+differences, unknown slots, active counts, first differing address and missing
+fields under each frame. To inspect old captures, use `--gameplay-only`
+for a diagnostic comparison without the object-slot gate. Use
+`--object-slots` to include slot snapshots in other update-clock diagnostics.
 
 Inspect the pre-update inventory
 by logical update or by picture, without regenerating the MP4:
@@ -176,6 +185,5 @@ do not count as matches. Text shows a compact summary unless an address is
 selected; `--raw` also shows raw bytes when inspecting a specific address.
 Raw bytes from the ROM and the clone's WRAM mirror are shown for inspection but
 never scored as equal or unequal. Named payload fields are not compared when slots are empty or hold different
-objects. Outside gameplay either side can
-lack a slot snapshot entirely; the inspector distinguishes that from an empty
-pool.
+objects. Outside gameplay, unmapped clone slots are explicitly unavailable. They
+are not treated as an empty pool or a match.

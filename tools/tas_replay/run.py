@@ -10,7 +10,7 @@ import sys
 import tempfile
 
 from compare import read_trace
-from timeline import Timeline, read_updates, write_capture_plan
+from timeline import Timeline, read_updates, write_capture_plan, update_trace_exists
 
 TOOLS = Path(__file__).resolve().parent
 PROJECT = TOOLS.parents[1]
@@ -62,10 +62,12 @@ def main():
     parser.add_argument("--verify-capcom", action="store_true", help="gate on the complete Capcom screen in RGB5")
     parser.add_argument("--compare", choices=("state", "pixels"), default="state", help="pass/fail criterion")
     parser.add_argument("--state-only", action="store_true", help="run headless without capturing video")
-    parser.add_argument("--object-slots", action="store_true", help="capture every physical object slot at each logical update")
+    parser.add_argument("--object-slots", action="store_true", help="also capture object slots for non-state diagnostic runs")
+    parser.add_argument("--gameplay-only", action="store_true", help="diagnostic legacy comparison without the object slot gate")
     parser.add_argument("--xvfb", action="store_true", help="Render on a virtual X11 display")
     args = parser.parse_args()
-    if args.object_slots and args.clock != "updates":
+    capture_slots = args.object_slots or (args.compare == "state" and not args.verify_capcom and not args.gameplay_only)
+    if capture_slots and args.clock != "updates":
         parser.error("--object-slots requires --clock updates")
     if args.verify_capcom and args.clock != "updates":
         parser.error("--verify-capcom requires --clock updates")
@@ -83,7 +85,7 @@ def main():
         profile = (["--bios", str(args.bios.resolve())] if args.bios else ["--experimental-no-bios"])
         trace_clock = ["--trace-updates"] if args.clock == "updates" else []
         state_only = ["--state-only"] if args.state_only else []
-        object_slots = ["--object-slots"] if args.object_slots else []
+        object_slots = ["--object-slots"] if capture_slots else []
         subprocess.run([sys.executable, str(TOOLS / "native.py"),
                         "--game", args.game, "--rom", str(args.rom.resolve()),
                         "--movie", str(args.movie.resolve()), "--core", str(args.core.resolve()),
@@ -114,7 +116,7 @@ def main():
                 "--resolution", "160x144", "--disable-vsync", "--audio-driver", "Dummy",
                 "--", f"--game={args.game}", f"--tas-input={inputs}",
                 f"--tas-output={clone}"]
-            if args.object_slots:
+            if capture_slots:
                 godot.append("--tas-object-slots")
             if args.state_only:
                 godot[1:1] = ["--headless", "--fixed-fps", "60", "--disable-render-loop"]
@@ -129,11 +131,12 @@ def main():
             print(f"Godot stopped before completion; see {out / 'godot.log'}.", file=sys.stderr)
             return 2
         expected = "clone-updates.jsonl" if args.state_only else "clone.jsonl"
-        if not (clone / expected).is_file():
+        if not update_trace_exists(clone / expected):
             raise ValueError(f"Godot did not create a capture; see {out / 'godot.log'}")
         compared = subprocess.run([sys.executable, str(TOOLS / "compare.py"), str(native), str(clone),
                                   str(out / "diff"), "--clock", args.clock, "--compare", args.compare, *state_only,
-                                  *(["--verify-capcom"] if args.verify_capcom else [])])
+                                  *(["--verify-capcom"] if args.verify_capcom else []),
+                                  *(["--gameplay-only"] if args.gameplay_only else [])])
         return compared.returncode
     except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
         parser.exit(2, f"TAS run did not complete: {error}. See {out / 'godot.log'} if created.\n")

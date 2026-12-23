@@ -136,8 +136,10 @@ public partial class GameRoot
         };
         bool initializingGame = _seasonsGameplay?.Opening?.InitializingGame == true;
         var random = _random.CurrentBytes;
+        bool? linkOccupied = _arrival?.LinkObjectAllocated ?? _seasonsGameplay?.SummonedArrivalLinkAllocated
+            ?? (initializingGame ? (bool?)null : true);
         var diagnostics = includeObjectSlots && active && _newGameIntro is null
-            ? TasObjectSlots.Capture(_gameplaySession!, _scene.Player) : null;
+            ? TasObjectSlots.Capture(_gameplaySession!, _scene.Player, linkOccupied) : null;
         return new
         {
             frontend = _frontendIntro?.Stage.ToString(),

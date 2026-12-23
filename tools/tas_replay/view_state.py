@@ -3,6 +3,7 @@
 from compare import read_trace
 from game_state import RNG_FIELDS, validate_snapshot, validate_dialogue_position, validate_rng
 from timeline import read_updates
+from slot_state import compare_slots
 
 
 class PictureUpdates:
@@ -117,3 +118,28 @@ def state_rows(left, right, aligned):
             cells.append((label, formatter(a_value) if a_mode else "--",
                           formatter(b_value) if b_mode else "--", status))
         yield cells
+
+
+SLOT_ROWS = 3
+
+
+def slot_rows(left, right, aligned, index):
+    """Use exactly the same slot check as the validation gate."""
+    if not aligned or left is None or right is None or "object_slots" not in left or "object_slots" not in right:
+        for labels in (("MATCH", "DIFF"), ("N/A", "LIVE"), ("FIRST", "MISS")):
+            yield [(label, "--", "--", "unknown") for label in labels]
+        return
+    summary = compare_slots(left, right, index)
+    counts, active = summary["slots"], summary["active"]
+    ok = counts["match"]
+    diff = counts["difference"]
+    unknown = counts["unknown"]
+    yield [("MATCH", str(ok), str(ok), "match" if ok else "unknown"),
+           ("DIFF", str(diff), str(diff), "difference" if diff else ("match" if not unknown else "unknown"))]
+    yield [("N/A", str(unknown), str(unknown), "unknown" if unknown else "match"),
+           ("LIVE", str(active["native"]), str(active["clone"]) if summary["occupancy_complete"] else "--",
+            "unknown" if not summary["occupancy_complete"] else "match" if active["native"] == active["clone"] else "difference")]
+    first = f"{summary['differences'][0]['address']:04X}" if diff else "--"
+    field_count = str(sum(summary["unknown_fields"].values()))
+    yield [("FIRST", first, first, "difference" if diff else "unknown"),
+           ("MISS", field_count, field_count, "unknown" if summary["unknown_fields"] else "match")]
