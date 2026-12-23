@@ -20,6 +20,11 @@ internal sealed class SeasonsStaticDecoration : NativeNpcRoomEntity, IAlwaysUpda
             index => data.Animation(source.Id, index), _ => string.Empty)
     {
         _session = session;
+        // miscellaneous static objects load graphics in state zero; the vase
+        // checks its room flag before interactionInitGraphics.
+        InitializationGraphics = () => source.SubId == Vase &&
+            !session.Save.HasRoomFlag(room.Group, room.Id, OracleSaveData.RoomFlag40) ? null :
+                InteractionGraphicsHeaders.For(AssetRoot).Get(source.Id, source.SubId);
         Npc.SetBlocksLink(false);
     }
     protected override bool InitializeNpc(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)

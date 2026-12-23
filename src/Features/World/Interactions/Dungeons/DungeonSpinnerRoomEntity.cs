@@ -9,9 +9,13 @@ namespace Oracles;
 internal sealed partial class DungeonSpinnerRoomEntity : TransitionOffsetNode2D,
     IRoomEntity, IFixedRoomEntity, IPlayerRestriction, IPlayerForcedMovement,
     IRoomEntityUpdateFreeze, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
-    IScreenTransitionPreloadRoomEntity
+    IScreenTransitionPreloadRoomEntity, INativeObjectGraphicsInitialization
 {
     public NativeObjectPool NativePool => NativeObjectPool.Interaction;
+    public bool GraphicsOnlyOnRoomArrival => false;
+    public byte? PendingGraphicsHeader => _initializing
+        ? InteractionGraphicsHeaders.For(AssetRoot).Get(InteractionId.Spinner,
+            (_owner.RuntimeState.ReadField("wSpinnerState") & _stateMask) != 0 ? 1 : 0) : null;
     private const int InitialWait = 30;
     private const int ExitUpdates = 0x10;
     private const int CollisionRadius = 9 + 6;

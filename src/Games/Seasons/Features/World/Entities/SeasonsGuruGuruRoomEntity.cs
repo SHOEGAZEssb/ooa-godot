@@ -15,6 +15,8 @@ internal sealed class SeasonsGuruGuruRoomEntity : NativeNpcRoomEntity
     {
         _session = session;
         _data = data;
+        // guruguru.s loads the placed interaction graphics before setting state $01.
+        InitializationGraphics = () => InteractionGraphicsHeaders.For(AssetRoot).Get(source.Id, source.SubId);
     }
 
     protected override bool InitializeNpc(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)

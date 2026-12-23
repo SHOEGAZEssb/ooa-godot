@@ -103,6 +103,20 @@ public sealed partial class ValidationRoot
                 LoadStream(0, scrolling);
                 Step(s.Transitions.ScrollTotalFrames, scrolling: true);
                 FailIf(s.Scrolling, "$da windmill scroll did not finish.");
+                int headers = s.Memory.FieldAddress("wLoadedObjectGfx");
+                var table = InteractionGraphicsHeaders.For(s.Rooms.AssetRoot);
+                foreach (int id in new[] { (int)SeasonsInteractionId.MiscStaticObjects, SeasonsInteractionId.GuruGuru })
+                {
+                    byte header = table.Get(id, 0);
+                    bool cloneActive = Enumerable.Range(0, 8).Any(slot =>
+                        s.Memory.ReadWramByte(headers + slot * 2) == header &&
+                        s.Memory.ReadWramByte(headers + slot * 2 + 1) != 0);
+                    bool nativeActive = Enumerable.Range(0, 8).Any(slot =>
+                        rom.ReadNativeByte(headers + slot * 2) == header &&
+                        rom.ReadNativeByte(headers + slot * 2 + 1) != 0);
+                    FailIf(!cloneActive || !nativeActive,
+                        $"Seasons $da incoming interaction ${id:x2} must load and lease header ${header:x2} on its native state-zero visit.");
+                }
             }
 
             void ScrollOut(bool destinationFast)

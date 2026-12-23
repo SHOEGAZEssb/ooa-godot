@@ -5,9 +5,12 @@ namespace Oracles;
 // pool omits it without retrying or preventing the parent from turning.
 internal sealed partial class DungeonSpinnerArrowRoomEntity : TransitionOffsetNode2D,
     IRoomEntity, IFixedRoomEntity, IUpdatesDuringDialogueRoomEntity,
-    IUpdatesDuringRoomEntityFreeze, IScreenTransitionPreloadRoomEntity
+    IUpdatesDuringRoomEntityFreeze, IScreenTransitionPreloadRoomEntity, INativeObjectGraphicsInitialization
 {
     public NativeObjectPool NativePool => NativeObjectPool.Interaction;
+    public bool GraphicsOnlyOnRoomArrival => false;
+    public byte? PendingGraphicsHeader => !_initialized
+        ? InteractionGraphicsHeaders.For(AssetRoot).Get(InteractionId.Spinner, 2) : null;
     private readonly DungeonSpinnerRoomEntity _parent;
     private readonly EnemyAnimationPlayer _animation;
     private bool _initialized;

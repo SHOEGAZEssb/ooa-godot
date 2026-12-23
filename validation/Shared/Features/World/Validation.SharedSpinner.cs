@@ -43,6 +43,10 @@ public sealed partial class ValidationRoot
             native[0xcd00] = memory.ReadField("wScrollMode");
             native[0xd240] = 1; native[0xd241] = 0x7d; native[0xd24b] = 0x57; native[0xd24d] = 1;
             native.SetNativeByte(memory.FieldAddress("wSpinnerState"), 0xa0);
+            entities.ObjectGraphics.ClearResidentHeaders();
+            int graphicsHeaders = memory.FieldAddress("wLoadedObjectGfx");
+            for (int offset = 0; offset < 16; offset++) native.SetNativeByte(graphicsHeaders + offset, 0);
+            byte header = InteractionGraphicsHeaders.For(rooms.AssetRoot).Get(InteractionId.Spinner, 0);
             var seed = entities.Random.CaptureState();
             native[0xff94] = seed.Rng1; native[0xff95] = seed.Rng2;
             memory.SetField("wcc95", 0x80); native.SetNativeByte(memory.FieldAddress("wcc95"), 0x80);
@@ -76,6 +80,11 @@ public sealed partial class ValidationRoot
                 native.UpdateLinkItems(entities.FrameCounter, keys, interactions: true);
                 native.AdvanceScreenShake();
                 string context = $"{game}/spinner/batch{batched}/update{++updates}";
+                FailIf(!Enumerable.Range(0, 8).Any(slot => memory.ReadWramByte(graphicsHeaders + slot * 2) == header &&
+                        memory.ReadWramByte(graphicsHeaders + slot * 2 + 1) != 0) ||
+                    !Enumerable.Range(0, 8).Any(slot => native.ReadNativeByte(graphicsHeaders + slot * 2) == header &&
+                        native.ReadNativeByte(graphicsHeaders + slot * 2 + 1) != 0),
+                    context + $": state-zero spinner parent and arrow must lease the imported header ${header:x2}.");
                 Vector2 position = new(native.Word(0xd00c) / 256f, native.Word(0xd00a) / 256f);
                 int phase = native[0xd244];
                 if (phase == 1 && !externalSignal && (native.ReadNativeByte(memory.FieldAddress("wcc95")) & 0x80) != 0) phase = 2;
