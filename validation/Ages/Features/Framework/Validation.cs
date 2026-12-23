@@ -1725,6 +1725,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSeasonsSeedTreesRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedSeedTreeInitializationRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedOwlPartAdmissionRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedDetectionHelperRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedMysterySeedFlightRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsMysteryTreeArrivalRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateRoom180OwlStatue);

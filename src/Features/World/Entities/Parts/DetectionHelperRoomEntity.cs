@@ -13,7 +13,14 @@ internal sealed class DetectionHelperRoomEntity : IRoomEntity, IFixedRoomEntity,
     private readonly int _subid, _variation;
     private int _angle, _counter1, _counter2, _cycle, _speedY, _speedX;
     internal int State { get; private set; }
-    internal int Health { get; set; } = 1;
+    internal int Health { get; set; }
+    internal int SubId => _subid;
+    internal int Var03 => _subid == 0 ? _cycle : _variation;
+    internal int Angle => _angle;
+    internal int Counter1 => _counter1;
+    internal int Counter2 => _counter2;
+    internal int NativeSpeed => unchecked((byte)_speedY);
+    internal int NativeAnimationCounter => State == 0 ? 0 : 0x7f;
     public Node2D Node { get; } = new() { Visible = false };
     public bool Finished { get; private set; }
     public bool UpdatesDuringRoomEntityFreeze => State == 0;
@@ -26,7 +33,7 @@ internal sealed class DetectionHelperRoomEntity : IRoomEntity, IFixedRoomEntity,
     }
     internal DetectionHelperRoomEntity(RoomEntityManager owner, Func<IDetectionSource?> resolveSource,
         int subid = 0, Vector2 position = default, int angle = 0, int variation = 0)
-    { _owner = owner; _resolveSource = resolveSource; _subid = subid; _variation = variation; Node.Position = position; _angle = angle; }
+    { _owner = owner; _resolveSource = resolveSource; _subid = subid; _variation = variation; Node.Position = OracleObjectPosition.FromPixels(position).PixelPosition; _angle = angle; }
     internal static void TryCreate(RoomEntityManager owner, NativeNpcRoomEntity parent)
     {
         if (owner.PartSlotAvailable)
@@ -64,7 +71,7 @@ internal sealed class DetectionHelperRoomEntity : IRoomEntity, IFixedRoomEntity,
         if (_subid == 0)
         {
             if (source is null) { Finished = true; return; }
-            Node.Position = source.DetectionPosition;
+            Node.Position = OracleObjectPosition.FromPixels(source.DetectionPosition).PixelPosition;
             _angle = source.DetectionAngle;
             if (--_counter1 == 0) { _counter1 = 15; TryCreateRay(1, 0); }
             if (--_counter2 == 0)
@@ -83,9 +90,6 @@ internal sealed class DetectionHelperRoomEntity : IRoomEntity, IFixedRoomEntity,
             Finished = true; return;
         }
         Node.Position = OracleObjectPosition.FromPixels(Node.Position).Add(_speedY, _speedX).PrecisePosition;
-        Vector2 pixel = Node.Position.Floor();
-        byte collision = _owner.ActiveRoom.GetTerrainInfo(pixel).Collision;
-        int quadrant = (((int)pixel.Y & 8) == 0 ? 2 : 0) + (((int)pixel.X & 8) == 0 ? 1 : 0);
-        if ((collision & (1 << quadrant)) != 0) Finished = true;
+        if (_owner.ActiveRoom.HasSimpleCollision(Node.Position, _owner.RuntimeState)) Finished = true;
     }
 }

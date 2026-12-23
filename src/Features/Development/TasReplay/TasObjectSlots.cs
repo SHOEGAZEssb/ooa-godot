@@ -331,6 +331,22 @@ internal sealed record TasObjectSlots(
                     slot.fields["visible"] = boomerang.Visible;
                     SetPosition(slot, boomerang.Position);
                 }
+                else if (actor is DetectionHelperRoomEntity detector)
+                {
+                    slot.fields["id"] = PartId.DetectionHelper;
+                    slot.fields["subid"] = detector.SubId;
+                    slot.fields["var03"] = detector.Var03;
+                    slot.fields["state"] = detector.State;
+                    slot.fields["counter1"] = detector.Counter1;
+                    slot.fields["counter2"] = detector.Counter2;
+                    slot.fields["angle"] = detector.Angle;
+                    slot.fields["speed"] = detector.NativeSpeed;
+                    slot.fields["health"] = detector.Health;
+                    slot.fields["anim_counter"] = detector.NativeAnimationCounter;
+                    slot.fields["visible_flags"] = 0;
+                    slot.fields["visible"] = detector.Node.Visible;
+                    SetPosition(slot, detector.Node.Position);
+                }
                 else if (actor?.PresentationNode is BossShadowEffect shadow)
                 {
                     slot.fields["id"] = PartId.Shadow;

@@ -478,11 +478,27 @@ public sealed class OracleRoomData
 
     // bank0.objectCheckSimpleCollision treats the raw collision byte as four
     // quarter bits, including values used by the special-collision helpers.
-    internal bool HasSimpleCollision(Vector2 localPoint)
+    internal bool HasSimpleCollision(Vector2 localPoint, OracleRuntimeState? memory = null)
     {
-        int x=OracleObjectPosition.HighByte(localPoint.X),y=OracleObjectPosition.HighByte(localPoint.Y);
-        int bit=((y&8)==0?2:0)+((x&8)==0?1:0);
-        return (GetTerrainInfo(new(x,y)).Collision & (1<<bit)) != 0;
+        int x = OracleObjectPosition.HighByte(localPoint.X), y = OracleObjectPosition.HighByte(localPoint.Y);
+        int bit = ((y & 8) == 0 ? 2 : 0) + ((x & 8) == 0 ? 1 : 0);
+        return (ReadNativeCollisionByte((byte)((y & 0xf0) | (x >> 4)), memory) & (1 << bit)) != 0;
+    }
+
+    internal byte ReadNativeCollisionByte(byte position, OracleRuntimeState? memory)
+    {
+        int column = position & 15, row = position >> 4;
+        if (column < WidthInTiles && row < HeightInTiles)
+            return GetTerrainInfo(MetatileCenter(position)).Collision;
+        // loadRoomCollisions fills exactly the padded edges, not the entire
+        // off-screen space. The rest of its 11 rows comes from the cleared
+        // 16-byte-stride layout (tile zero for unused small-room storage).
+        if (row == 15 || row == HeightInTiles ||
+            row < LargeRoomHeightInTiles && (column == 15 || column == WidthInTiles)) return 0xff;
+        if (row < LargeRoomHeightInTiles)
+            return Collisions[row < HeightInTiles && column < _layoutStride ? Layout[row * _layoutStride + column] : 0];
+        // Unloaded rows retain their native backing bytes, when available.
+        return memory?.ReadWramByte(0xce00 + position) ?? 0xff;
     }
 
     public bool IsSolid(Vector2 localPoint) =>
