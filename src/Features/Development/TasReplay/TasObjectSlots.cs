@@ -171,6 +171,8 @@ internal sealed record TasObjectSlots(
                     slot.fields["counter1"] = octorok.Counter1;
                     slot.fields["stun_counter"] = octorok.StunCounter;
                     slot.fields["var30"] = octorok.WalkCounter;
+                    // scent handling owns the current var3d after standard initialization.
+                    slot.fields["var3d"] = octorok.ScentAttractionCounter;
                 }
             }),
             ["part"] = Pages(0, 16, 0xc0, (i, slot) =>

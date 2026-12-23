@@ -50,7 +50,7 @@ public partial class GelCharacter : EnemyCharacter, ITerrainShadowSource
         _state = GelState.Uninitialized;
         _collisionEnabled = false;
 
-        InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(definition));
+        InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(definition), deferNativeHealth: true);
         ConfigureSwordKnockback(room, EnemyKnockbackMotion.Terrain);
         ConfigureHazards(
             room,
@@ -62,7 +62,7 @@ public partial class GelCharacter : EnemyCharacter, ITerrainShadowSource
     internal void InitializeStateZero()
     {
         if (!InitializationPending) return;
-        _random.Next(); // enemyStandardUpdate initializes var3d before enemyCode43.
+        ConsumeNativeStandardInit(_random); // enemyStandardUpdate initializes properties and var3d before enemyCode43.
         _state = GelState.Waiting;
         _counter1 = _behavior.InitialWaitFrames;
         _collisionEnabled = true;

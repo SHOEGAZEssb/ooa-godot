@@ -14,6 +14,11 @@ public abstract partial class EnemyCharacter : TransitionOffsetNode2D
     // Enemy.var3d from one RNG draw before dispatching species state zero.
     private protected OracleRandomResult ConsumeNativeStandardInit(OracleRandom random)
     {
+        if (_pendingNativeInitialHealth is int health)
+        {
+            Health = health;
+            _pendingNativeInitialHealth = null;
+        }
         var result = random.Next();
         NativeStandardRandom = result.Value;
         return result;
@@ -67,6 +72,9 @@ public abstract partial class EnemyCharacter : TransitionOffsetNode2D
     internal virtual void FinishGale() => Finish();
     public bool DiedInHazard { get; protected set; }
     public HazardType DeathHazard { get; protected set; }
+    // enemyLoadGraphicsAndProperties writes health on the first dispatch.
+    // Pending species retain configuration separately from live slot health.
+    private int? _pendingNativeInitialHealth;
     internal int Health { get; set; }
     internal int InvincibilityCounter { get; set; }
     internal int KnockbackCounter { get; private protected set; }
@@ -122,12 +130,14 @@ public abstract partial class EnemyCharacter : TransitionOffsetNode2D
         IReadOnlyDictionary<int, Color[]>? paletteOverrides = null,
         bool positionedOam = false,
         IReadOnlyList<int>? paletteVariants = null,
-        IReadOnlyList<int[]>? animationSourceOffsets = null)
+        IReadOnlyList<int[]>? animationSourceOffsets = null,
+        bool deferNativeHealth = false)
     {
         AssetRoot = configuration.AssetRoot;
         Position = position;
         NativeStandardRandom = null;
-        Health = configuration.Health;
+        _pendingNativeInitialHealth = deferNativeHealth ? configuration.Health : null;
+        Health = deferNativeHealth ? 0 : configuration.Health;
         IsDead = false;
         SwallowPending = false;
         DiedInHazard = false;

@@ -67,6 +67,7 @@ public sealed partial class ValidationRoot
                 native[0xff94] = seed.Rng1; native[0xff95] = seed.Rng2;
                 native[0xd080] = 1; native[0xd081] = 9; native[0xd082] = (byte)sub;
                 native.Word(0xd08a,0x4880); native.Word(0xd08c,0x5040);
+                FailIf(actor.Health != native[0xd0a9], $"{game}: native Octorok allocation must leave health zero until its initialization visit.");
                 var slots = entities.PartSlots;
                 if (pressure)
                 {
@@ -88,7 +89,7 @@ public sealed partial class ValidationRoot
                     native.AdvanceEnemies(entities.FrameCounter); native.AdvanceParts(); updates++;
                     string context=$"{game}: Octorok $09:${sub:x2}/pressure{pressure}/batch{batched}/update{updates}";
                     var rng=entities.Random.CaptureState();
-                    FailIf((int)actor.State != native[0xd084] || actor.Counter1 != native[0xd086] || actor.Angle != native[0xd089] ||
+                    FailIf((int)actor.State != native[0xd084] || actor.Health != native[0xd0a9] || actor.Counter1 != native[0xd086] || actor.Angle != native[0xd089] ||
                         SomariaPrivate<int>(actor,"_walkCounter") != native[0xd0b0] || actor.ScentAttractionCounter != native[0xd0bd] ||
                         actor.Position != new Vector2(native.Word(0xd08c)/256f,native.Word(0xd08a)/256f) ||
                         actor.Visible != ((native[0xd09a]&128) != 0) || rng.Rng1 != native[0xff94] || rng.Rng2 != native[0xff95] ||

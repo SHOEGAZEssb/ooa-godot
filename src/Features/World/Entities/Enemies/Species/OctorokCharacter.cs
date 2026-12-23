@@ -55,7 +55,7 @@ public partial class OctorokCharacter : EnemyCharacter
                 record.SpriteName,
                 encodedAnimations,
                 record.TileBase,
-                record.Palette));
+                record.Palette), deferNativeHealth: true);
         ConfigureSwordKnockback(
             room,
             EnemyKnockbackMotion.Terrain,
@@ -100,7 +100,7 @@ public partial class OctorokCharacter : EnemyCharacter
             // enemyStandardUpdate seeds var3d before enemyCode09 checks
             // hazards. Only an admitted species initializer takes the second
             // draw; state0 yields before walking or responding to scent.
-            _scentAttraction.Initialize(_random.Next().Value);
+            _scentAttraction.Initialize(ConsumeNativeStandardInit(_random).Value);
             if (ContinueHazard() || CheckHazards()) return false;
             InitializeWalking();
             return false;

@@ -39,7 +39,7 @@ public sealed partial class ValidationRoot
                     var gel = gels[i] = new GelCharacter();
                     root.AddChild(gel);
                     gel.Initialize(definition, room, position, random);
-                    FailIf(!gel.InitializationPending || gel.Visible || gel.CollisionEnabled || random.Calls != seed.Calls,
+                    FailIf(!gel.InitializationPending || gel.Visible || gel.CollisionEnabled || gel.Health != native[slot + 0x29] || random.Calls != seed.Calls,
                         $"{game}: allocating $43 must not initialize it before object dispatch.");
                 }
                 try
@@ -61,7 +61,8 @@ public sealed partial class ValidationRoot
                         {
                             var slot = 0xd080 + i * 0x100;
                             var gel = gels[i];
-                            FailIf((int)gel.State != native[slot + 4] || gel.Counter1 != native[slot + 6] ||
+                            FailIf((int)gel.State != native[slot + 4] || gel.Health != native[slot + 0x29] ||
+                                gel.NativeStandardRandom != native[slot + 0x3d] || gel.Counter1 != native[slot + 6] ||
                                 gel.Angle != native[slot + 9] || !gel.Visible ||
                                 gel.CollisionEnabled != ((native[slot + 0x24] & 0x80) != 0),
                                 $"{game}: $43 slot {i} state/counter/angle differs at update {tick}.");
