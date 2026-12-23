@@ -143,7 +143,7 @@ public interface IPlayerWorld
     void AdvanceHarp(Player player, int actionUpdate) { }
     void CompleteHarp(Player player, int song) { }
     void CancelHarp() { }
-    bool DigWithShovel(Vector2 point, Vector2I direction);
+    bool TryCreateShovelChild(Player player, Vector2 point);
     bool ShovelChildActive => false;
     bool Collides(Vector2 playerPosition);
     /// <summary>Returns the permitted displacement in room pixels.</summary>

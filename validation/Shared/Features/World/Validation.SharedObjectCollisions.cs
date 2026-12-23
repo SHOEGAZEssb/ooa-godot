@@ -31,7 +31,12 @@ public sealed partial class ValidationRoot
             for (int id = 0; id < 0x80; id++)
                 FailIf(data.EnemyMode(id) != (rom[enemyData + 4 * id + 1] & 0x7f), $"{game}: ENEMY ${id:x2} native initial collision mode.");
             for (int id = 0; id < 0x2c; id++)
+            {
+                int at = items + 4 * id;
+                FailIf(data.ItemAttributes(id) != new NativeItemAttributes(rom[at], rom[at + 1] >> 4,
+                    rom[at + 1] & 0xf, rom[at + 2], rom[at + 3]), $"{game}: ITEM ${id:x2} native attribute row differs.");
                 FailIf(data.ItemType(id) != (rom[items + 4 * id] & 0x7f), $"{game}: ITEM ${id:x2} native initial collision type.");
+            }
             FailIf(data.ItemType(0x03) != (game == OracleGame.Ages ? 0x18 : 0x17) ||
                 data.ItemType(0x06) != (game == OracleGame.Ages ? 0x17 : 0x15),
                 $"{game}: Bomb and Boomerang must use selected-game item columns.");

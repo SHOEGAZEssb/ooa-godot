@@ -15,10 +15,10 @@ public sealed class ShovelController
     private readonly OracleSaveData _saveData;
     private readonly Action<int> _playSound;
     private readonly Func<long> _animationTick;
-    private bool _childCreatedThisUpdate;
-    internal int ChildCounter { get; private set; }
-    internal bool ChildActive => ChildCounter != 0;
-    internal Vector2 ChildPosition { get; private set; }
+    private ShovelItemRoomEntity? _child;
+    internal int ChildCounter => _child is { Finished: false } child ? child.Counter : 0;
+    internal bool ChildActive => _child is { Finished: false };
+    internal Vector2 ChildPosition => _child?.Position ?? Vector2.Zero;
 
     public ShovelController(
         RoomSession rooms,
@@ -44,36 +44,33 @@ public sealed class ShovelController
         entities.Shovel = this;
     }
 
-    internal bool CreateChild(Vector2 point, Vector2I direction)
+    internal bool TryCreateChild(NativeItemChildPose pose)
     {
-        // shovelParent creates ITEM$15 separately from its parent. State 0
-        // digs once; four eligible item updates then retire the child even
-        // if clearAllParentItems has already removed the parent animation.
-        ChildPosition = point;
-        ChildCounter = 4;
-        _childCreatedThisUpdate = true;
-        return TryDig(point, direction);
-    }
-
-    internal void UpdateChild(bool frozen)
-    {
-        if (_childCreatedThisUpdate) _childCreatedThisUpdate = false;
-        else if (!frozen && ChildActive) ChildCounter--;
+        // itemCreateChildIfDoesntExistAlready admits only one physical shovel.
+        // On refusal the parent clears; no tile attempt or sound is published.
+        if (ChildActive) return false;
+        _child = _entities.TryCreateNativeItem(() => new ShovelItemRoomEntity(
+            _rooms.RuntimeState, ObjectCollisionDatabase.For(_rooms.AssetRoot).ItemAttributes(ItemId.Shovel),
+            pose, this));
+        return _child is not null;
     }
 
     internal void ClearChild()
     {
-        ChildCounter = 0;
-        _childCreatedThisUpdate = false;
+        if (_child is { } child)
+        {
+            child.ReleaseNativeItemSlot();
+            _entities.RetireEntity(child);
+            _child = null;
+        }
     }
 
     public bool TryDig(Vector2 point, Vector2I direction)
     {
-        const float shovelRadius = 3.0f;
+        var attributes = ObjectCollisionDatabase.For(_rooms.AssetRoot).ItemAttributes(ItemId.Shovel);
+        var radius = new Vector2(attributes.RadiusX, attributes.RadiusY);
         _entities.ApplyShovelHit(
-            new Rect2(
-                point - Vector2.One * shovelRadius,
-                Vector2.One * shovelRadius * 2.0f),
+            new Rect2(point - radius, radius * 2),
             point);
 
         OracleRoomData room = _rooms.CurrentRoom;

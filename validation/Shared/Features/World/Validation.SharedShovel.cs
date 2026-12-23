@@ -91,6 +91,9 @@ public sealed partial class ValidationRoot
             var random = entities.Random.CaptureState();
             var native = new BraceletRom(room, position, direction, 0xff, game: game);
             native.LoadSave(rooms.SaveData);
+            // This dispatcher-only fixture does not run Link's walking-state
+            // logic; stage the stationary native angle separately from facing.
+            native[0xd009] = 0xff;
             var clean = ValidationRom.LoadCleanUs(game);
             int properties = game == OracleGame.Ages ? 0xfdd4b : 0xfdd71;
             native.SetResidentObjectGraphics(2,clean.Span[properties + 0x10 * 4]);
@@ -110,6 +113,12 @@ public sealed partial class ValidationRoot
                 if (children.Length == 1)
                 {
                     int child = children[0];
+                    var physical = entities.InspectDynamicItemSlot(child >> 8);
+                    FailIf(physical is not { Id: ItemId.Shovel, Owner: ShovelItemRoomEntity },
+                        $"{game}: native Shovel must occupy the same dynamic item page at {updates}.");
+                    foreach (int offset in new[] { 0, 1, 2, 4, 6, 8, 9, 0x0a, 0x0b, 0x0c, 0x0d, 0x24, 0x26, 0x27, 0x28, 0x29 })
+                        FailIf(entities.RuntimeState.ReadWramByte(child + offset) != native[child + offset],
+                            $"{game}: Shovel child ${child:x4} offset ${offset:x2} differs at {updates}: clone ${entities.RuntimeState.ReadWramByte(child + offset):x2}/ROM ${native[child + offset]:x2}.");
                     FailIf(shovel.ChildCounter != native[child + 6] || shovel.ChildPosition != new Vector2(native.Word(child + 0x0c) / 256f, native.Word(child + 0x0a) / 256f),
                         $"{game}: native Shovel child counter/position differs at {updates}.");
                 }
@@ -171,9 +180,54 @@ public sealed partial class ValidationRoot
             FailIf(!audit.Requests.Where(relevant.Contains).SequenceEqual(native.Sounds.Where(relevant.Contains)) || shovel.ChildActive || player.IsUsingShovel,
                 $"{game}: shared Shovel repeat/completion or native cue order differs for ${tile:x2}.");
         }
+        CheckSharedShovelFullPool(root, app, entities, player, shovel, batched);
         CheckSharedShovelCancellation(root, app, entities, player, shovel, batched);
         CheckSharedShovelHits(root, app, entities, player, shovel, batched);
         CheckSharedLinkMovementMasks(root, app, entities, player, batched);
+    }
+
+    private static void CheckSharedShovelFullPool(FrontendValidationRoot root, ApplicationValidationFixture app,
+        RoomEntityManager entities, Player player, ShovelController shovel, bool batched)
+    {
+        var rooms = root._gameplaySession!.Rooms;
+        var game = rooms.SaveData.Game;
+        entities.Clear();
+        var room = rooms.CurrentRoom;
+        player.WarpTo(new(72, 80));
+        player.Face(Vector2I.Up);
+        player.Inventory.GiveTreasure(TreasureId.Shovel, 0);
+        player.Inventory.EquipA(TreasureId.Shovel);
+        player.Inventory.EquipB(0);
+        room.SetPositionTileAndCollision(new(72, 72), 1, 0, 0);
+        var native = new BraceletRom(room, player.Position, ObjectDirection.Up, 0xff, game: game);
+        native.LoadSave(rooms.SaveData);
+        native.InitializeWalkingAnimation();
+        native[0xcd00] = 1;
+        var bombs = new BombDatabase(rooms.AssetRoot).Data;
+        for (int i = 0; i < 5; i++)
+        {
+            entities.Spawn<BombEffect>(new BombSpawn(player, bombs, rooms.ActiveGroup, _ => { }));
+            int at = 0xd700 + i * 0x100;
+            native[at] = 1;
+            native[at + 1] = ItemId.Bomb;
+            native[at + 0x0b] = 64;
+            native[at + 0x0d] = 80;
+        }
+        var audit = root._sound.AttachPlayRequestAudit();
+        int update = 0;
+        app.Step(12, Vector2.Zero, held: ["attack"], pressed: ["attack"], batched: batched, afterUpdate: () =>
+        {
+            native.Update(held: true, pressed: update == 0, primary: true,
+                updateEnemies: true, updateInteractions: true, item: ItemId.Shovel, updateParts: true);
+            update++;
+            FailIf(player.IsUsingShovel != (native[0xd200] != 0) || shovel.ChildActive || entities.DynamicItemSlotAvailable ||
+                Enumerable.Range(0xd7, 5).Any(page => native[page << 8] == 0 || native[(page << 8) + 1] != ItemId.Bomb),
+                $"{game}: full pool Shovel parent/child refusal differs at update {update}.");
+        });
+        FailIf(player.IsUsingShovel || room.GetMetatile(new(72, 72)) != 1 ||
+            audit.Requests.Any(cue => cue is SoundId.SndDig or SoundId.SndClink),
+            $"{game}: refused child must clear the parent without digging or playing its sound.");
+        entities.Clear();
     }
 
     private static void CheckSharedShovelCancellation(FrontendValidationRoot root, ApplicationValidationFixture app,

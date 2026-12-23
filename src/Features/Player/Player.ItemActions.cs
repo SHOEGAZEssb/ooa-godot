@@ -537,8 +537,8 @@ public partial class Player
 			// performs the tile contact in the following updateItems pass.
 			if (_linkPhysicsActive)
 				_shovelChildContactPending = true;
-			else
-				_world.DigWithShovel(_precisePosition + ShovelChildOffset, FacingVector);
+			else if (!_world.TryCreateShovelChild(this, _precisePosition + ShovelChildOffset))
+				ClearShovelParent();
 		}
 		if (_shovelFrame >= _linkItems.Constants.ShovelActionFrames)
 		{

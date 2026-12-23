@@ -446,7 +446,7 @@ public sealed partial class RoomEntityManager : IDisposable
 				.ThenBy(entity => EnemySlots.IndexOf(entity) is var slot && slot >= 0 ? slot : (PartSlots.IndexOf(entity) is var partSlot && partSlot >= 0 ? partSlot : 16)).ToArray())
 			{
 				if (_postObjectMeleeHits.TryGetValue(entity, out var melee) && melee()) continue;
-				// ITEM_SHOVEL retains the reserved weapon child for four
+				// ITEM_SHOVEL retains its dynamic item child for four
 				// updates. Native targets read it after their AI, before
 				// dynamic items, just like the other reserved weapon slots.
 				if (Shovel is { ChildActive: true } shovel)
@@ -1212,7 +1212,6 @@ public sealed partial class RoomEntityManager : IDisposable
 					_updatedEntitiesThisFrame.Add(weapon);
 					ProcessSpawns(frame);
 				}
-			Shovel?.UpdateChild(itemPassFrozen);
 			RodOfSeasons?.UpdateItem(itemPassFrozen);
 			SwitchHook?.UpdateItem(player, itemPassFrozen);
 			Somaria?.UpdateItem(player, itemPassFrozen);

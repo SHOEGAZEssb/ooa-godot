@@ -66,7 +66,7 @@ internal sealed class ValidationRingPlayerWorld : IPlayerWorld
     }
 
     public int TryUseSeedSatchel(Player player) => 0;
-    public bool DigWithShovel(Vector2 point, Vector2I direction) => false;
+    public bool TryCreateShovelChild(Player player, Vector2 point) => false;
     public bool Collides(Vector2 playerPosition) => false;
     public Vector2 ResolveMovement(
         Vector2 playerPosition,

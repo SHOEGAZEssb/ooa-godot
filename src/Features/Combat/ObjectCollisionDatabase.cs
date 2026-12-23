@@ -14,7 +14,7 @@ internal sealed class ObjectCollisionDatabase
     internal int PartCount => _parts.Length;
     private readonly byte[][] _effects, _enemies, _parts;
     private readonly int[] _enemyModes = new int[0x80];
-    private readonly int[] _itemTypes = new int[0x2c];
+    private readonly byte[][] _itemAttributes;
 
     private ObjectCollisionDatabase(string assetRoot)
     {
@@ -37,19 +37,9 @@ internal sealed class ObjectCollisionDatabase
             _enemyModes[id] = row.HexByte(1);
             _ = row.RequiredString(2);
         }
-        table = GeneratedTable.Load(AssetRoot + "metadata/object_collision_item_types.tsv",
-            new GeneratedTableSchema("itemAttributes collision types", GeneratedTableKeySemantics.Unique,
-                ["id", "type", "source"], ["id"], headerRequired: true));
-        if (table.Rows.Count != _itemTypes.Length)
-            throw new InvalidOperationException($"{AssetRoot}: itemAttributes requires $2c native types.");
-        for (int id = 0; id < _itemTypes.Length; id++)
-        {
-            var row = table.Rows[id];
-            if (row.HexByte(0) != id || row.HexByte(1) >= 0x20)
-                throw row.Invalid(0, "ordered item IDs with a native collision type");
-            _itemTypes[id] = row.HexByte(1);
-            _ = row.RequiredString(2);
-        }
+        _itemAttributes = LoadRows("item_types", "id", "attributes", 4);
+        if (_itemAttributes.Length != 0x2c || _itemAttributes.Any(row => (row[0] & 0x7f) >= 0x20))
+            throw new InvalidOperationException($"{AssetRoot}: itemAttributes requires $2c native item rows.");
     }
 
     private byte[][] LoadRows(string name, string key, string value, int width)
@@ -95,8 +85,14 @@ internal sealed class ObjectCollisionDatabase
 
     internal int EnemyMode(int id) => id is >= 0 and < 0x80 ? _enemyModes[id] :
         throw new ArgumentOutOfRangeException(nameof(id), $"{AssetRoot}: enemyData has no ID ${id:x2}.");
-    internal int ItemType(int id) => id is >= 0 and < 0x2c ? _itemTypes[id] :
-        throw new ArgumentOutOfRangeException(nameof(id), $"{AssetRoot}: itemAttributes has no ID ${id:x2}.");
+    internal NativeItemAttributes ItemAttributes(int id)
+    {
+        if (id is < 0 or >= 0x2c) throw new ArgumentOutOfRangeException(nameof(id));
+        byte[] source = _itemAttributes[id];
+        return new(source[0], source[1] >> 4, source[1] & 0xf, source[2], source[3]);
+    }
+
+    internal int ItemType(int id) => ItemAttributes(id).CollisionType & 0x7f;
     internal int ItemColumn(RoomEntityItemCollision item) => item switch
     {
         RoomEntityItemCollision.Bomb => ItemType(ItemId.Bomb),
@@ -110,3 +106,5 @@ internal sealed class ObjectCollisionDatabase
         if (item is < 0 or >= 0x20) throw new ArgumentOutOfRangeException(nameof(item), $"Native collision column ${item:x2} is outside $00..$1f.");
     }
 }
+
+internal readonly record struct NativeItemAttributes(int CollisionType, int RadiusY, int RadiusX, int Damage, int Health);

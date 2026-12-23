@@ -73,7 +73,7 @@ public partial class Player
 		if (_shovelChildContactPending)
 		{
 			_shovelChildContactPending = false;
-			_world.DigWithShovel(_precisePosition + ShovelChildOffset, FacingVector);
+			if (!_world.TryCreateShovelChild(this, _precisePosition + ShovelChildOffset)) ClearShovelParent();
 		}
 
 		bool itemParentsFrozen = _world.DialogueOpen || _world.NativePaletteChanging || _world.RoomExitPending || _ledgeUpdatedInPhysics || _ringUpdatedInPhysics;

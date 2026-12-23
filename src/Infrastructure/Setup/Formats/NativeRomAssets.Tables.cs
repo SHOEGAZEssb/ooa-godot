@@ -78,7 +78,8 @@ internal sealed partial class NativeRomAssets
         Records("enemy_masks", "id\tmask", enemyMasks, enemyCount, CollisionMaskBytes);
         Records("part_masks", "id\tmask", partMasks, _ages ? 0x5a : 0x54, CollisionMaskBytes);
         Records("enemy_modes", "id\tmode", "enemyData", enemyCount, 4, 1);
-        Records("item_types", "id\ttype", "itemAttributes", itemCount, 4, 0);
+        // keep the existing output path so a prior generated pack upgrades in place.
+        Records("item_types", "id\tattributes", "itemAttributes", itemCount, 4);
 
         var rows = new StringBuilder("# index`tmask`tsource\n");
         for (int i = 0; i < 16; i++)

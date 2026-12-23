@@ -67,7 +67,8 @@ public abstract class PlayerWorld
     internal SeedSatchelController Satchel { get; }
     public int TryUseSeedSatchel(Player player) => Satchel.TryUse(player);
     public PegasusSeedState Pegasus => Satchel.Pegasus;
-    public bool DigWithShovel(Vector2 point, Vector2I direction) => Shovel.CreateChild(point, direction);
+    public bool TryCreateShovelChild(Player player, Vector2 point) =>
+        Shovel.TryCreateChild(player.CaptureNativeItemChildPose() with { Position = point });
     public bool ShovelChildActive => Shovel.ChildActive;
     protected virtual bool BombchuBlockedByGame(Player player) => false;
     public bool BombchuParentActive => _entities.BombchuParent.Active && !_entities.BombchuParent.Pending;

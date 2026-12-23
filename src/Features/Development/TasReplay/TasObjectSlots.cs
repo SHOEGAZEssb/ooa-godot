@@ -105,7 +105,8 @@ internal sealed record TasObjectSlots(
                     slot.occupied = item.HasValue;
                     if (item is not { } entry) return;
                     slot.owner = entry.Owner.GetType().Name;
-                    slot.fields["id"] = entry.Id;
+                    if (entry.Owner is ShovelItemRoomEntity) MirrorFields(slot);
+                    else slot.fields["id"] = entry.Id;
                     if (entry.Owner is EmberSeedRoomEntity { Node: EmberSeedEffect seed } && seed.SeedItem == ItemId.EmberSeed)
                     {
                         if (seed.LaunchKind == SeedLaunchKind.Satchel) slot.fields["subid"] = 0;
