@@ -418,6 +418,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSeasonsMooshInitializationCheckpoint, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsRickyInitializationCheckpoint, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsNorthHoronRickyRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsNorthHoronEntryRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsRickyTutorialsAndDepartureRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsWaterfallTutorialRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsMooshStompTutorialRom, requiresRom: true, usesAgesFixture: false);

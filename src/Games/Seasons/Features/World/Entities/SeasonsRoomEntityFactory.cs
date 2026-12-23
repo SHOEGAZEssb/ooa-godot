@@ -475,6 +475,16 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
         { Id: InteractionId.ShopItem, SubId: ShopRules.Hearts or ShopRules.Shield or ShopRules.Bombs } =>
             static (factory, row, room) => new HoronShopItem(factory.Session, factory.TalkNpcs, row, room,
                 factory._shopDigits ??= new(() => ShopItem.BuildPriceDigitTextures(room))),
+        { Id: SeasonsInteractionId.Miscellaneous1, SubId: 0x13 } =>
+            static (factory, row, room) => new NativeStateZeroInteractionRoomEntity(NpcCharacter.CreateLogicOnly(room, row),
+                factory.Session.Memory, factory.Session.Link, () =>
+                {
+                    var session = factory.Session;
+                    if (!session.Save.HasGlobalFlag(SeasonsGlobalFlag.ImpaAskedToSaveZelda) ||
+                        session.Save.HasGlobalFlag(SeasonsGlobalFlag.ZeldaSavedFromVire)) return false;
+                    session.Memory.SetField("wcc85", 0x80);
+                    return true;
+                }),
         { Id: SeasonsInteractionId.Miscellaneous1, SubId: SeasonsFloodgateKeyholeRoomEntity.Keyhole } =>
             static (factory, row, _) => new SeasonsFloodgateKeyholeRoomEntity(factory.Session, factory.TalkNpcs, row),
         { Id: SeasonsInteractionId.Miscellaneous1, SubId: SeasonsDragonKeyholeRoomEntity.Keyhole } =>
@@ -549,7 +559,7 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
             SeasonsCompanionInteraction.SunkenCityEntrance or SeasonsCompanionInteraction.RickyGloves or
             SeasonsCompanionInteraction.DimitriRescue or SeasonsCompanionInteraction.MtCuccoMoosh or
             SeasonsCompanionInteraction.MoblinRestHouse or
-            SeasonsCompanionInteraction.DimitriBoundary } =>
+            SeasonsCompanionInteraction.DimitriBoundary or SeasonsCompanionInteraction.NorthHoronEntry } =>
             static (factory, row, room) => new SeasonsCompanionInteraction(factory.Session, factory.TalkNpcs, row, room),
         { Id: SeasonsInteractionId.SunkenCityBullies, SubId: >= 0 and <= 2 } =>
             static (factory, row, room) => new SeasonsSunkenCityBully(factory.Session, factory.TalkNpcs, row, room),

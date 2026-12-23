@@ -177,7 +177,7 @@ internal sealed class SeasonsDanceRoomEntity : NativeNpcRoomEntity, ISeasonsPale
                 _session.Save.WriteField("wNumTimesPlayedSubrosianDance", (byte)wins);
                 string program;
                 if (wins == 1) program = "danceLeaderScript_boomerang";
-                else if (wins == 6 && _session.Memory.ReadField("wIsLinkedGame") == 0 && (_session.Save.ReadField("wRickyState") & 0x20) == 0)
+                else if (wins == 6 && _session.Memory.ReadField("wIsLinkedGame") == 0 && (_session.Save.ReadField("wRickyState") & SeasonsCompanionInteraction.NorthHoronVisited) == 0)
                     program = "danceLeaderScript_giveFlute";
                 else if (wins == 9) program = TryRingPrize() ? "danceLeaderScript_itemGiven" : "danceLeaderScript_gashaSeed";
                 else program = _session.Random.Next().Value < 0x60 ? "danceLeaderScript_gashaSeed" : "danceLeaderScript_giveOreChunks";

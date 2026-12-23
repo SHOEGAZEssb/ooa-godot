@@ -4,18 +4,19 @@ namespace Oracles;
 internal sealed class SeasonsCompanionInteraction : NativeNpcRoomEntity
 {
     internal const int RickyFarewell = 0, SunkenCityEntrance = 2, RickyGloves = 3, DimitriRescue = 5,
-        MtCuccoMoosh = 6, MoblinRestHouse = 7, DimitriBoundary = 8;
+        MtCuccoMoosh = 6, MoblinRestHouse = 7, DimitriBoundary = 8, NorthHoronEntry = 9;
     internal const int FedMoosh = 0x80;
     private const int HasBanana = 0x78, TossStarted = 0x7a;
     private const int RunningScript = 1, TossingBanana = 2;
     internal const int BombsGiven = 0x08, PatrolStarted = 0x10, RestHouseVisited = 0x20, DimitriTutorial = 0x80;
-    internal const int TalkedBefore = 0x10, HasLeft = 0x40, GlovesReturned = 0x80;
+    internal const int TalkedBefore = 0x10, NorthHoronVisited = 0x20, HasLeft = 0x40, GlovesReturned = 0x80;
     private readonly SeasonsGameplaySession _session;
     private readonly SeasonsTalkNpcDatabase _data;
 
     internal SeasonsCompanionInteraction(SeasonsGameplaySession session, SeasonsTalkNpcDatabase data,
         NativeObjectInstruction source, OracleRoomData room)
-        : base(data.Create(source, room, session.World.SpritePalettes), session.Memory, session.Link,
+        : base(source.SubId == NorthHoronEntry ? NpcCharacter.CreateLogicOnly(room, source) :
+            data.Create(source, room, session.World.SpritePalettes), session.Memory, session.Link,
             index => data.Animation(source.Id, index), data.Text)
     {
         _session = session;
@@ -29,6 +30,14 @@ internal sealed class SeasonsCompanionInteraction : NativeNpcRoomEntity
     protected override bool InitializeNpc(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
     {
         if (DeleteOnDeath()) return false;
+        if (Npc.Record.SubId == NorthHoronEntry)
+        {
+            if (!_session.Save.IsLinkedGame && !_session.Save.HasTreasure(TreasureId.Flute))
+                _session.Inventory.AssignAnimalCompanion(SpecialObjectId.Ricky);
+            _session.Save.WriteField("wRickyState", (byte)(_session.Save.ReadField("wRickyState") | NorthHoronVisited));
+            Delete();
+            return false;
+        }
         if (Npc.Record.SubId == MtCuccoMoosh)
         {
             if ((_session.Save.ReadField("wMooshState") & FedMoosh) != 0) Delete();
