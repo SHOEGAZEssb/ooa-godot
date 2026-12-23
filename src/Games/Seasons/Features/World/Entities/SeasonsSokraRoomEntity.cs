@@ -37,11 +37,11 @@ internal sealed class SeasonsSokraRoomEntity : NativeNpcRoomEntity
         if (!selected.Visible) { Delete(); return false; }
         WriteByte(0x44, 1);
         Entity.SetScriptVisible(true);
-        Entity.ZIndex = ObjectDrawPriority.BehindLinkZIndex;
         Script = new SeasonsSokraScriptHost(this, _session, _data, selected.Script);
         WriteByte(0x73, 0x52);
         Script.AdvanceObjectUpdate(frame.Player);
         Script.AdvanceObjectUpdate(frame.Player);
+        Entity.SetExplicitDrawPriority(ObjectDrawPriority.BehindLinkZIndex, withTerrainEffects: true); // objectSetVisiblec2
         return false;
     }
 

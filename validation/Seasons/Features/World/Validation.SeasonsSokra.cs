@@ -46,6 +46,8 @@ public sealed partial class ValidationRoot
                             FailIf(sokra.ReadByte(offset)!=native.ReadNativeByte(page+offset),
                                 $"Sokra $27:${(portal?1:summer?2:0):x2} stage={stage}, batch={batched}, update={updates}, byte${offset:x2}: port=${sokra.ReadByte(offset):x2}, ROM=${native.ReadNativeByte(page+offset):x2}, command={sokra.Script?.CurrentCommandIndex}.");
                         }
+                        FailIf(sokra.Npc.NativeDrawFlags!=native.ReadNativeByte(page+0x5a),
+                            $"Sokra stage={stage}, update={updates}: native draw flags differ.");
                         FailIf(sokra.Npc.CurrentAnimationCounter!=native.ReadNativeByte(page+0x60)||sokra.Npc.CurrentAnimationParameter!=native.ReadNativeByte(page+0x61),
                             $"Sokra stage={stage}, update={updates}: native animation counter/parameter differs.");
                     }

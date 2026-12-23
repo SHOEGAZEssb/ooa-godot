@@ -43,7 +43,7 @@ public partial class DungeonKeyDoorController : Node
         _ => 2
     };
     internal int NativeSubstate => _openingState == OpeningState.Animate ? 1 : 0;
-    internal int NativeAngle => InteractableTilePushGeometry.DirectionIndex(_door.Direction) * 2;
+    internal int NativeAngle => _door.NativeAngle;
     internal Vector2 NativePosition => _openingState == OpeningState.Initialize
         ? new Vector2(0, _rooms.CurrentRoom.GetPackedPosition(_doorCenter)) : _doorCenter;
 

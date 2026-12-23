@@ -124,4 +124,9 @@ internal sealed class DungeonKeyDoorDatabase
     }
 }
 
-internal readonly record struct DungeonKeyDoorDatabaseRecord(byte ClosedTile, Vector2I Direction, bool UsesBossKey, int KeyGraphic, byte OpenTile, byte RoomFlag, byte OppositeRoomFlag, int PushCounter, int DoorFrameWait, int DoorSound, int KeySound, int NoKeyTextId, string NoKeyMessage);
+internal readonly record struct DungeonKeyDoorDatabaseRecord(byte ClosedTile, Vector2I Direction, bool UsesBossKey, int KeyGraphic, byte OpenTile, byte RoomFlag, byte OppositeRoomFlag, int PushCounter, int DoorFrameWait, int DoorSound, int KeySound, int NoKeyTextId, string NoKeyMessage)
+{
+    // nextToKeyDoor takes the high nibble of the tile contact parameter
+    // and doubles it to index doorController.s @shutterTiles.
+    internal int NativeAngle => InteractableTilePushGeometry.DirectionIndex(Direction) * 2 + (UsesBossKey ? 8 : 0);
+}

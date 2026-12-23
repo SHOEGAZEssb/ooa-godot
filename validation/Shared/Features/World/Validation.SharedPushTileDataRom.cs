@@ -64,7 +64,7 @@ public sealed partial class ValidationRoot
                 int direction=(parameter>>4)&3;
                 FailIf(door.RoomFlag!=Byte(0,(ages?0x122e:0x11ec)+direction*4) ||
                     door.OppositeRoomFlag!=Byte(0,(ages?0x122e:0x11ec)+direction*4+2) ||
-                    door.OpenTile!=0xa0 || door.PushCounter!=20 || door.DoorFrameWait!=6 ||
+                    door.NativeAngle!=((parameter>>4)*2) || door.OpenTile!=0xa0 || door.PushCounter!=20 || door.DoorFrameWait!=6 ||
                     door.UsesBossKey!=((parameter&0x40)!=0) || door.KeyGraphic!=((parameter&0x40)!=0?0x43:0x42),
                     $"{game}: key-door native flags, speed or key presentation differ.");
             }

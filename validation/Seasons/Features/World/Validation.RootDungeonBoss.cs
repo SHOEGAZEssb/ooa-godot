@@ -13,7 +13,19 @@ public sealed partial class ValidationRoot
                 s.Inventory.GiveTreasure(TreasureId.Sword,1);s.Inventory.EquipA(TreasureId.Sword);s.Inventory.EquipB(0);
                 s.DebugTravel(4,0x18);s.Inventory.GrantDungeonBossKey(1);s.Link.WarpTo(new(120,24));
                 s.Memory.SetField("wDisabledObjects",4);entities.DisableLinkCollisionsAndMenu();
-                for(int tick=0;tick<120&&!s.Scrolling;tick++)app.Step(1,Vector2.Up,batched:batched);
+                int parameter = new InteractableTileDatabase(SeasonsGameContent.AssetRoot).Parameter(s.Room.ActiveCollisions, 0x74);
+                bool sawBossDoor = false;
+                for(int tick=0;tick<120&&!s.Scrolling;tick++)
+                {
+                    app.Step(1,Vector2.Up,batched:batched);
+                    if (entities.ReservedKeyDoor is { Opening: true } door)
+                    {
+                        sawBossDoor = true;
+                        FailIf(door.NativeAngle != (parameter >> 4) * 2,
+                            "Seasons reserved boss-door slot must publish the original contact-table angle.");
+                    }
+                }
+                FailIf(!sawBossDoor, "The real boss-door approach must publish its reserved interaction.");
                 FailIf(!s.Scrolling||s.RoomId!=0x12||entities.Entities<AquamentusCharacter>().Count!=1,
                     "The opened $4:18 boss door must physically scroll into $4:12's counted Aquamentus spawner.");
                 for(int tick=0;tick<240&&s.Scrolling;tick++)

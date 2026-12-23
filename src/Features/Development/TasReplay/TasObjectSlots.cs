@@ -224,6 +224,33 @@ internal sealed record TasObjectSlots(
                     slot.fields["substate"] = carryable.Substate;
                     slot.fields["z_fixed"] = carryable.ZFixed;
                 }
+                if (enemy is FloormasterCharacter hand)
+                {
+                    slot.fields["state"] = hand.State;
+                    slot.fields["counter1"] = hand.Counter;
+                    slot.fields["angle"] = hand.Angle;
+                    slot.fields["speed"] = hand.Speed;
+                    slot.fields["z_fixed"] = hand.ZFixed;
+                    slot.fields["anim_counter"] = hand.Animation.RemainingUpdates;
+                    slot.fields["anim_parameter"] = hand.AnimationParameter;
+                    slot.fields["stun_counter"] = hand.StunCounter;
+                    if (hand.Record.SubId == 0)
+                    {
+                        slot.fields["var30"] = hand.LiveChildren;
+                        slot.fields["var33"] = hand.RemainingChildren;
+                    }
+                }
+                if (enemy is AquamentusCharacter aquamentus)
+                {
+                    slot.fields["state"] = aquamentus.State;
+                    slot.fields["counter1"] = aquamentus.Counter;
+                    slot.fields["counter2"] = aquamentus.Counter2;
+                    slot.fields["angle"] = aquamentus.Angle;
+                    slot.fields["speed"] = aquamentus.Speed;
+                    slot.fields["z_fixed"] = aquamentus.ZFixed;
+                    slot.fields["anim_counter"] = aquamentus.Animation.RemainingUpdates;
+                    slot.fields["anim_parameter"] = aquamentus.AnimationParameter;
+                }
                 if (enemy is DodongoCharacter dodongo)
                 {
                     slot.fields["direction"] = dodongo.Direction;

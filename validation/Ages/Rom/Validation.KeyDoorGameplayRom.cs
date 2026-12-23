@@ -81,7 +81,8 @@ public partial class ValidationRoot
         IReadOnlyList<int> sounds,string context,bool excludeText = false,int dungeon = 5)
     {
         FailIf(_keyDoors.Opening != (rom[0xd040] != 0 && rom[0xd041] == 0x1e) ||
-            _keyDoors.OpeningCounter != rom[0xd046],context + ": reserved opener allocation/clock differs.");
+            _keyDoors.OpeningCounter != rom[0xd046] ||
+            _keyDoors.Opening && _keyDoors.NativeAngle != rom[0xd049],context + ": reserved opener allocation/clock/angle differs.");
         var keys = _entities.Entities<DungeonKeyUseEffect>().OrderBy(_entities.InteractionSlot).ToArray();
         int[] native = Enumerable.Range(0xd2,14).Select(page => (page << 8) | 0x40)
             .Where(slot => rom[slot] != 0 && rom[slot + 1] == 0x17).ToArray();
