@@ -95,6 +95,16 @@ public sealed partial class ValidationRoot
                     native.UpdateLinkItems(entities.FrameCounter,0,interactions:true); native.AdvanceParts(); bannerNative.Update();
                     updates++;
                     if (!transitions.ScrollActive) { native.FinishScroll(); bannerNative.FinishScroll(); }
+                    else if (native[markSlot] != 0 && (native[markSlot+0x1a] & 0x80) != 0)
+                    {
+                        // This fixture visits the native interaction and part
+                        // passes, so run the original scroll draw rejection too.
+                        // The room's camera is staged from the same scene scroll;
+                        // positions and enabled/visible bytes remain ROM-owned.
+                        native[markSlot+0x1a] = NativeScrollDrawFlags(game, native[markSlot], native[markSlot+0x1a],
+                            new Vector2(native[markSlot+0x0d], native[markSlot+0x0b]),
+                            -entities.ToScreen(markNode.TransitionDrawOffset));
+                    }
                     bool bannerAlive = entities.OutgoingEntities<EraOrSeasonInfoDisplay>().Contains(banner) ||
                         entities.Entities<EraOrSeasonInfoDisplay>().Contains(banner);
                     bool flameAlive = entities.OutgoingEntities<BurningEnemyPart>().Contains(flame) ||

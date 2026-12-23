@@ -78,6 +78,16 @@ internal static class OracleObjectMath
         ((Mathf.FloorToInt(position.Y)+7)&255)<0x8f &&
         ((Mathf.FloorToInt(position.X)+7)&255)<0xaf;
 
+    /// <summary>Checks the native 16-bit OAM draw bounds during a room scroll.</summary>
+    internal static bool IsInsideScrollDrawBoundary(Vector2 gameplayScreenPosition)
+    {
+        // bank0._getObjectPositionOnScreen_duringScreenTransition adds the
+        // HUD's $10 to yh, then admits Y=-$20..$af and X=-$18..$b7.
+        int y = Mathf.FloorToInt(gameplayScreenPosition.Y) + 0x10;
+        int x = Mathf.FloorToInt(gameplayScreenPosition.X);
+        return y >= -0x20 && y < 0xb0 && x >= -0x18 && x < 0xb8;
+    }
+
     /// <summary>
     /// OAM wraps $f8-$ff to -8 through -1 at the screen edge. Negative host coordinates pass through.
     /// </summary>

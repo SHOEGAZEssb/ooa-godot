@@ -135,6 +135,7 @@ internal sealed class GameplayObjectDispatcher(
         if (phases.TileGraphicsUpdateAllowed)
             rooms.UpdateChangedTileGraphics(rooms.RuntimeState.ReadField("wScrollMode"));
         phases.AfterObjectTail(delta);
+        entities.ApplyNativeScrollDrawBoundary();
         // cutscene00 retires unused object graphics after updateAllObjects
         // returns and the room's scroll mode reaches 1. Cold uploads have
         // completed at this point, including actors that immediately delete.

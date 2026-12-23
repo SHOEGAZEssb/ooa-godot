@@ -58,6 +58,7 @@ public partial class NpcCharacter : TransitionOffsetNode2D, ITerrainShadowSource
     // Object.visible bit 7 starts clear in a newly allocated interaction slot.
     // Graphics/animation setup alone does not admit it to objectQueueDraw.
     private bool _nativeVisible;
+    private bool _nativeDrawFlagsCleared;
     private bool _terrainEffectsEnabled;
     int? ITerrainShadowSource.TerrainShadowZHigh =>
         _terrainEffectsEnabled ? (int)_scriptDrawOffset.Y : null;
@@ -125,7 +126,7 @@ public partial class NpcCharacter : TransitionOffsetNode2D, ITerrainShadowSource
     internal bool ScriptVisible => _scriptVisible;
     // native visibility owns the draw bit, terrain-effect bit and priority
     // bucket. The default uninitialized scene priority is not a native byte.
-    internal int? NativeDrawFlags => !_nativeVisible || ZIndex is not
+    internal int? NativeDrawFlags => _nativeDrawFlagsCleared ? 0 : !_nativeVisible || ZIndex is not
         (ObjectDrawPriority.FixedHighPriorityZIndex or ObjectDrawPriority.InFrontOfLinkZIndex or
         ObjectDrawPriority.BehindLinkZIndex or ObjectDrawPriority.FixedLowPriorityZIndex)
         ? null
@@ -231,6 +232,7 @@ public partial class NpcCharacter : TransitionOffsetNode2D, ITerrainShadowSource
         _flagVisible = true;
         _scriptVisible = true;
         _nativeVisible = false;
+        _nativeDrawFlagsCleared = false;
         _terrainEffectsEnabled = false;
         _scriptDrawOffset = Vector2.Zero;
         Visible = false;
@@ -638,7 +640,7 @@ public partial class NpcCharacter : TransitionOffsetNode2D, ITerrainShadowSource
     internal void SetScriptVisible(bool visible)
     {
         _scriptVisible = visible;
-        if (visible) _nativeVisible = true;
+        if (visible) { _nativeVisible = true; _nativeDrawFlagsCleared = false; }
         RefreshVisibility();
         QueueRedraw();
     }
@@ -646,6 +648,18 @@ public partial class NpcCharacter : TransitionOffsetNode2D, ITerrainShadowSource
     internal void ShowInitializedPresentation()
     {
         _nativeVisible = true;
+        _nativeDrawFlagsCleared = false;
+        RefreshVisibility();
+    }
+
+    internal void ClearNativeScrollVisibility()
+    {
+        // The native draw rejection clears the entire visible byte, not the
+        // interaction slot or its animation cursor.
+        _nativeVisible = false;
+        _nativeDrawFlagsCleared = true;
+        _terrainEffectsEnabled = false;
+        if (NativeState is { } state) state[0x5a] = 0;
         RefreshVisibility();
     }
 

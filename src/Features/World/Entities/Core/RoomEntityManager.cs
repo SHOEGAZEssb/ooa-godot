@@ -945,6 +945,29 @@ public sealed partial class RoomEntityManager : IDisposable
 			entity.SetTransitionDrawOffset(incomingOffset);
 	}
 
+	internal void ApplyNativeScrollDrawBoundary()
+	{
+		if (!_screenTransitionActive) return;
+		foreach (var entity in _outgoingEntities)
+		{
+			if (PersistsAcrossScroll(entity) || entity.PresentationNode is not TransitionOffsetNode2D { Visible: true } node ||
+				NativeDrawOrder(entity) is not int order) continue;
+			int address = ((0xd0 + (order & 0x0f)) << 8) | ((order >> 4) switch
+			{
+				0 => 0x00, 1 => 0x80, 2 => 0xc0, 3 => 0x40,
+				_ => throw new InvalidOperationException("Unknown native draw pool.")
+			});
+			int enabled = _runtimeState.ReadWramByte(address);
+			if (NativeObjectEnabledState.IsRetained(enabled)) continue;
+			var screen = WorldToScreen(new Vector2(OracleObjectPosition.HighByte(node.Position.X),
+				OracleObjectPosition.HighByte(node.Position.Y)) + node.TransitionDrawOffset);
+			if (OracleObjectMath.IsInsideScrollDrawBoundary(screen)) continue;
+			if (node is NpcCharacter npc) npc.ClearNativeScrollVisibility();
+			else node.Visible = false;
+			if ((enabled & 3) == 2) _runtimeState.SetWramByte(address + 0x1a, 0);
+		}
+	}
+
 	/// <summary>Retires the outgoing set and releases the incoming scroll offset.</summary>
 	public void FinishScreenTransition()
 	{

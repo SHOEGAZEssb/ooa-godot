@@ -1,0 +1,37 @@
+namespace Oracles;
+
+public sealed partial class ValidationRoot
+{
+    private void ValidateSharedScrollDrawBoundaryRom()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+        foreach (byte enabled in new byte[] { 1, 2, 3, 0x81, 0x82, 0x83 })
+        foreach (int x in new[] { -280, -25, -24, -23, 0, 159, 182, 183, 184, 440 })
+        foreach (int y in new[] { -304, -49, -48, -47, 0, 127, 158, 159, 160, 416 })
+        {
+            int nativeFlags = NativeScrollDrawFlags(game, enabled, 0x82, new Vector2(0x70, 0x68),
+                new Vector2(0x70 - x, 0x68 - y));
+            bool outgoing = (enabled & 3) == 2;
+            int expected = outgoing && !OracleObjectMath.IsInsideScrollDrawBoundary(new Vector2(x, y)) ? 0 : 0x82;
+            FailIf(nativeFlags != expected,
+                $"{game}: native draw boundary ({x},{y}), enabled ${enabled:x2}: {expected:x2}/{nativeFlags:x2}.");
+        }
+    }
+
+    private static byte NativeScrollDrawFlags(OracleGame game, byte enabled, byte flags,
+        Vector2 nativePosition, Vector2 effectiveCameraOrigin)
+    {
+        const int address = 0xd240, yh = 0x0b, xh = 0x0d, visible = 0x1a;
+        var native = new LinkCollisionRom(bankedStack: true, game: game);
+        int cameraY = game == OracleGame.Ages ? 0xffaa : 0xffa8;
+        native[0xff8a] = 1; // outgoing coordinates already use the effective camera origin.
+        native[address] = enabled;
+        native[address + yh] = (byte)nativePosition.Y; native[address + xh] = (byte)nativePosition.X;
+        native[address + visible] = flags;
+        native.Word(cameraY, (int)effectiveCameraOrigin.Y);
+        native.Word(cameraY + 2, (int)effectiveCameraOrigin.X);
+        native.Call(game == OracleGame.Ages ? 0x0fc1 : 0x0f8f, bank: 0,
+            objectPage: 0xd2, dataAddress: address + yh);
+        return native[address + visible];
+    }
+}

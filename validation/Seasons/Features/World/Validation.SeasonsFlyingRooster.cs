@@ -44,11 +44,20 @@ public sealed partial class ValidationRoot
                 var sounds = root._sound.AttachPlayRequestAudit();
                 var poses = new HashSet<(int, int)>();
                 int tick = 0;
+                bool nativeScrollStarted = false;
                 void Step(int keys = 0)
                 {
                     string[] buttons = keys == 1 ? ["attack"] : keys == 2 ? ["item"] : [];
                     app.Step(1, Vector2.Zero, buttons, buttons);
                     rom.UpdateLinkItems(++tick, keys, interactions: true);
+                    if (s.Scrolling && !nativeScrollStarted)
+                    {
+                        // The fixture only visits the native object pass, not
+                        // the whole cutscene01 tail. Execute its actual marking
+                        // routine once when the application admits the scroll.
+                        rom.BeginScroll();
+                        nativeScrollStarted = true;
+                    }
                     string at = $"Seasons $0:${room:x2} $8c {replay} update {tick} state {rom[page + state]}.{rom[page + substate]}";
                     void Compare(string field, int actual, int expected) =>
                         FailIf(actual != expected, $"{at} {field} ${actual:x}/ROM ${expected:x}.");
