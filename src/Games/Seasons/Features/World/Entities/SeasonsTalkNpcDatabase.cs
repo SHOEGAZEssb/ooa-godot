@@ -85,6 +85,7 @@ internal sealed class SeasonsTalkNpcDatabase
         SeasonsInteractionId.MrsRuul or SeasonsInteractionId.MrWrite => subid == 0,
         SeasonsInteractionId.TickTock => subid == 0x80,
         SeasonsInteractionId.LinkedFountainLady => subid == 0,
+        SeasonsInteractionId.LinkedSecretGivers => subid is >= 0 and <= 2,
         SeasonsInteractionId.ZeldaVillagerBc => subid == 4,
         SeasonsInteractionId.Zelda => subid == 9,
         0x27 => subid is >= 0 and <= 2,
@@ -108,6 +109,7 @@ internal sealed class SeasonsTalkNpcDatabase
         int last = _visuals.Keys.Where(key => key.Id == source.Id).Max(key => key.Subid);
         bool faces = UsesMiscNpcHandler(source.Id) ? (source.SubId & 0x80) == 0 :
             source is { Id: SeasonsInteractionId.Moblin, SubId: 0 or 1 } ||
+            source is { Id: SeasonsInteractionId.LinkedSecretGivers, SubId: 0 } ||
             source is { Id: SeasonsInteractionId.Zelda, SubId: 7 or 9 } or { Id: SeasonsInteractionId.ZeldaVillagerBc, SubId: 4 } ||
             source.Id is SeasonsInteractionId.Mittens or SeasonsInteractionId.Subrosian or 0x42 or SeasonsInteractionId.Goron or 0x6a or SeasonsInteractionId.DatingRosa or
                 SeasonsInteractionId.Ingo or SeasonsInteractionId.Troy or SeasonsInteractionId.Holly or SeasonsInteractionId.OldManWithRupees or 0x9d or 0xb1 or 0xb8;

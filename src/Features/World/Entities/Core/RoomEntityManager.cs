@@ -1395,8 +1395,7 @@ public sealed partial class RoomEntityManager : IDisposable
 		// contact. Ordinary Feather air is eligible; interaction callers
 		// retain their separate ground-contact dispatch boundary.
 		if ((EnemySlots.IndexOf(entity) >= 0) || (PartSlots.IndexOf(entity) >= 0))
-			return _runtimeState.ReadField("wMenuDisabled") == 0 &&
-				player.PatchCollisionsEnabled && player.EnemyContactHeightOverlaps(
+			return player.PatchCollisionsEnabled && player.EnemyContactHeightOverlaps(
 				entity is IObjectCollisionHeightRoomEntity height ? height.CollisionZ : 0);
 		return player.AcceptsRoomEntityContact;
 	}

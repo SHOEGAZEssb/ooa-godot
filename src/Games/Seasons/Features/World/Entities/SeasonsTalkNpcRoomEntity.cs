@@ -84,7 +84,8 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
         _selectedState = _source.Id == 0x3e ? SeasonsNpcStoryState.HoronStage(_session.Save,_session.Memory) : 0;
         Entity.SetScriptVisible(true);
         Entity.ZIndex=id==0xb8?ObjectDrawPriority.FixedHighPriorityZIndex:ObjectDrawPriority.BehindLinkZIndex;
-        bool linkedNpc = id is SeasonsInteractionId.LinkedFountainLady or SeasonsInteractionId.ZeldaVillagerBc;
+        bool linkedNpc = id is SeasonsInteractionId.LinkedFountainLady or SeasonsInteractionId.ZeldaVillagerBc
+            or SeasonsInteractionId.LinkedSecretGivers;
         Script = linkedNpc || secretGoron || _source is { Id: 0x40, SubId: 7 }
             ? new SeasonsUpgradeSecretScriptHost(this, _session, _data, selected.Script)
             : new SeasonsTalkNpcScriptHost(this, _session, _data, selected.Script);
@@ -92,6 +93,11 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
         if (id == SeasonsInteractionId.Zelda) return true;
         if (linkedNpc)
         {
+            if (id == SeasonsInteractionId.LinkedSecretGivers)
+            {
+                WriteByte(SeasonsUpgradeSecretScriptHost.SecretIndex, _data.NativeTable("linked-secrets")[_source.SubId]);
+                return false; // $db installs the script before graphics and returns at visiblec2.
+            }
             const int fairySecret = 1, pupilSecret = 2, essenceGate = 0x78;
             bool pupil = id == SeasonsInteractionId.ZeldaVillagerBc;
             if (pupil) WriteByte(essenceGate, 1); // bc_bd_be.s:func_78ce succeeded.

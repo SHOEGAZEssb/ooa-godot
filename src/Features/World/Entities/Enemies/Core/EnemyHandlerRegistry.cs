@@ -292,6 +292,8 @@ internal sealed record EnemyHandlerDescriptor(
 
     internal bool CompletesDungeonEnemyCount => SupportsOrderedConstruction;
     internal bool SupportsStandaloneConstruction => SupportsOrderedConstruction &&
+        // the Seasons king waits for the Keep script and writes to its wall tiles.
+        (Handler != EnemyHandlerKind.KingMoblin || OracleAssetPack.GameFor(AssetRoot) == OracleGame.Ages) &&
         // Omuai reserves large-room pool tiles and Mothula owns both dungeon floors' defeat flags.
         Handler is not (EnemyHandlerKind.Aquamentus or EnemyHandlerKind.Omuai or EnemyHandlerKind.Mothula or
             EnemyHandlerKind.Agunima or EnemyHandlerKind.Gohma or EnemyHandlerKind.RollingSpikeTrap) &&

@@ -240,6 +240,7 @@ internal static partial class NativeIndexCompiler
             Row(Interaction(0xd6), ["d6", "03", "data/seasons/interactionAnimations.s"], [new Pose(3, Format.ThroughLoop)]);
             Row(Interaction(0xd6), ["d6", "04", "data/seasons/interactionAnimations.s"], [4]);
             AnimationSet(Interaction(0xd8), 13);
+            AnimationSet(Interaction(0xdb), 5);
             AnimationSet(Interaction(0xe1), 1);
             AnimationSet(Interaction(0xe3), 2);
             AnimationSet(Interaction(0xe5), 2);
@@ -325,7 +326,7 @@ internal static partial class NativeIndexCompiler
             for (byte sub = 0; sub <= 2; sub++)
                 Row(new(VisualDomain.UnclampedInteraction, 0x95, sub),
                     ["95", sub.ToString("x2"), "spr_kingmoblin_1", "spr_kingmoblin_2,spr_kingmoblin_3,spr_kingmoblin_4", "data/seasons/interactionData.s:$95"]);
-            ActorSet(0x95, [0x03, 0x05]);
+            ActorSet(0x95, [0x03, 0x04, 0x05]);
             ActorSet(0x96, 1);
             ActorSet(0x97, 1);
             ActorSet(0x9a, 2);
@@ -349,6 +350,7 @@ internal static partial class NativeIndexCompiler
             ActorSet(0xcd, 1);
             ActorSet(0xd6, 1);
             ActorSet(0xd8, 1);
+            ActorSet(0xdb, 3);
             ActorSet(0xe1, 2);
             ActorSet(0xe3, 1);
             ActorSet(0xe5, 1);
@@ -415,6 +417,7 @@ internal static partial class NativeIndexCompiler
             EnemySet(0x5f, 1, 0x00);
             EnemySet(0x31, 2, 0x00, 0x02, 0x03);
             EnemySet(0x70, 5, 0x00, 0x01);
+            EnemySet(0x07, [0x00], "spr_kingmoblin_2,spr_kingmoblin_3,spr_kingmoblin_4,spr_kingmoblin_5", Sequence(6));
             EnemySet(0x78, [0x00, 0x01, 0x02, 0x03], "spr_aquamentus_1,spr_aquamentus_2,spr_aquamentus_3,spr_aquamentus_4,spr_aquamentus_5", Sequence(9));
             EnemySet(0x2c, 2, 0x00, 0x01);
             EnemySet(0x2e, 2, 0x00);

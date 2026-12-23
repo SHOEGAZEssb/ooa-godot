@@ -34,7 +34,7 @@ public sealed partial class ValidationRoot
         int[] request = [
             0x80 | (warp.PreserveDestinationSeason ? 0x40 : 0) | warp.DestinationGroup,
             warp.DestinationRoom, (warp.DestinationParameter << 4) | warp.DestinationTransition,
-            warp.DestinationPosition, 3
+            warp.DestinationPosition, warp.NativeFadeDelay == 4 ? 0x83 : 3
         ];
         for (int i = 0; i < request.Length; i++)
         {

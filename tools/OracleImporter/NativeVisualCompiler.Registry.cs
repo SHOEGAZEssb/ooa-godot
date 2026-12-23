@@ -137,6 +137,7 @@ internal static partial class NativeIndexCompiler
             Register(0x51, "-");
             Register(0x51, "beetle", 0x01, 0x02, 0x03);
             Register(0x53, "dragonfly", 0x00, 0x02);
+            Register(0x07, "king-moblin");
             Register(0x70, "brother-goriyas", 0x00, 0x01);
             Register(0x71, "facade");
             Register(0x72, "omuai");

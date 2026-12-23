@@ -14,6 +14,7 @@ internal static class SeasonsGlobalFlag
     internal const int MoblinHouseRepaired = 0x12;
     internal const int MoblinsKeepDestroyed = 0x16;
     internal const int VisitedMoblinHouse = 0x2d;
+    internal const int DontDisplaySeasonInfo = 0x2f;
     internal const int GnarledKeyGiven = 0x18;
     internal const int GotMakuSeed = 0x19;
     internal const int ZeldaVillagersSeen = 0x1e;

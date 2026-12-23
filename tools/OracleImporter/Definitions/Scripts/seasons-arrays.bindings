@@ -35,7 +35,15 @@ npcs/native_tables rescue-zelda 5 object_code/seasons/interactions:zeldaKidnappe
 npcs/native_tables rescue-impa 5 object_code/seasons/interactions:zeldaKidnapped_impaData
 npcs/native_tables rescue-moblins 20 object_code/seasons/interactions:zeldaKidnapped_moblinData
 npcs/native_tables rescue-poses 8 object_code/seasons/interactions:interactionCode96@table_5630
-npcs/native_tables keep-king 4 object_code/seasons/interactions:moblinKeepScene_spawnKingMoblin@kingMoblinSpawnData
+npcs/native_tables keep-king 8 object_code/seasons/interactions:moblinKeepScene_spawnKingMoblin@kingMoblinSpawnData
+npcs/native_tables keep-moblins 8 moblinKeepScenes.s:moblinKeepScene_spawn2MoblinsAfterKeepDestroyed@moblinSpawnData
+npcs/native_tables keep-warp 5 scriptHelper.s:moblinKeepScene_warpOutOfMoblinKeep@warpDestVariables
+npcs/native_tables keep-targets 7 kingMoblin.s:enemyCode07@table_6e03
+npcs/native_tables keep-explosions 12 kingMoblin.s:enemyCode07@table_6f13
+npcs/native_tables keep-speeds 4 kingMoblin.s:table_6f20
+npcs/native_tables keep-delays 5 kingMoblin.s:table_6f3b
+npcs/native_tables keep-offsets 6 kingMoblin.s:table_6f6f
+npcs/native_tables linked-secrets 3 linkedSecredGivers.s:interactionCodedb@table_662c
 npcs/native_tables house-link-animations 40 object_code/seasons/interactions:specialObject08AnimationDataPointers
 npcs/native_tables house-flash 8 code/seasons/cutscenes:screenFlashingData@data2
 npcs/native_tables house-speeds 4 object_code/seasons/interactions:interactionCode9a@state1@table_5972

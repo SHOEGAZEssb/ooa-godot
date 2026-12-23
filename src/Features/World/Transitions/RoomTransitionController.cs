@@ -1028,7 +1028,7 @@ public class RoomTransitionController : IDisposable
 	{
 		if (!_nativeWarpRequested) return false;
 		_nativeWarpRequested = false;
-		BeginWarp(player, _pendingWarp, false, forceFadeOut: true);
+		BeginWarp(player, _pendingWarp, _pendingWarp.NativeFadeDelay == 4, forceFadeOut: true);
 		return true;
 	}
 

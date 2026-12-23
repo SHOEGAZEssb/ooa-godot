@@ -551,8 +551,9 @@ public partial class Player : Node2D
 	internal bool AcceptsRoomEntityContact =>
 		!_instantRespawnCollisionDisabled && !_enemyGrabCollisionDisabled && !GaleActive && !_world.PlayerContactDisabled && !ElectricShockActive && _ledgeJumpState == LedgeJumpState.None && !_topDownAirborne &&
 		!TopDownDiving && !SideScrollDrowningCollisionsDisabled && !IsUsingHarp;
-	// checkLinkCollisionsEnabled has no Z test for an ordinary feather jump.
+	// checkLinkCollisionsEnabled also gates direct blast checks outside the contact dispatcher.
 	internal bool PatchCollisionsEnabled => !_enemyGrabCollisionDisabled && !IsDying && !GaleActive && !_world.PlayerContactDisabled &&
+		_inventory.RuntimeState.ReadField("wMenuDisabled") == 0 &&
 		!ElectricShockActive && !NativeMovementSuppressed && (_inventory.RuntimeState.ReadField("wLinkInAir") & 0x80) == 0 &&
 		_ledgeJumpState == LedgeJumpState.None && !TopDownDiving &&
 		!SideScrollDrowningCollisionsDisabled && !IsUsingHarp && !_braceletLiftCollisionsDisabled &&

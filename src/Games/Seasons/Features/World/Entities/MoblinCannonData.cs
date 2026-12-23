@@ -4,6 +4,7 @@ internal sealed class MoblinCannonData
 {
     internal string AssetRoot { get; }
     internal Vector2 Radius { get; }
+    internal Vector2 BombRadius { get; }
     internal int DamageQuarters { get; }
     internal InteractionExplosionVisual Explosion { get; }
     private readonly EnemyProjectileVisualRecord _cannon, _bomb;
@@ -20,6 +21,7 @@ internal sealed class MoblinCannonData
         _cannon = ReadActor(rows[0], "part2d", 4);
         Radius = new(rows[0].UnsignedDecimal(6), rows[0].UnsignedDecimal(5));
         _bomb = ReadActor(rows[1], "part3f", 2);
+        BombRadius = new(rows[1].UnsignedDecimal(6), rows[1].UnsignedDecimal(5));
         DamageQuarters = rows[1].UnsignedDecimal(7);
         var explosion = ReadActor(rows[2], "interaction56", 1);
         Explosion = new(root, explosion.Sprites[0], explosion.TileBase, explosion.Palette, explosion.Animations[0]);

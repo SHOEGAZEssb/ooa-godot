@@ -10,12 +10,17 @@ internal sealed class SeasonsWorldData
     internal BackgroundPaletteState Palettes { get; }
     internal Color[,] SpritePalettes { get; set; } = new Color[8,4];
     private readonly Dictionary<(int Group,int Room,int Season),GeneratedTableRow> _rooms = [];
-    private readonly Dictionary<(int Group,int Room,int Season),OracleRoomData> _roomCache = [];
+    private readonly Dictionary<(int Group,int Room,int Season,string Layout),OracleRoomData> _roomCache = [];
+    private readonly Dictionary<int,string> _destroyedKeep = Table("destroyed_keep", ["room","layout","source"])
+        .Rows.ToDictionary(row => row.HexByte(0), row => row.RequiredString(1));
     private readonly RoomTexturePublication _texturePublication = new();
     internal RoomTexturePublicationScope DeferTexturePublication() => _texturePublication.Defer();
     private readonly Dictionary<string,List<SeasonsGraphicsUpload>> _graphics = new(StringComparer.Ordinal);
     private OracleRoomData? _currentRoom;
-    private Image? _caravanGraphics;
+    private Image? _caravanGraphics, _moblinGraphics;
+    private readonly Dictionary<(int Group, int Room), GeneratedTableRow> _moblinHouse =
+        Table("moblin_house", ["group","room","position","width","pairs","sprite","inverted","source"])
+            .Rows.ToDictionary(row => (row.Decimal(0, 0, 7), row.HexByte(1)));
     private readonly byte[] _roomPacks = OracleAssetCache.ReadBytes(Root + "world/room_packs.bin");
     private readonly byte[] _packSeasons = OracleAssetCache.ReadBytes(Root + "world/pack_seasons.bin");
     private readonly ILookup<int, GeneratedTableRow> _sceneryByRoom =
@@ -80,31 +85,36 @@ internal sealed class SeasonsWorldData
         _graphics.TryGetValue(header,out var uploads) ? uploads :
         throw new NotSupportedException($"data/seasons/gfxHeaders.s: unbound graphics header {header}.");
 
-    internal OracleRoomData LoadRoom(int room, int season, int group = 0)
+    internal OracleRoomData LoadRoom(int room, int season, int group = 0, OracleSaveData? save = null)
     {
         using var diagnostics = OracleRoomLoadDiagnostics.Begin("data", group, room);
+        string? replacement = null;
+        if (group == 0 && save?.HasGlobalFlag(SeasonsGlobalFlag.MoblinsKeepDestroyed) == true &&
+            _destroyedKeep.TryGetValue(room, out replacement))
+            season = DefaultSeason(0xff, save.ReadField("wAnimalCompanion"));
         if (!_rooms.TryGetValue((group, room, season), out var row))
             throw new NotSupportedException($"data/seasons/roomStateModifiers.s: room ${group:x1}:{room:x2}, season ${season:x2} is not imported.");
         if (row.RequiredString(16) != "navigation") throw new NotSupportedException($"{row.RequiredString(15)}: {row.RequiredString(16)}.");
-        if (!_roomCache.TryGetValue((group, room, season), out var result))
+        string layout = replacement ?? row.RequiredString(10);
+        var key = (group, room, season, layout);
+        if (!_roomCache.TryGetValue(key, out var result))
         {
-            string layout = row.RequiredString(10);
             Image graphics = BuildRoomGraphics(row.RequiredString(5), row.RequiredString(4));
             result = new OracleRoomData(group, room, row.HexByte(2), row.HexByte(7), row.HexByte(8), (byte)row.HexByte(9),
                 OracleGraphicsData.ReadBytes(Root + $"world/rooms/{layout}.bin", group < 4 ? 80 : 176),
                 OracleGraphicsData.ReadBytes(Root + $"world/rooms/collisions-{row.RequiredString(11)}.bin", 256),
                 graphics, OracleGraphicsCache.LoadImage(Root + "gfx/gfx_hud.png"),
                 OracleGraphicsData.ReadBytes(Root + $"world/rooms/mappings-{row.RequiredString(11)}.bin", 2048),
-                RoomPalette(layout, season), Palettes, Animations, _texturePublication)
+                RoomPalette(row.RequiredString(10), season), Palettes, Animations, _texturePublication)
             {
                 AssetRoot = Root,
                 IsCompanionRegion = group == 0 && RoomPack(room) == 0xff,
                 TilesetStateModifier = season,
                 TilesetPaletteId = _transitionGraphics.PaletteForTileset(row.HexByte(2), season),
                 LoadsUniqueGraphicsAfterScroll = row.Decimal(12, 0, 1) != 0,
-                BackgroundBank0Graphics = group == 0 && room is 0x97 or 0x98 ? CaravanGraphics() : null
+                BackgroundBank0Graphics = BackgroundBank0(group, room)
             };
-            _roomCache.Add((group, room, season), result);
+            _roomCache.Add(key, result);
         }
         diagnostics?.Mark("decoded");
         ActivateRoom(result);
@@ -136,17 +146,30 @@ internal sealed class SeasonsWorldData
     internal int DefaultSeason(int pack, int companion) => pack < 0xf0 ? _packSeasons[pack] :
         pack == 0xff ? (companion - (SpecialObjectId.Ricky - 1)) & 3 : 1;
 
-    private Image CaravanGraphics()
+    private Image? BackgroundBank0(int group, int room)
     {
-        if (_caravanGraphics is not null) return _caravanGraphics;
-        _caravanGraphics = Image.CreateEmpty(128, 128, false, Image.Format.Rgba8);
-        _caravanGraphics.Fill(Colors.White);
-        Image source = OracleGraphicsCache.LoadImage(Root + "gfx/spr_caravan.png");
-        // TREE_GFXH_02 loads interleaved tiles at bank 0:$9200; invert:false is BG encoding.
-        for (int tile = 0; tile < source.GetWidth() * source.GetHeight() / 64; tile++)
-            _caravanGraphics.BlitRect(source, new(OracleTileRenderer.SourceTileOrigin(source, tile, true), new(8, 8)),
-                new((0xa0 + tile) % 16 * 8, (0xa0 + tile) / 16 * 8));
-        return _caravanGraphics;
+        // slot 4 starts at $8800. TREE_GFXH_02 starts at $9200.
+        const int moblinStartTile = 0, caravanStartTile = 0xa0;
+        if (_moblinHouse.TryGetValue((group, room), out var row))
+            return _moblinGraphics ??= LoadObjectTiles(row.RequiredString(5), moblinStartTile, row.Decimal(6, 0, 1) != 0);
+        if (group == 0 && room is 0x97 or 0x98)
+            return _caravanGraphics ??= LoadObjectTiles("spr_caravan", caravanStartTile, false);
+        return null;
+    }
+
+    private static Image LoadObjectTiles(string sprite, int firstTile, bool inverted)
+    {
+        const int side = 8, columns = 16, size = columns * side;
+        var graphics = Image.CreateEmpty(size, size, false, Image.Format.Rgba8);
+        graphics.Fill(Colors.White);
+        Image source = OracleGraphicsCache.LoadImage(Root + $"gfx/{sprite}.png");
+        // background shade zero is opaque even when the source sheet is also used for OAM.
+        Color[,] shades = { { Colors.White, new Color("aaaaaa"), new Color("555555"), Colors.Black } };
+        for (int tile = 0; tile < source.GetWidth() * source.GetHeight() / (side * side); tile++)
+            OracleTileRenderer.DrawTileToImage(graphics, source, tile, 0, shades,
+                (firstTile + tile) % columns * side, (firstTile + tile) / columns * side,
+                interleaved: true, spriteEncoding: inverted);
+        return graphics;
     }
 
     internal const int NatzuBridgeRoom = 0x56;
@@ -163,7 +186,20 @@ internal sealed class SeasonsWorldData
             if ((save.GetRoomFlags(tile.FlagGroup, tile.FlagRoom) & tile.FlagMask) != tile.Match) continue;
             room.SetPositionTileAndCollision(tile.TileOrigin, tile.TileId, collision: null, animationTick: tick);
         }
+        if (_moblinHouse.TryGetValue((room.Group, room.Id), out var house) &&
+            save.HasGlobalFlag(SeasonsGlobalFlag.MoblinsKeepDestroyed))
+        {
+            const int stride = 32, tileSize = 8;
+            int position = house.HexWord(2);
+            room.SetBackgroundMappingRectangle(new(position % stride * tileSize, position / stride * tileSize),
+                house.UnsignedDecimal(3), Convert.FromHexString(house.RequiredString(4)), tick);
+        }
         if (room.Group != 0) return;
+        // tileReplacement_group0Map4b removes the three roof tiles above the Keep.
+        const int roofRoom = 0x4b, firstRoofTile = 0x73, lastRoofTile = 0x75, bareCliff = 0x40;
+        if (room.Id == roofRoom && save.HasGlobalFlag(SeasonsGlobalFlag.MoblinsKeepDestroyed))
+            for (int tile = firstRoofTile; tile <= lastRoofTile; tile++)
+                room.SetPositionTileAndCollision(MetatileOrigin(tile), bareCliff, null, tick);
         // loadTilesetData.s selects $20 only while the Gnarled entrance is closed.
         if (room.Id == 0x96)
             ApplyUniqueGraphics(room, save.HasRoomFlag(0,0x96,0x80) ? 0x04 : 0x20);
@@ -202,7 +238,7 @@ internal sealed class SeasonsWorldData
     internal void ActivateRoom(OracleRoomData room)
     {
         var entry = _roomCache.Single(pair => ReferenceEquals(pair.Value, room));
-        var row = _rooms[entry.Key];
+        var row = _rooms[(entry.Key.Group, entry.Key.Room, entry.Key.Season)];
         _currentRoom = room;
         SpritePalettes = OracleGraphicsData.LoadPalette(Root + $"world/rooms/{row.RequiredString(10)}-{entry.Key.Season}-spr.bin");
     }

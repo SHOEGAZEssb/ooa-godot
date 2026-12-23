@@ -232,6 +232,39 @@ public sealed partial class ValidationRoot
         }
         GD.Print("Validated ROM bomb A/B ammo, holding, Peace Ring fuse reset, dialogue pause/resume, room cancellation and repeat through actual gameplay.");
         CompareBombAllocationRom();
+        CompareBombMenuLockRom();
+    }
+
+    private void CompareBombMenuLockRom()
+    {
+        foreach (bool batched in BothRomHostSchedules)
+        {
+            var rom = PrepareBombGameplayRom();
+            int health = _inventory.HealthQuarters, tick = 0;
+            void Step(int count, bool press = false) => StepGameplayUpdates(count, Vector2.Zero,
+                press ? ["attack"] : [], press ? ["attack"] : [], batched, afterUpdate: () =>
+                {
+                    rom.Update(press, press);
+                    tick++;
+                    FailIf(_inventory.HealthQuarters != rom[0xc6aa],
+                        $"Ages bomb update {tick}, HP {_inventory.HealthQuarters}/ROM {rom[0xc6aa]}.");
+                });
+            Step(1, true);
+            Step(19);
+            Step(1, true); // drop at Link's feet
+            Step(94);
+            _runtimeState.SetField("wMenuDisabled", 1);
+            rom[0xcc02] = 1;
+            Step(3);
+            FailIf(rom[0xd704] != 0xff || _inventory.HealthQuarters != health || _player.KnockbackFrames != 0,
+                "Ages ITEM $03 must explode without hurting Link while wMenuDisabled is set.");
+            _runtimeState.SetField("wMenuDisabled", 0);
+            rom[0xcc02] = 0;
+            Step(1);
+            FailIf(_inventory.HealthQuarters >= health || _player.KnockbackFrames != rom[0xd02d],
+                "Ages ITEM $03 must still hit on the first unprotected update of the same blast.");
+            Step(1);
+        }
     }
 
     private void CompareBombAllocationRom()

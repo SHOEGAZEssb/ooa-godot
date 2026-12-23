@@ -332,6 +332,10 @@ internal sealed partial class NativeRomAssets
             Or(0xb8,2,alternative,ambi,Linked(),pirates,essences,Essence(0xf0));
             Rule(0xb8,4,ambi, Linked(),Global("PIRATES_LEFT_FOR_SHIP"));
             Rule(0xd8,0,"linkedFountainLady.s:interactionCoded8@state0",Linked(),Global("GNARLED_KEY_GIVEN"));
+            const string givers = "linkedSecredGivers.s:interactionCodedb@func_662f";
+            Rule(0xdb, 0, givers, Linked(), Global("S_2d"));
+            Rule(0xdb, 1, givers, Linked(), At(0, 0x81, 0x80));
+            Rule(0xdb, 2, givers, Linked(), essences, Essence(0xfe));
             const string pupil = "bc_bd_be.s:func_78ce";
             Rule(0xbc,4,pupil,Linked(),essences,Essence(0xf8));
             Or(0xbc,4,1,pupil,Linked(),essences,Essence(1),Essence(2),Essence(4));

@@ -223,14 +223,16 @@ public sealed partial class ValidationRoot
     }
 
     private static void CheckSeasonsTilePixels(OracleRoomData room, FrontendRom graphics,
-        int position, int id, int visibleHeight = 16)
+        int position, int id, int visibleHeight = 16, bool useRoomMap = false)
     {
         using Image background = room.RenderBackground();
         for (int y = 0; y < visibleHeight; y++)
         for (int x = 0; x < 16; x++)
         {
-            int mapping = 0xd000 + id * 8 + y / 8 * 2 + x / 8;
-            int tile = graphics.BankByte(3, mapping), flags = graphics.BankByte(3, mapping + 4);
+            int mapping = useRoomMap
+                ? 0xd800 + ((position >> 4) * 2 + y / 8) * 32 + (position & 15) * 2 + x / 8
+                : 0xd000 + id * 8 + y / 8 * 2 + x / 8;
+            int tile = graphics.BankByte(3, mapping), flags = graphics.BankByte(3, mapping + (useRoomMap ? 0x400 : 4));
             int bank = (flags >> 3) & 1;
             int address = 0x9000 + (sbyte)tile * 16 + ((flags & 0x40) == 0 ? y % 8 : 7 - y % 8) * 2;
             int bit = (flags & 0x20) == 0 ? 7 - x % 8 : x % 8;

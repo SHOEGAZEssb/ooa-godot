@@ -43,7 +43,7 @@ internal sealed class SeasonsRoomContent(SeasonsWorldData data) : IRoomContent
         OracleRuntimeState memory, long animationTick, byte toggleState)
     {
         using var diagnostics = OracleRoomLoadDiagnostics.Begin("layout", group, room);
-        OracleRoomData loaded = data.LoadRoom(room, memory.ReadField("wRoomStateModifier"),group);
+        OracleRoomData loaded = data.LoadRoom(room, memory.ReadField("wRoomStateModifier"), group, save);
         diagnostics?.Mark("data");
         loaded.ResetAndApplyRoomInitializationChanges(new Dictionary<int, byte>(), animationTick);
         SeasonsRupeeRooms.Shared.ApplyLayout(loaded,save,animationTick);

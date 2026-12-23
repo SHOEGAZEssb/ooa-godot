@@ -59,7 +59,9 @@ public sealed partial class ValidationRoot
                     preview.GetTexture(entry, false) is null,
                     $"Seasons debug enemy ${id:x2}:${subId:x2} requires its native handler, collision mode and preview.");
             }
-            FailIf(native.Length != 177 || native.Count(entry => entry.Classification == EnemyHandlerClassification.Unimplemented) != 71 ||
+            FailIf(native.Length != 177 || native.Count(entry => entry.Classification == EnemyHandlerClassification.Unimplemented) != 70 ||
+                native.Single(entry => entry.Id == SeasonsEnemyId.KingMoblin) is not { SubId: 0, Handler: EnemyHandlerKind.KingMoblin,
+                    CollisionMode: 0x8e, SupportsOrderedConstruction: true, SupportsCombatSource: true, SupportsStandaloneConstruction: false } ||
                 native.Single(entry => entry.Id == SeasonsEnemyId.Agunima) is not { Handler: EnemyHandlerKind.Agunima, CollisionMode: 0x43, SupportsStandaloneConstruction: false } ||
                 native.Single(entry => entry.Id == SeasonsEnemyId.Gohma) is not { Handler: EnemyHandlerKind.Gohma, CollisionMode: 0xcb, SupportsStandaloneConstruction: false } ||
                 native.Where(entry => entry.Id == 0x0f).Any(entry => entry.SubId is not (1 or 3) ||

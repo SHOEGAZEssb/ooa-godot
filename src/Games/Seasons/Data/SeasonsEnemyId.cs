@@ -2,6 +2,7 @@ namespace Oracles;
 
 internal static class SeasonsEnemyId
 {
+    internal const int KingMoblin = 0x07;
     // constants/seasons/enemies.s: ENEMY_BROTHER_GORIYAS.
     internal const int BrotherGoriyas = 0x70;
     internal const int Facade = 0x71;

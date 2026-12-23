@@ -14,6 +14,7 @@ internal class SeasonsTalkNpcScriptHost : NpcInteractionCommandHost
     public override bool GateOpen(string gate) => gate switch
     {
         "TouchIgnoringHeight" => ScriptPlayer.CheckScriptCollisionIgnoringHeight(ScriptActor.ObjectCollisionBounds),
+        "ClearIgnoringHeight" => !Player.EnemyCollisionOverlaps(ScriptPlayer.EnemyContactPosition, ScriptActor.ObjectCollisionBounds),
         "RupeeDisplayUpdated" => Session.StatusBar.DisplayedRupees == Session.Inventory.Rupees,
         "HeartDisplayUpdated" => Session.StatusBar.DisplayedHealth == Session.Inventory.HealthQuarters,
         "PaletteDone" => !Session.Transitions.NativePaletteFadeActive,
@@ -110,6 +111,7 @@ internal class SeasonsTalkNpcScriptHost : NpcInteractionCommandHost
         string[] args = fields.Length == 1 ? [] : fields[1].Split(',', StringSplitOptions.TrimEntries);
         switch (fields[0])
         {
+            case "CreatePuff": Entities.TryCreatePuzzlePuff(ScriptActor.Position); return;
             case "spawninteraction" when args is ["INTERAC_PUFF", "$00", var y, var x]:
                 Entities.TryCreatePuzzlePuff(new(Hex(x), Hex(y)));
                 return;

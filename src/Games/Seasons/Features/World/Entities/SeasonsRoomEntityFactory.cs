@@ -155,6 +155,7 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
         SeasonsScriptInteractionSpawn interaction => CreateScriptInteraction(interaction, room),
         PositionedInteractionSpawn interaction => CreatePositionedInteraction(interaction, room),
         CannonBombSpawn bomb => new CannonBombRoomEntity(bomb, Cannons, owner),
+        KeepBombSpawn bomb => new SeasonsKeepBomb(bomb.King, Cannons, owner, room, BossBracelet),
         AquamentusSpawn child=>CreateAquamentus(new(AssetRoot,SeasonsEnemyId.Aquamentus,child.SubId,0xc8,2,0,
             "object_code/seasons/enemies/aquamentus.s:aquamentus_state_spawner"),room,child.Parent.Position.Floor(),child.Parent),
         AquamentusProjectileSpawn projectile=>new AquamentusProjectileRoomEntity(projectile,AquamentusDatabase.For(AssetRoot).Projectile,owner),
@@ -601,7 +602,7 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
         { Id: SeasonsInteractionId.MoblinHouseInterior, SubId: 0 } =>
             static (factory, row, room) => new SeasonsMoblinHouse(factory.Session, factory.TalkNpcs, room, row,
                 (position, tile) => factory._common.SetPuzzleTile(room, position, tile)),
-        { Id: SeasonsInteractionId.MoblinKeepScenes, SubId: 0 } =>
+        { Id: SeasonsInteractionId.MoblinKeepScenes, SubId: <= 2 } =>
             static (factory, row, room) => new SeasonsMoblinKeepEntrance(factory.Session, factory.TalkNpcs, room, row),
         { Id: SeasonsInteractionId.ZeldaKidnappedRoom, SubId: 0 } =>
             static (factory, row, room) => new SeasonsZeldaRescueRoom(factory.Session, factory.TalkNpcs, room, row),
@@ -811,6 +812,8 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
         if (!handler.SupportsOrderedConstruction) return null;
         return handler.Handler switch
         {
+            EnemyHandlerKind.KingMoblin => new SeasonsKingMoblinRoomEntity(
+                new SeasonsKingMoblin(owner, rooms, TalkNpcs, Cannons, position), handler.CombatSource(source, killableIndex), owner),
             EnemyHandlerKind.Dragonfly => new SeasonsDragonflyRoomEntity(
                 new DragonflyCharacter(EnemyDefinitionDatabase.For(AssetRoot).Get(source.Id, source.SubId),
                     room, position, owner.Random) { Name = $"Dragonfly_{source.Order}_{instance}" },
