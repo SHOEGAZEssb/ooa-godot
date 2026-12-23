@@ -110,7 +110,7 @@ internal sealed class FrontendRom
         this[0xff70] = 0;
         InitializationHandoff = false;
         _stopAtInitialization = true;
-        try { Call(0x5976, 1); } // bank1.initializeGame, all preceding callers.
+        try { Call(Game == OracleGame.Ages ? 0x5976 : 0x57bd, 1); } // bank1.initializeGame, all preceding callers.
         finally { _stopAtInitialization = false; }
     }
 
@@ -259,7 +259,8 @@ internal sealed class FrontendRom
         // CGB echo RAM aliases $c000-$ddff, including the selected bank's
         // $d000-$ddff region. Native allocation failures can retain HL=$e040.
         if (address is >= 0xe000 and <= 0xfdff) return Read(address - 0x2000);
-        if (_stopAtInitialization && address == _cpu.InstructionAddress && address == 0x341a)
+        if (_stopAtInitialization && address == _cpu.InstructionAddress &&
+            address == (Game == OracleGame.Ages ? 0x341a : 0x32dc))
         {
             // initializeGame has restored save/checkpoint, display bytes and
             // Link. Room music/pack lookup and room loading follow this boundary.

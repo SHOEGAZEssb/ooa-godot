@@ -391,7 +391,18 @@ public partial class Player : Node2D
 	private bool _nativeInitializationPending;
 	// a native room load clears w1Link. Re-enabling it dispatches state00
 	// once before state01 movement, even when text/$81 would block state01.
-	internal void RequestNativeLinkInitialization()=>_nativeInitializationPending=true;
+	internal void StageCheckpointLinkAllocation()
+	{
+		// the host scene exists before initializeGame allocates w1Link.
+		// Preserve the staged checkpoint position, not a live object slot.
+		NativeObjectSlotAllocated = false;
+		Visible = false;
+	}
+	internal void RequestNativeLinkInitialization()
+	{
+		NativeObjectSlotAllocated = true;
+		_nativeInitializationPending = true;
+	}
 	// a cutscene can clear w1Link while the host Player node still exists.
 	// This tracks the logical object lifetime, independently of visibility.
 	internal bool NativeObjectSlotAllocated { get; private set; } = true;

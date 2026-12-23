@@ -475,6 +475,7 @@ public class RoomTransitionController : IDisposable
 		// update or destination object visit has occurred yet.
 		RequireActive();
 		if (IsTransitioning) throw new InvalidOperationException("Checkpoint entry cannot replace another transition.");
+		_player.StageCheckpointLinkAllocation();
 		_checkpointRoomLoad = true;
 		_warpActive = true;
 		_warpPhase = WarpPhase.LoadRoom;

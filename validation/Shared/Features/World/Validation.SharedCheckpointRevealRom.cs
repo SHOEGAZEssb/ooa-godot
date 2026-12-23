@@ -19,8 +19,14 @@ public sealed partial class ValidationRoot
                     $"{game}: checkpoint construction must not consume room-placement RNG.");
                 var native = new BraceletRom(session.Rooms.CurrentRoom, position, 2, 0xff, game: game);
                 native[0xcc2d] = (byte)session.Rooms.ActiveGroup;
-                FailIf(!transitions.NativeRoomLoadPending || !transitions.IsTransitioning,
-                    $"{game}: native initializeGame must run before the room object visits.");
+                var allocation = new FrontendRom(game);
+                for(int address=0xc5b0;address<0xcb00;address++) allocation[address]=root._saveData.ReadWramByte(address);
+                FailIf(!transitions.NativeRoomLoadPending || !transitions.IsTransitioning ||
+                    link.NativeObjectSlotAllocated || link.Visible || allocation[0xd000]!=0,
+                    $"{game}: no live Link slot may exist before native initializeGame.");
+                allocation.InitializeSavedGame();
+                FailIf(!allocation.InitializationHandoff || allocation[0xd000]!=3,
+                    $"{game}: native initializeGame must allocate w1Link before the room object visits.");
                 void Step() => app.StepLogicalUpdates(1, Vector2.Zero, batched: batched);
                 void Compare(byte state, byte substate, int columns)
                 {
@@ -49,13 +55,15 @@ public sealed partial class ValidationRoot
                     clock[0xc622] != unchecked((byte)(savedCounter + 1)) ||
                     memory.FrameCounter != clock[0xcc00] || clock[0xcc00] != 0,
                     $"{game}: initializeGame must advance saved playtime once then clear the live counter.");
-                FailIf(transitions.NativeRoomLoadPending, $"{game}: checkpoint initialization did not hand off.");
+                FailIf(transitions.NativeRoomLoadPending || !link.NativeObjectSlotAllocated ||
+                    link.Visible!=((allocation[0xd01a]&0x80)!=0), $"{game}: checkpoint initialization must publish the allocated but not yet initialized Link slot.");
                 Compare(0, 0, 0);
                 clock.AdvanceMainThreadClock();
                 Step(); // screenTransitionState0 initializes room bounds.
                 FailIf(memory.FrameCounter != clock[0xcc00] || clock[0xcc00] != unchecked((byte)(savedCounter + 2)),
                     $"{game}: first cutscene00 visit must republish the incremented saved byte.");
                 native.InitializeWalkingAnimation();
+                FailIf(!link.Visible || !link.NativeObjectSlotAllocated, $"{game}: first native state-zero handler must reveal Link.");
                 FailIf(memory.ReadWramByte(0xd030) != native[0xd030] || memory.ReadWramByte(0xd031) != native[0xd031] ||
                     memory.ReadWramByte(0xd020) != native[0xd020], $"{game}: first Link animation differs from native standing initialization.");
                 Compare(1, 0, 0);
