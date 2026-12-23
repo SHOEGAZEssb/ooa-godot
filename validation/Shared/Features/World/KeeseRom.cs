@@ -9,6 +9,8 @@ internal sealed class KeeseRom
     private readonly int _subId;
     private int Bank => _game == OracleGame.Ages ? 0x0e : 0x0d;
     internal int State => _rom[0xd084];
+    internal int Health => _rom[0xd0a9];
+    internal byte StandardRandom => _rom[0xd0bd];
     internal int Counter1 => _rom[0xd086];
     internal int Counter2 => _rom[0xd087];
     internal int Angle => _rom[0xd089];

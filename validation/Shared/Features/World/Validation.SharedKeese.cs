@@ -32,7 +32,7 @@ public sealed partial class ValidationRoot
             var reference = new KeeseRom(rooms.SaveData.Game,subId,position,random);
             app.Step(4,Vector2.Zero,held:["attack"],pressed:["attack"],batched:batched);
             var character = entities.Entities<KeeseCharacter>().Single();
-            FailIf(!character.InitializationPending || character.Visible || character.State != KeeseState.Uninitialized ||
+            FailIf(!character.InitializationPending || character.Visible || character.Health != reference.Health || character.State != KeeseState.Uninitialized ||
                 character.Counter1 != 0 || character.SpriteHeight != 0 || entities.Random.Calls != calls || entities.RoomEnemyCount != roomCount,
                 "Paused F4 construction must allocate one uncounted Keese without executing state zero, publishing visibility or drawing RNG.");
             app.Step(1,Vector2.Zero,held:["debug_object_spawner"],pressed:["debug_object_spawner"],batched:batched);
@@ -48,7 +48,8 @@ public sealed partial class ValidationRoot
                     if (visits == 1) reference.Initialize();
                     else reference.Update(player.Position,player.EnemyContactPosition,rooms.RuntimeState.FrameCounter);
                     var state = entities.Random.CaptureState();
-                    FailIf(character.InitializationPending || !character.Visible || (int)character.State != reference.State ||
+                    FailIf(character.InitializationPending || !character.Visible || character.Health != reference.Health ||
+                        character.NativeStandardRandom != reference.StandardRandom || (int)character.State != reference.State ||
                         character.Counter1 != reference.Counter1 || character.Counter2 != reference.Counter2 ||
                         character.Angle != reference.Angle || character.Speed != reference.Speed ||
                         character.SpriteHeight != reference.Z || character.TurnAmount != reference.TurnAmount ||

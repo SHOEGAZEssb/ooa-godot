@@ -5,6 +5,7 @@ public sealed partial class ValidationRoot
     private void ValidateSharedKeeseRevealGraphics()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+        foreach (bool walking in new[] { false, true })
             WithGameplayCheckpoint(game, (root, batched) =>
             {
                 var session = root._gameplaySession!;
@@ -26,15 +27,23 @@ public sealed partial class ValidationRoot
                 const byte unusedResidentHeader = 0x55;
                 FailIf(header == unusedResidentHeader, $"{game}: fixture requires a different resident header.");
 
+                int destinationPosition = walking ? 0xff : 0x55;
+                int destinationMode = walking ? WarpDestinationTransition.EnterScreen : WarpDestinationTransition.Basic;
+                var nativeDestination = new WarpDestinationRom(game);
+                nativeDestination.Apply(rooms.ActiveGroup, rooms.CurrentDungeonIndex, 0x84, target, destinationPosition);
                 session.Transitions.ApplyWarp(player,
                     new Warp(rooms.ActiveGroup, rooms.CurrentRoom.Id, -1, 0, WarpSourceTransition.Instant,
-                        4, target, 0x55, 0, WarpDestinationTransition.Basic));
+                        4, target, destinationPosition, 0, destinationMode));
                 app.StepHostUpdates(2, Vector2.Zero, batched: batched);
                 FailIf(rooms.ActiveGroup != 4 || rooms.CurrentRoom.Id != target ||
                     !session.Transitions.RoomLoadColumnRevealActive || session.ObjectPassSuspended,
                     $"{game}: loadingRoom must finish installing the Keese room before its first object pass.");
                 FailIf(!session.Entities.Entities<KeeseCharacter>().Any(),
                     $"{game}: expected the selected dungeon room's real Keese placement.");
+                FailIf(player.Visible != nativeDestination.LinkVisible || player.Visible,
+                    $"{game}: the full dungeon arrival must leave Link hidden before its state-zero visit (walking={walking}).");
+                FailIf(session.Entities.Entities<KeeseCharacter>().Any(keese => keese.Health != 0),
+                    $"{game}: the allocated Keese slots must not publish health before their first visit.");
                 for (int offset = 0; offset < 16; offset++)
                     memory.SetWramByte(cursor + 2 + offset, 0);
                 memory.SetWramByte(cursor, nextSlot);
@@ -43,7 +52,7 @@ public sealed partial class ValidationRoot
                 app.StepHostUpdates(1, Vector2.Zero, batched: batched);
                 byte playtime = rooms.SaveData.ReadField("wPlaytimeCounter");
                 Vector2 position = player.PrecisePosition;
-                FailIf(!session.ObjectPassSuspended || memory.ReadWramByte(replacement) != header,
+                FailIf(!player.Visible || !session.ObjectPassSuspended || memory.ReadWramByte(replacement) != header,
                     $"{game}: the first cold Keese must replace the unused resident header and yield during the reveal.");
                 app.StepHostUpdates(1, Vector2.Zero, batched: batched);
                 FailIf(session.ObjectPassSuspended || rooms.SaveData.ReadField("wPlaytimeCounter") != playtime ||

@@ -604,6 +604,10 @@ public class RoomTransitionController : IDisposable
 				_entities.RuntimeState.SetField("wMenuDisabled", 1);
 			}
 		}
+		// A non-column walking arrival has already prepared its position.
+		// Its first real Link visit, not the room loader, publishes visibility.
+		if (_warpPhase == WarpPhase.FadeIn && _destinationWalk && _destinationWalkFrame == 0 && !ExtendedSequenceActive)
+			_player.Visible = true;
 		if (!_standingArrivalPending) return;
 		_standingArrivalPending = false;
 		_player.InitializeStandingWarpAnimation();
@@ -1739,9 +1743,10 @@ public class RoomTransitionController : IDisposable
 		if (_roomPackArrival is null && !ExtendedSequenceActive && !warp.MountedArrival)
 			_player.ClearAnimationForRoomLoad();
 		// a full warp has allocated a new Link object but its cleared visible
-		// byte remains zero until the pending standing-state initialization.
+		// byte remains zero until the first standing or walking-state visit.
 		// Room-pack/mounted and scrolling handoffs retain their objects.
-		if (_standingArrivalPending || warp.DestinationTransition == WarpDestinationTransition.Invisible)
+		if (_standingArrivalPending || _destinationWalk && !ExtendedSequenceActive ||
+			warp.DestinationTransition == WarpDestinationTransition.Invisible)
 			_player.Visible = false;
 		BeginDestinationPresentation(spawn);
 		// loadingRoom enables the LCD before the first object pass, including

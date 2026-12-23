@@ -57,7 +57,7 @@ public partial class KeeseCharacter : EnemyCharacter
                 record.SpriteName,
                 new[] { record.IdleAnimation, record.FlyAnimation },
                 record.TileBase,
-                record.Palette));
+                record.Palette), deferNativeHealth: true);
         ConfigureSwordKnockback(
             room,
             EnemyKnockbackMotion.ScreenBoundary,
@@ -69,7 +69,7 @@ public partial class KeeseCharacter : EnemyCharacter
     internal void InitializeStateZero()
     {
         if (_initialized) return;
-        _random.Next(); // enemyStandardUpdate initializes var3d before enemyCode32.
+        ConsumeNativeStandardInit(_random); // shared native properties and var3d before enemyCode32.
         _speed = _behavior.InitialSpeedRaw;
         _counter1 = Record.SubId == 0 ? _behavior.KeeseState.InitialRestFrames : 0;
         if (Record.SubId == 1)
