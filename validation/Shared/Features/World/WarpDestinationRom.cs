@@ -51,6 +51,7 @@ internal sealed class WarpDestinationRom : RomFixture
         _cpu.RunCall(_ages ? 0x49c9 : 0x4956); // bank1.func_49c9, before destination initialization.
         return _memory[address];
     }
+    internal bool LinkAllocated => _memory[0xd000] != 0;
     internal int Group => _memory[_ages ? 0xcc2d : 0xcc49];
     internal int Room => _memory[_ages ? 0xcc30 : 0xcc4c];
     internal int Transition => _memory[_ages ? 0xcc49 : 0xcc65];

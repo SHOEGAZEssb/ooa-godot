@@ -383,15 +383,16 @@ public sealed partial class ValidationRoot
                         var native = new LinkCollisionRom(game: OracleGame.Seasons);
                         for (int offset = 0; offset < 0x40; offset++) native[0xd000 + offset] = 0xff;
                         native.Call(0x353c);
-                        FailIf(session.Link.Visible || session.Link.PrecisePosition != Vector2.Zero,
-                            "The castle cutscene must clear Link's retired position and visibility.");
+                        FailIf(session.Link.NativeObjectSlotAllocated != (native[0xd000] != 0) ||
+                            session.Link.Visible || session.Link.PrecisePosition != Vector2.Zero,
+                            "The castle cutscene must retire Link's object, position and visibility.");
                         foreach (int address in new[] { 0xd008, 0xd020, 0xd021, 0xd022, 0xd023, 0xd030, 0xd031 })
                             FailIf(session.Memory.ReadWramByte(address) != native[address],
                                 $"The castle cutscene must clear Link's native field ${address:x4}.");
                     }
                     if (session.Phase == SeasonsOpeningPhase.Aftermath)
-                        FailIf(session.RoomId != 0xb6 || session.Room.TilesetStateModifier != 3,
-                            "The temple ending must load the winter $b6 checkpoint from respawn preset zero.");
+                        FailIf(session.RoomId != 0xb6 || session.Room.TilesetStateModifier != 3 || !session.Link.NativeObjectSlotAllocated,
+                            "The temple ending must load the winter $b6 checkpoint and allocate Link again.");
                     preceding = session.Phase;
                     trace.Add($"{application.UpdateCount}:{session.Phase}:${session.Signal(0):x2}:{session.Random.Calls}");
                 }

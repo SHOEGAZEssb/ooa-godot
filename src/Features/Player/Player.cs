@@ -392,6 +392,9 @@ public partial class Player : Node2D
 	// a native room load clears w1Link. Re-enabling it dispatches state00
 	// once before state01 movement, even when text/$81 would block state01.
 	internal void RequestNativeLinkInitialization()=>_nativeInitializationPending=true;
+	// a cutscene can clear w1Link while the host Player node still exists.
+	// This tracks the logical object lifetime, independently of visibility.
+	internal bool NativeObjectSlotAllocated { get; private set; } = true;
 
 	public int HealthQuarters => _inventory.HealthQuarters;
 	public int Rupees => _inventory.Rupees;
@@ -924,6 +927,7 @@ public partial class Player : Node2D
 		Vector2 spawn,
 		OracleRandom random)
 	{
+		NativeObjectSlotAllocated = true;
 		Facing facing = _facing;
 		_world = world;
 		_inventory = inventory;
@@ -956,6 +960,7 @@ public partial class Player : Node2D
 		bool preserveSideScrollSwimming = false,
 		bool preserveNativeAnimation = false)
 	{
+		NativeObjectSlotAllocated = true;
 		_nativeInitializationPending=false;
 		CancelCreditsLink();
 		ClearBabyTransformation();
@@ -1303,6 +1308,7 @@ public partial class Player : Node2D
 
 	internal void ClearLinkObjectForCutscene()
 	{
+		NativeObjectSlotAllocated = false;
 		// bank0.clearLinkObject clears the physical slot, including coordinates.
 		SetScriptedPosition(Vector2.Zero);
 		SetCutsceneDrawZFixed(0);
