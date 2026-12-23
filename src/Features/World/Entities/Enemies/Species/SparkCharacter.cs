@@ -24,6 +24,7 @@ internal partial class SparkCharacter : EnemyCharacter
 
     internal override bool CollisionEnabled => _collisionEnabled && base.CollisionEnabled;
     internal int TransformationState => _transformation?.State ?? 8;
+    internal int NativeState => _initialized ? TransformationState : 0;
     internal bool TransformationCompleted => _transformation?.Completed == true;
     internal void ApplyBoomerangHit()
     {
@@ -53,7 +54,7 @@ internal partial class SparkCharacter : EnemyCharacter
         _precisePosition = position;
         InitializeEnemy(
             position,
-            EnemyCharacterConfiguration.FromImported(record));
+            EnemyCharacterConfiguration.FromImported(record), deferNativeInitialization: true);
         Visible = false;
     }
 
@@ -100,7 +101,7 @@ internal partial class SparkCharacter : EnemyCharacter
     {
         if (_initialized)
             return;
-        _random.Next(); // enemyStandardUpdate.var3d
+        ConsumeNativeStandardInit(_random); // shared native properties, graphics and var3d.
         _initialized = true;
         _angle = InitialWallAngle();
         Visible = true;

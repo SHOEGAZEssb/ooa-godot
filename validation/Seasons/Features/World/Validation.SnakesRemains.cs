@@ -461,7 +461,54 @@ public sealed partial class ValidationRoot
         finally { root.Free(); }
     }
 
-    private void ValidateSeasonsSnakesRemainsWallSparksRom() => CompareSnakesRemainsEnemies(0x23, EnemyId.Spark, 2, 180);
+    private void ValidateSeasonsSnakesRemainsWallSparksRom()
+    {
+        CompareSnakesRemainsEnemies(0x23, EnemyId.Spark, 2, 180);
+        WithGameplayCheckpoint(OracleGame.Ages, (root, batched) =>
+        {
+            root.LoadDebugRoom(4, 0xa8);
+            var session = root._gameplaySession!;
+            var world = session.Entities;
+            var player = root._scene.Player;
+            player.WarpTo(new(120, 144));
+            player.BeginCutsceneControl();
+            var slots = world.EnemySlots.OccupiedSlots().Where(e => e.Entity.Node is SparkCharacter).ToArray();
+            FailIf(slots.Length != 2, "Ages $4:a8 must load both original wall Sparks.");
+            var native = SharedNativeEnemyReference(session.Rooms, player, EnemyId.Spark);
+            foreach (var (entity, index) in slots)
+            {
+                int at = 0xd080 + index * 0x100;
+                native[at] = 3; native[at + 1] = EnemyId.Spark;
+                native.Word(at + 10, (int)entity.Node.Position.Y << 8);
+                native.Word(at + 12, (int)entity.Node.Position.X << 8);
+                CompareSparkSlot((SparkCharacter)entity.Node, native, at, "Ages allocation");
+            }
+            var app = new ApplicationValidationFixture(root);
+            for (int visit = 0; visit < 60; visit++)
+            {
+                var rng = world.Random.CaptureState();
+                native[0xff94] = rng.Rng1;
+                native[0xff95] = rng.Rng2;
+                native[0xffb0] = native[0xd00b] = (byte)player.Position.Y;
+                native[0xffb1] = native[0xd00d] = (byte)player.Position.X;
+                app.Step(1, Vector2.Zero, batched: batched);
+                native.AdvanceEnemies(world.FrameCounter);
+                foreach (var (entity, index) in slots)
+                    CompareSparkSlot((SparkCharacter)entity.Node, native, 0xd080 + index * 0x100, $"Ages update {visit}");
+            }
+        });
+    }
+
+    private static void CompareSparkSlot(SparkCharacter actor, BraceletRom native, int at, string context)
+    {
+        FailIf(actor.Health != native[at + 0x29] || actor.NativeState != native[at + 4] || actor.Angle != native[at + 9] ||
+            actor.Position != new Vector2(native.Word(at + 12) / 256f, native.Word(at + 10) / 256f) ||
+            actor.Visible != ((native[at + 0x1a] & 0x80) != 0) || actor.Animation.RemainingUpdates != native[at + 0x20] ||
+            actor.AnimationParameter != native[at + 0x21],
+            $"{context} Spark slot ${at:x4}: HP {actor.Health}/{native[at+0x29]}, state {actor.NativeState}/{native[at+4]}, " +
+            $"angle {actor.Angle}/{native[at+9]}, position {actor.Position}/{new Vector2(native.Word(at+12)/256f,native.Word(at+10)/256f)}, " +
+            $"animation {actor.Animation.RemainingUpdates}/{native[at+0x20]}, parameter {actor.AnimationParameter}/{native[at+0x21]}.");
+    }
     private void ValidateSeasonsSnakesRemainsPolsVoiceRom() => CompareSnakesRemainsEnemies(0x25, EnemyId.PolsVoice, 4, 100);
 
     private void CompareSnakesRemainsEnemies(int room, int id, int expectedCount, int updates)
@@ -497,6 +544,7 @@ public sealed partial class ValidationRoot
                 native[at + 1] = (byte)id;
                 native.Word(at + 10, (int)actor.Position.Y << 8);
                 native.Word(at + 12, (int)actor.Position.X << 8);
+                if (actor is SparkCharacter spark) CompareSparkSlot(spark, native, at, "Seasons allocation");
             }
             int airborne = 0;
             for (int tick = 0; tick < updates; tick++)
@@ -518,6 +566,7 @@ public sealed partial class ValidationRoot
                     int angle = actor is SparkCharacter spark ? spark.Angle : ((PolsVoiceCharacter)actor).Angle;
                     FailIf(actor.Position.Floor() != expected || angle != native[at + 9],
                         $"ENEMY ${id:x2} slot {index}, update {tick}: position {actor.Position}, angle {angle}, retail {expected}, {native[at + 9]}.");
+                    if (actor is SparkCharacter wallSpark) CompareSparkSlot(wallSpark, native, at, $"Seasons update {tick}");
                     if (actor is PolsVoiceCharacter pols)
                     {
                         if (pols.ZHigh < 0) airborne++;

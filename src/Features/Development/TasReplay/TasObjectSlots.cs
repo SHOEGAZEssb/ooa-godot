@@ -307,6 +307,13 @@ internal sealed record TasObjectSlots(
                     slot.fields["substate"] = carryable.Substate;
                     slot.fields["z_fixed"] = carryable.ZFixed;
                 }
+                if (enemy is SparkCharacter spark)
+                {
+                    slot.fields["state"] = spark.NativeState;
+                    slot.fields["angle"] = spark.Angle;
+                    slot.fields["anim_counter"] = spark.Animation.RemainingUpdates;
+                    slot.fields["anim_parameter"] = spark.AnimationParameter;
+                }
                 if (enemy is FacadeCharacter facade)
                 {
                     slot.fields["state"] = facade.State;
