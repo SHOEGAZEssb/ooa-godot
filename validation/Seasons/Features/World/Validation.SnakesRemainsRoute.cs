@@ -717,14 +717,24 @@ public sealed partial class ValidationRoot
         internal void FightDodongo()
         {
             var boss = session.Entities.Entities<DodongoCharacter>().Single();
+            // The Heart Ring is part of the entrance loadout. Dodge and walk
+            // to heal on real floor rather than injecting health between lives.
+            Vector2I[] safeCorners = [new(40, 40), new(200, 40), new(200, 136), new(40, 136)];
+            int corner = 0;
             for (int lives = 4; lives > 0; lives--)
             {
-                for (int tick = 0; tick < 9000 && boss.State != 13; tick++)
+                bool recovering = false;
+                for (int tick = 0; tick < 15000 && boss.State != 13; tick++)
                 {
                     FailIf(session.Link.IsDying, $"Link died facing Dodongo with {lives} lives. {Location}.");
                     Vector2 front = OracleObjectMath.StrictCardinalVector(boss.Angle);
                     Vector2 toLink = Link - boss.Position;
-                    if (boss.State == 11 && toLink.Dot(front) is >= 20 and <= 48 && Math.Abs(toLink.Cross(front)) < 7)
+                    int health = session.Inventory.HealthQuarters;
+                    if (health <= session.Inventory.MaxHealthQuarters / 2) recovering = true;
+                    if (health == session.Inventory.MaxHealthQuarters) recovering = false;
+                    var projectiles = session.Entities.Entities<DodongoFireballRoomEntity>().Where(shot => !shot.Finished && shot.Visible).ToArray();
+                    if (!recovering && boss.State == 11 && toLink.Dot(front) is >= 24 and <= 40 &&
+                        Math.Abs(toLink.Cross(front)) < 7 && projectiles.All(shot => shot.Position.DistanceSquaredTo(Link) > 24 * 24))
                     {
                         app.StepLogicalUpdates(1, -front);
                         app.StepLogicalUpdates(1, Vector2.Zero, ["item"], ["item"]);
@@ -734,11 +744,32 @@ public sealed partial class ValidationRoot
                         continue;
                     }
                     var target = (Vector2I)((boss.Position + front * 32) / 8).Round() * 8;
-                    if (boss.State is not (10 or 11) || target.X < 24 || target.X > 216 || target.Y < 24 || target.Y > 152 ||
-                        session.Collision.Collides(target) || session.Room.GetMetatile(target) == 0x60) target = new(120, 40);
-                    var waypoint = NextWaypoint(point => point == target, avoidEnemies: true, avoidSpikes: true);
-                    for (int step = 0; step < 4; step++)
-                        app.StepLogicalUpdates(1, Link.DistanceTo(waypoint) > 1 ? WaypointDirection(waypoint - Link) : Vector2.Zero);
+                    bool approach = !recovering && boss.State is 10 or 11 && target.X is >= 24 and <= 216 &&
+                        target.Y is >= 24 and <= 152 && !session.Collision.Collides(target) && session.Room.GetMetatile(target) != 0x60;
+                    if (!approach)
+                    {
+                        if (Link.DistanceTo(safeCorners[corner]) < 3 || boss.Position.DistanceTo(safeCorners[corner]) < 44)
+                            corner = (corner + 1) % safeCorners.Length;
+                        target = safeCorners[corner];
+                    }
+                    var waypoint = NextWaypoint(point => point == target, avoidEnemies: true, avoidSpikes: true,
+                        allowNoPath: true, avoidUnsafeFallback: true, enemyClearance: 28);
+                    Vector2 movement = waypoint == NoWaypoint || Link.DistanceTo(waypoint) <= 1
+                        ? Vector2.Zero : WaypointDirection(waypoint - Link);
+                    // A projectile or charge can invalidate a previously safe
+                    // route. Choose the safest adjacent floor when threatened.
+                    var threatPositions = projectiles.Select(shot => shot.Position).Append(boss.Position).ToArray();
+                    float Clearance(Vector2 point) => threatPositions.Min(threat => threat.DistanceSquaredTo(point));
+                    if (waypoint == NoWaypoint || Clearance(Link + movement * 8) < 18 * 18)
+                    {
+                        movement = Directions.Select(direction => (Direction: direction, Point: Link + (Vector2)direction * 8))
+                            .Where(candidate => !session.Collision.Collides(candidate.Point) &&
+                                session.Room.GetTerrainInfo(candidate.Point).Hazard == HazardType.None &&
+                                session.Room.GetMetatile(candidate.Point) != 0x60)
+                            .OrderByDescending(candidate => Clearance(candidate.Point)).Select(candidate => (Vector2)candidate.Direction)
+                            .FirstOrDefault();
+                    }
+                    app.StepLogicalUpdates(1, movement);
                 }
                 FailIf(boss.State != 13, $"Dodongo must swallow a bomb with {lives} lives. {Location}, boss {boss.Position}, bombs {session.Inventory.Bombs:x2}.");
                 for (int tick = 0; tick < 100 && boss.State == 13; tick++)

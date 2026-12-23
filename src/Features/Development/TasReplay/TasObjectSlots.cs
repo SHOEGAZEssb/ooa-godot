@@ -123,6 +123,21 @@ internal sealed record TasObjectSlots(
                 slot.fields["invincibility_counter"] = enemy.InvincibilityCounter;
                 slot.fields["knockback_angle"] = enemy.KnockbackAngle;
                 slot.fields["knockback_counter"] = enemy.KnockbackCounter;
+                slot.fields["hit_pending"] = enemy.NativeHitPending;
+                if (enemy is CarryableBossCharacter carryable)
+                {
+                    slot.fields["state"] = carryable.State;
+                    slot.fields["substate"] = carryable.Substate;
+                    slot.fields["z_fixed"] = carryable.ZFixed;
+                }
+                if (enemy is DodongoCharacter dodongo)
+                {
+                    slot.fields["direction"] = dodongo.Direction;
+                    slot.fields["angle"] = dodongo.Angle;
+                    slot.fields["counter1"] = dodongo.Counter;
+                    slot.fields["counter2"] = dodongo.Counter2;
+                    slot.fields["var33"] = dodongo.Lives;
+                }
                 if (enemy.NativeStandardRandom is byte seed) slot.fields["var3d"] = seed;
                 if (enemy is ArrowMoblinCharacter moblin)
                 {
@@ -149,6 +164,14 @@ internal sealed record TasObjectSlots(
                 var actor = entities.PartSlots.Resolve(i);
                 slot.occupied = actor is not null;
                 slot.owner = actor?.GetType().Name;
+                if (actor?.PresentationNode is BossShadowEffect shadow)
+                {
+                    slot.fields["id"] = PartId.Shadow;
+                    slot.fields["subid"] = shadow.Size;
+                    slot.fields["var03"] = shadow.YOffset;
+                    slot.fields["visible"] = shadow.Visible;
+                    SetPosition(slot, shadow.Position);
+                }
             })
         });
     }

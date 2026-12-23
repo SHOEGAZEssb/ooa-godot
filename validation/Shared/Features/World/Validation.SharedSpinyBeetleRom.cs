@@ -47,10 +47,16 @@ public sealed partial class ValidationRoot
         rom.InitializeWalkingAnimation();
         var beetle = entities.Entities<SpinyBeetleCharacter>().Single();
         var adapter = entities.EntityAdapters<SpinyBeetleRoomEntity>().Single();
-        void Step(int frames, bool lift = false) => app.Step(frames, Vector2.Zero, lift ? ["attack"] : [],
-            lift ? ["attack"] : [], batched, () => rom.UpdateCombatFrame(entities.FrameCounter, lift ? 1 : 0));
+        void Step(int frames, bool lift = false, bool pressed = true) => app.Step(frames, Vector2.Zero, lift ? ["attack"] : [],
+            lift && pressed ? ["attack"] : [], batched, () => rom.UpdateCombatFrame(entities.FrameCounter, lift ? 1 : 0));
 
-        Step(2);
+        // The rock spawns and publishes after Link. Hold Bracelet from before
+        // its publication, then keep holding through the following Link visit.
+        bool heldBeforePublication = !destroy && frozen == 0;
+        Step(2, lift: heldBeforePublication);
+        if (heldBeforePublication)
+            FailIf(((PlayerWorld)link.World).Bracelet.State != BraceletState.SeekingWall || rom[0xd204] != 0 || rom[0xd201] != ItemId.Bracelet,
+                $"{context}: the existing held parent must keep state zero before its rock publication.");
         FailIf(entities.EnemySlots.At(0) != adapter || entities.EnemySlots.At(1)?.PresentationNode is not SpinyBeetleCoverCharacter ||
             rom[parent + 1] != 0x1b || rom[rock + 1] != 0x58 || rom[parent + 0x19] != rock >> 8 ||
             adapter.DimitriCollisionType != EnemyId.Beamos || rom[parent + type] != (ObjectCollisionFlags.Enabled | EnemyId.Beamos),
@@ -77,7 +83,7 @@ public sealed partial class ValidationRoot
             });
             return;
         }
-        Step(1, lift: true);
+        Step(1, lift: true, pressed: !heldBeforePublication);
         FailIf(!link.IsCarryingObject || !beetle.ParentVisible || beetle.CoverProtects ||
             rom[rock + 4] != 2 || rom[parent + 0x19] != 0 || (rom[parent + 0x1a] & 0x80) == 0,
             $"{context}: the later rock slot must detach and show the parent on pickup.");

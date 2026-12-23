@@ -8,6 +8,8 @@ public static class PartId
     public const int Orb = 0x03;
     public const int Switch = 0x05;
     public const int LightableTorch = 0x06;
+    // constants/common/parts.s: PART_SHADOW
+    public const int Shadow = 0x07;
     public const int DarkRoomHandler = 0x08;
     // constants/common/parts.s: PART_BUTTON
     public const int Button = 0x09;

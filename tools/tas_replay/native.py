@@ -245,9 +245,9 @@ def native_object_slots(wram):
                 y_fixed=int.from_bytes(raw[0x0A:0x0C], "little"),
                 z_fixed=int.from_bytes(raw[0x0E:0x10], "little", signed=True),
                 speed=raw[0x10], anim_counter=raw[0x20], anim_parameter=raw[0x21],
-                health=raw[0x29], invincibility_counter=raw[0x2B],
+                health=raw[0x29], hit_pending=bool(raw[0x2A] & 0x80), invincibility_counter=raw[0x2B],
                 knockback_angle=raw[0x2C], knockback_counter=raw[0x2D],
-                stun_counter=raw[0x2E], var30=raw[0x30],
+                stun_counter=raw[0x2E], var30=raw[0x30], var33=raw[0x33],
             )
             slots.append(dict(address=address, occupied=raw[0] != 0, fields=fields, raw=raw.hex()))
     return pools

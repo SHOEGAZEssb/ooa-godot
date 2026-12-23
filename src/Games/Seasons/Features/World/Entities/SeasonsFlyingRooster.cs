@@ -162,7 +162,7 @@ internal sealed class SeasonsFlyingRooster : NativeNpcRoomEntity, INativeBracele
                 _session.Memory.SetField("wMenuDisabled", 1);
                 // the interaction overrides the first low lift row for this visit only.
                 _session.Memory.SetField("wLinkGrabState2", Player.RoosterFullyLifted);
-                Link.SetBraceletEntityOffset(null);
+                Link.SetBraceletEntityLiftFrame(null);
                 break;
             case Lifting:
                 if (Link.IsCarryingObject) _session.Memory.SetField("wLinkGrabState2", Link.RoosterLiftRow);

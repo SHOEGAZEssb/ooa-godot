@@ -849,7 +849,13 @@ public partial class Player : Node2D
 		_braceletActionPose is BraceletActionPose.Pull or BraceletActionPose.PullStrain;
 	internal Vector2 PrecisePosition => _precisePosition;
 	internal int CarriedObjectAnimationFrame => GetWalkAnimationFrame();
-	internal Vector2I? BraceletEntityOffset { get; private set; }
+	private int? _braceletEntityLiftFrame;
+	// updateGrabbedObjectPosition runs after the enemy/part/interaction
+	// visits. Read the current weight and facing here, not at parent admission.
+	internal Vector2I? BraceletEntityOffset => _braceletEntityLiftFrame is int frame
+		? BraceletWeightDatabase.For(AssetRoot).LiftOffset(
+			BraceletObjectWeight, frame, CarriedObjectMotion.DirectionIndex(FacingVector))
+		: null;
 	internal int BraceletObjectWeight
 	{
 		get => _inventory.RuntimeState.ReadField("wLinkGrabState2") >> 4;
@@ -2262,8 +2268,8 @@ public partial class Player : Node2D
 		QueueRedraw();
 	}
 
-	internal void SetBraceletEntityOffset(Vector2I? offset) =>
-		BraceletEntityOffset = offset;
+	internal void SetBraceletEntityLiftFrame(int? frame) =>
+		_braceletEntityLiftFrame = frame;
 
 	internal void SetBraceletLiftCollisionsDisabled(bool disabled) =>
 		_braceletLiftCollisionsDisabled = disabled;

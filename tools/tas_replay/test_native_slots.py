@@ -16,6 +16,7 @@ class NativeSlotsTests(unittest.TestCase):
         wram[start] = 0x80
         wram[start + 0x0F] = 0xff
         wram[start + 0x1A] = 0x82
+        wram[start + 0x2A] = 0x94
         pools = native_object_slots(wram)
         self.assertEqual([len(pool) for pool in pools.values()], [6, 10, 16, 16, 16])
         self.assertEqual(sorted(slot["address"] for pool in pools.values() for slot in pool),
@@ -30,6 +31,8 @@ class NativeSlotsTests(unittest.TestCase):
         self.assertEqual(slot["fields"]["x_fixed"], 0x0D0C)
         self.assertEqual(slot["fields"]["z_fixed"], -242)
         self.assertEqual(slot["fields"]["var30"], 0x30)
+        self.assertTrue(slot["fields"]["hit_pending"])
+        self.assertEqual(slot["fields"]["var33"], 0x33)
 
     def test_trace_always_writes_rng_and_slots_only_when_requested(self):
         class FakeCore:

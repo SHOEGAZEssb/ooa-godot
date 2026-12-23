@@ -119,6 +119,52 @@ public sealed partial class ValidationRoot
             "Maku's resetmusic must request the $0:8d overworld theme once before returning control to Link.");
     }
 
+    private static void CheckDodongoSpikeImpact(SeasonsGameplaySession session, ApplicationValidationFixture app,
+        DodongoCharacter boss, BraceletRom native, int at)
+    {
+        // Stage the native ITEM C -> ENEMY handoff at the first ground
+        // contact: a thrown Dodongo is above a real spike tile, and its own
+        // reserved ITEM $16 has published collision $94 (JUST_HIT).
+        Vector2 spike = Enumerable.Range(1, session.Room.HeightInTiles - 2)
+            .SelectMany(y => Enumerable.Range(1, session.Room.WidthInTiles - 2)
+                .Select(x => new Vector2(x * 16 + 8, y * 16 + 8)))
+            .First(point => session.Room.GetMetatile(point) == 0x60);
+        Vector2 contact = spike - Vector2.Down * 5 + Vector2.Right * 0.25f;
+        boss.Position = contact;
+        boss.BeginGrab();
+        boss.Release(8);
+        boss.CopyHeld(contact, 0);
+        boss.DeferNativeHitStatus();
+        native[at + 4] = 2; native[at + 5] = 2; native[at + 9] = 8;
+        native.Word(at + 0x0c, (int)(contact.X * 256));
+        native.Word(at + 0x0a, (int)(contact.Y * 256));
+        native.Word(at + 0x0e, 0);
+        native[at + 0x2a] = 0x94;
+        var seed = session.Entities.Random.CaptureState();
+        native[0xff94] = seed.Rng1; native[0xff95] = seed.Rng2;
+        int lives = boss.Lives;
+        for (int visit = 1; visit <= 160; visit++)
+        {
+            app.Step(1, Vector2.Zero);
+            native.AdvanceEnemies(session.Entities.FrameCounter);
+            native.AdvanceParts();
+            Vector2 expectedPosition = new(native.Word(at + 0x0c) / 256f, native.Word(at + 0x0a) / 256f);
+            var actualRng = session.Entities.Random.CaptureState();
+            FailIf(boss.State != native[at + 4] || boss.Substate != native[at + 5] ||
+                boss.Counter != native[at + 6] || boss.Counter2 != native[at + 7] || boss.Lives != native[at + 0x33] ||
+                boss.InvincibilityCounter != unchecked((sbyte)native[at + 0x2b]) || boss.Position != expectedPosition ||
+                actualRng.Rng1 != native[0xff94] || actualRng.Rng2 != native[0xff95],
+                $"Dodongo spike visit {visit}: state {boss.State}.{boss.Substate}/{native[at+4]}.{native[at+5]}, " +
+                $"counter {boss.Counter},{boss.Counter2}/{native[at+6]},{native[at+7]}, " +
+                $"invincibility {boss.InvincibilityCounter}/{native[at+0x2b]}, XY {boss.Position}/{expectedPosition}.");
+            if (visit == 1)
+                FailIf(boss.Lives != lives - 1 || boss.State != 12 || boss.InvincibilityCounter != 47,
+                    "JUST_HIT must not skip the first spike contact; native updateEnemies decrements the newly set invincibility.");
+            if (boss.State == 10) return;
+        }
+        throw new InvalidOperationException("Dodongo must recover from the spike impact and consume the next native walking RNG.");
+    }
+
     private void ValidateSeasonsDodongoAttacksRom()
     {
         var root = StartSeasonsAfterImpa(false);
@@ -179,7 +225,11 @@ public sealed partial class ValidationRoot
                 mouth |= boss.State == 11;
                 charge |= boss.State == 10 && boss.Counter2 == 45;
                 shot |= shots.Length != 0;
-                if (mouth && charge && shot && shots.Length == 0 && boss.State == 9) return;
+                if (mouth && charge && shot && shots.Length == 0 && boss.State == 9)
+                {
+                    CheckDodongoSpikeImpact(session, app, boss, native, at);
+                    return;
+                }
             }
             throw new InvalidOperationException($"Dodongo encounter must cover both attacks and fireball retirement: mouth={mouth}, charge={charge}, projectile={shot}, states {string.Join(',', visits)}, boss {boss.Position}, Link {session.Link.Position}, door {session.Memory.ReadField("wcc93"):x2}, tile {session.Room.GetMetatile(boss.Position):x2}.");
         }

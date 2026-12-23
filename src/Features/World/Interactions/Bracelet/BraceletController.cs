@@ -80,19 +80,32 @@ public sealed class BraceletController
     /// </summary>
     public bool TryUse(Player player, bool primaryButton)
     {
-        if (_state != BraceletState.Idle || _entities.ReservedBraceletChildActive)
-            return false;
-
-        if (_record.StumpBlocked && player.World.GetActiveTerrain(player.Position).Terrain.Type == TerrainType.Stump)
-            return false;
-
-        // bombsBraceletParent state0 checks checkLinkOnGround before searching
-        // for grabbable objects or retaining its held-input wall-seeking state.
-        if (!player.IsCarryingObject && !player.IsOnGroundForBracelet)
+        if (_state != BraceletState.Idle || !CanSeekGrab(player))
             return false;
 
         ParentItemAnimationState.Begin(_rooms.RuntimeState, 2, TreasureId.Bracelet, 0);
         ParentItemButtons.Set(_rooms.RuntimeState, 2, primaryButton ? 1 : 2);
+        _state = BraceletState.SeekingWall;
+        _counter = 0;
+        return SeekGrab(player, primaryButton);
+    }
+
+    private bool CanSeekGrab(Player player) =>
+        !_entities.ReservedBraceletChildActive &&
+        (!_record.StumpBlocked || player.World.GetActiveTerrain(player.Position).Terrain.Type != TerrainType.Stump) &&
+        (player.IsCarryingObject || player.IsOnGroundForBracelet);
+
+    // parentItemCode_bracelet state0 repeats the object and wall probes
+    // on every held visit. The grabbable buffer comes from the preceding
+    // object pass, including actors which only became grabbable afterward.
+    private bool SeekGrab(Player player, bool primaryButton)
+    {
+        // state0 skips both grab probes while another item's use byte is set.
+        if (player.NativeItemUseActive)
+        {
+            PublishSeekingDirection(player);
+            return false;
+        }
         bool wasCarrying = player.IsCarryingObject;
         if (_entities.TryUseBracelet(
                 player,
@@ -126,8 +139,6 @@ public sealed class BraceletController
         if (player.IsCarryingObject)
             return false;
 
-        _state = BraceletState.SeekingWall;
-        _counter = 0;
         // State0 with no grab only writes wBraceletGrabbingNothing. Link
         // still reaches movement/standing animation on this allocation update.
         return TryBeginWallGrab(player);
@@ -159,7 +170,7 @@ public sealed class BraceletController
                         player.SelectCarriedObjectReleaseDirection(
                             movementInput)))
                 {
-                    player.SetBraceletEntityOffset(null);
+                    player.SetBraceletEntityLiftFrame(null);
                     player.SetBraceletActionPose(
                         BraceletActionPose.Throw);
                     _playSound(_record.ThrowSound);
@@ -170,12 +181,12 @@ public sealed class BraceletController
                 return false;
 
             case BraceletState.SeekingWall:
-                if (!assignedButtonHeld)
+                if (!assignedButtonHeld || !CanSeekGrab(player))
                 {
                     ResetParent(player);
                     return false;
                 }
-                return TryBeginWallGrab(player);
+                return SeekGrab(player, ParentItemButtons.Read(_rooms.RuntimeState, 2) == 1);
 
             case BraceletState.GrabbingWall:
                 return UpdateWallGrab(
@@ -271,7 +282,7 @@ public sealed class BraceletController
 
         player.SetBraceletLiftCollisionsDisabled(false);
         player.ClearBraceletActionPose();
-        player.SetBraceletEntityOffset(null);
+        player.SetBraceletEntityLiftFrame(null);
         player.EndCarriedObjectPose(interrupted: _state == BraceletState.LiftingEntity);
         if (_object is null)
         {
@@ -319,13 +330,16 @@ public sealed class BraceletController
         Interrupt(player, discard: false);
     }
 
+    private void PublishSeekingDirection(Player player) =>
+        _rooms.RuntimeState.SetField("wBraceletGrabbingNothing", (byte)(0x80 | CarriedObjectMotion.DirectionIndex(player.FacingVector)));
+
     private bool TryBeginWallGrab(Player player)
     {
         OracleRoomData room = _rooms.CurrentRoom;
         Vector2 point = WallPoint(player);
         if (!HasPublishedWall(player))
         {
-            _rooms.RuntimeState.SetField("wBraceletGrabbingNothing", (byte)(0x80 | CarriedObjectMotion.DirectionIndex(player.FacingVector)));
+            PublishSeekingDirection(player);
             return false;
         }
 
@@ -469,7 +483,7 @@ public sealed class BraceletController
         ParentItemAnimationState.Begin(_rooms.RuntimeState, 2, TreasureId.Bracelet, 0x0f);
         ParentItemButtons.Set(_rooms.RuntimeState, 2, primaryButton ? 1 : 2);
         player.SetBraceletActionPose(BraceletActionPose.PullStrain);
-        player.SetBraceletEntityOffset(GetLiftOffset(player, 0));
+        player.SetBraceletEntityLiftFrame(0);
         _counter = 0;
         _state = BraceletState.LiftingEntity;
         player.SetBraceletLiftCollisionsDisabled(true);
@@ -492,13 +506,12 @@ public sealed class BraceletController
                 _record.LiftLowFrames,
                 _record.LiftMidFrames,
                 _record.LiftHighFrames,
-                stage => player.SetBraceletEntityOffset(
-                    GetLiftOffset(player, stage))))
+                stage => player.SetBraceletEntityLiftFrame(stage)))
         {
             return;
         }
 
-        player.SetBraceletEntityOffset(null);
+        player.SetBraceletEntityLiftFrame(null);
         player.SetBraceletLiftCollisionsDisabled(false);
         player.BeginCarriedObjectPose();
         _counter = 0;
@@ -685,7 +698,7 @@ public sealed class BraceletController
         ParentItemAnimationState.Clear(_rooms.RuntimeState, 2, TreasureId.Bracelet);
         player.SetBraceletLiftCollisionsDisabled(false);
         player.ClearBraceletActionPose();
-        player.SetBraceletEntityOffset(null);
+        player.SetBraceletEntityLiftFrame(null);
         _counter = 0;
         _targetPackedPosition = -1;
         _targetTile = 0;

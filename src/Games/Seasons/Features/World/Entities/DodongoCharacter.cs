@@ -36,7 +36,21 @@ internal sealed partial class DodongoCharacter : CarryableBossCharacter
 
     internal override void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns, Action publish, Action drop)
     {
-        if (IsDead || BeginFrame()) return;
+        if (IsDead) return;
+        // enemyCode79 ignores JUST_HIT and KNOCKBACK statuses; the native
+        // reserved ITEM $16 can hit its related Dodongo on every flight update.
+        // updateEnemies decrements invincibility after the handler, including
+        // the first spike contact and the last frozen state-$0c visit.
+        try
+        {
+            if (!BeginFrame(advanceInvincibility: false, continueDuringHitAndKnockback: true))
+                AdvanceState(frame, spawns, publish, drop);
+        }
+        finally { AdvanceInvincibilityCounter(); }
+    }
+
+    private void AdvanceState(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns, Action publish, Action drop)
+    {
         if (Health == 0)
         {
             Counter = AdvanceBossDeath(_world, SeasonsEnemyId.Dodongo, ref _dying, Counter, spawns);
