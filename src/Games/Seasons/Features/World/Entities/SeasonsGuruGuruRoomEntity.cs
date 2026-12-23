@@ -21,14 +21,14 @@ internal sealed class SeasonsGuruGuruRoomEntity : NativeNpcRoomEntity
 
     protected override bool InitializeNpc(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
     {
-        const int var3c = 0x7c, speed = 0x50, initialSpeed = 0x0f, textPage = 0x73, tradePage = 0x0b;
+        const int var3c = 0x7c, speed = 0x50, initialSpeed = 0x0f;
         WriteByte(var3c, 1);
         WriteByte(TurnTimer, TurnUpdates);
         WriteByte(Idle, 1);
         WriteByte(Animate, 1);
         WriteByte(speed, initialSpeed);
         Face(left: true);
-        WriteByte(textPage, tradePage);
+        SetHighTextIndex(SeasonsTalkNpcDatabase.TradePage);
         Script = new SeasonsTalkNpcScriptHost(this, _session, _data, _data.Program(Npc.Record.Id, Npc.Record.SubId, 0));
         Npc.SetScriptVisible(true);
         Npc.AnimateAsNpcOneUpdate(frame.Player);

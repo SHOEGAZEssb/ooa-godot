@@ -184,6 +184,9 @@ internal static partial class NativeIndexCompiler
                 "tileReplacement_group0Map62", "tileReplacement_group2_3Mapb5", "tileReplacement_group0Map60",
                 "tileReplacement_group0Map61", "tileReplacement_group0Map70", "tileReplacement_group0Map71",
                 "tileReplacement_group0Map81", "tileReplacement_group0Map0d", "tileReplacement_group0Map1d",
+                "tileReplacement_group0Mape4", "tileReplacement_group0Map56", "interactionCode90@scriptTable",
+                "jewelHelperScript_createBridgeToXJewelMoldorm", "jewelHelperScript_XjewelMoldorm",
+                "tileReplacement_group0Mapf4",
                 "horonVillagePortalBridgeSpawner",
                 "tileReplacement_group4Map78", "tileReplacement_group4Map64@tileReplaceTable",
                 "tileReplacement_group4Map61@rect", "d4floorTrapRoom_tilesToBreak",
@@ -246,6 +249,8 @@ internal static partial class NativeIndexCompiler
             if (game == "seasons") foreach (string name in new[]
             {
                 "seasonsTable_09_7f33", "gfxRegisterStates", "dinsTroupeVramAndCollisions",
+                "applyRoomSpecificTileChangesAfterGfxLoad@tileChangesGroupTable", "roomTileChangesAfterLoad05",
+                "roomTileChangesAfterLoad05@rect",
                 "roomTileChangesAfterLoad0e@vramTilesAndCollisions", "w3VramTiles", "tileReplacement_group0Mapd9",
                 "tileReplacement_group0Map7f", "itemData", "interactionCodee6_state0@sparklesData",
                 "interactionCodee6_state1@rodOfSeasons@seasonsTable_15_705f", "label_07_227@data",

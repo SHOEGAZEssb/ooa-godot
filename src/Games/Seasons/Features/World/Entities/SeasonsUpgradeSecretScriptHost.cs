@@ -11,7 +11,6 @@ internal class SeasonsUpgradeSecretScriptHost(NativeNpcRoomEntity owner, Seasons
     public override int ReadMemory(string binding) => binding switch
     {
         "wTextInputResult" or "$cca3" => Session.Memory.ReadField("wTextInputResult"),
-        "wTextNumberSubstitution" => Session.Memory.ReadField(binding),
         "Interaction.var38" => Owner.ReadByte(0x78),
         "Interaction.var3f" => Owner.ReadByte(SecretBegun),
         _ => base.ReadMemory(binding)
@@ -44,6 +43,19 @@ internal class SeasonsUpgradeSecretScriptHost(NativeNpcRoomEntity owner, Seasons
         }
         switch (handler)
         {
+            case "asm15 fadeoutToWhite" when Owner is SeasonsSecretRewardRoomEntity fadeOut:
+                fadeOut.Fade(true);
+                return;
+            case "asm15 fadeinFromWhite" when Owner is SeasonsSecretRewardRoomEntity fadeIn:
+                fadeIn.Fade(false);
+                return;
+            case "asm15 fadeinFromWhiteWithDelay, $04" when Owner is SeasonsSecretRewardRoomEntity delayed:
+                delayed.Fade(false, 4);
+                return;
+            case "asm15 scriptHelp.createSwirlAtLink":
+                const int swirlDurationUpdates = 0x6e;
+                Entities.CreateEnergySwirl(Session.Link.Position, swirlDurationUpdates);
+                return;
             case "asm15 scriptHelp.masterDiver_forceLinkState":
                 const int returnY = 0x60, returnX = 0x50;
                 ScriptPlayer.RequestNativeScriptFacing(Owner, ObjectDirection.Up);
@@ -53,9 +65,6 @@ internal class SeasonsUpgradeSecretScriptHost(NativeNpcRoomEntity owner, Seasons
                 return;
             case var give when give.StartsWith(giveRing, StringComparison.Ordinal):
                 SeasonsRingReward.Spawn(Session, Convert.ToInt32(give[giveRing.Length..], 16), handler);
-                return;
-            case "asm15 scriptHelp.getNextRingboxLevel":
-                Session.Inventory.WriteRingBoxUpgradeCapacityForText();
                 return;
             case "linkedNpc_checkSecretBegun":
                 if (Session.Save.HasGlobalFlag(LinkedDialogue.BeganFlag)) Owner.WriteByte(SecretBegun, 1);

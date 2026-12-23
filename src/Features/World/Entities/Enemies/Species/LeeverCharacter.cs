@@ -4,7 +4,7 @@ namespace Oracles;
 internal partial class LeeverCharacter : EnemyCharacter
 {
     internal override bool InitializationPending => _state == LeeverState.Uninitialized;
-    private LeeverBehaviorProfile _behavior => LeeverBehaviorProfile.Shared;
+    private static LeeverBehaviorProfile Behavior => CommonEnemyMotion.Shared.Leever;
     private OracleRandom _random = null!;
     private OracleRoomData _room = null!;
     private LeeverState _state;
@@ -88,8 +88,8 @@ internal partial class LeeverCharacter : EnemyCharacter
                     _collisionEnabled = true;
                     _angle = CardinalAngleToward(enemyTarget ?? linkPosition);
                     _counter =
-                        (_random.Next().Value & _behavior.ChaseCounterMask) +
-                        _behavior.ChaseCounterBase;
+                        (_random.Next().Value & Behavior.ChaseCounterMask) +
+                        Behavior.ChaseCounterBase;
                     AdvanceAnimation();
                     return;
                 }
@@ -124,7 +124,7 @@ internal partial class LeeverCharacter : EnemyCharacter
                 }
 
                 Position = ApplyMovementSpeed(OracleObjectPosition.FromPixels(Position),
-                    _behavior.ChaseSpeedRaw, _angle).PrecisePosition;
+                    Behavior.ChaseSpeedRaw, _angle).PrecisePosition;
                 AdvanceAnimation();
                 QueueRedraw();
                 return;
@@ -178,7 +178,7 @@ internal partial class LeeverCharacter : EnemyCharacter
         int offsetIndex = direction * 4 + (frameCounter & 0x03);
         int packed = unchecked((byte)(
             _room.GetPackedPosition(linkPosition) +
-            _behavior.LinkRelativeOffsets[offsetIndex].Value));
+            Behavior.LinkRelativeOffsets[offsetIndex].Value));
         int tileY = packed >> 4;
         int tileX = packed & 0x0f;
         if (tileY >= 8 || tileX >= 10)
@@ -193,7 +193,7 @@ internal partial class LeeverCharacter : EnemyCharacter
 
     private int CardinalAngleToward(Vector2 linkPosition) =>
         (OracleObjectMovement.Shared.RelativeAngle(Position, linkPosition) +
-            _behavior.CardinalRounding) & _behavior.CardinalMask;
+            Behavior.CardinalRounding) & Behavior.CardinalMask;
 
     private bool HasWallOrHoleAhead() =>
         EnemyAdjacentWallResolver.Shared.ProbeTopDown(
@@ -215,7 +215,7 @@ internal partial class LeeverCharacter : EnemyCharacter
     private void SetRandomUndergroundCounter()
     {
         int index = _random.Next().Value & 0x03;
-        _counter = _behavior.UndergroundCounters[index].Value;
+        _counter = Behavior.UndergroundCounters[index].Value;
     }
 }
 

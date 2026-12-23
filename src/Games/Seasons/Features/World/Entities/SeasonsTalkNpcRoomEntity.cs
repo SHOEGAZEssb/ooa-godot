@@ -61,7 +61,7 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
         if (offset == 0x48) bird.Direction = value;
         if (offset == 0x77) bird.TalkingSignal = value != 0;
     }
-    internal bool NativeTalk => _source.Id == 0x3b && _source.SubId >> 4 == 2;
+    internal bool NativeTalk => _source.Id == SeasonsInteractionId.Goron && _source.SubId >> 4 == 2;
     internal override bool TryNativeTalk(NpcInteractionTarget target)
     {
         if (!NativeTalk) return false;
@@ -73,15 +73,31 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
         if (!selected.Visible) { Delete(); return false; }
         WriteByte(0x44, 1);
         int id=_source.Id;
-        if(id == SeasonsInteractionId.FickleOldMan) WriteByte(0x42, StorySubId());
-        if(id is 0x3e or 0x3b)
-        {WriteByte(0x43,_source.SubId>>4);WriteByte(0x42,id==0x3b?_source.SubId&15:StorySubId());}
+        bool secretGoron = id == SeasonsInteractionId.Goron && _source.SubId == SeasonsTalkNpcDatabase.SecretGoron;
+        if (id == SeasonsInteractionId.FickleOldMan) WriteByte(0x42, StorySubId());
+        if (id is 0x3e or 0x3b)
+        {
+            WriteByte(0x43, _source.SubId >> 4);
+            WriteByte(0x42, id == 0x3b ? _source.SubId & 15 : StorySubId());
+        }
+        if (id == SeasonsInteractionId.Goron)
+        {
+            const int subId = 0x42, mode = 0x43, goronPage = 0x37, secretPage = 0x53;
+            WriteByte(subId, SeasonsTalkNpcDatabase.GoronVariant(_source.SubId));
+            WriteByte(mode, _source.SubId >> 4);
+            SetHighTextIndex(secretGoron ? secretPage : goronPage);
+        }
+        if (id is 0x40 or 0xb8)
+        {
+            const int piratianAndAmbiPage = 0x3a;
+            SetHighTextIndex(piratianAndAmbiPage);
+        }
         if(id is 0x8a or 0x8b or 0x8d)WriteByte(0x49,4);
         if (id == SeasonsInteractionId.OldManWithRupees)
         {
             // oldManWithRupees.s initializes the text page and overrides the placement.
-            const int textPage = 0x73, yHigh = 0x4b, xHigh = 0x4d;
-            WriteByte(textPage, 0x1f);
+            const int oldManPage = 0x1f, yHigh = 0x4b, xHigh = 0x4d;
+            SetHighTextIndex(oldManPage);
             WriteByte(yHigh, 0x38);
             WriteByte(xHigh, 0x80);
         }
@@ -92,8 +108,9 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
         // shipPiratian.s, holly.s and linkedSecredGivers.s publish objectSetVisiblec2.
         if (id is 0xb1 or SeasonsInteractionId.Holly or SeasonsInteractionId.LinkedSecretGivers)
             Entity.SetExplicitDrawPriority(ObjectDrawPriority.BehindLinkZIndex, withTerrainEffects: true);
-        bool linkedNpc = id is SeasonsInteractionId.LinkedFountainLady or SeasonsInteractionId.ZeldaVillagerBc or SeasonsInteractionId.LinkedSecretGivers;
-        Script = linkedNpc || _source is { Id: 0x40, SubId: 7 }
+        bool linkedNpc = id is SeasonsInteractionId.LinkedFountainLady or SeasonsInteractionId.ZeldaVillagerBc
+            or SeasonsInteractionId.LinkedSecretGivers;
+        Script = linkedNpc || secretGoron || _source is { Id: 0x40, SubId: 7 }
             ? new SeasonsUpgradeSecretScriptHost(this, _session, _data, selected.Script)
             : new SeasonsTalkNpcScriptHost(this, _session, _data, selected.Script);
         // zelda.s @subid9 falls through to @faceLinkAndRunScript on the first visit.
@@ -102,8 +119,8 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
         {
             if (id == SeasonsInteractionId.LinkedSecretGivers)
             {
-                WriteByte(SeasonsUpgradeSecretScriptHost.SecretIndex, _data.NativeTable("linked-secret-giver-indexes")[_source.SubId]);
-                return false; // linkedSecredGivers.s state0 returns before interactionRunScript.
+                WriteByte(SeasonsUpgradeSecretScriptHost.SecretIndex, _data.NativeTable("linked-secrets")[_source.SubId]);
+                return false; // $db installs the script before graphics and returns at visiblec2.
             }
             const int fairySecret = 1, pupilSecret = 2, essenceGate = 0x78;
             bool pupil = id == SeasonsInteractionId.ZeldaVillagerBc;
@@ -123,9 +140,9 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
         }
         if (id == SeasonsInteractionId.Talon)
         {
-            const int textPage = 0x73, tradeText = 0x0b, sleepingAnimation = 3;
+            const int sleepingAnimation = 3;
             WriteByte(TalonSleeping, 1);
-            WriteByte(textPage, tradeText);
+            SetHighTextIndex(SeasonsTalkNpcDatabase.TradePage);
             SetAnimation(sleepingAnimation);
             Entity.AnimateAsNpcOneUpdate(frame.Player);
             return false;
@@ -133,6 +150,7 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
         if (id is SeasonsInteractionId.Mittens or SeasonsInteractionId.MittensOwner)
         {
             const int state = 0x44, ownerState = 2, calling = 0, resting = 2;
+            SetHighTextIndex(SeasonsTalkNpcDatabase.TradePage);
             bool owner = id == SeasonsInteractionId.MittensOwner;
             if (owner) WriteByte(state, ownerState);
             SetAnimation(owner && _source.SubId == 0 ? calling : resting);
@@ -173,7 +191,7 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
             if (_source.SubId == 9) _room.SetPackedLayoutWithoutGraphics((byte)_room.GetPackedPosition(Entity.Position),0);
             SetAnimation(4);Script.AdvanceObjectUpdate(frame.Player);UpdatePiratian(frame.Player);return false;
         }
-        if (_source.Id == 0x3b) { UpdateGoron(frame.Player); return false; }
+        if (id == SeasonsInteractionId.Goron) { UpdateGoron(frame.Player); return false; }
         if (_source.Id == 0x3e)
         {
             Script.AdvanceObjectUpdate(frame.Player);
@@ -238,7 +256,7 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
             if (_source.Id is 0x30 or 0x32 && _room.Group == 1)
                 _room.SetPackedLayoutWithoutGraphics((byte)_room.GetPackedPosition(Entity.Position), 0);
         }
-        if (_source.Id == 0x3b) { UpdateGoron(frame.Player); return true; }
+        if (_source.Id == SeasonsInteractionId.Goron) { UpdateGoron(frame.Player); return true; }
         if (_source.Id == 0x3e && _source.SubId >> 4 == 0)
         {
             if (ReadByte(0x45) == 0)

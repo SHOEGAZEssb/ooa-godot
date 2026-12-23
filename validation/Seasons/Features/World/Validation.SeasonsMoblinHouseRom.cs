@@ -1,9 +1,12 @@
+using System.Threading.Tasks;
+
 namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
-    private void ValidateSeasonsMoblinHouseRom()
+    private async Task ValidateSeasonsMoblinHouseRom()
     {
+        if (DisplayServer.GetName() != "headless") await CompareRenderedHouseMoblin();
         WithGameplayCheckpoint(OracleGame.Seasons, (root, batched) =>
         {
             var s = root._seasonsGameplay!;
@@ -35,6 +38,7 @@ public sealed partial class ValidationRoot
             app.Step(130, Vector2.Zero, batched: batched);
             FailIf(s.Rooms.ActiveGroup != 3 || s.RoomId != 0xaa || s.Entities.PartSlots.Resolve(0) is not SeasonsMoblinHouseBomb,
                 $"Great Moblin door reached {s.Rooms.ActiveGroup}:{s.RoomId:x2} at {s.Link.Position}.");
+            CompareHouseBackdrop(s.Room, true);
             s.Link.WarpTo(new(0x68, 0x68));
             s.Link.Face(Vector2I.Right);
             app.Step(1, Vector2.Zero, ["attack"], ["attack"]);
@@ -88,6 +92,61 @@ public sealed partial class ValidationRoot
         });
     }
 
+    private async Task CompareRenderedHouseMoblin()
+    {
+        var viewport = new SubViewport { Size = new(160, 144), Disable3D = true,
+            RenderTargetUpdateMode = SubViewport.UpdateMode.Always,
+            CanvasItemDefaultTextureFilter = Viewport.DefaultCanvasItemTextureFilter.Nearest };
+        AddChild(viewport);
+        var root = StartSeasonsAfterImpa(false, viewport);
+        try
+        {
+            var s = root._seasonsGameplay!;
+            s.Save.SetGlobalFlag(SeasonsGlobalFlag.MoblinsKeepDestroyed);
+            s.DebugTravel(3, 0xaa);
+            s.Link.WarpTo(new(80, 72));
+            new ApplicationValidationFixture(root).Step(2, Vector2.Zero);
+            await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+            await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+            await CaptureSeasonsOpeningScreen("great-moblin-house", viewport);
+            using Image screen = viewport.GetTexture().GetImage();
+            using Image expected = s.Room.RenderBackground();
+            var npc = s.Entities.Entities<NpcCharacter>().Single(n => n.Record.Id == 0x95);
+            var pose = SomariaPrivate<List<NpcCharacterAnimationFrame>>(npc, "_scriptAnimation")[npc.CurrentAnimationFrame];
+            using Image sprite = pose.Texture.GetImage();
+            expected.BlendRect(sprite, new(Vector2I.Zero, sprite.GetSize()), new Vector2I(120, 40) + (Vector2I)pose.Offset);
+            // the bomb and worker can overlap the hands below the face.
+            for (int y = 16; y < 40; y++)
+            for (int x = 96; x < 144; x++)
+                FailIf(screen.GetPixel(x, y + OracleRoomData.GameplayScreenTop) != expected.GetPixel(x, y),
+                    $"Great Moblin background and OBJ do not align at ({x},{y}).");
+        }
+        finally { root.Free(); viewport.Free(); ResetValidationInput(); }
+    }
+
+    private static void CompareHouseBackdrop(OracleRoomData room, bool destroyed)
+    {
+        var graphics = new FrontendRom(OracleGame.Seasons) { VramDmaTransfersEnabled = true };
+        graphics[0xcc49] = 3;
+        graphics[0xcc4b] = graphics[0xcc4c] = 0xaa;
+        graphics[0xc6cc] = destroyed ? (byte)0x40 : (byte)0;
+        graphics[0xcd2a] = 0xff;
+        graphics.Call(0x381a, 0); // loadTilesetData
+        graphics.Call(0x3737, 0); // loadTilesetGraphics
+        graphics.Call(0x3836, 0); // loadTilesetAndRoomLayout
+        graphics.Call(0x3a06, 0); // generateVramTilesWithRoomChanges includes the slot 4 upload
+        for (int y = 2; y < 6; y++)
+        for (int x = 12; x < 18; x++)
+        {
+            int index = y * 32 + x;
+            FailIf(room.GetBackgroundSubtileForValidation(x, y) != graphics.BankByte(3, 0xd800 + index) ||
+                room.GetBackgroundAttributeForValidation(x, y) != graphics.BankByte(3, 0xdc00 + index),
+                $"Great Moblin backdrop ({x},{y}), destroyed={destroyed}, tile {room.GetBackgroundSubtileForValidation(x,y):x2}/ROM {graphics.BankByte(3,0xd800+index):x2}.");
+        }
+        foreach (int pos in new[] { 0x16, 0x17, 0x18, 0x26, 0x27, 0x28 })
+            CheckSeasonsTilePixels(room, graphics, pos, graphics[0xcf00 + pos], useRoomMap: true);
+    }
+
     private static void CompareHouse(SeasonsGameplaySession s, ApplicationValidationFixture app, bool batched,
         bool inside, bool keep, byte damage, bool armed, int frames)
     {
@@ -131,6 +190,7 @@ public sealed partial class ValidationRoot
             rom.AdvanceChangedTiles();
             rom.AdvanceScreenShake();
             string context = $"Seasons {group}:{room:x2} damage ${damage:x2} keep={keep} armed={armed} update {update}";
+            if (inside && update == 2) CompareHouseBackdrop(s.Room, keep);
             void Check(string field, int actual, int expected) =>
                 FailIf(actual != expected, $"{context} {field} ${actual:x}/ROM ${expected:x}.");
             for (int slot = 2; slot < 16; slot++)
@@ -205,6 +265,8 @@ public sealed partial class ValidationRoot
         {
             while (!s.Dialogue.IsOpen && update < 180) Step(1, 0);
             FailIf(s.Dialogue.SourceTextId != 0x3804 || rom.Word(0xcba2) != 0x3c04, "Expected the Great Moblin's trap dialogue.");
+            // six scripted $a2 writes restore the bare floor before the king walks away.
+            CompareHouseBackdrop(s.Room, false);
             s.Dialogue.Close();
             rom.SetNativeByte(0xcba0, 0);
             while (!s.Transitions.IsTransitioning && update < frames) Step(1, 0);

@@ -40,6 +40,7 @@ internal sealed partial class NativeRomAssets
         Table("objects/bridge_spawner", steps.ToString());
         Field("unlit-tile", Value("partCode08@state0", 13));
         Field("lit-tile", Value("partCode06@subid0State2", 22));
+        Field("overworld-lit-tile", Value("partCode06@subid0State2", 18));
         Radii(6);
         uint mask = BinaryPrimitives.ReadUInt32LittleEndian(_rom.AsSpan(_symbols["partActiveCollisions"] + 6 * 4));
         Field("item-collision", BitOperations.TrailingZeroCount(mask));

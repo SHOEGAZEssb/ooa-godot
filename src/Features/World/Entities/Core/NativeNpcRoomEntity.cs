@@ -48,6 +48,15 @@ internal class NativeNpcRoomEntity : NpcRoomEntity, INativeInteractionRoomEntity
         Entity.ProjectNativePosition();
     }
     protected virtual void ObjectByteWritten(int offset, int value) { }
+
+    internal void SetHighTextIndex(int page)
+    {
+        // interactionSetHighTextIndex stores the page in both textID+1 and useTextID.
+        const int useTextId = 0x70, textPage = 0x73, useLowIndex = 0x80;
+        WriteByte(textPage, page);
+        WriteByte(useTextId, useLowIndex | page);
+    }
+
     internal void SetAnimation(int index) => Entity.SetScriptAnimation(_animation(index));
     internal void SetSpeedZ(int value) => _state.SetWord(0x54, value);
     internal void SetZFixed(int value)

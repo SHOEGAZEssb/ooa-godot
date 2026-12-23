@@ -493,9 +493,14 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSeasonsMrsRuulRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsTickTockRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsMayorsHouseRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsGoronRingBoxRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsGoronSecretRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsLinkedMasterDiverRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsLinkedSecretGiversRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsMrWriteRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsJewelBridgeRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsJewelMoldormRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateAgesOverworldTorchRom, requiresRom: true);
         RunIsolatedValidation(ValidateSeasonsHoronSquareRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsHoronPackArrivalGraphics, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsHoronSouthPackArrivalGraphics, usesAgesFixture: false);
@@ -508,6 +513,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateTradeItemBranchRom, requiresRom: true);
         RunIsolatedValidation(ValidateSeasonsTalkNpcConversations, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsOldManCave, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsOldManPlacementRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsOldManPaymentRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsTimedBridgeRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsTimedBridgeOwlRom, requiresRom: true, usesAgesFixture: false);
@@ -521,6 +527,8 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSeasonsPortalPlacementsRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsToggleBlocksResetRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsHoronPortalBridgeRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsNatzuBridgeRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedSwitchBridgeScrollRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsOutgoingPortalScroll, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsSpoolSwampPortalRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsTalkNpcNativeUpdates, requiresRom: true, usesAgesFixture: false);
@@ -532,6 +540,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSeasonsMiscNpcState, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsSokraMittensAndBooks, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsMittensTradeRom, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsBiggoronRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsTalonRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsFirstSwordBindings, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsFirstSwordApproach, usesAgesFixture: false);
@@ -540,6 +549,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateAgesGenericNpcRegistrationRom, requiresRom: true);
         RunIsolatedValidation(ValidateAgesRetainedNpcTextRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateNpcTalkArbitrationRom, requiresRom: true);
+        RunIsolatedValidation(ValidateNativeNpcTextIndexRom, requiresRom: true);
         RunIsolatedValidation(ValidateNativeScriptCountersRom, requiresRom: true);
         RunIsolatedValidation(ValidateNativeScriptScrollContactRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateBuriedTreasureRom, requiresRom: true);
@@ -574,6 +584,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSeasonsDancingDragonScrollRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsDancingDragonStairsRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsDancingDragonBossSlotsRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsGohmaSwordRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsGohmaGelsRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsDancingDragonHallway, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsDancingDragonPots, usesAgesFixture: false);
@@ -590,6 +601,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSeasonsNonDungeonEnemyPlacementRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsMoblinCannonsRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsMoblinKeepEntranceRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsKeepRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsRickyNorthRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsPincerRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsBuzzBlobRom, requiresRom: true, usesAgesFixture: false);
@@ -1438,6 +1450,8 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateEndingSecretRom, requiresRom: true);
         RunIsolatedValidation(ValidateGameTransferSecretRom, requiresRom: true);
         RunIsolatedValidation(ValidateBackgroundAnimationInitializationRom, requiresRom: true);
+        RunIsolatedValidation(ValidateAgesAnimationReloadRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsAnimationReloadRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateBlackTowerPossessionCancellation);
         RunIsolatedValidation(ValidateAmbiLinkStateRom, requiresRom: true);
         RunIsolatedValidation(ValidatePalaceRescueRom, requiresRom: true);
@@ -2009,7 +2023,9 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSymmetryEnemies);
         RunIsolatedValidation(ValidateCheepCheeps);
         RunIsolatedValidation(ValidateSharedCheepCheepRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedSandCrabRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedCrowRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateLeeverAndLynelRoomsRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateCheepCheepPublicationRom, requiresRom: true);
         RunIsolatedValidation(ValidateArrowDarknuts);
         RunIsolatedValidation(ValidateLynelRom, requiresRom: true);

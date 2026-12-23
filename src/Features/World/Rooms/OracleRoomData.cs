@@ -138,6 +138,7 @@ public sealed class OracleRoomData
     private readonly Dictionary<int, DynamicBackgroundTile> _dynamicBackgroundTiles = new();
     private int _animationSignature;
     private int[] _activeAnimationHeaders;
+    private OracleAnimationData.DirectPlayback? _directAnimation;
     private readonly Color[,] _renderedBackgroundPalettes = new Color[8, 4];
     private Image? _renderedLiveGraphics;
     private bool _renderedFreezeGraphicsOverrides;
@@ -219,10 +220,23 @@ public sealed class OracleRoomData
         // Once acquired, texture identity and per-update publication stay stable.
     }
 
+    internal void LoadAnimationData(int group) =>
+        _animations.LoadDirect(_directAnimation ??= new(), group);
+
+    private int[] AnimationHeaders(long tick) =>
+        _directAnimation == null ? _animations.GetActiveHeaders(AnimationGroup, tick) : _activeAnimationHeaders;
+
     /// <summary>Returns false when the selected headers have the current animation signature.</summary>
     public bool UpdateAnimation(long tick)
     {
-        int[] activeHeaders = _animations.GetActiveHeaders(AnimationGroup, tick);
+        int[] activeHeaders;
+        if (_directAnimation == null) activeHeaders = _animations.GetActiveHeaders(AnimationGroup, tick);
+        else
+        {
+            if (_directAnimation.Advance() is not int header) return false;
+            // a repeated upload supersedes its earlier write, even across a script reload.
+            activeHeaders = [.. _activeAnimationHeaders.Where(previous => previous != header), header];
+        }
         int signature = GetAnimationSignature(activeHeaders);
         if (signature == _animationSignature)
             return false;
@@ -258,7 +272,7 @@ public sealed class OracleRoomData
             return;
         _temporaryBackgroundPaletteActive = false;
         _temporaryFullBackgroundPaletteBlend = 0.0f;
-        _activeAnimationHeaders = _animations.GetActiveHeaders(AnimationGroup, tick);
+        _activeAnimationHeaders = AnimationHeaders(tick);
         _animationSignature = GetAnimationSignature(_activeAnimationHeaders);
         if (_temporaryBackgroundPaletteOffset.HasValue)
         {
@@ -414,7 +428,7 @@ public sealed class OracleRoomData
 
     public ulong GetAnimationChecksum(long tick)
     {
-        using Image rendered = RenderRoom(_animations.GetActiveHeaders(AnimationGroup, tick));
+        using Image rendered = RenderRoom(AnimationHeaders(tick));
         byte[] pixels = rendered.GetData();
         ulong hash = 14695981039346656037UL;
         foreach (byte value in pixels)
@@ -471,7 +485,7 @@ public sealed class OracleRoomData
 
     internal bool HasAnimationOverride(int destinationTile, long tick)
     {
-        int[] activeHeaders = _animations.GetActiveHeaders(AnimationGroup, tick);
+        int[] activeHeaders = AnimationHeaders(tick);
         return _animations.TryGetOverride(
             activeHeaders, destinationTile, out _, out _);
     }
@@ -798,7 +812,7 @@ public sealed class OracleRoomData
         _positionCollisionOverrides.Remove(index);
         _positionMappingOverrides.Remove(index);
         _positionVisualOverrides.Remove(index);
-        int[] activeHeaders = _animations.GetActiveHeaders(AnimationGroup, animationTick);
+        int[] activeHeaders = AnimationHeaders(animationTick);
         _activeAnimationHeaders = activeHeaders;
         _animationSignature = GetAnimationSignature(activeHeaders);
         ReplaceRoomTexture(activeHeaders);
@@ -827,7 +841,7 @@ public sealed class OracleRoomData
         if (Layout[index] == write.Tile) _positionVisualOverrides.Remove(index);
         else _positionVisualOverrides[index] = write.Tile;
         if (!changed) return;
-        int[] activeHeaders = _animations.GetActiveHeaders(AnimationGroup, animationTick);
+        int[] activeHeaders = AnimationHeaders(animationTick);
         _activeAnimationHeaders = activeHeaders;
         _animationSignature = GetAnimationSignature(activeHeaders);
         ReplaceRoomTexture(activeHeaders);
@@ -949,7 +963,7 @@ public sealed class OracleRoomData
         _positionCollisionOverrides[index] = collisionBefore;
         _positionVisualOverrides.Remove(index);
         _positionMappingOverrides[index] = mapping;
-        int[] activeHeaders = _animations.GetActiveHeaders(AnimationGroup, animationTick);
+        int[] activeHeaders = AnimationHeaders(animationTick);
         _activeAnimationHeaders = activeHeaders;
         _animationSignature = GetAnimationSignature(activeHeaders);
         ReplaceRoomTexture(activeHeaders);
@@ -1006,7 +1020,7 @@ public sealed class OracleRoomData
 
         if (!redraw)
             return;
-        int[] activeHeaders = _animations.GetActiveHeaders(AnimationGroup, animationTick);
+        int[] activeHeaders = AnimationHeaders(animationTick);
         _activeAnimationHeaders = activeHeaders;
         _animationSignature = GetAnimationSignature(activeHeaders);
         ReplaceRoomTexture(activeHeaders);
@@ -1035,7 +1049,7 @@ public sealed class OracleRoomData
 
         if (!redraw)
             return;
-        int[] activeHeaders = _animations.GetActiveHeaders(AnimationGroup, animationTick);
+        int[] activeHeaders = AnimationHeaders(animationTick);
         _activeAnimationHeaders = activeHeaders;
         _animationSignature = GetAnimationSignature(activeHeaders);
         ReplaceRoomTexture(activeHeaders);
@@ -1286,7 +1300,7 @@ public sealed class OracleRoomData
 
     private void Redraw(long animationTick)
     {
-        int[] activeHeaders = _animations.GetActiveHeaders(AnimationGroup, animationTick);
+        int[] activeHeaders = AnimationHeaders(animationTick);
         _activeAnimationHeaders = activeHeaders;
         _animationSignature = GetAnimationSignature(activeHeaders);
         ReplaceRoomTexture(activeHeaders);
@@ -1478,6 +1492,12 @@ public sealed class OracleRoomData
         _temporaryBackgroundPaletteOffset = null;
         if (resetLiveGraphics)
         {
+            if (_directAnimation != null)
+            {
+                _directAnimation = null;
+                _activeAnimationHeaders = AnimationHeaders(0);
+                _animationSignature = GetAnimationSignature(_activeAnimationHeaders);
+            }
             _liveGraphics = null;
             _freezeGraphicsOverrides = false;
         }

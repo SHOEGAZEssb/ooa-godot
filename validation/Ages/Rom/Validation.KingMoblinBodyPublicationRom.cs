@@ -37,7 +37,7 @@ public sealed partial class ValidationRoot
             var rom=ValidationRom.LoadCleanUs().Span;native[0xcc08]=rom[0xfdd4b+0x7f*4];native[0xcc0a]=0xab;
             const int at=0xd180,part=0xd0c0;
             native[at]=1;native[at+1]=0x7f;native[at+4]=(byte)state;native[at+7]=(byte)counter;
-            native[at+9]=(byte)angle;native[at+16]=(byte)speed;native[at+0x29]=(byte)actor.Health;native[at+0x32]=(byte)target;
+            native[at+9]=(byte)angle;native[at+16]=(byte)speed;native[at+0x29]=(byte)(scenario==8?1:6);native[at+0x32]=(byte)target;
             native.Word(at+10,(int)(initial.Y*256));native.Word(at+12,(int)(initial.X*256));native.SetEnemyAnimation(1,animation);
             if(scenario is >=3 and <8)
             {
@@ -69,6 +69,9 @@ public sealed partial class ValidationRoot
                 if(priorState==19&&native[at+4]==20)landings++;
                 if(priorState==11&&native[at+4]==12)births++;
                 if(priorState==13&&native[at+4]==14)throws++;
+                FailIf(actor.NativeHitPending!=((native[at+0x2a]&0x80)!=0) || actor.HitStatus!=native[at+0x2a] ||
+                    actor.Health!=native[at+0x29] || actor.InvincibilityCounter!=native[at+0x2b],
+                    $"Ages King Moblin update {updates}: pending={actor.NativeHitPending}, var2a=${actor.HitStatus:x2}/ROM ${native[at+0x2a]:x2}, HP {actor.Health}/{native[at+0x29]}, invincibility {actor.InvincibilityCounter}/{native[at+0x2b]}.");
                 int expectedCounter=native[at+(native[at+4]==20?6:7)];
                 FailIf(actor.Position!=new Vector2(native.Word(at+12)/256f,native.Word(at+10)/256f)||
                     actor.State!=native[at+4]||actor.Counter!=expectedCounter||actor.Speed!=native[at+16]||
@@ -98,6 +101,27 @@ public sealed partial class ValidationRoot
             int terminal=scenario<3?12:scenario<8?15:20;
             while(native[at+4]!=terminal&&updates<220)Step(1);
             FailIf(native[at+4]!=terminal,"King body must complete its source recenter/birth, pickup/throw or full ascent/bounce route.");
+            if(scenario==0)
+            {
+                // release the newly spawned PART $3f and shorten its fuse during pickup.
+                native[at+0x24]=0xd0;native[at+0x26]=10;native[at+0x27]=12;
+                _runtimeState.SetWramByte(0xcc8a,1);native[0xcc8a]=1;
+                Step(1);
+                F1Set(actor.Bomb!,"<Fuse>k__BackingField",0);F1Set(actor.Bomb!,"<Flashes>k__BackingField",11);
+                native[part+6]=0;native[part+7]=11;
+                for(int i=0;i<30 && native[at+0x29]==6;i++) Step(1);
+                FailIf(native[at+0x2a]!=0x98 || native[at+0x29]!=5 || native[at+0x2b]!=30,
+                    $"Ages PART $3f missed the king at pickup, var2a=${native[at+0x2a]:x2}.");
+                if(fractional)
+                {
+                    _runtimeState.SetWramByte(0xcc8a,13);native[0xcc8a]=13;Step(2);
+                    FailIf(native[at+0x2a]!=0x98,"Frozen king lost the pending bomb hit.");
+                    _runtimeState.SetWramByte(0xcc8a,1);native[0xcc8a]=1;
+                }
+                Step(1);
+                FailIf((native[at+0x2a]&0x80)!=0 || native[at+0x2b]!=29,
+                    "Ages king did not consume the bomb hit on the following enemy update.");
+            }
             Step(2);_entities.Clear();_runtimeState.SetWramByte(0xcc8a,0);StepGameplayUpdates(2,Vector2.Zero);
         }
         FailIf(landings!=4||births!=12||throws!=20,"King body comparisons must observe each source handoff through both host schedules and retained low bytes.");

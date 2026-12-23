@@ -255,6 +255,8 @@ public sealed partial class ValidationRoot
                 for (int i = 0; i < 8; i++) native.InitializeNpcInteractions();
                 app.Step(8, Vector2.Zero);
                 var rosa = s.Entities.EntityAdapters<RosaDate>().Single();
+                FailIf(rosa.ReadByte(0x70) != native[0xd170] || rosa.ReadByte(0x73) != native[0xd173],
+                    "Rosa's beach useTextID or textID+1 differs from the ROM.");
                 native[0xd171] = 1;
                 for (int i = 0; i < 8 && !native.Active; i++) native.InitializeNpcInteractions();
                 app.Step(1, Vector2.Zero, ["attack"], ["attack"]);
@@ -352,6 +354,8 @@ public sealed partial class ValidationRoot
             walk[0xd14d] = 0x58;
             for (int i = 0; i < 120 && !walk.Active; i++) walk.InitializeNpcInteractions();
             FailIf(!walk.Active || walk.Word(0xcba2) != 0x291a + 0x400, "Rosa's ROM farewell did not reach TX_291a.");
+            FailIf(follower.ReadByte(0x70) != walk[0xd170] || follower.ReadByte(0x73) != walk[0xd173],
+                "Rosa's farewell must restore useTextID and textID+1 after following Link.");
             CompareMusic(0x27, "$1:77 farewell");
             walk[0xcba0] = 0;
             for (int i = 0; i < 120 && walk[0xd142] != 0; i++) walk.InitializeNpcInteractions();

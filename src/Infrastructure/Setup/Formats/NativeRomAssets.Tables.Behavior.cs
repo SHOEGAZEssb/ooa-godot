@@ -184,6 +184,18 @@ internal sealed partial class NativeRomAssets
             else Effects("enemy-sword", "collision-effects", 0x67);
         }
 
+        void Leever()
+        {
+            Stream("leever", "underground-counters", EnemySource + "leever.s:@counter1Vals",
+                "enemyCode0b@counter1Vals", 4);
+            Stream("leever", "link-relative-offsets", EnemySource + "leever.s:@@linkRelativeOffsets",
+                "enemyCode0b@chooseSpawnPosition@linkRelativeOffsets", 16, signed: true);
+            start = _symbols["enemyCode0b"];
+            Profile("leever", "state-profile", EnemySource + "leever.s:state-entry-operands",
+                B(0x9b), B(0xb5), B(0x1ce), B(0x1d0), Operand("ecom_updateCardinalAngleTowardTarget", 4),
+                Operand("ecom_updateCardinalAngleTowardTarget", 6));
+        }
+
         void Lynel()
         {
             Stream("lynel", "turn-masks", EnemySource + "lynel.s:@var30Vals",
@@ -228,21 +240,10 @@ internal sealed partial class NativeRomAssets
         SpinyBeetle();
         Whisp();
         Peahat();
+        Leever();
         CommonTable("enemy_motion", rows.ToString());
         // rst_jumpTable passes the low byte of the target address as A.
         Add("metadata/peahat_entry_speed.bin", [(byte)(_symbols["peahat_state_uninitialized"] & 0xff)]);
-        rows.Clear().Append(EnemyHeader);
-
-        Stream("leever", "underground-counters", EnemySource + "leever.s:@counter1Vals",
-            "enemyCode0b@counter1Vals", 4);
-        Stream("leever", "link-relative-offsets", EnemySource + "leever.s:@@linkRelativeOffsets",
-            "enemyCode0b@chooseSpawnPosition@linkRelativeOffsets", 16, signed: true);
-        start = _symbols["enemyCode0b"];
-        Profile("leever", "state-profile", EnemySource + "leever.s:state-entry-operands",
-            B(0x9b), B(0xb5), B(0x1ce), B(0x1d0), Operand("ecom_updateCardinalAngleTowardTarget", 4),
-            Operand("ecom_updateCardinalAngleTowardTarget", 6));
-
-        CommonTable("leever", rows.ToString());
         rows.Clear().Append(EnemyHeader);
 
         if (!_ages)
@@ -255,9 +256,7 @@ internal sealed partial class NativeRomAssets
             return;
         }
 
-        start = _symbols["enemyCode1a"];
-        Profile("sand-crab", "state-profile", EnemySource + "sandCrab.s:state-entry-operands",
-            B(0x68), B(0x67), B(0x6f), B(0x75), B(0x79));
+        Leever();
 
         Stream("boomerang-moblin", "route-counters", EnemySource + "boomerangMoblin.s:@counterVals",
             "enemyCode0a@counterVals", 4);

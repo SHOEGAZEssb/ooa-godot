@@ -35,13 +35,18 @@ internal abstract class DungeonBossRoomEntity<T>(T actor, EnemyCombatSourceDescr
     public override bool ApplyMeleeItemCollision(int collisionType, Rect2 bounds, Vector2 origin, int damage,
         ICollection<RoomEntitySpawn> spawns)
     {
-        var effect = WeaponCollisionEffect(collisionType, bounds);
+        var effect = Entity.NativeHitPending ? null : WeaponCollisionEffect(collisionType, bounds);
         MeleeReportsContact = effect is not null and not CollisionEffect.None;
         switch (effect)
         {
             case null: return false;
+            case CollisionEffect.None: return true;
+            case CollisionEffect.SwordNoKnockback: return ApplyNoKnockbackItemHit(origin, damage);
             case CollisionEffect.Effect1b:
-                spawns.Add(new EnemyClinkSpawn((Entity.Position + origin) / 2));
+                // ENEMYDMG_28 deflects the weapon and publishes JUST_HIT without damage.
+                Entity.InvincibilityCounter = EnemyDamageStatusDatabase.Shared.BoomerangDeflection.InvincibilityCounter;
+                Entity.DeferNativeHitStatus();
+                spawns.Add(new EnemyClinkSpawn(CollisionMidpoint(Entity.Position, origin), InitializeOnUpdate: true));
                 return true;
             case CollisionEffect.Effect1c: return true;
             case CollisionEffect.Effect21: return Damage(origin, damage);

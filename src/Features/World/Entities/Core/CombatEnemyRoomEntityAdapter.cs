@@ -498,6 +498,8 @@ internal abstract class CombatEnemyRoomEntityAdapter<T>(
         int effect=data.Effect(DimitriCollisionMode, collisionType);
         // even effect$00 ends this target's scan before its Link contact.
         if(effect==CollisionEffect.None) return true;
+        if (effect == CollisionEffect.Bump)
+            return ApplyItemBump(bounds, origin);
         if (effect == CollisionEffect.SwordNoKnockback)
             return ApplyNoKnockbackItemHit(origin, damage);
         // collisionEffect0d applies ENEMYDMG_14: zero damage, signed

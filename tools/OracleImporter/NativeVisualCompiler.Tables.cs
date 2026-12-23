@@ -131,6 +131,9 @@ internal static partial class NativeIndexCompiler
             }
         }
 
+        private void LeeverAnimations(params byte[] subs) =>
+            EnemySet(0x0b, subs, null, [new Pose(0, Format.AtLabel), 1, new Pose(2, Format.AtLabel)]);
+
         private void EnemySet(byte id, int count, params byte[] subs) => EnemySet(id, subs, null, Sequence(count));
 
         private void EnemySet(byte id, byte[] subs, string? sheets, params Pose[][] poses)

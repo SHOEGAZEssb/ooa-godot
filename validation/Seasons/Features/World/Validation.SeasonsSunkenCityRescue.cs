@@ -85,7 +85,7 @@ public sealed partial class ValidationRoot
                             Compare("priority", ObjectDrawPriority.ToVisibleBucket(actor.Npc.ZIndex), rom[page + 0x5a] & 3);
                             Compare("draw Y", (int)actor.Npc.ScriptDrawOffset.Y, unchecked((sbyte)rom[page + 0x4f]));
                             foreach (int offset in new[] { 0x42, 0x44, 0x46, 0x47, 0x48, 0x49, 0x4a, 0x4b, 0x4c, 0x4d,
-                                0x4e, 0x4f, 0x50, 0x54, 0x55, 0x77, 0x78, 0x79 })
+                                0x4e, 0x4f, 0x50, 0x54, 0x55, 0x70, 0x73, 0x77, 0x78, 0x79 })
                                 Compare($"${page + offset:x4}", actor.ReadByte(offset), rom[page + offset]);
                             if (tick != 6) continue;
                             var (graphics, tileBase) = LoadSeasonsNpcGraphics(0x76, i);

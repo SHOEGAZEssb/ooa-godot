@@ -6,6 +6,11 @@ namespace Oracles;
 internal sealed class SeasonsTalkNpcDatabase
 {
     private const string Root = SeasonsGameContent.AssetRoot;
+    private const int RingBoxGoron = 0x16;
+    internal const int SecretGoron = 0x07;
+    internal const int TradePage = 0x0b, LinkedSecretPage = 0x4c;
+    // goron.s routes graphics and scripts by the low nibble, movement by the high nibble.
+    internal static int GoronVariant(int subid) => subid & 0x0f;
     internal readonly record struct FamilyPlacement(int Id, int SubId, int Var03, int Y, int X, int Animation);
     private readonly Lookup<(int Side, FamilyVariant Variant), FamilyPlacement> _family = new();
     internal IReadOnlyList<FamilyPlacement> Family(int side, FamilyVariant variant) =>
@@ -66,6 +71,7 @@ internal sealed class SeasonsTalkNpcDatabase
     internal static bool Supports(int id, int subid) => id switch
     {
         SeasonsInteractionId.MayorsHouseNpc => subid is 0 or 3,
+        SeasonsInteractionId.OldManWithRupees => subid is >= 0 and <= 7,
         0x2d or 0x37 or 0x3c or 0x3d or 0x36 or 0x38 or 0x39 or 0x80 or 0x8a or 0x8b or 0x42 or 0xc2 => true,
         0x33 => (subid & 0x7f) is 0 or 3,
         SeasonsInteractionId.Subrosian => subid is 0 or >= 2 and <= 0x0f or >= 0x14 and <= 0x24,
@@ -75,7 +81,7 @@ internal sealed class SeasonsTalkNpcDatabase
         SeasonsInteractionId.Din => subid == 8,
         0x4e => subid == 0x0a,
         SeasonsInteractionId.Mittens or SeasonsInteractionId.MittensOwner => subid is 0 or 1,
-        SeasonsInteractionId.Holly or SeasonsInteractionId.Talon => subid == 0,
+        SeasonsInteractionId.Holly or SeasonsInteractionId.Talon or SeasonsInteractionId.Biggoron => subid == 0,
         SeasonsInteractionId.MrsRuul or SeasonsInteractionId.MrWrite => subid == 0,
         SeasonsInteractionId.TickTock => subid == 0x80,
         SeasonsInteractionId.LinkedFountainLady => subid == 0,
@@ -87,7 +93,7 @@ internal sealed class SeasonsTalkNpcDatabase
         0x8d => subid is >= 0 and <= 3,
         0x2a => subid < 0x0a || subid == 0x0b,
         0x2e or 0x32 or 0xc8 => true,
-        0x3b => (subid & 15) <= 5,
+        SeasonsInteractionId.Goron => GoronVariant(subid) <= 5 || subid is RingBoxGoron or SecretGoron,
         0xb8 => subid is 0 or 1 or 2 or 4,
         0x9d => subid is 1 or 5,
         _ => false
@@ -98,12 +104,13 @@ internal sealed class SeasonsTalkNpcDatabase
     {
         int graphicsSubid = source.Id == SeasonsInteractionId.CompanionScripts ?
             (source.SubId == SeasonsCompanionInteraction.MtCuccoMoosh ? 0 : 1) :
-            source.Id == 0x3e ? source.SubId >> 4 : source.Id == 0x3b ? source.SubId & 15 : source.SubId & 0x7f;
+            source.Id == 0x3e ? source.SubId >> 4 :
+            source.Id == SeasonsInteractionId.Goron ? GoronVariant(source.SubId) : source.SubId & 0x7f;
         int last = _visuals.Keys.Where(key => key.Id == source.Id).Max(key => key.Subid);
         bool faces = UsesMiscNpcHandler(source.Id) ? (source.SubId & 0x80) == 0 :
             source is { Id: SeasonsInteractionId.Moblin, SubId: 0 or 1 } or { Id: SeasonsInteractionId.LinkedSecretGivers, SubId: 0 } ||
             source is { Id: SeasonsInteractionId.Zelda, SubId: 7 or 9 } or { Id: SeasonsInteractionId.ZeldaVillagerBc, SubId: 4 } ||
-            source.Id is SeasonsInteractionId.Mittens or SeasonsInteractionId.Subrosian or 0x42 or 0x3b or 0x6a or SeasonsInteractionId.DatingRosa or
+            source.Id is SeasonsInteractionId.Mittens or SeasonsInteractionId.Subrosian or 0x42 or SeasonsInteractionId.Goron or 0x6a or SeasonsInteractionId.DatingRosa or
                 SeasonsInteractionId.Ingo or SeasonsInteractionId.Troy or SeasonsInteractionId.Holly or SeasonsInteractionId.OldManWithRupees or 0x9d or 0xb1 or 0xb8;
         var npc = SeasonsNpcPresentation.CreateActor(_visuals[(source.Id, Math.Min(graphicsSubid, last))], source.Id, source.SubId,
             new(source.X, source.Y), index => Animation(source.Id, index + facingAnimationOffset), palettes, room.Group, room.Id, faces,presenter,
@@ -197,11 +204,15 @@ internal sealed class SeasonsTalkNpcDatabase
         }
         else if(id is 0x2e or 0x36 or 0x39 or 0x8a or 0x8b)state=SeasonsNpcStoryState.SunkenStage(save);
         else if(id is SeasonsInteractionId.MayorsHouseNpc or 0x8d or 0x42 or 0xe5 or 0x33 or 0x32)state=subid;
-        else if(id is 0x27 or SeasonsInteractionId.Subrosian or SeasonsInteractionId.Zelda or SeasonsInteractionId.ZeldaVillagerBc or SeasonsInteractionId.LinkedSecretGivers or SeasonsInteractionId.OldManWithRupees or 0xb1 or 0xb8)variant=npc.SubId;
+        else if(id is 0x27 or SeasonsInteractionId.Subrosian or SeasonsInteractionId.Zelda or SeasonsInteractionId.ZeldaVillagerBc or SeasonsInteractionId.OldManWithRupees or 0xb1 or 0xb8)variant=npc.SubId;
         else if(id==0x40 && subid==7)variant=7;
         else if(id==SeasonsInteractionId.Holly)state=memory.ReadField("wWarpDestPos")==0x04?1:0;
         else if(id==0x2a && subid==0x0b)variant=0x0b;
-        else if(id==0x3b){variant=subid&15;state=save.ReadField("wTradeItem")>=5&&save.HasTreasure(TreasureId.TradeItem)?1:0;}
+        else if (id == SeasonsInteractionId.Goron)
+        {
+            variant = GoronVariant(subid);
+            state = SeasonsNpcStoryState.BiggoronHealed(save);
+        }
         else if(id==0x9d)
             state=subid==5?11:memory.ReadField("wIsLinkedGame")!=0&&save.HasGlobalFlag(ZeldaKidnappedSeen)?12:
                 BitOperations.Log2((uint)(save.HasTreasure(TreasureId.Essence)?save.ReadField("wEssencesObtained"):TreasureId.Essence));

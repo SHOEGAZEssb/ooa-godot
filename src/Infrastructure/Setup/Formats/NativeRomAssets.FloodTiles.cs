@@ -10,11 +10,12 @@ internal sealed partial class NativeRomAssets
     private void ReadFloodTiles()
     {
         const string prefix = "tileReplacement_group";
-        var rows = new StringBuilder("# group\troom\tflag-group\tflag-room\tmask\tposition\ttile\twhen-set\tseason\tsource\n");
+        var rows = new StringBuilder("# group\troom\tflag-group\tflag-room\tmask\tposition\ttile\tmatch\tseason\tsource\n");
         string label = prefix + "2_3Mapa4";
         int p = _symbols[label];
-        void Tile(int group, int room, int flags, int flagRoom, int mask, int position, int tile, int whenSet, string season = "*", string suffix = "") =>
-            rows.Append($"{group}\t{room:x2}\t{flags}\t{flagRoom:x2}\t{mask:x2}\t{position:x2}\t{tile:x2}\t{whenSet}\t{season}\t{label}{suffix}\n");
+        void Tile(int group, int room, int flags, int flagRoom, int mask, int position, int tile, int whenSet,
+            string season = "*", string suffix = "", int requireClear = 0) =>
+            rows.Append($"{group}\t{room:x2}\t{flags}\t{flagRoom:x2}\t{mask | requireClear:x2}\t{position:x2}\t{tile:x2}\t{(whenSet == 1 ? mask : 0):x2}\t{season}\t{label}{suffix}\n");
         int[] caves = [2, 3];
         foreach (int group in caves) Tile(group, 0xa4, 1, 0xa4, _rom[p + 4], _rom[p + 7], _rom[p + 10], 1);
         label = prefix + "2_3Mapab";
@@ -75,6 +76,22 @@ internal sealed partial class NativeRomAssets
             for (int x = 0; x < 3; x++)
                 Tile(0, room, 0, room, mask, _rom[p + 18] + x, bottom, 0);
         }
+        const int jewelBridge = 0xe4;
+        label = prefix + "0Mape4";
+        p = _symbols[label];
+        Tile(0, jewelBridge, 0, jewelBridge, _rom[p + 4], _rom[p + 8], _rom[p + 11], 1);
+        for (int pair = Pointer(p + 14, 0); _rom[pair] != 0; pair += 2)
+        for (int x = 0; x < 2; x++)
+            Tile(0, jewelBridge, 0, jewelBridge, _rom[p + 4], _rom[pair] + x, _rom[pair + 1], 0, "*", "@table_group0Mape4");
+        const int jewelRoom = 0xf4;
+        label = prefix + "0Mapf4";
+        p = _symbols[label];
+        int defeated = BitMask(p + 4);
+        Tile(0, jewelRoom, 0, jewelRoom, defeated, _rom[p + 11], _rom[p + 14], 1, requireClear: BitMask(p + 7));
+        for (int x = 0; x < 2; x++)
+            Tile(0, jewelRoom, 0, jewelRoom, defeated, _rom[p + 16] + x, _rom[p + 19 + x * 3], 1);
+        for (int x = 0; x < 3; x++)
+            Tile(0, jewelRoom, 0, jewelRoom, defeated, _rom[p + 24] + x, _rom[p + 26 + x * 3], 1);
         label = prefix + "4Map78";
         p = _symbols[label];
         Tile(4, 0x78, 4, 0x78, BitMask(p + 4), _rom[p + 7], _rom[p + 10], 0);
@@ -90,6 +107,17 @@ internal sealed partial class NativeRomAssets
         byte[] hallway = _files["seasons/world/rooms/room0564.bin"];
         for (int i = 0; i < hallway.Length; i++)
             if (hallway[i] == _rom[p + 1]) Tile(4, 0x64, 4, 0x64, solved, i, _rom[p], 1);
+        // tileReplacement_group0Map56 returns before either branch for Dimitri.
+        const int natzu = 0x56;
+        label = prefix + "0Map56";
+        p = _symbols[label];
+        if (_rom[p + 8] != 0x0c || _rom[p + 14] != 0x40 ||
+            _rom[p + 22] != 0x22 || _rom[p + 27] != 0x22)
+            throw new System.IO.InvalidDataException($"{label}: expected Dimitri gate and two water pairs.");
+        foreach (int row in new[] { 20, 25 })
+        for (int x = 0; x < 2; x++)
+            Tile(0, natzu, 0, natzu, _rom[p + 14], _rom[p + row] + x, _rom[p + 18], 0);
+        Tile(0, natzu, 0, natzu, _rom[p + 14], _rom[p + 33], _rom[p + 31], 1);
         Table("world/room_flag_tiles", rows.ToString());
         rows.Clear().Append("# position\tangle\thalf-steps\n");
         foreach (int offset in new[] { 36, 44 })

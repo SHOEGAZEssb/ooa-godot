@@ -44,12 +44,8 @@ internal sealed class SeasonsTroyScriptHost(SeasonsTroyRoomEntity troy, SeasonsG
             case "asm15 scriptHelp.seasonsFunc_15_645d": SetHidden(false); return;
             case "asm15 scriptHelp.seasonsFunc_15_6443": Troy.StartGame(); return;
             case "incstate": Owner.WriteByte(State, Playing); return;
-            case "asm15 fadeoutToWhite": Troy.Fade(true); return;
-            case "asm15 fadeinFromWhite": Troy.Fade(false); return;
-            case "asm15 fadeinFromWhiteWithDelay, $04": Troy.Fade(false, 4); return;
             case "asm15 scriptHelp.seasonsFunc_15_6464": ClearArena(); return;
-            case "asm15 scriptHelp.troyMinigame_createSparkle": Troy.CreateSparkle(); return;
-            case "asm15 scriptHelp.createSwirlAtLink": Entities.CreateEnergySwirl(Session.Link.Position, 0x6e); return;
+            case "asm15 scriptHelp.troyMinigame_createSparkle": Troy.CreateSparkle(Troy.Npc.Position); return;
             default: base.RunNativeHandler(handler); return;
         }
     }

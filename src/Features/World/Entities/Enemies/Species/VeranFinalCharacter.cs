@@ -184,7 +184,7 @@ internal sealed partial class VeranFinalCharacter : EnemyCharacter
         switch(Substate)
         {
             case 0:
-                if(InvincibilityCounter!=0||!player.NativeObjectVulnerable||World.Entities.RuntimeState.ReadField("wMenuDisabled")!=0)return;
+                if(InvincibilityCounter!=0||!player.NativeObjectVulnerable)return;
                 Input(false);player.DropHeldItemsForScript();player.ClearNativeItemParents();Substate=1;
                 Text(World.Entities.SaveData!.IsLinkedGame?0x5616:0x5615);return;
             case 1:Substate=2;Counter2=40;World.Entities.CreateEnergySwirl(Position,outgoing:true);return;

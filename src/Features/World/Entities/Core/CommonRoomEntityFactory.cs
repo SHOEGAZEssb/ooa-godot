@@ -8,8 +8,15 @@ internal delegate void ScriptedCompanionUpdate<T>(T body, RoomEntityFrame frame,
 internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<SwordBeamDatabase>? swordBeamSource = null,
     RoomSession? rooms = null, ScriptedCompanionUpdate<RickyCompanionRoomEntity>? rickyScriptedState = null,
     ScriptedCompanionUpdate<DimitriCompanionRoomEntity>? dimitriScriptedState = null,
-    ScriptedCompanionUpdate<MooshCompanionRoomEntity>? mooshScriptedState = null)
+    ScriptedCompanionUpdate<MooshCompanionRoomEntity>? mooshScriptedState = null,
+    Action? onMoldormDeath = null)
 {
+    private void OnMoldormDeath(MoldormCharacter head)
+    {
+        owner.KillMoldormRelatedParts(head);
+        onMoldormDeath?.Invoke();
+    }
+
     private string AssetRoot => owner.AssetRoot;
     private SwordBeamDatabase? _swordBeam;
     private BraceletDatabase? _bracelet;
@@ -238,6 +245,19 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
     private static DungeonMechanicDatabaseRecord StreamMechanic(NativeObjectInstruction source,OracleRoomData room,int position) =>
         new(room.Group,room.Id,source.Address,source.Id,source.SubId,position,source.X,TriggerPredicate.None,true);
 
+    internal OverworldSwitchBridge CreateSwitchBridge(DungeonMechanicDatabaseRecord placement, OracleRoomData room)
+    {
+        string program = placement.SubId switch
+        {
+            OverworldSwitchBridge.Nuun => "nuun_bridge_commands",
+            OverworldSwitchBridge.Natzu => "natzu_bridge_commands",
+            _ => throw new NotSupportedException($"INTERAC $6b:${placement.SubId:x2} has no bridge script.")
+        };
+        return new(placement, owner.SaveData ?? throw new InvalidOperationException("Switch bridge requires live save state."),
+            owner.RuntimeState, new SimpleScriptRunner(room, program, owner.AnimationTick, owner.OnRoomTileChanged,
+                owner.OnSoundRequested, (position, tile) => RequireActiveRoom(room).TrySetTile(position, tile)));
+    }
+
     internal DungeonSwitchRoomEntity CreateDungeonSwitch(DungeonMechanicDatabaseRecord record,OracleRoomData room)=>
         new(record,room,DungeonSwitchDatabase.For(AssetRoot),owner.RuntimeState,owner.AnimationTick,
             owner.OnRoomTileChanged,owner.OnSoundRequested,(position,tile)=>SetPuzzleTile(room,position,tile),owner.SaveData);
@@ -335,7 +355,7 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
         MinecartShutterOpenSpawn shutter=>CreateMinecartShutter(shutter.PackedPosition,shutter.ClosedTile,true,room),
         LightableTorchSpawn torch=>new LightableTorchRoomEntity(torch.State,torch.PackedPosition,
             LightableTorchDatabase.For(AssetRoot),owner.OnSoundRequested,(position,tile)=>SetPuzzleTile(room,position,tile),
-            torch.LitQuarterTicks),
+            room.Group, torch.LitQuarterTicks),
         FireballShooterChildSpawn shooter => shooter.Parent.CreateChild(shooter.Position, shooter.TimingIndex),
         RespawnableBushSpawn bush => new RespawnableBushRoomEntity(bush.PackedPosition, bush.DropSubId,
             room, Puzzles, owner.Random, owner.AnimationTick, owner.OnRoomTileChanged),
@@ -526,13 +546,17 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
             return new FountainFairyRoomEntity(EnemyDefinitionDatabase.For(AssetRoot).Get(source.Id, source.SubId),
                 FountainFairyDatabase.For(AssetRoot), position, owner, source.Flags);
         if (handler.Handler is EnemyHandlerKind.ArmMimic or EnemyHandlerKind.CheepCheep or
-            EnemyHandlerKind.Whisp or EnemyHandlerKind.Peahat or EnemyHandlerKind.Moldorm)
+            EnemyHandlerKind.Whisp or EnemyHandlerKind.Peahat or EnemyHandlerKind.Moldorm or EnemyHandlerKind.SandCrab)
         {
             var record = EnemyDefinitionDatabase.For(AssetRoot).Get(source.Id, source.SubId);
             var combatSource = handler.CombatSource(source, killableEnemyIndex);
             string name = $"{handler.Handler}_{source.Order}_{instance}";
             switch (handler.Handler)
             {
+                case EnemyHandlerKind.SandCrab:
+                    var crab = new SandCrabCharacter { Name = name, ZIndex = ObjectDrawPriority.BehindLinkZIndex };
+                    crab.Initialize(record, room, position, owner.Random);
+                    return new SandCrabRoomEntity(crab, combatSource, owner.OnSoundRequested);
                 case EnemyHandlerKind.CheepCheep:
                     var cheepCheep = new CheepCheepCharacter
                     {
@@ -558,7 +582,7 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
                         ZIndex = ObjectDrawPriority.BehindLinkZIndex
                     };
                     moldorm.Initialize(record, room, position, owner.Random, combatSource,
-                        owner.CanAllocateEnemies, owner.KillMoldormRelatedParts, owner.OnSoundRequested);
+                        owner.CanAllocateEnemies, OnMoldormDeath, owner.OnSoundRequested);
                     return new MoldormSpawnerRoomEntity(moldorm);
                 case EnemyHandlerKind.Peahat:
                     var peahat = new PeahatCharacter
@@ -655,6 +679,17 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
             var moblin=new BoomerangMoblinCharacter{Name=$"BoomerangMoblin_{source.Order}_{instance}",ZIndex=ObjectDrawPriority.BehindLinkZIndex};
             moblin.Initialize(EnemyDefinitionDatabase.For(AssetRoot).Get(source.Id,source.SubId),room,position,owner.Random);
             return new BoomerangMoblinRoomEntity(moblin,handler.CombatSource(source,killableEnemyIndex),owner,owner.OnSoundRequested);
+        }
+        if (handler.Handler == EnemyHandlerKind.Leever)
+        {
+            var leever = new LeeverCharacter
+            {
+                Name = $"Leever_{source.Order}_{instance}",
+                ZIndex = ObjectDrawPriority.BehindLinkZIndex
+            };
+            leever.Initialize(EnemyDefinitionDatabase.For(AssetRoot).Get(source.Id, source.SubId),
+                room, position, owner.Random);
+            return new LeeverRoomEntity(leever, handler.CombatSource(source, killableEnemyIndex), owner.OnSoundRequested);
         }
         if(handler.Handler==EnemyHandlerKind.BladeTrap)
         {

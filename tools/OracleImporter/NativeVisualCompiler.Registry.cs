@@ -51,12 +51,14 @@ internal static partial class NativeIndexCompiler
         Register(0x08, "river-zora");
         Register(0x0a, "boomerang-moblin");
         Register(0x0b, "leever", 0x00, 0x01);
+        Register(0x0d, "lynel", 0x00, 0x01);
         Register(0x13, "spark");
         Register(0x14, "spiked-beetle");
         Register(0x16, "beamos");
         Register(0x17, "ghini", 0x00, 0x01, 0x02);
         Register(0x18, "buzzblob");
         Register(0x19, "whisp");
+        Register(0x1a, "sand-crab");
         Register(0x1b, "spiny-beetle", 0x00, 0x01, 0x03);
         Register(0x22, "arrow-moblin", 0x00, 0x01);
         Register(0x23, "pols-voice");
@@ -85,12 +87,10 @@ internal static partial class NativeIndexCompiler
             Register(0x03, "twinrova");
             Register(0x09, "octorok", 0x00, 0x01, 0x02);
             Register(0x0c, "arrow-moblin", 0x00, 0x01);
-            Register(0x0d, "lynel", 0x00, 0x01);
             Register(0x0e, "blade-trap", 0x00, 0x01, 0x05);
             Register(0x10, "rope", 0x00, 0x01);
             Register(0x12, "gibdo");
             Register(0x15, "bubble");
-            Register(0x1a, "sand-crab");
             Register(0x1c, "iron-mask", 0x00, 0x01);
             Register(0x20, "masked-moblin", 0x00, 0x01);
             Register(0x21, "arrow-darknut", 0x00, 0x01);
@@ -138,6 +138,7 @@ internal static partial class NativeIndexCompiler
             Register(0x51, "-");
             Register(0x51, "beetle", 0x01, 0x02, 0x03);
             Register(0x53, "dragonfly", 0x00, 0x02);
+            Register(0x07, "king-moblin");
             Register(0x70, "brother-goriyas", 0x00, 0x01);
             Register(0x71, "facade");
             Register(0x72, "omuai");

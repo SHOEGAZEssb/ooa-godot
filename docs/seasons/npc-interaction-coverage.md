@@ -4,10 +4,10 @@
 
 | Status | Records | Meaning |
 | --- | --- | --- |
-| **I** | 248 | Implemented for this record with a traced production path and named regression. |
+| **I** | 258 | Implemented for this record with a traced production path and named regression. |
 | **P** | 2 | Partial; a native branch, dependency or verification is missing. |
 | **D** | 0 | Deliberately suppressed in production. |
-| **M** | 64 | No production route for this placement. |
+| **M** | 54 | No production route for this placement. |
 | **Total** | **314** | 150 rooms and 273 unique ID/subid keys |
 
 ## Implementation classifications
@@ -15,10 +15,10 @@
 | Classification | Positioned/state-derived rows | Family variants | Total |
 | --- | ---: | ---: | ---: |
 | Ordinary NPC adapter | 36 | 0 | 36 |
-| Specialized native interaction | 203 | 72 | 275 |
+| Specialized native interaction | 213 | 72 | 285 |
 | Event-owned actor | 11 | 0 | 11 |
 | Deliberately unsupported | 0 | 0 | 0 |
-| No production owner | 64 | 0 | 64 |
+| No production owner | 54 | 0 | 54 |
 | **Total** | **314** | **72** | **386** |
 
 ## Bipin and Blossom family variants
@@ -32,12 +32,12 @@
 
 | Room | Source records in placement order (`$id:$subid/v$var03`) |
 | --- | --- |
-| `0:08` | [M] `$52:$00/v$00` biggoron |
+| `0:08` | [I] `$52:$00/v$00` biggoron |
 | `0:0c` | [I] `$8c:$00/v$00` flyingRooster (`ValidateSeasonsFlyingRoosterRom`) |
 | `0:1f` | [I] `$8c:$01/v$00` flyingRooster (`ValidateSeasonsFlyingRoosterRom`) |
 | `0:2f` | [I] `$ce:$06/v$00` businessScrub |
 | `0:4d` | [I] `$36:$81/v$00` miscNpcs (ordinary)<br>[I] `$36:$82/v$00` miscNpcs (ordinary)<br>[I] `$36:$84/v$00` miscNpcs (ordinary) |
-| `0:5b` | [M] `$db:$00/v$00` linkedSecredGivers |
+| `0:5b` | [I] `$db:$00/v$00` linkedSecredGivers (`ValidateSeasonsKeepRom`) |
 | `0:5d` | [I] `$36:$80/v$00` miscNpcs (ordinary)<br>[I] `$36:$83/v$00` miscNpcs (ordinary)<br>[I] `$8b:$01/v$00` sunkenCityNpcs<br>[I] `$8b:$02/v$00` sunkenCityNpcs<br>[I] `$8b:$03/v$00` sunkenCityNpcs<br>[I] `$8b:$04/v$00` sunkenCityNpcs<br>[I] `$2e:$00/v$00` fickleGirl<br>[I] `$2e:$01/v$00` fickleGirl<br>[I] `$2e:$04/v$00` fickleGirl |
 | `0:5e` | [I] `$3e:$30/v$00` miscBoyNpcs<br>[I] `$3e:$31/v$00` miscBoyNpcs<br>[I] `$3e:$32/v$00` miscBoyNpcs<br>[I] `$3e:$33/v$00` miscBoyNpcs<br>[I] `$3e:$34/v$00` miscBoyNpcs<br>[I] `$8a:$01/v$00` sunkenCityNpcs<br>[I] `$b8:$01/v$00` ambi |
 | `0:6d` | [I] `$2e:$02/v$00` fickleGirl<br>[I] `$2e:$03/v$00` fickleGirl<br>[I] `$76:$00/v$00` sunkenCityBullies<br>[I] `$76:$01/v$00` sunkenCityBullies<br>[I] `$76:$02/v$00` sunkenCityBullies |
@@ -127,14 +127,14 @@
 | `1:96` | [I] `$30:$23/v$00` subrosian |
 | `1:97` | [M] `$34:$00/v$00` subrosianSmiths<br>[M] `$34:$01/v$00` subrosianSmiths<br>[M] `$a4:$00/v$00` subrosianSmithy |
 | `1:99` | [M] `$57:$00/v$00` ingo |
-| `1:9a` | [M] `$99:$00/v$00` oldManWithRupees |
+| `1:9a` | [I] `$99:$00/v$00` oldManWithRupees |
 | `1:9c` | [M] `$43:$80/v$00` syrup<br>[M] `$49:$80/v$00` syrupCucco |
 | `1:9d` | [I] `$8a:$00/v$00` sunkenCityNpcs<br>[I] `$8a:$02/v$00` sunkenCityNpcs<br>[I] `$8a:$03/v$00` sunkenCityNpcs |
 | `1:9e` | [I] `$30:$02/v$00` subrosian<br>[I] `$30:$03/v$00` subrosian |
 | `1:9f` | [I] `$39:$00/v$00` miscNpcs (ordinary)<br>[I] `$39:$01/v$00` miscNpcs (ordinary)<br>[I] `$39:$02/v$00` miscNpcs (ordinary)<br>[I] `$39:$03/v$00` miscNpcs (ordinary)<br>[I] `$39:$04/v$00` miscNpcs (ordinary) |
 | `1:a0` | [I] `$30:$0c/v$00` subrosian |
 | `1:a1` | [I] `$30:$0d/v$00` subrosian |
-| `1:a3` | [I] `$70:$00/v$00` holly<br>[M] `$db:$02/v$00` linkedSecredGivers |
+| `1:a3` | [I] `$70:$00/v$00` holly<br>[I] `$db:$02/v$00` linkedSecredGivers (`ValidateSeasonsKeepRom`) |
 | `1:a4` | [I] `$2c:$00/v$00` miscNpcs (ordinary) |
 | `1:a6` | [I] `$46:$00/v$00` shopkeeper |
 | `1:a9` | [M] `$30:$26/v$00` subrosian |
@@ -144,7 +144,7 @@
 | `1:b0` | [M] `$46:$01/v$00` shopkeeper |
 | `1:b2` | [I] `$30:$12/v$00` subrosian<br>[I] `$30:$13/v$00` subrosian (`ValidateSeasonsStrangeBrothersHouseRom`) |
 | `1:b3` | [I] `$29:$00/v$00` Mrs. Ruul (ordinary)<br>[I] `$b8:$00/v$00` ambi |
-| `1:b5` | [I] `$6b:$00/v$00` miscellaneous1<br>[M] `$db:$01/v$00` linkedSecredGivers |
+| `1:b5` | [I] `$6b:$00/v$00` miscellaneous1<br>[I] `$db:$01/v$00` linkedSecredGivers (`ValidateSeasonsKeepRom`) |
 | `1:b6` | [I] `$8b:$00/v$00` sunkenCityNpcs<br>[I] `$8b:$01/v$00` sunkenCityNpcs<br>[I] `$cd:$00/v$00` linkedMasterDiver |
 | `1:ba` | [M] `$cb:$00/v$00` linkedGameGhini |
 | `4:16` | [I] `$38:$00/v$00` miscNpcs (ordinary) |
@@ -155,10 +155,10 @@
 | `4:ef` | [M] `$55:$00/v$00` subrosianAtD8<br>[M] `$55:$01/v$00` subrosianAtD8 |
 | `4:f0` | [M] `$cc:$00/v$00` goldenCaveSubrosian |
 | `4:f8` | [M] `$5b:$80/v$00` lostWoodsDekuScrub |
-| `5:01` | [M] `$99:$00/v$00` oldManWithRupees |
-| `5:02` | [M] `$99:$01/v$00` oldManWithRupees |
+| `5:01` | [I] `$99:$00/v$00` oldManWithRupees |
+| `5:02` | [I] `$99:$01/v$00` oldManWithRupees |
 | `5:03` | [I] `$99:$02/v$00` oldManWithRupees |
-| `5:04` | [M] `$99:$03/v$00` oldManWithRupees |
+| `5:04` | [I] `$99:$03/v$00` oldManWithRupees |
 | `5:05` | [I] `$99:$04/v$00` oldManWithRupees |
 | `5:06` | [I] `$99:$05/v$00` oldManWithRupees |
 | `5:07` | [I] `$99:$06/v$00` oldManWithRupees |
@@ -175,8 +175,8 @@
 | `5:b3` | [M] `$d5:$01/v$00` greatFairy |
 | `5:b6` | [I] `$45:$00/v$00` talon |
 | `5:bd` | [I] `$8d:$00/v$00` sunkenCityNpcs<br>[I] `$8d:$01/v$00` sunkenCityNpcs<br>[I] `$8d:$02/v$00` sunkenCityNpcs<br>[I] `$8d:$03/v$00` sunkenCityNpcs |
-| `5:c5` | [M] `$3b:$16/v$00` goron |
-| `5:c8` | [I] `$3b:$14/v$00` goron<br>[I] `$3b:$15/v$00` goron<br>[M] `$3b:$07/v$00` goron |
+| `5:c5` | [I] `$3b:$16/v$00` goron |
+| `5:c8` | [I] `$3b:$14/v$00` goron<br>[I] `$3b:$15/v$00` goron<br>[I] `$3b:$07/v$00` goron |
 | `5:c9` | [I] `$3b:$20/v$00` goron<br>[I] `$3b:$11/v$00` goron<br>[I] `$3b:$02/v$00` goron<br>[I] `$3b:$13/v$00` goron |
 | `5:cf` | [M] `$b1:$18/v$00` shipPiratian |
 | `5:d1` | [M] `$ce:$03/v$00` businessScrub |

@@ -12,6 +12,7 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
         _common.CanReconstructDebugSpecialObject(memory, group, room);
     private CommonRoomEntityFactory? _commonFactory;
     private CommonRoomEntityFactory _common => _commonFactory ??= new(owner, rooms: rooms,
+        onMoldormDeath: () => SeasonsJewelMoldorm.OnHeadDeath(session),
         rickyScriptedState: (body, frame, spawns) =>
         {
             if (session.Memory.ReadWramByte(0xd103) >= SeasonsSunkenCityDeparture.StartRicky)
@@ -63,6 +64,7 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
     private NativeNpcRoomEntity CreateTalkNpc(NativeObjectInstruction source, OracleRoomData room)
     {
         var data = TalkNpcs;
+        if (source.Id == SeasonsInteractionId.Biggoron) return new SeasonsBiggoronRoomEntity(session, data, source, room);
         if (source.Id == 0x27) return new SeasonsSokraRoomEntity(session, data, source, room);
         if (!SeasonsTalkNpcDatabase.UsesMiscNpcHandler(source.Id)) return new SeasonsTalkNpcRoomEntity(session, data, source, room);
         var actor = new NativeNpcRoomEntity(data.Create(source, room, session.World.SpritePalettes), session.Memory, session.Link,
@@ -160,6 +162,7 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
         SeasonsScriptInteractionSpawn interaction => CreateScriptInteraction(interaction, room),
         PositionedInteractionSpawn interaction => CreatePositionedInteraction(interaction, room),
         CannonBombSpawn bomb => new CannonBombRoomEntity(bomb, Cannons, owner),
+        KeepBombSpawn bomb => new SeasonsKeepBomb(bomb.King, Cannons, owner, room, BossBracelet),
         AquamentusSpawn child=>CreateAquamentus(new(AssetRoot,SeasonsEnemyId.Aquamentus,child.SubId,0xc8,2,0,
             "object_code/seasons/enemies/aquamentus.s:aquamentus_state_spawner"),room,child.Parent.Position.Floor(),child.Parent),
         AquamentusProjectileSpawn projectile=>new AquamentusProjectileRoomEntity(projectile,AquamentusDatabase.For(AssetRoot).Projectile,owner),
@@ -192,6 +195,10 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
 
     private SeasonsPyramidJewelHelper CreateJewelHelper(NativeObjectInstruction source, OracleRoomData room) =>
         new(session, source, room, TrySpawnVire);
+
+    private SeasonsJewelBridge CreateJewelBridge(NativeObjectInstruction source, OracleRoomData room) =>
+        new(session, source, room, _torches, TalkNpcs.NativeTable("jewel-bridge-torch"),
+            CutsceneCommandCatalog.Load(AssetRoot + "cutscenes/jewel_bridge.tsv"));
 
     private IRoomEntity CreateScriptInteraction(SeasonsScriptInteractionSpawn spawn, OracleRoomData room)
     {
@@ -419,6 +426,7 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
         int? BoundLayoutOrder(NativeObjectInstruction source)
         {
             if (exteriorLayout && (source.Opcode is 6 or 7 or 10 || source is { Opcode: 9, Flags: 1 } ||
+                source is { Opcode: 9, Flags: 2, Id: SeasonsBuriedMoldorm.PartId, SubId: 0 } ||
                 source.Opcode == 8 && BoundExteriorPart(source.Id)))
                 return layoutOrder++;
             if (source is { Opcode: 7, Id: 0x5a }) return 0;
@@ -476,6 +484,12 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
         { Id: SeasonsInteractionId.Miscellaneous1, SubId: SeasonsMasterDiverPuzzle.SubId } =>
             static (factory, row, room) => new SeasonsMasterDiverPuzzle(factory.Session, row, room,
                 factory.TalkNpcs.Program(row.Id, row.SubId, 0)),
+        { Id: SeasonsInteractionId.JewelHelper, SubId: SeasonsJewelBridge.SubId } =>
+            static (factory, row, room) => factory.CreateJewelBridge(row, room),
+        { Id: SeasonsInteractionId.JewelHelper, SubId: SeasonsJewelMoldorm.SubId } =>
+            static (factory, row, room) => new SeasonsJewelMoldorm(factory.Session, row, room,
+                factory.TalkNpcs.NativeTable("jewel-puffs"), factory.TalkNpcs.NativeTable("jewel-moldorm"),
+                CutsceneCommandCatalog.Load(factory.AssetRoot + "cutscenes/jewel_moldorm.tsv")),
         { Id: SeasonsInteractionId.JewelHelper, SubId: SeasonsPyramidJewelHelper.Chest or SeasonsPyramidJewelHelper.Jewel } =>
             static (factory, row, room) => factory.CreateJewelHelper(row, room),
         { Id: SeasonsInteractionId.DatingRosa, SubId: 2 } =>
@@ -499,6 +513,10 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
                 or SeasonsStaticTreasureRoomEntity.GashaSeed or SeasonsStaticTreasureRoomEntity.UnderwaterGashaSeed
                 or SeasonsStaticTreasureRoomEntity.BananaTree } =>
             static (factory, row, room) => new SeasonsStaticTreasureRoomEntity(row, room, factory.Session.Entities),
+        { Opcode: 2, Id: SeasonsInteractionId.Miscellaneous1, SubId: OverworldSwitchBridge.Natzu } =>
+            static (factory, row, room) => factory._common.CreateSwitchBridge(
+                new(room.Group, room.Id, row.Address, row.Id, row.SubId, room.GetPackedPosition(new(row.X, row.Y)),
+                    OverworldSwitchBridge.SwitchMask, TriggerPredicate.None, true), room),
         { Id: SeasonsInteractionId.Miscellaneous1, SubId: SeasonsHoronPortalBridge.SubId } =>
             static (factory, _, room) => new SeasonsHoronPortalBridge(factory.Session, room),
         { Id: SeasonsInteractionId.Miscellaneous1, SubId: SeasonsRemovableObject.SubId } =>
@@ -591,7 +609,7 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
         { Id: SeasonsInteractionId.MoblinHouseInterior, SubId: 0 } =>
             static (factory, row, room) => new SeasonsMoblinHouse(factory.Session, factory.TalkNpcs, room, row,
                 (position, tile) => factory._common.SetPuzzleTile(room, position, tile)),
-        { Id: SeasonsInteractionId.MoblinKeepScenes, SubId: 0 } =>
+        { Id: SeasonsInteractionId.MoblinKeepScenes, SubId: <= 2 } =>
             static (factory, row, room) => new SeasonsMoblinKeepEntrance(factory.Session, factory.TalkNpcs, room, row),
         { Id: SeasonsInteractionId.ZeldaKidnappedRoom, SubId: 0 } =>
             static (factory, row, room) => new SeasonsZeldaRescueRoom(factory.Session, factory.TalkNpcs, room, row),
@@ -632,7 +650,6 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
         if (BindNavigationInteraction(source, room.Group) is { } create) return create(this, source, room);
         return source switch
         {
-            { Id: SeasonsInteractionId.OldManWithRupees } => CreateTalkNpc(source, room),
             { Id: 0x1d } => new SeasonsRupeeRoomEntity(session,SeasonsRupeeRooms.Shared.Get(room,source.SubId)),
             { Id: 0x50, SubId: >= 0 and <= 3 } => new SeasonsSpiritRoomEntity(session, TalkNpcs, source, room, Rod),
             {Id:0x6c,SubId:0 or 1}=>new SeasonsRosaChaseRoomEntity(session,TalkNpcs,source,room),
@@ -709,6 +726,8 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
 
     public IRoomEntity CreatePlacedPart(RoomObjectRecord source,OracleRoomData room)
     {
+        if (source is { Kind: RoomObjectKind.ParameterPart, Id: SeasonsBuriedMoldorm.PartId, SubId: 0 })
+            return new SeasonsBuriedMoldorm(session.Memory, source, TalkNpcs.NativeTable("buried-moldorm"));
         if (source is { Id: SeasonsMoblinHouseBomb.PartId, SubId: 0 })
             return new SeasonsMoblinHouseBomb(session, source);
         if (source is { Kind: RoomObjectKind.ReservingPart, Id: MoblinCannonRoomEntity.PartId })
@@ -716,7 +735,7 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
                 (position, tile) => _common.SetPuzzleTile(room, position, tile));
         if (source is { Id: PartId.LightableTorch, SubId: 0 })
             return new LightableTorchRoomEntity(_torches, source.PackedPosition, LightableTorchDatabase.For(AssetRoot),
-                owner.OnSoundRequested, (position, tile) => _common.SetPuzzleTile(room, position, tile));
+                owner.OnSoundRequested, (position, tile) => _common.SetPuzzleTile(room, position, tile), room.Group);
         if (source is { Id: PartId.DarkRoomHandler, SubId: 1 })
             _torches = new DarkRoomState(room, LightableTorchDatabase.For(AssetRoot), owner.RoomTransitionOwnsPalette);
         if (source is { Id: PartId.DarkRoomHandler, SubId: 0 or 1 } && _torches is DarkRoomState dark)
@@ -754,7 +773,7 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
             if(id==0x87 || id==0x22&&subid==0x0a)
                 throw new NotSupportedException($"Seasons INTERAC${id:x2}:${subid:x2} slot${slot:x2}: Maku sequence has no transient debug reconstruction.");
             // shortcut: native dialogue/flower lanes need transient reconstruction before admitting debug captures.
-            if (id is SeasonsInteractionId.SpringbloomFlower or SeasonsInteractionId.OldManWithRupees or SeasonsInteractionId.LinkedMasterDiver ||
+            if (id is SeasonsInteractionId.SpringbloomFlower or SeasonsInteractionId.LinkedMasterDiver ||
                 id == SeasonsInteractionId.Miscellaneous1 && subid is SeasonsFloodgateRoomEntity.Keeper or SeasonsFloodgateRoomEntity.Drain or SeasonsFloodgateRoomEntity.Key ||
                 SeasonsTalkNpcDatabase.Supports(id, subid))
                 throw new NotSupportedException($"Seasons INTERAC${id:x2}:${subid:x2} slot${slot:x2}: native dialogue/flower state has no transient debug reconstruction.");
@@ -800,6 +819,8 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
         if (!handler.SupportsOrderedConstruction) return null;
         return handler.Handler switch
         {
+            EnemyHandlerKind.KingMoblin => new SeasonsKingMoblinRoomEntity(
+                new SeasonsKingMoblin(owner, rooms, TalkNpcs, Cannons, position), handler.CombatSource(source, killableIndex), owner),
             EnemyHandlerKind.Dragonfly => new SeasonsDragonflyRoomEntity(
                 new DragonflyCharacter(EnemyDefinitionDatabase.For(AssetRoot).Get(source.Id, source.SubId),
                     room, position, owner.Random) { Name = $"Dragonfly_{source.Order}_{instance}" },

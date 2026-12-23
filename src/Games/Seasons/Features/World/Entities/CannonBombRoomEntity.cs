@@ -4,21 +4,23 @@ internal sealed record CannonBombSpawn(Vector2 Position, bool Left) : RoomEntity
 
 // seasons/parts/kingMoblinBomb.s: subid $01 bounces before starting its fuse.
 // the fourth flash switches to subid $00 state $05 without a boss reference.
-internal sealed partial class CannonBombRoomEntity : TransitionOffsetNode2D, IRoomEntity, IFixedRoomEntity,
+internal partial class CannonBombRoomEntity : TransitionOffsetNode2D, IRoomEntity, IFixedRoomEntity,
     IRoomEntityLifetime, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, ITerrainShadowSource
 {
     internal enum Phase { Initial, Flying, Fuse, Blast = 5 }
     private const int InitialSpeedZ = -0x1e0, Gravity = 0x20, FlashLimit = 4;
     private const int LeftAngle = 0x12, RightAngle = 0x04, AngleMask = 0x06;
-    private readonly RoomEntityManager _world;
-    private readonly MoblinCannonData _data;
-    private int _zFixed, _speedZ;
+    private protected readonly RoomEntityManager _world;
+    private protected readonly MoblinCannonData _data;
+    private protected int _zFixed, _speedZ;
     private bool _hitLink;
 
-    internal int Angle { get; }
+    internal int Angle { get; private protected set; }
     internal int ZFixed => _zFixed;
     internal int Flashes { get; private set; }
-    internal Phase State { get; private set; }
+    // PART $3f uses different state tables for the Keep and the cannons.
+    private protected int PartState { get; set; }
+    internal Phase State { get => (Phase)PartState; private set => PartState = (int)value; }
     internal EnemyAnimationPlayer Animation { get; private set; }
     public Node2D Node => this;
     public NativeObjectPool NativePool => NativeObjectPool.Part;
@@ -29,19 +31,24 @@ internal sealed partial class CannonBombRoomEntity : TransitionOffsetNode2D, IRo
     void IRoomEntity.SetTransitionDrawOffset(Vector2 offset) => SetTransitionDrawOffset(offset);
 
     internal CannonBombRoomEntity(CannonBombSpawn spawn, MoblinCannonData data, RoomEntityManager world)
+        : this(spawn.Position, data, world)
+    {
+        // the factory is reached only after getFreePartSlot succeeds.
+        Angle = (spawn.Left ? LeftAngle : RightAngle) + (world.Random.Next().Value & AngleMask);
+    }
+
+    private protected CannonBombRoomEntity(Vector2 position, MoblinCannonData data, RoomEntityManager world)
     {
         _world = world;
         _data = data;
-        // the factory is reached only after getFreePartSlot succeeds.
-        Angle = (spawn.Left ? LeftAngle : RightAngle) + (world.Random.Next().Value & AngleMask);
-        Position = spawn.Position;
+        Position = position;
         AssetRoot = data.AssetRoot;
         Animation = data.Bomb(this);
         ZIndex = ObjectDrawPriority.BehindLinkZIndex;
         Visible = false;
     }
 
-    public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
+    public virtual void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
     {
         switch (State)
         {
@@ -51,32 +58,10 @@ internal sealed partial class CannonBombRoomEntity : TransitionOffsetNode2D, IRo
                 Visible = true;
                 break;
             case Phase.Flying:
-                if (OracleObjectMath.UpdateSpeedZ(ref _zFixed, ref _speedZ, Gravity))
-                {
-                    _world.OnSoundRequested(SoundId.SndBombLand);
-                    if (OracleObjectMath.NegateAndHalveSpeedZ(ref _speedZ))
-                    {
-                        State = Phase.Fuse;
-                        break;
-                    }
-                }
-                Position = NativeObjectMovement.ApplySpeed(_world.RuntimeState,
-                    OracleObjectPosition.FromPixels(Position), ObjectSpeed.Speed100, Angle).PrecisePosition;
-                QueueRedraw();
+                if (Bounce(ObjectSpeed.Speed100, audible: true)) State = Phase.Fuse;
                 break;
             case Phase.Fuse:
-                if ((Animation.CurrentParameter & 1) != 0)
-                {
-                    Animation.ConsumeParameter();
-                    if (++Flashes == FlashLimit)
-                    {
-                        State = Phase.Blast;
-                        Animation = _data.Blast(this);
-                        _world.OnSoundRequested(SoundId.SndExplosion);
-                        break;
-                    }
-                }
-                Animation.Advance();
+                TickFuse(FlashLimit);
                 break;
             case Phase.Blast:
                 int radius = Animation.CurrentParameter;
@@ -88,9 +73,43 @@ internal sealed partial class CannonBombRoomEntity : TransitionOffsetNode2D, IRo
                 }
                 if (!_hitLink && radius != 0)
                     _hitLink = frame.Player.TryApplyCannonBlast(Position, radius, _data.DamageQuarters);
+                if (radius != 0) HitParent(radius);
                 Animation.Advance();
                 break;
         }
+    }
+
+    private protected virtual void HitParent(int radius) { }
+
+    private protected bool Bounce(int speed, bool audible)
+    {
+        if (OracleObjectMath.UpdateSpeedZ(ref _zFixed, ref _speedZ, Gravity))
+        {
+            if (audible) _world.OnSoundRequested(SoundId.SndBombLand);
+            if (OracleObjectMath.NegateAndHalveSpeedZ(ref _speedZ)) return true;
+        }
+        Position = NativeObjectMovement.ApplySpeed(_world.RuntimeState,
+            OracleObjectPosition.FromPixels(Position), speed, Angle).PrecisePosition;
+        QueueRedraw();
+        return false;
+    }
+
+    private protected void TickFuse(int limit)
+    {
+        if ((Animation.CurrentParameter & 1) != 0)
+        {
+            Animation.ConsumeParameter();
+            if (++Flashes == limit) { Explode(); return; }
+        }
+        Animation.Advance();
+    }
+
+    private protected virtual void Explode()
+    {
+        State = Phase.Blast;
+        Animation = _data.Blast(this);
+        ZIndex = ObjectDrawPriority.BehindLinkZIndex;
+        _world.OnSoundRequested(SoundId.SndExplosion);
     }
 
     public override void _Draw()

@@ -24,8 +24,8 @@ internal sealed class SeasonsLinkedMasterDiver : NativeNpcRoomEntity
             return false;
         }
 
-        const int textPage = 0x73, diverPage = 0x4c, signalCount = 3;
-        WriteByte(textPage, diverPage);
+        const int signalCount = 3;
+        SetHighTextIndex(SeasonsTalkNpcDatabase.LinkedSecretPage);
         var commands = _data.Program(Npc.Record.Id, Npc.Record.SubId, (int)SelectConversation(_session.Save));
         Script = new SeasonsUpgradeSecretScriptHost(this, _session, _data, commands);
         for (int i = 0; i < signalCount; i++) _session.Signal(i, 0);

@@ -163,8 +163,9 @@ parameter flags reload on frame entry, including a loop back to the same frame.
 
 Background animation groups retain their initial state byte. Its force-update
 bit applies to the first data update as well as the initializer's two later
-forced updates. Direct loads retain that initial bit and drain their queued
-uploads through the ordinary FIFO on subsequent updates.
+forced updates. A direct load preserves the new group's initial bit and clears
+all pending uploads. Tiles already in VRAM remain visible. Each subsequent
+update drains at most one upload before queuing newly due frames.
 
 Partial-load Link frames encode absolute source tile indices, which can exceed
 one byte. Renderers clear only the 8-by-16 pairing bit; they must not truncate

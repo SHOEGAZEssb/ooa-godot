@@ -34,7 +34,11 @@ public sealed partial class ValidationRoot
             rom.AddNpc(1, 0x29, 0, 0x28, 0x48);
             rom.AddNpc(2, 0xb8, 0, 0x18, 0x38);
             for (int i = 0; i < 8; i++) rom.InitializeNpcInteractions();
-            bool ambiPresent = s.Entities.Entities<NpcCharacter>().Any(n => n.Record.Id == 0xb8 && n.Active);
+            var ambi = s.Entities.Entities<NpcCharacter>().SingleOrDefault(n => n.Record.Id == 0xb8 && n.Active);
+            bool ambiPresent = ambi != null;
+            if (ambi != null)
+                FailIf(ambi.NativeState?[0x70] != rom[0xd270] || ambi.NativeState?[0x73] != rom[0xd273],
+                    "Ambi's useTextID or textID+1 differs from the ROM.");
             FailIf(ambiPresent != (rom[0xd240] != 0) || ambiPresent != linked,
                 "Ambi's early linked-game placement in $3:b3 differs from the ROM.");
             return rom;
@@ -714,6 +718,7 @@ public sealed partial class ValidationRoot
             4:6b 3800
             5:30 3800
             5:bd 8d00,8d01,8d02,8d03
+            5:c5 3b16
             5:c8 3b14,3b15
             5:c9 3b20,3b11,3b02,3b13
             5:d4 b112,b113,b114,b115,b116
@@ -765,7 +770,7 @@ public sealed partial class ValidationRoot
             }
             var missing=rows.SelectMany(row=>row[1].Split(',').Select(record=>row[0]+" "+record)).Where(key=>!seen.Contains(key)).ToArray();
             FailIf(missing.Length!=0,$"Seasons talk-only rows never constructed under their story predicates: {string.Join(',',missing)}.");
-            FailIf(seen.Count!=175,$"Expected 175 positioned and state-derived Seasons NPC script records, got {seen.Count}.");
+            FailIf(seen.Count!=176,$"Expected 176 positioned and state-derived Seasons NPC script records, got {seen.Count}.");
         }
         finally{root.Free();}
     }

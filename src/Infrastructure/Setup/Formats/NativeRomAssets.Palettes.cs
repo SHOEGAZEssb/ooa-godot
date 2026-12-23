@@ -58,6 +58,7 @@ internal sealed partial class NativeRomAssets
             Add("preview/din_sprite_palette.bin", Colors(0x44b0, 7));
             Add("preview/palette_title_bg.bin", Palette(3, world: false).Background);
             Add("npcs/fountain-palette.bin", Colors(0x5c78));
+            Add("objects/king_moblin_palette.bin", Colors(0x48e0));
             Add("npcs/maku-seed-palette.bin", Colors(0x5e48));
             Add("opening/hud_palette.bin", Colors(0x4830));
             foreach (int address in new[] { 0x44e8, 0x49b0, 0x49e0, 0x4a10, 0x4a40 })

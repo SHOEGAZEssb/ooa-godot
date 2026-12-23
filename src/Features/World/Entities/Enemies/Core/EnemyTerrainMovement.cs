@@ -18,6 +18,16 @@ internal sealed class EnemyTerrainMovement(EnemyCharacter entity, OracleRoomData
         return ((tile - firstWaterTile) & 0xff) >= waterTileCount;
     }
 
+    // ecom_bounceOffWallsAndHoles followed by objectApplySpeed uses the
+    // reflected angle immediately, without a second collision or slide pass.
+    internal void MoveBouncingOffWallsAndHoles(ref int angle, int speed)
+    {
+        angle = EnemyAdjacentWallResolver.Shared.BounceAngle(entity.Position, angle,
+            point => IsAdjacentWallCollision(point, allowHoles: false));
+        entity.Position = entity.ApplyMovementSpeed(
+            OracleObjectPosition.FromPixels(entity.Position), speed, angle).PrecisePosition;
+    }
+
     public bool MoveAtAngle(int angle, int speed, bool allowHoles, int? nativeSpeed = null) =>
         MoveUsingAdjacentWalls(
             angle,

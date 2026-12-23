@@ -33,9 +33,8 @@ internal sealed class SeasonsIngoRoomEntity : NativeNpcRoomEntity, IAlwaysUpdate
 
     private void BeginTrading(Player player)
     {
-        const int textPage = 0x73, tradePage = 0x0b;
         WriteByte(State, Trading);
-        WriteByte(textPage, tradePage);
+        SetHighTextIndex(SeasonsTalkNpcDatabase.TradePage);
         SetAnimation(ObjectDirection.Down);
         Npc.PushPlayerAwayAndUpdateDrawPriority(player);
     }

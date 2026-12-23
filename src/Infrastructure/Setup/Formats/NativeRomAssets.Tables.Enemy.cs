@@ -84,6 +84,9 @@ internal sealed partial class NativeRomAssets
         Values("hardhat-speed", "hardhatBeetle.s:state-entry-operands", _ages ?
             Operand("enemyCode5f@state_uninitialized", 11) : Operand("enemyCode4d@state_uninitialized", 1));
         Values("spark-speed", "spark.s:spark_state_uninitialized", Operand("spark_state_uninitialized", 7));
+        const string walk = "enemyCode1a@state8";
+        Values("sand-crab", "sandCrab.s:" + walk, Operand(walk, 5), Operand(walk, 4),
+            Operand(walk, 12), Operand(walk, 18), Operand(walk, 22));
         Values("pols-voice", "polsVoice.s:state-entry-operands", PolsVoiceProfile());
         for (int i = 0; i < 4; i++)
             Row("dragonfly-angles", i, Operand("dragonfly_state1@angleVals", i), EnemySource + "dragonfly.s:dragonfly_state1@angleVals");

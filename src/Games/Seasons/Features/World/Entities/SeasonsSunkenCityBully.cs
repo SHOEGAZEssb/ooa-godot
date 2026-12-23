@@ -43,7 +43,7 @@ internal sealed class SeasonsSunkenCityBully : NativeNpcRoomEntity, IAlwaysUpdat
         Npc.SetScriptVisible(true);
         Npc.AnimateAsNpcOneUpdate(frame.Player);
         WriteByte(0x50, ObjectSpeed.Speed140);
-        WriteByte(0x73, textGroup);
+        SetHighTextIndex(textGroup);
         var positions = _data.NativeTable(departed ? "bullies-after" : "bullies-before");
         int subId = Npc.Record.SubId;
         Npc.SetStatePosition(new(positions[2 * subId + 1], positions[2 * subId]));

@@ -52,6 +52,8 @@ internal static partial class NativeIndexCompiler
         if (game != "ages")
         {
             const string dispatch = "interactionCode20@scriptTable";
+            bindings.Addresses["moblinKeepRooms"] = At("moblinKeepRooms");
+            bindings.Addresses["moblinKeepSeasons"] = At("moblinKeepSeasons");
             bindings.Addresses[dispatch] = At(dispatch);
             bindings.Files["dungeon-handler-names"] = DefinitionFields(folder, "dungeons.bindings")
                 .Select(row => new Block(row[1] + "\t" + row[0], [At(row[0])])).ToList();

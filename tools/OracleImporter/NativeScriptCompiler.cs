@@ -44,6 +44,15 @@ internal static partial class NativeIndexCompiler
                 if (cursor < 0) continue;
                 if (node.Kind == AssemblyNodeKind.Data)
                 {
+                    // seasons emits $86,$08 literally because generatesecret requires an operand >= $30.
+                    if (path == "seasons/scripts" && node.EnclosingGlobalLabel == "goronScript_giveSubrosianSecret")
+                    {
+                        if (node.Name != ".db" || node.Operands is not ["$86", "$08"] ||
+                            rom[cursor] != 0x86 || rom[cursor + 1] != 0x08)
+                            throw new InvalidDataException($"{relative}:{line}: expected raw generatesecret $86,$08.");
+                        map[line] = new ScriptPosition(node.EnclosingGlobalLabel, cursor, "generatesecret",
+                            node.Operands.Count, previousLabel, [node.Operands[1]], entryLine);
+                    }
                     cursor += (node.Name == ".dw" ? 2 : 1) * node.Operands.Count;
                     continue;
                 }

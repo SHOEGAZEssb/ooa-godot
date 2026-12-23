@@ -109,7 +109,7 @@ public sealed partial class ValidationRoot
                         CompareFloodgateGraphics(rom, s.Room, rom[tail], updates);
                         // the last interleaved row exposes only the upper half until ss_settile.
                         if (interleaved == 15)
-                            CheckDragonEntrancePixels(s.Room, graphics, foot, cutsceneTile,
+                            CheckSeasonsTilePixels(s.Room, graphics, foot, cutsceneTile,
                                 rom[0xcf00 + foot] == cutsceneTile ? 16 : 8);
                     }
                     if ((rom[scroll] & 5) != 0) rom.AdvanceScreenShake();
@@ -186,7 +186,7 @@ public sealed partial class ValidationRoot
                 CheckSeasonsInteractionWarp(s, rom, "Dragon Key return");
                 // the US script uses $cc even in summer, where this looks like yellow bricks.
                 FailIf(rom[0xcf00 + foot] != cutsceneTile, $"Unexpected D4 reveal tile ${rom[0xcf00 + foot]:x2}.");
-                CheckDragonEntrancePixels(s.Room, graphics, 0x13, rom[0xcf13]);
+                CheckSeasonsTilePixels(s.Room, graphics, 0x13, rom[0xcf13]);
                 rom.ApplyRequestedWarp();
                 app.Step(32, Vector2.Zero, batched: batched, afterUpdate: () =>
                 {
@@ -214,7 +214,7 @@ public sealed partial class ValidationRoot
                 FailIf(reopened != (season == summer ? summerVine : cutsceneTile) ||
                     s.Room.GetPackedStorageMetatile(foot) != reopened,
                     $"D4 re-entry in season {season} at $23 differs from ROM tile ${reopened:x2}.");
-                CheckDragonEntrancePixels(s.Room, graphics, foot, reopened);
+                CheckSeasonsTilePixels(s.Room, graphics, foot, reopened);
                 FailIf(s.Room.GetPackedStorageMetatile(0x13) != 0xee || !disk.SequenceEqual(root.FileSlotSnapshot(0, OracleGame.Seasons)),
                     "The entrance must remain open on re-entry without writing to disk.");
             }
@@ -222,15 +222,17 @@ public sealed partial class ValidationRoot
         }
     }
 
-    private static void CheckDragonEntrancePixels(OracleRoomData room, FrontendRom graphics,
-        int position, int id, int visibleHeight = 16)
+    private static void CheckSeasonsTilePixels(OracleRoomData room, FrontendRom graphics,
+        int position, int id, int visibleHeight = 16, bool useRoomMap = false)
     {
         using Image background = room.RenderBackground();
         for (int y = 0; y < visibleHeight; y++)
         for (int x = 0; x < 16; x++)
         {
-            int mapping = 0xd000 + id * 8 + y / 8 * 2 + x / 8;
-            int tile = graphics.BankByte(3, mapping), flags = graphics.BankByte(3, mapping + 4);
+            int mapping = useRoomMap
+                ? 0xd800 + ((position >> 4) * 2 + y / 8) * 32 + (position & 15) * 2 + x / 8
+                : 0xd000 + id * 8 + y / 8 * 2 + x / 8;
+            int tile = graphics.BankByte(3, mapping), flags = graphics.BankByte(3, mapping + (useRoomMap ? 0x400 : 4));
             int bank = (flags >> 3) & 1;
             int address = 0x9000 + (sbyte)tile * 16 + ((flags & 0x40) == 0 ? y % 8 : 7 - y % 8) * 2;
             int bit = (flags & 0x20) == 0 ? 7 - x % 8 : x % 8;
@@ -242,7 +244,7 @@ public sealed partial class ValidationRoot
             int actual = Mathf.RoundToInt(pixel.R * 31) | Mathf.RoundToInt(pixel.G * 31) << 5 |
                 Mathf.RoundToInt(pixel.B * 31) << 10;
             FailIf(actual != (expected & 0x7fff),
-                $"D4 season {room.TilesetStateModifier} at ${position:x2} tile ${id:x2} pixel ({x},{y}) " +
+                $"Seasons ${room.Group:x}:${room.Id:x2} season {room.TilesetStateModifier} at ${position:x2} tile ${id:x2} pixel ({x},{y}) " +
                 $"VRAM {bank}:${address:x4} RGB555 ${actual:x4}/${expected:x4}.");
         }
     }

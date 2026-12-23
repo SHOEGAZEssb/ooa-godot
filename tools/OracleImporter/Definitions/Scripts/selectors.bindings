@@ -3,8 +3,6 @@
 # direct identifies a single entry point when the host has no dispatch table.
 direct d8 object_code/seasons/interactions/linkedFountainLady.s 00 0 linkedGameNpcScript
 direct db object_code/seasons/interactions/linkedSecredGivers.s 00 0 linkedGameNpcScript
-direct db object_code/seasons/interactions/linkedSecredGivers.s 01 0 linkedGameNpcScript
-direct db object_code/seasons/interactions/linkedSecredGivers.s 02 0 linkedGameNpcScript
 direct bc object_code/seasons/interactions/bc_bd_be.s 04 0 linkedGameNpcScript
 direct 6b object_code/seasons/interactions/miscellaneous1.s 00 0 floodgateKeeperScript
 direct 6b object_code/seasons/interactions/miscellaneous1.s 01 0 floodgateSwitchScript
@@ -24,7 +22,7 @@ variants 71 companionScripts.s:companionScript_subid06 06 0 1
 variants 76 sunkenCityBullies.s:table_7477 00 1 3
 variants 76 sunkenCityBullies.s:table_747d 00 2 3
 variants 76 sunkenCityBullies.s:table_7483 00 3 3
-variants ab moblinKeepScenes.s:moblinKeepScene_scriptTable 00 0 1
+states ab moblinKeepScenes.s:moblinKeepScene_scriptTable 00 0 3
 select 24 miscNpcs.s:miscNPC_scriptTable@mayorsHouseScripts 00 0,3
 variants 29 miscNpcs.s:miscNPC_scriptTable 00 0 1
 variants 2c miscNpcs.s:miscNPC_scriptTable 00 0 1
@@ -87,6 +85,7 @@ direct 40 scripts/seasons/scripts.s:piratianRoofScript 00 0 piratianRoofScript
 direct a5 scripts/seasons/scripts.s:dinScript_subid8Init 00 0 dinScript_subid8Init
 direct 4e scripts/seasons/scripts.s:troupeScript_inHoronVillage 00 0 troupeScript_inHoronVillage
 direct 25 scripts/seasons/scripts.s:mittensScript 00 0 mittensScript
+direct 52 object_code/seasons/interactions/biggoron.s:interactionCode52 00 0 biggoronScript
 direct 26 scripts/seasons/scripts.s:mittensOwnerScript 00 0 mittensOwnerScript
 direct 45 scripts/seasons/scripts.s:caveTalonScript 00 0 caveTalonScript
 direct 57 scripts/seasons/scripts.s:ingoScript_tradingVase 00 0 ingoScript_tradingVase
@@ -106,18 +105,8 @@ direct cd linkedMasterDiver.s:subid0 00 3 masterDiverScript_secretDone
 direct 2a scripts/seasons/scripts.s:knowItAllBirdScript 00 0 knowItAllBirdScript
 direct 2a scripts/seasons/scripts.s:panickingBirdScript 0b 0 panickingBirdScript
 direct c8 scripts/seasons/scripts.s:boomerangSubrosianScript 00 0 boomerangSubrosianScript
-states 3b goron.s:biggoronColdNotHealed/biggoronColdHealed 00 0 1
-states 3b goron.s:biggoronColdNotHealed/biggoronColdHealed 01 0 1
-states 3b goron.s:biggoronColdNotHealed/biggoronColdHealed 02 0 1
-states 3b goron.s:biggoronColdNotHealed/biggoronColdHealed 03 0 1
-states 3b goron.s:biggoronColdNotHealed/biggoronColdHealed 04 0 1
-states 3b goron.s:biggoronColdNotHealed/biggoronColdHealed 05 0 1
-states 3b goron.s:biggoronColdNotHealed/biggoronColdHealed 00 1 1
-states 3b goron.s:biggoronColdNotHealed/biggoronColdHealed 01 1 1
-states 3b goron.s:biggoronColdNotHealed/biggoronColdHealed 02 1 1
-states 3b goron.s:biggoronColdNotHealed/biggoronColdHealed 03 1 1
-states 3b goron.s:biggoronColdNotHealed/biggoronColdHealed 04 1 1
-states 3b goron.s:biggoronColdNotHealed/biggoronColdHealed 05 1 1
+variants 3b goron.s:biggoronColdNotHealed/biggoronColdHealed 00 0 8
+variants 3b goron.s:biggoronColdNotHealed/biggoronColdHealed 00 1 8
 states b8 ambi.s:table_7432 00 0 1
 states b8 ambi.s:table_7432 01 0 1
 states b8 ambi.s:table_7432 02 0 1

@@ -20,6 +20,13 @@ internal sealed class NativeBraceletThrow(OracleRoomData room, int weight,
     internal int Angle { get; private set; } = 0xff;
     internal void Cancel()=>Active=false;
 
+    // kingMoblinBomb_state2@released changes reserved item C after its ground bounce.
+    internal void SlowOnPlatform()
+    {
+        _speedZ >>= 1;
+        Speed = ObjectSpeed.Speed40;
+    }
+
     internal void Hold(Vector2 linkPosition, int linkZHigh, int frame, int direction)
     {
         if (!relatedHeld())

@@ -19,7 +19,7 @@ internal sealed class SeasonsDekuScrubRoomEntity : NativeNpcRoomEntity, IAlwaysU
         if (_session.Save.ReadField("wAnimalCompanion") != _data.NativeTable("deku-companions")[Npc.Record.SubId])
         { Delete(); return false; }
         WriteByte(0x40, ReadByte(0x40) | 0x80);
-        WriteByte(0x73, 0x4c);
+        SetHighTextIndex(SeasonsTalkNpcDatabase.LinkedSecretPage);
         for (int shade=0; shade<4; shade++) _session.World.SpritePalettes[6,shade]=_session.Room.TilesetPaletteColor(6,shade);
         SeasonsNpcPresentation.ApplySpritePalettes(Npc,_session.World.SpritePalettes);
         Npc.SetScriptVisible(true);

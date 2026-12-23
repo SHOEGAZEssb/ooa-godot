@@ -347,7 +347,6 @@ public sealed partial class ValidationRoot
         ImportedEnemyDefinition crabRecord = database.ImportedEnemy(EnemyId.SandCrab);
         OracleRoomData presentRoom = _world.LoadRoom(0, 0xcb);
         var crabRandom = new OracleRandom();
-        crabRandom.Next();
         var crab = new SandCrabCharacter();
         var crabStart = new Vector2(0x38, 0x28);
         crab.Initialize(crabRecord, presentRoom, crabStart, crabRandom);
@@ -361,16 +360,14 @@ public sealed partial class ValidationRoot
             "route from the source high/low RNG bytes.");
         crab.UpdateFrame();
         FailIf(
-            crab.State != SandCrabState.ChoosingDirection ||
+            crab.State != SandCrabState.Moving ||
             crab.Counter != 0x3f ||
             crab.Position != crabStart + new Vector2(0, 0.25f),
-            $"ENEMY_SAND_CRAB $1a:$00 did not preserve its fractional " +
-            $"SPEED_40 step before the source no-high-byte movement result " +
-            $"returned it to state 8; position={crab.Position}.");
+            $"ENEMY_SAND_CRAB $1a:$00 must keep walking after a fractional SPEED_40 step, position={crab.Position}.");
 
         OracleRoomData shoreRoom = _world.LoadRoom(0, 0xb9);
         var shoreRandom = new OracleRandom();
-        for (int call = 0; call < 7; call++)
+        for (int call = 0; call < 6; call++)
             shoreRandom.Next();
         var shoreCrab = new SandCrabCharacter();
         var shorePosition = new Vector2(0x46, 0x28);
@@ -3806,10 +3803,11 @@ public sealed partial class ValidationRoot
         _entities.AdvanceEntityFrames(update, _player);
         SandCrabCharacter crab =
             _entities.Entities<SandCrabCharacter>()[0];
+        int initialCrabScentCounter = crab.ScentAttractionCounter;
         crab.UpdateFrame(crab.Position + new Vector2(48, 32));
         FailIf(
             crab.State != SandCrabState.FollowingScentSeed ||
-            crab.ScentAttractionCounter != 0xff ||
+            crab.ScentAttractionCounter != ((initialCrabScentCounter - 1) & 0xff) ||
             crab.SpeedRaw is not (ObjectSpeed.Speed40 or ObjectSpeed.Speed100),
             "ENEMY_SAND_CRAB did not use its axis-specific scent speed.");
         crab.UpdateFrame();
@@ -3817,10 +3815,15 @@ public sealed partial class ValidationRoot
             "ENEMY_SAND_CRAB did not return to state `$08 after scent ended.");
 
         LoadValidationRoom(4, 0x30);
+        // seed the sword's var3d independently of the preceding crab pair. Aim refreshes on its first step.
+        _random.RestoreState(_random.CaptureState() with { Rng1 = 1, Rng2 = 0 });
         _entities.AdvanceEntityFrames(update, _player);
         SwordEnemyCharacter sword =
             _entities.Entities<SwordEnemyCharacter>()[0];
-        Vector2 diagonalTarget = sword.Position + new Vector2(64, 32);
+        // aim inward so a placement on the east edge cannot wrap the target's X byte.
+        Vector2 diagonalTarget = sword.Position + new Vector2(
+            sword.Position.X < _currentRoom.Width / 2 ? 64 : -64,
+            sword.Position.Y < _currentRoom.Height / 2 ? 32 : -32);
         int initialSwordScentCounter = sword.ScentAttractionCounter;
         for (int frame = 0; frame < 16; frame++)
             sword.UpdateFrame(_player.Position, diagonalTarget);
@@ -3828,8 +3831,8 @@ public sealed partial class ValidationRoot
             sword.State != SwordEnemyState.FollowingScentSeed ||
             sword.ScentAttractionCounter != ((initialSwordScentCounter - 16) & 0xff) ||
             (sword.Angle & 0x07) == 0,
-            "The shared sword-enemy handler cardinalized its diagonal scent " +
-            "angle or missed the 16-update refresh.");
+            $"Expected a diagonal scent angle after 16 updates, got {sword.State}, angle {sword.Angle}, " +
+            $"var3d {initialSwordScentCounter} to {sword.ScentAttractionCounter} at {sword.Position}.");
         sword.UpdateFrame(_player.Position);
         FailIf(
             sword.State != SwordEnemyState.Wandering ||

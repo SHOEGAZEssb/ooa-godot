@@ -43,7 +43,7 @@ internal sealed class SeasonsRoomContent(SeasonsWorldData data) : IRoomContent
         OracleRuntimeState memory, long animationTick, byte toggleState)
     {
         using var diagnostics = OracleRoomLoadDiagnostics.Begin("layout", group, room);
-        OracleRoomData loaded = data.LoadRoom(room, memory.ReadField("wRoomStateModifier"),group);
+        OracleRoomData loaded = data.LoadRoom(room, memory.ReadField("wRoomStateModifier"), group, save);
         diagnostics?.Mark("data");
         loaded.ResetAndApplyRoomInitializationChanges(new Dictionary<int, byte>(), animationTick);
         SeasonsRupeeRooms.Shared.ApplyLayout(loaded,save,animationTick);
@@ -62,6 +62,8 @@ internal sealed class SeasonsRoomContent(SeasonsWorldData data) : IRoomContent
     public void ActivateRoom(OracleRoomData room) => data.ActivateRoom(room);
     public void InitializeRoomState(int group, OracleRoomData room, OracleSaveData save, OracleRuntimeState memory)
     {
+        if (group == 0 && room.Id == SeasonsWorldData.NatzuBridgeRoom)
+            memory.SetField("wSwitchState", 0);
         // room previews apply the layout without committing the repair flag.
         if (group == 0 && room.Id == SeasonsMoblinHouse.ExteriorRoom && SeasonsMoblinHouse.RepairDue(save, memory))
             save.SetGlobalFlag(SeasonsGlobalFlag.MoblinHouseRepaired);

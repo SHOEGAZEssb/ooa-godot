@@ -16,7 +16,9 @@ internal sealed partial class NativeRomAssets
         const string upper = "simpleScript_waterfallEmptyingAboveD4", lower = "simpleScript_waterfallEmptyingAtD4";
         ReadSimpleScript("floodgate", "simpleScript_unblockingD3Dam", upper);
         ReadSimpleScript("dragon_waterfall_above", upper, lower);
-        ReadSimpleScript("dragon_waterfall_entrance", lower, "simpleScript_creatingBridgeToNatzu");
+        const string natzu = "simpleScript_creatingBridgeToNatzu";
+        ReadSimpleScript("dragon_waterfall_entrance", lower, natzu);
+        ReadSimpleScript("natzu_bridge", natzu, "rosaHidingScript_firstEncounterIntro");
     }
 
     private void ReadSimpleScript(string name, string label, string next)

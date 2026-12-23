@@ -9,7 +9,7 @@ internal sealed class RosaDate(SeasonsGameplaySession session, SeasonsTalkNpcDat
     IScrollPersistentRoomEntity, IAlwaysUpdateDuringScreenTransitionRoomEntity
 {
     internal const int AnimationOffset = 0x77;
-    private const int MissingRibbon = 4, Follower = 1;
+    private const int MissingRibbon = 4, Follower = 1, RosaPage = 0x29;
     private const int Enabled = 0x40, SubId = 0x42, State = 0x44, Substate = 0x45, JumpDelay = 0x46;
     private const int Direction = 0x48, Angle = 0x49, Height = 0x4e, SpeedZ = 0x54;
     private const int PreviousY = 0x70, PreviousX = 0x71, Animation = 0x72, OnBeach = 0x73;
@@ -76,6 +76,7 @@ internal sealed class RosaDate(SeasonsGameplaySession session, SeasonsTalkNpcDat
         Npc.SetScriptVisible(true);
         Script?.Cancel();
         Script = new RosaDateScriptHost(this, session, data, "rosaScript_goOnDate");
+        SetHighTextIndex(RosaPage);
         _current.SetPackedLayoutWithoutGraphics((byte)_current.GetPackedPosition(Npc.Position), 0);
         Npc.FaceLinkAndAnimateOneUpdate(frame.Player);
         return false;
@@ -231,6 +232,7 @@ internal sealed class RosaDate(SeasonsGameplaySession session, SeasonsTalkNpcDat
                 session.Memory.SetField("wDisabledObjects", 1);
                 player.Face(Vector2I.Down);
                 WriteByte(Substate, 1);
+                SetHighTextIndex(RosaPage);
                 Script = new RosaDateScriptHost(this, session, data, "rosaScript_dateEnded");
                 break;
             case 1:

@@ -195,10 +195,51 @@ internal sealed partial class NativeRomAssets
             table.Append($"{room:x2}\t{season}\t{tileset:x2}\t{layoutGroup}\t{unique}\t{graphics}\t{colorsName}\t{_rom[row + 7]:x2}\t{_rom[row] >> 4:x2}\t{_rom[row + 1]:x2}\troom{layoutGroup:x2}{room:x2}\t{mapping:x2}\t{assignment >> 7}\t{group}\t{dungeon:x2}\t{source}:group{group}Tilesets/tileset${tileset:x2}\t{support}\n");
         }
         Table("world/rooms", table.ToString());
+        // loadTilesetData.s selects a replacement layout group while keeping Natzu graphics.
+        const int keepRooms = 5, layoutOffset = 6;
+        var destroyed = new StringBuilder("# room\tlayout\tsource\n");
+        foreach (byte room in _rom.AsSpan(_symbols["moblinKeepRooms"], keepRooms))
+        {
+            int layout = _rom[_symbols["moblinKeepSeasons"] + layoutOffset];
+            for (int season = 0; season < seasonCount; season++)
+            {
+                int normal = tilesets + (_rom[Pointer(assignments, 0) + room] & 0x7f) * TilesetSize;
+                int row = Pointer(normal + 1, 0) + season * TilesetSize;
+                int after = _symbols["moblinKeepSeasons"] + season * TilesetSize;
+                for (int i = 0; i < TilesetSize; i++)
+                    if (_rom[after + i] != (i == layoutOffset ? layout : _rom[row + i]))
+                        throw new InvalidDataException($"moblinKeepSeasons: unexpected tileset change at ${room:x2} season {season}.");
+            }
+            string name = $"room{layout:x2}{room:x2}";
+            if (layouts.Add(layout * RoomsPerGroup + room)) Add($"world/rooms/{name}.bin", ReadRoom(layout, room));
+            destroyed.Append($"{room:x2}\t{name}\tloadTilesetData.s:moblinKeepRooms\n");
+        }
+        Table("world/destroyed_keep", destroyed.ToString());
+        ReadMoblinHouseBackdrop();
         foreach (int id in new[] { 0x2f, 0x2e, 0x24, 0x25, 0x26, 0x27, 0x28, 0x29, 0x2a })
             Export(index.Headers[$"GFXH_{id:x2}"], id, false);
         Table("world/graphics", commands.ToString());
         foreach (var pair in selected) Add(pair.Key, pair.Value);
+    }
+
+    private void ReadMoblinHouseBackdrop()
+    {
+        const string handler = "roomTileChangesAfterLoad05";
+        const int houseChange = 5, headerOperand = 7, pairBytes = 2, rectangleHeader = 4;
+        int groups = _symbols["applyRoomSpecificTileChangesAfterGfxLoad@tileChangesGroupTable"];
+        int rect = _symbols[handler + "@rect"];
+        int position = Word(rect) - _symbols["w3VramTiles"];
+        int height = _rom[rect + 2], width = _rom[rect + 3];
+        string pairs = Convert.ToHexStringLower(_rom.AsSpan(rect + rectangleHeader, width * height * pairBytes));
+        // loadObjectGfxHeaderToSlot4 takes the header immediately before the first sheet.
+        int header = _rom[_symbols[handler] + headerOperand] + 1;
+        string sprite = SpriteName(default(VisualProperties) with { Graphic = header });
+        var rows = new StringBuilder("# group\troom\tposition\twidth\tpairs\tsprite\tinverted\tsource\n");
+        for (int group = 0; group < WorldGroups; group++)
+        for (int p = Pointer(groups, group); _rom[p] != 0; p += pairBytes)
+            if (_rom[p + 1] == houseChange)
+                rows.Append($"{group}\t{_rom[p]:x2}\t{position:x4}\t{width}\t{pairs}\t{sprite}\t{(_symbols.SpriteInversions[sprite] ? 1 : 0)}\tcode/seasons/roomGfxChanges.s:{handler}\n");
+        Table("world/moblin_house", rows.ToString());
     }
 
     private (byte[] Background, byte[] Sprites) Palette(int id, bool world = true, int? underlay = null)

@@ -24,6 +24,10 @@ public sealed partial class ValidationRoot
             var native = new EnemyHandlerRegistry(rooms.AssetRoot).Handlers.ToArray();
             var preview = new DebugObjectPreview(rooms.AssetRoot);
             foreach (var (id, subId, kind, mode) in new[] {
+                (EnemyId.Leever, 0, EnemyHandlerKind.Leever, 0x10),
+                (EnemyId.Leever, 1, EnemyHandlerKind.Leever, 0x10),
+                (EnemyId.Lynel, 0, EnemyHandlerKind.Lynel, 0x92),
+                (EnemyId.Lynel, 1, EnemyHandlerKind.Lynel, 0x92),
                 (EnemyId.SpikedBeetle, 0, EnemyHandlerKind.SpikedBeetle, 0x97),
                 (EnemyId.SpinyBeetle, 0, EnemyHandlerKind.SpinyBeetle, 0x90),
                 (EnemyId.SpinyBeetle, 1, EnemyHandlerKind.SpinyBeetle, 0x90),
@@ -43,6 +47,7 @@ public sealed partial class ValidationRoot
                 (EnemyId.Peahat, 1, EnemyHandlerKind.Peahat, 0xd5),
                 (EnemyId.ArmMimic, 0, EnemyHandlerKind.ArmMimic, 0xb7),
                 (EnemyId.Moldorm, 0, EnemyHandlerKind.Moldorm, 0xb8),
+                (EnemyId.SandCrab, 0, EnemyHandlerKind.SandCrab, 0x90),
                 (0x4a, 0, EnemyHandlerKind.SwordEnemy, 0xb4), (0x4a, 1, EnemyHandlerKind.SwordEnemy, 0xb4),
                 (0x25, 0, EnemyHandlerKind.GopongaFlower, 0xa3), (0x30, 0, EnemyHandlerKind.Tektite, 0x91),
                 (0x30, 1, EnemyHandlerKind.Tektite, 0x91), (0x3a, 0, EnemyHandlerKind.WaterTektite, 0x90),
@@ -57,7 +62,9 @@ public sealed partial class ValidationRoot
                     preview.GetTexture(entry, false) is null,
                     $"Seasons debug enemy ${id:x2}:${subId:x2} requires its native handler, collision mode and preview.");
             }
-            FailIf(native.Length != 177 || native.Count(entry => entry.Classification == EnemyHandlerClassification.Unimplemented) != 73 ||
+            FailIf(native.Length != 177 || native.Count(entry => entry.Classification == EnemyHandlerClassification.Unimplemented) != 70 ||
+                native.Single(entry => entry.Id == SeasonsEnemyId.KingMoblin) is not { SubId: 0, Handler: EnemyHandlerKind.KingMoblin,
+                    CollisionMode: 0x8e, SupportsOrderedConstruction: true, SupportsCombatSource: true, SupportsStandaloneConstruction: false } ||
                 native.Single(entry => entry.Id == SeasonsEnemyId.Agunima) is not { Handler: EnemyHandlerKind.Agunima, CollisionMode: 0x43, SupportsStandaloneConstruction: false } ||
                 native.Single(entry => entry.Id == SeasonsEnemyId.Gohma) is not { Handler: EnemyHandlerKind.Gohma, CollisionMode: 0xcb, SupportsStandaloneConstruction: false } ||
                 native.Where(entry => entry.Id == 0x0f).Any(entry => entry.SubId is not (1 or 3) ||

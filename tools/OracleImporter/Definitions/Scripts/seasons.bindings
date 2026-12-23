@@ -5,6 +5,7 @@ on askforsecret host=NativeYield handler=askforsecret~@hex1
 on asm15,cplinkx,setangleandanimation,setzspeed host=Native handler=@instruction
 on checkcfc0bit handler=cfc0bit@bit
 on checkcollidedwithlink_ignorez host=GateContinue handler=TouchIgnoringHeight
+on checknotcollidedwithlink_ignorez host=Gate handler=ClearIgnoringHeight
 on checkcollidedwithlink_onground host=GateContinue handler=TouchGround
 on checkheartdisplayupdated host=GateContinue handler=HeartDisplayUpdated
 on checkmemoryeq,checkobjectbyteeq,jumpifmemoryeq,jumpifobjectbyteeq,writememory handler=@first
@@ -25,6 +26,15 @@ on shakescreen host=NativeYield handler=ShakeScreen@dec1
 on showtextlowindex group=Text
 on showtextnonexitable,showtextnonexitablelowindex host=NativeYield handler=@locked
 on spawninteraction,spawnitem,xorcfc0bit host=NativeYield
+
+table cutscenes/jewel_bridge
+use scripts:jewelHelperScript_createBridgeToXJewelMoldorm
+
+table cutscenes/jewel_moldorm
+on asm15 handler=@call
+on settilehere host=Default
+use scripts:jewelHelperScript_XjewelMoldorm
+use scripts2:jewelHelperScript_jewelMoldorm_body as=jewelHelperScript_XjewelMoldorm
 
 table cutscenes/disappearing_chest
 use dungeonScripts:snakesRemainsScript_timerForChestDisappearing
@@ -167,6 +177,8 @@ use scripts:bathingSubrosianScript_2 node=1037
 use scripts:bathingSubrosianScript_stub node=1035
 use scripts:bathingSubrosianScript_text1 node=1033
 use scripts:bathingSubrosianScript_text3 node=1040
+use scripts:biggoronScript
+use scripts2:biggoronScript_giveBiggoronSword as=biggoronScript
 use scripts:blainoFightDoneScript node=3283
   at 18 group=Count4
   at 19 node=3306
@@ -312,6 +324,9 @@ use scripts:goronScript_text3_finishedGame as=goronScript_text3_biggoronSick nod
 use scripts:goronScript_text4_biggoronHealed node=2240
 use scripts:goronScript_text4_biggoronSick node=2239
 use scripts:goronScript_text5 node=2241
+use scripts:goronScript_upgradeRingBox node=2242
+  at 14 handler=wTextNumberSubstitution
+use scripts:goronScript_giveSubrosianSecret
 use scripts:ingoScript_tradingVase node=3100
   at 30 group=Count11
 use scripts:ingoScript_yahoo as=ingoScript_tradingVase node=3164
@@ -401,6 +416,8 @@ use scripts:mittensOwnerScript node=1161
   at 21 handler=signal-mittens
 use scripts:mittensScript node=1160
 use scripts:moblinKeepSceneScript_linkSeenOnRightSide
+use scripts:moblinKeepSceneScript_settingUpFight
+use scripts:moblinKeepSceneScript_postKeepDestruction
 use scripts:mrsRuulScript node=946
 use scripts:mrWriteScript node=970
   at 3 handler=@operands
@@ -479,10 +496,14 @@ use scripts:script729c as=script710b node=4800
 use scripts:script73ab
 use scripts:script73b5
 use scripts:script73bf
+use scripts:script73cd
 use scripts2:kingMoblin_trapLinkInBombedHouse
 use scripts:script73d8 node=4945
 use scripts:script73f3
 use scripts:script73f6
+use scripts:script7421
+use scripts:script7430 as=script7421
+use scripts:script743c as=script7421
 use scripts:script7443 node=5001
 use scripts:script7456 node=5009
 use scripts:script7469 node=5017
