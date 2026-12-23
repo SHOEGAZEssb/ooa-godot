@@ -56,7 +56,8 @@ internal partial class BoomerangMoblinCharacter : EnemyCharacter
         Record = record;
         InitializeEnemy(
             position,
-            EnemyCharacterConfiguration.FromImported(record));
+            EnemyCharacterConfiguration.FromImported(record), deferNativeHealth: true);
+        Visible = false;
         _random = random;
         _movement = new EnemyTerrainMovement(this, room);
         ConfigureSwordKnockback(
@@ -95,8 +96,9 @@ internal partial class BoomerangMoblinCharacter : EnemyCharacter
             // state 0 initializes SPEED_80 and chooses the first route on the
             // enemy's first object update, not while the room is parsed.
             _initialized = true;
-            _random.Next(); // enemyStandardUpdate's state-zero var3d draw precedes route selection.
+            ConsumeNativeStandardInit(_random); // shared properties and var3d precede route selection.
             ChooseDirection();
+            Visible = true;
             return -1;
         }
         if (scentSeedTarget is { } scentPosition)

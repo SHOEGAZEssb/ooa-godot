@@ -83,7 +83,7 @@ internal partial class ArrowMoblinCharacter : EnemyCharacter, ISwitchHookEnemy, 
 
         InitializeEnemy(
             position,
-            EnemyCharacterConfiguration.FromImported(record));
+            EnemyCharacterConfiguration.FromImported(record), deferNativeHealth: true);
         Visible = false;
         RestartAnimation(0);
         ConfigureSwordKnockback(
@@ -156,7 +156,7 @@ internal partial class ArrowMoblinCharacter : EnemyCharacter, ISwitchHookEnemy, 
             case ArrowMoblinState.Uninitialized:
                 // bank0.s:enemyStandardUpdate initializes Enemy.var3d before
                 // dispatching state 0, including enemies that ignore scent.
-                _scentAttraction.Initialize(_random.Next().Value);
+                _scentAttraction.Initialize(ConsumeNativeStandardInit(_random).Value);
                 if (previouslyDefeated)
                 {
                     Finish();

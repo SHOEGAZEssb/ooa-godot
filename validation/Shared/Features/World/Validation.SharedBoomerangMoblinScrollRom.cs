@@ -22,7 +22,8 @@ public sealed partial class ValidationRoot
                 var moblins = world.EnemySlots.OccupiedSlots()
                     .Where(pair => pair.Entity.Node is BoomerangMoblinCharacter).ToArray();
                 FailIf(rooms.CurrentRoom.Id != destination || moblins.Length != (ages ? 2 : 3) ||
-                    moblins.Any(pair => !((BoomerangMoblinCharacter)pair.Entity.Node).InitializationPending),
+                    moblins.Any(pair => pair.Entity.Node is BoomerangMoblinCharacter actor &&
+                        (!actor.InitializationPending || actor.Visible || actor.Health!=0 || actor.NativeStandardRandom is not null)),
                     $"{game}: imported incoming Moblins must still be pending before the initial scroll visit.");
 
                 var native = SharedNativeEnemyReference(rooms, player, EnemyId.BoomerangMoblin);
@@ -48,6 +49,7 @@ public sealed partial class ValidationRoot
                         var moblin = (BoomerangMoblinCharacter)actor.Node;
                         int address = 0xd080 + 0x100 * slot;
                         FailIf(moblin.InitializationPending || !moblin.Visible ||
+                            moblin.Health!=native[address+0x29] || moblin.NativeStandardRandom!=native[address+0x3d] ||
                             (int)moblin.State != native[address + 4] ||
                             SomariaPrivate<int>(moblin, "_counter") != native[address + 6] ||
                             SomariaPrivate<int>(moblin, "_angle") != native[address + 9] ||

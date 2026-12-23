@@ -73,7 +73,8 @@ public sealed partial class ValidationRoot
                     $"{game}: native archer ${id:x2}:${sub:x2} preview lost its own pack or consumed RNG.");
                 FailIf(!entities.TrySpawnDebugEnemy(id,sub,new(80,72),out string error),error);
                 var actor=entities.Entities<ArrowMoblinCharacter>().Single(); actor.Position=new(80.25f,72.5f);
-                FailIf(actor.Visible || !actor.InitializationPending || entities.Random.Calls!=seed.Calls,
+                FailIf(actor.Visible || actor.Health!=0 || actor.NativeStandardRandom is not null ||
+                    !actor.InitializationPending || entities.Random.Calls!=seed.Calls,
                     $"{game}: archer construction ran state zero.");
                 var native=SharedNativeEnemyReference(rooms,player,id);
                 native.SetResidentObjectGraphics(3,game==OracleGame.Ages ? 0x8e : 0x73);
@@ -95,7 +96,8 @@ public sealed partial class ValidationRoot
                         rng.Calls!=seed.Calls+native.RandomCalls || sounds.RequestsFor(SoundId.SndThrow)!=0,
                         context+": native parent state/route/XY/health/visibility/RNG or absent throw cue differs.");
                     if (updates==1)
-                        FailIf(actor.Record.RadiusY!=native[0xd0a6] || actor.Record.RadiusX!=native[0xd0a7] ||
+                        FailIf(actor.NativeStandardRandom!=native[0xd0bd] ||
+                            actor.Record.RadiusY!=native[0xd0a6] || actor.Record.RadiusX!=native[0xd0a7] ||
                             actor.Record.RawDamage!=native[0xd0a8] || actor.Record.Palette!=(native[0xd09b]&7),
                             context+": native variant properties differ.");
                     Parts(native,context);
