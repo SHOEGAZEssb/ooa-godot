@@ -2852,9 +2852,7 @@ public sealed partial class RoomEntityManager : IDisposable
 			// river Zora consumes animParameter before ecom_spawnProjectile;
 			// a full PART pool drops this request without retrying it.
 			if (spawn is ZoraFireSpawn or SeaPowderSpawn && PartSlots.FindFree() < 0) continue;
-			// INTERAC $6b:$0f advances to state1 before attempting PART$05;
-			// getFreePartSlot failure leaves it waiting without a retry.
-			if (spawn is DungeonSwitchSpawn or RespawnableBushSpawn && PartSlots.FindFree() < 0) continue;
+			if (spawn is RespawnableBushSpawn && PartSlots.FindFree() < 0) continue;
 			if (spawn is SpikedBallSpawn ball && PartSlots.FindFree() < 0)
 			{
 				// ecom_spawnProjectile checks failure for the head. The
@@ -2930,7 +2928,7 @@ public sealed partial class RoomEntityManager : IDisposable
 		// ecom_spawnProjectile / createFlamePart: getFreePartSlot failure
 		// creates nothing. Check at commit too: post-object collisions can
 		// queue several burn requests while only one physical slot is free.
-		var entity = spawn is OctorokRockSpawn or MoblinBoomerangSpawn or PartSlotSpawn or BurningEnemySpawn or
+		var entity = spawn is DungeonSwitchSpawn or OctorokRockSpawn or MoblinBoomerangSpawn or PartSlotSpawn or BurningEnemySpawn or
 			EnemyArrowSpawn or StalfosBoneSpawn or CuccoAttackerSpawn or MoonlitGrottoOrbSpawn or
 			SubterrorDirtSpawn or LightableTorchSpawn or ShootingGalleryBallSpawn or ItemDropSpawn or MapleDroppedItemSpawn or
 			HeadThwompProjectileSpawn or HeadThwompBoulderSpawn or BossShadowSpawn or BossDeathExplosionSpawn or PumpkinHeadProjectileSpawn

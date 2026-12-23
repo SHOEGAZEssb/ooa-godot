@@ -104,7 +104,7 @@ internal sealed class DungeonMechanicDatabase : DungeonPuzzleDatabase
                 row.Boolean01(8));
             if (record.Id is not (PartId.RespawnableBush or InteractionId.Splash or InteractionId.Puff or InteractionId.SnowDebris or InteractionId.DungeonStuff or InteractionId.PushBlockTrigger or InteractionId.DoorController or InteractionId.DungeonScript or AgesInteractionId.DungeonEvents or AgesInteractionId.ExtendableBridge or AgesInteractionId.TriggerTranslator or AgesInteractionId.SmogBoss or AgesInteractionId.Miscellaneous1 or InteractionId.CreateObjectAtEachTileIndex or AgesInteractionId.Miscellaneous2) ||
                 record.Id == PartId.RespawnableBush && record.SubId is not (0x04 or 0x06) ||
-                record.Id == AgesInteractionId.Miscellaneous1 && record.SubId != 0x0f ||
+                record.Id == AgesInteractionId.Miscellaneous1 && record.SubId != OverworldSwitchBridge.Nuun ||
                 record.Id == AgesInteractionId.Miscellaneous2 && (record.SubId is not (0x0c or 0x0d or 0x0e or 0x12 or 0x15 or 0x16) ||
                     record.SubId is 0x0c or 0x0d or 0x12 && record.Parameter == 0) ||
                 record.Id == InteractionId.Splash && record.SubId > 0x07 ||

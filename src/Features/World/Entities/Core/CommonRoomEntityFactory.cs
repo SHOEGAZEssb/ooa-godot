@@ -242,6 +242,19 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
     private static DungeonMechanicDatabaseRecord StreamMechanic(NativeObjectInstruction source,OracleRoomData room,int position) =>
         new(room.Group,room.Id,source.Address,source.Id,source.SubId,position,source.X,TriggerPredicate.None,true);
 
+    internal OverworldSwitchBridge CreateSwitchBridge(DungeonMechanicDatabaseRecord placement, OracleRoomData room)
+    {
+        string program = placement.SubId switch
+        {
+            OverworldSwitchBridge.Nuun => "nuun_bridge_commands",
+            OverworldSwitchBridge.Natzu => "natzu_bridge_commands",
+            _ => throw new NotSupportedException($"INTERAC $6b:${placement.SubId:x2} has no bridge script.")
+        };
+        return new(placement, owner.SaveData ?? throw new InvalidOperationException("Switch bridge requires live save state."),
+            owner.RuntimeState, new SimpleScriptRunner(room, program, owner.AnimationTick, owner.OnRoomTileChanged,
+                owner.OnSoundRequested, (position, tile) => RequireActiveRoom(room).TrySetTile(position, tile)));
+    }
+
     internal DungeonSwitchRoomEntity CreateDungeonSwitch(DungeonMechanicDatabaseRecord record,OracleRoomData room)=>
         new(record,room,DungeonSwitchDatabase.For(AssetRoot),owner.RuntimeState,owner.AnimationTick,
             owner.OnRoomTileChanged,owner.OnSoundRequested,(position,tile)=>SetPuzzleTile(room,position,tile),owner.SaveData);

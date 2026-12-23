@@ -107,6 +107,17 @@ internal sealed partial class NativeRomAssets
         byte[] hallway = _files["seasons/world/rooms/room0564.bin"];
         for (int i = 0; i < hallway.Length; i++)
             if (hallway[i] == _rom[p + 1]) Tile(4, 0x64, 4, 0x64, solved, i, _rom[p], 1);
+        // tileReplacement_group0Map56 returns before either branch for Dimitri.
+        const int natzu = 0x56;
+        label = prefix + "0Map56";
+        p = _symbols[label];
+        if (_rom[p + 8] != 0x0c || _rom[p + 14] != 0x40 ||
+            _rom[p + 22] != 0x22 || _rom[p + 27] != 0x22)
+            throw new System.IO.InvalidDataException($"{label}: expected Dimitri gate and two water pairs.");
+        foreach (int row in new[] { 20, 25 })
+        for (int x = 0; x < 2; x++)
+            Tile(0, natzu, 0, natzu, _rom[p + 14], _rom[p + row] + x, _rom[p + 18], 0);
+        Tile(0, natzu, 0, natzu, _rom[p + 14], _rom[p + 33], _rom[p + 31], 1);
         Table("world/room_flag_tiles", rows.ToString());
         rows.Clear().Append("# position\tangle\thalf-steps\n");
         foreach (int offset in new[] { 36, 44 })

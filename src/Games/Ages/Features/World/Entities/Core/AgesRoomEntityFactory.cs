@@ -1649,17 +1649,8 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
         // pool before constructors can write tiles or create linked state.
         if (record.Id is InteractionId.DoorController or AgesInteractionId.TriggerTranslator or InteractionId.CreateObjectAtEachTileIndex && !owner.InteractionSlotAvailable)
             return null;
-        if (record.Id == AgesInteractionId.Miscellaneous1 && record.SubId == 0x0f && !owner.InteractionSlotAvailable)
-            return null;
-        if (record.Id == AgesInteractionId.Miscellaneous1 && record.SubId == 0x0f)
-            return new NuunBridgeRoomEntity(record, room,
-                _saveData ?? throw new InvalidOperationException("INTERAC $6b:$0f requires live save state."),
-                _runtimeState, _animationTick, owner.OnRoomTileChanged, owner.OnSoundRequested,
-                (position,tile) => {
-                    if (rooms is null || !ReferenceEquals(rooms.CurrentRoom,room))
-                        throw new InvalidOperationException("INTERAC$6b:$0f setTile requires its active room session.");
-                    return rooms.TrySetTile(position,tile);
-                });
+        if (record.Id == AgesInteractionId.Miscellaneous1 && record.SubId == OverworldSwitchBridge.Nuun)
+            return owner.InteractionSlotAvailable ? _common.CreateSwitchBridge(record, room) : null;
         if (record.Id == AgesInteractionId.Miscellaneous2 && record.SubId == 0x12)
         {
             if (!owner.InteractionSlotAvailable) return null;

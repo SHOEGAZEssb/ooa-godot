@@ -505,6 +505,10 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
                 or SeasonsStaticTreasureRoomEntity.GashaSeed
                 or SeasonsStaticTreasureRoomEntity.BananaTree } =>
             static (factory, row, room) => new SeasonsStaticTreasureRoomEntity(row, room, factory.Session.Entities),
+        { Opcode: 2, Id: SeasonsInteractionId.Miscellaneous1, SubId: OverworldSwitchBridge.Natzu } =>
+            static (factory, row, room) => factory._common.CreateSwitchBridge(
+                new(room.Group, room.Id, row.Address, row.Id, row.SubId, room.GetPackedPosition(new(row.X, row.Y)),
+                    OverworldSwitchBridge.SwitchMask, TriggerPredicate.None, true), room),
         { Id: SeasonsInteractionId.Miscellaneous1, SubId: SeasonsHoronPortalBridge.SubId } =>
             static (factory, _, room) => new SeasonsHoronPortalBridge(factory.Session, room),
         { Id: SeasonsInteractionId.Miscellaneous1, SubId: SeasonsRemovableObject.SubId } =>

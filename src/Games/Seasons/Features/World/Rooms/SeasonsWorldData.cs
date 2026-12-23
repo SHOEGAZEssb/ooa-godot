@@ -149,8 +149,13 @@ internal sealed class SeasonsWorldData
         return _caravanGraphics;
     }
 
+    internal const int NatzuBridgeRoom = 0x56;
+
     internal void ApplyScenery(OracleRoomData room, OracleSaveData save, long tick)
     {
+        // tileReplacement_group0Map56 leaves the river layout intact, even with flag $40.
+        if (room.Group == 0 && room.Id == NatzuBridgeRoom &&
+            save.ReadField("wAnimalCompanion") == SpecialObjectId.Dimitri) return;
         // a different room can own the flag for a water level or a linked entrance.
         foreach (var tile in _roomFlagTiles[(room.Group, room.Id)])
         {

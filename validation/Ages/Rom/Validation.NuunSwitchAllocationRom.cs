@@ -16,7 +16,7 @@ public partial class ValidationRoot
             FailIf(_runtimeState.ReadWramByte(AgesGameContent.SwitchStateAddress) != 0,
                 "Native room initialization must clear wSwitchState before actor allocation.");
             _player.WarpTo(new Vector2(24.25f,104.5f)); _player.Face(Vector2I.Right);
-            var bridge = _entities.Entities<NuunBridgeRoomEntity>().Single();
+            var bridge = _entities.EntityAdapters<OverworldSwitchBridge>().Single();
             var seed = _random.CaptureState();
             var rom = new SomariaRom(_saveData,seed,_currentRoom,1,24,104) { HostilePartsEnabled = true };
             rom.Word(0xd00a,104*256+128); rom.Word(0xd00c,24*256+64);
@@ -42,8 +42,9 @@ public partial class ValidationRoot
                     rom.AdvanceTileGraphics();
                     FailIf(_entities.Entities<DungeonSwitchRoomEntity>().Count != 0 ||
                         Enumerable.Range(0,16).Any(index => rom[0xd0c0+index*0x100] != 0 && rom[0xd0c1+index*0x100] == 5) ||
-                        bridge.Finished != (rom[0xd240] == 0) || !bridge.Finished &&
-                        (SomariaPrivate<int>(bridge,"_state") != rom[0xd244] || SomariaPrivate<int>(bridge,"_counter") != rom[0xd246]) ||
+                        _runtimeState.ReadWramByte(0xcc02) != rom[0xcc02] || _runtimeState.ReadWramByte(0xcc8a) != rom[0xcc8a] ||
+                        _runtimeState.ReadWramByte(0xcc91) != rom[0xcc91] || bridge.Finished != (rom[0xd240] == 0) || !bridge.Finished &&
+                        (_runtimeState.ReadWramByte(0xd244) != rom[0xd244] || _runtimeState.ReadWramByte(0xd246) != rom[0xd246]) ||
                         _saveData.GetRoomFlags(0,0x54) != rom[0xc754] || !sounds.Requests.SequenceEqual(rom.Sounds),
                         $"Nuun full-pool/queue update{update}: allocation, script yields, flag$40 or sound order differs.");
                     FailIf(RandomDiffers(seed, rom[0xff94], rom[0xff95], rom.RandomCalls),
@@ -64,7 +65,7 @@ public partial class ValidationRoot
                 }
             }
             _dialogue.Close(); rom[0xcba0] = 0; Step(3);
-            FailIf(SomariaPrivate<int>(bridge,"_state") != 1,
+            FailIf(_runtimeState.ReadWramByte(0xd244) != 1,
                 "Freeing PART slots must not retry the failed state0 switch allocation.");
             // declare the shared signal independently of the unavailable switch.
             _runtimeState.SetWramByte(AgesGameContent.SwitchStateAddress,1); rom[0xcdd3] = 1;
@@ -77,11 +78,11 @@ public partial class ValidationRoot
                 rom.SetTile(0x11,tile);
             }
             Step();
-            FailIf(SomariaPrivate<int>(bridge,"_counter") != 40 || _currentRoom.GetMetatile(Point(0x68)) != untouched ||
+            FailIf(_runtimeState.ReadWramByte(0xd246) != 40 || _currentRoom.GetMetatile(Point(0x68)) != untouched ||
                 !_saveData.HasRoomFlag(0,0x54,OracleSaveData.RoomFlag40),
                 "Rejected ss_settile must still install wait40 and preserve flag$40 without retrying the tile command.");
             for (int wait = 0; !bridge.Finished && wait < 176; wait++) Step();
-            FailIf(!bridge.Finished || bridge.DisablesMovement || _currentRoom.GetMetatile(Point(0x68)) != untouched ||
+            FailIf(!bridge.Finished || _runtimeState.ReadField("wDisabledObjects") != 0 || _currentRoom.GetMetatile(Point(0x68)) != untouched ||
                 sounds.Requests.Count(cue => cue == SoundId.SndDoorClose) != 3 ||
                 sounds.Requests.Count(cue => cue == SoundId.SndSolvePuzzle) != 1,
                 "Full-queue Nuun script must finish the bridge once while retaining its rejected switch tile.");
