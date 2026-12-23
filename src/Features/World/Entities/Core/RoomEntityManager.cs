@@ -946,13 +946,18 @@ public sealed partial class RoomEntityManager : IDisposable
 		if (!_screenTransitionActive) return;
 		foreach (var entity in _outgoingEntities)
 		{
-			if (PersistsAcrossScroll(entity) || entity.PresentationNode is not TransitionOffsetNode2D { Visible: true } node ||
-				NativeDrawOrder(entity) is not int order) continue;
-			int address = ((0xd0 + (order & 0x0f)) << 8) | ((order >> 4) switch
-			{
-				0 => 0x00, 1 => 0x80, 2 => 0xc0, 3 => 0x40,
-				_ => throw new InvalidOperationException("Unknown native draw pool.")
-			});
+			if (PersistsAcrossScroll(entity) || entity.PresentationNode is not TransitionOffsetNode2D { Visible: true } node) continue;
+			int address;
+			// The special-object draw queue runs after ordinary objects but
+			// uses the very same native scroll clipping routine.
+			if (ReferenceEquals(entity, _specialObjectOwner)) address = 0xd100;
+			else if (NativeDrawOrder(entity) is int order)
+				address = ((0xd0 + (order & 0x0f)) << 8) | ((order >> 4) switch
+				{
+					0 => 0x00, 1 => 0x80, 2 => 0xc0, 3 => 0x40,
+					_ => throw new InvalidOperationException("Unknown native draw pool.")
+				});
+			else continue;
 			int enabled = _runtimeState.ReadWramByte(address);
 			if (NativeObjectEnabledState.IsRetained(enabled)) continue;
 			var screen = WorldToScreen(new Vector2(OracleObjectPosition.HighByte(node.Position.X),

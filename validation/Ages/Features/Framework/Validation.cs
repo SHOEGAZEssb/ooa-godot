@@ -988,6 +988,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateRoomInitializationPreambleRom, requiresRom: true);
         RunIsolatedValidation(ValidateRoomRootAdmissionRom, requiresRom: true);
         RunIsolatedValidation(ValidateSharedMapleAdmissionRom, requiresRom: true);
+        RunIsolatedValidation(ValidateSharedMapleEntryPublicationRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedWalkingAnimationRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateScriptedFallRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedLinkAnimationRom, requiresRom: true, usesAgesFixture: false);

@@ -178,11 +178,32 @@ public partial class MapleEncounter : TransitionOffsetNode2D
         {
             var memory = _owner.RuntimeState;
             CompanionRuntimeState.UpdatePosition(memory, SpecialObjectId.Maple, _precisePosition);
-            memory.SpecialObjectSlotState = (byte)Stage;
-            memory.SetWramByte(0xd10e, unchecked((byte)_zFixed));
-            memory.SetWramByte(0xd10f, unchecked((byte)(_zFixed >> 8)));
+            PublishNativeBody(memory);
         }
         QueueRedraw();
+    }
+
+    // The managed encounter owns these values. Publish the live special-object
+    // fields together with position so dispatch, retained slots and diagnostics
+    // observe the same state as the original $d1 page.
+    private void PublishNativeBody(OracleRuntimeState memory)
+    {
+        memory.SpecialObjectSlotState = (byte)Stage;
+        memory.SetWramByte(0xd10e, unchecked((byte)_zFixed));
+        memory.SetWramByte(0xd10f, unchecked((byte)(_zFixed >> 8)));
+        memory.SetWramByte(0xd103, (byte)_dropPattern);
+        memory.SetWramByte(0xd109, (byte)_angle);
+        memory.SetWramByte(0xd110, (byte)_speedRaw);
+        memory.SetWramByte(0xd11a, (byte)(Visible ? 0xc0 : 0x40));
+        memory.SetWramByte(0xd120, (byte)_animation.RemainingUpdates);
+        memory.SetWramByte(0xd121, (byte)_animation.CurrentParameter);
+        if (Stage is MapleEncounterStage.EntryDelay or MapleEncounterStage.Flying)
+        {
+            memory.SetWramByte(0xd106, (byte)_pathCounter);
+            memory.SetWramByte(0xd107, (byte)(Stage == MapleEncounterStage.Flying && _mainFlight ? _counter : 0));
+        }
+        if (Stage is MapleEncounterStage.Recoiling or MapleEncounterStage.GroundWait)
+            memory.SetWramByte(0xd106, 0); // mapleCollideWithLink clears the path timer.
     }
 
     public override void _Draw()

@@ -291,6 +291,7 @@ internal sealed class BraceletRom
     }
     internal void CheckTileWarps() => _rom.Call(_game == OracleGame.Ages ? 0x60e9 : 0x5f84, bank: 1);
     internal void LoadNativeRoomCollisions() => _rom.Call(_game == OracleGame.Ages ? 0x157b : 0x1569, bank: 0);
+    internal void AdvanceMaple() => _rom.Call(_game == OracleGame.Ages ? 0x636c : 0x62e4, bank: 5, objectPage: 0xd1);
     internal void AdvanceParts() => _rom.Call(_game == OracleGame.Ages ? 0x5e58 : 0x61dc,
         bank:_game == OracleGame.Ages ? 0x11 : 0x10);
     internal void GeneratePlacementBuffer() => _rom.Call(_game == OracleGame.Ages ? 0x7823 : 0x602b,
