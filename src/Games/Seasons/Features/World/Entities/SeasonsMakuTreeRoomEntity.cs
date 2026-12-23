@@ -83,7 +83,7 @@ internal sealed class SeasonsMakuTreeRoomEntity : NativeNpcRoomEntity, IAlwaysUp
         }
         byte[] puffs=_data.NativeTable("maku-gate-puffs");
         for(int i=first?0:8;i<(first?8:16);i+=2)
-            if(_session.Entities.TryCreateInteraction(new KillEnemyPuffSpawn(new(puffs[i+1],puffs[i]))) is null)break;
+            if(!_session.Entities.TryCreatePuzzlePuff(new(puffs[i+1],puffs[i])))break;
         _session.Sound.PlaySound(SoundId.SndKillEnemy);
         _session.Entities.BeginScreenShake(6);
         _session.Sound.PlaySound(SoundId.SndDoorClose);

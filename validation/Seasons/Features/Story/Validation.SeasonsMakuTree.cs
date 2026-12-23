@@ -177,6 +177,24 @@ public sealed partial class ValidationRoot
                     System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.GetValue(session.RoomView)!;
                 for(int i=0;i<30&&gate.ReadByte(0x46)!=60;i++)Step(1);
                 FailIf(gate.ReadByte(0x46)!=60,"Gate must arm its first source wait at exactly 60 updates.");
+                void CheckGatePuffs(int burst)
+                {
+                    var nativePuffs=new LinkCollisionRom(bankedStack:true,game:OracleGame.Seasons);
+                    nativePuffs.Call(0x561f,bank:8,accumulator:burst);
+                    var nativePositions=Enumerable.Range(0,16).Select(page=>0xd040+page*256)
+                        .Where(address=>nativePuffs[address]!=0).Select(address=>
+                        {
+                            FailIf(nativePuffs[address+1]!=InteractionId.Puff,"Gate must allocate INTERAC_PUFF $05.");
+                            return new Vector2(nativePuffs[address+0xd],nativePuffs[address+0xb]);
+                        }).ToArray();
+                    var livePuffs=session.Entities.Entities<StationaryDebrisEffect>()
+                        .Where(effect=>!effect.Finished && effect.InteractionId==InteractionId.Puff)
+                        .Select(effect=>effect.Position).ToArray();
+                    FailIf(nativePositions.Length!=4 || !livePuffs.SequenceEqual(nativePositions),
+                        $"Gate burst {burst} must allocate all four native puzzle-puff positions in order.");
+                    FailIf(session.Entities.Entities<KillEnemyPuffEffect>().Any(effect=>!effect.Finished),
+                        "Gate must not allocate the longer kill-enemy effect.");
+                }
                 Step(59);
                 FailIf(gate.ReadByte(0x44)!=1 || gate.ReadByte(0x46)!=1,"Gate must remain closed through source wait update59.");
                 Step(1);
@@ -185,6 +203,7 @@ public sealed partial class ValidationRoot
                 Step(1);
                 FailIf(gate.ReadByte(0x45)!=1 || gate.ReadByte(0x46)!=30 || session.Room.GetPackedStorageMetatile(0x24)==0xa9,
                     "Gate state2 must install interleaved graphics, preserve closed collision/layout and arm 30 native updates.");
+                CheckGatePuffs(0);
                 FailIf(shake==Vector2.Zero || BackgroundOffset()!=-shake || session.RoomCamera.Offset!=Vector2.Zero,
                     "Gate's native SCX/SCY shake must reach Seasons' background without moving the world camera or sprites.");
                 Step(5);
@@ -196,6 +215,7 @@ public sealed partial class ValidationRoot
                 Step(1);
                 FailIf(gate.ReadByte(0x44)!=1 || session.Save.HasRoomFlag(0,0xd9,0x80),
                     "Gate update30 must install final tiles and return to script state1 before flag$80.");
+                CheckGatePuffs(4);
                 Step(80);
                 FailIf(!session.Save.HasRoomFlag(0,0xd9,0x80) || session.DisabledObjects!=0 || session.Inventory.SwordLevel!=1 ||
                     session.Room.GetPackedStorageMetatile(0x14)!=0xbf || session.Room.GetPackedStorageMetatile(0x15)!=0xbf ||
