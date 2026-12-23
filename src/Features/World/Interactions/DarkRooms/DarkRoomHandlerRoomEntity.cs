@@ -6,25 +6,28 @@ namespace Oracles;
 /// address order; state 1 reacts only when its shared lit count changes.
 /// </summary>
 internal sealed partial class DarkRoomHandlerRoomEntity : Node2D,
-    IRoomEntity, IFixedRoomEntity
+    IRoomEntity, IFixedRoomEntity, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
 {
     public NativeObjectPool NativePool => NativeObjectPool.Part;
     private readonly DarkRoomDatabaseRecord _record;
     private readonly OracleRoomData _room;
     private readonly LightableTorchDatabase _data;
     private readonly DarkRoomState _state;
+    private readonly RoomEntityManager _entities;
     private bool _initialized;
     private int _lastLitCount;
 
     public Node2D Node => this;
     internal bool Initialized => _initialized;
+    public bool UpdatesDuringDialogue => !_initialized;
+    public bool UpdatesDuringRoomEntityFreeze => !_initialized;
     internal DarkRoomState State => _state;
 
     internal DarkRoomHandlerRoomEntity(
         DarkRoomDatabaseRecord record,
         OracleRoomData room,
         LightableTorchDatabase data,
-        DarkRoomState state)
+        DarkRoomState state, RoomEntityManager entities)
     {
         if (record is not
             { Kind: DarkRoomDatabaseObjectKind.Handler, Id: PartId.DarkRoomHandler, SubId: 0 or 1 })
@@ -36,6 +39,7 @@ internal sealed partial class DarkRoomHandlerRoomEntity : Node2D,
         _room = room;
         _data = data;
         _state = state;
+        _entities = entities;
     }
 
     public void SetTransitionDrawOffset(Vector2 offset) { }
@@ -47,6 +51,11 @@ internal sealed partial class DarkRoomHandlerRoomEntity : Node2D,
             _state.AdvanceFade();
             return;
         }
+        // partCode08 waits for the palette thread and normal scrolling mode
+        // before scanning the layout or reacting to the lit count.
+        if (_entities.DoorPaletteFadeActive || _entities.RuntimeState.ReadField("wPaletteThread_mode") != 0 ||
+            (_entities.RuntimeState.ReadField("wScrollMode") & 1) == 0)
+            return;
         if (!_initialized)
         {
             InitializeTorches(spawns);

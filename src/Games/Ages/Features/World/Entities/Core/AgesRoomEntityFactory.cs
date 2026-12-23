@@ -370,7 +370,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                             record, Resources.DarkRooms, darkRoomState, _saveData),
                     DarkRoomDatabaseObjectKind.Handler =>
                         new DarkRoomHandlerRoomEntity(
-                            record, room, torches, darkRoomState),
+                            record, room, torches, darkRoomState, owner),
                     _ => throw new InvalidOperationException(
                         $"Unsupported dark-room object kind in {record.Source}.")
                 }]);

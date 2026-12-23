@@ -722,7 +722,7 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
         if (source is { Id: PartId.DarkRoomHandler, SubId: 0 or 1 } && _torches is DarkRoomState dark)
             return new DarkRoomHandlerRoomEntity(new(source.Group, source.Room, source.Order,
                 DarkRoomDatabaseObjectKind.Handler, source.Id, source.SubId, -1, -1, source.PackedPosition, 0, "-", source.Source),
-                room, LightableTorchDatabase.For(AssetRoot), dark);
+                room, LightableTorchDatabase.For(AssetRoot), dark, owner);
         return _common.TryCreatePlacedPart(source,room)??
             throw new NotSupportedException($"{source.Source}: Seasons PART${source.Id:x2}:${source.SubId:x2} has no native construction binding.");
     }

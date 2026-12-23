@@ -190,7 +190,7 @@ public sealed partial class ValidationRoot
             var record = data.GetRoomRecords(5,0xed).Single(row => row.Kind == DarkRoomDatabaseObjectKind.Handler);
             var torches = LightableTorchDatabase.For(AgesGameContent.AssetRoot);
             var fade = new DarkRoomState(_currentRoom,torches);
-            _entities.AddEntity(new DarkRoomHandlerRoomEntity(record,_currentRoom,torches,fade));
+            _entities.AddEntity(new DarkRoomHandlerRoomEntity(record,_currentRoom,torches,fade,_entities));
             // declared room-local palette owner: original brightenRoom($00)
             // starts from parameter$f0, at speed$01. PART$08 and INTERAC$1e
             // share its admission signal. Full torch initialization has its

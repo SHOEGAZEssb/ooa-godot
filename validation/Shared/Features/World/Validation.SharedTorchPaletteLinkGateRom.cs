@@ -2,6 +2,76 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void ValidateSharedDarkRoomPartAdmissionRom()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, (root, batched) =>
+            {
+                bool ages = game == OracleGame.Ages;
+                int group = ages ? 5 : 4, roomId = ages ? 0xa8 : 0x39;
+                if (ages) root.LoadDebugRoom(group, roomId);
+                else root._seasonsGameplay!.DebugTravel(group, roomId);
+                var session = root._gameplaySession!;
+                var world = session.Entities;
+                var rooms = session.Rooms;
+                var room = rooms.CurrentRoom;
+                var player = root._scene.Player;
+                world.Clear();
+                var data = LightableTorchDatabase.For(rooms.AssetRoot);
+                var state = new DarkRoomState(room, data);
+                var record = new DarkRoomDatabaseRecord(group, roomId, 0, DarkRoomDatabaseObjectKind.Handler,
+                    PartId.DarkRoomHandler, 0, 0, 0, 0, 0, "", "partCode08");
+                var handler = new DarkRoomHandlerRoomEntity(record, room, data, state, world);
+                world.AddEntity(handler);
+                var native = SharedNativeEnemyReference(rooms, player, EnemyId.Rope);
+                const int parent = 0xd0c0;
+                native[parent] = 1;
+                native[parent + 1] = PartId.DarkRoomHandler;
+                native[0xcbca] = 0;
+                // Execute the same native PART pass for scroll, external palette
+                // activity and the first update with both admission conditions met.
+                var oldPalette = world.PaletteFadeActiveSource;
+                var oldText = world.TextActiveSource;
+                byte oldScroll = (byte)world.RuntimeState.ReadField("wScrollMode");
+                bool fading = false;
+                world.PaletteFadeActiveSource = () => fading;
+                world.TextActiveSource = () => true;
+                native[0xcba0] = 1;
+                try
+                {
+                    foreach (var (scroll, palette) in new (byte, byte)[] { (8, 0), (1, 5), (1, 0), (1, 0) })
+                    {
+                        world.RuntimeState.SetField("wScrollMode", scroll);
+                        native[0xcd00] = scroll;
+                        native.SetNativeByte(0xc4ab, palette);
+                        fading = palette != 0;
+                        native.AdvanceParts();
+                        world.UpdateObjects(FixedUpdateClock.UpdateDelta, player);
+                        var expected = new List<int>();
+                        for (int slot = 1; slot < 16; slot++)
+                        {
+                            int address = parent + slot * 0x100;
+                            if (native[address] != 0 && native[address + 1] == PartId.LightableTorch)
+                                expected.Add((native[address + 11] & 0xf0) | (native[address + 13] >> 4));
+                        }
+                        FailIf(handler.Initialized != (native[parent + 4] != 0) ||
+                            state.TotalTorches != native[parent + 6] ||
+                            !world.PartSlots.OccupiedSlots().Select(slot => slot.Entity).OfType<LightableTorchRoomEntity>()
+                                .Select(torch => torch.PackedPosition).SequenceEqual(expected),
+                            $"{game}: PART $08 admission differs: scroll={scroll}, palette={palette}.");
+                    }
+                    FailIf(!handler.Initialized || state.TotalTorches == 0,
+                        $"{game}: fixture must exercise actual torch allocation after admission.");
+                }
+                finally
+                {
+                    world.PaletteFadeActiveSource = oldPalette;
+                    world.TextActiveSource = oldText;
+                    world.RuntimeState.SetField("wScrollMode", oldScroll);
+                }
+            });
+    }
+
     private void ValidateSharedTorchPaletteLinkGateRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
@@ -26,7 +96,7 @@ public sealed partial class ValidationRoot
                 var fade = new DarkRoomState(room, data);
                 var record = new DarkRoomDatabaseRecord(group, roomId, 0, DarkRoomDatabaseObjectKind.Handler,
                     PartId.DarkRoomHandler, 0, 0, 0, 0, 0, "", "partCode08");
-                world.AddEntity(new DarkRoomHandlerRoomEntity(record, room, data, fade));
+                world.AddEntity(new DarkRoomHandlerRoomEntity(record, room, data, fade, world));
                 fade.BeginBrighten(data.PartialDarkParameter);
                 var native = SharedNativeEnemyReference(rooms, player, EnemyId.Rope);
                 native[0xcbca] = 0;
