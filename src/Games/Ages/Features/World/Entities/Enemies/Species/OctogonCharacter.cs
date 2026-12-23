@@ -140,8 +140,7 @@ internal sealed partial class OctogonCharacter : EnemyCharacter
     }
     internal bool Deflect()
     {
-        if (!AcceptArmoredSwordHit(20)) return false;
-        DeferNativeHitStatus(); return true;
+        return AcceptArmoredSwordHit(20);
     }
     internal void PublishCollision() => DeferNativeHitStatus();
     internal void SeedCollision(Vector2 origin)

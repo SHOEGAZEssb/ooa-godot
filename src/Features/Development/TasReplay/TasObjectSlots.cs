@@ -201,7 +201,8 @@ internal sealed record TasObjectSlots(
                 SetPosition(slot, enemy.Position);
                 slot.fields["health"] = enemy.Health;
                 slot.fields["visible"] = enemy.Visible;
-                slot.fields["invincibility_counter"] = enemy.InvincibilityCounter;
+                // the native trace reports the raw unsigned memory byte, not its signed countdown.
+                slot.fields["invincibility_counter"] = unchecked((byte)enemy.InvincibilityCounter);
                 slot.fields["knockback_angle"] = enemy.KnockbackAngle;
                 slot.fields["knockback_counter"] = enemy.KnockbackCounter;
                 slot.fields["hit_pending"] = enemy.NativeHitPending;

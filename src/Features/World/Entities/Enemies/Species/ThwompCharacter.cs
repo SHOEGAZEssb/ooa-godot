@@ -27,7 +27,8 @@ internal sealed partial class ThwompCharacter : EnemyCharacter
 
     internal void UpdateFrame(Vector2 link, Vector2 target)
     {
-        if (BeginFrame()) return;
+        // thwomp.s and thwimp.s run the ordinary state on JUST_HIT.
+        if (BeginFrame(continueDuringJustHit: true)) return;
         switch (State)
         {
             case ThwompState.Uninitialized:

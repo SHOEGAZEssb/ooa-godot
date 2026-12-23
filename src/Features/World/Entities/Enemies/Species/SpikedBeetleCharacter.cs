@@ -125,7 +125,8 @@ internal partial class SpikedBeetleCharacter : EnemyCharacter, ITerrainShadowSou
             return;
         }
 
-        if (BeginFrame())
+        // ordinary armored sword hits continue AI; the flip hit has its own branch above.
+        if (BeginFrame(continueDuringJustHit: true))
             return;
         if (CheckHazards())
             return;

@@ -68,9 +68,12 @@ public sealed partial class ValidationRoot
                     {
                         int slot = 0xd080 + index * 0x100;
                         var trap = traps[index];
+                        var captured = TasObjectSlots.Capture(session, player, true).Slots["enemy"][index].fields;
                         FailIf(trap.InvincibilityCounter != unchecked((sbyte)native[slot + 0x2b]) ||
+                            trap.NativeHitPending != ((native[slot + 0x2a] & 0x80) != 0) ||
+                            Convert.ToInt32(captured["invincibility_counter"]) != native[slot + 0x2b] ||
                             trap.Position != new Vector2(native.Word(slot + 12) / 256f, native.Word(slot + 10) / 256f),
-                            $"{game}: blade trap {index} update {update}: invincibility or movement differs from native.");
+                            $"{game}: blade trap {index} update {update}: invincibility byte, JUST_HIT or movement differs from native.");
                     }
                 }
                 app.StepLogicalUpdates(1, Vector2.Up, ["item"], ["item"], batched, Compare);

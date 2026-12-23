@@ -387,6 +387,7 @@ public abstract partial class EnemyCharacter : TransitionOffsetNode2D
 
         InvincibilityCounter = -invincibilityFrames;
         KnockbackCounter = 0;
+        DeferNativeHitStatus(); // ENEMYDMG_$34/$28 set JUST_HIT with no health loss.
         QueueRedraw();
         return true;
     }

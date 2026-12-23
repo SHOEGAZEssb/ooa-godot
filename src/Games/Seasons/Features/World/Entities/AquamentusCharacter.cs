@@ -69,8 +69,7 @@ internal sealed partial class AquamentusCharacter : EnemyCharacter
     }
     internal bool ArmorHit(Vector2 origin)
     {
-        if(!AcceptArmoredSwordHit(28))return false;
-        DeferNativeHitStatus();return true;
+        return AcceptArmoredSwordHit(28);
     }
     internal void PublishHarmlessHit()=>DeferNativeHitStatus();
     internal void UpdateFrame(RoomEntityFrame frame,ICollection<RoomEntitySpawn> spawns)
