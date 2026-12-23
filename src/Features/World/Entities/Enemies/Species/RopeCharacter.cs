@@ -54,7 +54,7 @@ internal partial class RopeCharacter : EnemyCharacter, ITerrainShadowSource
         Record = record;
         InitializeEnemy(
             position,
-            EnemyCharacterConfiguration.FromImported(record));
+            EnemyCharacterConfiguration.FromImported(record), deferNativeInitialization: true);
         _random = random;
         _playSound = playSound ?? (static _ => { });
         _cameraY = cameraY ?? (static () => 0);
@@ -84,7 +84,7 @@ internal partial class RopeCharacter : EnemyCharacter, ITerrainShadowSource
             // common enemy initialization precedes rope state0. Subid $01
             // stays invisible; its fall-delay RNG belongs to the next state.
             _initialized = true;
-            _scentAttraction.Initialize(_random.Next().Value);
+            _scentAttraction.Initialize(ConsumeNativeStandardInit(_random).Value);
             _speed = _behavior.WanderSpeedRaw;
             Visible = Record.SubId != 1;
         }

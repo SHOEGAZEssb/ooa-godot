@@ -45,9 +45,16 @@ public sealed partial class ValidationRoot
                 native[slot + 1] = id;
                 native.Word(slot + 0x0c, 92 * 256);
                 native.Word(slot + 0x0a, 72 * 256);
+                FailIf(rope.Health != native[slot + 0x29] || rope.Health != 0 || !rope.InitializationPending,
+                    $"{game}: a newly allocated Rope must have zero health until native state zero runs.");
                 var app = new ApplicationValidationFixture(root);
                 app.StepLogicalUpdates(1, Vector2.Zero, batched: batched);
                 native.AdvanceEnemies(world.FrameCounter);
+                var initializedSeed = world.Random.CaptureState();
+                FailIf(rope.InitializationPending || rope.Health != native[slot + 0x29] || rope.Health == 0 ||
+                    rope.NativeStandardRandom != native[slot + 0x3d] ||
+                    initializedSeed.Rng1 != native[0xff94] || initializedSeed.Rng2 != native[0xff95],
+                    $"{game}: Rope state zero must load native health and consume the shared scent RNG draw exactly once.");
                 // one normal sword strike is lethal, so recoil and retirement
                 // can be compared without introducing a second action.
                 rope.Health = native[slot + 0x29] = 1;
