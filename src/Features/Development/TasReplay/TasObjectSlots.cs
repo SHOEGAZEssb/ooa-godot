@@ -99,6 +99,19 @@ internal sealed record TasObjectSlots(
                     slot.fields["enabled"] = 3; // reserved w1WeaponItem
                     if (player.NativeSwordChildState is int state) slot.fields["state"] = state;
                 }
+                else if (i == 6 && player.NativePunchChildActive)
+                {
+                    slot.occupied = true;
+                    slot.owner = nameof(NativePunchWeapon);
+                    foreach (var (name, offset) in CommonBytes)
+                        if (name is "enabled" or "id" or "subid" or "state" or "counter1" or "direction" or "angle")
+                            slot.fields[name] = Byte(slot, offset);
+                    slot.fields["health"] = Byte(slot, 0x29);
+                    slot.fields["x_fixed"] = Word(slot, 0x0c);
+                    slot.fields["y_fixed"] = Word(slot, 0x0a);
+                    slot.fields["z_fixed"] = unchecked((short)Word(slot, 0x0e));
+                    slot.fields["visible"] = false;
+                }
                 else if (i is >= 7 and <= 11)
                 {
                     var item = entities.InspectDynamicItemSlot(0xd0 + i);

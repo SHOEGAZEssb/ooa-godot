@@ -416,20 +416,23 @@ public partial class Player
 		_punchFrameAccumulator = 0.0;
 		_walking = false;
 
-		if (_expertPunch)
-			_world.ApplyExpertsRingTileHit(this, (int)_facing * 2);
-		_world.PlaySound(_expertPunch
-			? SoundId.SndExplosion
-			: SoundId.SndStrike);
-		ApplyPunchCollision();
+        NativePunchWeapon.Allocate(_inventory.RuntimeState, CaptureNativeItemChildPose(), _expertPunch);
+        if (!ApplicationUpdateOwned)
+        {
+            AdvancePunchWeapon(false);
+            UpdatePunchWeaponPost();
+        }
 		QueueRedraw();
 	}
 
 	private void AdvancePunchFrame()
 	{
 		_punchFrame++;
-		if (_punchFrame < PunchCollisionFrames)
-			ApplyPunchCollision();
+        if (!ApplicationUpdateOwned)
+        {
+            AdvancePunchWeapon(false);
+            UpdatePunchWeaponPost();
+        }
 		int duration = _expertPunch ? ExpertPunchFrames : FistPunchFrames;
 		// parentItemCode_punch@state1 checks the preceding parameter before
 		// advancing it, retaining the newly published terminal pose one update.
@@ -437,13 +440,27 @@ public partial class Player
 			CancelPunchAction();
 	}
 
-	private void ApplyPunchCollision()
-	{
-		if (!IsUsingPunch || _punchFrame >= PunchCollisionFrames)
-			return;
-		_world.ApplySwordHit(
-			this, GetSwordHitbox(Position, 24 + (int)_facing, _linkItems));
-	}
+    internal bool NativePunchChildActive => NativePunchWeapon.Active(_inventory.RuntimeState);
+    internal bool NativePunchChildExpert => NativePunchChildActive && NativePunchWeapon.Expert(_inventory.RuntimeState);
+
+    internal void AdvancePunchWeapon(bool frozen)
+    {
+        if (!NativePunchChildActive) return;
+        var attributes = ObjectCollisionDatabase.For(AssetRoot).ItemAttributes(ItemId.Punch);
+        if (!NativePunchWeapon.Advance(_inventory.RuntimeState, attributes, frozen)) return;
+        if (NativePunchChildExpert)
+            _world.ApplyExpertsRingTileHit(this, (int)_facing * 2);
+        _world.PlaySound(NativePunchChildExpert ? SoundId.SndExplosion : SoundId.SndStrike);
+    }
+
+    internal void UpdatePunchWeaponPost()
+    {
+        if (!NativePunchChildActive) return;
+        var arc = _linkItems.SwordArc(24 + (int)_facing);
+        var hitbox = NativePunchWeapon.Publish(_inventory.RuntimeState, arc, PrecisePosition,
+            _world.RaisedFloorOffset, unchecked((sbyte)ObjectZHigh));
+        _world.ApplySwordHit(this, hitbox);
+    }
 
 	private void CancelPunchAction()
 	{

@@ -88,6 +88,9 @@ public sealed partial class ValidationRoot
                 rom.Update(); update++;
                 Vector2 actual = transition.ScreenTransitionPosition;
                 int x = (int)(actual.X * 256) & 0xffff, y = (int)(actual.Y * 256) & 0xffff;
+                var live = CompanionRuntimeState.Read(_runtimeState);
+                FailIf(live.XFixed != rom.Word(0xd10c) || live.YFixed != rom.Word(0xd10a),
+                    $"Companion ${id:x2} scroll direction={direction}, update={update}: live native slot must match the original fixed-point coordinates.");
                 FailIf(x != rom.Word(0xd10c) || y != rom.Word(0xd10a) || !rider.LinkRiding ||
                     _transitions.ScrollActive != (rom[0xcd04] != 2) || CompanionField<int>(animation, "_frameCounter") != animationCounter,
                     $"Companion ${id:x2} scroll direction={direction}, update={update}: native XY={rom.Word(0xd10c)}/{rom.Word(0xd10a)}, runtime={x}/{y}.");

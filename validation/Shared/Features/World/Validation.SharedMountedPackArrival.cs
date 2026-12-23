@@ -76,11 +76,20 @@ public sealed partial class ValidationRoot
         rom[ages ? 0xcc2c : 0xcc48] = 0xd1;
         rom[0xcd02] = (byte)direction; rom[0xd100] = 3; rom[0xd101] = SpecialObjectId.Moosh; rom[0xd108] = (byte)direction;
         rom.Word(0xd10a, (int)(boundary.Y * 256)); rom.Word(0xd10c, (int)(boundary.X * 256));
+        Vector2 linkBefore = player.PrecisePosition;
+        rom.Word(0xd00a, (int)(linkBefore.Y * 256)); rom.Word(0xd00c, (int)(linkBefore.X * 256));
         rom.Call(ages ? 0x4493 : 0x4464, bank: 1);
+        // cutscene05 sets both packed fields from w1Link, not the adjusted
+        // companion (setEnteredWarpPosition calls getShortPositionFromDE).
+        rom.Call(ages ? 0x5c82 : 0x5a6f, bank: 1);
+        byte packed = rom[memory.FieldAddress("wEnteredWarpPosition")];
         app.Step(31, Vector2.Zero, batched: batched);
         FailIf(rooms.CurrentRoom.Id != source, $"{game} mounted pack fade replaced the source early.");
         app.Step(1, Vector2.Zero);
         var arrival = CompanionRuntimeState.Read(memory);
+        FailIf(player.PrecisePosition != new Vector2(rom.Word(0xd00c), rom.Word(0xd00a)) / 256 ||
+            memory.ReadField("wWarpDestPos") != packed || memory.ReadField("wEnteredWarpPosition") != packed,
+            $"{game} mounted cutscene05 must retain the native Link object and publish its source packed position until the next object visit.");
         FailIf(rooms.CurrentRoom.Id != destination || arrival.XFixed != rom.Word(0xd10c) ||
             arrival.YFixed != rom.Word(0xd10a) || (arrival.XFixed & 0xff) != 0x80 || (arrival.YFixed & 0xff) != 0x40 ||
             rooms.SaveData.LastAnimalMountY != rom[0xc638] || rooms.SaveData.LastAnimalMountX != rom[0xc639],
@@ -88,5 +97,7 @@ public sealed partial class ValidationRoot
         app.Step(1, Vector2.Zero);
         FailIf(CompanionRuntimeState.Read(memory).Position != arrival.Position,
             $"{game} mounted position changed during destination fade.");
+        FailIf(player.PrecisePosition == linkBefore,
+            $"{game} the next object-tail rider copy must publish wrapped Link coordinates.");
     }
 }

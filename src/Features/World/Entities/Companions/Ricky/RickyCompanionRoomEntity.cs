@@ -1404,6 +1404,8 @@ internal sealed partial class RickyCompanionRoomEntity : TransitionOffsetNode2D,
         }
         _precisePosition = position;
         Position = OracleObjectMath.ToPixelPosition(position);
+        // bank1 scroll motion writes wLinkObjectIndex's current fixed point, not just its draw position.
+        CompanionRuntimeState.UpdatePosition(_runtime, SpecialObjectId.Ricky, position);
         SynchronizePlayer(player, screenOffset);
     }
 

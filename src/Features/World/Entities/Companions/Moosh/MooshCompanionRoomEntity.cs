@@ -1068,6 +1068,8 @@ internal sealed partial class MooshCompanionRoomEntity : TransitionOffsetNode2D,
                 "Moosh moved without a transition destination.");
         _precisePosition = position;
         Position = OracleObjectMath.ToPixelPosition(position);
+        // bank1 scroll motion writes wLinkObjectIndex's current fixed point, not just its draw position.
+        CompanionRuntimeState.UpdatePosition(_runtime, SpecialObjectId.Moosh, position);
         SynchronizePlayer(player, screenOffset);
     }
 

@@ -117,6 +117,7 @@ public partial class Player
 	// swordParent state0 creates the child; itemCode05 state0 runs in the item pass.
 	private void StartSwordChildInitialization()
 	{
+        NativePunchWeapon.Clear(_inventory.RuntimeState);
 		_swordChildAllocated = true;
 		// swordParent state 0 clears the replaced weapon object, including its
 		// contact signal. A restarted swing cannot inherit the previous hit.

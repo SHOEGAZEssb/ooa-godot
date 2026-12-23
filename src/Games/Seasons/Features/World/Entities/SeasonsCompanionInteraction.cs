@@ -22,6 +22,8 @@ internal sealed class SeasonsCompanionInteraction : NativeNpcRoomEntity
         _session = session;
         _data = data;
         Npc.SetBlocksLink(false);
+        if (source.SubId is RickyGloves or MtCuccoMoosh)
+            Npc.DeferNativeGraphics();
     }
 
     public override bool UpdatesDuringDialogue => NativeInitializationPending || (ReadByte(0x40) & 0x80) != 0;
@@ -174,6 +176,7 @@ internal sealed class SeasonsCompanionInteraction : NativeNpcRoomEntity
                 frame.Player.RequestGetItemState(1);
                 Npc.SetStatePosition(frame.Player.Position + new Vector2(0, -14));
                 WriteByte(0x5a, 0x80);
+                Npc.InitializeDeferredGraphics();
                 Npc.SetFixedDrawPriority(ObjectDrawPriority.FixedHighPriorityZIndex);
                 Npc.SetScriptVisible(true);
                 break;
@@ -195,6 +198,7 @@ internal sealed class SeasonsCompanionInteraction : NativeNpcRoomEntity
             WriteByte(0x50, ObjectSpeed.Speed140);
             SetSpeedZ(initialSpeedZ);
             WriteByte(0x5a, visible);
+            Npc.InitializeDeferredGraphics();
             Npc.SetFixedDrawPriority(ObjectDrawPriority.FixedHighPriorityZIndex);
             Npc.SetScriptVisible(true);
             WriteByte(0x46, groundedUpdates);

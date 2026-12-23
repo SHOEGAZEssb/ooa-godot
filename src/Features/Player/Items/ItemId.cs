@@ -7,6 +7,8 @@ public static class ItemId
     public const int None = 0x00;
     // constants/common/items.s: ITEM_SHIELD
     public const int Shield = 0x01;
+    // constants/common/items.s: ITEM_PUNCH
+    public const int Punch = 0x02;
     // constants/common/items.s: ITEM_BOMB
     public const int Bomb = 0x03;
     // constants/common/items.s: ITEM_CANE_OF_SOMARIA

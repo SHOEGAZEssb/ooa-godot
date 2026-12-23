@@ -87,6 +87,9 @@ public sealed partial class ValidationRoot
                         app.Step(1, up ? Vector2.Up : Vector2.Down);
                         FailIf(s.Scrolling != (scroll[0xcd04] != 2) || tick > timeoutUpdates,
                             $"Ricky scroll to ${destination:x2} disagreed on update {tick}.");
+                        var live = CompanionRuntimeState.Read(memory);
+                        FailIf(live.XFixed != scroll.Word(0xd10c) || live.YFixed != scroll.Word(0xd10a),
+                            $"Ricky scroll to ${destination:x2} live fixed-point slot differs at update {tick}.");
                     } while (s.Scrolling);
                     rom.FinishScroll();
                     rom.Word(0xd10a, scroll.Word(0xd10a));

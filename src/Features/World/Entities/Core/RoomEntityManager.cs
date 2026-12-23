@@ -1207,6 +1207,7 @@ public sealed partial class RoomEntityManager : IDisposable
 			// and $90 object masks; state-zero items remain eligible.
 			bool itemPassFrozen = textActive || _runtimeState.ReadField("wScrollMode")==8 || (NativeObjectMask&0x90) != 0 ||
 				NativeObjectMask == 0 && roomEntityFreezeActive || DoorPaletteFadeActive;
+            player.AdvancePunchWeapon(itemPassFrozen);
 			// companionCreateWeaponItem owns $d6, before dynamic $d7-$db.
 			// These children use updateItems' $90/palette/text admission,
 			// independently of their companion and INTERACTION $02 gates.
@@ -2333,6 +2334,7 @@ public sealed partial class RoomEntityManager : IDisposable
 
 	public void Clear()
 	{
+        NativePunchWeapon.Clear(_runtimeState);
 		Shovel?.ClearChild();
 		_platformRiding.BeginUpdate(0);
 		ReservedKeyDoor?.Cancel();

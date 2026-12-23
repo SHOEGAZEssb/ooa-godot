@@ -56,9 +56,9 @@ public sealed class CombatController
             swordLevel: player.Inventory.SwordLevel,
             itemZ: player.MeleeItemZ,
             deferredContact: player.QueueSwordEnemyContact,
-            meleeActive: () => player.IsAttacking || player.IsUsingPunch && player.PunchFrame < Player.PunchCollisionFrames,
-            itemCollisionType: player.IsUsingPunch
-                ? player.IsUsingExpertPunch ? ItemCollisionType.ExpertPunch : ItemCollisionType.FistPunch
+            meleeActive: () => player.IsAttacking || player.NativePunchChildActive,
+            itemCollisionType: player.NativePunchChildActive
+                ? player.NativePunchChildExpert ? ItemCollisionType.ExpertPunch : ItemCollisionType.FistPunch
                 : null);
     }
 

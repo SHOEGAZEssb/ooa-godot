@@ -842,7 +842,9 @@ internal sealed partial class DimitriCompanionRoomEntity : TransitionOffsetNode2
     public void SetScreenTransitionPosition(Vector2 position, Vector2 screenOffset, Player player)
     {
         if (_phase == DimitriPhase.Carried) { SetCarriedTransitionPosition(position, screenOffset, player); return; }
-        _precisePosition = position; Position = OracleObjectMath.ToPixelPosition(position); SynchronizePlayer(player, screenOffset);
+        _precisePosition = position; Position = OracleObjectMath.ToPixelPosition(position);
+        CompanionRuntimeState.UpdatePosition(_runtime, SpecialObjectId.Dimitri, position);
+        SynchronizePlayer(player, screenOffset);
     }
     private void SetCarriedTransitionPosition(Vector2 position, Vector2 screenOffset, Player player)
     {

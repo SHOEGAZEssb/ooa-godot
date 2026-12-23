@@ -5,7 +5,9 @@ public sealed partial class ValidationRoot
     private void ValidateSharedPunchWalkAnimationRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
-        foreach (int ring in new[] { (int)RingId.Fist, (int)RingId.Experts })
+        foreach (int ring in game == OracleGame.Seasons
+            ? new[] { (int)RingId.Fist, (int)RingId.Experts, -1 }
+            : new[] { (int)RingId.Fist, (int)RingId.Experts })
         foreach (bool directionHeld in new[] { false, true })
             WithGameplayCheckpoint(game, (root, batched) =>
             {
@@ -18,10 +20,14 @@ public sealed partial class ValidationRoot
                 player.ClearNativeItemParents();
                 player.Inventory.EquipA(TreasureId.None);
                 player.Inventory.EquipB(TreasureId.None);
-                player.Inventory.GiveTreasure(TreasureId.RingBox, 1);
-                player.Inventory.GrantAppraisedRingForDebug(ring);
-                FailIf(!player.Inventory.SetRingBoxSlotFromList(0, ring) || !player.Inventory.EquipRingAt(0),
-                    $"{game}: native punch fixture requires its appraised ring.");
+                if (ring == -1) memory.SetField("wInBoxingMatch", 1);
+                else
+                {
+                    player.Inventory.GiveTreasure(TreasureId.RingBox, 1);
+                    player.Inventory.GrantAppraisedRingForDebug(ring);
+                    FailIf(!player.Inventory.SetRingBoxSlotFromList(0, ring) || !player.Inventory.EquipRingAt(0),
+                        $"{game}: native punch fixture requires its appraised ring.");
+                }
                 Vector2 start = Enumerable.Range(3, 5)
                     .SelectMany(row => Enumerable.Range(2, 6).Select(col => new Vector2(col * 16 + 8, row * 16 + 8)))
                     .First(point => Enumerable.Range(0, 16).All(step =>
@@ -32,6 +38,7 @@ public sealed partial class ValidationRoot
                 var app = new ApplicationValidationFixture(root);
                 var native = new BraceletRom(session.Rooms.CurrentRoom, start, ObjectDirection.Up, ring, game: game);
                 native.LoadSave(session.Rooms.SaveData);
+                if (ring == -1) native.SetNativeByte(memory.FieldAddress("wInBoxingMatch"), 1);
                 native.InitializeWalkingAnimation();
                 native[0xcd00] = 1;
                 int update = 0;
@@ -41,6 +48,13 @@ public sealed partial class ValidationRoot
                     app.Step(1, up ? Vector2.Up : Vector2.Zero, held: keys, pressed: keys, batched: batched);
                     native.UpdateLinkItems(session.Entities.FrameCounter, (up ? 0x40 : 0) | (press ? 1 : 0));
                     update++;
+                    bool nativeChild = native[0xd600] != 0 && native[0xd601] == ItemId.Punch;
+                    FailIf(player.NativePunchChildActive != nativeChild,
+                        $"{game} ring ${ring:x2}, held={directionHeld}, visit {update}: reserved punch child allocation differs.");
+                    if (nativeChild)
+                        foreach (int offset in new[] { 0,1,2,4,6,8,9,10,11,12,13,14,15,0x1a,0x24,0x26,0x27,0x28,0x29 })
+                            FailIf(memory.ReadWramByte(0xd600 + offset) != native[0xd600 + offset],
+                                $"{game} ring ${ring:x2}, held={directionHeld}, visit {update}: punch child ${0xd600+offset:x4} {memory.ReadWramByte(0xd600+offset):x2}/{native[0xd600+offset]:x2}.");
                     bool punch = native[0xd200] != 0 && native[0xd201] == TreasureId.Punch;
                     FailIf(player.IsUsingPunch != punch || player.PrecisePosition !=
                         new Vector2(native.Word(0xd00c) / 256f, native.Word(0xd00a) / 256f) ||

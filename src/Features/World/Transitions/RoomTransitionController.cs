@@ -406,7 +406,7 @@ public class RoomTransitionController : IDisposable
 			_entities.RuntimeState.SetField("wScrollMode", columnRevealScrollMode);
 		_entities.LoadRoom(
 			_rooms.ActiveGroup, room,
-			EnemyPlacementContext.FromWarpDestination(warp.MountedArrival ?
+			EnemyPlacementContext.FromWarpDestination(warp.MountedArrival || _roomPackArrival is not null ?
 				_entities.RuntimeState.ReadField("wWarpDestPos") : warp.DestinationPosition),
 			retainReservedInteractions: _roomPackArrival is not null || warp.MountedArrival);
 	}
@@ -1603,6 +1603,7 @@ public class RoomTransitionController : IDisposable
 		BeforeDestinationLayout(warp);
 		// full room loading retains the mounted animal slot. Update its room
 		// and packed destination before the factory reconstitutes that slot.
+        bool mountedPackArrival = false;
 		if (_entities.PlayerRidingObject && CompanionRuntimeState.AnyActive(_entities.RuntimeState))
 		{
 			ActiveCompanion companion = CompanionRuntimeState.Read(_entities.RuntimeState);
@@ -1611,6 +1612,7 @@ public class RoomTransitionController : IDisposable
 				Vector2 destination;
 				if (_roomPackArrival is not null && _scrollDirection != Vector2I.Zero)
 				{
+                    mountedPackArrival = true;
 					// bank1.func_4493 indexes w1Companion while mounted. Link's riding
 					// offset and the packed warp tile do not participate in this addition.
 					const int packOffsetPixels = 0x70;
@@ -1655,7 +1657,10 @@ public class RoomTransitionController : IDisposable
 		else if (_roomPackArrival is { } arrival)
 		{
 			// cutscene05 calls func_4493 without replacing Link's object or animation.
-			_player.WarpTo(arrival, preserveNativeAnimation: true);
+            // Mounted func_4493 adjusts only wLinkObjectIndex (the animal); the
+            // next updateAllObjects rider copy publishes Link's wrapped position.
+			if (!mountedPackArrival)
+                _player.WarpTo(arrival, preserveNativeAnimation: true);
 			// cutscene05 publishes the retained Link position through both
 			// native packed warp bytes before initializeRoom and later parses.
 			byte packed = (byte)room.GetPackedPosition(_player.PrecisePosition);

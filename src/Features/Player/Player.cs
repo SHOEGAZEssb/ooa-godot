@@ -111,7 +111,6 @@ public partial class Player : Node2D
 	private const int GrassTopDownSpeed = 0x1e;
 	private const int StairsTopDownSpeed = 0x14;
 	private static readonly Vector2 NormalSpriteOrigin = new(-8, -8);
-	internal const int PunchCollisionFrames = 4;
 	// specialObjectAnimationData.s: modes$21/$34 contain 8 and 3+8+3
 	// eligible animation advances before their terminal parameter$86.
 	private const int FistPunchFrames = 8;
@@ -475,10 +474,10 @@ public partial class Player : Node2D
 			? _swordPokeReturnsToHeld ? SwordActionState.Swing : SwordActionState.Held
 			: _swordState;
 	internal int SwordStateFrame => _swordStateFrame;
-	internal int SwordDamage => IsUsingPunch ? _punchDamage : _currentSwordDamage;
+	internal int SwordDamage => NativePunchChildActive ? NativePunchWeapon.Damage(_inventory.RuntimeState) : IsUsingPunch ? _punchDamage : _currentSwordDamage;
 	internal EnemyKnockbackStrength SwordKnockbackStrength =>
-		IsUsingPunch
-			? (_expertPunch
+		NativePunchChildActive || IsUsingPunch
+			? ((NativePunchChildActive ? NativePunchChildExpert : _expertPunch)
 				? EnemyKnockbackStrength.High
 				: EnemyKnockbackStrength.Low)
 			: _swordState switch
@@ -492,7 +491,7 @@ public partial class Player : Node2D
 			};
 	// itemInitializeFromLinkPosition gives ITEM_SWORD and ITEM_PUNCH the
 	// current Link.zh minus two, including a retained weapon on a cliff jump.
-	internal int MeleeItemZ => unchecked((sbyte)ObjectZHigh) - 2;
+	internal int MeleeItemZ => NativePunchChildActive ? NativePunchWeapon.Z(_inventory.RuntimeState) : unchecked((sbyte)ObjectZHigh) - 2;
 	internal bool UsesAirborneSwordPose =>
 		IsAttacking && (_sideScrollAirborne || _topDownAirborne || _ledgeJumpState != LedgeJumpState.None);
 	internal bool UsesSideScrollSwimmingSwordPose =>

@@ -60,6 +60,10 @@ public sealed partial class ValidationRoot
                     s.Save.ReadField("wLastAnimalMountPointX") != rom.ReadNativeByte(0xc639),
                     "North Horon must remember the preset mount position.");
                 if (controller == null) continue;
+                FailIf(controller.Npc.CurrentAnimationCounter != rom[0xd260] ||
+                    controller.Npc.CurrentAnimationParameter != rom[0xd261] ||
+                    controller.Npc.Visible,
+                    "Ricky's conversation controller must retain the native uninitialized graphics state until the flute grant.");
 
                 for (int i = 0; i < 100 && s.Link.Position.Y > 68; i++) app.Step(1, Vector2.Up);
                 void Talk()

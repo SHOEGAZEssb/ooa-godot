@@ -9,7 +9,7 @@ internal sealed class SeasonsCompanionScriptHost(SeasonsCompanionInteraction own
         "mask:$d13e:01" => Session.Memory.ReadWramByte(0xd13e) & 1,
         "mask:$d13e:02" => (Session.Memory.ReadWramByte(0xd13e) >> 1) & 1,
         "mask:$d13e:04" => (Session.Memory.ReadWramByte(0xd13e) >> 2) & 1,
-        "$cc77" => Session.Link.CompanionJumpActive ? 0x80 : 0,
+        "$cc77" => Session.Memory.ReadField("wLinkInAir"),
         "$d13d" => CompanionRuntimeState.ReadScriptButton(Session.Memory),
         "$cc48" => Session.Memory.ReadField("wLinkObjectIndex"),
         "wAnimalCompanion" => Session.Inventory.AnimalCompanion,

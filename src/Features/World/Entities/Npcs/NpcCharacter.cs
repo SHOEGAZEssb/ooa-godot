@@ -115,6 +115,27 @@ public partial class NpcCharacter : TransitionOffsetNode2D, ITerrainShadowSource
     public int CurrentFrameColumn => GetFrameColumn();
     public int CurrentAnimationFrame => _animationFrame;
     internal bool IsLogicOnly => _logicOnly;
+    private bool _nativeGraphicsDeferred;
+    private static readonly List<NpcCharacterAnimationFrame> NoAnimation = [];
+    // Script controllers that later call interactionInitGraphics own no
+    // animation cursor or OAM until that real object visit.
+    internal void DeferNativeGraphics()
+    {
+        if (_logicOnly) throw new InvalidOperationException("Logic-only objects never initialize graphics.");
+        _nativeGraphicsDeferred = true;
+        SetScriptVisible(false);
+        ClearNativeScrollVisibility();
+    }
+
+    internal void InitializeDeferredGraphics()
+    {
+        if (!_nativeGraphicsDeferred) return;
+        _nativeGraphicsDeferred = false;
+        _animationFrame = 0;
+        _animationTicks = 0;
+        _animationParameterConsumed = false;
+    }
+
     internal int CurrentAnimationCounter => CurrentAnimation.Count == 0 ? 0 :
         (CurrentAnimation[_animationFrame % CurrentAnimation.Count].Duration - (int)_animationTicks) & 0xff;
     internal int CurrentAnimationParameter => _animationParameterConsumed||CurrentAnimation.Count == 0
@@ -255,6 +276,7 @@ public partial class NpcCharacter : TransitionOffsetNode2D, ITerrainShadowSource
         _scriptVisible = true;
         _nativeVisible = false;
         _logicOnly = false;
+        _nativeGraphicsDeferred = false;
         _nativeDrawFlagsCleared = false;
         _terrainEffectsEnabled = false;
         _scriptDrawOffset = Vector2.Zero;
@@ -670,8 +692,8 @@ public partial class NpcCharacter : TransitionOffsetNode2D, ITerrainShadowSource
 
     internal void SetScriptVisible(bool visible)
     {
-        if (visible && _logicOnly)
-            throw new InvalidOperationException("A logic-only interaction cannot publish a sprite.");
+        if (visible && (_logicOnly || _nativeGraphicsDeferred))
+            throw new InvalidOperationException("An interaction without initialized graphics cannot publish a sprite.");
         _scriptVisible = visible;
         if (visible) { _nativeVisible = true; _nativeDrawFlagsCleared = false; }
         RefreshVisibility();
@@ -1060,7 +1082,7 @@ public partial class NpcCharacter : TransitionOffsetNode2D, ITerrainShadowSource
         }
     }
 
-    private List<NpcCharacterAnimationFrame> CurrentAnimation => _scriptAnimationActive
+    private List<NpcCharacterAnimationFrame> CurrentAnimation => _nativeGraphicsDeferred ? NoAnimation : _scriptAnimationActive
         ? _scriptAnimation
         : _facingAnimations[(int)_facing];
 
