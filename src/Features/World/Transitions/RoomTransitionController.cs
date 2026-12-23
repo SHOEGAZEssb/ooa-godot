@@ -456,6 +456,11 @@ public class RoomTransitionController : IDisposable
 		// initializeGame clears live WRAM after mainThreadStart advances
 		// the saved playtime. Subsequent visits republish the low byte.
 		_entities.RuntimeState.FrameCounter = 0;
+		// Native initializeGame calls initializeRoom and parses the object
+		// stream (including the placement RNG) on this first main-thread visit.
+		_entities.LoadRoom(_rooms.ActiveGroup, _rooms.CurrentRoom,
+			EnemyPlacementContext.Warp(_rooms.CurrentRoom.GetPackedPosition(_player.PrecisePosition)));
+		CheckDisplayEraInfoAfterFullRoomLoad();
 		_player.ClearAnimationForRoomLoad();
 		_player.RequestNativeLinkInitialization();
 		_roomLoadColumnReveal = true;

@@ -135,23 +135,27 @@ internal partial class SeasonsGameplaySession : GameplaySceneGraph, IGameplayObj
                 Transitions.DeactivateWarpAtPlayerPosition(Link);
                 Checkpoints.RecordRoomInitialization(Link.PrecisePosition, Save.RespawnFacing);
             }
-            Entities.LoadRoom(startingGroup, Room, debugSavestate is null && !direct
-                ? EnemyPlacementContext.Warp(Room.GetPackedPosition(Link.PrecisePosition)) : EnemyPlacementContext.Unrestricted);
+            if (!nativeCheckpoint)
+                Entities.LoadRoom(startingGroup, Room, EnemyPlacementContext.Unrestricted);
             if (direct)
             {
                 Link.WarpTo(DebugRoomTravel.RequireLanding(Room, Collision));
                 Transitions.DeactivateWarpAtPlayerPosition(Link);
                 Checkpoints.RecordRoomInitialization();
             }
-            if (debugSavestate is null) EraOrSeasonInfoDatabase.For(Rooms.AssetRoot).TryDisplay(Rooms,Entities);
+            if (!nativeCheckpoint && debugSavestate is null)
+                EraOrSeasonInfoDatabase.For(Rooms.AssetRoot).TryDisplay(Rooms,Entities);
             if (debugSavestate is not null)
             {
                 debugSavestate.RestoreLiveState(Save,Memory,Random,Entities);
                 Link.Face(debugSavestate.PlayerFacing);
             }
             Transitions.ResetCamera();
-            Sound.SelectRoomMusic(startingGroup, startingRoom, Save);
-            CheckPlayRoomMusic();
+            if (!nativeCheckpoint)
+            {
+                Sound.SelectRoomMusic(startingGroup, startingRoom, Save);
+                CheckPlayRoomMusic();
+            }
             Link.Show(); RoomView.Show();
             if(debugSavestate is null)Hud.ShowStatusBar();else Hud.RestoreStatusBarPresentation();
             if (nativeCheckpoint) Transitions.BeginCheckpointRoomLoad();

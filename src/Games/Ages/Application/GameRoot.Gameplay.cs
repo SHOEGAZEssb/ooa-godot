@@ -166,9 +166,12 @@ public partial class GameRoot : IGameplayObjectPhases, IGameplayForegroundPhases
             : EnemyPlacementContext.Unrestricted;
         if (useSavedSpawn && initialRoomLoadKind == InitialRoomLoadKind.Ordinary)
             _deathRespawnPoints.RecordRoomInitialization(spawn, _saveData.RespawnFacing);
-        if (initialRoomLoadKind != InitialRoomLoadKind.LinkSummonedCutscene)
-            _entities.LoadRoom(_rooms.ActiveGroup, _rooms.CurrentRoom, placementContext);
-        TryDisplayEraInfoAfterInitialRoomLoad(initialRoomLoadKind);
+        if (!nativeCheckpoint)
+        {
+            if (initialRoomLoadKind != InitialRoomLoadKind.LinkSummonedCutscene)
+                _entities.LoadRoom(_rooms.ActiveGroup, _rooms.CurrentRoom, placementContext);
+            TryDisplayEraInfoAfterInitialRoomLoad(initialRoomLoadKind);
+        }
         _roomView.SetRoom(_rooms.CurrentRoom);
         _roomView.UpdateUnderwaterWave(_rooms.CurrentRoom, _entities.FrameCounter);
         if (!useSavedSpawn && !useDebugSavestate)

@@ -276,8 +276,8 @@ public sealed partial class ValidationRoot
             FailIf(save.ReadWramByte(AgesWramAddress.wPlaytimeCounter) != 1 ||
                 _runtimeState.FrameCounter != 0 || _transitions.NativeRoomLoadPending ||
                 save.HasRoomFlag(0, 0x8a, OracleSaveData.RoomFlagVisited) ||
-                _random.Calls != rng || save.GashaMaturity != maturity,
-                "First native initializeGame visit must advance saved playtime and clear the live byte without visiting objects.");
+                _random.Calls != rng + 256 || save.GashaMaturity != maturity,
+                "First native initializeGame visit must advance saved playtime, clear the live byte and parse objects without visiting them.");
             new ApplicationValidationFixture(this).StepLogicalUpdates(RoomTransitionController.RoomLoadRevealCompletionFrame,
                 Vector2.Zero, batched: batched);
             FailIf(_transitions.IsTransitioning || _runtimeState.ReadWramByte(AgesWramAddress.wScrollMode) != 1 ||

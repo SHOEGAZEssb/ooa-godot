@@ -14,6 +14,9 @@ public sealed partial class ValidationRoot
                 var app = new ApplicationValidationFixture(root);
                 var link = root._scene.Player;
                 var position = link.PrecisePosition;
+                var beforeParse = root._random.CaptureState();
+                FailIf(beforeParse.PlacementBufferReady,
+                    $"{game}: checkpoint construction must not consume room-placement RNG.");
                 var native = new BraceletRom(session.Rooms.CurrentRoom, position, 2, 0xff, game: game);
                 native[0xcc2d] = (byte)session.Rooms.ActiveGroup;
                 FailIf(!transitions.NativeRoomLoadPending || !transitions.IsTransitioning,
@@ -31,9 +34,17 @@ public sealed partial class ValidationRoot
                     $"{game}: checkpoint graph construction incremented native playtime.");
                 var clock = new FrontendRom(game);
                 clock[0xc622] = savedCounter; // wPlaytimeCounter
+                clock[0xff94] = beforeParse.Rng1;
+                clock[0xff95] = beforeParse.Rng2;
                 clock.AdvanceMainThreadClock();
                 clock.ClearCheckpointLiveMemory();
+                clock.Call(game == OracleGame.Ages ? 0x3215 : 0x30ed, 0); // generateRandomBuffer in initializeRoom
                 Step(); // initializeGame / func_5a60 returns before cutscene00.
+                var afterParse = root._random.CaptureState();
+                FailIf(afterParse.Calls != beforeParse.Calls + 256 ||
+                    afterParse.Rng1 != clock[0xff94] || afterParse.Rng2 != clock[0xff95] ||
+                    !afterParse.PlacementBuffer.SequenceEqual(Enumerable.Range(0, 256).Select(i => clock.BankByte(4, 0xd000 + i))),
+                    $"{game}: first native checkpoint tick must generate the room placement buffer once.");
                 FailIf(root._saveData.ReadField("wPlaytimeCounter") != clock[0xc622] ||
                     clock[0xc622] != unchecked((byte)(savedCounter + 1)) ||
                     memory.FrameCounter != clock[0xcc00] || clock[0xcc00] != 0,
