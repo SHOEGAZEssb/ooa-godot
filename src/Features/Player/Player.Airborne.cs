@@ -423,7 +423,8 @@ public partial class Player
 	private void ClearTopDownAirState(bool resetAnimation = true)
 	{
 		ClearScriptedFall();
-		if (_minecartJumpControlled || _topDownAirIgnoresWalls) _inventory.RuntimeState.SetField("wLinkInAir", 0);
+		if (_minecartJumpControlled || _companionJumpControlled || _topDownAirIgnoresWalls)
+			_inventory.RuntimeState.SetField("wLinkInAir", 0);
 		_topDownAirIgnoresWalls = false;
 		_topDownAirLandingTarget = null;
 		_capeJumpEligible = false;

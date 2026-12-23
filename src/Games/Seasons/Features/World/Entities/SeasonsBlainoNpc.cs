@@ -4,7 +4,7 @@ namespace Oracles;
 internal sealed class SeasonsBlainoNpc : NativeNpcRoomEntity
 {
     private readonly SeasonsGameplaySession _session;
-    private int _z, _speedZ;
+    private const int BounceSpeed = -0x80, BounceGravity = 0x0e;
     internal SeasonsBlainoNpc(SeasonsGameplaySession session, SeasonsTalkNpcDatabase data, NativeObjectInstruction source)
         : base(data.Create(source,session.Room,session.World.SpritePalettes),session.Memory,session.Link,
             index=>data.Animation(0x72,index),data.Text)
@@ -25,7 +25,7 @@ internal sealed class SeasonsBlainoNpc : NativeNpcRoomEntity
         else
         {
             WriteByte(0x77, ObjectDirection.Down);
-            _speedZ = -0x80;
+            SetSpeedZ(BounceSpeed);
             // interactionInitGraphics selected the imported default pose before @animate.
             Npc.AdvanceAnimationUpdates(1);
         }
@@ -41,9 +41,7 @@ internal sealed class SeasonsBlainoNpc : NativeNpcRoomEntity
             int facing=((OracleObjectMovement.Shared.RelativeAngle(Npc.Position,frame.Player.Position)+4)>>3)&3;
             if (facing!=ReadByte(0x77)) { WriteByte(0x77,facing); SetAnimation(facing); }
         }
-        _z+=_speedZ; _speedZ+=0x0e;
-        if (_z>=0) { _z=0; _speedZ=-0x80; }
-        Npc.SetScriptDrawOffset(new(0,_z>>8));
+        if (AdvanceScriptedJump(BounceGravity)) SetSpeedZ(BounceSpeed);
         Npc.AdvanceAnimationUpdates(1);
         return true;
     }

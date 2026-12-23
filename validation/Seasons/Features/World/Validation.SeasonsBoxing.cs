@@ -43,6 +43,22 @@ public sealed partial class ValidationRoot
             FailIf(rom[slot + 0x37] != ObjectDirection.Down || blaino.ReadByte(0x77) != rom[slot + 0x37] ||
                 frame.EncodedOam != cells || npc.CurrentAnimationCounter != rom[slot + 0x20],
                 $"Blaino's first visible pose differs from the Seasons ROM at the gym door: sprite {frame.EncodedOam}/{cells}, counter {npc.CurrentAnimationCounter}/{rom[slot + 0x20]}.");
+            void CompareBounce(int update)
+            {
+                int z = (short)rom.Word(slot + 0x0e);
+                int speed = (short)rom.Word(slot + 0x14);
+                FailIf(blaino.ReadByte(0x4e) != (z & 0xff) || blaino.ReadByte(0x4f) != ((z >> 8) & 0xff) ||
+                    blaino.ReadByte(0x54) != (speed & 0xff) || blaino.ReadByte(0x55) != ((speed >> 8) & 0xff) ||
+                    npc.ScriptDrawOffset.Y != z >> 8,
+                    $"Blaino bounce update {update}: live height/velocity or draw offset differs from ROM.");
+            }
+            CompareBounce(0);
+            for (int update = 1; update <= 80; update++)
+            {
+                app.Step(1, Vector2.Zero);
+                rom.AdvanceInteractions(s.FrameCounter);
+                CompareBounce(update);
+            }
         }
         finally { root.Free(); }
     }

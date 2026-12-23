@@ -43,6 +43,63 @@ public sealed partial class ValidationRoot
                     player.WarpTo(new(80,64));
                     FailIf(memory.ReadField("wLinkInAir") != 0, $"{game}: cancelling terrain air owner must clear native state.");
                 }
+
+                // Mounted hole jumps set low air flags in the companion
+                // owner, with no ordinary Link jump. The same native boundary
+                // gate arms its delay and retains it after the flag clears.
+                var mountedStart = new Vector2(80, 64);
+                player.WarpTo(mountedStart);
+                memory.SetField("wScrollMode", 1);
+                memory.SetField("wScreenTransitionState", 2);
+                memory.SetField("wScreenTransitionDirection", 0);
+                memory.SetField("wScreenTransitionDelay", 0);
+                memory.SetField("wLinkInAir", 1);
+                memory.SetField("wDisableScreenTransitions", 1);
+                var mountedNative = new BraceletRom(room, mountedStart, 2, 0xff, game: game);
+                mountedNative[0xcc5c] = mountedNative[0xcc91] = 1;
+                mountedNative[0xcd00] = 1; mountedNative[0xcd04] = 2;
+                mountedNative[0xcd0c] = (byte)(room.Width-6);
+                mountedNative[0xcd0d] = (byte)ScreenBoundaryController.Bottom(room);
+                var boundary = new ScreenBoundaryController(memory);
+                mountedNative.AdvanceScreenBoundary();
+                boundary.Sample(player, room);
+                FailIf(boundary.Delay != mountedNative[0xcd15],
+                    $"{game}: a companion-owned ordinary air flag must arm the native transition delay.");
+                memory.SetField("wLinkInAir", 0);
+                memory.SetField("wDisableScreenTransitions", 0);
+                mountedNative[0xcc5c] = mountedNative[0xcc91] = 0;
+                mountedNative.AdvanceScreenBoundary();
+                boundary.Sample(player, room);
+                FailIf(boundary.Delay != mountedNative[0xcd15],
+                    $"{game}: landing must retain the armed native transition delay.");
+
+                // The shared animal mounting helper sets the same high-bit
+                // air state. Do not leave a four-visit delay for a later edge.
+                var mountStart = new Vector2(80, 64);
+                player.WarpTo(mountStart);
+                memory.SetField("wScrollMode", 1);
+                memory.SetField("wScreenTransitionState", 2);
+                memory.SetField("wScreenTransitionDirection", 0);
+                memory.SetField("wScreenTransitionDelay", 0);
+                var mountNative = new LinkCollisionRom(bankedStack: true, game: game);
+                mountNative.Call(game == OracleGame.Ages ? 0x45d0 : 0x4583, accumulator: 0xff);
+                int airAddress = memory.FieldAddress("wLinkInAir");
+                int lockAddress = memory.FieldAddress("wDisableScreenTransitions");
+                var boundaryNative = new BraceletRom(room, mountStart, 2, 0xff, game: game);
+                boundaryNative[0xcc5c] = mountNative[airAddress];
+                boundaryNative[0xcc91] = mountNative[lockAddress];
+                boundaryNative[0xcd00] = 1; boundaryNative[0xcd04] = 2;
+                boundaryNative[0xcd0c] = (byte)(room.Width-6);
+                boundaryNative[0xcd0d] = (byte)ScreenBoundaryController.Bottom(room);
+                player.BeginCompanionMount(mountStart);
+                boundaryNative.AdvanceScreenBoundary();
+                new ScreenBoundaryController(memory).Sample(player, room);
+                FailIf(memory.ReadField("wLinkInAir") != boundaryNative[0xcc5c] ||
+                    memory.ReadField("wDisableScreenTransitions") != boundaryNative[0xcc91] ||
+                    memory.ReadField("wScreenTransitionDelay") != boundaryNative[0xcd15],
+                    $"{game}: native mounting air state must not create ordinary screen-transition delay.");
+                player.WarpTo(mountStart);
+                FailIf(memory.ReadField("wLinkInAir") != 0, $"{game}: cancelling animal jump must clear native air state.");
             });
     }
 

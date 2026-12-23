@@ -43,7 +43,10 @@ internal sealed class ScreenBoundaryController
         if (OracleAssetPack.GameFor(room.AssetRoot) != _state.Game)
             throw new ArgumentException("A screen boundary must use its selected game state and room.");
         if (_state.ReadField("wScrollMode") == 0) return;
-        if (player.DelaysOrdinaryScreenTransition && !AirborneTransition)
+        // Native mounted hole jumps publish a nonzero low air state without
+        // entering Link's ordinary jump controller. Both feed the same gate.
+        if ((player.DelaysOrdinaryScreenTransition || (_state.ReadField("wLinkInAir") & 0x7f) != 0) &&
+            !AirborneTransition)
             Delay = 4;
 
         int requested = _state.ReadField("wScreenTransitionDirection");

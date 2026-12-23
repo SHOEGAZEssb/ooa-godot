@@ -64,6 +64,8 @@ public sealed partial class ValidationRoot
                     foreach (int address in new[] { 0xd100, 0xd101, 0xd108, 0xd10a, 0xd10b, 0xd10c, 0xd10d })
                         FailIf(_runtimeState.ReadWramByte(address) != rom[address],
                             $"Companion ${id:x2} mount/dismount update{update}: native slot byte${address:x4} differs.");
+                FailIf(_runtimeState.ReadField("wLinkInAir") != rom[0xcc5c],
+                    $"Companion ${id:x2} mount/dismount update{update}: native air flags {_runtimeState.ReadField("wLinkInAir"):x2}/{rom[0xcc5c]:x2}.");
                 FailIf(_player.CompanionRideActive != riding || _player.CompanionJumpActive != (rom[0xcc5c] != 0) ||
                     _player.Position != rom.LinkPixels,
                     $"ROM companion ${id:x2} mount update {update}: native ride={riding}, air=${rom[0xcc5c]:x2}, pos={rom.LinkPixels}; runtime ride={_player.CompanionRideActive}, air={_player.CompanionJumpActive}, pos={_player.Position}.");

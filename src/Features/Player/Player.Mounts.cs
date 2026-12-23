@@ -222,7 +222,9 @@ public partial class Player
 			: AirborneLinkAnimationMode.Jump;
 		_topDownAirborne = true;
 		// setLinkMountingSpeed writes wLinkInAir=$81 for mounting and
-		// dismounting. Bit 0 requests SND_JUMP on the first in-air update.
+		// dismounting. Bit 7 bypasses ordinary screen-transition delay,
+		// and bit 0 requests SND_JUMP on the first in-air update.
+		_inventory.RuntimeState.SetField("wLinkInAir", TerrainAirStarting);
 		_topDownJumpSoundPending = true;
 		_companionJumpAngle = angle;
 		_companionJumpSpeed = parameters.CompanionJumpSpeedRaw;
@@ -260,6 +262,7 @@ public partial class Player
 		if (_topDownJumpSoundPending)
 		{
 			_topDownJumpSoundPending = false;
+			_inventory.RuntimeState.SetField("wLinkInAir", TerrainAirActive);
 			_world.PlaySound(parameters.JumpSound);
 			InitializeNativeJumpAnimation();
 		}

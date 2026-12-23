@@ -752,6 +752,9 @@ internal sealed partial class RickyCompanionRoomEntity : TransitionOffsetNode2D,
         // the walking branch only prepares the arc. State $05:$02 is
         // selected by the zero-hop-counter branch, after var39 expires.
         if (periodic) _phase = RickyCompanionPhase.JumpingOverHole;
+        // rickyBeginJumpOverHole publishes ordinary air, unlike the normal
+        // periodic hop. It arms screenTransitionState2's retained delay.
+        _runtime.SetField("wLinkInAir", 1);
         _screenTransitionsDisabled = true;
         return true;
     }
@@ -799,6 +802,8 @@ internal sealed partial class RickyCompanionRoomEntity : TransitionOffsetNode2D,
             return false;
         }
 
+        // companionCheckHopDownCliff sets bit 7, admitting ledge crossings.
+        _runtime.SetField("wLinkInAir", 0x80);
         _phase = RickyCompanionPhase.JumpingDownCliff;
         _wallCrossingMask = 0;
         _speedZ = periodic
@@ -891,6 +896,10 @@ internal sealed partial class RickyCompanionRoomEntity : TransitionOffsetNode2D,
 
     private void StopUntilLanded(ICollection<RoomEntitySpawn> spawns)
     {
+        // rickyStopUntilLandedOnGround clears the mounted Link air flag,
+        // but must not clear the screen-boundary delay it already armed.
+        if ((_runtime.ReadField("wLinkObjectIndex") & 1) != 0)
+            _runtime.SetField("wLinkInAir", 0);
         _screenTransitionsDisabled = false;
         _phase = RickyCompanionPhase.Landing;
         if (IsNearScreenEdge())

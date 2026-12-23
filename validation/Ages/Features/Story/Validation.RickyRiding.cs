@@ -507,8 +507,9 @@ public sealed partial class ValidationRoot
             StepRickyApplicationInput(pressed: [], justPressed: []);
         }
         FailIf(
-            companion.Phase != RickyCompanionPhase.Riding,
-            "Ricky did not finish the hole-jump landing probes.");
+            companion.Phase != RickyCompanionPhase.Riding ||
+            _transitions.ScreenTransitionDelay != 4,
+            "Ricky did not finish the hole-jump landing probes with the native four-visit screen-transition delay retained.");
 
         Func<bool> originalTransitionLock =
             _transitions.ScreenTransitionsDisabledSource;
@@ -601,8 +602,28 @@ public sealed partial class ValidationRoot
             $"(transition={_transitions.IsTransitioning}, " +
             $"position={companion.PrecisePosition}, " +
             $"phase={companion.Phase}, hop={companion.HopCounter}).");
+        // The preceding hole jump arms $04 in screenTransitionState2. A
+        // normal hop and the blocked global-transition fixture retain it.
+        // On the first actual edge crossing, the native gate decrements to 3
+        // before evaluating direction, and refuses the transition.
         StepRickyApplicationInput(
             pressed: ["move_right"], justPressed: []);
+        FailIf(_transitions.IsTransitioning || _transitions.ScreenTransitionDelay != 3,
+            "The first grounded boundary crossing must consume one of the four retained hole-jump delay visits.");
+        int delayVisits = 1;
+        for (int visit = 0; visit < 12 && _transitions.ScreenTransitionDelay != 0; visit++)
+        {
+            int before = _transitions.ScreenTransitionDelay;
+            StepRickyApplicationInput(pressed: ["move_right"], justPressed: []);
+            int after = _transitions.ScreenTransitionDelay;
+            FailIf(_transitions.IsTransitioning || after > before || after < before - 1,
+                "The native retained delay permits at most one decrement per outward edge visit, without crossing.");
+            delayVisits += before - after;
+        }
+        FailIf(delayVisits != 4 || _transitions.ScreenTransitionDelay != 0,
+            "Ricky must consume exactly four retained boundary-delay visits.");
+        for (int visit = 0; visit < 2 && !_transitions.IsTransitioning; visit++)
+            StepRickyApplicationInput(pressed: ["move_right"], justPressed: []);
         bool hasRightDestination =
             _transitions.TryGetScreenTransitionDestination(
                 Vector2I.Right,

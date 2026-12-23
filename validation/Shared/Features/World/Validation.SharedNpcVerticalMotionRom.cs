@@ -24,7 +24,7 @@ public sealed partial class ValidationRoot
                     int active = ages ? 0xffaf : 0xffad;
                     native[active - 1] = 0x40; // INTERACTION rather than SPECIAL/ITEM
                     native[active] = 0xdf;
-                    foreach (var (z, speed, gravity) in new[] { (0, -0x180, 0x20), (-0xa00, -0x2c0, 0x20), (0, -0xc0, 0x0e) })
+                    foreach (var (z, speed, gravity) in new[] { (0, -0x180, 0x20), (-0xa00, -0x2c0, 0x20), (0, -0xc0, 0x0e), (0, -0x80, 0x0e) })
                     {
                         actor.SetZFixed(z);
                         actor.SetSpeedZ(speed);

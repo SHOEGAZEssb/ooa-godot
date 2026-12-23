@@ -64,6 +64,9 @@ public sealed partial class ValidationRoot
         int index = animation?.AnimationIndex ?? _runtimeState.ReadWramByte(0xd130);
         FailIf(parameter != rom[0xd121] || index != rom[0xd130],
             $"{context}: animation parameter native=${rom[0xd121]:x2}, runtime=${parameter:x2}, animation native=${rom[0xd130]:x2}/runtime=${index:x2}.");
+        if (actor is RickyCompanionRoomEntity)
+            FailIf(_runtimeState.ReadField("wLinkInAir") != rom[0xcc5c],
+                $"{context}: native mounted air flags {_runtimeState.ReadField("wLinkInAir"):x2}/{rom[0xcc5c]:x2}.");
         if(actor is RickyCompanionRoomEntity)
             foreach(int address in rom[0xd104]==0x0a?Enumerable.Range(0xd100,64):new[]{0xd103,0xd106,0xd107,0xd108,0xd109,0xd120,0xd122,0xd123,0xd131,0xd133,0xd135,0xd139})
                 FailIf(_runtimeState.ReadWramByte(address)!=rom[address],
