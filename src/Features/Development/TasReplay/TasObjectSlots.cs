@@ -106,6 +106,18 @@ internal sealed record TasObjectSlots(
                     if (item is not { } entry) return;
                     slot.owner = entry.Owner.GetType().Name;
                     slot.fields["id"] = entry.Id;
+                    if (entry.Owner is EmberSeedRoomEntity { Node: EmberSeedEffect seed } && seed.SeedItem == ItemId.EmberSeed)
+                    {
+                        if (seed.LaunchKind == SeedLaunchKind.Satchel) slot.fields["subid"] = 0;
+                        slot.fields["state"] = seed.State == EmberState.Burning ? 3 : (int)seed.State;
+                        slot.fields["counter1"] = seed.FlameCounter;
+                        slot.fields["angle"] = seed.NativeAngle;
+                        slot.fields["z_fixed"] = seed.ZFixed;
+                        slot.fields["anim_counter"] = seed.NativeAnimationCounter;
+                        slot.fields["anim_parameter"] = seed.NativeAnimationParameter;
+                        slot.fields["visible"] = seed.Visible;
+                        SetPosition(slot, seed.PrecisePosition);
+                    }
                 }
                 else if (Byte(slot, 0) != 0)
                 {

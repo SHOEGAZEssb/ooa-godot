@@ -69,6 +69,8 @@ public partial class EmberSeedEffect : TransitionOffsetNode2D
     internal int SpeedZ => _speedZ;
     internal int FlameCounter => _flameCounter;
     internal int AnimationFrame => _frameIndex;
+    internal int NativeAnimationCounter => _frameCounter;
+    internal int NativeAnimationParameter => _frames[_frameIndex].Parameter;
     internal Vector2 PrecisePosition => _precisePosition;
     internal bool CollisionEnabled =>
         _collisionEnabled && !Finished && _state != EmberState.Initializing;
@@ -222,6 +224,15 @@ public partial class EmberSeedEffect : TransitionOffsetNode2D
         {
             SeedHitResult response = _pendingNativeCollision;
             _pendingNativeCollision = SeedHitResult.None;
+            if (_state == EmberState.Burning && _burnTarget is null && response == SeedHitResult.Activate)
+            {
+                // emberSeedBurn consumes the already-published Item.var2a
+                // after its counter and animation advance, not instead of them.
+                _retainedHitSignal = true;
+                _collisionEnabled = false;
+                UpdateBurning(spawns);
+                return;
+            }
             ActivateCollision(response, null, null, spawns, beforeItemUpdate: false);
             return;
         }

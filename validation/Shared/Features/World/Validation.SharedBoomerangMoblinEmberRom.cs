@@ -2,7 +2,71 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
-    private void ValidateSharedBoomerangMoblinEmberRom() => CheckSharedMoblinEmberRom(EnemyId.BoomerangMoblin);
+    private void ValidateSharedBoomerangMoblinEmberRom()
+    {
+        CheckSharedMoblinEmberRom(EnemyId.BoomerangMoblin);
+        CheckSharedLandedEmberContactRom();
+    }
+
+    private void CheckSharedLandedEmberContactRom()
+    {
+        foreach(var game in new[]{OracleGame.Ages,OracleGame.Seasons})
+            WithGameplayCheckpoint(game, (root,batched) =>
+            {
+                var session=root._gameplaySession!;
+                var world=session.Entities;
+                var rooms=session.Rooms;
+                var player=root._scene.Player;
+                if(game==OracleGame.Ages)root.LoadDebugRoom(4,0x17);
+                else root._seasonsGameplay!.DebugTravel(4,0x14);
+                world.Clear(); player.ClearNativeItemParents();
+                var room=rooms.CurrentRoom;
+                for(int y=2;y<=6;y++)
+                for(int x=2;x<=8;x++) room.SetPositionTileAndCollision(new(x*16+8,y*16+8),0xa0,0,0);
+                player.WarpTo(new(72,72));player.Face(Vector2I.Right);
+                EnsureSeedSatchel(player.Inventory);
+                player.Inventory.GiveTreasure(TreasureId.EmberSeeds,0x10);
+                player.Inventory.SelectSatchelSeeds(0);
+                player.Inventory.EquipA(TreasureId.SeedSatchel);player.Inventory.EquipB(TreasureId.None);
+                var native=new BraceletRom(room,player.PrecisePosition,ObjectDirection.Right,player.Inventory.ActiveRing,game:game);
+                native.LoadSave(rooms.SaveData);
+                native[0xcbca]=0;native[0xcd00]=native[0xcdd1]=1;
+                native[0xd008]=ObjectDirection.Right;native.InitializeWalkingAnimation();
+                var fixture=new ApplicationValidationFixture(root);
+                const int item=0xd700;
+                fixture.StepLogicalUpdates(1,Vector2.Zero,["attack"],["attack"],batched);
+                native.UpdateCombatFrame(world.FrameCounter,1);
+                for(int i=0;i<30 && native[item+4]!=3;i++)
+                {
+                    fixture.StepLogicalUpdates(1,Vector2.Zero,batched:batched);
+                    native.UpdateCombatFrame(world.FrameCounter,0);
+                }
+                var seed=world.Entities<EmberSeedEffect>().SingleOrDefault();
+                FailIf(seed is null||seed.State!=EmberState.Burning||native[item+4]!=3,
+                    $"{game}: native and clone must enter the landed Ember state.");
+                // isolate the post-object collision signal already published by the scan.
+                // native applyDamageToBothObjects retains Item.var2a, so the next item
+                // handler sees it without restarting or skipping the burn animation.
+                native[item+0x2a]=1;
+                seed!.QueueNativeCollision(new(true,SeedHitResult.Activate,true));
+                bool retired=false;
+                for(int visit=1;visit<=8;visit++)
+                {
+                    fixture.StepLogicalUpdates(1,Vector2.Zero,batched:batched);
+                    native.UpdateCombatFrame(world.FrameCounter,0);
+                    var data=TasObjectSlots.Capture(session,player,true).Slots["item"][1];
+                    retired=native[item]==0;
+                    FailIf(data.occupied==retired,
+                        $"{game}: landed Ember visit {visit} occupancy {data.occupied}/{!retired}.");
+                    if(retired)break;
+                    FailIf(Convert.ToInt32(data.fields["counter1"])!=native[item+6]||
+                        Convert.ToInt32(data.fields["anim_counter"])!=native[item+0x20]||
+                        Convert.ToInt32(data.fields["anim_parameter"])!=native[item+0x21],
+                        $"{game}: landed Ember visit {visit}: counters or animation differ, clone {seed.FlameCounter}/{seed.NativeAnimationCounter}/{seed.NativeAnimationParameter}, native {native[item+6]}/{native[item+0x20]}/{native[item+0x21]}.");
+                }
+                FailIf(!retired,$"{game}: retained hit must retire the landed Ember on its native terminal frame.");
+            });
+    }
 
     private void ValidateSharedArrowMoblinEmberRom() => CheckSharedMoblinEmberRom(EnemyId.ArrowMoblin);
 
