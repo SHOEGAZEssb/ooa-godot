@@ -36,14 +36,14 @@ internal sealed partial class FloormasterCharacter : EnemyCharacter, ITerrainSha
     {
         AssetRoot = record.AssetRoot;
         Record = record; _room = room; _random = random; _parent = parent; _spawn = spawn;
-        InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record));
+        InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record), deferNativeHealth: true);
         ConfigureSwordKnockback(room, EnemyKnockbackMotion.ScreenBoundary, nativeSpeed: () => Speed);
         Visible = false;
     }
     internal void PrepareForScreenTransition()
     {
         if (State != 0) return;
-        _random.Next(); // enemyStandardUpdate var3d precedes the handler.
+        ConsumeNativeStandardInit(_random);
         Counter = _behavior.InitialCounter;
         State = Record.SubId == 0 ? 1 : 8;
         if (Record.SubId != 0) return;

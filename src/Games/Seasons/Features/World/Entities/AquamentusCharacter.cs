@@ -44,7 +44,7 @@ internal sealed partial class AquamentusCharacter : EnemyCharacter
     internal void Initialize(ImportedEnemyDefinition record,Vector2 position,RoomEntityManager world,bool counted)
     {
         Record=record;_world=world;_data=AquamentusDatabase.For(record.AssetRoot);OwnsRoomCount=counted;
-        InitializeEnemy(position,EnemyCharacterConfiguration.FromImported(record),paletteOverrides:_data.Palette,positionedOam:true);
+        InitializeEnemy(position,EnemyCharacterConfiguration.FromImported(record),paletteOverrides:_data.Palette,positionedOam:true,deferNativeHealth:true);
         if(_birthParent is not null)ZFixed=unchecked((short)(_birthParent.ZFixed&0xff00));
         Visible=false;
     }
@@ -75,6 +75,7 @@ internal sealed partial class AquamentusCharacter : EnemyCharacter
     internal void UpdateFrame(RoomEntityFrame frame,ICollection<RoomEntitySpawn> spawns)
     {
         if(IsDead)return;
+        if(State==0)ConsumeNativeStandardInit(_world.Random);
         bool hit=NativeHitPending;
         int hitInvincibility=InvincibilityCounter;
         AdvanceInvincibilityCounter();
@@ -96,7 +97,6 @@ internal sealed partial class AquamentusCharacter : EnemyCharacter
         }
         if(State==0)
         {
-            _world.Random.Next();
             _collision=true;
             ZFixed=ZAboveScreen(-Mathf.FloorToInt(_world.ToScreen(Vector2.Zero).Y), 0x20, ZFixed);
             State=SubId==0?1:8;Speed=SubId;
