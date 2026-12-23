@@ -39,7 +39,7 @@ internal partial class HardhatBeetleCharacter : EnemyCharacter
         }
         InitializeEnemy(
             position,
-            EnemyCharacterConfiguration.FromImported(record), paletteOverrides: palettes);
+            EnemyCharacterConfiguration.FromImported(record), paletteOverrides: palettes, deferNativeInitialization: true);
         _movement = new EnemyTerrainMovement(this, room);
         ConfigureSwordKnockback(
             room,

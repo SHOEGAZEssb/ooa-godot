@@ -38,7 +38,8 @@ public sealed partial class ValidationRoot
                         int slot = 0xd080 + index * 0x100;
                         native[slot] = 3; native[slot + 1] = EnemyId.HardhatBeetle;
                         native.Word(slot + 10, (int)position.Y * 256); native.Word(slot + 12, (int)position.X * 256);
-                        FailIf(actor.Visible || actor.Initialized || actor.NativeStandardRandom is not null,
+                        FailIf(actor.Visible || actor.Initialized || actor.NativeStandardRandom is not null ||
+                            actor.Health != native[slot + 0x29] || actor.Health != 0,
                             $"{game}: native state-zero allocation must not run initialization.");
                     }
                     if (scroll)
@@ -56,6 +57,7 @@ public sealed partial class ValidationRoot
                         int slot = 0xd080 + index * 0x100;
                         FailIf(!actor.Initialized || native[slot + 4] != 8 || !actor.Visible ||
                             actor.NativeStandardRandom != native[slot + 0x3d] ||
+                            actor.Health != native[slot + 0x29] || actor.Health == 0 ||
                             actor.Position != new Vector2(native.Word(slot+12), native.Word(slot+10)) / 256,
                             $"{game}: scroll={scroll} Hardhat {index} state {actor.Initialized}/{native[slot+4]}, visible {actor.Visible}, var3d {actor.NativeStandardRandom}/{native[slot+0x3d]}, XY {actor.Position}/{new Vector2(native.Word(slot+12), native.Word(slot+10))/256}, RNG {world.Random.CaptureState()}/{native[0xff94]},{native[0xff95]}.");
                     }
