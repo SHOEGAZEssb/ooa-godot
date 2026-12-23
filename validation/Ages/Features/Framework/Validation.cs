@@ -2282,6 +2282,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSyrupShopGraphics);
         RunIsolatedValidation(ValidateSyrupShopArrivalVisibility);
         RunIsolatedValidation(ValidateObjectDrawOrder);
+        RunIsolatedValidation(ValidateSharedExplicitNpcPriorityRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateItemDropDrawPriority);
         RunIsolatedValidation(ValidateHiddenShopInteractions);
         RunIsolatedValidation(ValidateVasuShopInteractions);

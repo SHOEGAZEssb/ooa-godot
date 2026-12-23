@@ -391,7 +391,8 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
                 Run(true);return;
             case 1:
                 if(_session.Memory.ReadWramByte(SeasonsNpcSpringBloomRoomEntity.SignalAddress)!=0)return;
-                _session.Memory.SetWramByte(SeasonsNpcSpringBloomRoomEntity.SignalAddress,1);Advance();return;
+                _session.Memory.SetWramByte(SeasonsNpcSpringBloomRoomEntity.SignalAddress,1);Advance();
+                Entity.SetExplicitDrawPriority(ObjectDrawPriority.BehindLinkZIndex,withTerrainEffects:true);return;
             case 2:
                 if(!AdvanceScriptedJump(0x20)){MoveBoy();break;}
                 Advance();WriteByte(0x76,0x28);

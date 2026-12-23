@@ -631,7 +631,15 @@ public partial class NpcCharacter : TransitionOffsetNode2D, ITerrainShadowSource
 
     internal void SetFixedDrawPriority(int zIndex, bool withTerrainEffects = false)
     {
+        SetExplicitDrawPriority(zIndex, withTerrainEffects);
         _fixedDrawPriority = zIndex;
+    }
+
+    // One native objectSetVisibleXX write; a later relative-priority routine
+    // must still be able to change the draw bucket.
+    internal void SetExplicitDrawPriority(int zIndex, bool withTerrainEffects = false)
+    {
+        _fixedDrawPriority = null;
         _terrainEffectsEnabled = withTerrainEffects;
         ZIndex = zIndex;
         ShowInitializedPresentation();

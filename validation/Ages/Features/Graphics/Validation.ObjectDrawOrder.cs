@@ -3,6 +3,32 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void ValidateSharedExplicitNpcPriorityRom()
+    {
+        foreach(var game in new[]{OracleGame.Ages,OracleGame.Seasons})
+        {
+            bool ages=game==OracleGame.Ages;
+            var native=new LinkCollisionRom(bankedStack:true,game:game);
+            int activeType=ages?0xffae:0xffac;
+            const int slot=0xdf40;
+            native[activeType]=0x40;native[activeType+1]=0xdf;
+            native[slot+0x0b]=98;native[0xd00b]=40;
+            var npc=new NpcCharacter { Position=new Vector2(80,98) };
+            try
+            {
+                native.Call(ages?0x1e45:0x1e03,bank:0,objectPage:0xdf,objectOffset:0x40);
+                npc.SetExplicitDrawPriority(ObjectDrawPriority.BehindLinkZIndex,withTerrainEffects:true);
+                FailIf(native[slot+0x1a]!=0xc2 || npc.NativeDrawFlags!=native[slot+0x1a],
+                    $"{game}: a native explicit objectSetVisiblec2 must publish the behind-Link terrain-effect bucket.");
+                native.Call(ages?0x22e0:0x229b,bank:0,objectPage:0xdf,objectOffset:0x40);
+                npc.UpdateDrawPriority(new Vector2(80,40),withTerrainEffects:true);
+                FailIf(native[slot+0x1a]!=0xc1 || npc.NativeDrawFlags!=native[slot+0x1a],
+                    $"{game}: a later native relative-priority call must replace the explicit bucket.");
+            }
+            finally{npc.Free();}
+        }
+    }
+
     private void ValidateObjectDrawOrder()
     {
         // bank0.s @getPriority: CP is unsigned and both Y operands are bytes.

@@ -85,6 +85,8 @@ public sealed partial class ValidationRoot
                                 FailIf(actual != expected, $"{at} {field} ${actual:x2}/ROM ${expected:x2}.");
                             Compare("id", rom[boy + id], boyId);
                             Compare("phase", actor.ReadByte(phase), rom[boy + phase]);
+                            if(rom[boy + phase]>=2)
+                                Compare("visible", actor.Npc.NativeDrawFlags ?? -1, rom[boy + visible + 0x40]);
                             Compare("pause", actor.ReadByte(pause), rom[boy + pause]);
                             Compare("boy X", (int)(actor.Npc.Position.X * 256), rom.Word(boyX));
                             Compare("boy Y", (int)(actor.Npc.Position.Y * 256), rom.Word(boyY));
