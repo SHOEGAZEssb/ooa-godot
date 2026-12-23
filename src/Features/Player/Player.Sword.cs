@@ -3,6 +3,25 @@ namespace Oracles;
 public partial class Player
 {
 	private (int Direction, bool Poke)? _pendingSwordTileHit;
+	private bool _swordChildAllocated;
+	internal bool NativeSwordChildAllocated => _swordChildAllocated;
+	internal int? NativeSwordParentState => _forcedSwordParentInitializing ? 1 : _swordState switch
+	{
+		SwordActionState.Swing => 1,
+		SwordActionState.Held => 2,
+		SwordActionState.Charged => 3,
+		SwordActionState.Spin => 4,
+		SwordActionState.Poke => _swordPokeReturnsToHeld && _swordStateFrame >= _linkItems.Constants.SwordPokeFrames ? 6 : 5,
+		_ => null
+	};
+	internal int? NativeSwordParentSubid => _forcedSwordParentInitializing || _swordState is SwordActionState.Swing or SwordActionState.Spin
+		? 0 : _swordState == SwordActionState.Poke ? (_swordPokeReturnsToHeld ? 1 : 0) : null;
+	internal int? NativeSwordChildState => !_swordChildAllocated ? null : _swordChildInitializationPending ? 0 :
+		_swordState == SwordActionState.Poke
+			? _swordPokeReturnsToHeld && _swordStateFrame >= _linkItems.Constants.SwordPokeFrames ? 1 : null
+			: NativeSwordParentState;
+	// parentItemUsage.s initializes forced spin with $f1, not the ordinary item usage byte.
+	internal int? NativeSwordParentEnabled => _forcedSwordParentInitializing ? 0xf1 : null;
 
 	private void QueueSwordTileHit(int direction, bool poke = false)
 	{
@@ -98,6 +117,7 @@ public partial class Player
 	// swordParent state0 creates the child; itemCode05 state0 runs in the item pass.
 	private void StartSwordChildInitialization()
 	{
+		_swordChildAllocated = true;
 		// swordParent state 0 clears the replaced weapon object, including its
 		// contact signal. A restarted swing cannot inherit the previous hit.
 		PendingSwordContact = SwordContactFlags.None;
@@ -140,6 +160,7 @@ public partial class Player
 		_pendingSwordTileHit = null;
 		ParentItemAnimationState.Clear(_inventory.RuntimeState, 2, TreasureId.Sword);
 		_swordChildInitializationPending = false;
+		_swordChildAllocated = false;
 		PendingSwordContact = SwordContactFlags.None;
 		_forcedSwordParentInitializing = false;
 		_inventory.RuntimeState.SetField("wcc63", 0);

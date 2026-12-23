@@ -57,6 +57,19 @@ public sealed partial class ValidationRoot
                     byte state = ++update == 1 ? (byte)1 : (byte)4;
                     FailIf(rom[0xd204] != state || rom[0xd604] != state,
                         $"{game}: ROM sword parent and child missed the expected state on update {update}.");
+                    var slots = TasObjectSlots.Capture(session, player, player.NativeObjectSlotAllocated).Slots;
+                    var parent = slots["special"][2];
+                    var weapon = slots["item"][0];
+                    foreach (var (slot, address) in new[] { (parent, 0xd200), (weapon, 0xd600) })
+                    {
+                        FailIf(slot.address != address || slot.occupied != (rom[address] != 0),
+                            $"{game}: replay must capture native sword allocation at {address:x4}.");
+                        foreach (var (field, value) in new[] { ("id", (int)rom[address + 1]), ("subid", (int)rom[address + 2]), ("state", (int)rom[address + 4]) })
+                            FailIf(!slot.fields.TryGetValue(field, out var actual) || !Equals(actual, value),
+                                $"{game}: sword slot {address:x4} {field} {actual}/{value} differs.");
+                        if (slot.fields.TryGetValue("enabled", out var enabled))
+                            FailIf(!Equals(enabled, (int)rom[address]), $"{game}: sword slot {address:x4} enabled differs.");
+                    }
                     FailIf(rom.RandomCalls - initialNativeDraws != 1 ||
                         current.Calls - seed.Calls != 1 || current.Rng1 != rom[0xff94] || current.Rng2 != rom[0xff95],
                         $"{game}: forced sword child must draw once on creation, not when the spin begins.");

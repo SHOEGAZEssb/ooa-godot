@@ -54,9 +54,10 @@ public partial class Player
         Array.Clear(_capeParents);
     }
 
-    internal void ReassignNativeParentButtons()
+    // Existing managed parent owners supplement the animation/WRAM claims.
+    // Share this allocation view with button reassignment and diagnostics.
+    internal void CollectLiveParentSlots(Span<ParentItemSlotState> parents)
     {
-        Span<ParentItemSlotState> parents = stackalloc ParentItemSlotState[4];
         CollectFreeItemParents(parents);
         var memory = _inventory.RuntimeState;
         bool fixedParent = IsAttacking || _forcedSwordParentInitializing || IsUsingShovel || IsUsingPunch ||
@@ -65,6 +66,12 @@ public partial class Player
         int id = memory.ReadWramByte(0xd201);
         if (fixedParent && id != 0) parents[0] = new(1, (byte)id);
         parents[3] = new(memory.ReadWramByte(0xd500), memory.ReadWramByte(0xd501));
-        ParentItemButtons.Reassign(memory, parents, _inventory.EquippedA, _inventory.EquippedB);
+    }
+
+    internal void ReassignNativeParentButtons()
+    {
+        Span<ParentItemSlotState> parents = stackalloc ParentItemSlotState[4];
+        CollectLiveParentSlots(parents);
+        ParentItemButtons.Reassign(_inventory.RuntimeState, parents, _inventory.EquippedA, _inventory.EquippedB);
     }
 }

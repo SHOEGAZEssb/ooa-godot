@@ -49,6 +49,8 @@ internal sealed record TasObjectSlots(
             s.fields.Add("visible", (Byte(s, 0x1a) & 0x80) != 0);
         }
 
+        var parents = new ParentItemSlotState[4];
+        player.CollectLiveParentSlots(parents);
         return new(new Dictionary<string, TasObjectSlot[]>()
         {
             ["special"] = Pages(0, 6, 0x00, (i, slot) =>
@@ -64,6 +66,22 @@ internal sealed record TasObjectSlots(
                     slot.fields["visible"] = player.Visible;
                     slot.fields["direction"] = CarriedObjectMotion.DirectionIndex(player.FacingVector);
                 }
+                else if (i >= 2 && parents[i - 2].Enabled != 0)
+                {
+                    var parent = parents[i - 2];
+                    slot.occupied = true;
+                    slot.owner = nameof(Player);
+                    // The claim is live even where the parent does not maintain
+                    // a full WRAM record. Raw bytes remain a separate diagnostic.
+                    if (Byte(slot, 0) != 0) MirrorFields(slot);
+                    slot.fields["id"] = (int)parent.Id;
+                    if (parent.Id == TreasureId.Sword)
+                    {
+                        if (player.NativeSwordParentEnabled is int enabled) slot.fields["enabled"] = enabled;
+                        if (player.NativeSwordParentSubid is int subid) slot.fields["subid"] = subid;
+                        if (player.NativeSwordParentState is int state) slot.fields["state"] = state;
+                    }
+                }
                 else if (Byte(slot, 0) != 0)
                 {
                     slot.occupied = true;
@@ -72,7 +90,16 @@ internal sealed record TasObjectSlots(
             }),
             ["item"] = Pages(6, 10, 0x00, (i, slot) =>
             {
-                if (i is >= 7 and <= 11)
+                if (i == 6 && player.NativeSwordChildAllocated)
+                {
+                    slot.occupied = true;
+                    slot.owner = nameof(Player);
+                    slot.fields["id"] = TreasureId.Sword;
+                    slot.fields["subid"] = 0;
+                    slot.fields["enabled"] = 3; // reserved w1WeaponItem
+                    if (player.NativeSwordChildState is int state) slot.fields["state"] = state;
+                }
+                else if (i is >= 7 and <= 11)
                 {
                     var item = entities.InspectDynamicItemSlot(0xd0 + i);
                     slot.occupied = item.HasValue;
