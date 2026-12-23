@@ -3542,11 +3542,17 @@ public sealed partial class ValidationRoot
             "The Octorok rock did not move at SPEED_200 (2 pixels/update).");
         for (int frame = 0; frame < 4; frame++)
             _entities.AdvanceEntityFrames(1.0 / 60.0, _player);
+        _entities.ApplySwordHit(rock.CollisionBounds.Grow(1.0f), _player.Position);
+        FailIf(rock.NativeHitPending || rock.State != HostileProjectileState.Flying,
+            "Sword contact must be queued until the post-object collision pass.");
+        _entities.ResolvePostObjectCollisions(_player);
+        FailIf(!rock.NativeHitPending || rock.State != HostileProjectileState.Flying,
+            "The level-1 sword must publish the rock hit without advancing its PART state.");
+        _entities.AdvanceEntityFrames(1.0 / 60.0, _player);
         FailIf(
-            !_entities.ApplySwordHit(rock.CollisionBounds.Grow(1.0f), _player.Position) ||
-            rock.State != HostileProjectileState.Bouncing ||
+            rock.NativeHitPending || rock.State != HostileProjectileState.Bouncing ||
             rock.Angle != 0x08 || rock.Counter != 0x20,
-            "The level-1 sword did not reverse an Octorok rock and start its `$20-update bounce.");
+            "The next PART visit must reverse the Octorok rock and start its `$20-update bounce.");
         for (int frame = 1; frame < 0x20; frame++)
             _entities.AdvanceEntityFrames(1.0 / 60.0, _player);
         FailIf(

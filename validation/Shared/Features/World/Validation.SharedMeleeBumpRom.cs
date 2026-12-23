@@ -16,6 +16,7 @@ public sealed partial class ValidationRoot
                 var room = rooms.CurrentRoom;
                 var player = root._scene.Player;
                 foreach (int id in new[] { PartId.EnemyArrow, PartId.OctorokProjectile })
+                foreach (var accepted in new[] { (SwordActionState.Swing, ItemCollisionType.L1Sword), (SwordActionState.Spin, ItemCollisionType.SwordSpin) })
                 {
                     world.Clear(); player.ClearNativeItemParents(); player.WarpTo(new(72, 72));
                     for (int x = 4; x <= 8; x++)
@@ -47,7 +48,7 @@ public sealed partial class ValidationRoot
                     FailIf(center != new Vector2(native.Word(part + 12), native.Word(part + 10)) / 256,
                         $"{game}: projectile allocation/initialization differs.");
                     var bounds = new Rect2(center - Vector2.One * radius, Vector2.One * (radius * 2));
-                    foreach (var (state, column) in new[] { (SwordActionState.Held, ItemCollisionType.SwordHeld), (SwordActionState.Spin, ItemCollisionType.SwordSpin) })
+                    foreach (var (state, column) in new[] { (SwordActionState.Held, ItemCollisionType.SwordHeld), accepted })
                     {
                         native[item] = 3; native[item + 1] = ItemId.Sword;
                         native[item + 0x24] = (byte)(0x80 | column);
@@ -63,8 +64,8 @@ public sealed partial class ValidationRoot
                         world.ResolvePostObjectCollisions(player);
                         bool pending = (native[part + 0x2a] & 0x80) != 0;
                         FailIf(Pending() != pending || (byte)contact != native[item + 0x2a] ||
-                            Motion().State != HostileProjectileState.Flying || pending != (state == SwordActionState.Spin),
-                            $"{game}: PART ${id:x2} held/spin mask, native hit status or weapon flags differ.");
+                            Motion().State != HostileProjectileState.Flying || pending != (state != SwordActionState.Held),
+                            $"{game}: PART ${id:x2} held/{accepted.Item1} mask, native hit status or weapon flags differ.");
                     }
                     native.AdvanceParts();
                     using (var pass = world.RunObjectPass(FixedUpdateClock.UpdateDelta, player))
@@ -74,6 +75,16 @@ public sealed partial class ValidationRoot
                         motion.Counter != native[part + 6] || motion.Angle != native[part + 9] ||
                         actor.Position != new Vector2(native.Word(part + 12), native.Word(part + 10)) / 256,
                         $"{game}: projectile must begin its native bounce on the next PART visit.");
+                    for (int visit = 1; visit <= 0x20; visit++)
+                    {
+                        native.AdvanceParts();
+                        using (var pass = world.RunObjectPass(FixedUpdateClock.UpdateDelta, player))
+                            while (pass.MoveNext()) { }
+                        bool live = world.PartSlots.Resolve(0) != null;
+                        FailIf(live != (native[part] != 0) || live != (visit < 0x20) ||
+                            live && Motion().Counter != native[part + 6],
+                            $"{game}: PART ${id:x2} {accepted.Item1} bounce lifetime differs at visit {visit}.");
+                    }
                 }
             });
     }
