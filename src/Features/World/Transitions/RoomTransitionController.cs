@@ -1530,6 +1530,15 @@ public class RoomTransitionController : IDisposable
 		}
 	}
 
+	// warpTransition3 retains LINK_STATE_WARPING throughout the source walk
+	// and the destination column reveal/entrance walk. Only the destination
+	// counter-zero visit restores LINK_STATE_NORMAL; a queued source request
+	// alone must not change the state seen by later objects.
+	internal bool NativeLinkWalkingWarp =>
+		_warpActive && (_warpPhase == WarpPhase.LeaveScreen ||
+			_destinationWalk && _destinationWalkFrame < WarpEnterFrames &&
+			_warpPhase is WarpPhase.RoomLoadColumnReveal or WarpPhase.FadeIn or WarpPhase.EnterScreen);
+
 	private void AdvanceEntranceWalk()
 	{
 		// warpTransition3 decrements $1c before moving. Its zero visit

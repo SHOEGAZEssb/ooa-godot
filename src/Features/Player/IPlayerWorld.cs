@@ -7,6 +7,8 @@ public interface IPlayerWorld
     /// <summary>Low playtime byte published by the main thread. Object dispatch does not advance it.</summary>
     int FrameCounter { get; }
     bool IsTransitioning { get; }
+    /// <summary>Link has consumed the walking warp state, not merely requested a transition.</summary>
+    bool NativeLinkWalkingWarp => false;
     bool RequestDeepWaterDive(Player player, int packedPosition) => false;
     bool RequestUnderwaterSurface(Player player, ActiveTerrainInfo terrain) => false;
     bool DeathUpdatesSuspendedByWarp => false;

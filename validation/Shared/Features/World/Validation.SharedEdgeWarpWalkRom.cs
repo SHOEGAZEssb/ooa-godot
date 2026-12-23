@@ -48,6 +48,7 @@ public sealed partial class ValidationRoot
                     int y = (int)(player.PrecisePosition.Y * 256) & 0xffff;
                     FailIf(x != rom.Word(0xd00c) || y != rom.Word(0xd00a) ||
                         player.LinkAnimationCounter != rom[0xd020] ||
+                        player.NativeNormalStateForInteraction != (rom[0xd004] == 1) ||
                         memory.ReadWramByte(0xd031) != rom[0xd031],
                         $"{game}/batch{batched}/edge visit{visit}: Link {x:x4}/{y:x4} cursor " +
                         $"{memory.ReadWramByte(0xd031):x2}/{player.LinkAnimationCounter}; ROM " +

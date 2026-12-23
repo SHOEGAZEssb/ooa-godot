@@ -39,6 +39,7 @@ public abstract class PlayerWorld
     private readonly RoomTransitionController _roomTransitions;
     internal TerrainController Terrain => _terrain;
     internal RoomTransitionController Transitions => _roomTransitions;
+    public bool NativeLinkWalkingWarp => _roomTransitions.NativeLinkWalkingWarp;
     internal CombatController Combat => _combat;
     private BombController? _bombs;
     internal BombController Bombs => _bombs ??= new(

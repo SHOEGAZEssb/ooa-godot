@@ -129,6 +129,8 @@ public sealed partial class ValidationRoot
                 // destination initialization, camera reset, then bank1's column setup.
                 app.StepLogicalUpdates(RoomTransitionController.RoomLoadRevealInitializationFrames, Vector2.Zero, batched: batched);
                 native.AdvanceRoomReveal();
+                FailIf(root._scene.Player.NativeNormalStateForInteraction != (native[0xd004] == 1),
+                    $"{game}: destination state must match ROM during the column reveal.");
                 FailIf(overlay.LoadedColumns != 0, $"{game} revealed a column before camera setup.");
                 const int tileSize = RoomTransitionController.RoomLoadRevealColumnWidth;
                 int left = OracleRoomData.ViewportWidth / 2, right = left;
