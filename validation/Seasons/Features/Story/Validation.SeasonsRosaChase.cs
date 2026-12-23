@@ -269,10 +269,17 @@ public sealed partial class ValidationRoot
                         s.Random.Calls - seed.Calls != native.RandomCalls,
                         $"Rosa step${step:x2}/update{updates}: completion signal or ordered RNG consumption differs.");
                     if (!rosa.Finished)
+                    {
+                        var slot = TasObjectSlots.Capture(root._gameplaySession!, s.Link, true).Slots["interaction"][(page >> 8) & 15];
                         FailIf(rosa.Npc.CurrentAnimationCounter != native.ReadNativeByte(page + 0x60) ||
                             rosa.Npc.CurrentAnimationParameter != native.ReadNativeByte(page + 0x61) ||
+                            rosa.Npc.NativeDrawFlags != native.ReadNativeByte(page + 0x5a) ||
+                            Convert.ToInt32(slot.fields["anim_counter"]) != native.ReadNativeByte(page + 0x60) ||
+                            Convert.ToInt32(slot.fields["anim_parameter"]) != native.ReadNativeByte(page + 0x61) ||
+                            Convert.ToInt32(slot.fields["visible_flags"]) != native.ReadNativeByte(page + 0x5a) ||
                             rosa.Npc.ZIndex != ObjectDrawPriority.BehindLinkZIndex,
                             $"Rosa step${step:x2}/update{updates}: native animation cursor/parameter or fixed draw priority differs.");
+                    }
                     foreach (int cue in new[] { 0x4d, 0x8d })
                         FailIf(s.Sound.PlayRequestsFor(cue) != native.Sounds.Count(sound => sound == cue),
                             $"Rosa step${step:x2}/update{updates}: cue ${cue:x2} differs.");

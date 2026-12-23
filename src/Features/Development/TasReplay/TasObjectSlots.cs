@@ -176,7 +176,9 @@ internal sealed record TasObjectSlots(
                     // Native slot allocation starts with zero animation/visibility.
                     // After the first handler visit, the actor owns these live
                     // fields; its WRAM mirror is not an animation clock.
-                    if (actor.PresentationNode is NpcCharacter { NativeState: not null } npc && Byte(slot, 4) != 0)
+                    if (actor.PresentationNode is NpcCharacter { NativeState: not null } npc &&
+                        (Byte(slot, 4) != 0 || actor is NativeNpcRoomEntity { NativeInitializationPending: false } &&
+                            npc.NativeDrawFlags is not null))
                     {
                         slot.fields["visible"] = npc.Visible;
                         slot.fields["anim_counter"] = npc.CurrentAnimationCounter;
@@ -223,6 +225,16 @@ internal sealed record TasObjectSlots(
                     slot.fields["state"] = carryable.State;
                     slot.fields["substate"] = carryable.Substate;
                     slot.fields["z_fixed"] = carryable.ZFixed;
+                }
+                if (enemy is PeahatCharacter peahat)
+                {
+                    slot.fields["state"] = (int)peahat.State;
+                    slot.fields["counter1"] = peahat.Counter;
+                    slot.fields["angle"] = peahat.Angle;
+                    slot.fields["speed"] = peahat.NativeSpeed;
+                    slot.fields["z_fixed"] = peahat.ZHigh * 256;
+                    slot.fields["anim_counter"] = peahat.Animation.RemainingUpdates;
+                    slot.fields["anim_parameter"] = peahat.AnimationParameter;
                 }
                 if (enemy is FloormasterCharacter hand)
                 {

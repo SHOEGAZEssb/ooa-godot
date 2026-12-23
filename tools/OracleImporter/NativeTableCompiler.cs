@@ -72,7 +72,7 @@ internal static partial class NativeIndexCompiler
             "partCommon_bounceWhenCollisionsEnabled", "partCommon_setPositionOffsetAndRadiusFromAngle@data",
             "partCode17@substate1", "partCode17@substate2", "table_501e",
             "partCommon_updateSpeedAndDeleteWhenCounter1Is0", "partData",
-            "peahat_updatePosition@animFrequencies", "peahat_updatePosition@speedVals", "polsVoice_state8",
+            "peahat_state_uninitialized", "peahat_updatePosition@animFrequencies", "peahat_updatePosition@speedVals", "polsVoice_state8",
             "polsVoice_state8@jumpSpeeds1", "polsVoice_state9", "polsVoice_state_uninitialized",
             "seedItemState1@data", "spark_state_uninitialized", "specialObject00AnimationDataPointers",
             "specialObject00OamDataPointers", "specialObjectCode_link", "specialObjectCode_minecart@state0",

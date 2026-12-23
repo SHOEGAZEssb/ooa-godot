@@ -328,6 +328,12 @@ public sealed partial class ValidationRoot
                 var expected = new Vector2(native.Word(at + 12) / 256f, native.Word(at + 10) / 256f);
                 var actual = actor.Position;
                 int sub = subId;
+                if (actor is PeahatCharacter allocatedPeahat)
+                    FailIf(allocatedPeahat.Health != native[at + 0x29] ||
+                        allocatedPeahat.Visible != ((native[at + 0x1a] & 0x80) != 0) ||
+                        allocatedPeahat.Animation.RemainingUpdates != native[at + 0x20] ||
+                        allocatedPeahat.AnimationParameter != native[at + 0x21],
+                        $"{where}: Peahat health/visibility/animation must match from initial allocation.");
                 if (tick != 0)
                 {
                     switch (actor)
@@ -369,8 +375,7 @@ public sealed partial class ValidationRoot
                                 peahat.Counter != counter || peahat.ZHigh != unchecked((sbyte)native[at + 15]) ||
                                 peahat.CollisionMode != (native[at + 0x25] & 0x7f) ||
                                 SomariaPrivate<int>(peahat, "_angle") != angle ||
-                                // state8 writes the first actual speed on takeoff.
-                                tick > 1 && SomariaPrivate<int>(peahat, "_speedRaw") != native[at + 16],
+                                peahat.NativeSpeed != native[at + 16],
                                 $"{where}: Peahat state {(int)peahat.State}/{state}, counter {peahat.Counter}/{counter}, " +
                                 $"height {peahat.ZHigh}/{unchecked((sbyte)native[at + 15])}, mode {peahat.CollisionMode}/{native[at+0x25] & 0x7f}, " +
                                 $"angle {SomariaPrivate<int>(peahat, "_angle")}/{angle}, speed {SomariaPrivate<int>(peahat, "_speedRaw")}/{native[at + 16]}.");

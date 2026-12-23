@@ -229,6 +229,8 @@ internal sealed partial class NativeRomAssets
         Whisp();
         Peahat();
         CommonTable("enemy_motion", rows.ToString());
+        // rst_jumpTable passes the low byte of the target address as A.
+        Add("metadata/peahat_entry_speed.bin", [(byte)(_symbols["peahat_state_uninitialized"] & 0xff)]);
         rows.Clear().Append(EnemyHeader);
 
         Stream("leever", "underground-counters", EnemySource + "leever.s:@counter1Vals",

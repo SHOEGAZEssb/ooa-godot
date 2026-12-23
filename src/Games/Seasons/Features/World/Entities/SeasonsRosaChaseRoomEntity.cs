@@ -32,7 +32,7 @@ internal sealed class SeasonsRosaChaseRoomEntity : NativeNpcRoomEntity,
         if (substate == 0)
         {
             WriteByte(0x45, 1); WriteByte(0x6d, 8); WriteByte(0x5a, 0xc2);
-            Npc.ZIndex = ObjectDrawPriority.BehindLinkZIndex;
+            Npc.SetExplicitDrawPriority(ObjectDrawPriority.BehindLinkZIndex, withTerrainEffects: true);
             Npc.SetScriptVisible(true);
             Script = new SeasonsRosaChaseScriptHost(this, _session, _data, ReadByte(0x43));
             substate = 1;

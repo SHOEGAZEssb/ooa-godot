@@ -24,6 +24,8 @@ internal partial class PeahatCharacter : EnemyCharacter, ITerrainShadowSource
     internal ImportedEnemyDefinition Record { get; private set; }
     internal PeahatState State => _state;
     internal int Counter => _counter;
+    internal int Angle => _angle;
+    internal int NativeSpeed => _speedRaw;
     internal int ZHigh => _zHigh;
     protected override Vector2 AnimationDrawOffset =>
         new(-16, -16 + _zHigh);
@@ -42,7 +44,8 @@ internal partial class PeahatCharacter : EnemyCharacter, ITerrainShadowSource
         _state = PeahatState.Uninitialized;
         InitializeEnemy(
             position,
-            EnemyCharacterConfiguration.FromImported(record));
+            EnemyCharacterConfiguration.FromImported(record), deferNativeInitialization: true);
+        Visible = false;
     }
 
     internal void UpdateFrame(int frameCounter = 0)
@@ -60,8 +63,10 @@ internal partial class PeahatCharacter : EnemyCharacter, ITerrainShadowSource
             return;
         if (_state == PeahatState.Uninitialized)
         {
-            _random.Next(); // enemyStandardUpdate var3d.
-            RestartAnimation(0); // enemyLoadGraphicsAndProperties.
+            ConsumeNativeStandardInit(_random);
+            // rst_jumpTable leaves the target's low byte in A when
+            // peahat_state_uninitialized calls ecom_setSpeedAndState8AndVisible.
+            _speedRaw = OracleAssetCache.ReadBytes(AssetRoot + "metadata/peahat_entry_speed.bin").Single();
         }
         CollisionMode = _zHigh == 0 ? EnemyCollisionMode.PeahatVulnerable : _flyingMode;
 
@@ -70,6 +75,7 @@ internal partial class PeahatCharacter : EnemyCharacter, ITerrainShadowSource
             case PeahatState.Uninitialized:
                 _state = PeahatState.Stationary;
                 _counter = 1;
+                ZIndex = ObjectDrawPriority.BehindLinkZIndex;
                 Visible = true;
                 return;
 

@@ -41,6 +41,8 @@ public sealed partial class ValidationRoot
             int state=form==0?0:form is 3 or 4?10:form==5?8:11;
             int counter=form==0||form==5?0:form is 1 or 2?127:form==6?255:63;
             int z=form is 3 or 4?-6:0,speed=form==0?0:form is 3 or 4?0x1e:5;
+            // Mid-handler fixtures must start from a fully initialized actor.
+            if(form!=0)actor.UpdateFrame();
             F1Set(actor,"_state",(PeahatState)state);F1Set(actor,"_counter",counter);F1Set(actor,"_angle",form is 3 or 4?variant:0);
             F1Set(actor,"_zHigh",z);F1Set(actor,"_speedRaw",speed);
             actor.ZIndex=state is 0 or 8?ObjectDrawPriority.BehindLinkZIndex:ObjectDrawPriority.InFrontOfLinkZIndex;
@@ -64,7 +66,7 @@ public sealed partial class ValidationRoot
             native[at+9]=(byte)(form is 3 or 4?variant:0);native[at+16]=(byte)speed;native[at+15]=unchecked((byte)z);native[at+0x29]=(byte)actor.Health;native[at+0x1a]=0xc1;
             native.Word(at+10,(int)(initial.Y*256));native.Word(at+12,(int)(initial.X*256));
             if(form!=0)native.SetEnemyAnimation(1,0);
-            var observedCapture = new MovementScratchCapture(_runtimeState);int updates=0;bool speedPublished=form!=0;
+            var observedCapture = new MovementScratchCapture(_runtimeState);int updates=0;
             var stage=new PartMovementScratchProbe(()=>{for(int i=0;i<4;i++)_runtimeState.SetWramByte(0xcec0+i,(byte)(0xa5+i));});
             _entities.EnemySlots.Bind(stage,0);_entities.AddEntity(stage);
             var after=new PartMovementScratchProbe(observedCapture.Capture);
@@ -74,10 +76,6 @@ public sealed partial class ValidationRoot
                 for(int i=0;i<4;i++)native[0xcec0+i]=(byte)(0xa5+i);
                 int oldState=native[at+4],oldAngle=native[at+9],oldX=native.Word(at+12),oldY=native.Word(at+10);byte[] expected=new byte[4];
                 native.UpdateGameplay(0,0,255,_entities.FrameCounter,beforeParts:()=>{for(int i=0;i<4;i++)expected[i]=native[0xcec0+i];});updates++;
-                // State0 passes the jump-table accumulator to the common
-                // speed setter. No handler consumes it before state8 writes
-                // SPEED_20; compare the first meaningful speed publication.
-                if(oldState==8&&native[at+4]==9)speedPublished=true;
                 if(oldState==11&&native[at+4]==8)landings++;
                 if(oldAngle!=native[at+9]&&form is 3 or 4)bounces++;
                 if(oldX!=native.Word(at+12)||oldY!=native.Word(at+10))moves++;
@@ -86,7 +84,7 @@ public sealed partial class ValidationRoot
                         "Peahat flight rows and common/duration/angle RNG draws must match the original source table, including zero counters.");
                 FailIf((int)actor.State!=native[at+4]||actor.Counter!=native[at+6]||actor.Position!=new Vector2(native.Word(at+12)/256f,native.Word(at+10)/256f)||
                     actor.ZHigh!=unchecked((sbyte)native[at+15])||actor.CollisionMode!=native[at+0x25]||
-                    SomariaPrivate<int>(actor,"_angle")!=native[at+9]||speedPublished&&SomariaPrivate<int>(actor,"_speedRaw")!=native[at+16]||
+                    SomariaPrivate<int>(actor,"_angle")!=native[at+9]||SomariaPrivate<int>(actor,"_speedRaw")!=native[at+16]||
                     actor.AnimationParameter!=native[at+0x21]||SomariaPrivate<int>(actor.Animation,"_frameCounter")!=native[at+0x20]||
                     observedCapture.Samples!=1||!observedCapture.Bytes.SequenceEqual(expected),
                     $"Peahat$3e/form{form}/variant${variant:x2}/fraction{fractional}/update{updates}: state{actor.State}/{native[at+4]}, C{actor.Counter}/{native[at+6]}, XY{actor.Position}/{native.Word(at+12)/256f},{native.Word(at+10)/256f}, angle{SomariaPrivate<int>(actor,"_angle")}/{native[at+9]}, Z{actor.ZHigh}/{unchecked((sbyte)native[at+15])}, mode${actor.CollisionMode:x2}/${native[at+0x25]:x2}, speed{SomariaPrivate<int>(actor,"_speedRaw")}/{native[at+16]}, clock{SomariaPrivate<int>(actor.Animation,"_frameCounter")}/{native[at+0x20]}, observedCapture.Samples{observedCapture.Samples}, scratch[{string.Join(',',observedCapture.Bytes)}]/[{string.Join(',',expected)}].");
