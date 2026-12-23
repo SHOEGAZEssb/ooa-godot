@@ -41,6 +41,8 @@ public sealed partial class ValidationRoot
                     {
                         int address=0xd080+actor.Slot*256;
                         FailIf(actor.SubId!=native[address+2]||actor.State!=native[address+4]||
+                            actor.Health!=native[address+0x29]||
+                            (actor.NativeStandardRandom is byte nativeSeed && nativeSeed!=native[address+0x3d])||
                             actor.Position!=new Vector2(native.Word(address+12)/256f,native.Word(address+10)/256f)||
                             actor.RelatedSlot!=(native[address+0x17]==0?-1:native[address+0x17]-0xd0),
                             $"Goriya ENEMY capacity/identity differs: parent${parentSlot:x2}, slot${actor.Slot:x2}, update{update}.");

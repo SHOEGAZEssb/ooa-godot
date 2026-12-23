@@ -33,7 +33,7 @@ internal sealed partial class BrotherGoriyaCharacter : EnemyCharacter
         RoomEntityManager world,BrotherGoriyaDatabase data)
     {
         Record=record;SubId=record.SubId;_world=world;_data=data;
-        InitializeEnemy(position,EnemyCharacterConfiguration.FromImported(record),paletteVariants:[1,2]);
+        InitializeEnemy(position,EnemyCharacterConfiguration.FromImported(record),paletteVariants:[1,2],deferNativeHealth:true);
         ConfigureSwordKnockback(room,EnemyKnockbackMotion.Terrain,nativeSpeed:()=>Speed);
         _movement=new(this,room);Visible=false;
     }
@@ -61,14 +61,14 @@ internal sealed partial class BrotherGoriyaCharacter : EnemyCharacter
         bool wasJustHit = NativeHitPending;
         bool consumed=BeginFrame(continueDuringJustHit: true);
         if(consumed&&!_deathDispatchReady)return;
-        if(Health==0&&!HasActiveKnockback&&!wasJustHit)
+        if(State!=0&&Health==0&&!HasActiveKnockback&&!wasJustHit)
         {
             UpdateDeath(spawns);return;
         }
         if(consumed)return;
         if(State==0)
         {
-            _world.Random.Next();
+            ConsumeNativeStandardInit(_world.Random);
             if(RelatedSlot<0)
             {
                 if(!TrySpawnNativeEnemy(new BrotherGoriyaSpawn(this),spawns))return;
