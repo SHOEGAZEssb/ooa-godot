@@ -108,6 +108,17 @@ public sealed partial class ValidationRoot
                         (int)banner.Stage != native[4] || banner.Counter != native[6] ||
                         unchecked((byte)(int)banner.Position.X) != native[13] || unchecked((byte)(int)banner.Position.Y) != native[11]),
                         $"{rooms.SaveData.Game}: banner variant {variant} differs from native dispatcher on update {updates}.");
+                    var slot = TasObjectSlots.Capture(root._gameplaySession!, player, true).Slots["interaction"][native.Slot];
+                    FailIf(slot.occupied != alive, $"{rooms.SaveData.Game}: native banner slot lifetime differs.");
+                    if (alive)
+                        foreach (var (name, offset) in new (string, int)[]
+                        {
+                            ("enabled", 0), ("id", 1), ("subid", 2), ("var03", 3), ("state", 4), ("substate", 5),
+                            ("counter1", 6), ("counter2", 7), ("direction", 8), ("angle", 9),
+                            ("speed", 0x10), ("visible_flags", 0x1a), ("anim_counter", 0x20), ("anim_parameter", 0x21)
+                        })
+                            FailIf(Convert.ToInt32(slot.fields[name]) != native[offset],
+                                $"{rooms.SaveData.Game}: banner {name} differs on update {updates}: {slot.fields[name]}/{native[offset]}.");
                 }
                 foreach (int freeze in new[] { 1,2,3,0 })
                 {

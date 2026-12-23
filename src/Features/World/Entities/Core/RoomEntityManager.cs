@@ -870,12 +870,6 @@ public sealed partial class RoomEntityManager : IDisposable
 			if(entity.PresentationNode is TransitionOffsetNode2D drawable and ITerrainShadowSource)
 				drawable.SetTerrainShadowRoom(room);
 	}
-	internal void PrepareNativeInteractionsForRoomLoad(Player player)
-	{
-		foreach (var entity in EntitiesForUpdatePhase(2))
-			if (entity is INativeInteractionRoomEntity)
-				PrepareIncomingEntityForScreenTransition(entity, player);
-	}
 
 	/// <summary>Retains outgoing objects while the incoming set initializes under scroll restrictions.</summary>
 	public void BeginScreenTransition(int group, OracleRoomData room, Vector2 incomingOffset, Player? player = null)

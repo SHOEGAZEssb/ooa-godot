@@ -192,6 +192,29 @@ internal sealed record TasObjectSlots(
                     slot.fields["z_fixed"] = sparkle.ZHigh * 256;
                     SetPosition(slot, sparkle.Position);
                 }
+                else if (actor?.PresentationNode is EraOrSeasonInfoDisplay banner)
+                {
+                    slot.fields["enabled"] = (entities.IsOutgoingEntity(actor) ? 2 : 1) |
+                        (banner.Stage != EraOrSeasonInfoStage.Initializing ? 0x80 : 0);
+                    slot.fields["id"] = InteractionId.EraOrSeasonInfo;
+                    slot.fields["subid"] = banner.SubId;
+                    slot.fields["state"] = (int)banner.Stage;
+                    slot.fields["counter1"] = banner.Counter;
+                    // The native banner starts zeroed and neither its state
+                    // machine nor animation initialization writes movement data.
+                    slot.fields["var03"] = 0;
+                    slot.fields["substate"] = 0;
+                    slot.fields["counter2"] = 0;
+                    slot.fields["direction"] = 0;
+                    slot.fields["angle"] = 0;
+                    slot.fields["speed"] = 0;
+                    slot.fields["z_fixed"] = 0;
+                    slot.fields["visible"] = banner.Visible;
+                    slot.fields["visible_flags"] = banner.Visible ? 0x80 : 0;
+                    slot.fields["anim_counter"] = banner.NativeAnimationCounter;
+                    slot.fields["anim_parameter"] = banner.NativeAnimationParameter;
+                    SetPosition(slot, banner.Position);
+                }
                 else if (actor?.PresentationNode is GrassDebrisEffect grass)
                 {
                     slot.fields["id"] = grass.InteractionId;

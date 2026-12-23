@@ -250,7 +250,9 @@ public sealed partial class ValidationRoot
         for(int address=0xc300;address<0xc400;address++) native.SetNativeByte(address,s.Memory.ReadWramByte(address));
         var seed = s.Random.CaptureState(); native.SetNativeByte(0xff94,seed.Rng1); native.SetNativeByte(0xff95,seed.Rng2);
         native.ClearSounds(); s.Sound.AttachPlayRequestAudit(); s.Sound.ClearPlayRequestAudit();
-        bool finished = false;
+        bool finished = false, bannerArrivalObserved = false;
+        RoomInfoRom? bannerReference = null;
+        int bannerPage = -1;
         void Compare()
         {
             if(finished)return;
@@ -259,6 +261,40 @@ public sealed partial class ValidationRoot
                 (native.ReadNativeByte(0xcc03)==1 && native.ReadNativeByte(0xcbb3)==1 ||
                  native.ReadNativeByte(0xcc03)==2 && native.ReadNativeByte(0xcbb3)==0);
             native.AdvanceSubrosiaBeforeLink(s.FrameCounter); native.AdvanceSubrosiaLink();
+            if (group == 0 && native.ReadNativeByte(0xcc49) == group && native.ReadNativeByte(0xcc4c) == room)
+            {
+                if (!bannerArrivalObserved)
+                {
+                    bannerArrivalObserved = true;
+                    bannerPage = Enumerable.Range(2, 14).FirstOrDefault(index =>
+                        native[0xd040 + index * 256] != 0 && native[0xd041 + index * 256] == InteractionId.EraOrSeasonInfo, -1);
+                    if (bannerPage >= 0)
+                    {
+                        // The cutscene reference already ran the loader's
+                        // explicit interaction pass. Keep the ordinary banner
+                        // dispatcher separate so it cannot change the isolated
+                        // Link/palette/wave reference's bank or scratch state.
+                        int pack = native.ReadNativeByte(s.Memory.FieldAddress("wLoadingRoomPack"));
+                        int season = native.ReadNativeByte(s.Memory.FieldAddress("wRoomStateModifier"));
+                        bannerReference = new RoomInfoRom(s.Save, s.Room, pack, season);
+                        FailIf(!bannerReference.TryDisplay(), "Native portal arrival allocated a season banner.");
+                        bannerReference.Update();
+                        int address = 0xd040 + bannerPage * 256;
+                        FailIf(bannerReference[4] != native[address + 4] || bannerReference[13] != native[address + 13],
+                            "The native loader must dispatch the banner before the ordinary interaction pass.");
+                    }
+                }
+                bannerReference?.Update(); // ordinary interaction walk, including the loader update.
+                bool alive = bannerReference is not null && bannerReference[0] != 0;
+                var banner = s.Entities.Entities<EraOrSeasonInfoDisplay>().SingleOrDefault();
+                FailIf((banner is not null) != alive,
+                    $"Subrosia tick{ticks}: destination season banner slot lifetime differs.");
+                if (banner is not null && bannerReference is not null)
+                    FailIf(s.Entities.InteractionSlot(banner) != bannerPage || (int)banner.Stage != bannerReference[4] ||
+                        banner.Counter != bannerReference[6] ||
+                        unchecked((byte)(int)banner.Position.X) != bannerReference[13],
+                        $"Subrosia tick{ticks}: destination banner state/counter/position differs.");
+            }
             foreach(int offset in new[]{4,5,6,8,0x0e,0x0f,0x14,0x15})
                 FailIf(s.Memory.ReadWramByte(0xd000+offset)!=native.ReadNativeByte(0xd000+offset),
                     $"Subrosia ${group:x1}:${room:x2}/tick{ticks}: Link byte${offset:x2} differs: port${s.Memory.ReadWramByte(0xd000+offset):x2}, ROM${native.ReadNativeByte(0xd000+offset):x2}.");

@@ -53,6 +53,11 @@ internal sealed partial class SeasonsRoomTransitionController
         else if (state == 1 && substate == 2)
         {
             LoadWarpDestination();
+            // cutscene15@substate2 calls func_5c6b (initializeRoom and
+            // checkDisplayEraOrSeasonInfo), then updateInteractions before
+            // the ordinary object walk. Use the same live interaction pass
+            // rather than a presentation-only initialization of room actors.
+            _entities.UpdateNativeInteractionPass(_player, _entities.FrameCounter);
             memory.SetField("wCutsceneState", 2); memory.SetField("wGenericCutscene.cbb3", 0);
             memory.SetField("wLinkForceState", 0); memory.SetField("wWarpTransition", 8);
             _player.SetSubrosiaWarpObjectMask(0x81);
@@ -87,11 +92,6 @@ internal sealed partial class SeasonsRoomTransitionController
     {
         if (_subrosiaWarp) _player.SetScriptedPosition(spawn);
         else base.PlaceStandingWarpDestination(spawn);
-    }
-    private protected override void InitializeDestinationEntities(OracleRoomData room, Warp warp)
-    {
-        base.InitializeDestinationEntities(room, warp);
-        if (_subrosiaWarp) _entities.PrepareNativeInteractionsForRoomLoad(_player);
     }
     private protected override void BeginDestinationPresentation(Vector2 spawn)
     { if (!_subrosiaWarp) base.BeginDestinationPresentation(spawn); }

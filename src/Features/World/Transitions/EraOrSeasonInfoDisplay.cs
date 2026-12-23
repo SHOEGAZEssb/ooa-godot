@@ -19,6 +19,8 @@ internal sealed partial class EraOrSeasonInfoDisplay : TransitionOffsetNode2D
     internal int SubId => _record.SubId;
     internal EraOrSeasonInfoStage Stage => _stage;
     internal int Counter => _counter;
+    internal int NativeAnimationCounter => _animation?.RemainingUpdates ?? 0;
+    internal int NativeAnimationParameter => _animation?.CurrentParameter ?? 0;
     internal bool Finished => _stage == EraOrSeasonInfoStage.Finished;
     internal byte? PendingGraphicsHeader => _stage == EraOrSeasonInfoStage.Initializing
         ? InteractionGraphicsHeaders.For(AssetRoot).Get(InteractionId.EraOrSeasonInfo,
@@ -61,6 +63,7 @@ internal sealed partial class EraOrSeasonInfoDisplay : TransitionOffsetNode2D
             record.TileBase,
             record.Palette,
             positionedOam: true);
+        _animation.SetAnimation(0); // interactionInitGraphics initializes the timer even for a static frame.
         if (!_animation.HasFrames ||
             _animation.CurrentParameter != 0 ||
             TextureSize != new Vector2I(32, 16))
