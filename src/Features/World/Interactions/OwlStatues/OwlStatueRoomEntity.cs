@@ -7,7 +7,8 @@ namespace Oracles;
 /// its source subid.
 /// </summary>
 internal sealed partial class OwlStatueRoomEntity : TransitionOffsetNode2D,
-    IRoomEntity, IFixedRoomEntity, ISeedCollisionTarget, IObjectCollisionHeightRoomEntity
+    IRoomEntity, IFixedRoomEntity, ISeedCollisionTarget, IObjectCollisionHeightRoomEntity,
+    IScreenTransitionPreloadRoomEntity, INativeObjectGraphicsInitialization
 {
     public NativeObjectPool NativePool => NativeObjectPool.Part;
     public int CollisionZ => 0;
@@ -16,7 +17,11 @@ internal sealed partial class OwlStatueRoomEntity : TransitionOffsetNode2D,
     private readonly EnemyAnimationPlayer _animation;
     private readonly Func<OwlStatueSparkleSpawn,bool> _tryCreateSparkle;
     private int _counter;
-    private bool _activationPending;
+    private bool _activationPending, _nativeInitialized;
+    private readonly OracleRoomData _room;
+    private readonly Func<long> _animationTick;
+    public bool GraphicsOnlyOnRoomArrival => false;
+    public byte? PendingGraphicsHeader => !_nativeInitialized ? PartGraphicsHeaders.For(AssetRoot).Get(PartId.OwlStatue) : null;
 
     internal OwlStatueRoomEntity(
         RoomObjectRecord source,
@@ -37,6 +42,8 @@ internal sealed partial class OwlStatueRoomEntity : TransitionOffsetNode2D,
         }
 
         _record = record;
+        _room = room;
+        _animationTick = animationTick;
         _messageRequested = messageRequested;
         _tryCreateSparkle = tryCreateSparkle;
         Name = $"OwlStatue_{record.SubId:x2}";
@@ -45,16 +52,6 @@ internal sealed partial class OwlStatueRoomEntity : TransitionOffsetNode2D,
         Position = new Vector2(
             (source.PackedPosition & 0x0f) * OracleRoomData.MetatileSize + 8,
             (source.PackedPosition >> 4) * OracleRoomData.MetatileSize + 8);
-
-        room.SetPositionTileAndCollision(
-            Position,
-            (byte)record.FloorTile,
-            (byte)record.FloorCollision,
-            animationTick(),
-            // state 0 writes wRoomLayout=$00 after the room BG has already
-            // been drawn. That logical/collision change must not redraw the
-            // visible ground beneath the statue.
-            preserveRenderedTile: true);
 
         Image sourceImage = OracleGraphicsCache.LoadImage(
             AssetRoot + $"gfx/{record.Sprite}.png");
@@ -65,7 +62,22 @@ internal sealed partial class OwlStatueRoomEntity : TransitionOffsetNode2D,
             record.TileBase,
             record.Palette);
         _animation.SetAnimation(0);
+        Visible = false;
+    }
+
+    private void AdmitNativeStateZero()
+    {
+        if (_nativeInitialized) return;
+        _nativeInitialized = true;
+        _room.SetPositionTileAndCollision(Position, (byte)_record.FloorTile, (byte)_record.FloorCollision,
+            _animationTick(), preserveRenderedTile: true);
         Visible = true;
+    }
+
+    public ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)
+    {
+        AdmitNativeStateZero();
+        return ScreenTransitionPresentation.Visible;
     }
 
     public Node2D Node => this;
@@ -84,6 +96,7 @@ internal sealed partial class OwlStatueRoomEntity : TransitionOffsetNode2D,
         ICollection<RoomEntitySpawn> spawns)
     {
         ElapsedUpdates++;
+        if (!_nativeInitialized) { AdmitNativeStateZero(); return; }
         // partCode13 consumes the post-object hit on its next visit and
         // decrements the activation counter on that same visit.
         if (_activationPending)
@@ -151,7 +164,7 @@ internal sealed partial class OwlStatueRoomEntity : TransitionOffsetNode2D,
         int seedItem,
         ICollection<RoomEntitySpawn> spawns)
     {
-        if (seedItem != ItemId.MysterySeed ||
+        if (!_nativeInitialized || seedItem != ItemId.MysterySeed ||
             !RoomEntityManager.ObjectCollisionXYOverlaps(CollisionBounds, hitbox))
         {
             return SeedHitResult.None;

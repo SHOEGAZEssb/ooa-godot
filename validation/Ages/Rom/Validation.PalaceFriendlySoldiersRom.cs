@@ -30,7 +30,7 @@ public sealed partial class ValidationRoot
             int updates = 0;
             var publication = new InteractionMovementPublication(_entities, _runtimeState);
             int frames = placement.Var03 is 0 or 1 or 7 ? 220 : 2;
-            StepGameplayUpdates(frames, Vector2.Zero, batched: batched, afterUpdate: () =>
+            Application.StepLogicalUpdates(frames, Vector2.Zero, batched: batched, afterUpdate: () =>
             {
                 InteractionMovementPublication.Seed(rom);
                 rom.AdvanceInteractions(++updates);
@@ -53,16 +53,16 @@ public sealed partial class ValidationRoot
             LoadValidationRoom(1, 0x06); _inventory.EquipA(0); _inventory.EquipB(0);
             _player.WarpTo(new Vector2(40, 88));
             FailIf(_currentRoom.IsSolid(_player.Position), "1:06 soldier approach starts in solid geometry.");
-            StepGameplayUpdates(30, Vector2.Up, ["move_up"], batched: batched);
+            Application.StepLogicalUpdates(30, Vector2.Up, ["move_up"], batched: batched);
             var actor = _entities.Entities<NpcCharacter>().Single(npc => npc.Record.Var03 == 3);
             FailIf(!actor.CanTalkTo(_player), "1:06 v$03 soldier is not reachable through its room geometry.");
             for (int repeat = 0; repeat < 2; repeat++)
             {
-                StepGameplayUpdates(1, Vector2.Zero, ["attack"], ["attack"], batched: batched);
+                Application.StepLogicalUpdates(1, Vector2.Zero, ["attack"], ["attack"], batched: batched);
                 FailIf(!_dialogue.IsOpen || _dialogue.CurrentMessage !=
                     "Ambi has gone\nalone on a\nsoul-searching\njourney. I hope\nshe returns\nsafely...",
                     "1:06 stationary palace soldier must open source TX_5910 on each A interaction.");
-                _dialogue.Close(); StepGameplayUpdates(1, Vector2.Zero, batched: batched);
+                _dialogue.Close(); Application.StepLogicalUpdates(1, Vector2.Zero, batched: batched);
             }
         }
 
@@ -88,26 +88,26 @@ public sealed partial class ValidationRoot
                     _runtimeState.ReadWramByte(AgesWramAddress.wDisabledObjects) != rom[0xcc8a],
                     $"5:d4 friendly patrol talk handoff differs at update {updates}.");
             }
-            StepGameplayUpdates(24,Vector2.Up,["move_up"],batched:batched,afterUpdate:Compare);
+            Application.StepLogicalUpdates(24,Vector2.Up,["move_up"],batched:batched,afterUpdate:Compare);
             FailIf(!actor.CanTalkTo(_player), "5:d4 friendly patroller is not reachable from the corridor.");
             for (int repeat=0; repeat<2; repeat++)
             {
                 rom[slot+0x31]=1;
-                StepGameplayUpdates(1,Vector2.Zero,["attack"],["attack"],batched,Compare);
-                StepGameplayUpdates(2,Vector2.Zero,batched:batched,afterUpdate:Compare);
+                Application.StepLogicalUpdates(1,Vector2.Zero,["attack"],["attack"],batched,Compare);
+                Application.StepLogicalUpdates(2,Vector2.Zero,batched:batched,afterUpdate:Compare);
                 FailIf(!_dialogue.IsOpen || rom.Word(0xcba2) != 0x5d13 || rom[0xcc02] != 0x80,
                     "5:d4 moving soldier must stop for source TX_5913 and own input/menu.");
                 Vector2 heldLink = _player.Position;
-                StepGameplayUpdates(3,Vector2.Right,["move_right"],batched:batched,afterUpdate:Compare);
+                Application.StepLogicalUpdates(3,Vector2.Right,["move_right"],batched:batched,afterUpdate:Compare);
                 FailIf(_player.Position != heldLink, "Palace patroller dialogue allowed held input to move Link.");
                 _dialogue.Close(); rom[0xcba0]=0;
-                StepGameplayUpdates(36,Vector2.Zero,batched:batched,afterUpdate:Compare);
+                Application.StepLogicalUpdates(36,Vector2.Zero,batched:batched,afterUpdate:Compare);
                 FailIf(_runtimeState.ReadWramByte(AgesWramAddress.wDisabledObjects) != 0 ||
                     _runtimeState.ReadWramByte(AgesWramAddress.wMenuDisabled) != 0,
                     "Palace patroller must restore input/menu after its native 30-update pause.");
                 // the native patrol has advanced only a few pixels; approach
                 // again through collision instead of placing Link in its body.
-                StepGameplayUpdates(4,Vector2.Up,["move_up"],batched:batched,afterUpdate:Compare);
+                Application.StepLogicalUpdates(4,Vector2.Up,["move_up"],batched:batched,afterUpdate:Compare);
                 FailIf(!actor.CanTalkTo(_player), "5:d4 patroller did not remain reachable after resuming.");
             }
         }

@@ -28,7 +28,7 @@ public sealed partial class ValidationRoot
             rom[0xc4ab] = 2; // fadeinFromWhite, before cutscene00 calls updateAllObjects.
             rom.AdvanceEnemies(1);
             rom.AdvanceParts();
-            app.Step(1, Vector2.Zero);
+            app.StepLogicalUpdates(1, Vector2.Zero);
             var seeds = CheckVisibleSeedParts(session.Entities, address => rom[address]);
             app.Step(16, Vector2.Zero);
             FailIf(!session.Fading || !seeds.All(seed => seed.IsVisibleInTree()), "Mystery Seeds must be visible during the destination fade.");
@@ -107,6 +107,8 @@ public sealed partial class ValidationRoot
             app.Step(1, Vector2.Zero);
             var first = session.Entities.Entities<SeedOnTree>()[0];
             session.Entities.ApplySwordHit(first.CollisionBounds, session.Link.Position);
+            session.Entities.ResolvePostObjectCollisions(session.Link);
+            app.StepLogicalUpdates(1, Vector2.Zero);
             FailIf(!session.Dialogue.IsOpen || first.CollisionEnabled ||
                 session.Memory.ReadField("wSeedTreeRefilledBitset") != 0xfc,
                 "Without a Satchel the slash must show TX_0035 and retain the Ember refill bit.");
@@ -119,7 +121,8 @@ public sealed partial class ValidationRoot
             foreach (var seed in session.Entities.Entities<SeedOnTree>().ToArray())
             {
                 session.Entities.ApplySwordHit(seed.CollisionBounds, session.Link.Position);
-                app.Step(90, Vector2.Zero);
+                session.Entities.ResolvePostObjectCollisions(session.Link);
+                app.StepLogicalUpdates(90, Vector2.Zero);
             }
             FailIf(session.Link.Inventory.EmberSeeds != 0x20 || session.Entities.Entities<SeedOnTree>().Count != 0 ||
                 session.Memory.ReadField("wSeedTreeRefilledBitset") != 0x7c,
@@ -211,11 +214,12 @@ public sealed partial class ValidationRoot
         noSatchelManager.AdvanceEntityFrames(1.0 / 60.0, _player);
 
         SeedOnTree blockedSeed = perched[0];
+        bool contact = noSatchelManager.ApplySwordHit(blockedSeed.CollisionBounds, _player.Position);
+        noSatchelManager.ResolvePostObjectCollisions(_player);
+        FailIf(messages.Count != 0, "The item post pass must mark the seed without executing its handler.");
+        noSatchelManager.AdvanceEntityFrames(FixedUpdateClock.UpdateDelta, _player);
         FailIf(
-            noSatchelManager.ApplySwordHit(
-                blockedSeed.CollisionBounds,
-                _player.Position) ||
-            messages.Count != 1 ||
+            contact || messages.Count != 1 ||
             messages[0].TextId != database.NoSatchelTextId ||
             messages[0].Message != database.Visual.NoSatchelMessage ||
             blockedSeed.CollisionEnabled ||
@@ -266,6 +270,9 @@ public sealed partial class ValidationRoot
         collectionManager.ApplySwordHit(
             falling.CollisionBounds,
             _player.Position);
+        collectionManager.ResolvePostObjectCollisions(_player);
+        FailIf(falling.State != SeedOnTreeState.Perched, "The item post pass cannot begin part flight itself.");
+        collectionManager.AdvanceEntityFrames(FixedUpdateClock.UpdateDelta, _player);
         FailIf(
             falling.State != SeedOnTreeState.Fallen ||
             falling.SpeedZ != database.InitialSpeedZ ||

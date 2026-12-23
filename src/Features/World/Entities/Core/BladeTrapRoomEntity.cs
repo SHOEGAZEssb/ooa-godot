@@ -2,12 +2,14 @@
 namespace Oracles;
 
 internal sealed class BladeTrapRoomEntity : CombatEnemyRoomEntityAdapter<BladeTrapCharacter>,
-    IFixedRoomEntity, ISwordAttackerKnockbackRoomEntity,
+    IFixedRoomEntity, ISwordAttackerKnockbackRoomEntity, IPostObjectMeleeCollisionRoomEntity,
     IItemCollisionHittableRoomEntity, IExpertPunchHittableRoomEntity,
     IScreenTransitionPreloadRoomEntity, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
 {
     private readonly Action<int> _sound;
     protected override int NativeItemReactionFlags => Entity.Record.SubId == 0 ? 1 : 8;
+    public bool MeleeReportsContact => true;
+    public SwordContactFlags MeleeContactFlags => (SwordContactFlags)NativeItemReactionFlags;
     internal BladeTrapRoomEntity(BladeTrapCharacter trap, EnemyCombatSourceDescriptor source,
         Action<int> sound) : base(trap, trap.SetTransitionDrawOffset,
         EnemyCombatDescriptor.WithContactDamage(source, trap, trap.Record.DamageQuarters,

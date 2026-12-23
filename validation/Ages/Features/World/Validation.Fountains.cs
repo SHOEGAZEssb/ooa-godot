@@ -66,10 +66,10 @@ public sealed partial class ValidationRoot
                 }
                 FailIf(!found, $"Fountain ${actor.Placement.SubId:x2} pixels must use source paletteData5948/5940 shade {(basin ? 1 : 3)}: {string.Join(';', colors)}.");
             }
-            StepGameplayUpdates(1, Vector2.Zero, batched: batched);
+            Application.StepLogicalUpdates(1, Vector2.Zero, batched: batched);
             for (int n = 2; n <= 48; n += 2)
             {
-                StepGameplayUpdates(2, Vector2.Zero, batched: batched);
+                Application.StepLogicalUpdates(2, Vector2.Zero, batched: batched);
                 FailIf(actors[0].AnimationFrame != n / 12 % 4 || actors[1].AnimationFrame != n / 6 % 2,
                     $"Fountain diverged from source animation after {n} state1 updates.");
             }
@@ -77,11 +77,11 @@ public sealed partial class ValidationRoot
             // until the room scroll finishes, without editing world positions.
             _entities.BeginScreenTransition(group, _currentRoom, new(160, 0), _player);
             actors = _entities.Entities<FountainDecorationRoomEntity>().OrderBy(a => a.Placement.SubId).ToArray();
-            StepGameplayUpdates(24, Vector2.Zero, batched: batched);
+            Application.StepLogicalUpdates(24, Vector2.Zero, batched: batched);
             FailIf(actors.Any(a => !a.Visible || a.AnimationFrame != 0 || a.TransitionDrawOffset != new Vector2(160, 0)),
                 "Incoming fountain state0 must render initial OAM and freeze animation during scrolling.");
             _entities.FinishScreenTransition();
-            StepGameplayUpdates(6, Vector2.Zero, batched: batched);
+            Application.StepLogicalUpdates(6, Vector2.Zero, batched: batched);
             FailIf(actors[0].AnimationFrame != 0 || actors[1].AnimationFrame != 1,
                 "Fountain must resume its separate clocks after scrolling.");
         }

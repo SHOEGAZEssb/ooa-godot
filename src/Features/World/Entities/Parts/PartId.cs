@@ -13,6 +13,7 @@ public static class PartId
     public const int Button = 0x09;
     // constants/common/parts.s: PART_RESPAWNABLE_BUSH
     public const int RespawnableBush = 0x0f;
+    public const int SeedOnTree = 0x10;
     // constants/common/parts.s: PART_OWL_STATUE
     public const int OwlStatue = 0x13;
     // constants/common/parts.s: PART_GASHA_TREE

@@ -1,0 +1,84 @@
+namespace Oracles;
+
+public sealed partial class ValidationRoot
+{
+    private void ValidateSharedBladeTrapSwordContactRom()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, (root, batched) =>
+            {
+                bool ages = game == OracleGame.Ages;
+                if (ages) root.LoadDebugRoom(4, 0x70);
+                else root._seasonsGameplay!.DebugTravel(4, 0x38);
+                var session = root._gameplaySession!;
+                var world = session.Entities;
+                var rooms = session.Rooms;
+                var player = root._scene.Player;
+                var room = rooms.CurrentRoom;
+                world.Clear(); player.ClearNativeItemParents();
+                // Isolate the native item-before-body collision on open floor.
+                for (int y = 2; y <= 6; y++)
+                for (int x = 2; x <= 8; x++)
+                    room.SetPositionTileAndCollision(new(x * 16 + 8, y * 16 + 8), 0xa0, 0, 0);
+                player.WarpTo(new(40, 72)); player.Face(Vector2I.Up);
+                player.Inventory.GiveTreasure(TreasureId.Sword, 1);
+                player.Inventory.EquipA(TreasureId.None); player.Inventory.EquipB(TreasureId.Sword);
+                var traps = new List<BladeTrapCharacter>();
+                var native = SharedNativeEnemyReference(rooms, player, EnemyId.BladeTrap);
+                native[0xcbca] = 0;
+                native[0xcd00] = native[0xcdd1] = 1;
+                native[0xd008] = ObjectDirection.Up;
+                native.InitializeWalkingAnimation();
+                native.SetNativeByte(ages ? 0xcc1b : 0xcc1a, 0x1a);
+                for (int index = 0; index < 2; index++)
+                {
+                    var at = new Vector2(82, index == 0 ? 56 : 83);
+                    var trap = new BladeTrapCharacter();
+                    trap.Initialize(EnemyDefinitionDatabase.For(rooms.AssetRoot).Get(EnemyId.BladeTrap, 1), room,
+                        at, world.Random, session.Sound.PlaySound);
+                    var source = new EnemyHandlerRegistry(rooms.AssetRoot).ResolveHandler(EnemyId.BladeTrap, 1,
+                        "bladeAndFlameTrap.s").CombatSource(index, 0, "bladeAndFlameTrap.s");
+                    var adapter = new BladeTrapRoomEntity(trap, source, session.Sound.PlaySound);
+                    world.EnemySlots.Bind(adapter, index); world.AddEntity(adapter); traps.Add(trap);
+                    int slot = 0xd080 + index * 0x100;
+                    native[slot] = 1; native[slot + 1] = EnemyId.BladeTrap; native[slot + 2] = 1;
+                    native.Word(slot + 10, (int)at.Y * 256); native.Word(slot + 12, (int)at.X * 256);
+                }
+                var rng = world.Random.CaptureState(); native[0xff94] = rng.Rng1; native[0xff95] = rng.Rng2;
+                var app = new ApplicationValidationFixture(root);
+                for (int visit = 0; visit < 2; visit++)
+                {
+                    app.StepLogicalUpdates(1, Vector2.Zero, batched: batched);
+                    native.AdvanceEnemies(world.FrameCounter);
+                }
+                player.WarpTo(new(72, 72)); player.Face(Vector2I.Up);
+                native.Word(0xd00c, 72 * 256); native.Word(0xd00a, 72 * 256);
+                int hp = player.HealthQuarters, hpAddress = ages ? 0xc6aa : 0xc6a2;
+                int update = 0; bool clink = false, recoil = false;
+                void Compare()
+                {
+                    native.UpdateCombatFrame(world.FrameCounter, ++update == 1 ? 0x42 : 0);
+                    Vector2 xy = new(native.Word(0xd00c) / 256f, native.Word(0xd00a) / 256f);
+                    clink |= native[0xd62d] != 0; recoil |= native[0xd02d] != 0;
+                    FailIf(player.HealthQuarters != native.ReadNativeByte(hpAddress) ||
+                        (clink && !recoil && player.HealthQuarters != hp) ||
+                        player.PrecisePosition != xy,
+                        $"{game}: blade trap clink update {update}: HP {player.HealthQuarters}/{native.ReadNativeByte(hpAddress)}, position {player.PrecisePosition}/{xy}.");
+                    for (int index = 0; index < traps.Count; index++)
+                    {
+                        int slot = 0xd080 + index * 0x100;
+                        var trap = traps[index];
+                        FailIf(trap.InvincibilityCounter != unchecked((sbyte)native[slot + 0x2b]) ||
+                            trap.Position != new Vector2(native.Word(slot + 12) / 256f, native.Word(slot + 10) / 256f),
+                            $"{game}: blade trap {index} update {update}: invincibility or movement differs from native.");
+                    }
+                }
+                app.StepLogicalUpdates(1, Vector2.Up, ["item"], ["item"], batched, Compare);
+                for (int visit = 0; visit < 16 && !recoil; visit++)
+                    app.StepLogicalUpdates(1, Vector2.Zero, batched: batched, afterUpdate: Compare);
+                // The first Link update after transfer executes recoil, not body damage.
+                app.StepLogicalUpdates(1, Vector2.Zero, batched: batched, afterUpdate: Compare);
+                FailIf(!clink || !recoil || player.HealthQuarters != hp, $"{game}: original sword contact must clink and transfer recoil without damage.");
+            });
+    }
+}

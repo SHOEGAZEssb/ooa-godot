@@ -400,6 +400,7 @@ public sealed partial class RoomEntityManager : IDisposable
 	}
 
 	public bool ScreenTransitionActive => _screenTransitionActive;
+	internal bool RoomTransitionOwnsPalette => ScreenTransitionActive || (_runtimeState.ReadField("wScrollMode") & 2) != 0;
 	internal void PublishCompanionGraphics()
 	{
 		if(_runtimeState.ReadWramByte(0xd101) is >= SpecialObjectId.Ricky and <= SpecialObjectId.Moosh &&
@@ -1609,8 +1610,13 @@ public sealed partial class RoomEntityManager : IDisposable
 		Vector2 source = sourcePosition ?? hitbox.GetCenter();
 		bool ApplyHit(IRoomEntity entity)
 		{
-			if(deferAll && collectItemDrops && entity is ILinkSwordCollectibleRoomEntity collectible)
+			if (collectItemDrops && entity is ILinkSwordCollectibleRoomEntity collectible &&
+				(deferAll || entity is IPostObjectMeleeCollisionRoomEntity))
+			{
+				if (entity is IPostObjectMeleeCollisionRoomEntity && entity is IObjectCollisionHeightRoomEntity collectibleHeight &&
+					!ObjectCollisionZOverlaps(collectibleHeight.CollisionZ, itemZ, 7)) return false;
 				return collectible.TryCollectWithSword(hitbox);
+			}
 			if (entity is not ISwordHittableRoomEntity swordHittable) return false;
 			// collisionEffects.s compares Enemy.zh with Item.zh before XY.
 			int targetZ = entity is IObjectCollisionHeightRoomEntity height ? height.CollisionZ : 0;
@@ -1633,7 +1639,7 @@ public sealed partial class RoomEntityManager : IDisposable
 		_postObjectMeleeHitFactory = entity =>
 		{
 			if ((!deferAll && entity is not IPostObjectMeleeCollisionRoomEntity) ||
-				entity is not ISwordHittableRoomEntity && !(deferAll && collectItemDrops && entity is ILinkSwordCollectibleRoomEntity)) return null;
+				entity is not ISwordHittableRoomEntity && !(collectItemDrops && entity is ILinkSwordCollectibleRoomEntity)) return null;
 			return () =>
 			{
 				if (entity is IRoomEntityLifetime { Finished: true } ||
@@ -1646,7 +1652,7 @@ public sealed partial class RoomEntityManager : IDisposable
 		foreach (IRoomEntity entity in _activeEntities.ToArray())
 		{
 			if (collectItemDrops && !deferAll &&
-				entity is ILinkSwordCollectibleRoomEntity collectible)
+				entity is ILinkSwordCollectibleRoomEntity collectible && entity is not IPostObjectMeleeCollisionRoomEntity)
 			{
 				// COLLISIONEFFECT_23 does not write Item.var2a, so collecting
 				// a drop must not count as enemy contact for the sword.

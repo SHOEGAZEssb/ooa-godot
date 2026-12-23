@@ -105,6 +105,12 @@ internal sealed partial class NativeRomAssets
         int enemyData = _symbols["enemyData"];
         Add("metadata/enemy_graphics_headers.bin",
             Enumerable.Range(0, 0x80).Select(id => _rom[enemyData + id * 4]).ToArray());
+        // partGetObjectGfxIndex indexes the first byte of the original 8-byte rows.
+        int partData = _symbols["partData"];
+        // Original partData tables end at $5a in Ages and $53 in Seasons.
+        int partCount = _ages ? 0x5b : 0x54;
+        Add("metadata/part_graphics_headers.bin",
+            Enumerable.Range(0, partCount).Select(id => _rom[partData + id * 8]).ToArray());
         ReadTables(index);
         ReadScripts();
         const int linkAddress = 0x68000, linkLength = 0x22e0, rodAddress = 0x6af40, rodLength = 0xa0;

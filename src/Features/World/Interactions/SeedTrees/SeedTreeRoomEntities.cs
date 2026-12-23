@@ -42,8 +42,19 @@ internal sealed class SeedOnTreeRoomEntity(SeedOnTree seed)
     : RoomEntityAdapter<SeedOnTree>(
         seed, seed.SetTransitionDrawOffset, NativeObjectPool.Part),
         IFixedRoomEntity, IRoomEntityLifetime,
-        ILinkSwordCollectibleRoomEntity
+        ILinkSwordCollectibleRoomEntity, IPostObjectMeleeCollisionRoomEntity, IObjectCollisionHeightRoomEntity,
+        IScreenTransitionPreloadRoomEntity, INativeObjectGraphicsInitialization
 {
+    public bool MeleeReportsContact => false;
+    public int CollisionZ => Entity.CollisionZ;
+    public bool GraphicsOnlyOnRoomArrival => false;
+    public byte? PendingGraphicsHeader => !Entity.NativeInitialized
+        ? PartGraphicsHeaders.For(Entity.AssetRoot).Get(PartId.SeedOnTree) : null;
+    public ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)
+    {
+        Entity.AdmitNativeStateZero();
+        return ScreenTransitionPresentation.Visible;
+    }
     public bool Finished => Entity.Finished;
 
     public void UpdateFrame(

@@ -37,20 +37,6 @@ internal sealed partial class WaterfallWarpRoomEntity(WaterfallWarpRecord record
         warpRequested(record.Warp);
     }
 
-    // bank0.objectCheckCollidedWithLink_notDeadAndNotGrabbing indexes the controlled
-    // body, including its own radii and height, before the rider copy at frame end.
-    internal static bool TouchingLink(OracleRuntimeState memory, Player player, Vector2 center, Vector2 radii)
-    {
-        const int blockedGrabMask = 0xbe, heightRadius = 7;
-        if (player.IsDying || memory.ReadField("wLinkDeathTrigger") != 0 ||
-            (memory.ReadField("wLinkGrabState") & blockedGrabMask) != 0) return false;
-        Rect2 bounds = new(center - radii, radii * 2);
-        if (!CompanionRuntimeState.ControlsLink(memory))
-            return RoomEntityManager.ObjectCollisionZOverlaps(player.ObjectZHigh, 0, heightRadius) &&
-                Player.EnemyCollisionOverlaps(player.Position, bounds);
-        Vector2 position = CompanionRuntimeState.Read(memory).Position;
-        Vector2 radius = CompanionRuntimeState.ReadCollisionRadii(memory);
-        return RoomEntityManager.ObjectCollisionZOverlaps(memory.ReadWramByte(0xd10f), 0, heightRadius) &&
-            RoomEntityManager.ObjectCollisionXYOverlaps(bounds, new(position - radius, radius * 2));
-    }
+    internal static bool TouchingLink(OracleRuntimeState memory, Player player, Vector2 center, Vector2 radii) =>
+        NativeLinkObjectContact.TouchingNotDeadOrGrabbing(memory, player, new(center - radii, radii * 2), 0);
 }

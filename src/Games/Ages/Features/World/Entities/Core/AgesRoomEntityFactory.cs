@@ -360,7 +360,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
         if (darkRoomRecords.Count > 0)
         {
             var torches = LightableTorchDatabase.For(AssetRoot);
-            var darkRoomState = new DarkRoomState(room, torches, placementContext.Kind == EnemyPlacementEntryKind.Scrolling);
+            var darkRoomState = new DarkRoomState(room, torches, owner.RoomTransitionOwnsPalette);
             foreach (DarkRoomDatabaseRecord record in darkRoomRecords)
             {
                 placements.Bind(record.Order, record.Id, record.SubId, () => [record.Kind switch

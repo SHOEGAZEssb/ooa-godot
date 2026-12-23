@@ -17,11 +17,10 @@ internal partial class SeedOnTree : TransitionOffsetNode2D
     private Texture2D _texture = null!;
     private Vector2 _textureOffset;
     private Vector2 _precisePosition;
-    private Vector2 _lastLinkPosition;
     private int _zFixed;
     private int _speedZ;
     private int _angle;
-    private int _collisionDelay;
+    private bool _pendingSwordHit;
     private bool _collisionEnabled;
     private OracleRuntimeState _movementMemory = null!;
 
@@ -32,6 +31,10 @@ internal partial class SeedOnTree : TransitionOffsetNode2D
     internal int SpeedZ => _speedZ;
     internal int Angle => _angle;
     internal bool CollisionEnabled => _collisionEnabled;
+    internal bool NativeInitialized { get; private set; }
+    internal Vector2 PrecisePosition => _precisePosition;
+    internal int ZFixed => _zFixed;
+    internal int CollisionZ => _zFixed >> 8;
     internal bool Finished => State == SeedOnTreeState.Finished;
     internal Rect2 CollisionBounds => new(
         Position - new Vector2(
@@ -66,8 +69,7 @@ internal partial class SeedOnTree : TransitionOffsetNode2D
         _precisePosition = position;
         Position = OracleObjectMath.ToPixelPosition(position);
         State = SeedOnTreeState.Perched;
-        _collisionEnabled = true;
-        Visible = true;
+        Visible = false;
 
         Image source = OracleGraphicsCache.LoadImage(
             AssetRoot + $"gfx/{database.Visual.Sprite}.png");
@@ -85,17 +87,29 @@ internal partial class SeedOnTree : TransitionOffsetNode2D
             sourceGrayscaleInverted: true);
     }
 
+    internal void AdmitNativeStateZero()
+    {
+        if (NativeInitialized) return;
+        NativeInitialized = true;
+        _collisionEnabled = true;
+        Visible = true;
+    }
+
     internal void UpdateFrame(Player player)
     {
-        _lastLinkPosition = player.Position;
+        if (!NativeInitialized) { AdmitNativeStateZero(); return; }
+        if (_pendingSwordHit)
+        {
+            _pendingSwordHit = false;
+            KnockOffTree(player);
+            return;
+        }
         switch (State)
         {
             case SeedOnTreeState.Fallen:
-                if (_collisionDelay > 0)
-                    _collisionDelay--;
-                if (_collisionDelay == 0 && LinkOverlaps(player))
+                if (LinkOverlaps(player))
                 {
-                    Collect();
+                    State = SeedOnTreeState.AwaitingCollection;
                     return;
                 }
 
@@ -109,12 +123,16 @@ internal partial class SeedOnTree : TransitionOffsetNode2D
                     // half-height bounce.
                     if (_speedZ < 0x100)
                     {
-                        Collect();
+                        State = SeedOnTreeState.AwaitingCollection;
                         return;
                     }
                     _speedZ = -_speedZ / 2;
                 }
                 QueueRedraw();
+                return;
+
+            case SeedOnTreeState.AwaitingCollection:
+                Collect();
                 return;
 
             case SeedOnTreeState.AwaitingIntroText:
@@ -126,13 +144,16 @@ internal partial class SeedOnTree : TransitionOffsetNode2D
 
     internal bool TryCollectWithSword(Rect2 hitbox)
     {
-        if (State != SeedOnTreeState.Perched ||
-            !_collisionEnabled ||
-            !hitbox.Intersects(CollisionBounds))
-        {
-            return false;
-        }
+        if (State != SeedOnTreeState.Perched || _pendingSwordHit || !_collisionEnabled ||
+            !RoomEntityManager.ObjectCollisionXYOverlaps(CollisionBounds, hitbox)) return false;
+        // COLLISIONEFFECT_23 sets health to zero after the part's visit.
+        // partCode10 @dead consumes it on the next admitted visit.
+        _pendingSwordHit = true;
+        return true;
+    }
 
+    private void KnockOffTree(Player player)
+    {
         _collisionEnabled = false;
         if (_inventory?.HasTreasure(
                 TreasureId.SeedSatchel) != true)
@@ -146,39 +167,17 @@ internal partial class SeedOnTree : TransitionOffsetNode2D
                     _database.Visual.NoSatchelMessage,
                     Position);
             }
-            return true;
+            return;
         }
 
         _zFixed = 0;
         _speedZ = _database.InitialSpeedZ;
-        _angle = OracleObjectMovement.Shared.RelativeAngle(
-            Position, _lastLinkPosition);
-        _collisionDelay = _database.CollisionDelay;
+        _angle = OracleObjectMovement.Shared.RelativeAngle(Position, player.ActiveLinkObjectPosition);
         State = SeedOnTreeState.Fallen;
-        return true;
     }
 
-    private bool LinkOverlaps(Player player)
-    {
-        if (!player.AcceptsRoomEntityContact ||
-            player.HealthQuarters <= 0 ||
-            player.IsCarryingObject ||
-            player.IsHoldingItemOneHand ||
-            player.IsHoldingItemTwoHands)
-        {
-            return false;
-        }
-
-        int zPixel = _zFixed >> 8;
-        if (Mathf.Abs(zPixel) >= 7)
-            return false;
-        Vector2 delta =
-            OracleObjectMath.ToPixelPosition(player.Position) - Position;
-        return Mathf.Abs(delta.X) <
-                _database.CollisionRadiusX + _database.LinkRadius &&
-            Mathf.Abs(delta.Y) <
-                _database.CollisionRadiusY + _database.LinkRadius;
-    }
+    private bool LinkOverlaps(Player player) =>
+        NativeLinkObjectContact.TouchingNotDeadOrGrabbing(_movementMemory, player, CollisionBounds, CollisionZ);
 
     private void Collect()
     {
@@ -201,9 +200,8 @@ internal partial class SeedOnTree : TransitionOffsetNode2D
             _type.TreasureId,
             _database.TreasureParameter);
         _soundRequested(_database.CollectionSound);
-        Visible = false;
-        QueueRedraw();
-
+        // state4/substate1 keeps the native seed until the introductory
+        // text closes; only the delete visit retires its visible part.
         if (!firstOfType)
             FinishCollection();
     }
@@ -233,6 +231,7 @@ internal enum SeedOnTreeState
 {
     Perched,
     Fallen,
+    AwaitingCollection,
     AwaitingIntroText,
     Finished
 }

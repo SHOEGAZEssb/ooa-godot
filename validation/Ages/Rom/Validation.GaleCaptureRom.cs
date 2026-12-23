@@ -77,7 +77,7 @@ public sealed partial class ValidationRoot
             void Step(int count = 1, int press = 0)
             {
                 int edge = press;
-                StepGameplayUpdates(count, Vector2.Zero, MenuRomActions(press), MenuRomActions(press), batched, () =>
+                Application.StepLogicalUpdates(count, Vector2.Zero, MenuRomActions(press), MenuRomActions(press), batched, () =>
                 {
                     if (acceptedAt != 0)
                     {

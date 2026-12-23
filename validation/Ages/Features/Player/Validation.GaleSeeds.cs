@@ -13,6 +13,7 @@ public sealed partial class ValidationRoot
         _player.WarpTo(firstGale.Position + new Vector2(0, 24));
         _entities.AdvanceEntityFrames(1.0 / 60.0, _player);
         _entities.ApplySwordHit(firstGale.CollisionBounds, _player.Position);
+        _entities.ResolvePostObjectCollisions(_player);
         for (int i = 0; i < 120 && !_inventory.HasTreasure(TreasureId.GaleSeeds); i++)
             base._Process(1.0 / 60.0);
         FailIf(!_dialogue.IsOpen || _dialogue.CurrentMessage != DialogueBox.PlainText(new SeedTreeDatabase(AgesGameContent.AssetRoot).Type(3).IntroMessage) ||
@@ -22,6 +23,7 @@ public sealed partial class ValidationRoot
         _entities.AdvanceEntityFrames(1.0 / 60.0, _player);
         SeedOnTree repeatGale = _entities.Entities<SeedOnTree>()[0];
         _entities.ApplySwordHit(repeatGale.CollisionBounds, _player.Position);
+        _entities.ResolvePostObjectCollisions(_player);
         for (int i = 0; i < 120 && _inventory.GaleSeeds == 0x06; i++)
             _entities.AdvanceEntityFrames(1.0 / 60.0, _player);
         FailIf(_dialogue.IsOpen || _inventory.GaleSeeds != 0x12,

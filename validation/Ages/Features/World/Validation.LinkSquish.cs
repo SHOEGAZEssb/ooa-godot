@@ -48,7 +48,7 @@ public partial class ValidationRoot
         foreach (bool sideView in new[] { false,true })
         {
             void Step(int count = 1) =>
-                StepGameplayUpdates(count, Vector2.Zero, [], [], batched: batch);
+                Application.StepLogicalUpdates(count, Vector2.Zero, [], [], batched: batch);
             LoadValidationRoom(sideView ? 6 : 4,sideView ? 0x95 : 0x9b);
             Vector2 origin = sideView ? new(40,40) : new(136,136);
             Vector2 destination = sideView ? new(56,40) : new(136,104);

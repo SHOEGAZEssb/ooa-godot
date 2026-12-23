@@ -660,7 +660,7 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
                 () => owner.DoorPaletteFadeActive, DungeonEntrances.Entry(2), (id,message) => session.ShowText(id,message)),
             {Id:SeasonsInteractionId.Miscellaneous1,SubId:0x1d} => new SeasonsTorchPuzzleRoomEntity(session.Rooms, room, source, () =>
             {
-                var state = new DarkRoomState(room, LightableTorchDatabase.For(AssetRoot), owner.ScreenTransitionActive);
+                var state = new DarkRoomState(room, LightableTorchDatabase.For(AssetRoot), owner.RoomTransitionOwnsPalette);
                 _torches = state;
                 owner.ParseNativeObjectStream("objectData7e96", placement);
                 return state;
@@ -706,7 +706,7 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
         return new VasuShopNpcRoomEntity(npc, session.Vasu.Database);
     }
 
-    private static bool BoundExteriorPart(int id) => id is PartId.Switch or MoblinCannonRoomEntity.PartId;
+    private static bool BoundExteriorPart(int id) => id is PartId.Switch or PartId.OwlStatue or MoblinCannonRoomEntity.PartId;
 
     public IRoomEntity CreatePlacedPart(RoomObjectRecord source,OracleRoomData room)
     {
@@ -719,7 +719,7 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
             return new LightableTorchRoomEntity(_torches, source.PackedPosition, LightableTorchDatabase.For(AssetRoot),
                 owner.OnSoundRequested, (position, tile) => _common.SetPuzzleTile(room, position, tile));
         if (source is { Id: PartId.DarkRoomHandler, SubId: 1 })
-            _torches = new DarkRoomState(room, LightableTorchDatabase.For(AssetRoot), owner.ScreenTransitionActive);
+            _torches = new DarkRoomState(room, LightableTorchDatabase.For(AssetRoot), owner.RoomTransitionOwnsPalette);
         if (source is { Id: PartId.DarkRoomHandler, SubId: 0 or 1 } && _torches is DarkRoomState dark)
             return new DarkRoomHandlerRoomEntity(new(source.Group, source.Room, source.Order,
                 DarkRoomDatabaseObjectKind.Handler, source.Id, source.SubId, -1, -1, source.PackedPosition, 0, "-", source.Source),

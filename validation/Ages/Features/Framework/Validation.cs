@@ -756,6 +756,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSharedArmMimicScrollRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedEnemyScrollOrderRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedDarkRoomScrollRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedColdDarkRoomRevealRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedBackgroundScrollLinkRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedPincerMysterySeedRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateGiantBladeTrapRom, requiresRom: true);
@@ -1567,6 +1568,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSharedDynamicEnemyGraphicsRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedDynamicPlacementRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedMeleeBumpRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedBladeTrapSwordContactRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedZolArrivalGraphics, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedBoomerangMoblinScrollRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedBoomerangMoblinEmberRom, requiresRom: true, usesAgesFixture: false);
@@ -1699,6 +1701,9 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateHarpEffectsRom, requiresRom: true);
         RunIsolatedValidation(ValidateSeedTrees);
         RunIsolatedValidation(ValidateSeasonsSeedTreesRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedSeedTreeInitializationRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedOwlPartAdmissionRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedMysterySeedFlightRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsMysteryTreeArrivalRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateRoom180OwlStatue);
         RunIsolatedValidation(ValidateGashaSpots);

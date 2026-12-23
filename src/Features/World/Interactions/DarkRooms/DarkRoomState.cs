@@ -14,13 +14,13 @@ internal sealed class DarkRoomState : LightableTorchState
     internal int RenderedOffset => _fadeOffset;
     internal bool FadeActive { get; private set; }
 
-    internal DarkRoomState(OracleRoomData room, LightableTorchDatabase data, bool scrolling = false)
+    internal DarkRoomState(OracleRoomData room, LightableTorchDatabase data, bool transitionOwnsPalette = false)
     {
         _room = room;
         Parameter = data.FullDarkParameter;
         _fadeOffset = SignedParameter(Parameter);
-        // screenTransitionState3 owns the initial palette on a scrolling entry.
-        if (!scrolling) _room.SetTemporaryBackgroundPaletteOffset(_fadeOffset);
+        // screenTransitionState0/3 owns the initial palette during room entry.
+        if (!transitionOwnsPalette) _room.SetTemporaryBackgroundPaletteOffset(_fadeOffset);
     }
 
     internal void BeginBrighten(int targetParameter) => BeginFade(targetParameter, 1);

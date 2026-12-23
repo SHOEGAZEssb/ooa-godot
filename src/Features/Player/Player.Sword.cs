@@ -13,6 +13,9 @@ public partial class Player
 	// items/postUpdate.s: interactions still see the previous sword probe during this pass.
 	internal void UpdateSwordItemPost()
 	{
+		// itemCode05 transfers recoil after Link physics and before the
+		// following collision scan can write another ITEM knockback.
+		TransferSwordCollisionKnockback();
 		if (_pendingSwordTileHit is not { } hit) return;
 		_pendingSwordTileHit = null;
 		_world.ApplySwordTileHit(this, hit.Direction, hit.Poke);

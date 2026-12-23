@@ -17,7 +17,7 @@ public partial class ValidationRoot
         foreach (bool batch in new[] { false,true })
         {
             void Step(int count = 1,Vector2 move = default) =>
-                StepGameplayUpdates(count, move, [], [], batched: batch);
+                Application.StepLogicalUpdates(count, move, [], [], batched: batch);
             LoadValidationRoom(4,0x9b);
             var initial = _entities.Entities<PuzzleTrapResetRoomEntity>().Single();
             FailIf(initial.State != 0 || initial.Counter != 0 || _entities.InteractionSlot(initial) != 4,

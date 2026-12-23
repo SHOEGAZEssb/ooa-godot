@@ -117,7 +117,7 @@ public sealed partial class ValidationRoot
                 // warpSources.s: drained pool 0:62/$27 and cave 0:48/$21.
                 root._scene.Player.WarpTo(PackedPosition(seasons ? 0x27 : 0x21));
                 const int requestThroughLoad = 3;
-                app.Step(requestThroughLoad, Vector2.Zero, batched: batched);
+                app.StepLogicalUpdates(requestThroughLoad, Vector2.Zero, batched: batched);
                 FailIf(rooms.ActiveGroup != 4 || rooms.CurrentRoom.Id != destination || !overlay.Active ||
                     !ReferenceEquals(overlay.ClearedTilemap, rooms.CurrentRoom.ClearedTilemapTexture),
                     $"{game} expected reveal in 4:{destination:x2}, got {rooms.ActiveGroup}:{rooms.CurrentRoom.Id:x2}.");
@@ -127,12 +127,12 @@ public sealed partial class ValidationRoot
                     : LargeRoomArrival(rooms.CurrentRoom, game, CaveEntrancePosition, CaveEntranceTransition);
                 Vector2 camera = native.RevealCameraOrigin();
                 // destination initialization, camera reset, then bank1's column setup.
-                app.Step(RoomTransitionController.RoomLoadRevealInitializationFrames, Vector2.Zero, batched: batched);
+                app.StepLogicalUpdates(RoomTransitionController.RoomLoadRevealInitializationFrames, Vector2.Zero, batched: batched);
                 native.AdvanceRoomReveal();
                 FailIf(overlay.LoadedColumns != 0, $"{game} revealed a column before camera setup.");
                 const int tileSize = RoomTransitionController.RoomLoadRevealColumnWidth;
                 int left = OracleRoomData.ViewportWidth / 2, right = left;
-                app.Step(RoomTransitionController.RoomLoadRevealColumnUpdates, Vector2.Zero, batched: batched, afterUpdate: () =>
+                app.StepLogicalUpdates(RoomTransitionController.RoomLoadRevealColumnUpdates, Vector2.Zero, batched: batched, afterUpdate: () =>
                 {
                     native.AdvanceRoomReveal();
                     int x = native.RevealColumn * tileSize - (int)camera.X;
@@ -148,7 +148,7 @@ public sealed partial class ValidationRoot
                         $"{game} reveal: camera {origin}/{camera}, columns {overlay.LoadedColumns}/{native.RevealColumnCount}, bounds {bounds}/({left},{right}).");
                 });
                 native.AdvanceRoomReveal();
-                app.Step(1, Vector2.Zero, batched: batched);
+                app.StepLogicalUpdates(1, Vector2.Zero, batched: batched);
                 FailIf(!native.RevealFinished || overlay.Active, $"{game} reveal release differs from ROM.");
             });
     }
@@ -405,7 +405,9 @@ public sealed partial class ValidationRoot
             !transitions.IsTransitioning || player.IsRoomWarpFalling || player.Position != anchor,
             $"{game}: Gale white update 32: map={engine.Menus.Map.IsActive}, pause={engine.Menus.Pause.IsLeased}, room=${rooms.CurrentRoom.Id:x2}/${target.Room:x2}, " +
             $"transition={transitions.IsTransitioning}/{transitions.PhaseName}, fall={player.IsRoomWarpFalling}, position={player.Position}/{anchor}.");
-        app.Step(1,Vector2.Zero,batched:batched);
+        // arrival graphics may suspend the first visit; Start belongs to the
+        // following logical input sample, not the intervening VBlank.
+        app.StepLogicalUpdates(1,Vector2.Zero,batched:batched);
         int initialZ = Math.Max((-(int)anchor.Y - 8) & 0xff,0x80);
         FailIf(!player.IsRoomWarpFalling || player.Position != anchor + new Vector2(0,-4) || player.ObjectZHigh != initialZ,
             $"{game}: first destination object update must sample objectGetZAboveScreen before subtracting Y=$04.");

@@ -104,7 +104,7 @@ public sealed partial class ValidationRoot
             Approach(buttons[0],0x11); Complete();
             _saveData.WriteWramByte(AgesWramAddress.wJabuWaterLevel,0x32);
             LoadValidationRoom(5,0x6d);
-            StepGameplayUpdates(1,Vector2.Zero,batched:batch);
+            Application.StepLogicalUpdates(1,Vector2.Zero,batched:batch);
             FailIf(_runtimeState.ReadWramByte(AgesGameContent.SwitchStateAddress) != 0x30,
                 "Re-entering room$5:$6d must reconstruct fill history from persisted water byte$32.");
         }

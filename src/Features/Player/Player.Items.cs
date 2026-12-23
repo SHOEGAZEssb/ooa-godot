@@ -63,7 +63,7 @@ public partial class Player
 			return;
 		}
 
-		TransferSwordCollisionKnockback();
+		if (!ApplicationUpdateOwned) TransferSwordCollisionKnockback();
 		AdvancePendingSwordChildInitialization();
 		if (_shovelChildContactPending)
 		{

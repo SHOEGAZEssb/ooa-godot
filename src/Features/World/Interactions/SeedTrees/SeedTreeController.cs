@@ -55,6 +55,10 @@ internal partial class SeedTreeController : TransitionOffsetNode2D
         var tree = new SeedTreeController { Name = $"SeedTree_{record.RefillIndex:x2}" };
         return new SeedTreeControllerRoomEntity(tree, (controller, slot) =>
         {
+            // enemyStandardUpdate state zero draws var3d before the species
+            // checks whether this tree is refilled or in season. The parent
+            // has no graphics header, but still visits common initialization.
+            owner.Random.Next();
             controller.Initialize(database, record, room, owner.RuntimeState, placement);
             if (!controller.HasActiveSeeds)
             {

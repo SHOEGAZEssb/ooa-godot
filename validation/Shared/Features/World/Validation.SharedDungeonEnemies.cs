@@ -54,15 +54,15 @@ public sealed partial class ValidationRoot
                     var torch = session.Entities.Entities<LightableTorchRoomEntity>().First();
                     link.WarpTo(torch.Position + Vector2.Down * 16);
                     link.Face(Vector2I.Up);
-                    app.Step(2, Vector2.Zero);
-                    app.Step(1, Vector2.Zero, ["attack"], ["attack"]);
-                    app.Step(48, Vector2.Zero);
+                    app.StepLogicalUpdates(2, Vector2.Zero);
+                    app.StepLogicalUpdates(1, Vector2.Zero, ["attack"], ["attack"]);
+                    app.StepLogicalUpdates(48, Vector2.Zero);
                     FailIf(source.TemporaryBackgroundPaletteOffset != -9 || source.Layout[torch.PackedPosition] != 9,
                         $"Expected one lit torch in $4:6a, offset {source.TemporaryBackgroundPaletteOffset}.");
                 }
                 link.WarpTo(ages ? new(120, entering ? 24 : 152) : new(entering ? 24 : 216, 88));
                 link.Face(direction);
-                for (int tick = 0; tick < 48 && !transitions.ScrollActive; tick++) app.Step(1, direction);
+                for (int tick = 0; tick < 48 && !transitions.ScrollActive; tick++) app.StepLogicalUpdates(1, direction);
                 string route = $"{game} ${group}:{source.Id:x2} to ${destination:x2}, batched={batched}";
                 var target = rooms.CurrentRoom;
                 FailIf(!transitions.ScrollActive || target.Id != destination ||
@@ -100,7 +100,7 @@ public sealed partial class ValidationRoot
                 if (entering) initial = Sample(source);
                 FailIf((source.GetBackgroundAttributeForValidation(7, 3) & 7) < 2 || initial.V < 0.1f,
                     $"{route} expected a coloured floor sample, got {initial}.");
-                app.Step(last + 18, Vector2.Zero, batched: batched, afterUpdate: () =>
+                app.StepLogicalUpdates(last + 18, Vector2.Zero, batched: batched, afterUpdate: () =>
                 {
                     tickIndex++;
                     rom.AdvancePaletteThread();

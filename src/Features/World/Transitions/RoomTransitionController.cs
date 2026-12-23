@@ -96,11 +96,13 @@ public class RoomTransitionController : IDisposable
 	private bool _nativeLinkFade;
 	private bool _directObjectFade;
 	private bool _roomLoadColumnReveal;
+	private bool _roomLoadPaletteStarted;
 	private bool _checkpointRoomLoad;
 	internal bool CheckpointRoomRevealActive => _checkpointRoomLoad && _warpPhase == WarpPhase.RoomLoadColumnReveal;
 	private Vector2 _warpWalkStart;
 	private Vector2 _warpWalkEnd;
 	private protected bool _destinationWalk;
+	private int _destinationWalkFrame;
 	private bool _destinationFall;
 	private bool _destinationFallInitializationPending;
 	private bool _standingArrivalPending;
@@ -560,7 +562,7 @@ public class RoomTransitionController : IDisposable
 		// the palette thread keeps running while the room's first object pass
 		// yields to VBlank for object graphics, without another Link update.
 		if (_warpPhase == WarpPhase.FadeIn && !ExtendedSequenceActive)
-			AdvanceWarpUpdate();
+			AdvanceWarpUpdate(paletteOnly: true);
 	}
 
 	internal void HandOffArrivalPaletteToMenu()
@@ -1407,7 +1409,7 @@ public class RoomTransitionController : IDisposable
 		if (!_warpActive) _warpTickAccumulator = 0;
 	}
 
-	private void AdvanceWarpUpdate()
+	private void AdvanceWarpUpdate(bool paletteOnly = false)
 	{
 		_warpFrame++;
 		switch (_warpPhase)
@@ -1467,14 +1469,29 @@ public class RoomTransitionController : IDisposable
 				}
 				break;
 			case WarpPhase.FadeIn:
-				bool destinationReady = !_destinationFall || AdvanceDestinationFall(_destinationFallInitializationPending);
-				_destinationFallInitializationPending = false;
-				if (_destinationWalk) AdvanceEntranceWalk();
+				bool destinationReady = !paletteOnly && (!_destinationFall || AdvanceDestinationFall(_destinationFallInitializationPending));
+				// A graphics-transfer VBlank runs the palette thread, not Link's
+				// destination handler. Preserve the fall's fixed point and first
+				// visit until the next real object update.
+				if (!paletteOnly)
+				{
+					_destinationFallInitializationPending = false;
+					if (_destinationWalk)
+					{
+						AdvanceEntranceWalk();
+						destinationReady &= _destinationWalkFrame >= WarpEnterFrames;
+					}
+				}
 				SetFade((WarpFadeFrames - _warpFrame) / WarpFadeMaximumOffset);
 				if (_warpFrame >= WarpFadeInFrames && destinationReady)
 					FinishWarp();
 				break;
 			case WarpPhase.RoomLoadColumnReveal:
+				if (AdvanceRoomLoadPaletteBeforeReveal())
+				{
+					_warpFrame--;
+					break;
+				}
 				AdvanceRoomColumnReveal();
 				if (_warpFrame >= RoomLoadRevealCompletionFrame)
 				{
@@ -1496,7 +1513,7 @@ public class RoomTransitionController : IDisposable
 				break;
 			case WarpPhase.EnterScreen:
 				AdvanceEntranceWalk();
-				if (_warpFrame >= WarpEnterFrames)
+				if (_destinationWalkFrame >= WarpEnterFrames)
 					FinishWarp();
 				break;
 		}
@@ -1506,12 +1523,12 @@ public class RoomTransitionController : IDisposable
 	{
 		// warpTransition3 decrements $1c before moving. Its zero visit
 		// restores scroll/menu control without taking a 28th step.
-		if (_warpFrame < WarpEnterFrames)
+		if (++_destinationWalkFrame < WarpEnterFrames)
 		{
 			_entities.RuntimeState.SetField("wScrollMode", 0);
-			_player.SetRoomWarpWalkPosition(_warpWalkStart + (_warpWalkEnd - _warpWalkStart).Sign() * _warpFrame);
+			_player.SetRoomWarpWalkPosition(_warpWalkStart + (_warpWalkEnd - _warpWalkStart).Sign() * _destinationWalkFrame);
 		}
-		else if (_warpFrame == WarpEnterFrames)
+		else if (_destinationWalkFrame == WarpEnterFrames)
 		{
 			_entities.RuntimeState.SetField("wScrollMode", 1);
 			_entities.RuntimeState.SetField("wMenuDisabled", 0);
@@ -1665,6 +1682,7 @@ public class RoomTransitionController : IDisposable
 				_warpWalkStart = spawn;
 				_warpWalkEnd = spawn + (Vector2)direction * (WarpEnterFrames - 1);
 				_destinationWalk = true;
+				_destinationWalkFrame = 0;
 				if (!loadingRoom)
 				{
 					_player.BeginRoomWarpWalk(spawn, direction);
@@ -1906,6 +1924,21 @@ public class RoomTransitionController : IDisposable
 	private void SetFadeColor(Color color, float alpha) =>
 		_warpFade.Color = new Color(color.R, color.G, color.B, Mathf.Clamp(alpha, 0.0f, 1.0f));
 
+	// bank1.screenTransitionState0 starts checkDarkenRoom. State1/substate0
+	// cannot begin the column reveal until that palette thread stops.
+	private bool AdvanceRoomLoadPaletteBeforeReveal()
+	{
+		var room = _rooms.CurrentRoom;
+		if (!_roomLoadPaletteStarted)
+		{
+			_roomLoadPaletteStarted = true;
+			if (DungeonRoomIsDark(room) && !SkipDungeonDarkening(room))
+				BeginNativeRoomDarkening(unchecked((sbyte)LightableTorchDatabase.For(AssetRoot).FullDarkParameter));
+		}
+		AdvanceNativeRoomColorFade(room);
+		return ReferenceEquals(_nativeDarkeningRoom, room);
+	}
+
 	private void AdvanceRoomColumnReveal()
 	{
 		// screenTransitionState1 has three setup visits and 32 actual
@@ -1926,6 +1959,7 @@ public class RoomTransitionController : IDisposable
 	private protected void ClearRoomLoadColumnReveal()
 	{
 		_roomLoadColumnReveal = false;
+		_roomLoadPaletteStarted = false;
 		_roomLoadReveal.ClearReveal();
 	}
 

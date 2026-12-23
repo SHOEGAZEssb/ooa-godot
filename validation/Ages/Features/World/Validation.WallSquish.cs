@@ -11,7 +11,7 @@ public partial class ValidationRoot
         foreach (bool batch in new[] { false,true })
         {
             void Step(int count = 1, Vector2 move = default) =>
-                StepGameplayUpdates(count, move, [], [], batched: batch);
+                Application.StepLogicalUpdates(count, move, [], [], batched: batch);
             LoadValidationRoom(4,0x9b);
             var detector = _entities.Entities<WallSquishRoomEntity>().Single();
             FailIf(detector.State != 0 || _entities.InteractionSlot(detector) != 5,
