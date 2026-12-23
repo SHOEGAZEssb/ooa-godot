@@ -8,7 +8,7 @@ import unittest
 from compare import logical_comparison, state_result
 from game_state import INTEGER_FIELDS
 from native import native_object_slots
-from slot_state import SLOT_COUNT, FIELDS, compare_slots
+from slot_state import SLOT_COUNT, FIELDS, compare_slots, slot_table
 from view_state import slot_rows
 
 
@@ -69,6 +69,10 @@ class ObjectSlotGateTests(unittest.TestCase):
         self.assertEqual(result["slots"]["unknown"], 1)
         self.assertFalse(result["differences"])
         self.assertEqual(result["first_uncovered"]["address"], 0xDFC0)
+        row = slot_table(state(self.native), state(self.clone), True, 42)[-1]
+        self.assertEqual(row["fields"]["x_fixed"], "match")
+        self.assertEqual(row["fields"]["state"], "unknown")
+        self.assertEqual(row["status"], "unknown")
 
     def test_other_identity_never_matches_unpaired_state(self):
         _, right = self.occupy("enemy", 0)

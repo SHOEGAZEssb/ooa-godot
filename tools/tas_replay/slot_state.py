@@ -56,6 +56,30 @@ def equal(left, right):
     return type(left) is type(right) and left == right
 
 
+def slot_comparison(left, right):
+    """Single physical slot; reused by the strict gate and video."""
+    delta, missing = {}, []
+    covered = 0
+    if left is None or right is None or right["occupied"] is None:
+        return delta, ["occupied"], 0
+    if left["occupied"] != right["occupied"]:
+        delta["occupied"] = {"native": left["occupied"], "clone": right["occupied"]}
+    elif left["occupied"]:
+        lfields, rfields = left["fields"], right["fields"]
+        identity_differs = any(field in rfields and rfields[field] is not None
+                               and not equal(lfields[field], rfields[field])
+                               for field in ("id", "subid"))
+        for field in FIELDS:
+            value = rfields.get(field)
+            if value is None or (identity_differs and field not in ("id", "subid", "enabled")):
+                missing.append(field)
+                continue
+            covered += 1
+            if not equal(lfields[field], value):
+                delta[field] = {"native": lfields[field], "clone": value}
+    return delta, missing, covered
+
+
 def compare_slots(native, clone, index):
     """Summarize every slot and return exact differing and uncovered fields."""
     a, b = inventory(native, "native", index), inventory(clone, "clone", index)
@@ -73,28 +97,10 @@ def compare_slots(native, clone, index):
             right = b[pool][offset] if b is not None else None
             if right is None or right["occupied"] is None:
                 occupancy_complete = False
-                counts["unknown"] += 1
-                unknown_fields["occupied"] += 1
-                if first_uncovered is None:
-                    first_uncovered = {"pool": pool, "address": address, "fields": ["occupied"]}
-                continue
-            active["clone"] += right["occupied"]
-            delta, missing = {}, []
-            if left["occupied"] != right["occupied"]:
-                delta["occupied"] = {"native": left["occupied"], "clone": right["occupied"]}
-            elif left["occupied"]:
-                lfields, rfields = left["fields"], right["fields"]
-                identity_differs = any(field in rfields and rfields[field] is not None
-                                       and not equal(lfields[field], rfields[field])
-                                       for field in ("id", "subid"))
-                for field in FIELDS:
-                    value = rfields.get(field)
-                    if value is None or (identity_differs and field not in ("id", "subid", "enabled")):
-                        missing.append(field)
-                        continue
-                    covered_fields += 1
-                    if not equal(lfields[field], value):
-                        delta[field] = {"native": lfields[field], "clone": value}
+            elif right["occupied"]:
+                active["clone"] += 1
+            delta, missing, covered = slot_comparison(left, right)
+            covered_fields += covered
             if missing:
                 unknown_fields.update(missing)
                 if first_uncovered is None:
@@ -108,3 +114,39 @@ def compare_slots(native, clone, index):
             "occupancy_complete": occupancy_complete,
             "fields_compared": covered_fields, "unknown_fields": dict(unknown_fields),
             "first_uncovered": first_uncovered, "differences": mismatches}
+
+
+def slot_table(native, clone, aligned, index):
+    """Address-ordered rows with the same per-field statuses as the strict gate.
+
+    Legacy video or an unrepresented phase still displays the known side, but
+    it cannot generate green comparisons. Empty slots have no live payload.
+    """
+    def optional(snapshot, side):
+        if snapshot is None or "object_slots" not in snapshot:
+            return None
+        return inventory(snapshot, side, index)
+
+    def values(slot):
+        if slot is None:
+            return {}
+        return {"occupied": slot["occupied"], **(slot["fields"] if slot["occupied"] else {})}
+
+    a, b = optional(native, "native"), optional(clone, "clone")
+    rows = []
+    for pool, addresses in POOLS.items():
+        for offset, address in enumerate(addresses):
+            left = a[pool][offset] if a is not None else None
+            right = b[pool][offset] if b is not None else None
+            delta, missing, _ = slot_comparison(left, right) if aligned else ({}, ["occupied"], 0)
+            status = "difference" if delta else "unknown" if missing else "match"
+            both_occupied = left is not None and right is not None and left["occupied"] and right["occupied"]
+            fields = {}
+            for field in ("occupied", *FIELDS):
+                if not aligned or field in missing or (field != "occupied" and not both_occupied):
+                    fields[field] = "unknown"
+                else:
+                    fields[field] = "difference" if field in delta else "match"
+            rows.append({"address": address, "pool": pool, "status": status, "fields": fields,
+                         "native": values(left), "clone": values(right)})
+    return sorted(rows, key=lambda row: row["address"])

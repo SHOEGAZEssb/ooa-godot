@@ -162,7 +162,14 @@ first uncovered slot/field, and aggregate matches, differences and unknowns.
 An actual mismatch fails the validation; insufficient coverage is an
 incomplete comparison, not a pass. The viewer reports slot matches,
 differences, unknown slots, active counts, first differing address and missing
-fields under each frame. To inspect old captures, use `--gameplay-only`
+fields under each frame. By default it places all 64 physical slot addresses
+and all comparable named fields beside the corresponding ROM/clone gameplay
+panes in ascending address order. The original 160×144 gameplay panes retain
+their exact size; the canvas expands to fit two columns of 32 slots per side.
+Field labels are explained below the center panel. Green is equal, red is a
+confirmed difference, and gray is unavailable or not applicable. Empty slots
+show occupancy but do not score stale payload fields. Use `--summary-only` for
+the previous compact video layout. To inspect old captures, use `--gameplay-only`
 for a diagnostic comparison without the object-slot gate. Use
 `--object-slots` to include slot snapshots in other update-clock diagnostics.
 

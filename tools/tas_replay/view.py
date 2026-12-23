@@ -11,6 +11,8 @@ from pathlib import Path
 
 from compare import RGB5
 from view_state import FIELDS_BY_ROW, SLOT_ROWS, state_rows, state_sources, slot_rows
+from slot_state import slot_table
+from view_slots import PANEL_WIDTH, PANEL_HEIGHT, LEGEND, draw_slot_panel
 
 
 WIDTH, HEIGHT, CHANNELS = 160, 144, 3
@@ -40,6 +42,9 @@ GLYPHS = {
     "W": (17, 17, 17, 21, 21, 27, 17),
     "X": (17, 17, 10, 4, 10, 17, 17),
     "Y": (17, 17, 10, 4, 4, 4, 4),
+    "Z": (31, 1, 2, 4, 8, 16, 31),
+    "J": (7, 2, 2, 2, 18, 18, 12),
+    "Q": (14, 17, 17, 17, 21, 18, 13),
     "A": (14, 17, 17, 31, 17, 17, 17),
     "C": (14, 17, 16, 16, 16, 17, 14),
     "D": (30, 17, 17, 17, 17, 17, 30),
@@ -76,12 +81,12 @@ def read_frame(stream, path, index):
     return frame
 
 
-def draw_text(strip, label, x0, y0, color):
+def draw_text(strip, label, x0, y0, color, *, canvas_width=WIDTH * 2):
     for index, character in enumerate(label):
         for y, row in enumerate(GLYPHS[character], start=y0):
             for x in range(5):
                 if row & (16 >> x):
-                    offset = y * ROW_BYTES * 2 + (x0 + index * 6 + x) * CHANNELS
+                    offset = (y * canvas_width + x0 + index * 6 + x) * CHANNELS
                     strip[offset:offset + CHANNELS] = color
 
 
@@ -140,10 +145,34 @@ def label_strip():
     return strip
 
 
-def ffmpeg_args(ffmpeg, scale, output, state=False):
+def frame_size(state=False, slot_tables=True):
+    height = HEIGHT + LABEL_ROWS + (STATE_ROWS if state else 0)
+    if state and slot_tables:
+        return WIDTH * 2 + PANEL_WIDTH * 2, max(height, PANEL_HEIGHT)
+    return WIDTH * 2, height
+
+
+def copy_panel(canvas, source, source_width, x, canvas_width):
+    """Blit pixel rows with no scaling or change to the original center pane."""
+    stride = source_width * CHANNELS
+    for row in range(len(source) // stride):
+        start = (row * canvas_width + x) * CHANNELS
+        canvas[start:start + stride] = source[row * stride:(row + 1) * stride]
+
+
+def slot_canvas(width, height):
+    canvas = bytearray(bytes((18, 24, 34)) * width * height)
+    y = HEIGHT + LABEL_ROWS + STATE_ROWS + 10
+    for index, line in enumerate(LEGEND):
+        draw_text(canvas, line, PANEL_WIDTH + 4, y + index * 10, STATE_TEXT, canvas_width=width)
+    return canvas
+
+
+def ffmpeg_args(ffmpeg, scale, output, state=False, slot_tables=True):
+    width, height = frame_size(state, slot_tables)
     return [
         ffmpeg, "-hide_banner", "-loglevel", "error", "-y",
-        "-f", "rawvideo", "-pixel_format", "rgb24", "-video_size", f"{WIDTH * 2}x{HEIGHT + LABEL_ROWS + (STATE_ROWS if state else 0)}",
+        "-f", "rawvideo", "-pixel_format", "rgb24", "-video_size", f"{width}x{height}",
         "-framerate", GBC_FRAME_RATE, "-i", "pipe:0",
         "-vf", f"scale=iw*{scale}:ih*{scale}:flags=neighbor",
         "-an", "-fps_mode", "passthrough",
@@ -152,11 +181,13 @@ def ffmpeg_args(ffmpeg, scale, output, state=False):
     ]
 
 
-def render(native_path, clone_path, output, ffmpeg, scale, trim_to_shorter, *, states=None):
+def render(native_path, clone_path, output, ffmpeg, scale, trim_to_shorter, *, states=None, slot_tables=True):
+    expanded = states is not None and slot_tables
+    width, height = frame_size(states is not None, slot_tables)
     with (
         gzip.open(native_path, "rb") as native,
         gzip.open(clone_path, "rb") as clone,
-        subprocess.Popen(ffmpeg_args(ffmpeg, scale, output, state=states is not None), stdin=subprocess.PIPE) as encoder,
+        subprocess.Popen(ffmpeg_args(ffmpeg, scale, output, state=states is not None, slot_tables=slot_tables), stdin=subprocess.PIPE) as encoder,
     ):
         count = 0
         trimmed = False
@@ -167,6 +198,7 @@ def render(native_path, clone_path, output, ffmpeg, scale, trim_to_shorter, *, s
         state_start = len(pair)
         if states is not None:
             pair.extend(bytearray(STATE_ROWS * ROW_BYTES * 2))
+        wide = slot_canvas(width, height) if expanded else None
         cached_state = None
         try:
             while True:
@@ -194,8 +226,16 @@ def render(native_path, clone_path, output, ffmpeg, scale, trim_to_shorter, *, s
                     snapshots = tuple(side.next(count) for side in states)
                     if snapshots != cached_state:
                         pair[state_start:] = state_strip(*snapshots)
+                        if expanded:
+                            (left_count, left_state), (right_count, right_state) = snapshots
+                            rows = slot_table(left_state, right_state, left_count == right_count, left_count - 1)
+                            for side, x in (("native", 0), ("clone", PANEL_WIDTH + WIDTH * 2)):
+                                panel = draw_slot_panel(rows, side, draw_text, STATE_COLORS, STATE_TEXT)
+                                copy_panel(wide, panel, PANEL_WIDTH, x, width)
                         cached_state = snapshots
-                encoder.stdin.write(pair)
+                if expanded:
+                    copy_panel(wide, pair, WIDTH * 2, PANEL_WIDTH, width)
+                encoder.stdin.write(wide if expanded else pair)
                 count += 1
             if count == 0:
                 raise ValueError("the two captures have no complete frame in common")
@@ -219,6 +259,7 @@ def main():
     parser.add_argument("--scale", type=int, default=3, choices=range(1, 7), help="integer display scale")
     parser.add_argument("--trim-to-shorter", action="store_true", help="allow a video of the common prefix only")
     parser.add_argument("--pixels-only", action="store_true", help="omit state; accepts older RGB-only captures")
+    parser.add_argument("--summary-only", action="store_true", help="omit only the full slot side tables")
     parser.add_argument("--overwrite", action="store_true", help="replace an existing output video")
     args = parser.parse_args()
     if args.output.suffix.lower() != ".mp4":
@@ -234,6 +275,7 @@ def main():
                 args.native_dir / "native.rgb.gz", args.clone_dir / "clone.rgb.gz",
                 temporary_output, args.ffmpeg, args.scale, args.trim_to_shorter,
                 states=None if args.pixels_only else state_sources(args.native_dir, args.clone_dir),
+                slot_tables=not args.summary_only,
             )
             temporary_output.replace(args.output)
     except (OSError, EOFError, ValueError) as error:

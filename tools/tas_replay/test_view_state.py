@@ -2,7 +2,11 @@ import unittest
 
 from game_state import FIELDS, INTEGER_FIELDS, RNG_FIELDS
 from view import CHANNELS, HEIGHT, LABEL_ROWS, STATE_COLORS, STATE_ROWS, WIDTH
-from view import ffmpeg_args, state_strip
+from view import ffmpeg_args, state_strip, frame_size, copy_panel, slot_canvas, draw_text, STATE_TEXT
+from view_slots import PANEL_WIDTH, PANEL_HEIGHT, draw_slot_panel, FIRST_LINE, SECOND_LINE
+from slot_state import slot_table, FIELDS as SLOT_FIELDS
+from native import native_object_slots
+import copy
 from view_state import FIELDS_BY_ROW, PictureUpdates, state_rows
 
 
@@ -75,6 +79,47 @@ class PictureUpdateTests(unittest.TestCase):
         neutral = state_strip((0, None), (0, None))
         self.assertIn(STATE_COLORS["unknown"], neutral[2 * 10 * WIDTH * 2 * CHANNELS:])
         self.assertIn(f"{2 * WIDTH}x{HEIGHT + LABEL_ROWS + STATE_ROWS}",
-                      ffmpeg_args("ffmpeg", 3, "test.mp4", state=True))
+                      ffmpeg_args("ffmpeg", 3, "test.mp4", state=True, slot_tables=False))
+        expanded_width, expanded_height = frame_size(True)
+        self.assertEqual(expanded_width, 2 * WIDTH + 2 * PANEL_WIDTH)
+        self.assertGreaterEqual(expanded_height, HEIGHT + LABEL_ROWS + STATE_ROWS)
+        self.assertIn(f"{expanded_width}x{expanded_height}", ffmpeg_args("ffmpeg", 3, "test.mp4", state=True))
         self.assertIn(f"{2 * WIDTH}x{HEIGHT + LABEL_ROWS}",
                       ffmpeg_args("ffmpeg", 3, "test.mp4"))
+
+
+    def test_every_physical_slot_and_live_field_is_displayed(self):
+        slots = native_object_slots(bytes(0x8000))
+        left = state()
+        left["object_slots"] = slots
+        right = copy.deepcopy(left)
+        native = slots["interaction"][8]
+        native["occupied"] = True
+        native["fields"]["id"] = 0x4e
+        rows = slot_table(left, right, True, 12)
+        self.assertEqual([row["address"] for row in rows], list(range(0xd000, 0xe000, 0x40)))
+        self.assertEqual(set(field for field, _, _ in (*FIRST_LINE, *SECOND_LINE)),
+                         {"address", "pool", "occupied", *SLOT_FIELDS})
+        missing = next(row for row in rows if row["address"] == 0xd840)
+        self.assertEqual(missing["status"], "difference")
+        self.assertEqual(missing["fields"]["occupied"], "difference")
+        self.assertEqual(missing["fields"]["id"], "unknown")
+        self.assertEqual(missing["native"]["id"], 0x4e)
+        self.assertNotIn("id", missing["clone"])
+        self.assertTrue(all(row["status"] == "unknown" for row in slot_table(left, right, False, 12)))
+        panel = draw_slot_panel(rows, "native", draw_text, STATE_COLORS, STATE_TEXT)
+        self.assertEqual(len(panel), PANEL_WIDTH * PANEL_HEIGHT * CHANNELS)
+        self.assertIn(STATE_COLORS["difference"], panel)
+        self.assertIn(STATE_COLORS["unknown"], panel)
+
+    def test_center_pixels_are_copied_at_native_size_without_resampling(self):
+        width, height = frame_size(True)
+        center_width, center_height = frame_size(True, False)
+        canvas = slot_canvas(width, height)
+        center = bytes(i % 251 for i in range(center_width * center_height * CHANNELS))
+        copy_panel(canvas, center, center_width, PANEL_WIDTH, width)
+        for row in range(center_height):
+            start = (row * width + PANEL_WIDTH) * CHANNELS
+            self.assertEqual(canvas[start:start + center_width * CHANNELS],
+                             center[row * center_width * CHANNELS:(row + 1) * center_width * CHANNELS])
+        self.assertEqual(len(canvas), width * height * CHANNELS)
