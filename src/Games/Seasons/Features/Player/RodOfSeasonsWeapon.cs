@@ -27,7 +27,7 @@ internal sealed partial class RodOfSeasonsWeapon : TransitionOffsetNode2D
         _session = session; _data = data; AssetRoot = SeasonsGameContent.AssetRoot;
         for (int offset = 0; offset < 0x40; offset++) Write(offset, 0);
         Write(0, 1); Write(1, ItemId.RodOfSeasons); Write(0x17, 0xd2);
-        for (int offset = 8; offset <= 15; offset++) Write(offset, Memory.ReadWramByte(0xd000 + offset));
+        session.Link.CaptureNativeItemChildPose().WriteTo(Memory, 0xd600);
         _visual = new(this, 8);
         // OBJ tile $52 is the first tile of this weapon-only sheet.
         _visual.Load(OracleGraphicsCache.LoadTwoBitSpriteSheet(AssetRoot + "rod/weapon.2bpp", 160), data.WeaponPoses,
@@ -70,6 +70,8 @@ internal sealed partial class RodOfSeasonsWeapon : TransitionOffsetNode2D
         if ((uint)index >= poses.Length) throw new NotSupportedException($"ITEM$07 unsupported native swing parameter ${parameter:x2}.");
         int pose = poses[index], arcIndex = (pose >> 4) + (parameter < 0x10 ? 0 : 0x10);
         _visual.SetAnimation(pose & 7); Write(0x30, arcIndex);
+        Write(0x20, _visual.RemainingUpdates);
+        Write(0x21, _visual.CurrentParameter);
         SwordArc arc = LinkItemDatabase.For(AssetRoot).SwordArc(arcIndex);
         Write(0x26, arc.RadiusY); Write(0x27, arc.RadiusX);
         Write(0x0b, (int)_session.Link.Position.Y + arc.OffsetY); Write(0x0d, (int)_session.Link.Position.X + arc.OffsetX);

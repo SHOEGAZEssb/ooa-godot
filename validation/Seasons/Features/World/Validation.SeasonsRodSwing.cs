@@ -28,7 +28,7 @@ public sealed partial class ValidationRoot
                     foreach (var actor in session.Entities.EntityAdapters<IRoomEntity>()
                         .Where(actor => actor.PresentationNode is EnemyCharacter).ToArray())
                         session.Entities.RetireEntity(actor);
-                    player.WarpTo(new(40, 104));
+                    player.WarpTo(new(40 + 0xf2 / 256f, 104 + 0xa5 / 256f));
                     app.StepLogicalUpdates(2, Vector2.Zero);
                     if (stump)
                     {
@@ -39,7 +39,10 @@ public sealed partial class ValidationRoot
                         app.StepLogicalUpdates(8, Vector2.Zero);
                     }
                     player.Face((Vector2I)OracleObjectMath.StrictCardinalVector(direction * 8));
-                    var native = new BraceletRom(session.Room, player.Position, direction, 0xff, game: OracleGame.Seasons);
+                    var native = new BraceletRom(session.Room, player.PrecisePosition, direction, 0xff, game: OracleGame.Seasons);
+                    // The preceding idle updates leave the original Link
+                    // angle stopped ($ff), while its direction is retained.
+                    native[0xd009] = 0xff;
                     native.LoadSave(session.Save);
                     native.SetNativeByte(0xccb6, (byte)memory.ReadField("wActiveTileType"));
                     int updates = 0;
@@ -68,7 +71,8 @@ public sealed partial class ValidationRoot
                         // native ITEM$07 OAM pointers are $07:$6668; their cells live in bank $12.
                         int oam = 0x48000 + (Word(0x1e668 + pose * 2) & 0x3fff);
                         CheckNativeOamTexture(rom, weaponTiles, oam, visual.CurrentTexture, visual.CurrentOffset, 2, false, context);
-                        foreach (int offset in new[] { 0x0b, 0x0d, 0x0f, 0x26, 0x27, 0x30 })
+                        foreach (int offset in new[] { 0x08, 0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f,
+                            0x20, 0x21, 0x26, 0x27, 0x30 })
                             FailIf(memory.ReadWramByte(0xd600 + offset) != native[0xd600 + offset],
                                 context + $": weapon arc byte${offset:x2} differs.");
                         var body = player.PublishedParentBody ?? throw new InvalidOperationException(context + ": Link swing body is missing.");

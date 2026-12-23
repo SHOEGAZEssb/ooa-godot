@@ -24,10 +24,9 @@ internal sealed class SwitchHookController(Node worldRoot, RoomSession rooms, Ro
             player.MinecartRideActive || player.RaftRideActive) return false;
         if (Item is not null) { Item.Free(); Item = null; }
         player.SelectCarriedObjectReleaseDirection(input);
-        int direction = player.FacingVector == Vector2I.Up ? 0 : player.FacingVector == Vector2I.Right ? 1 :
-            player.FacingVector == Vector2I.Down ? 2 : 3;
+        var pose = player.CaptureNativeItemChildPose();
         _player = player;
-        Item = new(_database, player.Inventory.SwitchHookLevel, player.PrecisePosition, direction, sound, this);
+        Item = new(_database, player.Inventory.SwitchHookLevel, pose.Position, pose.Direction, sound, this);
         Item.BindMovementMemory(entities.RuntimeState);
         worldRoot.AddChild(Item);
         Active = true;

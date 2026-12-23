@@ -2,6 +2,10 @@ namespace Oracles;
 
 public partial class Player
 {
+	internal NativeItemChildPose CaptureNativeItemChildPose() => new(
+		PrecisePosition, FacingVector, _world.SideScrolling ? _sideScrollAngle :
+			TopDownSwimming ? _topDownSwimAngle : _topDownMovementAngle, ItemCreationZFixed);
+
 	private bool Started(int id, bool active) => active && (_startedParentItemAnimations & (1u << id)) != 0;
 	private bool Signals(int id,bool active) => active && _linkItems.ParentAnimationSignalsItemUse(id);
 	internal void NotifyParentItemAnimationStarted(int id, int slot = 2)

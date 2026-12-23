@@ -57,11 +57,10 @@ public sealed class SeedSatchelController
                 $"{_database.AssetRoot}metadata/seed_satchel.tsv: missing Satchel child ITEM ${seedItem:x2}.");
         }
 
+        var pose = player.CaptureNativeItemChildPose();
         _entities.Spawn<EmberSeedEffect>(new EmberSeedSpawn(
-            player.PrecisePosition, player.FacingVector, record, _rooms.ActiveGroup,
-            // itemCreateChildWithID copies all eight direction/position bytes,
-            // including both Z bytes before Link's following gravity update.
-            LinkZFixed: player.ItemCreationZFixed));
+            pose.Position, pose.Facing, record, _rooms.ActiveGroup,
+            LinkZFixed: pose.ZFixed));
         if (!_inventory.TryConsumeSelectedSatchelSeed(out int consumed) ||
             consumed != seedItem)
         {
