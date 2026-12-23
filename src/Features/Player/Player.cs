@@ -1541,6 +1541,9 @@ public partial class Player : Node2D
 		if (AdvanceAmbiUnpossessedCutscene()) return;
 		if ((_palaceTossRequested || _palaceTossSubstate >= 0) && AdvancePalaceToss()) return;
 		if ((CollapsedActive || CollapsePending && !_world.IsTransitioning && !IsDying) && AdvanceCollapse()) return;
+		// linkState01/10 returns while the room palette thread is busy,
+		// before damage, item parents, animation and movement.
+		if (_world.RoomPaletteThreadActive && NativeNormalStateForInteraction) return;
 		if (ConsumeContactDamageBeforeStateDispatch()) return;
 		if (AdvanceRingLink()) return;
 		if (AdvanceBabyLink()) return;

@@ -39,7 +39,7 @@ internal sealed class SeasonsPlayerWorld(SeasonsGameplaySession session)
     public bool ItemUsageDisabled => session.Entities.PlayerItemUsageDisabled;
     public byte NativeObjectDisableMask => session.DisabledObjects;
     public bool PlayerUpdatesFrozen => session.Entities.PlayerUpdatesFrozen;
-    public bool NativePaletteChanging => session.Fading;
+    public bool NativePaletteChanging => session.Entities.DoorPaletteFadeActive;
     public bool TryInteract(Player player) => session.TryTalk();
     public bool TrySecondaryInteract(Player player) => session.Interactions.TrySecondaryInteract(player);
     /// <inheritdoc/>

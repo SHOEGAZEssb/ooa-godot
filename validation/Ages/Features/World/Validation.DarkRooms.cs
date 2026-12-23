@@ -99,9 +99,9 @@ public sealed partial class ValidationRoot
         _entities.AdvanceEntityFrames(1.0 / 60.0, _player);
         FailIf(
             !handler.State.FadeActive || handler.State.Parameter != 0xf7 ||
-            handler.State.RenderedOffset != -16,
+            handler.State.RenderedOffset != -15,
             "The first lit torch did not begin the $f0->$f7 partial brighten on the following handler update.");
-        for (int update = 0; update < 6; update++)
+        for (int update = 0; update < 5; update++)
             _entities.AdvanceEntityFrames(1.0 / 60.0, _player);
         FailIf(
             !handler.State.FadeActive || handler.State.RenderedOffset != -10 ||

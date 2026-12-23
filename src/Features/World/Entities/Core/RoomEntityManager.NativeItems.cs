@@ -14,7 +14,7 @@ public sealed partial class RoomEntityManager
 
     private void UpdateNativeItemsDuringScroll(RoomEntityFrame frame)
     {
-        bool frozen = TextActiveSource() || _runtimeState.ReadField("wTextIsActive") != 0 || PaletteFadeActiveSource() ||
+        bool frozen = TextActiveSource() || _runtimeState.ReadField("wTextIsActive") != 0 || DoorPaletteFadeActive ||
             _runtimeState.ReadField("wPaletteThread_mode") != 0 || _runtimeState.ReadField("wScrollMode") == 8 ||
             (NativeObjectMask & 0x90) != 0;
         foreach (object owner in _dynamicItems.LiveOwners())

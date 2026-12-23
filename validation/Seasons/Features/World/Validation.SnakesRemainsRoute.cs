@@ -319,6 +319,9 @@ public sealed partial class ValidationRoot
             RecoverWithHeartRing(new(104, 88), new(152, 88));
             MoveTo(184, 88, enteringWarp: true);
             WalkSnakesRemainsSideview(session, app);
+            // Recover on the open north corridor using the already-earned
+            // Heart Ring before crossing the next occupied roller room.
+            RecoverWithHeartRing(new(40, 24), new(56, 24));
             EquipB(TreasureId.Bracelet);
             MoveTo(72, 24);
             PushRoller(Vector2.Right, 0, 144);

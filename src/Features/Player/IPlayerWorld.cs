@@ -27,6 +27,7 @@ public interface IPlayerWorld
     /// <summary>Suspend Link and parent items without necessarily suspending room interactions.</summary>
     bool PlayerUpdatesFrozen => false;
     bool NativePaletteChanging => false;
+    bool RoomPaletteThreadActive => false;
     /// <summary>A removed Link skips dispatch entirely. The object mask gates individual states.</summary>
     bool LinkDisabled => false;
     byte NativeObjectDisableMask => 0;

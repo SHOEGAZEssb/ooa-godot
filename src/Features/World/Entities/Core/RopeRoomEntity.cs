@@ -3,8 +3,9 @@ namespace Oracles;
 
 internal sealed class RopeRoomEntity
     : CombatEnemyRoomEntityAdapter<RopeCharacter>, IFixedRoomEntity,
-        IScreenTransitionPreloadRoomEntity, INativeEnemyCounter1RoomEntity
+        IScreenTransitionPreloadRoomEntity, INativeEnemyCounter1RoomEntity, IPostObjectMeleeCollisionRoomEntity
 {
+    public bool MeleeReportsContact => true;
     public int Counter1 { get => Entity.Counter; set => Entity.Counter = value; }
     public bool RetainsCounter1AfterDeletion => false;
     public RopeRoomEntity(
@@ -17,7 +18,7 @@ internal sealed class RopeRoomEntity
                 combatSource,
                 rope,
                 rope.Record.DamageQuarters,
-                rope.TakeSwordHit,
+                rope.TakeDeferredSwordHit,
                 rope.TakeBurnHit,
                 rope.ApplySwordKnockback,
                 soundRequested),

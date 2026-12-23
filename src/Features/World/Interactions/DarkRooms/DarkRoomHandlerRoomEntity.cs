@@ -61,11 +61,13 @@ internal sealed partial class DarkRoomHandlerRoomEntity : Node2D,
         if (lit == 0)
         {
             _state.BeginDarken(_data.FullDarkParameter);
+            _state.AdvanceFade();
             return;
         }
         if (lit == _state.TotalTorches)
         {
             _state.BeginBrighten(0);
+            _state.AdvanceFade();
             return;
         }
         if (_state.Parameter == _data.PartialDarkParameter)
@@ -74,6 +76,9 @@ internal sealed partial class DarkRoomHandlerRoomEntity : Node2D,
             _state.BeginBrighten(_data.PartialDarkParameter);
         else
             _state.BeginDarken(_data.PartialDarkParameter);
+        // The palette thread visits after this handler starts it, before
+        // the next logical Link update samples wPaletteThread_mode.
+        _state.AdvanceFade();
     }
 
     private void InitializeTorches(ICollection<RoomEntitySpawn> spawns)

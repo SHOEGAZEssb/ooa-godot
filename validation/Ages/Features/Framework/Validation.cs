@@ -757,6 +757,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSharedEnemyScrollOrderRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedDarkRoomScrollRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedColdDarkRoomRevealRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedTorchPaletteLinkGateRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedBackgroundScrollLinkRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedPincerMysterySeedRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateGiantBladeTrapRom, requiresRom: true);
@@ -1573,6 +1574,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSharedBoomerangMoblinScrollRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedBoomerangMoblinEmberRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedBoomerangMoblinSwordRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedRopeSwordRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedKeeseFlightRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedGelDispatchRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateMooshCliffFidelity);

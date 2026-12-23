@@ -93,8 +93,9 @@ public sealed partial class RoomEntityManager : IDisposable
 	internal Action UpdatePirateCaptain { get; set; } = null!;
 	internal PushBlockController? ReservedPushBlock { get; set; }
 	internal DungeonKeyDoorController? ReservedKeyDoor { get; set; }
-	internal bool DoorPaletteFadeActive => PaletteFadeActiveSource() ||
+	internal bool RoomPaletteThreadActive =>
 		_activeEntities.OfType<DarkRoomHandlerRoomEntity>().Any(handler => handler.State.FadeActive);
+	internal bool DoorPaletteFadeActive => PaletteFadeActiveSource() || RoomPaletteThreadActive;
 	internal bool TryCreateSynchronizedBlock(byte position,int angle)
 	{
 		if (InteractionSlots.FindFree() < 0) return false;
@@ -1168,7 +1169,7 @@ public sealed partial class RoomEntityManager : IDisposable
 			// updateItems samples the palette thread separately from text
 			// and $90 object masks; state-zero items remain eligible.
 			bool itemPassFrozen = textActive || _runtimeState.ReadField("wScrollMode")==8 || (NativeObjectMask&0x90) != 0 ||
-				NativeObjectMask == 0 && roomEntityFreezeActive || PaletteFadeActiveSource();
+				NativeObjectMask == 0 && roomEntityFreezeActive || DoorPaletteFadeActive;
 			// companionCreateWeaponItem owns $d6, before dynamic $d7-$db.
 			// These children use updateItems' $90/palette/text admission,
 			// independently of their companion and INTERACTION $02 gates.
@@ -1264,7 +1265,7 @@ public sealed partial class RoomEntityManager : IDisposable
 				// bank0.updateEnemies admits only state0 under scroll$0e,
 				// text, category masks or a palette thread. Sample before the
 				// slot walk so an earlier actor cannot resume later slots.
-				bool enemyPassDisabled = phase == 0 && (enemiesDisabled || PaletteFadeActiveSource() ||
+				bool enemyPassDisabled = phase == 0 && (enemiesDisabled || DoorPaletteFadeActive ||
 					(_runtimeState.ReadField("wScrollMode") & 0x0e) != 0);
 				bool categoryFrozen = LegacyRoomEntityFreezeActive() ||
 					phase == 1 && _runtimeState.ReadField("wScrollMode") == 8 ||

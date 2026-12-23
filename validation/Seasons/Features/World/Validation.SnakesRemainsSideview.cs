@@ -22,12 +22,13 @@ public sealed partial class ValidationRoot
 
     private static void WalkSnakesRemainsSideview(SeasonsGameplaySession session, ApplicationValidationFixture app)
     {
-        void Walk(Vector2 direction, Func<bool> arrived, string destination)
+        void Walk(Vector2 direction, Func<bool> arrived, string destination, Func<Vector2>? steer = null)
         {
             for (int tick = 0; tick < 360 && !arrived() && !session.Link.IsDying; tick++)
             {
                 var link = session.Link;
-                var bat = direction != Vector2.Zero && !link.IsAttacking
+                var movement = steer?.Invoke() ?? direction;
+                var bat = movement != Vector2.Zero && !link.IsAttacking
                     ? session.Entities.Entities<KeeseCharacter>()
                         .Where(actor => actor.Visible && !actor.IsDead &&
                             Math.Abs(actor.Position.X - link.Position.X) <= 21 &&
@@ -36,7 +37,7 @@ public sealed partial class ValidationRoot
                     : null;
                 if (bat is null)
                 {
-                    app.Step(1, direction);
+                    app.Step(1, movement);
                     continue;
                 }
                 float horizontal = bat.Position.X - link.Position.X;
@@ -59,7 +60,11 @@ public sealed partial class ValidationRoot
         Walk(Vector2.Left, () => session.Link.Position.X <= 74, "upper west ladder");
         Walk(Vector2.Up, () => session.Link.Position.Y <= 73, "west ledge");
         Walk(Vector2.Left, () => session.Link.Position.X <= 41, "west ladder");
-        Walk(Vector2.Up, () => session.Rooms.ActiveGroup == 4, "$4:1f");
+        // Reacquire the actual west ladder after enemy knockback. Holding Up
+        // forever beside it cannot recover a valid on-foot route.
+        Walk(Vector2.Up, () => session.Rooms.ActiveGroup == 4, "$4:1f",
+            () => session.Link.Position.X > 44 ? Vector2.Left :
+                session.Link.Position.X < 36 ? Vector2.Right : Vector2.Up);
         FinishTransition();
         FailIf(session.RoomId != 0x1f || session.Link.World.SideScrolling ||
             session.Memory.ReadField("wEnteredWarpPosition") != 0x11,

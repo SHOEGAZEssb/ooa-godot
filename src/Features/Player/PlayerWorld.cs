@@ -223,6 +223,7 @@ public abstract class PlayerWorld
     public virtual bool MovementDisabled => (_entities.RuntimeState.ReadField("wDisabledObjects") & 0x81) != 0 ||
         _entities.PlayerMovementDisabled;
     public virtual bool PlayerContactDisabled => _entities.PlayerContactDisabled;
+    public bool RoomPaletteThreadActive => _entities.RoomPaletteThreadActive;
     public bool FeatherBlockedByMagnet => _entities.RuntimeState.ReadField("wMagnetGloveState") != 0;
     public void PlaySound(int soundId) => _sound.PlaySound(soundId);
     public void RestartNativeSound() => _sound.RestartNativeSound();
