@@ -9,7 +9,7 @@ internal sealed class StarOreSearch(SeasonsGameplaySession session, SeasonsTalkN
     private const int TargetRoom = 0x70, TargetTile = 0x71, LastRoom = 0x72;
     private const int Enabled = 0x40, Reserved = 2, FirstBeachRow = 0x60;
     private const string SearchOwner = "wcc84";
-    public bool PersistsAcrossScroll => !Finished && (ReadByte(Enabled) & Reserved) != 0;
+    public bool PersistsAcrossScroll => !Finished && NativeObjectEnabledState.IsRetained(ReadByte(Enabled));
     public void EnterRoom(OracleRoomData destination) { }
 
     protected override bool InitializeNpc(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)

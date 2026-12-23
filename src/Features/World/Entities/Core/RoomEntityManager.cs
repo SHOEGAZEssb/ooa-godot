@@ -921,7 +921,7 @@ public sealed partial class RoomEntityManager : IDisposable
 		// setObjectsEnabledTo2 preserves outgoing allocations until deletion
 		// or clearObjectsWithEnabled2 at scroll completion. Incoming objects
 		// allocate from these same pools, including any holes already freed.
-		CompanionRuntimeState.MarkForRoomDeletion(_runtimeState);
+		NativeObjectEnabledState.MarkRoomObjectsForDeletion(_runtimeState);
 		_screenTransitionActive = true;
 		_incomingTransitionDrawOffset = incomingOffset;
 		_screenTransitionFrameAccumulator = 0.0;

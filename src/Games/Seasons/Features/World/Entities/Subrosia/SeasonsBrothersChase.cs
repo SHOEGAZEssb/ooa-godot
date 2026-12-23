@@ -7,7 +7,7 @@ internal sealed class SeasonsBrothersChase : NativeNpcRoomEntity, IScrollPersist
     private const int Enabled = 0x40, State = 0x44, Step = 0x46, Angle = 0x49, Speed = 0x50,
         Visibility = 0x5a, OamFlags = 0x5c, Departed = 0x7a, Detected = 0x7b;
     private const int Controller = 0, First = 1, Second = 2, Waiting = 1, Following = 2, Caught = 3;
-    private const int Reserved = 2, Persistent = 0x83, BothGone = 3, Spotted = 0xff, Ready = 2;
+    private const int Persistent = 0x83, BothGone = 3, Spotted = 0xff, Ready = 2;
     private const int Pattern = 0xcfd0, LastRoom = 0xcfd1;
     private readonly SeasonsGameplaySession _session;
     private readonly SeasonsTalkNpcDatabase _data;
@@ -31,7 +31,7 @@ internal sealed class SeasonsBrothersChase : NativeNpcRoomEntity, IScrollPersist
         get => _session.Memory.ReadField("wTmpcfc0");
         set => _session.Memory.SetField("wTmpcfc0", (byte)value);
     }
-    public bool PersistsAcrossScroll => !Finished && (ReadByte(Enabled) & Reserved) != 0;
+    public bool PersistsAcrossScroll => !Finished && NativeObjectEnabledState.IsRetained(ReadByte(Enabled));
     public void EnterRoom(OracleRoomData room) { }
     public override bool UpdatesDuringDialogue => true;
     public override bool UpdatesDuringRoomEntityFreeze => true;

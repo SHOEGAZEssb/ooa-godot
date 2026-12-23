@@ -205,13 +205,8 @@ internal static class CompanionRuntimeState
         state.SetWramByte(Active, (byte)(state.ReadWramByte(Active) & ~2));
     }
 
-    internal static void MarkForRoomDeletion(OracleRuntimeState state)
-    {
-        int enabled = state.ReadWramByte(Active);
-        // bank1.setObjectsEnabledTo2 preserves the upper bits and retained $03.
-        if ((enabled & 3) == 1)
-            state.SetWramByte(Active, (byte)((enabled & ~3) | 2));
-    }
+    internal static void MarkForRoomDeletion(OracleRuntimeState state) =>
+        NativeObjectEnabledState.MarkForRoomDeletion(state, Active);
 
     internal static void ClearMarkedForRoomDeletion(OracleRuntimeState state)
     {

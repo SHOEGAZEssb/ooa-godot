@@ -13,7 +13,7 @@ internal sealed class SeasonsDragonKeyholeRoomEntity(SeasonsGameplaySession sess
     private const byte ResetMusic = 0xff;
     private SimpleScriptRunner? _waterfall;
 
-    public bool PersistsAcrossScroll => (Slot[Enabled] & Reserved) != 0;
+    public bool PersistsAcrossScroll => NativeObjectEnabledState.IsRetained(Slot[Enabled]);
     public void EnterRoom(OracleRoomData room) { }
     public bool UpdatesDuringRoomEntityFreeze => (Slot[Enabled] & AlwaysUpdate) != 0;
     public bool UpdatesDuringDialogue => UpdatesDuringRoomEntityFreeze;

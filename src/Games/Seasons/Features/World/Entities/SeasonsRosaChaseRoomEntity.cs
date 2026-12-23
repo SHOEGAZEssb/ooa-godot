@@ -13,7 +13,7 @@ internal sealed class SeasonsRosaChaseRoomEntity : NativeNpcRoomEntity,
     protected override bool Initialized { get => ReadByte(0x45) != 0; set { } }
     public override bool UpdatesDuringDialogue => true;
     public override bool UpdatesDuringRoomEntityFreeze => true;
-    public bool PersistsAcrossScroll => (ReadByte(0x40) & 2) != 0;
+    public bool PersistsAcrossScroll => NativeObjectEnabledState.IsRetained(ReadByte(0x40));
     public void EnterRoom(OracleRoomData room) { }
     public void UpdateDuringScreenTransition(RoomEntityFrame frame) => UpdateFrame(frame, []);
     internal SeasonsRosaChaseRoomEntity(SeasonsGameplaySession session, SeasonsTalkNpcDatabase data,
