@@ -291,7 +291,10 @@ internal sealed partial class SeasonsOpeningActor : INativeInteractionRoomEntity
                 RunAndPush(); break;
             case 3:
                 Move(_speed, _angle); Move(_speed, _angle);
-                if (Node.Position.X is < 0 or >= 160 || Node.Position.Y is < 0 or >= 128) Delete(); break;
+                // objectCheckWithinScreenBoundary uses unsigned high bytes
+                // relative to the camera, with the shared seven-pixel margin.
+                if (!OracleObjectMath.IsInsideOriginalScreenBoundary(Node.SourceScreenPosition)) Delete();
+                break;
         }
     }
     private void RunAndPush()
