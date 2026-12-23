@@ -88,6 +88,55 @@ public sealed partial class ValidationRoot
             });
     }
 
+    private void ValidateSharedTerminalSparkleRom()
+    {
+        foreach (OracleGame game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, (root, batched) =>
+            {
+                var app = new ApplicationValidationFixture(root);
+                var session = root._gameplaySession!;
+                var entities = session.Entities;
+                var rooms = session.Rooms;
+                var player = root._scene.Player;
+                var memory = rooms.RuntimeState;
+                InteractionSparkleVisual visual;
+                if (game == OracleGame.Ages)
+                {
+                    var data = new TimeWarpEffectDatabase(); // native timewarp.s creates $84:$01
+                    visual = new(rooms.AssetRoot, data.SparkleSprite, data.SparkleTileBase, data.SparklePalette, data.SparkleAnimation);
+                }
+                else visual = new SeasonsTalkNpcDatabase().TerminalSparkleVisual(1);
+                foreach (int variable in new[] { 0, 1 })
+                {
+                    entities.Clear();
+                    var sparkle = entities.Spawn<InteractionSparkleEffect>(new InteractionSparkleSpawn(new(64, 64), variable, visual, Subid: 1, ZHigh: -2));
+                    int slot = entities.InteractionSlot(sparkle), at = 0xd040 + slot * 256;
+                    var native = new BraceletRom(rooms.CurrentRoom, player.PrecisePosition, 0, player.Inventory.ActiveRing, game: game);
+                    native.LoadSave(rooms.SaveData);
+                    native[at] = 1; native[at + 1] = InteractionId.Sparkle; native[at + 2] = 1; native[at + 3] = (byte)variable;
+                    native[at + 0xb] = native[at + 0xd] = 64; native[at + 0xf] = 0xfe;
+                    FailIf(sparkle.Visible, "Native terminal sparkle must wait for state zero to draw.");
+                    for (int visit = 1; visit <= 50 && !sparkle.Finished; visit++)
+                    {
+                        memory.SetField("wDisabledObjects", 0x82);
+                        native.SetNativeByte(memory.FieldAddress("wDisabledObjects"), 0x82);
+                        app.StepLogicalUpdates(1, Vector2.Zero, batched: batched);
+                        native.AdvanceInteractions(entities.FrameCounter);
+                        var actual = TasObjectSlots.Capture(session, player, true).Slots["interaction"][slot];
+                        FailIf(actual.occupied != (native[at] != 0), $"{game}: sparkle $84:01 native retirement differs at visit {visit}.");
+                        if (actual.occupied is not true) continue;
+                        foreach (var (key, offset) in new (string, int)[] { ("enabled", 0), ("id", 1), ("subid", 2), ("var03", 3), ("state", 4), ("substate", 5), ("counter1", 6), ("counter2", 7), ("direction", 8), ("angle", 9), ("speed", 0x10), ("anim_counter", 0x20), ("anim_parameter", 0x21), ("visible_flags", 0x1a) })
+                            FailIf(Convert.ToInt32(actual.fields[key]) != native[at + offset], $"{game}: sparkle $84:01 {key} {actual.fields[key]}/{native[at + offset]} at visit {visit}.");
+                        FailIf(Convert.ToInt32(actual.fields["z_fixed"]) != unchecked((short)native.Word(at + 0x0e)) ||
+                            Convert.ToInt32(actual.fields["x_fixed"]) != native.Word(at + 0x0c) ||
+                            Convert.ToInt32(actual.fields["y_fixed"]) != native.Word(at + 0x0a), "Native high-byte position and Z must remain exact.");
+                    }
+                    FailIf(!sparkle.Finished || native[at] != 0, "Terminal sparkle must retire while ordinary interactions are frozen.");
+                    memory.SetField("wDisabledObjects", 0);
+                }
+            });
+    }
+
     private void ValidateSharedCommonEffects()
     {
         foreach (OracleGame game in new[] { OracleGame.Ages, OracleGame.Seasons })

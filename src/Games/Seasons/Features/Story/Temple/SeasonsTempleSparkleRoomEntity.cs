@@ -31,9 +31,7 @@ internal sealed class SeasonsTempleSparkleRoomEntity : NativeNpcRoomEntity
         }
         if (subid == 8)
         {
-            int parent = ReadByte(0x57) << 8;
-            for (int offset=0x4b; offset<=0x4f; offset+=2) WriteByte(offset,_session.Memory.ReadWramByte(parent | offset));
-            Npc.SetScriptDrawOffset(new(0, unchecked((sbyte)ReadByte(0x4f))));
+            TakeNativePositionFrom((ReadByte(0x57) << 8) | ReadByte(0x56));
         }
         if (subid is 0 or 7 or 8)
         {

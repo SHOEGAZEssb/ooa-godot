@@ -388,6 +388,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSharedCommonEffects, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedRockDebrisScrollRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedGrassDebrisFreezeRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedTerminalSparkleRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedMinecartDropCollectionRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedSwordDropCollectionRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedPlayerWorld);
@@ -539,6 +540,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateAgesRetainedNpcTextRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateNpcTalkArbitrationRom, requiresRom: true);
         RunIsolatedValidation(ValidateNativeScriptCountersRom, requiresRom: true);
+        RunIsolatedValidation(ValidateNativeScriptScrollContactRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateBuriedTreasureRom, requiresRom: true);
         RunIsolatedValidation(ValidateScriptedRewardsRom, requiresRom: true);
         RunIsolatedValidation(ValidateGenericNpcScriptRom, requiresRom: true, usesAgesFixture: false);

@@ -131,6 +131,14 @@ internal sealed class SeasonsTalkNpcDatabase
         ? NpcCharacter.CreateLogicOnly(room.Group, room.Id, source.Id, source.SubId, new(source.X, source.Y), room.AssetRoot)
         : SeasonsNpcPresentation.CreateActor(_visuals[(0x87,0)],source.Id,source.SubId,new(source.X,source.Y),
             index=>Animation(0x87,index),palettes,room.Group,room.Id);
+    internal InteractionSparkleVisual TerminalSparkleVisual(int subid)
+    {
+        var row = _visuals[(InteractionId.Sparkle, subid)];
+        if (row.HexWord(7) != 0) throw new InvalidOperationException("Terminal sparkle visual must use its imported source at offset zero.");
+        return new(Root, row.RequiredString(2), row.UnsignedDecimal(3), row.UnsignedDecimal(4),
+            Animation(InteractionId.Sparkle, row.UnsignedDecimal(5)), row.Boolean01(9));
+    }
+
     internal DungeonInteractionVisual MakuBubbleVisual
     {
         get

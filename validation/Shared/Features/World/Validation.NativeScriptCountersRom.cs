@@ -24,6 +24,63 @@ public sealed partial class ValidationRoot
         public override void ScriptEnded() { }
     }
 
+    private sealed class ScrollContactFixtureHost(NativeNpcRoomEntity owner, FrontendValidationRoot root)
+        : NpcInteractionCommandHost(owner, root._rooms, root._entities, root._dialogue,
+        [
+            new CutsceneGateContinueCommand(new("scrollContact", "gate", 0, 1, "gatecontinue"), "TouchGround"),
+            new CutsceneSetSpeedCommand(new("scrollContact", "success", 1, 2, "setspeed"), "Self", 0x50),
+            new CutsceneEndCommand(new("scrollContact", "done", 2, 3, "scriptend"))
+        ])
+    {
+        public override void ScriptEnded() { }
+    }
+
+    private void ValidateNativeScriptScrollContactRom()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, (root, _) =>
+            {
+                var memory = root._entities.RuntimeState;
+                var link = root._scene.Player;
+                link.WarpTo(new(80, 80));
+                memory.SetField("wLinkInAir", 0);
+                memory.SetField("wScrollMode", 8);
+                var npc = new NpcCharacter { Position = new(80, 80) };
+                try
+                {
+                    var actor = new NativeNpcRoomEntity(npc, memory, link, _ => "", _ => "");
+                    actor.BindNativeInteractionSlot(15);
+                    actor.WriteByte(0x66, 8); actor.WriteByte(0x67, 32);
+                    var host = new ScrollContactFixtureHost(actor, root);
+                    var rom = new LinkCollisionRom(bankedStack: true, game: game);
+                    bool ages = game == OracleGame.Ages;
+                    int active = ages ? 0xffaf : 0xffad;
+                    rom[active - 1] = 0x40; rom[active] = 0xdf;
+                    rom[ages ? 0xcc2c : 0xcc48] = 0xd0;
+                    rom[0xd00d] = 80; rom[0xd026] = rom[0xd027] = 6;
+                    rom[0xdf66] = 8; rom[0xdf67] = 32;
+                    rom[0xdf4b] = rom[0xdf4d] = 80;
+                    rom[0xcd00] = 8;
+                    rom.Word(0xdf58, 0xc400);
+                    rom[0xc400] = 0xd0; rom[0xc401] = 0x8b; rom[0xc402] = 0x50; rom[0xc403] = 0;
+                    // Projected Link overlaps first, but the original logical
+                    // Y byte is $fc. On the next visit the reverse is true.
+                    foreach (int logicalY in new[] { 252, 80 })
+                    {
+                        link.SetScrollingTransitionPosition(new(80, logicalY), new(0, 172));
+                        rom[0xd00b] = (byte)logicalY;
+                        rom.Call(ages ? 0x2552 : 0x250c, bank: 1, objectPage: 0xdf);
+                        host.AdvanceObjectUpdate(link);
+                        FailIf(actor.ReadByte(0x50) != rom[0xdf50] || actor.ReadByte(0x50) != (logicalY == 80 ? 0x50 : 0),
+                            $"{game}: native $d0 script contact must use logical coordinates, not scroll projection.");
+                    }
+                    link.FinishScrollingTransition(new(80, 80));
+                    memory.SetField("wScrollMode", 1);
+                }
+                finally { npc.Free(); }
+            });
+    }
+
     private void ValidateNativeScriptCountersRom()
     {
         foreach (var (bit, address) in new[] { ("100", "cd00"), ("00", "xyz"), ("08", "bfff"), ("08", "dfff") })

@@ -90,9 +90,18 @@ internal sealed class SeasonsSpiritRoomEntity : NativeNpcRoomEntity
     private bool Tick(int offset) { WriteByte(offset, ReadByte(offset) - 1); return ReadByte(offset) == 0; }
     private void Sparkle(int subid, int duration)
     {
+        if (subid == 1)
+        {
+            _session.Entities.TryCreateInteraction(new InteractionSparkleSpawn(
+                OracleObjectPosition.FromPixels(Npc.Position).PixelPosition, 0, _data.TerminalSparkleVisual(subid),
+                Subid: subid, ZHigh: ReadByte(0x4f)));
+            return;
+        }
         var child = _session.Entities.TryAllocateInteraction(() => new SeasonsTempleSparkleRoomEntity(_session, _data,
-            _source with { Id = 0x84, SubId = subid, X = (int)Npc.Position.X, Y = (int)Npc.Position.Y }, _session.Room));
-        if (subid == 7 && child is not null) child.WriteByte(0x46, duration);
+            _source.FreshInteraction(0x84, subid, Npc.Position), _session.Room));
+        if (child is null) return;
+        child.TakeNativePositionFrom((0xd0 + _session.Entities.InteractionSlots.RequireIndex(this)) * 256 + 0x40);
+        if (subid == 7) child.WriteByte(0x46, duration);
     }
     protected override void AdvanceNpc(RoomEntityFrame frame) { }
 }

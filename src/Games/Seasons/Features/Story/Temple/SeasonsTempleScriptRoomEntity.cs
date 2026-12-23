@@ -1,13 +1,20 @@
 namespace Oracles;
 
 // INTERAC_SEASON_SPIRITS_SCRIPTS $23 remains an invisible, A-sensitive native slot.
-internal sealed class SeasonsTempleScriptRoomEntity : NativeNpcRoomEntity, ISeasonsPaletteUpdate
+internal sealed class SeasonsTempleScriptRoomEntity : NativeNpcRoomEntity, ISeasonsPaletteUpdate, IAlwaysUpdateDuringScreenTransitionRoomEntity
 {
     private readonly SeasonsGameplaySession _session;
     private readonly SeasonsTalkNpcDatabase _npcs;
     private readonly RodOfSeasonsDatabase _data;
     void ISeasonsPaletteUpdate.AdvancePaletteBeforeObjects() => Host?.AdvancePaletteBeforeObjects();
     internal SeasonsTempleScriptHost? Host { get; private set; }
+    // seasonSpiritsScripts.s dispatches on substate and never increments
+    // Interaction.state. The native state-zero handler remains eligible
+    // during text, disabled-object updates and scroll-in.
+    protected override bool Initialized { get => Npc.NativeState is not null && ReadByte(0x45) != 0; set { } }
+    public override bool UpdatesDuringDialogue => true;
+    public override bool UpdatesDuringRoomEntityFreeze => true;
+    public void UpdateDuringScreenTransition(RoomEntityFrame frame) => UpdateFrame(frame, []);
     internal SeasonsTempleScriptRoomEntity(SeasonsGameplaySession session, SeasonsTalkNpcDatabase npcs,
         RodOfSeasonsDatabase data, NativeObjectInstruction source, OracleRoomData room)
         : base(NpcCharacter.CreateLogicOnly(room, source), session.Memory, session.Link,

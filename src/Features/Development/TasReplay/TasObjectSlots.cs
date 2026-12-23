@@ -170,7 +170,29 @@ internal sealed record TasObjectSlots(
                 }
                 slot.occupied = actor is not null;
                 slot.owner = actor?.GetType().Name;
-                if (actor?.PresentationNode is GrassDebrisEffect grass)
+                if (actor?.PresentationNode is InteractionSparkleEffect { Subid: 1 } sparkle)
+                {
+                    slot.fields["enabled"] = (entities.IsOutgoingEntity(actor!) ? 2 : 1) | (sparkle.NativeState == 1 ? 0x80 : 0);
+                    slot.fields["id"] = InteractionId.Sparkle;
+                    slot.fields["subid"] = sparkle.Subid;
+                    slot.fields["var03"] = sparkle.SourceAngle;
+                    slot.fields["state"] = sparkle.NativeState;
+                    // A terminal $84:$01 is allocated clear and never writes
+                    // these movement/substate or countdown fields in either ROM.
+                    slot.fields["substate"] = 0;
+                    slot.fields["counter1"] = 0;
+                    slot.fields["counter2"] = 0;
+                    slot.fields["direction"] = 0;
+                    slot.fields["angle"] = 0;
+                    slot.fields["speed"] = 0;
+                    slot.fields["anim_counter"] = sparkle.NativeAnimationCounter;
+                    slot.fields["anim_parameter"] = sparkle.AnimationParameter;
+                    slot.fields["visible"] = sparkle.Visible;
+                    slot.fields["visible_flags"] = sparkle.NativeVisibleFlags;
+                    slot.fields["z_fixed"] = sparkle.ZHigh * 256;
+                    SetPosition(slot, sparkle.Position);
+                }
+                else if (actor?.PresentationNode is GrassDebrisEffect grass)
                 {
                     slot.fields["id"] = grass.InteractionId;
                     slot.fields["subid"] = grass.NativeSubId;

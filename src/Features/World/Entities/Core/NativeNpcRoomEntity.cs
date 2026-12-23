@@ -70,6 +70,15 @@ internal class NativeNpcRoomEntity : NpcRoomEntity, INativeInteractionRoomEntity
     internal string Text(int id) => _text(id);
     internal void AddTextId(int value)
     { int id = (Entity.TextId & 0xff00) | ((Entity.TextId + value) & 255); Entity.SetDialogue(id, Text(id), Entity.Record.CanFace); }
+    // objectCopyPosition/objectTakePosition copy only the high Y, X and Z
+    // bytes, leaving the destination's fractional bytes unchanged.
+    internal void TakeNativePositionFrom(int sourceSlotAddress)
+    {
+        WriteByte(0x4b, _memory.ReadWramByte(sourceSlotAddress + 0x0b));
+        WriteByte(0x4d, _memory.ReadWramByte(sourceSlotAddress + 0x0d));
+        SetZHigh(_memory.ReadWramByte(sourceSlotAddress + 0x0f));
+    }
+
     internal void Move(int speed, int angle) => Entity.Position = NativeObjectMovement.ApplySpeed(_memory,
         OracleObjectPosition.FromPixels(Entity.Position), speed, angle).PrecisePosition;
     // A native handler may call interactionInitGraphics with graphics header

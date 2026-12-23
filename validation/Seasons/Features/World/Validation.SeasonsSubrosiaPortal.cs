@@ -62,7 +62,7 @@ public sealed partial class ValidationRoot
         {
             var s = root._seasonsGameplay!;
             var app = new ApplicationValidationFixture(root);
-            foreach (var (group, room, id, subid) in new[] { (1, 0x05, 0x6b, 0x26), (3, 0xac, 0xe6, 0) })
+            foreach (var (group, room, id, subid) in new[] { (1, 0x05, 0x6b, 0x26), (3, 0xac, 0xe6, 0), (1, 0x29, 0x23, 0x40) })
             {
                 s.DebugTravel(group, room);
                 s.Link.WarpTo(group == 3 ? new(80, 96) : new(72, 40));
@@ -81,7 +81,7 @@ public sealed partial class ValidationRoot
                     native.AdvanceInteractions(s.FrameCounter);
                     app.StepLogicalUpdates(1, Vector2.Zero, batched: batched);
                     var slot = TasObjectSlots.Capture(root._gameplaySession!, s.Link, true).Slots["interaction"][page];
-                    foreach (var (name, offset) in new (string, int)[] { ("id", 1), ("subid", 2), ("state", 4), ("anim_counter", 0x20), ("anim_parameter", 0x21), ("visible_flags", 0x1a) })
+                    foreach (var (name, offset) in new (string, int)[] { ("id", 1), ("subid", 2), ("state", 4), ("substate", 5), ("var03", 3), ("anim_counter", 0x20), ("anim_parameter", 0x21), ("visible_flags", 0x1a) })
                         FailIf(Convert.ToInt32(slot.fields[name]) != native[0xd040 + page * 256 + offset],
                             $"Seasons ${id:x2}:${subid:x2} visit {visit}: {name} {slot.fields[name]}/{native[0xd040 + page * 256 + offset]}.");
                 }

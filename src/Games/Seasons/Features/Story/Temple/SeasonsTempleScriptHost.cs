@@ -8,28 +8,14 @@ internal sealed class SeasonsTempleScriptHost : NpcInteractionCommandHost
     private readonly SeasonsGameplaySession _session;
     private readonly SeasonsTalkNpcDatabase _npcs;
     private readonly RodOfSeasonsDatabase _data;
-    private bool _palette;
+    private readonly NativePaletteTransitionOwner _palette;
     internal bool Completed { get; private set; }
     internal SeasonsTempleScriptHost(NativeNpcRoomEntity owner, SeasonsGameplaySession session, SeasonsTalkNpcDatabase npcs,
-        RodOfSeasonsDatabase data, string program) : base(owner, session.Rooms, session.Entities, session.Dialogue, data.Program(program))
-    { _owner = owner; _session = session; _npcs = npcs; _data = data; }
-    internal void AdvancePaletteBeforeObjects()
-    {
-        if (!_palette) return;
-        if (!_session.Transitions.NativePaletteFadeActive) { _palette = false; return; }
-        _session.Transitions.AdvanceNativeWhiteFade();
-    }
-    internal void CancelPalette()
-    {
-        if (_palette) _session.Transitions.CancelNativeWhiteFade(clearPresentation: true);
-        _palette = false;
-    }
-    internal void Darken(bool darken)
-    {
-        if (darken) _session.Transitions.BeginNativeRoomDarkening(-16);
-        else _session.Transitions.BeginNativeRoomBrightening();
-        _palette = true;
-    }
+        RodOfSeasonsDatabase data, string program, NativePaletteTransitionOwner? palette = null)
+        : base(owner, session.Rooms, session.Entities, session.Dialogue, data.Program(program))
+    { _owner = owner; _session = session; _npcs = npcs; _data = data; _palette = palette ?? new(session.Transitions); }
+    internal void AdvancePaletteBeforeObjects() => _palette.Advance();
+    internal void CancelPalette() => _palette.Cancel();
     public override void ScriptEnded() => Completed = true;
     public override int ReadMemory(string binding)
     {
@@ -78,8 +64,8 @@ internal sealed class SeasonsTempleScriptHost : NpcInteractionCommandHost
             case "asm15":
                 switch (args[0])
                 {
-                    case "fadeoutToWhite": _session.Transitions.BeginNativeWhiteFade(true); _palette = true; return;
-                    case "fadeinFromWhiteWithDelay": _session.Transitions.BeginNativeWhiteFade(false, Hex(args[1])); _palette = true; return;
+                    case "fadeoutToWhite": _palette.WhiteFade(true); return;
+                    case "fadeinFromWhiteWithDelay": _palette.WhiteFade(false, Hex(args[1])); return;
                     case "seasonsInteractionsBank15.forceLinksDirection":
                         ScriptPlayer.Face(Vector2I.Down); _session.Memory.SetField("wLinkForceState", 8); _session.Memory.SetField("wcc50", 0x80); return;
                     case "seasonsInteractionsBank15.spawnRodOfSeasonsSparkles":

@@ -173,7 +173,9 @@ public partial class Player
     {
         var memory = _inventory.RuntimeState;
         bool mounted = CompanionRuntimeState.ControlsLink(memory);
-        var position = mounted ? CompanionRuntimeState.Read(memory).Position : Position;
+        // Native scripts read w1Link.yh/xh, not the projected screen position.
+        // During scrolling the two coordinates intentionally differ.
+        var position = mounted ? CompanionRuntimeState.Read(memory).Position : PrecisePosition;
         if (!EnemyCollisionOverlaps(position, bounds)) return false;
 
         // scriptCmd_checkCollidedWithLink_ignoreZ writes through wLinkObjectIndex on success.

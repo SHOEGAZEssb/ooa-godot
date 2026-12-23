@@ -312,7 +312,7 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
         BridgeSpawnerSpawn bridge => new BridgeSpawnerRoomEntity(bridge, room, Puzzles,
             owner.OnRoomTileChanged, owner.OnSoundRequested, (position, tile) => RequireActiveRoom(room).TrySetTile(position, tile)),
         OwlStatueSparkleSpawn sparkle => CreateInteractionSparkle(sparkle.Position, 0, sparkle.Visual, sparkle.SubId),
-        InteractionSparkleSpawn sparkle => CreateInteractionSparkle(sparkle.Position, sparkle.SourceAngle, sparkle.Visual, sparkle.Subid),
+        InteractionSparkleSpawn sparkle => CreateInteractionSparkle(sparkle.Position, sparkle.SourceAngle, sparkle.Visual, sparkle.Subid, sparkle.ZHigh),
         MovingPlatformSpawn platform => CreateMovingPlatform(platform.Position, platform.SubId, RequireActiveRoom(room).CurrentDungeonIndex),
         MapleDroppedItemSpawn item => CreateMapleDroppedItem(item, room),
         MapleTouchingBookSpawn book => CreateMapleTouchingBook(book, room),
@@ -730,15 +730,19 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
         return new KeeseRoomEntity(character,handler.CombatSource(source,killableEnemyIndex),owner.OnSoundRequested);
     }
 
-    internal static IRoomEntity CreateInteractionSparkle(Vector2 position, int angle, InteractionSparkleVisual visual, int subId = 0)
+    internal static IRoomEntity CreateInteractionSparkle(Vector2 position, int angle, InteractionSparkleVisual visual,
+        int subId = 0, int zHigh = 0)
     {
         var effect = new InteractionSparkleEffect
         {
             Name = $"InteractionSparkle_84_{subId:x2}",
-            ZIndex = subId == 5 || subId != 2 && angle != 0
+            // Seasons $84:$01 always selects visible81. In Ages the
+            // common handler uses var03 (the caller's source angle).
+            ZIndex = subId == 1 && OracleAssetPack.GameFor(visual.AssetRoot) == OracleGame.Seasons ||
+                subId == 5 || subId != 2 && angle != 0
                 ? ObjectDrawPriority.InFrontOfLinkZIndex : ObjectDrawPriority.BehindLinkZIndex
         };
-        effect.Initialize(position, angle, visual, subId);
+        effect.Initialize(position, angle, visual, subId, zHigh: zHigh);
         return new InteractionSparkleRoomEntity(effect);
     }
 

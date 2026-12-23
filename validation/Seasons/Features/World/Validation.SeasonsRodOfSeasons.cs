@@ -27,10 +27,12 @@ public sealed partial class ValidationRoot
                     $"Approaching the actual $3:ac pedestal must begin the Rod script before its grant: XY={session.Link.Position}, mask=${session.DisabledObjects:x2}.");
                 var texts = new List<int>();
                 bool held = false, checkedSprite = false;
+                int rewardCounterBeforeText = -1;
                 for (int update = 0; update < 2400; update++)
                 {
                     var rod = session.Entities.EntityAdapters<SeasonsRodAcquisitionRoomEntity>()
                         .SingleOrDefault(actor => actor.ReadByte(0x42) == 2);
+                    if (rod is not null && rod.ReadByte(0x45) == 3) rewardCounterBeforeText = rod.ReadByte(0x46);
                     if (!checkedSprite && rod is not null && rod.Npc.Visible && !session.Fading && root._scene.WarpFade.Color.A == 0)
                     {
                         ValidateSeasonsRodAcquisitionPixels(rod.Npc);
@@ -48,10 +50,13 @@ public sealed partial class ValidationRoot
                         if (id == 0x0071)
                         {
                             held = true;
+                            FailIf(rod is null || rod.Host is not null || rewardCounterBeforeText < 0 || rod.ReadByte(0x46) != rewardCounterBeforeText,
+                                "getRodOfSeasons.s installs its post-text script only after TX_0071 closes; the native bob counter must survive the dialogue.");
                             FailIf(!session.Inventory.HasTreasure(TreasureId.RodOfSeasons) || session.Inventory.ObtainedSeasons != 0x80 ||
                                 !session.Save.HasRoomFlag(3, 0xac, 0x20), "TX_0071 must commit the unpowered Rod and native room flag $20 exactly once.");
                             app.Step(5, Vector2.Zero, batched: batched);
-                            FailIf(session.DisabledObjects == 0, "The Rod's held text must retain its script input owner.");
+                            FailIf(session.DisabledObjects == 0 || rod!.Host is not null || rod.ReadByte(0x46) != rewardCounterBeforeText,
+                                "The held Rod text must retain input and native counter state without installing a script prematurely.");
                         }
                         session.Dialogue.Close();
                     }
