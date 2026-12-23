@@ -829,6 +829,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSharedExtraGraphicsRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedSeedAndSwordOverlapRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedSwordWalkAnimationRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedPunchWalkAnimationRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedChestDuringSwordRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedSoftResetRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedSwordRestartContactRom, requiresRom: true, usesAgesFixture: false);

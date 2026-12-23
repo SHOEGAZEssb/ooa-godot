@@ -101,8 +101,14 @@ public partial class Player
 			QueueRedraw();
 		}
 		if (!itemParentsFrozen && !_lowerParentsUpdatedInPhysics)
-			AdvanceShovelAndSatchelParents(delta);
-		if (IsUsingPunch && !itemParentsFrozen && !Started(0x02, IsUsingPunch))
+			AdvanceLowerItemParents(delta);
+	}
+
+	private void AdvanceLowerItemParents(double delta)
+	{
+		// ITEM_PUNCH is a slot-2 parent. Its terminal visit must retire
+		// before Link samples movement, like the other lower item parents.
+		if (IsUsingPunch && !Started(TreasureId.Punch, IsUsingPunch))
 		{
 			_punchFrameAccumulator += delta * FixedUpdateClock.UpdatesPerSecond;
 			while (_punchFrameAccumulator + 0.000001 >= 1.0 && IsUsingPunch)
@@ -112,10 +118,6 @@ public partial class Player
 			}
 			QueueRedraw();
 		}
-	}
-
-	private void AdvanceShovelAndSatchelParents(double delta)
-	{
 		if (IsUsingShovel && !Started(TreasureId.Shovel, IsUsingShovel))
 		{
 			_shovelFrameAccumulator += delta * FixedUpdateClock.UpdatesPerSecond;
@@ -155,7 +157,7 @@ public partial class Player
 		// ParentItem5 follows lower parents within checkUseItems, before
 		// Link movement/standing animation can publish Pegasus dust cues.
 		AdvanceSwordParentBeforeMovement(input);
-		AdvanceShovelAndSatchelParents(_linkPhysicsDelta);
+		AdvanceLowerItemParents(_linkPhysicsDelta);
 		_lowerParentsUpdatedInPhysics = true;
 		if (InstrumentParentActive && !IsUsingHarp)
 			StartHarpAction(_inventory.RuntimeState.ReadWramByte(0xd501) == TreasureId.Flute);
@@ -177,7 +179,7 @@ public partial class Player
 			// the shared lift/throw parent holds Link's coordinates, not his
 			// underlying walk cursor. Other early item returns retain their
 			// own animation policy.
-			if (_world.BombParentActive || _world.BraceletParentActive)
+			if (_world.BombParentActive || _world.BraceletParentActive || IsUsingPunch)
 				AdvanceGroundWalkAnimation(input, movementLocked: true);
 			else
 				ResetLinkWalkAnimation();
