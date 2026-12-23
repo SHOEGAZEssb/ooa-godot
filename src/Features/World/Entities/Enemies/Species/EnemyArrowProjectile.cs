@@ -19,6 +19,7 @@ public partial class EnemyArrowProjectile
     internal HostileProjectileState State => _lifecycle.State;
     internal int Angle => _lifecycle.Angle;
     internal int Counter => _lifecycle.Counter;
+    internal bool NativeHitPending => _lifecycle.NativeHitPending;
     internal int ZFixed => _lifecycle.ZFixed;
     internal int ElapsedFrames => _lifecycle.ElapsedFrames;
     internal int AnimationFrame => _animation.FrameIndex;
@@ -102,12 +103,7 @@ public partial class EnemyArrowProjectile
         Visible = true;
     }
 
-    internal bool DeflectWithSword()
-    {
-        if (!_lifecycle.DeflectWithSword()) return false;
-        _animation.SetAnimation(4);
-        return true;
-    }
+    internal bool DeflectWithSword() => _lifecycle.DeflectWithSword();
 
     void IHostileProjectile.UpdateFrame(Player player) =>
         UpdateFrame(player);

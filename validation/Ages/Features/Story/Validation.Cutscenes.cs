@@ -2747,9 +2747,11 @@ public sealed partial class ValidationRoot
         deflectedArrow.InitializeFlight();
         FailIf(
             !deflectedArrow.DeflectWithSword() ||
-            deflectedArrow.State != HostileProjectileState.Bouncing ||
-            deflectedArrow.Counter != 0x20,
-            "PART_ENEMY_ARROW did not enter its shared 32-update sword-bounce state.");
+            deflectedArrow.State != HostileProjectileState.Flying || !deflectedArrow.NativeHitPending,
+            "PART_ENEMY_ARROW must publish the sword hit before its next PART dispatch.");
+        deflectedArrow.UpdateFrame(_player);
+        FailIf(deflectedArrow.State != HostileProjectileState.Bouncing || deflectedArrow.Counter != 0x20,
+            "PART_ENEMY_ARROW did not enter its shared 32-update sword-bounce state on the next update.");
         for (int frame = 0; frame < 31; frame++)
             deflectedArrow.UpdateFrame(_player);
         FailIf(

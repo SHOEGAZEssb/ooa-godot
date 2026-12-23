@@ -15,7 +15,7 @@ internal sealed class HostileProjectileLifecycle
     private readonly HostileProjectileProfile _profile;
     private readonly Vector2 _collisionRadii;
     private int _speedZ;
-    private bool _shieldContactPending;
+    private bool _bounceContactPending;
     private bool _bodyContactPending;
     private bool _collisionEnabled = true;
     private readonly OracleRuntimeState _movementMemory;
@@ -49,6 +49,7 @@ internal sealed class HostileProjectileLifecycle
     public int Counter { get; private set; }
     public int ZFixed { get; private set; }
     public int ElapsedFrames { get; private set; }
+    internal bool NativeHitPending => _bounceContactPending || _bodyContactPending;
     public Rect2 CollisionBounds => new(
         _entity.Position - _collisionRadii,
         _collisionRadii * 2.0f);
@@ -68,9 +69,9 @@ internal sealed class HostileProjectileLifecycle
 
         // ENEMYDMG_$34 publishes var2a in the post-object scan. The
         // following eligible PART handler consumes it, even after release.
-        if (_shieldContactPending)
+        if (_bounceContactPending)
         {
-            _shieldContactPending = false;
+            _bounceContactPending = false;
             BeginBounce();
             return;
         }
@@ -161,10 +162,10 @@ internal sealed class HostileProjectileLifecycle
 
     internal void HandleLinkContact(Player player)
     {
-        if (Finished || !_collisionEnabled || _shieldContactPending || _bodyContactPending) return;
+        if (Finished || !_collisionEnabled || _bounceContactPending || _bodyContactPending) return;
         var contact = ResolveLinkContact(player, CollisionBounds, _entity.Position, ZFixed >> 8,
             _profile.DamageQuarters, _profile.DamageSource);
-        _shieldContactPending = contact == HostileProjectileContact.Shield;
+        _bounceContactPending = contact == HostileProjectileContact.Shield;
         _bodyContactPending = contact == HostileProjectileContact.Body;
     }
 
@@ -187,7 +188,7 @@ internal sealed class HostileProjectileLifecycle
 
     public bool DeflectWithSword()
     {
-        if (Finished || !_collisionEnabled)
+        if (Finished || !_collisionEnabled || NativeHitPending)
             return false;
         if (_profile.SwordWindow == HostileProjectileSwordWindow.BeforeBounce &&
             State is not (
@@ -197,7 +198,9 @@ internal sealed class HostileProjectileLifecycle
             return false;
         }
 
-        BeginBounce();
+        // Native item collisions publish var2a in the post-object pass.
+        // Both shield and sword reactions enter the bounce on the next PART visit.
+        _bounceContactPending = true;
         return true;
     }
 

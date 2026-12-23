@@ -383,6 +383,18 @@ internal sealed record TasObjectSlots(
                     slot.fields["visible"] = drop.Visible;
                     SetPosition(slot, drop.PrecisePosition);
                 }
+                else if (actor?.PresentationNode is EnemyArrowProjectile arrow)
+                {
+                    slot.fields["id"] = PartId.EnemyArrow;
+                    slot.fields["subid"] = arrow.SubId;
+                    slot.fields["state"] = arrow.NativeState;
+                    slot.fields["counter1"] = arrow.Counter;
+                    slot.fields["angle"] = arrow.Angle;
+                    slot.fields["z_fixed"] = arrow.ZFixed;
+                    slot.fields["hit_pending"] = arrow.NativeHitPending;
+                    slot.fields["visible"] = arrow.Visible;
+                    SetPosition(slot, arrow.Position);
+                }
                 else if (actor?.PresentationNode is MoblinBoomerangProjectile boomerang)
                 {
                     slot.fields["id"] = PartId.MoblinBoomerang;

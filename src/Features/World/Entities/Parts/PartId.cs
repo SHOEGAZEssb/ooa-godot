@@ -24,6 +24,7 @@ public static class PartId
     public const int OwlStatue = 0x13;
     // constants/common/parts.s: PART_GASHA_TREE
     public const int GashaTree = 0x17;
+    public const int OctorokProjectile = 0x18;
     // constants/common/parts.s: PART_ZORA_FIRE
     public const int ZoraFire = 0x19;
     // constants/common/parts.s: PART_ENEMY_ARROW

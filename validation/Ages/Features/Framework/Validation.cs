@@ -1594,6 +1594,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSharedDynamicPlacementRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedMeleeBumpRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedHardhatMeleeBumpRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedProjectileSwordContactRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedBladeTrapSwordContactRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedZolArrivalGraphics, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedZolAllocationRom, requiresRom: true, usesAgesFixture: false);

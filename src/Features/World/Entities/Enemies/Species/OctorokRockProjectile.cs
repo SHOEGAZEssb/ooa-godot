@@ -61,6 +61,8 @@ public partial class OctorokRockProjectile
         Visible = !Finished && State != HostileProjectileState.Initializing;
     }
 
+    internal bool NativeHitPending => _lifecycle.NativeHitPending;
+
     internal bool DeflectWithSword() => _lifecycle.DeflectWithSword();
 
     void IHostileProjectile.UpdateFrame(Player player) =>

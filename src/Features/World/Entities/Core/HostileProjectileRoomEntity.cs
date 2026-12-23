@@ -22,7 +22,7 @@ internal class HostileProjectileRoomEntity<TProjectile>(
         ICollection<RoomEntitySpawn> spawns) =>
         Entity.UpdateFrame(frame.Player);
 
-    public bool ApplySwordHit(
+    public virtual bool ApplySwordHit(
         Rect2 hitbox,
         Vector2 sourcePosition,
         int damage,

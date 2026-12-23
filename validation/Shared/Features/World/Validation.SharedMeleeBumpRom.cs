@@ -2,6 +2,82 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void ValidateSharedProjectileSwordContactRom()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, (root, batched) =>
+            {
+                bool ages = game == OracleGame.Ages;
+                if (ages) root.LoadDebugRoom(5, 0xb4);
+                else root._seasonsGameplay!.DebugTravel(4, 0x2b);
+                var session = root._gameplaySession!;
+                var world = session.Entities;
+                var rooms = session.Rooms;
+                var room = rooms.CurrentRoom;
+                var player = root._scene.Player;
+                foreach (int id in new[] { PartId.EnemyArrow, PartId.OctorokProjectile })
+                {
+                    world.Clear(); player.ClearNativeItemParents(); player.WarpTo(new(72, 72));
+                    for (int x = 4; x <= 8; x++)
+                        room.SetPositionTileAndCollision(new(x * 16 + 8, 72), ages ? (byte)0xa0 : (byte)0x04, 0, 0);
+                    Vector2 start = new(104, 72);
+                    TransitionOffsetNode2D actor = id == PartId.EnemyArrow
+                        ? world.Spawn<EnemyArrowProjectile>(new EnemyArrowSpawn(start, ObjectAngle.Left))
+                        : world.Spawn<OctorokRockProjectile>(new OctorokRockSpawn(start, ObjectAngle.Left));
+                    bool Pending() => actor switch
+                    {
+                        EnemyArrowProjectile arrow => arrow.NativeHitPending,
+                        OctorokRockProjectile rock => rock.NativeHitPending,
+                        _ => throw new InvalidOperationException()
+                    };
+                    (HostileProjectileState State, int Counter, int Angle) Motion() => actor switch
+                    {
+                        EnemyArrowProjectile arrow => (arrow.State, arrow.Counter, arrow.Angle),
+                        OctorokRockProjectile rock => (rock.State, rock.Counter, rock.Angle),
+                        _ => throw new InvalidOperationException()
+                    };
+                    var native = SharedNativeEnemyReference(rooms, player, EnemyId.Rope);
+                    const int part = 0xd0c0, item = 0xd600, radius = 6;
+                    native[part] = 1; native[part + 1] = (byte)id; native[part + 9] = ObjectAngle.Left;
+                    native.Word(part + 10, (int)start.Y * 256); native.Word(part + 12, (int)start.X * 256);
+                    native.AdvanceParts();
+                    using (var pass = world.RunObjectPass(FixedUpdateClock.UpdateDelta, player))
+                        while (pass.MoveNext()) { }
+                    var center = actor.Position;
+                    FailIf(center != new Vector2(native.Word(part + 12), native.Word(part + 10)) / 256,
+                        $"{game}: projectile allocation/initialization differs.");
+                    var bounds = new Rect2(center - Vector2.One * radius, Vector2.One * (radius * 2));
+                    foreach (var (state, column) in new[] { (SwordActionState.Held, ItemCollisionType.SwordHeld), (SwordActionState.Spin, ItemCollisionType.SwordSpin) })
+                    {
+                        native[item] = 3; native[item + 1] = ItemId.Sword;
+                        native[item + 0x24] = (byte)(0x80 | column);
+                        native[item + 0x28] = 0xff;
+                        native[item + 0x26] = native[item + 0x27] = radius;
+                        native.Word(item + 10, (int)center.Y * 256); native.Word(item + 12, (int)center.X * 256);
+                        native.CheckEnemyAndPartCollisions();
+                        SwordContactFlags contact = SwordContactFlags.None;
+                        world.ApplySwordHit(bounds, player.Position, 1, EnemyKnockbackStrength.Normal,
+                            swordState: state, swordLevel: 1, itemZ: 0, deferredContact: value => contact |= value);
+                        FailIf(Pending() || Motion().State != HostileProjectileState.Flying,
+                            $"{game}: projectile sword collision must wait for the post-object pass.");
+                        world.ResolvePostObjectCollisions(player);
+                        bool pending = (native[part + 0x2a] & 0x80) != 0;
+                        FailIf(Pending() != pending || (byte)contact != native[item + 0x2a] ||
+                            Motion().State != HostileProjectileState.Flying || pending != (state == SwordActionState.Spin),
+                            $"{game}: PART ${id:x2} held/spin mask, native hit status or weapon flags differ.");
+                    }
+                    native.AdvanceParts();
+                    using (var pass = world.RunObjectPass(FixedUpdateClock.UpdateDelta, player))
+                        while (pass.MoveNext()) { }
+                    var motion = Motion();
+                    FailIf(Pending() || motion.State != HostileProjectileState.Bouncing ||
+                        motion.Counter != native[part + 6] || motion.Angle != native[part + 9] ||
+                        actor.Position != new Vector2(native.Word(part + 12), native.Word(part + 10)) / 256,
+                        $"{game}: projectile must begin its native bounce on the next PART visit.");
+                }
+            });
+    }
+
     private void ValidateSharedMeleeBumpRom() => CompareSharedMeleeBumpRom(EnemyId.ArrowMoblin);
     private void ValidateSharedHardhatMeleeBumpRom() => CompareSharedMeleeBumpRom(EnemyId.HardhatBeetle);
 

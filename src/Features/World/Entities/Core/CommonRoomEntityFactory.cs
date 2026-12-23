@@ -750,7 +750,7 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
     {
         var rock = new OctorokRockProjectile { Name = "OctorokRock", ZIndex = ObjectDrawPriority.InFrontOfLinkZIndex };
         rock.Initialize(OctorokDatabase.For(AssetRoot).Projectile, room, owner.RuntimeState, spawn.Position, spawn.Angle);
-        return new PostObjectHostileProjectileRoomEntity<OctorokRockProjectile>(rock);
+        return new PostObjectHostileProjectileRoomEntity<OctorokRockProjectile>(rock, PartId.OctorokProjectile);
     }
 
     private IRoomEntity CreateArrow(EnemyArrowSpawn spawn, OracleRoomData room)
