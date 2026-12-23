@@ -131,9 +131,6 @@ internal sealed class SeasonsTalkNpcDatabase
         ? NpcCharacter.CreateLogicOnly(room.Group, room.Id, source.Id, source.SubId, new(source.X, source.Y), room.AssetRoot)
         : SeasonsNpcPresentation.CreateActor(_visuals[(0x87,0)],source.Id,source.SubId,new(source.X,source.Y),
             index=>Animation(0x87,index),palettes,room.Group,room.Id);
-    internal NpcCharacter CreateUninitializedActor(NativeObjectInstruction source, OracleRoomData room, Color[,] palettes) =>
-        SeasonsNpcPresentation.CreateActor(_visuals[(SeasonsInteractionId.Subrosian,0)], source.Id, source.SubId, new(source.X, source.Y),
-            index => Animation(SeasonsInteractionId.Subrosian,index), palettes, room.Group, room.Id, false);
     internal DungeonInteractionVisual MakuBubbleVisual
     {
         get

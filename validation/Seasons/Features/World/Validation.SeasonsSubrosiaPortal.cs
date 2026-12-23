@@ -56,6 +56,39 @@ public sealed partial class ValidationRoot
         }
     }
 
+    private void ValidateSeasonsLogicControllerGraphicsRom()
+    {
+        WithGameplayCheckpoint(OracleGame.Seasons, (root, batched) =>
+        {
+            var s = root._seasonsGameplay!;
+            var app = new ApplicationValidationFixture(root);
+            foreach (var (group, room, id, subid) in new[] { (1, 0x05, 0x6b, 0x26), (3, 0xac, 0xe6, 0) })
+            {
+                s.DebugTravel(group, room);
+                s.Link.WarpTo(group == 3 ? new(80, 96) : new(72, 40));
+                var controller = s.Entities.EntityAdapters<NativeNpcRoomEntity>().Single(actor => actor.Npc.Record.Id == id && actor.Npc.Record.SubId == subid);
+                var native = new BraceletRom(s.Room, s.Link.PrecisePosition, ObjectDirection.Down, s.Inventory.ActiveRing, game: OracleGame.Seasons);
+                native.LoadSave(s.Save);
+                native.SetNativeByte(s.Memory.FieldAddress("wActiveGroup"), (byte)group);
+                native.SetNativeByte(s.Memory.FieldAddress("wScrollMode"), 1);
+                var stream = NativeObjectStreamDatabase.For(s.Rooms.AssetRoot);
+                native.ParseObjectAddress(stream.Root(group, room));
+                int page = Enumerable.Range(2, 14).Single(i => native[0xd041 + i * 256] == id && native[0xd042 + i * 256] == subid);
+                FailIf(s.Entities.InteractionSlots.RequireIndex(controller) != page || !controller.Npc.IsLogicOnly || controller.Npc.Visible,
+                    $"Seasons ${id:x2}:${subid:x2} must own an invisible native slot without placeholder art.");
+                for (int visit = 0; visit < 2; visit++)
+                {
+                    native.AdvanceInteractions(s.FrameCounter);
+                    app.StepLogicalUpdates(1, Vector2.Zero, batched: batched);
+                    var slot = TasObjectSlots.Capture(root._gameplaySession!, s.Link, true).Slots["interaction"][page];
+                    foreach (var (name, offset) in new (string, int)[] { ("id", 1), ("subid", 2), ("state", 4), ("anim_counter", 0x20), ("anim_parameter", 0x21), ("visible_flags", 0x1a) })
+                        FailIf(Convert.ToInt32(slot.fields[name]) != native[0xd040 + page * 256 + offset],
+                            $"Seasons ${id:x2}:${subid:x2} visit {visit}: {name} {slot.fields[name]}/{native[0xd040 + page * 256 + offset]}.");
+                }
+            }
+        });
+    }
+
     private void ValidateSeasonsPortalPlacementsRom()
     {
         var root = StartSeasonsAfterImpa(false);

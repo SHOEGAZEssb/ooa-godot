@@ -10,7 +10,7 @@ internal sealed class SeasonsTempleScriptRoomEntity : NativeNpcRoomEntity, ISeas
     internal SeasonsTempleScriptHost? Host { get; private set; }
     internal SeasonsTempleScriptRoomEntity(SeasonsGameplaySession session, SeasonsTalkNpcDatabase npcs,
         RodOfSeasonsDatabase data, NativeObjectInstruction source, OracleRoomData room)
-        : base(npcs.CreateUninitializedActor(source, room, session.World.SpritePalettes), session.Memory, session.Link,
+        : base(NpcCharacter.CreateLogicOnly(room, source), session.Memory, session.Link,
             index => npcs.Animation(0x30, index), data.Text)
     {
         _session = session; _npcs = npcs; _data = data;

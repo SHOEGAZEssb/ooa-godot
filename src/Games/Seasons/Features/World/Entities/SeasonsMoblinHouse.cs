@@ -23,7 +23,7 @@ internal sealed class SeasonsMoblinHouse : NativeNpcRoomEntity, ISeasonsPaletteU
 
     internal SeasonsMoblinHouse(SeasonsGameplaySession session, SeasonsTalkNpcDatabase data, OracleRoomData room,
         NativeObjectInstruction source, Action<byte, byte> setTile)
-        : base(data.CreateUninitializedActor(source, room, session.World.SpritePalettes), session.Memory, session.Link,
+        : base(NpcCharacter.CreateLogicOnly(room, source), session.Memory, session.Link,
             index => data.Animation(source.Id, index), data.Text)
     {
         _session = session;

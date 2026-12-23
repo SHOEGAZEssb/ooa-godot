@@ -11,7 +11,7 @@ internal sealed class SeasonsBoxingRoomEntity : NativeNpcRoomEntity, ISeasonsPal
     public override bool UpdatesDuringRoomEntityFreeze => UpdatesDuringDialogue;
 
     internal SeasonsBoxingRoomEntity(SeasonsGameplaySession session, SeasonsTalkNpcDatabase data, NativeObjectInstruction source, OracleRoomData room)
-        : base(data.CreateUninitializedActor(source,room,session.World.SpritePalettes), session.Memory, session.Link,
+        : base(NpcCharacter.CreateLogicOnly(room, source), session.Memory, session.Link,
             index => data.Animation(0x72,index), data.Text)
     { _session = session; _data = data; Npc.SetScriptVisible(false); Npc.SetBlocksLink(false); }
 

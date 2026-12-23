@@ -7,7 +7,7 @@ internal sealed class SeasonsTempleFallenTextRoomEntity : NativeNpcRoomEntity
     private readonly SeasonsTalkNpcDatabase _data;
     internal SeasonsTempleFallenTextRoomEntity(SeasonsGameplaySession session, SeasonsTalkNpcDatabase data,
         NativeObjectInstruction source, OracleRoomData room)
-        : base(data.CreateUninitializedActor(source, room, session.World.SpritePalettes), session.Memory,
+        : base(NpcCharacter.CreateLogicOnly(room, source), session.Memory,
             session.Link, index => data.Animation(0x30,index), data.Text)
     { _session = session; _data = data; Npc.SetScriptVisible(false); Npc.SetBlocksLink(false); }
     protected override bool InitializeNpc(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)

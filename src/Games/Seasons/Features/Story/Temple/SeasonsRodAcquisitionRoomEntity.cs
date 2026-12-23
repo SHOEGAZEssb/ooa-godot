@@ -13,7 +13,7 @@ internal sealed class SeasonsRodAcquisitionRoomEntity : NativeNpcRoomEntity, ISe
     public override bool UpdatesDuringRoomEntityFreeze => UpdatesDuringDialogue;
     internal SeasonsRodAcquisitionRoomEntity(SeasonsGameplaySession session, SeasonsTalkNpcDatabase npcs,
         RodOfSeasonsDatabase data, NativeObjectInstruction source, OracleRoomData room)
-        : base(source.SubId == 0 ? npcs.CreateUninitializedActor(source, room, session.World.SpritePalettes) :
+        : base(source.SubId == 0 ? NpcCharacter.CreateLogicOnly(room, source) :
             npcs.Create(source, room, session.World.SpritePalettes), session.Memory, session.Link,
             index => npcs.Animation(0xe6, index), data.Text)
     {
@@ -25,6 +25,7 @@ internal sealed class SeasonsRodAcquisitionRoomEntity : NativeNpcRoomEntity, ISe
         switch (ReadByte(0x42))
         {
             case 0:
+                InitializeLogicOnlyAnimation(_npcs.Animation(0xe6, 0));
                 if (_session.Save.HasRoomFlag(_session.Rooms.ActiveGroup, _session.RoomId, 0x20)) { Delete(); return false; }
                 _session.Memory.SetWramByte(0xcceb, 0);
                 Script = Host = new(this, _session, _npcs, _data, "gettingRodOfSeasonsScript"); return false;

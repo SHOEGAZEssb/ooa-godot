@@ -72,6 +72,17 @@ internal class NativeNpcRoomEntity : NpcRoomEntity, INativeInteractionRoomEntity
     { int id = (Entity.TextId & 0xff00) | ((Entity.TextId + value) & 255); Entity.SetDialogue(id, Text(id), Entity.Record.CanFace); }
     internal void Move(int speed, int angle) => Entity.Position = NativeObjectMovement.ApplySpeed(_memory,
         OracleObjectPosition.FromPixels(Entity.Position), speed, angle).PrecisePosition;
+    // A native handler may call interactionInitGraphics with graphics header
+    // zero. The invisible object still owns the imported animation bytes, but
+    // must not create placeholder sprite data or a presentation clock.
+    private protected void InitializeLogicOnlyAnimation(string animation)
+    {
+        if (!Npc.IsLogicOnly) throw new InvalidOperationException("Only graphics-free interactions own this native animation field.");
+        var first = OracleGraphicsCache.GetAnimationDefinition(animation).Frames[0];
+        WriteByte(0x60, first.Duration);
+        WriteByte(0x61, first.Parameter);
+    }
+
     internal virtual bool TryNativeTalk(NpcInteractionTarget target) => false;
     internal void Delete()
     {

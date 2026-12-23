@@ -186,7 +186,7 @@ internal sealed record TasObjectSlots(
                     // Native slot allocation starts with zero animation/visibility.
                     // After the first handler visit, the actor owns these live
                     // fields; its WRAM mirror is not an animation clock.
-                    if (actor.PresentationNode is NpcCharacter { NativeState: not null } npc &&
+                    if (actor.PresentationNode is NpcCharacter { NativeState: not null, IsLogicOnly: false } npc &&
                         (Byte(slot, 4) != 0 || actor is NativeNpcRoomEntity { NativeInitializationPending: false } &&
                             npc.NativeDrawFlags is not null))
                     {

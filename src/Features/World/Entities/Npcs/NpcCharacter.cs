@@ -114,6 +114,7 @@ public partial class NpcCharacter : TransitionOffsetNode2D, ITerrainShadowSource
     public Rect2 SpriteBounds => new(Position + new Vector2(-8, -8), new Vector2(16, 16));
     public int CurrentFrameColumn => GetFrameColumn();
     public int CurrentAnimationFrame => _animationFrame;
+    internal bool IsLogicOnly => _logicOnly;
     internal int CurrentAnimationCounter => CurrentAnimation.Count == 0 ? 0 :
         (CurrentAnimation[_animationFrame % CurrentAnimation.Count].Duration - (int)_animationTicks) & 0xff;
     internal int CurrentAnimationParameter => _animationParameterConsumed||CurrentAnimation.Count == 0
@@ -225,10 +226,14 @@ public partial class NpcCharacter : TransitionOffsetNode2D, ITerrainShadowSource
 
     // Background-only interaction controllers own native slots and scripts,
     // but do not load a sprite, choose an animation, or enter the draw queue.
-    internal static NpcCharacter CreateLogicOnly(int group, int room, int id, int subid, Vector2 position, string assetRoot)
+    internal static NpcCharacter CreateLogicOnly(OracleRoomData room, NativeObjectInstruction source) =>
+        CreateLogicOnly(room.Group, room.Id, source.Id, source.SubId, new(source.X, source.Y), room.AssetRoot, source.Var03);
+
+    internal static NpcCharacter CreateLogicOnly(int group, int room, int id, int subid, Vector2 position, string assetRoot,
+        int var03 = 0)
     {
         var record = new NpcRecord(group, room, id, subid, (int)position.Y, (int)position.X,
-            0, 0, "", 0, 0, 0, false, "", "", "", "", "", NpcImplementationClassification.EventOwned);
+            var03, 0, "", 0, 0, 0, false, "", "", "", "", "", NpcImplementationClassification.EventOwned);
         var actor = new NpcCharacter
         {
             Name = $"Interaction_{id:x2}_{subid:x2}", AssetRoot = assetRoot,
