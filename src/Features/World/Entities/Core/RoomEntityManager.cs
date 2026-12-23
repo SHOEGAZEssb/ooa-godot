@@ -85,6 +85,8 @@ public sealed partial class RoomEntityManager : IDisposable
 	{
 		// updateGrabbedObjectPosition runs even while updateItems is frozen
 		// by wScrollMode $08. Held ITEM$03 keeps enabled=$03 in the old set.
+		// ITEM$16 also copies the current Link animation here, after the parent visit.
+		Bracelet?.UpdateHeldPosition(player);
 		foreach (var entity in _activeEntities.Concat(_outgoingEntities).OfType<IHeldObjectPositionRoomEntity>())
 			entity.UpdateHeldPosition(player);
 	}

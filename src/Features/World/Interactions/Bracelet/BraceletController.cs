@@ -235,7 +235,6 @@ public sealed class BraceletController
                 return _state == BraceletState.LiftingEntity;
 
             case BraceletState.Holding:
-                UpdateHeldPosition(player);
                 if (itemButtonJustPressed || player.NativeContactSignal)
                 {
                     Throw(player, movementInput);
@@ -467,7 +466,6 @@ public sealed class BraceletController
         player.BeginCarriedObjectPose();
         _state = BraceletState.Holding;
         _counter = 0;
-        UpdateHeldPosition(player);
         TileLiftCompleted?.Invoke(new BraceletTileLifted(
             _rooms.ActiveGroup,
             _rooms.CurrentRoom.Id,
@@ -519,9 +517,10 @@ public sealed class BraceletController
         _state = BraceletState.Idle;
     }
 
-    private void UpdateHeldPosition(Player player)
+    internal void UpdateHeldPosition(Player player)
     {
-        _object?.SetHeldOffset(CarriedObjectMotion.HeldOffset(player));
+        if (_state == BraceletState.Holding)
+            _object?.SetHeldOffset(CarriedObjectMotion.HeldOffset(player));
     }
 
     private void Throw(Player player, Vector2 movementInput)

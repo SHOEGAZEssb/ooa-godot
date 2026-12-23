@@ -112,6 +112,21 @@ public sealed partial class ValidationRoot
                     for (int visit = 0; visit < 11; visit++) StepChild(16, held: true);
                     for (int visit = 0; visit < 13; visit++) StepChild();
                     FailIf(!bracelet.HoldingTile || !seenHeld, $"{game}: original Bracelet must allocate and hold the metatile.");
+                    // The native tail copies the current Link animation parameter, not the
+                    // preceding parent visit. Exercise actual walking across both frame changes.
+                    wallNative.InitializeWalkingAnimation();
+                    var heights = new HashSet<int>();
+                    for (int visit = 0; visit < 16; visit++)
+                    {
+                        fixture.Step(1, Vector2.Left, batched: batched);
+                        wallNative.UpdateLinkItems(session.Entities.FrameCounter, 0x20);
+                        CompareChild();
+                        heights.Add(unchecked((short)wallNative.Word(0xdc0e)));
+                    }
+                    FailIf(heights.Count < 2, $"{game}: carry fixture must exercise both native walking offsets.");
+                    fixture.Step(1, Vector2.Zero, batched: batched);
+                    wallNative.UpdateLinkItems(session.Entities.FrameCounter, 0);
+                    CompareChild();
                     StepChild(0, held: true, pressed: true);
                     for (int visit = 0; visit < 60; visit++) StepChild();
                     FailIf(!seenThrown || wallNative.ChildActive || bracelet.LiftedObject is not null,
