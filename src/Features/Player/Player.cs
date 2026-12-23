@@ -960,8 +960,11 @@ public partial class Player : Node2D
 		bool preserveSideScrollSwimming = false,
 		bool preserveNativeAnimation = false)
 	{
+		// a newly allocated native Link slot stays hidden until state00
+		// sets its OAM visibility during the following object update.
+		bool retiredSlot = !NativeObjectSlotAllocated;
 		NativeObjectSlotAllocated = true;
-		_nativeInitializationPending=false;
+		_nativeInitializationPending = retiredSlot;
 		CancelCreditsLink();
 		ClearBabyTransformation();
 		_activeTransformation = _ringTransformationRequested = 0;
@@ -1067,7 +1070,7 @@ public partial class Player : Node2D
 		if (recordSafe)
 			SetLocalRespawnPosition(position);
 		Position = OracleObjectMath.ToPixelPosition(position);
-		Visible = true;
+		Visible = !retiredSlot;
 		QueueRedraw();
 	}
 

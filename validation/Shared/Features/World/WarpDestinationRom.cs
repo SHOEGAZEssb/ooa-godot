@@ -52,6 +52,7 @@ internal sealed class WarpDestinationRom : RomFixture
         return _memory[address];
     }
     internal bool LinkAllocated => _memory[0xd000] != 0;
+    internal bool LinkVisible => (_memory[0xd01a] & 0x80) != 0;
     internal int Group => _memory[_ages ? 0xcc2d : 0xcc49];
     internal int Room => _memory[_ages ? 0xcc30 : 0xcc4c];
     internal int Transition => _memory[_ages ? 0xcc49 : 0xcc65];

@@ -5,7 +5,7 @@ public sealed partial class ValidationRoot
     private void ValidateSharedLinkSlotRetirementRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
-            WithGameplayCheckpoint(game, (root, _) =>
+            WithGameplayCheckpoint(game, (root, batched) =>
             {
                 var session = root._gameplaySession!;
                 var player = root._scene.Player;
@@ -23,8 +23,18 @@ public sealed partial class ValidationRoot
                     0x80 | rooms.ActiveGroup, rooms.CurrentRoom.Id, 0x44);
                 player.WarpTo(destination.Position);
                 FailIf(player.NativeObjectSlotAllocated != destination.LinkAllocated ||
-                    !player.NativeObjectSlotAllocated || player.PrecisePosition != destination.Position,
-                    $"{game}: full destination placement must allocate Link's slot again.");
+                    !player.NativeObjectSlotAllocated || player.PrecisePosition != destination.Position ||
+                    player.Visible != destination.LinkVisible,
+                    $"{game}: destination allocation must retain the native hidden state until Link's first object visit.");
+
+                native[0xd000] = 3;
+                native[0xd00b] = (byte)destination.Position.Y;
+                native[0xd00d] = (byte)destination.Position.X;
+                native.Call(game == OracleGame.Ages ? 0x49e4 : 0x499d, bank: 5);
+                var app = new ApplicationValidationFixture(root);
+                app.Step(1, Vector2.Zero, batched: batched);
+                FailIf(player.Visible != ((native[0xd01a] & 0x80) != 0) || !player.Visible,
+                    $"{game}: Link's initial object visit must publish visibility.");
             });
     }
 }

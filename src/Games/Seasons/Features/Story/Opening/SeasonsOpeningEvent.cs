@@ -118,7 +118,6 @@ internal sealed partial class SeasonsOpeningEvent
     private void BeginAftermath()
     {
         Screen.Hide(); session.Transitions.SetCutsceneCameraOrigin(Vector2.Zero);
-        session.Link.Show();
         GameplayInitialization.RestoreCheckpoint(session.Save, session.Memory);
         session.Link.WarpTo(new(session.Save.RespawnX, session.Save.RespawnY));
         session.LoadRoom(session.Save.RespawnRoom, session.Save.RespawnStateModifier, group: session.Save.RespawnGroup);
