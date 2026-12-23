@@ -2341,10 +2341,14 @@ public sealed partial class ValidationRoot
         int hardhatHealth = hardhat.Health;
         int hardhatDamageSounds =
             _sound.PlayRequestsFor(SoundId.SndDamageEnemy);
+        _entities.ApplySwordHit(
+            hardhat.CollisionBounds.Grow(0.25f),
+            hardhat.Position + Vector2.Left * 16);
+        FailIf(hardhat.NativeHitPending || hardhat.InvincibilityCounter != 0,
+            "The Hardhat sword bump must wait for the post-object collision pass.");
+        _entities.ResolvePostObjectCollisions(_player);
         FailIf(
-            !_entities.ApplySwordHit(
-                hardhat.CollisionBounds.Grow(0.25f),
-                hardhat.Position + Vector2.Left * 16) ||
+            !hardhat.NativeHitPending ||
             hardhat.Health != hardhatHealth ||
             hardhat.InvincibilityCounter != -21 ||
             hardhat.KnockbackCounter != 11 ||

@@ -2,7 +2,10 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
-    private void ValidateSharedMeleeBumpRom()
+    private void ValidateSharedMeleeBumpRom() => CompareSharedMeleeBumpRom(EnemyId.ArrowMoblin);
+    private void ValidateSharedHardhatMeleeBumpRom() => CompareSharedMeleeBumpRom(EnemyId.HardhatBeetle);
+
+    private void CompareSharedMeleeBumpRom(int enemyId)
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
             WithGameplayCheckpoint(game, (root, batched) =>
@@ -17,20 +20,21 @@ public sealed partial class ValidationRoot
                 rooms.CurrentRoom.SetPositionTileAndCollision(center,
                     game == OracleGame.Ages ? (byte)0xa0 : (byte)0x04, 0, 0);
                 player.WarpTo(origin);
-                FailIf(!world.TrySpawnCountedEnemy(EnemyId.ArrowMoblin, 0, center, "ROM melee bump validation"),
-                    $"{game}: could not stage a native Moblin.");
-                var actor = world.Entities<ArrowMoblinCharacter>().Single();
+                FailIf(!world.TrySpawnCountedEnemy(enemyId, 0, center, "ROM melee bump validation"),
+                    $"{game}: could not stage native enemy ${enemyId:x2}.");
+                var actor = world.Entities<EnemyCharacter>().Single();
                 using (var pass = world.RunObjectPass(FixedUpdateClock.UpdateDelta, player))
                     while (pass.MoveNext()) { }
-                var native = SharedNativeEnemyReference(rooms, player, EnemyId.ArrowMoblin);
+                var native = SharedNativeEnemyReference(rooms, player, enemyId);
                 const int target = 0xd080, item = 0xd600, radius = 6, damage = 1;
-                native[target] = 3; native[target + 1] = EnemyId.ArrowMoblin;
+                native[target] = 3; native[target + 1] = (byte)enemyId;
                 native[target + 11] = (byte)center.Y; native[target + 13] = (byte)center.X;
                 native.AdvanceEnemies(world.FrameCounter);
-                int itemId = game == OracleGame.Ages ? ItemId.Shovel : ItemId.RodOfSeasons;
+                int itemId = enemyId == EnemyId.HardhatBeetle ? ItemId.Sword :
+                    game == OracleGame.Ages ? ItemId.Shovel : ItemId.RodOfSeasons;
                 var data = ObjectCollisionDatabase.For(rooms.AssetRoot);
-                int column = data.ItemType(itemId);
-                FailIf(data.Effect(data.EnemyMode(EnemyId.ArrowMoblin), column) != CollisionEffect.Bump,
+                int column = itemId == ItemId.Sword ? ItemCollisionType.L1Sword : data.ItemType(itemId);
+                FailIf(data.Effect(data.EnemyMode(enemyId), column) != CollisionEffect.Bump,
                     $"{game}: source item must select the native non-damaging bump row.");
                 native[item] = 3; native[item + 1] = (byte)itemId;
                 native[item + 0x24] = (byte)(0x80 | column);
@@ -42,7 +46,7 @@ public sealed partial class ValidationRoot
                 var bounds = new Rect2(center - Vector2.One * radius, Vector2.One * (radius * 2));
                 SwordContactFlags contact = SwordContactFlags.None;
                 world.ApplySwordHit(bounds, origin, damage, EnemyKnockbackStrength.Normal,
-                    itemZ: 0, deferredContact: value => contact |= value, itemCollisionType: column, deferAll: true);
+                    itemZ: 0, deferredContact: value => contact |= value, itemCollisionType: enemyId == EnemyId.HardhatBeetle ? null : column, deferAll: enemyId != EnemyId.HardhatBeetle);
                 FailIf(actor.NativeHitPending || actor.Health != health,
                     $"{game}: native melee bump must wait for the post-object collision pass.");
                 world.ResolvePostObjectCollisions(player);

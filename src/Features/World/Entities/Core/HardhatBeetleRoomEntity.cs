@@ -3,8 +3,10 @@ namespace Oracles;
 
 internal sealed class HardhatBeetleRoomEntity
     : CombatEnemyRoomEntityAdapter<HardhatBeetleCharacter>,
-        IFixedRoomEntity, IScreenTransitionPreloadRoomEntity
+        IFixedRoomEntity, IScreenTransitionPreloadRoomEntity, IPostObjectMeleeCollisionRoomEntity
 {
+    public bool MeleeReportsContact => true;
+
     public HardhatBeetleRoomEntity(
         HardhatBeetleCharacter beetle,
         EnemyCombatSourceDescriptor combatSource,
@@ -25,6 +27,15 @@ internal sealed class HardhatBeetleRoomEntity
     { _fellInHole = fellInHole; }
 
     private readonly Action? _fellInHole;
+    public override bool ApplySwordHit(Rect2 hitbox, Vector2 sourcePosition, int damage,
+        EnemyKnockbackStrength strength, ICollection<RoomEntitySpawn> spawns)
+    {
+        if (Entity.NativeHitPending || !base.ApplySwordHit(hitbox, sourcePosition, damage, strength, spawns))
+            return false;
+        Entity.DeferNativeHitStatus();
+        return true;
+    }
+
     protected override bool TryApplySwitchHookEffect(int effect, SwitchHookItem hook, Vector2 linkPosition)
     {
         if (effect != CollisionEffect.Bump || !Entity.TakeSwitchHookHit(linkPosition)) return false;
