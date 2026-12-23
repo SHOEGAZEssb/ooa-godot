@@ -129,7 +129,10 @@ internal sealed record TasObjectSlots(
                     slot.fields["subid"] = (int)bracelet.LiftedTileId;
                     slot.fields["state"] = tile.Thrown ? 3 : 2;
                     slot.fields["visible"] = tile.Visible;
-                    SetPosition(slot, tile.Thrown ? tile.GroundPosition : player.Position + new Vector2(tile.Position.X, 0));
+                    // objectCopyPosition copies Link's logical high bytes, not
+                    // the screen-space offset used to present Link during scroll.
+                    SetPosition(slot, tile.Thrown ? tile.GroundPosition :
+                        OracleObjectMath.ToPixelPosition(player.PrecisePosition) + new Vector2(tile.Position.X, 0));
                     slot.fields["z_fixed"] = tile.Thrown ? tile.ZFixed : (int)tile.Position.Y << 8;
                     if (tile.Thrown)
                     {

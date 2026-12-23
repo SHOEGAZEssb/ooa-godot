@@ -127,6 +127,24 @@ public sealed partial class ValidationRoot
                     fixture.Step(1, Vector2.Zero, batched: batched);
                     wallNative.UpdateLinkItems(session.Entities.FrameCounter, 0);
                     CompareChild();
+                    // Stage the scroll presentation separately from the native
+                    // logical position, including the $00/$ff byte boundary.
+                    Vector2 originalPosition = player.PrecisePosition;
+                    int originalX = wallNative.Word(0xd00c), originalY = wallNative.Word(0xd00a);
+                    foreach (var logical in new[] { new Vector2(52.75f, 5.96875f), new Vector2(52.75f, 255.96875f) })
+                    {
+                        player.SetScrollingTransitionPosition(logical, new Vector2(16, -24));
+                        var nativePosition = OracleObjectPosition.FromPixels(logical);
+                        wallNative.Word(0xd00c, nativePosition.XFixed);
+                        wallNative.Word(0xd00a, nativePosition.YFixed);
+                        wallNative.Call(6, 0x54df);
+                        CompareChild();
+                    }
+                    player.SetScrollingTransitionPosition(originalPosition, Vector2.Zero);
+                    wallNative.Word(0xd00c, originalX);
+                    wallNative.Word(0xd00a, originalY);
+                    wallNative.Call(6, 0x54df);
+                    CompareChild();
                     StepChild(0, held: true, pressed: true);
                     for (int visit = 0; visit < 60; visit++) StepChild();
                     FailIf(!seenThrown || wallNative.ChildActive || bracelet.LiftedObject is not null,
