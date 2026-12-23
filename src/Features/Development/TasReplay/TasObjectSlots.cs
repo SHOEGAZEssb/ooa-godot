@@ -383,6 +383,14 @@ internal sealed record TasObjectSlots(
                     slot.fields["anim_counter"] = aquamentus.Animation.RemainingUpdates;
                     slot.fields["anim_parameter"] = aquamentus.AnimationParameter;
                 }
+                if (enemy is SpinyBeetleCharacter spiny)
+                {
+                    // The covered parent still collides while its own sprite is hidden.
+                    slot.fields["visible"] = spiny.Visible && spiny.ParentVisible;
+                    slot.fields["state"] = (int)spiny.State;
+                    slot.fields["counter1"] = spiny.Counter1;
+                    slot.fields["angle"] = spiny.Angle;
+                }
                 if (enemy is DodongoCharacter dodongo)
                 {
                     slot.fields["direction"] = dodongo.Direction;

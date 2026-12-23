@@ -14,7 +14,7 @@ internal sealed class SpinyBeetleRoomEntity
     public ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)
     {
         Entity.InitializeState();
-        return ScreenTransitionPresentation.Visible;
+        return Entity.Visible ? ScreenTransitionPresentation.Visible : ScreenTransitionPresentation.Hidden;
     }
 
     public SpinyBeetleRoomEntity(

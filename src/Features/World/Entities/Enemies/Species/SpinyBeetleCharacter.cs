@@ -41,7 +41,8 @@ internal partial class SpinyBeetleCharacter : CoveredEnemyCharacter
         var covers = EnemyCoverData.For(record.AssetRoot);
         var cover = covers[record.SubId];
         InitializeCovered(record, room, position,
-            new(record.SubId, cover.Tile, cover.Mode, cover.Debris, covers.BeetleAllowsGrab), positionedOam: false);
+            new(record.SubId, cover.Tile, cover.Mode, cover.Debris, covers.BeetleAllowsGrab), positionedOam: false, deferNativeInitialization: true);
+        Visible = false;
         _room = room;
         _random = random;
         _movement = new EnemyTerrainMovement(this, room);
@@ -62,8 +63,9 @@ internal partial class SpinyBeetleCharacter : CoveredEnemyCharacter
     {
         if (!InitializationPending) return;
         // enemyStandardUpdate repeats while state 0 retries its child allocation.
-        _random.Next();
+        ConsumeNativeStandardInit(_random);
         if (!_createCover(this)) return;
+        Visible = true;
         _state = SpinyBeetleState.CoveredWaiting;
     }
 

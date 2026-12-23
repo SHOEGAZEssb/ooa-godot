@@ -38,6 +38,8 @@ public sealed partial class ValidationRoot
                     $"{scenario}, update {updates}: movement scratch differs.");
                 observedCapture.Samples=0;
             });
+            FailIf(actor.Health != native[at + 0x29] || actor.Visible || !actor.InitializationPending,
+                "Ages Buzz Blob must allocate hidden with zero health until its native state-zero dispatch.");
             Step(1);
             if(fractional){actor.Position+=new Vector2(.25f,.5f);native[at+10]=0x80;native[at+12]=0x40;}
             Step(6);_dialogue.ShowMessage("Buzz Blob text hold.",104);native[0xcba0]=1;Step(3);_dialogue.Close();native[0xcba0]=0;

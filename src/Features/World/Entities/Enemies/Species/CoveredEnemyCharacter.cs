@@ -11,11 +11,11 @@ internal abstract partial class CoveredEnemyCharacter : EnemyCharacter
     internal abstract void DetachCover();
 
     protected void InitializeCovered(ImportedEnemyDefinition record, OracleRoomData room, Vector2 position,
-        EnemyCoverSettings cover, bool positionedOam)
+        EnemyCoverSettings cover, bool positionedOam, bool deferNativeInitialization = false)
     {
         AssetRoot = record.AssetRoot;
         Record = record;
-        InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record), positionedOam: positionedOam);
+        InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record), positionedOam: positionedOam, deferNativeInitialization: deferNativeInitialization);
         CoverData = cover;
         CoverTexture = room.BuildMimickedMetatileTexture(cover.Tile);
     }

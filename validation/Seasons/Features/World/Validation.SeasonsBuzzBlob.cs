@@ -17,6 +17,8 @@ public sealed partial class ValidationRoot
             rom[slot + 1] = EnemyId.Buzzblob;
             rom.Word(slot + 10, (int)(blob.Position.Y * 256));
             rom.Word(slot + 12, (int)(blob.Position.X * 256));
+            FailIf(blob.Health != rom[slot + 0x29] || blob.Visible || !blob.InitializationPending,
+                "Seasons Buzz Blob must allocate hidden with zero health until its native state-zero dispatch.");
             // after initialization this seed selects all four roaming durations and a diagonal.
             var random = session.Entities.Random;
             var seed = random.CaptureState() with { Rng1 = 0x13, Rng2 = 0x12 };

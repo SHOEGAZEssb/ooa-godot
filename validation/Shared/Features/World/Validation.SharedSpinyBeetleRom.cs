@@ -193,7 +193,8 @@ public sealed partial class ValidationRoot
             FailIf(entities.EnemySlots.At(outgoing)?.PresentationNode != beetle || rom[parent + 1] != 0x1b ||
                 beetle.Record.SubId != rom[parent + 2] || (int)beetle.State != rom[parent + 4] ||
                 beetle.Counter1 != rom[parent + 6] || beetle.Angle != rom[parent + 9] ||
-                beetle.Position != Position(parent) || beetle.ParentVisible != ((rom[parent + 0x1a] & 128) != 0),
+                beetle.Position != Position(parent) || beetle.Health != rom[parent + 0x29] ||
+                (beetle.Visible && beetle.ParentVisible) != ((rom[parent + 0x1a] & 128) != 0),
                 $"{at}: parent state {beetle.State}/{rom[parent + 4]}, angle {beetle.Angle}/{rom[parent + 9]}, " +
                 $"counter {beetle.Counter1}/{rom[parent + 6]}, XY {beetle.Position}/{Position(parent)}.");
             var cover = entities.EnemySlots.At(outgoing + counted)?.PresentationNode as SpinyBeetleCoverCharacter;

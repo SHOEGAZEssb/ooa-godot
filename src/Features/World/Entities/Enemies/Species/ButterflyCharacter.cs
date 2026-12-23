@@ -17,13 +17,13 @@ internal sealed partial class ButterflyCharacter : EnemyCharacter
     {
         _room = room;
         _random = random;
-        InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record), positionedOam: true);
+        InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record), positionedOam: true, deferNativeInitialization: true);
         Visible = false;
     }
 
     internal void InitializeState(OracleRuntimeState memory)
     {
-        _random.Next(); // enemyStandardUpdate writes var3d before the spring check.
+        ConsumeNativeStandardInit(_random); // shared native properties and var3d before the spring check.
         if (memory.Game == OracleGame.Seasons && memory.ReadField("wRoomStateModifier") != Spring)
         {
             Finish();

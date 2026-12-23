@@ -153,7 +153,8 @@ public sealed partial class ValidationRoot
                 if (actor == null) continue;
                 var position = new Vector2(rom.Word(address + 12) / 256f, rom.Word(address + 10) / 256f);
                 FailIf(rom[address + 1] != id || actor.Position != position || actor.Angle != rom[address + 9] ||
-                    actor.InitializationPending != (rom[address + 4] == 0) || actor.Visible != (tick > 0) || actor.CollisionEnabled,
+                    actor.InitializationPending != (rom[address + 4] == 0) || actor.Visible != (tick > 0) || actor.CollisionEnabled ||
+                    actor.Health != rom[address + 0x29],
                     $"{at} slot {slot}: XY {actor.Position}/{position}, angle {actor.Angle}/{rom[address+9]}, state {rom[address+4]}.");
                 if (tick == 0) continue;
                 // enemyCode37 uses visible81 and leaves Z at ground level in both games.

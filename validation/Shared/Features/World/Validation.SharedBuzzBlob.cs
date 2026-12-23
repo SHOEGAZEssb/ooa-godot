@@ -89,7 +89,8 @@ public sealed partial class ValidationRoot
         var position = new Vector2(read(slot + 13) + read(slot + 12) / 256f,
             read(slot + 11) + read(slot + 10) / 256f);
         FailIf(blob.IsDead || read(slot) == 0 || blob.Position != position || blob.State != read(slot + 4) ||
-            blob.Counter != read(slot + 6) || blob.Angle != read(slot + 9),
+            blob.Counter != read(slot + 6) || blob.Angle != read(slot + 9) ||
+            blob.Health != read(slot + 0x29) || blob.Visible != ((read(slot + 0x1a) & 0x80) != 0),
             $"{scenario}, update {update}: position {blob.Position}/{position}, state {blob.State}/{read(slot + 4)}, counter {blob.Counter}/{read(slot + 6)}, angle {blob.Angle}/{read(slot + 9)} (port/ROM).");
         FailIf(ValidationRng1(random) != read(0xff94) || ValidationRng2(random) != read(0xff95) ||
             random.Calls - initialCalls != nativeCalls,

@@ -27,7 +27,8 @@ internal sealed partial class BuzzBlobCharacter : EnemyCharacter
         _room = room;
         _random = random;
         _movement = new EnemyTerrainMovement(this, room);
-        InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record));
+        InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record), deferNativeInitialization: true);
+        Visible = false;
         ConfigureSwordKnockback(room, EnemyKnockbackMotion.Terrain, checksHazards: true);
     }
 
@@ -52,7 +53,7 @@ internal sealed partial class BuzzBlobCharacter : EnemyCharacter
         if (State != 0) return;
         // enemyStandardUpdate seeds var3d before enemyCode18; scent steering
         // subsequently decrements that same byte, rather than starting at zero.
-        _scent.Initialize(_random.Next().Value);
+        _scent.Initialize(ConsumeNativeStandardInit(_random).Value);
         State = 8;
         Visible = true;
     }
