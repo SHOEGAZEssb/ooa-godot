@@ -4,7 +4,12 @@ public sealed partial class ValidationRoot
 {
     private void ValidateSeasonsSatchelProducerRom() => CompareSeasonsStaticTreasureProducer(9, 1, 0x20, 0x19, 88, 104);
 
-    private void ValidateSeasonsGashaProducerRom() => CompareSeasonsStaticTreasureProducer(1, 0, 0x1f, 0x34, 72, 136);
+    private void ValidateSeasonsGashaProducerRom()
+    {
+        CompareSeasonsStaticTreasureProducer(1, 0, 0x1f, 0x34, 72, 136);
+        CompareSeasonsStaticTreasureProducer(0x66, 0xff, 0x1a, 0x34, 0x18, 0x48,
+            group: 0, graphics: 0x5d, spawnMode: TreasureSpawnMode.FromUnderwater);
+    }
 
     private void ValidateSeasonsStaticGashaRom()
     {
@@ -90,7 +95,7 @@ public sealed partial class ValidationRoot
     }
 
     private void CompareSeasonsStaticTreasureProducer(int room, int dungeon, byte subId, byte treasureId, byte y, byte x,
-        int group = 6, int grabMode = 2, int graphics = 0x5f)
+        int group = 6, int grabMode = 2, int graphics = 0x5f, int spawnMode = 0)
     {
         foreach(bool batched in new[]{false,true})
         foreach(bool collected in new[]{false,true})
@@ -102,12 +107,16 @@ public sealed partial class ValidationRoot
                 var s=root._seasonsGameplay!;var entities=s.Entities;var app=new ApplicationValidationFixture(root);
                 s.Save.SetRoomFlag(group, room, OracleSaveData.RoomFlagItem, collected);
                 s.DebugTravel(group, room);
+                // The native reference below executes only updateInteractions.
+                // Retire the separate enemy category in this fixture.
+                foreach (var actor in entities.EntityAdapters<PeahatRoomEntity>().ToArray()) entities.RetireEntity(actor);
                 s.Link.WarpTo(group == 6 ? new(40, 136) : new(40, 88));
                 s.Inventory.EquipA(0);s.Inventory.EquipB(0);
                 var producer=entities.EntityAdapters<SeasonsStaticTreasureRoomEntity>().Single();
                 int parentSlot=entities.InteractionSlots.RequireIndex(producer),parentAt=0xd040+parentSlot*256;
                 var seed=entities.Random.CaptureState();var native=new BraceletRom(s.Room,s.Link.Position,2,0xff,game:OracleGame.Seasons);
                 native.LoadSave(s.Save);native.SetResidentObjectGraphics(1,graphics);
+                if (spawnMode == TreasureSpawnMode.FromUnderwater) native.SetResidentObjectGraphics(2, 0x7d);
                 foreach(var field in new[]{("wActiveGroup",group),("wActiveRoom",room),("wDungeonIndex",dungeon),("wScrollMode",1),("wDisabledObjects",2)})
                     native.SetNativeByte(s.Memory.FieldAddress(field.Item1),(byte)field.Item2);
                 native[0xff94]=seed.Rng1;native[0xff95]=seed.Rng2;
@@ -153,7 +162,7 @@ public sealed partial class ValidationRoot
                         FailIf(native[at+0x30]!=treasureId || entities.Treasures.GetObject(child.Record.TreasureObject).TreasureId!=treasureId ||
                             entities.InteractionSlot(child)!=nativeSlot||child.State!=PickupState.Spawning||native[at+4]!=1||
                             child.Position!=new Vector2(native[at+13],native[at+11])||child.ZFixed!=native.Word(at+14)||
-                            child.Visible!=((native[at+0x1a]&128)!=0)||child.Record.SpawnMode!=0||child.Record.GrabMode!=grabMode,
+                            child.Visible!=((native[at+0x1a]&128)!=0)||child.Record.SpawnMode!=spawnMode||child.Record.GrabMode!=grabMode,
                             $"The producer must retain its slot during allocation and initialize the later $60:${treasureId:x2} child in the same pass.");
                     }
                     var random=entities.Random.CaptureState();

@@ -8,6 +8,7 @@ internal sealed partial class SeasonsStaticTreasureRoomEntity : Node2D,
     internal const byte DragonKey = 0x05;
     internal const byte HeartPiece = 0x0a;
     internal const byte GashaSeed = 0x19;
+    internal const byte UnderwaterGashaSeed = 0x1a;
     internal const byte BananaTree = 0x21;
     private const byte Spring = 0;
 

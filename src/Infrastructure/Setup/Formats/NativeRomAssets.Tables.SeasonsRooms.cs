@@ -80,6 +80,7 @@ internal sealed partial class NativeRomAssets
         Treasure(0x05, "dragonKey");
         Treasure(0x0a, "staticHeartPiece", Operand("updateTextbox@standardTextStatef", 19));
         Treasure(0x19, "staticGashaSeed");
+        Treasure(0x1a, "underwaterGashaSeed");
         Treasure(0x1f, "sidescrollingStaticGashaSeed");
         Treasure(0x20, "sidescrollingStaticSeedSatchel");
         Treasure(0x21, "mtCuccoBananaTree", loadBc: 0x0f);

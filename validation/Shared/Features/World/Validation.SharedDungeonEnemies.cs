@@ -266,10 +266,11 @@ public sealed partial class ValidationRoot
     private void CompareDungeonEnemy(byte id)
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
-            WithGameplayCheckpoint(game, (root, batched) => CheckDungeonEnemy(root, game, batched, id));
+            foreach (byte subId in id == EnemyId.Peahat && game == OracleGame.Seasons ? new byte[] { 0, 1 } : new byte[] { 0 })
+            WithGameplayCheckpoint(game, (root, batched) => CheckDungeonEnemy(root, game, batched, id, subId));
     }
 
-    private static void CheckDungeonEnemy(FrontendValidationRoot root, OracleGame game, bool batched, byte id)
+    private static void CheckDungeonEnemy(FrontendValidationRoot root, OracleGame game, bool batched, byte id, byte subId)
     {
         if (game == OracleGame.Ages) root.LoadDebugRoom(4, 0x91);
         else root._seasonsGameplay!.DebugTravel(4, id switch
@@ -285,7 +286,7 @@ public sealed partial class ValidationRoot
         entities.AddEntity(new ProjectileMotionContactSuppression());
         EnemyPlacementReservations.BeginRoomParse(rooms.RuntimeState);
         link.WarpTo(new(120, 136));
-        string context = $"{game} ENEMY ${id:x2}:$00 batched={batched}";
+        string context = $"{game} ENEMY ${id:x2}:${subId:x2} batched={batched}";
         var seed = entities.Random.CaptureState();
         var native = SharedNativeEnemyReference(rooms, link, id);
         native[0xff94] = seed.Rng1;
@@ -298,9 +299,9 @@ public sealed partial class ValidationRoot
         List<byte> stream = [0xf7, 0];
         foreach (var (y, x) in placements)
         {
-            stream.AddRange([id, 0, y, x]);
+            stream.AddRange([id, subId, y, x]);
             var source = new RoomObjectRecord(rooms.ActiveGroup, room.Id, 0, RoomObjectKind.FixedEnemy,
-                id, 0, 0, 1, y, x, room.GetPackedPosition(new(x, y)), 0xff) { SourceOverride = context };
+                id, subId, 0, 1, y, x, room.GetPackedPosition(new(x, y)), 0xff) { SourceOverride = context };
             foreach (var actor in entities.PlaceRoomObject(source, room, EnemyPlacementContext.Unrestricted))
                 entities.AddEntity(actor);
         }
@@ -326,7 +327,7 @@ public sealed partial class ValidationRoot
                 int state = native[at + 4], angle = native[at + 9], counter = native[at + 6];
                 var expected = new Vector2(native.Word(at + 12) / 256f, native.Word(at + 10) / 256f);
                 var actual = actor.Position;
-                int sub = 0;
+                int sub = subId;
                 if (tick != 0)
                 {
                     switch (actor)
@@ -364,7 +365,7 @@ public sealed partial class ValidationRoot
                             turned |= angle != initialAngle;
                             break;
                         case PeahatCharacter peahat:
-                            FailIf(peahat.Record.AssetRoot != rooms.AssetRoot || (int)peahat.State != state ||
+                            FailIf(peahat.Record.AssetRoot != rooms.AssetRoot || peahat.Record.SubId != subId || (int)peahat.State != state ||
                                 peahat.Counter != counter || peahat.ZHigh != unchecked((sbyte)native[at + 15]) ||
                                 peahat.CollisionMode != (native[at + 0x25] & 0x7f) ||
                                 SomariaPrivate<int>(peahat, "_angle") != angle ||
