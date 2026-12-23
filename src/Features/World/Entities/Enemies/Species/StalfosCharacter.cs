@@ -61,7 +61,8 @@ public partial class StalfosCharacter : EnemyCharacter, ISwitchHookEnemy, ITerra
                 record.SpriteName,
                 new[] { record.WalkAnimation, record.JumpAnimation },
                 record.TileBase,
-                record.Palette));
+                record.Palette), deferNativeHealth: true);
+        Visible = false;
         ConfigureSwordKnockback(
             room,
             EnemyKnockbackMotion.Terrain,
@@ -81,7 +82,7 @@ public partial class StalfosCharacter : EnemyCharacter, ISwitchHookEnemy, ITerra
             return false;
 
         if (_state == StalfosState.Uninitialized)
-            _random.Next(); // enemyStandardUpdate's var3d initialization precedes the dodge gate.
+            ConsumeNativeStandardInit(_random); // native properties and var3d precede the dodge gate.
         if (Record.SubId != 0 && itemStarted && _state < StalfosState.Jumping &&
             Math.Abs(OracleObjectPosition.HighByte(linkPosition.X) - OracleObjectPosition.HighByte(Position.X)) +
             Math.Abs(OracleObjectPosition.HighByte(linkPosition.Y) - OracleObjectPosition.HighByte(Position.Y)) < _behavior.DodgeDistance)

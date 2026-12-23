@@ -20,14 +20,14 @@ internal sealed partial class RiverZoraCharacter : EnemyCharacter
         Record = record;
         _room = room;
         _random = random;
-        InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record));
+        InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record), deferNativeHealth: true);
         Visible = false;
     }
 
     internal void PrepareForScreenTransition()
     {
         if (State != 0) return;
-        _random.Next(); // bank0.enemyStandardUpdate initializes Enemy.var3d.
+        ConsumeNativeStandardInit(_random); // shared native properties and var3d.
         State = 9;
     }
 

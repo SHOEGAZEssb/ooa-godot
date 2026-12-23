@@ -28,7 +28,7 @@ internal partial class BladeTrapCharacter : EnemyCharacter
         _random = random;
         _sound = sound;
         _movement = new EnemyTerrainMovement(this, room);
-        InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record));
+        InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record), deferNativeHealth: true);
         Visible = false;
     }
 
@@ -46,7 +46,7 @@ internal partial class BladeTrapCharacter : EnemyCharacter
             // bladeTrap_initCircular packs the center into Y and radius into X.
             if (State == BladeTrapState.Uninitialized)
             {
-                _random.Next();
+                ConsumeNativeStandardInit(_random);
                 Angle = _random.Next().Value & 0x1f;
                 int packed = (int)Position.Y;
                 _center = new((packed & 15) * 16 + 8, (packed & 0xf0) + 8);
@@ -61,7 +61,7 @@ internal partial class BladeTrapCharacter : EnemyCharacter
         switch (State)
         {
             case BladeTrapState.Uninitialized:
-                _random.Next(); // enemyStandardUpdate initializes var3d.
+                ConsumeNativeStandardInit(_random); // shared native properties and var3d.
                 SpeedRaw = _behavior[0].Value;
                 State = BladeTrapState.Initializing;
                 Visible = true;
@@ -107,7 +107,7 @@ internal partial class BladeTrapCharacter : EnemyCharacter
         switch (State)
         {
             case BladeTrapState.Uninitialized:
-                _random.Next();
+                ConsumeNativeStandardInit(_random);
                 RestartAnimation(1); SpeedRaw=1; State=BladeTrapState.Initializing; Visible=true; return;
             case BladeTrapState.Initializing:
                 State=BladeTrapState.Waiting; SpeedRaw=red[0].Value; RestartAnimation(1); return;

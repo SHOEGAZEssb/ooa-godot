@@ -1,0 +1,62 @@
+namespace Oracles;
+
+public sealed partial class ValidationRoot
+{
+    private void ValidateSharedEnemyStateZeroHealthRom()
+    {
+        foreach(var game in new[]{OracleGame.Ages,OracleGame.Seasons})
+            WithGameplayCheckpoint(game,(root,batched)=>
+            {
+                if(game==OracleGame.Ages)root.LoadDebugRoom(5,0xb4);
+                else root._seasonsGameplay!.DebugTravel(4,0x2b);
+                var session=root._gameplaySession!;
+                var world=session.Entities;
+                var player=root._scene.Player;
+                var rooms=session.Rooms;
+                var room=rooms.CurrentRoom;
+                var app=new ApplicationValidationFixture(root);
+                // Ages has no imported circular trap placement. Exercise the
+                // actual game-specific variant catalog rather than inventing one.
+                var traps=new EnemyHandlerRegistry(rooms.AssetRoot).Handlers
+                    .Where(entry=>entry.Id==EnemyId.BladeTrap && entry.SupportsStandaloneConstruction)
+                    .OrderBy(entry=>entry.SubId).Select(entry=>((int)entry.Id,(int)entry.SubId));
+                foreach(var (id,sub) in new (int,int)[]{(8,0),(0x31,0)}.Concat(traps))
+                foreach(bool scroll in new[]{false,true})
+                {
+                    world.Clear();player.WarpTo(new(72,104));
+                    var position=sub==3 && id==0x0e?new Vector2(32,0x44):new Vector2(104,72);
+                    room.SetPositionTileAndCollision(position,0xa0,0,0);
+                    var seed=world.Random.CaptureState();
+                    var native=SharedNativeEnemyReference(rooms,player,id);
+                    const int slot=0xd080;
+                    native[slot]=3;native[slot+1]=(byte)id;native[slot+2]=(byte)sub;
+                    native.Word(slot+10,(int)position.Y*256);native.Word(slot+12,(int)position.X*256);
+                    native[0xff94]=seed.Rng1;native[0xff95]=seed.Rng2;native[0xcd00]=scroll?(byte)8:(byte)1;
+                    FailIf(!world.TrySpawnEnemy(id,sub,position,"Native state-zero allocation proof",out var error),error);
+                    var adapter=world.EnemySlots.Resolve(0)!;
+                    var actor=(EnemyCharacter)adapter.Node;
+                    string at=$"{game} ENEMY${id:x2}:${sub:x2} scroll={scroll}, batch={batched}";
+                    FailIf(actor.Health!=native[slot+0x29] || actor.Visible || !actor.InitializationPending ||
+                        actor.NativeStandardRandom is not null || world.Random.Calls!=seed.Calls,
+                        at+": allocation must not publish properties, visibility or consume state-zero RNG.");
+                    if(scroll)
+                        ((IScreenTransitionPreloadRoomEntity)adapter).PrepareForScreenTransition(new List<RoomEntitySpawn>());
+                    else app.StepLogicalUpdates(1,Vector2.Zero,batched:batched);
+                    native.AdvanceEnemies(world.FrameCounter);
+                    var actual=world.Random.CaptureState();
+                    FailIf(actor.InitializationPending || native[slot+4]==0 ||
+                        actor.Health!=native[slot+0x29] || actor.Visible!=((native[slot+0x1a]&128)!=0) ||
+                        actor.NativeStandardRandom!=native[slot+0x3d] ||
+                        actual.Rng1!=native[0xff94] || actual.Rng2!=native[0xff95] ||
+                        actual.Calls-seed.Calls!=native.RandomCalls,
+                        at+$": first visit health={actor.Health}/{native[slot+0x29]}, visible={actor.Visible}/{(native[slot+0x1a]&128)!=0}, seed={actor.NativeStandardRandom}/{native[slot+0x3d]}, calls={actual.Calls-seed.Calls}/{native.RandomCalls}.");
+                    ((IScreenTransitionPreloadRoomEntity)adapter).PrepareForScreenTransition(new List<RoomEntitySpawn>());
+                    var repeated=world.Random.CaptureState();
+                    FailIf(repeated.Rng1!=actual.Rng1 || repeated.Rng2!=actual.Rng2 || repeated.Calls!=actual.Calls ||
+                        repeated.PlacementIndex!=actual.PlacementIndex || repeated.PlacementBufferReady!=actual.PlacementBufferReady ||
+                        repeated.LastResult!=actual.LastResult || !repeated.PlacementBuffer.SequenceEqual(actual.PlacementBuffer),
+                        at+": presentation must not repeat native initialization.");
+                }
+            });
+    }
+}
