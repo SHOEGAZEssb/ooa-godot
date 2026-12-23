@@ -54,7 +54,7 @@ public partial class ZolCharacter : EnemyCharacter, ITerrainShadowSource
         _movement = new EnemyTerrainMovement(this, room);
         _verticalMotion = new EnemyVerticalMotion(this, _behavior.Gravity);
 
-        InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record));
+        InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record), deferNativeHealth: true);
         ConfigureSwordKnockback(
             room,
             EnemyKnockbackMotion.Terrain,
@@ -73,7 +73,7 @@ public partial class ZolCharacter : EnemyCharacter, ITerrainShadowSource
     internal void InitializeState()
     {
         if (_state != ZolState.Uninitialized) return;
-        _random.Next(); // enemyStandardUpdate writes var3d before enemyCode34.
+        ConsumeNativeStandardInit(_random); // shared native properties and var3d before enemyCode34.
         NativeSpeed = Record.SubId == 0 ? _behavior.GreenHopSpeedRaw : _behavior.RedInitialSpeedRaw;
         if (Record.SubId == 0)
         {

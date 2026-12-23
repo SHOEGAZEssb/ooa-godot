@@ -221,6 +221,8 @@ public sealed partial class ValidationRoot
                     FailIf(rooms.ActiveGroup != 4 || rooms.CurrentRoom.Id != target || session.ObjectPassSuspended ||
                         !Actors().Any(actor => actor.InitializationPending),
                         $"{game}: the scripted load must return before any initial enemy dispatch.");
+                    FailIf(Actors().Any(actor => actor.Health != 0 || actor.NativeStandardRandom is not null),
+                        $"{game}: allocating a Zol or Gel must leave native health and RNG pending until its first update.");
                     fixture.StepHostUpdates(1, Vector2.Zero, batched: batched);
                     FailIf(session.ObjectPassSuspended != (visit == 0),
                         $"{game}: an ordinary scripted fade must wait for a cold header and reuse the graphics when warm.");
@@ -237,6 +239,66 @@ public sealed partial class ValidationRoot
                         $"{game}: the destination enemies must finish their first visit.");
                     fixture.StepHostUpdates(40, Vector2.Zero, batched: batched);
                 }
+            });
+    }
+
+    private void ValidateSharedZolAllocationRom()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, (root, _) =>
+            {
+                var room = root._gameplaySession!.Rooms.CurrentRoom;
+                var definitions = EnemyDefinitionDatabase.For(room.AssetRoot);
+                bool ages = game == OracleGame.Ages;
+                var seed = new OracleRandom().CaptureState() with { Rng1 = 0xca, Rng2 = 0x42 };
+                var random = new OracleRandom();
+                random.RestoreState(seed);
+                var native = new LinkCollisionRom(game: game);
+                var properties = ages ? 0xfdd4b : 0xfdd71;
+                var graphics = ages ? 0xcc08 : 0xcc07;
+                native[graphics] = ValidationRom.LoadCleanUs(game).Span[properties + EnemyId.Zol * 4];
+                native[graphics + 1] = 1;
+                native[0xff94] = seed.Rng1;
+                native[0xff95] = seed.Rng2;
+                native[0xcd00] = 8; // native scrolling only admits state zero.
+                var actors = new ZolCharacter[2];
+                for (int subId = 0; subId < actors.Length; subId++)
+                {
+                    var position = new Vector2(72 + 16 * subId, 56);
+                    int slot = 0xd080 + subId * 256;
+                    native[slot] = 1;
+                    native[slot + 1] = EnemyId.Zol;
+                    native[slot + 2] = (byte)subId;
+                    native.Word(slot + 10, (int)position.Y * 256);
+                    native.Word(slot + 12, (int)position.X * 256);
+                    var actor = actors[subId] = new ZolCharacter();
+                    root.AddChild(actor);
+                    actor.Initialize(definitions.Get(EnemyId.Zol, subId), room, position, random);
+                    FailIf(!actor.InitializationPending || actor.Visible || actor.Health != native[slot + 0x29] ||
+                        actor.NativeStandardRandom is not null || random.Calls != seed.Calls,
+                        $"{game}: Zol variant {subId} must remain a zero-health pending allocation.");
+                }
+                native.Call(ages ? 0x2ea5 : 0x2e86, bank: 0, restoresBank: false);
+                foreach (var actor in actors) actor.InitializeState();
+                var result = random.CaptureState();
+                FailIf(result.Rng1 != native[0xff94] || result.Rng2 != native[0xff95] ||
+                    result.Calls - seed.Calls != native.RandomUpdates,
+                    $"{game}: Zol state-zero common RNG order differs.");
+                for (int subId = 0; subId < actors.Length; subId++)
+                {
+                    int slot = 0xd080 + subId * 256;
+                    var actor = actors[subId];
+                    FailIf(actor.InitializationPending || actor.Health != native[slot + 0x29] ||
+                        actor.NativeStandardRandom != native[slot + 0x3d] ||
+                        actor.Visible != ((native[slot + 0x1a] & 0x80) != 0) ||
+                        actor.Counter1 != native[slot + 6] ||
+                        actor.NativeSpeed != native[slot + 0x10],
+                        $"{game}: Zol variant {subId} first native dispatch differs.");
+                    actor.InitializeState();
+                    actor.Free();
+                }
+                FailIf(random.Calls != result.Calls,
+                    $"{game}: repeating presentation must not rerun native Zol properties.");
             });
     }
 
