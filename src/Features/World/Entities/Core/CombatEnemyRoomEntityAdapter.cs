@@ -420,9 +420,16 @@ internal abstract class CombatEnemyRoomEntityAdapter<T>(
             if (before != Entity.InvincibilityCounter) Entity.DeferNativeHitStatus();
             return;
         }
-        if (!Stunned && player.OverlapsEnemyCollision(Entity.CollisionBounds, CollisionZ) &&
-            player.ApplyEnemyContactDamage(Entity.Position, damageQuarters)) OnNativeLinkHit();
+        if (!Stunned && player.OverlapsEnemyCollision(Entity.CollisionBounds, CollisionZ))
+            ApplyNativeLinkContactDamage(player, damageQuarters);
     }
+
+    protected void ApplyNativeLinkContactDamage(Player player, int damageQuarters,
+        RingDamageSource source = RingDamageSource.Generic)
+    {
+        if (player.ApplyEnemyContactDamage(Entity.Position, damageQuarters, source)) OnNativeLinkHit();
+    }
+
     protected virtual void OnNativeLinkHit() => Entity.DeferNativeHitStatus();
 
     protected int ItemColumn(RoomEntityItemCollision item) => ObjectCollisionDatabase.For(AssetRoot).ItemColumn(item);

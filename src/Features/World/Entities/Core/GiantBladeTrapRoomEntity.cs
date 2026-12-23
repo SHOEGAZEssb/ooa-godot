@@ -42,7 +42,7 @@ internal sealed class GiantBladeTrapRoomEntity : CombatEnemyRoomEntityAdapter<Gi
             return;
         }
         if (Entity.OverlapsLink(player.EnemyContactPosition))
-            player.ApplyEnemyContactDamage(Entity.Position, Entity.Record.DamageQuarters, RingDamageSource.BladeTrap);
+            ApplyNativeLinkContactDamage(player, Entity.Record.DamageQuarters, RingDamageSource.BladeTrap);
     }
 
     public override bool ApplySwordHit(Rect2 bounds, Vector2 origin, int damage,

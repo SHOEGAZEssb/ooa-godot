@@ -52,10 +52,8 @@ internal sealed class BladeTrapRoomEntity : CombatEnemyRoomEntityAdapter<BladeTr
             }
             return;
         }
-        if (Entity.OverlapsLink(player.EnemyContactPosition) &&
-            player.ApplyEnemyContactDamage(Entity.Position, Entity.Record.DamageQuarters,
-                RingDamageSource.BladeTrap))
-            Entity.DeferNativeHitStatus(); // body collision uses ENEMYDMG_1c.
+        if (Entity.OverlapsLink(player.EnemyContactPosition))
+            ApplyNativeLinkContactDamage(player, Entity.Record.DamageQuarters, RingDamageSource.BladeTrap);
     }
 
     public override bool ApplySwordHit(Rect2 hitbox, Vector2 sourcePosition, int damage,

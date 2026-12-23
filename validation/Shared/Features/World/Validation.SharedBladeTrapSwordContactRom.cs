@@ -89,6 +89,7 @@ public sealed partial class ValidationRoot
     private void ValidateSharedBladeTrapBodyContactRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+        foreach (bool giant in new[] { false, true })
             WithGameplayCheckpoint(game, (root, batched) =>
             {
                 bool ages = game == OracleGame.Ages;
@@ -104,22 +105,38 @@ public sealed partial class ValidationRoot
                 for (int x = 2; x <= 8; x++)
                     room.SetPositionTileAndCollision(new(x * 16 + 8, y * 16 + 8), 0xa0, 0, 0);
                 player.WarpTo(new(40, 72)); player.Face(Vector2I.Right);
-                var native = SharedNativeEnemyReference(rooms, player, EnemyId.BladeTrap);
+                int id = giant ? EnemyId.GiantBladeTrap : EnemyId.BladeTrap;
+                int subid = giant ? (ages ? 3 : 2) : 1;
+                string handler = giant ? "giantBladeTrap.s" : "bladeAndFlameTrap.s";
+                var native = SharedNativeEnemyReference(rooms, player, id);
                 native[0xcbca] = 0;
                 native[0xcd00] = native[0xcdd1] = 1;
                 native[0xd008] = ObjectDirection.Right;
                 native.InitializeWalkingAnimation();
                 native.SetNativeByte(ages ? 0xcc1b : 0xcc1a, 0x1a);
-                var trap = new BladeTrapCharacter();
-                var at = new Vector2(104, 72);
-                trap.Initialize(EnemyDefinitionDatabase.For(rooms.AssetRoot).Get(EnemyId.BladeTrap, 1), room,
-                    at, world.Random, session.Sound.PlaySound);
-                var source = new EnemyHandlerRegistry(rooms.AssetRoot).ResolveHandler(EnemyId.BladeTrap, 1,
-                    "bladeAndFlameTrap.s").CombatSource(0, 0, "bladeAndFlameTrap.s");
-                var adapter = new BladeTrapRoomEntity(trap, source, session.Sound.PlaySound);
+                var at = giant ? new Vector2(64, ages ? 48 : 96) : new Vector2(104, 72);
+                var definition = EnemyDefinitionDatabase.For(rooms.AssetRoot).Get(id, subid);
+                var source = new EnemyHandlerRegistry(rooms.AssetRoot).ResolveHandler(id, subid, handler)
+                    .CombatSource(0, 0, handler);
+                EnemyCharacter trap;
+                IRoomEntity adapter;
+                if (giant)
+                {
+                    var character = new GiantBladeTrapCharacter();
+                    character.Initialize(definition, room, at, world.Random);
+                    trap = character;
+                    adapter = new GiantBladeTrapRoomEntity(character, source, session.Sound.PlaySound);
+                }
+                else
+                {
+                    var character = new BladeTrapCharacter();
+                    character.Initialize(definition, room, at, world.Random, session.Sound.PlaySound);
+                    trap = character;
+                    adapter = new BladeTrapRoomEntity(character, source, session.Sound.PlaySound);
+                }
                 world.EnemySlots.Bind(adapter, 0); world.AddEntity(adapter);
                 const int slot = 0xd080;
-                native[slot] = 1; native[slot + 1] = EnemyId.BladeTrap; native[slot + 2] = 1;
+                native[slot] = 1; native[slot + 1] = (byte)id; native[slot + 2] = (byte)subid;
                 native.Word(slot + 10, (int)at.Y * 256); native.Word(slot + 12, (int)at.X * 256);
                 var rng = world.Random.CaptureState(); native[0xff94] = rng.Rng1; native[0xff95] = rng.Rng2;
                 var app = new ApplicationValidationFixture(root);
@@ -132,12 +149,12 @@ public sealed partial class ValidationRoot
                     bool pending = (native[slot + 0x2a] & 0x80) != 0;
                     FailIf(trap.NativeHitPending != pending || trap.Position != new Vector2(native.Word(slot + 12) / 256f,
                             native.Word(slot + 10) / 256f) || player.HealthQuarters != native.ReadNativeByte(hpAddress),
-                        $"{game}: blade trap body contact update {update}: hit {trap.NativeHitPending}/{pending}, " +
+                        $"{game}: trap ${id:x2}:${subid:x2} body contact update {update}: hit {trap.NativeHitPending}/{pending}, " +
                         $"position {trap.Position}/{new Vector2(native.Word(slot + 12) / 256f, native.Word(slot + 10) / 256f)}; HP {player.HealthQuarters}/{native.ReadNativeByte(hpAddress)}.");
                     consumed = hit && !pending;
                     hit |= pending;
                 }
-                FailIf(!hit || !consumed, $"{game}: native body contact must set and consume JUST_HIT while trap AI runs.");
+                FailIf(!hit || !consumed, $"{game}: trap ${id:x2}:${subid:x2} native body contact must set and consume JUST_HIT while trap AI runs.");
             });
     }
 }
