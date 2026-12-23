@@ -1752,7 +1752,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                 LightableTorchDatabase.For(AssetRoot),owner.TryCreateLightableTorch);
         }
         if (record.Id == InteractionId.CreateObjectAtEachTileIndex && record.SubId == 0x04)
-            return new RespawnableBushScannerRoomEntity(record, room);
+            return new RespawnableBushScannerRoomEntity(record, room, owner.TryCreatePart);
         if (record.Id == PartId.RespawnableBush)
         {
             if (!owner.PartSlotAvailable) return null;

@@ -137,7 +137,7 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
             {Id:InteractionId.CreateObjectAtEachTileIndex,SubId:8}=>new LightableTorchScannerRoomEntity(
                 StreamMechanic(source,room,source.Y),room,torches,LightableTorchDatabase.For(AssetRoot),owner.TryCreateLightableTorch),
             {Id:InteractionId.CreateObjectAtEachTileIndex,SubId:4,Y:0x0f} =>
-                new RespawnableBushScannerRoomEntity(StreamMechanic(source,room,source.Y),room),
+                new RespawnableBushScannerRoomEntity(StreamMechanic(source,room,source.Y),room,owner.TryCreatePart),
             { Id:InteractionId.DoorController, SubId:0 or >=4 and <=0x0b or >=0x14 and <=0x17 } => new DungeonDoorRoomEntity(
                 owner.RuntimeState, StreamMechanic(source,room,source.Y),room,Puzzles,()=>owner.RoomEnemyCount,owner.TriggerIsActive,
                 owner.ToScreen,owner.AnimationTick,owner.OnSoundRequested,placement,true,

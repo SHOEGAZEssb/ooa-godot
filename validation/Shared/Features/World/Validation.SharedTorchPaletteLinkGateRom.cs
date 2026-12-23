@@ -2,6 +2,74 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void ValidateSharedTileScannerAdmissionRom()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, (root, batched) =>
+            {
+                bool ages = game == OracleGame.Ages;
+                const int group = 4;
+                int roomId = ages ? 0x4e : 0x2a, drop = ages ? 6 : 4;
+                if (ages) root.LoadDebugRoom(group, roomId);
+                else root._seasonsGameplay!.DebugTravel(group, roomId);
+                var session = root._gameplaySession!;
+                var world = session.Entities;
+                var rooms = session.Rooms;
+                var room = rooms.CurrentRoom;
+                var player = root._scene.Player;
+                world.Clear();
+                var record = new DungeonMechanicDatabaseRecord(group, roomId, 0,
+                    InteractionId.CreateObjectAtEachTileIndex, 4, PartId.RespawnableBush,
+                    0x10 | drop, TriggerPredicate.None, true);
+                var scanner = new RespawnableBushScannerRoomEntity(record, room, world.TryCreatePart);
+                world.AddEntity(scanner);
+                var native = SharedNativeEnemyReference(rooms, player, EnemyId.Rope);
+                const int interaction = 0xd240, firstPart = 0xd0c0;
+                native[interaction] = 1;
+                native[interaction + 1] = InteractionId.CreateObjectAtEachTileIndex;
+                native[interaction + 2] = 4;
+                native[interaction + 11] = PartId.RespawnableBush;
+                native[interaction + 13] = (byte)(0x10 | drop);
+                byte previousScroll = world.RuntimeState.ReadField("wScrollMode");
+                var previousText = world.TextActiveSource;
+                world.RuntimeState.SetField("wScrollMode", 8);
+                world.TextActiveSource = () => true;
+                native[0xcd00] = 8; native[0xcba0] = 1;
+                try
+                {
+                    for (int visit = 0; visit < 2; visit++)
+                    {
+                        native.AdvanceParts();
+                        native.AdvanceInteractions(world.FrameCounter);
+                        world.UpdateObjects(FixedUpdateClock.UpdateDelta, player);
+                        var expected = new List<int>();
+                        for (int slot = 0; slot < 16; slot++)
+                        {
+                            int address = firstPart + slot * 0x100;
+                            var bush = world.PartSlots.Resolve(slot) as RespawnableBushRoomEntity;
+                            bool occupied = native[address] != 0;
+                            FailIf((bush is not null) != occupied,
+                                $"{game}: tile-index scanner PART ${slot:x2} allocation differs at visit {visit}.");
+                            if (bush is null) continue;
+                            int packed = (native[address + 11] & 0xf0) | (native[address + 13] >> 4);
+                            expected.Add(packed);
+                            FailIf(native[address + 1] != PartId.RespawnableBush || native[address + 2] != bush.DropSubId ||
+                                bush.PackedPosition != packed || bush.CollisionEnabled != (native[address + 4] != 0),
+                                $"{game}: tile-index scanner PART ${slot:x2} initial state differs at visit {visit}.");
+                        }
+                        FailIf(native[interaction] != 0 || !scanner.Finished || scanner.BushCount != expected.Count ||
+                            expected.Count != (ages ? 4 : 6),
+                            $"{game}: original $c7 scanner must allocate all matching tiles then delete itself.");
+                    }
+                }
+                finally
+                {
+                    world.RuntimeState.SetField("wScrollMode", previousScroll);
+                    world.TextActiveSource = previousText;
+                }
+            });
+    }
+
     private void ValidateSharedDarkRoomPartAdmissionRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })

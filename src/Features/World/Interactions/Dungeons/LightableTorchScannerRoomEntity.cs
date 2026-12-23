@@ -7,19 +7,10 @@ namespace Oracles;
 /// in address order, creates PART_LIGHTABLE_TORCH $06:$00 on every tile $08,
 /// then deletes itself.
 /// </summary>
-internal sealed partial class LightableTorchScannerRoomEntity :
-    DungeonMechanicRoomEntity, IFixedRoomEntity, IRoomEntityLifetime,
-    IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, IScreenTransitionPreloadRoomEntity
+internal sealed partial class LightableTorchScannerRoomEntity : TileIndexObjectScannerRoomEntity
 {
-    private readonly DungeonMechanicDatabaseRecord _record;
-    private readonly OracleRoomData _room;
     private readonly LightableTorchState _state;
-    private readonly LightableTorchDatabase _data;
     private readonly Func<LightableTorchState,int,bool> _createTorch;
-
-    public bool Finished { get; private set; }
-    public bool UpdatesDuringDialogue => !Finished;
-    public bool UpdatesDuringRoomEntityFreeze => !Finished;
 
     internal LightableTorchScannerRoomEntity(
         DungeonMechanicDatabaseRecord record,
@@ -27,47 +18,18 @@ internal sealed partial class LightableTorchScannerRoomEntity :
         LightableTorchState state,
         LightableTorchDatabase data,
         Func<LightableTorchState,int,bool> createTorch)
-        : base(record, $"LightableTorchScanner_{record.Order}", NativeObjectPool.Interaction)
+        : base(record, room, $"LightableTorchScanner_{record.Order}")
     {
         if (record is not
-            { Id: InteractionId.CreateObjectAtEachTileIndex, SubId: 0x08, PackedPosition: 0x06, Parameter: 0x10 })
+            { Id: InteractionId.CreateObjectAtEachTileIndex, SubId: 0x08, PackedPosition: 0x06, Parameter: 0x10 } ||
+            data.UnlitTile != record.SubId)
         {
             throw new ArgumentOutOfRangeException(nameof(record));
         }
-        _record = record;
-        _room = room;
         _state = state;
-        _data = data;
         _createTorch = createTorch;
     }
 
-    public ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)
-    {
-        Scan();
-        Visible = false;
-        return ScreenTransitionPresentation.Hidden;
-    }
-
-    public void UpdateFrame(
-        RoomEntityFrame frame,
-        ICollection<RoomEntitySpawn> spawns) => Scan();
-
-    private void Scan()
-    {
-        if (Finished)
-            return;
-        _room.RequireLargeLayout("INTERAC_CREATE_OBJECT_AT_EACH_TILEINDEX $c7:$08");
-
-        int count = 0;
-        for (int index = 0; index < _room.Layout.Length; index++)
-        {
-            if (_room.Layout[index] != _data.UnlitTile)
-                continue;
-            // interactionCodec7 continues the scan even when getFreePartSlot fails.
-            _ = _createTorch(_state, index);
-            count++;
-        }
-        _state.SetTotalTorches(count);
-        Finished = true;
-    }
+    protected override void TryAllocate(int packedPosition) => _createTorch(_state, packedPosition);
+    protected override void CompletedScan(int count) => _state.SetTotalTorches(count);
 }
