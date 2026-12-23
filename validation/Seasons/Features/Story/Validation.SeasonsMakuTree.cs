@@ -271,6 +271,9 @@ public sealed partial class ValidationRoot
                     app.Step(1, Vector2.Zero);
                 }
                 Text(0x1717);
+                var tree=s.Entities.EntityAdapters<SeasonsMakuTreeRoomEntity>().Single(actor=>!actor.Gate);
+                FailIf(native[0xd15a]!=0x83 || tree.Npc.NativeDrawFlags!=native[0xd15a],
+                    "Maku must retain the native fixed-low draw bucket, including in its late stage.");
                 FailIf(s.Memory.ReadWramByte(0xcc39) != native.ReadNativeByte(0xcc39) || native.ReadNativeByte(0xcc39) != 8,
                     "The Maku Tree must select stage 8 after the eighth Essence in both the clone and clean Seasons ROM.");
                 Await(() => s.Entities.EntityAdapters<SeasonsFallingMakuSeedRoomEntity>().Any(), "INTERAC $93:$01");
@@ -317,6 +320,8 @@ public sealed partial class ValidationRoot
                 Step(4);
                 FailIf(linkedActors.Any(actor=>!actor.Finished),"Unlinked Maku Impa/Zelda must delete on their first eligible update.");
                 var tree=session.Entities.EntityAdapters<SeasonsMakuTreeRoomEntity>().Single();
+                FailIf(tree.Npc.NativeDrawFlags!=0x83 || tree.Npc.ZIndex!=ObjectDrawPriority.FixedLowPriorityZIndex,
+                    "Stage0 Maku must publish objectSetVisible83 rather than a Link-relative priority.");
                 FailIf(tree.ReadByte(0x66)!=0 || tree.ReadByte(0x67)!=0,"Stage0 Maku has no interaction hitbox; its enemy bubble owns sword collision.");
                 FailIf(session.Save.MakuMapTextPresent!=3 || session.Dialogue.IsOpen,
                     "Maku stage0 must install map advice TX_1703 and sleep until its native bubble is hit.");
