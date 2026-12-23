@@ -15,6 +15,8 @@ internal partial class MoblinBoomerangProjectile : TransitionOffsetNode2D
     private int _speed;
     private bool _initialized;
     private bool _returning;
+    private HostileProjectileContact _pendingContact;
+    private int _invincibilityCounter;
 
     internal MoblinBoomerangProjectile(
         BoomerangMoblinCharacter owner,
@@ -38,6 +40,7 @@ internal partial class MoblinBoomerangProjectile : TransitionOffsetNode2D
             visual.Palette,
             sourceGrayscaleInverted: visual.SourceGrayscaleInverted);
         _animation.SetAnimation(0);
+        Visible = false; // partCode21 publishes OAM on its first handler visit.
     }
 
     internal bool Finished { get; private set; }
@@ -45,6 +48,13 @@ internal partial class MoblinBoomerangProjectile : TransitionOffsetNode2D
     internal int Counter => _counter;
     internal int SpeedRaw => _speed;
     internal bool Returning => _returning;
+    internal int NativeState => !_initialized ? 0 : _returning ? 2 : 1;
+    internal int NativeAngle => _angle;
+    internal int NativeCounter2 => _speedCounter;
+    internal int NativeAnimationCounter => _initialized ? _animation.RemainingUpdates : 0;
+    internal int NativeAnimationParameter => _initialized ? _animation.CurrentParameter : 0;
+    internal int NativeInvincibility => _invincibilityCounter;
+    internal bool NativeHitPending => _pendingContact != HostileProjectileContact.None;
     internal Rect2 CollisionBounds => new(
         Position - Vector2.One * _behavior.CollisionRadius,
         Vector2.One * (_behavior.CollisionRadius * 2));
@@ -65,9 +75,15 @@ internal partial class MoblinBoomerangProjectile : TransitionOffsetNode2D
             _counter = _behavior.OutboundFrames;
             _speedCounter = _behavior.DecelerationInterval;
             _speed = _behavior.InitialSpeedRaw;
+            Visible = true;
             QueueRedraw();
             return;
         }
+        if (_invincibilityCounter < 0) _invincibilityCounter++;
+        // partCode21 only changes the state for a shield collision ($01-$03).
+        // Body contact leaves the ordinary outbound update intact.
+        if (_pendingContact == HostileProjectileContact.Shield) BeginReturn();
+        _pendingContact = HostileProjectileContact.None;
         if (!_returning)
         {
             // state 1 checks the current quarter-tile collision and decrements
@@ -110,22 +126,16 @@ internal partial class MoblinBoomerangProjectile : TransitionOffsetNode2D
             }
             Move();
         }
-        if (player.OverlapsEnemyCollision(CollisionBounds))
-        {
-            player.ApplyEnemyContactDamage(
-                Position, _behavior.DamageQuarters);
-            BeginReturn();
-        }
         _animation.Advance();
         QueueRedraw();
     }
 
-    internal bool Deflect()
+    internal void HandleLinkContact(Player player)
     {
-        if (Finished)
-            return false;
-        BeginReturn();
-        return true;
+        if (Finished || !_initialized || _invincibilityCounter != 0 || NativeHitPending) return;
+        _pendingContact = HostileProjectileLifecycle.ResolveLinkContact(player, CollisionBounds,
+            Position, 0, _behavior.DamageQuarters, RingDamageSource.Generic);
+        if (_pendingContact == HostileProjectileContact.Shield) _invincibilityCounter = -28;
     }
 
     public override void _Draw()
@@ -137,7 +147,7 @@ internal partial class MoblinBoomerangProjectile : TransitionOffsetNode2D
             new Vector2(-16, -16) + TransitionDrawOffset);
     }
 
-    private void BeginReturn() => _returning = true;
+    internal void BeginReturn() => _returning = true;
     private void Move() => Position = NativeObjectMovement.ApplySpeed(
         _movementMemory, OracleObjectPosition.FromPixels(Position), _speed, _angle).PrecisePosition;
 

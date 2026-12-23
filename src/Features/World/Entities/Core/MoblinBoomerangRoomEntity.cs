@@ -4,7 +4,7 @@ namespace Oracles;
 internal sealed class MoblinBoomerangRoomEntity(MoblinBoomerangProjectile boomerang)
     : RoomEntityAdapter<MoblinBoomerangProjectile>(
         boomerang, boomerang.SetTransitionDrawOffset, NativeObjectPool.Part),
-        IFixedRoomEntity, ISwordHittableRoomEntity, IRoomEntityLifetime,
+        IFixedRoomEntity, IPostObjectLinkContactRoomEntity, IRoomEntityLifetime,
         IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, INativeObjectGraphicsInitialization
 {
     public bool GraphicsOnlyOnRoomArrival => false;
@@ -15,11 +15,6 @@ internal sealed class MoblinBoomerangRoomEntity(MoblinBoomerangProjectile boomer
     public bool UpdatesDuringRoomEntityFreeze => Entity.InitializationPending;
     public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns) =>
         Entity.UpdateFrame(frame.Player, frame.Counter);
-    public bool ApplySwordHit(
-        Rect2 hitbox,
-        Vector2 sourcePosition,
-        int damage,
-        EnemyKnockbackStrength knockbackStrength,
-        ICollection<RoomEntitySpawn> spawns) =>
-        hitbox.Intersects(Entity.CollisionBounds) && Entity.Deflect();
+    // PART $21's imported mask admits Link and shields, not sword collisions.
+    public void HandleLinkContact(Player player) => Entity.HandleLinkContact(player);
 }

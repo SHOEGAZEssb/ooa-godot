@@ -276,6 +276,22 @@ internal sealed record TasObjectSlots(
                     slot.fields["visible"] = drop.Visible;
                     SetPosition(slot, drop.PrecisePosition);
                 }
+                else if (actor?.PresentationNode is MoblinBoomerangProjectile boomerang)
+                {
+                    slot.fields["id"] = PartId.MoblinBoomerang;
+                    slot.fields["subid"] = 0;
+                    slot.fields["state"] = boomerang.NativeState;
+                    slot.fields["counter1"] = boomerang.Counter;
+                    slot.fields["counter2"] = boomerang.NativeCounter2;
+                    slot.fields["angle"] = boomerang.NativeAngle;
+                    slot.fields["speed"] = boomerang.SpeedRaw;
+                    slot.fields["anim_counter"] = boomerang.NativeAnimationCounter;
+                    slot.fields["anim_parameter"] = boomerang.NativeAnimationParameter;
+                    slot.fields["hit_pending"] = boomerang.NativeHitPending;
+                    slot.fields["invincibility_counter"] = unchecked((byte)boomerang.NativeInvincibility);
+                    slot.fields["visible"] = boomerang.Visible;
+                    SetPosition(slot, boomerang.Position);
+                }
                 else if (actor?.PresentationNode is BossShadowEffect shadow)
                 {
                     slot.fields["id"] = PartId.Shadow;

@@ -23,7 +23,10 @@ public sealed partial class ValidationRoot
             if(scenario==5)parentPosition=new(2,parentPosition.Y); // declared wrapping catch boundary, not a placed enemy.
             if(fractional)parentPosition+=new Vector2(.25f,.5f);
             var data=EnemyDatabase.For(AgesGameContent.AssetRoot);var parent=new BoomerangMoblinCharacter();parent.Initialize(data.ImportedEnemy(0x0a),_currentRoom,parentPosition,_random);
-            F1Set(parent,"_initialized",true);F1Set(parent,"_state",BoomerangMoblinCharacterMoblinState.WaitingForBoomerang);
+            // The staged waiting owner has already completed native state zero.
+            parent.UpdateFrame(_player.Position);
+            F1Set(parent,"_state",BoomerangMoblinCharacterMoblinState.WaitingForBoomerang);
+            F1Set(parent,"_counter",0);
             F1Set(parent,"_angle",angle);parent.Animation.SetAnimation(angle>>3);
             var source=data.EnemyHandlers.ResolveHandler(0x0a,0,"moblinBoomerang.s:owner handoff").CombatSource(0,0,"moblinBoomerang.s:owner handoff");
             var ownerAdapter=new BoomerangMoblinRoomEntity(parent,source,_entities,_sound.PlaySound);_entities.EnemySlots.Bind(ownerAdapter,1);_entities.AddEntity(ownerAdapter);
@@ -93,7 +96,7 @@ public sealed partial class ValidationRoot
             if(scenario==6){F1Set(actor,"_counter",0);native[at+6]=0;}
             else if(scenario is >=2 and <=5)
             {
-                actor.Deflect();native[at+4]=2;
+                actor.BeginReturn();native[at+4]=2;
                 Vector2 catchPoint=scenario switch{2=>new(Mathf.Floor(parentPosition.X)+4.5f,Mathf.Floor(parentPosition.Y)),
                     3=>new(Mathf.Floor(parentPosition.X),Mathf.Floor(parentPosition.Y)+4.5f),5=>new(254.5f,Mathf.Floor(parentPosition.Y)),
                     _=>parentPosition+new Vector2(24,0)};

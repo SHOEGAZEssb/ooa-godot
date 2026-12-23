@@ -161,19 +161,28 @@ internal sealed class HostileProjectileLifecycle
 
     internal void HandleLinkContact(Player player)
     {
-        if (Finished || !_collisionEnabled || _shieldContactPending || _bodyContactPending ||
-            !player.NativeObjectVulnerable ||
-            !RoomEntityManager.ObjectCollisionZOverlaps(player.EnemyContactZ, ZFixed >> 8, 7))
-            return;
-        if (player.TryBlockWithShield(CollisionBounds))
-        {
-            _shieldContactPending = true;
-            return;
-        }
-        if (player.OverlapsEnemyCollision(CollisionBounds, ZFixed >> 8) &&
-            (RingEffects.PreventsDamage(player.Inventory, _profile.DamageSource) ||
-             player.ApplyEnemyContactDamage(_entity.Position, _profile.DamageQuarters, _profile.DamageSource)))
-            _bodyContactPending = true;
+        if (Finished || !_collisionEnabled || _shieldContactPending || _bodyContactPending) return;
+        var contact = ResolveLinkContact(player, CollisionBounds, _entity.Position, ZFixed >> 8,
+            _profile.DamageQuarters, _profile.DamageSource);
+        _shieldContactPending = contact == HostileProjectileContact.Shield;
+        _bodyContactPending = contact == HostileProjectileContact.Body;
+    }
+
+    // Shared body/shield collision policy for native projectile modes $06/$07.
+    // The PART's own status handler decides whether this contact deletes,
+    // bounces, returns, or continues its ordinary state on the next visit.
+    internal static HostileProjectileContact ResolveLinkContact(Player player, Rect2 bounds,
+        Vector2 origin, int z, int damage, RingDamageSource source)
+    {
+        if (!player.NativeObjectVulnerable ||
+            !RoomEntityManager.ObjectCollisionZOverlaps(player.EnemyContactZ, z, 7))
+            return HostileProjectileContact.None;
+        if (player.TryBlockWithShield(bounds)) return HostileProjectileContact.Shield;
+        if (player.OverlapsEnemyCollision(bounds, z) &&
+            (RingEffects.PreventsDamage(player.Inventory, source) ||
+             player.ApplyEnemyContactDamage(origin, damage, source)))
+            return HostileProjectileContact.Body;
+        return HostileProjectileContact.None;
     }
 
     public bool DeflectWithSword()
@@ -273,3 +282,5 @@ internal enum HostileProjectileSwordWindow
     AnyActiveState,
     BeforeBounce
 }
+
+internal enum HostileProjectileContact { None, Shield, Body }
