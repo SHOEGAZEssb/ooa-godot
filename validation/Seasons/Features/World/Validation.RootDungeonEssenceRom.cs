@@ -18,6 +18,11 @@ public sealed partial class ValidationRoot
                 foreach(string field in new[]{"wActiveGroup","wActiveRoom","wScrollMode"})native.SetNativeByte(s.Memory.FieldAddress(field),s.Memory.ReadField(field));
                 native.SetNativeByte(s.Memory.FieldAddress("wDungeonIndex"),(byte)s.Rooms.CurrentDungeonIndex);
                 native.SetNativeByte(at,1);native.SetNativeByte(at+1,0x7f);native.SetNativeByte(at+11,40);native.SetNativeByte(at+13,120);
+                entities.ObjectGraphics.ClearResidentHeaders();
+                int headers = s.Memory.FieldAddress("wLoadedObjectGfx");
+                for (int offset = 0; offset < 16; offset++) native.SetNativeByte(headers + offset, 0);
+                bool Loaded(byte header) => Enumerable.Range(0, 8).Any(slot => s.Memory.ReadWramByte(headers + slot * 2) == header) &&
+                    Enumerable.Range(0, 8).Any(slot => native.ReadNativeByte(headers + slot * 2) == header);
                 var seed=entities.Random.CaptureState();native[0xff94]=seed.Rng1;native[0xff95]=seed.Rng2;
                 s.Sound.AttachPlayRequestAudit();s.Sound.ClearPlayRequestAudit();native.ClearSounds();
                 var app=new ApplicationValidationFixture(root);int updates=0;bool darkened=false;
@@ -30,6 +35,12 @@ public sealed partial class ValidationRoot
                     updates++;
                     native.Word(0xd00c,(int)(s.Link.PrecisePosition.X*256));native.Word(0xd00a,(int)(s.Link.PrecisePosition.Y*256));
                     native.AdvancePaletteThread();native.AdvanceParts();native.AdvanceInteractions(entities.FrameCounter);
+                    if (updates == 1)
+                    {
+                        var gfx = InteractionGraphicsHeaders.For(s.Rooms.AssetRoot);
+                        FailIf(!Loaded(gfx.Get(InteractionId.Essence, 0)) || !Loaded(gfx.Get(InteractionId.Essence, 1)),
+                            "Native essence and pedestal state zero must load the two source headers.");
+                    }
                     if(!comparedPixels&&essence.Visible)
                     {
                         var animation=SomariaPrivate<EnemyAnimationPlayer>(essence,"_essence");
@@ -58,6 +69,9 @@ public sealed partial class ValidationRoot
                     foreach(var bead in entities.EntityAdapters<BlueEnergyBeadRoomEntity>())
                     {
                         int slot=Enumerable.Range(0,16).Single(slot=>ReferenceEquals(entities.PartSlots.Resolve(slot),bead));int part=0xd0c0+slot*256;
+                        if (bead.Initialized)
+                            FailIf(!Loaded(PartGraphicsHeaders.For(s.Rooms.AssetRoot).Get(PartId.BlueEnergyBead)),
+                                "Native state-zero energy bead must load its source graphics.");
                         FailIf(native.ReadNativeByte(part+1)!=0x53||bead.Delay!=native.ReadNativeByte(part+7)||
                             bead.Position!=new Vector2(native.Word(part+12)>>8,native.Word(part+10)>>8)||bead.Visible!=((native.ReadNativeByte(part+26)&0x80)!=0),
                             $"Fertile Soil update{updates}/PART${slot:x2}: native energy delay, movement or visibility differs.");

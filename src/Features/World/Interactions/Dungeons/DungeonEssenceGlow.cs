@@ -5,12 +5,15 @@ namespace Oracles;
 internal sealed partial class DungeonEssenceGlow : TransitionOffsetNode2D,
     INativeInteractionRoomEntity, IFixedRoomEntity, IScreenTransitionPreloadRoomEntity,
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
-    IAlwaysUpdateDuringScreenTransitionRoomEntity
+    IAlwaysUpdateDuringScreenTransitionRoomEntity, INativeObjectGraphicsInitialization
 {
     private readonly DungeonEssence _owner;
     private readonly EnemyAnimationPlayer _animation;
     private readonly NativeInteractionState _state;
     internal bool Initialized { get; private set; }
+    public bool GraphicsOnlyOnRoomArrival => false;
+    public byte? PendingGraphicsHeader => !Initialized
+        ? InteractionGraphicsHeaders.For(AssetRoot).Get(InteractionId.Essence, 2) : null;
     internal int Z { get; private set; }
     internal int AnimationFrame => _animation.FrameIndex;
     public Node2D Node => this;

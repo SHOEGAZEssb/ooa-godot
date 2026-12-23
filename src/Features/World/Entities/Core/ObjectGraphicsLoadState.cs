@@ -81,6 +81,59 @@ internal sealed class ObjectGraphicsLoadState(OracleRuntimeState memory)
         }
     }
 
+    // refreshObjectGfx loads the requested base and consecutive native headers.
+    // Inserting a header at its mandated following slot preserves any displaced
+    // live header by admitting it through the ordinary cyclic allocator.
+    internal void ApplyPendingExtraGraphics()
+    {
+        byte enemy = memory.ReadField("wEnemyIDToLoadExtraGfx");
+        byte interaction = memory.ReadField("wInteractionIDToLoadExtraGfx");
+        if (enemy == 0 && interaction == 0) return;
+        string root = OracleAssetPack.ForGame(memory.Game);
+        byte header = enemy != 0 ? EnemyDefinitionDatabase.For(root).GraphicsHeader(enemy) :
+            InteractionGraphicsHeaders.For(root).Get(interaction,
+                memory.ReadWramByte(memory.FieldAddress("wInteractionIDToLoadExtraGfx") + 1));
+        if (header == 0) throw new InvalidOperationException("Extra graphics request has no native base header.");
+        var ends = OracleAssetCache.ReadBytes(root + "metadata/object_graphics_header_ends.bin");
+        Require(header);
+        int slot = Enumerable.Range(0, 8).Single(index => memory.ReadWramByte(Headers + index * 2) == header);
+        do
+        {
+            slot = (slot + 1) & 7;
+            if (++header >= ends.Length) throw new InvalidOperationException("Unterminated native extra graphics chain.");
+            int address = Headers + slot * 2;
+            byte displaced = memory.ReadWramByte(address);
+            bool used = memory.ReadWramByte(address + 1) != 0;
+            for (int index = 0; index < 8; index++)
+            {
+                int duplicate = Headers + index * 2;
+                if (memory.ReadWramByte(duplicate) != header) continue;
+                memory.SetWramByte(duplicate, 0);
+                memory.SetWramByte(duplicate + 1, 0);
+            }
+            memory.SetWramByte(address, header);
+            memory.SetWramByte(address + 1, 1);
+            if (used && displaced != 0) Require(displaced);
+        } while (ends[header] == 0);
+        memory.SetWramByte(Cursor, (byte)((slot + 1) & 7));
+        memory.SetField("wEnemyIDToLoadExtraGfx", 0);
+        memory.SetField("wInteractionIDToLoadExtraGfx", 0);
+        memory.SetField("wLoadedTreeGfxIndex", 0);
+    }
+
+    // The following native refresh marks only resident live identities. Extra
+    // headers remain resident but are available to evict after this boundary.
+    internal void RefreshNativeUsage()
+    {
+        var used = _roomOwners.Values.ToHashSet();
+        for (int slot = 0; slot < 8; slot++)
+        {
+            int address = Headers + slot * 2;
+            byte header = memory.ReadWramByte(address);
+            memory.SetWramByte(address + 1, header != 0 && used.Contains(header) ? (byte)1 : (byte)0);
+        }
+    }
+
     internal bool Require(byte header)
     {
         if (header == 0) return false;

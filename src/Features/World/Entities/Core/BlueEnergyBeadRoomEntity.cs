@@ -5,7 +5,7 @@ namespace Oracles;
 internal sealed partial class BlueEnergyBeadRoomEntity : DungeonInteractionVisualEntity,
     IRoomEntity, IFixedRoomEntity, IRoomEntityLifetime, IUpdatesDuringDialogueRoomEntity,
     IUpdatesDuringRoomEntityFreeze, INativePartHealthRoomEntity,
-    IAlwaysUpdateDuringScreenTransitionRoomEntity
+    IAlwaysUpdateDuringScreenTransitionRoomEntity, INativeObjectGraphicsInitialization
 {
     public NativeObjectPool NativePool => NativeObjectPool.Part;
     private readonly OracleRandom _random;
@@ -15,6 +15,9 @@ internal sealed partial class BlueEnergyBeadRoomEntity : DungeonInteractionVisua
     private OracleObjectPosition _position;
     internal int Index { get; }
     internal bool Initialized { get; private set; }
+    public bool GraphicsOnlyOnRoomArrival => false;
+    public byte? PendingGraphicsHeader => !Initialized && !Finished
+        ? PartGraphicsHeaders.For(AssetRoot).Get(PartId.BlueEnergyBead) : null;
     internal int Delay { get; private set; }
     internal byte Duration { get; private set; }
     internal Vector2 PrecisePosition => _position.PrecisePosition;

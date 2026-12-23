@@ -10,6 +10,8 @@ public static class PartId
     public const int LightableTorch = 0x06;
     // constants/common/parts.s: PART_SHADOW
     public const int Shadow = 0x07;
+    // constants/common/parts.s: PART_BLUE_ENERGY_BEAD
+    public const int BlueEnergyBead = 0x53;
     public const int DarkRoomHandler = 0x08;
     // constants/common/parts.s: PART_BUTTON
     public const int Button = 0x09;

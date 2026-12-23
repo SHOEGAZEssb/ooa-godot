@@ -9,7 +9,7 @@ internal static partial class NativeIndexCompiler
     {
         foreach (string key in new[] { "animationGroupTable", "animationGfxHeaders", "gfx_animations_1",
             "gfx_animations_2", "gfx_animations_3", "enemyData", "interactionData", "extraEnemyData", "partData",
-            "objectGfxHeaderTable" })
+            "objectGfxHeaderTable", "treeGfxHeaderTable" })
             bindings.Addresses.TryAdd(key, (int)symbols[key]!);
         foreach (string key in new[] { "spr_ricky", "spr_dimitri", "spr_moosh", "spr_link", "specialObjectSetOamVariables@data" })
             bindings.Addresses.TryAdd(key, (int)symbols[key]!);

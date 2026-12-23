@@ -32,11 +32,19 @@ public partial class ValidationRoot
             rom.InitializeLinkGameplay(); rom.InitializeLinkWalkingAnimation(); rom[0xcc39] = (byte)c.Dungeon;
             rom[0xd240] = 1; rom[0xd241] = 0x79; rom[0xd242] = (byte)c.Sub;
             rom[0xd24b] = (byte)c.Y; rom[0xd24d] = (byte)c.X;
+            _entities.ObjectGraphics.ClearResidentHeaders();
+            int graphicsHeaders = _runtimeState.FieldAddress("wLoadedObjectGfx");
+            for (int i = 0; i < 16; i++) rom[graphicsHeaders + i] = 0;
+            byte header = InteractionGraphicsHeaders.For(AgesGameContent.AssetRoot).Get(InteractionId.MovingPlatform, c.Sub & 7);
             var sounds = _sound.AttachPlayRequestAudit(); int update = 0,scriptStart = 0,instrumentPublication = 0;
             void Step(int count = 1) => StepGameplayUpdates(count,Vector2.Zero,batched:batch,afterUpdate:() => {
                 rom.UpdateGameplay(0,0,0xff,_entities.FrameCounter,() => {
                     rom[0xcc8d] = (byte)instrumentPublication; rom[0xcc96] = (byte)instrumentPublication;
                 });
+                if (update == 0)
+                    FailIf(!Enumerable.Range(0, 8).Any(slot => _runtimeState.ReadWramByte(graphicsHeaders + slot * 2) == header) ||
+                        !Enumerable.Range(0, 8).Any(slot => rom[graphicsHeaders + slot * 2] == header),
+                        "Native moving-platform initialization must load its original source header.");
                 if (scriptStart == 0) scriptStart = rom.Word(0xd258)-2;
                 FailIf(platform.PrecisePosition != new Vector2(rom.Word(0xd24c)/256f,rom.Word(0xd24a)/256f) ||
                     platform.Counter != rom[0xd246] || platform.Moving != (rom[0xd245] != 0) || platform.Angle != rom[0xd249] ||

@@ -7,7 +7,7 @@ namespace Oracles;
 /// </summary>
 internal sealed partial class DungeonEssence : TransitionOffsetNode2D,
     IRoomEntity, IFixedRoomEntity, IScreenTransitionPreloadRoomEntity,
-    IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
+    IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, INativeObjectGraphicsInitialization
 {
     public NativeObjectPool NativePool => NativeObjectPool.Interaction;
 
@@ -23,6 +23,9 @@ internal sealed partial class DungeonEssence : TransitionOffsetNode2D,
     private DungeonEssencePedestal? _pedestal;
     private DungeonEssenceGlow? _glow;
     internal bool Initialized { get; private set; }
+    public bool GraphicsOnlyOnRoomArrival => false;
+    public byte? PendingGraphicsHeader => !Initialized
+        ? InteractionGraphicsHeaders.For(AssetRoot).Get(InteractionId.Essence, 0) : null;
     public bool UpdatesDuringDialogue => !Initialized;
     public bool UpdatesDuringRoomEntityFreeze => !Initialized;
     internal int DrawZ => _zFixed >> 8;

@@ -20,6 +20,7 @@ public partial class BossShadowEffect : TransitionOffsetNode2D
     private bool _initialized;
 
     public bool Finished { get; private set; }
+    internal bool InitializationPending => !_initialized && !Finished;
     internal int AnimationIndex { get; private set; }
     internal int Size => _size;
     internal int YOffset => _yOffset;

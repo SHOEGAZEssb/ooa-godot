@@ -101,6 +101,13 @@ internal sealed partial class NativeRomAssets
         ReadTransitionGraphics();
         ReadVisuals(index);
         ReadInteractionGraphicsHeaders();
+        // objectGfxHeaderTable's second byte bit7 terminates a multi-header load.
+        int objectHeaders = _symbols["objectGfxHeaderTable"];
+        int objectHeaderBytes = _symbols["treeGfxHeaderTable"] - objectHeaders;
+        if (objectHeaderBytes <= 0 || objectHeaderBytes % 3 != 0 || objectHeaderBytes / 3 > 256)
+            throw new InvalidDataException("Invalid native object graphics header table size.");
+        Add("metadata/object_graphics_header_ends.bin", Enumerable.Range(0, objectHeaderBytes / 3)
+            .Select(headerIndex => (byte)(_rom[objectHeaders + headerIndex * 3 + 1] >> 7)).ToArray());
         // getObjectGfxIndexForEnemy reads the first byte of each enemyData row.
         int enemyData = _symbols["enemyData"];
         Add("metadata/enemy_graphics_headers.bin",

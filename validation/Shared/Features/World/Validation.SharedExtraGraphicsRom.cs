@@ -1,0 +1,61 @@
+namespace Oracles;
+
+public sealed partial class ValidationRoot
+{
+    private void ValidateSharedExtraGraphicsRom()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, (root, _) =>
+            {
+                var session = root._gameplaySession!;
+                session.Entities.Clear();
+                var memory = session.Rooms.RuntimeState;
+                string assetRoot = session.Rooms.AssetRoot;
+                // Pumpkin Head and Dodongo both use the shared boss extra-graphics request.
+                byte enemy = game == OracleGame.Ages ? (byte)0x78 : (byte)0x79;
+                byte header = EnemyDefinitionDatabase.For(assetRoot).GraphicsHeader(enemy);
+                byte shadow = PartGraphicsHeaders.For(assetRoot).Get(PartId.Shadow);
+                int headers = memory.FieldAddress("wLoadedObjectGfx"), cursor = headers - 2;
+                var graphics = new ObjectGraphicsLoadState(memory);
+                graphics.ClearResidentHeaders();
+                var native = new BraceletRom(session.Rooms.CurrentRoom, root._scene.Player.Position, 0, 0xff, game: game);
+                for (int i = 0; i < 16; i++) native.SetNativeByte(headers + i, 0);
+                // Put the boss at the last slot and a live shadow immediately after it.
+                // The native chain wraps and must relocate that shadow without evicting it.
+                memory.SetWramByte(cursor, 0);
+                native.SetNativeByte(cursor, 0);
+                memory.SetWramByte(headers + 14, header);
+                memory.SetWramByte(headers, shadow);
+                native.SetResidentObjectGraphics(7, header);
+                native.SetResidentObjectGraphics(0, shadow);
+                var parent = new ItemPhaseValidationEntity(() => { });
+                var child = new ItemPhaseValidationEntity(() => { });
+                try
+                {
+                    graphics.RequireForRoomObject(parent, header);
+                    graphics.RequireForRoomObject(child, shadow);
+                    native[0xd080] = 1; native[0xd081] = enemy;
+                    native[0xd0c0] = 1; native[0xd0c1] = PartId.Shadow;
+                    memory.SetField("wEnemyIDToLoadExtraGfx", enemy);
+                    native.SetNativeByte(memory.FieldAddress("wEnemyIDToLoadExtraGfx"), enemy);
+                    native.RefreshObjectGraphics();
+                    graphics.ApplyPendingExtraGraphics();
+                    Check("chain insertion and relocation");
+                    native.RefreshObjectGraphics();
+                    graphics.RefreshNativeUsage();
+                    Check("subsequent native lease refresh");
+                }
+                finally { parent.Node.Free(); child.Node.Free(); }
+
+                void Check(string phase)
+                {
+                    for (int i = 0; i < 16; i++)
+                        FailIf(memory.ReadWramByte(headers + i) != native.ReadNativeByte(headers + i),
+                            $"{game}: {phase}, cache byte {i:x2}, clone {memory.ReadWramByte(headers+i):x2} / ROM {native.ReadNativeByte(headers+i):x2}.");
+                    FailIf(memory.ReadWramByte(cursor) != native.ReadNativeByte(cursor) ||
+                        memory.ReadField("wEnemyIDToLoadExtraGfx") != 0,
+                        $"{game}: {phase} must leave the native cursor and clear the processed request.");
+                }
+            });
+    }
+}

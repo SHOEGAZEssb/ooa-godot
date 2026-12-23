@@ -5,9 +5,13 @@ namespace Oracles;
 internal sealed partial class MovingPlatformRoomEntity : DungeonInteractionVisualEntity,
     IRoomEntity, IFixedRoomEntity, IPlayerRideableRoomEntity,
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
-    IScreenTransitionPreloadRoomEntity
+    IScreenTransitionPreloadRoomEntity, INativeObjectGraphicsInitialization
 {
     public NativeObjectPool NativePool => NativeObjectPool.Interaction;
+    private readonly int _graphicsSubId;
+    public bool GraphicsOnlyOnRoomArrival => false;
+    public byte? PendingGraphicsHeader => !_initialized
+        ? InteractionGraphicsHeaders.For(AssetRoot).Get(InteractionId.MovingPlatform, _graphicsSubId) : null;
     private readonly MovingPlatformScript _program;
     private readonly MovingPlatformRidingState _riding;
     private readonly Func<int> _playingInstrument;
@@ -40,6 +44,7 @@ internal sealed partial class MovingPlatformRoomEntity : DungeonInteractionVisua
         AssetRoot = visual.AssetRoot;
         _movementMemory = memory;
         Script = rawSubId >> 3;
+        _graphicsSubId = rawSubId & 7;
         CollisionRadii = collisionRadii;
         _speed = initialSpeed;
         _program = program;

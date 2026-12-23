@@ -56,6 +56,8 @@ public static class InteractionId
     public const int SwitchTileToggler = 0x78;
     // constants/common/interactions.s: INTERAC_ROLLER
     public const int Roller = 0x7a;
+    // constants/common/interactions.s: INTERAC_MOVING_PLATFORM
+    public const int MovingPlatform = 0x79;
     // constants/common/interactions.s: INTERAC_SPINNER
     public const int Spinner = 0x7d;
     // constants/common/interactions.s: INTERAC_ESSENCE

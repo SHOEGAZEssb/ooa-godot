@@ -4,12 +4,15 @@ namespace Oracles;
 /// <summary>INTERAC_ESSENCE $7f:$01, the persistent pedestal.</summary>
 internal sealed partial class DungeonEssencePedestal : DungeonInteractionVisualEntity,
     IRoomEntity, IFixedRoomEntity, IRoomBlocker, IScreenTransitionPreloadRoomEntity,
-    IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
+    IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, INativeObjectGraphicsInitialization
 {
     public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly OracleRoomData _room;
     private readonly Func<long> _animationTick;
     internal bool Initialized { get; private set; }
+    public bool GraphicsOnlyOnRoomArrival => false;
+    public byte? PendingGraphicsHeader => !Initialized
+        ? InteractionGraphicsHeaders.For(AssetRoot).Get(InteractionId.Essence, 1) : null;
     public Node2D Node => this;
     public bool UpdatesDuringDialogue => !Initialized;
     public bool UpdatesDuringRoomEntityFreeze => !Initialized;

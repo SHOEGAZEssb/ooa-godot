@@ -62,8 +62,14 @@ public sealed partial class RoomEntityManager : IDisposable
 		// copies Link's direction/angle before a later child can move.
 	}
 	/// <summary>Ends the player-visible lifetime of signals before the room object walk.</summary>
-	internal void RefreshRoomObjectGraphicsOwners() =>
-		ObjectGraphics.RefreshRoomOwners(_activeEntities.Concat(_outgoingEntities));
+	internal void RefreshRoomObjectGraphicsOwners()
+	{
+		// cutscene00's final native refresh scans every live object's declared
+		// identity, including controllers that never initialize graphics.
+		ObjectGraphics.RefreshRoomOwners(_activeEntities.Concat(_outgoingEntities), scanDeclared: true);
+		ObjectGraphics.ApplyPendingExtraGraphics();
+		ObjectGraphics.RefreshNativeUsage();
+	}
 
 	internal void ClearSignalsAfterPlayer()
 	{
@@ -960,6 +966,14 @@ public sealed partial class RoomEntityManager : IDisposable
 		}
 		ClearEntities(_outgoingEntities);
 		ObjectGraphics.RefreshRoomOwners(_activeEntities, scanDeclared: true);
+		// cutscene00 refreshLoadedTreeGfx precedes the final refreshObjectGfx.
+		// Apply any native requested multi-header chain before recomputing leases.
+		if (_runtimeState.ReadField("wEnemyIDToLoadExtraGfx") != 0 ||
+			_runtimeState.ReadField("wInteractionIDToLoadExtraGfx") != 0)
+		{
+			ObjectGraphics.ApplyPendingExtraGraphics();
+			ObjectGraphics.RefreshNativeUsage();
+		}
 		CompanionRuntimeState.ClearMarkedForRoomDeletion(_runtimeState);
 		foreach (IRoomEntity entity in _activeEntities)
 			entity.SetTransitionDrawOffset(Vector2.Zero);

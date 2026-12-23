@@ -636,11 +636,19 @@ public sealed partial class ValidationRoot
                 native.Word(address + 10, y * 256);
                 native.Word(address + 12, x * 256);
             }
+            session.Entities.ObjectGraphics.ClearResidentHeaders();
+            int graphicsHeaders = session.Memory.FieldAddress("wLoadedObjectGfx");
+            for (int i = 0; i < 16; i++) native.SetNativeByte(graphicsHeaders + i, 0);
+            byte header = InteractionGraphicsHeaders.For(session.Rooms.AssetRoot).Get(InteractionId.MovingPlatform, 5);
             bool rode = false;
             for (int tick = 0; tick < 240; tick++)
             {
                 app.Step(1, Vector2.Zero);
                 native.AdvanceInteractions(session.Entities.FrameCounter);
+                if (tick == 0)
+                    FailIf(!Enumerable.Range(0, 8).Any(slot => session.Memory.ReadWramByte(graphicsHeaders + slot * 2) == header) ||
+                        !Enumerable.Range(0, 8).Any(slot => native.ReadNativeByte(graphicsHeaders + slot * 2) == header),
+                        "The original $79 moving platforms must load their common native source header.");
                 for (int i = 0; i < placed.Length; i++)
                 {
                     var actor = (MovingPlatformRoomEntity)slots[i].Entity.PresentationNode!;

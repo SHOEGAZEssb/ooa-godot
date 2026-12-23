@@ -34,6 +34,11 @@ public sealed partial class ValidationRoot
                 _runtimeState.SetWramByte(0xcd80 + offset, rom[0xcd80 + offset] = (byte)(offset * 7 + 3));
             int s=0xd040+_entities.InteractionSlot(essence)*256;
             rom[s]=1; rom[s+1]=0x7f; rom[s+11]=40; rom[s+13]=120;
+            _entities.ObjectGraphics.ClearResidentHeaders();
+            int headers = _runtimeState.FieldAddress("wLoadedObjectGfx");
+            for (int i = 0; i < 16; i++) rom[headers + i] = 0;
+            bool Loaded(byte header) => Enumerable.Range(0, 8).Any(slot => _runtimeState.ReadWramByte(headers + slot * 2) == header) &&
+                Enumerable.Range(0, 8).Any(slot => rom[headers + slot * 2] == header);
             byte[] observedVelocity = new byte[4], expectedVelocity = new byte[4];
             _entities.AddEntity(new PartMovementScratchProbe(() =>
             {
@@ -57,6 +62,12 @@ public sealed partial class ValidationRoot
                 }
                 rom.AdvanceTileGraphics();
                 string context=$"Mermaid Essence batch={batch}, update{++update}";
+                if (update == 1)
+                {
+                    var gfx = InteractionGraphicsHeaders.For(AgesGameContent.AssetRoot);
+                    FailIf(!Loaded(gfx.Get(InteractionId.Essence, 0)) || !Loaded(gfx.Get(InteractionId.Essence, 1)),
+                        context + ": native essence and pedestal must load their source headers.");
+                }
                 if(!IsTransitioning && _rooms.ActiveGroup==5 && _currentRoom.Id==0x37 && rom[0xd004] is 1 or 4)
                 {
                     FailIf(_runtimeState.ReadField("wDisabledObjects")!=rom[0xcc8a] ||
@@ -78,6 +89,9 @@ public sealed partial class ValidationRoot
                 foreach(var bead in beads)
                 {
                     int part=0xd0c0+partSlots.RequireIndex(bead)*256;
+                    if (bead.Initialized)
+                        FailIf(!Loaded(PartGraphicsHeaders.For(AgesGameContent.AssetRoot).Get(PartId.BlueEnergyBead)),
+                            context + ": native energy bead must load its original part header.");
                     FailIf(rom[part+1] != 0x53 || bead.Index != rom[part+3] || bead.Delay != rom[part+7] ||
                         bead.Duration != rom[part+6] || bead.Initialized != (rom[part+4] != 0) ||
                         bead.Visible != ((rom[part+26]&0x80) != 0) ||
