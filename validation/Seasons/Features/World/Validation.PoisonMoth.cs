@@ -284,7 +284,9 @@ public sealed partial class ValidationRoot
                 s.Inventory.RefillHealth();
                 if (boss.State == 14)
                 {
-                    var side = boss.Position.X < 120 ? Vector2.Left : Vector2.Right;
+                    // Approach from the arena centre, not toward the edge/pit.
+                    // The boss's legitimate movement may change which side is safe.
+                    var side = boss.Position.X < 120 ? Vector2.Right : Vector2.Left;
                     s.Link.WarpTo(boss.Position.Floor() + side * 17);
                     s.Link.Face((Vector2I)(-side));
                     app.Step(2, Vector2.Zero);

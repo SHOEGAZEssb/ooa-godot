@@ -4,7 +4,7 @@ namespace Oracles;
 internal sealed class OctorokRoomEntity
     : CombatEnemyRoomEntityAdapter<OctorokCharacter>, IFixedRoomEntity,
       IBoomerangCollisionRoomEntity, ISomariaBlockCollisionRoomEntity,
-      IScreenTransitionPreloadRoomEntity, INativeObjectGraphicsInitialization
+      IScreenTransitionPreloadRoomEntity
 {
     public OctorokRoomEntity(
         OctorokCharacter octorok,
@@ -23,8 +23,6 @@ internal sealed class OctorokRoomEntity
                 soundRequested))
     { }
 
-    public bool GraphicsOnlyOnRoomArrival => false;
-    public byte? PendingGraphicsHeader => PendingStandardEnemyGraphicsHeader;
 
     protected override bool Stunned => Entity.StunCounter != 0;
 

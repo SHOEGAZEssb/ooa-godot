@@ -25,18 +25,26 @@ public sealed partial class ValidationRoot
             native[0xd004] = 1;
             native[0xd024] = 0x80;
             native.SetNativeByte(s.Memory.FieldAddress("wInventoryA"), (byte)TreasureId.Bracelet);
+            s.Entities.ObjectGraphics.ClearResidentHeaders();
+            int headers = s.Memory.FieldAddress("wLoadedObjectGfx");
+            for (int offset = 0; offset < 16; offset++) native.SetNativeByte(headers + offset, 0);
+            byte header = InteractionGraphicsHeaders.For(s.Room.AssetRoot).Get(InteractionId.Roller,0);
             bool pushed = false, returned = false;
             for (int tick = 0; tick < 200; tick++)
             {
                 bool pushing = tick > 0 && !pushed;
                 var previous = roller.Position;
-                app.Step(1, pushing ? Vector2.Right : Vector2.Zero, held: pushing ? ["attack"] : [], pressed: tick == 1 ? ["attack"] : []);
+                app.StepLogicalUpdates(1, pushing ? Vector2.Right : Vector2.Zero, held: pushing ? ["attack"] : [], pressed: tick == 1 ? ["attack"] : []);
                 // feed the interaction pass the same approach, after Link and his bracelet parent update.
                 native.Word(0xd00c, (int)((pushing ? previous.X - 11 : s.Link.Position.X) * 256));
                 native.Word(0xd00a, (int)(s.Link.Position.Y * 256));
                 native.SetNativeByte(s.Memory.FieldAddress("wLinkAngle"), pushing ? (byte)8 : (byte)255);
                 native.SetNativeByte(s.Memory.FieldAddress("wBraceletGrabbingNothing"), s.Memory.ReadField("wBraceletGrabbingNothing"));
                 native.AdvanceInteractions(s.FrameCounter);
+                if (tick == 0)
+                    FailIf(!Enumerable.Range(0,8).Any(slot => s.Memory.ReadWramByte(headers + slot * 2) == header) ||
+                        !Enumerable.Range(0,8).Any(slot => native.ReadNativeByte(headers + slot * 2) == header),
+                        "The real roller state-zero dispatch must admit its native graphics header.");
                 FailIf(roller.State != native[at + 4] || roller.PushWait != native[at + 6] || roller.ReturnWait != native[at + 7] ||
                     roller.Position.X != native.Word(at + 12) / 256f,
                     $"Roller tick {tick}: state {roller.State}/{native[at + 4]}, waits {roller.PushWait},{roller.ReturnWait}/{native[at + 6]},{native[at + 7]}, x {roller.Position.X}/{native.Word(at + 12) / 256f}, Link {s.Link.Position}, grab {s.Memory.ReadField("wBraceletGrabbingNothing"):x2}.");
@@ -51,7 +59,7 @@ public sealed partial class ValidationRoot
             foreach (var room in new[] { 0x20, 0x37 })
             {
                 s.DebugTravel(4, room);
-                app.Step(1, Vector2.Zero);
+                app.StepLogicalUpdates(1, Vector2.Zero);
                 FailIf(s.Entities.Entities<DungeonRollerRoomEntity>().Count != 2, $"$4:{room:x2} must construct its two source rollers.");
             }
         }

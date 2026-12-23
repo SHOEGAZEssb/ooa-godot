@@ -29,7 +29,7 @@ public sealed partial class ValidationRoot
                 session.Transitions.ApplyWarp(player,
                     new Warp(rooms.ActiveGroup, rooms.CurrentRoom.Id, -1, 0, WarpSourceTransition.Instant,
                         4, target, 0x55, 0, WarpDestinationTransition.Basic));
-                app.Step(2, Vector2.Zero, batched: batched);
+                app.StepHostUpdates(2, Vector2.Zero, batched: batched);
                 FailIf(rooms.ActiveGroup != 4 || rooms.CurrentRoom.Id != target ||
                     !session.Transitions.RoomLoadColumnRevealActive || session.ObjectPassSuspended,
                     $"{game}: loadingRoom must finish installing the Keese room before its first object pass.");
@@ -40,12 +40,12 @@ public sealed partial class ValidationRoot
                 memory.SetWramByte(cursor, nextSlot);
                 memory.SetWramByte(replacement, unusedResidentHeader);
 
-                app.Step(1, Vector2.Zero, batched: batched);
+                app.StepHostUpdates(1, Vector2.Zero, batched: batched);
                 byte playtime = rooms.SaveData.ReadField("wPlaytimeCounter");
                 Vector2 position = player.PrecisePosition;
                 FailIf(!session.ObjectPassSuspended || memory.ReadWramByte(replacement) != header,
                     $"{game}: the first cold Keese must replace the unused resident header and yield during the reveal.");
-                app.Step(1, Vector2.Zero, batched: batched);
+                app.StepHostUpdates(1, Vector2.Zero, batched: batched);
                 FailIf(session.ObjectPassSuspended || rooms.SaveData.ReadField("wPlaytimeCounter") != playtime ||
                     player.PrecisePosition != position ||
                     !session.Entities.Entities<KeeseCharacter>().Any(bat => bat.Visible),

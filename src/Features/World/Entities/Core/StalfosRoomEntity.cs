@@ -2,7 +2,7 @@
 namespace Oracles;
 
 internal sealed class StalfosRoomEntity
-    : CombatEnemyRoomEntityAdapter<StalfosCharacter>, IFixedRoomEntity, IScreenTransitionPreloadRoomEntity, INativeObjectGraphicsInitialization,
+    : CombatEnemyRoomEntityAdapter<StalfosCharacter>, IFixedRoomEntity, IScreenTransitionPreloadRoomEntity,
         IPostObjectMeleeCollisionRoomEntity, ILinkSwordStateAwareRoomEntity
 {
     private readonly Func<bool> _canSpawnPart;
@@ -44,8 +44,6 @@ internal sealed class StalfosRoomEntity
                 soundRequested), collisionZ: () => stalfos.ZFixed >> 8)
     { _canSpawnPart = canSpawnPart ?? (static () => true); }
 
-    public byte? PendingGraphicsHeader => Entity.InitializationPending
-        ? EnemyDefinitionDatabase.For(Entity.Record.AssetRoot).GraphicsHeader(EnemyId.Stalfos) : null;
 
     public ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)
     {

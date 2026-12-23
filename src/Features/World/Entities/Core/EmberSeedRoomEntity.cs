@@ -3,9 +3,12 @@ namespace Oracles;
 
 internal sealed class EmberSeedRoomEntity(EmberSeedEffect seed)
     : RoomEntityAdapter<EmberSeedEffect>(seed, seed.SetTransitionDrawOffset, NativeObjectPool.None),
-        IFixedRoomEntity, ISeedProjectileRoomEntity, IRoomEntityLifetime
+        IFixedRoomEntity, ISeedProjectileRoomEntity, IRoomEntityLifetime, INativeObjectGraphicsInitialization
 {
     public bool Finished => Entity.Finished;
+    public bool GraphicsOnlyOnRoomArrival => false;
+    public byte? PendingGraphicsHeader => Entity.State == EmberState.Initializing
+        ? ItemGraphicsHeaders.For(AssetRoot).Get(Entity.SeedItem) : null;
     public bool CollisionEnabled => Entity.CollisionEnabled;
     public int CollisionZ => Entity.CollisionZ;
     public int SeedItem => Entity.SeedItem;

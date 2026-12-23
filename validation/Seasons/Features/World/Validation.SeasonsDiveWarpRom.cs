@@ -105,6 +105,7 @@ public sealed partial class ValidationRoot
             FailIf(s.Rooms.ActiveGroup != 7 || !s.Link.World.SideScrolling ||
                 s.Link.Position != new Vector2(rom[0xd00d], rom[0xd00b]),
                 $"{source} underwater arrival {s.Rooms.ActiveGroup}:{s.RoomId:x2} {s.Link.Position}, ROM {rom[0xd00d]},{rom[0xd00b]}.");
+            StageResidentGraphicsForBoundedReference(s.Entities, rom.SetNativeByte, source);
             rom.ClearSounds();
             s.Sound.ClearPlayRequestAudit();
             app.Step(60, Vector2.Down, batched: batched, afterUpdate: () =>

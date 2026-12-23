@@ -959,7 +959,7 @@ public sealed partial class RoomEntityManager : IDisposable
 			AdoptRetainedEntity(entity);
 		}
 		ClearEntities(_outgoingEntities);
-		ObjectGraphics.RefreshRoomOwners(_activeEntities);
+		ObjectGraphics.RefreshRoomOwners(_activeEntities, scanDeclared: true);
 		CompanionRuntimeState.ClearMarkedForRoomDeletion(_runtimeState);
 		foreach (IRoomEntity entity in _activeEntities)
 			entity.SetTransitionDrawOffset(Vector2.Zero);
@@ -1196,6 +1196,10 @@ public sealed partial class RoomEntityManager : IDisposable
 				{
 					continue;
 				}
+				// itemLoadAttributesAndGraphics can yield on the live ITEM visit.
+				if (entity is INativeObjectGraphicsInitialization graphics &&
+					graphics.PendingGraphicsHeader is { } header && ObjectGraphics.RequireForRoomObject(entity, header))
+					yield return header;
 				fixedItem.UpdateFrame(frame, _pendingSpawns);
 				_updatedEntitiesThisFrame.Add(entity);
 				if (entity.PresentationNode is EmberSeedEffect { GaleMenuRequested: true })
@@ -2426,11 +2430,6 @@ public sealed partial class RoomEntityManager : IDisposable
 		{
 			InitializeCompanionRoomEntity(entity);
 		}
-		// the placed object stream allocates before native state zero creates
-		// $ce:$80 children. Retain each child allocation after that stream.
-		foreach (var scrub in _activeEntities.OfType<BusinessScrubRoomEntity>().ToArray())
-			if (scrub is not INativeInteractionRoomEntity { NativeInitializationPending: true })
-				scrub.AllocateBushSlot(this);
 		// initializeRoom returns to checkPlayRoomMusic before object state zero.
 		// Native cutscene callers retain their explicit music handoff.
 		if (notifyEntry) RoomInitialized?.Invoke(group, room);
@@ -2842,6 +2841,9 @@ public sealed partial class RoomEntityManager : IDisposable
 			if (spawn is AllocatedPartUpdateSpawn birth)
 			{
 				if (frame is null) throw new InvalidOperationException($"{birth.Entity.GetType().Name}: allocated PART birth requires an active object update.");
+				// native state-zero graphics load belongs to the physical PART walk,
+				// not the parent spawning it before that walk.
+				if (birth.Entity is INativeObjectGraphicsInitialization) continue;
 				if (birth.Entity is IFixedRoomEntity fixedPart)
 					fixedPart.UpdateFrame(frame.Value, _pendingSpawns);
 				_updatedEntitiesThisFrame.Add(birth.Entity);
@@ -2923,7 +2925,9 @@ public sealed partial class RoomEntityManager : IDisposable
 			}
 			IRoomEntity? entity = TryCreateQueuedEntity(spawn);
 			if (entity is null) continue;
+			// let graphics-owning PART births reach their physical dispatch slot.
 			if (spawn.UpdateThisFrame && entity is not ItemDropRoomEntity && EntityPhase(entity) != 0 &&
+				!(entity.NativePool == NativeObjectPool.Part && entity is INativeObjectGraphicsInitialization) &&
 				frame.HasValue && entity is IFixedRoomEntity fixedEntity)
 			{
 				SynchronizeEnemyFrameCounter(entity, frame.Value.Counter);

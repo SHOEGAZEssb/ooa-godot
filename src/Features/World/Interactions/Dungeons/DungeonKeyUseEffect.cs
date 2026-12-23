@@ -31,6 +31,7 @@ internal partial class DungeonKeyUseEffect : FixedEffectNode2D
         TreasureObjectVisualRecord visual,
         System.Action playSound)
     {
+        AssetRoot = visual.AssetRoot;
         _playSound = playSound;
         Visible = false;
         Position = position;

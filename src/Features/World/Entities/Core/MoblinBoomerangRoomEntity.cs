@@ -5,8 +5,11 @@ internal sealed class MoblinBoomerangRoomEntity(MoblinBoomerangProjectile boomer
     : RoomEntityAdapter<MoblinBoomerangProjectile>(
         boomerang, boomerang.SetTransitionDrawOffset, NativeObjectPool.Part),
         IFixedRoomEntity, ISwordHittableRoomEntity, IRoomEntityLifetime,
-        IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
+        IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, INativeObjectGraphicsInitialization
 {
+    public bool GraphicsOnlyOnRoomArrival => false;
+    public byte? PendingGraphicsHeader => Entity.InitializationPending
+        ? PartGraphicsHeaders.For(AssetRoot).Get(PartId.MoblinBoomerang) : null;
     public bool Finished => Entity.Finished;
     public bool UpdatesDuringDialogue => Entity.InitializationPending;
     public bool UpdatesDuringRoomEntityFreeze => Entity.InitializationPending;

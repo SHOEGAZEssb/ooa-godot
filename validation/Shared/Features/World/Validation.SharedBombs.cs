@@ -61,6 +61,12 @@ public sealed partial class ValidationRoot
                 native[0xcf00 + y * 16 + x] = rooms.CurrentRoom.GetMetatile(point);
                 native[0xce00 + y * 16 + x] = (byte)rooms.CurrentRoom.GetTerrainInfo(point).Collision;
             }
+            entities.ObjectGraphics.ClearResidentHeaders();
+            var memory = session.Rooms.RuntimeState;
+            int graphics = memory.FieldAddress("wLoadedObjectGfx");
+            byte header = ItemGraphicsHeaders.For(rooms.AssetRoot).Get(ItemId.Bomb);
+            FailIf(header != (rooms.SaveData.Game == OracleGame.Ages ? 0x78 : 0x5c),
+                "Imported itemData must identify the native Bomb header in each game.");
             var audit = root._sound.AttachPlayRequestAudit();
             string button = primary ? "attack" : "item";
             int updates = 0;
@@ -101,10 +107,13 @@ public sealed partial class ValidationRoot
             }
             void Step(int count, bool press = false)
             {
-                app.Step(count,Vector2.Zero,held:press ? [button] : [],pressed:press ? [button] : [],batched:batched,
+                app.StepLogicalUpdates(count,Vector2.Zero,held:press ? [button] : [],pressed:press ? [button] : [],batched:batched,
                     afterUpdate:() => { native.Update(press,press,primary); updates++; Compare(); });
             }
-            Step(1,true); Step(19);
+            Step(1,true);
+            FailIf(!Enumerable.Range(0,8).Any(slot => memory.ReadWramByte(graphics + slot * 2) == header),
+                "Actual Bomb state-zero dispatch must admit its native item graphics.");
+            Step(19);
             FailIf(controller.State != BombParentState.Holding,"Both file-entry worlds must reach the common native Bomb holding state.");
             root._scene.Dialogue.ShowMessage("Bomb fuse pause.",player.Position.Y); native[0xcba0] = 1;
             Step(5);
@@ -124,15 +133,15 @@ public sealed partial class ValidationRoot
         for (int attempt = 0; attempt < 2; attempt++)
         {
             player.WarpTo(origin!.Value);
-            app.Step(1, Vector2.Zero, held: ["attack"], pressed: ["attack"], batched: batched);
-            app.Step(19, Vector2.Zero, batched: batched);
+            app.StepLogicalUpdates(1, Vector2.Zero, held: ["attack"], pressed: ["attack"], batched: batched);
+            app.StepLogicalUpdates(19, Vector2.Zero, batched: batched);
             FailIf(controller.State != BombParentState.Holding || !player.IsCarryingObject,
                 $"{rooms.SaveData.Game}: completed Bomb input must remain reusable before a room reset.");
             BombEffect held = controller.Bomb!;
             player.WarpTo(origin.Value);
             FailIf(controller.Active || player.IsCarryingObject || !held.Finished,
                 $"{rooms.SaveData.Game}: the shared room-reset path must cancel the held Bomb and release its parent.");
-            app.Step(20, Vector2.Zero, batched: batched);
+            app.StepLogicalUpdates(20, Vector2.Zero, batched: batched);
             FailIf(entities.Entities<BombEffect>().Any() || inventory.Bombs != (attempt == 0 ? 0x09 : 0x08),
                 $"{rooms.SaveData.Game}: cancelled Bombs must retire without leaking slots or consuming extra ammo.");
         }

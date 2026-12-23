@@ -20,12 +20,12 @@ public sealed partial class ValidationRoot
             player.Face(Vector2I.Right);
             var app = new ApplicationValidationFixture(root);
             for (int i = 0; i < 8 && !session.Transitions.IsTransitioning; i++)
-                app.Step(1, Vector2.Right, batched: batched);
+                app.StepHostUpdates(1, Vector2.Right, batched: batched);
             FailIf(!session.Transitions.RoomPackTransitionActive ||
                 session.Transitions.NativeSelectedRoomId != destination,
                 "The $0:c4 east edge must select the $0:c5 room-pack fade.");
             for (int i = 0; i < 40 && session.Room.Id != destination; i++)
-                app.Step(1, Vector2.Right, batched: batched);
+                app.StepHostUpdates(1, Vector2.Right, batched: batched);
             FailIf(session.Room.Id != destination || memory.ReadField("wRoomStateModifier") != spring,
                 "The fixture must reach the spring $0:c5 destination before its first object pass.");
 
@@ -39,11 +39,11 @@ public sealed partial class ValidationRoot
             int suspended = 0;
             for (int pass = 0; pass < frozenMainPasses; pass++)
             {
-                app.Step(1, Vector2.Right, batched: batched);
+                app.StepHostUpdates(1, Vector2.Right, batched: batched);
                 for (int vblank = 0; vblank <= expectedTransfers && root._gameplaySession!.ObjectPassSuspended; vblank++)
                 {
                     suspended++;
-                    app.Step(1, Vector2.Right, batched: batched);
+                    app.StepHostUpdates(1, Vector2.Right, batched: batched);
                 }
                 FailIf(root._gameplaySession!.ObjectPassSuspended || player.PrecisePosition != arrival,
                     $"The room-pack fade must resume its object pass without moving Link (pass {pass + 1}).");
@@ -51,7 +51,7 @@ public sealed partial class ValidationRoot
             FailIf(suspended != expectedTransfers || memory.ReadWramByte(graphicsSlots) != 0x35 ||
                 memory.ReadWramByte(graphicsSlots + 4) != 0x55,
                 $"Expected cold farmer and banner uploads and a warm boy header; observed {suspended} transfers.");
-            app.Step(1, Vector2.Right, batched: batched);
+            app.StepHostUpdates(1, Vector2.Right, batched: batched);
             FailIf(session.Transitions.IsTransitioning || player.PrecisePosition != arrival + Vector2.Right,
                 "Held Right must move Link on the first update after the palette clears.");
         });
@@ -73,12 +73,12 @@ public sealed partial class ValidationRoot
             player.Face(Vector2I.Down);
             var app = new ApplicationValidationFixture(root);
             for (int i = 0; i < 8 && !session.Transitions.IsTransitioning; i++)
-                app.Step(1, Vector2.Down, batched: batched);
+                app.StepHostUpdates(1, Vector2.Down, batched: batched);
             FailIf(!session.Transitions.RoomPackTransitionActive ||
                 session.Transitions.NativeSelectedRoomId != destination,
                 "The $0:b6 south edge must enter the $0:c6 spring room pack.");
             for (int i = 0; i < 40 && session.Room.Id != destination; i++)
-                app.Step(1, Vector2.Down, batched: batched);
+                app.StepHostUpdates(1, Vector2.Down, batched: batched);
             FailIf(session.Room.Id != destination || memory.ReadField("wRoomStateModifier") != spring,
                 "The fixture must reach the spring room before its first object pass.");
 
@@ -94,11 +94,11 @@ public sealed partial class ValidationRoot
             int suspended = 0;
             for (int pass = 0; pass < frozenMainPasses; pass++)
             {
-                app.Step(1, Vector2.Down, batched: batched);
+                app.StepHostUpdates(1, Vector2.Down, batched: batched);
                 for (int vblank = 0; vblank <= expectedTransfers && root._gameplaySession!.ObjectPassSuspended; vblank++)
                 {
                     suspended++;
-                    app.Step(1, Vector2.Down, batched: batched);
+                    app.StepHostUpdates(1, Vector2.Down, batched: batched);
                 }
                 FailIf(root._gameplaySession!.ObjectPassSuspended || player.PrecisePosition != arrival,
                     $"South Horon pack must stay frozen until native palette release (pass {pass + 1}).");
@@ -110,7 +110,7 @@ public sealed partial class ValidationRoot
                         $"Native graphics sequence differs: {Convert.ToHexString(actual)} / {Convert.ToHexString(after)}, {suspended} transfers.");
                 }
             }
-            app.Step(1, Vector2.Down, batched: batched);
+            app.StepHostUpdates(1, Vector2.Down, batched: batched);
             FailIf(session.Transitions.IsTransitioning || player.PrecisePosition != arrival + Vector2.Down,
                 "Held Down must move Link on the native first unfrozen update.");
         });
@@ -139,7 +139,7 @@ public sealed partial class ValidationRoot
                 session.Transitions.NativeSelectedRoomId != destination,
                 "The Horon east edge must select the autumn $0:ea room pack.");
             for (int i = 0; i < 40 && session.Room.Id != destination; i++)
-                app.Step(1, Vector2.Right, batched: batched);
+                app.StepHostUpdates(1, Vector2.Right, batched: batched);
             FailIf(session.Room.Id != destination || memory.ReadField("wRoomStateModifier") != autumn,
                 "The room pack must reach the native autumn destination before its first object pass.");
             // Published clean-US Seasons replay before and after the first object
@@ -153,11 +153,11 @@ public sealed partial class ValidationRoot
             const int expectedTransfers = 2, frozenMainPasses = 30;
             for (int pass = 0; pass < frozenMainPasses; pass++)
             {
-                app.Step(1, Vector2.Right, batched: batched);
+                app.StepHostUpdates(1, Vector2.Right, batched: batched);
                 for (int vblank = 0; vblank <= expectedTransfers && root._gameplaySession!.ObjectPassSuspended; vblank++)
                 {
                     suspended++;
-                    app.Step(1, Vector2.Right, batched: batched);
+                    app.StepHostUpdates(1, Vector2.Right, batched: batched);
                 }
                 FailIf(root._gameplaySession!.ObjectPassSuspended || player.PrecisePosition != arrival,
                     $"East Horon pack must stay frozen until native palette release (pass {pass + 1}).");
@@ -169,7 +169,7 @@ public sealed partial class ValidationRoot
                         $"Native tunnel/banner graphics differ: {Convert.ToHexString(actual)} / {Convert.ToHexString(after)}, {suspended} transfers.");
                 }
             }
-            app.Step(1, Vector2.Right, batched: batched);
+            app.StepHostUpdates(1, Vector2.Right, batched: batched);
             FailIf(session.Transitions.IsTransitioning || player.PrecisePosition != arrival + Vector2.Right,
                 "Held Right must move Link on the native first unfrozen update.");
         });

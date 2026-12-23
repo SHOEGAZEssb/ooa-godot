@@ -42,7 +42,7 @@ public sealed partial class ValidationRoot
                         FailIf(actor.State!=native[address+4]||actor.SubId!=native[address+2]||actor.Counter!=native[address+6]||
                             actor.Position!=new Vector2(native.Word(address+12)/256f,native.Word(address+10)/256f)||
                             actor.ZFixed!=unchecked((short)native.Word(address+14))||actor.CollisionEnabled!=((native[address+0x24]&128)!=0),
-                            $"Aquamentus parent${parentSlot:x2}, update{update}, slot${actor.Slot:x2}: native child birth/initialization differs.");
+                            $"Aquamentus parent${parentSlot:x2}, update{update}, slot${actor.Slot:x2}: state {actor.State}/{native[address+4]}, subid {actor.SubId}/{native[address+2]}, counter {actor.Counter}/{native[address+6]}, XY {actor.Position}/{new Vector2(native.Word(address+12)/256f,native.Word(address+10)/256f)}, Z {actor.ZFixed}/{unchecked((short)native.Word(address+14))}, collision {actor.CollisionEnabled}/{((native[address+0x24]&128)!=0)}.");
                     }
                     var rng=entities.Random.CaptureState();
                     FailIf(rng.Rng1!=native[0xff94]||rng.Rng2!=native[0xff95]||rng.Calls-seed.Calls!=native.RandomCalls||

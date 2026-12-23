@@ -3,7 +3,7 @@ namespace Oracles;
 
 // common/interactions/minecart.s: this allocation never becomes SPECIALOBJECT $0a.
 internal sealed partial class MinecartInteractionRoomEntity : DungeonInteractionVisualEntity,
-    INativeInteractionRoomEntity, IFixedRoomEntity, IRoomEntityLifetime, IRoomBlocker, IScreenTransitionPreloadRoomEntity
+    INativeInteractionRoomEntity, IFixedRoomEntity, IRoomEntityLifetime, IRoomBlocker, IScreenTransitionPreloadRoomEntity, INativeObjectGraphicsInitialization
 {
     private readonly MinecartInteractionSpawn _spawn;
     private readonly OracleRoomData _room;
@@ -22,6 +22,9 @@ internal sealed partial class MinecartInteractionRoomEntity : DungeonInteraction
         }
     }
     public bool NativeInitializationPending => !Finished && (_address == 0 || State == 0);
+    public bool GraphicsOnlyOnRoomArrival => false;
+    public byte? PendingGraphicsHeader => NativeInitializationPending
+        ? InteractionGraphicsHeaders.For(_owner.AssetRoot).Get(0x16, _spawn.SubId) : null;
     public int? NativeReconstructionSlot => _spawn.NativeReconstructionSlot;
     internal int State => Read(4);
     internal int Direction => Read(8);

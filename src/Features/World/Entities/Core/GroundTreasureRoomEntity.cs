@@ -17,6 +17,7 @@ internal sealed class GroundTreasureRoomEntity(
     public bool Finished => _retired || Entity.Finished || _address!=0 && memory.ReadWramByte(_address)==0;
     public bool NativeInitializationPending => Entity.State==PickupState.Initializing;
     // loadTreasureData.s overwrites Interaction.subid with the record's graphic before the header lookup.
+    public bool GraphicsOnlyOnRoomArrival => false;
     public byte? PendingGraphicsHeader => NativeInitializationPending
         ? InteractionGraphicsHeaders.For(OracleAssetPack.ForGame(memory.Game)).Get(InteractionId.Treasure, item.Graphic)
         : null;

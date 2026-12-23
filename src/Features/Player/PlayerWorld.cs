@@ -156,7 +156,7 @@ public abstract class PlayerWorld
         var breakables = BreakableTileDatabase.For(rooms.AssetRoot);
         _terrain = new(rooms,breakables,collision.AdjacentWallsBitset);
         Bracelet = new(scene.WorldRoot, rooms, breakables, scene.RoomView,
-            entities, combat, rooms.SaveData, sound.PlaySound, entities.AnimationTick, collision.HasFullWall);
+            entities, combat, rooms.SaveData, sound.PlaySound, entities.AnimationTick);
         if (entities.Bracelet is not null)
             throw new InvalidOperationException("Player world requires sole ownership of the Bracelet controller.");
         entities.Bracelet = Bracelet;

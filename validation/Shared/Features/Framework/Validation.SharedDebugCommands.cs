@@ -179,7 +179,7 @@ public sealed partial class ValidationRoot
         var body = CompanionRuntimeState.Read(seasons.Memory);
         int writes = root.DebugStateWrites;
         Slot(true);
-        Idle(1);
+        app.StepLogicalUpdates(1, Vector2.Zero);
         var nextBody = CompanionRuntimeState.Read(seasons.Memory);
         Vector2 nextLink = seasons.Link.PrecisePosition;
         Slot(false);
@@ -188,7 +188,7 @@ public sealed partial class ValidationRoot
             CompanionRuntimeState.Read(ride.Memory).Position != body.Position ||
             ride.Entities.EntityAdapters<MinecartCollisionRoomEntity>().Count() != 1,
             "Seasons $4:0f must reconstruct the mounted $0a body and its $1d collision item.");
-        Idle(1);
+        app.StepLogicalUpdates(1, Vector2.Zero);
         FailIf(!ride.Link.MinecartRideActive || ride.Entities.Entities<MinecartRoomEntity>().Count != 1 ||
             CompanionRuntimeState.Read(ride.Memory).Position != nextBody.Position ||
             ride.Link.PrecisePosition != nextLink || nextBody.Position == body.Position,

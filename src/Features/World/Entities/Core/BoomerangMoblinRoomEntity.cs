@@ -5,6 +5,7 @@ internal sealed class BoomerangMoblinRoomEntity
     : CombatEnemyRoomEntityAdapter<BoomerangMoblinCharacter>, IFixedRoomEntity, IScreenTransitionPreloadRoomEntity, ISeedCollisionTarget, IBurningEnemyTarget,
         IPostObjectMeleeCollisionRoomEntity
 {
+
     private readonly RoomEntityManager _owner;
     public bool MeleeReportsContact => true;
     protected override bool Stunned => Entity.StunCounter != 0;

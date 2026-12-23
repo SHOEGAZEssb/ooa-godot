@@ -39,7 +39,7 @@ public sealed partial class ValidationRoot
                 var app = new ApplicationValidationFixture(root);
                 void Step(int keys, params string[] actions)
                 {
-                    app.Step(1, Vector2.Zero, held: actions, pressed: actions, batched: batched);
+                    app.StepLogicalUpdates(1, Vector2.Zero, held: actions, pressed: actions, batched: batched);
                     native.UpdateLinkItems(session.Entities.FrameCounter, keys);
                 }
                 Step(0);
@@ -48,6 +48,9 @@ public sealed partial class ValidationRoot
                 Step(2, "item");
                 FailIf(!player.IsAttacking || native[0xd200] == 0 || room.Layout[position] != ChestDatabase.ClosedTile,
                     $"{game}: the active B sword must precede the new A press.");
+                session.Entities.ObjectGraphics.ClearResidentHeaders();
+                int headers = memory.FieldAddress("wLoadedObjectGfx");
+                for (int i = 0; i < 16; i++) native.SetNativeByte(headers + i, 0);
                 Step(1, "attack");
 
                 FailIf(native[0xcf00 + position] != ChestDatabase.OpenedTile || native[0xd041] != 0x60 ||
@@ -58,6 +61,14 @@ public sealed partial class ValidationRoot
                     memory.ReadField("wcca2") != native.ReadNativeByte(memory.FieldAddress("wcca2")) ||
                     memory.ReadField("wDisabledObjects") != native.ReadNativeByte(memory.FieldAddress("wDisabledObjects")),
                     $"{game}: A must open the chest before the active sword parent updates.");
+                native.AdvanceInteractions(session.Entities.FrameCounter);
+                byte graphic = native[0xd042];
+                byte header = InteractionGraphicsHeaders.For(rooms.AssetRoot).Get(InteractionId.Treasure, graphic);
+                FailIf(native[0xd044] != 1 || memory.ReadWramByte(0xd041) != InteractionId.Treasure ||
+                    memory.ReadWramByte(0xd042) != graphic || memory.ReadWramByte(0xd044) != 1 ||
+                    !Enumerable.Range(0, 8).Any(slot => memory.ReadWramByte(headers + slot * 2) == header) ||
+                    !Enumerable.Range(0, 8).Any(slot => native.ReadNativeByte(headers + slot * 2) == header),
+                    $"{game}: reserved chest state zero must load the same native treasure graphics header.");
             });
     }
 }

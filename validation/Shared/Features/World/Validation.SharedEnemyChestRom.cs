@@ -58,6 +58,21 @@ public sealed partial class ValidationRoot
                 native.SetNativeByte(memory.FieldAddress("wNumEnemies"),1);
                 native.SetNativeByte(address,1);native.SetNativeByte(address+1,0x12);native.SetNativeByte(address+2,2);
                 native.SetNativeByte(address+0x0b,(byte)chest.Position.Y);native.SetNativeByte(address+0x0d,(byte)chest.Position.X);
+                // refreshObjectGfx scans physical identity even for this invisible
+                // script controller, but it never loads a missing header.
+                int headers=memory.FieldAddress("wLoadedObjectGfx");
+                byte chestHeader=InteractionGraphicsHeaders.For(rooms.AssetRoot).Get(InteractionId.DungeonStuff,2);
+                entities.ObjectGraphics.ClearResidentHeaders();
+                for(int offset=0;offset<16;offset++) native.SetNativeByte(headers+offset,0);
+                native.RefreshObjectGraphics();
+                entities.ObjectGraphics.RefreshRoomOwners([chest],scanDeclared:true);
+                FailIf(Enumerable.Range(0,16).Any(offset=>memory.ReadWramByte(headers+offset)!=native.ReadNativeByte(headers+offset)),
+                    $"{game}: refresh must not load a missing invisible interaction header.");
+                native.SetNativeByte(headers+4,chestHeader);memory.SetWramByte(headers+4,chestHeader);
+                native.RefreshObjectGraphics();
+                entities.ObjectGraphics.RefreshRoomOwners([chest],scanDeclared:true);
+                FailIf(native.ReadNativeByte(headers+5)!=1 || memory.ReadWramByte(headers+5)!=1,
+                    $"{game}: refresh must re-lease a resident invisible interaction header.");
                 native.ClearSounds();sound.AttachPlayRequestAudit();sound.ClearPlayRequestAudit();
                 var app=new ApplicationValidationFixture(host);
                 int updates=0;

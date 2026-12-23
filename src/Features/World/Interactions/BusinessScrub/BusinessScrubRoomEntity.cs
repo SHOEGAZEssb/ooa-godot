@@ -8,7 +8,8 @@ namespace Oracles;
 /// </summary>
 internal class BusinessScrubRoomEntity
     : IRoomEntity, IFixedRoomEntity, ITalkTarget, IOrdinaryNpcEntity,
-        IUpdatesDuringDialogueRoomEntity
+        IUpdatesDuringDialogueRoomEntity, INativeInteractionRoomEntity, IRoomEntityLifetime,
+        IScreenTransitionPreloadRoomEntity, IUpdatesDuringRoomEntityFreeze, INativeObjectGraphicsInitialization
 {
     public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly BusinessScrubDatabase _database;
@@ -16,6 +17,17 @@ internal class BusinessScrubRoomEntity
     private Sprite2D? _bush;
     private Vector2 _transitionDrawOffset;
     private bool _linkWasNear;
+    private readonly OracleRoomData _room;
+    private readonly RoomEntityManager _owner;
+    private readonly Func<int> _shieldLevel;
+    public bool NativeInitializationPending { get; private set; } = true;
+    public bool Finished { get; private set; }
+    public bool UpdatesDuringRoomEntityFreeze => true;
+    public bool GraphicsOnlyOnRoomArrival => false;
+    public byte? PendingGraphicsHeader => NativeInitializationPending && CanInitialize
+        ? InteractionGraphicsHeaders.For(_owner.AssetRoot).Get(InteractionId.BusinessScrub, _npc.Record.SubId) : null;
+    protected virtual bool CanInitialize => true;
+
 
     public NpcCharacter Npc => _npc;
     internal BusinessScrubDatabase Data => _database;
@@ -46,6 +58,8 @@ internal class BusinessScrubRoomEntity
         {
             Name = "BusinessScrubBush",
             Texture = room.BuildMimickedMetatileTexture((byte)_database.BushTileFor(room.Group)),
+            // state0 copies the parent's position before the scroll starts moving.
+            Position = _transitionDrawOffset,
             // subid $80 stays in front as the merchant's priority changes relative to Link.
             ShowBehindParent = false
         };
@@ -53,22 +67,41 @@ internal class BusinessScrubRoomEntity
         owner.AddEntity(BushSlot = new(this));
     }
 
-    protected BusinessScrubRoomEntity(NpcCharacter npc, BusinessScrubDatabase database)
+    public BusinessScrubRoomEntity(NpcCharacter npc, BusinessScrubDatabase database,
+        OracleRoomData room, RoomEntityManager owner, Func<int> shieldLevel)
     {
         _npc = RequireBusinessScrub(npc, database);
         _database = database;
+        _room = room;
+        _owner = owner;
+        _shieldLevel = shieldLevel;
+        npc.SetScriptVisible(false);
     }
 
-    public BusinessScrubRoomEntity(
-        NpcCharacter npc,
-        BusinessScrubDatabase database,
-        OracleRoomData room,
-        long animationTick,
-        Action roomTileChanged,
-        int shieldLevel = 0) : this(npc, database) =>
-        Initialize(room, animationTick, roomTileChanged, shieldLevel);
+    private void InitializeMerchant()
+    {
+        NativeInitializationPending = false;
+        if (!CanInitialize)
+        {
+            _npc.SetActive(false);
+            Finished = true;
+            return;
+        }
+        Initialize(_room, _owner.AnimationTick(), _owner.OnRoomTileChanged, _shieldLevel());
+        _npc.SetScriptVisible(true);
+        OnMerchantInitialized();
+        AllocateBushSlot(_owner);
+    }
 
-    protected void Initialize(OracleRoomData room, long animationTick, Action roomTileChanged, int shieldLevel)
+    protected virtual void OnMerchantInitialized() { }
+
+    public ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)
+    {
+        if (NativeInitializationPending) InitializeMerchant();
+        return _npc.Visible ? ScreenTransitionPresentation.Visible : ScreenTransitionPresentation.Hidden;
+    }
+
+    private void Initialize(OracleRoomData room, long animationTick, Action roomTileChanged, int shieldLevel)
     {
         var npc = _npc;
         var database = _database;
@@ -105,6 +138,12 @@ internal class BusinessScrubRoomEntity
         RoomEntityFrame frame,
         ICollection<RoomEntitySpawn> spawns)
     {
+        if (NativeInitializationPending)
+        {
+            InitializeMerchant();
+            return;
+        }
+        if (Finished) return;
         _npc.AnimateAndUpdateDrawPriorityOneUpdate(frame.Player);
         if (Talking)
         {
@@ -128,7 +167,7 @@ internal class BusinessScrubRoomEntity
     }
 
     public NpcCharacter? FindTalkTarget(Player player) =>
-        _linkWasNear &&
+        !NativeInitializationPending && !Finished && _linkWasNear &&
         _npc.CanScriptTalkTo(
             player,
             _database.CollisionRadius,

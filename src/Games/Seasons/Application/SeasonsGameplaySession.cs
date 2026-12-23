@@ -222,7 +222,7 @@ internal partial class SeasonsGameplaySession : GameplaySceneGraph, IGameplayObj
         Opening?.AdvanceShake();
     }
     DialogueBox? IGameplayForegroundPhases.FrameDialogue => Dialogue;
-    void IGameplayForegroundPhases.ApplyPresentation(bool hudBottom) => ApplyGameplayPresentation(hudBottom);
+    void IGameplayForegroundPhases.ApplyPresentation(bool hudBottom, bool logicalVisitComplete) => ApplyGameplayPresentation(hudBottom, logicalVisitComplete);
 
     private void UpdateRoomAnimation()
     {
@@ -350,7 +350,7 @@ internal partial class SeasonsGameplaySession : GameplaySceneGraph, IGameplayObj
     }
     internal bool RoomFlag(int flag) => (Save.GetRoomFlags(0, RoomId) & flag) != 0;
     internal void OrRoomFlag(int flag) => Save.SetRoomFlag(0, RoomId, (byte)flag);
-    internal void ApplyGameplayPresentation(bool bottom)
+    private void ApplyGameplayPresentation(bool bottom, bool logicalVisitComplete)
     {
         var screen = Opening?.Screen;
         bool fullScreen = screen?.Visible == true;
@@ -359,7 +359,7 @@ internal partial class SeasonsGameplaySession : GameplaySceneGraph, IGameplayObj
         Transitions.CutsceneCameraFrozen = fullScreen;
         Transitions.SetGameplayScreenTop(top);
         if (screen is { Visible: true }) Transitions.SetCutsceneCameraOrigin(new(screen.CameraX,screen.CameraY));
-        else Transitions.UpdateCamera();
+        else if (logicalVisitComplete) Transitions.UpdateCamera();
     }
     private bool HasNeighbor(Vector2 sample) => RoomExitsEnabled &&
         Transitions.HasNeighborFor(sample);

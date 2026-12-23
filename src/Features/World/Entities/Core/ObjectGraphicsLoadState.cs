@@ -9,6 +9,7 @@ internal sealed class ObjectGraphicsLoadState(OracleRuntimeState memory)
     private int Cursor => memory.Game == OracleGame.Ages ? 0xcc06 : 0xcc05;
     private int Headers => Cursor + 2;
     private readonly Dictionary<IRoomEntity,byte> _roomOwners = new(ReferenceEqualityComparer.Instance);
+    private readonly Dictionary<IRoomEntity,byte> _declaredHeaders = new(ReferenceEqualityComparer.Instance);
 
     /// <summary>Diagnostic residency bytes in native slot order, independent of gameplay comparison.</summary>
     internal object CaptureResidency() => new
@@ -34,15 +35,23 @@ internal sealed class ObjectGraphicsLoadState(OracleRuntimeState memory)
         return queued;
     }
 
-    internal void RefreshRoomOwners(IEnumerable<IRoomEntity> liveObjects)
+    // Activation and residency are different. refreshObjectGfx scans the
+    // declared identity even for invisible controllers that never load graphics.
+    internal void DeclareRoomObject(IRoomEntity owner, byte header)
     {
-        if (_roomOwners.Count == 0) return;
+        if (header != 0) _declaredHeaders[owner] = header;
+    }
+
+    internal void RefreshRoomOwners(IEnumerable<IRoomEntity> liveObjects, bool scanDeclared = false)
+    {
+        if (_roomOwners.Count == 0 && _declaredHeaders.Count == 0) return;
         // refreshObjectGfx clears leases then marks the graphics of surviving
         // objects. Retired objects leave their bytes resident for reuse.
         var live = liveObjects.ToHashSet(ReferenceEqualityComparer.Instance);
         var retired = _roomOwners.Keys.Where(owner => !live.Contains(owner) ||
             owner is IRoomEntityLifetime { Finished: true }).ToArray();
-        if (retired.Length == 0) return;
+        foreach (var owner in _declaredHeaders.Keys.Where(owner => !live.Contains(owner) ||
+            owner is IRoomEntityLifetime { Finished: true }).ToArray()) _declaredHeaders.Remove(owner);
         var retiredHeaders = new HashSet<byte>();
         foreach (var owner in retired)
         {
@@ -55,6 +64,20 @@ internal sealed class ObjectGraphicsLoadState(OracleRuntimeState memory)
             int address = Headers + slot * 2;
             if (retiredHeaders.Contains(memory.ReadWramByte(address)))
                 memory.SetWramByte(address + 1, 0);
+        }
+        if (!scanDeclared) return;
+        foreach (var (owner, header) in _declaredHeaders)
+        {
+            if (_roomOwners.ContainsKey(owner)) continue;
+            for (int slot = 0; slot < 8; slot++)
+            {
+                int address = Headers + slot * 2;
+                if (memory.ReadWramByte(address) != header) continue;
+                // markLoadedObjectGfxUsed never inserts a missing header.
+                memory.SetWramByte(address + 1, 1);
+                _roomOwners[owner] = header;
+                break;
+            }
         }
     }
 

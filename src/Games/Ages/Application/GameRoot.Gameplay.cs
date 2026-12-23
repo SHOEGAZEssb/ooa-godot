@@ -319,7 +319,7 @@ public partial class GameRoot : IGameplayObjectPhases, IGameplayForegroundPhases
     bool IGameplayForegroundPhases.StatusBarUpdatesAllowed => !_objectPass.StatusBarUpdatesDisabled;
     DialogueBox? IGameplayForegroundPhases.FrameDialogue => _dialogue;
     bool IGameplayForegroundPhases.PresentationAllowed => !_nativeResetRequested;
-    void IGameplayForegroundPhases.ApplyPresentation(bool hudBottom) => ApplyHudPlacement(hudBottom);
+    void IGameplayForegroundPhases.ApplyPresentation(bool hudBottom, bool logicalVisitComplete) => ApplyHudPlacement(hudBottom);
 
     void IGameplayForegroundPhases.CompleteFrame()
     {

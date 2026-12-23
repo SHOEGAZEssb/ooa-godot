@@ -236,7 +236,8 @@ public sealed partial class ValidationRoot
         player.WarpTo(floor);
         int position = rooms.CurrentRoom.GetPackedPosition(floor);
         int sourceCalls = 0;
-        entities.AddEntity(new ItemPhaseValidationEntity(() => sourceCalls++));
+        var sourceProbe = new ItemPhaseValidationEntity(() => sourceCalls++);
+        entities.AddEntity(sourceProbe);
         var warp = new Warp(initialGroup,initialRoom,position,0,2,initialGroup,initialRoom,position,0,0);
         transitions.ApplyWarpWithFadeOut(player,warp);
         app.Step(31,Vector2.Zero,batched:batched);
@@ -245,6 +246,13 @@ public sealed partial class ValidationRoot
         app.Step(1,Vector2.Zero,batched:batched);
         FailIf(transitions.PhaseName != "FadeIn" || sourceCalls != 0 || player.Position != floor,
             $"{game}: terminal fade-out update 32 must load the exact anchor and omit the destination object pass.");
+        // This isolated probe tests the base fade owner without unrelated cold
+        // destination graphics. Dedicated room-arrival tests cover the original
+        // loader's VBlank yields. First prove that load retired the source.
+        FailIf(entities.EntityAdapters<IRoomEntity>().Contains(sourceProbe),
+            $"{game}: load must retire the original object stream.");
+        foreach (var actor in entities.EntityAdapters<IRoomEntity>().ToArray())
+            entities.RetireEntity(actor);
         int destinationCalls = 0;
         entities.AddEntity(new ItemPhaseValidationEntity(() => destinationCalls++));
         app.Step(32,Vector2.Zero,batched:batched);

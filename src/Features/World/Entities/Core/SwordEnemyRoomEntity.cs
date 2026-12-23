@@ -6,6 +6,7 @@ internal sealed class SwordEnemyRoomEntity : CombatEnemyRoomEntityAdapter<SwordE
     IPostObjectMeleeCollisionRoomEntity, IPostObjectLinkContactRoomEntity,
     IItemCollisionHittableRoomEntity, ISeedCollisionTarget, IBurningEnemyTarget, ISomariaBlockCollisionRoomEntity, IBoomerangCollisionRoomEntity
 {
+
     private readonly Func<bool> _freePartSlot;
     private readonly Func<byte> _random;
     private int _swordCollision=ItemCollisionType.L1Sword;

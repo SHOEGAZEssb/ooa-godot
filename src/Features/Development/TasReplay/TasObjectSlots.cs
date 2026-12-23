@@ -92,6 +92,19 @@ internal sealed record TasObjectSlots(
                 slot.owner = actor?.GetType().Name;
                 if (actor is (NativeNpcRoomEntity or EventOwnedNpcRoomEntity) && Byte(slot, 0) != 0)
                     MirrorFields(slot);
+                if (actor is DungeonRollerRoomEntity roller)
+                {
+                    slot.fields["id"] = InteractionId.Roller;
+                    slot.fields["subid"] = roller.NativeSubId;
+                    slot.fields["state"] = roller.State;
+                    slot.fields["counter1"] = roller.PushWait;
+                    slot.fields["counter2"] = roller.ReturnWait;
+                    slot.fields["angle"] = roller.NativeAngle;
+                    slot.fields["anim_counter"] = roller.NativeAnimationCounter;
+                    slot.fields["anim_parameter"] = roller.NativeAnimationParameter;
+                    slot.fields["visible"] = roller.Visible;
+                    SetPosition(slot, roller.Position);
+                }
             }),
             ["enemy"] = Pages(0, 16, 0x80, (i, slot) =>
             {

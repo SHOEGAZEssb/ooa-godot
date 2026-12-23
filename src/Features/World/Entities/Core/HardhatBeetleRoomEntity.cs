@@ -3,10 +3,8 @@ namespace Oracles;
 
 internal sealed class HardhatBeetleRoomEntity
     : CombatEnemyRoomEntityAdapter<HardhatBeetleCharacter>,
-        IFixedRoomEntity, IScreenTransitionPreloadRoomEntity, INativeObjectGraphicsInitialization
+        IFixedRoomEntity, IScreenTransitionPreloadRoomEntity
 {
-    public bool GraphicsOnlyOnRoomArrival => false;
-    public byte? PendingGraphicsHeader => PendingStandardEnemyGraphicsHeader;
     public HardhatBeetleRoomEntity(
         HardhatBeetleCharacter beetle,
         EnemyCombatSourceDescriptor combatSource,

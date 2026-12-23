@@ -181,6 +181,10 @@ public sealed partial class ValidationRoot
         ulong expectedBushHash = PixelHash(expectedBush);
         manager.LoadRoom(1, room181);
         NpcCharacter scrub = manager.Entities<NpcCharacter>().Single();
+        // The native state-zero handler loads graphics and creates the bush
+        // only on its first admitted object visit, not during room parsing.
+        _player.WarpTo(scrubPosition + Vector2.Right * database.ProximityRadius, recordSafe: false);
+        manager.AdvanceEntityFrames(frame, _player);
         Sprite2D bush = scrub.GetNode<Sprite2D>("BusinessScrubBush");
         FailIf(
             scrub.BaseRecord is not
@@ -362,7 +366,10 @@ public sealed partial class ValidationRoot
         float outgoingBushY = bush.Position.Y;
         OracleRoomData transitionRoom181 = _world.LoadRoom(1, 0x81);
         Vector2 incomingOffset = Vector2.Right * transitionRoom181.Width;
-        manager.BeginScreenTransition(1, transitionRoom181, incomingOffset);
+        manager.BeginScreenTransition(1, transitionRoom181, incomingOffset, _player);
+        // the first scrolling object visit owns the incoming scrub's
+        // graphics admission and initialization; construction is not state zero.
+        manager.DispatchScrollingObjects(_player);
         NpcCharacter incomingScrub =
             manager.Entities<NpcCharacter>().Single();
         Sprite2D incomingBush =

@@ -4,7 +4,7 @@ namespace Oracles;
 // INTERAC$c6 owns the chest signal, direct grant, $60 spin presentation and return.
 internal sealed class SeasonsHerosCaveSwordRoomEntity : NpcCharacterRoomEntityAdapter,
     INativeInteractionRoomEntity, IFixedRoomEntity, IRoomEntityLifetime,
-    IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, IAlwaysUpdateDuringScreenTransitionRoomEntity
+    IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, IAlwaysUpdateDuringScreenTransitionRoomEntity, INativeObjectGraphicsInitialization
 {
     private readonly SeasonsGameplaySession _session;
     private readonly SeasonsHerosCaveDatabase _data;
@@ -16,6 +16,9 @@ internal sealed class SeasonsHerosCaveSwordRoomEntity : NpcCharacterRoomEntityAd
     internal bool SequenceActive=>State>=2 && !Finished;
     public bool Finished=>_finished || _retired || _address!=0 && Read(0)==0;
     public bool NativeInitializationPending=>State==0;
+    public bool GraphicsOnlyOnRoomArrival => false;
+    public byte? PendingGraphicsHeader => NativeInitializationPending
+        ? InteractionGraphicsHeaders.For(AssetRoot).Get(0xc6, 0) : null;
     public bool UpdatesDuringDialogue=>State==0 || _address!=0 && (Read(0)&0x80)!=0;
     public bool UpdatesDuringRoomEntityFreeze=>UpdatesDuringDialogue;
 

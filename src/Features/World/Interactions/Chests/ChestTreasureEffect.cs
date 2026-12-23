@@ -6,7 +6,7 @@ namespace Oracles;
 /// treasure record's graphic byte and the interaction graphics/OAM tables,
 /// which are distinct from the inventory-button display tables.
 /// </summary>
-public partial class ChestTreasureEffect : Node2D
+public partial class ChestTreasureEffect : TransitionOffsetNode2D
 {
     public const int RiseFrames = 32;
 
@@ -17,12 +17,15 @@ public partial class ChestTreasureEffect : Node2D
 
     public bool Finished => _frames >= RiseFrames;
     internal int VisualGraphic { get; private set; }
+    internal Vector2 PrecisePosition => _start - Vector2.Down * (float)(_frames / 4.0);
+    internal int RemainingUpdates => RiseFrames - (int)_frames;
     internal Texture2D RewardTexture => _texture;
 
     public void Initialize(
         Vector2 position,
         TreasureObjectVisualRecord visual)
     {
+        AssetRoot = visual.AssetRoot;
         _start = position;
         Position = position;
         VisualGraphic = visual.Graphic;
@@ -57,6 +60,6 @@ public partial class ChestTreasureEffect : Node2D
 
     public override void _Draw()
     {
-        DrawTexture(_texture, _textureOffset);
+        DrawTexture(_texture, _textureOffset + TransitionDrawOffset);
     }
 }

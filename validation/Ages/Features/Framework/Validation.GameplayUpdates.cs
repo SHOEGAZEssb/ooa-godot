@@ -80,6 +80,11 @@ public sealed partial class ValidationRoot
         Action? afterUpdate = null) =>
         Application.Step(updates, movement, held, pressed, batched, afterUpdate);
 
+    private void StepHostGameplayUpdates(int updates, Vector2 movement,
+        string[]? held = null, string[]? pressed = null, bool batched = false,
+        Action? afterUpdate = null) =>
+        Application.StepHostUpdates(updates, movement, held, pressed, batched, afterUpdate);
+
     private static void AssertMovementPublication(OracleRuntimeState memory, int y, int x, string source)
     {
         for (int i = 0; i < 4; i++)

@@ -28,9 +28,7 @@ public sealed class InteractionController : IDisposable
     private bool _disposed;
     private readonly NpcInteractionRouter _npcInteractionRouter;
     private readonly Dictionary<int, ChestRecord> _debugChestOverrides = new();
-    private ChestTreasureEffect? _chestTreasure;
-    private double _chestSetupTicks;
-    private ChestRecord _pendingChest;
+    private ChestTreasureRoomEntity? _chestTreasure;
     private NpcInteractionTarget? _activeNpcTalkTarget;
     private bool _activeNpcDialoguePending;
     private GashaState _gashaState;
@@ -51,7 +49,7 @@ public sealed class InteractionController : IDisposable
 
     private bool TreasureOrTextActive => TextOrRewardPresentationActive || GroundTreasures.Active is not null;
     internal bool ChestRewardActive => _chestTreasure is not null;
-    internal ChestTreasureEffect? ChestReward => _chestTreasure;
+    internal ChestTreasureEffect? ChestReward => _chestTreasure?.Effect;
     internal GroundTreasureController GroundTreasures { get; }
 
     internal InteractionController(
@@ -151,67 +149,18 @@ public sealed class InteractionController : IDisposable
         _npcScripts?.Update(delta);
         UpdateGasha();
 
-        if (GroundTreasures.Active is not null) return;
+    }
 
-        if (_chestTreasure is null)
-            return;
-
-        // treasure.s spawnMode3 writes this on every visit, including text
-        // and deletion; state0's record-loading visit does not enter that mode.
-        if (_chestSetupTicks < 2) player.SetNativePushAnimationOverride(0x80);
-        if (!_chestTreasure.Finished)
-        {
-            // INTERAC$60 state0 loads the record on the opening update;
-            // spawnMode3 substate0 arms counter32 on the next update. Neither
-            // dispatch moves the treasure or decrements its rise counter.
-            if (_chestSetupTicks > 0)
-            {
-                double setup = Math.Min(_chestSetupTicks, delta * FixedUpdateClock.UpdatesPerSecond);
-                _chestSetupTicks -= setup;
-                delta -= setup / FixedUpdateClock.UpdatesPerSecond;
-                if (_chestSetupTicks > 0) return;
-                _chestTreasure.Visible = true;
-                _entities.RuntimeState.SetField("wDisableLinkCollisionsAndMenu",1);
-                if (delta <= 0) return;
-            }
-            _chestTreasure.Advance(delta);
-            if (!_chestTreasure.Finished)
-                return;
-
-            // treasure.s:@m3State1 gives the treasure and opens its text after
-            // the 32-frame rise, then falls through to @m3State2 without
-            // deleting the still-visible interaction.
-            TreasureObjectRecord treasureObject = new TreasureObjectRecord(
-                _pendingChest.TreasureObject,
-                _pendingChest.TreasureId,
-                _pendingChest.SubId,
-                _pendingChest.Parameter,
-                _pendingChest.TextId,
-                _pendingChest.Graphic,
-                _pendingChest.Message);
-            _inventory.GiveTreasure(treasureObject);
-            int collectionSound = _treasures.GetBehaviour(
-                treasureObject.TreasureId).Sound;
-            if (collectionSound != SoundId.MusNone)
-                _playSound(collectionSound);
-            if (!string.IsNullOrEmpty(_pendingChest.Message))
-                _dialogue.ShowGameplayMessage(
-                    _pendingChest.Message, _worldToScreen(player.Position).Y);
-            _playSound(SoundId.SndGetItem);
-            return;
-        }
-
-        // treasure.s:@m3State2 waits for wTextIsActive to clear. Keep the
-        // reward at its final raised position until the player closes the
-        // pickup textbox.
-        if (_dialogue.IsOpen)
-            return;
-
-        _worldRoot.RemoveChild(_chestTreasure);
-        _chestTreasure.QueueFree();
-        _chestTreasure = null;
-        _entities.RuntimeState.SetField("wDisabledObjects",0);
-        _entities.RuntimeState.SetField("wDisableLinkCollisionsAndMenu",0);
+    private void GrantChestTreasure(ChestRecord chest, Player player)
+    {
+        var treasure = new TreasureObjectRecord(chest.TreasureObject, chest.TreasureId,
+            chest.SubId, chest.Parameter, chest.TextId, chest.Graphic, chest.Message);
+        _inventory.GiveTreasure(treasure);
+        int collectionSound = _treasures.GetBehaviour(treasure.TreasureId).Sound;
+        if (collectionSound != SoundId.MusNone) _playSound(collectionSound);
+        if (!string.IsNullOrEmpty(chest.Message))
+            _dialogue.ShowGameplayMessage(chest.Message, _worldToScreen(player.Position).Y);
+        _playSound(SoundId.SndGetItem);
     }
 
     private void OnHeartPieceSetFilled()
@@ -429,15 +378,16 @@ public sealed class InteractionController : IDisposable
         // native NONE contents still open the tile/set ROOMFLAG_ITEM, but do
         // not create an INTERAC_TREASURE or acquire the chest input masks.
         if (chest.TreasureId == TreasureId.None) return true;
-        _pendingChest = chest;
-        _entities.RuntimeState.SetField("wDisabledObjects",0x83);
-        _entities.RuntimeState.SetField("wDisableLinkCollisionsAndMenu",0x83);
-        _chestSetupTicks = 2;
-        _chestTreasure = new ChestTreasureEffect { Visible = false, ZIndex = ObjectDrawPriority.FixedHighPriorityZIndex };
-        _chestTreasure.Initialize(
-            PointForPackedPosition(position) + new Vector2(0, -8),
+        runtime.SetField("wDisabledObjects", 0x83);
+        runtime.SetField("wDisableLinkCollisionsAndMenu", 0x83);
+        var effect = new ChestTreasureEffect { Visible = false, ZIndex = ObjectDrawPriority.FixedHighPriorityZIndex };
+        effect.Initialize(PointForPackedPosition(position) + new Vector2(0, -8),
             _treasures.GetObjectVisual(chest.Graphic));
-        _worldRoot.AddChild(_chestTreasure);
+        _entities.ClearInteractionPage(0);
+        _chestTreasure = new(effect, chest, runtime, _textActive, GrantChestTreasure,
+            reward => { if (ReferenceEquals(_chestTreasure, reward)) _chestTreasure = null; });
+        _entities.InteractionSlots.Bind(_chestTreasure, 0);
+        _entities.AddEntity(_chestTreasure);
         return true;
     }
 
@@ -650,7 +600,8 @@ public sealed class InteractionController : IDisposable
         // or cancellation writes against state retained by a replacement session.
         _activeNpcTalkTarget = null; _activeNpcDialoguePending = false;
         ResetGashaInteraction();
-        if (GodotObject.IsInstanceValid(_chestTreasure)) _chestTreasure!.Free();
+        if (_chestTreasure is not null && ReferenceEquals(_entities.InteractionSlots.At(0), _chestTreasure))
+            _entities.ClearInteractionPage(0);
         _chestTreasure = null;
     }
 }

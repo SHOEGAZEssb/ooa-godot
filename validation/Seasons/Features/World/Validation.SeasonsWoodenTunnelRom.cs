@@ -111,6 +111,8 @@ public sealed partial class ValidationRoot
                     s.Room.SetPositionTileAndCollision(s.Link.Position, floor, 0, 0);
                     s.Room.SetPositionTileAndCollision(center, bush, solid, 0);
                     s.Room.SetUnderlyingMetatile(center, floor);
+                    // both fixtures begin with the preceding Link wall-probe phase completed.
+                    PublishWallProbesForValidation(s.Link);
                     var rom = new BraceletRom(s.Room, s.Link.Position, ObjectDirection.Up, s.Inventory.ActiveRing, game: OracleGame.Seasons);
                     rom.LoadSave(s.Save);
                     rom.ParseObjectAddress(NativeObjectStreamDatabase.For(s.Rooms.AssetRoot).Root(group, lower));

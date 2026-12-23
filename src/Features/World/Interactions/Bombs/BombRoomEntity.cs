@@ -5,9 +5,12 @@ internal sealed class BombRoomEntity(BombEffect bomb)
     : RoomEntityAdapter<BombEffect>(
         bomb, bomb.SetTransitionDrawOffset, NativeObjectPool.None),
         IFixedRoomEntity, IBombExplosionRoomEntity, IRoomEntityLifetime, IHeldObjectPositionRoomEntity,
-        IScrollPersistentRoomEntity
+        IScrollPersistentRoomEntity, INativeObjectGraphicsInitialization
 {
     internal BombEffect Bomb => Entity;
+    public bool GraphicsOnlyOnRoomArrival => false;
+    public byte? PendingGraphicsHeader => Entity.SetupPending
+        ? ItemGraphicsHeaders.For(AssetRoot).Get(ItemId.Bomb) : null;
     public bool PersistsAcrossScroll => Entity.State == BombState.Held;
     public void EnterRoom(OracleRoomData room) => Entity.SetRoom(room.Group, room);
     public bool Finished => Entity.Finished;

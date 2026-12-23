@@ -4,13 +4,11 @@ namespace Oracles;
 internal sealed class ZolRoomEntity
     : CombatEnemyRoomEntityAdapter<ZolCharacter>, IFixedRoomEntity,
         IScreenTransitionPreloadRoomEntity, IPostObjectMeleeCollisionRoomEntity, ISomariaBlockCollisionRoomEntity,
-        IBoomerangCollisionRoomEntity, INativeObjectGraphicsInitialization
+        IBoomerangCollisionRoomEntity
 {
     protected override bool Stunned => Entity.StunCounter != 0;
     protected override bool BoomerangHitPending => Entity.DamageHitPending || base.BoomerangHitPending;
     public bool MeleeReportsContact => true;
-    public byte? PendingGraphicsHeader => Entity.InitializationPending
-        ? EnemyDefinitionDatabase.For(Entity.Record.AssetRoot).GraphicsHeader(EnemyId.Zol) : null;
 
     public ZolRoomEntity(
         ZolCharacter zol,

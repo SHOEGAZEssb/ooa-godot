@@ -7,6 +7,7 @@ internal sealed class GiantBladeTrapRoomEntity : CombatEnemyRoomEntityAdapter<Gi
     IPostObjectItemCollisionRoomEntity, IExpertPunchHittableRoomEntity, ISomariaBlockCollisionRoomEntity,
     IBoomerangCollisionRoomEntity
 {
+
     private readonly Action<int> _sound;
     internal GiantBladeTrapRoomEntity(GiantBladeTrapCharacter enemy,
         EnemyCombatSourceDescriptor source, Action<int> sound)

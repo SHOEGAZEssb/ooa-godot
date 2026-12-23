@@ -2640,9 +2640,8 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                 npc,
                 Resources.BusinessScrub,
                 room,
-                _animationTick(),
-                owner.OnRoomTileChanged,
-                _inventory?.ShieldLevel ?? 0);
+                owner,
+                () => _inventory?.ShieldLevel ?? 0);
         }
         if (Resources.Room20e.Matches(record))
         {

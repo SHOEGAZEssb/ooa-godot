@@ -182,14 +182,7 @@ public sealed class RoomCollision
             || facing == Vector2I.Right && movementInput.X > 0.0f
             || facing == Vector2I.Down && movementInput.Y > 0.0f
             || facing == Vector2I.Left && movementInput.X < 0.0f;
-        if (!pressingTowardWall)
-            return false;
-
-        int requiredWalls = facing == Vector2I.Up ? 0xc0
-            : facing == Vector2I.Right ? 0x03
-            : facing == Vector2I.Down ? 0x30
-            : 0x0c;
-        return (walls & requiredWalls) == requiredWalls;
+        return pressingTowardWall && HasFullWall(walls, facing);
     }
 
     /// <summary>
@@ -197,16 +190,14 @@ public sealed class RoomCollision
     /// w1Link.adjacentWallsBitset test. The Bracelet requires both endpoint
     /// bits on the faced edge before it derives the metatile probe position.
     /// </summary>
-    internal bool HasFullWall(Vector2 playerPosition, Vector2I facing)
+    internal static bool HasFullWall(int walls, Vector2I facing)
     {
         int requiredWalls = facing == Vector2I.Up ? 0xc0
             : facing == Vector2I.Right ? 0x03
             : facing == Vector2I.Down ? 0x30
             : facing == Vector2I.Left ? 0x0c
             : 0;
-        return requiredWalls != 0 &&
-            (CalculateAdjacentWallsBitset(playerPosition) & requiredWalls) ==
-                requiredWalls;
+        return requiredWalls != 0 && (walls & requiredWalls) == requiredWalls;
     }
 
     internal int AdjacentWallsBitset(Vector2 playerPosition) =>

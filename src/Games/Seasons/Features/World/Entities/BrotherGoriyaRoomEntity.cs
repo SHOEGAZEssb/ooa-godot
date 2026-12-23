@@ -3,6 +3,7 @@ namespace Oracles;
 internal sealed class BrotherGoriyaRoomEntity : CombatEnemyRoomEntityAdapter<BrotherGoriyaCharacter>,IFixedRoomEntity,
     INativeEnemySlotRoomEntity,IScreenTransitionPreloadRoomEntity,IPostObjectMeleeCollisionRoomEntity,ILinkSwordStateAwareRoomEntity
 {
+
     internal BrotherGoriyaRoomEntity(BrotherGoriyaCharacter actor,EnemyCombatSourceDescriptor source,Action<int> sound)
         :base(actor,actor.SetTransitionDrawOffset,EnemyCombatDescriptor.WithContactDamage(source,actor,actor.Record.DamageQuarters,
             actor.TakeSwordHit,actor.TakeBurnHit,actor.ApplySwordKnockback,sound,deathPuffAllowed:()=>false,

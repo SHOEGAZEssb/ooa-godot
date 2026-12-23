@@ -354,14 +354,21 @@ public partial class Player
 			? _parentItemUsage.Item(_inventory.EquippedA) : default;
 		ParentItemUsage secondaryUsage = _inventory.EquippedB is > 0 and < 0x20
 			? _parentItemUsage.Item(_inventory.EquippedB) : default;
+		// itemUsageParameterTable selects held versus edge for ParentItem2.
+		// In particular, Bracelet must retry admission after a held button
+		// crosses a room transition or a previous allocation was blocked.
+		bool primaryRequested = primaryUsage.Selector == 3 && !primaryUsage.JustPressed
+		    ? primaryPressed : Input.IsActionJustPressed("attack");
+		bool secondaryRequested = secondaryUsage.Selector == 3 && !secondaryUsage.JustPressed
+		    ? secondaryPressed : Input.IsActionJustPressed("item");
 		bool secondaryReplacesPrimary = !primaryItemInputSuppressed &&
 			!SecondaryItemAllocationSuppressed &&
-			Input.IsActionJustPressed("attack") && Input.IsActionJustPressed("item") &&
+			primaryRequested && secondaryRequested &&
 			primaryUsage.Selector == 3 && secondaryUsage.Selector == 3 &&
 			secondaryUsage.Enabled >= primaryUsage.Enabled;
 		if (_activeTransformation == 0 &&
 			!secondaryReplacesPrimary &&
-			Input.IsActionJustPressed("attack") && !_world.SwordDisabled && _world.AdmitEquippedItem(this, _inventory.EquippedA))
+			primaryRequested && !_world.SwordDisabled && _world.AdmitEquippedItem(this, _inventory.EquippedA))
 		{
 			if (!IsUsingItem || IsUsingSomaria)
 			{
@@ -425,9 +432,9 @@ public partial class Player
 			}
 		}
 		if (_activeTransformation == 0 && !SecondaryItemAllocationSuppressed &&
-			Input.IsActionJustPressed("item") && !_world.SwordDisabled && _world.AdmitEquippedItem(this, _inventory.EquippedB))
+			secondaryRequested && !_world.SwordDisabled && _world.AdmitEquippedItem(this, _inventory.EquippedB))
 		{
-			if (!_minecartRideControlled && !_raftRideControlled &&
+			if (Input.IsActionJustPressed("item") && !_minecartRideControlled && !_raftRideControlled &&
 				!IsUsingItem &&
 				_world.TrySecondaryInteract(this))
 			{

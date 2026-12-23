@@ -428,13 +428,13 @@ public sealed partial class ValidationRoot
             OracleGraphicsCache.PixelHash(rupeeReward.RewardTexture.GetImage()),
             "Room 4:08's small-key reward still rendered as the rupee graphic $2b.");
         rupeeReward.Free();
-        _interactions.Update(33.0 / 60.0, _player);
+        StepGameplayUpdates(33, Vector2.Zero);
         FailIf(
             _inventory.GetDungeonSmallKeys(dungeon) != keysBefore ||
             _sound.PlayRequestsFor(SoundId.SndGetSeed) != 0 ||
             _sound.PlayRequestsFor(SoundId.SndGetItem) != 0,
             "Room 4:08 granted its key or SND_GETITEM before the 32-frame rise ended.");
-        _interactions.Update(1.0 / 60.0, _player);
+        StepGameplayUpdates(1, Vector2.Zero);
         FailIf(
             _inventory.GetDungeonSmallKeys(dungeon) != keysBefore + 1 ||
             _sound.PlayRequestsFor(SoundId.SndGetSeed) != 1 ||
@@ -442,7 +442,7 @@ public sealed partial class ValidationRoot
             !_dialogue.IsOpen,
             "Room 4:08 did not grant its key with SND_GETSEED then SND_GETITEM after 32 frames.");
         _dialogue.Close();
-        _interactions.Update(0.0, _player);
+        StepGameplayUpdates(1, Vector2.Zero);
 
         LoadValidationRoom(4, 0x08);
         room = _currentRoom;
@@ -1364,12 +1364,12 @@ public sealed partial class ValidationRoot
             _sound.PlayRequestsFor(SoundId.SndGetItem) != 0,
             "Chest $51 did not open from below into tile $f0.");
 
-        _interactions.Update(33.0 / 60.0, _player);
+        StepGameplayUpdates(33, Vector2.Zero);
         FailIf(
             !_interactions.ChestRewardActive || _player.Rupees != rupeesBefore ||
             _sound.PlayRequestsFor(SoundId.SndGetItem) != 0,
             "The chest reward completed before its 32-frame rise.");
-        _interactions.Update(1.0 / 60.0, _player);
+        StepGameplayUpdates(1, Vector2.Zero);
         FailIf(
             !_interactions.ChestRewardActive || _player.Rupees != rupeesBefore + 30 ||
             !_dialogue.IsOpen || _dialogue.CurrentMessage != "You got\n30 Rupees!\nThat's nice." ||
@@ -1378,7 +1378,7 @@ public sealed partial class ValidationRoot
 
         _dialogue.Close();
         FailIf(!_interactions.ChestRewardActive, "The chest reward disappeared before its textbox closed.");
-        _interactions.Update(0.0, _player);
+        StepGameplayUpdates(1, Vector2.Zero);
         FailIf(_interactions.ChestRewardActive, "The chest reward remained after its textbox closed.");
 
         _currentRoom = _rooms.GetRoom(0, 0x49);
@@ -1417,7 +1417,7 @@ public sealed partial class ValidationRoot
                 missingOpenSounds + 1,
             "getChestData's missing-row `$2800 default did not open as " +
             "TREASURE_OBJECT_RUPEES_00 with source graphic `$28.");
-        _interactions.Update(34.0 / 60.0, _player);
+        StepGameplayUpdates(34, Vector2.Zero);
         FailIf(
             _player.Rupees != missingRupeesBefore + 1 ||
             !_dialogue.IsOpen ||
@@ -1425,7 +1425,7 @@ public sealed partial class ValidationRoot
             "The missing chest row did not grant `$28:$00's one Rupee " +
             "and TX_0001 message.");
         _dialogue.Close();
-        _interactions.Update(0.0, _player);
+        StepGameplayUpdates(1, Vector2.Zero);
         _random.RestoreState(randomBeforeMissingChest);
 
         GD.Print("Validated 0:49/$51 red chest palette, direction, 32-frame reward rise, " +
@@ -1476,7 +1476,7 @@ public sealed partial class ValidationRoot
             _currentRoom.GetMetatile(debugBraceletChest) != 0xf0,
             "The debug 4:ce/$67 Power Bracelet chest did not open from below.");
 
-        _interactions.Update(34.0 / 60.0, _player);
+        StepGameplayUpdates(34, Vector2.Zero);
         FailIf(
             !_inventory.HasTreasure(TreasureId.Bracelet) ||
             _inventory.BraceletLevel != 1 ||
@@ -1487,7 +1487,7 @@ public sealed partial class ValidationRoot
                 "and press \\item(0x00)\nto lift heavy\nobjects!"),
             "TREASURE_OBJECT_BRACELET_00 did not set obtained flags, wBraceletLevel, wInventoryB, and TX_0026.");
         _dialogue.Close();
-        _interactions.Update(0.0, _player);
+        StepGameplayUpdates(1, Vector2.Zero);
 
         // linkInteractWithAButtonSensitiveObjects/interactWithTileBeforeLink
         // run before checkUseItems. Exercise Player's actual A input path so
@@ -1514,9 +1514,9 @@ public sealed partial class ValidationRoot
             _bracelet.State != BraceletState.Idle,
             "The 4:ce/$67 chest did not retain A-button priority over an " +
             "equipped ITEM_BRACELET parent.");
-        _interactions.Update(34.0 / 60.0, _player);
+        StepGameplayUpdates(34, Vector2.Zero);
         _dialogue.Close();
-        _interactions.Update(0.0, _player);
+        StepGameplayUpdates(1, Vector2.Zero);
         _inventory.EquipB(TreasureId.Bracelet);
 
         // exercise a canonical dungeon pot instead of installing `$10 into a
@@ -1589,6 +1589,7 @@ public sealed partial class ValidationRoot
             "The 4:ce/$02 unbreakable Bracelet wall was not tile $b0.");
         _player.WarpTo(fixedWallCenter + Vector2.Down * 10);
         _player.Face(Vector2I.Up);
+        PublishWallProbesForValidation(_player);
         FailIf(
             !_playerWorld.TryUseBracelet(_player, primaryButton: false) ||
             _bracelet.State != BraceletState.GrabbingWall,
@@ -1654,6 +1655,7 @@ public sealed partial class ValidationRoot
         // collision endpoint sits ten pixels below this metatile center.
         _player.WarpTo(new Vector2(liftPoint.X, liftPoint.Y + 10));
         _player.Face(Vector2I.Up);
+        PublishWallProbesForValidation(_player);
         _sound.ClearPlayRequestAudit();
         FailIf(
             !_playerWorld.TryUseBracelet(_player, primaryButton: false) ||
@@ -1815,7 +1817,7 @@ public sealed partial class ValidationRoot
             _currentRoom.GetMetatile(chestPoint) != 0xf0,
             "The 5:a6/$37 Power Glove chest did not open from below.");
 
-        _interactions.Update(34.0 / 60.0, _player);
+        StepGameplayUpdates(34, Vector2.Zero);
         FailIf(
             !_inventory.HasTreasure(TreasureId.Bracelet) ||
             _inventory.BraceletLevel != 2 ||
@@ -1824,7 +1826,7 @@ public sealed partial class ValidationRoot
             _dialogue.CurrentMessage != "You got the\nPower Glove!\nYou can now lift\nheavy objects.",
             "TREASURE_OBJECT_BRACELET_02 did not set obtained flags, wBraceletLevel, wInventoryB, and TX_002f.");
         _dialogue.Close();
-        _interactions.Update(0.0, _player);
+        StepGameplayUpdates(1, Vector2.Zero);
 
         GD.Print("Validated debug Power Bracelet chest TREASURE_OBJECT_BRACELET_00, " +
             "A-button chest priority, terminal unbreakable-wall strain, 11-update pull, " +

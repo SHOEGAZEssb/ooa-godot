@@ -4,11 +4,8 @@ namespace Oracles;
 internal sealed class LikeLikeRoomEntity : CombatEnemyRoomEntityAdapter<LikeLikeCharacter>,
     IFixedRoomEntity, IPostObjectLinkContactRoomEntity, IScreenTransitionPreloadRoomEntity,
     IPostObjectItemCollisionRoomEntity, IPostObjectMeleeCollisionRoomEntity, ILinkSwordStateAwareRoomEntity, ISeedCollisionTarget, IBurningEnemyTarget,
-    IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, ISomariaBlockCollisionRoomEntity, IBoomerangCollisionRoomEntity,
-    INativeObjectGraphicsInitialization
+    IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, ISomariaBlockCollisionRoomEntity, IBoomerangCollisionRoomEntity
 {
-    public bool GraphicsOnlyOnRoomArrival => false;
-    public byte? PendingGraphicsHeader => PendingStandardEnemyGraphicsHeader;
     protected override bool BoomerangHitPending => Entity.PendingHit;
     private readonly Func<bool> _freePart;
     private readonly Func<byte> _random;

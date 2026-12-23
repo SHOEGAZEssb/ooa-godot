@@ -125,8 +125,10 @@ public sealed partial class ValidationRoot
                 var arrow=entities.Spawn<EnemyArrowProjectile>(new EnemyArrowSpawn(start,angle,sub));
                 FailIf(arrow.Visible || arrow.Position!=start.Floor() || arrow.NativeState!=0,
                     $"{game}: PART$1a construction must copy high XY and defer visibility/offset to state zero.");
+                entities.ObjectGraphics.ClearResidentHeaders();
                 var native=SharedNativeEnemyReference(rooms,player,0x0c);
-                native.SetResidentObjectGraphics(3,game==OracleGame.Ages ? 0x8e : 0x73);
+                int headers = memory.FieldAddress("wLoadedObjectGfx");
+                for (int i = 0; i < 16; i++) native.SetNativeByte(headers + i, 0);
                 native[0xd0c0]=1; native[0xd0c1]=0x1a; native[0xd0c2]=(byte)sub; native[0xd0c9]=(byte)angle;
                 native.Word(0xd0ca,72*256); native.Word(0xd0cc,80*256);
                 int updates=0; bool bounced=false;
@@ -140,6 +142,10 @@ public sealed partial class ValidationRoot
                 });
                 root._scene.Dialogue.ShowMessage("Native arrow initialization hold.",player.Position.Y); native[0xcba0]=1;
                 Step(3); root._scene.Dialogue.Close(); native[0xcba0]=0;
+                byte header = PartGraphicsHeaders.For(rooms.AssetRoot).Get(PartId.EnemyArrow);
+                FailIf(!Enumerable.Range(0, 8).Any(slot => memory.ReadWramByte(headers + slot * 2) == header) ||
+                    !Enumerable.Range(0, 8).Any(slot => native.ReadNativeByte(headers + slot * 2) == header),
+                    $"{game}: dynamically allocated arrow must request its real cold partData graphics header.");
                 FailIf(arrow.Finished || !arrow.Visible,"PART$1a state zero/text hold must survive the displaced camera.");
                 Vector2 wall=arrow.Position+OracleObjectMath.StrictCardinalVector(angle)*24;
                 room.SetPositionTileAndCollision(wall,game==OracleGame.Ages?(byte)0xa0:(byte)0x04,0x0f,0);

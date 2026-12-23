@@ -41,6 +41,9 @@ public sealed partial class ValidationRoot
                 player.WarpTo(start);
                 player.Face(Vector2I.Up);
 
+                session.Entities.ObjectGraphics.ClearResidentHeaders();
+                int headers = memory.FieldAddress("wLoadedObjectGfx");
+                byte seedHeader = ItemGraphicsHeaders.For(session.Rooms.AssetRoot).Get(ItemId.EmberSeed);
                 var app = new ApplicationValidationFixture(root);
                 var rom = new BraceletRom(session.Rooms.CurrentRoom, start, ObjectDirection.Up, 0xff, game: game);
                 rom.LoadSave(session.Rooms.SaveData);
@@ -50,10 +53,13 @@ public sealed partial class ValidationRoot
                 void Step(Vector2 input, int buttons = 0, bool pressed = false)
                 {
                     string[] actions = buttons switch { 1 => ["attack"], 2 => ["item"], _ => [] };
-                    app.Step(1, input, held: actions, pressed: pressed ? actions : [], batched: batched);
+                    app.StepLogicalUpdates(1, input, held: actions, pressed: pressed ? actions : [], batched: batched);
                     int direction = input == Vector2.Up ? 0x40 : input == Vector2.Down ? 0x80
                         : input == Vector2.Right ? 0x10 : input == Vector2.Left ? 0x20 : 0;
                     rom.UpdateLinkItems(session.Entities.FrameCounter, direction | buttons);
+                    if (session.Entities.Entities<EmberSeedEffect>().Any(seed => seed.State != EmberState.Initializing))
+                        FailIf(!Enumerable.Range(0,8).Any(slot => memory.ReadWramByte(headers + slot * 2) == seedHeader),
+                            $"{game}: native seed item state zero must admit its common graphics header.");
                     FailIf(memory.ReadWramByte(0xd030) != rom[0xd030] ||
                         memory.ReadWramByte(0xd031) != rom[0xd031] || player.LinkAnimationCounter != rom[0xd020],
                         $"{game} item ${item:x2}: underlying walk cursor {memory.ReadWramByte(0xd030):x2}/{memory.ReadWramByte(0xd031):x2}/{player.LinkAnimationCounter} vs ROM {rom[0xd030]:x2}/{rom[0xd031]:x2}/{rom[0xd020]}.");

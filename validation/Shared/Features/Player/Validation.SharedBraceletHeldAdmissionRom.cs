@@ -1,0 +1,87 @@
+namespace Oracles;
+
+public sealed partial class ValidationRoot
+{
+    private void ValidateSharedBraceletHeldAdmissionRom()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, (root, batched) =>
+            {
+                var session = root._gameplaySession!;
+                var player = root._scene.Player;
+                var rooms = session.Rooms;
+                var memory = rooms.RuntimeState;
+                var fixture = new ApplicationValidationFixture(root);
+                var bracelet = ((PlayerWorld)player.World).Bracelet;
+                session.Entities.Clear();
+                // stage a reachable quiet floor location in each real room.
+                Vector2[] candidates = Enumerable.Range(2, 6).SelectMany(y => Enumerable.Range(2, 6)
+                    .Select(x => new Vector2(x * 16 + 8, y * 16 + 8))).ToArray();
+                Vector2 point = candidates.First(candidate => !player.World.Collides(candidate) &&
+                    !player.World.Collides(candidate + Vector2.Up * 12) &&
+                    player.World.GetActiveTerrain(candidate).Terrain.Type == TerrainType.Normal);
+                foreach (bool primary in new[] { true, false })
+                {
+                    player.WarpTo(point); player.Face(Vector2I.Up);
+                    player.Inventory.GiveTreasure(TreasureId.Bracelet, 1);
+                    player.Inventory.EquipA(primary ? TreasureId.Bracelet : 0);
+                    player.Inventory.EquipB(primary ? 0 : TreasureId.Bracelet);
+                    fixture.Step(1, Vector2.Zero, batched: batched);
+                    var native = new BraceletRom(rooms.CurrentRoom, point, 0, 0xff, game: game);
+                    native.LoadSave(rooms.SaveData);
+                    string button = primary ? "attack" : "item";
+                    root._scene.Dialogue.ShowMessage("Held input admission while the dialogue owns Link.", point.Y);
+                    native[0xcba0] = 1;
+                    fixture.Step(1, Vector2.Zero, held: [button], pressed: [button], batched: batched);
+                    native.Update(held: true, pressed: true, primary: primary);
+                    FailIf(bracelet.State != BraceletState.Idle || native[0xd200] != 0,
+                        $"{game}: blocked input must not allocate a Bracelet parent.");
+                    root._scene.Dialogue.Close(); native[0xcba0] = 0;
+                    fixture.Step(1, Vector2.Zero, held: [button], batched: batched);
+                    native.Update(held: true, pressed: false, primary: primary);
+                    int grabbing = memory.FieldAddress("wBraceletGrabbingNothing");
+                    FailIf(memory.ReadWramByte(0xd201) != ItemId.Bracelet || native[0xd201] != ItemId.Bracelet ||
+                        bracelet.State != BraceletState.SeekingWall || native[0xd204] != 0 ||
+                        memory.ReadWramByte(grabbing) != native.ReadNativeByte(grabbing) || memory.ReadWramByte(grabbing) != 0x80,
+                        $"{game}: held Bracelet without a new edge must admit original state zero and publish its direction.");
+                    fixture.Step(1, Vector2.Zero, batched: batched);
+                    native.Update(held: false, primary: primary);
+                    FailIf(bracelet.State != BraceletState.Idle || native[0xd200] != 0,
+                        $"{game}: releasing the hold must retire both parent slots.");
+
+                    // Stage the exact preceding-frame wall byte: the current
+                    // position touches a solid edge, but the prior Link probe
+                    // did not. State zero must not read fresh geometry early.
+                    // Use the real imported floor and solid pot in a central
+                    // fixture area, not an arbitrary border or warp tile.
+                    byte floor = game == OracleGame.Ages ? (byte)0x3a : (byte)0x04;
+                    byte pot = game == OracleGame.Ages ? (byte)0xc3 : (byte)0xe5;
+                    Vector2 center = new(88, 56), wall = new(88, 66);
+                    for (int y = 40; y <= 88; y += 16)
+                    for (int x = 56; x <= 120; x += 16)
+                        rooms.CurrentRoom.SetPositionTileAndCollision(new(x, y), floor, 0, 0);
+                    rooms.CurrentRoom.SetPositionTileAndCollision(center, pot, 0x0f, 0);
+                    rooms.CurrentRoom.SetUnderlyingMetatile(center, floor);
+                    player.WarpTo(wall); player.Face(Vector2I.Up);
+                    FailIf(player.World.Collides(wall) || !RoomCollision.HasFullWall(player.World.GetAdjacentWallsBitset(wall), Vector2I.Up),
+                        $"{game}: the staged source floor must expose the full upper edge.");
+                    var wallNative = new BraceletRom(rooms.CurrentRoom, wall, 0, 0xff, game: game);
+                    wallNative.LoadSave(rooms.SaveData);
+                    memory.SetWramByte(0xd033,0);wallNative[0xd033]=0;
+                    fixture.Step(1,Vector2.Zero,held:[button],pressed:[button],batched:batched);
+                    wallNative.Update(held:true,pressed:true,primary:primary);
+                    FailIf(bracelet.State != BraceletState.SeekingWall || wallNative[0xd204] != 0,
+                        $"{game}: state zero must wait for the next published wall probe.");
+                    wallNative.Probe();
+                    FailIf(!RoomCollision.HasFullWall(wallNative[0xd033],Vector2I.Up) ||
+                        memory.ReadWramByte(0xd033)!=wallNative[0xd033],
+                        $"{game}: the next wall publication must come from the original collision probes.");
+                    fixture.Step(1,Vector2.Zero,held:[button],batched:batched);
+                    wallNative.Update(held:true,primary:primary);
+                    FailIf(bracelet.State != BraceletState.GrabbingWall || wallNative[0xd204] != 1,
+                        $"{game}: held input must grab on the following visit when the wall bits are published: A={primary}, clone={bracelet.State}, ROM={wallNative[0xd204]}, walls={memory.ReadWramByte(0xd033):x2}/{wallNative[0xd033]:x2}, parent={memory.ReadWramByte(0xd201):x2}/{wallNative[0xd201]:x2}, Link={player.Position}/{wallNative[0xd00d]},{wallNative[0xd00b]}, terrain={player.World.GetActiveTerrain(player.Position).Terrain.Type}, facing={player.FacingVector}, nativeDir={wallNative[0xd008]}, input={memory.ReadField("wGameKeysPressed"):x2}, turning={memory.ReadField("wLinkTurningDisabled"):x2}, disabled={memory.ReadField("wDisabledObjects"):x2}, immobilized={memory.ReadField("wLinkImmobilized"):x2}, grab={memory.ReadField("wBraceletGrabbingNothing"):x2}, text={root._scene.Dialogue.IsOpen}.");
+                    fixture.Step(1,Vector2.Zero,batched:batched);
+                }
+            });
+    }
+}

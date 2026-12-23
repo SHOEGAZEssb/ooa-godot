@@ -66,6 +66,9 @@ public sealed partial class ValidationRoot
                         rom.UpdateFadeOutWarp();
                         fadeUpdates++;
                         loaded = rom[0xcc2d] != group || rom[0xcc30] != sourceRoom;
+                        if (loaded)
+                            StageResidentGraphicsForBoundedReference(_entities,
+                                (address, value) => rom[address] = value, "Deep-water dive");
                     }
                     else if (!loaded)
                     {

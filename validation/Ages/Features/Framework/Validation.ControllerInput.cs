@@ -24,6 +24,7 @@ public sealed partial class ValidationRoot
                 ReinitializeGameplayForValidation();
                 ResetValidationInput();
                 LoadValidationRoom(0, 0x11);
+                Application.StepLogicalUpdates(1, Vector2.Zero); // complete cold room admission before measuring input.
                 Vector2? origin = null;
                 for (int y = 24; y < 104 && origin is null; y += 8)
                 for (int x = 24; x < 136 && origin is null; x += 8)

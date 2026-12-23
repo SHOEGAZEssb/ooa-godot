@@ -26,7 +26,7 @@ internal interface IGameplayForegroundPhases
     bool RoomInitializationMayComplete => false;
     DialogueBox? FrameDialogue { get; }
     bool PresentationAllowed => true;
-    void ApplyPresentation(bool hudBottom);
+    void ApplyPresentation(bool hudBottom, bool logicalVisitComplete);
     void CompleteFrame() { }
 }
 

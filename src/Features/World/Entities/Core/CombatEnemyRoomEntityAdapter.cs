@@ -13,6 +13,7 @@ internal abstract class CombatEnemyRoomEntityAdapter<T>(
         IRoomEnemyCounterEntity, IRoomEnemyOutcomeSource,
         IObjectCollisionHeightRoomEntity, IDimitriMouthTarget, IGaleSeedTarget, ISwitchHookHittableRoomEntity,
         IMeleeItemCollisionRoomEntity, IBombchuTargetRoomEntity, IBombCollisionRoomEntity,
+        INativeObjectGraphicsInitialization,
         IThrownObjectCollisionRoomEntity, INativeShovelCollisionRoomEntity, IMinecartCollisionRoomEntity
     where T : EnemyCharacter
 {
@@ -21,9 +22,10 @@ internal abstract class CombatEnemyRoomEntityAdapter<T>(
         Entity.Visible, Entity.Position, Entity.CollisionBounds, Entity.Health);
     EnemyCombatSourceDescriptor? ITasEnemySlotIdentity.Source => combatDescriptor.Source;
     private bool _seedBurning;
-    // The audited enemyStandardUpdate state-zero callers use the same
-    // imported native header, regardless of which stream allocated them.
-    protected byte? PendingStandardEnemyGraphicsHeader =>
+    // updateEnemy always uses enemyStandardUpdate before dispatch. The live
+    // state-zero visit owns the imported header, including in-room births.
+    bool INativeObjectGraphicsInitialization.GraphicsOnlyOnRoomArrival => false;
+    byte? INativeObjectGraphicsInitialization.PendingGraphicsHeader =>
         Entity.InitializationPending && combatDescriptor.Source is { } source
             ? EnemyDefinitionDatabase.For(source.AssetRoot).GraphicsHeader(source.Id) : null;
     // bank0.enemyStandardUpdate initializes var3e to $01.

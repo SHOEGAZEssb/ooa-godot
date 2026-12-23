@@ -907,7 +907,10 @@ public sealed partial class ValidationRoot
             MainThreadClock.Advance(Save, Manager.RuntimeState);
             AgesPlayerWorld.FrameCounter = Manager.FrameCounter;
             Manager.UpdateSpecialObjectsBeforePlayer(Player);
-            Manager.UpdateObjects(1.0 / 60.0, Player);
+            // The isolated native object visit still completes every queued
+            // graphics transfer before its post-object and collision phases.
+            using (var pass = Manager.RunObjectPass(1.0 / 60.0, Player))
+                while (pass.MoveNext()) { }
             Manager.ResolvePostObjectCollisions(Player);
             if (closeDialogue && Dialogue.IsOpen)
                 Dialogue.Close();

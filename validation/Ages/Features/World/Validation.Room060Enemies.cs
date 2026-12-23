@@ -205,7 +205,7 @@ public sealed partial class ValidationRoot
 
         LoadValidationRoom(0, 0x60);
         _player.WarpTo(new Vector2(0x48, 0x38), recordSafe: false);
-        base._Process(1.0 / 60.0);
+        StepGameplayUpdates(1, Vector2.Zero);
         FailIf(_entities.EntityAdapters<EnemySwordRoomEntity>().Count() != 2,
             "Room 0:60 did not allocate two separate PART_ENEMY_SWORD $1d slots in its first enemy pass.");
         SwordEnemyCharacter moblin = _entities.Entities<SwordEnemyCharacter>()[0];
@@ -273,7 +273,7 @@ public sealed partial class ValidationRoot
         _player.WarpTo(new Vector2(0x48, 0x38), recordSafe: false);
         FailIf(_currentRoom.IsSolid(_player.Position), "Room 0:60 validation Link entry is inside solid geometry.");
         int calls = _entities.RandomCalls;
-        base._Process(1.0 / 60.0);
+        StepGameplayUpdates(1, Vector2.Zero);
         FailIf(_entities.RandomCalls != calls + 8 || swords.Any(e => e.State != SwordEnemyState.Wandering) ||
             tektites.Any(e => e.State != TektiteState.Waiting),
             "Room 0:60 gameplay update did not initialize all four enemies in order with two RNG calls each.");

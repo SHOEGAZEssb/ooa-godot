@@ -33,7 +33,19 @@ internal sealed class ApplicationValidationFixture(GameRoot root, Action? update
         });
     }
 
+    /// <summary>Drive complete game updates; frontend-only visits are host updates.</summary>
     internal void Step(int updates, Vector2 movement,
+        string[]? held = null, string[]? pressed = null, bool batched = false,
+        Action? afterUpdate = null)
+    {
+        if (root._gameplaySession is null)
+            StepHostUpdates(updates, movement, held, pressed, batched, afterUpdate);
+        else
+            StepLogicalUpdates(updates, movement, held, pressed, batched, afterUpdate);
+    }
+
+    /// <summary>Drive exactly the requested number of host visits, including graphics continuations.</summary>
+    internal void StepHostUpdates(int updates, Vector2 movement,
         string[]? held = null, string[]? pressed = null, bool batched = false,
         Action? afterUpdate = null)
     {

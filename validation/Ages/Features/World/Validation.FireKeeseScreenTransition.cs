@@ -14,8 +14,7 @@ public sealed partial class ValidationRoot
             $"{bat.Position}/{DrawPosition(bat)}/{bat.ZFixed}/{bat.State}/{bat.Counter}/{bat.Angle}/{bat.Speed}/{bat.AnimationIndex}/{bat.AnimationFrame}/{bat.Visible}";
         void Step(int count = 1, Action? observe = null)
         {
-            Application.Capture([], [], Vector2.Zero);
-            Application.Advance(count / 60.0, observe);
+            Application.StepLogicalUpdates(count, Vector2.Zero, batched: count > 1, afterUpdate: observe);
         }
 
         // enemyData.s: group4Map85/8d/8eEnemyObjectData contain respectively

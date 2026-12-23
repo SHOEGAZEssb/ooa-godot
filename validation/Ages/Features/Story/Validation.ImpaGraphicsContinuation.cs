@@ -21,7 +21,7 @@ public sealed partial class ValidationRoot
             EnterRoom();
             byte entryTime = _saveData.ReadWramByte(0xc622);
             Vector2 entryPosition = _player.Position;
-            StepGameplayUpdates(1, Vector2.Zero, batched: batched);
+            StepHostGameplayUpdates(1, Vector2.Zero, batched: batched);
             byte objectTime = unchecked((byte)(entryTime + 1));
             FailIf(!impa.ObjectUpdateSuspended || _player.NativeCutsceneControlled ||
                 _saveData.ReadWramByte(0xc622) != objectTime || _player.Position != entryPosition ||
@@ -32,7 +32,7 @@ public sealed partial class ValidationRoot
             VerifyTasUpdateRejection();
             byte retainedKeys = _runtimeState.ReadField("wGameKeysPressed");
             byte retainedPressed = _runtimeState.ReadField("wGameKeysJustPressed");
-            if (batched) StepGameplayUpdates(1, Vector2.Left, batched: true);
+            if (batched) StepHostGameplayUpdates(1, Vector2.Left, batched: true);
             else FailIf(!AdvanceTasDisplayContinuation(), "The first recorded graphics-only frame must resume Impa's pending pass.");
             FailIf(!impa.ObjectUpdateSuspended || !_player.NativeCutsceneControlled ||
                 _runtimeState.ReadField("wGameKeysPressed") != retainedKeys || _runtimeState.ReadField("wGameKeysJustPressed") != retainedPressed ||
@@ -41,7 +41,7 @@ public sealed partial class ValidationRoot
                 impa.FakeOctoroks[0].Visible || !impa.Actor.Visible,
                 "Resuming Impa must install Link's override before yielding for the first fake Octorok.");
             AssertOctorokProjection(new Vector2(0, -128));
-            if (batched) StepGameplayUpdates(1, Vector2.Zero, batched: true);
+            if (batched) StepHostGameplayUpdates(1, Vector2.Zero, batched: true);
             else FailIf(!AdvanceTasDisplayContinuation(), "The second recorded graphics-only frame must finish the same pass.");
             FailIf(impa.ObjectUpdateSuspended || _saveData.ReadWramByte(0xc622) != objectTime ||
                 _runtimeState.ReadField("wGameKeysPressed") != retainedKeys || _runtimeState.ReadField("wGameKeysJustPressed") != retainedPressed ||
@@ -51,12 +51,12 @@ public sealed partial class ValidationRoot
             AssertOctorokProjection(new Vector2(0, -128));
             FailIf(AdvanceTasDisplayContinuation() || _saveData.ReadWramByte(0xc622) != objectTime,
                 "A recorded graphics-only frame with no pending pass must not tick the main clock.");
-            StepGameplayUpdates(2, Vector2.Zero, batched: batched);
+            StepHostGameplayUpdates(2, Vector2.Zero, batched: batched);
             FailIf(_saveData.ReadWramByte(0xc622) != unchecked((byte)(objectTime + 2)) ||
                 impa.Counter != 0x76 || !_transitions.ScrollActive,
                 "Link's $78 counter must decrement in its first update and continue during scrolling.");
             for (int limit = 0; _transitions.ScrollActive && limit < 80; limit += 4)
-                StepGameplayUpdates(4, Vector2.Zero, batched: batched,
+                StepHostGameplayUpdates(4, Vector2.Zero, batched: batched,
                     afterUpdate: () => AssertOctorokProjection(impa.Actor!.TransitionDrawOffset));
             FailIf(_transitions.IsTransitioning, "Impa $31:$00 entry scroll did not finish.");
             AssertOctorokProjection(Vector2.Zero);
@@ -68,16 +68,16 @@ public sealed partial class ValidationRoot
             _saveData.SetRoomFlag(0, 0x7a, 0x40);
             impa = _roomEvents.Get<ImpaIntroEvent>();
             LoadValidationRoom(0, 0x6a);
-            StepGameplayUpdates(1, Vector2.Zero, batched: batched);
+            StepHostGameplayUpdates(1, Vector2.Zero, batched: batched);
             LoadValidationRoom(0, 0x47);
             FailIf(impa.ObjectUpdateSuspended || _player.NativeCutsceneControlled,
                 "Cancelling an Impa graphics load retained the suspended interaction.");
             EnterRoom();
-            StepGameplayUpdates(1, Vector2.Zero, batched: batched);
+            StepHostGameplayUpdates(1, Vector2.Zero, batched: batched);
             FailIf(!impa.ObjectUpdateSuspended || !_player.NativeCutsceneControlled ||
                 _runtimeState.ReadWramByte(0xcc0a) != 0x8f,
                 "Returning to a cached Impa header did not proceed directly to the missing Octorok header.");
-            StepGameplayUpdates(1, Vector2.Zero, batched: batched);
+            StepHostGameplayUpdates(1, Vector2.Zero, batched: batched);
             FailIf(impa.ObjectUpdateSuspended, "The cached return retained a redundant graphics continuation.");
             AssertOctorokProjection(new Vector2(0, -128));
 
@@ -100,7 +100,7 @@ public sealed partial class ValidationRoot
             {
                 LoadValidationRoom(0, 0x7a);
                 _player.WarpTo(new Vector2(0x48, 8));
-                StepGameplayUpdates(3, Vector2.Up, ["move_up"], batched: batched);
+                StepHostGameplayUpdates(3, Vector2.Up, ["move_up"], batched: batched);
                 FailIf(!_transitions.ScrollActive || _currentRoom.Id != 0x6a ||
                     _player.NativeCutsceneControlled || impa.FakeOctoroks.Count != 0,
                     $"Impa placement: room={_currentRoom.Id:x2}, scroll={_transitions.ScrollActive}, " +

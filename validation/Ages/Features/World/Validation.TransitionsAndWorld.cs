@@ -707,10 +707,10 @@ public sealed partial class ValidationRoot
             _warpFade.Color.A != 0.0f,
             "Room 0:38's south edge request must retain its unresolved index without starting destination presentation.");
 
-        app.Step((int)RoomTransitionController.WarpLeaveFrames + 1, Vector2.Zero);
+        app.StepHostUpdates((int)RoomTransitionController.WarpLeaveFrames + 1, Vector2.Zero);
         FailIf(_currentRoom.Id != sourceRoom || !_transitions.NativeRoomLoadPending || _warpFade.Color.A != 0.0f,
             "The source walk must remain visible through the room-load request.");
-        app.Step(1, Vector2.Zero);
+        app.StepHostUpdates(1, Vector2.Zero);
         FailIf(
             _activeGroup != group ||
             _currentRoom.Id != destinationRoom ||
@@ -737,25 +737,25 @@ public sealed partial class ValidationRoot
 
         // loadingRoom returns before objects. The next update initializes
         // Link and queues Ralph's cold header on the first blank reveal visit.
-        app.Step(1, Vector2.Zero);
+        app.StepHostUpdates(1, Vector2.Zero);
         var session = _gameplaySession!;
         byte playtime = session.Rooms.SaveData.ReadField("wPlaytimeCounter");
         Vector2 position = _player.PrecisePosition;
         FailIf(!session.ObjectPassSuspended,
             "The cold arrival graphics must suspend the first object pass.");
-        app.Step(1, Vector2.Zero);
+        app.StepHostUpdates(1, Vector2.Zero);
         FailIf(session.ObjectPassSuspended || session.Rooms.SaveData.ReadField("wPlaytimeCounter") != playtime ||
             _player.PrecisePosition != position || _scene.RoomLoadReveal.LoadedColumns != 0,
             "Resuming the arrival graphics must not advance Link, playtime or the reveal.");
 
-        app.Step(RoomTransitionController.RoomLoadRevealInitializationFrames - 1, Vector2.Zero);
+        app.StepHostUpdates(RoomTransitionController.RoomLoadRevealInitializationFrames - 1, Vector2.Zero);
         FailIf(
             _scene.RoomLoadReveal.LoadedColumns != 0 ||
             _warpFade.Color.A != 0.0f ||
             _player.Position != new Vector2(0x50, -0x10),
             "The room-load transition did not preserve its three blank initialization updates.");
 
-        app.Step(1,Vector2.Zero);
+        app.StepHostUpdates(1,Vector2.Zero);
         FailIf(
             _scene.RoomLoadReveal.LoadedColumns != 1 ||
             !RoomTransitionController.RoomLoadRevealIsClearedAtPixel(71, 1) ||
@@ -764,7 +764,7 @@ public sealed partial class ValidationRoot
             !RoomTransitionController.RoomLoadRevealIsClearedAtPixel(80, 1),
             "The first room-load update did not draw only 8-pixel column 9.");
 
-        app.Step(1,Vector2.Zero);
+        app.StepHostUpdates(1,Vector2.Zero);
         FailIf(
             _scene.RoomLoadReveal.LoadedColumns != 2 ||
             RoomTransitionController.RoomLoadRevealIsClearedAtPixel(80, 2) ||
@@ -772,7 +772,7 @@ public sealed partial class ValidationRoot
             !RoomTransitionController.RoomLoadRevealIsClearedAtPixel(88, 2),
             "The second room-load update did not draw 8-pixel column 10.");
 
-        app.Step(18,Vector2.Zero);
+        app.StepHostUpdates(18,Vector2.Zero);
         FailIf(
             _scene.RoomLoadReveal.LoadedColumns != 20 ||
             RoomTransitionController.RoomLoadRevealIsClearedAtPixel(0, 20) ||
@@ -780,14 +780,14 @@ public sealed partial class ValidationRoot
             _player.Position != new Vector2(0x50, -0x10),
             "The first 20 alternating column updates did not fill the visible 160-pixel room.");
 
-        app.Step(12,Vector2.Zero);
+        app.StepHostUpdates(12,Vector2.Zero);
         FailIf(
             _scene.RoomLoadReveal.LoadedColumns != RoomTransitionController.RoomLoadRevealColumnUpdates ||
             !IsTransitioning ||
             _player.Position != new Vector2(0x50, -0x10),
             "The room-load transition did not finish all 32 VRAM-map column updates.");
 
-        app.Step(1,Vector2.Zero);
+        app.StepHostUpdates(1,Vector2.Zero);
         FailIf(
             !IsTransitioning ||
             _transitions.RoomLoadColumnRevealActive ||
@@ -798,13 +798,13 @@ public sealed partial class ValidationRoot
             _player.Position != new Vector2(0x50, -0x10),
             "The completed column load did not release destination transition $03.");
 
-        app.Step((int)RoomTransitionController.WarpEnterFrames - 1,Vector2.Zero);
+        app.StepHostUpdates((int)RoomTransitionController.WarpEnterFrames - 1,Vector2.Zero);
         FailIf(
             !IsTransitioning ||
             _player.Position != new Vector2(0x50, 0x0b),
             "Link did not begin his 28-update destination walk after the column load.");
 
-        app.Step(1,Vector2.Zero);
+        app.StepHostUpdates(1,Vector2.Zero);
         FailIf(
             IsTransitioning ||
             _player.Position != new Vector2(0x50, 0x0b),
@@ -973,7 +973,7 @@ public sealed partial class ValidationRoot
         int frames = 0;
         for (; frames < 80 && IsTransitioning; frames++)
         {
-            StepGameplayUpdates(1, Vector2.Zero);
+            StepHostGameplayUpdates(1, Vector2.Zero);
         }
         FailIf(IsTransitioning, "Scrolling transition did not finish within 80 frames.");
         return frames;

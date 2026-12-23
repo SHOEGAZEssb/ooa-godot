@@ -32,6 +32,8 @@ public static class InteractionId
     public const int DungeonStuff = 0x12;
     // constants/common/interactions.s: INTERAC_PUSHBLOCK_TRIGGER
     public const int PushBlockTrigger = 0x13;
+    // constants/common/interactions.s: INTERAC_DUNGEON_KEY_SPRITE
+    public const int DungeonKeySprite = 0x17;
     // constants/common/interactions.s: INTERAC_OVERWORLD_KEY_SPRITE
     public const int OverworldKeySprite = 0x18;
     // constants/common/interactions.s: INTERAC_DOOR_CONTROLLER

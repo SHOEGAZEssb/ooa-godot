@@ -5,8 +5,11 @@ namespace Oracles;
 internal sealed class DungeonKeyUseRoomEntity(DungeonKeyUseEffect effect) :
     FixedEffectRoomEntityAdapter<DungeonKeyUseEffect>(effect, NativeObjectPool.Interaction),
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
-    IAlwaysUpdateDuringScreenTransitionRoomEntity
+    IAlwaysUpdateDuringScreenTransitionRoomEntity, INativeObjectGraphicsInitialization
 {
+    public bool GraphicsOnlyOnRoomArrival => false;
+    public byte? PendingGraphicsHeader => !Entity.Initialized
+        ? InteractionGraphicsHeaders.For(AssetRoot).Get(InteractionId.DungeonKeySprite, Entity.Graphic == 0x43 ? 1 : 0) : null;
     public bool UpdatesDuringDialogue => !Entity.Initialized;
     public bool UpdatesDuringRoomEntityFreeze => !Entity.Initialized;
 

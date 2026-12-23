@@ -26,7 +26,7 @@ public sealed partial class ValidationRoot
             transitions.ApplyHarpTimeWarp(player, player.Position);
             var app = new ApplicationValidationFixture(root);
             for (int frame = 0; frame < 600 && !transitions.TransitionObjectPassSuspended; frame++)
-                app.Step(1, Vector2.Zero, batched: batched);
+                app.StepHostUpdates(1, Vector2.Zero, batched: batched);
             FailIf(!session.ObjectPassSuspended || !transitions.TransitionObjectPassSuspended || rooms.ActiveGroup != 1,
                 $"Cold destination enemy must suspend actual Ages timewarp pass; phase {transitions.TimeWarpPhaseName}, " +
                 $"group {rooms.ActiveGroup}, Octoroks {world.Entities<OctorokCharacter>().Count}, pending {transitions.TransitionObjectPassSuspended}, " +
@@ -37,7 +37,7 @@ public sealed partial class ValidationRoot
             int transfers = 0;
             while (session.ObjectPassSuspended && transfers++ < ObjectSlotPool.Capacity)
             {
-                app.Step(1, Vector2.Zero, batched: batched);
+                app.StepHostUpdates(1, Vector2.Zero, batched: batched);
                 FailIf(rooms.SaveData.ReadField("wPlaytimeCounter") != clock ||
                     transitions.TimeWarpPhaseFrame != phaseFrame || player.PrecisePosition != linkPosition,
                     "Timewarp graphics continuation must not repeat Link, phase logic or main-thread clock.");
@@ -46,7 +46,7 @@ public sealed partial class ValidationRoot
             FailIf(session.ObjectPassSuspended || transfers == 0 || !Enumerable.Range(0, 8)
                 .Any(slot => rooms.RuntimeState.ReadWramByte(headers + slot * 2) == header),
                 "The actual timewarp continuation must finish the native Octorok header transfer.");
-            app.Step(1, Vector2.Zero, batched: batched);
+            app.StepHostUpdates(1, Vector2.Zero, batched: batched);
             FailIf(rooms.SaveData.ReadField("wPlaytimeCounter") != unchecked((byte)(clock + 1)),
                 "The first following logical timewarp update must advance the clock once.");
         });

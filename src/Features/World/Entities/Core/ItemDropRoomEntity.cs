@@ -8,8 +8,11 @@ internal sealed class ItemDropRoomEntity(
         IFixedRoomEntity, IRoomEntityLifetime,
         ILinkSwordCollectibleRoomEntity, INativePartHealthRoomEntity, IBoomerangCollisionRoomEntity,
         IAttachableCollectibleRoomEntity, IUpdatesDuringDialogueRoomEntity,
-        IUpdatesDuringRoomEntityFreeze, INativePartSlotRoomEntity, IMinecartCollisionRoomEntity
+        IUpdatesDuringRoomEntityFreeze, INativePartSlotRoomEntity, IMinecartCollisionRoomEntity, INativeObjectGraphicsInitialization
 {
+    public bool GraphicsOnlyOnRoomArrival => false;
+    public byte? PendingGraphicsHeader => Entity.State == DropState.Initializing
+        ? PartGraphicsHeaders.For(AssetRoot).Get(PartId.ItemDrop) : null;
     public void BindPartSlot(int slot) => Entity.SetPartSlot(slot);
     public bool UpdatesDuringDialogue => Entity.State == DropState.Initializing;
     public bool UpdatesDuringRoomEntityFreeze => Entity.State == DropState.Initializing;

@@ -27,9 +27,9 @@ public sealed partial class ValidationRoot
                 }
                 FailIf(approach == Vector2.Zero, "4:$a4 stair $49 needs a reachable adjacent floor approach.");
                 for (int i = 0; !IsTransitioning && i < 40; i++)
-                    StepGameplayUpdates(1, approach);
+                    StepHostGameplayUpdates(1, approach);
                 FailIf(!IsTransitioning, "Walking onto 4:$a4/$49 must begin the stair warp.");
-                StepGameplayUpdates(32, Vector2.Zero, batched: batch);
+                StepHostGameplayUpdates(32, Vector2.Zero, batched: batch);
                 FailIf(_rooms.ActiveGroup != 4 || _rooms.CurrentRoom.Id != 0xb7 ||
                     !_transitions.PaletteFadeActive || _warpFade.Color.A != 1,
                     "4:$b7 must load under opaque white before its first destination enemy pass.");
@@ -41,7 +41,15 @@ public sealed partial class ValidationRoot
                 FailIf(moblin.State != SwordEnemyState.Uninitialized ||
                     _entities.EntityAdapters<EnemySwordRoomEntity>().Any(),
                     "4:$b7 placed ENEMY $3d must remain pending, without PART $1d, on CUTSCENE_03's reload update.");
+                // ENEMY $3d uses the imported $91 header; PART $1d has
+                // header zero. A cold moblin yields one native VBlank.
+                byte moblinHeader = EnemyDefinitionDatabase.For(AgesGameContent.AssetRoot).GraphicsHeader(EnemyId.SwordMoblin);
+                int headers = _runtimeState.FieldAddress("wLoadedObjectGfx");
+                int transfers = Enumerable.Range(0,8).Any(slot => _runtimeState.ReadWramByte(headers + slot * 2) == moblinHeader) ? 0 : 1;
+                long hostStart = Application.UpdateCount;
                 StepGameplayUpdates(1, Vector2.Zero, batched: batch);
+                FailIf(Application.UpdateCount - hostStart != 1 + transfers,
+                    "The source moblin header must suspend only when cold.");
                 FailIf(moblin.Record.Id != 0x3d || moblin.Record.SubId != 0 ||
                     moblin.Position != new Vector2(120, 104) || !moblin.Visible ||
                     moblin.State != SwordEnemyState.Wandering || moblin.Counter1 != 1 ||
@@ -50,9 +58,9 @@ public sealed partial class ValidationRoot
                     "4:$b7 ENEMY $3d:$00 must finish state0 and create PART $1d on the first arrival object pass.");
                 int angle = moblin.Angle, animation = moblin.AnimationFrame;
                 var random = CaptureOracleRandomForValidation();
-                foreach (int updates in new[] { 1, 14, 16 })
+                foreach (int updates in new[] { 1, 14, 16 - transfers })
                 {
-                    StepGameplayUpdates(updates, Vector2.Zero, batched: batch);
+                    StepHostGameplayUpdates(updates, Vector2.Zero, batched: batch);
                     FailIf(!_transitions.PaletteFadeActive || !moblin.Visible ||
                         moblin.Position != new Vector2(120, 104) ||
                         moblin.State != SwordEnemyState.Wandering || moblin.Counter1 != 1 ||
@@ -62,10 +70,10 @@ public sealed partial class ValidationRoot
                         _entities.EntityAdapters<EnemySwordRoomEntity>().Count() != 1,
                         "4:$b7 initialized ENEMY $3d must retain visibility, position, counters, animation and RNG through fade update32.");
                 }
-                StepGameplayUpdates(1, Vector2.Zero, batched: batch);
+                StepHostGameplayUpdates(1, Vector2.Zero, batched: batch);
                 FailIf(IsTransitioning || !moblin.Visible || moblin.Counter2 != 0x13,
                     "4:$b7 ENEMY $3d must resume on terminal fade update33 without popping in.");
-                StepGameplayUpdates(1, Vector2.Zero, batched: batch);
+                StepHostGameplayUpdates(1, Vector2.Zero, batched: batch);
                 FailIf(!moblin.Visible || moblin.Counter2 != 0x12,
                     "4:$b7 ENEMY $3d must continue normally after fade completion.");
             }
@@ -97,13 +105,13 @@ public sealed partial class ValidationRoot
                 }
                 FailIf(approach == Vector2.Zero, "4:$ae stair $55 needs a reachable adjacent floor approach.");
                 for (int i = 0; !IsTransitioning && i < 40; i++)
-                    StepGameplayUpdates(1, approach);
+                    StepHostGameplayUpdates(1, approach);
                 FailIf(!IsTransitioning || _rooms.CurrentRoom.Id != 0xae,
                     "Walking onto 4:$ae stair $55 must begin the source fade.");
-                StepGameplayUpdates(31, Vector2.Zero, batched: batch);
+                StepHostGameplayUpdates(31, Vector2.Zero, batched: batch);
                 FailIf(_rooms.CurrentRoom.Id != 0xae || !_transitions.PaletteFadeActive,
                     "4:$ae must remain loaded until fade-out's terminal update32.");
-                StepGameplayUpdates(1, Vector2.Zero, batched: batch);
+                StepHostGameplayUpdates(1, Vector2.Zero, batched: batch);
                 FailIf(_rooms.ActiveGroup != 4 || _rooms.CurrentRoom.Id != 0x9f ||
                     _player.Position != stair || !IsTransitioning || !_transitions.PaletteFadeActive,
                     "Stair arrival must load 4:$9f/$55 under the white fade.");
@@ -120,14 +128,14 @@ public sealed partial class ValidationRoot
                 // state0 first runs in the following cutscene00 object pass.
                 FailIf(whisps.Any(w => w.Initialized) || likes.Any(l => l.State != 0),
                     "4:$9f enemy state0 must remain pending on the reload update.");
-                StepGameplayUpdates(1, Vector2.Zero, batched: batch);
+                StepHostGameplayUpdates(1, Vector2.Zero, batched: batch);
                 int arrivalPaints = 1;
                 byte playtime = _saveData.ReadField("wPlaytimeCounter");
                 // Cold state-zero graphics suspend the same object pass but
                 // the native palette thread still advances on those VBlanks.
                 while (_gameplaySession!.ObjectPassSuspended)
                 {
-                    StepGameplayUpdates(1, Vector2.Zero);
+                    StepHostGameplayUpdates(1, Vector2.Zero);
                     arrivalPaints++;
                     FailIf(_saveData.ReadField("wPlaytimeCounter") != playtime || arrivalPaints > ObjectSlotPool.Capacity,
                         "Crown graphics continuation must not advance the logical clock.");
@@ -141,7 +149,7 @@ public sealed partial class ValidationRoot
                 var random = CaptureOracleRandomForValidation();
                 for (int paint = arrivalPaints; paint < 32; paint++)
                 {
-                    StepGameplayUpdates(1, Vector2.Zero, batched: batch);
+                    StepHostGameplayUpdates(1, Vector2.Zero, batched: batch);
                     var currentRandom = CaptureOracleRandomForValidation();
                     FailIf(!_transitions.PaletteFadeActive || !IsTransitioning ||
                         whisps.Where((w, i) => !w.Visible || w.Position != positions[i] || w.Angle != angles[i]).Any() ||
@@ -151,13 +159,13 @@ public sealed partial class ValidationRoot
                         !currentRandom.PlacementBuffer.SequenceEqual(random.PlacementBuffer),
                         "4:$9f initialized enemies must stay visible and frozen, without consuming RNG during fade-in.");
                 }
-                StepGameplayUpdates(1, Vector2.Zero, batched: batch);
+                StepHostGameplayUpdates(1, Vector2.Zero, batched: batch);
                 FailIf(IsTransitioning || _transitions.PaletteFadeActive ||
                     whisps.Where((w, i) => !w.Visible || w.Position == positions[i]).Any() ||
                     likes.Any(l => !l.Visible || l.State != 10),
                     "4:$9f enemies must resume state8 on terminal fade update33 without a delayed appearance.");
                 var afterFade = whisps.Select(w => w.Position).ToArray();
-                StepGameplayUpdates(1, Vector2.Zero, batched: batch);
+                StepHostGameplayUpdates(1, Vector2.Zero, batched: batch);
                 FailIf(whisps.Where((w, i) => !w.Visible || w.Position == afterFade[i]).Any(),
                     "4:$9f Whisps must continue moving after the fade completes.");
             }
@@ -205,16 +213,16 @@ public sealed partial class ValidationRoot
             }
             FailIf(approach == Vector2.Zero, $"No adjacent floor approach to Crown stair4:{route.Room:x2}/${route.Pos:x2}.");
             for (int i = 0; !_transitions.IsTransitioning && i < 40; i++)
-                StepGameplayUpdates(1, approach);
+                StepHostGameplayUpdates(1, approach);
             FailIf(!_transitions.IsTransitioning,
                 $"Movement must reach Crown stair4:{route.Room:x2}/${route.Pos:x2} from its actual adjacent floor.");
             for (int i = 0; _rooms.ActiveGroup == 4 && _rooms.CurrentRoom.Id == route.Room && i < 160; i++)
-                StepGameplayUpdates(1, Vector2.Zero);
+                StepHostGameplayUpdates(1, Vector2.Zero);
             Vector2 arrival = new((route.Arrival & 15) * 16 + 8, (route.Arrival >> 4) * 16 + 8);
             FailIf(_rooms.ActiveGroup != route.Group || _rooms.CurrentRoom.Id != route.Dest || _player.Position != arrival,
                 $"Crown stair4:{route.Room:x2}/${route.Pos:x2} expected{route.Group:x1}:{route.Dest:x2}/${route.Arrival:x2}, " +
                 $"got{_rooms.ActiveGroup:x1}:{_rooms.CurrentRoom.Id:x2} at{_player.Position}.");
-            for (int i = 0; _transitions.IsTransitioning && i < 160; i++) StepGameplayUpdates(1, Vector2.Zero);
+            for (int i = 0; _transitions.IsTransitioning && i < 160; i++) StepHostGameplayUpdates(1, Vector2.Zero);
             FailIf(_transitions.IsTransitioning, "Crown stair arrival must release the transition.");
             LoadValidationRoom(0, 0x60);
         }

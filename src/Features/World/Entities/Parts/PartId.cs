@@ -20,10 +20,14 @@ public static class PartId
     public const int GashaTree = 0x17;
     // constants/common/parts.s: PART_ZORA_FIRE
     public const int ZoraFire = 0x19;
+    // constants/common/parts.s: PART_ENEMY_ARROW
+    public const int EnemyArrow = 0x1a;
     // constants/common/parts.s: PART_ENEMY_SWORD
     public const int EnemySword = 0x1d;
     // constants/common/parts.s: PART_DEKU_SCRUB_PROJECTILE
     public const int DekuScrubProjectile = 0x1e;
+    // constants/common/parts.s: PART_MOBLIN_BOOMERANG
+    public const int MoblinBoomerang = 0x21;
     // constants/common/parts.s: PART_FALLING_FIRE
     public const int FallingFire = 0x23;
     // constants/common/parts.s: PART_SMALL_FAIRY

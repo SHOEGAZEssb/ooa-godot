@@ -3,7 +3,7 @@ namespace Oracles;
 // interactionCode7a: the height comes from the placement's subid. The animation
 // parameter ends each 16-pixel move, including a return to the original column.
 internal sealed partial class DungeonRollerRoomEntity : DungeonInteractionVisualEntity, IRoomEntity, IFixedRoomEntity,
-    IScreenTransitionPreloadRoomEntity
+    IScreenTransitionPreloadRoomEntity, INativeObjectGraphicsInitialization
 {
     private readonly OracleRoomData _room;
     private readonly RoomEntityManager _world;
@@ -13,8 +13,16 @@ internal sealed partial class DungeonRollerRoomEntity : DungeonInteractionVisual
     internal int State { get; private set; }
     internal int PushWait { get; private set; }
     internal int ReturnWait { get; private set; }
+    internal int NativeSubId => _subId;
+    internal int NativeAngle => _angle;
+    internal int NativeAnimationCounter => AnimationCounter;
+    internal int NativeAnimationParameter => AnimationParameter;
+    internal Rect2 CollisionBounds => new(Position.Floor() - new Vector2(6, _radiusY), new(12, _radiusY * 2));
     public Node2D Node => this;
     public NativeObjectPool NativePool => NativeObjectPool.Interaction;
+    public bool GraphicsOnlyOnRoomArrival => false;
+    public byte? PendingGraphicsHeader => State == 0
+        ? InteractionGraphicsHeaders.For(_rooms.AssetRoot).Get(InteractionId.Roller, _subId) : null;
 
     internal DungeonRollerRoomEntity(NativeObjectInstruction source, OracleRoomData room, RoomEntityManager world,
         RoomSession rooms, DungeonInteractionVisual visual)
@@ -111,8 +119,7 @@ internal sealed partial class DungeonRollerRoomEntity : DungeonInteractionVisual
         Position = NativeObjectMovement.ApplySpeed(_world.RuntimeState, OracleObjectPosition.FromPixels(Position),
             ObjectSpeed.Speed80, _angle).PrecisePosition;
         AdvanceAnimation();
-        Rect2 bounds = new(Position.Floor() - new Vector2(6, _radiusY), new(12, _radiusY * 2));
-        if (Player.EnemyCollisionOverlaps(link.EnemyContactPosition, bounds))
+        if (Player.EnemyCollisionOverlaps(link.EnemyContactPosition, CollisionBounds))
         {
             int walls = _world.RuntimeState.ReadWramByte(0xd033);
             if (walls is 0x53 or 0xac or 0x33 or 0xc3 or 0xcc or 0x3c)

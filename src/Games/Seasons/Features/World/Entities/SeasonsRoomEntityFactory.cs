@@ -46,8 +46,7 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
         SeasonsNpcPresentation.ApplySpritePalettes(actor, session.World.SpritePalettes);
         if (source.SubId == MtCuccoBusinessScrub.Shield)
             return new MtCuccoBusinessScrub(actor, data, room, session);
-        return new BusinessScrubRoomEntity(actor, data, room, owner.AnimationTick(), owner.OnRoomTileChanged,
-            session.Inventory.ShieldLevel);
+        return new BusinessScrubRoomEntity(actor, data, room, owner, () => session.Inventory.ShieldLevel);
     }
     private DimitriVisualDatabase? _dimitriVisual;
     private CompanionVisualDatabase? _mooshVisual;

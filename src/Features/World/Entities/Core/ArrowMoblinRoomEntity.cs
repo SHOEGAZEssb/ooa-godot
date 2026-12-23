@@ -4,7 +4,7 @@ namespace Oracles;
 internal sealed class ArrowMoblinRoomEntity
     : CombatEnemyRoomEntityAdapter<ArrowMoblinCharacter>, IFixedRoomEntity, ISomariaBlockCollisionRoomEntity,
       IBoomerangCollisionRoomEntity, IScreenTransitionPreloadRoomEntity, INativeEnemyCounter1RoomEntity,
-      IPostObjectMeleeCollisionRoomEntity, INativeObjectGraphicsInitialization, ISeedCollisionTarget, IBurningEnemyTarget
+      IPostObjectMeleeCollisionRoomEntity, ISeedCollisionTarget, IBurningEnemyTarget
 {
     private const byte GoldenMoblinBit = 0x02;
     private readonly RoomEntityManager _owner;
@@ -36,8 +36,6 @@ internal sealed class ArrowMoblinRoomEntity
     }
 
     public bool MeleeReportsContact => true;
-    public bool GraphicsOnlyOnRoomArrival => false;
-    public byte? PendingGraphicsHeader => PendingStandardEnemyGraphicsHeader;
 
     protected override int SeedStatusBurnEffect => CollisionEffect.Effect34;
     protected override bool SeedStatusDisablesCollision(int effect) =>

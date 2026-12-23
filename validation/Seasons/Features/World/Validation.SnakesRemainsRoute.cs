@@ -363,7 +363,7 @@ public sealed partial class ValidationRoot
             MoveTo(136, 88);
             MoveTo(136, 104);
             PushRoller(Vector2.Right, 1, 184);
-            WalkUntil(Vector2.Up, () => Link.Y <= 74, "safe floor north of the second roller");
+            // navigate the real open corridor while the second roller is moving.
             MoveTo(184, 56);
             // a flying enemy can interrupt a lift. Retry the ordinary
             // bracelet action until the real passage collision is clear.
@@ -393,18 +393,29 @@ public sealed partial class ValidationRoot
             {
                 for (int tick = 0; tick < 1200 && !(facade.State == 10 && facade.Counter >= 72); tick++)
                 {
-                    if (facade.State == 9)
+                    // summoned beetles persist between openings. Use the equipped
+                    // sword on reachable threats instead of walking into them.
+                    var beetle = session.Entities.Entities<BeetleCharacter>()
+                        .Where(actor => !actor.IsDead && actor.CollisionEnabled && InReach(actor.Position - Link))
+                        .OrderBy(actor => actor.Position.DistanceSquaredTo(Link)).FirstOrDefault();
+                    if (beetle is not null)
                     {
-                        MoveTo(120, 96);
-                        app.StepLogicalUpdates(1, Vector2.Zero);
+                        app.StepLogicalUpdates(1, Cardinal(beetle.Position - Link));
+                        app.StepLogicalUpdates(1, Vector2.Zero, ["attack"], ["attack"]);
                     }
                     else
                     {
-                        Vector2 delta = corners[corner] - session.Link.Position;
-                        if (delta.Length() < 3) corner = (corner + 1) % corners.Length;
-                        app.StepLogicalUpdates(1, Math.Abs(delta.X) > 2 ? new(Math.Sign(delta.X), 0) : new(0, Math.Sign(delta.Y)));
+                        // replan at every update so a new Facade hole or falling
+                        // rock does not invalidate a previously safe corner route.
+                        if (Link.DistanceTo(corners[corner]) < 3) corner = (corner + 1) % corners.Length;
+                        Vector2I target = facade.State == 9 ? new(120, 96) : (Vector2I)corners[corner];
+                        var waypoint = NextWaypoint(point => point == target, avoidEnemies: true,
+                            allowNoPath: true, avoidUnsafeFallback: true, avoidFacadeHazards: true);
+                        if (waypoint == NoWaypoint && facade.State != 9) corner = (corner + 1) % corners.Length;
+                        app.StepLogicalUpdates(1, waypoint == NoWaypoint || Link.DistanceTo(waypoint) <= 1
+                            ? Vector2.Zero : WaypointDirection(waypoint - Link));
                     }
-                    FailIf(session.Link.IsDying, $"Link died waiting for Facade after {attempt} bombs. Facade HP {facade.Health}, state {facade.State}, Link {session.Link.Position}.");
+                    FailIf(session.Link.IsDying, $"Link died waiting for Facade after {attempt} bombs. Facade HP {facade.Health}, state {facade.State}, attack {facade.Attack}, Link {session.Link.Position}.");
                 }
                 MoveTo(120, 96);
                 app.StepLogicalUpdates(1, Vector2.Up);
@@ -813,7 +824,10 @@ public sealed partial class ValidationRoot
         {
             var goal = new Vector2I(x, y);
             Vector2I waypoint = default;
-            for (int attempt = 0; attempt < 120; attempt++)
+            bool movingRollers = session.Entities.Entities<DungeonRollerRoomEntity>().Any();
+            // a roller can cross a previously safe waypoint during a 16-tick burst.
+            int stepBudget = movingRollers ? 1 : 16;
+            for (int attempt = 0; attempt < (movingRollers ? 1920 : 120); attempt++)
             {
                 FailIf(session.Link.IsDying, $"Link died while approaching {goal}: {Location}.");
                 if (enteringWarp && session.Transitions.IsTransitioning) return;
@@ -823,13 +837,13 @@ public sealed partial class ValidationRoot
                 {
                     // A knockback can temporarily put Link over a pit or
                     // isolated moving platform. Let native recovery finish.
-                    app.StepLogicalUpdates(8, Vector2.Zero);
+                    app.StepLogicalUpdates(movingRollers ? 1 : 8, Vector2.Zero);
                     continue;
                 }
-                for (int tick = 0; tick < 16 && Link.DistanceTo(waypoint) > 1; tick++)
+                for (int tick = 0; tick < stepBudget && Link.DistanceTo(waypoint) > 1; tick++)
                     app.StepLogicalUpdates(1, WaypointDirection(waypoint - Link));
             }
-            throw new InvalidOperationException($"Could not walk to {goal} via {waypoint}: {Location}. Room/health history {string.Join(", ", _entries)}.");
+            throw new InvalidOperationException($"Could not walk to {goal} via {waypoint}: {Location}. Room/health history {string.Join(", ", _entries)}. Rollers {string.Join(", ", session.Entities.Entities<DungeonRollerRoomEntity>().Select(r => $"{r.Position}/{r.State}/{r.ReturnWait}"))}.");
         }
 
         // A circulating blade trap can cross a previously safe waypoint
@@ -881,10 +895,20 @@ public sealed partial class ValidationRoot
         }
 
         private Vector2I NextWaypoint(Func<Vector2I, bool> destination, bool avoidEnemies = false, Vector2I? fallback = null,
-            bool avoidSpikes = false, bool allowNoPath = false, bool avoidUnsafeFallback = false, int enemyClearance = 20)
+            bool avoidSpikes = false, bool allowNoPath = false, bool avoidUnsafeFallback = false, int enemyClearance = 20,
+            bool avoidFacadeHazards = false)
         {
             var enemies = avoidEnemies ? session.Entities.Entities<EnemyCharacter>()
                 .Where(e => e.CollisionEnabled && !e.IsDead).Select(e => e.Position).ToArray() : [];
+            Vector2[] hazards = avoidFacadeHazards
+                ? session.Entities.Entities<VolcanoRock>().Where(rock => rock.Visible && !rock.Finished && rock.State >= 3).Select(rock => rock.Position)
+                    .Concat(session.Entities.Entities<FacadeHoleRoomEntity>().Where(hole => hole.Visible && !hole.Finished).Select(hole => hole.Position)).ToArray()
+                : [];
+            var rollers = session.Entities.Entities<DungeonRollerRoomEntity>()
+                .Where(roller => roller.Visible).Select(roller => roller.CollisionBounds).ToArray();
+            bool ApproachesRoller(Vector2 point, Vector2 next) => rollers.Any(bounds =>
+                Player.EnemyCollisionOverlaps(next, bounds) &&
+                next.DistanceSquaredTo(bounds.GetCenter()) < point.DistanceSquaredTo(bounds.GetCenter()));
             Vector2I start = (Vector2I)(Link / 8).Round() * 8;
             if (session.Collision.Collides(start))
             {
@@ -908,6 +932,8 @@ public sealed partial class ValidationRoot
                     var next = point + direction * 8;
                     if (next.X < 8 || next.Y < 8 || next.X > session.Room.Width - 8 || next.Y > session.Room.Height - 8 ||
                         parents.ContainsKey(next) || session.Collision.Collides(next) || session.Collision.Collides(point + direction * 4) ||
+                        ApproachesRoller(point, next) || ApproachesRoller(point, point + direction * 4) ||
+                        hazards.Any(hazard => hazard.DistanceSquaredTo(next) < 20 * 20 && hazard.DistanceSquaredTo(next) < hazard.DistanceSquaredTo(point)) ||
                         session.Room.GetTerrainInfo(next).Hazard != HazardType.None || avoidSpikes && session.Room.GetMetatile(next) == 0x60 ||
                         enemies.Any(enemy => enemy.DistanceSquaredTo(next) < enemyClearance * enemyClearance &&
                             enemy.DistanceSquaredTo(next) < enemy.DistanceSquaredTo(point))) continue;
@@ -915,7 +941,7 @@ public sealed partial class ValidationRoot
                     queue.Enqueue(next);
                 }
             }
-            if (avoidEnemies && !avoidUnsafeFallback) return NextWaypoint(destination, fallback: fallback, avoidSpikes: avoidSpikes, allowNoPath: allowNoPath);
+            if (avoidEnemies && !avoidUnsafeFallback) return NextWaypoint(destination, fallback: fallback, avoidSpikes: avoidSpikes, allowNoPath: allowNoPath, avoidFacadeHazards: avoidFacadeHazards);
             if (fallback is { } alternative) return NextWaypoint(point => point == alternative, allowNoPath: allowNoPath);
             if (allowNoPath) return NoWaypoint;
             throw new InvalidOperationException($"No walkable path from {Location}. Reachable row endpoints: {string.Join(", ", parents.Keys.GroupBy(p => p.Y).OrderBy(row => row.Key).Select(row => $"{row.Key}={row.Min(p => p.X)}..{row.Max(p => p.X)}"))}.");
@@ -945,7 +971,13 @@ public sealed partial class ValidationRoot
                     foreach (var drop in session.Entities.Entities<ItemDropEffect>().Where(drop => drop.SubId == ItemDropDatabase.Heart).ToArray())
                     {
                         var spot = (Vector2I)(drop.Position / 8).Round() * 8;
-                        if (!session.Collision.Collides(spot) && session.Room.GetTerrainInfo(spot).Hazard == HazardType.None)
+                        // Do not chase an optional heart onto an active trap's
+                        // patrol line. The equipped Heart Ring recovers health
+                        // on safe floor instead of gambling on a drop.
+                        var traps = session.Entities.Entities<EnemyCharacter>().Where(enemy =>
+                            enemy is BladeTrapCharacter or GiantBladeTrapCharacter && enemy.CollisionEnabled && !enemy.IsDead).ToArray();
+                        if (!session.Collision.Collides(spot) && session.Room.GetTerrainInfo(spot).Hazard == HazardType.None &&
+                            (traps.Length == 0 || Link.DistanceTo(spot) <= 24 && traps.All(trap => trap.Position.DistanceTo(spot) >= 32)))
                             MoveTo(spot.X, spot.Y);
                     }
                     return;

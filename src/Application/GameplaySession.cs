@@ -180,7 +180,9 @@ internal sealed class GameplaySession : IDisposable
                 // preloaded cameras can stay enabled. Only the foreground session selects the current
                 // camera.
                 if (_scene.RoomCamera.Enabled && !_scene.RoomCamera.IsCurrent()) _scene.RoomCamera.MakeCurrent();
-                _phases.ApplyPresentation(_hudBottom());
+                // native updateAllObjects calls updateCamera only after the object tail.
+                // Presentation may still paint while a graphics continuation is pending.
+                _phases.ApplyPresentation(_hudBottom(), logicalVisitComplete: !ObjectPassSuspended);
             }
         }
         if (Active) _phases.CompleteFrame();

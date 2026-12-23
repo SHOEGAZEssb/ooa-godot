@@ -38,7 +38,11 @@ public sealed partial class ValidationRoot
             StepGameplayUpdates(40,Vector2.Zero,batched:batch);
             for (int walk=0;_player.Position.X>104 && walk<20;walk++) StepGameplayUpdates(1,Vector2.Left,batched:batch);
             for (int walk=0;_player.Position.Y<40 && walk<20;walk++) StepGameplayUpdates(1,Vector2.Down,batched:batch);
-            StepGameplayUpdates(1,Vector2.Down,batched:batch);
+            // the Bracelet consumes the preceding Link collision publication,
+            // not the geometry of the just-completed step into the pot.
+            for (int walk=0;walk<8 && !RoomCollision.HasFullWall(_runtimeState.ReadWramByte(0xd033),Vector2I.Down);walk++)
+                StepGameplayUpdates(1,Vector2.Down,batched:batch);
+            FailIf(!RoomCollision.HasFullWall(_runtimeState.ReadWramByte(0xd033),Vector2I.Down),"The second pot must publish its full south-facing edge before Bracelet use.");
             StepGameplayUpdates(1,Vector2.Zero,["item"],["item"],batch);
             StepGameplayUpdates(11,Vector2.Up,["item"],[],batch);
             StepGameplayUpdates(13,Vector2.Zero,batched:batch);

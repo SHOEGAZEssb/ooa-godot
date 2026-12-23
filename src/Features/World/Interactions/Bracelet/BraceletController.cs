@@ -27,7 +27,6 @@ public sealed class BraceletController
     private readonly OracleSaveData _saveData;
     private readonly Action<int> _playSound;
     private readonly Func<long> _animationTick;
-    private readonly Func<Vector2, Vector2I, bool> _hasFullWall;
     private readonly BraceletDatabaseRecord _record;
 
     private BraceletState _state;
@@ -57,8 +56,7 @@ public sealed class BraceletController
         CombatController combat,
         OracleSaveData saveData,
         Action<int> playSound,
-        Func<long> animationTick,
-        Func<Vector2, Vector2I, bool> hasFullWall)
+        Func<long> animationTick)
     {
         if (rooms.AssetRoot != entities.AssetRoot || rooms.AssetRoot != breakables.AssetRoot ||
             !ReferenceEquals(rooms.RuntimeState, entities.RuntimeState) || !ReferenceEquals(rooms.SaveData, saveData) ||
@@ -73,12 +71,11 @@ public sealed class BraceletController
         _saveData = saveData;
         _playSound = playSound;
         _animationTick = animationTick;
-        _hasFullWall = hasFullWall;
         _record = new BraceletDatabase(AssetRoot).Data;
     }
 
     /// <summary>
-    /// Consumes the equipped press until release, even away from walls. True means the Bracelet
+    /// Admits the equipped held input even away from walls. True means the Bracelet
     /// immobilizes Link this update.
     /// </summary>
     public bool TryUse(Player player, bool primaryButton)
@@ -326,7 +323,7 @@ public sealed class BraceletController
     {
         OracleRoomData room = _rooms.CurrentRoom;
         Vector2 point = WallPoint(player);
-        if (!_hasFullWall(player.Position, player.FacingVector))
+        if (!HasPublishedWall(player))
         {
             _rooms.RuntimeState.SetField("wBraceletGrabbingNothing", (byte)(0x80 | CarriedObjectMotion.DirectionIndex(player.FacingVector)));
             return false;
@@ -697,11 +694,16 @@ public sealed class BraceletController
         _state = BraceletState.Idle;
     }
 
+    // checkUseItems runs before the next Link movement probes. Read the
+    // previous native adjacent-wall publication, not fresh geometry.
+    private bool HasPublishedWall(Player player) =>
+        RoomCollision.HasFullWall(_rooms.RuntimeState.ReadWramByte(0xd033), player.FacingVector);
+
     private bool StillFacingTarget(Player player)
     {
         OracleRoomData room = _rooms.CurrentRoom;
         Vector2 point = WallPoint(player);
-        return _hasFullWall(player.Position, player.FacingVector) &&
+        return HasPublishedWall(player) &&
             room.GetPackedPosition(point) == _targetPackedPosition &&
             room.GetMetatile(point) == _targetTile;
     }

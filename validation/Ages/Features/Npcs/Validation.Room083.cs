@@ -317,6 +317,7 @@ public sealed partial class ValidationRoot
 
             _player.WarpTo(rock + Vector2.Left * 10, recordSafe: false);
             _player.Face(Vector2I.Right);
+            PublishWallProbesForValidation(_player);
             _sound.ClearPlayRequestAudit();
             FailIf(
                 !_playerWorld.TryUseBracelet(

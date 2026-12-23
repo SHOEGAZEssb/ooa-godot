@@ -23,7 +23,10 @@ public sealed partial class ValidationRoot
             _player.WarpTo(new(120, 106));
             _player.Face(Vector2I.Up);
             // approach the pot on clear floor, then pull and lift normally.
-            StepGameplayUpdates(8, Vector2.Up, batched: batch);
+            for (int step = 0; step < 16 && !RoomCollision.HasFullWall(_runtimeState.ReadWramByte(0xd033), Vector2I.Up); step++)
+                StepGameplayUpdates(1, Vector2.Up, batched: batch);
+            FailIf(!RoomCollision.HasFullWall(_runtimeState.ReadWramByte(0xd033), Vector2I.Up),
+                "The staged pot must publish its upper edge before the Bracelet input.");
             StepGameplayUpdates(1, Vector2.Zero, ["attack"], ["attack"], batch);
             StepGameplayUpdates(11, Vector2.Down, ["attack"], batched: batch);
             StepGameplayUpdates(13, Vector2.Zero, batched: batch);

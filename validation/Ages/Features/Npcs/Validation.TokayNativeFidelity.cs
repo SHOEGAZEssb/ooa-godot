@@ -80,6 +80,7 @@ public sealed partial class ValidationRoot
             _inventory.GiveTreasure(TreasureId.Shield, level);
             _inventory.LoseTreasure(TreasureId.Shield);
             LoadValidationRoom(1, room);
+            StepGameplayUpdates(1, Vector2.Zero); // state zero computes the offer after graphics admission.
             BusinessScrubRoomEntity scrub = _entities.EntityAdapters<BusinessScrubRoomEntity>().Single();
             int price = level * 50;
             FailIf(scrub.Offer.Price != price || scrub.Offer.Parameter != level,

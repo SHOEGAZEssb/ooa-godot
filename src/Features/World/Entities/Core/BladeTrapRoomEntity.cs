@@ -6,6 +6,7 @@ internal sealed class BladeTrapRoomEntity : CombatEnemyRoomEntityAdapter<BladeTr
     IItemCollisionHittableRoomEntity, IExpertPunchHittableRoomEntity,
     IScreenTransitionPreloadRoomEntity, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
 {
+
     private readonly Action<int> _sound;
     protected override int NativeItemReactionFlags => Entity.Record.SubId == 0 ? 1 : 8;
     public bool MeleeReportsContact => true;

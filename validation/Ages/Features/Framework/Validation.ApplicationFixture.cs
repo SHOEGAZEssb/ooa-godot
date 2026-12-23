@@ -31,15 +31,15 @@ public sealed partial class ValidationRoot
                 "The next fractional host sample must complete exactly one original update.");
 
             int observations = 0;
-            Application.Step(3, Vector2.Zero, held: ["attack"], batched: batched,
+            Application.StepHostUpdates(3, Vector2.Zero, held: ["attack"], batched: batched,
                 afterUpdate: () =>
                 {
                     observations++;
                     FailIf(Input.OriginalUpdateActive || trace.Count != observations + 1,
                         "The fixture observer must run once after each complete gameplay update.");
                 });
-            Application.Step(1, Vector2.Zero);
-            Application.Step(1, Vector2.Zero, held: ["attack"], pressed: ["attack"]);
+            Application.StepHostUpdates(1, Vector2.Zero);
+            Application.StepHostUpdates(1, Vector2.Zero, held: ["attack"], pressed: ["attack"]);
 
             // updateGameKeysPressed uses current & ~previous. A held key needs release before another
             // edge.
@@ -59,7 +59,7 @@ public sealed partial class ValidationRoot
         _entities.AddEntity(new ItemPhaseValidationEntity(() => throw failure));
         try
         {
-            Application.Step(1, Vector2.Zero);
+            Application.StepHostUpdates(1, Vector2.Zero);
             FailIf(true, "The fixture must propagate gameplay failures.");
         }
         catch (InvalidOperationException exception) when (ReferenceEquals(exception, failure)) { }
@@ -76,7 +76,7 @@ public sealed partial class ValidationRoot
         _entities.AddEntity(new ItemPhaseValidationEntity(() =>
             FailIf(Input.IsActionPressed("attack") || Input.IsActionJustPressed("attack"),
                 "A fresh session must discard the prior session's pending input.")));
-        fixture.Step(1, Vector2.Zero);
+        fixture.StepHostUpdates(1, Vector2.Zero);
         FailIf(fixture.UpdateCount != 1 || Input.OriginalUpdateActive,
             "The reused fixture must advance the replacement gameplay graph and release input.");
         GD.Print("Validated the shared application fixture against live gameplay input, split/batched updates, failure cleanup and session reset.");

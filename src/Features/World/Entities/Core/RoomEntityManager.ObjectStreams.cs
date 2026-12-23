@@ -31,10 +31,15 @@ public sealed partial class RoomEntityManager
                     if (primary.NativePool == NativeObjectPool.None && primary is not (INativeSpecialObjectRoomEntity or INativeItemRoomEntity) &&
                         primary.PresentationNode is not NpcCharacter { Active: false } && InteractionSlots.IndexOf(primary) < 0)
                         InteractionSlots.Bind(primary, InteractionSlots.FindFree());
+                    DeclareInteractionGraphics(primary, instruction);
                     yield return primary;
                     while (actors.MoveNext()) yield return actors.Current;
                 }
-                else if (_factory.CreateStreamInteraction(instruction,room,placement) is { } interaction) yield return interaction;
+                else if (_factory.CreateStreamInteraction(instruction,room,placement) is { } interaction)
+                {
+                    DeclareInteractionGraphics(interaction, instruction);
+                    yield return interaction;
+                }
                 continue;
             }
             var source = NativeObjectDeclarations.Placement(instruction, group, room.Id, order.Value, 0xff);
@@ -42,6 +47,12 @@ public sealed partial class RoomEntityManager
             foreach (var entity in PlaceRoomObject(source, room, placement, reservations, reader.AllocationFailed, binding))
                 yield return entity;
         }
+    }
+
+    private void DeclareInteractionGraphics(IRoomEntity actor, NativeObjectInstruction instruction)
+    {
+        if (actor.NativePool != NativeObjectPool.Interaction && InteractionSlots.IndexOf(actor) < 0) return;
+        ObjectGraphics.DeclareRoomObject(actor, InteractionGraphicsHeaders.For(AssetRoot).Get(instruction.Id, instruction.SubId));
     }
 
     internal void ParseNativeObjectStream(string label) =>

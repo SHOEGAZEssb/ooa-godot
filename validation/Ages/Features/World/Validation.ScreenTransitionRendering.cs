@@ -32,15 +32,15 @@ public sealed partial class ValidationRoot
                     int target = east ? 0x39 : 0x38;
                     Vector2 movement = east ? Vector2.Right : Vector2.Left;
                     for (int update = 0; update < 40 && !IsTransitioning; update++)
-                        StepGameplayUpdates(1, movement);
+                        StepHostGameplayUpdates(1, movement);
                     FailIf(!IsTransitioning || _transitions.ScrollActive || _currentRoom.Id != source,
                         $"Room 0:{source:x2} -> 0:{target:x2} did not begin CUTSCENE_05's fade through live movement: position={_player.PrecisePosition}, room=${_currentRoom.Id:x2}, transition={IsTransitioning}, scroll={_transitions.ScrollActive}.");
                     Vector2 sourcePosition = _player.PrecisePosition;
-                    StepGameplayUpdates(31, Vector2.Zero, batched: batched);
+                    StepHostGameplayUpdates(31, Vector2.Zero, batched: batched);
                     FailIf(!IsTransitioning || _currentRoom.Id != source ||
                         _player.PrecisePosition != sourcePosition,
                         "Room-pack fade loaded its destination or moved Link before the fade completed.");
-                    StepGameplayUpdates(1, Vector2.Zero);
+                    StepHostGameplayUpdates(1, Vector2.Zero);
                     Vector2 arrival = _player.PrecisePosition;
                     FailIf(_currentRoom.Id != target || !IsTransitioning || _transitions.ScrollActive ||
                         Mathf.FloorToInt(arrival.X) != (east ? 10 : 150) || arrival.Y != sourcePosition.Y ||
@@ -55,12 +55,12 @@ public sealed partial class ValidationRoot
                     for (int x = 0; x < 8; x++)
                         FailIf(live.GetPixel(x, 32 + y) != atlas.GetPixel(x, 32 + y),
                             $"Room 0:{target:x2} retained outgoing base graphics at VRAM $8c00.");
-                    StepGameplayUpdates(31, Vector2.Zero, batched: batched);
+                    StepHostGameplayUpdates(31, Vector2.Zero, batched: batched);
                     FailIf(!IsTransitioning, "Room-pack fade-in completed before its terminal update.");
-                    StepGameplayUpdates(2, Vector2.Zero, batched: batched);
+                    StepHostGameplayUpdates(2, Vector2.Zero, batched: batched);
                     FailIf(IsTransitioning || _player.PrecisePosition != arrival,
                         "Room-pack fade did not release Link at the preserved arrival coordinate.");
-                    StepGameplayUpdates(1, Vector2.Zero);
+                    StepHostGameplayUpdates(1, Vector2.Zero);
                 }
             }
         }

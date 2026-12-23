@@ -39,7 +39,7 @@ public sealed partial class ValidationRoot
         root._scene.Player.WarpTo(ages ? new(150, 48) : new(76, 115));
         var fixture = new ApplicationValidationFixture(root);
         for (int i = 0; i < 16 && !session.Transitions.IsTransitioning; i++)
-            fixture.Step(1, input, batched: batched);
+            fixture.StepHostUpdates(1, input, batched: batched);
         FailIf(!session.Transitions.RoomPackTransitionActive,
             $"{save.Game}: fixture did not cross the room pack boundary through ordinary movement.");
         FailIf(session.Transitions.NativeSelectedRoomId != destination || rooms.CurrentRoom.Id != source,
@@ -53,13 +53,13 @@ public sealed partial class ValidationRoot
             FailIf(!animation.SequenceEqual(animationFields.Select(rooms.RuntimeState.ReadWramByte)),
                 $"{save.Game}: room-pack graphics reload or fade reset Link's retained animation.");
         for (int i = 0; i < 40 && rooms.CurrentRoom.Id != destination; i++)
-            fixture.Step(1, input, batched: batched);
+            fixture.StepHostUpdates(1, input, batched: batched);
         FailIf(rooms.CurrentRoom.Id != destination || session.ObjectPassSuspended,
             $"{save.Game}: destination interactions ran before the loader returned.");
         CheckRetainedAnimation();
         FailIf(!ages && rooms.RuntimeState.ReadField("wRoomStateModifier") != 2,
             "The staged Horon approach must select the ROM's autumn actor set.");
-        fixture.Step(1, input, batched: batched);
+        fixture.StepHostUpdates(1, input, batched: batched);
         byte playtime = save.ReadField("wPlaytimeCounter");
         Vector2 position = root._scene.Player.PrecisePosition;
         // Independently traced clean ROM cutscene00 first destination updates:
@@ -67,14 +67,14 @@ public sealed partial class ValidationRoot
         int waits = 0;
         for (; waits < 8 && session.ObjectPassSuspended; waits++)
         {
-            fixture.Step(1, input, batched: batched);
+            fixture.StepHostUpdates(1, input, batched: batched);
             FailIf(save.ReadField("wPlaytimeCounter") != playtime ||
                 root._scene.Player.PrecisePosition != position,
                 $"{save.Game}: a VBlank continuation dispatched new game input or Link movement.");
         }
         FailIf(waits != 4 || session.ObjectPassSuspended,
             $"{save.Game}: destination object pass yielded {waits} times; native cold request count is 4.");
-        fixture.Step(1, Vector2.Zero, batched: batched);
+        fixture.StepHostUpdates(1, Vector2.Zero, batched: batched);
         FailIf(save.ReadField("wPlaytimeCounter") != unchecked((byte)(playtime + 1)),
             $"{save.Game}: the main thread did not resume after the last graphics transfer.");
         // Cold-boot ROM traces: Ages 17422 -> 17450, Seasons 8686 -> 8714.
@@ -86,7 +86,7 @@ public sealed partial class ValidationRoot
             FailIf(!session.Transitions.RoomPackTransitionActive,
                 $"{save.Game}: room-pack fade released before native main update {visit}.");
             CheckRetainedAnimation();
-            fixture.Step(1, Vector2.Zero, batched: batched);
+            fixture.StepHostUpdates(1, Vector2.Zero, batched: batched);
         }
         FailIf(session.Transitions.RoomPackTransitionActive,
             $"{save.Game}: room-pack fade did not release on native main update {firstMainPassWithClearedPalette}.");
@@ -116,24 +116,24 @@ public sealed partial class ValidationRoot
                     session.Transitions.ApplyWarpWithDelayedFadeOut(player,
                         new Warp(rooms.ActiveGroup, rooms.CurrentRoom.Id, -1, 0, 0, 0, target, 0x44, 0,
                             WarpDestinationTransition.Basic));
-                    fixture.Step((int)RoomTransitionController.DelayedWarpFadeFrames, Vector2.Zero, batched: batched);
+                    fixture.StepHostUpdates((int)RoomTransitionController.DelayedWarpFadeFrames, Vector2.Zero, batched: batched);
                     FailIf(rooms.CurrentRoom.Id != target || session.ObjectPassSuspended,
                         $"{game}: fade load must return before creating an object graphics wait.");
-                    fixture.Step(1, Vector2.Zero, batched: batched);
+                    fixture.StepHostUpdates(1, Vector2.Zero, batched: batched);
                     FailIf(session.ObjectPassSuspended != (visit == 0),
                         $"{game}: only the first cold Octorok header may suspend the arrival pass.");
                     if (visit == 0)
                     {
                         byte playtime = rooms.SaveData.ReadField("wPlaytimeCounter");
                         var position = player.PrecisePosition;
-                        fixture.Step(1, Vector2.Zero, batched: batched);
+                        fixture.StepHostUpdates(1, Vector2.Zero, batched: batched);
                         FailIf(session.ObjectPassSuspended || rooms.SaveData.ReadField("wPlaytimeCounter") != playtime ||
                             player.PrecisePosition != position,
                             $"{game}: Octorok transfer must resume its original slot without consuming another update.");
                     }
                     FailIf(!session.Entities.Entities<OctorokCharacter>().Any(actor => actor.Visible),
                         $"{game}: the Octorok did not initialize after its transfer.");
-                    fixture.Step(40, Vector2.Zero, batched: batched);
+                    fixture.StepHostUpdates(40, Vector2.Zero, batched: batched);
                 }
             });
     }
@@ -170,7 +170,7 @@ public sealed partial class ValidationRoot
                     session.Transitions.ApplyWarp(player,
                         new Warp(rooms.ActiveGroup, rooms.CurrentRoom.Id, -1, 0, 0, 4, target, 0x58, 0,
                             WarpDestinationTransition.Basic, DirectFadeOut: true));
-                    fixture.Step((int)RoomTransitionController.WarpFadeFrames, Vector2.Zero, batched: batched);
+                    fixture.StepHostUpdates((int)RoomTransitionController.WarpFadeFrames, Vector2.Zero, batched: batched);
                     if (ages && gels)
                     {
                         // Ages produces Gels as split children rather than using the unused placed-Gel data
@@ -181,21 +181,21 @@ public sealed partial class ValidationRoot
                     FailIf(rooms.ActiveGroup != 4 || rooms.CurrentRoom.Id != target || session.ObjectPassSuspended ||
                         !Actors().Any(actor => actor.InitializationPending),
                         $"{game}: the scripted load must return before any initial enemy dispatch.");
-                    fixture.Step(1, Vector2.Zero, batched: batched);
+                    fixture.StepHostUpdates(1, Vector2.Zero, batched: batched);
                     FailIf(session.ObjectPassSuspended != (visit == 0),
                         $"{game}: an ordinary scripted fade must wait for a cold header and reuse the graphics when warm.");
                     if (visit == 0)
                     {
                         byte playtime = rooms.SaveData.ReadField("wPlaytimeCounter");
                         var position = player.PrecisePosition;
-                        fixture.Step(1, Vector2.Zero, batched: batched);
+                        fixture.StepHostUpdates(1, Vector2.Zero, batched: batched);
                         FailIf(session.ObjectPassSuspended || rooms.SaveData.ReadField("wPlaytimeCounter") != playtime ||
                             player.PrecisePosition != position,
                             $"{game}: the transfer resumes the original enemy pass, not another Link update.");
                     }
                     FailIf(!Actors().Any() || Actors().Any(actor => actor.InitializationPending),
                         $"{game}: the destination enemies must finish their first visit.");
-                    fixture.Step(40, Vector2.Zero, batched: batched);
+                    fixture.StepHostUpdates(40, Vector2.Zero, batched: batched);
                 }
             });
     }
@@ -308,17 +308,17 @@ public sealed partial class ValidationRoot
                 for (int visit = 0; visit < 2; visit++)
                 {
                     session.Entities.ParseNativeObjectStream(stream, EnemyPlacementContext.Unrestricted);
-                    fixture.Step(1, Vector2.Zero, batched: batched);
+                    fixture.StepHostUpdates(1, Vector2.Zero, batched: batched);
                     if (visit == 0)
                     {
                         FailIf(!session.ObjectPassSuspended || memory.ReadWramByte(headers) != first,
                             $"{game}: cold Octorok must suspend its ordinary state-zero visit.");
                         byte playtime = rooms.SaveData.ReadField("wPlaytimeCounter");
-                        fixture.Step(1, Vector2.Zero, batched: batched);
+                        fixture.StepHostUpdates(1, Vector2.Zero, batched: batched);
                         FailIf(!session.ObjectPassSuspended || memory.ReadWramByte(headers + 2) != second ||
                             rooms.SaveData.ReadField("wPlaytimeCounter") != playtime,
                             $"{game}: cold Moblin must suspend the same visit after Octorok.");
-                        fixture.Step(1, Vector2.Zero, batched: batched);
+                        fixture.StepHostUpdates(1, Vector2.Zero, batched: batched);
                         FailIf(session.ObjectPassSuspended || rooms.SaveData.ReadField("wPlaytimeCounter") != playtime,
                             $"{game}: both transfers must finish one logical visit.");
                     }
@@ -330,6 +330,17 @@ public sealed partial class ValidationRoot
                     session.Entities.Clear();
                     session.Entities.RefreshRoomObjectGraphicsOwners();
                 }
+
+                // A gameplay fixture consumes the two VBlanks without sampling
+                // a new input or calling its logical observer an extra time.
+                session.Entities.ObjectGraphics.ClearResidentHeaders();
+                memory.SetWramByte(cursor, 0);
+                session.Entities.ParseNativeObjectStream(stream, EnemyPlacementContext.Unrestricted);
+                long hostStart = fixture.UpdateCount;
+                int completed = 0;
+                fixture.Step(1, Vector2.Zero, batched: batched, afterUpdate: () => completed++);
+                FailIf(completed != 1 || fixture.UpdateCount - hostStart != 3 || session.ObjectPassSuspended,
+                    $"{game}: one fixture game update must finish its two native graphics continuations.");
             });
     }
 
@@ -372,16 +383,16 @@ public sealed partial class ValidationRoot
                     record.Sparkle, record.SparkleSubId)) ?? throw new InvalidOperationException("Sparkle allocation failed.");
                 var fixture = new ApplicationValidationFixture(root);
                 var first = Spawn();
-                fixture.Step(1, Vector2.Zero, batched: batched);
+                fixture.StepHostUpdates(1, Vector2.Zero, batched: batched);
                 FailIf(!session.ObjectPassSuspended || first.Visible || memory.ReadWramByte(headers) != expected,
                     $"{game}: cold dynamic sparkle must suspend before its state-zero presentation.");
                 byte playtime = rooms.SaveData.ReadField("wPlaytimeCounter");
-                fixture.Step(1, Vector2.Zero, batched: batched);
+                fixture.StepHostUpdates(1, Vector2.Zero, batched: batched);
                 FailIf(session.ObjectPassSuspended || !first.Visible || memory.ReadWramByte(headers + 1) != 1 ||
                     rooms.SaveData.ReadField("wPlaytimeCounter") != playtime,
                     $"{game}: resume must complete the original object pass without new input.");
                 var second = Spawn();
-                fixture.Step(1, Vector2.Zero, batched: batched);
+                fixture.StepHostUpdates(1, Vector2.Zero, batched: batched);
                 FailIf(session.ObjectPassSuspended || !second.Visible || memory.ReadWramByte(headers) != expected,
                     $"{game}: resident dynamic sparkle must start without another graphics transfer.");
             });

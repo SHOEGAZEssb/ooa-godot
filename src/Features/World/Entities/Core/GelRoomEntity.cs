@@ -3,8 +3,7 @@ namespace Oracles;
 
 internal sealed class GelRoomEntity
     : CombatEnemyRoomEntityAdapter<GelCharacter>, IFixedRoomEntity, IPlayerRestriction, ISomariaBlockCollisionRoomEntity,
-        IAfterPlayerUpdateRoomEntity, IBoomerangCollisionRoomEntity, IScreenTransitionPreloadRoomEntity,
-        INativeObjectGraphicsInitialization
+        IAfterPlayerUpdateRoomEntity, IBoomerangCollisionRoomEntity, IScreenTransitionPreloadRoomEntity
 {
     protected override void DamageByBoomerang(BoomerangItem item, int effect, ICollection<RoomEntitySpawn> spawns)
     {
@@ -48,8 +47,6 @@ internal sealed class GelRoomEntity
         CombatDescriptor.RequestSound(SoundId.SndDamageEnemy);
     }
 
-    public byte? PendingGraphicsHeader => Entity.InitializationPending
-        ? EnemyDefinitionDatabase.For(Entity.Definition.AssetRoot).GraphicsHeader(EnemyId.Gel) : null;
 
     private readonly OracleRuntimeState _runtime;
     public bool DisablesSword => Entity.AttachmentRestrictionActive;
