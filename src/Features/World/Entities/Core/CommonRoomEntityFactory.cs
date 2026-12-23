@@ -8,8 +8,15 @@ internal delegate void ScriptedCompanionUpdate<T>(T body, RoomEntityFrame frame,
 internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<SwordBeamDatabase>? swordBeamSource = null,
     RoomSession? rooms = null, ScriptedCompanionUpdate<RickyCompanionRoomEntity>? rickyScriptedState = null,
     ScriptedCompanionUpdate<DimitriCompanionRoomEntity>? dimitriScriptedState = null,
-    ScriptedCompanionUpdate<MooshCompanionRoomEntity>? mooshScriptedState = null)
+    ScriptedCompanionUpdate<MooshCompanionRoomEntity>? mooshScriptedState = null,
+    Action? onMoldormDeath = null)
 {
+    private void OnMoldormDeath(MoldormCharacter head)
+    {
+        owner.KillMoldormRelatedParts(head);
+        onMoldormDeath?.Invoke();
+    }
+
     private string AssetRoot => owner.AssetRoot;
     private SwordBeamDatabase? _swordBeam;
     private BraceletDatabase? _bracelet;
@@ -559,7 +566,7 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
                         ZIndex = ObjectDrawPriority.BehindLinkZIndex
                     };
                     moldorm.Initialize(record, room, position, owner.Random, combatSource,
-                        owner.CanAllocateEnemies, owner.KillMoldormRelatedParts, owner.OnSoundRequested);
+                        owner.CanAllocateEnemies, OnMoldormDeath, owner.OnSoundRequested);
                     return new MoldormSpawnerRoomEntity(moldorm);
                 case EnemyHandlerKind.Peahat:
                     var peahat = new PeahatCharacter

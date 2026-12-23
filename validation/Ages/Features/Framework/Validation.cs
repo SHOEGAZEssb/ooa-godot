@@ -486,6 +486,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSeasonsLinkedMasterDiverRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsMrWriteRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsJewelBridgeRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsJewelMoldormRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateAgesOverworldTorchRom, requiresRom: true);
         RunIsolatedValidation(ValidateSeasonsHoronSquareRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsZeldaRescueRom, requiresRom: true, usesAgesFixture: false);

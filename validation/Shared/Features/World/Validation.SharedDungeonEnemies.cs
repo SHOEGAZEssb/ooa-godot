@@ -414,5 +414,25 @@ public sealed partial class ValidationRoot
         FailIf(id == EnemyId.Moldorm && System.Numerics.BitOperations.PopCount((uint)movingTails) != 4 ||
             id == EnemyId.Peahat && !landed || id == EnemyId.Whisp && !turned,
             $"{context}: expected all four tails to move, a complete Peahat flight or a Whisp bounce.");
+        if (id != EnemyId.Moldorm) return;
+
+        // neither dungeon head may publish the Seasons overworld jewel signal.
+        // stage the zero-health dispatch after recoil, with unrelated scratch bits live.
+        const int scratch = 0xcfc0, marker = 0x82;
+        var victim = entities.Entities<MoldormCharacter>().Single(actor => actor.NativeSlot == 2);
+        int target = first + 2 * pageSize;
+        FailIf(!victim.TakeDeferredNoKnockbackHit(link.Position, 8), $"{context}: could not stage head death.");
+        native[target + 0x29] = 0;
+        native[target + 0x24] &= 0x7f;
+        rooms.RuntimeState.SetWramByte(scratch, marker);
+        native[scratch] = marker;
+        app.Step(2, Vector2.Zero, batched: batched, afterUpdate: () =>
+        {
+            native.AdvanceEnemies(entities.FrameCounter);
+            native.AdvanceParts();
+            FailIf(entities.EnemySlots.Resolve(2) != null || native[target] != 0 ||
+                native[scratch] != marker || rooms.RuntimeState.ReadWramByte(scratch) != native[scratch],
+                $"{context}: dungeon head death changed $cfc0 or failed to retire slot 2.");
+        });
     }
 }

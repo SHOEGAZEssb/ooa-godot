@@ -10,11 +10,12 @@ internal sealed partial class NativeRomAssets
     private void ReadFloodTiles()
     {
         const string prefix = "tileReplacement_group";
-        var rows = new StringBuilder("# group\troom\tflag-group\tflag-room\tmask\tposition\ttile\twhen-set\tseason\tsource\n");
+        var rows = new StringBuilder("# group\troom\tflag-group\tflag-room\tmask\tposition\ttile\tmatch\tseason\tsource\n");
         string label = prefix + "2_3Mapa4";
         int p = _symbols[label];
-        void Tile(int group, int room, int flags, int flagRoom, int mask, int position, int tile, int whenSet, string season = "*", string suffix = "") =>
-            rows.Append($"{group}\t{room:x2}\t{flags}\t{flagRoom:x2}\t{mask:x2}\t{position:x2}\t{tile:x2}\t{whenSet}\t{season}\t{label}{suffix}\n");
+        void Tile(int group, int room, int flags, int flagRoom, int mask, int position, int tile, int whenSet,
+            string season = "*", string suffix = "", int requireClear = 0) =>
+            rows.Append($"{group}\t{room:x2}\t{flags}\t{flagRoom:x2}\t{mask | requireClear:x2}\t{position:x2}\t{tile:x2}\t{(whenSet == 1 ? mask : 0):x2}\t{season}\t{label}{suffix}\n");
         int[] caves = [2, 3];
         foreach (int group in caves) Tile(group, 0xa4, 1, 0xa4, _rom[p + 4], _rom[p + 7], _rom[p + 10], 1);
         label = prefix + "2_3Mapab";
@@ -82,6 +83,15 @@ internal sealed partial class NativeRomAssets
         for (int pair = Pointer(p + 14, 0); _rom[pair] != 0; pair += 2)
         for (int x = 0; x < 2; x++)
             Tile(0, jewelBridge, 0, jewelBridge, _rom[p + 4], _rom[pair] + x, _rom[pair + 1], 0, "*", "@table_group0Mape4");
+        const int jewelRoom = 0xf4;
+        label = prefix + "0Mapf4";
+        p = _symbols[label];
+        int defeated = BitMask(p + 4);
+        Tile(0, jewelRoom, 0, jewelRoom, defeated, _rom[p + 11], _rom[p + 14], 1, requireClear: BitMask(p + 7));
+        for (int x = 0; x < 2; x++)
+            Tile(0, jewelRoom, 0, jewelRoom, defeated, _rom[p + 16] + x, _rom[p + 19 + x * 3], 1);
+        for (int x = 0; x < 3; x++)
+            Tile(0, jewelRoom, 0, jewelRoom, defeated, _rom[p + 24] + x, _rom[p + 26 + x * 3], 1);
         label = prefix + "4Map78";
         p = _symbols[label];
         Tile(4, 0x78, 4, 0x78, BitMask(p + 4), _rom[p + 7], _rom[p + 10], 0);

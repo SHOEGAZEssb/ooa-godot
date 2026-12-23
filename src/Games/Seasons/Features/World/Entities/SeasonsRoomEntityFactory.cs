@@ -12,6 +12,7 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
         _common.CanReconstructDebugSpecialObject(memory, group, room);
     private CommonRoomEntityFactory? _commonFactory;
     private CommonRoomEntityFactory _common => _commonFactory ??= new(owner, rooms: rooms,
+        onMoldormDeath: () => SeasonsJewelMoldorm.OnHeadDeath(session),
         rickyScriptedState: (body, frame, spawns) =>
         {
             if (session.Memory.ReadWramByte(0xd103) >= SeasonsSunkenCityDeparture.StartRicky)
@@ -417,6 +418,7 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
         int? BoundLayoutOrder(NativeObjectInstruction source)
         {
             if (exteriorLayout && (source.Opcode is 6 or 7 or 10 || source is { Opcode: 9, Flags: 1 } ||
+                source is { Opcode: 9, Flags: 2, Id: SeasonsBuriedMoldorm.PartId, SubId: 0 } ||
                 source.Opcode == 8 && BoundExteriorPart(source.Id)))
                 return layoutOrder++;
             if (source is { Opcode: 7, Id: 0x5a }) return 0;
@@ -476,6 +478,10 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
                 factory.TalkNpcs.Program(row.Id, row.SubId, 0)),
         { Id: SeasonsInteractionId.JewelHelper, SubId: SeasonsJewelBridge.SubId } =>
             static (factory, row, room) => factory.CreateJewelBridge(row, room),
+        { Id: SeasonsInteractionId.JewelHelper, SubId: SeasonsJewelMoldorm.SubId } =>
+            static (factory, row, room) => new SeasonsJewelMoldorm(factory.Session, row, room,
+                factory.TalkNpcs.NativeTable("jewel-puffs"), factory.TalkNpcs.NativeTable("jewel-moldorm"),
+                CutsceneCommandCatalog.Load(factory.AssetRoot + "cutscenes/jewel_moldorm.tsv")),
         { Id: SeasonsInteractionId.JewelHelper, SubId: SeasonsPyramidJewelHelper.Chest or SeasonsPyramidJewelHelper.Jewel } =>
             static (factory, row, room) => factory.CreateJewelHelper(row, room),
         { Id: SeasonsInteractionId.DatingRosa, SubId: 2 } =>
@@ -708,6 +714,8 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
 
     public IRoomEntity CreatePlacedPart(RoomObjectRecord source,OracleRoomData room)
     {
+        if (source is { Kind: RoomObjectKind.ParameterPart, Id: SeasonsBuriedMoldorm.PartId, SubId: 0 })
+            return new SeasonsBuriedMoldorm(session.Memory, source, TalkNpcs.NativeTable("buried-moldorm"));
         if (source is { Id: SeasonsMoblinHouseBomb.PartId, SubId: 0 })
             return new SeasonsMoblinHouseBomb(session, source);
         if (source is { Kind: RoomObjectKind.ReservingPart, Id: MoblinCannonRoomEntity.PartId })

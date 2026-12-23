@@ -21,7 +21,7 @@ internal sealed class SeasonsWorldData
     private readonly ILookup<int, GeneratedTableRow> _sceneryByRoom =
         Table("scenery",["room","kind","position","tile","attribute","source"]).Rows.ToLookup(row => row.HexByte(0));
     private readonly ILookup<(int Group, int Room), RoomFlagTile> _roomFlagTiles =
-        Table("room_flag_tiles", ["group", "room", "flag-group", "flag-room", "mask", "position", "tile", "when-set", "season", "source"])
+        Table("room_flag_tiles", ["group", "room", "flag-group", "flag-room", "mask", "position", "tile", "match", "season", "source"])
             .Rows.ToLookup(
                 row => (row.Decimal(0, 0, 7), row.HexByte(1)),
                 row => new RoomFlagTile(
@@ -30,11 +30,11 @@ internal sealed class SeasonsWorldData
                     FlagMask: (byte)row.HexByte(4),
                     TileOrigin: MetatileOrigin(row.HexByte(5)),
                     TileId: (byte)row.HexByte(6),
-                    WhenSet: row.Decimal(7, 0, 1) != 0,
+                    Match: (byte)row.HexByte(7),
                     Season: row.RequiredString(8) == "*" ? null : row.Decimal(8, 0, 3)));
 
     private readonly record struct RoomFlagTile(int FlagGroup, int FlagRoom, byte FlagMask,
-        Vector2 TileOrigin, byte TileId, bool WhenSet, int? Season);
+        Vector2 TileOrigin, byte TileId, byte Match, int? Season);
 
     internal SeasonsWorldData()
     {
@@ -155,7 +155,7 @@ internal sealed class SeasonsWorldData
         foreach (var tile in _roomFlagTiles[(room.Group, room.Id)])
         {
             if (tile.Season is int season && season != room.TilesetStateModifier) continue;
-            if (save.HasRoomFlag(tile.FlagGroup, tile.FlagRoom, tile.FlagMask) != tile.WhenSet) continue;
+            if ((save.GetRoomFlags(tile.FlagGroup, tile.FlagRoom) & tile.FlagMask) != tile.Match) continue;
             room.SetPositionTileAndCollision(tile.TileOrigin, tile.TileId, collision: null, animationTick: tick);
         }
         if (room.Group != 0) return;

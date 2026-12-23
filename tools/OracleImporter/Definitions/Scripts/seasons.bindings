@@ -29,6 +29,12 @@ on spawninteraction,spawnitem,xorcfc0bit host=NativeYield
 table cutscenes/jewel_bridge
 use scripts:jewelHelperScript_createBridgeToXJewelMoldorm
 
+table cutscenes/jewel_moldorm
+on asm15 handler=@call
+on settilehere host=Default
+use scripts:jewelHelperScript_XjewelMoldorm
+use scripts2:jewelHelperScript_jewelMoldorm_body as=jewelHelperScript_XjewelMoldorm
+
 table cutscenes/disappearing_chest
 use dungeonScripts:snakesRemainsScript_timerForChestDisappearing
   at 11 handler=WriteFloor

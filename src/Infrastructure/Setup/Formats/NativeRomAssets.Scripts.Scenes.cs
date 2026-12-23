@@ -64,6 +64,21 @@ internal sealed partial class NativeRomAssets
                     int position = (_rom[pointer + 17] & 0xf0) | (_rom[pointer + 21] >> 4);
                     result.Append($"{_rom[pointer + 4]:x2},{position:x2}");
                     break;
+                case "jewel-moldorm":
+                    int entryPoint = _symbols["jewelHelperScript_XjewelMoldorm"];
+                    const int moldormSubId = 0x03;
+                    if (Word(_symbols["interactionCode90@scriptTable"] + moldormSubId * sizeof(ushort)) !=
+                        BankSize + (entryPoint & BankMask) || _rom[pointer + 5] != 0x4f)
+                        throw new InvalidDataException("Unexpected jewelHelper.s $90:$03 script or ENEMY $4f.");
+                    result.Append($"{_rom[pointer + 5]:x2},{_rom[pointer + 9]:x2},{_rom[pointer + 13]:x2}");
+                    break;
+                case "buried-moldorm":
+                    const int buried = 0x2b;
+                    int radiusY = _rom[_symbols["partData"] + buried * 8 + 2] >> 4;
+                    if (_rom[pointer + 31] != 0xee || _rom[pointer + 6] != 0x9a)
+                        throw new InvalidDataException("Expected PART $2b var3f bit 5 and Mystery Seed hit $9a.");
+                    result.Append($"{PartMode(buried):x2},{radiusY:x2},{_rom[pointer + 27]:x2},{_rom[pointer + 6]:x2}");
+                    break;
                 case "mr-write-torch":
                     int tile = (_rom[pointer + 20] & 0xf0) | (_rom[pointer + 24] >> 4);
                     result.Append($"{_rom[pointer + 4]:x2},{tile:x2}");
