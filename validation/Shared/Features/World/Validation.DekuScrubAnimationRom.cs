@@ -55,7 +55,7 @@ public sealed partial class ValidationRoot
             sheet.Graphics.Call(0x04e7, bank: 0, accumulator: 0x86);
         }
         var checkedPoses = new Dictionary<int, (ulong Pixels, Vector2 Offset)>();
-        int tick = 0, start = save.ReadField("wPlaytimeCounter");
+        int tick = 0, drawFlagsChecked = 0, start = save.ReadField("wPlaytimeCounter");
         Step(3);
         Step(1, up);
         Step(transition + hold + 1);
@@ -69,6 +69,7 @@ public sealed partial class ValidationRoot
         Step(transition + 1);
         FailIf(rom.Word(slot + oam) != Pose(0),
             $"{context}: interrupted emergence failed to return to the bush.");
+        FailIf(drawFlagsChecked == 0, $"{context}: expected native draw flag coverage after initialization.");
         FailIf(checkedPoses.Count != 4 || checkedPoses.Values.Distinct().Count() != 4,
             $"{context}: expected four distinct Scrub poses.");
 
@@ -81,6 +82,25 @@ public sealed partial class ValidationRoot
             FailIf(rom[slot] == 0 || !npc.Visible || npc.Position != origin ||
                 link.PrecisePosition != new Vector2(rom.Word(0xd00c) / 256f, rom.Word(0xd00a) / 256f),
                 $"{at}: Scrub visible={npc.Visible} at {npc.Position}, Link {link.PrecisePosition} vs {rom[0xd00d]},{rom[0xd00b]}.");
+            // The native slot has not published its draw byte before the
+            // first state-one presentation visit. Once either side owns a
+            // draw byte, compare it and require real post-init coverage.
+            if (npc.NativeDrawFlags is not null || rom[slot + 0x1a] != 0)
+            {
+                FailIf(npc.NativeDrawFlags != rom[slot + 0x1a],
+                    $"{at}: live draw flags {npc.NativeDrawFlags:x2}/{rom[slot + 0x1a]:x2}.");
+                drawFlagsChecked++;
+                if (drawFlagsChecked == 1 && npc.NativeState is { } liveState)
+                {
+                    var sample = TasObjectSlots.Capture(root._gameplaySession!, link, link.NativeObjectSlotAllocated)
+                        .Slots["interaction"][liveState.Page - 0xd0];
+                    FailIf(sample.address != slot || !sample.fields.TryGetValue("visible_flags", out var flags) ||
+                        !Equals(flags, (int)rom[slot + 0x1a]) ||
+                        !Equals(sample.fields["anim_counter"], (int)rom[slot + counter]) ||
+                        !Equals(sample.fields["anim_parameter"], (int)rom[slot + parameter]),
+                        $"{at}: TAS slot sampling must use the live NPC presentation state.");
+                }
+            }
             FailIf(npc.CurrentAnimationCounter != rom[slot + counter] || npc.CurrentAnimationParameter != rom[slot + parameter],
                 $"{at}: counter {npc.CurrentAnimationCounter}/{rom[slot + counter]}, parameter " +
                 $"${npc.CurrentAnimationParameter:x2}/${rom[slot + parameter]:x2}, native OAM ${address:x4}.");

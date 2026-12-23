@@ -92,7 +92,20 @@ internal sealed record TasObjectSlots(
                 slot.occupied = actor is not null;
                 slot.owner = actor?.GetType().Name;
                 if (actor is (NativeNpcRoomEntity or EventOwnedNpcRoomEntity) && Byte(slot, 0) != 0)
+                {
                     MirrorFields(slot);
+                    // Native slot allocation starts with zero animation/visibility.
+                    // After the first handler visit, the actor owns these live
+                    // fields; its WRAM mirror is not an animation clock.
+                    if (actor.PresentationNode is NpcCharacter { NativeState: not null } npc && Byte(slot, 4) != 0)
+                    {
+                        slot.fields["visible"] = npc.Visible;
+                        slot.fields["anim_counter"] = npc.CurrentAnimationCounter;
+                        slot.fields["anim_parameter"] = npc.CurrentAnimationParameter;
+                        if (npc.NativeDrawFlags is int flags) slot.fields["visible_flags"] = flags;
+                        else slot.fields.Remove("visible_flags");
+                    }
+                }
                 if (actor is DungeonRollerRoomEntity roller)
                 {
                     slot.fields["id"] = InteractionId.Roller;

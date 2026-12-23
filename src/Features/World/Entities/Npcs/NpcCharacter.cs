@@ -123,6 +123,13 @@ public partial class NpcCharacter : TransitionOffsetNode2D, ITerrainShadowSource
         : CurrentAnimation[_animationFrame % CurrentAnimation.Count].Offset;
     internal Vector2 ScriptDrawOffset => _scriptDrawOffset;
     internal bool ScriptVisible => _scriptVisible;
+    // native visibility owns the draw bit, terrain-effect bit and priority
+    // bucket. The default uninitialized scene priority is not a native byte.
+    internal int? NativeDrawFlags => !_nativeVisible || ZIndex is not
+        (ObjectDrawPriority.FixedHighPriorityZIndex or ObjectDrawPriority.InFrontOfLinkZIndex or
+        ObjectDrawPriority.BehindLinkZIndex or ObjectDrawPriority.FixedLowPriorityZIndex)
+        ? null
+        : (Visible ? 0x80 : 0) | (_terrainEffectsEnabled ? 0x40 : 0) | ObjectDrawPriority.ToVisibleBucket(ZIndex);
     internal Vector2I CurrentAnimationTextureSize => CurrentAnimation.Count == 0
         ? Vector2I.Zero
         : new Vector2I(
