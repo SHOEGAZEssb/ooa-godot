@@ -4,7 +4,7 @@ heros_cave/text	id message-base64 source	tab	001c,0200	text/seasons/text.yaml
 map/texts	text-id position message-base64	escaped	0200-020a,0300-0343,1700-1739	-
 metadata/gasha_text	text-id message-base64	tab	0049,3500-3501,3503-3509	-
 metadata/maple_text	text-id message-base64	tab	005c,0700-070c	-
-npcs/texts	id message-base64 source	tab	0100-0115,0b02-0b11,1700-1739,5306-5311,3200-3213,2004,200d-200e,211c,211e,2122,220f,2217-2218,0017,001f-0021,003b,0041,0045,004b-0050,0054,0e02-0e05,0e1b,0e1d,0e29-0e2a,2b00-2b12,0609,3300-3302,3700,3019-301a,3020,3025-3026,303d,3801,2804	text/seasons/text.yaml
+npcs/texts	id message-base64 source	tab	0100-0115,0b02-0b11,1700-1739,5306-5311,531e-5329,5336-533b,3200-3213,2004,200d-200e,211c,211e,2122,220f,2217-2218,0017,001f-0021,003b,0041,0045,004b-0050,0054,0e02-0e05,0e1b,0e1d,0e29-0e2a,2b00-2b12,0609,3300-3302,3700,3019-301a,3020,3025-3026,303d,3801,2804	text/seasons/text.yaml
 objects/brother_goriya_text	id message-base64 source	tab	2f00	text/seasons/text.yaml:TX_{id}
 objects/deku_scrub_texts	text-id utf8-base64	tab	4500,4503-4504	-
 objects/business_scrub_texts	text-id utf8-base64	tab	4502,4505-4509,450b-450d	-

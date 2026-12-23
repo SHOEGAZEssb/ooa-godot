@@ -2,6 +2,9 @@
 # states and variants iterate one axis by count. select lists individual states.
 # direct identifies a single entry point when the host has no dispatch table.
 direct d8 object_code/seasons/interactions/linkedFountainLady.s 00 0 linkedGameNpcScript
+direct db object_code/seasons/interactions/linkedSecredGivers.s 00 0 linkedGameNpcScript
+direct db object_code/seasons/interactions/linkedSecredGivers.s 01 0 linkedGameNpcScript
+direct db object_code/seasons/interactions/linkedSecredGivers.s 02 0 linkedGameNpcScript
 direct bc object_code/seasons/interactions/bc_bd_be.s 04 0 linkedGameNpcScript
 direct 6b object_code/seasons/interactions/miscellaneous1.s 00 0 floodgateKeeperScript
 direct 6b object_code/seasons/interactions/miscellaneous1.s 01 0 floodgateSwitchScript

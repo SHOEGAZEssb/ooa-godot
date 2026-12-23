@@ -23,7 +23,7 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
         : base(npc, session.Memory, session.Link, index => data.Animation(source.Id, index), data.Text)
     {
         _session = session; _data = data; _source = source; _room = room;
-        if (source.Id is SeasonsInteractionId.MiscBoy or SeasonsInteractionId.Bird or SeasonsInteractionId.FickleOldMan or SeasonsInteractionId.Impa)
+        if (source.Id is SeasonsInteractionId.MiscBoy or SeasonsInteractionId.Bird or SeasonsInteractionId.FickleOldMan or SeasonsInteractionId.Impa or SeasonsInteractionId.LinkedSecretGivers)
             InitializationGraphics = PendingGraphics;
         if(npc is KnowItAllBirdCharacter bird)
         {
@@ -40,7 +40,7 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
         // impa.s first checks FinishedGame, but evaluates subtype gates after loading.
         if (_source.Id == SeasonsInteractionId.Impa && _session.Save.HasGlobalFlag(SeasonsGlobalFlag.FinishedGame))
             return null;
-        if (_source.Id == SeasonsInteractionId.MiscBoy &&
+        if (_source.Id is SeasonsInteractionId.MiscBoy or SeasonsInteractionId.LinkedSecretGivers &&
             !_data.ShouldShow(Entity.Record, _session.Save, _session.Memory)) return null;
         // miscBoyNpcs.s saves the selected story subtype and uses var03
         // (the placement's upper nibble) for interactionInitGraphics.
@@ -89,9 +89,10 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
         _selectedState = _source.Id == 0x3e ? SeasonsNpcStoryState.HoronStage(_session.Save,_session.Memory) : 0;
         Entity.SetScriptVisible(true);
         Entity.ZIndex=id==0xb8?ObjectDrawPriority.FixedHighPriorityZIndex:ObjectDrawPriority.BehindLinkZIndex;
-        // shipPiratian.s publishes objectSetVisiblec2 before the script runs.
-        if (id == 0xb1) Entity.SetExplicitDrawPriority(ObjectDrawPriority.BehindLinkZIndex, withTerrainEffects: true);
-        bool linkedNpc = id is SeasonsInteractionId.LinkedFountainLady or SeasonsInteractionId.ZeldaVillagerBc;
+        // shipPiratian.s, holly.s and linkedSecredGivers.s publish objectSetVisiblec2.
+        if (id is 0xb1 or SeasonsInteractionId.Holly or SeasonsInteractionId.LinkedSecretGivers)
+            Entity.SetExplicitDrawPriority(ObjectDrawPriority.BehindLinkZIndex, withTerrainEffects: true);
+        bool linkedNpc = id is SeasonsInteractionId.LinkedFountainLady or SeasonsInteractionId.ZeldaVillagerBc or SeasonsInteractionId.LinkedSecretGivers;
         Script = linkedNpc || _source is { Id: 0x40, SubId: 7 }
             ? new SeasonsUpgradeSecretScriptHost(this, _session, _data, selected.Script)
             : new SeasonsTalkNpcScriptHost(this, _session, _data, selected.Script);
@@ -99,6 +100,11 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
         if (id == SeasonsInteractionId.Zelda) return true;
         if (linkedNpc)
         {
+            if (id == SeasonsInteractionId.LinkedSecretGivers)
+            {
+                WriteByte(SeasonsUpgradeSecretScriptHost.SecretIndex, _data.NativeTable("linked-secret-giver-indexes")[_source.SubId]);
+                return false; // linkedSecredGivers.s state0 returns before interactionRunScript.
+            }
             const int fairySecret = 1, pupilSecret = 2, essenceGate = 0x78;
             bool pupil = id == SeasonsInteractionId.ZeldaVillagerBc;
             if (pupil) WriteByte(essenceGate, 1); // bc_bd_be.s:func_78ce succeeded.

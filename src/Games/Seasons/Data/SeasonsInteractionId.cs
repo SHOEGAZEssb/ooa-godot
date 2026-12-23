@@ -64,6 +64,7 @@ internal static class SeasonsInteractionId
     internal const byte LinkedMasterDiver = 0xcd;
     internal const byte DekuScrub = 0xd6;
     internal const byte LinkedFountainLady = 0xd8;
+    internal const byte LinkedSecretGivers = 0xdb;
     internal const byte Miscellaneous2 = 0xdc;
     internal const byte PortalSpawner = 0xe1;
     internal const byte Vire = 0xe3;
