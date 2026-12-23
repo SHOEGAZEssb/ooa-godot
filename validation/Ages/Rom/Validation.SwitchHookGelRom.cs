@@ -21,8 +21,8 @@ public sealed partial class ValidationRoot
             rom[address] = 1; rom[address + 1] = 0x43;
             rom[address + 11] = 80; rom[address + 13] = 120;
             rom.Update(0, _player.Position); // load native properties/animation and initialize state $08
-            gel.Health = health; rom[address + 0x29] = (byte)health;
             gel.InitializeStateZero();
+            gel.Health = health; rom[address + 0x29] = (byte)health;
             gel.SetStateForValidation(GelState.Waiting, counter1: 64); rom[address + 6] = 64;
             bool hit = false, frozen = false;
             int sounds = _sound.PlayRequestsFor(SoundId.SndDamageEnemy);

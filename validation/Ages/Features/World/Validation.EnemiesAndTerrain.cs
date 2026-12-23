@@ -3507,6 +3507,10 @@ public sealed partial class ValidationRoot
             "and decision mask `$03.");
 
         _player.WarpTo(new Vector2(144, 120), recordSafe: false);
+        // State zero loads live health/graphics before we stage a later
+        // firing pose, just as the original object dispatcher would.
+        blue.UpdateFrame(_player.Position);
+        otherBlue.UpdateFrame(_player.Position);
         otherBlue.SetStateForValidation(OctorokState.Standing, counter1: 1000);
         blue.SetStateForValidation(
             OctorokState.Shooting, counter1: 0x10, angle: ObjectAngle.Left);
@@ -5031,7 +5035,7 @@ public sealed partial class ValidationRoot
             stalfos[1].Position != new Vector2(0x98, 0x68) ||
             stalfos.Any(enemy =>
                 enemy.State != StalfosState.Uninitialized ||
-                enemy.Health != 2 || enemy.AnimationIndex != 0),
+                enemy.Health != 0 || enemy.Animation.RemainingUpdates != 0),
             "Room 4:06 did not instantiate its two ordinary Stalfos in source order.");
 
         int randomCalls = _entities.RandomCalls;
@@ -5040,7 +5044,7 @@ public sealed partial class ValidationRoot
         FailIf(
             _entities.RandomCalls != randomCalls + 2 ||
             stalfos.Any(enemy =>
-                enemy.State != StalfosState.Deciding),
+                enemy.State != StalfosState.Deciding || enemy.Health != 2),
             "ENEMY_STALFOS state `$00 lost enemyStandardUpdate's one var3d RNG roll per enemy.");
         _entities.AdvanceEntityFrames(1.0 / 60.0, _player);
         FailIf(

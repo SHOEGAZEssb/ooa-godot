@@ -74,7 +74,9 @@ public sealed partial class ValidationRoot
             {
                 int at = first + stride * i;
                 FailIf(entities.EnemySlots.Resolve(firstSlot + i)?.Node != actors[i] || actors[i].Position != positions[i] ||
-                    !actors[i].InitializationPending || rom[at + 1] != id || rom[at + 2] != 0 || Position(at) != positions[i],
+                    !actors[i].InitializationPending || actors[i].Health != rom[at + 0x29] ||
+                    actors[i].Animation.RemainingUpdates != rom[at + 0x20] ||
+                    rom[at + 1] != id || rom[at + 2] != 0 || Position(at) != positions[i],
                     $"{context} slot {firstSlot + i} expected {positions[i]}, got {actors[i].Position}/{Position(at)}.");
             }
 
@@ -93,7 +95,8 @@ public sealed partial class ValidationRoot
                         FailIf(actor.Position != Position(at) || actor.State != rom[at + 4] ||
                             actor.Counter1 != rom[at + 6] || actor.Counter2 != rom[at + 7] ||
                             actor.Angle != rom[at + 9] || actor.CollisionEnabled != ((rom[at + 0x24] & active) != 0) ||
-                            actor.PendingHit != ((rom[at + 0x2a] & active) != 0) || actor.Health != rom[at + 0x29],
+                            actor.PendingHit != ((rom[at + 0x2a] & active) != 0) || actor.Health != rom[at + 0x29] ||
+                            actor.Animation.RemainingUpdates != rom[at + 0x20] || actor.AnimationParameter != rom[at + 0x21],
                             $"{where} slot {firstSlot + i} XY {actor.Position}/{Position(at)}, state {actor.State}/{rom[at + 4]}, " +
                             $"counters {actor.Counter1},{actor.Counter2}/{rom[at + 6]},{rom[at + 7]}, " +
                             $"angle {actor.Angle}/{rom[at + 9]}, collision {actor.CollisionEnabled}/{rom[at + 0x24]:x2}, " +

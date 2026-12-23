@@ -281,6 +281,18 @@ internal sealed record TasObjectSlots(
                     slot.fields["substate"] = carryable.Substate;
                     slot.fields["z_fixed"] = carryable.ZFixed;
                 }
+                if (enemy is LikeLikeCharacter likeLike)
+                {
+                    slot.fields["state"] = likeLike.State;
+                    slot.fields["counter1"] = likeLike.Counter1;
+                    slot.fields["counter2"] = likeLike.Counter2;
+                    slot.fields["angle"] = likeLike.Angle;
+                    slot.fields["z_fixed"] = likeLike.ZFixed;
+                    slot.fields["anim_counter"] = likeLike.Animation.RemainingUpdates;
+                    slot.fields["anim_parameter"] = likeLike.AnimationParameter;
+                    slot.fields["stun_counter"] = likeLike.StunCounter;
+                    slot.fields["hit_pending"] = likeLike.PendingHit;
+                }
                 if (enemy is PeahatCharacter peahat)
                 {
                     slot.fields["state"] = (int)peahat.State;

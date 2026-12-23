@@ -36,7 +36,7 @@ internal partial class LikeLikeCharacter : EnemyCharacter, ISwitchHookEnemy, ITe
             throw new NotSupportedException($"likelike.s: ordinary handler requires $24:$00, got ${record.Id:x2}:${record.SubId:x2}.");
         Behavior = LikeLikeBehaviorProfile.For(AssetRoot);
         Record = record; _room = room; _random = random;
-        InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record), positionedOam: true);
+        InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record), positionedOam: true, deferNativeInitialization: true);
         _movement = new(this, room);
         ConfigureSwordKnockback(room, EnemyKnockbackMotion.Terrain, checksHazards: true,
             nativeSpeed: () => Behavior.SpeedRaw);
@@ -56,7 +56,7 @@ internal partial class LikeLikeCharacter : EnemyCharacter, ISwitchHookEnemy, ITe
     private void InitializeCommonProperties()
     {
         if (_propertiesLoaded) return;
-        _random.Next(); // enemyStandardUpdate.var3d before enemyCode24, including hazards.
+        ConsumeNativeStandardInit(_random); // properties and var3d before enemyCode24, including hazards.
         _propertiesLoaded = true;
     }
 
