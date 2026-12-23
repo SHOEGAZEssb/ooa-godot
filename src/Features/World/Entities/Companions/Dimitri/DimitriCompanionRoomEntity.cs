@@ -794,7 +794,7 @@ internal sealed partial class DimitriCompanionRoomEntity : TransitionOffsetNode2
         // specialObjects.s:func_410d@ridingDimitri, signed BC offsets.
         Vector2 offset = new(_direction == 1 ? -5 : _direction == 3 ? 5 : 0, -10);
         if (finishMount) player.FinishCompanionMount(_precisePosition, offset, _direction, _carried.ZFixed,
-            _data.Visual.LinkTextures[parameter], _data.Visual.LinkDamageTextures[parameter], _data.Visual.LinkOffsets[parameter]);
+            _data.Visual.LinkTextures[parameter], _data.Visual.LinkDamageTextures[parameter], _data.Visual.LinkOffsets[parameter], parameter);
         else player.SetCompanionRidePosition(_precisePosition, offset, _direction, _carried.ZFixed,
             _data.Visual.LinkTextures[parameter], _data.Visual.LinkDamageTextures[parameter], _data.Visual.LinkOffsets[parameter], screenOffset);
     }

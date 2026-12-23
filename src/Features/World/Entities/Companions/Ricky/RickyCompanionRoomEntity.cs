@@ -1273,7 +1273,7 @@ internal sealed partial class RickyCompanionRoomEntity : TransitionOffsetNode2D,
                 _zFixed,
                 linkTexture,
                 _damageLinkTextures[parameter],
-                _linkTextureOffsets[parameter]);
+                _linkTextureOffsets[parameter], parameter);
         }
         else
         {

@@ -106,10 +106,15 @@ public partial class Player
 		int zFixed,
 		Texture2D linkTexture,
 		Texture2D damageLinkTexture,
-		Vector2 textureOffset)
+		Vector2 textureOffset,
+		int riderGraphic)
 	{
 		int retainedZLow = _topDownAirZFixed & 0xff;
-		ClearTopDownAirState();
+		// companionFinalizeMounting changes Link's ID, not his underlying
+		// animation cursor. SPECIALOBJECT_LINK_RIDING_ANIMAL state0 copies
+		// the companion's current parameter independently of that cursor.
+		ClearTopDownAirState(resetAnimation: false);
+		_inventory.RuntimeState.SetWramByte(0xd031, checked((byte)(riderGraphic & 0x3f)));
 		_companionRideZFixed = retainedZLow;
 		SetCompanionRidePosition(
 			companionPosition, linkOffset, direction, zFixed, linkTexture,

@@ -1736,6 +1736,12 @@ public partial class Player : Node2D
 
 		if (_companionRideControlled)
 		{
+			// linkRidingAnimal@readCompanionAnimParameter changes only var31.
+			// Its state1 samples native text, palette, scrolling and Link masks.
+			var memory = _inventory.RuntimeState;
+			if (!_world.NativeTextActive && memory.ReadField("wPaletteThread_mode") == 0 &&
+				(memory.ReadField("wScrollMode") & 0x0e) == 0 && (_world.NativeObjectDisableMask & 0x80) == 0)
+				memory.SetWramByte(0xd031, (byte)(memory.ReadWramByte(0xd121) & 0x3f));
 			// while wLinkObjectIndex selects the companion, it owns A/B. Link still runs knockback before the rider
 			// copy restores his high coordinates.
 			if (_enemyKnockbackFrames > 0)
