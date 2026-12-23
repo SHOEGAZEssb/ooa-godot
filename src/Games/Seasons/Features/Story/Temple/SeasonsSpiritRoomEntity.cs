@@ -98,7 +98,7 @@ internal sealed class SeasonsSpiritRoomEntity : NativeNpcRoomEntity
             return;
         }
         var child = _session.Entities.TryAllocateInteraction(() => new SeasonsTempleSparkleRoomEntity(_session, _data,
-            _source.FreshInteraction(0x84, subid, Npc.Position), _session.Room));
+            _source.FreshInteraction(0x84, subid, OracleObjectPosition.HighByte(Npc.Position.Y), OracleObjectPosition.HighByte(Npc.Position.X)), _session.Room));
         if (child is null) return;
         child.TakeNativePositionFrom((0xd0 + _session.Entities.InteractionSlots.RequireIndex(this)) * 256 + 0x40);
         if (subid == 7) child.WriteByte(0x46, duration);

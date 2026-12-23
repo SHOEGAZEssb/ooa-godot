@@ -63,6 +63,9 @@ public abstract partial class TransitionOffsetNode2D : Node2D
         AddChild(shadow);
     }
 
+    // Native draw rejection may clear stateful visibility flags as well as the sprite.
+    internal virtual void ClearNativeScrollVisibility() => Visible = false;
+
     public Vector2 TransitionDrawOffset { get; private set; }
     internal Vector2 SourceScreenPosition => _worldToScreen(Position);
     internal void SetTerrainShadowRoom(OracleRoomData room) => _shadowRoom = room;

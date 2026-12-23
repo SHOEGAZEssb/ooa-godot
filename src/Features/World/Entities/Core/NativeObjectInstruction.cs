@@ -5,9 +5,8 @@ internal sealed record NativeObjectInstruction(int Address, int Next, int Opcode
 {
     // objectCreateInteraction starts a fresh slot, not a copy of the
     // parent's placement variables. Only id, subid and position are written.
-    internal NativeObjectInstruction FreshInteraction(int id, int subid, Vector2 position) =>
-        new(Address, Next, 2, false, 0, id, subid, OracleObjectPosition.HighByte(position.Y),
-            OracleObjectPosition.HighByte(position.X), 0, 0, 0, 0, Source);
+    internal NativeObjectInstruction FreshInteraction(int id, int subid, int y, int x) =>
+        new(Address, Next, 2, false, 0, id, subid, y & 0xff, x & 0xff, 0, 0, 0, 0, Source);
 
     internal bool IsInteraction => Opcode is 1 or 2 || Opcode == 9 && Flags == 0;
 }

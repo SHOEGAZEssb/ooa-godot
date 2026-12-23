@@ -87,7 +87,7 @@ public sealed partial class ValidationRoot
                 for (int y = 2; y <= 6; y++)
                 for (int x = 2; x <= 8; x++)
                     room.SetPositionTileAndCollision(new(x * 16 + 8, y * 16 + 8), 0xa0, 0, 0);
-                player.WarpTo(new(72, 72));
+                player.WarpTo(new(40, 72)); // initialize the enemy out of body-contact range
                 player.Face(Vector2I.Right);
                 EnsureSeedSatchel(player.Inventory);
                 player.Inventory.GiveTreasure(TreasureId.EmberSeeds, 0x10);
@@ -135,6 +135,10 @@ public sealed partial class ValidationRoot
                 var fixture = new ApplicationValidationFixture(root);
                 fixture.StepLogicalUpdates(1, Vector2.Zero, batched: batched);
                 native.AdvanceEnemies(world.FrameCounter);
+                // Stage the seed approach after native state zero; both
+                // subsequent collision scans include body and item contact.
+                player.WarpTo(new(72,72)); player.Face(Vector2I.Right);
+                native.Word(0xd00a, 72 * 256); native.Word(0xd00c, 72 * 256);
                 int tick = 0, lit = 0;
                 bool retired = false;
                 void Compare()

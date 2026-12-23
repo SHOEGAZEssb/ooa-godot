@@ -956,8 +956,7 @@ public sealed partial class RoomEntityManager : IDisposable
 			var screen = WorldToScreen(new Vector2(OracleObjectPosition.HighByte(node.Position.X),
 				OracleObjectPosition.HighByte(node.Position.Y)) + node.TransitionDrawOffset);
 			if (OracleObjectMath.IsInsideScrollDrawBoundary(screen)) continue;
-			if (node is NpcCharacter npc) npc.ClearNativeScrollVisibility();
-			else node.Visible = false;
+			node.ClearNativeScrollVisibility();
 			if ((enabled & 3) == 2) _runtimeState.SetWramByte(address + 0x1a, 0);
 		}
 	}

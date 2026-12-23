@@ -165,8 +165,10 @@ public sealed partial class ValidationRoot
                         return;
                     }
                     var npc = windmill.Npc;
+                    rom[mill + visible] = NativeScrollDrawFlags(OracleGame.Seasons, rom[mill + enabled], rom[mill + visible],
+                        new Vector2(rom[mill + 0x4d], rom[mill + 0x4b]), -s.Entities.ToScreen(npc.TransitionDrawOffset));
                     FailIf(!s.Entities.IsOutgoingEntity(windmill) || slots.Resolve(millSlot) != windmill ||
-                        !npc.Visible || update == 1 && (npc.Position + npc.TransitionDrawOffset).Y < 0 ||
+                        npc.Visible != ((rom[mill + visible] & 0x80) != 0) || update == 1 && (npc.Position + npc.TransitionDrawOffset).Y < 0 ||
                         npc.CurrentAnimationCounter != rom[mill + animation],
                         $"{at} update {update} blade counter {npc.CurrentAnimationCounter}/ROM {rom[mill + animation]}.");
                     Pixels(windmill, mill, blades);

@@ -15,6 +15,7 @@ internal sealed partial class BlueEnergyBeadRoomEntity : DungeonInteractionVisua
     private OracleObjectPosition _position;
     internal int Index { get; }
     internal bool Initialized { get; private set; }
+    internal bool FlightActive { get; private set; }
     public bool GraphicsOnlyOnRoomArrival => false;
     public byte? PendingGraphicsHeader => !Initialized && !Finished
         ? PartGraphicsHeaders.For(AssetRoot).Get(PartId.BlueEnergyBead) : null;
@@ -60,7 +61,9 @@ internal sealed partial class BlueEnergyBeadRoomEntity : DungeonInteractionVisua
         {
             Finished = true; Visible = false; return;
         }
-        if (!Visible)
+        // partCode53 branches on substate ($c5), not the sprite's
+        // visible byte. Scroll draw rejection can hide a live flight.
+        if (!FlightActive)
         {
             if (--Delay != 0) return;
             SetAnimation(Index+(_outgoing?8:0));
@@ -71,13 +74,14 @@ internal sealed partial class BlueEnergyBeadRoomEntity : DungeonInteractionVisua
                 (ushort)((((_center.Y + offset.Y) & 255) << 8) | (_position.YFixed & 255)),
                 (ushort)((((_center.X + offset.X) & 255) << 8) | (_position.XFixed & 255)));
             Position = _position.PixelPosition;
+            FlightActive = true;
             Visible = true;
             return;
         }
         _position = NativeObjectMovement.ApplySpeed(_runtime, _position, data.Speed, (Index * 4) ^ 0x10);
         Position = _position.PixelPosition;
         AdvanceAnimation();
-        if (AnimationParameter == 0xff) { Visible = false; ResetDelay(); }
+        if (AnimationParameter == 0xff) { FlightActive = false; Visible = false; ResetDelay(); }
         QueueRedraw();
     }
 

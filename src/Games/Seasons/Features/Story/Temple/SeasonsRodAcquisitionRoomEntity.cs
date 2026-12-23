@@ -39,7 +39,7 @@ internal sealed class SeasonsRodAcquisitionRoomEntity : NativeNpcRoomEntity, ISe
             case 2:
                 Npc.SetCollisionRadii(4, 4); WriteByte(0x4f, 0xf0); WriteByte(0x46, 0); WriteByte(0x47, 0x30);
                 var aura = _session.Entities.TryAllocateInteraction(() => new SeasonsRodAcquisitionRoomEntity(
-                    _session, _npcs, _data, _source.FreshInteraction(0xe6, 3, Npc.Position), _session.Room));
+                    _session, _npcs, _data, _source.FreshInteraction(0xe6, 3, OracleObjectPosition.HighByte(Npc.Position.Y), OracleObjectPosition.HighByte(Npc.Position.X)), _session.Room));
                 if (aura is not null)
                 {
                     int page = 0xd0 + _session.Entities.InteractionSlots.RequireIndex(this);

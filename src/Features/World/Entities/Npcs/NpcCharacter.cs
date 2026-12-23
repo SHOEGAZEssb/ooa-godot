@@ -687,7 +687,7 @@ public partial class NpcCharacter : TransitionOffsetNode2D, ITerrainShadowSource
         RefreshVisibility();
     }
 
-    internal void ClearNativeScrollVisibility()
+    internal override void ClearNativeScrollVisibility()
     {
         // The native draw rejection clears the entire visible byte, not the
         // interaction slot or its animation cursor.

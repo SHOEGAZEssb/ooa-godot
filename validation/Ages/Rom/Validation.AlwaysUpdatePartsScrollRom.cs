@@ -49,10 +49,14 @@ public sealed partial class ValidationRoot
                     int at = 0xd0c0 + originalSlots[entity] * 256;
                     FailIf(exists != (native[at] != 0), $"PART scroll {ending}, repeat{repeat}: slot ${at:x4} lifetime differs.");
                     if (!exists) continue;
+                    if (_transitions.ScrollActive && (native[at] & 3) == 2 && (native[at + 0x1a] & 0x80) != 0 &&
+                        entity.PresentationNode is TransitionOffsetNode2D node)
+                        native[at + 0x1a] = NativeScrollDrawFlags(OracleGame.Ages, native[at], native[at + 0x1a],
+                            new Vector2(native[at + 0x0d], native[at + 0x0b]), -_entities.ToScreen(node.TransitionDrawOffset));
                     FailIf(slot != (at - 0xd0c0) / 256, "Outgoing PARTs must retain their original physical slots.");
                     if (entity is BlueEnergyBeadRoomEntity bead)
                         FailIf(bead.Duration != native[at + 6] || bead.Delay != native[at + 7] ||
-                            bead.Initialized != (native[at + 4] != 0) || bead.Visible != ((native[at + 26] & 128) != 0) ||
+                            bead.Initialized != (native[at + 4] != 0) || bead.FlightActive != (native[at + 5] != 0) || bead.Visible != ((native[at + 26] & 128) != 0) ||
                             bead.PrecisePosition != new Vector2(native.Word(at + 12) / 256f, native.Word(at + 10) / 256f),
                             $"PART $53 scroll {ending}, index{bead.Index}: duration={bead.Duration}/{native[at + 6]}, delay={bead.Delay}/{native[at + 7]}, position={bead.PrecisePosition}.");
                     else if (entity is JabuBubbleRoomEntity bubble)
@@ -60,7 +64,8 @@ public sealed partial class ValidationRoot
                             SomariaPrivate<int>(bubble, "_counter") != native[at + 6] ||
                             SomariaPrivate<int>(bubble, "_counter2") != native[at + 7] ||
                             SomariaPrivate<Vector2>(bubble, "_position") != new Vector2(native.Word(at + 12) / 256f, native.Word(at + 10) / 256f) ||
-                            bubble.Visible != ((native[at + 26] & 128) != 0),
+                            bubble.Visible != ((native[at + 26] & 128) != 0) || bubble.NativeVisibleFlags != native[at + 26] ||
+                            SomariaPrivate<int>(bubble, "_speed") != native[at + 0x10],
                             $"PART $16 scroll {ending}: state/counters/position/visibility differ at ${at:x4}.");
                     else FailIf(beam.Counter != native[at + 6], "Ordinary PART $29 must remain frozen during scrolling.");
                 }
@@ -97,7 +102,7 @@ public sealed partial class ValidationRoot
                 {
                     publicationChecks++;
                     FailIf(Enumerable.Range(0,4).Any(i=>_runtimeState.ReadWramByte(0xcec0+i)!=native[0xcec0+i]),
-                        "Scrolling PART movement must publish native scratch in original slot order.");
+                        $"Scrolling PART movement must publish native scratch in original slot order (update {update}, {ending}, outward {outward}, native {string.Join(",", Enumerable.Range(0,4).Select(i=>native[0xcec0+i]))}, clone {string.Join(",", Enumerable.Range(0,4).Select(i=>_runtimeState.ReadWramByte(0xcec0+i)))}).");
                 }
                 Compare();
                 FailIf(RandomDiffers(seed, native[0xff94], native[0xff95], native.RandomCalls - sourceCalls),
