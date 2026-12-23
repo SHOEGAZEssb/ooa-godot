@@ -36,6 +36,7 @@ public sealed partial class ValidationRoot
             _runtimeState.SetWramByte(0xcc8a,1);_runtimeState.SetWramByte(AgesWramAddress.wWarpsDisabled,1);
             _runtimeState.SetWramByte(AgesWramAddress.wScrollMode,0);_entities.AddEntity(new ProjectileMotionContactSuppression());
             var data=EnemyDatabase.For(AgesGameContent.AssetRoot);var actor=new LeeverCharacter();actor.Initialize(data.ImportedEnemy(0x0b,subid),_currentRoom,initial,_random);
+            if(scenario!=4) actor.PrepareForScreenTransition(); // stage initialized chase/animation states after native property load.
             F1Set(actor,"_state",scenario==4?LeeverState.Uninitialized:scenario==3?LeeverState.Emerging:LeeverState.Chasing);
             F1Set(actor,"_counter",scenario==4?0:scenario==2?1:18);
             F1Set(actor,"_angle",scenario==4?0:angle);F1Set(actor,"_collisionEnabled",scenario<3);F1Set(actor,"_emergenceComplete",scenario==3);

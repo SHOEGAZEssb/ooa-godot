@@ -48,7 +48,7 @@ public sealed partial class ValidationRoot
                 {
                     int slot = 0xd080 + i * 0x100;
                     FailIf(actors[i].Position != new Vector2(native.Word(slot + 12) / 256f, native.Word(slot + 10) / 256f) ||
-                        actors[i].Record.SubId != native[slot + 2], $"{game}: imported Leever placement or subid differs at slot {i}.");
+                        actors[i].Record.SubId != native[slot + 2] || actors[i].Health != native[slot + 0x29], $"{game}: imported Leever placement, uninitialized HP or subid differs at slot {i}.");
                 }
                 int headers = ages ? 0xcc08 : 0xcc07;
                 byte header = EnemyDefinitionDatabase.For(rooms.AssetRoot).GraphicsHeader(EnemyId.Leever);
@@ -67,7 +67,7 @@ public sealed partial class ValidationRoot
                     {
                         int slot = 0xd080 + i * 0x100;
                         var actor = actors[i];
-                        FailIf((int)actor.State != native[slot + 4] || actor.Counter != native[slot + 6] ||
+                        FailIf((int)actor.State != native[slot + 4] || actor.Counter != native[slot + 6] || actor.Health != native[slot + 0x29] ||
                             actor.Position != new Vector2(native.Word(slot + 12) / 256f, native.Word(slot + 10) / 256f) ||
                             actor.Visible != ((native[slot + 0x1a] & 0x80) != 0) ||
                             actor.CollisionEnabled != ((native[slot + 0x24] & 0x80) != 0),

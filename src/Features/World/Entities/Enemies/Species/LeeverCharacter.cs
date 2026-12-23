@@ -33,7 +33,7 @@ internal partial class LeeverCharacter : EnemyCharacter
         _collisionEnabled = false;
         InitializeEnemy(
             position,
-            EnemyCharacterConfiguration.FromImported(record));
+            EnemyCharacterConfiguration.FromImported(record), deferNativeInitialization: true);
         ConfigureSwordKnockback(
             room,
             EnemyKnockbackMotion.Terrain,
@@ -153,7 +153,7 @@ internal partial class LeeverCharacter : EnemyCharacter
     {
         if (_state != LeeverState.Uninitialized)
             return;
-        _random.Next(); // enemyStandardUpdate's state-zero var3d draw.
+        ConsumeNativeStandardInit(_random); // shared property load and state-zero var3d draw.
         _state = LeeverState.Underground;
         SetRandomUndergroundCounter();
     }
