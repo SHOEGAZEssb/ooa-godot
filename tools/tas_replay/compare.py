@@ -9,7 +9,7 @@ import zlib
 
 from timeline import read_updates
 from game_state import FIELDS, RNG_FIELDS, differences, rng_differences, validate_dialogue_position
-from slot_state import SLOT_COUNT, compare_slots
+from slot_state import SLOT_COUNT, FIELDS as SLOT_FIELDS, compare_slots
 
 WIDTH, HEIGHT = 160, 144
 FRAME_BYTES = WIDTH * HEIGHT * 3
@@ -83,7 +83,8 @@ def logical_comparison(original_dir, clone_dir, *, verify_state=False, verify_sl
                       first_difference_by_field={}, rng_fields=RNG_FIELDS,
                       rng_updates_compared=0, rng_mismatch_updates=0, first_rng_difference=None)
     if verify_slots:
-        result.update(object_slots_per_update=SLOT_COUNT, object_slot_updates_compared=0,
+        result.update(object_slots_per_update=SLOT_COUNT, object_slot_fields=SLOT_FIELDS,
+                      object_slot_raw_bytes_compared=False, object_slot_updates_compared=0,
                       object_slot_counts={"match": 0, "difference": 0, "unknown": 0},
                       object_slot_fields_compared=0, object_slot_unknown_fields={},
                       object_slot_occupancy_unavailable_updates=0,

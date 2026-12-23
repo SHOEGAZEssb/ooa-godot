@@ -59,7 +59,7 @@ the clone's replay file slots are in-memory.
   even if the two games later agree. The room can already be mounted while
   Link's summoning cutscene still owns the update; ordinary gameplay snapshots
   start only after that handoff.
-  Opt-in object-slot diagnostics are separate from this gate. The rest of inventory is not compared.
+  The 64-slot comparison is required by default; only the declared live fields are scored. The rest of inventory is not compared.
 - `diff/report.json` includes the first mismatch, LCD-off and unpolled frame
   counts, the first long LCD interval, and capture provenance. If pixels
   differ, `diff/comparison.png` shows original, clone, then RGB difference.
@@ -154,7 +154,10 @@ last timestamp. Game completion is not inferred from the end of the input log.
 The default state comparison records and validates all 64 physical bank-1
 slots at every admitted logical update, including empty slots, alongside
 gameplay state and the RNG bytes. It compares occupancy by address, and named
-live fields when both slots are occupied by the same object. Raw ROM bytes
+live fields when both occupied slots have a confirmed matching ID and sub-ID.
+D000 is the fixed Link object, so it can also compare its live fields before
+the full identity is exposed. Unconfirmed identities leave other payload
+fields unknown rather than producing a misleading match. Raw ROM bytes
 and the clone's WRAM mirror are retained for diagnosis, never scored as equal.
 Full object-slot traces use compressed `updates.jsonl.gz` and
 `clone-updates.jsonl.gz` files. The report includes the first mismatch, the

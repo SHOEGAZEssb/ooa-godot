@@ -66,12 +66,17 @@ def slot_comparison(left, right):
         delta["occupied"] = {"native": left["occupied"], "clone": right["occupied"]}
     elif left["occupied"]:
         lfields, rfields = left["fields"], right["fields"]
+        # D000 is the fixed Link owner even while its native ID changes.
+        # Other physical slots can hold different species or subtypes; do
+        # not score their payload unless the two identities are confirmed.
         identity_differs = any(field in rfields and rfields[field] is not None
                                and not equal(lfields[field], rfields[field])
                                for field in ("id", "subid"))
+        identity_known = left["address"] == 0xD000 or all(
+            field in rfields and rfields[field] is not None for field in ("id", "subid"))
         for field in FIELDS:
             value = rfields.get(field)
-            if value is None or (identity_differs and field not in ("id", "subid", "enabled")):
+            if value is None or ((identity_differs or not identity_known) and field not in ("id", "subid", "enabled")):
                 missing.append(field)
                 continue
             covered += 1

@@ -57,12 +57,12 @@ class ObjectSlotGateTests(unittest.TestCase):
 
     def test_live_fields_are_strict_and_uncovered_fields_are_not_matches(self):
         left, right = self.occupy("part", 15)
-        right["fields"] = {"id": 0, "x_fixed": 27}
+        right["fields"] = {"id": 0, "subid": 0, "x_fixed": 27}
         result = self.compare()
         self.assertEqual(result["slots"]["difference"], 1)
         self.assertEqual(result["differences"][0]["address"], 0xDFC0)
         self.assertEqual(result["differences"][0]["fields"], {"x_fixed": {"native": 0, "clone": 27}})
-        self.assertEqual(result["fields_compared"], 2)
+        self.assertEqual(result["fields_compared"], 3)
         self.assertEqual(result["unknown_fields"]["state"], 1)
         right["fields"]["x_fixed"] = 0
         result = self.compare()
@@ -81,6 +81,23 @@ class ObjectSlotGateTests(unittest.TestCase):
         result = self.compare()
         self.assertEqual(set(result["differences"][0]["fields"]), {"id"})
         self.assertEqual(result["unknown_fields"]["state"], 1)
+
+    def test_unconfirmed_identity_is_not_a_payload_match(self):
+        _, right = self.occupy("interaction", 0)
+        right["fields"] = {"id": 0, "x_fixed": 0, "y_fixed": 45}
+        result = self.compare()
+        self.assertFalse(result["differences"])
+        row = next(row for row in slot_table(state(self.native), state(self.clone), True, 42)
+                   if row["address"] == 0xD040)
+        self.assertEqual(row["fields"]["occupied"], "match")
+        self.assertEqual(row["fields"]["id"], "match")
+        self.assertEqual(row["fields"]["x_fixed"], "unknown")
+        self.assertEqual(row["fields"]["y_fixed"], "unknown")
+        _, fixed = self.occupy("special", 0)
+        fixed["fields"] = {"x_fixed": 5}
+        result = self.compare()
+        self.assertEqual(result["differences"][0]["address"], 0xD000)
+        self.assertEqual(result["differences"][0]["fields"]["x_fixed"], {"native": 0, "clone": 5})
 
     def test_all_represented_active_fields_can_match(self):
         self.occupy("interaction", 0)
