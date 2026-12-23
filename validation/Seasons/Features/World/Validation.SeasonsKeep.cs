@@ -130,6 +130,7 @@ public sealed partial class ValidationRoot
                 int raisedSlot = holding ? 0xd2c4 : 0xd1c4;
                 int health = s.Inventory.HealthQuarters;
                 bool heldBlast = false;
+                int bombHitUpdate = 0;
                 void Fight(int count, bool left = false, int keys = 0) => app.Step(count, left ? Vector2.Left :
                     (keys & 0x40) != 0 ? Vector2.Up : (keys & 0x10) != 0 ? Vector2.Right : Vector2.Zero,
                     MenuRomActions(keys), MenuRomActions(keys),
@@ -144,6 +145,19 @@ public sealed partial class ValidationRoot
                         CompareSeasonsInteractionPixels(fight, graphics, king.CurrentAnimationTexture,
                             king.Animation.CurrentOffset, 0xd080, at, 0);
                     Check("invincibility",king.InvincibilityCounter,fight[0xd0ab]);
+                    Check("var2a bit 7", king.NativeHitPending ? 0x80 : 0, fight[0xd0aa] & 0x80);
+                    Check("var2a", king.HitStatus, fight[0xd0aa]);
+                    if (fight[0xd0aa] == 0x97)
+                    {
+                        Check("previous bomb hit", bombHitUpdate, 0);
+                        Check("bomb hit invincibility", fight[0xd0ab], 30);
+                        bombHitUpdate = update;
+                    }
+                    else if (bombHitUpdate != 0 && update == bombHitUpdate + 1)
+                    {
+                        Check("consumed bomb hit", fight[0xd0aa] & 0x80, 0);
+                        Check("post-hit invincibility", fight[0xd0ab], 29);
+                    }
                     Check("anim",king.AnimationParameter,fight[0xd0a1]);
                     Check("state", (int)king.State, fight[0xd084]);
                     Check("X", (int)(king.Position.X * 256), fight.Word(0xd08c));
@@ -243,6 +257,7 @@ public sealed partial class ValidationRoot
                 FailIf(s.Link.IsCarryingObject != holding || holding && fight[0xd1c4] != 2,
                     $"Keep second pickup at {update}, Link {s.Link.Position}, PART {fight[0xd1c4]} at {fight[0xd1cd]},{fight[0xd1cb]}.");
                 Fight(60);
+                FailIf(bombHitUpdate == 0 || update <= bombHitUpdate, "Missing Seasons PART $3f hit or following enemy update.");
                 if (outcome == KeepOutcome.Damage)
                 {
                     FailIf(king.Health != 4, $"Expected a single hit from the first return, got {king.Health} HP.");

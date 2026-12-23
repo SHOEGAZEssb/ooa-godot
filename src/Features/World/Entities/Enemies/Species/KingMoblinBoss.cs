@@ -2,7 +2,7 @@
 namespace Oracles;
 
 // ENEMY $7f. The two $56 slots and both bomb parts keep their own dispatches.
-internal sealed partial class KingMoblinBoss : EnemyCharacter
+internal sealed partial class KingMoblinBoss : KingMoblinCharacter
 {
     internal override bool InitializationPending => State == 0;
 
@@ -18,7 +18,7 @@ internal sealed partial class KingMoblinBoss : EnemyCharacter
     internal KingMoblinBomb? Bomb { get; set; }
     internal bool EscapeSignal { get; set; }
     private int _angle, _targetX, _z, _speedZ;
-    private bool _hit, _deathSequence;
+    private bool _deathSequence;
     internal override bool CollisionEnabled => !_deathSequence && base.CollisionEnabled;
     protected override Vector2 AnimationDrawOffset => base.AnimationDrawOffset + new Vector2(0,_z >> 8);
     internal void Initialize(KingMoblinEnvironment world, Vector2 position)
@@ -27,11 +27,6 @@ internal sealed partial class KingMoblinBoss : EnemyCharacter
         InitializeEnemy(position,EnemyCharacterConfiguration.FromImported(Data.Actor(0x7f)),
             paletteOverrides:Data.Palettes,positionedOam:true);
         Name="KingMoblin"; Visible=false;
-    }
-    internal void BombHit()
-    {
-        if(!CollisionEnabled || InvincibilityCounter!=0) return;
-        Health--; InvincibilityCounter=30; _hit=true;
     }
     internal void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
     {
@@ -45,9 +40,9 @@ internal sealed partial class KingMoblinBoss : EnemyCharacter
             ZIndex=ObjectDrawPriority.FixedLowPriorityZIndex; // kingMoblin_state0: visible83.
             State=8; Speed=0x1e; Visible=true; RestartAnimation(2); return;
         }
-        if(_hit)
+        if(ConsumeBombHit())
         {
-            _hit=false; World.Sound(SoundId.SndBossDamage);
+            World.Sound(SoundId.SndBossDamage);
             // enemyStandardUpdate gives JUST_HIT priority over NO_HEALTH.
             if(Health>0) Speed=Data.Bytes("speeds")[Health-1];
         }

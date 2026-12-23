@@ -91,8 +91,7 @@ internal sealed partial class KingMoblinBomb : EnemyCharacter, ITerrainShadowSou
                 if(Radius!=0)
                 {
                     DamageLink(frame.Player);
-                    if(Boss.CollisionEnabled && Boss.InvincibilityCounter==0 &&
-                        RoomEntityManager.ObjectCollisionXYOverlaps(BlastBounds(),Boss.CollisionBounds)) Boss.BombHit();
+                    Boss.HitByBlast(BlastBounds());
                 }
                 AdvanceAnimation(); break;
             default: throw new System.NotSupportedException($"PART_KING_MOBLIN_BOMB $3f: unsupported native state ${State:x2}.");

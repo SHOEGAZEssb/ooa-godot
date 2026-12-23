@@ -3,11 +3,11 @@ namespace Oracles;
 internal sealed record KeepBombSpawn(SeasonsKingMoblin King) : RoomEntitySpawn;
 
 // seasons/enemies/kingMoblin.s. The room script owns the door, music and collapse.
-internal sealed partial class SeasonsKingMoblin : EnemyCharacter
+internal sealed partial class SeasonsKingMoblin : KingMoblinCharacter
 {
     internal enum Phase { Initial, Waiting = 8, Choosing, Walking, Pickup, Raising, Resting, KnockedDown }
     private enum Fall { Pending, Recovering, WaitingForBlast, Explosions, Done }
-    private const int HitUpdates = 30, RecoveryUpdates = 60, ExplosionInterval = 15, WarningText = 0x3f06;
+    private const int RecoveryUpdates = 60, ExplosionInterval = 15, WarningText = 0x3f06;
     private const int ReleaseParameter = 3, Released = 0x80, TargetMask = 7, PairSize = 2;
     private const byte BrokenWall = 0xac;
     private readonly RoomEntityManager _world;
@@ -16,7 +16,7 @@ internal sealed partial class SeasonsKingMoblin : EnemyCharacter
     private readonly MoblinCannonData _cannons;
     private readonly byte[] _targets, _speeds, _delays, _offsets, _explosions;
     private int _previous, _targetX, _angle, _speed, _recovery, _remaining;
-    private bool _hit, _warned, _defeated;
+    private bool _warned, _defeated;
     private Fall _fall;
     internal Phase State { get; private set; }
     internal int Counter { get; private set; }
@@ -46,15 +46,6 @@ internal sealed partial class SeasonsKingMoblin : EnemyCharacter
         Visible = false;
     }
 
-    internal void HitByBlast(Rect2 bounds)
-    {
-        if (!CollisionEnabled || InvincibilityCounter != 0 ||
-            !RoomEntityManager.ObjectCollisionXYOverlaps(bounds, CollisionBounds)) return;
-        Health--;
-        InvincibilityCounter = HitUpdates;
-        _hit = true;
-    }
-
     internal override bool TakeSwordHit(Vector2 origin, int damage) => false;
     internal override bool TakeBurnHit(int damage) => false;
 
@@ -71,12 +62,9 @@ internal sealed partial class SeasonsKingMoblin : EnemyCharacter
             Visible = true;
             return;
         }
-        // ordinary weapon contacts continue through @normalStatus.
-        if (NativeHitPending) ClearNativeHitStatus();
         // JUST_HIT precedes NO_HEALTH. The lethal hit retains the raised bomb for one visit.
-        if (_hit)
+        if (ConsumeBombHit())
         {
-            _hit = false;
             if (Health > 0) _speed = _speeds[Health - 1];
             _world.OnSoundRequested(SoundId.SndBossDamage);
             AdvanceInvincibilityCounter();
