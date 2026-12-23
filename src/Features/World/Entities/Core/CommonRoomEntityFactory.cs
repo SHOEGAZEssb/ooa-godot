@@ -332,7 +332,7 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
         MinecartShutterOpenSpawn shutter=>CreateMinecartShutter(shutter.PackedPosition,shutter.ClosedTile,true,room),
         LightableTorchSpawn torch=>new LightableTorchRoomEntity(torch.State,torch.PackedPosition,
             LightableTorchDatabase.For(AssetRoot),owner.OnSoundRequested,(position,tile)=>SetPuzzleTile(room,position,tile),
-            torch.LitQuarterTicks),
+            room.Group, torch.LitQuarterTicks),
         FireballShooterChildSpawn shooter => shooter.Parent.CreateChild(shooter.Position, shooter.TimingIndex),
         RespawnableBushSpawn bush => new RespawnableBushRoomEntity(bush.PackedPosition, bush.DropSubId,
             room, Puzzles, owner.Random, owner.AnimationTick, owner.OnRoomTileChanged),
@@ -523,13 +523,17 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
             return new FountainFairyRoomEntity(EnemyDefinitionDatabase.For(AssetRoot).Get(source.Id, source.SubId),
                 FountainFairyDatabase.For(AssetRoot), position, owner, source.Flags);
         if (handler.Handler is EnemyHandlerKind.ArmMimic or EnemyHandlerKind.CheepCheep or
-            EnemyHandlerKind.Whisp or EnemyHandlerKind.Peahat or EnemyHandlerKind.Moldorm)
+            EnemyHandlerKind.Whisp or EnemyHandlerKind.Peahat or EnemyHandlerKind.Moldorm or EnemyHandlerKind.SandCrab)
         {
             var record = EnemyDefinitionDatabase.For(AssetRoot).Get(source.Id, source.SubId);
             var combatSource = handler.CombatSource(source, killableEnemyIndex);
             string name = $"{handler.Handler}_{source.Order}_{instance}";
             switch (handler.Handler)
             {
+                case EnemyHandlerKind.SandCrab:
+                    var crab = new SandCrabCharacter { Name = name, ZIndex = ObjectDrawPriority.BehindLinkZIndex };
+                    crab.Initialize(record, room, position, owner.Random);
+                    return new SandCrabRoomEntity(crab, combatSource, owner.OnSoundRequested);
                 case EnemyHandlerKind.CheepCheep:
                     var cheepCheep = new CheepCheepCharacter
                     {

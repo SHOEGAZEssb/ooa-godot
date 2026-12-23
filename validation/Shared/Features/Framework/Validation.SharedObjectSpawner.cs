@@ -44,6 +44,7 @@ public sealed partial class ValidationRoot
                 (EnemyId.Peahat, 0, EnemyHandlerKind.Peahat, 0xd5),
                 (EnemyId.ArmMimic, 0, EnemyHandlerKind.ArmMimic, 0xb7),
                 (EnemyId.Moldorm, 0, EnemyHandlerKind.Moldorm, 0xb8),
+                (EnemyId.SandCrab, 0, EnemyHandlerKind.SandCrab, 0x90),
                 (0x4a, 0, EnemyHandlerKind.SwordEnemy, 0xb4), (0x4a, 1, EnemyHandlerKind.SwordEnemy, 0xb4),
                 (0x25, 0, EnemyHandlerKind.GopongaFlower, 0xa3), (0x30, 0, EnemyHandlerKind.Tektite, 0x91),
                 (0x30, 1, EnemyHandlerKind.Tektite, 0x91), (0x3a, 0, EnemyHandlerKind.WaterTektite, 0x90),
@@ -58,7 +59,7 @@ public sealed partial class ValidationRoot
                     preview.GetTexture(entry, false) is null,
                     $"Seasons debug enemy ${id:x2}:${subId:x2} requires its native handler, collision mode and preview.");
             }
-            FailIf(native.Length != 177 || native.Count(entry => entry.Classification == EnemyHandlerClassification.Unimplemented) != 72 ||
+            FailIf(native.Length != 177 || native.Count(entry => entry.Classification == EnemyHandlerClassification.Unimplemented) != 71 ||
                 native.Single(entry => entry.Id == SeasonsEnemyId.Agunima) is not { Handler: EnemyHandlerKind.Agunima, CollisionMode: 0x43, SupportsStandaloneConstruction: false } ||
                 native.Single(entry => entry.Id == SeasonsEnemyId.Gohma) is not { Handler: EnemyHandlerKind.Gohma, CollisionMode: 0xcb, SupportsStandaloneConstruction: false } ||
                 native.Where(entry => entry.Id == 0x0f).Any(entry => entry.SubId is not (1 or 3) ||

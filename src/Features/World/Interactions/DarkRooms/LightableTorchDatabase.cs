@@ -10,6 +10,7 @@ internal sealed class LightableTorchDatabase
     private readonly Dictionary<string,int> _values=[];
     internal int UnlitTile=>Value("unlit-tile");
     internal int LitTile=>Value("lit-tile");
+    internal int OverworldLitTile => Value("overworld-lit-tile");
     internal int TorchRadiusY=>Value("radius-y");
     internal int TorchRadiusX=>Value("radius-x");
     internal int TorchItemCollision=>Value("item-collision");
@@ -22,7 +23,7 @@ internal sealed class LightableTorchDatabase
         var table=GeneratedTable.Load(root+"objects/lightable_torch_constants.tsv",
             new("PART$06 permanent torch parameters",GeneratedTableKeySemantics.Unique,["key","value"],["key"],headerRequired:true));
         foreach(var row in table.Rows)_values.Add(row.RequiredString(0),row.UnsignedDecimal(1));
-        if(_values.Count!=8)throw new InvalidOperationException($"{table.Path}: expected eight torch and dark-room parameters.");
+        if(_values.Count!=9)throw new InvalidOperationException($"{table.Path}: expected nine torch and dark-room parameters.");
     }
     private int Value(string key)=>_values.TryGetValue(key,out int value)?value:
         throw new InvalidOperationException($"PART$06: missing imported parameter {key}.");

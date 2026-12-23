@@ -184,6 +184,8 @@ internal static partial class NativeIndexCompiler
                 "tileReplacement_group0Map62", "tileReplacement_group2_3Mapb5", "tileReplacement_group0Map60",
                 "tileReplacement_group0Map61", "tileReplacement_group0Map70", "tileReplacement_group0Map71",
                 "tileReplacement_group0Map81", "tileReplacement_group0Map0d", "tileReplacement_group0Map1d",
+                "tileReplacement_group0Mape4", "interactionCode90@scriptTable",
+                "jewelHelperScript_createBridgeToXJewelMoldorm",
                 "horonVillagePortalBridgeSpawner",
                 "tileReplacement_group4Map78", "tileReplacement_group4Map64@tileReplaceTable",
                 "tileReplacement_group4Map61@rect", "d4floorTrapRoom_tilesToBreak",

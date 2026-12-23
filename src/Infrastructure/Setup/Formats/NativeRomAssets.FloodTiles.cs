@@ -75,6 +75,13 @@ internal sealed partial class NativeRomAssets
             for (int x = 0; x < 3; x++)
                 Tile(0, room, 0, room, mask, _rom[p + 18] + x, bottom, 0);
         }
+        const int jewelBridge = 0xe4;
+        label = prefix + "0Mape4";
+        p = _symbols[label];
+        Tile(0, jewelBridge, 0, jewelBridge, _rom[p + 4], _rom[p + 8], _rom[p + 11], 1);
+        for (int pair = Pointer(p + 14, 0); _rom[pair] != 0; pair += 2)
+        for (int x = 0; x < 2; x++)
+            Tile(0, jewelBridge, 0, jewelBridge, _rom[p + 4], _rom[pair] + x, _rom[pair + 1], 0, "*", "@table_group0Mape4");
         label = prefix + "4Map78";
         p = _symbols[label];
         Tile(4, 0x78, 4, 0x78, BitMask(p + 4), _rom[p + 7], _rom[p + 10], 0);

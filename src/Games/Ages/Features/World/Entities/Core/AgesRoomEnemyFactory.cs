@@ -215,22 +215,6 @@ internal sealed class AgesRoomEnemyFactory(RoomEntityManager owner, EnemyDatabas
 
 
 
-            case EnemyHandlerKind.SandCrab:
-                if (!enemies.TryGetImportedEnemyDefinition(
-                    source, out ImportedEnemyDefinition sandCrabRecord))
-                {
-                    throw MissingEnemyDefinition(handler, source);
-                }
-                var sandCrab = new SandCrabCharacter
-                {
-                    Name = $"SandCrab_{source.Order}_{instance}",
-                    ZIndex = ObjectDrawPriority.BehindLinkZIndex
-                };
-                sandCrab.Initialize(
-                    sandCrabRecord, room, position, _random);
-                return new SandCrabRoomEntity(
-                    sandCrab, combatSource, owner.OnSoundRequested);
-
 
 
 

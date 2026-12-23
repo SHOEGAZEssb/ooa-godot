@@ -4,12 +4,10 @@ namespace Oracles;
 internal partial class SandCrabCharacter : EnemyCharacter, ISwitchHookEnemy, ITerrainShadowSource
 {
     internal override bool InitializationPending => _state == SandCrabState.Uninitialized;
-    private SandCrabBehaviorProfile? _behaviorSourceCache;
-    private SandCrabBehaviorProfile _behavior => _behaviorSourceCache ??= EnemyBehaviorTables.For(AssetRoot).SandCrab;
+    private readonly SandCrabBehaviorProfile _behavior = CommonEnemyBehavior.Shared.SandCrab;
     private OracleRandom _random = null!;
     private EnemyTerrainMovement _movement = null!;
-    private ScentSeedAttraction? _scentAttractionCache;
-    private ScentSeedAttraction _scentAttraction => _scentAttractionCache ??= new();
+    private readonly ScentSeedAttraction _scentAttraction = new();
     private SandCrabState _state;
     private int _counter;
     private int _angle;
@@ -44,6 +42,15 @@ internal partial class SandCrabCharacter : EnemyCharacter, ISwitchHookEnemy, ITe
             position,
             EnemyCharacterConfiguration.FromImported(record));
         ConfigureSwordKnockback(room, EnemyKnockbackMotion.Terrain);
+        Visible = false;
+    }
+
+    internal void InitializeMovement()
+    {
+        // enemyStandardUpdate seeds var3d before enemyCode1a, including scroll preload.
+        _scentAttraction.Initialize(_random.Next().Value);
+        _state = SandCrabState.ChoosingDirection;
+        Visible = true;
     }
 
     internal void UpdateFrame(Vector2? scentSeedTarget = null)
@@ -86,8 +93,7 @@ internal partial class SandCrabCharacter : EnemyCharacter, ISwitchHookEnemy, ITe
                 return;
 
             case SandCrabState.Uninitialized:
-                _state = SandCrabState.ChoosingDirection;
-                Visible = true;
+                InitializeMovement();
                 return;
 
             case SandCrabState.ChoosingDirection:
@@ -111,16 +117,8 @@ internal partial class SandCrabCharacter : EnemyCharacter, ISwitchHookEnemy, ITe
                     return;
                 }
 
-                Vector2 before = Position;
-                bool moved = _movement.MoveUsingAdjacentWalls(
-                    _angle, _speedRaw, allowHoles: false, topDown: false);
-                bool crossedPixel =
-                    Mathf.FloorToInt(before.X) != Mathf.FloorToInt(Position.X) ||
-                    Mathf.FloorToInt(before.Y) != Mathf.FloorToInt(Position.Y);
-                bool wallSlide = (_angle & 0x08) == 0
-                    ? !Mathf.IsEqualApprox(before.X, Position.X)
-                    : !Mathf.IsEqualApprox(before.Y, Position.Y);
-                if (!moved || !crossedPixel && !wallSlide)
+                // hFF8D also reports a fractional SPEED_40 step without a pixel carry.
+                if (!_movement.MoveUsingAdjacentWalls(_angle, _speedRaw, allowHoles: false, topDown: false))
                     _state = SandCrabState.ChoosingDirection;
                 AdvanceAnimation();
                 return;

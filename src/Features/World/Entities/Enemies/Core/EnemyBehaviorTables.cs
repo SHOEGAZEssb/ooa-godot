@@ -64,7 +64,7 @@ internal sealed class EnemyBehaviorTables
     internal ZolBehaviorProfile Zol => GelZolDatabase.For(_assetRoot).Zol;
     internal LeeverBehaviorProfile Leever { get; }
     internal RiverZoraBehaviorProfile RiverZora => RiverZoraBehaviorProfile.For(_assetRoot);
-    internal SandCrabBehaviorProfile SandCrab { get; }
+    internal SandCrabBehaviorProfile SandCrab => CommonEnemyBehavior.Shared.SandCrab;
     internal BoomerangMoblinBehaviorProfile BoomerangMoblin { get; }
     internal RopeBehaviorProfile Rope => RopeDatabase.For(_assetRoot).Behavior;
     internal IReadOnlyList<EnemyBehaviorValue> BladeTrap { get; }
@@ -196,15 +196,6 @@ internal sealed class EnemyBehaviorTables
 
         ArrowDarknutDirectionMask = TakeValues(groups, "arrow-darknut", "direction-mask", 1);
         ArrowDarknutCollisionEffects = TakeValues(groups, "arrow-darknut", "collision-effects", 32);
-
-        values = TakeValues(groups, "sand-crab", "state-profile", 5);
-        SandCrab = new(
-            values[0].Value,
-            values[1].Value,
-            values[2].Value,
-            values[3].Value,
-            values[4].Value,
-            values);
 
         values = TakeValues(groups, "boomerang-moblin", "state-profile", 1);
         BoomerangMoblin = new(values[0].Value, values);
@@ -412,7 +403,7 @@ internal sealed class EnemyBehaviorTables
             TakeValues(groups, "vire", "behaviors", 16), TakeValues(groups, "vire", "spawn-positions", 24),
             TakeValues(groups, "vire", "bat-z", 8), TakeValues(groups, "vire", "bat-offsets", 2),
             TakeValues(groups, "vire", "collision-effects", 32), TakeValues(groups, "vire", "active-collisions", 32));
-        const int expectedRows = 2527;
+        const int expectedRows = 2522;
         if (table.Rows.Count != expectedRows || groups.Count != 0)
         {
             throw new InvalidOperationException(

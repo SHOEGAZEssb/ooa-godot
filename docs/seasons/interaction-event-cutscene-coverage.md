@@ -14,7 +14,7 @@
 | Inventory | R | P | M | D | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Interaction IDs `$00-$e7` | 82 | 75 | 68 | 7 | 232 |
-| Expanded placed interaction contexts | 589 | 4 | 442 | 0 | 1035 |
+| Expanded placed interaction contexts | 590 | 4 | 441 | 0 | 1035 |
 
 | Source placement inventory | Count |
 | --- | ---: |
@@ -175,7 +175,7 @@
 | `$8d` | [sunkenCityNpcs](../../external/oracles-disasm/object_code/seasons/interactions/sunkenCityNpcs.s) | `$00-$03` | — | — | 1 | R | Master Diver plaque exchange and Flippers reward |
 | `$8e` | [8e](../../external/oracles-disasm/object_code/seasons/interactions/8e.s) | — | — | — | 1 | R | Fickle-girl wand |
 | `$8f` | [oldManWithJewel](../../external/oracles-disasm/object_code/seasons/interactions/oldManWithJewel.s) | `$00` | — | — | 0 | M | — |
-| `$90` | [jewelHelper](../../external/oracles-disasm/object_code/seasons/interactions/jewelHelper.s) | `$00-$07` | — | — | 1 | P | Gasha Seed chest or linked Vire encounter `$06` and Pyramid Jewel pickup `$07` |
+| `$90` | [jewelHelper](../../external/oracles-disasm/object_code/seasons/interactions/jewelHelper.s) | `$00-$07` | — | — | 1 | P | X-shaped Jewel torch bridge `$02`, Gasha Seed chest or linked Vire encounter `$06` and Pyramid Jewel pickup `$07` |
 | `$91` | [bubble](../../external/oracles-disasm/object_code/common/interactions/bubble.s) | — | — | — | 2 | M | — |
 | `$92` | [jewel](../../external/oracles-disasm/object_code/seasons/interactions/jewel.s) | — | — | — | 1 | M | — |
 | `$93` | [makuSeed](../../external/oracles-disasm/object_code/seasons/interactions/makuSeed.s) | `$00` | — | — | 1 | P | Falling seed `$01`; placed `$00` missing |
@@ -385,7 +385,7 @@
 | `0:df` | [M] `$5e:$00/v$00` quicksand<br>[M] `$5e:$04/v$00` quicksand<br>[M] `$c7:$bc/v$00` createObjectAtEachTileindex |
 | `0:e0` | [M] `$6b:$1c/v$00` miscellaneous1 |
 | `0:e2` | [M] `$74:$04/v$00` 74<br>[M] `$b2:$02/v$00` shipPiratian<br>[R] `$b1:$10/v$00` shipPiratian |
-| `0:e4` | [M] `$90:$02/v$00` jewelHelper |
+| `0:e4` | [R] `$90:$02/v$00` jewelHelper |
 | `0:e6` | [R] `$2d:$82/v$00` miscNpcs |
 | `0:e7` | [R] `$3d:$80/v$00` miscNpcs<br>[R] `$d8:$00/v$00` linkedFountainLady<br>[R] `$4c:$07/v$00` miscStatusObjects<br>[R] `$4c:$08/v$00` miscStatusObjects |
 | `0:e9` | [R] `$27:$00/v$00` sokra<br>[R] `$37:$83/v$00` miscNpcs<br>[R] `$80:$01/v$00` fickleOldMan<br>[R] `$6b:$0b/v$00` miscellaneous1<br>[R] `$6b:$0b/v$00` miscellaneous1<br>[R] `$3e:$00/v$00` miscBoyNpcs<br>[R] `$3e:$01/v$00` miscBoyNpcs<br>[R] `$3e:$03/v$00` miscBoyNpcs<br>[R] `$3e:$12/v$00` miscBoyNpcs<br>[R] `$3e:$13/v$00` miscBoyNpcs<br>[R] `$c4:$00/v$00` zeldaVillagersRoom |
@@ -838,6 +838,7 @@
 
 | Scope | Verification status |
 | --- | --- |
+| Western Coast `$90:$02` in `$0:$e4` | `ValidateSeasonsJewelBridgeRom` stages spring, a Slingshot and Link at `$57` with enemies held. It compares a full part pool, Ember Seed contact, flag `$40`, flame and bridge pixels, tile timing, sound requests and solved re-entry against Seasons. `ValidateAgesOverworldTorchRom` stages a permanent torch in Ages group zero. `ValidateSharedSandCrabRom` compares the `$1a:$00` pairs in `$0:$e4/$e5` and Ages `$0:$b9`, including RNG, movement, sprite pixels and scroll initialization. |
 | Rupee old man `$99` | `ValidateSeasonsOldManPlacementRom` stages entry to `$5:01` and `$1:9a`, an empty wallet and textbox closure. It compares both object streams, the position override, sprite pixels, the 300-rupee gift, HUD, sound requests, flag `$40` and control release against Seasons. `ValidateSeasonsOldManPaymentRom` stages exterior approaches, inventory, winter at `$0:28` and uncovered fee entrances. It burns the gift trees, enters `$5:01`, `$5:02` and `$5:04-$5:08`, compares dialogue and payments across wallet balances, and checks return visits. `ValidateSeasonsOldManCave` covers cancellation and re-entry at `$5:03`. |
 | Biggoron `$52:$00` in `$0:$08` | `ValidateSeasonsBiggoronRom` walks north from `$0:$18` and compares scroll initialization and the first normal update. Both update schedules compare sprite and mouth pixels, missing soup, refusal, the Goron Vase, full interaction slots, postgame secret cancellation and acceptance, reward effects, sound requests, flags, control release and re-entry. Room fixtures stage inventory, flags, starting positions, text choices and dismissal, and the ROM secret menu result. |
 | Ring Box Goron `$3b:$16` in `$5:$c5` | `ValidateSeasonsGoronRingBoxRom` stages room entry, inventory, choices and textbox closure. It walks Link to the Goron and compares both Biggoron states, refusal, missing and level 1–3 boxes, repeat dialogue and re-entry against Seasons. Both update schedules check sprite pixels, reward timing, item sound, flag `$40` and control release. With all interaction slots occupied, the flag is set without granting the upgrade. |

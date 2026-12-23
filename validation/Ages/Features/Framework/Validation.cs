@@ -485,6 +485,8 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSeasonsGoronSecretRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsLinkedMasterDiverRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsMrWriteRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsJewelBridgeRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateAgesOverworldTorchRom, requiresRom: true);
         RunIsolatedValidation(ValidateSeasonsHoronSquareRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsZeldaRescueRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsZeldaHealingRom, requiresRom: true, usesAgesFixture: false);
@@ -1931,6 +1933,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSymmetryEnemies);
         RunIsolatedValidation(ValidateCheepCheeps);
         RunIsolatedValidation(ValidateSharedCheepCheepRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedSandCrabRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedCrowRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateLeeverAndLynelRoomsRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateCheepCheepPublicationRom, requiresRom: true);

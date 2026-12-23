@@ -187,6 +187,10 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
     private SeasonsPyramidJewelHelper CreateJewelHelper(NativeObjectInstruction source, OracleRoomData room) =>
         new(session, source, room, TrySpawnVire);
 
+    private SeasonsJewelBridge CreateJewelBridge(NativeObjectInstruction source, OracleRoomData room) =>
+        new(session, source, room, _torches, TalkNpcs.NativeTable("jewel-bridge-torch"),
+            CutsceneCommandCatalog.Load(AssetRoot + "cutscenes/jewel_bridge.tsv"));
+
     private IRoomEntity CreateScriptInteraction(SeasonsScriptInteractionSpawn spawn, OracleRoomData room)
     {
         int id = spawn.Symbol switch
@@ -470,6 +474,8 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
         { Id: SeasonsInteractionId.Miscellaneous1, SubId: SeasonsMasterDiverPuzzle.SubId } =>
             static (factory, row, room) => new SeasonsMasterDiverPuzzle(factory.Session, row, room,
                 factory.TalkNpcs.Program(row.Id, row.SubId, 0)),
+        { Id: SeasonsInteractionId.JewelHelper, SubId: SeasonsJewelBridge.SubId } =>
+            static (factory, row, room) => factory.CreateJewelBridge(row, room),
         { Id: SeasonsInteractionId.JewelHelper, SubId: SeasonsPyramidJewelHelper.Chest or SeasonsPyramidJewelHelper.Jewel } =>
             static (factory, row, room) => factory.CreateJewelHelper(row, room),
         { Id: SeasonsInteractionId.DatingRosa, SubId: 2 } =>
@@ -709,7 +715,7 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
                 (position, tile) => _common.SetPuzzleTile(room, position, tile));
         if (source is { Id: PartId.LightableTorch, SubId: 0 })
             return new LightableTorchRoomEntity(_torches, source.PackedPosition, LightableTorchDatabase.For(AssetRoot),
-                owner.OnSoundRequested, (position, tile) => _common.SetPuzzleTile(room, position, tile));
+                owner.OnSoundRequested, (position, tile) => _common.SetPuzzleTile(room, position, tile), room.Group);
         if (source is { Id: PartId.DarkRoomHandler, SubId: 1 })
             _torches = new DarkRoomState(room, LightableTorchDatabase.For(AssetRoot), owner.ScreenTransitionActive);
         if (source is { Id: PartId.DarkRoomHandler, SubId: 0 or 1 } && _torches is DarkRoomState dark)

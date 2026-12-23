@@ -16,6 +16,7 @@ internal sealed class CommonEnemyBehavior
     internal FireballShooterBehaviorProfile FireballShooter { get; }
     internal EnemyBehaviorValue HardhatSpeed { get; }
     internal EnemyBehaviorValue SparkSpeed { get; }
+    internal SandCrabBehaviorProfile SandCrab { get; }
     internal IReadOnlyList<EnemyBehaviorValue> DragonflyAngles { get; }
     internal PolsVoiceBehaviorProfile PolsVoice { get; }
 
@@ -56,6 +57,8 @@ internal sealed class CommonEnemyBehavior
         FireballShooter = new(Values("fireball-shooter", 6), Values("fireball-timings", 4));
         HardhatSpeed = Values("hardhat-speed",1)[0];
         SparkSpeed = Values("spark-speed", 1)[0];
+        values = Values("sand-crab", 5);
+        SandCrab = new(values[0].Value, values[1].Value, values[2].Value, values[3].Value, values[4].Value, values);
         DragonflyAngles = Values("dragonfly-angles", 4);
         values = Values("pols-voice", 13);
         PolsVoice = new(values[0].Value, values[1].Value, values[2].Value, values[3].Value,

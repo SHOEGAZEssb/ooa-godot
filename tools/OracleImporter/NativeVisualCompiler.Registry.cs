@@ -58,6 +58,7 @@ internal static partial class NativeIndexCompiler
         Register(0x17, "ghini", 0x00, 0x01, 0x02);
         Register(0x18, "buzzblob");
         Register(0x19, "whisp");
+        Register(0x1a, "sand-crab");
         Register(0x1b, "spiny-beetle", 0x00, 0x01, 0x03);
         Register(0x22, "arrow-moblin", 0x00, 0x01);
         Register(0x23, "pols-voice");
@@ -89,7 +90,6 @@ internal static partial class NativeIndexCompiler
             Register(0x10, "rope", 0x00, 0x01);
             Register(0x12, "gibdo");
             Register(0x15, "bubble");
-            Register(0x1a, "sand-crab");
             Register(0x1c, "iron-mask", 0x00, 0x01);
             Register(0x20, "masked-moblin", 0x00, 0x01);
             Register(0x21, "arrow-darknut", 0x00, 0x01);

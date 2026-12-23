@@ -26,6 +26,9 @@ on showtextlowindex group=Text
 on showtextnonexitable,showtextnonexitablelowindex host=NativeYield handler=@locked
 on spawninteraction,spawnitem,xorcfc0bit host=NativeYield
 
+table cutscenes/jewel_bridge
+use scripts:jewelHelperScript_createBridgeToXJewelMoldorm
+
 table cutscenes/disappearing_chest
 use dungeonScripts:snakesRemainsScript_timerForChestDisappearing
   at 11 handler=WriteFloor

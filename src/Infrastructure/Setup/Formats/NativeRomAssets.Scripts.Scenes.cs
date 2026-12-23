@@ -55,6 +55,15 @@ internal sealed partial class NativeRomAssets
             result.Append(identity[0]).Append('\t');
             switch (identity[0])
             {
+                case "jewel-bridge-torch":
+                    int script = _symbols["jewelHelperScript_createBridgeToXJewelMoldorm"];
+                    const int bridgeSubId = 0x02;
+                    if (Word(_symbols["interactionCode90@scriptTable"] + bridgeSubId * sizeof(ushort)) !=
+                        BankSize + (script & BankMask) || _rom[pointer + 13] != 0x06)
+                        throw new System.IO.InvalidDataException("Unexpected jewelHelper.s $90:$02 script or PART $06.");
+                    int position = (_rom[pointer + 17] & 0xf0) | (_rom[pointer + 21] >> 4);
+                    result.Append($"{_rom[pointer + 4]:x2},{position:x2}");
+                    break;
                 case "mr-write-torch":
                     int tile = (_rom[pointer + 20] & 0xf0) | (_rom[pointer + 24] >> 4);
                     result.Append($"{_rom[pointer + 4]:x2},{tile:x2}");

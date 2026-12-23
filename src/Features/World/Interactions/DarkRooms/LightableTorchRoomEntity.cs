@@ -17,6 +17,7 @@ internal sealed partial class LightableTorchRoomEntity : Node2D,
     private bool _initialized;
     private bool _hit;
     private readonly int? _litQuarterTicks;
+    private readonly byte _litTile;
     private int _remaining;
 
     public Node2D Node => this;
@@ -36,10 +37,12 @@ internal sealed partial class LightableTorchRoomEntity : Node2D,
         int packedPosition,
         LightableTorchDatabase data,
         Action<int> playSound,
-        Action<byte,byte> setTile, int? litQuarterTicks = null)
+        Action<byte,byte> setTile, int group, int? litQuarterTicks = null)
     {
         _state = state;
         _litQuarterTicks = litQuarterTicks;
+        // only permanent PART $06:$00 checks wActiveGroup before setTile.
+        _litTile = (byte)(group == 0 && litQuarterTicks is null ? data.OverworldLitTile : data.LitTile);
         _data = data;
         _playSound = playSound;
         _setTile = setTile;
@@ -77,7 +80,7 @@ internal sealed partial class LightableTorchRoomEntity : Node2D,
 
         _state.IncrementLitCount();
         _playSound(_data.LightSound);
-        _setTile((byte)PackedPosition,(byte)_data.LitTile);
+        _setTile((byte)PackedPosition, _litTile);
         if (_litQuarterTicks is int duration)
         {
             _remaining = Math.Max(1, duration);

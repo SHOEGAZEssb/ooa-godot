@@ -8,6 +8,7 @@ public sealed class OracleAnimationData
     private readonly Header[] _headers;
     private readonly Dictionary<int, Frame[][]> _groups = new();
     private readonly Dictionary<int,int> _initialStates=[];
+    private readonly Dictionary<int, int[][]> _queuedSchedules = [];
     private readonly Image[] _sheets = new Image[3];
 
     private readonly string _assetRoot;
@@ -42,13 +43,46 @@ public sealed class OracleAnimationData
         if (group == 0xff || !_groups.TryGetValue(group, out Frame[][]? tracks))
             return Array.Empty<int>();
 
+        if (_assetRoot == SeasonsGameContent.AssetRoot)
+        {
+            if (!_queuedSchedules.TryGetValue(group, out var schedule))
+                _queuedSchedules[group] = schedule = BuildQueuedSchedule(tracks, _initialStates[group]);
+            int period = schedule.Length / 2;
+            long update = Math.Max(0, tick);
+            return schedule[update < period ? update : period + update % period];
+        }
+
         var result = new List<int>();
         foreach (Frame[] track in tracks)
             AppendAppliedHeaders(track, tick, result,(_initialStates[group]&0x80)!=0);
         return result.ToArray();
     }
 
-    /// <summary>Direct loads skip three eager updates and drain at most one prior header per update.</summary>
+    // animations.s: Seasons drains one initial data update, then one queued upload per tick.
+    // keep the first cycle separate because initialization drains simultaneous writes immediately.
+    private static int[][] BuildQueuedSchedule(Frame[][] tracks, int state)
+    {
+        int period = 1;
+        foreach (var track in tracks)
+        {
+            int duration = track.Sum(frame => frame.Duration);
+            int gcd = (int)System.Numerics.BigInteger.GreatestCommonDivisor(period, duration);
+            period = checked(period / gcd * duration);
+        }
+        var playback = new DirectPlayback();
+        playback.Load(tracks, state);
+        var schedule = new int[2 * period][];
+        int[] active = schedule[0] = playback.Initialize();
+        for (int tick = 1; tick < schedule.Length; tick++)
+        {
+            if (playback.Advance() is int header)
+                active = [.. active.Where(previous => previous != header), header];
+            schedule[tick] = active;
+        }
+        return schedule;
+    }
+
+    /// <summary>Direct loads skip initialization and drain at most one prior header per update.</summary>
     public int[] GetActiveHeadersAfterDirectLoad(int group, long completedUpdates)
     {
         if (group == 0xff || !_groups.TryGetValue(group, out Frame[][]? tracks))
@@ -80,6 +114,14 @@ public sealed class OracleAnimationData
             _indices = new int[tracks.Length];
             _counters = tracks.Select(track => track[0].Duration).ToArray();
             _forced = (state & 0x80) != 0;
+        }
+
+        internal int[] Initialize()
+        {
+            Advance();
+            int[] uploads = _pending.ToArray();
+            _pending.Clear();
+            return uploads;
         }
 
         internal int? Advance()

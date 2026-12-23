@@ -256,10 +256,6 @@ internal sealed partial class NativeRomAssets
 
         Leever();
 
-        start = _symbols["enemyCode1a"];
-        Profile("sand-crab", "state-profile", EnemySource + "sandCrab.s:state-entry-operands",
-            B(0x68), B(0x67), B(0x6f), B(0x75), B(0x79));
-
         Stream("boomerang-moblin", "route-counters", EnemySource + "boomerangMoblin.s:@counterVals",
             "enemyCode0a@counterVals", 4);
 
