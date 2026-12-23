@@ -58,6 +58,7 @@ public partial class NpcCharacter : TransitionOffsetNode2D, ITerrainShadowSource
     // Object.visible bit 7 starts clear in a newly allocated interaction slot.
     // Graphics/animation setup alone does not admit it to objectQueueDraw.
     private bool _nativeVisible;
+    private bool _logicOnly;
     private bool _nativeDrawFlagsCleared;
     private bool _terrainEffectsEnabled;
     int? ITerrainShadowSource.TerrainShadowZHigh =>
@@ -222,6 +223,22 @@ public partial class NpcCharacter : TransitionOffsetNode2D, ITerrainShadowSource
         return npc;
     }
 
+    // Background-only interaction controllers own native slots and scripts,
+    // but do not load a sprite, choose an animation, or enter the draw queue.
+    internal static NpcCharacter CreateLogicOnly(int group, int room, int id, int subid, Vector2 position, string assetRoot)
+    {
+        var record = new NpcRecord(group, room, id, subid, (int)position.Y, (int)position.X,
+            0, 0, "", 0, 0, 0, false, "", "", "", "", "", NpcImplementationClassification.EventOwned);
+        var actor = new NpcCharacter
+        {
+            Name = $"Interaction_{id:x2}_{subid:x2}", AssetRoot = assetRoot,
+            _baseRecord = record, Record = record, _logicOnly = true,
+            _scriptVisible = false, _nativeDrawFlagsCleared = true, _blocksLink = false,
+            Position = position, TimeWarpSolidPosition = position, Visible = false
+        };
+        return actor;
+    }
+
     internal void Initialize(NpcRecord record, string assetRoot)
     {
         AssetRoot = assetRoot;
@@ -232,6 +249,7 @@ public partial class NpcCharacter : TransitionOffsetNode2D, ITerrainShadowSource
         _flagVisible = true;
         _scriptVisible = true;
         _nativeVisible = false;
+        _logicOnly = false;
         _nativeDrawFlagsCleared = false;
         _terrainEffectsEnabled = false;
         _scriptDrawOffset = Vector2.Zero;
@@ -639,6 +657,8 @@ public partial class NpcCharacter : TransitionOffsetNode2D, ITerrainShadowSource
 
     internal void SetScriptVisible(bool visible)
     {
+        if (visible && _logicOnly)
+            throw new InvalidOperationException("A logic-only interaction cannot publish a sprite.");
         _scriptVisible = visible;
         if (visible) { _nativeVisible = true; _nativeDrawFlagsCleared = false; }
         RefreshVisibility();
@@ -647,6 +667,8 @@ public partial class NpcCharacter : TransitionOffsetNode2D, ITerrainShadowSource
 
     internal void ShowInitializedPresentation()
     {
+        if (_logicOnly)
+            throw new InvalidOperationException("A logic-only interaction cannot publish a sprite.");
         _nativeVisible = true;
         _nativeDrawFlagsCleared = false;
         RefreshVisibility();

@@ -149,6 +149,18 @@ public sealed partial class ValidationRoot
                 session.DebugTravel(0,0xd9);session.Link.WarpTo(new(80,104));
                 void Step(int count,Vector2 movement=default)=>app.Step(count,movement,batched:batched);
                 Step(4);
+                var controller = session.Entities.EntityAdapters<SeasonsMakuTreeRoomEntity>().Single(actor => actor.Gate);
+                var reference = new LinkCollisionRom(bankedStack: true, game: OracleGame.Seasons);
+                const int slot = 0xdf40;
+                reference[0xffac] = 0x40; reference[0xffad] = 0xdf;
+                reference[slot] = 1; reference[slot+1] = 0x22; reference[slot+2] = 0x0a;
+                reference[slot+0x0b] = 48; reference[slot+0x0d] = 80;
+                reference[0xcc30] = 0xd9; reference[0xcd00] = 1;
+                reference.Call(0x54e8, bank: 8, objectPage: 0xdf, objectOffset: 0x40);
+                FailIf(reference[slot+4] != 1 || controller.ReadByte(0x44) != reference[slot+4] ||
+                    controller.Npc.NativeDrawFlags != reference[slot+0x1a] ||
+                    controller.Npc.CurrentAnimationCounter != reference[slot+0x20] || controller.Npc.Visible,
+                    "Native gate script initializes control state without loading a sprite or animation.");
                 WalkSeasons(app,session,point=>point.X==80&&point.Y==54);
                 Step(8,Vector2.Up);
                 FailIf(!session.Collision.Collides(new(80,24)) || session.Link.Position.Y<40 || session.Save.HasRoomFlag(0,0xd9,0x80),

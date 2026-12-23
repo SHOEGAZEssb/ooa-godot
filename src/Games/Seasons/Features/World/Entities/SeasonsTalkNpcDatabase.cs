@@ -127,7 +127,9 @@ internal sealed class SeasonsTalkNpcDatabase
     internal IReadOnlyList<CutsceneCommand> Program(string name) => _scripts[name];
     internal IReadOnlyList<CutsceneCommand> Program(int id, int variant, int state) => _scripts[_selectors[(id, variant, state)]];
     internal NpcCharacter CreateMakuActor(NativeObjectInstruction source, OracleRoomData room, Color[,] palettes) =>
-        SeasonsNpcPresentation.CreateActor(_visuals[(0x87,0)],source.Id,source.SubId,new(source.X,source.Y),
+        source.Id == 0x22
+        ? NpcCharacter.CreateLogicOnly(room.Group, room.Id, source.Id, source.SubId, new(source.X, source.Y), room.AssetRoot)
+        : SeasonsNpcPresentation.CreateActor(_visuals[(0x87,0)],source.Id,source.SubId,new(source.X,source.Y),
             index=>Animation(0x87,index),palettes,room.Group,room.Id);
     internal NpcCharacter CreateUninitializedActor(NativeObjectInstruction source, OracleRoomData room, Color[,] palettes) =>
         SeasonsNpcPresentation.CreateActor(_visuals[(SeasonsInteractionId.Subrosian,0)], source.Id, source.SubId, new(source.X, source.Y),

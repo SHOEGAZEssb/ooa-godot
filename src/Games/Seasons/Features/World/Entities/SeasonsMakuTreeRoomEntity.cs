@@ -29,7 +29,7 @@ internal sealed class SeasonsMakuTreeRoomEntity : NativeNpcRoomEntity, IAlwaysUp
     {
         _session=session; _data=data; _essences=essences;
         Npc.SetScriptVisible(false); Npc.SetScriptButtonSensitive(false); Npc.SetBlocksLink(false);
-        Npc.SetFixedDrawPriority(ObjectDrawPriority.BehindLinkZIndex);
+        if (!Gate) Npc.SetFixedDrawPriority(ObjectDrawPriority.BehindLinkZIndex);
     }
 
     protected override bool InitializeNpc(RoomEntityFrame frame,ICollection<RoomEntitySpawn> spawns)

@@ -542,7 +542,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSeasonsFirstMakuTree, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsLateMakuSeedRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsMakuBubbleRom, requiresRom: true, usesAgesFixture: false);
-        RunIsolatedValidation(ValidateSeasonsMakuGate, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsMakuGate, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsGnarledKeyholeRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsGnarledEntranceWarp, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsSidePlatformsRom, requiresRom: true, usesAgesFixture: false);
@@ -699,6 +699,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateOracleAnglesRom, requiresRom: true);
         RunIsolatedValidation(ValidateOracleVerticalMotionRom, requiresRom: true);
         RunIsolatedValidation(ValidateSharedNpcVerticalMotionRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedLogicOnlyInteractionRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidatePlacementBufferRom, requiresRom: true);
         RunIsolatedValidation(ValidateRoomPlacementRom, requiresRom: true);
         RunIsolatedValidation(ValidateMixedRoomPlacementRom, requiresRom: true);
