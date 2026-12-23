@@ -129,9 +129,19 @@ public sealed partial class ValidationRoot
                 rom.AdvanceInteractions(++frame);
                 if (frame == last) { rom.FinishScroll(); rom[0xcd00] = 1; }
                 var actor = s.Entities.InteractionSlots.Resolve(2) as DecorationRoomEntity;
+                // The native interaction dispatcher doesn't draw. The
+                // application also runs drawAllSprites, which clears
+                // outgoing visibility at the native scroll bounds.
+                if (actor is not null && (rom[at] & 3) == 2 && frame != last)
+                {
+                    Vector2 nativePosition = new(rom[at + 0x0d], rom[at + 0x0b]);
+                    Vector2 screen = s.Entities.WorldToScreen(nativePosition + actor.TransitionDrawOffset);
+                    rom[at + 0x1a] = NativeScrollDrawFlags(OracleGame.Seasons, rom[at], rom[at + 0x1a],
+                        nativePosition, nativePosition - screen);
+                }
                 FailIf((actor != null) != (rom[at] != 0) || actor != null &&
-                    (!actor.Visible || actor.RemainingUpdates != rom[at+0x20]),
-                    $"Seasons ${destination:x2} scroll update {frame}: flag counter {actor?.RemainingUpdates}/{rom[at+0x20]}.");
+                    (actor.Visible != ((rom[at + 0x1a] & 0x80) != 0) || actor.RemainingUpdates != rom[at+0x20]),
+                    $"Seasons ${destination:x2} scroll update {frame}: flag visibility {actor?.Visible}/{rom[at+0x1a]:x2}, counter {actor?.RemainingUpdates}/{rom[at+0x20]}.");
             });
         }
     }

@@ -900,7 +900,7 @@ public class RoomTransitionController : IDisposable
 				_rooms.ActiveGroup, targetId,
 				((Mathf.FloorToInt(arrival.Y) >> 4) << 4) | (Mathf.FloorToInt(arrival.X) >> 4),
 				0, WarpDestinationTransition.Basic);
-			BeginWarp(player, warp, false, forceFadeOut: true);
+			BeginWarp(player, warp, false, forceFadeOut: true, preserveItemParentsUntilReload: true);
 			_roomPackArrival = arrival;
 			_scrollDirection = direction;
 			return;
@@ -1009,7 +1009,7 @@ public class RoomTransitionController : IDisposable
 		Vector2 arrival = player.PrecisePosition;
 		var warp = new Warp(_rooms.ActiveGroup, room.Id, -1, 0, 0, _rooms.ActiveGroup, room.Id,
 			room.GetPackedPosition(arrival), 0, WarpDestinationTransition.Basic) { PreserveDestinationSeason = true };
-		BeginWarp(player, warp, false, forceFadeOut: true);
+		BeginWarp(player, warp, false, forceFadeOut: true, preserveItemParentsUntilReload: true);
 		if (!_warpActive) return;
 		_roomPackArrival = arrival;
 		_scrollDirection = Vector2I.Zero;
@@ -1278,7 +1278,8 @@ public class RoomTransitionController : IDisposable
 		bool delayedFadeOut,
 		bool forceFadeOut = false,
 		bool suppressDestinationMusic = false,
-		bool directObjectFade = false)
+		bool directObjectFade = false,
+		bool preserveItemParentsUntilReload = false)
 	{
 		RequireActive();
 		if (_warpActive) return;
@@ -1320,7 +1321,7 @@ public class RoomTransitionController : IDisposable
 		bool sourceAlreadyHandled = delayedFadeOut || forceFadeOut || warp.DirectFadeOut;
 		if (sourceAlreadyHandled || sourceHandler != WarpTransitionHandler.Hole &&
 			!(warp.EdgeMask != 0 && sourceHandler == WarpTransitionHandler.Walk))
-			player.BeginRoomWarpTransition();
+			player.BeginRoomWarpTransition(preserveItemParentsUntilReload);
 		if (delayedFadeOut || forceFadeOut || warp.DirectFadeOut)
 		{
 			_warpPhase = WarpPhase.FadeOut;

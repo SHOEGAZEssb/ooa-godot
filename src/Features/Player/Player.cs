@@ -1287,16 +1287,22 @@ public partial class Player : Node2D
 		QueueRedraw();
 	}
 
-	public void BeginRoomWarpTransition()
+	public void BeginRoomWarpTransition(bool preserveItemParentsUntilReload = false)
 	{
 		if (GaleActive) EndGale();
 		RetireState08Control(cancelRequest:true);
 		_scriptControl = ScriptControl.None;
 		_cutsceneControlOwner = null;
 		_walking = false;
-		ClearShieldParent();
-		CancelSwordAttack();
-		CancelShovelAction();
+		// CUTSCENE_05 fades before clearItems/clearAllParentItems. Their
+		// live slots survive until the full room reload; ordinary warps
+		// still cancel item use during the source transition.
+		if (!preserveItemParentsUntilReload)
+		{
+			ClearShieldParent();
+			CancelSwordAttack();
+			CancelShovelAction();
+		}
 		QueueRedraw();
 	}
 

@@ -85,6 +85,17 @@ internal sealed class FrontendRom
         this[0xff9a] = (byte)slot;
         Call(0x09dc, 0); // loadFile -> native verification, recovery, WRAM copy.
     }
+    internal void SelectRoomPackFade()
+    {
+        // triggerFadeoutTransition writes CUTSCENE_05 before tail-calling
+        // the cooperative palette thread. Observe the task-selection
+        // boundary, not the scheduler's unrelated stack switching.
+        int entry = Game == OracleGame.Ages ? 0x5e06 : 0x5c7d;
+        _stopAddress = entry + 5; _stopBank = 1;
+        try { Call(entry, 1); }
+        finally { _stopAddress = -1; }
+    }
+
     internal void AdvanceMainThreadClock()
     {
         // Both clean US mainThreadStart@mainThread handlers increment the

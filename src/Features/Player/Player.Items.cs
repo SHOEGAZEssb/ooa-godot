@@ -43,7 +43,8 @@ public partial class Player
 			return;
 
 		// updateItems skips initialized items while wScrollMode is $08. Room
-		// warps cancel the sword synchronously in BeginRoomWarpTransition.
+		// ordinary warps cancel the sword in BeginRoomWarpTransition;
+		// cutscene05 retains the parent and child until the full reload.
 		if (_world.IsTransitioning)
 			return;
 

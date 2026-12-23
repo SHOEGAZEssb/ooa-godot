@@ -5,8 +5,76 @@ public sealed partial class ValidationRoot
     private void ValidateSharedRoomPackGraphics()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+        {
             WithGameplayCheckpoint(game, CheckRoomPackGraphics);
+            WithGameplayCheckpoint(game, CheckRoomPackSwordRetention);
+        }
         WithGameplayCheckpoint(OracleGame.Seasons, CheckOutgoingHoronNpcPackFade);
+    }
+
+    private static void CheckRoomPackSwordRetention(FrontendValidationRoot root, bool batched)
+    {
+        var session = root._gameplaySession!;
+        var rooms = session.Rooms;
+        var player = root._scene.Player;
+        var save = rooms.SaveData;
+        bool ages = save.Game == OracleGame.Ages;
+        int source = ages ? 0x38 : 0xb6, destination = ages ? 0x39 : 0xc6;
+        Vector2 input = ages ? Vector2.Right : Vector2.Down;
+        save.SetGlobalFlag(GlobalFlag.IntroDone);
+        if (ages)
+        {
+            save.SetMakuTreeState(3);
+            save.SetGlobalFlag(AgesGlobalFlag.MakuTreeDisappeared);
+            save.SetGlobalFlag(AgesGlobalFlag.MakuTreeSaved);
+            save.SetGlobalFlag(AgesGlobalFlag.RalphEnteredPortal, false);
+            root.LoadDebugRoom(0, source);
+        }
+        else
+        {
+            save.SetGlobalFlag(SeasonsGlobalFlag.ImpaAskedToSaveZelda);
+            root._seasonsGameplay!.LoadRoom(source, 2);
+        }
+        var start = ages ? new Vector2(150, 48) : new Vector2(76, 115);
+        player.WarpTo(start);
+        player.Face((Vector2I)(-input));
+        player.Inventory.GiveTreasure(TreasureId.Sword, 1);
+        player.Inventory.EquipA(0); player.Inventory.EquipB(TreasureId.Sword);
+        var app = new ApplicationValidationFixture(root);
+        app.Step(1, Vector2.Zero, held:["item"], pressed:["item"], batched:batched);
+        for (int i = 0; i < 80 && player.NativeSwordParentState != 3; i++)
+            app.Step(1, Vector2.Zero, held:["item"], batched:batched);
+        FailIf(player.NativeSwordParentState != 3 || player.NativeSwordChildState != 3,
+            $"{save.Game}: fixture needs an actual charged sword.");
+        var native = new FrontendRom(save.Game);
+        native[0xd200] = 0xe1; native[0xd201] = 5; native[0xd204] = 3;
+        native[0xd600] = 3; native[0xd601] = 5; native[0xd604] = 3;
+        native.Call(ages ? 0x49d7 : 0x4964, bank: 1); // setObjectsEnabledTo2
+        native.SelectRoomPackFade();
+        for (int i = 0; i < 16 && !session.Transitions.IsTransitioning; i++)
+            app.StepHostUpdates(1, input, held:["item"], batched:batched);
+        FailIf(!session.Transitions.RoomPackTransitionActive || rooms.CurrentRoom.Id != source,
+            $"{save.Game}: charged sword must cross the actual room-pack edge.");
+        void CompareSlots()
+        {
+            var slots = TasObjectSlots.Capture(session, player, true).Slots;
+            FailIf(slots["special"][2].occupied != (native[0xd200] != 0) ||
+                slots["item"][0].occupied != (native[0xd600] != 0) ||
+                native[0xd200] != 0 && (player.NativeSwordParentState != native[0xd204] ||
+                    player.NativeSwordChildState != native[0xd604]),
+                $"{save.Game}: room-pack fade must preserve native sword parent/child slots until reload.");
+        }
+        // Release the physical button during the fade. No native parent
+        // or weapon dispatch may consume it before cutscene05 reloads.
+        for (int i=0; i<40 && rooms.CurrentRoom.Id==source; i++)
+        {
+            CompareSlots();
+            app.StepHostUpdates(1, Vector2.Zero, batched:batched);
+        }
+        FailIf(rooms.CurrentRoom.Id!=destination,$"{save.Game}: pack loader did not reach the destination.");
+        native.Call(ages ? 0x35e3 : 0x3566, bank:0); // clearItems
+        native.Call(ages ? 0x2c10 : 0x2b57, bank:0); // clearAllParentItems
+        CompareSlots();
     }
 
     private static void CheckOutgoingHoronNpcPackFade(FrontendValidationRoot root, bool batched)
