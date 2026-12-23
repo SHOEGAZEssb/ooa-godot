@@ -9,6 +9,16 @@ internal sealed partial class ThwompCharacter : EnemyCharacter
     internal ImportedEnemyDefinition Record { get; }
     internal ThwompState State { get; private set; }
     internal int Counter { get; private set; }
+    internal int NativeState => State switch
+    {
+        ThwompState.Cooldown => Small ? 8 : 11,
+        ThwompState.Waiting => Small ? 9 : 8,
+        ThwompState.Falling => Small ? 10 : 9,
+        ThwompState.Resting => Small ? 11 : 10,
+        ThwompState.Rising => Small ? 12 : 10,
+        _ => 0
+    };
+    internal int NativeAngle => _angle;
     internal bool Small => Record.Id == EnemyId.Thwimp;
     internal override bool InitializationPending => State == ThwompState.Uninitialized;
 
@@ -19,7 +29,8 @@ internal sealed partial class ThwompCharacter : EnemyCharacter
         _room = room;
         _world = world;
         _originalY = (int)position.Y;
-        InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record), initialAnimation: Small ? 0 : 4);
+        InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record), initialAnimation: Small ? 0 : 4,
+            deferNativeInitialization: true);
         Visible = false;
         ZIndex = ObjectDrawPriority.FixedLowPriorityZIndex;
         Name = Small ? "Thwimp" : "Thwomp";
@@ -87,7 +98,7 @@ internal sealed partial class ThwompCharacter : EnemyCharacter
     internal void PrepareForScreenTransition()
     {
         if (!InitializationPending) return;
-        _world.Random.Next(); // enemyStandardUpdate.var3d
+        ConsumeNativeStandardInit(_world.Random); // shared enemy properties, animation and var3d.
         _angle = ObjectAngle.Down;
         Counter = Small ? 1 : 0;
         State = Small ? ThwompState.Cooldown : ThwompState.Waiting;

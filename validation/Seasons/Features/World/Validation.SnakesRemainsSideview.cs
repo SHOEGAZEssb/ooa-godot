@@ -95,6 +95,9 @@ public sealed partial class ValidationRoot
                     native[at] = 0x11; native[at + 1] = (byte)id;
                     native.Word(at + 10, (int)(entity.Node.Position.Y * 256));
                     native.Word(at + 12, (int)(entity.Node.Position.X * 256));
+                    var actor = (ThwompCharacter)entity.Node;
+                    FailIf(actor.Health != native[at + 0x29] || actor.Animation.RemainingUpdates != native[at + 0x20],
+                        $"ENEMY ${id:x2} allocation must leave health and animation uninitialized.");
                 }
                 bool landed = false, returned = false;
                 for (int tick = 0; tick < 550; tick++)
@@ -111,17 +114,10 @@ public sealed partial class ValidationRoot
                     {
                         var actor = (ThwompCharacter)entity.Node;
                         int at = 0xd080 + 256 * slot;
-                        int state = actor.State switch
-                        {
-                            ThwompState.Cooldown => small ? 8 : 11,
-                            ThwompState.Waiting => small ? 9 : 8,
-                            ThwompState.Falling => small ? 10 : 9,
-                            ThwompState.Resting => small ? 11 : 10,
-                            ThwompState.Rising => small ? 12 : 10,
-                            _ => 0
-                        };
+                        int state = actor.NativeState;
                         FailIf(state != native[at + 4] || actor.Position.Y != native.Word(at + 10) / 256f ||
-                            actor.Animation.RemainingUpdates != native[at + 0x20],
+                            actor.Animation.RemainingUpdates != native[at + 0x20] || actor.Health != native[at + 0x29] ||
+                            actor.AnimationParameter != native[at + 0x21] || actor.NativeAngle != native[at + 9],
                             $"ENEMY ${id:x2} slot {slot} tick {tick}: state {state}/{native[at + 4]}, y {actor.Position.Y}/{native.Word(at + 10) / 256f}, animation counter {actor.Animation.RemainingUpdates}/{native[at + 0x20]}.");
                     }
                     landed |= reference.State == ThwompState.Resting;
@@ -132,5 +128,49 @@ public sealed partial class ValidationRoot
             }
             finally { root.Free(); }
         }
+        ValidateAgesThwompInitializationRom();
+    }
+
+    private void ValidateAgesThwompInitializationRom()
+    {
+        WithGameplayCheckpoint(OracleGame.Ages, (root, batched) =>
+        {
+            root.LoadDebugRoom(4, 0x27);
+            var session = root._gameplaySession!;
+            var world = session.Entities;
+            var player = root._scene.Player;
+            var slots = world.EnemySlots.OccupiedSlots().Where(e => e.Entity.Node is ThwompCharacter).ToArray();
+            FailIf(slots.Length != 1, "Ages $4:27 must place its original Thwomp.");
+            foreach (var keese in world.Entities<KeeseCharacter>()) keese.FinishGale();
+            var actor = (ThwompCharacter)slots[0].Entity.Node;
+            int at = 0xd080 + slots[0].Index * 256;
+            player.WarpTo(new(actor.Position.X - 40, 120));
+            player.BeginCutsceneControl();
+            var native = SharedNativeEnemyReference(session.Rooms, player, EnemyId.Thwomp);
+            native[at] = 0x11; native[at + 1] = EnemyId.Thwomp;
+            native.Word(at + 10, (int)(actor.Position.Y * 256));
+            native.Word(at + 12, (int)(actor.Position.X * 256));
+            void Compare()
+            {
+                FailIf(actor.Health != native[at + 0x29] || actor.NativeState != native[at + 4] ||
+                    actor.Animation.RemainingUpdates != native[at + 0x20] || actor.AnimationParameter != native[at + 0x21] ||
+                    actor.NativeAngle != native[at + 9] || actor.Visible != ((native[at + 0x1a] & 0x80) != 0),
+                    $"Ages $4:27 Thwomp native property, state, visibility or animation differs.");
+            }
+            Compare();
+            var app = new ApplicationValidationFixture(root);
+            for (int visit = 0; visit < 6; visit++)
+            {
+                var rng = world.Random.CaptureState();
+                native[0xff94] = rng.Rng1;
+                native[0xff95] = rng.Rng2;
+                native[0xffb0] = native[0xd00b] = (byte)player.Position.Y;
+                native[0xffb1] = native[0xd00d] = (byte)player.Position.X;
+                app.Step(1, Vector2.Zero, batched: batched);
+                native.AdvanceEnemies(world.FrameCounter);
+                Compare();
+            }
+            FailIf(actor.Health == 0 || !actor.Visible, "Ages native state zero must initialize the Thwomp.");
+        });
     }
 }

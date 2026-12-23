@@ -307,6 +307,13 @@ internal sealed record TasObjectSlots(
                     slot.fields["substate"] = carryable.Substate;
                     slot.fields["z_fixed"] = carryable.ZFixed;
                 }
+                if (enemy is ThwompCharacter thwomp)
+                {
+                    slot.fields["state"] = thwomp.NativeState;
+                    slot.fields["angle"] = thwomp.NativeAngle;
+                    slot.fields["anim_counter"] = thwomp.Animation.RemainingUpdates;
+                    slot.fields["anim_parameter"] = thwomp.AnimationParameter;
+                }
                 if (enemy is LikeLikeCharacter likeLike)
                 {
                     slot.fields["state"] = likeLike.State;
