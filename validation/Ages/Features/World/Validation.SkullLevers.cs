@@ -54,6 +54,16 @@ public sealed partial class ValidationRoot
             }
             FailIf(_entities.Entities<EnemyCharacter>().Any(enemy => enemy is not SparkCharacter && enemy.Health > 0),
                 $"Room $4:${c.Room:x2} could not establish the cleared lever fixture.");
+            // The cleared-room wall and cancellation fixture compares the
+            // lever owners, not combat. Remaining native enemy/part pages
+            // (including invulnerable Sparks) are outside that fixture.
+            foreach (var actor in _entities.EntityAdapters<IRoomEntity>()
+                .Where(entity => entity.NativePool is NativeObjectPool.Enemy or NativeObjectPool.Part).ToArray())
+                _entities.RetireEntity(actor);
+            // Re-establish the declared approach after the combat fixture.
+            // Enemy contact may have displaced Link during the clearing passes.
+            _player.WarpTo(new Vector2(c.X, c.Y + 32 * c.Sign));
+            _player.Face(c.Sign > 0 ? Vector2I.Up : Vector2I.Down);
             Step();
             var lever = _entities.Entities<LeverRoomEntity>().Single();
             var lava = _entities.Entities<LeverLavaFillerRoomEntity>().Single();
@@ -66,18 +76,57 @@ public sealed partial class ValidationRoot
             {
                 Vector2 wall = new(c.X, 0x28);
                 byte tile = _currentRoom.GetMetatile(wall);
+                byte collision = _currentRoom.GetTerrainInfo(wall).Collision;
                 _currentRoom.SetPositionTileAndCollision(wall, tile, 0x0f, 0);
                 Step(8, pullDirection, held: true);
                 FailIf(lever.PullDistance != 0 || _player.Position.Y != 0x1c,
                     "Lever bypassed updateLinkPositionGivenVelocity's adjacent-wall collision gate.");
-                _currentRoom.SetPositionTileAndCollision(wall, tile, null, 0);
+                _currentRoom.SetPositionTileAndCollision(wall, tile, collision, 0);
             }
             Step();
-            Step(24, -pullDirection);
-            Step(held: true, press: true); Step(held: true);
+            // The full-pull case is independent from the blocked-wall case.
+            // Compare its real input schedule with the original lever handler.
+            var approach = new Vector2(c.X, c.Y + 32 * c.Sign);
+            _player.WarpTo(approach);
+            _player.Face(c.Sign > 0 ? Vector2I.Up : Vector2I.Down);
+            var native = new SomariaRom(_saveData, _random.CaptureState(), _currentRoom,
+                c.Sign > 0 ? 0 : 2, (int)approach.X, (int)approach.Y);
+            native.InitializeLinkGameplay();
+            const int nativeLever = 0xd240, nativeLava = 0xd340;
+            native[nativeLever] = 1; native[nativeLever + 1] = 0x61;
+            native[nativeLever + 2] = (byte)records[0].SubId;
+            native[nativeLever + 0x0b] = (byte)c.Y; native[nativeLever + 0x0d] = (byte)c.X;
+            native[nativeLava] = 1; native[nativeLava + 1] = 0xd8; native[nativeLava + 2] = (byte)c.Subid;
+            native.AdvanceInteractions(_entities.FrameCounter);
+            int previous = 0, update = 0;
+            void PullStep(Vector2 movement = default, bool held = false)
+            {
+                int angle = movement == Vector2.Zero ? 0xff : movement.Y < 0 ? 0 : 16;
+                int buttons = (held ? 1 : 0) | (angle == 0 ? 0x40 : angle == 16 ? 0x80 : 0);
+                int edge = buttons & ~previous;
+                previous = buttons;
+                var before = _player.PrecisePosition;
+                int health = _inventory.HealthQuarters;
+                Step(1, movement, held, (edge & 1) != 0);
+                update++;
+                native.UpdateGameplay(edge, buttons, angle, _entities.FrameCounter);
+                native.AdvanceTileGraphics();
+                var expected = new Vector2(native.Word(0xd00c) / 256f, native.Word(0xd00a) / 256f);
+                FailIf(_player.PrecisePosition != expected || lever.PullDistance != native[0xccab],
+                    $"Room $4:${c.Room:x2} full-pull update {update}: before={before}, angle={angle}, Link={_player.PrecisePosition}/{expected}, pull=${lever.PullDistance:x2}/${native[0xccab]:x2}, walls=${_runtimeState.ReadWramByte(0xd033):x2}/${native[0xd033]:x2}, HP={health}->{_inventory.HealthQuarters}, contact={_player.NativeContactSignal}, pending={_player.PendingContactDamageRaw}, status=${_runtimeState.ReadWramByte(0xd02a):x2}/${_runtimeState.ReadWramByte(0xd02d):x2}, terrain={_currentRoom.GetTerrainInfo(before)}.");
+            }
+            PullStep();
+            for (int i = 0; i < 24; i++) PullStep(-pullDirection);
+            PullStep(held: true); PullStep(held: true);
             int remaining = 400;
-            while ((lever.PullDistance & 0x80) == 0 && remaining-- > 0) Step(move: pullDirection, held: true);
-            FailIf(lava.State != 2, "Full lever failed to hand off to the lava script.");
+            while ((lever.PullDistance & 0x80) == 0 && remaining-- > 0) PullStep(pullDirection, held: true);
+            FailIf((lever.PullDistance & 0x80) == 0,
+                $"Room $4:${c.Room:x2} never reached full pull (offset ${lever.PullDistance:x2}, grabbed={lever.Grabbed}, Link={_player.PrecisePosition}).");
+            // If the filler was allocated on an earlier page, it observes
+            // the pull byte on the next original interaction pass.
+            if (_entities.InteractionSlots.RequireIndex(lava) < _entities.InteractionSlots.RequireIndex(lever))
+                Step(held: true);
+            FailIf(lava.State != 2, $"Room $4:${c.Room:x2}: full lever failed to hand off to the lava script.");
             Step(30, held: true);
             FailIf(lava.Cursor != groups[0].Length + 1, "Could not establish cancellation after the first drying group.");
             LoadValidationRoom(4, 0x91); Step();
