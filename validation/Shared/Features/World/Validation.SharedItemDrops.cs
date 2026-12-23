@@ -164,37 +164,43 @@ public sealed partial class ValidationRoot
                 Vector2? dry=FindDryItemDropApproach(player);
                 FailIf(dry is null,"Sword-drop fixture requires native dry floor.");
                 player.WarpTo(dry!.Value);
-                var drop=entities.Spawn<ItemDropEffect>(new ItemDropSpawn(ItemDropDatabase.FiveRupees,
-                    dry.Value+Vector2.Right*24));
-                for(int update=0;update<64 && drop.State!=DropState.Grounded;update++)
-                    app.Step(1,Vector2.Zero,batched:batched);
-                FailIf(drop.State!=DropState.Grounded || !drop.CollisionEnabled,"Sword-drop fixture requires an eligible PART.");
-                var bounds=new Rect2(drop.Position-new Vector2(6,6),new Vector2(12,12));
-                var native=new ObjectCollisionRom(game);
-                const int part=0xd0c0,item=0xd600;
-                native[part]=1;native[part+1]=PartId.ItemDrop;native[part+2]=ItemDropDatabase.FiveRupees;
-                native[part+0xb]=(byte)drop.Position.Y;native[part+0xd]=(byte)drop.Position.X;
-                native[part+0x24]=0x81;native[part+0x25]=1;
-                native[part+0x26]=native[part+0x27]=4;native[part+0x29]=1;
-                native[item]=3;native[item+1]=ItemId.Sword;
-                native[item+0xb]=(byte)drop.Position.Y;native[item+0xd]=(byte)drop.Position.X;native[item+0xf]=0xfe;
-                native[item+0x24]=0x80|ItemCollisionType.L1Sword;native[item+0x26]=native[item+0x27]=6;
-                int before=player.Inventory.Rupees;
-                SwordContactFlags contact=0;
-                entities.ApplySwordHit(bounds,player.Position,2,EnemyKnockbackStrength.Low,collectItemDrops:true,
-                    deferredContact:flags=>contact|=flags);
-                // Object update precedes the native item collision scan.
-                drop.UpdateFrame(player,entities.FrameCounter+1);
-                FailIf(drop.Finished || player.Inventory.Rupees!=before,
-                    $"{game}: a pending sword request must not collect the drop in the current PART update.");
-                native.Call(native.ScanAddress);
-                entities.ResolvePostObjectCollisions(player);
-                FailIf(native[part+0x29]!=0 || native[item+0x2a]!=0 || contact!=0 || drop.Finished ||
-                    player.Inventory.Rupees!=before,
-                    $"{game}: native collisionEffect23 clears health after PART update without collecting or reporting contact.");
-                drop.UpdateFrame(player,entities.FrameCounter+2);
-                FailIf(!drop.Collected || player.Inventory.Rupees!=before+5,
-                    $"{game}: sword-hit item drop must collect exactly once on the next PART visit.");
+                // native XYZ collision includes the negative summed-radius edge, not the positive edge.
+                foreach(var (dx,expected) in new(int,bool)[]{(0,true),(-10,true),(10,false),(-11,false)})
+                {
+                    entities.Clear();
+                    var drop=entities.Spawn<ItemDropEffect>(new ItemDropSpawn(ItemDropDatabase.FiveRupees,
+                        dry.Value+Vector2.Right*24));
+                    for(int update=0;update<64 && drop.State!=DropState.Grounded;update++)
+                        app.Step(1,Vector2.Zero,batched:batched);
+                    FailIf(drop.State!=DropState.Grounded || !drop.CollisionEnabled,"Sword-drop fixture requires an eligible PART.");
+                    var center=drop.Position+Vector2.Right*dx;
+                    var bounds=new Rect2(center-new Vector2(6,6),new Vector2(12,12));
+                    var native=new ObjectCollisionRom(game);
+                    const int part=0xd0c0,item=0xd600;
+                    native[part]=1;native[part+1]=PartId.ItemDrop;native[part+2]=ItemDropDatabase.FiveRupees;
+                    native[part+0xb]=(byte)drop.Position.Y;native[part+0xd]=(byte)drop.Position.X;
+                    native[part+0x24]=0x81;native[part+0x25]=1;
+                    native[part+0x26]=native[part+0x27]=4;native[part+0x29]=1;
+                    native[item]=3;native[item+1]=ItemId.Sword;
+                    native[item+0xb]=(byte)center.Y;native[item+0xd]=(byte)center.X;native[item+0xf]=0xfe;
+                    native[item+0x24]=0x80|ItemCollisionType.L1Sword;native[item+0x26]=native[item+0x27]=6;
+                    int before=player.Inventory.Rupees;
+                    SwordContactFlags contact=0;
+                    entities.ApplySwordHit(bounds,player.Position,2,EnemyKnockbackStrength.Low,collectItemDrops:true,
+                        deferredContact:flags=>contact|=flags);
+                    // Object update precedes the native item collision scan.
+                    drop.UpdateFrame(player,entities.FrameCounter+1);
+                    FailIf(drop.Finished || player.Inventory.Rupees!=before,
+                        $"{game}: a pending sword request must not collect the drop in the current PART update.");
+                    native.Call(native.ScanAddress);
+                    entities.ResolvePostObjectCollisions(player);
+                    FailIf(native[part+0x29]!=(expected?0:1) || native[item+0x2a]!=0 || contact!=0 || drop.Finished ||
+                        player.Inventory.Rupees!=before,
+                        $"{game} dx={dx}: native collisionEffect23 clears health after PART update without collecting or reporting contact.");
+                    drop.UpdateFrame(player,entities.FrameCounter+2);
+                    FailIf(drop.Collected!=expected || player.Inventory.Rupees!=before+(expected?5:0),
+                        $"{game} dx={dx}: sword-hit item drop must collect exactly once on the next PART visit.");
+                }
             });
     }
 

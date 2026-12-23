@@ -647,7 +647,7 @@ public partial class ItemDropEffect : TransitionOffsetNode2D, ITerrainShadowSour
     }
 
     internal bool TryCollectWithSword(Rect2 hitbox) =>
-        TryQueueWeaponCollection(SwordZ, hitbox.Intersects(CollisionBounds));
+        TryQueueWeaponCollection(SwordZ, RoomEntityManager.ObjectCollisionXYOverlaps(CollisionBounds, hitbox));
 
     internal bool TryCollectWithCartWeapon(Rect2 bounds, int z) =>
         TryQueueWeaponCollection(z, RoomEntityManager.ObjectCollisionXYOverlaps(CollisionBounds, bounds));
