@@ -89,6 +89,46 @@ internal sealed record TasObjectSlots(
             ["interaction"] = Pages(0, 16, 0x40, (i, slot) =>
             {
                 var actor = entities.InteractionSlots.Resolve(i);
+                if (i == 0 && entities.ReservedKeyDoor is { Opening: true } door)
+                {
+                    if (actor is not null)
+                        throw new InvalidOperationException("Reserved interaction D040 has two live owners.");
+                    slot.occupied = true;
+                    slot.owner = nameof(DungeonKeyDoorController);
+                    slot.fields["id"] = InteractionId.DoorController;
+                    slot.fields["subid"] = 0; // reserved key door uses the ordinary opening script
+                    slot.fields["enabled"] = door.NativeEnabled;
+                    slot.fields["state"] = door.NativeState;
+                    slot.fields["substate"] = door.NativeSubstate;
+                    slot.fields["counter1"] = door.OpeningCounter;
+                    slot.fields["angle"] = door.NativeAngle;
+                    // The controller drives background tiles; never a sprite.
+                    slot.fields["visible"] = false;
+                    SetPosition(slot, door.NativePosition);
+                    return;
+                }
+                // D140 is reserved: the live block controller is not an allocated
+                // dynamic adapter. Do not treat the absence of an adapter as empty.
+                if (i == 1 && entities.ReservedPushBlock is { Active: true } block)
+                {
+                    if (actor is not null)
+                        throw new InvalidOperationException("Reserved interaction D140 has two live owners.");
+                    slot.occupied = true;
+                    slot.owner = nameof(PushBlockController);
+                    slot.fields["id"] = InteractionId.PushBlock;
+                    slot.fields["subid"] = 0; // reserved ordinary pushblock has no variant
+                    slot.fields["enabled"] = block.NativeEnabled;
+                    slot.fields["state"] = block.NativeState;
+                    slot.fields["counter1"] = block.NativeCounter;
+                    slot.fields["angle"] = block.NativeAngle;
+                    slot.fields["speed"] = block.NativeSpeed;
+                    slot.fields["visible"] = block.Visible;
+                    slot.fields["z_fixed"] = block.BlockZHigh * 256;
+                    slot.fields["var30"] = block.NativeSourceTilePosition;
+                    if (block.NativeInitialized) slot.fields["var33"] = block.NativeDestinationTile;
+                    SetPosition(slot, block.NativePosition);
+                    return;
+                }
                 slot.occupied = actor is not null;
                 slot.owner = actor?.GetType().Name;
                 if (actor is (NativeNpcRoomEntity or EventOwnedNpcRoomEntity) && Byte(slot, 0) != 0)

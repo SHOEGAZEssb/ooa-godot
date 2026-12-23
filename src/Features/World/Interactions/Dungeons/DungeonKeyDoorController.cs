@@ -33,6 +33,19 @@ public partial class DungeonKeyDoorController : Node
     internal bool Opening => _opening;
     internal int RemainingPushFrames => _pushCounter;
     internal int OpeningCounter => _openingCounter;
+    // INTERAC_DOOR_CONTROLLER uses the reserved D040 lane, with a packed
+    // position before state zero converts it to the full tile center.
+    internal int NativeEnabled => !_opening ? 0 : _outgoing ? 2 : 1;
+    internal int NativeState => _openingState switch
+    {
+        OpeningState.Initialize => 0,
+        OpeningState.Script or OpeningState.ScriptEnd => 1,
+        _ => 2
+    };
+    internal int NativeSubstate => _openingState == OpeningState.Animate ? 1 : 0;
+    internal int NativeAngle => InteractableTilePushGeometry.DirectionIndex(_door.Direction) * 2;
+    internal Vector2 NativePosition => _openingState == OpeningState.Initialize
+        ? new Vector2(0, _rooms.CurrentRoom.GetPackedPosition(_doorCenter)) : _doorCenter;
 
     public DungeonKeyDoorController(
         RoomSession rooms,

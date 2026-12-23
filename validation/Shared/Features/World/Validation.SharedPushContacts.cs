@@ -58,6 +58,28 @@ public sealed partial class ValidationRoot
                     bool active=native[0xd140]!=0 && native[0xd141]==0x14;
                     FailIf(blocks.Active!=active || player.PrecisePosition!=new Vector2(native.Word(0xd00c)/256f,native.Word(0xd00a)/256f) || player.NativePlanarSpeed!=native[0xd010],
                         context+$": native allocation/Link XY differ: {blocks.Active}/{active}, {player.PrecisePosition}/{native.Word(0xd00c)/256f},{native.Word(0xd00a)/256f}, angle${player.NativePlanarAngle:x2}/${native[0xd009]:x2}, speed${player.NativePlanarSpeed:x2}/${native[0xd010]:x2}.");
+                    var slot = TasObjectSlots.Capture(engine, player, player.NativeObjectSlotAllocated).Slots["interaction"][1];
+                    FailIf(slot.address != 0xd140 || slot.occupied != active,
+                        context + ": replay diagnostics must sample the actual reserved pushblock allocation.");
+                    if (active)
+                    {
+                        foreach (var (field, value) in new (string, object)[]
+                        {
+                            ("enabled", (int)native[0xd140]), ("id", (int)native[0xd141]),
+                            ("subid", (int)native[0xd142]),
+                            ("state", (int)native[0xd144]), ("counter1", (int)native[0xd146]),
+                            ("angle", (int)native[0xd149]), ("speed", (int)native[0xd150]),
+                            ("x_fixed", (ushort)native.Word(0xd14c)), ("y_fixed", (ushort)native.Word(0xd14a)),
+                            ("z_fixed", (int)unchecked((short)native.Word(0xd14e))),
+                            ("visible", (native[0xd15a] & 0x80) != 0),
+                            ("var30", (int)native[0xd170])
+                        })
+                            FailIf(!slot.fields.TryGetValue(field, out var actual) || !Equals(actual, value),
+                                context + $": D140 {field} {actual}/{value} differs.");
+                        if (blocks.NativeInitialized)
+                            FailIf(!Equals(slot.fields["var33"], (int)native[0xd173]),
+                                context + ": D140 destination tile differs.");
+                    }
                     if(blocks.NativeInitialized)
                     {
                         Vector2 center=blocks.BlockTopLeft+new Vector2(8,6);

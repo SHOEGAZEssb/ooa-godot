@@ -53,6 +53,16 @@ public partial class PushBlockController : Node2D
     internal Vector2 BlockTopLeft => NativeInitialized ? _collisionCenter - new Vector2(8,6) : _sourceTopLeft;
     internal Texture2D? BlockTexture => _blockTexture;
     internal int BlockZHigh { get; private set; }
+    // INTERAC_PUSHBLOCK owns reserved page D140 rather than a dynamic interaction adapter.
+    // These are the current controller values, not reconstructed WRAM bytes.
+    internal int NativeEnabled => !_active ? 0 : _outgoing ? 2 : 1;
+    internal int NativeState => !NativeInitialized ? 0 : _sliding ? 2 : 1;
+    internal int NativeCounter => !NativeInitialized ? 0 : _activeMoveFrames - (int)_moveFrame;
+    internal int NativeSpeed => NativeInitialized ? _activeSpeedRaw : 0;
+    internal int NativeAngle => InteractableTilePushGeometry.DirectionIndex(_moveDirection) * 8;
+    internal Vector2 NativePosition => NativeInitialized ? _collisionCenter : _sourceTopLeft + new Vector2(8, 6);
+    internal int NativeSourceTilePosition => ((int)_sourceTopLeft.Y & 0xf0) | ((int)_sourceTopLeft.X >> 4);
+    internal int NativeDestinationTile => _record.DestinationTile;
 
     public PushBlockController(
         RoomSession rooms,
