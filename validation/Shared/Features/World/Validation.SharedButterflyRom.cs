@@ -128,6 +128,14 @@ public sealed partial class ValidationRoot
         void Compare()
         {
             string at = $"{context} update {tick}";
+            if (tick > 0)
+            {
+                int headers = ages ? 0xcc08 : 0xcc07;
+                byte header = EnemyDefinitionDatabase.For(rooms.AssetRoot).GraphicsHeader(EnemyId.Butterfly);
+                FailIf(!Enumerable.Range(0, 8).Any(slot => rooms.RuntimeState.ReadWramByte(headers + slot * 2) == header) ||
+                    !Enumerable.Range(0, 8).Any(slot => rom.ReadNativeByte(headers + slot * 2) == header),
+                    $"{at}: native enemyStandardUpdate graphics header was not retained.");
+            }
             var rng = entities.Random.CaptureState();
             FailIf(entities.RoomEnemyCount != count || rom[0xcdd1] != count ||
                 rng.Calls - seed.Calls != rom.RandomCalls || rng.Rng1 != rom[0xff94] || rng.Rng2 != rom[0xff95],

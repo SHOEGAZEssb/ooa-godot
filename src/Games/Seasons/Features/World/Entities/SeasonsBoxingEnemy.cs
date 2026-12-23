@@ -4,7 +4,7 @@ namespace Oracles;
 internal abstract partial class SeasonsBoxingEnemy : DungeonInteractionVisualEntity, IRoomEntity, IFixedRoomEntity,
     INativeEnemySlotRoomEntity, IRoomEntityLifetime, ISwordHittableRoomEntity, IMeleeItemCollisionRoomEntity,
     IPostObjectMeleeCollisionRoomEntity, IPostObjectLinkContactRoomEntity, IObjectCollisionHeightRoomEntity,
-    IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
+    IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, INativeObjectGraphicsInitialization
 {
     protected readonly SeasonsGameplaySession Session;
     protected readonly SeasonsTalkNpcDatabase Data;
@@ -21,6 +21,9 @@ internal abstract partial class SeasonsBoxingEnemy : DungeonInteractionVisualEnt
     protected int Angle { get=>Read(9); set=>Write(9,value&31); }
     public int CollisionZ => (sbyte)Read(0x0f);
     public bool Finished=>Read(0)==0;
+    bool INativeObjectGraphicsInitialization.GraphicsOnlyOnRoomArrival => false;
+    byte? INativeObjectGraphicsInitialization.PendingGraphicsHeader => !Finished && State == 0
+        ? EnemyDefinitionDatabase.For(_definition.AssetRoot).GraphicsHeader(_definition.Id) : null;
     public bool UpdatesDuringDialogue => State == 0;
     public bool UpdatesDuringRoomEntityFreeze => State == 0;
     public Node2D Node=>this;

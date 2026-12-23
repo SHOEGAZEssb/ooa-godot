@@ -28,6 +28,12 @@ public sealed partial class ValidationRoot
             rom[slot + 11] = 0x40;
             rom[slot + 13] = 0x50;
             rom.AdvanceInteractions(s.FrameCounter);
+            byte header = InteractionGraphicsHeaders.For(s.Rooms.AssetRoot).Get(0x72, 0);
+            int headers = s.Rooms.RuntimeState.FieldAddress("wLoadedObjectGfx");
+            // Verify that the actual spawned NPC retains the header admitted by ROM state zero.
+            FailIf(!Enumerable.Range(0, 8).Any(i => s.Rooms.RuntimeState.ReadWramByte(headers + i * 2) == header) ||
+                !Enumerable.Range(0, 8).Any(i => rom.ReadNativeByte(headers + i * 2) == header),
+                "Blaino's initial graphics residency differs from the native interaction visit.");
             var npc = blaino.Npc;
             var source = ValidationRom.LoadCleanUs(OracleGame.Seasons);
             int oam = 0x12 * 0x4000 + rom.Word(slot + 0x1e);

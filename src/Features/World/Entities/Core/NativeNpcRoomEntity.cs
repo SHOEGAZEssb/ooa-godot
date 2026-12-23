@@ -19,6 +19,8 @@ internal class NativeNpcRoomEntity : NpcRoomEntity, INativeInteractionRoomEntity
     { _memory = memory; _player = player; _animation = animation; _text = text; _initialize = initialize; }
     public bool NativeInitializationPending => !Finished && !Initialized;
     internal Func<byte?>? InitializationGraphics { private get; set; }
+    internal bool InitializationGraphicsOnlyOnRoomArrival { get; set; } = true;
+    bool INativeObjectGraphicsInitialization.GraphicsOnlyOnRoomArrival => InitializationGraphicsOnlyOnRoomArrival;
     byte? INativeObjectGraphicsInitialization.PendingGraphicsHeader =>
         NativeInitializationPending ? InitializationGraphics?.Invoke() : null;
     Vector2 IDetectionSource.DetectionPosition => Npc.Position;

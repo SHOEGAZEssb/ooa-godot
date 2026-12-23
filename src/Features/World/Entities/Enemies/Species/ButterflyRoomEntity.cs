@@ -2,9 +2,12 @@ namespace Oracles;
 
 internal sealed class ButterflyRoomEntity(ButterflyCharacter actor, RoomEntityManager owner, int flags)
     : RoomEntityAdapter<ButterflyCharacter>(actor, actor.SetTransitionDrawOffset, NativeObjectPool.Enemy),
-        IFixedRoomEntity, IRoomEntityLifetime, IRoomEnemyCounterEntity, IScreenTransitionPreloadRoomEntity
+        IFixedRoomEntity, IRoomEntityLifetime, IRoomEnemyCounterEntity, IScreenTransitionPreloadRoomEntity, INativeObjectGraphicsInitialization
 {
     public bool Finished => Entity.IsDead;
+    bool INativeObjectGraphicsInitialization.GraphicsOnlyOnRoomArrival => false;
+    byte? INativeObjectGraphicsInitialization.PendingGraphicsHeader => Entity.InitializationPending
+        ? EnemyDefinitionDatabase.For(AssetRoot).GraphicsHeader(EnemyId.Butterfly) : null;
     public bool CountsAsEnemy => !Finished && (flags & EnemyCombatSourceDescriptor.Uncounted) == 0;
 
     public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)

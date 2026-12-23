@@ -7,7 +7,12 @@ internal sealed class SeasonsBlainoNpc : NativeNpcRoomEntity
     private int _z, _speedZ;
     internal SeasonsBlainoNpc(SeasonsGameplaySession session, SeasonsTalkNpcDatabase data, NativeObjectInstruction source)
         : base(data.Create(source,session.Room,session.World.SpritePalettes),session.Memory,session.Link,
-            index=>data.Animation(0x72,index),data.Text) { _session=session; }
+            index=>data.Animation(0x72,index),data.Text)
+    {
+        _session=session;
+        InitializationGraphics = () => InteractionGraphicsHeaders.For(AssetRoot).Get(source.Id, source.SubId);
+        InitializationGraphicsOnlyOnRoomArrival = false;
+    }
 
     protected override bool InitializeNpc(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
     {
