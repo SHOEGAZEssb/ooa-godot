@@ -186,6 +186,8 @@ public sealed partial class ValidationRoot
             native[at + 13] = (byte)boss.Position.X;
             native.SetNativeByte(session.Memory.FieldAddress("wScrollMode"), 1);
             native.SetNativeByte(session.Memory.FieldAddress("wNumEnemies"), 1);
+            FailIf(boss.Health != native[at + 0x29] || boss.Visible || !boss.InitializationPending,
+                "Dodongo allocation must remain hidden with zero health until the native state-zero dispatch.");
             bool mouth = false, charge = false, shot = false;
             var visits = new HashSet<int>();
             for (int tick = 0; tick < 2400; tick++)
@@ -210,7 +212,8 @@ public sealed partial class ValidationRoot
                 native.AdvanceParts();
                 var pos = new Vector2(native[at + 13] + native[at + 12] / 256f, native[at + 11] + native[at + 10] / 256f);
                 FailIf(boss.State != native[at + 4] || boss.Counter != native[at + 6] || boss.Counter2 != native[at + 7] ||
-                    boss.Angle != native[at + 9] || boss.Direction != native[at + 8] || boss.Lives != native[at + 0x33] || boss.Position != pos,
+                    boss.Angle != native[at + 9] || boss.Direction != native[at + 8] || boss.Lives != native[at + 0x33] || boss.Position != pos ||
+                    boss.Health != native[at + 0x29],
                     $"Dodongo update {tick}: state {boss.State}/{native[at + 4]}, counters {boss.Counter},{boss.Counter2}/{native[at + 6]},{native[at + 7]}, angle {boss.Angle}/{native[at + 9]}, direction {boss.Direction}/{native[at + 8]}, lives {boss.Lives}/{native[at + 0x33]}, position {boss.Position}/{pos}.");
                 var shots = entities.PartSlots.OccupiedSlots().Where(entry => entry.Entity.Node is DodongoFireballRoomEntity).ToArray();
                 // the isolated native dispatch omits the bush interaction's PART slots.

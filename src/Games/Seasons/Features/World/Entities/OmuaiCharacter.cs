@@ -31,7 +31,7 @@ internal sealed partial class OmuaiCharacter : CarryableBossCharacter, ITerrainS
         _room = room;
         _data = data;
         _movement = new(this, room);
-        InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record), positionedOam:true);
+        InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record), positionedOam:true, deferNativeInitialization: true);
         Visible = false;
         Name = "Omuai";
     }
@@ -49,6 +49,7 @@ internal sealed partial class OmuaiCharacter : CarryableBossCharacter, ITerrainS
     internal override void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns, Action publish, Action drop)
     {
         if (IsDead || BeginFrame(continueDuringHitAndKnockback:true) && !_deathReady) return;
+        if (State == 0) ConsumeNativeStandardInit(_world.Random);
         if (Health == 0)
         {
             if (!_dying && _world.Entities<OmuaiCharacter>().Any(other => other != this && !other.IsDead))
@@ -63,7 +64,6 @@ internal sealed partial class OmuaiCharacter : CarryableBossCharacter, ITerrainS
         switch (State)
         {
             case 0:
-                _world.Random.Next();
                 _world.RuntimeState.SetField("wEnemyIDToLoadExtraGfx", SeasonsEnemyId.Omuai);
                 _world.InitializeBossRoom();
                 State = 8;

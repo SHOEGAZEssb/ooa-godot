@@ -481,6 +481,7 @@ internal sealed record TasObjectSlots(
                     slot.fields["id"] = PartId.Shadow;
                     slot.fields["subid"] = shadow.Size;
                     slot.fields["var03"] = shadow.YOffset;
+                    slot.fields["state"] = shadow.NativeState;
                     slot.fields["visible"] = shadow.Visible;
                     SetPosition(slot, shadow.Position);
                 }

@@ -394,6 +394,33 @@ public sealed partial class ValidationRoot
             var s = root._seasonsGameplay!;
             var app = new ApplicationValidationFixture(root);
             EnterOmuaiRoom(s);
+            var allocated = s.Entities.EnemySlots.OccupiedSlots()
+                .Where(slot => slot.Entity.Node is OmuaiCharacter).ToArray();
+            FailIf(allocated.Length != 3, "Expected three original Omuai placements.");
+            var initialization = SharedNativeEnemyReference(s.Rooms, s.Link, SeasonsEnemyId.Omuai);
+            initialization.LoadDungeon(3);
+            initialization.SetNativeByte(s.Memory.FieldAddress("wScrollMode"), 1);
+            initialization.SetNativeByte(s.Memory.FieldAddress("wNumEnemies"), (byte)allocated.Length);
+            foreach (var (entity, index) in allocated)
+            {
+                var actor = (OmuaiCharacter)entity.Node;
+                int at = 0xd080 + index * 0x100;
+                initialization[at] = 0x11;
+                initialization[at + 1] = SeasonsEnemyId.Omuai;
+                initialization[at + 11] = (byte)actor.Position.Y;
+                initialization[at + 13] = (byte)actor.Position.X;
+                FailIf(actor.Health != initialization[at + 0x29] || !actor.InitializationPending || actor.Visible,
+                    $"Omuai slot {index} must remain uninitialized until the enemy update.");
+            }
+            app.Step(1, Vector2.Zero);
+            initialization.AdvanceEnemies(s.Entities.FrameCounter);
+            foreach (var (entity, index) in allocated)
+            {
+                var actor = (OmuaiCharacter)entity.Node;
+                int at = 0xd080 + index * 0x100;
+                FailIf(actor.Health != initialization[at + 0x29] || actor.State != initialization[at + 4],
+                    $"Omuai slot {index} first dispatch health/state {actor.Health}/{actor.State}, original {initialization[at + 0x29]}/{initialization[at + 4]}.");
+            }
             var boss = s.Entities.Entities<OmuaiCharacter>().First();
             ThrowOmuai(s, app, boss);
             int health = boss.Health;
@@ -472,6 +499,7 @@ public sealed partial class ValidationRoot
             var s = root._seasonsGameplay!;
             var app = new ApplicationValidationFixture(root);
             EnterOmuaiRoom(s);
+            app.Step(1, Vector2.Zero); // native state zero publishes health before combat.
             for (int remaining = 3; remaining > 0; remaining--)
             {
                 var enemies = s.Entities.Entities<OmuaiCharacter>();

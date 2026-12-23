@@ -26,7 +26,7 @@ internal sealed partial class DodongoCharacter : CarryableBossCharacter
         _room = room;
         _data = data;
         AssetRoot = record.AssetRoot;
-        InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record), paletteOverrides: data.Palette, positionedOam: true);
+        InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record), paletteOverrides: data.Palette, positionedOam: true, deferNativeInitialization: true);
         Visible = false;
         Name = "Dodongo";
     }
@@ -51,6 +51,7 @@ internal sealed partial class DodongoCharacter : CarryableBossCharacter
 
     private void AdvanceState(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns, Action publish, Action drop)
     {
+        if (State == 0) ConsumeNativeStandardInit(_world.Random);
         if (Health == 0)
         {
             Counter = AdvanceBossDeath(_world, SeasonsEnemyId.Dodongo, ref _dying, Counter, spawns);
@@ -61,7 +62,6 @@ internal sealed partial class DodongoCharacter : CarryableBossCharacter
         switch (State)
         {
             case 0:
-                _world.Random.Next(); // enemyStandardUpdate.var3d
                 if (!TrySpawnNativePart(new BossShadowSpawn(() => Position, () => ZFixed >> 8, () => !IsDead, 2, 8), spawns)) return;
                 _world.RuntimeState.SetField("wEnemyIDToLoadExtraGfx", SeasonsEnemyId.Dodongo);
                 _world.InitializeBossRoom();

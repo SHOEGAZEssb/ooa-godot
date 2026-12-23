@@ -21,6 +21,7 @@ public partial class BossShadowEffect : TransitionOffsetNode2D
 
     public bool Finished { get; private set; }
     internal bool InitializationPending => !_initialized && !Finished;
+    internal int NativeState => _initialized ? 1 : 0;
     internal int AnimationIndex { get; private set; }
     internal int Size => _size;
     internal int YOffset => _yOffset;
@@ -48,7 +49,8 @@ public partial class BossShadowEffect : TransitionOffsetNode2D
         _textures = definition.Textures;
         _size = size;
         _yOffset = yOffset;
-        Position = parentPosition() + Vector2.Down * yOffset;
+        Position = Vector2.Zero; // allocation stores only the parent reference, not its position.
+        Visible = false;
         QueueRedraw();
     }
 
