@@ -4,6 +4,7 @@ public sealed partial class ValidationRoot
 {
     private void ValidateSharedArrowMoblinContactRom() => CompareSharedEnemyBodyContactRom(EnemyId.ArrowMoblin);
     private void ValidateSharedRopeBodyContactRom() => CompareSharedEnemyBodyContactRom(EnemyId.Rope);
+    private void ValidateSharedHardhatBodyContactRom() => CompareSharedEnemyBodyContactRom(EnemyId.HardhatBeetle);
 
     private void CompareSharedEnemyBodyContactRom(int enemyId)
     {
@@ -37,6 +38,7 @@ public sealed partial class ValidationRoot
                 {
                     ArrowMoblinCharacter moblin => ((int)moblin.State, moblin.Counter),
                     RopeCharacter rope => ((int)rope.State, rope.Counter),
+                    HardhatBeetleCharacter beetle => (beetle.Initialized ? 8 : 0, 0),
                     _ => throw new InvalidOperationException("Unsupported body contact fixture.")
                 };
                 const int slot = 0xd080;

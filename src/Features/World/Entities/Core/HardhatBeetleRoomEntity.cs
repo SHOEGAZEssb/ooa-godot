@@ -45,7 +45,12 @@ internal sealed class HardhatBeetleRoomEntity
 
     public override void HandleLinkContact(Player player)
     {
-        if (Entity.Record.Id != AgesEnemyId.HarmlessHardhatBeetle || player.IsUsingShield && CombatDescriptor.Combat.Intersects(player.ShieldCollisionBounds))
+        if (Entity.Record.Id != AgesEnemyId.HarmlessHardhatBeetle)
+        {
+            HandleNativeLinkContact(player, Entity.Record.DamageQuarters);
+            return;
+        }
+        if (player.IsUsingShield && CombatDescriptor.Combat.Intersects(player.ShieldCollisionBounds))
         { base.HandleLinkContact(player); return; }
         // collision $42/$00 selects collisionEffect06: LINKDMG_14 and
         // ENEMYDMG_1c. Only Link recoils, with no health subtraction.
