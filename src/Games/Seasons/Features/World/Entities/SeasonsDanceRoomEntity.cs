@@ -27,7 +27,7 @@ internal sealed class SeasonsDanceRoomEntity : NativeNpcRoomEntity, ISeasonsPale
         {
             _session.Memory.SetWramByte(0xccea, 1);
             for (int low = 0xc0; low < 0xe0; low++) Shared(low, 0);
-            _session.Entities.ParseNativeObjectStream("objectData7e6c", EnemyPlacementContext.Unrestricted);
+            _session.Entities.ParseNativeObjectStream("objectData7e6c");
             Delete(); return false;
         }
         if (subid == 3) { WriteByte(0x40, 0x81); UpdateTutorial(); return false; }

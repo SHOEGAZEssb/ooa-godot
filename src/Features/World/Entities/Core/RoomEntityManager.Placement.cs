@@ -23,7 +23,7 @@ public sealed partial class RoomEntityManager
         NativePlacementBinding? binding=null)
     {
         if (!RoomObjectConditionMet(source)) yield break;
-        reservations ??= new(_runtimeState);
+        reservations ??= new(_runtimeState, room);
         switch (source.Kind)
         {
             case RoomObjectKind.RandomEnemy or RoomObjectKind.FixedEnemy or RoomObjectKind.ParameterEnemy
@@ -91,7 +91,7 @@ public sealed partial class RoomEntityManager
         if (source.Kind is not (RoomObjectKind.RandomEnemy or RoomObjectKind.FixedEnemy or RoomObjectKind.ParameterEnemy))
             throw new InvalidOperationException($"{source.Source}: expected an enemy placement opcode.");
         if (!RoomObjectConditionMet(source)) yield break;
-        reservations ??= new(_runtimeState);
+        reservations ??= new(_runtimeState, room);
         int count = source.Kind == RoomObjectKind.RandomEnemy ? source.Count : 1;
         if (count == 0) count = 256; // op$06 decrements its byte after the first allocation.
         for (int instance = 0; instance < count; instance++)

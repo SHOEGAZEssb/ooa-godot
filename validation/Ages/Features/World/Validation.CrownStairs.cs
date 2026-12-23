@@ -121,6 +121,17 @@ public sealed partial class ValidationRoot
                 FailIf(whisps.Any(w => w.Initialized) || likes.Any(l => l.State != 0),
                     "4:$9f enemy state0 must remain pending on the reload update.");
                 StepGameplayUpdates(1, Vector2.Zero, batched: batch);
+                int arrivalPaints = 1;
+                byte playtime = _saveData.ReadField("wPlaytimeCounter");
+                // Cold state-zero graphics suspend the same object pass but
+                // the native palette thread still advances on those VBlanks.
+                while (_gameplaySession!.ObjectPassSuspended)
+                {
+                    StepGameplayUpdates(1, Vector2.Zero);
+                    arrivalPaints++;
+                    FailIf(_saveData.ReadField("wPlaytimeCounter") != playtime || arrivalPaints > ObjectSlotPool.Capacity,
+                        "Crown graphics continuation must not advance the logical clock.");
+                }
                 FailIf(whisps.Any(w => !w.Initialized || !w.Visible || w.Angle is not (4 or 12 or 20 or 28)) ||
                     likes.Any(l => l.State != 8 || !l.Visible),
                     "4:$9f ENEMY $19/$24 state0 must initialize and become visible before white fades away.");
@@ -128,9 +139,9 @@ public sealed partial class ValidationRoot
                 var angles = whisps.Select(w => w.Angle).ToArray();
                 var likePositions = likes.Select(l => l.Position).ToArray();
                 var random = CaptureOracleRandomForValidation();
-                foreach (int updates in new[] { 1, 14, 16 })
+                for (int paint = arrivalPaints; paint < 32; paint++)
                 {
-                    StepGameplayUpdates(updates, Vector2.Zero, batched: batch);
+                    StepGameplayUpdates(1, Vector2.Zero, batched: batch);
                     var currentRandom = CaptureOracleRandomForValidation();
                     FailIf(!_transitions.PaletteFadeActive || !IsTransitioning ||
                         whisps.Where((w, i) => !w.Visible || w.Position != positions[i] || w.Angle != angles[i]).Any() ||

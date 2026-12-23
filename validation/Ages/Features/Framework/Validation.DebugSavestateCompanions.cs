@@ -27,19 +27,19 @@ public sealed partial class ValidationRoot
             else CompanionRuntimeState.Remember(_runtimeState, id, 0, 0x2a, position);
             LoadValidationRoom(0, 0x2a);
             _player.WarpTo(new(8, 8));
-            StepGameplayUpdates(2, Vector2.Zero, batched: batched);
+            Application.StepLogicalUpdates(2, Vector2.Zero, batched: batched);
             FailIf(!_entities.CanCaptureDebugState, $"Companion ${id:x2} stable riding={riding} must admit capture.");
             var state = CaptureDebugSavestate();
             Vector2 expectedPosition = CompanionRuntimeState.Read(_runtimeState).Position;
             RestoreDebugSavestate(state);
-            StepGameplayUpdates(1, Vector2.Zero, batched: batched);
+            Application.StepLogicalUpdates(1, Vector2.Zero, batched: batched);
             var bodies = _entities.EntityAdapters<IRoomEntity>().OfType<INativeSpecialObjectRoomEntity>().ToArray();
             FailIf(bodies.Length != 1 || bodies[0].NativeSpecialObjectId != id ||
                 CompanionRuntimeState.Read(_runtimeState).Position != expectedPosition ||
                 _player.CompanionRideActive != riding || !_entities.CanCaptureDebugState,
                 $"Companion ${id:x2} debug restore lost its native body, motion or riding={riding} ownership.");
             RestoreDebugSavestate(state);
-            StepGameplayUpdates(1, Vector2.Zero, batched: batched);
+            Application.StepLogicalUpdates(1, Vector2.Zero, batched: batched);
             FailIf(_entities.EntityAdapters<IRoomEntity>().OfType<INativeSpecialObjectRoomEntity>().Count() != 1,
                 $"Repeated companion ${id:x2} debug restore must retain exactly one physical owner.");
         }

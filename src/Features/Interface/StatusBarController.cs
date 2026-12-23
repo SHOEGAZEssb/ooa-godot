@@ -133,6 +133,17 @@ internal sealed class StatusBarController : IDisposable
             _memory.SetWramByte(_currency.SelectorAddress, (byte)selected);
             if (previous != selected) WriteDisplayedMoney(TargetMoney);
         }
+        // loadCommonGraphics_body resets wcbe8, so loadStatusBarMap forces
+        // an equipped-item refresh. loadEquippedItemGfx writes B then A;
+        // the final seven source bytes alias the native placement scratch.
+        if (_memory.ReadField("wDontUpdateStatusBar") == 0 && _inventory.EquippedB != TreasureId.BiggoronSword)
+        {
+            var display = TreasureDatabase.For(_inventory.AssetRoot).GetButtonDisplay(_inventory.EquippedA, _inventory);
+            int[] bytes = [display.TreasureId, display.LeftSprite, display.LeftPalette, display.RightSprite,
+                display.RightPalette, display.ExtraMode, display.TextLow];
+            for (int i = 0; i < bytes.Length; i++)
+                _memory.SetField("wTmpcec0", unchecked((byte)bytes[i]), i);
+        }
         _hud.LoadCommonGraphics(tilesetFlags);
         Update(FixedUpdateClock.UpdateDelta);
     }

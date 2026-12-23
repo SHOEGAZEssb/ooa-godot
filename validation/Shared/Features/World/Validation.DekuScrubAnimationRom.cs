@@ -72,7 +72,7 @@ public sealed partial class ValidationRoot
         FailIf(checkedPoses.Count != 4 || checkedPoses.Values.Distinct().Count() != 4,
             $"{context}: expected four distinct Scrub poses.");
 
-        void Step(int count, int key = 0) => app.Step(count, key == up ? Vector2.Up : key == down ? Vector2.Down : Vector2.Zero,
+        void Step(int count, int key = 0) => app.StepLogicalUpdates(count, key == up ? Vector2.Up : key == down ? Vector2.Down : Vector2.Zero,
             batched: batched, afterUpdate: () =>
         {
             rom.UpdateLinkItems((start + ++tick) & 0xff, key, interactions: true);

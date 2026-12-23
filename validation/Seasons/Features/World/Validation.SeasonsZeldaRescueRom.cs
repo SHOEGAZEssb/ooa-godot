@@ -87,13 +87,13 @@ public sealed partial class ValidationRoot
                             app.StepLogicalUpdates(1, Vector2.Zero, batched: batched, afterUpdate: Step);
                         FailIf(s.Transitions.ScrollActive, $"{scenario} scroll did not finish.");
                         rom.SetNativeByte(scrollMode, normal);
-                        app.Step(2, Vector2.Zero, batched: batched, afterUpdate: Step);
+                        app.StepLogicalUpdates(2, Vector2.Zero, batched: batched, afterUpdate: Step);
                         FailIf(s.DisabledObjects == 0, $"{scenario} rescue did not start after scroll.");
                         return;
                     }
                     for (; update < timeout; )
                     {
-                        app.Step(1, Vector2.Zero, attack ? ["attack"] : [], attack ? ["attack"] : [], batched, Step);
+                        app.StepLogicalUpdates(1, Vector2.Zero, attack ? ["attack"] : [], attack ? ["attack"] : [], batched, Step);
                         attack = false;
                         if (!active && update == 2) return;
                         if (s.Dialogue.IsOpen)

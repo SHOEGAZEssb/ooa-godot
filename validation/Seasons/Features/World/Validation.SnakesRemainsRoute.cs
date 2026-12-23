@@ -87,9 +87,9 @@ public sealed partial class ValidationRoot
             Cross(Vector2.Up, 4, 0x34);
             Fight<RopeCharacter>();
             for (int tick = 0; tick < 320 && !session.Entities.Entities<GroundTreasurePickup>()
-                     .Any(key => key.State == PickupState.Waiting); tick++) app.Step(1, Vector2.Zero);
+                     .Any(key => key.State == PickupState.Waiting); tick++) app.StepLogicalUpdates(1, Vector2.Zero);
             MoveTo(120, 88);
-            app.Step(12, Vector2.Zero);
+            app.StepLogicalUpdates(12, Vector2.Zero);
             FailIf(session.Inventory.GetDungeonSmallKeys(2) != 1, "The four-Rope room must yield the first key.");
             MoveTo(120, 152);
             Cross(Vector2.Down, 4, 0x38);
@@ -100,9 +100,9 @@ public sealed partial class ValidationRoot
             foreach (int x in new[] { 72, 168 })
             {
                 MoveTo(x, 64);
-                app.Step(12, Vector2.Up);
-                app.Step(1, Vector2.Zero, ["item"], ["item"]);
-                app.Step(50, Vector2.Zero);
+                app.StepLogicalUpdates(12, Vector2.Up);
+                app.StepLogicalUpdates(1, Vector2.Zero, ["item"], ["item"]);
+                app.StepLogicalUpdates(50, Vector2.Zero);
             }
             FailIf(!session.Save.HasRoomFlag(4, 0x39, 0x80), "Both entrance torches must light from reachable floor.");
             MoveTo(120, 24);
@@ -111,7 +111,7 @@ public sealed partial class ValidationRoot
             Cross(Vector2.Right, 4, 0x36);
             Fight<RopeCharacter>();
             MoveTo(136, 88);
-            app.Step(90, Vector2.Right);
+            app.StepLogicalUpdates(90, Vector2.Right);
             FailIf(session.Room.Layout[0x57] != ChestDatabase.ClosedTile,
                 $"The released $59 block must reveal the Compass chest. Link {session.Link.Position}, enemies {session.Entities.RoomEnemyCount}.");
             MoveTo(120, 104);
@@ -135,11 +135,11 @@ public sealed partial class ValidationRoot
             for (int attempt = 0; attempt < 10 && session.Inventory.Bombs > 0 && session.Entities.RoomEnemyCount > 0; attempt++)
             {
                 var archer = session.Entities.Entities<ArrowMoblinCharacter>().FirstOrDefault(enemy => !enemy.IsDead && enemy.Health > 0);
-                if (archer is null) { app.Step(45, Vector2.Zero); break; }
+                if (archer is null) { app.StepLogicalUpdates(45, Vector2.Zero); break; }
                 int y = Math.Clamp((int)Math.Round(archer.Position.Y / 8) * 8, 24, 152);
                 MoveTo(160, y);
-                app.Step(1, Vector2.Left);
-                app.Step(1, Vector2.Zero, ["item"], ["item"]);
+                app.StepLogicalUpdates(1, Vector2.Left);
+                app.StepLogicalUpdates(1, Vector2.Zero, ["item"], ["item"]);
                 // follow the archer while cooking the bomb and lead its current patrol.
                 for (int tick = 0; tick < 70; tick++)
                 {
@@ -148,13 +148,13 @@ public sealed partial class ValidationRoot
                         ObjectAngle.Up => -24, ObjectAngle.Down => 24, _ => 0
                     };
                     float offset = Math.Clamp(archer.Position.Y + lead, 24, 152) - Link.Y;
-                    app.Step(1, Math.Abs(offset) > 1 ? Vector2.Down * Math.Sign(offset) : Vector2.Zero);
+                    app.StepLogicalUpdates(1, Math.Abs(offset) > 1 ? Vector2.Down * Math.Sign(offset) : Vector2.Zero);
                 }
-                app.Step(1, Vector2.Left, ["item"], ["item"]);
-                app.Step(25, Vector2.Right);
-                app.Step(75, Vector2.Zero);
+                app.StepLogicalUpdates(1, Vector2.Left, ["item"], ["item"]);
+                app.StepLogicalUpdates(25, Vector2.Right);
+                app.StepLogicalUpdates(75, Vector2.Zero);
             }
-            for (int tick = 0; tick < 100 && session.Room.Layout[0x5b] != ChestDatabase.ClosedTile; tick++) app.Step(1, Vector2.Zero);
+            for (int tick = 0; tick < 100 && session.Room.Layout[0x5b] != ChestDatabase.ClosedTile; tick++) app.StepLogicalUpdates(1, Vector2.Zero);
             FailIf(session.Room.Layout[0x5b] != ChestDatabase.ClosedTile,
                 $"Defeating the archers across the pit must reveal the Bracelet, room {session.RoomId:x2}, count {session.Entities.RoomEnemyCount}, HP {session.Inventory.HealthQuarters}, bombs {session.Inventory.Bombs:x2}.");
             MoveTo(184, 104);
@@ -166,20 +166,20 @@ public sealed partial class ValidationRoot
             EquipB(TreasureId.Bracelet);
             MoveTo(120, 72);
             for (int tick = 0; tick < 35 && (!session.Link.FacesTileWallForInteraction || session.Link.FacingVector != Vector2I.Up); tick++)
-                app.Step(1, Vector2.Up);
-            app.Step(1, Vector2.Zero, ["item"], ["item"]);
-            for (int tick = 0; tick < 25 && !session.Link.IsCarryingObject; tick++) app.Step(1, Vector2.Down, ["item"]);
-            app.Step(20, Vector2.Zero);
+                app.StepLogicalUpdates(1, Vector2.Up);
+            app.StepLogicalUpdates(1, Vector2.Zero, ["item"], ["item"]);
+            for (int tick = 0; tick < 25 && !session.Link.IsCarryingObject; tick++) app.StepLogicalUpdates(1, Vector2.Down, ["item"]);
+            app.StepLogicalUpdates(20, Vector2.Zero);
             FailIf(session.Room.Layout[0x37] == 0x10, "The Bracelet must clear the pot immediately below the Map chest.");
-            if (session.Link.IsCarryingObject) app.Step(1, Vector2.Down, ["item"], ["item"]);
-            app.Step(8, Vector2.Zero);
+            if (session.Link.IsCarryingObject) app.StepLogicalUpdates(1, Vector2.Down, ["item"], ["item"]);
+            app.StepLogicalUpdates(8, Vector2.Zero);
             Chest(0x27);
             FailIf(!session.Inventory.HasDungeonMap(2), "$4:2b must award the D2 map.");
         }
 
         internal void CollectRupeesAndSecondKey()
         {
-            app.Step(24, Vector2.Down);
+            app.StepLogicalUpdates(24, Vector2.Down);
             MoveTo(120, 152);
             Cross(Vector2.Down, 4, 0x2f);
             Fight<EnemyCharacter>();
@@ -206,14 +206,14 @@ public sealed partial class ValidationRoot
             {
                 var beside = pot - 16 * facing;
                 MoveTo(beside.X, beside.Y);
-                app.Step(12, facing);
-                app.Step(1, Vector2.Zero, ["item"], ["item"]);
-                app.Step(12, -facing, ["item"]);
-                app.Step(22, Vector2.Zero);
-                if (session.Link.IsCarryingObject) app.Step(1, -facing, ["item"], ["item"]);
-                app.Step(16, Vector2.Zero);
+                app.StepLogicalUpdates(12, facing);
+                app.StepLogicalUpdates(1, Vector2.Zero, ["item"], ["item"]);
+                app.StepLogicalUpdates(12, -facing, ["item"]);
+                app.StepLogicalUpdates(22, Vector2.Zero);
+                if (session.Link.IsCarryingObject) app.StepLogicalUpdates(1, -facing, ["item"], ["item"]);
+                app.StepLogicalUpdates(16, Vector2.Zero);
                 MoveTo(pot.X, pot.Y);
-                app.Step(18, Vector2.Zero);
+                app.StepLogicalUpdates(18, Vector2.Zero);
             }
             MoveTo(120, 24);
             Cross(Vector2.Up, 4, 0x35);
@@ -224,7 +224,7 @@ public sealed partial class ValidationRoot
             Fight<EnemyCharacter>();
             RecoverWithHeartRing(new(152, 88), new(168, 88));
             MoveTo(152, 88);
-            app.Step(85, Vector2.Right);
+            app.StepLogicalUpdates(85, Vector2.Right);
             MoveTo(216, 40);
             Cross(Vector2.Right, 4, 0x31);
             // clear the flying enemies before approaching the chest.
@@ -261,9 +261,9 @@ public sealed partial class ValidationRoot
             foreach (int x in new[] { 104, 120, 136 })
             {
                 MoveTo(x, 72);
-                app.Step(6, Vector2.Up);
-                app.Step(1, Vector2.Zero, ["attack"], ["attack"]);
-                app.Step(22, Vector2.Zero);
+                app.StepLogicalUpdates(6, Vector2.Up);
+                app.StepLogicalUpdates(1, Vector2.Zero, ["attack"], ["attack"]);
+                app.StepLogicalUpdates(22, Vector2.Zero);
                 MoveTo(x, 56);
             }
             MoveTo(120, 24);
@@ -281,9 +281,9 @@ public sealed partial class ValidationRoot
             MoveTo(120, 152);
             Cross(Vector2.Down, 4, 0x33);
             MoveTo(120, 40);
-            app.Step(8, Vector2.Down);
-            app.Step(1, Vector2.Zero, ["attack"], ["attack"]);
-            app.Step(24, Vector2.Zero);
+            app.StepLogicalUpdates(8, Vector2.Down);
+            app.StepLogicalUpdates(1, Vector2.Zero, ["attack"], ["attack"]);
+            app.StepLogicalUpdates(24, Vector2.Zero);
             BuyBombs();
             Stair(24, 152, 0, 0x8d);
             MoveTo(152, 40);
@@ -312,7 +312,7 @@ public sealed partial class ValidationRoot
             Cross(Vector2.Right, 4, 0x32);
             EquipB(TreasureId.Bombs);
             MoveTo(104, 88);
-            app.Step(1, Vector2.Right);
+            app.StepLogicalUpdates(1, Vector2.Right);
             Bomb(Vector2.Left);
             FailIf(session.Room.Layout[0x57] == 0x1f, "$4:32 requires a bomb to open the route to the ladder.");
             Fight<RopeCharacter>();
@@ -335,12 +335,14 @@ public sealed partial class ValidationRoot
             MoveTo(184, 40);
             MoveTo(216, 24);
             Cross(Vector2.Right, 4, 0x20);
+            // Keese can knock Link away from the roller. Reapproach and
+            // press the bracelet again rather than holding a lost grip.
             MoveTo(56, 40);
-            PushRoller(Vector2.Right, 0, 104);
-            app.Step(66, Vector2.Down);
+            PushRoller(Vector2.Right, 0, 104, new(56, 40));
+            app.StepLogicalUpdates(66, Vector2.Down);
             FailIf(session.Link.Position.Y < 84, $"The moving roller must leave a passage over the cracked floor. Link {session.Link.Position}, rollers {string.Join(", ", session.Entities.Entities<DungeonRollerRoomEntity>().Select(r => r.Position))}.");
             MoveTo(88, 104);
-            app.Step(70, Vector2.Zero);
+            app.StepLogicalUpdates(70, Vector2.Zero);
             MoveTo(88, 88);
             MoveTo(136, 88);
             MoveTo(136, 104);
@@ -378,27 +380,27 @@ public sealed partial class ValidationRoot
                     if (facade.State == 9)
                     {
                         MoveTo(120, 96);
-                        app.Step(1, Vector2.Zero);
+                        app.StepLogicalUpdates(1, Vector2.Zero);
                     }
                     else
                     {
                         Vector2 delta = corners[corner] - session.Link.Position;
                         if (delta.Length() < 3) corner = (corner + 1) % corners.Length;
-                        app.Step(1, Math.Abs(delta.X) > 2 ? new(Math.Sign(delta.X), 0) : new(0, Math.Sign(delta.Y)));
+                        app.StepLogicalUpdates(1, Math.Abs(delta.X) > 2 ? new(Math.Sign(delta.X), 0) : new(0, Math.Sign(delta.Y)));
                     }
                     FailIf(session.Link.IsDying, $"Link died waiting for Facade after {attempt} bombs. Facade HP {facade.Health}, state {facade.State}, Link {session.Link.Position}.");
                 }
                 MoveTo(120, 96);
-                app.Step(1, Vector2.Up);
-                app.Step(1, Vector2.Zero, ["item"], ["item"]);
-                app.Step(30, Vector2.Zero);
-                app.Step(1, Vector2.Zero, ["item"], ["item"]);
-                app.Step(46, Vector2.Down);
-                app.Step(50, Vector2.Right);
+                app.StepLogicalUpdates(1, Vector2.Up);
+                app.StepLogicalUpdates(1, Vector2.Zero, ["item"], ["item"]);
+                app.StepLogicalUpdates(30, Vector2.Zero);
+                app.StepLogicalUpdates(1, Vector2.Zero, ["item"], ["item"]);
+                app.StepLogicalUpdates(46, Vector2.Down);
+                app.StepLogicalUpdates(50, Vector2.Right);
             }
             FailIf(facade.Health != 0, $"The earned bomb stock must defeat Facade. Link {session.Link.Position}, HP {session.Inventory.HealthQuarters}, Facade HP {facade.Health}, bombs {session.Inventory.Bombs:x2}.");
             for (int tick = 0; tick < 600 && !session.Save.HasRoomFlag(4, 0x21, 0x80); tick++)
-                app.Step(1, Vector2.Zero);
+                app.StepLogicalUpdates(1, Vector2.Zero);
         }
 
         internal void CollectBossKey()
@@ -410,14 +412,14 @@ public sealed partial class ValidationRoot
             MoveTo(216, 88);
             Cross(Vector2.Right, 4, 0x23);
             MoveTo(24, 88);
-            app.Step(60, Vector2.Right);
+            app.StepLogicalUpdates(60, Vector2.Right);
             FailIf(session.Room.Layout[0x52] != 0xa0 || session.Inventory.GetDungeonSmallKeys(2) != 0,
                 "The last earned key must open the Spark room's block.");
             MoveTo(216, 88);
             Cross(Vector2.Right, 4, 0x24);
             Fight<RopeCharacter>();
             MoveTo(104, 88);
-            app.Step(54, Vector2.Down);
+            app.StepLogicalUpdates(54, Vector2.Down);
             MoveTo(104, 152);
             Cross(Vector2.Down, 4, 0x27);
             MoveTo(104, 24);
@@ -427,12 +429,12 @@ public sealed partial class ValidationRoot
             {
                 var bat = bats.FirstOrDefault(bat => bat.Health > 0 && InReach(bat.Position - Link));
                 if (bat is null)
-                    app.Step(1, Vector2.Zero);
+                    app.StepLogicalUpdates(1, Vector2.Zero);
                 else
                 {
-                    app.Step(1, Cardinal(bat.Position - Link));
-                    app.Step(1, Vector2.Zero, ["attack"], ["attack"]);
-                    app.Step(10, Vector2.Zero);
+                    app.StepLogicalUpdates(1, Cardinal(bat.Position - Link));
+                    app.StepLogicalUpdates(1, Vector2.Zero, ["attack"], ["attack"]);
+                    app.StepLogicalUpdates(10, Vector2.Zero);
                 }
             }
             MoveTo(104, 24);
@@ -444,7 +446,7 @@ public sealed partial class ValidationRoot
             WalkUntil(Vector2.Left, () => session.Link.Position.X <= 40, "west deck center");
             WalkUntil(Vector2.Zero, () => platforms[1].Position.Y >= 123 && platforms[2].Position.X <= 69, "south platform transfer");
             Board(platforms[2], Vector2.Right);
-            app.Step(12, Vector2.Right);
+            app.StepLogicalUpdates(12, Vector2.Right);
             WalkUntil(Vector2.Up, () => session.Link.Position.Y <= 115, "north edge of the south platform");
             WalkUntil(Vector2.Zero, () => Math.Abs(platforms[3].Position.X - session.Link.Position.X) < 4, "east platform transfer");
             Board(platforms[3], Vector2.Up);
@@ -495,7 +497,7 @@ public sealed partial class ValidationRoot
             LiftPot(Vector2.Down);
             EquipB(TreasureId.Bombs);
             MoveTo(184, 152);
-            app.Step(6, Vector2.Down);
+            app.StepLogicalUpdates(6, Vector2.Down);
             Bomb(Vector2.Up);
             MoveTo(184, 152);
             Cross(Vector2.Down, 4, 0x25);
@@ -511,14 +513,14 @@ public sealed partial class ValidationRoot
                     int y = Math.Clamp((int)Math.Round(target.Position.Y / 8) * 8, 56, 120);
                     MoveTo(bank, y);
                     var aim = bank > x ? Vector2.Left : Vector2.Right;
-                    app.Step(1, aim);
-                    app.Step(1, Vector2.Zero, ["item"], ["item"]);
-                    app.Step(26, Vector2.Zero);
-                    app.Step(1, aim, ["item"], ["item"]);
+                    app.StepLogicalUpdates(1, aim);
+                    app.StepLogicalUpdates(1, Vector2.Zero, ["item"], ["item"]);
+                    app.StepLogicalUpdates(26, Vector2.Zero);
+                    app.StepLogicalUpdates(1, aim, ["item"], ["item"]);
                     Vector2 dodge = y < 88 ? Vector2.Down : Vector2.Up;
-                    app.Step(35, dodge);
-                    app.Step(40, -dodge);
-                    app.Step(35, dodge);
+                    app.StepLogicalUpdates(35, dodge);
+                    app.StepLogicalUpdates(40, -dodge);
+                    app.StepLogicalUpdates(35, dodge);
                     FailIf(session.Link.IsDying, $"Link died on Pols Voice throw {attempt}. Bombs {session.Inventory.Bombs:x2}, targets {string.Join(", ", voices.Where(v => v.Health > 0).Select(v => $"{v.Position}/{v.Health}"))}.");
                 }
             }
@@ -575,9 +577,9 @@ public sealed partial class ValidationRoot
             for (int tick = 0; tick < 350 && !session.Transitions.IsTransitioning; tick++)
             {
                 var correction = direction.X == 0 ? new Vector2(start.X - Link.X, 0) : new Vector2(0, start.Y - Link.Y);
-                app.Step(1, correction.Length() > 2 ? Cardinal(correction) : direction);
+                app.StepLogicalUpdates(1, correction.Length() > 2 ? Cardinal(correction) : direction);
             }
-            for (int tick = 0; tick < 180 && session.Transitions.IsTransitioning; tick++) app.Step(1, Vector2.Zero);
+            for (int tick = 0; tick < 180 && session.Transitions.IsTransitioning; tick++) app.StepLogicalUpdates(1, Vector2.Zero);
             FailIf(session.Rooms.ActiveGroup != group || session.RoomId != room || session.Transitions.IsTransitioning,
                 $"Could not walk {direction} to {group}:{room:x2}: {Location}. Room/health history {string.Join(", ", _entries)}.");
         }
@@ -585,8 +587,8 @@ public sealed partial class ValidationRoot
         internal void CloseText()
         {
             if (session.Dialogue.IsOpen) session.Dialogue.Close();
-            app.Step(1, Vector2.Zero);
-            for (int tick = 0; tick < 60 && session.DisabledObjects != 0; tick++) app.Step(1, Vector2.Zero);
+            app.StepLogicalUpdates(1, Vector2.Zero);
+            for (int tick = 0; tick < 60 && session.DisabledObjects != 0; tick++) app.StepLogicalUpdates(1, Vector2.Zero);
         }
 
         internal void Stair(int x, int y, int group, int room)
@@ -594,14 +596,14 @@ public sealed partial class ValidationRoot
             MoveTo(x, y, enteringWarp: true);
             for (int tick = 0; tick < 240 &&
                  (session.Rooms.ActiveGroup != group || session.RoomId != room || session.Transitions.IsTransitioning); tick++)
-                app.Step(1, Vector2.Zero);
+                app.StepLogicalUpdates(1, Vector2.Zero);
             FailIf(session.Rooms.ActiveGroup != group || session.RoomId != room || session.Transitions.IsTransitioning,
                 $"The stair must lead to {group}:{room:x2}. {Location}.");
         }
 
         internal void WalkUntil(Vector2 direction, Func<bool> arrived, string destination)
         {
-            for (int tick = 0; tick < 650 && !arrived(); tick++) app.Step(1, direction);
+            for (int tick = 0; tick < 650 && !arrived(); tick++) app.StepLogicalUpdates(1, direction);
             FailIf(!arrived(), $"Could not reach {destination}. {Location}.");
         }
 
@@ -612,7 +614,7 @@ public sealed partial class ValidationRoot
             string Decks() => string.Join(", ", decks.Select(deck => $"{deck.Script}:{deck.Position}/{deck.LinkRiding}"));
             string initial = Decks();
             for (int tick = 0; tick < 54 && !platform.LinkRiding && !session.Link.IsFallingInHole; tick++)
-                app.Step(1, direction);
+                app.StepLogicalUpdates(1, direction);
             FailIf(!platform.LinkRiding, $"Could not board {platform.Script} from {start} ({initial}). {Location}, falling {session.Link.IsFallingInHole}, decks {Decks()}.");
         }
 
@@ -628,9 +630,9 @@ public sealed partial class ValidationRoot
         {
             for (int attempt = 0; attempt < 4 && session.Room.Layout[packed] != ChestDatabase.OpenedTile; attempt++)
             {
-                app.Step(15, Vector2.Up);
-                app.Step(1, Vector2.Zero, ["attack"], ["attack"]);
-                app.Step(45, Vector2.Zero);
+                app.StepLogicalUpdates(15, Vector2.Up);
+                app.StepLogicalUpdates(1, Vector2.Zero, ["attack"], ["attack"]);
+                app.StepLogicalUpdates(45, Vector2.Zero);
             }
             FailIf(session.Room.Layout[packed] != ChestDatabase.OpenedTile, $"Chest ${packed:x2} did not open: {Location}.");
             CloseText();
@@ -644,31 +646,45 @@ public sealed partial class ValidationRoot
             if (Equipped() == item) return;
             void Press(string button)
             {
-                app.Step(1, Vector2.Zero, [button], [button]);
-                app.Step(1, Vector2.Zero);
+                app.StepLogicalUpdates(1, Vector2.Zero, [button], [button]);
+                app.StepLogicalUpdates(1, Vector2.Zero);
             }
             Press("inventory");
-            app.Step(32, Vector2.Zero);
+            app.StepLogicalUpdates(32, Vector2.Zero);
             FailIf(!session.InventoryScreen.Visible, $"Inventory must open to equip item ${item:x2}: {Location}.");
             for (int step = 0; step < InventoryState.InventoryCapacity &&
                  session.Inventory.StorageItemAt(session.InventoryScreen.Cursor) != item; step++) Press("move_right");
             FailIf(session.Inventory.StorageItemAt(session.InventoryScreen.Cursor) != item, $"No stored item ${item:x2}.");
             Press(button);
             Press("inventory");
-            app.Step(32, Vector2.Zero);
+            app.StepLogicalUpdates(32, Vector2.Zero);
             FailIf(session.InventoryScreen.Visible || Equipped() != item,
                 $"Item ${item:x2} must be equipped on {button} when the inventory closes.");
         }
 
-        internal void PushRoller(Vector2 direction, int index, int target)
+        internal void PushRoller(Vector2 direction, int index, int target, Vector2I? retryApproach = null)
         {
             var roller = session.Entities.Entities<DungeonRollerRoomEntity>()[index];
-            app.Step(14, direction);
-            for (int tick = 0; tick < 420 && Math.Sign(direction.X) * (roller.Position.X - target) < 0; tick++)
-                app.Step(1, direction, ["item"], tick == 0 ? ["item"] : []);
+            bool Pending() => Math.Sign(direction.X) * (roller.Position.X - target) < 0;
+            for (int attempt = 0; attempt < (retryApproach.HasValue ? 8 : 1) && Pending(); attempt++)
+            {
+                if (attempt != 0 && retryApproach is { } approach)
+                {
+                    app.StepLogicalUpdates(1, Vector2.Zero);
+                    RecoverWithHeartRing(new(40, 24), new(56, 24));
+                    MoveTo(approach.X, approach.Y);
+                }
+                app.StepLogicalUpdates(14, direction);
+                for (int tick = 0; tick < 420 && Pending(); tick++)
+                {
+                    app.StepLogicalUpdates(1, direction, ["item"], tick == 0 ? ["item"] : []);
+                    if (retryApproach.HasValue && roller.State == 1 &&
+                        Math.Abs(Link.Y - roller.Position.Y) > 30) break;
+                }
+            }
             FailIf(Math.Sign(direction.X) * (roller.Position.X - target) < 0,
                 $"Could not push roller to {target}. {Location}, roller {roller.Position}, state {roller.State}, wait {roller.PushWait}, grip {session.Memory.ReadField("wBraceletGrabbingNothing"):x2}.");
-            app.Step(1, Vector2.Zero);
+            app.StepLogicalUpdates(1, Vector2.Zero);
         }
 
         internal void FightDodongo()
@@ -683,11 +699,11 @@ public sealed partial class ValidationRoot
                     Vector2 toLink = Link - boss.Position;
                     if (boss.State == 11 && toLink.Dot(front) is >= 20 and <= 48 && Math.Abs(toLink.Cross(front)) < 7)
                     {
-                        app.Step(1, -front);
-                        app.Step(1, Vector2.Zero, ["item"], ["item"]);
-                        app.Step(22, Vector2.Zero);
-                        app.Step(1, -front, ["item"], ["item"]);
-                        app.Step(15, Vector2.Zero);
+                        app.StepLogicalUpdates(1, -front);
+                        app.StepLogicalUpdates(1, Vector2.Zero, ["item"], ["item"]);
+                        app.StepLogicalUpdates(22, Vector2.Zero);
+                        app.StepLogicalUpdates(1, -front, ["item"], ["item"]);
+                        app.StepLogicalUpdates(15, Vector2.Zero);
                         continue;
                     }
                     var target = (Vector2I)((boss.Position + front * 32) / 8).Round() * 8;
@@ -695,40 +711,40 @@ public sealed partial class ValidationRoot
                         session.Collision.Collides(target) || session.Room.GetMetatile(target) == 0x60) target = new(120, 40);
                     var waypoint = NextWaypoint(point => point == target, avoidEnemies: true, avoidSpikes: true);
                     for (int step = 0; step < 4; step++)
-                        app.Step(1, Link.DistanceTo(waypoint) > 1 ? WaypointDirection(waypoint - Link) : Vector2.Zero);
+                        app.StepLogicalUpdates(1, Link.DistanceTo(waypoint) > 1 ? WaypointDirection(waypoint - Link) : Vector2.Zero);
                 }
                 FailIf(boss.State != 13, $"Dodongo must swallow a bomb with {lives} lives. {Location}, boss {boss.Position}, bombs {session.Inventory.Bombs:x2}.");
                 for (int tick = 0; tick < 100 && boss.State == 13; tick++)
                 {
                     var approach = Cardinal(boss.Position - Link);
-                    app.Step(1, approach);
-                    app.Step(1, approach, ["attack"], ["attack"]);
+                    app.StepLogicalUpdates(1, approach);
+                    app.StepLogicalUpdates(1, approach, ["attack"], ["attack"]);
                 }
                 FailIf(boss.State != 2, $"Link must lift swollen Dodongo. {Location}, boss {boss.Position}.");
-                app.Step(24, Vector2.Zero);
+                app.StepLogicalUpdates(24, Vector2.Zero);
                 ThrowDodongoOnSpikes(session, app, boss, lives);
             }
             WalkUntil(Vector2.Zero, () => session.Save.HasRoomFlag(4, 0x29, 0x80), "Dodongo's dungeon-clear flag");
-            app.Step(90, Vector2.Zero);
+            app.StepLogicalUpdates(90, Vector2.Zero);
         }
 
         internal void Bomb(Vector2 retreat)
         {
-            app.Step(1, Vector2.Zero, ["item"], ["item"]);
-            app.Step(30, Vector2.Zero);
-            app.Step(1, Vector2.Zero, ["item"], ["item"]);
-            app.Step(25, retreat);
-            app.Step(80, Vector2.Zero);
+            app.StepLogicalUpdates(1, Vector2.Zero, ["item"], ["item"]);
+            app.StepLogicalUpdates(30, Vector2.Zero);
+            app.StepLogicalUpdates(1, Vector2.Zero, ["item"], ["item"]);
+            app.StepLogicalUpdates(25, retreat);
+            app.StepLogicalUpdates(80, Vector2.Zero);
         }
 
         internal void LiftPot(Vector2 facing, string button = "item")
         {
-            app.Step(12, facing);
-            app.Step(1, Vector2.Zero, [button], [button]);
-            app.Step(14, -facing, [button]);
-            app.Step(22, Vector2.Zero);
-            if (session.Link.IsCarryingObject) app.Step(1, -facing, [button], [button]);
-            app.Step(16, Vector2.Zero);
+            app.StepLogicalUpdates(12, facing);
+            app.StepLogicalUpdates(1, Vector2.Zero, [button], [button]);
+            app.StepLogicalUpdates(14, -facing, [button]);
+            app.StepLogicalUpdates(22, Vector2.Zero);
+            if (session.Link.IsCarryingObject) app.StepLogicalUpdates(1, -facing, [button], [button]);
+            app.StepLogicalUpdates(16, Vector2.Zero);
         }
 
         internal void RecoverWithHeartRing(Vector2I first, Vector2I second)
@@ -752,12 +768,12 @@ public sealed partial class ValidationRoot
                         if (bush is null) continue;
                         Vector2 aim = y == 24 ? Vector2.Up : Vector2.Down;
                         MoveTo(x, y == 24 ? 40 : 136);
-                        app.Step(4, aim);
-                        app.Step(1, Vector2.Zero, ["attack"], ["attack"]);
-                        app.Step(24, Vector2.Zero);
+                        app.StepLogicalUpdates(4, aim);
+                        app.StepLogicalUpdates(1, Vector2.Zero, ["attack"], ["attack"]);
+                        app.StepLogicalUpdates(24, Vector2.Zero);
                         if (bush.CollisionEnabled) continue;
                         MoveTo(x, y);
-                        app.Step(40, Vector2.Zero);
+                        app.StepLogicalUpdates(40, Vector2.Zero);
                         if (session.Inventory.Bombs >= session.Inventory.MaxBombs) return;
                     }
             }
@@ -768,11 +784,11 @@ public sealed partial class ValidationRoot
         {
             if (session.Inventory.Bombs == session.Save.ReadField("wMaxBombs")) return;
             MoveTo(24, 72);
-            app.Step(3, Vector2.Up);
-            app.Step(1, Vector2.Zero, ["attack"], ["attack"]);
+            app.StepLogicalUpdates(3, Vector2.Up);
+            app.StepLogicalUpdates(1, Vector2.Zero, ["attack"], ["attack"]);
             FailIf(session.Dialogue.SourceTextId != 0x450d, $"The bomb merchant must offer a refill. {Location}.");
             session.Dialogue.SubmitChoiceForValidation(0);
-            app.Step(1, Vector2.Zero);
+            app.StepLogicalUpdates(1, Vector2.Zero);
             FailIf(session.Dialogue.SourceTextId != 0x4505, $"The merchant must sell Link bombs. {Location}.");
             CloseText();
         }
@@ -786,9 +802,16 @@ public sealed partial class ValidationRoot
                 FailIf(session.Link.IsDying, $"Link died while approaching {goal}: {Location}.");
                 if (enteringWarp && session.Transitions.IsTransitioning) return;
                 if (Link.DistanceTo(goal) <= 2 || stop?.Invoke() == true) return;
-                waypoint = NextWaypoint(point => point == goal, avoidEnemies: true);
+                waypoint = NextWaypoint(point => point == goal, avoidEnemies: true, allowNoPath: true);
+                if (waypoint == NoWaypoint)
+                {
+                    // A knockback can temporarily put Link over a pit or
+                    // isolated moving platform. Let native recovery finish.
+                    app.StepLogicalUpdates(8, Vector2.Zero);
+                    continue;
+                }
                 for (int tick = 0; tick < 16 && Link.DistanceTo(waypoint) > 1; tick++)
-                    app.Step(1, WaypointDirection(waypoint - Link));
+                    app.StepLogicalUpdates(1, WaypointDirection(waypoint - Link));
             }
             throw new InvalidOperationException($"Could not walk to {goal} via {waypoint}: {Location}. Room/health history {string.Join(", ", _entries)}.");
         }
@@ -808,7 +831,7 @@ public sealed partial class ValidationRoot
                     avoidUnsafeFallback: true, enemyClearance: clearance);
                 if (waypoint != NoWaypoint)
                 {
-                    app.Step(1, WaypointDirection(waypoint - Link));
+                    app.StepLogicalUpdates(1, WaypointDirection(waypoint - Link));
                     continue;
                 }
 
@@ -823,7 +846,7 @@ public sealed partial class ValidationRoot
                         Distance(candidate.Point) > here)
                     .OrderByDescending(candidate => Distance(candidate.Point))
                     .FirstOrDefault();
-                app.Step(1, here < clearance * clearance ? (Vector2)escape.Direction : Vector2.Zero);
+                app.StepLogicalUpdates(1, here < clearance * clearance ? (Vector2)escape.Direction : Vector2.Zero);
             }
             throw new InvalidOperationException($"Could not navigate the moving traps toward {goal}: {Location}.");
         }
@@ -889,7 +912,7 @@ public sealed partial class ValidationRoot
                 var target = enemies.FirstOrDefault();
                 if (target is null)
                 {
-                    app.Step(36, Vector2.Zero);
+                    app.StepLogicalUpdates(36, Vector2.Zero);
                     foreach (var drop in session.Entities.Entities<ItemDropEffect>().Where(drop => drop.SubId == ItemDropDatabase.Heart).ToArray())
                     {
                         var spot = (Vector2I)(drop.Position / 8).Round() * 8;
@@ -901,9 +924,9 @@ public sealed partial class ValidationRoot
                 var offset = target.Position - Link;
                 if (InReach(offset))
                 {
-                    app.Step(1, Cardinal(offset));
-                    app.Step(1, Vector2.Zero, ["attack"], ["attack"]);
-                    app.Step(10, Vector2.Zero);
+                    app.StepLogicalUpdates(1, Cardinal(offset));
+                    app.StepLogicalUpdates(1, Vector2.Zero, ["attack"], ["attack"]);
+                    app.StepLogicalUpdates(10, Vector2.Zero);
                     continue;
                 }
                 var waypoint = NextWaypoint(point => InReach(target.Position - point), allowNoPath: true);
@@ -914,19 +937,19 @@ public sealed partial class ValidationRoot
                     waypoint = NextWaypoint(point => enemies.Any(actor => InReach(actor.Position - point)), allowNoPath: true);
                     if (waypoint == NoWaypoint)
                     {
-                        app.Step(4, Vector2.Zero);
+                        app.StepLogicalUpdates(4, Vector2.Zero);
                         continue;
                     }
                     if (Link.DistanceTo(waypoint) <= 1)
                     {
                         var reachable = enemies.First(actor => InReach(actor.Position - waypoint));
-                        app.Step(1, Cardinal(reachable.Position - Link));
+                        app.StepLogicalUpdates(1, Cardinal(reachable.Position - Link));
                         continue;
                     }
                 }
-                if (Link.DistanceTo(waypoint) <= 1) app.Step(1, Cardinal(offset));
+                if (Link.DistanceTo(waypoint) <= 1) app.StepLogicalUpdates(1, Cardinal(offset));
                 for (int tick = 0; tick < 9 && Link.DistanceTo(waypoint) > 1; tick++)
-                    app.Step(1, Cardinal(waypoint - Link));
+                    app.StepLogicalUpdates(1, Cardinal(waypoint - Link));
             }
             throw new InvalidOperationException($"Could not defeat {typeof(T).Name}: {Location}, enemies {string.Join(", ", session.Entities.Entities<T>().Select(enemy => $"{enemy.Position}/{enemy.Health}"))}.");
         }
@@ -947,7 +970,7 @@ public sealed partial class ValidationRoot
                 FailIf(session.Link.IsDying, $"Link died during the Hardhat Beetle fight: {Location}. Approaches {string.Join("; ", history)}.");
                 var beetle = session.Entities.Entities<HardhatBeetleCharacter>().Where(enemy => !enemy.IsDead && !enemy.IsFallingIntoHole)
                     .OrderBy(enemy => Link.DistanceSquaredTo(enemy.Position)).FirstOrDefault();
-                if (beetle is null) { app.Step(45, Vector2.Zero); return; }
+                if (beetle is null) { app.StepLogicalUpdates(45, Vector2.Zero); return; }
                 Vector2 target = beetle.Position;
                 var pit = pits.MinBy(point => target.DistanceSquaredTo(point));
                 var towardsPit = Cardinal(pit - target);
@@ -959,9 +982,9 @@ public sealed partial class ValidationRoot
                 }
                 if (InReach(offset) && Cardinal(offset) == towardsPit)
                 {
-                    app.Step(1, Cardinal(offset));
-                    app.Step(1, Vector2.Zero, ["attack"], ["attack"]);
-                    app.Step(14, Vector2.Zero);
+                    app.StepLogicalUpdates(1, Cardinal(offset));
+                    app.StepLogicalUpdates(1, Vector2.Zero, ["attack"], ["attack"]);
+                    app.StepLogicalUpdates(14, Vector2.Zero);
                     continue;
                 }
                 var waypoint = NextWaypoint(point =>
@@ -971,7 +994,7 @@ public sealed partial class ValidationRoot
                         Math.Min(Math.Abs(aim.X), Math.Abs(aim.Y)) < 12;
                 }, avoidEnemies: true, fallback: new(112, 120));
                 for (int tick = 0; tick < 6; tick++)
-                    app.Step(1, Link.DistanceTo(waypoint) > 1 ? WaypointDirection(waypoint - Link) : Vector2.Zero);
+                    app.StepLogicalUpdates(1, Link.DistanceTo(waypoint) > 1 ? WaypointDirection(waypoint - Link) : Vector2.Zero);
             }
             throw new InvalidOperationException($"Could not knock the Hardhat Beetles into the pits: {Location}.");
         }

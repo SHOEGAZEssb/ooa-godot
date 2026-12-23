@@ -103,7 +103,7 @@ public sealed partial class ValidationRoot
             _dialogue.Close();
             void Step(int count)
             {
-                StepGameplayUpdates(count,Vector2.Zero,[],[],batched,() =>
+                Application.StepLogicalUpdates(count,Vector2.Zero,[],[],batched,() =>
                 {
                     native.UpdateGameplay(0,0,0xff,_saveData.ReadField("wPlaytimeCounter"));
                     FailIf(memory.ReadWramByte(0xd136)!=native[0xd136],"Native cart child-allocation flag differs.");
@@ -131,7 +131,7 @@ public sealed partial class ValidationRoot
             _entities.EnemySlots.Bind(adapter,0); _entities.AddEntity(adapter);
             native[0xd080]=1; native[0xd081]=9;
             native.Word(0xd08a,0x4880); native.Word(0xd08c,0x5040);
-            StepGameplayUpdates(1,Vector2.Zero,batched:batched,
+            Application.StepLogicalUpdates(1,Vector2.Zero,batched:batched,
                 afterUpdate:() => native.AdvanceEnemies(_entities.FrameCounter));
             // declared health isolates repeated damage from death progression.
             actor.Health = 0x20; native[0xd0a9]=0x20;
@@ -145,7 +145,7 @@ public sealed partial class ValidationRoot
                 Vector2 origin = actor.Position.Floor() + Vector2.Right*4;
                 _runtimeState.SetWramByte(0xd10b,(byte)origin.Y);
                 _runtimeState.SetWramByte(0xd10d,(byte)origin.X);
-                StepGameplayUpdates(1,Vector2.Zero,batched:batched,afterUpdate:() =>
+                Application.StepLogicalUpdates(1,Vector2.Zero,batched:batched,afterUpdate:() =>
                 {
                     native.AdvanceEnemies(_entities.FrameCounter);
                     native.HitEnemyWithItem(0,4,8,itemId:0x1d,origin:origin);
@@ -204,7 +204,7 @@ public sealed partial class ValidationRoot
             Step(3);
             FailIf(_entities.EntityAdapters<MinecartInteractionRoomEntity>().Any() || !_entities.InteractionSlotAvailable,
                 "Freeing interaction capacity after failed cart dismount must not resurrect or retry the deleted D1 parent.");
-            void Step(int count) => StepGameplayUpdates(count,Vector2.Zero,[],[],batched,() =>
+            void Step(int count) => Application.StepLogicalUpdates(count,Vector2.Zero,[],[],batched,() =>
             {
                 native.UpdateGameplay(0,0,0xff,_saveData.ReadField("wPlaytimeCounter"));
                 for (int address=0xd100;address<0xd140;address++)

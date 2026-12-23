@@ -82,7 +82,7 @@ public sealed partial class ValidationRoot
                 }
                 var sounds = root._sound.AttachPlayRequestAudit();
                 int updates=0, failedBirths=0, visits=0;
-                void Step(int count) => app.Step(count,Vector2.Zero,batched:batched,afterUpdate:() =>
+                void Step(int count) => app.StepLogicalUpdates(count,Vector2.Zero,batched:batched,afterUpdate:() =>
                 {
                     if (pressure && native[0xcc8a] == 8 && native[0xd084] == 11 && native[0xd086] == 1) failedBirths++;
                     native.AdvanceEnemies(entities.FrameCounter); native.AdvanceParts(); updates++;
@@ -147,7 +147,7 @@ public sealed partial class ValidationRoot
                 native[0xd0c0]=1; native[0xd0c1]=0x18; native[0xd0c9]=(byte)angle;
                 native.Word(0xd0ca,0x4880); native.Word(0xd0cc,0x50c0);
                 int updates=0, pending=0, bouncing=0, nativePose=0;
-                app.Step(64,Vector2.Zero,batched:batched,afterUpdate:() =>
+                app.StepLogicalUpdates(64,Vector2.Zero,batched:batched,afterUpdate:() =>
                 {
                     native.AdvanceEnemies(entities.FrameCounter); native.AdvanceParts(); updates++;
                     if (updates == 1) nativePose=native.Word(0xd0de);
@@ -186,7 +186,7 @@ public sealed partial class ValidationRoot
                 root._scene.Dialogue.ShowMessage("Held camera boundary.",player.Position.Y);
                 native[0xcba0]=1;
                 int updates=0;
-                void Step(int count) => app.Step(count,Vector2.Zero,batched:batched,afterUpdate:() =>
+                void Step(int count) => app.StepLogicalUpdates(count,Vector2.Zero,batched:batched,afterUpdate:() =>
                 {
                     native.AdvanceEnemies(entities.FrameCounter); native.AdvanceParts(); updates++;
                     FailIf(rock.Finished != (native[0xd0c0] == 0) || !rock.Finished &&

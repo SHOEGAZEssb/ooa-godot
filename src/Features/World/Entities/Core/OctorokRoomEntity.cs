@@ -23,8 +23,8 @@ internal sealed class OctorokRoomEntity
                 soundRequested))
     { }
 
-    public byte? PendingGraphicsHeader => Entity.InitializationPending
-        ? EnemyDefinitionDatabase.For(Entity.Record.AssetRoot).GraphicsHeader(EnemyId.Octorok) : null;
+    public bool GraphicsOnlyOnRoomArrival => false;
+    public byte? PendingGraphicsHeader => PendingStandardEnemyGraphicsHeader;
 
     protected override bool Stunned => Entity.StunCounter != 0;
 

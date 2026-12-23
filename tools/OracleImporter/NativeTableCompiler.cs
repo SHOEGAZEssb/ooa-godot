@@ -82,7 +82,7 @@ internal static partial class NativeIndexCompiler
             "waterTektite_getAdjacentWallsBitsetGivenAngle", "wizzrobe_state_switchHook@stateAndCounter1",
             "fish_subid00@leapOutOfWater", "fish_subid00@state9", "fish_updatePosition",
             "fish_setRandomCounter1@counter1Vals", "fish_updateAnimationFromAngle@animations",
-            "zol_state_uninitialized",
+            "zol_state_uninitialized", "enemyCode0b", "enemyCode0b@chooseSpawnPosition@linkRelativeOffsets", "enemyCode0b@counter1Vals",
         ];
         string[] gameSpecific = game == "ages" ?
         [
@@ -102,8 +102,7 @@ internal static partial class NativeIndexCompiler
             "colorChangingGel_chooseRandomColor@oamFlagMap", "colorChangingGel_state8@directionsToJump",
             "colorChangingGel_updateColor@floorColors",
             "cucco_checkSpawnCuccoAttacker@var33Vals", "cucco_zVals", "darkenRoom", "darkenRoomLightly",
-            "distancesFromEyesoar", "enemyCode0b", "enemyCode0b@chooseSpawnPosition@linkRelativeOffsets",
-            "enemyCode0b@counter1Vals", "enemyCode12", "enemyCode13", "enemyCode15", "enemyCode1a",
+            "distancesFromEyesoar", "enemyCode12", "enemyCode13", "enemyCode15", "enemyCode1a",
             "enemyCode1c", "enemyCode1d", "enemyCode1f@angleVals", "enemyCode21", "enemyCode28",
             "enemyCode2f", "enemyCode33", "enemyCode36", "enemyCode3b", "enemyCode3c",
             "enemyCode47", "enemyCode4b", "enemyCode52", "enemyCode55",

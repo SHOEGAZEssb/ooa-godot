@@ -21,6 +21,11 @@ internal abstract class CombatEnemyRoomEntityAdapter<T>(
         Entity.Visible, Entity.Position, Entity.CollisionBounds, Entity.Health);
     EnemyCombatSourceDescriptor? ITasEnemySlotIdentity.Source => combatDescriptor.Source;
     private bool _seedBurning;
+    // The audited enemyStandardUpdate state-zero callers use the same
+    // imported native header, regardless of which stream allocated them.
+    protected byte? PendingStandardEnemyGraphicsHeader =>
+        Entity.InitializationPending && combatDescriptor.Source is { } source
+            ? EnemyDefinitionDatabase.For(source.AssetRoot).GraphicsHeader(source.Id) : null;
     // bank0.enemyStandardUpdate initializes var3e to $01.
     protected virtual int NativeItemReactionFlags => 1;
     public virtual bool ApplyMinecartCollision(MinecartCollisionRoomEntity item, ICollection<RoomEntitySpawn> spawns)
@@ -469,6 +474,10 @@ internal abstract class CombatEnemyRoomEntityAdapter<T>(
         if(effect==CollisionEffect.None) return true;
         if (effect == CollisionEffect.SwordNoKnockback)
             return ApplyNoKnockbackItemHit(origin, damage);
+        // collisionEffect0d applies ENEMYDMG_14: zero damage, signed
+        // invincibility and recoil, shared with the shovel and thrown objects.
+        if (effect == CollisionEffect.Bump)
+            return ApplyItemBump(bounds, origin);
         var strength = CollisionKnockback(collisionType, effect);
         bool accepted = ApplySwordHit(bounds, origin, damage, strength, spawns);
         // common damaging rows publish JUST_HIT for their status owner.

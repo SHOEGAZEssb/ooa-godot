@@ -294,6 +294,15 @@ public partial class Player
 
 	private void CancelShovelAction()
 	{
+		ClearShovelParent();
+		CancelSeedSatchelAction();
+		CancelPunchAction();
+		CancelHarpAction();
+	}
+
+	// clearParentItemH retires the outgoing parent, not the physical child.
+	private void ClearShovelParent()
+	{
 		if (IsUsingShovel) ParentItemAnimationState.Clear(_inventory.RuntimeState, 2, TreasureId.Shovel);
 		bool changed = IsUsingShovel;
 		_usingShovel = false;
@@ -301,9 +310,17 @@ public partial class Player
 		_shovelFrameAccumulator = 0.0;
 		if (changed)
 			QueueRedraw();
-		CancelSeedSatchelAction();
-		CancelPunchAction();
-		CancelHarpAction();
+	}
+
+	private bool TryReplaceShovelParent(int itemId)
+	{
+		if (!IsUsingShovel) return true;
+		Span<ParentItemSlotState> parents = stackalloc ParentItemSlotState[4];
+		CollectFreeItemParents(parents);
+		parents[0] = new((byte)_parentItemUsage.Item(TreasureId.Shovel).Enabled, TreasureId.Shovel);
+		if (_parentItemUsage.ChooseSlot(itemId, parents) != 2) return false;
+		ClearShovelParent();
+		return true;
 	}
 
 	internal void StartHarpActionForValidation() => StartHarpAction();

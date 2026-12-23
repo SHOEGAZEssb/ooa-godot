@@ -29,7 +29,7 @@ public sealed partial class ValidationRoot
             int at=0xd0c0+slots.OccupiedSlots().Single(pair=>ReferenceEquals(pair.Entity.PresentationNode,arrow)).Index*256;
             native[at]=1; native[at+1]=0x1a; native[at+9]=8; native[at+11]=96; native[at+13]=32;
         }
-        void Step(int count)=>app.Step(count,Vector2.Zero,batched:batched,afterUpdate:()=>
+        void Step(int count)=>app.StepLogicalUpdates(count,Vector2.Zero,batched:batched,afterUpdate:()=>
         {
             int target=game==OracleGame.Ages?0xffb0:0xffae;
             native[target]=(byte)player.Position.Y; native[target+1]=(byte)player.Position.X;

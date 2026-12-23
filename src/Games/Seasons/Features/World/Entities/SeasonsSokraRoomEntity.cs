@@ -29,7 +29,7 @@ internal sealed class SeasonsSokraRoomEntity : NativeNpcRoomEntity
         if (_source.SubId == 1 && !_session.Save.HasGlobalFlag(SeasonsGlobalFlag.FinishedGame) &&
             ((_session.Save.ReadField("wObtainedSeasons") & 8) == 0 || _session.Save.HasRoomFlag(_room.Group, _room.Id, 0x40)))
         {
-            _session.Entities.ParseNativeObjectStream("objectData7e4a", EnemyPlacementContext.Unrestricted);
+            _session.Entities.ParseNativeObjectStream("objectData7e4a");
             Delete();
             return false;
         }

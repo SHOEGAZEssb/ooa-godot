@@ -21,6 +21,9 @@ public sealed partial class ValidationRoot
             ResetMinecartsForValidation(_runtimeState, staticCart
                 ? [new MinecartStaticRecord(0, 0x78, 0x88, 0x78, "data/ages/staticDungeonObjects.s:dungeon4StaticObjects retained-buffer fixture")]
                 : []);
+            // This isolates initializeRoom's parser boundary, not the later
+            // common HUD graphics reload which aliases placement scratch.
+            _runtimeState.SetField("wDontUpdateStatusBar", 1);
             _runtimeState.SetField("wTmpcfc0", 0x5a);
             for (int address = 0xcec0; address < 0xcee0; address++)
                 _runtimeState.SetWramByte(address, (byte)(0x81 + (address & 0x1f)));
@@ -29,6 +32,7 @@ public sealed partial class ValidationRoot
             native[0xcc2e] = (byte)Math.Max(0, _rooms.GetDungeonIndex(room.Group, room.Id));
             native[0xcc05] = (byte)flags; native[0xcc85] = 0; native[0xcfc0] = 0x5a;
             native[0xcc4a] = 0xf0;
+            native[_runtimeState.FieldAddress("wDontUpdateStatusBar")] = 1;
             for (int address = 0xcec0; address < 0xcee0; address++) native[address] = _runtimeState.ReadWramByte(address);
             for (int index = 0; index < 256; index++) native.SetFloorPermutation(index, seed.PlacementBuffer[index]);
             for (int address = 0xcd80; address < 0xcdc0; address++) native[address] = _runtimeState.ReadWramByte(address);

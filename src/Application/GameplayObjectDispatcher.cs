@@ -6,7 +6,8 @@ internal sealed class GameplayObjectDispatcher(
     Player player, RoomEntityManager entities, RoomSession rooms, IGameplayObjectPhases phases, Action<double> complete)
 {
     internal bool Suspended { get; private set; }
-    internal bool GraphicsSuspended => Suspended && _entityPass is not null;
+    internal bool GraphicsSuspended => Suspended && (_entityPass is not null || _transitionOwner is not null);
+    private RoomTransitionController? _transitionOwner;
     private bool _nativeItemPostPending;
     private bool _initialRoomGraphicsAwaitingRefresh;
     private IEnumerator<byte>? _entityPass;
@@ -15,6 +16,8 @@ internal sealed class GameplayObjectDispatcher(
     {
         _entityPass?.Dispose();
         _entityPass = null;
+        _transitionOwner?.CancelTransitionObjectPass();
+        _transitionOwner = null;
         Suspended = _nativeItemPostPending = _initialRoomGraphicsAwaitingRefresh = false;
     }
 
@@ -44,6 +47,17 @@ internal sealed class GameplayObjectDispatcher(
         phases.AfterLinkUpdate();
         entities.ClearSignalsAfterPlayer();
         if (phases.AdvanceWarpEffects && !transitions.CheckpointRoomRevealActive) transitions.UpdateWarpAndEffects(delta);
+        if (transitions.TransitionObjectPassSuspended)
+        {
+            _transitionOwner = transitions;
+            Suspended = true;
+            return;
+        }
+        StartEntityPass(delta, transitions);
+    }
+
+    private void StartEntityPass(double delta, RoomTransitionController transitions)
+    {
         _nativeItemPostPending = phases.EntityUpdatesAllowed;
         if (_nativeItemPostPending)
         {
@@ -71,6 +85,15 @@ internal sealed class GameplayObjectDispatcher(
         if (!Suspended)
             throw new InvalidOperationException("A room interaction yielded outside the shared object pass.");
         Input.UseGameKeys(rooms.RuntimeState);
+        if (_transitionOwner is not null)
+        {
+            _transitionOwner.ResumeTransitionObjectPass();
+            if (_transitionOwner.TransitionObjectPassSuspended) return;
+            _transitionOwner = null;
+            Suspended = false;
+            StartEntityPass(delta, transitions);
+            return;
+        }
         if (_entityPass is not null)
         {
             transitions.AdvanceRoomArrivalPaletteDuringGraphicsTransfer();

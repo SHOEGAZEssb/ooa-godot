@@ -50,6 +50,7 @@ internal static partial class NativeIndexCompiler
         }
         Register(0x08, "river-zora");
         Register(0x0a, "boomerang-moblin");
+        Register(0x0b, "leever", 0x00, 0x01);
         Register(0x13, "spark");
         Register(0x14, "spiked-beetle");
         Register(0x16, "beamos");
@@ -82,7 +83,6 @@ internal static partial class NativeIndexCompiler
             Register(0x02, "veran-final");
             Register(0x03, "twinrova");
             Register(0x09, "octorok", 0x00, 0x01, 0x02);
-            Register(0x0b, "leever", 0x00, 0x01);
             Register(0x0c, "arrow-moblin", 0x00, 0x01);
             Register(0x0d, "lynel", 0x00, 0x01);
             Register(0x0e, "blade-trap", 0x00, 0x01, 0x05);

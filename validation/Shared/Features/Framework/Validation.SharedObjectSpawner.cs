@@ -32,6 +32,8 @@ public sealed partial class ValidationRoot
                 (EnemyId.DekuScrub, 1, EnemyHandlerKind.DekuScrub, 0x80),
                 (EnemyId.Piranha, 0, EnemyHandlerKind.Piranha, 0x84),
                 (EnemyId.LikeLike, 0, EnemyHandlerKind.LikeLike, 0x22),
+                (EnemyId.Leever, 0, EnemyHandlerKind.Leever, 0x10),
+                (EnemyId.Leever, 1, EnemyHandlerKind.Leever, 0x10),
                 (EnemyId.Whisp, 0, EnemyHandlerKind.Whisp, 0x9b),
                 (EnemyId.CheepCheep, 0, EnemyHandlerKind.CheepCheep, 0x8f),
                 (EnemyId.CheepCheep, 1, EnemyHandlerKind.CheepCheep, 0x8f),
@@ -54,7 +56,7 @@ public sealed partial class ValidationRoot
                     preview.GetTexture(entry, false) is null,
                     $"Seasons debug enemy ${id:x2}:${subId:x2} requires its native handler, collision mode and preview.");
             }
-            FailIf(native.Length != 175 || native.Count(entry => entry.Classification == EnemyHandlerClassification.Unimplemented) != 74 ||
+            FailIf(native.Length != 176 || native.Count(entry => entry.Classification == EnemyHandlerClassification.Unimplemented) != 73 ||
                 native.Single(entry => entry.Id == SeasonsEnemyId.Agunima) is not { Handler: EnemyHandlerKind.Agunima, CollisionMode: 0x43, SupportsStandaloneConstruction: false } ||
                 native.Single(entry => entry.Id == SeasonsEnemyId.Gohma) is not { Handler: EnemyHandlerKind.Gohma, CollisionMode: 0xcb, SupportsStandaloneConstruction: false } ||
                 native.Where(entry => entry.Id == 0x0f).Any(entry => entry.SubId is not (1 or 3) ||

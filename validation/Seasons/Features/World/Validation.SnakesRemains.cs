@@ -35,7 +35,7 @@ public sealed partial class ValidationRoot
                             actor is not ArrowMoblinCharacter moblin || moblin.Record.Id != native[at + 1] || moblin.Record.SubId != native[at + 2]),
                         $"{where}: ENEMY slot ${slot:x2} must match the retail placement.");
                 }
-                app.Step(1, Vector2.Zero);
+                app.StepLogicalUpdates(1, Vector2.Zero);
                 native.AdvanceEnemies(s.Entities.FrameCounter);
                 int archerSlot = room == 0x8d ? 2 : 0;
                 int address = 0xd080 + archerSlot * 256;
@@ -47,7 +47,7 @@ public sealed partial class ValidationRoot
                 if (!defeat) return;
                 archer!.KillFromParent();
                 native[address + 0x29] = 0;
-                app.Step(1, Vector2.Zero);
+                app.StepLogicalUpdates(1, Vector2.Zero);
                 native.AdvanceEnemies(s.Entities.FrameCounter);
                 FailIf(s.Save.ReadField("wKilledGoldenEnemies") != 0x07 || native[0xc6c9] != 0x07 ||
                     s.Entities.EnemySlots.IsReserved(archerSlot),

@@ -38,7 +38,7 @@ public sealed partial class ValidationRoot
             }
             FailIf(_random.Calls != seed.Calls, "Ordered factories must not draw initialization RNG before dispatch.");
             int update = 0;
-            StepGameplayUpdates(2, Vector2.Zero, batched: batched, afterUpdate: () =>
+            Application.StepLogicalUpdates(2, Vector2.Zero, batched: batched, afterUpdate: () =>
             {
                 native.AdvanceEnemies(_entities.FrameCounter);
                 Check(++update == 1 ? 7 : 8);
@@ -73,12 +73,12 @@ public sealed partial class ValidationRoot
             try
             {
                 if (preloadFirst) preload.PrepareForScreenTransition(spawns);
-                else StepGameplayUpdates(1, Vector2.Zero, batched: batched);
+                else Application.StepLogicalUpdates(1, Vector2.Zero, batched: batched);
                 native.AdvanceEnemies(_entities.FrameCounter);
                 // repeated preload and restricted gameplay must not reinitialize.
                 preload.PrepareForScreenTransition(spawns);
                 _entities.TextActiveSource = () => true; native[0xcba0] = 1;
-                StepGameplayUpdates(2, Vector2.Zero, batched: batched,
+                Application.StepLogicalUpdates(2, Vector2.Zero, batched: batched,
                     afterUpdate: () => native.AdvanceEnemies(_entities.FrameCounter));
                 var random = _random.CaptureState();
                 FailIf(random.Calls - seed.Calls != 1 || native.RandomCalls != 1 ||

@@ -57,6 +57,20 @@ internal readonly record struct EnemyPlacementContext(
             EnemyPlacementEntryKind.Warp, Vector2I.Zero, packedDestination, -1);
     }
 
+    // parseGivenObjectData uses the current native transition bytes even
+    // when an interaction invokes it during an ordinary object visit.
+    internal static EnemyPlacementContext FromRuntime(OracleRuntimeState memory)
+    {
+        if ((memory.ReadField("wScrollMode") & 8) == 0)
+            return FromWarpDestination(memory.ReadField("wWarpDestPos"));
+        var direction = memory.ReadField("wScreenTransitionDirection") switch
+        {
+            0 => Vector2I.Up, 1 => Vector2I.Right, 2 => Vector2I.Down, 3 => Vector2I.Left,
+            _ => throw new InvalidOperationException("Enemy placement requires a native cardinal scroll direction.")
+        };
+        return Scrolling(direction);
+    }
+
     internal static EnemyPlacementContext FromWarpDestination(int packedDestination) =>
         packedDestination >= 0xf0
             ? new EnemyPlacementContext(

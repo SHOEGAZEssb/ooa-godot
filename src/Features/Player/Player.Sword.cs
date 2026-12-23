@@ -52,8 +52,12 @@ public partial class Player
 		// consume RNG, play a slash sound, or create the weapon child.
 		// Satchel occupies a different parent slot and keeps its own
 		// movement lock when the sword is initialized.
-		if (IsUsingShovel || IsUsingHarp || IsUsingBiggoron)
+		if (IsUsingHarp || IsUsingBiggoron)
 			return;
+		// checkUseItems reserves ParentItem2 before visiting it. A higher
+		// priority sword may replace an active shovel, even after a menu
+		// changes its button assignment; the existing shovel child survives.
+		if (!TryReplaceShovelParent(TreasureId.Sword)) return;
 		if (IsAttacking && !SwordCanRestart)
 			return;
 		if (_world.SwordJinxed)

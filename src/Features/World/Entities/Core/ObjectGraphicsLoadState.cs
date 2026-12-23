@@ -21,6 +21,12 @@ internal sealed class ObjectGraphicsLoadState(OracleRuntimeState memory)
         }).ToArray()
     };
 
+    internal void ClearResidentHeaders()
+    {
+        for (int i = 0; i < 16; i++) memory.SetWramByte(Headers + i, 0);
+        _roomOwners.Clear();
+    }
+
     internal bool RequireForRoomObject(IRoomEntity owner, byte header)
     {
         bool queued = Require(header);

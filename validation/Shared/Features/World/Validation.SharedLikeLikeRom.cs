@@ -80,7 +80,7 @@ public sealed partial class ValidationRoot
 
             void Step(int updates, bool left = false, bool press = false)
             {
-                app.Step(updates, left ? Vector2.Left : Vector2.Zero, press ? ["attack"] : [],
+                app.StepLogicalUpdates(updates, left ? Vector2.Left : Vector2.Zero, press ? ["attack"] : [],
                     press ? ["attack"] : [], batched, () =>
                 {
                     tick++;
@@ -125,6 +125,13 @@ public sealed partial class ValidationRoot
             }
 
             Step(2);
+            // each source's first initialized enemy visit loads its header.
+            // Compare native residency, not sprite presence alone.
+            byte header = EnemyDefinitionDatabase.For(session.Rooms.AssetRoot).GraphicsHeader(id);
+            int headers = ages ? 0xcc08 : 0xcc07;
+            FailIf(!Enumerable.Range(0, 8).Any(slot => session.Rooms.RuntimeState.ReadWramByte(headers + slot * 2) == header) ||
+                !Enumerable.Range(0, 8).Any(slot => rom.ReadNativeByte(headers + slot * 2) == header),
+                $"{context}: native state-zero Like Like header ${header:x2} missing.");
             for (int i = 0; i < approachPixels && !link.EnemyGrabPending; i++) Step(1, left: true);
             FailIf(!link.EnemyGrabPending || !actors[0].PendingHit,
                 $"{context} expected deferred capture in slot {firstSlot}, Link {link.Position}, enemy {actors[0].Position}.");

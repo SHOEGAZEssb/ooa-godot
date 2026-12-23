@@ -131,15 +131,14 @@ public partial class ValidationRoot
             // room04b6.bin contains no $09 tiles: this original scanner creates
             // no children. Do not invent statues to justify its placement.
             Application.Capture([],[],Vector2.Zero);
-            if (batch) Application.Advance(2.0/60.0);
-            else { Application.Advance(1.0/60.0); Application.Advance(1.0/60.0); }
+            Application.StepLogicalUpdates(2, Vector2.Zero, batched: batch);
             FailIf(_entities.Entities<FireballShooterRoomEntity>().Count != 0 || _entities.RoomEnemyCount != 3,
                 "$4:$b6 source scanner must delete without children or changing the room enemy count.");
 
             LoadValidationRoom(5,0x22);
             _player.WarpTo(new Vector2(120,88),recordSafe:false);
             void Step(int count) =>
-                StepGameplayUpdates(count, Vector2.Zero, [], [], batched: batch);
+                Application.StepLogicalUpdates(count, Vector2.Zero, [], [], batched: batch);
             Step(1);
             FailIf(_entities.Entities<FireballShooterRoomEntity>().Single().State != 1,
                 "$50 scanner must not run during its state0 update.");

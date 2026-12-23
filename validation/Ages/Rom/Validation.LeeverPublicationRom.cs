@@ -69,7 +69,7 @@ public sealed partial class ValidationRoot
             });_entities.EnemySlots.Bind(stage,0);_entities.AddEntity(stage);
             var after=new PartMovementScratchProbe(observedCapture.Capture);
             _entities.EnemySlots.Bind(after,15);_entities.AddEntity(after);
-            void Step(int count)=>StepGameplayUpdates(count,Vector2.Zero,batched:batched,afterUpdate:()=>
+            void Step(int count)=>Application.StepLogicalUpdates(count,Vector2.Zero,batched:batched,afterUpdate:()=>
             {
                 for(int i=0;i<4;i++)native[0xcec0+i]=(byte)(0xa5+i);
                 int oldState=native[at+4],oldX=native.Word(at+12),oldY=native.Word(at+10);byte[] expected=new byte[4];

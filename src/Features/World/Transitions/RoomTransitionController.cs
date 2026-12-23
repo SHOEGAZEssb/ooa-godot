@@ -5,6 +5,39 @@ namespace Oracles;
 public class RoomTransitionController : IDisposable
 {
 	private bool _disposed;
+	private IEnumerator<byte>? _transitionObjectPass;
+	internal bool TransitionObjectPassSuspended => _transitionObjectPass is not null;
+
+	// A transition may dispatch the same native object walker as ordinary
+	// gameplay. Keep its exact iterator alive across graphics VBlanks.
+	private protected void StartTransitionObjectPass(IEnumerator<byte> pass)
+	{
+		if (_transitionObjectPass is not null) throw new InvalidOperationException("A transition object pass is already suspended.");
+		_transitionObjectPass = pass;
+		ContinueTransitionObjectPass();
+	}
+
+	internal void ResumeTransitionObjectPass()
+	{
+		if (_transitionObjectPass is null) throw new InvalidOperationException("No transition object pass is suspended.");
+		AdvanceTransitionGraphicsVBlank();
+		ContinueTransitionObjectPass();
+		if (_transitionObjectPass is null && _warpActive) UpdateCamera();
+	}
+
+	private void ContinueTransitionObjectPass()
+	{
+		if (_transitionObjectPass!.MoveNext()) return;
+		CancelTransitionObjectPass();
+	}
+
+	internal void CancelTransitionObjectPass()
+	{
+		_transitionObjectPass?.Dispose();
+		_transitionObjectPass = null;
+	}
+
+	private protected virtual void AdvanceTransitionGraphicsVBlank() => AdvanceRoomArrivalPaletteDuringGraphicsTransfer();
 	private protected string AssetRoot => _rooms.AssetRoot;
 
 	public event Action<Vector2I>? ScrollingTransitionFinished;
@@ -318,6 +351,7 @@ public class RoomTransitionController : IDisposable
 	{
 		if (_disposed) return;
 		_disposed = true;
+		CancelTransitionObjectPass();
 		_rooms.RoomChanged -= RoomChanged;
 		_scroll.Cancel();
 		_player.CancelHoleWarp();
@@ -412,7 +446,7 @@ public class RoomTransitionController : IDisposable
 		// objects. Ordinary gameplay receives that sample from GameRoot's
 		// post-object pass; active warps do not reach that pass, so retain the
 		// same single sample here while their Link state is moving.
-		if (_warpActive)
+		if (_warpActive && !TransitionObjectPassSuspended)
 			UpdateCamera();
 	}
 
@@ -1585,6 +1619,11 @@ public class RoomTransitionController : IDisposable
 		{
 			// cutscene05 calls func_4493 without replacing Link's object or animation.
 			_player.WarpTo(arrival, preserveNativeAnimation: true);
+			// cutscene05 publishes the retained Link position through both
+			// native packed warp bytes before initializeRoom and later parses.
+			byte packed = (byte)room.GetPackedPosition(_player.PrecisePosition);
+			_entities.RuntimeState.SetField("wWarpDestPos", packed);
+			_entities.RuntimeState.SetField("wEnteredWarpPosition", packed);
 			DeactivateWarpAtPlayerPosition(_player);
 		}
 		else

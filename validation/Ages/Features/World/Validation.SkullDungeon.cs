@@ -231,7 +231,7 @@ public sealed partial class ValidationRoot
     {
         var database = new EnemyDatabase(AgesGameContent.AssetRoot);
         void Step(int count = 1) =>
-            StepGameplayUpdates(count, Vector2.Zero, [], [], batched: true);
+            Application.StepLogicalUpdates(count, Vector2.Zero, [], [], batched: true);
 
         // enemyData.s uses the same direct extra-data row $0e for both subids
         // of $22/$49; subid $01 only changes the sword chase cooldown.

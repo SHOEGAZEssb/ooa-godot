@@ -263,6 +263,76 @@ public sealed partial class ValidationRoot
     }
 
 
+    private void ValidateSharedDynamicEnemyGraphicsRom()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, (root, batched) =>
+            {
+                var session = root._gameplaySession!;
+                var rooms = session.Rooms;
+                var memory = rooms.RuntimeState;
+                var player = root._scene.Player;
+                session.Entities.Clear();
+                session.Entities.RefreshRoomObjectGraphicsOwners();
+                int cursor = game == OracleGame.Ages ? 0xcc06 : 0xcc05;
+                int headers = cursor + 2;
+                var native = new BraceletRom(rooms.CurrentRoom, player.PrecisePosition, 0, 0xff, game: game);
+                native.LoadSave(rooms.SaveData);
+                memory.SetWramByte(cursor, 0);
+                native.SetNativeByte(cursor, 0);
+                for (int i = 0; i < 16; i++)
+                {
+                    memory.SetWramByte(headers + i, 0);
+                    native.SetNativeByte(headers + i, 0);
+                }
+                // both originals execute the common enemy state-zero loader,
+                // using their own ROM enemy data and VRAM slots.
+                int[] ids = [EnemyId.Octorok, EnemyId.ArrowMoblin];
+                for (int i = 0; i < ids.Length; i++)
+                {
+                    int slot = 0xd080 + i * 0x100;
+                    native[slot] = 3;
+                    native[slot + 1] = (byte)ids[i];
+                    native[slot + 2] = (byte)(game == OracleGame.Seasons && i == 0 ? 3 : 0);
+                    native.Word(slot + 0x0a, 72 * 256);
+                    native.Word(slot + 0x0c, (72 + i * 16) * 256);
+                }
+                native.AdvanceEnemies(session.Entities.FrameCounter);
+                byte first = native.ReadNativeByte(headers), second = native.ReadNativeByte(headers + 2);
+                var definitions = EnemyDefinitionDatabase.For(rooms.AssetRoot);
+                FailIf(first == 0 || second == 0 || first == second ||
+                    first != definitions.GraphicsHeader(ids[0]) || second != definitions.GraphicsHeader(ids[1]),
+                    $"{game}: native dynamic enemy graphics differed from imported headers.");
+                string stream = game == OracleGame.Ages ? "group0Map94ObjectData" : "objectData7e4a";
+                var fixture = new ApplicationValidationFixture(root);
+                for (int visit = 0; visit < 2; visit++)
+                {
+                    session.Entities.ParseNativeObjectStream(stream, EnemyPlacementContext.Unrestricted);
+                    fixture.Step(1, Vector2.Zero, batched: batched);
+                    if (visit == 0)
+                    {
+                        FailIf(!session.ObjectPassSuspended || memory.ReadWramByte(headers) != first,
+                            $"{game}: cold Octorok must suspend its ordinary state-zero visit.");
+                        byte playtime = rooms.SaveData.ReadField("wPlaytimeCounter");
+                        fixture.Step(1, Vector2.Zero, batched: batched);
+                        FailIf(!session.ObjectPassSuspended || memory.ReadWramByte(headers + 2) != second ||
+                            rooms.SaveData.ReadField("wPlaytimeCounter") != playtime,
+                            $"{game}: cold Moblin must suspend the same visit after Octorok.");
+                        fixture.Step(1, Vector2.Zero, batched: batched);
+                        FailIf(session.ObjectPassSuspended || rooms.SaveData.ReadField("wPlaytimeCounter") != playtime,
+                            $"{game}: both transfers must finish one logical visit.");
+                    }
+                    else FailIf(session.ObjectPassSuspended,
+                        $"{game}: resident dynamic enemies must not repeat transfers.");
+                    FailIf(!session.Entities.Entities<OctorokCharacter>().Any(actor => actor.Visible) ||
+                        !session.Entities.Entities<ArrowMoblinCharacter>().Any(actor => actor.Visible),
+                        $"{game}: dynamically placed enemies must initialize after transfers.");
+                    session.Entities.Clear();
+                    session.Entities.RefreshRoomObjectGraphicsOwners();
+                }
+            });
+    }
+
     private void ValidateSharedDynamicSparkleGraphicsRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })

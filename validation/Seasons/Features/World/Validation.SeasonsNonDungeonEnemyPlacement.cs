@@ -71,8 +71,12 @@ public sealed partial class ValidationRoot
                         $"{where}: slot ${slot:x2} position {actor.Position}, retail ({native[at + 13]}, {native[at + 11]}).");
                 }
                 FailIf(actors != expectedActors, $"{where}: expected {expectedActors} active monster placements, got {actors}.");
+                // RoomInitialized loads common graphics after the parser.
+                // The native A-item display overwrites the first seven scratch bytes.
+                native.InitializeHud(s.Inventory.HealthQuarters, s.Inventory.Rupees);
+                native.LoadCommonGraphics();
                 for (int address = 0xcec0; address < 0xcee0; address++)
-                    FailIf(s.Memory.ReadWramByte(address) != native[address], $"{where}: placement scratch ${address:x4} differs.");
+                    FailIf(s.Memory.ReadWramByte(address) != native[address], $"{where}: placement scratch ${address:x4} differs: runtime {s.Memory.ReadWramByte(address):x2}, native {native[address]:x2}.");
                 if (dragonflies)
                     CheckSeasonsDragonflies(s, app, native, seed.Calls, season, expectedActors);
                 else app.Step(2, Vector2.Zero);

@@ -706,7 +706,7 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
         if (handler.Handler == EnemyHandlerKind.Pincer)
             return CreatePincer(room, position, handler.CombatSource(source, killableEnemyIndex));
         if (handler.Handler is EnemyHandlerKind.Tektite or EnemyHandlerKind.WaterTektite or EnemyHandlerKind.Piranha or
-            EnemyHandlerKind.GopongaFlower or EnemyHandlerKind.SpikedBeetle or EnemyHandlerKind.LikeLike)
+            EnemyHandlerKind.GopongaFlower or EnemyHandlerKind.SpikedBeetle or EnemyHandlerKind.LikeLike or EnemyHandlerKind.Leever)
             return CreateNativeEnemy(handler.CombatSource(source, killableEnemyIndex), room, position,
                 $"{handler.Handler}_{source.Order}_{instance}");
         if (handler.Handler == EnemyHandlerKind.BuzzBlob)
@@ -762,6 +762,10 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
             source.Id == EnemyId.PodobooTower ? 0 : source.SubId) with { SubId = source.SubId };
         switch (source.Id)
         {
+            case EnemyId.Leever:
+                var leever = new LeeverCharacter { Name = name, ZIndex = ObjectDrawPriority.BehindLinkZIndex };
+                leever.Initialize(record, room, position, owner.Random);
+                return new LeeverRoomEntity(leever, source, owner.OnSoundRequested);
             case EnemyId.SpikedBeetle:
                 var spikedBeetle = new SpikedBeetleCharacter { Name = name, ZIndex = ObjectDrawPriority.BehindLinkZIndex };
                 spikedBeetle.Initialize(record, room, position, owner.Random, owner.OnSoundRequested);

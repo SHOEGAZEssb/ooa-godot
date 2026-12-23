@@ -11,7 +11,7 @@ public sealed partial class ValidationRoot
         {
             LoadValidationRoom(4, whisp ? 0x9f : 0xa8);
             _player.WarpTo(new(24, 24));
-            void Step(int count = 1) => StepGameplayUpdates(count, Vector2.Zero, batched: batched);
+            void Step(int count = 1) => Application.StepLogicalUpdates(count, Vector2.Zero, batched: batched);
             Step();
             EnemyCharacter actor = whisp ? _entities.Entities<WhispCharacter>().First()
                 : _entities.Entities<SparkCharacter>().First();

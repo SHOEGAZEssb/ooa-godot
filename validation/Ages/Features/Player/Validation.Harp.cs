@@ -223,7 +223,7 @@ public sealed partial class ValidationRoot
         LoadValidationRoom(0, 0x74);
         // updateEnemies permits native state zero even during playback.
         // This parent-exclusion case measures already initialized targets.
-        StepGameplayUpdates(1, Vector2.Zero);
+        Application.StepLogicalUpdates(1, Vector2.Zero);
         OctorokCharacter target = _entities.Entities<OctorokCharacter>()[0];
         int firstSwingPhase = LinkItemDatabase.For(AgesGameContent.AssetRoot).SwingPhase(1);
         int firstDownArc = (int)Facing.Down + firstSwingPhase * 4;

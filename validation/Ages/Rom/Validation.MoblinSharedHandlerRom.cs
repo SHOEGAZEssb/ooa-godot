@@ -78,7 +78,7 @@ public sealed partial class ValidationRoot
                         $"{context}: native initial three RNG draws and variant properties were lost: " +
                         $"tile={actor.Record.TileBase:x2}/{native[0xd09d]:x2}, palette={actor.Record.Palette:x2}/{native[0xd09b]:x2}.");
             }
-            void Step(int count) => StepGameplayUpdates(count, Vector2.Zero, batched: batched, afterUpdate: Compare);
+            void Step(int count) => Application.StepLogicalUpdates(count, Vector2.Zero, batched: batched, afterUpdate: Compare);
             Step(1);
             Step(400);
             FailIf(turns < 3 || expiries == 0, "Moblin fixture did not reach natural route and expiry boundaries.");
@@ -126,9 +126,9 @@ public sealed partial class ValidationRoot
                     $"Crown $4:$ab Moblin slot${slot:x2} preload/freeze/arrival differs from clean US.");
             }
         }
-        StepGameplayUpdates(24, Vector2.Zero, batched: batched, afterUpdate: Compare);
+        Application.StepLogicalUpdates(24, Vector2.Zero, batched: batched, afterUpdate: Compare);
         _entities.FinishScreenTransition(); native[0xcd00] = 1;
-        StepGameplayUpdates(1, Vector2.Zero, batched: batched, afterUpdate: Compare);
+        Application.StepLogicalUpdates(1, Vector2.Zero, batched: batched, afterUpdate: Compare);
         _entities.Clear();
     }
 }

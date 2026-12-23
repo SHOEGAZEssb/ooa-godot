@@ -4,8 +4,7 @@ namespace Oracles;
 internal partial class LeeverCharacter : EnemyCharacter
 {
     internal override bool InitializationPending => _state == LeeverState.Uninitialized;
-    private LeeverBehaviorProfile? _behaviorSourceCache;
-    private LeeverBehaviorProfile _behavior => _behaviorSourceCache ??= EnemyBehaviorTables.For(AssetRoot).Leever;
+    private LeeverBehaviorProfile _behavior => LeeverBehaviorProfile.Shared;
     private OracleRandom _random = null!;
     private OracleRoomData _room = null!;
     private LeeverState _state;

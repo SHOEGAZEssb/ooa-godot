@@ -231,6 +231,18 @@ internal sealed partial class NativeRomAssets
         CommonTable("enemy_motion", rows.ToString());
         rows.Clear().Append(EnemyHeader);
 
+        Stream("leever", "underground-counters", EnemySource + "leever.s:@counter1Vals",
+            "enemyCode0b@counter1Vals", 4);
+        Stream("leever", "link-relative-offsets", EnemySource + "leever.s:@@linkRelativeOffsets",
+            "enemyCode0b@chooseSpawnPosition@linkRelativeOffsets", 16, signed: true);
+        start = _symbols["enemyCode0b"];
+        Profile("leever", "state-profile", EnemySource + "leever.s:state-entry-operands",
+            B(0x9b), B(0xb5), B(0x1ce), B(0x1d0), Operand("ecom_updateCardinalAngleTowardTarget", 4),
+            Operand("ecom_updateCardinalAngleTowardTarget", 6));
+
+        CommonTable("leever", rows.ToString());
+        rows.Clear().Append(EnemyHeader);
+
         if (!_ages)
         {
             Sword();
@@ -240,15 +252,6 @@ internal sealed partial class NativeRomAssets
             Table("metadata/enemy_weapon_tables", rows.ToString());
             return;
         }
-
-        Stream("leever", "underground-counters", EnemySource + "leever.s:@counter1Vals",
-            "enemyCode0b@counter1Vals", 4);
-        Stream("leever", "link-relative-offsets", EnemySource + "leever.s:@@linkRelativeOffsets",
-            "enemyCode0b@chooseSpawnPosition@linkRelativeOffsets", 16, signed: true);
-        start = _symbols["enemyCode0b"];
-        Profile("leever", "state-profile", EnemySource + "leever.s:state-entry-operands",
-            B(0x9b), B(0xb5), B(0x1ce), B(0x1d0), Operand("ecom_updateCardinalAngleTowardTarget", 4),
-            Operand("ecom_updateCardinalAngleTowardTarget", 6));
 
         start = _symbols["enemyCode1a"];
         Profile("sand-crab", "state-profile", EnemySource + "sandCrab.s:state-entry-operands",

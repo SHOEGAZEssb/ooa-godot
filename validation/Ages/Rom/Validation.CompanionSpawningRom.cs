@@ -271,7 +271,7 @@ public sealed partial class ValidationRoot
             var rom = new CompanionRom(id, position, 2, _currentRoom);
             rom.InitializeRemembered(_player.Position, fallback, false);
             int update = 0;
-            StepGameplayUpdates(2, Vector2.Zero, batched: batched, afterUpdate: () =>
+            Application.StepLogicalUpdates(2, Vector2.Zero, batched: batched, afterUpdate: () =>
             {
                 rom.Update(0xff); update++;
                 var actors = _entities.EntityAdapters<IRoomEntity>().Where(actor => actor is

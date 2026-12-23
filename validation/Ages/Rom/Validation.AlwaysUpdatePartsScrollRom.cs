@@ -85,7 +85,7 @@ public sealed partial class ValidationRoot
             var seed = _random.CaptureState(); int sourceCalls = native.RandomCalls;
             native[0xff94] = seed.Rng1; native[0xff95] = seed.Rng2;
             int update = 0;
-            void Step(int count) => StepGameplayUpdates(count, Vector2.Zero, batched: batched, afterUpdate: () =>
+            void Step(int count) => Application.StepLogicalUpdates(count, Vector2.Zero, batched: batched, afterUpdate: () =>
             {
                 bool movingBubble=native[0xd9c0]!=0&&native[0xd9c4]>=2;
                 if (update == 0) native.AdvanceEnemies(_entities.FrameCounter);

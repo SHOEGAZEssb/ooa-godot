@@ -43,7 +43,7 @@ public sealed partial class ValidationRoot
                     var tunnel = s.Entities.EntityAdapters<SeasonsWoodenTunnelRoomEntity>().Single();
                     int slot = objects + page * s.Entities.InteractionSlots.RequireIndex(tunnel);
                     int tick = 0;
-                    app.Step(2, Vector2.Zero, batched: batched, afterUpdate: () =>
+                    app.StepLogicalUpdates(2, Vector2.Zero, batched: batched, afterUpdate: () =>
                     {
                         rom.AdvanceInteractions(s.FrameCounter);
                         string at = $"Seasons $0:${source:x2} tunnel pass {++tick}";
@@ -61,7 +61,7 @@ public sealed partial class ValidationRoot
                     {
                         s.Memory.SetField("wLinkObjectIndex", index);
                         rom.SetNativeByte(objectIndex, index);
-                        app.Step(1, Vector2.Zero);
+                        app.StepLogicalUpdates(1, Vector2.Zero);
                         rom.AdvanceInteractions(s.FrameCounter);
                         CompareCollision(rom, tunnel, $"Seasons $0:${source:x2} Link object ${index:x2}");
                         ComparePassage(rom, tunnel.Npc.Position, direction);
@@ -126,7 +126,7 @@ public sealed partial class ValidationRoot
 
                     void Step(int count, byte angle, bool held = false, bool pressed = false)
                     {
-                        app.Step(count, angle == idle ? Vector2.Zero : OracleObjectMath.StrictCardinalVector(angle),
+                        app.StepLogicalUpdates(count, angle == idle ? Vector2.Zero : OracleObjectMath.StrictCardinalVector(angle),
                             held: held ? ["attack"] : [], pressed: pressed ? ["attack"] : [], batched: batched, afterUpdate: () =>
                         {
                             rom.Probe();

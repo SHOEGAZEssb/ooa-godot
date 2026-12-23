@@ -31,7 +31,7 @@ public sealed partial class ValidationRoot
 
     private void StepEnemyStatusRom(EnemyStatusRom rom, ArrowMoblinCharacter enemy, int count, bool batched)
     {
-        StepGameplayUpdates(count, Vector2.Zero, batched: batched, afterUpdate: () =>
+        Application.StepLogicalUpdates(count, Vector2.Zero, batched: batched, afterUpdate: () =>
         {
             rom.Update(_entities.FrameCounter, _player.Position);
             OracleRandomState seed = _random.CaptureState();
@@ -274,7 +274,7 @@ public sealed partial class ValidationRoot
                     SetEnemyStatusByte(enemy, nameof(EnemyCharacter.KnockbackCounter), enemy.KnockbackCounter | 0x80);
                     rom[0xd0ad] |= 0x80;
                 }
-                void Step(int count = 1) => StepGameplayUpdates(count, Vector2.Zero, batched: batched, afterUpdate: () =>
+                void Step(int count = 1) => Application.StepLogicalUpdates(count, Vector2.Zero, batched: batched, afterUpdate: () =>
                 {
                     // reuse the same per-update comparisons as live recovery.
                     rom.Update(_entities.FrameCounter, _player.Position);

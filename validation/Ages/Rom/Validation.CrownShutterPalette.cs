@@ -108,6 +108,9 @@ public sealed partial class ValidationRoot
             int headerSlot = _runtimeState.FieldAddress("wLoadedObjectGfx");
             _runtimeState.SetWramByte(headerSlot, zolHeader);
             rom[headerSlot] = zolHeader;
+            byte moblinHeader = EnemyDefinitionDatabase.For(AgesGameContent.AssetRoot).GraphicsHeader(EnemyId.ArrowMoblin);
+            _runtimeState.SetWramByte(headerSlot + 2, moblinHeader);
+            rom[headerSlot + 2] = moblinHeader;
             var warp = new Warp(4,0x9d,-1,0,WarpSourceTransition.FadeOut,4,0x9d,0x8c,0,WarpDestinationTransition.Basic);
             if (delayed) _transitions.ApplyWarpWithDelayedFadeOut(_player,warp);
             else _transitions.ApplyWarpWithFadeOut(_player,warp);

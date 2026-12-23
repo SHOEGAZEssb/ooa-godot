@@ -11,7 +11,7 @@ public sealed partial class ValidationRoot
         FailIf(!collisions.EnemyEnabled(0x22, ItemCollisionType.SwitchHook) || !collisions.EnemyEnabled(0x49, ItemCollisionType.SwitchHook),
             "Shrouded Stalfos lost the source hook eligibility bits.");
         void Step(int count = 1, bool press = false) =>
-            StepGameplayUpdates(count, Vector2.Zero, press ? ["attack"] : [], press ? ["attack"] : [], batched: true);
+            Application.StepLogicalUpdates(count, Vector2.Zero, press ? ["attack"] : [], press ? ["attack"] : [], batched: true);
         _inventory.GiveTreasure(TreasureId.SwitchHook, 1);
         _inventory.EquipA(TreasureId.SwitchHook);
         var random = CaptureOracleRandomForValidation();

@@ -12,7 +12,7 @@ public sealed partial class RoomEntityManager
         var data=NativeObjectStreamDatabase.For(AssetRoot);
         var reader = new NativeObjectStreamReader(data, _runtimeState, roomFlags);
         int placementOrder = 0;
-        var reservations = new EnemyPlacementReservations(_runtimeState);
+        var reservations = new EnemyPlacementReservations(_runtimeState, room);
         foreach (var instruction in reader.Read(entry))
         {
             var binding = typedPlacement?.Invoke(instruction);
@@ -43,6 +43,9 @@ public sealed partial class RoomEntityManager
                 yield return entity;
         }
     }
+
+    internal void ParseNativeObjectStream(string label) =>
+        ParseNativeObjectStream(label, EnemyPlacementContext.FromRuntime(_runtimeState));
 
     internal void ParseNativeObjectStream(string label,EnemyPlacementContext placement)
     {

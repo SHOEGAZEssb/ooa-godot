@@ -599,6 +599,18 @@ public sealed class OracleRoomData
 
     public byte GetCollision(byte metatile) => Collisions[metatile];
 
+    internal bool HasPackedLayoutStorage(byte position) =>
+        (position & 15) < _layoutStride && (position >> 4) < HeightInTiles;
+
+    internal void WritePackedLayoutWithoutCollision(byte position, byte tile)
+    {
+        int index = (position >> 4) * _layoutStride + (position & 15);
+        byte collision = _positionCollisionOverrides.TryGetValue(index, out byte stored)
+            ? stored : Collisions[Layout[index]];
+        SetPackedLayoutWithoutGraphics(position, tile);
+        _positionCollisionOverrides[index] = collision;
+    }
+
     internal byte GetPackedStorageMetatile(byte position)
     {
         int x = position&15, y = position>>4;

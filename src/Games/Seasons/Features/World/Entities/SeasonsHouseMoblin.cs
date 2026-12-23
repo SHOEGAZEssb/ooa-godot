@@ -67,7 +67,7 @@ internal sealed class SeasonsHouseMoblin : NativeNpcRoomEntity
             _source with { Id = Moblin, SubId = 1, Y = 0, X = 0 }));
         if (worker != null) WriteByte(RelatedPage, 0xd0 + _session.Entities.InteractionSlots.RequireIndex(worker));
         SpawnBomb();
-        _session.Entities.ParseNativeObjectStream("objectData7ea0", EnemyPlacementContext.Unrestricted);
+        _session.Entities.ParseNativeObjectStream("objectData7ea0");
         Show(0x83);
         Memory.SetField(HouseSignal, 0);
         Memory.SetField(Departures, 0);

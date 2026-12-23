@@ -108,7 +108,7 @@ public sealed partial class ValidationRoot
                         player.WarpTo(new(Mathf.Clamp(target.X,8,rooms.CurrentRoom.Width-8),Mathf.Clamp(target.Y,8,rooms.CurrentRoom.Height-8)));
                     }
                 }
-                void Step(int count)=>app.Step(count,Vector2.Zero,batched:batched,afterUpdate:Compare);
+                void Step(int count)=>app.StepLogicalUpdates(count,Vector2.Zero,batched:batched,afterUpdate:Compare);
                 root._scene.Dialogue.ShowMessage("Native archer initialization hold.",player.Position.Y); native[0xcba0]=1;
                 Step(3); root._scene.Dialogue.Close(); native[0xcba0]=0;
                 Step(400);
@@ -132,7 +132,7 @@ public sealed partial class ValidationRoot
                 int updates=0; bool bounced=false;
                 // arrow code has no Octorok-style camera-boundary kill.
                 Vector2 camera=new(128,80); entities.WorldToScreen=point=>point-camera;
-                void Step(int count)=>app.Step(count,Vector2.Zero,batched:batched,afterUpdate:()=>
+                void Step(int count)=>app.StepLogicalUpdates(count,Vector2.Zero,batched:batched,afterUpdate:()=>
                 {
                     native.AdvanceEnemies(entities.FrameCounter); native.AdvanceParts(); updates++;
                     Parts(native,$"{game}: PART$1a:${sub:x2}/angle${angle:x2}/batch{batched}/update{updates}");

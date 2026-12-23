@@ -145,7 +145,7 @@ public sealed partial class ValidationRoot
                     }
                 }
                 Compare(false);
-                app.Step(3,Vector2.Zero,batched:batched,afterUpdate:()=>
+                app.StepLogicalUpdates(3,Vector2.Zero,batched:batched,afterUpdate:()=>
                 {
                     native.AdvanceEnemies(entities.FrameCounter); native.AdvanceParts(); Compare(true);
                 });

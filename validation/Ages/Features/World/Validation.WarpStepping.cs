@@ -46,6 +46,13 @@ public sealed partial class ValidationRoot
             MainThreadClock.Advance(_saveData, _runtimeState);
             _transitions.BeginLinkUpdate();
             _transitions.UpdateWarp(frame);
+            // Component checks count logical visits; graphics VBlanks must
+            // finish the same transition-owned pass without another clock tick.
+            for (int continuation = 0; _transitions.TransitionObjectPassSuspended; continuation++)
+            {
+                FailIf(continuation >= ObjectSlotPool.Capacity, "Transition object pass did not finish its graphics transfers.");
+                _transitions.ResumeTransitionObjectPass();
+            }
             if (_transitions.TimeWarpActive)
                 _roomEvents.UpdateDuringTimeWarp(frame);
             else

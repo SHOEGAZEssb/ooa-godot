@@ -52,11 +52,11 @@ public sealed partial class ValidationRoot
             $"{scenario} missing placed rescue actors.");
         // initialize the reused earlier slot before staging the 40-update wait after TX_1203.
         rom.AdvanceInteractions(_entities.FrameCounter);
-        StepGameplayUpdates(1, Vector2.Zero, batched: batched);
+        Application.StepLogicalUpdates(1, Vector2.Zero, batched: batched);
         // follow the copied controller through the initial $e7 and the following state signal.
         const byte initialGate = 0x52;
         int openingUpdate = 0;
-        StepGameplayUpdates(68, Vector2.Zero, batched: batched, afterUpdate: () =>
+        Application.StepLogicalUpdates(68, Vector2.Zero, batched: batched, afterUpdate: () =>
         {
             rom.AdvanceInteractions(_entities.FrameCounter);
             rom.AdvanceChangedTiles();
@@ -121,7 +121,7 @@ public sealed partial class ValidationRoot
             keys = input;
             string[] buttons = keys == attack ? ["attack"] : [];
             var movement = keys switch { left => Vector2.Left, up => Vector2.Up, down => Vector2.Down, _ => Vector2.Zero };
-            StepGameplayUpdates(ticks, movement, buttons, buttons, batched, Compare);
+            Application.StepLogicalUpdates(ticks, movement, buttons, buttons, batched, Compare);
         }
 
         void Check(string field, int actual, int expected) =>

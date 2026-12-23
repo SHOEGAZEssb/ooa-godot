@@ -3,8 +3,10 @@ namespace Oracles;
 
 internal sealed class LeeverRoomEntity
     : CombatEnemyRoomEntityAdapter<LeeverCharacter>, IFixedRoomEntity,
-        IScreenTransitionPreloadRoomEntity
+        IScreenTransitionPreloadRoomEntity, INativeObjectGraphicsInitialization
 {
+    public bool GraphicsOnlyOnRoomArrival => false;
+    public byte? PendingGraphicsHeader => PendingStandardEnemyGraphicsHeader;
     internal LeeverRoomEntity(
         LeeverCharacter leever,
         EnemyCombatSourceDescriptor combatSource,

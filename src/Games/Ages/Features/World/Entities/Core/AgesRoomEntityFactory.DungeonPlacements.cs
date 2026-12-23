@@ -242,8 +242,7 @@ internal sealed partial class AgesRoomEntityFactory
                     lightableTorchState ?? throw new InvalidOperationException($"{record.Source}: missing shared torch state.")),
                 DungeonObjectKind.MermaidBossKey => new MermaidBossKeyRoomEntity(record,_runtimeState,_random,
                     DungeonChestItemFlagSet,() => owner.RoomEnemyCount,owner.SetTrigger,
-                    () => owner.ParseNativeObjectStream("objectData78db",
-                        EnemyPlacementContext.FromWarpDestination(_runtimeState.ReadWramByte(AgesWramAddress.wWarpDestPos))),
+                    () => owner.ParseNativeObjectStream("objectData78db"),
                     owner.OnSoundRequested,() => {
                         owner.OnSoundRequested(SoundId.SndSolvePuzzle);
                         WriteDungeonChest(record);

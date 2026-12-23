@@ -135,7 +135,11 @@ public sealed partial class ValidationRoot
 
             byte start = (byte)(target + 0x10);
             _saveData.WriteWramByte(address, start);
+            // Inspect the native parser's reservation before common HUD
+            // graphics can reuse its scratch bytes.
+            _runtimeState.SetField("wDontUpdateStatusBar", 1);
             LoadValidationRoom(1, 0x61);
+            _runtimeState.SetField("wDontUpdateStatusBar", 0);
             // mainData.s declares $62:$01 at $00,$00. Op$07 reserves that
             // position before state zero restores wVinePositions+$01.
             var nativePlacement = new BraceletRom(_currentRoom,_player.Position,2,0xff);

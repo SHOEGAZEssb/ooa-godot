@@ -62,7 +62,7 @@ internal sealed class EnemyBehaviorTables
     internal IReadOnlyList<EnemyBehaviorValue> GreenBladeTrap { get; }
     internal GelBehaviorProfile Gel => GelZolDatabase.For(_assetRoot).Gel;
     internal ZolBehaviorProfile Zol => GelZolDatabase.For(_assetRoot).Zol;
-    internal LeeverBehaviorProfile Leever { get; }
+    internal LeeverBehaviorProfile Leever => LeeverBehaviorProfile.Shared;
     internal RiverZoraBehaviorProfile RiverZora => RiverZoraBehaviorProfile.For(_assetRoot);
     internal SandCrabBehaviorProfile SandCrab { get; }
     internal BoomerangMoblinBehaviorProfile BoomerangMoblin { get; }
@@ -197,21 +197,7 @@ internal sealed class EnemyBehaviorTables
         ArrowDarknutDirectionMask = TakeValues(groups, "arrow-darknut", "direction-mask", 1);
         ArrowDarknutCollisionEffects = TakeValues(groups, "arrow-darknut", "collision-effects", 32);
 
-        values = TakeValues(groups, "leever", "state-profile", 6);
-        EnemyBehaviorValue[] leeverUndergroundCounters = TakeValues(
-            groups, "leever", "underground-counters", 4);
-        EnemyBehaviorValue[] leeverLinkRelativeOffsets = TakeValues(
-            groups, "leever", "link-relative-offsets", 16);
-        Leever = new(
-            values[0].Value,
-            values[1].Value,
-            values[2].Value,
-            values[3].Value,
-            values[4].Value,
-            values[5].Value,
-            leeverUndergroundCounters,
-            leeverLinkRelativeOffsets,
-            values);
+
 
         values = TakeValues(groups, "sand-crab", "state-profile", 5);
         SandCrab = new(
@@ -427,7 +413,8 @@ internal sealed class EnemyBehaviorTables
             TakeValues(groups, "vire", "behaviors", 16), TakeValues(groups, "vire", "spawn-positions", 24),
             TakeValues(groups, "vire", "bat-z", 8), TakeValues(groups, "vire", "bat-offsets", 2),
             TakeValues(groups, "vire", "collision-effects", 32), TakeValues(groups, "vire", "active-collisions", 32));
-        const int expectedRows = 2527;
+        // Leever's 26 rows live in the shared, separately validated table.
+        const int expectedRows = 2501;
         if (table.Rows.Count != expectedRows || groups.Count != 0)
         {
             throw new InvalidOperationException(
@@ -624,7 +611,21 @@ internal readonly record struct LeeverBehaviorProfile(
     int CardinalMask,
     IReadOnlyList<EnemyBehaviorValue> UndergroundCounters,
     IReadOnlyList<EnemyBehaviorValue> LinkRelativeOffsets,
-    IReadOnlyList<EnemyBehaviorValue> Sources);
+    IReadOnlyList<EnemyBehaviorValue> Sources)
+{
+    internal static LeeverBehaviorProfile Shared { get; } = LoadShared();
+
+    private static LeeverBehaviorProfile LoadShared()
+    {
+        var groups = EnemyBehaviorTables.ReadGroups(OracleAssetPack.CommonRoot + "metadata/leever.tsv", out _);
+        var state = EnemyBehaviorTables.TakeValues(groups, "leever", "state-profile", 6);
+        var counters = EnemyBehaviorTables.TakeValues(groups, "leever", "underground-counters", 4);
+        var offsets = EnemyBehaviorTables.TakeValues(groups, "leever", "link-relative-offsets", 16);
+        if (groups.Count != 0) throw new InvalidOperationException("Unclaimed native Leever behavior rows.");
+        return new(state[0].Value, state[1].Value, state[2].Value, state[3].Value,
+            state[4].Value, state[5].Value, counters, offsets, state);
+    }
+}
 
 internal readonly record struct SandCrabBehaviorProfile(
     int AngleMask,

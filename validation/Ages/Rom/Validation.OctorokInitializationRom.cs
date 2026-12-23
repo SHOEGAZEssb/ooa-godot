@@ -38,7 +38,7 @@ public sealed partial class ValidationRoot
                 var record = new SeedSatchelDatabase(AgesGameContent.AssetRoot).Scent;
                 lure = _entities.Spawn<EmberSeedEffect>(new EmberSeedSpawn(new(128, 106), Vector2I.Up, record, 0));
                 for (int wait = 0; lure.ScentTarget is null && wait < 16; wait++)
-                    StepGameplayUpdates(1, Vector2.Zero, batched: batched);
+                    Application.StepLogicalUpdates(1, Vector2.Zero, batched: batched);
                 FailIf(lure.ScentTarget is null, "Initialization fixture must publish a real landed Scent Seed target.");
             }
             _random.RestoreState(_random.CaptureState() with { Rng1 = (byte)seed, Rng2 = (byte)(seed >> 8) });
@@ -70,7 +70,7 @@ public sealed partial class ValidationRoot
                 _runtimeState.SetWramByte(AgesWramAddress.wDisabledObjects, native[0xcc8a]);
             }
             int update = 0;
-            void Step(int count) => StepGameplayUpdates(count, Vector2.Zero, batched: batched, afterUpdate: () =>
+            void Step(int count) => Application.StepLogicalUpdates(count, Vector2.Zero, batched: batched, afterUpdate: () =>
             {
                 native.AdvanceEnemies(_entities.FrameCounter); update++;
                 var rng = _random.CaptureState();
@@ -121,7 +121,7 @@ public sealed partial class ValidationRoot
             native[0xd080] = 1; native[0xd081] = 9; native[0xcdd1] = 1; // wNumEnemies.
             native.Word(0xd08a, 0x4880); native.Word(0xd08c, 0x5040);
             int update = 0;
-            StepGameplayUpdates(tile == 0xf3 ? 3 : 1, Vector2.Zero, afterUpdate: () =>
+            Application.StepLogicalUpdates(tile == 0xf3 ? 3 : 1, Vector2.Zero, afterUpdate: () =>
             {
                 native.AdvanceEnemies(_entities.FrameCounter); update++;
                 var rng = _random.CaptureState();

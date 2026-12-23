@@ -827,6 +827,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSharedChestDuringSwordRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedSoftResetRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedSwordRestartContactRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedShovelSwordReplacementRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSwordTimingRom, requiresRom: true);
         RunIsolatedValidation(ValidateSwordPokeRom, requiresRom: true);
         RunIsolatedValidation(ValidateSharedSwordPokeTilePhaseRom, requiresRom: true, usesAgesFixture: false);
@@ -1563,6 +1564,9 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSharedStalfosScrollRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedKeeseRevealGraphics, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedOctorokArrivalGraphics, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedDynamicEnemyGraphicsRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedDynamicPlacementRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedMeleeBumpRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedZolArrivalGraphics, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedBoomerangMoblinScrollRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedBoomerangMoblinEmberRom, requiresRom: true, usesAgesFixture: false);
@@ -1747,6 +1751,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateKingMoblinMinionHandoffRom, requiresRom: true);
         RunIsolatedValidation(ValidateKingMoblinBodyPublicationRom, requiresRom: true);
         RunIsolatedValidation(ValidateLeeverPublicationRom, requiresRom: true);
+        RunIsolatedValidation(ValidateSharedLeeverSpawnRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateMoblinBoomerangPublicationRom, requiresRom: true);
         RunIsolatedValidation(ValidateMoblinBoomerangBirthRom, requiresRom: true);
         RunIsolatedValidation(ValidateMoldormPublicationRom, requiresRom: true);
@@ -1988,6 +1993,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateDiggingEnemies);
         RunIsolatedValidation(ValidateTimePortals);
         RunIsolatedValidation(ValidateTimeWarpLandingFidelity);
+        RunIsolatedValidation(ValidateAgesTimeWarpGraphicsContinuation, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateTimePortalContactFidelity);
         RunIsolatedValidation(ValidateHiddenPortalSpots);
         RunIsolatedValidation(ValidateRoom141WaterPushblocks);

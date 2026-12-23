@@ -17,7 +17,7 @@ public sealed partial class ValidationRoot
                 _currentRoom.SetPositionTileAndCollision(new(column * 16 + 8, row * 16 + 8), 0xa0, 0, 0);
             _player.WarpTo(new(40, 56));
             _player.Face(Vector2I.Right);
-            StepGameplayUpdates(1, Vector2.Zero);
+            Application.StepLogicalUpdates(1, Vector2.Zero);
             EnemyCharacter actor = whisp ? _entities.Entities<WhispCharacter>().First()
                 : _entities.Entities<SparkCharacter>().First();
             IRoomEntity adapter = whisp ? _entities.EntityAdapters<WhispRoomEntity>().First()
@@ -35,24 +35,24 @@ public sealed partial class ValidationRoot
             for (int repeat = 0; repeat < 2; repeat++)
             {
                 Place(new(200, 136));
-                StepGameplayUpdates(1, Vector2.Zero, ["attack"], ["attack"]);
-                StepGameplayUpdates(17, Vector2.Zero, ["attack"], batched: batched);
+                Application.StepLogicalUpdates(1, Vector2.Zero, ["attack"], ["attack"]);
+                Application.StepLogicalUpdates(17, Vector2.Zero, ["attack"], batched: batched);
                 FailIf(_player.SwordState != SwordActionState.Held, "Wall-follower melee fixture must reach a held sword.");
                 // hit the sword's outer edge so normal enemy motion cannot
                 // immediately damage Link and cancel the resulting poke.
                 Place(_player.GetSwordHitbox().GetCenter() + Vector2.Right * 4);
-                StepGameplayUpdates(1, Vector2.Zero, ["attack"]);
+                Application.StepLogicalUpdates(1, Vector2.Zero, ["attack"]);
                 FailIf(_player.SwordState != SwordActionState.Held || actor.Health != health ||
                     !((IPostObjectMeleeCollisionRoomEntity)adapter).MeleeReportsContact,
                     "Immune sword contact must publish after objects, retaining held state and enemy health this update.");
-                StepGameplayUpdates(1, Vector2.Zero, ["attack"]);
+                Application.StepLogicalUpdates(1, Vector2.Zero, ["attack"]);
                 FailIf(_player.SwordState != SwordActionState.Poke || actor.Health != health ||
                     actor.InvincibilityCounter != 0 || actor.KnockbackCounter != 0,
                     $"Spark/Whisp contact must retract the held sword next update without enemy damage or recoil " +
                     $"(whisp={whisp}, repeat={repeat}, sword={_player.SwordState}, hp={actor.Health}/{health}, " +
                     $"invinc={actor.InvincibilityCounter}, knockback={actor.KnockbackCounter}, enemy={actor.Position}, link={_player.Position}).");
                 Place(new(200, 136));
-                StepGameplayUpdates(14, Vector2.Zero, batched: batched);
+                Application.StepLogicalUpdates(14, Vector2.Zero, batched: batched);
             }
             foreach (var (state, level, expected) in new[]
             {
@@ -75,21 +75,21 @@ public sealed partial class ValidationRoot
             for (int repeat = 0; repeat < 2; repeat++)
             {
                 Place(new(200, 136));
-                StepGameplayUpdates(1, Vector2.Zero, ["attack"], ["attack"]);
-                StepGameplayUpdates(17, Vector2.Zero, ["attack"], batched: batched);
-                StepGameplayUpdates(41, Vector2.Zero, ["attack"], batched: batched);
+                Application.StepLogicalUpdates(1, Vector2.Zero, ["attack"], ["attack"]);
+                Application.StepLogicalUpdates(17, Vector2.Zero, ["attack"], batched: batched);
+                Application.StepLogicalUpdates(41, Vector2.Zero, ["attack"], batched: batched);
                 FailIf(_player.SwordState != SwordActionState.Charged,
                     "Level-1 spin fixture must reach the source $28 charge underflow.");
-                StepGameplayUpdates(1, Vector2.Zero);
+                Application.StepLogicalUpdates(1, Vector2.Zero);
                 FailIf(_player.SwordState != SwordActionState.Spin,
                     "Releasing charge must enter the source $08 sword collision state.");
                 Place(_player.GetSwordHitbox().GetCenter() + Vector2.Right * 4);
-                StepGameplayUpdates(1, Vector2.Zero);
+                Application.StepLogicalUpdates(1, Vector2.Zero);
                 FailIf(_player.SwordState != SwordActionState.Spin || actor.Health != health ||
                     ((IPostObjectMeleeCollisionRoomEntity)adapter).MeleeReportsContact,
                     "Level-1 spin must use excluded collision $08, not $07, against Spark/Whisp.");
                 Place(new(200, 136));
-                StepGameplayUpdates(23, Vector2.Zero, batched: batched);
+                Application.StepLogicalUpdates(23, Vector2.Zero, batched: batched);
                 FailIf(_player.SwordState != SwordActionState.None,
                     "Completed spin must retire before the repeat action.");
             }

@@ -27,6 +27,7 @@ public sealed class AgesRoomTransitionController : RoomTransitionController
     private TimeWarpPhase _timeWarpPhase;
     private bool _timeWarp;
     private int _timeWarpPhaseFrame;
+    private int _timeWarpPaletteVBlanks;
     private int _timeWarpGlobalFrame;
     private int _timeWarpDissolveStep = -1;
     private int _timeWarpDissolveBufferStep = -1;
@@ -57,7 +58,8 @@ public sealed class AgesRoomTransitionController : RoomTransitionController
         TimeWarpPhase.TimeWarpInitialize => true,
         TimeWarpPhase.TimeWarpDissolve => TimeWarpInitializeFrames + _timeWarpPhaseFrame < FastPaletteFadeFrames,
         TimeWarpPhase.TimeWarpBlackFadeIn => _timeWarpPhaseFrame < FastPaletteFadeFrames,
-        TimeWarpPhase.TimeWarpWhiteFadeOut or TimeWarpPhase.TimeWarpArrivalFadeIn or TimeWarpPhase.TimeWarpReturnFadeOut => _timeWarpPhaseFrame < WarpFadeFrames,
+        TimeWarpPhase.TimeWarpArrivalFadeIn => _timeWarpPhaseFrame + _timeWarpPaletteVBlanks < WarpFadeFrames,
+        TimeWarpPhase.TimeWarpWhiteFadeOut or TimeWarpPhase.TimeWarpReturnFadeOut => _timeWarpPhaseFrame < WarpFadeFrames,
         _ => false
     });
     internal bool TimeWarpDestinationActive => TimeWarpActive && _timeWarpPhase is
@@ -303,6 +305,11 @@ public sealed class AgesRoomTransitionController : RoomTransitionController
     public override void UpdateWarp(double delta)
     {
         if (!_warpActive) return;
+        if (TransitionObjectPassSuspended)
+        {
+            ResumeTransitionObjectPass();
+            return;
+        }
         if (_timeWarp)
         {
             _timeWarpTickAccumulator += delta * FixedUpdateClock.UpdatesPerSecond;
@@ -325,8 +332,10 @@ public sealed class AgesRoomTransitionController : RoomTransitionController
     private void AdvanceTimeWarpFrame()
     {
         bool destinationUpdate = TimeWarpDestinationActive;
+        var sourceGroup = _rooms.ActiveGroup;
         bool enemiesDisabled = _timeWarpPhase is TimeWarpPhase.TimeWarpInitialize or
-            TimeWarpPhase.TimeWarpArrivalFadeIn or TimeWarpPhase.TimeWarpReturnFadeOut ||
+            TimeWarpPhase.TimeWarpReturnFadeOut ||
+            _timeWarpPhase == TimeWarpPhase.TimeWarpArrivalFadeIn && PaletteFadeActive ||
             _timeWarpPhase == TimeWarpPhase.TimeWarpDissolve &&
                 TimeWarpInitializeFrames + _timeWarpPhaseFrame < FastPaletteFadeFrames;
         _timeWarpGlobalFrame = _entities.FrameCounter & 0xff;
@@ -337,6 +346,7 @@ public sealed class AgesRoomTransitionController : RoomTransitionController
                 // state 0 starts the fast BG-only black fade, leaves OBJ
                 // palettes untouched, prepares all loaded object graphics for
                 // masking, and hides the status bar.
+                _entities.ObjectGraphics.ClearResidentHeaders();
                 _hud.Visible = false;
                 _roomView.SetBackgroundFade(
                     Colors.Black,
@@ -443,8 +453,9 @@ public sealed class AgesRoomTransitionController : RoomTransitionController
                 break;
 
             case TimeWarpPhase.TimeWarpArrivalFadeIn:
-                SetFade(1.0f - _timeWarpPhaseFrame / WarpFadeFrames);
-                if (_timeWarpPhaseFrame >= WarpFadeFrames)
+                int paletteFrame = _timeWarpPhaseFrame + _timeWarpPaletteVBlanks;
+                SetFade(1.0f - Mathf.Min(paletteFrame, WarpFadeFrames) / WarpFadeFrames);
+                if (paletteFrame >= WarpFadeFrames)
                 {
                     SetFade(0.0f);
                     SetTimeWarpPhase(TimeWarpPhase.TimeWarpArrivalWait);
@@ -535,21 +546,35 @@ public sealed class AgesRoomTransitionController : RoomTransitionController
         // room loading clears wDisabledObjects. During destination Link's
         // substate machine, other objects keep animating and consuming RNG;
         // wMenuDisabled/checkLinkCollisionsEnabled still prevent contact.
-        if (TimeWarpActive)
+        // cutscene03 returns after initializeRoom; the first destination
+        // object pass is admitted by the next logical update.
+        if (TimeWarpActive && sourceGroup == _rooms.ActiveGroup)
         {
             if (destinationUpdate)
-                _entities.UpdateObjects(FixedUpdateClock.UpdateDelta, _player, timeWarpArrival: true,
-                    enemiesDisabled: enemiesDisabled);
+                StartTransitionObjectPass(_entities.RunObjectPass(FixedUpdateClock.UpdateDelta, _player,
+                    timeWarpArrival: true, enemiesDisabled: enemiesDisabled));
             else
                 _entities.UpdateTimeWarpSource(_player, interactionsDisabled: TimeWarpCreatesPortal,
                     enemiesDisabled: !TimeWarpCreatesPortal || enemiesDisabled);
         }
     }
 
+    private protected override void AdvanceTransitionGraphicsVBlank()
+    {
+        // The palette thread can finish a transfer while the main timewarp
+        // phase and Link remain suspended at the same native object slot.
+        if (_timeWarpPhase == TimeWarpPhase.TimeWarpArrivalFadeIn)
+        {
+            _timeWarpPaletteVBlanks++;
+            SetFade(1.0f - Mathf.Min(_timeWarpPhaseFrame + _timeWarpPaletteVBlanks, WarpFadeFrames) / WarpFadeFrames);
+        }
+        else base.AdvanceTransitionGraphicsVBlank();
+    }
+
     private void SetTimeWarpPhase(TimeWarpPhase phase)
     {
         _timeWarpPhase = phase;
-        _timeWarpPhaseFrame = 0;
+        _timeWarpPhaseFrame = _timeWarpPaletteVBlanks = 0;
     }
 
     private protected override void BeforeDestinationLoad()

@@ -23,15 +23,20 @@ public sealed partial class ValidationRoot
                 for (int direction = 0; direction < 4; direction++)
                 {
                     session.DebugTravel(0, 0x99);
+                    // The native item fixture has no enemies. Isolate that
+                    // swing from combat while retaining the actual stump geometry.
+                    foreach (var actor in session.Entities.EntityAdapters<IRoomEntity>()
+                        .Where(actor => actor.PresentationNode is EnemyCharacter).ToArray())
+                        session.Entities.RetireEntity(actor);
                     player.WarpTo(new(40, 104));
-                    app.Step(2, Vector2.Zero);
+                    app.StepLogicalUpdates(2, Vector2.Zero);
                     if (stump)
                     {
                         for (int guard = 0; guard < 100 && (memory.ReadField("wActiveTileType") != 8 || player.EnemyContactZ != 0); guard++)
-                            app.Step(1, Vector2.Up);
+                            app.StepLogicalUpdates(1, Vector2.Up);
                         FailIf(memory.ReadField("wActiveTileType") != 8 || player.EnemyContactZ != 0,
                             "Rod swing $0:99 must approach the actual stump through its collision geometry.");
-                        app.Step(8, Vector2.Zero);
+                        app.StepLogicalUpdates(8, Vector2.Zero);
                     }
                     player.Face((Vector2I)OracleObjectMath.StrictCardinalVector(direction * 8));
                     var native = new BraceletRom(session.Room, player.Position, direction, 0xff, game: OracleGame.Seasons);
@@ -71,8 +76,8 @@ public sealed partial class ValidationRoot
                         FailIf(body.Texture != expected.Texture || body.Offset != expected.Offset + Vector2.Down * player.EnemyContactZ,
                             context + ": displayed Link pose differs from the native parent graphic.");
                     }
-                    app.Step(1, Vector2.Zero, held: ["attack"], pressed: ["attack"], afterUpdate: () => Check(true));
-                    app.Step(24, Vector2.Zero, batched: batched, afterUpdate: () => Check(false));
+                    app.StepLogicalUpdates(1, Vector2.Zero, held: ["attack"], pressed: ["attack"], afterUpdate: () => Check(true));
+                    app.StepLogicalUpdates(24, Vector2.Zero, batched: batched, afterUpdate: () => Check(false));
                     FailIf(player.IsUsingRodOfSeasons || poses.Count != 3,
                         "ITEM$07 must display all three native swing poses and return to standing.");
                 }

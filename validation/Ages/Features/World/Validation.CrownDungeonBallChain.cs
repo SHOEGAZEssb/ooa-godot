@@ -69,7 +69,7 @@ public partial class ValidationRoot
         {
             RestoreOracleRandomForValidation(random);
             void Step(int count = 1, Vector2 movement = default) =>
-                StepGameplayUpdates(count, movement, [], [], batched: batch);
+                Application.StepLogicalUpdates(count, movement, [], [], batched: batch);
             LoadValidationRoom(4, 0xa0);
             var soldier = _entities.Entities<BallChainSoldierCharacter>().Single();
             FailIf(soldier.Position != new Vector2(0x78,0x58), "$4:$a0 must retain its fixed $4b:$00 source position.");

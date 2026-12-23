@@ -16,12 +16,12 @@ public sealed partial class ValidationRoot
                     !data.NativeTable("rosa-start-positions").SequenceEqual(new byte[] { 0x28, 0x50, 0x58, 0x68, 0x58, 0x58, 0x58, 0x58, 0x58, 0x58 }),
                     "Rosa's parent route and Y/X spawn rows must match subrosiansHiding.s tables $686c/$67f1.");
                 s.DebugTravel(0, 0xcb);
-                app.Step(1, Vector2.Zero);
+                app.StepLogicalUpdates(1, Vector2.Zero);
                 FailIf(s.Entities.EntityAdapters<SeasonsRosaChaseRoomEntity>().Any() || s.DisabledObjects != 0,
                     "Rosa's source controller must delete before the Fertile Soil Essence is obtained.");
                 s.Inventory.GiveTreasure(TreasureId.Essence, 0);
                 s.Save.SetRoomFlag(0, 0xcb, 0x80);
-                s.DebugTravel(0, 0xcb); app.Step(1, Vector2.Zero);
+                s.DebugTravel(0, 0xcb); app.StepLogicalUpdates(1, Vector2.Zero);
                 FailIf(s.Entities.EntityAdapters<SeasonsRosaChaseRoomEntity>().Any(),
                     "Room $cb flag $80 must suppress an already completed Rosa chase.");
                 s.Save.SetRoomFlag(0, 0xcb, 0x80, false);
@@ -29,7 +29,7 @@ public sealed partial class ValidationRoot
                 {
                     s.DebugTravel(0, 0xcb);
                     Vector2 held = s.Link.PrecisePosition;
-                    app.Step(1, Vector2.Zero);
+                    app.StepLogicalUpdates(1, Vector2.Zero);
                     var controller = s.Entities.EntityAdapters<SeasonsRosaChaseRoomEntity>().Single(actor => actor.ReadByte(0x42) == 0);
                     var rosa = s.Entities.EntityAdapters<SeasonsRosaChaseRoomEntity>().Single(actor => actor.ReadByte(0x42) == 1);
                     FailIf(controller.ReadByte(0x40) != 0x83 || rosa.ReadByte(0x40) != 0x81 ||
@@ -38,21 +38,21 @@ public sealed partial class ValidationRoot
                         $"Rosa's controller and child must use distinct always-updating slots and the native opening locks/music gate: enabled=${controller.ReadByte(0x40):x2}/${rosa.ReadByte(0x40):x2}, mask=${s.DisabledObjects:x2}, menu=${s.Memory.ReadField("wMenuDisabled"):x2}, scroll=${s.Memory.ReadField("wDisableScreenTransitions"):x2}, music=${s.Sound.NativeActiveMusic:x2}.");
                     FailIf(rosa.Npc.Position != (visit == 0 ? new Vector2(176, 72) : new Vector2(80, 40)),
                         "First and repeated chase introductions must retain their different source coordinates.");
-                    app.Step(4, Vector2.Down, batched: batched);
+                    app.StepLogicalUpdates(4, Vector2.Down, batched: batched);
                     FailIf(s.Link.PrecisePosition != held, "The Rosa introduction must freeze Link through the real object mask.");
                     int updates = 0;
-                    while (!s.Dialogue.IsOpen && updates++ < 600) app.Step(1, Vector2.Zero);
+                    while (!s.Dialogue.IsOpen && updates++ < 600) app.StepLogicalUpdates(1, Vector2.Zero);
                     FailIf(!s.Dialogue.IsOpen || s.Dialogue.SourceTextId != (visit == 0 ? 0x2600 : 0x2602) ||
                         !s.Save.HasRoomFlag(0, 0xcb, 0x40),
                         "The first/repeated introduction must select TX_2600/TX_2602 and retain room flag $40.");
                     int speed = rosa.ReadByte(0x54) | rosa.ReadByte(0x55) << 8;
-                    app.Step(8, Vector2.Right, batched: batched);
+                    app.StepLogicalUpdates(8, Vector2.Right, batched: batched);
                     FailIf(s.Link.PrecisePosition != held || speed == (rosa.ReadByte(0x54) | rosa.ReadByte(0x55) << 8),
                         "Rosa must continue her source bounce while text and Link's input remain frozen.");
                     s.Dialogue.Close();
                     updates = 0;
                     while (s.Entities.EntityAdapters<SeasonsRosaChaseRoomEntity>().Any(actor => actor.ReadByte(0x42) == 1) && updates++ < 400)
-                        app.Step(1, Vector2.Zero);
+                        app.StepLogicalUpdates(1, Vector2.Zero);
                     FailIf(updates >= 400 || s.DisabledObjects != 0 || s.Memory.ReadField("wMenuDisabled") != 0 ||
                         s.Memory.ReadField("wcc84") != 2 || s.Memory.ReadField("wDisableScreenTransitions") != 0 ||
                         controller.ReadByte(0x7a) != 1 || s.Memory.ReadWramByte(0xcfc0) != 1,
@@ -61,17 +61,17 @@ public sealed partial class ValidationRoot
                 // a short actual scroll proves the held controller hands off to a new room's hider.
                 s.Link.WarpTo(SeasonsRosaNorthApproach(s));
                 int scrollUpdates = 0;
-                while (!s.Scrolling && scrollUpdates++ < 90) app.Step(1, Vector2.Up);
+                while (!s.Scrolling && scrollUpdates++ < 90) app.StepLogicalUpdates(1, Vector2.Up);
                 FailIf(!s.Scrolling, "The real $cb collision geometry must allow following Rosa north.");
-                app.Step(96, Vector2.Zero, batched: batched);
+                app.StepLogicalUpdates(96, Vector2.Zero, batched: batched);
                 FailIf(s.RoomId != 0xbb || s.Scrolling ||
                     !s.Entities.EntityAdapters<SeasonsRosaChaseRoomEntity>().Any(actor => actor.ReadByte(0x42) == 0 && actor.ReadByte(0x46) == 1) ||
                     !s.Entities.EntityAdapters<SeasonsRosaChaseRoomEntity>().Any(actor => actor.ReadByte(0x42) == 1 && actor.ReadByte(0x43) == 1),
                     "The source controller must survive scrolling $cb->$bb and allocate Rosa's second-screen actor.");
-                s.DebugTravel(0, 0xb6); app.Step(2, Vector2.Zero, batched: batched);
+                s.DebugTravel(0, 0xb6); app.StepLogicalUpdates(2, Vector2.Zero, batched: batched);
                 FailIf(s.DisabledObjects != 0 || s.Memory.ReadField("wDisableScreenTransitions") != 0 || s.Dialogue.IsOpen,
                     "Cancelling the chase must release its owned control and dialogue.");
-                s.DebugTravel(0, 0x9b); app.Step(1, Vector2.Zero);
+                s.DebugTravel(0, 0x9b); app.StepLogicalUpdates(1, Vector2.Zero);
                 FailIf(s.Entities.EntityAdapters<NativeNpcRoomEntity>().Any(actor => !actor.Finished && actor.Npc.Record.Id == 0x27) ||
                     s.Entities.RoomEnemyCount != 2 || !s.Entities.Entities<OctorokCharacter>().Any(actor => actor.Record.SubId == 3),
                     "Before autumn power, Sokra $27:$01 must parse objectData7e4a's Octorok $09:$03 and arrow Moblin, then delete.");
@@ -101,15 +101,15 @@ public sealed partial class ValidationRoot
                             where !s.Collision.Collides(point) && !s.Collision.Collides(new(12, y)) &&
                                 destination.GetTerrainInfo(new(152, y)).Collision == 0
                             select point).First();
-        app.Step(1, Vector2.Zero);
+        app.StepLogicalUpdates(1, Vector2.Zero);
         s.Link.WarpTo(approach + new Vector2(7, 0));
         int updates = 0;
-        while (!s.Scrolling && updates++ < 90) app.Step(1, Vector2.Left);
+        while (!s.Scrolling && updates++ < 90) app.StepLogicalUpdates(1, Vector2.Left);
         FailIf(!s.Scrolling || !s.Transitions.RoomPackTransitionActive,
             "The native fourth-screen west exit must begin $0:9a's room-pack fade.");
         int slot = s.Entities.InteractionSlots.RequireIndex(controller);
         bool retainedAtLoad = false;
-        app.Step(96, Vector2.Zero, batched: batched, afterUpdate: () =>
+        app.StepLogicalUpdates(96, Vector2.Zero, batched: batched, afterUpdate: () =>
         {
             if (controller.Finished) return;
             FailIf(s.Entities.InteractionSlots.RequireIndex(controller) != slot || controller.ReadByte(0x40) != 0x83,
@@ -121,14 +121,14 @@ public sealed partial class ValidationRoot
             s.DisabledObjects != 0x81 || s.Memory.ReadField("wMenuDisabled") != 0x80,
             "The $0:9b->$0:9a room-pack fade must retain the controller until it spawns portal-screen Rosa.");
         Vector2 held = s.Link.PrecisePosition;
-        app.Step(4, Vector2.Right, batched: batched);
+        app.StepLogicalUpdates(4, Vector2.Right, batched: batched);
         FailIf(s.Link.PrecisePosition != held, "Rosa's portal-entry script must hold Link through the real input mask.");
         while (s.Entities.EntityAdapters<SeasonsRosaChaseRoomEntity>().Any() && updates++ < 400)
-            app.Step(1, Vector2.Zero);
+            app.StepLogicalUpdates(1, Vector2.Zero);
         FailIf(updates >= 400 || !s.Save.HasRoomFlag(0, 0xcb, 0x80) || !s.Save.HasRoomFlag(0, 0x9a, 0x40) ||
             s.Room.GetPackedStorageMetatile(0x33) != 0xc5 || s.DisabledObjects != 0 || s.Memory.ReadField("wMenuDisabled") != 0,
             "Rosa must enter the covered portal at $0:9a:$33, complete the chase and restore input after the actual scroll.");
-        s.DebugTravel(0, 0xcb); app.Step(1, Vector2.Zero);
+        s.DebugTravel(0, 0xcb); app.StepLogicalUpdates(1, Vector2.Zero);
         FailIf(s.Entities.EntityAdapters<SeasonsRosaChaseRoomEntity>().Any(),
             "Completing the portal entry must suppress a new chase on returning to $0:cb.");
     }
@@ -287,8 +287,8 @@ public sealed partial class ValidationRoot
                 while (!rosa.Finished && updates < 3000)
                 {
                     if (s.Dialogue.IsOpen)
-                    { app.Step(4, Vector2.Zero, batched: alternate, afterUpdate: Compare); s.Dialogue.Close(); native.SetNativeByte(0xcba0, 0); }
-                    else app.Step(alternate ? 2 : 1, Vector2.Zero, batched: alternate, afterUpdate: Compare);
+                    { app.StepLogicalUpdates(4, Vector2.Zero, batched: alternate, afterUpdate: Compare); s.Dialogue.Close(); native.SetNativeByte(0xcba0, 0); }
+                    else app.StepLogicalUpdates(alternate ? 2 : 1, Vector2.Zero, batched: alternate, afterUpdate: Compare);
                 }
                 FailIf(!rosa.Finished || updates >= 3000 || sawText != (step is 0 or 5 || detect),
                     $"Rosa step${step:x2}/alternate{alternate}: native script did not reach its expected completion/text boundary.");
@@ -297,12 +297,12 @@ public sealed partial class ValidationRoot
                     FailIf(!s.Save.HasRoomFlag(0, 0xcb, 0x80) || !s.Save.HasRoomFlag(0, 0x9a, 0x40) ||
                         s.Room.GetPackedStorageMetatile(0x33) != 0xc5 || s.Memory.ReadField("wcc84") != 0,
                         "Rosa's portal-screen script must complete $cb, write the covered portal at $9a:$33, and clear the chase mode.");
-                    s.DebugTravel(0, 0x9a); app.Step(1, Vector2.Zero);
+                    s.DebugTravel(0, 0x9a); app.StepLogicalUpdates(1, Vector2.Zero);
                     var portal = s.Entities.EntityAdapters<SeasonsPortalSpawnerRoomEntity>().Single();
                     FailIf(portal.Npc.Visible || portal.ReadByte(0x44) != 1,
                         "The real $9a portal producer must remain hidden while tile $c5 covers its warp.");
                     s.Room.SetPositionTileAndCollision(new(56, 56), 0xe6, null, (long)s.AnimationTicks);
-                    app.Step(1, Vector2.Zero);
+                    app.StepLogicalUpdates(1, Vector2.Zero);
                     FailIf(!portal.Npc.Visible || portal.ReadByte(0x44) != 2 || !s.Save.HasRoomFlag(0, 0x9a, 8),
                         "Uncovering tile $e6 must activate the placed portal and publish its native discovered flag.");
                 }

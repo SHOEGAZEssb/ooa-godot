@@ -4,8 +4,19 @@ namespace Oracles;
 internal sealed class EnemyPlacementReservations
 {
     private readonly OracleRuntimeState _runtime;
+    private readonly OracleRoomData? _room;
 
-    internal EnemyPlacementReservations(OracleRuntimeState runtime) => _runtime = runtime;
+    internal EnemyPlacementReservations(OracleRuntimeState runtime, OracleRoomData? room = null)
+    {
+        _runtime = runtime;
+        _room = room;
+    }
+
+    private bool IsLiveLayout(int address) => address is >= 0xcf00 and < 0xcfc0 &&
+        _room?.HasPackedLayoutStorage((byte)address) == true;
+
+    private byte Read(int address) => IsLiveLayout(address)
+        ? _room!.GetPackedStorageMetatile((byte)address) : _runtime.ReadWramByte(address);
 
     internal int Count => _runtime.ReadWramByte(EnemyPlacementMemory.Count);
 
@@ -22,7 +33,7 @@ internal sealed class EnemyPlacementReservations
     {
         for (int index = 0; index < Count; index++)
         {
-            if (_runtime.ReadWramByte(EnemyPlacementMemory.Positions + index) == packedPosition)
+            if (Read(EnemyPlacementMemory.Positions + index) == packedPosition)
                 return true;
         }
         return false;
@@ -36,7 +47,11 @@ internal sealed class EnemyPlacementReservations
         // addPositionToPlacedEnemyPositions adds the full old count to HL
         // before masking its increment. A stale count can therefore write
         // past the ordinary sixteen-byte reservation area.
-        _runtime.SetWramByte(EnemyPlacementMemory.Positions + count, (byte)packedPosition);
+        int address = EnemyPlacementMemory.Positions + count;
+        if (IsLiveLayout(address))
+            _room!.WritePackedLayoutWithoutCollision((byte)address, (byte)packedPosition);
+        else
+            _runtime.SetWramByte(address, (byte)packedPosition);
         _runtime.SetWramByte(EnemyPlacementMemory.Count, (byte)((count + 1) & 0x0f));
     }
 }

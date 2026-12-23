@@ -133,7 +133,7 @@ public sealed partial class ValidationRoot
             // stage a reveal only in the outgoing layout after the session has
             // switched rooms. The normal scroll dispatcher must run the actor.
             source.SetPositionTileAndCollision(PackedPosition(position), exposed, null, (long)s.AnimationTicks);
-            app.Step(1, Vector2.Zero);
+            app.StepLogicalUpdates(1, Vector2.Zero);
             FailIf(!s.Transitions.ScrollActive || !s.Entities.IsOutgoingEntity(portal) || !portal.Npc.Visible ||
                 !s.Save.HasRoomFlag(overworld, garden, discovered) || s.Save.HasRoomFlag(overworld, west, discovered),
                 "The outgoing $e1:$00 must read $0:9a:$33 and mark discovery only in $0:9a.");
