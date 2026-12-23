@@ -24,7 +24,8 @@ internal sealed class EnemyCombatComponent(
         Func<Vector2> contactOrigin,
         int damageQuarters,
         Func<EnemyDeathPuffSpawn?> createDeathPuff,
-        Action<Vector2, EnemyKnockbackStrength>? acceptedSwordHit = null)
+        Action<Vector2, EnemyKnockbackStrength>? acceptedSwordHit = null,
+        Action? acceptedLinkContact = null)
     {
         return new EnemyCombatComponent(
             isDead,
@@ -34,8 +35,9 @@ internal sealed class EnemyCombatComponent(
             player =>
             {
                 if (overlapsLink(player.EnemyContactPosition) &&
-                    (!player.MinecartRideActive || player.OverlapsEnemyCollision(collisionBounds())))
-                    player.ApplyEnemyContactDamage(contactOrigin(), damageQuarters);
+                    (!player.MinecartRideActive || player.OverlapsEnemyCollision(collisionBounds())) &&
+                    player.ApplyEnemyContactDamage(contactOrigin(), damageQuarters))
+                    acceptedLinkContact?.Invoke();
             },
             createDeathPuff,
             acceptedSwordHit);
@@ -135,7 +137,8 @@ internal sealed class EnemyCombatDescriptor
         Func<RoomEnemyOutcome>? completedOutcome = null,
         int acceptedHitSound = SoundId.SndDamageEnemy,
         bool dropsItem = true,
-        Func<int>? deathPuffZHigh = null)
+        Func<int>? deathPuffZHigh = null,
+        Action? acceptedLinkContact = null)
     {
         if (source.AssetRoot != enemy.AssetRoot)
             throw new InvalidOperationException($"{source.Source}: ENEMY ${source.Id:x2}:${source.SubId:x2} combat pack '{source.AssetRoot}' does not match actor pack '{enemy.AssetRoot}'.");
@@ -163,7 +166,8 @@ internal sealed class EnemyCombatDescriptor
                 acceptedSwordHit(sourcePosition, strength);
                 if (acceptedHitSound != 0)
                     soundRequested(acceptedHitSound);
-            });
+            },
+            acceptedLinkContact);
         return FromSource(
             source, combat, completedOutcome, soundRequested);
     }

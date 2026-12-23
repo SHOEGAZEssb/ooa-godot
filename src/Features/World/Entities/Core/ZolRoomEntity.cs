@@ -32,7 +32,8 @@ internal sealed class ZolRoomEntity
                         ? RoomEnemyOutcome.ReplacementDeletion(
                             combatSource.CountsAsEnemy)
                         : RoomEnemyOutcome.EnemyDie(
-                            combatSource.KillableEnemyIndex)),
+                            combatSource.KillableEnemyIndex),
+                acceptedLinkContact: zol.DeferNativeHitStatus), // common ENEMYDMG_1c body contact
             collisionZ: () => zol.ZFixed >> 8)
     { }
 

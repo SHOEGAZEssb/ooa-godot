@@ -32,6 +32,7 @@ public partial class ZolCharacter : EnemyCharacter, ITerrainShadowSource
     internal int Counter1 => _counter1;
     internal int Counter2 => _counter2;
     internal bool DamageHitPending => _damageHitPending;
+    internal override bool NativeHitPending => _damageHitPending || base.NativeHitPending;
     internal int ZFixed => _verticalMotion.ZFixed;
     internal override bool CollisionEnabled =>
         _collisionEnabled && base.CollisionEnabled;
@@ -121,7 +122,9 @@ public partial class ZolCharacter : EnemyCharacter, ITerrainShadowSource
             _verticalMotion.SpeedZ = speedZ;
             QueueRedraw();
         }
-        if (BeginFrame() || CheckHazards() || stunned) return UpdateEvent.None;
+        // zol.s red Link-body JUST_HIT runs its ordinary state; green returns.
+        // weapon hits select the split state in the separate branch above.
+        if (BeginFrame(continueDuringJustHit: Record.SubId == 1) || CheckHazards() || stunned) return UpdateEvent.None;
 
         switch (_state)
         {
