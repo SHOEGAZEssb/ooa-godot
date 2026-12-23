@@ -608,6 +608,9 @@ public class RoomTransitionController : IDisposable
 		_standingArrivalPending = false;
 		_player.InitializeStandingWarpAnimation();
 		WarpTransitionHandler handler = _warps.HandlerFor(_pendingWarp.DestinationTransition);
+		// the first destination Link visit sets w1Link.visible bit 7 in
+		// initLinkStateAndAnimateStanding, except warpTransitionF.
+		_player.Visible = handler != WarpTransitionHandler.Invisible;
 		if (handler == WarpTransitionHandler.Shifted)
 			_player.SetScriptedPosition(_player.PrecisePosition - new Vector2(8,0));
 		if (handler == WarpTransitionHandler.Walk)
@@ -1732,7 +1735,10 @@ public class RoomTransitionController : IDisposable
 
 		if (_roomPackArrival is null && !ExtendedSequenceActive && !warp.MountedArrival)
 			_player.ClearAnimationForRoomLoad();
-		if (warp.DestinationTransition == WarpDestinationTransition.Invisible)
+		// a full warp has allocated a new Link object but its cleared visible
+		// byte remains zero until the pending standing-state initialization.
+		// Room-pack/mounted and scrolling handoffs retain their objects.
+		if (_standingArrivalPending || warp.DestinationTransition == WarpDestinationTransition.Invisible)
 			_player.Visible = false;
 		BeginDestinationPresentation(spawn);
 		// loadingRoom enables the LCD before the first object pass, including

@@ -21,23 +21,31 @@ public sealed partial class ValidationRoot
                 int group = rooms.ActiveGroup, roomId = room.Id;
                 const int packed = 0x22;
                 Vector2 spawn = new(40, 40);
+                foreach (int mode in new[] { WarpDestinationTransition.EnterScreen, WarpDestinationTransition.Basic })
                 foreach (int parameter in new[] { 0, 4 })
                 {
                     // compare the same valid packed arrival, independent of source selection or input timing
                     transitions.ApplyWarpWithFadeOut(player, new Warp(group, roomId, packed, 0,
-                        WarpSourceTransition.FadeOut, group, roomId, packed, parameter, WarpDestinationTransition.EnterScreen));
+                        WarpSourceTransition.FadeOut, group, roomId, packed, parameter, mode));
                     app.Step((int)RoomTransitionController.WarpFadeFrames, Vector2.Zero, batched: batched);
                     FailIf(!transitions.IsTransitioning || player.PrecisePosition != spawn ||
-                        player.FacingVector != Vector2I.Up || memory.ReadWramByte(0xd01e) != 0,
+                        mode == WarpDestinationTransition.EnterScreen && player.FacingVector != Vector2I.Up || memory.ReadWramByte(0xd01e) != 0,
                         $"{game}: room load must place the packed destination before Link initializes direction and animation.");
 
+                    var cleared = new LinkCollisionRom(bankedStack: true, game: game);
+                    cleared[0xd01a] = 0xc1;
+                    cleared.Call(game == OracleGame.Ages ? 0x3597 : 0x3519, bank: 0);
+                    FailIf(player.Visible != ((cleared[0xd01a] & 0x80) != 0),
+                        $"{game}: destination Link must remain invisible after native clearWramBank1.");
                     var rom = new BraceletRom(rooms.CurrentRoom, spawn, ObjectDirection.Up, 0xff, game: game);
                     rom.LoadSave(rooms.SaveData);
                     rom.SetNativeByte(memory.FieldAddress("wWarpDestPos"), packed);
-                    rom.InitializeWarpArrival(WarpDestinationTransition.EnterScreen | (parameter << 4), 0);
-                    var facing = parameter == 4 ? Vector2I.Down : Vector2I.Up;
+                    rom[0xd01a] = cleared[0xd01a];
+                    rom.InitializeWarpArrival(mode | (parameter << 4), 0);
+                    var facing = (Vector2I)OracleObjectMath.StrictCardinalVector(rom[0xd008] * 8);
                     app.Step(1, Vector2.Zero, batched: batched);
-                    FailIf(player.FacingVector != facing || rom[0xd008] != (parameter == 4 ? ObjectDirection.Down : ObjectDirection.Up) ||
+                    FailIf(player.FacingVector != facing || player.Visible != ((rom[0xd01a] & 0x80) != 0) ||
+                        mode == WarpDestinationTransition.EnterScreen && rom[0xd008] != (parameter == 4 ? ObjectDirection.Down : ObjectDirection.Up) ||
                         player.PrecisePosition != new Vector2(rom.Word(0xd00c), rom.Word(0xd00a)) / 256 ||
                         memory.ReadWramByte(0xd01e) != rom[0xd01e] || player.LinkAnimationCounter != rom[0xd020],
                         $"{game}: first packed destination visit must publish the original standing animation without a forced entrance walk.");
