@@ -897,6 +897,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSharedCompanionSlotMemory, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedObjectEnabledScrollRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedScrollDrawBoundaryRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedScrollAdmissionDraw, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedCompanionInitializationRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedSpecialObjectOwnership);
         RunIsolatedValidation(ValidateSharedRoomResetRom, requiresRom: true, usesAgesFixture: false);

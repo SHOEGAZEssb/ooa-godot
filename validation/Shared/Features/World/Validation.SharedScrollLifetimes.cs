@@ -200,4 +200,50 @@ public sealed partial class ValidationRoot
         root._scene.Player.Inventory.EquipA(0); root._scene.Player.Inventory.EquipB(0);
         ((PlayerWorld)root._scene.Player.World).Satchel.Pegasus.Clear();
     }
+
+    private void ValidateSharedScrollAdmissionDraw()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, CheckScrollAdmissionDraw);
+    }
+
+    private static void CheckScrollAdmissionDraw(FrontendValidationRoot root, bool batched)
+    {
+        var game = root._gameplaySession!.Rooms.SaveData.Game;
+        bool ages = game == OracleGame.Ages;
+        int group = ages ? 5 : 4, source = ages ? 0x22 : 0x57, destination = ages ? 0x23 : 0x56;
+        void Travel(int g, int r)
+        {
+            if (ages) root.LoadDebugRoom(g, r);
+            else root._seasonsGameplay!.DebugTravel(g, r);
+        }
+        Travel(group, source);
+        var engine = root._gameplaySession!;
+        var rooms = engine.Rooms;
+        var entities = engine.Entities;
+        var player = root._scene.Player;
+        var transitions = engine.Transitions;
+        entities.Clear();
+        var direction = ages ? Vector2I.Right : Vector2I.Left;
+        player.WarpTo(new(ages ? 234 : 6, 80));
+        player.Face(direction);
+        transitions.ResetCamera();
+        var point = new Vector2(ages ? 8 : 232, 80);
+        var mark = (ExclamationMarkRoomEntity)entities.TryCreateExclamation(point, 30)!;
+        var node = (NpcCharacter)mark.Node;
+        int slot = entities.InteractionSlots.RequireIndex(mark);
+        var app = new ApplicationValidationFixture(root);
+        app.Step(1, Vector2.Zero, batched: batched);
+        FailIf(!node.Visible || transitions.ScrollActive,
+            $"{game}: an off-screen object is visible in native ordinary draw state before scrolling.");
+        // Stage bank1.screenTransitionState2's forced request and exercise
+        // the actual foreground admission, not a direct BeginScroll call.
+        rooms.RuntimeState.SetField("wScreenTransitionDirection", (byte)(0x80 | CarriedObjectMotion.DirectionIndex(direction)));
+        app.Step(1, Vector2.Zero, batched: batched);
+        byte nativeFlags = NativeScrollDrawFlags(game, 2, 0x82, point, -entities.ToScreen(node.TransitionDrawOffset));
+        FailIf(!transitions.ScrollActive || rooms.CurrentRoom.Id != destination || nativeFlags != 0 ||
+            node.Visible || !entities.OutgoingEntities<NpcCharacter>().Contains(node) ||
+            !ReferenceEquals(entities.InteractionSlots.Resolve(slot), mark),
+            $"{game}: main-thread draw admission: scroll={transitions.ScrollActive}, room={rooms.CurrentRoom.Id:x2}/{destination:x2}, native flags={nativeFlags:x2}, visible={node.Visible}, outgoing={entities.OutgoingEntities<NpcCharacter>().Contains(node)}, retained={ReferenceEquals(entities.InteractionSlots.Resolve(slot), mark)}, screen={entities.ToScreen(point + node.TransitionDrawOffset)}, Link={player.PrecisePosition}, width={rooms.CurrentRoom.Width}.");
+    }
 }

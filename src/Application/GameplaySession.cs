@@ -183,6 +183,9 @@ internal sealed class GameplaySession : IDisposable
                 // native updateAllObjects calls updateCamera only after the object tail.
                 // Presentation may still paint while a graphics continuation is pending.
                 _phases.ApplyPresentation(_hudBottom(), logicalVisitComplete: !ObjectPassSuspended);
+                // mainThreadStart calls drawAllSprites after runGameLogic,
+                // including cutscene01's first room-scroll admission.
+                if (!ObjectPassSuspended) _entities.ApplyNativeScrollDrawBoundary();
             }
         }
         if (Active) _phases.CompleteFrame();
