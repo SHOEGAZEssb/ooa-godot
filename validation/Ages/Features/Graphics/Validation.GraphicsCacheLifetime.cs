@@ -21,7 +21,7 @@ public sealed partial class ValidationRoot
             (typeof(SaveQuitScreen), "SharedBackgrounds"), (typeof(ClinkEffect), "Textures"),
             (typeof(TerrainShadow), "Definitions"), (typeof(LinkTerrainEffectDatabase), "Packs"),
             (typeof(LinkSquishDatabase), "Packs"), (typeof(GrassDebrisEffect), "Definitions"),
-            (typeof(RockDebrisEffect), "Definitions"), (typeof(FallingDownHoleEffect), "Definitions"),
+            (typeof(FallingDownHoleEffect), "Definitions"),
             (typeof(StationaryDebrisEffect), "Definitions"), (typeof(SideScrollBubbleRoomEntity), "Definitions"),
             (typeof(KillEnemyPuffEffect), "Definitions"), (typeof(BossShadowEffect), "Definitions"),
             (typeof(BossDeathExplosionEffect), "Definitions"), (typeof(EnemyDeathPuffEffect), "Definitions")
@@ -72,7 +72,7 @@ public sealed partial class ValidationRoot
             }
             FailIf(!GodotObject.IsInstanceValid(source) || !GodotObject.IsInstanceValid(font),
                 "Cache release must drop its retained references without disposing a reader's still-held resources.");
-            GD.Print("VALIDATION_GRAPHICS_SHUTDOWN cleared=14 feature caches and core graphics; retained readers remain valid.");
+            GD.Print("VALIDATION_GRAPHICS_SHUTDOWN cleared=13 feature caches and core graphics; retained readers remain valid.");
         };
         GD.Print("Validated both packs' feature graphics and font retention across eight root exits; final cache release is checked at actual tree shutdown.");
     }

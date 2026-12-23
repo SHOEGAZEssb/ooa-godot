@@ -2,7 +2,7 @@
 namespace Oracles;
 
 /// <summary>
-/// INTERAC_PUFF $05 and INTERAC_SNOWDEBRIS $09 request sound at setup and delete one update after
+/// Shared stationary breakTileDebris interactions request sound at setup and delete one update after
 /// animation bit $80.
 /// </summary>
 internal partial class StationaryDebrisEffect : FixedEffectNode2D, INativeInteractionTiming
@@ -26,6 +26,7 @@ internal partial class StationaryDebrisEffect : FixedEffectNode2D, INativeIntera
     internal bool AlwaysUpdates { get; private set; }
     internal int AnimationFrame => Math.Min(_animationFrame, _animation.Count - 1);
     internal int CurrentParameter => _animation[AnimationFrame].Parameter;
+    internal Texture2D CurrentTexture => _animation[AnimationFrame].Texture;
     internal int ZHigh { get; private set; }
     internal int InteractionId { get; private set; }
 
@@ -39,7 +40,8 @@ internal partial class StationaryDebrisEffect : FixedEffectNode2D, INativeIntera
         int interactionId = Oracles.InteractionId.Puff)
     {
         AssetRoot = assetRoot;
-        if (interactionId is not (Oracles.InteractionId.Puff or Oracles.InteractionId.SnowDebris))
+        if (interactionId is not (Oracles.InteractionId.Puff or Oracles.InteractionId.SnowDebris or
+            Oracles.InteractionId.RockDebris or Oracles.InteractionId.RockDebris2))
             throw new ArgumentOutOfRangeException(nameof(interactionId), $"Stationary debris ${interactionId:x2} has no imported native definition.");
         InteractionId = interactionId;
         Position = position;
@@ -117,25 +119,45 @@ internal partial class StationaryDebrisEffect : FixedEffectNode2D, INativeIntera
 
     private static List<StationaryDebrisEffectFrameRecord> LoadDefinition(string assetRoot, int interactionId)
     {
-        GeneratedTable table = GeneratedTable.Load(
-            assetRoot + (interactionId == Oracles.InteractionId.Puff ? "effects/puzzle_puff.tsv" : "effects/snow_debris.tsv"),
-            new GeneratedTableSchema(
-                "stationary tile debris",
-                GeneratedTableKeySemantics.Ordered,
-                ["tile-base", "palette", "animation"],
-                headerRequired: true));
-        GeneratedTableRow row = table.SingleRow();
-        int tileBase = row.UnsignedDecimal(0);
-        int palette = row.UnsignedDecimal(1);
-        if (tileBase != (interactionId == Oracles.InteractionId.Puff ? 0x16 : 0x1e) ||
-            palette != (interactionId == Oracles.InteractionId.Puff ? 3 : 1))
-            throw new InvalidOperationException($"Imported stationary debris ${interactionId:x2} constants are invalid.");
+        bool rock = interactionId is Oracles.InteractionId.RockDebris or Oracles.InteractionId.RockDebris2;
+        int tileBase, palette;
+        string encodedAnimation;
+        if (rock)
+        {
+            var table = GeneratedTable.Load(assetRoot + "effects/rock_debris.tsv",
+                new GeneratedTableSchema("rock debris", GeneratedTableKeySemantics.Unique,
+                    ["interaction-id", "sprite", "tile-base", "palette", "sound", "animation"],
+                    ["interaction-id"], headerRequired: true));
+            if (table.Rows.Count != 2)
+                throw new InvalidOperationException("INTERAC_ROCKDEBRIS must import exactly two source rows.");
+            var row = table.Rows.Single(row => row.HexByte(0) == interactionId);
+            tileBase = row.UnsignedDecimal(2); palette = row.UnsignedDecimal(3);
+            bool standard = interactionId == Oracles.InteractionId.RockDebris;
+            if (row.RequiredString(1) != "spr_common_sprites" ||
+                tileBase != (standard ? 0x02 : 0x40) || palette != (standard ? 3 : 5) ||
+                row.HexByte(4) != SoundId.SndBreakRock)
+                throw new InvalidOperationException($"Imported rock debris ${interactionId:x2} constants are invalid.");
+            encodedAnimation = row.RequiredString(5);
+        }
+        else
+        {
+            var table = GeneratedTable.Load(
+                assetRoot + (interactionId == Oracles.InteractionId.Puff ? "effects/puzzle_puff.tsv" : "effects/snow_debris.tsv"),
+                new GeneratedTableSchema("stationary tile debris", GeneratedTableKeySemantics.Ordered,
+                    ["tile-base", "palette", "animation"], headerRequired: true));
+            var row = table.SingleRow();
+            tileBase = row.UnsignedDecimal(0); palette = row.UnsignedDecimal(1);
+            if (tileBase != (interactionId == Oracles.InteractionId.Puff ? 0x16 : 0x1e) ||
+                palette != (interactionId == Oracles.InteractionId.Puff ? 3 : 1))
+                throw new InvalidOperationException($"Imported stationary debris ${interactionId:x2} constants are invalid.");
+            encodedAnimation = row.RequiredString(2);
+        }
 
         Image source = OracleGraphicsCache.LoadImage(
             assetRoot + "gfx/spr_common_sprites.png");
         var animation = new List<StationaryDebrisEffectFrameRecord>();
         foreach (AnimationFrameDefinition frame in
-            OracleGraphicsCache.GetAnimationDefinition(row.RequiredString(2)).Frames)
+            OracleGraphicsCache.GetAnimationDefinition(encodedAnimation).Frames)
         {
             animation.Add(new StationaryDebrisEffectFrameRecord(
                 OracleOamCompositor.BuildOamTexture(
@@ -149,6 +171,8 @@ internal partial class StationaryDebrisEffect : FixedEffectNode2D, INativeIntera
             throw new InvalidOperationException(
                 "INTERAC_PUFF animation 0 has no terminal parameter.");
         }
+        if (rock && (animation.Count != 5 || animation.Take(4).Any(frame => frame.Duration != 4)))
+            throw new InvalidOperationException($"INTERAC_ROCKDEBRIS ${interactionId:x2} must retain four 4-update frames and its terminal.");
         return animation;
     }
 }

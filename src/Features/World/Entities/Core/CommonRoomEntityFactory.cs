@@ -968,7 +968,7 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
             ZIndex = ObjectDrawPriority.FixedHighPriorityZIndex
         };
         effect.Initialize(AssetRoot,spawn.Position,spawn.InteractionId,owner.OnSoundRequested);
-        return new DialogueFixedEffectRoomEntityAdapter<RockDebrisEffect>(effect, NativeObjectPool.Interaction);
+        return new StationaryDebrisRoomEntity(effect);
     }
 
     private IRoomEntity CreateSplash(EnemySplashSpawn spawn)

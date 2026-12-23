@@ -3,6 +3,48 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void ValidateSharedRockDebrisScrollRom()
+    {
+        foreach(OracleGame game in new[]{OracleGame.Ages,OracleGame.Seasons})
+            WithGameplayCheckpoint(game,(root,batched)=>
+            {
+                var app=new ApplicationValidationFixture(root);
+                var session=root._gameplaySession!;
+                var entities=session.Entities;
+                var rooms=session.Rooms;
+                var player=root._scene.Player;
+                foreach(int id in new[]{InteractionId.RockDebris,InteractionId.RockDebris2})
+                {
+                    entities.Clear();
+                    var effect=entities.Spawn<RockDebrisEffect>(new RockDebrisSpawn(new(72,64),id));
+                    int at=0xd040+entities.InteractionSlot(effect)*256;
+                    var native=new BraceletRom(rooms.CurrentRoom,player.PrecisePosition,0,player.Inventory.ActiveRing,game:game);
+                    native.LoadSave(rooms.SaveData);
+                    native[at]=1;native[at+1]=(byte)id;native[at+0xb]=64;native[at+0xd]=72;
+                    FailIf(effect.Visible || effect.Initialized,"rock debris allocation must not publish OAM before state zero.");
+                    app.Step(1,Vector2.Zero,batched:batched);
+                    native.AdvanceInteractions(entities.FrameCounter);
+                    FailIf(!effect.Initialized || !effect.Visible || (native[at]&0x80)==0,
+                        $"{game}: native rock debris state zero must set always-update and visible.");
+                    entities.BeginScreenTransition(rooms.ActiveGroup,rooms.CurrentRoom,Vector2.Right*rooms.CurrentRoom.Width,player);
+                    rooms.RuntimeState.SetField("wScrollMode",8);
+                    native[0xcd00]=8;native[at]=0x82;
+                    for(int visit=1;visit<=17;visit++)
+                    {
+                        entities.DispatchScrollingObjects(player);
+                        native.AdvanceInteractions(entities.FrameCounter);
+                        FailIf(effect.Finished!=(native[at]==0) ||
+                            !effect.Finished && (effect.CurrentParameter!=native[at+0x21] ||
+                                effect.Visible!=((native[at+0x1a]&128)!=0)),
+                            $"{game} INTERAC ${id:x2} outgoing visit {visit}: finish {effect.Finished}/{native[at]==0}, parameter {effect.CurrentParameter:x2}/{native[at+0x21]:x2}.");
+                    }
+                    FailIf(!effect.Finished || native[at]!=0,"rock debris must retire during scroll, not wait for arrival.");
+                    entities.FinishScreenTransition();
+                    rooms.RuntimeState.SetField("wScrollMode",1);
+                }
+            });
+    }
+
     private void ValidateSharedCommonEffects()
     {
         foreach (OracleGame game in new[] { OracleGame.Ages, OracleGame.Seasons })
