@@ -387,6 +387,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSharedTerrainData, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedCommonEffects, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedMinecartDropCollectionRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedSwordDropCollectionRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedPlayerWorld);
         RunIsolatedValidation(ValidateSharedAirRom, requiresRom: true);
         RunIsolatedValidation(ValidateSharedInventoryScreen, usesAgesFixture: false);

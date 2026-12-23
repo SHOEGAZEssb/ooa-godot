@@ -6,11 +6,13 @@ internal sealed class ItemDropRoomEntity(
     Action<Vector2, HazardType> enteredHazard)
     : RoomEntityAdapter<ItemDropEffect>(drop, drop.SetTransitionDrawOffset, NativeObjectPool.Part),
         IFixedRoomEntity, IRoomEntityLifetime,
-        ILinkSwordCollectibleRoomEntity, INativePartHealthRoomEntity, IBoomerangCollisionRoomEntity,
+        ILinkSwordCollectibleRoomEntity, IPostObjectMeleeCollisionRoomEntity,
+        INativePartHealthRoomEntity, IBoomerangCollisionRoomEntity,
         IAttachableCollectibleRoomEntity, IUpdatesDuringDialogueRoomEntity,
         IUpdatesDuringRoomEntityFreeze, INativePartSlotRoomEntity, IMinecartCollisionRoomEntity, INativeObjectGraphicsInitialization
 {
     public bool GraphicsOnlyOnRoomArrival => false;
+    public bool MeleeReportsContact => false; // collisionEffect23 only clears Part.health.
     public byte? PendingGraphicsHeader => Entity.State == DropState.Initializing
         ? PartGraphicsHeaders.For(AssetRoot).Get(PartId.ItemDrop) : null;
     public void BindPartSlot(int slot) => Entity.SetPartSlot(slot);
