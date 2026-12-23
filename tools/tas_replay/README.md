@@ -197,3 +197,13 @@ Raw bytes from the ROM and the clone's WRAM mirror are shown for inspection but
 never scored as equal or unequal. Named payload fields are not compared when slots are empty or hold different
 objects. Outside gameplay, unmapped clone slots are explicitly unavailable. They
 are not treated as an empty pool or a match.
+
+
+For a short comparison clip from a long cold-boot replay, preserve the entire
+capture plan, but pass `--tas-capture-start=N` directly to the clone (after
+Godot's `--` separator). Its RGB output begins at the zero-based planned LCD
+frame N; the clone still consumes every original row, including display-only
+continuations, and records the complete global update trace. Output picture
+indices start at zero while update indices stay global. Slice the same
+reference LCD range before running the viewer. Before that frame the renderer is idle; logical updates, display continuations,
+and the state trace are unchanged. The full replay remains the default.

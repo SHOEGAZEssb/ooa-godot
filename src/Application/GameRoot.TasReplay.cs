@@ -4,6 +4,7 @@ public partial class GameRoot
 {
     private TasReplayCapture? _tasReplay;
     private bool _tasCapturePending;
+    private bool? _tasPreviousRenderLoop;
 
     private bool TryStartTasReplay()
     {
@@ -22,8 +23,14 @@ public partial class GameRoot
             if (capturePixels && DisplayServer.GetName() == "headless")
                 throw new InvalidOperationException("Pixel replay needs a renderer. Use an offscreen display, not --headless.");
 
+            const string firstFramePrefix = "--tas-capture-start=";
+            var firstFrameArg = Array.Find(args, arg => arg.StartsWith(firstFramePrefix, StringComparison.Ordinal));
+            int firstFrame = 0;
+            if (firstFrameArg is not null &&
+                (!int.TryParse(firstFrameArg[firstFramePrefix.Length..], out firstFrame) || firstFrame < 0))
+                throw new ArgumentException("Supply a nonnegative --tas-capture-start=FRAME.");
             _tasReplay = new(input[inputPrefix.Length..], output[outputPrefix.Length..], capturePixels,
-                args.Contains("--tas-object-slots"));
+                args.Contains("--tas-object-slots"), firstFrame);
             _persistSaveData = false;
             _selectedGame = _launchOptions.DirectGame;
             // Pin the movie's game without inheriting direct room/debug launch
@@ -34,7 +41,15 @@ public partial class GameRoot
             // The console's hardware bootstrap is outside the port. Both traces
             // begin with the first update of the game's Capcom intro.
             StartFrontend(startAtTitle: false);
-            if (capturePixels) RenderingServer.FramePostDraw += CaptureTasFrame;
+            if (capturePixels)
+            {
+                RenderingServer.FramePostDraw += CaptureTasFrame;
+                if (firstFrame > 0)
+                {
+                    _tasPreviousRenderLoop = RenderingServer.RenderLoopEnabled;
+                    RenderingServer.RenderLoopEnabled = false;
+                }
+            }
         }
         catch (Exception exception)
         {
@@ -75,7 +90,9 @@ public partial class GameRoot
             }
             else AdvanceTasDisplayContinuation();
             AdvanceGameplayPreparation();
-            _tasCapturePending = capture && _tasReplay.CapturePixels;
+            _tasCapturePending = _tasReplay.ShouldCaptureImage(capture);
+            if (_tasCapturePending && _tasPreviousRenderLoop.HasValue)
+                RenderingServer.RenderLoopEnabled = true;
         }
         catch (Exception exception)
         {
@@ -205,6 +222,11 @@ public partial class GameRoot
     {
         if (_tasReplay is null) return;
         if (_tasReplay.CapturePixels) RenderingServer.FramePostDraw -= CaptureTasFrame;
+        if (_tasPreviousRenderLoop is bool previous)
+        {
+            RenderingServer.RenderLoopEnabled = previous;
+            _tasPreviousRenderLoop = null;
+        }
         _tasReplay.Dispose();
         _tasReplay = null;
     }

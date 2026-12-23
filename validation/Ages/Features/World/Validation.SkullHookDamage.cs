@@ -38,6 +38,8 @@ public sealed partial class ValidationRoot
                 0x3e => _entities.Entities<PeahatCharacter>().Single(),
                 _ => _entities.Entities<MoldormCharacter>().Single()
             };
+            // Spawned enemies receive health and collision properties on their first native handler visit.
+            if (enemy.InitializationPending) Step();
             if (scenario == "red-lethal") enemy.Health = 1;
             if (scenario == "green")
             {

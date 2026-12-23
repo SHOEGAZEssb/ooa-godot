@@ -1249,6 +1249,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateImpaHelpFreeze);
         RunIsolatedValidation(ValidateImpaFollowerScroll, requiresRom: true);
         RunIsolatedValidation(ValidateImpaGraphicsContinuation);
+        RunIsolatedValidation(ValidateTasCaptureWindow, usesAgesFixture: false);
         RunIsolatedValidation(ValidateBootLoading);
         RunIsolatedValidation(ValidateGameSelect);
         RunIsolatedValidation(ValidateGameSelectAudio, usesAgesFixture: false);

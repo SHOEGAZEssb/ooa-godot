@@ -20,7 +20,9 @@ internal sealed class TasReplayCapture : IDisposable
     private readonly GZipStream? _pixels;
     private readonly byte[] _rgb = new byte[Width * Height * 3];
     private readonly Dictionary<(OracleGame, int), OracleSaveData> _files = [];
+    private readonly int _firstCaptureFrame;
     private int _frame;
+    private int _plannedFrame;
     private int _line;
     private int _updateCount;
     private int _previousCaptureCount;
@@ -29,8 +31,12 @@ internal sealed class TasReplayCapture : IDisposable
     internal bool CapturePixels => _pixels is not null;
     internal bool CaptureObjectSlots { get; }
 
-    internal TasReplayCapture(string input, string output, bool capturePixels, bool captureObjectSlots = false)
+    internal TasReplayCapture(string input, string output, bool capturePixels, bool captureObjectSlots = false,
+        int firstCaptureFrame = 0)
     {
+        if (firstCaptureFrame < 0 || !capturePixels && firstCaptureFrame != 0)
+            throw new ArgumentOutOfRangeException(nameof(firstCaptureFrame));
+        _firstCaptureFrame = firstCaptureFrame;
         Directory.CreateDirectory(output);
         _output = output;
         CaptureObjectSlots = captureObjectSlots;
@@ -90,6 +96,17 @@ internal sealed class TasReplayCapture : IDisposable
         return true;
     }
 
+    // Every capture-plan row still advances its original logical update or
+    // display continuation. Only the costly viewport readback is omitted
+    // before the requested frame range; state traces remain global.
+    internal bool ShouldCaptureImage(bool scheduled)
+    {
+        if (!scheduled || !CapturePixels) return false;
+        if (_plannedFrame++ >= _firstCaptureFrame) return true;
+        _previousCaptureCount = _updateCount;
+        return false;
+    }
+
     internal void ApplyInput(ApplicationInputBuffer input)
     {
         var held = new List<string>(8);
@@ -112,7 +129,7 @@ internal sealed class TasReplayCapture : IDisposable
             reason = "object_pass_suspended",
             update = _updateCount,
             plan_line = _line,
-            capture_frame = CapturePixels ? (int?)_frame : null,
+            capture_frame = CapturePixels ? (int?)_plannedFrame : null,
             held = _held,
             pressed = _pressed,
             state

@@ -110,6 +110,42 @@ public sealed partial class ValidationRoot
         GD.Print("Validated Impa graphics continuations, Octorok scroll projection, shared header reuse, playtime, cancellation and batched updates.");
     }
 
+    private void ValidateTasCaptureWindow()
+    {
+        var directory = Directory.CreateTempSubdirectory("oracle-tas-capture-window-");
+        try
+        {
+            var input = Path.Combine(directory.FullName, "plan.tsv");
+            File.WriteAllText(input, "1\t1\t1\t1\n0\t0\t0\t1\n2\t2\t1\t0\n0\t0\t0\t1\n0\t0\t0\t1\n");
+            using (var replay = new TasReplayCapture(input, directory.FullName, capturePixels: true, firstCaptureFrame: 2))
+            using (var image = Image.CreateEmpty(160, 144, false, Image.Format.Rgb8))
+            {
+                bool[] expected = [false, false, false, true, true];
+                for (int row = 0; row < expected.Length; row++)
+                {
+                    FailIf(!replay.TryReadRow(out bool advance, out bool capture), "Every original row must be consumed.");
+                    if (advance) replay.RecordUpdate(new { logical = row });
+                    bool selected = replay.ShouldCaptureImage(capture);
+                    FailIf(selected != expected[row], $"Capture window incorrectly selected plan row {row}.");
+                    if (selected) replay.WriteImage(image, new { logical = row });
+                }
+                FailIf(replay.TryReadRow(out _, out _), "Capture window must not invent a row.");
+            }
+            var updates = File.ReadAllLines(Path.Combine(directory.FullName, "clone-updates.jsonl"));
+            var frames = File.ReadAllLines(Path.Combine(directory.FullName, "clone.jsonl"));
+            FailIf(updates.Length != 2 || frames.Length != 2, "All logical updates and only selected images must be recorded.");
+            for (int index = 0; index < 2; index++)
+            {
+                using var frame = JsonDocument.Parse(frames[index]);
+                var row = frame.RootElement;
+                FailIf(row.GetProperty("frame").GetInt32() != index || row.GetProperty("update_count").GetInt32() != 2 ||
+                    row.GetProperty("advanced").GetBoolean() != (index == 0),
+                    "Capture window must retain the global update index and exact display continuation.");
+            }
+        }
+        finally { directory.Delete(recursive: true); }
+    }
+
     private void VerifyTasUpdateRejection()
     {
         // Deliberately contradict the native schedule with a new update row
