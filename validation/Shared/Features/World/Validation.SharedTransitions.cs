@@ -147,9 +147,47 @@ public sealed partial class ValidationRoot
                         bounds != (left, right),
                         $"{game} reveal: camera {origin}/{camera}, columns {overlay.LoadedColumns}/{native.RevealColumnCount}, bounds {bounds}/({left},{right}).");
                 });
+                // Stage a native initialized enemy at the last column. A fixed
+                // Butterfly consumes RNG on every live visit, so this detects
+                // any premature release of the enemy category during func_4000.
+                var entities = session.Entities;
+                entities.Clear();
+                rooms.RuntimeState.SetField("wRoomStateModifier", 0);
+                const byte x = 80, y = 64;
+                var seed = entities.Random.CaptureState();
+                var enemyRom = SharedNativeEnemyReference(rooms, root._scene.Player, EnemyId.Butterfly);
+                enemyRom[0xff94] = seed.Rng1;
+                enemyRom[0xff95] = seed.Rng2;
+                enemyRom[0xcc32] = 0;
+                enemyRom[0xcd00] = 2;
+                enemyRom.ParseObjectStream([0xf7, 0, EnemyId.Butterfly, 0, y, x, 0xff]);
+                var butterfly = new ButterflyCharacter(EnemyDefinitionDatabase.For(rooms.AssetRoot).Get(EnemyId.Butterfly, 0),
+                    rooms.CurrentRoom, new Vector2(x, y), entities.Random);
+                entities.AddEntity(new ButterflyRoomEntity(butterfly, entities, 0));
+                butterfly.InitializeState(rooms.RuntimeState);
+                enemyRom.AdvanceEnemies(entities.FrameCounter);
+                var initialized = entities.Random.CaptureState();
+                FailIf(initialized.Rng1 != enemyRom[0xff94] || initialized.Rng2 != enemyRom[0xff95] ||
+                    butterfly.InitializationPending || enemyRom[0xd084] != 1,
+                    $"{game} staged butterfly initialization differs from ROM.");
+                // The native category samples scroll mode $02 before the
+                // terminal reveal visit sets mode $01. It must not move yet.
+                enemyRom.AdvanceEnemies(entities.FrameCounter + 1);
                 native.AdvanceRoomReveal();
                 app.StepLogicalUpdates(1, Vector2.Zero, batched: batched);
                 FailIf(!native.RevealFinished || overlay.Active, $"{game} reveal release differs from ROM.");
+                void CompareEnemy(string visit)
+                {
+                    var random = entities.Random.CaptureState();
+                    FailIf(random.Rng1 != enemyRom[0xff94] || random.Rng2 != enemyRom[0xff95] ||
+                        butterfly.Position != new Vector2(enemyRom.Word(0xd08c) / 256f, enemyRom.Word(0xd08a) / 256f),
+                        $"{game} {visit}: butterfly position/RNG differs from ROM.");
+                }
+                CompareEnemy("terminal reveal");
+                enemyRom[0xcd00] = native[0xcd00];
+                enemyRom.AdvanceEnemies(entities.FrameCounter + 1);
+                app.StepLogicalUpdates(1, Vector2.Zero, batched: batched);
+                CompareEnemy("first normal visit");
             });
     }
 

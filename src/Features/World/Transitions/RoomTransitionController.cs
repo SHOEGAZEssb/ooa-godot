@@ -98,7 +98,6 @@ public class RoomTransitionController : IDisposable
 	private bool _roomLoadColumnReveal;
 	private bool _roomLoadPaletteStarted;
 	private bool _checkpointRoomLoad;
-	internal bool CheckpointRoomRevealActive => _checkpointRoomLoad && _warpPhase == WarpPhase.RoomLoadColumnReveal;
 	private Vector2 _warpWalkStart;
 	private Vector2 _warpWalkEnd;
 	private protected bool _destinationWalk;

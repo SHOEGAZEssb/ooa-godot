@@ -46,7 +46,8 @@ internal sealed class GameplayObjectDispatcher(
         if (instrumentLock != 0) memory.SetField("wInstrumentsDisabledCounter", (byte)(instrumentLock - 1));
         phases.AfterLinkUpdate();
         entities.ClearSignalsAfterPlayer();
-        if (phases.AdvanceWarpEffects && !transitions.CheckpointRoomRevealActive) transitions.UpdateWarpAndEffects(delta);
+        // screenTransitionState1 runs at the object tail, after enemy/part/interaction passes.
+        if (phases.AdvanceWarpEffects && !transitions.RoomLoadColumnRevealActive) transitions.UpdateWarpAndEffects(delta);
         if (transitions.TransitionObjectPassSuspended)
         {
             _transitionOwner = transitions;
@@ -121,7 +122,7 @@ internal sealed class GameplayObjectDispatcher(
         if (phases.CanSampleRoomExit && !transitions.IsTransitioning) transitions.SampleRoomExit(player);
         // bank1.func_4000 advances only a scroll already active on entry, before rider copies.
         if (phases.ScrollOwnedUpdate) transitions.UpdateScroll(delta);
-        if (transitions.CheckpointRoomRevealActive) transitions.UpdateWarpAndEffects(delta);
+        if (transitions.RoomLoadColumnRevealActive) transitions.UpdateWarpAndEffects(delta);
         entities.SynchronizeCompanionRiderAfterObjects(player);
         entities.UpdateHeldObjectPosition(player);
         player.PublishNativeWalkAnimation();
