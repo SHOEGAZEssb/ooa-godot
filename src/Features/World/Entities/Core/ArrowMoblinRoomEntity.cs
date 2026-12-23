@@ -4,10 +4,10 @@ namespace Oracles;
 internal sealed class ArrowMoblinRoomEntity
     : CombatEnemyRoomEntityAdapter<ArrowMoblinCharacter>, IFixedRoomEntity, ISomariaBlockCollisionRoomEntity,
       IBoomerangCollisionRoomEntity, IScreenTransitionPreloadRoomEntity, INativeEnemyCounter1RoomEntity,
-      IPostObjectMeleeCollisionRoomEntity, INativeObjectGraphicsInitialization
+      IPostObjectMeleeCollisionRoomEntity, INativeObjectGraphicsInitialization, ISeedCollisionTarget, IBurningEnemyTarget
 {
     private const byte GoldenMoblinBit = 0x02;
-    private readonly RoomEntityManager? _owner;
+    private readonly RoomEntityManager _owner;
     private readonly OracleSaveData? _goldenSave;
     private bool PreviouslyDefeated => Entity.InitializationPending && _goldenSave is { } save &&
         (save.ReadField("wKilledGoldenEnemies") & GoldenMoblinBit) != 0;
@@ -17,7 +17,7 @@ internal sealed class ArrowMoblinRoomEntity
     internal ArrowMoblinRoomEntity(
         ArrowMoblinCharacter moblin,
         EnemyCombatSourceDescriptor combatSource,
-        Action<int> soundRequested, RoomEntityManager? owner = null)
+        Action<int> soundRequested, RoomEntityManager owner)
         : base(
             moblin,
             moblin.SetTransitionDrawOffset,
@@ -32,12 +32,32 @@ internal sealed class ArrowMoblinRoomEntity
     {
         _owner = owner;
         if (moblin.Record.SubId == 2)
-            _goldenSave = owner?.SaveData ?? throw new InvalidOperationException("ENEMY $0c:$02 requires the active save.");
+            _goldenSave = owner.SaveData;
     }
 
     public bool MeleeReportsContact => true;
     public bool GraphicsOnlyOnRoomArrival => false;
     public byte? PendingGraphicsHeader => PendingStandardEnemyGraphicsHeader;
+
+    protected override int SeedStatusBurnEffect => CollisionEffect.Effect34;
+    protected override bool SeedStatusDisablesCollision(int effect) =>
+        effect is CollisionEffect.Effect34 or CollisionEffect.PegasusSeed || base.SeedStatusDisablesCollision(effect);
+
+    public SeedCollisionResponse ApplySeedCollision(Rect2 bounds, Vector2 origin, SeedRecord seed,
+        int collision, ICollection<RoomEntitySpawn> spawns) =>
+        ApplyNativeTableSeedCollision(bounds, origin, seed, collision, spawns,
+            _owner);
+
+    protected override void BeginSeedStatus(bool ember, int damage) => Entity.BeginSeedStatus(ember, damage);
+    protected override void CatchStatusGale(Vector2 origin, Func<byte> random)
+    {
+        Entity.ClearSeedStun();
+        BeginNativeGale(origin, random);
+    }
+
+    public int BurnTargetId => Entity.Record.Id;
+    public int BurnZFixed { get => Entity.ZFixed; set => Entity.ZFixed = value; }
+    public override void ReleaseBurn() => Entity.ReleaseBurn();
 
     public override bool TryTakeEnemyOutcome(out RoomEnemyOutcome outcome)
     {
@@ -46,7 +66,7 @@ internal sealed class ArrowMoblinRoomEntity
         if (PreviouslyDefeated)
         {
             // moblin_state_uninitialized jumps to enemyDelete, leaving wNumEnemies intact.
-            _owner!.RetainPlacementCount(CombatDescriptor.Source!.Value.ObjectFlags);
+            _owner.RetainPlacementCount(CombatDescriptor.Source!.Value.ObjectFlags);
             outcome = RoomEnemyOutcome.SilentDeletion(false);
         }
         else

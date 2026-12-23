@@ -297,7 +297,7 @@ internal sealed class AgesRoomEnemyFactory(RoomEntityManager owner, EnemyDatabas
                     ZIndex = ObjectDrawPriority.BehindLinkZIndex
                 };
                 hardhatBeetle.Initialize(
-                    hardhatBeetleRecord, room, position);
+                    hardhatBeetleRecord, room, position, owner.Random);
                 return new HardhatBeetleRoomEntity(
                     hardhatBeetle, combatSource, owner.OnSoundRequested, () =>
                     {

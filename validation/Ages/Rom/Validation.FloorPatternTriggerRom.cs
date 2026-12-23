@@ -90,7 +90,7 @@ public sealed partial class ValidationRoot
             // incoming parser/Link scroll coordinates are excluded. A shared
             // signal published after activation must survive outgoing deletion.
             _entities.SetTrigger(7,true); rom[0xcca0] = 0x80;
-            StepGameplayUpdates(1,Vector2.Zero,batched:batched,afterUpdate:() =>
+            Application.StepLogicalUpdates(1,Vector2.Zero,batched:batched,afterUpdate:() =>
             {
                 rom.AdvanceInteractions(_entities.FrameCounter);
                 FailIf(!trigger.Finished || rom[address] != 0 ||
@@ -98,7 +98,7 @@ public sealed partial class ValidationRoot
                     _entities.ActiveTriggers != rom[0xcca0],
                     "Outgoing enabled$02 pattern trigger must delete before replacing the incoming trigger byte.");
             });
-            StepGameplayUpdates(_transitions.ScrollTotalFrames-1,Vector2.Zero,batched:batched);
+            Application.StepLogicalUpdates(_transitions.ScrollTotalFrames-1,Vector2.Zero,batched:batched);
             FailIf(_transitions.ScrollActive,"Pattern trigger cancellation must finish the actual scroll.");
             LoadValidationRoom(4,0x79);
             FailIf(_entities.Entities<DungeonPatternTriggerRoomEntity>().Count != 1,

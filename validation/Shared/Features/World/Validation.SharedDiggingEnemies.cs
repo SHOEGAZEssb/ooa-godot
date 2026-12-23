@@ -48,7 +48,7 @@ public sealed partial class ValidationRoot
                 string context = $"{game}: dug ENEMY${id:x2}:${subId:x2}, repeat={repeat}, batch={batched}";
                 void Step(int count)
                 {
-                    app.Step(count, Vector2.Zero, batched: batched, afterUpdate: () =>
+                    app.StepLogicalUpdates(count, Vector2.Zero, batched: batched, afterUpdate: () =>
                     {
                         native.AdvanceEnemies(entities.FrameCounter); native.AdvanceParts(); updates++;
                         var rng = entities.Random.CaptureState();

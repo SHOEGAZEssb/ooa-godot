@@ -153,7 +153,7 @@ public sealed partial class ValidationRoot
     private void ValidateSkullDungeonFallingRopes()
     {
         void Step(int count = 1) =>
-            StepGameplayUpdates(count, Vector2.Zero, [], [], batched: true);
+            Application.StepLogicalUpdates(count, Vector2.Zero, [], [], batched: true);
 
         _saveData.SetRoomFlag(4, 0x73, 0xff, false);
         LoadValidationRoom(4, 0x73);

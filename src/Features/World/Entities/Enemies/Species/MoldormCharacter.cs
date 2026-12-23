@@ -160,7 +160,7 @@ internal partial class MoldormCharacter : EnemyCharacter
     {
         if (State != 0)
             return ScreenTransitionPresentation.Visible;
-        _random.Next(); // enemyStandardUpdate var3d; main state8 waits for the next ENEMY update.
+        ConsumeNativeStandardInit(_random);
         State = 8;
         RestartAnimation(0);
         Visible = true;

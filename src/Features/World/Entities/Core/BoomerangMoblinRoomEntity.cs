@@ -32,19 +32,8 @@ internal sealed class BoomerangMoblinRoomEntity
     }
 
     public SeedCollisionResponse ApplySeedCollision(Rect2 bounds, Vector2 origin, SeedRecord seed,
-        int collision, ICollection<RoomEntitySpawn> spawns)
-    {
-        if (GaleCaught || Entity.NativeHitPending || WeaponCollisionEffect(collision, bounds) is not int effect)
-            return default;
-        if (effect == CollisionEffect.Effect1c) return new(true, SeedHitResult.ActivateRandomSeed, false);
-        if (effect is CollisionEffect.SwordLowKnockback or CollisionEffect.Sword or CollisionEffect.SwordHighKnockback)
-        {
-            ApplyMeleeItemCollision(collision, bounds, origin, -unchecked((sbyte)seed.Damage), spawns);
-            return new(true, SeedHitResult.Activate, false);
-        }
-        return ApplyStatusSeedCollision(effect, collision, bounds, origin, seed, spawns,
-            () => _owner.PartSlotAvailable, () => _owner.Random.Next().Value);
-    }
+        int collision, ICollection<RoomEntitySpawn> spawns) =>
+        ApplyNativeTableSeedCollision(bounds, origin, seed, collision, spawns, _owner);
 
     protected override void BeginSeedStatus(bool ember, int damage) => Entity.BeginSeedStatus(ember, damage);
     protected override void CatchStatusGale(Vector2 origin, Func<byte> random)

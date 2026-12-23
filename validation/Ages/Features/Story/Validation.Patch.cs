@@ -17,10 +17,11 @@ public sealed partial class ValidationRoot
         Action? afterUpdate = null;
         void Step(int count = 1)
         {
-            Application.Capture(held is null ? [] : [held], edge is null ? [] : [edge], held == "move_up" ? Vector2.Up : Vector2.Zero);
+            string[] heldKeys = held is null ? [] : [held];
+            string[] pressedKeys = edge is null ? [] : [edge];
             edge = null;
-            if (individualUpdates) for (int i = 0; i < count; i++) Application.Advance(1 / 60.0, afterUpdate);
-            else Application.Advance(count / 60.0, afterUpdate);
+            Application.StepLogicalUpdates(count, held == "move_up" ? Vector2.Up : Vector2.Zero,
+                heldKeys, pressedKeys, batched: !individualUpdates, afterUpdate: afterUpdate);
         }
         void PressA() { held = edge = "attack"; Step(); held = null; }
         void Close()
@@ -109,7 +110,7 @@ public sealed partial class ValidationRoot
         Until(() => patch.State == 2, 30, "game start");
         FailIf(_inventory.TuniNutState != 1 || _currentRoom.GetMetatile(new Vector2(0x98, 0x48)) != 0xa0,
             "Patch game start did not put Tuni Nut in state $01 and replace stair tile $49.");
-        Until(() => _entities.Entities<HardhatBeetleCharacter>().Count() == 4, 65, "four beetle spawns");
+        Until(() => _entities.Entities<HardhatBeetleCharacter>() is { Count: 4 } beetles && beetles.All(b => b.Initialized), 65, "four initialized beetles");
         var brokenNut = _entities.Entities<NpcCharacter>().Single(n => n.Record.Id == 0x94 && n.Record.SubId == 4);
         FailIf(brokenNut.ZIndex != ObjectDrawPriority.FixedLowPriorityZIndex || brokenNut.ZIndex >= Actor().ZIndex,
             "Patch's broken nut $94:$04 lost visible83 priority and draws over Patch.");

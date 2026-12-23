@@ -96,7 +96,6 @@ public sealed partial class ValidationRoot
 
     private void ValidateEnemyCornerCharges()
     {
-        const double update = 1.0 / 60.0;
         // actual room geometry with the source's right-facing probes:
         // center twice, (x+$06,y-$01), (x+$06,y+$05).
         int RightWalls(Vector2 position)
@@ -132,7 +131,7 @@ public sealed partial class ValidationRoot
             enemy.Position = corner - new Vector2(distance, 0) + new Vector2(0.25f, 0.5f);
             _player.WarpTo(enemy.Position + new Vector2(20, 0), recordSafe: false);
             Vector2 start = enemy.Position;
-            base._Process(2 * update);
+            Application.StepLogicalUpdates(2, Vector2.Zero, batched: batched);
             bool Charging() => beetle
                 ? ((SpikedBeetleCharacter)enemy).State == SpikedBeetleState.Charging
                 : ((RopeCharacter)enemy).State == RopeState.Charging;
@@ -158,7 +157,7 @@ public sealed partial class ValidationRoot
                 var expectedRandom = new OracleRandom();
                 expectedRandom.RestoreState(_random.CaptureState());
                 OracleRandomResult directionRoll = expectedRandom.Next();
-                base._Process(update);
+                Application.StepLogicalUpdates(1, Vector2.Zero);
                 FailIf(enemy.Position != expectedPosition || Charging() != charging,
                     $"ENEMY_${(beetle ? 0x14 : 0x10):x2} corner charge update {frames}: " +
                     $"walls=${walls:x2}, speed=${speed:x2}, expected {expectedPosition}, got {enemy.Position}.");
@@ -178,15 +177,15 @@ public sealed partial class ValidationRoot
                 "The corner slide did not install the source 30-update rest / $40-update cooldown.");
             // the batched host call crosses charge movement, the blocked
             // update, and the first eight recovery ticks together.
-            if (batched) base._Process((frames + 8) * update);
-            else for (int i = 0; i < 8; i++) base._Process(update);
+            if (batched) Application.StepLogicalUpdates(frames + 8, Vector2.Zero, batched: true);
+            else for (int i = 0; i < 8; i++) Application.StepLogicalUpdates(1, Vector2.Zero);
             FailIf(Remaining() != (beetle ? 22 : 0x38),
                 "Corner rest/cooldown did not advance on the following eight gameplay updates.");
             string snapshot = $"{frames}:{enemy.Position}:{Remaining()}:{enemy.AnimationFrame}:" +
                 $"{_random.CaptureState()}:{_inventory.HealthQuarters}";
             int recovery = beetle ? 22 : 0x38;
-            if (batched) base._Process(recovery * update);
-            else for (int i = 0; i < recovery; i++) base._Process(update);
+            if (batched) Application.StepLogicalUpdates(recovery, Vector2.Zero, batched: true);
+            else for (int i = 0; i < recovery; i++) Application.StepLogicalUpdates(1, Vector2.Zero);
             FailIf(beetle
                 ? ((SpikedBeetleCharacter)enemy).State != SpikedBeetleState.Wandering ||
                     ((SpikedBeetleCharacter)enemy).Speed != 10
@@ -195,7 +194,7 @@ public sealed partial class ValidationRoot
             // repeat the charge after recovery with the same real corner.
             enemy.Position = start;
             _player.WarpTo(start + new Vector2(20, 0), recordSafe: false);
-            base._Process(update);
+            Application.StepLogicalUpdates(1, Vector2.Zero);
             FailIf(!Charging() || enemy.Position != start,
                 "The enemy could not acquire another charge after corner recovery.");
             return snapshot + $":{_random.CaptureState()}:{enemy.AnimationFrame}";

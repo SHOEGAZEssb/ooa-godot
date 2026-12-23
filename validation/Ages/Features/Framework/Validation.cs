@@ -1573,8 +1573,10 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSharedZolArrivalGraphics, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedBoomerangMoblinScrollRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedBoomerangMoblinEmberRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedArrowMoblinEmberRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedBoomerangMoblinSwordRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedRopeSwordRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedHardhatInitializationRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedKeeseFlightRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedGelDispatchRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateMooshCliffFidelity);

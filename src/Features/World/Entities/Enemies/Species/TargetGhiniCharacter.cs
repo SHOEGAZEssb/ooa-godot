@@ -42,7 +42,7 @@ internal sealed partial class TargetGhiniCharacter : EnemyCharacter
     internal void PrepareForScreenTransition()
     {
         if (State != 0) return;
-        _random.Next(); // enemyStandardUpdate initializes var3d before state0.
+        ConsumeNativeStandardInit(_random);
         State = 8; Speed = _data.InitialSpeed; ZFixed = _data.InitialZ;
         Visible = true; ZIndex = ObjectDrawPriority.InFrontOfLinkZIndex;
     }

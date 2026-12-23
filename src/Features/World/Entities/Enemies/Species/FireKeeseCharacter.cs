@@ -74,7 +74,7 @@ internal partial class FireKeeseCharacter : EnemyCharacter, ITerrainShadowSource
         switch (State)
         {
             case 0:
-                _random.Next(); // enemyStandardUpdate's var3d initialization.
+                ConsumeNativeStandardInit(_random);
                 var roll = _random.Next();
                 Angle = roll.High & _behavior.AngleMask;
                 _rotation = (roll.Low & 1) == 0 ? -1 : 1;

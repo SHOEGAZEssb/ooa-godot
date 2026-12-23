@@ -222,15 +222,21 @@ public sealed partial class ValidationRoot
             MoveTo(216, 88);
             Cross(Vector2.Right, 4, 0x30);
             Fight<EnemyCharacter>();
-            RecoverWithHeartRing(new(152, 88), new(168, 88));
+            RecoverWithHeartRing(new(136, 88), new(152, 88));
             MoveTo(152, 88);
             app.StepLogicalUpdates(85, Vector2.Right);
             MoveTo(216, 40);
             Cross(Vector2.Right, 4, 0x31);
-            // clear the flying enemies before approaching the chest.
-            Fight<KeeseCharacter>();
+            // the chest is already present; avoid optional combat along the moving trap paths.
             MoveThroughTrapRoom(72, 88);
             Chest(0x44);
+            // the chest alcove has a collision-safe walking lane. Recover
+            // with the equipped ring before the next exposed trap passage.
+            for (int lap = 0; lap < 70 && session.Inventory.HealthQuarters < session.Inventory.MaxHealthQuarters; lap++)
+            {
+                MoveThroughTrapRoom(72, 88);
+                MoveThroughTrapRoom(72, 104);
+            }
             FailIf(session.Inventory.GetDungeonSmallKeys(2) != 1, "The trap-room chest must supply the second key.");
         }
 
@@ -239,6 +245,9 @@ public sealed partial class ValidationRoot
             // Take the wider passage south of the chest instead of backtracking
             // through the upper lane alongside the wall-following blade traps.
             MoveThroughTrapRoom(72, 104);
+            MoveThroughTrapRoom(120, 104);
+            MoveThroughTrapRoom(120, 120);
+            MoveThroughTrapRoom(200, 120);
             MoveThroughTrapRoom(200, 152);
             Cross(Vector2.Down, 4, 0x37);
             RecoverWithHeartRing(new(168, 24), new(184, 24));
@@ -329,6 +338,10 @@ public sealed partial class ValidationRoot
             MoveTo(136, 72);
             MoveTo(104, 72);
             MoveTo(104, 120);
+            // the roller now opens the path to the southern enemies. Clear them
+            // and recover on the crossing before attempting the chest.
+            Fight<EnemyCharacter>();
+            RecoverWithHeartRing(new(104, 120), new(152, 120));
             MoveTo(152, 120);
             MoveTo(184, 136);
             Chest(0x7b);
@@ -830,6 +843,19 @@ public sealed partial class ValidationRoot
             {
                 FailIf(session.Link.IsDying, $"Link died while navigating traps toward {goal}: {Location}.");
                 if (Link.DistanceTo(goal) <= 2) return;
+                var traps = session.Entities.Entities<GiantBladeTrapCharacter>()
+                    .Where(actor => actor.CollisionEnabled).Select(actor => actor.Position).ToArray();
+                var keese = session.Entities.Entities<KeeseCharacter>()
+                    .Where(actor => actor.CollisionEnabled && !actor.IsDead && InReach(actor.Position - Link))
+                    .OrderBy(actor => actor.Position.DistanceSquaredTo(Link)).FirstOrDefault();
+                // do not chase bats onto the trap routes. Attack only a bat
+                // already in reach while the moving traps are safely distant.
+                if (keese is not null && traps.All(trap => trap.DistanceSquaredTo(Link) > clearance * clearance))
+                {
+                    app.StepLogicalUpdates(1, Cardinal(keese.Position - Link));
+                    app.StepLogicalUpdates(1, Vector2.Zero, ["attack"], ["attack"]);
+                    continue;
+                }
                 var waypoint = NextWaypoint(point => point == goal, avoidEnemies: true, allowNoPath: true,
                     avoidUnsafeFallback: true, enemyClearance: clearance);
                 if (waypoint != NoWaypoint)
@@ -838,10 +864,10 @@ public sealed partial class ValidationRoot
                     continue;
                 }
 
-                var traps = session.Entities.Entities<GiantBladeTrapCharacter>()
-                    .Where(actor => actor.CollisionEnabled).Select(actor => actor.Position).ToArray();
-                float Distance(Vector2 point) => traps.Length == 0 ? float.PositiveInfinity :
-                    traps.Min(trap => trap.DistanceSquaredTo(point));
+                var threats = session.Entities.Entities<EnemyCharacter>()
+                    .Where(actor => actor.CollisionEnabled && !actor.IsDead).Select(actor => actor.Position).ToArray();
+                float Distance(Vector2 point) => threats.Length == 0 ? float.PositiveInfinity :
+                    threats.Min(actor => actor.DistanceSquaredTo(point));
                 float here = Distance(Link);
                 var escape = Directions.Select(direction => (Direction: direction, Point: Link + (Vector2)direction * 8))
                     .Where(candidate => !session.Collision.Collides(candidate.Point) &&

@@ -80,7 +80,7 @@ internal partial class CheepCheepCharacter : EnemyCharacter
     internal void PrepareForScreenTransition()
     {
         if (State != 0) return;
-        _random.Next(); // enemyStandardUpdate seeds var3d before enemyCode2c.
+        ConsumeNativeStandardInit(_random);
         State = 8;
         Visible = true;
         QueueRedraw();

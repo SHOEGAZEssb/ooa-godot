@@ -632,7 +632,7 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
         if (handler.Handler==EnemyHandlerKind.HardhatBeetle && source.Id==EnemyId.HardhatBeetle)
         {
             var beetle=new HardhatBeetleCharacter {Name=$"HardhatBeetle_{source.Order}_{instance}",ZIndex=ObjectDrawPriority.BehindLinkZIndex};
-            beetle.Initialize(EnemyDefinitionDatabase.For(AssetRoot).Get(source.Id,source.SubId),room,position);
+            beetle.Initialize(EnemyDefinitionDatabase.For(AssetRoot).Get(source.Id,source.SubId),room,position,owner.Random);
             return new HardhatBeetleRoomEntity(beetle,handler.CombatSource(source,killableEnemyIndex),owner.OnSoundRequested);
         }
         if (handler.Handler == EnemyHandlerKind.FireballShooter)

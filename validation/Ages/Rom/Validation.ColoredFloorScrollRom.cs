@@ -37,6 +37,11 @@ public sealed partial class ValidationRoot
             if (kind >= 2) { rom[address+0xb] = 0x58; rom[address+0xd] = 0x78; if (kind == 3) rom[address+3] = 0x9e; }
             if (initialized && kind != 1) StepSomariaMotionRom(rom,1,batched);
             _transitions.BeginValidationScroll(_player,selected.Direction,selected.Target);
+            // this isolated retained-interaction fixture models incoming occupancy,
+            // not hostile dispatch. Native enemy slots are empty; keep the same
+            // scope on the runtime side before the first destination update.
+            foreach (var incoming in _entities.EnemySlots.OccupiedSlots().ToArray())
+                _entities.RetireEntity(incoming.Entity);
             var seed = _random.CaptureState(); int nativeCalls = rom.RandomCalls;
             rom[0xff94] = seed.Rng1; rom[0xff95] = seed.Rng2;
             rom.SetOutgoingInteractions(); rom.ClearRoomVariables(true);
@@ -59,7 +64,7 @@ public sealed partial class ValidationRoot
             var sounds = _sound.AttachPlayRequestAudit(); int cueStart = rom.Sounds.Count;
             int firstTile = _currentRoom.Layout[0x43], firstUnderlying = _currentRoom.GetUnderlyingStorageMetatile(0x43);
             int count = 0;
-            void Step(int updates = 1) => StepGameplayUpdates(updates,Vector2.Zero,batched:batched,afterUpdate:() =>
+            void Step(int updates = 1) => Application.StepLogicalUpdates(updates,Vector2.Zero,batched:batched,afterUpdate:() =>
             {
                 rom.AdvanceInteractions(_entities.FrameCounter); count++;
                 if (!_transitions.ScrollActive) { rom.ClearOutgoingInteractions(); rom[0xcd00] = 1; }

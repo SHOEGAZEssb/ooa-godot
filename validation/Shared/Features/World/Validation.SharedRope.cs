@@ -47,7 +47,7 @@ public sealed partial class ValidationRoot
                 int updates = 0;
                 void Step(int count)
                 {
-                    app.Step(count,Vector2.Zero,batched:batched,afterUpdate:() =>
+                    app.StepLogicalUpdates(count,Vector2.Zero,batched:batched,afterUpdate:() =>
                     {
                         native.AdvanceEnemies(entities.FrameCounter); updates++;
                         int state = rope.InitializationPending ? 0 : rope.State switch

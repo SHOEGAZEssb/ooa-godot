@@ -3,8 +3,10 @@ namespace Oracles;
 
 internal sealed class HardhatBeetleRoomEntity
     : CombatEnemyRoomEntityAdapter<HardhatBeetleCharacter>,
-        IFixedRoomEntity
+        IFixedRoomEntity, IScreenTransitionPreloadRoomEntity, INativeObjectGraphicsInitialization
 {
+    public bool GraphicsOnlyOnRoomArrival => false;
+    public byte? PendingGraphicsHeader => PendingStandardEnemyGraphicsHeader;
     public HardhatBeetleRoomEntity(
         HardhatBeetleCharacter beetle,
         EnemyCombatSourceDescriptor combatSource,
@@ -52,6 +54,12 @@ internal sealed class HardhatBeetleRoomEntity
         RoomEntityFrame frame,
         ICollection<RoomEntitySpawn> spawns) =>
         Entity.UpdateFrame(frame.Player.Position);
+
+    public ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)
+    {
+        Entity.PrepareForScreenTransition();
+        return ScreenTransitionPresentation.Visible;
+    }
 
     public override SeedHitResult ApplySeedHit(
         Rect2 hitbox,

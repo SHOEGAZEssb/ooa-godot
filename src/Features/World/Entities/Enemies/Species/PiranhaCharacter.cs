@@ -49,7 +49,7 @@ internal sealed partial class PiranhaCharacter : EnemyCharacter, ITerrainShadowS
     internal void InitializeState()
     {
         if (!InitializationPending) return;
-        _random.Next(); // enemyStandardUpdate seeds var3d before fish_setRandomCounter1.
+        ConsumeNativeStandardInit(_random);
         Angle = ObjectAngle.Right;
         Visible = true;
         StartSwimming();

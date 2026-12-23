@@ -324,7 +324,7 @@ public sealed partial class ValidationRoot
             int expired = 0;
             for (int tick = 1; tick <= 1700; tick++)
             {
-                app.Step(1, Vector2.Zero);
+                app.StepLogicalUpdates(1, Vector2.Zero);
                 native.AdvanceInteractions(session.Entities.FrameCounter);
                 FailIf(session.Room.Layout[0x57] != native.ReadNativeByte(0xcf57),
                     $"D2 disappearing small key chest differs on update {tick}: tile {session.Room.Layout[0x57]:x2}, retail {native.ReadNativeByte(0xcf57):x2}.");
@@ -335,10 +335,10 @@ public sealed partial class ValidationRoot
             session.DebugTravel(4, 0x2d);
             session.Link.WarpTo(new(120, 104));
             session.Link.Face(Vector2I.Up);
-            app.Step(16, Vector2.Up);
-            app.Step(2, Vector2.Zero);
-            app.Step(1, Vector2.Zero, held: ["attack"], pressed: ["attack"]);
-            app.Step(45, Vector2.Zero);
+            app.StepLogicalUpdates(16, Vector2.Up);
+            app.StepLogicalUpdates(2, Vector2.Zero);
+            app.StepLogicalUpdates(1, Vector2.Zero, held: ["attack"], pressed: ["attack"]);
+            app.StepLogicalUpdates(45, Vector2.Zero);
             FailIf(!session.Save.HasRoomFlag(4, 0x2d, 0x20) || session.Inventory.GetDungeonSmallKeys(2) != 1,
                 $"After a timeout the chest must grant one D2 key. Link {session.Link.Position}, tile {session.Room.Layout[0x57]:x2}, flag {session.Save.GetRoomFlags(4, 0x2d):x2}, keys {session.Inventory.GetDungeonSmallKeys(2)}.");
         }
@@ -371,7 +371,7 @@ public sealed partial class ValidationRoot
                 native.SetNativeByte(s.Memory.FieldAddress("wScrollMode"), 1);
                 native.ParseObjectAddress(streams.Root(group, source));
                 native.AdvanceInteractions(s.FrameCounter);
-                app.Step(1, Vector2.Zero);
+                app.StepLogicalUpdates(1, Vector2.Zero);
                 FailIf(native[first + 1] != InteractionId.BusinessScrub || native[first + 2] != 9 || native[second] != 0 ||
                     native[third + 1] != InteractionId.BusinessScrub || native[third + 2] != 0x80 ||
                     s.Entities.InteractionSlots.At(2) is not BusinessScrubRoomEntity || s.Entities.InteractionSlots.Resolve(3) != null ||
@@ -399,7 +399,7 @@ public sealed partial class ValidationRoot
             }
             Compare();
             int scrollUpdates = s.Transitions.ScrollTotalFrames;
-            app.Step(scrollUpdates + 1, Vector2.Zero, batched: batched, afterUpdate: () =>
+            app.StepLogicalUpdates(scrollUpdates + 1, Vector2.Zero, batched: batched, afterUpdate: () =>
             {
                 tick++;
                 if (tick > scrollUpdates)

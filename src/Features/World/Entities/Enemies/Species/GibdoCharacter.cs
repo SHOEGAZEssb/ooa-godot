@@ -46,7 +46,7 @@ internal partial class GibdoCharacter : EnemyCharacter, ISwitchHookEnemy, ITerra
             if (CheckHazards()) return false;
             if (State == 0)
             {
-                _random.Next(); // enemyStandardUpdate's common var3d write.
+                ConsumeNativeStandardInit(_random);
                 State = 8;
                 return false;
             }

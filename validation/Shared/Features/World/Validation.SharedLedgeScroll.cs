@@ -65,18 +65,18 @@ public sealed partial class ValidationRoot
                 {
                     if (sword)
                     {
-                        app.Step(1,Vector2.Zero,held:["attack"],pressed:["attack"],batched:batched,
+                        app.StepLogicalUpdates(1,Vector2.Zero,held:["attack"],pressed:["attack"],batched:batched,
                             afterUpdate:() => { native.UpdateLinkItems(entities.FrameCounter,1); Compare("sword initialization"); });
-                        app.Step(20,Vector2.Zero,held:["attack"],batched:batched,
+                        app.StepLogicalUpdates(20,Vector2.Zero,held:["attack"],batched:batched,
                             afterUpdate:() => { native.UpdateLinkItems(entities.FrameCounter,1); Compare("sword hold"); });
                     }
                     for (int approach = 0; approach < 64 && player.LedgeJumpPhase == LedgeJumpState.None; approach++)
-                        app.Step(1,Vector2.Down,held:sword ? ["attack"] : [],batched:batched,afterUpdate:() =>
+                        app.StepLogicalUpdates(1,Vector2.Down,held:sword ? ["attack"] : [],batched:batched,afterUpdate:() =>
                         { native.UpdateLinkItems(entities.FrameCounter,sword ? 0x81 : 0x80); Compare("approach/takeoff"); });
                     FailIf(player.LedgeJumpPhase != LedgeJumpState.AirborneBeforeScroll || native[0xd004] != 0x12,
                         $"{game}: boundary-crossing scan must select native state12 substate $02.");
                     for (int fall = 0; fall < 80 && !transitions.ScrollActive; fall++)
-                        app.Step(1,Vector2.Zero,batched:batched,afterUpdate:() =>
+                        app.StepLogicalUpdates(1,Vector2.Zero,batched:batched,afterUpdate:() =>
                         { native.UpdateLinkItems(entities.FrameCounter,0); Compare("source fall"); });
                     FailIf(!transitions.ScrollActive || rooms.CurrentRoom.Id != destination || native[0xcd02] != 0x82 ||
                         player.LedgeJumpPhase != LedgeJumpState.WaitingForScroll,
@@ -91,7 +91,7 @@ public sealed partial class ValidationRoot
                     int scrollUpdates = 0;
                     while (transitions.ScrollActive && scrollUpdates < 80)
                     {
-                        app.Step(1,Vector2.Zero,batched:batched);
+                        app.StepLogicalUpdates(1,Vector2.Zero,batched:batched);
                         scrollUpdates++;
                         FailIf(incoming != 0 || transitions.ScrollActive &&
                             (player.LedgeJumpPhase != LedgeJumpState.WaitingForScroll || player.LedgeSpeedZ != speedZ ||
@@ -106,16 +106,16 @@ public sealed partial class ValidationRoot
                     native[0xcd00] = 1;
                     native.Word(0xd00a,(9 << 8) | (native.Word(0xd00a) & 255));
                     Compare("completed scroll before destination landing scan");
-                    app.Step(1,Vector2.Zero,batched:batched,afterUpdate:() =>
+                    app.StepLogicalUpdates(1,Vector2.Zero,batched:batched,afterUpdate:() =>
                     { native.UpdateLinkItems(entities.FrameCounter,0); Compare("destination resumption"); });
                     FailIf(player.LedgeJumpPhase != LedgeJumpState.AirborneAfterScroll || native[0xd005] != 1,
                         $"{game}: the first post-scroll update must scan the landing without applying fall speed.");
                     for (int landing = 0; landing < 80 && player.LedgeJumpPhase != LedgeJumpState.None; landing++)
-                        app.Step(1,Vector2.Zero,batched:batched,afterUpdate:() =>
+                        app.StepLogicalUpdates(1,Vector2.Zero,batched:batched,afterUpdate:() =>
                         { native.UpdateLinkItems(entities.FrameCounter,0); Compare("destination fall/landing"); });
                     FailIf(player.LedgeJumpPhase != LedgeJumpState.None || native[0xd004] != 1,
                         $"{game}: the retained-speed destination fall must finish in ordinary Link state01.");
-                    app.Step(2,Vector2.Zero,batched:batched,afterUpdate:() =>
+                    app.StepLogicalUpdates(2,Vector2.Zero,batched:batched,afterUpdate:() =>
                     { native.UpdateLinkItems(entities.FrameCounter,0); Compare("normal control after landing"); });
                     FailIf(player.IsAttacking || native[0xd200] != 0,$"{game}: released held sword must clear after post-scroll normal control resumes.");
                     FailIf(incoming == 0,$"{game}: destination actors must resume after the scroll finishes.");

@@ -303,6 +303,23 @@ internal abstract class CombatEnemyRoomEntityAdapter<T>(
             SeedStatusDisablesCollision(effect));
     }
 
+    // Moblin variants use the shared weapon collision table and
+    // the same native status dispatcher; their AI retains its own stun motion.
+    protected SeedCollisionResponse ApplyNativeTableSeedCollision(Rect2 bounds, Vector2 origin, SeedRecord seed,
+        int collision, ICollection<RoomEntitySpawn> spawns, RoomEntityManager owner)
+    {
+        if (GaleCaught || Entity.NativeHitPending || WeaponCollisionEffect(collision, bounds) is not int effect)
+            return default;
+        if (effect == CollisionEffect.Effect1c) return new(true, SeedHitResult.ActivateRandomSeed, false);
+        if (effect is CollisionEffect.SwordLowKnockback or CollisionEffect.Sword or CollisionEffect.SwordHighKnockback)
+        {
+            ApplyMeleeItemCollision(collision, bounds, origin, -unchecked((sbyte)seed.Damage), spawns);
+            return new(true, SeedHitResult.Activate, false);
+        }
+        return ApplyStatusSeedCollision(effect, collision, bounds, origin, seed, spawns,
+            () => owner.PartSlotAvailable, () => owner.Random.Next().Value);
+    }
+
     protected EnemyKnockbackStrength CollisionKnockback(int collision, int effect) => effect switch
     {
         // code/collisionEffects.s:collisionEffect08/09/0a select ENEMYDMG_00/04/08.

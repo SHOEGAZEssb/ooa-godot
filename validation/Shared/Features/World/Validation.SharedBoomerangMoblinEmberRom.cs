@@ -2,7 +2,11 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
-    private void ValidateSharedBoomerangMoblinEmberRom()
+    private void ValidateSharedBoomerangMoblinEmberRom() => CheckSharedMoblinEmberRom(EnemyId.BoomerangMoblin);
+
+    private void ValidateSharedArrowMoblinEmberRom() => CheckSharedMoblinEmberRom(EnemyId.ArrowMoblin);
+
+    private void CheckSharedMoblinEmberRom(int enemy)
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
             WithGameplayCheckpoint(game, (root, batched) =>
@@ -26,11 +30,29 @@ public sealed partial class ValidationRoot
                 player.Inventory.SelectSatchelSeeds(0);
                 player.Inventory.EquipA(TreasureId.SeedSatchel);
                 player.Inventory.EquipB(TreasureId.None);
-                const int slot = 0xd080, partSlot = 0xd0c0, enemy = EnemyId.BoomerangMoblin;
-                var moblin = new BoomerangMoblinCharacter();
-                moblin.Initialize(EnemyDefinitionDatabase.For(rooms.AssetRoot).Get(enemy, 0), room, new(84, 72), world.Random);
-                var source = new EnemyHandlerRegistry(rooms.AssetRoot).ResolveHandler(enemy, 0, "boomerangMoblin.s").CombatSource(0, 0, "boomerangMoblin.s");
-                var adapter = new BoomerangMoblinRoomEntity(moblin, source, world, session.Sound.PlaySound);
+                const int slot = 0xd080, partSlot = 0xd0c0;
+                var definition = EnemyDefinitionDatabase.For(rooms.AssetRoot).Get(enemy, 0);
+                string handler = enemy == EnemyId.BoomerangMoblin ? "boomerangMoblin.s" : "moblinsAndShroudedStalfos.s";
+                var source = new EnemyHandlerRegistry(rooms.AssetRoot).ResolveHandler(enemy, 0, handler).CombatSource(0, 0, handler);
+                EnemyCharacter moblin;
+                IRoomEntity adapter;
+                Func<int> stun;
+                if (enemy == EnemyId.BoomerangMoblin)
+                {
+                    var actor = new BoomerangMoblinCharacter();
+                    actor.Initialize(definition, room, new(84, 72), world.Random);
+                    moblin = actor;
+                    adapter = new BoomerangMoblinRoomEntity(actor, source, world, session.Sound.PlaySound);
+                    stun = () => actor.StunCounter;
+                }
+                else
+                {
+                    var actor = new ArrowMoblinCharacter();
+                    actor.Initialize(definition, room, new(84, 72), world.Random);
+                    moblin = actor;
+                    adapter = new ArrowMoblinRoomEntity(actor, source, session.Sound.PlaySound, world);
+                    stun = () => actor.StunCounter;
+                }
                 world.EnemySlots.Bind(adapter, 0);
                 world.AddEntity(adapter);
                 var seed = world.Random.CaptureState();
@@ -42,7 +64,7 @@ public sealed partial class ValidationRoot
                 native[0xd008] = ObjectDirection.Right;
                 native.InitializeWalkingAnimation();
                 native[slot] = 1;
-                native[slot + 1] = enemy;
+                native[slot + 1] = (byte)enemy;
                 native.Word(slot + 0x0c, 84 * 256);
                 native.Word(slot + 0x0a, 72 * 256);
 
@@ -66,7 +88,7 @@ public sealed partial class ValidationRoot
                         $"{game} update {tick}: the enemy must retire on the native post-flame visit.");
                     if (retired) return;
                     FailIf(moblin.Health != native[slot + 0x29] ||
-                        moblin.StunCounter != native[slot + 0x2e] ||
+                        stun() != native[slot + 0x2e] ||
                         moblin.InvincibilityCounter != (sbyte)native[slot + 0x2b] ||
                         moblin.CollisionEnabled != ((native[slot + 0x24] & 0x80) != 0) ||
                         moblin.Position != new Vector2(native.Word(slot + 0x0c), native.Word(slot + 0x0a)) / 256,

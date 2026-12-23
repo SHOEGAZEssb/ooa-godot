@@ -35,11 +35,11 @@ public partial class ValidationRoot
             int available = Enumerable.Range(0xd2,14).Count(page=>rom[page*256+0x40] == 0);
             rom[0xcd00] = 8;
             SomariaPrivate<FrontendRom>(rom,"_rom").Call(0x55b7,0x12);
-            // include the preloaded Keese and tile producers' common state0
+            // include the preloaded Keese, Hardhat and tile producers' common state0
             // draws; this platform fixture excludes other hostile dispatch.
             rom[0xcc16]=0x9d; rom[0xcc17]=1; // resident Keese sheet.
             var excludedEnemies=Enumerable.Range(0xd0,16).Select(page=>page*256+0x80)
-                .Where(slot=>rom[slot]!=0 && rom[slot+1] is not (0x59 or 0x32))
+                .Where(slot=>rom[slot]!=0 && rom[slot+1] is not (0x59 or 0x32 or 0x4d))
                 .Select(slot=>(Slot:slot,Enabled:rom[slot])).ToArray();
             foreach (var enemy in excludedEnemies) rom[enemy.Slot]=0;
             frontend.Call(0x2ea5,0x0d);
@@ -74,7 +74,7 @@ public partial class ValidationRoot
                 $"Failed interaction placements must preserve full native room-parse RNG consumption: room$4:${room:x2}, free={free}, runtime={_random.CaptureState().Calls-seed.Calls}/${_random.CaptureState().Rng1:x2}/${_random.CaptureState().Rng2:x2}, native={rom.RandomCalls}/${rom[0xff94]:x2}/${rom[0xff95]:x2}.");
             _entities.FinishScreenTransition(); rom.ClearOutgoingInteractions(); rom[0xcd00] = 4;
             var sounds = _sound.AttachPlayRequestAudit();
-            StepGameplayUpdates(3,Vector2.Zero,batched:batch,afterUpdate:() => {
+            Application.StepLogicalUpdates(3,Vector2.Zero,batched:batch,afterUpdate:() => {
                 rom.UpdateGameplay(0,0,0xff,_entities.FrameCounter,() => rom[0xcc96] = rom[0xcc8d]);
                 FailIf(_entities.Entities<MovingPlatformRoomEntity>().Count != platforms.Length,
                     "Released outgoing slots must not recreate skipped original platform rows.");

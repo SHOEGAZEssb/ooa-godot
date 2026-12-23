@@ -78,7 +78,7 @@ public sealed partial class ValidationRoot
                 int keys = (held ? 2 : 0) | (angle == 0 ? 0x40 : angle == 16 ? 0x80 : 0);
                 int edge = keys&~previous; previous = keys;
                 Vector2 movement = angle == 0xff ? Vector2.Zero : OracleObjectMath.StrictCardinalVector(angle);
-                StepGameplayUpdates(count,movement,MenuRomActions(keys),MenuRomActions(edge),batch,() =>
+                Application.StepLogicalUpdates(count,movement,MenuRomActions(keys),MenuRomActions(edge),batch,() =>
                 {
                     rom.UpdateGameplay(edge,keys,angle,_entities.FrameCounter); edge = 0; update++;
                     rom.CheckTileWarps(); // same post-object scratch alias as GameRoot.

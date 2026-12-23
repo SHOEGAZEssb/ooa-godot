@@ -9,8 +9,10 @@ namespace Oracles;
 internal partial class HardhatBeetleCharacter : EnemyCharacter
 {
     internal override bool InitializationPending => !_initialized;
+    internal override bool CollisionEnabled => _initialized && base.CollisionEnabled;
     private EnemyTerrainMovement _movement = null!;
     private bool _initialized;
+    private OracleRandom _random = null!;
     private int _angle;
     private bool _hookHitPending;
 
@@ -22,10 +24,11 @@ internal partial class HardhatBeetleCharacter : EnemyCharacter
     internal void Initialize(
         ImportedEnemyDefinition record,
         OracleRoomData room,
-        Vector2 position)
+        Vector2 position, OracleRandom random)
     {
         AssetRoot = record.AssetRoot;
         Record = record;
+        _random = random;
         Dictionary<int, Color[]>? palettes = null;
         if (record.Id == AgesEnemyId.HarmlessHardhatBeetle)
         {
@@ -42,6 +45,15 @@ internal partial class HardhatBeetleCharacter : EnemyCharacter
             room,
             EnemyKnockbackMotion.Terrain,
             checksHazards: true);
+        Visible = false;
+    }
+
+    internal void PrepareForScreenTransition()
+    {
+        if (_initialized) return;
+        ConsumeNativeStandardInit(_random);
+        _initialized = true;
+        Visible = true;
     }
 
     internal void UpdateFrame(Vector2 linkPosition)
@@ -63,7 +75,7 @@ internal partial class HardhatBeetleCharacter : EnemyCharacter
             return;
         if (!_initialized)
         {
-            _initialized = true;
+            PrepareForScreenTransition();
             return;
         }
 

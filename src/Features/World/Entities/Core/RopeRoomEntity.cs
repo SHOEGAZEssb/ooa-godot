@@ -3,8 +3,10 @@ namespace Oracles;
 
 internal sealed class RopeRoomEntity
     : CombatEnemyRoomEntityAdapter<RopeCharacter>, IFixedRoomEntity,
-        IScreenTransitionPreloadRoomEntity, INativeEnemyCounter1RoomEntity, IPostObjectMeleeCollisionRoomEntity
+        IScreenTransitionPreloadRoomEntity, INativeEnemyCounter1RoomEntity, IPostObjectMeleeCollisionRoomEntity, INativeObjectGraphicsInitialization
 {
+    public bool GraphicsOnlyOnRoomArrival => false;
+    public byte? PendingGraphicsHeader => PendingStandardEnemyGraphicsHeader;
     public bool MeleeReportsContact => true;
     public int Counter1 { get => Entity.Counter; set => Entity.Counter = value; }
     public bool RetainsCounter1AfterDeletion => false;

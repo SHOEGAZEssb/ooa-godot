@@ -110,6 +110,16 @@ internal sealed record TasObjectSlots(
                 slot.fields["invincibility_counter"] = enemy.InvincibilityCounter;
                 slot.fields["knockback_angle"] = enemy.KnockbackAngle;
                 slot.fields["knockback_counter"] = enemy.KnockbackCounter;
+                if (enemy.NativeStandardRandom is byte seed) slot.fields["var3d"] = seed;
+                if (enemy is ArrowMoblinCharacter moblin)
+                {
+                    slot.fields["state"] = (int)moblin.State;
+                    slot.fields["angle"] = moblin.Angle;
+                    slot.fields["counter1"] = moblin.Counter;
+                    slot.fields["stun_counter"] = moblin.StunCounter;
+                    slot.fields["var30"] = moblin.MoveCycles;
+                    slot.fields["z_fixed"] = moblin.ZFixed;
+                }
                 if (enemy is OctorokCharacter octorok)
                 {
                     slot.fields["id"] = octorok.Record.Id;

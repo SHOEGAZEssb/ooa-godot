@@ -11,7 +11,7 @@ public partial class ValidationRoot
             _player.ApplicationUpdateOwned = true;
             LoadValidationRoom(5, 0x22);
             _player.WarpTo(new Vector2(120, 88), recordSafe: false);
-            void Step(int count) => StepGameplayUpdates(count, Vector2.Zero, batched: batch);
+            void Step(int count) => Application.StepLogicalUpdates(count, Vector2.Zero, batched: batch);
             Step(3);
             var shooters = _entities.Entities<FireballShooterRoomEntity>().ToArray();
             FailIf(shooters.Length != 4 || shooters.Any(s => s.State != 9),

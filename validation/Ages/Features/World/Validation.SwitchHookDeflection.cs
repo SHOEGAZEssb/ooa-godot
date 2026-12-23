@@ -9,7 +9,7 @@ public sealed partial class ValidationRoot
         const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
         var pending = typeof(SwitchHookItem).GetField("_objectCollisionPending", flags)!;
         void Step(int count = 1, bool press = false) =>
-            StepGameplayUpdates(count, Vector2.Zero, press ? ["attack"] : [], press ? ["attack"] : [], batched: true);
+            Application.StepLogicalUpdates(count, Vector2.Zero, press ? ["attack"] : [], press ? ["attack"] : [], batched: true);
         var random = CaptureOracleRandomForValidation();
 
         bool isolateTarget = true;

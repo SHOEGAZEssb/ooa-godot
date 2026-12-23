@@ -39,6 +39,11 @@ public sealed partial class ValidationRoot
             rom[address+0xb] = (byte)record.Y; rom[address+0xd] = (byte)record.X;
             if (initialized) StepSomariaMotionRom(rom,1,batched);
             _transitions.BeginValidationScroll(_player,exit.Direction,exit.Target);
+            // this isolated retained-interaction fixture models incoming occupancy,
+            // not hostile dispatch. Native enemy slots are empty; keep the same
+            // scope on the runtime side before the first destination update.
+            foreach (var incoming in _entities.EnemySlots.OccupiedSlots().ToArray())
+                _entities.RetireEntity(incoming.Entity);
             rom.SetOutgoingInteractions(); rom.ClearRoomVariables(true); rom[0xcc30] = (byte)exit.Target; rom[0xcd00] = 8;
             // incoming parsing/occupancy and Link scroll coordinates are
             // declared inputs; execute the retained native physical handlers.
@@ -63,7 +68,7 @@ public sealed partial class ValidationRoot
                 for (int bit = 0; bit < 8; bit++) _entities.SetTrigger(bit,true);
                 rom[0xcca0] = 0xff; rom.CopyRoom(_currentRoom);
             }
-            void Step(int count = 1) => StepGameplayUpdates(count,Vector2.Zero,batched:batched,afterUpdate:() =>
+            void Step(int count = 1) => Application.StepLogicalUpdates(count,Vector2.Zero,batched:batched,afterUpdate:() =>
             {
                 rom.AdvanceInteractions(_entities.FrameCounter); update++;
                 if (!_transitions.ScrollActive) { rom.ClearOutgoingInteractions(); rom[0xcd00] = 1; }

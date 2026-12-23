@@ -8,6 +8,16 @@ public abstract partial class EnemyCharacter : TransitionOffsetNode2D
     // palette fades. Read the species' live state; visibility is independent.
     // Species initialized at construction explicitly return false.
     internal abstract bool InitializationPending { get; }
+    internal byte? NativeStandardRandom { get; private set; }
+
+    // bank0.enemyStandardUpdate loads graphics/properties then publishes
+    // Enemy.var3d from one RNG draw before dispatching species state zero.
+    private protected OracleRandomResult ConsumeNativeStandardInit(OracleRandom random)
+    {
+        var result = random.Next();
+        NativeStandardRandom = result.Value;
+        return result;
+    }
 
     private Func<RoomEntitySpawn, bool>? _nativePartFactory;
     private Func<RoomEntitySpawn, bool>? _nativeEnemyFactory;
@@ -116,6 +126,7 @@ public abstract partial class EnemyCharacter : TransitionOffsetNode2D
     {
         AssetRoot = configuration.AssetRoot;
         Position = position;
+        NativeStandardRandom = null;
         Health = configuration.Health;
         IsDead = false;
         SwallowPending = false;

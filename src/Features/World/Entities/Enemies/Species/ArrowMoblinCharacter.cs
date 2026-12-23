@@ -23,12 +23,27 @@ internal partial class ArrowMoblinCharacter : EnemyCharacter, ISwitchHookEnemy, 
     private int _zFixed;
     private int _speedZ;
     private int _stunCounter;
+    private bool _burnCollisionDisabled;
     internal int StunCounter => _stunCounter;
     internal override void ApplyBoomerangStun(int updates) => _stunCounter = updates;
-    internal int ZFixed => _zFixed;
+    internal int ZFixed { get => _zFixed; set => _zFixed = value; }
     internal int SwitchHookSubstate { get; private set; }
-    internal override bool CollisionEnabled => base.CollisionEnabled && _state != ArrowMoblinState.SwitchHook;
+    internal override bool CollisionEnabled => !_burnCollisionDisabled && base.CollisionEnabled && _state != ArrowMoblinState.SwitchHook;
     protected override Vector2 AnimationDrawOffset => base.AnimationDrawOffset + Vector2.Down * (_zFixed >> 8);
+
+    internal void BeginSeedStatus(bool ember, int damage)
+    {
+        if (ember) _burnCollisionDisabled = true;
+        _stunCounter = ApplySeedDamageStatus(ember, ember ? Health : damage);
+    }
+
+    internal void ClearSeedStun() => _stunCounter = 0;
+
+    internal void ReleaseBurn()
+    {
+        InvincibilityCounter = 0;
+        _stunCounter = 1;
+    }
 
     internal ImportedEnemyDefinition Record { get; private set; }
     internal ArrowMoblinState State => _state;
@@ -93,6 +108,13 @@ internal partial class ArrowMoblinCharacter : EnemyCharacter, ISwitchHookEnemy, 
                 ref _stunCounter, ref _zFixed, ref _speedZ);
         if (BeginFrame())
             return -1;
+        if (_burnCollisionDisabled && Health == 0)
+        {
+            // effect34 kills after the flame PART restores its saved health.
+            KillFromParent();
+            BeginFrame(advanceInvincibility: false);
+            return -1;
+        }
         if (CheckHazards())
             return -1;
 
