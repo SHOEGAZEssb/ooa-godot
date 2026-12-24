@@ -36,9 +36,9 @@ internal sealed partial class SlateSlotRoomEntity(DungeonObjectRecord record,
                 RoomEntityManager.ObjectCollisionZOverlaps(player.EnemyContactZ, 0, 7) &&
                 RoomEntityManager.ObjectCollisionXYOverlaps(new Rect2(record.Position - new Vector2(6, 6), new(12, 12)),
                     new Rect2(player.EnemyContactPosition - new Vector2(6, 6), new(12, 12)));
-            var delta = player.Position.Floor() - record.Position;
             if (!touching) PushCounter = 10;
-            if (!player.IsAttemptingCenteredObjectPush || !(Math.Abs(delta.X) <= 4 || Math.Abs(delta.Y) <= 4))
+            if (!player.IsAttemptingCenteredObjectPush ||
+                !OracleObjectMath.ObjectCenteredOnEitherAxis(record.Position, player.PrecisePosition, 4))
                 PushCounter = 10;
             PushCounter = (PushCounter - 1) & 255;
             if (PushCounter != 0)

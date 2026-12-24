@@ -32,6 +32,26 @@ internal static class OracleObjectMath
         return x < radiusX && y < radiusY;
     }
 
+    // objectCheckCenteredWithLink uses unsigned byte subtraction and accepts
+    // either axis, including both endpoints of the specified centering range.
+    internal static bool ObjectCenteredOnEitherAxis(Vector2 center, Vector2 point, int margin)
+    {
+        return ((Mathf.FloorToInt(point.X) - Mathf.FloorToInt(center.X) + margin) & 0xff) < 2 * margin + 1 ||
+            ((Mathf.FloorToInt(point.Y) - Mathf.FloorToInt(center.Y) + margin) & 0xff) < 2 * margin + 1;
+    }
+
+    // objectCheckLinkWithinDistance uses strict Manhattan distance and
+    // chooses the horizontal direction for equal unsigned high-byte distances.
+    internal static bool TryObjectDirectionWithinDistance(Vector2 center, Vector2 point, int limit, out int direction)
+    {
+        int x = (Mathf.FloorToInt(point.X) & 0xff) - (Mathf.FloorToInt(center.X) & 0xff);
+        int y = (Mathf.FloorToInt(point.Y) & 0xff) - (Mathf.FloorToInt(center.Y) & 0xff);
+        direction = Math.Abs(x) >= Math.Abs(y)
+            ? (x < 0 ? ObjectDirection.Left : ObjectDirection.Right)
+            : (y < 0 ? ObjectDirection.Up : ObjectDirection.Down);
+        return Math.Abs(x) + Math.Abs(y) < limit;
+    }
+
     /// <summary>
     /// Integrates 8.8 Z with airborne gravity. Landing clamps Z to zero and preserves impact speed for
     /// bounces.

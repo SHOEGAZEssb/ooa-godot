@@ -10,7 +10,7 @@ internal sealed partial class TrampolineRoomEntity : DungeonInteractionVisualEnt
     private readonly OracleRoomData _room;
     private readonly SeasonsGameplaySession _session;
     private readonly int[] _ceiling;
-    private int _push = PushFrames, _moving, _angle;
+    private int _push, _moving, _angle;
     private bool _initialized, _parked, _animating, _fellFromAbove;
     private byte _original;
     public Node2D Node => this;
@@ -21,6 +21,8 @@ internal sealed partial class TrampolineRoomEntity : DungeonInteractionVisualEnt
     internal bool InitializationPending => !_initialized;
     internal bool Parked => _parked;
     internal int NativeState => !_initialized ? 0 : !_parked ? 1 : _moving != 0 ? 3 : _animating ? 4 : 2;
+    internal int NativeCounter1 => _moving != 0 ? _moving : _push;
+    internal int NativeAngle => _angle;
 
     internal TrampolineRoomEntity(NativeObjectInstruction source, OracleRoomData room, SeasonsGameplaySession session,
         DungeonInteractionVisual visual)
@@ -105,18 +107,18 @@ internal sealed partial class TrampolineRoomEntity : DungeonInteractionVisualEnt
         }
 
         _fellFromAbove = false;
-        int angle = _session.Memory.ReadField("wLinkAngle");
-        var delta = Position - player.Position;
-        if (!LinkObjectBlocking.PreventPassing(player, Position, Radius, Radius) || angle >= 32 || (angle & 7) != 0 ||
-            ((angle & 8) == 0 ? Math.Abs(delta.X) > 4 : Math.Abs(delta.Y) > 4) ||
-            delta.Dot(Direction(angle)) <= 0)
+        if (!LinkObjectBlocking.PreventPassing(player, Position, Radius, Radius) ||
+            !player.IsAttemptingCenteredObjectPush ||
+            !OracleObjectMath.ObjectCenteredOnEitherAxis(Position, player.PrecisePosition, 4))
         {
             _push = PushFrames;
             return;
         }
         player.SetNativePushAnimationOverride(1);
         _push = (_push - 1) & 255;
-        if (_push != 0 || _room.IsSolid(Position + Direction(angle) * OracleRoomData.MetatileSize)) return;
+        if (_push != 0 || !OracleObjectMath.TryObjectDirectionWithinDistance(Position, player.PrecisePosition, 0x28, out int towardLink)) return;
+        int angle = (towardLink ^ 2) * 8;
+        if (_room.GetTerrainInfo(Position + Direction(angle) * OracleRoomData.MetatileSize).Collision != 0) return;
         _room.SetStorageTileAndCollision(_room.GetPackedPosition(Position), _original, 0, _session.Entities.AnimationTick());
         _angle = angle;
         _moving = MoveFrames;

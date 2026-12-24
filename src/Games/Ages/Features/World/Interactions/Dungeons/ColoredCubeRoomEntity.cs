@@ -153,14 +153,9 @@ internal sealed partial class ColoredCubeRoomEntity : DungeonInteractionVisualEn
         direction = player.FacingVector;
         if (!player.IsAttemptingObjectPush(direction) || direction == Vector2I.Zero)
             return false;
-        // objectCheckLinkWithinDistance($14) subtracts |dy| from the
-        // permitted |dx|, then selects the dominant integer coordinate.
-        int dx = (int)Position.X - (int)player.Position.X;
-        int dy = (int)Position.Y - (int)player.Position.Y;
-        if (Math.Abs(dx) + Math.Abs(dy) >= 0x14) return false;
-        Vector2I towardCube = Math.Abs(dx) >= Math.Abs(dy)
-            ? new(Math.Sign(dx), 0) : new(0, Math.Sign(dy));
-        return direction == towardCube;
+        if (!OracleObjectMath.TryObjectDirectionWithinDistance(Position, player.PrecisePosition, 0x14, out int towardLink))
+            return false;
+        return direction == (Vector2I)OracleObjectMath.StrictCardinalVector((towardLink ^ 2) * 8);
     }
 
     private bool DestinationIsOpen(Vector2I direction)

@@ -353,6 +353,8 @@ internal sealed record TasObjectSlots(
                     slot.fields["id"] = 0x7c;
                     slot.fields["subid"] = 0;
                     slot.fields["state"] = trampoline.NativeState;
+                    slot.fields["counter1"] = trampoline.NativeCounter1;
+                    slot.fields["angle"] = trampoline.NativeAngle;
                     slot.fields["visible"] = trampoline.Visible;
                     SetPosition(slot, trampoline.Position);
                 }

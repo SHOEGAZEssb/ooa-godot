@@ -3221,8 +3221,8 @@ public partial class Player : Node2D
 
 	// bank0.objectCheckLinkPushingAgainstCenter: no control, facing or Z gate.
 	internal bool IsAttemptingCenteredObjectPush => _activeTransformation == 0 &&
-		_lastMovementInput != Vector2.Zero &&
-		!Input.IsActionPressed("attack") && !Input.IsActionPressed("item");
+		_inventory.RuntimeState.ReadField("wLinkAngle") != 0xff &&
+		(_inventory.RuntimeState.ReadField("wGameKeysPressed") & 3) == 0;
 
 	internal bool IsAttemptingMinecartPush =>
 		// checkLinkID0AndControlNormal jumps past the collision/menu and
