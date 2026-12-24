@@ -75,6 +75,17 @@ public sealed partial class ValidationRoot
                 world.Clear();
                 player.Inventory.EquipA(0); player.Inventory.EquipB(0);
                 Vector2 position = game == OracleGame.Ages ? new(136, 56) : new(104, 104);
+                // Controlled native mounted threshold fixture, using the original
+                // Pincer origin and a traversable floor before either CPU runs.
+                Vector2 approach = position + new Vector2(-4.25f, -34.25f);
+                var room = rooms.CurrentRoom;
+                var types = TilePropertyDatabase.For(rooms.AssetRoot);
+                byte floor = (byte)Enumerable.Range(0, 256).First(tile => room.GetCollision((byte)tile) == 0 &&
+                    types.Type(room.ActiveCollisions, (byte)tile) == TerrainType.Normal &&
+                    types.Hazard(room.ActiveCollisions, (byte)tile) == HazardType.None);
+                for (int dy = -16; dy <= 16; dy += 16)
+                for (int dx = -16; dx <= 16; dx += 16)
+                    room.SetPositionTileAndCollision(approach + new Vector2(dx, dy), floor, 0, 0);
                 player.WarpTo(game == OracleGame.Ages ? new(184, 56) : new(40, 40));
                 var seed = world.Random.CaptureState();
                 var native = SharedNativeEnemyReference(rooms, player, EnemyId.Pincer);
@@ -107,6 +118,40 @@ public sealed partial class ValidationRoot
                     var now = world.Random.CaptureState();
                     FailIf(now.Rng1 != native[0xff94] || now.Rng2 != native[0xff95] || now.Calls - seed.Calls != native.RandomCalls,
                         $"{game}: Pincer producer/child dispatch RNG order differs at step {step}.");
+                }
+                // Native objectCheckLinkWithinDistance reads the unprojected
+                // D0 pose before the late rider copy, not the new D1 centre.
+                var head = world.EnemySlots.OccupiedSlots().Select(slot => slot.Entity.Node)
+                    .OfType<PincerCharacter>().Single(actor => actor.Record.SubId == 1);
+                int headAddress = address + head.NativeSlot * 256;
+                FailIf(head.State != 9 || native[headAddress + 4] != 9 || head.Visible,
+                    $"{game}: native Pincer head must wait at the source threshold.");
+                player.WarpTo(approach);
+                var ricky = world.Spawn<RickyCompanionRoomEntity>(new RickyCompanionSpawn(approach, ObjectDirection.Down,
+                    room.Group, room.Id, Riding: true));
+                CompanionRuntimeState.BeginAnimalRide(rooms.RuntimeState, rooms.SaveData, SpecialObjectId.Ricky, approach, ObjectDirection.Down);
+                rooms.RuntimeState.SetWramByte(0xd139, 0x10);
+                ricky.UpdatePlayerForcedMovement(player);
+                native.LoadSave(rooms.SaveData);
+                native[0xcd00] = 1; native[0xd000] = 3; native[0xd001] = 9; native[0xd004] = 1;
+                native[0xd008] = ObjectDirection.Down;
+                native.Word(0xd00a, (int)player.PrecisePosition.Y * 256);
+                native.Word(0xd00c, (int)player.PrecisePosition.X * 256);
+                native.SetNativeByte(game == OracleGame.Ages ? 0xcc2c : 0xcc48, 0xd1);
+                for (int offset = 0; offset < 64; offset++) native[0xd100 + offset] = rooms.RuntimeState.ReadWramByte(0xd100 + offset);
+                for (int step = 0; step < 2; step++)
+                {
+                    app.StepLogicalUpdates(1, new Vector2(1, 1), batched: batched);
+                    native.UpdateCombatFrame(world.FrameCounter, 0x90, interactions: true);
+                    FailIf(head.State != native[headAddress + 4] || head.Visible != ((native[headAddress + 0x1a] & 0x80) != 0) ||
+                        head.Visible != (step == 1),
+                        $"{game}: Pincer must retain its invisible D0-distance gate on mounted approach update {step + 1}; state {head.State}/{native[headAddress + 4]}.");
+                    if (step == 0)
+                    {
+                        var current = OracleObjectMath.ToPixelPosition(player.PrecisePosition);
+                        FailIf(Math.Abs(current.X - position.X) + Math.Abs(current.Y - position.Y) >= 40,
+                            $"{game}: the mounted fixture must cross the actual $28 distance in the first late rider copy.");
+                    }
                 }
             });
     }

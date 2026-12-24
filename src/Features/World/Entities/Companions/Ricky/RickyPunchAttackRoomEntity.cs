@@ -58,9 +58,9 @@ internal sealed partial class RickyPunchAttackRoomEntity : Node2D,
     {
         if (Finished)
             return;
-        var origin = frame.CompanionWeaponOrigin ?? CompanionWeaponLinkOrigin.Capture(frame.Player);
+        var origin = frame.NativeLinkPose;
         RickyPunchBox box = _behavior.PunchBoxes[_owner.Direction];
-        Position = origin.WithOffset(frame.Player, new Vector2(box.OffsetX, box.OffsetY));
+        Position = origin.WithItemOffset(frame.Player, new Vector2(box.OffsetX, box.OffsetY));
         NativeZFixed = (origin.ZHigh - 2) * 256;
         if (!_initialized)
         {

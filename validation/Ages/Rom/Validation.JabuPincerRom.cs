@@ -38,6 +38,8 @@ public sealed partial class ValidationRoot
                     var enemy=(PincerCharacter)entity.Node;int address=0xd080+slot*256;
                     FailIf(enemy.Record.SubId!=rom[address+2] || enemy.State!=rom[address+4] || enemy.Counter1!=rom[address+6] ||
                         enemy.Angle!=rom[address+9] || enemy.Extended!=rom[address+0x33] || enemy.CollisionMode!=rom[address+0x25] ||
+                        enemy.Speed!=rom[address+0x10] || enemy.ZFixed!=(short)rom.Word(address+0x0e) ||
+                        enemy.Animation.RemainingUpdates!=rom[address+0x20] || enemy.Health!=rom[address+0x29] ||
                         enemy.Position!=new Vector2(rom.Word(address+12)/256f,rom.Word(address+10)/256f) ||
                         enemy.Visible!=((rom[address+0x1a]&0x80)!=0) || enemy.AnimationParameter!=rom[address+0x21],
                         $"Pincer slot${slot:x2} update{update}, batch={batch}: runtime subid/state/counter/angle/extent/mode={enemy.Record.SubId}/{enemy.State}/{enemy.Counter1}/{enemy.Angle}/{enemy.Extended}/${enemy.CollisionMode:x2}, XY={enemy.Position}, visible/anim={enemy.Visible}/{enemy.AnimationParameter}; ROM={rom[address+2]}/{rom[address+4]}/{rom[address+6]}/{rom[address+9]}/{rom[address+0x33]}/${rom[address+0x25]:x2}, XY={rom.Word(address+12)/256f},{rom.Word(address+10)/256f}, visible/anim=${rom[address+0x1a]:x2}/{rom[address+0x21]}.");

@@ -1009,15 +1009,17 @@ public sealed partial class RoomEntityManager : IDisposable
 		_screenTransitionFrameAccumulator = 0.0;
 	}
 
-	private CompanionWeaponLinkOrigin? _companionWeaponOrigin;
+	private NativeLinkObjectPose? _preRiderCopyLinkPose;
 	internal IRoomEntity? ReservedCompanionAttack => _activeEntities.Concat(_outgoingEntities)
 		.SingleOrDefault(entity => entity is RickyPunchAttackRoomEntity or MooshStompAttackRoomEntity &&
 			entity is not IRoomEntityLifetime { Finished: true });
 	internal void UpdateSpecialObjectsBeforePlayer(Player player)
 	{
-		// ITEM_28 reads w1Link before func_410d copies the new companion coordinates.
-		// The presentation synchronizes the rider earlier. Preserve the native item-pass source.
-		_companionWeaponOrigin = player.CompanionRideActive ? CompanionWeaponLinkOrigin.Capture(player) : null;
+		// Native ITEM, enemy and interaction handlers can read w1Link (D0)
+		// before func_410d copies the ridden object's coordinates. Godot's
+		// presentation synchronizes the rider earlier; retain the D0 pose.
+		_preRiderCopyLinkPose = player.CompanionRideActive || player.RaftRideActive || player.MinecartRideActive
+			? NativeLinkObjectPose.Capture(player) : null;
 		_runtimeState.SetField("wBraceletGrabbingNothing", 0);
 		_runtimeState.SetField("wForceLinkPushAnimation", 0);
 		_runtimeState.SetField("wLinkTurningDisabled", (byte)(_runtimeState.ReadField("wLinkTurningDisabled") & 0x7f));
@@ -1174,7 +1176,7 @@ public sealed partial class RoomEntityManager : IDisposable
 			_enemyFrameAccumulator -= 1.0;
 			var frame = new RoomEntityFrame(
 				player, _enemyFrameCounter, anyButtonJustPressed, null,
-				CompanionWeaponOrigin: _specialObjectPassVisited ? _companionWeaponOrigin : null);
+				LinkObjectPose: _specialObjectPassVisited ? _preRiderCopyLinkPose : null);
 			foreach (IRoomEntity entity in _activeEntities.ToArray())
 			{
 				if ((!textActive || UpdatesDuringDialogue(entity)) &&
@@ -3963,14 +3965,9 @@ internal readonly record struct RoomEntityFrame(
 	int SwitchHookState = 0,
 	Vector2? EnemyTarget = null,
 	Vector2? LinkTarget = null,
-	CompanionWeaponLinkOrigin? CompanionWeaponOrigin = null);
-
-internal readonly record struct CompanionWeaponLinkOrigin(Vector2 Position, int ZHigh)
+	NativeLinkObjectPose? LinkObjectPose = null)
 {
-    internal static CompanionWeaponLinkOrigin Capture(Player player) => new(
-        OracleObjectMath.ToPixelPosition(player.PrecisePosition), unchecked((sbyte)player.ObjectZHigh));
-    internal Vector2 WithOffset(Player player, Vector2 offset) => Position + offset + new Vector2(0,
-        player.Inventory.RuntimeState.Game == OracleGame.Ages ? player.World.RaisedFloorOffset : 0);
+    internal NativeLinkObjectPose NativeLinkPose => LinkObjectPose ?? NativeLinkObjectPose.Capture(Player);
 }
 
 internal sealed record SwordBeamSpawn(Vector2 LinkPosition, int Direction)

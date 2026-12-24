@@ -19,7 +19,9 @@ internal sealed class PincerRoomEntity : CombatEnemyRoomEntityAdapter<PincerChar
             completedOutcome:()=>actor.Spawned || actor.BodyDeleted ? RoomEnemyOutcome.SilentDeletion(false) : RoomEnemyOutcome.EnemyDie(source.KillableEnemyIndex)),
             collisionZ:()=>actor.ZFixed>>8) => Source=source;
     public void BindEnemySlot(int slot,Func<int,IRoomEntity?> resolve)=>Entity.NativeSlot=slot;
-    public void UpdateFrame(RoomEntityFrame frame,ICollection<RoomEntitySpawn> spawns)=>Entity.UpdateFrame(frame.Player.Position,frame.Counter,spawns);
+    public void UpdateFrame(RoomEntityFrame frame,ICollection<RoomEntitySpawn> spawns) =>
+        Entity.UpdateFrame(frame.NativeLinkPose.Position, frame.Counter, spawns,
+            frame.LinkTarget ?? frame.Player.EnemyContactPosition);
     public ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)
     {if(Entity.State==0)Entity.UpdateFrame(Vector2.Zero,0,spawns);return ScreenTransitionPresentation.Hidden;}
     public override void HandleLinkContact(Player player)

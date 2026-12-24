@@ -75,8 +75,8 @@ internal sealed partial class MooshStompAttackRoomEntity : Node2D,
         if (Finished)
             return;
 
-        var origin = frame.CompanionWeaponOrigin ?? CompanionWeaponLinkOrigin.Capture(frame.Player);
-        Position = origin.WithOffset(frame.Player, new Vector2(0, 16));
+        var origin = frame.NativeLinkPose;
+        Position = origin.WithItemOffset(frame.Player, new Vector2(0, 16));
         NativeZFixed = (origin.ZHigh - 2) * 256;
 
         // ITEM_28 state 0 loads attributes and position, then returns without

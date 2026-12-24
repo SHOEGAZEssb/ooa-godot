@@ -73,7 +73,7 @@ internal sealed partial class PincerCharacter : EnemyCharacter,ITerrainShadowSou
         InvincibilityCounter = -invincibilityUpdates;
     }
 
-    internal void UpdateFrame(Vector2 link,int frame,ICollection<RoomEntitySpawn> spawns)
+    internal void UpdateFrame(Vector2 link,int frame,ICollection<RoomEntitySpawn> spawns, Vector2? aimTarget = null)
     {
         if(IsDead)return;
         try
@@ -103,7 +103,7 @@ internal sealed partial class PincerCharacter : EnemyCharacter,ITerrainShadowSou
                 return;
             }
             if (Record.SubId >= FirstBody) UpdateBody();
-            else UpdateHead(link, spawns);
+            else UpdateHead(link, aimTarget ?? link, spawns);
         }
         finally {AdvanceInvincibilityCounter();}
     }
@@ -134,7 +134,7 @@ internal sealed partial class PincerCharacter : EnemyCharacter,ITerrainShadowSou
         UpdatePosition();
     }
 
-    private void UpdateHead(Vector2 link, ICollection<RoomEntitySpawn> spawns)
+    private void UpdateHead(Vector2 link, Vector2 aimTarget, ICollection<RoomEntitySpawn> spawns)
     {
         switch (State)
         {
@@ -158,7 +158,7 @@ internal sealed partial class PincerCharacter : EnemyCharacter,ITerrainShadowSou
                 _collision = true;
                 Extended = 0;
                 _dig(Position.Floor(), spawns);
-                Angle = OracleObjectMovement.Shared.RelativeAngle(Position, link);
+                Angle = OracleObjectMovement.Shared.RelativeAngle(Position, aimTarget);
                 int pose = ((Angle + AnglesPerPose / 2) & PoseAngleMask) / AnglesPerPose;
                 SetAnimation(FirstHeadAnimation + pose);
                 return;

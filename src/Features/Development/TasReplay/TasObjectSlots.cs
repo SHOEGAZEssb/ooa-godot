@@ -384,6 +384,18 @@ internal sealed record TasObjectSlots(
                     slot.fields["substate"] = carryable.Substate;
                     slot.fields["z_fixed"] = carryable.ZFixed;
                 }
+                if (enemy is PincerCharacter pincer)
+                {
+                    slot.fields["state"] = pincer.State;
+                    slot.fields["counter1"] = pincer.Counter1;
+                    slot.fields["angle"] = pincer.Angle;
+                    slot.fields["speed"] = pincer.Speed;
+                    slot.fields["z_fixed"] = pincer.ZFixed;
+                    slot.fields["var33"] = pincer.Extended;
+                    slot.fields["stun_counter"] = pincer.StunCounter;
+                    slot.fields["anim_counter"] = pincer.InitializationPending ? 0 : pincer.Animation.RemainingUpdates;
+                    slot.fields["anim_parameter"] = pincer.InitializationPending ? 0 : pincer.AnimationParameter;
+                }
                 if (enemy is TektiteCharacter tektite)
                 {
                     slot.fields["state"] = (int)tektite.State;
