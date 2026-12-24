@@ -277,8 +277,6 @@ public partial class Player : Node2D
 	private int _topDownMermaidImpulseCounter;
 	private int _topDownSwimBurstState;
 	private int _topDownSwimBurstCounter;
-	private int _topDownSwimAnimationFrame;
-	private int _topDownSwimAnimationCounter;
 	private bool _topDownDiving;
 	private int _topDownDiveCounter;
 	private float _enemyInvincibilityFrames;
@@ -717,8 +715,10 @@ public partial class Player : Node2D
 	internal int TopDownSwimTargetSpeedRaw => _topDownSwimTargetSpeedRaw;
 	internal int TopDownSwimBurstState => _topDownSwimBurstState;
 	internal int TopDownSwimBurstCounter => _topDownSwimBurstCounter;
-	internal int TopDownSwimAnimationFrame => _topDownSwimAnimationFrame;
-	internal int TopDownSwimAnimationCounter => _topDownSwimAnimationCounter;
+	internal int TopDownSwimAnimationFrame => TopDownSwimming
+		? LinkNativeAnimationDatabase.For(AssetRoot).FrameIndex(_inventory.RuntimeState, TopDownDiving ? 0x0c : 0x0b, 2)
+		: 0;
+	internal int TopDownSwimAnimationCounter => TopDownSwimming ? _inventory.RuntimeState.ReadWramByte(0xd020) : 0;
 	internal bool TopDownDiving => TopDownSwimming && _topDownDiving;
 	internal int TopDownDiveCounter => _topDownDiveCounter;
 	internal ulong TopDownSwimAtlasPixelHash =>
@@ -1072,7 +1072,7 @@ public partial class Player : Node2D
 		{
 			ClearSideScrollState(position);
 		}
-		ClearTopDownAirState(resetAnimation: !preserveNativeAnimation);
+		ClearTopDownAirState(resetAnimation: !preserveNativeAnimation && !preserveTopDownSwimming);
 		if (!preserveTopDownSwimming)
 			ClearTopDownSwimmingState();
 		if (!preserveTopDownSwimming && !preserveSideScrollSwimming && !preserveLedgeJump)

@@ -59,11 +59,12 @@ public sealed partial class ValidationRoot
                         fish.Record.AssetRoot != session.Rooms.AssetRoot || fish.Record.SubId != rom[at + 2] ||
                         SomariaPrivate<int>(fish, "_travelCounter") != rom[at + 3] ||
                         fish.State != rom[at + 4] || fish.Counter != rom[at + 6] || fish.Angle != rom[at + 9] ||
+                        fish.Health != rom[at + 0x29] ||
                         SomariaPrivate<Vector2>(fish, "_precisePosition") != xy || fish.Position != xy.Floor() ||
                         fish.Visible != ((rom[at + 0x1a] & 0x80) != 0),
                         $"{where}: state {fish.State}/{rom[at + 4]}, counter {fish.Counter}/{rom[at + 6]}, XY {fish.Position}/{xy}.");
                     if (tick == 0) continue;
-                    FailIf(adapter.DimitriCollisionMode != (rom[at + 0x25] & 0x7f) || fish.Health != rom[at + 0x29] ||
+                    FailIf(adapter.DimitriCollisionMode != (rom[at + 0x25] & 0x7f) ||
                         fish.AnimationIndex != rom[at + 8] || fish.Animation.RemainingUpdates != rom[at + 0x20],
                         $"{where}: collision mode, HP or animation timing differs.");
                     if (poses.Add((fish.AnimationIndex, fish.AnimationFrame)))

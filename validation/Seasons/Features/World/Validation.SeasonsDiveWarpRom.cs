@@ -73,6 +73,10 @@ public sealed partial class ValidationRoot
                 foreach (int offset in new[] { 0, 1, 2, 4, 0x0b, 0x0d, 0x26, 0x27 })
                     FailIf(s.Memory.ReadWramByte(slot + offset) != rom[slot + offset],
                         $"{context}: slot +${offset:x2} = ${s.Memory.ReadWramByte(slot + offset):x2}/${rom[slot + offset]:x2}.");
+                if (s.Link.TopDownSwimming && !s.Transitions.IsTransitioning)
+                    foreach (int address in new[] { 0xd020, 0xd030, 0xd031 })
+                        FailIf(s.Memory.ReadWramByte(address) != rom[address],
+                            $"{context}: native swimming animation byte {address:x4} {s.Memory.ReadWramByte(address):x2}/{rom[address]:x2}.");
                 if (subId == 0x0a && update == 1)
                     FailIf(rom[0xd240] != 0 || s.Memory.ReadWramByte(0xd240) != 0 || s.Save.HasRoomFlag(0, room, 0x40),
                         $"{context} $22:$03 must retire without claiming the room flag.");

@@ -237,7 +237,7 @@ public partial class Player
 						: Sprites.TopDownSwimTexture,
 				new Rect2(DrownSpriteOrigin, new Vector2(16, 16)),
 				new Rect2(
-					_topDownSwimAnimationFrame * 16,
+					TopDownSwimAnimationFrame * 16,
 					TopDownDiving ? 0 : (int)_facing * 16,
 					16,
 					16));

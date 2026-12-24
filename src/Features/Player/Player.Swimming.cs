@@ -146,15 +146,12 @@ public partial class Player
 		// var12. Re-entering water must preserve its convergence phase.
 		_topDownSwimBurstState = 0;
 		_topDownSwimBurstCounter = 0;
-		_topDownSwimAnimationFrame = 0;
-		_topDownSwimAnimationCounter =
-			parameters.AnimationFrameDurations[0];
 		_topDownDiving = false;
 		if (ZIndex == DivingZIndex)
 			ZIndex = NormalZIndex;
 		_walking = false;
 
-		ResetLinkWalkAnimation();
+		SetTopDownSwimAnimation(0x0b);
 		_world.SpawnDrowningSplash(Position, HazardType.Water);
 		QueueRedraw();
 	}
@@ -301,17 +298,15 @@ public partial class Player
 			inAir: false);
 	}
 
-	private void AdvanceTopDownSwimmingAnimation()
+	// overworldSwimmingState1 and linkUpdateDiving own the same native
+	// animation cursor used by ordinary Link graphics publication.
+	private void SetTopDownSwimAnimation(int mode)
 	{
-		if (--_topDownSwimAnimationCounter > 0)
-			return;
-		_topDownSwimAnimationFrame ^= 1;
-		int[] durations = TopDownDiving
-			? _topDownSwimmingData.Parameters.DiveAnimationFrameDurations
-			: _topDownSwimmingData.Parameters.AnimationFrameDurations;
-		_topDownSwimAnimationCounter =
-			durations[_topDownSwimAnimationFrame];
+		_scriptedLinkAnimationMode = null;
+		LinkNativeAnimationDatabase.For(AssetRoot).Set(_inventory.RuntimeState, mode);
 	}
+
+	private void AdvanceTopDownSwimmingAnimation() => AdvanceNativeLinkAnimation();
 
 	private void UpdateTopDownDiving(bool diveJustPressed)
 	{
@@ -341,9 +336,7 @@ public partial class Player
 			_topDownSwimmingData.Parameters;
 		_topDownDiving = true;
 		_topDownDiveCounter = parameters.DiveUpdates;
-		_topDownSwimAnimationFrame = 0;
-		_topDownSwimAnimationCounter =
-			parameters.DiveAnimationFrameDurations[0];
+		SetTopDownSwimAnimation(0x0c);
 		ZIndex = DivingZIndex;
 		_world.SpawnDrowningSplash(Position, HazardType.Water);
 		QueueRedraw();
@@ -352,9 +345,7 @@ public partial class Player
 	private void SurfaceFromTopDownDive()
 	{
 		_topDownDiving = false;
-		_topDownSwimAnimationFrame = 0;
-		_topDownSwimAnimationCounter =
-			_topDownSwimmingData.Parameters.AnimationFrameDurations[0];
+		SetTopDownSwimAnimation(0x0b);
 		if (ZIndex == DivingZIndex)
 			ZIndex = NormalZIndex;
 		QueueRedraw();
@@ -399,8 +390,6 @@ public partial class Player
 		_topDownSwimTargetSpeedRaw = 0;
 		_topDownSwimBurstState = 0;
 		_topDownSwimBurstCounter = 0;
-		_topDownSwimAnimationFrame = 0;
-		_topDownSwimAnimationCounter = 0;
 		_topDownDiving = false;
 		if (ZIndex == DivingZIndex)
 			ZIndex = NormalZIndex;

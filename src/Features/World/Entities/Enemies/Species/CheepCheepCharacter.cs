@@ -23,7 +23,7 @@ internal partial class CheepCheepCharacter : EnemyCharacter
         _precisePosition = position;
         _travelCounter = distance;
         State = Counter = Angle = ObjectAngle.Up;
-        InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record));
+        InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record), deferNativeInitialization: true);
         ConfigureSwordKnockback(room, EnemyKnockbackMotion.Terrain,
             precisePosition: () => _precisePosition,
             setPrecisePosition: value =>

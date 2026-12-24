@@ -51,6 +51,8 @@ public sealed partial class ValidationRoot
                 Check(Field("_topDownSwimVelocityCounter"), 0xd012, "velocity counter");
                 Check(_player.TopDownSwimBurstState, 0xd035, "burst state");
                 Check(_player.TopDownSwimAnimationCounter, 0xd020, "animation counter");
+                Check(_inventory.RuntimeState.ReadWramByte(0xd030), 0xd030, "animation mode");
+                Check(_inventory.RuntimeState.ReadWramByte(0xd031), 0xd031, "animation graphic");
                 if (_player.TopDownSwimmingState == 2)
                     Check(_player.TopDownSwimmingEntryCounter, 0xd006, "entry counter");
                 if (_player.TopDownSwimBurstState != 0)
