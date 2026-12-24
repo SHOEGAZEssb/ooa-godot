@@ -4,8 +4,9 @@ namespace Oracles;
 internal sealed class ArmMimicRoomEntity
     : CombatEnemyRoomEntityAdapter<ArmMimicCharacter>, IFixedRoomEntity,
         IScreenTransitionPreloadRoomEntity, IItemCollisionHittableRoomEntity,
-        IExpertPunchHittableRoomEntity
+        IExpertPunchHittableRoomEntity, IPostObjectMeleeCollisionRoomEntity
 {
+    public bool MeleeReportsContact => true;
 
 
     internal ArmMimicRoomEntity(
@@ -19,7 +20,7 @@ internal sealed class ArmMimicRoomEntity
                 combatSource,
                 mimic,
                 mimic.Record.DamageQuarters,
-                mimic.TakeSwordHit,
+                mimic.TakeDeferredSwordHit,
                 mimic.TakeBurnHit,
                 mimic.ApplySwordKnockback,
                 soundRequested))

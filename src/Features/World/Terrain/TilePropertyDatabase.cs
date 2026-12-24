@@ -11,6 +11,7 @@ internal sealed class TilePropertyDatabase
 
     private readonly byte[,] _types = new byte[CollisionModeCount, 256];
     private readonly byte[,] _hazards = new byte[CollisionModeCount, 256];
+    private readonly byte[,] _enemyConveyorAngles = new byte[CollisionModeCount, 256];
     private readonly bool[] _sideScrolling = new bool[CollisionModeCount];
     private readonly int _sideScrollMode;
     internal string AssetRoot { get; }
@@ -38,8 +39,15 @@ internal sealed class TilePropertyDatabase
         }
         if (sideScrollMode < 0) throw new InvalidOperationException($"{modes.Path}: missing side-scrolling pointer.");
         _sideScrollMode = sideScrollMode;
-        LoadMappings("tile_types", _types, hazards: false);
-        LoadMappings("tile_hazards", _hazards, hazards: true);
+        LoadMappings("tile_types", _types, (mode, value) =>
+            _sideScrolling[mode] ? (value & ~0xf5) == 0 : value <= 0x18, "native tile type or side-view flags");
+        LoadMappings("tile_hazards", _hazards, (_, value) => value is 1 or 2 or 4 or 0x42,
+            "native hazard flags $01/$02/$04/$42");
+        for (int mode = 0; mode < CollisionModeCount; mode++)
+        for (int tile = 0; tile < 256; tile++)
+            _enemyConveyorAngles[mode, tile] = 0xff;
+        LoadMappings("enemy_conveyors", _enemyConveyorAngles, (_, angle) => angle is 0 or 8 or 16 or 24,
+            "native cardinal conveyor angle");
     }
 
     internal byte NativeTileType(int mode, byte tile) => _types[RequireMode(mode), tile];
@@ -47,6 +55,12 @@ internal sealed class TilePropertyDatabase
     internal TerrainType Type(int mode, byte tile) =>
         _sideScrolling[RequireMode(mode)] ? TerrainType.Normal : (TerrainType)_types[mode, tile];
     internal SideScrollTileType SideScrollType(byte tile) => (SideScrollTileType)_types[_sideScrollMode, tile];
+
+    internal int? EnemyConveyorAngle(int mode, byte tile)
+    {
+        byte angle = _enemyConveyorAngles[RequireMode(mode), tile];
+        return angle == 0xff ? null : angle;
+    }
 
     internal HazardType Hazard(int mode, byte tile) => (NativeHazardFlags(mode, tile) & 7) switch
     {
@@ -59,7 +73,7 @@ internal sealed class TilePropertyDatabase
     private int RequireMode(int mode) => mode is >= 0 and < CollisionModeCount ? mode :
         throw new ArgumentOutOfRangeException(nameof(mode), $"{AssetRoot}: native collision mode ${mode:x2} is outside $00-$05.");
 
-    private void LoadMappings(string name, byte[,] destination, bool hazards)
+    private void LoadMappings(string name, byte[,] destination, Func<int, byte, bool> validValue, string expectedValue)
     {
         GeneratedTable table = GeneratedTable.Load(AssetRoot + $"metadata/{name}.tsv",
             new(name, GeneratedTableKeySemantics.Ordered,
@@ -75,9 +89,7 @@ internal sealed class TilePropertyDatabase
             byte tile = (byte)row.HexByte(2), value = (byte)row.HexByte(3);
             _ = row.RequiredString(4);
             if (tile == 0) throw row.Invalid(2, "a nonterminating source tile");
-            if (hazards ? value is not (1 or 2 or 4 or 0x42) :
-                _sideScrolling[mode] ? (value & ~0xf5) != 0 : value > 0x18)
-                throw row.Invalid(3, hazards ? "native hazard flags $01/$02/$04/$42" : "native tile type or side-view flags");
+            if (!validValue(mode, value)) throw row.Invalid(3, expectedValue);
             // bank0.s:lookupKey returns on the first matching pair. In Seasons
             // side view, $0c's later LAVA entry must not overwrite its HOLE entry.
             if (seen[mode, tile]) continue;

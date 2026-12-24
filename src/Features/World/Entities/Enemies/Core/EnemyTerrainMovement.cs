@@ -23,7 +23,7 @@ internal sealed class EnemyTerrainMovement(EnemyCharacter entity, OracleRoomData
     internal void MoveBouncingOffWallsAndHoles(ref int angle, int speed)
     {
         angle = EnemyAdjacentWallResolver.Shared.BounceAngle(entity.Position, angle,
-            point => IsAdjacentWallCollision(point, allowHoles: false));
+            point => IsAdjacentWallCollision(room, point, allowHoles: false));
         entity.Position = entity.ApplyMovementSpeed(
             OracleObjectPosition.FromPixels(entity.Position), speed, angle).PrecisePosition;
     }
@@ -52,11 +52,11 @@ internal sealed class EnemyTerrainMovement(EnemyCharacter entity, OracleRoomData
             ? EnemyAdjacentWallResolver.Shared.ProbeTopDown(
                 entity.Position,
                 angle,
-                point => IsAdjacentWallCollision(point, allowHoles))
+                point => IsAdjacentWallCollision(room, point, allowHoles))
             : EnemyAdjacentWallResolver.Shared.Probe(
                 entity.Position,
                 angle,
-                point => IsAdjacentWallCollision(point, allowHoles));
+                point => IsAdjacentWallCollision(room, point, allowHoles));
         return MoveGivenAdjacentWalls(angle, speed, walls, nativeSpeed);
     }
 
@@ -136,8 +136,19 @@ internal sealed class EnemyTerrainMovement(EnemyCharacter entity, OracleRoomData
         position = ((Mathf.FloorToInt(position * 256) + component) & 0xffff) / 256.0f;
     }
 
-    private bool IsAdjacentWallCollision(
-        Vector2I point,
+    // ecom_updateMovingPlatform uses ecom_applyGivenVelocity's shared
+    // side-view adjacent wall probes, with the half-pixel SPEED_80.
+    internal static Vector2 ApplyConveyor(EnemyCharacter entity, OracleRoomData room, Vector2 position, int angle)
+    {
+        var walls = EnemyAdjacentWallResolver.Shared.Probe(position, angle,
+            point => IsAdjacentWallCollision(room, point, allowHoles: true));
+        ApplyGivenAdjacentWalls(ref position, angle,
+            entity.MovementVelocity(ObjectSpeed.Speed80, angle), walls, ObjectSpeed.Speed80);
+        return position;
+    }
+
+    private static bool IsAdjacentWallCollision(
+        OracleRoomData room, Vector2I point,
         bool allowHoles)
     {
         if (point.X < 0 || point.X >= room.Width ||

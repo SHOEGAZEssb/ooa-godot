@@ -792,6 +792,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSharedPeahatRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedArmMimicRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedArmMimicScrollRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedEnemyConveyorRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedEnemyScrollOrderRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedDarkRoomScrollRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedColdDarkRoomRevealRom, requiresRom: true, usesAgesFixture: false);

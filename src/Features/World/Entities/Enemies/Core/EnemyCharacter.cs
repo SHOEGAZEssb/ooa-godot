@@ -578,7 +578,19 @@ public abstract partial class EnemyCharacter : TransitionOffsetNode2D
             xNudge = _behavior.EnemyHazards.SecondProbeX;
         }
         if (hazard == HazardType.None)
+        {
+            // ecom_checkHazards calls ecom_updateMovingPlatform even on a
+            // state-zero visit, before the species' own movement or return.
+            byte tile = _hazardRoom.GetMetatile(pixels + new Vector2(0, _behavior.EnemyHazards.ProbeY));
+            if (TilePropertyDatabase.For(AssetRoot).EnemyConveyorAngle(_hazardRoom.ActiveCollisions, tile) is int angle)
+            {
+                var destination = EnemyTerrainMovement.ApplyConveyor(this, _hazardRoom, CurrentKnockbackPosition, angle);
+                if (_setKnockbackPosition is not null) _setKnockbackPosition(destination);
+                else Position = destination;
+                QueueRedraw();
+            }
             return false;
+        }
 
         if (holeAnimation.HasValue) _animateWhileFallingInHole = holeAnimation.Value;
         BeginHazard(hazard, xNudge);

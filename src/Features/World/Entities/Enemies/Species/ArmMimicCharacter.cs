@@ -116,9 +116,11 @@ internal partial class ArmMimicCharacter : EnemyCharacter
                     "ENEMY_ARM_MIMIC source state 0 requires Link's " +
                     "cardinal scrolling direction during destination preload.");
             }
-            InitializePresentation(_preloadLinkFacing);
+            // The restricted object pass runs the same native state-zero handler,
+            // including ground hazards and conveyor motion before presentation.
+            UpdateFrame(0xff, _preloadLinkFacing);
         }
-        return ScreenTransitionPresentation.Visible;
+        return Visible ? ScreenTransitionPresentation.Visible : ScreenTransitionPresentation.Hidden;
     }
 
     private void InitializePresentation(Vector2I linkFacing)

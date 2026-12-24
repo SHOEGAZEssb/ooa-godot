@@ -17,7 +17,8 @@ internal sealed partial class NativeRomAssets
         var modes = new StringBuilder("# mode\tname\tside-scrolling\tsource\n");
         foreach (var (file, label, name) in new[] {
             ("tileTypeMappings", "tileTypesTable", "tile_types"),
-            ("hazards", "hazardCollisionTable", "tile_hazards") })
+            ("hazards", "hazardCollisionTable", "tile_hazards"),
+            ("conveyorEnemyTiles", "enemyConveyorTilesTable", "enemy_conveyors") })
         {
             rows.Clear().Append("# mode\tindex\ttile\tvalue\tsource\n");
             for (int mode = 0; mode < names.Length; mode++)

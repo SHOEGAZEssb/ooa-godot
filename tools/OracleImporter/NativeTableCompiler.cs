@@ -278,7 +278,7 @@ internal static partial class NativeIndexCompiler
 
         // the enemy common code is replicated in each of the enemy banks.
         string prefix = game == "ages" ? "bank:0d:" : "bank:0c:";
-        foreach (string name in new[] { "ecom_updateKnockback_common", "ecom_checkHazardsCommon", "ecom_fallToGroundAndSetState",
+        foreach (string name in new[] { "ecom_updateKnockback_common", "ecom_checkHazardsCommon", "enemyConveyorTilesTable", "ecom_fallToGroundAndSetState",
             "ecom_fallingInHole", "ecom_checkScentSeedActive", "ecom_updateAngleToScentSeed",
             "ecom_updateCardinalAngleTowardTarget", "ecom_updateAnimationFromAngle@angleToAnimIndex" })
             bindings.Addresses.TryAdd(name, (int)symbols[prefix + name]!);
