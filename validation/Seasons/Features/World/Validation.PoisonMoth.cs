@@ -583,6 +583,68 @@ public sealed partial class ValidationRoot
         finally { root.Free(); }
     }
 
+    private void ValidateSeasonsOmuaiEdgeHopRom()
+    {
+        var root = StartSeasonsAfterImpa(false);
+        try
+        {
+            var s = root._seasonsGameplay!;
+            var app = new ApplicationValidationFixture(root);
+            EnterOmuaiRoom(s);
+            app.Step(1, Vector2.Zero);
+            var boss = s.Entities.Entities<OmuaiCharacter>().First();
+            ThrowOmuai(s, app, boss);
+            s.Link.WarpTo(new(200, 104));
+            for (int tick = 0; tick < 320 && boss.State != 14; tick++) app.Step(1, Vector2.Zero);
+            FailIf(boss.State != 14, "The original pool-edge walk must precede the leap.");
+            Vector2 previousTarget = SomariaPrivate<Vector2>(boss, "_target");
+            int edge = (SomariaPrivate<int>(boss, "_edge") + 1) & 3;
+            var hops = new PoisonMothData(s.Room.AssetRoot).Hops;
+            var nativeHopTarget = new LinkCollisionRom(game: OracleGame.Seasons);
+            nativeHopTarget.Word(0xd0b2, ((int)previousTarget.X << 8) | (int)previousTarget.Y);
+            nativeHopTarget[0xc2a0] = (byte)hops[edge*2];
+            nativeHopTarget[0xc2a1] = (byte)hops[edge*2+1];
+            nativeHopTarget.Call(0x2362, bank: 0, objectOffset: 0xb2, dataAddress: 0xc2a0);
+            for (int tick = 0; tick < 120 && (boss.State != 15 || boss.AnimationParameter != 0xff); tick++)
+                app.Step(1, Vector2.Zero);
+            FailIf(SomariaPrivate<Vector2>(boss, "_target") != new Vector2(nativeHopTarget[0xd0b3], nativeHopTarget[0xd0b2]),
+                "Pool-edge target must preserve the carry between native packed Y/X bytes.");
+            FailIf(boss.State != 15 || boss.AnimationParameter != 0xff,
+                "An unhit Omuai must begin its original pool-edge leap.");
+            const int at = 0xd080;
+            var native = new LinkCollisionRom(game: OracleGame.Seasons);
+            native[0xffac] = 0x80; native[0xffad] = 0xd0;
+            native[at + 4] = 15; native[at + 0x10] = 0x19;
+            native[at + 0x21] = 0xff;
+            var target = SomariaPrivate<Vector2>(boss, "_target");
+            native[at + 0x32] = (byte)target.Y; native[at + 0x33] = (byte)target.X;
+            var start = OracleObjectPosition.FromPixels(boss.Position);
+            native.Word(at + 10, start.YFixed); native.Word(at + 12, start.XFixed);
+            native.Word(at + 14, boss.ZFixed);
+            native.Word(at + 0x14, SomariaPrivate<int>(boss, "_speedZ"));
+            bool distinguishedTarget = false, moved = false;
+            for (int tick = 0; tick < 80; tick++)
+            {
+                int speedZ = SomariaPrivate<int>(boss, "_speedZ");
+                if (speedZ > 0 && boss.ZFixed + speedZ >= 0) break;
+                Vector2 before = boss.Position;
+                int unadjustedAngle = OracleObjectMovement.Shared.RelativeAngle(before, target);
+                native.Call(0x4a2e, bank: 0x0e);
+                app.Step(1, Vector2.Zero);
+                var expected = new OracleObjectPosition((ushort)native.Word(at+10), (ushort)native.Word(at+12));
+                FailIf(boss.State != 15 || boss.Position != expected.PrecisePosition ||
+                    boss.ZFixed != unchecked((short)native.Word(at+14)),
+                    $"Omuai edge-hop +{tick}: clone {boss.Position}/{boss.ZFixed}, native {expected.PrecisePosition}/{unchecked((short)native.Word(at+14))}.");
+                if (before == boss.Position) continue;
+                moved = true;
+                distinguishedTarget |= native[at+9] != unadjustedAngle;
+            }
+            FailIf(!moved || !distinguishedTarget,
+                "The edge-hop proof must distinguish the ROM's lowered target from the unadjusted angle.");
+        }
+        finally { root.Free(); }
+    }
+
     private void ValidateSeasonsOmuaiOrdinaryDeathRom()
     {
         var root = StartSeasonsAfterImpa(false);

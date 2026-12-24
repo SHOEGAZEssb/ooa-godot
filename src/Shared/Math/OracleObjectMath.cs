@@ -15,6 +15,16 @@ internal static class OracleObjectMath
         Mathf.Floor(position.X),
         Mathf.Floor(position.Y));
 
+    // bank0.add16BitRefs treats adjacent Y/X bytes as one little-endian word.
+    // Carry from the Y addition therefore increments X, unlike independent axes.
+    internal static Vector2 AddPackedPosition(Vector2 position, byte yOffset, byte xOffset)
+    {
+        int packed = (OracleObjectPosition.HighByte(position.X) << 8) | OracleObjectPosition.HighByte(position.Y);
+        int delta = (xOffset << 8) | yOffset;
+        ushort sum = unchecked((ushort)(packed + delta));
+        return new(sum >> 8, sum & 0xff);
+    }
+
     // checkObjectsCollidedFromVariables wraps radii, coordinate differences and doubled widths as bytes.
     // The overlap interval is [-radius, radius).
     internal static bool ObjectAxisOverlaps(int coordinateDifference, int firstRadius, int secondRadius)

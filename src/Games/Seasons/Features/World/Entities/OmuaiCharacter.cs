@@ -144,8 +144,11 @@ internal sealed partial class OmuaiCharacter : CarryableBossCharacter, ITerrainS
                 if (!UpdateHeight(ref _speedZ, ReturnGravity))
                 {
                     // func_4d36 admits targetX-1..targetX and targetY-3..targetY-2.
-                    Vector2 delta = Position.Floor() - _target + Vector2.Down * EdgeTargetYOffset;
-                    if (delta.X is < -1 or > 0 || delta.Y is < -1 or > 0) MoveToEdge(EdgeSpeed);
+                    // The same adjusted Y is left in B for ecom_moveTowardPosition.
+                    Vector2 landingTarget = _target - Vector2.Down * EdgeTargetYOffset;
+                    Vector2 delta = Position.Floor() - landingTarget;
+                    if (delta.X is < -1 or > 0 || delta.Y is < -1 or > 0)
+                        MoveToEdge(EdgeSpeed, landingTarget);
                     return;
                 }
                 _speedZ = ReturnSpeedZ;
@@ -247,11 +250,15 @@ internal sealed partial class OmuaiCharacter : CarryableBossCharacter, ITerrainS
     private void NextEdge()
     {
         _edge = (_edge + 1) & 3;
-        _target += new Vector2((sbyte)_data.Hops[2*_edge+1], (sbyte)_data.Hops[2*_edge]);
+        _target = OracleObjectMath.AddPackedPosition(_target, (byte)_data.Hops[2*_edge], (byte)_data.Hops[2*_edge+1]);
     }
     private void MoveToEdge(int speed)
     {
-        int angle = OracleObjectMovement.Shared.RelativeAngle(Position, _target);
+        MoveToEdge(speed, _target);
+    }
+    private void MoveToEdge(int speed, Vector2 target)
+    {
+        int angle = OracleObjectMovement.Shared.RelativeAngle(Position, target);
         Position = ApplyMovementSpeed(OracleObjectPosition.FromPixels(Position), speed, angle).PrecisePosition;
     }
 }

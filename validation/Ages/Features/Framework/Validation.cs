@@ -584,6 +584,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSeasonsPoisonMothOmuai, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsPoisonMothOmuaiReturnRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsOmuaiOrdinaryDeathRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsOmuaiEdgeHopRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsPoisonMothBoss, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsPoisonMothTrampoline, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsTrampolineInitializationRom, requiresRom: true, usesAgesFixture: false);
@@ -734,6 +735,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateOracleAnglesRom, requiresRom: true);
         RunIsolatedValidation(ValidateOracleVerticalMotionRom, requiresRom: true);
         RunIsolatedValidation(ValidateSharedNpcVerticalMotionRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedPackedCoordinateAddRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedWarpCameraAdmissionRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedDungeonHoleArrivalRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedThrownTileBoundaryRom, requiresRom: true, usesAgesFixture: false);
