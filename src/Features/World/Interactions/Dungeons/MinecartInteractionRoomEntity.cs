@@ -84,6 +84,7 @@ internal sealed partial class MinecartInteractionRoomEntity : DungeonInteraction
         _finished = true; Visible = false;
     }
 
+    public bool BlocksBeforeInteractions => false;
     public bool BlocksLink(Vector2 linkCenter)
     {
         if (Finished || _address == 0 || State != 1) return false;

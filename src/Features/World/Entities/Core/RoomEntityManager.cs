@@ -1479,9 +1479,8 @@ public sealed partial class RoomEntityManager : IDisposable
 	{
 		foreach (IRoomEntity entity in _activeEntities)
 		{
-			// INTERAC $16 clamps Link during its own dispatch, after movement.
-			if (beforeInteractions && entity is MinecartInteractionRoomEntity) continue;
-			if (entity is IRoomBlocker blocker && blocker.BlocksLink(linkCenter))
+			if (entity is IRoomBlocker blocker && (!beforeInteractions || blocker.BlocksBeforeInteractions) &&
+				blocker.BlocksLink(linkCenter))
 				return true;
 		}
 		return false;

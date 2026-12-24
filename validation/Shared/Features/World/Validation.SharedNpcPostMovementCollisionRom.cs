@@ -1,0 +1,66 @@
+namespace Oracles;
+
+public sealed partial class ValidationRoot
+{
+    // Primitive fixture owns the same scripted NPC post-movement collision
+    // operation as the source npcFaceLinkAndAnimate tail, without unrelated text.
+    private sealed class NpcCollisionProbe(NpcCharacter npc) : NpcRoomEntity(npc)
+    {
+        protected override bool InitializeNpc(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns) => true;
+        protected override void AdvanceNpc(RoomEntityFrame frame) => Entity.PreventPlayerPassing(frame.Player);
+    }
+
+    private void ValidateSharedNpcPostMovementCollisionRom()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, (root, _) =>
+            {
+                var session = root._gameplaySession!;
+                var world = session.Entities;
+                var rooms = session.Rooms;
+                var room = rooms.CurrentRoom;
+                var player = root._scene.Player;
+                world.Clear();
+                byte floor = (byte)Enumerable.Range(0, 256).First(tile => room.GetCollision((byte)tile) == 0 &&
+                    TilePropertyDatabase.For(rooms.AssetRoot).Type(room.ActiveCollisions, (byte)tile) == TerrainType.Normal &&
+                    TilePropertyDatabase.For(rooms.AssetRoot).Hazard(room.ActiveCollisions, (byte)tile) == HazardType.None);
+                for (int y = 2; y <= 6; y++)
+                for (int x = 3; x <= 8; x++)
+                    room.SetPositionTileAndCollision(new(x * 16 + 8, y * 16 + 8), floor, 0, 0);
+
+                var center = new Vector2(104, 88);
+                var npc = new NpcCharacter { Position = center, Visible = false };
+                npc.SetCollisionRadii(6, 6);
+                var actor = new NpcCollisionProbe(npc);
+                world.AddEntity(actor);
+                var frame = new RoomEntityFrame(player, 0, false);
+                const int speed = 0x3c, npcPage = 0xd240, radius = 6;
+                var start = center + new Vector2(-8.4921875f, -12.0078125f);
+                const int angle = 20; // southwest, as the native fast diagonal approach
+                player.WarpTo(start);
+                var native = new LinkCollisionRom(bankedStack: true, game: game);
+                native[0xd000] = 3; native[npcPage] = 1;
+                native.Word(0xd00c, (int)(start.X * 256));
+                native.Word(0xd00a, (int)(start.Y * 256));
+                native[0xd026] = native[0xd027] = radius;
+                native[npcPage + 0x26] = native[npcPage + 0x27] = radius;
+                native[npcPage + 0x0b] = (byte)center.Y;
+                native[npcPage + 0x0d] = (byte)center.X;
+                native.Call(game == OracleGame.Ages ? 0x5d9f : 0x5c90, speed: speed, angle: angle);
+                Vector2 nativeMoved = new Vector2(native.Word(0xd00c), native.Word(0xd00a)) / 256;
+                var displacement = player.World.ResolveNativeMovement(start, speed, angle, allowWallSlide: true);
+                FailIf(start + displacement != nativeMoved || !world.BlocksLink(nativeMoved) ||
+                    world.BlocksLink(nativeMoved, beforeInteractions: true),
+                    $"{game}: a scripted NPC must not veto the native fixed-point Link move before interactions.");
+                player.SetScriptedPosition(start + displacement);
+                int activeType = game == OracleGame.Ages ? 0xffae : 0xffac;
+                native[activeType] = 0x40;
+                native[activeType + 1] = 0xd2;
+                native.Call(game == OracleGame.Ages ? 0x2680 : 0x261d, bank: 0, objectPage: 0xd2, objectOffset: 0x40);
+                actor.UpdateFrame(frame, []);
+                var expected = new Vector2(native.Word(0xd00c), native.Word(0xd00a)) / 256;
+                FailIf(expected.X == start.X || expected.Y == nativeMoved.Y || player.PrecisePosition != expected,
+                    $"{game}: original post-object NPC clamp {expected} differs from {player.PrecisePosition} or lost the fractional movement.");
+            });
+    }
+}

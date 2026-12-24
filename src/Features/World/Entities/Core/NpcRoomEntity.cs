@@ -87,6 +87,7 @@ internal class NpcRoomEntity : NpcCharacterRoomEntityAdapter,
     }
     public bool TryQueueDialogue(Func<bool> tryShowDialogue)
     { if (_scripted) return false; _pendingDialogue = tryShowDialogue; return true; }
+    public virtual bool BlocksBeforeInteractions => !_scripted && !(_initializeStoryOnce && !Entity.Record.CanFace);
     public virtual bool BlocksLink(Vector2 linkCenter) => Entity.BlocksLinkCenter(linkCenter);
     public bool TryRunTalkScript(NpcInteractionTarget target, Player player, DialogueBox dialogue) =>
         Script?.TryInteract(target, player, dialogue) == true;
