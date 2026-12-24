@@ -4,7 +4,9 @@ namespace Oracles;
 /// <summary>
 /// One ordered tryToBreakTile call emitted by Ricky's movement or landing
 /// state. Keeping it as a spawn lets the room entity factory bind the active
-/// destination room after a companion-owned screen transition.
+/// destination room after a companion-owned screen transition. The native
+/// helper executes in the companion visit, before the physical PART pass;
+/// publish the break immediately when an object update is active.
 /// </summary>
 internal sealed partial class RickyTileBreakRoomEntity : Node2D,
     IRoomEntity, IFixedRoomEntity, IRoomEntityLifetime
@@ -42,4 +44,4 @@ internal sealed record RickyTileBreakSpawn(
     Vector2 Position,
     int Source,
     int Group,
-    int Room) : RoomEntitySpawn;
+    int Room) : RoomEntitySpawn(UpdateThisFrame: true);
