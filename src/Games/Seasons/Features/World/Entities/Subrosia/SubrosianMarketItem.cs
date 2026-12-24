@@ -11,7 +11,9 @@ internal sealed class SubrosianMarketItem : NativeNpcRoomEntity
     private const int PriceStride = 4, RewardStride = 2, InventoryPage = 0xc600;
     private readonly SeasonsGameplaySession _session;
     private readonly SeasonsTalkNpcDatabase _data;
-    private readonly int _item;
+    private readonly NativeObjectInstruction _source;
+    private readonly OracleRoomData _room;
+    private int ItemSubtype => ReadByte(0x42);
     private int _counter;
     private bool _fading;
     public override bool UpdatesDuringDialogue => true;
@@ -19,16 +21,14 @@ internal sealed class SubrosianMarketItem : NativeNpcRoomEntity
 
     internal SubrosianMarketItem(SeasonsGameplaySession session, SeasonsTalkNpcDatabase data,
         NativeObjectInstruction source, OracleRoomData room)
-        : this(session, data, source, room, SelectItem(session, data, source.SubId)) { }
-
-    private SubrosianMarketItem(SeasonsGameplaySession session, SeasonsTalkNpcDatabase data,
-        NativeObjectInstruction source, OracleRoomData room, int item)
-        : base(data.Create(source with { SubId = item }, room, session.World.SpritePalettes), session.Memory, session.Link,
+        : base(data.Create(source, room, session.World.SpritePalettes), session.Memory, session.Link,
             index => data.Animation(source.Id, index), data.Text)
     {
         _session = session;
         _data = data;
-        _item = item;
+        _source = source;
+        _room = room;
+        Npc.DeferNativeGraphics();
     }
 
     private static int SelectItem(SeasonsGameplaySession session, SeasonsTalkNpcDatabase data, int shelf)
@@ -50,11 +50,22 @@ internal sealed class SubrosianMarketItem : NativeNpcRoomEntity
     {
         const int alwaysUpdate = 0x80;
         WriteByte(Enabled, ReadByte(Enabled) | alwaysUpdate);
+        // The placed shelf subtype remains in its slot until state zero selects stock.
+        int selected = SelectItem(_session, _data, ItemSubtype);
+        if (selected != ItemSubtype)
+        {
+            WriteByte(0x42, selected);
+            Vector2 position = Npc.Position;
+            _data.Create(_source with { SubId = selected }, _room, _session.World.SpritePalettes, Npc);
+            Npc.Position = position;
+        }
+        else Npc.InitializeDeferredGraphics();
         var prices = _data.NativeTable("market-prices");
         for (int i = 1; i < PriceStride; i++)
-            WriteByte(CurrencyOffset + i - 1, prices[_item * PriceStride + i]);
+            WriteByte(CurrencyOffset + i - 1, prices[ItemSubtype * PriceStride + i]);
         Npc.SetScriptVisible(true);
-        Script = new SubrosianMarketScriptHost(this, _session, _data, _item);
+        Npc.SetExplicitDrawPriority(ObjectDrawPriority.BehindLinkZIndex);
+        Script = new SubrosianMarketScriptHost(this, _session, _data, ItemSubtype);
         Npc.SetScriptButtonSensitive(true);
         return false;
     }
@@ -63,7 +74,7 @@ internal sealed class SubrosianMarketItem : NativeNpcRoomEntity
     private int CurrencyCost => ReadByte(CurrencyAmount);
     internal int OreCost => _session.Entities.Treasures.RupeeValue(ReadByte(OrePriceIndex));
 
-    private bool CanAfford() => _item == Ribbon
+    private bool CanAfford() => ItemSubtype == Ribbon
         ? _session.Inventory.HasTreasure(SeasonsTreasureId.StarOre)
         : _session.Inventory.OreChunks >= OreCost &&
             (CurrencyCost == 0 || _session.Save.ReadWramByte(CurrencyAddress) >= CurrencyCost);
@@ -106,12 +117,16 @@ internal sealed class SubrosianMarketItem : NativeNpcRoomEntity
             case 0:
                 Npc.SetScriptButtonSensitive(false);
                 Npc.SetBlocksLink(false);
-                Npc.ZIndex = ObjectDrawPriority.FixedHighPriorityZIndex;
-                const int itemHeight = 14;
-                Npc.Position = OracleObjectMath.ToPixelPosition(player.Position) + Vector2.Up * itemHeight;
-                player.BeginGetItemTwoHandPose();
+                Npc.SetExplicitDrawPriority(ObjectDrawPriority.FixedHighPriorityZIndex);
+                const int itemHeight = 14, xHigh = 0x4d, yHigh = 0x4b;
+                Vector2 link = OracleObjectMath.ToPixelPosition(player.Position);
+                WriteByte(xHigh, (int)link.X);
+                WriteByte(yHigh, (int)link.Y - itemHeight);
+                // $cc6a/$cc6b request LINK_STATE_04 with parameter $01. Link
+                // owns the pose and its text/mask release on subsequent updates.
+                player.RequestGetItemState(1);
                 Pay();
-                if (_item == BombUpgrade)
+                if (ItemSubtype == BombUpgrade)
                 {
                     WriteByte(Substate, Fuse);
                     _counter = FuseUpdates;
@@ -121,10 +136,10 @@ internal sealed class SubrosianMarketItem : NativeNpcRoomEntity
                 GiveItem();
                 break;
             case HoldItem:
-                if (!_session.Dialogue.IsOpen) Finish(player);
+                if (!_session.Dialogue.IsOpen) Finish();
                 break;
             default:
-                AdvanceBombUpgrade(player);
+                AdvanceBombUpgrade();
                 break;
         }
     }
@@ -132,7 +147,7 @@ internal sealed class SubrosianMarketItem : NativeNpcRoomEntity
     private void Pay()
     {
         // giveTreasure removes the Star Ore when granting the Ribbon.
-        if (_item == Ribbon) return;
+        if (ItemSubtype == Ribbon) return;
         if (CurrencyCost > 0)
         {
             int balance = _session.Save.ReadWramByte(CurrencyAddress);
@@ -148,20 +163,20 @@ internal sealed class SubrosianMarketItem : NativeNpcRoomEntity
     private void GiveItem()
     {
         var rewards = _data.NativeTable("market-rewards");
-        int treasure = rewards[_item * RewardStride], parameter = rewards[_item * RewardStride + 1];
+        int treasure = rewards[ItemSubtype * RewardStride], parameter = rewards[ItemSubtype * RewardStride + 1];
         if (treasure == TreasureId.Ring)
         {
             var tiers = GashaSpotDatabase.For(_session.Rooms.AssetRoot);
             _session.Inventory.GiveUnappraisedRing(tiers.SelectRing(parameter, _session.Entities.NextRandomValue()));
         }
         else _session.Inventory.GiveTreasure(treasure, parameter);
-        int message = _data.NativeTable("market-messages")[_item];
+        int message = _data.NativeTable("market-messages")[ItemSubtype];
         _session.ShowText(message, _data.Text(message));
         if (treasure != TreasureId.HeartPiece) _session.Sound.PlaySound(SoundId.SndGetItem);
     }
 
     private const int FuseUpdates = 128, FlashPeriod = 4, WhiteHoldUpdates = 30;
-    private void AdvanceBombUpgrade(Player player)
+    private void AdvanceBombUpgrade()
     {
         const int explosionAnimation = 8, upgradeMessage = 0x2b0e;
         var transition = _session.Transitions;
@@ -194,15 +209,14 @@ internal sealed class SubrosianMarketItem : NativeNpcRoomEntity
                 break;
             case Refill:
                 if (transition.NativePaletteFadeActive) return;
-                Finish(player);
+                Finish();
                 _session.ShowText(upgradeMessage, _data.Text(upgradeMessage));
                 break;
         }
     }
 
-    private void Finish(Player player)
+    private void Finish()
     {
-        player.EndGetItemTwoHandPose();
         _session.DisabledObjects = 0;
         _session.Memory.SetField("wMenuDisabled", 0);
         Delete();

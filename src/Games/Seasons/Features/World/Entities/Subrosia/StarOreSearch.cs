@@ -3,7 +3,7 @@ namespace Oracles;
 // datingRosaEvent.s $31:$02 reserves one invisible slot for the entire beach.
 internal sealed class StarOreSearch(SeasonsGameplaySession session, SeasonsTalkNpcDatabase data,
     NativeObjectInstruction source, OracleRoomData room) : NativeNpcRoomEntity(
-        data.Create(source, room, session.World.SpritePalettes), session.Memory, session.Link,
+        NpcCharacter.CreateLogicOnly(room, source), session.Memory, session.Link,
         index => data.Animation(source.Id, index), data.Text), IScrollPersistentRoomEntity
 {
     private const int TargetRoom = 0x70, TargetTile = 0x71, LastRoom = 0x72;

@@ -26,6 +26,11 @@ public sealed partial class ValidationRoot
                 native.InitializeNpcInteractions();
                 app.Step(1, Vector2.Zero);
                 var controller = s.Entities.EntityAdapters<StarOreSearch>().Single();
+                FailIf(!controller.Npc.IsLogicOnly || controller.Npc.Visible ||
+                    controller.Npc.CurrentAnimationCounter != native[0xd260] ||
+                    controller.Npc.CurrentAnimationParameter != native[0xd261] ||
+                    controller.Npc.NativeDrawFlags != native[0xd25a],
+                    "Star Ore search owns an invisible native slot with no animation or graphics initialization.");
                 int target = controller.ReadByte(0x70), tile = controller.ReadByte(0x71);
                 FailIf(target != native[0xd270] || tile != native[0xd271] ||
                     s.Random.CaptureState().Rng1 != native[0xff94] || s.Random.CaptureState().Rng2 != native[0xff95],
@@ -96,6 +101,46 @@ public sealed partial class ValidationRoot
         app.Step(1, Vector2.Zero, ["attack"], ["attack"]);
     }
 
+    private void ValidateSeasonsMarketStateZeroRom()
+    {
+        var root = StartSeasonsAfterImpa(false);
+        try
+        {
+            var s = root._seasonsGameplay!;
+            var data = new SeasonsTalkNpcDatabase();
+            const int slot = 15, page = 0xdf40;
+            foreach (byte essences in new byte[] { 3, 7 })
+            {
+                s.Save.WriteField("wEssencesObtained", essences);
+                var native = new DialogueRom(s.Save);
+                const int shelf = 0x0d;
+                native.AddNpc(slot, 0x81, shelf, 104, 72);
+                var source = new NativeObjectInstruction(0, 0, 2, false, 0,
+                    0x81, shelf, 72, 104, 0, 0, 0, 0, "subrosianShop.s");
+                var actor = new SubrosianMarketItem(s, data, source, s.Room);
+                try
+                {
+                    actor.BindNativeInteractionSlot(slot);
+                    FailIf(actor.ReadByte(0x42) != native[page + 2] || actor.Npc.Visible ||
+                        actor.ReadByte(0x44) != native[page + 4],
+                        "The placed shelf subtype must survive allocation until its first update.");
+                    native.InitializeNpcInteractions();
+                    actor.UpdateFrame(new(s.Link, 0, false), []);
+                    FailIf(actor.ReadByte(0x42) != native[page + 2] ||
+                        actor.ReadByte(0x44) != native[page + 4] ||
+                        actor.Npc.NativeDrawFlags != native[page + 0x1a] ||
+                        actor.Npc.CurrentAnimationCounter != native[page + 0x20] ||
+                        actor.ReadByte(0x77) != native[page + 0x37] ||
+                        actor.ReadByte(0x78) != native[page + 0x38] ||
+                        actor.ReadByte(0x79) != native[page + 0x39],
+                        $"Market shelf state-zero stock for essence mask {essences:x2}: ROM subtype {native[page + 2]:x2}, clone {actor.ReadByte(0x42):x2}.");
+                }
+                finally { actor.ReleaseNativeInteractionSlot(); actor.Npc.Free(); }
+            }
+        }
+        finally { root.Free(); }
+    }
+
     private void ValidateSeasonsRosaMarketRom()
     {
         var root = StartSeasonsAfterImpa(false);
@@ -149,6 +194,9 @@ public sealed partial class ValidationRoot
                     (choice == 0 && (!s.Dialogue.IsOpen || s.Dialogue.SourceTextId != native.Word(0xcba2) - 0x400)) ||
                     (choice == 1 && s.Dialogue.IsOpen),
                     $"Ribbon trade ore={hasOre}, choice={choice}: bought {s.Save.ReadField("wBoughtSubrosianShopItems")}/{native[0xc642]}, text {s.Dialogue.SourceTextId:x4}/{native.Word(0xcba2):x4}, state {item.ReadByte(0x44)}/{native[0xd144]}, treasures {s.Save.ReadWramByte(0xc69a):x2}/{native[0xc69a]:x2}.");
+                if (accepted)
+                    FailIf(!s.Link.IsHoldingItemTwoHands || s.Memory.ReadWramByte(0xd030) != 0x0f,
+                        "The original shop requests shared Link state04 and its two-handed native animation.");
                 s.Dialogue.Close();
                 app.Step(8, Vector2.Zero);
                 FailIf(s.DisabledObjects != 0 || s.Link.IsHoldingItemTwoHands || s.Memory.ReadField("wMenuDisabled") != 0,
@@ -171,10 +219,15 @@ public sealed partial class ValidationRoot
             app.Step(32, Vector2.Zero);
             FailIf(s.Dialogue.SourceTextId != 0x2b0d, "The upgrade must first ask Link to hold the bomb.");
             s.Dialogue.Close();
-            for (int i = 0; i < 32 && !s.Link.IsHoldingItemTwoHands; i++) app.Step(1, Vector2.Zero);
-            FailIf(!s.Link.IsHoldingItemTwoHands || s.Inventory.OreChunks != 0 || s.Inventory.Bombs != 0,
-                "The shop must take 50 Ore Chunks and 10 Bombs when Link holds up the bomb.");
-            app.Step(127, Vector2.Zero);
+            // The fuse begins in the shop's state3/substate0 dispatch. Link
+            // consumes the state04 request and initializes his pose on later visits.
+            for (int i = 0; i < 32 && upgrade.ReadByte(0x45) != 2; i++) app.Step(1, Vector2.Zero);
+            FailIf(upgrade.ReadByte(0x45) != 2 || s.Inventory.OreChunks != 0 || s.Inventory.Bombs != 0,
+                "The shop must take 50 Ore Chunks and 10 Bombs when it starts the fuse.");
+            app.Step(2, Vector2.Zero);
+            FailIf(!s.Link.IsHoldingItemTwoHands || s.Memory.ReadWramByte(0xd030) != 0x0f,
+                "Link must initialize the shared get-item state during the fuse.");
+            app.Step(125, Vector2.Zero);
             FailIf(upgrade.Npc.Record.SpriteName != "spr_common_items", "Bomb fuse ended before update 128.");
             app.Step(1, Vector2.Zero);
             FailIf(upgrade.Npc.Record is not { SpriteName: "spr_common_sprites", TileBase: 0x0c, Palette: 2 } ||
@@ -182,10 +235,11 @@ public sealed partial class ValidationRoot
             app.Step(180, Vector2.Zero);
             FailIf(s.Dialogue.SourceTextId != 0x2b0e || s.Inventory.OreChunks != 0 ||
                 s.Inventory.MaxBombs != capacity + 0x20 || s.Inventory.Bombs != s.Inventory.MaxBombs ||
-                s.DisabledObjects != 0 || s.Link.IsHoldingItemTwoHands,
+                s.DisabledObjects != 0,
                 $"Bomb upgrade: TX_{s.Dialogue.SourceTextId:x4}, {s.Inventory.OreChunks} ore, {s.Inventory.Bombs:x2}/{s.Inventory.MaxBombs:x2} bombs.");
             s.Dialogue.Close();
             app.Step(8, Vector2.Zero);
+            FailIf(s.Link.IsHoldingItemTwoHands, "Shared Link state04 must release after the upgrade's last textbox.");
             CheckMarketRestocking(s, app);
         }
         finally { root.Free(); }
