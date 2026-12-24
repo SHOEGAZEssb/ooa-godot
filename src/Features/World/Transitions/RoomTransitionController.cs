@@ -1841,9 +1841,12 @@ public class RoomTransitionController : IDisposable
 		if (!retainedMount)
 			_player.FinishRoomWarpTransition(_destinationWalk ? _warpWalkEnd :
 				_roomPackArrival is not null ? _player.PrecisePosition : _player.Position,
+				// Full top-down room loads clear Object.angle regardless of the
+				// standing handler (including $0a surfacing). The first swim
+				// entry keeps that zero angle during its locked momentum phase.
 				resetMovementAngle: !ExtendedSequenceActive && !_destinationWalk && _roomPackArrival is null &&
-					(_pendingWarp.DestinationTransition is WarpDestinationTransition.Basic or WarpDestinationTransition.Fall ||
-					 _player.World.SideScrolling && _pendingWarp.DestinationTransition == WarpDestinationTransition.SetRespawn),
+					!_pendingWarp.MountedArrival && (!_player.World.SideScrolling ||
+					 _pendingWarp.DestinationTransition is WarpDestinationTransition.Basic or WarpDestinationTransition.Fall or WarpDestinationTransition.SetRespawn),
 				preserveNativeAnimation: _roomPackArrival is not null);
 		if (_warps.HandlerFor(_pendingWarp.DestinationTransition) is not (WarpTransitionHandler.SetRespawn or WarpTransitionHandler.Shifted))
 			_deathRespawnPoints.RecordWarpDestination(_pendingWarp.DestinationTransition);

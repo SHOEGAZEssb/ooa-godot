@@ -207,9 +207,6 @@ public partial class Player : Node2D
 	private int _sideScrollSwimmingState;
 	private int _sideScrollSwimBurstState;
 	private int _sideScrollSwimBurstCounter;
-	private int _sideScrollSwimAnimationFrame;
-	private int _sideScrollSwimAnimationCounter;
-	private bool _sideScrollSwimMermaidAnimation;
 	private int _sideScrollMermaidImpulseCounter;
 	private int _sideScrollBubbleCounter;
 	private bool _swordUnderwaterAnimation;
@@ -701,12 +698,13 @@ public partial class Player : Node2D
 	internal int SideScrollSwimmingState => _sideScrollSwimmingState;
 	internal int SideScrollSwimBurstState => _sideScrollSwimBurstState;
 	internal int SideScrollSwimBurstCounter => _sideScrollSwimBurstCounter;
-	internal int SideScrollSwimAnimationFrame =>
-		_sideScrollSwimAnimationFrame;
-	internal int SideScrollSwimAnimationCounter =>
-		_sideScrollSwimAnimationCounter;
-	internal bool SideScrollSwimMermaidAnimation =>
-		_sideScrollSwimMermaidAnimation;
+	private int SideScrollSwimAnimationMode => _inventory.RuntimeState.ReadWramByte(0xd030);
+	internal int SideScrollSwimAnimationFrame => SideScrollSwimAnimationMode is 0x11 or 0x17
+		? LinkNativeAnimationDatabase.For(AssetRoot).FrameIndex(_inventory.RuntimeState, SideScrollSwimAnimationMode, 2)
+		: 0;
+	internal int SideScrollSwimAnimationCounter => SideScrollSwimAnimationMode is 0x11 or 0x17
+		? _inventory.RuntimeState.ReadWramByte(0xd020) : 0;
+	internal bool SideScrollSwimMermaidAnimation => SideScrollSwimAnimationMode == 0x11;
 	internal bool TopDownSwimming => _topDownSwimmingState != 0;
 	internal int TopDownSwimmingState => _topDownSwimmingState;
 	internal int TopDownSwimmingEntryCounter => _topDownSwimmingEntryCounter;
@@ -1072,7 +1070,7 @@ public partial class Player : Node2D
 		{
 			ClearSideScrollState(position);
 		}
-		ClearTopDownAirState(resetAnimation: !preserveNativeAnimation && !preserveTopDownSwimming);
+		ClearTopDownAirState(resetAnimation: !preserveNativeAnimation && !preserveTopDownSwimming && !preserveSideScrollSwimming);
 		if (!preserveTopDownSwimming)
 			ClearTopDownSwimmingState();
 		if (!preserveTopDownSwimming && !preserveSideScrollSwimming && !preserveLedgeJump)

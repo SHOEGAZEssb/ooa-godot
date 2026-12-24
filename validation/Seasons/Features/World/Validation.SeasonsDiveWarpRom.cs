@@ -122,7 +122,9 @@ public sealed partial class ValidationRoot
                 FailIf(s.Link.PrecisePosition != nativePosition ||
                     s.Link.SideScrollSwimming && (s.Link.SideScrollAngle != rom[0xd009] || s.Link.SideScrollSpeedRaw != rom[0xd010]) ||
                     s.Transitions.IsTransitioning != (rom.ReadNativeByte(0xc4ab) != 0) ||
-                    s.Link.SideScrollSwimmingState != rom[0xcc5d] || !sounds.Requests.SequenceEqual(rom.Sounds),
+                    s.Link.SideScrollSwimmingState != rom[0xcc5d] || s.Link.SideScrollSwimmingState == 2 &&
+                    (s.Memory.ReadWramByte(0xd030) != rom[0xd030] || s.Memory.ReadWramByte(0xd031) != rom[0xd031] ||
+                     s.Memory.ReadWramByte(0xd020) != rom[0xd020]) || !sounds.Requests.SequenceEqual(rom.Sounds),
                     $"{source} arrival update {update} Link {s.Link.PrecisePosition}/{nativePosition}, " +
                     $"angle {s.Link.SideScrollAngle}/{rom[0xd009]}, speed {s.Link.SideScrollSpeedRaw}/{rom[0xd010]}, " +
                     $"swim {s.Link.SideScrollSwimmingState}/{rom[0xcc5d]}, fade {s.Transitions.IsTransitioning}/{rom.ReadNativeByte(0xc4ab)}, " +

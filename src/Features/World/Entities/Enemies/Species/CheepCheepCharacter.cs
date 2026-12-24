@@ -36,7 +36,8 @@ internal partial class CheepCheepCharacter : EnemyCharacter
 
     internal void UpdateFrame()
     {
-        if (IsDead || BeginFrame()) return;
+        // enemyCode2c falls through to normal patrol on ENEMYSTATUS_JUST_HIT.
+        if (IsDead || BeginFrame(continueDuringJustHit: true)) return;
         switch (State)
         {
             case 0:

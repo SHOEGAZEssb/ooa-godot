@@ -410,6 +410,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSharedEdgeWarpWalkRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedStationaryArrivalMenuRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedPackedWalkArrivalRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedStandingWaterArrivalRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedStairFadeTimeline, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedFallingTreasureRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateStrangeForceInitializationCheckpoint, requiresRom: true, usesAgesFixture: false);

@@ -162,10 +162,33 @@ public sealed partial class ValidationRoot
             FailIf(IsTransitioning || _activeGroup != 5 || _rooms.CurrentRoom.Id != 0xcc ||
                 _player.Position != new Vector2(0x28, 0x18) || _player.SideScrollSwimming,
                 $"Room 7:05 exit did not finish at source destination 5:cc/$12: {_activeGroup:x1}:{_rooms.CurrentRoom.Id:x2} {_player.Position}.");
+            // The cleared destination Link has angle $00, not the outgoing
+            // side-view momentum. The imported $04 arrival sets facing but
+            // does not change angle, so the first surface swim entry drifts up.
+            var warps = WarpDatabase.For(AgesGameContent.AssetRoot);
+            FailIf(!warps.TryGetEdgeWarp(7, 0x05, Vector2I.Up, new Vector2(exitX, exitY), out var request),
+                "The water exit must use the original edge source.");
+            var warp = warps.ResolveDestination(request, _saveData);
+            FailIf(warp.DestinationTransition != 4 || warp.DestinationGroup != 5 || warp.DestinationRoom != 0xcc,
+                "The water exit must use the original packed standing arrival.");
             Vector2 destination = _player.Position;
-            StepGameplayUpdates(1, Vector2.Zero);
-            FailIf(_player.PrecisePosition != destination,
-                "The first 5:cc destination update retained side-view swim momentum or exit walking.");
+            var native = new BraceletRom(_currentRoom, destination, ObjectDirection.Up, 0xff);
+            native.LoadSave(_saveData);
+            native[0xcc2d] = 5;
+            native.InitializeWarpArrival(warp.DestinationTransition | warp.DestinationParameter << 4, 0);
+            native.UpdateLinkItems(1, 0); // the palette release admits the entry visit
+            FailIf(_player.PrecisePosition != new Vector2(native.Word(0xd00c), native.Word(0xd00a)) / 256 ||
+                _player.TopDownSwimmingState != native[0xcc5d] || _player.TopDownSwimAngle != native[0xd009],
+                "The packed water arrival must enter native surface swimming with the cleared angle.");
+            for (int visit = 2; visit <= 12; visit++)
+            {
+                StepGameplayUpdates(1, Vector2.Zero);
+                native.UpdateLinkItems(visit, 0);
+                var expected = new Vector2(native.Word(0xd00c), native.Word(0xd00a)) / 256;
+                FailIf(_player.PrecisePosition != expected || _player.TopDownSwimAngle != native[0xd009] ||
+                    _player.TopDownSwimmingState != native[0xcc5d],
+                    $"5:cc destination visit {visit}: {_player.PrecisePosition}/{expected}, angle {_player.TopDownSwimAngle}/{native[0xd009]}.");
+            }
         }
 
         // findScreenEdgeWarpSource copies the DOWN bit as well; the initial

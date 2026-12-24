@@ -61,7 +61,9 @@ public sealed partial class ValidationRoot
                 Field("_sideScrollVelocityCounter") != rom[0xd012] || Field("_sideScrollVelocityInterval") != rom[0xd013] ||
                 _player.SideScrollSwimBurstState != rom[0xd035] ||
                 _player.SideScrollSwimBurstState != 0 && _player.SideScrollSwimBurstCounter != rom[0xd006] ||
-                _player.SideScrollSwimAnimationCounter != rom[0xd020],
+                _player.SideScrollSwimAnimationCounter != rom[0xd020] ||
+                _inventory.RuntimeState.ReadWramByte(0xd030) != rom[0xd030] ||
+                _inventory.RuntimeState.ReadWramByte(0xd031) != rom[0xd031],
                 $"{context}: swim velocity, burst or animation differs from native speed/target/counter/interval=${rom[0xd010]:x2}/${rom[0xd011]:x2}/${rom[0xd012]:x2}/${rom[0xd013]:x2}, burst/counter=${rom[0xd035]:x2}/${rom[0xd006]:x2}, animCounter=${rom[0xd020]:x2}.");
         }
         var random = _random.CaptureState();

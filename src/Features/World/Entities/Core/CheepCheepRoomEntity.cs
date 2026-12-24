@@ -10,7 +10,8 @@ internal sealed class CheepCheepRoomEntity
         : base(enemy, enemy.SetTransitionDrawOffset,
             EnemyCombatDescriptor.WithContactDamage(source, enemy,
                 enemy.Record.DamageQuarters, enemy.TakeSwordHit, enemy.TakeBurnHit,
-                enemy.ApplySwordKnockback, soundRequested))
+                enemy.ApplySwordKnockback, soundRequested,
+                acceptedLinkContact: enemy.DeferNativeHitStatus))
     { }
 
     public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns) =>

@@ -151,7 +151,7 @@ public partial class Player
 			ZIndex = NormalZIndex;
 		_walking = false;
 
-		SetTopDownSwimAnimation(0x0b);
+		SetSwimmingAnimation(0x0b);
 		_world.SpawnDrowningSplash(Position, HazardType.Water);
 		QueueRedraw();
 	}
@@ -300,7 +300,7 @@ public partial class Player
 
 	// overworldSwimmingState1 and linkUpdateDiving own the same native
 	// animation cursor used by ordinary Link graphics publication.
-	private void SetTopDownSwimAnimation(int mode)
+	private void SetSwimmingAnimation(int mode)
 	{
 		_scriptedLinkAnimationMode = null;
 		LinkNativeAnimationDatabase.For(AssetRoot).Set(_inventory.RuntimeState, mode);
@@ -336,7 +336,7 @@ public partial class Player
 			_topDownSwimmingData.Parameters;
 		_topDownDiving = true;
 		_topDownDiveCounter = parameters.DiveUpdates;
-		SetTopDownSwimAnimation(0x0c);
+		SetSwimmingAnimation(0x0c);
 		ZIndex = DivingZIndex;
 		_world.SpawnDrowningSplash(Position, HazardType.Water);
 		QueueRedraw();
@@ -345,7 +345,7 @@ public partial class Player
 	private void SurfaceFromTopDownDive()
 	{
 		_topDownDiving = false;
-		SetTopDownSwimAnimation(0x0b);
+		SetSwimmingAnimation(0x0b);
 		if (ZIndex == DivingZIndex)
 			ZIndex = NormalZIndex;
 		QueueRedraw();
@@ -430,7 +430,6 @@ public partial class Player
 		_sideScrollAirborne = false;
 		SideScrollClimbing = false;
 		_airborneLinkAnimationMode = AirborneLinkAnimationMode.None;
-		ResetLinkWalkAnimation();
 		_sideScrollSpeedZ = 0;
 		_sideScrollReducedGravity = false;
 		ClearCapeParents();
@@ -462,13 +461,8 @@ public partial class Player
 			}
 			else
 			{
-				_sideScrollSwimMermaidAnimation = HasMermaidSuit;
-				_sideScrollSwimAnimationFrame = 0;
-				_sideScrollSwimAnimationCounter =
-					_sideScrollPlayerData.SwimmingFrame(
-						_sideScrollSwimMermaidAnimation,
-						frame: 0,
-						direction: (int)_facing).Duration;
+				// linkUpdateSwimming_sidescroll selects the shared native cursor.
+				SetSwimmingAnimation(HasMermaidSuit ? 0x11 : 0x17);
 			}
 			return;
 		}
@@ -519,7 +513,7 @@ public partial class Player
 				(_random.Next().Value & 0x1f) + 50;
 			_world.SpawnSideScrollBubble(_precisePosition);
 		}
-		AdvanceSideScrollSwimAnimation();
+		AdvanceNativeLinkAnimation();
 	}
 
 	private void UpdateSideScrollFlippers(
@@ -634,17 +628,6 @@ public partial class Player
 		UpdateSideScrollVelocity(inputAngle, inAir: false);
 	}
 
-	private void AdvanceSideScrollSwimAnimation()
-	{
-		if (--_sideScrollSwimAnimationCounter > 0)
-			return;
-		_sideScrollSwimAnimationFrame ^= 1;
-		_sideScrollSwimAnimationCounter =
-			_sideScrollPlayerData.SwimmingFrame(
-				_sideScrollSwimMermaidAnimation,
-				_sideScrollSwimAnimationFrame,
-				(int)_facing).Duration;
-	}
 
 	private void StartSideScrollDrowningWithoutEntryEffects()
 	{

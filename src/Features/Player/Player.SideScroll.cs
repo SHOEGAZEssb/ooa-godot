@@ -412,15 +412,7 @@ public partial class Player
 		_world.PlaySound(parameters.LandSound);
 	}
 
-	private void AdvanceSideScrollAirAnimation()
-	{
-		if (_airborneLinkAnimationMode == AirborneLinkAnimationMode.SideScrollSwim)
-		{
-			AdvanceSideScrollSwimAnimation();
-			return;
-		}
-		AdvanceNativeLinkAnimation();
-	}
+	private void AdvanceSideScrollAirAnimation() => AdvanceNativeLinkAnimation();
 
 	private void SetSideScrollTerrainSpeed(
 		int terrainMode,
@@ -549,9 +541,6 @@ public partial class Player
 		_sideScrollSwimmingState = 0;
 		_sideScrollSwimBurstState = 0;
 		_sideScrollSwimBurstCounter = 0;
-		_sideScrollSwimAnimationFrame = 0;
-		_sideScrollSwimAnimationCounter = 0;
-		_sideScrollSwimMermaidAnimation = false;
 		_sideScrollMermaidImpulseCounter = 0;
 		_sideScrollBubbleCounter = 0;
 		_sideScrollSquishVertical = false;

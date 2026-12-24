@@ -459,7 +459,7 @@ public partial class Player
 
 	private void DrawSideScrollSwimmingBody(Vector2 drawOffset)
 	{
-		Texture2D swimTexture = _sideScrollSwimMermaidAnimation
+		Texture2D swimTexture = SideScrollSwimMermaidAnimation
 			? DamagePaletteActive
 				? Sprites.DamageSideScrollMermaidTexture
 				: Sprites.SideScrollMermaidTexture
@@ -472,7 +472,7 @@ public partial class Player
 				NormalSpriteOrigin + drawOffset,
 				new Vector2(16, 16)),
 			new Rect2(
-				_sideScrollSwimAnimationFrame * 16,
+				SideScrollSwimAnimationFrame * 16,
 				(int)_facing * 16,
 				16,
 				16));

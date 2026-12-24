@@ -105,6 +105,61 @@ public sealed partial class ValidationRoot
             });
     }
 
+    private void ValidateSharedStandingWaterArrivalRom()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, (root, batched) =>
+            {
+                bool seasons = game == OracleGame.Seasons;
+                int roomId = seasons ? 0x3d : 0x00;
+                int packed = seasons ? 0x66 : 0x14;
+                if (seasons) root._seasonsGameplay!.DebugTravel(0, roomId);
+                else root.LoadDebugRoom(0, roomId);
+                var session = root._gameplaySession!;
+                var rooms = session.Rooms;
+                var link = root._scene.Player;
+                var transitions = session.Transitions;
+                var app = new ApplicationValidationFixture(root);
+                link.Inventory.GiveTreasure(TreasureId.Flippers, 0);
+                link.Inventory.EquipA(0);
+                link.Inventory.EquipB(0);
+                var spawn = PackedPosition(packed);
+                foreach (int mode in new[] { WarpDestinationTransition.Basic, WarpDestinationTransition.SetRespawn, 0x0a })
+                {
+                    session.Entities.Clear();
+                    link.WarpTo(spawn);
+                    link.SetNativeCutsceneAngle(ObjectAngle.Left);
+                    transitions.ApplyWarpWithFadeOut(link, new Warp(0, roomId, packed, 0,
+                        WarpSourceTransition.FadeOut, 0, roomId, packed, 0, mode,
+                        PreserveDestinationSeason: true));
+                    app.Step((int)RoomTransitionController.WarpFadeFrames, Vector2.Zero, batched: batched);
+                    FailIf(!transitions.IsTransitioning || link.PrecisePosition != spawn ||
+                        link.World.GetActiveTerrain(spawn).Terrain.Hazard != HazardType.Water,
+                        $"{game}: native standing water arrival must stage a cleared object on water.");
+                    // The native full-room initializer clears w1Link before
+                    // applyWarpDest; standing handler $0a never rewrites angle.
+                    var native = new BraceletRom(rooms.CurrentRoom, spawn, ObjectDirection.Up, 0xff, game: game);
+                    native.LoadSave(rooms.SaveData);
+                    native.SetNativeByte(rooms.RuntimeState.FieldAddress("wActiveGroup"), 0);
+                    native.InitializeWarpArrival(mode, 0);
+                    FailIf(native[0xd009] != 0, $"{game}: standing handler ${mode:x2} must retain the cleared angle.");
+                    session.Entities.Clear();
+                    int visits = 0;
+                    for (int i = 0; i < 80 && visits < 12; i++)
+                    {
+                        app.Step(1, Vector2.Zero, batched: batched);
+                        if (transitions.IsTransitioning) continue;
+                        native.UpdateLinkItems(++visits, 0);
+                        var expected = new Vector2(native.Word(0xd00c), native.Word(0xd00a)) / 256;
+                        FailIf(link.PrecisePosition != expected || link.TopDownSwimmingState != native[0xcc5d] ||
+                            link.TopDownSwimAngle != native[0xd009] || link.LinkAnimationCounter != native[0xd020],
+                            $"{game}: arrival ${mode:x2} visit {visits} XY {link.PrecisePosition}/{expected}, swim {link.TopDownSwimmingState}/{native[0xcc5d]}, angle {link.TopDownSwimAngle}/{native[0xd009]}.");
+                    }
+                    FailIf(visits != 12, $"{game}: standing water arrival must regain control.");
+                }
+            });
+    }
+
     private void ValidateSharedStairFadeTimeline()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })

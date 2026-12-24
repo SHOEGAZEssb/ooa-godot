@@ -81,6 +81,32 @@ public sealed partial class ValidationRoot
                 Compare();
             });
             link.EndCutsceneControl();
+            if (room == (ages ? 0x47 : 0xe1))
+            {
+                // Stage a body overlap after the patrol proof; compare the real
+                // native collision scan and next enemy handler, not a forced hit flag.
+                const int slot = 0xd080;
+                var adapter = (CheepCheepRoomEntity)entities.EnemySlots.Resolve(0)!;
+                var fish = (CheepCheepCharacter)adapter.Node;
+                link.WarpTo(fish.Position);
+                rom.Word(0xd00c, (int)link.Position.X * 256);
+                rom.Word(0xd00a, (int)link.Position.Y * 256);
+                rom[0xcbca] = 0;
+                rom[0xd01a] = 0xc1;
+                rom[0xd024] = 0x80;
+                rom.CheckEnemyAndPartCollisions();
+                adapter.HandleLinkContact(link);
+                bool pending = (rom[slot + 0x2a] & 0x80) != 0;
+                FailIf(!pending || !fish.NativeHitPending || fish.Health != rom[slot + 0x29],
+                    $"{context}: contact must publish native JUST_HIT without hurting the fish.");
+                fish.UpdateFrame();
+                rom.AdvanceEnemies(startFrame + ++tick);
+                var next = new Vector2(rom.Word(slot + 12), rom.Word(slot + 10)) / 256;
+                FailIf(fish.NativeHitPending || (rom[slot + 0x2a] & 0x80) != 0 ||
+                    fish.State != rom[slot + 4] || fish.Counter != rom[slot + 6] ||
+                    SomariaPrivate<Vector2>(fish, "_precisePosition") != next,
+                    $"{context}: JUST_HIT must clear and continue the patrol on the next visit.");
+            }
         }
         FailIf(poses.Count != 4, $"{game} ENEMY $2c must display both frames in both directions.");
     }
