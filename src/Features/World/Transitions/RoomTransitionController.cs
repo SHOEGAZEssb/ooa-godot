@@ -99,6 +99,7 @@ public class RoomTransitionController : IDisposable
 	private bool _roomLoadPaletteStarted;
 	private bool _checkpointRoomLoad;
 	private Vector2 _warpWalkStart;
+	private Vector2 _warpWalkStep;
 	private Vector2 _warpWalkEnd;
 	private protected bool _destinationWalk;
 	private int _destinationWalkFrame;
@@ -600,7 +601,7 @@ public class RoomTransitionController : IDisposable
 			_entities.RuntimeState.SetField("wLinkForceState", 0);
 			if (_destinationWalk)
 			{
-				_player.BeginRoomWarpWalk(_warpWalkStart, (Vector2I)(_warpWalkEnd - _warpWalkStart).Sign());
+				InitializeWarpWalk(_warpWalkStart, (Vector2I)(_warpWalkEnd - _warpWalkStart).Sign(), WarpEnterFrames);
 				// screenTransitionState1 resets the camera after warpTransition3 places Link, before revealing columns.
 				ResetCamera();
 				_entities.RuntimeState.SetField("wMenuDisabled", 1);
@@ -1371,10 +1372,15 @@ public class RoomTransitionController : IDisposable
 		Vector2I direction = (warp.SourceParameter & 4) != 0 ? Vector2I.Down : Vector2I.Up;
 		_warpPhase = WarpPhase.LeaveScreen;
 		_warpFrame = 0;
-		_warpWalkStart = position;
-		_warpWalkEnd = position + (Vector2)direction * (WarpLeaveFrames - 1);
-		_player.BeginRoomWarpWalk(position, direction);
+		InitializeWarpWalk(position, direction, WarpLeaveFrames);
 		_sound.PlaySound(SoundId.SndEnterCave);
+	}
+
+	private void InitializeWarpWalk(Vector2 position, Vector2I direction, float frames)
+	{
+		_warpWalkStart = position;
+		_warpWalkStep = _player.BeginRoomWarpWalk(position, direction);
+		_warpWalkEnd = position + _warpWalkStep * (frames - 1);
 	}
 
 	private protected virtual bool CanBeginWarp(Player player, Warp warp, bool sourceAlreadyHandled) => true;
@@ -1455,7 +1461,7 @@ public class RoomTransitionController : IDisposable
 				// update requests the load without a sixteenth displacement.
 				float leaveFrame = Mathf.Min(_warpFrame, WarpLeaveFrames - 1);
 				_player.SetRoomWarpWalkPosition(
-					_warpWalkStart.Lerp(_warpWalkEnd, leaveFrame / (WarpLeaveFrames - 1)));
+					_warpWalkStart + _warpWalkStep * leaveFrame);
 				if (_warpFrame >= WarpLeaveFrames)
 				{
 					if (_pendingWarp.EdgeMask == 0) LoadWarpDestination();
@@ -1535,7 +1541,7 @@ public class RoomTransitionController : IDisposable
 		if (++_destinationWalkFrame < WarpEnterFrames)
 		{
 			_entities.RuntimeState.SetField("wScrollMode", 0);
-			_player.SetRoomWarpWalkPosition(_warpWalkStart + (_warpWalkEnd - _warpWalkStart).Sign() * _destinationWalkFrame);
+			_player.SetRoomWarpWalkPosition(_warpWalkStart + _warpWalkStep * _destinationWalkFrame);
 		}
 		else if (_destinationWalkFrame == WarpEnterFrames)
 		{
@@ -1699,7 +1705,7 @@ public class RoomTransitionController : IDisposable
 				_destinationWalkFrame = 0;
 				if (!loadingRoom)
 				{
-					_player.BeginRoomWarpWalk(spawn, direction);
+					InitializeWarpWalk(spawn, direction, WarpEnterFrames);
 					_entities.RuntimeState.SetField("wMenuDisabled", 1);
 				}
 			}

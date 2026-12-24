@@ -1369,12 +1369,18 @@ public partial class Player : Node2D
 		QueueRedraw();
 	}
 
-	public void BeginRoomWarpWalk(Vector2 position, Vector2I direction)
+	internal Vector2 BeginRoomWarpWalk(Vector2 position, Vector2I direction)
 	{
+		// warpTransition3 calls updateLinkSpeed_standard only on its initial
+		// visit. Use the same terrain/Pegasus speed selection as normal Link.
+		int speed = GetTopDownMovementSpeed();
 		WarpTo(position, recordSafe: false);
 		Face(direction);
+		SetTopDownTerrainSpeed(0, speed, writeSpeedDirectly: true);
 		_walking = true;
 		QueueRedraw();
+		int angle = CarriedObjectMotion.DirectionIndex(direction) * 8;
+		return OracleObjectMovement.Shared.Delta(speed, angle);
 	}
 
 	public void SetRoomWarpWalkPosition(Vector2 position)
@@ -1382,7 +1388,9 @@ public partial class Player : Node2D
 		_precisePosition = position;
 		Position = OracleObjectMath.ToPixelPosition(position);
 		_walking = true;
-		AdvanceLinkWalkAnimation();
+		// warpTransition3's repeated visits call specialObjectAnimate, not
+		// animateLinkWalking: an active Pegasus pulse must not spawn dust again.
+		AdvanceLinkWalkAnimation(signalPegasus: false);
 		QueueRedraw();
 	}
 
@@ -3240,10 +3248,10 @@ public partial class Player : Node2D
 		LinkNativeAnimationDatabase.For(AssetRoot).Set(_inventory.RuntimeState, 0x10);
 	}
 
-	private void AdvanceLinkWalkAnimation()
+	private void AdvanceLinkWalkAnimation(bool signalPegasus = true)
 	{
 		_scriptedLinkAnimationMode = null;
-		_world.Pegasus?.AnimateWalking();
+		if (signalPegasus) _world.Pegasus?.AnimateWalking();
 		var animations = LinkNativeAnimationDatabase.For(AssetRoot);
 		if (!NativeWalkMode)
 			animations.Set(_inventory.RuntimeState, 0x10);

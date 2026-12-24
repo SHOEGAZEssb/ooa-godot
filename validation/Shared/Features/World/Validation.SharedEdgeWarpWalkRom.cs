@@ -5,6 +5,7 @@ public sealed partial class ValidationRoot
     private void ValidateSharedEdgeWarpWalkRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+        foreach (bool pegasus in new[] { false, true })
             WithGameplayCheckpoint(game, (root, batched) =>
             {
                 bool ages = game == OracleGame.Ages;
@@ -32,6 +33,12 @@ public sealed partial class ValidationRoot
                 player.Face(direction);
                 var rom = new BraceletRom(room, lip, nativeDirection, 0xff, game: game);
                 rom.LoadSave(session.Rooms.SaveData);
+                // Stage the same active native seed timer in both games. A
+                // walking warp must latch its speed on the initial visit.
+                memory.SetField("wPegasusSeedCounter", pegasus ? (byte)1 : (byte)0);
+                memory.SetField("wPegasusSeedCounter", pegasus ? (byte)2 : (byte)0, 1);
+                rom.SetNativeByte(memory.FieldAddress("wPegasusSeedCounter"), pegasus ? (byte)1 : (byte)0);
+                rom.SetNativeByte(memory.FieldAddress("wPegasusSeedCounter") + 1, pegasus ? (byte)2 : (byte)0);
                 rom.InitializeWalkingAnimation();
                 rom.SetNativeByte(memory.FieldAddress("wActiveRoom"), (byte)room.Id);
                 rom.SetNativeByte(memory.FieldAddress("wActiveGroup"), (byte)session.Rooms.ActiveGroup);
@@ -50,12 +57,19 @@ public sealed partial class ValidationRoot
                         player.LinkAnimationCounter != rom[0xd020] ||
                         player.NativeNormalStateForInteraction != (rom[0xd004] == 1) ||
                         memory.ReadWramByte(0xd031) != rom[0xd031],
-                        $"{game}/batch{batched}/edge visit{visit}: Link {x:x4}/{y:x4} cursor " +
+                        $"{game}/batch{batched}/pegasus={pegasus}/edge visit{visit}: Link {x:x4}/{y:x4} cursor " +
                         $"{memory.ReadWramByte(0xd031):x2}/{player.LinkAnimationCounter}; ROM " +
                         $"{rom.Word(0xd00c):x4}/{rom.Word(0xd00a):x4} {rom[0xd031]:x2}/{rom[0xd020]}.");
+                    var dust = session.Entities.ReservedPegasusDust;
+                    FailIf((dust is null) != (rom[0xdf00] == 0) || dust is not null &&
+                        (dust.NativeSubid != rom[0xdf02] || dust.Substate != rom[0xdf05] ||
+                        dust.NativeAnimationCounter != rom[0xdf20] || dust.NativeAnimationParameter != rom[0xdf21] ||
+                        dust.Visible != ((rom[0xdf1a] & 0x80) != 0) ||
+                        !dust.Clouds.SequenceEqual(Enumerable.Range(0,8).Select(offset => rom[0xdf30 + offset]).ToArray())),
+                        $"{game}/batch{batched}/pegasus={pegasus}/edge visit{visit}: reserved dust must follow only native animation signals.");
                     foreach (string field in new[] { "wScrollMode", "wLinkForceState", "wDisabledObjects" })
                         FailIf(memory.ReadField(field) != rom.ReadNativeByte(memory.FieldAddress(field)),
-                            $"{game}/batch{batched}/edge visit{visit}: {field} differs.");
+                            $"{game}/batch{batched}/pegasus={pegasus}/edge visit{visit}: {field} differs.");
                 }
 
                 // At a legal edge warp coordinate but not yet beyond the
