@@ -538,7 +538,7 @@ public sealed partial class RoomEntityManager : IDisposable
 			{
 				if (item is IPlayerProjectileRoomEntity { CollisionEnabled: true } companionAttack &&
 					item is RickyPunchAttackRoomEntity or RickyTornadoRoomEntity or MooshStompAttackRoomEntity &&
-					ObjectCollisionZOverlaps(entity is IObjectCollisionHeightRoomEntity companionHeight ? companionHeight.CollisionZ : 0, 0, 7) &&
+					CompanionProjectileOverlapsHeight(entity, (IObjectCollisionHeightRoomEntity)companionAttack) &&
 					nativeItem.ApplyItemCollision(RoomEntityItemCollision.SwordBeam, companionAttack.CollisionBounds,
 						ProjectileKnockbackOrigin(companionAttack, player), companionAttack.Damage, _pendingSpawns))
 				{ companionAttack.OnEnemyCollision(_pendingSpawns); return true; }
@@ -1896,6 +1896,10 @@ public sealed partial class RoomEntityManager : IDisposable
 		projectile is RickyPunchAttackRoomEntity or MooshStompAttackRoomEntity
 			? player.Position : projectile.CollisionBounds.GetCenter();
 
+	private static bool CompanionProjectileOverlapsHeight(IRoomEntity target, IObjectCollisionHeightRoomEntity projectile) =>
+		ObjectCollisionZOverlaps(target is IObjectCollisionHeightRoomEntity height ? height.CollisionZ : 0,
+			projectile.CollisionZ, 7);
+
 	private void ResolvePlayerProjectileCollisions(Player player, bool companionsOnly = false)
 	{
 		using var items = new RoomEntitySnapshot(_activeEntities);
@@ -1913,7 +1917,7 @@ public sealed partial class RoomEntityManager : IDisposable
 			foreach (IRoomEntity target in targets.Entities)
 			{
 				if (target is IPostObjectItemCollisionRoomEntity) continue;
-				if (companion && target is IObjectCollisionHeightRoomEntity height && !ObjectCollisionZOverlaps(height.CollisionZ, 0, 7)) continue;
+				if (companion && !CompanionProjectileOverlapsHeight(target, (IObjectCollisionHeightRoomEntity)projectile)) continue;
 				if (target is not ISwordHittableRoomEntity &&
 					target is not IItemCollisionHittableRoomEntity)
 					continue;

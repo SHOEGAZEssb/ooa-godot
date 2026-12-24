@@ -6,7 +6,7 @@ namespace Oracles;
 /// breaking and the source two-frame fixed common-sprite animation.
 /// </summary>
 internal sealed partial class RickyTornadoRoomEntity : TransitionOffsetNode2D,
-    IRoomEntity, IFixedRoomEntity, IPlayerProjectileRoomEntity,
+    IRoomEntity, IFixedRoomEntity, IPlayerProjectileRoomEntity, IObjectCollisionHeightRoomEntity,
     IRoomEntityLifetime
 {
     private readonly RickyCompanionBehaviorRecord _behavior;
@@ -21,6 +21,7 @@ internal sealed partial class RickyTornadoRoomEntity : TransitionOffsetNode2D,
 
     public Node2D Node => this;
     public bool Finished { get; private set; }
+    public int CollisionZ => _zFixed >> 8;
     public bool CollisionEnabled => _initialized && !Finished;
     public int Damage => _behavior.TornadoDamage;
     internal ulong TexturePixelHash => OracleGraphicsCache.PixelHash(
