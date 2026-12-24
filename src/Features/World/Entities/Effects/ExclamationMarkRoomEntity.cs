@@ -5,9 +5,12 @@ namespace Oracles;
 internal sealed class ExclamationMarkRoomEntity(NpcCharacter actor,int frames)
     : NpcCharacterRoomEntityAdapter(actor,actor.SetTransitionDrawOffset), IFixedRoomEntity,
     IRoomEntityLifetime, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
-    IAlwaysUpdateDuringScreenTransitionRoomEntity
+    IAlwaysUpdateDuringScreenTransitionRoomEntity, INativeObjectGraphicsInitialization
 {
     private bool _initialized;
+    bool INativeObjectGraphicsInitialization.GraphicsOnlyOnRoomArrival => false;
+    byte? INativeObjectGraphicsInitialization.PendingGraphicsHeader => !_initialized && !Finished
+        ? InteractionGraphicsHeaders.For(Entity.AssetRoot).Get(InteractionId.ExclamationMark, 0) : null;
     private int _counter=frames;
     internal int Counter => _counter;
     public bool Finished { get; private set; }

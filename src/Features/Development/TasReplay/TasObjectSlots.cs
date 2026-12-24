@@ -275,6 +275,19 @@ internal sealed record TasObjectSlots(
                     slot.fields["anim_parameter"] = banner.NativeAnimationParameter;
                     SetPosition(slot, banner.Position);
                 }
+                else if (actor is FloatingMusicNoteRoomEntity)
+                {
+                    // This actor owns the native state directly. Animation bytes are not
+                    // mirrored by the shared floating-image renderer.
+                    foreach (var (name, offset) in CommonBytes)
+                        if (name is not ("anim_counter" or "anim_parameter"))
+                            slot.fields[name] = Byte(slot, offset);
+                    slot.fields["x_fixed"] = Word(slot, 0x0c);
+                    slot.fields["y_fixed"] = Word(slot, 0x0a);
+                    slot.fields["z_fixed"] = unchecked((short)Word(slot, 0x0e));
+                    slot.fields["var30"] = Byte(slot, 0x30);
+                    slot.fields["visible"] = (Byte(slot, 0x1a) & 0x80) != 0;
+                }
                 else if (actor?.PresentationNode is GrassDebrisEffect grass)
                 {
                     slot.fields["id"] = grass.InteractionId;

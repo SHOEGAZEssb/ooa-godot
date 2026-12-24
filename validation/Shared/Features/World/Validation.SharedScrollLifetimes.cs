@@ -4,6 +4,17 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void ValidateSharedFloatingImageScrollRom()
+    {
+        foreach (OracleGame game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, (root, batched) =>
+            {
+                CheckSharedCompanionEffects(root, batched);
+                CheckSharedFlute(root, batched);
+                CheckSharedScrollLifetimes(root, batched);
+            });
+    }
+
     private static void CheckSharedScrollLifetimes(FrontendValidationRoot root, bool batched)
     {
         int sourceGroup = root._gameplaySession!.Rooms.ActiveGroup;
@@ -66,6 +77,12 @@ public sealed partial class ValidationRoot
             int markSlot=0xd040+entities.InteractionSlots.RequireIndex(mark)*256;
             native[markSlot]=1;native[markSlot+1]=0x9f;native[markSlot+6]=30;
             native[markSlot+0xb]=64;native[markSlot+0xd]=72;
+            // The common music note exists in Ages; the snore sprite is instantiated in Seasons.
+            int noteSubid = game == OracleGame.Ages ? 1 : 0;
+            var note = FloatingMusicNoteRoomEntity.Spawn(entities, new(80, 56), left: true, subid: noteSubid)!;
+            int noteSlot = 0xd040 + entities.InteractionSlots.RequireIndex(note) * 256;
+            native[noteSlot] = 1; native[noteSlot + 1] = 0xa0; native[noteSlot + 2] = (byte)noteSubid;
+            native[noteSlot + 0x0b] = 56; native[noteSlot + 0x0d] = 80;
             if (warm)
                 app.Step(3,Vector2.Zero,batched:batched,afterUpdate:() =>
                 { native.UpdateLinkItems(entities.FrameCounter,0,interactions:true); native.AdvanceParts(); bannerNative.Update(); });
@@ -122,6 +139,20 @@ public sealed partial class ValidationRoot
                     FailIf(flameAlive != (native[0xd0c0] != 0) || flameAlive &&
                         (flame.Counter != native[0xd0c6] || target.BurnHealth != native[0xd1a9] ||
                         target.BurnZFixed != unchecked((short)native.Word(0xd18e))),context + ": burning initialization/freeze/retirement differs.");
+                    bool noteAlive = entities.InteractionSlots.IndexOf(note) >= 0;
+                    FailIf(noteAlive != (native[noteSlot] != 0) || noteAlive &&
+                        (rooms.RuntimeState.ReadWramByte(noteSlot + 6) != native[noteSlot + 6] ||
+                        note.PrecisePosition != new Vector2(native.Word(noteSlot + 0x0c), native.Word(noteSlot + 0x0a)) / 256),
+                        context + ": floating image must continue its actual slot countdown and movement during the scroll.");
+                    int headers = game == OracleGame.Ages ? 0xcc08 : 0xcc07;
+                    int header = InteractionGraphicsHeaders.For(rooms.AssetRoot).Get(0xa0, noteSubid);
+                    if (header != 0 && noteAlive && native[noteSlot + 4] != 0)
+                    {
+                        FailIf(!Enumerable.Range(0, 8).Any(slot =>
+                            rooms.RuntimeState.ReadWramByte(headers + slot * 2) == header) ||
+                            !Enumerable.Range(0, 8).Any(slot => native.ReadNativeByte(headers + slot * 2) == header),
+                            context + ": shared floating-image graphics residency missing.");
+                    }
                     bool dustAlive = entities.OutgoingEntities<PegasusDustRoomEntity>().Contains(dust) ||
                         entities.Entities<PegasusDustRoomEntity>().Contains(dust);
                     FailIf(!dustAlive || native[0xdf00] != 3 || dust.Substate != native[0xdf05] ||

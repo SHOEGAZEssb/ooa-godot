@@ -3,7 +3,8 @@ namespace Oracles;
 
 // INTERAC_FLOATING_IMAGE $a0:$00/$01. Snore and music-note bodies share native counters and XY.
 internal sealed class FloatingMusicNoteRoomEntity : INativeInteractionRoomEntity, IFixedRoomEntity,
-    IRoomEntityLifetime, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
+    IRoomEntityLifetime, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
+    IAlwaysUpdateDuringScreenTransitionRoomEntity, INativeObjectGraphicsInitialization
 {
     private readonly NpcCharacter _actor;
     private readonly OracleRuntimeState _memory;
@@ -17,6 +18,12 @@ internal sealed class FloatingMusicNoteRoomEntity : INativeInteractionRoomEntity
     public Node2D Node => _actor;
     public bool Finished => _retired || _address != 0 && Read(0) == 0;
     public bool NativeInitializationPending => !Finished && (_address == 0 || Read(4) == 0);
+    bool INativeObjectGraphicsInitialization.GraphicsOnlyOnRoomArrival => false;
+    byte? INativeObjectGraphicsInitialization.PendingGraphicsHeader => NativeInitializationPending
+        ? InteractionGraphicsHeaders.For(_actor.AssetRoot).Get(0xa0, _subid) : null;
+    // The enabled bit set by state zero admits this effect during palette/scroll visits.
+    public void UpdateDuringScreenTransition(RoomEntityFrame frame) => UpdateFrame(frame, Array.Empty<RoomEntitySpawn>());
+
     public bool UpdatesDuringDialogue => _address != 0 && (Read(0) & 0x80) != 0;
     public bool UpdatesDuringRoomEntityFreeze => UpdatesDuringDialogue;
     internal Vector2 PrecisePosition => _address == 0 ? _spawnPosition : new(Word(0x0c)/256f,Word(0x0a)/256f);

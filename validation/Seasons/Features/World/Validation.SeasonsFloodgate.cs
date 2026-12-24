@@ -87,6 +87,12 @@ public sealed partial class ValidationRoot
                     s.Memory.ReadField("wSwitchState") != rom[0xcc32] || s.DisabledObjects != rom[0xcca4],
                     $"Drain update {i + 1}: flags {s.Save.GetRoomFlags(3,0xb5):x2}/{rom[0xc8b5]:x2}, tile {s.Room.GetPackedStorageMetatile(0x37):x2}/{rom[0xcf37]:x2}, mask {s.DisabledObjects:x2}/{rom[0xcca4]:x2}, switch {s.Memory.ReadField("wSwitchState")}/{rom[0xcc32]} (port/ROM).");
             }
+            var keyController = s.Entities.EntityAdapters<SeasonsFloodgateRoomEntity>().Single(actor => actor.Npc.Record.SubId == 4);
+            var tracedKey = TasObjectSlots.Capture(s.Engine!, s.Link, true).Slots["interaction"]
+                .Single(slot => slot.address == 0xd040 + s.Entities.InteractionSlots.RequireIndex(keyController) * 256);
+            FailIf(!keyController.Npc.IsLogicOnly || Convert.ToInt32(tracedKey.fields["anim_counter"]) != rom[0xd360] ||
+                Convert.ToInt32(tracedKey.fields["anim_parameter"]) != rom[0xd361],
+                "The floodgate key script never initializes native animation or graphics.");
             var key = s.Entities.Entities<GroundTreasurePickup>().Single();
             FailIf(key.Position != new Vector2(0x78, 0x38) || s.Room.GetPackedStorageMetatile(0x37) != 0xaa,
                 "The drained pool must expose the key at the native treasure position.");

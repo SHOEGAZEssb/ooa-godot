@@ -1,11 +1,31 @@
 namespace Oracles;
 
 // miscellaneous1.s, INTERAC $6b. Each placement owns its native state and script.
-internal sealed class SeasonsFloodgateRoomEntity(SeasonsGameplaySession session, SeasonsTalkNpcDatabase data,
-    NativeObjectInstruction source, OracleRoomData room) : NativeNpcRoomEntity(
-        data.Create(source, room, session.World.SpritePalettes), session.Memory, session.Link,
-        index => data.Animation(source.Id, index), data.Text)
+internal sealed class SeasonsFloodgateRoomEntity : NativeNpcRoomEntity
 {
+    private readonly SeasonsGameplaySession session;
+    private readonly SeasonsTalkNpcDatabase data;
+    private readonly NativeObjectInstruction source;
+    private readonly OracleRoomData room;
+
+    internal SeasonsFloodgateRoomEntity(SeasonsGameplaySession session, SeasonsTalkNpcDatabase data,
+        NativeObjectInstruction source, OracleRoomData room) : base(
+            source.SubId == Key ? NpcCharacter.CreateLogicOnly(room, source) :
+                data.Create(source, room, session.World.SpritePalettes), session.Memory, session.Link,
+            index => data.Animation(source.Id, index), data.Text)
+    {
+        this.session = session;
+        this.data = data;
+        this.source = source;
+        this.room = room;
+        // $6b:$00 and $01 call interactionInitGraphics, but $04 is a
+        // script-only treasure controller with no sprite or animation clock.
+        InitializationGraphics = () => source.SubId == Keeper ||
+            source.SubId == Drain && !session.Save.HasRoomFlag(room.Group, room.Id, PoolDrained)
+            ? InteractionGraphicsHeaders.For(room.AssetRoot).Get(source.Id, source.SubId) : null;
+        InitializationGraphicsOnlyOnRoomArrival = false;
+    }
+
     internal const int Keeper = 0, Drain = 1, Key = 4;
     internal const byte PoolDrained = OracleSaveData.RoomFlag40;
 
