@@ -294,6 +294,9 @@ public partial class Player
 			TopDownAirDatabase.For(AssetRoot).Parameters;
 		// @inAir clears both var12 and var13, including on an ice launch.
 		_topDownMovementVelocityCounter = _topDownMovementVelocityInterval = 0;
+		// The swimming convergence counter represents the same native var12.
+		// Air visits clear it even when the previous owner was Flippers.
+		_topDownSwimVelocityCounter = 0;
 		if (_topDownJumpSoundPending)
 		{
 			_topDownJumpSoundPending = false;

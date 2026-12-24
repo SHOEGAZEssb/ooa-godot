@@ -5,6 +5,7 @@ public sealed partial class ValidationRoot
     private void ValidateSharedDiveJumpCollisionRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+        foreach (bool reenterWater in new[] { false, true })
             WithGameplayCheckpoint(game, (root, batched) =>
             {
                 if (game == OracleGame.Ages) root.LoadDebugRoom(0, 0x33);
@@ -19,7 +20,7 @@ public sealed partial class ValidationRoot
                 inventory.GiveTreasure(TreasureId.Flippers, 0);
                 inventory.GiveTreasure(TreasureId.Feather, 1);
                 inventory.EquipA(TreasureId.Feather); inventory.EquipB(TreasureId.None);
-                var point = new Vector2(80, 64);
+                var point = new Vector2(80, 88);
                 var types = TilePropertyDatabase.For(rooms.AssetRoot);
                 byte water = (byte)Enumerable.Range(0, 256).First(tile =>
                     types.Type(room.ActiveCollisions, (byte)tile) == TerrainType.Water &&
@@ -29,9 +30,9 @@ public sealed partial class ValidationRoot
                     types.Hazard(room.ActiveCollisions, (byte)tile) == HazardType.None);
                 void SetSurface(byte tile, byte collision)
                 {
-                    for (int dy = -16; dy <= 16; dy += 16)
-                    for (int dx = -16; dx <= 16; dx += 16)
-                        room.SetPositionTileAndCollision(point + new Vector2(dx, dy), tile, collision, 0);
+                    for (int y = 0; y < room.HeightInTiles; y++)
+                    for (int x = 0; x < room.WidthInTiles; x++)
+                        room.SetPositionTileAndCollision(new Vector2(x * 16 + 8, y * 16 + 8), tile, collision, 0);
                 }
                 SetSurface(water, 0x10);
                 player.WarpTo(point); player.Face(Vector2I.Up);
@@ -45,7 +46,7 @@ public sealed partial class ValidationRoot
                 void Step(int keys = 0)
                 {
                     int edge = keys & ~previous; previous = keys;
-                    app.Step(1, Vector2.Zero, MenuRomActions(keys), MenuRomActions(edge), batched: batched,
+                    app.Step(1, (keys & 0x40) != 0 ? Vector2.Up : Vector2.Zero, MenuRomActions(keys), MenuRomActions(edge), batched: batched,
                         afterUpdate: () =>
                         {
                             native.UpdateLinkItems(++update, keys);
@@ -60,15 +61,30 @@ public sealed partial class ValidationRoot
                 Step(2);
                 FailIf(!player.TopDownDiving || player.PatchCollisionsEnabled,
                     $"{game}: native diving must disable Link body contact.");
+                if (reenterWater)
+                {
+                    // Leave a nonzero var12 in the preceding swimming owner.
+                    for (int i = 0; i < 4 && native[0xd012] == 0; i++) Step(0x40);
+                    FailIf(native[0xd012] == 0, $"{game}: dive fixture did not establish a convergence phase.");
+                }
                 // Stage the same water-to-ground tile boundary for both
                 // implementations; launch Feather on the very first land visit.
                 SetSurface(floor, 0); native.CopyRoom(room);
-                Step(1);
+                Step(reenterWater ? 0x41 : 1);
                 FailIf(!player.TopDownAirborne || player.PatchCollisionsEnabled,
                     $"{game}: the direct jump must retain the disabled collision bit.");
-                for (int i = 0; i < 40 && player.TopDownAirborne; i++) Step();
+                if (reenterWater) { SetSurface(water, 0x10); native.CopyRoom(room); }
+                for (int i = 0; i < 40 && player.TopDownAirborne; i++) Step(reenterWater ? 0x40 : 0);
                 FailIf(player.TopDownAirborne || !player.PatchCollisionsEnabled,
                     $"{game}: the native landing restores collision admission.");
+                if (reenterWater)
+                {
+                    FailIf(!player.TopDownSwimming || native[0xd012] != 0,
+                        $"{game}: airborne handler must clear the shared convergence counter before swimming.");
+                    for (int i = 0; i < 12 && player.TopDownSwimmingEntryCounter > 1; i++) Step(0x40);
+                    Step(0x41); // A burst on the final locked swimming visit.
+                    for (int i = 0; i < 12; i++) Step(0x40);
+                }
             });
     }
 }

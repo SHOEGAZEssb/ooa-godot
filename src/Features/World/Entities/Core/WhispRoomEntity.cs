@@ -86,6 +86,9 @@ internal sealed class WhispRoomEntity
         return true;
     }
 
+    public override void HandleLinkContact(Player player) =>
+        HandleNativeLinkContact(player, Entity.Record.DamageQuarters);
+
     public void UpdateFrame(
         RoomEntityFrame frame,
         ICollection<RoomEntitySpawn> spawns) =>

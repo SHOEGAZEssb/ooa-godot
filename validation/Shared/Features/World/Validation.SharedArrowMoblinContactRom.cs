@@ -3,6 +3,7 @@ namespace Oracles;
 public sealed partial class ValidationRoot
 {
     private void ValidateSharedArrowMoblinContactRom() => CompareSharedEnemyBodyContactRom(EnemyId.ArrowMoblin);
+    private void ValidateSharedWhispBodyContactRom() => CompareSharedEnemyBodyContactRom(EnemyId.Whisp);
     private void ValidateSharedRopeBodyContactRom() => CompareSharedEnemyBodyContactRom(EnemyId.Rope);
     private void ValidateSharedHardhatBodyContactRom() => CompareSharedEnemyBodyContactRom(EnemyId.HardhatBeetle);
 
@@ -39,6 +40,7 @@ public sealed partial class ValidationRoot
                     ArrowMoblinCharacter moblin => ((int)moblin.State, moblin.Counter),
                     RopeCharacter rope => ((int)rope.State, rope.Counter),
                     HardhatBeetleCharacter beetle => (beetle.Initialized ? 8 : 0, 0),
+                    WhispCharacter whisp => (whisp.TransformationState, whisp.Counter1),
                     _ => throw new InvalidOperationException("Unsupported body contact fixture.")
                 };
                 const int slot = 0xd080;

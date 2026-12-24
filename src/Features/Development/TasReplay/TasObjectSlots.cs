@@ -391,6 +391,12 @@ internal sealed record TasObjectSlots(
                 slot.fields["knockback_angle"] = enemy.KnockbackAngle;
                 slot.fields["knockback_counter"] = enemy.KnockbackCounter;
                 slot.fields["hit_pending"] = enemy.NativeHitPending;
+                if (enemy is WhispCharacter whisp)
+                {
+                    slot.fields["state"] = whisp.Initialized ? whisp.TransformationState : 0;
+                    slot.fields["counter1"] = whisp.Counter1;
+                    slot.fields["angle"] = whisp.Angle;
+                }
                 if (enemy is RollingSpikeCharacter rollingSpike)
                     slot.fields["state"] = rollingSpike.NativeState;
                 if (enemy is CarryableBossCharacter carryable)

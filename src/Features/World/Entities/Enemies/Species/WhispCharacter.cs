@@ -59,7 +59,8 @@ internal partial class WhispCharacter : EnemyCharacter
 
     internal void UpdateFrame()
     {
-        if (BeginFrame())
+        // enemyCode19 falls through to normal motion for ordinary JUST_HIT.
+        if (BeginFrame(continueDuringJustHit: true))
             return;
         if (_transformation?.Update(_angle, createsFairy: false) == true)
             return;
