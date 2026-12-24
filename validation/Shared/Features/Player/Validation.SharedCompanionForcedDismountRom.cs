@@ -78,6 +78,13 @@ public sealed partial class ValidationRoot
                 ComparePegasus();
                 FailIf(native.ReadNativeByte(pegasusAddress) != initialPegasus,
                     $"{game}: the forced dismount owner's visit still follows mounted Link's timer policy.");
+                FailIf(memory.ReadWramByte(0xd030) != native[0xd030] ||
+                    memory.ReadWramByte(0xd020) != native[0xd020] ||
+                    memory.ReadWramByte(0xd034) != native[0xd034],
+                    $"{game}: animal {animal:x2}, same-pass Link state-zero animation differs: " +
+                    $"mode {memory.ReadWramByte(0xd030):x2}/{native[0xd030]:x2}, " +
+                    $"counter {memory.ReadWramByte(0xd020)}/{native[0xd020]}, " +
+                    $"graphic {memory.ReadWramByte(0xd034):x2}/{native[0xd034]:x2}.");
                 FailIf(memory.ReadWramByte(0xd104) != native[0xd104] || memory.ReadWramByte(0xd105) != native[0xd105] ||
                     memory.ReadField("wForceCompanionDismount") != native.ReadNativeByte(forceAddress) ||
                     memory.ReadField("wLinkObjectIndex") != native.ReadNativeByte(linkIndex) ||

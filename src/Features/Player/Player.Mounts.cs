@@ -227,7 +227,7 @@ public partial class Player
 			CancelShovelAction();
 			ClearShieldParent();
 		}
-		ClearTopDownAirState(resetAnimation: dismount);
+		ClearTopDownAirState(resetAnimation: false);
 		_enemyKnockbackFrames = 0.0f;
 		_pendingSwordKnockbackFrames = 0;
 		_precisePosition = position;
@@ -277,6 +277,10 @@ public partial class Player
 			_companionJumpAnimationDeferred = false;
 			// the companion ran first and reset Link to state 0. This
 			// same-pass initialization does not integrate the dismount arc.
+			// linkState00 first loads WALK, then animateLinkStanding advances
+			// that freshly loaded frame if the retained Pegasus timer is active.
+			LinkNativeAnimationDatabase.For(AssetRoot).Set(_inventory.RuntimeState, 0x10);
+			ResetLinkWalkAnimation();
 			return false;
 		}
 		if (_companionDismountJump)
