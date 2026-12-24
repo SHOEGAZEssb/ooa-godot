@@ -79,7 +79,7 @@ internal partial class MoldormCharacter : EnemyCharacter
 
         EnemyCharacterConfiguration configuration =
             EnemyCharacterConfiguration.FromImported(record);
-        InitializeEnemy(position, configuration);
+        InitializeEnemy(position, configuration, deferNativeInitialization: true);
         Visible = false;
         ConfigureSwordKnockback(
             room,

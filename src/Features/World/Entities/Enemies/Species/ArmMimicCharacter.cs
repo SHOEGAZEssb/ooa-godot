@@ -51,7 +51,7 @@ internal partial class ArmMimicCharacter : EnemyCharacter
         _direction = 0;
         InitializeEnemy(
             position,
-            EnemyCharacterConfiguration.FromImported(record),paletteOverrides:paletteOverrides,positionedOam:record.Id==0x64);
+            EnemyCharacterConfiguration.FromImported(record),paletteOverrides:paletteOverrides,positionedOam:record.Id==0x64, deferNativeInitialization: true);
         _movement = new EnemyTerrainMovement(this, room);
         ConfigureSwordKnockback(
             room,
@@ -125,7 +125,7 @@ internal partial class ArmMimicCharacter : EnemyCharacter
     {
         // bank0.enemyStandardUpdate writes var3d before either mimic's state 0,
         // including the initialization pass for a scrolling destination.
-        _nativeRandom.Next();
+        ConsumeNativeStandardInit(_nativeRandom);
         _initialized = true;
         _direction =
             (DirectionIndex(linkFacing) + _behavior.ReverseDirectionOffset) &

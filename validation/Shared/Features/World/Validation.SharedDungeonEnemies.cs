@@ -328,6 +328,20 @@ public sealed partial class ValidationRoot
                 var expected = new Vector2(native.Word(at + 12) / 256f, native.Word(at + 10) / 256f);
                 var actual = actor.Position;
                 int sub = subId;
+                if (actor is MoldormCharacter or MoldormTailCharacter or MoldormSpawnerCharacter)
+                {
+                    var moldorm = (EnemyCharacter)actor;
+                    FailIf(moldorm.Health != native[at + 0x29] ||
+                        moldorm.InitializationPending != (native[at + 4] == 0),
+                        $"{where}: Moldorm allocation and state-zero visit must publish health at the native slot: {moldorm.Health}/{native[at + 0x29]}.");
+                }
+                if (actor is ArmMimicCharacter or WhispCharacter)
+                {
+                    var initialized = (EnemyCharacter)actor;
+                    FailIf(initialized.Health != native[at + 0x29] ||
+                        initialized.InitializationPending != (native[at + 4] == 0),
+                        $"{where}: native state-zero mimic/whisp health {initialized.Health}/{native[at + 0x29]}.");
+                }
                 if (actor is PeahatCharacter allocatedPeahat)
                     FailIf(allocatedPeahat.Health != native[at + 0x29] ||
                         allocatedPeahat.Visible != ((native[at + 0x1a] & 0x80) != 0) ||
@@ -340,7 +354,7 @@ public sealed partial class ValidationRoot
                     {
                         case MoldormCharacter head:
                             sub = 1;
-                            actual = SomariaPrivate<Vector2>(head, "_preciseHeadPosition");
+                            actual = head.NativeLogicalPosition;
                             FailIf(head.NativeSlot != slot || head.Record.AssetRoot != rooms.AssetRoot ||
                                 head.Tail1Slot != native[at + 0x30] - (first >> 8) ||
                                 head.Tail2Slot != native[at + 0x31] - (first >> 8) ||

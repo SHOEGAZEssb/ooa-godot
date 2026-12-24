@@ -23,15 +23,14 @@ internal partial class MoldormSpawnerCharacter : EnemyCharacter
         AssetRoot = record.AssetRoot;
         _room = room; _random = random; _source = source;
         _slots = slots; _killParts = killParts; _sound = sound;
-        InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record));
-        RestartAnimation(0);
+        InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record), deferNativeInitialization: true);
         Visible = false; ZIndex = ObjectDrawPriority.BehindLinkZIndex;
     }
 
     internal void UpdateFrame(ICollection<RoomEntitySpawn> spawns)
     {
         if (IsDead) return;
-        if (State == 0) { _random.Next(); State = 1; }
+        if (State == 0) { ConsumeNativeStandardInit(_random); State = 1; }
         if (!_slots(3)) { Visible = true; return; }
         for (int subid = 1; subid <= 3; subid++) spawns.Add(new MoldormChildSpawn(this, subid));
         Finish(); // count transfers to head; tails acquire two additional counts.

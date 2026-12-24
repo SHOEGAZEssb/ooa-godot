@@ -53,7 +53,7 @@ internal partial class WhispCharacter : EnemyCharacter
         _random = random;
         InitializeEnemy(
             position,
-            EnemyCharacterConfiguration.FromImported(record));
+            EnemyCharacterConfiguration.FromImported(record), deferNativeInitialization: true);
         Visible = false;
     }
 
@@ -96,7 +96,7 @@ internal partial class WhispCharacter : EnemyCharacter
         _initialized = true;
         // bank0.enemyStandardUpdate initializes var3d before enemyCode19.
         // Retain this call even though Whisp does not consume that byte.
-        _random.Next();
+        ConsumeNativeStandardInit(_random);
         _angle = _random.NextCardinalAngle() + 0x04;
         Visible = true;
         QueueRedraw();

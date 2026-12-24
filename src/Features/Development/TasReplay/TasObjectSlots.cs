@@ -373,7 +373,7 @@ internal sealed record TasObjectSlots(
                     slot.fields["subid"] = source.SubId;
                 }
                 if (actor?.PresentationNode is not EnemyCharacter enemy) return;
-                SetPosition(slot, enemy.Position);
+                SetPosition(slot, enemy.NativeLogicalPosition);
                 slot.fields["health"] = enemy.Health;
                 slot.fields["visible"] = enemy.Visible;
                 // the native trace reports the raw unsigned memory byte, not its signed countdown.
@@ -409,7 +409,6 @@ internal sealed record TasObjectSlots(
                 }
                 if (enemy is CrowCharacter crow)
                 {
-                    SetPosition(slot, crow.PrecisePosition);
                     slot.fields["state"] = crow.SourceState;
                     slot.fields["counter1"] = crow.Counter1;
                     slot.fields["counter2"] = crow.Counter2;

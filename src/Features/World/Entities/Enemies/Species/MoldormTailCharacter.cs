@@ -44,7 +44,7 @@ internal partial class MoldormTailCharacter : EnemyCharacter
         if (SubId is not (2 or 3)) throw new ArgumentOutOfRangeException(nameof(record));
         _initialParent = parent; _random = random;
         ParentSlot = parent switch { MoldormCharacter head => head.NativeSlot, MoldormTailCharacter tail => tail.NativeSlot, _ => -1 };
-        InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record));
+        InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record), deferNativeInitialization: true);
         ConfigureHazards(room, animateWhileFallingInHole: false);
         ConfigureSwordKnockback(room, EnemyKnockbackMotion.Terrain);
         Visible = false;
@@ -54,7 +54,7 @@ internal partial class MoldormTailCharacter : EnemyCharacter
     internal void InitializeState()
     {
         if (State != 0) return;
-        _random.Next();
+        ConsumeNativeStandardInit(_random);
         State = 8;
         RestartAnimation(SubId + 6);
         Visible = true;
