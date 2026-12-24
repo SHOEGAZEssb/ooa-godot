@@ -697,6 +697,31 @@ public sealed partial class ValidationRoot
                         $"Agunima hit retreat tick {tick}/slot {slot}: HP/visible/invinc/recoil {actor.Health}/{actor.Visible}/{actor.InvincibilityCounter}/{actor.KnockbackCounter}, native {native[at + 0x29]}/${native[at + 0x1a]:x2}/{native[at + 0x2b]}/{native[at + 0x2d]}.");
                 }
             }
+            // After the hit countdown, the native controller owns the next
+            // 60-update hidden interval and new formation; continue comparing
+            // its actual shadow and copy positions through the reappearance.
+            var shadow = world.Entities<BossShadowEffect>().Single();
+            const int nativeShadow = 0xd0c0;
+            FailIf(native[nativeShadow + 1] != PartId.Shadow, "Expected the original boss shadow.");
+            for (int tick = 0; tick < 110; tick++)
+            {
+                Step();
+                for (int slot = 1; slot <= 4; slot++)
+                {
+                    int at = 0xd080 + slot * 0x100;
+                    var actor = (AgunimaCharacter)world.EnemySlots.Resolve(slot)!.Node;
+                    var position = new Vector2(native.Word(at + 12) / 256f, native.Word(at + 10) / 256f);
+                    FailIf(actor.Position != position || actor.Visible != ((native[at + 0x1a] & 0x80) != 0) ||
+                        actor.ZHigh != unchecked((sbyte)native[at + 15]),
+                        $"Agunima reappearance tick {tick}/slot {slot}: XY/visible/Z {actor.Position}/{actor.Visible}/{actor.ZHigh}, native {position}/${native[at + 0x1a]:x2}/{unchecked((sbyte)native[at + 15])}.");
+                }
+                var shadowPosition = new Vector2(native.Word(nativeShadow + 12) / 256f, native.Word(nativeShadow + 10) / 256f);
+                FailIf(shadow.Position != shadowPosition || shadow.Visible != ((native[nativeShadow + 0x1a] & 0x80) != 0),
+                    $"Agunima reappearance tick {tick}: native shadow XY/visibility differs.");
+                var bytes = world.Random.CurrentBytes;
+                FailIf(bytes.Rng1 != native[0xff94] || bytes.Rng2 != native[0xff95],
+                    $"Agunima reappearance tick {tick}: native formation RNG differs.");
+            }
         }
         finally { root.Free(); }
     }

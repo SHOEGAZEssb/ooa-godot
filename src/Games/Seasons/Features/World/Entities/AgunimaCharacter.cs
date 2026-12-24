@@ -170,7 +170,6 @@ internal sealed partial class AgunimaCharacter : EnemyCharacter
         _appearancePending = true;
         _moving = initialFormation || from != to;
         _present = true;
-        if (!initialFormation) _angle = ObjectAngle.Down;
     }
 
     private void UpdateCopy(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
@@ -239,7 +238,7 @@ internal sealed partial class AgunimaCharacter : EnemyCharacter
                 // stateA enters stateB and faces the target before flickering.
                 _angle = (OracleObjectMovement.Shared.RelativeAngle(Position, target) + 4) & 0x18;
                 SetAnimation(_angle >> 1);
-                UpdateControllerShadow();
+                UpdateControllerShadow(updateHeight: false);
             }
             return;
         }
@@ -275,8 +274,12 @@ internal sealed partial class AgunimaCharacter : EnemyCharacter
         }
         _initialFormation = false;
         Visible = _enabled || !Visible;
-        if (!_enabled || (--_turn & 7) == 0)
-            _angle = (OracleObjectMovement.Shared.RelativeAngle(Position, target) + 4) & 0x18;
+        // states B/C use the shared frame byte; state D uses the private
+        // counter seeded with hRng2 in state 8.
+        bool aim = _parent._phase == Phase.Reappear || _enabled && !_fired
+            ? (frame.Counter & 7) == 0
+            : !_enabled || (--_turn & 7) == 0;
+        if (aim) _angle = (OracleObjectMovement.Shared.RelativeAngle(Position, target) + 4) & 0x18;
         int pose = 0;
         if (_enabled && !_fired && --_cast == 0)
         {
@@ -295,11 +298,13 @@ internal sealed partial class AgunimaCharacter : EnemyCharacter
         UpdateControllerShadow();
     }
 
-    private void UpdateControllerShadow()
+    private void UpdateControllerShadow(bool updateHeight = true)
     {
         if (_parent!.Real != this) return;
         _parent.Position = Position.Floor() + Vector2.Right * (sbyte)_data.Shadow[_angle >> 3];
-        _parent._z = Vulnerable && _present ? -4 : 0;
+        // state A's first visit only calls func_5071; the height producer
+        // func_5131 is admitted starting with the following state-B visit.
+        if (updateHeight) _parent._z = Vulnerable && _present ? -4 : 0;
     }
 
     internal bool Cancelled(int generation) => IsDead || generation != _generation || Health <= 0;
