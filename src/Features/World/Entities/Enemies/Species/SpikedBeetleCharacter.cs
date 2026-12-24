@@ -118,7 +118,7 @@ internal partial class SpikedBeetleCharacter : EnemyCharacter, ITerrainShadowSou
             return;
         }
 
-        if (_flippedRebound && KnockbackCounter != 0)
+        if (_flippedRebound && KnockbackCounter != 0 && !NativeHitPending)
         {
             AdvanceInvincibilityCounter();
             if (CheckHazards())

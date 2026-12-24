@@ -93,5 +93,80 @@ public sealed partial class ValidationRoot
             beetle.AnimationIndex != 1 || !beetle.CurrentAnimationTexture.GetImage().GetUsedRect().HasArea(),
             $"{context}: flipped mode ${target.DimitriCollisionMode:x2}/${native[0xd0a5]:x2}, " +
             $"state {(int)beetle.State}/{native[0xd084]}, timer {beetle.Counter1}/{native[0xd086]}, animation {beetle.AnimationIndex}.");
+
+        // The shield fixture above deliberately compared the flip dispatch
+        // rather than the pre-contact walk. Anchor both fixtures at that
+        // same real flipped pose, then exercise the descending Z boundary.
+        native.Word(0xd08c, Mathf.FloorToInt(beetle.Position.X * 256));
+        native.Word(0xd08a, Mathf.FloorToInt(beetle.Position.Y * 256));
+        native[0xd0ac] = (byte)beetle.KnockbackAngle;
+        native[0xd0ad] = (byte)beetle.KnockbackCounter;
+        link.WarpTo(start);
+        native.Word(0xd00c, Mathf.FloorToInt(start.X * 256));
+        native.Word(0xd00a, Mathf.FloorToInt(start.Y * 256));
+        bool crossed = false;
+        int previousZ = beetle.ZHigh;
+        for (int visit = 0; visit < 48 && !crossed; visit++)
+        {
+            int beforeZ = beetle.ZHigh;
+            // item $05 sword collision uses zh=-2, Y radius 6, X radius 9.
+            // The chosen stationary child overlaps the beetle horizontally;
+            // only the native signed Z boundary should admit damage.
+            Vector2 item = OracleObjectMath.ToPixelPosition(beetle.Position);
+            var hitbox = new Rect2(item - new Vector2(9, 6), new Vector2(18, 12));
+            bool descendingCandidate = beforeZ < -9 && beforeZ >= -12 && beforeZ > previousZ;
+            previousZ = beforeZ;
+            if (descendingCandidate)
+            {
+                entities.ApplySwordHit(hitbox, item, 2, EnemyKnockbackStrength.Low, itemZ: -2);
+                FailIf(beetle.Health != 2, $"{context}: sword may not hit before enemy dispatch.");
+            }
+            beetle.UpdateFrame(link.Position);
+            native.AdvanceEnemies(entities.FrameCounter);
+            FailIf(beetle.ZHigh != unchecked((sbyte)native[0xd08f]),
+                $"{context}: original rebound height must match before the melee collision pass.");
+            if (beforeZ < -9 && beetle.ZHigh >= -9)
+            {
+                FailIf(!descendingCandidate, $"{context}: descending fixture must arm the sword before the enemy pass.");
+                crossed = true;
+                // Isolate the actual native collision walk from the earlier
+                // shield/AI fixture's unrelated physical objects. Both
+                // fixtures use the same live species mode and measured Z.
+                var nativeContact = new LinkCollisionRom(bankedStack: true, game: game);
+                for (int offset = 0; offset < 64; offset++) nativeContact[0xd080 + offset] = native[0xd080 + offset];
+                nativeContact[0xd0a4] = (byte)(nativeContact[0xd0a4] | 0x80);
+                nativeContact[0xd0aa] = 0;
+                nativeContact[0xd0ab] = 0;
+                nativeContact[0xd600] = 3; nativeContact[0xd601] = 5; nativeContact[0xd604] = 1;
+                nativeContact[0xd60b] = nativeContact[0xd08b]; nativeContact[0xd60d] = nativeContact[0xd08d];
+                nativeContact[0xd60f] = 0xfe; nativeContact[0xd624] = 0x84;
+                nativeContact[0xd626] = 6; nativeContact[0xd627] = 9; nativeContact[0xd628] = 0xfe;
+                byte afterZ = nativeContact[0xd08f];
+                nativeContact[0xd08f] = unchecked((byte)beforeZ);
+                nativeContact.Call(game == OracleGame.Ages ? 0x41d1 : 0x41b9, bank: 7);
+                FailIf(nativeContact[0xd0a9] != 2, $"{context}: original collision must reject the pre-dispatch height.");
+                nativeContact[0xd08f] = afterZ;
+                nativeContact.Call(game == OracleGame.Ages ? 0x41d1 : 0x41b9, bank: 7);
+                // Copy the original collision routine's writes into its
+                // original enemy state machine for the following visit.
+                for (int offset = 0x29; offset <= 0x2d; offset++)
+                    native[0xd080 + offset] = nativeContact[0xd080 + offset];
+                entities.ResolvePostObjectCollisions(link);
+                FailIf(native[0xd0a9] != 0 || !beetle.NativeHitPending || beetle.Health != native[0xd0a9] ||
+                    beetle.InvincibilityCounter != native[0xd0ab] || beetle.KnockbackCounter != native[0xd0ad],
+                    $"{context}: sword must hit on the first update that the descending flipped enemy enters the actual Z range: health {beetle.Health}/{native[0xd0a9]}, hit {beetle.NativeHitPending}/{native[0xd0aa]:x2}, invincibility {beetle.InvincibilityCounter}/{native[0xd0ab]}, knockback {beetle.KnockbackCounter}/{native[0xd0ad]}, native mode {native[0xd0a5]:x2}, Z {beetle.ZHigh}/{unchecked((sbyte)native[0xd08f])}.");
+                int z = beetle.ZHigh;
+                beetle.UpdateFrame(link.Position);
+                native.AdvanceEnemies(entities.FrameCounter);
+                FailIf(beetle.NativeHitPending || beetle.ZHigh != z || beetle.ZHigh != unchecked((sbyte)native[0xd08f]),
+                    $"{context}: JUST_HIT must consume the native status branch before rebound continues.");
+            }
+            else
+            {
+                entities.ResolvePostObjectCollisions(link);
+                if (beetle.Health != 2) throw new InvalidOperationException($"{context}: test sword was admitted before the descending fixture.");
+            }
+        }
+        FailIf(!crossed, $"{context}: expected a descending rebound to cross sword collision height.");
     }
 }

@@ -5,8 +5,9 @@ internal sealed class SpikedBeetleRoomEntity
     : CombatEnemyRoomEntityAdapter<SpikedBeetleCharacter>,
         IFixedRoomEntity, IScreenTransitionPreloadRoomEntity, IShovelHittableRoomEntity,
         IItemCollisionHittableRoomEntity,
-        ISwordAttackerKnockbackRoomEntity
+        ISwordAttackerKnockbackRoomEntity, IPostObjectMeleeCollisionRoomEntity
 {
+    public bool MeleeReportsContact => true;
     private readonly Action<int> _soundRequested;
 
     // enemyCode14 switches to ENEMYCOLLISION_SPIKED_BEETLE_FLIPPED until recovery.
@@ -23,7 +24,7 @@ internal sealed class SpikedBeetleRoomEntity
                 combatSource,
                 beetle,
                 beetle.Record.DamageQuarters,
-                beetle.TakeSwordHit,
+                beetle.TakeDeferredSwordHit,
                 beetle.TakeBurnHit,
                 beetle.ApplyAcceptedSwordResponse,
                 soundRequested,

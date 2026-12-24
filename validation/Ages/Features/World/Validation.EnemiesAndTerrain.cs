@@ -2769,8 +2769,11 @@ public sealed partial class ValidationRoot
             _sound.PlayRequestsFor(SoundId.SndClink);
         int armoredBombLandSounds =
             _sound.PlayRequestsFor(SoundId.SndBombLand);
+        FailIf(_combat.ApplySwordHit(_player, armoredSwordHitbox) ||
+            armored.InvincibilityCounter != 0,
+            "The native shell collision must wait for the post-object pass.");
+        _entities.ResolvePostObjectCollisions(_player);
         FailIf(
-            !_combat.ApplySwordHit(_player, armoredSwordHitbox) ||
             armored.Health != armoredHealth ||
             armored.InvincibilityCounter != -28 ||
             armored.KnockbackCounter != 0 ||
