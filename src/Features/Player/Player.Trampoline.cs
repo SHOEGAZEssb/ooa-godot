@@ -3,7 +3,7 @@ namespace Oracles;
 public partial class Player
 {
     // link.s:linkState09, warpTransition6 and bounceLinkOffTrampolineAfterFalling.
-    private enum TrampolinePhase { None, Launch, Ceiling, Stunned, Falling, Rebound }
+    private enum TrampolinePhase { None, Requested, Initialize, Launch, Ceiling, Stunned, Falling, Rebound }
     private TrampolinePhase _trampolinePhase;
     private const int LaunchSpeedZ = -0x400, LaunchGravity = 0x0c, ReboundSpeedZ = -0x300,
         ArrivalGravity = 0x18, CeilingSpeedZ = -0x100, CeilingShakeFrames = 8;
@@ -12,23 +12,52 @@ public partial class Player
 
     internal void LaunchFromTrampoline(Vector2 center, bool blocked)
     {
-        ClearNativeItemParents();
-        ClearTopDownAirState();
-        SetScriptedPosition(center);
-        BeginRoomWarpFall(0);
-        _roomWarpFallSpeedZ = LaunchSpeedZ;
-        _trampolinePhase = blocked ? TrampolinePhase.Ceiling : TrampolinePhase.Launch;
-        _inventory.RuntimeState.SetField("wLinkInAir", 0x81);
+        // scriptHelp.trampoline_bounce queues state $09 and copies only the
+        // coordinate high bytes. The next normal Link visit accepts the force
+        // state; state09 substate0 then initializes on the following visit.
+        CopyNativeObjectPositionHighBytes(center);
+        _inventory.RuntimeState.SetField("wcc50", blocked ? (byte)1 : (byte)0);
+        _inventory.RuntimeState.SetField("wLinkForceState", 9);
+        _trampolinePhase = TrampolinePhase.Requested;
     }
 
     internal void AdvanceTrampoline(int screenY, Action warp, Action<int> shake)
     {
+        var memory = _inventory.RuntimeState;
+        var animations = LinkNativeAnimationDatabase.For(AssetRoot);
+        if (_trampolinePhase == TrampolinePhase.Requested)
+        {
+            if (_world.RoomPaletteThreadActive || (memory.ReadField("wScrollMode") & 0x0e) != 0) return;
+            memory.SetField("wLinkForceState", 0);
+            NativeLinkSubstate = 0;
+            _trampolinePhase = TrampolinePhase.Initialize;
+            return;
+        }
+        if (_world.NativeTextActive) return;
         switch (_trampolinePhase)
         {
+            case TrampolinePhase.Initialize:
+                int z = ObjectZFixed;
+                var facing = FacingVector;
+                ClearNativeItemParents();
+                ClearTopDownAirState(resetAnimation: false);
+                BeginRoomWarpFall(0);
+                Face(facing);
+                _roomWarpFallZFixed = z;
+                _roomWarpFallSpeedZ = LaunchSpeedZ;
+                NativeLinkCounter = 10;
+                NativeLinkSubstate = (byte)((memory.ReadField("wcc50") & 1) != 0 ? 2 : 1);
+                _trampolinePhase = NativeLinkSubstate == 2 ? TrampolinePhase.Ceiling : TrampolinePhase.Launch;
+                memory.SetField("wScrollMode", 0);
+                memory.SetField("wUsingShield", 0);
+                memory.SetField("wLinkInAir", 0x81);
+                break;
             case TrampolinePhase.Launch:
             case TrampolinePhase.Ceiling:
-                AdvanceRoomWarpFallAnimation();
                 bool wrapped = OracleObjectMath.UpdateSpeedZ(ref _roomWarpFallZFixed, ref _roomWarpFallSpeedZ, LaunchGravity);
+                animations.Animate(memory);
+                if (NativeLinkCounter != 0 && --NativeLinkCounter == 0)
+                    animations.Set(memory, 0x04);
                 if (!wrapped && RoomWarpFallZ > RoomWarpFallInitialZ(screenY)) break;
                 if (_trampolinePhase == TrampolinePhase.Launch)
                 {
@@ -38,16 +67,20 @@ public partial class Player
                     return;
                 }
                 _trampolinePhase = TrampolinePhase.Stunned;
+                NativeLinkSubstate = 3;
+                memory.SetField("wScrollMode", 1);
+                animations.Set(memory, 0x02);
                 _roomWarpFallCollapsed = true;
-                _roomWarpFallCollapsedCounter = RoomWarpFallCollapsedFrames;
+                NativeLinkCounter = RoomWarpFallCollapsedFrames;
                 shake(CeilingShakeFrames);
                 break;
             case TrampolinePhase.Stunned:
-                if (--_roomWarpFallCollapsedCounter != 0) break;
+                if (--NativeLinkCounter != 0) break;
                 // the collapsed pose lasts through the descent. Substate 6
                 // selects the fall animation again on contact with the trampoline.
                 _roomWarpFallSpeedZ = CeilingSpeedZ;
                 _trampolinePhase = TrampolinePhase.Falling;
+                NativeLinkSubstate = 4;
                 break;
             case TrampolinePhase.Falling:
                 if (OracleObjectMath.UpdateSpeedZ(ref _roomWarpFallZFixed, ref _roomWarpFallSpeedZ, RoomWarpFallGravity))
@@ -97,6 +130,8 @@ public partial class Player
             _roomWarpFallSpeedZ = ReboundSpeedZ;
             _roomWarpFallCollapsed = false;
             _trampolinePhase = TrampolinePhase.Rebound;
+            NativeLinkSubstate = 6;
+            LinkNativeAnimationDatabase.For(AssetRoot).Set(_inventory.RuntimeState, 0x04);
             return false;
         }
         throw new InvalidOperationException($"bounceLinkOffTrampolineAfterFalling at {Position} has no open neighbor.");
@@ -104,7 +139,7 @@ public partial class Player
 
     private bool AdvanceTrampolineRebound()
     {
-        AdvanceRoomWarpFallAnimation();
+        LinkNativeAnimationDatabase.For(AssetRoot).Animate(_inventory.RuntimeState);
         NativeAdjacentWalls = _world.GetAdjacentWallsBitset(_precisePosition);
         if (!OracleObjectMath.UpdateSpeedZ(ref _roomWarpFallZFixed, ref _roomWarpFallSpeedZ, RoomWarpFallGravity))
         {
@@ -112,6 +147,8 @@ public partial class Player
             return false;
         }
         EndRoomWarpFall();
+        NativeLinkSubstate = 0;
+        ResetLinkWalkAnimation();
         SetLocalRespawnPosition(_precisePosition);
         _inventory.RuntimeState.SetField("wLinkInAir", 0);
         return true;

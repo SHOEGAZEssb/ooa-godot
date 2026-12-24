@@ -85,7 +85,7 @@ internal sealed class MinibossPortalRoomEntity :
             return;
         }
 
-        if (_caveWarp is null) frame.Player.CopyPortalPosition(Entity.Position);
+        if (_caveWarp is null) frame.Player.CopyNativeObjectPositionHighBytes(Entity.Position);
         frame.Player.ResetLinkInvincibility();
         if (frame.Player.IsDying) return;
         if ((frame.Counter & 0x03) == 0)
@@ -159,7 +159,7 @@ internal sealed class MinibossPortalRoomEntity :
     private void BeginSpin(Player player)
     {
         player.ResetLinkInvincibility();
-        player.CopyPortalPosition(Entity.Position);
+        player.CopyNativeObjectPositionHighBytes(Entity.Position);
         player.RequestState08Control(this);
         _controlledPlayer = player;
         _state = PortalState.Spinning;

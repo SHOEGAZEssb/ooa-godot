@@ -137,6 +137,11 @@ public partial class Player
 				new Rect2(NormalSpriteOrigin, new Vector2(16, 16)),
 				new Rect2(_deathAnimationFrame * 16, 0, 16, 16));
 		}
+		else if (_roomWarpFallActive && _trampolinePhase is TrampolinePhase.Launch or TrampolinePhase.Ceiling or TrampolinePhase.Rebound)
+		{
+			var frame = NativeLinkBodyFrame;
+			DrawTexture(frame.Texture, frame.Offset);
+		}
 		else if (_roomWarpFallActive && _roomWarpFallCollapsed)
 		{
 			DrawTextureRectRegion(

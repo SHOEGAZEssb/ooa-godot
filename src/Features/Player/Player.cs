@@ -548,11 +548,12 @@ public partial class Player : Node2D
 	// w1Link.zh is independent of wLinkInAir and collision-enable flags.
 	// Read the existing owner of each native movement state, without creating
 	// a second height value for contact consumers. Minecart state0 clears Link.z.
-	internal byte ObjectZHigh => unchecked((byte)((_roomWarpFallActive ? _roomWarpFallZFixed :
+	internal int ObjectZFixed => _roomWarpFallActive ? _roomWarpFallZFixed :
 		_newGameSlowFalling ? _newGameFallZFixed :
 		_ledgeJumpState != LedgeJumpState.None ? _ledgeZFixed :
 		_companionRideControlled ? _companionRideZFixed :
-		_minecartRideControlled ? 0 : _topDownAirZFixed) >> 8));
+		_minecartRideControlled ? 0 : _topDownAirZFixed;
+	internal byte ObjectZHigh => unchecked((byte)(ObjectZFixed >> 8));
 	internal bool IsGroundedForFloorButton =>
 		_ledgeJumpState == LedgeJumpState.None && !_newGameSlowFalling &&
 		!_sideScrollAirborne && !_topDownAirborne &&
@@ -2778,7 +2779,7 @@ public partial class Player : Node2D
 		QueueRedraw();
 	}
 
-	internal void CopyPortalPosition(Vector2 position)
+	internal void CopyNativeObjectPositionHighBytes(Vector2 position)
 	{
 		SetScriptedCoordinateHigh(horizontal: false, OracleObjectPosition.HighByte(position.Y));
 		SetScriptedCoordinateHigh(horizontal: true, OracleObjectPosition.HighByte(position.X));

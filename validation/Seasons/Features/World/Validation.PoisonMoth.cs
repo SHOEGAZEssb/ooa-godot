@@ -76,15 +76,26 @@ public sealed partial class ValidationRoot
                 var native = new LinkCollisionRom(game: OracleGame.Seasons);
                 native[0xffad] = 0xd0;
                 native[0xd004] = 9;
-                native[0xd00b] = (byte)center.Y;
-                native[0xd00d] = (byte)center.X;
+                native.Word(0xd00a, (int)(s.Link.PrecisePosition.Y * 256));
+                native.Word(0xd00c, (int)(s.Link.PrecisePosition.X * 256));
+                native.Word(0xd00e, s.Link.ObjectZFixed);
+                native[0xd008] = (byte)CarriedObjectMotion.DirectionIndex(s.Link.FacingVector);
+                foreach (int offset in new[] { 0x20, 0x21, 0x22, 0x23, 0x30, 0x31 })
+                    native[0xd000 + offset] = s.Memory.ReadWramByte(0xd000 + offset);
                 native[0xcc6b] = (byte)(blocked ? 1 : 0);
                 if (blocked)
                 {
                     native[0xcf58] = 0x07; // trampoline pushed right from $57.
                     native[0xce68] = 0x0f; // solid south neighbor forces a west rebound.
                 }
+                // First normal Link visit accepts the state request without
+                // dispatching its handler, then substate0 initializes speed.
+                var requested = s.Link.PrecisePosition;
+                app.Step(1, Vector2.Zero);
+                FailIf(s.Link.PrecisePosition != requested || s.Link.ObjectZFixed != native.Word(0xd00e),
+                    "Trampoline request must preserve the fractional XYZ bytes until state09 initializes.");
                 native.Call(linkState09);
+                app.Step(1, Vector2.Zero);
                 for (int tick = 1; tick <= 100; tick++)
                 {
                     // objectGetZAboveScreen samples the moving camera on every visit.
@@ -93,7 +104,9 @@ public sealed partial class ValidationRoot
                     app.Step(1, Vector2.Zero);
                     int z = (sbyte)native[0xd00f];
                     FailIf(s.Link.RoomWarpFallZ != z || s.Link.BodyDrawOffsetY != z ||
-                        s.Link.RoomWarpFallCollapsed != (native[0xd005] is 3 or 4),
+                        s.Link.RoomWarpFallCollapsed != (native[0xd005] is 3 or 4) ||
+                        s.Link.ObjectZFixed != unchecked((short)native.Word(0xd00e)) ||
+                        s.Memory.ReadWramByte(0xd030) != native[0xd030] || s.Link.LinkAnimationCounter != native[0xd020],
                         $"linkState09 update {tick} at {center}, substate ${native[0xd005]:x2}, expected Z {z}, got {s.Link.RoomWarpFallZ}, draw offset {s.Link.BodyDrawOffsetY}.");
                     if (blocked && native[0xd005] == 6) return;
                     if (!blocked && native[0xcc67] == 3)
