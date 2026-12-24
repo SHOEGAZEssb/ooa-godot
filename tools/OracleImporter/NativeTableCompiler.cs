@@ -245,6 +245,7 @@ internal static partial class NativeIndexCompiler
             "interactionCode1d@state0@rupeeRoomTable", "interactionCode1d@state1@chosenRupeeVal",
             "interactionCodedc_subid0@state1", "interactionCodedc_subid0@state3", "mtCuccoBananaTree", "oamData48000",
             "movingPlatform_nonDungeonScriptTable", "greenJoyRing", "createRingTreasure", "interactionCode60@spawnMode2",
+            "randomRingDigSpot", "createRingTreasureAtPosition", "getRandomRingOfGivenTier",
             "sidescrollingStaticGashaSeed", "sidescrollingStaticSeedSatchel", "simpleScript_unblockingD3Dam",
             "simpleScript_waterfallEmptyingAboveD4", "simpleScript_waterfallEmptyingAtD4",
             "simpleScript_creatingBridgeToNatzu", "rosaHidingScript_firstEncounterIntro",

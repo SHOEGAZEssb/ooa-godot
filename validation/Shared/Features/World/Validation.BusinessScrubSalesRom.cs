@@ -111,6 +111,62 @@ public sealed partial class ValidationRoot
         }
     }
 
+    private void ValidateSeasonsShieldScrubPlacementsRom()
+    {
+        WithGameplayCheckpoint(OracleGame.Seasons, (root, batched) =>
+        {
+            var s = root._seasonsGameplay!;
+            var world = s.Entities;
+            var app = new ApplicationValidationFixture(root);
+            s.Inventory.EquipA(0);
+            s.Inventory.EquipB(0);
+            foreach (var (group, room, subid) in new[] { (0, 0x80, 0), (5, 0xd1, 3) })
+            {
+                s.LoadRoom(room, 0, group: group);
+                var scrub = world.EntityAdapters<BusinessScrubRoomEntity>().Single();
+                FailIf(scrub.Npc.Record.SubId != subid || !scrub.NativeInitializationPending,
+                    $"Seasons ${group}:${room:x2}: source shield merchant must allocate before its first visit.");
+                var start = group == 0 ? new Vector2(28464, 8240) / 256 : scrub.Npc.Position + new Vector2(-9, 8);
+                s.Link.WarpTo(start);
+                s.Link.Face(Vector2I.Up);
+                s.Transitions.ResetCamera();
+                var rom = new BraceletRom(s.Room, start, ObjectDirection.Up, 0xff, game: OracleGame.Seasons);
+                rom.LoadSave(s.Save);
+                rom[0xcc2d] = (byte)group;
+                rom[0xcd00] = 1;
+                rom.InitializeWalkingAnimation();
+                rom.SetResidentObjectGraphics(1, InteractionGraphicsHeaders.For(s.Rooms.AssetRoot).Get(InteractionId.BusinessScrub, subid));
+                rom.GeneratePlacementBuffer();
+                rom.ParseObjectAddress(NativeObjectStreamDatabase.For(s.Rooms.AssetRoot).Root(group, room));
+                int parent = 0xd040 + world.InteractionSlots.RequireIndex(scrub) * 256;
+                FailIf(rom[parent + 1] != InteractionId.BusinessScrub || rom[parent + 2] != subid,
+                    "The original placement must use the same physical merchant slot.");
+                foreach (var enemy in world.EnemySlots.OccupiedSlots().ToArray())
+                    world.RetireEntity(enemy.Entity);
+                for (int i = 0; i < 16; i++) rom[0xd080 + i * 256] = 0;
+                app.Step(1, Vector2.Zero, batched: batched);
+                rom.AdvanceInteractions(world.FrameCounter);
+                int tilePos = s.Room.GetPackedPosition(scrub.Npc.Position);
+                var terrain = s.Room.GetTerrainInfo(scrub.Npc.Position);
+                int child = 0xd040 + world.InteractionSlots.RequireIndex(scrub.BushSlot!) * 256;
+                FailIf(rom[parent + 4] != 1 || scrub.Offer.EffectiveSubId != rom[parent + 2] ||
+                    terrain.Tile != rom[0xcf00 + tilePos] || terrain.Collision != rom[0xce00 + tilePos] ||
+                    rom[child + 1] != InteractionId.BusinessScrub || rom[child + 2] != 0x80 ||
+                    !scrub.Npc.ScriptButtonSensitive,
+                    $"Seasons ${group}:${room:x2}: original merchant, solid tile or bush child differs.");
+                if (group == 0)
+                {
+                    app.Step(1, Vector2.Up, batched: batched);
+                    rom.UpdateLinkItems(world.FrameCounter, 0x40, interactions: true);
+                    var xy = new Vector2(rom.Word(0xd00c), rom.Word(0xd00a)) / 256;
+                    FailIf(rom[0xd033] != 0x40 || xy.X >= start.X || xy.Y != start.Y ||
+                        s.Link.PrecisePosition != xy,
+                        $"Native shield merchant corner slide at {start}: {s.Link.PrecisePosition}/{xy}, walls ${rom[0xd033]:x2}.");
+                }
+            }
+        });
+    }
+
     private void ValidateBusinessScrubSalesRom()
     {
         InitializeCompletedIntroRoom(1, 0x81, clearEntities: false);

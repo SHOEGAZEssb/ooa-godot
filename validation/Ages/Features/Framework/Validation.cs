@@ -621,6 +621,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSeasonsSnakesRemainsRoute, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsSnakesRemainsBombMerchant, usesAgesFixture: false);
         RunIsolatedValidation(ValidateBusinessScrubSalesRom, requiresRom: true);
+        RunIsolatedValidation(ValidateSeasonsShieldScrubPlacementsRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateBusinessScrubBushAllocationRom, requiresRom: true);
         RunIsolatedValidation(ValidateDekuScrubAnimationRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsDragonflyScrollRom, requiresRom: true, usesAgesFixture: false);
@@ -675,6 +676,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSeasonsDragonKeyRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsMooshFloatTutorialRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsGreenJoyRingRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsRandomDigRingRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedGashaTreePartRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedGashaNutRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsHerosCaveGasha, usesAgesFixture: false);

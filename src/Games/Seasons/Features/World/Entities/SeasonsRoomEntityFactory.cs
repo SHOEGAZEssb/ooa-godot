@@ -544,8 +544,10 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
             static (factory, row, room) => new SeasonsPortalSpawnerRoomEntity(factory.Session, factory.TalkNpcs, row, room),
         { Id: SeasonsInteractionId.BlainoScript, SubId: 0 } =>
             static (factory, row, room) => new SeasonsBoxingRoomEntity(factory.Session, factory.TalkNpcs, row, room),
-        { Id: InteractionId.BusinessScrub, SubId: MtCuccoBusinessScrub.Shield } =>
+        { Id: InteractionId.BusinessScrub, SubId: 0 or 3 or MtCuccoBusinessScrub.Shield or 9 or 0x0a } =>
             static (factory, row, room) => factory.CreateBusinessScrub(row, room),
+        { Id: SeasonsInteractionId.Miscellaneous1, SubId: SeasonsTriggeredRingRoomEntity.GreenJoy or SeasonsTriggeredRingRoomEntity.RandomDig } =>
+            static (factory, row, room) => new SeasonsTriggeredRingRoomEntity(factory.Session.Entities, room, row),
         { Id: SeasonsInteractionId.CompanionSpawner, SubId: RickyPreset or SunkenCityPreset or MtCuccoPreset } =>
             static (factory, row, room) => factory.CreateAnimalPreset(row, room),
         { Id: SeasonsInteractionId.CompanionSpawner, SubId: 6 } =>
@@ -670,13 +672,10 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
                 owner, new(room.Group,room.Id,source.Address,DungeonObjectKind.Essence,source.Id,source.SubId,source.Y,source.X,DungeonObjectCondition.Always,source.Source),
                 Essences.Visual($"essence-{session.Rooms.CurrentDungeonIndex-1}"),Essences.Visual("pedestal"),Essences.Visual("glow"),Essences.Visual("energy-bead"),room,
                 session.Save.HasRoomFlag(room.Group,room.Id,OracleSaveData.RoomFlagItem),owner.AnimationTick,owner.OnDungeonEssenceTriggered,Essences.Essence(session.Rooms.CurrentDungeonIndex-1,room)),
-            { Id: SeasonsInteractionId.Miscellaneous1, SubId: SeasonsTriggeredRingRoomEntity.GreenJoy } =>
-                new SeasonsTriggeredRingRoomEntity(owner, room, source),
             {Id:SeasonsInteractionId.Miscellaneous1,SubId:0x1f or 0x20}=>new SeasonsStaticTreasureRoomEntity(source,room,owner),
             {Id:SeasonsInteractionId.Miscellaneous1,SubId:0x26}=>new SeasonsTempleFallenTextRoomEntity(session,TalkNpcs,source,room),
             {Id:0xc6,SubId:0}=>new SeasonsHerosCaveSwordRoomEntity(session,HerosCave,
                 HerosCave.CreateSword(new(source.X,source.Y),session.World.SpritePalettes)),
-            { Id: InteractionId.BusinessScrub, SubId: 9 or 0x0a } => CreateBusinessScrub(source, room),
             { Id: SeasonsInteractionId.DancingDragonFloorTrap, SubId: 0 } =>
                 new DancingDragonFloorTrap(owner, rooms, _common, room, source, DancingDragon.FloorTiles),
             { Id: SeasonsInteractionId.Miscellaneous2, SubId: 0 } => new SeasonsTimedBridgeRoomEntity(

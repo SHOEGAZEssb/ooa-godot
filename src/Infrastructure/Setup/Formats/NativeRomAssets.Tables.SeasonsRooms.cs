@@ -86,17 +86,25 @@ internal sealed partial class NativeRomAssets
         Treasure(0x21, "mtCuccoBananaTree", loadBc: 0x0f);
         Table("objects/static_treasures", rows.ToString());
 
-        // greenJoyRing passes the ring and treasure subid in BC. createRingTreasure
-        // supplies the treasure ID and sets bit 6 of the child's var38 override.
+        // The two native producers share the ring allocation and explicit var38 override.
+        // The dig spot chooses its tier before attempting allocation, while the
+        // Green Joy Ring waits for the room trigger and falls from above the screen.
         int reward = _symbols["greenJoyRing"], create = _symbols["createRingTreasure"];
+        int dig = _symbols["randomRingDigSpot"], sharedCreate = _symbols["createRingTreasureAtPosition"];
         int fall = _symbols["interactionCode60@spawnMode2"];
         if (_rom[reward + 13] != 0x01 || _rom[reward + 16] != 0xcd || Word(reward + 17) != create ||
             _rom[create + 8] != 0x2d || _rom[create + 12] != 0x78 || Word(create + 13) != 0xf0cb ||
-            _rom[fall + 77] != 0x30)
-            throw new System.IO.InvalidDataException("Unexpected Seasons $6b:$0d ring allocation or landing sound gate.");
-        Table("objects/triggered_rings", "# subid\ttreasure\ttreasure-subid\tring\tdelay\tbounces\tgravity\tbounce-speed\tsound\tsource\n" +
-            $"0d\t{_rom[create + 8]:x2}\t{_rom[reward + 14]:x2}\t{_rom[reward + 15]:x2}\t{_rom[fall + 17]}\t" +
+            _rom[fall + 77] != 0x30 || _rom[dig + 3] != 0xe6 || _rom[dig + 4] != 0x20 ||
+            _rom[dig + 8] != 0x0e || _rom[dig + 10] != 0xcd || Word(dig + 11) != _symbols["getRandomRingOfGivenTier"] ||
+            _rom[dig + 13] != 0x41 || _rom[dig + 14] != 0x0e || _rom[dig + 16] != 0xc3 ||
+            Word(dig + 17) != (sharedCreate & 0x3fff) + 0x4000 ||
+            _rom[sharedCreate] != 0xcd || Word(sharedCreate + 1) != create)
+            throw new System.IO.InvalidDataException("Unexpected Seasons $6b ring allocation, tier selection or landing sound gate.");
+        Table("objects/triggered_rings", "# subid\ttreasure\ttreasure-subid\tring\ttier\trequires-trigger\tdelay\tbounces\tgravity\tbounce-speed\tsound\tsource\n" +
+            $"0d\t{_rom[create + 8]:x2}\t{_rom[reward + 14]:x2}\t{_rom[reward + 15]:x2}\tff\t1\t{_rom[fall + 17]}\t" +
             $"{_rom[fall + 28]}\t{_rom[fall + 57]}\t{(short)Word(fall + 89)}\t{_rom[fall + 19]:x2}\t" +
-            "object_code/seasons/interactions/miscellaneous1.s:greenJoyRing\n");
+            "object_code/seasons/interactions/miscellaneous1.s:greenJoyRing\n" +
+            $"18\t{_rom[create + 8]:x2}\t{_rom[dig + 15]:x2}\tff\t{_rom[dig + 9]:x2}\t0\t0\t0\t0\t0\t00\t" +
+            "object_code/seasons/interactions/miscellaneous1.s:randomRingDigSpot\n");
     }
 }

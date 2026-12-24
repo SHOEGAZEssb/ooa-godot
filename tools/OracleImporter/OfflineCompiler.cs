@@ -11,7 +11,7 @@ internal sealed class OfflineCompiler(string tools, string source, string agesPa
     // canonical offline archive for both verified US ROMs.
     // includes the three manifests, sorted paths and decoded images with deterministic compression.
     internal const int ReferenceCount = 15316;
-    internal const string ReferenceDigest = "f3e20747460822c1c4d334b6dae6b5cc05b1f9a633f126d4b601e80bfec1b292";
+    internal const string ReferenceDigest = "04da5082dfc6e9fecb11bd8e9b4681433bd6d05ef551ab2c8e9362a6536c0816";
     private sealed record Result(Dictionary<string, byte[]> Files, byte[] Contract);
 
     internal void Run(int workers, bool force, bool verify, bool profile)
