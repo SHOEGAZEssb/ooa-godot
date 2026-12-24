@@ -474,6 +474,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateWaterfallWarpsRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateMasterDiverPuzzleRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsPyramidJewelRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsSquareJewelChestRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsUnderwaterPassagesRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsMoblinHouseRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedForcedDeathRom, requiresRom: true, usesAgesFixture: false);

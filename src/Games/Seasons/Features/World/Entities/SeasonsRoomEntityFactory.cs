@@ -509,6 +509,10 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
             static (factory, row, room) => new SeasonsJewelMoldorm(factory.Session, row, room,
                 factory.TalkNpcs.NativeTable("jewel-puffs"), factory.TalkNpcs.NativeTable("jewel-moldorm"),
                 CutsceneCommandCatalog.Load(factory.AssetRoot + "cutscenes/jewel_moldorm.tsv")),
+        { Id: SeasonsInteractionId.JewelHelper, SubId: SeasonsJewelChestScript.First or SeasonsJewelChestScript.Second } =>
+            static (factory, row, room) => new SeasonsJewelChestScript(factory.Session, row, room,
+                CutsceneCommandCatalog.LoadPrograms(factory.AssetRoot + "cutscenes/jewel_chests.tsv")[
+                    SeasonsJewelChestScript.Program(row.SubId)]),
         { Id: SeasonsInteractionId.JewelHelper, SubId: SeasonsPyramidJewelHelper.Chest or SeasonsPyramidJewelHelper.Jewel } =>
             static (factory, row, room) => factory.CreateJewelHelper(row, room),
         { Id: SeasonsInteractionId.DatingRosa, SubId: 2 } =>
