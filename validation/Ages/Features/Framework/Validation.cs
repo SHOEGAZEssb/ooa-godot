@@ -584,6 +584,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSeasonsPoisonMothOmuaiReturnRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsPoisonMothBoss, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsPoisonMothTrampoline, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsTrampolineInitializationRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsPoisonMothReturn, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsDancingDragonRooms, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsDancingDragonSlingshotPixelsRom, requiresRom: true, usesAgesFixture: false);
