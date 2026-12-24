@@ -112,11 +112,25 @@ public sealed partial class ValidationRoot
                     if (!blocked && native[0xcc67] == 3)
                     {
                         FailIf(!s.Transitions.IsTransitioning || z >= 0, "Open ceiling must initiate the warp above the screen.");
-                        for (int fade = 0; fade < 60 && s.RoomId == sourceRoom; fade++)
+                        // The original request ends with the first whiteout
+                        // palette visit (offset 1). The actual native thread
+                        // must finish before the following cutscene03 load.
+                        var palette = new BraceletRom(s.Room, s.Link.PrecisePosition,
+                            CarriedObjectMotion.DirectionIndex(s.Link.FacingVector), 0xff, game: OracleGame.Seasons);
+                        palette.SetNativeByte(0xc4ab, 1); palette.SetNativeByte(0xc4ac, 1);
+                        palette.SetNativeByte(0xc2ff, 1);
+                        int fade = 0;
+                        while (palette.ReadNativeByte(0xc4ab) != 0 && fade++ < 60)
                         {
-                            FailIf(s.Link.BodyDrawOffsetY != z, $"Link dropped to Z {s.Link.BodyDrawOffsetY} during fade update {fade}.");
+                            FailIf(s.Link.BodyDrawOffsetY != z || s.RoomId != sourceRoom,
+                                $"Link height or room changed before native fade visit {fade}.");
+                            palette.AdvancePaletteThread();
                             app.Step(1, Vector2.Zero);
                         }
+                        FailIf(palette.ReadNativeByte(0xc4ab) != 0 || s.RoomId != sourceRoom,
+                            "Native terminal white palette visit must retain the source room.");
+                        app.Step(1, Vector2.Zero);
+                        FailIf(s.RoomId == sourceRoom, "Native next cutscene03 visit must load the destination.");
                         return;
                     }
                 }
@@ -125,7 +139,33 @@ public sealed partial class ValidationRoot
 
             CheckLaunch(Vector2.Up, new(88, 56), blocked: false);
             FailIf(s.RoomId != 0x4d, $"Trampoline $35 must send Link to $4:4d. Got $4:{s.RoomId:x2}.");
-            app.Step(34, Vector2.Right);
+            // The real destination is now loaded, before the first Link
+            // handler. Execute the clean ROM's warpTransition6 with the
+            // same input and collision map through its steerable arrival.
+            var arrival = new BraceletRom(s.Room, s.Link.PrecisePosition,
+                CarriedObjectMotion.DirectionIndex(s.Link.FacingVector), 0xff, game: OracleGame.Seasons);
+            arrival.LoadSave(s.Save);
+            arrival.SetNativeByte(s.Memory.FieldAddress("wLinkAngle"), 8);
+            arrival.InitializeWarpArrival(6, 0);
+            app.Step(1, Vector2.Right);
+            void CheckArrival(int visit)
+            {
+                FailIf(s.Link.PrecisePosition != new Vector2(arrival.Word(0xd00c), arrival.Word(0xd00a)) / 256 ||
+                    s.Link.ObjectZFixed != unchecked((short)arrival.Word(0xd00e)) ||
+                    CarriedObjectMotion.DirectionIndex(s.Link.FacingVector) != arrival[0xd008] ||
+                    s.Memory.ReadWramByte(0xd030) != arrival[0xd030] || s.Link.LinkAnimationCounter != arrival[0xd020],
+                    $"warpTransition6 arrival visit{visit}: clone XYZ {s.Link.PrecisePosition}/{s.Link.ObjectZFixed}, " +
+                    $"native {arrival.Word(0xd00c):x4}/{arrival.Word(0xd00a):x4}/{arrival.Word(0xd00e):x4}.");
+            }
+            int arrivalVisits = 1;
+            CheckArrival(arrivalVisits);
+            while (arrivalVisits < 34 && arrival[0xd004] == 0x0a)
+            {
+                arrival.UpdateLinkItems(s.Entities.FrameCounter, 0x10);
+                app.Step(1, Vector2.Right);
+                CheckArrival(++arrivalVisits);
+            }
+            if (arrivalVisits < 34) app.Step(34 - arrivalVisits, Vector2.Right);
             app.Step(80, Vector2.Zero);
             FailIf(s.RoomId != 0x4d || s.Transitions.IsTransitioning || s.Link.TrampolineActive || s.Link.ObjectZHigh != 0,
                 $"Warp transition $06 must land Link and return control. Room {s.RoomId:x2}, Link {s.Link.Position}.");

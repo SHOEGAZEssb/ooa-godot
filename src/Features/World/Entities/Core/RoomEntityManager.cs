@@ -2617,12 +2617,13 @@ public sealed partial class RoomEntityManager : IDisposable
 		if (y == 0 && x == 0) ScreenShakeChanged?.Invoke(Vector2.Zero);
 	}
 
+	// bank0.updateCamera gates position, scroll registers and shake together.
+	internal bool NativeCameraUpdatesAllowed => !CameraUpdatesDisabledSource() &&
+		(_runtimeState.ReadField("wScrollMode") & 5) != 0;
+
 	internal void AdvanceNativeCameraScreenShake()
 	{
-		// bank0.updateCamera returns before bank1.updateScreenShake unless
-		// scroll mode bit 0 or 2 is active. Special-object-only passes omit it.
-		if (!CameraUpdatesDisabledSource() && (_runtimeState.ReadField("wScrollMode") & 5) != 0)
-			UpdateScreenShake();
+		if (NativeCameraUpdatesAllowed) UpdateScreenShake();
 	}
 
 	internal void UpdateScreenShake()

@@ -89,8 +89,8 @@ internal sealed partial class SeasonsRoomTransitionController : RoomTransitionCo
         var room = _rooms.CurrentRoom;
         int packed = room.GetPackedPosition(_player.Position);
         var destination = _rooms.DungeonMaps.DungeonStairDestination(_rooms.CurrentDungeonIndex, room.Id, 1);
-        BeginWarp(_player, new Warp(room.Group, room.Id, packed, 0, WarpSourceTransition.FadeOut,
-            room.Group, destination.Room, packed, 0, fromTrampoline, DirectFadeOut:true), false);
+        RequestNativeFadeOutWarp(new Warp(room.Group, room.Id, packed, 0, WarpSourceTransition.FadeOut,
+            room.Group, destination.Room, packed, 0, fromTrampoline), linkHandlerRequest: true);
     }
 
     internal void BeginSeasonChange(Player player)

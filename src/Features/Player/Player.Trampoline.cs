@@ -3,7 +3,7 @@ namespace Oracles;
 public partial class Player
 {
     // link.s:linkState09, warpTransition6 and bounceLinkOffTrampolineAfterFalling.
-    private enum TrampolinePhase { None, Requested, Initialize, Launch, Ceiling, Stunned, Falling, Rebound }
+    private enum TrampolinePhase { None, Requested, Initialize, Launch, Ceiling, Stunned, Falling, Arrival, Rebound }
     private TrampolinePhase _trampolinePhase;
     private const int LaunchSpeedZ = -0x400, LaunchGravity = 0x0c, ReboundSpeedZ = -0x300,
         ArrivalGravity = 0x18, CeilingSpeedZ = -0x100, CeilingShakeFrames = 8;
@@ -95,11 +95,21 @@ public partial class Player
 
     internal bool AdvanceTrampolineArrival(bool initializing)
     {
+        var memory = _inventory.RuntimeState;
+        var animations = LinkNativeAnimationDatabase.For(AssetRoot);
         if (initializing)
         {
+            // warpTransition6_00 subtracts four from yh, selects FALL, then
+            // falls through to the same steerable motion on its first visit.
+            var facing = FacingVector;
             SetScriptedPosition(PrecisePosition + Vector2.Up * 4);
             BeginRoomWarpFall(0);
+            Face(facing);
             _roomWarpFallSpeedZ = ReboundSpeedZ;
+            _trampolinePhase = TrampolinePhase.Arrival;
+            NativeLinkSubstate = 1;
+            NativeLinkCounter = 120;
+            animations.Set(memory, 0x04);
         }
         if (_trampolinePhase == TrampolinePhase.Rebound) return AdvanceTrampolineRebound();
         if (OracleObjectMath.UpdateSpeedZ(ref _roomWarpFallZFixed, ref _roomWarpFallSpeedZ, ArrivalGravity))
@@ -107,13 +117,20 @@ public partial class Player
             if (_world.GetTerrainAtPosition(_precisePosition).Tile == _linkItems.FallTrampolineTile)
                 return BeginTrampolineRebound();
             EndRoomWarpFall();
-            _inventory.RuntimeState.SetField("wLinkInAir", 0);
+            memory.SetField("wLinkInAir", 0);
+            NativeLinkSubstate = 0;
+            ResetLinkWalkAnimation();
             return true;
         }
-        AdvanceRoomWarpFallAnimation();
+        animations.Animate(memory);
         NativeAdjacentWalls = _world.GetAdjacentWallsBitset(_precisePosition);
-        int angle = AngleForVector(Input.GetVector("move_left", "move_right", "move_up", "move_down"));
-        if (angle < 32) AdvanceInteractionVelocity(ObjectSpeed.Speed80, angle);
+        var input = Input.GetVector("move_left", "move_right", "move_up", "move_down");
+        int angle = memory.ReadField("wLinkAngle");
+        if (angle < 32)
+        {
+            UpdateFacing(input);
+            AdvanceInteractionVelocity(ObjectSpeed.Speed80, angle);
+        }
         QueueRedraw();
         return false;
     }

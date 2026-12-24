@@ -88,6 +88,7 @@ public class RoomTransitionController : IDisposable
 	private WarpPhase _warpPhase;
 	private protected Warp _pendingWarp;
 	private bool _nativeWarpRequested;
+	private bool _nativeWarpRequestedByLinkHandler;
 	private protected float _warpFrame;
 	private double _warpTickAccumulator;
 	private float _warpFadeOutFrames = WarpFadeFrames;
@@ -1168,24 +1169,38 @@ public class RoomTransitionController : IDisposable
 
 	// setWarpDestVariables installs bytes only. A native cutscene may return
 	// to CUTSCENE_01, which consumes them after the following object pass.
-	internal void RequestNativeFadeOutWarp(Warp warp)
+	internal void RequestNativeFadeOutWarp(Warp warp, bool linkHandlerRequest = false)
 	{
 		RequireActive();
 		if (_nativeWarpRequested || IsTransitioning)
 			throw new InvalidOperationException("setWarpDestVariables: a warp is already pending.");
 		_pendingWarp = warp;
 		_nativeWarpRequested = true;
+		_nativeWarpRequestedByLinkHandler = linkHandlerRequest;
 	}
 
 	internal bool BeginRequestedNativeWarp(Player player)
 	{
 		if (!_nativeWarpRequested) return false;
-		_nativeWarpRequested = false;
+		bool linkHandlerRequest = _nativeWarpRequestedByLinkHandler;
+		CancelRequestedNativeWarp();
 		BeginWarp(player, _pendingWarp, delayedFadeOut: _pendingWarp.NativeFadeDelay == 4, forceFadeOut: true);
+		if (linkHandlerRequest && _warpActive && _warpPhase == WarpPhase.FadeOut)
+		{
+			// Link's wWarpTransition2=$03 is consumed after the object pass,
+			// with the first palette visit before the next main update. The
+			// terminal whiteout returns; cutscene03 loads on its next visit.
+			_nativeLinkFade = true;
+			AdvanceWarpUpdate();
+		}
 		return true;
 	}
 
-	internal void CancelRequestedNativeWarp() => _nativeWarpRequested = false;
+	internal void CancelRequestedNativeWarp()
+	{
+		_nativeWarpRequested = false;
+		_nativeWarpRequestedByLinkHandler = false;
+	}
 
 	/// <summary>
 	/// Starts cutscene $03's ordinary white fade even when the source warp
@@ -1846,7 +1861,7 @@ public class RoomTransitionController : IDisposable
 	public void UpdateCamera()
 	{
 		if (_disposed) return;
-		if (_scroll.Active || CutsceneCameraFrozen || _entities.CameraUpdatesDisabledSource())
+		if (_scroll.Active || CutsceneCameraFrozen || !_entities.NativeCameraUpdatesAllowed)
 			return;
 		Vector2 focusPosition =
 			NativeCameraFocus ??
