@@ -739,7 +739,7 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
             var beamos = new BeamosCharacter { Name = $"Beamos_16_{source.Order}_{instance}", ZIndex = ObjectDrawPriority.BehindLinkZIndex };
             beamos.Initialize(EnemyDefinitionDatabase.For(AssetRoot).Get(EnemyId.Beamos), room, position, owner.Random,
                 owner.OnSoundRequested, () => owner.PartSlotAvailable, owner.AnimationTick);
-            return new BeamosRoomEntity(beamos, (source.Flags & 2) == 0);
+            return new BeamosRoomEntity(beamos, (source.Flags & 2) == 0, source.SubId);
         }
         if (handler.Handler == EnemyHandlerKind.Pincer)
             return CreatePincer(room, position, handler.CombatSource(source, killableEnemyIndex));

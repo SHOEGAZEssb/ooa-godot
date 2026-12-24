@@ -28,14 +28,14 @@ internal sealed partial class BeamosCharacter : EnemyCharacter
         _sound = sound;
         _partAvailable = partAvailable;
         _animationTick = animationTick;
-        InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(visual));
+        InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(visual), deferNativeInitialization: true);
         Visible = false;
     }
 
     internal void InitializeState()
     {
         if (State != 0) return;
-        _random.Next(); // enemyStandardUpdate initializes var3d before enemyCode16.
+        ConsumeNativeStandardInit(_random); // properties and var3d precede enemyCode16.
         State = 8;
         Counter = _data.RotationFrames;
         _room.SetPositionTileAndCollision(Position, _room.GetMetatile(Position),

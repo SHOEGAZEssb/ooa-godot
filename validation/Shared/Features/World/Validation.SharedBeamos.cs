@@ -3,6 +3,61 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void ValidateSharedBeamosGraphicsRom()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+        WithGameplayCheckpoint(game, (root, batched) =>
+        {
+            var session = root._gameplaySession!;
+            var world = session.Entities;
+            var rooms = session.Rooms;
+            var player = root._scene.Player;
+            var memory = rooms.RuntimeState;
+            int headers = memory.FieldAddress("wLoadedObjectGfx"), cursor = headers - 2;
+            byte header = EnemyDefinitionDatabase.For(rooms.AssetRoot).GraphicsHeader(EnemyId.Beamos);
+            foreach (bool scrolling in new[] { false, true })
+            foreach (bool resident in new[] { false, true })
+            {
+                world.Clear();
+                root._scene.Dialogue.Close();
+                world.ObjectGraphics.ClearResidentHeaders();
+                memory.SetWramByte(cursor, 0);
+                var native = SharedNativeEnemyReference(rooms, player, EnemyId.Beamos);
+                native.SetNativeByte(cursor, 0);
+                for (int i = 0; i < 16; i++) native.SetNativeByte(headers + i, 0);
+                if (resident)
+                {
+                    memory.SetWramByte(headers + 6, header);
+                    native.SetNativeByte(headers + 6, header);
+                }
+                var seed = world.Random.CurrentBytes;
+                native[0xff94] = seed.Rng1;
+                native[0xff95] = seed.Rng2;
+                native[0xd080] = 1; native[0xd081] = EnemyId.Beamos;
+                native.Word(0xd08a, 72 * 256); native.Word(0xd08c, 80 * 256);
+                FailIf(!world.TrySpawnDebugEnemy(EnemyId.Beamos, 0, new(80, 72), out string error), error);
+                var actor = world.Entities<BeamosCharacter>().Single();
+                FailIf(actor.Health != native[0xd0a9] || !actor.InitializationPending || actor.Visible,
+                    $"{game}: Beamos allocation must defer native properties until state zero.");
+                memory.SetField("wScrollMode", scrolling ? (byte)8 : (byte)1);
+                native[0xcd00] = scrolling ? (byte)8 : (byte)1;
+                using (var pass = world.RunObjectPass(FixedUpdateClock.UpdateDelta, player))
+                {
+                    bool requested = pass.MoveNext();
+                    FailIf(requested == resident || requested && pass.Current != header,
+                        $"{game}: Beamos admission requires a transfer only for the cold header.");
+                    while (pass.MoveNext()) { }
+                }
+                native.AdvanceEnemies(world.FrameCounter);
+                FailIf(actor.State != native[0xd084] || actor.Health != native[0xd0a9] || world.Random.CurrentBytes != (native[0xff94], native[0xff95]),
+                    $"{game}: Beamos initialization must retain the real native state and RNG.");
+                FailIf(memory.ReadWramByte(cursor) != native.ReadNativeByte(cursor) ||
+                    Enumerable.Range(0, 16).Any(i => memory.ReadWramByte(headers + i) != native.ReadNativeByte(headers + i)),
+                    $"{game}/scroll={scrolling}/resident={resident}: Beamos must admit and lease its native graphics header.");
+            }
+        });
+    }
+
     private static void CheckSharedBeamos(FrontendValidationRoot root, bool batched)
     {
         var rooms = root._gameplaySession!.Rooms;

@@ -391,6 +391,15 @@ internal sealed record TasObjectSlots(
                 slot.fields["knockback_angle"] = enemy.KnockbackAngle;
                 slot.fields["knockback_counter"] = enemy.KnockbackCounter;
                 slot.fields["hit_pending"] = enemy.NativeHitPending;
+                if (actor is BeamosRoomEntity beamosRoom && enemy is BeamosCharacter beamos)
+                {
+                    slot.fields["id"] = EnemyId.Beamos;
+                    slot.fields["subid"] = beamosRoom.NativeSubId;
+                    slot.fields["state"] = beamos.State;
+                    slot.fields["counter1"] = beamos.Counter;
+                    slot.fields["counter2"] = beamos.Cooldown;
+                    slot.fields["angle"] = beamos.Angle;
+                }
                 if (enemy is WhispCharacter whisp)
                 {
                     slot.fields["state"] = whisp.Initialized ? whisp.TransformationState : 0;
