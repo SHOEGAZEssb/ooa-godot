@@ -13,6 +13,8 @@ internal partial class CheepCheepCharacter : EnemyCharacter
     internal int State { get; private set; }
     internal int Counter { get; private set; }
     internal int Angle { get; private set; }
+    internal int NativeTravelCounter => _travelCounter;
+    internal int NativeSpeed => State == 0 ? 0 : Behavior.SpeedRaw;
 
     internal void Initialize(ImportedEnemyDefinition record, OracleRoomData room,
         Vector2 position, int distance, OracleRandom random)

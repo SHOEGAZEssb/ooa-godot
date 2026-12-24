@@ -57,7 +57,7 @@ public sealed partial class ValidationRoot
                     var xy = new Vector2(rom.Word(at + 12), rom.Word(at + 10)) / 256;
                     FailIf(rom[at] == 0 || rom[at + 1] != 0x2c ||
                         fish.Record.AssetRoot != session.Rooms.AssetRoot || fish.Record.SubId != rom[at + 2] ||
-                        SomariaPrivate<int>(fish, "_travelCounter") != rom[at + 3] ||
+                        fish.NativeTravelCounter != rom[at + 3] || fish.NativeSpeed != rom[at + 0x10] ||
                         fish.State != rom[at + 4] || fish.Counter != rom[at + 6] || fish.Angle != rom[at + 9] ||
                         fish.Health != rom[at + 0x29] ||
                         SomariaPrivate<Vector2>(fish, "_precisePosition") != xy || fish.Position != xy.Floor() ||
@@ -65,7 +65,8 @@ public sealed partial class ValidationRoot
                         $"{where}: state {fish.State}/{rom[at + 4]}, counter {fish.Counter}/{rom[at + 6]}, XY {fish.Position}/{xy}.");
                     if (tick == 0) continue;
                     FailIf(adapter.DimitriCollisionMode != (rom[at + 0x25] & 0x7f) ||
-                        fish.AnimationIndex != rom[at + 8] || fish.Animation.RemainingUpdates != rom[at + 0x20],
+                        fish.AnimationIndex != rom[at + 8] || fish.Animation.RemainingUpdates != rom[at + 0x20] ||
+                        fish.AnimationParameter != rom[at + 0x21],
                         $"{where}: collision mode, HP or animation timing differs.");
                     if (poses.Add((fish.AnimationIndex, fish.AnimationFrame)))
                         CompareObjectPixels(game, rom, graphics, fish.CurrentDrawTexture, fish.Animation.CurrentOffset,

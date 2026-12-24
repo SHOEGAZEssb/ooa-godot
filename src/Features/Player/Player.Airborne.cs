@@ -524,6 +524,9 @@ public partial class Player
 		_walking = false;
 
 		_world.PlaySound(landSound);
+		// cutscene01 checks warps after the last object has run. The same
+		// update that restores Link's grounded state must request that check.
+		_world.CheckTileWarp(this);
 	}
 
 	private void AdvanceLedgeAnimation() =>

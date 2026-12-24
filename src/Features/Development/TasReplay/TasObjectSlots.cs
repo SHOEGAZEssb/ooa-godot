@@ -417,6 +417,17 @@ internal sealed record TasObjectSlots(
                     slot.fields["angle"] = tektite.Angle;
                     slot.fields["z_fixed"] = tektite.ZFixed;
                 }
+                if (enemy is CheepCheepCharacter cheep)
+                {
+                    slot.fields["state"] = cheep.State;
+                    slot.fields["var03"] = cheep.NativeTravelCounter;
+                    slot.fields["counter1"] = cheep.Counter;
+                    slot.fields["angle"] = cheep.Angle;
+                    slot.fields["direction"] = cheep.State == 0 ? 0 : cheep.AnimationIndex;
+                    slot.fields["speed"] = cheep.NativeSpeed;
+                    slot.fields["anim_counter"] = cheep.State == 0 ? 0 : cheep.Animation.RemainingUpdates;
+                    slot.fields["anim_parameter"] = cheep.State == 0 ? 0 : cheep.AnimationParameter;
+                }
                 if (enemy is CrowCharacter crow)
                 {
                     slot.fields["state"] = crow.SourceState;

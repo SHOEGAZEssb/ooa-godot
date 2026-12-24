@@ -124,13 +124,15 @@ public sealed partial class ValidationRoot
                 link.Inventory.EquipA(0);
                 link.Inventory.EquipB(0);
                 var spawn = PackedPosition(packed);
-                foreach (int mode in new[] { WarpDestinationTransition.Basic, WarpDestinationTransition.SetRespawn, 0x0a })
+                foreach (var (mode, parameter) in new (int, int)[]
+                    { (WarpDestinationTransition.Basic, 0), (WarpDestinationTransition.SetRespawn, 0), (0x0a, 0),
+                      (WarpDestinationTransition.EnterScreen, 0), (WarpDestinationTransition.EnterScreen, 4) })
                 {
                     session.Entities.Clear();
                     link.WarpTo(spawn);
                     link.SetNativeCutsceneAngle(ObjectAngle.Left);
                     transitions.ApplyWarpWithFadeOut(link, new Warp(0, roomId, packed, 0,
-                        WarpSourceTransition.FadeOut, 0, roomId, packed, 0, mode,
+                        WarpSourceTransition.FadeOut, 0, roomId, packed, parameter, mode,
                         PreserveDestinationSeason: true));
                     app.Step((int)RoomTransitionController.WarpFadeFrames, Vector2.Zero, batched: batched);
                     FailIf(!transitions.IsTransitioning || link.PrecisePosition != spawn ||
@@ -141,8 +143,10 @@ public sealed partial class ValidationRoot
                     var native = new BraceletRom(rooms.CurrentRoom, spawn, ObjectDirection.Up, 0xff, game: game);
                     native.LoadSave(rooms.SaveData);
                     native.SetNativeByte(rooms.RuntimeState.FieldAddress("wActiveGroup"), 0);
-                    native.InitializeWarpArrival(mode, 0);
-                    FailIf(native[0xd009] != 0, $"{game}: standing handler ${mode:x2} must retain the cleared angle.");
+                    native.SetNativeByte(rooms.RuntimeState.FieldAddress("wWarpDestPos"), (byte)packed);
+                    native.InitializeWarpArrival(mode | parameter << 4, 0);
+                    int expectedAngle = mode == WarpDestinationTransition.EnterScreen && parameter == 4 ? ObjectAngle.Down : ObjectAngle.Up;
+                    FailIf(native[0xd009] != expectedAngle, $"{game}: native arrival ${mode:x2} angle differs from its handler.");
                     session.Entities.Clear();
                     int visits = 0;
                     for (int i = 0; i < 80 && visits < 12; i++)
@@ -157,6 +161,70 @@ public sealed partial class ValidationRoot
                     }
                     FailIf(visits != 12, $"{game}: standing water arrival must regain control.");
                 }
+            });
+    }
+
+    private void ValidateSharedLedgeLandingWarpRom()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, (root, batched) =>
+            {
+                bool seasons = game == OracleGame.Seasons;
+                int group = 0, roomId = seasons ? 0x1e : 0x47;
+                if (seasons) root._seasonsGameplay!.DebugTravel(group, roomId);
+                else root.LoadDebugRoom(group, roomId);
+                var session = root._gameplaySession!;
+                var rooms = session.Rooms;
+                var link = root._scene.Player;
+                var memory = rooms.RuntimeState;
+                var transitions = session.Transitions;
+                var app = new ApplicationValidationFixture(root);
+                session.Entities.Clear();
+                link.Inventory.EquipA(0); link.Inventory.EquipB(0);
+                // Actual warp points from the two native routes. Stage the
+                // last falling visit without inventing a room-specific handler.
+                Vector2 start = seasons ? new(19800 / 256f, 22060 / 256f) : new(88, 43);
+                int packed = rooms.CurrentRoom.GetPackedPosition(start + new Vector2(0, 4));
+                var data = WarpDatabase.For(rooms.AssetRoot);
+                byte tile = rooms.CurrentRoom.GetMetatile(start + new Vector2(0, 4));
+                FailIf(!data.TryGetTileWarpSource(group, roomId, packed, out _) ||
+                    !data.IsWarpTile(rooms.CurrentRoom.ActiveCollisions, tile) ||
+                    !RoomTransitionController.LinkWithinTileWarpBounds(rooms.CurrentRoom, packed, start),
+                    $"{game}: landing fixture must be inside the actual warp tile ${tile:x2}, position {start}, packed ${packed:x2}.");
+                link.WarpTo(start);
+                link.Face(Vector2I.Down);
+                transitions.ClearDeactivatedWarp();
+                memory.SetField("wMenuDisabled", 0);
+                memory.SetField("wDisabledObjects", 0);
+                var rom = new BraceletRom(rooms.CurrentRoom, start, ObjectDirection.Down, 0xff, game: game);
+                rom.LoadSave(rooms.SaveData);
+                rom.SetNativeByte(memory.FieldAddress("wActiveGroup"), (byte)group);
+                rom.SetNativeByte(memory.FieldAddress("wActiveRoom"), (byte)roomId);
+                rom.SetNativeByte(memory.FieldAddress("wEnteredWarpPosition"), 0xff);
+                rom.SetNativeByte(memory.FieldAddress("wScrollMode"), 1);
+                rom[0xd004] = 0x12; rom[0xd005] = 1; rom[0xd009] = ObjectAngle.Down;
+                rom[0xd010] = 0; rom.Word(0xd00e, 0); rom.Word(0xd014, 0x20);
+                rom.SetLinkAnimation(0x18);
+                link.StartLedgeHop(new LedgeJumpPlan(Vector2I.Down, ObjectAngle.Down, 1, ObjectSpeed.Speed0,
+                    false, rooms.CurrentRoom.Height - 7, start, 0x20, -0x100, 0x20, SoundId.SndJump, SoundId.SndLand));
+                app.Step(1, Vector2.Zero, batched: batched);
+                // Bound the native comparison to linkState12 and the original
+                // warp selector; the synthetic room has no live camera scroll.
+                // The native screen-boundary dispatcher is tested separately.
+                rom.AdvanceLedgeHandler();
+                var landed = new Vector2(rom.Word(0xd00c), rom.Word(0xd00a)) / 256;
+                FailIf(landed != start || rom[0xd004] != 1, $"{game}: native final ledge handler XY {landed}/{start}, state ${rom[0xd004]:x2}.");
+                rom.CheckTileWarps();
+                int requested = rom.ReadNativeByte(memory.FieldAddress("wLinkForceState"));
+                FailIf(requested != Player.WarpingState || !transitions.IsTransitioning ||
+                    memory.ReadField("wLinkForceState") != requested || link.LedgeJumpPhase != LedgeJumpState.None ||
+                    link.PrecisePosition != new Vector2(rom.Word(0xd00c), rom.Word(0xd00a)) / 256,
+                    $"{game}: native landing must select its warp in the same post-object visit, native request ${requested:x2}, clone {transitions.IsTransitioning}, Link ${rom[0xd004]:x2}/${rom[0xd005]:x2}, tile ${tile:x2}, scroll {rom.ReadNativeByte(memory.FieldAddress("wScrollMode"))}, native XY {rom.Word(0xd00c):x4}/{rom.Word(0xd00a):x4}, clone {link.PrecisePosition}.");
+                app.Step(1, Vector2.Zero, batched: batched);
+                rom.UpdateLinkItems(session.Entities.FrameCounter, 0);
+                FailIf(link.PrecisePosition != new Vector2(rom.Word(0xd00c), rom.Word(0xd00a)) / 256 ||
+                    memory.ReadWramByte(0xd030) != rom[0xd030] || link.LinkAnimationCounter != rom[0xd020],
+                    $"{game}: grounded warp must initialize on the next original Link visit.");
             });
     }
 

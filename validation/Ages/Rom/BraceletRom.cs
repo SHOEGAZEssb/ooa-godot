@@ -268,6 +268,7 @@ internal sealed class BraceletRom
     }
     internal void FinishScroll() => _rom.Call(_game == OracleGame.Ages ? 0x4a17 : 0x49a4,bank:1);
     internal void AdvanceScreenBoundary() => _rom.Call(0x4105,bank:1);
+    internal void AdvanceLedgeHandler() => _rom.Call(_game == OracleGame.Ages ? 0x60a5 : 0x600a, bank: 5);
     internal void SelectScreenEdgeWarp() => _rom.Call(_game == OracleGame.Ages ? 0x60e9 : 0x5f84, bank: 1);
     // bank0.updateAllObjects runs enemies and parts after items, before interactions.
     // cutscene01 checks their collisions after the weapon's post-update.

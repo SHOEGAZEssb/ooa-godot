@@ -1839,15 +1839,26 @@ public class RoomTransitionController : IDisposable
 		bool retainedMount = (_roomPackArrival is not null || _pendingWarp.MountedArrival) &&
 			CompanionRuntimeState.ControlsLink(_entities.RuntimeState);
 		if (!retainedMount)
+		{
+			// Full room loads clear Object.angle. Ordinary standing handlers do
+			// not write it; warpTransition3 explicitly selects up/down even for
+			// packed destinations. Water entry retains that angle during its lock.
+			int? arrivalAngle = null;
+			if (!ExtendedSequenceActive && _roomPackArrival is null && !_pendingWarp.MountedArrival)
+			{
+				arrivalAngle = _warps.HandlerFor(_pendingWarp.DestinationTransition) switch
+				{
+					WarpTransitionHandler.Walk => (_pendingWarp.DestinationParameter & 4) != 0 ? ObjectAngle.Down : ObjectAngle.Up,
+					WarpTransitionHandler.Standing or WarpTransitionHandler.SetRespawn or WarpTransitionHandler.Instant or
+					WarpTransitionHandler.KeepFacing or WarpTransitionHandler.ParameterFacing or WarpTransitionHandler.Shifted or
+					WarpTransitionHandler.Invisible or WarpTransitionHandler.Fall => ObjectAngle.Up,
+					_ => null
+				};
+			}
 			_player.FinishRoomWarpTransition(_destinationWalk ? _warpWalkEnd :
 				_roomPackArrival is not null ? _player.PrecisePosition : _player.Position,
-				// Full top-down room loads clear Object.angle regardless of the
-				// standing handler (including $0a surfacing). The first swim
-				// entry keeps that zero angle during its locked momentum phase.
-				resetMovementAngle: !ExtendedSequenceActive && !_destinationWalk && _roomPackArrival is null &&
-					!_pendingWarp.MountedArrival && (!_player.World.SideScrolling ||
-					 _pendingWarp.DestinationTransition is WarpDestinationTransition.Basic or WarpDestinationTransition.Fall or WarpDestinationTransition.SetRespawn),
-				preserveNativeAnimation: _roomPackArrival is not null);
+				arrivalMovementAngle: arrivalAngle, preserveNativeAnimation: _roomPackArrival is not null);
+		}
 		if (_warps.HandlerFor(_pendingWarp.DestinationTransition) is not (WarpTransitionHandler.SetRespawn or WarpTransitionHandler.Shifted))
 			_deathRespawnPoints.RecordWarpDestination(_pendingWarp.DestinationTransition);
 		OnWarpFinished();

@@ -1425,14 +1425,13 @@ public partial class Player : Node2D
 		QueueRedraw();
 	}
 
-	public void FinishRoomWarpTransition(Vector2 position, bool resetMovementAngle = false, bool preserveNativeAnimation = false)
+	public void FinishRoomWarpTransition(Vector2 position, int? arrivalMovementAngle = null, bool preserveNativeAnimation = false)
 	{
 		WarpTo(position, preserveNativeAnimation: preserveNativeAnimation);
-		// clearScreenVariablesAndWramBank1 clears angle. Standing arrivals set only direction.
-		if (resetMovementAngle)
+		if (arrivalMovementAngle is int angle)
 		{
-			if (_world.SideScrolling) _sideScrollAngle = ObjectAngle.Up;
-			else _topDownMovementAngle = ObjectAngle.Up;
+			if (_world.SideScrolling) _sideScrollAngle = angle;
+			else _topDownMovementAngle = angle;
 		}
 		_walking = false;
 		QueueRedraw();
