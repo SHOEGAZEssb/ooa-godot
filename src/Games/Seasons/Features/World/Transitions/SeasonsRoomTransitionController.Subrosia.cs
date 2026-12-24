@@ -8,6 +8,12 @@ internal sealed partial class SeasonsRoomTransitionController
     // include/wram.s: wCutsceneIndex is the main thread's state byte.
     private const int CutsceneIndexAddress = 0xc2ef;
     private protected override bool ExtendedSequenceActive => _subrosiaWarp;
+    // cutscene15@state2 returns to cutscene01 before warpTransition8 substate7
+    // restores normal Link control. updateMenus runs before the next Link visit.
+    private protected override bool ExtendedSequenceMenusAvailable => _subrosiaWarp &&
+        _entities.RuntimeState.ReadWramByte(CutsceneIndexAddress) == 0 &&
+        _entities.RuntimeState.ReadWramByte(0xd005) == 7;
+
     public override void ApplyWarp(Player player, Warp warp)
     {
         if (_warps.HandlerFor(warp.SourceTransition) != WarpTransitionHandler.Subrosia || warp.DirectFadeOut || warp.NativeFadeDelay != 1)

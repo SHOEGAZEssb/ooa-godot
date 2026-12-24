@@ -110,7 +110,7 @@ public class RoomTransitionController : IDisposable
 	// pass. cutscene03's func_131f already loads the complete tilemap and
 	// sets screenTransitionState2/$01, so falling arrivals keep normal
 	// menu dispatch during the remaining palette and collapse updates.
-	internal bool GameplayMenusAvailable => !IsTransitioning ||
+	internal bool GameplayMenusAvailable => !IsTransitioning || ExtendedSequenceMenusAvailable ||
 		_warpActive && _warpPhase == WarpPhase.FadeIn && _destinationFall &&
 		!_destinationFallInitializationPending;
 	internal bool AwaitingLinkWarpState => _warpActive && (_warpPhase == WarpPhase.AwaitingLinkState || _player.SubrosiaWarpPending);
@@ -379,6 +379,7 @@ public class RoomTransitionController : IDisposable
 	private protected void RequireActive() => ObjectDisposedException.ThrowIf(_disposed,this);
 
 	private protected virtual bool ExtendedSequenceActive => false;
+	private protected virtual bool ExtendedSequenceMenusAvailable => false;
 	private protected virtual bool IsFallingArrival(WarpTransitionHandler handler) => handler == WarpTransitionHandler.Fall;
 	private protected virtual bool RetainsDestinationLinkPosition => _roomPackArrival is not null || _pendingWarp.MountedArrival;
 	internal string PhaseName => _warpPhase.ToString();
