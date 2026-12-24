@@ -104,6 +104,8 @@ public sealed partial class ValidationRoot
                     $"Seasons ${group:x1}:${room:x2} expected Maku at $d240, got ${at:x4}.");
                 native.ClearSounds();s.Sound.AttachPlayRequestAudit();s.Sound.ClearPlayRequestAudit();
                 var app=new ApplicationValidationFixture(root);int updates=0;bool sawText=false,sawLeaf=false,sawSparkle=false;
+                var leafSlots = new HashSet<int>();
+                bool sawLeafDeletion = false;
                 bool declaredAudio=false,sawAudioAlias=false,checkAudioAlias=false;
                 entities.NativeSoundAllocationAliasWritten+=(address,value)=>
                 {
@@ -143,9 +145,19 @@ public sealed partial class ValidationRoot
                     foreach(var leaf in entities.EntityAdapters<SeasonsMakuLeafRoomEntity>())
                     {
                         sawLeaf=true;int slot=entities.InteractionSlots.RequireIndex(leaf);int page=(0xd0+slot)<<8;
+                        leafSlots.Add(slot);
                         foreach(int offset in new[]{0x42,0x44,0x46,0x49,0x4a,0x4b,0x4c,0x4d,0x50,0x7a,0x7b,0x7c})
                             FailIf(s.Memory.ReadWramByte(page+offset)!=native.ReadNativeByte(page+offset),
                                 $"Remote Maku update{updates}/leafslot${slot:x2}/byte${offset:x2}: ${s.Memory.ReadWramByte(page+offset):x2}/${native.ReadNativeByte(page+offset):x2}; native enabled/id/sub/state ${native.ReadNativeByte(page+0x40):x2}/${native.ReadNativeByte(page+0x41):x2}/${native.ReadNativeByte(page+0x42):x2}/${native.ReadNativeByte(page+0x44):x2}, XY{leaf.Position}, counter${s.Memory.ReadWramByte(page+0x46):x2}/${native.ReadNativeByte(page+0x46):x2}.");
+                    }
+                    foreach (int slot in leafSlots)
+                    {
+                        int page = ((0xd0 + slot) << 8) | 0x40;
+                        if (native.ReadNativeByte(page) != 0 || entities.InteractionSlots.At(slot) is not null) continue;
+                        sawLeafDeletion = true;
+                        for (int offset = 0; offset < 0x40; offset++)
+                            FailIf(s.Memory.ReadWramByte(page + offset) != native.ReadNativeByte(page + offset),
+                                $"{context}: retired leaf slot 0x{page:x4} must clear byte 0x{offset:x2} before future interaction allocation.");
                     }
                     foreach(var adapter in entities.EntityAdapters<InteractionSparkleRoomEntity>())
                     {
@@ -212,6 +224,7 @@ public sealed partial class ValidationRoot
                 app.StepLogicalUpdates(150,Vector2.Zero,batched:batched,afterUpdate:Compare);
                 FailIf(s.DisabledObjects!=0||s.Hud.StatusBarHidden||s.Fading||!s.Save.HasRoomFlag(group,room,0x40)||entities.EntityAdapters<SeasonsRemoteMakuRoomEntity>().Any()||native.ReadNativeByte(at)!=0,
                     "Remote Maku must release both native controls, delete and retain its room bit$40 after completion.");
+                FailIf(!sawLeafDeletion, "Remote Maku must compare at least one retired native leaf allocation.");
                 if (dancingDragon)
                 {
                     // reload both object streams with their own completed room flags.

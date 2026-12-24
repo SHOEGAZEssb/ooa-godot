@@ -21,7 +21,8 @@ internal sealed partial class SeasonsMakuLeafRoomEntity : DungeonInteractionVisu
     }
     public void BindNativeInteractionSlot(int slot)
     {_state=new(_owner.RuntimeState,slot);_state.Clear();_state[0x40]=1;_state[0x41]=0x48;_state[0x42]=_subId;_state.Position=Position;}
-    public void ReleaseNativeInteractionSlot() { }
+    // interactionDelete clears the full owned page before another interaction can reuse it.
+    public void ReleaseNativeInteractionSlot() => _state?.Clear();
     void IRoomEntity.SetTransitionDrawOffset(Vector2 offset)=>SetTransitionDrawOffset(offset);
     public void UpdateFrame(RoomEntityFrame frame,ICollection<RoomEntitySpawn> spawns)
     {
