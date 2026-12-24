@@ -6,6 +6,7 @@ public static class PartId
     public const int ItemDrop = 0x01;
     // constants/common/parts.s: PART_ORB
     public const int Orb = 0x03;
+    public const int BossDeathExplosion = 0x04;
     public const int Switch = 0x05;
     public const int LightableTorch = 0x06;
     // constants/common/parts.s: PART_SHADOW

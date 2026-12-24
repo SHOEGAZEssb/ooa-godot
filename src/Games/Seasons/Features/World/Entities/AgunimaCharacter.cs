@@ -3,7 +3,7 @@ namespace Oracles;
 // ENEMY $73. The controller owns the shadow and shared health across formations.
 internal sealed partial class AgunimaCharacter : EnemyCharacter
 {
-    private enum Phase { Spawn, Allocate, Entry, Speech, First, Second, Third, Hold, Casting, Hidden, Reappear, Death }
+    private enum Phase { Spawn, Allocate, Entry, Speech, First, Second, Third, Hold, Casting, Hidden, Reappear }
     private const int WaitFrames = 60, FirstWindup = 20, Windup = 8, CastingFrames = 152;
     private readonly SeasonsGameplaySession _session;
     private readonly RoomEntityManager _world;
@@ -16,8 +16,10 @@ internal sealed partial class AgunimaCharacter : EnemyCharacter
     private int _real = -1;
     private Vector2 _target;
     private bool _moving, _present, _enabled, _dying, _fired;
-    private bool _initialFormation, _appearancePending, _castingAdmissionPending, _hitRetreat;
+    private bool _initialFormation, _appearancePending, _castingAdmissionPending, _hitRetreat, _deathOwner;
     internal bool Controller => _parent == null;
+    internal bool DeathOwner => _deathOwner;
+    internal bool OwnsRoomCount => Controller && Real?.DeathOwner != true || DeathOwner;
     internal bool Vulnerable => _parent != null && _parent.Real == this && _torches().LitCount == 2;
     private AgunimaCharacter? Real => _real >= 0 && _real < _copies.Count ? _copies[_real] : null;
     internal int ZHigh => _z;
@@ -66,29 +68,21 @@ internal sealed partial class AgunimaCharacter : EnemyCharacter
             _phase = Controller ? Phase.Entry : Phase.Allocate;
             return;
         }
+        if (_deathOwner)
+        {
+            AdvanceInvincibilityCounter();
+            if ((frame.Counter & 15) == 0) RestartAnimation((AnimationIndex - 4) & 12);
+            _wait = AdvanceBossDeath(_world, SeasonsEnemyId.Agunima, ref _dying, _wait, spawns, zHigh: _z);
+            return;
+        }
         if (_parent != null)
         {
             UpdateCopy(frame, spawns);
             return;
         }
-        // The real copy owns JUST_HIT. Only its later enemy-slot visit may
-        // propagate health/retreat; the controller waits until all copies hide.
-        if (_phase == Phase.Casting && Real is { } hit && hit.Health == 0 && Health != 0)
-        {
-            Health = 0;
-            hit._generation++;
-            foreach (var copy in _copies)
-            {
-                copy.Health = 0;
-                copy._enabled = false;
-                copy.Visible = false;
-                copy._present = false;
-            }
-            Position = hit.Position;
-            RestartAnimation(hit.AnimationIndex);
-            _phase = Phase.Death;
-            return;
-        }
+        // enemyCode73 dead status deletes unselected copies and the controller;
+        // the actual real copy retains its physical enemy slot until explosion.
+        if (Health == 0) { Finish(); return; }
         switch (_phase)
         {
             case Phase.Entry:
@@ -142,10 +136,6 @@ internal sealed partial class AgunimaCharacter : EnemyCharacter
                 for (int i = 0; i < _copies.Count; i++) _copies[i].Appear(start + i, start + i, initialFormation: false);
                 SelectReal(Phase.Reappear);
                 break;
-            case Phase.Death:
-                if ((frame.Counter & 15) == 0) RestartAnimation((AnimationIndex - 4) & 12);
-                _wait = AdvanceBossDeath(_world, SeasonsEnemyId.Agunima, ref _dying, _wait, spawns);
-                break;
         }
     }
 
@@ -174,7 +164,7 @@ internal sealed partial class AgunimaCharacter : EnemyCharacter
 
     private void UpdateCopy(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
     {
-        if (_parent!.IsDead || _parent._phase == Phase.Death) { Finish(); return; }
+        if (_parent!.IsDead || _parent.Health == 0) { Finish(); return; }
         if (_phase == Phase.Allocate)
         {
             var random = _world.Random.Next();
@@ -184,11 +174,11 @@ internal sealed partial class AgunimaCharacter : EnemyCharacter
             _phase = Phase.Entry;
             return;
         }
-        if (NativeHitPending && _parent.Real == this && Health != _parent.Health && Health > 0)
+        if (NativeHitPending && _parent.Real == this && Health != _parent.Health)
         {
             // enemyCode73 @justHit: publish health and state $0e in slot order.
             // Earlier copies wait until their next visit; later copies hide now.
-            BeginFrame(advanceInvincibility: false);
+            BeginFrame(advanceInvincibility: Health == 0);
             _parent.Health = Health;
             _generation++;
             foreach (var copy in _parent._copies)
@@ -196,6 +186,11 @@ internal sealed partial class AgunimaCharacter : EnemyCharacter
                 copy.Health = Health;
                 copy._enabled = false;
                 copy._hitRetreat = true;
+            }
+            if (Health == 0)
+            {
+                _deathOwner = true; // lethal JUST_HIT retains this copy's Z and animation
+                return;
             }
             InvincibilityCounter = KnockbackCounter = 0x4b;
             AdvanceInvincibilityCounter(); // common status ages the newly written invincibility byte
@@ -237,8 +232,8 @@ internal sealed partial class AgunimaCharacter : EnemyCharacter
             {
                 // stateA enters stateB and faces the target before flickering.
                 _angle = (OracleObjectMovement.Shared.RelativeAngle(Position, target) + 4) & 0x18;
-                SetAnimation(_angle >> 1);
-                UpdateControllerShadow(updateHeight: false);
+                bool poseChanged = SetFacingPose(_angle >> 1);
+                UpdateControllerShadow(updateHeight: false, poseChanged: poseChanged);
             }
             return;
         }
@@ -247,6 +242,7 @@ internal sealed partial class AgunimaCharacter : EnemyCharacter
             _castingAdmissionPending = false;
             _initialFormation = false;
             Visible = true;
+            UpdateControllerShadow();
             return; // state9/substate2 or stateB installs the complete windup counter.
         }
         if (_initialFormation && !_enabled)
@@ -267,9 +263,8 @@ internal sealed partial class AgunimaCharacter : EnemyCharacter
             }
             // state9/substate2 follows the current shared enemy target.
             _angle = (OracleObjectMovement.Shared.RelativeAngle(Position, target) + 4) & 0x18;
-            SetAnimation(_angle >> 1);
-            SetCollisionRadii((_angle & 8) == 0 ? 8 : 5, 9);
-            UpdateControllerShadow();
+            bool poseChanged = SetFacingPose(_angle >> 1);
+            UpdateControllerShadow(poseChanged: poseChanged);
             return;
         }
         _initialFormation = false;
@@ -293,18 +288,29 @@ internal sealed partial class AgunimaCharacter : EnemyCharacter
         }
         else if (!_enabled && _parent._phase == Phase.Casting && --_cast == 0)
             _present = Visible = false;
-        SetAnimation((_angle >> 1) + pose);
-        SetCollisionRadii((_angle & 8) == 0 ? 8 : 5, 9);
-        UpdateControllerShadow();
+        bool changed = SetFacingPose((_angle >> 1) + pose);
+        UpdateControllerShadow(poseChanged: changed);
     }
 
-    private void UpdateControllerShadow(bool updateHeight = true)
+    private bool SetFacingPose(int animation)
+    {
+        bool changed = AnimationIndex != animation;
+        SetAnimation(animation);
+        SetCollisionRadii((_angle & 8) == 0 ? 8 : 5, 9);
+        return changed;
+    }
+
+    private void UpdateControllerShadow(bool updateHeight = true, bool poseChanged = false)
     {
         if (_parent!.Real != this) return;
-        _parent.Position = Position.Floor() + Vector2.Right * (sbyte)_data.Shadow[_angle >> 3];
-        // state A's first visit only calls func_5071; the height producer
-        // func_5131 is admitted starting with the following state-B visit.
+        // func_5131 runs before func_5071. A changed pose calls func_507e,
+        // whose objectCopyPositionWithOffset copies high Y/X AND Z.
         if (updateHeight) _parent._z = Vulnerable && _present ? -4 : 0;
+        if (poseChanged)
+        {
+            _parent.Position = Position.Floor() + Vector2.Right * (sbyte)_data.Shadow[_angle >> 3];
+            _parent._z = _z;
+        }
     }
 
     internal bool Cancelled(int generation) => IsDead || generation != _generation || Health <= 0;
@@ -314,5 +320,13 @@ internal sealed class AgunimaRoomEntity(AgunimaCharacter actor, EnemyCombatSourc
     : DungeonBossRoomEntity<AgunimaCharacter>(actor, source, world, () => actor.ZHigh, actor.Controller, definitionSubId: 0)
 {
     public override int DimitriCollisionMode => Entity.Vulnerable ? EnemyCollisionMode.Agunima : EnemyCollisionMode.AgunimaCopy;
+    public override bool CountsAsEnemy => !Finished && Entity.OwnsRoomCount;
+    public override bool TryTakeEnemyOutcome(out RoomEnemyOutcome outcome)
+    {
+        if (!base.TryTakeEnemyOutcome(out outcome)) return false;
+        outcome = Entity.DeathOwner ? RoomEnemyOutcome.BossTeardown(CombatDescriptor.Source?.KillableEnemyIndex ?? 0) :
+            RoomEnemyOutcome.SilentDeletion(false);
+        return true;
+    }
     public override void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns) => Entity.UpdateFrame(frame, spawns);
 }

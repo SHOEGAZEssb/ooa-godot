@@ -697,10 +697,19 @@ public sealed partial class ValidationRoot
                         $"Agunima hit retreat tick {tick}/slot {slot}: HP/visible/invinc/recoil {actor.Health}/{actor.Visible}/{actor.InvincibilityCounter}/{actor.KnockbackCounter}, native {native[at + 0x29]}/${native[at + 0x1a]:x2}/{native[at + 0x2b]}/{native[at + 0x2d]}.");
                 }
             }
+            // Change the target during recovery, exercising actual state A's
+            // animation change and high XYZ copy instead of forcing a pose.
+            s.Link.WarpTo(new(72, 136));
+            native.Word(0xd00c, 72 * 256);
+            native.Word(0xd00a, 136 * 256);
+            native.PublishEnemyTarget();
+
             // After the hit countdown, the native controller owns the next
             // 60-update hidden interval and new formation; continue comparing
             // its actual shadow and copy positions through the reappearance.
-            var shadow = world.Entities<BossShadowEffect>().Single();
+            var shadowAdapter = world.EntityAdapters<BossShadowRoomEntity>().Single();
+            var shadow = (BossShadowEffect)shadowAdapter.Node;
+            int shadowSlot = world.PartSlots.RequireIndex(shadowAdapter);
             const int nativeShadow = 0xd0c0;
             FailIf(native[nativeShadow + 1] != PartId.Shadow, "Expected the original boss shadow.");
             for (int tick = 0; tick < 110; tick++)
@@ -722,6 +731,75 @@ public sealed partial class ValidationRoot
                 FailIf(bytes.Rng1 != native[0xff94] || bytes.Rng2 != native[0xff95],
                     $"Agunima reappearance tick {tick}: native formation RNG differs.");
             }
+
+            // Declare two HP before the next original spin collision. The
+            // actual collision, not a pre-cleared health byte, must cause
+            // lethal JUST_HIT and choose the dying owner's physical slot.
+            realSlot = Enumerable.Range(2, 3).Single(slot => (native[0xd080 + slot * 0x100 + 0x30] & 0x80) != 0);
+            address = 0xd080 + realSlot * 0x100;
+            real = (AgunimaCharacter)world.EnemySlots.Resolve(realSlot)!.Node;
+            for (int tick = 0; tick < 90 && native[address + 4] != 0x0c; tick++) Step();
+            FailIf(native[address + 4] != 0x0c || !real.Vulnerable || !real.CollisionEnabled,
+                "The reappearing real copy must be collision-enabled before the lethal hit.");
+            for (int slot = 1; slot <= 4; slot++)
+            {
+                native[0xd080 + slot * 0x100 + 0x29] = 2;
+                ((AgunimaCharacter)world.EnemySlots.Resolve(slot)!.Node).Health = 2;
+            }
+            center = real.Position.Floor();
+            bounds = new Rect2(center - Vector2.One * radius, Vector2.One * radius * 2);
+            native[child] = 3; native[child + 1] = ItemId.Sword; native[child + 4] = 4;
+            native[child + 0x0b] = (byte)center.Y; native[child + 0x0d] = (byte)center.X;
+            native[child + 0x0f] = 0xfe; native[child + 0x24] = 0x80 | ItemCollisionType.SwordSpin;
+            native[child + 0x26] = native[child + 0x27] = radius;
+            native[child + 0x28] = unchecked((byte)-damage); native[child + 0x2a] = 0;
+            native.CheckEnemyAndPartCollisions();
+            world.ApplySwordHit(bounds, s.Link.Position, damage, EnemyKnockbackStrength.Normal,
+                swordState: SwordActionState.Spin, itemZ: -2);
+            world.ResolvePostObjectCollisions(s.Link);
+            FailIf(real.Health != 0 || !real.NativeHitPending || native[address + 0x29] != 0 ||
+                (native[address + 0x2a] & 0x80) == 0,
+                "Actual native lethal spin must publish HP zero and pending JUST_HIT in the selected slot.");
+            native[child] = 0;
+            bool explosionSeen = false;
+            for (int tick = 0; tick < 360; tick++)
+            {
+                Step();
+                for (int slot = 1; slot <= 4; slot++)
+                {
+                    int at = 0xd080 + slot * 0x100;
+                    var actor = world.EnemySlots.Resolve(slot)?.Node as AgunimaCharacter;
+                    FailIf((actor != null) != (native[at] != 0),
+                        $"Agunima lethal tick {tick}/slot {slot}: original slot retirement differs.");
+                    if (actor == null) continue;
+                    FailIf(actor.Health != native[at + 0x29] ||
+                        actor.Visible != ((native[at + 0x1a] & 0x80) != 0) ||
+                        actor.ZHigh != unchecked((sbyte)native[at + 15]),
+                        $"Agunima lethal tick {tick}/slot {slot}: original death actor differs.");
+                }
+                FailIf(world.RoomEnemyCount != native.ReadNativeByte(s.Memory.FieldAddress("wNumEnemies")),
+                    $"Agunima lethal tick {tick}: native count transfer {world.RoomEnemyCount}/{native.ReadNativeByte(s.Memory.FieldAddress("wNumEnemies"))}; owners {string.Join(",", world.EntityAdapters<AgunimaRoomEntity>().Select(a => $"{a.CountsAsEnemy}/{((AgunimaCharacter)a.Node).DeathOwner}"))}.");
+                var part = world.PartSlots.Resolve(shadowSlot)?.Node;
+                if (native[nativeShadow] == 0)
+                    FailIf(part != null, $"Agunima lethal tick {tick}: the original parent shadow must retire.");
+                else if (native[nativeShadow + 1] == PartId.BossDeathExplosion)
+                {
+                    explosionSeen = true;
+                    var effect = part as BossDeathExplosionEffect;
+                    FailIf(effect == null || effect.NativeSubid != SeasonsEnemyId.Agunima ||
+                        effect.ZHigh != unchecked((sbyte)native[nativeShadow + 15]) ||
+                        effect.Position != new Vector2(native.Word(nativeShadow + 12) / 256f, native.Word(nativeShadow + 10) / 256f),
+                        $"Agunima lethal tick {tick}: the dying copy's high XYZ and ID must survive into the reused shadow slot.");
+                }
+                else if (explosionSeen && native[nativeShadow + 1] == PartId.ItemDrop)
+                {
+                    FailIf(part is not ItemDropEffect drop || drop.SubId != native[nativeShadow + 2] ||
+                        drop.ZFixed != unchecked((short)native.Word(nativeShadow + 14)) || world.RoomEnemyCount != 0,
+                        "Native boss explosion's terminal drop must replace the same part slot at its retained Z.");
+                    return;
+                }
+            }
+            FailIf(true, "Original boss explosion did not reach its terminal fairy replacement.");
         }
         finally { root.Free(); }
     }

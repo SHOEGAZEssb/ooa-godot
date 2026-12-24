@@ -673,7 +673,7 @@ public abstract partial class EnemyCharacter : TransitionOffsetNode2D
 
     // commonBossCode.s:enemyBoss_dead, after the species has retired its linked objects.
     private protected int AdvanceBossDeath(RoomEntityManager world, int id, ref bool started, int counter,
-        ICollection<RoomEntitySpawn> spawns)
+        ICollection<RoomEntitySpawn> spawns, int zHigh = 0)
     {
         if (!started)
         {
@@ -687,7 +687,7 @@ public abstract partial class EnemyCharacter : TransitionOffsetNode2D
             Visible = !Visible;
             return counter;
         }
-        if (!TrySpawnNativePart(new BossDeathExplosionSpawn(Position, id), spawns)) return 1;
+        if (!TrySpawnNativePart(new BossDeathExplosionSpawn(Position.Floor(), id, zHigh, NativeSubid: id), spawns)) return 1;
         int music = world.NativeRoomMusicSource();
         world.SetNativeActiveMusic(music);
         world.OnSoundRequested(music);
