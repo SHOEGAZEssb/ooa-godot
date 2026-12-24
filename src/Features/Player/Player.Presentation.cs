@@ -225,6 +225,22 @@ public partial class Player
 				new Rect2(NormalSpriteOrigin, new Vector2(16, 16)),
 				new Rect2(frame * 16, 0, 16, 16));
 		}
+		else if (_getItemTwoHandPose)
+		{
+			DrawTexture(
+				DamagePaletteActive
+					? Sprites.DamageGetItemTwoHandTexture
+					: Sprites.GetItemTwoHandTexture,
+				NormalSpriteOrigin);
+		}
+		else if (_getItemOneHandPose)
+		{
+			DrawTexture(
+				DamagePaletteActive
+					? Sprites.DamageGetItemOneHandTexture
+					: Sprites.GetItemOneHandTexture,
+				NormalSpriteOrigin);
+		}
 		else if (TopDownSwimming)
 		{
 			DrawTextureRectRegion(
@@ -280,22 +296,6 @@ public partial class Player
 					(int)_facing * 16,
 					16,
 					16));
-		}
-		else if (_getItemTwoHandPose)
-		{
-			DrawTexture(
-				DamagePaletteActive
-					? Sprites.DamageGetItemTwoHandTexture
-					: Sprites.GetItemTwoHandTexture,
-				NormalSpriteOrigin);
-		}
-		else if (_getItemOneHandPose)
-		{
-			DrawTexture(
-				DamagePaletteActive
-					? Sprites.DamageGetItemOneHandTexture
-					: Sprites.GetItemOneHandTexture,
-				NormalSpriteOrigin);
 		}
 		else if (_braceletActionPose is BraceletActionPose braceletPose)
 		{

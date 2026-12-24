@@ -55,8 +55,11 @@ public partial class Player
         {
             int mode = _inventory.RuntimeState.ReadField("wcc52");
             bool airBody = (_topDownAirborne || _sideScrollAirborne) && mode is 0x18 or 0x19;
-            SetScriptedLinkAnimationMode(mode == 0x10 || airBody ? null : mode);
-            if (mode == 0x10 || airBody)
+            bool swimBody = TopDownSwimming && mode is 0x0b or 0x0c ||
+                SideScrollSwimming && mode is 0x11 or 0x17;
+            bool ordinaryBody = mode == 0x10 || airBody || swimBody;
+            SetScriptedLinkAnimationMode(ordinaryBody ? null : mode);
+            if (ordinaryBody)
                 LinkNativeAnimationDatabase.For(AssetRoot).Set(_inventory.RuntimeState, mode);
             if (_topDownAirborne || _sideScrollAirborne)
                 _airborneLinkAnimationMode = mode switch

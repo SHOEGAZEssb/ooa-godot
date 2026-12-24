@@ -138,6 +138,57 @@ public sealed partial class ValidationRoot
 
     private void ValidateSeasonsDancingDragonRewardsRom() => CheckSeasonsDungeonRewardsRom(4, 0x6a, 0x5f);
 
+    private void ValidateSeasonsGohmaScrollAdmissionRom()
+    {
+        WithGameplayCheckpoint(OracleGame.Seasons, (root, _) =>
+        {
+            var s = root._seasonsGameplay!; var world = s.Entities;
+            s.DebugTravel(4, 0x5e);
+            new ApplicationValidationFixture(root).Step(1, Vector2.Zero);
+            FailIf(world.EnemySlots.ReservedCount != 4, "Gohma entry fixture requires the four original outgoing Keese.");
+            var destination = s.Rooms.GetRoom(4, 0x5f);
+            world.BeginScreenTransition(4, destination, Vector2.Right * destination.Width, s.Link);
+            var spawner = world.EntityAdapters<MultipartBossSpawner>().Single();
+            FailIf(world.EnemySlots.IndexOf(spawner) != 4, "Incoming Gohma spawner must retain native slot D4 until its children fit.");
+            var native = new BraceletRom(destination, s.Link.PrecisePosition, 1, s.Inventory.ActiveRing, game: OracleGame.Seasons);
+            native.LoadSave(s.Save); native.LoadDungeon(4); native[0xcd00] = 8;
+            s.Memory.SetField("wScrollMode", 8);
+            native.SetNativeByte(s.Memory.FieldAddress("wNumEnemies"), 1);
+            for (int slot = 0; slot < 4; slot++)
+            {
+                int at = 0xd080 + slot * 0x100;
+                native[at] = 2; native[at + 1] = EnemyId.Keese; native[at + 4] = 9;
+            }
+            const int parent = 0xd480;
+            native[parent] = 0x11; native[parent + 1] = SeasonsEnemyId.Gohma;
+            native[parent + 0x0b] = 0x98; native[parent + 0x0d] = 0xc8;
+            var seed = world.Random.CaptureState(); native[0xff94] = seed.Rng1; native[0xff95] = seed.Rng2;
+            world.ObjectGraphics.ClearResidentHeaders();
+            int headers = s.Memory.FieldAddress("wLoadedObjectGfx"), cursor = headers - 2;
+            s.Memory.SetWramByte(cursor, 0); native.SetNativeByte(cursor, 0);
+            for (int i = 0; i < 16; i++) native.SetNativeByte(headers + i, 0);
+            native.AdvanceEnemies(world.FrameCounter);
+            world.DispatchScrollingObjects(s.Link);
+            FailIf(world.EnemySlots.IsReserved(4) || native[parent] != 0,
+                "Gohma state zero must release its spawner during the first restricted native visit.");
+            for (int subid = 1; subid <= 3; subid++)
+            {
+                int slot = 4 + subid, at = 0xd080 + slot * 0x100;
+                var actor = world.EnemySlots.At(slot)?.PresentationNode as GohmaCharacter;
+                FailIf(actor?.SubId != subid || native[at + 2] != subid || native[at + 4] != 8 ||
+                    actor.InitializationPending || actor.Health != native[at + 0x29] ||
+                    actor.Position != new Vector2(native[at + 0x0d], native[at + 0x0b]),
+                    $"Gohma child {subid}, slot {slot}: pos {actor?.Position}/{native[at + 0x0d]},{native[at + 0x0b]}, health {actor?.Health}/{native[at + 0x29]}, pending {actor?.InitializationPending}, native state {native[at + 4]:x2}.");
+            }
+            var random = world.Random.CaptureState();
+            FailIf(random.Rng1 != native[0xff94] || random.Rng2 != native[0xff95] ||
+                random.Calls - seed.Calls != native.RandomCalls ||
+                s.Memory.ReadWramByte(cursor) != native.ReadNativeByte(cursor) ||
+                Enumerable.Range(0, 16).Any(i => s.Memory.ReadWramByte(headers + i) != native.ReadNativeByte(headers + i)),
+                "The first Gohma scroll visit must admit its graphics and consume all four native state-zero random draws.");
+        });
+    }
+
     private void ValidateSeasonsGohmaSwordRom()
     {
         foreach (bool lethal in new[] { false, true })
@@ -1117,6 +1168,17 @@ public sealed partial class ValidationRoot
                     if (tick == 1) app.Step(1, Vector2.Zero, ["attack"], ["attack"]);
                     else app.Step(1, Vector2.Zero);
                     string at = $"$0:1d ITEM $13 level {level} direction {direction} update {tick}";
+                    var slot = TasObjectSlots.Capture(root._gameplaySession!, s.Link, true).Slots["item"][0];
+                    FailIf(slot.occupied != (native[weapon] != 0), $"{at}: reserved weapon occupancy differs.");
+                    if (slot.occupied == true)
+                        FailIf(Convert.ToInt32(slot.fields["id"]) != native[weapon + 1] ||
+                            Convert.ToInt32(slot.fields["subid"]) != native[weapon + 2] ||
+                            Convert.ToInt32(slot.fields["enabled"]) != native[weapon] ||
+                            Convert.ToInt32(slot.fields["state"]) != native[weapon + 4] ||
+                            Convert.ToInt32(slot.fields["x_fixed"]) != native.Word(weapon + 0x0c) ||
+                            Convert.ToInt32(slot.fields["y_fixed"]) != native.Word(weapon + 0x0a) ||
+                            Convert.ToInt32(slot.fields["z_fixed"]) != unchecked((short)native.Word(weapon + 0x0e)),
+                            $"{at}: live Slingshot weapon diagnostics differ from the original slot.");
                     var pose = s.Link.SlingshotPose;
                     bool drawn = native[weapon] != 0 && native[weapon + 1] == 0x13 && (native[weapon + 0x1a] & 0x80) != 0;
                     FailIf(pose.HasValue != drawn || tick == 1 && !drawn || tick == 11 && drawn,

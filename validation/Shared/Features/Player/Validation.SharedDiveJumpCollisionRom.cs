@@ -87,4 +87,62 @@ public sealed partial class ValidationRoot
                 }
             });
     }
+    private void ValidateSharedDiveItemGetRom()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+        foreach (bool dive in new[] { false, true })
+            WithGameplayCheckpoint(game, (root, batched) =>
+            {
+                if (game == OracleGame.Ages) root.LoadDebugRoom(0, 0x33);
+                else root._seasonsGameplay!.DebugTravel(4, 0x80);
+                var session = root._gameplaySession!;
+                var rooms = session.Rooms;
+                var room = rooms.CurrentRoom;
+                var player = root._scene.Player;
+                session.Entities.Clear();
+                session.Inventory.GiveTreasure(TreasureId.Flippers, 0);
+                session.Inventory.EquipA(0); session.Inventory.EquipB(0);
+                var types = TilePropertyDatabase.For(rooms.AssetRoot);
+                byte water = (byte)Enumerable.Range(0, 256).First(tile =>
+                    types.Type(room.ActiveCollisions, (byte)tile) == TerrainType.Water &&
+                    types.Hazard(room.ActiveCollisions, (byte)tile) == HazardType.Water);
+                for (int y = 0; y < room.HeightInTiles; y++)
+                for (int x = 0; x < room.WidthInTiles; x++)
+                    room.SetPositionTileAndCollision(new Vector2(x * 16 + 8, y * 16 + 8), water, 0x10, 0);
+                Vector2 point = new(80, 88); player.WarpTo(point); player.Face(Vector2I.Up);
+                var native = new BraceletRom(room, point, 0, 0xff, game: game);
+                native.LoadSave(rooms.SaveData); native.InitializeWalkingAnimation(); native[0xd004] = 1;
+                native[0xd009] = 0xff; native[0xd024] = 0x80; native[0xcd00] = 1;
+                var app = new ApplicationValidationFixture(root); int update = 0, previous = 0;
+                void Step(int keys = 0)
+                {
+                    int edge = keys & ~previous; previous = keys;
+                    app.Step(1, Vector2.Zero, MenuRomActions(keys), MenuRomActions(edge), batched: batched,
+                        afterUpdate: () => native.UpdateLinkItems(++update, keys));
+                }
+                for (int i = 0; i < 12; i++) Step();
+                if (dive) Step(2);
+                byte mode = dive ? (byte)0x0c : (byte)0x0b;
+                FailIf(!player.TopDownSwimming || player.TopDownDiving != dive || native[0xd030] != mode,
+                    $"{game}: native swim/dive item-get fixture must begin in mode {mode:x2}.");
+                player.RequestGetItemState(0x80); native.RequestGetItemState(0x80);
+                bool itemPose = false, restored = false;
+                for (int i = 0; i < 8 && !restored; i++)
+                {
+                    Step();
+                    int reported = rooms.RuntimeState.ReadWramByte(0xd030);
+                    FailIf(reported != native[0xd030] || rooms.RuntimeState.ReadWramByte(0xd020) != native[0xd020],
+                        $"{game}: item-get while swimming must select and restore the original mode/counter.");
+                    if (native[0xd030] == 0x0e) itemPose = true;
+                    if (itemPose && native[0xd004] == 1 && native[0xd030] == mode)
+                    {
+                        restored = true;
+                        FailIf(player.TopDownSwimAnimationFrame < 0 || !player.TopDownSwimming,
+                            $"{game}: restored swim body must use its live native animation cursor.");
+                    }
+                }
+                FailIf(!itemPose || !restored, $"{game}: native item-get must finish and restore swimming/diving without a scripted pose.");
+            });
+    }
+
 }

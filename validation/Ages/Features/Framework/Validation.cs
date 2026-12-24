@@ -407,6 +407,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSharedBeamosGraphicsRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedTerrainAirBoundaryRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedDiveJumpCollisionRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedDiveItemGetRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedShutterEntryGateRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedShutterSourceLayoutRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateAirborneBoundaryRom, requiresRom: true, usesAgesFixture: false);
@@ -605,6 +606,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSeasonsDancingDragonBossSlotsRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsAgunimaFormationRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsGohmaSwordRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsGohmaScrollAdmissionRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsGohmaGelsRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsDancingDragonHallway, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsDancingDragonPots, usesAgesFixture: false);

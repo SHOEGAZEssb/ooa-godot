@@ -99,6 +99,19 @@ internal sealed record TasObjectSlots(
                     slot.fields["enabled"] = 3; // reserved w1WeaponItem
                     if (player.NativeSwordChildState is int state) slot.fields["state"] = state;
                 }
+                else if (i == 6 && player.IsUsingSlingshot)
+                {
+                    // Seasons' generic seed parent owns the reserved
+                    // ITEM $13 weapon for its live animation lifetime.
+                    slot.occupied = true;
+                    slot.owner = nameof(Player);
+                    slot.fields["id"] = TreasureId.Slingshot;
+                    slot.fields["subid"] = 0;
+                    slot.fields["enabled"] = 3;
+                    slot.fields["state"] = 1;
+                    SetPosition(slot, player.PrecisePosition);
+                    slot.fields["z_fixed"] = player.ObjectZFixed;
+                }
                 else if (i == 6 && player.NativePunchChildActive)
                 {
                     slot.occupied = true;

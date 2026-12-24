@@ -37,7 +37,7 @@ internal sealed partial class GohmaCharacter : EnemyCharacter
         Mode = subId == Eye ? EnemyCollisionMode.GohmaEye :
             subId == Body ? EnemyCollisionMode.GohmaBody : EnemyCollisionMode.GohmaClaw;
         var definition = EnemyDefinitionDatabase.For(world.AssetRoot).Get(SeasonsEnemyId.Gohma, subId);
-        InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(definition), positionedOam: true);
+        InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(definition), positionedOam: true, deferNativeInitialization: true);
         ZIndex = ObjectDrawPriority.FromVisible(0x81);
         Visible = false;
     }
@@ -58,7 +58,8 @@ internal sealed partial class GohmaCharacter : EnemyCharacter
         world.TryAllocateEnemy(_ => new GohmaRoomEntity(eye, source with { SubId = Eye }, world));
         for (int sub = Body; sub <= Claw; sub++)
         {
-            var child = new GohmaCharacter(position, world, room, data, sub, eye);
+            // gohma_state_spawner copies position only to the eye.
+            var child = new GohmaCharacter(Vector2.Zero, world, room, data, sub, eye);
             if (sub == Claw) eye._claw = child;
             world.TryAllocateEnemy(_ => new GohmaRoomEntity(child, source with { SubId = sub,
                 ObjectFlags = EnemyCombatSourceDescriptor.Uncounted }, world));
@@ -70,7 +71,7 @@ internal sealed partial class GohmaCharacter : EnemyCharacter
         if (IsDead || BeginFrame(continueDuringHitAndKnockback: true) && !_deathReady) return;
         if (_phase == Phase.Spawn)
         {
-            _world.Random.Next();
+            ConsumeNativeStandardInit(_world.Random);
             _phase = Phase.Shadow;
             return;
         }
