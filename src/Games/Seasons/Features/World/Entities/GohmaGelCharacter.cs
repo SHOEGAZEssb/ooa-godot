@@ -26,7 +26,10 @@ internal sealed partial class GohmaGelCharacter : EnemyCharacter, ITerrainShadow
         _world = world;
         Variant = variant;
         var definition = EnemyDefinitionDatabase.For(world.AssetRoot).Get(SeasonsEnemyId.GohmaGel, variant);
-        InitializeEnemy(parent.Position, EnemyCharacterConfiguration.FromImported(definition), positionedOam: true);
+        // objectCopyPosition transfers only the high coordinate bytes to a clean child slot.
+        InitializeEnemy(parent.Position.Floor(), EnemyCharacterConfiguration.FromImported(definition), positionedOam: true,
+            deferNativeInitialization: true);
+        Visible = false;
         ConfigureSwordKnockback(room, EnemyKnockbackMotion.ScreenBoundary);
         ZIndex = ObjectDrawPriority.InFrontOfLinkZIndex;
     }
@@ -39,7 +42,8 @@ internal sealed partial class GohmaGelCharacter : EnemyCharacter, ITerrainShadow
         if (IsDead || BeginFrame()) return;
         if (_phase == Phase.Spawn)
         {
-            _world.Random.Next();
+            ConsumeNativeStandardInit(_world.Random);
+            Visible = true;
             _phase = Phase.Launch;
             return;
         }

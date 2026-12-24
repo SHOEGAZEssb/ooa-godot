@@ -22,7 +22,8 @@ public sealed partial class ValidationRoot
                 const string fixture = "Gohma phase two";
                 var source = new EnemyHandlerRegistry(s.Rooms.AssetRoot).ResolveHandler(boss, 0, fixture)
                     .CombatSource(0, 0, fixture) with { SubId = GohmaCharacter.Eye };
-                var actor = new GohmaCharacter(new(120, 64), entities, s.Room, new DancingDragonData(s.Rooms.AssetRoot));
+                Vector2 eyePosition = parentSlot == 15 && obstacle == 0 ? new(120.5f, 64.25f) : new(120, 64);
+                var actor = new GohmaCharacter(eyePosition, entities, s.Room, new DancingDragonData(s.Rooms.AssetRoot));
                 actor.OnClawDestroyed();
                 var parent = new GohmaRoomEntity(actor, source, entities);
                 entities.EnemySlots.Bind(parent, parentSlot);
@@ -34,8 +35,8 @@ public sealed partial class ValidationRoot
                 rom[eye + 1] = boss;
                 rom[eye + 2] = 1;
                 rom[eye + 4] = 0x0d;
-                rom[eye + 11] = 64;
-                rom[eye + 13] = 120;
+                rom.Word(eye + 10, (int)(eyePosition.Y * 256));
+                rom.Word(eye + 12, (int)(eyePosition.X * 256));
                 rom[eye + 0x29] = 10;
                 rom[eye + 0x31] = 2;
                 if (full)
@@ -72,6 +73,7 @@ public sealed partial class ValidationRoot
                     int state = rom[at + 4], visible = rom[at + 0x1a];
                     FailIf(rom[at + 1] != gel || child?.Variant != rom[at + 2] ||
                         child.InitializationPending != (state == 0) || child.ZHigh != (sbyte)rom[at + 15] ||
+                        child.Health != rom[at + 0x29] || child.Visible != ((visible & 0x80) != 0) ||
                         (state <= 9 || child.Variant is 0 or 2) && child.Position != position,
                         $"{label} gel {slot} XY {child?.Position}/{position}, Z {child?.ZHigh}/{(sbyte)rom[at+15]}.");
                     bool queued = rom.QueuesTerrainShadow(at);

@@ -34,6 +34,8 @@ public static class PartId
     public const int EnemySword = 0x1d;
     // constants/common/parts.s: PART_DEKU_SCRUB_PROJECTILE
     public const int DekuScrubProjectile = 0x1e;
+    // constants/common/parts.s: PART_WIZZROBE_PROJECTILE
+    public const int WizzrobeProjectile = 0x1f;
     // constants/common/parts.s: PART_MOBLIN_BOOMERANG
     public const int MoblinBoomerang = 0x21;
     // constants/common/parts.s: PART_FALLING_FIRE

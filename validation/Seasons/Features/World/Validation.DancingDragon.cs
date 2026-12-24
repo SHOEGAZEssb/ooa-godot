@@ -210,13 +210,36 @@ public sealed partial class ValidationRoot
             var hand = parts.Single(actor => actor.SubId == GohmaCharacter.Claw);
             bool Exposed() => main.CollisionEnabled && hand.CollisionEnabled &&
                 main.AnimationIndex is >= 5 and <= 8 && hand.AnimationIndex == 13;
+            bool checkedLandingShake = false;
             for (int i = 0; i < 900 && !Exposed(); i++)
             {
                 if (main.Visible && main.ZHigh == 0) s.Link.WarpTo(new(120, 144));
+                bool falling = main.Visible && main.ZHigh < 0;
                 app.Step(1, Vector2.Zero);
+                if (falling && main.ZHigh == 0 && !checkedLandingShake)
+                {
+                    var landing = SharedNativeEnemyReference(s.Rooms, s.Link, boss);
+                    landing.LoadDungeon(4);
+                    const int nativeEye = 0xd080;
+                    landing[nativeEye] = 1; landing[nativeEye + 1] = boss;
+                    landing[nativeEye + 2] = GohmaCharacter.Eye;
+                    landing[nativeEye + 4] = 0x0a; landing[nativeEye + 0x29] = 30;
+                    landing.Word(nativeEye + 14, -1); landing.Word(nativeEye + 0x14, 0x100);
+                    landing.AdvanceEnemies(s.FrameCounter);
+                    FailIf(landing[nativeEye + 4] != 0x0b || landing[0xcd18] != 40 || landing[0xcd19] != 40,
+                        "Native Gohma landing must request a two-axis screen shake.");
+                    landing.AdvanceScreenShake();
+                    FailIf(s.Entities.ScreenShakeCounter != landing[0xcd18] ||
+                        s.Entities.HorizontalScreenShakeCounter != landing[0xcd19],
+                        $"Gohma landing shake: clone {s.Entities.ScreenShakeCounter},{s.Entities.HorizontalScreenShakeCounter}, ROM {landing[0xcd18]},{landing[0xcd19]}.");
+                    checkedLandingShake = true;
+                }
             }
+            FailIf(!checkedLandingShake, "Gohma did not produce its native landing shake.");
             FailIf(!Exposed(),
                 $"Gohma did not expose the eye with the claw intact, anim {main.AnimationIndex}/{hand.AnimationIndex}.");
+            FailIf(parts[1].Visible || !parts[1].CollisionEnabled || parts[1].Position != main.Position.Floor() + Vector2.Up,
+                "Gohma's body collision slot must remain invisible and copy high coordinates only.");
             // hold an open-eye frame with one HP on the eye and a fresh or weakened claw.
             // the sword must overlap both before the enemy status pass resumes.
             s.Memory.SetField("wDisabledObjects", freezeEnemies);

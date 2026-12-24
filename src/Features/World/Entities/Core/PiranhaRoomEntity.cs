@@ -88,9 +88,4 @@ internal sealed class PiranhaRoomEntity : CombatEnemyRoomEntityAdapter<PiranhaCh
 
     public int BurnTargetId => Entity.Record.Id;
     public int BurnZFixed { get => Entity.ZFixed; set => Entity.ZFixed = value; }
-    public override void ReleaseBurn()
-    {
-        base.ReleaseBurn();
-        Entity.ApplyBoomerangStun(1);
-    }
 }

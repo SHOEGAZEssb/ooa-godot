@@ -258,7 +258,13 @@ internal abstract class CombatEnemyRoomEntityAdapter<T>(
     public virtual bool BurnTargetAlive => GodotObject.IsInstanceValid(Entity) && !Entity.IsDead;
     public Vector2 BurnPosition => Entity.Position;
     public int BurnHealth { get => Entity.Health; set => Entity.Health = value; }
-    public virtual void ReleaseBurn() => Entity.InvincibilityCounter = 0;
+    public virtual void ReleaseBurn()
+    {
+        // flame.s restores the live enemy's health, clears invincibility,
+        // and replaces the stun duration with one final native status visit.
+        Entity.InvincibilityCounter = 0;
+        Entity.ApplyBoomerangStun(1);
+    }
 
     protected bool NativeCollisionEligible(int collision, Rect2 bounds,
         IReadOnlyList<EnemyBehaviorValue> mask, bool pendingHit) =>

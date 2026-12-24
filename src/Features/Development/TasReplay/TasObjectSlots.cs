@@ -413,6 +413,18 @@ internal sealed record TasObjectSlots(
                     slot.fields["counter2"] = beamos.Cooldown;
                     slot.fields["angle"] = beamos.Angle;
                 }
+                if (enemy is WizzrobeCharacter wizzrobe)
+                {
+                    slot.fields["state"] = wizzrobe.State;
+                    slot.fields["substate"] = wizzrobe.SwitchHookSubstate;
+                    slot.fields["counter1"] = wizzrobe.Counter1;
+                    slot.fields["counter2"] = wizzrobe.Counter2;
+                    slot.fields["angle"] = wizzrobe.Angle;
+                    slot.fields["speed"] = wizzrobe.Speed;
+                    slot.fields["z_fixed"] = wizzrobe.ZFixed;
+                    slot.fields["stun_counter"] = wizzrobe.StunCounter;
+                    if (wizzrobe.Record.SubId == 1) slot.fields["var30"] = wizzrobe.Reservation;
+                }
                 if (enemy is WhispCharacter whisp)
                 {
                     slot.fields["state"] = whisp.Initialized ? whisp.TransformationState : 0;
@@ -601,6 +613,18 @@ internal sealed record TasObjectSlots(
                     slot.fields["invincibility_counter"] = unchecked((byte)drop.InvincibilityCounter);
                     slot.fields["visible"] = drop.Visible;
                     SetPosition(slot, drop.PrecisePosition);
+                }
+                else if (actor?.PresentationNode is WizzrobeProjectile projectile)
+                {
+                    slot.fields["id"] = PartId.WizzrobeProjectile;
+                    slot.fields["subid"] = 0;
+                    slot.fields["state"] = projectile.State;
+                    slot.fields["angle"] = projectile.Angle;
+                    slot.fields["z_fixed"] = projectile.ZHigh << 8;
+                    slot.fields["visible"] = projectile.Visible;
+                    slot.fields["hit_pending"] = projectile.PendingCollision;
+                    slot.fields["invincibility_counter"] = unchecked((byte)projectile.InvincibilityCounter);
+                    SetPosition(slot, projectile.Position);
                 }
                 else if (actor?.PresentationNode is EnemyArrowProjectile arrow)
                 {

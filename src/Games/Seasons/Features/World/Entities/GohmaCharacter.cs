@@ -22,7 +22,8 @@ internal sealed partial class GohmaCharacter : EnemyCharacter
     internal int ZHigh => _z >> 8;
     internal int Mode { get; private set; }
     internal override bool InitializationPending => _phase == Phase.Spawn;
-    internal override bool CollisionEnabled => _collision && Health > 0 && base.CollisionEnabled;
+    internal override bool CollisionEnabled => _collision && Health > 0 &&
+        (SubId == Body ? !IsDead : base.CollisionEnabled);
     protected override bool DrawsAnimation => SubId != Body && base.DrawsAnimation;
     protected override Vector2 AnimationDrawOffset => base.AnimationDrawOffset + Vector2.Down * ZHigh;
 
@@ -80,9 +81,8 @@ internal sealed partial class GohmaCharacter : EnemyCharacter
             if (_parent.Health == 0 || _parent.IsDead) { Release(frame.Player); Finish(); return; }
             if (SubId == Body)
             {
-                _collision = Visible = true;
-                Position = _parent.Position + Vector2.Up;
-                _z = _parent._z;
+                _collision = true;
+                CopyParentPosition(_parent, Vector2.Up);
             }
             else UpdateClaw(frame, _parent);
             return;
@@ -130,7 +130,7 @@ internal sealed partial class GohmaCharacter : EnemyCharacter
                 _world.SetNativeActiveMusic(SoundId.MusBoss);
                 _world.OnSoundRequested(SoundId.MusBoss);
                 _world.OnSoundRequested(SoundId.SndStrongPound);
-                _world.SetVerticalScreenShake(40);
+                _world.BeginScreenShake(40);
                 return;
             case Phase.Land:
                 if (--_wait != 0) return;
@@ -220,6 +220,15 @@ internal sealed partial class GohmaCharacter : EnemyCharacter
                 AdvanceAnimation();
                 break;
         }
+    }
+
+    // objectTakePositionWithOffset writes YH/XH/ZH and retains this object's
+    // low bytes, not the parent's subpixel motion.
+    private void CopyParentPosition(GohmaCharacter parent, Vector2 offset)
+    {
+        Position = new Vector2(OracleObjectPosition.HighByte(parent.Position.X + offset.X),
+            OracleObjectPosition.HighByte(parent.Position.Y + offset.Y)) + Position - Position.Floor();
+        _z = unchecked((short)((parent._z & 0xff00) | (_z & 0xff)));
     }
 
     private void AboveScreen() => _z = ZAboveScreen(-Mathf.FloorToInt(_world.ToScreen(Vector2.Zero).Y), 8);
@@ -312,13 +321,28 @@ internal sealed partial class GohmaCharacter : EnemyCharacter
             AdvanceAnimation();
             return;
         }
+        if (_phase == Phase.Shadow)
+        {
+            _phase = Phase.Track;
+            SetAnimation(12);
+            return;
+        }
         if (parent._phase < Phase.Fall) return;
         Visible = true;
-        _z = parent._z;
-        if (parent._phase == Phase.Fall && ZHigh < -7)
+        if (_phase == Phase.Track)
         {
-            Position = parent.Position + new Vector2(6, -8);
-            SetAnimation(12);
+            if (parent._phase == Phase.Fall)
+            {
+                bool nearGround = parent.ZHigh >= -7;
+                if (nearGround) SetAnimation(ClawIdle);
+                CopyParentPosition(parent, nearGround ? new(-6, 8) : new(6, -8));
+                return;
+            }
+            // gohma_subid3 state9: the landing visit changes only state,
+            // collision mode, Z high and visibility, not animation/XY.
+            _phase = Phase.Walk;
+            ZIndex = ObjectDrawPriority.FromVisible(0x82);
+            _z &= 0xff;
             return;
         }
         ZIndex = ObjectDrawPriority.FromVisible(0x82);
@@ -329,7 +353,7 @@ internal sealed partial class GohmaCharacter : EnemyCharacter
                 if (_phase != Phase.Throw) { _phase = Phase.Throw; Animation.SetParameter(0); }
                 AdvanceAnimation();
                 int parameter = AnimationParameter;
-                Position = parent.Position + Offset(_data.Slam, (parameter & 3) * 2);
+                CopyParentPosition(parent, Offset(_data.Slam, (parameter & 3) * 2));
                 if ((parameter & 0x10) != 0)
                 {
                     Animation.SetParameter(parameter & ~0x10);
@@ -337,14 +361,14 @@ internal sealed partial class GohmaCharacter : EnemyCharacter
                     else
                     {
                         _world.OnSoundRequested(SoundId.SndExplosion);
-                        _world.SetVerticalScreenShake(20);
+                        _world.BeginScreenShake(20);
                         frame.Player.ApplyEnemyContactDamage(Position, 6, RingDamageSource.Generic);
                     }
                 }
                 if ((parameter & 0x80) != 0) Release(frame.Player);
             }
             else if (parent._phase != Phase.Rush && parent._phase != Phase.Recover) Release(frame.Player);
-            else Position = parent.Position + Offset(_data.Claw, 8);
+            else CopyParentPosition(parent, Offset(_data.Claw, 8));
             if (_grabbing) frame.Player.SetScriptedPosition(Position + Vector2.Right * 2);
             return;
         }
@@ -361,7 +385,7 @@ internal sealed partial class GohmaCharacter : EnemyCharacter
             if ((AnimationParameter & 0x80) == 0)
             {
                 if ((AnimationParameter & 1) != 0) Mode = EnemyCollisionMode.GohmaLunge;
-                Position = parent.Position + Offset(_data.Claw, AnimationParameter & 0x0e);
+                CopyParentPosition(parent, Offset(_data.Claw, AnimationParameter & 0x0e));
                 _collision = true;
                 return;
             }
@@ -371,7 +395,7 @@ internal sealed partial class GohmaCharacter : EnemyCharacter
         if (_block == 0 && frame.Player.IsUsingSlingshot && frame.Player.Position.Y - parent.Position.Y >= 44 &&
             _world.HasActiveShooterSeed) _block = 60;
         if (_block > 0) _block--;
-        Position = parent.Position + (_block > 0 ? new Vector2(-1, 7) : Offset(_data.Claw, 0));
+        CopyParentPosition(parent, _block > 0 ? new Vector2(-1, 7) : Offset(_data.Claw, 0));
         SetAnimation(_block > 0 ? ClawBlock : ClawIdle);
         _collision = parent._phase >= Phase.Land && FacesLink(frame.Player.Position);
         AdvanceAnimation();

@@ -88,4 +88,45 @@ public sealed partial class ValidationRoot
         }
         entities.Clear();
     }
+
+    private void ValidateSharedWizzrobeBurnReleaseRom()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, (root, _) =>
+            {
+                var session = root._gameplaySession!;
+                var world = session.Entities;
+                if (game == OracleGame.Ages) root.LoadDebugRoom(5, 0x86);
+                else root._seasonsGameplay!.DebugTravel(4, 0x6e);
+                var adapter = world.EntityAdapters<WizzrobeRoomEntity>().First(entity =>
+                    ((WizzrobeCharacter)entity.Node).Record.SubId == 1);
+                var actor = (WizzrobeCharacter)adapter.Node;
+                actor.PrepareForScreenTransition();
+                // Stage the live bytes immediately after an Ember collision;
+                // native PART$12 then owns the health and stun handoff.
+                actor.Health = 3;
+                actor.InvincibilityCounter = -90;
+                actor.ApplyBoomerangStun(90);
+                var native = SharedNativeEnemyReference(session.Rooms, root._scene.Player, EnemyId.Wizzrobe);
+                const int enemy = 0xd180, part = 0xd0c0;
+                native[enemy] = 1; native[enemy + 1] = EnemyId.Wizzrobe;
+                native[enemy + 2] = 1; native[enemy + 0x29] = 3;
+                native[enemy + 0x2b] = unchecked((byte)-90); native[enemy + 0x2e] = 90;
+                native.Word(enemy + 10, (int)(actor.Position.Y * 256));
+                native.Word(enemy + 12, (int)(actor.Position.X * 256));
+                native[part] = 1; native[part + 1] = 0x12; native.Word(part + 0x16, enemy);
+                var flame = world.Spawn<BurningEnemyPart>(new BurningEnemySpawn(adapter));
+                for (int visit = 1; visit <= 59; visit++)
+                {
+                    flame.UpdateFrame(); native.AdvanceParts();
+                    FailIf(flame.Finished != (native[part] == 0) || actor.Health != native[enemy + 0x29] ||
+                        (byte)actor.InvincibilityCounter != native[enemy + 0x2b] || actor.StunCounter != native[enemy + 0x2e],
+                        $"{game}: Wizzrobe burn visit {visit}, health {actor.Health}/{native[enemy + 0x29]}, " +
+                        $"invincibility {(byte)actor.InvincibilityCounter}/{native[enemy + 0x2b]}, stun {actor.StunCounter}/{native[enemy + 0x2e]}.");
+                }
+                FailIf(!flame.Finished || actor.Health != 3 || actor.StunCounter != 1 || actor.InvincibilityCounter != 0,
+                    $"{game}: burning must restore HP and leave exactly one status tick.");
+            });
+    }
+
 }

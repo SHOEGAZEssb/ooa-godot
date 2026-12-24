@@ -15,6 +15,7 @@ internal partial class GibdoCharacter : EnemyCharacter, ISwitchHookEnemy, ITerra
     private bool _hitCollision = true;
     private int _stunCounter;
     internal int StunCounter => _stunCounter;
+    internal override void ApplyBoomerangStun(int updates) => _stunCounter = updates;
     internal bool HasPendingHit => _hitPending || _emberPending;
     internal void ClearSeedStun() => _stunCounter = 0;
     internal override bool CollisionEnabled => base.CollisionEnabled && _hitCollision && !Replaced && State != 3;
