@@ -1706,9 +1706,13 @@ public partial class Player : Node2D
 			return;
 		}
 
-		// linkState01 decrements before item use and knockback. Text,
-		// scrolling, forced states, and disabled Link do not reach this call.
-		if (!_world.IsTransitioning && !_world.DialogueOpen)
+		// linkState01 decrements before item use and knockback. Riding an
+		// animal dispatches SPECIALOBJECT_LINK_RIDING_ANIMAL instead, whose
+		// handler never decrements the Pegasus counter. Dismount's same-pass
+		// state-zero initialization also skips it. Minecarts and rafts still
+		// use linkState01.
+		if (!_companionRideControlled && !_companionJumpAnimationDeferred &&
+			!_world.IsTransitioning && !_world.DialogueOpen)
 			_world.Pegasus?.AdvanceCounter();
 		UpdateSwitchHookParent();
 		if (!_world.IsTransitioning && !_world.DialogueOpen && !_world.ItemUsageDisabled && !_companionRideControlled)

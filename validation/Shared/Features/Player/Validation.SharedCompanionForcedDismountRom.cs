@@ -46,9 +46,27 @@ public sealed partial class ValidationRoot
                 for (int offset = 0; offset < 64; offset++) native[0xd100 + offset] = memory.ReadWramByte(0xd100 + offset);
                 int forceAddress = memory.FieldAddress("wForceCompanionDismount"), linkIndex = memory.FieldAddress("wLinkObjectIndex");
                 native.SetNativeByte(forceAddress, 2); native.SetNativeByte(linkIndex, 0xd1);
+                const byte initialPegasus = 62;
+                int pegasusAddress = memory.FieldAddress("wPegasusSeedCounter");
+                memory.SetField("wPegasusSeedCounter", initialPegasus);
+                memory.SetField("wPegasusSeedCounter", 0, 1);
+                native.SetNativeByte(pegasusAddress, initialPegasus);
+                native.SetNativeByte(pegasusAddress + 1, 0);
+                void ComparePegasus()
+                {
+                    int actual = memory.ReadField("wPegasusSeedCounter") |
+                        memory.ReadField("wPegasusSeedCounter", 1) << 8;
+                    int expected = native.ReadNativeByte(pegasusAddress) |
+                        native.ReadNativeByte(pegasusAddress + 1) << 8;
+                    FailIf(actual != expected,
+                        $"{game}: animal 0x{animal:x2}, mounted Pegasus counter {actual}/{expected}.");
+                }
                 var app = new ApplicationValidationFixture(root);
                 app.Step(1, Vector2.Zero, held:["attack"], pressed:["attack"], batched:batched);
                 native.UpdateLinkItems(world.FrameCounter, 1, interactions:true);
+                ComparePegasus();
+                FailIf(native.ReadNativeByte(pegasusAddress) != initialPegasus,
+                    $"{game}: mounted Link must retain its Pegasus timer.");
                 FailIf(memory.ReadWramByte(0xd104) != native[0xd104] || memory.ReadWramByte(0xd105) != native[0xd105] ||
                     memory.ReadField("wForceCompanionDismount") != native.ReadNativeByte(forceAddress) ||
                     native[0xd104] != (water ? 5 : 6) || native.ReadNativeByte(forceAddress) != (water ? 0 : 2) ||
@@ -57,11 +75,19 @@ public sealed partial class ValidationRoot
                 if (water) return;
                 app.Step(1, Vector2.Zero, batched:batched);
                 native.UpdateLinkItems(world.FrameCounter, 0, interactions:true);
+                ComparePegasus();
+                FailIf(native.ReadNativeByte(pegasusAddress) != initialPegasus,
+                    $"{game}: the forced dismount owner's visit still follows mounted Link's timer policy.");
                 FailIf(memory.ReadWramByte(0xd104) != native[0xd104] || memory.ReadWramByte(0xd105) != native[0xd105] ||
                     memory.ReadField("wForceCompanionDismount") != native.ReadNativeByte(forceAddress) ||
                     memory.ReadField("wLinkObjectIndex") != native.ReadNativeByte(linkIndex) ||
                     native.ReadNativeByte(linkIndex) != 0xd0 || native.ReadNativeByte(forceAddress) != 0,
                     $"{game}: animal ${animal:x2} must clear forced dismount only at the subsequent native state-6 visit.");
+                app.Step(1, Vector2.Zero, batched:batched);
+                native.UpdateLinkItems(world.FrameCounter, 0, interactions:true);
+                ComparePegasus();
+                FailIf(native.ReadNativeByte(pegasusAddress) != initialPegasus - 2,
+                    $"{game}: Pegasus must resume on the first ordinary Link update after dismount.");
             });
     }
 }
