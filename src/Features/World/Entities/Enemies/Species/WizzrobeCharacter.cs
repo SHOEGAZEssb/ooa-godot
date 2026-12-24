@@ -37,8 +37,10 @@ internal sealed partial class WizzrobeCharacter : EnemyCharacter, ISwitchHookEne
         Record = record; _room = room; _random = random; _memory = memory; _camera = camera;
         InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record), deferNativeInitialization: true);
         _movement = new(this, room);
+        // enemyCode40 uses the ordinary animated hazard handler after recoil,
+        // even though its normal hazard check uses the non-animated variant.
         ConfigureSwordKnockback(room, EnemyKnockbackMotion.Terrain, checksHazards: true,
-            knockbackHoleAnimation: false, nativeSpeed: () => Speed);
+            knockbackHoleAnimation: true, nativeSpeed: () => Speed);
         ConfigureHazards(room, animateWhileFallingInHole: false, zPosition: () => ZFixed);
         Visible = false;
         ZIndex = ObjectDrawPriority.BehindLinkZIndex;

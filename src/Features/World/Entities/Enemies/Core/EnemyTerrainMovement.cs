@@ -136,14 +136,13 @@ internal sealed class EnemyTerrainMovement(EnemyCharacter entity, OracleRoomData
         position = ((Mathf.FloorToInt(position * 256) + component) & 0xffff) / 256.0f;
     }
 
-    // ecom_updateMovingPlatform uses ecom_applyGivenVelocity's shared
-    // side-view adjacent wall probes, with the half-pixel SPEED_80.
-    internal static Vector2 ApplyConveyor(EnemyCharacter entity, OracleRoomData room, Vector2 position, int angle)
+    // ecom_applyGivenVelocity is used by conveyor movement and hole pull.
+    // Both use ordinary side-view wall probes, permitting movement into holes.
+    internal static Vector2 ApplyGivenVelocity(EnemyCharacter entity, OracleRoomData room, Vector2 position, int angle, int speed)
     {
         var walls = EnemyAdjacentWallResolver.Shared.Probe(position, angle,
             point => IsAdjacentWallCollision(room, point, allowHoles: true));
-        ApplyGivenAdjacentWalls(ref position, angle,
-            entity.MovementVelocity(ObjectSpeed.Speed80, angle), walls, ObjectSpeed.Speed80);
+        ApplyGivenAdjacentWalls(ref position, angle, entity.MovementVelocity(speed, angle), walls, speed);
         return position;
     }
 

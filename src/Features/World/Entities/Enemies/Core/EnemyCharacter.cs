@@ -86,6 +86,16 @@ public abstract partial class EnemyCharacter : TransitionOffsetNode2D
     private bool _nativeHitPending;
     internal virtual bool NativeHitPending => _nativeHitPending;
     internal virtual void DeferNativeHitStatus() => _nativeHitPending = true;
+    internal void DeferNativeItemDeflection(Vector2 sourcePosition)
+    {
+        // ENEMYDMG_44 writes JUST_HIT and a zero knockback count and the collision angle,
+        // without replacing the current invincibility duration.
+        KnockbackCounter = 0;
+        KnockbackAngle = OracleObjectMovement.Shared.RelativeAngle(
+            OracleObjectMath.ToPixelPosition(CurrentKnockbackPosition),
+            OracleObjectMath.ToPixelPosition(sourcePosition)) ^ ObjectAngle.HalfTurn;
+        DeferNativeHitStatus();
+    }
     private protected virtual void ClearNativeHitStatus() => _nativeHitPending = false;
     internal virtual void ApplyBoomerangStun(int updates) => throw new NotSupportedException(
         $"{GetType().Name}: collisionEffect22 requires a native stun-counter owner.");
@@ -103,6 +113,10 @@ public abstract partial class EnemyCharacter : TransitionOffsetNode2D
     }
     internal bool IsFallingIntoHole =>
         _hazardActive && DeathHazard == HazardType.Hole;
+    // ecom_checkHazardsCommon takes ownership of counter1/counter2 while
+    // the enemy is being pulled into a hole. Species timers remain suspended.
+    internal int? NativeHoleFallCounter => IsFallingIntoHole ? _hazardCounter : null;
+    internal int NativeHoleFallAnimationFlag => _animateWhileFallingInHole ? 1 : 0;
     internal int AnimationIndex => _animation.AnimationIndex;
     internal int AnimationFrame => _animation.FrameIndex;
     internal int AnimationParameter => _animation.CurrentParameter;
@@ -584,7 +598,8 @@ public abstract partial class EnemyCharacter : TransitionOffsetNode2D
             byte tile = _hazardRoom.GetMetatile(pixels + new Vector2(0, _behavior.EnemyHazards.ProbeY));
             if (TilePropertyDatabase.For(AssetRoot).EnemyConveyorAngle(_hazardRoom.ActiveCollisions, tile) is int angle)
             {
-                var destination = EnemyTerrainMovement.ApplyConveyor(this, _hazardRoom, CurrentKnockbackPosition, angle);
+                var destination = EnemyTerrainMovement.ApplyGivenVelocity(this, _hazardRoom,
+                    CurrentKnockbackPosition, angle, ObjectSpeed.Speed80);
                 if (_setKnockbackPosition is not null) _setKnockbackPosition(destination);
                 else Position = destination;
                 QueueRedraw();
@@ -829,8 +844,8 @@ public abstract partial class EnemyCharacter : TransitionOffsetNode2D
             }
 
             int angle = OracleObjectMovement.Shared.RelativeAngle(pixels, target);
-            Position += MovementDelta(
-                _behavior.EnemyHazards.PullSpeedRaw, angle);
+            Position = EnemyTerrainMovement.ApplyGivenVelocity(this, _hazardRoom!, Position,
+                angle, _behavior.EnemyHazards.PullSpeedRaw);
         }
 
         // the source subtracts three from animCounter (clamped at zero) and

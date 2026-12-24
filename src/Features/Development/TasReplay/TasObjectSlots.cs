@@ -413,6 +413,25 @@ internal sealed record TasObjectSlots(
                     slot.fields["counter2"] = beamos.Cooldown;
                     slot.fields["angle"] = beamos.Angle;
                 }
+                if (enemy is GohmaCharacter gohma)
+                {
+                    slot.fields["z_fixed"] = gohma.ZFixed;
+                    if (gohma.EyeNativeState is int state)
+                    {
+                        slot.fields["state"] = state;
+                        slot.fields["substate"] = gohma.EyeNativeSubstate;
+                        slot.fields["counter1"] = gohma.Counter;
+                        slot.fields["angle"] = gohma.EyeNativeAngle;
+                    }
+                }
+                if (enemy is GohmaGelCharacter gohmaGel)
+                {
+                    if (gohmaGel.NativeState is int state) slot.fields["state"] = state;
+                    slot.fields["angle"] = gohmaGel.NativeAngle;
+                    slot.fields["counter1"] = gohmaGel.NativeCounter1;
+                    slot.fields["stun_counter"] = gohmaGel.StunCounter;
+                    slot.fields["z_fixed"] = gohmaGel.ZFixed;
+                }
                 if (enemy is WizzrobeCharacter wizzrobe)
                 {
                     slot.fields["state"] = wizzrobe.State;
@@ -591,6 +610,11 @@ internal sealed record TasObjectSlots(
                     slot.fields["var30"] = octorok.WalkCounter;
                     // scent handling owns the current var3d after standard initialization.
                     slot.fields["var3d"] = octorok.ScentAttractionCounter;
+                }
+                if (enemy.NativeHoleFallCounter is int hazardCounter)
+                {
+                    slot.fields["counter1"] = hazardCounter;
+                    slot.fields["counter2"] = enemy.NativeHoleFallAnimationFlag;
                 }
             }),
             ["part"] = Pages(0, 16, 0xc0, (i, slot) =>

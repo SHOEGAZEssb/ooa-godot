@@ -129,4 +129,95 @@ public sealed partial class ValidationRoot
             });
     }
 
+
+    private void ValidateSharedWizzrobeHoleRecoilRom()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, (root, batched) =>
+            {
+                var session = root._gameplaySession!; var world = session.Entities;
+                var player = root._scene.Player;
+                const int slot = 0xd080;
+                BraceletRom NativeAt(OracleRoomData room, Vector2 at, Vector2 move)
+                {
+                    var native = SharedNativeEnemyReference(session.Rooms, player, EnemyId.Wizzrobe);
+                    native.LoadNativeRoomCollisions(room); native[0xcd00] = 1;
+                    native[slot] = 1; native[slot + 1] = EnemyId.Wizzrobe; native[slot + 2] = 1;
+                    native[slot + 4] = 10; native[slot + 6] = 72;
+                    native[slot + 0x20] = 100; native[slot + 0x24] = 0x80;
+                    native[slot + 0x30] = 0xff;
+                    native[slot + 0x29] = 3; native[slot + 0x2a] = 0x84;
+                    native[slot + 0x2b] = 16; native[slot + 0x2d] = 8;
+                    native[slot + 0x2c] = (byte)OracleObjectMovement.Shared.RelativeAngle(at, at + move * 16);
+                    native.Word(slot + 10, (int)at.Y * 256); native.Word(slot + 12, (int)at.X * 256);
+                    return native;
+                }
+                Vector2? edge = null; Vector2 direction = default;
+                // Select an authentic floor-to-hole edge on which the original
+                // Wizzrobe's recoil actually crosses the boundary. All other
+                // edges, including those blocked by solid adjacent walls, fail
+                // the independent native probe before constructing the clone.
+                foreach (int roomId in game == OracleGame.Ages ? new[] { 0x6d, 0x86, 0x92 } : new[] { 0x6e })
+                {
+                    if (game == OracleGame.Ages) root.LoadDebugRoom(4, roomId);
+                    else root._seasonsGameplay!.DebugTravel(4, roomId);
+                    var candidate = session.Rooms.CurrentRoom;
+                    bool Hole(Vector2 p) => new[] { -1, 1 }.Any(dx => candidate.GetTerrainInfo(p + new Vector2(dx, 5)).Hazard == HazardType.Hole);
+                    for (int y = 16; y < candidate.Height - 16 && edge is null; y++)
+                        for (int x = 16; x < candidate.Width - 16 && edge is null; x++)
+                            foreach (var move in new[] { Vector2.Down, Vector2.Right, Vector2.Up, Vector2.Left })
+                            {
+                                var at = new Vector2(x, y);
+                                if (Hole(at) || !Hole(at + move * 2) || candidate.IsSolid(at)) continue;
+                                var probe = NativeAt(candidate, at, move);
+                                probe.AdvanceEnemies(0);
+                                if ((probe[slot + 0x3f] & 2) != 0) continue;
+                                probe.AdvanceEnemies(1);
+                                if (probe[slot + 6] != 59 || probe[slot + 7] != 1 || (probe[slot + 0x3f] & 2) == 0) continue;
+                                edge = at; direction = move; break;
+                            }
+                    if (edge is not null) break;
+                }
+                FailIf(edge is null, $"{game}: native room must contain a floor-to-hole boundary.");
+                var room = session.Rooms.CurrentRoom;
+                world.Clear();
+                // Stage the shared red Wizzrobe on an actual room's floor.
+                var actor = new WizzrobeCharacter();
+                try
+                {
+                    actor.Initialize(EnemyDefinitionDatabase.For(session.Rooms.AssetRoot).Get(EnemyId.Wizzrobe, 1),
+                        room, edge!.Value, world.Random, session.Rooms.RuntimeState, () => -world.ToScreen(Vector2.Zero));
+                    actor.BindEnemySlot(0);
+                    actor.PrepareForScreenTransition();
+                    for (int visit = 0; visit < 600 && !actor.CollisionEnabled && !actor.IsDead; visit++)
+                        actor.UpdateFrame(player.Position, visit, out _);
+                    FailIf(!actor.CollisionEnabled, $"{game}: Wizzrobe must reach native state $0a before recoil.");
+                    actor.Position = edge!.Value; actor.Health = 5;
+                    actor.Animation.SetFrameCounter(100);
+                    var native = NativeAt(room, edge.Value, direction);
+                    native[slot + 6] = (byte)actor.Counter1;
+                    native[slot + 0x30] = (byte)actor.Reservation;
+                    FailIf(!actor.TakeSwordHit(edge.Value - direction * 16, 2), $"{game}: Wizzrobe rejected the recoil fixture.");
+                    actor.ApplySwordKnockback(edge.Value - direction * 16, EnemyKnockbackStrength.Low);
+                    bool entered = false;
+                    for (int visit = 0; visit < 6; visit++)
+                    {
+                        actor.UpdateFrame(player.Position, visit, out _); native.AdvanceEnemies(visit);
+                        if (native[slot] == 0) break;
+                        bool nativeHole = (native[slot + 0x3f] & 2) != 0;
+                        FailIf(actor.Position != new Vector2(native.Word(slot + 12), native.Word(slot + 10)) / 256 ||
+                            actor.IsFallingIntoHole != nativeHole || actor.KnockbackCounter != native[slot + 0x2d] ||
+                            nativeHole && (actor.NativeHoleFallCounter != native[slot + 6] ||
+                                actor.NativeHoleFallAnimationFlag != native[slot + 7] || actor.Animation.RemainingUpdates != native[slot + 0x20]),
+                            $"{game}: Wizzrobe recoil visit {visit}, XY {actor.Position}/{new Vector2(native.Word(slot+12), native.Word(slot+10))/256}, hole {actor.IsFallingIntoHole}/{nativeHole}, " +
+                            $"counter {actor.NativeHoleFallCounter}/{native[slot + 6]}, animation flag {actor.NativeHoleFallAnimationFlag}/{native[slot + 7]}, " +
+                            $"animation timer {actor.Animation.RemainingUpdates}/{native[slot + 0x20]}, recoil {actor.KnockbackCounter}/{native[slot + 0x2d]}.");
+                        entered |= nativeHole;
+                    }
+                    FailIf(!entered, $"{game}: native Wizzrobe recoil must enter the animated hole handler.");
+                }
+                finally { actor.Free(); }
+            });
+    }
+
 }

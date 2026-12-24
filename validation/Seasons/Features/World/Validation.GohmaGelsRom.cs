@@ -74,7 +74,7 @@ public sealed partial class ValidationRoot
                     FailIf(rom[at + 1] != gel || child?.Variant != rom[at + 2] ||
                         child.InitializationPending != (state == 0) || child.ZHigh != (sbyte)rom[at + 15] ||
                         child.Health != rom[at + 0x29] || child.Visible != ((visible & 0x80) != 0) ||
-                        (state <= 9 || child.Variant is 0 or 2) && child.Position != position,
+                        child.Position != position || child.NativeState != state || child.NativeCounter1 != rom[at + 6],
                         $"{label} gel {slot} XY {child?.Position}/{position}, Z {child?.ZHigh}/{(sbyte)rom[at+15]}.");
                     bool queued = rom.QueuesTerrainShadow(at);
                     bool enabled = ((ITerrainShadowSource)child!).TerrainShadowZHigh.HasValue;
@@ -160,4 +160,64 @@ public sealed partial class ValidationRoot
             }
         });
     }
+
+    private void ValidateSeasonsGohmaGelHitRom()
+    {
+        WithGameplayCheckpoint(OracleGame.Seasons, (root, batched) =>
+        {
+            var s = root._seasonsGameplay!; var world = s.Entities;
+            const int slot = 0xd080, item = 0xd600, part = 0xd0c0;
+            foreach (int variant in new[] { 0, 1, 2, 3 })
+            {
+                s.DebugTravel(4, 0x5f);
+                world.Clear(); s.Link.WarpTo(new(120, 144));
+                // A clean child slot in the actual Gohma arena is enough to
+                // exercise the native item collision and following dispatches.
+                var parent = new GohmaCharacter(new(120.5f, 64.25f), world, s.Room,
+                    new DancingDragonData(s.Rooms.AssetRoot));
+                parent.OnClawDestroyed(); parent.Children = 1;
+                var child = new GohmaGelCharacter(parent, world, s.Room, variant);
+                var adapter = new GohmaGelRoomEntity(child, variant, world);
+                world.EnemySlots.Bind(adapter, 0); world.AddEntity(adapter);
+                var native = SharedNativeEnemyReference(s.Rooms, s.Link, SeasonsEnemyId.GohmaGel);
+                native.LoadDungeon(4); native[0xcd00] = 1;
+                native[slot] = 1; native[slot + 1] = SeasonsEnemyId.GohmaGel; native[slot + 2] = (byte)variant;
+                native.Word(slot + 10, 64 * 256); native.Word(slot + 12, 120 * 256);
+                native.Word(slot + 0x16, 0xd580); native[0xd5b2] = 1;
+                var rng = world.Random.CaptureState(); native[0xff94] = rng.Rng1; native[0xff95] = rng.Rng2;
+                var app = new ApplicationValidationFixture(root);
+                app.Step(1, Vector2.Zero, batched: batched); native.AdvanceEnemies(world.FrameCounter);
+                var center = child.Position;
+                native[item] = 3; native[item + 1] = ItemId.Sword;
+                native[item + 0x24] = 0x80 | ItemCollisionType.L1Sword;
+                native[item + 0x26] = native[item + 0x27] = 6; native[item + 0x28] = 0xfe;
+                native.Word(item + 10, (int)(center.Y * 256)); native.Word(item + 12, (int)(center.X * 256));
+                native.CheckEnemyAndPartCollisions();
+                SwordContactFlags contact = SwordContactFlags.None;
+                world.ApplySwordHit(new Rect2(center - Vector2.One * 6, Vector2.One * 12), center, 2,
+                    EnemyKnockbackStrength.Low, itemZ: 0, deferredContact: flags => contact |= flags);
+                FailIf(child.Health != 2 || child.NativeHitPending || contact != SwordContactFlags.None,
+                    $"Gohma Gel ${variant:x2}: a sword request must not execute before the post-object collision pass.");
+                world.ResolvePostObjectCollisions(s.Link);
+                FailIf(child.Health != native[slot + 0x29] || child.Health != 0 || !child.NativeHitPending ||
+                    (native[slot + 0x2a] & 0x80) == 0 || child.InvincibilityCounter != native[slot + 0x2b] ||
+                    child.KnockbackCounter != native[slot + 0x2d] || (byte)contact != native[item + 0x2a] ||
+                    world.Entities<EnemyDeathPuffEffect>().Count != 0,
+                    $"Gohma Gel ${variant:x2}: collision must publish zero HP, JUST_HIT and no immediate retirement.");
+                native[item] = native[item + 0x24] = 0;
+                app.Step(1, Vector2.Zero, batched: batched); native.AdvanceEnemies(world.FrameCounter); native.AdvanceParts();
+                FailIf(world.EnemySlots.At(0)?.Node != child || native[slot] == 0 || child.NativeHitPending ||
+                    child.Position != new Vector2(native.Word(slot + 12), native.Word(slot + 10)) / 256 ||
+                    child.ZFixed != unchecked((short)native.Word(slot + 14)),
+                    $"Gohma Gel ${variant:x2}: lethal JUST_HIT must still execute the native airborne visit.");
+                app.Step(1, Vector2.Zero, batched: batched); native.AdvanceEnemies(world.FrameCounter); native.AdvanceParts();
+                FailIf(world.EnemySlots.IsReserved(0) || native[slot] != 0 || parent.Children != native[0xd5b2] ||
+                    world.PartSlots.Resolve(0)?.Node is not EnemyDeathPuffEffect puff || native[part + 1] != 2 ||
+                    puff.Position != new Vector2(native[part + 13], native[part + 11]) || puff.ZHigh != (sbyte)native[part + 15],
+                    $"Gohma Gel ${variant:x2}: death must retire and allocate the source death puff on the following visit.");
+                parent.Free();
+            }
+        });
+    }
+
 }

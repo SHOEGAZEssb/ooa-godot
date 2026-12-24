@@ -56,7 +56,7 @@ internal abstract class DungeonBossRoomEntity<T>(T actor, EnemyCombatSourceDescr
                 Entity.DeferNativeHitStatus();
                 spawns.Add(new EnemyClinkSpawn(CollisionMidpoint(Entity.Position, origin), InitializeOnUpdate: true));
                 return true;
-            case CollisionEffect.Effect1c: return true;
+            case CollisionEffect.Effect1c: Entity.DeferNativeHitStatus(); return true;
             case CollisionEffect.Effect21: return Damage(origin, damage);
             case CollisionEffect.Bump:
                 return base.ApplyMeleeItemCollision(collisionType, bounds, origin, damage, spawns);
@@ -78,9 +78,14 @@ internal abstract class DungeonBossRoomEntity<T>(T actor, EnemyCombatSourceDescr
             case CollisionEffect.None: return new(true, SeedHitResult.None, false);
             case CollisionEffect.Effect21:
                 if (!Damage(origin, -unchecked((sbyte)seed.Damage))) return default;
-                return new(true, SeedHitResult.Activate, true);
+                // Native effect21 publishes Item.var2a without clearing the
+                // seed collision bit; later physical target slots still see it.
+                return new(true, SeedHitResult.Activate, false);
             case CollisionEffect.Effect1c:
+                Entity.DeferNativeHitStatus();
+                return new(true, seed.SeedItem == ItemId.MysterySeed ? SeedHitResult.ActivateRandomSeed : SeedHitResult.Activate, false);
             case CollisionEffect.Effect20:
+                Entity.DeferNativeItemDeflection(origin);
                 return new(true, seed.SeedItem == ItemId.MysterySeed ? SeedHitResult.ActivateRandomSeed : SeedHitResult.Activate, true);
             default: throw new NotSupportedException($"ENEMY ${source.Id:x2} mode ${DimitriCollisionMode:x2}, seed ${collision:x2}.");
         }

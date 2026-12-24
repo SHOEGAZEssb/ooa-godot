@@ -67,6 +67,9 @@ internal sealed partial class NativeRomAssets
         Range("gohma_counter1Vals", 8);
         Range("gohma_claw_setPositionInLunge@positions", 10);
         Range("gohma_clawSlamPositionOffsets", 8);
+        Range("gohma_gel_subid0@gohma_gel_seasonsTable_0d_6e4a", 8);
+        Range("gohma_gel_subid3@seasonsTable_0d_6f73", 2);
+        Range("seasonsTable_0d_6f95", 16);
         Table("objects/dancing_dragon_bosses", rows.ToString());
 
         rows.Clear().Append("# subid\ttreasure\ttreasure-subid\tcompletion-text-id\tcompletion-message-base64\tsource\n");

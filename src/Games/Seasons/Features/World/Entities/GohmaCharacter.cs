@@ -17,9 +17,23 @@ internal sealed partial class GohmaCharacter : EnemyCharacter
     private bool _collision, _dying, _deathReady, _lostClaw, _grabbing;
     private int _wait, _cooldown, _angle, _z, _speedZ, _blink, _eye = Closed, _block;
     internal int Children { get; set; }
+    internal DancingDragonData Data => _data;
+    internal bool ClawDiedWithPuff { get; private set; }
     internal int Counter => _wait;
     internal int SubId { get; }
     internal int ZHigh => _z >> 8;
+    internal int ZFixed => _z;
+    internal int? EyeNativeState => SubId != Eye || _deathReady ? null : _phase switch
+    {
+        Phase.Spawn => 0, Phase.Shadow => 8, Phase.Track => 9, Phase.Fall => 10, Phase.Land => 11,
+        _ => _lostClaw ? 13 : 12
+    };
+    internal int EyeNativeSubstate => _phase switch
+    {
+        Phase.Walk => 1, Phase.Rush or Phase.SpawnGels => 2,
+        Phase.Recover => 3, Phase.Throw => 4, _ => 0
+    };
+    internal int EyeNativeAngle => _angle;
     internal int Mode { get; private set; }
     internal override bool InitializationPending => _phase == Phase.Spawn;
     internal override bool CollisionEnabled => _collision && Health > 0 &&
@@ -84,11 +98,14 @@ internal sealed partial class GohmaCharacter : EnemyCharacter
                 _collision = true;
                 CopyParentPosition(_parent, Vector2.Up);
             }
-            else UpdateClaw(frame, _parent);
+            else UpdateClaw(frame, _parent, spawns);
             return;
         }
         if (_deathReady)
         {
+            if (!_dying)
+                foreach (var gel in _world.Entities<GohmaGelCharacter>())
+                    if (gel.IsOwnedBy(this)) gel.KillForBossDeath();
             _wait = AdvanceBossDeath(_world, SeasonsEnemyId.Gohma, ref _dying, _wait, spawns);
             return;
         }
@@ -299,7 +316,7 @@ internal sealed partial class GohmaCharacter : EnemyCharacter
         player.EndCutsceneControl(this);
     }
 
-    private void UpdateClaw(RoomEntityFrame frame, GohmaCharacter parent)
+    private void UpdateClaw(RoomEntityFrame frame, GohmaCharacter parent, ICollection<RoomEntitySpawn> spawns)
     {
         if (_deathReady)
         {
@@ -313,6 +330,8 @@ internal sealed partial class GohmaCharacter : EnemyCharacter
             else if (AnimationParameter == 0x80)
             {
                 parent.OnClawDestroyed();
+                ClawDiedWithPuff = true;
+                spawns.Add(new EnemyDeathPuffSpawn(Position, EnemyId: SeasonsEnemyId.Gohma, ZHigh: ZHigh));
                 Finish();
                 return;
             }
@@ -378,6 +397,10 @@ internal sealed partial class GohmaCharacter : EnemyCharacter
             _block = 0;
             RestartAnimation(ClawLunge);
             _world.OnSoundRequested(SoundId.SndSwordSlash);
+            // state $0c publishes the new pose and position, but its first
+            // enemyAnimate call belongs to the following state $0d visit.
+            CopyParentPosition(parent, Offset(_data.Claw, AnimationParameter & 0x0e));
+            return;
         }
         if (_phase == Phase.Rush && AnimationIndex == ClawLunge)
         {
@@ -406,6 +429,12 @@ internal sealed class GohmaRoomEntity(GohmaCharacter actor, EnemyCombatSourceDes
     : DungeonBossRoomEntity<GohmaCharacter>(actor, source, world, () => actor.ZHigh, actor.SubId == GohmaCharacter.Eye)
 {
     public override int DimitriCollisionMode => Entity.Mode;
+    public override bool TryTakeEnemyOutcome(out RoomEnemyOutcome outcome)
+    {
+        if (!base.TryTakeEnemyOutcome(out outcome)) return false;
+        if (Entity.ClawDiedWithPuff) outcome = RoomEnemyOutcome.EnemyDie(0);
+        return true;
+    }
     public override void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns) => Entity.UpdateFrame(frame, spawns);
     public override void HandleLinkContact(Player player)
     {

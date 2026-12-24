@@ -189,6 +189,59 @@ public sealed partial class ValidationRoot
         });
     }
 
+    private void ValidateSeasonsGohmaSeedMultiContactRom()
+    {
+        WithGameplayCheckpoint(OracleGame.Seasons, (root, batched) =>
+        {
+            var s = root._seasonsGameplay!; var world = s.Entities;
+            var app = new ApplicationValidationFixture(root);
+            s.DebugTravel(4, 0x5f); s.Link.WarpTo(new(120, 88));
+            app.Step(5, Vector2.Zero, batched: batched);
+            var eye = world.EntityAdapters<GohmaRoomEntity>().Single(entity => ((GohmaCharacter)entity.Node).SubId == GohmaCharacter.Eye);
+            var body = world.EntityAdapters<GohmaRoomEntity>().Single(entity => ((GohmaCharacter)entity.Node).SubId == GohmaCharacter.Body);
+            var main = (GohmaCharacter)eye.Node; var legs = (GohmaCharacter)body.Node;
+            for (int visit = 0; visit < 900 && !main.CollisionEnabled; visit++)
+            {
+                if (main.Visible && main.ZHigh == 0) s.Link.WarpTo(new(120, 144));
+                app.Step(1, Vector2.Zero, batched: batched);
+            }
+            FailIf(!main.CollisionEnabled || !legs.CollisionEnabled, "Gohma seed fixture requires the exposed native eye and body.");
+            main.Position = new(120, 72); legs.Position = new(120, 71);
+            main.InvincibilityCounter = legs.InvincibilityCounter = 0;
+            var seed = new SeedSatchelDatabase(s.Rooms.AssetRoot).Ember;
+            var native = SharedNativeEnemyReference(s.Rooms, s.Link, SeasonsEnemyId.Gohma);
+            native.LoadDungeon(4);
+            const int eyeSlot = 0xd180, bodySlot = 0xd280, item = 0xd700;
+            foreach (var (at, actor) in new[] { (eyeSlot, main), (bodySlot, legs) })
+            {
+                var definition = EnemyDefinitionDatabase.For(s.Rooms.AssetRoot).Get(SeasonsEnemyId.Gohma, actor.SubId);
+                native[at] = 1; native[at + 1] = SeasonsEnemyId.Gohma; native[at + 2] = (byte)actor.SubId;
+                native[at + 0x24] = 0x80 | SeasonsEnemyId.Gohma; native[at + 0x25] = (byte)actor.Mode;
+                native[at + 0x26] = (byte)definition.RadiusY; native[at + 0x27] = (byte)definition.RadiusX;
+                native[at + 0x29] = (byte)actor.Health; native[at + 0x3e] = 1;
+                native.Word(at + 10, (int)actor.Position.Y * 256); native.Word(at + 12, (int)actor.Position.X * 256);
+            }
+            native[item] = 1; native[item + 1] = (byte)seed.SeedItem;
+            native[item + 4] = 1; native[item + 0x24] = (byte)(seed.Collision | 0x80);
+            native[item + 0x26] = (byte)seed.CollisionRadiusY; native[item + 0x27] = (byte)seed.CollisionRadiusX;
+            native[item + 0x28] = (byte)seed.Damage;
+            var center = new Vector2(120, 72);
+            native.Word(item + 10, 72 * 256); native.Word(item + 12, 120 * 256);
+            native.CheckEnemyAndPartCollisions();
+            int column = seed.Collision & ObjectCollisionFlags.TypeMask;
+            var radius = new Vector2(seed.CollisionRadiusX, seed.CollisionRadiusY);
+            var spawns = new List<RoomEntitySpawn>();
+            var first = eye.ApplySeedCollision(new(center - radius, radius * 2), center, seed, column, spawns);
+            FailIf(!first.Contact || first.DisableCollision || !main.NativeHitPending || main.Health != native[eyeSlot + 0x29],
+                "Gohma eye's source effect21 must damage the eye and leave the seed's collision bit enabled.");
+            var second = body.ApplySeedCollision(new(center - radius, radius * 2), center, seed, column, spawns);
+            FailIf(!second.Contact || !second.DisableCollision || !legs.NativeHitPending ||
+                (native[eyeSlot + 0x2a] & 0x80) == 0 || (native[bodySlot + 0x2a] & 0x80) == 0 ||
+                (native[item + 0x24] & 0x80) != 0 || legs.Health != native[bodySlot + 0x29],
+                "The later body slot must receive the same seed and then consume its collision bit exactly as the ROM.");
+        });
+    }
+
     private void ValidateSeasonsGohmaSwordRom()
     {
         foreach (bool lethal in new[] { false, true })
@@ -317,6 +370,14 @@ public sealed partial class ValidationRoot
             {
                 rom.AdvanceEnemies(s.FrameCounter);
                 release++;
+                if (lethal && hand.IsDead)
+                {
+                    bool nativePuff = Enumerable.Range(0, 16).Any(index =>
+                        rom[0xd0c0 + index * 0x100] != 0 && rom[0xd0c1 + index * 0x100] == 2 &&
+                        rom[0xd0c2 + index * 0x100] == SeasonsEnemyId.Gohma);
+                    FailIf(!nativePuff || !s.Entities.Entities<EnemyDeathPuffEffect>().Any(puff => puff.EnemyId == SeasonsEnemyId.Gohma),
+                        "The claw's native death visit must allocate the ordinary uncounted death puff.");
+                }
                 FailIf(main.Health != rom[eye + 0x29] || hand.IsDead != (rom[claw] == 0) ||
                     !hand.IsDead && (hand.NativeHitPending != ((rom[claw + 0x2a] & 0x80) != 0) ||
                     hand.InvincibilityCounter != (sbyte)rom[claw + 0x2b] ||

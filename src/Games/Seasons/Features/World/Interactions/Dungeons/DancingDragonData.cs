@@ -16,6 +16,9 @@ internal sealed class DancingDragonData
     internal int[] Pauses { get; }
     internal int[] Claw { get; }
     internal int[] Slam { get; }
+    internal int[] GelHopWaits { get; }
+    internal int[] GelWanderOffsets { get; }
+    internal int[] GelChasePauses { get; }
 
     internal DancingDragonData(string root)
     {
@@ -48,5 +51,8 @@ internal sealed class DancingDragonData
         Pauses = Values("gohma_counter1Vals", 8);
         Claw = Values("gohma_claw_setPositionInLunge@positions", 10);
         Slam = Values("gohma_clawSlamPositionOffsets", 8);
+        GelHopWaits = Values("gohma_gel_subid0@gohma_gel_seasonsTable_0d_6e4a", 8);
+        GelWanderOffsets = Values("gohma_gel_subid3@seasonsTable_0d_6f73", 2);
+        GelChasePauses = Values("seasonsTable_0d_6f95", 16);
     }
 }

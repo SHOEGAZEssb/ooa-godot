@@ -606,8 +606,10 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSeasonsDancingDragonBossSlotsRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsAgunimaFormationRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsGohmaSwordRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsGohmaSeedMultiContactRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsGohmaScrollAdmissionRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsGohmaGelsRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsGohmaGelHitRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsDancingDragonHallway, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsDancingDragonPots, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsDancingDragonSlingshotRom, requiresRom: true, usesAgesFixture: false);
@@ -1668,6 +1670,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSharedBoomerangMoblinScrollRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedBoomerangMoblinEmberRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedWizzrobeBurnReleaseRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedWizzrobeHoleRecoilRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedMoblinBoomerangContactRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedArrowMoblinContactRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedRopeBodyContactRom, requiresRom: true, usesAgesFixture: false);

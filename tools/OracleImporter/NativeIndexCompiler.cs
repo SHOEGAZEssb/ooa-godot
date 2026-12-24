@@ -199,6 +199,9 @@ internal static partial class NativeIndexCompiler
                 "gohma_counter1Vals",
                 "gohma_claw_setPositionInLunge@positions",
                 "gohma_clawSlamPositionOffsets",
+                "gohma_gel_subid0@gohma_gel_seasonsTable_0d_6e4a",
+                "gohma_gel_subid3@seasonsTable_0d_6f73",
+                "seasonsTable_0d_6f95",
                 "seasonsTable_0c_68ed", "seasonsTable_0c_69c1",
             }) Bind(name);
             if (game == "seasons")
