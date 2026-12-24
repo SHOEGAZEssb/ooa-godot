@@ -21,6 +21,9 @@ internal interface IRoomEntityFactory
         throw new System.NotSupportedException($"{source.Source}: {AssetRoot} has no bound remembered-companion content.");
     IRoomEntity CreateMaple(OracleRoomData room) => throw new System.NotSupportedException(
         $"code/roomInitialization.s:checkAndSpawnMaple: {AssetRoot} has no bound SPECIALOBJECT $0e encounter content.");
+    // Native room initialization may restore persistent interactions after
+    // remembered companions and Maple, before the placed object stream.
+    IEnumerable<IRoomEntity> CreatePrePlacementEntities(int group, OracleRoomData room) => [];
     /// <summary>Enumerate once in source order. Placement can consume the shared RNG and exclusion buffer.</summary>
     IEnumerable<IRoomEntity> CreateRoomEntities(int group, OracleRoomData room, EnemyPlacementContext placement);
     IEnumerable<IRoomEntity> CreateStaticRoomEntities(int group, OracleRoomData room) => [];

@@ -53,7 +53,7 @@ internal sealed class RestoredRabbitRoomEntity : RoomCutsceneCommandHost,IRoomEn
             if(SubId==4){IdleJump();return;}
             Counter=SubId==5?270:120;SetPalette(6);Animation(6);return;
         }
-        if(SubId==0){_actor.AdvanceAnimationUpdates(1);_actor.ClearFixedDrawPriority();_actor.UpdateDrawPriority(Context.Player.Position,withTerrainEffects:true);_runner.AdvanceFrame();return;}
+        if(SubId==0){_actor.AdvanceAnimationUpdates(1);_actor.ClearFixedDrawPriority();_actor.UpdateDrawPriority(Context.Player,withTerrainEffects:true);_runner.AdvanceFrame();return;}
         if(SubId==4)UpdateUnstoned();
         else
         {

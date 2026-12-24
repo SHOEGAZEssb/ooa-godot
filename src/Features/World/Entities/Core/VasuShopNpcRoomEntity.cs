@@ -66,7 +66,7 @@ internal sealed class VasuShopNpcRoomEntity
         if (_vasu)
         {
             Entity.PreventPlayerPassing(frame.Player);
-            Entity.UpdateDrawPriority(frame.Player.Position);
+            Entity.UpdateDrawPriority(frame.Player);
             return;
         }
 

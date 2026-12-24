@@ -376,7 +376,8 @@ public sealed partial class ValidationRoot
             walk.InitializeNpcInteractions();
             void CompareRosaPath(string phase, Vector2I scrollDirection = default)
             {
-                var expected = walk.UpdateLinkFollower(s.Link, scrollDirection);
+                if (scrollDirection != Vector2I.Zero) walk.UpdateLinkFollower(s.Link, scrollDirection);
+                var expected = walk.UpdateLinkFollower(s.Link);
                 int index = s.Memory.ReadField("wLinkPathIndex");
                 FailIf(follower.Npc.Position != expected.Position || index != expected.Index ||
                     (scrollDirection == Vector2I.Zero && follower.ReadByte(0x48) != walk[0xd148]),
@@ -392,6 +393,8 @@ public sealed partial class ValidationRoot
                 walk[0xd00d] = (byte)s.Link.Position.X;
                 walk.InitializeNpcInteractions();
                 CompareRosaPath($"step {i}");
+                FailIf(follower.ReadByte(0x70) != walk[0xd170] || follower.ReadByte(0x71) != walk[0xd171],
+                    $"Rosa update {i}: native previous Y/X scratch {walk[0xd170]:x2}/{walk[0xd171]:x2}, clone {follower.ReadByte(0x70):x2}/{follower.ReadByte(0x71):x2}.");
             }
             void WalkThroughDoor(Vector2 direction, int group, int room)
             {
@@ -402,9 +405,17 @@ public sealed partial class ValidationRoot
             }
             void WalkUpTo(int group, int room) => WalkThroughDoor(Vector2.Up, group, room);
             CheckRosaFooting(s, follower, shoreline: true);
-            for (int i = 0; i < 120 && !s.Transitions.ScrollActive; i++) app.Step(1, Vector2.Up);
+            for (int i = 0; i < 120 && !s.Transitions.ScrollActive; i++)
+            {
+                app.Step(1, Vector2.Up);
+                CompareRosaPath($"scroll admission {i}");
+            }
             FailIf(!s.Transitions.ScrollActive, "Rosa never reached the north beach scroll.");
-            for (int i = 0; i < 120 && s.Transitions.ScrollActive; i++) app.Step(1, Vector2.Zero);
+            for (int i = 0; i < 120 && s.Transitions.ScrollActive; i++)
+            {
+                app.Step(1, Vector2.Zero);
+                if (s.Transitions.ScrollActive) CompareRosaPath($"active scroll {i}");
+            }
             FailIf(s.Transitions.ScrollActive || s.Rooms.ActiveGroup != 1 || s.RoomId != 0x67,
                 "Rosa did not finish scrolling into $1:67.");
             CompareRosaPath("scroll reset", Vector2I.Up);
@@ -481,7 +492,17 @@ public sealed partial class ValidationRoot
             WalkUpTo(5, 0xf6);
             FailIf(!s.Save.HasRoomFlag(1, 8, 0x40) || !s.Save.HasGlobalFlag(0x0b) ||
                 !s.Entities.EntityAdapters<RosaDate>().Any(), "Rosa must open the Summer Tower and follow Link through its door.");
+            // The native full-room initializer restores Rosa before parsing the
+            // Summer Spirit controller. Both use the same physical allocation pool.
+            var allocation = new LinkCollisionRom(bankedStack: true, game: OracleGame.Seasons);
+            for (int address = 0xc5b0; address < 0xcb00; address++) allocation[address] = s.Save.ReadWramByte(address);
+            allocation[0xcc49] = 5; allocation[0xcc4c] = 0xf8;
+            allocation.Call(0x5f86, bank: 0x10); // updateRosaDateStatus
             s.DebugTravel(5, 0xf8);
+            int rosaSlot = s.Entities.InteractionSlot(s.Entities.EntityAdapters<RosaDate>().Single().Npc);
+            int controllerSlot = s.Entities.InteractionSlot(s.Entities.EntityAdapters<SeasonsTempleScriptRoomEntity>().Single().Npc);
+            FailIf(rosaSlot != 2 || allocation[0xd241] != 0x31 || allocation[0xd242] != 1 || controllerSlot != 3,
+                $"Rosa's restored physical slot must precede the placed temple controller; got {rosaSlot}/{controllerSlot}.");
             s.Link.WarpTo(new(112, 112));
             app.Step(2, Vector2.Zero);
             for (int i = 0; i < 80 && s.DisabledObjects == 0; i++) app.Step(1, Vector2.Up);

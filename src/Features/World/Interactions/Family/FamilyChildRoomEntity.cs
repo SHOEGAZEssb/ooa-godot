@@ -232,6 +232,6 @@ internal sealed class FamilyChildRoomEntity : FamilyActorRoomEntity
             if (Math.Abs(delta.X) < 12 && Math.Abs(delta.Y) < 12)
                 player.ApplyNpcLightPush(Entity.Position);
         }
-        Entity.UpdateDrawPriority(player.Position, withTerrainEffects: true);
+        Entity.UpdateDrawPriority(player, withTerrainEffects: true);
     }
 }

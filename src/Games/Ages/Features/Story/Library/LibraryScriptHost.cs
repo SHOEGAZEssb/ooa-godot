@@ -99,7 +99,7 @@ internal sealed class LibraryScriptHost : RoomCutsceneCommandHost
         if (State == 1)
         {
             Npc.SetScriptVisible(true);
-            Npc.UpdateDrawPriority(Context.Player.Position, withTerrainEffects: true);
+            Npc.UpdateDrawPriority(Context.Player, withTerrainEffects: true);
             if (ButtonPressed) ActivateBook();
         }
         else if (State == 2)
@@ -107,7 +107,7 @@ internal sealed class LibraryScriptHost : RoomCutsceneCommandHost
             _runner.AdvanceFrame();
             if (!_ended) return;
             Npc.SetScriptVisible(true);
-            Npc.UpdateDrawPriority(Context.Player.Position, withTerrainEffects: true);
+            Npc.UpdateDrawPriority(Context.Player, withTerrainEffects: true);
             Context.Sound.PlaySound(SoundId.SndSolvePuzzle);
             Context.Inventory.LoseTreasure(TreasureId.BookOfSeals);
             ActivateBook();
@@ -119,7 +119,7 @@ internal sealed class LibraryScriptHost : RoomCutsceneCommandHost
         }
         else if (State == 4)
         {
-            Npc.UpdateDrawPriority(Context.Player.Position, withTerrainEffects: true);
+            Npc.UpdateDrawPriority(Context.Player, withTerrainEffects: true);
             if (ButtonPressed)
             {
                 ButtonPressed = false;

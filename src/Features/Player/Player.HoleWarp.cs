@@ -7,10 +7,22 @@ public partial class Player
     internal const byte WarpingState = 0x0a;
     private bool _holeWarpActive;
 
-    internal void RequestHoleWarp()
+    // bank1.initiateWarp publishes the same source request for tile and edge
+    // warps. Special transitions may own the mask for cancellation.
+    internal void RequestNativeWarp(byte transition, NativeScriptInputControl? control = null)
+    {
+        var memory = _inventory.RuntimeState;
+        memory.SetField("wScrollMode", 0);
+        if (control is null) memory.SetField("wDisabledObjects", 0x1e);
+        else control.SetDisabledObjects(0x1e);
+        memory.SetField("wLinkForceState", WarpingState);
+        memory.SetField("wWarpTransition", transition);
+    }
+
+    internal void RequestHoleWarp(byte transition)
     {
         _holeWarpActive=true;
-        _inventory.RuntimeState.SetField("wLinkForceState",WarpingState);
+        RequestNativeWarp(transition);
     }
 
     internal void CancelHoleWarp()

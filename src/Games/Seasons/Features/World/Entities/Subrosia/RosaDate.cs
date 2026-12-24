@@ -6,7 +6,7 @@ internal sealed class RosaDate(SeasonsGameplaySession session, SeasonsTalkNpcDat
         data.Create(source, room, session.World.SpritePalettes, facingAnimationOffset:
             session.Save.HasGlobalFlag(SeasonsGlobalFlag.DatedRosa) ? 0 : MissingRibbon),
         session.Memory, session.Link, index => data.Animation(source.Id, index), data.Text),
-    IScrollPersistentRoomEntity, IAlwaysUpdateDuringScreenTransitionRoomEntity
+    IScrollPersistentRoomEntity, IAlwaysUpdateDuringScreenTransitionRoomEntity, INativeLinkFollower
 {
     internal const int AnimationOffset = 0x77;
     private const int MissingRibbon = 4, Follower = 1, RosaPage = 0x29;
@@ -26,7 +26,7 @@ internal sealed class RosaDate(SeasonsGameplaySession session, SeasonsTalkNpcDat
         if (IsFollower) UpdateFrame(frame, []);
     }
 
-    // roomInitialization.s updateRosaDateStatus runs after normal object placement.
+    // bank0.initializeRoom calls updateRosaDateStatus before parseObjectData.
     internal static RosaDate? RestoreFollower(SeasonsGameplaySession session, SeasonsTalkNpcDatabase data, OracleRoomData room)
     {
         const int overworld = 0, indoors = 3, piratePortal = 0xab, danceHall = 0x95;
@@ -61,7 +61,7 @@ internal sealed class RosaDate(SeasonsGameplaySession session, SeasonsTalkNpcDat
             WriteByte(Animation, 0);
             SetAnimation(ReadByte(Direction));
             Npc.SetScriptVisible(true);
-            Npc.UpdateDrawPriority(frame.Player.Position, withTerrainEffects: true);
+            Npc.UpdateDrawPriority(frame.Player, withTerrainEffects: true);
             return false;
         }
         if (session.Save.HasGlobalFlag(SeasonsGlobalFlag.DatingRosa))
@@ -112,7 +112,9 @@ internal sealed class RosaDate(SeasonsGameplaySession session, SeasonsTalkNpcDat
     {
         session.Memory.SetField("wLinkPathIndex", (byte)_path.Index);
         WriteByte(Direction, CarriedObjectMotion.DirectionIndex(direction));
-        Npc.Position = position;
+        // checkUpdateFollowingLinkObject writes direction and high Y/X only.
+        WriteByte(0x4b, unchecked((byte)Mathf.FloorToInt(position.Y)));
+        WriteByte(0x4d, unchecked((byte)Mathf.FloorToInt(position.X)));
     }
 
     private void RememberPosition()
@@ -136,8 +138,10 @@ internal sealed class RosaDate(SeasonsGameplaySession session, SeasonsTalkNpcDat
 
     private void Follow(Player player)
     {
-        Npc.UpdateDrawPriority(player.Position, withTerrainEffects: true);
+        Npc.UpdateDrawPriority(player, withTerrainEffects: true);
         if (!session.Entities.ScreenTransitionActive && CheckDestination()) return;
+        // The native handler retains register C when Y changes before it reads X.
+        int previousXOnYChange = 0x20; // gravity argument to objectUpdateSpeedZ_paramC
         if (AdvanceHeight())
         {
             const int hopDelayUpdates = 16, hopSpeedZ = -0x1c0, disabledLinkMask = 0x81;
@@ -145,7 +149,11 @@ internal sealed class RosaDate(SeasonsGameplaySession session, SeasonsTalkNpcDat
             if (delay != 0)
             {
                 WriteByte(JumpDelay, delay - 1);
-                if (delay == 1) Npc.NativeState!.SetWord(SpeedZ, hopSpeedZ);
+                if (delay == 1)
+                {
+                    Npc.NativeState!.SetWord(SpeedZ, hopSpeedZ);
+                    previousXOnYChange = hopSpeedZ & 0xff; // objectSetSpeedZ's C register
+                }
             }
             else if ((session.DisabledObjects & disabledLinkMask) == 0 && session.Memory.ReadField("wMenuDisabled") == 0 &&
                 player.NativeInAirForInteraction)
@@ -153,16 +161,31 @@ internal sealed class RosaDate(SeasonsGameplaySession session, SeasonsTalkNpcDat
         }
         if (ReadByte(Animation) != ReadByte(Direction))
         {
-            WriteByte(Animation, ReadByte(Direction));
-            SetAnimation(ReadByte(Direction));
+            int direction = ReadByte(Direction);
+            WriteByte(Animation, direction);
+            SetAnimation(direction);
+            // interactionSetAnimation leaves C equal to the first OAM offset.
+            previousXOnYChange = data.NativeTable($"rosa-facing-frame-{direction}")[1];
         }
-        if (ReadByte(PreviousY) != ((int)Npc.Position.Y & byte.MaxValue) ||
-            ReadByte(PreviousX) != ((int)Npc.Position.X & byte.MaxValue))
+        int y = (int)Npc.Position.Y & byte.MaxValue, x = (int)Npc.Position.X & byte.MaxValue;
+        if (ReadByte(PreviousY) != y)
+        {
+            WriteByte(PreviousY, y);
+            WriteByte(PreviousX, previousXOnYChange);
+            Npc.AdvanceAnimationUpdates(1);
+        }
+        else if (ReadByte(PreviousX) != x)
         {
             RememberPosition();
             Npc.AdvanceAnimationUpdates(1);
         }
-        if (!session.Entities.ScreenTransitionActive && _path.Advance(player.FacingVector, player.Position, out var previous))
+    }
+
+    public void UpdateFollowingLink(Player player)
+    {
+        // bank1.checkUpdateFollowingLinkObject is the later object tail, after
+        // the boundary clamp/scroll motion and all interactions have run.
+        if (IsFollower && _path.Advance(player.FacingVector, player.PrecisePosition, out var previous))
             SetPathPosition(previous.Position, previous.Direction);
     }
 
@@ -246,7 +269,7 @@ internal sealed class RosaDate(SeasonsGameplaySession session, SeasonsTalkNpcDat
             case 1:
                 AdvanceHeight();
                 Npc.AdvanceAnimationUpdates(1);
-                Npc.UpdateDrawPriority(player.Position, withTerrainEffects: true);
+                Npc.UpdateDrawPriority(player, withTerrainEffects: true);
                 Script!.AdvanceObjectUpdate(player);
                 if (Script.HasState) break;
                 WriteByte(Substate, 2);

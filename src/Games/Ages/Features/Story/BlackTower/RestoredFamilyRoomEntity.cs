@@ -56,7 +56,7 @@ internal sealed class RestoredFamilyRoomEntity : RoomCutsceneCommandHost,IRoomEn
                 default:throw UnsupportedCommand($"restoration INTERAC ${Id:x2}:${SubId:x2}");
             }
         }
-        if(Id==0x3c&&SubId==0){_actor.AdvanceAnimationUpdates(1);_actor.ClearFixedDrawPriority();_actor.UpdateDrawPriority(Context.Player.Position,withTerrainEffects:true);_runner.AdvanceFrame();return;}
+        if(Id==0x3c&&SubId==0){_actor.AdvanceAnimationUpdates(1);_actor.ClearFixedDrawPriority();_actor.UpdateDrawPriority(Context.Player,withTerrainEffects:true);_runner.AdvanceFrame();return;}
         switch(Id){case 0x3c:UpdateBoy();break;case 0x3a:UpdateFather();break;case 0x43:UpdateObserver();break;}
         _actor.SetScriptDrawOffset(Vector2.Down*(_z>>8));
     }

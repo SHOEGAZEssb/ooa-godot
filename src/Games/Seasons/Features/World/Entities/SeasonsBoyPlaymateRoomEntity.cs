@@ -29,7 +29,7 @@ internal sealed class SeasonsBoyPlaymateRoomEntity : NpcCharacterRoomEntityAdapt
         _session.Memory.SetWramByte(address + 1, (byte)_source.Id);
         _session.Memory.SetWramByte(address + 2, 0);
     }
-    private void Animate() { Entity.AdvanceAnimationUpdates(1); Entity.UpdateDrawPriority(_session.Link.Position, withTerrainEffects:true); }
+    private void Animate() { Entity.AdvanceAnimationUpdates(1); Entity.UpdateDrawPriority(_session.Link, withTerrainEffects:true); }
     private bool Decrement() { _counter=(_counter-1)&255; return _counter==0; }
     private void Animation(int index) => Entity.SetScriptAnimation(_data.Animation(_source.Id,index));
     private void Move() => Entity.Position=NativeObjectMovement.ApplySpeed(_session.Memory,
@@ -55,7 +55,7 @@ internal sealed class SeasonsBoyPlaymateRoomEntity : NpcCharacterRoomEntityAdapt
     }
     private void UpdateBall()
     {
-        Entity.UpdateDrawPriority(_session.Link.Position,withTerrainEffects:true);
+        Entity.UpdateDrawPriority(_session.Link,withTerrainEffects:true);
         switch(_state)
         {
             case 0:

@@ -44,7 +44,7 @@ internal sealed class Room149FamilyInteraction(OracleSaveData? save, Room149Fami
         }
 
         boy.PreventPlayerPassing(frame.Player);
-        boy.UpdateDrawPriority(frame.Player.Position);
+        boy.UpdateDrawPriority(frame.Player);
     }
 
     public void UpdateFather(NpcCharacter father, RoomEntityFrame frame)
@@ -69,7 +69,7 @@ internal sealed class Room149FamilyInteraction(OracleSaveData? save, Room149Fami
         }
 
         father.PreventPlayerPassing(frame.Player);
-        father.UpdateDrawPriority(frame.Player.Position);
+        father.UpdateDrawPriority(frame.Player);
     }
 
     public void UpdateObserver(NpcCharacter observer, RoomEntityFrame frame)
@@ -77,7 +77,7 @@ internal sealed class Room149FamilyInteraction(OracleSaveData? save, Room149Fami
         if (State != FamilyState.FatherStone)
             observer.AdvanceAnimationUpdates(1);
         observer.PreventPlayerPassing(frame.Player);
-        observer.UpdateDrawPriority(frame.Player.Position);
+        observer.UpdateDrawPriority(frame.Player);
     }
 
     public void UpdateBall(Room149Ball ball)

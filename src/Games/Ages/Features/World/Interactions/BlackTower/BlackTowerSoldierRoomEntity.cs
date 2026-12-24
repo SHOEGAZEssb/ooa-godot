@@ -33,7 +33,7 @@ internal sealed class BlackTowerSoldierRoomEntity : BlackTowerNpcRoomEntity,
         Entity.FaceToward(frame.Player.Position);
         Entity.AdvanceAnimationUpdates(1);
         Entity.PreventPlayerPassing(frame.Player);
-        Entity.UpdateDrawPriority(frame.Player.Position);
+        Entity.UpdateDrawPriority(frame.Player);
     }
 
     public void OnNpcTalkStarted()

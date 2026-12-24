@@ -23,8 +23,7 @@ internal sealed partial class SeasonsRoomTransitionController
         if (!CanBeginWarp(player, warp, sourceAlreadyHandled: true)) return;
         _pendingWarp = warp; _subrosiaWarp = _warpActive = true; _suppressDestinationMusic = true;
         _dialogue.Close(); ClearRoomLoadColumnReveal(); SetFade(0);
-        _entities.RuntimeState.SetField("wWarpTransition", 8);
-        player.RequestSubrosiaWarp();
+        player.RequestSubrosiaWarp((byte)(warp.SourceParameter << 4 | warp.SourceTransition));
     }
     public override void UpdateWarp(double delta)
     {

@@ -1390,7 +1390,7 @@ internal sealed class ImpaIntroEvent :
         Actor.SetAnimationRate(0);
         _followerDirection = _context.Player.FacingVector;
         _followerLastPosition = Actor.Position;
-        Actor.UpdateDrawPriority(_context.Player.Position);
+        Actor.UpdateDrawPriority(_context.Player);
         _linkPath.Reset(_context.Player.FacingVector, _context.Player.Position);
         _followRoom = _context.Rooms.CurrentRoom;
         _stage = ImpaIntroEventStage.Following;
@@ -1407,7 +1407,7 @@ internal sealed class ImpaIntroEvent :
         if (Actor.Position != _followerLastPosition)
             Actor.AdvanceAnimationUpdates(2);
         _followerLastPosition = Actor.Position;
-        Actor.UpdateDrawPriority(_context.Player.Position);
+        Actor.UpdateDrawPriority(_context.Player);
         if (!_linkPath.Advance(_context.Player.FacingVector, linkPosition, out var old)) return;
         SetImpaCoordinateHigh(old.Position);
         _followerDirection = old.Direction;
@@ -1443,7 +1443,7 @@ internal sealed class ImpaIntroEvent :
         }
 
         Actor!.Position = _linkPath.ResetAfterScroll(direction, _context.Player.Position);
-        Actor.UpdateDrawPriority(_context.Player.Position);
+        Actor.UpdateDrawPriority(_context.Player);
         _resetFollowerAfterScroll = false;
     }
 

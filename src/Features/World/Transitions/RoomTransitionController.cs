@@ -1333,29 +1333,20 @@ public class RoomTransitionController : IDisposable
 		{
 			case WarpTransitionHandler.Hole:
 				_warpPhase=WarpPhase.HoleFall;
-				_entities.RuntimeState.SetField("wScrollMode",0);
-				_entities.RuntimeState.SetField("wDisabledObjects",0x1e);
-				_entities.RuntimeState.SetField("wWarpTransition",(byte)(warp.SourceParameter<<4|warp.SourceTransition));
-				player.RequestHoleWarp();SetFade(0);
+				player.RequestHoleWarp((byte)(warp.SourceParameter << 4 | warp.SourceTransition));
+				SetFade(0);
 				break;
 			case WarpTransitionHandler.FadeOut:
 				// initiateWarp selects $0a. Link's next admitted visit requests
 				// cutscene03; the foreground consumes that after the object pass.
-				_entities.RuntimeState.SetField("wScrollMode", 0);
-				_entities.RuntimeState.SetField("wDisabledObjects", 0x1e);
-				_entities.RuntimeState.SetField("wLinkForceState", Player.WarpingState);
-				_entities.RuntimeState.SetField("wWarpTransition", (byte)(warp.SourceParameter << 4 | warp.SourceTransition));
+				player.RequestNativeWarp((byte)(warp.SourceParameter << 4 | warp.SourceTransition));
 				_warpPhase = WarpPhase.FadeSource;
 				SetFade(0.0f);
 				break;
 			case WarpTransitionHandler.Walk when warp.EdgeMask != 0:
 				// initiateScreenEdgeWarp queues state $0a after Link's normal
 				// update. warpTransition3 initializes on the next Link visit.
-				var memory = _entities.RuntimeState;
-				memory.SetField("wScrollMode", 0);
-				memory.SetField("wDisabledObjects", 0x1e);
-				memory.SetField("wLinkForceState", Player.WarpingState);
-				memory.SetField("wWarpTransition", (byte)(warp.SourceParameter << 4 |
+				player.RequestNativeWarp((byte)(warp.SourceParameter << 4 |
 					(warp.SourceGroup >= 6 ? 0x30 : 0x10) | warp.SourceTransition));
 				_warpPhase = WarpPhase.WalkSource;
 				break;
@@ -1365,10 +1356,7 @@ public class RoomTransitionController : IDisposable
 			case WarpTransitionHandler.Instant:
 				// initiateWarp selects Link state $0a. The source object pass
 				// still runs with the native category mask on the next visit.
-				_entities.RuntimeState.SetField("wScrollMode", 0);
-				_entities.RuntimeState.SetField("wDisabledObjects", 0x1e);
-				_entities.RuntimeState.SetField("wLinkForceState", Player.WarpingState);
-				_entities.RuntimeState.SetField("wWarpTransition", (byte)(warp.SourceParameter << 4 | warp.SourceTransition));
+				player.RequestNativeWarp((byte)(warp.SourceParameter << 4 | warp.SourceTransition));
 				_warpPhase = WarpPhase.InstantSource;
 				break;
 			default:

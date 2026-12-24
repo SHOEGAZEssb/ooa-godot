@@ -61,6 +61,10 @@ npcs/native_tables troy-waves 12 object_code/seasons/interactions:table_7a3d
 npcs/native_tables troy-enemies 16 object_code/seasons/interactions:table_7a76
 npcs/native_tables troy-positions 8 object_code/seasons/interactions:table_7a86
 npcs/native_tables star-ore-locations 8 object_code/seasons/interactions:interactionCode31@subid2@table_62d3
+npcs/native_tables rosa-facing-frame-0 3 data/seasons/interactionAnimations.s:interactionAnimation51d5f
+npcs/native_tables rosa-facing-frame-1 3 data/seasons/interactionAnimations.s:interactionAnimation51d87
+npcs/native_tables rosa-facing-frame-2 3 data/seasons/interactionAnimations.s:interactionAnimation51d97
+npcs/native_tables rosa-facing-frame-3 3 data/seasons/interactionAnimations.s:interactionAnimation51da7
 npcs/native_tables rosa-beach 4 object_code/seasons/interactions:interactionCode31@subid1@group1
 npcs/native_tables rosa-houses 4 object_code/seasons/interactions:interactionCode31@subid1@group3
 npcs/native_tables rosa-cave 2 object_code/seasons/interactions:interactionCode31@subid1@group4

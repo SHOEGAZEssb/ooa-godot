@@ -78,7 +78,7 @@ internal sealed class MakuSproutRescueEvent :
         // warp fades normally run setanimation $02 under cover. Stage the distressed sprout while the
         // event clock is frozen without consuming the command or wait.
         _sprout.SetScriptAnimation(_database.FearfulSproutAnimation);
-        _sprout.UpdateDrawPriority(_context.Player.Position); // makuSprout.s state 0 falls through interactionAnimateAsNpc
+        _sprout.UpdateDrawPriority(_context.Player); // makuSprout.s state 0 falls through interactionAnimateAsNpc
 
         // sprout $88:$01 runs its script in state 0. Only later slots can run on their birth update.
         UpdateFrame();
@@ -113,8 +113,8 @@ internal sealed class MakuSproutRescueEvent :
 
         _leftMoblin?.PreventPlayerPassing(_context.Player);
         _rightMoblin?.PreventPlayerPassing(_context.Player);
-        _leftMoblin?.UpdateDrawPriority(_context.Player.Position);
-        _rightMoblin?.UpdateDrawPriority(_context.Player.Position);
+        _leftMoblin?.UpdateDrawPriority(_context.Player);
+        _rightMoblin?.UpdateDrawPriority(_context.Player);
 
         if (!_reusesStatueSlot && _gateActive)
             UpdateGateOpening();

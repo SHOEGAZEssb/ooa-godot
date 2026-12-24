@@ -66,7 +66,7 @@ internal sealed partial class ToiletHandCharacter : NpcCharacter
             player,
             _metadata.CollisionRadiusY,
             _metadata.CollisionRadiusX);
-        UpdateDrawPriority(player.Position);
+        UpdateDrawPriority(player);
         HasVisiblePriority = true;
     }
 }

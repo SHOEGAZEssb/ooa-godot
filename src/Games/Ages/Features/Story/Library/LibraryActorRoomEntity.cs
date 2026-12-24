@@ -90,7 +90,7 @@ internal sealed class LibraryActorRoomEntity
         {
             Npc.SetScriptVisible(true);
             Npc.ClearFixedDrawPriority();
-            Npc.UpdateDrawPriority(frame.Player.Position, withTerrainEffects: true);
+            Npc.UpdateDrawPriority(frame.Player, withTerrainEffects: true);
         }
     }
     public bool BlocksLink(Vector2 center) => Entity.BlocksLinkCenter(center);

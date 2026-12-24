@@ -81,7 +81,7 @@ internal sealed class EnterPastEvent :
             animationUpdates++;
         _villager.AdvanceAnimationUpdates(animationUpdates);
         _villager.PreventPlayerPassing(_context.Player);
-        _villager.UpdateDrawPriority(_context.Player.Position);
+        _villager.UpdateDrawPriority(_context.Player);
     }
 
     public void Cancel()

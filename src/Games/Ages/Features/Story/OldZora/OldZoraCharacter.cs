@@ -14,6 +14,6 @@ internal sealed partial class OldZoraCharacter : NpcCharacter
     {
         AdvanceAnimationUpdates(1);
         PreventPlayerPassing(player);
-        UpdateDrawPriority(player.Position);
+        UpdateDrawPriority(player);
     }
 }

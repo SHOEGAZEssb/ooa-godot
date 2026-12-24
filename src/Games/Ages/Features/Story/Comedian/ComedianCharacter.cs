@@ -29,7 +29,7 @@ internal sealed partial class ComedianCharacter : NpcCharacter
     {
         AdvanceAnimationUpdates(1);
         PreventPlayerPassing(player);
-        UpdateDrawPriority(player.Position);
+        UpdateDrawPriority(player);
     }
 
     internal void UpdateComedian(Player player)
@@ -44,6 +44,6 @@ internal sealed partial class ComedianCharacter : NpcCharacter
 
         AdvanceAnimationUpdates(1);
         PreventPlayerPassing(player);
-        UpdateDrawPriority(player.Position);
+        UpdateDrawPriority(player);
     }
 }

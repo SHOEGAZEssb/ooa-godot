@@ -28,7 +28,7 @@ internal sealed class Room148PickaxeWorkerRoomEntity(
         // interactionAnimateAsNpc runs before the worker checks animParameter.
         Entity.AdvanceAnimationUpdates(1);
         Entity.PreventPlayerPassing(frame.Player);
-        Entity.UpdateDrawPriority(frame.Player.Position);
+        Entity.UpdateDrawPriority(frame.Player);
 
         int parameter = Entity.CurrentAnimationParameter;
         if (parameter == 0)

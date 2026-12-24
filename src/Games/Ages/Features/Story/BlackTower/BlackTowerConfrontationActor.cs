@@ -54,7 +54,7 @@ internal sealed class BlackTowerConfrontationActor : RoomCutsceneCommandHost, IR
         if (Id == 0x37)
         {
             _actor.PreventPlayerPassing(frame.Player);
-            _actor.UpdateDrawPriority(frame.Player.Position, _z >> 8, withTerrainEffects: true);
+            _actor.UpdateDrawPriority(frame.Player, _z >> 8, withTerrainEffects: true);
             // ralphState0 marks solidity after both initial script dispatches.
             // The room-$40 branch has already selected the collapsed position;
             // subsequent script motion does not move this reservation.

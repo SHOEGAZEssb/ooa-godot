@@ -507,7 +507,7 @@ public partial class NpcCharacter : TransitionOffsetNode2D, ITerrainShadowSource
         if (!Active)
             return;
         PreventPlayerPassing(player);
-        UpdateDrawPriority(player.Position, withTerrainEffects: true);
+        UpdateDrawPriority(player, withTerrainEffects: true);
     }
 
     /// <summary>One original update of interactionAnimateAsNpc.</summary>
@@ -529,7 +529,7 @@ public partial class NpcCharacter : TransitionOffsetNode2D, ITerrainShadowSource
         if (!Active)
             return;
         AdvanceAnimationUpdates(1);
-        UpdateDrawPriority(player.Position, withTerrainEffects: true);
+        UpdateDrawPriority(player, withTerrainEffects: true);
     }
 
     /// <summary>
@@ -635,6 +635,9 @@ public partial class NpcCharacter : TransitionOffsetNode2D, ITerrainShadowSource
         _animationFrame = 0;
         _animationTicks = 0;
     }
+
+    internal void UpdateDrawPriority(Player link, int zHigh = 0, bool withTerrainEffects = false) =>
+        UpdateDrawPriority(link.PrecisePosition, zHigh, withTerrainEffects);
 
     internal void UpdateDrawPriority(Vector2 linkPosition, int zHigh = 0,
         bool withTerrainEffects = false)

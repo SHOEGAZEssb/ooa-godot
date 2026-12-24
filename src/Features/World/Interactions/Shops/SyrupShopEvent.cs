@@ -51,7 +51,7 @@ internal sealed class SyrupShopEvent(RoomEventContext context)
         _syrup.SetScriptAnimation(_data.Animation(0x5f, 0));
         // syrup.s state0 returns through interactionAnimateAsNpc, which
         // publishes relative priority/visibility before the arrival fade ends.
-        _syrup.UpdateDrawPriority(context.Player.Position);
+        _syrup.UpdateDrawPriority(context.Player);
         _cucco.SetScriptAnimation(_data.Animation(0xc9, 0));
         _cucco.SetFixedDrawPriority(ObjectDrawPriority.FixedHighPriorityZIndex); // syrupCucco.s: objectSetVisible80
         // syrupScript_spawnShopItems runs after both main-data interactions are present.
@@ -172,7 +172,7 @@ internal sealed class SyrupShopEvent(RoomEventContext context)
         if (_syrup is null) return;
         _syrup.AdvanceAnimationUpdates(1);
         _syrup.PreventPlayerPassing(context.Player);
-        _syrup.UpdateDrawPriority(context.Player.Position);
+        _syrup.UpdateDrawPriority(context.Player);
     }
 
     private void UpdateCucco()

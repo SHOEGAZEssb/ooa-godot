@@ -110,6 +110,6 @@ internal sealed partial class PostmanCharacter : NpcCharacter
         // bank0.interactionAnimateBasedOnSpeed: one call even on counter2's
         // zero update, with two extra calls for nonzero SPEED_200 movement.
         AdvanceAnimationUpdates(script.MovementCounter != 0 ? 3 : 1);
-        UpdateDrawPriority(player.Position);
+        UpdateDrawPriority(player);
     }
 }

@@ -72,7 +72,7 @@ internal abstract class FamilyActorRoomEntity(NpcCharacter npc, bool initialized
     protected virtual void InitializeActor(Player player)
     {
         Npc.PreventPlayerPassing(player);
-        Npc.UpdateDrawPriority(player.Position, withTerrainEffects: true);
+        Npc.UpdateDrawPriority(player, withTerrainEffects: true);
     }
     protected abstract void AdvanceActor(RoomEntityFrame frame);
     public bool BlocksLink(Vector2 center) => Npc.BlocksLinkCenter(center);

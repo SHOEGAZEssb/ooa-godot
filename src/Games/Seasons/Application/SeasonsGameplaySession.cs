@@ -266,6 +266,7 @@ internal partial class SeasonsGameplaySession : GameplaySceneGraph, IGameplayObj
     bool IGameplayObjectPhases.CanSampleRoomExit => !_foregroundTransition && RoomExitsEnabled;
     // func_1383 starts inside updateInteractions, before bank1.func_4000.
     bool IGameplayObjectPhases.ScrollOwnedUpdate => _foregroundScroll || Link.BackgroundScrollActive && Transitions.ScrollActive;
+    bool IGameplayObjectPhases.NativeFollowingLinkUpdateAllowed => !Transitions.SubrosiaSpecialObjectPass;
     void IGameplayObjectPhases.AfterObjectTail(double delta)
     {
         if (!_foregroundTransition && !Transitions.ScrollActive) UpdateRoomAnimation();

@@ -6,11 +6,11 @@ public partial class Player
     private NativeScriptInputControl? _subrosiaWarpControl;
     internal bool SubrosiaWarpActive => _subrosiaWarpActive;
     internal bool SubrosiaWarpPending => _subrosiaWarpActive && _inventory.RuntimeState.ReadField("wLinkForceState") == WarpingState;
-    internal void RequestSubrosiaWarp()
+    internal void RequestSubrosiaWarp(byte transition)
     {
         _subrosiaWarpActive = true;
         _subrosiaWarpControl = new(_inventory.RuntimeState);
-        _inventory.RuntimeState.SetField("wLinkForceState", WarpingState);
+        RequestNativeWarp(transition, _subrosiaWarpControl);
     }
     internal void CancelSubrosiaWarp()
     {

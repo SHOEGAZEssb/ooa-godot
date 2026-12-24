@@ -229,7 +229,7 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
             return true;
         }
         if (Entity is KnowItAllBirdCharacter bird) { bird.UpdateBird(frame.Player); return true; }
-        if(_source.Id==0xe5){Script?.AdvanceObjectUpdate(frame.Player);Entity.UpdateDrawPriority(frame.Player.Position,withTerrainEffects:true);return true;}
+        if(_source.Id==0xe5){Script?.AdvanceObjectUpdate(frame.Player);Entity.UpdateDrawPriority(frame.Player,withTerrainEffects:true);return true;}
         if (_source.Id == SeasonsInteractionId.Mittens) { UpdateMittens(frame.Player); return true; }
         if (_source.Id == SeasonsInteractionId.Talon)
         {
@@ -246,7 +246,7 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
         {
             Script?.AdvanceObjectUpdate(frame.Player);
             if(ReadByte(0x78)==0)Entity.AdvanceAnimationUpdates(1);
-            Entity.PreventPlayerPassing(frame.Player);Entity.UpdateDrawPriority(frame.Player.Position,withTerrainEffects:true);
+            Entity.PreventPlayerPassing(frame.Player);Entity.UpdateDrawPriority(frame.Player,withTerrainEffects:true);
             return true;
         }
         if (_source.Id is 0x30 or 0x32 or 0xb1)
@@ -405,7 +405,7 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
         void Advance() => WriteByte(0x45,state+1);
         void MoveBoy() => Move(ReadByte(0x50),ReadByte(0x49));
         void Run(bool animate)
-        { if(animate)Entity.AdvanceAnimationUpdates(1); Script?.AdvanceObjectUpdate(player); Entity.UpdateDrawPriority(player.Position,withTerrainEffects:true); }
+        { if(animate)Entity.AdvanceAnimationUpdates(1); Script?.AdvanceObjectUpdate(player); Entity.UpdateDrawPriority(player,withTerrainEffects:true); }
         switch(state)
         {
             case 0: case 7: case 9: case 11:

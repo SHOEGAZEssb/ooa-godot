@@ -137,13 +137,14 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
     public IEnumerable<bool> PrepareResources() => [];
     public IEnumerable<IRoomEntity> CreateRoomLoadEntities(int group,OracleRoomData room,EnemyPlacementContext placement)=>
         _common.CreateMinecartShutterControllers(room,placement);
-    public IEnumerable<IRoomEntity> CreateStaticRoomEntities(int group, OracleRoomData room)
+    public IEnumerable<IRoomEntity> CreatePrePlacementEntities(int group, OracleRoomData room)
     {
-        foreach (var actor in _common.CreateStaticRoomEntities(room)) yield return actor;
         if (session.Save.HasGlobalFlag(SeasonsGlobalFlag.DatingRosa) &&
             RosaDate.RestoreFollower(session, TalkNpcs, room) is { } follower)
             yield return follower;
     }
+    public IEnumerable<IRoomEntity> CreateStaticRoomEntities(int group, OracleRoomData room) =>
+        _common.CreateStaticRoomEntities(room);
     public IRoomEntity CreateStaticObject(StaticObjectRecord source,OracleRoomData room)=>_common.CreateStaticObject(source,room);
     public void RefreshState(IEnumerable<IRoomEntity> entities)
     {

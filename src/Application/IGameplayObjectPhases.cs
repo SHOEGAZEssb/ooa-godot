@@ -20,6 +20,7 @@ internal interface IGameplayObjectPhases
     bool CanSampleRoomExit { get; }
     /// <summary>True only when scrolling already owned the update on entry.</summary>
     bool ScrollOwnedUpdate { get; }
+    bool NativeFollowingLinkUpdateAllowed => true;
     bool TileGraphicsUpdateAllowed => true;
     void AfterObjectTail(double delta);
 }

@@ -391,6 +391,16 @@ public sealed partial class RoomEntityManager : IDisposable
 	internal Func<int> PlayingInstrumentSource { get; set; } =
 		static () => 0;
 
+	internal void UpdateNativeFollowingLinkObject(Player player)
+	{
+		// Native checkUpdateFollowingLinkObject uses the published physical owner,
+		// not the active room list (which excludes retained outgoing actors).
+		int page = _runtimeState.ReadField("wFollowingLinkObject");
+		if (page is < 0xd0 or > 0xdf || _runtimeState.ReadField("wFollowingLinkObjectType") != 0x40) return;
+		if (InteractionSlots.Resolve(page & 15) is INativeLinkFollower follower)
+			follower.UpdateFollowingLink(player);
+	}
+
 	internal void SynchronizeCompanionRiderAfterObjects(Player player)
 	{
 		// updateAllObjects calls func_410d again after interactions. Barriers
@@ -1430,7 +1440,7 @@ public sealed partial class RoomEntityManager : IDisposable
 				if (cart.Riding) cart.UpdatePlayerForcedMovement(player);
 			foreach (RaftRoomEntity raft in _activeEntities.OfType<RaftRoomEntity>())
 				if (raft.LinkRiding) raft.UpdatePlayerForcedMovement(player);
-			if (!CameraUpdatesDisabledSource()) UpdateScreenShake();
+			AdvanceNativeCameraScreenShake();
 			_specialObjectsUpdatedBeforePlayer.Clear();
 			_specialObjectPassVisited = _nativeEntityWalkActive = false;
 			anyButtonJustPressed = false;
@@ -2423,6 +2433,8 @@ public sealed partial class RoomEntityManager : IDisposable
 			AddEntity(entity);
 		InitializeRememberedCompanion(group, room);
 		InitializeMaple(group, room);
+		foreach (var entity in _factory.CreatePrePlacementEntities(group, room))
+			AddEntity(entity);
 		_bossShutterSignal.Clear();
 		_smogLinkAndMenuLocked = false;
 		// loadTilesetAndRoomLayout runs the common tile substitutions before
@@ -2594,6 +2606,14 @@ public sealed partial class RoomEntityManager : IDisposable
 		_horizontalScreenShakeCounter = x;
 		_screenShakeMagnitude = magnitude;
 		if (y == 0 && x == 0) ScreenShakeChanged?.Invoke(Vector2.Zero);
+	}
+
+	internal void AdvanceNativeCameraScreenShake()
+	{
+		// bank0.updateCamera returns before bank1.updateScreenShake unless
+		// scroll mode bit 0 or 2 is active. Special-object-only passes omit it.
+		if (!CameraUpdatesDisabledSource() && (_runtimeState.ReadField("wScrollMode") & 5) != 0)
+			UpdateScreenShake();
 	}
 
 	internal void UpdateScreenShake()

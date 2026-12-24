@@ -64,6 +64,6 @@ internal sealed class RunningBipinRoomEntity
         // so Bipin pushes Link to the nearest collision edge when his own
         // movement creates the overlap.
         Entity.PreventPlayerPassing(frame.Player);
-        Entity.UpdateDrawPriority(frame.Player.Position, withTerrainEffects: true);
+        Entity.UpdateDrawPriority(frame.Player, withTerrainEffects: true);
     }
 }

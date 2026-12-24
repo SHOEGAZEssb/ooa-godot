@@ -1,0 +1,53 @@
+namespace Oracles;
+
+public sealed partial class ValidationRoot
+{
+    private void ValidateSharedWarpCameraAdmissionRom()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, (root, _) =>
+            {
+                bool ages = game == OracleGame.Ages;
+                var session = root._gameplaySession!;
+                var world = session.Entities;
+                var memory = session.Rooms.RuntimeState;
+                var player = root._scene.Player;
+                var oldCameraGate = world.CameraUpdatesDisabledSource;
+                world.CameraUpdatesDisabledSource = static () => false;
+                try
+                {
+                    var native = new LinkCollisionRom(bankedStack: true, game: game);
+                    native[ages ? 0xcc2d : 0xcc49] = 0;
+                    foreach (byte mode in new byte[] { 0, 1, 2, 4, 8, 0x81 })
+                    {
+                        memory.SetField("wScrollMode", mode); native[0xcd00] = mode;
+                        world.SetScreenShake(3, 5, 1);
+                        native[0xcd18] = 3; native[0xcd19] = 5;
+                        native[ages ? 0xcc94 : 0xccae] = 1;
+                        var seed = world.Random.CaptureState();
+                        native[0xff94] = seed.Rng1; native[0xff95] = seed.Rng2;
+                        native.Call(ages ? 0x12ae : 0x126c, bank: 1);
+                        world.AdvanceNativeCameraScreenShake();
+                        var actual = world.Random.CaptureState();
+                        FailIf(actual.Rng1 != native[0xff94] || actual.Rng2 != native[0xff95] ||
+                            world.ScreenShakeCounter != native[0xcd18] || world.HorizontalScreenShakeCounter != native[0xcd19],
+                            $"{game}: native camera admission mask {mode:x2} differs from engine RNG/counters.");
+                    }
+                    const byte transition = 8;
+                    native[0xcd00] = 1;
+                    native[ages ? 0xcc49 : 0xcc65] = transition;
+                    native.Call(ages ? 0x6163 : 0x5ffe, bank: 1);
+                    memory.SetField("wScrollMode", 1);
+                    player.RequestNativeWarp(transition);
+                    FailIf(memory.ReadField("wScrollMode") != native[0xcd00] ||
+                        memory.ReadField("wDisabledObjects") != native[ages ? 0xcc8a : 0xcca4] ||
+                        memory.ReadField("wLinkForceState") != native[ages ? 0xcc4f : 0xcc6a] ||
+                        memory.ReadField("wWarpTransition") != native[ages ? 0xcc49 : 0xcc65],
+                        $"{game}: source warp request must publish scroll, category mask and force state together.");
+                    memory.SetField("wLinkForceState", 0); memory.SetField("wDisabledObjects", 0);
+                    memory.SetField("wScrollMode", 1);
+                }
+                finally { world.CameraUpdatesDisabledSource = oldCameraGate; world.ClearScreenShakeCounters(); }
+            });
+    }
+}

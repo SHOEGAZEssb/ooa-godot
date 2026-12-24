@@ -1,5 +1,11 @@
 namespace Oracles;
 
+// A physical native follower receives Link's final pose from the shared object tail.
+internal interface INativeLinkFollower
+{
+    void UpdateFollowingLink(Player player);
+}
+
 // bank1.s checkUpdateFollowingLinkObject. A turn in place consumes a path entry,
 // but idle updates do not. The follower takes the entry Link just overwrote.
 internal sealed class LinkWalkPath

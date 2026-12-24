@@ -7,6 +7,6 @@ internal sealed class FamilyNpcRoomEntity(NpcCharacter npc) : FamilyActorRoomEnt
         Script?.Advance(frame.Player);
         Entity.AdvanceAnimationUpdates(1);
         Entity.PreventPlayerPassing(frame.Player);
-        Entity.UpdateDrawPriority(frame.Player.Position, withTerrainEffects: true);
+        Entity.UpdateDrawPriority(frame.Player, withTerrainEffects: true);
     }
 }

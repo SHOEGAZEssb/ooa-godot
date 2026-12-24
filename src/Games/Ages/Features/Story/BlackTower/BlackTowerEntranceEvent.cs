@@ -54,7 +54,7 @@ internal sealed class BlackTowerEntranceEvent :
             _record.Group, _record.Room, _record.GuardId, _record.GuardSubId,
             "INTERAC_HARDHAT_WORKER");
         _guardPrecisePosition = _guard.Position;
-        _guard.UpdateDrawPriority(_context.Player.Position); // hardhatWorker.s state 0 falls through interactionAnimateAsNpc
+        _guard.UpdateDrawPriority(_context.Player); // hardhatWorker.s state 0 falls through interactionAnimateAsNpc
 
         OracleSaveData save = _context.Rooms.SaveData;
         if (save.HasRoomFlag(_record.Group, _record.Room, (byte)_record.CompleteFlag))

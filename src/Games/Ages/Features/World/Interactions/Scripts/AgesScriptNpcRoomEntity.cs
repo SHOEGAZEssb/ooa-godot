@@ -50,7 +50,7 @@ internal sealed class AgesScriptNpcRoomEntity : NpcRoomEntity
         else if (Entity.Record.Id is 0x36 or 0x37)
         {
             Entity.PreventPlayerPassing(frame.Player);
-            Entity.UpdateDrawPriority(frame.Player.Position, withTerrainEffects: true);
+            Entity.UpdateDrawPriority(frame.Player, withTerrainEffects: true);
         }
         else Entity.PushPlayerAwayAndUpdateDrawPriority(frame.Player);
     }

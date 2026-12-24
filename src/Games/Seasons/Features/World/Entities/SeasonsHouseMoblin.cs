@@ -182,7 +182,7 @@ internal sealed class SeasonsHouseMoblin : NativeNpcRoomEntity
         Script!.AdvanceObjectUpdate(player);
         if (Finished) return;
         Npc.ClearFixedDrawPriority();
-        Npc.UpdateDrawPriority(player.Position, withTerrainEffects: true);
+        Npc.UpdateDrawPriority(player, withTerrainEffects: true);
         if (ReadByte(FreezePose) != 0) return;
         Npc.AdvanceAnimationUpdates(2);
         PlayFootstep();

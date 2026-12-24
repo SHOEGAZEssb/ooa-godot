@@ -158,7 +158,7 @@ internal sealed partial class NayruRescueActorRoomEntity : CutsceneCommandHost, 
         if(Id==0x37)
         {
             _actor.AdvanceAnimationUpdates(1);_actor.PreventPlayerPassing(_context.Player);
-            _actor.UpdateDrawPriority(_context.Player.Position,0,withTerrainEffects:true);
+            _actor.UpdateDrawPriority(_context.Player,0,withTerrainEffects:true);
         }
     }
     private int RandomDelay() => ((_context.Entities.Random.Next().Value&3)<<2)+16;

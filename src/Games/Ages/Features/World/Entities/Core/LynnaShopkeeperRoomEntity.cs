@@ -38,7 +38,7 @@ internal sealed class LynnaShopkeeperRoomEntity
         ICollection<RoomEntitySpawn> spawns)
     {
         Entity.PreventPlayerPassing(frame.Player);
-        Entity.UpdateDrawPriority(frame.Player.Position);
+        Entity.UpdateDrawPriority(frame.Player);
     }
 
     public bool BlocksLink(Vector2 linkCenter) => Entity.BlocksLinkCenter(linkCenter);

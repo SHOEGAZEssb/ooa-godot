@@ -35,7 +35,7 @@ internal sealed class BlackTowerPickaxeWorkerRoomEntity : BlackTowerNpcRoomEntit
             return;
         Entity.AdvanceAnimationUpdates(1);
         Entity.PreventPlayerPassing(frame.Player);
-        Entity.UpdateDrawPriority(frame.Player.Position);
+        Entity.UpdateDrawPriority(frame.Player);
 
         int parameter = Entity.CurrentAnimationParameter;
         if (parameter == 0)

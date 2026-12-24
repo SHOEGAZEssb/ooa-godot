@@ -61,6 +61,17 @@ public sealed partial class ValidationRoot
                 var expected = new Vector2(native.Word(0xd00c), native.Word(0xd00a)) / 256;
                 FailIf(expected.X == start.X || expected.Y == nativeMoved.Y || player.PrecisePosition != expected,
                     $"{game}: original post-object NPC clamp {expected} differs from {player.PrecisePosition} or lost the fractional movement.");
+
+                // The native priority helper reads Link's logical high Y,
+                // not the screen-offset position during an active scroll.
+                player.SetScrollingTransitionPosition(new(96, 24), new(0, -32));
+                npc.Position = new(104, 40);
+                native[0xd00b] = 24; native[npcPage + 0x0b] = 40;
+                native[game == OracleGame.Ages ? 0xcc2c : 0xcc48] = 0xd0;
+                native.Call(game == OracleGame.Ages ? 0x22e0 : 0x229b, bank: 0, objectPage: 0xd2, objectOffset: 0x40);
+                npc.UpdateDrawPriority(player, withTerrainEffects: true);
+                FailIf(npc.NativeDrawFlags != native[npcPage + 0x1a],
+                    $"{game}: draw priority must use logical Y during screen scrolling, not presentation Y.");
             });
     }
 }

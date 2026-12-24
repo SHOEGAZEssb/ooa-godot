@@ -18,6 +18,6 @@ internal sealed partial class ShootingGalleryCharacter : NpcCharacter
     {
         AdvanceAnimationUpdates(1);
         PreventPlayerPassing(player);
-        UpdateDrawPriority(player.Position);
+        UpdateDrawPriority(player);
     }
 }

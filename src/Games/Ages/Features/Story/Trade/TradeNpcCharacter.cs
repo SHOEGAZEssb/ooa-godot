@@ -15,6 +15,6 @@ internal sealed partial class TradeNpcCharacter : NpcCharacter
     {
         AdvanceAnimationUpdates(1);
         PreventPlayerPassing(player);
-        UpdateDrawPriority(player.Position);
+        UpdateDrawPriority(player);
     }
 }

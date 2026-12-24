@@ -129,8 +129,8 @@ internal sealed class DialogueRom
     internal (int Index, Godot.Vector2 Position) UpdateLinkFollower(Player link, Godot.Vector2I scrollDirection = default)
     {
         this[0xd008] = (byte)CarriedObjectMotion.DirectionIndex(link.FacingVector);
-        this[0xd00b] = (byte)link.Position.Y;
-        this[0xd00d] = (byte)link.Position.X;
+        this[0xd00b] = unchecked((byte)Mathf.FloorToInt(link.PrecisePosition.Y));
+        this[0xd00d] = unchecked((byte)Mathf.FloorToInt(link.PrecisePosition.X));
         if (scrollDirection == Godot.Vector2I.Zero)
             _rom.Call(_ages ? 0x494d : 0x48da, 1); // checkUpdateFollowingLinkObject
         else

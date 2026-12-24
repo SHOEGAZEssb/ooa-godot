@@ -132,6 +132,8 @@ internal sealed class GameplayObjectDispatcher(
             _nativeItemPostPending = false;
             entities.UpdateNativeItemsPost(player);
         }
+        if (phases.NativeFollowingLinkUpdateAllowed)
+            entities.UpdateNativeFollowingLinkObject(player);
         if (phases.TileGraphicsUpdateAllowed)
             rooms.UpdateChangedTileGraphics(rooms.RuntimeState.ReadField("wScrollMode"));
         phases.AfterObjectTail(delta);
