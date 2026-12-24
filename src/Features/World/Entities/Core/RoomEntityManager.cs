@@ -440,7 +440,7 @@ public sealed partial class RoomEntityManager : IDisposable
 		// menu/death/Link collision gates remain in the contact dispatch.
 		if (!_screenTransitionActive && !TextActiveSource() && !LegacyRoomEntityFreezeActive())
 		{
-			ResolvePlayerProjectileCollisions(companionsOnly: true);
+			ResolvePlayerProjectileCollisions(player, companionsOnly: true);
 			// companionCreateWeaponItem reserves $d6, ahead of the dynamic items.
 			var mouth = _activeEntities.OfType<DimitriMouthRoomEntity>().FirstOrDefault(item => item.CollisionEnabled);
 			foreach (var source in _activeEntities.OfType<IReservedBraceletCollisionRoomEntity>().ToArray())
@@ -466,7 +466,7 @@ public sealed partial class RoomEntityManager : IDisposable
 				if (entity is ISwitchHookHittableRoomEntity target && SwitchHook?.Item is { CollisionEnabled: true } hook &&
 					target.ApplySwitchHookHit(hook, SwitchHook.Player.Position)) continue;
 				if (mouth != null && entity is IDimitriMouthTarget mouthTarget && mouth.TryCollide(mouthTarget, _pendingSpawns)) continue;
-				if (entity is IMinecartCollisionRoomEntity or IPostObjectItemCollisionRoomEntity or ISeedCollisionTarget or ISomariaBlockCollisionRoomEntity or IBoomerangCollisionRoomEntity or IBombCollisionRoomEntity or IThrownObjectCollisionRoomEntity && ResolveNativeItemCollision(entity)) continue;
+				if (entity is IMinecartCollisionRoomEntity or IPostObjectItemCollisionRoomEntity or ISeedCollisionTarget or ISomariaBlockCollisionRoomEntity or IBoomerangCollisionRoomEntity or IBombCollisionRoomEntity or IThrownObjectCollisionRoomEntity && ResolveNativeItemCollision(entity, player)) continue;
 				if (_postObjectLinkContacts.Contains(entity) &&
 					!_linkCollisionsAndMenuDisabled && entity is ILinkContactEntity contact)
 				{
@@ -485,7 +485,7 @@ public sealed partial class RoomEntityManager : IDisposable
 		_postObjectMeleeHitFactory = null;
 		ProcessSpawns();
 	}
-	private bool ResolveNativeItemCollision(IRoomEntity entity)
+	private bool ResolveNativeItemCollision(IRoomEntity entity, Player player)
 	{
 		// reused native slots precede older scene nodes in higher slots.
 		// Existing non-item projectile adapters retain their relative order.
@@ -522,7 +522,7 @@ public sealed partial class RoomEntityManager : IDisposable
 					item is RickyPunchAttackRoomEntity or RickyTornadoRoomEntity or MooshStompAttackRoomEntity &&
 					ObjectCollisionZOverlaps(entity is IObjectCollisionHeightRoomEntity companionHeight ? companionHeight.CollisionZ : 0, 0, 7) &&
 					nativeItem.ApplyItemCollision(RoomEntityItemCollision.SwordBeam, companionAttack.CollisionBounds,
-						companionAttack.CollisionBounds.GetCenter(), companionAttack.Damage, _pendingSpawns))
+						ProjectileKnockbackOrigin(companionAttack, player), companionAttack.Damage, _pendingSpawns))
 				{ companionAttack.OnEnemyCollision(_pendingSpawns); return true; }
 				if (item is SwordBeamRoomEntity { CollisionEnabled: true } beam &&
 					nativeItem.ApplyItemCollision(RoomEntityItemCollision.SwordBeam, beam.CollisionBounds,
@@ -1192,7 +1192,7 @@ public sealed partial class RoomEntityManager : IDisposable
 			}
 			if (!textActive && !roomEntityFreezeActive)
 			{
-				ResolvePlayerProjectileCollisions();
+				ResolvePlayerProjectileCollisions(player);
 				ResolveBossBombCatches();
 				ResolveBombExplosionCollisions();
 			}
@@ -1864,7 +1864,13 @@ public sealed partial class RoomEntityManager : IDisposable
 		return result;
 	}
 
-	private void ResolvePlayerProjectileCollisions(bool companionsOnly = false)
+	// collisionEffects.s:@handleCollision reads w1Link for WEAPON_ITEM_INDEX
+	// ($d6), not the reserved item's collision centre or active rider D1.
+	private static Vector2 ProjectileKnockbackOrigin(IPlayerProjectileRoomEntity projectile, Player player) =>
+		projectile is RickyPunchAttackRoomEntity or MooshStompAttackRoomEntity
+			? player.Position : projectile.CollisionBounds.GetCenter();
+
+	private void ResolvePlayerProjectileCollisions(Player player, bool companionsOnly = false)
 	{
 		using var items = new RoomEntitySnapshot(_activeEntities);
 		foreach (IRoomEntity entity in items.Entities)
@@ -1890,12 +1896,12 @@ public sealed partial class RoomEntityManager : IDisposable
 						? itemHittable.ApplyItemCollision(
 							RoomEntityItemCollision.SwordBeam,
 							projectile.CollisionBounds,
-							projectile.CollisionBounds.GetCenter(),
+							ProjectileKnockbackOrigin(projectile, player),
 							projectile.Damage,
 							_pendingSpawns)
 						: ((ISwordHittableRoomEntity)target).ApplySwordHit(
 							projectile.CollisionBounds,
-							projectile.CollisionBounds.GetCenter(),
+							ProjectileKnockbackOrigin(projectile, player),
 							projectile.Damage,
 							EnemyKnockbackStrength.Normal,
 							_pendingSpawns);

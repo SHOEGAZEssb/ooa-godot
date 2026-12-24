@@ -1604,6 +1604,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSharedMountedPackArrivalRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedMountedLinkPoseRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedRickyHopPunchRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedCompanionWeaponRecoilRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedCompanionForcedDismountRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedLinkSlotRetirementRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedRoomPackGraphics, usesAgesFixture: false);
