@@ -137,7 +137,7 @@ public partial class Player
 				new Rect2(NormalSpriteOrigin, new Vector2(16, 16)),
 				new Rect2(_deathAnimationFrame * 16, 0, 16, 16));
 		}
-		else if (_roomWarpFallActive && _trampolinePhase is TrampolinePhase.Launch or TrampolinePhase.Ceiling or TrampolinePhase.Arrival or TrampolinePhase.Rebound)
+		else if (_roomWarpFallActive && (_nativeRoomWarpFallAnimation || _trampolinePhase is TrampolinePhase.Launch or TrampolinePhase.Ceiling or TrampolinePhase.Arrival or TrampolinePhase.Rebound))
 		{
 			var frame = NativeLinkBodyFrame;
 			DrawTexture(frame.Texture, frame.Offset);

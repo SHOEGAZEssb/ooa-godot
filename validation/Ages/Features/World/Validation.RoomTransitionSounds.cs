@@ -79,6 +79,7 @@ public sealed partial class ValidationRoot
         LoadValidationRoom(4, 0x34);
         _sound.ClearPlayRequestAudit();
         _transitions.ApplyDungeonHoleWarp(_player, 0x44);
+        FailIf(!_transitions.BeginRequestedNativeWarp(_player), "Dungeon hole must publish the native post-object warp request.");
         _transitions.UpdateWarp(180.0 / 60.0);
         FailIf(_sound.PlayRequestsFor(SoundId.SndEnterCave) != 0 ||
             _sound.PlayRequestsFor(SoundId.SndSplash) != 1,

@@ -1272,8 +1272,9 @@ public class RoomTransitionController : IDisposable
 		DungeonCell destination = _rooms.DungeonMaps.DungeonHoleDestination(
 			dungeon,
 			_rooms.CurrentRoom.Id);
-		BeginWarp(
-			player,
+		// bank1.initiateFallDownHoleWarp writes the warp bytes and transition
+		// request only. The foreground consumes them after Link's object pass.
+		RequestNativeFadeOutWarp(
 			new Warp(
 				_rooms.ActiveGroup,
 				_rooms.CurrentRoom.Id,
@@ -1284,9 +1285,8 @@ public class RoomTransitionController : IDisposable
 				DestinationRoom: destination.Room,
 				DestinationPosition: packedPosition,
 				DestinationParameter: 0,
-				DestinationTransition: WarpDestinationTransition.Fall,
-				DirectFadeOut: true),
-			delayedFadeOut: false);
+				DestinationTransition: WarpDestinationTransition.Fall),
+			linkHandlerRequest: true);
 	}
 
 	private protected void BeginWarp(
@@ -1811,7 +1811,7 @@ public class RoomTransitionController : IDisposable
 		// warpTransition5_00 subtracts $04 from Link's Y.
 		int screenY = Mathf.FloorToInt(WorldToGameplayScreen(_player.PrecisePosition).Y);
 		_player.SetScriptedPosition(_player.PrecisePosition + new Vector2(0, -4));
-		_player.BeginRoomWarpFall(Player.RoomWarpFallInitialZ(screenY));
+		_player.BeginRoomWarpFall(Player.RoomWarpFallInitialZ(screenY), nativeWarpArrival: true);
 		return false;
 	}
 

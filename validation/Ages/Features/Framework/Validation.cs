@@ -733,6 +733,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateOracleVerticalMotionRom, requiresRom: true);
         RunIsolatedValidation(ValidateSharedNpcVerticalMotionRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedWarpCameraAdmissionRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedDungeonHoleArrivalRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedThrownTileBoundaryRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedStatueGraphicsRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedRestrictedObjectPassRom, requiresRom: true, usesAgesFixture: false);

@@ -376,6 +376,7 @@ public partial class Player : Node2D
 	private int _roomWarpFallSpeedZ;
 	private int _roomWarpFallCollapsedCounter;
 	private bool _roomWarpFallActive;
+	private bool _nativeRoomWarpFallAnimation;
 	private bool _roomWarpFallCollapsed;
 	private CutsceneSpriteRenderer? _harpRenderer;
 	private ObjectSpriteFrame[]? _harpFrames;
@@ -1143,7 +1144,7 @@ public partial class Player : Node2D
 	/// <summary>
 	/// TRANSITION_DEST_FALL ($05) takes control above the field at speedZ=$0020 through landing and collapse.
 	/// </summary>
-	internal void BeginRoomWarpFall(int initialZ)
+	internal void BeginRoomWarpFall(int initialZ, bool nativeWarpArrival = false)
 	{
 		_newGameFallRenderer ??= new CutsceneSpriteRenderer(AssetRoot);
 		_newGameFallFrames ??= _linkItems.FallFrames;
@@ -1158,9 +1159,15 @@ public partial class Player : Node2D
 		_roomWarpFallSpeedZ = RoomWarpFallInitialSpeedZ;
 		_roomWarpFallCollapsedCounter = 0;
 		_roomWarpFallActive = true;
+		_nativeRoomWarpFallAnimation = nativeWarpArrival;
 		_roomWarpFallCollapsed = false;
 		_facing = Facing.Down;
 		_walking = false;
+		if (nativeWarpArrival)
+		{
+			NativeLinkSubstate = 1;
+			LinkNativeAnimationDatabase.For(AssetRoot).Set(_inventory.RuntimeState, 0x04);
+		}
 
 		Visible = true;
 		QueueRedraw();
@@ -1176,9 +1183,10 @@ public partial class Player : Node2D
 		if (_roomWarpFallCollapsed)
 		{
 			_roomWarpFallCollapsedCounter--;
+			if (_nativeRoomWarpFallAnimation) NativeLinkCounter = (byte)_roomWarpFallCollapsedCounter;
 			if (_roomWarpFallCollapsedCounter == 0)
 			{
-				EndRoomWarpFall();
+				FinishRoomWarpFall();
 				return true;
 			}
 			QueueRedraw();
@@ -1186,7 +1194,8 @@ public partial class Player : Node2D
 		}
 
 		// warpTransition5_01 animates before objectUpdateSpeedZ_paramC.
-		AdvanceRoomWarpFallAnimation();
+		if (_nativeRoomWarpFallAnimation) AdvanceNativeLinkAnimation();
+		else AdvanceRoomWarpFallAnimation();
 		if (OracleObjectMath.UpdateSpeedZ(
 				ref _roomWarpFallZFixed,
 				ref _roomWarpFallSpeedZ,
@@ -1200,13 +1209,19 @@ public partial class Player : Node2D
 					return BeginTrampolineRebound();
 				if (terrain.NativeHazardFlags != 0)
 				{
-					EndRoomWarpFall();
+					FinishRoomWarpFall();
 					return true;
 				}
 			}
 			// clean-US Ages omits the tile read, so A=$00 always misses.
 			_roomWarpFallCollapsed = true;
 			_roomWarpFallCollapsedCounter = RoomWarpFallCollapsedFrames;
+			if (_nativeRoomWarpFallAnimation)
+			{
+				NativeLinkSubstate = 2;
+				NativeLinkCounter = RoomWarpFallCollapsedFrames;
+				LinkNativeAnimationDatabase.For(AssetRoot).Set(_inventory.RuntimeState, 0x02);
+			}
 			_world.PlaySound(SoundId.SndSplash);
 		}
 
@@ -1227,6 +1242,16 @@ public partial class Player : Node2D
 		}
 	}
 
+	private void FinishRoomWarpFall()
+	{
+		if (_nativeRoomWarpFallAnimation)
+		{
+			NativeLinkSubstate = 0;
+			ResetLinkWalkAnimation();
+		}
+		EndRoomWarpFall();
+	}
+
 	internal void EndRoomWarpFall()
 	{
 		_roomWarpFallFrame = 0;
@@ -1235,6 +1260,7 @@ public partial class Player : Node2D
 		_roomWarpFallSpeedZ = 0;
 		_roomWarpFallCollapsedCounter = 0;
 		_roomWarpFallActive = false;
+		_nativeRoomWarpFallAnimation = false;
 		_trampolinePhase = TrampolinePhase.None;
 		_roomWarpFallCollapsed = false;
 		QueueRedraw();
