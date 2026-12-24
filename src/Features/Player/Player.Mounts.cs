@@ -60,6 +60,9 @@ public partial class Player
 		_topDownJumpSoundPending = true;
 		_inventory.RuntimeState.SetField("wLinkInAir", 0x81);
 		_minecartJumpAngle = angle;
+		// INTERAC $16 and the cart dismount write the physical Link angle/speed.
+		_topDownMovementAngle = angle;
+		_topDownMovementSpeedRaw = 0x14;
 		_minecartJumpControlled = true;
 		_minecartRideControlled = false;
 
@@ -73,7 +76,7 @@ public partial class Player
 	{
 		ClearNativeParentAnimationClaims();
 		_world.Pegasus?.Clear();
-		ClearTopDownAirState();
+		ClearTopDownAirState(preservePlanarMotion: true);
 		SetMinecartRidePosition(
 			cartPosition,
 			cartDirection,

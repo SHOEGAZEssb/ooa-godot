@@ -732,22 +732,85 @@ public sealed partial class ValidationRoot
                 int source = north ? 0x82 : 0x7c;
                 var direction = north ? Vector2I.Up : Vector2I.Down;
                 s.DebugTravel(group, source);
+                if (!north)
+                {
+                    // Stage equivalent outgoing pool pressure with its last
+                    // physical slot occupied. The native availability helper
+                    // otherwise reads beyond $df80 when the last free slot is
+                    // insufficient, a separate echo-RAM boundary case.
+                    var pressure = s.Entities.EnemySlots.OccupiedSlots().Last(slot => slot.Entity.Node is KeeseCharacter);
+                    s.Entities.EnemySlots.Release(pressure.Index);
+                    s.Entities.EnemySlots.Bind(pressure.Entity, EnemySlotPool.Capacity - 1);
+                }
                 s.Link.WarpTo(north ? new(200, 24) : new(56, 152));
                 s.Link.Face(direction);
                 var rom = SharedNativeEnemyReference(s.Rooms, s.Link, trap);
+                // Keep the original outgoing enemy allocations occupied as the
+                // native parser enters the incoming room. State-zero visits
+                // are restricted to incoming slots during this scroll.
+                rom.SetNativeByte(s.Memory.FieldAddress("wActiveRoom"), (byte)source);
+                rom.SetNativeByte(s.Memory.FieldAddress("wDungeonIndex"), group);
+                rom.GeneratePlacementBuffer();
+                rom.ParseObjectAddress(NativeObjectStreamDatabase.For(s.Rooms.AssetRoot).Root(group, source));
+                for (int slot = 0; slot < EnemySlotPool.Capacity; slot++)
+                {
+                    int at = 0xd080 + slot * 256;
+                    if (rom[at] != 0) rom[at + 4] = rom[at + 1] == 0x59 ? (byte)1 : (byte)8;
+                }
                 for (int tick = 0; tick < 32 && !s.Scrolling; tick++) app.Step(1, direction);
                 string route = $"D4 ${group}:{source:x2} to $4:80";
                 FailIf(!s.Scrolling || s.RoomId != target || !s.Entities.OutgoingEntities<Node2D>().Any(),
                     $"{route} failed to scroll with outgoing actors at {s.Link.Position}.");
 
+                // This fixture focuses on allocation under equal pool pressure,
+                // not source-room randomized placement. The north route has
+                // the same independently parsed four outgoing slots. For the
+                // southern route, retain the clone fixture's actual outgoing
+                // occupancy, with inert native source enemies (the restricted
+                // pass skips their nonzero states until retirement).
+                var outgoing = s.Entities.EnemySlots.ReservedSlots().Where(slot =>
+                    s.Entities.EnemySlots.At(slot) is not { } entity || s.Entities.IsOutgoingEntity(entity)).ToHashSet();
+                for (int slot = 0; slot < EnemySlotPool.Capacity; slot++)
+                {
+                    int at = 0xd080 + slot * 256;
+                    if (north) FailIf(outgoing.Contains(slot) != (rom[at] != 0), $"{route} outgoing slot ${at:x4} differs.");
+                    else if (!outgoing.Contains(slot))
+                        for (int offset = 0; offset < 64; offset++) rom[at + offset] = 0;
+                    else if (rom[at] == 0)
+                    {
+                        rom[at] = 1; rom[at + 1] = 0x59; rom[at + 4] = 1;
+                    }
+                }
                 rom.BeginScroll();
                 rom.CopyRoom(s.Room);
                 rom.SetNativeByte(s.Memory.FieldAddress("wActiveRoom"), target);
                 rom.SetNativeByte(s.Memory.FieldAddress("wDungeonIndex"), group);
                 rom[0xcd02] = rom[0xd008] = (byte)CarriedObjectMotion.DirectionIndex(direction);
                 rom.GeneratePlacementBuffer();
+                // parseObjectData resets the room count before parsing its
+                // stream; this isolated fixture calls the stream entrypoint.
+                rom.SetNativeByte(s.Memory.FieldAddress("wNumEnemies"), 0);
                 rom.ParseObjectAddress(NativeObjectStreamDatabase.For(s.Rooms.AssetRoot).Root(group, target));
+                string Layout() => string.Join(" ", Enumerable.Range(0, EnemySlotPool.Capacity).Select(slot =>
+                {
+                    int at = 0xd080 + slot * 256;
+                    var a = s.Entities.EnemySlots.At(slot);
+                    return $"{slot:x}:{rom[at]:x2}/{rom[at+1]:x2}:{rom[at+2]:x2}/" +
+                        $"{(s.Entities.EnemySlots.IsReserved(slot) ? 1 : 0)}:{a?.GetType().Name}:{(a?.Node as RollingSpikeCharacter)?.NativeSubId:x2}";
+                }));
+                for (int slot = 0; slot < EnemySlotPool.Capacity; slot++)
+                {
+                    int at = 0xd080 + slot * 256;
+                    var actor = s.Entities.EnemySlots.At(slot)?.Node as RollingSpikeCharacter;
+                    FailIf((rom[at] != 0 && rom[at + 1] == trap) != (actor != null), $"{route} initial slots differ: {Layout()}");
+                }
                 int last = s.Transitions.ScrollTotalFrames, update = 0;
+                int initialCount = s.Entities.RoomEnemyCount;
+                int initialNativeCount = rom.ReadNativeByte(s.Memory.FieldAddress("wNumEnemies"));
+                // The original northern admission compares the complete count.
+                // The southern fixture stages inert outgoing occupancy only,
+                // so verify the changes to each side's initial room count.
+                if (north) FailIf(initialCount != initialNativeCount, $"{route} initial count {initialCount}/{initialNativeCount}.");
                 var leaders = s.Entities.Entities<RollingSpikeCharacter>();
                 FailIf(leaders.Count != 2 || leaders.Any(a => a.Visible || !a.InitializationPending),
                     $"{route} must start with two hidden placements.");
@@ -762,14 +825,30 @@ public sealed partial class ValidationRoot
                     }
                     rom.AdvanceEnemies(s.FrameCounter);
                     var actors = s.Entities.Entities<RollingSpikeCharacter>();
+                    int nativeCount = rom.ReadNativeByte(s.Memory.FieldAddress("wNumEnemies"));
+                    FailIf(s.Entities.RoomEnemyCount - initialCount != nativeCount - initialNativeCount,
+                        $"{route} update {update}: room enemy count {initialCount}->{s.Entities.RoomEnemyCount}/{initialNativeCount}->{nativeCount}. {Layout()}");
+                    for (int slot = 0; slot < EnemySlotPool.Capacity; slot++)
+                    {
+                        int at = 0xd080 + slot * 256;
+                        var actor = s.Entities.EnemySlots.Resolve(slot)?.Node as RollingSpikeCharacter;
+                        bool nativeTrap = rom[at] != 0 && rom[at + 1] == trap;
+                        FailIf(nativeTrap != (actor != null) || actor != null &&
+                            (actor.NativeSubId != rom[at + 2] || actor.Health != rom[at + 0x29] ||
+                                actor.NativeState != rom[at + 4] || actor.Position != new Vector2(rom.Word(at + 12), rom.Word(at + 10)) / 256),
+                            $"{route} update {update}: ENEMY slot ${at:x4} native {rom[at]:x2}/{rom[at+1]:x2}:{rom[at+2]:x2} state {rom[at+4]:x2}, clone {actor?.NativeSubId:x2}. {Layout()}");
+                    }
                     var children = actors.Where(a => !a.Leader).OrderBy(a => a.Position.Y).ToArray();
                     var slots = Enumerable.Range(0, EnemySlotPool.Capacity).Select(i => 0xd080 + i * 256)
                         .Where(at => rom[at] != 0 && rom[at + 1] == trap && rom[at + 2] == segment)
                         .OrderBy(at => rom[at + 11]).ToArray();
                     string where = $"{route} update {update}";
-                    FailIf(s.Scrolling != (update < last) || actors.Count != 7 || children.Length != 5 ||
+                    int nativeActors = Enumerable.Range(0, EnemySlotPool.Capacity).Count(i =>
+                        rom[0xd080 + i * 256] != 0 && rom[0xd081 + i * 256] == trap);
+                    FailIf(s.Scrolling != (update < last) || actors.Count != nativeActors ||
+                        (update == last + 4 && (actors.Count != 7 || children.Length != 5)) ||
                         slots.Length != children.Length || actors.Any(a => a.Visible == a.Leader),
-                        $"{where} expected two hidden controllers and five visible spikes, got {actors.Count} actors, " +
+                        $"{where} expected {nativeActors} native actors (seven after the scroll), got {actors.Count} actors, " +
                         $"{children.Length}/{slots.Length} segments.");
                     for (int i = 0; i < slots.Length; i++)
                     {

@@ -43,6 +43,9 @@ public sealed partial class ValidationRoot
                     if(!compare)return;
                     native.UpdateLinkItems(s.Entities.FrameCounter,input==Vector2.Up?0x40:0,interactions:true);update++;
                     sawBoarding|=s.Link.MinecartJumpActive;
+                    if (s.Link.MinecartJumpActive || s.Link.MinecartRideActive)
+                        FailIf(s.Link.CaptureNativeItemChildPose().Angle != native[0xd009],
+                            $"Seasons cart/update{update}: item child angle {s.Link.CaptureNativeItemChildPose().Angle:x2}/{native[0xd009]:x2}.");
                     if (s.Link.MinecartJumpActive)
                     {
                         byte nativeAir = native.ReadNativeByte(s.Memory.FieldAddress("wLinkInAir"));

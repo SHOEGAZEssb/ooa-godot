@@ -77,6 +77,9 @@ public sealed partial class ValidationRoot
                         for (int i = 0; i < 4; i++) sourceLinkScratch[i] = rom[0xcec0 + i];
                     }); edge = 0; update++;
                     string context = $"Minecart 4:78 update={update} batch={batched} Bombchu={bombchu}";
+                    if (_player.MinecartJumpActive || _player.MinecartRideActive)
+                        FailIf(_player.CaptureNativeItemChildPose().Angle != rom[0xd009],
+                            $"{context}: item child angle {_player.CaptureNativeItemChildPose().Angle:x2}/{rom[0xd009]:x2}.");
                     int[] nativeInteractions = Enumerable.Range(2, 14).Where(page =>
                         rom[0xd040 + page * 256] != 0 && rom[0xd041 + page * 256] == 0x16).ToArray();
                     int[] portInteractions = _entities.EntityAdapters<MinecartInteractionRoomEntity>()
