@@ -2,10 +2,10 @@ namespace Oracles;
 
 // collisionEffect21 deals direct boss damage for a weapon or an airborne seed.
 internal abstract class DungeonBossRoomEntity<T>(T actor, EnemyCombatSourceDescriptor source,
-    RoomEntityManager world, Func<int> height, bool ownsCount)
+    RoomEntityManager world, Func<int> height, bool ownsCount, int? definitionSubId = null)
     : CombatEnemyRoomEntityAdapter<T>(actor, actor.SetTransitionDrawOffset,
         EnemyCombatDescriptor.WithContactDamage(source, actor,
-            EnemyDefinitionDatabase.For(source.AssetRoot).Get(source.Id, source.SubId).DamageQuarters,
+            EnemyDefinitionDatabase.For(source.AssetRoot).Get(source.Id, definitionSubId ?? source.SubId).DamageQuarters,
             actor.TakeSwordHit, actor.TakeBurnHit, actor.ApplySwordNoKnockback, world.OnSoundRequested,
             deathPuffAllowed: () => false, completedOutcome: () => ownsCount
                 ? RoomEnemyOutcome.BossTeardown(source.KillableEnemyIndex) : RoomEnemyOutcome.SilentDeletion(false),

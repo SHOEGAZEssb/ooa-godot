@@ -581,6 +581,10 @@ public sealed partial class ValidationRoot
                             var actor => throw new InvalidOperationException($"Unexpected slot {slot} occupant {actor.Name}.")
                         };
                         int expected = native[at] == 0 ? -1 : native[at + 2];
+                        var actual = TasObjectSlots.Capture(root._gameplaySession!, s.Link, true).Slots["enemy"][slot];
+                        FailIf(actual.occupied != (expected != -1) || expected != -1 && sub != 0 &&
+                            (!actual.fields.TryGetValue("subid", out object? reported) || Convert.ToInt32(reported) != expected),
+                            $"ENEMY ${id:x2} tick {tick} slot {slot}: live child identity must match the native allocation.");
                         FailIf(expected != sub || s.Entities.RoomEnemyCount != 1,
                             $"ENEMY ${id:x2} tick {tick} slot {slot} subid {sub}/{expected}, count {s.Entities.RoomEnemyCount}.");
                     }

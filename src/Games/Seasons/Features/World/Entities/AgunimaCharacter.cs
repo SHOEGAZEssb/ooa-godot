@@ -46,13 +46,13 @@ internal sealed partial class AgunimaCharacter : EnemyCharacter
         new(world, source, 4, () =>
         {
             var controller = new AgunimaCharacter(session, world, data, torches);
-            world.TryAllocateEnemy(_ => new AgunimaRoomEntity(controller, source, world));
+            world.TryAllocateEnemy(_ => new AgunimaRoomEntity(controller, source with { SubId = 1 }, world));
             for (int i = 0; i < 3; i++)
             {
                 var copy = new AgunimaCharacter(session, world, data, torches, controller);
                 controller._copies.Add(copy);
                 world.TryAllocateEnemy(_ => new AgunimaRoomEntity(copy,
-                    source with { ObjectFlags = EnemyCombatSourceDescriptor.Uncounted }, world));
+                    source with { SubId = 2, ObjectFlags = EnemyCombatSourceDescriptor.Uncounted }, world));
             }
         });
 
@@ -211,7 +211,7 @@ internal sealed partial class AgunimaCharacter : EnemyCharacter
 }
 
 internal sealed class AgunimaRoomEntity(AgunimaCharacter actor, EnemyCombatSourceDescriptor source, RoomEntityManager world)
-    : DungeonBossRoomEntity<AgunimaCharacter>(actor, source, world, () => actor.ZHigh, actor.Controller)
+    : DungeonBossRoomEntity<AgunimaCharacter>(actor, source, world, () => actor.ZHigh, actor.Controller, definitionSubId: 0)
 {
     public override int DimitriCollisionMode => Entity.Vulnerable ? EnemyCollisionMode.Agunima : EnemyCollisionMode.AgunimaCopy;
     public override void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns) => Entity.UpdateFrame(frame, spawns);

@@ -10,6 +10,8 @@ internal sealed class OracleMenuLifecycle : IDisposable
     private readonly FixedUpdateFadeController _fade;
     private readonly GameplayPauseController _pause;
     private readonly Action _roomGraphicsRestored;
+    private Func<bool> _beginRoomDarkening = static () => false;
+    private Func<bool> _advanceRoomDarkening = static () => false;
     private readonly FixedUpdateClock _updates = new();
     private IOracleMenuLifecycleClient? _owner;
     private PauseLease? _pauseLease;
@@ -51,6 +53,12 @@ internal sealed class OracleMenuLifecycle : IDisposable
         _fade = new FixedUpdateFadeController(fade);
         _pause = pause;
         _roomGraphicsRestored = roomGraphicsRestored;
+    }
+
+    internal void BindRoomDarkening(Func<bool> begin, Func<bool> advance)
+    {
+        _beginRoomDarkening = begin;
+        _advanceRoomDarkening = advance;
     }
 
     internal bool IsOwnedBy(IOracleMenuLifecycleClient client) =>
@@ -184,8 +192,23 @@ internal sealed class OracleMenuLifecycle : IDisposable
                     break;
 
                 case Phase.ClosingFadeIn:
-                    if (_fade.AdvanceOneUpdate())
-                        FinishClosing(client);
+                    if (!_fade.AdvanceOneUpdate()) break;
+                    // Native mode $07 hands a nonzero room darkness parameter
+                    // to mode $05. updateMenus still owns the pause until that
+                    // palette thread has stopped, not just until white clears.
+                    if (_beginRoomDarkening())
+                    {
+                        _fade.SetTransparent();
+                        CurrentPhase = Phase.ClosingRoomDarkening;
+                        _advanceRoomDarkening();
+                    }
+                    else FinishClosing(client);
+                    break;
+
+                case Phase.ClosingRoomDarkening:
+                    // Palette advances after the menu's admission check. The
+                    // update that clears its mode still belongs to the menu.
+                    if (!_advanceRoomDarkening()) FinishClosing(client);
                     break;
 
                 case Phase.Open:
@@ -253,5 +276,6 @@ internal enum Phase
     OpeningFadeIn,
     Open,
     ClosingFadeOut,
-    ClosingFadeIn
+    ClosingFadeIn,
+    ClosingRoomDarkening
 }

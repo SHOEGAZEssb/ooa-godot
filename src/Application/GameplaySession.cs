@@ -150,6 +150,7 @@ internal sealed class GameplaySession : IDisposable
             throw new ArgumentException("Gameplay requires one transition owner bound to its authoritative room and entities.");
         DebugRooms = new(this, _scene, collision);
         _transitions = transitions;
+        Menus.Lifecycle.BindRoomDarkening(transitions.BeginMenuRoomDarkening, transitions.AdvanceMenuRoomDarkening);
         _entities.WorldToScreen = transitions.WorldToGameplayScreen;
         _scene.Dialogue.SetGameplayCameraYProvider(() => -transitions.WorldToGameplayScreen(Vector2.Zero).Y);
         _entities.RoomWarpRequested += ApplyRequestedWarp;

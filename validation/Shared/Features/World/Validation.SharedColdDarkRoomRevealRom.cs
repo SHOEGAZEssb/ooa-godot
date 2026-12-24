@@ -2,6 +2,68 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void ValidateSharedDarkRoomMenuReturnRom()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, (root, batched) =>
+            {
+                bool ages = game == OracleGame.Ages;
+                if (ages) root.LoadDebugRoom(5, 0xa8);
+                else root._seasonsGameplay!.DebugTravel(4, 0x6a);
+                var session = root._gameplaySession!;
+                var rooms = session.Rooms;
+                var memory = rooms.RuntimeState;
+                var room = rooms.CurrentRoom;
+                var player = root._scene.Player;
+                var menus = session.Menus;
+                var transition = session.Transitions;
+                var app = new ApplicationValidationFixture(root);
+                session.Entities.Clear();
+                rooms.SaveData.SetGlobalFlag(GlobalFlag.IntroDone);
+                player.WarpTo(new(72, 72));
+                room.SetTemporaryBackgroundPaletteOffset(-16);
+                app.Step(1, Vector2.Zero, MenuRomActions(8), MenuRomActions(8), batched);
+                for (int visit = 0; visit < 40 && menus.Lifecycle.CurrentPhase != Phase.Open; visit++)
+                    app.Step(1, Vector2.Zero, batched: batched);
+                FailIf(menus.Lifecycle.CurrentPhase != Phase.Open, $"{game}: native dark-room menu must open.");
+                var native = new MenuRom(rooms.SaveData, room);
+                native[memory.FieldAddress("wDungeonIndex")] = (byte)rooms.CurrentDungeonIndex;
+                native.OpenImmediately(1);
+                int opened = memory.FieldAddress("wOpenedMenuType"), mode = memory.FieldAddress("wPaletteThread_mode");
+                native[memory.FieldAddress("wPaletteThread_parameter")] = 0xf0;
+                var position = player.PrecisePosition;
+                int dark = 0;
+                for (int visit = 0; visit < 60; visit++)
+                {
+                    int keys = visit == 0 ? 8 : 0;
+                    native.Update(keys, keys, visit);
+                    bool paused = native[opened] != 0;
+                    bool alreadyDarkening = native[mode] == 5;
+                    native.AdvancePalette();
+                    app.Step(1, Vector2.Zero, MenuRomActions(keys), MenuRomActions(keys), batched);
+                    FailIf(menus.Lifecycle.IsActive != paused || paused && player.PrecisePosition != position,
+                        $"{game}: dark menu close diverged at {visit}: clone {menus.Lifecycle.CurrentPhase}, ROM menu {native[opened]} palette {native[mode]}.");
+                    if (native[mode] == 5)
+                    {
+                        dark++;
+                        // Native transitions from mode 7 to 5 in the palette
+                        // thread after this menu visit. Compare every subsequent
+                        // palette step at the next menu admission boundary.
+                        if (alreadyDarkening)
+                            FailIf(transition.NativePaletteThreadMode != 5 || room.TemporaryBackgroundPaletteOffset != unchecked((sbyte)native[0xc2ff]),
+                                $"{game}: dark menu palette diverged at {visit}: clone {transition.NativePaletteThreadMode}/{room.TemporaryBackgroundPaletteOffset}, ROM {native[mode]}/{unchecked((sbyte)native[0xc2ff])}.");
+                    }
+                    if (!paused)
+                    {
+                        FailIf(dark != 17 || room.TemporaryBackgroundPaletteOffset != -16 || transition.NativePaletteFadeActive,
+                            $"{game}: room fade must complete through original 17 mode-five boundaries; observed {dark}.");
+                        return;
+                    }
+                }
+                throw new InvalidOperationException($"{game}: native dark menu failed to release gameplay.");
+            });
+    }
+
     private void ValidateSharedDarkRoomWarpFadeRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })

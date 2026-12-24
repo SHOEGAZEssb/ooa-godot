@@ -210,6 +210,26 @@ public class RoomTransitionController : IDisposable
 		_nativeRoomColorTarget = offset;
 		_nativeDarkeningRoom.SetTemporaryBackgroundPaletteOffset(0);
 	}
+	// paletteFadeHandler07 restores the current room's darkness after the
+	// menu's white reveal, using the same mode-five owner as room arrivals.
+	internal bool BeginMenuRoomDarkening()
+	{
+		var room = _rooms.CurrentRoom;
+		var handler = _entities.EntityAdapters<DarkRoomHandlerRoomEntity>().FirstOrDefault();
+		int offset = handler is not null ? unchecked((sbyte)handler.State.Parameter) :
+			ReferenceEquals(_nativeDarkeningRoom, room) ? _nativeRoomColorTarget : room.TemporaryBackgroundPaletteOffset ?? 0;
+		if (offset >= 0) return false;
+		BeginNativeRoomDarkening(offset);
+		return true;
+	}
+
+	internal bool AdvanceMenuRoomDarkening()
+	{
+		if (_nativeDarkeningRoom is null) return false;
+		AdvanceNativeRoomColorFade(_rooms.CurrentRoom);
+		return true;
+	}
+
 	internal void BeginNativeRoomBrightening()
 	{
 		_scrollRoomFade = false;
