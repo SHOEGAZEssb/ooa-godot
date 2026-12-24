@@ -6,9 +6,7 @@ namespace Oracles;
 /// </summary>
 internal sealed class NativeStateZeroInteractionRoomEntity(
     NpcCharacter npc, OracleRuntimeState memory, Player player, Func<bool> complete)
-    : NativeNpcRoomEntity(npc, memory, player,
-        _ => throw new InvalidOperationException("State-zero logic has no animation."),
-        _ => throw new InvalidOperationException("State-zero logic has no dialogue."))
+    : NativeLogicOnlyRoomEntity(npc, memory, player)
 {
     protected override bool InitializeNpc(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
     {
@@ -17,5 +15,4 @@ internal sealed class NativeStateZeroInteractionRoomEntity(
         return false;
     }
 
-    protected override void AdvanceNpc(RoomEntityFrame frame) { }
 }

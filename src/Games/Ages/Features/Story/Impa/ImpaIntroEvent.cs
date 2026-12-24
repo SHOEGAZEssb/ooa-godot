@@ -26,6 +26,7 @@ internal sealed class ImpaIntroEvent :
     private OracleRoomData? _followRoom;
     private ImpaIntroEventStage _stage;
     private HelpStage _helpStage;
+    private NativeLogicOnlyRoomEntity? _helpInteraction;
     private bool _helpLinkDisabled;
     private IEnumerator<bool>? _initialization;
     public bool ObjectUpdateSuspended => _initialization is not null;
@@ -149,6 +150,15 @@ internal sealed class ImpaIntroEvent :
     public bool MatchesStone(int group, OracleRoomData room) =>
         group == _stoneRecord.Actor.Group && room.Id == _stoneRecord.Actor.Room;
 
+    internal NativeLogicOnlyRoomEntity CreateHelpInteraction(OracleRoomData room, Vector2 position, int var03) =>
+        new(NpcCharacter.CreateLogicOnly(room.Group, room.Id, _helpRecord.InteractionId, _helpRecord.SubId,
+            position, room.AssetRoot, var03), _context.Entities.RuntimeState, _context.Player,
+            (entity, _) =>
+            {
+                if (_context.Rooms.SaveData.HasRoomFlag(_helpRecord.Group, _helpRecord.Room, (byte)_helpRecord.RoomFlag))
+                    entity.Delete();
+            });
+
     public void StartHelp()
     {
         _helpRunner.Clear();
@@ -160,6 +170,9 @@ internal sealed class ImpaIntroEvent :
         {
             return;
         }
+        _helpInteraction = _context.Entities.EntityAdapters<NativeLogicOnlyRoomEntity>().SingleOrDefault(entity =>
+            entity.Npc.Record.Id == _helpRecord.InteractionId && entity.Npc.Record.SubId == _helpRecord.SubId);
+        if (_helpInteraction is null) return; // the original controller cannot run without an allocated slot.
         _helpStage = HelpStage.WaitingAtEdge;
         _counter = 0;
     }
@@ -413,6 +426,7 @@ internal sealed class ImpaIntroEvent :
         _stoneSignal = 0;
         _stage = ImpaIntroEventStage.None;
         _helpStage = HelpStage.None;
+        _helpInteraction = null;
         _helpLinkDisabled = false;
         _stoneStage = StoneStage.None;
         _stonePushCounter = 0;
@@ -1021,11 +1035,12 @@ internal sealed class ImpaIntroEvent :
                 if (!upPressed || _context.Player.Position.Y >= _helpRecord.EdgeY)
                     return;
                 _helpStage = HelpStage.Script;
+                _helpInteraction!.WriteByte(0x45, 1);
                 _helpRunner.Start(_database.HelpCommands);
-                _helpRunner.AdvanceFrame();
+                AdvanceHelpScript();
                 break;
             case HelpStage.Script:
-                _helpRunner.AdvanceFrame();
+                AdvanceHelpScript();
                 break;
             case HelpStage.SimulatedInput:
                 _counter--;
@@ -1042,6 +1057,20 @@ internal sealed class ImpaIntroEvent :
                 }
                 break;
         }
+    }
+
+    private void AdvanceHelpScript()
+    {
+        _helpRunner.AdvanceFrame();
+        if (_helpInteraction is not { } interaction) return;
+        if (_helpStage == HelpStage.SimulatedInput)
+        {
+            // miscellaneous1.s: the controller deletes on installing simulated input,
+            // not after the input completes or after the next room is initialized.
+            _context.Entities.RetireEntity(interaction);
+            _helpInteraction = null;
+        }
+        else interaction.WriteByte(0x46, _helpRunner.Counter);
     }
 
     private void UpdateFakeOctoroks()

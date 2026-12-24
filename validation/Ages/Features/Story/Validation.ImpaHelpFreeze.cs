@@ -13,24 +13,31 @@ public sealed partial class ValidationRoot
             for (int attempt = 0; attempt < 2; attempt++)
             {
                 LoadValidationRoom(0, 0x7a);
+                var help = _entities.EntityAdapters<NativeLogicOnlyRoomEntity>().Single(entity =>
+                    entity.Npc.Record.Id == 0x6b && entity.Npc.Record.SubId == 0);
+                FailIf(_entities.InteractionSlots.RequireIndex(help) != 2 || help.ReadByte(0x40) != 1 ||
+                    help.ReadByte(0x41) != 0x6b || help.ReadByte(0x42) != 0 || help.ReadByte(0x44) != 0,
+                    "Placed $6b:$00 must own D240 in state zero before its first native visit.");
                 // approach through this clear north-facing corridor; reach the
                 // trigger by movement, preserving Link's ordinary state01.
                 _player.WarpTo(new Vector2(0x48, 8));
                 _runtimeState.SetWramByte(AgesWramAddress.wActiveTilePos, 0x04);
                 _runtimeState.SetWramByte(AgesWramAddress.wActiveTileIndex, _currentRoom.GetMetatile(new(72, 13)));
                 StepGameplayUpdates(1, Vector2.Zero, batched: batched);
-                FailIf(_player.Position != new Vector2(0x48, 8) || _dialogue.IsOpen,
-                    "Idle Link advanced into the help trigger.");
+                FailIf(_player.Position != new Vector2(0x48, 8) || _dialogue.IsOpen ||
+                    help.ReadByte(0x44) != 1 || help.ReadByte(0x45) != 0,
+                    "Idle Link advanced into the help trigger or the controller did not reach native state 1.");
                 StepGameplayUpdates(1, Vector2.Up, ["move_up"], batched: batched);
                 FailIf(_dialogue.IsOpen || impa.DisablesLink,
                     "INTERAC $6b:$00 triggered at Y=$07 instead of below it.");
                 StepGameplayUpdates(1, Vector2.Up, ["move_up"], batched: batched);
                 FailIf(!_dialogue.IsOpen || !impa.DisablesLink || !impa.MenusDisabled ||
-                    _player.CutsceneControlled || !_player.NativeNormalStateForInteraction,
+                    _player.CutsceneControlled || !_player.NativeNormalStateForInteraction ||
+                    help.ReadByte(0x45) != 1 || help.ReadByte(0x46) != 30,
                     $"Impa help: attempt={attempt}, Y={_player.Position.Y}, text={_dialogue.IsOpen}, disabled={impa.DisablesLink}, menu={impa.MenusDisabled}, control={_player.CutsceneControlled}, waiting={impa.HelpWaitingAtEdge}.");
                 StepGameplayUpdates(2, Vector2.Right, ["inventory"], ["inventory"], batched: batched);
                 FailIf(_player.Position != new Vector2(0x48, 6) || _player.FacingVector != Vector2I.Up ||
-                    _inventoryMenu.IsActive || impa.Counter != 30,
+                    _inventoryMenu.IsActive || impa.Counter != 30 || help.ReadByte(0x46) != 30,
                     "Help text allowed Link/menu input or advanced its post-text counter.");
                 _dialogue.Close();
                 if (attempt == 0)
@@ -41,11 +48,11 @@ public sealed partial class ValidationRoot
                     continue;
                 }
                 StepGameplayUpdates(29, Vector2.Right, batched: batched);
-                FailIf(impa.Counter != 1 || !impa.DisablesLink || _player.Position != new Vector2(0x48, 6),
+                FailIf(impa.Counter != 1 || help.ReadByte(0x46) != 1 || !impa.DisablesLink || _player.Position != new Vector2(0x48, 6),
                     "Help freeze did not survive the 29th post-text update.");
                 StepGameplayUpdates(1, Vector2.Right, batched: batched);
                 FailIf(impa.DisablesLink || _player.NativeCutsceneControlled || impa.Counter != 8 ||
-                    !_saveData.HasRoomFlag(0, 0x7a, 0x40),
+                    !_saveData.HasRoomFlag(0, 0x7a, 0x40) || _entities.InteractionSlots.Resolve(2) is not null,
                     "Help completion lost its flag or confused simulated input with native cutscene Link.");
                 StepGameplayUpdates(1, Vector2.Zero, batched: batched);
                 FailIf(!_transitions.ScrollActive || _currentRoom.Id != 0x6a,

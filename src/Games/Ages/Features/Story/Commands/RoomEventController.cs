@@ -275,6 +275,7 @@ public sealed class RoomEventController
         entityFactory.PostD7AmbiFactory = Get<PostD7Event>().CreatePlacedAmbi;
         entityFactory.BlackTowerRalphFactory = Get<BlackTowerConfrontationEvent>().CreateRalph;
         entityFactory.MooshRescue = Get<MooshRescueEvent>();
+        entityFactory.ImpaIntro = Get<ImpaIntroEvent>();
         entityFactory.RickyGloves = Get<RickyGlovesEvent>();
         entityFactory.MooshGoodbye = Get<MooshGoodbyeEvent>();
         _context.Entities.BlackTowerPossession = Get<BlackTowerPossessionEvent>();
