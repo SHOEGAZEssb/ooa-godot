@@ -708,15 +708,16 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
                 $"{handler.Handler}_{source.Id:x2}_{source.Order}_{instance}");
         if (handler.Handler == EnemyHandlerKind.Crow)
         {
-            if (!CrowDatabase.For(AssetRoot).TryGet(source.SubId, out var record))
-                throw new InvalidOperationException($"{source.Source}: {handler.Source} requires ENEMY_CROW $41:${source.SubId:x2}.");
+            if (!CrowDatabase.For(AssetRoot).TryGet(source.Id, source.SubId, out var record))
+                throw new InvalidOperationException($"{source.Source}: {handler.Source} requires a native Crow definition.");
             var crow = new CrowCharacter
             {
-                Name = $"Crow_{source.SubId:x2}_{source.Order}_{instance}",
+                Name = $"Crow_{source.Id:x2}_{source.SubId:x2}_{source.Order}_{instance}",
                 ZIndex = ObjectDrawPriority.InFrontOfLinkZIndex
             };
             crow.Initialize(record, room, position, owner.Random,
-                () => owner.Entities<CrowCharacter>().Count(actor => actor.OccupiesAttackLane));
+                // crow_subid1_state8 counts only ID $41 even when called by a blue crow.
+                () => owner.Entities<CrowCharacter>().Count(actor => actor.Record.Id == EnemyId.Crow && actor.OccupiesAttackLane));
             return new CrowRoomEntity(crow, handler.CombatSource(source, killableEnemyIndex), owner.OnSoundRequested);
         }
         if (handler.Handler == EnemyHandlerKind.Octorok)

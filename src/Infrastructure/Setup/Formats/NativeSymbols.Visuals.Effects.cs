@@ -54,7 +54,7 @@ internal readonly partial record struct VisualActor
             {
                 0x09 => Read("octorok_state_uninitialized", (SubId & 1) == 0 ? 17 : 21),
                 0x31 => Read("stalfos_state_uninitialized", 1),
-                0x41 => Read("crow_speeds", SubId == 0 ? 4 : 1),
+                0x41 or 0x4c => Read("crow_speeds", SubId == 0 ? 4 : 1),
                 _ => throw new InvalidDataException($"Unsupported enemy speed for {Id:x2}.")
             },
             "underwater-palette" => ages && Id == 0 ? Read(debris + "@interac00", 8) & 7 : properties.Palette,

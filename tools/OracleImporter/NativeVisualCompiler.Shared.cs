@@ -169,9 +169,10 @@ internal static partial class NativeIndexCompiler
                 F.Selector, F.Selector, F.Sprite, F.Tiles, F.Palette, F.RadiusY, F.RadiusX,
                 F.Damage, F.Health, F.EffectValue, F.Animation, F.Animation, F.Animation, F.Animation);
             const Format crowPose = Format.Full | Format.IgnoreLoop;
-            EnemySet(0x41, [0x00, 0x01], null,
-                [new Pose(0, crowPose)], [new Pose(1, crowPose)],
-                [new Pose(2, crowPose)], [new Pose(3, crowPose)]);
+            foreach (byte crowId in new byte[] { 0x41, 0x4c })
+                EnemySet(crowId, [0x00, 0x01], null,
+                    [new Pose(0, crowPose)], [new Pose(1, crowPose)],
+                    [new Pose(2, crowPose)], [new Pose(3, crowPose)]);
 
             Table("objects/business_scrub", "sprite\ttile-base\tpalette\tinverted",
                 F.Sprite, F.Tiles, F.Palette, F.Inverted);

@@ -8,8 +8,8 @@ internal sealed class CrowDatabase
     internal static CrowDatabase For(string root) => Packs.GetOrAdd(root,
         static key => new Lazy<CrowDatabase>(() => new(key))).Value;
 
-    private readonly Dictionary<int, CrowRecord> _records = new();
-    internal bool TryGet(int subId, out CrowRecord record) => _records.TryGetValue(subId, out record);
+    private readonly Dictionary<(int Id, int SubId), CrowRecord> _records = new();
+    internal bool TryGet(int id, int subId, out CrowRecord record) => _records.TryGetValue((id, subId), out record);
 
     private CrowDatabase(string root)
     {
@@ -42,16 +42,16 @@ internal sealed class CrowDatabase
                 row.RequiredString(11),
                 row.RequiredString(12),
                 row.RequiredString(13));
-            if (definition.Id != EnemyId.Crow || definition.SubId is not (0 or 1) ||
-                !_records.TryAdd(definition.SubId, definition))
+            if (definition.Id is not (EnemyId.Crow or EnemyId.BlueCrow) || definition.SubId is not (0 or 1) ||
+                !_records.TryAdd((definition.Id, definition.SubId), definition))
             {
-                throw row.Invalid(0, "unique ENEMY_CROW $41 definition");
+                throw row.Invalid(0, "unique ENEMY_CROW or ENEMY_BLUE_CROW definition");
             }
         }
-        if (_records.Count != 2)
+        if (_records.Count != 4)
         {
             throw new InvalidOperationException(
-                $"{table.Path}: expected the ENEMY_CROW $41:$00/$01 definitions.");
+                $"{table.Path}: expected the ENEMY_CROW and ENEMY_BLUE_CROW $00/$01 definitions.");
         }
     }
 }

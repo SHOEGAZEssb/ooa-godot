@@ -2,7 +2,7 @@
 namespace Oracles;
 
 /// <summary>
-/// ENEMY_CROW ($41), subid $00/$01. The perched Crow turns toward Link, rises for
+/// ENEMY_CROW ($41) and ENEMY_BLUE_CROW ($4c), subid $00/$01. The perched Crow turns toward Link, rises for
 /// 25 updates when approached, then charges with the original 32-step angle,
 /// SPEED_140 movement, random four-step aim offset, and eight-update steering.
 /// </summary>
@@ -40,6 +40,7 @@ public partial class CrowCharacter : EnemyCharacter, ITerrainShadowSource
     internal int Counter2 => _counter2;
     internal int Angle => _angle;
     internal int Z => _z;
+    internal byte NativeInitRandom { get; private set; }
     internal override bool CollisionEnabled =>
         base.CollisionEnabled && _collisionEnabled;
     internal Vector2 PrecisePosition => _precisePosition;
@@ -54,9 +55,9 @@ public partial class CrowCharacter : EnemyCharacter, ITerrainShadowSource
         Func<int>? activeCrows = null)
     {
         AssetRoot = record.AssetRoot;
-        if (record.SubId is not (0 or 1))
+        if (record.Id is not (EnemyId.Crow or EnemyId.BlueCrow) || record.SubId is not (0 or 1))
             throw new InvalidOperationException(
-                $"CrowCharacter requires ENEMY_CROW $41:$00/$01, got ${record.SubId:x2}.");
+                $"CrowCharacter requires a native Crow definition, got ${record.Id:x2}:${record.SubId:x2}.");
 
         Record = record;
         _random = random;
@@ -77,7 +78,7 @@ public partial class CrowCharacter : EnemyCharacter, ITerrainShadowSource
                     record.FlightLeftAnimation
                 ],
                 record.TileBase,
-                record.Palette));
+                record.Palette), deferNativeInitialization: true);
         ConfigureSwordKnockback(
             room,
             EnemyKnockbackMotion.ScreenBoundary,
@@ -90,7 +91,7 @@ public partial class CrowCharacter : EnemyCharacter, ITerrainShadowSource
     internal void PrepareForScreenTransition()
     {
         if (_initialized) return;
-        _random.Next(); // enemyStandardUpdate seeds var3d before crow state0.
+        NativeInitRandom = ConsumeNativeStandardInit(_random).Value; // enemyStandardUpdate initializes health and seeds var3d before state0.
         _initialized = true;
         Visible = Record.SubId == 0;
         if (Record.SubId == 1) _state = CrowState.Offscreen;

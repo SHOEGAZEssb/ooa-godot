@@ -295,7 +295,7 @@ public sealed class EnemyDatabase
     public bool TryGetCrowDefinition(RoomObjectRecord source, out CrowRecord record)
     {
         record = default;
-        return source.Id == EnemyId.Crow && CrowDatabase.For(AssetRoot).TryGet(source.SubId, out record);
+        return CrowDatabase.For(AssetRoot).TryGet(source.Id, source.SubId, out record);
     }
 
     internal ImportedEnemyDefinition ImportedEnemy(int id, int subId = 0) =>
@@ -458,8 +458,7 @@ public sealed class EnemyDatabase
             descriptor.Id == EnemyId.Zol &&
             _importedDefinitions.ContainsKey((descriptor.Id, descriptor.SubId)),
         EnemyHandlerKind.Crow =>
-            descriptor.Id == EnemyId.Crow &&
-            CrowDatabase.For(AssetRoot).TryGet(descriptor.SubId, out _),
+            CrowDatabase.For(AssetRoot).TryGet(descriptor.Id, descriptor.SubId, out _),
         EnemyHandlerKind.VineSprout =>
             descriptor.Id == AgesEnemyId.VineSprout && VineSprouts.HasSubId(descriptor.SubId),
         EnemyHandlerKind.Gel =>

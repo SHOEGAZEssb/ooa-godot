@@ -76,6 +76,7 @@ public sealed partial class ValidationRoot
                         crow.Angle != rom[at + 9] || crow.PrecisePosition != xy || crow.Z != unchecked((sbyte)rom[at + 15]) ||
                         crow.Visible != ((rom[at + 0x1a] & active) != 0) || crow.CollisionEnabled != ((rom[at + 0x24] & active) != 0),
                         $"{where} state {crow.SourceState}/{rom[at + 4]}, wait {crow.Counter1}/{rom[at + 6]}, XY {crow.PrecisePosition}/{xy}.");
+                    FailIf(crow.Health != rom[at + 0x29], $"{where} native Crow health initialization differs.");
                     if (tick == 0) continue;
                     FailIf(adapter.DimitriCollisionMode != rom[at + 0x25] || crow.Health != rom[at + 0x29] ||
                         crow.AnimationIndex != rom[at + 0x31] || crow.Animation.RemainingUpdates != rom[at + 0x20],
@@ -114,16 +115,73 @@ public sealed partial class ValidationRoot
             entities.EnableLinkCollisionsAndMenu();
             link.EndCutsceneControl();
         }
-        if (!ages) CheckSeasonsPerchedCrowFixture(root, graphics, batched);
+        if (!ages) CheckPerchedCrowFixture(root, graphics, batched, EnemyId.Crow);
+        CheckPerchedCrowFixture(root, graphics, batched, EnemyId.BlueCrow);
+        CheckBlueCrowFlockFixture(root, batched);
     }
 
-    // Seasons has the shared $41:$00 handler but no perched placement.
-    private static void CheckSeasonsPerchedCrowFixture(FrontendValidationRoot root, LinkCollisionRom graphics, bool batched)
+    private static void CheckBlueCrowFlockFixture(FrontendValidationRoot root, bool batched)
+    {
+        // The shared handler scans only ID $41 when counting active crows.
+        // A three-Blue-Crow fixture deliberately exercises that native oversight.
+        var session = root._gameplaySession!;
+        var entities = session.Entities;
+        var link = root._scene.Player;
+        var room = session.Rooms.CurrentRoom;
+        var game = session.Rooms.RuntimeState.Game;
+        entities.Clear();
+        link.WarpTo(new(72, 64));
+        link.BeginCutsceneControl();
+        entities.DisableLinkCollisionsAndMenu();
+        var seed = entities.Random.CaptureState();
+        var rom = SharedNativeEnemyReference(session.Rooms, link, EnemyId.BlueCrow);
+        rom[0xff94] = seed.Rng1;
+        rom[0xff95] = seed.Rng2;
+        rom.ParseObjectStream([0xf7, 0, EnemyId.BlueCrow, 1, 0, 0,
+            0xf7, 0, EnemyId.BlueCrow, 1, 0, 0,
+            0xf7, 0, EnemyId.BlueCrow, 1, 0, 0, 0xff]);
+        rom[0xcd00] = 1;
+        EnemyPlacementReservations.BeginRoomParse(session.Rooms.RuntimeState);
+        for (int i = 0; i < 3; i++)
+        {
+            var row = new RoomObjectRecord(0, room.Id, i, RoomObjectKind.FixedEnemy,
+                EnemyId.BlueCrow, 1, 0, 1, 0, 0, 0, 0xff) { SourceOverride = "Blue Crow native flock fixture" };
+            AddCrowFixtureActor(root, row, i);
+        }
+
+        int tick = 0, startFrame = entities.FrameCounter;
+        new ApplicationValidationFixture(root).Step(72, Vector2.Zero, batched: batched, afterUpdate: () =>
+        {
+            rom.AdvanceEnemies(startFrame + ++tick);
+            for (int i = 0; i < 3; i++)
+            {
+                int at = 0xd080 + i * 0x100;
+                var crow = (entities.EnemySlots.Resolve(i) as CrowRoomEntity)?.Node as CrowCharacter
+                    ?? throw new InvalidOperationException($"{game} Blue Crow {i} missing.");
+                FailIf(crow.SourceState != rom[at + 4] || crow.Counter1 != rom[at + 6] ||
+                    crow.PrecisePosition != new Vector2(rom.Word(at + 12), rom.Word(at + 10)) / 256 ||
+                    crow.Health != rom[at + 0x29] || crow.Visible != ((rom[at + 0x1a] & 0x80) != 0),
+                    $"{game} Blue Crow {i} update {tick}: native flock admission/motion differs.");
+            }
+            var rng = entities.Random.CaptureState();
+            FailIf(rng.Calls - seed.Calls != rom.RandomCalls || rng.Rng1 != rom[0xff94] || rng.Rng2 != rom[0xff95],
+                $"{game} Blue Crow flock update {tick}: native RNG differs.");
+        });
+        FailIf(entities.Entities<CrowCharacter>().Count(crow => crow.Visible) != 3,
+            $"{game} Blue Crows must not impose the ordinary-crow limit on each other.");
+        entities.EnableLinkCollisionsAndMenu();
+        link.EndCutsceneControl();
+    }
+
+    // Exercise the common perched handler with actual imported variants
+    // and original fixed-object parsing, independent of room availability.
+    private static void CheckPerchedCrowFixture(FrontendValidationRoot root, LinkCollisionRom graphics, bool batched, int id)
     {
         const int at = 0xd080;
         const byte x = 72, y = 40;
-        const string context = "Seasons ENEMY $41:$00 fixed placement fixture";
         var session = root._gameplaySession!;
+        var game = session.Rooms.RuntimeState.Game;
+        string context = $"{game} ENEMY ${id:x2}:$00 fixed placement fixture";
         var entities = session.Entities;
         var link = root._scene.Player;
         entities.Clear();
@@ -131,18 +189,19 @@ public sealed partial class ValidationRoot
         link.BeginCutsceneControl();
         entities.DisableLinkCollisionsAndMenu();
         var seed = entities.Random.CaptureState();
-        var rom = SharedNativeEnemyReference(session.Rooms, link, 0x41);
+        var rom = SharedNativeEnemyReference(session.Rooms, link, id);
         rom[0xff94] = seed.Rng1;
         rom[0xff95] = seed.Rng2;
-        rom.ParseObjectStream([0xf7, 0, 0x41, 0, y, x, 0xff]);
+        rom.ParseObjectStream([0xf7, 0, (byte)id, 0, y, x, 0xff]);
         rom[0xcd00] = 1;
         var room = session.Rooms.CurrentRoom;
-        var row = new RoomObjectRecord(0, room.Id, 0, RoomObjectKind.FixedEnemy, 0x41, 0, 0, 1, y, x,
+        var row = new RoomObjectRecord(0, room.Id, 0, RoomObjectKind.FixedEnemy, id, 0, 0, 1, y, x,
             room.GetPackedPosition(new(x, y)), 0xff) { SourceOverride = context };
         EnemyPlacementReservations.BeginRoomParse(session.Rooms.RuntimeState);
-        foreach (var actor in entities.PlaceRoomObject(row, room, EnemyPlacementContext.Unrestricted))
-            entities.AddEntity(actor);
+        AddCrowFixtureActor(root, row, 0);
         var crow = entities.Entities<CrowCharacter>().Single();
+        FailIf(crow.Record.Id != id || crow.Health != rom[at + 0x29] || crow.Visible,
+            $"{context}: native state-zero initialization must begin at allocation.");
         int tick = 0, startFrame = entities.FrameCounter;
         // initialization, approach, 25 rising updates, then the first charge movement.
         new ApplicationValidationFixture(root).Step(28, Vector2.Zero, batched: batched, afterUpdate: () =>
@@ -153,13 +212,41 @@ public sealed partial class ValidationRoot
                 crow.Angle != rom[at + 9] || crow.Z != unchecked((sbyte)rom[at + 15]) ||
                 crow.PrecisePosition != new Vector2(rom.Word(at + 12), rom.Word(at + 10)) / 256 ||
                 crow.CollisionEnabled != ((rom[at + 0x24] & 0x80) != 0) || !crow.Visible ||
+                crow.Health != rom[at + 0x29] || crow.Animation.RemainingUpdates != rom[at + 0x20] ||
                 rng.Calls - seed.Calls != rom.RandomCalls || rng.Rng1 != rom[0xff94] || rng.Rng2 != rom[0xff95],
                 $"{context} update {tick} state {crow.SourceState}/{rom[at + 4]} or charge differs.");
-            CompareObjectPixels(OracleGame.Seasons, rom, graphics, crow.CurrentDrawTexture, crow.Animation.CurrentOffset,
-                at, context, tileBase: 0);
+            CompareObjectPixels(game, rom, graphics, crow.CurrentDrawTexture, crow.Animation.CurrentOffset,
+                at, context, tileBase: crow.Record.TileBase);
         });
         FailIf(crow.State != CrowState.Charging, $"{context} did not launch.");
         entities.EnableLinkCollisionsAndMenu();
         link.EndCutsceneControl();
     }
+    private static void AddCrowFixtureActor(FrontendValidationRoot root, RoomObjectRecord row, int slot)
+    {
+        var session = root._gameplaySession!;
+        var room = session.Rooms.CurrentRoom;
+        var entities = session.Entities;
+        if (session.Rooms.RuntimeState.Game != OracleGame.Ages || row.Id != EnemyId.BlueCrow)
+        {
+            foreach (var actor in entities.PlaceRoomObject(row, room, EnemyPlacementContext.Unrestricted))
+                entities.AddEntity(actor);
+            return;
+        }
+        // Ages has no placed/native-spawned Blue Crow; do not make up a
+        // registry entry. Stage the shared actor from its imported ROM
+        // definition against the original native handler.
+        string pack = session.Rooms.AssetRoot;
+        if (!CrowDatabase.For(pack).TryGet(row.Id, row.SubId, out var record))
+            throw new InvalidOperationException("Missing the imported Ages Blue Crow definition.");
+        var crow = new CrowCharacter();
+        crow.Initialize(record, room, new(row.X, row.Y), entities.Random,
+            () => entities.Entities<CrowCharacter>().Count(actor => actor.Record.Id == EnemyId.Crow && actor.OccupiesAttackLane));
+        var combat = new EnemyCombatSourceDescriptor(pack, row.Id, row.SubId,
+            ObjectCollisionDatabase.For(pack).EnemyMode(row.Id), row.Flags, 0, row.Source);
+        var entity = new CrowRoomEntity(crow, combat, root._sound.PlaySound);
+        entities.EnemySlots.Bind(entity, slot);
+        entities.AddEntity(entity);
+    }
+
 }

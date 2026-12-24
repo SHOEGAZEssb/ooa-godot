@@ -102,6 +102,8 @@ public static class EnemyId
     public const int Peahat = 0x3e;
     // constants/common/enemies.s: ENEMY_CROW
     public const int Crow = 0x41;
+    // constants/common/enemies.s: ENEMY_BLUE_CROW
+    public const int BlueCrow = 0x4c;
     // constants/common/enemies.s: ENEMY_GEL
     public const int Gel = 0x43;
     // constants/common/enemies.s: ENEMY_PINCER

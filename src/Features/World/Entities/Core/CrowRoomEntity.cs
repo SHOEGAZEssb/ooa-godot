@@ -33,7 +33,7 @@ internal sealed class CrowRoomEntity
     public void UpdateFrame(
         RoomEntityFrame frame,
         ICollection<RoomEntitySpawn> spawns) =>
-        Entity.UpdateFrame(Entity.Record.SubId == 1 ? frame.LinkTarget ?? frame.Player.EnemyContactPosition : frame.Player.Position);
+        Entity.UpdateFrame(frame.LinkTarget ?? frame.Player.EnemyContactPosition);
 
     public ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)
     {

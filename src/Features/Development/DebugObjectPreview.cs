@@ -44,7 +44,7 @@ internal sealed partial class DebugObjectPreview(string assetRoot)
         {
             return new(record.Sprites,record.Animations,record.TileBase,record.Palette,record.SourceGrayscaleInverted);
         }
-        if (id == EnemyId.Crow && CrowDatabase.For(AssetRoot).TryGet(subId, out var crow))
+        if (id is EnemyId.Crow or EnemyId.BlueCrow && CrowDatabase.For(AssetRoot).TryGet(id, subId, out var crow))
             return new([crow.SpriteName], [crow.PerchedRightAnimation], crow.TileBase, crow.Palette);
         if (id == EnemyId.Octorok && OctorokDatabase.For(AssetRoot).TryGetDefinition(source, out var octorok))
             return new([octorok.SpriteName], [octorok.DownAnimation], octorok.TileBase, octorok.Palette);
