@@ -2,6 +2,39 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void ValidateSeasonsMooshPitTutorialPlacementRom()
+    {
+        WithGameplayCheckpoint(OracleGame.Seasons, (root, batched) =>
+        {
+            var s = root._seasonsGameplay!;
+            var world = s.Entities;
+            var app = new ApplicationValidationFixture(root);
+            const int room = 0xa1;
+            s.LoadRoom(room, 0);
+            s.Link.WarpTo(new(72, 72));
+            var rom = new BraceletRom(s.Room, s.Link.Position, ObjectDirection.Up, 0xff, game: OracleGame.Seasons);
+            rom.LoadSave(s.Save);
+            rom[0xcd00] = 1;
+            rom.GeneratePlacementBuffer();
+            rom.ParseObjectAddress(NativeObjectStreamDatabase.For(s.Rooms.AssetRoot).Root(0, room));
+            var marker = world.Entities<CompanionTutorialRoomEntity>().Single();
+            int slot = 0xd040 + world.InteractionSlot(marker) * 256;
+            FailIf(marker.Record.SubId != 4 || marker.Record.RequiredCompanion != SpecialObjectId.Moosh ||
+                rom[slot + 1] != InteractionId.CompanionTutorial || rom[slot + 2] != 4,
+                "The native Moosh pit tutorial placement must allocate its shared controller.");
+            foreach (var enemy in world.EnemySlots.OccupiedSlots().ToArray())
+                world.RetireEntity(enemy.Entity);
+            for (int i = 0; i < 16; i++) rom[0xd080 + i * 256] = 0;
+            app.Step(3, Vector2.Zero, batched: batched, afterUpdate: () =>
+            {
+                rom.AdvanceInteractions(world.FrameCounter);
+                FailIf(marker.Finished || rom[slot] == 0 || marker.State != rom[slot + 4] ||
+                    s.Dialogue.IsOpen || rom[0xcba0] != 0,
+                    "The original tutorial remains in state 2 without a companion, without opening text.");
+            });
+        });
+    }
+
     private void ValidateSeasonsRickyTutorialsAndDepartureRom()
     {
         var root = StartSeasonsAfterImpa(false);

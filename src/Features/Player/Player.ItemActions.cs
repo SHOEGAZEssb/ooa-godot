@@ -349,13 +349,25 @@ public partial class Player
 		_harpActionFrames = frames;
 		_harpFrameAccumulator = 0.0;
 		BeginPlayableHarpPose(flute);
+        PublishInstrumentParentAnimation();
 	}
+
+    private void PublishInstrumentParentAnimation()
+    {
+        var memory = _inventory.RuntimeState;
+        // harpFluteParent.s decrements the raw native counter before
+        // advancing the parent animation, including on the startup visit.
+        memory.SetWramByte(0xd506, unchecked((byte)-_harpActionUpdate));
+        memory.SetWramByte(0xd520, checked((byte)_harpFrameTicks));
+        memory.SetWramByte(0xd521, checked((byte)_world.InstrumentAnimationParameter(_harpActionUpdate + 1)));
+    }
 
 	private void AdvanceHarpAction()
 	{
 		_harpActionUpdate++;
 		_world.AdvanceHarp(this, _harpActionUpdate);
 		AdvanceHarpPose();
+        PublishInstrumentParentAnimation();
 		if (_harpActionUpdate < _harpActionFrames)
 			return;
 

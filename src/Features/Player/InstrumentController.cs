@@ -44,12 +44,13 @@ public class InstrumentController
     }
     protected virtual int HarpParameter(int update)=>throw new NotSupportedException(
         "harpFluteParent.s: ITEM_HARP has no selected-game animation binding.");
+    internal int AnimationParameter(int actionUpdate) => IsPlayingFlute ? Flute.Parameter(actionUpdate) : HarpParameter(actionUpdate);
     internal void Advance(Player player,int actionUpdate)
     {
         if (!IsPlaying || actionUpdate<=0) return;
         Memory.SetField("wLinkPlayingInstrument",(byte)PlayingSong);
         if ((actionUpdate&0x1f)!=0) return;
-        int parameter=IsPlayingFlute ? Flute.Parameter(actionUpdate) : HarpParameter(actionUpdate);
+        int parameter=AnimationParameter(actionUpdate);
         bool right=(Entities.NextRandomValue()&1)!=0;
         if (FloatingMusicNoteRoomEntity.Spawn(Entities,
             player.Position+new Vector2((parameter&1)!=0?8:-8,-4),!right,$"PlayableHarpMusicNote{NoteSpawnCount}") is not null)

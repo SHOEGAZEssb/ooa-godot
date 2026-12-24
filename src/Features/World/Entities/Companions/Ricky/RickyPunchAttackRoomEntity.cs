@@ -25,6 +25,7 @@ internal sealed partial class RickyPunchAttackRoomEntity : Node2D,
     public bool CollisionEnabled => _initialized && !Finished;
     public int Damage => _behavior.PunchDamage;
     internal int Counter => _counter;
+    internal int NativeZFixed { get; private set; }
     internal bool InitializationPending => !_initialized;
     public Rect2 CollisionBounds
     {
@@ -55,10 +56,12 @@ internal sealed partial class RickyPunchAttackRoomEntity : Node2D,
         RoomEntityFrame frame,
         ICollection<RoomEntitySpawn> spawns)
     {
-        _ = frame;
         if (Finished)
             return;
-        UpdatePosition();
+        var origin = frame.CompanionWeaponOrigin ?? CompanionWeaponLinkOrigin.Capture(frame.Player);
+        RickyPunchBox box = _behavior.PunchBoxes[_owner.Direction];
+        Position = origin.WithOffset(frame.Player, new Vector2(box.OffsetX, box.OffsetY));
+        NativeZFixed = (origin.ZHigh - 2) * 256;
         if (!_initialized)
         {
             _initialized = true;

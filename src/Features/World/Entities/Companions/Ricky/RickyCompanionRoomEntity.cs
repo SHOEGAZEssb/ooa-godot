@@ -933,20 +933,10 @@ internal sealed partial class RickyCompanionRoomEntity : TransitionOffsetNode2D,
 
     private void UpdatePunching(ICollection<RoomEntitySpawn> spawns)
     {
-        bool onGround = _zFixed == 0;
-        if (_zFixed != 0)
-        {
-            onGround = OracleObjectMath.UpdateSpeedZ(
-                ref _zFixed, ref _speedZ, _behavior.HopGravity);
-            if (onGround)
-            {
-                _zFixed = 0;
-            }
-            else
-            {
-                ApplyCompanionMovement(_speed);
-            }
-        }
+        // rickyState8 calls objectUpdateSpeedZ even at Z=0: a hop may
+        // have set a negative vertical speed immediately before punching.
+        bool onGround = OracleObjectMath.UpdateSpeedZ(ref _zFixed, ref _speedZ, _behavior.HopGravity);
+        if (!onGround) ApplyCompanionMovement(_speed);
         if (onGround)
         {
             spawns.Add(new RickyTileBreakSpawn(

@@ -112,6 +112,28 @@ internal sealed record TasObjectSlots(
                     slot.fields["z_fixed"] = unchecked((short)Word(slot, 0x0e));
                     slot.fields["visible"] = false;
                 }
+                else if (i == 6 && entities.ReservedCompanionAttack is { } attack)
+                {
+                    slot.occupied = true;
+                    slot.owner = attack.GetType().Name;
+                    slot.fields["enabled"] = 1;
+                    slot.fields["id"] = 0x28; // shared Ricky/Moosh ITEM_28
+                    slot.fields["subid"] = 0;
+                    var (pending, counter, z) = attack switch
+                    {
+                        RickyPunchAttackRoomEntity punch => (punch.InitializationPending, punch.Counter, punch.NativeZFixed),
+                        MooshStompAttackRoomEntity stomp => (stomp.InitializationPending, stomp.Counter, stomp.NativeZFixed),
+                        _ => throw new InvalidOperationException("Reserved ITEM_28 has an unexpected owner.")
+                    };
+                    slot.fields["state"] = pending ? 0 : 1;
+                    slot.fields["counter1"] = pending ? 0 : counter;
+                    slot.fields["visible"] = false;
+                    if (!pending)
+                    {
+                        SetPosition(slot, attack.Node.Position);
+                        slot.fields["z_fixed"] = z;
+                    }
+                }
                 else if (i is >= 7 and <= 11)
                 {
                     var item = entities.InspectDynamicItemSlot(0xd0 + i);
@@ -314,6 +336,14 @@ internal sealed record TasObjectSlots(
                         if (npc.NativeDrawFlags is int flags) slot.fields["visible_flags"] = flags;
                         else slot.fields.Remove("visible_flags");
                     }
+                }
+                if (actor is CompanionTutorialRoomEntity tutorial)
+                {
+                    slot.fields["id"] = tutorial.Record.Id;
+                    slot.fields["subid"] = tutorial.Record.SubId;
+                    slot.fields["state"] = tutorial.State;
+                    slot.fields["visible"] = false;
+                    SetPosition(slot, tutorial.Position);
                 }
                 if (actor is DungeonRollerRoomEntity roller)
                 {

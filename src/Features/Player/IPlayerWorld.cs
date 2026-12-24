@@ -141,6 +141,7 @@ public interface IPlayerWorld
     int PlayingInstrument => 0;
     int BeginFlute(Player player) => 0;
     void AdvanceHarp(Player player, int actionUpdate) { }
+    int InstrumentAnimationParameter(int actionUpdate) => 0;
     void CompleteHarp(Player player, int song) { }
     void CancelHarp() { }
     bool TryCreateShovelChild(Player player, Vector2 point);

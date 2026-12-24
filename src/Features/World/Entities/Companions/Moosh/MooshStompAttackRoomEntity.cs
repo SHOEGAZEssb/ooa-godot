@@ -35,6 +35,8 @@ internal sealed partial class MooshStompAttackRoomEntity : Node2D,
     public bool Finished { get; private set; }
     public bool CollisionEnabled => _initialized && !Finished;
     internal bool InitializationPending => !_initialized;
+    internal int Counter => _counter;
+    internal int NativeZFixed { get; private set; }
     public int Damage => CompanionWeaponDatabase.For(AssetRoot).Weapon(0x28).Damage;
     public Rect2 CollisionBounds => new(Position - new Vector2(24, 24), new Vector2(48, 48));
     public void OnEnemyCollision(ICollection<RoomEntitySpawn> spawns) { }
@@ -73,7 +75,9 @@ internal sealed partial class MooshStompAttackRoomEntity : Node2D,
         if (Finished)
             return;
 
-        Position = OracleObjectMath.ToPixelPosition(frame.Player.Position + new Vector2(0, 16));
+        var origin = frame.CompanionWeaponOrigin ?? CompanionWeaponLinkOrigin.Capture(frame.Player);
+        Position = origin.WithOffset(frame.Player, new Vector2(0, 16));
+        NativeZFixed = (origin.ZHigh - 2) * 256;
 
         // ITEM_28 state 0 loads attributes and position, then returns without
         // tile probes or decrementing its newly initialized $14 counter.

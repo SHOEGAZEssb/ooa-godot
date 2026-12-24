@@ -15,6 +15,7 @@ public abstract class PlayerWorld
     public int BeginHarp(Player player) => Instruments.TryStartHarp(player);
     public int BeginFlute(Player player) => Instruments.TryStartFlute(player);
     public void AdvanceHarp(Player player,int actionUpdate) => Instruments.Advance(player,actionUpdate);
+    public int InstrumentAnimationParameter(int actionUpdate) => Instruments.AnimationParameter(actionUpdate);
     public void CompleteHarp(Player player,int song) => Instruments.Complete(player,song);
     public void CancelHarp() => Instruments.Cancel();
     protected readonly RoomSession _rooms;

@@ -59,7 +59,7 @@ public sealed partial class ValidationRoot
                             instruments.PlayingInstrument!=native[game==OracleGame.Ages?0xcc8d:0xcca7] ||
                             player.PrecisePosition!=new Vector2(native.Word(0xd00c)/256f,native.Word(0xd00a)/256f),
                             context+": native playback/publication/Link movement differs.");
-                        foreach(int offset in new[]{0,1,3,4,0x3f})
+                        foreach(int offset in new[]{0,1,3,4,6,0x20,0x21,0x3f})
                             FailIf(memory.ReadWramByte(0xd500+offset)!=native[0xd500+offset],context+$": parent byte${0xd500+offset:x4} differs.");
                         var notes=entities.EntityAdapters<FloatingMusicNoteRoomEntity>().Where(note=>!note.Finished).ToArray();
                         int[] addresses=Enumerable.Range(2,14).Select(slot=>((0xd0+slot)<<8)|0x40)
