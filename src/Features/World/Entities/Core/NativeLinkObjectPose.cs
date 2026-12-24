@@ -1,10 +1,12 @@
 namespace Oracles;
 
 /// <summary>High-byte coordinates of w1Link (D0), distinct from the active mounted object (D1).</summary>
-internal readonly record struct NativeLinkObjectPose(Vector2 Position, int ZHigh)
+internal readonly record struct NativeLinkObjectPose(Vector2 PrecisePosition, int ZHigh)
 {
+    internal Vector2 Position => OracleObjectMath.ToPixelPosition(PrecisePosition);
     internal static NativeLinkObjectPose Capture(Player player) => new(
-        OracleObjectMath.ToPixelPosition(player.PrecisePosition), unchecked((sbyte)player.ObjectZHigh));
+        player.PrecisePosition, unchecked((sbyte)player.ObjectZHigh));
+    internal NativeLinkObjectPose Move(Vector2 movement) => this with { PrecisePosition = PrecisePosition + movement };
 
     // itemInitializeFromLinkPosition includes the Ages raised-floor offset.
     internal Vector2 WithItemOffset(Player player, Vector2 offset) => Position + offset + new Vector2(0,

@@ -5,7 +5,7 @@ public sealed partial class ValidationRoot
     private void ValidateSharedRickyHopPunchRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
-        foreach (int cliffTile in new[] { -1, 0, 0xd9, 0xda })
+        foreach (int cliffTile in new[] { -2, -1, 0, 0xd9, 0xda })
             WithGameplayCheckpoint(game, (root, batched) =>
             {
                 bool holeAhead = cliffTile == 0, airborneCliff = cliffTile > 0;
@@ -57,6 +57,14 @@ public sealed partial class ValidationRoot
                 rom[0xd001] = 9;
                 rom.SetNativeByte(game == OracleGame.Ages ? 0xcc2c : 0xcc48, 0xd1);
                 for (int offset = 0; offset < 64; offset++) rom[0xd100 + offset] = memory.ReadWramByte(0xd100 + offset);
+                if (cliffTile == -2)
+                {
+                    // Stage D0's native recoil counter and angle before the
+                    // first mounted Link update, independently of D1 motion.
+                    F1Set(player, "_enemyKnockbackFrames", 3f);
+                    F1Set(player, "_enemyKnockbackAngle", 8);
+                    rom[0xd02d] = 3; rom[0xd02c] = 8;
+                }
                 int ticks = 0;
                 var app = new ApplicationValidationFixture(root);
                 void Step(bool attack, bool moving = true, bool diagonal = false) => app.Step(1,

@@ -171,6 +171,25 @@ internal static class CompanionRuntimeState
         WritePositionWord(state, X, position.X);
     }
 
+    // Native state-5 handlers prioritize forced dismount over A, then B.
+    internal static CompanionRideCommand ReadRideCommand(OracleRuntimeState state, bool attackPressed, bool itemPressed)
+        => state.ReadField("wForceCompanionDismount") != 0 ? CompanionRideCommand.Dismount :
+            attackPressed ? CompanionRideCommand.Attack : itemPressed ? CompanionRideCommand.Dismount : CompanionRideCommand.None;
+
+    // commonCode.s:companionGotoDismountState. Water rejects the request,
+    // clearing the forced flag; successful state 6 consumes it next visit.
+    internal static bool TryEnterDismount(OracleRuntimeState state)
+    {
+        if (state.ReadWramByte(Var38) != 0)
+        {
+            state.SetField("wForceCompanionDismount", 0);
+            return false;
+        }
+        state.SpecialObjectSlotState = AnimalCompanionState.Dismounted;
+        state.SetWramByte(0xd105, 0);
+        return true;
+    }
+
     internal static void DismountAnimal(OracleRuntimeState state, int id)
     {
         if (id is not (SpecialObjectId.Ricky or SpecialObjectId.Dimitri or SpecialObjectId.Moosh) || !IsActive(state, id))
@@ -368,3 +387,5 @@ internal readonly record struct RememberedCompanion(
     internal Vector2 Position => new(X, Y);
     internal bool MatchesRoom(int group, int room) => Id != 0 && Group == group && Room == room;
 }
+
+internal enum CompanionRideCommand { None, Attack, Dismount }

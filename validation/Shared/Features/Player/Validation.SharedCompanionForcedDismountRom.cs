@@ -1,0 +1,67 @@
+namespace Oracles;
+
+public sealed partial class ValidationRoot
+{
+    private void ValidateSharedCompanionForcedDismountRom()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+        foreach (var (animal, water) in new (int, bool)[]
+        {
+            (SpecialObjectId.Ricky, false), (SpecialObjectId.Dimitri, false),
+            (SpecialObjectId.Moosh, false), (SpecialObjectId.Dimitri, true)
+        })
+            WithGameplayCheckpoint(game, (root, batched) =>
+            {
+                var session = root._gameplaySession!;
+                var rooms = session.Rooms;
+                var world = session.Entities;
+                var player = root._scene.Player;
+                var memory = rooms.RuntimeState;
+                var room = rooms.CurrentRoom;
+                world.Clear(); player.Inventory.EquipA(0); player.Inventory.EquipB(0);
+                var terrain = TilePropertyDatabase.For(rooms.AssetRoot);
+                byte floor = (byte)Enumerable.Range(0, 256).First(tile => room.GetCollision((byte)tile) == 0 &&
+                    terrain.Type(room.ActiveCollisions, (byte)tile) == TerrainType.Normal &&
+                    terrain.Hazard(room.ActiveCollisions, (byte)tile) == HazardType.None);
+                var start = new Vector2(72, 64);
+                for (int dy = -16; dy <= 16; dy += 16)
+                for (int dx = -16; dx <= 16; dx += 16)
+                    room.SetPositionTileAndCollision(start + new Vector2(dx, dy), floor, 0, 0);
+                const int direction = ObjectDirection.Down;
+                player.WarpTo(start);
+                IPlayerForcedMovement actor = animal switch
+                {
+                    SpecialObjectId.Ricky => world.Spawn<RickyCompanionRoomEntity>(new RickyCompanionSpawn(start, direction, room.Group, room.Id, Riding: true)),
+                    SpecialObjectId.Dimitri => world.Spawn<DimitriCompanionRoomEntity>(new DimitriCompanionSpawn(start, direction, room.Group, room.Id, Riding: true)),
+                    _ => world.Spawn<MooshCompanionRoomEntity>(new MooshCompanionSpawn(start, direction, room.Group, room.Id, Riding: true))
+                };
+                CompanionRuntimeState.BeginAnimalRide(memory, rooms.SaveData, animal, start, direction);
+                actor.UpdatePlayerForcedMovement(player);
+                memory.SetField("wForceCompanionDismount", 2);
+                memory.SetWramByte(CompanionRuntimeState.Var38, water ? (byte)4 : (byte)0);
+                var native = new BraceletRom(room, player.PrecisePosition, direction, 0xff, game: game);
+                native.LoadSave(rooms.SaveData);
+                native.InitializeWalkingAnimation(); native[0xcd00] = 1;
+                native[0xd000] = 3; native[0xd001] = 9; native[0xd004] = 1;
+                for (int offset = 0; offset < 64; offset++) native[0xd100 + offset] = memory.ReadWramByte(0xd100 + offset);
+                int forceAddress = memory.FieldAddress("wForceCompanionDismount"), linkIndex = memory.FieldAddress("wLinkObjectIndex");
+                native.SetNativeByte(forceAddress, 2); native.SetNativeByte(linkIndex, 0xd1);
+                var app = new ApplicationValidationFixture(root);
+                app.Step(1, Vector2.Zero, held:["attack"], pressed:["attack"], batched:batched);
+                native.UpdateLinkItems(world.FrameCounter, 1, interactions:true);
+                FailIf(memory.ReadWramByte(0xd104) != native[0xd104] || memory.ReadWramByte(0xd105) != native[0xd105] ||
+                    memory.ReadField("wForceCompanionDismount") != native.ReadNativeByte(forceAddress) ||
+                    native[0xd104] != (water ? 5 : 6) || native.ReadNativeByte(forceAddress) != (water ? 0 : 2) ||
+                    native[0xd600] != 0 || world.ReservedCompanionAttack is not null,
+                    $"{game}: animal ${animal:x2}, water={water}, forced dismount must take precedence over A, respecting the native water gate.");
+                if (water) return;
+                app.Step(1, Vector2.Zero, batched:batched);
+                native.UpdateLinkItems(world.FrameCounter, 0, interactions:true);
+                FailIf(memory.ReadWramByte(0xd104) != native[0xd104] || memory.ReadWramByte(0xd105) != native[0xd105] ||
+                    memory.ReadField("wForceCompanionDismount") != native.ReadNativeByte(forceAddress) ||
+                    memory.ReadField("wLinkObjectIndex") != native.ReadNativeByte(linkIndex) ||
+                    native.ReadNativeByte(linkIndex) != 0xd0 || native.ReadNativeByte(forceAddress) != 0,
+                    $"{game}: animal ${animal:x2} must clear forced dismount only at the subsequent native state-6 visit.");
+            });
+    }
+}

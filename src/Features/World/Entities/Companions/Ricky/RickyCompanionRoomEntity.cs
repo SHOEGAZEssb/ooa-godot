@@ -560,14 +560,15 @@ internal sealed partial class RickyCompanionRoomEntity : TransitionOffsetNode2D,
         Player player,
         ICollection<RoomEntitySpawn> spawns)
     {
-        if (_attackJustPressed)
+        var command = CompanionRuntimeState.ReadRideCommand(_runtime, _attackJustPressed, _itemJustPressed);
+        if (command == CompanionRideCommand.Attack)
         {
             StartPunch(spawns);
             return;
         }
-        if (_itemJustPressed)
+        if (command == CompanionRideCommand.Dismount)
         {
-            _phase = RickyCompanionPhase.Dismounting;
+            CompanionRuntimeState.TryEnterDismount(_runtime);
             return;
         }
 

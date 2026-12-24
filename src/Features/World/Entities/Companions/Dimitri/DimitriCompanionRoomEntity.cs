@@ -322,7 +322,8 @@ internal sealed partial class DimitriCompanionRoomEntity : TransitionOffsetNode2
                 break;
             case DimitriPhase.Riding:
                 if (!OracleObjectMath.UpdateSpeedZ(ref _carried.ZFixed, ref _carried.SpeedZ, 0x40)) break;
-                if (attackPressed)
+                var command = CompanionRuntimeState.ReadRideCommand(_runtime, attackPressed, itemPressed);
+                if (command == CompanionRideCommand.Attack)
                 {
                     _phase = DimitriPhase.Eating; _bitePhase = 0; _counter=0; _swallowed = false;
                     _angle = _direction * 8;
@@ -333,9 +334,9 @@ internal sealed partial class DimitriCompanionRoomEntity : TransitionOffsetNode2
                     break;
                 }
                 // companionGotoDismountState rejects dismounts in water.
-                if (itemPressed)
+                if (command == CompanionRideCommand.Dismount)
                 {
-                    if (_water == 0) BeginDismount();
+                    CompanionRuntimeState.TryEnterDismount(_runtime);
                     break; // the native tail call returns even when water rejects dismounting.
                 }
                 UpdateMovement(spawns);
@@ -570,10 +571,6 @@ internal sealed partial class DimitriCompanionRoomEntity : TransitionOffsetNode2
     private bool CanRespawnAt(Vector2 position) => CanOccupy(position) &&
         _room.GetTerrainInfo(position).Collision == 0 &&
         !CompanionHazard.TryCreate(_room, position, out _);
-    private void BeginDismount()
-    {
-        _phase = DimitriPhase.Dismounting;_runtime.SetWramByte(0xd105,0);
-    }
     private int Distance(Vector2 point) => Math.Abs(Mathf.FloorToInt(point.X) - Mathf.FloorToInt(_precisePosition.X)) +
         Math.Abs(Mathf.FloorToInt(point.Y) - Mathf.FloorToInt(_precisePosition.Y));
     private void ApplySpeed(int speed, bool collide = true)

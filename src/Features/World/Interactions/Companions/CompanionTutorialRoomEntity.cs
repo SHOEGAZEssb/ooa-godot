@@ -86,7 +86,7 @@ internal sealed partial class CompanionTutorialRoomEntity : Node2D,
     {
         // interactionCoded0 deletes $02/$05 even without a companion. The
         // companion action owns the flag for these tutorials.
-        bool retire = _record.Completion == CompanionTutorialCompletion.RetireAfterEntryCheck;
+        bool retire = _record.SubId is 2 or 5;
         if (!CompanionRuntimeState.AnyActive(_runtime))
         {
             Finished = retire;
@@ -109,6 +109,8 @@ internal sealed partial class CompanionTutorialRoomEntity : Node2D,
         // remembered on-screen animal can remain active after Link dismounts.
         if ((_runtime.ReadField("wLinkObjectIndex") & 1) != 0)
         {
+            // Subid 2 requests the next eligible animal dismount before text.
+            if (_record.SubId == 2) _runtime.SetField("wForceCompanionDismount", 2);
             TextShown = true;
             _showText(_record.TextId, _record.Message, player.Position);
         }

@@ -1009,7 +1009,6 @@ public sealed partial class RoomEntityManager : IDisposable
 		_screenTransitionFrameAccumulator = 0.0;
 	}
 
-	private NativeLinkObjectPose? _preRiderCopyLinkPose;
 	internal IRoomEntity? ReservedCompanionAttack => _activeEntities.Concat(_outgoingEntities)
 		.SingleOrDefault(entity => entity is RickyPunchAttackRoomEntity or MooshStompAttackRoomEntity &&
 			entity is not IRoomEntityLifetime { Finished: true });
@@ -1018,8 +1017,7 @@ public sealed partial class RoomEntityManager : IDisposable
 		// Native ITEM, enemy and interaction handlers can read w1Link (D0)
 		// before func_410d copies the ridden object's coordinates. Godot's
 		// presentation synchronizes the rider earlier; retain the D0 pose.
-		_preRiderCopyLinkPose = player.CompanionRideActive || player.RaftRideActive || player.MinecartRideActive
-			? NativeLinkObjectPose.Capture(player) : null;
+		player.BeginNativeLinkPoseObservation();
 		_runtimeState.SetField("wBraceletGrabbingNothing", 0);
 		_runtimeState.SetField("wForceLinkPushAnimation", 0);
 		_runtimeState.SetField("wLinkTurningDisabled", (byte)(_runtimeState.ReadField("wLinkTurningDisabled") & 0x7f));
@@ -1176,7 +1174,7 @@ public sealed partial class RoomEntityManager : IDisposable
 			_enemyFrameAccumulator -= 1.0;
 			var frame = new RoomEntityFrame(
 				player, _enemyFrameCounter, anyButtonJustPressed, null,
-				LinkObjectPose: _specialObjectPassVisited ? _preRiderCopyLinkPose : null);
+				LinkObjectPose: _specialObjectPassVisited ? player.PreRiderCopyLinkPose : null);
 			foreach (IRoomEntity entity in _activeEntities.ToArray())
 			{
 				if ((!textActive || UpdatesDuringDialogue(entity)) &&

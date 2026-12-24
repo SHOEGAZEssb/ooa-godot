@@ -2,6 +2,23 @@ namespace Oracles;
 
 public partial class Player
 {
+	internal NativeLinkObjectPose? PreRiderCopyLinkPose { get; private set; }
+
+	internal void BeginNativeLinkPoseObservation() => PreRiderCopyLinkPose =
+		_companionRideControlled || _raftRideControlled || _minecartRideControlled
+			? NativeLinkObjectPose.Capture(this) : null;
+
+	private void AdvanceMountedLinkKnockback(double delta)
+	{
+		// linkRidingAnimal@state1 applies Link's own motion before ITEMs and
+		// enemies, then func_410d copies the ridden object's high bytes. Keep
+		// the D0 source pose current without changing the later rider pose.
+		Vector2 before = _precisePosition;
+		AdvanceTopDownKnockback(delta);
+		if (PreRiderCopyLinkPose is { } pose)
+			PreRiderCopyLinkPose = pose.Move(_precisePosition - before);
+	}
+
 	internal int AdvanceRaftKnockback()
 	{
 		if (!_raftRideControlled || _enemyKnockbackFrames <= 0)

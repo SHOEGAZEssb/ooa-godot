@@ -270,9 +270,18 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
             value=>session.Memory.SetField("wMenuDisabled",value));
     }
 
-    private IRoomEntity CreateCompanionTutorial(NativeObjectInstruction source, OracleRoomData room,
-        int companion, CompanionTutorialCompletion completion)
+    private IRoomEntity CreateCompanionTutorial(NativeObjectInstruction source, OracleRoomData room)
     {
+        // interactionCoded0 selects the species by subid / 2 and clamps to Moosh.
+        int companion = Math.Min(SpecialObjectId.Ricky + (source.SubId >> 1), SpecialObjectId.Moosh);
+        var completion = source.SubId switch
+        {
+            0 or 4 => CompanionTutorialCompletion.CompanionBelow,
+            1 or 6 => CompanionTutorialCompletion.CompanionAbove,
+            2 or 5 => CompanionTutorialCompletion.RetireAfterEntryCheck,
+            3 => CompanionTutorialCompletion.CompanionAboveInWater,
+            _ => throw new NotSupportedException($"{source.Source}: unknown companion tutorial subid ${source.SubId:x2}.")
+        };
         var texts = TalkNpcs.NativeTable("companion-tutorial-texts");
         var flags = TalkNpcs.NativeTable("companion-tutorial-flags");
         int textId = System.Buffers.Binary.BinaryPrimitives.ReadUInt16LittleEndian(texts.AsSpan(source.SubId * sizeof(ushort)));
@@ -565,24 +574,8 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
             static (factory, row, room) => new SeasonsCompanionInteraction(factory.Session, factory.TalkNpcs, row, room),
         { Id: SeasonsInteractionId.SunkenCityBullies, SubId: >= 0 and <= 2 } =>
             static (factory, row, room) => new SeasonsSunkenCityBully(factory.Session, factory.TalkNpcs, row, room),
-        { Id: InteractionId.CompanionTutorial, SubId: 0x00 } =>
-            static (factory, row, room) => factory.CreateCompanionTutorial(row, room,
-                SpecialObjectId.Ricky, CompanionTutorialCompletion.CompanionBelow),
-        { Id: InteractionId.CompanionTutorial, SubId: 0x01 } =>
-            static (factory, row, room) => factory.CreateCompanionTutorial(row, room,
-                SpecialObjectId.Ricky, CompanionTutorialCompletion.CompanionAbove),
-        { Id: InteractionId.CompanionTutorial, SubId: 0x03 } =>
-            static (factory, row, room) => factory.CreateCompanionTutorial(row, room,
-                SpecialObjectId.Dimitri, CompanionTutorialCompletion.CompanionAboveInWater),
-        { Id: InteractionId.CompanionTutorial, SubId: 0x04 } =>
-            static (factory, row, room) => factory.CreateCompanionTutorial(row, room,
-                SpecialObjectId.Moosh, CompanionTutorialCompletion.CompanionBelow),
-        { Id: InteractionId.CompanionTutorial, SubId: 0x05 } =>
-            static (factory, row, room) => factory.CreateCompanionTutorial(row, room,
-                SpecialObjectId.Moosh, CompanionTutorialCompletion.RetireAfterEntryCheck),
-        { Id: InteractionId.CompanionTutorial, SubId: CompanionTutorialRoomEntity.SeasonsMooshFloat } =>
-            static (factory, row, room) => factory.CreateCompanionTutorial(row, room,
-                SpecialObjectId.Moosh, CompanionTutorialCompletion.CompanionAbove),
+        { Id: InteractionId.CompanionTutorial, SubId: <= CompanionTutorialRoomEntity.SeasonsMooshFloat } =>
+            static (factory, row, room) => factory.CreateCompanionTutorial(row, room),
         { Id: SeasonsInteractionId.Troy, SubId: 0 } =>
             static (factory, row, room) => new SeasonsTroyRoomEntity(factory.Session, factory.TalkNpcs, row, room, factory._common),
         { Id: SeasonsInteractionId.LinkedMasterDiver, SubId: 0 } =>

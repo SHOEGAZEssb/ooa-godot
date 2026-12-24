@@ -511,13 +511,14 @@ internal sealed partial class MooshCompanionRoomEntity : TransitionOffsetNode2D,
         if (!OracleObjectMath.UpdateSpeedZ(ref _zFixed, ref _speedZ, 0x10)) return;
         if (TryBeginHazard())
             return;
-        if (_attackJustPressed)
+        var command = CompanionRuntimeState.ReadRideCommand(_runtime, _attackJustPressed, _itemJustPressed);
+        if (command == CompanionRideCommand.Attack)
         {
             _phase = MooshCompanionPhase.Airborne;
             _playSound(SoundId.SndJump);
             return;
         }
-        if (_itemJustPressed)
+        if (command == CompanionRideCommand.Dismount)
         {
             TryBeginDismount(player);
             return;
@@ -695,8 +696,7 @@ internal sealed partial class MooshCompanionRoomEntity : TransitionOffsetNode2D,
     {
         if (_phase != MooshCompanionPhase.Riding)
             return false;
-        _phase = MooshCompanionPhase.Dismounting;
-        return true;
+        return CompanionRuntimeState.TryEnterDismount(_runtime);
     }
 
     private void UpdateDismounting(Player player)

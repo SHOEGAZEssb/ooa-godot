@@ -423,6 +423,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSeasonsMooshPitTutorialPlacementRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsWaterfallTutorialRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsMooshStompTutorialRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsDimitriDismountTutorialRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsSunkenCityCompanionsRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsStealingFeatherRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsStrangeBrothersHouseRom, requiresRom: true, usesAgesFixture: false);
@@ -1603,6 +1604,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSharedMountedPackArrivalRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedMountedLinkPoseRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedRickyHopPunchRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedCompanionForcedDismountRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedLinkSlotRetirementRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedRoomPackGraphics, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedDynamicSparkleGraphicsRom, requiresRom: true, usesAgesFixture: false);

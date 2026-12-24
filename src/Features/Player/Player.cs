@@ -1771,7 +1771,7 @@ public partial class Player : Node2D
 			// while wLinkObjectIndex selects the companion, it owns A/B. Link still runs knockback before the rider
 			// copy restores his high coordinates.
 			if (_enemyKnockbackFrames > 0)
-				AdvanceTopDownKnockback(delta);
+				AdvanceMountedLinkKnockback(delta);
 			_walking = false;
 
 			Position = OracleObjectMath.ToPixelPosition(_precisePosition);
