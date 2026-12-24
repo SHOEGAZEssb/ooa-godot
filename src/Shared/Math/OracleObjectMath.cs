@@ -23,6 +23,15 @@ internal static class OracleObjectMath
         return ((coordinateDifference + radius) & 0xff) < ((radius * 2) & 0xff);
     }
 
+    // objectHCheckContainsPoint compares the absolute difference of unsigned
+    // high bytes, and rejects equality at either collision radius boundary.
+    internal static bool ObjectContainsPoint(Vector2 center, Vector2 point, int radiusX, int radiusY)
+    {
+        int x = Math.Abs((Mathf.FloorToInt(center.X) & 0xff) - (Mathf.FloorToInt(point.X) & 0xff));
+        int y = Math.Abs((Mathf.FloorToInt(center.Y) & 0xff) - (Mathf.FloorToInt(point.Y) & 0xff));
+        return x < radiusX && y < radiusY;
+    }
+
     /// <summary>
     /// Integrates 8.8 Z with airborne gravity. Landing clamps Z to zero and preserves impact speed for
     /// bounces.

@@ -62,7 +62,7 @@ public sealed partial class ValidationRoot
                 memory.SetField("wScrollMode", mode); native[0xcd00] = mode;
                 trampoline.UpdateFrame(frame, new List<RoomEntitySpawn>());
                 native.AdvanceInteractions(world.FrameCounter);
-                FailIf(trampoline.Parked != (native[slot + 4] == 2) ||
+                FailIf(trampoline.NativeState != native[slot + 4] || trampoline.Parked != (native[slot + 4] == 2) ||
                     room.GetPackedStorageMetatile(packed) != native[0xcf00 + packed],
                     $"Trampoline state one must install the original tile only when scroll mode allows it ({mode}).");
             }

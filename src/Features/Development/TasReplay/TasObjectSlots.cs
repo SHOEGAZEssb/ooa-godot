@@ -348,6 +348,14 @@ internal sealed record TasObjectSlots(
                     slot.fields["visible"] = false;
                     SetPosition(slot, tutorial.Position);
                 }
+                if (actor is TrampolineRoomEntity trampoline)
+                {
+                    slot.fields["id"] = 0x7c;
+                    slot.fields["subid"] = 0;
+                    slot.fields["state"] = trampoline.NativeState;
+                    slot.fields["visible"] = trampoline.Visible;
+                    SetPosition(slot, trampoline.Position);
+                }
                 if (actor is DungeonRollerRoomEntity roller)
                 {
                     slot.fields["id"] = InteractionId.Roller;

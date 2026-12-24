@@ -724,6 +724,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateNuunEnemyStates);
         RunIsolatedValidation(ValidateNuunWaterfall, requiresRom: true);
         RunIsolatedValidation(ValidateOracleObjectMath);
+        RunIsolatedValidation(ValidateSharedObjectContainsPointRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateOracleRandom);
         RunIsolatedValidation(ValidateOracleRandomRom, requiresRom: true);
         RunIsolatedValidation(ValidateOracleMovementRom, requiresRom: true);

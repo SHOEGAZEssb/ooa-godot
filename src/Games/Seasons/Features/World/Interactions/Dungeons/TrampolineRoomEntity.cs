@@ -20,6 +20,7 @@ internal sealed partial class TrampolineRoomEntity : DungeonInteractionVisualEnt
         ? InteractionGraphicsHeaders.For(AssetRoot).Get(0x7c, 0) : null;
     internal bool InitializationPending => !_initialized;
     internal bool Parked => _parked;
+    internal int NativeState => !_initialized ? 0 : !_parked ? 1 : _moving != 0 ? 3 : _animating ? 4 : 2;
 
     internal TrampolineRoomEntity(NativeObjectInstruction source, OracleRoomData room, SeasonsGameplaySession session,
         DungeonInteractionVisual visual)
@@ -87,8 +88,8 @@ internal sealed partial class TrampolineRoomEntity : DungeonInteractionVisualEnt
         int z = (sbyte)player.ObjectZHigh;
         if (z != 0)
         {
-            Vector2 distance = (player.Position - Position).Abs();
-            if (distance.X > BounceRadius || distance.Y > BounceRadius) return;
+            if (!OracleObjectMath.ObjectContainsPoint(Position, player.PrecisePosition, BounceRadius, BounceRadius))
+                return;
             if (z < -24) _fellFromAbove = true;
             if (z < -4) return;
             if (!_fellFromAbove && !_session.Transitions.IsTransitioning && !player.TrampolineActive)
