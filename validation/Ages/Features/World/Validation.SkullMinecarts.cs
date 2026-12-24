@@ -33,6 +33,7 @@ public sealed partial class ValidationRoot
         ResetMinecartsForValidation(runtime, data.Minecarts(2));
         LoadValidationRoom(4, 0x91);
         _player.WarpTo(new Vector2(120, 152));
+        runtime.SetField("wScrollMode", 2);
         _entities.LoadRoom(4, _currentRoom, EnemyPlacementContext.FromWarpDestination(0xff));
         Step();
         AssertInitialBuffer();

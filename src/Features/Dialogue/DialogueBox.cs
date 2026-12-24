@@ -24,6 +24,12 @@ public partial class DialogueBox : Node2D
     static DialogueBox() { }
 
     private Func<float> _gameplayCameraY = () => 0;
+    private Func<bool> _nativeTextAdmission = static () => true;
+
+    // bank0.textThreadStart discards a pending textbox on a nonzero
+    // scroll mode whose bit 0 is clear (whiteout/scrolling).
+    internal static bool NativeTextThreadCanStart(byte scrollMode) => scrollMode == 0 || (scrollMode & 1) != 0;
+    internal void SetNativeTextAdmission(Func<bool> admission) => _nativeTextAdmission = admission;
     private bool _gameplayPresentation;
     private int _presentationOffsetY;
     internal int? SourceTextId { get; private set; }
@@ -346,6 +352,11 @@ public partial class DialogueBox : Node2D
         int? sourceTextId = null)
     {
         ArgumentNullException.ThrowIfNull(message);
+        if (!_nativeTextAdmission())
+        {
+            if (_open || Visible) Close();
+            return;
+        }
         _retainedPresentation?.Dispose();
         _retainedPresentation = null;
         _scrollStartPresentation?.Dispose();

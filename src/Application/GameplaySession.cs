@@ -113,6 +113,7 @@ internal sealed class GameplaySession : IDisposable
         scene.Dialogue.ApplicationUpdateOwned = true;
         scene.Dialogue.SetSoundPlayer(sound.PlaySound);
         scene.Dialogue.SetLinkNameProvider(() => _save.LinkName);
+        scene.Dialogue.SetNativeTextAdmission(() => DialogueBox.NativeTextThreadCanStart(memory.ReadField("wScrollMode")));
         scene.Dialogue.SetBackgroundPaletteState(rooms.BackgroundPalettes);
         scene.Dialogue.SetAlternatePalettePriorityHandler(scene.Player.SetAlternateTextboxPalettePriority);
         scene.Dialogue.MessageSpeed = _save.TextSpeed;

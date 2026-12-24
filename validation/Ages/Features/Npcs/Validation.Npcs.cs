@@ -3690,6 +3690,7 @@ public sealed partial class ValidationRoot
             respawn.RecordCurrentPoint();
         };
         _player.WarpTo(new Vector2(0x78, 0x88));
+        entranceManager.RuntimeState.SetField("wScrollMode", 2);
         entranceManager.LoadRoom(
             4, entranceRooms.CurrentRoom,
             EnemyPlacementContext.FromWarpDestination(0xff));
@@ -3704,6 +3705,7 @@ public sealed partial class ValidationRoot
             entranceSave.RespawnGroup != 4 || entranceSave.RespawnRoom != 0xe7 ||
             entranceSave.RespawnY != 0x88 || entranceSave.RespawnX != 0x78,
             "Dungeon-stuff $12:$00 did not show TX_020f, delete, and record the 4:e7 checkpoint.");
+        entranceManager.RuntimeState.SetField("wScrollMode", 1);
         entranceManager.LoadRoom(4, entranceRooms.CurrentRoom);
         FailIf(
             entranceManager.Entities<Node2D>().Count != 6,
@@ -3714,6 +3716,7 @@ public sealed partial class ValidationRoot
             "Direct room 4:e7 load did not delete dungeon-stuff on its first non-whiteout update.");
         entranceText = 0;
         _player.WarpTo(new Vector2(0x78, 0x77));
+        entranceManager.RuntimeState.SetField("wScrollMode", 2);
         entranceManager.LoadRoom(
             4, entranceRooms.CurrentRoom,
             EnemyPlacementContext.FromWarpDestination(0xff));

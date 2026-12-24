@@ -1950,7 +1950,6 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                     Resources.DungeonEntrances.Entry(record.Dungeon),
                     Resources.DungeonEntrances.EntryMinimumY, Resources.DungeonEntrances.EntryRadius,
                     _runtimeState,
-                    placementContext.Kind == EnemyPlacementEntryKind.ScreenWarp,
                     dungeon => StaticObjectState.LoadDungeon(_runtimeState, dungeon),
                     owner.OnDungeonEntranceTriggered);
 

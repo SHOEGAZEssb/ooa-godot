@@ -695,7 +695,6 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
             {Id:InteractionId.DungeonStuff,SubId:0} when session.Rooms.CurrentDungeonIndex >= 0 =>
                 new DungeonEntranceRoomEntity(new(source.X,source.Y),DungeonEntrances.Entry(session.Rooms.CurrentDungeonIndex),
                     DungeonEntrances.EntryMinimumY,DungeonEntrances.EntryRadius,session.Memory,
-                    placement.Kind==EnemyPlacementEntryKind.ScreenWarp,
                     dungeon=>StaticObjectState.LoadDungeon(session.Memory,dungeon),
                     (id,message)=>{session.ShowText(id,message);session.Checkpoints.RecordCurrentPoint();}),
             { Id: InteractionId.DungeonScript } => CreateDungeonScript(source, room),

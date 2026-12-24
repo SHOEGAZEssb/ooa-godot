@@ -11,7 +11,8 @@ internal sealed class DungeonEntranceRoomEntity : RoomEntityAdapter<Node2D>,
     private readonly OracleRuntimeState _runtimeState;
     private readonly Action<int, string> _triggered;
     private readonly Action<int> _initializeStaticObjects;
-    private readonly bool _whiteoutEntry;
+    // dungeonStuff.s state0 checks the live scroll-mode bit, including file reload.
+    private bool WhiteoutEntry => (_runtimeState.ReadField("wScrollMode") & 0x02) != 0;
     private bool _initialized;
 
     internal DungeonEntranceRoomEntity(
@@ -19,7 +20,6 @@ internal sealed class DungeonEntranceRoomEntity : RoomEntityAdapter<Node2D>,
         EntryRecord record,
         int entryMinimumY, int entryRadius,
         OracleRuntimeState runtimeState,
-        bool whiteoutEntry,
         Action<int> initializeStaticObjects,
         Action<int, string> triggered)
         : base(new Node2D { Name = "DungeonEntrance", Visible = false }, static _ => { }, NativeObjectPool.Interaction)
@@ -28,7 +28,6 @@ internal sealed class DungeonEntranceRoomEntity : RoomEntityAdapter<Node2D>,
         _record = record;
         _entryMinimumY = entryMinimumY; _entryRadius = entryRadius;
         _runtimeState = runtimeState;
-        _whiteoutEntry = whiteoutEntry;
         _initializeStaticObjects = initializeStaticObjects;
         _triggered = triggered;
     }
@@ -42,7 +41,7 @@ internal sealed class DungeonEntranceRoomEntity : RoomEntityAdapter<Node2D>,
     {
         // INTERAC$12:$00 deletes in state0 when SCROLLMODE_02 is clear.
         // Ordinary scrolling must release this slot before the eye scanner.
-        if (!_whiteoutEntry) Finished = true;
+        if (!WhiteoutEntry) Finished = true;
         return ScreenTransitionPresentation.Hidden;
     }
 
@@ -53,7 +52,7 @@ internal sealed class DungeonEntranceRoomEntity : RoomEntityAdapter<Node2D>,
         if (!_initialized)
         {
             _initialized = true;
-            if (!_whiteoutEntry || frame.Player.Position.Y < _entryMinimumY)
+            if (!WhiteoutEntry || frame.Player.Position.Y < _entryMinimumY)
             {
                 Finished = true;
                 return;

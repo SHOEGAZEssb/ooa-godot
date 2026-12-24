@@ -24,6 +24,7 @@ public partial class ValidationRoot
         {
             requests=0;
             _player.WarpTo(position);
+            manager.RuntimeState.SetField("wScrollMode", 2);
             manager.LoadRoom(4,room,EnemyPlacementContext.FromWarpDestination(0xff));
         }
         try
@@ -86,9 +87,12 @@ public partial class ValidationRoot
         // approach the actual entrance trigger on its room floor, then repeat
         // the contact after closing the title. This is one room interaction.
         LoadValidationRoom(4,0xbb);
+        _entities.RuntimeState.SetField("wScrollMode", 2);
         _entities.LoadRoom(4,_currentRoom,EnemyPlacementContext.FromWarpDestination(0xff));
         _player.WarpTo(new(120,160));
         FailIf(_currentRoom.IsSolid(_player.Position),"Crown title approach must start on real floor.");
+        StepGameplayUpdates(1,Vector2.Up); // state zero during whiteout, before title contact
+        _entities.RuntimeState.SetField("wScrollMode", 1);
         for(int i=0;!_dialogue.IsOpen && i<40;i++) StepGameplayUpdates(1,Vector2.Up);
         FailIf(!_dialogue.IsOpen || !_dialogue.CurrentMessage.Contains("Crown",StringComparison.Ordinal) ||
             _saveData.RespawnGroup!=4 || _saveData.RespawnRoom!=0xbb,

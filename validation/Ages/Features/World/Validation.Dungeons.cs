@@ -163,6 +163,7 @@ public sealed partial class ValidationRoot
         runtime.SetWramByte(AgesGameContent.SwitchStateAddress, 0xaa);
         runtime.SetWramByte(AgesGameContent.SpinnerStateAddress, 0xff);
         _player.WarpTo(new Vector2(0x78, 0x88));
+        runtime.SetField("wScrollMode", 2);
         manager.LoadRoom(
             4, room, EnemyPlacementContext.FromWarpDestination(0xff));
         manager.AdvanceEntityFrames(update, _player);
