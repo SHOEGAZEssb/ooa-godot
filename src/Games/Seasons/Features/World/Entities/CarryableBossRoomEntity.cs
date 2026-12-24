@@ -6,7 +6,8 @@ internal sealed class CarryableBossRoomEntity(CarryableBossCharacter actor, Enem
         EnemyCombatDescriptor.WithContactDamage(source, actor, EnemyDefinitionDatabase.For(source.AssetRoot).Get(source.Id, source.SubId).DamageQuarters,
             actor.TakeSwordHit, actor.TakeBurnHit, actor.AcceptedSwordHit, world.OnSoundRequested, deathPuffAllowed: () => false,
             acceptedHitSound: SoundId.SndBossDamage,
-            completedOutcome: () => RoomEnemyOutcome.BossTeardown(source.KillableEnemyIndex)), collisionZ: () => actor.ZFixed >> 8),
+            completedOutcome: () => actor.OrdinaryDeath ? RoomEnemyOutcome.EnemyDie(source.KillableEnemyIndex)
+                : RoomEnemyOutcome.BossTeardown(source.KillableEnemyIndex)), collisionZ: () => actor.ZFixed >> 8),
         IFixedRoomEntity, IScreenTransitionPreloadRoomEntity, INativeBraceletRoomEntity, IBraceletChildRoomEntity,
         IReservedBraceletCollisionRoomEntity, IPostObjectMeleeCollisionRoomEntity
 {

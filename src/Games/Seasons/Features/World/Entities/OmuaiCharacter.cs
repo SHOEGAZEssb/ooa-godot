@@ -17,7 +17,8 @@ internal sealed partial class OmuaiCharacter : CarryableBossCharacter, ITerrainS
     private int _counter, _angle, _speedZ, _edge, _hops;
     private byte _pool;
     private Vector2 _target;
-    private bool _hit, _dying, _deathReady, _terrainEffects;
+    private bool _hit, _dying, _deathReady, _terrainEffects, _ordinaryDeath;
+    internal override bool OrdinaryDeath => _ordinaryDeath;
     int? ITerrainShadowSource.TerrainShadowZHigh => _terrainEffects ? ZFixed >> 8 : null;
     internal override bool Grabbable => State is 4 or 11;
     internal override int Weight => 3;
@@ -48,14 +49,19 @@ internal sealed partial class OmuaiCharacter : CarryableBossCharacter, ITerrainS
 
     internal override void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns, Action publish, Action drop)
     {
+        bool justHit = NativeHitPending;
         if (IsDead || BeginFrame(continueDuringHitAndKnockback:true) && !_deathReady) return;
         if (State == 0) ConsumeNativeStandardInit(_world.Random);
-        if (Health == 0)
+        // JUST_HIT runs the ordinary species state even at zero health.
+        // NO_HEALTH is dispatched on the next visit.
+        if (Health == 0 && !justHit)
         {
             if (!_dying && _world.Entities<OmuaiCharacter>().Any(other => other != this && !other.IsDead))
             {
+                _ordinaryDeath = true;
                 Finish();
-                _world.TryCreatePuzzlePuff(Position);
+                spawns.Add(new EnemyDeathPuffSpawn(Position, EnemyId: SeasonsEnemyId.Omuai,
+                    DecrementsRoomCount: true, DropsItem: false, ZHigh: ZFixed >> 8));
                 return;
             }
             _counter = AdvanceBossDeath(_world, SeasonsEnemyId.Omuai, ref _dying, _counter, spawns);

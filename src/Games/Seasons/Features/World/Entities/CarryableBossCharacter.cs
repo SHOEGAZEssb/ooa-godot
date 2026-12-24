@@ -20,6 +20,7 @@ internal abstract partial class CarryableBossCharacter : EnemyCharacter
 
     internal abstract bool Grabbable { get; }
     internal abstract int Weight { get; }
+    internal virtual bool OrdinaryDeath => false;
     internal virtual void AcceptedSwordHit(Vector2 origin, EnemyKnockbackStrength strength) { }
     internal abstract void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns, Action publish, Action drop);
     internal void BeginGrab() { State = 2; Substate = 0; }

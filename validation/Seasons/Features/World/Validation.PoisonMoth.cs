@@ -583,6 +583,64 @@ public sealed partial class ValidationRoot
         finally { root.Free(); }
     }
 
+    private void ValidateSeasonsOmuaiOrdinaryDeathRom()
+    {
+        var root = StartSeasonsAfterImpa(false);
+        try
+        {
+            var s = root._seasonsGameplay!;
+            var app = new ApplicationValidationFixture(root);
+            EnterOmuaiRoom(s);
+            app.Step(1, Vector2.Zero);
+            var boss = s.Entities.Entities<OmuaiCharacter>().First();
+            ThrowOmuai(s, app, boss);
+            s.Link.WarpTo(new(200, 104));
+            for (int tick = 0; tick < 240 && boss.State != 14; tick++) app.Step(1, Vector2.Zero);
+            FailIf(boss.State != 14, "The original return walk must be active before lethal contact.");
+            Vector2 target = SomariaPrivate<Vector2>(boss, "_target");
+            FailIf(boss.Position.Floor() == target || boss.Animation.RemainingUpdates <= 1,
+                "The fixture needs an ordinary movement and animation countdown visit.");
+
+            // Stage the post-collision bytes on the original enemy page. The
+            // original updateEnemies dispatch handles JUST_HIT, clears bit7,
+            // then dispatches NO_HEALTH on the following update.
+            const int at = 0xd080, puff = 0xd0c0;
+            var native = new LinkCollisionRom(bankedStack: true, game: OracleGame.Seasons);
+            native[at] = 3; native[at + 1] = SeasonsEnemyId.Omuai;
+            native[at + 4] = 14; native[at + 0x10] = ObjectSpeed.Speed100;
+            native[at + 0x1a] = 0x82;
+            native[at + 0x20] = (byte)boss.Animation.RemainingUpdates;
+            native[at + 0x24] = 0x72;
+            native[at + 0x2a] = 0x84; native[at + 0x2b] = 0x20;
+            native[at + 0x32] = (byte)target.Y; native[at + 0x33] = (byte)target.X;
+            // Another Omuai ID is resident; isolate its dispatch from the dying actor.
+            native[0xd181] = SeasonsEnemyId.Omuai;
+            var position = OracleObjectPosition.FromPixels(boss.Position);
+            native.Word(at + 10, position.YFixed); native.Word(at + 12, position.XFixed);
+            native.Word(at + 14, boss.ZFixed);
+            FailIf(!boss.TakeSwordHit(boss.Position, boss.Health), "The exposed Omuai must accept lethal contact.");
+            boss.DeferNativeHitStatus();
+
+            var adapter = s.Entities.EntityAdapters<CarryableBossRoomEntity>().Single(a => a.Node == boss);
+            var spawns = new List<RoomEntitySpawn>();
+            native.Call(0x2e86, bank: 0, restoresBank: false);
+            adapter.UpdateFrame(new(s.Link, s.Entities.FrameCounter, false), spawns);
+            FailIf(boss.IsDead || !boss.Visible || boss.NativeHitPending || native[at] == 0 ||
+                native[at + 0x2a] != 4 || boss.Position != new Vector2(native.Word(at + 12), native.Word(at + 10)) / 256 ||
+                boss.Animation.RemainingUpdates != native[at + 0x20] || spawns.Count != 0,
+                $"Omuai JUST_HIT must complete the original walk and not allocate a puff: clone {boss.Position}, native {native.Word(at + 12)/256f},{native.Word(at + 10)/256f}.");
+
+            native.Call(0x2e86, bank: 0, restoresBank: false);
+            adapter.UpdateFrame(new(s.Link, s.Entities.FrameCounter, false), spawns);
+            FailIf(!boss.IsDead || !boss.OrdinaryDeath || native[at] != 0 ||
+                native[puff] != 3 || native[puff + 1] != 2 || native[puff + 2] != SeasonsEnemyId.Omuai || native[puff + 7] != 0x81 ||
+                spawns.SingleOrDefault() is not EnemyDeathPuffSpawn { EnemyId: SeasonsEnemyId.Omuai, DecrementsRoomCount: true, DropsItem: false } death ||
+                death.Position.Floor() != new Vector2(native.Word(puff + 12), native.Word(puff + 10)) / 256,
+                $"Omuai NO_HEALTH must retire through enemyDie_withoutItemDrop: clone dead {boss.IsDead}, ordinary {boss.OrdinaryDeath}, spawns [{string.Join(',', spawns)}], native enemy {native[at]}, part {native[puff]:x2}:{native[puff+1]:x2}:{native[puff+2]:x2}, flags {native[puff+7]:x2}, XY {native.Word(puff+12)/256f},{native.Word(puff+10)/256f}.");
+        }
+        finally { root.Free(); }
+    }
+
     private void ValidateSeasonsPoisonMothOmuai()
     {
         var root = StartSeasonsAfterImpa(false);
