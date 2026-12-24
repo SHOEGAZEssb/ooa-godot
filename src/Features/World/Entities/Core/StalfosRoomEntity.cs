@@ -41,7 +41,7 @@ internal sealed class StalfosRoomEntity
                 stalfos.TakeSwordHit,
                 damage => stalfos.TakeSwordHit(Vector2.Zero, damage),
                 stalfos.ApplySwordKnockback,
-                soundRequested), collisionZ: () => stalfos.ZFixed >> 8)
+                soundRequested, acceptedLinkContact: stalfos.DeferNativeHitStatus), collisionZ: () => stalfos.ZFixed >> 8)
     { _canSpawnPart = canSpawnPart ?? (static () => true); }
 
 

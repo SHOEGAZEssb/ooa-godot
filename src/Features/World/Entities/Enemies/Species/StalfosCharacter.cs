@@ -13,6 +13,7 @@ public partial class StalfosCharacter : EnemyCharacter, ISwitchHookEnemy, ITerra
     private StalfosState _state;
     private int _counter1;
     private int _angle;
+    private int _nativeSpeedRaw;
     private int _zFixed;
     private int _speedZ;
     private bool _jumpCollision = true;
@@ -48,6 +49,7 @@ public partial class StalfosCharacter : EnemyCharacter, ISwitchHookEnemy, ITerra
         _sound = sound ?? (static _ => { });
         _movement = new EnemyTerrainMovement(this, room);
         _state = StalfosState.Uninitialized;
+        _nativeSpeedRaw = record.SpeedRaw;
         _zFixed = zHigh << 8;
 
         InitializeEnemy(
@@ -64,7 +66,7 @@ public partial class StalfosCharacter : EnemyCharacter, ISwitchHookEnemy, ITerra
         ConfigureSwordKnockback(
             room,
             EnemyKnockbackMotion.Terrain,
-            checksHazards: true);
+            checksHazards: true, nativeSpeed: () => _nativeSpeedRaw);
         ConfigureHazards(room, zPosition: () => _zFixed);
     }
 
@@ -85,6 +87,7 @@ public partial class StalfosCharacter : EnemyCharacter, ISwitchHookEnemy, ITerra
             Math.Abs(OracleObjectPosition.HighByte(linkPosition.Y) - OracleObjectPosition.HighByte(Position.Y)) < _behavior.DodgeDistance)
         {
             _state = StalfosState.Jumping;
+            _nativeSpeedRaw = _behavior.JumpSpeedRaw;
             ZIndex = ObjectDrawPriority.InFrontOfLinkZIndex;
             _speedZ = _behavior.JumpSpeedZ;
             _jumpCollision = false;
@@ -103,6 +106,7 @@ public partial class StalfosCharacter : EnemyCharacter, ISwitchHookEnemy, ITerra
             Math.Abs((int)Position.X - (int)linkPosition.X) + Math.Abs((int)Position.Y - (int)linkPosition.Y) < stompRange)
         {
             _state = StalfosState.StompRise;
+            _nativeSpeedRaw = ObjectSpeed.Speed180;
             _speedZ = stompSpeedZ;
             _angle = OracleObjectMovement.Shared.RelativeAngle(Position, cachedLinkTarget ?? linkPosition);
             ZIndex = ObjectDrawPriority.InFrontOfLinkZIndex;
@@ -152,6 +156,7 @@ public partial class StalfosCharacter : EnemyCharacter, ISwitchHookEnemy, ITerra
                 if (OracleObjectMath.UpdateSpeedZ(ref _zFixed, ref _speedZ, _behavior.JumpGravity))
                 {
                     _state = StalfosState.Deciding;
+                    _nativeSpeedRaw = Record.SpeedRaw;
                     SetAnimation(0);
                     ZIndex = ObjectDrawPriority.BehindLinkZIndex;
                 }
@@ -237,6 +242,7 @@ public partial class StalfosCharacter : EnemyCharacter, ISwitchHookEnemy, ITerra
             ? OracleObjectMovement.Shared.RelativeAngle(Position, linkPosition)
             : result.High & 0x1f;
         _state = StalfosState.Walking;
+        _nativeSpeedRaw = Record.SpeedRaw;
         RestartAnimation(0);
     }
 }

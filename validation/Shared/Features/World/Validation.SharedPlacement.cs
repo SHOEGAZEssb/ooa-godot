@@ -49,6 +49,64 @@ public sealed partial class ValidationRoot
             });
     }
 
+    private void ValidateSharedShutterSourceLayoutRom()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, (root, _) =>
+            {
+                bool ages = game == OracleGame.Ages;
+                const int group = 4;
+                int roomId = ages ? 0x9d : 0x6a, packed = ages ? 0xa7 : 0x05;
+                int subid = ages ? 0x0a : 0x08;
+                if (ages) root.LoadDebugRoom(group, roomId);
+                else root._seasonsGameplay!.DebugTravel(group, roomId);
+                var session = root._gameplaySession!;
+                var rooms = session.Rooms;
+                var room = rooms.CurrentRoom;
+                var world = session.Entities;
+                var player = root._scene.Player;
+                var memory = rooms.RuntimeState;
+                var data = new DungeonPuzzleDatabase(rooms.AssetRoot);
+                var point = OracleRoomData.MetatileCenter(packed);
+                if (!ages)
+                    FailIf(room.GetMetatile(point) != data.OpenTile || room.IsSolid(point),
+                        "Seasons D4's actual source north door is already open and must survive object parsing.");
+                foreach (bool initiallyOpen in new[] { true, false })
+                {
+                    world.Clear(); root._scene.Dialogue.Close();
+                    player.WarpTo(new(120, 80));
+                    byte tile = (byte)(initiallyOpen ? data.OpenTile : data.ClosedTile(subid));
+                    room.SetPositionTileAndCollision(point, tile, null, 0);
+                    var record = new DungeonMechanicDatabaseRecord(group, roomId, 0, InteractionId.DoorController,
+                        subid, packed, 0, TriggerPredicate.None, true);
+                    var native = new BraceletRom(room, player.PrecisePosition, 0, 0xff, game: game);
+                    native.LoadSave(rooms.SaveData);
+                    native[0xcd00] = 1;
+                    native.SetNativeByte(memory.FieldAddress("wNumEnemies"), 0);
+                    var door = new DungeonDoorRoomEntity(memory, record, room, data, () => 0, _ => false,
+                        world.ToScreen, world.AnimationTick, world.OnSoundRequested, default, true, rooms.TrySetTile,
+                        world.UpdateBossShutterSignal, world.IsScriptTextActive, world.IsOutgoingEntity, () => world.DoorPaletteFadeActive);
+                    world.AddEntity(door);
+                    FailIf(room.GetMetatile(point) != tile, $"{game}: an INTERAC$1e allocation must preserve the layout it observes.");
+                    int at = 0xd040 + world.InteractionSlots.RequireIndex(door) * 0x100;
+                    native.SetNativeByte(at, 1); native.SetNativeByte(at + 1, InteractionId.DoorController);
+                    native.SetNativeByte(at + 2, (byte)subid); native.SetNativeByte(at + 0x0b, (byte)packed);
+                    int finish = 0;
+                    for (int visit = 1; visit <= 12; visit++)
+                    {
+                        native.AdvanceInteractions(world.FrameCounter);
+                        world.UpdateNativeInteractionPass(player, world.FrameCounter);
+                        FailIf(door.Finished != (native.ReadNativeByte(at) == 0) ||
+                            room.GetMetatile(point) != native.ReadNativeByte(0xcf00 + packed),
+                            $"{game}: source layout {tile:x2}, enemy-shutter visit {visit} differs from native lifetime/tile.");
+                        if (door.Finished) { finish = visit; break; }
+                    }
+                    FailIf(finish != (initiallyOpen ? 5 : 11),
+                        $"{game}: already-open shutter must delete without an invented six-update animation.");
+                }
+            });
+    }
+
     private static void CheckSharedPlacement(FrontendValidationRoot root, bool batched)
     {
         var rooms=root._gameplaySession!.Rooms;

@@ -408,6 +408,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSharedTerrainAirBoundaryRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedDiveJumpCollisionRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedShutterEntryGateRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedShutterSourceLayoutRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateAirborneBoundaryRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedEdgeWarpWalkRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedStationaryArrivalMenuRom, requiresRom: true, usesAgesFixture: false);
@@ -1647,6 +1648,8 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSharedScrollTreasureGraphicsRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedTextboxControlHandoffRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedStalfosScrollRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedStalfosBodyContactRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedStalfosWallRecoilRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedEnemyStateZeroHealthRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedPincerStateZeroHealthRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedKeeseRevealGraphics, requiresRom: true, usesAgesFixture: false);

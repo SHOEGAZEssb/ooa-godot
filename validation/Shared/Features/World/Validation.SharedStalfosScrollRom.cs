@@ -106,4 +106,66 @@ public sealed partial class ValidationRoot
                 }
             });
     }
+    private void ValidateSharedStalfosWallRecoilRom()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, (root, _) =>
+            {
+                var session = root._gameplaySession!;
+                var rooms = session.Rooms;
+                var room = rooms.CurrentRoom;
+                var world = session.Entities;
+                var player = root._scene.Player;
+                world.Clear(); root._scene.Dialogue.Close(); player.WarpTo(new(120, 40));
+                // The leftward recoil's upper probe hits the top-right quarter,
+                // while the lower probe sees clear floor. Its native $60 Y
+                // slide sustains recoil until the full counter expires.
+                Vector2 position = new(70, 72.25f);
+                for (int y = 3; y <= 5; y++)
+                for (int x = 3; x <= 5; x++)
+                    room.SetPositionTileAndCollision(new(x * 16 + 8, y * 16 + 8), 0xa0, 0, 0);
+                room.SetPositionTileAndCollision(new(56, 72), 0xa0, 4, 0);
+                FailIf(!world.TrySpawnDebugEnemy(EnemyId.Stalfos, 0, position.Floor(), out string error), error);
+                var actor = world.Entities<StalfosCharacter>().Single();
+                actor.Position = position;
+                var native = SharedNativeEnemyReference(rooms, player, EnemyId.Stalfos);
+                const int at = 0xd080;
+                native[at] = 1; native[at + 1] = EnemyId.Stalfos;
+                native.Word(at + 0x0a, (int)(position.Y * 256));
+                native.Word(at + 0x0c, (int)(position.X * 256));
+                var seed = world.Random.CurrentBytes;
+                native[0xff94] = seed.Rng1; native[0xff95] = seed.Rng2;
+                void Step()
+                {
+                    native.AdvanceEnemies(world.FrameCounter); native.AdvanceParts();
+                    using var pass = world.RunObjectPass(FixedUpdateClock.UpdateDelta, player);
+                    while (pass.MoveNext()) { }
+                }
+                Step();
+                Vector2 origin = position + Vector2.Right * 8;
+                const int radius = 6, damage = 2;
+                native.CheckDeclaredItemCollision(ItemCollisionType.L1Sword, damage, origin, -2, radius, ItemId.Sword);
+                world.ApplySwordHit(new Rect2(origin - Vector2.One * radius, Vector2.One * (radius * 2)),
+                    origin, damage, EnemyKnockbackStrength.Low, itemZ: -2);
+                world.ResolvePostObjectCollisions(player);
+                FailIf(actor.Health != 0 || native[at + 0x29] != 0 || !actor.NativeHitPending,
+                    $"{game}: native wall recoil fixture must publish a lethal sword contact.");
+                int visits = 0; bool slid = false;
+                while (native[at] != 0 && visits < 16)
+                {
+                    Step(); visits++;
+                    bool occupied = world.EnemySlots.IsReserved(0);
+                    FailIf(occupied != (native[at] != 0), $"{game}: native recoil must not retire the enemy early at visit {visits}.");
+                    if (!occupied) break;
+                    var expected = new Vector2(native.Word(at + 0x0c) / 256f, native.Word(at + 0x0a) / 256f);
+                    slid |= expected.Y != position.Y;
+                    FailIf(actor.Position != expected || actor.KnockbackCounter != native[at + 0x2d] ||
+                        actor.InvincibilityCounter != native[at + 0x2b] || actor.NativeHitPending != ((native[at + 0x2a] & 0x80) != 0),
+                        $"{game}: lethal wall recoil visit {visits} differs in XY/status/counter.");
+                }
+                FailIf(!slid || visits != 10 || native[at] != 0,
+                    $"{game}: original one-sided recoil must slide and survive its eight-counter countdown before death.");
+            });
+    }
+
 }

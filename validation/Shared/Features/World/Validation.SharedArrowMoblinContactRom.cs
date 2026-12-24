@@ -2,6 +2,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void ValidateSharedStalfosBodyContactRom() => CompareSharedEnemyBodyContactRom(EnemyId.Stalfos);
     private void ValidateSharedArrowMoblinContactRom() => CompareSharedEnemyBodyContactRom(EnemyId.ArrowMoblin);
     private void ValidateSharedWhispBodyContactRom() => CompareSharedEnemyBodyContactRom(EnemyId.Whisp);
     private void ValidateSharedRopeBodyContactRom() => CompareSharedEnemyBodyContactRom(EnemyId.Rope);
@@ -44,6 +45,7 @@ public sealed partial class ValidationRoot
                 (int State, int Counter) Motion() => actor switch
                 {
                     ArrowMoblinCharacter moblin => ((int)moblin.State, moblin.Counter),
+                    StalfosCharacter stalfos => ((int)stalfos.State, stalfos.Counter1),
                     RopeCharacter rope => ((int)rope.State, rope.Counter),
                     HardhatBeetleCharacter beetle => (beetle.Initialized ? 8 : 0, 0),
                     WhispCharacter whisp => (whisp.TransformationState, whisp.Counter1),

@@ -102,21 +102,10 @@ internal sealed partial class DungeonDoorRoomEntity : DungeonMechanicRoomEntity,
         _isOutgoing = isOutgoing ?? (_ => false);
         _paletteFadeActive = paletteFadeActive ?? (() => false);
 
-        // loadTilesetAndRoomLayout restores the source layout on every room
-        // parse. replaceShutterForLinkEntering changes only the shutter on
-        // Link's incoming packed position to floor before object parsing.
-        // AgesWorldData caches mutable room instances, so reproduce either
-        // source state explicitly before state 0 runs.
+        // The layout loader already restored the original tiles and applied
+        // replaceShutterForLinkEntering before parsing this interaction.
+        // State zero must preserve those tiles, including already-open doors.
         _precisePosition = Position;
-        // entry/torch scripts observe the original substituted layout, even
-        // when another solid tile means their closing animation is skipped.
-        if (record.SubId is > 0 and < 0x10) _room.SetPositionTileAndCollision(
-            Position,
-            (byte)(_enteredThroughThisDoor
-                ? _data.OpenTile
-                : _data.ClosedTile(_record.SubId)),
-            null,
-            _animationTick());
     }
 
     public void UpdateDuringScreenTransition(RoomEntityFrame frame)
