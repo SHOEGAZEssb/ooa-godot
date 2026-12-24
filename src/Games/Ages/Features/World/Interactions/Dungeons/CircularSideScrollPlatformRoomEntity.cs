@@ -109,7 +109,7 @@ internal sealed partial class CircularSideScrollPlatformRoomEntity :
             radiusY: _record.CollisionRadius,
             radiusX: _record.CollisionRadius,
             platformAngle: _angle,
-            riding: _linkRiding);
+            riding: _riding.IsOwner(this));
 
     void IRoomEntity.SetTransitionDrawOffset(Vector2 offset) =>
         SetTransitionDrawOffset(offset);

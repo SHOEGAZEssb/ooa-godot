@@ -1,31 +1,42 @@
 namespace Oracles;
 
-/// <summary>Shared rider publication consumed by Link before the next interaction pass.</summary>
-internal sealed class MovingPlatformRidingState
+/// <summary>Native rider byte consumed by Link before the next object pass.</summary>
+internal sealed class MovingPlatformRidingState(OracleRuntimeState memory, Func<IRoomEntity, byte> pageOf)
 {
-    private IPlayerRideableRoomEntity? _owner;
-    private bool _instrument;
-    internal bool HasRiderOrInstrument => _owner is not null || _instrument;
+    internal bool HasRiderOrInstrument => memory.ReadField("wLinkRidingObject") != 0;
 
-    internal void BeginUpdate(int instrument)
+    internal void BeginUpdate(int instrument) =>
+        memory.SetField("wLinkRidingObject", checked((byte)instrument));
+
+    // The ROM stores D (the high WRAM byte), not a typed object identity.
+    // Enemy, interaction and part occupants of the same page can alias.
+    internal bool IsOwner(IRoomEntity platform)
     {
-        _owner = null;
-        _instrument = instrument != 0;
+        byte page = pageOf(platform);
+        return page != 0 && memory.ReadField("wLinkRidingObject") == page;
     }
 
-    internal bool IsOwner(MovingPlatformRoomEntity platform) => _owner == platform;
-
-    // sidescrollPlatform_checkLinkOnPlatform always publishes a successful
-    // claim; its local var34 can survive a paused interaction pass even when
-    // updateSpecialObjects has cleared the shared wLinkRidingObject signal.
-    internal void PublishSideScroll(IPlayerRideableRoomEntity platform, bool riding)
+    // sidescrollPlatform_checkLinkOnPlatform changes its local var34 on
+    // dismount but deliberately leaves the shared rider byte alone.
+    internal void PublishSideScroll(IRoomEntity platform, bool riding)
     {
-        if (riding) _owner = platform;
+        if (riding) memory.SetField("wLinkRidingObject", pageOf(platform));
+    }
+
+    // thwomp_updateLinkRidingSelf explicitly clears its own page on failure.
+    internal void PublishThwomp(IRoomEntity platform, bool riding)
+    {
+        if (riding) PublishSideScroll(platform, true);
+        else if (IsOwner(platform)) memory.SetField("wLinkRidingObject", 0);
     }
 
     internal void CheckContact(MovingPlatformRoomEntity platform, bool touching)
     {
-        if (_owner == platform && !touching) _owner = null;
-        else if (_owner is null && !_instrument && touching) _owner = platform;
+        if (IsOwner(platform))
+        {
+            if (!touching) memory.SetField("wLinkRidingObject", 0);
+        }
+        else if (!HasRiderOrInstrument && touching)
+            PublishSideScroll(platform, true);
     }
 }

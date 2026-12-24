@@ -54,7 +54,7 @@ internal sealed partial class DisappearingPlatformRoomEntity : DungeonInteractio
             LinkRiding = player.CheckSideScrollPlatformRide(Position, radius, radius);
             _owner.PlatformRiding.PublishSideScroll(this, LinkRiding);
             if (LinkRiding && !wasRiding) player.SynchronizeMovingPlatformSubpixels(Position);
-            player.ResolveSideScrollPlatformContact(Position, radius, radius, ObjectAngle.Up, LinkRiding);
+            player.ResolveSideScrollPlatformContact(Position, radius, radius, ObjectAngle.Up, _owner.PlatformRiding.IsOwner(this));
         }
         if (_phase == 0)
         {

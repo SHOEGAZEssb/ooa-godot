@@ -100,7 +100,7 @@ internal sealed partial class MovingSideScrollPlatformRoomEntity :
             // interactionCodea1 carries Link before objectApplySpeed for
             // right/down/left. Upward platforms instead push him from
             // sidescrollingPlatformCommon after the platform has moved.
-            if (_linkRiding &&
+            if (_riding.IsOwner(this) &&
                 command.Direction != MovingSideScrollPlatformDirection.Up)
             {
                 player.ApplySideScrollMovingPlatformVelocity(
@@ -125,7 +125,7 @@ internal sealed partial class MovingSideScrollPlatformRoomEntity :
             }
             Position = OracleObjectMath.ToPixelPosition(_precisePosition);
             AdvanceCommand();
-            if (_linkRiding)
+            if (_riding.IsOwner(this))
             {
                 // sidescrollPlatformFunc_5bfc copies both low bytes after
                 // objectRunMovementScript selects the next command.
@@ -186,7 +186,7 @@ internal sealed partial class MovingSideScrollPlatformRoomEntity :
             _record.RadiusY,
             _record.RadiusX,
             _angle,
-            _linkRiding);
+            _riding.IsOwner(this));
         QueueRedraw();
     }
 

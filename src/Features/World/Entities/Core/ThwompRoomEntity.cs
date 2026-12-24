@@ -9,13 +9,14 @@ internal sealed class ThwompRoomEntity
 {
     private readonly Action<int> _soundRequested;
     private bool _linkRiding;
+    private readonly MovingPlatformRidingState _riding;
 
     bool IPlayerRideableRoomEntity.LinkRiding => _linkRiding;
 
     internal ThwompRoomEntity(
         ThwompCharacter thwomp,
         EnemyCombatSourceDescriptor combatSource,
-        Action<int> soundRequested)
+        Action<int> soundRequested, MovingPlatformRidingState riding)
         : base(
             thwomp,
             thwomp.SetTransitionDrawOffset,
@@ -30,6 +31,7 @@ internal sealed class ThwompRoomEntity
                 acceptedHitSound: 0))
     {
         _soundRequested = soundRequested;
+        _riding = riding;
     }
 
     public override bool ApplySwordHit(
@@ -74,6 +76,7 @@ internal sealed class ThwompRoomEntity
         Entity.UpdateFrame(frame.Player.Position, frame.EnemyTarget ?? frame.Player.EnemyContactPosition);
         _linkRiding = Entity.IsLinkRiding(
             frame.Player, out float targetY);
+        if (!Entity.Small) _riding.PublishThwomp(this, _linkRiding);
         if (_linkRiding)
         {
             frame.Player.SetMovingPlatformCoordinateHigh(

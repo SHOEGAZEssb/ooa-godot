@@ -26,6 +26,81 @@ public sealed partial class ValidationRoot
         return (graphics, bytes[properties + 1] & ~pointerMarker);
     }
 
+    // Independent staged object-pass fixture: retail handlers in both
+    // ROMs use only the WRAM page byte, even when the occupants differ.
+    private void ValidateSharedRiderPageAliasRom()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, (root, batched) =>
+            {
+                bool seasons = game == OracleGame.Seasons;
+                if (seasons) root._seasonsGameplay!.DebugTravel(6, 0x3c);
+                else root.LoadDebugRoom(6, 0x68);
+                var session = root._gameplaySession!;
+                var world = session.Entities;
+                var player = root._scene.Player;
+                var rooms = session.Rooms;
+                int subId = seasons ? 9 : 0x0b;
+                var factory = SomariaPrivate<IRoomEntityFactory>(world, "_factory");
+
+                foreach (bool alias in new[] { false, true })
+                {
+                    world.Clear();
+                    Vector2 platformStart = new(120, 112);
+                    Vector2 enemyStart = new(56, 65);
+                    var row = new NativeObjectInstruction(1, 5, 2, true, 0, 0xa1, subId,
+                        (int)platformStart.Y, (int)platformStart.X, 0, 0, 0, 0xff, "Shared rider-page fixture");
+                    var platform = (MovingSideScrollPlatformRoomEntity)factory.CreateStreamInteraction(
+                        row, rooms.CurrentRoom, EnemyPlacementContext.Unrestricted)!;
+                    world.AddEntity(platform);
+                    int platformIndex = world.InteractionSlot(platform);
+                    int enemyIndex = alias ? platformIndex : platformIndex + 1;
+                    var thwompRecord = EnemyDefinitionDatabase.For(rooms.AssetRoot).Get(EnemyId.Thwomp, 0);
+                    var thwompActor = new ThwompCharacter(thwompRecord, rooms.CurrentRoom, world, enemyStart);
+                    var source = new EnemyCombatSourceDescriptor(rooms.AssetRoot, EnemyId.Thwomp, 0,
+                        0xa7, 0, 0, "thwomp.s:enemyCode2f");
+                    var thwomp = new ThwompRoomEntity(thwompActor, source, world.OnSoundRequested, world.PlatformRiding);
+                    world.EnemySlots.Bind(thwomp, enemyIndex);
+                    world.AddEntity(thwomp);
+                    Vector2 start = new(69.625f, enemyStart.Y - thwompRecord.RadiusY - 6 - 3 + 0.078125f);
+                    player.WarpTo(start);
+                    var rom = SharedNativeEnemyReference(rooms, player, EnemyId.Thwomp);
+                    int riderAddress = rooms.RuntimeState.FieldAddress("wLinkRidingObject");
+                    int ea = 0xd080 + enemyIndex * 256, pa = 0xd040 + platformIndex * 256;
+                    rom[ea] = 0x11; rom[ea + 1] = EnemyId.Thwomp;
+                    rom.Word(ea + 10, (int)enemyStart.Y * 256);
+                    rom.Word(ea + 12, (int)enemyStart.X * 256);
+                    rom.SetResidentObjectGraphics(2, seasons ? 0x5a : 0x72);
+                    rom.ParseObjectStream([0xf2, 0xa1, (byte)subId, 112, 120, 0xff]);
+                    for (int visit = 0; visit < 2; visit++)
+                    {
+                        player.WarpTo(start);
+                        rom.Word(0xd00c, (int)(start.X * 256));
+                        rom.Word(0xd00a, (int)(start.Y * 256));
+                        rom[0xd026] = rom[0xd027] = 6;
+                        rom.SetNativeByte(riderAddress, 0);
+                        world.PlatformRiding.BeginUpdate(0);
+                        var frame = new RoomEntityFrame(player, visit, false);
+                        thwomp.UpdateFrame(frame, []);
+                        rom.AdvanceEnemies(visit);
+                        FailIf(rooms.RuntimeState.ReadField("wLinkRidingObject") != rom.ReadNativeByte(riderAddress) ||
+                            rom.ReadNativeByte(riderAddress) != 0xd0 + enemyIndex,
+                            $"{game} Thwomp must publish its real page before the interaction phase.");
+                        Vector2 before = player.PrecisePosition;
+                        platform.UpdateFrame(frame, []);
+                        rom.AdvanceInteractions(visit);
+                        Vector2 expected = new(rom.Word(0xd00c) / 256f, rom.Word(0xd00a) / 256f);
+                        FailIf(player.PrecisePosition != expected ||
+                            rooms.RuntimeState.ReadField("wLinkRidingObject") != rom.ReadNativeByte(riderAddress) ||
+                            platform.LinkRiding || rom[pa + 0x34] != 0,
+                            $"{game} page alias={alias} visit={visit}: clone Link {player.PrecisePosition}, native {expected}.");
+                        if (visit == 1) FailIf((player.PrecisePosition != before) != alias,
+                            $"{game} distant platform must move Link only when its page aliases the rider byte.");
+                    }
+                }
+            });
+    }
+
     private void ValidateSharedDisappearingPlatformsRom()
     {
         const int id = 0xa3, firstSlot = 2, rowBytes = 4;

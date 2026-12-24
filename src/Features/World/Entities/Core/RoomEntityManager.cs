@@ -28,6 +28,7 @@ public sealed partial class RoomEntityManager : IDisposable
 		_runtimeState = runtimeState;
 		_npcButtons = new(runtimeState);
 		InteractionSlots = new(() => _enemyFrameCounter);
+		_platformRiding = new(runtimeState, NativeRiderPage);
 		_bossShutterSignal = new(runtimeState);
 		_bossEntryRequest = new(runtimeState);
 		_animationTick = animationTick ?? (() => 0);
@@ -46,7 +47,14 @@ public sealed partial class RoomEntityManager : IDisposable
 		if (_runtimeState.ReadField("wDiggingUpEnemiesForbidden") != 0) return;
 		TryAllocateEnemy(_ => _factory.Create(new DiggingEnemySpawn(roll,subId,position),_roomForActiveEntities));
 	}
-	private readonly MovingPlatformRidingState _platformRiding = new();
+	private readonly MovingPlatformRidingState _platformRiding;
+	private byte NativeRiderPage(IRoomEntity entity)
+	{
+		int slot = EnemySlots.IndexOf(entity);
+		if (slot < 0) slot = InteractionSlots.IndexOf(entity);
+		if (slot < 0) slot = PartSlots.IndexOf(entity);
+		return slot < 0 ? (byte)0 : checked((byte)(0xd0 + slot));
+	}
 	private readonly List<INativeBraceletRoomEntity> _grabbableObjects = new(8);
 	internal bool ReservedBraceletChildActive => _activeEntities.OfType<IBraceletChildRoomEntity>()
 		.Any(child => child.ReservedBraceletChildActive);
@@ -668,7 +676,7 @@ public sealed partial class RoomEntityManager : IDisposable
 			foreach (IRoomEntity entity in _activeEntities)
 			{
 				if (entity is IPlayerRideableRoomEntity { LinkRiding: true } &&
-					entity is not (MovingSideScrollPlatformRoomEntity or CircularSideScrollPlatformRoomEntity or DisappearingPlatformRoomEntity))
+					entity is not (MovingSideScrollPlatformRoomEntity or CircularSideScrollPlatformRoomEntity or DisappearingPlatformRoomEntity or ThwompRoomEntity))
 					return true;
 			}
 			return false;

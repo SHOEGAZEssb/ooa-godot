@@ -616,7 +616,7 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
         if (handler.Handler == EnemyHandlerKind.Thwomp)
         {
             var actor = new ThwompCharacter(EnemyDefinitionDatabase.For(AssetRoot).Get(source.Id,source.SubId), room, owner, position);
-            return new ThwompRoomEntity(actor, handler.CombatSource(source,killableEnemyIndex), owner.OnSoundRequested);
+            return new ThwompRoomEntity(actor, handler.CombatSource(source,killableEnemyIndex), owner.OnSoundRequested, owner.PlatformRiding);
         }
         if (handler.Handler == EnemyHandlerKind.PolsVoice)
         {
