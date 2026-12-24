@@ -17,13 +17,17 @@ public sealed partial class ValidationRoot
                 var app=new ApplicationValidationFixture(root);
                 // Ages has no imported circular trap placement. Exercise the
                 // actual game-specific variant catalog rather than inventing one.
-                var traps=new EnemyHandlerRegistry(rooms.AssetRoot).Handlers
-                    .Where(entry=>entry.Id==EnemyId.BladeTrap && entry.SupportsStandaloneConstruction)
-                    .OrderBy(entry=>entry.SubId).Select(entry=>((int)entry.Id,(int)entry.SubId));
-                foreach(var (id,sub) in new (int,int)[]{(8,0),(0x31,0),(EnemyId.WaterTektite,0),(EnemyId.GopongaFlower,0),(EnemyId.SpikedBeetle,0),(EnemyId.PodobooTower,0)}.Concat(traps))
+                var registered=new EnemyHandlerRegistry(rooms.AssetRoot).Handlers
+                    .Where(entry=>(entry.Id==EnemyId.BladeTrap || entry.Handler==EnemyHandlerKind.SwordEnemy) && entry.SupportsStandaloneConstruction)
+                    .OrderBy(entry=>entry.Id).ThenBy(entry=>entry.SubId).Select(entry=>((int)entry.Id,(int)entry.SubId));
+                foreach(var (id,sub) in new (int,int)[]{(8,0),(0x31,0),(EnemyId.WaterTektite,0),(EnemyId.GopongaFlower,0),(EnemyId.SpikedBeetle,0),(EnemyId.PodobooTower,0)}.Concat(registered))
                 foreach(bool scroll in new[]{false,true})
                 {
                     world.Clear();player.WarpTo(new(72,104));
+                    // Each native reference begins with a fresh residency
+                    // page. Don't carry leases between independent variants.
+                    world.ObjectGraphics.ClearResidentHeaders();
+                    rooms.RuntimeState.SetField("wLoadedObjectGfxIndex",0);
                     var position=sub==3 && id==0x0e?new Vector2(32,0x44):new Vector2(104,72);
                     room.SetPositionTileAndCollision(position,0xa0,0,0);
                     var seed=world.Random.CaptureState();

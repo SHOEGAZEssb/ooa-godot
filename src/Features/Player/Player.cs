@@ -975,8 +975,12 @@ public partial class Player : Node2D
 		bool preserveLedgeJump = false,
 		bool preserveTopDownSwimming = false,
 		bool preserveSideScrollSwimming = false,
-		bool preserveNativeAnimation = false)
+		bool preserveNativeAnimation = false,
+		bool preserveNativeAngle = false)
 	{
+		// cutscene05 relocates the existing object rather than publishing a
+		// fresh Link. Its physical angle survives the room and item reload.
+		int retainedTopDownAngle = _topDownMovementAngle, retainedSideScrollAngle = _sideScrollAngle;
 		// a newly allocated native Link slot stays hidden until state00
 		// sets its OAM visibility during the following object update.
 		bool retiredSlot = !NativeObjectSlotAllocated;
@@ -1079,6 +1083,11 @@ public partial class Player : Node2D
 		// retains that byte until its first convergence or input impulse;
 		// ordinary ground movement overwrites it from wLinkAngle instead.
 		if (_world.Underwater) _topDownMovementAngle = 0;
+		if (preserveNativeAngle)
+		{
+			_topDownMovementAngle = retainedTopDownAngle;
+			_sideScrollAngle = retainedSideScrollAngle;
+		}
 		if (preserveShield)
 			SuspendShield();
 		else
@@ -1425,9 +1434,10 @@ public partial class Player : Node2D
 		QueueRedraw();
 	}
 
-	public void FinishRoomWarpTransition(Vector2 position, int? arrivalMovementAngle = null, bool preserveNativeAnimation = false)
+	public void FinishRoomWarpTransition(Vector2 position, int? arrivalMovementAngle = null, bool preserveNativeAnimation = false,
+		bool preserveNativeAngle = false)
 	{
-		WarpTo(position, preserveNativeAnimation: preserveNativeAnimation);
+		WarpTo(position, preserveNativeAnimation: preserveNativeAnimation, preserveNativeAngle: preserveNativeAngle);
 		if (arrivalMovementAngle is int angle)
 		{
 			if (_world.SideScrolling) _sideScrollAngle = angle;

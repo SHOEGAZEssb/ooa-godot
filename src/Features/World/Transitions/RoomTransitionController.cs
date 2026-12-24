@@ -98,6 +98,7 @@ public class RoomTransitionController : IDisposable
 	private bool _directObjectFade;
 	private bool _roomLoadColumnReveal;
 	private bool _roomLoadPaletteStarted;
+	private bool _arrivalRoomPaletteResolved;
 	private bool _checkpointRoomLoad;
 	private Vector2 _warpWalkStart;
 	private Vector2 _warpWalkStep;
@@ -190,6 +191,8 @@ public class RoomTransitionController : IDisposable
 	// room BG at display y=0 while retaining the original OBJ draw origin.
 	internal bool NativeRoomUsesFullScreen {get;set;}
 	internal bool NativePaletteFadeActive => _nativePaletteDirection != 0 || _nativeDarkeningRoom is not null;
+	internal bool ArrivalOwnsRoomDarkening => _warpActive && _warpPhase == WarpPhase.FadeIn &&
+		_arrivalRoomPaletteResolved && ReferenceEquals(_nativeDarkeningRoom, _rooms.CurrentRoom);
 	internal int NativePaletteThreadMode=>_nativeDarkeningRoom is not null ? (_nativeRoomColorTarget == 0 ? 6 : 5) : _nativePaletteDirection==0?0:
 		(_nativePaletteColor==Colors.Black?(_nativePaletteDirection>0?3:4):(_nativePaletteDirection>0?1:2))|(_nativePaletteDelay>1?8:0);
 	internal void BeginNativeWhiteFade(bool fadeOut, int delay = 1, int speed = 1)
@@ -576,6 +579,8 @@ public class RoomTransitionController : IDisposable
 		// openMenu replaces the single native palette thread. Its closing
 		// fastFadeinFromWhiteToRoom finishes that replacement; the interrupted
 		// ordinary arrival fade is never resumed. Link's fall remains intact.
+		if (ArrivalOwnsRoomDarkening) CancelNativeRoomColorFade(_rooms.CurrentRoom);
+		_arrivalRoomPaletteResolved = true; // the menu now owns the replacement mode $07.
 		_warpFrame = Mathf.Max(_warpFrame, WarpFadeInFrames);
 		SetFade(0.0f);
 	}
@@ -1505,8 +1510,23 @@ public class RoomTransitionController : IDisposable
 					}
 				}
 				SetFade((WarpFadeFrames - _warpFrame) / WarpFadeMaximumOffset);
-				if (_warpFrame >= WarpFadeInFrames && destinationReady)
-					FinishWarp();
+				if (_warpFrame >= WarpFadeInFrames)
+				{
+					// paletteFadeHandler07 hands the white fade to mode $05
+					// when checkDarkenRoom selected a dark destination. The
+					// new thread begins at offset zero on this same visit.
+					if (!_arrivalRoomPaletteResolved)
+					{
+						_arrivalRoomPaletteResolved = true;
+						var room = _rooms.CurrentRoom;
+						if (DungeonRoomIsDark(room) && !SkipDungeonDarkening(room))
+							BeginNativeRoomDarkening(unchecked((sbyte)LightableTorchDatabase.For(AssetRoot).FullDarkParameter));
+					}
+					else if (ArrivalOwnsRoomDarkening)
+						AdvanceNativeRoomColorFade(_rooms.CurrentRoom);
+					if (destinationReady && !ArrivalOwnsRoomDarkening)
+						FinishWarp();
+				}
 				break;
 			case WarpPhase.RoomLoadColumnReveal:
 				if (AdvanceRoomLoadPaletteBeforeReveal())
@@ -1671,7 +1691,7 @@ public class RoomTransitionController : IDisposable
             // Mounted func_4493 adjusts only wLinkObjectIndex (the animal); the
             // next updateAllObjects rider copy publishes Link's wrapped position.
 			if (!mountedPackArrival)
-                _player.WarpTo(arrival, preserveNativeAnimation: true);
+                _player.WarpTo(arrival, preserveNativeAnimation: true, preserveNativeAngle: true);
 			// cutscene05 publishes the retained Link position through both
 			// native packed warp bytes before initializeRoom and later parses.
 			byte packed = (byte)room.GetPackedPosition(_player.PrecisePosition);
@@ -1827,6 +1847,7 @@ public class RoomTransitionController : IDisposable
 	internal bool TryHandOffStationaryArrivalFade()
 	{
 		if (!StationaryArrivalFadeCanHandoff) return false;
+		if (ArrivalOwnsRoomDarkening) CancelNativeRoomColorFade(_rooms.CurrentRoom);
 		FinishWarp();
 		return true;
 	}
@@ -1857,7 +1878,8 @@ public class RoomTransitionController : IDisposable
 			}
 			_player.FinishRoomWarpTransition(_destinationWalk ? _warpWalkEnd :
 				_roomPackArrival is not null ? _player.PrecisePosition : _player.Position,
-				arrivalMovementAngle: arrivalAngle, preserveNativeAnimation: _roomPackArrival is not null);
+				arrivalMovementAngle: arrivalAngle, preserveNativeAnimation: _roomPackArrival is not null,
+				preserveNativeAngle: _roomPackArrival is not null);
 		}
 		if (_warps.HandlerFor(_pendingWarp.DestinationTransition) is not (WarpTransitionHandler.SetRespawn or WarpTransitionHandler.Shifted))
 			_deathRespawnPoints.RecordWarpDestination(_pendingWarp.DestinationTransition);
@@ -2021,6 +2043,7 @@ public class RoomTransitionController : IDisposable
 	{
 		_roomLoadColumnReveal = false;
 		_roomLoadPaletteStarted = false;
+		_arrivalRoomPaletteResolved = false;
 		_roomLoadReveal.ClearReveal();
 	}
 

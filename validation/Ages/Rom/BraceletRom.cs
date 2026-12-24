@@ -174,6 +174,12 @@ internal sealed class BraceletRom
     internal void SetScriptMenuEnabled(bool enabled) => CallScriptInputCommand(enabled ? 0x4162 : 0x414c);
     internal void RequestState08() => _rom.Call(_game == OracleGame.Ages ? 0x2aad : 0x29f4, bank: 0);
     internal void AdvanceScreenShake() => _rom.Call(_game == OracleGame.Ages ? 0x427d : 0x423b, bank: 1);
+    internal void BeginRoomWhiteFade()
+    {
+        _rom.Call(_game == OracleGame.Ages ? 0x430d : 0x42cb, bank: 1, stackAddress: 0xc2dc);
+        _rom.Call(_game == OracleGame.Ages ? 0x336b : 0x3212, bank: 0, stackAddress: 0xc2dc);
+    }
+
     internal void AdvancePaletteThread()
     {
         this[0xff70]=2;

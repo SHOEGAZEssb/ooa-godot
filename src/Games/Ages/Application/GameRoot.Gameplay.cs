@@ -301,7 +301,8 @@ public partial class GameRoot : IGameplayObjectPhases, IGameplayForegroundPhases
         // the shared arrival palette runs before whichever main-thread
         // handler is selected, including a newly requested native cutscene.
         _objectArrivalPaletteAdvanced = !_roomEvents.DisablesLink && !_player.NativeCutsceneControlled &&
-            !_transitions.NativePaletteFadeActive && _transitions.AdvanceStandingArrivalPaletteBeforeObjects(delta);
+            (!_transitions.NativePaletteFadeActive || _transitions.ArrivalOwnsRoomDarkening) &&
+            _transitions.AdvanceStandingArrivalPaletteBeforeObjects(delta);
         _npcInteractionScripts.AdvanceFarorePaletteBeforeObjects();
         bool nativeCutsceneOwnedUpdate = _roomEvents.AdvanceNativeCutscenesBeforeObjects();
         if(_nativeResetRequested)return GameplayObjectUpdateMode.Handled;

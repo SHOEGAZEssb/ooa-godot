@@ -157,9 +157,16 @@ public sealed partial class ValidationRoot
         int[] animationFields = [0xd020, 0xd021, 0xd022, 0xd023, 0xd030, 0xd031];
         rooms.RuntimeState.SetWramByte(0xd020, 5);
         var animation = animationFields.Select(rooms.RuntimeState.ReadWramByte).ToArray();
-        void CheckRetainedAnimation() =>
+        var retainedAngle = root._scene.Player.CaptureNativeItemChildPose().Angle;
+        FailIf(retainedAngle != (ages ? ObjectAngle.Right : ObjectAngle.Down),
+            $"{save.Game}: ordinary boundary movement must publish the physical angle before reload.");
+        void CheckRetainedAnimation()
+        {
             FailIf(!animation.SequenceEqual(animationFields.Select(rooms.RuntimeState.ReadWramByte)),
                 $"{save.Game}: room-pack graphics reload or fade reset Link's retained animation.");
+            FailIf(root._scene.Player.CaptureNativeItemChildPose().Angle != retainedAngle,
+                $"{save.Game}: cutscene05 must retain the native physical angle for the next child item.");
+        }
         for (int i = 0; i < 40 && rooms.CurrentRoom.Id != destination; i++)
             fixture.StepHostUpdates(1, input, batched: batched);
         FailIf(rooms.CurrentRoom.Id != destination || session.ObjectPassSuspended,

@@ -2,6 +2,80 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void ValidateSharedDarkRoomWarpFadeRom()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, (root, batched) =>
+            {
+                bool ages = game == OracleGame.Ages;
+                int group = ages ? 5 : 4, roomId = ages ? 0xa8 : 0x6d;
+                if (ages) root.LoadDebugRoom(group, roomId);
+                else root._seasonsGameplay!.DebugTravel(group, roomId);
+                var session = root._gameplaySession!;
+                var rooms = session.Rooms;
+                var transition = session.Transitions;
+                var link = root._scene.Player;
+                var memory = rooms.RuntimeState;
+                var app = new ApplicationValidationFixture(root);
+                session.Entities.Clear();
+                var source = rooms.CurrentRoom;
+                var spawn = Enumerable.Range(2, source.HeightInTiles - 4)
+                    .SelectMany(y => Enumerable.Range(2, source.WidthInTiles - 4).Select(x => new Vector2(x * 16 + 8, y * 16 + 8)))
+                    .First(point => source.GetTerrainInfo(point) is { Collision: 0, Hazard: HazardType.None } &&
+                        source.GetTerrainInfo(point + Vector2.Right * 8) is { Collision: 0, Hazard: HazardType.None });
+                int packed = source.GetPackedPosition(spawn);
+                int dungeon = rooms.CurrentDungeonIndex;
+                FailIf(dungeon < 0, $"{game}: dark arrival fixture must use a real dungeon room.");
+                transition.ApplyWarpWithFadeOut(link, new Warp(group, roomId, packed, 0,
+                    WarpSourceTransition.FadeOut, group, roomId, packed, 0, WarpDestinationTransition.Basic));
+                app.Step((int)RoomTransitionController.WarpFadeFrames, Vector2.Zero, batched: batched);
+                FailIf(!transition.IsTransitioning || transition.PhaseName != "FadeIn",
+                    $"{game}: ordinary full-room load must begin its white arrival fade, got {transition.PhaseName}.");
+                var room = rooms.CurrentRoom;
+                var position = link.PrecisePosition;
+                var handler = session.Entities.EntityAdapters<DarkRoomHandlerRoomEntity>().Single();
+                // The native reference exercises the palette and dark-room
+                // handler only. Other cold object graphics have independent
+                // continuation coverage and must not add fixture VBlanks.
+                foreach (var actor in session.Entities.EntityAdapters<IRoomEntity>().Where(actor => actor != handler).ToArray())
+                    session.Entities.RetireEntity(actor);
+                var native = new BraceletRom(room, position, 0, 0xff, game: game);
+                native.LoadSave(rooms.SaveData);
+                native.SetNativeByte(memory.FieldAddress("wActiveGroup"), (byte)group);
+                native.SetNativeByte(memory.FieldAddress("wActiveRoom"), (byte)roomId);
+                native.SetNativeByte(memory.FieldAddress("wDungeonIndex"), (byte)dungeon);
+                native.BeginRoomWhiteFade();
+                int mode = memory.FieldAddress("wPaletteThread_mode"), parameter = memory.FieldAddress("wPaletteThread_parameter");
+                FailIf(native.ReadNativeByte(mode) != 7 || native.ReadNativeByte(parameter) != 0xf0,
+                    $"{game}: native room properties must arm full darkening behind the white fade.");
+                int darkVisits = 0;
+                for (int visit = 1; visit <= 60; visit++)
+                {
+                    native.AdvancePaletteThread();
+                    app.StepHostUpdates(1, Vector2.Right, batched: batched);
+                    int nativeMode = native.ReadNativeByte(mode);
+                    if (nativeMode == 5)
+                    {
+                        darkVisits++;
+                        FailIf(!transition.ArrivalOwnsRoomDarkening || transition.NativePaletteThreadMode != 5 ||
+                            room.TemporaryBackgroundPaletteOffset != unchecked((sbyte)native.ReadNativeByte(0xc2ff)),
+                            $"{game}: mode-seven handoff differs on visit {visit}: clone {transition.PhaseName}/{transition.NativePaletteThreadMode}/offset {room.TemporaryBackgroundPaletteOffset}, ROM mode {nativeMode}/offset {native.ReadNativeByte(0xc2ff):x2}.");
+                    }
+                    if (nativeMode != 0)
+                        FailIf(!transition.IsTransitioning || !transition.PaletteFadeActive || link.PrecisePosition != position || handler.Initialized,
+                            $"{game}: dark arrival admitted Link movement or torch scanning before visit {visit}.");
+                    else
+                    {
+                        FailIf(darkVisits == 0 || transition.IsTransitioning || transition.PaletteFadeActive ||
+                            room.TemporaryBackgroundPaletteOffset != -16 || !handler.Initialized,
+                            $"{game}: ordinary dark room warp must finish precisely with native mode five.");
+                        return;
+                    }
+                }
+                throw new InvalidOperationException($"{game}: dark warp palette did not finish.");
+            });
+    }
+
     private void ValidateSharedColdDarkRoomRevealRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })

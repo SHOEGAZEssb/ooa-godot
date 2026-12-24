@@ -809,6 +809,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSharedEnemyScrollOrderRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedDarkRoomScrollRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedColdDarkRoomRevealRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedDarkRoomWarpFadeRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedTorchPaletteLinkGateRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedDarkRoomPartAdmissionRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedTileScannerAdmissionRom, requiresRom: true, usesAgesFixture: false);

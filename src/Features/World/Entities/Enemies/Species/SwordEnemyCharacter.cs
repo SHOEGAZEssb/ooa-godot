@@ -86,7 +86,7 @@ internal partial class SwordEnemyCharacter : EnemyCharacter, ISwitchHookEnemy, I
         InitializeEnemy(
             position,
             EnemyCharacterConfiguration.FromImported(record),
-            positionedOam: true);
+            positionedOam: true, deferNativeInitialization: true);
         ConfigureSwordKnockback(
             room,
             EnemyKnockbackMotion.Terrain,
@@ -110,6 +110,7 @@ internal partial class SwordEnemyCharacter : EnemyCharacter, ISwitchHookEnemy, I
 
     private void UpdateState(Vector2 linkPosition, Vector2? scentSeedTarget, bool swordSlotAvailable, int frameCounter)
     {
+        if (_state == SwordEnemyState.Uninitialized) InitializeNativeProperties();
         bool stunned = !IsDead && (int)_state != 0 && !NativeHitPending && !HasActiveKnockback && Health > 0 && _stunCounter != 0;
         if (stunned)
             Position = EnemyStunMotion.Update(Position, (int)_state, frameCounter,
@@ -333,15 +334,21 @@ internal partial class SwordEnemyCharacter : EnemyCharacter, ISwitchHookEnemy, I
 
     internal ScreenTransitionPresentation PrepareForScreenTransition(bool swordSlotAvailable)
     {
-        if (_state == SwordEnemyState.Uninitialized) InitializeState(swordSlotAvailable);
+        if (_state == SwordEnemyState.Uninitialized)
+        {
+            InitializeNativeProperties();
+            InitializeState(swordSlotAvailable);
+        }
         return Visible ? ScreenTransitionPresentation.Visible : ScreenTransitionPresentation.Hidden;
     }
 
+    // enemyStandardUpdate publishes properties and var3d on every state-zero
+    // dispatch, even if the native sword part pool is currently exhausted.
+    private void InitializeNativeProperties() =>
+        _scentAttraction.Initialize(ConsumeNativeStandardInit(_random).Value);
+
     private void InitializeState(bool swordSlotAvailable)
     {
-        // enemyStandardUpdate consumes one RNG call for Enemy.var3d before
-        // the species initialization consumes another for its cardinal angle.
-        _scentAttraction.Initialize(_random.Next().Value);
         if (!swordSlotAvailable) return;
         _angle = _random.NextCardinalAngle();
         _speedRaw = _behavior.WanderSpeedRaw;
