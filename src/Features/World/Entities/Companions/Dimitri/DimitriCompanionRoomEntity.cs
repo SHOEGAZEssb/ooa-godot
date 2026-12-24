@@ -607,14 +607,7 @@ internal sealed partial class DimitriCompanionRoomEntity : TransitionOffsetNode2
 
     private bool CollisionAt(Vector2 sample) => _native.IsSolid(_room, sample, swimming: true);
 
-    private int AdjacentWalls()
-    {
-        int walls = 0;
-        var probes = _native.Probes("collision");
-        for (int index = 0; index < probes.Count; index++)
-            if (CollisionAt(_precisePosition + probes[index])) walls |= 1 << (7 - index);
-        return walls;
-    }
+    private int AdjacentWalls() => _native.AdjacentWalls(_room, _precisePosition, swimming: true);
 
     private bool TryStartCliffJump()
     {

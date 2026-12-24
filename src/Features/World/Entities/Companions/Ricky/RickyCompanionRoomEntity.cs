@@ -114,11 +114,8 @@ internal sealed partial class RickyCompanionRoomEntity : TransitionOffsetNode2D,
         SetAnimation(1 + _direction + _runtime.ReadWramByte(0xd138));
     }
 
-    private static readonly Vector2[] CollisionSamples =
-    [
-        new(-3, -5), new(4, -5), new(-3, 8), new(4, 8),
-        new(-5, -3), new(-5, 6), new(6, -3), new(6, 6)
-    ];
+    private CompanionTerrainDatabase? _terrainSourceCache;
+    private CompanionTerrainDatabase Terrain => _terrainSourceCache ??= new(AssetRoot);
 
     private readonly RickyDatabase _data;
     private readonly Action<INativeSpecialObjectRoomEntity,RoomEntityFrame,ICollection<RoomEntitySpawn>> _initialize;
@@ -1124,58 +1121,12 @@ internal sealed partial class RickyCompanionRoomEntity : TransitionOffsetNode2D,
     private void ApplyCompanionMovement(int speed, int walls) =>
         SpecialObjectMovement.ApplySpeed(_runtime, ref _precisePosition, speed, _angle, _adjacentWalls = walls);
 
-    private int CalculateAdjacentWallsBitset()
-    {
-        int walls = 0;
-        for (int index = 0; index < CollisionSamples.Length; index++)
-        {
-            if (IsCompanionCollision(
-                    _precisePosition + CollisionSamples[index]))
-            {
-                walls |= 1 << (7 - index);
-            }
-        }
-        _runtime.SetWramByte(0xd133,(byte)walls);
-        return walls;
-    }
-
-    private bool IsCompanionCollision(Vector2 point)
-    {
-        if (point.X < 0 || point.X >= _room.Width ||
-            point.Y < 0 || point.Y >= _room.Height)
-        {
-            return false;
-        }
-        byte tile = _room.GetMetatile(point);
-        if (tile == _behavior.VineTopTile + 1 ||
-            tile == _behavior.VineTopTile + 2)
-        {
-            return true;
-        }
-        // TILEINDEX_VINE_TOP branches to checkGivenCollision_allowHoles with
-        // A=$03. All other Ricky probes use the companion-specific
-        // checkCollisionPosition_disallowSmallBridges path.
-        byte collision = tile == _behavior.VineTopTile
-            ? (byte)0x03
-            : _room.GetTerrainInfo(point).Collision;
-        int inTileX = Mathf.FloorToInt(point.X) & 0x0f;
-        int inTileY = Mathf.FloorToInt(point.Y) & 0x0f;
-        if (collision < 0x10)
-        {
-            int quadrantBit = (inTileY < 8 ? 2 : 0) +
-                (inTileX < 8 ? 1 : 0);
-            return (collision & (1 << quadrantBit)) != 0;
-        }
-
-        int collisionKind = collision & 0x0f;
-        int axisPosition = collisionKind < 8 ? inTileX : inTileY;
-        return (_behavior.CompanionCollisionMasks[collisionKind] &
-            (1 << (axisPosition >> 1))) != 0;
-    }
+    private int CalculateAdjacentWallsBitset() => _adjacentWalls = Terrain.AdjacentWalls(
+        _room, _precisePosition, airborneRicky: (_zFixed >> 8) < 0);
 
     private bool CanOccupy(Vector2 position)
     {
-        foreach (Vector2 sampleOffset in CollisionSamples)
+        foreach (Vector2 sampleOffset in Terrain.Probes("collision"))
         {
             Vector2 sample = position + sampleOffset;
             if (sample.X < 0 || sample.X >= _room.Width ||

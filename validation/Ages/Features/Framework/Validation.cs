@@ -1610,6 +1610,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSharedTextboxControlHandoffRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedStalfosScrollRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedEnemyStateZeroHealthRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedPincerStateZeroHealthRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedKeeseRevealGraphics, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedOctorokArrivalGraphics, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedDynamicEnemyGraphicsRom, requiresRom: true, usesAgesFixture: false);

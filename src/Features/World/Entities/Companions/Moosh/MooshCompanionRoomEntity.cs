@@ -109,12 +109,6 @@ internal sealed partial class MooshCompanionRoomEntity : TransitionOffsetNode2D,
         return true;
     }
 
-    private static readonly Vector2[] CollisionSamples =
-    [
-        new(-3, -5), new(4, -5), new(-3, 8), new(4, 8),
-        new(-5, -3), new(-5, 6), new(6, -3), new(6, 6)
-    ];
-
     private readonly MooshDatabase _data;
     private readonly CompanionVisualDatabase _visual;
     private readonly OracleSaveData _saveData;
@@ -870,17 +864,7 @@ internal sealed partial class MooshCompanionRoomEntity : TransitionOffsetNode2D,
         _tileBreaker.TryBreak(_precisePosition + new Vector2(0, 5),
             BreakableTileDatabase.SourceCompanionMovement, spawns);
 
-    private int AdjacentWalls()
-    {
-        int walls = 0;
-        for (int index = 0; index < CollisionSamples.Length; index++)
-        {
-            Vector2 point = _precisePosition + CollisionSamples[index];
-            if (_terrain.IsSolid(_room, point))
-                walls |= 1 << (7 - index);
-        }
-        return walls;
-    }
+    private int AdjacentWalls() => _terrain.AdjacentWalls(_room, _precisePosition);
 
     private bool TryStartCliffJump()
     {
@@ -949,7 +933,7 @@ internal sealed partial class MooshCompanionRoomEntity : TransitionOffsetNode2D,
 
     private bool CanOccupy(Vector2 position)
     {
-        foreach (Vector2 sampleOffset in CollisionSamples)
+        foreach (Vector2 sampleOffset in _terrain.Probes("collision"))
         {
             Vector2 sample = position + sampleOffset;
             if (sample.X < 0 || sample.X >= _room.Width ||

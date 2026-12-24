@@ -42,7 +42,7 @@ internal sealed partial class PincerCharacter : EnemyCharacter,ITerrainShadowSou
         AssetRoot = record.AssetRoot;
         _profile = profile;
         Record=record;_random=random;_spawn=spawn;_dig=dig;_parent=parent;
-        InitializeEnemy(position,EnemyCharacterConfiguration.FromImported(record));Visible=false;
+        InitializeEnemy(position,EnemyCharacterConfiguration.FromImported(record), deferNativeInitialization: true);Visible=false;
     }
     internal bool Hit(Vector2 origin,int damage)
     {
@@ -85,7 +85,7 @@ internal sealed partial class PincerCharacter : EnemyCharacter,ITerrainShadowSou
             if(BeginFrame(advanceInvincibility:false,continueDuringHitAndKnockback:true) || stunned)return;
             if (InitializationPending)
             {
-                _random.Next();
+                ConsumeNativeStandardInit(_random);
                 CollisionMode = ObjectCollisionDatabase.For(AssetRoot).EnemyMode(Record.Id);
                 if (Record.SubId != Spawner)
                 {

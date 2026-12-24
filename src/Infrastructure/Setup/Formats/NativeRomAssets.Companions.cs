@@ -22,8 +22,14 @@ internal sealed partial class NativeRomAssets
         }
         Table("metadata/companion_terrain_probes", probes.ToString());
         int v = _symbols["checkCollisionForCompanion"];
-        Table("metadata/companion_tiles", "# vine-top`tvine-middle`tvine-bottom`tvine-top-collision`tsource\n" +
-            $"{_rom[v + 13]:x2}\t{_rom[v + 9]:x2}\t{_rom[v + 5]:x2}\t{_rom[v + 15]:x2}\t{folder}commonCode.s:checkCollisionForCompanion;companionCheckHopDownCliff\n");
+        // Seasons checkCollisionForCompanion has two CP tile / RET Z
+        // instructions after testing the sign of Ricky's Z coordinate.
+        if (!_ages && (_rom[v + 0x22] != 0xfe || _rom[v + 0x24] != 0xc8 ||
+            _rom[v + 0x25] != 0xfe || _rom[v + 0x27] != 0xc8))
+            throw new InvalidOperationException("Seasons airborne Ricky tile exceptions changed.");
+        string airborneRicky = _ages ? "-" : $"{_rom[v + 0x23]:x2},{_rom[v + 0x26]:x2}";
+        Table("metadata/companion_tiles", "# vine-top`tvine-middle`tvine-bottom`tvine-top-collision`tricky-airborne-passable`tsource\n" +
+            $"{_rom[v + 13]:x2}\t{_rom[v + 9]:x2}\t{_rom[v + 5]:x2}\t{_rom[v + 15]:x2}\t{airborneRicky}\t{folder}commonCode.s:checkCollisionForCompanion;companionCheckHopDownCliff\n");
         var weapons = new StringBuilder("# item`tcollision-type`tdamage`tsource\n");
         foreach (int id in new[] { 0x28, 0x2a, 0x2b })
         {

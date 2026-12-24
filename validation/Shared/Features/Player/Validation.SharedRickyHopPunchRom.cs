@@ -5,9 +5,10 @@ public sealed partial class ValidationRoot
     private void ValidateSharedRickyHopPunchRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
-        foreach (bool holeAhead in new[] { false, true })
+        foreach (int cliffTile in new[] { -1, 0, 0xd9, 0xda })
             WithGameplayCheckpoint(game, (root, batched) =>
             {
+                bool holeAhead = cliffTile == 0, airborneCliff = cliffTile > 0;
                 var session = root._gameplaySession!;
                 var rooms = session.Rooms;
                 var world = session.Entities;
@@ -23,7 +24,7 @@ public sealed partial class ValidationRoot
                 for (int y = 2; y <= 6; y++)
                 for (int x = 2; x <= 6; x++)
                     room.SetPositionTileAndCollision(new(x * 16 + 8, y * 16 + 8), floor, 0, 0);
-                var start = new Vector2(72.25f, holeAhead ? 72.125f : 64.125f);
+                var start = new Vector2(airborneCliff ? 74.25f : 72.25f, holeAhead || airborneCliff ? 72.125f : 64.125f);
                 const int direction = ObjectDirection.Down;
                 player.WarpTo(start);
                 var ricky = world.Spawn<RickyCompanionRoomEntity>(new RickyCompanionSpawn(start, direction, room.Group, room.Id, Riding: true));
@@ -35,6 +36,8 @@ public sealed partial class ValidationRoot
                     // The running hop is already airborne when it encounters a hole ahead.
                     room.SetPositionTileAndCollision(start + profile.HoleOffsets[direction], hole, room.GetCollision(hole), 0);
                 }
+                if (airborneCliff)
+                    room.SetPositionTileAndCollision(start + new Vector2(6, -3), (byte)cliffTile, 0x0f, 0);
                 // The native hop setup has published a negative speedZ but has not moved Z yet.
                 memory.SetWramByte(0xd104, 5);
                 memory.SetWramByte(0xd105, 1);
@@ -56,15 +59,16 @@ public sealed partial class ValidationRoot
                 for (int offset = 0; offset < 64; offset++) rom[0xd100 + offset] = memory.ReadWramByte(0xd100 + offset);
                 int ticks = 0;
                 var app = new ApplicationValidationFixture(root);
-                void Step(bool attack, bool moving = true) => app.Step(1, moving ? Vector2.Down : Vector2.Zero,
+                void Step(bool attack, bool moving = true, bool diagonal = false) => app.Step(1,
+                    moving ? (diagonal ? new Vector2(1, 1) : Vector2.Down) : Vector2.Zero,
                     held: attack ? ["attack"] : [], pressed: attack ? ["attack"] : [], batched: batched, afterUpdate: () =>
                     {
-                        rom.UpdateLinkItems(world.FrameCounter, (moving ? 0x80 : 0) | (attack ? 1 : 0), interactions: true, parts: true);
+                        rom.UpdateLinkItems(world.FrameCounter, (moving ? (diagonal ? 0x90 : 0x80) : 0) | (attack ? 1 : 0), interactions: true, parts: true);
                         ticks++;
                         var pos = new Vector2(rom.Word(0xd10c), rom.Word(0xd10a)) / 256;
                         FailIf(ricky.PrecisePosition != pos || ricky.ZFixed != (short)rom.Word(0xd10e) ||
                             memory.ReadWramByte(0xd104) != rom[0xd104] || memory.ReadWramByte(0xd105) != rom[0xd105],
-                            $"{game}: Ricky hop holeAhead={holeAhead}, update {ticks}: XY {ricky.PrecisePosition}/{pos}, Z {ricky.ZFixed}/{(short)rom.Word(0xd10e)}.");
+                            $"{game}: Ricky hop tile={cliffTile:x2}, update {ticks}: XY {ricky.PrecisePosition}/{pos}, Z {ricky.ZFixed}/{(short)rom.Word(0xd10e)}.");
                         var slot = TasObjectSlots.Capture(session, player, true).Slots["item"][0];
                         FailIf(slot.occupied != (rom[0xd600] != 0),
                             $"{game}: Ricky reserved weapon lifetime on update {ticks} differs.");
@@ -79,7 +83,14 @@ public sealed partial class ValidationRoot
                                 $"{game}: Ricky weapon must use Link's native pre-copy pose on update {ticks}.");
                         }
                     });
-                if (holeAhead)
+                if (airborneCliff)
+                {
+                    Step(false, diagonal: true);
+                    FailIf((ricky.PrecisePosition.X > start.X) != (game == OracleGame.Seasons) || ricky.ZFixed >= 0,
+                        $"{game}: airborne Ricky must use native half-cliff tile ${cliffTile:x2} passability.");
+                    for (int i = 0; i < 3; i++) Step(false, diagonal: true);
+                }
+                else if (holeAhead)
                 {
                     Step(false);
                     var heldPosition = ricky.PrecisePosition;

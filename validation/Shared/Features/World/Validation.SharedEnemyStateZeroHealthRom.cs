@@ -59,4 +59,56 @@ public sealed partial class ValidationRoot
                 }
             });
     }
+
+    private void ValidateSharedPincerStateZeroHealthRom()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, (root, batched) =>
+            {
+                // Published spawner placements in both original room streams.
+                if (game == OracleGame.Ages) root.LoadDebugRoom(5, 0x57);
+                else root._seasonsGameplay!.LoadRoom(0xc0, 0);
+                var session = root._gameplaySession!;
+                var rooms = session.Rooms;
+                var world = session.Entities;
+                var player = root._scene.Player;
+                world.Clear();
+                player.Inventory.EquipA(0); player.Inventory.EquipB(0);
+                Vector2 position = game == OracleGame.Ages ? new(136, 56) : new(104, 104);
+                player.WarpTo(game == OracleGame.Ages ? new(184, 56) : new(40, 40));
+                var seed = world.Random.CaptureState();
+                var native = SharedNativeEnemyReference(rooms, player, EnemyId.Pincer);
+                const int address = 0xd080;
+                native[address] = 3; native[address + 1] = EnemyId.Pincer;
+                native.Word(address + 10, (int)position.Y * 256); native.Word(address + 12, (int)position.X * 256);
+                native[0xff94] = seed.Rng1; native[0xff95] = seed.Rng2;
+                FailIf(!world.TrySpawnEnemy(EnemyId.Pincer, 0, position, "Original Pincer spawner placement", out var error), error);
+                var parent = (PincerCharacter)world.EnemySlots.Resolve(0)!.Node;
+                FailIf(parent.Health != native[address + 0x29] || parent.NativeStandardRandom is not null ||
+                    !parent.InitializationPending || world.Random.Calls != seed.Calls,
+                    $"{game}: Pincer allocation must retain state zero, zero health and unchanged RNG until dispatch.");
+                var app = new ApplicationValidationFixture(root);
+                for (int step = 0; step < 3; step++)
+                {
+                    app.StepLogicalUpdates(1, Vector2.Zero, batched: batched);
+                    native.AdvanceEnemies(world.FrameCounter);
+                    for (int slot = 0; slot < 16; slot++)
+                    {
+                        int at = address + slot * 256;
+                        var actual = world.EnemySlots.Resolve(slot)?.Node as PincerCharacter;
+                        FailIf((actual is not null) != (native[at] != 0), $"{game}: Pincer slot {slot} allocation differs at step {step}.");
+                        if (actual is null) continue;
+                        FailIf(actual.Record.SubId != native[at + 2] || actual.State != native[at + 4] ||
+                            actual.Health != native[at + 0x29] || (native[at + 4] == 0
+                                ? actual.NativeStandardRandom is not null || native[at + 0x3d] != 0
+                                : actual.NativeStandardRandom != native[at + 0x3d]),
+                            $"{game}: Pincer slot {slot}: native initialization/state/health/RNG differs at step {step}.");
+                    }
+                    var now = world.Random.CaptureState();
+                    FailIf(now.Rng1 != native[0xff94] || now.Rng2 != native[0xff95] || now.Calls - seed.Calls != native.RandomCalls,
+                        $"{game}: Pincer producer/child dispatch RNG order differs at step {step}.");
+                }
+            });
+    }
+
 }

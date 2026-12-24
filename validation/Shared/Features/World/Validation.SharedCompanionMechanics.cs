@@ -38,6 +38,32 @@ public sealed partial class ValidationRoot
         FailIf(data.VineTop!=(game==OracleGame.Ages?0xd4:0xdd) || data.VineTop!=rom.Span[vines+13] ||
             data.VineMiddle!=rom.Span[vines+9] || data.VineBottom!=rom.Span[vines+5],
             $"{game}: native companion vine IDs must follow the selected ROM, not Ages tile numbers.");
+        // Exercise the same native collision helper with both half-cliff
+        // tile IDs, every animal, and grounded/airborne height. This proves
+        // the exception belongs to Seasons Ricky alone, not the room.
+        var probePosition = new Vector2(24, 24);
+        var room = rooms.CurrentRoom;
+        byte formerTile = room.GetMetatile(probePosition);
+        byte formerCollision = room.GetTerrainInfo(probePosition).Collision;
+        try
+        {
+            foreach (byte tile in new byte[] { 0xd9, 0xda })
+            foreach (int id in new[] { SpecialObjectId.Ricky, SpecialObjectId.Dimitri, SpecialObjectId.Moosh })
+            foreach (bool airborne in new[] { false, true })
+            {
+                room.SetPositionTileAndCollision(probePosition, tile, 0x0f, 0);
+                var native = new LinkCollisionRom(game:game, bankedStack:true);
+                native[0xcf11] = tile; native[0xce11] = 0x0f;
+                native[0xd101] = (byte)id; native[0xd10f] = airborne ? (byte)0xfd : (byte)0;
+                native.Call(game == OracleGame.Ages ? 0x44be : 0x4471, speed:24, angle:24, bank:5, objectPage:0xd1);
+                bool solid = (native[0xc201] & 0x10) != 0;
+                FailIf(data.IsSolid(room, probePosition, swimming: id == SpecialObjectId.Dimitri,
+                        airborneRicky: id == SpecialObjectId.Ricky && airborne) != solid ||
+                    solid == (game == OracleGame.Seasons && id == SpecialObjectId.Ricky && airborne),
+                    $"{game}: animal ${id:x2} collision tile ${tile:x2}, airborne={airborne} differs from native carry flag.");
+            }
+        }
+        finally { room.SetPositionTileAndCollision(probePosition, formerTile, formerCollision, 0); }
         // literal clean-US addresses are independent of the importer symbol resolver.
         int carry=game==OracleGame.Ages?0x1785d:0x17723;
         int cliff=game==OracleGame.Ages?0x14796:0x14771;

@@ -151,7 +151,9 @@ public sealed partial class ValidationRoot
                         FailIf(!Enumerable.Range(0, 8).Any(slot =>
                             rooms.RuntimeState.ReadWramByte(headers + slot * 2) == header) ||
                             !Enumerable.Range(0, 8).Any(slot => native.ReadNativeByte(headers + slot * 2) == header),
-                            context + ": shared floating-image graphics residency missing.");
+                            context + $": shared floating-image header ${header:x2} missing; " +
+                            $"runtime=[{string.Join(',', Enumerable.Range(0, 8).Select(slot => rooms.RuntimeState.ReadWramByte(headers + slot * 2).ToString("x2")))}], " +
+                            $"native=[{string.Join(',', Enumerable.Range(0, 8).Select(slot => native.ReadNativeByte(headers + slot * 2).ToString("x2")))}].");
                     }
                     bool dustAlive = entities.OutgoingEntities<PegasusDustRoomEntity>().Contains(dust) ||
                         entities.Entities<PegasusDustRoomEntity>().Contains(dust);

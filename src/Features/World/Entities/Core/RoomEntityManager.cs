@@ -3264,15 +3264,17 @@ public sealed partial class RoomEntityManager : IDisposable
 			}
 			foreach (var entity in EntitiesForUpdatePhase(phase, scrolling: true))
 			{
-				// Effects with only an always-update handler own their first visit too.
-				// A separate initializer consumes the visit, including failed allocations.
-				if (!IsOutgoingEntity(entity) && _scrollInitialized.Add(entity))
-				{
-					if (entity is INativeObjectGraphicsInitialization graphics && graphics.PendingGraphicsHeader is { } header &&
-						ObjectGraphics.RequireForRoomObject(entity, header))
-						yield return header;
-					if (PrepareIncomingEntityForScreenTransition(entity, player)) continue;
-				}
+				// A pending state-zero interaction can receive its first native
+				// visit while outgoing too. Its graphics request must precede
+				// that dispatch, not depend on the incoming preloader.
+				bool firstIncoming = !IsOutgoingEntity(entity) && _scrollInitialized.Add(entity);
+				bool admitted = firstIncoming || entity is IAlwaysUpdateDuringScreenTransitionRoomEntity or
+					INativeInteractionRoomEntity { NativeInitializationPending: true };
+				if (admitted && entity is INativeObjectGraphicsInitialization graphics &&
+					(!graphics.GraphicsOnlyOnRoomArrival || firstIncoming) && graphics.PendingGraphicsHeader is { } header &&
+					ObjectGraphics.RequireForRoomObject(entity, header))
+					yield return header;
+				if (firstIncoming && PrepareIncomingEntityForScreenTransition(entity, player)) continue;
 				if (entity is IAlwaysUpdateDuringScreenTransitionRoomEntity always)
 					always.UpdateDuringScreenTransition(frame);
 				else if (entity is INativeInteractionRoomEntity { NativeInitializationPending: true } &&
