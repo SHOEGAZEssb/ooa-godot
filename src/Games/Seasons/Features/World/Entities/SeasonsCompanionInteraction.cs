@@ -15,8 +15,9 @@ internal sealed class SeasonsCompanionInteraction : NativeNpcRoomEntity
 
     internal SeasonsCompanionInteraction(SeasonsGameplaySession session, SeasonsTalkNpcDatabase data,
         NativeObjectInstruction source, OracleRoomData room)
-        : base(source.SubId == NorthHoronEntry ? NpcCharacter.CreateLogicOnly(room, source) :
-            data.Create(source, room, session.World.SpritePalettes), session.Memory, session.Link,
+        : base(source.SubId is RickyFarewell or SunkenCityEntrance or DimitriRescue or MoblinRestHouse or DimitriBoundary or NorthHoronEntry
+            ? NpcCharacter.CreateLogicOnly(room, source)
+            : data.Create(source, room, session.World.SpritePalettes), session.Memory, session.Link,
             index => data.Animation(source.Id, index), data.Text)
     {
         _session = session;

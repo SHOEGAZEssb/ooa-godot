@@ -74,6 +74,15 @@ public sealed partial class ValidationRoot
                             rom.ReadNativeByte(0xcba0) == 0 ? 0 : rom.Word(0xcba2) - 0x400);
                         Compare("controller", slots.Resolve(5) is SeasonsCompanionInteraction { Finished: false } ? 1 : 0,
                             rom[0xd540] != 0 ? 1 : 0);
+                        if (tick == 1 && slots.Resolve(5) is SeasonsCompanionInteraction { Finished: false } controller)
+                        {
+                            FailIf(!controller.Npc.IsLogicOnly || controller.Npc.Visible,
+                                "The native Dimitri rescue script controller never initializes a sprite.");
+                            var slot = TasObjectSlots.Capture(root._gameplaySession!, s.Link, true).Slots["interaction"][5];
+                            Compare("controller state", Convert.ToInt32(slot.fields["state"]), rom[0xd544]);
+                            Compare("controller graphics counter", Convert.ToInt32(slot.fields["anim_counter"]), rom[0xd560]);
+                            Compare("controller graphics parameter", Convert.ToInt32(slot.fields["anim_parameter"]), rom[0xd561]);
+                        }
                         foreach (int address in new[] { 0xd100, 0xd101, 0xd104, 0xd10b, 0xd10d, 0xd13d })
                             Compare($"${address:x4}", s.Memory.ReadWramByte(address), rom[address]);
                         for (int i = 0; i < 3; i++)
