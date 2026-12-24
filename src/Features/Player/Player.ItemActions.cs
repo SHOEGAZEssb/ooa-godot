@@ -496,17 +496,33 @@ public partial class Player
 		QueueRedraw();
 	}
 
+	private int _pendingSeedSatchelSlot;
 	internal void StartSeedSatchelAction()
 	{
-		// satchel selector2 uses ParentItem3/4; Cane owns ParentItem2.
-		// Retain the satchel's own single-parent cap during that overlap.
-		if (IsUsingItem && !IsUsingSomaria && !IsUsingBiggoron && !IsUsingRodOfSeasons && !IsUsingBombchu && !IsUsingBoomerang || IsUsingSeedSatchel)
+		ReserveSeedSatchelParent();
+		InitializeSeedSatchelParent();
+	}
+
+	private void ReserveSeedSatchelParent()
+	{
+		// selector2 uses ParentItem3/4 independently of the fixed sword/Cane parent.
+		// retain the satchel's own single-parent cap during that overlap.
+		if (OtherItemAnimationActive && !IsUsingSomaria && !IsUsingBiggoron && !IsUsingRodOfSeasons && !IsUsingBombchu && !IsUsingBoomerang ||
+			IsUsingSeedSatchel || _pendingSeedSatchelSlot != 0)
 			return;
 
 		Span<ParentItemSlotState> slots = stackalloc ParentItemSlotState[4];
 		CollectFreeItemParents(slots);
 		int slot = _parentItemUsage.ChooseSlot(TreasureId.SeedSatchel, slots);
 		if (slot < 0) return;
+		_pendingSeedSatchelSlot = slot;
+	}
+
+	private void InitializeSeedSatchelParent()
+	{
+		int slot = _pendingSeedSatchelSlot;
+		_pendingSeedSatchelSlot = 0;
+		if (slot == 0) return;
 		// lower throw parents initialize before the later Satchel parent.
 		if (_world.BombchuParentAllocated && _world.BombchuParentSlot < slot)
 			InitializeBombchuParentForUpdate();
@@ -542,6 +558,7 @@ public partial class Player
 
 	private void CancelSeedSatchelAction()
 	{
+		_pendingSeedSatchelSlot = 0;
 		if (_seedParentId != 0) ParentItemAnimationState.Clear(_inventory.RuntimeState, _seedSatchelParentSlot, _seedParentId);
 		bool changed = _seedParentId != 0;
 		_seedParentId = 0;

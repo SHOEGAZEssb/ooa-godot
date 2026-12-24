@@ -210,6 +210,9 @@ public partial class Player
 		if (eligible && !SecondaryItemAllocationSuppressed &&
 			Input.IsActionJustPressed("item") && _inventory.EquippedB == TreasureId.Bombchus)
 			ReserveBombchuParent();
+		// ParentItem2 runs before the satchel in ParentItem3/4, no matter
+		// which face button reserved it first. Capture the child pose now.
+		InitializeSeedSatchelParent();
 		InitializeBombchuParentForUpdate();
 		if (!_bombchuParentInitializedThisUpdate) _world.UpdateBombchuParent();
 		return immobilized;
@@ -223,6 +226,8 @@ public partial class Player
 		slots.Clear();
 		if (IsUsingRodOfSeasons) slots[0] = new(_inventory.RuntimeState.ReadWramByte(0xd200), TreasureId.RodOfSeasons);
 		if (_seedParentId != 0) slots[_seedSatchelParentSlot - 2] = new((byte)_parentItemUsage.Item(_seedParentId).Enabled, (byte)_seedParentId);
+		if (_pendingSeedSatchelSlot != 0)
+			slots[_pendingSeedSatchelSlot - 2] = new((byte)_parentItemUsage.Item(TreasureId.SeedSatchel).Enabled, TreasureId.SeedSatchel);
 		if (IsUsingBoomerang) slots[_world.BoomerangParentSlot - 2] = new(1, TreasureId.Boomerang);
 		if (_world.BombchuParentAllocated) slots[_world.BombchuParentSlot - 2] = new(1, TreasureId.Bombchus);
 		for (int index = 0; index < _capeParents.Length; index++)
@@ -430,7 +435,7 @@ public partial class Player
 				TryStartFeatherJump("attack");
 			else if (!_raftRideControlled &&
 				_inventory.EquippedA == TreasureId.SeedSatchel)
-					StartSeedSatchelAction();
+					ReserveSeedSatchelParent();
 			else if (_inventory.EquippedA == TreasureId.Shooter &&
 				_world.TryBeginSeedShooter(this, primaryButton: true, input))
 			{
@@ -496,7 +501,7 @@ public partial class Player
 			else if (!_raftRideControlled &&
 				_inventory.EquippedB == TreasureId.SeedSatchel)
 			{
-				StartSeedSatchelAction();
+				ReserveSeedSatchelParent();
 			}
 			else if (_inventory.EquippedB == TreasureId.Shooter &&
 				_world.TryBeginSeedShooter(this, primaryButton: false, input))

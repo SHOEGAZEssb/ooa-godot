@@ -2,25 +2,28 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private enum SeedSwordSequence { None, SatchelFirst, SwordFirst, Simultaneous }
     private void ValidateSharedSeedParentWalkAnimationRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
         foreach (var item in game == OracleGame.Ages ? new[] { TreasureId.SeedSatchel }
             : new[] { TreasureId.SeedSatchel, TreasureId.Slingshot, TreasureId.RodOfSeasons })
-            CompareItemParentWalkAnimation(game, item, swordOverlap: false);
+            CompareItemParentWalkAnimation(game, item, SeedSwordSequence.None);
     }
 
     private void ValidateSharedSeedAndSwordOverlapRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
-            CompareItemParentWalkAnimation(game, TreasureId.SeedSatchel, swordOverlap: true);
+        foreach (var sequence in new[] { SeedSwordSequence.SatchelFirst, SeedSwordSequence.SwordFirst, SeedSwordSequence.Simultaneous })
+            CompareItemParentWalkAnimation(game, TreasureId.SeedSatchel, sequence);
     }
 
-    private void CompareItemParentWalkAnimation(OracleGame game, int item, bool swordOverlap) =>
+    private void CompareItemParentWalkAnimation(OracleGame game, int item, SeedSwordSequence sequence) =>
             WithGameplayCheckpoint(game, (root, batched) =>
             {
                 var session = root._gameplaySession!;
                 var player = root._scene.Player;
+                bool swordOverlap = sequence != SeedSwordSequence.None;
                 var memory = session.Rooms.RuntimeState;
                 if (game == OracleGame.Ages) root.LoadDebugRoom(0, 0x33);
                 else root._seasonsGameplay!.DebugTravel(0, 0x97);
@@ -52,7 +55,7 @@ public sealed partial class ValidationRoot
                 if (swordOverlap) rom.SetNativeByte(game == OracleGame.Ages ? 0xcc1b : 0xcc1a, 0x1a);
                 void Step(Vector2 input, int buttons = 0, bool pressed = false)
                 {
-                    string[] actions = buttons switch { 1 => ["attack"], 2 => ["item"], _ => [] };
+                    string[] actions = buttons switch { 1 => ["attack"], 2 => ["item"], 3 => ["attack", "item"], _ => [] };
                     app.StepLogicalUpdates(1, input, held: actions, pressed: pressed ? actions : [], batched: batched);
                     int direction = input == Vector2.Up ? 0x40 : input == Vector2.Down ? 0x80
                         : input == Vector2.Right ? 0x10 : input == Vector2.Left ? 0x20 : 0;
@@ -71,9 +74,24 @@ public sealed partial class ValidationRoot
                 Step(Vector2.Zero);
                 for (int step = 0; step < 3; step++) Step(Vector2.Up);
                 var stoppedAt = player.PrecisePosition;
-                Step(Vector2.Up, swordOverlap ? 1 : 2, pressed: true);
                 bool ParentActive() => Enumerable.Range(0xd2, 4)
                     .Any(page => rom[page << 8] != 0 && rom[(page << 8) | 1] == item);
+                if (sequence is SeedSwordSequence.SwordFirst or SeedSwordSequence.Simultaneous)
+                {
+                    if (sequence == SeedSwordSequence.SwordFirst)
+                        Step(Vector2.Right, 2, pressed: true);
+                    Step(Vector2.Right, sequence == SeedSwordSequence.Simultaneous ? 3 : 1, pressed: true);
+                    var seed = session.Entities.Entities<EmberSeedEffect>().SingleOrDefault();
+                    const int child = 0xd700;
+                    var nativePosition = new Vector2(rom.Word(child + 12) / 256f, rom.Word(child + 10) / 256f);
+                    FailIf(!ParentActive() || rom[0xd201] != ItemId.Sword || !player.IsAttacking ||
+                        !player.IsUsingSeedSatchel || seed == null || rom[child + 1] != ItemId.EmberSeed ||
+                        seed.PrecisePosition != nativePosition || seed.NativeAngle != rom[child + 9] ||
+                        player.Inventory.EmberSeeds != rom[memory.FieldAddress("wNumEmberSeeds")],
+                        $"{game}/{sequence}: the sword's earlier parent visit must admit the same satchel child pose, slot and seed count as the original.");
+                    return;
+                }
+                Step(Vector2.Up, swordOverlap ? 1 : 2, pressed: true);
                 FailIf(stoppedAt.Y >= start.Y || !ParentActive() || rom.ReadNativeByte(memory.FieldAddress("wLinkImmobilized")) == 0,
                     $"{game} item ${item:x2}: the native item must lock Link after he starts walking.");
                 if (swordOverlap)
