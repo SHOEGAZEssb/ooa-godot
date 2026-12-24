@@ -659,9 +659,7 @@ internal sealed partial class RickyCompanionRoomEntity : TransitionOffsetNode2D,
             return;
         }
 
-        Vector2 input = Input.GetVector(
-            "move_left", "move_right", "move_up", "move_down");
-        int angle = CompanionMovement.AngleForInput(input);
+        int angle = _runtime.ReadField("wLinkAngle");
         if (riddenState && angle != 0xff)
         {
             bool angleChanged = angle != _angle;
@@ -674,8 +672,10 @@ internal sealed partial class RickyCompanionRoomEntity : TransitionOffsetNode2D,
         if (!OracleObjectMath.UpdateSpeedZ(
                 ref _zFixed, ref _speedZ, _behavior.HopGravity))
         {
-            bool diagonal = (_runtime.ReadField("wLinkObjectIndex")&1)!=0 && (_angle & 0x04) != 0;
-            if (diagonal || !IsHoleAt(_precisePosition +
+            // rickyState5Substate1 checks the current Link input, not
+            // Ricky's retained hop angle. Neutral $ff also has bit 2 set.
+            bool skipHoleProbe = (_runtime.ReadField("wLinkObjectIndex") & 1) != 0 && (angle & 0x04) != 0;
+            if (skipHoleProbe || !IsHoleAt(_precisePosition +
                     _behavior.HoleOffsets[_direction]))
             {
                 Vector2 before=_precisePosition;
