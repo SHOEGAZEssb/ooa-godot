@@ -71,6 +71,9 @@ public sealed partial class ValidationRoot
                     Compare("Link YL", (int)(link.PrecisePosition.Y * 256) & 255, rom[0xd00a]);
                     Compare("Link direction", s.Memory.ReadWramByte(0xd008), rom[0xd008]);
                     Compare("air", s.Memory.ReadField("wLinkInAir"), rom[0xcc5c]);
+                    if (rom[page + state] == returning && (sbyte)rom[0xd00f] < 0 && rom.ReadNativeByte(grab) == 0)
+                        foreach (int address in new[] { 0xd030, 0xd031, 0xd020 })
+                            Compare($"released Link animation ${address:x4}", s.Memory.ReadWramByte(address), rom[address]);
                     bool shadow = (rom[0xd01a] & 0x40) != 0 && (s.FrameCounter & 1) != 0 && (sbyte)rom[0xd00f] < 0;
                     FailIf(link.AirShadowDrawn != shadow, $"{at} Link shadow {link.AirShadowDrawn}/ROM {shadow}.");
                     Compare("rooster draw height", (int)actor.Npc.ScriptDrawOffset.Y, (sbyte)rom[page + height]);

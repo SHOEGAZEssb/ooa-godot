@@ -3321,7 +3321,11 @@ public sealed partial class RoomEntityManager : IDisposable
 				// visit while outgoing too. Its graphics request must precede
 				// that dispatch, not depend on the incoming preloader.
 				bool firstIncoming = !IsOutgoingEntity(entity) && _scrollInitialized.Add(entity);
-				bool admitted = firstIncoming || entity is IAlwaysUpdateDuringScreenTransitionRoomEntity or
+				// updateParts' restricted pass still admits state-zero and
+				// always-update PART slots, including retained outgoing ones.
+				bool restrictedPart = entity.NativePool == NativeObjectPool.Part &&
+					entity is IUpdatesDuringRoomEntityFreeze { UpdatesDuringRoomEntityFreeze: true };
+				bool admitted = firstIncoming || restrictedPart || entity is IAlwaysUpdateDuringScreenTransitionRoomEntity or
 					INativeInteractionRoomEntity { NativeInitializationPending: true };
 				if (admitted && entity is INativeObjectGraphicsInitialization graphics &&
 					(!graphics.GraphicsOnlyOnRoomArrival || firstIncoming) && graphics.PendingGraphicsHeader is { } header &&
@@ -3330,7 +3334,7 @@ public sealed partial class RoomEntityManager : IDisposable
 				if (firstIncoming && PrepareIncomingEntityForScreenTransition(entity, player)) continue;
 				if (entity is IAlwaysUpdateDuringScreenTransitionRoomEntity always)
 					always.UpdateDuringScreenTransition(frame);
-				else if (entity is INativeInteractionRoomEntity { NativeInitializationPending: true } &&
+				else if ((restrictedPart || entity is INativeInteractionRoomEntity { NativeInitializationPending: true }) &&
 					entity is IFixedRoomEntity pending)
 					pending.UpdateFrame(frame, _pendingSpawns);
 				ProcessSpawns();

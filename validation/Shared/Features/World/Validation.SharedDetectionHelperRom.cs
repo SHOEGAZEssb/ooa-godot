@@ -10,6 +10,52 @@ public sealed partial class ValidationRoot
         public void SignalDetection() => Detected = true;
     }
 
+    private void ValidateSharedOutgoingDetectionHelperStateZeroRom()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, (root, _) =>
+            {
+                bool ages = game == OracleGame.Ages;
+                if (ages) root.LoadDebugRoom(1, 0x80);
+                else root._seasonsGameplay!.DebugTravel(0, 0x9b);
+                var session = root._gameplaySession!;
+                var world = session.Entities;
+                var rooms = session.Rooms;
+                var player = root._scene.Player;
+                world.Clear(); player.WarpTo(new(40, 40));
+                var position = new Vector2(86, 90);
+                var source = new DetectionFixtureSource { DetectionPosition = position, DetectionAngle = 16 };
+                var native = new BraceletRom(rooms.CurrentRoom, player.PrecisePosition, 2, 0xff, game: game);
+                const int first = 0xd0c0;
+                void Stage(int address)
+                {
+                    native.SetNativeByte(address, 1); native.SetNativeByte(address + 1, PartId.DetectionHelper);
+                    native.SetNativeByte(address + 2, 1); native.SetNativeByte(address + 9, 16);
+                    native.Word(address + 10, (int)position.Y * 256); native.Word(address + 12, (int)position.X * 256);
+                }
+                var warm = new DetectionHelperRoomEntity(world, () => source, subid: 1, position: position, angle: 16);
+                world.AddEntity(warm); Stage(first);
+                warm.UpdateFrame(new RoomEntityFrame(player, 0, false, null), []); native.AdvanceParts();
+                var cold = new DetectionHelperRoomEntity(world, () => source, subid: 1, position: position, angle: 16);
+                world.AddEntity(cold); Stage(first + 0x100);
+                var destination = rooms.GetRoom(rooms.ActiveGroup, ages ? 0x81 : 0x9c);
+                world.BeginScreenTransition(rooms.ActiveGroup, destination, Vector2.Right * destination.Width, player);
+                foreach (var entity in world.EntityAdapters<IRoomEntity>().ToArray()) world.RetireEntity(entity);
+                rooms.RuntimeState.SetField("wScrollMode", 8); native.BeginScroll();
+                FailIf(!world.IsOutgoingEntity(warm) || !world.IsOutgoingEntity(cold) || warm.State != 1 || cold.State != 0,
+                    $"{game}: scroll fixture must retain one warm and one cold outgoing detector.");
+                for (int visit = 0; visit < 2; visit++)
+                {
+                    world.DispatchScrollingObjects(player); native.AdvanceParts();
+                    foreach (var (ray, slot) in new[] { (warm, first), (cold, first + 0x100) })
+                        FailIf(ray.State != native.ReadNativeByte(slot + 4) || ray.Health != native.ReadNativeByte(slot + 0x29) ||
+                            ray.State != 1 || ray.Node.Position != position || native.Word(slot + 10) != (int)position.Y * 256,
+                            $"{game}: outgoing detector ${slot:x4} state-zero admission differs on scroll visit {visit}.");
+                }
+                world.FinishScreenTransition(); rooms.RuntimeState.SetField("wScrollMode", 1);
+            });
+    }
+
     private void ValidateSharedDetectionHelperRetainedPaddingRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })

@@ -36,6 +36,9 @@ public sealed partial class ValidationRoot
                 app.Step(24, Vector2.Zero, batched: batched, afterUpdate: () =>
                 {
                     rom.UpdateLinkItems(++tick, 0);
+                    foreach (int address in new[] { 0xd030, 0xd031, 0xd020 })
+                        FailIf(memory.ReadWramByte(address) != rom[address],
+                            $"{game} scripted fall {tick} native animation ${address:x4} {memory.ReadWramByte(address):x2}/{rom[address]:x2}.");
                     bool shadow = (rom[0xd01a] & 0x40) != 0 && (session.Entities.FrameCounter & 1) != 0 && (sbyte)rom[linkZ + 1] < 0;
                     FailIf(link.AirShadowDrawn != shadow, $"{game} scripted fall {tick} shadow {link.AirShadowDrawn}/{shadow}.");
                     FailIf(link.ItemCreationZFixed != (short)rom.Word(linkZ) || memory.ReadField("wLinkInAir") != rom[air] ||

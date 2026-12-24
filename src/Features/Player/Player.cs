@@ -1892,6 +1892,7 @@ public partial class Player : Node2D
 			_inventory.RuntimeState.SetField("wLinkInAir", FallingAirState);
 			_cutsceneDrawZFixed = 0;
 			_topDownAirborne = true;
+			InitializeNativeJumpAnimation(); // @notInAir shares the animation tail with @startedJump, without its sound.
 			UpdateTopDownAirMovement(delta, input, movementAllowed: !IsUsingItem, movementStart);
 			return;
 		}
