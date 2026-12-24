@@ -26,7 +26,7 @@ internal sealed partial class MothulaCharacter : EnemyCharacter
         _world = world;
         _data = data;
         InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record), paletteOverrides:data.Palette,
-            positionedOam:true, paletteVariants:[4,5]);
+            positionedOam:true, paletteVariants:[4,5], deferNativeInitialization:true);
         Visible = false;
         Name = "Mothula";
     }
@@ -51,7 +51,7 @@ internal sealed partial class MothulaCharacter : EnemyCharacter
         switch (State)
         {
             case 0:
-                _world.Random.Next();
+                ConsumeNativeStandardInit(_world.Random);
                 _world.RuntimeState.SetField("wEnemyIDToLoadExtraGfx", SeasonsEnemyId.Mothula);
                 _world.InitializeBossRoom();
                 if (!TrySpawnNativePart(new BossShadowSpawn(() => Position, () => ZHigh, () => !IsDead, 1, 8), spawns)) return;

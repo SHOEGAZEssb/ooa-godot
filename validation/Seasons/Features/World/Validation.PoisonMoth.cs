@@ -319,13 +319,22 @@ public sealed partial class ValidationRoot
             var s = root._seasonsGameplay!;
             var app = new ApplicationValidationFixture(root);
             s.DebugTravel(4, 0x53);
-            s.Link.WarpTo(new(120, 136));
+            Vector2 waitingPoint = new(120, 136);
+            s.Link.WarpTo(waitingPoint);
+            void WaitOnFloor()
+            {
+                // Use ordinary input to recover toward the safe floor strip
+                // after a child or flame pushes Link away from the waiting point.
+                Vector2 delta = waitingPoint - s.Link.Position;
+                app.Step(1, new Vector2(Math.Abs(delta.X) > 3 ? Math.Sign(delta.X) : 0,
+                    Math.Abs(delta.Y) > 3 ? Math.Sign(delta.Y) : 0));
+            }
             var boss = s.Entities.Entities<MothulaCharacter>().Single();
             bool attack = false;
             for (int tick = 0; tick < 2400; tick++)
             {
                 s.Inventory.RefillHealth();
-                app.Step(1, Vector2.Zero);
+                WaitOnFloor();
                 attack |= s.Entities.Entities<MothulaChildCharacter>().Any() || s.Entities.Entities<MothulaFlameRoomEntity>().Any();
                 if (attack && boss.State == 14) break;
             }
@@ -344,11 +353,15 @@ public sealed partial class ValidationRoot
                     s.Link.Face((Vector2I)(-side));
                     app.Step(2, Vector2.Zero);
                     app.Step(1, Vector2.Zero, ["attack"], ["attack"]);
-                    app.Step(34, Vector2.Zero);
-                    s.Link.WarpTo(new(120, 136));
+                    // Complete the sword collision before returning to the
+                    // staged safe waiting point; do not idle beside the pit
+                    // through an entire hostile-child or flame attack.
+                    app.Step(10, Vector2.Zero);
+                    s.Link.WarpTo(waitingPoint);
+                    for (int wait = 0; wait < 24; wait++) WaitOnFloor();
                 }
-                else app.Step(1, Vector2.Zero);
-                FailIf(s.RoomId != 0x53, $"Link fell out of Mothula's arena to ${s.RoomId:x2} at tick {tick}.");
+                else WaitOnFloor();
+                FailIf(s.RoomId != 0x53, $"Link fell out of Mothula's arena to ${s.RoomId:x2} at tick {tick}, boss state {boss.State}, Link {s.Link.Position}.");
             }
             FailIf(boss.Health != 0, $"Sword hits during Mothula's rest must defeat the boss. Health {boss.Health}, state {boss.State}.");
             s.Link.WarpTo(new(120, 136));
@@ -855,6 +868,78 @@ public sealed partial class ValidationRoot
         finally { root.Free(); }
     }
 
+    private void ValidateSeasonsMothulaChildSwordRom()
+    {
+        WithGameplayCheckpoint(OracleGame.Seasons, (root, batched) =>
+        {
+            var session = root._gameplaySession!;
+            var world = session.Entities;
+            var rooms = session.Rooms;
+            var player = root._scene.Player;
+            root._seasonsGameplay!.DebugTravel(4, 0x34);
+            world.Clear();
+            player.ClearNativeItemParents();
+            var room = rooms.CurrentRoom;
+            // Flat combat fixture isolates the ordinary post-object collision path.
+            for (int y = 2; y <= 6; y++)
+            for (int x = 2; x <= 8; x++)
+                room.SetPositionTileAndCollision(new(x * 16 + 8, y * 16 + 8), 0xa0, 0, 0);
+            player.WarpTo(new(72, 72));
+            player.Face(Vector2I.Right);
+            player.Inventory.GiveTreasure(TreasureId.Sword, 1);
+            player.Inventory.EquipA(TreasureId.None);
+            player.Inventory.EquipB(TreasureId.Sword);
+            world.Spawn<MothulaChildCharacter>(new MothulaChildSpawn(new(92, 72), 0, false, 24));
+            var child = world.Entities<MothulaChildCharacter>().Single();
+            int slot = 0xd080 + world.EnemySlots.OccupiedSlots().Single(x => x.Entity.Node == child).Index * 256;
+            var random = world.Random.CaptureState();
+            var native = SharedNativeEnemyReference(rooms, player, SeasonsEnemyId.MothulaChild);
+            native[0xcbca] = 0;
+            native[0xff94] = random.Rng1;
+            native[0xff95] = random.Rng2;
+            native[0xcd00] = native[0xcdd1] = 1;
+            native[0xd008] = ObjectDirection.Right;
+            native.InitializeWalkingAnimation();
+            native.SetNativeByte(0xcc1a, 0x1a);
+            native[slot] = 1;
+            native[slot + 1] = SeasonsEnemyId.MothulaChild;
+            native[slot + 9] = 24;
+            native.Word(slot + 0x0c, 92 * 256);
+            native.Word(slot + 0x0a, 72 * 256);
+            FailIf(child.Health != native[slot + 0x29], "Mothula child must not publish health before its state-zero visit.");
+            var app = new ApplicationValidationFixture(root);
+            for (int i = 0; i < 2; i++)
+            {
+                app.StepLogicalUpdates(1, Vector2.Zero, batched: batched);
+                native.AdvanceEnemies(world.FrameCounter);
+                FailIf(child.Health != native[slot + 0x29] || child.NativeStandardRandom != native[slot + 0x3d],
+                    $"Mothula child initialization update {i}: native health and standard RNG must match.");
+            }
+            int update = 0;
+            bool hit = false, recoiled = false, retired = false;
+            void Compare()
+            {
+                native.UpdateCombatFrame(world.FrameCounter, ++update == 1 ? 2 : 0);
+                retired = native[slot] == 0;
+                FailIf(!world.Entities<MothulaChildCharacter>().Contains(child) != retired,
+                    $"Mothula child update {update}: retirement must occur on the native slot visit.");
+                if (retired) return;
+                bool pending = (native[slot + 0x2a] & 0x80) != 0;
+                int recoil = native[slot + 0x2d];
+                hit |= pending;
+                recoiled |= hit && !pending && recoil > 0;
+                FailIf(child.Health != native[slot + 0x29] || child.NativeHitPending != pending ||
+                    child.InvincibilityCounter != (sbyte)native[slot + 0x2b] || child.KnockbackCounter != recoil ||
+                    child.Position != new Vector2(native.Word(slot + 0x0c), native.Word(slot + 0x0a)) / 256,
+                    $"Mothula child update {update}: post-movement JUST_HIT or recoil diverged; HP {child.Health}/{native[slot+0x29]}, HIT {child.NativeHitPending}/{pending}, recoil {child.KnockbackCounter}/{recoil}, position {child.Position}/{native.Word(slot+0x0c)/256f},{native.Word(slot+0x0a)/256f}.");
+            }
+            app.StepLogicalUpdates(1, Vector2.Zero, ["item"], ["item"], batched, Compare);
+            for (int i = 0; i < 80 && !retired; i++)
+                app.StepLogicalUpdates(1, Vector2.Zero, batched: batched, afterUpdate: Compare);
+            FailIf(!hit || !recoiled || !retired, "A real sword strike must publish JUST_HIT before recoil and retirement.");
+        });
+    }
+
     private async System.Threading.Tasks.Task ValidateSeasonsPoisonMothFlightRom()
     {
         var root = StartSeasonsAfterImpa(false);
@@ -873,6 +958,8 @@ public sealed partial class ValidationRoot
             native[at + 1] = SeasonsEnemyId.Mothula;
             native[at + 11] = (byte)boss.Position.Y;
             native[at + 13] = (byte)boss.Position.X;
+            FailIf(boss.Health != native[at + 0x29] || boss.Health != 0 || !boss.InitializationPending,
+                "Mothula allocation must leave health zero until the shared enemy state-zero visit.");
             native.SetNativeByte(s.Memory.FieldAddress("wScrollMode"), 1);
             native.SetNativeByte(s.Memory.FieldAddress("wNumEnemies"), 1);
             var seed = s.Entities.Random.CaptureState();
@@ -948,9 +1035,10 @@ public sealed partial class ValidationRoot
             if (child != null)
             {
                 children++;
-                FailIf(child.Position != PositionAt(enemy) || child.Animation.RemainingUpdates != native[enemy + 0x20] ||
+                FailIf(child.NativeSubid != native[enemy + 2] || child.Health != native[enemy + 0x29] ||
+                    child.Position != PositionAt(enemy) || child.Animation.RemainingUpdates != native[enemy + 0x20] ||
                     child.Visible != ((native[enemy + 0x1a] & 0x80) != 0),
-                    $"Mothula child update {tick}, slot {slot}, position {child.Position}/{PositionAt(enemy)}.");
+                    $"Mothula child update {tick}, slot {slot}, position {child.Position}/{PositionAt(enemy)}, subid {child.NativeSubid:x2}/{native[enemy + 2]:x2}, HP {child.Health}/{native[enemy + 0x29]}.");
             }
             var actor = entities.PartSlots.Resolve(slot)?.Node;
             int id = native[part] == 0 ? 0 : native[part + 1];

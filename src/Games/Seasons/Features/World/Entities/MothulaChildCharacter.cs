@@ -8,6 +8,7 @@ internal sealed partial class MothulaChildCharacter : EnemyCharacter
     private int _angle, _turnWait, _seek, _state;
     private const int SeekFrames = 60, TurnInterval = 4;
     internal override bool InitializationPending => _state == 0;
+    internal int NativeSubid => _birth.Angle < 0 ? 0x80 | (_birth.LowHealth ? 1 : 0) : 0;
     internal override bool CollisionEnabled => _state == 9 && base.CollisionEnabled;
 
     internal MothulaChildCharacter(MothulaChildSpawn birth, RoomEntityManager world, PoisonMothData data, OracleRoomData room)
@@ -16,7 +17,7 @@ internal sealed partial class MothulaChildCharacter : EnemyCharacter
         _world = world;
         _data = data;
         var record = EnemyDefinitionDatabase.For(world.AssetRoot).Get(SeasonsEnemyId.MothulaChild);
-        InitializeEnemy(birth.Position, EnemyCharacterConfiguration.FromImported(record));
+        InitializeEnemy(birth.Position, EnemyCharacterConfiguration.FromImported(record), deferNativeInitialization:true);
         ConfigureSwordKnockback(room, EnemyKnockbackMotion.ScreenBoundary, nativeSpeed: () => ObjectSpeed.Speed1c0);
         Visible = false;
         _angle = birth.Angle;
@@ -27,7 +28,7 @@ internal sealed partial class MothulaChildCharacter : EnemyCharacter
         if (IsDead || BeginFrame()) return;
         if (_state == 0)
         {
-            _world.Random.Next();
+            ConsumeNativeStandardInit(_world.Random);
             _state = 1;
             if (_angle >= 0)
             {
