@@ -37,7 +37,7 @@ public sealed partial class ValidationRoot
             var actor=_entities.Spawn<StalfosBoneProjectile>(new StalfosBoneSpawn(initial));
             var seed=_random.CaptureState();var native=new SomariaRom(_saveData,seed,_currentRoom,0,(int)link.X,(int)link.Y)
                 {HostilePartsEnabled=true,PostObjectCollisionsEnabled=false};
-            native.InitializeLinkGameplay();native[0xcd00]=0;native[AgesWramAddress.wWarpsDisabled]=1;native[0xcc08]=0x9b;
+            native.InitializeLinkGameplay();native[0xcd00]=0;native[AgesWramAddress.wWarpsDisabled]=1;native[AgesWramAddress.wScrollMode]=0;native[0xcc08]=0x9b;
             native[0xcd16]=0;native[0xcd17]=0xd0;
             Vector2 camera=-_entities.WorldToScreen(Vector2.Zero);native[0xffaa]=(byte)camera.Y;native[0xffac]=(byte)camera.X;
             const int at=0xd0c0;native[at]=1;native[at+1]=0x1c;
@@ -60,7 +60,7 @@ public sealed partial class ValidationRoot
                 if(scrollHeld)native[0xcd00]=8;
                 native.UpdateGameplay(0,0,255,_entities.FrameCounter,beforeInteractions:()=>{for(int i=0;i<4;i++)expected[i]=native[0xcec0+i];},beforeEnemies:()=>
                 {if(late&&updates==0){native[0xd00d]=(byte)lateLink.X;native[0xd00b]=(byte)lateLink.Y;}});
-                native.AdvanceCameraPosition();updates++;
+                native.AdvanceNativePostObjectCamera();updates++;
                 if(alive&&native[at]==0)finishes++;
                 if(alive&&native[at]!=0&&(oldX!=native.Word(at+12)||oldY!=native.Word(at+10)))moves++;
                 if(alive&&oldState==1&&native[at]!=0&&native[at+4]==2)bounces++;

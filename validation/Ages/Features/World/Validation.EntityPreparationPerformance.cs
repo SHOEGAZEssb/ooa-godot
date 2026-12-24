@@ -16,7 +16,7 @@ public sealed partial class ValidationRoot
         Action<bool> BooleanPass(string name) => manager.GetMethod(name, flags)!.CreateDelegate<Action<bool>>(_entities);
         Action Pass(string name) => manager.GetMethod(name, flags)!.CreateDelegate<Action>(_entities);
         var seeds = BooleanPass("ResolveSeedCollisions");
-        var projectiles = BooleanPass("ResolvePlayerProjectileCollisions");
+        var projectiles = manager.GetMethod("ResolvePlayerProjectileCollisions", flags)!.CreateDelegate<Action<Player, bool>>(_entities);
         var bombs = Pass("ResolveBombExplosionCollisions");
         var catches = Pass("ResolveBossBombCatches");
         var initialized = SomariaPrivate<HashSet<IRoomEntity>>(_entities, "_scrollInitialized");
@@ -93,7 +93,7 @@ public sealed partial class ValidationRoot
             Reset();
 
             for (int index = 0; index < 40; index++) Own(new CollisionPerformanceProbe(index, index < 8));
-            void CollisionBatch() { seeds(true); seeds(false); projectiles(false); bombs(); catches(); }
+            void CollisionBatch() { seeds(true); seeds(false); projectiles(_player, false); bombs(); catches(); }
             for (int warm = 0; warm < 128; warm++) CollisionBatch();
             long before = GC.GetAllocatedBytesForCurrentThread();
             var timer = Stopwatch.StartNew();

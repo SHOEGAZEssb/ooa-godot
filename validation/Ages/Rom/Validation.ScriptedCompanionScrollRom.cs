@@ -31,6 +31,7 @@ public sealed partial class ValidationRoot
             int updates = 0;
             void Compare()
             {
+                AdvanceReferenceCompanionScrollDraw(address => native[address], (address, value) => native[address] = value);
                 foreach (int address in new[] { 0xd100, 0xd101, 0xd103, 0xd104, 0xd105, 0xd108, 0xd109,
                     0xd10a, 0xd10b, 0xd10c, 0xd10d, 0xd10e, 0xd10f, 0xd110, 0xd114, 0xd115,
                     0xd11a, 0xd120, 0xd121, 0xd124, 0xd126, 0xd127, 0xd130, 0xd13d, 0xd13e, 0xd13f })

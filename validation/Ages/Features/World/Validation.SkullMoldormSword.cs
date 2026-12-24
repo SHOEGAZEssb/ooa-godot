@@ -28,7 +28,7 @@ public sealed partial class ValidationRoot
             FailIf(head.IsDead || head.KnockbackCounter != 1, "Moldorm sword-part fixture missed the final recoil update.");
             pending.Add(new KeeseFireSpawn(new Vector2(72, 80), 0));
             pending.Add(new KeeseFireSpawn(new Vector2(88, 80), 0));
-            process.Invoke(_entities, [null]);
+            process.Invoke(_entities, [null, false]);
             FailIf(!_entities.TrySpawnEnemy(EnemyId.SwordShroudedStalfos, 0, new Vector2(88, 56), "Native Sword Stalfos blade allocation", out error), error);
             Step();
             var fighter = _entities.Entities<SwordEnemyCharacter>().Single();

@@ -38,7 +38,7 @@ public sealed partial class ValidationRoot
             pending.Add(boneCase ? new StalfosBoneSpawn(new Vector2(120, 80), 0)
                 : new ZoraFireSpawn(new Vector2(120, 80)));
             pending.Add(new KeeseFireSpawn(new Vector2(136, 80), 0));
-            process.Invoke(_entities, [null]);
+            process.Invoke(_entities, [null, false]);
             var fires = _entities.Entities<KeeseFirePart>().ToArray();
             var bone = _entities.Entities<StalfosBoneProjectile>().SingleOrDefault();
             var zora = _entities.Entities<ZoraFireProjectile>().SingleOrDefault();

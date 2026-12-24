@@ -83,7 +83,7 @@ public sealed partial class ValidationRoot
                 0 => BraceletState.SeekingWall,
                 1 => BraceletState.GrabbingWall,
                 2 => BraceletState.LiftingEntity,
-                3 => BraceletState.Idle,
+                3 => BraceletState.HoldingEntity,
                 4 => BraceletState.Throwing,
                 _ => throw new InvalidOperationException($"{context}: unsupported parent ITEM$16 state ${rom[0xd204]:x2}.")
             };

@@ -20,6 +20,20 @@ public sealed partial class ValidationRoot
         }
     }
 
+    // The logic-only scroll fixtures do not execute drawAllSprites. Feed
+    // their measured outgoing projection to the original draw routine,
+    // which owns the visible byte even for SPECIALOBJECT $d1.
+    private void AdvanceReferenceCompanionScrollDraw(Func<int, byte> read, Action<int, byte> write)
+    {
+        if (!_transitions.ScrollActive || (read(0xd100) & 3) != 2 || (read(0xd11a) & 0x80) == 0) return;
+        var outgoing = SomariaPrivate<List<IRoomEntity>>(_entities, "_outgoingEntities");
+        var owner = outgoing.OfType<INativeSpecialObjectRoomEntity>().SingleOrDefault(_entities.IsSpecialObjectOwner);
+        if (owner?.PresentationNode is not TransitionOffsetNode2D node) return;
+        Vector2 effectiveCameraOrigin = -_entities.ToScreen(node.TransitionDrawOffset);
+        write(0xd11a, NativeScrollDrawFlags(OracleGame.Ages, read(0xd100), read(0xd11a),
+            new Vector2(read(0xd10d), read(0xd10b)), effectiveCameraOrigin, 0xd100));
+    }
+
     private static byte NativeScrollDrawFlags(OracleGame game, byte enabled, byte flags,
         Vector2 nativePosition, Vector2 effectiveCameraOrigin, int address = 0xd240)
     {

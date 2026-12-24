@@ -49,8 +49,8 @@ public sealed partial class ValidationRoot
                 _entities.RetireEntity(filler.Entity);for(int i=0;i<0x40;i++)native[at+i]=0;Step();
                 FailIf(meat.Substate!=1||_entities.Entities<WildTokayMeat>().Count!=2,source+": source replacement must retry on the first available physical slot.");
             }
-            for(int i=0;i<20&&_bracelet.State!=BraceletState.Idle;i++)Step();
-            FailIf(_bracelet.State!=BraceletState.Idle,source+": native lift sequence did not finish before release.");
+            for(int i=0;i<20&&_bracelet.State!=BraceletState.HoldingEntity;i++)Step();
+            FailIf(_bracelet.State!=BraceletState.HoldingEntity,source+": native lift sequence did not finish before release.");
             Step(1,angle,true);Step(70);
             FailIf(!meat.Finished||_player.IsCarryingObject||_entities.ReservedBraceletChildActive,source+": dropped meat must expire after source counter20 and release ITEM C.");
             _entities.Clear();

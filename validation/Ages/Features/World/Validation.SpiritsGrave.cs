@@ -1324,7 +1324,7 @@ public sealed partial class ValidationRoot
                 _player, Vector2.Zero,
                 primaryHeld: false, secondaryHeld: false,
                 itemButtonJustPressed: false) ||
-            _bracelet.State != BraceletState.Idle ||
+            _bracelet.State != BraceletState.HoldingEntity ||
             !_player.IsCarryingObject ||
             _sound.PlayRequestsFor(SoundId.SndPickup) != 1,
             "Pumpkin Head's shared Bracelet lift did not finish with its carried pose and SND_PICKUP.");

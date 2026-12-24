@@ -554,8 +554,10 @@ public sealed partial class ValidationRoot
         // screenTransitionState2 still requires outward wLinkAngle. Use transition handoff for exact $.00
         // because boundary setters preserve fractions.
         companion.BeginScreenTransition(_currentRoom);
+        // Use the original walkable east exit lane, rather than a wall
+        // height where the native collision probes prevent the approach.
         companion.FinishScreenTransition(
-            new Vector2(_currentRoom.Width - 20, 64), _player);
+            new Vector2(_currentRoom.Width - 20, 72), _player);
         StepRickyApplicationInput(pressed: [], justPressed: []);
         for (int update = 0; update < behavior.HopDelay; update++)
         {

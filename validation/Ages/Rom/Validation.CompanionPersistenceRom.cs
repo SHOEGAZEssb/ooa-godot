@@ -48,6 +48,7 @@ public sealed partial class ValidationRoot
             StepGameplayUpdates(_transitions.ScrollTotalFrames, Vector2.Zero, batched: batched, afterUpdate: () =>
             {
                 scroll.Update();
+                AdvanceReferenceCompanionScrollDraw(address => scroll[address], (address, value) => scroll[address] = value);
                 for (int offset = 0; offset < 0x40; offset++)
                     FailIf(_runtimeState.ReadWramByte(0xd100 + offset) != scroll[0xd100 + offset],
                         $"Companion ${id:x2} idle scroll: live byte$d1{offset:x2} differs from native clearObjectsWithEnabled2.");

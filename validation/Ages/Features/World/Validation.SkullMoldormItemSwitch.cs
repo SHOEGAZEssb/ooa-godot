@@ -37,7 +37,7 @@ public sealed partial class ValidationRoot
             pending.Add(new KeeseFireSpawn(new Vector2(88, 80), 0));
             pending.Add(new ItemDropSpawn(3, new Vector2(120, 64)));
             pending.Add(new DungeonSwitchSpawn(record));
-            process.Invoke(_entities, [null]);
+            process.Invoke(_entities, [null, false]);
             var drop = _entities.Entities<ItemDropEffect>().Single();
             Vector2 dropPosition = drop.Position;
             var crystal = _entities.Entities<DungeonSwitchRoomEntity>().Single();

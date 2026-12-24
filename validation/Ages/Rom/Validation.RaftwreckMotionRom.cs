@@ -130,7 +130,7 @@ public sealed partial class ValidationRoot
                     if(mounted)native.UpdateGameplay(0,0,0xff,_entities.FrameCounter);
                     else{native.AdvanceParts(_entities.FrameCounter);native.AdvanceInteractions(_entities.FrameCounter);}
                     updates++;
-                    native.AdvanceScreenShake();
+                    native.AdvanceNativePostObjectCamera();
                     int phase=native[at+5]<3?0:Math.Min(5,native[at+5]-2);
                     int counter1=native[at+5]<2?owner.CenterCounter:runner.NativeCounter1;
                     FailIf(owner.PrecisePosition!=new Vector2(native.Word(at+12)/256f,native.Word(at+10)/256f)||
@@ -154,9 +154,9 @@ public sealed partial class ValidationRoot
             }
             FailIf(complete?(!finished||trace.Visited.Count!=5||!_transitions.IsTransitioning):native[at+5]!=7||owner.FlashPhase!=5,
                 "Raftwreck must retain original flash gates, five motion sites and the terminal counter/warp handoff.");
-            FailIf(complete&&(updates!=1078||native.Word(at+12)!=0x5580||native.Word(at+10)!=0x4280||native.RandomCalls!=31||
+            FailIf(complete&&(updates!=1078||native.Word(at+12)!=0x5580||native.Word(at+10)!=0x4280||native.RandomCalls!=3||
                 native.Sounds.Count(sound=>sound==SoundId.SndKillEnemy)!=5),
-                "Original raftwreck must finish at update1078/XY$5580,$4280 after31 RNG draws and five debris sounds.");
+                $"Original raftwreck terminal: update{updates}, XY${native.Word(at+12):x4},${native.Word(at+10):x4}, RNG{native.RandomCalls}, debris{native.Sounds.Count(sound=>sound==SoundId.SndKillEnemy)}.");
             owner.Cancel();_entities.Clear();
         }
     }

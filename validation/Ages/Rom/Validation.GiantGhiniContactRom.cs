@@ -46,7 +46,7 @@ public sealed partial class ValidationRoot
             bool sawMove=false,sawStop=false;
             void Compare()
             {
-                rom.UpdateGameplay(pressed,sampleHeld,angle,_entities.FrameCounter);rom.AdvanceTileGraphics();rom.AdvanceScreenShake();rom.AdvanceCameraPosition();update++;
+                rom.UpdateGameplay(pressed,sampleHeld,angle,_entities.FrameCounter);rom.AdvanceTileGraphics();rom.AdvanceNativePostObjectCamera();update++;
                 int state=child.InitializationPending?0:child.State switch
                 {ChildState.Waiting=>8,ChildState.SpawnDelay=>9,ChildState.Charging=>10,ChildState.Attached=>11,_=>12};
                 int bossState=parent.State==GiantGhiniBossBossState.Moving?9:10;

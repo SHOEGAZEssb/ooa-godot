@@ -65,7 +65,7 @@ public sealed partial class ValidationRoot
                 native.UpdateGameplay(0,0,255,_entities.FrameCounter,beforeParts:()=>
                 {for(int i=0;i<4;i++)expected[i]=native[0xcec0+i];},beforeEnemies:()=>
                 {if(scenario==7&&updates==0)native[0xd00d]=136;});
-                native.AdvanceScreenShake();updates++;
+                native.AdvanceNativePostObjectCamera();updates++;
                 if(priorState==19&&native[at+4]==20)landings++;
                 if(priorState==11&&native[at+4]==12)births++;
                 if(priorState==13&&native[at+4]==14)throws++;

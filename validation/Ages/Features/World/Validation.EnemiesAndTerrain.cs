@@ -4752,6 +4752,7 @@ public sealed partial class ValidationRoot
             shieldPlayer.ShieldCollisionBounds.GetCenter(),
             new OracleRandom(),
             spikedSounds.Add);
+        spiked.InitializeState();
         var spikedAdapter = new SpikedBeetleRoomEntity(
             spiked,
             database.EnemyHandlers.ResolveHandler(spikedSource)

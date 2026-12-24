@@ -59,7 +59,7 @@ public sealed partial class ValidationRoot
                 for(int i=0;i<4;i++)native[0xcec0+i]=(byte)(0xa5+i);
                 int oldState=native[at+4],oldX=native.Word(at+12),oldY=native.Word(at+10);byte[] expected=new byte[4];
                 native.UpdateGameplay(0,0,255,_entities.FrameCounter,beforeParts:()=>{for(int i=0;i<4;i++)expected[i]=native[0xcec0+i];});
-                native.AdvanceScreenShake();updates++;
+                native.AdvanceNativePostObjectCamera();updates++;
                 if(oldX!=native.Word(at+12)||oldY!=native.Word(at+10)){moves++;if(oldState==0x0e)stompMoves++;}
                 if(oldState==0x0e&&native[at+4]==0x0f)
                 {

@@ -87,6 +87,7 @@ internal sealed class SomariaRom
         this[0xff70]=0;
     }
     internal void AdvanceScreenShake() => _rom.Call(0x427d,1); // original post-object Y/X shake and RNG draws.
+    internal void AdvanceNativePostObjectCamera() => _rom.Call(0x12ae,1); // bank0.updateCamera owns admission, shake and position.
     internal void AdvanceCameraPosition() => _rom.Call(0x4201, 1); // bank1.updateCameraPosition, after objects.
     internal Godot.Vector2 ObjectSpriteScreenOrigin(int slot)
     {

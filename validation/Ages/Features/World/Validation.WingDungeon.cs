@@ -2348,6 +2348,7 @@ public sealed partial class ValidationRoot
              frame++)
         {
             _player.AdvanceApplicationUpdate();
+            _transitions.BeginRequestedNativeWarp(_player);
         }
         FailIf(
             !_transitions.IsTransitioning ||
