@@ -41,7 +41,7 @@ internal sealed partial class PiranhaCharacter : EnemyCharacter, ITerrainShadowS
         _behavior = behavior;
         _random = random;
         _movement = new(this, room);
-        InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record));
+        InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record), deferNativeInitialization: true);
         ConfigureSwordKnockback(room, EnemyKnockbackMotion.Terrain);
         Visible = false;
     }

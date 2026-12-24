@@ -268,6 +268,13 @@ public sealed partial class ValidationRoot
             entities.RoomEnemyCount != count || rom[0xcdd1] != count,
             $"{context}: expected {count} fish, got {entities.Entities<PiranhaCharacter>().Count}, room counts {entities.RoomEnemyCount}/{rom[0xcdd1]}.");
         if (count == 0) return;
+        for (int slot = 0; slot < count; slot++)
+        {
+            var actor = (PiranhaCharacter)entities.EnemySlots.At(slot)!.PresentationNode!;
+            int address = first + stride * slot;
+            FailIf(!actor.InitializationPending || actor.Health != rom[address + 0x29] || rom[address + 0x29] != 0,
+                $"{context}: fish {slot} must retain native state-zero health {rom[address + 0x29]} until its first update.");
+        }
 
         rom[0xcd00] = 1;
         link.BeginCutsceneControl();
