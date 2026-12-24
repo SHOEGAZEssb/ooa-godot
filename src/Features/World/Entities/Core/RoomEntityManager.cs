@@ -90,6 +90,8 @@ public sealed partial class RoomEntityManager : IDisposable
 		foreach (var entity in _activeEntities.Concat(_outgoingEntities).OfType<IHeldObjectPositionRoomEntity>())
 			entity.UpdateHeldPosition(player);
 	}
+	internal PegasusDustRoomEntity? ReservedPegasusDust => _activeEntities.Concat(_outgoingEntities)
+		.OfType<PegasusDustRoomEntity>().SingleOrDefault(dust => !dust.Finished);
 	internal void RequestPegasusDust(PegasusSeedState pegasus, bool signal)
 	{
 		var dust = _activeEntities.OfType<PegasusDustRoomEntity>().FirstOrDefault(d => !d.Finished);

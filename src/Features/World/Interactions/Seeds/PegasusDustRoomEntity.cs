@@ -12,6 +12,11 @@ internal sealed partial class PegasusDustRoomEntity : TransitionOffsetNode2D,
     private int _subid, _counter, _frame, _frameCounter, _z;
     private string _oam = "";
     internal int Substate { get; private set; }
+    internal int NativeSubid => _subid;
+    internal int NativeCounter => _counter;
+    internal int NativeAnimationCounter => _frameCounter;
+    internal int NativeAnimationParameter { get; private set; }
+    internal int NativeZFixed => _z << 8;
     internal int OamFlags { get; private set; }
     internal int TileBase { get; private set; }
     internal ReadOnlySpan<byte> Clouds => _clouds;
@@ -87,6 +92,7 @@ internal sealed partial class PegasusDustRoomEntity : TransitionOffsetNode2D,
     {
         var entry = OracleGraphicsCache.GetAnimationDefinition(_pegasus.Data.Animations[animation]).Frames[frame];
         _frame = frame; _frameCounter = entry.Duration; _oam = entry.EncodedOam;
+        NativeAnimationParameter = entry.Parameter;
         if (applyTile) TileBase = entry.Parameter & 0x7f;
     }
 

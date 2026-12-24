@@ -40,7 +40,7 @@ internal partial class TektiteCharacter : EnemyCharacter, ITerrainShadowSource
         _movement = new EnemyTerrainMovement(this, room);
         _minimumWait = (record.SubId & 1) == 0 ? _behavior.EvenSubIdWait : _behavior.OddSubIdWait;
         State = TektiteState.Uninitialized;
-        InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record));
+        InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record), deferNativeInitialization: true);
         ConfigureSwordKnockback(room, EnemyKnockbackMotion.Terrain, checksHazards: true);
         ConfigureHazards(room, zPosition: () => ZHigh);
         Visible = false;
@@ -105,7 +105,7 @@ internal partial class TektiteCharacter : EnemyCharacter, ITerrainShadowSource
     private void InitializeState()
     {
         // bank0.s:enemyStandardUpdate initializes var3d before enemyCode30.
-        _random.Next();
+        ConsumeNativeStandardInit(_random);
         Counter1 = (_random.Next().Value & _behavior.WaitMask) + 1;
         State = TektiteState.Waiting;
         Visible = true;

@@ -51,6 +51,8 @@ public sealed partial class ValidationRoot
         rom[at] = 1;
         rom[at + 1] = (byte)id;
         rom[at + 2] = (byte)subId;
+        if (enemy is TektiteCharacter)
+            FailIf(enemy.Health != rom[at + 0x29], "Tektite must remain at native allocation health before its first object update.");
         rom.Word(at + 10, (int)(enemy.Position.Y * 256));
         rom.Word(at + 12, (int)(enemy.Position.X * 256));
         var seed = entities.Random.CaptureState() with { Rng1 = 0x1c, Rng2 = 0x13 };

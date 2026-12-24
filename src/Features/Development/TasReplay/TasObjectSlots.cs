@@ -161,6 +161,24 @@ internal sealed record TasObjectSlots(
                     slot.fields["id"] = ItemId.Bracelet;
                     slot.fields["subid"] = 0;
                 }
+                else if (i == 15 && entities.ReservedPegasusDust is { } dust)
+                {
+                    slot.occupied = true;
+                    slot.owner = nameof(PegasusDustRoomEntity);
+                    slot.fields["enabled"] = 3;
+                    slot.fields["id"] = ItemId.Dust;
+                    slot.fields["subid"] = dust.NativeSubid;
+                    slot.fields["state"] = 0;
+                    slot.fields["substate"] = dust.Substate;
+                    slot.fields["counter1"] = dust.NativeCounter;
+                    slot.fields["z_fixed"] = dust.NativeZFixed;
+                    slot.fields["visible"] = dust.Visible;
+                    slot.fields["anim_counter"] = dust.NativeAnimationCounter;
+                    slot.fields["anim_parameter"] = dust.NativeAnimationParameter;
+                    slot.fields["var30"] = dust.Clouds[0];
+                    slot.fields["var33"] = dust.Clouds[3];
+                    SetPosition(slot, dust.Position);
+                }
                 else if (Byte(slot, 0) != 0)
                 {
                     slot.occupied = true;
@@ -322,6 +340,14 @@ internal sealed record TasObjectSlots(
                     slot.fields["state"] = carryable.State;
                     slot.fields["substate"] = carryable.Substate;
                     slot.fields["z_fixed"] = carryable.ZFixed;
+                }
+                if (enemy is TektiteCharacter tektite)
+                {
+                    slot.fields["state"] = (int)tektite.State;
+                    slot.fields["counter1"] = tektite.Counter1;
+                    slot.fields["counter2"] = tektite.Counter2;
+                    slot.fields["angle"] = tektite.Angle;
+                    slot.fields["z_fixed"] = tektite.ZFixed;
                 }
                 if (enemy is CrowCharacter crow)
                 {

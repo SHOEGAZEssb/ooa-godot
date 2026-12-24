@@ -129,6 +129,14 @@ public sealed partial class ValidationRoot
                         dust.TileBase != native[0xdf1d] || dust.OamFlags != native[0xdf1c] ||
                         !dust.Clouds.SequenceEqual(Enumerable.Range(0,8).Select(offset => native[0xdf30 + offset]).ToArray()),
                         context + ": reserved dust updates/persistence differ.");
+                    var slot = TasObjectSlots.Capture(engine, player, true).Slots["item"].Single(s => s.address == 0xdf00);
+                    FailIf(slot.occupied != dustAlive, context + ": reserved dust trace ownership differs.");
+                    foreach (var (field, offset) in new (string, int)[] {
+                        ("enabled", 0), ("id", 1), ("subid", 2), ("state", 4), ("substate", 5),
+                        ("counter1", 6), ("anim_counter", 0x20), ("anim_parameter", 0x21),
+                        ("var30", 0x30), ("var33", 0x33) })
+                        FailIf(Convert.ToInt32(slot.fields[field]) != native[0xdf00 + offset],
+                            context + $": reserved dust trace {field} differs.");
                     link = player.PrecisePosition;
                 });
             }
