@@ -283,12 +283,15 @@ internal sealed class BraceletRom
     {
         UpdateLinkItems(frameCounter, keys, interactions: interactions, beforeInteractions: () =>
         {
-            _rom.Call(_game == OracleGame.Ages ? 0x3616 : 0x359c, bank: 0); // setEnemyTargetToLinkPosition
+            PublishEnemyTarget();
             AdvanceEnemies(frameCounter);
             AdvanceParts();
         });
         CheckEnemyAndPartCollisions();
     }
+
+    internal void PublishEnemyTarget() =>
+        _rom.Call(_game == OracleGame.Ages ? 0x3616 : 0x359c, bank: 0); // setEnemyTargetToLinkPosition
 
     internal void AdvanceEnemies(int frameCounter)
     {

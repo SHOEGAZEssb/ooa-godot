@@ -94,7 +94,7 @@ public partial class ZolCharacter : EnemyCharacter, ITerrainShadowSource
         QueueRedraw();
     }
 
-    internal UpdateEvent UpdateFrame(Vector2 linkPosition, int frameCounter = 0)
+    internal UpdateEvent UpdateFrame(Vector2 linkPosition, int frameCounter = 0, Vector2? linkTarget = null)
     {
         if (_state == ZolState.Uninitialized)
         {
@@ -163,7 +163,7 @@ public partial class ZolCharacter : EnemyCharacter, ITerrainShadowSource
                 _state = ZolState.GreenHopping;
                 _verticalMotion.SpeedZ = _behavior.InitialSpeedZ;
                 _angle = OracleObjectMovement.Shared.RelativeAngle(
-                    Position, linkPosition);
+                    Position, linkTarget ?? linkPosition);
                 RestartAnimation(2);
                 _sound(SoundId.SndEnemyJump);
                 AdvanceAnimation(); // stateA falls through to zol_animate.
@@ -227,7 +227,7 @@ public partial class ZolCharacter : EnemyCharacter, ITerrainShadowSource
                     NativeSpeed = _behavior.RedSlideSpeedRaw;
                     _counter1 = _behavior.RedSlideFrames;
                     _angle = OracleObjectMovement.Shared.RelativeAngle(
-                        Position, linkPosition);
+                        Position, linkTarget ?? linkPosition);
                     AdvanceAnimation();
                 }
                 return UpdateEvent.None;
@@ -254,7 +254,7 @@ public partial class ZolCharacter : EnemyCharacter, ITerrainShadowSource
                 NativeSpeed = _behavior.RedHopSpeedRaw;
                 _verticalMotion.SpeedZ = _behavior.InitialSpeedZ;
                 _angle = OracleObjectMovement.Shared.RelativeAngle(
-                    Position, linkPosition);
+                    Position, linkTarget ?? linkPosition);
                 RestartAnimation(2);
                 _sound(SoundId.SndEnemyJump);
                 return UpdateEvent.None;

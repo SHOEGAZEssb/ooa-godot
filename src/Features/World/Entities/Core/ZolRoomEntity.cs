@@ -57,7 +57,7 @@ internal sealed class ZolRoomEntity
 
     public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
     {
-        switch (Entity.UpdateFrame(frame.Player.Position, frame.Counter))
+        switch (Entity.UpdateFrame(frame.Player.Position, frame.Counter, frame.LinkTarget ?? frame.Player.EnemyContactPosition))
         {
             case UpdateEvent.BeginSplit:
                 spawns.Add(new KillEnemyPuffSpawn(Entity.Position));
