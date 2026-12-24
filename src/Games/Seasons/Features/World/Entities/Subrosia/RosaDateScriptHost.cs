@@ -8,7 +8,7 @@ internal sealed class RosaDateScriptHost(RosaDate rosa, SeasonsGameplaySession s
         switch (handler)
         {
             case "asm15 scriptHelp.rosa_tradeRibbon":
-                rosa.WriteByte(RosaDate.AnimationOffset, 0);
+                rosa.TradeRibbon();
                 Session.Inventory.LoseTreasure(SeasonsTreasureId.Ribbon);
                 break;
             case "asm15 scriptHelp.rosa_startDate":

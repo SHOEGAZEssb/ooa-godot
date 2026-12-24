@@ -325,10 +325,13 @@ internal sealed record TasObjectSlots(
                     MirrorFields(slot);
                     // Native slot allocation starts with zero animation/visibility.
                     // After the first handler visit, the actor owns these live
-                    // fields; its WRAM mirror is not an animation clock.
+                    // fields; its WRAM mirror is not an animation clock. A live
+                    // interaction can reset state to zero without releasing its
+                    // slot or graphics (the native subtype handoff does this).
                     if (actor.PresentationNode is NpcCharacter { NativeState: not null, IsLogicOnly: false } npc &&
-                        (Byte(slot, 4) != 0 || actor is NativeNpcRoomEntity { NativeInitializationPending: false } &&
-                            npc.NativeDrawFlags is not null))
+                        (Byte(slot, 4) != 0 ||
+                         (actor is NativeNpcRoomEntity { NativeInitializationPending: false } && npc.NativeDrawFlags is not null) ||
+                         (npc.NativeDrawFlags is int liveFlags && (liveFlags & 0x80) != 0)))
                     {
                         slot.fields["visible"] = npc.Visible;
                         slot.fields["anim_counter"] = npc.CurrentAnimationCounter;

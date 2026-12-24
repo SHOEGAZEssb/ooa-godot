@@ -82,10 +82,18 @@ internal sealed class RosaDate(SeasonsGameplaySession session, SeasonsTalkNpcDat
         return false;
     }
 
-    internal void BeginDate()
+    internal void TradeRibbon()
     {
+        // The helper changes the animation offset before the script's setanimation $02.
+        WriteByte(AnimationOffset, 0);
         Npc.SetDirectionalAnimations(data.Animation(source.Id, 0), data.Animation(source.Id, 1),
             data.Animation(source.Id, 2), data.Animation(source.Id, 3));
+    }
+
+    internal void BeginDate()
+    {
+        // rosa_startDate only changes the subtype/state, preserving the current
+        // animation until the follower handler's own initialization visit.
         WriteByte(SubId, Follower);
         WriteByte(State, 0);
         WriteByte(Substate, 0);

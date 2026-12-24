@@ -195,8 +195,12 @@ public sealed partial class ValidationRoot
                     (choice == 1 && s.Dialogue.IsOpen),
                     $"Ribbon trade ore={hasOre}, choice={choice}: bought {s.Save.ReadField("wBoughtSubrosianShopItems")}/{native[0xc642]}, text {s.Dialogue.SourceTextId:x4}/{native.Word(0xcba2):x4}, state {item.ReadByte(0x44)}/{native[0xd144]}, treasures {s.Save.ReadWramByte(0xc69a):x2}/{native[0xc69a]:x2}.");
                 if (accepted)
+                {
                     FailIf(!s.Link.IsHoldingItemTwoHands || s.Memory.ReadWramByte(0xd030) != 0x0f,
                         "The original shop requests shared Link state04 and its two-handed native animation.");
+                    FailIf(item.ReadByte(0x46) != native[0xd146] || item.ReadByte(0x47) != native[0xd147],
+                        "Ribbon purchase retains the two original physical slot counters during its receipt textbox.");
+                }
                 s.Dialogue.Close();
                 app.Step(8, Vector2.Zero);
                 FailIf(s.DisabledObjects != 0 || s.Link.IsHoldingItemTwoHands || s.Memory.ReadField("wMenuDisabled") != 0,
@@ -222,15 +226,18 @@ public sealed partial class ValidationRoot
             // The fuse begins in the shop's state3/substate0 dispatch. Link
             // consumes the state04 request and initializes his pose on later visits.
             for (int i = 0; i < 32 && upgrade.ReadByte(0x45) != 2; i++) app.Step(1, Vector2.Zero);
-            FailIf(upgrade.ReadByte(0x45) != 2 || s.Inventory.OreChunks != 0 || s.Inventory.Bombs != 0,
+            FailIf(upgrade.ReadByte(0x45) != 2 || upgrade.ReadByte(0x46) != 0x80 || upgrade.ReadByte(0x47) != 4 ||
+                s.Inventory.OreChunks != 0 || s.Inventory.Bombs != 0,
                 "The shop must take 50 Ore Chunks and 10 Bombs when it starts the fuse.");
             app.Step(2, Vector2.Zero);
             FailIf(!s.Link.IsHoldingItemTwoHands || s.Memory.ReadWramByte(0xd030) != 0x0f,
                 "Link must initialize the shared get-item state during the fuse.");
             app.Step(125, Vector2.Zero);
-            FailIf(upgrade.Npc.Record.SpriteName != "spr_common_items", "Bomb fuse ended before update 128.");
+            FailIf(upgrade.ReadByte(0x46) != 1 || upgrade.ReadByte(0x47) != 1 ||
+                upgrade.Npc.Record.SpriteName != "spr_common_items", "Bomb fuse ended before update 128.");
             app.Step(1, Vector2.Zero);
-            FailIf(upgrade.Npc.Record is not { SpriteName: "spr_common_sprites", TileBase: 0x0c, Palette: 2 } ||
+            FailIf(upgrade.ReadByte(0x46) != 0 || upgrade.ReadByte(0x47) != 0x1e ||
+                upgrade.Npc.Record is not { SpriteName: "spr_common_sprites", TileBase: 0x0c, Palette: 2 } ||
                 upgrade.Npc.CurrentAnimationOpaquePixels == 0, "Bomb upgrade must show the explosion on fuse update 128.");
             app.Step(180, Vector2.Zero);
             FailIf(s.Dialogue.SourceTextId != 0x2b0e || s.Inventory.OreChunks != 0 ||
@@ -331,6 +338,19 @@ public sealed partial class ValidationRoot
                         $"Rosa expected TX_{text:x4}, saw {s.Dialogue.SourceTextId:x4}/{native.Word(0xcba2):x4}.");
                     s.Dialogue.Close();
                     native[0xcba0] = 0;
+                }
+                if (choice == 0)
+                {
+                    // The running script changes subtype and state in the same slot.
+                    // State zero is not a new allocation and still owns live graphics.
+                    for (int i = 0; i < 8 && native[0xd142] != 1; i++) native.InitializeNpcInteractions();
+                    for (int i = 0; i < 8 && rosa.ReadByte(0x42) != 1; i++) app.Step(1, Vector2.Zero);
+                    int slot = rosa.Npc.NativeState!.Page & 15;
+                    var captured = TasObjectSlots.Capture(s.Engine!, s.Link, true).Slots["interaction"][slot];
+                    FailIf(native[0xd142] != 1 || native[0xd144] != 0 || rosa.ReadByte(0x42) != 1 || rosa.ReadByte(0x44) != 0 ||
+                        !Equals(captured.fields["visible_flags"], (int)native[0xd15a]) ||
+                        !Equals(captured.fields["anim_counter"], (int)native[0xd160]),
+                        $"In-place native subtype change: native state/subtype {native[0xd144]}/{native[0xd142]}, clone {rosa.ReadByte(0x44)}/{rosa.ReadByte(0x42)}; visible ${native[0xd15a]:x2}/{captured.fields["visible_flags"]}, animation {native[0xd160]}/{captured.fields["anim_counter"]}.");
                 }
                 for (int i = 0; i < 8; i++) native.InitializeNpcInteractions();
                 app.Step(8, Vector2.Zero);

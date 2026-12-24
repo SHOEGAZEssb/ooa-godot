@@ -14,7 +14,7 @@ internal sealed class SubrosianMarketItem : NativeNpcRoomEntity
     private readonly NativeObjectInstruction _source;
     private readonly OracleRoomData _room;
     private int ItemSubtype => ReadByte(0x42);
-    private int _counter;
+    private const int Counter1 = 0x46, Counter2 = 0x47;
     private bool _fading;
     public override bool UpdatesDuringDialogue => true;
     public override bool UpdatesDuringRoomEntityFreeze => true;
@@ -126,10 +126,12 @@ internal sealed class SubrosianMarketItem : NativeNpcRoomEntity
                 // owns the pose and its text/mask release on subsequent updates.
                 player.RequestGetItemState(1);
                 Pay();
+                // The original initializes both slot counters for every purchase.
+                WriteByte(Counter1, FuseUpdates);
+                WriteByte(Counter2, FlashPeriod);
                 if (ItemSubtype == BombUpgrade)
                 {
                     WriteByte(Substate, Fuse);
-                    _counter = FuseUpdates;
                     return;
                 }
                 WriteByte(Substate, HoldItem);
@@ -184,9 +186,15 @@ internal sealed class SubrosianMarketItem : NativeNpcRoomEntity
         switch (ReadByte(Substate))
         {
             case Fuse:
-                if (--_counter != 0)
+                WriteByte(Counter1, ReadByte(Counter1) - 1);
+                if (ReadByte(Counter1) != 0)
                 {
-                    if (_counter % FlashPeriod == 0) Npc.SetBasePalette(Npc.Record.Palette ^ 1);
+                    WriteByte(Counter2, ReadByte(Counter2) - 1);
+                    if (ReadByte(Counter2) == 0)
+                    {
+                        WriteByte(Counter2, FlashPeriod);
+                        Npc.SetBasePalette(Npc.Record.Palette ^ 1);
+                    }
                     return;
                 }
                 // subrosianShop.s uses the normal bomb's OAM base and flags with the shop's animation.
@@ -197,11 +205,13 @@ internal sealed class SubrosianMarketItem : NativeNpcRoomEntity
                 _fading = true;
                 transition.BeginNativeWhiteFade(true);
                 WriteByte(Substate, Explosion);
-                _counter = WhiteHoldUpdates;
+                WriteByte(Counter2, WhiteHoldUpdates);
                 break;
             case Explosion:
                 Npc.AdvanceAnimationUpdates(1);
-                if (transition.NativePaletteFadeActive || --_counter != 0) return;
+                if (transition.NativePaletteFadeActive) return;
+                WriteByte(Counter2, ReadByte(Counter2) - 1);
+                if (ReadByte(Counter2) != 0) return;
                 Npc.SetScriptVisible(false);
                 _session.Inventory.IncreaseBombCapacityAndRefill();
                 transition.BeginNativeWhiteFade(false);
