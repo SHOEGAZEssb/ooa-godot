@@ -239,7 +239,7 @@ public partial class Player : Node2D
 	}
 	private bool RespawnWaiting => _forcedRespawnPhase==3 && NativeLinkSubstate==2;
 	private bool RespawnRecovering => _forcedRespawnPhase==3 && NativeLinkSubstate==3;
-	private bool _instantRespawnCollisionDisabled;
+	private bool _nativeGroundCollisionDisabled;
 	private bool _sideScrollSquishPending;
 	private bool _sideScrollSquishVertical;
 	private LinkSquishAnimation? _squishAnimation;
@@ -558,7 +558,7 @@ public partial class Player : Node2D
 		!_world.Underwater && !SideScrollSwimming && !_companionRideControlled &&
 		!_minecartRideControlled && !_raftRideControlled;
 	internal bool AcceptsRoomEntityContact =>
-		!_instantRespawnCollisionDisabled && !_enemyGrabCollisionDisabled && !GaleActive && !_world.PlayerContactDisabled && !ElectricShockActive && _ledgeJumpState == LedgeJumpState.None && !_topDownAirborne &&
+		!_nativeGroundCollisionDisabled && !_enemyGrabCollisionDisabled && !GaleActive && !_world.PlayerContactDisabled && !ElectricShockActive && _ledgeJumpState == LedgeJumpState.None && !_topDownAirborne &&
 		!TopDownDiving && !SideScrollDrowningCollisionsDisabled && !IsUsingHarp;
 	// checkLinkCollisionsEnabled also gates direct blast checks outside the contact dispatcher.
 	internal bool PatchCollisionsEnabled => !_enemyGrabCollisionDisabled && !IsDying && !GaleActive && !_world.PlayerContactDisabled &&
@@ -566,7 +566,7 @@ public partial class Player : Node2D
 		!ElectricShockActive && !NativeMovementSuppressed && (_inventory.RuntimeState.ReadField("wLinkInAir") & 0x80) == 0 &&
 		_ledgeJumpState == LedgeJumpState.None && !TopDownDiving &&
 		!SideScrollDrowningCollisionsDisabled && !IsUsingHarp && !_braceletLiftCollisionsDisabled &&
-		_squishAnimation is not { State: > 0 } && !_instantRespawnCollisionDisabled;
+		_squishAnimation is not { State: > 0 } && !_nativeGroundCollisionDisabled;
 	// bombUpgradeFairy.s checks Link.zh==0 before checkLinkVulnerable.
 	internal bool NativeObjectVulnerable => PatchCollisionsEnabled &&
 		!_nativeContactSignal &&
@@ -580,11 +580,11 @@ public partial class Player : Node2D
 		if (clearInvincibility) _enemyInvincibilityFrames = 0;
 	}
 	private bool SideScrollDrowningCollisionsDisabled =>
-		_sideScrollSwimmingState == 3 && _instantRespawnCollisionDisabled;
+		_sideScrollSwimmingState == 3 && _nativeGroundCollisionDisabled;
 	// objectCheckCollidedWithLink accepts signed Z in [-7,6]. Ordinary feather
 	// jumps do not set the high wLinkInAir bit in checkLinkCollisionsEnabled.
 	internal bool AcceptsGroundInteractionContact =>
-		!_instantRespawnCollisionDisabled && !_enemyGrabCollisionDisabled && !GaleActive && !_world.PlayerContactDisabled && !ElectricShockActive && _ledgeJumpState == LedgeJumpState.None &&
+		!_nativeGroundCollisionDisabled && !_enemyGrabCollisionDisabled && !GaleActive && !_world.PlayerContactDisabled && !ElectricShockActive && _ledgeJumpState == LedgeJumpState.None &&
 		!TopDownDiving && !SideScrollDrowningCollisionsDisabled && !IsUsingHarp &&
 		(!_topDownAirborne || ((TopDownAirZ + 7) & 0xff) < 14);
 	internal bool OverlapsTimePortalHeight => !IsDying && !IsCarryingObject &&
@@ -1035,7 +1035,7 @@ public partial class Player : Node2D
 		_forcedRespawnPhase = 0;
 		if(ForcedRespawnRequested)_inventory.RuntimeState.SetField("wLinkForceState",0);
 		NativeLinkSubstate=0;NativeLinkCounter=0;
-		_instantRespawnCollisionDisabled = false;
+		_nativeGroundCollisionDisabled = false;
 		_sideScrollSquishPending = false;
 		_squishAnimation = null;
 		CancelGetItemState();
@@ -2954,7 +2954,7 @@ public partial class Player : Node2D
 		}
 		else if(parameter==2)
 		{
-			BeginNativeRespawnWait(collisionsDisabled:_instantRespawnCollisionDisabled);
+			BeginNativeRespawnWait(collisionsDisabled:_nativeGroundCollisionDisabled);
 		}
 		else
 		{
@@ -2984,7 +2984,7 @@ public partial class Player : Node2D
 			NativeLinkCounter=unchecked((byte)(NativeLinkCounter-1));
 			if(NativeLinkCounter==0)
 			{
-				_instantRespawnCollisionDisabled=false;_forcedRespawnPhase=0;NativeLinkSubstate=0;
+				_nativeGroundCollisionDisabled=false;_forcedRespawnPhase=0;NativeLinkSubstate=0;
 				_inventory.RuntimeState.SetWramByte(0xd035,0); // initLinkState retains the pending force-state byte.
 				_fallingInHole=false;_fallInHoleRespawning=false;_fallInHoleWarpPending=false;
 				_drowning=false;_drownRespawning=false;_topDownDrownPhase=0;
@@ -3250,7 +3250,7 @@ public partial class Player : Node2D
 		_sideScrollSwimmingState = retainedSwimming;
 		if (retainAir) _sideScrollSpeedZ = retainedSpeedZ;
 		NativeLinkSubstate=2;NativeLinkCounter=2;
-		_instantRespawnCollisionDisabled = collisionsDisabled;
+		_nativeGroundCollisionDisabled = collisionsDisabled;
 		// linkState02 @respawn breaks the landing tile before writing
 		// wEnteredWarpPosition, then hides Link for the counter$02 delay.
 		_world.ApplyLandedTileHit(Position);
@@ -3753,7 +3753,7 @@ public partial class Player : Node2D
 		_inventory.RuntimeState.SetField("wLinkStateParameter",4);
 		_inventory.RuntimeState.SetField("wcc92",0x80);
 		_topDownDrownPhase = 1; // state01 still owns the request update.
-		_instantRespawnCollisionDisabled = true;
+		_nativeGroundCollisionDisabled = true;
 		_enemyInvincibilityFrames = hazard == HazardType.Water ? -120 : 120;
 		_drowningHazard = hazard;
 		_drowning = true;
@@ -3783,7 +3783,7 @@ public partial class Player : Node2D
 		SetNativePushAnimationOverride(0);
 		_inventory.RuntimeState.SetField("wcc92",0x80);
 		LinkNativeAnimationDatabase.For(AssetRoot).Animate(_inventory.RuntimeState);
-		_instantRespawnCollisionDisabled = true;
+		_nativeGroundCollisionDisabled = true;
 		if ((_inventory.RuntimeState.ReadWramByte(0xd021) & 0x80) != 0)
 		{
 			// side-view linkUpdateDrowning selects state02, without consuming another request.
@@ -3815,7 +3815,7 @@ public partial class Player : Node2D
 			{
 				_topDownDrownPhase = 4;
 				_drownRespawning = true;
-				BeginNativeRespawnWait(collisionsDisabled:_instantRespawnCollisionDisabled);
+				BeginNativeRespawnWait(collisionsDisabled:_nativeGroundCollisionDisabled);
 			}
 		}
 		QueueRedraw();
@@ -3850,7 +3850,7 @@ public partial class Player : Node2D
 					return;
 				}
 				_fallInHoleRespawning = true;
-				BeginNativeRespawnWait(collisionsDisabled:_instantRespawnCollisionDisabled);
+				BeginNativeRespawnWait(collisionsDisabled:_nativeGroundCollisionDisabled);
 			}
 			else
 				LinkNativeAnimationDatabase.For(AssetRoot).Animate(_inventory.RuntimeState);
@@ -3883,13 +3883,13 @@ public partial class Player : Node2D
 		// gates, then reveals ordinary grounded Link before its movement.
 		if (_world.SideScrolling || _topDownAirborne || _enemyKnockbackFrames != 0 ||
 			(_inventory.RuntimeState.ReadField("wMagnetGloveState") & 0x40) != 0) return;
-		_instantRespawnCollisionDisabled = false;
+		_nativeGroundCollisionDisabled = false;
 		if (!TopDownSwimming) Visible = true;
 	}
 
 	private void InitializeHoleFallPresentation(bool center)
 	{
-		_instantRespawnCollisionDisabled=true;
+		_nativeGroundCollisionDisabled=true;
 		if(center)
 		{
 			_holePullCenter=new(((int)_precisePosition.X&0xf0)+8,((int)_precisePosition.Y&0xf0)+8);

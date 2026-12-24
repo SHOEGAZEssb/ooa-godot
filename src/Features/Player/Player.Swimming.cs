@@ -81,6 +81,10 @@ public partial class Player
 			return true;
 		}
 
+		// linkState01@notInAir enables the collision bit before swimming.
+		// State 3 clears it again while diving; clearing the swimming state
+		// alone (for example a Feather jump directly onto land) does not.
+		_nativeGroundCollisionDisabled = false;
 		if (_topDownSwimmingState is 0 or 1)
 		{
 			BeginTopDownSwimming(entryAngle);
@@ -111,6 +115,7 @@ public partial class Player
 			return true;
 		}
 		UpdateTopDownDiving(diveJustPressed);
+		_nativeGroundCollisionDisabled = TopDownDiving;
 		int inputAngle = AngleForVector(input);
 		if (inputAngle < 0x80)
 			UpdateFacing(input);

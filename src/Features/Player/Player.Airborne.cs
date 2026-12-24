@@ -221,6 +221,7 @@ public partial class Player
 		}
 		else if (!_topDownAirborne)
 		{
+			RestoreNormalGroundFlags();
 			// linkUpdateInAir applies landing terrain before state01 resumes
 			// ground movement. Water enters its state1 handler immediately;
 			// its locked entry angle is the airborne object's last angle.

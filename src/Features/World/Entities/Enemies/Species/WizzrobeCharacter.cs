@@ -35,7 +35,7 @@ internal sealed partial class WizzrobeCharacter : EnemyCharacter, ISwitchHookEne
     {
         AssetRoot = record.AssetRoot;
         Record = record; _room = room; _random = random; _memory = memory; _camera = camera;
-        InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record));
+        InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record), deferNativeInitialization: true);
         _movement = new(this, room);
         ConfigureSwordKnockback(room, EnemyKnockbackMotion.Terrain, checksHazards: true,
             knockbackHoleAnimation: false, nativeSpeed: () => Speed);
@@ -46,7 +46,7 @@ internal sealed partial class WizzrobeCharacter : EnemyCharacter, ISwitchHookEne
     internal void PrepareForScreenTransition()
     {
         if (State != 0) return;
-        _random.Next(); // enemyStandardUpdate's var3d, before species RNG.
+        ConsumeNativeStandardInit(_random); // shared native properties and var3d before species RNG.
         if (Record.SubId == 0) { State = 8; Counter1 = _data.GreenInitial; }
         else if (Record.SubId == 1)
         {
@@ -67,6 +67,7 @@ internal sealed partial class WizzrobeCharacter : EnemyCharacter, ISwitchHookEne
     {
         // blue state8 calls ecom_spawnProjectile before applying its own speed.
         projectilePosition = Position.Floor();
+        if (State == 0) { PrepareForScreenTransition(); return false; }
         bool hit = NativeHitPending;
         bool stunned = State != 0 && !hit && !HasActiveKnockback && Health > 0 && _stunCounter != 0;
         if (stunned)
@@ -79,7 +80,6 @@ internal sealed partial class WizzrobeCharacter : EnemyCharacter, ISwitchHookEne
         if (hit && Record.SubId == 1 && _stunCounter == 0 && !_linkHit) RemoveReservation();
         if (BeginFrame() || stunned) { _linkHit = false; return false; }
         if (Health == 0) { Finish(); return false; }
-        if (State == 0) { PrepareForScreenTransition(); return false; }
         if (State == 3) { UpdateSwitchHook(); return false; }
         bool fire = Record.SubId switch
         {

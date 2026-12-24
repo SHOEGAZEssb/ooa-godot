@@ -18,7 +18,7 @@ public sealed partial class ValidationRoot
                 // Ages has no imported circular trap placement. Exercise the
                 // actual game-specific variant catalog rather than inventing one.
                 var registered=new EnemyHandlerRegistry(rooms.AssetRoot).Handlers
-                    .Where(entry=>(entry.Id==EnemyId.BladeTrap || entry.Handler==EnemyHandlerKind.SwordEnemy) && entry.SupportsStandaloneConstruction)
+                    .Where(entry=>(entry.Id==EnemyId.BladeTrap || entry.Id==0x40 || entry.Handler==EnemyHandlerKind.SwordEnemy) && entry.SupportsStandaloneConstruction)
                     .OrderBy(entry=>entry.Id).ThenBy(entry=>entry.SubId).Select(entry=>((int)entry.Id,(int)entry.SubId));
                 foreach(var (id,sub) in new (int,int)[]{(8,0),(0x31,0),(EnemyId.WaterTektite,0),(EnemyId.GopongaFlower,0),(EnemyId.SpikedBeetle,0),(EnemyId.PodobooTower,0)}.Concat(registered))
                 foreach(bool scroll in new[]{false,true})

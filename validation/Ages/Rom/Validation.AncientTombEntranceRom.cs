@@ -67,7 +67,7 @@ public sealed partial class ValidationRoot
             ("_enemyInvincibilityFrames", 1f, 0xd02b, 1, true),
             ("_enemyInvincibilityFrames", -1f, 0xd02b, 0xff, true),
             ("_enemyKnockbackFrames", 1f, 0xd02d, 1, true),
-            ("_instantRespawnCollisionDisabled", true, 0xd024, 0, true),
+            ("_nativeGroundCollisionDisabled", true, 0xd024, 0, true),
             ("menu", (byte)1, 0xcc02, 1, true),
             ("collision-menu", true, 0xcbca, 1, true),
             ("_deathPending", true, 0xcdd5, 1, true),
