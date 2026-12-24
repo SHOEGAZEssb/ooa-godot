@@ -6,10 +6,16 @@ public sealed partial class ValidationRoot
     private void ValidateSharedWhispBodyContactRom() => CompareSharedEnemyBodyContactRom(EnemyId.Whisp);
     private void ValidateSharedRopeBodyContactRom() => CompareSharedEnemyBodyContactRom(EnemyId.Rope);
     private void ValidateSharedHardhatBodyContactRom() => CompareSharedEnemyBodyContactRom(EnemyId.HardhatBeetle);
-
-    private void CompareSharedEnemyBodyContactRom(int enemyId)
+    private void ValidateSharedSwordEnemyContactRom()
     {
-        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+        CompareSharedEnemyBodyContactRom(EnemyId.SwordDarknut, OracleGame.Ages);
+        foreach (int id in new[] { EnemyId.SwordShroudedStalfos, EnemyId.SwordMaskedMoblin })
+            CompareSharedEnemyBodyContactRom(id);
+    }
+
+    private void CompareSharedEnemyBodyContactRom(int enemyId, OracleGame? selectedGame = null)
+    {
+        foreach (var game in selectedGame is { } selected ? new[] { selected } : new[] { OracleGame.Ages, OracleGame.Seasons })
             WithGameplayCheckpoint(game, (root, batched) =>
             {
                 bool ages = game == OracleGame.Ages;
@@ -41,6 +47,7 @@ public sealed partial class ValidationRoot
                     RopeCharacter rope => ((int)rope.State, rope.Counter),
                     HardhatBeetleCharacter beetle => (beetle.Initialized ? 8 : 0, 0),
                     WhispCharacter whisp => (whisp.TransformationState, whisp.Counter1),
+                    SwordEnemyCharacter sword => ((int)sword.State, sword.Counter1),
                     _ => throw new InvalidOperationException("Unsupported body contact fixture.")
                 };
                 const int slot = 0xd080;

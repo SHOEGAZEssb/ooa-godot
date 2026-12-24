@@ -87,12 +87,8 @@ internal sealed class SwordEnemyRoomEntity : CombatEnemyRoomEntityAdapter<SwordE
     protected override bool SeedStatusDisablesCollision(int effect) => effect != CollisionEffect.SwordLowKnockback;
     protected override int SeedStatusBurnEffect => CollisionEffect.Effect34;
 
-    public override void HandleLinkContact(Player player)
-    {
-        if (Entity.StunCounter != 0 && !(player.IsUsingShield &&
-            CombatDescriptor.Combat.Intersects(player.ShieldCollisionBounds))) return;
-        base.HandleLinkContact(player);
-    }
+    public override void HandleLinkContact(Player player) =>
+        HandleNativeLinkContact(player, Entity.Record.DamageQuarters);
     public int BurnTargetId => Entity.Record.Id;
     public int BurnZFixed { get => Entity.ZFixed; set => Entity.ZFixed = value; }
     public override void ReleaseBurn() => Entity.ReleaseBurn();
