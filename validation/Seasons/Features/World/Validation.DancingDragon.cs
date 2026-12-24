@@ -594,6 +594,68 @@ public sealed partial class ValidationRoot
         }
     }
 
+    private void ValidateSeasonsAgunimaFormationRom()
+    {
+        var root = StartSeasonsAfterImpa(false);
+        try
+        {
+            var s = root._seasonsGameplay!;
+            var world = s.Entities;
+            s.DebugTravel(4, 0x6a);
+            s.Link.WarpTo(new(120, 88));
+            var native = SharedNativeEnemyReference(s.Rooms, s.Link, SeasonsEnemyId.Agunima);
+            native.LoadDungeon(4);
+            native[0xd080] = 0x11;
+            native[0xd081] = SeasonsEnemyId.Agunima;
+            native.SetNativeByte(s.Memory.FieldAddress("wNumEnemies"), 1);
+            var rng = world.Random.CaptureState();
+            native[0xff94] = rng.Rng1;
+            native[0xff95] = rng.Rng2;
+            int signal = s.Memory.FieldAddress("wcc93");
+            void Step()
+            {
+                world.AdvanceEntityFrames(FixedUpdateClock.UpdateDelta, s.Link);
+                native.AdvanceEnemies(world.FrameCounter);
+                native.AdvanceParts();
+            }
+
+            // Isolate the actual enemy and part handlers from the room reveal.
+            // Both start from their imported boss spawner and perform the same
+            // allocation, shutter admission and first formation.
+            s.Memory.SetField("wcc93", 0x80);
+            native.SetNativeByte(signal, 0x80);
+            for (int i = 0; i < 6; i++) Step();
+            s.Memory.SetField("wcc93", 0);
+            native.SetNativeByte(signal, 0);
+            Step();
+            FailIf(!s.Dialogue.IsOpen || native[0xcba0] == 0,
+                "Agunima must summon the shadow and show text on the same enemy visit.");
+            s.Dialogue.Close();
+            native.SetNativeByte(0xcba0, 0);
+            for (int tick = 0; tick < 490; tick++)
+            {
+                Step();
+                for (int slot = 1; slot <= 4; slot++)
+                {
+                    int at = 0xd080 + slot * 0x100;
+                    var actor = (AgunimaCharacter)world.EnemySlots.Resolve(slot)!.Node;
+                    var position = new Vector2(native.Word(at + 12) / 256f, native.Word(at + 10) / 256f);
+                    FailIf(actor.Position != position || actor.Visible != ((native[at + 0x1a] & 0x80) != 0) ||
+                        actor.ZHigh != unchecked((sbyte)native[at + 15]),
+                        $"Agunima first formation tick {tick}/slot {slot}: XY/visible/Z {actor.Position}/{actor.Visible}/{actor.ZHigh}, native {position}/${native[at + 0x1a]:x2}/{unchecked((sbyte)native[at + 15])}.");
+                }
+                var bytes = world.Random.CurrentBytes;
+                FailIf(bytes.Rng1 != native[0xff94] || bytes.Rng2 != native[0xff95],
+                    $"Agunima first formation tick {tick}: RNG {bytes.Rng1:x2}/{bytes.Rng2:x2}, native {native[0xff94]:x2}/{native[0xff95]:x2}.");
+                // Stop at the source's first real-copy selection, before the
+                // subsequent projectile/casting state machine.
+                if (native[0xd185] == 5) return;
+            }
+            FailIf(true, "Agunima did not complete its native first formation.");
+        }
+        finally { root.Free(); }
+    }
+
     private void ValidateSeasonsDancingDragonStairsRom()
     {
         const int room = 0x78, stairs = 0x39, interaction = 0xd240, wall = 0xb0;

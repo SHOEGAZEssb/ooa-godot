@@ -12,12 +12,14 @@ internal sealed partial class AgunimaCharacter : EnemyCharacter
     private readonly AgunimaCharacter? _parent;
     private readonly List<AgunimaCharacter> _copies = [];
     private Phase _phase;
-    private int _wait, _real, _z, _bob, _angle, _turn, _cast, _generation;
+    private int _wait, _z, _bob, _angle, _turn, _cast, _generation;
+    private int _real = -1;
     private Vector2 _target;
     private bool _moving, _present, _enabled, _dying, _fired;
+    private bool _initialFormation, _appearancePending;
     internal bool Controller => _parent == null;
     internal bool Vulnerable => _parent != null && _parent.Real == this && _torches().LitCount == 2;
-    private AgunimaCharacter? Real => _real < _copies.Count ? _copies[_real] : null;
+    private AgunimaCharacter? Real => _real >= 0 && _real < _copies.Count ? _copies[_real] : null;
     internal int ZHigh => _z;
     internal override bool InitializationPending => _phase == Phase.Spawn;
     internal override bool CollisionEnabled => _enabled && Health > 0 && base.CollisionEnabled;
@@ -138,7 +140,7 @@ internal sealed partial class AgunimaCharacter : EnemyCharacter
             case Phase.Hidden:
                 if (--_wait != 0) return;
                 int start = (_world.Random.Next().Value & 3) * 3;
-                for (int i = 0; i < _copies.Count; i++) _copies[i].Appear(start + i, start + i);
+                for (int i = 0; i < _copies.Count; i++) _copies[i].Appear(start + i, start + i, initialFormation: false);
                 SelectReal(Phase.Reappear);
                 break;
             case Phase.Death:
@@ -151,18 +153,24 @@ internal sealed partial class AgunimaCharacter : EnemyCharacter
     private void SelectReal(Phase phase)
     {
         do _real = _world.Random.Next().Value & 3; while (_real == 3);
+        // func_502a selects the real copy only after the formation is ready.
+        // The controller/shadow receives its high-byte position at that point.
+        var real = _copies[_real];
+        Position = real.Position.Floor() + Vector2.Right * (sbyte)_data.Shadow[real._angle >> 3];
         _phase = phase;
         _wait = WaitFrames;
     }
 
-    private void Appear(int from, int to)
+    private void Appear(int from, int to, bool initialFormation = true)
     {
         Vector2 At(int i) => new(_data.Copies[i * 2 + 1], _data.Copies[i * 2]);
         Position = At(from);
         _target = At(to);
-        _moving = from != to;
+        _initialFormation = initialFormation;
+        _appearancePending = initialFormation;
+        _moving = initialFormation || from != to;
         _present = true;
-        _angle = ObjectAngle.Down;
+        if (!initialFormation) _angle = ObjectAngle.Down;
     }
 
     private void UpdateCopy(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
@@ -170,23 +178,53 @@ internal sealed partial class AgunimaCharacter : EnemyCharacter
         if (_parent!.IsDead || _parent._phase == Phase.Death) { Finish(); return; }
         if (_phase == Phase.Allocate)
         {
-            _bob = _world.Random.Next().Value;
+            var random = _world.Random.Next();
+            _bob = random.Value;
+            _turn = random.High;
             _z = -4;
             _phase = Phase.Entry;
+            return;
         }
         BeginFrame(continueDuringHitAndKnockback: true);
         if ((--_bob & 15) == 0) _z = (sbyte)_data.Heights[(_bob >> 4) & 7];
         if (!_present) return;
+        var target = frame.EnemyTarget ?? frame.Player.Position;
+        if (_initialFormation && !_enabled)
+        {
+            // state9/substate0 installs its animation without moving or flickering.
+            if (_appearancePending)
+            {
+                _appearancePending = false;
+                int animation = Position.Floor() == _target ? 8 :
+                    ((OracleObjectMovement.Shared.RelativeAngle(Position, _target) + 4) & 0x18) >> 1;
+                SetAnimation(animation);
+                return;
+            }
+            Visible = !Visible; // ecom_flickerVisibility, before state dispatch
+            // state9/substate1 moves only after the first handler visit. The
+            // original compares the coordinate high bytes, retaining fractions.
+            if (_moving)
+            {
+                if (Position.Floor() != _target)
+                {
+                    _angle = OracleObjectMovement.Shared.RelativeAngle(Position, _target);
+                    Position = ApplyMovementSpeed(OracleObjectPosition.FromPixels(Position), ObjectSpeed.Speed80,
+                        _angle).PrecisePosition;
+                    return;
+                }
+                _moving = false;
+            }
+            // state9/substate2 follows the current shared enemy target.
+            _angle = (OracleObjectMovement.Shared.RelativeAngle(Position, target) + 4) & 0x18;
+            SetAnimation(_angle >> 1);
+            SetCollisionRadii((_angle & 8) == 0 ? 8 : 5, 9);
+            UpdateControllerShadow();
+            return;
+        }
+        _initialFormation = false;
         Visible = _enabled || (frame.Counter & 1) != 0;
-        var target = _moving ? _target : frame.Player.Position;
         if (!_enabled || (--_turn & 7) == 0)
             _angle = (OracleObjectMovement.Shared.RelativeAngle(Position, target) + 4) & 0x18;
-        if (_moving)
-        {
-            if (Position.Floor() == _target) _moving = false;
-            else Position = ApplyMovementSpeed(OracleObjectPosition.FromPixels(Position), ObjectSpeed.Speed80,
-                OracleObjectMovement.Shared.RelativeAngle(Position, target)).PrecisePosition;
-        }
         int pose = 0;
         if (_enabled && !_fired && --_cast == 0)
         {
@@ -202,8 +240,13 @@ internal sealed partial class AgunimaCharacter : EnemyCharacter
             _present = Visible = false;
         SetAnimation((_angle >> 1) + pose);
         SetCollisionRadii((_angle & 8) == 0 ? 8 : 5, 9);
-        if (_parent.Real != this) return;
-        _parent.Position = Position + Vector2.Right * (sbyte)_data.Shadow[_angle >> 3];
+        UpdateControllerShadow();
+    }
+
+    private void UpdateControllerShadow()
+    {
+        if (_parent!.Real != this) return;
+        _parent.Position = Position.Floor() + Vector2.Right * (sbyte)_data.Shadow[_angle >> 3];
         _parent._z = Vulnerable && _present ? -4 : 0;
     }
 
