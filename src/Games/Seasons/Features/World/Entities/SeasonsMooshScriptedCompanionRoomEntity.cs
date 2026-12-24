@@ -91,7 +91,7 @@ internal sealed class SeasonsMooshScriptedCompanionRoomEntity(NpcCharacter npc, 
         if (Memory.ReadWramByte(0xd130) != animation) SetAnimation(animation);
         LinkObjectBlocking.PreventPassing(player, Npc.Position, 6, 6);
         Npc.AdvanceAnimationUpdates(1);
-        int priority = ObjectDrawPriority.CompanionRelativeToLink(Npc.Position.Y, player.Position.Y,
+        int priority = ObjectDrawPriority.CompanionRelativeToLink(Npc.Position.Y, player,
             unchecked((sbyte)Memory.ReadWramByte(0xd10f)));
         SetVisible((byte)(0xc0 | ObjectDrawPriority.ToVisibleBucket(priority)));
     }

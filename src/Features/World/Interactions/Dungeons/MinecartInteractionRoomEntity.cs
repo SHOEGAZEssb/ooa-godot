@@ -114,7 +114,7 @@ internal sealed partial class MinecartInteractionRoomEntity : DungeonInteraction
             case 1:
                 Player player = frame.Player;
                 int priority = ObjectDrawPriority.RelativeToLink(PrecisePosition.Y,
-                    player.MinecartMainObjectPosition.Y, Read(0x0f));
+                    player, Read(0x0f));
                 Write(0x1a, 0x80 | ObjectDrawPriority.ToVisibleBucket(priority));
                 ZIndex = priority; Visible = true;
                 if (!player.MinecartJumpActive && !player.CompanionJumpActive &&

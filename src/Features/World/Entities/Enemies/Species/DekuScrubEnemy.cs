@@ -130,7 +130,7 @@ internal sealed partial class DekuScrubEnemy : CoveredEnemyCharacter
                 RestartAnimation(SurrenderAnimation);
                 goto case DekuScrubState.Talking;
             case DekuScrubState.Talking:
-                ZIndex = ObjectDrawPriority.RelativeToLink(Position.Y, frame.Player.Position.Y, 0);
+                ZIndex = ObjectDrawPriority.RelativeToLink(Position.Y, frame.Player, 0);
                 if (!_talkPending) break;
                 _talkPending = false;
                 _owner.OnRoomEntityDialogueRequested(TextId, Data.Text(TextId), Position);

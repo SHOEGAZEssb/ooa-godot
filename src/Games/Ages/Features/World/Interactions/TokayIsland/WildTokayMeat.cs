@@ -67,7 +67,7 @@ internal partial class WildTokayMeat : TransitionOffsetNode2D
                     case 1:
                         if(OracleObjectMath.UpdateSpeedZ(ref _z,ref _speedZ,_data.FallGravity)){Substate=2;_sound(_data.SoundLand);}
                         QueueRedraw();return;
-                    case 2:ZIndex=ObjectDrawPriority.RelativeToLink(Position.Y,player.Position.Y);return;
+                    case 2:ZIndex=ObjectDrawPriority.RelativeToLink(Position.Y,player);return;
                     default:throw new InvalidOperationException($"INTERAC$8c state1/substate${Substate:x2}.");
                 }
             case 2:
@@ -87,7 +87,7 @@ internal partial class WildTokayMeat : TransitionOffsetNode2D
                 // remains enabled until its following item-phase check.
                 State=3;Counter=_data.DropLife;ZIndex=ObjectDrawPriority.FixedLowPriorityZIndex;return;
             case 3:
-                if(--Counter==0){Finish();return;}Visible=(frameCounter&1)!=0;ZIndex=ObjectDrawPriority.RelativeToLink(Position.Y,player.Position.Y);return;
+                if(--Counter==0){Finish();return;}Visible=(frameCounter&1)!=0;ZIndex=ObjectDrawPriority.RelativeToLink(Position.Y,player);return;
             default:throw new InvalidOperationException($"INTERAC$8c unsupported state${State:x2}.");
         }
     }

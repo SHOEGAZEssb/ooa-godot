@@ -230,7 +230,7 @@ internal partial class BabyCuccoCharacter : EnemyCharacter, ITerrainShadowSource
     }
 
     private void UpdatePriority(Player player) =>
-        ZIndex = ObjectDrawPriority.RelativeToLink(Position.Y, player.Position.Y, _carried.ZFixed >> 8);
+        ZIndex = ObjectDrawPriority.RelativeToLink(Position.Y, player, _carried.ZFixed >> 8);
 
     private int ManhattanDistance(Vector2 target)
     {

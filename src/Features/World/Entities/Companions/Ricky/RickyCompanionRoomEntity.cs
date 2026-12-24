@@ -1289,7 +1289,7 @@ internal sealed partial class RickyCompanionRoomEntity : TransitionOffsetNode2D,
 
     private void SetPriorityRelativeToLink(Player player)
     {
-        int priority = ObjectDrawPriority.CompanionRelativeToLink(_precisePosition.Y, player.Position.Y, _zFixed >> 8);
+        int priority = ObjectDrawPriority.CompanionRelativeToLink(_precisePosition.Y, player, _zFixed >> 8);
         _runtime.SetWramByte(0xd11a, (byte)(0xc0 | ObjectDrawPriority.ToVisibleBucket(priority)));
     }
 

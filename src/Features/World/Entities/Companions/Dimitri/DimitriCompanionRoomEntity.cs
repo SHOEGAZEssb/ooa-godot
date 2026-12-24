@@ -284,7 +284,7 @@ internal sealed partial class DimitriCompanionRoomEntity : TransitionOffsetNode2
                 break;
             case DimitriPhase.Waiting:
                 _runtime.SetWramByte(0xd11a,(byte)(0xc0|ObjectDrawPriority.ToVisibleBucket(
-                    ObjectDrawPriority.CompanionRelativeToLink(_precisePosition.Y,player.Position.Y,_carried.ZFixed>>8))));
+                    ObjectDrawPriority.CompanionRelativeToLink(_precisePosition.Y,player,_carried.ZFixed>>8))));
                 if (!OracleObjectMath.UpdateSpeedZ(ref _carried.ZFixed, ref _carried.SpeedZ, 0x40)) break;
                 CheckHazard();
                 if (_phase == DimitriPhase.Hazard) break;

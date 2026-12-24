@@ -46,7 +46,7 @@ internal sealed class RickyScriptedCompanionRoomEntity(
                 Npc.ClearFixedDrawPriority();
                 Npc.AnimateAndUpdateDrawPriorityOneUpdate(frame.Player);
                 int z = unchecked((short)(Memory.ReadWramByte(0xd10e) | Memory.ReadWramByte(0xd10f) << 8));
-                int priority = ObjectDrawPriority.CompanionRelativeToLink(Npc.Position.Y, frame.Player.Position.Y, z >> 8);
+                int priority = ObjectDrawPriority.CompanionRelativeToLink(Npc.Position.Y, frame.Player, z >> 8);
                 byte visible = (byte)(0xc0 | ObjectDrawPriority.ToVisibleBucket(priority));
                 Memory.SetWramByte(0xd11a, visible);
                 Npc.SetFixedDrawPriority(ObjectDrawPriority.FromCompanionVisible(visible), withTerrainEffects: true);

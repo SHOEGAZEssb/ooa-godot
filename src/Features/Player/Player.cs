@@ -623,6 +623,12 @@ public partial class Player : Node2D
 				"SPECIALOBJECT_RAFT $13 requires the mounted wLinkObjectIndex=$d1 owner.")
 			: _minecartRideControlled ? _minecartMainObjectPosition : Position;
 
+	// objectSetPriorityRelativeToLink reads the active special object's yh,
+	// not Link's offset rider graphic at $d0.
+	internal float NativeObjectPriorityY => _inventory.RuntimeState.ReadField("wLinkObjectIndex") == 0xd1
+		? _inventory.RuntimeState.ReadWramByte(0xd10b)
+		: _precisePosition.Y;
+
 	internal bool EnemyContactHeightOverlaps(int enemyZ) =>
 		RoomEntityManager.ObjectCollisionZOverlaps(enemyZ, EnemyContactZ, 7);
 

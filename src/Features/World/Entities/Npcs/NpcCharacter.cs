@@ -477,7 +477,7 @@ public partial class NpcCharacter : TransitionOffsetNode2D, ITerrainShadowSource
             ShowInitializedPresentation();
             _terrainEffectsEnabled = true;
         }
-        SetDrawPriority(linkPosition, 0);
+        SetDrawPriority(linkPosition.Y, 0);
         AdvanceAnimation(delta);
         if (!Record.CanFace)
             return;
@@ -637,18 +637,20 @@ public partial class NpcCharacter : TransitionOffsetNode2D, ITerrainShadowSource
     }
 
     internal void UpdateDrawPriority(Player link, int zHigh = 0, bool withTerrainEffects = false) =>
-        UpdateDrawPriority(link.PrecisePosition, zHigh, withTerrainEffects);
+        UpdateDrawPriority(link.NativeObjectPriorityY, zHigh, withTerrainEffects);
 
     internal void UpdateDrawPriority(Vector2 linkPosition, int zHigh = 0,
-        bool withTerrainEffects = false)
+        bool withTerrainEffects = false) => UpdateDrawPriority(linkPosition.Y, zHigh, withTerrainEffects);
+
+    private void UpdateDrawPriority(float linkY, int zHigh, bool withTerrainEffects)
     {
         // objectSetPriorityRelativeToLink[_withTerrainEffects] writes bit 7.
         ShowInitializedPresentation();
         _terrainEffectsEnabled = withTerrainEffects;
-        SetDrawPriority(linkPosition, zHigh);
+        SetDrawPriority(linkY, zHigh);
     }
 
-    private void SetDrawPriority(Vector2 linkPosition, int zHigh)
+    private void SetDrawPriority(float linkY, int zHigh)
     {
         if (_fixedDrawPriority is int fixedDrawPriority)
         {
@@ -656,7 +658,7 @@ public partial class NpcCharacter : TransitionOffsetNode2D, ITerrainShadowSource
             return;
         }
 
-        ZIndex = ObjectDrawPriority.RelativeToLink(Position.Y, linkPosition.Y, zHigh);
+        ZIndex = ObjectDrawPriority.RelativeToLink(Position.Y, linkY, zHigh);
     }
 
     internal void SetFixedDrawPriority(int zIndex, bool withTerrainEffects = false)

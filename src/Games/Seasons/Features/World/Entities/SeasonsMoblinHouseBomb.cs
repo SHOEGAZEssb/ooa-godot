@@ -85,7 +85,7 @@ internal sealed partial class SeasonsMoblinHouseBomb : TransitionOffsetNode2D, I
         }
         if (memory.ReadField(HouseSignal) == Dismiss) { Finished = true; Visible = false; return; }
         Visible = true;
-        ZIndex = ObjectDrawPriority.RelativeToLink(Position.Y, frame.Player.Position.Y);
+        ZIndex = ObjectDrawPriority.RelativeToLink(Position.Y, frame.Player);
         if (State != 2 || memory.ReadField(HouseSignal) == Trap) return;
         if (Counter > 0) Counter--;
         if (_interval == 0)

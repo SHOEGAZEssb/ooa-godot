@@ -63,7 +63,7 @@ internal sealed partial class SpinyBeetleCoverCharacter : EnemyCharacter, ISwitc
         Position = Parent.Position.Floor();
         ZFixed = (Parent.CoverZ << 8) | (ZFixed & 255);
         if (player is not null)
-            ZIndex = ObjectDrawPriority.RelativeToLink(Position.Y, player.Position.Y, ZHigh);
+            ZIndex = ObjectDrawPriority.RelativeToLink(Position.Y, player, ZHigh);
         QueueRedraw();
     }
 
@@ -114,7 +114,7 @@ internal sealed partial class SpinyBeetleCoverCharacter : EnemyCharacter, ISwitc
             _applyThrownHit(CarriedObjectMotion.CollisionBounds(Position.Floor(),_bracelet),ZHigh,_bracelet.CollisionZRadius,_bracelet.Damage);
         }
         else { FollowParent(player); return; }
-        ZIndex = _held ? ObjectDrawPriority.InFrontOfLinkZIndex : ObjectDrawPriority.RelativeToLink(Position.Y,player.Position.Y,ZHigh);
+        ZIndex = _held ? ObjectDrawPriority.InFrontOfLinkZIndex : ObjectDrawPriority.RelativeToLink(Position.Y,player,ZHigh);
         QueueRedraw();
     }
 

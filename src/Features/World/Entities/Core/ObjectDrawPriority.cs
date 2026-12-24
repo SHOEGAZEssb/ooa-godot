@@ -43,7 +43,13 @@ internal static class ObjectDrawPriority
             ? InFrontOfLinkZIndex : BehindLinkZIndex;
     }
 
+    internal static int RelativeToLink(float objectY, Player link, int zHigh = 0) =>
+        RelativeToLink(objectY, link.NativeObjectPriorityY, zHigh);
+
     // commonCode.s: companionSetPriorityRelativeToLink decrements the native bucket.
     internal static int CompanionRelativeToLink(float objectY, float linkY, int zHigh = 0) =>
         FromVisible(ToVisibleBucket(RelativeToLink(objectY, linkY, zHigh)) - 1);
+
+    internal static int CompanionRelativeToLink(float objectY, Player link, int zHigh = 0) =>
+        CompanionRelativeToLink(objectY, link.NativeObjectPriorityY, zHigh);
 }

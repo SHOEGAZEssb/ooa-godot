@@ -1006,7 +1006,7 @@ internal sealed partial class MooshCompanionRoomEntity : TransitionOffsetNode2D,
             ZIndex = ObjectDrawPriority.BehindLinkZIndex;
             return;
         }
-        ZIndex = ObjectDrawPriority.CompanionRelativeToLink(Position.Y, player.Position.Y, _zFixed >> 8);
+        ZIndex = ObjectDrawPriority.CompanionRelativeToLink(Position.Y, player, _zFixed >> 8);
         _runtime.SetWramByte(0xd11a, (byte)(0xc0 | ObjectDrawPriority.ToVisibleBucket(ZIndex)));
     }
 

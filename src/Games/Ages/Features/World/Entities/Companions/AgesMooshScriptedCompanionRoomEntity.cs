@@ -125,7 +125,7 @@ internal sealed class AgesMooshScriptedCompanionRoomEntity(
         LinkObjectBlocking.PreventPassing(player, Npc.Position, 6, 6);
         Npc.AdvanceAnimationUpdates(1);
         int z = unchecked((sbyte)Memory.ReadWramByte(0xd10f));
-        SetPriority(ObjectDrawPriority.CompanionRelativeToLink(Npc.Position.Y, player.Position.Y, z));
+        SetPriority(ObjectDrawPriority.CompanionRelativeToLink(Npc.Position.Y, player, z));
     }
 
     private bool ForceMount(Player player)

@@ -124,7 +124,7 @@ internal sealed partial class MinecartGateRoomEntity : DungeonInteractionVisualE
     {
         // both waiting states and the transition state call
         // objectSetPriorityRelativeToLink using the shared $0b threshold.
-        ZIndex = ObjectDrawPriority.RelativeToLink(Position.Y, player.Position.Y);
+        ZIndex = ObjectDrawPriority.RelativeToLink(Position.Y, player);
     }
 
     private void ApplyGateState()

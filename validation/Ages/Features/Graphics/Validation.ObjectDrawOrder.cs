@@ -26,6 +26,36 @@ public sealed partial class ValidationRoot
                     $"{game}: a later native relative-priority call must replace the explicit bucket.");
             }
             finally{npc.Free();}
+            WithGameplayCheckpoint(game, (root, _) =>
+            {
+                var player = root._scene.Player;
+                var memory = root._gameplaySession!.Rooms.RuntimeState;
+                player.WarpTo(new(80, 40));
+                var actor = new NpcCharacter { Position = new Vector2(80, 70) };
+                try
+                {
+                    native[0xd00b] = 40;
+                    native[0xd10b] = 64;
+                    memory.SetWramByte(0xd10b, 64);
+                    foreach (byte active in new byte[] { 0xd0, 0xd1 })
+                    {
+                        memory.SetField("wLinkObjectIndex", active);
+                        native[ages ? 0xcc2c : 0xcc48] = active;
+                        native[slot + 0x0b] = 70;
+                        native.Call(ages ? 0x22e0 : 0x229b, bank: 0, objectPage: 0xdf, objectOffset: 0x40);
+                        actor.UpdateDrawPriority(player, withTerrainEffects: true);
+                        FailIf(native[slot + 0x1a] != (active == 0xd0 ? 0xc1 : 0xc2) ||
+                            actor.NativeDrawFlags != native[slot + 0x1a] ||
+                            ObjectDrawPriority.ToVisibleBucket(ObjectDrawPriority.RelativeToLink(70, player)) != (native[slot + 0x1a] & 3),
+                            $"{game}: native priority must select active Link object {active:x2} rather than the rider sprite.");
+                    }
+                }
+                finally
+                {
+                    memory.SetField("wLinkObjectIndex", 0xd0);
+                    actor.Free();
+                }
+            });
         }
     }
 
