@@ -182,7 +182,7 @@ public sealed partial class ValidationRoot
             app.StepLogicalUpdates(24, Vector2.Down);
             MoveTo(120, 152);
             Cross(Vector2.Down, 4, 0x2f);
-            Fight<EnemyCharacter>();
+            Fight<EnemyCharacter>(dodgeContact: true);
             EquipB(TreasureId.Bombs);
             MoveTo(24, 88);
             Bomb(Vector2.Right);
@@ -351,8 +351,7 @@ public sealed partial class ValidationRoot
             MoveTo(184, 40);
             MoveTo(216, 24);
             Cross(Vector2.Right, 4, 0x20);
-            // Keese can knock Link away from the roller. Reapproach and
-            // press the bracelet again rather than holding a lost grip.
+            // Reapproach and press the bracelet rather than holding a lost grip.
             MoveTo(56, 40);
             PushRoller(Vector2.Right, 0, 104, new(56, 40));
             app.StepLogicalUpdates(66, Vector2.Down);
@@ -362,8 +361,16 @@ public sealed partial class ValidationRoot
             MoveTo(88, 88);
             MoveTo(136, 88);
             MoveTo(136, 104);
-            PushRoller(Vector2.Right, 1, 184);
-            // navigate the real open corridor while the second roller is moving.
+            // The first roller opens the central floor. Fight from here
+            // rather than the isolated entrance; Keese near the second
+            // roller can otherwise knock Link onto cracked floor.
+            Fight<KeeseCharacter>(dodgeContact: true, nearbyRange: 72);
+            RecoverWithHeartRing(new(120, 104), new(136, 104));
+            MoveTo(136, 104);
+            PushRoller(Vector2.Right, 1, 184, new(136, 104));
+            // Walk around the roller's north end before its 60-update
+            // return clock expires. Keep moving across the cracked row.
+            WalkUntil(Vector2.Up, () => Link.Y <= 72, "north end of second roller");
             MoveTo(184, 56);
             // a flying enemy can interrupt a lift. Retry the ordinary
             // bracelet action until the real passage collision is clear.
@@ -721,8 +728,10 @@ public sealed partial class ValidationRoot
             // to heal on real floor rather than injecting health between lives.
             Vector2I[] safeCorners = [new(40, 40), new(200, 40), new(200, 136), new(40, 136)];
             int corner = 0;
-            for (int lives = 4; lives > 0; lives--)
+            int attempts = 0;
+            for (int lives = 4; lives > 0;)
             {
+                FailIf(++attempts > 12, $"Dodongo must lose all four lives within twelve ordinary attempts. {Location}.");
                 bool recovering = false;
                 for (int tick = 0; tick < 15000 && boss.State != 13; tick++)
                 {
@@ -780,7 +789,9 @@ public sealed partial class ValidationRoot
                 }
                 FailIf(boss.State != 2, $"Link must lift swollen Dodongo. {Location}, boss {boss.Position}.");
                 app.StepLogicalUpdates(24, Vector2.Zero);
-                ThrowDodongoOnSpikes(session, app, boss, lives);
+                // A projectile can interrupt the carry or the throw. Retry
+                // the real fight without skipping a successful spike impact.
+                if (TryThrowDodongoOnSpikes(session, app, boss, lives)) lives--;
             }
             WalkUntil(Vector2.Zero, () => session.Save.HasRoomFlag(4, 0x29, 0x80), "Dodongo's dungeon-clear flag");
             app.StepLogicalUpdates(90, Vector2.Zero);
@@ -884,10 +895,22 @@ public sealed partial class ValidationRoot
         {
             var goal = new Vector2I(x, y);
             const int clearance = 28;
+            int room = session.RoomId;
+            bool Inside(Vector2 point) => point.X >= 16 && point.Y >= 16 &&
+                point.X <= session.Room.Width - 16 && point.Y <= session.Room.Height - 16;
             for (int tick = 0; tick < 2400; tick++)
             {
                 FailIf(session.Link.IsDying, $"Link died while navigating traps toward {goal}: {Location}.");
+                FailIf(session.RoomId != room || session.Transitions.IsTransitioning,
+                    $"Trap navigation must stay in room {room:x2}: {Location}.");
                 if (Link.DistanceTo(goal) <= 2) return;
+                // Cross the threshold before engaging enemies, otherwise a
+                // retreat/attack on the entrance can send Link back a room.
+                if (Link.X < 16)
+                {
+                    app.StepLogicalUpdates(1, Vector2.Right);
+                    continue;
+                }
                 var traps = session.Entities.Entities<GiantBladeTrapCharacter>()
                     .Where(actor => actor.CollisionEnabled).Select(actor => actor.Position).ToArray();
                 var keese = session.Entities.Entities<KeeseCharacter>()
@@ -895,14 +918,14 @@ public sealed partial class ValidationRoot
                     .OrderBy(actor => actor.Position.DistanceSquaredTo(Link)).FirstOrDefault();
                 // do not chase bats onto the trap routes. Attack only a bat
                 // already in reach while the moving traps are safely distant.
-                if (keese is not null && traps.All(trap => trap.DistanceSquaredTo(Link) > clearance * clearance))
+                if (keese is not null && Inside(Link + Cardinal(keese.Position - Link) * 8) && traps.All(trap => trap.DistanceSquaredTo(Link) > clearance * clearance))
                 {
                     app.StepLogicalUpdates(1, Cardinal(keese.Position - Link));
                     app.StepLogicalUpdates(1, Vector2.Zero, ["attack"], ["attack"]);
                     continue;
                 }
                 var waypoint = NextWaypoint(point => point == goal, avoidEnemies: true, allowNoPath: true,
-                    avoidUnsafeFallback: true, enemyClearance: clearance);
+                    avoidUnsafeFallback: true, enemyClearance: clearance, stayInsideRoom: true);
                 if (waypoint != NoWaypoint)
                 {
                     app.StepLogicalUpdates(1, WaypointDirection(waypoint - Link));
@@ -915,7 +938,7 @@ public sealed partial class ValidationRoot
                     threats.Min(actor => actor.DistanceSquaredTo(point));
                 float here = Distance(Link);
                 var escape = Directions.Select(direction => (Direction: direction, Point: Link + (Vector2)direction * 8))
-                    .Where(candidate => !session.Collision.Collides(candidate.Point) &&
+                    .Where(candidate => Inside(candidate.Point) && !session.Collision.Collides(candidate.Point) &&
                         session.Room.GetTerrainInfo(candidate.Point).Hazard == HazardType.None &&
                         Distance(candidate.Point) > here)
                     .OrderByDescending(candidate => Distance(candidate.Point))
@@ -927,7 +950,7 @@ public sealed partial class ValidationRoot
 
         private Vector2I NextWaypoint(Func<Vector2I, bool> destination, bool avoidEnemies = false, Vector2I? fallback = null,
             bool avoidSpikes = false, bool allowNoPath = false, bool avoidUnsafeFallback = false, int enemyClearance = 20,
-            bool avoidFacadeHazards = false)
+            bool avoidFacadeHazards = false, bool stayInsideRoom = false)
         {
             var enemies = avoidEnemies ? session.Entities.Entities<EnemyCharacter>()
                 .Where(e => e.CollisionEnabled && !e.IsDead).Select(e => e.Position).ToArray() : [];
@@ -962,6 +985,7 @@ public sealed partial class ValidationRoot
                 {
                     var next = point + direction * 8;
                     if (next.X < 8 || next.Y < 8 || next.X > session.Room.Width - 8 || next.Y > session.Room.Height - 8 ||
+                        stayInsideRoom && (next.X < 16 || next.Y < 16 || next.X > session.Room.Width - 16 || next.Y > session.Room.Height - 16) ||
                         parents.ContainsKey(next) || session.Collision.Collides(next) || session.Collision.Collides(point + direction * 4) ||
                         ApproachesRoller(point, next) || ApproachesRoller(point, point + direction * 4) ||
                         hazards.Any(hazard => hazard.DistanceSquaredTo(next) < 20 * 20 && hazard.DistanceSquaredTo(next) < hazard.DistanceSquaredTo(point)) ||
@@ -988,12 +1012,13 @@ public sealed partial class ValidationRoot
             return Cardinal(delta);
         }
 
-        internal void Fight<T>() where T : EnemyCharacter
+        internal void Fight<T>(bool dodgeContact = false, int nearbyRange = 0) where T : EnemyCharacter
         {
             for (int attempt = 0; attempt < 400; attempt++)
             {
                 FailIf(session.Link.IsDying, $"Link died during the {typeof(T).Name} fight: {Location}. Room/health history {string.Join(", ", _entries)}.");
-                var enemies = session.Entities.Entities<T>().Where(actor => !actor.IsDead && actor.Health > 0)
+                var enemies = session.Entities.Entities<T>().Where(actor => !actor.IsDead && actor.Health > 0 &&
+                    (nearbyRange == 0 || actor.Position.DistanceSquaredTo(Link) <= nearbyRange * nearbyRange))
                     .OrderBy(actor => actor.Position.DistanceSquaredTo(Link)).ToArray();
                 var target = enemies.FirstOrDefault();
                 if (target is null)
@@ -1008,17 +1033,36 @@ public sealed partial class ValidationRoot
                         var traps = session.Entities.Entities<EnemyCharacter>().Where(enemy =>
                             enemy is BladeTrapCharacter or GiantBladeTrapCharacter && enemy.CollisionEnabled && !enemy.IsDead).ToArray();
                         if (!session.Collision.Collides(spot) && session.Room.GetTerrainInfo(spot).Hazard == HazardType.None &&
+                            (nearbyRange == 0 || Link.DistanceTo(spot) <= nearbyRange) &&
                             (traps.Length == 0 || Link.DistanceTo(spot) <= 24 && traps.All(trap => trap.Position.DistanceTo(spot) >= 32)))
                             MoveTo(spot.X, spot.Y);
                     }
                     return;
                 }
                 var offset = target.Position - Link;
+                if (dodgeContact && offset.LengthSquared() < 12 * 12)
+                {
+                    // Retreat from overlapping contact rather than swinging
+                    // a sword whose child is already past the enemy.
+                    var escape = Directions.Select(direction => (Direction: direction, Point: Link + (Vector2)direction * 8))
+                        .Where(candidate => candidate.Point.X >= 16 && candidate.Point.Y >= 16 &&
+                            candidate.Point.X <= session.Room.Width - 16 && candidate.Point.Y <= session.Room.Height - 16 &&
+                            !session.Collision.Collides(candidate.Point) &&
+                            session.Room.GetTerrainInfo(candidate.Point).Hazard == HazardType.None &&
+                            candidate.Point.DistanceSquaredTo(target.Position) > offset.LengthSquared())
+                        .OrderByDescending(candidate => enemies.Min(enemy => enemy.Position.DistanceSquaredTo(candidate.Point)))
+                        .FirstOrDefault();
+                    if (escape.Direction != Vector2I.Zero)
+                    {
+                        app.StepLogicalUpdates(4, escape.Direction);
+                        continue;
+                    }
+                }
                 if (InReach(offset))
                 {
                     app.StepLogicalUpdates(1, Cardinal(offset));
                     app.StepLogicalUpdates(1, Vector2.Zero, ["attack"], ["attack"]);
-                    app.StepLogicalUpdates(10, Vector2.Zero);
+                    app.StepLogicalUpdates(10, dodgeContact ? -Cardinal(offset) : Vector2.Zero);
                     continue;
                 }
                 var waypoint = NextWaypoint(point => InReach(target.Position - point), allowNoPath: true);

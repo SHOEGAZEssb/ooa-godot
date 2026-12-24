@@ -69,6 +69,12 @@ public sealed partial class ValidationRoot
 
     private static void ThrowDodongoOnSpikes(SeasonsGameplaySession s, ApplicationValidationFixture app, DodongoCharacter boss, int lives)
     {
+        FailIf(!TryThrowDodongoOnSpikes(s, app, boss, lives),
+            $"Spike throw {5 - lives}: lives {boss.Lives}, state {boss.State}.{boss.Substate}, Link {s.Link.Position}, boss {boss.Position}, z {boss.ZFixed}.");
+    }
+
+    private static bool TryThrowDodongoOnSpikes(SeasonsGameplaySession s, ApplicationValidationFixture app, DodongoCharacter boss, int lives)
+    {
         // stand alongside the central spike rectangle, then throw toward its interior.
         Vector2 link = s.Link.Position;
         Vector2 edge = new(Math.Clamp(link.X, 88, 152), Math.Clamp(link.Y, 72, 100));
@@ -82,7 +88,7 @@ public sealed partial class ValidationRoot
         }
         app.Step(1, launch, ["attack"], ["attack"]);
         for (int tick = 0; tick < 120 && boss.Lives == lives; tick++) app.Step(1, Vector2.Zero);
-        FailIf(boss.Lives != lives - 1, $"Spike throw {5 - lives}: lives {boss.Lives}, state {boss.State}.{boss.Substate}, Link {s.Link.Position}, boss {boss.Position}, target {stand}, launch {launch}, z {boss.ZFixed}.");
+        return boss.Lives == lives - 1;
     }
 
     private static void LeaveSnakesRemainsAfterDodongo(SeasonsGameplaySession s, ApplicationValidationFixture app)
