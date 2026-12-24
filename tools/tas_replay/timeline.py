@@ -1,13 +1,17 @@
 """Join native update events to their LCD sample intervals without guessing delays."""
 import gzip
 import json
+from itertools import islice
 
 
 def update_trace_exists(path):
     return path.is_file() or path.with_suffix(path.suffix + ".gz").is_file()
 
 
-def read_updates(path):
+def read_updates(path, *, start_index=0):
+    """Read verified update indices; only a display window may skip earlier rows."""
+    if type(start_index) is not int or start_index < 0:
+        raise ValueError(f"{path.name}: invalid starting update index")
     previous_sample = -1
     compressed = path.with_suffix(path.suffix + ".gz")
     if path.is_file() and compressed.is_file():
@@ -19,7 +23,7 @@ def read_updates(path):
     else:
         source = gzip.open(compressed, "rt", encoding="utf-8")
     with source as file:
-        for index, line in enumerate(file):
+        for index, line in enumerate(islice(file, start_index, None), start=start_index):
             row = json.loads(line)
             if row["update"] != index:
                 raise ValueError(f"{path.name}: expected logical update {index}, got {row['update']}")

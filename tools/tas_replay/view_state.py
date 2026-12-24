@@ -1,5 +1,7 @@
 """Map each picture to the logical snapshots used by the comparison gate."""
 
+from itertools import chain
+
 from compare import read_trace
 from game_state import RNG_FIELDS, validate_snapshot, validate_dialogue_position, validate_rng
 from timeline import read_updates
@@ -9,11 +11,11 @@ from slot_state import compare_slots
 class PictureUpdates:
     """Track update-entry snapshots by each picture's consumed update count."""
 
-    def __init__(self, pictures, updates, side):
+    def __init__(self, pictures, updates, side, *, initial_count=0):
         self.pictures = iter(pictures)
         self.updates = iter(updates)
         self.side = side
-        self.count = 0
+        self.count = initial_count
         self.snapshot = None
 
     def next(self, frame):
@@ -43,10 +45,27 @@ class PictureUpdates:
             raise ValueError(f"{self.side}: picture trace has more frames than the RGB capture")
 
 
+def window_source(directory, side, update_name):
+    pictures = iter(read_trace(directory, side))
+    first = next(pictures, None)
+    if first is None:
+        return PictureUpdates((), (), side)
+    count = first.get("update_count")
+    if type(count) is not int or count < 0:
+        raise ValueError(f"{side}: invalid first picture update count; use the updates clock")
+    # Only the last consumed update is displayed on the first picture.
+    # Skip unseen prefix lines without decoding their large object payloads.
+    # The strict comparison gate still calls read_updates from index zero.
+    start = max(0, count - 1)
+    return PictureUpdates(chain((first,), pictures),
+                          read_updates(directory / update_name, start_index=start),
+                          side, initial_count=start)
+
+
 def state_sources(native, clone):
     return (
-        PictureUpdates(read_trace(native, "native"), read_updates(native / "updates.jsonl"), "native"),
-        PictureUpdates(read_trace(clone, "clone"), read_updates(clone / "clone-updates.jsonl"), "clone"),
+        window_source(native, "native", "updates.jsonl"),
+        window_source(clone, "clone", "clone-updates.jsonl"),
     )
 
 

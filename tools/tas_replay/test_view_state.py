@@ -1,4 +1,8 @@
 import unittest
+import json
+import gzip
+import tempfile
+from pathlib import Path
 
 from game_state import FIELDS, INTEGER_FIELDS, RNG_FIELDS
 from view import CHANNELS, HEIGHT, LABEL_ROWS, STATE_COLORS, STATE_ROWS, WIDTH
@@ -7,7 +11,8 @@ from view_slots import PANEL_WIDTH, PANEL_HEIGHT, draw_slot_panel, FIRST_LINE, S
 from slot_state import slot_table, FIELDS as SLOT_FIELDS
 from native import native_object_slots
 import copy
-from view_state import FIELDS_BY_ROW, PictureUpdates, state_rows
+from view_state import FIELDS_BY_ROW, PictureUpdates, state_rows, window_source
+from timeline import read_updates
 
 
 def state(**changes):
@@ -34,6 +39,35 @@ class PictureUpdateTests(unittest.TestCase):
             PictureUpdates([{"update_count": 0}], [], "native").check_end()
         with self.assertRaisesRegex(ValueError, "updates clock"):
             PictureUpdates([{}], [], "native").next(0)
+
+    def test_window_preserves_global_counts_and_displayed_snapshots(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            pictures = [{"frame": i, "held": 0, "pressed": 0, "update_count": count}
+                        for i, count in enumerate([4, 4, 6])]
+            (directory / "clone.jsonl").write_text("".join(json.dumps(row) + "\n" for row in pictures))
+            rows = [{"update": i, "held": 0, "pressed": 0, "state": state(x_fixed=i)}
+                    for i in range(6)]
+            with gzip.open(directory / "clone-updates.jsonl.gz", "wt") as file:
+                file.writelines(json.dumps(row) + "\n" for row in rows)
+            normal = PictureUpdates(pictures, rows, "clone")
+            fast = window_source(directory, "clone", "clone-updates.jsonl")
+            self.assertEqual([normal.next(i) for i in range(3)], [fast.next(i) for i in range(3)])
+            normal.check_end()
+            fast.check_end()
+            rows[3]["update"] = 2
+            with gzip.open(directory / "clone-updates.jsonl.gz", "wt") as file:
+                file.writelines(json.dumps(row) + "\n" for row in rows)
+            with self.assertRaisesRegex(ValueError, "expected logical update 3"):
+                window_source(directory, "clone", "clone-updates.jsonl").next(0)
+            # Strict full comparison still validates the omitted prefix.
+            rows[3]["update"] = 3
+            rows[0]["update"] = 7
+            with gzip.open(directory / "clone-updates.jsonl.gz", "wt") as file:
+                file.writelines(json.dumps(row) + "\n" for row in rows)
+            self.assertEqual(window_source(directory, "clone", "clone-updates.jsonl").next(0), (4, rows[3]["state"]))
+            with self.assertRaisesRegex(ValueError, "expected logical update 0"):
+                next(read_updates(directory / "clone-updates.jsonl"))
 
     def test_fields_have_independent_comparison_and_exact_values(self):
         displayed = [key for row in FIELDS_BY_ROW for _, keys, _ in row for key in keys]
