@@ -59,12 +59,13 @@ internal sealed class GameplayObjectDispatcher(
 
     private void StartEntityPass(double delta, RoomTransitionController transitions)
     {
-        _nativeItemPostPending = phases.EntityUpdatesAllowed;
-        if (_nativeItemPostPending)
+        _nativeItemPostPending = phases.EntityUpdatesAllowed && phases.FullNativeObjectPass;
+        if (phases.EntityUpdatesAllowed)
         {
             bool arrivalGraphics = transitions.TakeRoomArrivalGraphicsInitialization();
             _initialRoomGraphicsAwaitingRefresh |= arrivalGraphics;
-            _entityPass = entities.RunObjectPass(delta, player, loadArrivalGraphics: arrivalGraphics);
+            _entityPass = entities.RunObjectPass(delta, player, loadArrivalGraphics: arrivalGraphics,
+                interactionsOnly: !phases.FullNativeObjectPass);
             if (ContinueEntityPass()) return;
         }
         StartInteractionTail(delta, transitions);
@@ -123,8 +124,11 @@ internal sealed class GameplayObjectDispatcher(
         // bank1.func_4000 advances only a scroll already active on entry, before rider copies.
         if (phases.ScrollOwnedUpdate) transitions.UpdateScroll(delta);
         if (transitions.RoomLoadColumnRevealActive) transitions.UpdateWarpAndEffects(delta);
-        entities.SynchronizeCompanionRiderAfterObjects(player);
-        entities.UpdateHeldObjectPosition(player);
+        if (phases.FullNativeObjectPass)
+        {
+            entities.SynchronizeCompanionRiderAfterObjects(player);
+            entities.UpdateHeldObjectPosition(player);
+        }
         player.PublishNativeWalkAnimation();
         entities.PublishCompanionGraphics();
         if (_nativeItemPostPending)
@@ -132,9 +136,9 @@ internal sealed class GameplayObjectDispatcher(
             _nativeItemPostPending = false;
             entities.UpdateNativeItemsPost(player);
         }
-        if (phases.NativeFollowingLinkUpdateAllowed)
+        if (phases.FullNativeObjectPass)
             entities.UpdateNativeFollowingLinkObject(player);
-        if (phases.TileGraphicsUpdateAllowed)
+        if (phases.FullNativeObjectPass && phases.TileGraphicsUpdateAllowed)
             rooms.UpdateChangedTileGraphics(rooms.RuntimeState.ReadField("wScrollMode"));
         phases.AfterObjectTail(delta);
         // cutscene00 retires unused object graphics after updateAllObjects

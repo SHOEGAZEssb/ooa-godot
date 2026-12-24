@@ -5,8 +5,11 @@ namespace Oracles;
 internal sealed class EyePuzzleStatueRoomEntity(StatueEyeball eye, RoomEntityManager owner)
     : RoomEntityAdapter<StatueEyeball>(eye, eye.SetTransitionDrawOffset, NativeObjectPool.Interaction),
         IFixedRoomEntity, IScreenTransitionPreloadRoomEntity,
-        IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
+        IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, INativeObjectGraphicsInitialization
 {
+    bool INativeObjectGraphicsInitialization.GraphicsOnlyOnRoomArrival => false;
+    byte? INativeObjectGraphicsInitialization.PendingGraphicsHeader => Entity.PendingGraphicsHeader;
+
     private int _counter;
     private bool _spinning, _stopped;
     public bool UpdatesDuringDialogue => !Entity.Initialized;

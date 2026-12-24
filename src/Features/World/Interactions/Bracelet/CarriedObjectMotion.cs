@@ -85,7 +85,7 @@ internal struct CarriedObjectMotion
         Vector2 edge = new(
             (byte)(OracleObjectPosition.HighByte(GroundPosition.X) + offset.X),
             (byte)(OracleObjectPosition.HighByte(GroundPosition.Y) + offset.Y));
-        bool blocked = edge.Y < 0xb0 && room.IsSolid(edge) &&
+        bool blocked = room.NativeThrowTileCollision(edge) &&
             !(_tilePassage ??= new ItemTilePassage(room.AssetRoot)).CanPass(room, edge, Angle);
         if (blocked)
         {

@@ -20,7 +20,7 @@ public sealed partial class ValidationRoot
                 var traps=new EnemyHandlerRegistry(rooms.AssetRoot).Handlers
                     .Where(entry=>entry.Id==EnemyId.BladeTrap && entry.SupportsStandaloneConstruction)
                     .OrderBy(entry=>entry.SubId).Select(entry=>((int)entry.Id,(int)entry.SubId));
-                foreach(var (id,sub) in new (int,int)[]{(8,0),(0x31,0)}.Concat(traps))
+                foreach(var (id,sub) in new (int,int)[]{(8,0),(0x31,0),(EnemyId.WaterTektite,0),(EnemyId.GopongaFlower,0),(EnemyId.SpikedBeetle,0)}.Concat(traps))
                 foreach(bool scroll in new[]{false,true})
                 {
                     world.Clear();player.WarpTo(new(72,104));

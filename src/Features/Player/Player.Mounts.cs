@@ -218,11 +218,16 @@ public partial class Player
 		// setLinkMountingSpeed does not clear zl; dismount's copy changes zh
 		// to $f8 while retaining the mounted Link's existing fractional byte.
 		int retainedZLow = (dismount ? _companionRideZFixed : _topDownAirZFixed) & 0xff;
-		InterruptCarriedItems(discard: true);
-		CancelSwordAttack();
-		CancelShovelAction();
-		ClearShieldParent();
-		ClearTopDownAirState();
+		// companionTryToMount does not clear an in-flight child or its existing
+		// parent. Dismount returns through Link state zero, which clears parents.
+		if (dismount)
+		{
+			InterruptCarriedItems(discard: true);
+			CancelSwordAttack();
+			CancelShovelAction();
+			ClearShieldParent();
+		}
+		ClearTopDownAirState(resetAnimation: dismount);
 		_enemyKnockbackFrames = 0.0f;
 		_pendingSwordKnockbackFrames = 0;
 		_precisePosition = position;
@@ -232,11 +237,11 @@ public partial class Player
 		_topDownAirSpeedZ = parameters.CompanionJumpSpeedZ;
 		// companionDismount changes Link back to SPECIALOBJECT_LINK state 0.
 		// Its same-pass state-0 update is standing; @startedJump selects the
-		// jump animation on the following update. Mounting does not reset the
-		// Link object and therefore selects its jump pose immediately.
+		// jump animation on the following update. Mounting retains Link's
+		// underlying WALK cursor until linkUpdateInAir tests the live item locks.
 		_airborneLinkAnimationMode = dismount
 			? AirborneLinkAnimationMode.None
-			: AirborneLinkAnimationMode.Jump;
+			: AirborneLinkAnimationMode.Walk;
 		_topDownAirborne = true;
 		// setLinkMountingSpeed writes wLinkInAir=$81 for mounting and
 		// dismounting. Bit 7 bypasses ordinary screen-transition delay,

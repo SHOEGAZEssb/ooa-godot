@@ -20,14 +20,14 @@ internal sealed partial class GopongaFlowerCharacter : EnemyCharacter
             row.UnsignedDecimal(3), row.UnsignedDecimal(4));
         Record = record;
         _random = random;
-        InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record));
+        InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record), deferNativeInitialization: true);
         Visible = false;
     }
 
     internal void PrepareForScreenTransition()
     {
         if (State != 0) return;
-        _random.Next(); // enemyStandardUpdate seeds var3d before the flower's first dispatch.
+        ConsumeNativeStandardInit(_random); // enemyStandardUpdate precedes the flower state zero.
         State = 8;
         Counter = _timers.FirstWait;
         Visible = true;

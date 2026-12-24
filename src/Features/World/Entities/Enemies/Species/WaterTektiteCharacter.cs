@@ -28,7 +28,7 @@ internal sealed partial class WaterTektiteCharacter : EnemyCharacter
         _room = room;
         _random = random;
         _movement = new(this, room);
-        InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record));
+        InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record), deferNativeInitialization: true);
         ConfigureSwordKnockback(room, EnemyKnockbackMotion.Terrain);
         Visible = false;
     }
@@ -46,7 +46,7 @@ internal sealed partial class WaterTektiteCharacter : EnemyCharacter
         {
             case 0:
                 // bank0.enemyStandardUpdate seeds var3d before native state 0.
-                _random.Next();
+                ConsumeNativeStandardInit(_random);
                 Visible = true;
                 ZIndex = ObjectDrawPriority.BehindLinkZIndex;
                 ChooseAngle(scentTarget);

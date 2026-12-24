@@ -1145,7 +1145,7 @@ public sealed partial class RoomEntityManager : IDisposable
 	}
 
 	internal IEnumerator<byte> RunObjectPass(double delta, Player player, bool timeWarpArrival = false,
-		bool enemiesDisabled = false, bool loadArrivalGraphics = false)
+		bool enemiesDisabled = false, bool loadArrivalGraphics = false, bool interactionsOnly = false)
 	{
 		InitializedInteractionUpdatesAllowed = false;
 		InitializedPartUpdatesAllowed = false;
@@ -1164,7 +1164,8 @@ public sealed partial class RoomEntityManager : IDisposable
 		bool roomEntityFreezeActive = RoomEntityFreezeActive();
 		foreach (IRoomEntity entity in _activeEntities.ToArray())
 		{
-			if (textActive && !UpdatesDuringDialogue(entity) ||
+			if (interactionsOnly && entity.NativePool != NativeObjectPool.Interaction ||
+				textActive && !UpdatesDuringDialogue(entity) ||
 				roomEntityFreezeActive && !UpdatesDuringRoomEntityFreeze(entity))
 				continue;
 			if (entity is IVariableRoomEntity variableEntity)
@@ -1185,130 +1186,134 @@ public sealed partial class RoomEntityManager : IDisposable
 			var frame = new RoomEntityFrame(
 				player, _enemyFrameCounter, anyButtonJustPressed, null,
 				LinkObjectPose: _specialObjectPassVisited ? player.PreRiderCopyLinkPose : null);
-			foreach (IRoomEntity entity in _activeEntities.ToArray())
+			if (interactionsOnly) ProcessSpawns(frame, interactionsOnly: true);
+			else
 			{
-				if ((!textActive || UpdatesDuringDialogue(entity)) &&
-					entity is not MinecartRoomEntity { Riding: true } &&
-					entity is not RaftRoomEntity { LinkRiding: true } &&
-					!(player.ElectricShockActive && entity is IPlayerRideableRoomEntity) &&
-					(!roomEntityFreezeActive ||
-					 UpdatesDuringRoomEntityFreeze(entity)) &&
-					!timeWarpArrival && (!_specialObjectsUpdatedBeforePlayer.Contains(entity) ||
-						entity is RaftRoomEntity or IPlayerRideableRoomEntity { LinkRiding: true }) &&
-					entity is IPlayerForcedMovement forcedMovement)
+				foreach (IRoomEntity entity in _activeEntities.ToArray())
 				{
-					forcedMovement.UpdatePlayerForcedMovement(player);
+					if ((!textActive || UpdatesDuringDialogue(entity)) &&
+						entity is not MinecartRoomEntity { Riding: true } &&
+						entity is not RaftRoomEntity { LinkRiding: true } &&
+						!(player.ElectricShockActive && entity is IPlayerRideableRoomEntity) &&
+						(!roomEntityFreezeActive ||
+						 UpdatesDuringRoomEntityFreeze(entity)) &&
+						!timeWarpArrival && (!_specialObjectsUpdatedBeforePlayer.Contains(entity) ||
+							entity is RaftRoomEntity or IPlayerRideableRoomEntity { LinkRiding: true }) &&
+						entity is IPlayerForcedMovement forcedMovement)
+					{
+						forcedMovement.UpdatePlayerForcedMovement(player);
+					}
 				}
-			}
-			if (!textActive && !roomEntityFreezeActive)
-			{
-				ResolvePlayerProjectileCollisions(player);
-				ResolveBossBombCatches();
-				ResolveBombExplosionCollisions();
-			}
+				if (!textActive && !roomEntityFreezeActive)
+				{
+					ResolvePlayerProjectileCollisions(player);
+					ResolveBossBombCatches();
+					ResolveBombExplosionCollisions();
+				}
 
-			// updateInteractions/updateParts still run newly allocated state
-			// 0 objects while wTextIsActive is set. UpdateThisFrame spawns
-			// model that creation update and therefore remain unconditional.
-			ProcessSpawns(frame);
+				// updateInteractions/updateParts still run newly allocated state
+				// 0 objects while wTextIsActive is set. UpdateThisFrame spawns
+				// model that creation update and therefore remain unconditional.
+				ProcessSpawns(frame, interactionsOnly);
 
-			// legacy seed receivers still resolve before terrain movement.
-			// Native ISeedCollisionTarget owners use the post-object scan;
-			// itemUpdateDamageToApply consumes their pending item status on
-			// the following update, before seedItemState1's terrain check.
-			if (!textActive && !roomEntityFreezeActive)
-				ResolveSeedCollisions(preMovement: true);
-			ProcessSpawns(frame);
+				// legacy seed receivers still resolve before terrain movement.
+				// Native ISeedCollisionTarget owners use the post-object scan;
+				// itemUpdateDamageToApply consumes their pending item status on
+				// the following update, before seedItemState1's terrain check.
+				if (!textActive && !roomEntityFreezeActive)
+					ResolveSeedCollisions(preMovement: true);
+				ProcessSpawns(frame, interactionsOnly);
 
-			// updateItems clears wScentSeedActive, updates every item slot,
-			// and only then begins the enemy pass. Visit the live native slots
-			// so reuse does not substitute scene insertion order for $d7-$db.
-			// updateItems samples the palette thread separately from text
-			// and $90 object masks; state-zero items remain eligible.
-			bool itemPassFrozen = textActive || _runtimeState.ReadField("wScrollMode")==8 || (NativeObjectMask&0x90) != 0 ||
-				NativeObjectMask == 0 && roomEntityFreezeActive || DoorPaletteFadeActive;
-            player.AdvancePunchWeapon(itemPassFrozen);
-			// companionCreateWeaponItem owns $d6, before dynamic $d7-$db.
-			// These children use updateItems' $90/palette/text admission,
-			// independently of their companion and INTERACTION $02 gates.
-			foreach (var weapon in _activeEntities.Where(entity => entity is
-				RickyPunchAttackRoomEntity or MooshStompAttackRoomEntity or DimitriMouthRoomEntity).ToArray())
-				if (!_updatedEntitiesThisFrame.Contains(weapon) &&
-					(!itemPassFrozen || ItemSetupPending(weapon)))
+				// updateItems clears wScentSeedActive, updates every item slot,
+				// and only then begins the enemy pass. Visit the live native slots
+				// so reuse does not substitute scene insertion order for $d7-$db.
+				// updateItems samples the palette thread separately from text
+				// and $90 object masks; state-zero items remain eligible.
+				bool itemPassFrozen = textActive || _runtimeState.ReadField("wScrollMode")==8 || (NativeObjectMask&0x90) != 0 ||
+					NativeObjectMask == 0 && roomEntityFreezeActive || DoorPaletteFadeActive;
+	            player.AdvancePunchWeapon(itemPassFrozen);
+				// companionCreateWeaponItem owns $d6, before dynamic $d7-$db.
+				// These children use updateItems' $90/palette/text admission,
+				// independently of their companion and INTERACTION $02 gates.
+				foreach (var weapon in _activeEntities.Where(entity => entity is
+					RickyPunchAttackRoomEntity or MooshStompAttackRoomEntity or DimitriMouthRoomEntity).ToArray())
+					if (!_updatedEntitiesThisFrame.Contains(weapon) &&
+						(!itemPassFrozen || ItemSetupPending(weapon)))
+					{
+						((IFixedRoomEntity)weapon).UpdateFrame(frame, _pendingSpawns);
+						_updatedEntitiesThisFrame.Add(weapon);
+						ProcessSpawns(frame, interactionsOnly);
+					}
+				RodOfSeasons?.UpdateItem(itemPassFrozen);
+				SwitchHook?.UpdateItem(player, itemPassFrozen);
+				Somaria?.UpdateItem(player, itemPassFrozen);
+				Biggoron?.UpdateItem();
+				foreach (object owner in _dynamicItems.LiveOwners())
 				{
-					((IFixedRoomEntity)weapon).UpdateFrame(frame, _pendingSpawns);
-					_updatedEntitiesThisFrame.Add(weapon);
-					ProcessSpawns(frame);
+					if (owner is not IRoomEntity entity ||
+						_updatedEntitiesThisFrame.Contains(entity) ||
+						itemPassFrozen && !ItemSetupPending(entity) ||
+						entity is not IFixedRoomEntity fixedItem)
+					{
+						continue;
+					}
+					// itemLoadAttributesAndGraphics can yield on the live ITEM visit.
+					if (entity is INativeObjectGraphicsInitialization graphics &&
+						graphics.PendingGraphicsHeader is { } header && ObjectGraphics.RequireForRoomObject(entity, header))
+						yield return header;
+					fixedItem.UpdateFrame(frame, _pendingSpawns);
+					_updatedEntitiesThisFrame.Add(entity);
+					if (entity.PresentationNode is EmberSeedEffect { GaleMenuRequested: true })
+						GaleMenuRequested?.Invoke();
+					ProcessSpawns(frame, interactionsOnly);
 				}
-			RodOfSeasons?.UpdateItem(itemPassFrozen);
-			SwitchHook?.UpdateItem(player, itemPassFrozen);
-			Somaria?.UpdateItem(player, itemPassFrozen);
-			Biggoron?.UpdateItem();
-			foreach (object owner in _dynamicItems.LiveOwners())
-			{
-				if (owner is not IRoomEntity entity ||
-					_updatedEntitiesThisFrame.Contains(entity) ||
-					itemPassFrozen && !ItemSetupPending(entity) ||
-					entity is not IFixedRoomEntity fixedItem)
+				// existing seed flame adapters represent PARTs after conversion;
+				// they no longer own an ITEM slot. Do not advance a conversion a
+				// second time in the update that produced it.
+				foreach (var flame in _activeEntities.OfType<EmberSeedRoomEntity>().ToArray())
+					if (flame.IsFlamePart && !_updatedEntitiesThisFrame.Contains(flame) &&
+						!textActive && !roomEntityFreezeActive)
+					{
+						flame.UpdateFrame(frame, _pendingSpawns);
+						_updatedEntitiesThisFrame.Add(flame);
+						ProcessSpawns(frame, interactionsOnly);
+					}
+				// reserved Bracelet ITEM C ($dc) follows the dynamic item slots.
+				foreach (var child in _activeEntities.OfType<IBraceletChildRoomEntity>().ToArray())
+					child.UpdateBraceletChild(player, itemPassFrozen);
+				if (!itemPassFrozen)
 				{
-					continue;
+					// physical ITEM C follows all Link/item-parent writes and
+					// dynamic items, including an unchecked Shooter angle write.
+					Bracelet?.AdvanceProjectile();
 				}
-				// itemLoadAttributesAndGraphics can yield on the live ITEM visit.
-				if (entity is INativeObjectGraphicsInitialization graphics &&
-					graphics.PendingGraphicsHeader is { } header && ObjectGraphics.RequireForRoomObject(entity, header))
-					yield return header;
-				fixedItem.UpdateFrame(frame, _pendingSpawns);
-				_updatedEntitiesThisFrame.Add(entity);
-				if (entity.PresentationNode is EmberSeedEffect { GaleMenuRequested: true })
-					GaleMenuRequested?.Invoke();
-				ProcessSpawns(frame);
+				foreach (var dust in _activeEntities.OfType<PegasusDustRoomEntity>().ToArray())
+					// ITEM_DUST changes substate, never state. updateItems treats
+					// its zero state as uninitialized on every pass, so text and
+					// object/palette masks never suppress this reserved item.
+					if (!dust.Finished)
+						dust.UpdateFrame(frame, _pendingSpawns);
+				if (!textActive && !roomEntityFreezeActive)
+					ResolveSeedCollisions(preMovement: false);
+				ProcessSpawns(frame, interactionsOnly);
+				SwitchHook?.UpdateHelper(itemPassFrozen);
+				Vector2? scentTarget = ActiveScentSeedTarget();
+				frame = frame with
+				{
+					ScentSeedTarget = scentTarget,
+					// bank0.setEnemyTargetToLinkPosition always publishes Link to
+					// hEnemyTargetY/X; hFFB2/3 instead retain the ITEM scent target.
+					// Snapshot both before a later PART can move Link.
+					LinkTarget = player.EnemyContactPosition,
+					EnemyTarget = scentTarget ?? player.EnemyContactPosition,
+					SwitchHookState = SwitchHook?.ExchangeState ?? 0
+				};
 			}
-			// existing seed flame adapters represent PARTs after conversion;
-			// they no longer own an ITEM slot. Do not advance a conversion a
-			// second time in the update that produced it.
-			foreach (var flame in _activeEntities.OfType<EmberSeedRoomEntity>().ToArray())
-				if (flame.IsFlamePart && !_updatedEntitiesThisFrame.Contains(flame) &&
-					!textActive && !roomEntityFreezeActive)
-				{
-					flame.UpdateFrame(frame, _pendingSpawns);
-					_updatedEntitiesThisFrame.Add(flame);
-					ProcessSpawns(frame);
-				}
-			// reserved Bracelet ITEM C ($dc) follows the dynamic item slots.
-			foreach (var child in _activeEntities.OfType<IBraceletChildRoomEntity>().ToArray())
-				child.UpdateBraceletChild(player, itemPassFrozen);
-			if (!itemPassFrozen)
-			{
-				// physical ITEM C follows all Link/item-parent writes and
-				// dynamic items, including an unchecked Shooter angle write.
-				Bracelet?.AdvanceProjectile();
-			}
-			foreach (var dust in _activeEntities.OfType<PegasusDustRoomEntity>().ToArray())
-				// ITEM_DUST changes substate, never state. updateItems treats
-				// its zero state as uninitialized on every pass, so text and
-				// object/palette masks never suppress this reserved item.
-				if (!dust.Finished)
-					dust.UpdateFrame(frame, _pendingSpawns);
-			if (!textActive && !roomEntityFreezeActive)
-				ResolveSeedCollisions(preMovement: false);
-			ProcessSpawns(frame);
-			SwitchHook?.UpdateHelper(itemPassFrozen);
-			Vector2? scentTarget = ActiveScentSeedTarget();
-			frame = frame with
-			{
-				ScentSeedTarget = scentTarget,
-				// bank0.setEnemyTargetToLinkPosition always publishes Link to
-				// hEnemyTargetY/X; hFFB2/3 instead retain the ITEM scent target.
-				// Snapshot both before a later PART can move Link.
-				LinkTarget = player.EnemyContactPosition,
-				EnemyTarget = scentTarget ?? player.EnemyContactPosition,
-				SwitchHookState = SwitchHook?.ExchangeState ?? 0
-			};
 
 			// updateEnemies precedes updateParts, which precedes interactions.
 			// Native enemies visit live slots: a newly allocated later slot
 			// runs this update; an earlier slot waits for the next pass.
-			for (int phase = 0; phase < 3; phase++)
+			for (int phase = interactionsOnly ? 2 : 0; phase < 3; phase++)
 			{
 				// each native category samples wTextIsActive on entry. A
 				// message opened by an enemy freezes initialized parts and
@@ -1348,7 +1353,8 @@ public sealed partial class RoomEntityManager : IDisposable
 				{
 					if (phase == 0 && entity.PresentationNode is EnemyCharacter statusEnemy)
 						statusEnemy.SetStatusPaletteSuppressed(enemyPassDisabled || textActive || roomEntityFreezeActive);
-					if (enemyPassDisabled && !UpdatesDuringDialogue(entity))
+					if (interactionsOnly && entity.NativePool != NativeObjectPool.Interaction ||
+						enemyPassDisabled && !UpdatesDuringDialogue(entity))
 						continue;
 					if (_updatedEntitiesThisFrame.Contains(entity) ||
 						_specialObjectsUpdatedBeforePlayer.Contains(entity))
@@ -1414,12 +1420,12 @@ public sealed partial class RoomEntityManager : IDisposable
 						// this during that slot's dispatch, before later
 						// enemies, parts, and room-clear interactions run.
 						completed.OnFinished(_pendingSpawns);
-						ProcessSpawns(frame);
+						ProcessSpawns(frame, interactionsOnly);
 						ApplyEnemyOutcomes(entity);
 						_activeEntities.Remove(entity);
 						FreeEntity(entity);
 					}
-					ProcessSpawns(frame);
+					ProcessSpawns(frame, interactionsOnly);
 					if (phase == 0 && entity is IRoomEntityLifetime { Finished: true })
 						EnemySlots.Release(entity);
 				}
@@ -1433,14 +1439,17 @@ public sealed partial class RoomEntityManager : IDisposable
 					InteractionPhaseUpdate();
 				}
 			}
-			ProcessSpawns(frame);
+			ProcessSpawns(frame, interactionsOnly);
 			// bank0.updateAllObjects calls func_410d after interactions.
 			// Door respawn checks must observe Link before this rider copy.
-			foreach (MinecartRoomEntity cart in _activeEntities.OfType<MinecartRoomEntity>())
-				if (cart.Riding) cart.UpdatePlayerForcedMovement(player);
-			foreach (RaftRoomEntity raft in _activeEntities.OfType<RaftRoomEntity>())
-				if (raft.LinkRiding) raft.UpdatePlayerForcedMovement(player);
-			AdvanceNativeCameraScreenShake();
+			if (!interactionsOnly)
+			{
+				foreach (MinecartRoomEntity cart in _activeEntities.OfType<MinecartRoomEntity>())
+					if (cart.Riding) cart.UpdatePlayerForcedMovement(player);
+				foreach (RaftRoomEntity raft in _activeEntities.OfType<RaftRoomEntity>())
+					if (raft.LinkRiding) raft.UpdatePlayerForcedMovement(player);
+				AdvanceNativeCameraScreenShake();
+			}
 			_specialObjectsUpdatedBeforePlayer.Clear();
 			_specialObjectPassVisited = _nativeEntityWalkActive = false;
 			anyButtonJustPressed = false;
@@ -1449,7 +1458,7 @@ public sealed partial class RoomEntityManager : IDisposable
 		bool bombCollisionActive = _activeEntities.Any(entity => entity is IBombExplosionRoomEntity { CollisionEnabled: true });
 		foreach (IRoomEntity entity in _activeEntities.ToArray())
 		{
-			if (!timeWarpArrival && !textActive &&
+			if (!interactionsOnly && !timeWarpArrival && !textActive &&
 				!LegacyRoomEntityFreezeActive() &&
 				((EnemySlots.IndexOf(entity) >= 0) || (PartSlots.IndexOf(entity) >= 0) || _updatedEntitiesThisFrame.Contains(entity)) &&
 				!_linkCollisionsAndMenuDisabled &&
@@ -2885,7 +2894,7 @@ public sealed partial class RoomEntityManager : IDisposable
 		if (entity.PresentationNode?.GetParent() == _worldRoot) ApplyNativeDrawOrder(entity);
 	}
 
-	private void ProcessSpawns(RoomEntityFrame? frame = null)
+	private void ProcessSpawns(RoomEntityFrame? frame = null, bool interactionsOnly = false)
 	{
 		while (_pendingSpawns.Count > 0)
 		{
@@ -2896,7 +2905,7 @@ public sealed partial class RoomEntityManager : IDisposable
 				if (frame is null) throw new InvalidOperationException($"{birth.Entity.GetType().Name}: allocated PART birth requires an active object update.");
 				// native state-zero graphics load belongs to the physical PART walk,
 				// not the parent spawning it before that walk.
-				if (birth.Entity is INativeObjectGraphicsInitialization) continue;
+				if (interactionsOnly || birth.Entity is INativeObjectGraphicsInitialization) continue;
 				if (birth.Entity is IFixedRoomEntity fixedPart)
 					fixedPart.UpdateFrame(frame.Value, _pendingSpawns);
 				_updatedEntitiesThisFrame.Add(birth.Entity);
@@ -2977,7 +2986,8 @@ public sealed partial class RoomEntityManager : IDisposable
 			IRoomEntity? entity = TryCreateQueuedEntity(spawn);
 			if (entity is null) continue;
 			// let graphics-owning PART births reach their physical dispatch slot.
-			if (spawn.UpdateThisFrame && entity is not ItemDropRoomEntity && EntityPhase(entity) != 0 &&
+			if (spawn.UpdateThisFrame && (!interactionsOnly || entity.NativePool == NativeObjectPool.Interaction) &&
+				entity is not ItemDropRoomEntity && EntityPhase(entity) != 0 &&
 				!(entity.NativePool == NativeObjectPool.Part && entity is INativeObjectGraphicsInitialization) &&
 				frame.HasValue && entity is IFixedRoomEntity fixedEntity)
 			{

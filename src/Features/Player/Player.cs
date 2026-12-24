@@ -1721,7 +1721,16 @@ public partial class Player : Node2D
 		}
 		if (_companionJumpControlled)
 		{
-			if (!_world.DialogueOpen && !_world.IsTransitioning) SetNativePushAnimationOverride(0);
+			if (_world.DialogueOpen || _world.IsTransitioning) return;
+			SetNativePushAnimationOverride(0);
+			if (!_companionJumpAnimationDeferred)
+			{
+				// checkUseItems still dispatches existing parents in bit7 air;
+				// only new allocation is blocked. The mount arc has its own motion.
+				_itemAllocationBlockedThisUpdate = true;
+				_lastMovementInput = Input.GetVector("move_left", "move_right", "move_up", "move_down");
+				ProcessItemInput(ref _lastMovementInput, checkTileWarps: false);
+			}
 			if (!AdvanceCompanionJumpUpdate())
 				return;
 		}

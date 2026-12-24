@@ -12,7 +12,16 @@ internal static class ParentItemAnimationState
         // Sword's parentItemLoadAnimationAndIncState locks turning; state6
         // enables movement without releasing this native parent-slot bit.
         if (id == ItemId.Sword)
-            memory.SetField("wLinkTurningDisabled", (byte)(memory.ReadField("wLinkTurningDisabled") | (1 << (slot - 2))));
+            SetTurningLocked(memory, slot, id, true);
+    }
+
+    // itemDisableLinkTurning/itemEnableLinkTurning update only the caller's slot bit.
+    internal static void SetTurningLocked(OracleRuntimeState memory, int slot, int id, bool locked)
+    {
+        if (memory.ReadWramByte(Address(slot) | 1) != id) return;
+        int bit = 1 << (slot - 2);
+        byte value = memory.ReadField("wLinkTurningDisabled");
+        memory.SetField("wLinkTurningDisabled", (byte)(locked ? value | bit : value & ~bit));
     }
 
     internal static void Clear(OracleRuntimeState memory, int slot, int id)

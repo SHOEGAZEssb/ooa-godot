@@ -92,6 +92,7 @@ public sealed class BombController
         _counter = 0;
         _state = BombParentState.Lifting;
         ParentItemAnimationState.Begin(_rooms.RuntimeState, 2, TreasureId.Bombs, 0x0f);
+        ParentItemAnimationState.SetTurningLocked(_rooms.RuntimeState, 2, TreasureId.Bombs, true);
         player.SetBraceletActionPose(BraceletActionPose.PullStrain);
         player.SetBraceletLiftCollisionsDisabled(true);
         _bomb.SetHeldOffset(player, GetLiftOffset(player, 0));
@@ -206,6 +207,7 @@ public sealed class BombController
         }
 
         player.SetBraceletLiftCollisionsDisabled(false);
+        ParentItemAnimationState.SetTurningLocked(_rooms.RuntimeState, 2, TreasureId.Bombs, false);
         player.BeginCarriedObjectPose();
         _counter = 0;
         _state = BombParentState.Holding;
@@ -240,6 +242,7 @@ public sealed class BombController
         player.SetBraceletActionPose(BraceletActionPose.Throw);
         _playSound(_record.ThrowSound);
         _counter = 0;
+        ParentItemAnimationState.SetTurningLocked(_rooms.RuntimeState, 2, TreasureId.Bombs, true);
         _state = BombParentState.Throwing;
     }
 

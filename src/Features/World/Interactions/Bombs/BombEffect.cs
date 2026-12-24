@@ -412,8 +412,7 @@ public partial class BombEffect : TransitionOffsetNode2D, ITerrainShadowSource
         {
             Vector2 edge = _precisePosition +
                 _record.EdgeOffset(_throwDirection);
-            if (WithinRoomBoundary(edge) &&
-                _room.IsSolid(edge) &&
+            if (_room.NativeThrowTileCollision(edge, MovementMemory) &&
                 !_record.CanPassSolidTile(_room, edge))
             {
                 _throwDirection = Vector2I.Zero;

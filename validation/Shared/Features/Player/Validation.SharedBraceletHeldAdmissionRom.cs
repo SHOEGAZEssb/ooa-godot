@@ -146,7 +146,38 @@ public sealed partial class ValidationRoot
                     wallNative.Call(6, 0x54df);
                     CompareChild();
                     StepChild(0, held: true, pressed: true);
-                    for (int visit = 0; visit < 60; visit++) StepChild();
+                    if (primary)
+                    {
+                        // A released Bracelet projectile no longer owns grab state,
+                        // but its parent still owns turning. Native mount air keeps both.
+                        FailIf(bracelet.State != BraceletState.Throwing || wallNative[0xd204] != 4,
+                            $"{game}: throw parent did not reach native state4 before mounting.");
+                        // StepChild above executes isolated parent/child visits.
+                        // Stage the same actual WALK cursor before comparing
+                        // the full Link update, which now begins the mount.
+                        LinkNativeAnimationDatabase.For(rooms.AssetRoot).Set(memory, 0x10);
+                        wallNative.InitializeWalkingAnimation();
+                        FailIf(memory.ReadWramByte(0xd020) != wallNative[0xd020],
+                            $"{game}: native WALK fixture must start with the same counter.");
+                        player.BeginCompanionMount(player.PrecisePosition);
+                        wallNative.BeginCompanionMountAir();
+                        var parents = new ParentItemSlotState[4];
+                        for (int visit = 0; visit < 60; visit++)
+                        {
+                            fixture.Step(1, Vector2.Zero, batched: batched);
+                            wallNative.UpdateLinkItems(session.Entities.FrameCounter, 0);
+                            CompareChild();
+                            if (visit < 8)
+                            {
+                                player.CollectLiveParentSlots(parents);
+                                FailIf(memory.ReadWramByte(0xd030) != wallNative[0xd030] ||
+                                    memory.ReadWramByte(0xd020) != wallNative[0xd020] ||
+                                    (parents[0].Enabled != 0) != (wallNative[0xd200] != 0),
+                                    $"{game}: companion mount retained parent/native animation mismatch at visit {visit}: mode {memory.ReadWramByte(0xd030)}/{wallNative[0xd030]}, timer {memory.ReadWramByte(0xd020)}/{wallNative[0xd020]}, parent {parents[0].Enabled}/{wallNative[0xd200]}, turning {memory.ReadField("wLinkTurningDisabled")}/{wallNative[memory.FieldAddress("wLinkTurningDisabled")]}.");
+                            }
+                        }
+                    }
+                    else for (int visit = 0; visit < 60; visit++) StepChild();
                     FailIf(!seenThrown || wallNative.ChildActive || bracelet.LiftedObject is not null,
                         $"{game}: original thrown Bracelet child must retire on impact.");
                 }

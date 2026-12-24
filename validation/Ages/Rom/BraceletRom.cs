@@ -376,6 +376,9 @@ internal sealed class BraceletRom
         CallScriptInputCommand(_game == OracleGame.Ages ? 0x453f : 0x452e);
         return (_rom[0xc201] & 0x10) != 0;
     }
+    internal void BeginCompanionMountAir() => _rom.Call(_game == OracleGame.Ages ? 0x45d0 : 0x4583,
+        bank: 5, accumulator: 0xff);
+
     internal void UpdateLinkItems(int frameCounter, int keys, bool interactions = false, bool parts = false, Action? beforeInteractions = null,bool statusBar=false)
     {
         // original dispatcher, including physical key edges, native Link gates,

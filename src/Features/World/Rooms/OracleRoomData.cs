@@ -515,6 +515,24 @@ public sealed class OracleRoomData
         return memory?.ReadWramByte(0xce00 + position) ?? 0xff;
     }
 
+    // objectCheckWithinRoomBoundary uses unsigned high bytes and gives a
+    // large room one extra row (calculateRoomEdge).
+    internal bool WithinNativeObjectBoundary(Vector2 point) =>
+        OracleObjectPosition.HighByte(point.X) < Width &&
+        OracleObjectPosition.HighByte(point.Y) < Height + (HeightInTiles == LargeRoomHeightInTiles ? 16 : 0);
+
+    // Normal-weight itemUpdateThrowingLaterally uses the collision page, not
+    // the visible room rectangle. $ff padding is special collision $1f:
+    // _complexCollision masks off the high nibble, so this is not a wall.
+    internal bool NativeThrowTileCollision(Vector2 probe, OracleRuntimeState? memory = null)
+    {
+        int x = OracleObjectPosition.HighByte(probe.X), y = OracleObjectPosition.HighByte(probe.Y);
+        if (y >= LargeRoomHeightInTiles * MetatileSize) return false;
+        byte collision = ReadNativeCollisionByte((byte)((y & 0xf0) | (x >> 4)), memory);
+        if (collision >= 0x10) collision = (byte)(0x10 | (collision & 0x0f));
+        return IsSolidCollisionByte(new Vector2(x, y), collision, holesAreWalls: false);
+    }
+
     public bool IsSolid(Vector2 localPoint) =>
         IsSolid(localPoint, SpecialCollisionMasks);
 

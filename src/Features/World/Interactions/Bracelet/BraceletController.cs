@@ -125,12 +125,14 @@ public sealed class BraceletController
                 player.SetBraceletLiftCollisionsDisabled(false);
                 _state = BraceletState.PullingInteraction;
                 ParentItemAnimationState.Begin(_rooms.RuntimeState, 2, TreasureId.Bracelet, 0x0f);
+                ParentItemAnimationState.SetTurningLocked(_rooms.RuntimeState, 2, TreasureId.Bracelet, true);
                 _playSound(_record.PickupSound);
                 return true;
             }
             if (wasCarrying && !player.IsCarryingObject)
             {
                 _counter = 0;
+                ParentItemAnimationState.SetTurningLocked(_rooms.RuntimeState, 2, TreasureId.Bracelet, true);
                 _state = BraceletState.Throwing;
             }
             if (!wasCarrying && player.IsCarryingObject)
@@ -184,6 +186,7 @@ public sealed class BraceletController
                         BraceletActionPose.Throw);
                     _playSound(_record.ThrowSound);
                     _counter = 0;
+                    ParentItemAnimationState.SetTurningLocked(_rooms.RuntimeState, 2, TreasureId.Bracelet, true);
                     _state = BraceletState.Throwing;
                     return true;
                 }
@@ -434,6 +437,7 @@ public sealed class BraceletController
         _counter = 0;
         _state = BraceletState.Lifting;
         ParentItemAnimationState.Begin(_rooms.RuntimeState, 2, TreasureId.Bracelet, 0x0f);
+        ParentItemAnimationState.SetTurningLocked(_rooms.RuntimeState, 2, TreasureId.Bracelet, true);
         player.SetBraceletLiftCollisionsDisabled(true);
         _playSound(_record.PickupSound);
         _roomView.QueueRedraw();
@@ -471,6 +475,7 @@ public sealed class BraceletController
         }
 
         player.SetBraceletLiftCollisionsDisabled(false);
+        ParentItemAnimationState.SetTurningLocked(_rooms.RuntimeState, 2, TreasureId.Bracelet, false);
         player.BeginCarriedObjectPose();
         _state = BraceletState.Holding;
         _counter = 0;
@@ -488,6 +493,7 @@ public sealed class BraceletController
     private void BeginEntityLift(Player player, bool primaryButton)
     {
         ParentItemAnimationState.Begin(_rooms.RuntimeState, 2, TreasureId.Bracelet, 0x0f);
+        ParentItemAnimationState.SetTurningLocked(_rooms.RuntimeState, 2, TreasureId.Bracelet, true);
         ParentItemButtons.Set(_rooms.RuntimeState, 2, primaryButton ? 1 : 2);
         player.SetBraceletActionPose(BraceletActionPose.PullStrain);
         player.SetBraceletEntityLiftFrame(0);
@@ -520,6 +526,7 @@ public sealed class BraceletController
 
         player.SetBraceletEntityLiftFrame(null);
         player.SetBraceletLiftCollisionsDisabled(false);
+        ParentItemAnimationState.SetTurningLocked(_rooms.RuntimeState, 2, TreasureId.Bracelet, false);
         player.BeginCarriedObjectPose();
         _counter = 0;
         _state = BraceletState.HoldingEntity;
@@ -557,6 +564,7 @@ public sealed class BraceletController
         player.SetBraceletActionPose(BraceletActionPose.Throw);
         _playSound(_record.ThrowSound);
         _counter = 0;
+        ParentItemAnimationState.SetTurningLocked(_rooms.RuntimeState, 2, TreasureId.Bracelet, true);
         _state = BraceletState.Throwing;
     }
 
@@ -589,8 +597,7 @@ public sealed class BraceletController
 
         OracleRoomData room = _rooms.CurrentRoom;
         Vector2 ground = _object.GroundPosition;
-        if (ground.X < 0 || ground.X >= room.Width ||
-            ground.Y < 0 || ground.Y >= room.Height)
+        if (!room.WithinNativeObjectBoundary(ground))
         {
             DeleteObject();
             FinishProjectileState();
@@ -601,9 +608,8 @@ public sealed class BraceletController
         Vector2 front = OracleObjectMath.ToPixelPosition(ground) + CarriedObjectMotion.ThrowCollisionOffset(
             _object.ThrowDirection);
         if (_object.ThrowDirection != Vector2I.Zero &&
-            (front.X < 0 || front.X >= room.Width ||
-             front.Y < 0 || front.Y >= room.Height ||
-             room.IsSolid(front) && !_object.CanPassSolidTile(room, front)))
+            room.NativeThrowTileCollision(front, _rooms.RuntimeState) &&
+            !_object.CanPassSolidTile(room, front))
         {
             if (_targetTile == _record.BouncingTile)
                 _object.StopLateral();

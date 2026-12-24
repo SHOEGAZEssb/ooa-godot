@@ -65,11 +65,12 @@ internal partial class SpikedBeetleCharacter : EnemyCharacter, ITerrainShadowSou
         Record = record;
         InitializeEnemy(
             position,
-            EnemyCharacterConfiguration.FromImported(record));
+            EnemyCharacterConfiguration.FromImported(record), deferNativeInitialization: true);
         _random = random;
         _movement = new EnemyTerrainMovement(this, room);
         _soundRequested = soundRequested;
         _state = SpikedBeetleState.Uninitialized;
+        Visible = false;
         _counter1 = 0;
         _counter2 = 0;
         _angle = ObjectAngle.Up;
@@ -90,7 +91,8 @@ internal partial class SpikedBeetleCharacter : EnemyCharacter, ITerrainShadowSou
     internal void InitializeState()
     {
         if (!InitializationPending) return;
-        _random.Next(); // enemyStandardUpdate seeds var3d before enemyCode14.
+        ConsumeNativeStandardInit(_random);
+        Visible = true;
         SetRandomAngleAndCounter();
         _speed = Behavior.WanderSpeedRaw;
         _state = SpikedBeetleState.Wandering;

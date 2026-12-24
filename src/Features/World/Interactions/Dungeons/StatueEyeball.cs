@@ -11,6 +11,10 @@ internal sealed partial class StatueEyeball : TransitionOffsetNode2D
     internal int Direction => _direction;
     internal int AnimationIndex => _animation.AnimationIndex;
     internal bool Initialized => _initialized;
+    // Both the ordinary pupil and eye-puzzle pupil use interactionInitGraphics
+    // with the same imported $e2 header, also used by ENEMY_SPIKED_BEETLE.
+    internal byte? PendingGraphicsHeader => !_initialized
+        ? InteractionGraphicsHeaders.For(AssetRoot).Get(InteractionId.StatueEyeball, 0) : null;
     internal ulong PixelHash => _animation is not null && _animation.HasFrames
         ? OracleGraphicsCache.PixelHash(_animation.CurrentTexture.GetImage())
         : 0;
