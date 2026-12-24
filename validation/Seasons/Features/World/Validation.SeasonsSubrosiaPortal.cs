@@ -205,7 +205,7 @@ public sealed partial class ValidationRoot
                 app.Step(8, Vector2.Zero, batched: batched);
                 CheckPortal(swampTile);
                 await CaptureSeasonsOpeningScreen("spool-swamp-portal", root.GetViewport());
-                WalkThroughPortal(root, batched, Vector2.Left, 1, 0x07, subrosia, PackedPosition(subrosiaTile));
+                WalkThroughPortal(root, batched, Vector2.Left, 1, 0x07, subrosia, PackedPosition(subrosiaTile), verifyObjectOnlyPass: true);
                 app.Step(8, Vector2.Zero, batched: batched);
                 CheckPortal(subrosiaTile);
                 FailIf(s.Transitions.IsTransitioning || s.Memory.ReadField("wEnteredWarpPosition") != subrosiaTile,
@@ -224,7 +224,7 @@ public sealed partial class ValidationRoot
     }
 
     private static void WalkThroughPortal(FrontendValidationRoot root, bool batched, Vector2 direction,
-        int group, byte destinationIndex, int room, Vector2 position)
+        int group, byte destinationIndex, int room, Vector2 position, bool verifyObjectOnlyPass = false)
     {
         var s = root._seasonsGameplay!;
         var app = new ApplicationValidationFixture(root);
@@ -234,21 +234,44 @@ public sealed partial class ValidationRoot
         FailIf(!s.Transitions.IsTransitioning,
             $"Failed to enter portal in ${s.Rooms.ActiveGroup:x1}:${s.RoomId:x2}, Link={s.Link.Position}.");
         int ticks = 0, substates = 0;
-        var native = new BraceletRom(s.Room, s.Link.PrecisePosition, CarriedObjectMotion.DirectionIndex(s.Link.FacingVector),
-            s.Inventory.ActiveRing, game: OracleGame.Seasons);
-        native.LoadSave(s.Save);
-        native.InitializeWalkingAnimation();
-        native.SetNativeByte(0xc2ef,0);
-        native.SetNativeByte(0xcc03,s.Memory.ReadField("wCutsceneState"));
-        native.SetNativeByte(0xcc49,(byte)s.Rooms.ActiveGroup); native.SetNativeByte(0xcc4c,(byte)s.RoomId);
-        native.SetNativeByte(0xcc55,0xff); native.SetNativeByte(0xcc62,(byte)s.Sound.NativeRoomMusic);
-        native.SetNativeByte(s.Memory.FieldAddress("wWarpDestGroup"), (byte)group);
-        native.SetNativeByte(s.Memory.FieldAddress("wWarpDestRoom"), destinationIndex);
-        native.SetNativeByte(0xcc65,8); native.SetNativeByte(0xd004,0x0a);
-        native.SetNativeByte(s.Memory.FieldAddress("wRoomStateModifier"),s.Memory.ReadField("wRoomStateModifier"));
-        for(int address=0xcbb3;address<=0xcbbf;address++) native.SetNativeByte(address,s.Memory.ReadWramByte(address));
-        for(int address=0xc300;address<0xc400;address++) native.SetNativeByte(address,s.Memory.ReadWramByte(address));
-        var seed = s.Random.CaptureState(); native.SetNativeByte(0xff94,seed.Rng1); native.SetNativeByte(0xff95,seed.Rng2);
+        BraceletRom CreateNative()
+        {
+            var native = new BraceletRom(s.Room, s.Link.PrecisePosition, CarriedObjectMotion.DirectionIndex(s.Link.FacingVector),
+                s.Inventory.ActiveRing, game: OracleGame.Seasons);
+            native.LoadSave(s.Save);
+            native.InitializeWalkingAnimation();
+            native.SetNativeByte(0xc2ef,0);
+            native.SetNativeByte(0xcc03,s.Memory.ReadField("wCutsceneState"));
+            native.SetNativeByte(0xcc49,(byte)s.Rooms.ActiveGroup); native.SetNativeByte(0xcc4c,(byte)s.RoomId);
+            native.SetNativeByte(0xcc55,0xff); native.SetNativeByte(0xcc62,(byte)s.Sound.NativeRoomMusic);
+            native.SetNativeByte(s.Memory.FieldAddress("wWarpDestGroup"), (byte)group);
+            native.SetNativeByte(s.Memory.FieldAddress("wWarpDestRoom"), destinationIndex);
+            native.SetNativeByte(0xcc65,8); native.SetNativeByte(0xd004,0x0a);
+            native.SetNativeByte(s.Memory.FieldAddress("wRoomStateModifier"),s.Memory.ReadField("wRoomStateModifier"));
+            for(int address=0xcbb3;address<=0xcbbf;address++) native.SetNativeByte(address,s.Memory.ReadWramByte(address));
+            for(int address=0xc300;address<0xc400;address++) native.SetNativeByte(address,s.Memory.ReadWramByte(address));
+            var seed = s.Random.CaptureState(); native.SetNativeByte(0xff94,seed.Rng1); native.SetNativeByte(0xff95,seed.Rng2);
+            return native;
+        }
+        var native = CreateNative();
+        var fullNative = verifyObjectOnlyPass ? CreateNative() : null;
+        if (verifyObjectOnlyPass)
+        {
+            // Stage a released reserved ITEM $16 before the native portal
+            // freezes it. The source loader must retire it, not move it to
+            // the destination or leave a stale presentation owner.
+            var bracelet = s.Entities.Bracelet!;
+            FailIf(bracelet.LiftedObject is not null, "Portal item fixture requires a free reserved page.");
+            var released = new BraceletLiftedObject();
+            released.Initialize(s.Room.BuildMimickedMetatileTexture(s.Link.Position));
+            released.BindMovementMemory(s.Memory);
+            s.Link.AddChild(released);
+            released.Release(root._scene.WorldRoot, s.Link.PrecisePosition, -0x1000, 0,
+                Vector2I.Left, ObjectSpeed.Speed0);
+            F1Set(bracelet, "_object", released);
+            F1Set(bracelet, "_state", BraceletState.Projectile);
+            fullNative![0xdc00] = 1; fullNative[0xdc01] = ItemId.Bracelet; fullNative[0xdc04] = 3;
+        }
         native.ClearSounds(); s.Sound.AttachPlayRequestAudit(); s.Sound.ClearPlayRequestAudit();
         bool finished = false, bannerArrivalObserved = false;
         RoomInfoRom? bannerReference = null;
@@ -261,6 +284,19 @@ public sealed partial class ValidationRoot
                 (native.ReadNativeByte(0xcc03)==1 && native.ReadNativeByte(0xcbb3)==1 ||
                  native.ReadNativeByte(0xcc03)==2 && native.ReadNativeByte(0xcbb3)==0);
             native.AdvanceSubrosiaBeforeLink(s.FrameCounter); native.AdvanceSubrosiaLink();
+            if (fullNative is not null && fullNative.AdvanceSubrosiaObjectOnlyFrame(s.FrameCounter) &&
+                fullNative.ReadNativeByte(0xcc49) == group && fullNative.ReadNativeByte(0xcc4c) == room)
+            {
+                var rng = s.Random.CaptureState();
+                FailIf(rng.Rng1 != fullNative[0xff94] || rng.Rng2 != fullNative[0xff95],
+                    $"Subrosia tick{ticks}: special-object/interaction pass RNG differs ({rng.Rng1:x2}/{rng.Rng2:x2}, ROM {fullNative[0xff94]:x2}/{fullNative[0xff95]:x2}).");
+                FailIf(!s.Transitions.SubrosiaSpecialObjectPass || fullNative[0xdc00] != 0 ||
+                    s.Entities.Bracelet!.LiftedObject is not null,
+                    $"Subrosia tick{ticks}: full portal reload must retire the reserved projectile.");
+                foreach (int offset in new[] { 4, 5, 6 })
+                    FailIf(s.Memory.ReadWramByte(0xd000 + offset) != fullNative.ReadNativeByte(0xd000 + offset),
+                        $"Subrosia tick{ticks}: full native object pass Link state/counter differs.");
+            }
             if (group == 0 && native.ReadNativeByte(0xcc49) == group && native.ReadNativeByte(0xcc4c) == room)
             {
                 if (!bannerArrivalObserved)

@@ -81,7 +81,7 @@ internal partial class SeasonsGameplaySession : GameplaySceneGraph, IGameplayObj
             (group,room)=>Entities.EntityAdapters<SeasonsKeyholeRoomEntity>().Single(actor=>actor.CanTrigger).Input);
         Collision = new(Rooms,Entities,engine.Blocks,HasNeighbor,normalizeCornerWalls:false);
         Transitions = new(Rooms,World,this,Entities,Checkpoints,Sound);
-        Entities.CameraUpdatesDisabledSource = () => Transitions.ScrollActive;
+        Entities.CameraUpdatesDisabledSource = () => Transitions.ScrollActive || Transitions.SubrosiaSpecialObjectPass;
         _essenceEvent=new(Rooms,Link,Inventory,Sound,Transitions,Dialogue,essence=>ShowText(essence.TextId,essence.Message));
         Entities.DungeonEssenceTriggered+=_essenceEvent.Begin;
         Entities.RoomInitializing+=(_,_)=>_essenceEvent.Cancel();

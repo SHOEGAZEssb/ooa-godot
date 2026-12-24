@@ -7,6 +7,8 @@ public partial class Player
 		CancelNativeItemUsage();
 	}
 
+	internal void DiscardCarriedItemsForRoomLoad() => InterruptCarriedItems(discard: true);
+
 	internal void DisableInstruments(int frames) => _inventory.RuntimeState.SetField("wInstrumentsDisabledCounter", checked((byte)frames));
 
 	private void InterruptCarriedItems(bool discard, bool preserveSeedShooter = false, bool preserveBoomerang = false)

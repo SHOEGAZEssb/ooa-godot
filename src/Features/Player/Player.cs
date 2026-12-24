@@ -995,7 +995,7 @@ public partial class Player : Node2D
 			_world.UpdateElectricShockPresentation(0);
 			Material = null;
 		}
-		InterruptCarriedItems(discard: true);
+		DiscardCarriedItemsForRoomLoad();
 		if (!preserveSword)
 			CancelSwordAttack();
 		CancelShovelAction();

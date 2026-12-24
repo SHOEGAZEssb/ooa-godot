@@ -202,6 +202,20 @@ internal sealed class BraceletRom
         // its room-load update decompresses the complete native graphics set.
         if (ReadNativeByte(0xc2ef) == 0x15) _rom.Call(0x4b94,bank:1,stackAddress:0xc2dc,instructionLimit:1000000); // cutscene15@update
     }
+    internal bool AdvanceSubrosiaObjectOnlyFrame(int frameCounter)
+    {
+        if (_game != OracleGame.Seasons) throw new InvalidOperationException("Subrosia requires the Seasons ROM.");
+        this[0xcc00] = (byte)frameCounter;
+        AdvancePaletteThread();
+        if (ReadNativeByte(0xcc04) == 0x15)
+        { SetNativeByte(0xcc04,0); SetNativeByte(0xcc03,0); SetNativeByte(0xc2ef,0x15); }
+        if (ReadNativeByte(0xc2ef) != 0x15) { AdvanceSubrosiaLink(); return false; }
+        // Run the real cutscene15 entry, including updateStatusBar and
+        // updateSpecialObjectsAndInteractions; do not call updateCamera.
+        _rom.Call(0x4b8b, bank: 1, stackAddress: 0xc2dc, instructionLimit: 1000000);
+        return true;
+    }
+
     internal void AdvanceSubrosiaLink()
     {
         // updateSpecialObjects restores the active category after the loader's interaction pass.

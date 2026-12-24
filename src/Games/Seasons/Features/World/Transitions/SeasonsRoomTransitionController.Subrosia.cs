@@ -4,6 +4,7 @@ internal sealed partial class SeasonsRoomTransitionController
 {
     private bool _subrosiaWarp;
     internal bool SubrosiaWarpActive => _subrosiaWarp;
+    internal bool SubrosiaSpecialObjectPass { get; private set; }
     // include/wram.s: wCutsceneIndex is the main thread's state byte.
     private const int CutsceneIndexAddress = 0xc2ef;
     private protected override bool ExtendedSequenceActive => _subrosiaWarp;
@@ -30,6 +31,7 @@ internal sealed partial class SeasonsRoomTransitionController
     // bank1.cutscene15 updates its state before the special-object pass.
     internal void AdvanceSubrosiaBeforeObjects()
     {
+        SubrosiaSpecialObjectPass = false;
         if (!_subrosiaWarp) return;
         var memory = _entities.RuntimeState;
         AdvanceNativeWhiteFade();
@@ -39,6 +41,9 @@ internal sealed partial class SeasonsRoomTransitionController
             memory.SetWramByte(CutsceneIndexAddress, 0x15);
         }
         if (memory.ReadWramByte(CutsceneIndexAddress) != 0x15) return;
+        // cutscene15 returns through updateSpecialObjectsAndInteractions,
+        // which does not update the ordinary camera/screen-shake RNG.
+        SubrosiaSpecialObjectPass = true;
         int state = memory.ReadField("wCutsceneState"), substate = memory.ReadField("wGenericCutscene.cbb3");
         if (state == 0)
         {
@@ -52,6 +57,9 @@ internal sealed partial class SeasonsRoomTransitionController
         }
         else if (state == 1 && substate == 2)
         {
+            // clearMemoryBc clears every physical object page except D0,
+            // including the reserved Bracelet projectile outside the entity pool.
+            _player.DiscardCarriedItemsForRoomLoad();
             LoadWarpDestination();
             // cutscene15@substate2 calls func_5c6b (initializeRoom and
             // checkDisplayEraOrSeasonInfo), then updateInteractions before
