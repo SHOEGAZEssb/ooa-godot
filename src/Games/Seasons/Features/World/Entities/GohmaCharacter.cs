@@ -378,19 +378,9 @@ internal sealed partial class GohmaCharacter : EnemyCharacter
 }
 
 internal sealed class GohmaRoomEntity(GohmaCharacter actor, EnemyCombatSourceDescriptor source, RoomEntityManager world)
-    : DungeonBossRoomEntity<GohmaCharacter>(actor, source, world, () => actor.ZHigh, actor.SubId == GohmaCharacter.Eye),
-        ILinkSwordStateAwareRoomEntity
+    : DungeonBossRoomEntity<GohmaCharacter>(actor, source, world, () => actor.ZHigh, actor.SubId == GohmaCharacter.Eye)
 {
-    private int _swordCollision = ItemCollisionType.L1Sword;
     public override int DimitriCollisionMode => Entity.Mode;
-    public void SetLinkSwordState(SwordActionState state, int level, int? itemCollisionType = null) =>
-        _swordCollision = itemCollisionType ?? SwordCollision.Type(state, level);
-
-    // the open eye accepts projectiles, but its sword column is effect $00 in both phases.
-    public override bool ApplySwordHit(Rect2 bounds, Vector2 origin, int damage, EnemyKnockbackStrength strength,
-        ICollection<RoomEntitySpawn> spawns) =>
-        ApplyMeleeItemCollision(_swordCollision, bounds, bounds.GetCenter(), damage, spawns);
-
     public override void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns) => Entity.UpdateFrame(frame, spawns);
     public override void HandleLinkContact(Player player)
     {

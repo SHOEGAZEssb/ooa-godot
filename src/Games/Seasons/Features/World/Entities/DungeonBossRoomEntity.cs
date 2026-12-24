@@ -11,9 +11,17 @@ internal abstract class DungeonBossRoomEntity<T>(T actor, EnemyCombatSourceDescr
                 ? RoomEnemyOutcome.BossTeardown(source.KillableEnemyIndex) : RoomEnemyOutcome.SilentDeletion(false),
             acceptedHitSound: SoundId.SndBossDamage), collisionZ: height), ISeedCollisionTarget, IFixedRoomEntity,
         IScreenTransitionPreloadRoomEntity, IPostObjectMeleeCollisionRoomEntity, IPostObjectItemCollisionRoomEntity,
-        IPostObjectLinkContactRoomEntity where T : EnemyCharacter
+        IPostObjectLinkContactRoomEntity, ILinkSwordStateAwareRoomEntity where T : EnemyCharacter
 {
+    private int _swordCollision = ItemCollisionType.L1Sword;
     public bool MeleeReportsContact { get; private set; }
+    public void SetLinkSwordState(SwordActionState state, int level, int? itemCollisionType = null) =>
+        _swordCollision = itemCollisionType ?? SwordCollision.Type(state, level);
+
+    public override bool ApplySwordHit(Rect2 bounds, Vector2 origin, int damage, EnemyKnockbackStrength strength,
+        ICollection<RoomEntitySpawn> spawns) =>
+        // collisionEffects.s uses Link's coordinates for the reserved weapon item.
+        ApplyMeleeItemCollision(_swordCollision, bounds, origin, damage, spawns);
     public bool ApplyItemCollision(RoomEntityItemCollision collision, Rect2 bounds, Vector2 origin, int damage,
         ICollection<RoomEntitySpawn> spawns) => ApplyMeleeItemCollision(
             ObjectCollisionDatabase.For(source.AssetRoot).ItemColumn(collision), bounds, origin, damage, spawns);
@@ -50,7 +58,14 @@ internal abstract class DungeonBossRoomEntity<T>(T actor, EnemyCombatSourceDescr
                 return true;
             case CollisionEffect.Effect1c: return true;
             case CollisionEffect.Effect21: return Damage(origin, damage);
-            default: return base.ApplyMeleeItemCollision(collisionType, bounds, origin, damage, spawns);
+            case CollisionEffect.Bump:
+                return base.ApplyMeleeItemCollision(collisionType, bounds, origin, damage, spawns);
+            default:
+                // The normal adapter's virtual sword route returns here.
+                // Keep the shared collision effect and publish its status once.
+                bool accepted = base.ApplySwordHit(bounds, origin, damage, CollisionKnockback(collisionType, effect.Value), spawns);
+                if (accepted) Entity.DeferNativeHitStatus();
+                return accepted;
         }
     }
 

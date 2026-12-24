@@ -16,7 +16,7 @@ internal sealed partial class AgunimaCharacter : EnemyCharacter
     private int _real = -1;
     private Vector2 _target;
     private bool _moving, _present, _enabled, _dying, _fired;
-    private bool _initialFormation, _appearancePending;
+    private bool _initialFormation, _appearancePending, _castingAdmissionPending, _hitRetreat;
     internal bool Controller => _parent == null;
     internal bool Vulnerable => _parent != null && _parent.Real == this && _torches().LitCount == 2;
     private AgunimaCharacter? Real => _real >= 0 && _real < _copies.Count ? _copies[_real] : null;
@@ -71,24 +71,22 @@ internal sealed partial class AgunimaCharacter : EnemyCharacter
             UpdateCopy(frame, spawns);
             return;
         }
-        if (_phase == Phase.Casting && Real is { } hit && hit.Health != Health)
+        // The real copy owns JUST_HIT. Only its later enemy-slot visit may
+        // propagate health/retreat; the controller waits until all copies hide.
+        if (_phase == Phase.Casting && Real is { } hit && hit.Health == 0 && Health != 0)
         {
-            Health = hit.Health;
+            Health = 0;
             hit._generation++;
             foreach (var copy in _copies)
             {
-                copy.Health = Health;
+                copy.Health = 0;
                 copy._enabled = false;
                 copy.Visible = false;
                 copy._present = false;
             }
-            if (Health == 0)
-            {
-                Position = hit.Position;
-                RestartAnimation(hit.AnimationIndex);
-                _phase = Phase.Death;
-            }
-            else { _phase = Phase.Hidden; _wait = WaitFrames; }
+            Position = hit.Position;
+            RestartAnimation(hit.AnimationIndex);
+            _phase = Phase.Death;
             return;
         }
         switch (_phase)
@@ -129,6 +127,7 @@ internal sealed partial class AgunimaCharacter : EnemyCharacter
                     copy._enabled = true;
                     copy._fired = false;
                     copy._cast = _phase == Phase.Hold ? FirstWindup : Windup;
+                    copy._castingAdmissionPending = true;
                 }
                 _phase = Phase.Casting;
                 break;
@@ -164,10 +163,11 @@ internal sealed partial class AgunimaCharacter : EnemyCharacter
     private void Appear(int from, int to, bool initialFormation = true)
     {
         Vector2 At(int i) => new(_data.Copies[i * 2 + 1], _data.Copies[i * 2]);
-        Position = At(from);
+        // func_5007 and setShortPosition_paramC write coordinate high bytes.
+        Position = At(from) + (Position - Position.Floor());
         _target = At(to);
         _initialFormation = initialFormation;
-        _appearancePending = initialFormation;
+        _appearancePending = true;
         _moving = initialFormation || from != to;
         _present = true;
         if (!initialFormation) _angle = ObjectAngle.Down;
@@ -185,21 +185,73 @@ internal sealed partial class AgunimaCharacter : EnemyCharacter
             _phase = Phase.Entry;
             return;
         }
+        if (NativeHitPending && _parent.Real == this && Health != _parent.Health && Health > 0)
+        {
+            // enemyCode73 @justHit: publish health and state $0e in slot order.
+            // Earlier copies wait until their next visit; later copies hide now.
+            BeginFrame(advanceInvincibility: false);
+            _parent.Health = Health;
+            _generation++;
+            foreach (var copy in _parent._copies)
+            {
+                copy.Health = Health;
+                copy._enabled = false;
+                copy._hitRetreat = true;
+            }
+            InvincibilityCounter = KnockbackCounter = 0x4b;
+            AdvanceInvincibilityCounter(); // common status ages the newly written invincibility byte
+            return;
+        }
+        if (_hitRetreat && KnockbackCounter != 0)
+        {
+            AdvanceInvincibilityCounter();
+            KnockbackCounter--;
+            return; // the status handler does not run Agunima's normal movement/bob
+        }
         BeginFrame(continueDuringHitAndKnockback: true);
         if ((--_bob & 15) == 0) _z = (sbyte)_data.Heights[(_bob >> 4) & 7];
+        if (_hitRetreat)
+        {
+            _hitRetreat = false;
+            _present = false;
+            Visible = false;
+            if (_parent.Real == this)
+            {
+                _parent._z = 0;
+                _parent._real = -1;
+            }
+            return;
+        }
         if (!_present) return;
         var target = frame.EnemyTarget ?? frame.Player.Position;
-        if (_initialFormation && !_enabled)
+        if (_appearancePending)
         {
-            // state9/substate0 installs its animation without moving or flickering.
-            if (_appearancePending)
+            _appearancePending = false;
+            if (_initialFormation)
             {
-                _appearancePending = false;
+                // state9/substate0 installs the animation without moving/flickering.
                 int animation = Position.Floor() == _target ? 8 :
                     ((OracleObjectMovement.Shared.RelativeAngle(Position, _target) + 4) & 0x18) >> 1;
                 SetAnimation(animation);
-                return;
             }
+            else
+            {
+                // stateA enters stateB and faces the target before flickering.
+                _angle = (OracleObjectMovement.Shared.RelativeAngle(Position, target) + 4) & 0x18;
+                SetAnimation(_angle >> 1);
+                UpdateControllerShadow();
+            }
+            return;
+        }
+        if (_castingAdmissionPending)
+        {
+            _castingAdmissionPending = false;
+            _initialFormation = false;
+            Visible = true;
+            return; // state9/substate2 or stateB installs the complete windup counter.
+        }
+        if (_initialFormation && !_enabled)
+        {
             Visible = !Visible; // ecom_flickerVisibility, before state dispatch
             // state9/substate1 moves only after the first handler visit. The
             // original compares the coordinate high bytes, retaining fractions.
@@ -222,7 +274,7 @@ internal sealed partial class AgunimaCharacter : EnemyCharacter
             return;
         }
         _initialFormation = false;
-        Visible = _enabled || (frame.Counter & 1) != 0;
+        Visible = _enabled || !Visible;
         if (!_enabled || (--_turn & 7) == 0)
             _angle = (OracleObjectMovement.Shared.RelativeAngle(Position, target) + 4) & 0x18;
         int pose = 0;

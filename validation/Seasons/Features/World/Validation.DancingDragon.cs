@@ -649,9 +649,54 @@ public sealed partial class ValidationRoot
                     $"Agunima first formation tick {tick}: RNG {bytes.Rng1:x2}/{bytes.Rng2:x2}, native {native[0xff94]:x2}/{native[0xff95]:x2}.");
                 // Stop at the source's first real-copy selection, before the
                 // subsequent projectile/casting state machine.
-                if (native[0xd185] == 5) return;
+                if (native[0xd185] == 5) break;
             }
-            FailIf(true, "Agunima did not complete its native first formation.");
+            FailIf(native[0xd185] != 5, "Agunima did not complete its native first formation.");
+
+            // Stage a bright room in both models so the damage-status check
+            // measures the boss handler rather than an unrelated palette fade.
+            var lighting = world.EntityAdapters<DarkRoomHandlerRoomEntity>().Single().State;
+            lighting.BeginBrighten(0);
+            while (lighting.FadeActive) lighting.AdvanceFade();
+            lighting.IncrementLitCount();
+            lighting.IncrementLitCount();
+            native.SetNativeByte(s.Memory.FieldAddress("wNumTorchesLit"), 2);
+            int realSlot = Enumerable.Range(2, 3).Single(slot => (native[0xd080 + slot * 0x100 + 0x30] & 0x80) != 0);
+            int address = 0xd080 + realSlot * 0x100;
+            var real = (AgunimaCharacter)world.EnemySlots.Resolve(realSlot)!.Node;
+            for (int tick = 0; tick < 90 && native[address + 4] != 0x0c; tick++) Step();
+            FailIf(native[address + 4] != 0x0c || !real.Vulnerable || !real.CollisionEnabled,
+                "The selected Agunima copy must enter the source's collision-enabled windup.");
+            const int child = 0xd600, radius = 6, damage = 4;
+            var center = real.Position.Floor();
+            var bounds = new Rect2(center - Vector2.One * radius, Vector2.One * radius * 2);
+            native[child] = 3; native[child + 1] = ItemId.Sword; native[child + 4] = 4;
+            native[child + 0x0b] = (byte)center.Y; native[child + 0x0d] = (byte)center.X;
+            native[child + 0x0f] = 0xfe; native[child + 0x24] = 0x80 | ItemCollisionType.SwordSpin;
+            native[child + 0x26] = native[child + 0x27] = radius;
+            native[child + 0x28] = unchecked((byte)-damage);
+            native.CheckEnemyAndPartCollisions();
+            world.ApplySwordHit(bounds, s.Link.Position, damage, EnemyKnockbackStrength.Normal,
+                swordState: SwordActionState.Spin, itemZ: -2);
+            world.ResolvePostObjectCollisions(s.Link);
+            FailIf(!real.NativeHitPending || (native[address + 0x2a] & 0x80) == 0 ||
+                real.Health != native[address + 0x29] || real.InvincibilityCounter != native[address + 0x2b] ||
+                real.KnockbackAngle != native[address + 0x2c],
+                "The actual spin collision must publish the same damage and JUST_HIT.");
+            native[child] = 0;
+            for (int tick = 0; tick < 78; tick++)
+            {
+                Step();
+                for (int slot = 1; slot <= 4; slot++)
+                {
+                    int at = 0xd080 + slot * 0x100;
+                    var actor = (AgunimaCharacter)world.EnemySlots.Resolve(slot)!.Node;
+                    FailIf(actor.Health != native[at + 0x29] || actor.Visible != ((native[at + 0x1a] & 0x80) != 0) ||
+                        actor.NativeHitPending != ((native[at + 0x2a] & 0x80) != 0) ||
+                        actor.InvincibilityCounter != native[at + 0x2b] || actor.KnockbackCounter != native[at + 0x2d],
+                        $"Agunima hit retreat tick {tick}/slot {slot}: HP/visible/invinc/recoil {actor.Health}/{actor.Visible}/{actor.InvincibilityCounter}/{actor.KnockbackCounter}, native {native[at + 0x29]}/${native[at + 0x1a]:x2}/{native[at + 0x2b]}/{native[at + 0x2d]}.");
+                }
+            }
         }
         finally { root.Free(); }
     }
