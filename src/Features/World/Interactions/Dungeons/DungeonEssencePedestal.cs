@@ -36,15 +36,20 @@ internal sealed partial class DungeonEssencePedestal : DungeonInteractionVisualE
             _animationTick(), preserveRenderedTile: true);
         Visible = true;
     }
+    // The native pedestal clamps Link in its object visit, after movement.
+    public bool BlocksBeforeInteractions => false;
     public bool BlocksLink(Vector2 linkCenter)
     {
-        Vector2 delta = linkCenter - Position;
-        return Initialized && Mathf.Abs(delta.X) < 10 && Mathf.Abs(delta.Y) < 6;
+        Vector2 delta = OracleObjectMath.ToPixelPosition(linkCenter) - OracleObjectMath.ToPixelPosition(Position);
+        return Initialized && OracleObjectMath.ObjectAxisOverlaps((int)delta.X, 10, 6) &&
+            OracleObjectMath.ObjectAxisOverlaps((int)delta.Y, 6, 6);
     }
     public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
     {
-        if (!frame.Player.IsDying) InitializeState();
-        // State1 only objectPreventLinkFromPassing; no animation advance.
+        if (frame.Player.IsDying) return;
+        if (!Initialized) { InitializeState(); return; }
+        // State1 calls objectPreventLinkFromPassing with native radii $06/$0a.
+        LinkObjectBlocking.PreventPassing(frame.Player, Position, 6, 10);
     }
     public ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)
     { InitializeState(); return ScreenTransitionPresentation.Visible; }

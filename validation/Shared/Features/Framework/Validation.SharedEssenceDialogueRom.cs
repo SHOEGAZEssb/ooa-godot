@@ -2,6 +2,57 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void ValidateSharedEssencePedestalBlockingRom()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, (root, batched) =>
+            {
+                var session = root._gameplaySession!;
+                var rooms = session.Rooms;
+                var world = session.Entities;
+                var player = root._scene.Player;
+                var memory = rooms.RuntimeState;
+                int roomId = game == OracleGame.Ages ? 0x11 : 0x40;
+                // The collected pedestal persists but does not start the essence cutscene.
+                rooms.SaveData.SetRoomFlag(4, roomId, OracleSaveData.RoomFlagItem);
+                if (game == OracleGame.Ages) root.LoadDebugRoom(4, roomId);
+                else root._seasonsGameplay!.DebugTravel(4, roomId);
+                var app = new ApplicationValidationFixture(root);
+                app.Step(1, Vector2.Zero, batched: batched);
+                var pedestal = world.Entities<DungeonEssencePedestal>().Single();
+                FailIf(!pedestal.Initialized || pedestal.BlocksBeforeInteractions,
+                    $"{game}: essence pedestal must initialize then resolve contact in its object visit.");
+                var native = new BraceletRom(rooms.CurrentRoom, pedestal.Position, 0, player.Inventory.ActiveRing, game: game);
+                native.LoadSave(rooms.SaveData);
+                foreach (string field in new[] { "wActiveGroup", "wActiveRoom", "wScrollMode", "wDungeonIndex" })
+                    native.SetNativeByte(memory.FieldAddress(field), memory.ReadField(field));
+                native.SetNativeByte(memory.FieldAddress("wLinkObjectIndex"), 0xd0);
+                native.SetNativeByte(memory.FieldAddress("wLinkCanPassNpcs"), 0);
+                native[0xd026] = native[0xd027] = 6;
+                const int address = 0xd140;
+                native.SetNativeByte(address, 1);
+                native.SetNativeByte(address + 1, 0x7f);
+                native.SetNativeByte(address + 2, 1);
+                native.SetNativeByte(address + 4, 1);
+                native.SetNativeByte(address + 0x26, 6);
+                native.SetNativeByte(address + 0x27, 10);
+                native.Word(address + 0x0a, (int)pedestal.Position.Y << 8);
+                native.Word(address + 0x0c, (int)pedestal.Position.X << 8);
+                foreach (Vector2 delta in new[] { new Vector2(-4-164/256f,11+164/256f), new(-4-164/256f,12+164/256f),
+                    new(0.25f,-12.5f), new(15.75f,0.5f), new(-15.75f,0.5f), new(4.5f,8.75f) })
+                {
+                    player.WarpTo(pedestal.Position + delta);
+                    native.Word(0xd00a, (int)(player.PrecisePosition.Y * 256));
+                    native.Word(0xd00c, (int)(player.PrecisePosition.X * 256));
+                    native.AdvanceInteractions(world.FrameCounter);
+                    pedestal.UpdateFrame(new RoomEntityFrame(player, world.FrameCounter, false, null), new List<RoomEntitySpawn>());
+                    var expected = new Vector2(native.Word(0xd00c), native.Word(0xd00a)) / 256;
+                    FailIf(player.PrecisePosition != expected,
+                        $"{game}: pedestal collision at {delta} must clamp Link's high coordinate without changing its fractional byte; clone {player.PrecisePosition}, ROM {expected}.");
+                }
+            });
+    }
+
     private void ValidateSharedEssenceDialogueRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
