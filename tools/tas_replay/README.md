@@ -207,3 +207,17 @@ continuations, and records the complete global update trace. Output picture
 indices start at zero while update indices stay global. Slice the same
 reference LCD range before running the viewer. Before that frame the renderer is idle; logical updates, display continuations,
 and the state trace are unchanged. The full replay remains the default.
+
+For an already-verified strict replay, an optional windowed **media-only** run
+can additionally pass `--tas-slot-start-update=U`, where `U` is the index of
+the last logical update consumed by the first displayed LCD row. This omits
+only the expensive object-slot diagnostic serialization in the unseen
+prefix: all input, gameplay and RNG snapshots still run from boot. Require
+byte-identical full snapshots throughout the displayed window, and compare
+all other recorded fields against the strict capture for the prefix. Never
+use this option for the strict state gate; it intentionally lacks full slot
+coverage before the media window. Verify it before rendering:
+
+```sh
+python3 tools/tas_replay/verify_media.py STRICT_CAPTURE MEDIA_CAPTURE --slot-start-update=U
+```

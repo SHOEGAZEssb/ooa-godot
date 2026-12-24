@@ -2220,10 +2220,24 @@ public partial class Player : Node2D
 	internal void PutOnGroundForScript()
 	{
 		// bank0.s:putLinkOnGround leaves a mounted special object untouched.
-		if (_companionRideControlled || _minecartRideControlled || _raftRideControlled)
+		var memory = _inventory.RuntimeState;
+		if ((memory.ReadField("wLinkObjectIndex") & 1) != 0 || _companionRideControlled || _minecartRideControlled || _raftRideControlled)
 			return;
-		ClearTopDownAirState();
+		ClearTopDownAirState(resetAnimation: false, preservePlanarMotion: true);
 		ClearLedgeHop();
+		_sideScrollAirborne = false;
+		_sideScrollSpeedZ = 0;
+		_sideScrollReducedGravity = false;
+		SetCutsceneDrawZFixed(0);
+		memory.SetField("wLinkInAir", 0);
+		foreach (int address in new[] { 0xd00e, 0xd00f, 0xd014, 0xd015 }) memory.SetWramByte(address, 0);
+		// This calls specialObjectSetAnimation directly, not animateLinkStanding.
+		// In particular, active Pegasus must not advance the old WALK cursor.
+		if (memory.ReadWramByte(0xd001) == SpecialObjectId.Link)
+		{
+			_scriptedLinkAnimationMode = null;
+			LinkNativeAnimationDatabase.For(AssetRoot).Set(memory, 0x10);
+		}
 		QueueRedraw();
 	}
 

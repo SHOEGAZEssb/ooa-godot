@@ -117,23 +117,37 @@ public sealed partial class ValidationRoot
         {
             var input = Path.Combine(directory.FullName, "plan.tsv");
             File.WriteAllText(input, "1\t1\t1\t1\n0\t0\t0\t1\n2\t2\t1\t0\n0\t0\t0\t1\n0\t0\t0\t1\n");
-            using (var replay = new TasReplayCapture(input, directory.FullName, capturePixels: true, firstCaptureFrame: 2))
+            using (var replay = new TasReplayCapture(input, directory.FullName, capturePixels: true,
+                captureObjectSlots: true, firstCaptureFrame: 2, firstSlotUpdate: 1))
             using (var image = Image.CreateEmpty(160, 144, false, Image.Format.Rgb8))
             {
                 bool[] expected = [false, false, false, true, true];
                 for (int row = 0; row < expected.Length; row++)
                 {
                     FailIf(!replay.TryReadRow(out bool advance, out bool capture), "Every original row must be consumed.");
-                    if (advance) replay.RecordUpdate(new { logical = row });
+                    if (advance)
+                    {
+                        FailIf(replay.CaptureSlotsForNextUpdate != (row == 2), "Only the unseen update may omit slot diagnostics.");
+                        replay.RecordUpdate(new { logical = row, slots = replay.CaptureSlotsForNextUpdate });
+                    }
                     bool selected = replay.ShouldCaptureImage(capture);
                     FailIf(selected != expected[row], $"Capture window incorrectly selected plan row {row}.");
                     if (selected) replay.WriteImage(image, new { logical = row });
                 }
                 FailIf(replay.TryReadRow(out _, out _), "Capture window must not invent a row.");
             }
-            var updates = File.ReadAllLines(Path.Combine(directory.FullName, "clone-updates.jsonl"));
+            using var compressed = new System.IO.Compression.GZipStream(File.OpenRead(Path.Combine(directory.FullName,
+                "clone-updates.jsonl.gz")), System.IO.Compression.CompressionMode.Decompress);
+            using var trace = new StreamReader(compressed);
+            for (int update = 0; update < 2; update++)
+            {
+                using var record = JsonDocument.Parse(trace.ReadLine()!);
+                FailIf(record.RootElement.GetProperty("update").GetInt32() != update ||
+                    record.RootElement.GetProperty("state").GetProperty("slots").GetBoolean() != (update == 1),
+                    "Windowed slot diagnostics must leave global update numbering intact.");
+            }
             var frames = File.ReadAllLines(Path.Combine(directory.FullName, "clone.jsonl"));
-            FailIf(updates.Length != 2 || frames.Length != 2, "All logical updates and only selected images must be recorded.");
+            FailIf(trace.ReadLine() is not null || frames.Length != 2, "All logical updates and only selected images must be recorded.");
             for (int index = 0; index < 2; index++)
             {
                 using var frame = JsonDocument.Parse(frames[index]);

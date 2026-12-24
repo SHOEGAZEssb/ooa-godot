@@ -29,8 +29,14 @@ public partial class GameRoot
             if (firstFrameArg is not null &&
                 (!int.TryParse(firstFrameArg[firstFramePrefix.Length..], out firstFrame) || firstFrame < 0))
                 throw new ArgumentException("Supply a nonnegative --tas-capture-start=FRAME.");
+            const string firstSlotPrefix = "--tas-slot-start-update=";
+            var firstSlotArg = Array.Find(args, arg => arg.StartsWith(firstSlotPrefix, StringComparison.Ordinal));
+            int firstSlotUpdate = 0;
+            if (firstSlotArg is not null &&
+                (!int.TryParse(firstSlotArg[firstSlotPrefix.Length..], out firstSlotUpdate) || firstSlotUpdate < 0))
+                throw new ArgumentException("Supply a nonnegative --tas-slot-start-update=UPDATE.");
             _tasReplay = new(input[inputPrefix.Length..], output[outputPrefix.Length..], capturePixels,
-                args.Contains("--tas-object-slots"), firstFrame);
+                args.Contains("--tas-object-slots"), firstFrame, firstSlotUpdate);
             _persistSaveData = false;
             _selectedGame = _launchOptions.DirectGame;
             // Pin the movie's game without inheriting direct room/debug launch
@@ -86,7 +92,7 @@ public partial class GameRoot
                     return;
                 }
                 AdvanceApplicationUpdate(() => _tasReplay.RecordUpdate(
-                    TasState(includeGameplay: true, includeObjectSlots: _tasReplay.CaptureObjectSlots)));
+                    TasState(includeGameplay: true, includeObjectSlots: _tasReplay.CaptureSlotsForNextUpdate)));
             }
             else AdvanceTasDisplayContinuation();
             AdvanceGameplayPreparation();

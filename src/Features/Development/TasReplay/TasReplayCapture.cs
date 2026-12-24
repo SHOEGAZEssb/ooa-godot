@@ -21,6 +21,7 @@ internal sealed class TasReplayCapture : IDisposable
     private readonly byte[] _rgb = new byte[Width * Height * 3];
     private readonly Dictionary<(OracleGame, int), OracleSaveData> _files = [];
     private readonly int _firstCaptureFrame;
+    private readonly int _firstSlotUpdate;
     private int _frame;
     private int _plannedFrame;
     private int _line;
@@ -30,13 +31,17 @@ internal sealed class TasReplayCapture : IDisposable
 
     internal bool CapturePixels => _pixels is not null;
     internal bool CaptureObjectSlots { get; }
+    internal bool CaptureSlotsForNextUpdate => CaptureObjectSlots && _updateCount >= _firstSlotUpdate;
 
     internal TasReplayCapture(string input, string output, bool capturePixels, bool captureObjectSlots = false,
-        int firstCaptureFrame = 0)
+        int firstCaptureFrame = 0, int firstSlotUpdate = 0)
     {
         if (firstCaptureFrame < 0 || !capturePixels && firstCaptureFrame != 0)
             throw new ArgumentOutOfRangeException(nameof(firstCaptureFrame));
+        if (firstSlotUpdate < 0 || firstSlotUpdate != 0 && (!capturePixels || !captureObjectSlots || firstCaptureFrame == 0))
+            throw new ArgumentOutOfRangeException(nameof(firstSlotUpdate), "Only a windowed pixel capture may omit earlier slot diagnostics.");
         _firstCaptureFrame = firstCaptureFrame;
+        _firstSlotUpdate = firstSlotUpdate;
         Directory.CreateDirectory(output);
         _output = output;
         CaptureObjectSlots = captureObjectSlots;
@@ -102,7 +107,13 @@ internal sealed class TasReplayCapture : IDisposable
     internal bool ShouldCaptureImage(bool scheduled)
     {
         if (!scheduled || !CapturePixels) return false;
-        if (_plannedFrame++ >= _firstCaptureFrame) return true;
+        if (_plannedFrame++ >= _firstCaptureFrame)
+        {
+            // Every displayed picture must have its consumed update's complete slot diagnostics.
+            if (_firstSlotUpdate != 0 && _updateCount <= _firstSlotUpdate)
+                throw new InvalidDataException("The selected picture precedes the requested object-slot diagnostic start.");
+            return true;
+        }
         _previousCaptureCount = _updateCount;
         return false;
     }

@@ -18,8 +18,10 @@ internal sealed class SeasonsStrangeBrothers : NativeNpcRoomEntity, IAlwaysUpdat
 
     internal SeasonsStrangeBrothers(SeasonsGameplaySession session, SeasonsTalkNpcDatabase data,
         NativeObjectInstruction source, OracleRoomData room)
-        : base(data.Create(source, room, session.World.SpritePalettes), session.Memory, session.Link,
-            index => data.Animation(source.Id, index), data.Text)
+        // stealingFeather $01/$02 never call interactionInitGraphics.
+        : base(source.Id == SeasonsInteractionId.StealingFeather && source.SubId is Trigger or Reset
+                ? NpcCharacter.CreateLogicOnly(room, source) : data.Create(source, room, session.World.SpritePalettes),
+            session.Memory, session.Link, index => data.Animation(source.Id, index), data.Text)
     {
         _session = session;
         _data = data;

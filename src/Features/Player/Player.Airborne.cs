@@ -420,7 +420,7 @@ public partial class Player
 	private void AdvanceNativeLinkAnimation() =>
 		LinkNativeAnimationDatabase.For(AssetRoot).Animate(_inventory.RuntimeState);
 
-	private void ClearTopDownAirState(bool resetAnimation = true)
+	private void ClearTopDownAirState(bool resetAnimation = true, bool preservePlanarMotion = false)
 	{
 		ClearScriptedFall();
 		if (_minecartJumpControlled || _companionJumpControlled || _topDownAirIgnoresWalls)
@@ -433,10 +433,13 @@ public partial class Player
 		_topDownAirUpdateAccumulator = 0.0;
 		_topDownAirZFixed = 0;
 		_topDownAirSpeedZ = 0;
-		_topDownMovementAngle = 0xff;
-		_topDownMovementSpeedRaw = _topDownMovementTargetSpeedRaw = 0;
-		_topDownMovementTerrainMode = 0;
-		_topDownMovementVelocityCounter = _topDownMovementVelocityInterval = 0;
+		if (!preservePlanarMotion)
+		{
+			_topDownMovementAngle = 0xff;
+			_topDownMovementSpeedRaw = _topDownMovementTargetSpeedRaw = 0;
+			_topDownMovementTerrainMode = 0;
+			_topDownMovementVelocityCounter = _topDownMovementVelocityInterval = 0;
+		}
 		_topDownAirborne = false;
 		_airborneLinkAnimationMode = AirborneLinkAnimationMode.None;
 		if (resetAnimation) ResetLinkWalkAnimation();

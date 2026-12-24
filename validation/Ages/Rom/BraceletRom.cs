@@ -130,6 +130,7 @@ internal sealed class BraceletRom
         _rom.Call(_game == OracleGame.Ages ? 0x4a26 : 0x49df,bank:5);
     }
     internal void InitializeWalkingAnimation() => SetLinkAnimation(0x10);
+    internal void PutLinkOnGround() => _rom.Call(_game == OracleGame.Ages ? 0x2a8c : 0x29d3, bank: 0);
     internal Vector2 RevealCameraOrigin()
     {
         // screenTransitionState1@substate0 calls resetCamera before revealing columns.

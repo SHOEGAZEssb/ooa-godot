@@ -3,6 +3,54 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void ValidateSharedScriptGroundingRom()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, (root, _) =>
+            {
+                var session = root._gameplaySession!;
+                var rooms = session.Rooms;
+                var player = root._scene.Player;
+                var memory = rooms.RuntimeState;
+                session.Entities.Clear();
+                var native = new BraceletRom(rooms.CurrentRoom, player.PrecisePosition, ObjectDirection.Left, 0xff, game: game);
+                native.LoadSave(rooms.SaveData);
+                var animation = LinkNativeAnimationDatabase.For(rooms.AssetRoot);
+                foreach (bool pegasus in new[] { false, true })
+                foreach (int mode in new[] { 0x10, 0x18 })
+                {
+                    player.WarpTo(new(72, 48));
+                    player.SetNativeCutsceneAngle(ObjectAngle.Left);
+                    // Stage a live old animation cursor and vertical state; a
+                    // script grounding command restarts WALK even with Pegasus.
+                    animation.Set(memory, mode); native.SetLinkAnimation(mode);
+                    memory.SetWramByte(0xd020, 1); native[0xd020] = 1;
+                    memory.SetField("wPegasusSeedCounter", pegasus ? (byte)0x80 : (byte)0);
+                    memory.SetField("wPegasusSeedCounter", pegasus ? (byte)2 : (byte)0, 1);
+                    int timer = memory.FieldAddress("wPegasusSeedCounter");
+                    native.SetNativeByte(timer, memory.ReadField("wPegasusSeedCounter"));
+                    native.SetNativeByte(timer + 1, memory.ReadField("wPegasusSeedCounter", 1));
+                    memory.SetField("wLinkInAir", 2); native.SetNativeByte(memory.FieldAddress("wLinkInAir"), 2);
+                    native[0xd009] = ObjectAngle.Left;
+                    foreach (int address in new[] { 0xd00e, 0xd00f, 0xd014, 0xd015 })
+                    {
+                        memory.SetWramByte(address, 0xfe); native[address] = 0xfe;
+                    }
+                    int beforeSounds = native.Sounds.Count;
+                    player.PutOnGroundForScript(); native.PutLinkOnGround();
+                    foreach (int address in new[] { 0xd00e, 0xd00f, 0xd014, 0xd015, 0xd020, 0xd021, 0xd022, 0xd023, 0xd030, 0xd031 })
+                        FailIf(memory.ReadWramByte(address) != native[address],
+                            $"{game}/Pegasus {pegasus}/mode ${mode:x2}: script grounding ${address:x4} {memory.ReadWramByte(address):x2}/{native[address]:x2}.");
+                    FailIf(player.ObjectZFixed != 0 || player.NativePlanarAngle != native[0xd009] ||
+                        memory.ReadField("wLinkInAir") != native.ReadNativeByte(memory.FieldAddress("wLinkInAir")) ||
+                        memory.ReadField("wPegasusSeedCounter") != native.ReadNativeByte(timer) ||
+                        memory.ReadField("wPegasusSeedCounter", 1) != native.ReadNativeByte(timer + 1) ||
+                        session.Entities.ReservedPegasusDust is not null || native.Sounds.Count != beforeSounds,
+                        $"{game}: scripted grounding must retain angle and seed timer without a new dust effect.");
+                }
+            });
+    }
+
     private void ValidateSharedLinkAnimationRom()
     {
         int comparisons = 0;

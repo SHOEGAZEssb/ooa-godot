@@ -218,6 +218,12 @@ public sealed partial class ValidationRoot
                 0x4e, 0x4f, 0x50, 0x54, 0x55, 0x5a, 0x5c, 0x66, 0x67 })
                 Compare($"${page+offset:x4}", actor.ReadByte(offset), rom[page + offset]);
             Compare($"visible {slot}", actor.Npc.Visible ? 0x80 : 0, rom[page + 0x5a] & 0x80);
+            if (rom[page + 0x41] == 0x6e && rom[page + 0x42] == 1)
+            {
+                Compare($"logic-only trigger {slot}", actor.Npc.IsLogicOnly ? 1 : 0, 1);
+                Compare($"trigger animation counter {slot}", actor.ReadByte(0x60), rom[page + 0x60]);
+                Compare($"trigger animation parameter {slot}", actor.ReadByte(0x61), rom[page + 0x61]);
+            }
             if (actor.Npc.Visible)
             {
                 Compare($"animation {slot}", actor.Npc.CurrentAnimationCounter, rom[page + 0x60]);
