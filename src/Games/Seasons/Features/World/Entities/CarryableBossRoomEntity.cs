@@ -8,8 +8,32 @@ internal sealed class CarryableBossRoomEntity(CarryableBossCharacter actor, Enem
             acceptedHitSound: SoundId.SndBossDamage,
             completedOutcome: () => RoomEnemyOutcome.BossTeardown(source.KillableEnemyIndex)), collisionZ: () => actor.ZFixed >> 8),
         IFixedRoomEntity, IScreenTransitionPreloadRoomEntity, INativeBraceletRoomEntity, IBraceletChildRoomEntity,
-        IReservedBraceletCollisionRoomEntity
+        IReservedBraceletCollisionRoomEntity, IPostObjectMeleeCollisionRoomEntity
 {
+    // Native melee compares the sword against the actor after its own
+    // movement, including the final downward Z increment of airborne bosses.
+    public bool MeleeReportsContact { get; private set; }
+
+    public override bool ApplySwordHit(Rect2 bounds, Vector2 origin, int damage,
+        EnemyKnockbackStrength strength, ICollection<RoomEntitySpawn> spawns)
+    {
+        MeleeReportsContact = base.ApplySwordHit(bounds, origin, damage, strength, spawns);
+        if (MeleeReportsContact) Entity.DeferNativeHitStatus();
+        return MeleeReportsContact;
+    }
+
+    public override bool ApplyMeleeItemCollision(int collisionType, Rect2 bounds, Vector2 origin, int damage,
+        ICollection<RoomEntitySpawn> spawns)
+    {
+        MeleeReportsContact = false;
+        int? effect = WeaponCollisionEffect(collisionType, bounds);
+        if (effect is null) return false;
+        if (effect == CollisionEffect.None) return true;
+        if (effect == CollisionEffect.SwordNoKnockback)
+            return ApplySwordHit(bounds, origin, damage, EnemyKnockbackStrength.Normal, spawns);
+        return base.ApplyMeleeItemCollision(collisionType, bounds, origin, damage, spawns);
+    }
+
     // omuai.s switches Enemy.enemyCollisionMode on surfacing and landing.
     private const int OmuaiGrabbableMode = 0x59;
     public override int DimitriCollisionMode => Entity is OmuaiCharacter { Grabbable: true }

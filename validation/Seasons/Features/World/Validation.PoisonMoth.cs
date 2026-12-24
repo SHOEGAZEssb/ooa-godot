@@ -477,11 +477,50 @@ public sealed partial class ValidationRoot
             var boss = s.Entities.Entities<OmuaiCharacter>().First();
             ThrowOmuai(s, app, boss);
             int health = boss.Health;
-            for (int swing = 0; swing < 3 && boss.Health == health; swing++)
-                SwingAtOmuai(s, app, boss);
-            FailIf(boss.Health == health || boss.Health == 0, "Omuai must take a nonlethal sword hit.");
             s.Link.WarpTo(new(200, 104));
             var adapter = s.Entities.EntityAdapters<CarryableBossRoomEntity>().Single(a => a.Node == boss);
+            // Stage a real descending hop. The native sword child is at
+            // zh=-2; the inclusive lower edge is enemy zh=-9. The original
+            // height handler and collision scan independently determine the
+            // first update that permits the nonlethal damaging hit.
+            for (int tick = 0; tick < 140; tick++)
+            {
+                int speed = SomariaPrivate<int>(boss, "_speedZ");
+                if (boss.ZFixed >> 8 < -9 && (boss.ZFixed + speed) >> 8 >= -9) break;
+                app.Step(1, Vector2.Zero);
+            }
+            int speedZAtContact = SomariaPrivate<int>(boss, "_speedZ");
+            FailIf(boss.State != 12 || boss.ZFixed >> 8 >= -9 || (boss.ZFixed + speedZAtContact) >> 8 < -9,
+                "Omuai must reach the original descending sword height boundary.");
+            var nativeHit = new LinkCollisionRom(bankedStack: true, game: OracleGame.Seasons);
+            nativeHit[0xffac] = 0x80;
+            nativeHit[0xd080] = 0x33; nativeHit[0xd081] = SeasonsEnemyId.Omuai;
+            nativeHit[0xd084] = 12; nativeHit[0xd0a4] = 0xf2; nativeHit[0xd0a5] = 0x42;
+            nativeHit[0xd0a6] = nativeHit[0xd0a7] = 6;
+            nativeHit[0xd0a9] = (byte)health;
+            Vector2 item = boss.Position.Floor();
+            nativeHit[0xd08b] = nativeHit[0xd60b] = (byte)item.Y;
+            nativeHit[0xd08d] = nativeHit[0xd60d] = (byte)item.X;
+            nativeHit.Word(0xd08e, boss.ZFixed);
+            nativeHit.Word(0xd094, speedZAtContact);
+            nativeHit[0xd600] = 3; nativeHit[0xd601] = 5; nativeHit[0xd604] = 1;
+            nativeHit[0xd60f] = 0xfe; nativeHit[0xd624] = 0x84;
+            nativeHit[0xd626] = 6; nativeHit[0xd627] = 9; nativeHit[0xd628] = 0xfe;
+            var bounds = new Rect2(item - new Vector2(9, 6), new(18, 12));
+            nativeHit.Call(0x41b9, bank: 7);
+            FailIf(nativeHit[0xd0a9] != health, "Original collision must reject the pre-dispatch height.");
+            s.Entities.ApplySwordHit(bounds, item, 2, EnemyKnockbackStrength.Low, itemZ: -2);
+            FailIf(boss.Health != health, "The sword must defer damage until after the enemy's object visit.");
+            nativeHit[0xffac] = 0x80;
+            nativeHit.Call(0x1f04, bank: 0, angle: 0x12);
+            adapter.UpdateFrame(new(s.Link, s.Entities.FrameCounter, false), []);
+            FailIf(boss.ZFixed != unchecked((short)nativeHit.Word(0xd08e)),
+                "Omuai must reach the same native Z before collision.");
+            nativeHit.Call(0x41b9, bank: 7);
+            s.Entities.ResolvePostObjectCollisions(s.Link);
+            FailIf(nativeHit[0xd0a9] != health - 2 || boss.Health != nativeHit[0xd0a9] ||
+                boss.InvincibilityCounter != nativeHit[0xd0ab] || !boss.NativeHitPending,
+                $"Omuai sword contact at native boundary: health {boss.Health}/{nativeHit[0xd0a9]}, invincibility {boss.InvincibilityCounter}/{nativeHit[0xd0ab]}.");
             FailIf(s.Entities.EnemySlots.IndexOf(adapter) != 0, "Omuai shadow fixture expects enemy page $d0.");
             bool sawHopShadow = false;
             for (int tick = 0; tick < 140 && boss.State == 12; tick++)
