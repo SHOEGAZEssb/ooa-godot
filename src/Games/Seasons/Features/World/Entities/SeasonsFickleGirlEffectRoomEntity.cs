@@ -3,12 +3,15 @@ namespace Oracles;
 
 // INTERAC$8e follows the placed girl's native $76 animation restart signal.
 internal sealed class SeasonsFickleGirlEffectRoomEntity : NpcCharacterRoomEntityAdapter,
-    IFixedRoomEntity, INativeInteractionRoomEntity
+    IFixedRoomEntity, INativeInteractionRoomEntity, INativeObjectGraphicsInitialization
 {
     private readonly SeasonsTalkNpcRoomEntity _owner;
     private readonly SeasonsTalkNpcDatabase _data;
     private bool _initialized;
     public bool NativeInitializationPending => !_initialized;
+    public bool GraphicsOnlyOnRoomArrival => false;
+    public byte? PendingGraphicsHeader => !_initialized
+        ? InteractionGraphicsHeaders.For(AssetRoot).Get(Entity.Record.Id, Entity.Record.SubId) : null;
     internal SeasonsFickleGirlEffectRoomEntity(SeasonsGameplaySession session,SeasonsTalkNpcDatabase data,
         NativeObjectInstruction source,OracleRoomData room,SeasonsTalkNpcRoomEntity owner)
         : this(data,owner,data.Create(source,room,session.World.SpritePalettes)) { }

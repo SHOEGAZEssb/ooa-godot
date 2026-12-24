@@ -2,9 +2,59 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private static void CheckSunkenCityNpcGraphics(FrontendValidationRoot root, bool batched)
+    {
+        var session = root._gameplaySession!;
+        var s = root._seasonsGameplay!;
+        var world = session.Entities;
+        var memory = s.Memory;
+        const int room = 0x5d, cursor = 0xcc05, headers = cursor + 2;
+        byte[] expected = [0x3f, 0x45, 0x38];
+        FailIf(SeasonsNpcStoryState.SunkenStage(s.Save) != 0, "Sunken NPC graphics require the first story state.");
+        foreach (bool warm in new[] { false, true })
+        {
+            world.Clear();
+            world.RefreshRoomObjectGraphicsOwners();
+            s.LoadRoom(room, 0);
+            s.Link.WarpTo(new(24, 64));
+            var native = new BraceletRom(s.Room, s.Link.PrecisePosition, ObjectDirection.Right, 0xff, game: OracleGame.Seasons);
+            native.LoadSave(s.Save);
+            native.SetNativeByte(memory.FieldAddress("wActiveGroup"), 0);
+            native.SetNativeByte(memory.FieldAddress("wActiveRoom"), room);
+            native.SetNativeByte(memory.FieldAddress("wScrollMode"), 1);
+            native.ParseObjectAddress(NativeObjectStreamDatabase.For(s.Rooms.AssetRoot).Root(0, room));
+            world.ObjectGraphics.ClearResidentHeaders();
+            memory.SetWramByte(cursor, 0);
+            native.SetNativeByte(cursor, 0);
+            for (int i = 0; i < 16; i++)
+            {
+                byte value = warm && i < expected.Length * 2 && (i & 1) == 0 ? expected[i / 2] : (byte)0;
+                memory.SetWramByte(headers + i, value);
+                native.SetNativeByte(headers + i, value);
+            }
+            for (int visit = 0; visit < 2; visit++)
+            {
+                native.AdvanceInteractions(world.FrameCounter);
+                var transfers = new List<byte>();
+                using (var pass = world.RunObjectPass(FixedUpdateClock.UpdateDelta, s.Link, loadArrivalGraphics: visit == 0))
+                    while (pass.MoveNext()) transfers.Add(pass.Current);
+                byte[] coldTransfers = visit == 0 ? expected[..2] : expected[2..];
+                FailIf(!transfers.SequenceEqual(warm ? Array.Empty<byte>() : coldTransfers),
+                    $"Sunken NPC graphics visit {visit}, warm={warm}: transfers {string.Join(",", transfers.Select(h => h.ToString("x2")))}.");
+                for (int i = 0; i < 16; i++)
+                    FailIf(memory.ReadWramByte(headers + i) != native.ReadNativeByte(headers + i),
+                        $"Sunken NPC graphics visit {visit}, warm={warm}: residency byte {i} " +
+                        $"{memory.ReadWramByte(headers + i):x2}/{native.ReadNativeByte(headers + i):x2}.");
+                FailIf(memory.ReadWramByte(cursor) != native.ReadNativeByte(cursor),
+                    $"Sunken NPC graphics visit {visit}: native cursor differs.");
+            }
+        }
+    }
+
     private void ValidateSeasonsSunkenCityCompanionsRom()
     {
         CheckSunkenCityBoundaryGates();
+        WithGameplayCheckpoint(OracleGame.Seasons, CheckSunkenCityNpcGraphics);
         int fixture = 0;
         foreach (var (animal, assigned, text, voice) in new (byte, byte, int, int)[] {
             (0x0b, 0x0b, 0x2004, 0xc3), (0x0d, 0x0d, 0x220f, 0xc5),

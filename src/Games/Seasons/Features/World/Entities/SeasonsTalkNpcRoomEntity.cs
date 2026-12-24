@@ -23,7 +23,7 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
         : base(npc, session.Memory, session.Link, index => data.Animation(source.Id, index), data.Text)
     {
         _session = session; _data = data; _source = source; _room = room;
-        if (source.Id is SeasonsInteractionId.MiscBoy or SeasonsInteractionId.Bird or SeasonsInteractionId.FickleOldMan or SeasonsInteractionId.Impa or SeasonsInteractionId.LinkedSecretGivers)
+        if (source.Id is SeasonsInteractionId.MiscBoy or SeasonsInteractionId.Bird or SeasonsInteractionId.FickleOldMan or SeasonsInteractionId.Impa or SeasonsInteractionId.LinkedSecretGivers or 0x2e or 0x8a or 0x8b or 0x8d)
             InitializationGraphics = PendingGraphics;
         if(npc is KnowItAllBirdCharacter bird)
         {
@@ -40,7 +40,8 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
         // impa.s first checks FinishedGame, but evaluates subtype gates after loading.
         if (_source.Id == SeasonsInteractionId.Impa && _session.Save.HasGlobalFlag(SeasonsGlobalFlag.FinishedGame))
             return null;
-        if (_source.Id is SeasonsInteractionId.MiscBoy or SeasonsInteractionId.LinkedSecretGivers &&
+        // Sunken City NPCs and Fickle Girl reject invisible story variants before graphics.
+        if (_source.Id is SeasonsInteractionId.MiscBoy or SeasonsInteractionId.LinkedSecretGivers or 0x2e or 0x8a or 0x8b or 0x8d &&
             !_data.ShouldShow(Entity.Record, _session.Save, _session.Memory)) return null;
         // miscBoyNpcs.s saves the selected story subtype and uses var03
         // (the placement's upper nibble) for interactionInitGraphics.

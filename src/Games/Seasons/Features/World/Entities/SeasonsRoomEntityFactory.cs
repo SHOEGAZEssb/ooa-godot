@@ -100,10 +100,11 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
                 { owner.Script.AdvanceObjectUpdate(player); owner.Script.AdvanceObjectUpdate(player); }
                 owner.Npc.AnimateAsNpcOneUpdate(player);
             });
-        // miscNpcs.s selects the Horon story subtype before requesting graphics.
-        if (source.Id is SeasonsInteractionId.FickleLady or 0x37 or SeasonsInteractionId.OldLadyFarmer or 0x3d)
+        // miscNpcs.s selects the Horon or Sunken City story subtype before requesting graphics.
+        if (source.Id is SeasonsInteractionId.FickleLady or 0x37 or SeasonsInteractionId.OldLadyFarmer or 0x3d or 0x36 or 0x39)
             actor.InitializationGraphics = () => data.ShouldShow(actor.Npc.Record, session.Save, session.Memory)
                 ? InteractionGraphicsHeaders.For(AssetRoot).Get(source.Id,
+                    source.Id is 0x36 or 0x39 ? SeasonsNpcStoryState.SunkenStage(session.Save) :
                     source.Id == 0x37 && (source.SubId & 0x7f) == 6 ? 11 :
                         SeasonsNpcStoryState.HoronStage(session.Save, session.Memory)) : null;
         return actor;
