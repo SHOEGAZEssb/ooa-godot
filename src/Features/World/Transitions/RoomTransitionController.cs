@@ -113,7 +113,7 @@ public class RoomTransitionController : IDisposable
 	// sets screenTransitionState2/$01, so falling arrivals keep normal
 	// menu dispatch during the remaining palette and collapse updates.
 	internal bool GameplayMenusAvailable => !IsTransitioning || ExtendedSequenceMenusAvailable ||
-		_warpActive && _warpPhase == WarpPhase.FadeIn && _destinationFall &&
+		StationaryArrivalFadeCanHandoff || _warpActive && _warpPhase == WarpPhase.FadeIn && _destinationFall &&
 		!_destinationFallInitializationPending;
 	internal bool AwaitingLinkWarpState => _warpActive && (_warpPhase == WarpPhase.AwaitingLinkState || _player.SubrosiaWarpPending);
 	internal bool LinkArrivalActive => _warpActive && !ExtendedSequenceActive &&
@@ -570,6 +570,7 @@ public class RoomTransitionController : IDisposable
 
 	internal void HandOffArrivalPaletteToMenu()
 	{
+		if (TryHandOffStationaryArrivalFade()) return;
 		if (!_warpActive || _warpPhase != WarpPhase.FadeIn || !_destinationFall)
 			return;
 		// openMenu replaces the single native palette thread. Its closing
@@ -1816,14 +1817,16 @@ public class RoomTransitionController : IDisposable
 	}
 
 
+	// once the destination's first object pass has initialized Link, cutscene01
+	// can replace the arrival palette with a menu or interaction palette.
+	private bool StationaryArrivalFadeCanHandoff =>
+		_warpActive && _warpPhase == WarpPhase.FadeIn && _warpFrame > 0 &&
+		!_standingArrivalPending && !_roomArrivalGraphicsInitialization &&
+		!_destinationWalk && !_destinationFall && !ExtendedSequenceActive;
+
 	internal bool TryHandOffStationaryArrivalFade()
 	{
-		// native destination interactions can replace fadeinFromWhiteToRoom
-		// with their own palette thread. Wait until the first object update
-		// after loading, with Link already placed and no entrance motion.
-		if (!_warpActive || _warpPhase != WarpPhase.FadeIn || _warpFrame == 0 ||
-			_destinationWalk || _destinationFall || ExtendedSequenceActive)
-			return false;
+		if (!StationaryArrivalFadeCanHandoff) return false;
 		FinishWarp();
 		return true;
 	}

@@ -3,6 +3,56 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void ValidateSharedStationaryArrivalMenuRom()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, (root, batched) =>
+            {
+                var session = root._gameplaySession!;
+                var rooms = session.Rooms;
+                var memory = rooms.RuntimeState;
+                var player = root._scene.Player;
+                var transitions = session.Transitions;
+                var menus = session.Menus;
+                var app = new ApplicationValidationFixture(root);
+                rooms.SaveData.SetGlobalFlag(GlobalFlag.IntroDone);
+                session.Entities.Clear();
+                int group = rooms.ActiveGroup, roomId = rooms.CurrentRoom.Id;
+                const int packed = 0x22;
+                transitions.ApplyWarpWithFadeOut(player, new Warp(group, roomId, packed, 0,
+                    WarpSourceTransition.FadeOut, group, roomId, packed, 0, WarpDestinationTransition.Basic));
+                app.Step(1, Vector2.Zero, MenuRomActions(8), MenuRomActions(8), batched);
+                FailIf(menus.Lifecycle.IsActive, $"{game}: source fade must not admit inventory.");
+                app.Step((int)RoomTransitionController.WarpFadeFrames - 1, Vector2.Zero, batched: batched);
+                app.Step(1, Vector2.Zero, batched: batched);
+                FailIf(!transitions.IsTransitioning || !player.Visible,
+                    $"{game}: fixture must reach the initialized stationary arrival, before its palette finishes.");
+
+                // The native menu dispatcher reads the scroll and input gates,
+                // not the active palette mode. Compare a staged arrival fade.
+                var native = new MenuRom(rooms.SaveData, rooms.CurrentRoom);
+                int palette = memory.FieldAddress("wPaletteThread_mode");
+                int scroll = memory.FieldAddress("wScrollMode");
+                int opened = memory.FieldAddress("wOpenedMenuType");
+                native[palette] = 7; native[scroll] = 2;
+                native.Update(8, 8, 0);
+                FailIf(native[opened] != 0, $"{game}: native scrolling must reject inventory admission.");
+                native[scroll] = 1;
+                native.Update(8, 8, 1);
+                FailIf(native[opened] != 1 || native[palette] != 1,
+                    $"{game}: native Start must replace the stationary arrival palette with menu fade-out.");
+
+                var position = player.PrecisePosition;
+                app.Step(1, Vector2.Zero, MenuRomActions(8), MenuRomActions(8), batched);
+                FailIf(menus.Inventory.IsActive != (native[opened] == 1) ||
+                    menus.Lifecycle.CurrentPhase != Phase.OpeningFadeOut,
+                    $"{game}: stationary arrival must admit the same inventory edge as the ROM.");
+                app.Step(1, Vector2.Zero, batched: batched);
+                FailIf(transitions.IsTransitioning || !menus.Inventory.IsActive || player.PrecisePosition != position,
+                    $"{game}: menu ownership must finish the old arrival fade without moving Link.");
+            });
+    }
+
     private void ValidateSharedPackedWalkArrivalRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
