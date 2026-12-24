@@ -1094,7 +1094,7 @@ public sealed partial class RoomEntityManager : IDisposable
 	// bank0.updateInteractionsAndDrawAllSprites omits Link, items, enemies,
 	// parts, collisions and camera. The cutscene caller owns frame advancement
 	// and may invoke this twice in one native update (cutscene17 state2->3).
-	internal void UpdateNativeInteractionPass(Player player, int counter)
+	internal void UpdateNativeInteractionPass(Player player, int counter, bool lcdDisabled = false)
 	{
 		bool disabled = TextActiveSource() || InitializedObjectsDisabledSource() || (NativeObjectMask & 2) != 0;
 		InitializedInteractionUpdatesAllowed = !disabled;
@@ -1106,6 +1106,11 @@ public sealed partial class RoomEntityManager : IDisposable
 		{
 			if (entity.NativePool != NativeObjectPool.Interaction || entity is IRoomEntityLifetime { Finished: true } ||
 				disabled && !UpdatesDuringDialogue(entity)) continue;
+			// With LCD off, interactionInitGraphics installs the requested
+			// residency immediately instead of yielding to a VBlank transfer.
+			if (lcdDisabled && entity is INativeObjectGraphicsInitialization graphics &&
+				graphics.PendingGraphicsHeader is { } header)
+				ObjectGraphics.RequireForRoomObject(entity, header);
 			if (entity is IFixedRoomEntity fixedEntity) fixedEntity.UpdateFrame(frame, _pendingSpawns);
 			ProcessSpawns(frame);
 			if (entity is IRoomInteractionChildSource children) children.UpdateChildren(frame, _pendingSpawns);

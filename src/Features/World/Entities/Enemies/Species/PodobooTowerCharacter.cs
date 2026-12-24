@@ -23,8 +23,7 @@ internal sealed partial class PodobooTowerCharacter : EnemyCharacter
         Record = record;
         _random = random;
         _baseY = (int)position.Y;
-        InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record), positionedOam: true);
-        RestartAnimation(0);
+        InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record), positionedOam: true, deferNativeInitialization: true);
         Visible = false;
     }
 
@@ -37,7 +36,7 @@ internal sealed partial class PodobooTowerCharacter : EnemyCharacter
     internal void PrepareForScreenTransition()
     {
         if (State != 0) return;
-        _random.Next(); // enemyStandardUpdate@uninitialized's common var3d draw, including preload.
+        ConsumeNativeStandardInit(_random); // shared native properties and var3d, including preload.
         State = 8;
         Counter = _profile[0].Value;
     }

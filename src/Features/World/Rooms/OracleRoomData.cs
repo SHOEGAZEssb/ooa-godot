@@ -499,6 +499,19 @@ public sealed class OracleRoomData
         return (ReadNativeCollisionByte((byte)((y & 0xf0) | (x >> 4)), memory) & (1 << bit)) != 0;
     }
 
+    // loadRoomCollisions writes rows 0..10 on every load. The large-room
+    // bottom padding ($ceb0-$cebf) is written only on a large load; small
+    // rooms leave it resident. Keep this backing page history for native
+    // collision probes which travel through unused layout rows.
+    internal void PublishNativeCollisionPadding(OracleRuntimeState memory)
+    {
+        if (HeightInTiles == LargeRoomHeightInTiles)
+            for (int column = 0; column < 16; column++)
+                memory.SetWramByte(0xce00 + LargeRoomHeightInTiles * 16 + column, 0xff);
+        for (int column = 0; column < 16; column++)
+            memory.SetWramByte(0xcef0 + column, 0xff);
+    }
+
     internal byte ReadNativeCollisionByte(byte position, OracleRuntimeState? memory)
     {
         int column = position & 15, row = position >> 4;

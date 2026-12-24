@@ -307,6 +307,20 @@ internal sealed class BraceletRom
     }
     internal void CheckTileWarps() => _rom.Call(_game == OracleGame.Ages ? 0x60e9 : 0x5f84, bank: 1);
     internal void LoadNativeRoomCollisions() => _rom.Call(_game == OracleGame.Ages ? 0x157b : 0x1569, bank: 0);
+    internal void LoadNativeRoomCollisions(OracleRoomData room)
+    {
+        // Supply the native layout source and bank-three tile collision table,
+        // not an already-computed collision page. The ROM owns the padding.
+        for (int position = 0; position < OracleRoomData.LargeRoomHeightInTiles * 16; position++)
+        {
+            int x = position & 15, y = position >> 4;
+            _rom[0xcf00 + position] = x < room.WidthInTiles && y < room.HeightInTiles
+                ? room.GetMetatile(new Vector2(x * 16 + 8, y * 16 + 8)) : (byte)0;
+        }
+        for (int tile = 0; tile < 256; tile++) _rom.Bank(3, 0xdb00 + tile, room.GetCollision((byte)tile));
+        LoadNativeRoomCollisions();
+    }
+
     internal void AdvanceMaple() => _rom.Call(_game == OracleGame.Ages ? 0x636c : 0x62e4, bank: 5, objectPage: 0xd1);
     internal void AdvanceParts() => _rom.Call(_game == OracleGame.Ages ? 0x5e58 : 0x61dc,
         bank:_game == OracleGame.Ages ? 0x11 : 0x10);

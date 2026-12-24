@@ -3,6 +3,47 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void ValidateSharedLcdOffInteractionGraphicsRom()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, (root, batched) =>
+            {
+                bool ages = game == OracleGame.Ages;
+                if (ages) root.LoadDebugRoom(0, 0x47);
+                else root._seasonsGameplay!.DebugTravel(0, 0xb6);
+                var session = root._gameplaySession!;
+                var rooms = session.Rooms;
+                var entities = session.Entities;
+                var player = root._scene.Player;
+                var memory = rooms.RuntimeState;
+                entities.Clear();
+                rooms.SaveData.SetGlobalFlag(ages ? 0x16 : 0x2f, false);
+                if (ages) memory.SetField("wSentBackByStrangeForce", 0);
+                memory.SetField("wLoadingRoomPack", 0);
+                memory.SetField("wRoomStateModifier", 1);
+                memory.SetField("wDisabledObjects", 0);
+                root._scene.Dialogue.Close();
+                memory.SetField("wLoadedObjectGfxIndex", 0);
+                entities.ObjectGraphics.ClearResidentHeaders();
+                var native = new RoomInfoRom(rooms.SaveData, rooms.CurrentRoom, 0, 1, coldGraphics: true);
+                FailIf(!native.TryDisplay() || !EraOrSeasonInfoDatabase.For(rooms.AssetRoot).TryDisplay(rooms, entities),
+                    $"{game}: native LCD-off banner must allocate in the live interaction pool.");
+                var banner = entities.Entities<EraOrSeasonInfoDisplay>().Single();
+                int headers = memory.FieldAddress("wLoadedObjectGfx");
+                FailIf(memory.ReadWramByte(headers) != 0 || native.GraphicsByte(0) != 0,
+                    $"{game}: banner starts with genuinely cold graphics.");
+                entities.UpdateNativeInteractionPass(player, entities.FrameCounter, lcdDisabled: true);
+                native.Update();
+                byte expected = (byte)(ages ? 0x70 : 0x55);
+                FailIf(native.GraphicsByte(0) != expected || native.GraphicsByte(1) != 1 ||
+                    banner.Stage != EraOrSeasonInfoStage.Entering || native[4] != 1 || !banner.Visible,
+                    $"{game}: the LCD-off native handler must complete graphics and state zero synchronously.");
+                for (int offset = 0; offset < 16; offset++)
+                    FailIf(memory.ReadWramByte(headers + offset) != native.GraphicsByte(offset),
+                        $"{game}: LCD-off interaction graphics residency byte {offset} differs.");
+            });
+    }
+
     private static void CheckSharedScreenVariableClear(GameRoot root)
     {
         var rooms = root._gameplaySession!.Rooms;

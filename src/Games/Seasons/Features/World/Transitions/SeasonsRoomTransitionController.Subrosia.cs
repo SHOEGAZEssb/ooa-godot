@@ -70,7 +70,7 @@ internal sealed partial class SeasonsRoomTransitionController
             // checkDisplayEraOrSeasonInfo), then updateInteractions before
             // the ordinary object walk. Use the same live interaction pass
             // rather than a presentation-only initialization of room actors.
-            _entities.UpdateNativeInteractionPass(_player, _entities.FrameCounter);
+            _entities.UpdateNativeInteractionPass(_player, _entities.FrameCounter, lcdDisabled: true);
             memory.SetField("wCutsceneState", 2); memory.SetField("wGenericCutscene.cbb3", 0);
             memory.SetField("wLinkForceState", 0); memory.SetField("wWarpTransition", 8);
             _player.SetSubrosiaWarpObjectMask(0x81);

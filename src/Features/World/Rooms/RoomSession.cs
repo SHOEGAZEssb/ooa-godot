@@ -84,7 +84,7 @@ public sealed partial class RoomSession
         CurrentRoom = GetRoom(startingGroup, startingRoom);
         InitializeDungeonReturnState();
         InitializeShopState();
-        _content.ActivateRoom(CurrentRoom);
+        ActivateCurrentRoom();
         _content.InitializeRoomState(ActiveGroup, CurrentRoom, _saveData, _runtimeState);
         if (countAsRoomEntry) MarkRoomVisited(startingGroup, startingRoom);
         CurrentRoom.UpdateAnimation(_animationTick());
@@ -116,7 +116,7 @@ public sealed partial class RoomSession
         ActiveGroup = group;
         CurrentRoom = GetRoom(group, room);
         InitializeShopState();
-        _content.ActivateRoom(CurrentRoom);
+        ActivateCurrentRoom();
         _content.InitializeRoomState(ActiveGroup, CurrentRoom, _saveData, _runtimeState);
         if (countAsEntry) MarkRoomVisited(group, room);
         SynchronizeAnimation(previousAnimationGroup, CurrentRoom);
@@ -130,7 +130,7 @@ public sealed partial class RoomSession
         if (!checkpoint) _saveData.AddGashaMaturity(_content.RoomLoadMaturity);
         CurrentRoom = GetRoom(ActiveGroup, CurrentRoom.Id);
         InitializeShopState();
-        _content.ActivateRoom(CurrentRoom);
+        ActivateCurrentRoom();
         _content.InitializeRoomState(ActiveGroup, CurrentRoom, _saveData, _runtimeState);
         if (!checkpoint) MarkRoomVisited(ActiveGroup, CurrentRoom.Id);
         CurrentRoom.UpdateAnimation(_animationTick());
@@ -147,7 +147,7 @@ public sealed partial class RoomSession
         ActiveGroup = group;
         CurrentRoom = GetRoom(group, room);
         InitializeShopState();
-        _content.ActivateRoom(CurrentRoom);
+        ActivateCurrentRoom();
         if(restartAnimations)_resetAnimationTick();
         SynchronizeAnimation(previousAnimationGroup, CurrentRoom);
         // disableLcdAndLoadRoom_body restores $01 after func_131f; scripts
@@ -161,7 +161,7 @@ public sealed partial class RoomSession
     {
         int previousAnimationGroup=CurrentRoom.AnimationGroup;
         ActiveGroup=group;CurrentRoom=GetRoom(group,room);
-        _content.ActivateRoom(CurrentRoom);
+        ActivateCurrentRoom();
         SynchronizeAnimation(previousAnimationGroup,CurrentRoom);
         return CurrentRoom;
     }
@@ -196,7 +196,7 @@ public sealed partial class RoomSession
         ActiveGroup = group;
         CurrentRoom = room;
         InitializeShopState();
-        _content.ActivateRoom(CurrentRoom);
+        ActivateCurrentRoom();
         _content.InitializeRoomState(ActiveGroup, CurrentRoom, _saveData, _runtimeState);
         MarkRoomVisited(group, room.Id, updateMinimap);
         SynchronizeAnimation(previousAnimationGroup, CurrentRoom);
@@ -212,6 +212,12 @@ public sealed partial class RoomSession
         _runtimeState.SetField("wScreenTransitionState",0);
         _runtimeState.SetField("wScreenTransitionState2",0);
         _runtimeState.SetField("wScreenTransitionState3",0);
+    }
+
+    private void ActivateCurrentRoom()
+    {
+        CurrentRoom.PublishNativeCollisionPadding(_runtimeState);
+        _content.ActivateRoom(CurrentRoom);
     }
 
     private void InitializeShopState() =>

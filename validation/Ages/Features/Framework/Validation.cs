@@ -1635,6 +1635,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSharedLinkSlotRetirementRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedRoomPackGraphics, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedDynamicSparkleGraphicsRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedLcdOffInteractionGraphicsRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedScrollTreasureGraphicsRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedTextboxControlHandoffRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedStalfosScrollRom, requiresRom: true, usesAgesFixture: false);
@@ -1792,6 +1793,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSharedOwlPartAdmissionRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedBossShadowAdmissionRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedDetectionHelperRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedDetectionHelperRetainedPaddingRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedMysterySeedFlightRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsMysteryTreeArrivalRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateRoom180OwlStatue);

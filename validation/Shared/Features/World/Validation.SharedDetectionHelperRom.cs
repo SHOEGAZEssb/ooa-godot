@@ -10,6 +10,58 @@ public sealed partial class ValidationRoot
         public void SignalDetection() => Detected = true;
     }
 
+    private void ValidateSharedDetectionHelperRetainedPaddingRom()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, (root, batched) =>
+            {
+                bool ages = game == OracleGame.Ages;
+                if (ages) root.LoadDebugRoom(4, 0x70);
+                else root._seasonsGameplay!.DebugTravel(4, 0x38);
+                var session = root._gameplaySession!;
+                var world = session.Entities;
+                var rooms = session.Rooms;
+                var player = root._scene.Player;
+                var memory = rooms.RuntimeState;
+                var large = rooms.CurrentRoom;
+                FailIf(large.HeightInTiles != OracleRoomData.LargeRoomHeightInTiles, $"{game}: expected a large source room.");
+                var native = new BraceletRom(large, new Vector2(40, 40), 2, 0xff, game: game);
+                native.SetNativeByte(memory.FieldAddress("wActiveGroup"), (byte)rooms.ActiveGroup);
+                native.LoadNativeRoomCollisions(large);
+                if (ages) root.LoadDebugRoom(1, 0x80);
+                else root._seasonsGameplay!.DebugTravel(0, 0x9b);
+                var room = rooms.CurrentRoom;
+                FailIf(room.HeightInTiles == OracleRoomData.LargeRoomHeightInTiles, $"{game}: expected a small destination room.");
+                world.Clear(); player.WarpTo(new(40, 40));
+                native.SetNativeByte(memory.FieldAddress("wActiveGroup"), (byte)rooms.ActiveGroup);
+                native.LoadNativeRoomCollisions(room);
+                for (int column = 0; column < 16; column++)
+                {
+                    int at = 0xceb0 + column;
+                    FailIf(native.ReadNativeByte(at) != 0xff || memory.ReadWramByte(at) != native.ReadNativeByte(at),
+                        $"{game}: large-room bottom padding must survive into small-room collision page at ${at:x4}.");
+                }
+                var position = new Vector2(86, 170);
+                var source = new DetectionFixtureSource { DetectionPosition = position, DetectionAngle = 16 };
+                var ray = new DetectionHelperRoomEntity(world, () => source, subid: 1, position: position, angle: 16);
+                world.AddEntity(ray);
+                const int slot = 0xd0c0;
+                native.SetNativeByte(slot, 1); native.SetNativeByte(slot + 1, PartId.DetectionHelper);
+                native.SetNativeByte(slot + 2, 1); native.SetNativeByte(slot + 9, 16);
+                native.Word(slot + 10, (int)position.Y * 256); native.Word(slot + 12, (int)position.X * 256);
+                var app = new ApplicationValidationFixture(root);
+                for (int visit = 0; visit < 2; visit++)
+                {
+                    app.StepLogicalUpdates(1, Vector2.Zero, batched: batched);
+                    native.Word(0xd00c, (int)(256 * player.PrecisePosition.X));
+                    native.Word(0xd00a, (int)(256 * player.PrecisePosition.Y));
+                    native.AdvanceParts();
+                    FailIf(ray.Finished != (native.ReadNativeByte(slot) == 0) || ray.Finished != (visit == 1),
+                        $"{game}: downward detector must retire when it reaches retained row $b, visit {visit}.");
+                }
+            });
+    }
+
     private void ValidateSharedDetectionHelperRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
