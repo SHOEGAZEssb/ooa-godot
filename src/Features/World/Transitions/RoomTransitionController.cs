@@ -1780,7 +1780,7 @@ public class RoomTransitionController : IDisposable
 		// while screenTransitionState1 reveals the new room's columns.
 		_roomArrivalGraphicsInitialization = !ExtendedSequenceActive &&
 			(_warpPhase == WarpPhase.RoomLoadColumnReveal || _warpPhase == WarpPhase.FadeIn &&
-				(_nativeLinkFade || _directObjectFade || _roomPackArrival is not null ||
+				(_nativeLinkFade || _directObjectFade || _roomPackArrival is not null || warp.MountedArrival ||
 				 _warpFadeOutFrames == DelayedWarpFadeFrames));
 		_warpFrame = 0.0f;
 		ResetCamera();

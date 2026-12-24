@@ -12,11 +12,20 @@ internal sealed class SeasonsDekuScrubRoomEntity : NativeNpcRoomEntity, IAlwaysU
         NativeObjectInstruction source, OracleRoomData room)
         : base(data.Create(source, room, session.World.SpritePalettes), session.Memory, session.Link,
             index => data.Animation(source.Id, index), data.Text)
-    { _session = session; _data = data; }
+    {
+        _session = session;
+        _data = data;
+        // dekuScrub.s tests the companion before loading its palette and graphics.
+        InitializationGraphics = () => HasMatchingCompanion
+            ? InteractionGraphicsHeaders.For(AssetRoot).Get(source.Id, source.SubId) : null;
+    }
+
+    private bool HasMatchingCompanion =>
+        _session.Save.ReadField("wAnimalCompanion") == _data.NativeTable("deku-companions")[Npc.Record.SubId];
 
     protected override bool InitializeNpc(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
     {
-        if (_session.Save.ReadField("wAnimalCompanion") != _data.NativeTable("deku-companions")[Npc.Record.SubId])
+        if (!HasMatchingCompanion)
         { Delete(); return false; }
         WriteByte(0x40, ReadByte(0x40) | 0x80);
         SetHighTextIndex(SeasonsTalkNpcDatabase.LinkedSecretPage);

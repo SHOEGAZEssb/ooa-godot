@@ -11,6 +11,8 @@ public sealed partial class ValidationRoot
             (2, new(32, 108)), (3, new(88, 121)), (4, new(72, 92)) })
             WithGameplayCheckpoint(OracleGame.Seasons, (root, batched) =>
                 CompareWaterfallRide(root, batched, subId, start));
+        WithGameplayCheckpoint(OracleGame.Seasons, (root, batched) =>
+            CompareWaterfallRide(root, batched, 3, new(88, 121), masterDiver: true));
     }
 
     private static void CheckSeasonsWaterfallTable()
@@ -107,7 +109,8 @@ public sealed partial class ValidationRoot
         FailIf(!session.Transitions.ScrollActive || rooms.CurrentRoom.Id != 0x37, "Ages waterfall did not force a south scroll.");
     }
 
-    private static void CompareWaterfallRide(FrontendValidationRoot root, bool batched, int subId, Vector2 start)
+    private static void CompareWaterfallRide(FrontendValidationRoot root, bool batched, int subId, Vector2 start,
+        bool masterDiver = false)
     {
         var s = root._seasonsGameplay!;
         var app = new ApplicationValidationFixture(root);
@@ -115,6 +118,7 @@ public sealed partial class ValidationRoot
         int room = subId == 4 ? 0x5a : 0x2e, season = subId == 4 ? 2 : 0;
         // stage a retained riding body, including Dimitri's state 1 collision radii.
         s.Inventory.AssignAnimalCompanion(0x0c);
+        if (masterDiver) s.Inventory.GiveTreasure(TreasureId.Essence, 2); // master diver can appear in the middle cave
         var linkStart = start + new Vector2(0x10 / 256f, 0x8c / 256f);
         s.Link.WarpTo(linkStart);
         CompanionRuntimeState.BeginAnimalRide(memory, s.Save, 0x0c, start, 0);
@@ -143,7 +147,30 @@ public sealed partial class ValidationRoot
         rom[0xcd00] = 1; rom[0xcd04] = 2; rom[0xcd0c] = 154; rom[0xcd0d] = 121;
         rom[0xcc32] = (byte)season;
         rom.ParseObjectAddress(NativeObjectStreamDatabase.For(s.Rooms.AssetRoot).Root(0, room));
+        // A matched cold residency table exposes real transfers rather than
+        // depending on whatever graphics the previous fixture left resident.
+        const int cursor = 0xcc05, headers = cursor + 2;
+        s.Entities.ObjectGraphics.ClearResidentHeaders();
+        memory.SetWramByte(cursor, 0);
+        rom.SetNativeByte(cursor, 0);
+        for (int i = 0; i < 16; i++) rom.SetNativeByte(headers + i, 0);
         int update = 0;
+        var coldHeaders = new List<byte>();
+        HashSet<byte> NativeHeaders() => Enumerable.Range(0, 8)
+            .Select(i => rom.ReadNativeByte(headers + 2 * i)).Where(header => header != 0).ToHashSet();
+        void AdvanceNativeArrival()
+        {
+            var resident = NativeHeaders();
+            rom.AdvancePaletteThread();
+            rom.UpdateLinkItems(++update, 0, interactions: true);
+            // The atomic ROM fixture runs with LCD off, so model the native
+            // palette thread visits for each cold graphics admission it made.
+            foreach (byte loaded in NativeHeaders().Except(resident))
+            {
+                coldHeaders.Add(loaded);
+                rom.AdvancePaletteThread();
+            }
+        }
         string Context() => $"Seasons $1f:${subId:x2} update {update} batched={batched}";
         void CompareSlot(int slot)
         {
@@ -157,7 +184,12 @@ public sealed partial class ValidationRoot
             FailIf(pos.X * 256 != rom.Word(0xd10c) || pos.Y * 256 != rom.Word(0xd10a) ||
                 memory.ReadField("wLinkObjectIndex") != rom.ReadNativeByte(0xcc48) ||
                 s.Save.LastAnimalMountY != rom[0xc638] || s.Save.LastAnimalMountX != rom[0xc639],
-                $"{Context()} Dimitri {pos}/ROM ({rom.Word(0xd10c)/256f},{rom.Word(0xd10a)/256f}).");
+                $"{Context()} Dimitri {pos}/ROM ({rom.Word(0xd10c)/256f},{rom.Word(0xd10a)/256f}); " +
+                $"fade {s.Transitions.PhaseName}/{rom.ReadNativeByte(0xc4ab):x2}:{rom.ReadNativeByte(0xc4ad):x2}, " +
+                $"scroll {memory.ReadField("wScrollMode"):x2}/{rom[0xcd00]:x2}, " +
+                $"extra {string.Join(",", coldHeaders.Select(h => h.ToString("x2")))}; " +
+                $"native gfx {string.Join(",", Enumerable.Range(0, 8).Select(i => rom.ReadNativeByte(headers + 2 * i).ToString("x2")))}; " +
+                $"clone gfx {string.Join(",", Enumerable.Range(0, 8).Select(i => memory.ReadWramByte(headers + 2 * i).ToString("x2")))}.");
         }
         void CompareRetainedLink()
         {
@@ -209,10 +241,10 @@ public sealed partial class ValidationRoot
         }
         Approach();
         Fade();
+        long hostStart = app.UpdateCount;
         app.Step(33, Vector2.Zero, batched: batched, afterUpdate: () =>
         {
-            rom.AdvancePaletteThread();
-            rom.UpdateLinkItems(++update, 0, interactions: true);
+            AdvanceNativeArrival();
             CompareBody();
             CompareSlot(0xd240);
             if (!s.Transitions.IsTransitioning) CompareRetainedLink();
@@ -220,6 +252,13 @@ public sealed partial class ValidationRoot
                 s.Sound.NativeActiveMusic != rom.ReadNativeByte(0xcc51),
                 $"{Context()} arrival fade {s.Transitions.IsTransitioning}/{rom.ReadNativeByte(0xc4ab)}, music {s.Sound.NativeActiveMusic}/{rom.ReadNativeByte(0xcc51)}.");
         });
+        if (masterDiver || subId == 4)
+        {
+            byte expectedHeader = masterDiver ? (byte)0x32 : (byte)0x33;
+            FailIf(!coldHeaders.Contains(expectedHeader) || app.UpdateCount - hostStart != 33 + coldHeaders.Count,
+                $"{Context()} cold cave NPC header {expectedHeader:x2} must consume native VBlank continuations.");
+            if (masterDiver) return; // the original three route fixtures continue through their return crossings below
+        }
         for (int i = 0; i < 48 && !s.Scrolling; i++)
         {
             app.Step(1, Vector2.Down);
@@ -245,22 +284,25 @@ public sealed partial class ValidationRoot
         rom.UpdateLinkItems(++update, 0, interactions: true);
         Fade();
         FailIf(s.RoomId != room || s.Rooms.ActiveGroup != 0, $"{Context()} did not return to the falls.");
-        app.Step(34, Vector2.Zero, batched: batched, afterUpdate: () =>
-        {
-            rom.AdvancePaletteThread();
-            rom.UpdateLinkItems(++update, 0, interactions: true);
-            rom.AdvanceScreenBoundary();
-            CompareBody();
-            bool forced = rom[0xcd00] == 4;
-            FailIf(s.Scrolling != forced || s.Transitions.IsTransitioning != (forced || rom.ReadNativeByte(0xc4ab) != 0),
-                $"{Context()} unexpected return fade or re-entry.");
-            if (!forced)
+        // The forced scroll may be requested one visit earlier when a cold
+        // banner transfer advanced the arrival palette. Stop at that native
+        // request; the scroll initialization is compared separately below.
+        for (int visit = 0; visit < 34 && rom[0xcd00] != 4; visit++)
+            app.Step(1, Vector2.Zero, batched: batched, afterUpdate: () =>
             {
-                if (!s.Transitions.IsTransitioning) CompareRetainedLink();
-                CompareSlot(0xd240);
-                if (room == 0x2e) CompareSlot(0xd340);
-            }
-        });
+                AdvanceNativeArrival();
+                rom.AdvanceScreenBoundary();
+                CompareBody();
+                bool forced = rom[0xcd00] == 4;
+                FailIf(s.Scrolling != forced || s.Transitions.IsTransitioning != (forced || rom.ReadNativeByte(0xc4ab) != 0),
+                    $"{Context()} unexpected return fade or re-entry.");
+                if (!forced)
+                {
+                    if (!s.Transitions.IsTransitioning) CompareRetainedLink();
+                    CompareSlot(0xd240);
+                    if (room == 0x2e) CompareSlot(0xd340);
+                }
+            });
         FailIf(!s.Link.CompanionRideActive || s.Scrolling != (subId == 3), $"{Context()} rider lost on return.");
         if (s.Scrolling)
         {
