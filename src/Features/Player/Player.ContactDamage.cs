@@ -160,7 +160,18 @@ public partial class Player
         if (!ignoreHeight && ((memory.ReadField("wLinkGrabState") & 0xbe) != 0 ||
             memory.ReadField("wLinkDeathTrigger") != 0 ||
             !RoomEntityManager.ObjectCollisionZOverlaps(EnemyContactZ, actorZ, 7))) return false;
-        if (CompanionRuntimeState.ControlsLink(memory))
+        return NativeActiveLinkOverlaps(bounds);
+    }
+
+    // bank0.objectCheckCollidedWithLink reads the active D0/D1 object's
+    // own Z and collision radii, even when the displayed rider is offset.
+    internal bool NativeActiveLinkOverlaps(Rect2 bounds, int? actorZ = null)
+    {
+        var memory = _inventory.RuntimeState;
+        bool mounted = CompanionRuntimeState.ControlsLink(memory);
+        int linkZ = mounted ? unchecked((sbyte)memory.ReadWramByte(0xd10f)) : unchecked((sbyte)ObjectZHigh);
+        if (actorZ is int z && !RoomEntityManager.ObjectCollisionZOverlaps(linkZ, z, 7)) return false;
+        if (mounted)
         {
             var radii = CompanionRuntimeState.ReadCollisionRadii(memory);
             return RoomEntityManager.ObjectCollisionXYOverlaps(bounds,

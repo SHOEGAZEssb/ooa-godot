@@ -3234,18 +3234,19 @@ public sealed partial class ValidationRoot
         int countBeforeSword = _entities.Entities<KeeseCharacter>().Count;
         int killSoundsBeforeSword =
             _sound.PlayRequestsFor(SoundId.SndKillEnemy);
+        _entities.ApplySwordHit(normalKeese.CollisionBounds.Grow(1.0f),
+            normalKeese.Position + Vector2.Left * 16.0f);
+        _entities.ResolvePostObjectCollisions(_player);
         FailIf(
-            !_entities.ApplySwordHit(
-                normalKeese.CollisionBounds.Grow(1.0f),
-                normalKeese.Position + Vector2.Left * 16.0f) ||
-            !normalKeese.PendingKnockbackDeath ||
+            !normalKeese.NativeHitPending || !normalKeese.PendingKnockbackDeath ||
             normalKeese.CollisionEnabled ||
             _entities.Entities<KeeseCharacter>().Count != countBeforeSword ||
             _sound.PlayRequestsFor(SoundId.SndKillEnemy) !=
                 killSoundsBeforeSword,
             "The lethal level-1 sword hit did not retain ENEMY_KEESE for " +
             "its collision-disabled recoil.");
-        for (int frame = 0; frame < 0x08; frame++)
+        normalKeese.UpdateFrame(_player.Position, 0); // JUST_HIT consumes the next visit before recoil.
+        for (int frame = 1; frame <= 0x08; frame++)
             normalKeese.UpdateFrame(_player.Position, frame);
         FailIf(
             _entities.Entities<KeeseCharacter>().Count != countBeforeSword ||
@@ -3253,7 +3254,7 @@ public sealed partial class ValidationRoot
             _sound.PlayRequestsFor(SoundId.SndKillEnemy) !=
                 killSoundsBeforeSword,
             "Lethal ENEMY_KEESE recoil did not complete before the death update.");
-        normalKeese.UpdateFrame(_player.Position, 0x08);
+        normalKeese.UpdateFrame(_player.Position, 0x09);
         _entities.AdvanceEntityFrames(0.0, _player);
         FailIf(
             _entities.Entities<KeeseCharacter>().Count != countBeforeSword - 1 ||

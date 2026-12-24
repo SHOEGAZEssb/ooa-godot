@@ -304,7 +304,7 @@ public partial class ItemDropEffect : TransitionOffsetNode2D, ITerrainShadowSour
             }
             // state3 checks Link before carrier liveness and before copying
             // position. Unlike the normal pickup check, this ignores Z.
-            if (Player.EnemyCollisionOverlaps(player.ActiveLinkObjectPosition, CollisionBounds))
+            if (player.NativeActiveLinkOverlaps(CollisionBounds))
                 Collect(player);
             else if (carrier is { } live && live.ItemId == _carrierId)
             {
@@ -648,9 +648,7 @@ public partial class ItemDropEffect : TransitionOffsetNode2D, ITerrainShadowSour
     {
         // objectCheckCollidedWithLink compares high bytes, including the
         // negative XY boundary and Link's signed Z instead of absolute Z.
-        return RoomEntityManager.ObjectCollisionZOverlaps(
-                unchecked((sbyte)player.ObjectZHigh), _zFixed >> 8, ZCollisionRadius) &&
-            Player.EnemyCollisionOverlaps(player.ActiveLinkObjectPosition, CollisionBounds);
+        return player.NativeActiveLinkOverlaps(CollisionBounds, _zFixed >> 8);
     }
 
     internal bool TryCollectWithSword(Rect2 hitbox) =>

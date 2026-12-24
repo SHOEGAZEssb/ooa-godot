@@ -3,8 +3,10 @@ namespace Oracles;
 
 internal sealed class KeeseRoomEntity
     : CombatEnemyRoomEntityAdapter<KeeseCharacter>, IFixedRoomEntity, ISomariaBlockCollisionRoomEntity,
-        IBoomerangCollisionRoomEntity, INativeEnemyCounter2RoomEntity, IScreenTransitionPreloadRoomEntity
+        IBoomerangCollisionRoomEntity, INativeEnemyCounter2RoomEntity, IScreenTransitionPreloadRoomEntity,
+        IPostObjectMeleeCollisionRoomEntity
 {
+    public bool MeleeReportsContact => true;
     public int Counter2 { get => Entity.Counter2; set => Entity.Counter2 = value; }
     public KeeseRoomEntity(
         KeeseCharacter keese,
@@ -17,7 +19,7 @@ internal sealed class KeeseRoomEntity
                 combatSource,
                 keese,
                 keese.Record.DamageQuarters,
-                (_, damage) => keese.TakeSwordHit(damage),
+                keese.TakeDeferredSwordHit,
                 keese.TakeSwordHit,
                 keese.ApplySwordKnockback,
                 soundRequested,

@@ -334,7 +334,7 @@ public sealed partial class ValidationRoot
         FailIf(dry is null, $"{context}: cart pickup fixture requires dry native floor.");
         player.WarpTo(dry!.Value);
         foreach (var (dx, z, expected) in new (int, int, bool)[]
-            { (10, 0, false), (0, -7, false), (-10, 7, true) })
+            { (10, 0, false), (0, -7, false), (-10, 7, true), (-5, 0, true) })
         {
             entities.Clear();
             var drop = entities.Spawn<ItemDropEffect>(new ItemDropSpawn(ItemDropDatabase.FiveRupees,
@@ -369,6 +369,25 @@ public sealed partial class ValidationRoot
             for (int i = 0; i < 0x40; i++)
                 native[itemAddress + i] = memory.ReadWramByte(itemAddress + i);
             int before = inventory.Rupees;
+            if (dx == -5)
+            {
+                // The rider is offset from the cart, and the active D1 object's
+                // radius bytes are zero. At this edge the cart weapon can hit
+                // the part, but its direct PART update must not collect it.
+                Vector2 cartPosition = drop.Position + Vector2.Right * dx;
+                player.SetMinecartRidePosition(cartPosition, ObjectDirection.Left, 0, Vector2.Zero);
+                memory.SetField("wLinkObjectIndex", 0xd1);
+                memory.SetWramByte(0xd126, 0); memory.SetWramByte(0xd127, 0);
+                native[memory.FieldAddress("wLinkObjectIndex")] = 0xd1;
+                native[0xd100] = 3; native[0xd101] = SpecialObjectId.Minecart;
+                native[0xd10b] = (byte)cartPosition.Y; native[0xd10d] = (byte)cartPosition.X;
+                int overlap = memory.Game == OracleGame.Ages ? ObjectCollisionRom.LinkOverlap : 0x1c07;
+                FailIf(native.Call(overlap, 0xd2c0) || player.NativeActiveLinkOverlaps(drop.CollisionBounds, 0),
+                    $"{context}: direct PART pickup must use the active cart's zero radii.");
+                drop.UpdateFrame(player, entities.FrameCounter);
+                FailIf(drop.Collected || drop.NativeHealth != 1 || inventory.Rupees != before,
+                    $"{context}: native cart body missed; collection must wait for the weapon and next part visit.");
+            }
             native.Call(native.ScanAddress);
             entities.ResolvePostObjectCollisions(player);
             FailIf(native[itemAddress + 0x2a] != 0 || memory.ReadWramByte(itemAddress + 0x2a) != 0 ||

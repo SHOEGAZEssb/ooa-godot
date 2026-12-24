@@ -19,7 +19,6 @@ public partial class KeeseCharacter : EnemyCharacter
     private int _turnAmount;
     private int _speed;
     private bool _flying;
-    private bool _hookHitPending;
 
     public KeeseDefinition Record { get; private set; }
     internal KeeseState State => _state;
@@ -46,7 +45,7 @@ public partial class KeeseCharacter : EnemyCharacter
         _random = random;
         _initialized = false; _state = KeeseState.Uninitialized;
         _counter1 = _counter2 = _angle = _turnAmount = _speed = 0;
-        _flying = _hookHitPending = false;
+        _flying = false;
 
         InitializeEnemy(
             position,
@@ -83,15 +82,6 @@ public partial class KeeseCharacter : EnemyCharacter
     internal void UpdateFrame(Vector2 linkPosition, int frameCounter, Vector2? angleTarget = null)
     {
         if (!_initialized) { InitializeStateZero(); return; }
-        if (_hookHitPending)
-        {
-            // keese.s returns on ENEMYSTATUS_JUST_HIT before recoil or
-            // movement. updateEnemies still advances invincibility on that
-            // update after the native handler returns.
-            _hookHitPending = false;
-            AdvanceInvincibilityCounter();
-            return;
-        }
         if (IsDead)
             return;
         if (BeginFrame())
@@ -103,18 +93,19 @@ public partial class KeeseCharacter : EnemyCharacter
             UpdateNormalKeese(frameCounter);
     }
 
+    internal override bool TakeSwordHit(Vector2 sourcePosition, int damage) => TakeSwordHit(damage);
+
     internal bool TakeSwordHit(int damage)
     {
-        if (IsDead || InvincibilityCounter > 0)
+        if (IsDead || !CollisionEnabled || InvincibilityCounter != 0)
             return false;
         return ApplyDamage(damage, invincibilityFrames: 0);
     }
 
     internal bool TakeSwitchHookHit(Vector2 linkPosition, int damage)
     {
-        if (!CollisionEnabled || !TakeSwordHit(damage)) return false;
+        if (!TakeDeferredSwordHit(linkPosition, damage)) return false;
         ApplySwordKnockback(linkPosition, EnemyKnockbackStrength.Low);
-        _hookHitPending = true;
         return true;
     }
 
