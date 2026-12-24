@@ -79,9 +79,8 @@ internal sealed partial class WaterTektiteCharacter : EnemyCharacter
 
     internal bool TakeSwitchHookHit(Vector2 origin, int damage)
     {
-        if (!TakeSwordHit(origin, damage)) return false;
+        if (!TakeDeferredSwordHit(origin, damage)) return false;
         ApplySwordKnockback(origin, EnemyKnockbackStrength.Low);
-        DeferNativeHitStatus();
         return true;
     }
 

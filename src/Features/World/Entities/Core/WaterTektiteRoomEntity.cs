@@ -3,8 +3,9 @@ namespace Oracles;
 
 internal sealed class WaterTektiteRoomEntity : CombatEnemyRoomEntityAdapter<WaterTektiteCharacter>,
     IFixedRoomEntity, IScreenTransitionPreloadRoomEntity, IBoomerangCollisionRoomEntity,
-    ISomariaBlockCollisionRoomEntity, INativeEnemyCounter1RoomEntity
+    ISomariaBlockCollisionRoomEntity, INativeEnemyCounter1RoomEntity, IPostObjectMeleeCollisionRoomEntity
 {
+    public bool MeleeReportsContact => true;
     // waterTektike_decideNewAngle overwrites an inherited counter1 with $40
     // on the first dispatch, including destination preload during scrolling.
     public int Counter1 { get => Entity.Counter; set => Entity.Counter = value; }
@@ -15,7 +16,7 @@ internal sealed class WaterTektiteRoomEntity : CombatEnemyRoomEntityAdapter<Wate
         EnemyCombatSourceDescriptor source, Action<int> soundRequested, Func<Vector2?> scentTarget)
         : base(enemy, enemy.SetTransitionDrawOffset,
             EnemyCombatDescriptor.WithContactDamage(source, enemy, enemy.Record.DamageQuarters,
-                enemy.TakeSwordHit, enemy.TakeBurnHit, enemy.ApplySwordKnockback,
+                enemy.TakeDeferredSwordHit, enemy.TakeBurnHit, enemy.ApplySwordKnockback,
                 soundRequested)) { _scentTarget = scentTarget; }
 
     public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns) =>
