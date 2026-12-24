@@ -115,7 +115,13 @@ public sealed partial class ValidationRoot
                             foreach (int offset in new[] { 0x40, 0x41, 0x42, 0x43, 0x44, 0x46, 0x47, 0x49, 0x4a, 0x4b, 0x4c, 0x4d,
                                 0x4e, 0x4f, 0x50, 0x54, 0x55, 0x5a, 0x5c, 0x7a, 0x7b })
                                 Compare($"${page+offset:x4}", actor.ReadByte(offset), rom[page + offset]);
-                            if (slot == 2) continue;
+                            if (slot == 2)
+                            {
+                                Compare("logic-only chase controller", actor.Npc.IsLogicOnly ? 1 : 0, 1);
+                                Compare("controller animation counter", actor.ReadByte(0x60), rom[page + 0x60]);
+                                Compare("controller animation parameter", actor.ReadByte(0x61), rom[page + 0x61]);
+                                continue;
+                            }
                             Compare($"animation {slot}", actor.Npc.CurrentAnimationCounter, rom[page + 0x60]);
                             if (tick % 32 == 1)
                             {

@@ -46,8 +46,11 @@ internal partial class SeasonsGameplaySession : GameplaySceneGraph, IGameplayObj
     internal GameplaySession? Engine => _released ? null : _session;
     internal GameplayMenus? Menus => Engine?.Menus;
     internal InteractionController Interactions => Engine!.Interactions;
+    // b2_updateMenus checks actual text and menu-disable bytes, not whether
+    // an interaction still owns a reward pose. Start+Select may suspend it on
+    // the first update after text closes, before the next Link/object visit.
     internal bool MenuOpeningAvailable => Transitions.GameplayMenusAvailable && Opening?.Fading != true && !Dialogue.IsOpen &&
-        !Link.GaleActive && !Link.IsDying && !Interactions.DialogueOpen && Memory.ReadField("wLinkPlayingInstrument") == 0 &&
+        !Link.GaleActive && !Link.IsDying && Memory.ReadField("wLinkPlayingInstrument") == 0 &&
         Opening?.NativeLink.Active != true && !Entities.PlayerMenusDisabled && !Link.ElectricShockActive;
     internal bool DebugOpeningAvailable => Opening?.Fading != true &&
         Opening?.NativeLink.Active != true && Opening?.Screen.Visible != true;

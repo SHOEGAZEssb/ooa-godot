@@ -53,6 +53,55 @@ public sealed partial class ValidationRoot
             });
     }
 
+    private void ValidateSharedRewardMenuAdmissionRom()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, (root, batched) =>
+            {
+                var session = root._gameplaySession!;
+                var rooms = session.Rooms;
+                var memory = rooms.RuntimeState;
+                var player = root._scene.Player;
+                var dialogue = root._scene.Dialogue;
+                var app = new ApplicationValidationFixture(root);
+                session.Entities.Clear();
+                rooms.SaveData.SetGlobalFlag(GlobalFlag.IntroDone);
+                player.ClearNativeItemParents();
+                player.Inventory.LoseTreasure(TreasureId.Feather);
+                player.Inventory.EquipA(0); player.Inventory.EquipB(0);
+                player.WarpTo(player.PrecisePosition);
+                memory.SetField("wDisabledObjects", 0);
+                memory.SetField("wMenuDisabled", 0);
+                var grant = new GroundTreasureGrantRequest(rooms.ActiveGroup, rooms.CurrentRoom.Id, 0,
+                    (int)player.Position.Y, (int)player.Position.X, "TREASURE_OBJECT_FEATHER_00",
+                    "treasure.s:grabMode2 menu admission after text closes") { GrabMode = TreasureGrabMode.TwoHands };
+                var reward = session.Entities.Spawn<GroundTreasurePickup>(new GroundTreasureRecordSpawn(
+                    grant.Resolve(TreasureDatabase.For(rooms.AssetRoot))));
+                for (int visit = 0; visit < 12 && (memory.ReadWramByte(0xd030) != 0x0f || !dialogue.IsOpen); visit++)
+                    app.Step(1, Vector2.Zero, batched: batched);
+                FailIf(!reward.Held || !dialogue.IsOpen || memory.ReadWramByte(0xd030) != 0x0f,
+                    $"{game}: native held treasure must still own its get-item pose.");
+                var native = new MenuRom(rooms.SaveData, rooms.CurrentRoom);
+                int opened = memory.FieldAddress("wOpenedMenuType"), text = memory.FieldAddress("wTextIsActive");
+                native[memory.FieldAddress("wScrollMode")] = 1;
+                native[memory.FieldAddress("wMenuDisabled")] = 0;
+                native[memory.FieldAddress("wDisableLinkCollisionsAndMenu")] = 0;
+                native[memory.FieldAddress("wDisabledObjects")] = memory.ReadField("wDisabledObjects");
+                native[text] = 1;
+                native.Update(12, 12, 0);
+                app.Step(1, Vector2.Zero, MenuRomActions(12), MenuRomActions(12), batched);
+                FailIf(native[opened] != 0 || session.Menus.Lifecycle.IsActive, $"{game}: text must reject the save-menu chord.");
+                app.Step(1, Vector2.Zero, batched: batched);
+                native.Update(0, 0, 1);
+                dialogue.Close(); native[text] = 0;
+                native.Update(12, 12, 2);
+                app.Step(1, Vector2.Zero, MenuRomActions(12), MenuRomActions(12), batched);
+                FailIf(native[opened] != 3 || !session.Menus.Inventory.IsActive ||
+                    session.Menus.Lifecycle.CurrentPhase != Phase.OpeningFadeOut || memory.ReadWramByte(0xd030) != 0x0f || !reward.Held,
+                    $"{game}: the first text-closed menu edge must open save/quit before the Link or treasure visit.");
+            });
+    }
+
     private void ValidateSharedPackedWalkArrivalRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })

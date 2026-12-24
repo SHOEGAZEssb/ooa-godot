@@ -16,8 +16,9 @@ internal sealed class SeasonsBrothersChase : NativeNpcRoomEntity, IScrollPersist
 
     internal SeasonsBrothersChase(SeasonsGameplaySession session, SeasonsTalkNpcDatabase data,
         NativeObjectInstruction source, OracleRoomData room)
-        : base(data.Create(source, room, session.World.SpritePalettes), session.Memory, session.Link,
-            index => data.Animation(source.Id, index), data.Text)
+        // subrosiansHiding.s $00 is a retained controller, not an animated actor.
+        : base(source.SubId == Controller ? NpcCharacter.CreateLogicOnly(room, source) : data.Create(source, room, session.World.SpritePalettes),
+            session.Memory, session.Link, index => data.Animation(source.Id, index), data.Text)
     {
         _session = session;
         _source = source;
