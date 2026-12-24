@@ -115,18 +115,27 @@ public sealed partial class ValidationRoot
         int room = subId == 4 ? 0x5a : 0x2e, season = subId == 4 ? 2 : 0;
         // stage a retained riding body, including Dimitri's state 1 collision radii.
         s.Inventory.AssignAnimalCompanion(0x0c);
-        s.Link.WarpTo(start);
+        var linkStart = start + new Vector2(0x10 / 256f, 0x8c / 256f);
+        s.Link.WarpTo(linkStart);
         CompanionRuntimeState.BeginAnimalRide(memory, s.Save, 0x0c, start, 0);
         memory.SetWramByte(0xd110, 0x28);
         memory.SetWramByte(0xd11a, 0x81);
         memory.SetWramByte(0xd126, 6);
         memory.SetWramByte(0xd127, 6);
         s.LoadRoom(room, season);
+        // A retained mounted Link comes from companionFinalizeMounting with
+        // the completed jump cursor, not the debug placement's walking cursor.
+        LinkNativeAnimationDatabase.For(s.Rooms.AssetRoot).Set(memory, 0x18);
+        memory.SetWramByte(0xd020, 0x7c);
         var sounds = s.Sound.AttachPlayRequestAudit();
         var rom = new BraceletRom(s.Room, start, 0, 0xff, game: OracleGame.Seasons);
         rom.LoadSave(s.Save);
         rom.SetNativeByte(0xcc48, 0xd1);
+        rom.SetLinkAnimation(0x18);
+        rom[0xd020] = 0x7c;
         rom[0xd001] = 9;
+        rom.Word(0xd00c, (int)(linkStart.X * 256));
+        rom.Word(0xd00a, (int)(linkStart.Y * 256));
         rom[0xd100] = 3; rom[0xd101] = 0x0c; rom[0xd104] = 5;
         rom[0xd109] = 0xff; rom[0xd10b] = (byte)start.Y; rom[0xd10d] = (byte)start.X;
         rom[0xd110] = 0x28; rom[0xd11a] = 0x81; rom[0xd13c] = 0xff;
@@ -149,6 +158,14 @@ public sealed partial class ValidationRoot
                 memory.ReadField("wLinkObjectIndex") != rom.ReadNativeByte(0xcc48) ||
                 s.Save.LastAnimalMountY != rom[0xc638] || s.Save.LastAnimalMountX != rom[0xc639],
                 $"{Context()} Dimitri {pos}/ROM ({rom.Word(0xd10c)/256f},{rom.Word(0xd10a)/256f}).");
+        }
+        void CompareRetainedLink()
+        {
+            var nativePosition = new Vector2(rom.Word(0xd00c), rom.Word(0xd00a)) / 256;
+            FailIf(s.Link.PrecisePosition != nativePosition || !s.Link.CompanionRideActive ||
+                memory.ReadWramByte(0xd030) != rom[0xd030] || memory.ReadWramByte(0xd020) != rom[0xd020],
+                $"{Context()} mounted fade release: Link {s.Link.PrecisePosition}/{nativePosition}, " +
+                $"mode {memory.ReadWramByte(0xd030):x2}/{rom[0xd030]:x2}, counter {memory.ReadWramByte(0xd020)}/{rom[0xd020]}.");
         }
         void Approach()
         {
@@ -198,6 +215,7 @@ public sealed partial class ValidationRoot
             rom.UpdateLinkItems(++update, 0, interactions: true);
             CompareBody();
             CompareSlot(0xd240);
+            if (!s.Transitions.IsTransitioning) CompareRetainedLink();
             FailIf(s.Transitions.IsTransitioning != (rom.ReadNativeByte(0xc4ab) != 0) ||
                 s.Sound.NativeActiveMusic != rom.ReadNativeByte(0xcc51),
                 $"{Context()} arrival fade {s.Transitions.IsTransitioning}/{rom.ReadNativeByte(0xc4ab)}, music {s.Sound.NativeActiveMusic}/{rom.ReadNativeByte(0xcc51)}.");
@@ -238,6 +256,7 @@ public sealed partial class ValidationRoot
                 $"{Context()} unexpected return fade or re-entry.");
             if (!forced)
             {
+                if (!s.Transitions.IsTransitioning) CompareRetainedLink();
                 CompareSlot(0xd240);
                 if (room == 0x2e) CompareSlot(0xd340);
             }

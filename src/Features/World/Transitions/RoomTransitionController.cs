@@ -1834,12 +1834,17 @@ public class RoomTransitionController : IDisposable
 	private protected void FinishWarp()
 	{
 		_entities.RuntimeState.SetField("wScrollMode", 1);
-		_player.FinishRoomWarpTransition(_destinationWalk ? _warpWalkEnd :
-			_roomPackArrival is not null ? _player.PrecisePosition : _player.Position,
-			resetMovementAngle: !ExtendedSequenceActive && !_destinationWalk && _roomPackArrival is null &&
-				(_pendingWarp.DestinationTransition is WarpDestinationTransition.Basic or WarpDestinationTransition.Fall ||
-				 _player.World.SideScrolling && _pendingWarp.DestinationTransition == WarpDestinationTransition.SetRespawn),
-			preserveNativeAnimation: _roomPackArrival is not null);
+		// cutscene04/05 retain the active rider object and its animation cursor.
+		// Completing the palette must not run the ordinary Link warp reset.
+		bool retainedMount = (_roomPackArrival is not null || _pendingWarp.MountedArrival) &&
+			CompanionRuntimeState.ControlsLink(_entities.RuntimeState);
+		if (!retainedMount)
+			_player.FinishRoomWarpTransition(_destinationWalk ? _warpWalkEnd :
+				_roomPackArrival is not null ? _player.PrecisePosition : _player.Position,
+				resetMovementAngle: !ExtendedSequenceActive && !_destinationWalk && _roomPackArrival is null &&
+					(_pendingWarp.DestinationTransition is WarpDestinationTransition.Basic or WarpDestinationTransition.Fall ||
+					 _player.World.SideScrolling && _pendingWarp.DestinationTransition == WarpDestinationTransition.SetRespawn),
+				preserveNativeAnimation: _roomPackArrival is not null);
 		if (_warps.HandlerFor(_pendingWarp.DestinationTransition) is not (WarpTransitionHandler.SetRespawn or WarpTransitionHandler.Shifted))
 			_deathRespawnPoints.RecordWarpDestination(_pendingWarp.DestinationTransition);
 		OnWarpFinished();

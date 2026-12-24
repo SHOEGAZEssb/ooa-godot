@@ -42,10 +42,12 @@ public sealed partial class ValidationRoot
         // let the Sunken City arrival script sample an on-foot entry before staging Moosh.
         if (!ages && source == 0x5d) app.Step(1, Vector2.Zero);
         var start = boundary - input * 3;
-        player.WarpTo(new((int)start.X, (int)start.Y - 16));
+        player.WarpTo(new((int)start.X + 0.125f, (int)start.Y - 16 + 0.25f));
         player.Inventory.AssignAnimalCompanion(SpecialObjectId.Moosh);
         session.Entities.Spawn(new MooshCompanionSpawn(start, direction, 0, source, Riding: true));
         CompanionRuntimeState.BeginAnimalRide(memory, rooms.SaveData, SpecialObjectId.Moosh, start, direction);
+        LinkNativeAnimationDatabase.For(rooms.AssetRoot).Set(memory, 0x18);
+        memory.SetWramByte(0xd020, 0x7c);
         if (direction == ObjectDirection.Left)
         {
             // stage the keep's state $08 request on a rider in both games.
@@ -99,5 +101,16 @@ public sealed partial class ValidationRoot
             $"{game} mounted position changed during destination fade.");
         FailIf(player.PrecisePosition == linkBefore,
             $"{game} the next object-tail rider copy must publish wrapped Link coordinates.");
+        // The palette release does not reinitialize Link. Capture the native
+        // rider low bytes and animation from the object pass before it releases.
+        for (int i = 0; i < 40 && session.Transitions.RoomPackTransitionActive; i++)
+            app.Step(1, Vector2.Zero, batched: batched);
+        FailIf(session.Transitions.RoomPackTransitionActive, $"{game} mounted room pack did not finish its fade.");
+        if (CompanionRuntimeState.ControlsLink(memory))
+            FailIf(!player.CompanionRideActive || memory.ReadWramByte(0xd030) != 0x18 ||
+                ((int)(player.PrecisePosition.X * 256) & 0xff) != ((int)(linkBefore.X * 256) & 0xff) ||
+                ((int)(player.PrecisePosition.Y * 256) & 0xff) != ((int)(linkBefore.Y * 256) & 0xff),
+                $"{game} mounted room pack release must retain native rider pose and fractions: active {player.CompanionRideActive}, " +
+                $"mode {memory.ReadWramByte(0xd030):x2}, XY {player.PrecisePosition} from {linkBefore}.");
     }
 }
