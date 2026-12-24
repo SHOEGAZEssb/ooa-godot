@@ -3284,16 +3284,13 @@ public partial class Player : Node2D
 		(_inventory.RuntimeState.ReadField("wGameKeysPressed") & 3) == 0;
 
 	internal bool IsAttemptingMinecartPush =>
-		// checkLinkID0AndControlNormal jumps past the collision/menu and
-		// invincibility tests in Ages. objectCheckLinkPushingAgainstCenter
-		// accepts every non-$ff input angle and rejects held A/B; it does not
-		// test facing, item parents, or the cube's cardinal pushing rule.
-		_activeTransformation == 0 && !IsDying && !NativeMovementSuppressed &&
+		// Ages bypasses checkLinkVulnerable; Seasons shares its collision,
+		// hit, invincibility, knockback and menu restrictions before boarding.
+		IsAttemptingCenteredObjectPush && !IsDying && !NativeMovementSuppressed &&
 		!_newGameSlowFalling && !_roomWarpFallActive &&
 		_ledgeJumpState == LedgeJumpState.None &&
-		!_minecartJumpControlled && !_companionJumpControlled &&
-		ObjectZHigh == 0 && _lastMovementInput != Vector2.Zero &&
-		!Input.IsActionPressed("attack") && !Input.IsActionPressed("item");
+		!_minecartJumpControlled && !_companionJumpControlled && ObjectZHigh == 0 &&
+		(_inventory.RuntimeState.Game == OracleGame.Ages || NativeObjectVulnerable);
 
 	private int GetWalkAnimationFrame() =>
 		_walking || _world.Pegasus is { Active: true } ? _linkWalkAnimationFrame : 0;

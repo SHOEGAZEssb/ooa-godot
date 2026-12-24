@@ -1031,6 +1031,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSharedParentButtonsRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedStaticObjectsRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedStaticMinecartScrollRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedMinecartBoardingProtectionRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedCheckpointDungeonStaticRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedRememberedCompanionInitializationRom, requiresRom: true);
         RunIsolatedValidation(ValidateRoomEntryEffectsGameplay);

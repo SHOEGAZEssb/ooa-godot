@@ -45,6 +45,62 @@ public sealed partial class ValidationRoot
             });
     }
 
+    private void ValidateSharedMinecartBoardingProtectionRom()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, (root, _) =>
+            {
+                var session = root._gameplaySession!;
+                var world = session.Entities;
+                var rooms = session.Rooms;
+                var memory = rooms.RuntimeState;
+                var player = root._scene.Player;
+                var room = rooms.CurrentRoom;
+                world.Clear(); root._scene.Dialogue.Close();
+                Vector2 center = new(88, 72), approach = center + new Vector2(-11.75f, -3);
+                player.WarpTo(approach); player.Face(Vector2I.Right);
+                room.SetPositionTileAndCollision(center, 0x5d, 0, 0);
+                room.SetPositionTileAndCollision(center - Vector2.Right * 16, 0x5f, 0, 0);
+                var cart = new MinecartInteractionRoomEntity(new MinecartInteractionSpawn(center), room, memory,
+                    MinecartData.For(rooms.AssetRoot).Visual, world);
+                world.AddEntity(cart);
+                int at = 0xd040 + world.InteractionSlots.RequireIndex(cart) * 0x100;
+                var native = new BraceletRom(room, approach, 1, session.Inventory.ActiveRing, game: game);
+                native.LoadSave(rooms.SaveData);
+                native.InitializeWalkingAnimation(); native[0xd004] = 1;
+                native.SetNativeByte(at, 1); native.SetNativeByte(at + 1, 0x16);
+                native.SetNativeByte(at + 0x0b, (byte)center.Y); native.SetNativeByte(at + 0x0d, (byte)center.X);
+                memory.SetField("wScrollMode", 1); native[0xcd00] = 1;
+                memory.SetField("wDisabledObjects", 0); native.SetNativeByte(memory.FieldAddress("wDisabledObjects"), 0);
+                memory.SetField("wLinkAngle", 8); native.SetNativeByte(memory.FieldAddress("wLinkAngle"), 8);
+                memory.SetField("wGameKeysPressed", 0x10); native.SetNativeByte(memory.FieldAddress("wGameKeysPressed"), 0x10);
+                native.SetNativeByte(memory.FieldAddress("wLinkInAir"), 0);
+                int protectedVisits = 0, readyVisits = 0;
+                for (int visit = 0; visit < 12 && !cart.Mounting; visit++)
+                {
+                    bool protectedLink = visit < 8;
+                    // Stage the same high-byte overlap that Link reaches on each
+                    // normal walking update. Only the protection byte varies.
+                    player.WarpTo(approach);
+                    player.Face(Vector2I.Right);
+                    player.SetNativeContactRecoilCounters(protectedLink ? 8 - visit : 0);
+                    player.ClearInteractionKnockback();
+                    native.Word(0xd00c, (int)(approach.X * 256));
+                    native.Word(0xd00a, (int)(approach.Y * 256));
+                    native[0xd02b] = (byte)(protectedLink ? 8 - visit : 0);
+                    native[0xd02d] = 0;
+                    native.AdvanceInteractions(world.FrameCounter);
+                    world.UpdateNativeInteractionPass(player, world.FrameCounter);
+                    FailIf(cart.State != native.ReadNativeByte(at + 4) || cart.PushCounter != native.ReadNativeByte(at + 6) ||
+                        player.PrecisePosition != new Vector2(native.Word(0xd00c) / 256f, native.Word(0xd00a) / 256f),
+                        $"{game}: native minecart control gate differs at visit {visit}, protected={protectedLink}, counter={cart.PushCounter}/{native.ReadNativeByte(at + 6)}.");
+                    if (protectedLink) protectedVisits++; else readyVisits++;
+                }
+                FailIf(!cart.Mounting || (game == OracleGame.Ages ? protectedVisits != 4 : protectedVisits != 8 || readyVisits != 4),
+                    $"{game}: protected boarding must match native eligibility and four-update push delay.");
+            });
+    }
+
     private void ValidateSharedCheckpointDungeonStaticRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
