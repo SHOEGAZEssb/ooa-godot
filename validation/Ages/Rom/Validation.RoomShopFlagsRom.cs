@@ -127,9 +127,13 @@ public sealed partial class ValidationRoot
                     }
                 }
                 Step(pressed:1);
-                FailIf(!_dialogue.IsOpen || _roomEvents.Get<LynnaShopEvent>().Stage != LynnaShopEventStage.PurchaseRejected ||
+                FailIf(_dialogue.IsOpen || _roomEvents.Get<LynnaShopEvent>().Stage != LynnaShopEventStage.LoadOffer ||
                     !stock.Held || _player.InvincibilityFrames != nativeInvincibility,
-                    $"The reachable keeper must accept held stock with native interaction grace before its no-ring-box rejection: modal={_dialogue.IsOpen}, stage={_roomEvents.Get<LynnaShopEvent>().Stage}, held={stock.Held}, invincibility={_player.InvincibilityFrames}/{nativeInvincibility}.");
+                    $"The reachable keeper must accept held stock with native interaction grace before loading the source purchase script: modal={_dialogue.IsOpen}, stage={_roomEvents.Get<LynnaShopEvent>().Stage}, held={stock.Held}, invincibility={_player.InvincibilityFrames}/{nativeInvincibility}.");
+                Step(3);
+                FailIf(!_dialogue.IsOpen || _dialogue.SourceTextId != 0x0e0b ||
+                    _roomEvents.Get<LynnaShopEvent>().Stage != LynnaShopEventStage.PurchaseRejected || !stock.Held,
+                    "The shared product-table and no-ring-box script visits must open TX_0e0b before returning stock.");
                 _dialogue.Close(); Step(2);
                 FailIf(stock.Held || _player.IsCarryingObject,
                     "Closing the rejection must return stock for a repeated actual shelf pickup.");

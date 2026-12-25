@@ -5399,50 +5399,42 @@ public sealed partial class ValidationRoot
             _entities.Entities<KillEnemyPuffEffect>().Count != 0 || _entities.Entities<ItemDropEffect>().Count != 0,
             "INTERAC_KILLENEMYPUFF did not end after 22 updates or incorrectly resolved an item drop.");
 
-        GelCharacter defeatedGel = _entities.Entities<GelCharacter>()[0];
-        int gelCount = _entities.Entities<GelCharacter>().Count;
+        GelCharacter[] splitGels = _entities.Entities<GelCharacter>().ToArray();
         int splitGelRoomEnemyCount = _entities.RoomEnemyCount;
-        FailIf(
-            !_entities.ApplySwordHit(defeatedGel.CollisionBounds.Grow(1.0f)) ||
-            _entities.Entities<GelCharacter>().Count != gelCount - 1 || _entities.Entities<EnemyDeathPuffEffect>().Count != 1 ||
-            _entities.Entities<EnemyDeathPuffEffect>()[0].EnemyId != 0x43 ||
-            _entities.RoomEnemyCount != splitGelRoomEnemyCount ||
-            _sound.PlayRequestsFor(SoundId.SndKillEnemy) != 2 ||
-            redDeathEvents != 1,
-            "The one-health ENEMY_GEL did not die to one level-1 sword " +
-            $"hit with a counted `$43 death puff (gels=" +
-            $"{_entities.Entities<GelCharacter>().Count}, puffs=" +
-            $"{_entities.Entities<EnemyDeathPuffEffect>().Count}, " +
-            $"puffId={_entities.Entities<EnemyDeathPuffEffect>().FirstOrDefault()?.EnemyId}, " +
-            "roomCount=" +
-            $"{_entities.RoomEnemyCount}/{splitGelRoomEnemyCount}, " +
-            $"sounds={_sound.PlayRequestsFor(SoundId.SndKillEnemy)}, " +
-            $"events={redDeathEvents}).");
-
-        GelCharacter secondDefeatedGel =
-            _entities.Entities<GelCharacter>().Single();
-        FailIf(
-            !_entities.ApplySwordHit(
-                secondDefeatedGel.CollisionBounds.Grow(1.0f)) ||
-            _entities.Entities<GelCharacter>().Count != 0 ||
-            _entities.RoomEnemyCount != splitGelRoomEnemyCount ||
-            redDeathEvents != 2,
-            "The two Gels spawned by a red Zol did not emit two " +
-            "independent enemyDie counter events.");
-        _entities.EnemyDefeated -= RecordRedZolDeath;
-        for (int update = 0; update < 19; update++)
-            _entities.AdvanceEntityFrames(1.0 / 60.0, _player);
-        FailIf(
-            _entities.Entities<EnemyDeathPuffEffect>().Count != 2 ||
-            _entities.RoomEnemyCount != splitGelRoomEnemyCount,
-            "Counted Gel death puffs released the room enemy count " +
-            "before their terminal animation update.");
-        _entities.AdvanceEntityFrames(1.0 / 60.0, _player);
-        FailIf(
+        foreach (var gel in splitGels)
+        {
+            _entities.ApplySwordHit(gel.CollisionBounds.Grow(1.0f));
+            FailIf(gel.NativeHitPending || gel.Health == 0,
+                "The Gel sword request must wait for the post-object collision pass.");
+            _entities.ResolvePostObjectCollisions(_player);
+            FailIf(!gel.NativeHitPending || gel.Health != 0 || gel.IsDead,
+                "A one-health Gel must publish lethal JUST_HIT without immediate death.");
+        }
+        FailIf(_entities.Entities<GelCharacter>().Count != 2 ||
             _entities.Entities<EnemyDeathPuffEffect>().Count != 0 ||
+            _entities.RoomEnemyCount != splitGelRoomEnemyCount,
+            "Both Gel slots must survive lethal collision until their status visits.");
+        _entities.AdvanceEntityFrames(1.0 / 60.0, _player);
+        FailIf(splitGels.Any(gel => gel.NativeHitPending || gel.IsDead) ||
+            _entities.Entities<EnemyDeathPuffEffect>().Count != 0,
+            "The Gel JUST_HIT visit must precede NO_HEALTH and allocate no death puff.");
+        _entities.AdvanceEntityFrames(1.0 / 60.0, _player);
+        var puffs = _entities.Entities<EnemyDeathPuffEffect>();
+        FailIf(_entities.Entities<GelCharacter>().Count != 0 || puffs.Count != 2 ||
+            puffs.Any(puff => puff.EnemyId != 0x43 || puff.ElapsedFrames != 1 || puff.DurationFrames != 20) ||
+            _entities.RoomEnemyCount != splitGelRoomEnemyCount ||
+            _sound.PlayRequestsFor(SoundId.SndKillEnemy) != 3 || redDeathEvents != 2,
+            "The two split Gels must emit independent enemyDie events and allocate counted $43 death puffs on NO_HEALTH.");
+        _entities.EnemyDefeated -= RecordRedZolDeath;
+        for (int update = 0; update < 18; update++)
+            _entities.AdvanceEntityFrames(1.0 / 60.0, _player);
+        FailIf(_entities.Entities<EnemyDeathPuffEffect>().Count != 2 ||
+            _entities.RoomEnemyCount != splitGelRoomEnemyCount,
+            "Counted Gel death puffs released the room enemy count before their terminal animation update.");
+        _entities.AdvanceEntityFrames(1.0 / 60.0, _player);
+        FailIf(_entities.Entities<EnemyDeathPuffEffect>().Count != 0 ||
             _entities.RoomEnemyCount != splitGelRoomEnemyCount - 2,
-            "The two counted Gel death puffs did not independently " +
-            "decrement the room enemy count on their terminal update.");
+            "The two counted Gel death puffs did not independently decrement the room enemy count on their terminal update.");
 
         Vector2 latchPosition = new(180, 140);
         GelCharacter latchGel = _entities.Spawn<GelCharacter>(

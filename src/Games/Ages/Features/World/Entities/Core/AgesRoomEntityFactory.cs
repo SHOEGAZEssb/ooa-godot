@@ -1953,11 +1953,14 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
         }
         if (record.Id == InteractionId.DungeonScript)
         {
-            return new TriggerChestRoomEntity(
-                record, room, Resources.DungeonMechanics, () => owner.ActiveTriggers,
-                () => _saveData?.HasRoomFlag(
-                    group, room.Id, OracleSaveData.RoomFlagItem) == true,
-                _animationTick, owner.OnSoundRequested);
+            if (record.SubId != 0) throw new InvalidOperationException("Unsupported trigger chest script subtype.");
+            return new DungeonTriggerChestScriptRoomEntity(
+                OracleRoomData.MetatileCenter(record.PackedPosition), _runtimeState, record.Parameter,
+                Resources.DungeonMechanics.ChestWait, () => owner.ActiveTriggers,
+                () => _saveData?.HasRoomFlag(group, room.Id, OracleSaveData.RoomFlagItem) == true,
+                owner.IsScriptTextActive, owner.OnSoundRequested,
+                () => _common.SetPuzzleTile(room, (byte)record.PackedPosition, (byte)Resources.DungeonMechanics.ChestTile),
+                record.Predicate, record.SubId);
         }
         if (record.Id == InteractionId.DungeonStuff && record.SubId == 0x01)
         {

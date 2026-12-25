@@ -119,7 +119,7 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
     internal DungeonTriggerChestScriptRoomEntity CreateTriggerChest(NativeObjectInstruction source,OracleRoomData room)=>
         new(new(source.X,source.Y),owner.RuntimeState,1,Puzzles.ChestPuffWait,()=>owner.ActiveTriggers,
             ()=>owner.SaveData?.HasRoomFlag(room.Group,room.Id,OracleSaveData.RoomFlagItem)==true,
-            owner.IsScriptTextActive,owner.OnSoundRequested,()=>SetPuzzleTile(room,(byte)room.GetPackedPosition(new(source.X,source.Y)),ChestDatabase.ClosedTile));
+            owner.IsScriptTextActive,owner.OnSoundRequested,()=>SetPuzzleTile(room,(byte)room.GetPackedPosition(new(source.X,source.Y)),ChestDatabase.ClosedTile), subId: source.SubId);
 
     internal IRoomEntity? TryCreateStreamInteraction(NativeObjectInstruction source, OracleRoomData room, EnemyPlacementContext placement,LightableTorchState torches) =>
         source switch

@@ -342,7 +342,7 @@ public sealed partial class ValidationRoot
         _player.WarpTo(new Vector2(0x48, 0x78));
         _sound.ClearPlayRequestAudit();
         FailIf(
-            _entities.Entities<TriggerChestRoomEntity>() is not
+            _entities.Entities<DungeonTriggerChestScriptRoomEntity>() is not
             [{
                 Id: 0x20,
                 SubId: 0x00,
@@ -363,32 +363,40 @@ public sealed partial class ValidationRoot
             room.GetMetatile(room408Button) != 0x0d ||
             room.GetMetatile(room408Chest) != 0xa3 ||
             _entities.Entities<GroundButtonRoomEntity>().Count != 0 ||
-            _sound.PlayRequestsFor(SoundId.SndSolvePuzzle) != 1,
-            "Room 4:08's button and $20:$00 script must react in the same update.");
+            _sound.PlayRequestsFor(SoundId.SndSolvePuzzle) != 0 ||
+            _entities.Entities<StationaryDebrisEffect>().Count != 0,
+            "Room 4:08's button must publish $01 before checkmemoryeq yields.");
+        Step();
+        FailIf(_sound.PlayRequestsFor(SoundId.SndSolvePuzzle) != 1 ||
+            _entities.Entities<StationaryDebrisEffect>().Count != 0,
+            "Room 4:08 playsound must yield before allocating the puff.");
+        Step();
         FailIf(
-            _entities.Entities<TriggerChestRoomEntity>() is not [{ Counter: 15 }] ||
+            _entities.Entities<DungeonTriggerChestScriptRoomEntity>() is not [{ Counter: -1 }] ||
             _entities.Entities<StationaryDebrisEffect>() is not
                 [{ ElapsedUpdates: 1, AnimationFrame: 0 }] ||
             room.GetMetatile(room408Chest) != 0xa3 ||
             _sound.PlayRequestsFor(SoundId.SndSolvePuzzle) != 1 ||
             _sound.PlayRequestsFor(SoundId.SndPoof) != 1,
-            "Room 4:08 did not request solve/poof and begin the exact 15-update chest wait.");
+            "Room 4:08 createpuff must allocate the effect before the wait command.");
+        Step();
+        FailIf(_entities.Entities<DungeonTriggerChestScriptRoomEntity>().Single().Counter != 15,
+            "Room 4:08 wait must install the full native 15-update counter.");
         for (int frame = 0; frame < database.ChestWait - 1; frame++)
             Step();
         FailIf(
             room.GetMetatile(room408Chest) != 0xa3 ||
-            _entities.Entities<TriggerChestRoomEntity>() is not [{ Counter: 1 }] ||
+            _entities.Entities<DungeonTriggerChestScriptRoomEntity>() is not [{ Counter: 1 }] ||
             _entities.Entities<StationaryDebrisEffect>() is not
-                [{ ElapsedUpdates: 15, AnimationFrame: 2 }],
+                [{ ElapsedUpdates: 16, AnimationFrame: 2 }],
             "Room 4:08 installed its chest before wait 15 reached zero.");
         Step();
         FailIf(
             room.GetMetatile(room408Chest) != 0xf1 ||
-            _entities.Entities<TriggerChestRoomEntity>().Count != 0 ||
+            _entities.Entities<DungeonTriggerChestScriptRoomEntity>().Count != 0 ||
             _entities.Entities<StationaryDebrisEffect>() is not
-                [{ ElapsedUpdates: 16, AnimationFrame: 2 }],
+                [{ ElapsedUpdates: 17, AnimationFrame: 2 }],
             "Room 4:08 did not install chest tile $f1 on the wait-15 zero update.");
-        Step();
         Step();
         Step();
         FailIf(
@@ -449,11 +457,15 @@ public sealed partial class ValidationRoot
         room = _currentRoom;
         _player.WarpTo(new Vector2(0x48, 0x78));
         Step();
+        FailIf(_entities.Entities<DungeonTriggerChestScriptRoomEntity>() is not [{ Counter: -1 }] ||
+            room.GetMetatile(room408Chest) != 0xf0,
+            "The state0 stopifitemflagset installs the stub before state1 retires it.");
+        Step();
         FailIf(
-            _entities.Entities<TriggerChestRoomEntity>().Count != 0 ||
+            _entities.Entities<DungeonTriggerChestScriptRoomEntity>().Count != 0 ||
             room.GetMetatile(room408Chest) != 0xf0,
             "Room 4:08 did not retire $20:$00 and load its opened chest " +
-            $"for ROOMFLAG_ITEM: entities={_entities.Entities<TriggerChestRoomEntity>().Count}, " +
+            $"for ROOMFLAG_ITEM: entities={_entities.Entities<DungeonTriggerChestScriptRoomEntity>().Count}, " +
             $"tile=${room.GetMetatile(room408Chest):x2}, " +
             $"flag={_saveData.HasRoomFlag(4, 0x08, OracleSaveData.RoomFlagItem)}.");
         _saveData.SetRoomFlag(
@@ -651,11 +663,18 @@ public sealed partial class ValidationRoot
         for (int index = 0; index < room40bGels.Length; index++)
         {
             GelCharacter gel = room40bGels[index];
-            FailIf(
-                !_entities.ApplySwordHit(gel.CollisionBounds, gel.Position) ||
-                _entities.Entities<GelCharacter>().Count != room40bGels.Length - index - 1,
-                $"Room 4:0b Gel {index + 1} did not die through the shared sword/combat path.");
+            _entities.ApplySwordHit(gel.CollisionBounds, gel.Position);
+            FailIf(gel.NativeHitPending || gel.Health == 0,
+                $"Room 4:0b Gel {index + 1} was hit before the native collision pass.");
+            _entities.ResolvePostObjectCollisions(_player);
+            FailIf(!gel.NativeHitPending || gel.Health != 0 || gel.IsDead,
+                $"Room 4:0b Gel {index + 1} must publish lethal JUST_HIT without immediate deletion.");
             Step();
+            FailIf(gel.NativeHitPending || gel.IsDead || !_entities.Entities<GelCharacter>().Contains(gel),
+                $"Room 4:0b Gel {index + 1} must finish its JUST_HIT visit before enemyDie.");
+            Step();
+            FailIf(_entities.Entities<GelCharacter>().Count != room40bGels.Length - index - 1,
+                $"Room 4:0b Gel {index + 1} did not die on the next NO_HEALTH visit.");
             FailIf(
                 _sound.PlayRequestsFor(SoundId.SndSolvePuzzle) != 0 ||
                 room.GetMetatile(new Vector2(0x78, 0x08)) != 0x78 ||
@@ -1278,7 +1297,7 @@ public sealed partial class ValidationRoot
             .Single(value => value.SubId == 0x01);
         GroundButtonRoomEntity bit0Button = _entities.Entities<GroundButtonRoomEntity>()
             .Single(value => value.SubId == 0x00);
-        TriggerChestRoomEntity bit0Chest = _entities.Entities<TriggerChestRoomEntity>().Single();
+        DungeonTriggerChestScriptRoomEntity bit0Chest = _entities.Entities<DungeonTriggerChestScriptRoomEntity>().Single();
         byte bit0ChestOriginal = room.GetOriginalMetatile(bit0Chest.Position);
         _player.WarpTo(bit1Button.Position);
         Step();
@@ -1292,15 +1311,17 @@ public sealed partial class ValidationRoot
         Step();
         FailIf(
             _entities.ActiveTriggers != 0x03 ||
-            _entities.Entities<TriggerChestRoomEntity>() is not [{ Counter: 15 }] ||
+            _entities.Entities<DungeonTriggerChestScriptRoomEntity>() is not [{ Counter: -1 }] ||
             room.GetMetatile(bit0Chest.Position) != bit0ChestOriginal ||
             _sound.PlayRequestsFor(SoundId.SndSolvePuzzle) != 1,
             "Room 4:16's bit-0 predicate did not accept trigger state $03 " +
             $"while bit 1 remained set: triggers=${_entities.ActiveTriggers:x2}, " +
-            $"controllers={_entities.Entities<TriggerChestRoomEntity>().Count}, " +
-            $"counter={_entities.Entities<TriggerChestRoomEntity>().FirstOrDefault()?.Counter}, " +
+            $"controllers={_entities.Entities<DungeonTriggerChestScriptRoomEntity>().Count}, " +
+            $"counter={_entities.Entities<DungeonTriggerChestScriptRoomEntity>().FirstOrDefault()?.Counter}, " +
             $"tile=${room.GetMetatile(bit0Chest.Position):x2}, " +
             $"solve={_sound.PlayRequestsFor(SoundId.SndSolvePuzzle)}.");
+        Step(); Step();
+        FailIf(bit0Chest.Counter != 15, "Bit-0 script must yield at createpuff and install wait15 on the next visit.");
         for (int frame = 0; frame < 4; frame++) Step();
         var bit0Shutter = _entities.Entities<DungeonDoorRoomEntity>().Single();
         // Source room0416 has open tile $a0 at $a7. The trigger script

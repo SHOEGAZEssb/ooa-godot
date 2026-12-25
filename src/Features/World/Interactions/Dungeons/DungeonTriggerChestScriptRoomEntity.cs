@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-/// <summary>INTERAC $20 exact-trigger script followed by spawnChestAfterPuff.</summary>
+/// <summary>INTERAC $20 trigger predicate followed by the shared spawnChestAfterPuff script.</summary>
 internal sealed partial class DungeonTriggerChestScriptRoomEntity : Node2D,
     IRoomEntity, IFixedRoomEntity, IRoomEntityLifetime, IScreenTransitionPreloadRoomEntity,
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
@@ -14,6 +14,7 @@ internal sealed partial class DungeonTriggerChestScriptRoomEntity : Node2D,
     private readonly Action<int> _sound;
     private readonly Action _writeChest;
     private readonly int _expected;
+    private readonly TriggerPredicate _predicate;
     private readonly ChestAfterPuffScript _script;
     private bool _initialized, _itemChecked, _triggerChecked, _scriptStopped;
     public Node2D Node => this;
@@ -21,13 +22,19 @@ internal sealed partial class DungeonTriggerChestScriptRoomEntity : Node2D,
     public bool UpdatesDuringDialogue => !_initialized;
     public bool UpdatesDuringRoomEntityFreeze => !_initialized;
     internal int Counter => _script.Counter;
+    internal int Id => InteractionId.DungeonScript;
+    internal int SubId { get; }
+    internal int PackedPosition => ((int)Position.Y >> 4) * 16 + ((int)Position.X >> 4);
+    internal int TriggerParameter => _expected;
+    internal TriggerPredicate Predicate => _predicate;
 
     internal DungeonTriggerChestScriptRoomEntity(Vector2 position,OracleRuntimeState runtime,
         int expected,int wait,Func<int> triggers,Func<bool> itemFlag,Func<bool> scriptSuspended,
-        Action<int> sound,Action writeChest)
+        Action<int> sound,Action writeChest, TriggerPredicate predicate = TriggerPredicate.Exact, int subId = 0)
     {
         Position = position; Visible = false; Name = "DungeonTriggerChestScript";
-        _runtime = runtime; _expected = expected; _script = new(wait); _triggers = triggers;
+        _runtime = runtime; _expected = expected; _predicate = predicate; SubId = subId;
+        _script = new(wait); _triggers = triggers;
         _itemFlag = itemFlag; _scriptSuspended = scriptSuspended; _sound = sound; _writeChest = writeChest;
     }
 
@@ -71,10 +78,18 @@ internal sealed partial class DungeonTriggerChestScriptRoomEntity : Node2D,
         }
         if (!_triggerChecked)
         {
-            if (_triggers() != _expected) return;
-            // checkmemoryeq advances its script pointer but retains carry
-            // clear on equality. Its following jump runs next update.
-            _triggerChecked = true; return;
+            bool matched = _predicate switch
+            {
+                TriggerPredicate.Exact => _triggers() == _expected,
+                TriggerPredicate.BitSet when _expected is >= 0 and <= 7 =>
+                    (_triggers() & (1 << _expected)) != 0,
+                _ => throw new InvalidOperationException($"INTERAC $20 unsupported trigger predicate {_predicate}:{_expected}.")
+            };
+            if (!matched) return;
+            _triggerChecked = true;
+            // checkmemoryeq yields on equality. checkflagset instead returns
+            // carry set, so its scriptjump and playsound run on this visit.
+            if (_predicate == TriggerPredicate.Exact) return;
         }
         Finished = _script.Advance(true,Position,spawns,_sound,_writeChest);
     }

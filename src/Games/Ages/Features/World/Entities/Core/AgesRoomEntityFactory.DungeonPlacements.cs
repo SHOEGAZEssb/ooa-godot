@@ -199,7 +199,7 @@ internal sealed partial class AgesRoomEntityFactory
                     record.Position,_runtimeState,record.SubId == 1 ? 0x0f : Resources.CrownDungeon.TriggerChestValue,
                     record.SubId == 1 ? Resources.HerosCave.Constant("chest-wait") : Resources.CrownDungeon.TriggerChestWait,
                     () => owner.ActiveTriggers,() => _saveData?.HasRoomFlag(record.Group,record.Room,OracleSaveData.RoomFlagItem) == true,
-                    owner.IsScriptTextActive,owner.OnSoundRequested,() => WriteDungeonChest(record)),
+                    owner.IsScriptTextActive,owner.OnSoundRequested,() => WriteDungeonChest(record), subId: record.SubId),
                 DungeonObjectKind.SeedShooterEyeStatue => new SeedShooterEyeStatueRoomEntity(
                     Resources.EyeStatues.GetRoomRecords(group,room.Id).Single(eye => eye.Order == record.Order),
                     Resources.EyeStatues,Resources.DungeonVisuals.Visual("seed-shooter-eye-statue"),owner.SetTrigger),
