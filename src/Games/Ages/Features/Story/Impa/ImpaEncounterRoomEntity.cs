@@ -35,7 +35,11 @@ internal sealed class ImpaEncounterRoomEntity(NpcCharacter npc, ImpaIntroEvent e
     public void CompleteStoryInitialization() => _positionInitialized = true;
     public bool BlocksLink(Vector2 center) => Entity.BlocksLinkCenter(center);
     public NpcCharacter? FindTalkTarget(Player player) => Entity.CanTalkTo(player) ? Entity : null;
-    public void Update(double delta, Player player) => Entity.UpdateNpc(delta, player.Position, initializeVisibility: false);
+    public void Update(double delta, Player player)
+    {
+        encounter.ConfigureScriptAnimationRate(Entity);
+        Entity.UpdateNpc(delta, player.Position, initializeVisibility: false);
+    }
     private void Dispatch()
     {
         if (_initialized) return;

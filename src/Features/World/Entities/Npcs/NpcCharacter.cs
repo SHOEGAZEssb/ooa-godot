@@ -884,6 +884,14 @@ public partial class NpcCharacter : TransitionOffsetNode2D, ITerrainShadowSource
         _animationRate = Math.Max(0.0f, rate);
     }
 
+    // bank0.interactionAnimateBasedOnSpeed: an active movement counter
+    // selects up to four native animation calls, otherwise exactly one.
+    internal static int NativeAnimationUpdatesBySpeed(int movementCounter, int speed) =>
+        movementCounter == 0 ? 1 :
+        speed >= ObjectSpeed.Speed300 ? 4 :
+        speed >= ObjectSpeed.Speed200 ? 3 :
+        speed >= ObjectSpeed.Speed100 ? 2 : 1;
+
     internal void ContinueDirectionalAnimationFrom(NpcCharacter source)
     {
         if (source._scriptAnimationActive || _scriptAnimationActive ||

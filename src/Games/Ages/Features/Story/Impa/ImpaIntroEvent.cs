@@ -898,7 +898,7 @@ internal sealed class ImpaIntroEvent :
         Actor!.SetDialogue(0, string.Empty, canFace: false);
         // substate $0b updates relative priority before observing cfd0=$06;
         // substate $0c retains that value throughout the response script.
-        Actor.SetFixedDrawPriority(Actor.ZIndex);
+        Actor.SetFixedDrawPriority(Actor.ZIndex, withTerrainEffects: true);
         Actor.SetBlocksLink(false);
         _waitingNpc.Cancel();
         _context.Player.BeginCutsceneControl(owner: this);
@@ -1434,6 +1434,20 @@ internal sealed class ImpaIntroEvent :
     internal void ReleaseFollower(NpcCharacter actor)
     {
         if (ReferenceEquals(Actor, actor)) ClearFollowingSlot();
+    }
+
+    internal void ConfigureScriptAnimationRate(NpcCharacter actor)
+    {
+        if (!ReferenceEquals(Actor, actor)) return;
+        // impaAnimateAndRunScript runs the native speed-based animation
+        // helper BEFORE the script decrements or installs counter2.
+        CutsceneCommandRunner? runner = _encounterRunner.Active ? _encounterRunner :
+            _stonePrePushRunner.Active ? _stonePrePushRunner :
+            _stonePostPushRunner.Active ? _stonePostPushRunner : null;
+        if (runner is null) return;
+        var binding = new CutsceneActorId("Impa");
+        actor.SetAnimationRate(NpcCharacter.NativeAnimationUpdatesBySpeed(
+            runner.MovementCounter(binding), runner.ActorSpeed(binding)));
     }
 
     internal void UpdateFollowerAnimation(Player player)
