@@ -60,11 +60,16 @@ internal sealed class LinkNativeAnimationDatabase
 		}
 	}
 
-	internal (int SourceOffset, string Oam) Graphic(int graphic, int direction)
+	internal (int SourceOffset, string Oam) Graphic(int graphic, int direction, int objectId = SpecialObjectId.Link)
 	{
 		if ((uint)direction >= 4) throw new ArgumentOutOfRangeException(nameof(direction));
-		// loadLinkAndCompanionAnimationFrame_body adds direction only at $54+.
-		int index = graphic < 0x54 ? graphic : graphic + direction;
+		if (objectId is not (SpecialObjectId.Link or SpecialObjectId.LinkCutscene))
+			throw new ArgumentOutOfRangeException(nameof(objectId));
+		// loadLinkAndCompanionAnimationFrame_body banks the threshold table by object ID.
+		// Ages $08 uses $ff (fixed), Seasons $08 uses $40; ordinary Link uses $54.
+		int thresholdTable = _game == OracleGame.Ages ? 0x450c : 0x4502;
+		int threshold = ReadByte(thresholdTable + objectId, "loadLinkAndCompanionAnimationFrame_body@data");
+		int index = graphic < threshold ? graphic : graphic + direction;
 		string source = $"data/{_game.ToString().ToLowerInvariant()}/specialObjectAnimationData.s: native Link graphic ${index:x2}";
 		if ((uint)index >= _graphics.Length) throw new NotSupportedException($"{source} has no graphics pointer.");
 		var frame = _graphics[index];

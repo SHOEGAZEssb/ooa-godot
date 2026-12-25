@@ -160,6 +160,7 @@ public sealed partial class ValidationRoot
             var native = new SomariaRom(_saveData, _random.CaptureState(), _currentRoom, 0, 80, (int)initial.Y) { CompanionDispatchEnabled = true };
             native.InitializeLinkGameplay(); native[0xcc8a] = 1; native[0xcc6e] = 1;
             native[0xd001] = 8; native[0xd002] = 2; native[0xd004] = 1; native[0xd005] = 0; native[0xd010] = (byte)speed;
+            native[0xd008] = (byte)CarriedObjectMotion.DirectionIndex(_player.FacingVector);
             native[0xcfd0] = 2; native.Word(0xd00a, (int)(initial.Y * 256)); native.Word(0xd00c, (int)(initial.X * 256));
             byte[] observed = new byte[4], expected = new byte[4]; int probes = 0, updates = 0, motions = 0;
             var probe = new PartMovementScratchProbe(() =>
@@ -180,6 +181,10 @@ public sealed partial class ValidationRoot
                 };
                 FailIf(_player.PrecisePosition != new Vector2(native.Word(0xd00c) / 256f, native.Word(0xd00a) / 256f) ||
                     owner.CurrentStoneStage != stage || owner.Counter != native[0xd006] ||
+                    CarriedObjectMotion.DirectionIndex(_player.FacingVector) != native[0xd008] ||
+                    _runtimeState.ReadWramByte(0xd030) != native[0xd030] ||
+                    _runtimeState.ReadWramByte(0xd031) != native[0xd031] ||
+                    _runtimeState.ReadWramByte(0xd020) != native[0xd020] ||
                     SomariaPrivate<int>(owner, "_stoneSignal") != native[0xcfd0] || probes != 1 || !observed.SequenceEqual(expected),
                     $"Impa Link positioning speed${speed:x2}/start={initial}/visit{updates}: source axis/counter/signal/movement phase/publication differs; stage={owner.CurrentStoneStage}/{stage}, counter={owner.Counter}/{native[0xd006]}, XY={_player.PrecisePosition}/{native.Word(0xd00c):x4},{native.Word(0xd00a):x4}.");
                 probes = 0; Seed();

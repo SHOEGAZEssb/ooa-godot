@@ -41,6 +41,7 @@ internal sealed class ImpaIntroEvent :
     private int _stoneSignal;
     private bool _resetFollowerAfterScroll;
     private bool _linkMovesXFirst;
+    private bool _stoneLinkInitializationPending;
     private bool _pushedRight;
     private readonly NpcInteractionCommandHost _waitingNpc;
     private bool _followingLinkObjectActive;
@@ -260,6 +261,7 @@ internal sealed class ImpaIntroEvent :
         _stonePrePushRunner.Clear();
         _stonePostPushRunner.Clear();
         _stoneSignal = 0;
+        _stoneLinkInitializationPending = false;
         ImpaStoneActorRecord stone = _stoneRecord.Actor;
         byte roomFlags = _context.Rooms.SaveData.GetRoomFlags(stone.Group, stone.Room);
         bool moved = (roomFlags & (stone.LeftRoomFlag | stone.RightRoomFlag)) != 0;
@@ -285,6 +287,7 @@ internal sealed class ImpaIntroEvent :
 
     public void LeaveStoneRoom()
     {
+        _stoneLinkInitializationPending = false;
         _stonePrePushRunner.Clear();
         _stonePostPushRunner.Clear();
         _stoneSignal = 0;
@@ -356,6 +359,7 @@ internal sealed class ImpaIntroEvent :
 
     public void StopFollowing()
     {
+        _stoneLinkInitializationPending = false;
         _waitingNpc.Cancel();
         if (_stage == ImpaIntroEventStage.Following)
             _stage = ImpaIntroEventStage.None;
@@ -368,6 +372,7 @@ internal sealed class ImpaIntroEvent :
 
     public void Cancel()
     {
+        _stoneLinkInitializationPending = false;
         foreach (FakeOctorokState state in _fakeOctoroks)
             if (GodotObject.IsInstanceValid(state.Actor)) state.Actor.SetActive(false);
         _fakeOctoroks.Clear();
@@ -657,8 +662,8 @@ internal sealed class ImpaIntroEvent :
         // retained Following stage so the same Impa actor can resume later.
         _followingLinkObjectActive = false;
         _context.Player.BeginCutsceneControl(owner: this);
-        _context.Player.Face(RoomEventResources.DirectionToward(_context.Player.Position,
-            new Vector2(stone.TargetX, stone.TargetY)));
+        // setLinkIDOverride publishes the new ID for the following special-object pass.
+        _stoneLinkInitializationPending = true;
         // substate $01 updates Impa's priority before detecting Link at
         // Y<$58/X<$78. Substates $02-$0a never update it again, so retain that
         // trigger-frame priority while she moves to the stone and Link walks
@@ -715,6 +720,18 @@ internal sealed class ImpaIntroEvent :
         // linkCutscene2 runs before ITEM/ENEMY/PART/INTERACTION and does not
         // inherit interactionRunScript's ordinary text freeze.
         ImpaStoneTimingRecord timing = _stoneRecord.Timing;
+        if (_stoneLinkInitializationPending)
+        {
+            _stoneLinkInitializationPending = false;
+            ImpaStoneActorRecord stone = _stoneRecord.Actor;
+            int angle = OracleObjectMovement.Shared.RelativeAngle(_context.Player.PrecisePosition,
+                new Vector2(stone.TargetX, stone.TargetY));
+            // linkCutscene2 state0 writes angle and selects the rounded animation mode;
+            // convertAngleDeToDirection returns A but does not write Link.direction.
+            _context.Player.SetNativeCutsceneAngle(angle, updateFacing: false);
+            _context.Player.SetNativeCutsceneAnimation(((angle + 4) & 31) >> 3);
+            return;
+        }
         switch (_stoneStage)
         {
             case StoneStage.LinkSelect:
@@ -732,7 +749,7 @@ internal sealed class ImpaIntroEvent :
                 break;
             case StoneStage.LinkSecondAxis:
                 if (AdvanceLinkTowardStoneAxis(!_linkMovesXFirst))
-                { _context.Player.Face(Vector2I.Up); _counter = timing.LinkTargetWaitFrames; _stoneStage = StoneStage.LinkTargetWait; }
+                { _context.Player.SetNativeCutsceneAnimation(0); _counter = timing.LinkTargetWaitFrames; _stoneStage = StoneStage.LinkTargetWait; }
                 break;
             case StoneStage.LinkTargetWait:
                 if (CountDown())
@@ -740,6 +757,8 @@ internal sealed class ImpaIntroEvent :
                     // Substate7 writes counter1=$10 AND publishes03 on this
                     // update; substate8 retains that counter without waiting.
                     _counter = timing.LinkFaceWaitFrames;
+                    _context.Player.SetNativeCutsceneAngle(ObjectAngle.Up, updateFacing: false);
+                    _context.Player.SetNativeCutsceneAnimation(0);
                     _stoneSignal = 0x03;
                     _stoneStage = StoneStage.PrePushScript;
                 }
@@ -753,6 +772,8 @@ internal sealed class ImpaIntroEvent :
         Vector2 position = _context.Player.Position;
         float target = horizontal ? stone.LinkTargetX : stone.LinkTargetY;
         float coordinate = horizontal ? position.X : position.Y;
+        // specialObjectAnimate precedes even the arrival-coordinate comparison.
+        _context.Player.AnimateNativeCutsceneAnimation();
         if (Mathf.IsEqualApprox(coordinate, target))
             return true;
 
@@ -770,7 +791,8 @@ internal sealed class ImpaIntroEvent :
                 ? position.X == stone.LinkTargetX ? ObjectAngle.Up : position.X < stone.LinkTargetX ? ObjectAngle.Right : ObjectAngle.Left
                 : position.Y == stone.LinkTargetY ? ObjectAngle.Left : ObjectAngle.Down
             : _linkMovesXFirst ? ObjectAngle.Up : ObjectAngle.Left;
-        _context.Player.SetNativeCutsceneAngle(angle);
+        _context.Player.SetNativeCutsceneAngle(angle, updateFacing: false);
+        _context.Player.SetNativeCutsceneAnimation((angle & 31) >> 3);
     }
 
     private void BeginWaitingForStonePush()

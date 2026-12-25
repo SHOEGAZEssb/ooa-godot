@@ -2452,9 +2452,10 @@ public partial class Player : Node2D
 	internal int NativePlanarSpeed => _topDownMovementSpeedRaw;
 	internal int NativePlanarAngle => _topDownMovementAngle;
 
-	internal void SetNativeCutsceneAngle(int angle)
+	internal void SetNativeCutsceneAngle(int angle, bool updateFacing = true)
 	{
 		_topDownMovementAngle = angle;
+		if (!updateFacing) return;
 		Vector2 direction = OracleObjectMath.StrictCardinalVector(angle);
 		Face(new Vector2I((int)direction.X, (int)direction.Y));
 	}
@@ -3938,7 +3939,8 @@ public partial class Player : Node2D
 	}
 
 	internal (Texture2D Texture, Vector2 Offset) NativeLinkBodyFrame => Sprites.NativeFrame(
-		_inventory.RuntimeState.ReadWramByte(0xd031), (int)_facing, DamagePaletteActive);
+		_inventory.RuntimeState.ReadWramByte(0xd031), (int)_facing, DamagePaletteActive,
+		_nativeCutsceneAnimationActive ? SpecialObjectId.LinkCutscene : SpecialObjectId.Link);
 
 	internal (Texture2D Texture, Rect2 Region) CurrentWalkBodyFrame =>
 		SelectWalkBodyFrame(GetWalkAnimationFrame());

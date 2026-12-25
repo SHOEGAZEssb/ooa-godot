@@ -9,12 +9,12 @@ internal sealed class PlayerSpriteLibrary(string assetRoot)
     private LinkItemDatabase _linkItems => LinkItemDatabase.For(AssetRoot);
     private SideScrollPlayerDatabase _sideScrollPlayerData => SideScrollPlayerDatabase.For(AssetRoot);
     private TopDownSwimmingDatabase _topDownSwimmingData => TopDownSwimmingDatabase.For(AssetRoot);
-    private readonly System.Collections.Generic.Dictionary<(int Graphic,int Direction,bool Damage), (Texture2D Texture,Vector2 Offset)> _nativeFrames = new();
-    internal (Texture2D Texture,Vector2 Offset) NativeFrame(int graphic,int direction,bool damage)
+    private readonly System.Collections.Generic.Dictionary<(int Graphic,int Direction,bool Damage,int ObjectId), (Texture2D Texture,Vector2 Offset)> _nativeFrames = new();
+    internal (Texture2D Texture,Vector2 Offset) NativeFrame(int graphic,int direction,bool damage,int objectId = SpecialObjectId.Link)
     {
-        var key = (graphic,direction,damage);
+        var key = (graphic,direction,damage,objectId);
         if (_nativeFrames.TryGetValue(key,out var frame)) return frame;
-        var record = LinkNativeAnimationDatabase.For(AssetRoot).Graphic(graphic,direction);
+        var record = LinkNativeAnimationDatabase.For(AssetRoot).Graphic(graphic,direction,objectId);
         frame = OracleOamCompositor.BuildPositionedOamTexture(
             OracleGraphicsCache.LoadImage(AssetRoot + "gfx/spr_link.png"),record.Oam,0,
             damage ? 5 : 0,null,true,sourceOffset:record.SourceOffset);

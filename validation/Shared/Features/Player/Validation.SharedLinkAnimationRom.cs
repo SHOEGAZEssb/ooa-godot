@@ -89,6 +89,14 @@ public sealed partial class ValidationRoot
                 var frame = sprites.NativeFrame(graphic, 0, false);
                 FailIf(!TextureHasOpaquePixel(frame.Texture), $"{game}: native Link graphic ${graphic:x2} must render its imported OAM.");
             }
+            int threshold = Byte(6 * 0x4000 + ((game == OracleGame.Ages ? 0x450c : 0x4502) & 0x3fff) + SpecialObjectId.LinkCutscene);
+            for (int direction = 0; direction < 4; direction++)
+            foreach (int graphic in new[] { 0x54, 0x80 })
+            {
+                int index = graphic >= threshold ? graphic + direction : graphic;
+                FailIf(animations.Graphic(graphic, direction, SpecialObjectId.LinkCutscene) != animations.Graphic(index, 0),
+                    $"{game}: native cutscene graphics ${graphic:x2} direction ${direction:x2} must use source threshold ${threshold:x2}.");
+            }
             int set = game == OracleGame.Ages ? 0x2b0a : 0x2a51;
             int animate = set - 0x1b;
             void Check(string context)
