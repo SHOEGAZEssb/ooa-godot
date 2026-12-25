@@ -27,6 +27,7 @@ internal class NativeNpcRoomEntity : NpcRoomEntity, INativeInteractionRoomEntity
     int IDetectionSource.DetectionAngle => ReadByte(0x49);
     void IDetectionSource.SignalDetection() => WriteByte(0x7b, 0xff);
     public override bool RefreshStoryState => false;
+    protected virtual int InitialNativeTextId => Entity.Record.TextId;
     public void BindNativeInteractionSlot(int slot)
     {
         _state = new(_memory, slot);
@@ -34,7 +35,7 @@ internal class NativeNpcRoomEntity : NpcRoomEntity, INativeInteractionRoomEntity
         var source = Entity.Record;
         _state[0x40] = 1; _state[0x41] = source.Id; _state[0x42] = source.SubId; _state[0x43] = source.Var03;
         _state.Position = Entity.Position;
-        _state.SetWord(0x72, source.TextId);
+        _state.SetWord(0x72, InitialNativeTextId);
         _state[0x66] = 6; _state[0x67] = 6;
         Entity.BindNativeState(_state);
     }

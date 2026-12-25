@@ -1118,7 +1118,10 @@ public sealed partial class ValidationRoot
         ValidationCutsceneTrace commandTrace = _enterPastCommandTrace ??
             throw new InvalidOperationException(
                 "The first-past-arrival command trace was not installed before time-warp arrival.");
-        CutsceneCommandTraceEntry[] starts = commandTrace.Entries
+        // The shared trace also receives independently running NPC scripts.
+        var villagerEntries = commandTrace.Entries
+            .Where(entry => entry.Source.Script == "villagerSubid0dScript").ToArray();
+        CutsceneCommandTraceEntry[] starts = villagerEntries
             .Where(entry => entry.Phase == CutsceneCommandTracePhase.Started)
             .ToArray();
         string[] expectedOpcodes =
@@ -1131,7 +1134,6 @@ public sealed partial class ValidationRoot
         FailIf(
             starts.Length != expectedOpcodes.Length ||
             starts.Where((entry, index) =>
-                entry.Source.Script != "villagerSubid0dScript" ||
                 entry.Source.Label != "villagerSubid0dScript" ||
                 entry.Source.CommandIndex != index ||
                 entry.Source.Opcode != expectedOpcodes[index] ||
@@ -1141,7 +1143,7 @@ public sealed partial class ValidationRoot
             "The imported first-past-arrival trace lost source lines, command order, " +
             "or typed opcodes.");
 
-        int CompletedUpdate(int commandIndex) => commandTrace.Entries.Single(entry =>
+        int CompletedUpdate(int commandIndex) => villagerEntries.Single(entry =>
             entry.Source.CommandIndex == commandIndex &&
             entry.Phase == CutsceneCommandTracePhase.Completed).ScriptUpdate;
         FailIf(
@@ -4529,8 +4531,7 @@ public sealed partial class ValidationRoot
     {
         void StepRoomEventFrames(int frames)
         {
-            if(nativeMovement)Application.StepLogicalUpdates(frames,Vector2.Zero,batched:batched);
-            else this.StepRoomEventFrames(frames);
+            Application.StepLogicalUpdates(frames, Vector2.Zero, batched: batched);
         }
         RalphPortalEvent ralphEvent = _roomEvents.Get<RalphPortalEvent>();
         ScriptMovementPublicationTrace? motion=nativeMovement?new(_runtimeState,source=>
@@ -4548,40 +4549,36 @@ public sealed partial class ValidationRoot
         _saveData.SetGlobalFlag(GlobalFlag.IntroDone);
         _saveData.SetGlobalFlag(
             AgesGlobalFlag.RalphEnteredPortal, value: false);
-        // @initSubid0d deletes the object on a direct room load because
-        // wScreenTransitionDirection is not DIR_RIGHT ($01).
+        _saveData.SetGlobalFlag(AgesGlobalFlag.MakuTreeDisappeared);
+        _saveData.SetMakuTreeState(1);
+        _saveData.SetRoomFlag(0, 0x38, OracleSaveData.RoomFlagLayoutSwap);
+        // Direct entry allocates the placed $37 before its first handler
+        // rejects the source direction and deletes it.
         LoadValidationRoom(0, 0x39);
-        NpcCharacter? directRalph = _npcNodes.Find(npc =>
-            npc.Record.Id == 0x37 && npc.Record.SubId == 0x0d);
-        FailIf(
-            directRalph is null || directRalph.Active || _roomEvents.Active,
+        FailIf(_entities.EntityAdapters<RalphRoomEntity>().SingleOrDefault() is not { NativeInitializationPending: true },
+            "Direct entry must retain Ralph's native state-zero allocation.");
+        StepRoomEventFrames(1);
+        FailIf(_entities.EntityAdapters<RalphRoomEntity>().Any() || ralphEvent.HasState,
             "INTERAC_RALPH $37:$0d ignored its DIR_RIGHT room-entry guard.");
 
         LoadValidationRoom(0, 0x38);
+        _player.WarpTo(new Vector2(151, 48));
+        _player.Face(Vector2I.Right);
         _transitions.BeginValidationScroll(_player, Vector2I.Right, 0x39);
         FailIf(!_transitions.IsTransitioning || _transitions.ScrollActive,
             "Room 0:38 -> 0:39 must use checkRoomPack's white fade, not scrolling.");
-        UpdateRoomWarpTransition(32.0 / 60.0);
-        NpcCharacter? ralph = _npcNodes.Find(npc =>
-            npc.Record.Id == 0x37 && npc.Record.SubId == 0x0d);
-        FailIf(
-            ralph is null || !ralph.Active || !_roomEvents.Active ||
-            !ralphEvent.WaitingForScroll || _entities.ScreenTransitionActive ||
-            ralph.Position != new Vector2(0x18, 0x28),
-            "Room 0:39 did not retain Ralph at $28/$18 while entering from the left.");
+        for (int visit = 0; visit < 130 && _currentRoom.Id != 0x39; visit++)
+            StepRoomEventFrames(1);
+        var ralph = _npcNodes.Find(npc => npc.Record is { Id: 0x37, SubId: 0x0d });
+        FailIf(ralph is null || !ralph.Active || !ralphEvent.InitializationPending ||
+            _entities.EntityAdapters<RalphRoomEntity>().SingleOrDefault() is not { NativeInitializationPending: true },
+            "Destination placement must retain Ralph's unvisited original slot at $28/$18.");
+        StepRoomEventFrames(1);
+        FailIf(_player.NativeCutsceneControlled || ralphEvent.Counter != 40 ||
+            _runtimeState.ReadField("wDisabledObjects") != 0x81 ||
+            _runtimeState.ReadField("wMenuDisabled") != 0x80 || !_transitions.IsTransitioning,
+            "Ralph's state-zero script must install its full 40-update wait during the arrival palette, not after it.");
 
-        UpdateRoomWarpTransition(32.0 / 60.0);
-        // probe only object dispatch while holding the transition clock.
-        this.StepRoomEventFrames(1);
-        FailIf(
-            !ralphEvent.WaitingForScroll || ralphEvent.Counter != 0,
-            "Ralph advanced his script before the room-pack fade completed.");
-        UpdateRoomWarpTransition(1.0 / 60.0);
-        FailIf(
-            _player.NativeCutsceneControlled || ralphEvent.Counter != 40 ||
-            _runtimeState.ReadField("wDisabledObjects") != 0x81 || _runtimeState.ReadField("wMenuDisabled") != 0x80,
-            "Ralph's destination event fast-forwarded instead of installing its full " +
-            "40-update wait after the room-pack fade.");
         StepRoomEventFrames(39);
         FailIf(_dialogue.IsOpen || ralphEvent.Counter != 1, "Ralph's introductory wait ended early.");
         StepRoomEventFrames(1);
@@ -4609,17 +4606,23 @@ public sealed partial class ValidationRoot
             ralphEvent.Counter != 17 || ralph.Position != new Vector2(0x18, 0x28),
             "Ralph did not install applyspeed counter $11 on its own script update.");
 
-        StepRoomEventFrames(12);
+        // Original slot trace: counter2=$06, x=$23, animCounter=$01.
+        // On the next visit counter2=$05, x=$24 and animation reloads $10.
+        StepRoomEventFrames(11);
         FailIf(
-            ralph.Position != new Vector2(0x24, 0x28) ||
-            ralph.CurrentAnimationFrame != 0 || ralphEvent.Counter != 5,
-            "Ralph's SPEED_100 movement or animation $01 first-frame duration diverged.");
+            ralph.Position != new Vector2(0x23, 0x28) ||
+            ralph.CurrentAnimationFrame != 0 || ralph.CurrentAnimationCounter != 1 ||
+            ralphEvent.Counter != 6,
+            $"Ralph's native SPEED_100/animation boundary differs: pos={ralph.Position}, " +
+            $"frame={ralph.CurrentAnimationFrame}, animation counter={ralph.CurrentAnimationCounter}, " +
+            $"movement counter={ralphEvent.Counter}.");
         StepRoomEventFrames(1);
         FailIf(
-            ralph.Position != new Vector2(0x25, 0x28) ||
-            ralph.CurrentAnimationFrame != 1 || ralphEvent.Counter != 4,
-            "Ralph's animation $01 did not change after its original 16 updates.");
-        StepRoomEventFrames(2);
+            ralph.Position != new Vector2(0x24, 0x28) ||
+            ralph.CurrentAnimationFrame != 1 || ralph.CurrentAnimationCounter != 16 ||
+            ralphEvent.Counter != 5,
+            "Ralph's animation $01 did not reload on its original 16th animation visit.");
+        StepRoomEventFrames(3);
         FailIf(
             ralph.Position != new Vector2(0x27, 0x28) || ralphEvent.Counter != 2,
             "Ralph's SPEED_100 movement skipped an update.");
@@ -4657,22 +4660,22 @@ public sealed partial class ValidationRoot
             "Ralph's objectFlickerVisibility b=$01 did not alternate every update.");
         StepRoomEventFrames(42);
         FailIf(
-            !_roomEvents.Active || ralphEvent.Counter != 1 ||
+            !ralphEvent.HasState || ralphEvent.Counter != 1 ||
             ralphEvent.Completed || !ralph.Active,
             "Ralph's $2d-frame portal flicker completed one update early.");
         StepRoomEventFrames(1);
         FailIf(
-            _roomEvents.Active || !ralphEvent.Completed || ralph.Active ||
+            ralphEvent.HasState || !ralphEvent.Completed || ralph.Active ||
             _player.CutsceneControlled ||
             _sound.ActiveMusic != SoundId.MusOverworld ||
             !_saveData.HasGlobalFlag(AgesGlobalFlag.RalphEnteredPortal),
             "Ralph's departure did not set GLOBALFLAG_RALPH_ENTERED_PORTAL $40 and restore input.");
 
         LoadValidationRoom(0, 0x39);
-        NpcCharacter? completedRalph = _npcNodes.Find(npc =>
-            npc.Record.Id == 0x37 && npc.Record.SubId == 0x0d);
-        FailIf(
-            completedRalph is null || completedRalph.Active || _roomEvents.Active,
+        FailIf(_entities.EntityAdapters<RalphRoomEntity>().SingleOrDefault() is not { NativeInitializationPending: true },
+            "Completed Ralph must still allocate before its state-zero rejection.");
+        StepRoomEventFrames(1);
+        FailIf(_entities.EntityAdapters<RalphRoomEntity>().Any() || ralphEvent.HasState,
             "Ralph's one-shot portal event retriggered after flag $40.");
 
         CutsceneCommandTraceEntry[] starts = commandTrace.Entries

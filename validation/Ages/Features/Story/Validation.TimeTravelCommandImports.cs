@@ -31,9 +31,9 @@ public partial class ValidationRoot
              CutsceneSetAngleCommand { Actor: "Ralph", Angle: ObjectAngle.Right },
              CutsceneApplySpeedCommand { Actor: "Ralph", Counter: 0x11 },
              CutsceneSetAnimationCommand { Actor: "Ralph", Animation: 0x09 },
-             CutsceneWriteObjectByteCommand { Actor: "Ralph", Address: 0x3f, Value: 0x2d },
+             CutsceneWriteObjectByteCommand { Actor: "Ralph", Address: 0x7f, Value: 0x2d },
              CutscenePlaySoundCommand { Sound: SoundId.SndMysterySeed },
-             CutsceneFlickerCommand { Actor: "Ralph", CounterAddress: 0x3f, FrameMask: 0x01 },
+             CutsceneFlickerCommand { Actor: "Ralph", CounterAddress: 0x7f, FrameMask: 0x01 },
              CutsceneSetGlobalFlagCommand { Flag: AgesGlobalFlag.RalphEnteredPortal },
              CutsceneNativeCommand { Handler: "ralph_restoreMusic" },
              CutsceneEnableInputCommand, CutsceneEndCommand])

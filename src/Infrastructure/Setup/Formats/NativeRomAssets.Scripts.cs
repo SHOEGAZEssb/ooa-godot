@@ -109,7 +109,7 @@ internal sealed partial class NativeRomAssets
                     int flicker = Helper(at);
                     int field = _rom[flicker] == 6 ? _rom[flicker + 7] : _rom[flicker + 2];
                     int shifts = _rom[flicker] == 6 ? _rom[flicker + 1] : 2;
-                    Row("flicker", (field & 63).ToString("x2"), shifts.ToString("x2"));
+                    Row("flicker", (handler == "NativeField" ? field : field & 63).ToString("x2"), shifts.ToString("x2"));
                     continue;
                 case Receiver.LocalAnimation:
                     Row("setanimationcontinue", _rom[Helper(at) + 1].ToString("x2"), payload: animation);

@@ -2136,8 +2136,8 @@ use scripts:ralphSubid0dScript skip=1 take=12
   at 4 actor=Ralph animation=37/5a5a6
   at 5,6,7 actor=Ralph
   at 8 actor=Ralph animation=37/5a3c3
-  at 9 actor=Ralph host=RelativeField
-  at 11 actor=Ralph host=Flicker
+  at 9 actor=Ralph
+  at 11 actor=Ralph host=Flicker handler=NativeField
 use scripts:ralphSubid0dScript skip=16
   at 1 handler=@helper
 

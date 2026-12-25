@@ -8,10 +8,11 @@ internal sealed class RalphPortalEvent :
     private readonly RoomEventContext _context;
     private readonly RalphPortalEventDatabase _database = new();
     private readonly RalphPortalEventRecord _record;
-    private readonly CutsceneCommandRunner _runner;
+    private CutsceneCommandRunner _runner;
+    private RalphRoomEntity? _entity;
     private NpcCharacter? _ralph;
     private Vector2 _precisePosition;
-    private bool _waitingForScroll;
+    private bool _initializationPending;
     private bool _flickering;
 
     public RalphPortalEvent(RoomEventContext context)
@@ -26,9 +27,10 @@ internal sealed class RalphPortalEvent :
         }
     }
 
-    public bool HasState => _waitingForScroll || _runner.Active;
-    public bool BlocksGameplay => HasState;
-    internal bool WaitingForScroll => _waitingForScroll;
+    public bool HasState => _initializationPending || _runner.Active;
+    public bool BlocksGameplay => false;
+    public bool RequiresRoomEventUpdate => false;
+    internal bool InitializationPending => _initializationPending;
     internal bool Flickering => _flickering;
     internal int Counter => _runner.Counter;
     internal bool Completed => _context.Rooms.SaveData.HasGlobalFlag(_record.GlobalFlag);
@@ -39,7 +41,7 @@ internal sealed class RalphPortalEvent :
     public void Start()
     {
         _runner.Clear();
-        _waitingForScroll = false;
+        _initializationPending = false;
         _flickering = false;
         _ralph = _context.RequireNpc(
             _record.Group,
@@ -49,43 +51,48 @@ internal sealed class RalphPortalEvent :
             "INTERAC_RALPH");
         _precisePosition = _ralph.Position;
 
-        // @initSubid0d deletes Ralph unless wScreenTransitionDirection is
-        // DIR_RIGHT ($01). It also deletes him after the one-shot flag is set.
-        Vector2I requiredDirection = DirectionFromOriginalValue(_record.EntryDirection);
-        if (Completed || _context.Transitions.ScreenEntryDirection != requiredDirection)
-        {
-            _ralph.SetActive(false);
-            return;
-        }
-
-        _waitingForScroll = true;
-        _ralph.SetFixedDrawPriority(ObjectDrawPriority.FixedHighPriorityZIndex); // @initSubid0d: objectSetVisiblec0
+        _initializationPending = true;
+        _entity = new RalphRoomEntity(_ralph, _context, this);
+        _context.Entities.ReplaceEventOwnedNpc(_ralph, _entity);
     }
 
     void IRoomEntryEvent.Start(OracleRoomData _) => Start();
 
-    public void UpdateFrame()
+    public void UpdateFrame() { }
+
+    internal bool InitializeActor(RalphRoomEntity actor)
     {
-        if (_waitingForScroll)
+        _initializationPending = false;
+        // ralph.s:@initSubid0d and the source script's one-shot flag branch
+        // reject only on the physical state-zero dispatch.
+        if (Completed || _context.Transitions.ScreenEntryDirection !=
+            DirectionFromOriginalValue(_record.EntryDirection))
         {
-            // destination objects do not update during the entry transition. On
-            // the first object update afterward, the script disables input
-            // and installs its 40-frame counter.
-            _waitingForScroll = false;
-            _runner.Start(_database.Commands);
-            _runner.AdvanceFrame();
-            return;
+            actor.Delete();
+            return false;
         }
 
-        _runner.AdvanceFrame();
+        _runner = new CutsceneCommandRunner(this, actor.Npc.NativeState);
+        actor.Npc.SetScriptAnimation(actor.Npc.Record.DownAnimation);
+        actor.Npc.SetAnimationRate(0);
+        actor.Npc.SetFixedDrawPriority(ObjectDrawPriority.FixedHighPriorityZIndex, withTerrainEffects: true);
+        _runner.Start(_database.Commands);
+        return true;
+    }
+
+    internal void AdvanceActor(RalphRoomEntity actor)
+    {
+        if (_runner.Active) _runner.AdvanceFrame();
+        if (!actor.Finished && actor.ReadByte(0x7f) == 0) actor.Npc.AdvanceAnimationUpdates(1);
     }
 
     public void Cancel()
     {
         _ralph = null;
+        _entity = null;
         _precisePosition = Vector2.Zero;
         _runner.Clear();
-        _waitingForScroll = false;
+        _initializationPending = false;
         _flickering = false;
         EventResources.UnlockInput();
     }
@@ -95,7 +102,7 @@ internal sealed class RalphPortalEvent :
         actor.Value == "Ralph";
 
     public override void ShowText(int textId, string message) =>
-        _context.ShowDialogue(message);
+        _context.ShowDialogue(message, sourceTextId: textId);
 
     void ICutsceneCommandHost.SetActorAnimation(
         string actor,
@@ -144,11 +151,12 @@ internal sealed class RalphPortalEvent :
         int value)
     {
         RequireRalph(actor);
-        if (address != 0x3f)
+        if (address != 0x7f)
         {
             throw new InvalidOperationException(
                 $"Ralph's command stream cannot write ${address:x2}=${value:x2}.");
         }
+        _entity!.WriteByte(address, value);
     }
 
     void ICutsceneCommandHost.RunNativeHandler(string handler)
@@ -157,13 +165,14 @@ internal sealed class RalphPortalEvent :
             throw new InvalidOperationException($"Unknown Ralph native script handler '{handler}'.");
         // scriptHelp.ralph_restoreMusic writes MUS_OVERWORLD to both active
         // music slots and restarts it before enableinput and scriptend.
+        _context.Sound.SetNativeActiveMusic(SoundId.MusOverworld);
         _context.Sound.PlaySound(SoundId.MusOverworld);
     }
 
     void ICutsceneCommandHost.ScriptEnded()
     {
-        _ralph!.SetActive(false);
-        _waitingForScroll = false;
+        _entity!.Delete();
+        _initializationPending = false;
         _flickering = false;
     }
 
