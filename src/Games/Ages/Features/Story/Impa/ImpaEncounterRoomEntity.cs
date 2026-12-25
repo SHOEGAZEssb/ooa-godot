@@ -7,7 +7,8 @@ internal sealed class ImpaEncounterRoomEntity(NpcCharacter npc, ImpaIntroEvent e
     : RoomEntityAdapter<NpcCharacter>(npc, npc.SetTransitionDrawOffset, NativeObjectPool.Interaction), INativeInteractionRoomEntity,
       IFixedRoomEntity, IVariableRoomEntity, IRoomEntityLifetime, IRoomBlocker, ITalkTarget,
       IOrdinaryNpcEntity, IScreenTransitionPreloadRoomEntity,
-      IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, INativeObjectGraphicsInitialization, ITasNpcSlotState
+      IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, INativeObjectGraphicsInitialization, ITasNpcSlotState,
+      INativeLinkFollower, IAlwaysUpdateDuringScreenTransitionRoomEntity
 {
     private bool _initialized;
     private bool _positionInitialized;
@@ -27,8 +28,8 @@ internal sealed class ImpaEncounterRoomEntity(NpcCharacter npc, ImpaIntroEvent e
     public NpcCharacter Npc => Entity;
     public bool RefreshStoryState => !encounter.Following || !ReferenceEquals(encounter.Actor, Entity);
     public bool RefreshPosition => !_positionInitialized;
-    public bool UpdatesDuringDialogue => !_initialized;
-    public bool UpdatesDuringRoomEntityFreeze => !_initialized;
+    public bool UpdatesDuringDialogue => !_initialized || encounter.FollowingSlotActive;
+    public bool UpdatesDuringRoomEntityFreeze => UpdatesDuringDialogue;
     public void CompleteStoryInitialization() => _positionInitialized = true;
     public bool BlocksLink(Vector2 center) => Entity.BlocksLinkCenter(center);
     public NpcCharacter? FindTalkTarget(Player player) => Entity.CanTalkTo(player) ? Entity : null;
@@ -40,7 +41,15 @@ internal sealed class ImpaEncounterRoomEntity(NpcCharacter npc, ImpaIntroEvent e
         Finished = !Entity.Active;
         if (!Finished) encounter.InitializeEncounterInteraction();
     }
-    public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns) => Dispatch();
+    public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
+    {
+        if (!_initialized) Dispatch();
+        else if (encounter.FollowingSlotActive && ReferenceEquals(encounter.Actor, Entity))
+            encounter.UpdateFollowerAnimation(frame.Player);
+    }
+    public void UpdateDuringScreenTransition(RoomEntityFrame frame) => UpdateFrame(frame, []);
+    public void UpdateFollowingLink(Player player) => encounter.AdvanceFollowerPath(player);
+    public void ReleaseNativeInteractionSlot() => encounter.ReleaseFollower(Entity);
     public ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)
     { Dispatch(); return Entity.Visible ? ScreenTransitionPresentation.Visible : ScreenTransitionPresentation.Hidden; }
 }

@@ -1430,12 +1430,12 @@ public sealed partial class ValidationRoot
             "Following Impa must retain the exact sprite, animation and physical slot into room 0:6b.");
         for (int frame = 0; frame < 48; frame++)
         {
-            UpdateScrollingTransition(1.0 / 60.0);
-            _roomEvents.Update(1.0 / 60.0);
-            Vector2 scrollingLink = _transitions.ScrollLinkPositionInDestination;
-            Vector2 expectedImpa = new(
-                Mathf.Floor(scrollingLink.X) - 16,
-                Mathf.Floor(scrollingLink.Y));
+            StepHostGameplayUpdates(1, Vector2.Zero);
+            // The native path is verified per update by ValidateImpaFollowerScroll.
+            // Here the retained presentation must project its logical bytes
+            // into the incoming room, not trail Link at a fabricated distance.
+            Vector2 expectedImpa = OracleObjectMath.ToPixelPosition(impaEvent.PreciseActorPosition)
+                + Vector2.Left * 160;
             bool outgoingImpaVisible = _entities.OutgoingEntities<NpcCharacter>().Any(npc =>
                 npc.Record.Id == 0x31 && npc.Record.SubId == 0x00 && npc.Active);
             FailIf(
@@ -1489,12 +1489,9 @@ public sealed partial class ValidationRoot
             "Returning to room 0:6a must delete completed placed Impa in state0 and retain the follower slot.");
         for (int frame = 0; frame < 49; frame++)
         {
-            UpdateScrollingTransition(1.0 / 60.0);
-            _roomEvents.Update(1.0 / 60.0);
-            Vector2 scrollingLink = _transitions.ScrollLinkPositionInDestination;
-            Vector2 expectedImpa = new(
-                Mathf.Floor(scrollingLink.X) + 16,
-                Mathf.Floor(scrollingLink.Y));
+            StepHostGameplayUpdates(1, Vector2.Zero);
+            Vector2 expectedImpa = OracleObjectMath.ToPixelPosition(impaEvent.PreciseActorPosition)
+                + Vector2.Right * 160;
             bool outgoingImpaVisible = _entities.OutgoingEntities<NpcCharacter>().Any(npc =>
                 npc.Record.Id == 0x31 && npc.Record.SubId == 0x00 && npc.Active);
             FailIf(
@@ -2100,7 +2097,7 @@ public sealed partial class ValidationRoot
             "Impa's right-push 4+65+120 response, SPEED_100 move, " +
             "cfd0=$07 Link pose reset, or TX_0109 timing stalled.");
         Vector2 thanksPosition = follower.Position;
-        impaEvent.UpdateDuringDialogueFrame();
+        _entities.UpdateNativeFollowingLinkObject(_player);
         FailIf(
             follower.Position != thanksPosition,
             "TX_0109 replayed the detached following-Link path and teleported Impa " +
@@ -2542,13 +2539,17 @@ public sealed partial class ValidationRoot
             {
                 _roomEvents.ResumeObjectUpdate();
                 _player.PublishNativeWalkAnimation();
+                if (!_roomEvents.ObjectUpdateSuspended)
+                    _entities.UpdateNativeFollowingLinkObject(_player);
                 _sound.Tick();
                 continue;
             }
             _entities.AdvanceEntityFrames(1.0 / 60.0, _player);
             _roomEvents.Update(1.0 / 60.0);
-            // this isolated event fixture explicitly supplies the graphics tail.
+            // this isolated event fixture explicitly supplies the shared tails.
             _player.PublishNativeWalkAnimation();
+            if (!_roomEvents.ObjectUpdateSuspended)
+                _entities.UpdateNativeFollowingLinkObject(_player);
             _sound.Tick();
         }
     }

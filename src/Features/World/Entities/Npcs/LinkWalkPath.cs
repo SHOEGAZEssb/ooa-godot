@@ -31,12 +31,6 @@ internal sealed class LinkWalkPath
         return true;
     }
 
-    internal void Translate(Vector2 offset)
-    {
-        for (int i = 0; i < _entries.Length; i++)
-            _entries[i] = _entries[i] with { Position = _entries[i].Position + offset };
-    }
-
     // resetFollowingLinkObjectPosition builds the path backwards from the new edge.
     internal Vector2 ResetAfterScroll(Vector2I direction, Vector2 linkPosition)
     {

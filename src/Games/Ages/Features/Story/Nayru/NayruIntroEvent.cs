@@ -453,13 +453,6 @@ internal sealed class NayruIntroEvent :
             entity.Delete();
         });
 
-    private void UpdateFollowingImpa()
-    {
-        if ((_nayruStage is >= NayruStage.Crowd and <= NayruStage.TriggerPostText or
-                NayruStage.SingingRequested or NayruStage.SingingSetup) && _impaEvent.Following)
-            _impaEvent.UpdateFollower();
-    }
-
     // nayruSingingCutsceneHandler calls its state before deciding whether
     // updateAllObjects is admitted. States 2 and 3 omit the entire pass.
     internal bool SingingControllerActive => _nayruStage is NayruStage.SingingSetup or
@@ -552,7 +545,6 @@ internal sealed class NayruIntroEvent :
                 UpdateNayruTimeline();
                 break;
         }
-        UpdateFollowingImpa();
     }
 
     public void UpdateDuringDialogueFrame()
@@ -579,7 +571,6 @@ internal sealed class NayruIntroEvent :
         }
         UpdateNativeGhostAppearance();
 
-        UpdateFollowingImpa();
     }
 
     private void ResetBirdConversation()

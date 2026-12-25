@@ -458,8 +458,6 @@ public sealed class RoomEventController
             Get<GoronCaveEvent>().InitializeDuringTransition();
             Get<TokayTheftEvent>().InitializeDuringTransition();
             Get<DefeatedMoblinEvent>().UpdateDuringWarpArrival();
-            if (Get<ImpaIntroEvent>().UpdatesDuringTransition)
-                Get<ImpaIntroEvent>().UpdateDuringTransition();
             if (!_context.Transitions.LinkArrivalActive || UpdateOwner is not { UpdatesDuringWarpArrival: true }) return;
         }
 

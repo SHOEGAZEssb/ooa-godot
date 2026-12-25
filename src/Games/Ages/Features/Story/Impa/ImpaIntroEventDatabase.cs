@@ -15,6 +15,7 @@ public sealed class ImpaIntroEventDatabase
     public Color[] StonePalette { get; }
     internal byte ImpaGraphicsHeader { get; }
     internal byte OctorokGraphicsHeader { get; }
+    internal IReadOnlyList<int> FollowerInitialOam { get; }
     internal IReadOnlyList<CutsceneCommand> EncounterCommands { get; }
     internal IReadOnlyList<CutsceneCommand> HelpCommands { get; }
     internal IReadOnlyList<CutsceneCommand> StonePrePushCommands { get; }
@@ -26,9 +27,14 @@ public sealed class ImpaIntroEventDatabase
         GeneratedTableRow graphics = GeneratedTable.Load(
             AgesGameContent.AssetRoot + "cutscenes/impa_intro_graphics.tsv",
             new GeneratedTableSchema("Impa initialization graphics", GeneratedTableKeySemantics.Ordered,
-                ["impa-header", "octorok-header"], headerRequired: true)).SingleRow();
+                ["impa-header", "octorok-header", "up-oam", "right-oam", "down-oam", "left-oam"],
+                headerRequired: true)).SingleRow();
         ImpaGraphicsHeader = (byte)graphics.HexByte(0);
         OctorokGraphicsHeader = (byte)graphics.HexByte(1);
+        FollowerInitialOam = Array.AsReadOnly(new[]
+        {
+            graphics.HexByte(2), graphics.HexByte(3), graphics.HexByte(4), graphics.HexByte(5)
+        });
         GeneratedTableRow row = GeneratedTable.Load(
             AgesGameContent.AssetRoot + "cutscenes/impa_intro_event.tsv",
             new GeneratedTableSchema(

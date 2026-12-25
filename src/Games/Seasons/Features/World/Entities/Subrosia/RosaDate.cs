@@ -14,7 +14,7 @@ internal sealed class RosaDate(SeasonsGameplaySession session, SeasonsTalkNpcDat
     private const int Direction = 0x48, Angle = 0x49, Height = 0x4e, SpeedZ = 0x54;
     private const int PreviousY = 0x70, PreviousX = 0x71, Animation = 0x72, OnBeach = 0x73;
     private const int Following = 1, ReturnToBeach = 2, Leave = 3;
-    private const int ReservedAlwaysUpdate = 0x83, InteractionType = 0x40;
+    private const int ReservedAlwaysUpdate = 0x83;
     private readonly LinkWalkPath _path = new();
     private OracleRoomData _current = room;
     private bool IsFollower => !Finished && ReadByte(SubId) == Follower;
@@ -53,8 +53,7 @@ internal sealed class RosaDate(SeasonsGameplaySession session, SeasonsTalkNpcDat
             Npc.SetScriptButtonSensitive(false);
             WriteByte(Enabled, ReservedAlwaysUpdate);
             WriteByte(OnBeach, 1);
-            session.Memory.SetField("wFollowingLinkObjectType", InteractionType);
-            session.Memory.SetField("wFollowingLinkObject", Npc.NativeState!.Page);
+            session.Entities.RegisterNativeLinkFollower(Npc.NativeState!.Page & 15);
             _path.Reset(frame.Player.FacingVector, frame.Player.Position);
             SetPathPosition(OracleObjectMath.ToPixelPosition(frame.Player.Position), frame.Player.FacingVector);
             RememberPosition();
@@ -227,8 +226,8 @@ internal sealed class RosaDate(SeasonsGameplaySession session, SeasonsTalkNpcDat
 
     private void StopFollowing()
     {
-        session.Memory.SetField("wFollowingLinkObjectType", 0);
-        session.Memory.SetField("wFollowingLinkObject", 0);
+        if (Npc.NativeState is { } state)
+            session.Entities.UnregisterNativeLinkFollower(state.Page & 15);
     }
 
     public override void ReleaseNativeInteractionSlot()

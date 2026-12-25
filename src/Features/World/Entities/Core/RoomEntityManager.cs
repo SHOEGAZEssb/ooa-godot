@@ -399,6 +399,22 @@ public sealed partial class RoomEntityManager : IDisposable
 	internal Func<int> PlayingInstrumentSource { get; set; } =
 		static () => 0;
 
+	internal void RegisterNativeLinkFollower(int slot)
+	{
+		if (InteractionSlots.Resolve(slot) is not INativeLinkFollower)
+			throw new InvalidOperationException("The native following-Link slot requires a physical follower owner.");
+		_runtimeState.SetField("wFollowingLinkObjectType", 0x40);
+		_runtimeState.SetField("wFollowingLinkObject", (byte)(0xd0 + slot));
+	}
+
+	internal void UnregisterNativeLinkFollower(int slot)
+	{
+		if (_runtimeState.ReadField("wFollowingLinkObjectType") != 0x40 ||
+			_runtimeState.ReadField("wFollowingLinkObject") != 0xd0 + slot) return;
+		_runtimeState.SetField("wFollowingLinkObjectType", 0);
+		_runtimeState.SetField("wFollowingLinkObject", 0);
+	}
+
 	internal void UpdateNativeFollowingLinkObject(Player player)
 	{
 		// Native checkUpdateFollowingLinkObject uses the published physical owner,

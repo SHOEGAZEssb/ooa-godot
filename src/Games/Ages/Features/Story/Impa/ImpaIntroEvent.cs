@@ -8,7 +8,6 @@ namespace Oracles;
 internal sealed class ImpaIntroEvent :
     RoomCutsceneCommandHost,
     IRoomEntryEvent,
-    IUpdatesDuringDialogueRoomEvent,
     ICutsceneCommandHost
 {
 
@@ -45,9 +44,11 @@ internal sealed class ImpaIntroEvent :
     private bool _pushedRight;
     private readonly NpcInteractionCommandHost _waitingNpc;
     private bool _followingLinkObjectActive;
+    private int _followerSlot = -1;
     private Vector2I _followerScrollDirection;
-    private Vector2 _followerLastPosition;
-    private Vector2I _followerDirection;
+    private Vector2I _followerAnimationPosition;
+    private Vector2I _followerDirection, _followerAnimationDirection;
+    private Vector2 _followerPresentationOffset;
 
     public ImpaIntroEvent(RoomEventContext context)
     {
@@ -74,10 +75,7 @@ internal sealed class ImpaIntroEvent :
     internal bool HelpWaitingAtEdge => _helpStage == HelpStage.WaitingAtEdge;
     public bool DisablesLink => _helpLinkDisabled;
     public bool MenusDisabled => _helpStage is HelpStage.Script or HelpStage.SimulatedInput;
-    internal bool UpdatesDuringTransition =>
-        _followingLinkObjectActive &&
-        _context.Transitions.ScrollActive &&
-        _resetFollowerAfterScroll;
+    internal bool FollowingSlotActive => _followingLinkObjectActive;
     internal bool CanTransferFollowing =>
         _followingLinkObjectActive &&
         _context.Transitions.ScrollActive &&
@@ -322,24 +320,6 @@ internal sealed class ImpaIntroEvent :
             UpdateHelpFrame(Input.IsActionPressed("move_up"));
     }
 
-    public void UpdateFollower()
-    {
-        if (_followingLinkObjectActive)
-            UpdateFollowingActor(_context.Player.Position);
-    }
-
-    public void UpdateDuringDialogueFrame()
-    {
-        // interactionSetAlwaysUpdateBit applies only while Impa owns the
-        // global following-Link slot. Approaching the Triforce stone clears
-        // both before its scripted dialogue; @beginFollowingLink restores
-        // them only after impaScript_rockJustMoved ends.
-        UpdateFollower();
-    }
-
-    public void UpdateDuringTransition() =>
-        UpdateFollowingActor(_context.Transitions.ScrollLinkPositionInDestination);
-
     private void TransferFollowingActor(OracleRoomData room)
     {
         NpcCharacter outgoing = Actor!;
@@ -354,9 +334,10 @@ internal sealed class ImpaIntroEvent :
         // objectSetReservedBit1 keeps the original allocation and animation cursor.
         // Move the existing node into the destination list; never append a copy.
         _context.Entities.TransferRetainedNpc(outgoing, offset);
-        _followerLastPosition += offset;
-        _precisePosition += offset;
-        _linkPath.Translate(offset);
+        // The native path and follower bytes stay in outgoing coordinates
+        // until resetFollowingLinkObjectPosition at scroll completion. Only
+        // the retained node is projected into the destination render list.
+        _followerPresentationOffset = offset;
         _resetFollowerAfterScroll = true;
         _followerScrollDirection = _context.Transitions.ScrollDirection;
         _followRoom = room;
@@ -387,7 +368,7 @@ internal sealed class ImpaIntroEvent :
         _waitingNpc.Cancel();
         if (_stage == ImpaIntroEventStage.Following)
             _stage = ImpaIntroEventStage.None;
-        _followingLinkObjectActive = false;
+        ClearFollowingSlot();
         _stonePrePushRunner.Clear();
         _stonePostPushRunner.Clear();
         _stoneSignal = 0;
@@ -400,11 +381,12 @@ internal sealed class ImpaIntroEvent :
         foreach (FakeOctorokState state in _fakeOctoroks)
             if (GodotObject.IsInstanceValid(state.Actor)) state.Actor.SetActive(false);
         _fakeOctoroks.Clear();
+        ClearFollowingSlot();
         Actor = null;
         StoneActor = null;
         _followRoom = null;
         _resetFollowerAfterScroll = false;
-        _followingLinkObjectActive = false;
+        _followerPresentationOffset = Vector2.Zero;
         _encounterRunner.Clear();
         _helpRunner.Clear();
         _stonePrePushRunner.Clear();
@@ -532,7 +514,6 @@ internal sealed class ImpaIntroEvent :
 
         if (_stoneStage is StoneStage.None or StoneStage.Inert or StoneStage.Moved)
         {
-            UpdateFollower();
             return;
         }
 
@@ -569,7 +550,6 @@ internal sealed class ImpaIntroEvent :
                 if (_context.Player.Position.Y >= stone.ApproachY ||
                     _context.Player.Position.X >= stone.ApproachX)
                 {
-                    UpdateFollower();
                     return;
                 }
                 BeginStoneReaction();
@@ -685,7 +665,7 @@ internal sealed class ImpaIntroEvent :
         // impaSubid0 substate 1 clears wFollowingLinkObject and enabled bit 7
         // when the stone reaction begins. The high-level event remains in its
         // retained Following stage so the same Impa actor can resume later.
-        _followingLinkObjectActive = false;
+        ClearFollowingSlot();
         _context.Player.BeginCutsceneControl(owner: this);
         // setLinkIDOverride publishes the new ID for the following special-object pass.
         _stoneLinkInitializationPending = true;
@@ -693,7 +673,7 @@ internal sealed class ImpaIntroEvent :
         // Y<$58/X<$78. Substates $02-$0a never update it again, so retain that
         // trigger-frame priority while she moves to the stone and Link walks
         // toward her.
-        Actor!.SetFixedDrawPriority(Actor.ZIndex);
+        Actor!.SetFixedDrawPriority(Actor.ZIndex, withTerrainEffects: true);
         Actor.SetAnimationRate(1);
         Actor!.SetBlocksLink(false);
         Actor.SetFacingDirection(RoomEventResources.DirectionToward(
@@ -1412,31 +1392,68 @@ internal sealed class ImpaIntroEvent :
             _record.DownAnimation,
             _record.LeftAnimation);
         // resetFollowingLinkPath copies yh/xh, preserving the follower's lows.
+        _followerPresentationOffset = Vector2.Zero;
         SetImpaCoordinateHigh(_context.Player.Position);
         Actor.SetBlocksLink(false);
         Actor.SetFacingDirection(_context.Player.FacingVector);
         Actor.SetAnimationRate(0);
         _followerDirection = _context.Player.FacingVector;
-        _followerLastPosition = Actor.Position;
+        _followerAnimationDirection = Vector2I.Up; // var39 initializes to zero
+        var position = OracleObjectPosition.FromPixels(_precisePosition);
+        _followerAnimationPosition = new Vector2I(position.XFixed >> 8, position.YFixed >> 8);
         Actor.UpdateDrawPriority(_context.Player, withTerrainEffects: true);
         _linkPath.Reset(_context.Player.FacingVector, _context.Player.Position);
         _followRoom = _context.Rooms.CurrentRoom;
         _stage = ImpaIntroEventStage.Following;
+        _followerSlot = _context.Entities.InteractionSlot(Actor);
+        _context.Entities.RegisterNativeLinkFollower(_followerSlot);
         _followingLinkObjectActive = true;
     }
 
-    private void UpdateFollowingActor(Vector2 linkPosition)
+    private void ClearFollowingSlot()
+    {
+        if (_followerSlot >= 0)
+            _context.Entities.UnregisterNativeLinkFollower(_followerSlot);
+        _followerSlot = -1;
+        _followingLinkObjectActive = false;
+    }
+
+    internal void ReleaseFollower(NpcCharacter actor)
+    {
+        if (ReferenceEquals(Actor, actor)) ClearFollowingSlot();
+    }
+
+    internal void UpdateFollowerAnimation(Player player)
     {
         EnsureImpaMusicOverride();
-        // Impa's interaction compares var37/var38 before the later global
-        // checkUpdateFollowingLinkObject pass writes her next YX/direction.
-        // Stationary followers do not animate; a moved follower animates twice.
-        Actor!.SetFacingDirection(_followerDirection);
-        if (Actor.Position != _followerLastPosition)
+        // Impa's own handler runs before the global follower tail. Its
+        // var37/var38 cache genuinely retains C when Y changes: the priority
+        // helper leaves $c0, or setAnimation leaves its first OAM index.
+        Actor!.UpdateDrawPriority(player.PrecisePosition + _followerPresentationOffset, withTerrainEffects: true);
+        int c = 0xc0;
+        if (_followerDirection != _followerAnimationDirection)
+        {
+            _followerAnimationDirection = _followerDirection;
+            Actor.SetFacingDirection(_followerDirection, restartAnimation: true);
+            c = _database.FollowerInitialOam[CarriedObjectMotion.DirectionIndex(_followerDirection)];
+        }
+
+        var position = OracleObjectPosition.FromPixels(_precisePosition);
+        int x = position.XFixed >> 8, y = position.YFixed >> 8;
+        if (y != _followerAnimationPosition.Y || x != _followerAnimationPosition.X)
+        {
+            if (y == _followerAnimationPosition.Y) c = x;
+            _followerAnimationPosition = new Vector2I(c, y);
             Actor.AdvanceAnimationUpdates(2);
-        _followerLastPosition = Actor.Position;
-        Actor.UpdateDrawPriority(_context.Player, withTerrainEffects: true);
-        if (!_linkPath.Advance(_context.Player.FacingVector, linkPosition, out var old)) return;
+        }
+    }
+
+    internal void AdvanceFollowerPath(Player player)
+    {
+        // bank1.checkUpdateFollowingLinkObject runs in the shared object
+        // tail, after boundary clamping and the actual scroll advancement.
+        if (!_followingLinkObjectActive ||
+            !_linkPath.Advance(player.FacingVector, player.PrecisePosition, out var old)) return;
         SetImpaCoordinateHigh(old.Position);
         _followerDirection = old.Direction;
     }
@@ -1445,7 +1462,7 @@ internal sealed class ImpaIntroEvent :
     {
         _precisePosition = OracleObjectMath.ToPixelPosition(position) +
             (_precisePosition - OracleObjectMath.ToPixelPosition(_precisePosition));
-        Actor!.Position = OracleObjectMath.ToPixelPosition(_precisePosition);
+        Actor!.Position = OracleObjectMath.ToPixelPosition(_precisePosition) + _followerPresentationOffset;
     }
 
     private void EnsureImpaMusicOverride()
@@ -1470,8 +1487,9 @@ internal sealed class ImpaIntroEvent :
                 $"Following Impa expected scroll direction {_followerScrollDirection}, got {direction}.");
         }
 
-        Actor!.Position = _linkPath.ResetAfterScroll(direction, _context.Player.Position);
-        Actor.UpdateDrawPriority(_context.Player, withTerrainEffects: true);
+        _followerPresentationOffset = Vector2.Zero;
+        SetImpaCoordinateHigh(_linkPath.ResetAfterScroll(direction, _context.Player.PrecisePosition));
+        Actor!.UpdateDrawPriority(_context.Player, withTerrainEffects: true);
         _resetFollowerAfterScroll = false;
     }
 

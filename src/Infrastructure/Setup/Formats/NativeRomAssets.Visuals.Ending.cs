@@ -98,8 +98,13 @@ internal sealed partial class NativeRomAssets
         }
         Table("cutscenes/crown_dungeon_frames", tiles.ToString());
 
-        Table("cutscenes/impa_intro_graphics", "# impa-header\toctorok-header\n" +
-            $"{InteractionGraphics(0x31, 0).Graphic:x2}\t{InteractionGraphics(0x32, 0).Graphic:x2}\n");
+        // interactionSetAnimation leaves the first raw OAM index in C.
+        // Impa's follower handler can subsequently store it in var38.
+        int impaAnimations = _symbols["interaction31Animations"];
+        string impaOam = string.Join('\t', Enumerable.Range(0, 4)
+            .Select(direction => _rom[Pointer(impaAnimations, direction) + 1].ToString("x2")));
+        Table("cutscenes/impa_intro_graphics", "# impa-header\toctorok-header\tup-oam\tright-oam\tdown-oam\tleft-oam\n" +
+            $"{InteractionGraphics(0x31, 0).Graphic:x2}\t{InteractionGraphics(0x32, 0).Graphic:x2}\t{impaOam}\n");
         var flames = new StringBuilder("# scene\torder\tid\tsubid\ty\tx\tsource\n");
         foreach (var (scene, label) in new[] { ("calm", "objectData4022"), ("angry", "objectData402f") })
         {

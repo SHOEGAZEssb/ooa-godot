@@ -17,7 +17,11 @@ public sealed partial class ValidationRoot
             _saveData.SetRoomFlag(0, 0x6a, 0x40);
             // stage the completed encounter's native following handoff. All
             // movement and scrolling below use the actual collision/update loop.
-            owner.Actor = _entities.Spawn<NpcCharacter>(new CutsceneNpcSpawn(record, "FollowingImpa"));
+            var followerNpc = NpcCharacter.CreateFromRecord(record, _currentRoom.AssetRoot);
+            var followerEntity = new ImpaEncounterRoomEntity(followerNpc, owner);
+            _entities.AddEntity(followerEntity);
+            owner.Actor = followerNpc;
+            followerEntity.UpdateFrame(new RoomEntityFrame(_player, _entities.FrameCounter, false, null), []);
             owner.Actor.SetSpritePalette(owner.Database.PossessedPalette);
             _player.WarpTo(new Vector2(0x48, 0x48));
             _player.Face(Vector2I.Up);
@@ -35,9 +39,13 @@ public sealed partial class ValidationRoot
             native.UpdateLinkFollower(_player);
             void CompareFollower(string phase, Vector2I scrollDirection = default)
             {
-                var expected = native.UpdateLinkFollower(_player, scrollDirection);
-                var position = owner.Actor!.Position;
-                var pixels = new Vector2((byte)(int)position.X, (byte)(int)position.Y);
+                if (scrollDirection != Vector2I.Zero)
+                    native.UpdateLinkFollower(_player, scrollDirection);
+                // screenTransitionState6 resets the path before the shared
+                // following-link update in updateAllObjects' final tail.
+                var expected = native.UpdateLinkFollower(_player);
+                var position = owner.PreciseActorPosition;
+                var pixels = new Vector2((byte)(int)Mathf.Floor(position.X), (byte)(int)Mathf.Floor(position.Y));
                 FailIf(path.Index != expected.Index || pixels != expected.Position,
                     $"Impa {phase}: path {path.Index}/{expected.Index}, position {position}/{expected.Position}, Link {_player.Position}.");
             }
@@ -60,12 +68,10 @@ public sealed partial class ValidationRoot
                     NpcCharacter actor = owner.Actor!;
                     FailIf(!actor.Visible || !actor.IsVisibleInTree(),
                         $"Impa $31:$00 vanished on update {updates} toward room $00:${destination:x2}.");
-                    if (!_transitions.ScrollActive)
-                    {
-                        var resetDirection = transferred && !arrived ? (Vector2I)movement : Vector2I.Zero;
-                        CompareFollower($"toward ${destination:x2} update {updates}", resetDirection);
-                        arrived = transferred;
-                    }
+                    var resetDirection = !_transitions.ScrollActive && transferred && !arrived
+                        ? (Vector2I)movement : Vector2I.Zero;
+                    CompareFollower($"toward ${destination:x2} update {updates}", resetDirection);
+                    if (!_transitions.ScrollActive) arrived = transferred;
                     FailIf(actor != outgoing || _entities.InteractionSlot(actor) != followerSlot,
                         "Impa must retain the same physical interaction and presentation node throughout scrolling.");
                     if (transferred || !_transitions.ScrollActive || _currentRoom.Id != destination) return;
