@@ -165,6 +165,7 @@ internal sealed class BlackTowerEntranceEvent :
     {
         if (_screen is not null)
             throw new InvalidOperationException("Black Tower explanation is already active.");
+        _context.Entities.ClearFullscreenCutsceneObjects(_context.Rooms, _context.Player);
         _screen = new BlackTowerExplanationScreen(_database);
         _context.InterfaceLayer.AddChild(_screen);
         EventResources.CaptureFullScreenFade(_context.Hud.ZIndex + 1);

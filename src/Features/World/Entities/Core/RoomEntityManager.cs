@@ -2447,6 +2447,20 @@ public sealed partial class RoomEntityManager : IDisposable
 		return true;
 	}
 
+	/// <summary>Bank0 clearScreenVariablesAndWramBank1: retire all live
+	/// objects and clear Link until a subsequent room initialization.</summary>
+	internal void ClearFullscreenCutsceneObjects(RoomSession rooms, Player player)
+	{
+		if (!ReferenceEquals(rooms.RuntimeState, _runtimeState))
+			throw new ArgumentException("Fullscreen cutscene requires the current room session.", nameof(rooms));
+		player.ClearNativeItemParents();
+		Clear();
+		player.ClearLinkObjectForCutscene();
+		for (int address = 0xd000; address <= OracleRuntimeState.WramEnd; address++)
+			_runtimeState.SetWramByte(address, 0);
+		rooms.ClearScreenVariables();
+	}
+
 	public void Clear()
 	{
         NativePunchWeapon.Clear(_runtimeState);

@@ -3475,7 +3475,22 @@ public sealed partial class ValidationRoot
 
             if (roomEvent.Screen is { } screen)
             {
+                if (!sawExplanation)
+                {
+                    var nativeClear = new FrontendRom();
+                    const int bank1 = 0xd000, clearScreenAndBank1 = 0x35a3;
+                    for (int address = bank1; address <= OracleRuntimeState.WramEnd; address++)
+                        nativeClear[address] = 0x5a;
+                    nativeClear.Call(clearScreenAndBank1, 0);
+                    FailIf(Enumerable.Range(bank1, OracleRuntimeState.WramEnd - bank1 + 1)
+                        .Any(address => nativeClear[address] != _runtimeState.ReadWramByte(address)),
+                        "The Black Tower explanation must execute the ROM's bank-one clear at screen entry.");
+                }
                 sawExplanation = true;
+                FailIf(_player.NativeObjectSlotAllocated || _player.PrecisePosition != Vector2.Zero ||
+                    _entities.InteractionSlots.OccupiedSlots().Any() ||
+                    _entities.PartSlots.OccupiedSlots().Any() || _entities.EnemySlots.OccupiedSlots().Any(),
+                    "The native fullscreen explanation must have no live room objects or Link.");
                 using Image background = screen.Background.GetImage();
                 FailIf(
                     OracleGraphicsCache.PixelHash(background) !=
@@ -3522,7 +3537,7 @@ public sealed partial class ValidationRoot
             !_saveData.HasRoomFlag(group, roomId, OracleSaveData.RoomFlag40) ||
             !_saveData.HasRoomFlag(group, roomId, OracleSaveData.RoomFlag80) ||
             guard.Position != new Vector2(0x58, 0x38) ||
-            guard.TextId != 0x1004 || _player.CutsceneControlled ||
+            guard.TextId != 0x1004 || _player.CutsceneControlled || !_player.NativeObjectSlotAllocated ||
             _warpFade.Position !=
                 new Vector2(0, OracleRoomData.GameplayScreenTop) ||
             _warpFade.Size != new Vector2(
