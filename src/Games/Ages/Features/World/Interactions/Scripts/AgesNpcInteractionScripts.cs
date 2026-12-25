@@ -9,7 +9,6 @@ internal sealed class AgesNpcInteractionScripts : INpcInteractionScripts
     private readonly NpcInteractionCommandHost[] _hosts;
     private readonly NpcInteractionHandler[] _handlers;
     private readonly LinkedGameNpcScriptHost _linked;
-    private readonly PastBipinScriptHost _pastBipin;
     private readonly HardhatShovelScriptHost _hardhat;
     private readonly PostmanScriptHost _postman;
     private readonly OldManRupeesScriptHost _oldMan;
@@ -38,7 +37,6 @@ internal sealed class AgesNpcInteractionScripts : INpcInteractionScripts
         RoomEntityManager entities,
         DialogueBox dialogue,
         TreasureDatabase treasures,
-        BipinBlossomFamilyStateResolver family,
         InventoryState inventory,
         Func<bool> rupeeDisplayUpdated,
         Action redrawRoom)
@@ -51,12 +49,6 @@ internal sealed class AgesNpcInteractionScripts : INpcInteractionScripts
             dialogue,
             scripts.LinkedGameNpc,
             new LinkedGameNpcDatabase(AssetRoot));
-        _pastBipin = new PastBipinScriptHost(
-            rooms,
-            entities,
-            dialogue,
-            scripts.PastBipin,
-            family);
         var blackTower = new BlackTowerWorkerDatabase();
         _hardhat = new HardhatShovelScriptHost(
             rooms,
@@ -71,7 +63,7 @@ internal sealed class AgesNpcInteractionScripts : INpcInteractionScripts
             scripts.Postman);
         _oldMan = new OldManRupeesScriptHost(rooms, entities, dialogue,
             scripts.OldManRupees, inventory, rupeeDisplayUpdated);
-        _hosts = [_linked, _pastBipin, _hardhat, _postman, _oldMan];
+        _hosts = [_linked, _hardhat, _postman, _oldMan];
         _handlers =
         [
             NpcInteractionHandler.ForNpc("tokay.s:tokayHoldingItemScript/genericNpcScript", (target, player) =>
@@ -104,9 +96,6 @@ internal sealed class AgesNpcInteractionScripts : INpcInteractionScripts
             NpcInteractionHandler.ForNpc(
                 "linkedGameNpcScript",
                 _linked.TryInteract),
-            NpcInteractionHandler.ForNpc(
-                "bipinScript3",
-                _pastBipin.TryInteract),
             NpcInteractionHandler.ForNpc("commonScripts.s:faroreScript", (target, player) =>
                 _farore?.TryInteract(target, player) == true),
             NpcInteractionHandler.ForNpc("commonScripts.s:faroresMemoryScript", (target, player) =>
@@ -142,7 +131,6 @@ internal sealed class AgesNpcInteractionScripts : INpcInteractionScripts
             _familyHosts.Clear();
             foreach (var actor in entities.EntityAdapters<FamilyActorRoomEntity>())
             {
-                if (actor.Npc.Record is not { Group: 2, Room: 0xea or 0xeb }) continue;
                 if (entities.FamilyActors.BindScript(actor, rooms, dialogue, inventory,
                     () => OpenKidName?.Invoke() == true) is { } host)
                     _familyHosts.Add(host);

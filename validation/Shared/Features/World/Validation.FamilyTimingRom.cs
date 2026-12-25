@@ -2,6 +2,72 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void ValidatePastBipinGiftRom()
+    {
+        // Ages-only $28:$0a uses the same slot-dispatched family actor as
+        // both games' present-era Bipin. Compare the source gift and loop
+        // boundaries against native interaction visits, not an edited TAS.
+        foreach (bool batched in BothRomHostSchedules)
+        {
+            InitializeCompletedIntroRoom(3, 0xfc, clearEntities: false);
+            var actor = _entities.EntityAdapters<FamilyNpcRoomEntity>().Single(slot => slot.Npc.Record.Id == InteractionId.Bipin);
+            int actorSlot = _entities.InteractionSlots.RequireIndex(actor);
+            int giftSlot = _entities.InteractionSlots.FindFree();
+            int giftAddress = 0xd040 + giftSlot * 0x100;
+            _player.WarpTo(new(80, 79)); _player.Face(Vector2I.Up);
+            var rom = new DialogueRom(_saveData);
+            rom.InitializeGameplay(_currentRoom, _random.CaptureState(), 80, 79);
+            rom[0xcc2c] = 0xd0; // wLinkObjectIndex
+            rom.AddNpc(actorSlot, InteractionId.Bipin, 0x0a, 80, 64);
+            int originalSeeds = _inventory.GashaSeeds;
+            int updates = 0, nativeText = 0;
+            void Step(int count = 1, bool talk = false)
+            {
+                string[] buttons = talk ? ["attack"] : [];
+                StepGameplayUpdates(count, Vector2.Zero, buttons, buttons, batched, () =>
+                {
+                    int? opened = rom.AdvanceTalkInteractions(talk ? 1 : 0, talk);
+                    // the ROM renderer reuses the text-index bytes after
+                    // opening; capture the ID at the actual showText call.
+                    if (opened is int textId) nativeText = textId;
+                    if (!rom.Active) nativeText = 0;
+                    updates++;
+                    bool roomFlag = (rom[0xc8fc] & OracleSaveData.RoomFlagItem) != 0;
+                    var gift = _entities.InteractionSlots.At(giftSlot)?.PresentationNode as GroundTreasurePickup;
+                    bool nativeGift = rom[giftAddress] != 0;
+                    FailIf((gift is not null) != nativeGift || gift is not null && (int)gift.State != rom[giftAddress + 4] ||
+                        _inventory.GashaSeeds != rom[AgesWramAddress.wNumGashaSeeds] ||
+                        _saveData.HasRoomFlag(3, 0xfc, OracleSaveData.RoomFlagItem) != roomFlag ||
+                        (_dialogue.IsOpen ? _dialogue.SourceTextId : 0) != nativeText,
+                        $"Ages past Bipin update {updates}: gift {gift?.State}/ROM {(nativeGift ? rom[giftAddress + 4] : -1)}, " +
+                        $"seeds {_inventory.GashaSeeds}/{rom[AgesWramAddress.wNumGashaSeeds]}, TX_{_dialogue.SourceTextId:x4}/TX_{nativeText:x4}, flag {roomFlag}.");
+                });
+            }
+            void Dismiss()
+            {
+                _dialogue.Close();
+                rom[0xcba0] = 0;
+            }
+            Step(3);
+            Step(talk: true);
+            FailIf(_dialogue.SourceTextId != 0x4311, "Past Bipin did not open his first TX_4311.");
+            Dismiss();
+            Step();
+            FailIf(_entities.InteractionSlots.At(giftSlot)?.PresentationNode is not GroundTreasurePickup { State: PickupState.Spawning } || _dialogue.IsOpen,
+                "giveitem must initialize the later physical slot on the same actor update, without granting early.");
+            Step();
+            FailIf(_dialogue.SourceTextId != 0x004b || _inventory.GashaSeeds != originalSeeds + 1,
+                "The native gift must grant and open TX_004b on its next visit.");
+            Step();
+            FailIf(_entities.InteractionSlots.At(giftSlot)?.PresentationNode is not GroundTreasurePickup { Held: true },
+                "The shared treasure must enter its held state one visit after the grant.");
+            // The native reference here deliberately runs only interactions;
+            // it does not dispatch Link's held state, so compare through gift
+            // presentation and let the full replay cover the Link handoff.
+            Dismiss();
+        }
+    }
+
     private void ValidateFamilyRefillsRom()
     {
         const byte warrior = 1, stage = 9, oneHeart = 1, fullRefill = 2, injuredHealth = 4;

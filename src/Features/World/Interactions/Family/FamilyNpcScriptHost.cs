@@ -2,7 +2,7 @@ using System.Globalization;
 
 namespace Oracles;
 
-/// <summary>One interactionRunScript lane for a spawned household actor.</summary>
+/// <summary>One interactionRunScript lane for a placed or spawned family actor.</summary>
 internal sealed class FamilyNpcScriptHost : NpcInteractionCommandHost
 {
     private readonly NpcCharacter _npc;

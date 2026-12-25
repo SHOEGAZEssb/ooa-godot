@@ -1299,13 +1299,18 @@ public sealed partial class ValidationRoot
             "with animation $09 and the TX_4311 script entry.");
         _player.WarpTo(bipin.Position + Vector2.Down * 12);
         _player.Face(Vector2I.Up);
-        bipinManager.AdvanceEntityFrames(frame, _player);
+        void VisitBipin() => bipinManager.AdvanceEntityFrames(frame, _player);
+        VisitBipin(); // state zero selects animation and script
+        VisitBipin(); // state one registers the A-button target
         var bipinTrace = new ValidationCutsceneTrace();
         bipinInteractions.AgesScripts().TraceSink = bipinTrace;
         FailIf(
             !bipinManager.BlocksLink(bipin.Position) ||
             bipin.ZIndex != ObjectDrawPriority.BehindLinkZIndex ||
-            !bipinInteractions.TryInteract(_player) ||
+            !bipinInteractions.TryInteract(_player),
+            "Past Bipin did not register the native A-button target.");
+        VisitBipin();
+        FailIf(
             DialogueBox.PlainText(bipinDialogue.CurrentMessage) !=
                 DialogueBox.PlainText(
                     family.Text(0x4311, bipinSave).Message),
@@ -1313,7 +1318,7 @@ public sealed partial class ValidationRoot
             "priority, and open TX_4311 from his A-button script.");
 
         bipinDialogue.Close();
-        bipinInteractions.Update(frame, _player);
+        VisitBipin();
         GroundTreasurePickup? heldSeed =
             bipinManager.Entities<GroundTreasurePickup>().SingleOrDefault();
         TreasureObjectRecord seed =
@@ -1349,20 +1354,16 @@ public sealed partial class ValidationRoot
 
         bipinDialogue.Close();
         _player.AdvanceApplicationUpdate();
-        for (int visit = 0; visit < 2; visit++) bipinInteractions.Update(frame, _player);
-        bipinInteractions.Update(frame, _player);
-        bipinManager.AdvanceEntityFrames(frame, _player);
+        for (int visit = 0; visit < 3; visit++) VisitBipin();
         FailIf(
             bipinManager.Entities<GroundTreasurePickup>().Count != 0 ||
             _player.IsHoldingItemTwoHands ||
             bipinDialogue.IsOpen,
             "bipinScript3's wait 1 did not remove the held seed and " +
             "install counter 1 on the first update after TX_004b.");
-        bipinInteractions.Update(frame, _player);
-        FailIf(bipinDialogue.IsOpen,
-            "scripting.s:scriptCmd_waitForText must yield on its text-free " +
-            "update before bipinScript3 opens TX_4312.");
-        bipinInteractions.Update(frame, _player);
+        // the first three text-free visits spend the giveitem counter,
+        // install wait 1, and yield at checktext. The fourth opens TX_4312.
+        VisitBipin();
         FailIf(
             DialogueBox.PlainText(bipinDialogue.CurrentMessage) !=
                 DialogueBox.PlainText(
@@ -1370,16 +1371,21 @@ public sealed partial class ValidationRoot
             "bipinScript3 did not open TX_4312 after wait 1 and checktext yielded.");
 
         bipinDialogue.Close();
-        bipinInteractions.Update(frame, _player);
+        VisitBipin();
+        FailIf(!bipinInteractions.DialogueOpen,
+            "bipinScript3's relocated scriptjump must retain input ownership for its yield visit.");
+        VisitBipin(); // the next source visit executes enableinput and checkabutton
         int soundsAfterGrant = bipinSounds.Count;
+        FailIf(!bipinInteractions.TryInteract(_player), "Past Bipin did not register the repeat-talk input.");
+        VisitBipin();
         FailIf(
-            !bipinInteractions.TryInteract(_player) ||
             DialogueBox.PlainText(bipinDialogue.CurrentMessage) !=
                 DialogueBox.PlainText(
                     family.Text(0x4313, bipinSave).Message),
             "Past Bipin's room-flag-$20 repeat branch did not open TX_4313.");
         bipinDialogue.Close();
-        bipinInteractions.Update(frame, _player);
+        VisitBipin();
+        VisitBipin();
         FailIf(
             bipinInventory.GashaSeeds != 1 ||
             bipinSounds.Count != soundsAfterGrant ||
@@ -3734,7 +3740,7 @@ public sealed partial class ValidationRoot
         // keep the real placed population/slot counts while supplying the
         // entity-owned script lanes now required by its patrolling workers.
         _ = new AgesNpcInteractionScripts(entranceRooms, entranceManager,
-            _dialogue, _treasures, new BipinBlossomFamilyStateResolver(new NpcDatabase(AgesGameContent.AssetRoot)),
+            _dialogue, _treasures,
             new InventoryState(_treasures, entranceSave), static () => false,
             static () => { });
         var respawn = new DeathRespawnPointController(entranceRooms, _player);

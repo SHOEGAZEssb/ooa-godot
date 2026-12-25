@@ -1864,8 +1864,9 @@ use scripts:script5e1c as=soldierSubid03Script
 use scripts:script5e1e as=soldierSubid03Script
 
 table cutscenes/past_bipin_commands
+on scriptjump host=BranchYield
 use scriptHelper:bipinScript3
-  at 0,2 actor=PastBipin
+  at 0,2 actor=Family
 
 table cutscenes/patch_commands escaped
 on asm15 handler=@helper

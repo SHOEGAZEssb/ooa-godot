@@ -5,7 +5,7 @@ cutscenes/companion_forest_text	text-id text-base64 source	tab	1120-1147,0038-00
 cutscenes/dimitri_texts	text-id text-base64 source	tab	2100-2102,2104,2106	scripts.s:companionScript_subid06Script;scriptHelper.s:companionScript_subid07Script_body
 cutscenes/ending_texts	text-id message-base64 source	tab	1312,280b-280c	text/ages/text.yaml
 cutscenes/fairies_woods_text	text-id text-base64	tab	1100-110c	-
-cutscenes/family_npc_texts	text-id utf8-base64	tab	0001,0007,0009,0051-0053,4200-4205,4300-4310,4400,4407-4432,4600-4605,4700-4705,4800-480c,4900-4905,4a00-4a08,4b00-4b0b	-
+cutscenes/family_npc_texts	text-id utf8-base64	tab	0001,0007,0009,0051-0053,4200-4205,4300-4313,4400,4407-4432,4600-4605,4700-4705,4800-480c,4900-4905,4a00-4a08,4b00-4b0b	-
 cutscenes/farore_texts	text-id utf8-base64	tab	5501-551c	-
 cutscenes/ganon_texts	text-id message-base64 source	tab	2f0d-2f0e	text/ages/text.yaml
 cutscenes/maku_seed_texts	text-id message-base64 source	tab	0559-0560,0600,251b,2810-2819	text/ages/text.yaml

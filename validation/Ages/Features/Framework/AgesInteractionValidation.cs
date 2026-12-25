@@ -30,7 +30,7 @@ internal static class AgesInteractionValidation
         Func<bool>? rupeeDisplayUpdated = null)
     {
         var scripts = new AgesNpcInteractionScripts(
-            rooms, entities, dialogue, treasures, entities.FamilyStateResolver,
+            rooms, entities, dialogue, treasures,
             inventory, rupeeDisplayUpdated ?? (static () => throw new InvalidOperationException(
                 "oldManScript_takesRupees requires the status bar rupee counter.")),
             () => roomView.QueueRedraw());

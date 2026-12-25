@@ -659,6 +659,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSpinyRockRevealRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateDungeonSpinyBeetleRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateFamilyTimingRom, requiresRom: true);
+        RunIsolatedValidation(ValidatePastBipinGiftRom, requiresRom: true);
         RunIsolatedValidation(ValidateFamilyRefillsRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateGetRandomBitsRom, requiresRom: true);
         RunIsolatedValidation(ValidateGoronRandomLayoutRom, requiresRom: true);

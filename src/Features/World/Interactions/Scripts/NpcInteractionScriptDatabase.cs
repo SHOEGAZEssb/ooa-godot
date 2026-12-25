@@ -10,9 +10,6 @@ internal sealed class NpcInteractionScriptDatabase
     private IReadOnlyList<CutsceneCommand>? LinkedGameNpcSourceCache;
     internal IReadOnlyList<CutsceneCommand> LinkedGameNpc => LinkedGameNpcSourceCache ??= CutsceneCommandCatalog.Load(
             AssetRoot + "cutscenes/linked_game_npc_commands.tsv");
-    private IReadOnlyList<CutsceneCommand>? PastBipinSourceCache;
-    internal IReadOnlyList<CutsceneCommand> PastBipin => PastBipinSourceCache ??= CutsceneCommandCatalog.Load(
-            AssetRoot + "cutscenes/past_bipin_commands.tsv");
     private IReadOnlyList<CutsceneCommand>? HardhatShovelSourceCache;
     internal IReadOnlyList<CutsceneCommand> HardhatShovel => HardhatShovelSourceCache ??= CutsceneCommandCatalog.Load(
             AssetRoot + "cutscenes/hardhat_shovel_commands.tsv");
@@ -26,15 +23,12 @@ internal sealed class NpcInteractionScriptDatabase
         OldManRupeesSourceCache = CutsceneCommandCatalog.Load(AssetRoot + "cutscenes/old_man_rupees_commands.tsv");
         LinkedGameNpcSourceCache = CutsceneCommandCatalog.Load(
             AssetRoot + "cutscenes/linked_game_npc_commands.tsv");
-        PastBipinSourceCache = CutsceneCommandCatalog.Load(
-            AssetRoot + "cutscenes/past_bipin_commands.tsv");
         HardhatShovelSourceCache = CutsceneCommandCatalog.Load(
             AssetRoot + "cutscenes/hardhat_shovel_commands.tsv");
         PostmanSourceCache = CutsceneCommandCatalog.Load(
             AssetRoot + "cutscenes/postman_commands.tsv");
 
         ValidateLinkedGameNpc();
-        ValidatePastBipin();
         ValidateHardhatShovel();
         ValidatePostman();
     }
@@ -65,32 +59,6 @@ internal sealed class NpcInteractionScriptDatabase
         {
             throw new InvalidOperationException(
                 "linkedGameNpcScript command stream diverges from its source loop.");
-        }
-    }
-
-    private void ValidatePastBipin()
-    {
-        if (PastBipin.Count != 13 ||
-            PastBipin[0] is not CutsceneInitCollisionsCommand
-                { Actor: "PastBipin" } ||
-            PastBipin[2] is not CutsceneCheckAButtonCommand
-                { Actor: "PastBipin" } ||
-            PastBipin[4] is not CutsceneRoomFlagBranchCommand
-                {
-                    Flag: OracleSaveData.RoomFlagItem,
-                    TargetCommand: 11
-                } ||
-            PastBipin[6] is not CutsceneGiveItemCommand
-                {
-                    TreasureId: TreasureId.GashaSeed,
-                    Parameter: 0x08
-                } ||
-            PastBipin[7] is not CutsceneWaitCommand { Frames: 1 } ||
-            PastBipin[8] is not CutsceneCheckTextCommand ||
-            PastBipin[12] is not CutsceneBranchCommand { TargetCommand: 1 })
-        {
-            throw new InvalidOperationException(
-                "bipinScript3 command stream diverges from its source loop.");
         }
     }
 

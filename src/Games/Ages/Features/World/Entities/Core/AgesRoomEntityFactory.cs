@@ -2697,8 +2697,6 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
             return new AgesTroyHouseRoomEntity(
                 npc, Resources.TroyHouse, _saveData, _random);
         }
-        if (record is { Id: InteractionId.Bipin, SubId: 0x0a })
-            return new PastBipinRoomEntity(npc);
         if (record is { Group: 5, Room: 0xcf, Id: InteractionId.Farore, SubId: 0 })
             return new FaroreRoomEntity(npc);
         if (record is
@@ -2723,7 +2721,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
         {
             return new SpecializedNpcRoomEntity(npc);
         }
-        if (record is { Id: InteractionId.Bipin, SubId: 0 } ||
+        if (record is { Id: InteractionId.Bipin, SubId: 0 or 0x0a } ||
             record.Group == 2 && record.Room is 0xea or 0xeb &&
             record.Id is InteractionId.Bipin or InteractionId.Blossom or InteractionId.Child)
         {

@@ -133,7 +133,7 @@ public partial class GameRoot
         foreach (bool step in _roomEvents.PrepareResources())
             yield return step;
         _npcInteractionScripts = new AgesNpcInteractionScripts(
-            _rooms, _entities, _dialogue, _treasures, _entities.FamilyStateResolver,
+            _rooms, _entities, _dialogue, _treasures,
             _inventory, () => _statusBar.DisplayedRupees == _inventory.Rupees,
             () => _roomView.QueueRedraw());
         _interactions = session.BindInteractions(_npcInteractionScripts, _roomEvents.InteractionHandlers);

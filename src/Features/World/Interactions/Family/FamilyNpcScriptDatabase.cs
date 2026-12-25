@@ -36,6 +36,14 @@ internal sealed class FamilyNpcScriptDatabase
             AssetRoot + "cutscenes/family_npc_scripts.tsv");
         if (_scripts.Count != 34)
             throw new InvalidOperationException($"Expected 34 household scripts, got {_scripts.Count}.");
+        // Ages' past-era Bipin has a distinct source script, but the same
+        // family actor dispatcher and interpreter as the present-era actors.
+        if (OracleAssetPack.GameFor(assetRoot) == OracleGame.Ages)
+        {
+            var program = CutsceneCommandCatalog.Load(AssetRoot + "cutscenes/past_bipin_commands.tsv");
+            ValidatePastBipin(program);
+            _scripts.Add("bipinScript3", program);
+        }
 
         GeneratedTable actorScripts = GeneratedTable.Load(
             AssetRoot + "cutscenes/family_actor_scripts.tsv",
@@ -50,6 +58,35 @@ internal sealed class FamilyNpcScriptDatabase
         if (_actorScripts.Count != expected)
             throw new InvalidOperationException(
                 $"Expected {expected} native family script slots, got {_actorScripts.Count}.");
+    }
+
+    private static void ValidatePastBipin(IReadOnlyList<CutsceneCommand> commands)
+    {
+        if (commands.Count != 13 ||
+            commands[0] is not CutsceneInitCollisionsCommand
+                { Actor: "Family" } ||
+            commands[2] is not CutsceneCheckAButtonCommand
+                { Actor: "Family" } ||
+            commands[4] is not CutsceneRoomFlagBranchCommand
+                {
+                    Flag: OracleSaveData.RoomFlagItem,
+                    TargetCommand: 11
+                } ||
+            commands[6] is not CutsceneGiveItemCommand
+                {
+                    TreasureId: TreasureId.GashaSeed,
+                    Parameter: 0x08
+                } ||
+            commands[7] is not CutsceneWaitCommand { Frames: 1 } ||
+            commands[8] is not CutsceneCheckTextCommand ||
+            // mainScripts.bipinScript3 copies its body to wBigBuffer;
+            // scriptCmd_jump clears carry for both in-buffer loop targets.
+            commands[10] is not CutsceneBranchYieldCommand { TargetCommand: 1 } ||
+            commands[12] is not CutsceneBranchYieldCommand { TargetCommand: 1 })
+        {
+            throw new InvalidOperationException(
+                "bipinScript3 command stream diverges from its source loop.");
+        }
     }
 
     internal IReadOnlyList<CutsceneCommand> Script(NpcRecord record)
