@@ -339,6 +339,17 @@ internal sealed record TasObjectSlots(
                     slot.fields["subid"] = cutsceneNpc.Record.SubId;
                     slot.fields["var03"] = cutsceneNpc.Record.Var03;
                     slot.fields["state"] = deferred.NativeState;
+                    // The deferred owner maintains its actual logical position and
+                    // animation cursor on the actor rather than in the WRAM mirror.
+                    SetPosition(slot, cutsceneNpc.Position);
+                    slot.fields["visible"] = cutsceneNpc.Visible;
+                    if (!deferred.NativeInitializationPending)
+                    {
+                        slot.fields["anim_counter"] = cutsceneNpc.CurrentAnimationCounter;
+                        slot.fields["anim_parameter"] = cutsceneNpc.CurrentAnimationParameter;
+                        if (cutsceneNpc.NativeDrawFlags is int flags)
+                            slot.fields["visible_flags"] = flags;
+                    }
                 }
                 else if (actor is (NativeNpcRoomEntity or EventOwnedNpcRoomEntity) && Byte(slot, 0) != 0)
                 {
