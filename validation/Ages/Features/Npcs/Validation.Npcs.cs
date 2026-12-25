@@ -2076,6 +2076,14 @@ public sealed partial class ValidationRoot
         NpcCharacter hobo = actors[0];
         NpcCharacter impa = actors[1];
         NpcCharacter nayru = actors[2];
+        // miscMan2.s and the two women's handlers choose their story branch
+        // only in state zero. Re-enter after changing the staged save.
+        void ReloadActors()
+        {
+            manager.LoadRoom(1, _world.LoadRoom(1, 0x58));
+            actors = manager.Entities<NpcCharacter>();
+            (hobo, impa, nayru) = (actors[0], actors[1], actors[2]);
+        }
         FailIf(
             AgesNpcStoryState.GetGameProgress2(save) != 0 ||
             !hobo.Active || hobo.Position != new Vector2(0x48, 0x48) ||
@@ -2110,28 +2118,34 @@ public sealed partial class ValidationRoot
         }
 
         SetEssences(0x02);
+        FailIf(hobo.TextId != 0x1600, "The initialized hobo must retain its state-zero script selection until re-entry.");
+        ReloadActors();
         FailIf(
             AgesNpcStoryState.GetGameProgress2(save) != 1 ||
             !hobo.Active || hobo.TextId != 0x1601 || !CanTalkTo(hobo),
             "Room 1:58 state $01 did not select unlinked TX_1601.");
         SetLinked(value: true);
+        ReloadActors();
         FailIf(
             hobo.TextId != 0x1608 || !CanTalkTo(hobo),
-            "Room 1:58 linked state $01 did not select TX_1608 live.");
+            "Room 1:58 linked state $01 did not select TX_1608 on entry.");
         SetLinked(value: false);
 
         SetEssences(0x08);
+        ReloadActors();
         FailIf(
             AgesNpcStoryState.GetGameProgress2(save) != 2 ||
             !hobo.Active || hobo.TextId != 0x1602,
             "Room 1:58 state $02 did not select TX_1602.");
 
         save.SetGlobalFlag(AgesGlobalFlag.SavedNayru);
+        ReloadActors();
         FailIf(
             AgesNpcStoryState.GetGameProgress2(save) != 3 || hobo.Active,
             "Room 1:58's hobo was not deleted only in saved-Nayru state $03.");
 
         SetEssences(0x40);
+        ReloadActors();
         FailIf(
             AgesNpcStoryState.GetGameProgress2(save) != 4 ||
             !hobo.Active || hobo.Position != new Vector2(0x48, 0x48) ||
@@ -2139,6 +2153,7 @@ public sealed partial class ValidationRoot
             "Room 1:58 state $04 did not restore the hobo at $48,$48 with TX_1604.");
 
         save.SetGlobalFlag(AgesGlobalFlag.SawTwinrovaBeforeEndgame);
+        ReloadActors();
         FailIf(
             AgesNpcStoryState.GetGameProgress2(save) != 5 ||
             hobo.TextId != 0x1605,
@@ -2147,6 +2162,7 @@ public sealed partial class ValidationRoot
         SetLinked(value: true);
         save.SetRoomFlag(4, 0xfc, 0x7f);
         save.SetRoomFlag(5, 0xfc, OracleSaveData.RoomFlag80);
+        ReloadActors();
         FailIf(
             AgesNpcStoryState.GetGameProgress2(save) != 5 ||
             hobo.Position != new Vector2(0x48, 0x48) || hobo.TextId != 0x1605,
@@ -2154,6 +2170,7 @@ public sealed partial class ValidationRoot
             "incorrectly selected room 1:58 state $06.");
 
         save.SetRoomFlag(4, 0xfc, OracleSaveData.RoomFlag80);
+        ReloadActors();
         FailIf(
             AgesNpcStoryState.GetGameProgress2(save) != 6 ||
             !hobo.Active || hobo.Position != new Vector2(0x78, 0x58) ||
@@ -2162,6 +2179,7 @@ public sealed partial class ValidationRoot
             "select TX_1609, and retain the pre-flame actor set.");
 
         save.SetGlobalFlag(AgesGlobalFlag.FlameOfDespairLit);
+        ReloadActors();
         FailIf(
             !nayru.Active || nayru.TextId != 0x1d17 || impa.Active ||
             !nayru.Record.CanFace || !CanTalkTo(nayru),
@@ -2172,11 +2190,13 @@ public sealed partial class ValidationRoot
         SetTreasure(TreasureId.MakuSeed, value: true);
         save.SetGlobalFlag(AgesGlobalFlag.PreBlackTowerCutsceneDone);
         save.SetRoomFlag(1, 0x83, OracleSaveData.RoomFlag80);
+        ReloadActors();
         FailIf(
             impa.Active,
             "Group-1 room 83 flag $80 incorrectly satisfied Impa's " +
             "wPresentRoomFlags+$83 predicate.");
         save.SetRoomFlag(0, 0x83, OracleSaveData.RoomFlag80);
+        ReloadActors();
         FailIf(
             !impa.Active || impa.TextId != 0x012f || !impa.Record.CanFace ||
             !CanTalkTo(impa),
@@ -2206,7 +2226,7 @@ public sealed partial class ValidationRoot
             "restore the hobo position, select linked TX_160a, and remove " +
             "the Flame of Despair actors.");
         SetLinked(value: false);
-        FailIf(hobo.TextId != 0x1607, "Unlinked room 1:58 state $07 did not select TX_1607 live.");
+        FailIf(hobo.TextId != 0x160a, "An initialized hobo changed its state-zero linked script selection.");
 
         manager.LoadRoom(1, _world.LoadRoom(1, 0x58));
         hobo = manager.Entities<NpcCharacter>().Single(npc =>

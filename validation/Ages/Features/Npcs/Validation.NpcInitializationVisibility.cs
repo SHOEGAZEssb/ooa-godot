@@ -122,6 +122,45 @@ public sealed partial class ValidationRoot
         FailIf(native[0xd040 + rejectedSlot * 0x100] != 0 || _entities.InteractionSlots.At(rejectedSlot) is not null,
             "The $41:$04 stage variant must delete its slot on the same first visit as the ROM.");
 
+        // The past shooting-gallery approach allocates Impa and Nayru even
+        // before their story flags permit them to survive state zero.
+        LoadValidationRoom(1, 0x58);
+        native = new DialogueRom(_saveData);
+        native.InitializeGameplay(_currentRoom, _random.CaptureState(), 0x38, 0x58);
+        native[0xcc2c] = 0xd0; // wLinkObjectIndex
+        var pastActors = new[] { (Id: 0x44, Sub: 4), (Id: 0x4f, Sub: 2), (Id: 0x36, Sub: 0x0d) };
+        for (int i = 0; i < pastActors.Length; i++)
+        {
+            int slot = i + 2;
+            var actor = _entities.InteractionSlots.At(slot)?.PresentationNode as NpcCharacter;
+            FailIf(actor is null || actor.Record.Id != pastActors[i].Id || actor.Record.SubId != pastActors[i].Sub,
+                $"Room $1:58 did not reserve $d{slot:x}40 before the first state-zero dispatch.");
+            native.AddNpc(slot, pastActors[i].Id, pastActors[i].Sub, (int)actor!.Position.X, (int)actor.Position.Y);
+        }
+        _player.WarpTo(new Vector2(0x38, 0x58));
+        native.InitializeNpcInteractions();
+        StepGameplayUpdates(1, Vector2.Zero);
+        for (int slot = 2; slot <= 4; slot++)
+            FailIf((native[0xd040 + slot * 0x100] != 0) != (_entities.InteractionSlots.At(slot) is not null),
+                $"Room $1:58 state-zero slot $d{slot:x}40 differs from the original.");
+
+        var hobo = (NpcRoomEntity)_entities.InteractionSlots.At(2)!;
+        for (int tick = 0; tick < 3; tick++)
+        {
+            native.InitializeNpcInteractions();
+            hobo.UpdateFrame(new(_player, tick, false, null), Array.Empty<RoomEntitySpawn>());
+        }
+        // Compare the actor's own update, not a destination-blocking shortcut.
+        foreach (var point in new[] { new Vector2(0x3f, 0x53), new Vector2(0x51, 0x3f), new Vector2(0x34, 0x48) })
+        {
+            _player.WarpTo(point + new Vector2(0.25f, 0.5f));
+            native[0xd00a] = 0x80; native[0xd00b] = (byte)point.Y;
+            native[0xd00c] = 0x40; native[0xd00d] = (byte)point.X;
+            native.InitializeNpcInteractions();
+            hobo.UpdateFrame(new(_player, 0, false, null), Array.Empty<RoomEntitySpawn>());
+            FailIf(_player.PrecisePosition != new Vector2(native.Word(0xd00c) / 256f, native.Word(0xd00a) / 256f),
+                $"$44:$04 did not resolve Link contact from {point} with the ROM's subpixel-preserving NPC update.");
+        }
     }
 
 }
