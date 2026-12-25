@@ -19,18 +19,19 @@ public sealed partial class ValidationRoot
     private void ValidateMinecartDoorControlRom(bool persistent, bool cramped = false)
     {
         Vector2I[] directions = [Vector2I.Up, Vector2I.Right, Vector2I.Down, Vector2I.Left];
-        int respawnCases = 0;
+        int respawnCases = 0, recoveredCases = 0, cameraHeldCases = 0;
         int hostCase1 = 0;
         foreach (int direction in Enumerable.Range(0, 4))
         foreach (int door in Enumerable.Range(0x7c, 4))
         foreach (bool delayed in persistent && !cramped ? new[] { false, true } : new[] { false })
+        foreach (bool clamped in cramped ? new[] { false, true } : new[] { false })
         foreach (bool batched in RomHostSchedules(hostCase1++))
         {
             if (persistent && direction != door - 0x7c) continue;
             ReinitializeGameplayForValidation();
             LoadValidationRoom(4, persistent ? 0x78 : 0x00); _entities.Clear();
             _inventory.EquipA(0); _inventory.EquipB(0);
-            Vector2 center = persistent ? new(120, 88) : new(88, 72);
+            Vector2 center = clamped ? new(40, 40) : persistent ? new(120, 88) : new(88, 72);
             Vector2 doorway = center + (Vector2)directions[direction] * 16;
             Vector2 rideStart = delayed ? center - (Vector2)directions[direction] * 8 : center;
             for (int y = 0; y < _currentRoom.HeightInTiles; y++)
@@ -61,6 +62,13 @@ public sealed partial class ValidationRoot
             rom[0xd10b] = (byte)rideStart.Y; rom[0xd10d] = (byte)rideStart.X;
             rom.UpdateGameplay(0, 0, 0xff, _entities.FrameCounter);
             MinecartValidationView.CopyMountedBodyFromRom(_entities, rom);
+            // The object fixture supplies the native post-object camera
+            // phase too: mounted state02 waits for its real bit7 publication.
+            Vector2 initialCamera = -_transitions.WorldToGameplayScreen(Vector2.Zero);
+            rom[0xffaa] = (byte)initialCamera.Y;
+            rom[0xffac] = (byte)initialCamera.X;
+            rom[0xcd16] = 0; rom[0xcd17] = 0xd1;
+            rom[0xcd00] = _runtimeState.ReadField("wScrollMode");
             MinecartShutterRoomEntity? controller = null;
             if (persistent)
             {
@@ -76,15 +84,18 @@ public sealed partial class ValidationRoot
             }
             var sounds = _sound.AttachPlayRequestAudit();
             int packed = _currentRoom.GetPackedPosition(doorway), update = 0;
-            bool sawRespawn = false, sawHidden = false;
+            bool sawRespawn = false, sawHidden = false, sawCameraHold = false;
             void Step(int count)
             {
                 StepGameplayUpdates(count, Vector2.Zero, [], [], batched, () =>
                 {
-                    rom.UpdateGameplay(0, 0, 0xff, _saveData.ReadField("wPlaytimeCounter")); update++;
+                    bool cameraHeld = (rom[0xcd00] & 0x80) != 0;
+                    rom.UpdateGameplay(0, 0, 0xff, _saveData.ReadField("wPlaytimeCounter"));
+                    rom.AdvanceNativePostObjectCamera(); update++;
                     sawRespawn |= rom[0xd004] == 2;
                     sawHidden |= (rom[0xd01a] & 0x80) == 0;
-                    string context = $"Minecart door=${door:x2}, direction={direction}, persistent={persistent}, delayed={delayed}, cramped={cramped}, update={update}, batch={batched}";
+                    sawCameraHold |= cameraHeld && rom[0xd004] == 2 && rom[0xd005] == 2 && rom[0xd006] == 4;
+                    string context = $"Minecart door=${door:x2}, direction={direction}, persistent={persistent}, delayed={delayed}, cramped={cramped}, clamped={clamped}, update={update}, batch={batched}";
                     Vector2 nativeCart = new(rom.Word(0xd10c) / 256.0f, rom.Word(0xd10a) / 256.0f);
                     Vector2 nativeLink = new(rom.Word(0xd00c) / 256.0f, rom.Word(0xd00a) / 256.0f);
                     FailIf(cart.Position != nativeCart || cart.Direction != rom[0xd108] || cart.Angle != rom[0xd109] ||
@@ -96,7 +107,9 @@ public sealed partial class ValidationRoot
                     if (persistent) FailIf(_player.LocalRespawnPosition != new Vector2(rom[0xcc22], rom[0xcc21]) ||
                         CarriedObjectMotion.DirectionIndex(_player.LocalRespawnFacingVector) != rom[0xcc23],
                         $"{context}: local respawn differs: runtime={_player.LocalRespawnPosition}, native={rom[0xcc22]},{rom[0xcc21]}.");
-                    if (cramped) FailIf(_player.HealthQuarters != rom[0xc6aa] ||
+                    if (cramped) FailIf(_runtimeState.ReadField("wScrollMode") != rom[0xcd00] ||
+                        -_transitions.WorldToGameplayScreen(Vector2.Zero) != new Vector2(rom[0xffac], rom[0xffaa]) ||
+                        _player.HealthQuarters != rom[0xc6aa] ||
                         _player.InvincibilityFrames != unchecked((sbyte)rom[0xd02b]) ||
                         _player.Visible != ((rom[0xd01a] & 0x80) != 0) ||
                         _player.NativeNormalStateForInteraction != (rom[0xd004] == 1),
@@ -115,7 +128,13 @@ public sealed partial class ValidationRoot
             if (sawRespawn)
             {
                 respawnCases++;
-                FailIf(!sawHidden || rom[0xd004] != 1 || !_player.NativeNormalStateForInteraction ||
+                if (sawCameraHold) cameraHeldCases++;
+                if (rom[0xd004] == 1) recoveredCases++;
+                // The center fixture can remain camera-gated while the cart
+                // moves. The edge-clamped fixture must complete recovery.
+                FailIf(!sawHidden || (clamped && rom[0xd004] != 1),
+                    "Riding shutter respawn must hide and recover when the camera is edge-clamped.");
+                if (rom[0xd004] == 1) FailIf(!_player.NativeNormalStateForInteraction ||
                     _player.HealthQuarters != initialHealth - 2 || _player.InvincibilityFrames != 0 || !_player.Visible,
                     $"Riding shutter respawn must hide/reveal, subtract two quarters and complete protection/recovery without stopping the cart: door=${door:x2}, hidden={sawHidden}, nativeState=${rom[0xd004]:x2}, health={_player.HealthQuarters}, protection={_player.InvincibilityFrames}, visible={_player.Visible}.");
             }
@@ -126,7 +145,8 @@ public sealed partial class ValidationRoot
                 _currentRoom.IsSolid(doorway),
                 $"The one-shot native opener must finish, delete itself and release the doorway collision: door=${door:x2}, dir={direction}, entities={_entities.Entities<MinecartShutterRoomEntity>().Count}, native=${rom[0xd240]:x2}, collision=${_currentRoom.GetTerrainInfo(doorway).Collision:x2}, tile=${_currentRoom.GetMetatile(doorway):x2}.");
         }
-        FailIf(cramped && respawnCases == 0, "The short-turnaround fixture must actually execute riding Link's state02 handoff.");
+        FailIf(cramped && (respawnCases == 0 || recoveredCases == 0 || cameraHeldCases == 0),
+            "The short-turnaround fixtures must execute state02, camera-gated waiting and completed recovery.");
         GD.Print(cramped ? "Validated clean-US minecart shutter closure on riding Link: native force-state consumption, instant respawn/reveal/recovery while the cart continues, full rider/cart XY, health/visibility, respawn relocation, shutter count, repeated passes, sounds/RNG and split/batched gameplay."
             : persistent
             ? "Validated clean-US persistent minecart doors in four directions: repeated cart passes, simultaneous one-shot opener, initialization, opening/closing, separate layout/collision publication, dialogue pause, cart/rider motion and sounds/RNG in split/batched gameplay."

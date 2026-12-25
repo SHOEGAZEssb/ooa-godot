@@ -2017,18 +2017,29 @@ public class RoomTransitionController : IDisposable
 			_player.Position;
 		Vector2 target = GetCameraOrigin(
 			_rooms.CurrentRoom, focusPosition);
+		var memory = _entities.RuntimeState;
+		const int cameraMoving = 0x80;
+		byte scrollMode = (byte)(memory.ReadField("wScrollMode") & ~cameraMoving);
 		if (_rooms.CurrentRoom.Width <= OracleRoomData.ViewportWidth &&
 			_rooms.CurrentRoom.Height <= OracleRoomData.ViewportHeight)
 		{
+			memory.SetField("wScrollMode", scrollMode);
 			SetCameraOrigin(target);
 			return;
 		}
-		// updateCameraPosition leaves both components unchanged while a
-		// textbox is active. Camera catch-up resumes when it closes.
+		// updateCameraPosition clears bit7, then sets it on either component's
+		// one-pixel movement. A live text thread also sets it without moving,
+		// even when the camera is already aligned. Respawn state02 reads
+		// this publication on its next visit.
 		if (_dialogue.IsOpen)
+		{
+			memory.SetField("wScrollMode", (byte)(scrollMode | cameraMoving));
 			return;
+		}
 
 		Vector2 current = CurrentCameraOrigin;
+		if (current.Floor() != target.Floor()) scrollMode |= cameraMoving;
+		memory.SetField("wScrollMode", scrollMode);
 		SetCameraOrigin(new Vector2(
 			MoveCameraComponent(current.X, target.X),
 			MoveCameraComponent(current.Y, target.Y)));

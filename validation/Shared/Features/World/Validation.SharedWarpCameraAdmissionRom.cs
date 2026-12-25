@@ -40,10 +40,31 @@ public sealed partial class ValidationRoot
                         var actual = world.Random.CaptureState();
                         FailIf(-session.Transitions.WorldToGameplayScreen(Vector2.Zero) != new Vector2(native[cameraX], native[cameraY]),
                             $"{game}: native camera admission mask {mode:x2} must gate actual position as well as shake.");
+                        FailIf(memory.ReadField("wScrollMode") != native[0xcd00],
+                            $"{game}: camera scroll publication for mask {mode:x2}: clone ${memory.ReadField("wScrollMode"):x2}, ROM ${native[0xcd00]:x2}.");
                         FailIf(actual.Rng1 != native[0xff94] || actual.Rng2 != native[0xff95] ||
                             world.ScreenShakeCounter != native[0xcd18] || world.HorizontalScreenShakeCounter != native[0xcd19],
                             $"{game}: native camera admission mask {mode:x2} differs from engine RNG/counters.");
                     }
+                    // Even an aligned large-room camera publishes bit7 while
+                    // text is active, then clears it when the same target is
+                    // sampled after dismissal.
+                    var dialogue = root._scene.Dialogue;
+                    session.Transitions.SetCutsceneCameraOrigin(new Vector2(40, 24));
+                    native[cameraX] = 40; native[cameraY] = 24;
+                    memory.SetField("wScrollMode", 1); native[0xcd00] = 1;
+                    dialogue.ShowGameplayMessage("Camera test.", 88); native[0xcba0] = 1;
+                    native.Call(ages ? 0x12ae : 0x126c, bank: 1);
+                    session.Transitions.UpdateCamera();
+                    FailIf(native[0xcd00] != 0x81 || memory.ReadField("wScrollMode") != native[0xcd00] ||
+                        -session.Transitions.WorldToGameplayScreen(Vector2.Zero) != new Vector2(40, 24),
+                        $"{game}: active text must keep the aligned camera still and set bit7.");
+                    dialogue.Close(); native[0xcba0] = 0;
+                    native.Call(ages ? 0x12ae : 0x126c, bank: 1);
+                    session.Transitions.UpdateCamera();
+                    FailIf(native[0xcd00] != 1 || memory.ReadField("wScrollMode") != native[0xcd00],
+                        $"{game}: an aligned camera must clear bit7 on the first update after text.");
+
                     const byte transition = 8;
                     native[0xcd00] = 1;
                     native[ages ? 0xcc49 : 0xcc65] = transition;

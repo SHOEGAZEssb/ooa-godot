@@ -3,6 +3,31 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    // linkState02 substate2 reloads counter1=4 while the previous
+    // updateCameraPosition published scroll bit7. Only then can it count down.
+    private void CheckCameraGatedRespawn(Action step, int health, string label)
+    {
+        int cameraVisits = 0;
+        while ((_runtimeState.ReadField("wScrollMode") & 0x80) != 0)
+        {
+            FailIf(++cameraVisits > 128, $"{label}: camera never aligned.");
+            step();
+            FailIf(_player.Visible || _player.HealthQuarters != health || _player.FloorDoorRespawnCounter != 4,
+                $"{label}: active camera must reload counter4 and keep Link hidden without damage.");
+        }
+        int wait = cameraVisits == 0 ? 2 : 4;
+        FailIf(_player.FloorDoorRespawnCounter != wait, $"{label}: wrong native invisible wait counter.");
+        for (int remaining = wait - 1; remaining > 0; remaining--)
+        {
+            step();
+            FailIf(_player.Visible || _player.HealthQuarters != health || _player.FloorDoorRespawnCounter != remaining,
+                $"{label}: invisible counter must decrement without revealing or damaging Link.");
+        }
+        step();
+        FailIf(!_player.Visible || _player.HealthQuarters != health - 2,
+            $"{label}: zero counter must reveal Link and subtract two quarters.");
+    }
+
     private void ValidateFloorDoorRespawnState()
     {
         foreach (bool batched in new[] { false, true })
@@ -35,13 +60,9 @@ public sealed partial class ValidationRoot
                 FailIf(_player.Position != new Vector2(136, 136) || _player.Visible ||
                     _player.FloorDoorRespawnCounter != 2 || _player.NativeNormalStateForInteraction,
                     "The following state02 dispatch must initialize the local respawn and counter02.");
-                Step();
-                FailIf(_player.Visible || _player.HealthQuarters != health,
-                    "The first invisible wait decrement must not reveal or damage Link.");
-                Step();
-                FailIf(!_player.Visible || _player.HealthQuarters != health - 2 ||
-                    _player.NativeNormalStateForInteraction,
-                    "The second wait decrement must reveal Link and apply raw $fc damage, retaining state02.");
+                CheckCameraGatedRespawn(() => Step(), health, "Floor-door respawn");
+                FailIf(_player.NativeNormalStateForInteraction,
+                    "The zero wait update must retain state02 during recovery.");
                 Step(15, Vector2.Left);
                 FailIf(_player.Position != new Vector2(136, 136) || _player.NativeNormalStateForInteraction,
                     "State02 must suppress movement through recovery update15.");
@@ -102,7 +123,9 @@ public sealed partial class ValidationRoot
                 StepGameplayUpdates(1, Vector2.Zero);
                 FailIf(_player.IsUsingShield || _player.IsAttacking,
                     "State02 initialization must cancel shield and sword parents together.");
-                StepGameplayUpdates(18, Vector2.Zero, batched: batched);
+                CheckCameraGatedRespawn(() => StepGameplayUpdates(1, Vector2.Zero, batched: batched),
+                    _player.HealthQuarters, "Respawn item cancellation");
+                StepGameplayUpdates(16, Vector2.Zero, batched: batched);
                 FailIf(!_player.NativeNormalStateForInteraction || _player.IsUsingShield || _player.IsAttacking,
                     "Recovery must finish without recreating a released item parent.");
                 _player.Heal(2);

@@ -50,13 +50,9 @@ public sealed partial class ValidationRoot
                 FailIf(_player.Visible || _inventory.HealthQuarters != health ||
                     _player.Position != new Vector2(56, 89) || IsTransitioning,
                     $"6:97 fall {fall} failed to hide/respawn Link at the saved ledge: {_player.Position}.");
-                Step(1);
-                FailIf(_player.Visible || _inventory.HealthQuarters != health,
-                    "6:97 respawn counter $02 revealed/damaged Link one update early.");
-                Step(1);
-                FailIf(!_player.Visible || _inventory.HealthQuarters != health - 2 ||
-                    _player.SideScrollAirborne,
-                    "6:97 respawn zero update must reveal Link and remove two health quarters.");
+                CheckCameraGatedRespawn(() => Step(1), health, "6:97 pit respawn");
+                FailIf(_player.SideScrollAirborne,
+                    "6:97 respawn zero update must clear airborne state.");
                 Vector2 respawn = _player.PrecisePosition;
                 Step(16, Vector2.Right);
                 FailIf(_player.PrecisePosition != respawn,
