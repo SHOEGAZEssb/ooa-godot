@@ -11,6 +11,7 @@ internal sealed class CrownDungeonEntranceEvent : RoomCutsceneCommandHost, IRoom
     internal int Counter => _runner.Counter;
     public override RoomEventContext Context { get; }
     public bool HasState => _armed || _runner.Active;
+    public bool RequiresRoomEventUpdate => _runner.Active;
     public bool BlocksGameplay => InputControlHeld;
     public bool MenusDisabled => BlocksGameplay;
 

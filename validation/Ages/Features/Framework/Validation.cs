@@ -2418,6 +2418,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidatePostD7HandoffRom, requiresRom: true);
         RunIsolatedValidation(ValidatePostD7StoneRom, requiresRom: true);
         RunIsolatedValidation(ValidatePostD7ReentryRom, requiresRom: true);
+        RunIsolatedValidation(ValidateAgesRemoteMakuPlacedAdmissionRom,requiresRom: true);
         RunIsolatedValidation(ValidateRemoteMakuFirstEssenceCutscene);
         RunIsolatedValidation(ValidateRemoteMakuSecondEssenceCutscene);
         RunIsolatedValidation(ValidateRemoteMakuConfettiDrawOrder);

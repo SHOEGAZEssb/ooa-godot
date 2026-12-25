@@ -257,7 +257,7 @@ public sealed partial class ValidationRoot
             void CompleteRemote(IRoomEvent remote, int expectedText)
             {
                 bool sawText = false;
-                for (int update = 0; update < 1600 && remote.HasState; update += 4)
+                for (int update = 0; update < 1600 && (update == 0 || remote.HasState); update += 4)
                     StepGameplayUpdates(4, Vector2.Zero, batched: batched, afterUpdate: () =>
                     {
                         if (!_dialogue.IsOpen) return;

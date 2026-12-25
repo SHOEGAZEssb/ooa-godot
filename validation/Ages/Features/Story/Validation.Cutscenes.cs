@@ -645,6 +645,12 @@ public sealed partial class ValidationRoot
             children.Any(actor => !actor.Visible || actor.NativeDrawFlags != 0xc2 || actor.AnimationRate != 0) ||
             scene.Child(ChildRole.Green).Entity.ReadByte(0x46) != record.GreenInitialWait,
             "The original state-zero handlers did not publish child placements, graphics, counter and input mask.");
+        // Room flags are evaluated on each native state-zero visit, not by
+        // a generic live visibility refresh after the script has started.
+        _saveData.SetRoomFlag(record.Group, record.Room, (byte)record.RoomFlag, true);
+        FailIf(children.Any(actor => !actor.Active || !actor.Visible),
+            "An initialized ghost child was hidden by a live room flag refresh.");
+        _saveData.SetRoomFlag(record.Group, record.Room, (byte)record.RoomFlag, false);
         var texts = new List<int>();
         var exits = new List<int>();
         int rngBefore = _entities.RandomCalls;

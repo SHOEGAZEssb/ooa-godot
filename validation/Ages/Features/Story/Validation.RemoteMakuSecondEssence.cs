@@ -60,7 +60,7 @@ public sealed partial class ValidationRoot
                 }
 
                 CheckLayout();
-                for (int frame = 0; frame < 900 && cutscene.HasState; frame += 4)
+                for (int frame = 0; frame < 900 && (frame == 0 || cutscene.HasState); frame += 4)
                 {
                     StepGameplayUpdates(4, Vector2.Zero, batched: batched);
                     CheckLayout();
@@ -201,7 +201,8 @@ public sealed partial class ValidationRoot
             _sound.ClearPlayRequestAudit();
             LoadValidationRoom(group, room);
             FailIf(
-                cutscene.Stage != RemoteMakuEventStage.Running ||
+                cutscene.HasState ||
+                !_entities.EntityAdapters<RemoteMakuPlacedInteraction>().Single().NativeInitializationPending ||
                 cutscene.Record is not
                 {
                     Group: group,

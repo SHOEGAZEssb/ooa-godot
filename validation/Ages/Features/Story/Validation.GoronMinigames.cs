@@ -511,7 +511,10 @@ public sealed partial class ValidationRoot
         _inventory.GiveTreasure(TreasureId.Essence,4);
         LoadValidationRoom(0,0x0a);
         var maku=_roomEvents.Get<RemoteMakuFifthEssenceEvent>();
-        FailIf(!maku.HasState,"Fifth Essence did not activate remote Maku in $0:0a.");
+        FailIf(maku.HasState || !_entities.EntityAdapters<RemoteMakuPlacedInteraction>().Single().NativeInitializationPending,
+            "Fifth Essence must allocate the pending remote Maku controller in $0:0a.");
+        StepGameplayUpdates(1, Vector2.Zero);
+        FailIf(!maku.HasState,"Fifth Essence did not activate remote Maku on its first eligible native visit.");
         for(int i=0;i<1000&&!_roomEvents.Get<GoronCaveEvent>().HasState;i++) AdvanceGoronDialogue(1);
         var cave=_roomEvents.Get<GoronCaveEvent>();
         FailIf(!cave.HasState||_runtimeState.ReadField("wDisabledObjects")!=0x81||

@@ -247,9 +247,9 @@ public sealed partial class ValidationRoot
             _roomEvents.CommandTraceSink = trace;
             LoadValidationRoom(group, room);
             FailIf(
-                cutscene.Stage != RemoteMakuEventStage.Running ||
-                _player.CutsceneControlled,
-                "Room 0:8d did not arm its imported $8a:$00 lane after loading.");
+                cutscene.HasState || _player.CutsceneControlled ||
+                !_entities.EntityAdapters<RemoteMakuPlacedInteraction>().Single().NativeInitializationPending,
+                "Room 0:8d must allocate $8a:$00 before its first native interaction visit.");
 
             StepRoomEventFrames(1);
             FailIf(
@@ -509,7 +509,8 @@ public sealed partial class ValidationRoot
             _saveData.SetMakuMapTextPresent(0);
             LoadValidationRoom(group, room);
             FailIf(
-                cutscene.Stage != RemoteMakuEventStage.Running ||
+                cutscene.HasState ||
+                !_entities.EntityAdapters<RemoteMakuPlacedInteraction>().Single().NativeInitializationPending ||
                 cutscene.Record.Room != record.Room ||
                 cutscene.Record.Var03 != 0x02 ||
                 cutscene.Record.RequiredTreasure !=

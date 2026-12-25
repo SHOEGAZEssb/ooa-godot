@@ -274,6 +274,12 @@ public sealed class RoomEventController
         entityFactory.PostD7AmbiFactory = Get<PostD7Event>().CreatePlacedAmbi;
         entityFactory.PoeFactory = Get<PoeEvent>().CreatePlacedActor;
         entityFactory.GhostKidsFactory = Get<GraveyardGhostKidsEvent>().CreatePlacedActor;
+        entityFactory.RemoteMakuFactory = (room, source) =>
+            _eventsByPriority.OfType<IRemoteMakuPlacedEvent>().Single(owner =>
+                owner.Placement is var placement && placement.Group == room.Group &&
+                placement.Room == room.Id && placement.InteractionId == source.Id &&
+                placement.SubId == source.SubId && placement.Var03 == source.Var03)
+            .CreatePlacedActor(room, source);
         entityFactory.BlackTowerRalphFactory = Get<BlackTowerConfrontationEvent>().CreateRalph;
         entityFactory.MooshRescue = Get<MooshRescueEvent>();
         entityFactory.ImpaIntro = Get<ImpaIntroEvent>();

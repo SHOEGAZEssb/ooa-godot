@@ -9,7 +9,8 @@ internal abstract class RemoteMakuEvent :
     IUpdatesDuringDialogueRoomEvent
 {
     private readonly RemoteMakuEventDatabase _database;
-    private readonly CutsceneCommandRunner _runner;
+    private CutsceneCommandRunner _runner;
+    private bool _physicalScript;
     private RemoteMakuEventStage _stage;
     private RemoteMakuConfettiEffect? _confetti;
     private int _textboxFlags;
@@ -50,9 +51,11 @@ internal abstract class RemoteMakuEvent :
                 (byte)record.RoomFlag);
     }
 
-    protected void Begin()
+    protected void Begin(NativeInteractionState? state = null)
     {
         Cancel();
+        _physicalScript = state is not null;
+        _runner = new(this, state);
         _stage = RemoteMakuEventStage.Running;
         _runner.Start(_database.Commands);
     }
@@ -62,7 +65,7 @@ internal abstract class RemoteMakuEvent :
         if (!HasState)
             return;
 
-        if (_stage == RemoteMakuEventStage.Running)
+        if (_stage == RemoteMakuEventStage.Running && !_physicalScript)
             _runner.AdvanceFrame();
         UpdateConfetti();
 
@@ -72,6 +75,14 @@ internal abstract class RemoteMakuEvent :
             RemoveConfetti();
             _stage = RemoteMakuEventStage.Inactive;
         }
+    }
+
+    internal bool AdvancePlacedScript()
+    {
+        if (!_physicalScript || _stage != RemoteMakuEventStage.Running)
+            return false;
+        _runner.AdvanceFrame();
+        return _stage == RemoteMakuEventStage.Running;
     }
 
     public void UpdateDuringDialogueFrame() => UpdateConfetti();
@@ -89,6 +100,7 @@ internal abstract class RemoteMakuEvent :
     public virtual void Cancel()
     {
         _runner.Clear();
+        _physicalScript = false;
         ReleaseInputControl();
         Context.Hud.ShowStatusBar();
         Context.RoomView.ClearBackgroundFade();

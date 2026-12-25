@@ -4495,34 +4495,9 @@ public sealed partial class ValidationRoot
         save.SetGlobalFlag(AgesGlobalFlag.FinishedGame, value: false);
         save.SetGlobalFlag(
             AgesGlobalFlag.SawTwinrovaBeforeEndgame, value: false);
-        manager.LoadRoom(0, _world.LoadRoom(0, 0x7b));
-        List<NpcCharacter> graveyardBoys = manager.Entities<NpcCharacter>().Where(npc =>
-            (npc.Record.Id == 0x3c && npc.Record.SubId is 0x03 or 0x04) ||
-            (npc.Record.Id == 0x3f && npc.Record.SubId == 0x02)).ToList();
-        FailIf(
-            graveyardBoys.Count != 3 || graveyardBoys.Any(npc => !npc.Active),
-            "Room 0:7b did not begin with all three room-flag-gated children visible.");
-        FailIf(graveyardBoys.Any(npc => npc.Visible),
-            "Room 0:7b exposed event-owned children before native initialization.");
-        // this fixture owns only entities. Supply boy.s/boy2.s state zero's
-        // objectSetVisiblec2 before checking restoration of initialized actors.
-        foreach (NpcCharacter child in graveyardBoys)
-            child.SetFixedDrawPriority(ObjectDrawPriority.BehindLinkZIndex);
-        save.SetRoomFlag(0, 0x7b, OracleSaveData.RoomFlag40);
-        FailIf(
-            graveyardBoys.Any(npc => npc.Active || npc.Visible),
-            "Room 0:7b flag $40 did not hide all three completed-event children immediately.");
-        save.SetRoomFlag(0, 0x7b, OracleSaveData.RoomFlag40, value: false);
-        FailIf(
-            graveyardBoys.Any(npc => !npc.Active || !npc.Visible),
-            "Clearing room 0:7b flag $40 did not restore its room-placed children.");
-        graveyardBoys[0].SetActive(false);
-        save.SetRoomFlag(0, 0x7b, OracleSaveData.RoomFlag40);
-        save.SetRoomFlag(0, 0x7b, OracleSaveData.RoomFlag40, value: false);
-        FailIf(
-            graveyardBoys[0].Active || graveyardBoys[0].Visible,
-            "A live flag refresh revived an NPC already retired by its interaction lifecycle.");
-
+        // $0:$7b is now owned by three native event scripts, not the
+        // ordinary live visibility resolver. See ValidateGraveyardGhostKidsCutscene
+        // for state-zero admission, completion and permanent retirement.
         manager.LoadRoom(0, _world.LoadRoom(0, 0x82));
         FailIf(
             manager.EntityAdapters<ForestNpcRoomEntity>().Count() != 4 ||
