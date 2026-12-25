@@ -195,7 +195,7 @@ public sealed class NayruIntroEventDatabase
                     "wait-gravity", "repeat-wait-jump", "escape-jump-speed-z",
                     "escape-gravity", "repeat-escape-jump", "wait-for-landing",
                     "wait-animation", "escape-animation", "clear-escape-z-high",
-                    "initial-escape-animation-base64"
+                    "initial-escape-animation-base64", "wait-animation-updates", "escape-animation-updates"
                 ],
                 ["actor"],
                 headerRequired: true));
@@ -205,8 +205,8 @@ public sealed class NayruIntroEventDatabase
                 row.RequiredString(0), row.UnsignedDecimal(1), row.Decimal(2),
                 row.HexByte(3), row.Decimal(4), row.Decimal(5), row.Boolean01(6),
                 row.Decimal(7), row.Decimal(8), row.Boolean01(9),
-                row.Boolean01(10), row.UnsignedDecimal(11), row.UnsignedDecimal(12),
-                row.Boolean01(13), row.Base64Utf8(14));
+                row.Boolean01(10), row.Decimal(11, -1, 255), row.UnsignedDecimal(12),
+                row.Boolean01(13), row.Base64Utf8(14), row.Decimal(15, 1, 2), row.Decimal(16, 1, 2));
             _flee.Add(record.Actor, record);
         }
         if (_flee.Count != 5)
@@ -388,7 +388,9 @@ public readonly record struct FleeRecord(
     int WaitAnimation,
     int EscapeAnimation,
     bool ClearEscapeZHigh,
-    string InitialEscapeAnimation);
+    string InitialEscapeAnimation,
+    int WaitAnimationUpdates,
+    int EscapeAnimationUpdates);
 
 /// <summary>The event spawner supplies placement order and var03 independently of ordinary NPC tables.</summary>
 public readonly record struct ActorRecord(

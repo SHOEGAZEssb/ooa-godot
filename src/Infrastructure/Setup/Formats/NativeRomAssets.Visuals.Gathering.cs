@@ -77,12 +77,15 @@ internal sealed partial class NativeRomAssets
         // rst_jumpTable leaves the low byte of the substate address in A. The monkey's first
         // escape lookup runs into the next animation table but still uses the monkey OAM.
         string escape = Base64(ObjectPose("interaction39", leap & 255));
-        Table("cutscenes/nayru_intro_flee", "# actor`tdelay`tangle`tspeed-raw`twait-jump-speed-z`twait-gravity`trepeat-wait-jump`tescape-jump-speed-z`tescape-gravity`trepeat-escape-jump`twait-for-landing`twait-animation`tescape-animation`tclear-escape-z-high`tinitial-escape-animation-base64\n" +
-            $"Bear\t{_rom[bear + 32]}\t{_rom[bear + 46]}\t{_rom[bear + 50]:x2}\t0\t0\t0\t0\t0\t0\t0\t{_rom[bear + 13]}\t{_rom[bear + 52]}\t0\t\n" +
-            $"Monkey\t{_rom[monkey + 28]}\t{_rom[leap + 11]}\t{_rom[leap + 19]:x2}\t{(short)Word(leap + 61)}\t{_rom[leap + 55]}\t1\t{(short)Word(leap + 24)}\t{_rom[leap + 43]}\t1\t0\t{_rom[monkey + 30]}\t{_rom[leap + 51]}\t1\t{escape}\n" +
-            $"Rabbit\t{_rom[rabbit + 30]}\t{_rom[rabbit + 44]}\t{_rom[rabbit + 48]:x2}\t0\t0\t0\t{(short)Word(rabbit + 50)}\t{_rom[rabbit + 67]}\t1\t0\t{_rom[rabbit + 12]}\t{_rom[rabbit + 56]}\t0\t\n" +
-            $"Boy\t0\t{_rom[boy + 51]}\t{_rom[boy + 55]:x2}\t{(short)Word(boy + 29)}\t{_rom[boy + 40]}\t0\t0\t0\t0\t1\t{_rom[boy + 35]}\t0\t0\t\n" +
-            $"Bird\t{_rom[bird + 12]}\t{_rom[bird + 36]}\t{_rom[bird + 40]:x2}\t{(short)Word(flap + 8)}\t{_rom[flap + 1]}\t1\t{(short)Word(bird + 42)}\t0\t0\t0\t{_rom[bird + 17]}\t{_rom[bird + 48]}\t1\t\n");
+        // Bear and rabbit keep their shocked animation when signal $10
+        // installs the delay; their wait handlers call Animate in addition
+        // to the common NPC animation tail. Bear keeps that tail on escape.
+        Table("cutscenes/nayru_intro_flee", "# actor`tdelay`tangle`tspeed-raw`twait-jump-speed-z`twait-gravity`trepeat-wait-jump`tescape-jump-speed-z`tescape-gravity`trepeat-escape-jump`twait-for-landing`twait-animation`tescape-animation`tclear-escape-z-high`tinitial-escape-animation-base64`twait-animation-updates`tescape-animation-updates\n" +
+            $"Bear\t{_rom[bear + 32]}\t{_rom[bear + 46]}\t{_rom[bear + 50]:x2}\t0\t0\t0\t0\t0\t0\t0\t-1\t{_rom[bear + 52]}\t0\t\t2\t2\n" +
+            $"Monkey\t{_rom[monkey + 28]}\t{_rom[leap + 11]}\t{_rom[leap + 19]:x2}\t{(short)Word(leap + 61)}\t{_rom[leap + 55]}\t1\t{(short)Word(leap + 24)}\t{_rom[leap + 43]}\t1\t0\t{_rom[monkey + 30]}\t{_rom[leap + 51]}\t1\t{escape}\t1\t1\n" +
+            $"Rabbit\t{_rom[rabbit + 30]}\t{_rom[rabbit + 44]}\t{_rom[rabbit + 48]:x2}\t0\t0\t0\t{(short)Word(rabbit + 50)}\t{_rom[rabbit + 67]}\t1\t0\t-1\t{_rom[rabbit + 56]}\t0\t\t2\t1\n" +
+            $"Boy\t0\t{_rom[boy + 51]}\t{_rom[boy + 55]:x2}\t{(short)Word(boy + 29)}\t{_rom[boy + 40]}\t0\t0\t0\t0\t1\t{_rom[boy + 35]}\t0\t0\t\t1\t1\n" +
+            $"Bird\t{_rom[bird + 12]}\t{_rom[bird + 36]}\t{_rom[bird + 40]:x2}\t{(short)Word(flap + 8)}\t{_rom[flap + 1]}\t1\t{(short)Word(bird + 42)}\t0\t0\t0\t{_rom[bird + 17]}\t{_rom[bird + 48]}\t1\t\t1\t1\n");
     }
 
     private void ReadMakuScene()

@@ -50,6 +50,7 @@ internal sealed class NayruIntroEvent :
     private bool _linkRoomRestorePending;
     private bool _roomRestoreFromSinging;
     private bool _nayruPossessionAnimationPending;
+    private readonly HashSet<string> _ghostReactionActors = new(StringComparer.Ordinal);
     private int _linkGreetingCounter = -1;
     private bool _linkGreetingSignalPending;
     private bool _linkRevealSignalPending;
@@ -287,6 +288,13 @@ internal sealed class NayruIntroEvent :
 
     private void UpdateCrowdActor(string name, NpcCharacter actor)
     {
+        // Both actor scripts yield when they observe cfd0=$0f, then
+        // select animation $02 on their following physical visit.
+        if (actor.Active && _ghostReactionActors.Remove(name))
+        {
+            _nayruActors.SetAnimation(name, 2);
+            return;
+        }
         if (name == "Nayru" && actor.Active)
         {
             if (_nayruPossessionAnimationPending)
@@ -332,6 +340,7 @@ internal sealed class NayruIntroEvent :
             binding.Clear();
         }
         _audienceScripts.Clear();
+        _ghostReactionActors.Clear();
         _monkeyTalkDirection = 0;
     }
 
@@ -807,9 +816,7 @@ internal sealed class NayruIntroEvent :
 
     private void BeginNayruAudienceEscape()
     {
-        // signal $10 advances the boy to substate $02, which returns to the
-        // single interactionAnimate call before applying -$0180/$0020 Z physics.
-        _nayruActors["Boy"].SetAnimationRate(1.0f);
+        _entities.RuntimeState.SetWramByte(0xcfd0, 0x10);
         _nayruFleeingAudience.Clear();
         AddFlee("Bear");
         AddFlee("Monkey");
@@ -821,8 +828,10 @@ internal sealed class NayruIntroEvent :
     private void AddFlee(string actor)
     {
         FleeRecord record = _nayruDatabase.Flee(actor);
-        _nayruActors.SetAnimation(actor, record.WaitAnimation);
+        if (record.WaitAnimation >= 0)
+            _nayruActors.SetAnimation(actor, record.WaitAnimation);
         NpcCharacter npc = _nayruActors[actor];
+        npc.SetAnimationRate(record.WaitAnimationUpdates);
         _nayruFleeingAudience.Add(new FleeingAudience(npc, record, CrowdLogicalPosition(actor, npc)));
     }
 
@@ -884,6 +893,7 @@ internal sealed class NayruIntroEvent :
     private void BeginAudienceEscape(FleeingAudience fleeing)
     {
         fleeing.Escaping = true;
+        fleeing.Actor.SetAnimationRate(fleeing.Record.EscapeAnimationUpdates);
         if (fleeing.Record.ClearEscapeZHigh)
             fleeing.ZFixed &= 0xff;
         if (fleeing.Record.EscapeJumpSpeedZ != 0)
@@ -1465,7 +1475,11 @@ internal sealed class NayruIntroEvent :
         _nayruActors["Impa"].SetScriptPaletteOverride(null);
         _nayruActors.SetAnimation("Impa", 5);
         _impaCollapsePending = true;
-        _nayruActors.SetAnimation("Ralph", 2);
+        // impaScript_revealPossession signals the two waiting scripts before
+        // ending. Their checkmemoryeq yields, not an immediate pose reset.
+        _entities.RuntimeState.SetWramByte(0xcfd0, 0x0f);
+        _ghostReactionActors.Add("Nayru");
+        _ghostReactionActors.Add("Ralph");
         _nayruActors.Spawn("GhostVeran", "GhostVeran", position).SetScriptAnimation(
             _nayruDatabase.Actor("GhostVeran").Animation(0));
         // @subid0Init loads the struct offset Interaction.var38 ($38).
