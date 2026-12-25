@@ -267,7 +267,10 @@ public sealed partial class ValidationRoot
         }
 
         ValidateCommandSourceRange(
-            database.IntroCommands, 5670, 5690, expectedCount: 17);
+            database.IntroCommands, 5670, 5690, expectedCount: 18);
+        FailIf(database.IntroCommands[14] is not CutsceneCheckTextCommand ||
+            database.IntroCommands[14].Source.SourceLine != 5686,
+            "The original final textbox check must yield before resetting the fairy signal.");
         ValidateCommandSourceRange(
             database.RevealCommands, 5695, 5700, expectedCount: 6);
         ValidateCommandSourceRange(

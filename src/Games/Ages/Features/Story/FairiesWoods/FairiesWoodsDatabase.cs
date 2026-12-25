@@ -301,12 +301,13 @@ internal sealed class FairiesWoodsDatabase
                 { Y: 0x28, X: 0x50, Palette: 3 } ||
             _texts.Count != 13 ||
             _hiddenSpots.Count != 3 ||
-            IntroCommands.Count != 17 ||
+            IntroCommands.Count != 18 ||
             RevealCommands.Count != 6 ||
             ExitCommands.Count != 9 ||
             IntroCommands[0] is not CutsceneNativeCommand
                 { Handler: "SpawnForestFairy:0" } ||
-            IntroCommands[16] is not CutsceneEndCommand ||
+            IntroCommands[14] is not CutsceneCheckTextCommand ||
+            IntroCommands[17] is not CutsceneEndCommand ||
             RevealCommands[2] is not CutsceneNativeCommand
                 { Handler: "ShowFairyFoundText" } ||
             ExitCommands[2] is not CutsceneNativeBlockingCommand

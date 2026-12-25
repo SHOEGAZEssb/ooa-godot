@@ -637,10 +637,8 @@ use scriptHelper:fairyHidingMinigame_subid02Script
 
 table cutscenes/fairies_woods_intro_commands
 on asm15 handler=SpawnForestFairy:@dec3
-use scriptHelper:fairyHidingMinigame_subid00Script take=14
-  at 5 handler=FairySignal
-use scriptHelper:fairyHidingMinigame_subid00Script skip=15
-  at 0,1 handler=FairySignal
+use scriptHelper:fairyHidingMinigame_subid00Script
+  at 5,15,16 handler=FairySignal
 
 table cutscenes/fairies_woods_reveal_commands
 use scriptHelper:fairyHidingMinigame_subid01Script
