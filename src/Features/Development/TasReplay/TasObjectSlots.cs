@@ -303,6 +303,10 @@ internal sealed record TasObjectSlots(
                     slot.fields["z_fixed"] = sparkle.ZHigh * 256;
                     SetPosition(slot, sparkle.Position);
                 }
+                else if (actor is DustPuffEmitterRoomEntity)
+                {
+                    MirrorFields(slot);
+                }
                 else if (actor is RemoteMakuConfettiEffect.ConfettiSlot)
                 {
                     MirrorFields(slot);

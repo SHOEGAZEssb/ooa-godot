@@ -11,7 +11,6 @@ public sealed class BraceletController
     private string AssetRoot => _rooms.AssetRoot;
 
     internal event Action<BraceletTileLifted>? TileLifted;
-    internal event Action<BraceletTileLifted>? TileLiftCompleted;
 
     private static readonly Vector2I[] WallOffsets =
     [
@@ -500,15 +499,7 @@ public sealed class BraceletController
         player.BeginCarriedObjectPose();
         _state = BraceletState.Holding;
         _counter = 0;
-        TileLiftCompleted?.Invoke(new BraceletTileLifted(
-            _rooms.ActiveGroup,
-            _rooms.CurrentRoom.Id,
-            _targetPackedPosition,
-            _targetTile,
-            _targetRecord.ReplacementFor(
-                _rooms.CurrentRoom,
-                PackedPositionCenter(_targetPackedPosition)),
-            PackedPositionCenter(_targetPackedPosition)));
+
     }
 
     private void BeginEntityLift(Player player, bool primaryButton)

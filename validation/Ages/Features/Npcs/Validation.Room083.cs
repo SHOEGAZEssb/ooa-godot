@@ -334,7 +334,9 @@ public sealed partial class ValidationRoot
         }
     }
 
-    private void ValidateRoom083WingDungeonCollapse()
+    private void ValidateRoom083PickupDispatchRom() => ValidateRoom083WingDungeonCollapse(compareNative: true);
+
+    private void ValidateRoom083WingDungeonCollapse(bool compareNative = false)
     {
         bool roomFlagBefore = _saveData.HasRoomFlag(
             0, 0x83, OracleSaveData.RoomFlag80);
@@ -413,6 +415,9 @@ public sealed partial class ValidationRoot
                 "$dc:$02 did not replace Bracelet ground $3a with dug " +
                 "dirt $1c while waiting for Link grab state $83.");
 
+            // The rock replacement is observed by the placed $dc state-zero
+            // handler before its state-one grab admission.
+            _entities.AdvanceEntityFrames(1.0 / 60.0, _player);
             int liftUpdates = braceletData.LiftLowFrames +
                 braceletData.LiftMidFrames +
                 braceletData.LiftHighFrames;
@@ -427,30 +432,71 @@ public sealed partial class ValidationRoot
                     itemButtonJustPressed: false),
                     "Room 0:83's Bracelet lift ended before grab state $83.");
             }
-            FailIf(
-                _playerWorld.UpdateBracelet(
-                    _player,
-                    Vector2.Zero,
-                    primaryHeld: false,
-                    secondaryHeld: false,
-                    itemButtonJustPressed: false) ||
-                collapse.Stage != WingDungeonCollapseStage.PickupWait ||
-                collapse.Counter != 30 ||
-                !_player.CutsceneControlled ||
-                !_player.IsCarryingObject ||
-                _player.FacingVector != Vector2I.Right ||
-                _sound.PlayRequestsFor(
-                    SoundId.SndCtrlStopMusic) != 1,
-                "Completed rock pickup did not face Link right, stop " +
-                "music, and begin the source 30-update hold.");
+            bool stillLifting = _playerWorld.UpdateBracelet(
+                _player, Vector2.Zero, primaryHeld: false, secondaryHeld: false,
+                itemButtonJustPressed: false);
+            FailIf(stillLifting || collapse.Stage != WingDungeonCollapseStage.AwaitingPickup,
+                "The Bracelet parent may finish lifting, but the original interaction owns pickup admission.");
+            // The later Link direction write belongs to the same main visit.
+            _player.Face(Vector2I.Left);
+            var controller = _entities.EntityAdapters<WingDungeonCollapseRoomEntity>().Single();
+            int address = 0xd040 + _entities.InteractionSlots.RequireIndex(controller) * 256;
+            BraceletRom? native = null;
+            if (compareNative)
+            {
+                native = new BraceletRom(_currentRoom, _player.PrecisePosition, 3, 0xff);
+                native.LoadSave(_saveData);
+                native.SetNativeByte(_runtimeState.FieldAddress("wLinkGrabState"), 0x83);
+                native[0xd024] = 0x80;
+                native[address] = 1; native[address + 1] = 0xdc; native[address + 2] = 2; native[address + 4] = 1;
+                native[address + 0x0b] = 0x48; native[address + 0x0d] = 0x38;
+                native.Word(0xd018, 0xdc00);
+                native[0xd200] = 3; native[0xd201] = 0x16;
+                native[0xdc00] = 3; native[0xdc01] = 0x16; native[0xdc02] = 0xc3; native[0xdc04] = 2;
+                native.AdvanceInteractions(_entities.FrameCounter);
+            }
+            _entities.AdvanceEntityFrames(1.0 / 60.0, _player);
+            FailIf(collapse.Stage != WingDungeonCollapseStage.PickupWait || collapse.Counter != 30 ||
+                !_player.CutsceneControlled || !_player.IsCarryingObject || _player.FacingVector != Vector2I.Right ||
+                _sound.PlayRequestsFor(SoundId.SndCtrlStopMusic) != 1,
+                "The native interaction visit, not the Bracelet callback, must face Link right and begin its 30-update hold.");
+            if (native is not null)
+                FailIf(native[0xd008] != 1 || native[address + 4] != 2 || native[address + 6] != 30 ||
+                    _runtimeState.ReadWramByte(address + 4) != native[address + 4] ||
+                    _runtimeState.ReadWramByte(address + 6) != native[address + 6],
+                    "Clean-ROM $dc:$02 state-one dispatch must preserve the direction and original counter.");
 
             AdvanceRoom083Collapse(collapse, 29);
+            if (native is not null)
+                for (int visit = 0; visit < 29; visit++) native.AdvanceInteractions(_entities.FrameCounter);
             FailIf(
                 collapse.Stage != WingDungeonCollapseStage.PickupWait ||
                 collapse.Counter != 1 ||
                 !_player.IsCarryingObject,
                 "The lifted rock or pickup wait ended before update 30.");
             AdvanceRoom083Collapse(collapse, 1);
+            if (native is not null)
+            {
+                native.AdvanceInteractions(_entities.FrameCounter);
+                var tile = _bracelet.LiftedObject;
+                FailIf(native[0xdc04] != 2 || native[0xdc05] != 3 || native[0xdc09] != 0xff ||
+                    native[0xd200] != 0 || native[address + 5] != 1 || native[address + 6] != 60 ||
+                    tile is not { NativeDropPending: true } ||
+                    _runtimeState.ReadWramByte(address + 5) != native[address + 5] ||
+                    _runtimeState.ReadWramByte(address + 6) != native[address + 6],
+                    "The original terminal pickup visit marks the retained child for next-ITEM dispatch and starts the shake.");
+                for (int visit = 0; visit < 59; visit++)
+                {
+                    native.AdvanceInteractions(_entities.FrameCounter);
+                    native.AdvanceScreenShake();
+                    AdvanceRoom083Collapse(collapse, 1);
+                }
+                FailIf(native[address + 6] != 1 || collapse.Counter != native[address + 6] ||
+                    _entities.ScreenShakeCounter != native[0xcd18] ||
+                    _entities.HorizontalScreenShakeCounter != native[0xcd19],
+                    $"The native two-axis camera pass consumes the source $28 shake counter; port={_entities.ScreenShakeCounter}, ROM={native[0xcd18]}.");
+                return;
+            }
             NpcCharacter exclamation =
                 _entities.Entities<NpcCharacter>().Single(npc =>
                     npc.Record.Id == 0x9f &&
@@ -471,9 +517,9 @@ public sealed partial class ValidationRoot
                 collapse.Counter != 1 ||
                 collapse.Stage !=
                     WingDungeonCollapseStage.PreCollapseShake ||
-                _entities.ScreenShakeCounter != 0x28,
-                "The pre-collapse interaction lost its 60-update/$28 " +
-                "screen-shake boundary.");
+                _entities.ScreenShakeCounter != 0x27,
+                "The pre-collapse interaction lost its 60-update/$28 source shake, " +
+                "including the subsequent native camera decrement.");
             AdvanceRoom083Collapse(collapse, 1);
             FailIf(
                 collapse.Stage != WingDungeonCollapseStage.CollapseStart ||
@@ -552,12 +598,18 @@ public sealed partial class ValidationRoot
             FailIf(
                 collapse.Stage != WingDungeonCollapseStage.Completed ||
                 _player.CutsceneControlled ||
-                _sound.ActiveMusic != _sound.Data.RoomMusic(0, 0x83) ||
+                _runtimeState.ReadField("wDisabledObjects") != 0x81 ||
+                _runtimeState.ReadField("wMenuDisabled") != 0x80 ||
+                _sound.PlayRequestsFor(_sound.Data.RoomMusic(0, 0x83)) != 1 ||
+                _sound.ActiveMusic != SoundId.MusMakuTree ||
                 remoteMaku.Stage != RemoteMakuEventStage.Running ||
                 remoteMaku.Record.Var03 != 1 ||
                 remoteMaku.Record.StandardTextId != 0x05b1,
-                "Wing Dungeon collapse did not restore Link/room music " +
-                "and allocate objectData7e69's $8a:$00/v$01 warning.");
+                "Wing Dungeon collapse must restore room music before the newly " +
+                "allocated $8a:$00/v$01 runs disableinput and setmusic on the same object pass. " +
+                $"Stage={remoteMaku.Stage}, disabled objects={_runtimeState.ReadField("wDisabledObjects"):x2}, " +
+                $"menu={_runtimeState.ReadField("wMenuDisabled"):x2}, " +
+                $"music={_sound.ActiveMusic}, room requests={_sound.PlayRequestsFor(_sound.Data.RoomMusic(0, 0x83))}.");
 
             for (int update = 0;
                  update < 700 && !_dialogue.IsOpen;
@@ -622,12 +674,14 @@ public sealed partial class ValidationRoot
     {
         for (int update = 0; update < updates; update++)
         {
-            // this fixture steps the event directly. Its existing native
-            // INTERAC_PUFF objects still need one update each so their finite
-            // interaction slots expire; the emitter initializes new puffs.
-            foreach (var puff in _entities.Entities<StationaryDebrisEffect>())
-                puff.UpdateFrame();
-            collapse.UpdateFrame();
+            // Match the native main-thread/object-pass order. The placed
+            // trigger owns the first two states; the selected cutscene runs
+            // its handler before objects, including its new emitter/actors.
+            collapse.AdvanceBeforeObjects();
+            _entities.AdvanceEntityFrames(1.0 / 60.0, _player);
+            _entities.UpdateHeldObjectPosition(_player);
+            if (_runtimeState.ReadField("wCutsceneTrigger") == 0x1a)
+                NativeCutsceneRequest.TrySelect(_runtimeState, _ => { });
         }
     }
 

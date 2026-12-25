@@ -59,6 +59,8 @@ internal sealed class WingDungeonCollapseRoomEntity(
         // The state machine already owns these counters and transitions;
         // publish its current state in the original interaction slot.
         if (eventSource() is not { } collapse) return;
+        if (_state[0x44] == 1) collapse.TryBeginPickup();
+        else if (_state[0x44] == 2) collapse.AdvancePlacedInteraction();
         switch (collapse.Stage)
         {
             case WingDungeonCollapseStage.AwaitingPickup:

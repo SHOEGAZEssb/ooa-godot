@@ -1,40 +1,17 @@
 namespace Oracles;
 
-/// <summary>
-/// Owner for INTERAC_REMOTE_MAKU_CUTSCENE $8a:$00/v$01 allocated by
-/// objectData7e69 after room 0:83's Wing Dungeon collapse.
-/// </summary>
-internal sealed class RemoteMakuWingDungeonEvent : RemoteMakuEvent
+/// <summary>Source binding for objectData7e69's dynamically allocated $8a:$00/v$01.</summary>
+internal sealed class RemoteMakuWingDungeonEvent(RoomEventContext context) :
+    RemoteMakuEntryEvent<RemoteMakuWingDungeonDatabase>(context, RoomEventSourceData.Shared.MakuWing)
 {
-    private readonly RemoteMakuWingDungeonDatabase _database;
-
-    internal RemoteMakuWingDungeonEvent(RoomEventContext context)
-        : this(context, RoomEventSourceData.Shared.MakuWing)
-    {
-    }
-
-    private RemoteMakuWingDungeonEvent(
-        RoomEventContext context,
-        RemoteMakuWingDungeonDatabase database)
-        : base(context, database)
-    {
-        _database = database;
-    }
+    public override bool Matches(int group, OracleRoomData room) =>
+        group == Record.Group && room.Id == Record.Room &&
+        !Context.Rooms.SaveData.HasRoomFlag(group, room.Id, (byte)Record.RoomFlag);
 
     internal bool StartWarning()
     {
-        RemoteMakuEventRecord record = _database.Record;
-        if (Context.Rooms.ActiveGroup != record.Group ||
-            Context.Rooms.CurrentRoom.Id != record.Room ||
-            Context.Rooms.SaveData.HasRoomFlag(
-                record.Group,
-                record.Room,
-                (byte)record.RoomFlag))
-        {
-            return false;
-        }
-
-        Begin();
+        if (!Matches(Context.Rooms.ActiveGroup, Context.Rooms.CurrentRoom)) return false;
+        Context.Entities.ParseNativeObjectStream("objectData7e69");
         return true;
     }
 }

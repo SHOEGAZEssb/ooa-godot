@@ -340,7 +340,8 @@ public sealed class RoomEventController
         Get<MakuSeedEvent>().OwnsGameLogic || Get<MakuTreeDisappearanceEvent>().OwnsGameLogic || Get<WallRetractionEvent>().HasState ||
         Get<PalaceBootEvent>().HasState || Get<PalacePassageEvent>().HasState ||
         Get<NayruRescueWarpEvent>().HasState || Get<JabuExteriorEvent>().Opening ||
-        Get<CleanSeasEvent>().NativeActive || Get<PostD7Event>().NativeActive || Get<FairiesWoodsEvent>().NativeActive;
+        Get<CleanSeasEvent>().NativeActive || Get<PostD7Event>().NativeActive || Get<FairiesWoodsEvent>().NativeActive ||
+        Get<WingDungeonCollapseEvent>().NativeActive;
     internal int? SampleSimulatedInput() => _context.SimulatedInput.Enabled
         ? _context.SimulatedInput.Sample(_context.Transitions.NativePaletteThreadMode) : null;
     internal void AdvanceNativeCutscenesAfterObjects()
@@ -375,6 +376,7 @@ public sealed class RoomEventController
         postD7.AdvanceBeforeObjects();
         makuSeed.AdvanceBeforeObjects();
         Get<MakuTreeDisappearanceEvent>().AdvanceBeforeObjects();
+        Get<WingDungeonCollapseEvent>().AdvanceBeforeObjects();
         fairies.AdvanceBeforeObjects();
         Get<SymmetryEvent>().AdvanceBeforeObjects();
         Get<WildTokayGameEvent>().AdvanceBeforeObjects();
@@ -409,8 +411,6 @@ public sealed class RoomEventController
     {_context.SaveFile=save;_context.ResetGame=reset;}
     internal void NotifyBraceletTileLifted(BraceletTileLifted lifted) =>
         Get<WingDungeonCollapseEvent>().OnTileLifted(lifted);
-    internal void NotifyBraceletTileLiftCompleted(BraceletTileLifted lifted) =>
-        Get<WingDungeonCollapseEvent>().OnTileLiftCompleted(lifted);
     internal void NotifyObjectFellInHole(ObjectFellInHoleKind kind) =>
         Get<ToiletHandEvent>().OnObjectFellInHole(kind);
     internal void SetSecretMenuOpener(Func<int, Action<bool>, bool> opener)

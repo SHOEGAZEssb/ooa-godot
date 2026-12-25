@@ -590,6 +590,20 @@ public class RoomTransitionController : IDisposable
 		return true;
 	}
 
+	// reloadTileMap calls setScreenTransitionState02 after rebuilding the
+	// screen. Ordinary camera/scroll-mode state is restored on that visit.
+	internal void RestoreNativeTilemapScreenState()
+	{
+		var memory = _entities.RuntimeState;
+		memory.SetField("wScreenOffsetY", 0);
+		memory.SetField("wScreenOffsetX", 0);
+		memory.SetField("wInstrumentsDisabledCounter", 8);
+		memory.SetField("wScrollMode", 1);
+		memory.SetField("wScreenTransitionState", 2);
+		memory.SetField("wScreenTransitionState2", 0);
+		memory.SetField("wScreenTransitionState3", 0);
+	}
+
 	internal bool AdvanceRoomLoadBeforeObjects(double delta)
 	{
 		if (InitializeCheckpointRoomBeforeObjects()) return true;

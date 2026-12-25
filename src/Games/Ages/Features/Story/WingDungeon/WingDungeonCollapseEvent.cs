@@ -16,10 +16,9 @@ internal sealed class WingDungeonCollapseEvent : IRoomEntryEvent,
     private WingDungeonCollapseStage _stage;
     private int _counter;
     private int _phase;
-    private int _dustCounter;
-    private int _dustSpawnCounter;
-    private int _effectSerial;
-    private NpcCharacter? _exclamation;
+    private DustPuffEmitterRoomEntity? _dust;
+    private IRoomEntity? _exclamation;
+    private readonly NativeScriptInputControl _inputControl;
 
     internal WingDungeonCollapseEvent(
         RoomEventContext context,
@@ -28,6 +27,7 @@ internal sealed class WingDungeonCollapseEvent : IRoomEntryEvent,
         _context = context;
         _record = _database.Record;
         _startRemoteMakuWarning = startRemoteMakuWarning;
+        _inputControl = new(context.Entities.RuntimeState);
     }
 
     public bool HasState => _stage is not (
@@ -41,7 +41,12 @@ internal sealed class WingDungeonCollapseEvent : IRoomEntryEvent,
     internal WingDungeonCollapseStage Stage => _stage;
     internal int Counter => _counter;
     internal int Phase => _phase;
-    internal int DustCounter => _dustCounter;
+    internal int DustCounter => _dust is { Finished: false } ? _dust.Counter : 0;
+    internal bool NativeActive => _context.Entities.RuntimeState.ReadWramByte(NativeCutsceneRequest.IndexAddress) == 0x1a;
+    public bool RequiresRoomEventUpdate => false;
+    public bool OwnsGameLogic => NativeActive;
+    public bool SuppressesStatusBar => NativeActive;
+    public bool SuppressesNormalMenuDispatch => NativeActive;
     internal WingDungeonCollapseRecord Record => _record;
     internal IReadOnlyList<WingDungeonCollapseMapRecord> Maps => _database.Maps;
 
@@ -112,47 +117,58 @@ internal sealed class WingDungeonCollapseEvent : IRoomEntryEvent,
         _stage = WingDungeonCollapseStage.AwaitingPickup;
     }
 
-    internal void OnTileLiftCompleted(BraceletTileLifted lifted)
+    internal void TryBeginPickup()
     {
         if (_stage != WingDungeonCollapseStage.AwaitingPickup ||
-            !MatchesLift(lifted))
-        {
-            return;
-        }
+            _context.Player.NativeBraceletGrabState != 0x83) return;
 
+        // $dc state1 is visited after Link's entire update, not at the
+        // earlier Bracelet parent callback. Its direction survives the
+        // current movement/animation visit.
         _context.Player.Face(Vector2I.Right);
+        _counter = _record.PickupWait;
+        if (!_context.Player.NativeScriptLinkCollisionsEnabled) return;
+        _inputControl.SetDisabledObjects(1);
+        _inputControl.SetMenuDisabled(1);
         _context.Player.BeginCutsceneControl(interruptBracelet: false, owner: this);
         _context.Player.ResetEnemyInvincibility();
         _context.Sound.PlaySound(SoundId.SndCtrlStopMusic);
-        _counter = _record.PickupWait;
         _stage = WingDungeonCollapseStage.PickupWait;
+    }
+
+    internal void AdvancePlacedInteraction()
+    {
+        switch (_stage)
+        {
+            case WingDungeonCollapseStage.PickupWait:
+                if (--_counter == 0) BeginPreCollapseShake();
+                break;
+            case WingDungeonCollapseStage.PreCollapseShake:
+                _context.Entities.BeginScreenShake(_record.PreCollapseShake);
+                if (--_counter == 0)
+                {
+                    _stage = WingDungeonCollapseStage.CollapseStart;
+                    _context.Entities.RuntimeState.SetField("wCutsceneTrigger", 0x1a);
+                }
+                break;
+        }
+    }
+
+    internal void AdvanceBeforeObjects()
+    {
+        if (NativeActive) UpdateFrame();
     }
 
     public void UpdateFrame()
     {
-        if (_stage is >= WingDungeonCollapseStage.PreCollapseShake and
-            < WingDungeonCollapseStage.Completed)
-        {
-            _context.AdvanceBracelet();
-        }
         switch (_stage)
         {
             case WingDungeonCollapseStage.AwaitingRockLift:
             case WingDungeonCollapseStage.AwaitingPickup:
             case WingDungeonCollapseStage.Inactive:
             case WingDungeonCollapseStage.Completed:
-                return;
-
             case WingDungeonCollapseStage.PickupWait:
-                if (--_counter == 0)
-                    BeginPreCollapseShake();
-                return;
-
             case WingDungeonCollapseStage.PreCollapseShake:
-                _context.Entities.BeginScreenShake(_record.PreCollapseShake);
-                UpdateExclamation();
-                if (--_counter == 0)
-                    _stage = WingDungeonCollapseStage.CollapseStart;
                 return;
 
             case WingDungeonCollapseStage.CollapseStart:
@@ -168,17 +184,16 @@ internal sealed class WingDungeonCollapseEvent : IRoomEntryEvent,
                 return;
 
             case WingDungeonCollapseStage.FirstPhase:
+                _context.Entities.BeginScreenShake(_record.CollapseShake);
                 ApplyPhase(0);
                 _context.Sound.PlaySound(SoundId.SndDoorClose);
                 _phase = 1;
                 _counter = _record.PhaseWait;
                 _stage = WingDungeonCollapseStage.PhaseWait;
-                UpdateDust();
                 return;
 
             case WingDungeonCollapseStage.PhaseWait:
                 _context.Entities.BeginScreenShake(_record.CollapseShake);
-                UpdateDust();
                 if (--_counter != 0)
                     return;
                 ApplyPhase(_phase);
@@ -194,7 +209,6 @@ internal sealed class WingDungeonCollapseEvent : IRoomEntryEvent,
                 return;
 
             case WingDungeonCollapseStage.FinalWait:
-                UpdateDust();
                 if (--_counter == 0)
                     _stage = WingDungeonCollapseStage.Finish;
                 return;
@@ -215,26 +229,29 @@ internal sealed class WingDungeonCollapseEvent : IRoomEntryEvent,
     {
         if (BlocksGameplay)
             _context.Player.EndCutsceneControl(this);
-        if (_exclamation is not null)
-            _exclamation.SetActive(false);
+        if (_exclamation is not null && _context.Entities.InteractionSlots.IndexOf(_exclamation) >= 0)
+            _context.Entities.RetireEntity(_exclamation);
         _exclamation = null;
+        if (_dust is not null && _context.Entities.InteractionSlots.IndexOf(_dust) >= 0)
+            _context.Entities.RetireEntity(_dust);
+        _dust = null;
+        _inputControl.Cancel();
+        if (NativeActive) _context.Entities.RuntimeState.SetWramByte(NativeCutsceneRequest.IndexAddress, 1);
+        if (_context.Entities.RuntimeState.ReadField("wCutsceneTrigger") == 0x1a)
+            _context.Entities.RuntimeState.SetField("wCutsceneTrigger", 0);
         _stage = WingDungeonCollapseStage.Inactive;
         _counter = 0;
         _phase = 0;
-        _dustCounter = 0;
-        _dustSpawnCounter = 0;
         _context.Player.EndCutsceneControl(this);
     }
 
     private void BeginPreCollapseShake()
     {
-        _exclamation = _context.Entities.Spawn<NpcCharacter>(
-            new CutsceneNpcSpawn(
-                _database.CreateExclamationRecord(),
-                $"WingDungeonExclamation{_effectSerial++}"));
-        _context.Sound.PlaySound(SoundId.SndClink);
-        _context.InterruptBracelet(discard: false);
-        _context.AdvanceBracelet();
+        _exclamation = _context.Entities.TryCreateExclamation(
+            new Vector2(_record.X, _record.Y - 8), _record.ExclamationFrames);
+        // Keep the native held child alive until its next ITEM dispatch.
+        _context.Player.DropHeldItemsForScript();
+        _context.Player.ClearNativeItemParents();
         _counter = _record.ExclamationFrames;
         _stage = WingDungeonCollapseStage.PreCollapseShake;
     }
@@ -243,51 +260,18 @@ internal sealed class WingDungeonCollapseEvent : IRoomEntryEvent,
     {
         OracleSaveData save = _context.Rooms.SaveData;
         save.SetRoomFlag(_record.Group, _record.Room, _record.RoomFlag);
-        save.SetRoomFlag(
-            _record.Group, _record.LinkedRoom, _record.LinkedRoomFlag);
+        save.SetRoomFlag(_record.Group, _record.LinkedRoom, _record.LinkedRoomFlag);
+        // func_7168 state0's reloadTileMap restores scroll mode 1
+        // before updateAllObjects and its two-axis camera RNG pass.
+        _context.Transitions.RestoreNativeTilemapScreenState();
         _counter = _record.CollapseInitialWait;
         _stage = WingDungeonCollapseStage.InitialWait;
     }
 
     private void BeginDust()
     {
-        _dustCounter = _record.DustFrames;
-        _dustSpawnCounter = 1;
-    }
-
-    private void UpdateDust()
-    {
-        if (_dustCounter == 0)
-            return;
-        _dustCounter--;
-        if (_dustCounter == 0)
-            return;
-        _dustSpawnCounter--;
-        if (_dustSpawnCounter != 0)
-            return;
-
-        // INTERAC_97 consumes and discards one RNG value before resetting
-        // counter2 to three, then consumes X and Y offsets in that order.
-        _ = _context.Entities.NextRandomValue() & 0x03;
-        _dustSpawnCounter = _record.DustInterval;
-        int xOffset = (_context.Entities.NextRandomValue() & 0x1f) - 0x10;
-        int yOffset = (_context.Entities.NextRandomValue() & 0x07) - 0x04;
-        Vector2 position = new(
-            _record.DustX + xOffset,
-            _record.DustY + yOffset);
-        StationaryDebrisEffect puff = _context.Entities.Spawn<StationaryDebrisEffect>(
-            new PuzzlePuffSpawn(position, SoundId.SndPoof));
-        // the source emitter precedes its new puff slot in updateAllObjects.
-        puff.UpdateFrame();
-    }
-
-    private void UpdateExclamation()
-    {
-        if (_exclamation is null)
-            return;
-        _exclamation.SetActive(_counter > 1);
-        if (_counter <= 1)
-            _exclamation = null;
+        _dust = _context.Entities.TryAllocateInteraction(() => new DustPuffEmitterRoomEntity(
+            _context.Entities, new Vector2(_record.DustX, _record.DustY), _record.DustFrames, _record.DustInterval));
     }
 
     private void ApplyPhase(int phase)
@@ -327,6 +311,9 @@ internal sealed class WingDungeonCollapseEvent : IRoomEntryEvent,
 
     private void Finish()
     {
+        _context.Entities.RuntimeState.SetWramByte(NativeCutsceneRequest.IndexAddress, 1);
+        _context.Entities.RuntimeState.SetField("wScrollMode", 1);
+        _inputControl.Cancel();
         _context.Player.EndCutsceneControl(this);
         _context.Sound.PlayRoomMusic(_record.Group, _record.Room);
         _stage = WingDungeonCollapseStage.Completed;

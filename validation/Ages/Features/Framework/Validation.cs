@@ -2453,6 +2453,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSaveAndQuitToTitle);
         RunIsolatedValidation(ValidateRoom083Interactions);
         RunIsolatedValidation(ValidateRoom083PlacementLifetimeRom, requiresRom: true);
+        RunIsolatedValidation(ValidateRoom083PickupDispatchRom, requiresRom: true);
         RunIsolatedValidation(ValidateLinkedSecretOfferRom, requiresRom: true);
         RunIsolatedValidation(ValidateFountainFairies);
         RunIsolatedValidation(ValidateDebugSavestates);

@@ -183,8 +183,6 @@ public partial class GameRoot
                 secondaryHeld: false,
                 itemButtonJustPressed: false));
         _bracelet.TileLifted += _roomEvents.NotifyBraceletTileLifted;
-        _bracelet.TileLiftCompleted +=
-            _roomEvents.NotifyBraceletTileLiftCompleted;
         _roomEvents.Get<VasuShopEvent>().BindRingMenu(session.Menus.Rings);
         _secretEntry = new SecretEntryController(
             _scene.InterfaceLayer, _menuLifecycle, _saveData, _inventory, _sound.PlaySound);

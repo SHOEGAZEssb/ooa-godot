@@ -576,9 +576,10 @@ public partial class Player : Node2D
 	internal bool NativeObjectVulnerable => PatchCollisionsEnabled && NativeVulnerabilityGate;
 	// The native script gate does not test the Bracelet presentation lock:
 	// collisionType remains $80 during the ordinary metatile lift.
-	internal bool NativeScriptLinkVulnerable => NativeCollisionGate && NativeVulnerabilityGate &&
+	internal bool NativeScriptLinkCollisionsEnabled => NativeCollisionGate &&
 		_inventory.RuntimeState.ReadField("wDisableLinkCollisionsAndMenu") == 0 &&
 		_inventory.RuntimeState.ReadField("wLinkDeathTrigger") == 0;
+	internal bool NativeScriptLinkVulnerable => NativeScriptLinkCollisionsEnabled && NativeVulnerabilityGate;
 	internal bool BombFairyVulnerable => NativeObjectVulnerable &&
 		(!_topDownAirborne || TopDownAirZ == 0);
 	internal void ClearInteractionKnockback(bool clearInvincibility = false)
