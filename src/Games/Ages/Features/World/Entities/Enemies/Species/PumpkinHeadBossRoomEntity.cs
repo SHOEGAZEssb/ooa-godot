@@ -3,7 +3,7 @@ namespace Oracles;
 
 internal sealed class PumpkinHeadBossRoomEntity : INativeEnemyRoomEntity, IFixedRoomEntity,
     ILinkContactEntity, ISwordHittableRoomEntity, ISeedHittableRoomEntity,
-    IRoomEntityLifetime, IRoomEnemyCounterEntity, IRoomEnemyOutcomeSource,
+    IRoomEntityLifetime,
     IObjectCollisionHeightRoomEntity, IUpdatesDuringDialogueRoomEntity,
     IUpdatesDuringRoomEntityFreeze, IScreenTransitionPreloadRoomEntity,
     INativeObjectGraphicsInitialization, ITasEnemySlotIdentity, IPostObjectMeleeCollisionRoomEntity,
@@ -12,7 +12,6 @@ internal sealed class PumpkinHeadBossRoomEntity : INativeEnemyRoomEntity, IFixed
     private readonly PumpkinHeadBoss _boss;
     private readonly int _damage;
     private readonly EnemyCombatSourceDescriptor _source;
-    private bool _outcomeTaken;
     private int _swordCollision = ItemCollisionType.L1Sword;
     public bool MeleeReportsContact { get; private set; }
     public void SetLinkSwordState(SwordActionState state, int level, int? itemCollisionType = null) =>
@@ -27,8 +26,8 @@ internal sealed class PumpkinHeadBossRoomEntity : INativeEnemyRoomEntity, IFixed
     }
 
     public Node2D Node => _boss;
-    public bool Finished => _boss.IsDead;
-    public bool CountsAsEnemy => !_boss.IsDead;
+    public Node2D? PresentationNode => _boss.BodyRetired ? null : _boss;
+    public bool Finished => _boss.BodyRetired || _boss.IsDead;
     public bool UpdatesDuringDialogue => _boss.InitializationPending;
     public bool UpdatesDuringRoomEntityFreeze => _boss.InitializationPending;
     EnemyCombatSourceDescriptor? ITasEnemySlotIdentity.Source => _source;
@@ -94,19 +93,6 @@ internal sealed class PumpkinHeadBossRoomEntity : INativeEnemyRoomEntity, IFixed
                 ? SeedHitResult.Activate
             : SeedHitResult.None;
 
-    public bool TryTakeEnemyOutcome(out RoomEnemyOutcome outcome)
-    {
-        if (!Finished || _outcomeTaken)
-        {
-            outcome = default;
-            return false;
-        }
-
-        _outcomeTaken = true;
-        outcome = RoomEnemyOutcome.BossTeardown(killableEnemyIndex: 0);
-        return true;
-    }
-
     public void SetTransitionDrawOffset(Vector2 offset) =>
         _boss.SetTransitionDrawOffset(offset);
 }
@@ -120,7 +106,8 @@ internal sealed class PumpkinHeadFollowerRoomEntity(PumpkinHeadBoss boss, EnemyC
       INativeObjectGraphicsInitialization, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
       ITasEnemySlotIdentity, INativeBraceletRoomEntity, ISwordHittableRoomEntity,
       IPostObjectMeleeCollisionRoomEntity, ILinkSwordStateAwareRoomEntity, IObjectCollisionHeightRoomEntity, IBraceletChildRoomEntity,
-      IReservedBraceletCollisionRoomEntity, IThrownObjectCollisionRoomEntity
+      IReservedBraceletCollisionRoomEntity, IThrownObjectCollisionRoomEntity,
+      IRoomEnemyCounterEntity, IRoomEnemyOutcomeSource
 {
     private Action<INativeBraceletRoomEntity>? _publish;
     private Player? _holder;
@@ -133,22 +120,39 @@ internal sealed class PumpkinHeadFollowerRoomEntity(PumpkinHeadBoss boss, EnemyC
     public void SetLinkSwordState(SwordActionState state, int level, int? itemCollisionType = null) =>
         _swordCollision = itemCollisionType ?? SwordCollision.Type(state, level);
     public int CollisionZ => source.SubId == 2 ? boss.CollisionZ : boss.HeadZ;
-    public Node2D? PresentationNode => null;
-    public bool Finished => boss.IsDead;
+    private bool _presentationTransferred, _outcomeTaken;
+    public Node2D? PresentationNode => source.SubId == 2 && boss.BodyRetired ? boss : null;
+    public bool Finished => boss.IsDead || source.SubId == 3 && boss.HeadRetired;
+    public bool CountsAsEnemy => source.SubId == 2 && !boss.IsDead;
+    public bool TryTakeEnemyOutcome(out RoomEnemyOutcome outcome)
+    {
+        outcome = default;
+        if (source.SubId != 2 || !boss.IsDead || _outcomeTaken) return false;
+        _outcomeTaken = true;
+        outcome = RoomEnemyOutcome.BossTeardown(killableEnemyIndex: 0);
+        return true;
+    }
     public bool UpdatesDuringDialogue => boss.IntroState(source.SubId) == 0;
     public bool UpdatesDuringRoomEntityFreeze => UpdatesDuringDialogue;
     public bool GraphicsOnlyOnRoomArrival => false;
     public byte? PendingGraphicsHeader => UpdatesDuringDialogue
         ? EnemyDefinitionDatabase.For(source.AssetRoot).GraphicsHeader(source.Id) : null;
     EnemyCombatSourceDescriptor? ITasEnemySlotIdentity.Source => source;
-    public void SetTransitionDrawOffset(Vector2 offset) { }
+    public void SetTransitionDrawOffset(Vector2 offset) { if (PresentationNode != null) boss.SetTransitionDrawOffset(offset); }
     public ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)
     {
         if (UpdatesDuringDialogue) boss.UpdateFollowerIntro(source.SubId);
         return ScreenTransitionPresentation.Hidden;
     }
-    public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns) =>
-        boss.UpdateFollower(source.SubId, frame, () => _publish?.Invoke(this));
+    public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
+    {
+        if (PresentationNode != null && !_presentationTransferred)
+        {
+            world.RebindTransferredPresentation(this);
+            _presentationTransferred = true;
+        }
+        boss.UpdateFollower(source.SubId, frame, () => _publish?.Invoke(this), spawns);
+    }
     public bool ApplySwordHit(Rect2 bounds, Vector2 origin, int damage, EnemyKnockbackStrength strength, ICollection<RoomEntitySpawn> spawns)
     {
         MeleeReportsContact = false;

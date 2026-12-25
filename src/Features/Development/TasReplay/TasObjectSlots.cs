@@ -551,6 +551,15 @@ internal sealed record TasObjectSlots(
                         slot.fields["state"] = encounter.NativeExposedState(subId);
                         slot.fields["z_fixed"] = encounter.NativeExposedZFixed(subId);
                     }
+                    else if (subId == 2 && encounter.GhostDeathStarted)
+                    {
+                        SetPosition(slot, encounter.GhostPosition);
+                        slot.fields["state"] = encounter.NativeExposedState(subId);
+                        slot.fields["counter1"] = encounter.GhostDeathCounter;
+                        slot.fields["z_fixed"] = encounter.NativeExposedZFixed(subId);
+                        slot.fields["visible"] = encounter.GhostVisible;
+                        slot.fields["hit_pending"] = encounter.GhostHitPending;
+                    }
                     else if (encounter.State is BossState.Active or BossState.PreparingStomp)
                     {
                         SetPosition(slot, encounter.NativeChildPosition(subId));

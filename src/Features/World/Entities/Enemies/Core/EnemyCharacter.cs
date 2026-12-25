@@ -690,24 +690,16 @@ public abstract partial class EnemyCharacter : TransitionOffsetNode2D
     private protected int AdvanceBossDeath(RoomEntityManager world, int id, ref bool started, int counter,
         ICollection<RoomEntitySpawn> spawns, int zHigh = 0)
     {
-        if (!started)
-        {
-            started = true;
-            counter = 120;
-            world.DisableLinkCollisionsAndMenu();
-            world.OnSoundRequested(SoundId.SndBossDead);
-        }
-        if (--counter != 0)
-        {
-            Visible = !Visible;
-            return counter;
-        }
-        if (!TrySpawnNativePart(new BossDeathExplosionSpawn(Position.Floor(), id, zHigh, NativeSubid: id), spawns)) return 1;
-        int music = world.NativeRoomMusicSource();
-        world.SetNativeActiveMusic(music);
-        world.OnSoundRequested(music);
-        Finish();
-        return 1;
+        return NativeBossDeathSequence.Advance(ref started, counter, world.DisableLinkCollisionsAndMenu,
+            () => world.OnSoundRequested(SoundId.SndBossDead), () => Visible = !Visible,
+            () => TrySpawnNativePart(new BossDeathExplosionSpawn(Position.Floor(), id, zHigh, NativeSubid: id), spawns),
+            () =>
+            {
+                int music = world.NativeRoomMusicSource();
+                world.SetNativeActiveMusic(music);
+                world.OnSoundRequested(music);
+                Finish();
+            });
     }
 
     internal bool HasCompletedKnockbackDeath => _completedKnockbackDeath;

@@ -1535,24 +1535,42 @@ public sealed partial class ValidationRoot
                     "thrown-head hit.");
             }
         }
-        FailIf(
-            pumpkin.State != BossState.Dying,
-            "Pumpkin Head did not begin its death sequence when the " +
-            "persistent ghost health reached zero.");
+        FailIf(pumpkin.GhostHealth != 0 || !pumpkin.GhostHitPending || pumpkin.State != BossState.HeadExposed,
+            "The lethal ghost collision must publish JUST_HIT before death dispatch.");
+        StepPumpkinEntities();
+        FailIf(pumpkin.GhostHitPending || pumpkin.State != BossState.HeadExposed,
+            "The ghost must execute its JUST_HIT visit before NO_HEALTH.");
+        StepPumpkinEntities();
+        FailIf(pumpkin.State != BossState.Dying || pumpkin.GhostDeathCounter != 119 ||
+            pumpkin.BodyRetired || pumpkin.HeadRetired || !pumpkin.ShadowOwnerExists,
+            "First NO_HEALTH must start the native 120-visit death wait with related slots intact.");
         FailIf(
             !_entities.LinkCollisionsAndMenuDisabled ||
             !_entities.PlayerMenusDisabled,
-            "Pumpkin Head's common boss-death path did not disable Link " +
-            "collisions and menus.");
+            "Pumpkin Head's common boss-death path did not disable Link collisions and menus.");
         int pumpkinDeathEvents = 0;
         void RecordPumpkinDeath() => pumpkinDeathEvents++;
         _entities.EnemyDefeated += RecordPumpkinDeath;
-        StepPumpkinEntities(120);
+        StepPumpkinEntities();
+        FailIf(!pumpkin.HeadRetired || pumpkin.BodyRetired || pumpkin.BodyHealth != 0 ||
+            !pumpkin.ShadowOwnerExists || pumpkin.GhostDeathCounter != 118,
+            "The next ghost visit kills the links; only the later physical head slot retires this update.");
+        StepPumpkinEntities();
+        FailIf(!pumpkin.BodyRetired || pumpkin.ShadowOwnerExists ||
+            _entities.EntityAdapters<PumpkinHeadBossRoomEntity>().Count() != 0 ||
+            _entities.EntityAdapters<PumpkinHeadFollowerRoomEntity>().Count() != 1 ||
+            _entities.Entities<PumpkinHeadBoss>().Single() != pumpkin ||
+            _entities.Entities<BossShadowEffect>().Contains(pumpkinShadow) ||
+            pumpkin.GhostDeathCounter != 117,
+            "The body and its shadow retire on the next visit, with presentation retained by the ghost.");
+        Vector2 expectedGhostExplosionPosition = pumpkin.GhostPosition.Floor();
+        StepPumpkinEntities(117);
         BossDeathExplosionEffect pumpkinExplosion =
             _entities.Entities<BossDeathExplosionEffect>().Single();
         FailIf(
             _entities.Entities<PumpkinHeadBoss>().Count != 0 ||
-            pumpkinExplosion.BossId != 0x78 || pumpkinExplosion.AnimationDuration != 78 ||
+            pumpkinExplosion.BossId != 0x78 ||
+            pumpkinExplosion.Position != expectedGhostExplosionPosition || pumpkinExplosion.AnimationDuration != 78 ||
             pumpkinExplosion.CurrentTextureSize != new Vector2(48, 48) ||
             pumpkinExplosion.CurrentDrawOffset != new Vector2(-24, -24) ||
             _saveData.HasRoomFlag(4, 0x13, OracleSaveData.RoomFlag80) ||

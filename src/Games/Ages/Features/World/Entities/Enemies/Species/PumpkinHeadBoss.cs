@@ -49,7 +49,9 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
     private int _angle = ObjectAngle.Down;
     private int _headAngle = 0xff;
     private int _invincibility;
-    private NativeEnemyHitLatch _bodyHit;
+    private NativeEnemyHitLatch _bodyHit, _ghostHit;
+    private bool _ghostDeathStarted, _relatedDeathRequested, _bodyRetired, _headRetired;
+    private int _ghostDeathCounter;
     private int _ghostExposedState, _headExposedState, _ghostLandingCounter;
     private int _headGrabSubstate, _headGrabFacing, _headGrabDirection;
     private int _ghostInvincibility;
@@ -109,8 +111,13 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
     internal Vector2 GhostPosition => _ghostPosition;
     internal int HeadZ => _headZ;
     internal int BodyZ => _bodyZFixed >> 8;
-    internal bool ShadowOwnerExists =>
-        _state is not (BossState.Dying or BossState.Dead);
+    internal bool BodyRetired => _bodyRetired;
+    internal bool HeadRetired => _headRetired;
+    internal bool ShadowOwnerExists => !_bodyRetired;
+    internal bool GhostDeathStarted => _ghostDeathStarted;
+    internal bool GhostHitPending => _ghostHit.Pending;
+    internal int GhostDeathCounter => _ghostDeathCounter;
+    internal bool GhostVisible => _ghostVisible;
     internal int BodyHealth => _bodyHealth;
     internal int GhostHealth => _ghostHealth;
     internal int Angle => _angle;
@@ -200,8 +207,12 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
         int frameCounter,
         Vector2 linkTarget)
     {
-        if (IsDead)
+        if (IsDead) return;
+        if (_relatedDeathRequested)
+        {
+            _bodyRetired = true;
             return;
+        }
         _frameCounter = frameCounter & 0xff;
         if (_invincibility > 0)
             _invincibility--;
@@ -340,7 +351,8 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
                 }
                 break;
             case BossState.HeadExposed:
-                if (_exposedPhase is not (ExposedPhase.LaunchInit or ExposedPhase.Airborne) && UpdateExposedGhost(linkTarget))
+                if ((_ghostHealth != 0 || _ghostHit.Pending) &&
+                    _exposedPhase is not (ExposedPhase.LaunchInit or ExposedPhase.Airborne) && UpdateExposedGhost(linkTarget))
                     _ghost.Advance();
                 if (!_headHeld && !_headThrown && _exposedPhase is not (ExposedPhase.LaunchInit or ExposedPhase.Airborne or ExposedPhase.Grabbable))
                     _head.Advance();
@@ -349,15 +361,7 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
                 UpdateRegeneration(spawns);
                 break;
             case BossState.Dying:
-                Visible = (_counter & 1) != 0;
-                if (--_counter == 0)
-                {
-                    if (!_tryCreatePart(new BossDeathExplosionSpawn(Position, BossId: AgesEnemyId.PumpkinHead)))
-                    { _counter = 1; break; }
-                    Visible = false;
-                    _state = BossState.Dead;
-                    _restoreRoomMusic();
-                }
+                // The physical ghost slot owns enemyBoss_dead.
                 break;
         }
         QueueRedraw();
@@ -473,7 +477,7 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
         BossState.WaitingForDoors or BossState.Falling => IntroState(1),
         BossState.Active => 0x0b, BossState.Firing => 0x0c,
         BossState.PreparingStomp => 0x0d, BossState.Stomping => 0x0e,
-        BossState.StompLanded => 0x0f, BossState.HeadExposed => 0x10,
+        BossState.StompLanded => 0x0f, BossState.HeadExposed or BossState.Dying => 0x10,
         _ => -1
     };
     internal Rect2 HeadCollisionBounds
@@ -485,9 +489,30 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
         }
     }
 
-    internal void UpdateFollower(int subId, RoomEntityFrame frame, Action publishGrabbable)
+    internal void UpdateFollower(int subId, RoomEntityFrame frame, Action publishGrabbable, ICollection<RoomEntitySpawn> spawns)
     {
         if (IntroActive) { UpdateFollowerIntro(subId); return; }
+        if (subId == 2)
+        {
+            // JUST_HIT has one normal handler visit before NO_HEALTH.
+            bool ghostHit = _ghostHit.Consume();
+            if (_ghostHealth == 0 && !ghostHit && _state is BossState.HeadExposed or BossState.Dying)
+            {
+                AdvanceGhostDeath(frame.Counter);
+                return;
+            }
+        }
+        if (subId == 3 && _relatedDeathRequested)
+        {
+            if (!_headRetired)
+            {
+                _headRetired = true;
+                _headHeld = _headThrown = false;
+                spawns.Add(new PuzzlePuffSpawn(_headPosition.Floor(), SoundId.SndPoof, ZHigh: _headZ));
+                QueueRedraw();
+            }
+            return;
+        }
         if (_state != BossState.HeadExposed) return;
         if (subId == 2)
         {
@@ -699,8 +724,7 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
         if (_state is BossState.HeadExposed or BossState.Regenerating or
             BossState.Dying)
         {
-            if (part == 1 && (_state == BossState.Dying ||
-                _state == BossState.HeadExposed && _ghostVisible))
+            if (part == 1 && (_state is BossState.Dying or BossState.HeadExposed) && _ghostVisible)
             {
                 canvas.DrawTexture(
                     _ghostInvincibility > 0 && (_frameCounter & 4) == 0
@@ -721,6 +745,8 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
                 if (part == 2) canvas.DrawTexture(_head.CurrentTexture,
                     _headPosition - Position + new Vector2(-16, -16 + _headZ) + offset);
             }
+            else if (part == 2 && !_headRetired) canvas.DrawTexture(_head.CurrentTexture,
+                _headPosition - Position + new Vector2(-16, -16 + _headZ) + offset);
         }
     }
 
@@ -1099,14 +1125,30 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
     private int CardinalAngleToward(Vector2 target) =>
         (OracleObjectMovement.Shared.RelativeAngle(Position, target) + 4) & ObjectAngle.CardinalMask;
 
-    private void BeginDeath()
+    private void AdvanceGhostDeath(int frameCounter)
     {
-        _headHeld = false;
-        _headThrown = false;
-        _counter = 120;
+        _frameCounter = frameCounter & 0xff;
+        if (_bodyRetired && _ghostInvincibility > 0) _ghostInvincibility--;
+        if (_ghostDeathStarted && !_relatedDeathRequested)
+        {
+            // NO_HEALTH's later visit clears both related ENEMY health
+            // bytes; the body's earlier slot cannot retire until next update.
+            _relatedDeathRequested = true;
+            _bodyHealth = 0;
+        }
         _state = BossState.Dying;
-        _disableLinkCollisionsAndMenu();
-        _playSound(SoundId.SndBossDead);
+        _ghostDeathCounter = NativeBossDeathSequence.Advance(ref _ghostDeathStarted, _ghostDeathCounter,
+            _disableLinkCollisionsAndMenu, () => _playSound(SoundId.SndBossDead),
+            () => _ghostVisible = !_ghostVisible,
+            () => _tryCreatePart(new BossDeathExplosionSpawn(_ghostPosition.Floor(), AgesEnemyId.PumpkinHead,
+                _ghostZ, NativeSubid: AgesEnemyId.PumpkinHead)),
+            () =>
+            {
+                Visible = false;
+                _state = BossState.Dead;
+                _restoreRoomMusic();
+            });
+        QueueRedraw();
     }
 
     private bool ApplyGhostHit(Rect2 hitbox, int damage)
@@ -1120,8 +1162,7 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
         _ghostHealth = Math.Max(0, _ghostHealth - Math.Max(1, damage));
         _ghostInvincibility = 0x20;
         _playSound(SoundId.SndBossDamage);
-        if (_ghostHealth == 0)
-            BeginDeath();
+        _ghostHit.Publish();
         return true;
     }
 

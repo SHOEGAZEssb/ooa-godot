@@ -2925,6 +2925,16 @@ public sealed partial class RoomEntityManager : IDisposable
 		}
 	}
 
+	// A multipart native object's presentation can outlive its first slot.
+	// Rebind the existing node, without freeing/reparenting it.
+	internal void RebindTransferredPresentation(IRoomEntity entity)
+	{
+		if (!_activeEntities.Contains(entity) || entity.PresentationNode?.GetParent() != _worldRoot)
+			throw new InvalidOperationException("Transferred presentation must have an active native owner.");
+		BindNativePresentation(entity);
+		ApplyNativeDrawOrder(entity);
+	}
+
 	private void BindNativePresentation(IRoomEntity entity)
 	{
 		if (entity.PresentationNode is TransitionOffsetNode2D drawable)
