@@ -217,6 +217,8 @@ internal sealed class AgesRoomEntityResources(RoomSession? rooms)
     internal TokayEntranceEyeDatabase TokayEntranceEyes => _tokayEntranceEyesData ??= new();
     private BlackTowerWorkerDatabase? _blackTowerData;
     internal BlackTowerWorkerDatabase BlackTower => _blackTowerData ??= new();
+    private BlackTowerDoorwayEventDatabase? _blackTowerDoorway;
+    internal BlackTowerDoorwayEventDatabase BlackTowerDoorway => _blackTowerDoorway ??= new();
     private BlackTowerFlameDatabase? _blackTowerFlames;
     internal BlackTowerFlameDatabase BlackTowerFlames => _blackTowerFlames ??= new(AgesGameContent.AssetRoot);
     private ShootingGalleryEventDatabase? _shootingGalleryData;

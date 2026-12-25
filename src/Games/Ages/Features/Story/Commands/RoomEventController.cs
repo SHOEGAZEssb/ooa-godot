@@ -162,7 +162,6 @@ public sealed class RoomEventController
             () => new RoomOfRitesZeldaEvent(_context),
             () => new RoomOfRitesBattleEvent(_context),
             () => new FinalDungeonEntryEvent(_context, () => Get<PostD7Event>().Flash(1)),
-            () => new BlackTowerDoorwayEvent(_context),
             () => new BlackTowerSeedEvent(_context, () => Get<BlackTowerEndingEvent>().BeginFlameOfSorrow()),
             () => new BlackTowerConfrontationEvent(_context),
             () => new BlackTowerPossessionEvent(_context),

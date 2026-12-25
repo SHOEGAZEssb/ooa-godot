@@ -758,6 +758,30 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
             placements.Bind(null, 0x80, 4, () => [new TokaySeedlingDecorationRoomEntity(Resources.TokaySeedlingPlot.Record)]);
         }
 
+        var doorway = Resources.BlackTowerDoorway.Data;
+        if (_saveData is not null && group == doorway.Group && room.Id == doorway.Room)
+        {
+            placements.Bind(null, doorway.InteractionId, doorway.SubId, () => [new ContactWarpRoomEntity(
+                owner, doorway.InteractionId, doorway.SubId, new(doorway.X, doorway.Y),
+                new(doorway.ObjectRadiusX, doorway.ObjectRadiusY),
+                () =>
+                {
+                    foreach (int packed in new[] { doorway.ClearPositionA, doorway.ClearPositionB })
+                        room.SetPositionTileAndCollision(
+                            new((packed & 15) * 16 + 8, (packed >> 4) * 16 + 8), 0, null,
+                            _animationTick(), preserveRenderedTile: true);
+                },
+                () =>
+                {
+                    bool swapped = _saveData.HasRoomFlag(group, room.Id, (byte)doorway.RoomFlagMask);
+                    return new Warp(group, room.Id, -1, 0, 0,
+                        swapped ? doorway.SetDestinationGroup : doorway.ClearDestinationGroup,
+                        swapped ? doorway.SetDestinationRoom : doorway.ClearDestinationRoom,
+                        doorway.DestinationPosition, (doorway.WarpTransition >> 4) & 7,
+                        doorway.WarpTransition & 15, NativeSource: doorway.Source);
+                }, doorway.Sound)]);
+        }
+
         if (_saveData is not null && Resources.GashaSpots.TryGetSpot(group, room.Id, out SpotRecord spot))
             placements.Bind(null, InteractionId.GashaSpot, spot.SubId, () => [GashaSpotInteraction.Create(Resources.GashaSpots, spot, room, _saveData, owner)]);
 

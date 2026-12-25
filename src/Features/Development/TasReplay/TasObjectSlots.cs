@@ -376,6 +376,12 @@ internal sealed record TasObjectSlots(
                     slot.fields["anim_parameter"] = mark.Initialized ? markNpc.CurrentAnimationParameter : 0;
                     SetPosition(slot, markNpc.Position);
                 }
+                else if (actor is ContactWarpRoomEntity)
+                {
+                    // The contact warp owns an actual initialized interaction
+                    // record and never publishes animation or visible bits.
+                    MirrorFields(slot);
+                }
                 else if (actor is GashaSpotRoomEntity && actor.PresentationNode is GashaSpotInteraction gasha)
                 {
                     // Real interaction record, not inferred from the soil tile.

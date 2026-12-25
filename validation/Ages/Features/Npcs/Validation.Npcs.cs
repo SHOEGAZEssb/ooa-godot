@@ -2446,8 +2446,7 @@ public sealed partial class ValidationRoot
     {
         const int group = 1;
         const int roomId = 0x76;
-        BlackTowerDoorwayEvent doorway = _roomEvents.Get<BlackTowerDoorwayEvent>();
-        BlackTowerDoorwayEventDatabaseRecord record = doorway.Database.Data;
+        BlackTowerDoorwayEventDatabaseRecord record = new BlackTowerDoorwayEventDatabase().Data;
         FailIf(
             record is not
             { InteractionId: AgesInteractionId.Miscellaneous2, SubId: 0x10, Y: 0x42, X: 0x50,
@@ -2474,10 +2473,12 @@ public sealed partial class ValidationRoot
             _saveData.SetRoomFlag(
                 group, roomId, OracleSaveData.RoomFlagLayoutSwap, flagSet);
             LoadValidationRoom(group, roomId);
+            var doorway = _entities.EntityAdapters<ContactWarpRoomEntity>().Single();
+            int doorwaySlot = _entities.InteractionSlots.RequireIndex(doorway);
             FailIf(
                 _currentRoom.GetOriginalMetatile(firstDoorTile) != firstTile ||
                 _currentRoom.GetOriginalMetatile(secondDoorTile) != secondTile ||
-                doorway.Stage != BlackTowerDoorwayEventStage.Initialize,
+                doorway.State != 0,
                 $"Room 1:76 flag ${record.RoomFlagMask:x2}={flagSet} did not load its expected entrance layout or $dc:$10 initializer.");
             var doorwayPixelsBefore = new Color[0x20 * 0x10];
             for (int pixelY = 0x40; pixelY < 0x50; pixelY++)
@@ -2490,11 +2491,32 @@ public sealed partial class ValidationRoot
 
             _player.WarpTo(new Vector2(record.X, record.Y));
             _sound.ClearPlayRequestAudit();
-            StepRoomEventFrames(1);
+            var native = new BraceletRom(_currentRoom, _player.Position, ObjectDirection.Up, _inventory.ActiveRing);
+            native.LoadSave(_saveData);
+            native.SetNativeByte(_runtimeState.FieldAddress("wActiveGroup"), group);
+            native.SetNativeByte(_runtimeState.FieldAddress("wActiveRoom"), roomId);
+            native.ParseObjectAddress(NativeObjectStreamDatabase.For(AgesGameContent.AssetRoot).Root(group, roomId));
+            int nativeAt = 0xd040 + (doorwaySlot << 8);
+            FailIf(native[nativeAt + 1] != record.InteractionId || native[nativeAt + 2] != record.SubId,
+                "The doorway must be allocated at its actual source stream slot.");
+            void Visit(bool text = false)
+            {
+                native.Word(0xd00c, (int)(_player.PrecisePosition.X * 256));
+                native.Word(0xd00a, (int)(_player.PrecisePosition.Y * 256));
+                native[0xcba0] = text ? (byte)1 : (byte)0;
+                native.AdvanceInteractions(_entities.FrameCounter);
+                StepGameplayUpdates(1, Vector2.Zero);
+                FailIf((native[nativeAt] == 0) != doorway.Finished ||
+                    !doorway.Finished && (native[nativeAt + 4] != doorway.State ||
+                        !ReferenceEquals(_entities.InteractionSlots.At(doorwaySlot), doorway)),
+                    "Black Tower doorway physical slot and contact state must match the original interaction visit.");
+            }
+            Visit();
             FailIf(
                 _currentRoom.GetMetatile(firstDoorTile) != 0x00 ||
                 _currentRoom.GetMetatile(secondDoorTile) != 0x00 ||
-                doorway.Stage != BlackTowerDoorwayEventStage.WaitForExit ||
+                native[0xcf44] != 0 || native[0xcf45] != 0 ||
+                doorway.State != 1 || !ReferenceEquals(_entities.InteractionSlots.At(doorwaySlot), doorway) ||
                 _transitions.IsTransitioning,
                 "Room 1:76 state 0 did not clear $44/$45 and retain an initially overlapping Link in state 1.");
             for (int pixelY = 0x40; pixelY < 0x50; pixelY++)
@@ -2509,9 +2531,9 @@ public sealed partial class ValidationRoot
                     $"Room 1:76 logical doorway clear redrew pixel ({pixelX:x2},{pixelY:x2}).");
             }
 
-            StepRoomEventFrames(1);
+            Visit();
             FailIf(
-                doorway.Stage != BlackTowerDoorwayEventStage.WaitForExit ||
+                doorway.State != 1 ||
                 _transitions.IsTransitioning,
                 "Room 1:76 state 1 warped before Link left the entrance rectangle.");
 
@@ -2520,9 +2542,9 @@ public sealed partial class ValidationRoot
             _player.WarpTo(new Vector2(
                 record.X + record.ObjectRadiusX + record.LinkRadiusX,
                 record.Y));
-            StepRoomEventFrames(1);
+            Visit();
             FailIf(
-                doorway.Stage != BlackTowerDoorwayEventStage.Armed ||
+                doorway.State != 2 ||
                 _transitions.IsTransitioning,
                 "Room 1:76 did not use the original strict combined collision-radius boundary.");
 
@@ -2530,16 +2552,18 @@ public sealed partial class ValidationRoot
                 record.X + record.ObjectRadiusX + record.LinkRadiusX - 1,
                 record.Y));
             _dialogue.ShowMessage("Doorway vulnerability gate", record.Y);
-            StepRoomEventFrames(1);
+            Visit(text: true);
             FailIf(
-                doorway.Stage != BlackTowerDoorwayEventStage.Armed ||
+                doorway.State != 2 ||
                 _transitions.IsTransitioning,
                 "Room 1:76 ignored checkLinkVulnerable's active-text gate.");
             _dialogue.Close();
-            StepRoomEventFrames(1);
+            Visit();
             FailIf(
                 _activeGroup != 4 || _currentRoom.Id != destination ||
-                !_transitions.IsTransitioning || doorway.HasState ||
+                native.ReadNativeByte(_runtimeState.FieldAddress("wWarpDestRoom")) != destination ||
+                native.ReadNativeByte(_runtimeState.FieldAddress("wWarpTransition2")) != 1 ||
+                !_transitions.IsTransitioning || !doorway.Finished ||
                 _player.Position != new Vector2(0x78, _currentRoom.Height) ||
                 _player.FacingVector != Vector2I.Up ||
                 _sound.PlayRequestsFor(SoundId.SndEnterCave) != 1,
