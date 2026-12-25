@@ -55,7 +55,6 @@ internal sealed class NayruIntroEvent :
     private int _nayruAudienceMask;
     private int _nayruSingingElapsed;
     private int _nayruSingingScrollCounter;
-    private int _nayruNoteAnimationFrame = -1;
     private ChestTreasureEffect? _nayruSwordEffect;
     private int _nayruNoteSpawnCount;
     private int _nayruLightningSpawnCount;
@@ -217,7 +216,6 @@ internal sealed class NayruIntroEvent :
         _nayruRoom = room;
         _nayruAudienceMask = 0;
         _entities.RuntimeState.SetWramByte(0xcfde, 0);
-        _nayruNoteAnimationFrame = -1;
         _nayruNoteSpawnCount = 0;
         _nayruLightningSpawnCount = 0;
         _nayruGhostRevealFlickerRemaining = 0;
@@ -277,6 +275,8 @@ internal sealed class NayruIntroEvent :
 
     private void UpdateCrowdActor(string name, NpcCharacter actor)
     {
+        if (name == "Nayru" && actor.Active)
+            UpdateNayruSingingNotes(actor);
         if (_nayruStage == NayruStage.Crowd && actor.Active &&
             _audienceScripts.TryGetValue(name, out var script))
             script.Runner.AdvanceFrame();
@@ -449,7 +449,6 @@ internal sealed class NayruIntroEvent :
             UpdateBirdConversation();
         UpdateNayruAmbientActors();
         UpdateNayruEffects();
-        UpdateNayruSingingNotes();
         UpdateNayruRalphSword();
         // treasure.s grabMode1 retains the pickup at Link's hand. The shared
         // visual's chest-only SPEED_40 rise does not run for this gift.
@@ -880,22 +879,14 @@ internal sealed class NayruIntroEvent :
         return true;
     }
 
-    private void UpdateNayruSingingNotes()
+    private void UpdateNayruSingingNotes(NpcCharacter nayru)
     {
-        if (_nayruStage is < NayruStage.Crowd or > NayruStage.TriggerPostText ||
-            !_nayruActors.TryGetActive("Nayru", out NpcCharacter nayru))
-        {
+        if (_nayruStage is < NayruStage.Crowd or > NayruStage.TriggerPostText)
             return;
-        }
 
-        // @createMusicNotes consumes animParameter once when the animation
-        // loads a frame. A textbox or other pause must not detach note timing
-        // from Nayru's actual animation.
-        int frame = nayru.CurrentAnimationFrame;
-        if (frame == _nayruNoteAnimationFrame)
-            return;
-        _nayruNoteAnimationFrame = frame;
-        int parameter = nayru.CurrentAnimationParameter;
+        // nayru.s @createMusicNotes clears animParameter before attempting
+        // the allocation. Reuse the same native animation latch as ordinary NPCs.
+        int parameter = nayru.ConsumeAnimationParameter();
         if (parameter != 0)
         {
             float xOffset = parameter == 1 ? -6.0f : 8.0f;
