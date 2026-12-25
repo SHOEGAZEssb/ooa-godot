@@ -29,7 +29,7 @@ internal sealed class NayruIntroEvent :
     private readonly List<FleeingAudience> _nayruFleeingAudience = new();
     private readonly Dictionary<string, (CutsceneCommandRunner Runner, ScriptActorBinding<NpcCharacter> Binding)> _audienceScripts = new(StringComparer.Ordinal);
     private int _monkeyTalkDirection;
-    private static readonly string[] AudienceContactOrder = ["Bear", "Monkey", "Rabbit", "Boy", "Bird"];
+    private static readonly string[] AudienceContactOrder = ["Bear", "Monkey", "Rabbit", "Boy"];
     private readonly List<TimedNayruEffect> _nayruEffects = new();
     private readonly List<(FloatingMusicNoteRoomEntity Note, Vector2 Origin, bool Left)> _singingNotes = new();
     private readonly List<NayruVignetteMonkeyState> _nayruVignetteMonkeys = new();
@@ -251,7 +251,7 @@ internal sealed class NayruIntroEvent :
         foreach (var actor in _entities.CreateNativeObjectStream(room.Group, room,
             program.Entry("nayruAndAnimalsInIntro"), EnemyPlacementContext.FromRuntime(_entities.RuntimeState),
             () => _rooms.SaveData.GetRoomFlags(room.Group, room.Id), typedPlacement: instruction =>
-                new NativePlacementBinding(0, (_, _) => [_nayruActors.CreateIntroPlacement(instruction, InitializeCrowdActor, UpdateCrowdActor, CrowdLogicalPosition)])))
+                new NativePlacementBinding(0, (_, _) => [_nayruActors.CreateIntroPlacement(instruction, InitializeCrowdActor, UpdateCrowdActor, CrowdLogicalPosition, CrowdAlwaysUpdates)])))
             _entities.AddEntity(actor);
         _entities.RuntimeState.SetField("wInteractionIDToLoadExtraGfx", AgesInteractionId.Nayru);
     }
@@ -277,10 +277,20 @@ internal sealed class NayruIntroEvent :
     {
         if (name == "Nayru" && actor.Active)
             UpdateNayruSingingNotes(actor);
+        if (name == "Bird" && actor.Active &&
+            _nayruStage is >= NayruStage.Crowd and <= NayruStage.TriggerPostText)
+        {
+            // bird_runSubid0 continues its own script while other audience
+            // scripts are running. Enabled bit 7 admits its actual slot in text.
+            actor.PushPlayerAwayAndUpdateDrawPriority(_player);
+            if (_birdRunner.Active) UpdateBirdConversation(actor);
+        }
         if (_nayruStage == NayruStage.Crowd && actor.Active &&
             _audienceScripts.TryGetValue(name, out var script))
             script.Runner.AdvanceFrame();
     }
+
+    private bool CrowdAlwaysUpdates(string name) => name == "Bird" && _birdAlwaysUpdates;
 
     private OracleObjectPosition CrowdLogicalPosition(string name, NpcCharacter actor)
     {
@@ -454,8 +464,6 @@ internal sealed class NayruIntroEvent :
                     audience.PushPlayerAwayAndUpdateDrawPriority(_player);
         }
         UpdateNayruFleeingAudience();
-        if (_nayruStage == NayruStage.Crowd && _birdRunner.Active)
-            UpdateBirdConversation();
         UpdateNayruAmbientActors();
         UpdateNayruEffects();
         UpdateNayruRalphSword();
@@ -531,12 +539,6 @@ internal sealed class NayruIntroEvent :
         }
         UpdateNativeGhostAppearance();
 
-        // only the native always-update bit admits the bird under an open textbox.
-        if (_birdAlwaysUpdates && _nayruActors.TryGetActive("Bird", out NpcCharacter bird))
-        {
-            bird.AnimateAsNpcOneUpdate(_player);
-            if (_birdHopping) AdvanceBirdConversationHop(bird);
-        }
         UpdateFollowingImpa();
     }
 
@@ -549,10 +551,8 @@ internal sealed class NayruIntroEvent :
         _birdTalkSpeedZ = -0xc0;
     }
 
-    private void UpdateBirdConversation()
+    private void UpdateBirdConversation(NpcCharacter bird)
     {
-        if (!_nayruActors.TryGetActive("Bird", out NpcCharacter bird))
-            return;
         // bird_runSubid0 moves an already hopping bird before running the script.
         if (_birdHopping) AdvanceBirdConversationHop(bird);
         _birdRunner.AdvanceFrame();

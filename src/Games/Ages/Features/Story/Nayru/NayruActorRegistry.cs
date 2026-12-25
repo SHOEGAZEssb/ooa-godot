@@ -67,7 +67,7 @@ internal sealed class NayruActorRegistry : IReadOnlyDictionary<string, NpcCharac
         return npc;
     }
 
-    internal IRoomEntity CreateIntroPlacement(NativeObjectInstruction instruction, Action<string, NpcCharacter> initialize, Action<string, NpcCharacter> update, Func<string, NpcCharacter, OracleObjectPosition> logicalPosition)
+    internal IRoomEntity CreateIntroPlacement(NativeObjectInstruction instruction, Action<string, NpcCharacter> initialize, Action<string, NpcCharacter> update, Func<string, NpcCharacter, OracleObjectPosition> logicalPosition, Func<string, bool> alwaysUpdates)
     {
         ActorRecord actor = _database.IntroPlacement(instruction);
         string name = actor.Name;
@@ -83,7 +83,8 @@ internal sealed class NayruActorRegistry : IReadOnlyDictionary<string, NpcCharac
         return new DeferredCutsceneNpcRoomEntity(npc, textId != 0, name is "Nayru" or "Ralph", header,
             actor.Animation(actor.InitialAnimation), initialized => initialize(name, initialized),
             updated => update(name, updated), initialVisibleFlags: 0xc2,
-            logicalPosition: actor => logicalPosition(name, actor));
+            logicalPosition: actor => logicalPosition(name, actor),
+            alwaysUpdates: _ => alwaysUpdates(name));
     }
 
     public void Register(string name, NpcCharacter actor)

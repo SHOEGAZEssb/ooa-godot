@@ -3764,8 +3764,7 @@ public sealed partial class ValidationRoot
         Dictionary<string, int> frozenBirdListenerFrames = actors
             .Where(pair => pair.Key != "Bird")
             .ToDictionary(pair => pair.Key, pair => pair.Value.CurrentAnimationFrame);
-        for (int update = 0; update < 8; update++)
-            nayruIntro.UpdateDuringDialogueFrame();
+        StepRoomEventFrames(8);
         FailIf(
             bird.CurrentAnimationFrame != birdTalkAnimationFrame ||
             bird.ScriptDrawOffset == birdInitialHopOffset,
