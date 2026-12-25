@@ -1260,8 +1260,8 @@ public sealed partial class ValidationRoot
         StepRoomEventFrames(15);
         FailIf(
             _player.Position != new Vector2(0x47, 0x76) ||
-            _player.FacingVector != Vector2I.Right,
-            "Link did not approach center X=$48 at one pixel per SPEED_100 update.");
+            _player.FacingVector != Vector2I.Up || _runtimeState.ReadWramByte(0xd030) != 1,
+            "Link must approach center X=$48 at SPEED_100 with native direction $00 and animation mode $01.");
         StepRoomEventFrames(1);
         StepRoomEventFrames(1);
         FailIf(

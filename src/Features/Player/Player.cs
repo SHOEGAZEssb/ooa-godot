@@ -359,6 +359,7 @@ public partial class Player : Node2D
 	private CutsceneSpriteRenderer? _cutsceneSpriteRenderer;
 	private ObjectSpriteFrame? _cutsceneSpriteFrame;
 	private Facing? _cutsceneIdleFacing;
+	private bool _nativeCutsceneAnimationActive;
 	private ObjectSpriteFrame[]? _newGameFallFrames;
 	private int _newGameFallFrame;
 	private int _newGameFallFrameTicks;
@@ -1053,6 +1054,7 @@ public partial class Player : Node2D
 		{
 			_cutsceneSpriteFrame = null;
 			_cutsceneIdleFacing = null;
+			_nativeCutsceneAnimationActive = false;
 		}
 		_carriedObjectPose = false;
 		_onLiftInterrupted = null;
@@ -1332,6 +1334,7 @@ public partial class Player : Node2D
 		if (GaleActive) EndGale();
 		RetireState08Control(cancelRequest:true);
 		_scriptControl = ScriptControl.None;
+		_nativeCutsceneAnimationActive = false;
 		_cutsceneControlOwner = null;
 		_walking = false;
 		// CUTSCENE_05 fades before clearItems/clearAllParentItems. Their
@@ -2198,6 +2201,7 @@ public partial class Player : Node2D
 		if (interruptBracelet)
 			InterruptCarriedItems(discard: true);
 		_scriptControl = ScriptControl.Cutscene;
+		_nativeCutsceneAnimationActive = false;
 		_cutsceneControlOwner = owner;
 		ClearShieldParent();
 		_walking = false;
@@ -2477,7 +2481,7 @@ public partial class Player : Node2D
 		_walking = speed != 0 && (angle & 0x80) == 0;
 		// SPECIALOBJECT_LINK_CUTSCENE calls objectApplySpeed without terrain
 		// collision. The player world owns WRAM publication and word wrapping.
-		AdvanceLinkWalkAnimation();
+		if (!_nativeCutsceneAnimationActive) AdvanceLinkWalkAnimation();
 		_precisePosition = _world.ApplyNativeUnblockedMovement(_precisePosition, speed, angle);
 		Position = OracleObjectMath.ToPixelPosition(_precisePosition);
 		QueueRedraw();
@@ -2491,7 +2495,7 @@ public partial class Player : Node2D
 		if (direction != Vector2I.Zero)
 			Face(direction);
 		_precisePosition += movement;
-		if (_walking)
+		if (_walking && !_nativeCutsceneAnimationActive)
 			AdvanceLinkWalkAnimation();
 		Position = OracleObjectMath.ToPixelPosition(_precisePosition);
 		QueueRedraw();
@@ -3049,6 +3053,7 @@ public partial class Player : Node2D
 		if (owner is not null && !IsCutsceneControlOwner(owner))
 			return;
 		_scriptControl = ScriptControl.None;
+		_nativeCutsceneAnimationActive = false;
 		_cutsceneIdleFacing = null;
 		_forcedState08LowPriority = false;
 		SetAlternateTextboxPalettePriority(false);

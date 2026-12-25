@@ -127,7 +127,7 @@ public sealed partial class ValidationRoot
             // Special-object $08 reads a different animation table even for a
             // mode number already used by ordinary Link.
             native[0xd001] = SpecialObjectId.LinkCutscene;
-            foreach (int mode in new[] { 0x00, 0x07, 0x09, 0x0a, 0x10, 0x14 })
+            foreach (int mode in new[] { 0x00, 0x01, 0x03, 0x07, 0x09, 0x0a, 0x10, 0x14 })
             {
                 animations.SetSpecialObject(memory, SpecialObjectId.LinkCutscene, mode);
                 native.Call(set, bank: 0, accumulator: mode);

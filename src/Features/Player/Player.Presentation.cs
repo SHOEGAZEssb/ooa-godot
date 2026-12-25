@@ -172,6 +172,11 @@ public partial class Player
 			_cutsceneSpriteRenderer.DrawRelativeFrame(
 				this, cutsceneFrame, z: 0);
 		}
+		else if (_nativeCutsceneAnimationActive)
+		{
+			var frame = NativeLinkBodyFrame;
+			DrawTexture(frame.Texture, frame.Offset);
+		}
 		else if (_cutsceneIdleFacing is Facing idleFacing)
 		{
 			DrawTextureRectRegion(Sprites.WalkTexture,

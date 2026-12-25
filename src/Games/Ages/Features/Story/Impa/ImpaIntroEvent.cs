@@ -447,6 +447,7 @@ internal sealed class ImpaIntroEvent :
         {
             case ImpaIntroEventStage.LinkInitialize:
                 _context.Player.Face(Vector2I.Up);
+                _context.Player.SetNativeCutsceneAnimation(0);
                 BeginWait(ImpaIntroEventStage.LinkInitialWait, _record.LinkWaitFrames);
                 // linkCutscene1 state 0 falls through state 1/substate 0.
                 goto case ImpaIntroEventStage.LinkInitialWait;
@@ -455,8 +456,9 @@ internal sealed class ImpaIntroEvent :
                 {
                     _stage = ImpaIntroEventStage.LinkHorizontal;
                     float x = _context.Player.Position.X;
-                    _context.Player.Face(x == _record.TargetX ? Vector2I.Up :
-                        x < _record.TargetX ? Vector2I.Right : Vector2I.Left);
+                    // direction remains the $00 written by state0; the angle selects the animation mode.
+                    _context.Player.SetNativeCutsceneAnimation(x == _record.TargetX ? 0 :
+                        x < _record.TargetX ? 1 : 3);
                 }
                 break;
             case ImpaIntroEventStage.LinkHorizontal:
@@ -468,20 +470,21 @@ internal sealed class ImpaIntroEvent :
                 EnsureObjectSpeed(_record.LinkSpeed, 0x28, "Link's room 0:6a approach");
                 int horizontal = _context.Player.Position.X < _record.TargetX ? 1 : -1;
                 _context.Player.AdvanceCutsceneMovement(
-                    new Vector2(horizontal, 0),
-                    horizontal > 0 ? Vector2I.Right : Vector2I.Left);
+                    new Vector2(horizontal, 0), Vector2I.Zero);
+                _context.Player.AnimateNativeCutsceneAnimation();
                 break;
             case ImpaIntroEventStage.LinkCenterWait:
                 if (CountDown())
                 {
                     _counter = _record.ApproachFrames;
-                    _context.Player.Face(Vector2I.Up);
+                    _context.Player.SetNativeCutsceneAnimation(0);
                     _stage = ImpaIntroEventStage.LinkApproach;
                 }
                 break;
             case ImpaIntroEventStage.LinkApproach:
                 EnsureObjectSpeed(_record.LinkSpeed, 0x28, "Link's room 0:6a approach");
-                _context.Player.AdvanceCutsceneMovement(Vector2.Up, Vector2I.Up);
+                _context.Player.AnimateNativeCutsceneAnimation();
+                _context.Player.AdvanceCutsceneMovement(Vector2.Up, Vector2I.Zero);
                 _counter--;
                 if (_counter == 0)
                 {

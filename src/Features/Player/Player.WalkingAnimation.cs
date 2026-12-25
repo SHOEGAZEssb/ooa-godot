@@ -51,7 +51,7 @@ public partial class Player
         get
         {
             if (!Visible || _deathAnimationActive || _roomWarpFallActive || _newGameSlowFalling ||
-                _cutsceneSpriteFrame is not null || _cutsceneIdleFacing is not null || _harpPoseActive && !IsUsingHarp ||
+                _nativeCutsceneAnimationActive || _cutsceneSpriteFrame is not null || _cutsceneIdleFacing is not null || _harpPoseActive && !IsUsingHarp ||
                 CollapsedActive && _collapseParameter == 0) return false;
             if (_scriptedLinkAnimationMode is { } mode) return mode == 0x10;
             if (_companionRideControlled || _activeTransformation != 0 || _publishedParentPage != 0xd0) return false;
@@ -70,7 +70,7 @@ public partial class Player
         // producers never select a texture or retain their own push lifetime.
         _world.TilePushingDirection = 0xff;
         bool parentGraphics = Visible && !CollapsedActive && !_deathAnimationActive && !_roomWarpFallActive && !_newGameSlowFalling &&
-            _cutsceneSpriteFrame is null && _cutsceneIdleFacing is null && (!_harpPoseActive || IsUsingHarp) &&
+            !_nativeCutsceneAnimationActive && _cutsceneSpriteFrame is null && _cutsceneIdleFacing is null && (!_harpPoseActive || IsUsingHarp) &&
             (!_scriptedLinkAnimationMode.HasValue || _forcedState08Phase >= 2) && !_companionRideControlled && _activeTransformation == 0;
         _publishedParentPage = parentGraphics ? ParentItemAnimationState.SelectPage(_inventory.RuntimeState) : 0xd0;
         _publishedParentId = _inventory.RuntimeState.ReadWramByte((_publishedParentPage << 8) | 1);
