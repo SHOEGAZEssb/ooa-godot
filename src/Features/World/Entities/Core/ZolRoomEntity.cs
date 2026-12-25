@@ -64,10 +64,10 @@ internal sealed class ZolRoomEntity
                 break;
             case UpdateEvent.SpawnGels:
                 spawns.Add(new GelSpawn(
-                    Entity.Position + Vector2.Right * 4.0f,
+                    OracleObjectMath.CopyPositionWithOffset(Entity.Position, Vector2I.Right * 4),
                     "SplitGelRight", KillableEnemyIndex));
                 spawns.Add(new GelSpawn(
-                    Entity.Position + Vector2.Left * 4.0f,
+                    OracleObjectMath.CopyPositionWithOffset(Entity.Position, Vector2I.Left * 4),
                     "SplitGelLeft", KillableEnemyIndex));
                 break;
         }

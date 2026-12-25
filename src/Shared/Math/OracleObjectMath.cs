@@ -15,6 +15,12 @@ internal static class OracleObjectMath
         Mathf.Floor(position.X),
         Mathf.Floor(position.Y));
 
+    // bank0.objectCopyPositionWithOffset writes independent wrapping high
+    // bytes. A newly cleared destination retains zero coordinate fractions.
+    internal static Vector2 CopyPositionWithOffset(Vector2 position, Vector2I offset) => new(
+        (OracleObjectPosition.HighByte(position.X) + offset.X) & 0xff,
+        (OracleObjectPosition.HighByte(position.Y) + offset.Y) & 0xff);
+
     // bank0.add16BitRefs treats adjacent Y/X bytes as one little-endian word.
     // Carry from the Y addition therefore increments X, unlike independent axes.
     internal static Vector2 AddPackedPosition(Vector2 position, byte yOffset, byte xOffset)

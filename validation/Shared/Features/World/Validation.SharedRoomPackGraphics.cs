@@ -317,6 +317,58 @@ public sealed partial class ValidationRoot
             });
     }
 
+    private void ValidateSharedZolSplitPositionRom()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, (root, batched) =>
+            {
+                var session = root._gameplaySession!;
+                var world = session.Entities;
+                var room = session.Rooms.CurrentRoom;
+                var player = root._scene.Player;
+                foreach (Vector2 position in new[] { new Vector2(80.25f, 72.5f), new Vector2(2.75f, 100.125f) })
+                {
+                    world.Clear();
+                    player.WarpTo(new(120, 120));
+                    var definition = EnemyDefinitionDatabase.For(room.AssetRoot).Get(EnemyId.Zol, 1);
+                    var zol = new ZolCharacter();
+                    zol.Initialize(definition, room, position, world.Random);
+                    zol.InitializeState();
+                    F1Set(zol, "_state", ZolState.RedSplitDelay);
+                    F1Set(zol, "_counter2", 1);
+                    var source = new EnemyCombatSourceDescriptor(room.AssetRoot, EnemyId.Zol, 1,
+                        ObjectCollisionDatabase.For(room.AssetRoot).EnemyMode(EnemyId.Zol), 0, 1, "Native Zol split fixture");
+                    var adapter = new ZolRoomEntity(zol, source, world.OnSoundRequested);
+                    world.EnemySlots.Bind(adapter, 15);
+                    world.AddEntity(adapter);
+                    var native = SharedNativeEnemyReference(session.Rooms, player, EnemyId.Zol);
+                    const int parent = 0xdf80;
+                    native[parent] = 0x11;
+                    native[parent + 1] = EnemyId.Zol;
+                    native[parent + 2] = 1;
+                    native[parent + 4] = 0x0d;
+                    native[parent + 7] = 1;
+                    native[parent + 0x29] = (byte)zol.Health;
+                    native.Word(parent + 0x0a, (int)(position.Y * 256));
+                    native.Word(parent + 0x0c, (int)(position.X * 256));
+                    native[0xcdd1] = 1;
+                    native[0xcd00] = 1;
+                    new ApplicationValidationFixture(root).Step(1, Vector2.Zero, batched: batched,
+                        afterUpdate: () => native.AdvanceEnemies(world.FrameCounter));
+                    FailIf(native[parent] != 0 || world.EnemySlots.Resolve(15) is ZolRoomEntity,
+                        $"{game}: native split must retire the original parent.");
+                    for (int slot = 0; slot < 2; slot++)
+                    {
+                        int address = 0xd080 + slot * 256;
+                        var gel = world.EnemySlots.Resolve(slot)?.Node as GelCharacter;
+                        var expected = new Vector2(native.Word(address + 0x0c), native.Word(address + 0x0a)) / 256;
+                        FailIf(native[address + 1] != EnemyId.Gel || gel is null || gel.Position != expected,
+                            $"{game}: split from {position}, slot {slot} high-byte copy differs, native {expected}, clone {gel?.Position}.");
+                    }
+                }
+            });
+    }
+
     private void ValidateSharedZolAllocationRom()
     {
         ValidateSharedRedZolBodyContactRom();
