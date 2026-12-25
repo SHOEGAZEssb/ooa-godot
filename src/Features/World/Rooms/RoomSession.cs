@@ -216,8 +216,17 @@ public sealed partial class RoomSession
 
     private void ActivateCurrentRoom(bool publishNativeCollision = true)
     {
+        // loadTilesetData publishes the current room's flags before any
+        // special-object or interaction code reads the live native byte.
+        _runtimeState.SetField("wTilesetFlags", CurrentRoom.TilesetFlags);
         if (publishNativeCollision) CurrentRoom.PublishNativeCollisionPadding(_runtimeState);
         _content.ActivateRoom(CurrentRoom);
+    }
+
+    internal void OrCurrentTilesetFlags(byte flags)
+    {
+        CurrentRoom.OrTilesetFlags(flags);
+        _runtimeState.SetField("wTilesetFlags", (byte)(_runtimeState.ReadField("wTilesetFlags") | flags));
     }
 
     private void InitializeShopState() =>

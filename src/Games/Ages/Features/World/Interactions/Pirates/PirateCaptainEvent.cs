@@ -17,7 +17,7 @@ internal sealed class PirateCaptainEvent(RoomEventContext context)
     internal void InitializeCaptain(NpcCharacter actor)
     {
         if (!ReferenceEquals(actor, ScriptActor)) throw new InvalidOperationException("pirateCaptain.s: missing captain script owner.");
-        if (!Context.Rooms.SaveData.IsLinkedGame) Context.Rooms.CurrentRoom.OrTilesetFlags((byte)TilesetFlags.Past);
+        if (!Context.Rooms.SaveData.IsLinkedGame) Context.Rooms.OrCurrentTilesetFlags((byte)TilesetFlags.Past);
     }
     // the room scheduler owns input/cancellation; native entity owns dispatch.
     public override void UpdateFrame() { }

@@ -3014,8 +3014,14 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                 AgesInteractionId.Zelda or AgesInteractionId.ImpaNpc }
             or { Id: AgesInteractionId.FemaleVillager, SubId: 8 } or { Id: AgesInteractionId.MustacheMan, SubId: 1 };
         slot.Script = new GenericNpcScriptHost(slot.Npc, owner, transfer: !direct);
-        // hardhatWorker.s: state zero loads its graphics before the three script visits.
-        if (record is { Id: AgesInteractionId.HardhatWorker, SubId: 1 })
+        // villager.s, femaleVillager.s, ambi.s and ralph.s all initialize
+        // graphics before dispatching their subid, even when the actor
+        // immediately deletes itself. The shared transfer owner retains
+        // those warm headers for later actors. Hardhat workers likewise
+        // initialize graphics before their three script visits.
+        if (record.Id is AgesInteractionId.MaleVillager or AgesInteractionId.FemaleVillager
+                or AgesInteractionId.Ambi or AgesInteractionId.Ralph ||
+            record is { Id: AgesInteractionId.HardhatWorker, SubId: 1 })
             slot.OrdinaryInitializationGraphics = InteractionGraphicsHeaders.For(AgesGameContent.AssetRoot).Get(record.Id, record.SubId);
         slot.InitializationTail = record switch
         {

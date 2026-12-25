@@ -49,6 +49,27 @@ public sealed partial class ValidationRoot
             app.StepHostUpdates(1, Vector2.Zero, batched: batched);
             FailIf(rooms.SaveData.ReadField("wPlaytimeCounter") != unchecked((byte)(clock + 1)),
                 "The first following logical timewarp update must advance the clock once.");
+            for (int visit = 0; visit < 200 && transitions.IsTransitioning; visit++)
+                app.StepHostUpdates(1, Vector2.Zero, batched: batched);
+            FailIf(transitions.IsTransitioning, "The preceding timewarp must finish before the next test.");
+            // The past-to-present transfer has a cold male villager $3a:$03
+            // and era banner. Each requests its original graphics header.
+            root.LoadDebugRoom(1, 0x48);
+            world.Clear();
+            player.WarpTo(new(88, 72));
+            transitions.ApplyTimePortalWarp(player, player.Position);
+            for (int visit = 0; visit < 600 && rooms.ActiveGroup != 0; visit++)
+                app.StepHostUpdates(1, Vector2.Zero, batched: batched);
+            FailIf(rooms.ActiveGroup != 0 || transitions.TimeWarpPhaseName != "TimeWarpArrivalFadeIn",
+                "Past-to-present timewarp must reach the native arrival handler.");
+            int transfersForVillager = 0;
+            app.StepHostUpdates(1, Vector2.Zero, batched: batched);
+            while (session.ObjectPassSuspended && transfersForVillager++ < ObjectSlotPool.Capacity)
+                app.StepHostUpdates(1, Vector2.Zero, batched: batched);
+            byte villager = InteractionGraphicsHeaders.For(rooms.AssetRoot).Get(AgesInteractionId.MaleVillager, 3);
+            FailIf(transfersForVillager != 2 || !Enumerable.Range(0, 8)
+                .Any(slot => rooms.RuntimeState.ReadWramByte(headers + slot * 2) == villager),
+                $"Past-to-present timewarp must transfer villager and era banner; actual {transfersForVillager}.");
         });
     }
 }

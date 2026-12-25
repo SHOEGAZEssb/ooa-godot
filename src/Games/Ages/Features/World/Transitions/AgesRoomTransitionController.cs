@@ -345,6 +345,10 @@ public sealed class AgesRoomTransitionController : RoomTransitionController
                 // state 0 starts the fast BG-only black fade, leaves OBJ
                 // palettes untouched, prepares all loaded object graphics for
                 // masking, and hides the status bar.
+                // CUTSCENE_TIMEWARP state 0 clears wScrollMode before
+                // updateAllObjects. Always-update actors keep animating but
+                // cannot create effects gated on its ordinary-room bit.
+                _entities.RuntimeState.SetField("wScrollMode", 0);
                 _entities.ObjectGraphics.ClearResidentHeaders();
                 _hud.Visible = false;
                 _roomView.SetBackgroundFade(
@@ -379,6 +383,12 @@ public sealed class AgesRoomTransitionController : RoomTransitionController
             case TimeWarpPhase.TimeWarpSetup:
                 // state 2 substeps $00/$01 reload the tilemap, then create
                 // INTERAC_TIMEWARP $dd:$00 with counter1=120.
+                if (_timeWarpPhaseFrame == 1)
+                {
+                    // reloadTileMap calls setScreenTransitionState02, which
+                    // restores the ordinary scroll-mode bit before objects.
+                    _entities.RuntimeState.SetField("wScrollMode", 1);
+                }
                 if (_timeWarpPhaseFrame >= TimeWarpSetupFrames)
                 {
                     // func_03_7244@state2@cbb3_01 publishes the selector at

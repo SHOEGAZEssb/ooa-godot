@@ -389,6 +389,7 @@ public sealed partial class ValidationRoot
             _transitions.TimeWarpDissolveStep != 0 ||
             _transitions.TimeWarpDissolveBufferStep != -1 ||
             _transitions.TimeWarpAppliedDissolveStep != -1 || _hud.Visible ||
+            _runtimeState.ReadField("wScrollMode") != 0 ||
             !_player.Visible ||
             !Mathf.IsEqualApprox(
                 _roomView.BackgroundFadeAlpha,
@@ -421,6 +422,7 @@ public sealed partial class ValidationRoot
             _transitions.TimeWarpDissolveBufferStep != 5 ||
             _transitions.TimeWarpAppliedDissolveStep != 7 || !_player.Visible ||
             _entities.Entities<TimePortal>().Count != 0 ||
+            _runtimeState.ReadField("wScrollMode") != 0 ||
             !Mathf.IsEqualApprox(_roomView.BackgroundFadeAlpha, 1.0f),
             "The eight six-buffer object-graphics masks did not make non-Link objects " +
             "transparent over black, retain Link, and clear the source objects.");
@@ -429,8 +431,9 @@ public sealed partial class ValidationRoot
         FailIf(
             _transitions.ActiveTimeWarpEffect is not null ||
             _sound.PlayRequestsFor(SoundId.SndTimewarpInitiated) != 0 ||
+            _runtimeState.ReadField("wScrollMode") != 1 ||
             !_player.Visible,
-            "The tilemap reload substep created the source effect early.");
+            "The tilemap reload substep must restore ordinary scroll mode without creating the source effect.");
         UpdateRoomWarpTransition(1.0 / 60.0);
         TimeWarpEffect sourceEffect = _transitions.ActiveTimeWarpEffect ??
             throw new InvalidOperationException("INTERAC_TIMEWARP $dd:$00 was not created.");

@@ -473,6 +473,8 @@ public sealed partial class ValidationRoot
             {
                 root.LoadDebugRoom(origin,0x39); entities.Clear(); player.WarpTo(new(40,40));
                 byte originalFlags = rooms.RuntimeState.ReadField("wTilesetFlags");
+                FailIf(originalFlags != rooms.CurrentRoom.TilesetFlags,
+                    "The common room load must publish the imported native tileset flags before timewarp.");
                 byte liveFlags = (byte)(originalFlags ^ 0x80); // declared live input change after the warp request.
                 rooms.RuntimeState.SetField("wcc50",0x55);
                 var age = (AgesRoomTransitionController)transitions;
