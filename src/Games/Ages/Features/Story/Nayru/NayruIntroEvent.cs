@@ -30,12 +30,11 @@ internal sealed class NayruIntroEvent :
     private readonly Dictionary<string, (CutsceneCommandRunner Runner, ScriptActorBinding<NpcCharacter> Binding)> _audienceScripts = new(StringComparer.Ordinal);
     private int _monkeyTalkDirection;
     private static readonly string[] AudienceContactOrder = ["Bear", "Monkey", "Rabbit", "Boy"];
-    private readonly List<TimedNayruEffect> _nayruEffects = new();
+    private readonly List<IRoomEntity> _vignetteExclamations = new();
     private readonly List<LightningRoomEntity> _nayruLightning = new();
     private enum PortalControllerState { Inactive, WaitForRalph, WaitForLightning, Open, BeforeCaption, CaptionHold, VignetteFadeOut, VignetteFadeIn, VignetteReady, AftermathFadeIn, AftermathReady }
     private PortalControllerState _portalController;
     private readonly List<(FloatingMusicNoteRoomEntity Note, Vector2 Origin, bool Left)> _singingNotes = new();
-    private readonly List<NayruVignetteMonkeyState> _nayruVignetteMonkeys = new();
     private readonly CutsceneCommandRunner _commandRunner;
     private readonly CutsceneCommandRunner _bearRunner;
     private bool _bearTalked;
@@ -311,7 +310,6 @@ internal sealed class NayruIntroEvent :
         _nayruVignetteIndex = -1;
         _nayruVignetteElapsed = 0;
         _nayruVignetteExclamationCount = 0;
-        _nayruVignetteMonkeys.Clear();
         ClearAudienceScripts();
         _nayruStage = NayruStage.Crowd;
         _counter = 0;
@@ -615,7 +613,6 @@ internal sealed class NayruIntroEvent :
         // an earlier interaction may open text after this pass was admitted.
         // Native fleeing handlers still run; their scripts have separate gates.
         UpdateNayruFleeingAudience();
-        if (_nayruVignetteIndex == 2) _stoneChildVignette?.AdvanceFrame();
         if (_nayruStage == NayruStage.Script)
         {
             // @beginFollowingLink set enabled bit 7 on Impa. The later
@@ -1028,21 +1025,7 @@ internal sealed class NayruIntroEvent :
             if (position.Y < origin.Y && (left ? position.X < origin.X : position.X > origin.X))
                 Observe("NoteMotion", note.Node.Name.ToString(), left ? 1 : 2);
         }
-        for (int index = _nayruEffects.Count - 1; index >= 0; index--)
-        {
-            TimedNayruEffect effect = _nayruEffects[index];
-            if (effect.SoundPending)
-            {
-                effect.SoundPending = false;
-                _context.Sound.PlaySound(effect.SoundId);
-            }
-            effect.Actor.Position += effect.Velocity;
-            effect.Remaining--;
-            if (effect.Remaining > 0)
-                continue;
-            effect.Actor.SetActive(false);
-            _nayruEffects.RemoveAt(index);
-        }
+        _vignetteExclamations.RemoveAll(actor => actor is IRoomEntityLifetime { Finished: true });
     }
 
     private void UpdateNayruAmbientActors()
@@ -1155,15 +1138,6 @@ internal sealed class NayruIntroEvent :
             return; // the load update initializes the new actors.
         }
         _nayruVignetteElapsed++;
-        switch (_nayruVignetteIndex)
-        {
-            case 1:
-                UpdateNayruMonkeyVignette();
-                break;
-            case 2:
-                UpdateNayruStoneChildVignette();
-                break;
-        }
     }
 
     private void InitializeLightningVillager(NpcCharacter actor)
@@ -1244,187 +1218,26 @@ internal sealed class NayruIntroEvent :
         actor.AdvanceAnimationUpdates(1);
     }
 
-    private void UpdateNayruMonkeyVignette()
+    private void SpawnVignetteMonkey(int index)
     {
-        int frame = _nayruVignetteElapsed;
-        foreach (NayruVignetteMonkeyState state in _nayruVignetteMonkeys)
-        {
-            if (!state.Actor.Active)
-                continue;
-            int index = state.Record.Index;
-            int stoneFrame = index switch
-            {
-                0 or 1 or 2 or 4 => state.Record.StoneCounter + state.StartupDelay,
-                5 => 300,
-                8 => 450,
-                _ => state.Record.StoneCounter
-            };
-
-            if (!state.Stone && frame < stoneFrame)
-            {
-                if (index is 0 or 1 or 2 or 4 && frame > state.StartupDelay)
-                    UpdateNayruVignetteMonkeyHop(state);
-                else if (index == 8)
-                    UpdateNayruVignetteMonkeyEight(state, frame);
-                else if (index == 9)
-                    UpdateNayruVignetteMonkeyNine(state, frame);
-            }
-            if (index == 5 && frame == 120)
-                SpawnNayruExclamation(state.Actor.Position + new Vector2(-8, -13), 90);
-            if (index == 8 && frame == 180)
-                SpawnNayruExclamation(state.Actor.Position + new Vector2(-8, -13), 60);
-
-            if (!state.Stone && frame == stoneFrame)
-            {
-                state.Stone = true;
-                state.Actor.SetAnimationRate(0.0f);
-                state.Actor.SetScriptDrawOffset(Vector2.Zero);
-                state.Actor.SetScriptPaletteOverride(_nayruDatabase.StoneSpritePalette);
-                _context.Sound.PlaySound(SoundId.SndClink);
-                Observe("VignetteMonkeyStone", state.Actor.Name.ToString());
-            }
-            if (!state.Stone)
-                continue;
-
-            int flickerFrame = stoneFrame + (index == 9 ? 60 : 61);
-            if (frame >= flickerFrame)
-            {
-                state.Actor.SetScriptVisible((_entities.FrameCounter & 1) != 0);
-                Observe("VignetteMonkeyFlicker", state.Actor.Name.ToString());
-            }
-            if (index == 8)
-            {
-                if (frame >= 570)
-                    state.Actor.SetScriptVisible(false);
-                if (frame >= 600)
-                {
-                    _entities.RuntimeState.SetWramByte(0xcfdf, 0xff);
-                    state.Actor.SetActive(false);
-                }
-            }
-            else if (frame >= stoneFrame + (index == 9 ? 119 : 120))
-            {
-                state.Actor.SetActive(false);
-            }
-        }
+        if (!_entities.InteractionSlotAvailable) return;
+        var template = _nayruDatabase.Actor("Monkey");
+        var record = template.ToNpcRecord(_rooms.ActiveGroup, _rooms.CurrentRoom.Id) with
+        { Id = _nayruDatabase.MonkeySpawnId, SubId = _nayruDatabase.MonkeySpawnSubId, Var03 = index, X = 0, Y = 0 };
+        var actor = NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot);
+        actor.Name = $"NayruIntro_VignetteMonkey{index}";
+        _nayruActors.Register($"VignetteMonkey{index}", actor);
+        _entities.AddEntity(new MonkeyDisappearanceRoomEntity(actor, _context, _nayruDatabase,
+            _nayruDatabase.VignetteMonkeys[index], SpawnVignetteMonkey, SpawnNayruExclamation,
+            (name, npc) => Observe(name, npc.Name.ToString())));
     }
-
-    private void UpdateNayruVignetteMonkeyHop(NayruVignetteMonkeyState state)
-    {
-        if (!OracleObjectMath.UpdateSpeedZ(
-            ref state.ZFixed,
-            ref state.SpeedZ,
-            0x10))
-        {
-            state.Actor.SetScriptDrawOffset(new Vector2(0, state.ZFixed / 256.0f));
-            Observe("VignetteMonkeyHop", state.Actor.Name.ToString());
-            return;
-        }
-        state.SpeedZ = state.JumpSpeedZ;
-        state.Actor.SetScriptDrawOffset(Vector2.Zero);
-    }
-
-    private void UpdateNayruVignetteMonkeyEight(
-        NayruVignetteMonkeyState state,
-        int frame)
-    {
-        if (frame < 180)
-        {
-            state.Actor.SetAnimationRate((_entities.FrameCounter & 1) == 0 ? 1.0f : 0.0f);
-            return;
-        }
-        state.Actor.SetAnimationRate(0.0f);
-        if (frame >= 270 && (_entities.FrameCounter & 0x0f) == 0)
-        {
-            state.Animation ^= 1;
-            _nayruActors.SetAnimationIfChanged(
-                $"VignetteMonkey{state.Record.Index}", state.Animation);
-        }
-    }
-
-    private void UpdateNayruVignetteMonkeyNine(
-        NayruVignetteMonkeyState state,
-        int frame)
-    {
-        if (frame == 1)
-        {
-            state.SpeedZ = -0x100;
-            // substate0 initializes speed/angle and returns without gravity.
-            return;
-        }
-        int heightBand = (state.ZFixed >> 8) <= -4 ? 1 : 0;
-        if (heightBand != state.HeightBand)
-        {
-            // monkeyCheckChangeAnimation advances the current directional
-            // stream via animCounter=$01; it does not select animation 0/1.
-            state.HeightBand = heightBand;
-            state.Actor.SetAnimationCounter(1);
-            state.Actor.AdvanceAnimationUpdates(1);
-        }
-        switch (state.MovementPhase)
-        {
-            case 0:
-                if (!OracleObjectMath.UpdateSpeedZ(
-                    ref state.ZFixed,
-                    ref state.SpeedZ,
-                    0x20))
-                {
-                    state.Actor.SetScriptDrawOffset(
-                        new Vector2(0, state.ZFixed / 256.0f));
-                    state.Actor.Position += Vector2.Right * state.Direction;
-                    Observe("VignetteMonkeyHop", state.Actor.Name.ToString());
-                    return;
-                }
-                state.Actor.SetScriptDrawOffset(Vector2.Zero);
-                state.SpeedZ = -0x100;
-                state.HopCount++;
-                if (state.HopCount == 3)
-                {
-                    state.MovementPhase = 1;
-                    state.MovementCounter = 16;
-                }
-                break;
-            case 1:
-                if (--state.MovementCounter == 0)
-                {
-                    state.Direction = -state.Direction;
-                    SetVignetteMonkeyAnimation(state, state.Direction < 0 ? 3 : 8);
-                    state.SpeedZ = -0x100;
-                    state.MovementPhase = 2;
-                    state.MovementCounter = 16;
-                    Observe("VignetteMonkeyPacing", state.Actor.Name.ToString());
-                }
-                break;
-            case 2:
-                if (--state.MovementCounter == 0)
-                {
-                    state.HopCount = 0;
-                    state.MovementPhase = 0;
-                }
-                break;
-        }
-    }
-
-    private void SetVignetteMonkeyAnimation(NayruVignetteMonkeyState state, int animation)
-    {
-        if (state.Animation == animation)
-            return;
-        state.Animation = animation;
-        _nayruActors.SetAnimationIfChanged(
-            $"VignetteMonkey{state.Record.Index}", animation);
-    }
-
-    private void UpdateNayruStoneChildVignette() => _stoneChildVignette!.AdvanceFrame();
 
     private void SpawnNayruExclamation(Vector2 position, int duration)
     {
+        if (_entities.TryCreateExclamation(position, duration) is not { } mark) return;
         string name = $"VignetteExclamation{_nayruVignetteExclamationCount}";
-        NpcCharacter actor = _nayruActors.Spawn("Exclamation", name, position);
-        ActorRecord record = _nayruDatabase.Actor("Exclamation");
-        actor.SetScriptAnimation(record.Animation(record.InitialAnimation));
-        actor.SetAnimationRate(1.0f);
-        _nayruEffects.Add(new TimedNayruEffect(
-            actor, duration, Vector2.Zero, SoundId.MusNone));
+        mark.Node.Name = $"NayruIntro_{name}";
+        _vignetteExclamations.Add(mark);
         _nayruVignetteExclamationCount++;
         Observe("VignetteExclamation", name, _nayruVignetteExclamationCount, position);
     }
@@ -1956,40 +1769,24 @@ internal sealed class NayruIntroEvent :
                 }
                 break;
             case 1:
-                foreach (VignetteMonkeyRecord record in
-                    _nayruDatabase.VignetteMonkeys.OrderBy(record => record.Index == 0 ? -1 : 10 - record.Index))
-                {
-                    NpcCharacter monkey = _nayruActors.Spawn(
-                        "Monkey", $"VignetteMonkey{record.Index}",
-                        new Vector2(record.X, record.Y));
-                    monkey.SetScriptAnimation(
-                        _nayruDatabase.Actor("Monkey").Animation(record.Animation));
-                    // the parent occupies the first slot, then creates var03
-                    // $09 through $01. Each initializer consumes two RNG values.
-                    int random = _entities.NextRandomValue() & 0x0f;
-                    int startupDelay = random == 0 ? 0x100 : random;
-                    monkey.AdjustInitialAnimationCounter(random - 7);
-                    int[] jumpSpeeds = [-0x80, -0xa0, -0x70, -0x90];
-                    int jumpSpeed = jumpSpeeds[
-                        _entities.NextRandomValue() & 3];
-                    NayruVignetteMonkeyState state = new NayruVignetteMonkeyState(
-                        monkey, record, startupDelay, jumpSpeed);
-                    _nayruVignetteMonkeys.Add(state);
-                    if (record.Index is 5 or 8 or 9)
-                        monkey.SetAnimationRate(0.0f);
-                    if (record.Index == 5)
-                        monkey.SetScriptPaletteOverride(_nayruDatabase.BoySpritePalette);
-                }
+                // The source room object stream contains only INTERAC $39:$01.
+                // Its first native visit allocates and initializes the child slots.
+                SpawnVignetteMonkey(0);
                 break;
             case 2:
-                NpcCharacter boy = _nayruActors.Spawn("VignetteBoy", "VignetteBoy");
-                boy.SetScriptAnimation(_nayruDatabase.Actor("VignetteBoy").Animation(1));
-                boy.SetScriptPaletteOverride(_nayruDatabase.BoySpritePalette);
-                boy.SetAnimationRate(0.0f);
-                NpcCharacter lady = _nayruActors.Spawn("VignetteLady", "VignetteLady");
-                lady.SetScriptAnimation(_nayruDatabase.Actor("VignetteLady").Animation(0));
                 _stoneChildVignette = new NayruStoneChildVignette(
                     _context, _nayruActors, _nayruDatabase, SpawnNayruExclamation);
+                foreach (string name in new[] { "VignetteBoy", "VignetteLady" })
+                {
+                    var actor = _nayruDatabase.Actor(name);
+                    var instruction = new NativeObjectInstruction(0, 0, 2, false, 0,
+                        actor.Id, actor.SubId, actor.Y, actor.X, 0, actor.Var03, 0, 0, "objects/ages/extraData3.s:objectData771b");
+                    bool boy = name == "VignetteBoy";
+                    _entities.AddEntity(_nayruActors.CreateVignettePlacement(instruction, name,
+                        boy ? _stoneChildVignette.InitializeBoy : _stoneChildVignette.InitializeLady,
+                        boy ? _stoneChildVignette.AdvanceBoy : _stoneChildVignette.AdvanceLady,
+                        npc => boy ? _stoneChildVignette.CaptureBoy(npc) : _stoneChildVignette.CaptureLady(npc)));
+                }
                 break;
         }
         // cutscene_loadRoomObjectSetAndFadein calls refreshObjectGfx
@@ -2134,7 +1931,6 @@ internal sealed class NayruIntroEvent :
         _nayruActors.Clear(deactivateActors: true);
         _nayruFleeingAudience.Clear();
         ClearAudienceScripts();
-        _nayruVignetteMonkeys.Clear();
         _nayruVignetteIndex = -1;
         _vignetteLoadedThisUpdate = false;
         ClearNayruEffects(deactivateActors: true);
@@ -2148,10 +1944,10 @@ internal sealed class NayruIntroEvent :
     {
         if (deactivateActors)
         {
-            foreach (TimedNayruEffect effect in _nayruEffects)
-                if (GodotObject.IsInstanceValid(effect.Actor)) effect.Actor.SetActive(false);
+            foreach (var mark in _vignetteExclamations)
+                _entities.RetireEntity(mark);
         }
-        _nayruEffects.Clear();
+        _vignetteExclamations.Clear();
         if (deactivateActors)
             foreach (var lightning in _nayruLightning)
                 if (!lightning.Finished) _entities.RetireEntity(lightning);
@@ -2198,7 +1994,6 @@ internal sealed class NayruIntroEvent :
         _nayruActors.Clear(deactivateActors);
         _nayruFleeingAudience.Clear();
         ClearAudienceScripts();
-        _nayruVignetteMonkeys.Clear();
         _nayruVignetteIndex = -1;
         _vignetteLoadedThisUpdate = false;
         ClearNayruEffects(deactivateActors);

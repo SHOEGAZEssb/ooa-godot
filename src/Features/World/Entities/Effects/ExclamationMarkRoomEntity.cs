@@ -13,6 +13,7 @@ internal sealed class ExclamationMarkRoomEntity(NpcCharacter actor,int frames)
         ? InteractionGraphicsHeaders.For(Entity.AssetRoot).Get(InteractionId.ExclamationMark, 0) : null;
     private int _counter=frames;
     internal int Counter => _counter;
+    internal bool Initialized => _initialized;
     public bool Finished { get; private set; }
     public bool UpdatesDuringDialogue => true;
     public bool UpdatesDuringRoomEntityFreeze => true;

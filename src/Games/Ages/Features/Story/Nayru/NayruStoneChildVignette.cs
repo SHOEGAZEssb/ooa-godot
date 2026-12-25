@@ -28,20 +28,29 @@ internal sealed class NayruStoneChildVignette : RoomCutsceneCommandHost
         _lady = new CutsceneCommandRunner(this);
         _boy.Start(database.VignetteBoyCommands);
         _lady.Start(database.VignetteLadyCommands);
-        actors["VignetteBoy"].SetAnimationRate(0);
-        actors["VignetteLady"].SetAnimationRate(0);
         context.Entities.RuntimeState.SetWramByte(0xcfd1, 0);
     }
 
     public override RoomEventContext Context { get; }
     public bool Complete { get; private set; }
 
-    public void AdvanceFrame()
+    internal void InitializeBoy(NpcCharacter actor)
     {
-        // bank0.updateInteractions admits initialized ordinary actors once
-        // for the complete slot walk, before any later textbox/mask writer.
-        if (!Context.Entities.InitializedInteractionUpdatesAllowed) return;
-        NpcCharacter boy = _actors["VignetteBoy"];
+        actor.SetAnimationRate(0);
+        actor.SetScriptPaletteOverride(_database.BoySpritePalette);
+    }
+
+    internal void InitializeLady(NpcCharacter actor) => actor.SetAnimationRate(0);
+
+    internal TasNpcSlotSnapshot CaptureBoy(NpcCharacter actor) => new(1,
+        OracleObjectPosition.FromPixels(actor.Position), true, 0, _boy.NativeCounter1, _boyState);
+
+    internal TasNpcSlotSnapshot CaptureLady(NpcCharacter actor) => new(1,
+        OracleObjectPosition.FromPixels(actor.Position), true, 0,
+        _ladyState == 0 ? _lady.NativeCounter1 : _ladyCounter, _ladyState);
+
+    internal void AdvanceBoy(NpcCharacter boy)
+    {
         _activeActor = "VignetteBoy";
         _boy.AdvanceFrame();
         int signal = Context.Entities.RuntimeState.ReadWramByte(0xcfd1);
@@ -70,7 +79,10 @@ internal sealed class NayruStoneChildVignette : RoomCutsceneCommandHost
                 break;
         }
 
-        NpcCharacter lady = _actors["VignetteLady"];
+    }
+
+    internal void AdvanceLady(NpcCharacter lady)
+    {
         if (_ladyState == 0)
         {
             lady.AdvanceAnimationUpdates(1);
@@ -84,17 +96,23 @@ internal sealed class NayruStoneChildVignette : RoomCutsceneCommandHost
             else if (_lady.MovementCounter(new CutsceneActorId("VignetteLady")) > 0)
                 lady.AdvanceAnimationUpdates(2);
         }
-        else if (!Complete)
+        else
         {
-            if (--_ladyCounter == 0)
+            // oldLady substate 3 keeps running during the outgoing fade;
+            // the next native byte decrement wraps from 0 to $ff.
+            _ladyCounter = (_ladyCounter - 1) & 0xff;
+            if (_ladyCounter == 0)
             {
-                _ladyState++;
-                if (_ladyState == 4)
+                if (_ladyState == 3)
                 {
                     Context.Entities.RuntimeState.SetWramByte(0xcfdf, 0xff);
                     Complete = true;
                 }
-                else _ladyCounter = _ladyState == 2 ? 20 : 60;
+                else
+                {
+                    _ladyState++;
+                    _ladyCounter = _ladyState == 2 ? 20 : 60;
+                }
             }
             else if (_ladyState == 2)
                 lady.AdvanceAnimationUpdates(3);

@@ -157,6 +157,8 @@ public sealed partial class ValidationRoot
             LoadNayruIntroValidationRoom();
             NayruIntroEvent intro = _roomEvents.Get<NayruIntroEvent>();
             intro.BeginNayruVignette(2);
+            using (var pass = _entities.RunObjectPass(FixedUpdateClock.UpdateDelta, _player))
+                while (pass.MoveNext()) { }
             FieldInfo stage = typeof(NayruIntroEvent).GetField("_nayruStage", BindingFlags.Instance | BindingFlags.NonPublic)!;
             stage.SetValue(intro, Enum.ToObject(stage.FieldType, 12));
             intro.CommandRunner.Start([new CutsceneWaitFramesCommand(
@@ -292,18 +294,20 @@ public sealed partial class ValidationRoot
         replay.RestoreState(_random.CaptureState());
         int randomCalls = _entities.RandomCalls;
         intro.BeginNayruVignette(1);
-        var monkeys = (System.Collections.Generic.List<NayruVignetteMonkeyState>)typeof(NayruIntroEvent)
-            .GetField("_nayruVignetteMonkeys", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(intro)!;
+        using (var pass = _entities.RunObjectPass(FixedUpdateClock.UpdateDelta, _player))
+            while (pass.MoveNext()) { }
+        var monkeys = _entities.EntityAdapters<MonkeyDisappearanceRoomEntity>()
+            .OrderBy(actor => _entities.InteractionSlots.RequireIndex(actor)).ToArray();
         FailIf(_entities.RandomCalls != randomCalls + 20 ||
-            !monkeys.Select(monkey => monkey.Record.Index).SequenceEqual(new[] { 0, 9, 8, 7, 6, 5, 4, 3, 2, 1 }),
+            !monkeys.Select(monkey => monkey.Placement.Index).SequenceEqual(new[] { 0, 9, 8, 7, 6, 5, 4, 3, 2, 1 }),
             "Monkey cutscene lost parent/descending-child object order or two RNG calls per initializer.");
-        foreach (NayruVignetteMonkeyState monkey in monkeys)
+        foreach (MonkeyDisappearanceRoomEntity monkey in monkeys)
         {
             int delay = replay.Next().Value & 0x0f;
             int[] speeds = [-0x80, -0xa0, -0x70, -0x90];
             int speed = speeds[replay.Next().Value & 3];
-            FailIf(monkey.StartupDelay != (delay == 0 ? 256 : delay) || monkey.JumpSpeedZ != speed,
-                $"Monkey var03=${monkey.Record.Index:x2} did not receive its ordered source RNG bytes.");
+            FailIf(monkey.StartupDelay != delay || monkey.JumpSpeedZ != speed,
+                $"Monkey var03=${monkey.Placement.Index:x2} did not receive its ordered source RNG bytes.");
         }
         intro.Cancel();
     }

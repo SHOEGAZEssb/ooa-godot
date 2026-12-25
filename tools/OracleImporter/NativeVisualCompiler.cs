@@ -53,7 +53,7 @@ internal static partial class NativeIndexCompiler
             "syrupScript_purchaseItem", "syrupScript_spawnShopItems", "zora_subid0E@state0",
             "interactionCode9a@animationsForBridgeBuildCutsceneStart", "partCode44@state0",
             "nayruAndAnimalsInIntro", "impaSubid0@substateE", "runVeranGhostSubid0@substate2",
-            "objectData7725", "objectData7705", "objectData771b",
+            "objectData7725", "objectData7705", "objectData7717", "objectData771b",
             "interaction6b_subid05@lightningPositions", "interaction6b_subid05@substate1", "interactionOscillateXRandomly",
             "bear_state1@substate1", "bird_runSubid0@substate1", "bird_updateGravityAndHopWhenHitGround",
             "boyRunSubid00@substate0", "monkeySubid0State1@substate0", "monkeySubid0State1@substate2",

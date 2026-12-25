@@ -17,6 +17,16 @@ public sealed partial class ValidationRoot
             var vignette=SomariaPrivate<NayruStoneChildVignette>(owner,"_stoneChildVignette");
             var data=new NayruIntroEventDatabase();
             var actors=new[]{owner.ActorRegistry["VignetteBoy"],owner.ActorRegistry["VignetteLady"]};
+            bool openDuringPass=false;int laterTextVisits=0;
+            var probe = new PartMovementScratchProbe(() =>
+            {
+                if(openDuringPass){laterTextVisits++;_dialogue.ShowMessage("Earlier admitted interaction opens text.",_player.Position.Y);}
+            }, NativeObjectPool.Interaction);
+            _entities.AddEntity(probe);
+            var bodies = _entities.EntityAdapters<DeferredCutsceneNpcRoomEntity>()
+                .Where(entity => actors.Contains(entity.Node)).OrderBy(entity => _entities.InteractionSlots.RequireIndex(entity)).ToArray();
+            _entities.InteractionSlots.Swap(probe,bodies[1]);
+            _entities.InteractionSlots.Swap(probe,bodies[0]);
             var native=new SomariaRom(_saveData,_random.CaptureState(),_currentRoom,0,40,104);
             int[] addresses=actors.Select(actor=>0xd040+_entities.InteractionSlot(actor)*256).ToArray();
             for(int i=0;i<2;i++)
@@ -26,15 +36,12 @@ public sealed partial class ValidationRoot
                 native.Word(at+10,(int)(actors[i].Position.Y*256));native.Word(at+12,(int)(actors[i].Position.X*256));
             }
             native.AdvanceInteractions(); // declared state-zero graphics/script admission.
+            using (var pass = _entities.RunObjectPass(FixedUpdateClock.UpdateDelta, _player))
+                while (pass.MoveNext()) { }
             _player.WarpTo(new(40,104));_player.BeginCutsceneControl(owner:owner);
             _runtimeState.SetWramByte(0xcc8a,1);native[0xcc8a]=1;
             _runtimeState.SetWramByte(0xcfdf,0);native[0xcfdf]=0;
             int updates=0,moves=0;
-            bool openDuringPass=false;int laterTextVisits=0;
-            _entities.AddEntity(new PartMovementScratchProbe(()=>
-            {
-                if(openDuringPass){laterTextVisits++;_dialogue.ShowMessage("Earlier admitted interaction opens text.",_player.Position.Y);}
-            }));
             void Seed(){for(int i=0;i<4;i++){byte value=(byte)(0xa5+i);native[0xcec0+i]=value;_runtimeState.SetWramByte(0xcec0+i,value);}}
             void Step(int count)=>StepGameplayUpdates(count,Vector2.Zero,batched:batched,afterUpdate:()=>
             {
@@ -97,6 +104,11 @@ public sealed partial class ValidationRoot
             }
             // scripts.s:79+79+47+63 boy moves;13+12 lady moves.
             FailIf(!vignette.Complete||moves!=293||holds&&(!paletteHold||!postHold||laterTextVisits!=2),"Stone child must exercise every source movement, signal and native post-script wait.");
+            // The outgoing fade leaves the old lady's substate 3 live. Its
+            // counter is still decremented as a byte after writing cfdf=$ff.
+            Step(3);
+            FailIf(SomariaPrivate<int>(vignette,"_ladyCounter")!=253,
+                "The old lady's completion signal must not stop her native counter wrap.");
             owner.Cancel();_entities.Clear();
             StepGameplayUpdates(2,Vector2.Zero,batched:batched);
             FailIf(_player.CutsceneControlled||owner.ActorRegistry.Count!=0,"Stone vignette cancellation retained actors or control.");
@@ -105,6 +117,8 @@ public sealed partial class ValidationRoot
         {
             ReinitializeGameplayForValidation();_saveData.SetGlobalFlag(GlobalFlag.IntroDone,false);LoadNayruIntroValidationRoom();
             var owner=_roomEvents.Get<NayruIntroEvent>();owner.BeginNayruVignette(2);
+            using (var pass = _entities.RunObjectPass(FixedUpdateClock.UpdateDelta, _player))
+                while (pass.MoveNext()) { }
             FieldInfo stage=typeof(NayruIntroEvent).GetField("_nayruStage",BindingFlags.Instance|BindingFlags.NonPublic)!;
             stage.SetValue(owner,Enum.ToObject(stage.FieldType,12));
             owner.CommandRunner.Start([new CutsceneWaitFramesCommand(new NayruIntroEventDatabase().Commands[0].Source,2000)]);

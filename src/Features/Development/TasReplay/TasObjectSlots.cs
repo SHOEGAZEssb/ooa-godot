@@ -321,6 +321,20 @@ internal sealed record TasObjectSlots(
                     slot.fields["anim_parameter"] = banner.NativeAnimationParameter;
                     SetPosition(slot, banner.Position);
                 }
+                else if (actor is ExclamationMarkRoomEntity mark && mark.Node is NpcCharacter markNpc)
+                {
+                    slot.fields["id"] = InteractionId.ExclamationMark;
+                    slot.fields["subid"] = 0;
+                    slot.fields["enabled"] = (entities.IsOutgoingEntity(mark) ? 2 : 1) | (mark.Initialized ? 0x80 : 0);
+                    slot.fields["state"] = mark.Initialized ? 1 : 0;
+                    slot.fields["counter1"] = mark.Counter;
+                    slot.fields["visible"] = markNpc.Visible;
+                    if (!mark.Initialized) slot.fields["visible_flags"] = 0;
+                    else if (markNpc.NativeDrawFlags is int flags) slot.fields["visible_flags"] = flags;
+                    slot.fields["anim_counter"] = mark.Initialized ? markNpc.CurrentAnimationCounter : 0;
+                    slot.fields["anim_parameter"] = mark.Initialized ? markNpc.CurrentAnimationParameter : 0;
+                    SetPosition(slot, markNpc.Position);
+                }
                 else if (actor is FloatingMusicNoteRoomEntity)
                 {
                     // This actor owns the native state directly. Animation bytes are not

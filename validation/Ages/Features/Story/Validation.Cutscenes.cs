@@ -4293,7 +4293,7 @@ public sealed partial class ValidationRoot
             _sound.PlayRequestsFor(SoundId.SndLightning) == 6 &&
             _sound.PlayRequestsFor(SoundId.SndSlash) == 1 &&
             _sound.PlayRequestsFor(SoundId.SndWarpStart) == 1 &&
-            _sound.PlayRequestsFor(SoundId.SndClink) == 10 &&
+            _sound.PlayRequestsFor(SoundId.SndClink) == 13 &&
             _sound.PlayRequestsFor(SoundId.SndBoomerang) == 1 &&
             _sound.PlayRequestsFor(SoundId.SndGetItem) == 1;
         FailIf(

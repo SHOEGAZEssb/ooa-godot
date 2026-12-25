@@ -52,6 +52,15 @@ internal sealed partial class NativeRomAssets
             int p = _symbols["interactionCode39_body@monkeyPositions"] + i * 4;
             return $"{i}\t{HexFields(p, 2)}\t{_rom[p + 2]}\t{_rom[p + 3]}";
         }));
+        int monkeyPlacement = _symbols["objectData7717"];
+        int monkeyInit = _symbols["interactionCode39_body@subid1Init"];
+        if (_rom[monkeyPlacement] != 0xf1 || _rom[monkeyPlacement+3] != 0xff ||
+            _rom[monkeyInit+20] != 0x06)
+            throw new InvalidDataException("Monkey disappearance must begin with one unpositioned parent and its native child-count instruction.");
+        int jumpSpeeds = _symbols["interactionCode39_body@jumpSpeeds"];
+        Scene("nayru_vignette_monkey_spawn", "id	subid	children	jump-speeds",
+            [$"{HexFields(monkeyPlacement+1, 2)}	{_rom[monkeyInit+21]}	" +
+                string.Join(',', Rows(4, i => unchecked((short)(_rom[jumpSpeeds+2*i] | (_rom[jumpSpeeds+2*i+1]<<8))).ToString()))]);
         int[] windCounts = [5, 16, 3];
         Scene("raftwreck_helpers", "helper-subid\tindex\ty\tx\teffect-subid\tcounter", Enumerable.Range(3, 3).SelectMany(id =>
             Rows(windCounts[id - 3], i => $"{id}\t{i}\t{HexFields(_symbols[$"interactionCode64@subid{id}Objects"] + i * 4, 4)}")));

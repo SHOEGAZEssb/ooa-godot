@@ -143,7 +143,7 @@ internal static partial class NativeIndexCompiler
             "interactionCode23@removal6", "interactionCode33@linkPlacementPositions",
             "interactionCode33@numEnemiesToSpawn", "interactionCode33@phase0Tiles",
             "interactionCode33@phase1Tiles", "interactionCode33@phase2Tiles", "interactionCode33@phase3Tiles",
-            "interactionCode33@smogEnemyData", "interactionCode39_body@jumpSpeeds",
+            "interactionCode33@smogEnemyData", "interactionCode39_body@jumpSpeeds", "interactionCode39_body@subid1Init",
             "interactionCode39_body@monkeyPositions", "interactionCode48@initSubid0d",
             "interactionCode60@spawnMode2", "interactionCode61", "interactionCode61@leverLengths",
             "interactionCode63@data", "interactionCode70", "interactionCode70@data_5898",

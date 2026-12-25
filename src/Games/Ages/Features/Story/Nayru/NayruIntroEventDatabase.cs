@@ -43,6 +43,10 @@ public sealed class NayruIntroEventDatabase
     public Color[] StoneSpritePalette { get; }
     public Color[] BoySpritePalette { get; }
     public IReadOnlyList<VignetteMonkeyRecord> VignetteMonkeys => _vignetteMonkeys;
+    internal int MonkeySpawnId { get; }
+    internal int MonkeySpawnSubId { get; }
+    internal int MonkeyChildCount { get; }
+    internal IReadOnlyList<int> MonkeyJumpSpeeds { get; }
 
     public NayruIntroEventDatabase()
     {
@@ -229,6 +233,15 @@ public sealed class NayruIntroEventDatabase
         if (_vignetteMonkeys.Count != 10)
             throw new InvalidOperationException(
                 $"Expected ten initial Nayru vignette monkeys, got {_vignetteMonkeys.Count}.");
+        var monkeySpawn = GeneratedTable.Load(AgesGameContent.AssetRoot + "cutscenes/nayru_vignette_monkey_spawn.tsv",
+            new("native monkey parent and jump speeds", GeneratedTableKeySemantics.Ordered,
+                ["id", "subid", "children", "jump-speeds"], headerRequired: true)).SingleRow();
+        MonkeySpawnId = monkeySpawn.HexByte(0); MonkeySpawnSubId = monkeySpawn.HexByte(1);
+        MonkeyChildCount = monkeySpawn.UnsignedDecimal(2);
+        MonkeyJumpSpeeds = monkeySpawn.RequiredString(3).Split(',').Select(value => int.Parse(value,
+            System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+        if (MonkeySpawnId != 0x39 || MonkeySpawnSubId != 1 || MonkeyChildCount + 1 != _vignetteMonkeys.Count || MonkeyJumpSpeeds.Count != 4)
+            throw new InvalidOperationException("The native monkey parent placement, child count or jump table is invalid.");
 
         GeneratedTable fleeTable = GeneratedTable.Load(
             AgesGameContent.AssetRoot + "cutscenes/nayru_intro_flee.tsv",
