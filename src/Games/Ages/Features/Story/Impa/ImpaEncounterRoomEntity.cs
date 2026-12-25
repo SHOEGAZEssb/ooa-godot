@@ -20,6 +20,8 @@ internal sealed class ImpaEncounterRoomEntity(NpcCharacter npc, ImpaIntroEvent e
             ? OracleObjectPosition.FromPixels(encounter.PreciseActorPosition)
             : null;
     bool ITasNpcSlotState.HasNativeAnimation => _initialized;
+    int? ITasNpcSlotState.NativeZFixed => !_initialized ? 0
+        : ReferenceEquals(encounter.Actor, Entity) ? encounter.NativeActorZFixed : null;
     public bool NativeInitializationPending => !_initialized && !Finished;
     bool INativeObjectGraphicsInitialization.GraphicsOnlyOnRoomArrival => false;
     byte? INativeObjectGraphicsInitialization.PendingGraphicsHeader =>

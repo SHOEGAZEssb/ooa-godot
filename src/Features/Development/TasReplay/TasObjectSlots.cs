@@ -13,6 +13,7 @@ internal interface ITasNpcSlotState
     int NativeState { get; }
     OracleObjectPosition? NativeLogicalPosition { get; }
     bool HasNativeAnimation { get; }
+    int? NativeZFixed => null;
 }
 
 // Sample the allocator and the live actor, not the presentation transform or a
@@ -355,6 +356,8 @@ internal sealed record TasObjectSlots(
                         slot.fields["x_fixed"] = logicalPosition.XFixed;
                         slot.fields["y_fixed"] = logicalPosition.YFixed;
                     }
+                    if (npcState.NativeZFixed is int z)
+                        slot.fields["z_fixed"] = z;
                     slot.fields["visible"] = cutsceneNpc.Visible;
                     if (npcState.HasNativeAnimation)
                     {

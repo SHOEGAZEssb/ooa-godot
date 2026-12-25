@@ -107,6 +107,7 @@ internal sealed class ImpaIntroEvent :
             if (ReferenceEquals(_actor, value)) return;
             _actor = value;
             _precisePosition = value?.Position ?? Vector2.Zero;
+            _jumpZFixed = 0;
         }
     }
     internal NpcCharacter? StoneActor { get; private set; }
@@ -355,6 +356,7 @@ internal sealed class ImpaIntroEvent :
     }
 
     internal Vector2 PreciseActorPosition => _precisePosition;
+    internal int NativeActorZFixed => _jumpZFixed;
 
     internal void SetCutsceneActorPosition(Vector2 position)
     {
@@ -556,11 +558,17 @@ internal sealed class ImpaIntroEvent :
                 break;
             case StoneStage.SpotJumpHold:
                 if (CountDown())
+                {
+                    // impaAnimateAndDecCounter1 returns immediately at zero;
+                    // airborne updates apply gravity without animating.
+                    Actor!.SetAnimationRate(0);
                     _stoneStage = StoneStage.SpotJumpAir;
+                }
                 break;
             case StoneStage.SpotJumpAir:
                 if (AdvanceImpaJump())
                 {
+                    Actor!.SetAnimationRate(1);
                     _counter = timing.FirstLandingWait;
                     _stoneStage = StoneStage.FirstLandingWait;
                 }
@@ -594,12 +602,16 @@ internal sealed class ImpaIntroEvent :
                     _counter = timing.SecondHoldFrames;
                     _jumpZFixed = 0;
                     _jumpSpeedZ = timing.SecondJumpSpeedZ;
+                    Actor!.SetAnimationRate(1);
                     _stoneStage = StoneStage.SecondJumpHold;
                 }
                 break;
             case StoneStage.SecondJumpHold:
                 if (CountDown())
+                {
+                    Actor!.SetAnimationRate(0);
                     _stoneStage = StoneStage.SecondJumpAir;
+                }
                 break;
             case StoneStage.SecondJumpAir:
                 if (AdvanceImpaJump())
@@ -627,6 +639,7 @@ internal sealed class ImpaIntroEvent :
                     // linkCutscene2 observes02 on the following update.
                     _stoneSignal = 0x02;
                     _stonePrePushRunner.Start(_database.StonePrePushCommands);
+                    Actor!.SetAnimationRate(1);
                     _stoneStage = StoneStage.LinkSelect;
                 }
                 break;
@@ -677,7 +690,7 @@ internal sealed class ImpaIntroEvent :
         Actor.SetAnimationRate(1);
         Actor!.SetBlocksLink(false);
         Actor.SetFacingDirection(RoomEventResources.DirectionToward(
-            Actor.Position, new Vector2(stone.TargetX, stone.TargetY)));
+            Actor.Position, new Vector2(stone.TargetX, stone.TargetY)), restartAnimation: true);
         _jumpZFixed = 0;
         _jumpSpeedZ = timing.SpotJumpSpeedZ;
         _counter = timing.SpotHoldFrames;
@@ -715,7 +728,7 @@ internal sealed class ImpaIntroEvent :
         // impaSubid0 substate5 overwrites yh/xh only at arrival.
         SetImpaCoordinateHigh(target);
         Actor.SetAnimationRate(1.0f);
-        Actor.SetFacingDirection(Vector2I.Up);
+        Actor.SetFacingDirection(Vector2I.Up, restartAnimation: true);
         _counter = _stoneRecord.Timing.StoneWaitFrames;
         _stoneStage = StoneStage.AtStoneWait;
     }
@@ -1511,7 +1524,8 @@ internal sealed class ImpaIntroEvent :
     private bool ImpaWaitCounterElapsed()
     {
         if (_counter == 0) return true;
-        _counter--;
+        --_counter;
+        if (_counter == 0) Actor!.SetAnimationRate(0);
         return false;
     }
 

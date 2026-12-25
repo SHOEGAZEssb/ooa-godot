@@ -1757,10 +1757,13 @@ public sealed partial class ValidationRoot
 
         StepRoomEventFrames(timing.SpotHoldFrames);
         int firstAirUpdates = 0;
+        int firstAirCounter = follower.CurrentAnimationCounter;
         while (impaEvent.CurrentStoneStage == StoneStage.SpotJumpAir &&
             firstAirUpdates++ < 60)
         {
             StepRoomEventFrames(1);
+            FailIf(follower.CurrentAnimationCounter != firstAirCounter,
+                "Impa's first zero-counter gravity visits must not advance animation.");
         }
         FailIf(
             firstAirUpdates != 29 ||
@@ -1794,10 +1797,13 @@ public sealed partial class ValidationRoot
 
         StepRoomEventFrames(timing.StoneWaitFrames + 1 + timing.SecondHoldFrames);
         int secondAirUpdates = 0;
+        int secondAirCounter = follower.CurrentAnimationCounter;
         while (impaEvent.CurrentStoneStage == StoneStage.SecondJumpAir &&
             secondAirUpdates++ < 60)
         {
             StepRoomEventFrames(1);
+            FailIf(follower.CurrentAnimationCounter != secondAirCounter,
+                "Impa's second zero-counter gravity visits must not advance animation.");
         }
         FailIf(
             secondAirUpdates != 25 ||
