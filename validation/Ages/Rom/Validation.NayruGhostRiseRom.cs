@@ -8,6 +8,7 @@ public sealed partial class ValidationRoot
     {
         CheckGhostFormFlicker();
         CheckGhostRumble();
+        CheckGhostChargeTail();
         foreach (bool reveal in new[] { false, true })
         foreach (int hold in new[] { 5, 160 })
         foreach (bool batched in new[] { false, true })
@@ -158,6 +159,51 @@ public sealed partial class ValidationRoot
                 random.Calls-seed.Calls!=native.RandomCalls || native.RandomCalls!=visits ||
                 _sound.PlayRequestsFor(SoundId.SndRumble2)!=native.Sounds.Count(sound=>sound==SoundId.SndRumble2),
                 $"Ghost rumble visit {visits}: the first native rumble visit and each following update must consume exactly one RNG value and retain the coordinate low byte.");
+        });
+        owner.Cancel(); _entities.Clear();
+    }
+
+    private void CheckGhostChargeTail()
+    {
+        ReinitializeGameplayForValidation(); _saveData.SetGlobalFlag(GlobalFlag.IntroDone,false); LoadNayruIntroValidationRoom();
+        var owner = _roomEvents.Get<NayruIntroEvent>();
+        var ghost = owner.ActorRegistry.Spawn("GhostVeran","GhostVeran",new Vector2(122.953125f,21.60546875f));
+        owner.ActorRegistry.SetAnimation("GhostVeran",0);
+        ghost.SetScriptVisible(true);
+        ghost.SetFixedDrawPriority(ObjectDrawPriority.FromVisible(0x80));
+        F1Set(owner,"_nayruStage",NayruStage.Script);
+        F1Set(owner,"_ghostRiseCounter",0);
+        var database = new NayruIntroEventDatabase();
+        var begin = database.Commands.OfType<CutsceneNativeYieldCommand>()
+            .Single(command=>command.Handler=="FinishGhostCharge");
+        owner.CommandRunner.Start([new CutsceneWaitCommand(begin.Source with {CommandIndex=0,Opcode="wait"},0xff),
+            new CutsceneEndCommand(begin.Source with {CommandIndex=1,Opcode="scriptend"})]);
+        _player.WarpTo(new(40,112)); _player.BeginCutsceneControl(owner:owner);
+        _runtimeState.SetWramByte(AgesWramAddress.wDisabledObjects,1);
+        _runtimeState.SetWramByte(AgesWramAddress.wWarpsDisabled,1);
+        var native = new SomariaRom(_saveData,_random.CaptureState(),_currentRoom,0,40,112);
+        native.InitializeLinkGameplay(); native[0xcc8a]=1; native[0xcc6e]=1;
+        int at = 0xd040 + _entities.InteractionSlot(ghost)*256;
+        native[at]=1; native[at+1]=0x3e; native.AdvanceInteractions();
+        native[at+5]=6; native[at+6]=60; native[0xcfd0]=0x14;
+        native.Word(at+10,(int)(ghost.Position.Y*256)); native.Word(at+12,(int)(ghost.Position.X*256));
+        native[at+0x1a]=0x80;
+        // The source helper is loaded into the native script buffer. Seed
+        // its actual scriptend byte and the preceding wait's live counter.
+        var rom = ValidationRom.LoadCleanUs().Span;
+        byte sourceEnd = rom[0x15*0x4000+0x59f2-0x4000];
+        FailIf(sourceEnd!=0,"Ghost charge tail no longer terminates at the expected source scriptend.");
+        native[0xc300]=sourceEnd; native.Word(at+0x18,0xc300);
+        ((ICutsceneCommandHost)owner).RunNativeHandler(begin.Handler);
+        var tail = SomariaPrivate<ActorOwnedCutsceneScript>(owner,"_ghostChargeTail");
+        FailIf(tail.Counter1!=native[at+6],"Charge signal and native wait60 must carry on a single visit.");
+        int visits=0;
+        StepGameplayUpdates(61,Vector2.Zero,afterUpdate:() =>
+        {
+            native[0xcc00]=(byte)_entities.FrameCounter; native.AdvanceInteractions(); visits++;
+            FailIf(tail.Counter1!=native[at+6] || ghost.NativeDrawFlags!=native[at+0x1a] ||
+                native[at]!=0x81 || !ghost.Active || tail.Active!=(native[at+5]==6),
+                $"Ghost charge tail visit {visits}: native counter/scriptend must hide without deleting the slot.");
         });
         owner.Cancel(); _entities.Clear();
     }

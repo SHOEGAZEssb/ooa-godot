@@ -43,6 +43,8 @@ internal sealed class NayruIntroEvent :
     private int _birdTalkZ, _birdTalkSpeedZ, _birdTalkDirection;
     private readonly NayruGhostScriptHost _ghostScript;
     private readonly ActorOwnedCutsceneScript _humanVeranScript;
+    private readonly ActorOwnedCutsceneScript _ghostChargeTail;
+    private bool _ghostChargeHidden;
     private readonly CutsceneNativeBlockingCommand _ghostRiseCommand;
     private readonly int _ghostRiseSpeed, _ghostRevealUpdates;
     private readonly NayruLinkCutsceneMotion _linkMotion;
@@ -124,6 +126,8 @@ internal sealed class NayruIntroEvent :
         _birdRunner = new CutsceneCommandRunner(this);
         _ghostScript = new NayruGhostScriptHost(context, _nayruDatabase.GhostCommands);
         _humanVeranScript = new ActorOwnedCutsceneScript(this, "HumanVeran", _nayruDatabase.HumanVeranCommands);
+        _ghostChargeTail = new ActorOwnedCutsceneScript(this, "GhostVeran", _nayruDatabase.GhostChargeTailCommands,
+            HideGhostVeranAfterPossession);
         _ghostRiseCommand = _nayruDatabase.Commands.OfType<CutsceneNativeBlockingCommand>()
             .Single(command => command.Handler == "GhostInitialRise");
         var ghostOperands = _ghostRiseCommand.Payload.Split(',');
@@ -264,6 +268,8 @@ internal sealed class NayruIntroEvent :
         _impaRecoveryElapsed = -1;
         _ghostScript.Clear();
         _humanVeranScript.Clear();
+        _ghostChargeTail.Clear();
+        _ghostChargeHidden = false;
         _bearRunner.Clear();
         _bearTalked = false;
         ResetBirdConversation();
@@ -1041,6 +1047,7 @@ internal sealed class NayruIntroEvent :
         bool ghostScriptReady = _ghostRiseCounter == 0;
         UpdateNativeGhostAppearance();
 
+        _ghostChargeTail.AdvanceFrame();
         _ghostScript.AdvanceFrame();
         // Human Veran owns his own interactionRunScript counter and
         // textbox admission; the ghost script waits for his WRAM signal.
@@ -1509,10 +1516,13 @@ internal sealed class NayruIntroEvent :
         // flattened script portions do not yet retain the whole native
         // state, so leave those fields unknown until their owners do.
         int? substate = _nayruGhostRevealFlickerRemaining > 0 ? 0
-            : _ghostRiseCounter > 0 ? 1 : null;
+            : _ghostRiseCounter > 0 ? 1 : _ghostChargeTail.Active ? 6
+            : _ghostScript.Active ? 8 : _ghostChargeHidden ? 7 : null;
         int? counter = substate == 0 ? _nayruGhostRevealFlickerRemaining
-            : substate == 1 ? _ghostRiseCounter : null;
-        return new(1, OracleObjectPosition.FromPixels(ghost.Position), true,
+            : substate == 1 ? _ghostRiseCounter : substate == 6 ? _ghostChargeTail.Counter1
+            : substate == 7 ? 0 : null;
+        Vector2 position = _ghostScript.Active ? _ghostScript.PrecisePosition : ghost.Position;
+        return new(1, OracleObjectPosition.FromPixels(position), true,
             Counter1: counter, Substate: substate);
     }
 
@@ -1556,6 +1566,9 @@ internal sealed class NayruIntroEvent :
         // The native collision sound has already yielded while Nayru's
         // movement counter reached zero. Ghost writes $14 and enters wait60.
         _entities.RuntimeState.SetWramByte(0xcfd0, 0x14);
+        _ghostChargeTail.Start(_nayruActors["GhostVeran"]);
+        // writememory carries into wait60 on the same interaction visit.
+        _ghostChargeTail.AdvanceFrame();
         if (_nayruActors.IsUsingAnimation("Nayru", 2))
             Observe("PostChargeFacing", "Nayru", 2);
     }
@@ -1564,7 +1577,9 @@ internal sealed class NayruIntroEvent :
     {
         NpcCharacter nayru = _nayruActors["Nayru"];
         NpcCharacter ralph = _nayruActors["Ralph"];
-        _nayruActors.SetAnimation("Nayru", 2);
+        // Cutscene state 7 publishes $15. Nayru retains her current
+        // animation; Ralph's script leaves its facing loop for animation $00.
+        _entities.RuntimeState.SetWramByte(0xcfd0, 0x15);
         nayru.SetScriptPaletteOverride(null);
         _nayruActors.SetAnimation("Ralph", 0);
         _nayruTrackRalphVeranFacing = false;
@@ -1747,10 +1762,10 @@ internal sealed class NayruIntroEvent :
         _context.Sound.PlaySound(sound);
     }
 
-    private void HideGhostVeranAfterPossession()
+    private void HideGhostVeranAfterPossession(NpcCharacter ghost)
     {
-        if (!_nayruActors.TryGetValue("GhostVeran", out NpcCharacter? ghost))
-            return;
+        // scriptend in substate 6 hides, but retains, the original ghost slot.
+        _ghostChargeHidden = true;
         _nayruUpdateVeranFacingTarget = false;
         ghost.SetScriptVisible(false);
         if (ghost.Active && !ghost.Visible)
@@ -2021,6 +2036,8 @@ internal sealed class NayruIntroEvent :
         _nayruStage = NayruStage.None;
         _ghostScript.Clear();
         _humanVeranScript.Clear();
+        _ghostChargeTail.Clear();
+        _ghostChargeHidden = false;
         _bearRunner.Clear();
         _bearTalked = false;
         ResetBirdConversation();
@@ -2096,6 +2113,8 @@ internal sealed class NayruIntroEvent :
         _commandRunner.Clear();
         _ghostScript.Clear();
         _humanVeranScript.Clear();
+        _ghostChargeTail.Clear();
+        _ghostChargeHidden = false;
         _bearRunner.Clear();
         _bearTalked = false;
         ResetBirdConversation();
@@ -2363,8 +2382,6 @@ internal sealed class NayruIntroEvent :
             case "BeginGhostRumble": BeginGhostRumble(); break;
             case "BeginNayruPortalWait": _nayruActors["Nayru"].SetAnimationRate(1); break;
             case "FinishGhostCharge": FinishGhostCharge(); break;
-            case "HideGhostVeranAfterPossession": HideGhostVeranAfterPossession(); break;
-            case "BeginNayruPossessionRecovery": BeginNayruPossessionRecovery(); break;
             case "SpawnRalphSword": SpawnRalphSword(); break;
             case "SpawnPortalLightning":
                 SpawnNayruLightning(new Vector2(0x28, 0x24));
@@ -2409,6 +2426,7 @@ internal sealed class NayruIntroEvent :
             "LinkAftermathMotion" => _linkMotion.AftermathFinished,
             "WaitForGhostAppearance" => _nayruGhostRevealFlickerRemaining == 0,
             "WaitForHumanVeranSignal" => _entities.RuntimeState.ReadWramByte(0xcfd1) == 2,
+            "PossessionWhiteHold" => UpdatePossessionWhiteHold(commandUpdate, frames),
             "WaitForPossessionRecovery" => _nayruPossessionState is null,
             "WaitForImpaRecovery" => _impaRecoveryElapsed >= 182,
             "WaitForVignetteCompletion" => _nayruVignetteIndex switch
@@ -2426,6 +2444,13 @@ internal sealed class NayruIntroEvent :
             _ => throw new InvalidOperationException(
                 $"Unknown blocking Nayru cutscene handler '{handler}'.")
         };
+
+    private bool UpdatePossessionWhiteHold(int update, int frames)
+    {
+        if (update + 1 < frames) return false;
+        BeginNayruPossessionRecovery();
+        return true;
+    }
 
     private bool UpdateGhostFlight(CutsceneActorId? actor, int update, int frames, string payload)
     {

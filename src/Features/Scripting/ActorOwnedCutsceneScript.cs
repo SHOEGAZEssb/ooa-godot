@@ -7,17 +7,20 @@ internal sealed class ActorOwnedCutsceneScript : CutsceneCommandHost
     private readonly string _actorName;
     private readonly IReadOnlyList<CutsceneCommand> _commands;
     private readonly CutsceneCommandRunner _runner;
+    private readonly Action<NpcCharacter> _scriptEnded;
     private NpcCharacter? _actor;
 
     internal ActorOwnedCutsceneScript(ICutsceneCommandHost roomHost, string actorName,
-        IReadOnlyList<CutsceneCommand> commands)
+        IReadOnlyList<CutsceneCommand> commands, Action<NpcCharacter>? scriptEnded = null)
     {
         _roomHost = roomHost;
         _actorName = actorName;
         _commands = commands;
+        _scriptEnded = scriptEnded ?? (static actor => actor.SetActive(false));
         _runner = new(this);
     }
 
+    internal bool Active => _runner.Active;
     internal int Counter1 => _runner.NativeCounter1;
     internal void Start(NpcCharacter actor)
     {
@@ -48,7 +51,7 @@ internal sealed class ActorOwnedCutsceneScript : CutsceneCommandHost
     public override void WriteMemory(string binding, int value) => _roomHost.WriteMemory(binding, value);
     public override void ScriptEnded()
     {
-        _actor?.SetActive(false);
+        if (_actor is not null) _scriptEnded(_actor);
         _actor = null;
     }
 }

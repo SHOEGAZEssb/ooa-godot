@@ -20,7 +20,10 @@ public sealed partial class ValidationRoot
             NpcCharacter ralph = intro.ActorRegistry["Ralph"];
             nayru.Position = new Vector2(120, 24);
             ralph.Position = new Vector2(136, 80);
-            host.RunNativeHandler("BeginNayruPossessionRecovery");
+            var hold = new NayruIntroEventDatabase().Commands.OfType<CutsceneNativeBlockingCommand>()
+                .Single(command=>command.Handler=="PossessionWhiteHold");
+            FailIf(!host.UpdateNativeHandler(hold.Handler,null,hold.Frames-1,hold.Frames,hold.Payload),
+                "Native cutscene hold must publish the possession signal on its last visit.");
             FieldInfo stage = typeof(NayruIntroEvent).GetField("_nayruStage", BindingFlags.Instance | BindingFlags.NonPublic)!;
             stage.SetValue(intro, Enum.ToObject(stage.FieldType, 12));
             intro.CommandRunner.Start([new CutsceneWaitFramesCommand(new NayruIntroEventDatabase().Commands[0].Source, 1000)]);

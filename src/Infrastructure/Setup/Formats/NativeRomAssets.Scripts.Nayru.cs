@@ -88,6 +88,12 @@ internal sealed partial class NativeRomAssets
             case "Flicker": return Block(Read(25));
             case "FlickerSwordCue": return ("nativeblock", Dec(Read(25)), "Flicker\0PlaySwordObtained");
             case "FlickerDelay": return ("nativeblock", Dec(DelayFrames[op - 0xf0]), "Flicker");
+            case "PossessionWhiteHold":
+                // cutscene state 6 initializes wTmpcbb3 with the native
+                // white-hold duration once cfd0=$14.
+                if (Read(12) != 0x36)
+                    throw new InvalidDataException("Nayru possession hold no longer loads wTmpcbb3.");
+                return Block(Read(13));
             case "FadePossessionIn": return ("nativeblock", Dec(1 + 32 * Read(13)), "Fade\0in");
             case "FadeIn": return ("nativeblock", Dec(32), "Fade\0in");
             case "FadeOut": return ("nativeblock", Dec(32), "Fade\0out");

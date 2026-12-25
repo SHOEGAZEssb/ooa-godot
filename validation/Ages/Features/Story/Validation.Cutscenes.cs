@@ -4215,13 +4215,16 @@ public sealed partial class ValidationRoot
         FailIf(audiencePrograms.Any(command => !nayruTrace.Entries.Any(entry =>
             entry.Phase == CutsceneCommandTracePhase.Started && entry.Source == command.Source)),
             "Each imported audience script must execute its complete source command stream.");
+        FailIf(nayruDatabase.GhostChargeTailCommands.Any(command => !nayruTrace.Entries.Any(entry =>
+            entry.Phase == CutsceneCommandTracePhase.Started && entry.Source == command.Source)),
+            "Ghost Veran must execute every instruction of his independent charge tail.");
         FailIf(nayruDatabase.HumanVeranCommands.Any(command => !nayruTrace.Entries.Any(entry =>
             entry.Phase == CutsceneCommandTracePhase.Started && entry.Source == command.Source)),
             "Human Veran must execute every instruction of his independent source script.");
         CutsceneCommandTraceEntry[] nayruStarts = nayruTrace.Entries
             .Where(entry => entry.Phase == CutsceneCommandTracePhase.Started &&
                 !audienceSources.Contains(entry.Source.Script) &&
-                entry.Source.Script is not ("bearSubid00Script_part1" or "ghostVeranSubid1Script_part2" or "humanVeranScript" or
+                entry.Source.Script is not ("bearSubid00Script_part1" or "ghostVeranSubid1Script_part2" or "humanVeranScript" or "ghostVeranChargeTail" or
                     "birdScript_listeningToNayruGameStart" or "boySubid01Script" or "oldLadySubid1Script"))
             .ToArray();
         int importedTranslateCount = nayruDatabase.Commands

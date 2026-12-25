@@ -18,6 +18,7 @@ public sealed class NayruIntroEventDatabase
     public NayruIntroEventRecord Event { get; }
     internal IReadOnlyList<CutsceneCommand> Commands { get; }
     internal IReadOnlyList<CutsceneCommand> GhostCommands { get; }
+    internal IReadOnlyList<CutsceneCommand> GhostChargeTailCommands { get; }
     internal IReadOnlyList<CutsceneCommand> HumanVeranCommands { get; }
     internal IReadOnlyList<CutsceneCommand> BearCommands { get; }
     internal IReadOnlyList<CutsceneCommand> BirdCommands { get; }
@@ -84,6 +85,8 @@ public sealed class NayruIntroEventDatabase
             AgesGameContent.AssetRoot + "cutscenes/nayru_intro_commands.tsv");
         GhostCommands = CutsceneCommandCatalog.Load(
             AgesGameContent.AssetRoot + "cutscenes/nayru_ghost_commands.tsv");
+        GhostChargeTailCommands = CutsceneCommandCatalog.Load(
+            AgesGameContent.AssetRoot + "cutscenes/nayru_ghost_charge_tail_commands.tsv");
         HumanVeranCommands = CutsceneCommandCatalog.Load(
             AgesGameContent.AssetRoot + "cutscenes/nayru_human_commands.tsv");
         BearCommands = CutsceneCommandCatalog.Load(
@@ -101,7 +104,7 @@ public sealed class NayruIntroEventDatabase
         VignetteLadyCommands = CutsceneCommandCatalog.Load(
             AgesGameContent.AssetRoot + "cutscenes/nayru_vignettelady_commands.tsv");
         if (Commands[^1] is not CutsceneEndCommand || GhostCommands[^1] is not CutsceneEndCommand ||
-            HumanVeranCommands[^1] is not CutsceneEndCommand)
+            HumanVeranCommands[^1] is not CutsceneEndCommand || GhostChargeTailCommands[^1] is not CutsceneEndCommand)
         {
             throw new InvalidOperationException(
                 "Initial Nayru command streams must terminate in scriptend.");
