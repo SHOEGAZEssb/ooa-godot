@@ -3,6 +3,42 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void ValidateSeaEffectRoomAdmissionRom()
+    {
+        string pack = AgesGameContent.AssetRoot;
+        var data = SuctionPitDatabase.For(pack);
+        Image source = OracleGraphicsCache.LoadImage(pack + "gfx/spr_link.png");
+        Image hud = OracleGraphicsCache.LoadImage(pack + "gfx/gfx_hud.png");
+        var palettes = new BackgroundPaletteState(new Color[4], new Color[3,4]);
+        var animations = new OracleAnimationData(pack);
+        // The native routine scans the collision-specific table and the whole
+        // room storage, independent of Link's current movement or mount.
+        for (int collision = 0; collision < 6; collision++)
+        foreach (byte tile in new byte[] { 0x01, 0x3c, 0x3d, 0x3e, 0x3f, 0xe9, 0xeb })
+        {
+            var layout = new byte[80];
+            layout[0] = tile;
+            var room = new OracleRoomData(0, 0x97, 0, 0, collision, 0, layout, new byte[256],
+                source, hud, new byte[2048], new Color[6,4], palettes, animations) { AssetRoot = pack };
+            var native = new FrontendRom();
+            native[0xcc33] = (byte)collision;
+            native[0xcf00] = tile;
+            native.Call(0x7a12, 2); // createSeaEffectsPartIfApplicable
+            FailIf(data.ShouldSpawn(room) != (native[0xd0c0] != 0 && native[0xd0c1] == 0x2e),
+                $"Collision {collision:x2} tile {tile:x2}: native sea effect admission differs.");
+        }
+
+        ReinitializeGameplayForValidation();
+        LoadValidationRoom(0, 0x93);
+        FailIf(_currentRoom.ActiveCollisions != 0 || !data.ShouldSpawn(_currentRoom) ||
+            _entities.Entities<SuctionPitRoomEntity>().Count != 1,
+            "The original overworld room 0:93 must allocate PART$2e despite dry Link.");
+        var sea = _entities.Entities<SuctionPitRoomEntity>().Single();
+        StepGameplayUpdates(2, Vector2.Zero);
+        FailIf(sea.State != 1 || sea.Counter != 0x20,
+            "The surface controller must dispatch state zero and remain harmless on dry terrain.");
+    }
+
     private void ValidateSuctionPitsRom()
     {
         // source-derived literals, independently of the runtime table reader.

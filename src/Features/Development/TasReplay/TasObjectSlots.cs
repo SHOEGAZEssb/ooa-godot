@@ -852,7 +852,16 @@ internal sealed record TasObjectSlots(
                 var actor = entities.PartSlots.Resolve(i);
                 slot.occupied = actor is not null;
                 slot.owner = actor?.GetType().Name;
-                if (actor is LightableTorchRoomEntity torch)
+                if (actor is SuctionPitRoomEntity sea)
+                {
+                    slot.fields["enabled"] = entities.IsOutgoingEntity(sea) ? 2 : 1;
+                    slot.fields["id"] = 0x2e;
+                    slot.fields["subid"] = 0;
+                    slot.fields["state"] = sea.State;
+                    slot.fields["counter1"] = sea.Counter;
+                    slot.fields["visible"] = false;
+                }
+                else if (actor is LightableTorchRoomEntity torch)
                 {
                     slot.fields["id"] = PartId.LightableTorch;
                     slot.fields["subid"] = torch.NativeSubId;

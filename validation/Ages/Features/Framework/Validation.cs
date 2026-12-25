@@ -1174,6 +1174,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidatePollutedWaterTilesRom, requiresRom: true);
         RunIsolatedValidation(ValidateUnderwaterHoleRom, requiresRom: true);
         RunIsolatedValidation(ValidateSuctionPitsRom, requiresRom: true);
+        RunIsolatedValidation(ValidateSeaEffectRoomAdmissionRom, requiresRom: true);
         RunIsolatedValidation(ValidateOceanHazardsRom, requiresRom: true);
         RunIsolatedValidation(ValidateUnderwaterWarpHoleRom, requiresRom: true);
         RunIsolatedValidation(ValidateUnderwaterWaterRom, requiresRom: true);

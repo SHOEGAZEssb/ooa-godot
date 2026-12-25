@@ -66,10 +66,9 @@ internal sealed class SuctionPitDatabase
     internal bool TryGetCurrent(int mode, byte tile, out int angle) => _currents.TryGetValue((mode, tile), out angle);
     internal bool ShouldSpawn(OracleRoomData room)
     {
-        // surface ($00, including mounted objects) and indoor ($01) dispatch
-        // remain unsupported. Their source rows are retained explicitly, but
-        // this owner currently admits the dungeon/underwater branches only.
-        if (room.ActiveCollisions is not (2 or 4 or 5)) return false;
+        // createSeaEffectsPartIfApplicable scans the current collision table
+        // before any player or mount check. Even a dry surface room can own
+        // the controller; behavior is selected by the later PART visit.
         foreach (byte tile in room.Layout) if (_spawnTiles.Contains((room.ActiveCollisions, tile))) return true;
         return false;
     }
