@@ -3,7 +3,7 @@ namespace Oracles;
 
 internal sealed partial class ColoredCubeFlameRoomEntity : DungeonInteractionVisualEntity,
     IRoomEntity, IFixedRoomEntity, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
-    IScreenTransitionPreloadRoomEntity
+    IScreenTransitionPreloadRoomEntity, INativeObjectGraphicsInitialization
 {
     public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly ColoredCubePuzzleState _puzzle;
@@ -15,6 +15,9 @@ internal sealed partial class ColoredCubeFlameRoomEntity : DungeonInteractionVis
     internal int Palette => _palette;
     public bool UpdatesDuringDialogue => !_initialized;
     public bool UpdatesDuringRoomEntityFreeze => !_initialized;
+    public bool GraphicsOnlyOnRoomArrival => false;
+    public byte? PendingGraphicsHeader => !_initialized && _puzzle.CubePosition != 0
+        ? InteractionGraphicsHeaders.For(AssetRoot).Get(0x1a, 0) : null;
 
     internal ColoredCubeFlameRoomEntity(
         DungeonObjectRecord record,

@@ -5,7 +5,7 @@ namespace Oracles;
 internal sealed partial class ColoredCubeRoomEntity : DungeonInteractionVisualEntity,
     IRoomEntity, IFixedRoomEntity, IRoomEntityLifetime,
     IColoredCubePuzzleStateSource, IUpdatesDuringDialogueRoomEntity,
-    IUpdatesDuringRoomEntityFreeze, IScreenTransitionPreloadRoomEntity
+    IUpdatesDuringRoomEntityFreeze, IScreenTransitionPreloadRoomEntity, INativeObjectGraphicsInitialization
 {
     public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private static readonly int[,] RollAnimations =
@@ -39,6 +39,9 @@ internal sealed partial class ColoredCubeRoomEntity : DungeonInteractionVisualEn
     internal bool Moving => _moving;
     public bool UpdatesDuringDialogue => !_initialized;
     public bool UpdatesDuringRoomEntityFreeze => !_initialized;
+    public bool GraphicsOnlyOnRoomArrival => false;
+    public byte? PendingGraphicsHeader => !_initialized
+        ? InteractionGraphicsHeaders.For(AssetRoot).Get(0x19, _orientation) : null;
 
     internal ColoredCubeRoomEntity(
         DungeonObjectRecord record,

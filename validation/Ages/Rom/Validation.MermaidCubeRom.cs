@@ -4,6 +4,51 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void ValidateColoredCubeGraphicsRom()
+    {
+        WithGameplayCheckpoint(OracleGame.Ages, (root, _) =>
+        {
+            var session = root._gameplaySession!;
+            var rooms = session.Rooms;
+            var world = session.Entities;
+            var player = root._scene.Player;
+            const int group = 4, room = 0x20, cursor = 0xcc06, headers = cursor + 2;
+            var destination = rooms.GetRoom(group, room);
+            foreach (bool warm in new[] { false, true })
+            {
+                world.Clear();
+                world.BeginScreenTransition(group, destination, Vector2.Right * destination.Width, player);
+                rooms.RuntimeState.SetField("wScrollMode", 8);
+                var native = new BraceletRom(destination, player.PrecisePosition, ObjectDirection.Right,
+                    session.Inventory.ActiveRing, game: OracleGame.Ages);
+                native.LoadSave(rooms.SaveData);
+                native.SetNativeByte(0xcc2d, group);
+                native.SetNativeByte(0xcc30, room);
+                native[0xcd00] = 8;
+                native.ParseObjectAddress(NativeObjectStreamDatabase.For(rooms.AssetRoot).Root(group, room));
+                for (int address = cursor; address < headers + 16; address++)
+                {
+                    byte value = warm && address == headers + 12 ? (byte)0x77 :
+                        warm && address == headers + 14 ? (byte)0x76 : (byte)0;
+                    native.SetNativeByte(address, value);
+                    rooms.RuntimeState.SetWramByte(address, value);
+                }
+                native.AdvanceInteractions(world.FrameCounter);
+                var transfers = new List<byte>();
+                int previousUpdate = world.FrameCounter;
+                using (var pass = world.RunObjectPass(FixedUpdateClock.UpdateDelta, player))
+                    while (pass.MoveNext()) transfers.Add(pass.Current);
+                for (int address = cursor; address < headers + 16; address++)
+                    FailIf(native.ReadNativeByte(address) != rooms.RuntimeState.ReadWramByte(address),
+                        $"Cube graphics {(warm ? "warm" : "cold")} residency at ${address:x4}: native ${native.ReadNativeByte(address):x2}, clone ${rooms.RuntimeState.ReadWramByte(address):x2}.");
+                FailIf(!transfers.SequenceEqual(warm ? Array.Empty<byte>() : new byte[] { 0x77, 0x76 }) ||
+                    world.FrameCounter != previousUpdate,
+                    $"Cube and flame state-zero graphics must resume the same object pass, transfers {string.Join(",", transfers)}.");
+                world.FinishScreenTransition();
+            }
+        });
+    }
+
     private void ValidateColoredCubePushAdmissionRom()
     {
         LoadValidationRoom(4, 0x20);

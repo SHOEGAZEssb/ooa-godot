@@ -851,6 +851,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateMermaidPatternsRom, requiresRom: true);
         RunIsolatedValidation(ValidateMermaidCubeRom, requiresRom: true);
         RunIsolatedValidation(ValidateColoredCubePushAdmissionRom, requiresRom: true);
+        RunIsolatedValidation(ValidateColoredCubeGraphicsRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateMermaidChangingFloorRom, requiresRom: true);
         RunIsolatedValidation(ValidateMermaidBossKeyRom, requiresRom: true);
         RunIsolatedValidation(ValidateMermaidEraWallsRom, requiresRom: true);
