@@ -38,8 +38,6 @@ public partial class GameRoot : IGameplayObjectPhases, IGameplayForegroundPhases
     internal DeathRespawnPointController _deathRespawnPoints => _gameplaySession!.Checkpoints;
     internal LinkSummonedArrival? _arrival;
     private PirateShipCourse? _pirateShipCourse;
-    private int _deferredIntroMusicGroup = -1;
-    private int _deferredIntroMusicRoom = -1;
 
     internal double _animationTicks;
 
@@ -601,8 +599,6 @@ public partial class GameRoot : IGameplayObjectPhases, IGameplayForegroundPhases
         _applicationInput.Clear();
         _saveWriteRequests = 0;
         _arrival = null;
-        _deferredIntroMusicGroup = -1;
-        _deferredIntroMusicRoom = -1;
         _debugSavestateStatus = string.Empty;
         _debugSavestateStatusFrames = 0.0;
         _animationTicks = 0.0;
@@ -628,49 +624,15 @@ public partial class GameRoot : IGameplayObjectPhases, IGameplayForegroundPhases
 
     private void ApplyRoomMusic(int group, OracleRoomData room)
     {
-        _deferredIntroMusicGroup = -1;
-        _deferredIntroMusicRoom = -1;
         if (_transitions?.SuppressesDestinationMusic == true)
             return;
 
         bool playableIntro =
             _saveData.HasGlobalFlag(AgesGlobalFlag.PregameIntroDone) &&
             !_saveData.HasGlobalFlag(GlobalFlag.IntroDone);
-        if (!playableIntro)
-        {
-            _sound.CheckPlayRoomMusic();
-            return;
-        }
-
-        // INTERAC_PLAY_NAYRU_MUSIC $2f exists in 0:49, not on Nayru's
-        // gathering screen. Destination interactions remain frozen during a
-        // scroll, so its volume-2 override starts only when that scroll ends.
-        if (group == 0 && room.Id == 0x49)
-        {
-            if (_transitions is not null && _transitions.ScrollActive)
-            {
-                _deferredIntroMusicGroup = group;
-                _deferredIntroMusicRoom = room.Id;
-                return;
-            }
-            PlayNayruApproachMusic();
-        }
-
-        // all other room assignments are suppressed until an intro
-        // interaction explicitly changes the active track.
+        // Intro room-music handoffs are owned by their placed interactions.
+        if (!playableIntro) _sound.CheckPlayRoomMusic();
     }
-
-    private void ApplyDeferredIntroMusic()
-    {
-        if (_deferredIntroMusicGroup != _rooms.ActiveGroup ||
-            _deferredIntroMusicRoom != _rooms.CurrentRoom.Id)
-            return;
-
-        _deferredIntroMusicGroup = -1;
-        _deferredIntroMusicRoom = -1;
-        PlayNayruApproachMusic();
-    }
-
 
     internal bool Collides(Vector2 playerPosition) => _collision.Collides(playerPosition);
     internal bool TryInteract(Player player) => _interactions.TryInteract(player);

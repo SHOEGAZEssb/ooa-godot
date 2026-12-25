@@ -355,6 +355,18 @@ internal sealed class NayruIntroEvent :
             Cancel(deactivateActors: false);
     }
 
+    internal NativeLogicOnlyRoomEntity CreateMusicOverride(OracleRoomData room, NativeObjectInstruction source) =>
+        new(NpcCharacter.CreateLogicOnly(room, source), _entities.RuntimeState, _player, (entity, _) =>
+        {
+            // playNayruMusic.s: a one-visit interaction, even when the intro is completed.
+            if (!_rooms.SaveData.HasGlobalFlag(GlobalFlag.IntroDone))
+            {
+                _context.Sound.PlayMusicIfChanged(SoundId.MusNayru);
+                _context.Sound.SetMusicVolume(2);
+            }
+            entity.Delete();
+        });
+
     private void UpdateFollowingImpa()
     {
         if ((_nayruStage is >= NayruStage.Crowd and <= NayruStage.TriggerPostText or

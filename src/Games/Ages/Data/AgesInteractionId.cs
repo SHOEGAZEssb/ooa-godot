@@ -19,6 +19,8 @@ public static class AgesInteractionId
     public const int TileFiller = 0x25;
     // constants/ages/interactions.s: INTERAC_OLD_MAN_WITH_RUPEES
     public const int OldManWithRupees = 0x2e;
+    // constants/ages/interactions.s: INTERAC_PLAY_NAYRU_MUSIC
+    public const int PlayNayruMusic = 0x2f;
     // constants/ages/interactions.s: INTERAC_SHOOTING_GALLERY
     public const int ShootingGallery = 0x30;
     // constants/ages/interactions.s: INTERAC_IMPA_IN_CUTSCENE

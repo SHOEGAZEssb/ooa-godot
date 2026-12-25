@@ -78,12 +78,6 @@ public partial class GameRoot
             () => Mathf.FloorToInt(_transitions.WorldToGameplayScreen(_player.Position).Y),
             _sound, () => _sound.PlaySound(SoundId.SndSplash));
 
-    private void PlayNayruApproachMusic()
-    {
-        _sound.PlayMusicIfChanged(SoundId.MusNayru);
-        _sound.SetMusicVolume(2);
-    }
-
     internal bool TryDisplayEraInfoAfterInitialRoomLoad(
         InitialRoomLoadKind initialRoomLoadKind) =>
         initialRoomLoadKind switch
@@ -123,7 +117,6 @@ public partial class GameRoot
             _warpFade, _hud, _dialogue, _entities,
             _deathRespawnPoints, _sound, timePortals);
         session.BindTransitions(_transitions, _collision);
-        _transitions.ScrollingTransitionFinished += _ => ApplyDeferredIntroMusic();
         _entities.TimePortalEntered += portal =>
             _transitions.ApplyTimePortalWarp(_player, portal);
         _entities.RoomInitializing += InitializeRoomEntryEffects;

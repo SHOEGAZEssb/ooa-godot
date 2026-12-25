@@ -3534,13 +3534,17 @@ public sealed partial class ValidationRoot
         _transitions.BeginValidationScroll(_player, Vector2I.Up, 0x49);
         FailIf(
             _sound.ActiveMusic != SoundId.MusFairyFountain ||
-            _sound.MusicVolume != 3,
-            "INTERAC_PLAY_NAYRU_MUSIC $2f ran before the 0:59 -> 0:49 scroll completed.");
+            _sound.MusicVolume != 3 || !_entities.EntityAdapters<NativeLogicOnlyRoomEntity>().Any(entity =>
+                entity.Npc.Record.Id == AgesInteractionId.PlayNayruMusic),
+            "Placed $2f must reserve its interaction before the first destination object update.");
+        bool MusicControllerPresent() => _entities.EntityAdapters<NativeLogicOnlyRoomEntity>().Any(entity =>
+            entity.Npc.Record.Id == AgesInteractionId.PlayNayruMusic);
+        for (int visit = 0; visit < 10 && _transitions.ScrollActive && MusicControllerPresent(); visit++)
+            StepHostGameplayUpdates(1, Vector2.Zero);
+        FailIf(!_transitions.ScrollActive || _sound.ActiveMusic != SoundId.MusNayru || _sound.MusicVolume != 2 ||
+            MusicControllerPresent(),
+            $"INTERAC_PLAY_NAYRU_MUSIC must run and delete during the incoming scroll: scroll={_transitions.ScrollActive}, music={_sound.ActiveMusic:x2}, volume={_sound.MusicVolume}, retained={MusicControllerPresent()}.");
         FinishActiveScrollingTransitionForValidation();
-        FailIf(
-            _sound.ActiveMusic != SoundId.MusNayru ||
-            _sound.MusicVolume != 2,
-            "Room 0:49 did not start MUS_NAYRU with volume 2 after its incoming scroll.");
         _transitions.BeginValidationScroll(_player, Vector2I.Up, roomId);
         FailIf(
             _sound.ActiveMusic != SoundId.MusNayru ||
@@ -4309,6 +4313,16 @@ public sealed partial class ValidationRoot
         _saveData.SetRoomFlag(group, roomId, OracleSaveData.RoomFlag40, value: false);
         _saveData.SetRoomFlag(group, roomId, OracleSaveData.RoomFlag80, value: false);
         _roomEvents.CommandTraceSink = null;
+        LoadValidationRoom(group, 0x49);
+        _sound.PlayMusicIfChanged(SoundId.MusOverworld);
+        _sound.SetMusicVolume(3);
+        FailIf(!_entities.EntityAdapters<NativeLogicOnlyRoomEntity>().Any(entity =>
+            entity.Npc.Record.Id == AgesInteractionId.PlayNayruMusic),
+            "Completed intro still allocates the placed $2f interaction before its visit.");
+        _entities.AdvanceEntityFrames(FixedUpdateClock.UpdateDelta, _player);
+        FailIf(_sound.ActiveMusic != SoundId.MusOverworld || _sound.MusicVolume != 3 ||
+            _entities.EntityAdapters<NativeLogicOnlyRoomEntity>().Any(entity => entity.Npc.Record.Id == AgesInteractionId.PlayNayruMusic),
+            "Completed intro $2f must delete without changing the existing music.");
         GD.Print("Validated room 0:39's pre-GLOBALFLAG_INTRO_DONE $6b:$01 audience, " +
             "$01/$02/$04/$08/$10 talk mask, cplinkx/turnToFaceLink talk facings, bird " +
             "$02/$03 hop, bit-7 textbox animation, and exact pose resets, " +

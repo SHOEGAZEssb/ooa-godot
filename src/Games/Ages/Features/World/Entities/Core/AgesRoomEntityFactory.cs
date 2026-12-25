@@ -8,6 +8,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
 {
     internal MooshRescueEvent? MooshRescue { get; set; }
     internal ImpaIntroEvent? ImpaIntro { get; set; }
+    internal NayruIntroEvent? NayruIntro { get; set; }
     internal RickyGlovesEvent? RickyGloves { get; set; }
     internal MooshGoodbyeEvent? MooshGoodbye { get; set; }
     internal Func<NpcRecord, IRoomEntity>? BlackTowerRalphFactory { get; set; }
@@ -758,12 +759,17 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                 instruction.Id is InteractionId.MovingSideScrollPlatform or InteractionId.DisappearingPlatform or InteractionId.Roller) return 0;
             if (instruction.Opcode == 8 && instruction.Id == PartId.TriforceStone && ImpaIntro is not null)
                 return 0;
+            if (instruction.IsInteraction && instruction.Id == AgesInteractionId.PlayNayruMusic && NayruIntro is not null)
+                return 0;
             // other main-data interactions have typed construction bindings above.
             return enemies.PlacementOrder(group, room.Id, instruction.Address);
         }
     }
 
     public IRoomEntity CreateStreamInteraction(NativeObjectInstruction source, OracleRoomData room, EnemyPlacementContext placement) =>
+        source is { Id: AgesInteractionId.PlayNayruMusic, SubId: 0 } ?
+            (NayruIntro ?? throw new InvalidOperationException($"{source.Source}: music override requires the Ages story session."))
+                .CreateMusicOverride(room, source) :
         source is { Opcode: 1 or 2, Id: InteractionId.Roller, SubId: <= 2 } ? _common.CreateDungeonRoller(source, room) :
         source is { Opcode: 1 or 2, Id: InteractionId.DisappearingPlatform } ? _common.CreateDisappearingPlatform(source) :
         source is { Opcode: 1 or 2, Id: InteractionId.MovingSideScrollPlatform } ?
