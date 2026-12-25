@@ -7,14 +7,17 @@ internal sealed class LynnaShopItemRoomEntity(ShopItem item, OracleRuntimeState?
         IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, IScreenTransitionPreloadRoomEntity
 {
     private bool _initialized = initialize is null;
-    public bool Finished { get; private set; }
+    private bool _initializationFailed;
+    // shopItemState5 deletes the purchased interaction once its text closes.
+    // The slot lifetime follows the stock, not merely its hidden presentation.
+    public bool Finished => _initializationFailed || Entity.Removed;
     public bool UpdatesDuringDialogue => !_initialized;
     public bool UpdatesDuringRoomEntityFreeze => !_initialized;
     private void Initialize()
     {
         if (_initialized || Finished || (memory!.ReadField("wInShop") & 2) == 0) return;
         _initialized = true;
-        Finished = !initialize!();
+        _initializationFailed = !initialize!();
     }
     public ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)
     {

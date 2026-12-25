@@ -161,6 +161,8 @@ public sealed partial class ValidationRoot
                 if (!full) inventory.ApplyDamage(4);
                 inventory.AddRupees(rupees - inventory.Rupees);
                 var item = root._entities.Entities<ShopItem>().Single(i => i.Record.SubId == 1);
+                var slotOwner = root._entities.EntityAdapters<IRoomEntity>()
+                    .Single(entity => ReferenceEquals(entity.PresentationNode, item));
                 link.SetScriptedPosition(item.ShelfPosition + Vector2.Down * 16);
                 link.Face(Vector2I.Up);
                 app.Step(1, Vector2.Zero);
@@ -230,6 +232,9 @@ public sealed partial class ValidationRoot
                     {
                         int health = rom[AgesWramAddress.wLinkHealth];
                         Vector2 position = new(rom.Word(0xd00c) / 256f, rom.Word(0xd00a) / 256f);
+                        bool slotOccupied = root._entities.InteractionSlots.IndexOf(slotOwner) >= 0;
+                        FailIf(slotOccupied != (rom[0xd240] != 0),
+                            $"{at}: bought stock slot occupancy clone {slotOccupied}, ROM ${rom[0xd240]:x2}.");
                         FailIf(inventory.HealthQuarters != health || item.Removed != (rom[0xd240] == 0) ||
                             memory.ReadField("wLinkForceState") != rom[force] ||
                             link.NativeNormalStateForInteraction != (rom[0xd004] == 1) ||

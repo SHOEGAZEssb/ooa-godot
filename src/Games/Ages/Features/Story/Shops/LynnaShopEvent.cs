@@ -388,7 +388,15 @@ internal sealed partial class LynnaShopEvent : IRoomEntryEvent, IUpdatesDuringDi
     {
         // shopItemState5 clears both masks before deleting the bought item.
         _purchaseInput.SetDisabledObjects(0);_purchaseInput.SetMenuDisabled(0);
-        _item?.FinishPurchase(_context.Player);
+        if (_item is { } item)
+        {
+            item.FinishPurchase(_context.Player);
+            // The state5 visit can occur after the regular entity sweep
+            // during textbox dispatch. Retire its slot on that visit.
+            var stock = _context.Entities.EntityAdapters<LynnaShopItemRoomEntity>()
+                .FirstOrDefault(candidate => ReferenceEquals(candidate.Node, item));
+            if (stock is not null) _context.Entities.RetireEntity(stock);
+        }
         _item = null;
         FinishShopkeeperTalk();
     }

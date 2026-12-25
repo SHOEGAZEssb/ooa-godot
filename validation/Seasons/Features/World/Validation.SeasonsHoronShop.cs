@@ -121,8 +121,12 @@ public sealed partial class ValidationRoot
             ExpectText(0x004d);
             FailIf(s.Inventory.Rupees != 0 || s.Inventory.Bombs != 0x10 || s.Memory.ReadField("wMenuDisabled") == 0,
                 $"Expected 10 bombs for 20 Rupees, got {s.Inventory.Bombs:x2} and {s.Inventory.Rupees} Rupees.");
+            var boughtSlot = Stock().Single(slot => ReferenceEquals(slot.Item, bombs));
+            FailIf(s.Entities.InteractionSlots.IndexOf(boughtSlot) < 0,
+                "Purchased stock must keep its slot until the reward text closes.");
             Close();
-            FailIf(Stock().Length != 2, "Purchased stock must disappear after the reward text.");
+            FailIf(Stock().Length != 2 || s.Entities.InteractionSlots.IndexOf(boughtSlot) >= 0,
+                "Purchased stock must release its physical interaction slot after the reward text.");
             Enter();
             Lift(4);
             s.Link.SetScriptedPosition(new(80, 106));
