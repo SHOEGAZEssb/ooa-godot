@@ -7,8 +7,10 @@ namespace Oracles;
 /// </summary>
 internal sealed class ForestFairyFlight : NpcCharacterRoomEntityAdapter,
     INativeInteractionRoomEntity, IFixedRoomEntity, IRoomEntityLifetime,
-    IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
+    IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, INativeObjectGraphicsInitialization
 {
+    // forestFairy_initCollisionRadiusAndSetZAndIncState sets zh=$fc.
+    private const int NativeHeight = -4;
     private readonly FairiesWoodsDatabase _database;
     private readonly FairiesWoodsEventRecord _event;
     private readonly OracleRuntimeState _runtime;
@@ -34,6 +36,9 @@ internal sealed class ForestFairyFlight : NpcCharacterRoomEntityAdapter,
     internal bool Active { get; private set; } = true;
     public bool Finished => !Active;
     public bool NativeInitializationPending => _stateZeroPending && Active;
+    public bool GraphicsOnlyOnRoomArrival => false;
+    public byte? PendingGraphicsHeader => NativeInitializationPending
+        ? InteractionGraphicsHeaders.For(AssetRoot).Get(AgesInteractionId.ForestFairy, _subId) : null;
     public bool UpdatesDuringDialogue => _stateZeroPending;
     public bool UpdatesDuringRoomEntityFreeze => _stateZeroPending;
     internal int PresetIndex => _presetIndex;
@@ -81,8 +86,8 @@ internal sealed class ForestFairyFlight : NpcCharacterRoomEntityAdapter,
         actor.Name = name; actor.SetAnimationRate(0); actor.SetBlocksLink(false); actor.SetCollisionRadii(4, 4);
         return new ForestFairyFlight(data, context.Entities.RuntimeState, context.Sound,
             position => context.Entities.TryCreateInteraction(new InteractionSparkleSpawn(position, 0,
-                new(AgesGameContent.AssetRoot, visual.SparkleSprite, visual.SparkleTileBase, visual.SparklePalette, visual.SparkleAnimation), Subid: 2)),
-            actor, preset, position => context.Entities.TryCreateInteraction(new PuzzlePuffSpawn(position, visual.PuffSound)), subId);
+                new(AgesGameContent.AssetRoot, visual.SparkleSprite, visual.SparkleTileBase, visual.SparklePalette, visual.SparkleAnimation), Subid: 2, ZHigh: NativeHeight)),
+            actor, preset, position => context.Entities.TryCreateInteraction(new PuzzlePuffSpawn(position, visual.PuffSound, ZHigh: NativeHeight)), subId);
     });
 
     public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns) => Advance(frame.Counter);
@@ -293,7 +298,7 @@ internal sealed class ForestFairyFlight : NpcCharacterRoomEntityAdapter,
     private void UpdateActorPosition()
     {
         Actor.Position = new Vector2(PositionX, PositionY);
-        Actor.SetScriptDrawOffset(new Vector2(0, -4));
+        Actor.SetScriptDrawOffset(new Vector2(0, NativeHeight));
     }
 
     private void SpawnPuffAndDelete()

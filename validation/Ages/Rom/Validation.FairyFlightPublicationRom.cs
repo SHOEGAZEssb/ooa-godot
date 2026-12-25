@@ -29,6 +29,22 @@ public sealed partial class ValidationRoot
                 native.UpdateGameplay(0, 0, 0xff, _entities.FrameCounter, afterInteractions: () =>
                 { for (int i = 0; i < 4; i++) expected[i] = native[0xcec0 + i]; });
                 CompareFairyInteractionSlotsRom(native, $"fairy flight ${subId:x2}/${preset:x2} visit{updates + 1}, batch={batched}");
+                // objectCreateInteraction and objectCreatePuff copy the
+                // source's high XYZ bytes, including the fairy's height.
+                foreach (var (entity, slot) in _entities.InteractionSlots.OccupiedSlots())
+                {
+                    if (entity is IRoomEntityLifetime { Finished: true }) continue;
+                    int child = 0xd040 + slot * 256;
+                    int? height = entity.PresentationNode switch
+                    {
+                        InteractionSparkleEffect sparkle => sparkle.ZHigh,
+                        StationaryDebrisEffect puff => puff.ZHigh,
+                        _ => null
+                    };
+                    if (height is int z)
+                        FailIf(z != unchecked((sbyte)native[child + 15]),
+                            $"Fairy flight ${subId:x2}/${preset:x2} visit {updates + 1}: child slot {slot} height {z} differs from native {unchecked((sbyte)native[child + 15])}.");
+                }
                 updates++;
                 if (native[at] != 0 && (beforeY != native.Word(at + 10) || beforeX != native.Word(at + 12)) && !text) motions++;
                 if (flight.Stage == (int)FairyFlightStage.Circle) circleVisits++;
