@@ -1,29 +1,45 @@
 
 namespace Oracles;
 
-internal sealed class LightningRoomEntity : IRoomEntity,IFixedRoomEntity,IRoomEntityLifetime
+/// <summary>Native PART_LIGHTNING allocation and its shared effect handler.</summary>
+internal sealed class LightningRoomEntity : IRoomEntity, IFixedRoomEntity, IRoomEntityLifetime
 {
-    public NativeObjectPool NativePool => NativeObjectPool.Part;
     private readonly LightningEffect _effect;
-    private readonly RoomEntityManager _owner;
-    private int _updates;
-    private readonly bool _signalCutscene;
-    public Node2D Node {get;}
+    public NativeObjectPool NativePool => NativeObjectPool.Part;
+    public Node2D Node { get; }
     public bool Finished => _effect.Finished;
-    internal LightningRoomEntity(NpcCharacter actor, LightningEffect effect)
+    internal int? NativeSubId { get; }
+    internal int? NativeVar03 { get; }
+    internal int State => _effect.State;
+    internal int RandomOffset => _effect.RandomOffset;
+    internal int AnimationCounter => _effect.AnimationCounter;
+    internal int AnimationParameter => _effect.AnimationParameter;
+    internal int ZFixed => (int)(((NpcCharacter)Node).ScriptDrawOffset.Y * 256);
+    internal int? VisibleFlags => ((NpcCharacter)Node).NativeDrawFlags;
+
+    internal LightningRoomEntity(NpcCharacter actor, LightningEffect effect, int? subId = null, int? var03 = null)
     {
-        Node = actor; _effect = effect; _owner = null!;
+        Node = actor;
+        _effect = effect;
+        NativeSubId = subId;
+        NativeVar03 = var03;
     }
-    internal LightningRoomEntity(RoomEventContext context,Vector2 position,bool signalCutscene = true)
+
+    internal LightningRoomEntity(RoomEventContext context, Vector2 position, bool signalCutscene = true,
+        int? subId = null, int? var03 = null)
     {
-        _owner=context.Entities;_signalCutscene=signalCutscene;
-        var actor=NpcCharacter.CreateFromRecord(new SharedEffectDatabase(context.Entities.AssetRoot).Effect("Lightning").ToNpcRecord(0,0x38,(int)position.Y,(int)position.X), context.Entities.AssetRoot);Node=actor;
-        _effect=new(actor,()=>_owner.Random.Next().Value,context.Sound.PlaySound,_owner.BeginScreenShake,p=>
-        {
-            if(_owner.InteractionSlotAvailable)_owner.Spawn<KillEnemyPuffEffect>(new KillEnemyPuffSpawn(p));
-        }, context.Entities.AssetRoot);
+        var owner = context.Entities;
+        var actor = NpcCharacter.CreateFromRecord(
+            new SharedEffectDatabase(owner.AssetRoot).Effect("Lightning").ToNpcRecord(0, 0x38,
+                (int)position.Y, (int)position.X), owner.AssetRoot);
+        Node = actor;
+        NativeSubId = subId;
+        NativeVar03 = var03;
+        _effect = new(actor, () => owner.Random.Next().Value, context.Sound.PlaySound, owner.BeginScreenShake,
+            point => owner.TryCreateInteraction(new KillEnemyPuffSpawn(point)), owner.AssetRoot,
+            signalCutscene ? () => owner.RuntimeState.SetWramByte(0xcfd2, 0xff) : null);
     }
-    public void UpdateFrame(RoomEntityFrame frame,ICollection<RoomEntitySpawn> spawns)
-    {_effect.UpdateFrame();if(++_updates>=3&&!Finished&&_signalCutscene)_owner.RuntimeState.SetWramByte(0xcfd2,0xff);}
+
+    public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns) => _effect.UpdateFrame();
     public void SetTransitionDrawOffset(Vector2 offset) => ((NpcCharacter)Node).SetTransitionDrawOffset(offset);
 }

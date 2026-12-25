@@ -21,6 +21,10 @@ internal sealed class LightningEffect
     private int _state, _randomOffset, _frame, _counter;
     private int _parameter;
     internal bool Finished { get; private set; }
+    internal int State => _state;
+    internal int RandomOffset => _randomOffset;
+    internal int AnimationCounter => _counter;
+    internal int AnimationParameter => _parameter;
     internal LightningEffect(NpcCharacter actor, Func<int> random, Action<int> sound,
         Action<int> shake, Action<Vector2> debris, string assetRoot, Action? struck = null)
     {
@@ -30,6 +34,7 @@ internal sealed class LightningEffect
         _actor = actor; _random = random; _sound = sound; _shake = shake; _debris = debris;
         actor.SetAnimationRate(0); actor.SetScriptVisible(false);
         actor.SetFixedDrawPriority(ObjectDrawPriority.InFrontOfLinkZIndex); // objectSetVisible81
+        actor.ClearNativeVisibility();
     }
     internal void UpdateFrame()
     {

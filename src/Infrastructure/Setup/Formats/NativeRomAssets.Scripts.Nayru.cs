@@ -24,7 +24,6 @@ internal sealed partial class NativeRomAssets
             return site.Handler switch
             {
                 "GhostSound" => ("nativeyield", "", $"BeginGhostReturnFlicker:{Read(34):x2}"),
-                "LightningSignalWait" => Wait(2), // the lightning actor signals on its second update.
                 "VignettePause" => Wait(Read(10)),
                 "VignetteShortPause" => Wait(Read(5)),
                 "VignetteText" => ("dialogue", Word(at + 10).ToString("x4"), ""),

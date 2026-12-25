@@ -31,6 +31,9 @@ internal sealed class NayruIntroEvent :
     private int _monkeyTalkDirection;
     private static readonly string[] AudienceContactOrder = ["Bear", "Monkey", "Rabbit", "Boy"];
     private readonly List<TimedNayruEffect> _nayruEffects = new();
+    private readonly List<LightningRoomEntity> _nayruLightning = new();
+    private enum PortalControllerState { Inactive, WaitForRalph, WaitForLightning, Open }
+    private PortalControllerState _portalController;
     private readonly List<(FloatingMusicNoteRoomEntity Note, Vector2 Origin, bool Left)> _singingNotes = new();
     private readonly List<NayruVignetteMonkeyState> _nayruVignetteMonkeys = new();
     private readonly CutsceneCommandRunner _commandRunner;
@@ -267,6 +270,7 @@ internal sealed class NayruIntroEvent :
         _entities.RuntimeState.SetWramByte(0xcfde, 0);
         _nayruNoteSpawnCount = 0;
         _nayruLightningSpawnCount = 0;
+        _portalController = PortalControllerState.Inactive;
         _nayruGhostRevealFlickerRemaining = 0;
         _ghostRiseCounter = -1;
         _nayruTrackLinkVeranFacing = false;
@@ -513,6 +517,9 @@ internal sealed class NayruIntroEvent :
                 break;
             case NayruStage.SingingFadeOut:
                 UpdateNayruSingingFade(fadeIn: false);
+                break;
+            case NayruStage.Script:
+                AdvancePortalController();
                 break;
             case NayruStage.SingingRestoreRoom:
                 // native state3 restores graphics and visibility, then enters
@@ -1182,7 +1189,7 @@ internal sealed class NayruIntroEvent :
                 641 => new Vector2(0x68, 0x38),
                 _ => new Vector2(0x98, 0x48)
             };
-            SpawnNayruLightning(position);
+            SpawnNayruLightning(position, subId: 1);
         }
         if (frame == 681)
             SpawnNayruLightning(guy.Position);
@@ -1470,35 +1477,34 @@ internal sealed class NayruIntroEvent :
         Observe("VignetteExclamation", name, _nayruVignetteExclamationCount, position);
     }
 
-    private NpcCharacter SpawnNayruEffect(
-        string template,
-        Vector2 position,
-        string name)
+    private void SpawnNayruLightning(Vector2 position, int? subId = null)
     {
-        EffectRecord effect = _nayruDatabase.Effect(template);
-        NpcCharacter actor = _entities.Spawn<NpcCharacter>(new CutsceneNpcSpawn(
-            effect.ToNpcRecord(
-                _rooms.ActiveGroup,
-                _rooms.CurrentRoom.Id,
-                Mathf.RoundToInt(position.Y),
-                Mathf.RoundToInt(position.X)),
-            $"NayruIntroEffect_{name}"));
-        actor.Position = position;
-        actor.SetScriptAnimation(effect.Animation);
-        float velocityX = effect.VelocityXFixed / 256.0f;
-        _nayruEffects.Add(new TimedNayruEffect(
-            actor,
-            effect.Duration,
-            new Vector2(velocityX, effect.VelocityYFixed / 256.0f),
-            template == "Lightning" ? SoundId.SndLightning : SoundId.MusNone));
-        return actor;
-    }
-
-    private void SpawnNayruLightning(Vector2 position)
-    {
-        SpawnNayruEffect("Lightning", position, $"Lightning{_nayruLightningSpawnCount}");
+        if (!_entities.PartSlotAvailable) return;
+        var lightning = new LightningRoomEntity(_context, position, subId: subId, var03: 1);
+        lightning.Node.Name = $"NayruIntroEffect_Lightning{_nayruLightningSpawnCount}";
+        _entities.AddEntity(lightning);
+        _nayruLightning.Add(lightning);
         _nayruLightningSpawnCount++;
         Observe("LightningSpawn", value: _nayruLightningSpawnCount, position: position);
+    }
+
+    private void AdvancePortalController()
+    {
+        // cutscene state 8/9 dispatches before updateAllObjects. The shared
+        // PART_LIGHTNING publishes cfd2 only from its own state-2 visit.
+        if (_portalController == PortalControllerState.WaitForRalph &&
+            _entities.RuntimeState.ReadWramByte(0xcfd0) == 0x18)
+        {
+            _portalController = PortalControllerState.WaitForLightning;
+            _entities.RuntimeState.SetWramByte(0xcfd2, 0);
+            SpawnNayruLightning(new Vector2(0x28, 0x24), subId: 1);
+        }
+        else if (_portalController == PortalControllerState.WaitForLightning &&
+            _entities.RuntimeState.ReadWramByte(0xcfd2) != 0)
+        {
+            ActivateNayruPortal();
+            _portalController = PortalControllerState.Open;
+        }
     }
 
     private void SpawnGhostVeran()
@@ -1603,6 +1609,7 @@ internal sealed class NayruIntroEvent :
         // Cutscene state 7 publishes $15. Nayru retains her current
         // animation; Ralph's script leaves its facing loop for animation $00.
         _entities.RuntimeState.SetWramByte(0xcfd0, 0x15);
+        _portalController = PortalControllerState.WaitForRalph;
         nayru.SetScriptPaletteOverride(null);
         _nayruTrackRalphVeranFacing = false;
         _ralphPossessionScript.Start(ralph);
@@ -1864,9 +1871,7 @@ internal sealed class NayruIntroEvent :
 
     private void ActivateNayruPortal()
     {
-        _entities.RuntimeState.SetWramByte(0xcfd2, 0xff);
-        // Link's next special-object visit and Ralph's own waiting
-        // script observe this signal; the controller does not set poses.
+        // The preceding PART handler has already published the real signal.
         _rooms.SaveData.SetRoomFlag(
             _nayruRecord.Group, _nayruRecord.Room,
             (byte)_nayruRecord.CompletionRoomFlag);
@@ -2086,6 +2091,10 @@ internal sealed class NayruIntroEvent :
                 if (GodotObject.IsInstanceValid(effect.Actor)) effect.Actor.SetActive(false);
         }
         _nayruEffects.Clear();
+        if (deactivateActors)
+            foreach (var lightning in _nayruLightning)
+                if (!lightning.Finished) _entities.RetireEntity(lightning);
+        _nayruLightning.Clear();
         if (deactivateActors)
             foreach (var (note, _, _) in _singingNotes)
                 _entities.RetireEntity(note);
@@ -2451,10 +2460,6 @@ internal sealed class NayruIntroEvent :
             case "BeginNayruPortalWait": _nayruActors["Nayru"].SetAnimationRate(1); break;
             case "FinishGhostCharge": FinishGhostCharge(); break;
             case "SpawnRalphSword": SpawnRalphSword(); break;
-            case "SpawnPortalLightning":
-                SpawnNayruLightning(new Vector2(0x28, 0x24));
-                break;
-            case "ActivateNayruPortal": ActivateNayruPortal(); break;
             case "HideNayru":
                 _entities.RuntimeState.SetWramByte(0xcfd0, 0x1d);
                 _nayruActors.Hide("Nayru");
@@ -2497,7 +2502,7 @@ internal sealed class NayruIntroEvent :
             "LinkAftermathMotion" => _linkMotion.AftermathFinished,
             "WaitForGhostAppearance" => _nayruGhostRevealFlickerRemaining == 0,
             "WaitForHumanVeranSignal" => _entities.RuntimeState.ReadWramByte(0xcfd1) == 2,
-            "WaitForRalphPortalSignal" => _entities.RuntimeState.ReadWramByte(0xcfd0) == 0x18,
+            "WaitForRalphPortalSignal" => _portalController == PortalControllerState.Open,
             "WaitForRalphCliffSignal" => _entities.RuntimeState.ReadWramByte(0xcfd0) == 0x1c,
             "PossessionWhiteHold" => UpdatePossessionWhiteHold(commandUpdate, frames),
             "WaitForPossessionRecovery" => _nayruPossessionState is null,

@@ -4274,7 +4274,9 @@ public sealed partial class ValidationRoot
             _sound.PlayRequestsFor(SoundId.SndTeleport) == 2 &&
             _sound.PlayRequestsFor(SoundId.SndSwordObtained) == 2 &&
             rumbleRequests is >= 13 and <= 15 &&
-            _sound.PlayRequestsFor(SoundId.SndKillEnemy) == 1 &&
+            // The six native PART_LIGHTNING animations each spawn two
+            // INTERAC_KILLENEMYPUFF ($08) interactions on $c3/$c4.
+            _sound.PlayRequestsFor(SoundId.SndKillEnemy) == 1 + 6 * 2 &&
             _sound.PlayRequestsFor(SoundId.SndSwordSlash) == 1 &&
             _sound.PlayRequestsFor(SoundId.SndLightning) == 6 &&
             _sound.PlayRequestsFor(SoundId.SndSlash) == 1 &&
@@ -4368,6 +4370,7 @@ public sealed partial class ValidationRoot
             $"spin{_sound.PlayRequestsFor(SoundId.SndSwordSpin)}/" +
             $"clink{_sound.PlayRequestsFor(SoundId.SndClink)}/" +
             $"lightning{_sound.PlayRequestsFor(SoundId.SndLightning)}/" +
+            $"killPuff{_sound.PlayRequestsFor(SoundId.SndKillEnemy)}/" +
             $"rumble{rumbleRequests}, " +
             $"music={sawSideviewMusic}/{sawRoomOfRitesMusic}/" +
             $"{sawVignetteRestartSilence}/{sawDisasterMusic}/{sawSadnessMusic}/" +

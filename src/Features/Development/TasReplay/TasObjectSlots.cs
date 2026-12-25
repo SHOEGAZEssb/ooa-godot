@@ -668,6 +668,20 @@ internal sealed record TasObjectSlots(
                     slot.fields["visible"] = stone.Npc.Visible;
                     SetPosition(slot, stone.Npc.Position);
                 }
+                else if (actor is LightningRoomEntity lightning)
+                {
+                    slot.fields["id"] = PartId.Lightning;
+                    if (lightning.NativeSubId is int subId) slot.fields["subid"] = subId;
+                    if (lightning.NativeVar03 is int var03) slot.fields["var03"] = var03;
+                    slot.fields["state"] = lightning.State;
+                    slot.fields["anim_counter"] = lightning.AnimationCounter;
+                    slot.fields["anim_parameter"] = lightning.AnimationParameter;
+                    slot.fields["var30"] = lightning.RandomOffset;
+                    slot.fields["z_fixed"] = lightning.ZFixed;
+                    slot.fields["visible"] = lightning.Node.Visible;
+                    if (lightning.VisibleFlags is int flags) slot.fields["visible_flags"] = flags;
+                    SetPosition(slot, lightning.Node.Position);
+                }
                 else if (actor?.PresentationNode is ItemDropEffect drop)
                 {
                     slot.fields["id"] = PartId.ItemDrop;

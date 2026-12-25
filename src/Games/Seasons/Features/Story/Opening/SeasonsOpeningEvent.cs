@@ -145,7 +145,7 @@ internal sealed partial class SeasonsOpeningEvent
         var effect = new LightningEffect(node, () => session.Random.Next().Value, session.Sound.PlaySound,
             Shake, debris => session.Entities.TryCreateInteraction(new KillEnemyPuffSpawn(debris)),
             SeasonsGameContent.AssetRoot, () => session.Signal(2, session.Signal(2) | bits));
-        session.Entities.AddEntity(new LightningRoomEntity(node, effect));
+        session.Entities.AddEntity(new LightningRoomEntity(node, effect, subId: 1, var03: bits));
     }
 
     private void Shake(int frames) => _shakeFrames = frames;
