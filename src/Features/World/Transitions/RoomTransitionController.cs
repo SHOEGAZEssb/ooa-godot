@@ -702,7 +702,11 @@ public class RoomTransitionController : IDisposable
 		else if (handler is not (WarpTransitionHandler.KeepFacing or WarpTransitionHandler.Invisible))
 			_player.Face(_warps.FacingDirection(_rooms.CurrentRoom.ActiveCollisions,_rooms.CurrentRoom.GetMetatile(_player.PrecisePosition)));
 		if (handler is WarpTransitionHandler.SetRespawn or WarpTransitionHandler.Shifted)
+		{
+			// warpUpdateRespawnPoint records both points only outside sidescroll groups.
+			if (_rooms.ActiveGroup < 6) _player.SetLocalRespawnPosition(_player.PrecisePosition);
 			_deathRespawnPoints.RecordWarpDestination(_pendingWarp.DestinationTransition);
+		}
 	}
 
 	internal void RequestTileWarpCheck() => _tileWarpCheckRequested = true;
@@ -1891,7 +1895,12 @@ public class RoomTransitionController : IDisposable
 		}
 
 		if (_roomPackArrival is null && !ExtendedSequenceActive && !warp.MountedArrival)
+		{
+			// bank1.func_593a saves the packed arrival and the cleared Link
+			// direction before the destination state's first special-object visit.
+			_player.SetLocalRespawnPosition(PackedPositionCenter(warp.DestinationPosition), Vector2I.Up);
 			_player.ClearAnimationForRoomLoad();
+		}
 		// a full warp has allocated a new Link object but its cleared visible
 		// byte remains zero until the first standing or walking-state visit.
 		// Room-pack/mounted and scrolling handoffs retain their objects.
@@ -1979,10 +1988,15 @@ public class RoomTransitionController : IDisposable
 					_ => null
 				};
 			}
+			// A basic standing or falling destination changes pose/direction,
+			// not the local checkpoint sampled by func_593a. Only the completed
+			// entrance walk calls warpUpdateRespawnPoint at this stage.
+			bool recordLocalRespawn = ExtendedSequenceActive || _roomPackArrival is not null ||
+				_pendingWarp.MountedArrival || _destinationWalk && _rooms.ActiveGroup < 6;
 			_player.FinishRoomWarpTransition(_destinationWalk ? _warpWalkEnd :
 				_roomPackArrival is not null ? _player.PrecisePosition : _player.Position,
 				arrivalMovementAngle: arrivalAngle, preserveNativeAnimation: _roomPackArrival is not null,
-				preserveNativeAngle: _roomPackArrival is not null);
+				preserveNativeAngle: _roomPackArrival is not null, recordSafe: recordLocalRespawn);
 		}
 		if (_warps.HandlerFor(_pendingWarp.DestinationTransition) is not (WarpTransitionHandler.SetRespawn or WarpTransitionHandler.Shifted))
 			_deathRespawnPoints.RecordWarpDestination(_pendingWarp.DestinationTransition);

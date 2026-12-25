@@ -1457,9 +1457,9 @@ public partial class Player : Node2D
 	}
 
 	public void FinishRoomWarpTransition(Vector2 position, int? arrivalMovementAngle = null, bool preserveNativeAnimation = false,
-		bool preserveNativeAngle = false)
+		bool preserveNativeAngle = false, bool recordSafe = true)
 	{
-		WarpTo(position, preserveNativeAnimation: preserveNativeAnimation, preserveNativeAngle: preserveNativeAngle);
+		WarpTo(position, recordSafe: recordSafe, preserveNativeAnimation: preserveNativeAnimation, preserveNativeAngle: preserveNativeAngle);
 		if (arrivalMovementAngle is int angle)
 		{
 			if (_world.SideScrolling) _sideScrollAngle = angle;

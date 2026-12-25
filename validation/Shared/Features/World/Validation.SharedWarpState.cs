@@ -18,7 +18,8 @@ public sealed partial class ValidationRoot
                 var app = new ApplicationValidationFixture(root);
                 rooms.SaveData.SetGlobalFlag(GlobalFlag.IntroDone);
                 rooms.SaveData.SetGlobalFlag(ages ? AgesGlobalFlag.SuppressEraInfoOnce : 0x2f, true);
-                var native = new BraceletRom(source, link.PrecisePosition, 0, 0xff, game: game);
+                link.Face(Vector2I.Left);
+                var native = new BraceletRom(source, link.PrecisePosition, 3, 0xff, game: game);
                 native.LoadSave(rooms.SaveData);
                 void Write(string field, byte value) => native.SetNativeByte(memory.FieldAddress(field), value);
                 Write("wActiveGroup", (byte)rooms.ActiveGroup);
@@ -42,7 +43,12 @@ public sealed partial class ValidationRoot
                 FailIf(native.ReadNativeByte(memory.FieldAddress("wActiveRoom")) != target || rooms.CurrentRoom.Id != target ||
                     link.PrecisePosition != new Vector2(native.Word(0xd00c) / 256f, native.Word(0xd00a) / 256f) ||
                     session.Transitions.PhaseName != "RoomLoadColumnReveal",
-                    $"{game}: native loadingRoom and the shared destination publication differ.");
+					$"{game}: native loadingRoom and the shared destination publication differ.");
+                CompareLocalWarpRespawn(game, link, memory, native, "loadingRoom");
+                for (int visit = 0; session.Transitions.IsTransitioning && visit < 200; visit++)
+                    app.StepHostUpdates(1, Vector2.Zero, batched: batched);
+                FailIf(session.Transitions.IsTransitioning, $"{game}: direct arrival did not complete.");
+                CompareLocalWarpRespawn(game, link, memory, native, "after basic arrival");
             });
     }
 
@@ -61,7 +67,8 @@ public sealed partial class ValidationRoot
                 var app = new ApplicationValidationFixture(root);
                 rooms.SaveData.SetGlobalFlag(GlobalFlag.IntroDone);
                 rooms.SaveData.SetGlobalFlag(ages ? AgesGlobalFlag.SuppressEraInfoOnce : 0x2f, true);
-                var native = new BraceletRom(source, link.PrecisePosition, 0, 0xff, game: game);
+                link.Face(Vector2I.Left);
+                var native = new BraceletRom(source, link.PrecisePosition, 3, 0xff, game: game);
                 native.LoadSave(rooms.SaveData);
                 void Write(string field, byte value) => native.SetNativeByte(memory.FieldAddress(field), value);
                 int activeRoom = memory.FieldAddress("wActiveRoom"), mode = memory.FieldAddress("wPaletteThread_mode");
@@ -101,7 +108,22 @@ public sealed partial class ValidationRoot
                 FailIf(native.ReadNativeByte(activeRoom) != target || rooms.CurrentRoom.Id != target ||
                     ReferenceEquals(rooms.CurrentRoom, source) || session.ObjectPassSuspended,
                     $"{game}: next native cutscene03 visit must load destination without advancing its objects.");
+                CompareLocalWarpRespawn(game, link, memory, native, "cutscene03");
+                for (int visit = 0; session.Transitions.IsTransitioning && visit < 200; visit++)
+                    app.StepHostUpdates(1, Vector2.Zero, batched: batched);
+                FailIf(session.Transitions.IsTransitioning, $"{game}: faded arrival did not complete.");
+                CompareLocalWarpRespawn(game, link, memory, native, "after basic arrival");
             });
+    }
+
+    private static void CompareLocalWarpRespawn(OracleGame game, Player link, OracleRuntimeState memory, BraceletRom native, string phase)
+    {
+        var position = new Vector2(native.ReadNativeByte(memory.FieldAddress("wLinkLocalRespawnX")),
+            native.ReadNativeByte(memory.FieldAddress("wLinkLocalRespawnY")));
+        int direction = native.ReadNativeByte(memory.FieldAddress("wLinkLocalRespawnDir"));
+        FailIf(link.LocalRespawnPosition != position ||
+            CarriedObjectMotion.DirectionIndex(link.LocalRespawnFacingVector) != direction,
+            $"{game} {phase}: local respawn {link.LocalRespawnPosition}/{link.LocalRespawnFacingVector}, ROM {position}/{direction}.");
     }
 
     private void ValidateSharedStationaryArrivalMenuRom()
