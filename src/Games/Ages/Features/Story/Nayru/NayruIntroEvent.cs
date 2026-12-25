@@ -754,6 +754,10 @@ internal sealed class NayruIntroEvent :
     private void SetupNayruPossessionScene()
     {
         // Impa substate $0d clears the follower slot only on cfd0=$09.
+        bool followingImpa = _impaEvent.Following;
+        Vector2 impaFraction = followingImpa
+            ? _impaEvent.PreciseActorPosition - OracleObjectMath.ToPixelPosition(_impaEvent.PreciseActorPosition)
+            : Vector2.Zero;
         _impaEvent.StopFollowing();
         if (_roomRestoreFromSinging)
         {
@@ -780,8 +784,9 @@ internal sealed class NayruIntroEvent :
         else
         {
             _nayruActors.Register("Impa", _impa);
-            _impa.Position = new Vector2(0x38, 0x68);
+            _impa.Position = new Vector2(0x38, 0x68) + impaFraction;
         }
+        _nayruActors.SetAnimation("Impa", 2);
         _impa.SetBlocksLink(false);
     }
 
@@ -2040,8 +2045,13 @@ internal sealed class NayruIntroEvent :
         if (_rooms.SaveData.IsLinkedGame)
             textId = textId switch { 0x0112 => 0x0113, 0x0115 => 0x0116, 0x001c => 0x001f, _ => textId };
         TextRecord text = _nayruDatabase.Text(textId);
-        int? textboxPosition = text.TextboxPosition >= 0 ? text.TextboxPosition : null;
-        _context.ShowDialogue(text.Message, textboxPosition);
+        // The importer separates initial $0c:$20-$23 commands from text.
+        // Restore the command for the shared textbox parser: $00 is fixed
+        // top, not its otherwise automatic placement argument.
+        string message = text.TextboxPosition >= 0
+            ? $"\\pos({text.TextboxPosition}){text.Message}"
+            : text.Message;
+        _context.ShowDialogue(message, sourceTextId: textId);
     }
 
     private void Observe(

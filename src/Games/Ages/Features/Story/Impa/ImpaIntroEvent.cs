@@ -359,6 +359,8 @@ internal sealed class ImpaIntroEvent :
         _context.DeactivateNpcs(_record.InteractionId, _record.SubId);
     }
 
+    internal Vector2 PreciseActorPosition => _precisePosition;
+
     public void StopFollowing()
     {
         _stoneLinkInitializationPending = false;

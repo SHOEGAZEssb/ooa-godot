@@ -36,7 +36,7 @@ internal static partial class NativeIndexCompiler
         Range(19, 2001, 2001);
         Range(20, 1746, 1746);
         Range(21, 1750, 1751);
-        Range(23, 987, 987);
+        Range(23, 1753, 1753);
         Range(24, 989, 1003);
         Range(36, 1004, 1018);
 
@@ -92,7 +92,7 @@ internal static partial class NativeIndexCompiler
             {
                 3 or 15 or 100 or 103 or 105 or 112 or 113 or 125 or 127 => "Ralph",
                 10 or 123 or 131 or 133 => "Nayru",
-                23 or 27 or 29 or 32 or 38 or 42 or 43 => "Impa",
+                27 or 29 or 32 or 38 or 42 or 43 => "Impa",
                 48 or 52 or 55 or 58 or 61 or 64 or 67 or 70 or 79 or 82 or 88 => "GhostVeran",
                 72 or 76 => "HumanVeran",
                 158 or 159 or 163 or 165 or 167 or 168 or 174 or 177 or 178 or 183 => "AftermathRalph",
@@ -108,13 +108,13 @@ internal static partial class NativeIndexCompiler
                 142 or 146 or 150 or 154 => (Receiver.IntroBlock, "FadeIn"),
                 93 or 140 or 144 or 148 or 152 => (Receiver.IntroBlock, "FadeOut"),
                 3 or 15 => (Receiver.IntroBlock, "Jump"),
-                5 or 6 or 17 or 18 or 21 or 22 => (Receiver.Default, ""),
+                5 or 6 or 17 or 18 or 21 or 22 or 24 or 26 or 28 or 30 or 33 or 34 => (Receiver.Default, ""),
                 7 => (Receiver.NativeYield, "SignalNayruGreeting"),
                 8 => (Receiver.Default, "wram:{w}"),
-                19 => (Receiver.NativeYield, "StorySignal:{w}:{c}"),
+                19 or 23 => (Receiver.NativeYield, "StorySignal:{w}:{c}"),
                 20 => (Receiver.Default, "wram:{w}"),
-                10 => (Receiver.IntroBlock, "ObjectMovementWithSpeedSetup"),
-                27 or 29 or 43 or 82 or 88 or 100 or 103 or 113 or 125 or 127 or 131 or 158 or 167 or 168 or 177 or 183 or 216 or 218 => (Receiver.IntroBlock, "ObjectMovement"),
+                10 or 27 => (Receiver.IntroBlock, "ObjectMovementWithSpeedSetup"),
+                29 or 43 or 82 or 88 or 100 or 103 or 113 or 125 or 127 or 131 or 158 or 167 or 168 or 177 or 183 or 216 or 218 => (Receiver.IntroBlock, "ObjectMovement"),
                 14 => (Receiver.Native, "SetLinkAnimation:{c}"),
                 25 => (Receiver.NativeYield, "FastMusicFadeOut"),
                 31 => (Receiver.NativeYield, "PlaySideviewMusic"),
@@ -200,6 +200,13 @@ internal static partial class NativeIndexCompiler
             }
             sites.Add(new ScriptSite(program, program, line, address, length,
                 actor, receiver, callback, receiver == Receiver.IntroBlock ? speed : 0, MessageStyle.None, null));
+            if (step == 23)
+            {
+                var code = main[988];
+                sites.Add(new ScriptSite("impaScript_revealPossession", "impaScript_revealPossession",
+                    988, code.Address, code.Length, "", Receiver.Default, "wram:{w}", 0,
+                    MessageStyle.None, null));
+            }
             if (step == 20)
             {
                 // Ralph signals on his own slot; Nayru's check yields on her next

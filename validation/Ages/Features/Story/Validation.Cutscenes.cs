@@ -4013,6 +4013,8 @@ public sealed partial class ValidationRoot
                 _dialogue.CurrentMessage == impaRevealSpeech &&
                 currentActors.TryGetValue("Impa", out NpcCharacter? textboxImpa))
             {
+                FailIf(_dialogue.NativeTextboxPosition != 0 || _dialogue.SourceTextId != 0x5600,
+                    "Impa TX_5600 must honor its imported initial fixed-top text command.");
                 int impaFrame = textboxImpa.CurrentAnimationFrame;
                 bool impaAdvanced = false;
                 Dictionary<string, int> frozenFrames = new();
